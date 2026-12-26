@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a song file shared with its sound and the file itself (docs/SHARE_SOUND_PLAN.md) -->
+<resources>
+    <string name="share_sound">소리 넣기</string>
+    <string name="share_file">음원 파일도 보내기</string>
+    <string name="share_sound_song">동영상으로 보내요 · %1$s부터 %2$d초</string>
+    <string name="share_sound_lines">고른 가사 부분의 소리가 들어가요 · %1$s부터 %2$d초</string>
+    <string name="share_sound_wait">소리를 준비하는 중…</string>
+    <string name="share_sound_none">이 파일은 소리를 넣을 수 없어요</string>
+    <string name="share_sound_apart">고른 줄이 1분 넘게 떨어져 있어 소리를 넣을 수 없어요</string>
+    <string name="share_sound_no_times">이 가사에는 시간 정보가 없어 소리를 맞출 수 없어요</string>
+    <string name="share_sound_wifi">Wi-Fi에서 넣을 수 있어요</string>
+    <string name="share_file_wifi">Wi-Fi에서 보낼 수 있어요</string>
+    <string name="share_file_none">이 파일은 보낼 수 없어요</string>
+    <string name="share_file_send">음원 파일 보내기</string>
+    <string name="share_fetching">파일 받는 중 %1$d%%</string>
+    <string name="share_no_room">저장 공간이 부족해요</string>
+</resources>

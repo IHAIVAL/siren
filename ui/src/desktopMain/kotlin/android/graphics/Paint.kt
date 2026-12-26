@@ -10,7 +10,7 @@ import org.jetbrains.skia.PaintStrokeCap
 import org.jetbrains.skia.PaintStrokeJoin
 
 /** Android's Paint. Pictures are drawn smoothed unless told otherwise, as on Android since 10. */
-class Paint(flags: Int) {
+open class Paint(flags: Int) {
     constructor() : this(ANTI_ALIAS_FLAG)
 
     enum class Style(internal val skia: PaintMode) { FILL(PaintMode.FILL), STROKE(PaintMode.STROKE), FILL_AND_STROKE(PaintMode.STROKE_AND_FILL) }
@@ -20,7 +20,7 @@ class Paint(flags: Int) {
 
     /** What Skia paints with; [Canvas] uses it as it is. */
     internal val skia = org.jetbrains.skia.Paint()
-    private class Shadow(val sigma: Float, val dx: Float, val dy: Float, val color: Int)
+    private class Shadow(val radius: Float, val sigma: Float, val dx: Float, val dy: Float, val color: Int)
     private var shadow: Shadow? = null
 
     var isAntiAlias: Boolean = flags and ANTI_ALIAS_FLAG != 0
@@ -60,10 +60,16 @@ class Paint(flags: Int) {
     var textSize: Float = 12f
     var textAlign: Align = Align.LEFT
     var typeface: Typeface? = null
+    /** Room between letters, in ems; [android.text.TextPaint] alone has it. */
+    var letterSpacing: Float = 0f
+
+    val shadowLayerRadius: Float get() = shadow?.radius ?: 0f
+    /** The shadow of a text that paints itself. */
+    internal fun textShadow() = shadow?.let { org.jetbrains.skia.paragraph.Shadow(it.color, it.dx, it.dy, it.sigma.toDouble()) }
 
     fun setShadowLayer(radius: Float, dx: Float, dy: Float, color: Int) {
         // (Android's blur radius as Skia's sigma: BlurMaskFilter's rule)
-        shadow = if (radius <= 0f) null else Shadow(0.57735f * radius + 0.5f, dx, dy, color)
+        shadow = if (radius <= 0f) null else Shadow(radius, 0.57735f * radius + 0.5f, dx, dy, color)
     }
     fun clearShadowLayer() { shadow = null }
 
@@ -89,7 +95,7 @@ class Paint(flags: Int) {
         it.isEmboldened = isFakeBoldText || typeface?.fakeBold == true
     }
 
-    fun measureText(text: String): Float = font().measureTextWidth(text, skia)
+    open fun measureText(text: String): Float = font().measureTextWidth(text, skia)
 
     fun getTextBounds(text: String, start: Int, end: Int, bounds: Rect) {
         val r = font().measureText(text.substring(start, end), skia)
@@ -103,7 +109,7 @@ class Paint(flags: Int) {
         color = Color.BLACK
         style = Style.FILL; strokeWidth = 0f; strokeCap = Cap.BUTT; strokeJoin = Join.MITER
         shader = null; colorFilter = null; pathEffect = null; xfermode = null
-        textSize = 12f; textAlign = Align.LEFT; typeface = null
+        textSize = 12f; textAlign = Align.LEFT; typeface = null; letterSpacing = 0f
     }
 
     companion object {
@@ -190,9 +196,14 @@ class ColorMatrix() {
 }
 
 /** Android's Typeface: the system's own letters by family and weight. */
-class Typeface internal constructor(internal val skia: org.jetbrains.skia.Typeface?, internal val family: String?, internal val fakeBold: Boolean) {
+class Typeface internal constructor(internal val skia: org.jetbrains.skia.Typeface?, internal val family: String?, internal val weight: Int, internal val fakeBold: Boolean) {
     companion object {
         const val NORMAL = 0
+        /**
+         * Windows' fonts, the first that has a letter draws it. Japanese before Korean: Malgun Gothic has some of a Japanese title's
+         * characters and not others, which then stood in two hands within one word. No language misses one of the two weights.
+         */
+        val FAMILIES = listOf("Segoe UI", "Yu Gothic UI", "Malgun Gothic", "Microsoft YaHei UI", "Microsoft JhengHei UI")
         const val BOLD = 1
         @JvmField val DEFAULT: Typeface = make(null, 400)
         @JvmField val DEFAULT_BOLD: Typeface = make(null, 700)
@@ -202,7 +213,7 @@ class Typeface internal constructor(internal val skia: org.jetbrains.skia.Typefa
             val style = org.jetbrains.skia.FontStyle(org.jetbrains.skia.FontWeight(weight), org.jetbrains.skia.FontWidth.NORMAL, org.jetbrains.skia.FontSlant.UPRIGHT)
             val fonts = org.jetbrains.skia.FontMgr.default
             val t = fonts.matchFamilyStyle(family ?: "Segoe UI", style) ?: fonts.legacyMakeTypeface("", style)
-            return Typeface(t, family, weight >= 600 && t?.isBold != true)
+            return Typeface(t, family, weight, weight >= 600 && t?.isBold != true)
         }
 
         @JvmStatic fun create(family: String?, style: Int): Typeface = make(family, if (style and BOLD != 0) 700 else 400)

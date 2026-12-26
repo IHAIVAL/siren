@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Music files opened with Siren in Explorer (docs/PC_FEATURES_PLAN.md O1) -->
+<resources>
+    <string name="pc_open_none">연 파일 중에 틀 수 있는 음악이 없어요</string>
+</resources>

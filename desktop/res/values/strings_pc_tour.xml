@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app tour on the PC (screens/tour); its buttons and a few names are the phone's (strings_p1.xml, tour_*). -->
+<resources>
+    <string name="pc_tour_row">What Siren does, picking what the pages show, and the sign-ins</string>
+    <string name="pc_tour_step">%1$d of %2$d</string>
+    <string name="pc_tour_music_b">Pick a folder with music and listen right away, with no sign-in. You can also drop files or folders onto the window. Siren only reads the files.\nNext come the main features, then your streaming services. You find this tour again under Settings\u00a0›\u00a0About.</string>
+    <string name="pc_tour_music_has">Folders: %1$d · Songs: %2$d</string>
+    <string name="pc_tour_lyrics_t">Lyrics and singing along</string>
+    <string name="pc_tour_lyrics_b">Lyrics open beside the page from the play bar at the bottom, with translation and pronunciation. Press a line to go there in the song.\nWhere a song has pronunciation, Sing puts it in front. If lyrics are missing or wrong, link others or edit them from the Aa button.</string>
+    <string name="pc_tour_covers_t">Canvas and moving covers</string>
+    <string name="pc_tour_covers_b">Songs with a Canvas on Spotify show that video in place of the cover, and albums with a moving cover play it, always without sound.\nMoving covers need no sign-in. For Canvas, sign in under Settings\u00a0›\u00a0Accounts\u00a0›\u00a0Web player sign-in. Both can be turned off under Settings\u00a0›\u00a0Theme and colours.</string>
+    <string name="pc_tour_link_b">Connect the Siren on your phone, tablet or another PC on the same Wi-Fi. Pick a device with the device button in the play bar: the music moves there and this PC becomes its remote.\nConnect them once under Settings\u00a0›\u00a0My Siren devices, with a 6-digit code.</string>
+    <string name="pc_tour_server_t">Music servers</string>
+    <string name="pc_tour_server_b">Music on a NAS or another PC plays here too. Add the server and its songs stand together with this PC\'s music.\nYou can add or change servers later under Settings\u00a0›\u00a0Folders and servers.</string>
+    <string name="pc_tour_lossless_b">With Spotify Premium, this PC can play Spotify\'s songs lossless. Spotify\'s own program, Soloist, does the playing, and it needs setting up once.\nOnce Spotify is connected, set it up under Settings\u00a0›\u00a0Sound.</string>
+    <string name="pc_tour_main_b">Choose what Home, Explore, Library and Search show. If you pick nothing, they show this PC\'s music. You can change it any time with the account button at the top right.</string>
+    <string name="pc_tour_main_all">Spotify, YouTube Music and this PC\'s music as one</string>
+    <string name="pc_tour_spotify_t">Spotify and fallback mode</string>
+    <string name="pc_tour_spotify_setup">Spotify needs setting up once: you make a developer app of your own and connect it, which takes about 5 minutes. The steps open when this tour ends.</string>
+    <string name="pc_tour_spotify_connect">Your Client ID is set. Sign in to Spotify now, or later under Settings\u00a0›\u00a0Accounts.</string>
+    <string name="pc_tour_spotify_in">Spotify is connected.</string>
+    <string name="pc_tour_fallback_b">When Spotify can\'t play a song, the same song is found on YouTube Music and played from there. It needs YouTube Music\'s sign-in, the next step. Change it later under Settings\u00a0›\u00a0Playback.</string>
+    <string name="pc_tour_ytm_b">Signed in, your YouTube Music library, picks and likes show in Siren, and its songs play. You can also do this later under Settings\u00a0›\u00a0Accounts.</string>
+</resources>

@@ -21,6 +21,7 @@ mod sending;
 mod servers;
 mod share;
 mod sound;
+mod sound_file;
 mod spotify;
 mod spotify_answers;
 mod spotify_browse;

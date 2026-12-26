@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a song file shared with its sound and the file itself (docs/SHARE_SOUND_PLAN.md) -->
+<resources>
+    <string name="share_sound">Add the sound</string>
+    <string name="share_file">Send the audio file too</string>
+    <string name="share_sound_song">Goes as a video · %2$d s from %1$s</string>
+    <string name="share_sound_lines">With the sound of the chosen lines · %2$d s from %1$s</string>
+    <string name="share_sound_wait">Getting the sound ready…</string>
+    <string name="share_sound_none">The sound of this file can\'t be added</string>
+    <string name="share_sound_apart">The chosen lines are over a minute apart, so the sound can\'t be added</string>
+    <string name="share_sound_no_times">These lyrics have no times, so the sound can\'t be matched</string>
+    <string name="share_sound_wifi">Can be added on Wi-Fi</string>
+    <string name="share_file_wifi">Can be sent on Wi-Fi</string>
+    <string name="share_file_none">This file can\'t be sent</string>
+    <string name="share_file_send">Send the audio file</string>
+    <string name="share_fetching">Getting the file %1$d%%</string>
+    <string name="share_no_room">Not enough storage space</string>
+</resources>

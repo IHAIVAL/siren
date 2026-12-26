@@ -19,6 +19,7 @@ use super::songs::{self, Naming, Picture};
 use super::{Job, Runner, Teller, locked};
 use siren_play::song::PhoneSong;
 use siren_sync::servers::{File, Index, Server};
+use siren_text::is_blank;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
@@ -114,6 +115,20 @@ pub trait Shell: OldText {
     /// The kept scans show.
     fn ready(&self);
 }
+
+/// The user's other devices that lend their songs ("link.<device>.<id there>"). A device's folder has the files `song/<id>`,
+/// `art/<id>` (its album's picture) and `words/<id>`, and can't be listed.
+pub trait Others: Send + Sync {
+    fn is_there(&self, device: &str) -> bool;
+    fn folder(&self, device: &str) -> Arc<dyn Folder>;
+}
+
+/// Where the pictures of other devices' songs stand, as a server's do under its id.
+const OTHER_ART: &str = "link";
+/// Most of them kept.
+const OTHER_ART_MAX: usize = 300;
+/// Other devices' songs copied after the playing one and the next: they go on when that device leaves.
+const OTHERS_AHEAD: usize = 10;
 
 /// A song's bytes: a file on the phone, or ranges asked of its server.
 pub struct SongBytes(Bytes);
@@ -225,6 +240,13 @@ pub struct Music {
     /// Albums with no picture to be had (not asked again until the next scan).
     no_art: Mutex<HashSet<String>>,
     user_scans: AtomicU32,
+    others: Mutex<Option<Arc<dyn Others>>>,
+    /// Other devices' songs as they told of them.
+    lent: Mutex<HashMap<String, File>>,
+    /// The song whose picture an other device's album shows, by the picture's name.
+    lent_art: Mutex<HashMap<String, String>>,
+    /// Raised with every [`Music::playing`].
+    playing: AtomicU32,
 }
 
 fn on_a_thread(f: impl FnOnce() + Send + 'static) {
@@ -319,6 +341,10 @@ impl Music {
                 no_art: Mutex::default(),
                 keeping: Mutex::default(),
                 user_scans: AtomicU32::new(0),
+                others: Mutex::default(),
+                lent: Mutex::default(),
+                lent_art: Mutex::default(),
+                playing: AtomicU32::new(0),
             }
         })
     }
@@ -373,6 +399,7 @@ impl Music {
             }
             me.publish();
             me.cache.tidy();
+            me.tidy_other_art();
             me.check(false);
             me.shell.ready();
             me.keep.go();
@@ -759,6 +786,10 @@ impl Music {
 
     /// The song ("<server>.<key>") for the player; None when its server cannot be had.
     pub fn song(&self, net: &str) -> Option<SongBytes> {
+        // (another device's file may have changed since it was asked)
+        if other_song(net) && self.cache.kept_as(net).is_none() {
+            self.ask_other(net);
+        }
         let (s, f) = self.find(net)?;
         let kept = self.keep.file(net).and_then(|p| fs::File::open(p).ok());
         if let Some(k) = kept.or_else(|| self.cache.open(net, &f)).and_then(SongBytes::here) {
@@ -818,21 +849,55 @@ impl Music {
     }
 
     /// The songs playing now and next: copied whole into the play cache, as far as its setting allows; not on mobile data.
-    pub fn playing(&self, now: Option<&str>, next: Option<&str>) {
-        let home = self.at_home.load(SeqCst);
+    /// Of the songs `later` in the queue those of another device are, too: it may leave.
+    pub fn playing(&self, now: Option<&str>, next: Option<&str>, later: &[String]) {
+        let turn = self.playing.fetch_add(1, SeqCst) + 1;
+        let mut nets: Vec<String> = Vec::new();
+        let of_others = later.iter().filter(|n| other_song(n)).take(OTHERS_AHEAD);
+        for n in [now, next].into_iter().flatten().chain(of_others.map(|n| &**n)) {
+            if self.at_home.load(SeqCst) && !self.keep.has(n) && !nets.iter().any(|m| m == n) {
+                nets.push(n.into());
+            }
+        }
+        // (nothing is known of an other device's song before it is asked, and that may take a while)
+        if nets.iter().all(|n| !other_song(n) || self.told(n).is_some()) {
+            return self.want(&nets);
+        }
+        let me = self.me();
+        let asks = move || {
+            for n in &nets {
+                if me.playing.load(SeqCst) != turn {
+                    return;
+                }
+                let _ = me.find(n);
+            }
+            if me.playing.load(SeqCst) == turn {
+                me.want(&nets);
+            }
+        };
+        self.shell.run(Lane::Reach, Box::new(asks));
+    }
+
+    fn want(&self, nets: &[String]) {
+        let mut room = self.shell.cache_limit() / 2;
         let mut l: Vec<Want> = Vec::new();
-        for n in [now, next].into_iter().flatten().filter(|n| home && !self.keep.has(n)) {
-            if l.iter().any(|w| w.net == n) {
-                continue;
+        for (i, n) in nets.iter().enumerate() {
+            // (what is there of other devices' songs; the first one's own reader finds the rest)
+            let found = if other_song(n) { self.told(n) } else { self.find(n) };
+            let Some((s, file)) = found else { continue };
+            // (the songs further on take half of the cache at the most)
+            if i >= 2 {
+                room -= file.size;
+                if room < 0 {
+                    break;
+                }
             }
-            if let Some((s, file)) = self.find(n) {
-                let me = self.me.clone();
-                l.push(Want {
-                    net: n.into(),
-                    file,
-                    fs: Arc::new(move || me.upgrade()?.folder_or_none(&s)),
-                });
-            }
+            let me = self.me.clone();
+            l.push(Want {
+                net: n.clone(),
+                file,
+                fs: Arc::new(move || me.upgrade()?.folder_or_none(&s)),
+            });
         }
         self.cache.want(l);
     }
@@ -842,6 +907,9 @@ impl Music {
         let Some((id, key)) = songs::split(net) else {
             return false;
         };
+        if let Some(device) = songs::other(id) {
+            return self.other(device).is_some() || self.cache.kept_as(net).is_some();
+        }
         let cached = || {
             self.scan_of(id)
                 .is_some_and(|i| i.file(key).is_some_and(|f| self.cache.has(net, f)))
@@ -888,6 +956,10 @@ impl Music {
     }
 
     fn failed(&self, id: &str, e: &Failure) {
+        // (an other device's own link knows whether it is there)
+        if songs::other(id).is_some() {
+            return;
+        }
         if e.kind == Kind::Unreachable {
             self.reach.lost(id);
         }
@@ -907,9 +979,107 @@ impl Music {
 
     fn find_in(&self, servers: &[Server], net: &str) -> Option<(Server, File)> {
         let (id, key) = songs::split(net)?;
+        if songs::other(id).is_some() {
+            return self.told(net).or_else(|| self.ask_other(net));
+        }
         let s = servers.iter().find(|s| s.id == id)?;
         let f = self.scan_of(id).and_then(|i| i.file(key).cloned());
         Some((s.clone(), f.or_else(|| self.keep.entry(net))?))
+    }
+
+    // ---- other devices' songs
+
+    /// The devices whose songs may be played from there, from now on.
+    pub fn lend_from(&self, others: Arc<dyn Others>) {
+        *locked(&self.others) = Some(others);
+        locked(&self.lent).clear();
+    }
+
+    /// Another of the user's devices came or went: a song of its half copied goes on.
+    pub fn others_changed(&self) {
+        self.cache.again();
+    }
+
+    fn other(&self, device: &str) -> Option<Arc<dyn Folder>> {
+        let o = locked(&self.others).clone()?;
+        o.is_there(device).then(|| o.folder(device))
+    }
+
+    /// What is known of an other device's song without asking: it told, or the song is in the play cache.
+    fn told(&self, net: &str) -> Option<(Server, File)> {
+        let known = locked(&self.lent).get(net).cloned();
+        let (id, key) = songs::split(net)?;
+        let f = known.or_else(|| {
+            let (modified, size) = self.cache.kept_as(net)?;
+            Some(other_file(key, modified, size))
+        });
+        Some((other_server(id), f?))
+    }
+
+    fn ask_other(&self, net: &str) -> Option<(Server, File)> {
+        let (id, key) = songs::split(net)?;
+        let fs = self.other(songs::other(id)?)?;
+        let Some(e) = fs.stat(&other_file(key, 0, 0).path).ok()? else {
+            locked(&self.lent).remove(net);
+            return None;
+        };
+        let f = other_file(key, e.modified, e.size);
+        locked(&self.lent).insert(net.into(), f.clone());
+        Some((other_server(id), f))
+    }
+
+    /// `s`, a song of another device, with its album's picture as this device keeps it ([`Music::make_art`]).
+    pub fn other_song(&self, s: PhoneSong) -> PhoneSong {
+        let Some(net) = s.net.clone().filter(|n| other_song(n)) else {
+            return s;
+        };
+        let device = songs::split(&net).map_or("", |(id, _)| id);
+        let album = if is_blank(&s.album) { &net } else { &s.album };
+        let name = names::hash(&format!("{device}\u{1}{}\u{1}{}", album, s.artist));
+        let art = format!("file://{}", self.art_at(OTHER_ART, &name).display());
+        locked(&self.lent_art).entry(name).or_insert(net);
+        PhoneSong { art, ..s }
+    }
+
+    fn art_at(&self, server: &str, name: &str) -> PathBuf {
+        self.files.join("netart").join(server).join(format!("{name}.jpg"))
+    }
+
+    fn make_other_art(&self, name: &str, f: &Path) -> bool {
+        let Some(net) = locked(&self.lent_art).get(name).cloned() else {
+            return false;
+        };
+        let Some((id, key)) = songs::split(&net) else {
+            return false;
+        };
+        let Some(fs) = songs::other(id).and_then(|d| self.other(d)) else {
+            return false;
+        };
+        let asked = format!("{OTHER_ART}:{name}");
+        if locked(&self.no_art).contains(&asked) {
+            return false;
+        }
+        match read_all(&*fs, &format!("art/{key}"), PICTURE_MAX) {
+            Ok(b) => {
+                let made = b.is_some_and(|b| self.shell.save_picture(b, f));
+                if !made {
+                    locked(&self.no_art).insert(asked);
+                }
+                made
+            }
+            Err(_) => false,
+        }
+    }
+
+    fn tidy_other_art(&self) {
+        let mut l: Vec<_> = super::cache::files_in(&self.files.join("netart").join(OTHER_ART))
+            .into_iter()
+            .filter_map(|(_, p)| Some((fs::metadata(&p).ok()?.modified().ok()?, p)))
+            .collect();
+        l.sort();
+        for (_, p) in l.iter().rev().skip(OTHER_ART_MAX) {
+            let _ = fs::remove_file(p);
+        }
     }
 
     /// "기기에 저장" for these songs; `on` false: they need not stay any more.
@@ -1007,7 +1177,7 @@ impl Music {
 
     fn art_file(&self, album: &str) -> Option<PathBuf> {
         let (server, hash) = songs::picture_of(album)?;
-        Some(self.files.join("netart").join(server).join(format!("{hash}.jpg")))
+        Some(self.art_at(server, hash))
     }
 
     /// Makes the album picture `f` (`netart/<server>/<hash>.jpg`) from its server; false when there is none.
@@ -1017,11 +1187,12 @@ impl Music {
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default()
         };
-        let hash = name(f);
-        let album = songs::album_key(
-            &f.parent().map(name).unwrap_or_default(),
-            hash.strip_suffix(".jpg").unwrap_or(&hash),
-        );
+        let (file, server) = (name(f), f.parent().map(name).unwrap_or_default());
+        let hash = file.strip_suffix(".jpg").unwrap_or(&file);
+        if server == OTHER_ART {
+            return self.make_other_art(hash, f);
+        }
+        let album = songs::album_key(&server, hash);
         if locked(&self.no_art).contains(&album) {
             return false;
         }
@@ -1070,6 +1241,10 @@ impl Music {
 
     /// The connection to a server.
     fn folder(&self, s: &Server) -> Asked<Arc<dyn Folder>> {
+        if let Some(device) = songs::other(&s.id) {
+            let away = || Failure::new(Kind::Unreachable, "the device is not in reach");
+            return self.other(device).ok_or_else(away);
+        }
         if let Some(f) = locked(&self.open).get(&s.id) {
             return Ok(f.clone());
         }
@@ -1091,6 +1266,30 @@ impl Music {
         if let Some(f) = f {
             on_a_thread(move || f.close());
         }
+    }
+}
+
+/// Whether `net` is a song of another of the user's devices.
+fn other_song(net: &str) -> bool {
+    songs::split(net).is_some_and(|(id, _)| songs::other(id).is_some())
+}
+
+fn other_server(id: &str) -> Server {
+    Server {
+        id: id.into(),
+        ..Server::default()
+    }
+}
+
+/// A song's file in its device's folder ([`Others`]).
+fn other_file(key: &str, modified: i64, size: i64) -> File {
+    File {
+        key: key.into(),
+        path: format!("song/{key}"),
+        lrc: format!("words/{key}"),
+        size,
+        modified,
+        ..File::default()
     }
 }
 

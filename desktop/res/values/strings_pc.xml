@@ -3,7 +3,6 @@
 <resources>
     <string name="pc_this">This PC</string>
     <string name="pc_default_output">Windows\' own output</string>
-    <string name="pc_not_yet">Not in the PC version yet</string>
     <string name="pc_no_output">There is nothing to play sound on.</string>
     <string name="pc_file_failed">This file could not be played.</string>
     <string name="pc_offline">Could not reach Spotify. Check the internet connection.</string>
@@ -61,7 +60,7 @@
     <string name="pc_leave_note">Your sign-ins, settings and playlists stay on this PC, ready if you install Siren again. Your music files are not touched.</string>
     <string name="pc_leave_all_note">Deletes your sign-ins, settings, and the playlists and likes kept only on this PC. This cannot be undone. Your music files are not touched.</string>
     <!-- in place of the phone's -->
-    <string name="local_empty">No songs here yet. Add the folder your music is in.</string>
+    <string name="local_empty">No songs yet. Add a music folder or a music server.</string>
     <string name="net_add_folder">Add a music folder</string>
     <string name="pc_ytm_sign_in_title">YouTube Music sign-in</string>
     <string name="pc_ytm_sign_in_failed">Could not sign in to YouTube Music: %1$s</string>
@@ -72,6 +71,7 @@
     <string name="pc_song_no_answer">YouTube did not answer. Try again in a moment.</string>
     <string name="pc_song_sign_in">Sign in to YouTube Music in Settings to play it.</string>
     <string name="pc_song_unplayable">YouTube Music says this song cannot be played now.</string>
+    <string name="pc_list_empty">This playlist is empty. Add songs to it first.</string>
     <string name="pc_song_refused">YouTube did not give this PC the song.</string>
     <string name="pc_song_unread">The song came, but its sound could not be read.</string>
     <!-- the phone's text under the same name, said of a PC -->
@@ -182,7 +182,6 @@
     <string name="pc_devices">Play on</string>
     <string name="pc_devices_looking">Looking for devices…</string>
     <string name="pc_outputs">This PC\'s sound outputs</string>
-    <string name="pc_output_spotify">Spotify songs come out of Windows\' default output</string>
     <string name="pc_mute">Mute</string>
     <string name="pc_volume">Volume</string>
     <string name="pc_more">More</string>
@@ -205,7 +204,7 @@
     <string name="pc_none_found">No music files were found in these folders.</string>
     <string name="pc_folder_added">Added the folder %1$s</string>
     <string name="pc_folder_had">The folder %1$s is already there</string>
-    <string name="pc_welcome">Add a folder of music, or connect an account. Files and folders can be dropped on the window too.</string>
+    <string name="pc_welcome">Add a music folder or a music server, or connect an account. You can also drop files or folders on the window.</string>
     <string name="pc_search_none">There is nowhere to search yet. Add a folder of music, or connect an account.</string>
     <!-- the settings (F6) -->
     <string name="pc_set_find">Search settings</string>

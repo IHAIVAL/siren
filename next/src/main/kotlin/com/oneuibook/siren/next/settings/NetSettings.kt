@@ -163,7 +163,7 @@ internal fun NetServerPage(m: BrowseModel, id: String) {
     form.password.onTyped { form.accountTyped() }
 
     if (old == null) Group(stringResource(R.string.net_kind)) {
-        for ((i, k) in NetServer.KINDS.withIndex()) {
+        for ((i, k) in NetDevice.KINDS.withIndex()) {
             if (i > 0) GroupSeparator()
             Option(stringResource(kindName(k)), k == kind) { form.pick(k) }
         }

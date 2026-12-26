@@ -5,7 +5,10 @@
 
 use crate::random;
 use crate::seal::{Replay, Seal};
-use crate::wire::{CMD, DIG, DOC, DOC_PIECE, GOT, HAND, HERE, PART, Peer, STATE, Session, TAKE, WANT, WATCH, valid_id};
+use crate::wire::{
+    CMD, DIG, DOC, DOC_PIECE, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer, STATE, Session, TAKE, WANT,
+    WATCH, valid_id,
+};
 use siren_text::json::{Object, Value, object};
 use siren_text::{take, units};
 
@@ -62,6 +65,17 @@ pub enum Heard {
     },
     /// `dig`, `doc`, `want` or `part` ([`crate::wire`]).
     Sync {
+        from: Peer,
+        kind: &'static str,
+        body: Value,
+    },
+    /// It wants to be dialled, and to hear `word` first ([`crate::lane`]).
+    Lane {
+        from: Peer,
+        word: String,
+    },
+    /// `give`, `gave` or `nogive` ([`crate::wire`]).
+    Parcel {
         from: Peer,
         kind: &'static str,
         body: Value,
@@ -210,6 +224,13 @@ impl Hub {
                 cmd: o.text("c"),
                 arg: o.long("arg", 0),
             },
+            LANE => Heard::Lane {
+                from,
+                word: Some(short("w")).filter(|w| !w.is_empty())?,
+            },
+            k if let Some(kind) = [GIVE, GAVE, NO_GIVE].into_iter().find(|s| *s == k) => {
+                Heard::Parcel { from, kind, body: o }
+            }
             k => Heard::Sync {
                 from,
                 kind: [DIG, DOC, DOC_PIECE, WANT, PART].into_iter().find(|s| *s == k)?,
@@ -264,11 +285,16 @@ impl Hub {
 
     /// False when `to` is not in reach now.
     pub fn send(&mut self, to: &str, kind: &str, body: Object, now: i64) -> bool {
-        let way = self.lines.iter().rfind(|l| l.is_to(to)).map(|l| l.way);
+        let way = self.way_to(to);
         if let Some(way) = way {
             self.say(way, kind, body, now);
         }
         way.is_some()
+    }
+
+    /// The way frames to device `id` go.
+    pub fn way_to(&self, id: &str) -> Option<Way> {
+        self.lines.iter().rfind(|l| l.is_to(id)).map(|l| l.way)
     }
 
     /// Every [`TICK_MS`].

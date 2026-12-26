@@ -6,7 +6,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -42,6 +39,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.browse.noteGround
 import com.oneuibook.siren.next.ytm.YtmStream
 import kotlinx.coroutines.delay
 
@@ -124,7 +122,7 @@ fun SongNote(app: PcApp) {
     if (since != null && (gone < SongComing.QUIET_MS || !s.playback.playing)) return
     val look = LocalLook.current
     Box(Modifier.fillMaxSize().padding(bottom = 96.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
-        Row(Modifier.testTag("song note").widthIn(max = 400.dp).shadow(12.dp, RoundedCornerShape(20.dp)).background(if (look.dark) Color(0xFF2C2C2E) else Color.White, RoundedCornerShape(20.dp))
+        Row(Modifier.testTag("song note").widthIn(max = 400.dp).noteGround(look.dark)
             .padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (at is SongComing.At.Lost) {
                 Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {

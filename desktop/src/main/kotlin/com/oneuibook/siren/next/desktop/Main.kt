@@ -20,6 +20,8 @@ import androidx.compose.ui.window.rememberWindowState
 import com.oneuibook.siren.next.desktop.ffi.FrameButton
 import com.oneuibook.siren.next.desktop.ffi.fillScreen
 import com.oneuibook.siren.next.desktop.ffi.nameProcess
+import com.oneuibook.siren.next.desktop.ffi.standIn
+import com.oneuibook.siren.next.desktop.ffi.startedWith
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.frame.Letters
 import com.oneuibook.siren.next.desktop.frame.WindowFrame
@@ -40,19 +42,21 @@ import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
-const val VERSION = "0.9.0"
+const val VERSION = "0.13.0"
 
 /**
  * `--check <folder>` and `--shots <folder> <size> [short]`: what CI runs, see [SelfCheck] and [Shots]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and
  * `--uninstall`: Siren's way onto this PC and away from it, see [PcPlace]; otherwise the app. `--within <folder>`: with all that is
- * its own in that folder, for the check of those ways.
+ * its own in that folder, for the check of those ways. `--open <files>`, last: music files the user opens with Siren, see [PcOpens].
  */
 fun main(args: Array<String>) {
     // (one that cannot start ends: without a window it would stay, keep the next one from opening, and be waited for by [placing])
     try { siren(args) } catch (e: Throwable) { e.printStackTrace(); exitProcess(1) }
 }
 
-private fun siren(args: Array<String>) {
+private fun siren(all: Array<String>) {
+    // (what comes after it are files, whatever they are called)
+    val args = all.takeWhile { it != PcOpens.WORD }
     Meter.start.mark("java")
     Libraries.find()
     fun after(asked: String) = args.indexOf(asked).takeIf { it >= 0 }?.let { args.getOrElse(it + 1) { "." } }
@@ -66,6 +70,12 @@ private fun siren(args: Array<String>) {
     if (home.installed) runCatching { nameProcess(PcPlace.ID) }
     if ("--place" in args) return placing(home, asked(after("--place")), dir)
     if ("--uninstall" in args) return leaving(home, dir)
+    val opens = PcOpens(dir)
+    if (PcOpens.WORD in all) {
+        opens.ask(startedWith(PcOpens.WORD))
+        // (Windows started it in the files' folder, which could not be moved or taken away while Siren stands in it)
+        home.here?.let { runCatching { standIn(it.path) } }
+    }
     val one = OnlyOne.of(dir) ?: return
     Meter.start.mark("libraries")
     Opening.ahead()
@@ -114,6 +124,7 @@ private fun siren(args: Array<String>) {
         }
         // (out here: nothing inside a hidden window is asked again until it is back)
         made?.let { app -> LaunchedEffect(app, state.isMinimized, shown) { app.visible = shown && !state.isMinimized; Meter.frames.seen = app.visible; app.browse.onScreen(app.visible) } }
+        made?.let { app -> LaunchedEffect(app) { app.opened.follow(opens) } }
         SirenWindow(
             state = state,
             visible = shown,
@@ -149,10 +160,12 @@ private fun siren(args: Array<String>) {
                 Meter.thread.started = true
                 home.isUp()
                 app.startPlayers()
+                if (Pc.windows) app.startClips(window.windowHandle)
                 app.keys.start(window.windowHandle)
                 app.tray.start(window.windowHandle, window.graphicsConfiguration.defaultTransform.scaleX)
-                app.started(Meter.start[StartTimes.SCREEN]!!)
+                app.started(Meter.start[StartTimes.SCREEN]!!, user = check == null && tour == null && shots == null)
                 app.sayIfSoftware(Meter.drawing.software)
+                app.startAhead(window.graphicsConfiguration.defaultTransform.scaleX.toFloat())
                 app.own.lookForMissing()
                 withContext(Dispatchers.IO) { home.dateJars() }
                 if (FELL_BACK in args) app.own.fellBack(after(FELL_BACK)?.takeUnless { it.startsWith("-") || it == "." })
@@ -167,10 +180,12 @@ private fun siren(args: Array<String>) {
             LaunchedEffect(calls) { if (calls > 0) { window.toFront(); window.requestFocus() } }
             DisposableEffect(Unit) {
                 val seen = object : WindowAdapter() {
-                    override fun windowGainedFocus(e: WindowEvent) = app.inFront()
-                    override fun windowLostFocus(e: WindowEvent) = app.shortcuts.left()
+                    override fun windowGainedFocus(e: WindowEvent) { app.ahead.front = true; app.inFront() }
+                    override fun windowLostFocus(e: WindowEvent) { app.ahead.front = false; app.shortcuts.left() }
                 }
                 window.addWindowFocusListener(seen)
+                // (it has the keyboard already when Siren was just opened)
+                app.ahead.front = window.isFocused
                 onDispose { window.removeWindowFocusListener(seen) }
             }
             LaunchedEffect(Unit) { app.touch = Touch.on(window, app.desk, { app.prefs.getBoolean(Touch.AS_FINGER, false) }) { app.trail.forward() } }

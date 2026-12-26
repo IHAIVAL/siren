@@ -54,6 +54,7 @@ fn song(v: &Value) -> Song {
         album_id: text(v, "albumId"),
         artist_id: text(v, "artistId"),
         uri: text(v, "uri"),
+        ..Song::default()
     }
 }
 
@@ -122,6 +123,7 @@ fn peer(v: &Value) -> Peer {
         title: text(v, "title"),
         artist: text(v, "artist"),
         playing: v["playing"] == true,
+        ..Peer::default()
     }
 }
 
@@ -450,6 +452,8 @@ impl Talk {
                 Heard::Cmd { from, cmd, arg } => json!(["cmd", from.id, cmd, arg]),
                 Heard::Sync { from, kind, body } => json!(["sync", from.id, kind, said(&body)]),
                 Heard::Gone(p) => json!(["gone", p.id]),
+                // (words the old link had not)
+                Heard::Lane { .. } | Heard::Parcel { .. } => unreachable!(),
             },
         })
     }

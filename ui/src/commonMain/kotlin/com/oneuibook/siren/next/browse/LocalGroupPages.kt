@@ -92,6 +92,8 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
     if (table) {
         var menu by remember { mutableStateOf(false) }
         val covers = albumCovers(m, item, tracks)
+        val ctx = LocalContext.current
+        val give = givable(ctx, items)
         LocalAlbumTable(m, a, item, padding, tracks, items, checks, meta, clip, notes, { whole = true }, onArtist) { menu = true }
         if (menu) OverBars(m, "local_album") {
             MenuSheet("local_album:" + item.uri, item.title, item.subtitle, item.image, buildList {
@@ -99,6 +101,7 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
                 add(MenuEntry(stringResource(R.string.add_to_queue), BIcon.LIST) { m.menu.enqueueAll(a, items, false) })
                 if (m.playlists != null) add(MenuEntry(stringResource(R.string.upl_add_all), BIcon.PLUS) { m.menu.sharing = SharePick(items, item.title, item.image) })
                 if (notes != null) add(MenuEntry(stringResource(R.string.album_notes_source), BIcon.INFO) { whole = true })
+                if (give.isNotEmpty()) add(giveEntry(ctx, m.menu, give, item.title, item.image))
                 for ((label, does) in covers) add(MenuEntry(stringResource(label), BIcon.ALBUM, run = does))
             }) { menu = false }
         }
@@ -165,7 +168,10 @@ private fun albumLine(lib: LocalLibrary?, tracks: List<LocalSong>): String {
 @Composable
 private fun AlbumChips(m: BrowseModel, item: BrowseItem, tracks: List<LocalSong>, sort: MutableState<String>) {
     val covers = albumCovers(m, item, tracks)
-    LocalChips(ALBUM_SORT, sort, tracks.mapNotNull { it.net }) {
+    val ctx = LocalContext.current
+    val give = givable(ctx, remember(tracks) { tracks.map(LocalLibrary::item) })
+    LocalChips(ALBUM_SORT, sort, tracks.mapNotNull { it.server }) {
+        if (give.isNotEmpty()) item { giveEntry(ctx, m.menu, give, item.title, item.image).let { Chip(it.title, false, it.run) } }
         for ((label, does) in covers) item { Chip(stringResource(label), false, does) }
     }
 }
@@ -219,14 +225,14 @@ internal fun LocalArtistPage(m: BrowseModel, a: BrowseActions, group: BrowseItem
         val does = localDoes(a, tracks, item)
         val net = com.oneuibook.siren.next.settings.netMusic()
         TablePage(m, a, item.title, padding, t, does, { it.item.id in checks }, list = state, washed = false,
-            before = { places(m, a, item, items, centred = true); item(key = "find") { FindRow(t, net, tracks.mapNotNull { it.net }) } },
+            before = { places(m, a, item, items, centred = true); item(key = "find") { FindRow(t, net, tracks.mapNotNull { it.server }) } },
             after = { if (about != null) item(key = "about") { ArtistAbout(about) } }) { hero({ t.playAll(does) }, { t.shuffle(does) }) }
         return
     }
     PageFrame(item.title, padding, onBack = { m.back() }, state = state, fullBleed = true) {
         item(key = "hero") { hero({ play(null, false) }, { play(null, true) }) }
         places(m, a, item, items, centred = true)
-        item(key = "sorts") { Box(Modifier.testTag(LocalPages.TAG_LIST)) { LocalChips(LIST_SORT, sort, tracks.mapNotNull { it.net }) } }
+        item(key = "sorts") { Box(Modifier.testTag(LocalPages.TAG_LIST)) { LocalChips(LIST_SORT, sort, tracks.mapNotNull { it.server }) } }
         itemsIndexed(items, key = { _, it -> it.id }) { i, it -> TrackRow(it, it.id in checks, { play(i, false) }) }
         if (about != null) item(key = "about") { ArtistAbout(about) }
     }

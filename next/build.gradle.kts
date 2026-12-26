@@ -241,6 +241,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/HomeBoard*Test (the board of home's rows in the settings, home's answers read off the main thread).
 val homeBoard = "*.HomeBoard*Test"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(homeBoard) } }
+// And browse/GiveSheetTest (an album's page and the sheet over it): after other tests in one JVM what it writes is not drawn.
+val giveSheet = "*.GiveSheetTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(giveSheet) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -267,6 +270,7 @@ afterEvaluate {
         filter { includeTestsMatching(listPages) }
         filter { includeTestsMatching(lyricsWay) }
         filter { includeTestsMatching(homeBoard) }
+        filter { includeTestsMatching(giveSheet) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

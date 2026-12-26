@@ -20,7 +20,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -34,6 +39,8 @@ import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.desktop.design.Chevron
 import com.oneuibook.siren.next.desktop.design.GlyphButton
 import com.oneuibook.siren.next.desktop.design.IconButton
+import com.oneuibook.siren.next.desktop.design.LocalBeat
+import com.oneuibook.siren.next.desktop.design.LocalGround
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Slider
@@ -44,33 +51,41 @@ import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.under
+import com.oneuibook.siren.next.desktop.ffi.savingBattery
+import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.GlyphIcon
+import com.oneuibook.siren.next.ui.QualityLook
 import com.oneuibook.siren.next.ui.menuAnchor
+import com.oneuibook.siren.next.ui.seekWave
 
 internal const val TAG_BAR = "pc_bar"
 internal const val TAG_DEVICE = "pc_device"
+internal const val TAG_VIDEO_CHIP = "pc_video_chip"
 
 /**
  * The playing song along the window's foot, always there: its cover, title and ♡; the buttons over the time; its quality, the lyrics,
- * the queue, where it plays, how loud, and the way to the whole window. The one plateau, as a line ([PlayCard] is it as a card).
+ * the queue, where it plays, how loud, and the way to the whole window. The one plateau, as a line ([PlayCard] is it as a card). [window]: how wide
+ * the window is, whose ground is around the bar.
  */
 @Composable
-internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, w: Float) {
+internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
     val look = LocalLook.current
+    val w = window - 2 * Sizes.GAP
     val t = s.track
     // (the figures go first when the window gets narrow)
-    val quality = w >= ShellState.ALL_THREE
+    val quality = window >= ShellState.ALL_THREE
     // (the bar of the volume gives way to the song's)
-    val short = if (quality) w < 1280f else w < 960f
+    val short = if (quality) window < 1280f else window < 960f
     // (in the narrowest windows the panel's own tabs are the way to the lyrics and the queue)
-    val tabs = w >= 880f
+    val tabs = window >= 880f
     val edge = if (quality) (if (short) 436f else 464f) else if (!short) 344f else if (tabs) 320f else 256f
     val mid = (w - edge * 2f).coerceIn(220f, 520f)
     val soft = look.text2
+    val rail = look.text.copy(alpha = if (LocalGround.current?.covered == true) 0.24f else 0.14f)
     // (what a double click's first press shut or opened is as it was, under the whole window)
     var was by remember { mutableStateOf<PanelTab?>(null) }
     Box(Modifier.fillMaxWidth().height(Sizes.BAR.dp).testTag(TAG_BAR)) {
@@ -88,11 +103,11 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, w: Float) {
         }
         Column(Modifier.align(Alignment.Center).width(mid.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, 36, 22) }
-            SeekRow(p, s, time, look.accent, look.text.copy(alpha = 0.14f), soft, Modifier.padding(top = 2.dp))
+            SeekRow(p, s, time, look.accent, rail, soft, 10f, Modifier.padding(top = 2.dp))
         }
         Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (quality) QualityTag(p, s, soft, Modifier.padding(end = 6.dp))
-            Tail(p, s, look.text, soft, look.accent, look.text.copy(alpha = 0.14f), if (short) 56 else 84, tabs = tabs)
+            Tail(p, s, look.text, soft, look.accent, rail, if (short) 56 else 84, tabs = tabs)
             IconButton(BIcon.EXPAND, stringResource(R.string.pc_whole), Modifier.padding(start = 6.dp), ink = look.text, size = 16) { if (t != null) p.shell.whole(true) }
         }
     }
@@ -102,6 +117,16 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, w: Float) {
 internal fun Heart(p: Player, s: PlayerState, ink: Color, on: Color, modifier: Modifier = Modifier) {
     val liked = s.track?.let { it.liked || it.appLiked } == true
     IconButton(if (liked) BIcon.HEART_FILL else BIcon.HEART, stringResource(if (liked) R.string.pc_unlike else R.string.pc_like), modifier, ink = if (liked) on else ink, size = 16) { p.like() }
+}
+
+/** 영상, left of the heart: only on a song that is a video, and while it plays here. */
+@Composable
+internal fun VideoChip(p: Player, s: PlayerState, modifier: Modifier = Modifier) {
+    val videos = p.app.videos
+    val t = s.track
+    if (t == null || s.output.remote || !videos.has(t)) return
+    val on = videos.wanted(t)
+    Small(stringResource(R.string.video_chip), on, modifier.testTag(TAG_VIDEO_CHIP)) { videos.press(t, on, !savingBattery()) }
 }
 
 /** ⇄ ⏮ ▶ ⏭ ↻; [ground] and [glyph]: the round button's, [play] dp wide. */
@@ -115,16 +140,27 @@ internal fun RowScope.Controls(p: Player, s: PlayerState, ink: Color, soft: Colo
     GlyphButton(if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, stringResource(R.string.pc_repeat), ink = if (s.repeat != RepeatMode.OFF) on else soft, size = 18, box = box, onClick = p::repeat)
 }
 
-/** The time, the bar it is moved by, the song's length. */
+/** The time, the bar it is moved by, the song's length or what is left. [wave]: how high the phone's wave rises on it while it plays, dp. */
 @Composable
-internal fun SeekRow(p: Player, s: PlayerState, time: PlayTime, ink: Color, rail: Color, soft: Color, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+internal fun SeekRow(p: Player, s: PlayerState, time: PlayTime, ink: Color, rail: Color, soft: Color, wave: Float, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val beat = LocalBeat.current
     Now(time, soft)
-    Slider({ time.part }, stringResource(R.string.pc_seek), Modifier.weight(1f).padding(horizontal = 8.dp), ink, rail, enabled = s.track != null) { k ->
+    Slider({ time.part }, stringResource(R.string.pc_seek), Modifier.weight(1f).padding(horizontal = 8.dp), ink, rail, enabled = s.track != null, over = { to, y, held ->
+        beat.wave(held).let { if (it > 0f) seekWave(to, y, wave.dp.toPx(), it, beat.ms, ink) }
+    }) { k ->
         val to = (k * time.length).toLong()
         time.ms = to
         p.seek(to)
     }
-    Words(if (time.length > 0) clock(time.length) else "–:––", ink(11.5f, soft), Modifier.width(36.dp))
+    Ends(time, soft)
+}
+
+/** The song's length, or what is left of it. As wide as its longest, for the bar not to move with the seconds. */
+@Composable
+private fun Ends(time: PlayTime, soft: Color) {
+    val total = Looks.showTotal
+    val longest = clock(time.length).length + if (total) 0 else 1
+    Words(if (time.length > 0) Looks.endTime(time.length, if (total) 0 else time.second, ::clock, total) else "–:––", ink(11.5f, soft), Modifier.width(if (longest <= 5) 36.dp else (longest * 7).dp))
 }
 
 /** (alone, for nothing else to be drawn anew with each second) */
@@ -136,7 +172,15 @@ private fun Now(time: PlayTime, soft: Color) = Words(if (time.length > 0) clock(
 internal fun QualityTag(p: Player, s: PlayerState, ink: Color, modifier: Modifier = Modifier, longest: Boolean = false) {
     val steps = Quality.of(s)?.steps()
     val text = steps?.let { if (longest) it.first() else it.getOrElse(1) { _ -> it.last() } } ?: if (Quality.spotifyApp(s)) stringResource(R.string.quality_by_app) else return
-    Tag(text, ink, modifier.menuAnchor("quality"), onClick = p.menus::sound, tip = stringResource(R.string.pc_quality))
+    val beat = LocalBeat.current
+    val dark = LocalLook.current.dark
+    // (the letters as they are, and their colours over them)
+    val letters = if (!Looks.rainbow) Modifier else Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        beat.ms
+        drawContent()
+        drawRect(QualityLook.brush(size.width, ink.toArgb(), if (dark) 0f else 1f), blendMode = BlendMode.SrcIn)
+    }
+    Tag(text, if (Looks.rainbow) ink.copy(alpha = 1f) else ink, modifier.menuAnchor("quality"), rim = ink.copy(alpha = 0.45f), onClick = p.menus::sound, tip = stringResource(R.string.pc_quality), letters = letters)
 }
 
 /** The lyrics, the queue, where it plays, how loud. */

@@ -279,6 +279,8 @@ pub struct FilmWant {
     pub most: i32,
     /// The phone decodes VP9 in hardware.
     pub vp9: bool,
+    /// No step above this in H.264: 720 on a phone, 1080 on a PC.
+    pub h264: i32,
     /// Where the song is.
     pub at_ms: i64,
 }

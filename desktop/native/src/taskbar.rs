@@ -160,7 +160,7 @@ mod os {
     use super::words::{field, row};
     use super::{TaskbarButton, TaskbarListener, TaskbarPictures, TaskbarWords};
     use crate::DesktopError;
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
     use std::ffi::c_void;
     use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering::SeqCst};
     use std::sync::mpsc::{Sender, channel};
@@ -180,7 +180,7 @@ mod os {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         AppendMenuW, CallWindowProcW, CreateIcon, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
-        DestroyMenu, DestroyWindow, DispatchMessageW, EndMenu, GWLP_USERDATA, GWLP_WNDPROC, GetMessageW,
+        DestroyMenu, DestroyWindow, DispatchMessageW, EndMenu, FindWindowW, GWLP_USERDATA, GWLP_WNDPROC, GetMessageW,
         GetWindowLongPtrW, HICON, IsWindow, KillTimer, MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, PostMessageW,
         PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetForegroundWindow, SetMenuDefaultItem, SetTimer,
         SetWindowLongPtrW, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx, WINDOW_EX_STYLE, WM_APP,
@@ -207,6 +207,7 @@ mod os {
 
     const ICON: u32 = 1;
     const TRY_AGAIN: usize = 1;
+    const ASK_AGAIN: usize = 2;
     const TRY_AGAIN_MS: u32 = 2000;
     const TRIES: u32 = 15;
 
@@ -359,8 +360,9 @@ mod os {
         app: HWND,
         words: TaskbarWords,
         icons: Icons,
-        /// None: this Windows has no taskbar to ask.
-        list: Option<ITaskbarList3>,
+        /// None: Windows has not handed it out ([`Self::ask`]).
+        list: RefCell<Option<ITaskbarList3>>,
+        asked: Cell<u32>,
         listener: Arc<dyn TaskbarListener>,
         shared: Arc<Shared>,
         /// The taskbar was started anew (Explorer had ended): the icon is to be put there again.
@@ -426,17 +428,13 @@ mod os {
                 Some(module),
                 None,
             )?;
-            let list: windows_core::Result<ITaskbarList3> = CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER)
-                .and_then(|l: ITaskbarList3| l.HrInit().map(|()| l));
-            if let Err(e) = &list {
-                *held(&shared.trouble) = Some(e.to_string());
-            }
             let inner = Box::new(Inner {
                 hidden: window,
                 app: HWND(app as *mut c_void),
                 words,
                 icons: Icons::of(pictures)?,
-                list: list.ok(),
+                list: RefCell::new(None),
+                asked: Cell::new(0),
                 listener,
                 shared,
                 began: RegisterWindowMessageW(w!("TaskbarCreated")),
@@ -525,8 +523,12 @@ mod os {
                         self.place();
                     }
                     WM_TIMER => {
-                        let _ = KillTimer(Some(self.hidden), TRY_AGAIN);
-                        self.put();
+                        let _ = KillTimer(Some(self.hidden), w.0);
+                        if w.0 == ASK_AGAIN {
+                            self.place();
+                        } else {
+                            self.put();
+                        }
                     }
                     WM_SETTINGCHANGE => {
                         self.place();
@@ -542,6 +544,11 @@ mod os {
                         self.shared.in_tray.store(false, SeqCst);
                         self.tries.set(0);
                         self.put();
+                        // (the list was of the taskbar that is gone)
+                        self.list.replace(None);
+                        self.asked.set(0);
+                        self.placed.set(false);
+                        self.place();
                     }
                     _ => return false,
                 }
@@ -599,10 +606,47 @@ mod os {
             }
         }
 
+        /// Windows' list of what is in its taskbar. Now and then it says "not implemented" to `HrInit` (on a user's PC 12-26 at
+        /// Siren's start, though the tray took the icon at the same time; Wine's own tests saw it on Windows 10),
+        /// and without the list there are no buttons. So it is asked for again whenever there is something to tell them, and by
+        /// itself for a while.
+        fn ask(&self) -> Option<ITaskbarList3> {
+            if let Some(list) = &*self.list.borrow() {
+                return Some(list.clone());
+            }
+            // SAFETY: COM is set up on this thread, where the list is made, used and let go.
+            let list: windows_core::Result<ITaskbarList3> = unsafe {
+                CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER)
+                    .and_then(|l: ITaskbarList3| l.HrInit().map(|()| l))
+            };
+            match list {
+                Ok(l) => {
+                    self.list.replace(Some(l.clone()));
+                    Some(l)
+                }
+                Err(e) => {
+                    // SAFETY: the name is only looked up.
+                    let there = match unsafe { FindWindowW(w!("Shell_TrayWnd"), None) } {
+                        Ok(_) => "",
+                        Err(_) => ", no taskbar",
+                    };
+                    let asked = self.asked.get() + 1;
+                    self.asked.set(asked);
+                    *held(&self.shared.trouble) =
+                        Some(format!("no list of the taskbar's, asked {asked} times: {e}{there}"));
+                    if asked < TRIES {
+                        // SAFETY: a timer of this thread's own window.
+                        unsafe { SetTimer(Some(self.hidden), ASK_AGAIN, TRY_AGAIN_MS, None) };
+                    }
+                    None
+                }
+            }
+        }
+
         /// The three buttons as they are now; put under the window's picture when they are not there. A window that is not
         /// shown has none, and says so when it has one ([`PLACED`]).
         fn place(&self) {
-            let Some(list) = &self.list else { return };
+            let Some(list) = self.ask() else { return };
             let (song, playing) = held(&self.shared.now).clone();
             let icons = if light() { &self.icons.black } else { &self.icons.white };
             let button = |id: u32, icon: HICON, tip: &str| THUMBBUTTON {

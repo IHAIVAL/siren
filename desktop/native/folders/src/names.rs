@@ -4,7 +4,7 @@ use siren_text::regex::Regex;
 use siren_text::{digit, is_digit_unit, is_space, re, trim};
 use std::sync::LazyLock;
 
-const AUDIO: [&str; 15] = [
+pub const AUDIO: [&str; 15] = [
     "mp3", "flac", "m4a", "mp4", "aac", "ogg", "oga", "opus", "wav", "aif", "aiff", "mka", "ape", "wv", "3gp",
 ];
 const IMAGE: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
@@ -41,15 +41,19 @@ fn stem(name: &str) -> &str {
     name.rsplit_once('.').map_or(name, |(s, _)| s)
 }
 
-/// The folder's cover among its pictures' names: a cover name first, else its only picture.
-pub fn cover(images: &[String]) -> Option<&String> {
+/// The picture among a folder's that is named as its cover.
+pub fn named_cover(images: &[String]) -> Option<&String> {
     COVER
         .iter()
         .find_map(|c| images.iter().find(|i| stem(i).to_lowercase() == *c))
-        .or(match images {
-            [only] => Some(only),
-            _ => None,
-        })
+}
+
+/// The folder's cover among its pictures' names: a cover name first, else its only picture.
+pub fn cover(images: &[String]) -> Option<&String> {
+    named_cover(images).or(match images {
+        [only] => Some(only),
+        _ => None,
+    })
 }
 
 /// Disc and track (0: not said) and title read off a file name: "01 - Title.flac", "1-03 Title.mp3", "2.05. Title.m4a".

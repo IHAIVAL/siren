@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,7 +58,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.currentStateAsState
@@ -720,7 +718,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             androidx.compose.runtime.SideEffect { shownVideo.boxW = (box.w * win.density).toInt(); shownVideo.boxH = (box.h * win.density).toInt() }
         }
         Own { VideoPart() }
-        val dissolveShader = remember { if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { android.graphics.RuntimeShader(Dissolve.AGSL) }.getOrNull() else null }
+        val leavingMask = remember { LeavingMask() }
         androidx.compose.runtime.SideEffect {
             // (b65 G4: behind another app only, the clip waits paused, so it is there at once on the way back)
             // (b68 X2: paused while the album side shows, so it goes on from the picture that turned)
@@ -1259,7 +1257,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                         Box(Modifier.fillMaxSize().graphicsLayer {
                             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                             val t = dv.k.value
-                            alpha = if (dv.masked && dissolveShader == null) 1f - Dissolve.curve(t) else ArtChange.leavingAlpha(dv.style, t)
+                            alpha = leavingMask.alpha(dv.style, t)
                             // (the parent layer carries the new stage's move and zoom: this face's own is taken relative to it)
                             val z = ArtChange.stageScale(dv.style, t)
                             val sc = ArtChange.leavingScale(dv.style, t) / z
@@ -1270,42 +1268,10 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                         }.drawWithContent {
                             if (dv.firstK < 0f) dv.firstK = dv.k.value
                             clipRect(stageBox.l.dp.toPx(), stageBox.t.dp.toPx(), stageBox.r.dp.toPx(), stageBox.b.dp.toPx()) { this@drawWithContent.drawContent() }
-                            val t = dv.k.value
-                            if (dv.style == ArtChange.Style.IRIS) {
-                                val c = cvNow().let { androidx.compose.ui.geometry.Offset(it.cx.dp.toPx(), it.cy.dp.toPx()) }
-                                val far = listOf(stageBox.l to stageBox.t, stageBox.r to stageBox.t, stageBox.l to stageBox.b, stageBox.r to stageBox.b)
-                                    .maxOf { (x, y) -> kotlin.math.hypot(x.dp.toPx() - c.x, y.dp.toPx() - c.y) }
-                                val edge = ArtChange.irisEdge(t, far)
-                                val outer = edge + ArtChange.IRIS_SOFT * far
-                                if (outer > 0.5f) {
-                                    val stops = if (edge >= 0f) arrayOf(0f to Color.Transparent, edge / outer to Color.Transparent, 1f to Color.Black)
-                                        else arrayOf(0f to Color.Black.copy(alpha = (-edge / (outer - edge)).coerceIn(0f, 1f)), 1f to Color.Black)
-                                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(*stops, center = c, radius = outer),
-                                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-                                }
-                            } else if (dv.style == ArtChange.Style.WIPE) {
-                                val l = stageBox.l.dp.toPx(); val w = stageBox.w.dp.toPx()
-                                val e = ArtChange.wipeEdge(t)
-                                val (xa, xb) = if (dv.dir < 0) (l + (1f - e) * w) to (l + (1f - e - ArtChange.WIPE_SOFT) * w)
-                                    else (l + e * w) to (l + (e + ArtChange.WIPE_SOFT) * w)
-                                drawRect(androidx.compose.ui.graphics.Brush.linearGradient(0f to Color.Black, 1f to Color.Transparent,
-                                    start = androidx.compose.ui.geometry.Offset(xa, 0f), end = androidx.compose.ui.geometry.Offset(xb, 0f)),
-                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-                            }
-                            val sh = dissolveShader
-                            if (dv.masked && sh != null && android.os.Build.VERSION.SDK_INT >= 33) {
-                                val cw = cvNow().w.dp.toPx().coerceAtLeast(1f)
-                                sh.setFloatUniform("size", cw, size.height)
-                                sh.setFloatUniform("th", Dissolve.threshold(Dissolve.curve(dv.k.value)))
-                                sh.setFloatUniform("seed", dv.seed)
-                                // (2.0.1 D9: this picture's own noise quantiles, so the wiped share follows the progress)
-                                val q = dv.knots(size.width / cw * Dissolve.CELLS, size.height / cw * Dissolve.CELLS)
-                                sh.setFloatUniform("qa", q[0], q[1], q[2], q[3])
-                                sh.setFloatUniform("qb", q[4], q[5], q[6], q[7])
-                                sh.setFloatUniform("q8", q[8])
-                                sh.setFloatUniform("cells", Dissolve.CELLS)
-                                sh.setFloatUniform("soft", Dissolve.SOFT)
-                                drawRect(androidx.compose.ui.graphics.ShaderBrush(sh), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                            val cv = cvNow()
+                            with(leavingMask) {
+                                wipe(dv, dv.k.value, androidx.compose.ui.geometry.Rect(stageBox.l.dp.toPx(), stageBox.t.dp.toPx(), stageBox.r.dp.toPx(), stageBox.b.dp.toPx()),
+                                    androidx.compose.ui.geometry.Offset(cv.cx.dp.toPx(), cv.cy.dp.toPx()), cv.w.dp.toPx())
                             }
                         }) {
                             StageBack(dv.leaving, dark = themeDark, rests = rests)
@@ -2053,11 +2019,15 @@ private fun leave(motion: PlayerMotion, splits: Boolean) {
 }
 
 /** A long press on line [i] of the lyrics [page]: the lines for a picture to share are chosen, that one already. */
-private fun shareLine(app: SirenApp, t: com.oneuibook.siren.next.state.Track?, words: com.oneuibook.siren.next.lyrics.Lyrics?, page: List<LyricsTimeline.Shown>, i: Int) {
+internal fun shareLine(app: SirenApp, t: com.oneuibook.siren.next.state.Track?, words: com.oneuibook.siren.next.lyrics.Lyrics?, page: List<LyricsTimeline.Shown>, i: Int) {
     if (t == null || words == null) return
     val at = com.oneuibook.siren.next.browse.ShareJob.rowOf(com.oneuibook.siren.next.browse.ShareJob.rows(words), page, i)
-    if (at >= 0) app.sharing = com.oneuibook.siren.next.browse.ShareJob.lyrics(t, words, at)
+    if (at >= 0) app.sharing = lyricsJob(app, t, words, at)
 }
+
+/** [t]'s lyrics to share, at the times the song has them (the user's shift, [com.oneuibook.siren.next.lyrics.LyricOffsets]), and the file it is if it is the user's own. */
+private fun lyricsJob(app: SirenApp, t: com.oneuibook.siren.next.state.Track, words: com.oneuibook.siren.next.lyrics.Lyrics, at: Int) =
+    com.oneuibook.siren.next.browse.ShareJob.lyrics(t, words, at, late = app.lyricOffsets.shiftOf(t.id), file = app.library.song(t.id.value))
 
 /**
  * Aa (old lyricsQuickMenu): the lyrics' size −/+ and the sync ±0.25 s (both stay open, their value in the title), the
@@ -2107,7 +2077,7 @@ internal fun aaEntries(c: android.content.Context, app: SirenApp, id: TrackId?, 
         if (words != null && rows.isNotEmpty())
             e += MenuEntry(c.getString(R.string.lyrics_share), com.oneuibook.siren.next.browse.BIcon.LINK) {
                 val now = app.store.value.let { st -> app.lyricClock.at(st.playback, st.track?.id, android.os.SystemClock.elapsedRealtime()) } - app.lyricOffsets.shiftOf(id)
-                app.sharing = com.oneuibook.siren.next.browse.ShareJob.lyrics(t, words, com.oneuibook.siren.next.browse.ShareJob.sung(rows, now))
+                app.sharing = lyricsJob(app, t, words, com.oneuibook.siren.next.browse.ShareJob.sung(rows, now))
             }
         e += MenuEntry(c.getString(R.string.lyrics_hook), com.oneuibook.siren.next.browse.BIcon.LINK) { app.linking = t }
         // (old Prism 9.5 A1A6: write or edit this song's lyrics; saved lyrics win over every online source)

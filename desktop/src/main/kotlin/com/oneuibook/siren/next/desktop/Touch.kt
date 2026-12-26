@@ -62,13 +62,8 @@ class Touch private constructor(private val window: ComposeWindow, private val k
             Hand.To.NOBODY -> true
             Hand.To.GONE -> { super.dispatchEvent(e); send(PointerEventType.Exit, e, at.x, at.y, PointerType.Mouse, false); true }
             else -> {
-                if (to == Hand.To.DOWN) {
-                    // (the mouse that hovered is no longer there: it would be a second pointer beside the finger)
-                    if (!send(PointerEventType.Exit, e, at.x, at.y, PointerType.Mouse, false)) return false
-                    e.component.requestFocusInWindow()
-                }
-                send(when (to) { Hand.To.DOWN -> PointerEventType.Press; Hand.To.DRAG -> PointerEventType.Move; else -> PointerEventType.Release },
-                    e, at.x, at.y, PointerType.Touch, to != Hand.To.UP)
+                if (to == Hand.To.DOWN && scene() != null) e.component.requestFocusInWindow()
+                give(to, finger == false) { what, type, down -> send(what, e, at.x, at.y, type, down) }
             }
         }
     }
@@ -145,6 +140,17 @@ class Touch private constructor(private val window: ComposeWindow, private val k
         internal const val HOLD_AFTER_MS = 700L
         /** Pref: the mouse's first button drags the lists. */
         const val AS_FINGER = "pc_mouse_finger"
+
+        /** What a finger's [to] is for the screens, handed on one after another by [send], which says whether it could. [stays]: a mouse made it, and is still there. */
+        internal fun give(to: Hand.To, stays: Boolean, send: (what: PointerEventType, by: PointerType, down: Boolean) -> Boolean): Boolean {
+            // (the mouse that hovered is no longer there: it would be a second pointer beside the finger)
+            if (to == Hand.To.DOWN && !send(PointerEventType.Exit, PointerType.Mouse, false)) return false
+            val what = when (to) { Hand.To.DOWN -> PointerEventType.Press; Hand.To.DRAG -> PointerEventType.Move; else -> PointerEventType.Release }
+            val sent = send(what, PointerType.Touch, to != Hand.To.UP)
+            // (what comes with the mouse is back for its next press, without a move in between)
+            if (to == Hand.To.UP && stays) send(PointerEventType.Move, PointerType.Mouse, false)
+            return sent
+        }
 
         /** On the window's thread, once [window] is shown; what became of it, for the report. */
         fun on(window: ComposeWindow, desk: Desk, asFinger: () -> Boolean, forward: () -> Unit): String {

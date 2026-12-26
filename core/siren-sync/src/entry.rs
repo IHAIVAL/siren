@@ -37,12 +37,31 @@ pub struct Entry {
     pub ouri: String,
 }
 
+/// The place a file in one of a PC's own folders has in its id ("net.<this>.<key>"), where a music server's song has the server.
+const FOLDERS: &str = "net.00000000.";
+
+/// The place a file on another of the user's devices has there, before that device's id: this device plays it from there.
+const LINK: &str = "net.link.";
+
+/// A song id of a music server's: the same song on every device that has the server. A file in a PC's folders is that PC's
+/// alone, and one on another device ([`of_link`]) that device's.
+pub fn of_server(id: &str) -> bool {
+    id.starts_with("net.") && !id.starts_with(FOLDERS) && !id.starts_with(LINK)
+}
+
+/// The device whose file it is and its id there, when the song is played from another of the user's devices
+/// ("net.link.<device>.<id>").
+pub fn of_link(id: &str) -> Option<(&str, &str)> {
+    id.strip_prefix(LINK)?.split_once('.')
+}
+
 impl Entry {
     pub fn is_local(&self) -> bool {
         self.source == LOCAL
     }
 
-    /// A song of a music server ("net.<server>.<key>"): the same id on every device that has the server.
+    /// A song of a music server ("net.<server>.<key>"): the same id on every device that has the server. A file in a PC's own
+    /// folders goes by such an id too ([`of_server`] tells them apart).
     pub fn is_net(&self) -> bool {
         self.is_local() && self.id.starts_with("net.")
     }

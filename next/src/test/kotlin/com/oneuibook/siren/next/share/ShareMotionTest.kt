@@ -61,6 +61,48 @@ class ShareMotionTest {
         assertEquals(listOf(1.6f, 2.8f, 3.6f), ShareTimes(listOf(ShareLine("a b"), ShareLine("ab ".repeat(10)), ShareLine("abc ".repeat(20)))).secs.toList())
     }
 
+    /** With the song's sound (docs/SHARE_SOUND_PLAN.md 4) every line fills when it is heard, however long it is, and what is between them is waited for. */
+    @Test fun withSoundTheLinesAreWhereTheSongHasThem() {
+        val lines = listOf(line(8_000, 300), line(12_000, 9_000), line(30_000, 2_500))
+        val part = SharePart.ofLines(lines, 0)!!
+        val s = ShareTimes(lines, part)
+        assertEquals(part.lenMs / 1000f, s.length, 0f)
+        for ((i, l) in lines.withIndex()) {
+            assertEquals((l.sung!!.startMs - part.fromMs) / 1000f, s.from[i], 1e-4f)
+            assertEquals((l.sung!!.spans.last().endMs - l.sung!!.startMs) / 1000f, s.secs[i], 1e-4f)
+        }
+        assertEquals("dim before the first", ShareTimes.DIM, s.low(s.from[0]), 0.001f)
+        assertEquals("a long line half sung", listOf(1f, 0f), listOf(s.on(1, s.from[1] + 4f), s.on(2, s.from[1] + 4f)))
+        assertEquals(listOf(1f, 1f), listOf(0f, s.length).map(s::low))
+        assertTrue("whole again before the sound is gone", s.whole <= s.length)
+        // two singers at once: the first is not dim while it still sings
+        val duet = listOf(line(8_000, 4_000), line(10_000, 4_000))
+        val d = ShareTimes(duet, SharePart.ofLines(duet, 0))
+        assertEquals(listOf(1f, 1f), listOf(0, 1).map { d.on(it, d.from[0] + 3.5f) })
+        // at the song's very start and very end nothing is before 0 or after its end
+        val edge = listOf(line(200, 2_000), line(6_000, 3_900))
+        val e = ShareTimes(edge, SharePart.ofLines(edge, 10_000))
+        assertEquals(10f, e.length, 0f); assertEquals(0.2f, e.from[0], 1e-4f)
+        assertEquals(listOf(1f, 1f), listOf(0f, e.length).map(e::low))
+        // its frames: as long as the sound, both ends the still picture
+        for (l in ShareCard.looks(true)) {
+            val words = ShareCard.Words("Paper Moon", "Made Up Band", lines)
+            val p = ShareCard.plan(l, Size.CARD, words)
+            val m = ShareMotion(p, art(), ShareCard.draw(p, art()), words, part)
+            assertEquals(part.lenMs * ShareMotion.FPS / 1000, m.frames.toFloat(), 1f)
+            assertTrue("$l", m.frame(0).still && m.frame(m.frames - 1).still && !m.frame(m.frames / 2).still)
+        }
+        // a song without lyrics stands still, but for the glass card's lights
+        val song = ShareCard.Words("Paper Moon", "Made Up Band")
+        for (l in ShareCard.looks(true)) {
+            val p = ShareCard.plan(l, Size.CARD, song)
+            val m = ShareMotion(p, art(), ShareCard.draw(p, art()), song, Stretch(50_000, 30_000))
+            assertEquals(900, m.frames)
+            assertEquals("$l", l != Look.GLASS, m.frame(450).still)
+            assertTrue(m.frame(0).still && m.frame(899).still)
+        }
+    }
+
     @Test fun lettersFillAsTheyAreSungAndNeverGoBack() {
         val s = ShareTimes(three)
         // (the first word of four letters, of 15, in a tenth of the time; nothing in the rest after it)

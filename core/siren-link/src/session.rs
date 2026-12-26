@@ -4,7 +4,7 @@ use crate::wire::{MAX_SONGS, Owner, Peer, STATE_NEXT, Session, Song};
 use siren_play::song::PhoneSong;
 use siren_play::spotify::is_siren_name;
 use siren_play::state::{Output, OutputKind, Place, PlaceKind, Playback, Quality, Repeat, State, Track};
-use siren_sync::entry::{Entry, LOCAL, SPOTIFY, YTM};
+use siren_sync::entry::{Entry, LOCAL, SPOTIFY, YTM, of_link};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -57,14 +57,28 @@ impl From<&PhoneSong> for Song {
                 artist_id: s.ytm_artist.clone(),
                 ..what
             },
-            None => Self {
-                src: LOCAL.into(),
-                // (a music server's song has the same id on every device)
-                id: s.net.as_ref().map_or_else(|| s.id.to_string(), |n| format!("net.{n}")),
-                uri: s.uri.clone(),
-                ..what
-            },
+            // (a music server's song has the same id on every device)
+            None => {
+                let id = s.net.as_ref().map_or_else(|| s.id.to_string(), |n| format!("net.{n}"));
+                file_of(id, s.uri.clone(), what)
+            }
         }
+    }
+}
+
+/// `what` as the song file `id`; one played from another device's file is told as that device's.
+fn file_of(id: String, uri: String, what: Song) -> Song {
+    let there = of_link(&id).map(|(dev, id)| (dev.to_owned(), id.to_owned()));
+    let (dev, id, uri) = match there {
+        Some((dev, id)) => (dev, id, String::new()),
+        None => (String::new(), id, uri),
+    };
+    Song {
+        src: LOCAL.into(),
+        id,
+        uri,
+        dev,
+        ..what
     }
 }
 
@@ -76,15 +90,8 @@ fn of_entry(e: &Entry) -> Option<Song> {
         .split_once(':')
         .map(|(s, i)| (s.to_owned(), i.to_owned()))?;
     let local = e.is_local();
-    let known = |s: &str| if local { s.to_owned() } else { String::new() };
-    Some(Song {
-        src: match &*e.source {
-            LOCAL => LOCAL,
-            YTM => YTM,
-            _ => SPOTIFY,
-        }
-        .into(),
-        id,
+    let what = Song {
+        src: if e.source == YTM { YTM } else { SPOTIFY }.into(),
         title: e.title.clone(),
         artist: e.artist.clone(),
         album: e.album.clone(),
@@ -93,7 +100,12 @@ fn of_entry(e: &Entry) -> Option<Song> {
         isrc: e.isrc.clone(),
         album_id: last(&e.album_uri),
         artist_id: last(&e.artist_uri),
-        uri: known(&e.uri),
+        ..Song::default()
+    };
+    Some(if local {
+        file_of(id, e.uri.clone(), what)
+    } else {
+        Song { id, ..what }
     })
 }
 
@@ -362,7 +374,10 @@ pub fn mixed_list(q: &SharedQueue, shuffle: bool, now: Now) -> Option<Session> {
 pub fn track(s: &Song, peer: &str, mine: &dyn Fn(&Song) -> Option<String>) -> Track {
     let local = s.src == LOCAL;
     let id = match &*s.src {
-        LOCAL => mine(s).unwrap_or_else(|| format!("local:link.{peer}.{}", s.id)),
+        LOCAL => mine(s).unwrap_or_else(|| {
+            let of = if s.dev.is_empty() { peer } else { &s.dev };
+            format!("local:link.{of}.{}", s.id)
+        }),
         YTM => format!("ytm:{}", s.id),
         _ => format!("spotify:{}", s.id),
     };

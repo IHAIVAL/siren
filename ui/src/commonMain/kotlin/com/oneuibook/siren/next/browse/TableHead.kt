@@ -113,7 +113,7 @@ internal class TableTop(val t: TrackTable, val title: String, val side: Dp, val 
 private fun TableStrip(top: TableTop, state: LazyListState) {
     val look = LocalLook.current
     val up by remember(top) { computedStateOf { top.fold() > 0f } }
-    if (up) Row(Modifier.fillMaxWidth().height(TableTop.STRIP_DP.dp).graphicsLayer { alpha = top.fold() }.background(look.bg).scrollable(state, Orientation.Vertical, reverseDirection = true)
+    if (up) Row(Modifier.fillMaxWidth().height(TableTop.STRIP_DP.dp).graphicsLayer { alpha = top.fold() }.pageGround(look).scrollable(state, Orientation.Vertical, reverseDirection = true)
         .testTag(TAG_DESK_STRIP).padding(start = top.side + 12.dp, end = top.side + 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             val play = stringResource(R.string.play)
@@ -130,12 +130,14 @@ internal fun LazyListState.gone(): Float = if (firstVisibleItemIndex > 0) 100_00
 
 /**
  * The cover's colours ([LocalWash]) over the first [h] dp of a PC's page, melting into its sheet ([Look.card]): under them the rows'
- * letters have the sheet's own ground again. It goes away with what is scrolled: [gone] px of it already have.
+ * letters have the sheet's own ground again. It goes away with what is scrolled: [gone] px of it already have. On a sheet that lets the
+ * playing cover through ([LocalSheetGround]) there is none.
  */
 @Composable
 internal fun TopWash(h: Int, gone: () -> Float = { 0f }) {
     val look = LocalLook.current
     val cols = LocalWash.current ?: return
+    if (LocalSheetGround.current != null) return
     Box(Modifier.fillMaxWidth().height(h.dp).graphicsLayer { translationY = -gone(); alpha = if (gone() >= size.height) 0f else 1f }.albumWash(cols, look.dark).drawWithContent {
         drawContent()
         drawRect(Brush.verticalGradient(0f to look.card.copy(alpha = if (look.dark) 0.30f else 0.18f), 0.55f to look.card.copy(alpha = 0.72f), 1f to look.card))
@@ -156,7 +158,7 @@ internal fun TableFrame(top: TableTop, state: LazyListState, foot: Dp, wash: Int
         val near by remember(top) { computedStateOf { top.t.songs.isNotEmpty() && top.t.headY() < top.pin + 200f * top.t.px } }
         // (there before it is seen: the names in the list go under it in the frame in which they come to its place)
         if (near) Box(Modifier.fillMaxWidth().padding(top = TableTop.STRIP_DP.dp).graphicsLayer { val on = top.pinned(); alpha = if (on) 1f else 0f; translationY = if (on) 0f else -size.height * 100f }
-            .background(look.bg).testTag(TAG_TABLE_PINNED).scrollable(state, Orientation.Vertical, reverseDirection = true)) { top.names() }
+            .pageGround(look).testTag(TAG_TABLE_PINNED).scrollable(state, Orientation.Vertical, reverseDirection = true)) { top.names() }
         TableStrip(top, state)
         DeskBar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 6.dp))
     }

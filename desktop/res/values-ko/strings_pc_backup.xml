@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC app's backup, news, feedback and Spotify's history files (docs/PC_FEATURES_PLAN.md 5.6). -->
+<resources>
+    <string name="pc_backup_kind">Siren 설정 파일</string>
+    <string name="pc_backup_save">저장…</string>
+    <string name="pc_backup_pick">고르기…</string>
+    <string name="pc_backup_across">휴대폰의 Siren에서 저장한 파일도 여기서 불러오고, 여기서 저장한 파일도 휴대폰에서 불러올 수 있어요. 음악 폴더나 창 크기처럼 이 PC에만 맞는 것은 빼고 저장해요.</string>
+    <string name="pc_stats_kind">Spotify 청취 기록(ZIP, JSON)</string>
+    <string name="stats_note">Spotify 개인정보 보호 페이지에서 \"확장 스트리밍 기록\"(전체 재생, 최대 30일 걸림)이나 \"계정 데이터\"(1년치, 약 5일)를 요청하면 이메일로 ZIP이 와요. ZIP이나 그 안의 JSON 파일을 한 번에 모두 고르세요. 파일은 이 PC 안에서만 읽고 어디로도 보내지 않아요. 다시 가져오면 전에 가져온 기록을 바꿔요. 계정 데이터의 YourLibrary.json은 좋아요 ✓를 바로 채워요.</string>
+    <string name="pc_news_note">버전마다 바뀐 점</string>
+    <string name="pc_news_there">Siren %1$s로 업데이트했어요. 설정 &gt; 정보 &gt; 새 기능에서 바뀐 점을 볼 수 있어요</string>
+    <string name="pc_feedback_row">여기에 적어서 GitHub에 올려요</string>
+    <string name="pc_feedback_hint">어디서 무엇을 했을 때 어떻게 됐는지, 원래 어때야 하는지 적어 주세요.</string>
+    <string name="pc_feedback_go">복사하고 GitHub 열기</string>
+    <string name="pc_feedback_copy">복사만 하기</string>
+    <string name="pc_feedback_paste">복사했어요. 열린 페이지에 붙여 넣으세요</string>
+    <string name="pc_feedback_note">Siren이 직접 보내는 것은 없어요. 열린 페이지에 복사한 글을 붙여 넣고 올리면 돼요. 스크린샷도 그 페이지에서 넣을 수 있어요. GitHub 계정이 필요하고, 올린 글은 누구나 볼 수 있어요. 계정이 없으면 복사만 해서 다른 방법으로 보내 주세요.</string>
+    <string name="pc_feedback_status">글과 함께 복사되는 상태</string>
+</resources>

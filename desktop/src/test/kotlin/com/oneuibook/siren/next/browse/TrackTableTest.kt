@@ -21,9 +21,10 @@ class TrackTableTest {
     private fun song(title: String, artist: String, album: String = "", ms: Long = 1000, added: Long = 0) =
         BrowseItem("track", title, "spotify:track:$title", title, artist, albumName = album, durationMs = ms, added = added)
 
-    private val five = listOf(
+    /** (made after [start]: a song's row asks the core, browse/SawSong.kt) */
+    private val five by lazy { listOf(
         song("하늘", "가수 2", "Harbour", 3000, 30), song("Alpha", "가수 1", "雨の日", 1000, 50), song("ミスター", "Sou", "だって", 2000, 10),
-        song("beta", "가수 1", "Harbour", 2000, 40), song("가을", "Sou", "", 5000, 20))
+        song("beta", "가수 1", "Harbour", 2000, 40), song("가을", "Sou", "", 5000, 20)) }
     private fun table() = TrackTable().apply { take(TableSong.of(five)) }
     private fun TrackTable.titles() = shown.map { this.songs[it].item.title }
     private fun TrackTable.keyOf(title: String) = this.songs.first { it.item.title == title }.key

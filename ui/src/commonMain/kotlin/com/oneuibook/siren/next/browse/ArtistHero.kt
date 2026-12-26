@@ -95,7 +95,7 @@ object ArtistLook {
         listOf(key, text1).firstOrNull { it != 0 && contrast(it, bg) >= 3.0 } ?: if (darkOn(bg)) WHITE else BLACK
 
     fun of(base: Look, bg: Int, key: Int, text1: Int): Look =
-        base.copy(dark = darkOn(bg), accent = Color(accent(bg, key, text1)), page = Color(bg or 0xFF000000.toInt()))
+        base.copy(dark = darkOn(bg), accent = Color(accent(bg, key, text1)), page = Color(bg or 0xFF000000.toInt()), second = null)
 
     fun darker(c: Int, by: Float = FOOT_DARKER): Int {
         fun ch(s: Int) = (((c shr s) and 255) * (1f - by)).toInt().coerceIn(0, 255) shl s

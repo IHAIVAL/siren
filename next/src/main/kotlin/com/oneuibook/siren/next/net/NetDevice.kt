@@ -9,6 +9,9 @@ import com.oneuibook.siren.next.link.Link
 
 /** What [NetMusic] needs of the device it runs on: the phone's (the PC's: desktop/…/net/NetDevice.kt). */
 internal object NetDevice {
+    /** The kinds of server there can be here, the first being what a new one starts as. */
+    val KINDS = NetServer.KINDS
+
     const val PERMISSION = Link.PERMISSION
 
     /** Android 17 (targetSdk 37): a server on the home network is behind the permission Siren 링크 uses too. */

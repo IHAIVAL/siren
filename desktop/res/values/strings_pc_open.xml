@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Music files opened with Siren in Explorer (docs/PC_FEATURES_PLAN.md O1) -->
+<resources>
+    <string name="pc_open_none">There was no music Siren can play in what was opened</string>
+</resources>

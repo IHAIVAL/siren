@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- music servers -->
+    <string name="pc_set_folders">음악 폴더와 서버</string>
+    <string name="pc_music_none">음악이 든 폴더를 고르거나, NAS나 다른 PC에 있는 음악을 음악 서버로 추가하세요. Siren은 파일을 읽기만 해요.</string>
+    <string name="pc_server_add">음악 서버 추가</string>
+    <string name="pc_server_open">열기</string>
+    <string name="pc_server_address">주소</string>
+    <string name="pc_server_cached">지금 쓰는 공간</string>
+    <!-- the phone's texts under the same names, said of a PC -->
+    <string name="net_note">다른 PC의 공유 폴더나 NAS에 있는 음악을 재생해요. 곡은 이 PC의 음악에 함께 보이고, 비밀번호는 이 PC에만 암호화해 보관해요.</string>
+    <string name="net_plain_note">암호화하지 않으면 비밀번호와 음악이 그대로 오가서, 같은 네트워크에 있는 사람이 볼 수 있어요. 우리 집 네트워크에서만, 다른 곳에 쓰지 않는 비밀번호로 쓰세요. 서버에 FTPS가 있다면 끄는 것이 좋아요.</string>
+    <string name="net_err_cert">Windows가 모르는 서버 인증서예요</string>
+    <string name="net_folders_note">이 폴더들만 훑어요. 연결을 확인한 뒤 위에서 폴더를 열어 음악이 있는 폴더를 추가하세요.</string>
+    <string name="net_show_phone">이 PC</string>
+    <string name="net_keep">이 PC에 저장</string>
+    <string name="net_kept">이 PC에 저장됨</string>
+    <string name="net_unkeep">이 PC에서 지우기</string>
+    <string name="net_keep_said">이 PC에 저장해요</string>
+    <string name="net_unkeep_said">이 PC에서 지웠어요</string>
+    <string name="net_keep_note">앨범, 아티스트, 플레이리스트, 곡의 메뉴에서 골라요. 서버가 꺼져 있어도 재생되고 저절로 지워지지 않아요. Siren이 켜져 있는 동안 받아요.</string>
+    <string name="net_keep_full">이 PC에 남은 저장 공간이 부족해요. 공간을 비우면 나머지를 받아요.</string>
+    <string name="net_keep_away">나머지는 서버에 연결되면 받아요.</string>
+    <string name="net_cache_note">재생 중인 곡과 다음 곡을 이 PC에 받아 둬요. 연결이 끊겨도 이어서 재생되고, 다시 들을 때는 서버가 없어도 재생돼요. 오래 듣지 않은 곡부터 지워요.</string>
+    <string name="net_err_no_password">이 PC에서 비밀번호를 한 번 입력하세요</string>
+</resources>

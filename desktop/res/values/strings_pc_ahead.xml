@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC's words for the liked songs made ready ahead; a name the phone also has takes the phone's place on the PC only. -->
+<resources>
+    <string name="pregen_note">Looks up the lyrics (with translation and pronunciation) of your liked songs and makes their mirrors ahead, so they show at once. Every 6 hours, while Siren is running but you aren\'t using it and nothing plays.</string>
+    <string name="pregen_charging">Only while plugged in</string>
+    <string name="pc_ahead_mains_note">Makes a difference on laptops and handheld PCs only.</string>
+    <string name="pregen_wait_wifi">Waiting for the internet</string>
+    <string name="pregen_busy">Paused because you\'re using Siren or the PC isn\'t plugged in. Carries on later.</string>
+    <string name="pregen_gaps_hint">Click a song to link its lyrics by hand.</string>
+    <string name="pregen_made_hint">%1$d songs: lyrics %2$d, mirrors %3$d, Canvas %4$d. ✓ made, ✗ none, … not yet. Click a song to see them.</string>
+    <string name="pc_ahead_mirrors">Mirrors of liked songs</string>
+    <string name="pc_ahead_mirrors_note">Made ahead, up to 400 MB. If cleared, the next run makes them again.</string>
+    <string name="pc_ahead_clips">Canvas videos of liked songs</string>
+    <string name="pc_ahead_clips_note">Fetched ahead while you\'re signed in to the web player, up to 1 GB.</string>
+</resources>

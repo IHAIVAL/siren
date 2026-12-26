@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC's lyric tools; a name the phone also has takes the phone's place on the PC only. -->
+<resources>
+    <string name="lyrics_hook_browser">Find in your browser (copy the page\'s address and paste it below)</string>
+    <string name="pc_lyrics_clear">Clear</string>
+    <string name="pc_lyrics_clear_note">Clears the lyrics found and the translations made, and looks again. Lyrics you linked or wrote yourself stay.</string>
+    <string name="mt_note">Off by default. When on, only the lyrics whose source has no translation of their own are machine-translated into the app\'s language and shown under each line. DeepL, Google and Papago get the lyrics\' text with your own key.</string>
+    <string name="pc_lyrics_video">Lyric videos</string>
+    <string name="lyrics_video_ocr">Read translations in lyric videos</string>
+    <string name="pc_lyrics_video_note">Lyrics in another language without a translation take the Korean subtitles of a YouTube lyric video. The first use fetches the reader once, about 23 MB.</string>
+    <string name="pc_lyrics_video_mains">Matters on laptops and handhelds only. Asked for in the lyrics link window, a video is read at any time.</string>
+    <string name="lyrics_video_reading">Reading the video. You can close this; the lines go on the lyrics when done (the % shows in the lyrics source window)</string>
+</resources>

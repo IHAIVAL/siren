@@ -21,6 +21,7 @@ class NetMusic internal constructor() {
     val cache = Cache()
     val keep = Keep()
     val status: StateFlow<Map<String, Status>> = MutableStateFlow(emptyMap())
+    val lenders: StateFlow<Int> = MutableStateFlow(0)
     fun check() {}
     @Suppress("UNUSED_PARAMETER") fun playable(net: String): Boolean = false
     @Suppress("UNUSED_PARAMETER") fun keepSongs(nets: List<String>, on: Boolean) {}

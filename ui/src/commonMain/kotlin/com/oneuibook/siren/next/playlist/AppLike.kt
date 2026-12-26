@@ -9,7 +9,7 @@ import com.oneuibook.siren.next.state.Track
 /** The playing song's like, as the player's ＋ gives and takes it back (PlayerMenus), for what has no sheet: the watch. */
 object AppLike {
     fun entryOf(app: SirenApp, t: Track): UnifiedPlaylists.Entry? =
-        if (t.id.source == Source.LOCAL) app.library.byId()[t.id.value]?.let { UnifiedPlaylists.Entry.fromItem(LocalLibrary.item(it)) }
+        if (t.id.source == Source.LOCAL) app.library.song(t.id.value)?.let { UnifiedPlaylists.Entry.fromItem(LocalLibrary.item(it)) }
         else UnifiedPlaylists.Entry.fromTrack(t)
 
     /** The one ✓ every song list reads: Spotify's likes and the app's (AppShell writes it into the player's song on screen). */

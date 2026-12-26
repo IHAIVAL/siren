@@ -1,17 +1,22 @@
 //! The user's music servers inside the phone's own music (siren-sources' folders), and what the app does for them.
 
 use siren_audio::source::Source;
+use siren_link::lane::{Trouble, What};
+use siren_link::link::Link;
 use siren_play::song::PhoneSong;
 use siren_sources::folders::fs::{Asked, Entry as ServerEntry, Failure, Folder, Kind, OldText};
-use siren_sources::folders::{Job, Lane as ServerLane, Music, Shell, SongBytes, Status as ServerStatus, Staying};
+use siren_sources::folders::{
+    Job, Lane as ServerLane, Music, Others, Shell, SongBytes, Status as ServerStatus, Staying,
+};
 use siren_sources::folders::{Stuck, Tags as ServerTags, Tried as ServerTried};
 use siren_sync::servers::Server;
 use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 use crate::hold;
+use crate::link::SirenLink;
 
 #[uniffi::remote(Record)]
 pub struct ServerEntry {
@@ -156,6 +161,76 @@ impl Folder for Away {
 
     fn close(&self) {
         self.0.leave();
+    }
+}
+
+/// The user's other devices, by the link between them.
+struct Devices(Weak<Link>);
+
+impl Others for Devices {
+    fn is_there(&self, device: &str) -> bool {
+        self.0.upgrade().is_some_and(|l| l.lends(device))
+    }
+
+    fn folder(&self, device: &str) -> Arc<dyn Folder> {
+        Arc::new(Lent {
+            link: self.0.clone(),
+            device: device.into(),
+        })
+    }
+}
+
+/// What one of them lends, as a server's folder ([`Others`]).
+struct Lent {
+    link: Weak<Link>,
+    device: String,
+}
+
+impl Lent {
+    fn link(&self) -> Asked<Arc<Link>> {
+        self.link.upgrade().ok_or_else(|| untold(Trouble::Away))
+    }
+}
+
+/// "song/12" is a song's file, "art/12" its picture, "words/12" its words.
+fn what(path: &str) -> Asked<(What, &str)> {
+    let parts = path.split_once('/');
+    let known = parts.and_then(|(what, id)| Some((What::of(what)?, id)));
+    known.ok_or_else(|| Failure::new(Kind::NoFolder, "no such path"))
+}
+
+fn untold(t: Trouble) -> Failure {
+    match t {
+        Trouble::Away => Failure::new(Kind::Unreachable, "the device is not in reach"),
+        Trouble::None => Failure::new(Kind::NoFolder, "the device has it no more"),
+        Trouble::Broken(e) => Failure::broken(e.to_string()),
+    }
+}
+
+impl Folder for Lent {
+    /// A device tells nobody what files it has.
+    fn list(&self, _: &str) -> Asked<Vec<ServerEntry>> {
+        Err(Failure::new(Kind::NoFolder, "not told"))
+    }
+
+    fn stat(&self, path: &str) -> Asked<Option<ServerEntry>> {
+        let (what, id) = what(path)?;
+        match self.link()?.stat(&self.device, what, id) {
+            Ok(a) => Ok(Some(ServerEntry {
+                path: path.into(),
+                name: a.name,
+                dir: false,
+                size: a.size,
+                modified: a.modified,
+            })),
+            Err(Trouble::None) => Ok(None),
+            Err(e) => Err(untold(e)),
+        }
+    }
+
+    fn read(&self, path: &str, pos: i64, buf: &mut [u8]) -> Asked<usize> {
+        let (what, id) = what(path)?;
+        self.link()?.read(&self.device, what, id, pos, buf).map_err(untold)
     }
 }
 
@@ -451,9 +526,9 @@ impl ServerMusic {
         self.0.size(&net)
     }
 
-    /// The songs playing now and next.
-    pub fn playing(&self, now: Option<String>, next: Option<String>) {
-        self.0.playing(now.as_deref(), next.as_deref());
+    /// The songs playing now, next and later on.
+    pub fn playing(&self, now: Option<String>, next: Option<String>, later: Vec<String>) {
+        self.0.playing(now.as_deref(), next.as_deref(), &later);
     }
 
     pub fn playable(&self, net: String) -> bool {
@@ -506,6 +581,23 @@ impl ServerMusic {
 
     pub fn cache_clear(&self) {
         self.0.cache_clear();
+    }
+
+    // ---- songs on another of the user's devices ("link.<device>.<id there>"), played from there
+
+    /// Their devices are those `link` finds from now on.
+    pub fn lend_from(&self, link: Arc<SirenLink>) {
+        self.0.lend_from(Arc::new(Devices(Arc::downgrade(&link.0))));
+    }
+
+    /// A device came or went.
+    pub fn others_changed(&self) {
+        self.0.others_changed();
+    }
+
+    /// `song`, one of theirs, with its album's picture as this device keeps it.
+    pub fn other_song(&self, song: PhoneSong) -> PhoneSong {
+        self.0.other_song(song)
     }
 
     pub fn self_test(&self) -> Vec<ServerTried> {

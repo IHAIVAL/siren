@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.net.NetDevice
 import com.oneuibook.siren.next.net.NetError
 import com.oneuibook.siren.next.net.NetMusic
 import com.oneuibook.siren.next.net.NetServer
@@ -23,7 +24,7 @@ internal class ServerForm(private val net: NetMusic, id: String, private val io:
     /** This device has the server's password. */
     val hasPassword: Boolean = old != null && net.sources.password(old.id) != null
 
-    var kind by mutableStateOf(old?.kind ?: NetServer.SMB)
+    var kind by mutableStateOf(old?.kind ?: NetDevice.KINDS.first())
         private set
     val address = TextFieldState(old?.address().orEmpty())
     val name = TextFieldState(old?.name.orEmpty())

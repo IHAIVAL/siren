@@ -29,6 +29,8 @@ pub struct Engine {
     control: Mutex<Control>,
     /// Frames mixed since the start.
     out: Arc<AtomicU64>,
+    /// The rates the output takes; none here: any.
+    takes: Mutex<Vec<u32>>,
 }
 
 struct Control {
@@ -95,6 +97,7 @@ impl Engine {
                 next_id: 1,
             }),
             out: out.clone(),
+            takes: Mutex::default(),
         };
         (Arc::new(engine), Mixer::new(take, give, out, rate))
     }
@@ -166,6 +169,21 @@ impl Engine {
         }
     }
 
+    /// The output takes sound at `rates` only (none given: at any): a song of another rate is made at the nearest of them
+    /// from now on, also one that is open already, which goes on where it is, `heard` as in [`Engine::tend`].
+    pub fn takes(&self, rates: &[u32], heard: u64) {
+        *hold(&self.takes) = rates.to_vec();
+        let songs: Vec<_> = hold(&self.control).songs.iter().filter_map(Weak::upgrade).collect();
+        for s in songs {
+            // (one that is not read yet asks by itself)
+            if let Some(info) = s.info.get()
+                && s.rate.load(Acquire) != nearest(info.rate, rates)
+            {
+                s.again(heard);
+            }
+        }
+    }
+
     /// The output threw away what it had not played yet (`heard` starts again at [`Engine::mixed`]).
     pub fn cut(&self) {
         hold(&self.control).send(Cmd::Cut);
@@ -203,6 +221,21 @@ impl Song {
         at != NEVER && heard >= at && self.told.read().turn == self.told.turn.load(Acquire)
     }
 
+    /// Its samples are made anew from where it is.
+    fn again(&self, heard: u64) {
+        let p = self.told.read();
+        if p.turn == self.told.turn.load(Acquire) {
+            if self.told.ended.load(Acquire) != NEVER {
+                return;
+            }
+            self.target_us.store(p.at_us(heard), Release);
+        }
+        self.wake(|o| {
+            o.rate = 0;
+            self.told.turn.fetch_add(1, AcqRel);
+        });
+    }
+
     fn sounding(&self) -> bool {
         match self.asked.load(Acquire) {
             PLAY => self.told.ended.load(Acquire) == NEVER,
@@ -229,6 +262,17 @@ impl Song {
         o.woken = true;
         self.wake.notify_all();
     }
+}
+
+/// Which of `rates` a song of `own` frames a second is made at (none given: its own): the same, a multiple of it, the next
+/// one above, for then nothing of the song is lost; else of those below one it is a multiple of, else the highest.
+fn nearest(own: u32, rates: &[u32]) -> u32 {
+    let above = rates
+        .iter()
+        .filter(|r| **r >= own)
+        .min_by_key(|r| (**r % own != 0, **r));
+    let below = || rates.iter().max_by_key(|r| (own.is_multiple_of(**r), **r));
+    above.or_else(below).copied().unwrap_or(own)
 }
 
 /// One song. Dropped: let go.
@@ -380,7 +424,7 @@ fn work(s: &Song, open: impl FnOnce() -> io::Result<Arc<dyn Source>>) {
         if asked != turn {
             turn = asked;
             let rate = match hold(&s.order).rate {
-                0 => own,
+                0 => s.engine.upgrade().map_or(own, |e| nearest(own, &hold(&e.takes))),
                 r => r,
             };
             let start_us = s.target_us.load(Acquire);
@@ -470,3 +514,36 @@ fn rest(s: &Song, turn: u32, out: &Stream) {
 }
 
 const _: () = assert!(SLOTS <= 32);
+
+#[cfg(test)]
+mod tests {
+    use super::nearest;
+
+    #[test]
+    fn a_rate_the_output_does_not_take_goes_to_its_multiple_first() {
+        // (the user's DAC, one with all of them, a cheap one, an old one)
+        let rhodium = [44_100, 48_000, 96_000, 192_000, 384_000];
+        let all = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000];
+        let video = [48_000, 96_000];
+        let cd = [44_100, 48_000];
+        for (own, rates, want) in [
+            (44_100, &rhodium[..], 44_100),
+            (192_000, &rhodium, 192_000),
+            (88_200, &rhodium, 96_000),
+            (176_400, &rhodium, 192_000),
+            (352_800, &rhodium, 384_000),
+            (22_050, &rhodium, 44_100),
+            (32_000, &rhodium, 96_000),
+            (44_100, &[48_000, 88_200, 96_000], 88_200),
+            (24_000, &all, 48_000),
+            (352_800, &all, 176_400),
+            (384_000, &all, 192_000),
+            (44_100, &video, 48_000),
+            (88_200, &cd, 44_100),
+            (96_000, &cd, 48_000),
+            (44_100, &[], 44_100),
+        ] {
+            assert_eq!(nearest(own, rates), want, "{own} of {rates:?}");
+        }
+    }
+}

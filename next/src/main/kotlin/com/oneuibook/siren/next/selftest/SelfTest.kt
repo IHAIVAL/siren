@@ -1126,7 +1126,7 @@ object SelfTest {
         } finally { f.delete() }
     }
 
-    /** 움직이는 공유 그림 (docs/SHARE_MOTION_PLAN.md §4.4): the phone's encoder makes a film of three made-up lines; which one, how long it takes, how large it is. */
+    /** 움직이는 공유 그림 (docs/SHARE_MOTION_PLAN.md §4.4): the phone's encoder makes a film of three made-up lines; which one, how long it takes, how large it is. The last one sounds, as a file's film does (docs/SHARE_SOUND_PLAN.md): a quiet tone. */
     private fun shareFilm(app: SirenApp, now: Track?) {
         val it = add("player", "moving share picture: a film of three lyric lines")
         val t0 = SystemClock.elapsedRealtime()
@@ -1134,13 +1134,18 @@ object SelfTest {
         try {
             val art = runCatching { app.art.once(now, now?.artUrl) }.getOrNull()
             val words = com.oneuibook.siren.next.share.ShareCard.Words("Siren", "Siren", List(3) { n -> com.oneuibook.siren.next.browse.ShareLine("self test line ${n + 1}", "자가 진단 ${n + 1}") })
-            val out = com.oneuibook.siren.next.share.ShareCard.Look.entries.filter { art != null || it != com.oneuibook.siren.next.share.ShareCard.Look.COVER }.map { look ->
+            val looks = com.oneuibook.siren.next.share.ShareCard.Look.entries.filter { art != null || it != com.oneuibook.siren.next.share.ShareCard.Look.COVER }
+            val out = looks.map { look ->
                 val a = SystemClock.elapsedRealtime()
                 val plan = com.oneuibook.siren.next.share.ShareCard.plan(look, com.oneuibook.siren.next.share.ShareCard.Size.CARD, words)
                 val m = com.oneuibook.siren.next.share.ShareMotion(plan, art, com.oneuibook.siren.next.share.ShareCard.draw(plan, art), words)
                 val b = SystemClock.elapsedRealtime()
-                val made = com.oneuibook.siren.next.share.ShareVideo.write(f, m) { }
-                "${look.name.lowercase()}: ${m.frames} frames, parts ${b - a} ms, film ${SystemClock.elapsedRealtime() - b} ms, ${f.length() / 1024} KB, ${made.w}x${made.h}, ${made.codec}"
+                val tone = if (look != looks.last()) null else java.nio.ByteBuffer.allocate((m.length * 48_000).toInt() * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).let { t ->
+                    for (i in 0 until t.capacity() / 4) { val v = (kotlin.math.sin(i * 0.0576) * 2_000).toInt().toShort(); t.putShort(v).putShort(v) }
+                    com.oneuibook.siren.next.share.FilmSound(com.oneuibook.siren.next.share.Stretch(0, (m.length * 1000).toLong()), 48_000, t.array())
+                }
+                val made = com.oneuibook.siren.next.share.ShareVideo.write(f, m, tone) { }
+                (if (tone != null) "with sound, " else "") + "${look.name.lowercase()}: ${m.frames} frames, parts ${b - a} ms, film ${SystemClock.elapsedRealtime() - b} ms, ${f.length() / 1024} KB, ${made.w}x${made.h}, ${made.codec}"
             }
             it.done("PASS", out.last(), out.joinToString("\n"), SystemClock.elapsedRealtime() - t0)
         } catch (e: Exception) {
@@ -1408,28 +1413,11 @@ object SelfTest {
 
     // ------------------------------------------------------------------ the report
 
-    private val SCRUBS = listOf(
-        Regex("github_pat_[A-Za-z0-9_]{20,}") to "‹token›",
-        Regex("\\bgh[pousr]_[A-Za-z0-9]{20,}") to "‹token›",
-        Regex("sk-ant-[A-Za-z0-9_-]{10,}") to "‹key›",
-        Regex("\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", RegexOption.IGNORE_CASE) to "$1 ‹token›",
-        Regex("\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{4,}") to "‹jwt›",
-        Regex("\\b(BQ|AQ)[A-Za-z0-9_-]{60,}") to "‹token›",
-        Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+") to "‹email›",
-        Regex("\\b(media-user-token|myacinfo|itua|sp_dc|sp_key|sp_t|access_token|refresh_token|client_secret|password|token)([\"']?\\s*[=:]\\s*[\"']?)[^\\s\"';,&]{6,}",
-            RegexOption.IGNORE_CASE) to "$1$2‹hidden›",
-        Regex("spotify:user:[^\\s:\"]+") to "spotify:user:‹id›",
-        Regex("open\\.spotify\\.com/user/[^\\s/?\"]+") to "open.spotify.com/user/‹id›",
-        Regex("\\b[0-9a-fA-F]{32}\\b") to "‹id›",
-        Regex("[A-Za-z0-9+/_-]{100,}={0,2}") to "‹long value›",
-    )
-
     /** [text] without what could be a secret or name a person (old SelfTest.scrub, the same rules). */
     fun scrub(text: String): String {
         var s = text
         for (p in privates.sortedByDescending { it.length }) if (p.length >= 2) s = s.replace(p, "‹output device›")
-        for ((re, to) in SCRUBS) s = re.replace(s, to)
-        return s
+        return Scrub.of(s)
     }
 
     fun counts(): Map<String, Int> = items.groupingBy { it.status }.eachCount()

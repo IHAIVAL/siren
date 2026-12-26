@@ -131,9 +131,20 @@ pub(super) fn of<'a>(
     }
 }
 
-/// "<server>.<key>" into its parts; None when it is not one.
+/// What stands before the id of another of the user's devices where a server's id is: its song is played from there.
+const OTHER: &str = "link.";
+
+/// "<server>.<key>" into its parts, "link.<device>.<id there>" too; None when it is not one.
 pub(super) fn split(net: &str) -> Option<(&str, &str)> {
-    net.split_once('.').filter(|(a, b)| !a.is_empty() && !b.is_empty())
+    let from = if net.starts_with(OTHER) { OTHER.len() } else { 0 };
+    let dot = from + net[from..].find('.')?;
+    let (server, key) = (&net[..dot], &net[dot + 1..]);
+    (dot > from && !key.is_empty()).then_some((server, key))
+}
+
+/// The device a `server` of [`split`] is, when it is one.
+pub(super) fn other(server: &str) -> Option<&str> {
+    server.strip_prefix(OTHER)
 }
 
 #[cfg(test)]
@@ -283,8 +294,10 @@ mod tests {
 
     #[test]
     fn split_refuses_odd_tokens() {
-        for n in ["nodot", ".x", "x."] {
+        for n in ["nodot", ".x", "x.", "link.", "link.abc", "link..1", "link.abc."] {
             assert_eq!(split(n), None);
         }
+        assert_eq!(split("link.abc.net.00000000.12"), Some(("link.abc", "net.00000000.12")));
+        assert_eq!((other("link.abc"), other("0a1b2c3d")), (Some("abc"), None));
     }
 }

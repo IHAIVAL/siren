@@ -6,6 +6,7 @@ mod app;
 mod dav;
 mod ftp;
 mod nas;
+mod others;
 
 use app::{HOUR, ID, Phone};
 use nas::{Nas, Way};
@@ -168,7 +169,7 @@ fn a_password_the_server_refused_is_not_sent_again() {
         let p = Phone::with(&nas);
         let (one, two, art) = (p.net("LP1"), p.net("LP2"), p.art("LP1"));
         nas.change_password("new");
-        p.music.playing(Some(&one), Some(&two));
+        p.music.playing(Some(&one), Some(&two), &[]);
         assert!(!p.plays(&one));
         let first = nas.turned_away();
         assert!((1..=most).contains(&first), "{first} at first");

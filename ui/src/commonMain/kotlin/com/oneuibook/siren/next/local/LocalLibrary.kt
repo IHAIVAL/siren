@@ -68,6 +68,12 @@ abstract class LocalLibrary(
     /** Back to the album's own picture. */
     abstract fun clearCover(albumKey: String)
 
+    /** Whether the discs of an album stand together as one (the servers' songs are grouped the same way). */
+    open fun mergeDiscs(): Boolean = true
+
+    /** The music servers' songs are now [l] ([com.oneuibook.siren.next.net.NetMusic]): they join this device's own in [songs], newest first. */
+    abstract fun setNet(l: List<LocalSong>)
+
     /** The songs' album keys by song id, made again when the songs change. */
     @Volatile private var albumIds: Pair<List<LocalSong>, Map<String, String>>? = null
 
@@ -95,6 +101,12 @@ abstract class LocalLibrary(
         val l = songs
         return ids?.takeIf { it.first === l }?.second ?: l.associateBy { it.trackId.value }.also { ids = l to it }
     }
+
+    /** The songs of the user's other devices played here from there, by their track ids ([com.oneuibook.siren.next.link.LentSongs]; the app sets it). They are in no list. */
+    @Volatile var lent: (String) -> LocalSong? = { null }
+
+    /** The song of the track [id], of this library or lent by another device; the PC also knows those opened by themselves, which are in no list. */
+    open fun song(id: String): LocalSong? = byId()[id] ?: lent(id)
 
     /** [song]'s file, asked for one song at a time (a worker thread); null when nothing is known of it. */
     open fun fileOf(song: LocalSong): FileFacts? = null
@@ -165,8 +177,8 @@ abstract class LocalLibrary(
         const val SHOW_PHONE = "phone"
         const val SHOW_NET = "net"
         fun shown(songs: List<LocalSong>, show: String = SHOW_ALL): List<LocalSong> = when (show) {
-            SHOW_PHONE -> songs.filter { it.net == null }
-            SHOW_NET -> songs.filter { it.net != null }
+            SHOW_PHONE -> songs.filter { it.server == null }
+            SHOW_NET -> songs.filter { it.server != null }
             else -> if (songs.none { it.twin }) songs else songs.filter { !it.twin }
         }
 
@@ -185,7 +197,8 @@ abstract class LocalLibrary(
 
         fun item(t: LocalSong): BrowseItem = BrowseItem(TYPE_TRACK, t.trackId.value, t.uri, t.title, t.artist, t.art.ifEmpty { null },
             durationMs = t.durationMs, albumUri = t.albumKey, albumName = t.albumGroup ?: t.album, trackNumber = t.trackNo,
-            artistUri = t.artistKey, artistName = t.artist, added = t.added * 1000)
+            // (a song on another device has no page here)
+            artistUri = if (t.lender == null) t.artistKey else "", artistName = t.artist, added = t.added * 1000)
 
         fun groupItem(key: String, l: List<LocalSong>, album: Boolean): BrowseItem {
             val f = l.first()

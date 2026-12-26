@@ -62,8 +62,8 @@ fun PregenMadePage() {
     Group(null) {
         for (r in all.take(shown)) {
             val m = r.made
-            GroupRow(m.name + if (m.artist.isEmpty()) "" else " — " + m.artist, null,
-                stringResource(R.string.pregen_made_row, mark(m.lyrics), mark(m.mirror), mark(r.clip)),
+            GroupRow(PregenWords.song(m.name, m.artist), null,
+                stringResource(R.string.pregen_made_row, PregenWords.mark(m.lyrics), PregenWords.mark(m.mirror), PregenWords.mark(r.clip)),
                 { open = if (open == m.id) null else m.id })
             if (open == m.id && app != null) Look(app, r)
         }
@@ -74,8 +74,6 @@ fun PregenMadePage() {
 private const val PAGE = 100
 
 private class Row(val made: Pregen.Made, val clip: Boolean)
-
-private fun mark(b: Boolean?) = when (b) { true -> "✓"; false -> "✗"; null -> "…" }
 
 private fun canvasFile(app: SirenApp, id: String): File? =
     if (!id.startsWith("spotify:")) null else runCatching { app.canvas.aheadFile(id.removePrefix("spotify:")) }.getOrNull()

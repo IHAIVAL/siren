@@ -7,9 +7,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -221,6 +218,7 @@ private fun SeveralMenu(m: BrowseModel, a: BrowseActions, t: TrackTable, does: T
     val places = t.pickedPlaces()
     val items = places.map { t.songs[it].plays }
     if (items.size < 2) { SideEffect(close); return }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     OverBars(m, "table_several") {
         val name = stringResource(R.string.upl_pick_count, items.size)
         MenuSheet("table_several:${items.size}", name, items.first().title, items.first().image, buildList {
@@ -228,6 +226,7 @@ private fun SeveralMenu(m: BrowseModel, a: BrowseActions, t: TrackTable, does: T
             add(MenuEntry(stringResource(R.string.play_next), BIcon.PLAYLIST_GO) { m.menu.enqueueAll(a, items, true) })
             add(MenuEntry(stringResource(R.string.add_to_queue), BIcon.LIST) { m.menu.enqueueAll(a, items, false) })
             if (m.playlists != null) add(MenuEntry(stringResource(R.string.upl_add_track), BIcon.QUEUE) { m.menu.sharing = SharePick(items, name, items.first().image) })
+            givable(ctx, items).let { l -> if (l.isNotEmpty()) add(giveEntry(ctx, m.menu, l, name, items.first().image)) }
             does.takeOut?.let { out -> add(MenuEntry(stringResource(R.string.pl_remove_track), BIcon.CLOSE) { out(places.sorted()) }) }
         }, close)
     }
@@ -337,8 +336,8 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
     val active = now?.matches(it) == true || (s.plays !== it && now?.matches(s.plays) == true)
     val ahead = if (s.plays.isTrack) aheadOf(s.plays.uri) else YtmFallback.Ahead.PLAYS
     val faint = if (isAway(s.plays.id)) aheadAlpha(YtmFallback.Ahead.CANT) else aheadAlpha(ahead)
-    val under = remember { MutableInteractionSource() }
-    val over by under.collectIsHoveredAsState()
+    val mouse = remember { MouseOver() }
+    val over = isOver(mouse)
     var focusIn by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (held) Press.ROW else 1f, tween(if (held) 100 else 260), label = "row")
@@ -372,7 +371,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
             }
             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (t.drag?.keys?.contains(s.key) == true) 0.4f else 1f }
             .onGloballyPositioned { c -> at = c }
-            .hoverable(under)
+            .overWith(mouse)
             .background(if (on) look.accent.copy(alpha = if (look.dark) 0.24f else 0.13f) else Color.Transparent, ROW)
             .mark(Mark.TABLE, menu = menu)
             .semantics(mergeDescendants = true) { selected = on; onClick(says) { press(); true } }

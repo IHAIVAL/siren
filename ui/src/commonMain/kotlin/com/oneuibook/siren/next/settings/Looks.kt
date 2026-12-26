@@ -28,6 +28,8 @@ object Looks {
 
     var showTotal by mutableStateOf(false)
         private set
+    /** What [SHOW_TOTAL] is until the user sets it: off on the phone; the PC has always shown the whole length, and sets this before [load]. */
+    var totalAtFirst = false
     /** 3.6.0 (user 12-20 "무지개 음질표시 기본 설정으로"): on until it is switched off; was off. */
     var rainbow by mutableStateOf(RAINBOW_DEFAULT)
         private set
@@ -148,7 +150,7 @@ object Looks {
         canvasPosCover = p.getInt(CANVAS_POS_COVER, Math.round(com.oneuibook.siren.next.layout.CanvasFit.POS_COVER * 100)).coerceIn(0, 100)
         canvasPosMain = p.getInt(CANVAS_POS_MAIN, Math.round(com.oneuibook.siren.next.layout.CanvasFit.POS_MAIN * 100)).coerceIn(0, 100)
         canvas = com.oneuibook.siren.next.art.CanvasStore.Mode.of(p.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null))
-        showTotal = p.getBoolean(SHOW_TOTAL, false)
+        showTotal = p.getBoolean(SHOW_TOTAL, totalAtFirst)
         rainbow = p.getBoolean(RAINBOW, RAINBOW_DEFAULT)
         titlesBelow = p.getBoolean(TITLES_BELOW, true)
         appleArtist = p.getBoolean(APPLE_ARTIST, true)

@@ -23,11 +23,8 @@ import org.jetbrains.skiko.SkiaLayer
  */
 @OptIn(ExperimentalTextApi::class)
 object Letters {
-    /**
-     * Windows' fonts, the first that has a letter draws it. Japanese before Korean: Malgun Gothic has some of a Japanese title's
-     * characters and not others, which then stood in two hands within one word. No language misses one of the two weights.
-     */
-    internal val FAMILIES = listOf("Segoe UI", "Yu Gothic UI", "Malgun Gothic", "Microsoft YaHei UI", "Microsoft JhengHei UI")
+    /** Windows' fonts, the first that has a letter draws it: the pictures to share have the same. */
+    internal val FAMILIES = android.graphics.Typeface.FAMILIES
 
     /** For the report: what was asked for, and what is in the way of it. */
     @Volatile var says = "letters: Compose's own"; private set

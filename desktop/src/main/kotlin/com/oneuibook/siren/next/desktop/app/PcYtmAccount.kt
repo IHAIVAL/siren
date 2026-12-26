@@ -42,15 +42,15 @@ class PcYtmAccount(private val app: PcApp, private val web: PcYtm, /** Is there 
     /** The YouTube Music songs that are on their way, or did not come. */
     val coming = SongComing(SystemClock::elapsedRealtime) { v -> SongWhy.of(YtmStream.lastMiss, YtmStream.known(v) != null, YtmAuth.signedIn, session.isOver) }
 
-    /** Opens Google's sign-in for YouTube Music. */
-    fun signIn() {
+    /** Opens Google's sign-in for YouTube Music. [show]: the pages show it from then on, unless they show every source. */
+    fun signIn(show: Boolean = true) {
         if (!engine()) { app.say(app.getString(R.string.pc_no_webview)); return }
         web.signIn(app.getString(R.string.pc_ytm_sign_in_title)) { what ->
             when {
                 what == null -> {}
                 what.isNotEmpty() -> app.say(app.getString(R.string.pc_ytm_sign_in_failed, what))
                 else -> app.io.execute {
-                    app.main.post { over = false; if (!app.browse.unified) app.browse.pickSource(Source.YTM); app.browse.refresh++ }
+                    app.main.post { over = false; if (show && !app.browse.unified) app.browse.pickSource(Source.YTM); app.browse.refresh++ }
                     runCatching { Ytm.library.account() }
                     wake()
                 }

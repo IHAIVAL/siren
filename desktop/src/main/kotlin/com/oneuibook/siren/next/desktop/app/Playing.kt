@@ -18,6 +18,7 @@ import com.oneuibook.siren.next.local.LocalSound
 import com.oneuibook.siren.next.local.PlaceKept
 import com.oneuibook.siren.next.local.ReplayGain
 import com.oneuibook.siren.next.local.ofYtm
+import com.oneuibook.siren.next.net.NetDevice
 import com.oneuibook.siren.next.playback.PlayOrder
 import com.oneuibook.siren.next.playback.PlayRouter
 import com.oneuibook.siren.next.playlist.MixedQueue
@@ -36,10 +37,11 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
 
-/** The user's files and YouTube Music's songs, in the phone's player. */
+/** The user's files, their music servers' songs and YouTube Music's, in the phone's player. */
 internal fun PcApp.makeLocal() = LocalPlayback(store, folders, prefs,
     open = { t ->
         t.ytm?.let { v -> voices.stream({ google.coming.told(v, it) }) { if (!YtmStream.ready(v)) google.ask(); YtmStream.open(v) } }
+            ?: t.far?.let { n -> voices.server(net.stream(n)) }
             ?: folders.file(t.trackId.value)?.let { f -> voices.file(f.file) { broken[t.trackId.value] = SystemClock.elapsedRealtime() } }
     },
     // (Windows lets every app sound beside the others)
@@ -49,16 +51,25 @@ internal fun PcApp.makeLocal() = LocalPlayback(store, folders, prefs,
     place = getSharedPreferences(PlaceKept.FILE, Context.MODE_PRIVATE),
     quality = { t, done -> io.execute { val q = qualityOf(t); main.post { done(q) } } },
     sound = LocalSound(prefs) { uri, done ->
-        // (a file of this PC's is a "net:" song, see PcLibrary)
-        folders.file("local:" + uri.replaceFirst(':', '.'))?.let { File(it.file) }
-            ?.let { f -> ReplayGain.loadNet(uri, f.length(), { from, len -> part(f, from, len) }, io, { main.post(it) }, done) }
+        // (a file of this PC's is a "net:" song too, see PcLibrary)
+        val id = "local:" + uri.replaceFirst(':', '.')
+        LocalSong.farSong(id)?.let { n -> ReplayGain.loadNet(uri, net.size(n), { from, len -> net.part(n, from, len) }, io, { main.post(it) }, done) }
+            ?: folders.file(id)?.let { File(it.file) }?.let { f -> ReplayGain.loadNet(uri, f.length(), { from, len -> part(f, from, len) }, io, { main.post(it) }, done) }
     },
     later = { ms, f -> main.postDelayed(f, ms) }).also { l ->
-    l.playable = { t -> t.net == null || folders.file(t.trackId.value) != null && broken[t.trackId.value].let { it == null || SystemClock.elapsedRealtime() - it > BROKEN_MS } }
+    l.playable = ::plays
     // (of a YouTube Music song the window says why, and keeps saying it: [SongNote])
-    l.onFailed = { if (store.value.track?.id?.source == Source.YTM) noted(getString(R.string.playback_failed)) else say(getString(R.string.pc_file_failed)) }
-    l.onUnreachable = { say(getString(R.string.pc_file_failed)) }
-    l.onStreamHeld = { say(getString(R.string.stream_held)) }
+    l.onFailed = {
+        val id = store.value.track?.id
+        if (id?.source == Source.YTM) noted(getString(R.string.playback_failed))
+        else say(getString(if (id != null && LocalSong.farSong(id.value) != null) R.string.playback_failed else R.string.pc_file_failed))
+    }
+    l.onUnreachable = { t ->
+        if (t?.server != null) { say(getString(R.string.net_away)); net.check(again = true) } else if (t?.lender == null || !link.sayAway(t)) say(getString(R.string.pc_file_failed))
+    }
+    // (of those later in the queue only the ones on another device are asked for, whatever stands with them)
+    l.onAhead = { now, next, later -> net.playing(now.far, next?.far, later) }
+    l.onStreamHeld = { if (store.value.track?.let { link.sayHeld(it.id.value) } != true) say(getString(R.string.stream_held)) }
     l.radio = { seed, page, done ->
         io.execute {
             val r = runCatching { if (page != null) ytmRadio.more(page) else ytmRadio.start(seed.ytm!!) }.getOrNull()
@@ -69,7 +80,16 @@ internal fun PcApp.makeLocal() = LocalPlayback(store, folders, prefs,
     l.onTakeOver = connect::yieldToOther
     // (the song stands where it was and goes on from there when asked)
     voices.onNoOutput = { l.pauseNow(); l.sync(); say(getString(R.string.pc_no_output)) }
+    // (독점 출력, Exclusive.kt)
+    l.wired = out
+    voices.onRules = { l.soundChanged(); l.queueChanged() }
+    voices.onPulled = l::onNoisy
+    voices.onShared = { why -> say(getString(R.string.pc_excl_shared, getString(wordsOf(why)))) }
 }
+
+/** Whether [t] can play now: a server's, or another device's, when its server is there or it was kept here, a file's when it is there and opened. */
+private fun PcApp.plays(t: LocalSong): Boolean = t.far?.let(net::playable)
+    ?: (t.net == null || folders.file(t.trackId.value) != null && broken[t.trackId.value].let { it == null || SystemClock.elapsedRealtime() - it > BROKEN_MS })
 
 /** A list shows a song Spotify can't play: whether YouTube Music has it, one after the other, a few waiting at most (the phone's). */
 internal fun PcApp.marker(): (YtmFallback.Want) -> Unit {
@@ -171,6 +191,7 @@ private fun PcApp.goOn() {
 }
 
 private fun PcApp.qualityOf(s: LocalSong): Quality? = s.ytm?.let { v -> runCatching { YtmStream.resolve(v)?.quality() }.getOrNull() }
+    ?: s.far?.let { n -> runCatching { net.probe(n)?.use(NetDevice::quality) }.getOrNull() }
     ?: folders.file(s.trackId.value)?.let { runCatching { songQuality(it.file) }.getOrNull() }?.let { Quality(it.codec, it.kbps.toInt(), it.bits.toInt(), it.hz.toInt() / 1000f) }
 
 /** How long a file that did not open is passed over. */

@@ -4,6 +4,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.design.SongChange
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.state.RepeatMode
@@ -16,8 +17,10 @@ import org.json.JSONObject
 /** What the buttons of the playing song do, wherever they stand: the play bar, the panel, the whole window. */
 internal class Player(val app: PcApp, val shell: ShellState, val menus: PlayerMenus) {
     fun toggle() = app.toggle()
-    fun next() = app.play.next()
-    fun previous() = app.play.previous()
+    fun next() { change.pressed(1); app.play.next() }
+    fun previous() { change.pressed(-1); app.play.previous() }
+    /** How the covers change with the song. */
+    val change = SongChange(app)
     fun seek(ms: Long) = app.play.seek(ms)
     fun shuffle() = app.play.toggleShuffle()
     fun repeat() {

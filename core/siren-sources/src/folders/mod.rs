@@ -23,7 +23,7 @@ mod tls;
 
 pub use check::Tried;
 pub use keep::{Staying, Stuck};
-pub use music::{Lane, Music, Shell, SongBytes, Status};
+pub use music::{Lane, Music, Others, Shell, SongBytes, Status};
 pub use scan::Tags;
 
 pub type Job = Box<dyn FnOnce() + Send>;

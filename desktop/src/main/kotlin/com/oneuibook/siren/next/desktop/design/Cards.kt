@@ -4,9 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,8 +41,11 @@ import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.MouseOver
 import com.oneuibook.siren.next.browse.SourceMarks
+import com.oneuibook.siren.next.browse.isOver
 import com.oneuibook.siren.next.browse.mouseRail
+import com.oneuibook.siren.next.browse.overWith
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Glyph
 import kotlin.math.roundToInt
@@ -54,15 +54,17 @@ import kotlinx.coroutines.launch
 internal const val TAG_CARD = "pc_card"
 internal const val TAG_CARD_PLAY = "pc_card_play"
 internal const val TAG_TILE = "pc_tile"
+/** ▶ over a tile, and over a small row's cover. */
+internal const val TAG_OVER_PLAY = "pc_over_play"
 
 /** A cover [size] wide with its name and [line] under it. [play]: the round ▶ that comes on it with the mouse; [round]: someone's face. */
 @Composable
 internal fun CoverCard(name: String, line: String, image: String?, size: Float, modifier: Modifier = Modifier, round: Boolean = false, marks: List<Source> = emptyList(), menu: (() -> Unit)? = null,
                        play: (() -> Unit)? = null, cover: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val look = LocalLook.current
-    val src = remember { MutableInteractionSource() }
-    val over by src.collectIsHoveredAsState()
-    Column(modifier.width(size.dp).testTag(TAG_CARD).hoverable(src).hit(onClick, mark = Mark.BUTTON, menu = menu), horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start) {
+    val mouse = remember { MouseOver() }
+    val over = isOver(mouse)
+    Column(modifier.width(size.dp).testTag(TAG_CARD).overWith(mouse).hit(onClick, mark = Mark.BUTTON, menu = menu), horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start) {
         Box(Modifier.size(size.dp)) {
             val shape = if (round) CircleShape else RoundedCornerShape(10.dp)
             if (cover != null) Box(Modifier.fillMaxSize().clip(shape)) { cover() }
@@ -81,13 +83,13 @@ internal fun CoverCard(name: String, line: String, image: String?, size: Float, 
 @Composable
 internal fun Tile(name: String, modifier: Modifier, menu: (() -> Unit)? = null, play: (() -> Unit)? = null, cover: @Composable () -> Unit, onClick: () -> Unit) {
     val look = LocalLook.current
-    val src = remember { MutableInteractionSource() }
-    val over by src.collectIsHoveredAsState()
+    val mouse = remember { MouseOver() }
+    val over = isOver(mouse)
     val shape = RoundedCornerShape(8.dp)
-    Row(modifier.height(48.dp).testTag(TAG_TILE).hoverable(src).hit(onClick, mark = Mark.TABLE, menu = menu).clip(shape).background(look.text.copy(alpha = if (look.dark) 0.09f else 0.055f)), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(48.dp).testTag(TAG_TILE).overWith(mouse).hit(onClick, mark = Mark.TABLE, menu = menu).clip(shape).background(look.text.copy(alpha = if (look.dark) 0.09f else 0.055f)), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp)) { cover() }
         Words(name, ink(13.5f, look.text, STRONG), Modifier.padding(horizontal = 12.dp).weight(1f))
-        if (play != null && over) GlyphButton(Glyph.PLAY, stringResource(R.string.play), Modifier.padding(end = 8.dp), Color.White, 16, ground = look.accent, mark = Mark.ROUND, onClick = play)
+        if (play != null && over) GlyphButton(Glyph.PLAY, stringResource(R.string.play), Modifier.padding(end = 8.dp).testTag(TAG_OVER_PLAY), Color.White, 16, ground = look.accent, mark = Mark.ROUND, onClick = play)
     }
 }
 

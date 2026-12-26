@@ -31,11 +31,15 @@ class PcKeys(private val app: PcApp) {
     /** Set by [com.oneuibook.siren.next.desktop.shell.PcShell]: the user goes from button to button with Tab. */
     var tabbing: () -> Boolean = { false }
 
+    /** Set while what plays is over the whole window: some key was pressed. */
+    var heard: () -> Unit = {}
+
     /** The key that is held down: Windows sends it again and again. */
     private var held: Key? = null
 
     /** Before anything in the window has them. True: it was one of these. */
     fun first(e: KeyEvent): Boolean {
+        if (e.type == KeyEventType.KeyDown) heard()
         if (e.type == KeyEventType.KeyUp && held == e.key) held = null
         // (a button that was clicked keeps the keyboard, and Space would press it again)
         return e.key == Key.Spacebar && plain(e) && !e.isShiftPressed && !tabbing() && !app.desk.typing && down(e) { app.toggle() }

@@ -20,9 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.browse.AlbumWash
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.BrowseMode
 import com.oneuibook.siren.next.browse.ExplorePage
@@ -34,6 +34,7 @@ import com.oneuibook.siren.next.browse.LocalNowPlaying
 import com.oneuibook.siren.next.browse.LocalPageHead
 import com.oneuibook.siren.next.browse.LocalPageW
 import com.oneuibook.siren.next.browse.LocalPages
+import com.oneuibook.siren.next.browse.LocalSheetGround
 import com.oneuibook.siren.next.browse.LocalSongPick
 import com.oneuibook.siren.next.browse.LocalWash
 import com.oneuibook.siren.next.browse.Page
@@ -55,6 +56,12 @@ import com.oneuibook.siren.next.desktop.screens.library.LibraryScreen
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPcScreen
 import com.oneuibook.siren.next.desktop.screens.search.SearchScreen
+import com.oneuibook.siren.next.desktop.screens.settings.FEEDBACK
+import com.oneuibook.siren.next.desktop.screens.settings.FeedbackPage
+import com.oneuibook.siren.next.desktop.screens.settings.LICENSE
+import com.oneuibook.siren.next.desktop.screens.settings.LicenseText
+import com.oneuibook.siren.next.desktop.screens.settings.NEWS
+import com.oneuibook.siren.next.desktop.screens.settings.NewsPage
 import com.oneuibook.siren.next.desktop.screens.settings.SettingsScreen
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.ytm.YtmFallback
@@ -75,7 +82,7 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
     BackHandler(stack.isNotEmpty() && !app.trail.hasBack) { m.back() }
     BackHandler(m.tab == Tab.SEARCH && stack.isEmpty() && m.search.kind != null) { m.search.back() }
     val look = LocalLook.current
-    val cover = s.palette.corners.take(3).takeIf { s.track != null && m.prefs.getBoolean(AlbumWash.PREF, true) }.orEmpty()
+    val cover = s.palette.corners.take(3).takeIf { s.track != null && app.shell.covers }.orEmpty()
     val wash = rememberWash(cover, look.dark)
     val holder = rememberSaveableStateHolder()
     val pick = m.songPick?.takeIf { m.tab == Tab.SEARCH }
@@ -86,7 +93,8 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
             AnimatedContent(key, Modifier.fillMaxSize(), transitionSpec = { fadeIn(tween(Times.PAGE)) togetherWith fadeOut(tween(Times.PAGE / 2)) }, contentAlignment = Alignment.TopStart, label = "page") { me ->
                 val (tab, depth, route) = me
                 holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") {
-                    val old = if (tab == Tab.RECAP || route is Route.Recap) look else look.copy(page = look.card)
+                    // (they draw no ground of their own on a sheet that lets the cover through)
+                    val old = if (tab == Tab.RECAP || route is Route.Recap) look else look.copy(page = if (LocalSheetGround.current != null) Color.Transparent else look.card)
                     val foot = if (pick != null) (SongPick.ROOM_DP + 10).dp else 0.dp
                     CompositionLocalProvider(LocalWash provides wash.takeIf { tab == Tab.HOME && route == null }, LocalSongPick provides pick) {
                         if (route == null) Root(app, a, tab, w, h, foot.value) { CompositionLocalProvider(LocalLook provides old) { it(PaddingValues(bottom = foot)) } }
@@ -94,6 +102,9 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
                             val kept = (route as? Route.Listing)?.let { Keeps.parse(it.kind) }
                             when {
                                 route is Route.Listing && route.kind == ThisPc.KIND -> ThisPcScreen(app, a, w)
+                                route is Route.Settings && route.page.startsWith(LICENSE) -> LicenseText(app, route.page.removePrefix(LICENSE))
+                                route is Route.Settings && route.page == NEWS -> NewsPage(app)
+                                route is Route.Settings && route.page == FEEDBACK -> FeedbackPage(app)
                                 route is Route.Settings -> SettingsScreen(app, route.page, w)
                                 kept != null -> LibraryScreen(app, a, kept.first, kept.second, w)
                                 else -> CompositionLocalProvider(LocalLook provides old) { Page(m, a, route, PaddingValues(bottom = foot)) }

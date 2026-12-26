@@ -226,6 +226,18 @@ class BrowseModel(
         localShowNow = keptLocalShow()
     }
 
+    /** Counts the times another of the user's devices changed how this one looks, for what reads such a setting as it is drawn. */
+    var looked by mutableStateOf(0)
+        private set
+
+    /** These settings of how it looks ([com.oneuibook.siren.next.settings.LookKeys]) are others now. Main thread. */
+    fun looksCame(keys: Set<String>) {
+        com.oneuibook.siren.next.settings.Looks.load(prefs)
+        app.again()
+        looked++
+        if (keys.any(com.oneuibook.siren.next.settings.LookKeys::home)) refresh++
+    }
+
     val mode: BrowseMode get() = if (unified) BrowseMode.UNIFIED else BrowseMode.of(source)
 
     fun pickMode(m: BrowseMode) {
@@ -547,7 +559,7 @@ class BrowseModel(
         val st = lib.state.value
         val songs = lib.tracksFor(e.uri)
         // (a music server's need neither the permission nor the phone's files read)
-        if (songs.isEmpty() || (!st.permitted || !st.loaded) && songs.none { it.net != null }) return null
+        if (songs.isEmpty() || (!st.permitted || !st.loaded) && songs.none { it.server != null }) return null
         val album = com.oneuibook.siren.next.local.LocalLibrary.isAlbumKey(e.uri)
         val g = com.oneuibook.siren.next.local.LocalLibrary.groupItem(e.uri, songs, album)
         return g.copy(title = e.title.ifEmpty { g.title }, image = e.image ?: g.image)

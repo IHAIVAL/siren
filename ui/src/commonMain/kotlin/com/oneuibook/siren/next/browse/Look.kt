@@ -3,12 +3,14 @@ package com.oneuibook.siren.next.browse
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -58,6 +60,19 @@ data class Look(
 }
 
 val LocalLook = staticCompositionLocalOf { Look(dark = false) }
+
+/**
+ * The PC's page lies on a sheet that lets the playing cover through (its [Look.page] is then transparent): what draws that sheet once
+ * more, for what stands over a page's rows and hides them. Null: a page has a colour of its own.
+ */
+val LocalSheetGround = compositionLocalOf<(@Composable (Modifier) -> Modifier)?> { null }
+
+/** The page's own ground under what its rows go under. */
+@Composable
+internal fun Modifier.pageGround(look: Look): Modifier = if (look.bg.alpha > 0f) background(look.bg) else LocalSheetGround.current?.invoke(this) ?: this
+
+/** On a sheet that lets the cover through the sheet's plain colour: under a picture that melts into its page. */
+internal fun Look.solid(): Look = if (bg.alpha > 0f) this else copy(page = card)
 
 /** Old Ui text styles: sans-serif at 400/500/600/700, letter spacing as each element had it. */
 object Type {

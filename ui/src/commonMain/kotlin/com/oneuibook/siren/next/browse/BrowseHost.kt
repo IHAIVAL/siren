@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,7 +76,7 @@ internal fun BrowseHost(
     val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
     val look = Look(dark, accent ?: m.app.accent(ctx, dark, accentKey, m.coverAccent).also { rgb.hashCode() })
     val holder = rememberSaveableStateHolder()
-    val wash = rememberWash(if (m.washSet >= 0 && m.prefs.getBoolean(AlbumWash.PREF, true)) cover else emptyList(), dark)
+    val wash = rememberWash(if (washOn(m)) cover else emptyList(), dark)
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
     CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu, LocalTileGrow provides m.grow, LocalHomeWash provides wash) {
         val stack = m.stack()
@@ -190,7 +191,7 @@ internal fun BrowseHost(
     }
 }
 
-private fun washOn(m: BrowseModel) = m.prefs.getBoolean(AlbumWash.PREF, true)
+private fun washOn(m: BrowseModel) = m.washSet >= 0 && m.looked >= 0 && m.prefs.getBoolean(AlbumWash.PREF, true)
 
 /** What the pages' pane shows: the tab, how deep, and the page itself ([route] null: the tab's first page). */
 internal data class Shown(val tab: Tab, val depth: Int, val route: Route?)
@@ -217,7 +218,8 @@ internal fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingVa
         }
         is Route.Releases -> ReleasesPage(m, a, r, padding)
         is Route.Recap -> RecapPage(m, a, r, padding)
-        is Route.Settings -> com.oneuibook.siren.next.settings.SettingsPage(m, a, r.page, padding)
+        // (the rows remember what they show: made again when another device changed it; not that of the devices, where a code is typed)
+        is Route.Settings -> key(if (r.page == "link") 0 else m.looked) { com.oneuibook.siren.next.settings.SettingsPage(m, a, r.page, padding) }
         is Route.Shared -> if (r.id == null) SharedListPage(m, a, padding) else SharedDetailPage(m, a, r.id, padding)
         is Route.Recent -> RecentAllPage(m, padding)
     }

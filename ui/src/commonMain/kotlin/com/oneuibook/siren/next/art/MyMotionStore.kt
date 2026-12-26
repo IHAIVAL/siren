@@ -997,7 +997,7 @@ object MyCoverIo {
         f.parentFile?.mkdirs()
         val tmp = File(f.parentFile, f.name + ".tmp")
         tmp.writeBytes(bytes)
-        if (!tmp.renameTo(f)) { tmp.delete(); return@runCatching false }
+        runCatching { tmp.swapIn(f) }.onFailure { tmp.delete(); return@runCatching false }
         true
     }.getOrDefault(false)
 }

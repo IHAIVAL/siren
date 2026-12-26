@@ -24,8 +24,8 @@ interface PcMenu {
     fun drop()
 }
 
-/** The Start menu ([folder], a Siren.lnk in it) and Windows' list of apps (the line [line]). [more]: as in [PcPlace]. */
-class WindowsMenu(private val folder: File, private val line: String, private val more: List<String> = emptyList()) : PcMenu {
+/** The Start menu ([folder], a Siren.lnk in it), Windows' list of apps (the line [line]) and "Open with" ([opener], its name there). [more]: as in [PcPlace]. */
+class WindowsMenu(private val folder: File, private val line: String, private val opener: String, private val more: List<String> = emptyList()) : PcMenu {
     private val entry = File(folder, "Siren.lnk")
 
     override fun put(app: File, version: String, uninstall: File, bytes: Long) {
@@ -34,9 +34,11 @@ class WindowsMenu(private val folder: File, private val line: String, private va
         // (what begins with an @ Windows takes for the name of a text in some program, and does not hand it on: Java's own default first)
         putEntry(Entry(entry.path, PcPlace.java(app).path, PcPlace.line(listOf("-Xshare:auto", "@app\\siren.args") + more), app.path, icon, PcPlace.ID))
         putListed(line, Listed("Siren", version, "Siren", icon, app.path, "\"${uninstall.path}\"", (bytes / 1024).toUInt()))
+        // (Siren is at its place without it too)
+        runCatching { PcOpens.offer(app, opener, more) }
     }
 
-    override fun drop() { entry.delete(); dropListed(line) }
+    override fun drop() { entry.delete(); runCatching { PcOpens.withdraw(opener) }; dropListed(line) }
 }
 
 /**
@@ -188,9 +190,9 @@ class PcPlace(val here: File?, val root: File, private val menu: PcMenu, private
         fun here(): File? = File(System.getProperty("java.home")).absoluteFile.parentFile?.takeIf { File(it, "app/siren.args").isFile }
 
         /** This Windows user's; [within]: the check's, all of it in one folder. */
-        fun of(within: File? = null): PcPlace = if (within != null) listOf("--within", within.path).let { PcPlace(here(), File(within, "Programs/Siren"), WindowsMenu(File(within, "Menu"), "Siren (check)", it), it) }
+        fun of(within: File? = null): PcPlace = if (within != null) listOf("--within", within.path).let { PcPlace(here(), File(within, "Programs/Siren"), WindowsMenu(File(within, "Menu"), "Siren (check)", "Siren.Music.Check", it), it) }
             else PcPlace(here(), File(System.getenv("LOCALAPPDATA") ?: System.getProperty("java.io.tmpdir"), "Programs/Siren"),
-                WindowsMenu(File(runCatching { entriesFolder() }.getOrElse { System.getProperty("java.io.tmpdir") }), "Siren"))
+                WindowsMenu(File(runCatching { entriesFolder() }.getOrElse { System.getProperty("java.io.tmpdir") }), "Siren", "Siren.Music"))
 
         /** [args] as one line, for who starts a program by one. */
         internal fun line(args: List<String>) = args.joinToString(" ") { if (it[0] in "-@") it else "\"$it\"" }

@@ -84,9 +84,12 @@ object Outputs {
         val out = ArrayList<Row>()
         out += Row.Local(null, here && onSpeaker)
         others.forEach { r -> out += Row.Local(r, here && !onSpeaker && same(r, systemRoute)) }
+        // (one device stands there once: where Spotify's own app is on a Siren's device under the same name, the Siren is it, and
+        // it is the one playing while that app plays)
+        fun on(p: Peer, name: String) = p.name.trim().equals(name.trim(), true)
         if (sirens.isNotEmpty()) {
             out += Row.SirenHeader
-            sirens.forEach { p -> out += Row.Siren(p, !sirenLost && output.kind == OutputDevice.Kind.SIREN && output.id == p.id) }
+            sirens.forEach { p -> out += Row.Siren(p, if (output.kind == OutputDevice.Kind.SIREN) !sirenLost && output.id == p.id else spotify && output.remote && on(p, output.name)) }
         }
         // (a Siren of the list is not listed again as its Spotify Connect device)
         val sirenDevices = sirens.mapNotNull { it.spotifyDevice.ifEmpty { null } }.toSet()
@@ -95,8 +98,10 @@ object Outputs {
             // (2.11.1, user 12-15 "와이파이 없는데 저새끼가 왜 떠", the S20's "Siren Next (승원의 S20+)" listed on mobile data:
             // a Siren is reached through Siren 링크 only (2.11.0 dropped the Spotify transfer between Sirens), so another
             // Siren's own Connect device is never a row, unless it is the one playing now)
-            val list = connect.orEmpty().filter { it.id != inAppId && it.id !in sirenDevices &&
-                !(sirenDevice(it.name) && !(output.remote && it.id == output.id)) }
+            // (12-26, user "이기기 아래에 저것들은 좀 정리해야할닷": a browser's web player is a tab left open somewhere, so it is
+            // a row only while it is the one playing)
+            val list = connect.orEmpty().filter { d -> d.id != inAppId && d.id !in sirenDevices && sirens.none { on(it, d.name) } &&
+                !((sirenDevice(d.name) || webPlayer(d.name)) && !(output.remote && d.id == output.id)) }
             // (2.10.3, user 12-14 screenshot: "다른 기기가 없어요" under the user's other Sirens listed just above it: said
             // only when there is no other device at all; Spotify's request limit is still said)
             if (list.isEmpty() && (connectLimited || sirens.isEmpty())) out += Row.ConnectNote(connectLimited)
@@ -108,6 +113,11 @@ object Outputs {
 
     /** A Siren app's own Connect device, by the name it registers ("Siren 테스트 (Galaxy S20+)", "Siren (…)"). */
     internal fun sirenDevice(name: String): Boolean = com.oneuibook.siren.next.spotify.DeviceNames.isRegistered(name)
+
+    private val WEB_PLAYER = Regex("^Web Player( \\(.*\\))?$", RegexOption.IGNORE_CASE)
+
+    /** open.spotify.com in a browser, by the name it goes by on Connect: "Web Player (Microsoft Edge)". */
+    internal fun webPlayer(name: String): Boolean = WEB_PLAYER.matches(name.trim())
 
     internal fun same(a: Route, b: Route?): Boolean = b != null && (
         (if (a.sys.isEmpty() && b.sys.isEmpty()) a.id == b.id else a.sys == b.sys) || (a.kind == b.kind && a.name.trim().equals(b.name.trim(), true)))
@@ -140,7 +150,8 @@ object Outputs {
         }
         Row.FindBluetooth -> listOf(Step.BluetoothSettings)
         is Row.Siren -> when {
-            row.current -> emptyList()
+            // (one whose Spotify app plays is marked too: picked, its Siren takes the song over)
+            row.current && output.kind == OutputDevice.Kind.SIREN -> emptyList()
             // (nothing here and that Siren has a song: its remote, nothing moved; else what is here (also another Siren's
             // song this one is the remote of) goes on there)
             !somethingHere -> if (row.peer.title.isNotEmpty()) listOf(Step.Attach(row.peer)) else emptyList()
