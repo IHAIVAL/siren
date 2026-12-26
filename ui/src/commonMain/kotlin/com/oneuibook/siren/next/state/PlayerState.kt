@@ -85,10 +85,12 @@ data class Palette(
  * the Web Playback SDK needs Premium). A song on another Connect device: unknown (that device's own setting); on another
  * Siren this one is the remote of: what that one says (Siren 링크, user 12-23 "사이렌 커넥트 네트워크로 보내주면 되잖아").
  */
-data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val khz: Float = 0f) {
+data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val khz: Float = 0f,
+                   /** What is said after the figures of the way this device sends it out ([wayOf]); empty: nothing. */
+                   val way: String = "") {
     val lossless: Boolean get() = codec in setOf("FLAC", "ALAC", "PCM", "APE")
 
-    /** The line's texts, longest first: codec and both figures, codec and one, codec alone. */
+    /** The line's texts, longest first: codec and both figures, codec and one, codec alone. The [way] comes after the first's figures and in place of the second's, which has room for one of the two. */
     fun steps(): List<String> {
         val rate = when {
             bits > 0 && khz > 0f -> "${bits}bit/${khzText(khz)}"
@@ -98,8 +100,9 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
         val kb = if (kbps > 0) "${kbps}kbps" else ""
         val first = if (lossless) rate.ifEmpty { kb } else kb.ifEmpty { rate }
         val second = if (lossless) kb else rate
-        return listOf(listOf(codec, first, second), listOf(codec, first), listOf(codec))
+        val lines = listOf(listOf(codec, first, second), listOf(codec, first), listOf(codec))
             .map { l -> l.filter { it.isNotEmpty() }.joinToString(" ") }.distinct()
+        return if (way.isEmpty()) lines else listOf("${lines[0]} · $way", "$codec · $way", codec).distinct()
     }
 
     companion object {
@@ -107,6 +110,9 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
 
         /** What a Spotify song played by this very device comes in: the web player's, unless another player of Siren's plays it (Siren PC's Soloist says what it gets; null: not yet). */
         var ofSpotify: () -> Quality? = { SPOTIFY_WEB }
+
+        /** What this device says of the way a song of the user's own or of YouTube Music's goes out here (Siren PC's 독점 출력); null: nothing. */
+        var wayOf: (Quality) -> String? = { null }
 
         fun khzText(khz: Float): String = if (khz == kotlin.math.floor(khz)) "${khz.toInt()}kHz" else "${khz}kHz"
 
@@ -118,7 +124,7 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
             if (s.output.remote) return if (t.id.source == Source.SPOTIFY && DeviceNames.isSirenName(s.output.name) && !s.output.type.equals("Speaker", true)) SPOTIFY_WEB else null
             return when (t.id.source) {
                 Source.SPOTIFY -> ofSpotify()
-                Source.LOCAL, Source.YTM -> s.fileQuality
+                Source.LOCAL, Source.YTM -> s.fileQuality?.let { q -> wayOf(q)?.let { q.copy(way = it) } ?: q }
                 else -> null   // (Apple Music comes with its source, N11)
             }
         }

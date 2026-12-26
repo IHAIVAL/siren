@@ -34,6 +34,7 @@ import com.oneuibook.siren.next.desktop.share.ShareOut
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.screens.settings.copy
 import com.oneuibook.siren.next.desktop.shell.PcActions
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.playback.MediaClips
@@ -119,6 +120,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             waitFor(15) { seen = runCatching { app.keys.pressNext() }.getOrElse { "$it" }; song.artist in seen }
             waitFor(5) { app.keys.last == MediaButton.NEXT }
             if (song.artist !in seen || app.keys.last != MediaButton.NEXT) wrong += "Windows' media controls: $seen, ${app.keys.last}, ${app.keys.said}"
+            exclusive(song)
         }
         clips(window)
         reading()
@@ -144,6 +146,26 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         File(out, "report.txt").writeText(app.report() + "\n\n" + (if (wrong.isEmpty()) "OK" else wrong.joinToString("\n") { "FAIL $it" }) + "\n")
         app.close()
         exitProcess(if (wrong.isEmpty()) 0 else 1)
+    }
+
+    /** 독점 출력, as far as this machine has a device: [song] goes on with it, opened so or shared with the reason said, and goes on without it. */
+    private suspend fun exclusive(song: LocalSong) {
+        val lines = ArrayList<String>()
+        suspend fun plays(what: String, there: (SoundWay) -> Boolean) {
+            var at = 0L
+            onWindow { app.play.playLocal(listOf(song), 0) }
+            waitFor(15) { at = onWindow { app.voices.positionMs() }; at > 500 && there(app.out.way.value) }
+            lines += "$what: $at ms, ${app.out.way.value}\n  ${app.out.report()}"
+            if (at <= 500 || !there(app.out.way.value)) { wrong += "exclusive: $what"; lines += "FAIL" }
+        }
+        if (app.voices.silent) lines += "no device, skipped"
+        else {
+            onWindow { app.exclusive.turn(true) }
+            plays("on") { it.why != null || it.alone && it.plain == true }
+            onWindow { app.exclusive.turn(false) }
+            plays("off") { it.device != null && !it.alone && it.why == null }
+        }
+        File(out, "exclusive.txt").writeText(lines.joinToString("\n") + "\n")
     }
 
     /**

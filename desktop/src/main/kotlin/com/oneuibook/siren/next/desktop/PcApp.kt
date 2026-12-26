@@ -20,6 +20,7 @@ import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.SearchMerge
 import com.oneuibook.siren.next.desktop.app.Dpapi
+import com.oneuibook.siren.next.desktop.app.Exclusive
 import com.oneuibook.siren.next.desktop.app.FileWindows
 import com.oneuibook.siren.next.desktop.app.Following
 import com.oneuibook.siren.next.desktop.app.LabelTry
@@ -38,6 +39,7 @@ import com.oneuibook.siren.next.desktop.app.makeUpNext
 import com.oneuibook.siren.next.desktop.app.marker
 import com.oneuibook.siren.next.desktop.app.restoreMixed
 import com.oneuibook.siren.next.desktop.app.takeOver
+import com.oneuibook.siren.next.desktop.app.wordsOf
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
 import com.oneuibook.siren.next.desktop.ffi.stayAwake
@@ -167,6 +169,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     // (a file's samples are multiplied by it, and half as loud to the ear is about a quarter of them; Spotify's player has its own way)
     }, here = { voices.level = it * it; local.soundChanged() }, page = { device.setLevel(it) })
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** The switch of 독점 출력, and the way the user's own songs go out now. */
+    internal val exclusive = Exclusive(settings, out, scope) { local.soundChanged(); local.queueChanged() }
     internal val clipRest = ClipRest(scope)
     internal val following = Following(this, scope)
     /** False while the window is minimized or in the tray. */
@@ -216,6 +220,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
             }, old = File(dir, "soloist-probe"))
         device = PcSpotifyDevice(spotify, soloist, later)
         Quality.ofSpotify = { device.quality }
+        Quality.wayOf = { wordsOf(exclusive.way, it) }
         OutputDevice.alsoHere = { Pc.isHere(it.name, it.type) }
         connect = SpotifyPlayback(store, api, prefs, device, io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
         device.listener = hearsSpotify()

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 독점 출력 and the way of the sound on the PC (docs/PC_FEATURES_PLAN.md 10.7 A1). -->
+<resources>
+    <string name="pc_excl">독점 출력 (비트 그대로)</string>
+    <string name="pc_excl_note">내 파일, 음악 서버, YouTube Music 곡을 Windows 믹서를 거치지 않고 곡의 속도와 비트 그대로 내보내요. 재생하는 동안 이 기기에서 다른 프로그램 소리는 나지 않고, 크로스페이드, 페이드, 음량 평준화, 밸런스는 쉬어요. Windows 음량이 듣지 않는 기기도 있으니 처음 켤 때는 Siren 음량을 먼저 낮추세요. Spotify는 자기 플레이어로 재생해서 그대로예요.</string>
+    <string name="pc_excl_exact">비트 그대로</string>
+    <string name="pc_excl_open">독점 출력</string>
+    <string name="pc_excl_at">독점 출력 %1$s</string>
+    <string name="pc_excl_shared">독점 출력을 열지 못해 평소처럼 재생해요. %1$s</string>
+    <string name="pc_excl_in_use">다른 프로그램이 이 기기를 혼자 쓰고 있어요.</string>
+    <string name="pc_excl_not_allowed">Windows 소리 설정이 이 기기의 독점 사용을 막고 있어요.</string>
+    <string name="pc_excl_no_format">Siren이 보낼 수 있는 형식 중에 이 기기가 받는 것이 없어요.</string>
+    <string name="pc_excl_failed">Windows가 이 기기를 열어 주지 않았어요.</string>
+    <string name="pc_sig_out">출력</string>
+    <string name="pc_sig_volume">Siren 음량 %1$d%%</string>
+    <string name="pc_sig_through">재 보니 바뀐 샘플이 없어요</string>
+    <string name="pc_sig_ends">%1$s: 곡이 바뀌거나 멈출 때만 소리를 바꿔요</string>
+    <string name="pc_sig_touched">멈추거나 자리를 옮긴 직후에는 딸깍 소리를 막느라 잠깐 이렇게 보여요</string>
+    <string name="pc_sig_idle">곡을 재생하면 열려요</string>
+    <string name="pc_sig_alone">Windows 믹서를 거치지 않아요</string>
+    <string name="pc_sig_fitted">이 기기가 %1$s를 받지 않아서 Siren이 %2$s로 바꿔 내보내요</string>
+    <string name="pc_sig_mixer">Windows 믹서</string>
+    <string name="pc_sig_mixed">다른 프로그램 소리와 섞여요</string>
+    <string name="pc_sig_mixed_to">Windows가 %1$s를 %2$s로 바꾸고 다른 프로그램 소리와 섞어요</string>
+    <string name="pc_sig_spotify">Spotify가 직접 내요</string>
+    <string name="pc_sig_spotify_note">Siren을 거치지 않아서 독점 출력을 쓰지 않아요</string>
+</resources>
