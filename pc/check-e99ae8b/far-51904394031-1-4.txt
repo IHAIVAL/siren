@@ -1,0 +1,3 @@
+06:30:27Z Defender is done; a file missing next
+memory free 12446 MB, to promise 15864 MB, disk free 21319 MB, 149 programs
+MsMpEng 401, pwsh 318, javaw 251, powershell 193, explorer 172
