@@ -11,13 +11,19 @@ permissions:
   contents: read
 
 jobs:
-  # once: what Debian's own signed index says about the packages, to write into glibc/packages.json
-  pins:
-    runs-on: ubuntu-latest
+  # the Linux side on a real 64-bit ARM machine, under the system call filter Android 17 puts on apps
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: probes/soloist-phone
     steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gcc libc6-dev libpulse-dev > /dev/null
+      - run: native/build.sh arm64 "$RUNNER_TEMP/libs" tests
+      - run: python3 glibc/prepare.py arm64 "$RUNNER_TEMP/libs"
       - run: |
-          docker run --rm debian:trixie-slim sh -c '
-            dpkg --add-architecture arm64; apt-get update -qq
-            for a in arm64 amd64; do apt-cache show libc6:$a libgcc-s1:$a libatomic1:$a | grep -E "^(Package|Source|Version|Architecture|Filename|Size|SHA256):|^$"; done
-            apt-get install -y -qq curl >/dev/null 2>&1
-            for f in g/glibc/libc6_2.41-12+deb13u6_arm64.deb; do for d in 20261220T000000Z 20261226T000000Z; do curl -sSIL https://snapshot.debian.org/archive/debian/$d/pool/main/$f | grep -iE "^(HTTP|location|content-length)"; done; done'
+          gcc -fsyntax-only native/test/pulse_abi.c
+          native/test/names.sh "$RUNNER_TEMP/libs/libsoloistpulse.so" /usr/lib/aarch64-linux-gnu/libpulse.so.0
+      - run: python3 native/test/whole.py arm64 "$RUNNER_TEMP/libs"

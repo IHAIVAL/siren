@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds the Linux and Android sides that are ours: build.sh ARCH OUT (ARCH arm64 or x86_64). Needs a gcc for that
-# Linux; x86_64 is for the Android emulator in CI only. The names are what Android unpacks from an APK (lib….so).
+# Builds the Linux and Android sides that are ours: build.sh ARCH OUT [tests] (ARCH arm64 or x86_64; "tests" adds the
+# programs that only tests use). Needs a gcc for that Linux; x86_64 is for the Android emulator in CI only. The names are
+# what Android unpacks from an APK (lib….so).
 set -euo pipefail
 cd "$(dirname "$0")"
 arch=$1 out=$2
@@ -22,4 +23,8 @@ $cc $W -fPIC -fvisibility=hidden -shared -s -Wl,-soname,libsoloistguard.so,$page
 $cc $W -fPIC -fvisibility=hidden -shared -s -Wl,-soname,libpulse.so.0,--version-script=pulse.map,$page \
     -o "$out/libsoloistpulse.so" pulse.c -lm
 $cc $W -fPIE -pie -s -Wl,$page -o "$out/libsoloistcheck.so" check.c -lm
+if [ "${3:-}" = tests ]; then
+    $cc $W -fPIE -pie -s -Wl,$page -o "$out/fake_soloist" test/fake_soloist.c
+    $cc $W -static -s -o "$out/sandbox" test/sandbox.c
+fi
 ls -l "$out"

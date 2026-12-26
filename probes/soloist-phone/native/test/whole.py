@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""The whole Linux side on a computer, under Android 17's system call filter: whole.py ARCH LIBS (LIBS: build.sh ARCH LIBS tests,
+and glibc/prepare.py ARCH LIBS). First our check program, mapped from a file and from a memory file; then a "Soloist" of our
+own from its key to two songs and its end. Prints one line for each check; the exit code is how many failed."""
+import json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.request
+
+here = os.path.dirname(os.path.abspath(__file__))
+arch, libs = sys.argv[1], os.path.abspath(sys.argv[2])
+work = tempfile.mkdtemp(prefix="soloist")
+under = os.environ.get("UNDER", libs + "/sandbox")
+bad = 0
+
+def check(name, ok, more=""):
+    global bad
+    bad += not ok
+    print(f"{'pass' if ok else 'FAIL'}  {name}  {more}", flush=True)
+
+def start(prog, *args, how="auto", **kw):
+    return subprocess.Popen([here + "/run.sh", arch, libs, work, prog, *args], env={**os.environ, "UNDER": under, "HOW": how},
+                            stderr=subprocess.STDOUT, stdout=subprocess.PIPE, text=True, **kw)
+
+def ear(closes):
+    p = subprocess.Popen([sys.executable, here + "/listen.py", work + "/pipe", str(closes)], stdout=subprocess.PIPE, text=True)
+    assert p.stdout.readline() == "ready\n"
+    return p
+
+for how in "file", "memfd":
+    e = ear(1)
+    out, _ = (p := start(libs + "/libsoloistcheck.so", how=how)).communicate(timeout=60)
+    print(re.sub(r"(?m)^slr: pulse pa_.*\n", "", out))
+    check(f"check program, {how}", p.returncode == 0 and "check done 0" in out and f"slr: program {how} ok" in out, f"exit {p.returncode}")
+    e.terminate()
+    h = json.loads(e.communicate(timeout=10)[0])
+    check(f"tone, {how}", h["samples"] == 88200 and h["grid24"] == 88200 and h["rate"] == 44100 and 0.24 < h["peak"] < 0.26, str(h))
+
+fake = libs + "/fake_soloist"
+data = work + "/data"
+p = start(fake, "--version")
+out, _ = p.communicate(timeout=30)
+check("version", p.returncode == 0 and "0.0.0-fake" in out)
+p = start(fake, "setup-api-key", "--data-dir", data, stdin=subprocess.PIPE)
+p.communicate("k" * 40 + "\n", timeout=30)
+check("key", p.returncode == 0 and open(data + "/fake-key-length").read() == "40")
+
+e = ear(1)
+p = start(fake, "-n", "Siren Test", "-D", data, "-C", work + "/cache", "-z", "300", "-w", "127.0.0.1:0", "--volume-passthrough",
+          "--volume-normalization", "off", "-v")
+lines = []
+threading.Thread(target=lambda: [lines.append(l.rstrip()) for l in p.stdout], daemon=True).start()
+def wait(pattern, s=20):
+    end = time.time() + s
+    while time.time() < end:
+        for l in list(lines):
+            if m := re.search(pattern, l): return m
+        time.sleep(0.05)
+    print("\n".join(lines))
+m = wait(r"ZeroConf service on port (\d+) path (\S+)")
+check("starts", bool(m))
+check("starts itself again", bool(wait(r"helper ended 0\b", 1)))
+check("not loopback socket named", bool(wait(rf"slr: listens {m[1]}\b", 1)))
+urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{m[1]}{m[2]}?action=getInfo", timeout=5).read()
+time.sleep(9)
+pid = int(open(data + "/soloist.pid").read())
+os.kill(pid, signal.SIGTERM)
+check("ends when asked", p.wait(10) == 0, f"exit {p.returncode}")
+check("its files are gone", not os.path.exists(data + "/ws.port"))
+time.sleep(1)
+e.terminate()
+h = json.loads(e.communicate(timeout=10)[0])
+check("two songs", h["samples"] > 88200 * 8 and h["grid24"] == h["samples"] and h["grid16"] < h["samples"] * 0.02 and h["underruns"] == 0, str(h))
+print("\n".join(l for l in lines if "slr:" in l))
+shutil.rmtree(work)
+print("failed:", bad)
+sys.exit(bad)

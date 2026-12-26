@@ -19,4 +19,4 @@ exec env -i PATH=/usr/bin HOME="$work" TMPDIR="$work" SLR_CHECK_DIR="$work" ${SL
     SLR_X_LD_LIBRARY_PATH="$work/lib" SLR_X_LD_PRELOAD="$libs/libsoloistguard.so" \
     SLR_X_GLIBC_TUNABLES=glibc.pthread.rseq=0 ${SLR_MAP:+SLR_MAP="$SLR_MAP"} \
     SLR_PULSE_FIFO="$work/pipe" SLR_PULSE_TRACK_MS=200 \
-    ${UNDER:-} "$libs/libsoloistrun.so" "$prog" "$@"
+    ${UNDER:-} "$libs/libsoloistrun.so" "$@"
