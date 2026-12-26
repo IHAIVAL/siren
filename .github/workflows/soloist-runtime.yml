@@ -1,0 +1,67 @@
+# The Linux runtime for Spotify's Soloist (soloist-runtime/README.md), whenever something of it changes: its own tests on a real
+# 64-bit ARM machine under Android 17's system call filter, and our small check program inside Siren's shrunk APK on an Android 17
+# emulator. Soloist itself is never fetched here: every test uses our own stand-in. Nothing is published.
+name: soloist-runtime
+on:
+  push:
+    paths: ['soloist-runtime/**', '!soloist-runtime/**.md', '.github/soloist-runtime/**', '.github/workflows/soloist-runtime.yml', 'next/src/main/kotlin/com/oneuibook/siren/next/spotify/soloist/LinuxRuntime.kt', 'next/src/main/kotlin/com/oneuibook/siren/next/spotify/soloist/RuntimeCheck.kt']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: soloist-runtime-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: soloist-runtime
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gcc libc6-dev libpulse-dev > /dev/null
+      - run: native/build.sh arm64 "$RUNNER_TEMP/libs" tests
+      - run: python3 glibc/prepare.py arm64 "$RUNNER_TEMP/libs" --licences "$RUNNER_TEMP/licences" && ls -l "$RUNNER_TEMP/licences"
+      - run: |
+          gcc -fsyntax-only native/test/pulse_abi.c
+          native/test/names.sh "$RUNNER_TEMP/libs/libsoloistpulse.so" /usr/lib/aarch64-linux-gnu/libpulse.so.0
+      - run: python3 native/test/whole.py arm64 "$RUNNER_TEMP/libs"
+
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+            .gradle/cargo-ndk-*
+          key: rust-next-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross > /dev/null
+      - run: |
+          chmod +x gradlew && ./gradlew --no-daemon :next:assembleFast -PsirenSoloistRuntime=require -PsirenCiHooks=true -PsirenSmokeX86=true
+          unzip -lv next/build/outputs/apk/fast/next-fast.apk | grep -E 'soloist|glibc|libgcc|LGPL'
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: .github/soloist-runtime/device.sh next/build/outputs/apk/fast/next-fast.apk "$RUNNER_TEMP/device"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device
+          path: ${{ runner.temp }}/device
+          retention-days: 3
