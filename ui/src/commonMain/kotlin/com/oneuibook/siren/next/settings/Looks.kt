@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.ui.ArtChange
 
 /**
@@ -64,6 +65,19 @@ object Looks {
     const val PLATEAU_GLOW = "plateau_glow"
     var plateauGlow by mutableStateOf(true)
         private set
+    /** What the player's cover is where it stands: itself, a record or a framed print (user's card 12-26 14:24 KST). */
+    const val COVER_LOOK = "cover_look"
+    var coverLook by mutableStateOf(CoverLook.FULL)
+        private set
+    /** The record turns while its song plays. */
+    const val COVER_SPIN = "cover_spin"
+    var coverSpin by mutableStateOf(true)
+        private set
+
+    fun setCoverLook(p: SharedPreferences, look: CoverLook) {
+        p.edit().putString(COVER_LOOK, look.key).apply()
+        coverLook = look
+    }
     /**
      * 3.6.4 (user 12-20 "플레이어에 음량바 넣을수 있는 옵션"): the volume bar under the plateau's buttons (phone-shaped and
      * unfolded cards), off at first (the old rule: no volume).
@@ -173,11 +187,13 @@ object Looks {
         volumeBar = p.getBoolean(VOLUME_BAR, false)
         navNames = p.getBoolean(NAV_NAMES, true)
         haptics = p.getBoolean(HAPTICS, true)
+        coverLook = CoverLook.of(p.getString(COVER_LOOK, null))
+        coverSpin = p.getBoolean(COVER_SPIN, true)
         strip = com.oneuibook.siren.next.layout.StripShow.of(p.getString(STRIP, null))
     }
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; INFO_YTM -> infoYtm = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on; PLATEAU_GLOW -> plateauGlow = on; VOLUME_BAR -> volumeBar = on; NAV_NAMES -> navNames = on; HAPTICS -> haptics = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; INFO_YTM -> infoYtm = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on; PLATEAU_GLOW -> plateauGlow = on; VOLUME_BAR -> volumeBar = on; NAV_NAMES -> navNames = on; HAPTICS -> haptics = on; COVER_SPIN -> coverSpin = on }
     }
 }

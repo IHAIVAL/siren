@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The window for finding lyrics on the web (PcLyricsWeb). -->
+<resources>
+    <string name="pc_lyrics_web_title">Siren · Find lyrics</string>
+    <string name="pc_lyrics_web_outside">Siren\'s own window didn\'t open, so the search is in your browser. Copy the page\'s address and use “Paste a link”.</string>
+    <string name="pc_lyrics_web_http">Not opened: the address isn\'t https</string>
+</resources>
