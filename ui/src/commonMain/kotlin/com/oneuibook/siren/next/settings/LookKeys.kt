@@ -23,7 +23,7 @@ object LookKeys {
         for (r in UnifiedRow.entries) put(UnifiedHome.key(r), Kind.SWITCH)
         put(AppPrefs.ACCENT_RGB, Kind.NUMBER)
         for (k in listOf(AppPrefs.THEME, AppPrefs.ACCENT, Looks.STRIP, Looks.ART_CHANGE_AUTO, Looks.ART_CHANGE_BUTTON, Looks.ART_CHANGE_POOL,
-            CanvasStore.PREF, HomePrefs.ORDER, UnifiedHome.ORDER)) put(k, Kind.WORDS)
+            CanvasStore.PREF, HomePrefs.ORDER, HomePrefs.OLD_ORDER, UnifiedHome.ORDER)) put(k, Kind.WORDS)
     }
 
     /** Whether [key] is one of those that say what home shows. */

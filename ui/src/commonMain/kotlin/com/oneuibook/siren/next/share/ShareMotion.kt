@@ -131,7 +131,7 @@ internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val 
     private val lines = parts.spots.mapIndexed { i, s -> Line(s, ShareTimes.letters(words.lines[i].text, words.lines[i].text.length)) }
     val frames = (times.length * FPS).roundToInt()
 
-    /** One of a line's two texts on a picture of its own at [x], [y], with room round it for its shadow. */
+    /** One of a line's texts on a picture of its own at [x], [y], with room round it for its shadow. */
     private class Text(l: StaticLayout, atX: Float, atY: Float) {
         /** The room (a shadow is a blur of about 0.58 of its radius, gone after three of those). */
         val m = if (l.paint.shadowLayerRadius > 0f) ceil(l.paint.shadowLayerRadius * 1.8f + 2f).toInt() else 12
@@ -149,7 +149,8 @@ internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val 
     private class Line(s: ShareCard.Spot, private val all: Int) {
         private val l = s.main
         val main = Text(l, s.x, s.y)
-        val sub = s.sub?.let { Text(it, s.x, s.subY) }
+        /** What lights up with the line as a whole: its translation, its background vocals. */
+        val under = listOfNotNull(s.sub?.let { Text(it, s.x, s.subY) }, s.behind?.let { Text(it, s.x, s.behindY) })
         val rows = l.lineCount
         /** The letters there are to fill: none of those cut off a line with too many rows. */
         private val letters: List<Int> = run {
@@ -180,7 +181,7 @@ internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val 
         }
     }
 
-    /** What a frame is made of, in whole steps: two of them the [same] look the same. [strong]: a line's sung letters and its translation; [low]: the rest. */
+    /** What a frame is made of, in whole steps: two of them the [same] look the same. [strong]: a line's sung letters and what is under them; [low]: the rest. */
     class Frame(val low: Int, val strong: IntArray, val row: IntArray, val x: IntArray, val glow: Float) {
         val still get() = low == 255 && glow == 0f
         fun same(o: Frame) = low == o.low && glow == o.glow && (still || strong.contentEquals(o.strong) && row.contentEquals(o.row) && x.contentEquals(o.x))
@@ -220,7 +221,7 @@ internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val 
             parts.over?.let { c.drawBitmap(it, 0f, 0f, p) }
             for ((i, l) in lines.withIndex()) {
                 val strong = f.strong[i]
-                l.sub?.let { p.alpha = strong; c.drawBitmap(it.b, it.x.toFloat(), it.y.toFloat(), p) }
+                for (u in l.under) { p.alpha = strong; c.drawBitmap(u.b, u.x.toFloat(), u.y.toFloat(), p) }
                 if (strong == f.low) { p.alpha = strong; c.drawBitmap(l.main.b, l.main.x.toFloat(), l.main.y.toFloat(), p); continue }
                 val n = f.row[i]
                 band(c, l, 0, l.row(n).top, strong)

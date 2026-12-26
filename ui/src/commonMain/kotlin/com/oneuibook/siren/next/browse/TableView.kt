@@ -7,9 +7,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -337,8 +334,8 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
     val active = now?.matches(it) == true || (s.plays !== it && now?.matches(s.plays) == true)
     val ahead = if (s.plays.isTrack) aheadOf(s.plays.uri) else YtmFallback.Ahead.PLAYS
     val faint = if (isAway(s.plays.id)) aheadAlpha(YtmFallback.Ahead.CANT) else aheadAlpha(ahead)
-    val under = remember { MutableInteractionSource() }
-    val over by under.collectIsHoveredAsState()
+    val mouse = remember { MouseOver() }
+    val over = isOver(mouse)
     var focusIn by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (held) Press.ROW else 1f, tween(if (held) 100 else 260), label = "row")
@@ -372,7 +369,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
             }
             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (t.drag?.keys?.contains(s.key) == true) 0.4f else 1f }
             .onGloballyPositioned { c -> at = c }
-            .hoverable(under)
+            .overWith(mouse)
             .background(if (on) look.accent.copy(alpha = if (look.dark) 0.24f else 0.13f) else Color.Transparent, ROW)
             .mark(Mark.TABLE, menu = menu)
             .semantics(mergeDescendants = true) { selected = on; onClick(says) { press(); true } }

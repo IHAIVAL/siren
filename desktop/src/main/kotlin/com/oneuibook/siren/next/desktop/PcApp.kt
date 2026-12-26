@@ -19,6 +19,7 @@ import com.oneuibook.siren.next.browse.ArtistArt
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.SearchMerge
+import com.oneuibook.siren.next.desktop.app.Ahead
 import com.oneuibook.siren.next.desktop.app.Dpapi
 import com.oneuibook.siren.next.desktop.app.FileWindows
 import com.oneuibook.siren.next.desktop.app.Following
@@ -45,7 +46,7 @@ import com.oneuibook.siren.next.desktop.ffi.stayAwake
 import com.oneuibook.siren.next.desktop.share.FilmEngine
 import com.oneuibook.siren.next.desktop.share.ShareOut
 import com.oneuibook.siren.next.desktop.share.WindowsFilms
-import com.oneuibook.siren.next.desktop.ffi.windowSeen
+import com.oneuibook.siren.next.desktop.ffi.windowSight
 import com.oneuibook.siren.next.desktop.ffi.windowsColour
 import com.oneuibook.siren.next.desktop.link.LinkNet
 import com.oneuibook.siren.next.desktop.link.PcLink
@@ -55,6 +56,8 @@ import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessHint
 import com.oneuibook.siren.next.desktop.screens.settings.News
 import com.oneuibook.siren.next.desktop.shell.ShellState
+import com.oneuibook.siren.next.keep.ArtistSoon
+import com.oneuibook.siren.next.keep.SoonDevice
 import com.oneuibook.siren.next.link.Link
 import com.oneuibook.siren.next.link.LinkShare
 import com.oneuibook.siren.next.local.LocalPlayback
@@ -62,6 +65,7 @@ import com.oneuibook.siren.next.lyrics.LyricOffsets
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsPins
+import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.playback.PlayOrder
@@ -107,6 +111,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
@@ -180,6 +186,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     internal val following = Following(this, scope)
     /** False while the window is minimized or in the tray. */
     var visible: Boolean by following::visible
+    /** The liked songs made ready while nobody uses the PC. */
+    internal val ahead = Ahead(this, scope)
     private var lookedAt = Long.MIN_VALUE / 2
 
     init {
@@ -203,7 +211,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         api = SpotifyApi(auth, prefs, http)
         makeArt()
         browse = BrowseModel(SpotifyBrowse(api, File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
-            likedFile = File(filesDir, "liked.json"), likedIo = one("siren-liked"), scrobbleHttp = scrobbles)
+            likedFile = File(filesDir, LIKED), likedIo = one("siren-liked"), scrobbleHttp = scrobbles)
         browse.local = folders
         shared = SharedLikes(this, prefs, { api.browseWaitMs() }, spotify = { auth.loggedIn }, ytm = { YtmAuth.signedIn }, say = ::say)
         playlists = shared.playlists
@@ -286,7 +294,12 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
     /** Videos can be shown from now on, as far as Windows reads them; they stand still while nobody sees [window]. */
     fun startClips(window: Long) {
-        clipRest.seen = { windowSeen(window) && !savingBattery() }
+        inSight = { windowSight(window).unseen == null }
+        clipRest.unseen = {
+            val s = windowSight(window)
+            clipRest.though = s.though
+            s.unseen ?: if (savingBattery()) "Windows saves the battery" else null
+        }
         clipRest.awake = ::stayAwake
         MediaClips.engine = WindowsClips
         films = WindowsFilms
@@ -294,6 +307,25 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         // (an artist's photo that moves, from Apple's catalog as on the phone)
         ArtistArt.webMotion = { id, cc -> AppleWeb.artistMotion(id, cc) }
         following.again()
+    }
+
+    /** From now on Siren also looks up by itself what may be wanted next: a test never does. [scale]: how large the screen is drawn. */
+    fun startAhead(scale: Float) {
+        SoonDevice.scale = scale
+        ArtistSoon.off = false
+        VideoOcr.off = false
+        ahead.start()
+    }
+
+    /** Whether anybody can see the window; any thread. */
+    @Volatile internal var inSight: () -> Boolean = { true }
+
+    /** The screen stays on, as while a video is watched, for as long as this runs and the window is in sight (스탠바이 모드). */
+    internal suspend fun keepAwake() {
+        while (true) {
+            withContext(Dispatchers.IO) { if (inSight()) clipRest.awake() }
+            delay(ClipRest.EVERY_MS)
+        }
     }
 
     /** What writes films to share; null: none here. */
@@ -458,6 +490,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     var frame = "not dressed"
 
     override fun close() {
+        ahead.close()
         link.rest()
         clipRest.close()
         scope.cancel()
@@ -474,6 +507,9 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     }
 
     companion object {
+        /** Where the liked songs are kept, for the ✓ and for what is made ahead. */
+        internal const val LIKED = "liked.json"
+
         /** The switch of Spotify's Soloist, off until the user sets it. */
         const val SOLOIST = "pc_soloist"
 

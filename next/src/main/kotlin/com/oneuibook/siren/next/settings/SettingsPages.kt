@@ -100,9 +100,12 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val pageH = com.oneuibook.siren.next.browse.LocalWin.current?.h ?: conf.screenHeightDp.toFloat()
     val license = remember(page) { if (page.startsWith(Licenses.PAGE)) page.removePrefix(Licenses.PAGE) else null }
     val text = remember(license) { license?.let { Licenses.pieces(ctx, it) } }
-    PageFrame(license?.let { Licenses.title(ctx, it) } ?: title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null,
+    // (3.19.0: the board of home's rows takes its cards along the page's list, and home itself stands beside it where there is room)
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val home = if (page == "content" || page == "look_home") rememberHomeBoard(m, list, pageW, pageH) else null
+    PageFrame(license?.let { Licenses.title(ctx, it) } ?: title, padding, state = list, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null,
         pinTop = PlayerPreviewSize.band(pageW, pageH).dp, pinStart = PlayerPreviewSize.column(pageW).dp,
-        pin = if (preview) ({ PlayerPreview(Modifier.fillMaxSize()) }) else null) {
+        pin = if (preview) ({ PlayerPreview(Modifier.fillMaxSize()) }) else if (home?.wide == true) ({ HomePreview(m, a, home) }) else null) {
         if (text != null) licenseText(text)
         else item(key = page) {
             Column(Modifier.fillMaxWidth()) {
@@ -117,7 +120,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "look_player" -> PlayerLook(m)
                     "look_cover" -> CoverLook(m)
                     "navbar" -> NavBar(m)
-                    "content", "look_home" -> HomeLook(m)
+                    "content", "look_home" -> HomeLook(m, a, home!!)
                     "playback" -> Playback(m)
                     "sound" -> SoundSettings(m)
                     "sound_dsp" -> SoundDspSettings(m)
@@ -589,15 +592,15 @@ private fun NavBar(m: BrowseModel) {
 }
 
 /**
- * 3.7.0 S1: 홈·탐색 화면 (route "look_home", the old "content" too): the home's rows and their order, then the browse
+ * 3.7.0 S1: 홈·탐색 화면 (route "look_home", the old "content" too): the home's rows on their board, then the browse
  * pages' looks that were on 화면 (the album wash, titles under the art, the artist page's Apple look).
  */
 @Composable
-private fun HomeLook(m: BrowseModel) {
-    HomeRowsSetting(m)
+private fun HomeLook(m: BrowseModel, a: BrowseActions, home: HomeBoard) {
+    HomeRowsSetting(m, a, home)
     // (user 12-01: the cover-colour wash behind home and explore can be switched off)
     var wash by remember { mutableStateOf(m.prefs.getBoolean(AlbumWash.PREF, true)) }
-    Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply() } }
+    Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply(); m.washSet++ } }
     Caption(stringResource(R.string.explore_wash_note))
     // (old AppearancePage, user 12-02 shelf motion: off puts the titles on the covers of Explore's album and playlist shelves)
     var below by remember { mutableStateOf(Looks.titlesBelow) }

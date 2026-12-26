@@ -12,5 +12,5 @@
     <string name="pc_link_listen_note">휴대폰, 태블릿과는 꺼 둬도 돼요. PC끼리 연결하려면 둘 중 한 대에서 켜세요. 켜면 Windows가 방화벽 창을 띄워 허용할지 물을 수 있어요. 허용하지 않으면 다른 PC에서 켜면 돼요.</string>
     <string name="pc_link_connect">휴대폰·태블릿 연결하기</string>
     <string name="pc_link_none">안 보이면 그 기기에서 Siren을 열어 두세요</string>
-    <string name="pc_link_said">%1$s · 재생 중: %2$s</string>
+    <string name="pc_link_plays">재생 중: %1$s</string>
 </resources>

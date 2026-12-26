@@ -43,7 +43,7 @@ internal fun rememberBeat(app: PcApp, playing: Boolean): Beat {
     beat.wave = animateFloatAsState(if (playing && seen) 1f else 0f, tween(260), label = "wave")
     LaunchedEffect(on) {
         while (on) {
-            seen = app.visible && withContext(Dispatchers.IO) { runCatching(app.clipRest.seen).getOrDefault(true) }
+            seen = app.visible && withContext(Dispatchers.IO) { runCatching(app.clipRest.unseen).getOrNull() == null }
             delay(if (seen) 1_000 else 500)
         }
     }

@@ -89,13 +89,13 @@ class PcPlayerLookTest : PcWindowRig() {
     @Test fun `nobody sees the window, and the wave rests`() {
         runs(true)
         shot("player_seen", 0.5f)
-        app.clipRest.seen = { false }
+        app.clipRest.unseen = { "minimized" }
         Thread.sleep(1100)
         shot("player_unseen", 1f)
         val beat = app.beat.ms
         shot("player_unseen", 0.5f)
         assertEquals("the clock stands", beat, app.beat.ms)
-        app.clipRest.seen = { true }
+        app.clipRest.unseen = { null }
         Thread.sleep(600)
         until("it does not go on") { app.beat.ms != beat }
     }

@@ -721,13 +721,48 @@ class BrowseDataTest {
         assertEquals("no lookup of the playlist", listOf("GET /me/player/recently-played?limit=50"), f.sent)
     }
 
-    @Test fun homeOrderKeepsOnlyAWholeValidOrder() {
+    /** Spotify's home as it listed its rows until 3.19 (homeSpecs then): the five had their places in the order set for them, the rest stood fixed. */
+    private fun homeBefore(five: List<String>?): List<String> {
+        val user = (five?.takeIf { it.size == 5 && it.toSet() == HomePrefs.USER_ROWS.toSet() } ?: HomePrefs.USER_ROWS).iterator()
+        return listOf(null, "made", "again", "today", "newforyou", null, null, "liked", "savedalbums", null, "artistrecords", "newalbums", null).map { it ?: user.next() }
+    }
+
+    /** User 12-26 (the board of home's rows): every row can be moved, and nobody's home changes by the update alone. */
+    @Test fun homeStandsAsItDidUntilItsRowsAreMoved() {
         val f = Fixtures("prefs1")
         val p = HomePrefs(f.prefs)
-        p.setOrder(listOf("charts", "recent"))
-        assertEquals(HomePrefs.USER_ROWS, p.order())
-        p.setOrder(listOf("charts", "recent", "foryou", "artists", "playlists"))
-        assertEquals("charts", p.order()[0])
+        assertEquals(homeBefore(null), p.order())
+        for (five in listOf(listOf("charts", "recent", "foryou", "artists", "playlists"), HomePrefs.USER_ROWS.reversed(), listOf("recent", "playlists", "charts", "foryou", "artists"),
+            HomePrefs.USER_ROWS, /* neither whole nor right */ listOf("charts", "recent"), listOf("a", "b", "c", "d", "e"), listOf("recent", "recent", "foryou", "artists", "charts"))) {
+            f.prefs.edit().putString("home_order", five.joinToString(",")).commit()
+            assertEquals(five.toString(), homeBefore(five), p.order())
+        }
+        val m = f.model
+        fun specs() = homeSpecs(m, f.ctx).map { when (it) { is Shelf -> it.key; is MixRow -> it.id; else -> it as String } }
+        f.prefs.edit().putString("home_order", "charts,recent,foryou,artists,playlists").commit()
+        val rows = homeBefore(listOf("charts", "recent", "foryou", "artists", "playlists")).flatMap { if (it == "artistrecords") listOf("artistrecords0", "artistrecords1") else listOf(it) }
+        assertEquals("home lists them so", rows, specs())
+        m.homePrefs.set("today", false); m.homePrefs.set("recent", false)
+        assertEquals("but for those switched off", rows - "today" - "recent", specs())
+    }
+
+    @Test fun homeOrderHasEveryRowOnceWhateverWasKept() {
+        val f = Fixtures("prefs2")
+        val p = HomePrefs(f.prefs)
+        val moved = listOf("charts") + (HomePrefs.FIRST - "charts")
+        p.setOrder(moved)
+        assertEquals(moved, p.order())
+        for (kept in listOf("charts,recent", "", "nonsense,charts,charts,liked", HomePrefs.FIRST.reversed().joinToString(","))) {
+            f.prefs.edit().putString("home_order_all", kept).commit()
+            assertEquals(kept, HomePrefs.FIRST.size, p.order().size)
+            assertEquals(kept, HomePrefs.FIRST.toSet(), p.order().toSet())
+        }
+        // (one the order doesn't know comes after the one it follows at first)
+        f.prefs.edit().putString("home_order_all", (listOf("charts") + (HomePrefs.FIRST - "charts" - "again")).joinToString(",")).commit()
+        assertEquals("made", p.order().let { it[it.indexOf("again") - 1] })
+        f.prefs.edit().putString("home_order", "charts,recent,foryou,artists,playlists").commit()
+        p.resetOrder()
+        assertEquals("as at first, the old order gone too", HomePrefs.FIRST, p.order())
     }
 
     @Test fun searchHistoryKeepsTenNewestFirst() {

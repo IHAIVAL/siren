@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.keep
 
 import com.oneuibook.siren.next.browse.ArtistArt
-import com.oneuibook.siren.next.browse.ArtistMotion
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -10,7 +9,7 @@ import com.oneuibook.siren.next.state.Track
  * (2.0.0 b68 item 17 R5) The playing song's artist, and the next song's, made ready before their page is opened: when a
  * song starts, its first artist's record (Apple's colours, photo and logo, Spotify's kept photo) is brought up to date
  * if it is due, as the page would. Only Apple's public pages and the pictures are asked: nothing of Spotify (its kept
- * answers only). Under the same network rule as Canvas clips ([ArtistMotion.wanted]), with Apple's look on. Each
+ * answers only). Under the same network rule as Canvas clips ([SoonDevice.allowed]), with Apple's look on. Each
  * artist is asked at most once in [AGAIN_MS]; one at a time, [ArtistAhead.GAP_MS] apart.
  *
  * The songs' and records' titles are also handed to the page ([ArtistFetch.hint], R1) so it can ask Apple at once.
@@ -19,7 +18,7 @@ object ArtistSoon {
     const val AGAIN_MS = 30 * 60 * 1000L
 
     /** Off in the tests' app and the emulator checks' build (they ask no one outside); tests switch it on with their own [run]. */
-    @Volatile var off: Boolean = com.oneuibook.siren.next.ci.Ci.on || "robolectric" == android.os.Build.FINGERPRINT
+    @Volatile var off: Boolean = SoonDevice.OFF
 
     /** Where the look-ups run (one at a time). */
     @Volatile var run: (Runnable) -> Unit = { r -> exec.execute(r) }
@@ -80,9 +79,7 @@ object ArtistSoon {
         val spotify = app.browse.spotify
         follow(s,
             allowed = {
-                val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
-                com.oneuibook.siren.next.settings.Looks.appleArtist &&
-                    ArtistMotion.wanted(com.oneuibook.siren.next.settings.Looks.canvas, cm?.activeNetwork != null, cm?.isActiveNetworkMetered != false)
+                com.oneuibook.siren.next.settings.Looks.appleArtist && SoonDevice.allowed(app)
             },
             due = { id ->
                 val r = keep.get(id)
@@ -96,7 +93,7 @@ object ArtistSoon {
                 val country = runCatching { spotify.fromSaved { spotify.get("/me") }.optString("country") }.getOrNull().orEmpty()
                 // (asked with a song or two: Apple's "not this artist" is left for the page to say, R1)
                 ArtistFetch.refresh(keep, w.id, name, titles, saved?.let { it.bigImage ?: it.image }, country, apple = true,
-                    px = ArtistArt.Px.of(app.resources.displayMetrics.density), final = false, who = "playing song")
+                    px = ArtistArt.Px.of(SoonDevice.density(app)), final = false, who = "playing song")
             },
             warm = { w ->
                 if (com.oneuibook.siren.next.settings.Looks.appleArtist) {
