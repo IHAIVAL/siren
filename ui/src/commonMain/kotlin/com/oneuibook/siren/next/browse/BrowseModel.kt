@@ -751,8 +751,7 @@ fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<
             ?.takeUnless(::nothing)?.let { whenLanded { if (v !is Loaded.Ok) v = Loaded.Ok(it, false) } }
     }
     // (a page made ready under another one has what is kept, and asks for the rest when it is shown; a picture of a page never asks)
-    if (LocalPageLife.current?.covered == true || LocalPicture.current) LaunchedEffect(key) { saved() }
-    PageEffect(key) {
+    PageEffect(key, under = ::saved) {
         saved()
         // (API diet A6, 0.0.8 b49 feedback 4–5: a list Spotify asked to wait for is asked again when the wait ends; what
         // was shown stays meanwhile. 0.0.12 feedback B/D: for as long as the list is on screen, not four times and then
