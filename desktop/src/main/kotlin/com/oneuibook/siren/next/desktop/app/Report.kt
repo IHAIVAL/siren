@@ -29,6 +29,7 @@ fun PcApp.report(): String = listOfNotNull(
     "spotify's web page: " + spotifyOpen.line(),
     "canvas: ${Looks.canvas.key}, " + canvas.counts().let { (with, without) -> "$with songs with one, $without without" } + (canvas.lastSkip?.let { ", the last not taken: $it" } ?: ""),
     "soloist: ${soloistLine()}",
+    if (soloist.on) "soloist controls: ${soloist.controlsLine()}; the buttons go to " + (if (!connect.inAppActive) "Spotify" else if (device.hifi) "its socket" else "the web player") else null,
     "letters: ${Fonts.scale}%" + (if (Fonts.ownFile) ", the user's own font file" else "") + (Fonts.trouble?.let { ", $it" } ?: ""),
     "made ahead: " + ahead.line(),
     "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +

@@ -33,6 +33,8 @@ class SoloistTimes(
     val pair: Long = 600_000,
     /** A command that got no answer, and what goes on without it. */
     val answer: Long = 1_500,
+    /** Until a command's result is not waited for any longer. */
+    val result: Long = 3_000,
 )
 
 /**
@@ -63,6 +65,8 @@ class SpotifySoloist(
         fun onEnd(left: SdkState?) {}
         /** It is to go on, and has no song: a player begun anew. */
         fun onNothingLoaded() {}
+        /** Soloist did not do [command] ("seek", "pause", …). */
+        fun onRefused(command: String) {}
     }
 
     enum class Step {
@@ -242,6 +246,7 @@ class SpotifySoloist(
                 SoloistSocket.open(n, said = { text ->
                     val next = r.heard.hears(text, System.currentTimeMillis())
                     if (next !== r.heard) { r.heard = next; later(0) { if (mine == turn) hears(next) } }
+                    else SoloistControls.answer(text)?.let { command -> later(0) { if (mine == turn) answered(command) } }
                 }, gone = { later(0) { if (mine == turn) ended(SoloistTrouble(SoloistTrouble.Kind.CUT)) } })
             }
             if (r.socket != null) return
@@ -271,6 +276,7 @@ class SpotifySoloist(
         hope = hopeful
         quality = null
         rising = 0; quietPause = false; skips.drop()
+        controls.drop()
         if (r != null) work.execute(r::end)
         val was = now
         now = SoloistNow()
@@ -282,6 +288,9 @@ class SpotifySoloist(
     private fun hears(n: SoloistNow) {
         val was = now
         now = n
+        // (its own level alone: nothing of what it plays)
+        if (n.volume != was.volume && n.copy(volume = was.volume) == was) return
+        SoloistControls.change(was, n, System.currentTimeMillis())?.let(controls::changed)
         if (n.loggedIn == true) { if (was.loggedIn != true) { looks = 0; find(turn) } }
         else if (n.loggedIn == false) {
             if (was.loggedIn == true) lost(Step.PAIRING, was)
@@ -473,10 +482,33 @@ class SpotifySoloist(
 
     // ---- what the phone's rules ask of it
 
+    /** The commands told last, and what became of them. */
+    private val controls = SoloistControls(::ms)
+
     private fun send(command: String, name: String? = null, value: Long = 0) {
-        val (r, mine) = (run ?: return) to turn
-        mouth.execute { if (r.socket?.send(command, name, value) == false) later(0) { if (mine == turn) ended(SoloistTrouble(SoloistTrouble.Kind.CUT)) } }
+        // (a question has no result of its own: what it asks for comes)
+        val told = if (command == ASK) null else controls.told(command)
+        val r = run ?: return told?.let(controls::notSent) ?: Unit
+        val mine = turn
+        mouth.execute {
+            val sent = r.socket?.send(command, name, value)
+            if (sent == true) return@execute
+            later(0) { told?.let(controls::notSent); if (sent == false && mine == turn) ended(SoloistTrouble(SoloistTrouble.Kind.CUT)) }
+        }
+        // (a seek waits for the song itself, which may take its time)
+        if (told != null) later(times.result) { if (controls.late(told) && mine == turn && command != SEEK) askState() }
     }
+
+    /** Soloist answered: it does [command], or "": it refused one. */
+    private fun answered(command: String) {
+        if (command.isNotEmpty()) return controls.taken(command)
+        val t = controls.refused() ?: return
+        // (sought again meanwhile: that one stands)
+        if (t.command != SEEK || !controls.waits(SEEK)) listener.onRefused(t.command)
+    }
+
+    /** For the report: what it was told last and what it answered, what changed by others, what can be asked of it now, and its own level. */
+    fun controlsLine(): String = controls.line() + "; can " + now.actions.joinToString(" ").ifEmpty { "nothing known" } + "; its volume " + (now.volume.takeIf { it >= 0 } ?: "not known")
 
     private val level = SoloistLevel({ k -> run?.volume?.set(k) }, ::ms) { ms, f -> runCatching { steps.schedule(f, ms, TimeUnit.MILLISECONDS) } }
     private val skips: SkipFade = SkipFade(later) { to, ms, word -> level.fade(to, ms) { if (word == "out") later(0) { quiet() } } }
@@ -510,13 +542,14 @@ class SpotifySoloist(
 
     override fun next() = send("skip_next")
     override fun previous() = send("skip_prev")
-    override fun seek(ms: Long) = send("seek", "position_ms", ms.coerceAtLeast(0))
-    override fun askState() = send("get_state")
+    override fun seek(ms: Long) = send(SEEK, "position_ms", ms.coerceAtLeast(0))
+    override fun askState() = send(ASK)
     override fun restoreVolume() = level.set(1f)
     override fun fade(to: Float, ms: Int, tag: String) { if (tag == "end") skips.drop(); level.fade(to.coerceIn(0f, 1f), ms.coerceAtLeast(1)) }
 
     override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) {
         rising = 0; quietPause = false
+        controls.started()
         if (ready && playingHere) return skips.skip(currentId, send)
         skips.drop()
         level.set(1f)
@@ -549,6 +582,8 @@ class SpotifySoloist(
     private fun one(name: String): ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, name).apply { isDaemon = true } }
 
     companion object {
+        const val SEEK = "seek"
+        private const val ASK = "get_state"
         private const val LOOK_MS = 50L
         private val RESTS = setOf(Step.OFF, Step.NO_FILE, Step.NO_KEY, Step.SIGNED_OUT)
         /** After a pause was told, until the sound is surely over. */

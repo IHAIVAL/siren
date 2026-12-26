@@ -88,9 +88,18 @@ class SoloistNowTest {
         assertEquals("other", after("""{"type":"playback_state","audio_quality":{"tier":"vic.kim.fan"}}""").tierWord)
     }
 
+    @Test fun `what can be asked of it and its own level are known, and change nothing else`() {
+        val n = after(state.replace("\"volume\":65", "\"volume\":65,\"available_actions\":{\"pause\":{},\"skip_next\":{},\"seek\":{},\"vic.kim.fan\":{}}"))
+        assertEquals(listOf("pause", "seek", "skip_next") to 65, n.actions to n.volume)
+        val quieter = n.hears("""{"type":"volume_changed","volume":42}""", at + 5)
+        assertEquals(42, quieter.volume)
+        assertEquals(n, quieter.copy(volume = 65))
+        assertEquals(emptyList<String>() to -1, SoloistNow().run { actions to volume })
+    }
+
     @Test fun `what it does not know changes nothing`() {
         val n = after(state)
-        for (t in listOf("hello", "{", "[]", """{"type":"something_new","status":"paused"}""", """{"type":"error","message":"command requires authentication"}""", """{"type":"volume_changed","volume":42}""",
+        for (t in listOf("hello", "{", "[]", """{"type":"something_new","status":"paused"}""", """{"type":"error","message":"command requires authentication"}""", """{"type":"volume_changed","volume":65}""",
             """{"type":"playback_changed","status":"dancing"}""", """{"type":"track_changed","item":null}""", """{"type":"position_sync"}""")) assertSame(t, n, n.hears(t, at + 5))
     }
 }
