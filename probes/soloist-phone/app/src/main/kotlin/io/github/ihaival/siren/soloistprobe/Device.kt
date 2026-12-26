@@ -138,7 +138,7 @@ class Device(private val probe: Probe) {
                     w.command("get_state")
                     while (true) heard(w.read() ?: break)
                 }
-                socket = "끊김"
+                if (!stopping.get()) socket = "끊김"
             } catch (e: Exception) {
                 socket = "못 붙음: ${e.javaClass.simpleName}"
             }

@@ -13,6 +13,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import java.io.File
 import java.net.Socket
+import java.nio.file.Files
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
@@ -62,7 +63,14 @@ class Walk : Instrumentation() {
     }
     private fun press(tag: String) {
         wait("$tag can be pressed", 10) { var v = false; runOnMainSync { v = screen.window.decorView.findViewWithTag<View>(tag).isEnabled }; v }
-        runOnMainSync { screen.window.decorView.findViewWithTag<View>(tag).performClick() }
+        runOnMainSync {
+            val v = screen.window.decorView.findViewWithTag<View>(tag)
+            v.performClick()
+            // (its step to the top of the picture)
+            val list = screen.window.decorView.findViewWithTag<View>("scroll")
+            fun y(of: View) = IntArray(2).also(of::getLocationInWindow)[1]
+            list.scrollBy(0, y(v) - y(list) - list.height / 4)
+        }
     }
     private fun picture(name: String) = quietly {
         Thread.sleep(600)
@@ -134,8 +142,8 @@ class Walk : Instrumentation() {
         val text = probe.reportText()
         for (never in listOf("Secret", "secret-user", "0123456789ab", "192.168", "10.0.2", "spotify:track", "fakefake", "/fake/zc", KEY, port))
             check("not in the report: ${if (never == port) "the port" else never}", never !in text)
-        val kept = (targetContext.filesDir.walk() + targetContext.cacheDir.walk()).filter { it.isFile && it != probe.linux.soloist }.sumOf { it.length() }
-        check("no sound on the disk", kept < 1_500_000, "$kept bytes besides Soloist")
+        val kept = (targetContext.filesDir.walk() + targetContext.cacheDir.walk()).filter { it.isFile && it != probe.linux.soloist && !Files.isSymbolicLink(it.toPath()) }.toList()
+        check("no sound on the disk", kept.sumOf { it.length() } < 1_500_000, kept.joinToString { "${it.name} ${it.length()}" })
     }
 
     private fun on() {

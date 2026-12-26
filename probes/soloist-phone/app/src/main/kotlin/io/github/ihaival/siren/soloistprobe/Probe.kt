@@ -191,6 +191,7 @@ class Probe private constructor(val app: Context) {
             ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED -> "사용자가 닫아서"
             ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "자원을 많이 써서"
             ApplicationExitInfo.REASON_PACKAGE_UPDATED -> "앱이 업데이트돼서"
+            ApplicationExitInfo.REASON_SIGNALED -> "밖에서 온 신호 ${e.status}로"
             else -> "이유 번호 ${e.reason}"
         }
         report.set(Step.DEVICE, report.lines(Step.DEVICE) + "켜 둔 채 시험 앱이 끝났음: $why")

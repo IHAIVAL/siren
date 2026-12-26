@@ -2,6 +2,7 @@ package io.github.ihaival.siren.soloistprobe
 
 import org.json.JSONObject
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * What Soloist says over its control port (Spotify's WebSocket document), as far as the probe needs it. Names are for the
@@ -80,7 +81,7 @@ class Playing(private val clock: () -> Long = System::currentTimeMillis) {
         if (u != uri) {
             // a song that was followed by the next one near its end was heard through
             val reached = if (clock() - jumpedAt < 3000) max(now(), jumpedFrom) else now()
-            if (uri.isNotEmpty() && length > 0 && reached >= max(length - 5000, length * 9 / 10)) whole++
+            if (uri.isNotEmpty() && length > 0 && reached >= length - min(5000, length / 2)) whole++
             uri = u
             if (u.isNotEmpty()) started++
             at = 0

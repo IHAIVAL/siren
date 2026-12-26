@@ -80,6 +80,7 @@ class MainActivity : Activity() {
         list.addView(more, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
 
         val scroll = ScrollView(this).apply {
+            tag = "scroll"
             isFillViewport = true
             clipToPadding = false
             addView(FrameLayout(context).apply { addView(list, FrameLayout.LayoutParams(minOf(resources.displayMetrics.widthPixels, dp(640)), WRAP_CONTENT, Gravity.CENTER_HORIZONTAL)) })
@@ -182,7 +183,8 @@ class MainActivity : Activity() {
             }
             c.state.text = now
             c.state.visibility = if (now.isEmpty()) View.GONE else View.VISIBLE
-            val lines = probe.report.lines(step).joinToString("\n")
+            // (the details are for the report: they would push the next step off the screen)
+            val lines = probe.report.lines(step).filterNot { l -> DETAILS.any(l::startsWith) }.joinToString("\n")
             if (c.result.text.toString() != lines) c.result.text = lines
             c.result.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
         }
@@ -296,6 +298,7 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        val DETAILS = listOf(" ", "slr:", "Soloist:", "소리 대역 호출")
         const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
         const val LIGHT = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
     }
