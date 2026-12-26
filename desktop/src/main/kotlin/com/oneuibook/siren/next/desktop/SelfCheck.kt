@@ -127,6 +127,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         spotify()
         openSpotify()
         webSignIn()
+        LyricsWebCheck(app, out, wrong, ::inFront, ::screen).run()
         youtube(window)
         minimized(window)
         app.label.go()   // (there is no Spotify app here: only that Windows answers)
