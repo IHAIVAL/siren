@@ -144,6 +144,13 @@ internal class ShareChoice(val job: ShareJob, last: String?, lastKind: String?, 
         return true
     }
 
+    /** All lines [from] one [to] the other onto the picture, the nearest to [from] first; false: not all fitted. */
+    fun run(from: Int, to: Int): Boolean {
+        val more = (if (from <= to) from..to else from downTo to).filter { it in job.lines.indices && it !in lines }
+        lines += more.take(ShareJob.MOST - lines.size)
+        return more.all { it in lines }
+    }
+
     /** The picture's words: the chosen lines in the song's order. */
     fun words() = ShareCard.Words(job.title, job.artist, ShareLine.together(lines.sorted().map { i -> job.lines[i].let { if (trans) it else it.copy(trans = null) } }))
 }

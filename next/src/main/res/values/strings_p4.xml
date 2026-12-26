@@ -24,8 +24,6 @@
     <string name="lyrics_edit_check_plain">Plain lyrics · %1$d lines</string>
     <string name="lyrics_edit_check_trans">%1$d translated</string>
     <string name="lyrics_share">Share lyrics</string>
-    <string name="share_lines_count">Lines chosen: %1$d</string>
-    <string name="share_lines_hint">Tap lines to add or remove them</string>
     <string name="share_lines_title">Lines</string>
     <string name="share_lines_none">Pick lines below</string>
     <string name="share_lines_full">Up to %1$d lines fit</string>

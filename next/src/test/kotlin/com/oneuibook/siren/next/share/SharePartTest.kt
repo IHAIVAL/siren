@@ -128,6 +128,14 @@ class SharePartTest {
         alone.sound(false); assertEquals(ShareKind.PICTURE, alone.kind)
     }
 
+    /** The PC's click with Shift: the nearest to where it begins first, and no more than fit. */
+    @Test fun aRunOfLines() {
+        fun of(n: Int, at: Int) = ShareChoice(ShareJob("t", "a", null, lines = List(n) { ShareLine("$it") }, at = at), null, null)
+        of(12, 3).let { c -> assertTrue(c.run(3, 6)); assertEquals(setOf(3, 4, 5, 6), c.lines); assertTrue(c.run(6, 5)); assertEquals(4, c.lines.size) }
+        of(12, 9).let { c -> assertFalse(c.run(9, 0)); assertEquals((2..9).toSet(), c.lines); assertFalse(c.run(9, 11)); assertEquals(8, c.lines.size); assertTrue(c.run(4, 6)) }
+        of(12, 0).let { c -> c.toggle(5); assertFalse(c.run(2, 11)); assertEquals(setOf(0, 5, 2, 3, 4, 6, 7, 8), c.lines) }
+    }
+
     @Test fun onlyTheSoundsBoxIsRemembered() {
         val p = RuntimeEnvironment.getApplication().getSharedPreferences("share_part", 0)
         choice(lyrics(10_000)).apply { sound(true); keep(p) }
