@@ -54,18 +54,18 @@ object UnifiedLibrary {
         }
     }
 
-    /** [source]'s list of [kind], whole; off the main thread. */
-    fun load(m: BrowseModel, source: Source, kind: Kind): List<BrowseItem> = when (source) {
+    /** [source]'s list of [kind], whole; off the main thread. [now]: YouTube Music's asked for, however new the one kept is. */
+    fun load(m: BrowseModel, source: Source, kind: Kind, now: Boolean = false): List<BrowseItem> = when (source) {
         Source.SPOTIFY -> when (kind) {
             Kind.PLAYLISTS -> SavedLists.all(m.spotify, Listings.path("playlists"))
             Kind.ALBUMS -> SavedLists.all(m.spotify, SavedLists.ALBUMS)
             Kind.ARTISTS -> SavedLists.all(m.spotify, SavedLists.ARTISTS, "artists")
         }
-        Source.YTM -> YtmLibraryPages.load(when (kind) {
+        Source.YTM -> when (kind) {
             Kind.PLAYLISTS -> YtmLibraryPages.PLAYLISTS
             Kind.ALBUMS -> YtmLibraryPages.ALBUMS
             Kind.ARTISTS -> YtmLibraryPages.ARTISTS
-        }).map(Ytm::item)
+        }.let { if (now) YtmLibraryPages.load(it) else YtmLibraryPages.current(it) }.map(Ytm::item)
         Source.LOCAL -> if (kind == Kind.PLAYLISTS) emptyList() else LocalPages.groups(m.local?.songs.orEmpty(), kind == Kind.ALBUMS)
     }
 
