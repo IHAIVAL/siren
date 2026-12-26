@@ -2,7 +2,7 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
-## PC 0.11.1에 아직 없는 폰 기능을 다시 찾음, 새 단계 다섯 (2026-12-26 13:40 KST, 브랜치 `claude/project-thread-jn2rzn`)
+## PC 0.11.1에 아직 없는 폰 기능을 다시 찾음, 새 단계 다섯 (2026-12-26 13:00 KST, 브랜치 `claude/project-thread-jn2rzn`)
 
 - 사용자(12:36 KST): "PC는 계속 모든 기능을 집어넣는 작업 시작". 옛 목록이 아니라 지금 코드로 다시 견줌: PC `claude/project-thread-h2ucww` @ 4fffb5f6(0.11.1), 폰 `claude/project-thread-4ap90z` @ faa4468e. 계획 `docs/PC_FEATURES_PLAN.md` 10장.
 - **12-25 목록의 단계는 K1(미리 준비, 하는 중)만 빼고 전부 0.11.1에 들어가 있음.** 남은 것은 작은 구멍과 껍데기 셋.
