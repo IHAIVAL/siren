@@ -64,10 +64,11 @@ internal const val WIDE_DIALOG = 560
 
 /**
  * A question in the middle of the window, with the page dimmed behind it: what asks, picks from a list or takes a name. Esc, ✕ and a
- * press beside it close it. [rows] get the way to close it.
+ * press beside it close it; that press does nothing with [beside] off. The keyboard starts on [first], or on the first thing in it.
+ * [rows] get the way to close it.
  */
 @Composable
-internal fun Dialog(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, width: Int = DIALOG, rows: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit) {
+internal fun Dialog(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, width: Int = DIALOG, first: FocusRequester? = null, beside: Boolean = true, rows: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit) {
     val look = LocalLook.current
     val seen = remember(key) { Animatable(0f) }
     var closing by remember(key) { mutableStateOf(false) }
@@ -76,7 +77,7 @@ internal fun Dialog(key: String, title: String, subtitle: String, art: String?, 
     LaunchedEffect(key) { seen.animateTo(1f, tween(120)) }
     // (the keyboard comes into it, and stays until it is shut)
     val here = remember { FocusRequester() }
-    LaunchedEffect(key) { runCatching { here.requestFocus() } }
+    LaunchedEffect(key) { runCatching { (first ?: here).requestFocus() } }
     val dismiss: () -> Unit = {
         if (!closing) {
             closing = true
@@ -87,7 +88,7 @@ internal fun Dialog(key: String, title: String, subtitle: String, art: String?, 
     val menus = LocalMenus.current
     DisposableEffect(menus) { menus?.let { it.sheets++ }; onDispose { menus?.let { it.sheets-- } } }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen.value }.background(Color.Black.copy(alpha = if (look.dark) 0.5f else 0.32f)).hit(dismiss, mark = Mark.NONE))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen.value }.background(Color.Black.copy(alpha = if (look.dark) 0.5f else 0.32f)).hit({ if (beside) dismiss() }, mark = Mark.NONE))
         Column(Modifier.padding(24.dp).widthIn(max = width.dp).fillMaxWidth().heightIn(max = maxHeight - 96.dp).testTag(TAG_DIALOG).focusRequester(here).focusProperties { onExit = { if (!closing) cancelFocusChange() } }.focusGroup().graphicsLayer {
             alpha = seen.value
             val k = 0.98f + 0.02f * seen.value

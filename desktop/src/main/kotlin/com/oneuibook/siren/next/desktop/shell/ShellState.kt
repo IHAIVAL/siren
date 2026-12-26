@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.WindowGround
+import com.oneuibook.siren.next.desktop.screens.tour.AppTour
 
 /** What of the playing song the panel at the right shows. */
 internal enum class PanelTab { NOW, LYRICS, QUEUE, INFO }
@@ -34,6 +35,8 @@ internal class ShellState(private val prefs: SharedPreferences) {
         private set
     /** The first setup of Spotify's lossless is open. */
     var setup by mutableStateOf(false)
+    /** The step of the app tour that is open; null: it is shut. */
+    var tour by mutableStateOf<AppTour.Step?>(null)
     /** The music server whose window is open, or a new one's ([com.oneuibook.siren.next.settings.NEW]). */
     var server by mutableStateOf<String?>(null)
     /** Where the settings open again after the whole window was drawn anew ([com.oneuibook.siren.next.desktop.PcLanguage]); taken once. */

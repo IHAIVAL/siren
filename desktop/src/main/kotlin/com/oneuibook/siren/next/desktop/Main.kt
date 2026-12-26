@@ -152,7 +152,7 @@ private fun siren(args: Array<String>) {
                 if (Pc.windows) app.startClips(window.windowHandle)
                 app.keys.start(window.windowHandle)
                 app.tray.start(window.windowHandle, window.graphicsConfiguration.defaultTransform.scaleX)
-                app.started(Meter.start[StartTimes.SCREEN]!!)
+                app.started(Meter.start[StartTimes.SCREEN]!!, user = check == null && tour == null && shots == null)
                 app.sayIfSoftware(Meter.drawing.software)
                 app.own.lookForMissing()
                 withContext(Dispatchers.IO) { home.dateJars() }
