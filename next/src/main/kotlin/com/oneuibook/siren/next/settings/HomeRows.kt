@@ -178,15 +178,15 @@ private fun boardRows(m: BrowseModel): BoardRows = if (m.unified) {
     val home = m.unifiedHome
     val by = UnifiedRow.entries.associateBy { it.id }
     BoardRows(by.mapValues { (id, r) -> BoardRow(id, r.title, r.source, when (r) {
-        UnifiedRow.RECENT -> Bones.TILES; UnifiedRow.HEARD, UnifiedRow.QUICK, UnifiedRow.LIKED -> Bones.SONGS; else -> Bones.COVERS
+        UnifiedRow.RECENT, UnifiedRow.PREVIEW -> Bones.TILES; UnifiedRow.HEARD, UnifiedRow.QUICK, UnifiedRow.LIKED -> Bones.SONGS; else -> Bones.COVERS
     }) }, { home.order().map { it.id } }, { l -> home.setOrder(l.map(by::getValue)) }, { home.on(by.getValue(it)) }, { id, on -> home.set(by.getValue(id), on) }, home::resetOrder)
 } else {
     val home = m.homePrefs
-    val titles = mapOf("recent" to R.string.home_recent, "made" to R.string.home_mixes, "again" to R.string.home_again, "today" to R.string.home_today,
+    val titles = mapOf("recent" to R.string.home_recent, "preview" to R.string.preview_title, "made" to R.string.home_mixes, "again" to R.string.home_again, "today" to R.string.home_today,
         "newforyou" to R.string.home_new_for_you, "playlists" to R.string.home_playlists, "foryou" to R.string.home_heard,
         "liked" to R.string.lib_liked, "savedalbums" to R.string.exp_saved_albums, "artists" to R.string.home_artists,
         "artistrecords" to R.string.home_artist_records_rows, "newalbums" to R.string.exp_new_albums, "charts" to R.string.home_charts)
-    BoardRows(titles.mapValues { (id, t) -> BoardRow(id, t, null, when (id) { "recent" -> Bones.TILES; "foryou" -> Bones.SONGS; else -> Bones.COVERS }) },
+    BoardRows(titles.mapValues { (id, t) -> BoardRow(id, t, null, when (id) { "recent", "preview" -> Bones.TILES; "foryou" -> Bones.SONGS; else -> Bones.COVERS }) },
         home::order, home::setOrder, home::on, home::set, home::resetOrder)
 }
 

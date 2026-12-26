@@ -439,6 +439,38 @@ impl Brain {
         }
     }
 
+    /// `song` plays now, from its start, and what was to come stays after it. False: nothing plays here that it could be
+    /// put into; it is to be played by itself.
+    pub fn play_now(&mut self, song: Entry) -> bool {
+        if self.book.host.remote() || self.book.elsewhere() {
+            return false;
+        }
+        if !self.mixed.is_active() {
+            let phone = self.phone_owns();
+            let stand_in = self.stand_in_now().is_some();
+            if phone && !stand_in && song.source != SPOTIFY {
+                let Some(file) = self.file(&song) else { return false };
+                self.starts();
+                self.phone_insert(vec![Arc::new(file)], true);
+                self.phone_next();
+                return true;
+            }
+            let taken = if stand_in || !phone {
+                self.take_spotify_list()
+            } else {
+                self.take_phone_list()
+            };
+            if !taken {
+                return false;
+            }
+        }
+        self.starts();
+        let d = self.mixed.insert(vec![Arc::new(song)], true, &self.book);
+        self.perform(d);
+        self.shared_next();
+        true
+    }
+
     /// This device's list becomes the app's queue.
     fn take_phone_list(&mut self) -> bool {
         let Some((at, _)) = self.phone_place() else {

@@ -47,6 +47,8 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
             field = v
             app.openSpotify()
             app.clipRest.visible = v
+            // (as on the phone: a preview is not heard while its picture is out of sight)
+            app.browse.preview?.onScreen(v)
             if (v) { resting?.cancel(); resting = null; ahead(app.store.value) } else rest()
         }
     private var resting: Job? = null

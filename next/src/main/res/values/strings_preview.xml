@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The preview feed (docs/PREVIEW_FEED_PLAN.md) -->
+<resources>
+    <string name="preview_title">Previews</string>
+    <string name="preview_line">Songs for you, 30 seconds each</string>
+    <string name="preview_mine">Yours, not played for a while</string>
+    <string name="preview_empty">No songs to preview right now.</string>
+    <string name="preview_silent">These songs can\'t be previewed right now.</string>
+    <string name="preview_hide">Don\'t show this song again</string>
+    <string name="preview_goes_on">Go to the next song after 30 seconds</string>
+    <string name="preview_stays">Stop after 30 seconds</string>
+    <string name="preview_keys">↑ ↓ next song   ·   Space pause   ·   Enter play</string>
+</resources>

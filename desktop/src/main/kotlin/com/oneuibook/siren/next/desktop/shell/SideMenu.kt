@@ -77,10 +77,11 @@ private fun BrowseModel.at(has: (String) -> Boolean): String? {
         is Route.Artist -> r.item.uri
         is Route.Shared -> "shared:" + r.id
         is Route.Settings -> "settings"
+        is Route.Preview -> "preview"
         else -> null
     }
     stack().asReversed().firstNotNullOfOrNull { r -> name(r)?.takeIf(has) }?.let { return it }
-    return when (tab) { Tab.HOME -> "home"; Tab.EXPLORE -> "explore"; Tab.LIBRARY -> if (stack().isEmpty()) Keeps.PLAYLISTS else null; else -> null }
+    return when (tab) { Tab.HOME -> "home"; Tab.EXPLORE -> "explore"; Tab.PREVIEW -> "preview"; Tab.LIBRARY -> if (stack().isEmpty()) Keeps.PLAYLISTS else null; else -> null }
 }
 
 /** The menu at the window's left (docs/PC_FOUNDATION_PLAN.md 4.6): with its names, or ([names] false) as icons. It stands on what the caller gives it. [gone]: something was opened. */
@@ -92,7 +93,7 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
     val list = rememberLazyListState()
     val mode = m.mode
     val kept = rememberKept(app, Keeps.PLAYLISTS, mode, list)
-    val fixed = remember(app, mode) { listOf(ThisPc.KIND, "settings") + listOf(Keeps.LIKED, Keeps.ALBUMS, Keeps.ARTISTS).map { Keeps.route(app, it).kind } }
+    val fixed = remember(app, mode) { listOf(ThisPc.KIND, "settings", "preview") + listOf(Keeps.LIKED, Keeps.ALBUMS, Keeps.ARTISTS).map { Keeps.route(app, it).kind } }
     val at = m.at { x -> x in fixed || kept.rows.orEmpty().any { x == (it.shared?.let { id -> "shared:$id" } ?: it.item.uri) } }
     fun go(f: () -> Unit) { app.shell.leave(); gone(); f() }
     fun place(t: Tab) = go { if (m.tab != t || m.stack().isNotEmpty()) m.show(t, emptyList()) }
@@ -102,6 +103,7 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
             LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (names) 0.dp else 4.dp)) {
                 item(key = "home") { SideItem(stringResource(R.string.tab_home), names, at == "home", { place(Tab.HOME) }) { Icon(BIcon.HOME, it, Modifier.size(18.dp)) } }
                 item(key = "explore") { SideItem(stringResource(R.string.tab_explore), names, at == "explore", { place(Tab.EXPLORE) }) { Icon(BIcon.EXPLORE, it, Modifier.size(18.dp)) } }
+                item(key = "preview") { SideItem(stringResource(R.string.preview_title), names, at == "preview", { place(Tab.PREVIEW) }) { Icon(BIcon.WAVE, it, Modifier.size(18.dp)) } }
                 label("here", R.string.pc_this, names)
                 item(key = "pc") {
                     SideItem(stringResource(R.string.pc_music), names, at == ThisPc.KIND, { go { m.show(Tab.LIBRARY, listOf(ThisPc.route(app))) } }) { GlyphIcon(Glyph.DEVICE_PC, it, Modifier.size(19.dp)) }

@@ -1,7 +1,7 @@
 //! Songs opened, joined, faded and moved, as an output hears them.
 
 use siren_audio::gain::Curve;
-use siren_audio::source::Source;
+use siren_audio::source::{Held, Source};
 use siren_audio::{Engine, Events, Mixer, Voice};
 use std::io;
 use std::sync::{Arc, Condvar, Mutex};
@@ -320,6 +320,39 @@ fn a_pause_and_a_play_leave_nothing_out() {
     a.play();
     r.run(1_000);
     assert!((240..1_000).all(|i| r.out[22_000 + i][0] == saw(20_240 + i)));
+}
+
+/// The preview feed: the song that played waits, others at other rates are heard and let go, and it goes on with the
+/// very next frame.
+#[test]
+fn a_song_that_waits_while_others_are_heard_goes_on_where_it_was() {
+    let mut r = Rig::new();
+    let a = r.open("a", Bytes(wav(RATE, 50_000, saw)), 0);
+    a.play();
+    r.run(10_000);
+    a.pause();
+    r.run(1_000);
+    let at = a.position_ms(r.heard());
+    for name in ["b", "c"] {
+        let b = r.open(name, Held(wav(44_100, 5_000, saw)), 0);
+        let from = r.out.len();
+        b.play();
+        r.run(8_000);
+        let first = (from..r.out.len()).find(|i| r.out[*i] != [0.0; 2]).unwrap();
+        assert!((0..5_000).all(|i| r.out[first + i] == [saw(i), -saw(i)]), "{name}");
+        r.told.wait(&format!("{name} ended"));
+        assert_eq!(a.position_ms(r.heard()), at, "{name}");
+        assert!(!a.playing(r.heard()));
+        b.release();
+    }
+    let from = r.out.len();
+    a.play();
+    r.run(6_000);
+    assert_eq!(r.rates, [RATE, 44_100, RATE]);
+    assert!(!r.told.all().contains(&"a ended".to_owned()));
+    // (it comes up over 5 ms, the first frame of which is silent)
+    let first = (from..r.out.len()).find(|i| r.out[*i] != [0.0; 2]).unwrap() - 1;
+    assert!((240..4_000).all(|i| r.out[first + i][0] == saw(10_240 + i)));
 }
 
 #[test]

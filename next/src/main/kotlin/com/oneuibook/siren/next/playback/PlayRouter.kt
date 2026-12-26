@@ -145,6 +145,14 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
     /** 폴백 모드's list is put away: nothing of it goes on here. */
     fun clearStandIn() = brain.clearStandIn()
 
+    /** [e] plays now, from its start, with what was to come after it; false: nothing plays here that it could be put into. */
+    fun playNow(e: Entry): Boolean = brain.playNow(e.wire())
+
+    // (the preview feed, preview/PreviewFeed.kt: it sounds beside the player, whose song waits for it)
+    fun stepAside() = brain.stepAside()
+    fun stepBack() = brain.stepBack()
+    fun stayAside() = brain.stayAside()
+
     /**
      * Headphones unplugged (or a Bluetooth headset gone) while Spotify plays in Siren's own player (this device): pause,
      * as for on-device songs (old PlaybackGuard: Settings > 재생 > 이어폰을 빼면 일시정지). On-device songs are paused by

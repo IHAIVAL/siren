@@ -55,6 +55,7 @@ import com.oneuibook.siren.next.desktop.screens.library.Keeps
 import com.oneuibook.siren.next.desktop.screens.library.LibraryScreen
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPcScreen
+import com.oneuibook.siren.next.desktop.screens.preview.PreviewScreen
 import com.oneuibook.siren.next.desktop.screens.search.SearchScreen
 import com.oneuibook.siren.next.desktop.screens.settings.FEEDBACK
 import com.oneuibook.siren.next.desktop.screens.settings.FeedbackPage
@@ -106,6 +107,7 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
                                 route is Route.Settings && route.page == NEWS -> NewsPage(app)
                                 route is Route.Settings && route.page == FEEDBACK -> FeedbackPage(app)
                                 route is Route.Settings -> SettingsScreen(app, route.page, w)
+                                route is Route.Preview -> PreviewScreen(app, a)
                                 kept != null -> LibraryScreen(app, a, kept.first, kept.second, w)
                                 else -> CompositionLocalProvider(LocalLook provides old) { Page(m, a, route, PaddingValues(bottom = foot)) }
                             }
@@ -133,6 +135,7 @@ private fun Root(app: PcApp, a: com.oneuibook.siren.next.browse.BrowseActions, t
                 BrowseMode.SPOTIFY -> ExplorePage(m, a, it, m.refresh)
             }
         }
+        Tab.PREVIEW -> PreviewScreen(app, a)
         Tab.SEARCH -> SearchScreen(app, a, w, foot)
         Tab.LIBRARY, Tab.PLAYLISTS -> LibraryScreen(app, a, Keeps.PLAYLISTS, m.mode, w)
         Tab.ALBUMS -> LibraryScreen(app, a, Keeps.ALBUMS, m.mode, w)

@@ -769,6 +769,14 @@ impl PlayBrain {
             .run(move |b| *tell.lock().unwrap_or_else(PoisonError::into_inner) = b.enqueue_all(songs, next));
         *came.lock().unwrap_or_else(PoisonError::into_inner)
     }
+    /// `song` plays now, from its start, with what was to come after it; false: nothing plays here that it could be put into.
+    pub fn play_now(&self, song: Entry) -> bool {
+        let came = Arc::new(Mutex::new(false));
+        let tell = came.clone();
+        self.0
+            .run(move |b| *tell.lock().unwrap_or_else(PoisonError::into_inner) = b.play_now(song));
+        *came.lock().unwrap_or_else(PoisonError::into_inner)
+    }
     /// The `row`-th of the songs after the one playing, `id`, goes out, or to the place `to` of them.
     pub fn queue_remove(&self, row: u32, id: String) {
         self.0.run(move |b| b.queue_remove(row as usize, &id));
@@ -779,6 +787,20 @@ impl PlayBrain {
     /// A state of the in-app Spotify player.
     pub fn shared_spotify_state(&self, id: String, paused: bool, pos_ms: i64, dur_ms: i64) {
         self.0.run(move |b| b.shared_spotify_state(&id, paused, pos_ms, dur_ms));
+    }
+
+    // ---- the preview feed
+
+    /// The feed is to sound: the song playing on this device fades out and pauses (another device's plays on).
+    pub fn step_aside(&self) {
+        self.0.run(|b| b.step_aside());
+    }
+    /// The feed was left: the song that stopped for it plays on, unless [`PlayBrain::stay_aside`] was said since.
+    pub fn step_back(&self) {
+        self.0.run(|b| b.step_back());
+    }
+    pub fn stay_aside(&self) {
+        self.0.run(|b| b.stay_aside());
     }
 
     // ---- the sleep timer

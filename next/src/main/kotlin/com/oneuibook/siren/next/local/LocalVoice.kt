@@ -225,11 +225,11 @@ class LocalVoice private constructor(
  * The audio focus for music, and the "becoming noisy" broadcast while the app lives (old PlaybackGuard): [changed] gets
  * AudioManager's focus values, [noisy] the unplugged headphones; both on the main thread.
  */
-class LocalFocus(c: Context, private val changed: (Int) -> Unit, private val noisy: () -> Unit) : Focus {
+class LocalFocus(c: Context, private val changed: (Int) -> Unit, private val noisy: () -> Unit, gain: Int = AudioManager.AUDIOFOCUS_GAIN) : Focus {
     private val app = c.applicationContext
     private val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    private val req: AudioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+    private val req: AudioFocusRequest = AudioFocusRequest.Builder(gain)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
         .setOnAudioFocusChangeListener { ch -> main.post { changed(ch) } }
         .build()

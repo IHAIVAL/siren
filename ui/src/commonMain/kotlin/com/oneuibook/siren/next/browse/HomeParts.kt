@@ -17,8 +17,10 @@ internal val LocalPicture = staticCompositionLocalOf { false }
 /** Home's wash for a picture of home on another page; null: none is known. */
 val LocalHomeWash = staticCompositionLocalOf<Wash?> { null }
 
-/** One item of a home's list, given its number; [draw] null: it has nothing to show now, but its number stays its own. */
-internal class HomePart(val key: String, val draw: (@Composable (number: Int) -> Unit)?)
+/** One item of a home's list, given its number; [draw] null: it has nothing to show now, but its number stays its own. [counts] false: a card without a title has none. */
+internal class HomePart(val key: String, val counts: Boolean, val draw: (@Composable (number: Int) -> Unit)?) {
+    constructor(key: String, draw: (@Composable (number: Int) -> Unit)?) : this(key, true, draw)
+}
 
 /** [part] of the row [row], with its number on home. */
 internal class HomeItem<T>(val row: T, val part: HomePart, val number: Int)
@@ -26,7 +28,7 @@ internal class HomeItem<T>(val row: T, val part: HomePart, val number: Int)
 /** The items of a home that shows [rows], in that order, each with its number: home's list and its picture in the settings alike. */
 internal fun <T> homeItems(rows: List<T>, parts: (T) -> List<HomePart>): List<HomeItem<T>> {
     var n = 0
-    return rows.flatMap { r -> parts(r).map { HomeItem(r, it, ++n) } }
+    return rows.flatMap { r -> parts(r).map { HomeItem(r, it, if (it.counts) ++n else 0) } }
 }
 
 /** [kept], an order the user set, with every one of [first] once: what it doesn't know (from a later version) comes after the one it follows at first. */
