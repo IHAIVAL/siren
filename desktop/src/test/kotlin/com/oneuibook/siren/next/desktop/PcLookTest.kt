@@ -9,8 +9,8 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.desktop.app.settingsRestored
 import com.oneuibook.siren.next.desktop.design.TAG_SWITCH
-import com.oneuibook.siren.next.desktop.design.Through
-import com.oneuibook.siren.next.desktop.design.WindowGround
+import com.oneuibook.siren.next.look.Through
+import com.oneuibook.siren.next.look.WindowGround
 import com.oneuibook.siren.next.desktop.screens.settings.Part
 import com.oneuibook.siren.next.desktop.screens.settings.found
 import com.oneuibook.siren.next.desktop.screens.settings.settingsOf

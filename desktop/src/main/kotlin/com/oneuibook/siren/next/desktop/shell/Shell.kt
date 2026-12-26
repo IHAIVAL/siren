@@ -70,14 +70,14 @@ import com.oneuibook.siren.next.desktop.SongNote
 import com.oneuibook.siren.next.desktop.design.LocalBeat
 import com.oneuibook.siren.next.desktop.design.rememberBeat
 import com.oneuibook.siren.next.desktop.design.GroundBack
-import com.oneuibook.siren.next.desktop.design.GroundFollows
+import com.oneuibook.siren.next.look.GroundFollows
 import com.oneuibook.siren.next.desktop.design.LocalGround
 import com.oneuibook.siren.next.desktop.design.Film
 import com.oneuibook.siren.next.desktop.design.Menus
 import com.oneuibook.siren.next.desktop.design.PlainSheet
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Times
-import com.oneuibook.siren.next.desktop.design.overCover
+import com.oneuibook.siren.next.look.overCover
 import com.oneuibook.siren.next.desktop.design.pane
 import com.oneuibook.siren.next.desktop.design.rememberFilm
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
@@ -104,7 +104,7 @@ internal const val TAG_EDGE = "pc_panel_edge"
 /**
  * The window's whole inside (docs/PC_FOUNDATION_PLAN.md 4.6), one frame at every size: the upper row, the menu at the left, the page,
  * the panel of what plays at the right, the play bar along the foot; or what plays over all of the window. The menu, the page, the panel and
- * the bar are panes on the playing cover ([com.oneuibook.siren.next.desktop.design.CoverGround]). [top]: what lies over all of it
+ * the bar are panes on the playing cover ([com.oneuibook.siren.next.look.CoverGround]). [top]: what lies over all of it
  * at the window's upper edge; [full]: the window covers the screen.
  */
 @Composable

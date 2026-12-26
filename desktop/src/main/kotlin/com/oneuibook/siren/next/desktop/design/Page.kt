@@ -38,8 +38,9 @@ import com.oneuibook.siren.next.browse.LocalSheetGround
 import com.oneuibook.siren.next.browse.TopWash
 import com.oneuibook.siren.next.browse.PAGE_CACHE
 import com.oneuibook.siren.next.browse.gone
+import com.oneuibook.siren.next.look.Through
 
-/** A sheet on the window's ground: the page, the right panel. The playing song's cover comes through it a little ([CoverGround]). [firm]: as a pane's. */
+/** A sheet on the window's ground: the page, the right panel. The playing song's cover comes through it a little ([com.oneuibook.siren.next.look.CoverGround]). [firm]: as a pane's. */
 @Composable
 internal fun PlainSheet(modifier: Modifier, firm: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     // (what stands over the page's rows has the same ground, so that they go under it)

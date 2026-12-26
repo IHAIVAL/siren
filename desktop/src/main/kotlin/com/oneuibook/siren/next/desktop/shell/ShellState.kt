@@ -10,7 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.design.Sizes
-import com.oneuibook.siren.next.desktop.design.WindowGround
+import com.oneuibook.siren.next.look.WindowGround
 import com.oneuibook.siren.next.desktop.screens.settings.AheadList
 import com.oneuibook.siren.next.desktop.screens.tour.AppTour
 
