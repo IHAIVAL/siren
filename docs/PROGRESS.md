@@ -2,6 +2,38 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 폰의 Spotify 무손실 화면 (SP5, 2026-12-27, 브랜치 `claude/project-thread-9wmovv`, `byppya` `83400153a` 위)
+
+계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md` §8.5. 설정 > 소리의 "Spotify 무손실" 줄, 처음 설정 창 네 걸음, "자세히" 페이지, 저절로 나오는 안내. **재생기(SP4)는 아직 없어서 지금 앱에서는 흐린 줄 "이 빌드에는 들어 있지 않아요"만 보임.** 버전을 올리지 않았고 빌드도 만들지 않음. 새 라이브러리, 권한 없음.
+
+**어디에 무엇이**
+
+- `spotify/soloist/SpotifyLossless.kt`: 화면이 보는 창구(`SirenApp.lossless`). 쓸 수 없는 까닭, 하루에 한 번인 만료 안내(`tellAge`), 무손실 고르는 법을 다시 보여 줄 때(`LosslessHint`).
+- `settings/LosslessSettings.kt`: 줄(`LosslessGroup`), 자세히(`Route.Settings("lossless")`), 만료 안내(`LosslessAge`).
+- `browse/LosslessSetup.kt`: 설정 창. `AppShell`이 다른 시트들과 같이 그림. Spotify 앱에 다녀와도 그대로 있음.
+- 음질 줄의 메뉴에 "무손실 고르는 법"(안내할 때만).
+
+**SP4가 이을 것**
+
+- `app.lossless.player`에 `LosslessPlayer`를 넣기(런타임이 있고 Android 14 이상일 때): `soloist`, `use(켬)`(고른 것을 저장하고 `turn`), `erase()`. null인 동안은 "이 빌드에는 들어 있지 않아요".
+- Android 17에서 3번 걸음이 로컬 네트워크 권한을 묻고, 허용되면 `tryAgain()`을 부름. 그때 켜지는 플레이어가 다시 알려야 함.
+- 스위치를 저장하는 키는 `SettingsBackup.OWN`에 넣기.
+
+**지시서와 다른 것과 까닭**
+
+- 3번 걸음의 "이 휴대폰의 Spotify 앱"을 "이 기기의"로: 탭에서도 같은 글이 나옴. 이름 뒤 조사는 "‘이름’ 항목을".
+- "자세히"는 접는 줄이 아니라 자기 페이지: 소리 페이지를 짧게 두려고.
+- 평소 화면에 나올 수 있는 이유 넷(대답 없음, 꺼짐, 연결 끊김, 파일이 안전하지 않음)과 키 거절에서 "Soloist"를 "재생 프로그램"으로 바꿈.
+- 키 칸은 눈 단추 없이 늘 점(`SirenField(eye = false)`). Compose의 비밀번호 칸은 화면을 읽는 쪽에 글자를 그대로 알려서 점으로 바꿔 알리고, Compose 화면은 자동 완성에서 빼 달라는 값을 늘 무시해서 그 바깥 뷰에 적음.
+
+**확인한 것** (Linux, 가짜 프로그램으로): 새 테스트 `LosslessRowTest` 13개와 `LosslessSetupTest` 7개(네 걸음이 상태를 따라감, 닫았다 열면 같은 걸음, 쓸 수 없는 세 경우와 정식 빌드, 키가 화면과 로그와 자동 완성에 남지 않음, 세 언어), 폰 단위 테스트 전체 2,599개, 동작 테스트는 `BehaviourTest`와 글자 칸 셋만. 실패 없음. PC는 컴파일만 함(공용 `SirenField`에 `eye`가 생김)
+
+**하지 않은 것 / 모르는 것**
+
+- 권한을 묻는 화면은 테스트에서 돌려 보지 못함(테스트의 Android가 15).
+- `SoloistView.setUp`이 보는 `ready`는 Compose 상태가 아님. 폰의 창은 `step`을 같이 읽어 넘어가지만, PC의 창은 3번 걸음에 머물 수 있어 보임(PC에서 확인하지 않음, 공용 파일이라 고치지 않고 SP4에 알림).
+- [실기기] 계획 §9의 2번이 화면만으로 되는지. SP4가 붙은 빌드에서.
+
 ## PC의 Soloist 규칙을 폰과 같이 쓰는 자리로 (SP3, 2026-12-26, 브랜치 `claude/project-thread-byppya`, `4ap90z` `e683038d` 위)
 
 계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md` §8.3(이 브랜치에 그 문서와 `SOLOIST_PHONE_PLAN.md`를 같이 넣음, `ctl9ej` `0a3c25d2`의 것 그대로). PC 앱의 화면, 말, 동작은 그대로이고, **폰은 아직 이 코드를 쓰지 않음**(컴파일만 함). 버전은 올리지 않았고 APK도 PC 빌드도 만들지 않음. 새 라이브러리, 크레이트, 권한 없음.
