@@ -83,7 +83,8 @@ class LinuxRuntimeTest {
     @Test fun whatIsPreparedAroundAProgram() {
         val l = linux()
         l.ahead.parentFile!!.mkdirs()
-        l.ahead.writeText("old")
+        l.ahead.writeText("old!")
+        val player = RandomAccessFile(l.ahead, "rw")
         l.pipe.writeText("no pipe")
         net("fe80::1", "2001:4860:4860::8888", "192.168.0.1", "8.8.8.8", "1.1.1.1")
         l.prepare()
@@ -92,7 +93,9 @@ class LinuxRuntimeTest {
         val pem = CertificateFactory.getInstance("X.509").generateCertificates(File(home, "ca.pem").inputStream())
         assertEquals("the phone's own certificates, as Linux programs read them", computer.own, pem.toList())
         assertTrue("a pipe, not a file", Files.readAttributes(l.pipe.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java).isOther)
-        assertFalse("the number of an earlier player", l.ahead.exists())
+        assertEquals("nothing of an earlier player's number", 0L, l.ahead.length())
+        player.use { it.write(byteArrayOf(1, 2, 3, 4)) }
+        assertEquals("one that goes on playing is still heard", listOf<Byte>(1, 2, 3, 4), l.ahead.readBytes().toList())
         assertEquals("rwx------", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(l.data.toPath())))
 
         // an update of the app moves its libraries

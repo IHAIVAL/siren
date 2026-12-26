@@ -8,6 +8,7 @@ import android.os.Build
 import android.system.Os
 import android.system.OsConstants
 import java.io.File
+import java.io.RandomAccessFile
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.nio.file.Files
@@ -80,7 +81,7 @@ class LinuxRuntime(
     val pipe = File(home, "pipe")
     /**
      * One little-endian 32-bit number: the microseconds of sound that were taken out of [pipe] and have not reached the ear. Who
-     * plays the sound writes it in place, several times a second; until then Soloist is told [TRACK_MS].
+     * plays the sound makes the file and writes the number in place, several times a second; until then Soloist is told [TRACK_MS].
      */
     val ahead = File(home, "ahead")
 
@@ -94,7 +95,8 @@ class LinuxRuntime(
         nameServers(net.getLinkProperties(net.activeNetwork))
         put(certificates, phone.roots().joinToString("") { "-----BEGIN CERTIFICATE-----\n${LINES.encodeToString(it.encoded)}\n-----END CERTIFICATE-----\n" })
         if (!isPipe(pipe)) { erase(pipe); phone.makePipe(pipe) }
-        ahead.delete() // (what an earlier player said)
+        // (what an earlier player said; emptied in place, for one that still holds it open)
+        if (ahead.exists()) RandomAccessFile(ahead, "rw").use { it.setLength(0) }
     }
 
     /** The phone's name servers, in the form Linux keeps them; a program that runs reads them again. */
