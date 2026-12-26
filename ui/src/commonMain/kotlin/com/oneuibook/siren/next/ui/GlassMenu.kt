@@ -89,6 +89,8 @@ class MenuEntry(
     val retitle: (() -> String)? = null,
     /** Drawn faint (a device that cannot be controlled from here; N4). */
     val dim: Boolean = false,
+    /** A small line under the title, cut off where it ends (the PC's menus draw it). */
+    val under: String? = null,
     val run: () -> Unit = {},
 )
 

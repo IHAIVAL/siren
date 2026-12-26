@@ -181,7 +181,6 @@
     <string name="pc_devices">재생 기기</string>
     <string name="pc_devices_looking">기기를 찾는 중…</string>
     <string name="pc_outputs">이 PC의 소리 출력</string>
-    <string name="pc_output_spotify">Spotify 곡은 Windows의 기본 출력으로 나가요</string>
     <string name="pc_mute">음소거</string>
     <string name="pc_volume">음량</string>
     <string name="pc_more">더 보기</string>

@@ -59,7 +59,6 @@ class LinkScreenTest : PcWindowRig() {
         shot("link_bar", 0.6f)
         press(TAG_DEVICE)
         shot("link_menu_none", 0.6f)
-        assertEquals(1, inMenu(app.getString(R.string.link_title)).size)
         pick(app.getString(R.string.pc_link_connect))
         shot("link_page_off", 0.8f)
         assertEquals(Route.Settings("link"), app.browse.stack().last())
@@ -109,10 +108,17 @@ class LinkScreenTest : PcWindowRig() {
         another()
         ui { other.link.startPairing(); app.link.join((other.link.core.now().pairing as Pairing.Showing).code) }
         ui { other.play.playLocal(other.library.songs.sortedBy { it.title }, 1) }
-        val row = app.getString(R.string.pc_link_said, "거실 태블릿", "노래 2")
+        val row = "거실 태블릿"
+        val plays = app.getString(R.string.pc_link_plays, "노래 2")
         shotUntil("link_playing") { app.link.peers.value.any { it.title == "노래 2" } }
         press(TAG_DEVICE)
-        shotUntil("link_playing_menu") { inMenu(row).isNotEmpty() }
+        // (its name alone, and what it plays in a line of its own)
+        shotUntil("link_playing_menu") { inMenu(row).isNotEmpty() && inMenu(plays).isNotEmpty() }
+        // (one that stands still says nothing of its song)
+        ui { other.toggle() }
+        shotUntil("link_paused_menu") { inMenu(row).isNotEmpty() && inMenu(plays).isEmpty() }
+        ui { other.toggle() }
+        shotUntil("link_plays_menu") { inMenu(plays).isNotEmpty() }
         ui { other.link.setOn(false) }
         shotUntil("link_gone_menu") { inMenu(row).isEmpty() }
         assertTrue(inMenu(app.getString(R.string.link_searching)).isNotEmpty())

@@ -140,6 +140,28 @@ class OutputsTest {
         assertTrue(Outputs.sirenDevice(com.oneuibook.siren.next.spotify.DeviceNames.sirenPrefix(com.oneuibook.siren.next.BuildConfig.APPLICATION_ID) + " (Galaxy Tab S10+)"))
     }
 
+    /** 12-26 (user, the PC's list): a browser's web player is a row only while it plays. */
+    @Test fun aBrowserLeftOpenIsNotListed() {
+        val web = Device("web", "Web Player (Microsoft Edge)", "Computer")
+        fun connect(output: OutputDevice) = Outputs.rows(output, listOf(speaker), speaker, listOf(web, tv), "me").filterIsInstance<Row.Connect>()
+        assertEquals(listOf(Row.Connect(tv, false)), connect(OutputDevice.THIS_PHONE))
+        assertEquals(listOf(Row.Connect(web, true), Row.Connect(tv, false)), connect(OutputDevice("web", web.name, Kind.CONNECT, "Computer")))
+        assertTrue(Outputs.webPlayer("Web Player") && !Outputs.webPlayer("Web Players"))
+    }
+
+    /** 12-26: Spotify's own app on a Siren's device has that device's name: it stands there once, marked while that app plays. */
+    @Test fun aDeviceStandsThereOnceThoughSpotifysAppIsOnItToo() {
+        val its = Device("tabapp", "탭 s10+ ", "Tablet")
+        fun rows(output: OutputDevice) = Outputs.rows(output, listOf(speaker), speaker, listOf(its, tv), "me", sirens = listOf(tab))
+            .filter { it is Row.Siren || it is Row.Connect }
+        assertEquals(listOf(Row.Siren(tab, false), Row.Connect(tv, false)), rows(OutputDevice.THIS_PHONE))
+        val playing = OutputDevice("tabapp", its.name, Kind.CONNECT, "Tablet")
+        assertEquals(listOf(Row.Siren(tab, true), Row.Connect(tv, false)), rows(playing))
+        // (its Siren can still be given the song; the one this phone is already the remote of is not asked again)
+        assertEquals(listOf(Step.Hand(tab)), Outputs.pick(Row.Siren(tab, true), playing, speaker))
+        assertEquals(emptyList<Step>(), Outputs.pick(Row.Siren(tab, true), remoteOfTab, speaker))
+    }
+
     /** 2.10.3 (user 12-14 screenshot): "다른 기기가 없어요" is not said under the user's other Sirens; the request limit still is. */
     @Test fun noOtherDevicesIsNotSaidUnderMySirens() {
         val rows = Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(tabConnect), "me", sirens = listOf(tab))

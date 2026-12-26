@@ -181,7 +181,6 @@
     <string name="pc_devices">再生する機器</string>
     <string name="pc_devices_looking">機器を探しています…</string>
     <string name="pc_outputs">このPCの音声出力</string>
-    <string name="pc_output_spotify">Spotifyの曲はWindowsの既定の出力から流れます</string>
     <string name="pc_mute">ミュート</string>
     <string name="pc_volume">音量</string>
     <string name="pc_more">その他</string>
