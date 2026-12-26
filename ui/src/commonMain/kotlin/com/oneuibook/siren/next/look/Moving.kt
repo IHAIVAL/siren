@@ -113,12 +113,12 @@ object Moving {
     /** The calling thread, about to make a picture of the pages', waits while the player is coming over them. */
     fun awaitCovered() = await(STILL_MOST_MS) { if (covering.get() > 0 && !Without.REST.now) LOOK_MS else 0L }
 
-    /** As [awaitRest], for a coroutine. */
-    suspend fun rest() {
+    /** As [awaitRest], for a coroutine; [most]: no longer than that. */
+    suspend fun rest(most: Long = REST_MOST_MS) {
         val asked = clock()
         while (true) {
             val now = clock()
-            val left = minOf(toRest(now), asked + REST_MOST_MS - now)
+            val left = minOf(toRest(now), asked + most - now)
             if (left <= 0L) { noted(now - asked); return }
             kotlinx.coroutines.delay(minOf(left, LOOK_MS))
         }
