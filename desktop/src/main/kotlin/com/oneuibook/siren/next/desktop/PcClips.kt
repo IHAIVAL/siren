@@ -39,17 +39,19 @@ object WindowsClips : ClipEngine {
 
 /**
  * Lets the clips stand still while nobody can see them: the window in the tray or minimized ([visible]), wholly under another one,
- * the screen off or locked, and while Windows saves the battery, as on the phone ([seen]). But for the first Windows does not say
+ * the screen off or locked, and while Windows saves the battery, as on the phone ([unseen]). But for the first Windows does not say
  * when that changes: it is asked now and then, and only while a clip would move. On the window's thread. While a song's own video is
  * watched the screen is kept on ([awake]), as on the phone.
  */
 internal class ClipRest(private val scope: CoroutineScope, private val everyMs: Long = 1_000) : AutoCloseable {
-    /** Any thread. */
-    @Volatile var seen: () -> Boolean = { true }
+    /** Why nobody can see them, for the report; null: somebody may. Any thread. */
+    @Volatile var unseen: () -> String? = { null }
+    /** What spoke against it when it was last asked, and did not count: for the report. */
+    @Volatile var though: String? = null
     /** Any thread. */
     @Volatile var awake: () -> Unit = {}
     var visible = true
-        set(v) { field = v; if (!v) MediaClips.rest = true; look() }
+        set(v) { field = v; MediaClips.unseen = if (v) null else "minimized or in the tray"; look() }
     private var looking: Job? = null
     private val asked = ::look
 
@@ -60,8 +62,9 @@ internal class ClipRest(private val scope: CoroutineScope, private val everyMs: 
         if (looking?.isActive == true) return
         looking = scope.launch {
             while (true) {
-                val there = withContext(Dispatchers.IO) { runCatching(seen).getOrDefault(true) }
-                MediaClips.rest = !there
+                val why = withContext(Dispatchers.IO) { runCatching(unseen).getOrNull() }
+                val there = why == null
+                MediaClips.unseen = why
                 if (there && MediaClips.film) awake()
                 // (back in sight it moves again sooner than it stops)
                 delay(if (there) everyMs else everyMs / 2)

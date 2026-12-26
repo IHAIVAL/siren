@@ -366,14 +366,14 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         suspend fun moves(where: String) {
             waitFor(8) { MediaClips.pictures.let { n -> delay(500); MediaClips.pictures > n + 5 } }
             val a = pace()
-            lines += "$where: %.1f a second".format(a)
-            if (a < 20) bad("$where, %.1f pictures a second: ${MediaClips.report()}, seen ${app.clipRest.seen()}".format(a))
+            lines += "$where: %.1f a second".format(a) + (app.clipRest.though?.let { ", though $it" } ?: "")
+            if (a < 20) bad("$where, %.1f pictures a second: ${MediaClips.report()}, unseen ${app.clipRest.unseen()}, though ${app.clipRest.though}".format(a))
         }
         suspend fun stands(where: String) {
             // (Windows is asked once a second)
             delay(1800)
             val a = pace()
-            lines += "$where: %.1f a second".format(a)
+            lines += "$where: %.1f a second, ${MediaClips.unseen ?: "paused"}".format(a)
             if (a > 0) bad("$where, and it moves")
         }
         val panel = app.shell.panel
