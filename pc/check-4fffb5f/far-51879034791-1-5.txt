@@ -1,0 +1,3 @@
+02:33:24Z it is copied and lacks a file; its start next
+memory free 12114 MB, to promise 17291 MB, disk free 19478 MB, 148 programs
+MsMpEng 373, powershell 250, pwsh 240, javaw 223, explorer 171
