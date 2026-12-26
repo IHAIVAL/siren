@@ -1,0 +1,25 @@
+read: Probe(mime=video/avc, w=480, h=480, ms=3200, frames=96, hdr=false, bytes=7381, plays=true), [], null
+in the panel: 30.0 a second
+red 16102, blue 16094, red over blue: true, changed 31944
+over the whole window: 30.0 a second
+after the graphics card was lost: 30.0 a second
+minimized: 0.0 a second, minimized or in the tray
+back again: 30.0 a second
+under another window: 0.0 a second, under another window (untitled, in use, 1064x760)
+in sight again: 30.0 a second
+under one that is nearly all hole: 30.0 a second, though under another window (a tool, 1064x760)
+under a clear one: 30.5 a second, though under another window (a tool, 1064x760)
+under one without a title that nobody uses: 30.0 a second, though under another window (a tool, 1064x760)
+read: Probe(mime=video/avc, w=720, h=1280, ms=4000, frames=96, hdr=false, bytes=15348, plays=true), [], null
+a tall one in the panel: 24.0 a second
+a tall one in the panel: red 38895, blue 14337, red over blue: true, changed 75513
+a tall one over the whole window: 24.0 a second
+a tall one over the whole window: red 84097, blue 43731, red over blue: true, changed 122697
+paused: 0.0 a second, paused
+clips: opens 4, errors 0, reopened 0, surface back 0, open 0, told to play 0, 720x1280 as 296x526, 4.2 ms a picture (at most 141), 1547 read, 1527 shown, 0 late
+frames, one stays 15.6 ms on the screen:
+  page: 78 in 12 goes, middle 30.0, 95 % 200.5, longest 1359.5 ms, 36 over 31.3 (thread held 1, made 13, drawn 22)
+  drag: 61 in 3 goes, middle 16.5, 95 % 33.0, longest 159.1 ms, 11 over 31.3 (thread held 1, made 0, drawn 10)
+  scroll: 13 in 1 goes, middle 24.0, 95 % 87.5, longest 87.2 ms, 3 over 31.3 (thread held 0, made 0, drawn 3)
+  still for 33 s: 115 frames; while a song played, 50 s: 1456
+  the longest: 1359.5 page (held 1052.6, made 85.2, drawn 221.6), 308.9 page (held 3.2, made 288.6, drawn 17.1), 281.3 page (held 0.0, made 0.0, drawn 281.3), 242.7 page (held 1.1, made 123.4, drawn 118.2), 159.1 drag (held 110.0, made 3.4, drawn 45.7)
