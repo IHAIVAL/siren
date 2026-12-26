@@ -1,12 +1,21 @@
+## 0.14.0
+
+- **Previews**: open Previews in the left menu and go from song to song with the mouse wheel or ↑ ↓, thirty seconds of each. Enter plays the whole song. When you leave, the song you were hearing goes on from where it stopped.
+- **Share with sound**: for songs in this PC's music folders and on your music servers, turn on "Add the sound" when you share, and the video has the song's sound. "Send the audio file too" copies the song file along with it. Not for Spotify and YouTube Music songs.
+- **Moving lyric videos**: share lyrics as a video and they fill in over the song's Canvas or moving cover. For every song.
+- **Picking lyrics to share**: click a line, then hold Shift and click another to take every line between them. Notices such as "Saved" are no longer hidden behind the share window.
+- **Background**: choose what lies behind the window: the cover picture, the cover's colour or nothing, and how strong it is. In Settings > Theme and colours.
+- **Fonts**: use a font installed on this PC or your own font file for the app and for lyrics. Text size, lyrics weight and the size of translations and pronunciation can be set too. In Settings > Theme and colours.
+- **Look and colours**: pick your own accent colour or follow Windows'. The play bar's wave, the rainbow quality text and the way covers change can be chosen as on the phone. In Settings > Theme and colours.
+- **The same look on your devices**: your phone and PC keep the same look. Turn it on for both in Settings > My Siren devices; it is off at first.
+- **Songs between your devices**: a song that is only on this PC goes on when you hand it to your phone, and the other way round. "Send to another device" in a song's or an album's menu copies the files there. Siren has to be up to date on both devices.
+
 ## 0.13.0
 
 - **Exclusive output**: this PC's music, music servers and YouTube Music songs go out in their own quality, without Windows mixing or changing them. Other programs are silent while a song plays. Turn Siren's volume down before you switch it on. It is in Settings > Sound, off at first.
 - **Signal path**: the steps a song goes through on its way out, and what changes it. In Settings > Sound.
 - **Opening music files**: right-click a music file in File Explorer, choose "Open with" and Siren, and it plays. Several songs work too. Only with Siren installed on this PC.
 - **App tour**: shows what Siren can do, step by step. See it any time in Settings > About.
-- **Look and colours**: pick your own accent colour or follow Windows'. The play bar's wave, the rainbow quality text and the way covers change can be chosen as on the phone. In Settings > Theme and colours.
-- **The same look on your devices**: your phone and PC keep the same look. Turn it on for both in Settings > My Siren devices; it is off at first.
-- **Songs between your devices**: a song that is only on this PC goes on when you hand it to your phone, and the other way round. "Send to another device" in a song's or an album's menu copies the files there. Siren has to be up to date on both devices.
 
 ## 0.12.0
 

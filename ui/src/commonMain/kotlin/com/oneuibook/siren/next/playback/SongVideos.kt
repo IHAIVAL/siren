@@ -14,6 +14,9 @@ import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import java.io.File
 
+/** Where a song is heard, [ms] into it, and whether it sounds now; [mark] changes with every jump in it. */
+class Heard(val ms: Long, val playing: Boolean, val mark: Int = 0)
+
 /**
  * A song's own video, shown whole in the cover's place ([com.oneuibook.siren.next.layout.VideoPlace]) by what shows every
  * moving picture ([com.oneuibook.siren.next.ui.ClipShow]). Nothing of it is a file: [file] only names it. [w] × [h] is no
@@ -25,6 +28,10 @@ class VideoClip(
     private val first: () -> Bitmap?,
     /** Its first picture is on the screen. */
     val there: () -> Unit = {},
+    /** Where the song is heard when that is beside the player ([SongVideos.beside]); null: it is the player's song. */
+    val heard: (() -> Heard?)? = null,
+    /** The picture did not come, or stopped for good, of a song heard beside the player. Main thread. */
+    val gone: () -> Unit = {},
 ) : Clip(File("video", id.value.replace(':', '_')), 1280, 720, onCover = true) {
     /** Its width over its height; the picture itself says, once it has come. */
     var shape by mutableFloatStateOf(shape)
@@ -124,6 +131,9 @@ class SongVideos(
     }
 
     fun clip(t: Track): VideoClip = made.getOrPut(t.id) { VideoClip(t.id, VideoPlace.WIDE, make, { still(t) }, { came(t.id) }) }
+
+    /** The picture of [t] heard beside the player, where [heard] says (the preview feed): it has nothing to do with the player's 영상 button. */
+    fun beside(t: Track, heard: () -> Heard?, gone: () -> Unit): VideoClip = VideoClip(t.id, VideoPlace.WIDE, make, { still(t) }, heard = heard, gone = gone)
 
     /** The shape of [t]'s picture, as far as it is known. */
     fun shape(t: Track?): Float = if (has(t)) clip(t!!).shape else VideoPlace.WIDE

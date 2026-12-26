@@ -6,6 +6,7 @@ mod engine;
 pub mod gain;
 mod mixer;
 mod mp4;
+pub mod part;
 mod resample;
 mod ring;
 pub mod source;

@@ -55,6 +55,7 @@ import com.oneuibook.siren.next.desktop.screens.library.Keeps
 import com.oneuibook.siren.next.desktop.screens.library.LibraryScreen
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPcScreen
+import com.oneuibook.siren.next.desktop.screens.preview.PreviewScreen
 import com.oneuibook.siren.next.desktop.screens.search.SearchScreen
 import com.oneuibook.siren.next.desktop.screens.settings.FEEDBACK
 import com.oneuibook.siren.next.desktop.screens.settings.FeedbackPage
@@ -63,6 +64,7 @@ import com.oneuibook.siren.next.desktop.screens.settings.LicenseText
 import com.oneuibook.siren.next.desktop.screens.settings.NEWS
 import com.oneuibook.siren.next.desktop.screens.settings.NewsPage
 import com.oneuibook.siren.next.desktop.screens.settings.SettingsScreen
+import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.ytm.YtmFallback
 import java.io.File
@@ -82,8 +84,8 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
     BackHandler(stack.isNotEmpty() && !app.trail.hasBack) { m.back() }
     BackHandler(m.tab == Tab.SEARCH && stack.isEmpty() && m.search.kind != null) { m.search.back() }
     val look = LocalLook.current
-    val cover = s.palette.corners.take(3).takeIf { s.track != null && app.shell.covers }.orEmpty()
-    val wash = rememberWash(cover, look.dark)
+    val cover = s.palette.corners.take(3).takeIf { s.track != null && Ground.now != Ground.NONE }.orEmpty()
+    val wash = rememberWash(cover, look.dark) { Ground.strength / Ground.FULL.toFloat() }
     val holder = rememberSaveableStateHolder()
     val pick = m.songPick?.takeIf { m.tab == Tab.SEARCH }
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
@@ -106,6 +108,7 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
                                 route is Route.Settings && route.page == NEWS -> NewsPage(app)
                                 route is Route.Settings && route.page == FEEDBACK -> FeedbackPage(app)
                                 route is Route.Settings -> SettingsScreen(app, route.page, w)
+                                route is Route.Preview -> PreviewScreen(app, a)
                                 kept != null -> LibraryScreen(app, a, kept.first, kept.second, w)
                                 else -> CompositionLocalProvider(LocalLook provides old) { Page(m, a, route, PaddingValues(bottom = foot)) }
                             }
@@ -133,6 +136,7 @@ private fun Root(app: PcApp, a: com.oneuibook.siren.next.browse.BrowseActions, t
                 BrowseMode.SPOTIFY -> ExplorePage(m, a, it, m.refresh)
             }
         }
+        Tab.PREVIEW -> PreviewScreen(app, a)
         Tab.SEARCH -> SearchScreen(app, a, w, foot)
         Tab.LIBRARY, Tab.PLAYLISTS -> LibraryScreen(app, a, Keeps.PLAYLISTS, m.mode, w)
         Tab.ALBUMS -> LibraryScreen(app, a, Keeps.ALBUMS, m.mode, w)

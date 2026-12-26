@@ -12,7 +12,7 @@
 //! Its requests run on another thread than its buttons. What it knows ([`Vars`]) is locked only to look or to write,
 //! never while the shell or the state is asked: each of them may call back.
 
-use crate::shell::{Setting, Settings, crossfade_ms, pause_fade_ms};
+use crate::shell::{PAUSE_FADE_MS, Setting, Settings, crossfade_ms, pause_fade_ms};
 use crate::state::{Output, OutputKind, Place, PlaceKind, Playback, Repeat, State, Track};
 use crate::store::Store;
 use siren_text::json::{Object, Value};
@@ -1748,12 +1748,26 @@ impl Spotify {
 
     /// The in-app player pauses at once, without a fade (the headphones are out).
     pub fn pause_here(self: &Arc<Self>) {
+        self.stop_here(0);
+    }
+
+    /// ⏸ with the fade it has when the setting asks for one, whatever the setting says; false: it does not play here.
+    pub fn fade_out_here(self: &Arc<Self>) -> bool {
+        self.stop_here(PAUSE_FADE_MS)
+    }
+
+    fn stop_here(self: &Arc<Self>, fade: i32) -> bool {
         if !self.in_app_active() || !self.playing() {
-            return;
+            return false;
         }
         self.show(|s, now| s.playback.stopped(false, now));
-        self.shell.page_toggle(true, 0);
+        // (a soft pause sets the level itself)
+        if fade > 0 {
+            self.vars().end_fade = None;
+        }
+        self.shell.page_toggle(true, fade);
         self.expect_state();
+        true
     }
 
     pub fn next(self: &Arc<Self>) {

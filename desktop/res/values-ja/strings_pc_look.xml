@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The phone's look switches in the PC's settings; a name the phone has too is said otherwise here -->
 <resources>
-    <string name="pc_ground">ウィンドウの背景に再生中のカバー</string>
-    <string name="pc_ground_note">再生中の曲のカバーをぼかしてウィンドウ全体の背景に敷き、ホームにはその色を敷きます。オフにすると単色の背景です。</string>
+    <string name="pc_ground_note">ウィンドウの後ろに敷く背景です。カバー画像は再生中のアルバムカバーをぼかして敷き、メニューとページがガラスのように透けます。カバーの色はホームにその色だけを広げます。</string>
     <string name="pc_look_player">プレーヤー</string>
     <string name="pc_show_total_note">オフにすると、シークバーの右に残り時間を表示します。</string>
     <string name="pc_motion_first_note">両方ある曲では、Canvas動画の代わりにアルバムの動くカバーを表示します。</string>

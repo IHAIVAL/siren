@@ -11,6 +11,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -95,6 +96,9 @@ val LocalItemMenu = staticCompositionLocalOf<((BrowseItem) -> Unit)?> { null }
 class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, private val me: () -> String?) {
     /** The song whose menu is open. */
     var item by mutableStateOf<BrowseItem?>(null)
+    /** What the page it was opened on adds under it ([open]). */
+    var more: List<MenuEntry> = emptyList()
+        private set
     /** The song being added to a playlist (the playlist picker is open). */
     var picking by mutableStateOf<BrowseItem?>(null)
     /**
@@ -140,8 +144,8 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     fun say(@StringRes text: Int, arg: String = "") { noticeText = null; notice = text; noticeArg = arg; noticeKey++ }
     fun say(text: String) { noticeText = text; notice = R.string.action_failed; noticeArg = ""; noticeKey++ }
 
-    fun open(it: BrowseItem) { item = it }
-    fun close() { item = null }
+    fun open(it: BrowseItem, more: List<MenuEntry> = emptyList()) { this.more = more; item = it }
+    fun close() { item = null; more = emptyList() }
 
     fun addToQueue(it: BrowseItem) = io.execute {
         runCatching { spotify.change("POST", "/me/player/queue?uri=" + SpotifyBrowse.enc(it.uri)) }
@@ -307,9 +311,7 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
          * False: nothing to share it by.
          */
         fun share(c: Context, it: BrowseItem): Boolean {
-            val url = webUrl(it.uri) ?: YtmPages.webUrl(it) ?: return false
-            val text = listOf(it.title, it.subtitle).filter { s -> s.isNotBlank() }.joinToString(" · ")
-            val link = if (text.isEmpty()) url else "$text\n$url"
+            val link = linkOf(it) ?: return false
             val app = c.applicationContext as? com.oneuibook.siren.next.SirenApp
             if (!SHARE_PICTURES || app == null || !pictured(it)) return shareLink(c, link)
             val now = app.store.value.track?.takeIf { t -> t.id.local == it.id }
@@ -317,6 +319,30 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
             val by = if (com.oneuibook.siren.next.ytm.Ytm.isYtm(it)) it.artistName.ifEmpty { it.subtitle } else it.subtitle
             app.sharing = ShareJob(it.title, by, it.bigImage ?: it.image, now, link = link, song = now ?: songOf(it, by))
             return true
+        }
+
+        /** [it]'s names and its page; null: it has none. */
+        private fun linkOf(it: BrowseItem): String? {
+            val url = webUrl(it.uri) ?: YtmPages.webUrl(it) ?: return null
+            val text = listOf(it.title, it.subtitle).filter { s -> s.isNotBlank() }.joinToString(" · ")
+            return if (text.isEmpty()) url else "$text\n$url"
+        }
+
+        /**
+         * What "공유" on [it] does, false when it could not; null: there is nothing to share it by. A file of the user's own is
+         * shared as itself, its pictures with its own cover and names (user 12-26 "내 로컬곡 공유하면 음원 나오게",
+         * docs/SHARE_SOUND_PLAN.md 2), the link beside them where the same song's is known ([shareable]).
+         */
+        fun sharing(c: Context, there: Elsewhere?, it: BrowseItem): (() -> Boolean)? {
+            val pair = shareable(there, it)
+            val app = c.applicationContext as? com.oneuibook.siren.next.SirenApp
+            val file = if (SHARE_PICTURES && it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) app?.library?.song(it.id) else null
+            if (app == null || file == null) return pair?.let { p -> { share(c, p) } }
+            return {
+                val t = app.store.value.track?.takeIf { t -> t.id == file.trackId } ?: file.track()
+                app.sharing = ShareJob(t.title, t.artist, t.artUrl, t, link = pair?.let(::linkOf).orEmpty(), song = t, file = file)
+                true
+            }
         }
 
         /** [it] as the player would have it, by [by]; null: not a song. */
@@ -342,11 +368,11 @@ private fun Entry(title: String, icon: BIcon, run: () -> Unit) = MenuEntry(title
 
 /**
  * What a file can do by the same song elsewhere: its radio, from the song on YouTube Music (looked for when it is tapped),
- * and "공유" when its page is known already.
+ * and "공유": the file itself, with the same song's link when that is known already.
  */
 private fun MutableList<MenuEntry>.addByPair(m: BrowseModel, a: BrowseActions, ctx: Context, it: BrowseItem) {
-    val there = m.elsewhere ?: return
-    if (Source.YTM in there.sources(it)) add(Entry(ctx.getString(R.string.radio_song), BIcon.INFINITY) {
+    val there = m.elsewhere
+    if (there != null && Source.YTM in there.sources(it)) add(Entry(ctx.getString(R.string.radio_song), BIcon.INFINITY) {
         val name = ctx.getString(sourceName(Source.YTM))
         m.ui.launch {
             if (!there.isFound(it, Source.YTM)) m.menu.say(ctx.getString(R.string.elsewhere_looking, name))
@@ -356,14 +382,12 @@ private fun MutableList<MenuEntry>.addByPair(m: BrowseModel, a: BrowseActions, c
                 durationMs = it.durationMs), ctx.getString(R.string.ytm_radio_name, it.title))
         }
     })
-    ItemMenu.shareable(there, it)?.let { s ->
-        add(Entry(ctx.getString(R.string.share), BIcon.LINK) { if (!ItemMenu.share(ctx, s)) m.menu.say(R.string.action_failed) })
-    }
+    ItemMenu.sharing(ctx, there, it)?.let { go -> add(Entry(ctx.getString(R.string.share), BIcon.LINK) { if (!go()) m.menu.say(R.string.action_failed) }) }
 }
 
-/** The song menu and the playlist picker over the browse pages, and the notice line (old GlassMenu sheet look). */
+/** The song menu and the playlist picker over the browse pages, and the notice line (old GlassMenu sheet look; [notices]: not where the app has more sheets over these and draws [Notice] over them all). */
 @Composable
-fun ItemSheets(m: BrowseModel, a: BrowseActions) {
+fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
     val menu = m.menu
     val ctx = LocalContext.current
     for ((k, sheet) in menu.portal.toList()) androidx.compose.runtime.key(k) { sheet() }
@@ -455,7 +479,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
         val others = remember(it) { m.elsewhere?.sources(it).orEmpty() }
         val elsewhere = stringResource(R.string.play_elsewhere)
         MenuSheet(key = it.uri, title = it.title, subtitle = it.subtitle, art = it.image,
-            rows = if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) { menu.close() }
+            rows = (if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) + menu.more) { menu.close() }
     }
     menu.elsewhere?.let { x -> m.elsewhere?.let { ElsewhereSheet(m, a, x, it) } }
     menu.picking?.let { song -> PlaylistPicker(m, song) }
@@ -463,7 +487,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
     menu.giving?.let { pick -> (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.giving?.let { GiveSheet(menu, it, pick) } }
     menu.asking?.let { a -> StandInAsk(menu, a) }
     menu.savingQueue?.let { (name0, uris) -> QueueSaver(menu, name0, uris) }
-    Notice(menu)
+    if (notices) Notice(menu)
 }
 
 /** "이름만 같은 곡이에요": play the stand-in, or not; closing it (scrim, drag, Back) is a no. */
@@ -594,9 +618,12 @@ internal fun MenuSheet(key: String, title: String, subtitle: String, art: String
  * then the rows; dragging the header down, tapping the scrim or Back closes it (old GlassMenu.bottomSheet). It comes and goes
  * on the queue panel's spring, at the finger's speed where one lets it go, and a flick down closes it however short
  * (docs/SMALL_MOTION_PLAN.md 3, user 12-23 on the film). [wide]: there is much to read or write in it, for a PC's window.
+ * [rolls]: the rows are scrolled as a whole; where not, they have all of the room and what scrolls is in them. [titled]: the
+ * head says what it is; a low window has the handle alone. [onLeave]: it starts to go, whichever way; [onClose]: it is gone
+ * (docs/SHARE_POPUP_PLAN.md 2).
  */
 @Composable
-internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean = false,
+internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean = false, rolls: Boolean = true, titled: Boolean = true, onLeave: () -> Unit = {},
                    rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
     // (a PC's window asks in its middle)
     LocalDesk.current?.let { it.Ask(key, title, subtitle, art, onClose, wide, rows); return }
@@ -612,6 +639,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
     fun leave(speed: Float?) {
         if (closing) return
         closing = true
+        onLeave()
         scope.launch {
             // (it stops at 0, its lower bound, still moving)
             k.animateTo(SheetPull.AWAY, PlayerMotion.PANEL_SPRING, initialVelocity = if (speed == null) k.velocity else -maxOf(0f, speed) / maxOf(1f, h.toFloat()))
@@ -657,7 +685,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
                 })
             }) {
                 Box(Modifier.padding(top = 16.dp, bottom = 12.dp).size(32.dp, 4.dp).align(Alignment.CenterHorizontally).background(text2, RoundedCornerShape(2.dp)))
-                Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (titled) Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (art != null) Art(art, Modifier.padding(end = 16.dp).size(52.dp), RoundedCornerShape(6.dp), px = 160)
                     Column(Modifier.weight(1f)) {
                         BasicText(title, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = text), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -665,9 +693,11 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(if (look.dark) Color(0x26FFFFFF) else Color(0x1F000000)))
+                if (titled) Box(Modifier.fillMaxWidth().height(1.dp).background(if (look.dark) Color(0x26FFFFFF) else Color(0x1F000000)))
             }
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { rows(dismiss) }
+            if (rolls) Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { rows(dismiss) }
+            // (what is tapped beside the things on it is not the scrim under it)
+            else Box(Modifier.weight(1f, fill = false).pointerInput(Unit) { detectTapGestures {} }) { rows(dismiss) }
           }
         }
     }
@@ -690,7 +720,7 @@ internal fun SheetRow(title: String, icon: BIcon, art: String? = null, color: Co
 
 /** The notice line at the bottom of the pane, for two seconds. */
 @Composable
-private fun Notice(menu: ItemMenu) {
+fun Notice(menu: ItemMenu) {
     val look = LocalLook.current
     val id = menu.notice ?: return
     val a = remember { Animatable(0f) }

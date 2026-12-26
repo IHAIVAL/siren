@@ -9,6 +9,7 @@ import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.share.Films
 import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.playback.MediaClips
+import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
@@ -28,6 +29,7 @@ fun PcApp.report(): String = listOfNotNull(
     "spotify's web page: " + spotifyOpen.line(),
     "canvas: ${Looks.canvas.key}, " + canvas.counts().let { (with, without) -> "$with songs with one, $without without" } + (canvas.lastSkip?.let { ", the last not taken: $it" } ?: ""),
     "soloist: ${soloistLine()}",
+    "letters: ${Fonts.scale}%" + (if (Fonts.ownFile) ", the user's own font file" else "") + (Fonts.trouble?.let { ", $it" } ?: ""),
     "made ahead: " + ahead.line(),
     "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
         listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }) + (google.broke?.let { "\nyoutube music did not get ready: $it" } ?: "") + (google.coming.lastLost?.let { "\n  the last song lost: " + songless(it.take(160)) } ?: ""),
@@ -36,7 +38,7 @@ fun PcApp.report(): String = listOfNotNull(
     "files: " + Pc.files() + own.missing.takeIf { it.isNotEmpty() }?.let { ", missing ${it.size}: " + it.take(5).joinToString() }.orEmpty(),
     "place: ${if (own.notPlaced != null) "fell back (${own.lostThere ?: "the new one did not open"}), " else ""}${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
     browse.scrobbler.run { "scrobbling: last.fm ${if (lastfmOn()) "on" else "off"}, listenbrainz ${if (listenBrainzOn()) "on" else "off"}, waiting ${pendingCount()}" }, "language: ${language.now.ifEmpty { "Windows' own" }}",
-    "siren link: " + linkLine(), "label: ${label.said ?: "not tried"}", "touch: $touch, window frame: $frame", "clips: " + MediaClips.report() + (clipRest.though?.let { ", seen though $it" } ?: "") + (motion.lastSkip?.let { ", the last cover that does not move: $it" } ?: ""), *YtmPlayer.notes.lines().takeLast(3).map { "video: $it" }.toTypedArray(), "share: ${listOf(Films.says, shareOut.says).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "nothing yet" }}", "lyric videos: " + videoLine(), "media keys: ${keys.said}", "taskbar: ${tray.said}",
+    "siren link: " + linkLine(), "label: ${label.said ?: "not tried"}", "touch: $touch, window frame: $frame", "clips: " + MediaClips.report() + (clipRest.though?.let { ", seen though $it" } ?: "") + (motion.lastSkip?.let { ", the last cover that does not move: $it" } ?: ""), *YtmPlayer.notes.lines().takeLast(3).map { "video: $it" }.toTypedArray(), "share: ${listOf(Films.says, shareOut.says).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "nothing yet" }}", "lyric videos: " + videoLine(), "previews: " + previews.line(), "media keys: ${keys.said}", "taskbar: ${tray.said}",
     "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
 ).joinToString("\n")
 

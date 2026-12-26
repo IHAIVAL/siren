@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.CoverEditor
 import com.oneuibook.siren.next.browse.ItemSheets
+import com.oneuibook.siren.next.browse.Notice
 import com.oneuibook.siren.next.browse.LocalBrowseActions
 import com.oneuibook.siren.next.browse.LocalDesk
 import com.oneuibook.siren.next.browse.LocalLook
@@ -83,11 +84,15 @@ import com.oneuibook.siren.next.desktop.design.rememberFilm
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
 import com.oneuibook.siren.next.desktop.screens.settings.AheadDialog
+import com.oneuibook.siren.next.desktop.screens.settings.FontDialog
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
 import com.oneuibook.siren.next.desktop.screens.settings.ServerDialog
 import com.oneuibook.siren.next.desktop.screens.tour.AppTourDialog
 import com.oneuibook.siren.next.desktop.share.ShareWindow
 import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.settings.Fonts
+import com.oneuibook.siren.next.settings.Ground
+import com.oneuibook.siren.next.settings.Lettered
 import com.oneuibook.siren.next.settings.LocalPreviewHost
 import com.oneuibook.siren.next.settings.PreviewHost
 import com.oneuibook.siren.next.state.Source
@@ -108,7 +113,7 @@ internal const val TAG_EDGE = "pc_panel_edge"
  */
 @Composable
 fun PcShell(app: PcApp, full: Boolean = false, menus: MenuHost = remember { MenuHost() }, top: @Composable BoxScope.() -> Unit = {}) =
-    CompositionLocalProvider(LocalContext provides app, LocalDesk provides app.desk, LocalMenus provides menus) { key(app.language.now, app.shell.anew) { app.desk.Fields { Root(app, full, menus, top) } } }
+    CompositionLocalProvider(LocalContext provides app, LocalDesk provides app.desk, LocalMenus provides menus) { key(app.language.now, app.shell.anew) { app.desk.Fields { Lettered { Root(app, full, menus, top) } } } }
 
 @Composable
 private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable BoxScope.() -> Unit) {
@@ -119,6 +124,8 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     val p = remember { Player(app, shell, pm) }
     val actions = remember { PcActions(app, { pm.sleepMenu() }) { shell.whole(true) } }
     menus.others = { app.coverEdit != null }
+    // (the app ended while it read the user's font file: it is dropped, and that is said once)
+    LaunchedEffect(Fonts.dropped) { if (Fonts.dropped) { app.say(app.getString(R.string.font_file_dropped)); Fonts.toldDropped() } }
     // (first on the way back's list, so last asked: with nothing left to close, to where the user was before)
     BackHandler(app.trail.hasBack) { app.trail.back() }
     LaunchedEffect(app) { snapshotFlow { app.trail.place() }.collect { app.trail.seen(); FrameStats.moveTouched("page") } }
@@ -137,6 +144,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     SideEffect {
         app.shortcuts.lyrics = { shell.lyrics() }
         app.shortcuts.over = { menus.open }
+        app.shortcuts.playPreview = { m.preview?.play(actions) }
         app.shortcuts.tabbing = { mode.inputMode == InputMode.Keyboard }
     }
     Follow(app, shell)
@@ -151,7 +159,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
             val art = s.track?.let { ready[it.id] }
             val wide = w >= ShellState.ALL_THREE
             LaunchedEffect(wide) { if (wide) shell.drawer = false }
-            val cover = shell.covers
+            val cover = Ground.now == Ground.PICTURE
             val ground = shell.ground
             GroundFollows(ground, art?.cover.takeIf { cover }, cover && s.track?.artUrl != null)
             val onPage = if (ground.covered) look.overCover(0.3f) else look
@@ -196,10 +204,11 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 BackHandler(shell.whole) { shell.whole(false) }
                 AnimatedVisibility(whole, enter = fadeIn(tween(Times.PANEL)), exit = fadeOut(tween(Times.PAGE))) { WholePlayer(p, s, time, art, film, full) }
                 SongNote(app)
-                ItemSheets(m, actions)
+                ItemSheets(m, actions, notices = false)
                 // (the server window stands in its place, and the tour is there again after)
                 if (shell.server == null) shell.tour?.let { AppTourDialog(app, it) }
                 if (shell.setup) LosslessSetup(app)
+                shell.fonts?.let { FontDialog(app, it) }
                 shell.server?.let { key(it) { ServerDialog(app, it) } }
                 shell.ahead?.let { AheadDialog(app, it) }
                 app.linking?.let { LyricsLinkSheet(app, it) }
@@ -208,6 +217,8 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 app.myMotionAsk?.let { MyMotionSheet(app, it) }
                 app.sharing?.let { j -> ShareWindow(app, j) { if (app.sharing === j) app.sharing = null } }
                 app.coverEdit?.let { j -> CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
+                // (over the windows above too: what the share window says, it says while it is up)
+                Notice(m.menu)
                 Menus(menus)
                 CompositionLocalProvider(LocalLook provides if (shell.whole) Look(true, look.accent) else look) { top() }
                 app.desk.Load()

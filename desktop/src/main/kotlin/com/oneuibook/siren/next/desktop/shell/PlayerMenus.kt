@@ -176,9 +176,9 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
                 app.play.next()
             }
         }
-        // (a YouTube Music song by its own page, a file by the same song's where that is known)
-        SongInfoLoad.itemOf(app, t)?.let { ItemMenu.shareable(app.browse.elsewhere, it) }?.let { shared ->
-            e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(app, shared)) menu.say(R.string.action_failed) }
+        // (a YouTube Music song by its own page, a file as itself)
+        SongInfoLoad.itemOf(app, t)?.let { ItemMenu.sharing(app, app.browse.elsewhere, it) }?.let { go ->
+            e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!go()) menu.say(R.string.action_failed) }
         }
         AppLike.entryOf(app, t)?.toItem()?.let { x ->
             if (app.browse.elsewhere?.sources(x).orEmpty().isNotEmpty()) e += MenuEntry(str(R.string.play_elsewhere), BIcon.REPEAT) { menu.elsewhere = x }

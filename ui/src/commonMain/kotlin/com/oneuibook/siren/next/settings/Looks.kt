@@ -71,6 +71,14 @@ object Looks {
     const val VOLUME_BAR = "player_volume"
     var volumeBar by mutableStateOf(false)
         private set
+    /** The names under the bottom bar's icons (user 12-26 "소소한것도 추가"); off, the bar is as high as before and still read out by name. */
+    const val NAV_NAMES = "nav_names"
+    var navNames by mutableStateOf(true)
+        private set
+    /** The short vibration of a touch ([com.oneuibook.siren.next.ui.Haptics]); the phone's own setting comes before it. */
+    const val HAPTICS = "haptics"
+    var haptics by mutableStateOf(true)
+        private set
     /** 3.6.0 (user 12-20 "플래토 끄기 기본 설정으로"): the face off until it is switched on; was on. */
     const val PLATEAU_FACE_DEFAULT = false
     const val RAINBOW_DEFAULT = true
@@ -144,6 +152,7 @@ object Looks {
     }
 
     fun load(p: SharedPreferences) {
+        Ground.load(p)
         artChangeAuto = ArtChange.Style.of(p.getString(ART_CHANGE_AUTO, null), ArtChange.AUTO_DEFAULT, ArtChange.AUTO)
         artChangeButton = ArtChange.Style.of(p.getString(ART_CHANGE_BUTTON, null), ArtChange.BUTTON_DEFAULT, ArtChange.BUTTON)
         artChangePool = ArtChange.poolOf(p.getString(ART_CHANGE_POOL, null))
@@ -162,11 +171,13 @@ object Looks {
         plateauFace = p.getBoolean(PLATEAU_FACE, PLATEAU_FACE_DEFAULT)
         plateauGlow = p.getBoolean(PLATEAU_GLOW, true)
         volumeBar = p.getBoolean(VOLUME_BAR, false)
+        navNames = p.getBoolean(NAV_NAMES, true)
+        haptics = p.getBoolean(HAPTICS, true)
         strip = com.oneuibook.siren.next.layout.StripShow.of(p.getString(STRIP, null))
     }
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; INFO_YTM -> infoYtm = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on; PLATEAU_GLOW -> plateauGlow = on; VOLUME_BAR -> volumeBar = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; INFO_YTM -> infoYtm = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on; PLATEAU_GLOW -> plateauGlow = on; VOLUME_BAR -> volumeBar = on; NAV_NAMES -> navNames = on; HAPTICS -> haptics = on }
     }
 }

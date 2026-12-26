@@ -104,6 +104,11 @@ object ShareCard {
     private const val TALL_H = 1350
     private const val MELT = 200f
     private const val TALL_SHADE = 0.74f
+    /** Lines over a tall clip (docs/SHARE_SOUND_PLAN.md 7): where that dark begins above them, the even dark behind the lyrics page's, the dark under the glass card; the clip is seen above the cover's lines for at least this much. */
+    private const val SHADE_TALL = 520f
+    private const val TALL_VEIL = 0.64f
+    private const val TALL_UNDER = 0.45f
+    private const val TALL_FREE = 240
     /** The dark under the letters on a bright cover, the plateau's own ([BareShade]) a little stronger. */
     private const val SHADE = 0.34f
     private const val SHADOW = 0x73000000
@@ -127,12 +132,12 @@ object ShareCard {
     private const val LINES = 8
     private const val ALL = GROUND or FACE or HEADER or LINES
 
-    /** The parts [which] of [p], and the pen that painted them. */
-    private fun paint(p: Plan, art: Art?, which: Int): Pair<Bitmap, Pen> {
+    /** The parts [which] of [p], and the pen that painted them. [clip]: its clip's place is left open, a square one's in the cover's place, a tall one's ([tall]) as the plan has it. */
+    private fun paint(p: Plan, art: Art?, which: Int, clip: Boolean = false): Pair<Bitmap, Pen> {
         val b = Bitmap.createBitmap(W, p.h, Bitmap.Config.ARGB_8888)
-        val pen = Pen(Canvas(b), art, p.h, which).apply(p.paint)
+        val pen = Pen(Canvas(b), art, p.h, which, open = clip && !p.tall).apply(p.paint)
         // (whole everywhere: written without transparency)
-        if (which and GROUND != 0) b.setHasAlpha(false)
+        if (which and GROUND != 0 && !clip) b.setHasAlpha(false)
         // (shown at a third of its size in the picker: its letters stay smooth)
         b.setHasMipMap(true)
         return b to pen
@@ -141,28 +146,33 @@ object ShareCard {
     /** A picture with its clip's place [at] left open, to lie over the clip; [at] may go past the picture's edges, which cut it. */
     internal class Over(val picture: Bitmap, val at: RectF)
 
-    /** [p] over its clip: a square one in the cover's place, a tall one ([tall]) as the plan has it. All else is as [draw] has it. */
-    internal fun over(p: Plan, art: Art?): Over {
-        val b = Bitmap.createBitmap(W, p.h, Bitmap.Config.ARGB_8888)
-        val pen = Pen(Canvas(b), art, p.h, ALL, open = !p.tall).apply(p.paint)
-        b.setHasMipMap(true)
-        return Over(b, checkNotNull(pen.clipAt))
-    }
+    /** [p] over its clip. All but the clip's place is as [draw] has it. */
+    internal fun over(p: Plan, art: Art?): Over = paint(p, art, ALL, clip = true).let { (b, pen) -> Over(b, checkNotNull(pen.clipAt)) }
 
     /** A line's place on a picture: its letters [main] at [x], [y], its translation [sub] at [subY], its background vocals [behind] at [behindY]. */
     internal class Spot(val x: Float, val y: Float, val main: StaticLayout, val sub: StaticLayout?, val subY: Float, val behind: StaticLayout?, val behindY: Float)
 
     /**
      * A picture without its lines, and their places. The glass card, whose lights drift, is not in it either: it goes [at]
-     * its place between [under] and [over] ([face]). The other looks are [under] alone.
+     * its place between [under] and [over] ([face]). The other looks are [under] alone. [hole]: a square clip's place in the
+     * glass card, to be cut out of all of these ([cut]); any other clip's is open in [under] already.
      */
-    internal class Parts(val under: Bitmap, val over: Bitmap?, val at: RectF?, val spots: List<Spot>)
+    internal class Parts(val under: Bitmap, val over: Bitmap?, val at: RectF?, val spots: List<Spot>, val hole: RectF? = null)
 
-    internal fun parts(p: Plan, art: Art?): Parts {
-        if (p.look != Look.GLASS) return paint(p, art, ALL - LINES).let { (b, pen) -> Parts(b, null, null, pen.spots) }
-        val (under, pen) = paint(p, art, GROUND)
-        return Parts(under, paint(p, art, HEADER).first, pen.cardAt, pen.spots)
+    /** [clip]: with its clip's place open, as [over] has it. */
+    internal fun parts(p: Plan, art: Art?, clip: Boolean = false): Parts {
+        if (p.look != Look.GLASS) return paint(p, art, ALL - LINES, clip).let { (b, pen) -> Parts(b, null, null, pen.spots) }
+        val (under, pen) = paint(p, art, GROUND, clip)
+        val (over, head) = paint(p, art, HEADER, clip)
+        return Parts(under, over, pen.cardAt, pen.spots, head.clipAt.takeIf { clip && !p.tall })
     }
+
+    /** How round the corners of a small cover [s] wide are: as the lyrics page's one's for its size. */
+    private fun round(s: Float) = if (s <= THUMB) THUMB_R * s / THUMB else min(THUMB_R * 1.6f, s * 0.07f)
+
+    /** Opens a clip's place [at], its corners [r] round. */
+    internal fun cut(c: Canvas, at: RectF, r: Float = round(at.width())) =
+        c.drawRoundRect(at, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
 
     /** The plateau's card at [at], its lights as they stand at [t] s. [small]: they are drawn on it, [SMALL] times smaller, and from there (they have no edges; a software canvas takes 40 ms for them at full size). */
     internal fun face(c: Canvas, at: RectF, art: Art?, t: Double, small: Bitmap? = null) {
@@ -319,6 +329,7 @@ object ShareCard {
         fun tall(ch: Float) {
             val top = min(0f, (h - ch) / 2f)
             clipAt = RectF(0f, top, W.toFloat(), top + ch)
+            if (which and GROUND == 0) return
             val to = min(top + ch, h.toFloat())
             c.drawRect(0f, 0f, W.toFloat(), to, Paint().apply {
                 xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
@@ -327,7 +338,11 @@ object ShareCard {
         }
 
         /** The soft dark under the letters over a clip, from [top] down: always at its strongest, as a clip can turn bright at any moment. */
-        fun shade(top: Float) = dark(top, 520f, TALL_SHADE)
+        fun shade(top: Float) { if (which and GROUND != 0) dark(top, SHADE_TALL, TALL_SHADE) }
+
+        /** The same all over a clip, for lines from its head to its foot; and under the glass card at [at], which lets a clip through. */
+        fun veil() { if (which and GROUND != 0) c.drawRect(pane, Paint().apply { color = (255 * TALL_VEIL).toInt() shl 24 }) }
+        fun under(at: RectF) { if (which and GROUND != 0) c.drawRoundRect(at, PLATEAU_R * D, PLATEAU_R * D, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (255 * TALL_UNDER).toInt() shl 24 }) }
 
         private fun dark(top: Float, over: Float, k: Float) {
             val n = 12
@@ -335,10 +350,7 @@ object ShareCard {
             c.drawRect(0f, top, pane.right, pane.bottom, Paint().apply { shader = LinearGradient(0f, top, 0f, top + over, dark, null, Shader.TileMode.CLAMP) })
         }
 
-        private fun open(at: RectF, r: Float) {
-            clipAt = at
-            c.drawRoundRect(at, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
-        }
+        private fun open(at: RectF, r: Float) { clipAt = at; cut(c, at, r) }
 
         /** The player's cover at [at] with its mirror all round, and the soft dark under the letters on a bright one. */
         fun player(at: RectF) {
@@ -367,7 +379,7 @@ object ShareCard {
         fun cover(x: Float, y: Float, s: Float) {
             if (which and HEADER == 0) return
             val at = RectF(x, y, x + s, y + s)
-            val r = if (s <= THUMB) THUMB_R * s / THUMB else min(THUMB_R * 1.6f, s * 0.07f)
+            val r = round(s)
             if (open) return open(at, r)
             val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             val b = art?.cover
@@ -503,6 +515,7 @@ object ShareCard {
     fun tall(look: Look, size: Size, words: Words, cw: Int, ch: Int): Plan {
         val h = if (size == Size.STORY) STORY_H else TALL_H
         val clip = W * ch / cw.toFloat()
+        if (words.lines.isNotEmpty()) return tallLines(look, size, words, h, clip)
         if (look == Look.GLASS) {
             val foot = if (size == Size.STORY) STORY_H - STORY_FOOT else h - OUT
             val at = RectF(OUT.toFloat(), (foot - 2 * PIN - HEAD).toFloat(), (W - OUT).toFloat(), foot.toFloat())
@@ -526,6 +539,65 @@ object ShareCard {
             shade(y - 430f)
             names(names, PAD.toFloat(), y)
             mark((W - PAD).toFloat(), foot.toFloat(), right = true, shadow = true)
+        }
+    }
+
+    /**
+     * A song's lines over its tall clip (user 12-26 "가사공유할때 클립성도 되나?"), [clip] px tall on a picture [h] tall, in
+     * all three looks: the lyrics page's head and lines over an even dark; the lines and the names at the foot, as on the
+     * cover screen; the glass card at the foot. As large as there is room for between the picture's ends.
+     */
+    private fun tallLines(look: Look, size: Size, words: Words, h: Int, clip: Float): Plan {
+        val w = W - 2 * PAD
+        val story = size == Size.STORY
+        val head = if (story) STORY_TOP else PAD
+        if (look == Look.PAGE) {
+            val rest = THUMB + 64 + 60 + 30
+            val b = fit(words.lines, w, true, h - head - (if (story) STORY_FOOT else PAD) - rest, LARGER, LINE)
+            val top = if (story) inStory(rest + b.height) else (h - rest - b.height) / 2
+            val names = header(words, w - THUMB - 36)
+            return Plan(look, size, h, tall = true) {
+                back()
+                tall(clip)
+                veil()
+                cover(PAD.toFloat(), top.toFloat(), THUMB.toFloat())
+                names(names, PAD + THUMB + 36f, top + (THUMB - names.height) / 2f)
+                lines(b, PAD.toFloat(), top + THUMB + 64f)
+                mark(PAD.toFloat(), top + THUMB + 64f + b.height + 86f)
+            }
+        }
+        if (look == Look.COVER) {
+            val names = Names(words, w - 130, 40f, 34f, 1, shadow = true)
+            val foot = if (story) STORY_H - STORY_FOOT else h - 64
+            val b = fit(words.lines, w, true, foot - head - 44 - names.height - TALL_FREE, SMALLER, LINE)
+            val y = (foot - names.height).toFloat()
+            return Plan(look, size, h, tall = true) {
+                back()
+                tall(clip)
+                shade(y - 44f - b.height - SHADE_TALL)
+                lines(b, PAD.toFloat(), y - 44f - b.height)
+                names(names, PAD.toFloat(), y)
+                mark((W - PAD).toFloat(), y + names.height - 8f, right = true, shadow = true)
+            }
+        }
+        val wide = W - 2 * OUT - 2 * PIN
+        val names = header(words, wide - HEAD - 34)
+        val over = HEAD + 56
+        val rest = PIN + over + 56 + 28 + PIN
+        val foot = if (story) STORY_H - STORY_FOOT else h - OUT
+        val b = fit(words.lines, wide, false, foot - (if (story) STORY_TOP else OUT) - rest, GLASS_SIZES, GLASS_LINE)
+        val at = RectF(OUT.toFloat(), (foot - rest - b.height).toFloat(), (W - OUT).toFloat(), foot.toFloat())
+        return Plan(look, size, h, tall = true) {
+            back()
+            tall(clip)
+            under(at)
+            card(at)
+            val x = at.left + PIN
+            val y = at.top + PIN
+            cover(x, y, HEAD.toFloat())
+            names(names, x + HEAD + 34f, y + (HEAD - names.height) / 2f)
+            lines(b, x, y + over)
+            mark(x, at.bottom - PIN - 4f)
         }
     }
 }

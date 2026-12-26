@@ -3,10 +3,12 @@
 
 use crate::folders::ServerStream;
 use crate::hold;
+use crate::net::SourceNet;
 use siren_audio::gain::{self, Curve};
-use siren_audio::source::{FileSource, Source};
+use siren_audio::source::{FileSource, Held, Source};
 use siren_audio::tags::{self, Tags};
 use siren_audio::{Engine, Events, Mixer, Voice};
+use siren_sources::clips;
 use std::io;
 use std::sync::{Arc, Mutex};
 
@@ -200,6 +202,13 @@ impl SoundEngine {
         events: Arc<dyn SoundEvents>,
     ) -> Arc<SoundVoice> {
         self.open(move || stream.open(), start_ms, events)
+    }
+
+    /// The 30 seconds of a song that Spotify's embed page plays to everyone (the preview feed): fetched by the core
+    /// itself, held in memory while the voice is there and written nowhere.
+    pub fn open_preview(&self, net: Arc<SourceNet>, url: String, events: Arc<dyn SoundEvents>) -> Arc<SoundVoice> {
+        let open = move || clips::preview(&*net.0, &url).map(Held).map_err(io::Error::other);
+        self.open(open, 0, events)
     }
 }
 

@@ -160,7 +160,8 @@ private fun HomeUse.Every() {
     }
     val songs = files?.songs.orEmpty()
     val device = songs.isNotEmpty()
-    val rows = home.rows { when (it) { Source.SPOTIFY -> spotify; Source.YTM -> account != null; Source.LOCAL -> device } }
+    // (미리듣기 has its place in the left menu here, and no card)
+    val rows = home.rows { when (it) { Source.SPOTIFY -> spotify; Source.YTM -> account != null; Source.LOCAL -> device } } - UnifiedRow.PREVIEW
     val feed = if (account != null && rows.any { it in FROM_FEED }) YtmHome.rememberHomeFeed(m.refresh) else null
     val put = remember(feed) { FeedPicks.of(feed) }
     // (what the rows of several sources were read for)
@@ -185,6 +186,7 @@ private fun HomeUse.Every() {
                 val l = recents(m, all = true)
                 if (first) Tiles(l) else if (l?.isEmpty() != true) Column { ShelfHead(stringResource(r.title), Modifier.padding(horizontal = Sizes.EDGE.dp)) { m.open(Route.Recent) }; Tiles(l) }
             }
+            UnifiedRow.PREVIEW -> {}
             UnifiedRow.HEARD -> item(key = r.id) {
                 val got = rememberRow(m, home.heardKept, who, listOf(m.refresh, m.heardAllVersion, files?.loaded)) { home.heard(app, it) }
                 Mixed(stringResource(r.title), got, UnifiedHome.HEARD_URI)
@@ -234,7 +236,8 @@ private fun HomeUse.OfSpotify() {
     val m = app.browse
     val on = m.loggedIn()
     LaunchedEffect(on) { if (on) m.loadProfile() }
-    val specs = remember(on, m.refresh) { homeSpecs(m, app) }
+    // (미리듣기 has its place in the left menu here, and no card)
+    val specs = remember(on, m.refresh) { homeSpecs(m, app) - "preview" }
     // (every row's kept answers read into memory first, so rows scrolled to are drawn at once)
     LaunchedEffect(specs) {
         if (on) withContext(Dispatchers.IO) { for (s in specs) if (s is com.oneuibook.siren.next.browse.Shelf) runCatching { m.spotify.fromSaved { s.load(0) } } }

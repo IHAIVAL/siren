@@ -55,12 +55,12 @@ import java.time.LocalDate
 class HomePrefs(private val prefs: SharedPreferences) {
     companion object {
         /** Every row Settings > Content can hide, in the home's order (old HOME_ROWS). */
-        val ROWS = listOf("recap", "recent", "made", "again", "today", "newforyou", "playlists", "foryou", "liked", "savedalbums", "artists",
+        val ROWS = listOf("recap", "recent", "preview", "made", "again", "today", "newforyou", "playlists", "foryou", "liked", "savedalbums", "artists",
             "artistrecords", "newalbums", "charts")
         /** The five sections that alone could be moved until 3.19, in their first order (old HOME_DEFAULT). */
         val USER_ROWS = listOf("recent", "foryou", "artists", "playlists", "charts")
         /** The rows that have a place on home, in their first order: as home stood before all of them could be moved. */
-        val FIRST = listOf("recent", "made", "again", "today", "newforyou", "foryou", "artists", "liked", "savedalbums", "playlists",
+        val FIRST = listOf("recent", "preview", "made", "again", "today", "newforyou", "foryou", "artists", "liked", "savedalbums", "playlists",
             "artistrecords", "newalbums", "charts")
         const val ORDER = "home_order_all"
         const val OLD_ORDER = "home_order"
@@ -76,7 +76,8 @@ class HomePrefs(private val prefs: SharedPreferences) {
         prefs.getString(ORDER, null)?.let { return wholeOrder(it.split(','), FIRST) }
         val five = prefs.getString(OLD_ORDER, null)?.split(",")?.takeIf { it.size == USER_ROWS.size && it.toSet() == USER_ROWS.toSet() } ?: USER_ROWS
         val next = five.iterator()
-        return FIRST.map { if (it in USER_ROWS) next.next() else it }
+        // (the preview feed's card came later: it follows the recent row, wherever that stands)
+        return wholeOrder((FIRST - "preview").map { if (it in USER_ROWS) next.next() else it }, FIRST)
     }
     fun setOrder(o: List<String>) = prefs.edit().putString(ORDER, o.joinToString(",")).apply()
     fun resetOrder() = prefs.edit().remove(ORDER).remove(OLD_ORDER).apply()
@@ -274,6 +275,7 @@ internal fun rememberSpotifyRows(m: BrowseModel, a: BrowseActions, refresh: Int,
             "made" -> mixRow(MixRow.MADE)
             "again" -> mixRow(MixRow.AGAIN)
             "recent" -> listOf(HomePart("u:$id") { n -> RecentGrid(m, n, refresh) })
+            "preview" -> previewPart(m)
             "foryou" -> listOf(HomePart("u:$id") { n -> HeardRow(m, a, n, refresh, liked) })
             "artists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_artists), "/me/top/artists?limit=15&time_range=medium_term", sq, refresh, scale = false) })
             "playlists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_playlists), "/me/playlists?limit=50", sq, refresh, scale = true) })

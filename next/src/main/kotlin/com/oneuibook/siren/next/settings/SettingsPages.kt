@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.BuildConfig
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.AccountButton
-import com.oneuibook.siren.next.browse.AlbumWash
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseModel
@@ -89,7 +88,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val title = stringResource(when (page) {
         "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
-        "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover
+        "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover; "look_text" -> R.string.set_text
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check
         "output_test" -> R.string.output_test; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "watch" -> com.oneuibook.siren.next.watch.Watch.title ?: R.string.tab_settings; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; "licenses" -> R.string.licenses; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
     })
@@ -119,6 +118,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     // "content" still opens the home's, as it always did)
                     "look_player" -> PlayerLook(m)
                     "look_cover" -> CoverLook(m)
+                    "look_text" -> TextSettings(m)
                     "navbar" -> NavBar(m)
                     "content", "look_home" -> HomeLook(m, a, home!!)
                     "playback" -> Playback(m)
@@ -175,6 +175,7 @@ private fun Main(m: BrowseModel) {
         // (docs/START_DESIGN_PLAN.md 4: the guide's three design cards alone, for those who have been through it)
         GroupRow(stringResource(R.string.tour_decor_title), BIcon.SLIDERS, onClick = { go("decor") })
         GroupRow(stringResource(R.string.set_appearance), BIcon.APPEARANCE, onClick = { go("appearance") })
+        GroupRow(stringResource(R.string.set_text), BIcon.NOTE, onClick = { go("look_text") })
         GroupRow(stringResource(R.string.set_player_screen), BIcon.WAVE, onClick = { go("look_player") })
         GroupRow(stringResource(R.string.set_look_cover), BIcon.VIDEO, onClick = { go("look_cover") })
         GroupRow(stringResource(R.string.set_content), BIcon.CONTENT, onClick = { go("look_home") })
@@ -182,6 +183,7 @@ private fun Main(m: BrowseModel) {
         GroupRow(stringResource(R.string.nav_bar), BIcon.SIDEBAR, onClick = { go("navbar") })
         // (user 12-20 "위젯 설정 메뉴를 별도로 분리": its own row)
         GroupRow(stringResource(R.string.set_widget), BIcon.ALBUM, onClick = { go("widget") })
+        Toggle(BIcon.DEVICE, stringResource(R.string.haptics), Looks.haptics) { Looks.set(m.prefs, Looks.HAPTICS, it) }
     }
     Group(stringResource(R.string.set_group_play)) {
         GroupRow(stringResource(R.string.set_playback), BIcon.PLAY, onClick = { go("playback") })
@@ -492,6 +494,23 @@ private fun Appearance(m: BrowseModel) {
         AccentSwatches(m, Modifier.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 10.dp), 10.dp)
     }
     Caption(stringResource(R.string.accent_note))
+    Grounds(m)
+}
+
+/** 바탕 and 진하기 (user's card 12-26, [Ground]); was the album wash's switch among 홈·탐색 화면 (user 12-01). */
+@Composable
+private fun Grounds(m: BrowseModel) {
+    val names = mapOf(Ground.COLOUR to R.string.ground_colour, Ground.NONE to R.string.ground_none)
+    Group(stringResource(R.string.ground)) {
+        names.entries.forEachIndexed { i, (g, name) -> if (i > 0) GroupSeparator(); Option(stringResource(name), g == Ground.now) { Ground.set(m.prefs, g) } }
+    }
+    Caption(stringResource(R.string.ground_note))
+    if (Ground.now == Ground.NONE) return
+    Group(null) {
+        GroupRow(stringResource(R.string.ground_strength), BIcon.SLIDERS, "${Ground.strength}%")
+        OneUiSlider(Ground.strength / Ground.FULL.toFloat(), 20, Modifier.padding(horizontal = 4.dp).testTag("ground_strength")) { Ground.setStrength(m.prefs, Math.round(it * Ground.FULL)) }
+    }
+    Caption(stringResource(R.string.ground_strength_note))
 }
 
 /** The accent's ten swatches, five to a row [gap] apart, and the custom one's sliders while it is chosen (테마와 색, the guide's colour card). */
@@ -558,7 +577,11 @@ private fun NavBar(m: BrowseModel) {
     val collapses by nav.collapses.collectAsState()
     val left by nav.searchLeft.collectAsState()
     var adding by remember { mutableStateOf(false) }
-    Group(stringResource(R.string.nav_behavior)) { Toggle(BIcon.CHEVRON_UP, stringResource(R.string.nav_collapse), collapses) { nav.setCollapses(it) } }
+    var start by remember { mutableStateOf(com.oneuibook.siren.next.browse.StartPage.of(m.prefs)) }
+    Group(stringResource(R.string.nav_behavior)) {
+        Toggle(BIcon.CHEVRON_UP, stringResource(R.string.nav_collapse), collapses) { nav.setCollapses(it) }
+        Toggle(BIcon.LIST, stringResource(R.string.nav_names), Looks.navNames) { Looks.set(m.prefs, Looks.NAV_NAMES, it) }
+    }
     Caption(stringResource(R.string.nav_collapse_note))
     Group(stringResource(R.string.nav_side)) {
         Option(stringResource(R.string.nav_side_left), left) { nav.setSearchLeft(true) }
@@ -566,6 +589,13 @@ private fun NavBar(m: BrowseModel) {
         Option(stringResource(R.string.nav_side_right), !left) { nav.setSearchLeft(false) }
     }
     Caption(stringResource(R.string.nav_side_note))
+    Group(stringResource(R.string.start_page)) {
+        listOf(R.string.start_home, R.string.start_first, R.string.start_last).forEachIndexed { i, name ->
+            if (i > 0) GroupSeparator()
+            val v = com.oneuibook.siren.next.browse.StartPage.entries[i]
+            Option(stringResource(name), start == v) { start = v; com.oneuibook.siren.next.browse.StartPage.set(m.prefs, v) }
+        }
+    }
     val up = stringResource(R.string.nav_move_up); val down = stringResource(R.string.nav_move_down); val remove = stringResource(R.string.nav_remove_tab)
     Group(stringResource(R.string.nav_tabs)) {
         places.forEachIndexed { i, k ->
@@ -586,22 +616,21 @@ private fun NavBar(m: BrowseModel) {
                 GroupRow(stringResource(NavTabs.title(k, m.mode)), NavTabs.icon(k, m.mode), onClick = { nav.add(k); adding = false })
             }
         }
-        GroupRow(stringResource(R.string.nav_reset), BIcon.REPEAT, onClick = { nav.reset() })
+        GroupRow(stringResource(R.string.nav_reset), BIcon.REPEAT, onClick = {
+            nav.reset(); Looks.set(m.prefs, Looks.NAV_NAMES, true)
+            start = com.oneuibook.siren.next.browse.StartPage.HOME; com.oneuibook.siren.next.browse.StartPage.set(m.prefs, start)
+        })
     }
     Caption(stringResource(R.string.nav_tabs_note, NavTabs.MAX))
 }
 
 /**
  * 3.7.0 S1: 홈·탐색 화면 (route "look_home", the old "content" too): the home's rows on their board, then the browse
- * pages' looks that were on 화면 (the album wash, titles under the art, the artist page's Apple look).
+ * pages' looks that were on 화면 (titles under the art, the artist page's Apple look).
  */
 @Composable
 private fun HomeLook(m: BrowseModel, a: BrowseActions, home: HomeBoard) {
     HomeRowsSetting(m, a, home)
-    // (user 12-01: the cover-colour wash behind home and explore can be switched off)
-    var wash by remember { mutableStateOf(m.prefs.getBoolean(AlbumWash.PREF, true)) }
-    Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply(); m.washSet++ } }
-    Caption(stringResource(R.string.explore_wash_note))
     // (old AppearancePage, user 12-02 shelf motion: off puts the titles on the covers of Explore's album and playlist shelves)
     var below by remember { mutableStateOf(Looks.titlesBelow) }
     Group(null) { Toggle(BIcon.ALBUM, stringResource(R.string.shelf_titles_below), below) { below = it; Looks.set(m.prefs, Looks.TITLES_BELOW, it) } }

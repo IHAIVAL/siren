@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.oneuibook.siren.next.browse.AlbumWash
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.WindowGround
@@ -39,6 +38,8 @@ internal class ShellState(private val prefs: SharedPreferences) {
         private set
     var wholeTab by mutableStateOf<PanelTab?>(PanelTab.LYRICS)
         private set
+    /** The list of this PC's fonts is open, for the app's or the lyrics' ([com.oneuibook.siren.next.settings.Fonts]). */
+    var fonts by mutableStateOf<com.oneuibook.siren.next.settings.Fonts.Slot?>(null)
     /** The first setup of Spotify's lossless is open. */
     var setup by mutableStateOf(false)
     /** The list of liked songs that is open ([com.oneuibook.siren.next.desktop.screens.settings.AheadList]). */
@@ -51,16 +52,9 @@ internal class ShellState(private val prefs: SharedPreferences) {
     var settingsAgain: String? = null
     /** Counts what the whole window was drawn anew for, other than the language: a settings backup put in. */
     var anew by mutableIntStateOf(0)
-    /** Whether the playing cover lies behind the window: the phone's key for the cover's colours on its pages. */
-    val covers: Boolean get() = turned >= 0 && prefs.getBoolean(AlbumWash.PREF, true)
-    /** (what is kept says nothing when it changes) */
-    private var turned by mutableIntStateOf(0)
-    fun setCovers(on: Boolean) { prefs.edit().putBoolean(AlbumWash.PREF, on).apply(); turned++ }
-    /** It was changed from outside. */
-    fun coversAgain() { turned++ }
     /** What the user is writing to us (설정 > 정보), kept while the page is left. */
     val feedback = TextFieldState()
-    /** What lies behind the whole window; it stays while the window is drawn anew. */
+    /** What lies behind the whole window while the user wants the cover there ([com.oneuibook.siren.next.settings.Ground]); it stays while the window is drawn anew. */
     val ground = WindowGround()
     /** Counts the asks for the search field (Ctrl+K). */
     var searchAsked by mutableIntStateOf(0)

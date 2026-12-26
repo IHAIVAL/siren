@@ -189,4 +189,37 @@
     <string name="output_probe_ready">%1$d outputs</string>
     <string name="output_probe_moved">last switch worked</string>
     <string name="output_probe_failed">last switch failed</string>
+    <!-- 글꼴과 소소한 꾸미기 (docs/PROGRESS.md 12-26) -->
+    <string name="set_text">Text</string>
+    <string name="font_app">App font</string>
+    <string name="font_lyrics">Lyrics font</string>
+    <string name="font_system">Device font</string>
+    <string name="font_system_pc">Windows font</string>
+    <string name="font_same">Same as the app</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_installed">Fonts on this PC</string>
+    <string name="font_file">My font file</string>
+    <string name="font_file_pick">Choose a font file (TTF, OTF)</string>
+    <string name="font_file_bad">This file can\'t be opened as a font</string>
+    <string name="font_file_gone">Font file missing, choose again</string>
+    <string name="font_file_dropped">The app stopped while reading the font, so it went back to the device font</string>
+    <string name="font_tall">This font has tall lines, so some letters may be cut off</string>
+    <string name="font_note">Letters the font doesn\'t have are shown in the device font. The font file stays on this device.</string>
+    <string name="lyrics_weight">Lyrics weight</string>
+    <string name="weight_regular">Regular</string>
+    <string name="weight_bold">Bold</string>
+    <string name="weight_heavy">Extra bold</string>
+    <string name="lyrics_caption">Translation and pronunciation size</string>
+    <string name="size_small">Small</string>
+    <string name="size_normal">Normal</string>
+    <string name="size_large">Large</string>
+    <string name="text_scale">Text size</string>
+    <string name="text_scale_note">Lyrics have their own size setting.</string>
+    <string name="nav_names">Tab names on the bar</string>
+    <string name="start_page">Opens at</string>
+    <string name="start_home">Home</string>
+    <string name="start_first">First tab on the bar</string>
+    <string name="start_last">Where I left off</string>
+    <string name="haptics">Touch vibration</string>
+    <string name="reset_default">Back to default</string>
 </resources>

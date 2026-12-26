@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Density
-import com.oneuibook.siren.next.browse.AlbumWash
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
@@ -22,6 +21,7 @@ import com.oneuibook.siren.next.desktop.design.under
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_PAGE
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
+import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.TrackId
 import java.awt.EventQueue
@@ -144,7 +144,7 @@ class CoverGroundTest : PcWindowRig() {
 
     @Test fun `the switch for the cover's colours turns it off`() {
         songs()
-        app.prefs.edit().putBoolean(AlbumWash.PREF, false).commit()
+        ui { Ground.set(app.prefs, Ground.NONE) }
         play("Harbour")
         until("no art") { app.art.ready.value[app.store.value.track!!.id] != null }
         shot("ground_off", 0.6f)

@@ -34,6 +34,8 @@ import com.oneuibook.siren.next.browse.ItemSheets
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.settings.Fonts
+import com.oneuibook.siren.next.settings.Lettered
 import com.oneuibook.siren.next.settings.Updater
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.PlayerState
@@ -64,7 +66,10 @@ val LocalDisplayDp = androidx.compose.runtime.staticCompositionLocalOf<Pair<Floa
  * song sheets (＋ ⋮) over both.
  */
 @Composable
-fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
+fun AppShell(app: SirenApp, given: PlayerMotion? = null) = Lettered { Shell(app, given) }
+
+@Composable
+private fun Shell(app: SirenApp, given: PlayerMotion?) {
     val scope = rememberCoroutineScope()
     // (a test hands its own, already in the state it pictures)
     val motion = given ?: remember { PlayerMotion(scope) }
@@ -87,6 +92,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             com.oneuibook.siren.next.settings.News.shouldAutoShow(m.prefs) -> m.open(com.oneuibook.siren.next.browse.Route.Settings("news"))
         }
     }
+    // (the app ended while it read the user's font file: it is dropped, and that is said once)
+    LaunchedEffect(Fonts.dropped) { if (Fonts.dropped) { app.say(activity.getString(com.oneuibook.siren.next.R.string.font_file_dropped)); Fonts.toldDropped() } }
     var split by remember { mutableStateOf(false) }
     val pm = remember {
         PlayerMenus(app, activity, menus, openQueue = { motion.openQueue() }, leave = {
@@ -339,7 +346,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         val glassBack = remember(appBack, s.palette) { com.oneuibook.siren.next.look.GlassBack(appBack, s.palette.glow.take(2).takeIf { s.track != null && it.size >= 2 }) }
         androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.look.LocalGlassBack provides glassBack,
             com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h)) {
-            ItemSheets(m, actions)
+            ItemSheets(m, actions, notices = false)
             // "가사 직접 연결" from the Aa menu (b32 item 8)
             app.linking?.let { com.oneuibook.siren.next.browse.LyricsLinkSheet(app, it) }
             app.lyricsInfo?.let { com.oneuibook.siren.next.browse.LyricsInfoSheet(app, it) }
@@ -350,6 +357,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             app.coverEdit?.let { j -> com.oneuibook.siren.next.browse.CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
             // (the pictures to share: of the lyrics, a song, an album or a playlist)
             app.sharing?.let { j -> com.oneuibook.siren.next.share.ShareScreen(app, j) { if (app.sharing === j) app.sharing = null } }
+            // (over the sheets above too: what the share sheet says, it says while it is up)
+            com.oneuibook.siren.next.browse.Notice(m.menu)
             MenuLayer(menus, dark)
             // (user 12-07: the web player's sign-in is required; over everything until it is there)
             com.oneuibook.siren.next.browse.WebSignInGate(m)

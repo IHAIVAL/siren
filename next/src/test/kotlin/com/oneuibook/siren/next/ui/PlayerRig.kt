@@ -28,6 +28,7 @@ import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsStore
+import com.oneuibook.siren.next.settings.Lettered
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.PlayContext
@@ -95,8 +96,11 @@ abstract class PlayerRig {
             androidx.compose.runtime.key(which) {
                 val scope = rememberCoroutineScope()
                 motion = remember { PlayerMotion(scope, open = openAtFirst).also { m -> if (expand > 0f) kotlinx.coroutines.runBlocking { m.expand.snapTo(expand) } } }
-                PlayerScreen(app, window.value!!, motion,
-                    object : PlayerHost { override fun output() {} }, NoActions) { m, _ -> Box(m.background(Color(0xFF101012))) }
+                // (in the letters the user chose, as the app's own root has it)
+                Lettered {
+                    PlayerScreen(app, window.value!!, motion,
+                        object : PlayerHost { override fun output() {} }, NoActions) { m, _ -> Box(m.background(Color(0xFF101012))) }
+                }
             }
         }
         bmp = Bitmap.createBitmap((w * density).toInt(), (h * density).toInt(), Bitmap.Config.ARGB_8888)

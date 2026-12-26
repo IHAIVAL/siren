@@ -78,7 +78,7 @@ pub struct World {
     pub now: i64,
     pub due: Vec<(i64, Due)>,
     pub web: Web,
-    /// The phone's voices, each with whether it sounds.
+    /// The phone's voices, each with whether it sounds and since when (one that stands still: how far it came).
     pub voices: Vec<(u64, bool, i64)>,
     /// A song takes its time to open, as one from the network does: these voices wait for [`App::opened`].
     pub slow: bool,
@@ -103,6 +103,8 @@ pub struct World {
     /// Searches of YouTube Music not answered yet.
     pub searches: Vec<u64>,
     pub focus: bool,
+    /// How long Spotify's page was asked to fade for each stop and start.
+    pub fades: Vec<i32>,
     /// As on Android: Spotify's sound takes the audio focus from the phone's player, which is told this much later.
     pub takes_focus: Option<i64>,
     /// What `/me/player` says.
@@ -217,8 +219,10 @@ impl Phone {
     pub fn sound(&self, v: u64, on: bool) {
         let mut w = self.0.w();
         let now = w.now;
-        if let Some(x) = w.voices.iter_mut().find(|x| x.0 == v) {
-            (x.1, x.2) = (on, now);
+        if let Some(x) = w.voices.iter_mut().find(|x| x.0 == v)
+            && x.1 != on
+        {
+            (x.1, x.2) = (on, now - x.2);
         }
     }
 }
@@ -265,7 +269,7 @@ impl Shell for Phone {
         };
         Look {
             playing: x.1,
-            position_ms: if x.1 { w.now - x.2 } else { 0 },
+            position_ms: if x.1 { w.now - x.2 } else { x.2 },
             duration_ms: 200_000,
         }
     }
@@ -384,8 +388,9 @@ impl SpotifyShell for Spot {
     fn own_name(&self) -> String {
         "Siren".into()
     }
-    fn page_toggle(&self, was: bool, _: i32) {
+    fn page_toggle(&self, was: bool, fade: i32) {
         let mut w = self.0.w();
+        w.fades.push(fade);
         let at = w.page_at();
         w.page_goes(!was, at);
     }
@@ -441,6 +446,9 @@ impl Host for Around {
     }
     fn product(&self) -> Option<String> {
         self.0.w().product.clone()
+    }
+    fn file(&self, e: &Entry) -> Option<PhoneSong> {
+        e.id.parse().ok().filter(|_| e.source == "local").map(file)
     }
     fn look_up(&self, _: ListSong, ticket: Option<u64>, _: bool) {
         self.0.w().searches.extend(ticket);

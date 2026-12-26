@@ -161,6 +161,8 @@ class PcOpensTest {
             val other = app.folders.open(wav("else/x.wav"))
             assertNotNull(other)
             assertEquals(other, app.folders.song(other!!.trackId.value))
+            // (as sharing asks for it)
+            assertEquals(other, app.library.song(other.trackId.value))
             assertEquals(1, app.library.songs.size)
         }
     }

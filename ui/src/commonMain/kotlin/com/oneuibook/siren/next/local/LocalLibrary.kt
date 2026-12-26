@@ -105,7 +105,7 @@ abstract class LocalLibrary(
     /** The songs of the user's other devices played here from there, by their track ids ([com.oneuibook.siren.next.link.LentSongs]; the app sets it). They are in no list. */
     @Volatile var lent: (String) -> LocalSong? = { null }
 
-    /** The song of the track [id], of this library or lent by another device. */
+    /** The song of the track [id], of this library or lent by another device; the PC also knows those opened by themselves, which are in no list. */
     open fun song(id: String): LocalSong? = byId()[id] ?: lent(id)
 
     /** [song]'s file, asked for one song at a time (a worker thread); null when nothing is known of it. */

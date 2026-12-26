@@ -19,7 +19,7 @@ plugins {
 }
 
 // The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open); the same as VERSION in Main.kt.
-version = "0.13.0"
+version = "0.14.0"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {
@@ -61,8 +61,8 @@ val phoneParts = tasks.register<Sync>("phoneParts") {
         val next = "com/oneuibook/siren/next"
         include("$next/local/LocalPlayback.kt", "$next/local/PlaceKept.kt", "$next/local/LocalSound.kt", "$next/local/ReplayGain.kt", "$next/local/YtmSongs.kt",
             "$next/link/Link.kt", "$next/link/LinkHost.kt", "$next/link/LinkShare.kt", "$next/link/LentSongs.kt", "$next/output/Outputs.kt", "$next/output/DeviceForm.kt",
-            "$next/playback/PlayRouter.kt", "$next/playback/SameSong.kt", "$next/playlist/MixedQueue.kt",
-            "$next/spotify/SpotifyPlayback.kt", "$next/spotify/AppSession.kt", "$next/spotify/InAppTrace.kt",
+            "$next/share/ServerFiles.kt", "$next/playback/PlayRouter.kt", "$next/playback/SameSong.kt", "$next/playlist/MixedQueue.kt",
+            "$next/preview/EngineVoice.kt", "$next/spotify/SpotifyPlayback.kt", "$next/spotify/AppSession.kt", "$next/spotify/InAppTrace.kt",
             "$next/ytm/YtmStream.kt", "$next/ytm/YtmItx.kt", "$next/ytm/YtmBotGuard.kt",
             // (the user's music servers; what they ask of the device: src/main/kotlin/…/net/NetDevice.kt)
             "$next/net/*.kt", "$next/settings/NetWords.kt", "$next/settings/ServerForm.kt")
@@ -78,6 +78,8 @@ kotlin.sourceSets.main {
     val silent = listOf("local/LocalPlayback.kt", "playback/PlayRouter.kt", "ytm/YtmStream.kt", "net/NetMusic.kt", "settings/NetWords.kt").map { file("../ui/src/desktopMain/kotlin/com/oneuibook/siren/next/$it") }
     kotlin.exclude { it.file in silent }
 }
+// (what the tests of both apps are made with)
+kotlin.sourceSets.test { kotlin.srcDir("../ui/src/sharedTest/kotlin") }
 
 // ---------------------------------------------------------------- the Rust side: ../core (as it is) and native/
 

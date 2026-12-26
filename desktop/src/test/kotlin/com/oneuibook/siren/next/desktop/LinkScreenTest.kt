@@ -15,6 +15,7 @@ import com.oneuibook.siren.next.desktop.shell.TAG_BAR
 import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.spotify.Http
+import com.oneuibook.siren.next.settings.Ground
 import java.awt.EventQueue
 import java.io.File
 import org.junit.After
@@ -29,6 +30,9 @@ class LinkScreenTest : PcWindowRig() {
     private val wifi = Wifi()
     override val net get() = wifi.net
     private lateinit var other: PcApp
+
+    /** (the rig's songs are 8 s long: on a slow machine the one looked for has given way to the next, or the last has ended) */
+    override fun before() { for (n in 1..2) File(dir, "music/가수 1/새벽 산책/0$n - 노래 $n.wav").apply { check(isFile) }.writeBytes(silence(n)) }
 
     @After fun closeOther() { if (::other.isInitialized) other.close(); wifi.cut() }
 
@@ -110,9 +114,11 @@ class LinkScreenTest : PcWindowRig() {
         ui { app.browse.open(Route.Settings("look_home")) }
         shot("link_looks_home", 0.6f)
         val was = app.browse.refresh
-        ui { other.browse.homePrefs.set("recap", false); other.shell.setCovers(false) }
-        shotUntil("link_looks_home_other") { app.browse.refresh > was && !app.shell.covers }
-        assertFalse(app.browse.homePrefs.on("recap") || app.shell.covers)
+        // (both are in this one process: what is shown is this one's again)
+        ui { other.browse.homePrefs.set("recap", false); Ground.set(other.prefs, Ground.COLOUR); Ground.load(app.prefs) }
+        shotUntil("link_looks_home_other") { app.browse.refresh > was && Ground.now == Ground.COLOUR }
+        assertFalse(app.browse.homePrefs.on("recap"))
+        assertEquals("colour", app.prefs.getString(Ground.PREF, null))
         ui { app.browse.app.setAccent("teal") }
         shotUntil("link_looks_back") { other.browse.app.accentKey.value == "teal" }
         assertEquals("teal", other.browse.app.accentKey.value)
@@ -134,7 +140,7 @@ class LinkScreenTest : PcWindowRig() {
         songs()
         another()
         ui { other.link.startPairing(); app.link.join((other.link.core.now().pairing as Pairing.Showing).code) }
-        ui { other.play.playLocal(other.library.songs.sortedBy { it.title }, 1) }
+        ui { other.play.playLocal(other.library.songs.filter { it.title == "노래 2" }, 0) }
         val row = "거실 태블릿"
         val plays = app.getString(R.string.pc_link_plays, "노래 2")
         shotUntil("link_playing") { app.link.peers.value.any { it.title == "노래 2" } }

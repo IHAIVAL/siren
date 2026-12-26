@@ -57,13 +57,16 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
         const val SP_MIN = 18f
         const val SP_MAX = 48f
         fun isSync(id: String) = id in SYNC
+
+        private val sized = MutableStateFlow(0)
+        /** The lines are to be drawn anew once: another size, font or weight ([Fonts]). */
+        internal fun redraw() { sized.value++ }
     }
 
     private val v = MutableStateFlow(0)
     val version: StateFlow<Int> = v
     private fun changed() { v.value++ }
-    private val sized = MutableStateFlow(0)
-    /** Goes up when a size changes: the lines are drawn anew, and nothing is looked up. */
+    /** Goes up when a size changes, or the lines' font or weight: the lines are drawn anew, and nothing is looked up. */
     val sizes: StateFlow<Int> = sized
 
     fun online() = prefs.getBoolean(ONLINE, true)
@@ -109,7 +112,7 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
 
     /** In 1sp steps. */
     fun setSp(s: Size, v: Float) {
-        prefs.edit().putFloat(s.spKey, Math.round(v.coerceIn(SP_MIN, SP_MAX)).toFloat()).apply(); sized.value++
+        prefs.edit().putFloat(s.spKey, Math.round(v.coerceIn(SP_MIN, SP_MAX)).toFloat()).apply(); redraw()
     }
 
     fun on(id: String) = prefs.getBoolean(key(id), id !in KOREAN_ONLY || korean())

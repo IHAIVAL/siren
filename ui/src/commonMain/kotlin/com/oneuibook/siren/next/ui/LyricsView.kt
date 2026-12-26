@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -70,6 +71,8 @@ import com.mocharealm.accompanist.lyrics.ui.internal.rendering.BackingAlpha
 import com.mocharealm.accompanist.lyrics.ui.internal.text.RowEndSpaces
 import com.mocharealm.accompanist.lyrics.ui.internal.text.wrapTextWithBalancedLineBreaks
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
+import com.oneuibook.siren.next.settings.Fonts
+import com.oneuibook.siren.next.settings.OwnSizes
 import com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown
 import com.oneuibook.siren.next.lyrics.LyricsTimeline.Slot
 import kotlinx.coroutines.flow.first
@@ -83,9 +86,11 @@ import kotlin.math.roundToInt
  * lines, set up as the old app's PlayerLyricsAcc and PlayerLineAcc had them. What is ours is only what goes in
  * ([LyricsTimeline.shown]: which lines, their captions and timing) and where the views sit.
  */
-data class LyricsStyle(val lineSp: Float = 26f, val captionSp: Float = 17f) {
+data class LyricsStyle(val lineSp: Float = 26f, val captionSp: Float = 17f, val weight: Fonts.Weight = Fonts.Weight.BOLD,
+                       /** Their own font; null: the app's. */
+                       val font: FontFamily? = null) {
     /** The same look [k] times larger (Settings > Lyrics > size, Aa). */
-    fun scaled(k: Float) = LyricsStyle(lineSp * k, captionSp * k)
+    fun scaled(k: Float) = copy(lineSp = lineSp * k, captionSp = captionSp * k)
     /** The background vocals under a line. */
     val backSp get() = lineSp * BACK
 
@@ -93,8 +98,8 @@ data class LyricsStyle(val lineSp: Float = 26f, val captionSp: Float = 17f) {
         val DEFAULT = LyricsStyle()
         /** How large background vocals are to their line; how strong: BackingAlpha (the library). */
         const val BACK = 0.7f
-        /** Lines [sp] large, their captions in the default proportion. */
-        fun ofSp(sp: Float) = LyricsStyle(sp, sp * DEFAULT.captionSp / DEFAULT.lineSp)
+        /** Lines [sp] large, their captions in the default proportion, or as much smaller or larger as is set; in the lyrics' font and weight. */
+        fun ofSp(sp: Float) = LyricsStyle(sp, sp * DEFAULT.captionSp / DEFAULT.lineSp * Fonts.caption.k, Fonts.weight, Fonts.lyricsFont)
         /**
          * The lines' follow springs (old PlayerLyricsAcc.CHAIN, user 12-03 20:37 "줄 올라갈때 튀는거만 조금 줄여서"):
          * damping 18 at stiffness 100, a ratio of 0.9 where the library's own 12 overshoots, a looser pull between lines.
@@ -260,12 +265,12 @@ private fun clock(position: () -> Long, marks: IntArray? = null): () -> Int {
 }
 
 private fun styles(s: LyricsStyle): Pair<TextStyle, TextStyle> {
-    return TextStyle(fontSize = s.lineSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated) to
-        TextStyle(fontSize = s.captionSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated)
+    return TextStyle(fontSize = s.lineSp.sp, fontWeight = s.weight.line, fontFamily = s.font, textMotion = TextMotion.Animated) to
+        TextStyle(fontSize = s.captionSp.sp, fontWeight = s.weight.line, fontFamily = s.font, textMotion = TextMotion.Animated)
 }
 
 /** Background vocals' letters; their caption is as much smaller than a line's (the library, LyricsPreparation.kt). */
-private fun backStyle(s: LyricsStyle) = TextStyle(fontSize = s.backSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated)
+private fun backStyle(s: LyricsStyle) = TextStyle(fontSize = s.backSp.sp, fontWeight = s.weight.line, fontFamily = s.font, textMotion = TextMotion.Animated)
 
 /**
  * The lyrics page's lines. [anchor]: where the sung line sits from the top. A tap on a line seeks there; a drag scrolls
@@ -295,7 +300,7 @@ fun LyricsPage(
     onShare: ((List<Shown>, Int) -> Unit)? = null,
     /** [anchor], dp, where it goes with the player: read as the lines are laid out, so nothing is composed for it. */
     anchorNow: (() -> Float)? = null,
-) {
+): Unit = OwnSizes {
     val (main, sub) = remember(style) { styles(style) }
     if (lines.none { !it.credit && it.startMs >= 0 }) {
         // (b68 item 15, user "가사 중침 조건: 싱크 없음": the library keeps LIB_INSET inside its view on either side for its
@@ -306,7 +311,7 @@ fun LyricsPage(
             Plain(scroll, lines, constraints.maxWidth, style, header, footer, onShare)
         }
         DeskSide(scroll, modifier)
-        return
+        return@OwnSizes
     }
     val lyrics = remember(lines) { LyricsAcc.convert(lines) }
     val seek by rememberUpdatedState(onSeek)
@@ -320,7 +325,7 @@ fun LyricsPage(
         normalLineTextStyle = main,
         accompanimentLineTextStyle = remember(style) { backStyle(style) },
         translationTextStyle = sub,
-        phoneticTextStyle = sub.copy(fontWeight = FontWeight.SemiBold, textMotion = TextMotion.Static),
+        phoneticTextStyle = sub.copy(fontWeight = style.weight.under, textMotion = TextMotion.Static),
         // (old 12-03 21:37, "가사 올라가는게 겁나 버벅댐": no blur by distance, the lines keep their dimming)
         useBlurEffect = false,
         // (old 12-03 21:48, "아래 가사 너무 안보인다": a short fade at the foot only)
@@ -363,7 +368,7 @@ private fun Plain(scroll: androidx.compose.foundation.ScrollState, lines: List<S
             // (a line without a time has nothing to tap for: only the long press)
             val at = Modifier.align(if (l.right) androidx.compose.ui.AbsoluteAlignment.Right else androidx.compose.ui.AbsoluteAlignment.Left).fillMaxWidth(wide)
                 .then(if (onShare == null || l.credit) Modifier else Modifier.mark(null, menu = { share?.invoke(lines, i) }).pointerInput(lines) {
-                    detectTapGestures(onLongPress = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); share?.invoke(lines, i) })
+                    detectTapGestures(onLongPress = { if (com.oneuibook.siren.next.settings.Looks.haptics) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); share?.invoke(lines, i) })
                 })
             BasicText(wrapped(l.text, main, room), at.padding(top = 14.dp), style = main.copy(color = Color.White.copy(alpha = if (l.credit) 0.45f else 1f), textAlign = side))
             l.caption?.let { BasicText(wrapped(it, sub, room), at.padding(top = 3.dp), style = sub.copy(color = Color.White.copy(alpha = 0.9f), textAlign = side)) }
@@ -381,7 +386,7 @@ private fun Plain(scroll: androidx.compose.foundation.ScrollState, lines: List<S
 
 /** [text] in rows no wider than [room] px, broken where the lyrics library breaks its own lines and captions ([LineWrap]). */
 @Composable
-private fun wrapped(text: String, style: TextStyle, room: Int): String {
+internal fun wrapped(text: String, style: TextStyle, room: Int): String {
     val measurer = rememberTextMeasurer(0)
     return remember(text, style, room, measurer) { wrapTextWithBalancedLineBreaks(text, style, room.toFloat(), measurer).replace(RowEndSpaces, "") }
 }
@@ -444,7 +449,7 @@ fun LyricsPreview(
     /** Kept ready under the open lyrics page, not shown: its clock only looks when the sung line changes. */
     resting: Boolean = false,
     ends: PreviewEnds? = null,
-) {
+): Unit = OwnSizes {
     val lyrics = remember(lines) { LyricsAcc.convert(lines.map { it.copy(caption = null) }) }
     val marks = remember(lyrics) { LyricsRest.marks(lyrics) }
     val now = clock(position, marks.takeIf { resting })
@@ -533,7 +538,7 @@ fun LyricPill(lines: List<Shown>, position: () -> Long, modifier: Modifier, styl
  * foot and its text edge as a preview line, or in its middle with [center].
  */
 @Composable
-fun LyricsWord(text: String, modifier: Modifier, style: LyricsStyle, center: Boolean = false, ends: PreviewEnds? = null) {
+fun LyricsWord(text: String, modifier: Modifier, style: LyricsStyle, center: Boolean = false, ends: PreviewEnds? = null): Unit = OwnSizes {
     if (ends != null) {
         // (12-25: one text on the way between the pane and the full window, that of the end it last stood at, as large as a
         // line of the preview would be)
@@ -543,7 +548,7 @@ fun LyricsWord(text: String, modifier: Modifier, style: LyricsStyle, center: Boo
                 val k = ends.scale(end); scaleX = k; scaleY = k; transformOrigin = TransformOrigin(0f, 1f)
             }, end.style)
         }
-        return
+        return@OwnSizes
     }
     Box(modifier, contentAlignment = if (center) androidx.compose.ui.Alignment.Center else androidx.compose.ui.Alignment.BottomStart) {
         BasicText(text, style = styles(style).first.copy(color = Color.White.copy(alpha = WORD_DIM),

@@ -1,6 +1,9 @@
 package com.oneuibook.siren.next.desktop.share
 
 import android.graphics.Bitmap
+import com.oneuibook.siren.next.share.SongBytes
+import com.oneuibook.siren.next.share.SongKind
+import com.oneuibook.siren.next.share.into
 import java.awt.Image
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
@@ -35,6 +38,9 @@ internal class ShareOut(private val dir: File) {
     /** [b] as a PNG called [name]. Off the window's thread. */
     fun picture(b: Bitmap, name: String): File = place(name).also { f -> f.outputStream().use { if (!b.compress(Bitmap.CompressFormat.PNG, 100, it)) throw IOException("no picture") } }
 
+    /** The user's own song [from] copied under [name]: what is handed on is never their own file. [done]: 0..1; may throw to stop. Off the window's thread. */
+    fun song(from: SongBytes, name: String, done: (Float) -> Unit): File = place(name).also { from.into(it, done = done) }
+
     /** [f] at the user's own place [to]: whole, or what was there stays. */
     fun save(f: File, to: File) {
         val part = File(to.path + ".part")
@@ -45,15 +51,15 @@ internal class ShareOut(private val dir: File) {
     }
 
     /**
-     * A file as another program takes it: the file, and a picture ([picture]) as such too, for those that take no files. Nothing
-     * of it is see-through, and it is given without that: Windows' older way of pictures would show it black.
+     * Files as another program takes them: the picture or the film, the song's own file with it where that goes along, and a
+     * picture ([picture]) as such too, for those that take no files. Nothing of it is see-through, and it is given without that: Windows' older way of pictures would show it black.
      */
-    class Parcel(val file: File, private val picture: Bitmap?) : Transferable {
+    class Parcel(val files: List<File>, private val picture: Bitmap?) : Transferable {
         private val all = if (picture == null) arrayOf(DataFlavor.javaFileListFlavor) else arrayOf(DataFlavor.javaFileListFlavor, DataFlavor.imageFlavor)
         override fun getTransferDataFlavors(): Array<DataFlavor> = all.clone()
         override fun isDataFlavorSupported(f: DataFlavor): Boolean = f in all
         override fun getTransferData(f: DataFlavor): Any = when {
-            f == DataFlavor.javaFileListFlavor -> listOf(file)
+            f == DataFlavor.javaFileListFlavor -> files
             f == DataFlavor.imageFlavor && picture != null -> image(picture)
             else -> throw UnsupportedFlavorException(f)
         }
@@ -67,10 +73,7 @@ internal class ShareOut(private val dir: File) {
 
     companion object {
         private const val DAY_MS = 24 * 60 * 60 * 1000L
-        private val NOT_IN_NAMES = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]+")
-
         /** "Artist - Title", without what Windows has no room for in a file's name. */
-        fun name(title: String, artist: String): String =
-            listOf(artist, title).filter { it.isNotBlank() }.joinToString(" - ").replace(NOT_IN_NAMES, " ").replace(Regex("\\s+"), " ").trim().take(100).trim(' ', '.').ifEmpty { "Siren" }
+        fun name(title: String, artist: String): String = SongKind.name(title, artist)
     }
 }

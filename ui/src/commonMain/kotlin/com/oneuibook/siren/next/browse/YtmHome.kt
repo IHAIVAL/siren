@@ -95,6 +95,7 @@ object YtmHome {
                     items(moods.chips, key = { it.params }) { c -> Chip(c.title, moods.on(c)) { moods.tap(c) } }
                 }
             }
+            previewPart(m).forEach { p -> item(key = p.key) { p.draw!!(0) } }
             if (shown == null || shown.shelves.isEmpty() && st.failed) {
                 item(key = "state") { if (st.failed) LoadFailed(Loaded.Failed(0, "")) { again++ } else Spinner(160) }
                 return@PageFrame
@@ -182,6 +183,10 @@ object YtmHome {
         }
         return all
     }
+
+    /** The home feed as it was kept, asked for only when there is none yet (a worker thread): the preview feed takes its mixes from it. */
+    internal fun homeFeedNow(): YtmFeed? = YtmKeep.saved(homeKey(null))
+        ?: runCatching { fuller(YtmFeeds.home(catalog, null)) }.getOrNull()?.also { YtmKeep.put(homeKey(null), it) }
 
     /** Explore's first page for the unified home and explore: asked for every six hours, across starts of the app too. */
     @Composable
