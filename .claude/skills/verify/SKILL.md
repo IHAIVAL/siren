@@ -85,6 +85,7 @@ BEH_TABLET=panes ./gradlew :next:behaviourDebugUnitTest --tests '*.ui.BehaviourT
 | `SearchFieldTest.theBarIsNotComposedForTheField` | 커버 그림이 늦게 끝나면 하단바를 다시 그림 |
 | `StatusInkWindowTest.unfoldedOverADarkSong` | 가끔 실패. 원인은 추측뿐 |
 | `LinkRemoteTest.anotherDevicesState…`, `SearchPeekPageTest`, `FlipShrinkArtTest` | 컴퓨터가 바쁠 때 |
+| `CiderMotionUnderTest.thePageUnderStaysMade` | 3.21.0의 CI에서 "home asks again" 한 번. 따로는 11번 중 10번 통과, 컴퓨터가 바쁠 때 다른 줄에서 한 번. 원인은 추측뿐 |
 | `SplitCornersShotTest.tabletSide`, `MoreSyncTest` | 가끔 실패 |
 | 동작 테스트가 모두 통과한 뒤 `SIGABRT` | 끝날 때 꺼진 것. 결과 XML로 판단 |
 
