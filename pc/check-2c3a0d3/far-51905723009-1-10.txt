@@ -1,0 +1,3 @@
+06:47:04Z away next
+memory free 12564 MB, to promise 15872 MB, disk free 20983 MB, 148 programs
+MsMpEng 373, javaw 254, pwsh 230, powershell 173, explorer 171
