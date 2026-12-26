@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The preview feed (docs/PREVIEW_FEED_PLAN.md) -->
+<resources>
+    <string name="preview_title">미리듣기</string>
+    <string name="preview_line">취향에 맞는 곡을 30초씩</string>
+    <string name="preview_mine">한동안 안 들은 내 곡</string>
+    <string name="preview_empty">지금은 넘겨볼 곡이 없어요.</string>
+    <string name="preview_silent">지금은 이 곡들을 미리 들려줄 수 없어요.</string>
+    <string name="preview_hide">이 곡 그만 보기</string>
+    <string name="preview_goes_on">30초 뒤 다음 곡으로 넘기기</string>
+    <string name="preview_stays">30초 뒤 멈추기</string>
+    <string name="preview_keys">↑ ↓ 넘기기   ·   Space 멈춤   ·   Enter 재생</string>
+</resources>

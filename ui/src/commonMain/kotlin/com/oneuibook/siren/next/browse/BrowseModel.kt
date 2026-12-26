@@ -90,10 +90,12 @@ sealed interface Route {
     data class Shared(val id: String?) : Route
     /** Home's 최근 재생 in full (2.11.1, user 12-15 "최근재생 8개도 꽤 적은거 같은데 모두 보기 창 넣어서"). */
     data object Recent : Route
+    /** 미리듣기, the songs swiped through (docs/PREVIEW_FEED_PLAN.md). */
+    data object Preview : Route
 }
 
 /** A page tab: the fixed ones and the places the bottom bar can hold ([NavTabs]). */
-enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH, SONGS, PLAYLISTS, ALBUMS, ARTISTS, SHARED, RECAP, SETTINGS }
+enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH, SONGS, PLAYLISTS, ALBUMS, ARTISTS, SHARED, RECAP, SETTINGS, PREVIEW }
 
 /**
  * The browse side's state (one per app): its Spotify reads, the liked songs, the profile, the chosen source, and each
@@ -343,6 +345,8 @@ class BrowseModel(
     }
 
     var tab by mutableStateOf(Tab.HOME)
+    /** The preview feed is the page shown ([com.oneuibook.siren.next.preview.PreviewPage]): the bottom bar is folded there. */
+    val previewing: Boolean get() = stack().let { if (it.isEmpty()) tab == Tab.PREVIEW else it.last() == Route.Preview }
     /** Bumped by pull to refresh: the pages load again from Spotify. */
     var refresh by mutableStateOf(0)
 

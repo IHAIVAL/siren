@@ -13,6 +13,7 @@ import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.UnifiedPicks
+import com.oneuibook.siren.next.playback.Heard
 import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import kotlinx.coroutines.CompletableDeferred
@@ -103,7 +104,7 @@ class PreviewFeed(
     private var seen = false
     private var shown = false
     private var onScreen = true
-    private var slot: Slot? = null
+    @Volatile private var slot: Slot? = null
     private var next: Slot? = null
     private var asideAt = Long.MIN_VALUE / 2
     /** How often the player's song was asked to stop, and did not. */
@@ -205,6 +206,12 @@ class PreviewFeed(
         at = i
         held = false
         stand()
+    }
+
+    /** The day's songs that are still to come, as far as they are known without asking anyone (home's card). A worker thread. */
+    fun coming(): List<PreviewSong> {
+        val now = UnifiedPicks.day()
+        return keep.songs(picks.place(), now).filter { !keep.wasSeen(it.key, now) && !keep.isHidden(it.item) }
     }
 
     /** The song before or after (keys, the PC's arrows). */
@@ -313,6 +320,9 @@ class PreviewFeed(
         tell(s.length, s.length)
     }
 
+    /** Where in [s] it is heard now, for its video to go by; null: it is not the one heard. Any thread. */
+    fun whereIn(s: PreviewSong): Heard? = slot?.takeIf { it.song.key == s.key }?.let { x -> x.voice?.let { Heard(it.position, playing, x.jumps) } }
+
     /** The picture tapped, or Space: stops it, or goes on. */
     fun toggle() {
         if (load == Load.SILENT) again()
@@ -343,22 +353,30 @@ class PreviewFeed(
     // ---- what is done with the song
 
     /** 재생: the whole song in the player, from its start; what played before comes after it. */
-    fun play(a: BrowseActions) {
-        val s = current ?: return
+    fun play(a: BrowseActions, s: PreviewSong? = current) {
+        if (s == null) return
         held = true
         quiet(); letGo()
         player.stay()
         if (!player.playNow(s.item)) m.openItem(s.item, a)
     }
 
-    fun like() { current?.let { Entry.fromItem(it.item) }?.let { AppLike.toggle(m, it) } }
+    fun like(s: PreviewSong? = current) { s?.let { Entry.fromItem(it.item) }?.let { AppLike.toggle(m, it) } }
 
-    /** "이 곡 그만 보기": it goes, and the next one stands in its place. */
-    fun hide() {
-        val s = current ?: return
+    /** "이 곡 그만 보기": [s] goes, and if it is the one on the screen the next one stands in its place. */
+    fun hide(s: PreviewSong? = current) {
+        val i = songs.indexOfFirst { it.key == s?.key }
+        if (s == null || i < 0) return
         scope.launch(io) { keep.hide(s) }
+        if (i != at) {
+            if (next?.song?.key == s.key) { next?.drop(0); next = null }
+            songs.removeAt(i)
+            if (i < at) at--
+            ahead()
+            return
+        }
         slot?.drop(if (playing) OUT_MS else 0); slot = null; playing = false; ticking?.cancel()
-        songs.remove(s)
+        songs.removeAt(i)
         if (songs.isEmpty()) { load = Load.EMPTY; player.back(); return }
         if (at > songs.lastIndex) at = songs.lastIndex
         held = false
@@ -370,7 +388,7 @@ class PreviewFeed(
     // ---- one song's sound
 
     private inner class Slot(val song: PreviewSong) {
-        var voice: PreviewVoice? = null
+        @Volatile var voice: PreviewVoice? = null
             private set
         var ready = false
             private set
@@ -381,6 +399,9 @@ class PreviewFeed(
             private set
         /** It stands at its end. */
         var over = false
+        /** How often it was sent back to where it begins. */
+        @Volatile var jumps = 0
+            private set
         private var gone = false
         private var job: Job? = null
 
@@ -414,7 +435,7 @@ class PreviewFeed(
 
         fun play() {
             val v = voice ?: return
-            if (over) { over = false; v.seek(from); tell(0, length) }
+            if (over) { over = false; jumps++; v.seek(from); tell(0, length) }
             v.play(IN_MS)
         }
 
