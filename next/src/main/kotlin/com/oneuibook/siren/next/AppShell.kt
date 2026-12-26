@@ -34,6 +34,8 @@ import com.oneuibook.siren.next.browse.ItemSheets
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.settings.Fonts
+import com.oneuibook.siren.next.settings.Lettered
 import com.oneuibook.siren.next.settings.Updater
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.PlayerState
@@ -64,7 +66,10 @@ val LocalDisplayDp = androidx.compose.runtime.staticCompositionLocalOf<Pair<Floa
  * song sheets (＋ ⋮) over both.
  */
 @Composable
-fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
+fun AppShell(app: SirenApp, given: PlayerMotion? = null) = Lettered { Shell(app, given) }
+
+@Composable
+private fun Shell(app: SirenApp, given: PlayerMotion?) {
     val scope = rememberCoroutineScope()
     // (a test hands its own, already in the state it pictures)
     val motion = given ?: remember { PlayerMotion(scope) }
@@ -87,6 +92,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             com.oneuibook.siren.next.settings.News.shouldAutoShow(m.prefs) -> m.open(com.oneuibook.siren.next.browse.Route.Settings("news"))
         }
     }
+    // (the app ended while it read the user's font file: it is dropped, and that is said once)
+    LaunchedEffect(Fonts.dropped) { if (Fonts.dropped) { app.say(activity.getString(com.oneuibook.siren.next.R.string.font_file_dropped)); Fonts.toldDropped() } }
     var split by remember { mutableStateOf(false) }
     val pm = remember {
         PlayerMenus(app, activity, menus, openQueue = { motion.openQueue() }, leave = {

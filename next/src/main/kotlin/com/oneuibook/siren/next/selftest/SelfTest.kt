@@ -350,6 +350,8 @@ object SelfTest {
         val wv = try { android.webkit.WebView.getCurrentWebViewPackage() } catch (e: Throwable) { null }
         sb.append("WebView: ").append(wv?.let { p -> p.packageName + " " + p.versionName } ?: "?").append('\n')
         sb.append("language: ").append(a.resources.configuration.locales.get(0)).append('\n')
+        // (whether a font file of the user's is in use, and no more of it)
+        com.oneuibook.siren.next.settings.Fonts.let { f -> sb.append("letters: ").append(f.scale).append('%').append(if (f.ownFile) ", the user's own font file" else "").append(f.trouble?.let { ", $it" } ?: "").append('\n') }
         val den = a.resources.displayMetrics.density
         val b = a.windowManager.currentWindowMetrics.bounds
         sb.append("window: ").append(Math.round(b.width() / den)).append('x').append(Math.round(b.height() / den)).append("dp, density ").append(den)

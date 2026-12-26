@@ -7,6 +7,7 @@ import com.oneuibook.siren.next.browse.UnifiedHome
 import com.oneuibook.siren.next.browse.UnifiedRow
 import com.oneuibook.siren.next.layout.StripShow
 import com.oneuibook.siren.next.settings.AppPrefs
+import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.settings.LookKeys
 import com.oneuibook.siren.next.settings.LookShare
 import com.oneuibook.siren.next.settings.Looks
@@ -58,12 +59,14 @@ class LookShareTest {
         val each: List<() -> Unit> = AppPrefs.THEMES.map { { app.setTheme(it) } } + AppPrefs.KEYS.map { { app.setAccent(it) } } +
             StripShow.entries.map { { Looks.setStrip(a.prefs, it) } } + CanvasStore.Mode.entries.map { { Looks.setCanvas(a.prefs, it) } } +
             ArtChange.AUTO.map { { Looks.setArtChange(a.prefs, false, it) } } + ArtChange.BUTTON.map { { Looks.setArtChange(a.prefs, true, it) } } +
-            { Looks.setArtChangePool(a.prefs, ArtChange.Style.ZOOM, false) }
+            { Looks.setArtChangePool(a.prefs, ArtChange.Style.ZOOM, false) } +
+            Fonts.Weight.entries.map { { Fonts.setWeight(a.prefs, it) } } + Fonts.Caption.entries.map { { Fonts.setCaption(a.prefs, it) } }
         for (set in each) { set(); give(a, b) }
         assertEquals("all of them are set by now", LookKeys.ALL.keys, a.looks.keys().toSet())
         for (k in LookKeys.ALL.keys) assertEquals(k, a.prefs.all[k], b.prefs.all[k])
         // what came is not said back as the user's own
         assertTrue(b.told.none { !it.second })
+        Fonts.setWeight(a.prefs, Fonts.Weight.BOLD); Fonts.setCaption(a.prefs, Fonts.Caption.NORMAL)
     }
 
     @Test fun `what is no such setting, or nothing it can be, is not taken`() {

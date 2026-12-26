@@ -136,6 +136,7 @@ object Feedback {
             if (b != null) sb.append("- window ").append(Math.round(b.width() / d)).append('x').append(Math.round(b.height() / d))
                 .append("dp").append(if (a.isInMultiWindowMode) ", split screen" else "").append('\n')
         }
+        if (Fonts.ownFile) sb.append("- the user's own font file is in use\n")
         val s = (c.applicationContext as? SirenApp)?.let { app -> runCatching { app.store.value }.getOrNull() }
         val t = s?.track
         sb.append("- playing: ").append(if (t == null) "nothing" else (if (s.playback.playing) "playing" else "paused") + " · " +
