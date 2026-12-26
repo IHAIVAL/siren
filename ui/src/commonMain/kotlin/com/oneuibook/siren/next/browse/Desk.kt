@@ -9,6 +9,9 @@ import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +20,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -360,6 +364,40 @@ internal fun Modifier.noteGround(dark: Boolean): Modifier = NOTE.let { shape ->
         .background(if (dark) Color(0xFF2C2C2E) else Color.White, shape)
 }
 private val NOTE = RoundedCornerShape(20.dp)
+
+/**
+ * The mouse over something, for the buttons that come there with it ([overWith]). What was there when the pointer went down stays until
+ * it is up again: a finger ends the mouse's being there before it presses, and so does a mouse that drags the lists as one, and the
+ * button would be gone from under the press (user 12-26: "팝업으로 나오는 재생버튼은 싹 다 구라네, 안눌림").
+ */
+@Stable
+internal class MouseOver {
+    internal val src = MutableInteractionSource()
+    internal var held by mutableStateOf(false)
+    /** What was drawn last: the mouse has gone already when the press comes. */
+    internal var drawn = false
+}
+
+/** Whether the mouse is over what [o] is put on, or has pressed what came there with it. */
+@Composable
+internal fun isOver(o: MouseOver): Boolean {
+    val over by o.src.collectIsHoveredAsState()
+    val now = over || o.held
+    SideEffect { o.drawn = now }
+    return now
+}
+
+internal fun Modifier.overWith(o: MouseOver): Modifier = hoverable(o.src).pointerInput(o) {
+    try {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                if (e.type == PointerEventType.Press && o.drawn) o.held = true
+                if (e.changes.none { it.pressed }) o.held = false
+            }
+        }
+    } finally { o.held = false }
+}
 
 /**
  * A rail under a mouse: pressed and drawn aside it follows, as it does under a finger (Compose lets no list follow a mouse).
