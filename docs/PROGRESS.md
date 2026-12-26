@@ -22,8 +22,9 @@
 - **아직 모르는 것**: Spotify 서버가 보낸 정지·이동·다음이 Soloist에 닿는지. 링크가 닿지 않을 때만 중요하고, PC 상태 복사의 `others:`가 알려 줌.
 - **합침**: PC 0.15.0(`h2ucww` `b9ab2c7e`)을 이 브랜치에 합침. LC1은 `byppya`가 옮긴 새 자리(`next/…/spotify/soloist/`)에 얹혀 있고, `SoloistControls.kt`도 그리로 옮겨 폰과 같이 씀(폰은 아직 `onRefused`를 듣지 않음: 폰의 무손실을 만드는 쪽이 채울 것). 코어 버전은 0.7.0 그대로이나 링크와 재생 규칙, FFI가 바뀌었음.
 - **제안만**: 거절되었을 때의 말이 PC는 "Spotify가 이 곡을 틀지 못했어요."(`pc_spotify_failed`)인데, 이동이나 정지에는 폰의 `why_player_refused`가 더 맞음.
-- **테스트**: 코어 `there.rs`(16), `link.rs`의 둘, `golden/link/hub.json`에 사례 둘. PC `SoloistControlsTest`, `SoloistOthersTest`, `LosslessControlsTest`(가짜 Soloist와, 링크로 이어진 두 앱: 서버를 묻지 않고 눌리는지, 링크가 끊기면 서버로 가는지).
-- **확인한 것**: 코어 fmt·clippy·test 통과. PC 전체(Linux)는 `b9ab2c7e`를 합치기 전 것으로 모두 통과(클라우드가 멈춰 두 번에 나눠 돌림), 합친 뒤에는 Soloist·한 PC·링크 조작 69개 통과. 폰 단위 테스트는 합친 뒤 돌리는 중.
+- **테스트**: 코어 `there.rs`(16), `link.rs`의 둘, 링크의 `a_button_for_the_spotify_player_says_so`(`core/siren-link/tests/golden.rs`. `golden/link/hub.json`에는 넣지 않음: 폰에서는 옛 Kotlin 허브도 그 물음에 답해야 하는데 그것은 새 단추를 모름). PC `SoloistControlsTest`, `SoloistOthersTest`, `LosslessControlsTest`(가짜 Soloist와, 링크로 이어진 두 앱: 서버를 묻지 않고 눌리는지, 링크가 끊기면 서버로 가는지).
+- **확인한 것**: 코어 fmt·clippy·test 통과. PC 전체(Linux)는 `b9ab2c7e`를 합치기 전 것으로 모두 통과(클라우드가 멈춰 두 번에 나눠 돌림), 합친 뒤에는 Soloist·한 PC·링크 조작 69개 통과. 폰 단위 테스트(합친 것) 2,687개 중 실패는 `golden/` 비교 셋뿐이었고 모두 이 변경 때문: `link/hub`는 위처럼 코어의 테스트로 옮겼고, `play/spotify`와 `play/router`는 답을 새로 적었음(`894602cc`). 그 뒤 `GoldenTest` 통과. 폰의 화면 동작 테스트(`behaviourDebugUnitTest`)와 메서드 크기는 돌리지 않음.
+- **새로 적은 답** (`golden/play`): 230개 사례 중 44개. 달라지기 시작하는 58곳 가운데 57곳이 다른 기기로 보낸 ⏯나 이동 뒤 4초 안(옛 답을 버림, 다시 물음, 이동 뒤의 새 확인)이고, 남은 하나는 그 새 확인이 일감 목록에 하나 더 있어서임. 이 기기 스스로 재생하는 것에서 달라진 곳은 없음.
 
 [실기기] **PC와 태블릿·폰이 모두 새 빌드여야 함**
 - [ ] PC에서 무손실로 재생 중 태블릿이나 폰에서 ⏯: PC 소리가 곧 멈추고 화면도 멈춘 채로 있는지
