@@ -356,7 +356,7 @@ pub(super) fn copy(
         match read(at, &mut b[..most]) {
             Err(e) => {
                 tries += 1;
-                if tries >= TRIES || e.kind == Kind::NoFolder {
+                if tries >= TRIES || matches!(e.kind, Kind::NoFolder | Kind::SignIn) {
                     return Copied::Lost(e.kind);
                 }
                 pause(BACKOFF_MS * u64::from(tries));
