@@ -100,6 +100,12 @@ pub fn canvas_allowed(url: String) -> bool {
     clips::canvas_allowed(&url)
 }
 
+/// An address the preview feed may take a song's 30 seconds from.
+#[uniffi::export]
+pub fn preview_allowed(url: String) -> bool {
+    clips::preview_allowed(&url)
+}
+
 /// The Canvas record, one JSON file.
 #[derive(uniffi::Object)]
 pub struct CanvasFile(Mutex<CanvasRecord>);
