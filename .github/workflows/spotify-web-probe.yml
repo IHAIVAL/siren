@@ -4,6 +4,10 @@ name: spotify-web-probe
 on:
   # Run by hand (Actions > Run workflow). Its push trigger named an old work branch (removed in the 12-21 cleanup).
   workflow_dispatch:
+    inputs:
+      script:
+        description: 'probe (the web player) or preview (the 30-second clips of the preview feed)'
+        default: probe
 permissions:
   contents: write
 jobs:
@@ -18,7 +22,9 @@ jobs:
           npx playwright install --with-deps chromium > /dev/null
           SHA=$(git rev-parse --short HEAD)
           export OUT_DIR=/tmp/sw-out/$SHA
-          node probe.mjs || true
+          case "$SCRIPT" in preview) node preview.mjs || true ;; *) node probe.mjs || true ;; esac
+        env:
+          SCRIPT: ${{ inputs.script }}
       - if: always()
         run: |
           SHA=$(git rev-parse --short HEAD)

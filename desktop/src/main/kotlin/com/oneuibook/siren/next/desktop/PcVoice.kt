@@ -4,18 +4,21 @@ import android.media.MediaDataSource
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.core.ffi.FadeCurve
 import com.oneuibook.siren.next.core.ffi.ServerStream
 import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundReadException
 import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.SoundVoice
+import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.local.Voice
 
 /** Opens the songs of the phone's LocalPlayback in the core, to sound on this PC's output ([out]). On the window's thread. */
 class PcVoices(private val out: SongOut) : AutoCloseable {
-    /** How loud all of them are, 0–1, over their own levels; [Voice.setVolume] called again takes a new one. */
+    /** How loud all of them are, 0–1, over their own levels. */
     var level = 1f
+        set(v) { field = v; live.forEach { it.level() } }
     private val live = HashSet<PcVoice>()
 
     /** The output could not be opened ([SongOut.broken]): the songs stand where they are. */
@@ -46,6 +49,9 @@ class PcVoices(private val out: SongOut) : AutoCloseable {
 
     /** A music server's song, which the core reads by itself. */
     fun server(song: ServerStream): Voice = keep(PcVoice({ at, told -> out.engine.openServer(song, at.toULong(), told) }, close = song::shut))
+
+    /** Spotify's public 30 seconds of a song at [url], for the preview feed: held in memory, never in a file (CLAUDE.md). */
+    fun preview(url: String): Voice = keep(PcVoice({ _, told -> out.engine.openPreview(CoreNet.sources, url.wire(), told) }))
 
     /** What [source] gives, on the core's threads, which may wait for it; null: nothing. It is held in memory only. [way]: how it comes. */
     fun stream(way: (Way) -> Unit = {}, source: () -> MediaDataSource?): Voice {
@@ -94,6 +100,7 @@ class PcVoices(private val out: SongOut) : AutoCloseable {
         }
 
         private fun level(v: SoundVoice) = v.gain(left * level, right * level)
+        fun level() { voice?.let(::level) }
 
         override fun start() {
             val v = voice ?: return
@@ -121,7 +128,7 @@ class PcVoices(private val out: SongOut) : AutoCloseable {
         override fun setVolume(left: Float, right: Float) {
             this.left = left
             this.right = right
-            voice?.let(::level)
+            level()
         }
 
         override fun fade(curve: FadeCurve, from: Float?, to: Float, ms: Int) {

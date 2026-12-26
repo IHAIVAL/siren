@@ -29,6 +29,7 @@ import com.oneuibook.siren.next.desktop.app.LabelTry
 import com.oneuibook.siren.next.desktop.app.Loudness
 import com.oneuibook.siren.next.desktop.app.Opened
 import com.oneuibook.siren.next.desktop.app.OwnFiles
+import com.oneuibook.siren.next.desktop.app.PcPreviews
 import com.oneuibook.siren.next.desktop.app.PcSpotifyAccount
 import com.oneuibook.siren.next.desktop.app.PcYtmAccount
 import com.oneuibook.siren.next.desktop.app.hearsSpotify
@@ -80,6 +81,7 @@ import com.oneuibook.siren.next.playback.SleepTimer
 import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.playlist.SharedLikes
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
+import com.oneuibook.siren.next.preview.PreviewFeed
 import com.oneuibook.siren.next.settings.AccentFit
 import com.oneuibook.siren.next.settings.CanvasLook
 import com.oneuibook.siren.next.settings.Fonts
@@ -150,6 +152,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     var place: String? = settings["output"]?.ifEmpty { null }
         private set
     val voices = PcVoices(out)
+    internal val previews = PcPreviews(this)
     val folders: PcLibrary
     private val shared: SharedLikes
     val api: SpotifyApi
@@ -258,6 +261,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         connect.onProblem = { p -> main.post { play.problem(p) } }
         local = makeLocal()
         play = PlayRouter(local, connect, hostOfPlays())
+        browse.preview = PreviewFeed.of(this, previews)
         loud.tell()
         browse.links = sameSong.links
         browse.elsewhere = sameSong

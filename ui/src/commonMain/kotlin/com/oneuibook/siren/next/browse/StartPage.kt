@@ -27,6 +27,7 @@ enum class StartPage(val key: String) {
             } ?: Tab.HOME
         }
 
-        internal fun seen(p: SharedPreferences, t: Tab) { if (t != Tab.SEARCH) p.edit().putString(SEEN, t.name).apply() }
+        /** (not the preview feed either: Siren would sound by itself as it opens) */
+        internal fun seen(p: SharedPreferences, t: Tab) { if (t != Tab.SEARCH && t != Tab.PREVIEW) p.edit().putString(SEEN, t.name).apply() }
     }
 }

@@ -238,6 +238,8 @@ class FontsTest {
         StartPage.set(prefs, StartPage.LAST); assertEquals("none yet", Tab.HOME, StartPage.tab(prefs, bar))
         StartPage.seen(prefs, Tab.EXPLORE); StartPage.seen(prefs, Tab.SEARCH)
         assertEquals("search is none", Tab.EXPLORE, StartPage.tab(prefs, bar))
+        StartPage.seen(prefs, Tab.PREVIEW)
+        assertEquals("the preview feed would sound as Siren opens", Tab.EXPLORE, StartPage.tab(prefs, bar + NavTabs.PREVIEW))
         assertEquals("no longer on the bar", Tab.HOME, StartPage.tab(prefs, bar.take(3)))
     }
 

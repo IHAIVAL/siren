@@ -1,5 +1,5 @@
 //! The moving covers' files: Spotify's Canvas clips and Apple's album covers, each from its own hosts only, without
-//! following a redirect; and which songs have a Canvas ([CanvasRecord]).
+//! following a redirect; which songs have a Canvas ([CanvasRecord]); and the preview feed's 30 seconds ([preview]).
 
 use crate::apple::video_allowed;
 use siren_net::{Http, NetError, Request};
@@ -12,6 +12,10 @@ use std::path::{Path, PathBuf};
 
 /// The Canvas clips' only host.
 const CANVAS: &[&str] = &["canvaz.scdn.co"];
+/// The only host of the 30 seconds Spotify's embed page plays to everyone.
+const PREVIEW: &[&str] = &["p.scdn.co"];
+/// Half a minute at the best rate Spotify has for them, and room.
+const PREVIEW_MOST: usize = 2 * 1024 * 1024;
 /// How long "this song has none" holds.
 const NONE_MS: i64 = 7 * 24 * 3600 * 1000;
 
@@ -49,6 +53,38 @@ pub fn fetch(net: &dyn Http, url: &str, to: &Path, most: usize) -> Fetched {
         Ok(a) if a.code == 200 && !a.body.is_empty() && fs::write(to, &a.body).is_ok() => Fetched::Ok,
         Err(NetError::TooLong) => Fetched::TooBig,
         _ => Fetched::Failed,
+    }
+}
+
+/// An address the preview feed may take its 30 seconds from: that one folder of that one host, and nothing else.
+pub fn preview_allowed(url: &str) -> bool {
+    Uri::parse(url).is_some_and(|u| {
+        let one = |p: &str| {
+            p.strip_prefix("/mp3-preview/")
+                .is_some_and(|f| !f.is_empty() && f.bytes().all(|b| b.is_ascii_alphanumeric()))
+        };
+        u.scheme.is_some_and(|s| s.eq_ignore_ascii_case("https"))
+            && u.host_lowercase().is_some_and(|h| PREVIEW.contains(&&*h))
+            && (u.port == -1 || u.port == 443)
+            && u.user_info.is_none()
+            && u.raw_path.is_some_and(one)
+    })
+}
+
+/// The 30 seconds at [url], held in memory and written nowhere. The request says nothing of who asks: no header is put
+/// to it (no account, token or cookie), and an address that leads elsewhere is not followed.
+pub fn preview(net: &dyn Http, url: &str) -> Result<Vec<u8>, String> {
+    if !preview_allowed(url) {
+        return Err("not a preview's address".into());
+    }
+    let r = Request {
+        most: PREVIEW_MOST,
+        ..Request::api("GET", url).only(PREVIEW)
+    };
+    match net.send(&r) {
+        Ok(a) if a.code == 200 && !a.body.is_empty() => Ok(a.body),
+        Ok(a) => Err(format!("the preview answered {}", a.code)),
+        Err(e) => Err(format!("the preview: {e:?}")),
     }
 }
 
@@ -214,5 +250,54 @@ mod tests {
         ] {
             assert_eq!(get(no, 100), Fetched::Failed, "{no}");
         }
+    }
+
+    /// A preview's request, as it left.
+    struct Seen(std::sync::Mutex<Vec<String>>, u16);
+    impl Http for Seen {
+        fn send(&self, r: &Request<'_>) -> Result<Answer, NetError> {
+            let said = format!(
+                "{} {:?} {:?} {} {}",
+                r.method,
+                r.headers,
+                r.hosts,
+                r.follow,
+                r.body.is_some()
+            );
+            self.0.lock().unwrap().push(said);
+            Ok(Answer {
+                code: self.1,
+                headers: Vec::new(),
+                body: b"mp3".to_vec(),
+            })
+        }
+    }
+
+    #[test]
+    fn a_preview_is_asked_of_its_one_folder_and_says_nothing_of_who_asks() {
+        let net = Seen(Default::default(), 200);
+        let good = "https://p.scdn.co/mp3-preview/0a1b2c3d4e5f";
+        assert_eq!(preview(&net, good).unwrap(), b"mp3");
+        assert_eq!(
+            preview(&net, "https://p.scdn.co/mp3-preview/0a1b?cid=1").unwrap(),
+            b"mp3"
+        );
+        assert_eq!(net.0.lock().unwrap()[0], "GET [] Some([\"p.scdn.co\"]) false false");
+        let asked = net.0.lock().unwrap().len();
+        for no in [
+            "http://p.scdn.co/mp3-preview/0a1b",
+            "https://p.scdn.co:444/mp3-preview/0a1b",
+            "https://me@p.scdn.co/mp3-preview/0a1b",
+            "https://p.scdn.co/audio/0a1b",
+            "https://p.scdn.co/mp3-preview/",
+            "https://p.scdn.co/mp3-preview/../audio/0a1b",
+            "https://p.scdn.co/mp3-preview/%2e%2e",
+            "https://audio-ak.spotifycdn.com/mp3-preview/0a1b",
+            "https://p.scdn.co.evil.com/mp3-preview/0a1b",
+        ] {
+            assert!(preview(&net, no).is_err(), "{no}");
+        }
+        assert_eq!(net.0.lock().unwrap().len(), asked);
+        assert!(preview(&Seen(Default::default(), 404), good).is_err());
     }
 }

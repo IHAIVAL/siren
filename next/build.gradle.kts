@@ -246,6 +246,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/LettersPlaceTest (the whole app gone round in one font and size after another).
 val lettersPlace = "*.LettersPlaceTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(lettersPlace) } }
+// And preview/PreviewPage*Test (the preview feed swiped through in the whole app).
+val previewPage = "*.PreviewPage*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(previewPage) } }
 // And browse/GiveSheetTest (an album's page and the sheet over it): after other tests in one JVM what it writes is not drawn.
 val giveSheet = "*.GiveSheetTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(giveSheet) } }
@@ -276,6 +279,7 @@ afterEvaluate {
         filter { includeTestsMatching(lyricsWay) }
         filter { includeTestsMatching(homeBoard) }
         filter { includeTestsMatching(lettersPlace) }
+        filter { includeTestsMatching(previewPage) }
         filter { includeTestsMatching(giveSheet) }
         setForkEvery(1)
         testLogging { events("failed") }

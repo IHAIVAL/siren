@@ -90,10 +90,12 @@ sealed interface Route {
     data class Shared(val id: String?) : Route
     /** Home's 최근 재생 in full (2.11.1, user 12-15 "최근재생 8개도 꽤 적은거 같은데 모두 보기 창 넣어서"). */
     data object Recent : Route
+    /** 미리듣기, the songs swiped through (docs/PREVIEW_FEED_PLAN.md). */
+    data object Preview : Route
 }
 
 /** A page tab: the fixed ones and the places the bottom bar can hold ([NavTabs]). */
-enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH, SONGS, PLAYLISTS, ALBUMS, ARTISTS, SHARED, RECAP, SETTINGS }
+enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH, SONGS, PLAYLISTS, ALBUMS, ARTISTS, SHARED, RECAP, SETTINGS, PREVIEW }
 
 /**
  * The browse side's state (one per app): its Spotify reads, the liked songs, the profile, the chosen source, and each
@@ -120,6 +122,8 @@ class BrowseModel(
     var links: com.oneuibook.siren.next.core.ffi.SongLinkFile? = null
     /** The same song from another source, for a song's menu (the app sets it; null: no such row). */
     var elsewhere: Elsewhere? = null
+    /** The preview feed (docs/PREVIEW_FEED_PLAN.md); the app sets it (null: it has none, and nothing leads to it). */
+    var preview: com.oneuibook.siren.next.preview.PreviewFeed? by mutableStateOf(null)
     /** Settings > Lyrics, read by the player's lyrics code too. */
     val lyrics = com.oneuibook.siren.next.settings.LyricsPrefs(prefs) { java.util.Locale.getDefault().language == "ko" }
     /** The playing cover's colour for the "album" accent (0: none yet); the shell sets it. */
@@ -167,6 +171,7 @@ class BrowseModel(
 
     /** The app came on the screen or left it: the genre tiles' covers are seen to while it is there, not beside a search. */
     fun onScreen(on: Boolean) {
+        preview?.onScreen(on)
         covers?.cancel()
         covers = if (on && loggedIn()) ui.launch(Dispatchers.IO) { genreCovers.fill { tab != Tab.SEARCH && loggedIn() } } else null
     }
@@ -351,6 +356,8 @@ class BrowseModel(
     }
 
     var tab by mutableStateOf(StartPage.tab(prefs, nav.places.value))
+    /** The preview feed is the page shown ([com.oneuibook.siren.next.preview.PreviewPage]): the bottom bar is folded there. */
+    val previewing: Boolean get() = stack().let { if (it.isEmpty()) tab == Tab.PREVIEW else it.last() == Route.Preview }
     /** Bumped by pull to refresh: the pages load again from Spotify. */
     var refresh by mutableStateOf(0)
 

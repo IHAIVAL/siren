@@ -54,6 +54,22 @@ impl Source for FileSource {
     }
 }
 
+/// Bytes held in memory: a clip that is never written down.
+pub struct Held(pub Vec<u8>);
+
+impl Source for Held {
+    fn read_at(&self, pos: u64, buf: &mut [u8]) -> io::Result<usize> {
+        let from = usize::try_from(pos).unwrap_or(usize::MAX).min(self.0.len());
+        let n = buf.len().min(self.0.len() - from);
+        buf[..n].copy_from_slice(&self.0[from..from + n]);
+        Ok(n)
+    }
+
+    fn len(&self) -> u64 {
+        self.0.len() as u64
+    }
+}
+
 /// `init` followed by the source from `from` on: a fragmented MP4 opened at one of its fragments.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Splice {

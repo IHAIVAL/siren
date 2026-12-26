@@ -179,6 +179,7 @@ internal fun BrowseHost(
                         Tab.SHARED -> SharedListPage(m, a, padding, root = true)
                         Tab.RECAP -> RecapPage(m, a, Route.Recap(m.source != com.oneuibook.siren.next.state.Source.SPOTIFY), padding, root = true)
                         Tab.SETTINGS -> com.oneuibook.siren.next.settings.SettingsPage(m, a, "main", padding, root = true)
+                        Tab.PREVIEW -> com.oneuibook.siren.next.preview.PreviewPage(m, a, padding, root = true)
                     } else Page(m, a, route, padding)
                 } }
                 FrameStats.end(if (route == null) "root.compose" else "page.compose", t0)
@@ -221,5 +222,6 @@ internal fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingVa
         is Route.Settings -> key(if (r.page == "link") 0 else m.looked) { com.oneuibook.siren.next.settings.SettingsPage(m, a, r.page, padding) }
         is Route.Shared -> if (r.id == null) SharedListPage(m, a, padding) else SharedDetailPage(m, a, r.id, padding)
         is Route.Recent -> RecentAllPage(m, padding)
+        is Route.Preview -> com.oneuibook.siren.next.preview.PreviewPage(m, a, padding)
     }
 }

@@ -579,6 +579,7 @@ class SirenApp : Application() {
             runCatching { canvas.forgetNone() }
             prefs.edit().putInt("browse_reset", 15).apply()
         }
+        if (!ci) browse.preview = com.oneuibook.siren.next.preview.PhonePreviews.feed(this, io, ::ownSwitch)
         wireShared(prefs, ci)
         // the source's own Korean lines are looked for in a Korean app only (old rule), and only when Settings > Lyrics
         // wants them; providers in the user's order, switched-off ones skipped

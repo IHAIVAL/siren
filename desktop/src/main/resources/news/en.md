@@ -1,5 +1,6 @@
 ## 0.14.0
 
+- **Previews**: open Previews in the left menu and go from song to song with the mouse wheel or ↑ ↓, thirty seconds of each. Enter plays the whole song. When you leave, the song you were hearing goes on from where it stopped.
 - **Share with sound**: for songs in this PC's music folders and on your music servers, turn on "Add the sound" when you share, and the video has the song's sound. "Send the audio file too" copies the song file along with it. Not for Spotify and YouTube Music songs.
 - **Moving lyric videos**: share lyrics as a video and they fill in over the song's Canvas or moving cover. For every song.
 - **Background**: choose what lies behind the window: the cover picture, the cover's colour or nothing, and how strong it is. In Settings > Theme and colours.

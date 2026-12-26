@@ -95,6 +95,9 @@ val LocalItemMenu = staticCompositionLocalOf<((BrowseItem) -> Unit)?> { null }
 class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, private val me: () -> String?) {
     /** The song whose menu is open. */
     var item by mutableStateOf<BrowseItem?>(null)
+    /** What the page it was opened on adds under it ([open]). */
+    var more: List<MenuEntry> = emptyList()
+        private set
     /** The song being added to a playlist (the playlist picker is open). */
     var picking by mutableStateOf<BrowseItem?>(null)
     /**
@@ -140,8 +143,8 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     fun say(@StringRes text: Int, arg: String = "") { noticeText = null; notice = text; noticeArg = arg; noticeKey++ }
     fun say(text: String) { noticeText = text; notice = R.string.action_failed; noticeArg = ""; noticeKey++ }
 
-    fun open(it: BrowseItem) { item = it }
-    fun close() { item = null }
+    fun open(it: BrowseItem, more: List<MenuEntry> = emptyList()) { this.more = more; item = it }
+    fun close() { item = null; more = emptyList() }
 
     fun addToQueue(it: BrowseItem) = io.execute {
         runCatching { spotify.change("POST", "/me/player/queue?uri=" + SpotifyBrowse.enc(it.uri)) }
@@ -475,7 +478,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
         val others = remember(it) { m.elsewhere?.sources(it).orEmpty() }
         val elsewhere = stringResource(R.string.play_elsewhere)
         MenuSheet(key = it.uri, title = it.title, subtitle = it.subtitle, art = it.image,
-            rows = if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) { menu.close() }
+            rows = (if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) + menu.more) { menu.close() }
     }
     menu.elsewhere?.let { x -> m.elsewhere?.let { ElsewhereSheet(m, a, x, it) } }
     menu.picking?.let { song -> PlaylistPicker(m, song) }

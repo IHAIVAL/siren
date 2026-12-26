@@ -1,6 +1,7 @@
 //! What plays, what comes next, and what every button means (docs/RUST_PC_PLAN.md, RC4). The device it runs on does as it is
 //! asked through a [`Shell`] and tells what happened; the state every screen draws from is the [`Store`]'s.
 
+mod aside;
 mod book;
 pub mod device_names;
 pub mod host;
@@ -90,6 +91,8 @@ pub struct Brain {
     pub(crate) mixed: Mixed,
     pub(crate) questions: HashMap<u64, Question>,
     pub(crate) sleep: Sleep,
+    /// The song that stopped for the preview feed.
+    pub(crate) aside: Option<String>,
     seen: Arc<Seen>,
     due: HashMap<u64, Due>,
     pub(crate) last_token: u64,
@@ -170,6 +173,7 @@ impl Player {
             mixed: Mixed::default(),
             questions: HashMap::new(),
             sleep: Sleep::default(),
+            aside: None,
             seen: seen.clone(),
             due: HashMap::new(),
             last_token: 0,

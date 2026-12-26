@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The preview feed (docs/PREVIEW_FEED_PLAN.md) -->
+<resources>
+    <string name="preview_title">試し聴き</string>
+    <string name="preview_line">好みに合う曲を30秒ずつ</string>
+    <string name="preview_mine">しばらく聴いていない自分の曲</string>
+    <string name="preview_empty">今は試し聴きできる曲がありません。</string>
+    <string name="preview_silent">今はこの曲たちを試し聴きできません。</string>
+    <string name="preview_hide">この曲を今後表示しない</string>
+    <string name="preview_goes_on">30秒たったら次の曲へ</string>
+    <string name="preview_stays">30秒たったら止める</string>
+    <string name="preview_keys">↑ ↓ 次の曲   ·   Space 一時停止   ·   Enter 再生</string>
+</resources>
