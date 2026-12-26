@@ -2,6 +2,17 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 폰의 Soloist 계획: SP3이 코딩된 뒤 SP4 지시서를 고침 (2026-12-27 새벽, 브랜치 `claude/project-thread-ctl9ej`)
+
+SP3(같이 쓰는 규칙)이 `claude/project-thread-byppya` `83400153a`에 코딩됐고, 그 스레드가 알려 준 것을 `docs/SOLOIST_PHONE_SIREN_PLAN.md`에 넣음. 코드는 쓰지 않음.
+
+- **§8.4(SP4)를 새로 씀**: SP3의 이름(`SoloistHost`, `Player`, `InAppWeb`, `OneSpotifyDevice`)으로 맞추고 셋을 더함.
+  - "켜져 있지만 쉼"(10분 뒤, 휴면 직전): PC의 규칙에 없던 상태. 규칙에 입력 하나를 더하고(PC는 기본값으로 그대로), 쉴 때 웹 플레이어가 다시 붙지 않게 함. 안드로이드가 앱을 얼리면 타이머도 Soloist도 멈추므로 깰 때 시계로 다시 봄.
+  - Spotify 앱의 음량 막대: 수는 `SoloistNow`의 것 하나(LC1의 `volume`), 크기는 (수 / 100)², 같은 앱 실행 안에서 다시 켤 때는 마지막 수를 `-i`로(갑자기 커지지 않게).
+  - 연결: 처음은 평소처럼 켠 플레이어 + 알림(`Player.account(false)`가 알릴 때). **계정을 바꿀 때만 `--pair`**(문서에 있는 유일한 길. 폴더 속을 골라 지우지 않음). 폰에서 `--pair`는 처음이라 실기기 확인 11번에 넣음.
+- **문서와 코드가 달랐던 것(코드를 따름)**: §3.3에 "켜는 중이면 웹 플레이어가 바로 받음", "죽으면 그 사이 웹 플레이어로 이어짐"이라고 적었는데, PC의 코드는 오는 중인 Soloist를 20초까지 기다림. 표를 고치고 고친 까닭을 그 아래에 적음.
+- 그 밖: §2.2의 연결 줄, §3.4, §4.4, §8.3(코딩됨), §8.5(문자열 초안이 이미 있음), §9의 5번과 11번, §10의 모르는 것 둘.
+
 ## 폰의 Siren에 Soloist 넣기: 계획과 단계별 지시서 (2026-12-26 밤, 브랜치 `claude/project-thread-ctl9ej`)
 
 문서만(`docs/SOLOIST_PHONE_SIREN_PLAN.md`, 그리고 `docs/SOLOIST_PHONE_PLAN.md`를 시험 앱 브랜치 `t4bddi` @ `0572e41`에서 이어 받아 고침). 이 브랜치는 `main` 위의 문서뿐이라 코드 브랜치에 합치지 않고 두 파일만 가져감. 코드의 기준은 `claude/project-thread-4ap90z`.
