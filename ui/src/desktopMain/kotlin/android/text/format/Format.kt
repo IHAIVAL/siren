@@ -23,6 +23,8 @@ object DateFormat {
 object DateUtils {
     const val MINUTE_IN_MILLIS = 60_000L
 
+    fun getRelativeTimeSpanString(time: Long): CharSequence = getRelativeTimeSpanString(time, System.currentTimeMillis(), MINUTE_IN_MILLIS)
+
     /** "5분 전" within the week, as Android has it; the date after that. */
     fun getRelativeTimeSpanString(time: Long, now: Long, @Suppress("UNUSED_PARAMETER") least: Long): CharSequence {
         val m = (now - time).coerceAtLeast(0L) / MINUTE_IN_MILLIS

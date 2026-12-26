@@ -1,13 +1,9 @@
 package com.oneuibook.siren.next.pregen
 
-import android.app.job.JobInfo
-import android.app.job.JobParameters
-import android.app.job.JobService
-import android.content.ComponentName
 import android.content.Context
 import android.net.ConnectivityManager
-import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.keep.swapIn
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsText
@@ -28,8 +24,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * (sources, translation, pronunciation; its lyric video asked for as then) and its mirror sheet is made, into the places
  * the player reads, so a liked song shows them at once.
  *
- * Runs as a [JobScheduler] job (no library) on an unmetered network, with the battery not low, the device idle (2.0.0
- * item 9, F1) and, unless turned off, while charging; such a run stops once Siren is on screen or plays. Or at once from
+ * Runs by itself when the device rests ([PregenDevice]: the phone's job, the PC's own watch) and, unless turned off, while
+ * charging; such a run stops once Siren is on screen or plays (2.0.0 item 9, F1). Or at once from
  * Settings ("지금 실행"). [WORKERS] songs at a time, in the order they were liked (newest
  * first), remembering what is done in `files/pregen/state.json`, so a stopped run carries on where it was.
  *
@@ -106,6 +102,10 @@ object Pregen {
      * asked, megabytes made (mirrors + clips), how long, why it stopped.
      */
     @Volatile var lastRunLine: String? = null
+        private set
+
+    /** Canvas clips asked in the last run. */
+    @Volatile var clipsAsked = 0
         private set
 
     /** One line for the self test: running now or not, the last run. */
@@ -203,7 +203,7 @@ object Pregen {
             dir.mkdirs()
             val f = File(dir, "state.json")
             val tmp = File(f.path + ".tmp")
-            tmp.writeText(o.toString()); tmp.renameTo(f)
+            tmp.writeText(o.toString()); tmp.swapIn(f)
         }
     }
 
@@ -245,6 +245,8 @@ object Pregen {
          * without a data plan, O5); [canvasKnown] needs nothing asked, [canvas] fetches one, [canvasFull] the 1 GB is used.
          */
         fun canvasOn(): Boolean = false
+        /** At most this many clips are asked in this run. */
+        val clips: Int get() = CANVAS_PER_RUN
         fun canvasKnown(id: String): Boolean = true
         fun canvas(id: String): Boolean = false
         fun canvasFull(): Boolean = true
@@ -406,9 +408,9 @@ object Pregen {
                             if (ok) { if (s.mirror && s.art != url) env.dropMirror(s.art); s.mirror = true; s.art = url; d++ }
                         }
                         // the Canvas clip (O2): newest liked first, half a second between songs that were asked, none at the cap,
-                        // at most CANVAS_PER_RUN a run (F2)
+                        // at most [Env.clips] a run (F2)
                         if (canvasOn && !cancel && t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY && !env.canvasKnown(t.id.local) && !env.canvasFull() &&
-                            canvasAsked.incrementAndGet() <= CANVAS_PER_RUN) {
+                            canvasAsked.incrementAndGet() <= env.clips) {
                             runCatching { env.canvas(t.id.local) }
                             env.sleep(CANVAS_GAP_MS)
                         }
@@ -444,8 +446,9 @@ object Pregen {
             }
         } finally { env.finished(if (position > 0) intArrayOf(ready, total, missingSync, missingTrans) else null) }
         if (cancel) complete = false
+        clipsAsked = minOf(canvasAsked.get(), env.clips)
         lastRunLine = (if (byHand) "by hand" else "background") + ": ${picked.size} of ${songs.size} liked songs taken" +
-            (if (byHand) "" else " ($taken needing work, cap $RUN_SONGS)") + ", ${minOf(canvasAsked.get(), CANVAS_PER_RUN)} clips asked, " +
+            (if (byHand) "" else " ($taken needing work, cap $RUN_SONGS)") + ", $clipsAsked clips asked, " +
             ((env.mirrorBytes() + env.canvasBytes() - bytes0).coerceAtLeast(0L) / 1024 / 1024) + " MB made, " +
             ((env.now() - started) / 1000) + " s, " + (if (complete) "done" else "stopped: " + (stopped ?: if (cancel) "cancelled" else "?"))
         return complete
@@ -455,45 +458,18 @@ object Pregen {
 
     fun dir(c: Context) = File(c.filesDir, "pregen")
 
-    /** Settings: the toggles changed (or the app started): the background job is set up, or taken away. */
-    fun schedule(c: Context) {
-        val ctx = c.applicationContext
-        // (none with the test app's sleep mode on: nothing is planned there, rest/Dormant)
-        val js = com.oneuibook.siren.next.rest.Dormant.jobs(ctx) ?: return
-        if (!enabled(ctx)) { js.cancel(JOB_PERIODIC); js.cancel(JOB_SOON); stop(); return }
-        val charging = chargingOnly(ctx)
-        val have = runCatching { js.getPendingJob(JOB_PERIODIC) }.getOrNull()
-        // (scheduled again only when it changed: scheduling resets the period; 2.0.0 F1: jobs set up before without the
-        // device-idle condition are set up again with it)
-        if (have == null || have.isRequireCharging != charging || !have.isRequireDeviceIdle) {
-            js.schedule(builder(ctx, JOB_PERIODIC, charging).setPeriodic(6 * 3600_000L, 3600_000L).build())
-            // the first run as soon as the conditions are met
-            js.schedule(builder(ctx, JOB_SOON, charging).build())
-        }
-    }
+    /** Settings: the toggles changed (or the app started): the background runs are planned, or taken away. */
+    fun schedule(c: Context) = PregenDevice.schedule(c.applicationContext)
 
-    /** Settings: "충전 중일 때만" changed: the job is taken away and set up again with it. */
-    fun reschedule(c: Context) {
-        com.oneuibook.siren.next.rest.Dormant.jobs(c)?.cancel(JOB_PERIODIC)
-        schedule(c)
-    }
-
-    /**
-     * The job's conditions: a network without a data plan, battery not low, charging unless turned off, and (2.0.0 item 9,
-     * F1: it ran right after the first connect while the app was in use) the device idle, i.e. not in use for a while.
-     */
-    internal fun builder(ctx: Context, id: Int, charging: Boolean): JobInfo.Builder =
-        JobInfo.Builder(id, ComponentName(ctx, PregenJob::class.java))
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
-            .setRequiresBatteryNotLow(true)
-            .setRequiresCharging(charging)
-            .setRequiresDeviceIdle(true)
+    /** Settings: "충전 중일 때만" changed: planned anew with it. */
+    fun reschedule(c: Context) = PregenDevice.reschedule(c.applicationContext)
 
     /**
      * Starts a run on its own thread unless one is going; [done] gets whether it got through every song. [byHand]: asked
-     * in Settings, so it also runs on mobile data. False when a run was going already.
+     * in Settings, so it also runs on mobile data. [clips]: at most this many Canvas clips are asked. False when a run was
+     * going already.
      */
-    fun start(c: Context, byHand: Boolean, done: ((Boolean) -> Unit)?): Boolean {
+    fun start(c: Context, byHand: Boolean, done: ((Boolean) -> Unit)?, clips: Int = CANVAS_PER_RUN): Boolean {
         val ctx = c.applicationContext
         val app = ctx as? SirenApp ?: return false
         synchronized(this) {
@@ -504,13 +480,13 @@ object Pregen {
         Thread({
             var complete = false
             try {
-                complete = run(AppEnv(app), byHand)
+                complete = run(AppEnv(app, clips), byHand)
                 // (ARTIST_PAGE_PLAN K6) then my artists' pages, in the same job
                 if (!cancel && stopped != STOP_LOGIN && stopped != STOP_NETWORK && stopped != STOP_BUSY && com.oneuibook.siren.next.keep.ArtistAhead.enabled(app))
-                    com.oneuibook.siren.next.keep.ArtistAhead.run(com.oneuibook.siren.next.keep.ArtistKeep.of(app), app.browse.spotify, java.io.File(dir(app), LIST_FILE),
-                        com.oneuibook.siren.next.settings.Looks.appleArtist, { cancel || (!byHand && busy(app)) },
+                    com.oneuibook.siren.next.keep.ArtistAhead.run(com.oneuibook.siren.next.keep.ArtistKeep.of(app), app.browse.spotify, PregenDevice.likedFile(app),
+                        com.oneuibook.siren.next.settings.Looks.appleArtist, { cancel || (!byHand && PregenDevice.busy(app)) },
                         // (speed plan S2-3: an artist every three seconds while the app is on screen)
-                        { ms -> Thread.sleep(if (app.onScreen) ms * 3 else ms) })
+                        { ms -> Thread.sleep(if (PregenDevice.onScreen(app)) ms * 3 else ms) })
             } catch (_: Throwable) { complete = false }
             finally {
                 // (a clear asked while this run was going: done now, after its last write of the state)
@@ -525,9 +501,6 @@ object Pregen {
 
     /** Stops a run after the songs it is on. */
     fun stop() { cancel = true }
-
-    /** Siren on screen or playing (F1). */
-    private fun busy(app: SirenApp): Boolean = app.onScreen || runCatching { app.store.value.playback.playing }.getOrDefault(false)
 
     /** Bytes of the mirrors made ahead. */
     fun mirrorBytes(c: Context): Long = (c.applicationContext as? SirenApp)?.art?.aheadBytes() ?: 0L
@@ -552,8 +525,8 @@ object Pregen {
         withMirrors = 0
     }
 
-    private class AppEnv(private val app: SirenApp) : Env {
-        private val bar = Bar(app)
+    private class AppEnv(private val app: SirenApp, override val clips: Int) : Env {
+        private val bar = PregenDevice.Bar(app)
         private val korean = java.util.Locale.getDefault().language == "ko"
         override val dir: File = dir(app)
         override fun loggedIn() = app.auth.loggedIn
@@ -564,12 +537,12 @@ object Pregen {
         // (API_MIN_PLAN C12 + 2.0.0 item 9 F3: the one reader the ✓ use too; the web player first, the developer API paced)
         override fun likedList() = app.browse.liked.list
         override fun waitMs() = app.browse.spotify.browseWaitMs()
-        override fun onScreen() = app.onScreen
-        override fun busy() = busy(app)
+        override fun onScreen() = PregenDevice.onScreen(app)
+        override fun busy() = PregenDevice.busy(app)
         override fun lyrics(t: Track) = app.lyrics.ahead(t)
         override fun kept(id: String) = app.lyrics.kept(TrackId(id))
         override fun wantKo() = korean && app.browse.lyrics.koTrans()
-        override fun videoOn() = VideoOcr.enabled(app)
+        override fun videoOn() = VideoOcr.HERE && VideoOcr.enabled(app)
         override fun videoPending(id: String) = VideoOcr.pending(id)
         override fun videoSettled(id: String) = VideoOcr.settled(app, id)
         override fun videoRequest(t: Track) = VideoOcr.request(app, t)
@@ -580,7 +553,7 @@ object Pregen {
         override fun canvasOn(): Boolean {
             // (the setting as saved: a run in the background may come before any screen has read it)
             val mode = com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs(app).getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null))
-            if (mode == com.oneuibook.siren.next.art.CanvasStore.Mode.OFF) return false
+            if (mode == com.oneuibook.siren.next.art.CanvasStore.Mode.OFF || !PregenDevice.canvas(app)) return false
             val cm = app.getSystemService(ConnectivityManager::class.java) ?: return false
             return cm.activeNetwork != null && !cm.isActiveNetworkMetered
         }
@@ -593,77 +566,4 @@ object Pregen {
         override fun finished(sum: IntArray?) = bar.done(sum)
     }
 
-    /**
-     * A quiet notification with the run's progress while it goes (user 2026-12-02): songs gone through of the liked
-     * songs, and how many are ready. Only when the app may post notifications; at the end a summary stays.
-     */
-    private class Bar(c: Context) {
-        private val ctx = c.applicationContext
-        private val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
-        private var last = -1L
-        private var made = false
-
-        private fun channel() {
-            if (made || nm == null) return
-            nm.createNotificationChannel(android.app.NotificationChannel(CH, ctx.getString(R.string.pregen_group), android.app.NotificationManager.IMPORTANCE_LOW))
-            made = true
-        }
-
-        private fun open() = android.app.PendingIntent.getActivity(ctx, 0,
-            android.content.Intent(ctx, com.oneuibook.siren.next.MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            android.app.PendingIntent.FLAG_IMMUTABLE)
-
-        fun show(pos: Int, total: Int, ready: Int, song: String?) {
-            if (nm == null || !nm.areNotificationsEnabled()) return
-            val now = android.os.SystemClock.elapsedRealtime()
-            if (now - last < 1500) return
-            last = now
-            runCatching {
-                channel()
-                val pct = if (total <= 0) 0 else minOf(100, ready * 100 / total)
-                val text = ctx.getString(R.string.pregen_progress, ready, total, pct) + if (song.isNullOrEmpty()) "" else "\n" + song
-                nm.notify(NOTIFY_ID, android.app.Notification.Builder(ctx, CH)
-                    .setSmallIcon(R.drawable.ic_stat_siren)
-                    .setContentTitle(ctx.getString(R.string.pregen_notify_title, minOf(pos + 1, total), total))
-                    .setContentText(text)
-                    .setStyle(android.app.Notification.BigTextStyle().bigText(text))
-                    .setProgress(maxOf(1, total), minOf(pos, total), total <= 0)
-                    .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open())
-                    .build())
-            }   // (no permission on Android 13+: Settings shows the progress)
-        }
-
-        fun done(sum: IntArray?) {
-            runCatching {
-                nm?.cancel(NOTIFY_ID)
-                if (sum == null || nm == null || !nm.areNotificationsEnabled()) return
-                channel()
-                val text = ctx.getString(R.string.pregen_done_text, sum[0], sum[1], sum[2], sum[3])
-                nm.notify(NOTIFY_ID, android.app.Notification.Builder(ctx, CH)
-                    .setSmallIcon(R.drawable.ic_stat_siren)
-                    .setContentTitle(ctx.getString(R.string.pregen_done_title))
-                    .setContentText(text)
-                    .setStyle(android.app.Notification.BigTextStyle().bigText(text))
-                    .setAutoCancel(true).setContentIntent(open())
-                    .build())
-            }
-        }
-    }
-
-    private const val CH = "pregen"
-    private const val NOTIFY_ID = 4107
-}
-
-/** The background job that runs [Pregen] (on Wi-Fi, battery not low, while charging unless turned off). */
-class PregenJob : JobService() {
-    override fun onStartJob(params: JobParameters): Boolean {
-        if (!Pregen.enabled(this) || com.oneuibook.siren.next.rest.Dormant.jobs(this) == null) return false
-        // (the first run, cut short by the network: tried again; the periodic one comes again by itself)
-        return Pregen.start(this, false) { complete -> jobFinished(params, !complete && params.jobId == Pregen.JOB_SOON) }
-    }
-
-    override fun onStopJob(params: JobParameters): Boolean {
-        Pregen.stop()
-        return true
-    }
 }

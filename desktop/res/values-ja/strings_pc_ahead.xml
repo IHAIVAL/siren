@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC's words for the liked songs made ready ahead; a name the phone also has takes the phone's place on the PC only. -->
+<resources>
+    <string name="pregen_note">お気に入りの曲の歌詞（翻訳・発音を含む）とミラーを先に作っておき、曲を再生するとすぐ表示します。Siren を起動したまま使っておらず、音楽も再生していないときに 6 時間ごとに行います。</string>
+    <string name="pregen_charging">電源接続中のみ</string>
+    <string name="pc_ahead_mains_note">ノート PC と携帯型 PC でのみ変わります。</string>
+    <string name="pregen_wait_wifi">インターネット接続を待っています</string>
+    <string name="pregen_busy">Siren の使用中か、電源が接続されていないため止めています。あとで続けます</string>
+    <string name="pregen_gaps_hint">曲をクリックすると歌詞を手動でリンクできます。</string>
+    <string name="pregen_made_hint">%1$d 曲: 歌詞 %2$d、ミラー %3$d、Canvas %4$d。✓ 作成済み、✗ なし、… まだ。曲をクリックすると見られます。</string>
+    <string name="pc_ahead_mirrors">お気に入りの曲のミラー</string>
+    <string name="pc_ahead_mirrors_note">先に作ったものです。400 MB まで保存し、削除すると次の実行で作り直します。</string>
+    <string name="pc_ahead_clips">お気に入りの曲の Canvas 動画</string>
+    <string name="pc_ahead_clips_note">ウェブプレーヤーにログインしているときに先に取得したものです。1 GB まで保存します。</string>
+</resources>

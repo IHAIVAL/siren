@@ -71,6 +71,7 @@
     <string name="pc_song_no_answer">YouTubeから応答がありませんでした。少し待ってからもう一度お試しください。</string>
     <string name="pc_song_sign_in">設定でYouTube Musicにログインすると再生できます。</string>
     <string name="pc_song_unplayable">YouTube Musicによると、この曲は今は再生できません。</string>
+    <string name="pc_list_empty">まだ曲のないプレイリストです。先に曲を追加してください。</string>
     <string name="pc_song_refused">YouTubeがこのPCに曲を渡しませんでした。</string>
     <string name="pc_song_unread">曲は届きましたが、音を読み取れませんでした。</string>
     <!-- the phone's text under the same name, said of a PC -->
@@ -181,7 +182,6 @@
     <string name="pc_devices">再生する機器</string>
     <string name="pc_devices_looking">機器を探しています…</string>
     <string name="pc_outputs">このPCの音声出力</string>
-    <string name="pc_output_spotify">Spotifyの曲はWindowsの既定の出力から流れます</string>
     <string name="pc_mute">ミュート</string>
     <string name="pc_volume">音量</string>
     <string name="pc_more">その他</string>

@@ -223,6 +223,8 @@ class SettingsWorkTest : PcWindowRig() {
         waitFor("the lyrics gone") { !lyrics.exists() }
         assertEquals(0L, words.bytes())
         assertTrue(moving.exists() && canvas.exists())
+        // (the rows of the songs made ready ahead stand above: these two are down the page)
+        for (i in 1..20) if (findAll(words = str(R.string.pc_storage_clear)).last().center.y > 560f) { mouse(PointerEventType.Scroll, 700f, 400f, wheel = 1f); shot("set_storage_down", 0.3f) }
         findAll(words = str(R.string.pc_storage_clear)).let { it[it.size - 2] }.center.let { click(it.x, it.y) }
         waitFor("the Canvases gone") { !canvas.exists() }
         assertTrue(moving.exists())

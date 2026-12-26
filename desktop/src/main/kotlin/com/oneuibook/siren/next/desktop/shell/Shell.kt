@@ -81,6 +81,7 @@ import com.oneuibook.siren.next.desktop.design.pane
 import com.oneuibook.siren.next.desktop.design.rememberFilm
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
+import com.oneuibook.siren.next.desktop.screens.settings.AheadDialog
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
 import com.oneuibook.siren.next.desktop.screens.settings.ServerDialog
 import com.oneuibook.siren.next.desktop.share.ShareWindow
@@ -196,6 +197,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 ItemSheets(m, actions)
                 if (shell.setup) LosslessSetup(app)
                 shell.server?.let { key(it) { ServerDialog(app, it) } }
+                shell.ahead?.let { AheadDialog(app, it) }
                 app.linking?.let { LyricsLinkSheet(app, it) }
                 app.editing?.let { LyricsEditSheet(app, it) }
                 app.lyricsInfo?.let { LyricsInfoSheet(app, it) }
@@ -262,6 +264,7 @@ private fun Follow(app: PcApp, shell: ShellState) {
     LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
     // (a tapped YouTube Music song's mark until the player has it)
     LaunchedEffect(id, m.opening) { m.opened(id?.value) }
+    LaunchedEffect(shell.standby) { if (shell.standby) app.keepAwake() }
     // (what the account plays elsewhere is asked when the song is looked at, as on the phone)
     val looks by rememberUpdatedState(shell.whole || shell.panel == PanelTab.NOW)
     LaunchedEffect(app) { snapshotFlow { looks }.collect { if (it && app.auth.loggedIn) app.connect.onPlayerShown() } }

@@ -55,6 +55,7 @@ import com.oneuibook.siren.next.desktop.design.raised
 import com.oneuibook.siren.next.desktop.design.small
 import com.oneuibook.siren.next.desktop.design.under
 import com.oneuibook.siren.next.desktop.design.wheel
+import com.oneuibook.siren.next.desktop.screens.lapsed
 import com.oneuibook.siren.next.desktop.screens.library.Keeps
 import com.oneuibook.siren.next.desktop.screens.library.KeptItem
 import com.oneuibook.siren.next.desktop.screens.library.newPlaylist
@@ -126,6 +127,7 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
                 }
                 if (names && (kept.failed != null || kept.lost)) item(key = "again") { WordLink(stringResource(R.string.retry), Modifier.padding(top = 4.dp)) { kept.again() } }
                 if (names && kept.signIn != null) item(key = "signin") {
+                    if (kept.signIn == com.oneuibook.siren.next.state.Source.SPOTIFY && lapsed(app)) Words(stringResource(R.string.connect_again), ink(12.5f, look.text2, line = 1.4f), Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp), lines = 4)
                     WordLink(stringResource(if (kept.signIn == com.oneuibook.siren.next.state.Source.YTM) R.string.ytm_signin else R.string.connect_spotify), Modifier.padding(top = 4.dp)) {
                         if (kept.signIn == com.oneuibook.siren.next.state.Source.YTM) app.google.signIn() else app.account.signIn()
                     }

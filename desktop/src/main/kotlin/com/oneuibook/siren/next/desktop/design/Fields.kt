@@ -3,6 +3,8 @@ package com.oneuibook.siren.next.desktop.design
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -119,11 +121,12 @@ internal fun <T> Segments(all: List<Pair<T, String>>, now: T?, modifier: Modifie
     }
 }
 
-/** A page's parts beside each other, the one that is there underlined. */
+/** A page's parts beside each other, the one that is there underlined; on a second line where they do not fit on one. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun <T> Tabs(all: List<Pair<T, String>>, now: T?, modifier: Modifier = Modifier, pick: (T) -> Unit) {
     val look = LocalLook.current
-    Row(modifier) {
+    FlowRow(modifier) {
         for ((t, name) in all) {
             val on = t == now
             Box(Modifier.padding(end = 8.dp).height(34.dp).hit({ pick(t) }, mark = Mark.TABLE).semantics { selected = on }.padding(horizontal = 6.dp)) {
