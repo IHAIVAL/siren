@@ -279,6 +279,6 @@ class LosslessRowTest : PhoneRig() {
         assertNull("once a day", l.tellAge(today.plusDays(1)))
         assertEquals("and the next day again", R.string.sol_say_old, l.tellAge(today.plusDays(2))?.id)
         assertFalse("nothing is fetched by itself", "fetch" in phone.did)
-        for (k in listOf(SpotifyLossless.TOLD, SpotifyLossless.CAME)) assertFalse("$k is this phone's own", SettingsBackup.allowed(k, "x"))
+        for (k in listOf(SpotifyLossless.TOLD, SpotifyLossless.CAME, com.oneuibook.siren.next.spotify.soloist.PhoneLossless.PREF, com.oneuibook.siren.next.spotify.soloist.PhoneLossless.PREF_ID)) assertFalse("$k is this phone's own", SettingsBackup.allowed(k, "x"))
     }
 }
