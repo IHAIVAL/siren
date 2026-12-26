@@ -1,0 +1,2 @@
+    Finished `release` profile [optimized] target(s) in 0.31s
+     Running unittests src\lib.rs (target\release\build\siren-desktop/57343241839ea556\out\siren_desktop-57343241839ea556.exe)

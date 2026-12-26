@@ -1,0 +1,23 @@
+
+running 1 test
+PROBE   3003 ms asking
+PROBE   5835 ms said ready
+PROBE   6004 ms asking
+PROBE   6948 ms at about:blank back false
+PROBE   6948 ms at https://localhost:8444/song back false
+PROBE   6949 ms at https://localhost:8444/song back false
+PROBE   6996 ms answered about:blank "complete | visible | https://localhost:8444/song | none |  | a new window\nnone"
+PROBE   6997 ms answered about:blank "complete | visible | https://localhost:8444/song | none |  | a new window\nnone"
+PROBE   9112 ms asking
+PROBE   9113 ms answered https://localhost:8444/song "complete | visible | https://localhost:8444/song | none | 첫 줄 1둘째 줄 2 | a new window\n\n첫 줄 1\n\n둘째 줄 2\n\nnone"
+PROBE  12112 ms asking
+PROBE  12114 ms answered https://localhost:8444/song "complete | visible | https://localhost:8444/song | none | 첫 줄 1둘째 줄 2 | a new window\n\n첫 줄 1\n\n둘째 줄 2\n\nnone"
+PROBE  15114 ms asking
+PROBE  15115 ms answered https://localhost:8444/song "complete | visible | https://localhost:8444/song | none | 첫 줄 1둘째 줄 2 | a new window\n\n첫 줄 1\n\n둘째 줄 2\n\nnone"
+PROBE  18114 ms asking
+PROBE  18133 ms answered https://localhost:8444/song 
+PROBE  18158 ms closed
+test browser_probe::probe ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 73 filtered out; finished in 20.12s
+
