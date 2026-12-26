@@ -749,7 +749,8 @@ class SirenApp : Application() {
             fillAuto = { q, base, key ->
                 if (ci) null else fill.run(q, base, korean && browse.lyrics.koTrans(), key, browse.lyrics.asked(sync = false))
                     ?.let { r -> machineTranslate(r) ?: r }
-            })
+            },
+            kept = { t -> lyrics.kept(t.id) })
         val yt = com.oneuibook.siren.next.lyrics.YouTube(LyricsHttp.URL, com.oneuibook.siren.next.ytm.YtmStream::details)
         lyricsLink.captions = { _, video ->
             yt.fromVideo(com.oneuibook.siren.next.lyrics.YouTube.Video(video, video, "", 0L, false), null, korean && browse.lyrics.koTrans())

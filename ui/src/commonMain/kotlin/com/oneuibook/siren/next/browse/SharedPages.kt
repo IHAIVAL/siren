@@ -106,6 +106,19 @@ object SharedPages {
     }
 }
 
+/**
+ * Asked first, as taking several songs out of one is ([SharedTable]): a list that is deleted does not come back, on the
+ * user's other devices neither, and the likes are one of them.
+ */
+private fun BrowseModel.askDelete(p: UnifiedPlaylists.Playlist, ctx: android.content.Context) {
+    val pls = playlists ?: return
+    menu.ask(ItemMenu.Ask(ctx.getString(if (p.liked) R.string.upl_delete_ask_liked else R.string.upl_delete_ask),
+        ctx.getString(R.string.upl_delete_ask_note, ctx.getString(R.string.n_tracks, p.tracks.size), p.name), p.coverArt().ifEmpty { null }, ctx.getString(R.string.upl_delete), ctx.getString(R.string.cancel), BIcon.CLOSE) { yes ->
+        // (the page is left when it is still the one on top)
+        if (yes && pls.delete(p.id) && (stack().lastOrNull() as? Route.Shared)?.id == p.id) back()
+    })
+}
+
 /** The shared playlists: a create pill, then each one (old UnifiedPlaylistsPage); an empty note when there are none. */
 @Composable
 fun SharedListPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, root: Boolean = false) {
@@ -219,7 +232,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
             }
             add(MenuEntry(stringResource(R.string.pl_edit), BIcon.APPEARANCE) { editing = true })
             add(MenuEntry(stringResource(R.string.cover_set), BIcon.ALBUM) { covering = true })
-            add(MenuEntry(stringResource(R.string.upl_delete), BIcon.CLOSE) { pls.delete(p.id); m.back() })
+            add(MenuEntry(stringResource(R.string.upl_delete), BIcon.CLOSE) { m.askDelete(p, ctx) })
         }) { menuOpen = false }
     }
     rowMenu?.let { i ->

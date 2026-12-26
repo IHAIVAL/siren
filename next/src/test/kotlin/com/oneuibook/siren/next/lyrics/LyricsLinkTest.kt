@@ -29,15 +29,19 @@ class LyricsLinkTest {
     }
 
     private val candB = LyricsCand("b", "7", "いばら", "Ado", 200_000, true)
+    /** A candidate of another song's lines. */
+    private val candC = LyricsCand("c", "8", "いばら", "Ado", 200_000, true)
+    private val strange = listOf("全然違う歌の一行目です", "知らない言葉が並ぶ二行目", "どこにもない三行目の歌詞", "最後に来る四行目の言葉")
+    private val others = Lyrics(strange.mapIndexed { i, s -> Line(3_000 + i * 5000L, 3_000 + i * 5000L + 4000, s) }, true, "C", 200_000)
     private val changed = ArrayList<Track>()
 
     private val fills = ArrayList<Lyrics>()
 
     private fun rig(auto: Lyrics? = synced("Auto"), pins: LyricsPins = LyricsPins(Files.createTempDirectory("pins").toFile()),
-                    http: LyricsHttp = LyricsHttp { _, _, _ -> null }, fillAuto: (Lyrics) -> Lyrics? = { null }): Pair<LyricsLink, LyricsPins> {
-        val link = LyricsLink(pins, listOf(P("a", "A", emptyList(), null), P("b", "B", listOf(candB), synced("B", first = 12_000))),
+                    http: LyricsHttp = LyricsHttp { _, _, _ -> null }, kept: Lyrics? = null, fillAuto: (Lyrics) -> Lyrics? = { null }): Pair<LyricsLink, LyricsPins> {
+        val link = LyricsLink(pins, listOf(P("a", "A", emptyList(), null), P("b", "B", listOf(candB), synced("B", first = 12_000)), P("c", "C", listOf(candC), others)),
             Namuwiki(http, null), Genius(http), http, Executors.newFixedThreadPool(2), auto = { auto }, wantKo = { true }, changed = { changed += it },
-            fillAuto = { _, base, _ -> fills += base; fillAuto(base) })
+            fillAuto = { _, base, _ -> fills += base; fillAuto(base) }, kept = { kept })
         return link to pins
     }
 
@@ -194,6 +198,73 @@ class LyricsLinkTest {
         assertFalse(shown(pins)!!.synced)
         assertEquals(other, shown(pins)!!.lines.map { it.text })
         assertTrue(LyricsLink.HandTrace.last.contains("saved without timing"))
+    }
+
+    private val namuUrl = "https://namu.wiki/w/x"
+
+    /**
+     * Audit 12-25 LYRICSUI-3: a page linked by hand was thrown away when only the timing was changed and the page could not be
+     * read at that moment (always so for one only the browser gets), and the sheet said it had worked.
+     */
+    @Test
+    fun aPageThatCannotBeReadNowStaysWhenTheTimingIsPicked() {
+        val (link, pins) = rig()
+        assertEquals(LyricsLink.Outcome.OK, link.linkUrl(t, namuUrl, synced("Auto"), namuArticle(jp, ko)))
+        // its lines as they are shown go on the new timing
+        assertEquals(LyricsLink.Outcome.OK, link.linkCandidate(t, candB, shown(pins)))
+        assertEquals("B · いばら" to "Namuwiki · x", link.picked(t))
+        assertEquals(12_000L, shown(pins)!!.lines.first().startMs)
+        assertEquals(ko, shown(pins)!!.lines.map { it.trans })
+        // they do not match these, and the page cannot be asked: nothing is changed, and it is said
+        val was = pins.dir.listFiles()!!.single().readText()
+        assertEquals(LyricsLink.Outcome.NOTHING, link.linkCandidate(t, candC, shown(pins)))
+        assertEquals(was, pins.dir.listFiles()!!.single().readText())
+        // read, and its lines are not these: the timing picked is what counts, as before
+        val (read, readPins) = rig(pins = pins, http = { _, _, _ -> namuArticle(jp, ko) })
+        assertEquals(LyricsLink.Outcome.OK, read.linkCandidate(t, candC, shown(pins)))
+        assertEquals("C · いばら" to null, read.picked(t))
+        assertEquals(strange, shown(readPins)!!.lines.map { it.text })
+    }
+
+    @Test
+    fun aPageThatCannotBeReadNowStaysWhenTheTimingGoesBackToAutomatic() {
+        val (link, pins) = rig()
+        link.linkUrl(t, namuUrl, synced("Auto"), namuArticle(jp, ko))
+        link.linkCandidate(t, candB, shown(pins))
+        val was = pins.dir.listFiles()!!.single().readText()
+        // no network: the automatic lyrics are not to be had either
+        val away = rig(auto = null, pins = pins).first.syncToAutomatic(t)
+        assertEquals("the link as it was", listOf(was), pins.dir.listFiles()!!.map { it.readText() })
+        assertEquals(LyricsLink.Outcome.NOTHING, away)
+        // the automatic lyrics are another song's lines
+        assertEquals(LyricsLink.Outcome.NOTHING, rig(auto = others, pins = pins).first.syncToAutomatic(t))
+        assertEquals(LyricsLink.Outcome.NO_FIT, rig(auto = others, pins = pins, http = { _, _, _ -> namuArticle(jp, ko) }).first.syncToAutomatic(t))
+        assertEquals(listOf(was), pins.dir.listFiles()!!.map { it.readText() })
+        assertEquals(LyricsLink.Outcome.OK, link.syncToAutomatic(t))
+        assertEquals(null to "Namuwiki · x", link.picked(t))
+        assertEquals(10_000L, shown(pins)!!.lines.first().startMs)
+        assertEquals(ko, shown(pins)!!.lines.map { it.trans })
+    }
+
+    /**
+     * Audit 12-25 LYRICSUI-7: a song opened from the list of those without a translation is not on the player, so the sheet
+     * gives no lyrics it shows; a page that did not fit its synced lyrics took their place without timing.
+     */
+    @Test
+    fun aPageThatDoesNotFitLeavesTheTimingOfASongNotOnThePlayerAlone() {
+        for ((auto, kept) in listOf(synced("Auto") to null, null to synced("Kept"))) {
+            val (link, pins) = rig(auto = auto, kept = kept)
+            assertEquals(LyricsLink.Outcome.NO_FIT, link.linkUrl(t, namuUrl, null, namuArticle(strange, ko)))
+            assertNull(pins.shown(t.id.value))
+            assertEquals(LyricsLink.Outcome.OK, link.linkUrl(t, namuUrl, null, namuArticle(jp, ko)))
+            assertEquals(10_000L, shown(pins)!!.lines.first().startMs)
+            assertEquals(ko, shown(pins)!!.lines.map { it.trans })
+        }
+        // "no lyrics for this song" was picked, as the ones found are another's: the page's lines are shown as they are
+        val (link, pins) = rig()
+        link.noLyrics(t)
+        assertEquals(LyricsLink.Outcome.OK, link.linkUrl(t, namuUrl, null, namuArticle(strange, ko)))
+        assertEquals(strange, shown(pins)!!.lines.map { it.text })
     }
 
     /** The song of 12-24, a line of one word in it, as Apple times it. */

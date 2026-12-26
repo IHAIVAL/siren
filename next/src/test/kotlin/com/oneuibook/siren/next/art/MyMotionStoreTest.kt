@@ -136,6 +136,85 @@ class MyMotionStoreTest {
         assertTrue(File(r.covers, "lalbum1.jpg").exists())
     }
 
+    private val damages = listOf<(ByteArray) -> ByteArray>({ ByteArray(0) }, { ByteArray(it.size) }, { it.copyOf(it.size / 2) })
+    private fun Rig.files() = (dir.list()!! + covers.list()!!).sorted()
+
+    /** Audit 12-25 ART-5: a record that could not be read was taken for one of no covers, and every cover put in was deleted at the start. */
+    @Test fun aDamagedRecordTakesNoCoverWithIt() {
+        for (damage in damages) {
+            val r = Rig()
+            r.store.bindSong(sp("a"), r.stage(byteArrayOf(1)))
+            r.store.bindSong(sp("b", title = "Flamingo"), r.stage(byteArrayOf(2)))
+            // the app is opened again, and one more is put in
+            val second = r.store()
+            second.tidy()
+            second.bindSong(sp("c", title = "Loser"), second.stage { byteArrayOf(3).inputStream() })
+            val files = r.files()
+            assertEquals(9, files.size)
+            val left = damage(r.record.readBytes())
+            r.record.writeBytes(left)
+            repeat(3) { run ->
+                val s = r.store()
+                s.tidy()
+                assertEquals("start $run", files, (r.files()).filter { it in files })
+                // those there at the last start are shown still
+                assertNotNull(s.clipFor(sp("a")))
+                assertNotNull(s.clipFor(sp("b", title = "Flamingo")))
+                // (another is put in and taken off: the record is written anew)
+                s.bindSong(sp("d", title = "Paprika"), s.stage { byteArrayOf(4).inputStream() })
+                s.unbindSong(sp("d", title = "Paprika"))
+            }
+            assertEquals("the damaged one is kept", left.toList(), File(r.record.path + ".broken1").readBytes().toList())
+            // the one put in after that start is not shown, but it is there: put in again it is the same file
+            val s = r.store()
+            s.bindSong(sp("c", title = "Loser"), s.stage { byteArrayOf(3).inputStream() })
+            assertNotNull(s.clipFor(sp("c", title = "Loser")))
+            assertEquals(files, r.files())
+        }
+    }
+
+    @Test fun aRecordDamagedBeforeItWasEverReadTakesNoCoverWithIt() {
+        for (damage in damages) {
+            val r = Rig()
+            r.store.bindSong(sp("a"), r.stage(byteArrayOf(1)))
+            val files = r.files()
+            r.record.writeBytes(damage(r.record.readBytes()))
+            repeat(2) { r.store().tidy() }
+            assertEquals(files, r.files())
+        }
+    }
+
+    @Test fun aRecordThatWasNotYetInItsPlaceIsRead() {
+        for (first in listOf(null, ByteArray(0))) {
+            val r = Rig()
+            r.store.bindSong(sp("a"), r.stage(byteArrayOf(1)))
+            assertTrue(r.record.renameTo(File(r.record.path + ".tmp")))
+            first?.let { r.record.writeBytes(it) }
+            val s = r.store()
+            s.tidy()
+            assertNotNull(s.clipFor(sp("a")))
+            assertNotNull("and at the next start", r.store().clipFor(sp("a")))
+        }
+    }
+
+    @Test fun aRecordThatIsGoneTakesNoCoverWithIt() {
+        val r = Rig()
+        r.store.bindSong(sp("a"), r.stage(byteArrayOf(1)))
+        val second = r.store()
+        second.tidy()
+        second.bindSong(sp("b", title = "Flamingo"), second.stage { byteArrayOf(2).inputStream() })
+        val files = r.files()
+        assertTrue(r.record.delete())
+        repeat(2) {
+            val s = r.store()
+            s.tidy()
+            assertNotNull(s.clipFor(sp("a")))
+            s.bindSong(sp("d", title = "Paprika"), s.stage { byteArrayOf(4).inputStream() })
+            s.unbindSong(sp("d", title = "Paprika"))
+        }
+        assertEquals(files, r.files())
+    }
+
     @Test fun theSameSongOnAnotherSourceByNameAndLength() {
         val r = Rig()
         r.store.bindSong(sp("a"), r.stage(byteArrayOf(1)))
