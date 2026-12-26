@@ -1,0 +1,3 @@
+22:43:40Z all done
+memory free 12770 MB, to promise 18803 MB, disk free 19135 MB, 144 programs
+MsMpEng 397, pwsh 238, powershell 182, explorer 180, StartMenuExperienceHost 130
