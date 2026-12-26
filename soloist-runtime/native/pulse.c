@@ -7,6 +7,9 @@
 // The public names are PulseAudio's, the code is not (pulse_api.h). Names that only few programs use are in
 // pulse_stubs.h: they answer "not supported" and say so on standard error, so a report shows what is missing.
 //
+// The program asks many times a second what is heard right now. The answer counts what is unread in the pipe and what the
+// app says it still holds, one number in a small file (SLR_PULSE_AHEAD; soloist-runtime/README.md).
+//
 // What goes through the pipe: 16 bytes (magic, kind | stream << 16, a, b), all little-endian, then a bytes for DATA.
 #define _GNU_SOURCE
 #include "pulse_api.h"
@@ -27,6 +30,7 @@
 #define MAGIC 0x31524c53u // "SLR1"
 enum { M_OPEN = 1, M_DATA, M_PAUSE, M_FLUSH, M_CLOSE, M_VOLUME, M_UNDERRUN };
 #define PIECE 8192
+#define AHEAD_MOST 10000000u // microseconds
 
 __attribute__((format(printf, 1, 2))) static void say(const char *f, ...) {
     char b[200];
@@ -619,13 +623,25 @@ static int open_pipe(pa_stream *s) {
     return -1;
 }
 
-// what the app still has to play of what it was given: the unread part of the pipe, and its own output's buffer
+// Microseconds of sound that the app has taken out of the pipe and that nobody has heard yet. The app writes that number
+// into the file SLR_PULSE_AHEAD names (32 bits, little-endian, in place, several times a second); a file that is not there,
+// is too short or says more than any output holds back counts as none, and then it is SLR_PULSE_TRACK_MS.
+static pa_usec_t taken(void) {
+    const char *path = getenv("SLR_PULSE_AHEAD"), *t = getenv("SLR_PULSE_TRACK_MS");
+    uint32_t n = UINT32_MAX;
+    int fd = path ? open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC) : -1;
+    if (fd >= 0) {
+        if (read(fd, &n, sizeof n) != sizeof n) n = UINT32_MAX;
+        close(fd);
+    }
+    return n <= AHEAD_MOST ? n : (pa_usec_t)(t ? atoi(t) : 200) * 1000u;
+}
+// what is still to be heard of what the app was given: the unread part of the pipe, and what the app holds
 static pa_usec_t ahead(pa_stream *s) {
     int unread = 0;
     if (!s->playing || s->pipe < 0) return 0;
     if (ioctl(s->pipe, FIONREAD, &unread)) unread = 0;
-    const char *t = getenv("SLR_PULSE_TRACK_MS");
-    return to_usec((uint64_t)unread, &s->spec) + (pa_usec_t)(t ? atoi(t) : 200) * 1000u;
+    return to_usec((uint64_t)unread, &s->spec) + taken();
 }
 
 static void run_notify(struct event *e) {

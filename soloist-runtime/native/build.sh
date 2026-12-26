@@ -3,14 +3,13 @@
 # programs that only tests use). Needs a gcc for that Linux; x86_64 is for the Android emulator in CI only. The names are
 # what Android unpacks from an APK (lib….so).
 set -euo pipefail
+arch=$1 out=$(mkdir -p "$2" && cd "$2" && pwd)
 cd "$(dirname "$0")"
-arch=$1 out=$2
 case $arch in
     arm64) cc=aarch64-linux-gnu-gcc; [ "$(uname -m)" = aarch64 ] && cc=gcc; own=-mno-outline-atomics ;;
     x86_64) cc=gcc; own=-fcf-protection=none ;;
     *) echo "arm64 or x86_64" >&2; exit 2 ;;
 esac
-mkdir -p "$out"
 W="-O2 -Wall -Wextra -Werror -Wno-cast-function-type -Wno-nonnull-compare"
 page=-z,max-page-size=16384
 # no libc, no compiler help that needs one
@@ -25,6 +24,7 @@ $cc $W -fPIC -fvisibility=hidden -shared -s -Wl,-soname,libpulse.so.0,--version-
 $cc $W -fPIE -pie -s -Wl,$page -o "$out/libsoloistcheck.so" check.c -lm
 if [ "${3:-}" = tests ]; then
     $cc $W -fPIE -pie -s -Wl,$page -o "$out/fake_soloist" test/fake_soloist.c
+    $cc $W -fPIE -pie -s -Wl,$page -o "$out/heard" test/heard.c -L"$out" -l:libsoloistpulse.so
     $cc $W -static -s -o "$out/sandbox" test/sandbox.c
 fi
 ls -l "$out"

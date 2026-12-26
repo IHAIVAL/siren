@@ -2,7 +2,7 @@
 """The whole Linux side on a computer, under Android 17's system call filter: whole.py ARCH LIBS (LIBS: build.sh ARCH LIBS tests,
 and glibc/prepare.py ARCH LIBS). First our check program, mapped from a file and from a memory file; then a "Soloist" of our
 own from its key to two songs and its end. Prints one line for each check; the exit code is how many failed."""
-import json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.request
+import array, fcntl, json, os, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, threading, time, urllib.request
 
 here = os.path.dirname(os.path.abspath(__file__))
 arch, libs = sys.argv[1], os.path.abspath(sys.argv[2])
@@ -15,8 +15,8 @@ def check(name, ok, more=""):
     bad += not ok
     print(f"{'pass' if ok else 'FAIL'}  {name}  {more}", flush=True)
 
-def start(prog, *args, how="auto", **kw):
-    return subprocess.Popen([here + "/run.sh", arch, libs, work, prog, *args], env={**os.environ, "UNDER": under, "HOW": how},
+def start(prog, *args, how="auto", ahead="", **kw):
+    return subprocess.Popen([here + "/run.sh", arch, libs, work, prog, *args], env={**os.environ, "UNDER": under, "HOW": how, "AHEAD": ahead},
                             stderr=subprocess.STDOUT, stdout=subprocess.PIPE, text=True, **kw)
 
 def ear(closes):
@@ -32,6 +32,46 @@ for how in "file", "memfd":
     e.terminate()
     h = json.loads(e.communicate(timeout=10)[0])
     check(f"tone, {how}", h["samples"] == 88200 and h["grid24"] == 88200 and h["rate"] == 44100 and 0.24 < h["peak"] < 0.26, str(h))
+
+# how much is still to be heard: what is unread in the pipe, and the number the app keeps in a file (here nobody reads)
+if os.path.exists(work + "/pipe"): os.unlink(work + "/pipe")
+os.mkfifo(work + "/pipe", 0o600)
+end = os.open(work + "/pipe", os.O_RDWR)
+number = work + "/ahead"
+def says(b):
+    with open(number, "wb") as f: f.write(b)
+def answers(p):
+    p.stdin.write("?\n")
+    p.stdin.flush()
+    return [int(n) for n in re.fullmatch(r"sink (\d+) latency (\d+) heard (\d+)\n", p.stdout.readline()).groups()]
+def begins(ahead):
+    p = start(libs + "/heard", ahead=ahead, stdin=subprocess.PIPE)
+    left = 1000000 # (some three seconds are taken before the app stops)
+    while left: left -= len(os.read(end, left))
+    while (l := p.stdout.readline()) not in ("full\n", ""): pass
+    n = array.array("i", [0])
+    fcntl.ioctl(end, termios.FIONREAD, n)
+    return p, n[0] // 8 * 1000000 // 44100
+p, pipe = begins(number)
+first = answers(p)
+check("no number yet: as it was", pipe > 100000 and first[0] == pipe + 200000 and first[2] > 1000000, f"pipe {pipe}, {first}")
+for us in 350000, 0, 91234, 10000000:
+    says(struct.pack("<I", us))
+    now = answers(p)
+    check(f"the app says {us}", now[0] == pipe + us and now[2] == max(0, first[2] + 200000 - us) and sum(now[1:]) == sum(first[1:]), str(now))
+for name, b in ("cut short", b"\1\2"), ("empty", b""), ("beyond belief", struct.pack("<I", 10000001)):
+    says(b)
+    check(f"a number {name}: as it was", (now := answers(p)) == first, str(now))
+os.unlink(number)
+check("the number gone: as it was", (now := answers(p)) == first, str(now))
+p.kill()
+p.wait()
+while select.select([end], [], [], 0.2)[0]: os.read(end, 65536)
+p, pipe = begins("")
+check("nobody named a file: as it was", (now := answers(p))[0] == pipe + 200000, f"pipe {pipe}, {now}")
+p.kill()
+p.wait()
+os.close(end)
 
 fake = libs + "/fake_soloist"
 data = work + "/data"
