@@ -845,8 +845,12 @@ fun PillButton(icon: BIcon, label: String, accent: Boolean, modifier: Modifier, 
     val fg = if (accent) Color.White else look.accent
     Row(modifier.pressable(Press.BUTTON, onClick).background(if (accent) look.accent else look.chip, SquircleShape),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        // (the room at the ends, as the button of an empty page has; in a button whose width is given it goes before the letters break)
+        val end = Modifier.weight(1f, fill = false).width(22.dp)
+        Spacer(end)
         Icon(icon, fg, Modifier.size(20.dp), size = 17f)
         BasicText(label, Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = fg))
+        Spacer(end)
     }
 }
 

@@ -30,7 +30,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Seen 12-27 in the pictures of the tablet's 1:1: on an album page whose songs did not come, "다시 시도" stood on top of the
  * line that says so, and on a playlist Spotify does not hand out its sign-in stood on what it says. The words, then the button
- * under them, on every width the page has.
+ * under them, on every width the page has. Room at the button's ends too: its letters touched them.
  */
 abstract class ListPageFailedShot : AlbumPageShot() {
     protected fun failed(form: String) {
@@ -69,6 +69,9 @@ abstract class ListPageFailedShot : AlbumPageShot() {
             val does = nodes().firstOrNull { it.config.getOrNull(SemanticsActions.OnClick) != null && has(it, f.ctx.getString(button)) }?.place()
             if (says == null || does == null) problems += "$kind: words=$says button=$does"
             else if (does.top < says.bottom) problems += "$kind: the button $does on the words $says"
+            val label = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == f.ctx.getString(button) } == true }?.place()
+            val room = 20 * act.resources.displayMetrics.density
+            if (does != null && (label == null || does.right - label.right < room || label.left - does.left < room)) problems += "$kind: the letters $label at the ends of the button $does"
             m.back(); settle(40)
         }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
