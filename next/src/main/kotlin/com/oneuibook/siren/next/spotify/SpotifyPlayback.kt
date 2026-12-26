@@ -30,6 +30,8 @@ interface InAppDevice {
     val ready: Boolean
     val deviceId: String?
     val failed: Boolean
+    /** This app's own name on Spotify Connect, whichever of its players this is; "" before it has one. */
+    val connectName: String get() = ""
     /** Pause when [wasPlaying], else play (never a toggle: 2.0.1 b69 P1-3), with a fade of [fadeMs] (0: at once). */
     fun togglePlay(wasPlaying: Boolean, fadeMs: Int)
     fun next()
@@ -235,7 +237,7 @@ class SpotifyPlayback(
         try {
             val all = SpotifyMapping.devices(api.call("GET", "/me/player/devices"))
             onDeviceList(all)
-            done(SpotifyMapping.visibleDevices(all, device.deviceId, ownName()))
+            done(SpotifyMapping.visibleDevices(all, device.deviceId, device.connectName))
         } catch (e: ApiError) {
             failed(e)
         }
@@ -261,9 +263,6 @@ class SpotifyPlayback(
     /** Starts the end's fade near the song's end (crossfade on the in-app player). */
     fun endFadeTick() = player.endFadeTick()
 
-    /** This app's own Connect name (the in-app player's), "" before its page is made. */
-    private fun ownName(): String = (device as? SpotifyWebDevice)?.connectName ?: ""
-
     /** What the core asks of this phone. */
     private inner class Phone : SpotifyShell {
         override fun text(name: String): String? = prefs.getString(name, null)
@@ -287,7 +286,7 @@ class SpotifyPlayback(
 
         override fun page() = Page(device.ready, device.deviceId, device.failed, device.running)
         override fun pageError() = device.lastError.orEmpty()
-        override fun ownName() = this@SpotifyPlayback.ownName()
+        override fun ownName() = device.connectName
         override fun pageToggle(was: Boolean, fade: Int) = device.togglePlay(was, fade)
         override fun pageNext() = device.next()
         override fun pagePrevious() = device.previous()
