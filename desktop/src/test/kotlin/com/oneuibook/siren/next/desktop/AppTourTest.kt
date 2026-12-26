@@ -132,13 +132,15 @@ class AppTourTest : PcWindowRig() {
         assertTrue(app.browse.stack().isEmpty())
     }
 
-    @Test fun `a music server's window opens over it, and it is there again after`() {
+    @Test fun `a music server's window opens in its place, and it is there again after`() {
         tour(Step.SERVERS)
         button(str(R.string.pc_server_add)); shot("tour_server", 0.5f)
         assertNotNull(app.shell.server)
+        assertEquals("one window, and the page dimmed once", 1, findAll(TAG_DIALOG).size)
         key(Key.Escape); shot("tour_server_shut", 0.5f)
         assertNull(app.shell.server)
         assertEquals(Step.SERVERS, app.shell.tour)
+        assertTrue(findAll(TAG_TOUR_NEXT).isNotEmpty())
     }
 
     @Test fun `the keyboard starts on the button that goes on, and a press beside it leaves it open`() {
