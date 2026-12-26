@@ -71,6 +71,7 @@
     <string name="pc_song_no_answer">YouTube에서 답이 오지 않았어요. 잠시 뒤 다시 시도해 주세요.</string>
     <string name="pc_song_sign_in">설정에서 YouTube Music에 로그인하면 재생할 수 있어요.</string>
     <string name="pc_song_unplayable">YouTube Music이 지금은 재생할 수 없는 곡이라고 답했어요.</string>
+    <string name="pc_list_empty">아직 곡이 없는 플레이리스트예요. 곡을 먼저 추가해 주세요.</string>
     <string name="pc_song_refused">YouTube가 이 PC에 곡을 내주지 않았어요.</string>
     <string name="pc_song_unread">곡은 받았지만 소리를 읽지 못했어요.</string>
     <!-- the phone's text under the same name, said of a PC -->

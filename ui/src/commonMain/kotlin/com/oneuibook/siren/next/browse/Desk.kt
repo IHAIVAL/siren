@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.browse
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollableState
@@ -26,6 +27,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusEventModifierNode
 import androidx.compose.ui.focus.FocusProperties
 import androidx.compose.ui.focus.FocusPropertiesModifierNode
@@ -42,6 +44,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.pointer.PointerEvent
@@ -65,6 +68,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -346,6 +350,16 @@ internal fun Modifier.rightPress(on: (Offset) -> Unit): Modifier = composed {
         }
     }
 }
+
+/**
+ * The ground of what the PC says over the foot of the page, which is as white as it. Its shadow is not [androidx.compose.ui.draw.shadow]'s:
+ * low in a tall window that one is thrown further down than it is filled, and a white edge stood under the box.
+ */
+internal fun Modifier.noteGround(dark: Boolean): Modifier = NOTE.let { shape ->
+    dropShadow(shape, Shadow(radius = 16.dp, color = Color.Black.copy(alpha = if (dark) 0.5f else 0.22f), offset = DpOffset(0.dp, 5.dp)))
+        .background(if (dark) Color(0xFF2C2C2E) else Color.White, shape)
+}
+private val NOTE = RoundedCornerShape(20.dp)
 
 /**
  * A rail under a mouse: pressed and drawn aside it follows, as it does under a finger (Compose lets no list follow a mouse).
