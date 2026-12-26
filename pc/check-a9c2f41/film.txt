@@ -1,0 +1,25 @@
+ours: the first picture after 79 ms, 390452 bytes
+from the beginning: at most 1 pictures from the song, 1.01 of its speed
+sought 41700: there after 23 ms
+from 41700 on: at most 1 pictures from the song, 1.02 of its speed
+sought 8000: there after 41 ms
+from 8000 on: at most 1 pictures from the song, 1.00 of its speed
+it says: -0s ours, first picture after 33 ms at 41 ms, 169 pictures shown, 2 skipped, behind 0 times
+in the panel: red 14705, blue 14567, red over blue: true, changed 17892
+beside the lyrics: red 40043, blue 37392, red over blue: true, changed 41062
+over the window: red 164041, blue 134070, red over blue: true, changed 273551
+by itself: red 164520, blue 166040, red over blue: true, changed 282938
+with the mouse back: red 164065, blue 134070, red over blue: true, changed 278968
+frames, one stays 15.6 ms on the screen:
+  page: 83 in 12 goes, middle 31.5, 95 % 116.0, longest 259.4 ms, 42 over 31.3 (thread held 0, made 12, drawn 30)
+  drag: 67 in 3 goes, middle 16.0, 95 % 38.0, longest 138.5 ms, 8 over 31.3 (thread held 1, made 0, drawn 7)
+  scroll: 15 in 1 goes, middle 24.0, 95 % 56.5, longest 56.3 ms, 3 over 31.3 (thread held 0, made 0, drawn 3)
+  video beside: 56 in 1 goes, middle 33.5, 95 % 52.0, longest 66.9 ms, 52 over 31.3 (thread held 0, made 1, drawn 51)
+  video under the card: 122 in 2 goes, middle 66.0, 95 % 81.5, longest 91.2 ms, 122 over 31.3 (thread held 0, made 0, drawn 122)
+  video by itself: 62 in 1 goes, middle 56.0, 95 % 74.0, longest 84.3 ms, 62 over 31.3 (thread held 0, made 0, drawn 62)
+  still for 47 s: 143 frames; while a song played, 54 s: 1784
+  the longest: 259.4 page (held 46.3, made 61.4, drawn 151.7), 256.1 page (held 0.0, made 0.0, drawn 256.1), 219.5 page (held 0.7, made 205.0, drawn 13.8), 163.3 page (held 0.9, made 98.2, drawn 64.3), 138.5 drag (held 80.2, made 3.2, drawn 55.1)
+YouTube's: the first picture after 1340 ms
+sought two minutes: there after 4905 ms
+three seconds later 14 ms from the song
+it says: -0s 720p H.264 1280x720 25fps, 993kbps, 25 MB, ANDROID_VR 1.65.10, first picture after 1283 ms at 31280 ms, stopped: IOException (reason=HTTP 403), 80 pictures shown, 1 skipped, behind 0 times
