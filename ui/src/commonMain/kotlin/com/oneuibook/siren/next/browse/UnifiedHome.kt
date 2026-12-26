@@ -39,6 +39,7 @@ import org.json.JSONArray
  */
 enum class UnifiedRow(val title: Int, val icon: BIcon, val source: Source?, val on: Boolean) {
     RECENT(R.string.home_recent, BIcon.CLOCK, null, true),
+    PREVIEW(R.string.preview_title, BIcon.WAVE, null, true),
     MIXES(R.string.home_mixes, BIcon.INFINITY, null, true),
     AGAIN(R.string.home_again, BIcon.REPEAT, null, true),
     MOODS(R.string.home_moods, BIcon.EXPLORE, Source.YTM, true),
@@ -212,7 +213,7 @@ class UnifiedHome(private val m: BrowseModel) {
     }
 }
 
-/** 통합 모드's home: thirteen rows by what they are for, from every source ([UnifiedRow]; user 12-23 "그림대로 열두 줄", 12-25 "믹스 두 줄"), the others the user's to switch on. */
+/** 통합 모드's home: thirteen rows by what they are for, from every source ([UnifiedRow]; user 12-23 "그림대로 열두 줄", 12-25 "믹스 두 줄") and the preview feed's card, the others the user's to switch on. */
 @Composable
 fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) = UnifiedHomePage(m, a, padding, rememberHomeList())
 
@@ -278,6 +279,7 @@ internal fun rememberUnifiedRows(m: BrowseModel, a: BrowseActions, all: Boolean 
         fun one(draw: @Composable (Int) -> Unit) = listOf(HomePart(r.id, draw))
         return when (r) {
             UnifiedRow.RECENT -> one { k -> RecentGrid(m, k, refresh, all = true) }
+            UnifiedRow.PREVIEW -> previewPart(m)
             UnifiedRow.HEARD -> one { k ->
                 val got = rememberRow(m, home.heardKept, who, listOf(refresh, m.heardAllVersion, files?.loaded)) { home.heard(ctx, it) }
                 Songs(m, a, got.orEmpty(), checks, k, r.title, UnifiedHome.HEARD_URI)

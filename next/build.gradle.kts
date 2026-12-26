@@ -241,6 +241,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/HomeBoard*Test (the board of home's rows in the settings, home's answers read off the main thread).
 val homeBoard = "*.HomeBoard*Test"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(homeBoard) } }
+// And preview/PreviewPage*Test (the preview feed swiped through in the whole app).
+val previewPage = "*.PreviewPage*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(previewPage) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -267,6 +270,7 @@ afterEvaluate {
         filter { includeTestsMatching(listPages) }
         filter { includeTestsMatching(lyricsWay) }
         filter { includeTestsMatching(homeBoard) }
+        filter { includeTestsMatching(previewPage) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

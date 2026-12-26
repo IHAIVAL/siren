@@ -731,16 +731,21 @@ class BrowseDataTest {
     @Test fun homeStandsAsItDidUntilItsRowsAreMoved() {
         val f = Fixtures("prefs1")
         val p = HomePrefs(f.prefs)
-        assertEquals(homeBefore(null), p.order())
+        // (but for the preview feed's card, which comes under the recent row wherever that stands: docs/PREVIEW_FEED_PLAN.md 2.3)
+        fun rows(why: String, five: List<String>?) {
+            assertEquals(why, homeBefore(five), p.order() - "preview")
+            assertEquals(why, "recent", p.order().let { it[it.indexOf("preview") - 1] })
+        }
+        rows("at first", null)
         for (five in listOf(listOf("charts", "recent", "foryou", "artists", "playlists"), HomePrefs.USER_ROWS.reversed(), listOf("recent", "playlists", "charts", "foryou", "artists"),
             HomePrefs.USER_ROWS, /* neither whole nor right */ listOf("charts", "recent"), listOf("a", "b", "c", "d", "e"), listOf("recent", "recent", "foryou", "artists", "charts"))) {
             f.prefs.edit().putString("home_order", five.joinToString(",")).commit()
-            assertEquals(five.toString(), homeBefore(five), p.order())
+            rows(five.toString(), five)
         }
         val m = f.model
         fun specs() = homeSpecs(m, f.ctx).map { when (it) { is Shelf -> it.key; is MixRow -> it.id; else -> it as String } }
         f.prefs.edit().putString("home_order", "charts,recent,foryou,artists,playlists").commit()
-        val rows = homeBefore(listOf("charts", "recent", "foryou", "artists", "playlists")).flatMap { if (it == "artistrecords") listOf("artistrecords0", "artistrecords1") else listOf(it) }
+        val rows = homeBefore(listOf("charts", "recent", "foryou", "artists", "playlists")).flatMap { if (it == "artistrecords") listOf("artistrecords0", "artistrecords1") else if (it == "recent") listOf(it, "preview") else listOf(it) }
         assertEquals("home lists them so", rows, specs())
         m.homePrefs.set("today", false); m.homePrefs.set("recent", false)
         assertEquals("but for those switched off", rows - "today" - "recent", specs())
