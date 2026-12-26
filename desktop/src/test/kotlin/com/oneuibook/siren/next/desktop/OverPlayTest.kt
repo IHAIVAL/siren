@@ -88,7 +88,7 @@ class OverPlayTest : PcWindowRig() {
             // (as when the app begins)
             Toast.shown = { app.browse.menu.say(it) }
             scene.close()
-            scene = window(1600, 1500)
+            scene = window(1600, HIGH)
             app.browse.pickMode(BrowseMode.UNIFIED)
         }
         until("Soloist") { app.soloist.ready }
@@ -106,7 +106,7 @@ class OverPlayTest : PcWindowRig() {
 
     /** Where what is marked [tag] and says [name] stands, all of it in the window. */
     private fun place(tag: String, name: String): Rect {
-        fun there(): Rect? { val says = findAll(words = name); return findAll(tag).firstOrNull { r -> r.bottom < 1390 && says.any { r.contains(it.center) } } }
+        fun there(): Rect? { val says = findAll(words = name); return findAll(tag).firstOrNull { r -> r.bottom < HIGH - 110 && says.any { r.contains(it.center) } } }
         val end = System.nanoTime() + 20_000_000_000
         while (true) {
             there()?.let { return it }
@@ -155,7 +155,7 @@ class OverPlayTest : PcWindowRig() {
             }
         }
         ui { app.prefs.edit().putBoolean(Touch.AS_FINGER, false).apply() }
-        java(MouseEvent.MOUSE_MOVED, 2f, 1495f)
+        java(MouseEvent.MOUSE_MOVED, 2f, HIGH - 5f)
     }
 
     @Test fun `on the home, in the library and on this PC's page it plays`() {
@@ -219,5 +219,9 @@ class OverPlayTest : PcWindowRig() {
         until("the row's menu") { app.browse.menu.item?.title == "밤양갱" }
     }
 
-    private companion object { const val EMPTY = "아직 곡이 없는 플레이리스트예요. 곡을 먼저 추가해 주세요." }
+    private companion object {
+        const val EMPTY = "아직 곡이 없는 플레이리스트예요. 곡을 먼저 추가해 주세요."
+        /** The window's height: room for the home's playlists also under a shelf of mixes, which comes when other tests have played songs. */
+        const val HIGH = 2200
+    }
 }
