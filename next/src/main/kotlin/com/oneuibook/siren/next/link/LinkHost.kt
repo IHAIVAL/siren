@@ -1,8 +1,12 @@
 package com.oneuibook.siren.next.link
 
+import android.graphics.Bitmap
 import com.oneuibook.siren.next.core.ffi.Address
+import com.oneuibook.siren.next.core.ffi.KeptFile
+import com.oneuibook.siren.next.core.ffi.LentFile
 import com.oneuibook.siren.next.core.ffi.Service
 import com.oneuibook.siren.next.core.ffi.SirenLink
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.output.DeviceForm
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.ytm.YtmItem
@@ -28,6 +32,22 @@ interface LinkHost {
     fun permitted(): Boolean
     /** The same song on YouTube Music; may ask the network. */
     fun onYtm(title: String, artist: String, durationMs: Long): YtmItem?
+
+    // ---- songs that go to the user's other devices, and come from them; not on the main thread
+
+    /** The file of [song], one of this device's own; null: it is not there. */
+    fun file(song: LocalSong): LentFile?
+    /** Its album's picture as it is shown here. */
+    fun picture(song: LocalSong): Bitmap?
+    /** The words that lie beside it (.lrc). */
+    fun words(song: LocalSong): String?
+    /** Bytes free where [keep] puts songs. */
+    val room: Long
+    /** [song]'s file, whole, among this device's songs; false: it could not be put there. */
+    fun keep(song: KeptFile): Boolean
+    /** Songs were kept: the library is to read them. */
+    fun kept()
+
     /** [core]: whom to tell; [taken]: the name this device is to be found under is another's on this network. */
     fun names(core: () -> SirenLink, taken: () -> Unit): LinkNames
 }

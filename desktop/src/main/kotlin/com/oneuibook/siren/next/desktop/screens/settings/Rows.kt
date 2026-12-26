@@ -1,16 +1,8 @@
 package com.oneuibook.siren.next.desktop.screens.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,14 +12,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.HomePrefs
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.UnifiedRow
@@ -44,12 +34,9 @@ import com.oneuibook.siren.next.desktop.design.SettingHead
 import com.oneuibook.siren.next.desktop.design.SettingRow
 import com.oneuibook.siren.next.desktop.design.Toggle
 import com.oneuibook.siren.next.desktop.design.WordButton
-import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
-import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.screens.pc.TAG_FOLDER
 import com.oneuibook.siren.next.playback.PlayOrder
-import com.oneuibook.siren.next.settings.AppPrefs
 import com.oneuibook.siren.next.state.Source
 import java.io.File
 
@@ -78,25 +65,6 @@ internal fun PlaysFrom(app: PcApp) {
     val prefs = app.browse.prefs
     Note(stringResource(R.string.play_order_note), Modifier.padding(bottom = 6.dp))
     Ordered(remember { PlayOrder.of(prefs).map { it.prefix } }, { stringResource(sourceName(Source.ofPrefix(it)!!)) }, { l -> PlayOrder.set(prefs, l.mapNotNull(Source::ofPrefix)) })
-}
-
-/** The app's colour. (A PC has none of the system's, and the wheel for one of one's own has not come over.) */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun Accents(app: PcApp) {
-    val m = app.browse
-    val look = LocalLook.current
-    val now by m.app.accentKey.collectAsState()
-    SettingRow(stringResource(R.string.set_accent), stringResource(R.string.accent_note), line = false)
-    FlowRow(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (k in AppPrefs.KEYS) if (k != "dynamic" && k != "custom") {
-            val c = m.app.accent(app, look.dark, k, m.coverAccent)
-            val name = stringResource(AppPrefs.LABELS[AppPrefs.KEYS.indexOf(k)])
-            Box(Modifier.size(36.dp).hit({ m.app.setAccent(k) }, name).named(name).semantics { selected = k == now }.then(if (k == now) Modifier.border(2.dp, c, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(26.dp).background(c, CircleShape), contentAlignment = Alignment.Center) { if (k == now) Icon(BIcon.CHECK, Color.White, Modifier.size(14.dp)) }
-            }
-        }
-    }
 }
 
 /** What home shows and in which order, the chosen mode's (the phone's HomeRowsSetting: there two lists, here one). */

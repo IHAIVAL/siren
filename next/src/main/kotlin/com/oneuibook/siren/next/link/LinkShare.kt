@@ -1,8 +1,10 @@
 package com.oneuibook.siren.next.link
 
+import android.content.Context
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.art.MyCoverShare
 import com.oneuibook.siren.next.core.ffi.Cover
+import com.oneuibook.siren.next.core.ffi.LookValue
 import com.oneuibook.siren.next.core.ffi.PhoneSong
 import com.oneuibook.siren.next.core.ffi.PlaylistEdit
 import com.oneuibook.siren.next.core.ffi.Server
@@ -13,6 +15,7 @@ import com.oneuibook.siren.next.core.ffi.Timing
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.lyrics.LyricsPins
 import com.oneuibook.siren.next.net.NetServer
+import com.oneuibook.siren.next.settings.LookShare
 import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +51,15 @@ class LinkShare(private val app: SirenApp, private val linkOf: () -> Link, priva
     /** The user's own covers as the other devices have them (docs/CUSTOM_MOTION_PLAN.md C7). */
     val covers by lazy { MyCoverShare(app.myMotion) { songs() } }
 
+    /** How the app looks, where the user wants that the same too. */
+    val looks by lazy {
+        LookShare(app.getSharedPreferences("siren", Context.MODE_PRIVATE)) { key ->
+            // (they come one by one, and are shown together)
+            if (synchronized(looksIn) { looksIn.isEmpty().also { looksIn += key } }) app.main.postDelayed({ app.looksCame(synchronized(looksIn) { looksIn.toSet().also { looksIn.clear() } }) }, TOGETHER_MS)
+        }
+    }
+    private val looksIn = HashSet<String>()
+
     private fun songs() = app.library.state.value.let { l -> if (l.loaded && l.permitted) l.songs else emptyList() }
 
     fun install() {
@@ -60,6 +72,7 @@ class LinkShare(private val app: SirenApp, private val linkOf: () -> Link, priva
         app.lyricOffsets.changed = { link.core.changedHere(Thing.LYRICS_TIMING, it.value.wire()) }
         app.net.changed = { link.core.changedHere(Thing.SERVER, it) }
         app.myMotion.told = { k -> covers.portable(k)?.let { link.core.changedHere(Thing.COVER, it.wire()) } }
+        looks.told = { keys, ask -> keys.forEach { link.core.changedHere(Thing.LOOK, it) }; if (ask) link.core.changedHere(Thing.SONGS, "") }
         // (an on-device album is known by its songs: once they are read, and when others are there, the covers are looked
         // through again; the songs' own changes, as a picture made again, are none of that)
         scope.launch {
@@ -103,12 +116,17 @@ class LinkShare(private val app: SirenApp, private val linkOf: () -> Link, priva
         override fun coverFilesWanted() = covers.wanted()
         override fun coverFile(name: String) = covers.file(name)?.path?.wire()
         override fun coverFileCame(name: String, at: String) = covers.came(name, File(at))
+
+        override fun looks() = looks.keys()
+        override fun look(key: String) = looks.of(key)?.let { (at, value) -> LookValue(at, value) }
+        override fun putLook(key: String, l: LookValue) = looks.put(key, l.value, l.at)
     }
 
     companion object {
         const val LYRIC_STAMPS = "link_sync_lyrics_v1.json"
         /** What came so far of the covers' files (in the cache). */
         const val PARTS = "link_covers"
+        private const val TOGETHER_MS = 150L
         /** A bad or hostile document unpacks to no more than this. */
         private const val MOST = 16 * 1024 * 1024
 

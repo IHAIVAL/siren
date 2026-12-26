@@ -24,6 +24,7 @@ import com.oneuibook.siren.next.desktop.app.Dpapi
 import com.oneuibook.siren.next.desktop.app.Exclusive
 import com.oneuibook.siren.next.desktop.app.FileWindows
 import com.oneuibook.siren.next.desktop.app.Following
+import com.oneuibook.siren.next.desktop.app.KeptSongs
 import com.oneuibook.siren.next.desktop.app.LabelTry
 import com.oneuibook.siren.next.desktop.app.Loudness
 import com.oneuibook.siren.next.desktop.app.Opened
@@ -42,6 +43,7 @@ import com.oneuibook.siren.next.desktop.app.marker
 import com.oneuibook.siren.next.desktop.app.restoreMixed
 import com.oneuibook.siren.next.desktop.app.takeOver
 import com.oneuibook.siren.next.desktop.app.wordsOf
+import com.oneuibook.siren.next.desktop.design.Beat
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
 import com.oneuibook.siren.next.desktop.ffi.stayAwake
@@ -49,6 +51,7 @@ import com.oneuibook.siren.next.desktop.share.FilmEngine
 import com.oneuibook.siren.next.desktop.share.ShareOut
 import com.oneuibook.siren.next.desktop.share.WindowsFilms
 import com.oneuibook.siren.next.desktop.ffi.windowSight
+import com.oneuibook.siren.next.desktop.ffi.windowsColour
 import com.oneuibook.siren.next.desktop.link.LinkNet
 import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.desktop.link.WindowsNames
@@ -77,6 +80,7 @@ import com.oneuibook.siren.next.playback.SleepTimer
 import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.playlist.SharedLikes
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
+import com.oneuibook.siren.next.settings.AccentFit
 import com.oneuibook.siren.next.settings.CanvasLook
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.spotify.Http
@@ -134,6 +138,12 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     val shortcuts by lazy { PcKeys(this) }
     /** What the window is painted with, for its title bar ([Main]); null: not known yet. */
     var painted by mutableStateOf<Look?>(null)
+    /** Windows' accent colour, 0xRRGGBB; null: none is known. */
+    private var windowsColour by mutableStateOf<Int?>(null)
+    /** How Windows is asked for it; a test has its own. */
+    internal var askColour: () -> Int? = { runCatching { windowsColour()?.toInt() }.getOrNull() }
+    /** What the wave and the rainbow move by. */
+    internal val beat = Beat()
     /** The output picked for the user's own songs ([SongOut.goTo]). */
     var place: String? = settings["output"]?.ifEmpty { null }
         private set
@@ -167,6 +177,9 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     internal val broken = ConcurrentHashMap<String, Long>()
     /** The user's other Sirens on the same Wi-Fi (Siren 링크), and what is kept the same on them. */
     val link: Link
+    override val giving get() = link
+    /** The song files they sent here. */
+    internal val kept = KeptSongs(this)
     val share: LinkShare
     /** The lyrics the user linked to a song, here or on another of their Sirens. */
     internal val lyricPins = LyricsPins(File(filesDir, "lyrics_pin"))
@@ -196,8 +209,10 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         YtmItx.init(this)
         YtmFallback.onStopped = { say(getString(R.string.fallback_signed_out)) }
         takeOver(PcVault(File(dir, "vault")), settings, prefs)
+        Looks.totalAtFirst = true
         Looks.load(prefs)
         CanvasLook.load(prefs)
+        lookAtColour()
         Meter.start.mark("settings")
         store = PlayerStore()
         folders = PcLibrary(File(dir, "music"), prefs) { getString(R.string.unknown_artist) }
@@ -355,6 +370,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** ▶/⏸; what stands still in Spotify's app beside Siren goes on in Siren's own player when that can bring lossless. */
     fun toggle() { if (besideLossless && !store.value.playback.playing && store.value.track != null) connect.takeHere(play = true) else play.toggle() }
 
+    override fun looksCame(keys: Set<String>) { super.looksCame(keys); shell.coversAgain() }
+
     /** Siren in another language at once: the window draws itself anew ([PcLanguage.now]), and what had read its words before reads them again. */
     fun speak(l: String, keepLyrics: Boolean = false) {
         val korean = PcLanguage.korean
@@ -388,6 +405,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
     /** The window is in front of the user: what the account plays elsewhere is asked, now and then, and what waited to be sent goes. */
     fun inFront() {
+        lookAtColour()
         val now = SystemClock.elapsedRealtime()
         if (now - lookedAt < LOOK_AGAIN_MS) return
         lookedAt = now
@@ -399,6 +417,23 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         sync.onAppEvent()
         if (auth.loggedIn) connect.onForeground()
         io.execute { lookAtNetwork() }
+    }
+
+    // ---- Windows' accent colour
+
+    val hasWindowsColour: Boolean get() = windowsColour != null
+
+    /** Read again whenever the window comes to the front: where it was changed is another window. */
+    internal fun lookAtColour() { windowsColour = askColour() }
+
+    /** Android's own two for the accent, which the shared look asks for as "dynamic". */
+    override fun getColor(id: Int): Int {
+        val c = windowsColour ?: return super.getColor(id)
+        return when (id) {
+            android.R.color.system_accent1_300 -> AccentFit.fit(c or OPAQUE, dark = true)
+            android.R.color.system_accent1_600 -> AccentFit.fit(c or OPAQUE, dark = false)
+            else -> super.getColor(id)
+        }
     }
 
     internal fun quiet(name: String) = { r: Runnable -> Thread(r, name).apply { isDaemon = true } }
@@ -499,6 +534,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         internal const val START_LOG = "start_log"
         private const val TOLD_SOFTWARE = "pc_told_software"
 
+        private const val OPAQUE = 0xFF000000.toInt()
         private const val LOOK_AGAIN_MS = 30_000L
 
         val dataDir: File get() = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("java.io.tmpdir"), "Siren")

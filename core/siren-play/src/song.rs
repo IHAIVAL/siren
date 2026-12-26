@@ -26,7 +26,7 @@ pub struct PhoneSong {
     pub ytm: Option<String>,
     pub ytm_album: String,
     pub ytm_artist: String,
-    /// "<server id>.<key>" of a file on a music server.
+    /// "<server id>.<key>" of a file on a music server, "link.<device>.<id there>" of one on another of the user's devices.
     pub net: Option<String>,
 }
 
@@ -35,6 +35,11 @@ pub fn some(s: &str) -> Option<String> {
 }
 
 impl PhoneSong {
+    /// Its file is on another of the user's devices.
+    pub fn is_lent(&self) -> bool {
+        self.net.as_deref().is_some_and(|n| n.starts_with("link."))
+    }
+
     pub fn of_ytm(id: &str, title: String, artist: String, album: String, duration_ms: i64, art: String) -> Self {
         Self {
             uri: format!("ytm:{id}"),

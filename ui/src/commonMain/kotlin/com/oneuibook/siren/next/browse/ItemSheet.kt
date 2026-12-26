@@ -70,6 +70,8 @@ import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ui.LocalMenus
+import com.oneuibook.siren.next.ui.Glyph
+import com.oneuibook.siren.next.ui.GlyphIcon
 import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.SirenField
@@ -101,6 +103,8 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
      * one song from its menu or the player's ＋, or a whole album or playlist page.
      */
     var sharing by mutableStateOf<SharePick?>(null)
+    /** Songs of this device on their way to another of the user's ([GiveSheet]). */
+    var giving by mutableStateOf<GivePick?>(null)
     /** The song whose other sources are shown ([ElsewhereSheet]). */
     var elsewhere by mutableStateOf<BrowseItem?>(null)
     /** The player's ＋ liked the song in the app: the shared picker's first row takes the like back (old addEntries). */
@@ -413,6 +417,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
                     net.keepSongs(listOf(n), !on); menu.say(if (on) R.string.net_unkeep_said else R.string.net_keep_said)
                 })
             }
+            givable(ctx, listOf(it)).takeIf { l -> l.isNotEmpty() }?.let { l -> add(giveEntry(ctx, menu, l, it.title, it.image)) }
             if (it.albumUri.isNotEmpty()) add(Entry(goAl, BIcon.ALBUM) {
                 m.open(Route.Detail(BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ALBUM, it.albumUri, it.albumUri, it.albumName)))
             })
@@ -476,6 +481,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
     menu.elsewhere?.let { x -> m.elsewhere?.let { ElsewhereSheet(m, a, x, it) } }
     menu.picking?.let { song -> PlaylistPicker(m, song) }
     menu.sharing?.let { pick -> SharedPicker(m, pick) }
+    menu.giving?.let { pick -> (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.giving?.let { GiveSheet(menu, it, pick) } }
     menu.asking?.let { a -> StandInAsk(menu, a) }
     menu.savingQueue?.let { (name0, uris) -> QueueSaver(menu, name0, uris) }
     if (notices) Notice(menu)
@@ -694,15 +700,16 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
     }
 }
 
-/** A sheet row: icon (or a small picture) in front of a large label. */
+/** A sheet row: icon (or a small picture; [glyph]: a device's own) in front of a large label. */
 @Composable
-internal fun SheetRow(title: String, icon: BIcon, art: String? = null, color: Color? = null, onClick: () -> Unit) {
-    LocalDesk.current?.let { it.AskRow(title, icon, art, color, onClick); return }
+internal fun SheetRow(title: String, icon: BIcon, art: String? = null, color: Color? = null, glyph: Glyph? = null, onClick: () -> Unit) {
+    LocalDesk.current?.let { it.AskRow(title, icon, art, color, glyph, onClick); return }
     val look = LocalLook.current
     val fg = color ?: if (look.dark) Color.White else Color(0xFF0A0A0C)
     Row(Modifier.fillMaxWidth().heightIn(min = ROW_DP.dp).pressable(Press.ROW, onClick).padding(start = 16.dp, end = 24.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (art != null) Art(art, Modifier.padding(end = 20.dp).size(24.dp), RoundedCornerShape(5.dp), px = 160, glyph = BIcon.LIST)
+        else if (glyph != null) GlyphIcon(glyph, fg, Modifier.padding(end = 20.dp).size(24.dp))
         else Icon(icon, fg, Modifier.padding(end = 20.dp).size(24.dp), size = 22f)
         BasicText(title, Modifier.weight(1f), style = TextStyle(fontSize = 17.sp, color = fg), maxLines = 3, overflow = TextOverflow.Ellipsis)
     }

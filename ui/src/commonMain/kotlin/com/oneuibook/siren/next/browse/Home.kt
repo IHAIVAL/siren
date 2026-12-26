@@ -62,12 +62,14 @@ class HomePrefs(private val prefs: SharedPreferences) {
         /** The rows that have a place on home, in their first order: as home stood before all of them could be moved. */
         val FIRST = listOf("recent", "made", "again", "today", "newforyou", "foryou", "artists", "liked", "savedalbums", "playlists",
             "artistrecords", "newalbums", "charts")
-        private const val ORDER = "home_order_all"
-        private const val OLD_ORDER = "home_order"
+        const val ORDER = "home_order_all"
+        const val OLD_ORDER = "home_order"
+        /** What says whether the row [id] shows. */
+        fun key(id: String) = "home_$id"
     }
 
-    fun on(id: String) = prefs.getBoolean("home_$id", true)
-    fun set(id: String, on: Boolean) = prefs.edit().putBoolean("home_$id", on).apply()
+    fun on(id: String) = prefs.getBoolean(key(id), true)
+    fun set(id: String, on: Boolean) = prefs.edit().putBoolean(key(id), on).apply()
 
     /** Every row that has a place, shown or not. Without an order of all of them: the first one, the five's places filled in the order set for them before. */
     fun order(): List<String> {

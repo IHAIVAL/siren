@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Siren link on the PC; the rest of its texts are the phone's (strings_link.xml). -->
 <resources>
-    <string name="pc_link_note">휴대폰, 태블릿, 다른 PC의 Siren을 서로 연결해요. 재생 바의 기기 단추에서 기기를 고르면 음악이 그 기기로 넘어가고 이 PC는 리모컨이 돼요. 같은 Wi-Fi 안에서만, 암호화해서 오가요.</string>
+    <string name="pc_link_note">휴대폰, 태블릿, 다른 PC의 Siren을 서로 연결해요. 재생 바의 기기 단추에서 기기를 고르면 음악이 그 기기로 넘어가고 이 PC는 리모컨이 돼요. 그 기기에 없는 곡 파일은 이 PC에서 받아 가며 재생해요. 같은 Wi-Fi 안에서만, 암호화해서 오가요.</string>
     <string name="pc_link_type_note">휴대폰이나 태블릿의 Siren에서 설정 &gt; 내 Siren 기기 &gt; 기기 추가를 누르세요. 뜨는 숫자 6자리를 3분 안에 여기에 입력하면 돼요. 두 기기가 같은 Wi-Fi에 있어야 해요.</string>
     <string name="pc_link_show">이 PC에 코드 띄우기</string>
     <string name="pc_link_show_do">코드 띄우기</string>

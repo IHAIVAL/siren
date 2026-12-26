@@ -81,6 +81,10 @@ class SharePartTest {
             assertEquals("${f?.ytm}: no film was asked for by a box that is not there", null, c.job.file)
         }
         assertNull(ShareJob("t", "a", null, null, song = ytm.track(), file = ytm).file)
+        // a song played from another of the user's devices: its file is not here
+        val lent = LocalSong.lent("local:net.link.a1b2c3d4.77", "t", "a", "b", 90_000, "")!!
+        assertEquals("a1b2c3d4", lent.lender)
+        assertNull(ShareJob("t", "a", null, null, song = lent.track(), file = lent).file)
     }
 
     @Test fun linesThatCantBeHeardSayWhy() {

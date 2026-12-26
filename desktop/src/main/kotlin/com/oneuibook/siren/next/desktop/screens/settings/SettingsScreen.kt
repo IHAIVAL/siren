@@ -93,7 +93,7 @@ internal fun SettingsScreen(app: PcApp, page: String, w: Float) {
             for ((p, groups) in shown ?: mapOf(part to all.getValue(part))) item(key = p.name) {
                 var turned by remember { mutableIntStateOf(0) }
                 Column(Modifier.padding(start = Sizes.EDGE.dp, end = Sizes.EDGE.dp).widthIn(max = WIDEST.dp).fillMaxWidth()) {
-                    for ((i, g) in groups.withIndex()) key(p, g.title, i) {
+                    for ((i, g) in groups.withIndex()) key(p, g.title, i, if (p == Part.LOOK || p == Part.HOME) app.browse.looked else 0) {
                         val title = if (shown != null && i == 0) listOfNotNull(p.title, g.title).distinct().map { stringResource(it) }.joinToString(" · ") else g.title?.let { stringResource(it) }
                         if (title != null) SettingHead(title) else Spacer(Modifier.height(if (i == 0) 8.dp else 14.dp))
                         for (s in g.all) key(s.name) { SettingLine(s, app.browse.prefs, turned) { turned++ } }

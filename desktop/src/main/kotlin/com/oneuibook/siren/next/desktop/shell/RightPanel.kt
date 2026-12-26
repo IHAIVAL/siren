@@ -16,13 +16,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -39,8 +42,10 @@ import androidx.compose.ui.util.lerp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.desktop.design.ArtSwap
 import com.oneuibook.siren.next.desktop.design.ClipPicture
 import com.oneuibook.siren.next.desktop.design.Clips
 import com.oneuibook.siren.next.desktop.design.Film
@@ -156,7 +161,9 @@ private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.sire
     val open = Modifier.hit({}, stringResource(R.string.pc_whole_twice), Mark.NONE, twice = { p.shell.whole(true) })
     Layout({
         Box(Modifier.size(cover.dp).graphicsLayer { alpha = come.cover }) {
-            Art(t.artUrl, Modifier.fillMaxSize().then(open).named(stringResource(R.string.pc_whole)), form, px = 640, rim = true)
+            val shown = rememberComing(t)
+            ArtSwap(shown to (clip != null || film != null), shown.artUrl, { (was, moved) -> if (moved || clip != null || film != null || was.artUrl == null || shown.artUrl == null) null else p.change.to(shown.id) },
+                { Offset(it.width / 2f, it.height / 2f) }, { it.width }, Modifier.fillMaxSize().clip(form).then(open).named(stringResource(R.string.pc_whole))) { (x, _) -> Art(x.artUrl, Modifier.fillMaxSize(), form, px = 640, rim = true) }
             MovingCover(p.app.clips, clip?.takeIf { !it.tall }, play, Modifier.fillMaxSize(), Modifier.clip(form).border(0.7.dp, look.coverRim, form))
             FilmFace(film, art, cover, sizes = !p.shell.whole, Modifier.clip(form).border(0.7.dp, look.coverRim, form))
         }
@@ -179,6 +186,19 @@ private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.sire
             n.place(0, lerp(a.height, foot - under() - n.height - 8.dp.roundToPx(), k))
         }
     }
+}
+
+/** The song whose cover shows: [t], once its picture is there or is known not to come. */
+@Composable
+private fun rememberComing(t: Track): Track {
+    var shown by remember { mutableStateOf(t) }
+    val url = t.artUrl
+    if (shown.artUrl == url || url == null || Images.cached(url, 640) != null) shown = t
+    else DisposableEffect(url) {
+        val ask = Images.load(url, 640) { shown = t }
+        onDispose { ask?.let(Images::cancel) }
+    }
+    return shown
 }
 
 /** A song's own [film] in the place of its cover, [side] dp large: the whole of it, and its mirror in what it leaves of that. */

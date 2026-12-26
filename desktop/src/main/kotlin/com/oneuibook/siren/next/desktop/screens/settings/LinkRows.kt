@@ -33,13 +33,15 @@ import com.oneuibook.siren.next.desktop.design.SettingRow
 import com.oneuibook.siren.next.desktop.design.Toggle
 import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.link.PcLink
+import com.oneuibook.siren.next.link.ended
+import com.oneuibook.siren.next.link.wordsOf
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.delay
 
 /** 내 Siren 기기 (Siren 링크): the phone's page of that name (next/…/settings/LinkSettings.kt) as a PC goes about it. */
 internal fun linkRows(app: PcApp): List<Settings> = listOf(Settings(null,
-    Setting.Own(R.string.link_on, R.string.pc_link_note, R.string.link_enter_code, R.string.link_add_device, R.string.pc_link_show, R.string.pc_link_listen, R.string.link_new_group, R.string.link_found, R.string.link_sync_note) { MySirens(app) }))
+    Setting.Own(R.string.link_on, R.string.pc_link_note, R.string.link_enter_code, R.string.link_add_device, R.string.pc_link_show, R.string.pc_link_listen, R.string.link_new_group, R.string.link_found, R.string.link_looks, R.string.link_sync_note) { MySirens(app) }))
 
 @Composable
 private fun MySirens(app: PcApp) {
@@ -63,6 +65,7 @@ private fun MySirens(app: PcApp) {
         if (paired) SettingRow(stringResource(R.string.link_new_group), stringResource(R.string.link_new_group_note)) { WordButton(stringResource(R.string.link_new_group)) { link.newGroup() } }
     }
     if (paired) Others(app)
+    if (paired) Parcels(app)
     SettingHead(stringResource(R.string.pc_this))
     Name(app)
     var listen by remember { mutableStateOf(app.prefs.getBoolean(PcLink.LISTEN, false)) }
@@ -118,6 +121,9 @@ private fun Others(app: PcApp) {
     SettingHead(stringResource(R.string.link_found))
     if (peers.isEmpty()) SettingRow(stringResource(if (running) R.string.link_searching else R.string.link_none_found), if (running) stringResource(R.string.pc_link_none) else null)
     for (p in peers) SettingRow(p.name, listOf(p.title, p.artist).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { stringResource(R.string.link_idle) }, icon = BIcon.DEVICE)
+    var looks by remember { mutableStateOf(app.share.looks.on) }
+    val same = stringResource(R.string.link_looks)
+    SettingRow(same, stringResource(R.string.link_looks_note)) { Toggle(looks, same) { looks = it; app.share.looks.setOn(it) } }
     val came by app.share.status.collectAsState()
     val covers by app.share.covers.waiting.collectAsState()
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
@@ -125,6 +131,18 @@ private fun Others(app: PcApp) {
         if (came.lastAt > 0) Note(stringResource(R.string.link_sync_last, came.from, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(came.lastAt))), Modifier.padding(top = 4.dp))
         if (covers.coming > 0) Note(stringResource(R.string.link_covers_coming, covers.coming), Modifier.padding(top = 4.dp), lines = 3)
         if (covers.full > 0) Note(stringResource(R.string.link_covers_full, covers.full), Modifier.padding(top = 4.dp), lines = 3)
+    }
+}
+
+/** Song files on their way to another device, or coming from one ("다른 기기로 보내기" is in a song's and an album's menu). */
+@Composable
+private fun Parcels(app: PcApp) {
+    val parcels by app.link.parcels.collectAsState()
+    DisposableEffect(app) { onDispose { app.link.parcelsSeen() } }
+    if (parcels.isEmpty()) return
+    SettingHead(stringResource(R.string.give_group))
+    for (p in parcels) SettingRow(stringResource(if (p.sent) R.string.give_to else R.string.give_from, p.name), wordsOf(app, p), icon = if (p.sent) BIcon.DEVICE else BIcon.DOWNLOAD) {
+        WordButton(stringResource(if (p.ended) R.string.close else R.string.give_stop)) { app.link.stopParcel(p.id) }
     }
 }
 

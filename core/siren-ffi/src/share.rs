@@ -4,7 +4,9 @@ use crate::hold;
 use crate::link::SirenLink;
 use crate::playlists::{PlaylistDone, PlaylistFile, done};
 use crate::sending::SendingFile;
-use siren_link::share::{Cover, CoverCrop, CoverPhoto, Edit, Exchange, GivenCover, Home, Places, Share, Thing, Timing};
+use siren_link::share::{
+    Cover, CoverCrop, CoverPhoto, Edit, Exchange, GivenCover, Home, LookValue, Places, Share, Thing, Timing,
+};
 use siren_play::song::PhoneSong;
 use siren_sync::playlists::{Now, Playlists};
 use siren_sync::servers::Server;
@@ -25,6 +27,7 @@ pub enum Thing {
     LyricsLink,
     LyricsTiming,
     Cover,
+    Look,
     Songs,
 }
 
@@ -59,6 +62,12 @@ pub struct CoverCrop {
     pub right: i32,
     pub bottom: i32,
     pub square: i32,
+}
+
+#[uniffi::remote(Record)]
+pub struct LookValue {
+    pub at: i64,
+    pub value: Option<String>,
 }
 
 /// A change another device made to the shared playlists.
@@ -119,6 +128,12 @@ pub trait ShareHome: Send + Sync {
     fn cover_file(&self, name: String) -> Option<String>;
     /// A missing file came whole, at the path `at` until this returns.
     fn cover_file_came(&self, name: String, at: String);
+
+    /// The settings of how the app looks that were ever set; none while the user keeps those of this device for itself.
+    fn looks(&self) -> Vec<String>;
+    fn look(&self, key: String) -> Option<LookValue>;
+    /// What `key` is set to from now on (null: as it was at first); false: no such setting here, or none are taken.
+    fn put_look(&self, key: String, l: LookValue) -> bool;
 }
 
 struct Around {
@@ -190,6 +205,15 @@ impl Home for Around {
     fn cover_file_came(&self, name: &str, at: &Path) {
         self.app.cover_file_came(name.into(), at.to_string_lossy().into_owned());
     }
+    fn looks(&self) -> Vec<String> {
+        self.app.looks()
+    }
+    fn look(&self, key: &str) -> Option<LookValue> {
+        self.app.look(key.into())
+    }
+    fn put_look(&self, key: &str, l: LookValue) -> bool {
+        self.app.put_look(key.into(), l)
+    }
 }
 
 #[uniffi::export]
@@ -218,8 +242,8 @@ impl SirenLink {
         self.0.keep_same(Share::start(x, Arc::downgrade(&self.0)));
     }
 
-    /// The user changed the thing `key` here: a server's or playlist's id, the player's id of a song, or
-    /// what a cover is given to ([`ShareHome::covers`]).
+    /// The user changed the thing `key` here: a server's or playlist's id, the player's id of a song,
+    /// what a cover is given to ([`ShareHome::covers`]), or a setting ([`ShareHome::looks`]).
     pub fn changed_here(&self, what: Thing, key: String) {
         self.0.changed_here(what, key);
     }

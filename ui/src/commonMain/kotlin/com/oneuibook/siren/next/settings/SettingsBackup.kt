@@ -62,6 +62,8 @@ class SettingsBackup(
             "link_id", "link_name",
             // whether this PC waits for others to come to it (it opens a port, and Windows asks about that)
             "link_listen",
+            // whether this device looks as the others do, and when each look was set here
+            LookShare.PREF, LookShare.TIMES,
             // the queue it played last and what was heard on it (a song of the phone is a number that is another song elsewhere)
             "mixed_queue", "home_seen", "home_heard_app", "home_heard_all",
             // the signed-in accounts: likes not yet sent, what is known of their likes, who they are, what they were told

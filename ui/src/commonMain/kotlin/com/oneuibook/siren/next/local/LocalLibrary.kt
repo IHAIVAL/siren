@@ -97,13 +97,16 @@ abstract class LocalLibrary(
     /** The songs by their track ids, made again when the songs change (the queue asks for some fifty songs one by one at a tap, on the main thread). */
     @Volatile private var ids: Pair<List<LocalSong>, Map<String, LocalSong>>? = null
 
-    /** The song with the track id [id]; the PC also knows those opened by themselves, which are in no list. */
-    open fun song(id: String): LocalSong? = byId()[id]
-
     fun byId(): Map<String, LocalSong> {
         val l = songs
         return ids?.takeIf { it.first === l }?.second ?: l.associateBy { it.trackId.value }.also { ids = l to it }
     }
+
+    /** The songs of the user's other devices played here from there, by their track ids ([com.oneuibook.siren.next.link.LentSongs]; the app sets it). They are in no list. */
+    @Volatile var lent: (String) -> LocalSong? = { null }
+
+    /** The song of the track [id], of this library or lent by another device; the PC also knows those opened by themselves, which are in no list. */
+    open fun song(id: String): LocalSong? = byId()[id] ?: lent(id)
 
     /** [song]'s file, asked for one song at a time (a worker thread); null when nothing is known of it. */
     open fun fileOf(song: LocalSong): FileFacts? = null
@@ -194,7 +197,8 @@ abstract class LocalLibrary(
 
         fun item(t: LocalSong): BrowseItem = BrowseItem(TYPE_TRACK, t.trackId.value, t.uri, t.title, t.artist, t.art.ifEmpty { null },
             durationMs = t.durationMs, albumUri = t.albumKey, albumName = t.albumGroup ?: t.album, trackNumber = t.trackNo,
-            artistUri = t.artistKey, artistName = t.artist, added = t.added * 1000)
+            // (a song on another device has no page here)
+            artistUri = if (t.lender == null) t.artistKey else "", artistName = t.artist, added = t.added * 1000)
 
         fun groupItem(key: String, l: List<LocalSong>, album: Boolean): BrowseItem {
             val f = l.first()

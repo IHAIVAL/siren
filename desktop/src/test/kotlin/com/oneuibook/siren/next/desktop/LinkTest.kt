@@ -1,111 +1,23 @@
 package com.oneuibook.siren.next.desktop
 
-import android.widget.Toast
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.Service
 import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.net.NetServer
 import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
-import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.state.OutputDevice
-import java.awt.EventQueue
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.file.Files
-import java.util.concurrent.CopyOnWriteArrayList
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 
-/**
- * Siren 링크 between whole PC apps over real sockets of this machine: [laptop] as a PC is, without a port of its own;
- * [desk] lets others find it, as every phone and tablet does.
- */
-class LinkTest {
-    private val dir: File = Files.createTempDirectory("siren").toFile()
-    private val wifi = Wifi()
-    private lateinit var laptop: PcApp
-    private lateinit var desk: PcApp
-    private val outputs = CopyOnWriteArrayList<FakeOutput>()
-    private val told = CopyOnWriteArrayList<String>()
-
-    @Before fun open() {
-        Libraries.find()
-        for (n in 1..4) File(dir, "music/가수/앨범/0$n - 노래 $n.wav").apply { parentFile.mkdirs() }.writeBytes(silence(n))
-        laptop = pc("laptop") {}
-        desk = pc("desk") { it.prefs.edit().putBoolean(PcLink.LISTEN, true).apply() }
-        SecureVault.seal = object : SecureVault.Seal { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed }
-        Toast.shown = { told += it }
-        ui { for (a in listOf(laptop, desk)) { a.share.install(); a.link.install() } }
-    }
-
-    @After fun close() { laptop.close(); desk.close(); wifi.cut(); dir.deleteRecursively() }
-
-    private fun pc(name: String, first: (PcApp) -> Unit): PcApp {
-        lateinit var app: PcApp
-        ui {
-            app = PcApp(File(dir, name), Http { _, _, _, _ -> error("no network") }, names = wifi.net,
-                out = SongOut { rate, ahead, place -> FakeOutput(name, rate, ahead).also { outputs += it } })
-            first(app)
-            app.link.setName(name)
-            app.folders.load()
-            app.folders.useFolders(listOf(File(dir, "music").path))
-        }
-        until("the songs of $name") { app.library.songs.size == 4 && app.folders.scan.value.unread == null }
-        return app
-    }
-
-    /** A song that lasts longer than any test: two minutes and [n] seconds of nothing. */
-    private fun silence(n: Int): ByteArray {
-        val rate = 22_050
-        val size = rate * (120 + n) * 2
-        return ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN).put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray())
-            .putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(size).array()
-    }
-
-    private fun ui(f: () -> Unit) = EventQueue.invokeAndWait(f)
-    private fun until(what: String, s: Int = 20, there: () -> Boolean) {
-        val end = System.nanoTime() + s * 1_000_000_000L
-        while (true) {
-            var ok = false
-            ui { ok = there() }
-            if (ok) return
-            assertTrue(what, System.nanoTime() < end)
-            Thread.sleep(20)
-        }
-    }
-
-    /** Something is heard of [app] (by its folder's name) in the next moment. */
-    private fun heard(app: PcApp): Boolean {
-        val out = outputs.filter { it.name == app.dir.name }
-        val before = out.sumOf { it.heard() }
-        Thread.sleep(300)
-        return out.sumOf { it.heard() } > before
-    }
-
-    /** [desk] shows a code and [laptop] types it. */
-    private fun pair() {
-        ui { desk.link.startPairing() }
-        val code = (desk.link.core.now().pairing as Pairing.Showing).code
-        ui { assertTrue(laptop.link.join(code)) }
-        until("in one group") { laptop.link.pairing.value is Pairing.Done && desk.link.pairing.value is Pairing.Done }
-        until("in reach of each other") { peer(laptop) != null && peer(desk) != null }
-    }
-
-    private fun peer(of: PcApp) = of.link.peers.value.firstOrNull()
-    private fun PcApp.playFiles(at: Int = 0) = ui { play.playLocal(library.songs.sortedBy { it.title }, at) }
-    private val PcApp.now get() = store.value.track?.title
-    private val PcApp.sounds get() = local.owns && store.value.playback.playing
-
+/** Siren 링크 between whole PC apps ([TwoSirens]). */
+class LinkTest : TwoSirens() {
     @Test fun `a code shown on one is typed on the other, and only that one opens a port`() {
         ui { desk.link.startPairing() }
         val code = (desk.link.core.now().pairing as Pairing.Showing).code

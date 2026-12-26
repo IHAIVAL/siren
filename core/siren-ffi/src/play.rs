@@ -315,9 +315,11 @@ pub trait PlayShell: Send + Sync {
     fn say_failed(&self);
     /// A stream broke twice at the same place: it is held there.
     fn say_held(&self);
-    fn say_unreachable(&self);
-    /// The song playing and the one after it, as soon as they are known.
-    fn ahead(&self, now: PhoneSong, next: Option<PhoneSong>);
+    /// `song` can't be had where it is: a music server's, or another device's.
+    fn say_unreachable(&self, song: Option<PhoneSong>);
+    /// The song playing and the one after it, as soon as they are known; `later`: the songs further on whose bytes come from
+    /// elsewhere (their `net`).
+    fn ahead(&self, now: PhoneSong, next: Option<PhoneSong>, later: Vec<String>);
     fn art_changed(&self, song: PhoneSong);
     /// The sleep timer waits for the end of this song.
     fn holds_next(&self) -> bool;
@@ -435,11 +437,11 @@ impl Shell for Phone {
     fn say_held(&self) {
         self.0.say_held();
     }
-    fn say_unreachable(&self) {
-        self.0.say_unreachable();
+    fn say_unreachable(&self, song: Option<&PhoneSong>) {
+        self.0.say_unreachable(song.cloned());
     }
-    fn ahead(&self, now: &PhoneSong, next: Option<&PhoneSong>) {
-        self.0.ahead(now.clone(), next.cloned());
+    fn ahead(&self, now: &PhoneSong, next: Option<&PhoneSong>, later: Vec<String>) {
+        self.0.ahead(now.clone(), next.cloned(), later);
     }
     fn art_changed(&self, song: &PhoneSong) {
         self.0.art_changed(song.clone());

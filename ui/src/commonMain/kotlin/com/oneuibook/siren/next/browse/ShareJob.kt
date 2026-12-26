@@ -35,8 +35,8 @@ class ShareJob(
     val lines: List<ShareLine> = emptyList(), val at: Int = -1, val link: String = "", val song: Track? = null,
     file: LocalSong? = null,
 ) {
-    /** (YouTube Music's songs have the same player, but are no files) */
-    val file: LocalSong? = file?.takeIf { it.ytm == null }
+    /** (YouTube Music's songs have the same player, but are no files; one lent by another of the user's devices is read there, not here) */
+    val file: LocalSong? = file?.takeIf { it.ytm == null && it.lender == null }
 
     companion object {
         /** The most lines on a picture (5 until the user's "좀 늘려줘", 12-25): as many as a story holds in every look, translations too, at letters still read. */

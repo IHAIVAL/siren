@@ -3,11 +3,13 @@
 
 use siren_link::here::{Here, Play, Press, Queue};
 use siren_link::hub::Way;
+use siren_link::lane::{Lender, Lent, Trouble, What};
 use siren_link::link::{
-    About, GOT_MS, IDLE_MS, Link, MOVE_MS, Note, Pairing, QUIET_MS, STATE_EVERY_MS, Service, Shell,
+    About, GOT_MS, IDLE_MS, Kept, LENT_MS, Link, MOVE_MS, Note, Pairing, Parcel, ParcelState, QUIET_MS, STATE_EVERY_MS,
+    Service, Shell,
 };
 use siren_link::net::Carrier;
-use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, Places, Share, Thing, Timing};
+use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, LookValue, Places, Share, Thing, Timing};
 use siren_link::wire::{Peer, Song};
 use siren_link::{link, same_file};
 use siren_play::host::Far;
@@ -64,6 +66,12 @@ struct Device {
     searching: Mutex<()>,
     ways: Mutex<Vec<(Way, Weak<Device>)>>,
     awake: AtomicBool,
+    dir: Scratch,
+    /// The files of its library, by the songs' ids.
+    files: Mutex<BTreeMap<String, PathBuf>>,
+    free: AtomicI64,
+    /// What was put among its songs.
+    kept: Mutex<Vec<Kept>>,
 }
 
 struct Unwatched;
@@ -77,6 +85,24 @@ struct Of(Weak<Device>);
 impl Of {
     fn get(&self) -> Arc<Device> {
         self.0.upgrade().expect("the device is there as long as its test")
+    }
+}
+
+impl Lender for Of {
+    fn lend(&self, id: &str) -> Option<Lent> {
+        let d = self.0.upgrade()?;
+        d.note(format!("lend {id}"));
+        let p = d.files.lock().unwrap().get(id).cloned()?;
+        Some(Lent {
+            name: p.file_name()?.to_str()?.into(),
+            file: std::fs::File::open(p).ok()?,
+        })
+    }
+    fn lend_art(&self, id: &str) -> Option<Vec<u8>> {
+        (id == "7").then(|| b"a picture".to_vec())
+    }
+    fn lend_words(&self, id: &str) -> Option<String> {
+        (id == "7").then(|| "[00:01.00]비".to_owned())
     }
 }
 
@@ -158,6 +184,30 @@ impl Shell for Of {
         self.get().note(format!("ask {title}"));
         drop(self.get().searching.lock().unwrap());
         (artist != "nobody").then(|| ytm(&format!("found{title:_<6}"), title, duration_ms))
+    }
+    fn borrowed(&self, s: PhoneSong) -> PhoneSong {
+        PhoneSong {
+            art: "its picture".into(),
+            ..s
+        }
+    }
+    fn parts(&self) -> Option<PathBuf> {
+        Some(self.get().dir.path("parts"))
+    }
+    fn free(&self) -> i64 {
+        self.get().free.load(SeqCst)
+    }
+    fn keep(&self, k: &Kept) -> bool {
+        let d = self.get();
+        let to = k.folders.iter().fold(d.dir.path("kept"), |p, f| p.join(f));
+        std::fs::create_dir_all(&to).unwrap();
+        std::fs::rename(&k.file, to.join(&k.name)).unwrap();
+        d.library
+            .lock()
+            .unwrap()
+            .push(file(99, &k.title, &k.artist, k.duration_ms));
+        d.kept.lock().unwrap().push(k.clone());
+        true
     }
 }
 
@@ -275,6 +325,10 @@ impl World {
             searching: Mutex::default(),
             ways: Mutex::default(),
             awake: AtomicBool::new(false),
+            dir: Scratch::new(&format!("link_{id}")),
+            files: Mutex::default(),
+            free: AtomicI64::new(i64::MAX / 4),
+            kept: Mutex::default(),
         });
         let of = || Arc::new(Of(Arc::downgrade(&d)));
         let _ = d.link.set(Arc::new(Link::new(id.into(), of(), of(), store)));
@@ -956,6 +1010,15 @@ impl Home for OneCover {
     fn cover_file_came(&self, name: &str, at: &Path) {
         std::fs::rename(at, self.dir.path(name)).unwrap();
     }
+    fn looks(&self) -> Vec<String> {
+        Vec::new()
+    }
+    fn look(&self, _: &str) -> Option<LookValue> {
+        None
+    }
+    fn put_look(&self, _: &str, _: LookValue) -> bool {
+        false
+    }
 }
 
 fn shares(d: &Arc<Device>) -> Arc<OneCover> {
@@ -1193,4 +1256,306 @@ fn one_open_port_is_enough_for_two() {
     discover_all(&w, Service::Siren, &[&a, &b]);
     a.until("b in reach", |d| d.link().now().peers.len() == 1);
     b.until("a in reach", |d| d.link().now().peers.len() == 1);
+}
+
+// ---- song files between two devices
+
+/// Two in a group on this machine's sockets, in reach of each other; `a` has the lower id.
+fn in_reach(w: &Arc<World>, a: &str, b: &str) -> [Arc<Device>; 2] {
+    let both = [w.device(a, "S20"), w.device(b, "탭 S10+")];
+    meet(w, &both);
+    both
+}
+
+fn meet(w: &World, both: &[Arc<Device>; 2]) {
+    for d in both {
+        d.allowed.store(true, SeqCst);
+        d.link().start();
+    }
+    discover_all(w, Service::Siren, &both.each_ref());
+    for d in both {
+        d.until("the other in reach", |d| d.link().now().peers.len() == 1);
+        assert!(d.link().now().peers[0].files);
+    }
+}
+
+/// `d` has a song file "Rain" of `n` bytes, number 7.
+fn has_rain(d: &Device, n: usize) -> Vec<u8> {
+    has(d, 7, "Rain", n)
+}
+
+fn has(d: &Device, id: i64, title: &str, n: usize) -> Vec<u8> {
+    let bytes: Vec<u8> = (0..n).map(|i| (i * 7 % 251) as u8).collect();
+    let p = d.dir.path(&format!("{title}.flac"));
+    std::fs::write(&p, &bytes).unwrap();
+    d.files.lock().unwrap().insert(id.to_string(), p);
+    d.library.lock().unwrap().push(file(id, title, "Band", 180_000));
+    bytes
+}
+
+/// All of `peer`'s song `id`, read on `d` a piece at a time.
+fn borrow(d: &Device, peer: &str, id: &str) -> Vec<u8> {
+    let (link, about) = (d.link(), d.link().stat(peer, What::Song, id).unwrap());
+    let (mut all, mut b) = (Vec::new(), vec![0; 300_000]);
+    loop {
+        match link.read(peer, What::Song, id, all.len() as i64, &mut b).unwrap() {
+            0 => break,
+            n => all.extend_from_slice(&b[..n]),
+        }
+    }
+    assert_eq!(about.size, all.len() as i64);
+    all
+}
+
+/// As a thread of its own asks, while everyone's main thread goes on.
+fn meanwhile<T: Send + 'static>(d: &Arc<Device>, f: impl FnOnce(&Arc<Device>) -> T + Send + 'static) -> T {
+    let own = d.clone();
+    let t = std::thread::spawn(move || f(&own));
+    d.until("an answer", |_| t.is_finished());
+    t.join().unwrap()
+}
+
+#[test]
+fn a_song_is_read_from_the_device_that_has_it_whoever_dialled() {
+    let w = Arc::<World>::default();
+    let [a, b] = in_reach(&w, "aaaaaaaa1", "bbbbbbbb2");
+    let (of_a, of_b) = (has_rain(&a, 1_300_000), has_rain(&b, 700_000));
+    // (a dialled the talk: b asks it to dial, too)
+    assert_eq!(meanwhile(&a, |a| borrow(a, "bbbbbbbb2", "7")), of_b);
+    assert_eq!(meanwhile(&b, |b| borrow(b, "aaaaaaaa1", "7")), of_a);
+    let extra = meanwhile(&b, |b| {
+        let mut buf = [0; 100];
+        let n = b.link().read("aaaaaaaa1", What::Words, "7", 0, &mut buf).unwrap();
+        (
+            String::from_utf8_lossy(&buf[..n]).into_owned(),
+            b.link().stat("aaaaaaaa1", What::Art, "7").unwrap().size,
+        )
+    });
+    assert_eq!(extra, ("[00:01.00]비".to_owned(), 9));
+}
+
+#[test]
+fn only_a_song_of_the_library_can_be_asked_for() {
+    let w = Arc::<World>::default();
+    let [a, b] = in_reach(&w, "aaaaaaaa1", "bbbbbbbb2");
+    has_rain(&b, 10);
+    let path = b.files.lock().unwrap()["7"].to_str().unwrap().to_owned();
+    for id in [&*path, "/etc/hostname", "../7", "8", ""] {
+        let id = id.to_owned();
+        let got = meanwhile(&a, move |a| a.link().stat("bbbbbbbb2", What::Song, &id));
+        assert!(matches!(got, Err(Trouble::None)), "{got:?}");
+    }
+    // (and the connection goes on after it)
+    assert_eq!(meanwhile(&a, |a| borrow(a, "bbbbbbbb2", "7")).len(), 10);
+}
+
+#[test]
+fn a_stranger_on_the_wifi_gets_nothing() {
+    use std::io::{Read, Write};
+    let w = Arc::<World>::default();
+    let [_a, b] = in_reach(&w, "aaaaaaaa1", "bbbbbbbb2");
+    has_rain(&b, 10);
+    b.log();
+    let port = w
+        .announced
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|x| x.1.ends_with("bbbbbbbb2"))
+        .unwrap()
+        .2;
+    let ask = |id: &str| {
+        let mut s = std::net::TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        s.write_all(&[b"SLN1", &[id.len() as u8][..], id.as_bytes(), &[3; 32]].concat())
+            .unwrap();
+        // (a question that is not sealed with the group's key)
+        let _ = s.write_all(&[&40u32.to_be_bytes()[..], &[9; 40]].concat());
+        let mut all = Vec::new();
+        let _ = s.read_to_end(&mut all);
+        all
+    };
+    // (one that names no device of the group hears nothing, one that does no more than the id and 32 random bytes)
+    assert_eq!(ask("cccccccc3"), b"");
+    assert_eq!(ask("bbbbbbbb2"), b"");
+    assert_eq!(ask("aaaaaaaa1").len(), 1 + 9 + 32);
+    assert!(b.log().is_empty(), "nothing was looked up");
+}
+
+#[test]
+fn a_song_file_handed_over_plays_from_the_device_that_has_it() {
+    let w = Arc::<World>::default();
+    let [a, b] = in_reach(&w, "aaaaaaaa1", "bbbbbbbb2");
+    let bytes = has_rain(&a, 900_000);
+    let list = [file(7, "Rain", "Band", 180_000), file(8, "Snow", "Band", 200_000)];
+    b.library.lock().unwrap().push(file(55, "Snow", "Band", 200_900));
+    *a.queue.lock().unwrap() = Queue::Phone {
+        queue: Arc::new(list.into_iter().map(Arc::new).collect()),
+        index: 0,
+        radio: false,
+    };
+    a.plays("local:7", "Rain", true);
+    a.link().hand(a.peer("bbbbbbbb2"));
+    b.until("it plays there", |b| b.title() == "started");
+    assert!(b.store.with(|s| s.is_on("local:net.link.aaaaaaaa1.7")));
+    assert!(
+        b.log().iter().all(|l| !l.starts_with("ask")),
+        "YouTube Music is not asked"
+    );
+    {
+        let q = b.queue.lock().unwrap().clone();
+        let Queue::Phone { queue, .. } = q else { panic!("{q:?}") };
+        assert_eq!((&*queue[0].title, &*queue[0].art), ("Rain", "its picture"));
+        assert_eq!(queue[1].id, 55, "its own file of the same song");
+    }
+    assert_eq!(meanwhile(&b, |b| borrow(b, "aaaaaaaa1", "7")), bytes);
+    // (a shows its own file, not another device's)
+    a.until("a is its remote", |a| a.link().is_remote());
+    w.pass(300, &[&b]);
+    a.until("what b plays", |a| {
+        a.title() == "started" || a.store.with(|s| s.is_on("local:7"))
+    });
+    assert!(a.store.with(|s| s.is_on("local:7")));
+
+    // back again: its own file
+    a.link().give_back();
+    a.until("it is back", |a| {
+        !a.link().is_remote() && a.store.with(|s| s.is_on("local:7"))
+    });
+}
+
+#[test]
+fn the_link_goes_on_while_another_device_reads_a_song_here() {
+    let w = Arc::<World>::default();
+    let [a, b] = in_reach(&w, "aaaaaaaa1", "bbbbbbbb2");
+    has_rain(&a, 10);
+    a.on_screen.store(false, SeqCst);
+    meanwhile(&b, |b| borrow(b, "aaaaaaaa1", "7"));
+    assert!(a.link().now().peers.len() == 1);
+    w.pass(LENT_MS - IDLE_MS, &[&a, &b]);
+    assert!(a.link().now().running);
+    w.pass(3 * IDLE_MS, &[&a, &b]);
+    assert!(!a.link().now().running, "nobody read for ten minutes");
+}
+
+fn parcel(d: &Device) -> Parcel {
+    d.link().now().parcels.last().expect("a parcel").clone()
+}
+
+fn state(p: &Parcel) -> (ParcelState, u32, u32, u32) {
+    (p.state, p.done, p.had, p.failed)
+}
+
+#[test]
+fn song_files_sent_are_kept_there() {
+    for (from, to) in [("aaaaaaaa1", "bbbbbbbb2"), ("bbbbbbbb2", "aaaaaaaa1")] {
+        let w = Arc::<World>::default();
+        let [a, b] = in_reach(&w, from, to);
+        let rain = has_rain(&a, 1_200_000);
+        has(&a, 8, "Snow", 1000);
+        let mut songs = a.library.lock().unwrap().clone();
+        // (gone since its library was read)
+        songs.push(file(9, "Gone", "Band", 1000));
+        // (none of its own files: not sent)
+        songs.push(ytm("abcdefghijk", "Idol", 213_000));
+        songs.push(PhoneSong {
+            net: Some("0a1b2c3d.0011223344556677".into()),
+            ..file(0, "Server", "Band", 1000)
+        });
+        b.library.lock().unwrap().push(file(55, "Snow", "Band", 180_500));
+        a.link().give(a.peer(to), songs);
+        a.until("all there", |a| parcel(a).state.is_over());
+        let of_a = parcel(&a);
+        assert_eq!((state(&of_a), of_a.total), ((ParcelState::Done, 1, 1, 1), 3));
+        let of_b = parcel(&b);
+        assert_eq!(
+            (state(&of_b), of_b.sent, &*of_b.name),
+            ((ParcelState::Done, 1, 1, 1), false, "S20")
+        );
+        let kept = b.kept.lock().unwrap()[0].clone();
+        assert_eq!((&*kept.name, kept.folders), ("Rain.flac", vec!["Band".to_owned()]));
+        assert_eq!(kept.art.as_deref(), Some(&b"a picture"[..]));
+        assert_eq!(kept.words.as_deref(), Some("[00:01.00]비"));
+        assert_eq!(std::fs::read(b.dir.path("kept/Band/Rain.flac")).unwrap(), rain);
+        assert_eq!(std::fs::read_dir(b.dir.path("parts")).unwrap().count(), 0);
+        for d in [&a, &b] {
+            let said = d.log().into_iter().filter(|l| l.starts_with("say Parcel")).count();
+            assert_eq!(said, 1, "said once at the end");
+            d.link().parcels_seen();
+            assert!(d.link().now().parcels.is_empty());
+        }
+    }
+}
+
+#[test]
+fn a_parcel_goes_on_when_the_other_device_is_back() {
+    let w = Arc::<World>::default();
+    let both = in_reach(&w, "aaaaaaaa1", "bbbbbbbb2");
+    let [a, b] = &both;
+    has(a, 8, "Snow", 1000);
+    has_rain(a, 1_200_000);
+    let songs = a.library.lock().unwrap().clone();
+    // (b is looking through its songs still when the Wi-Fi goes)
+    let held = b.library.lock().unwrap();
+    a.link().give(a.peer("bbbbbbbb2"), songs);
+    b.until("b is told", |b| b.link().now().parcels.len() == 1);
+    for d in &both {
+        d.link().wifi(false);
+    }
+    a.until("b away", |a| a.link().now().peers.is_empty());
+    drop(held);
+    assert_eq!(parcel(a).state, ParcelState::Waiting);
+    b.until("a away", |b| {
+        b.link()
+            .now()
+            .parcels
+            .last()
+            .is_some_and(|p| p.state == ParcelState::Waiting)
+    });
+    assert!(b.kept.lock().unwrap().is_empty());
+    assert!(a.link().now().busy && b.link().now().busy);
+
+    discover_all(&w, Service::Siren, &both.each_ref());
+    a.until("all there", |a| parcel(a).state.is_over());
+    assert_eq!(state(&parcel(a)), (ParcelState::Done, 2, 0, 0));
+    b.until("b knows", |b| state(&parcel(b)) == (ParcelState::Done, 2, 0, 0));
+}
+
+#[test]
+fn a_parcel_ends_when_told_when_there_is_no_room_and_when_nobody_comes_back() {
+    let w = Arc::<World>::default();
+    let both = in_reach(&w, "aaaaaaaa1", "bbbbbbbb2");
+    let [a, b] = &both;
+    has_rain(a, 1000);
+    let songs = a.library.lock().unwrap().clone();
+    let give = || a.link().give(a.peer("bbbbbbbb2"), songs.clone());
+
+    b.free.store(100, SeqCst);
+    give();
+    a.until("no room", |a| parcel(a).state == ParcelState::Full);
+    assert_eq!(parcel(b).state, ParcelState::Full);
+    b.free.store(i64::MAX / 4, SeqCst);
+
+    let held = b.library.lock().unwrap();
+    give();
+    assert_eq!(a.link().now().parcels.len(), 1, "in place of the one that ended");
+    b.until("it comes", |b| parcel(b).state == ParcelState::Going);
+    b.link().stop_parcel(parcel(b).id);
+    a.until("a knows", |a| parcel(a).state == ParcelState::Stopped);
+    drop(held);
+    assert_eq!(parcel(b).state, ParcelState::Stopped);
+    assert!(b.kept.lock().unwrap().is_empty());
+
+    b.link().stop();
+    a.until("b away", |a| a.link().now().peers.is_empty());
+    a.link().give(
+        Peer {
+            id: "bbbbbbbb2".into(),
+            ..Peer::default()
+        },
+        songs.clone(),
+    );
+    assert_eq!(parcel(a).state, ParcelState::Waiting);
+    w.pass(11 * 60_000, &[a]);
+    assert_eq!(parcel(a).state, ParcelState::Lost);
 }

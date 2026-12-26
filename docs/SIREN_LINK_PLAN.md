@@ -135,6 +135,8 @@ B를 고른 이유: 넘기기와 동기화를 길 하나로 하고, 꺼져 있�
 2. 없으면 **보낸 기기에서 파일을 받아 가며 재생**(L4): 받는 기기가 필요한 구간을 `need`로 묻고 보낸 기기가 256 KB 조각(`chunk`, 암호화)으로 답함.
    YouTube Music 스트림과 같은 틀(`YtmRange` / `YtmSource`의 `MediaDataSource`)로 재생하고 **파일로 저장하지 않는다**(메모리 버퍼만).
    보낸 기기의 Siren이 살아 있고 온라인일 때만. 설정 "기기 곡 보내기"(기본: Wi-Fi에서만).
+   **만든 것(12-26, 12-14에 바뀐 대로 같은 Wi-Fi 직접)**: 곡 바이트는 말하는 연결 옆의 따로 연 암호화 연결로 오가고(`core/siren-link/src/lane.rs`), 받는 쪽은 음악 서버 곡과 같은 길로 읽는다
+   (`siren-sources/folders`). 사용자 자신의 파일이라 그 재생 캐시도 같이 쓴다(메모리만 쓰려던 것에서 바뀜). 따로 설정은 없다: 짝지은 기기끼리만, 라이브러리의 곡 번호로만 묻는다.
 3. 그것도 안 되면 **YouTube Music·Spotify에서 같은 곡**(폴백 모드의 고르는 규칙 `YtmFallback`: 공식 음원, 길이 3초 안). 못 찾으면 건너뛰고 흐리게.
 
 내 파일을 내 기기끼리만 옮겨 재생하는 것이라 "스트리밍 음원 추출·저장"에 해당하지 않는다(YouTube Music·Spotify 음원 바이트는 방으로 보내지 않는다).
@@ -171,7 +173,7 @@ B를 고른 이유: 넘기기와 동기화를 길 하나로 하고, 꺼져 있�
 | **L2 넘기기·리모컨** | `LinkSession`, 넘김·붙기·돌려받기, `OutputDevice.Kind.SIREN`, `Outputs` 줄, `PlayRouter`의 세 번째 길, `LinkRemote`. Spotify·YouTube Music·공용 플레이리스트. 기기 곡은 6절 1번·3번만 | `link/`, `playback/PlayRouter.kt`, `output/Outputs.kt`, `state/PlayerState.kt`, `SirenApp.kt` | L |
 | **L3 기기 간 동기화** | `rid`, `PlaylistMerge`, `doc` 주고받기, 처음 묶을 때 합치기, 기기 곡 줄, `SpotifySync` 짝 | `playlist/UnifiedPlaylists.kt`, `playlist/PlaylistMerge.kt`(새), `spotify/SpotifySync.kt` | M~L |
 | **L3b 가사 연결·보정 동기화** | 곡마다 손으로 한 가사 연결(가사·번역 출처 고름)과 싱크 보정을 `doc`(열쇠 `ly:<곡>`)으로 맞춤. 곡별 값이라 합치기는 "더 나중에 고친 쪽". 옮겨도 되는 항목은 `SettingsBackup`이 가려 둔 목록(곡별 가사 파일, `SHARED`)에서 가사 연결·보정만 고름. 설정 값은 넣지 않음 | `lyrics/`의 연결·보정 저장하는 곳, `link/` | S~M |
-| **L4 기기 곡 파일 보내기** | `need`/`chunk`, 받는 쪽 `MediaDataSource`, 설정 "기기 곡 보내기" | `link/LinkFile.kt`(새), `local/LocalVoice.kt` | M |
+| **L4 기기 곡 파일 보내기** (12-26 만듦) | 넘긴 곡을 보낸 기기의 파일로 재생, 그리고 "다른 기기로 보내기"로 파일을 옮겨 남기기(사용자 12-26 "로컬곡 사이렌 링크로 보내는건"). 만든 모습은 `docs/PROGRESS.md` | `core/siren-link/src/lane.rs`, `link/parcel.rs`, `ui/…/link/Giving.kt`, `ui/…/browse/GiveSheet.kt`, `local/KeptSongs.kt` | M |
 | L5 (나중) | 직접 고른 커버 사진, 같은 Wi-Fi 직접 전송, PC판과 같은 말 쓰기 | - | - |
 
 순서: L1 → (L2 ∥ L3: 고치는 파일이 겹치지 않음) → L3b → L4. 첫 테스트 빌드는 L1 + L2("YouTube Music 곡이 다른 Siren에서 이어 나옴").

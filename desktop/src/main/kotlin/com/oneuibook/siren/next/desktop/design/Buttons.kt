@@ -118,11 +118,11 @@ internal fun WordButton(label: String, modifier: Modifier = Modifier, icon: BIco
 internal fun WordLink(label: String, modifier: Modifier = Modifier, ink: Color = LocalLook.current.text2, size: Float = 12.5f, weight: FontWeight = PLAIN, on: Boolean = false, onClick: () -> Unit) =
     Box(modifier.height(26.dp).hit(onClick, mark = Mark.TABLE).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) { Words(label, ink(size, if (on) LocalLook.current.accent else ink, if (on) STRONG else weight)) }
 
-/** A small word in a thin frame: the sound's figures. */
+/** A small word in a thin frame: the sound's figures. [letters]: how they are drawn, without the frame. */
 @Composable
-internal fun Tag(text: String, ink: Color, modifier: Modifier = Modifier, rim: Color = ink.copy(alpha = 0.45f), onClick: (() -> Unit)? = null, tip: String? = null) {
+internal fun Tag(text: String, ink: Color, modifier: Modifier = Modifier, rim: Color = ink.copy(alpha = 0.45f), onClick: (() -> Unit)? = null, tip: String? = null, letters: Modifier = Modifier) {
     val shape = RoundedCornerShape(6.dp)
-    Words(text, ink(11f, ink, STRONG), modifier.then(if (onClick != null) Modifier.hit(onClick, tip, Mark.BUTTON) else Modifier).border(1.dp, rim, shape).padding(horizontal = 6.dp, vertical = 2.dp))
+    Words(text, ink(11f, ink, STRONG), modifier.then(if (onClick != null) Modifier.hit(onClick, tip, Mark.BUTTON) else Modifier).border(1.dp, rim, shape).padding(horizontal = 6.dp, vertical = 2.dp).then(letters))
 }
 
 /** ⌄, or ⌃, in the icons' stroke. */
