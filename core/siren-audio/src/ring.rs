@@ -10,17 +10,29 @@ use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering::*};
 pub(crate) struct Frames {
     data: Box<[AtomicU32]>,
     room: u64,
+    /// So many of the frames taken last are not written over: the reader can go [`Frames::back`] to them.
+    keep: u64,
     written: AtomicU64,
     read: AtomicU64,
+    /// How far `read` was before it went back. Only the reader looks at it.
+    top: AtomicU64,
 }
 
 impl Frames {
     pub fn new(frames: usize) -> Self {
+        Self::keeping(frames, 0)
+    }
+
+    /// Room for `frames`, and for `keep` more that were taken already.
+    pub fn keeping(frames: usize, keep: usize) -> Self {
+        let room = frames + keep;
         Self {
-            data: std::iter::repeat_with(|| AtomicU32::new(0)).take(frames * 2).collect(),
-            room: frames as u64,
+            data: std::iter::repeat_with(|| AtomicU32::new(0)).take(room * 2).collect(),
+            room: room as u64,
+            keep: keep as u64,
             written: AtomicU64::new(0),
             read: AtomicU64::new(0),
+            top: AtomicU64::new(0),
         }
     }
 
@@ -29,7 +41,7 @@ impl Frames {
     }
 
     pub fn space(&self) -> u64 {
-        self.room - self.waiting()
+        (self.room - self.keep).saturating_sub(self.waiting())
     }
 
     /// Takes as many of `frames` as there is space for, and says how many that is.
@@ -57,6 +69,17 @@ impl Frames {
             );
         }
         self.read.store(at + n as u64, Release);
+    }
+
+    /// The reader goes back by `n` frames, or by as many of them as are kept; says how many that is.
+    pub fn back(&self, n: u64) -> u64 {
+        let at = self.read.load(Relaxed);
+        let top = self.top.load(Relaxed).max(at);
+        // (the writer may have seen `read` at `top`, and written up to `keep` frames short of a whole round after it)
+        let n = n.min(at).min(self.keep.saturating_sub(top - at));
+        self.top.store(top, Relaxed);
+        self.read.store(at - n, Release);
+        n
     }
 
     fn slot(&self, frame: u64) -> usize {
@@ -159,6 +182,26 @@ mod tests {
         }
         t.join().unwrap();
         assert_eq!((r.waiting(), r.space()), (0, 100));
+    }
+
+    #[test]
+    fn what_was_taken_last_can_be_taken_again() {
+        let r = Frames::keeping(10, 4);
+        let some = |from: u32, n: u32| (from..from + n).flat_map(|v| [v as f32; 2]).collect::<Vec<_>>();
+        let take = |n: usize| {
+            let mut got = Vec::new();
+            r.take(n, |_, a, _| got.push(a as u32));
+            got
+        };
+        assert_eq!((r.push(&some(0, 14)), r.back(3)), (10, 0));
+        assert_eq!(take(2), [0, 1]);
+        assert_eq!((r.back(9), take(8)), (2, (0..8).collect()));
+        assert_eq!((r.push(&some(10, 9)), r.waiting(), r.space()), (8, 10, 0));
+        // (no more than is kept, however often it is asked)
+        assert_eq!((r.back(3), r.back(3), r.waiting(), r.space()), (3, 1, 14, 0));
+        assert_eq!(take(14), (4..18).collect::<Vec<_>>());
+        assert_eq!((r.push(&some(18, 20)), r.back(4)), (10, 4));
+        assert_eq!(take(14), (14..28).collect::<Vec<_>>());
     }
 
     #[test]
