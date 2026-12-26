@@ -43,6 +43,7 @@ class PcLyricsWebTest {
         override fun text(id: Int) = "<$id>"
         override fun say(text: String) { said += text }
         override val look get() = this@PcLyricsWebTest.look
+        override val icon = "app/siren.ico"
         override fun outside(address: String): Boolean = outside.add(address)
     }
 

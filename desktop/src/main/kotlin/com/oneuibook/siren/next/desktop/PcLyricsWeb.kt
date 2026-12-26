@@ -46,6 +46,8 @@ class PcLyricsWeb(private val host: Host, private val engine: () -> WebPlayerInt
         fun say(text: String)
         /** The window's colours now. */
         val look: Look
+        /** The file with Siren's icon; null: not there. */
+        val icon: String?
         /** Opens an address in the user's own browser. */
         fun outside(address: String): Boolean
     }
@@ -77,13 +79,11 @@ class PcLyricsWeb(private val host: Host, private val engine: () -> WebPlayerInt
         synchronized(lock) {
             val e = engine() ?: return null.also { lastSearch = "no engine" }
             val page = Results(e, searches.incrementAndGet().toUInt())
-            try {
-                e.results(page.id, GoogleResults.address(q), page)
-                return page.links()
-            } finally {
-                e.resultsEnd(page.id)
-                lastSearch = page.how
-            }
+            // (a lookup that is called off, or an app that is closing meanwhile: no answer either)
+            val links = runCatching { e.results(page.id, GoogleResults.address(q), page); page.links() }.getOrNull()
+            runCatching { e.resultsEnd(page.id) }
+            lastSearch = page.how
+            return links
         }
     }
 
@@ -155,7 +155,7 @@ class PcLyricsWeb(private val host: Host, private val engine: () -> WebPlayerInt
             val words = mapOf("NONCE" to nonce, "GROUND" to css(l.card), "TEXT" to css(l.text), "TEXT2" to css(l.text2), "CHIP" to css(l.chip), "ACCENT" to css(Color(accent)),
                 "BACK" to html(host.text(R.string.a11y_back)), "LINK" to html(host.text(R.string.lyrics_hook_browser_button)))
             val bar = PcLyricsWeb::class.java.getResource("/lyrics_bar.html")!!.readText()
-            return BrowserLook(host.text(R.string.pc_lyrics_web_title), words.entries.fold(bar) { t, (name, value) -> t.replace("__${name}__", value) }, nonce, l.dark, (l.card.toArgb() and 0xFFFFFF).toUInt())
+            return BrowserLook(host.text(R.string.pc_lyrics_web_title), host.icon, words.entries.fold(bar) { t, (name, value) -> t.replace("__${name}__", value) }, nonce, l.dark, (l.card.toArgb() and 0xFFFFFF).toUInt())
         }
 
         fun end() { over = true; view?.end() }
@@ -263,6 +263,7 @@ class PcLyricsWeb(private val host: Host, private val engine: () -> WebPlayerInt
             override fun text(id: Int) = app.getString(id)
             override fun say(text: String) = app.say(text).let {}
             override val look get() = app.painted ?: Look(dark = true)
+            override val icon get() = app.home.here?.let { File(it, "app/siren.ico") }?.takeIf { it.isFile }?.path
             override fun outside(address: String) = LyricsBrowser.outside(app, address)
         }, { app.spotify.web }, io) { address, look, listener -> WebBrowser.open(folder(app.dir).path, address, look, listener) }
     }

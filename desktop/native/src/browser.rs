@@ -30,6 +30,8 @@ pub trait BrowserListener: Send + Sync {
 #[derive(uniffi::Record)]
 pub struct BrowserLook {
     pub title: String,
+    /// The file (.ico) with the app's own icon; None: Windows' for a window without one.
+    pub icon: Option<String>,
     /// The bar's page (HTML). It says things with `nonce` in front.
     pub bar: String,
     pub nonce: String,
@@ -210,8 +212,8 @@ mod os {
     use tao::event::{Event, WindowEvent};
     use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
     use tao::platform::run_return::EventLoopExtRunReturn;
-    use tao::platform::windows::EventLoopBuilderExtWindows;
-    use tao::window::{Theme, Window, WindowBuilder};
+    use tao::platform::windows::{EventLoopBuilderExtWindows, IconExtWindows};
+    use tao::window::{Icon, Theme, Window, WindowBuilder};
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
     use webview2_com::{
         HistoryChangedEventHandler, NewWindowRequestedEventHandler, SourceChangedEventHandler, take_pwstr,
@@ -394,6 +396,7 @@ mod os {
             .or_else(|| windows.primary_monitor());
         let mut builder = WindowBuilder::new()
             .with_title(&look.title)
+            .with_window_icon(look.icon.as_ref().and_then(|f| Icon::from_path(f, None).ok()))
             .with_theme(Some(if look.dark { Theme::Dark } else { Theme::Light }))
             .with_background_color(rgb(look.ground))
             .with_min_inner_size(LogicalSize::new(480.0, 320.0));
