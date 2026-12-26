@@ -1,0 +1,84 @@
+== fixed 1 a_hidden_page_leaves_the_keyboard_alone
+info: syncing channel updates for 1.100.1-x86_64-pc-windows-msvc
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: downloading 5 components
+warn: the missing active toolchain `1.100.1-x86_64-pc-windows-msvc` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.07s
+running 1 test
+test web::a_hidden_page_leaves_the_keyboard_alone ... ok
+== fixed 1 tmp_after_a_sign_in
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.30s
+running 1 test
+test web::tmp_after_a_sign_in ... Ok("the player")
+Ok("accounts.spotify.com")
+in front: siren test: sign-in
+Ok("closed") 0 ms
+48 ms: "siren test: the user's window"
+ok
+== fixed 2 a_hidden_page_leaves_the_keyboard_alone
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.26s
+running 1 test
+test web::a_hidden_page_leaves_the_keyboard_alone ... ok
+== fixed 2 tmp_after_a_sign_in
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.27s
+running 1 test
+test web::tmp_after_a_sign_in ... Ok("the player")
+Ok("accounts.spotify.com")
+in front: siren test: sign-in
+Ok("closed") 0 ms
+49 ms: "siren test: the user's window"
+ok
+== fixed 3 a_hidden_page_leaves_the_keyboard_alone
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.24s
+running 1 test
+test web::a_hidden_page_leaves_the_keyboard_alone ... ok
+== fixed 3 tmp_after_a_sign_in
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.25s
+running 1 test
+test web::tmp_after_a_sign_in ... Ok("the player")
+Ok("accounts.spotify.com")
+in front: siren test: sign-in
+Ok("closed") 0 ms
+43 ms: "siren test: the user's window"
+ok
+== before 1 a_hidden_page_leaves_the_keyboard_alone
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.00s
+running 1 test
+test web::a_hidden_page_leaves_the_keyboard_alone ... ok
+== before 1 tmp_after_a_sign_in
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.27s
+running 1 test
+test web::tmp_after_a_sign_in ... Ok("the player")
+Ok("accounts.spotify.com")
+in front: siren test: sign-in
+Ok("closed") 0 ms
+53 ms: "siren test: the user's window"
+ok
+== before 2 a_hidden_page_leaves_the_keyboard_alone
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.25s
+running 1 test
+test web::a_hidden_page_leaves_the_keyboard_alone ... ok
+== before 2 tmp_after_a_sign_in
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.26s
+running 1 test
+test web::tmp_after_a_sign_in ... Ok("the player")
+Ok("accounts.spotify.com")
+in front: siren test: sign-in
+Ok("closed") 0 ms
+40 ms: "siren test: the user's window"
+ok
+== before 3 a_hidden_page_leaves_the_keyboard_alone
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.24s
+running 1 test
+test web::a_hidden_page_leaves_the_keyboard_alone ... ok
+== before 3 tmp_after_a_sign_in
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.26s
+running 1 test
+test web::tmp_after_a_sign_in ... Ok("the player")
+Ok("accounts.spotify.com")
+in front: siren test: sign-in
+Ok("closed") 0 ms
+48 ms: "siren test: the user's window"
+ok
