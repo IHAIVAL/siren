@@ -80,6 +80,9 @@ class PcLookTest : PcWindowRig() {
     }
 
     @Test fun `Windows' colour is there where Windows says one, fitted to the theme, and follows it`() {
+        // (a real Windows says one)
+        app.askColour = { null }
+        ui { app.lookAtColour() }
         open("appearance")
         assertTrue("none is known here", findAll(words = str(R.string.accent_dynamic)).isEmpty())
         app.askColour = { 0x0078D4 }
