@@ -279,4 +279,6 @@
     <string name="pc_keeps_view">表示</string>
     <string name="pc_keeps_covers">カバーと2行</string>
     <string name="pc_keeps_line">1行</string>
+    <string name="pc_menu_auto">左のメニューを自動的に隠す</string>
+    <string name="pc_menu_auto_note">マウスをウィンドウの左端に置くか、メニューボタンを押すとページの上に出ます。</string>
 </resources>

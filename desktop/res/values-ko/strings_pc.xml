@@ -279,4 +279,6 @@
     <string name="pc_keeps_view">보기</string>
     <string name="pc_keeps_covers">커버와 두 줄</string>
     <string name="pc_keeps_line">한 줄</string>
+    <string name="pc_menu_auto">왼쪽 메뉴 자동 숨김</string>
+    <string name="pc_menu_auto_note">마우스를 창 왼쪽 끝에 대거나 메뉴 단추를 누르면 페이지 위로 나와요.</string>
 </resources>

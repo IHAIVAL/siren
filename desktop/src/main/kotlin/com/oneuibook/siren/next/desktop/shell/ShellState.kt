@@ -40,6 +40,10 @@ internal class ShellState(private val prefs: SharedPreferences) {
         private set
     var oneLine by mutableStateOf(prefs.getBoolean(ONE_LINE, false))
         private set
+    /** The left menu is away and comes over the page: to the mouse at the window's edge ([peek]), or by ☰ ([drawer]). */
+    var autoHide by mutableStateOf(prefs.getBoolean(AUTO, false))
+        private set
+    var peek by mutableStateOf(Peek())
     /** The left menu open over the page, where the window has no room for it beside. */
     var drawer by mutableStateOf(false)
     /** The playing song over the whole window, and what stands at its right: lyrics, the queue, or nothing. */
@@ -101,12 +105,13 @@ internal class ShellState(private val prefs: SharedPreferences) {
         if (done) prefs.edit().putFloat(MENU_W, menuW).apply()
     }
 
+    fun autoHide(on: Boolean) { autoHide = on; drawer = false; prefs.edit().putBoolean(AUTO, on).apply() }
     fun keeps(kind: String) { keeps = kind; prefs.edit().putString(KEEPS, kind).apply() }
     fun byName(on: Boolean) { byName = on; prefs.edit().putBoolean(BY_NAME, on).apply() }
     fun oneLine(on: Boolean) { oneLine = on; prefs.edit().putBoolean(ONE_LINE, on).apply() }
 
     /** How wide the left menu is in a window [window] dp wide, as everything is now. */
-    fun side(window: Float): Int = side(window, folded, menuW.roundToInt(), panel != null)
+    fun side(window: Float): Int = side(window, folded, menuW.roundToInt(), panel != null, autoHide)
 
     fun whole(on: Boolean) { whole = on; if (on) drawer = false else standby = false }
     fun standBy(on: Boolean) { standby = on && whole }
@@ -126,6 +131,7 @@ internal class ShellState(private val prefs: SharedPreferences) {
         private const val PANEL_W = "pc_panel_w"
         private const val FOLDED = "pc_menu_folded"
         private const val MENU_W = "pc_menu_w"
+        private const val AUTO = "pc_menu_auto"
         private const val KEEPS = "pc_menu_keeps"
         private const val BY_NAME = "pc_menu_by_name"
         private const val ONE_LINE = "pc_menu_one_line"
@@ -135,8 +141,9 @@ internal class ShellState(private val prefs: SharedPreferences) {
         const val ALL_THREE = 1100f
         const val BESIDE = 900f
 
-        /** How wide the left menu is, drawn [menu] dp wide: with the [panel] open too it leaves the page and that their least. */
-        fun side(window: Float, folded: Boolean, menu: Int = Sizes.SIDE, panel: Boolean = false): Int = when {
+        /** How wide the left menu is, drawn [menu] dp wide: with the [panel] open too it leaves the page and that their least. [auto]: it hides itself, and only the window's own gap is there. */
+        fun side(window: Float, folded: Boolean, menu: Int = Sizes.SIDE, panel: Boolean = false, auto: Boolean = false): Int = when {
+            auto -> Sizes.GAP
             window < ALL_THREE || folded -> Sizes.SIDE_FOLDED
             panel -> minOf(menu, (window - 2 * Sizes.GAP - Sizes.PAGE_MIN - Sizes.PANEL_MIN).toInt())
             else -> menu

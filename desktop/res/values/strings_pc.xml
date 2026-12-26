@@ -279,4 +279,6 @@
     <string name="pc_keeps_view">View</string>
     <string name="pc_keeps_covers">Covers with two lines</string>
     <string name="pc_keeps_line">One line</string>
+    <string name="pc_menu_auto">Hide the left menu</string>
+    <string name="pc_menu_auto_note">It comes over the page when the mouse is at the window\'s left edge, or with the menu button.</string>
 </resources>
