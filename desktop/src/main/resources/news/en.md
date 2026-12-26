@@ -6,6 +6,7 @@
 - **More with the mouse**: turn the wheel over the play bar to change the volume, and middle-click a song to add it to the queue. Point at the time bar to see the time there.
 - **Size of everything**: make everything in the window 80–150% with Ctrl and + or −, or Ctrl and the mouse wheel.
 - **Device menu**: another PC with Siren open is a single row, also while it plays lossless. Both devices need the new version.
+- **Remote during lossless**: while the PC plays lossless, play, previous, next and a tap on a lyric line on your phone or tablet go straight to the PC over Siren link. Both devices need the new version.
 
 ## 0.14.0
 
