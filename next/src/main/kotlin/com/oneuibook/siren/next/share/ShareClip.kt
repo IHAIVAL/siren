@@ -52,7 +52,7 @@ internal object ShareClip {
 /**
  * How long a clip's film is (docs/SHARE_CLIP_PLAN.md 4): the clip whole, over and over until there are [LEAST] s of it (so it
  * goes on without a seam where it is played in a loop), and cut at [MOST] s; at most 30 pictures a second. From its [count]
- * pictures, shown from [firstUs] to [lastUs]. [forUs]: for as long as something else in the film takes (its sound), 0: nothing does.
+ * pictures, shown from [firstUs] to [lastUs]. [forUs]: for as long as what else is in the film takes (its sound, its lines), 0: nothing does.
  */
 internal class ClipTimes(firstUs: Long, lastUs: Long, count: Int, forUs: Long = 0) {
     private val gapUs = if (count > 1) (lastUs - firstUs).toDouble() / (count - 1) else 1e6 / 30

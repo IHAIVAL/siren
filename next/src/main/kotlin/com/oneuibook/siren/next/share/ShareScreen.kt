@@ -214,8 +214,10 @@ private fun Pictures(app: SirenApp, c: ShareChoice, back: () -> Unit, leave: () 
     val song = job.lines.isEmpty()
     val s = shots(app, c)
     val seen by rememberUpdatedState(s?.plans?.any { s.has(it.look) } == true)
-    LaunchedEffect(job) {
-        val t = job.song.takeIf { song } ?: return@LaunchedEffect
+    // (a song alone can only be a film if it has a clip; its lines are one without, and look for theirs when a film is chosen)
+    val clips = song || c.kind == ShareKind.VIDEO
+    LaunchedEffect(job, clips) {
+        val t = job.song.takeIf { clips && c.clip == null } ?: return@LaunchedEffect
         withContext(Dispatchers.IO) { runCatching { ShareClip.of(app, t) }.getOrNull() }?.let { c.found(it, seen) }
     }
     val looks = s?.plans.orEmpty().map { it.look }
@@ -231,7 +233,8 @@ private fun Pictures(app: SirenApp, c: ShareChoice, back: () -> Unit, leave: () 
     // (what makes the film of the picture chosen; one that is to be heard waits for its sound)
     val film: ((File, (Float) -> Unit) -> Unit)? = when {
         c.sound && sound == null -> null
-        fresh?.clip != null -> fresh.over[chosen]?.let { o -> { f, done -> ShareVideo.write(f, fresh.clip, o, sound, done) } }
+        fresh?.clip != null && song -> fresh.over[chosen]?.let { o -> { f, done -> ShareVideo.write(f, fresh.clip, o, sound, done) } }
+        fresh?.clip != null -> moving[chosen]?.let { m -> { f, done -> ShareVideo.write(f, fresh.clip, m, sound, done) } }
         else -> moving[chosen]?.takeIf { ready != null }?.let { m -> { f, done -> ShareVideo.write(f, m, sound, done) } }
     }
     var busy by remember { mutableStateOf(false) }

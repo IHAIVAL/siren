@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Shader
 import android.text.Layout
 import android.text.StaticLayout
@@ -140,11 +141,14 @@ class ShareTimes(lines: List<ShareLine>, part: Stretch? = null) {
  * the lyrics page. Its parts are drawn once ([ShareCard.parts]); a frame is put together from them by a [Brush], the same
  * way for the picker and for the film. The first frame and the last are [still], the picture as it is shared standing still.
  * The glass card's lights drift as the player's do, out and back. [part]: the part of the song that is heard with it; a song
- * without lines stands still for so long, but for those lights. Made on a worker thread.
+ * without lines stands still for so long, but for those lights. [clipAt]: the song's clip plays under it there (docs/SHARE_SOUND_PLAN.md 7),
+ * [still] and every frame being open in that place ([ShareCard.over]). Made on a worker thread.
  */
-internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val still: Bitmap, words: ShareCard.Words, val part: Stretch? = null) {
+internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val still: Bitmap, words: ShareCard.Words, val part: Stretch? = null, val clipAt: RectF? = null) {
     private val times = ShareTimes(words.lines, part)
-    private val parts = ShareCard.parts(plan, art)
+    private val parts = ShareCard.parts(plan, art, clip = clipAt != null)
+    /** How long it is, s. */
+    val length: Float get() = times.length
     private val lines = parts.spots.mapIndexed { i, s -> Line(s, ShareTimes.letters(words.lines[i].text, words.lines[i].text.length)) }
     val frames = (times.length * FPS).roundToInt()
 
@@ -205,8 +209,12 @@ internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val 
     }
 
     /** Frame [i] of [frames]. */
-    fun frame(i: Int): Frame {
-        val t = if (i >= frames - 1) times.length else i / FPS
+    fun frame(i: Int): Frame = look(if (i >= frames - 1) times.length else i / FPS)
+
+    /** The one [s] seconds into it: a clip's pictures come at times of their own. */
+    fun at(s: Float): Frame = look(min(s, times.length))
+
+    private fun look(t: Float): Frame {
         val low = times.low(t)
         val n = lines.size
         val edges = List(n) { lines[it].edge(times.sung(it, t)) }
@@ -229,6 +237,7 @@ internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val 
         private val src = Rect()
         private val dst = Rect()
 
+        /** [f] onto [c]; over a clip, onto an empty one: its open place stays open. */
         fun draw(c: Canvas, f: Frame) {
             p.alpha = 255
             if (f.still) { c.drawBitmap(still, 0f, 0f, p); return }
@@ -236,6 +245,7 @@ internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val 
             // (the phone's screen draws the lights at their full size by itself)
             parts.at?.let { at -> ShareCard.face(c, at, art, f.glow.toDouble(), if (c.isHardwareAccelerated) null else small ?: ShareCard.small(at).also { small = it }) }
             parts.over?.let { c.drawBitmap(it, 0f, 0f, p) }
+            parts.hole?.let { ShareCard.cut(c, it) }
             for ((i, l) in lines.withIndex()) {
                 val strong = f.strong[i]
                 for (u in l.under) { p.alpha = strong; c.drawBitmap(u.b, u.x.toFloat(), u.y.toFloat(), p) }

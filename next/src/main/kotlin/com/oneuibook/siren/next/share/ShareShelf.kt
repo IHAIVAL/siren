@@ -31,9 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
@@ -127,13 +129,13 @@ internal class ShareChoice(val job: ShareJob, last: String?, lastKind: String?, 
     /** The song can't be heard after all: as before the box was tapped. No silent film goes in its stead. */
     fun soundless() { asked = false; had = false; picked = before }
 
-    /** The clip the player shows with the song shared alone, once it is here. */
+    /** The clip the player shows with the song, once it is here: a song alone is a film with it, and a song's lines are sung over it. */
     var clip by mutableStateOf<Clip?>(null)
         private set
     val moves: Boolean get() = job.lines.isNotEmpty() || clip != null
 
-    /** The song's clip is here; [seen]: its pictures stand already, and stay the ones chosen. */
-    fun found(c: Clip, seen: Boolean) { clip = c; if (!seen) { picked = wanted; before = wanted } }
+    /** The song's clip is here; [seen]: a song's pictures stand already, and stay the ones chosen. */
+    fun found(c: Clip, seen: Boolean) { clip = c; if (!seen && job.lines.isEmpty()) { picked = wanted; before = wanted } }
 
     val full: Boolean get() = lines.size >= ShareJob.MOST
     val hasTrans: Boolean get() = lines.any { job.lines[it].trans != null }
@@ -169,7 +171,7 @@ internal fun shots(app: SirenApp, c: ShareChoice): Shots? {
     val art = remember(job) { arrayOfNulls<Result<Art?>>(1) }
     LaunchedEffect(words, size, clip) {
         fun plans(cover: Boolean) = if (clip == null || clip.onCover) ShareCard.looks(cover).map { ShareCard.plan(it, size, words) }
-            else ShareCard.TALL.map { ShareCard.tall(it, size, words, clip.w, clip.picH) }
+            else (if (words.lines.isEmpty()) ShareCard.TALL else ShareCard.Look.entries).map { ShareCard.tall(it, size, words, clip.w, clip.picH) }
         if (now == null) now = Shots(words, size, withContext(Dispatchers.Default) { plans(job.artUrl != null) }, emptyMap(), null)
         val a = art[0] ?: withContext(Dispatchers.IO) { runCatching { app.art.once(job.track, job.artUrl) } }.also { art[0] = it }
         now = withContext(Dispatchers.Default) {
@@ -185,23 +187,26 @@ internal fun shots(app: SirenApp, c: ShareChoice): Shots? {
     return now
 }
 
-/** The pictures of [s] as films, once all of them are there to start together; none while still pictures are chosen. [part]: what is heard of the song with them. */
+/** The pictures of [s] as films, once all of them are there to start together; none while still pictures are chosen, nor of a song alone with its clip, whose picture stands over that. [part]: what is heard of the song with them. */
 @Composable
 internal fun motions(s: Shots?, kind: ShareKind, part: Stretch? = null): Map<ShareCard.Look, ShareMotion> {
     var now by remember { mutableStateOf<Triple<Shots, Stretch?, Map<ShareCard.Look, ShareMotion>>?>(null) }
     LaunchedEffect(s, kind, part) {
         now = if (s == null || kind == ShareKind.PICTURE || s.words.lines.isEmpty() && part == null) null else Triple(s, part, withContext(Dispatchers.Default) {
-            s.plans.map { p -> async { s.made[p.look]?.let { b -> runCatching { p.look to ShareMotion(p, s.art, b, s.words, part) }.getOrNull() } } }.awaitAll().filterNotNull().toMap()
+            s.plans.map { p -> async {
+                val over = s.over[p.look]?.takeIf { s.words.lines.isNotEmpty() }
+                (over?.picture ?: s.made[p.look])?.let { b -> runCatching { p.look to ShareMotion(p, s.art, b, s.words, part, over?.at) }.getOrNull() }
+            } }.awaitAll().filterNotNull().toMap()
         })
     }
     return now?.takeIf { it.first === s && it.second == part && kind != ShareKind.PICTURE }?.third.orEmpty()
 }
 
-/** A film played over and over, [clock] being the frame up; the same frames as in the file. */
+/** A film played over and over, [clock] being the frame up; the same frames as in the file. Over a clip it is a layer of its own: what it leaves open is open to that alone. */
 @Composable
 private fun Film(m: ShareMotion, clock: () -> Int) {
     val brush = remember(m) { m.Brush() }
-    Box(Modifier.fillMaxSize().drawBehind {
+    Box(Modifier.fillMaxSize().then(if (m.clipAt != null) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier).drawBehind {
         drawIntoCanvas {
             val c = it.androidCanvas
             c.save()
@@ -212,9 +217,9 @@ private fun Film(m: ShareMotion, clock: () -> Int) {
     })
 }
 
-/** [o] over [clip], which plays in its open place if this is the one [chosen] and stands there as its first picture [still] if not: one video at a time. */
+/** [o], or its [film], over [clip], which plays in its open place if this is the one [chosen] and stands there as its first picture [still] if not: one video at a time. */
 @Composable
-private fun Clipped(o: ShareCard.Over, clip: Clip, still: Bitmap?, chosen: Boolean) {
+private fun Clipped(o: ShareCard.Over, clip: Clip, still: Bitmap?, chosen: Boolean, film: ShareMotion?, clock: () -> Int) {
     val first = remember(still) { still?.asImageBitmap() }
     val over = remember(o) { o.picture.asImageBitmap() }
     val at = remember(o, clip) { ShareClip.whole(clip, o.at) }
@@ -226,7 +231,7 @@ private fun Clipped(o: ShareCard.Over, clip: Clip, still: Bitmap?, chosen: Boole
     }
     if (first != null) Image(first, null, there, contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium)
     if (chosen) AlbumMotion.Layer(clip, there)
-    Image(over, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium)
+    if (film != null) Film(film, clock) else Image(over, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium)
 }
 
 /** The pictures side by side ([SharePlaces]), as large as the room shows all of them; those with a film in [moving] play it, and the [chosen] one its clip. */
@@ -264,7 +269,7 @@ internal fun Shelf(s: Shots?, moving: Map<ShareCard.Look, ShareMotion>, chosen: 
                     Box(Modifier.fillMaxSize().clip(shape).background(look.placeholder)) {
                         val film = moving[p.look]
                         val over = s.over[p.look]
-                        if (over != null && s.clip != null) Clipped(over, s.clip, s.still, on)
+                        if (over != null && s.clip != null) Clipped(over, s.clip, s.still, on, film) { clock.intValue }
                         else if (film != null) Film(film) { clock.intValue }
                         else if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium)
                     }

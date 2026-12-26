@@ -29,7 +29,7 @@ import kotlin.math.min
 
 /**
  * An MP4 made of pictures (docs/SHARE_MOTION_PLAN.md §4.2) or of a song's clip with a picture over it
- * (docs/SHARE_CLIP_PLAN.md 5): the phone's own H.264 encoder, fed through its input
+ * (docs/SHARE_CLIP_PLAN.md 5) or its lines being sung (docs/SHARE_SOUND_PLAN.md 7): the phone's own H.264 encoder, fed through its input
  * surface so that each frame's time is written by hand and does not depend on how fast it is made. It is silent (user 12-25)
  * but for a song file of the user's own, whose sound they asked for ([FilmSound], docs/SHARE_SOUND_PLAN.md; the phone's own
  * AAC encoder). Blocking, all on one worker thread.
@@ -89,6 +89,29 @@ internal object ShareVideo {
             gl.load(b)
             Reel(clip.file, times).use { reel ->
                 while (reel.next()) {
+                    gl.clip(reel.turn, at, b.width.toFloat())
+                    gl.picture(over = true)
+                    show(reel.atUs * 1000)
+                    done((reel.atUs.toFloat() / times.endUs).coerceIn(0f, 1f))
+                }
+            }
+        }
+    }
+
+    /** [clip] playing under [m]'s lines, over and over for as long as they are sung; as above. */
+    fun write(to: File, clip: Clip, m: ShareMotion, sound: FilmSound? = null, done: (Float) -> Unit): Made {
+        val times = times(clip.file, (m.length * 1e6).toLong())
+        val b = Bitmap.createBitmap(ShareCard.W, m.plan.h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val brush = m.Brush()
+        val at = ShareClip.whole(clip, checkNotNull(m.clipAt))
+        return write(to, b.width, b.height, times.fps, SharePart.bits(CLIP_BITS, times.endUs / 1000), CLIP_KEY_EVERY, sound) { gl, show ->
+            var last: ShareMotion.Frame? = null
+            Reel(clip.file, times).use { reel ->
+                while (reel.next()) {
+                    // (the last one is whole, as the first is)
+                    val f = m.at(if (reel.atUs + 1_500_000L / times.fps >= times.endUs) m.length else reel.atUs / 1e6f)
+                    if (last?.same(f) != true) { b.eraseColor(0); brush.draw(c, f); gl.load(b); last = f }
                     gl.clip(reel.turn, at, b.width.toFloat())
                     gl.picture(over = true)
                     show(reel.atUs * 1000)

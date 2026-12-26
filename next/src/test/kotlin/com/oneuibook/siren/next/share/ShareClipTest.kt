@@ -11,6 +11,9 @@ import com.oneuibook.siren.next.art.Clip
 import com.oneuibook.siren.next.art.ClipBands
 import com.oneuibook.siren.next.art.CoverPalette
 import com.oneuibook.siren.next.art.StillClip
+import com.oneuibook.siren.next.browse.ShareLine
+import com.oneuibook.siren.next.browse.ShareSung
+import com.oneuibook.siren.next.lyrics.LyricsTimeline.Span
 import com.oneuibook.siren.next.settings.CanvasLook
 import com.oneuibook.siren.next.share.ShareCard.Look
 import com.oneuibook.siren.next.share.ShareCard.Size
@@ -149,5 +152,81 @@ class ShareClipTest {
         assertEquals(o.at.bottom + 90f, all.bottom, 0.01f)
         assertEquals("the ground covers the band under it", 255, Color.alpha(o.picture.getPixel(540, (o.at.bottom + 20).toInt())))
         assertEquals(o.at, ShareClip.whole(Clip(File("/x/a.mp4"), 720, 1120), o.at))
+    }
+
+    // ---- a song's lines over its clip (docs/SHARE_SOUND_PLAN.md 7) ----
+
+    private fun line(i: Int, right: Boolean = false, behind: String? = null) = ShareLine("line $i of the song", "그 $i 번째 줄", ShareSung(i * 4_000L, listOf(Span(18, i * 4_000L, i * 4_000L + 3_000))), right = right, behind = behind)
+    private fun words(n: Int) = ShareCard.Words("Paper Moon", "Made Up Band", List(n) { line(it) })
+    private fun mid(m: ShareMotion, i: Int) = Bitmap.createBitmap(ShareCard.W, m.plan.h, Bitmap.Config.ARGB_8888).also { m.Brush().draw(Canvas(it), m.frame(i)) }
+
+    /** Over a tall clip there are all three looks, their letters on a dark as strong as a clip may turn bright, and off a story's own buttons. */
+    @Test fun aSongsLinesStandOverItsTallClip() {
+        for (a in listOf(art(), null)) for (l in Look.entries) for (z in Size.entries) for (n in listOf(1, 3, 8)) {
+            val w = words(n)
+            val p = ShareCard.tall(l, z, w, 720, 1280)
+            val what = "$l $z $n lines, cover ${a != null}"
+            assertEquals(what, if (z == Size.STORY) 1920 else 1350, p.h)
+            val o = ShareCard.over(p, a)
+            assertEquals(what, 1080f to 1920f, o.at.width() to o.at.height())
+            val spots = ShareCard.parts(p, a, clip = true).spots
+            assertEquals(what, n, spots.size)
+            val top = spots.first().y; val foot = spots.last().let { maxOf(it.y + it.main.height, it.sub?.let { s -> it.subY + s.height } ?: 0f) }
+            assertTrue("$what: $top..$foot", top >= (if (z == Size.STORY) 250 else 74) && foot <= p.h - (if (z == Size.STORY) 270 else 64))
+            // (the dark just before each line's letters)
+            val dark = when (l) { Look.PAGE -> 0.63f; Look.COVER -> 0.73f; Look.GLASS -> 0.44f }
+            for (s in spots) assertTrue("$what: ${Color.alpha(o.picture.getPixel((s.x - 8).toInt(), (s.y + s.main.height / 2).toInt()))}", Color.alpha(o.picture.getPixel((s.x - 8).toInt(), (s.y + s.main.height / 2).toInt())) >= 255 * dark)
+            // the clip is seen: all of it under the page's even dark, whole over the others (where eight lines do not fill the picture)
+            val head = Color.alpha(o.picture.getPixel(1040, 20))
+            if (l == Look.PAGE) assertEquals(what, 163, head) else if (n < 8) assertEquals(what, 0, head)
+        }
+    }
+
+    /** A duet's lines stand on their two sides over a clip as they do without one: by the one rule. */
+    @Test fun aDuetKeepsItsSidesOverAClip() {
+        val w = ShareCard.Words("Paper Moon", "Made Up Band", listOf(line(0, behind = "of the song"), line(1, right = true)))
+        for (l in Look.entries) for (z in Size.entries) {
+            val over = ShareCard.parts(ShareCard.tall(l, z, w, 720, 1280), art(), clip = true).spots
+            val bare = ShareCard.parts(ShareCard.plan(l, z, w), art()).spots
+            assertEquals("$l $z", bare.map { it.x < 200 }, over.map { it.x < 200 })
+            assertEquals("$l $z", listOf(true, false), over.map { it.x < 200 })
+            assertEquals("$l $z", listOf(true, false), over.map { it.behind != null })
+        }
+    }
+
+    /** The film's two ends are the whole picture, and in every frame the clip's place is as open as there. */
+    @Test fun theLinesAreSungOverTheClip() {
+        val w = words(3)
+        for ((l, z) in listOf(Look.COVER to Size.CARD, Look.PAGE to Size.CARD, Look.GLASS to Size.STORY)) for (square in listOf(true, false)) {
+            val what = "$l $z ${if (square) "square" else "tall"}"
+            val p = if (square) ShareCard.plan(l, z, w) else ShareCard.tall(l, z, w, 720, 1280)
+            val o = ShareCard.over(p, art())
+            val m = ShareMotion(p, art(), o.picture, w, clipAt = o.at)
+            assertTrue(what, px(mid(m, 0)).contentEquals(px(o.picture)) && px(mid(m, m.frames - 1)).contentEquals(px(o.picture)))
+            val f = mid(m, m.frames / 2)
+            assertTrue("$what: nothing is sung", !px(f).contentEquals(px(o.picture)))
+            val spots = ShareCard.parts(p, art(), clip = true).spots
+            fun words(x: Int, y: Int) = spots.any { s -> y > s.y - 40 && y < (s.sub?.let { s.subY + it.height } ?: 0f) + 40 }
+            if (square) {
+                // (but for the clip's place it is the very film there is without a clip)
+                val bare = ShareMotion(p, art(), ShareCard.draw(p, art()), w)
+                assertEquals(what, bare.frames, m.frames)
+                val g = mid(bare, m.frames / 2)
+                val near = RectF(o.at).apply { inset(-1.5f, -1.5f) }
+                var off = 0
+                for (y in 0 until p.h step 3) for (x in 0 until ShareCard.W step 3) if (!near.contains(x + 0.5f, y + 0.5f) && f.getPixel(x, y) != g.getPixel(x, y)) off++
+                assertEquals("$what: points outside the clip's place that differ", 0, off)
+                assertEquals(what, 0, Color.alpha(f.getPixel(o.at.centerX().toInt(), o.at.centerY().toInt())))
+            } else if (l != Look.GLASS) {
+                var off = 0
+                for (y in 0 until p.h step 3) for (x in 0 until ShareCard.W step 3) if (!words(x, y) && f.getPixel(x, y) != o.picture.getPixel(x, y)) off++
+                assertEquals("$what: points beside the lines that differ", 0, off)
+            }
+        }
+        // the clip goes round for as long as the lines take, at whatever times its pictures come
+        val m = ShareMotion(ShareCard.plan(Look.COVER, Size.CARD, w), art(), ShareCard.over(ShareCard.plan(Look.COVER, Size.CARD, w), art()).picture, w)
+        val t = ClipTimes(0, 119 * 1_000_000L / 24, 120, (m.length * 1e6).toLong())
+        assertEquals(m.length, t.endUs / 1e6f, 0.001f)
+        assertTrue(m.at(0f).still && m.at(m.length).still && !m.at(m.length / 2).still)
     }
 }
