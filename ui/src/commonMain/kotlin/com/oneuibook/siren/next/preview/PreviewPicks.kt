@@ -124,7 +124,7 @@ class PreviewPicks(private val m: BrowseModel, private val ctx: Context, private
     private fun mine(salt: Long): List<PreviewSong> {
         val since = RecapStore.now() - LONG_AGO_MS
         val lately = RecapStore.summary(ctx, RecapStore.Period.ALL, localOnly = true).topTracks.filter { it.lastPlayedAt >= since }.mapTo(HashSet()) { it.id }
-        val files = m.local?.songs.orEmpty().filter { it.net == null && !it.twin && it.trackId.value !in lately }
+        val files = m.local?.songs.orEmpty().filter { it.server == null && !it.twin && it.trackId.value !in lately }
         return UnifiedPicks.handful(files, salt, SONGS * 2) { it.trackId.value }.map { PreviewSong(LocalLibrary.item(it), Why.MINE) }
     }
 }
