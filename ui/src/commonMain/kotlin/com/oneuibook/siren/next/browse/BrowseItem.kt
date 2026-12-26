@@ -35,6 +35,8 @@ data class BrowseItem(
     /** First artist of a song or album (the song menu's "go to artist" and the radio's name). */
     val artistUri: String = "",
     val artistName: String = "",
+    /** All of a Spotify song's or album's artists, the first one first; empty: its list does not tell them apart ([ByLine]). */
+    val artists: List<ByArtist> = emptyList(),
     /**
      * A Spotify song: whether its list says it can play for this account (the web player's "playability", the Web
      * API's is_playable); null when the list does not say. 2.8.2: 폴백 모드 looks a song that can't up before its turn.
@@ -69,9 +71,13 @@ object Items {
         return best
     }
 
-    fun artists(o: JSONObject?): String {
-        val a = o?.optJSONArray("artists") ?: return ""
-        return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("name")?.ifEmpty { null } }.joinToString(", ")
+    fun artists(o: JSONObject?): String = ByLine.of(byArtists(o))
+
+    /** Everyone [o] (a song, an album) is by. */
+    fun byArtists(o: JSONObject?): List<ByArtist> {
+        val a = o?.optJSONArray("artists") ?: return emptyList()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("name").isNotEmpty() }
+            .map { ByArtist(it.optString("name"), it.optString("uri").ifEmpty { it.optString("id").let { id -> if (id.isEmpty()) "" else "spotify:artist:$id" } }) }
     }
 
     /** Playlist entries moved from "track" to "item" in the 2026 API; both are read. */
@@ -120,6 +126,7 @@ object Items {
             explicit = o.optBoolean("explicit"), trackNumber = o.optInt("track_number", 0), genres = genres,
             artistUri = o.optJSONArray("artists")?.optJSONObject(0)?.optString("uri") ?: "",
             artistName = o.optJSONArray("artists")?.optJSONObject(0)?.optString("name") ?: "",
+            artists = if (type == "album" || type == "track") byArtists(o) else emptyList(),
             playable = if (type == "track" && o.has("is_playable")) o.optBoolean("is_playable", true) else null,
         )
     }

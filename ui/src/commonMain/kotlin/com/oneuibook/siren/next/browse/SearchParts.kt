@@ -293,7 +293,7 @@ internal object SearchParts {
         }
         val who = when {
             h.kind == SearchKind.ARTISTS -> ""
-            h.src == Source.YTM && h.queue != null -> it.artistName.ifEmpty { it.subtitle }
+            h.src == Source.YTM && h.queue != null -> ByLine.of(it)
             // (YouTube Music's line names the kind itself: "싱글 • Coda • 2013년")
             h.src == Source.YTM -> return it.subtitle.ifEmpty { name?.let { n -> stringResource(n) }.orEmpty() }
             else -> it.subtitle
@@ -306,7 +306,7 @@ internal object SearchParts {
     fun table(m: BrowseModel, a: BrowseActions, hits: List<Hit>, taps: SearchTaps, liked: State<Set<String>>, list: LazyListState): TableUse {
         val byKey = remember(hits) { hits.associateBy { it.key } }
         val t = rememberTrackTable(remember(hits) {
-            hits.mapIndexed { i, h -> TableSong(h.item, (i + 1).toString(), h.key, if (h.src == Source.YTM) h.item.artistName.ifEmpty { h.item.subtitle } else h.item.subtitle, h.marks, h.plays.item) }
+            hits.mapIndexed { i, h -> TableSong(h.item, (i + 1).toString(), h.key, ByLine.of(h.item), h.marks, h.plays.item) }
         })
         t.finds = false
         val top = with(LocalDensity.current) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + LocalPageHead.current.room + PageBar.SOLID_DP.dp).toPx() }

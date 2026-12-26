@@ -75,6 +75,15 @@ class WatchShelfTest {
         al.play(0); assertEquals("context spotify:album:al_t1 spotify:track:t1 4 0", did.last())
     }
 
+    /** The user, 12-26, "아티스트 둘인데 하나만 뜨넹": a song by two names both here too. */
+    @Test fun aSongByTwoNamesBoth() {
+        val f = made("ws8"); val s = shelf(f)
+        f.ok("/playlists/p2", Fixtures.playlist("p2", "Workout").put("items", org.json.JSONObject(Fixtures.saved(
+            Fixtures.track("t1", "A", "x").put("artists", Fixtures.by("Jeremy Quartus", "n-buna")), Fixtures.track("t2", "B", "y")))).toString())
+        val l = s.load(s.load(s.load(s.first()).open("플레이리스트")).open("Workout"))
+        assertEquals(listOf("Jeremy Quartus, n-buna", "y"), l.rows.map { it.shown.sub })
+    }
+
     @Test fun thePlaylistsAreFollowedByTheirNextPage() {
         val f = made("ws4"); val s = shelf(f)
         f.ok("/me/playlists?limit=50", org.json.JSONObject(Fixtures.page(Fixtures.playlist("p1", "하나"))).put("next", "https://api.spotify.com/v1/me/playlists?offset=50&limit=50").toString())

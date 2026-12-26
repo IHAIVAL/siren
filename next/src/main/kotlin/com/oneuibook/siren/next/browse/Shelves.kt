@@ -231,7 +231,7 @@ class Shelves(private val ctx: Context, private val m: BrowseModel, private val 
         Shelf(of?.title ?: ctx.getString(R.string.all_songs), songs.map { song(LocalLibrary.item(it)) }, playable = true) { l, i, sh -> a.playLocal(l.map { it.id }, i, of?.uri, of?.title, sh) }
     }
 
-    private fun song(it: BrowseItem) = Row(it, it.title, it.artistName.ifEmpty { it.subtitle })
+    private fun song(it: BrowseItem) = Row(it, it.title, ByLine.of(it))
 
     fun opens(it: BrowseItem) = Row(it, it.title, it.subtitle.ifEmpty { if (it.count >= 0) ctx.getString(R.string.n_tracks, it.count) else "" }, key(ITEM, it.type, it.id, it.uri, it.title))
 
