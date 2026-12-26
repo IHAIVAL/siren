@@ -273,8 +273,8 @@ internal fun rememberSpotifyRows(m: BrowseModel, a: BrowseActions, refresh: Int,
             "again" -> mixRow(MixRow.AGAIN)
             "recent" -> listOf(HomePart("u:$id") { n -> RecentGrid(m, n, refresh) })
             "foryou" -> listOf(HomePart("u:$id") { n -> HeardRow(m, a, n, refresh, liked) })
-            "artists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_artists), HOME_ARTISTS, sq, refresh, scale = false) })
-            "playlists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_playlists), SpotifyBrowse.MY_PLAYLISTS, sq, refresh, scale = true) })
+            "artists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_artists), "/me/top/artists?limit=15&time_range=medium_term", sq, refresh, scale = false) })
+            "playlists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_playlists), "/me/playlists?limit=50", sq, refresh, scale = true) })
             "charts" -> listOf(HomePart("u:$id") { n -> Charts(m, n, sq) })
             else -> homeShelves(m.spotify, ctx, id).map { s -> HomePart(s.key) { n -> ShelfRow(m, a, s, n, sq, refresh, liked) } }
         }
@@ -355,7 +355,8 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
     }
     if (items != null && items.isEmpty()) return
     Column {
-        SectionTitle(title ?: s.title, number, mark = mark)
+        // (a picture waits for no name: whose records these are, said as the settings say it)
+        SectionTitle(title ?: if (LocalPicture.current && s.key.startsWith("artistrecords")) stringResource(R.string.home_artist_records_rows) else s.title, number, mark = mark)
         if (items == null) Rail(List(6) { it }, size, scaled = scale) { _, _ -> CoverCard(null, size, null) }
         else {
             // (speed plan S0-3: the start-up time to the first home row)

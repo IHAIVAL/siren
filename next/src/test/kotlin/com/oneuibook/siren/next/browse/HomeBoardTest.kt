@@ -83,10 +83,12 @@ class HomeBoardTest {
     }
     private fun minis() = cards().filter { c -> all(c).any { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_BOARD_MINI } }
 
+    private val pageW = androidx.compose.runtime.mutableFloatStateOf(411f)
     private fun show(m: BrowseModel, w: Float = 411f) {
         gone()
+        pageW.floatValue = w
         act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        act!!.setContent { CompositionLocalProvider(LocalPageW provides w) { BrowseHost(m, actions, Modifier.fillMaxSize(), PaddingValues(bottom = 80.dp)) } }
+        act!!.setContent { CompositionLocalProvider(LocalPageW provides pageW.floatValue) { BrowseHost(m, actions, Modifier.fillMaxSize(), PaddingValues(bottom = 80.dp)) } }
         settle()
     }
     private fun board(m: BrowseModel, w: Float = 411f) { m.select(Tab.SETTINGS); m.open(Route.Settings("look_home")); show(m, w); until("the cards") { cards().isNotEmpty() } }
@@ -249,6 +251,22 @@ class HomeBoardTest {
         shot("wide_after")
         assertEquals("nothing more of Spotify", sent, r.f.sent.toList())
         assertEquals("nor of YouTube Music", asked, r.asked.toList())
+    }
+
+    /** Unfolded, or the player beside it closed: it is the same board, and the row touched last is in sight. */
+    @Config(sdk = [35], qualifiers = "ko-w900dp-h900dp-night-mdpi")
+    @Test fun aPageThatGrowsWhileOpenHasOneBoardStill() {
+        val r = UnifiedHomeRig("hb_grow").also { rig = it }
+        show(r.m, 900f)
+        until("home") { titlesOf(all(tree())).size > 3 }
+        settle(); settle()
+        board(r.m, 500f)
+        assertEquals(0, tagged(TAG_HOME_PREVIEW).size)
+        // (a row switched while the page is narrow is the one the home shows when there is room for it)
+        said("내 기기 앨범 보이기")!!.config[SemanticsActions.OnClick].action!!.invoke(); Frames.run(500); settle()
+        for (w in listOf(880f, 900f)) { pageW.floatValue = w; settle() }
+        assertEquals(1, tagged(TAG_HOME_PREVIEW).size)
+        until("the last row") { deep(tagged(TAG_HOME_PREVIEW).single()).any { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text.endsWith("  내 기기 앨범") } && n.boundsInRoot.height > 0f } }
     }
 
     @Test fun theBoardOpenedFirstAsksNothingAtAll() {

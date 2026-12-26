@@ -46,6 +46,10 @@ class DesignCGlassTest {
         assertTrue(host.contains("LocalCardGlass provides (tab == Tab.HOME && route == null)"))
         val uses = com.oneuibook.siren.next.Sources.all()
             .filter { Regex("""LocalCardGlass provides""").containsMatchIn(it.readText()) }.map { it.name }.toList()
-        assertEquals(listOf("BrowseHost.kt"), uses)
+        // (and the small home at the left of its settings, which is home itself: once, in [HomePreview])
+        assertEquals(listOf("BrowseHost.kt", "HomeRows.kt"), uses.sorted())
+        val board = com.oneuibook.siren.next.Sources.all().single { it.name == "HomeRows.kt" }.readText()
+        assertEquals(1, Regex("""LocalCardGlass provides""").findAll(board).count())
+        assertTrue(board.substringAfter("internal fun HomePreview(").contains("LocalCardGlass provides true"))
     }
 }

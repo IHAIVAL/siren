@@ -32,6 +32,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -141,9 +142,13 @@ internal const val TAG_BOARD_MINI = "home_board_mini"
 internal const val TAG_BOARD_EYE = "home_board_eye"
 internal const val TAG_HOME_PREVIEW = "home_preview"
 
-/** What the board and the home beside it share. */
+/** What the board and the home beside it share: one for as long as the page is open, whatever its size becomes. */
 @Stable
-internal class HomeBoard(val scroll: DragScroll, val pageW: Float, val pageH: Float, /** Home stands at the page's left. */ val wide: Boolean) {
+internal class HomeBoard(val scroll: DragScroll) {
+    var pageW by mutableFloatStateOf(0f)
+    var pageH by mutableFloatStateOf(0f)
+    /** Home stands at the page's left. */
+    var wide by mutableStateOf(false)
     /** The row moved or switched last, and how many times one was. */
     var touched by mutableStateOf<Pair<String, Int>?>(null)
         private set
@@ -155,8 +160,9 @@ private fun settable(m: BrowseModel) = m.unified || m.source == Source.SPOTIFY |
 
 @Composable
 internal fun rememberHomeBoard(m: BrowseModel, list: LazyListState, pageW: Float, pageH: Float): HomeBoard {
-    val wide = settable(m) && BoardSize.wide(pageW, pageH)
-    return remember(list, pageW, pageH, wide) { HomeBoard(DragScroll(list), pageW, pageH, wide) }
+    val board = remember(list) { HomeBoard(DragScroll(list)) }
+    board.pageW = pageW; board.pageH = pageH; board.wide = settable(m) && BoardSize.wide(pageW, pageH)
+    return board
 }
 
 /** What stands in for a row with nothing kept of it. */
@@ -317,7 +323,7 @@ private fun StandIn(row: BoardRow, number: Int) {
     when (row.bones) {
         Bones.TILES -> Skeleton.RecentTiles(RECENT_STANDINS)
         Bones.SONGS -> Skeleton.TrackCard(3)
-        Bones.COVERS -> rememberRailDp().let { sq -> Rail(List(6) { it }, sq, scaled = true) { _, _ -> CoverCard(null, sq, null) } }
+        Bones.COVERS -> rememberRailDp().let { sq -> Rail(List(6) { it }, sq) { _, _ -> CoverCard(null, sq, null) } }
     }
 }
 
