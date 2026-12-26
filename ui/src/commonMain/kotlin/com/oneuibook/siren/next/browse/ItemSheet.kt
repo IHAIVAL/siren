@@ -308,8 +308,7 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
             val app = c.applicationContext as? com.oneuibook.siren.next.SirenApp
             if (!SHARE_PICTURES || app == null || !pictured(it)) return shareLink(c, link)
             val now = app.store.value.track?.takeIf { t -> t.id.local == it.id }
-            // (a YouTube Music row's line says more than who sings it)
-            val by = if (com.oneuibook.siren.next.ytm.Ytm.isYtm(it)) it.artistName.ifEmpty { it.subtitle } else it.subtitle
+            val by = ByLine.of(it)
             app.sharing = ShareJob(it.title, by, it.bigImage ?: it.image, now, link = link, song = now ?: songOf(it, by))
             return true
         }

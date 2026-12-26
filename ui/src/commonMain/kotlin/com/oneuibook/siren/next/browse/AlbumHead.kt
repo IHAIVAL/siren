@@ -306,7 +306,7 @@ object AlbumHead {
         val look = LocalLook.current
         val menu = LocalItemMenu.current
         val more = if (menu != null && (t.isTrack || ItemMenu.isYtmSong(t))) ({ menu(t) }) else null
-        val own = t.subtitle.isEmpty() || AppleMotion.norm(t.subtitle) == AppleMotion.norm(albumArtist)
+        val own = remember(t.subtitle, albumArtist) { ByLine.same(t.subtitle, albumArtist) }
         val way = LocalRowWay.current
         Column(Modifier.fillMaxWidth().then(way?.width ?: Modifier).testTag(TAG_ALBUM_ROW)) {
             Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (wide) 28.dp else 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),

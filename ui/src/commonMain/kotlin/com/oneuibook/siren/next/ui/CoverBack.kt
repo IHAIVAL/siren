@@ -47,10 +47,12 @@ import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.browse.ByArtist
 import com.oneuibook.siren.next.browse.DetailLoad
 import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.openArtist
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -333,7 +335,7 @@ class CoverMoves(private val scope: CoroutineScope) {
 
 /** One album as the back shows it (old AlbumBack.Album). [local]: the album's songs on this device. */
 private class BackAlbum(
-    val uri: String, val name: String, val artist: String, val artistUri: String?, val meta: String, val image: String?,
+    val uri: String, val name: String, val artist: String, val artists: List<ByArtist>, val meta: String, val image: String?,
     val songs: List<BrowseItem>, val local: List<com.oneuibook.siren.next.local.LocalSong>? = null,
     /** A YouTube Music album (YTM mode): its pages are YouTube Music's, its songs play from YouTube Music, no Spotify save. */
     val ytm: Boolean = false,
@@ -345,7 +347,7 @@ private fun ytmAlbum(ctx: android.content.Context, t: Track): BackAlbum? {
     val p = com.oneuibook.siren.next.browse.YtmPages.load(BrowseItem(com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM, t.albumId, "ytm:" + t.albumId, t.album))
     val h = p.head
     val type = ctx.getString(if (h.albumType == "single") R.string.np_type_single else R.string.np_type_album)
-    return BackAlbum(h.uri, h.title, h.artistName.ifEmpty { t.artist }, h.artistUri.ifEmpty { null }?.let { "ytm:$it" },
+    return BackAlbum(h.uri, h.title, h.artistName.ifEmpty { t.artist }, com.oneuibook.siren.next.browse.ByLine.album(h, p.songs, emptyList()).artists,
         listOfNotNull(h.releaseDate.take(4).ifEmpty { null }, type).joinToString(" · "), h.image, p.songs, ytm = true)
 }
 
@@ -358,7 +360,7 @@ private fun localAlbum(app: SirenApp, t: Track): BackAlbum? {
     val song = lib.byId()[t.id.value] ?: return null
     val songs = com.oneuibook.siren.next.local.LocalLibrary.sorted(lib.tracksFor(song.albumKey).filter { it.albumKey == song.albumKey }, "track")
     if (songs.isEmpty()) return null
-    return BackAlbum(song.albumKey, song.albumGroup ?: song.album.ifEmpty { song.title }, song.artist, song.artistKey, "", song.art.ifEmpty { null },
+    return BackAlbum(song.albumKey, song.albumGroup ?: song.album.ifEmpty { song.title }, song.artist, emptyList(), "", song.art.ifEmpty { null },
         songs.map(com.oneuibook.siren.next.local.LocalLibrary::item), songs)
 }
 
@@ -401,7 +403,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
                 val item = BrowseItem("album", id, "spotify:album:$id", o.optString("name", t.album))
                 val songs = DetailLoad.album(s, item)
                 val who = artists(o).ifEmpty { t.artist }
-                val ar = o.optJSONArray("artists")?.optJSONObject(0)?.optString("uri")?.ifEmpty { null }
+                val by = com.oneuibook.siren.next.browse.ByLine.album(item, songs, com.oneuibook.siren.next.browse.Items.byArtists(o)).artists
                 val date = o.optString("release_date")
                 val type = when (o.optString("album_type").lowercase()) {
                     "single" -> ctx.getString(R.string.np_type_single)
@@ -414,7 +416,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
                 val img = o.optJSONArray("images")?.optJSONObject(0)?.optString("url")?.ifEmpty { null } ?: t.artUrl
                 // (API_MIN_PLAN C2: from the kept list of saved albums, not asked each time)
                 val isSaved = runCatching { com.oneuibook.siren.next.browse.SavedLists.albumSaved(s, item.uri.substringAfterLast(':')) }.getOrDefault(false)
-                BackAlbum(item.uri, item.title, who, ar, meta, img, songs) to isSaved
+                BackAlbum(item.uri, item.title, who, by, meta, img, songs) to isSaved
             }
         }
         val a = got.getOrNull()
@@ -433,7 +435,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
                 // (b83 item 5, user 12-12 "앨범면에서 앨범이름을": the album's name opens its page, the artist's theirs; the
                 // thumbnail and the rest still turn the cover back)
                 val toAlbum: (() -> Unit)? = a?.takeIf { it.local == null }?.let { al -> { leave(); app.browse.open(Route.Detail(albumItem(al))) } }
-                val toArtist: (() -> Unit)? = a?.takeIf { it.local == null }?.artistUri?.let { u -> { leave(); app.browse.open(Route.Artist(artistItem(a, u))) } }
+                val toArtist: (() -> Unit)? = a?.artists?.firstOrNull()?.let { one -> { leave(); app.browse.openArtist(one, a.ytm) } }
                 BasicText(a?.name ?: track?.album.orEmpty(), Modifier.testTag(TAG_BACK_ALBUM).tap(toAlbum ?: back),
                     style = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 BasicText(a?.artist ?: track?.artist.orEmpty(), Modifier.testTag(TAG_BACK_ARTIST).tap(toArtist ?: back),
@@ -458,7 +460,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
                 Box(Modifier.size(40.dp).tap {
                     val e = ArrayList<MenuEntry>()
                     e += MenuEntry(ctx.getString(R.string.go_album), BIcon.ALBUM) { leave(); app.browse.open(Route.Detail(albumItem(a))) }
-                    a.artistUri?.let { u -> e += MenuEntry(ctx.getString(R.string.go_artist), BIcon.ARTIST) { leave(); app.browse.open(Route.Artist(artistItem(a, u))) } }
+                    a.artists.firstOrNull()?.let { one -> e += MenuEntry(ctx.getString(R.string.go_artist), BIcon.ARTIST) { leave(); app.browse.openArtist(one, a.ytm) } }
                     if (!a.ytm) e += MenuEntry(ctx.getString(R.string.open_in_spotify), BIcon.LINK) { ItemMenu.openInSpotify(ctx, a.uri) }
                     if (a.ytm || ItemMenu.webUrl(a.uri) != null) e += MenuEntry(ctx.getString(R.string.share), BIcon.LINK) {
                         if (!ItemMenu.share(ctx, albumItem(a).copy(subtitle = a.artist))) app.browse.menu.say(R.string.action_failed)
@@ -491,7 +493,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
                 Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
                     BasicText(it.title, style = TextStyle(color = if (cur) ACCENT else Color.White, fontSize = 15.sp,
                         fontWeight = if (cur) FontWeight.Bold else FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (who.isNotEmpty() && who != a.artist) BasicText(who, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!remember(who, a.artist) { com.oneuibook.siren.next.browse.ByLine.same(who, a.artist) }) BasicText(who, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (ms > 0) BasicText(time(ms), style = TextStyle(color = Color(0x80FFFFFF), fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"))
             }
@@ -501,11 +503,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
 }
 
 /** The album's page, its cover along (b83 item 7: the page drew the grey note until it had one). */
-private fun albumItem(a: BackAlbum) = BrowseItem(if (a.ytm) com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM else "album", a.uri.substringAfterLast(':'), a.uri, a.name, a.artist, image = a.image)
-
-/** The album's artist's page ([u]: "spotify:artist:…", or "ytm:" + a YouTube Music channel). */
-private fun artistItem(a: BackAlbum, u: String) =
-    BrowseItem(if (a.ytm) com.oneuibook.siren.next.ytm.Ytm.TYPE_ARTIST else "artist", u.substringAfterLast(':'), u, a.artist)
+private fun albumItem(a: BackAlbum) = BrowseItem(if (a.ytm) com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM else "album", a.uri.substringAfterLast(':'), a.uri, a.name, a.artist, image = a.image, artists = if (a.ytm) emptyList() else a.artists)
 
 /** The album as the context from that song, with a window of its songs if Spotify refuses the context (old playSpotify). */
 private fun playAlbum(app: SirenApp, a: BackAlbum, idx: Int) {

@@ -52,6 +52,7 @@ abstract class AlbumPageShot {
     private val originalFetch = Images.fetch
     private val originalYtm = YtmPages.catalog
 
+    @org.junit.Before fun fresh() = com.oneuibook.siren.next.ui.Frames.fresh()
     @After fun back() { Images.fetch = originalFetch; ColourKeep.use(null); YtmPages.catalog = originalYtm; YtmPages.clear() }
 
     protected fun root(v: View): RootForTest? {
@@ -63,7 +64,7 @@ abstract class AlbumPageShot {
     protected fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
 
     /** A YouTube Music album in InnerTube's shape: the same songs as the Spotify one above (IVE, a guest on the second). */
-    private fun ytmAlbum(): String {
+    private fun ytmAlbum(by: String = """{"text":"IVE","navigationEndpoint":{"browseEndpoint":{"browseId":"UCIVE"}}}"""): String {
         fun row(id: String, title: String, artist: String, len: String) = """{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"$id"},
             "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$title"}]}}},
             {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$artist"}]}}}],
@@ -71,19 +72,22 @@ abstract class AlbumPageShot {
         return """{"contents":{"twoColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[
             {"musicResponsiveHeaderRenderer":{"title":{"runs":[{"text":"Album Supernova Love"}]},
              "subtitle":{"runs":[{"text":"앨범"},{"text":" • "},{"text":"2024"}]},
-             "straplineTextOne":{"runs":[{"text":"IVE","navigationEndpoint":{"browseEndpoint":{"browseId":"UCIVE"}}}]},
+             "straplineTextOne":{"runs":[$by]},
              "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://lh3.googleusercontent.com/SUPERNOVA=w226-h226","width":226}]}}}}}]}}}}],
             "secondaryContents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"contents":[
             ${row("ytm_t1", "Supernova Love", "", "3:01")},${row("ytm_t2", "Guest Song", "Someone", "2:58")},
             ${row("ytm_t3", "Third", "", "3:10")},${row("ytm_t4", "Fourth", "", "3:20")}]}}]}}}}}"""
     }
 
+    private fun answerYtm(json: String) {
+        YtmPages.catalog = { com.oneuibook.siren.next.ytm.YtmCatalog(object : com.oneuibook.siren.next.spotify.Http {
+            override fun request(method: String, url: String, headers: Map<String, String>, body: String?) = com.oneuibook.siren.next.spotify.HttpResponse(200, json)
+        }, "ko", "KR") }
+    }
+
     protected fun run(name: String, wide: Boolean, ytm: Boolean = false) {
         ytmPlayed = null
-        if (ytm) YtmPages.catalog = { com.oneuibook.siren.next.ytm.YtmCatalog(object : com.oneuibook.siren.next.spotify.Http {
-            override fun request(method: String, url: String, headers: Map<String, String>, body: String?) =
-                com.oneuibook.siren.next.spotify.HttpResponse(200, ytmAlbum())
-        }, "ko", "KR") }
+        if (ytm) answerYtm(ytmAlbum())
         val f = Fixtures("album_$name")
         f.library()
         Images.fetch = Fixtures::fakeImage
@@ -160,6 +164,68 @@ abstract class AlbumPageShot {
         }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
+
+    /** What an album's page says of its artists. */
+    protected class Said(val texts: List<String>, val opened: BrowseItem?) {
+        fun times(s: String) = texts.count { it == s }
+    }
+
+    /** The page of the album [json], opened from [card]; then [press] on it is tapped. */
+    protected fun said(name: String, json: JSONObject?, card: BrowseItem, press: String): Said {
+        val f = Fixtures("album_by_$name")
+        f.library()
+        Images.fetch = Fixtures::fakeImage
+        Images.dir = null
+        if (json != null) f.ok("/albums/" + json.optString("id"), json.toString())
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act.setContent { BrowseHost(f.model, actions, Modifier.fillMaxSize(), PaddingValues(top = 32.dp, bottom = 80.dp)) }
+        fun settle(n: Int) = repeat(n) { Thread.sleep(10); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS); root(act.window.decorView)?.measureAndLayoutForTest() }
+        fun nodes() = all(root(act.window.decorView)!!.semanticsOwner.unmergedRootSemanticsNode)
+        fun texts(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+        f.model.select(Tab.HOME)
+        f.model.open(Route.Detail(card))
+        settle(100)
+        val seen = nodes().flatMap(::texts)
+        nodes().firstOrNull { press in texts(it) && it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null }
+            ?.config?.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke()
+        return Said(seen, (f.model.stack().lastOrNull() as? Route.Artist)?.item).also { act.finish() }
+    }
+
+    protected val pair = "Jeremy Quartus, n-buna"
+    protected fun single() = Fixtures.album("pops", "ポップス", "x").put("artists", Fixtures.by("Jeremy Quartus", "n-buna")).put("tracks", JSONObject(Fixtures.page(
+        Fixtures.track("p1", "ポップス", "x").put("artists", Fixtures.by("n-buna", "Jeremy Quartus")),
+        Fixtures.track("p2", "With a guest", "x").put("artists", Fixtures.by("Jeremy Quartus", "n-buna", "Someone")))))
+
+    /** The user, 12-26, "아티스트 둘인데 하나만 뜨넹": both, however the page was opened; the song of the two of them doesn't say it again. */
+    protected fun bothNamed(card: String) {
+        val o = single()
+        val s = said("pair_$card", o, when (card) {
+            "all" -> Items.item(o)!!
+            "one" -> Items.item(JSONObject(o.toString()).put("artists", Fixtures.by("n-buna")))!!
+            else -> BrowseItem("album", "pops", "spotify:album:pops", "ポップス")
+        }, pair)
+        org.junit.Assert.assertEquals("$card: ${s.texts}", 1, s.times(pair))
+        org.junit.Assert.assertEquals("$card: ${s.texts}", 0, s.times("n-buna, Jeremy Quartus"))
+        org.junit.Assert.assertEquals("$card: ${s.texts}", 1, s.times("$pair, Someone"))
+        org.junit.Assert.assertEquals("the first one's page, by their own name", "ar_Jeremy Quartus" to "Jeremy Quartus", s.opened?.let { it.id to it.title })
+    }
+
+    /** YouTube Music's line of two, as it writes it; its first artist's page. */
+    protected fun ytmPair() {
+        answerYtm(ytmAlbum("""{"text":"Jeremy Quartus","navigationEndpoint":{"browseEndpoint":{"browseId":"UCJQ"}}},{"text":" & "},{"text":"n-buna","navigationEndpoint":{"browseEndpoint":{"browseId":"UCNB"}}}"""))
+        val s = said("ytm_pair", null, com.oneuibook.siren.next.ytm.Ytm.item(com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.ALBUM, "MPREb_PAIR", "Album Supernova Love")), "Jeremy Quartus & n-buna")
+        org.junit.Assert.assertEquals("${s.texts}", 1, s.times("Jeremy Quartus & n-buna"))
+        org.junit.Assert.assertEquals("UCJQ", s.opened?.id)
+    }
+
+    /** A record of many, opened from a song: it is not its first song's singer's. */
+    protected fun compilation() {
+        val o = Fixtures.album("mix", "Mix", "x", "compilation").put("artists", JSONArray().put(JSONObject().put("name", "Various Artists").put("id", "0LyfQWJT6nXafLPZqxe9Of")
+            .put("uri", "spotify:artist:0LyfQWJT6nXafLPZqxe9Of"))).put("tracks", JSONObject(Fixtures.page(Fixtures.track("m1", "One", "IVE"), Fixtures.track("m2", "Two", "XG"))))
+        val s = said("mix", o, BrowseItem("album", "mix", "spotify:album:mix", "Mix"), "Various Artists")
+        org.junit.Assert.assertEquals("${s.texts}", listOf(1, 1, 1), listOf("Various Artists", "IVE", "XG").map(s::times))
+        org.junit.Assert.assertNull("they have no page", s.opened)
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -167,6 +233,11 @@ abstract class AlbumPageShot {
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-night-xxhdpi")
 class AlbumPageTest : AlbumPageShot() {
     @Test fun narrowAlbumPage() = run("narrow", wide = false)
+    @Test fun bothArtistsFromACardThatKnowsThem() = bothNamed("all")
+    @Test fun bothArtistsFromACardThatKnowsOne() = bothNamed("one")
+    @Test fun bothArtistsFromASong() = bothNamed("none")
+    @Test fun ytmNamesBothAsItWritesThem() = ytmPair()
+    @Test fun aCompilationIsNotItsFirstSongs() = compilation()
     @Test fun narrowYtmAlbumPage() = run("ytm_narrow", wide = false, ytm = true)
 }
 
@@ -177,5 +248,6 @@ class AlbumPageWideTest : AlbumPageShot() {
     @Test fun wideAlbumPage() = run("wide", wide = true)
     @Config(sdk = [35], qualifiers = "w600dp-h960dp-night-xxhdpi")
     @Test fun narrowestWideAlbumPage() = run("wide_600", wide = true)
+    @Test fun bothArtistsFromASong() = bothNamed("none")
     @Test fun wideYtmAlbumPage() = run("ytm_wide", wide = true, ytm = true)
 }

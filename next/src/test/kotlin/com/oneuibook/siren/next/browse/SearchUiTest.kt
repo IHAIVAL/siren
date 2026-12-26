@@ -116,4 +116,12 @@ class SearchUiTest {
         assertEquals(listOf(0, 1), f.songs.map { it.at })
         assertEquals(listOf("local2", "local3"), f.songs[0].queue!!.items.map { it.id })
     }
+
+    /** Typed on, the second artist's name keeps the song and the album they made with another. */
+    @Test fun aSecondArtistsNameKeepsTheirRows() {
+        fun two(type: String) = BrowseItem(type, type, "spotify:$type:1", "ポップス", "Jeremy Quartus, n-buna", artistUri = "spotify:artist:j", artistName = "Jeremy Quartus")
+        val f = Found("n", songs = Found.songs(Source.SPOTIFY, listOf(two("track"), song("spotify", 2))), albums = listOf(Hit(Source.SPOTIFY, two("album"), SearchKind.ALBUMS))).fitting("n-bu")
+        assertEquals(listOf("track"), f.songs.map { it.item.id })
+        assertEquals(listOf("album"), f.albums.map { it.item.id })
+    }
 }

@@ -27,8 +27,6 @@ import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.net.NetMusic
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.ytm.Ytm
-import com.oneuibook.siren.next.ytm.YtmItem
-import com.oneuibook.siren.next.ytm.YtmKind
 
 /*
  * The pages whose songs stand in a table where there is room for one (docs/PC_REBUILD_PLAN.md §3.4, stage R2): the same
@@ -45,7 +43,7 @@ private fun InCoverColours(cover: String?, content: @Composable () -> Unit) {
 /** An album's, a playlist's, a show's page. */
 @Composable
 internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>, liked: Set<String>,
-                         album: Boolean, artist: String, clip: Clip?, notes: AppleMotion.Notes?, onNotes: () -> Unit, does: TableDoes, buttons: List<HeadButton>,
+                         album: Boolean, artist: String, by: AlbumBy, clip: Clip?, notes: AppleMotion.Notes?, onNotes: () -> Unit, does: TableDoes, buttons: List<HeadButton>,
                          /** Stands under the songs that are here when there are more ([total] in all), which [more] reads. */
                          goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, total: Int, more: () -> Unit, retry: () -> Unit) {
     val cover = DetailLoad.cover(item, tracks)
@@ -53,17 +51,12 @@ internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, pad
     val t = rememberTrackTable(remember(tracks, album) { TableSong.of(tracks) { i, it -> if (album && it.trackNumber > 0) it.trackNumber else i + 1 } })
     // (put in another order or looked through, the rest of the list is read too, as a library list's)
     androidx.compose.runtime.LaunchedEffect(t.own, tracks.size) { if (!t.own && goesOn != null) more() }
-    val first = tracks.firstOrNull { it.artistName == artist && it.artistUri.isNotEmpty() }
-    val onArtist: (() -> Unit)? = when {
-        !album -> null
-        Ytm.isYtm(item) -> item.artistUri.ifEmpty { null }?.let { id -> { m.openYtm(YtmItem(YtmKind.ARTIST, id, artist)) } }
-        else -> first?.let { s -> { m.open(Route.Artist(BrowseItem("artist", s.artistUri.substringAfterLast(':'), s.artistUri, artist))) } }
-    }
+    val onArtist: (() -> Unit)? = by.artists.firstOrNull()?.takeIf { album }?.let { one -> { m.openArtist(one, Ytm.isYtm(item)) } }
     val kind = stringResource(when { album -> R.string.search_kind_album; item.type == "audiobook" -> R.string.lib_audiobooks; shows -> R.string.lib_shows; else -> R.string.search_kind_playlist })
     val meta = if (album) AlbumHead.meta(tracks.firstOrNull()?.genres?.firstOrNull(), item.releaseDate.ifEmpty { tracks.firstOrNull()?.releaseDate.orEmpty() }) else ""
     val length = if (goesOn == null) songsLine(tracks, shows) else if (total > 0) stringResource(if (shows) R.string.n_episodes else R.string.n_tracks, total) else ""
     val facts = listOf(meta, length).filter { it.isNotEmpty() }.joinToString(" · ")
-    val albumOf = artist.ifEmpty { item.subtitle }.takeIf { album }
+    val albumOf = by.line.takeIf { album }
     val side = TableCols.side(pageW())
     InCoverColours(cover) { TablePage(m, a, item.title, padding, t, does, { it.item.id in liked }, albumOf = albumOf,
         before = { if (album) places(m, a, item.copy(subtitle = artist.ifEmpty { item.subtitle }, artistName = artist.ifEmpty { item.artistName }), tracks, got is Loaded.Loading || goesOn != null) },
@@ -75,7 +68,7 @@ internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, pad
                     else if (tracks.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.empty)) }
             }
         }) {
-        DeskHead(t, does, kind, item.title, facts, artist.takeIf { album }.orEmpty().ifEmpty { item.subtitle }, onArtist, buttons, notes?.lead?.replace('\n', ' ').orEmpty(), onNotes) { HeadCover(cover, clip) }
+        DeskHead(t, does, kind, item.title, facts, albumOf ?: item.subtitle, onArtist, buttons, notes?.lead?.replace('\n', ' ').orEmpty(), onNotes) { HeadCover(cover, clip) }
     } }
 }
 

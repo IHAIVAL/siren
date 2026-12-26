@@ -23,7 +23,9 @@ import org.json.JSONObject
  * The songs from the list's start as far as they were read. [next]: where those after them are, null: there are none;
  * [total]: how many Spotify says there are, -1: it doesn't say.
  */
-class SongPart(val songs: List<BrowseItem>, val next: String? = null, val total: Int = -1, private val pages: Int = 1, private val read: (String) -> SongPart = { SongPart(emptyList()) }) {
+class SongPart(val songs: List<BrowseItem>, val next: String? = null, val total: Int = -1, private val pages: Int = 1,
+               /** Who the album says it is by; empty: no album, or it doesn't say. */
+               val by: List<ByArtist> = emptyList(), private val read: (String) -> SongPart = { SongPart(emptyList()) }) {
     val whole: Boolean get() = next == null
 
     /** With the next page. Off the main thread; throws when it can't be read. */
@@ -33,7 +35,7 @@ class SongPart(val songs: List<BrowseItem>, val next: String? = null, val total:
         check(pages < MAX_PAGES) { "a list without an end" }
         val r = read(p)
         check(r.next != p) { "a page that leads to itself" }
-        return SongPart(songs + r.songs, r.next, total, pages + 1, read)
+        return SongPart(songs + r.songs, r.next, total, pages + 1, by, read)
     }
 
     /** With all the pages after it, or throws. */
@@ -58,14 +60,14 @@ class SongPart(val songs: List<BrowseItem>, val next: String? = null, val total:
 
         /**
          * The page [o] of the list whose songs are at [at], and the way to the next ones through [ask]. [dress]: what the
-         * page leaves to the list. (An album's from the web player says only that it goes on, not where.)
+         * page leaves to the list; [by]: an album's artists. (An album's from the web player says only that it goes on, not where.)
          */
-        fun of(o: JSONObject?, at: String, ask: (String) -> JSONObject, dress: (BrowseItem) -> BrowseItem = { it }): SongPart {
+        fun of(o: JSONObject?, at: String, ask: (String) -> JSONObject, by: List<ByArtist> = emptyList(), dress: (BrowseItem) -> BrowseItem = { it }): SongPart {
             val a = o?.optJSONArray("items")
             val next = o?.optString("next")?.takeIf { it.isNotEmpty() && it != "null" }?.let { n ->
                 if (n.startsWith(SpotifyApi.API)) n.removePrefix(SpotifyApi.API) else "$at?offset=${o.optInt("offset", 0) + (a?.length() ?: 0)}&limit=50"
             }
-            return SongPart(Items.of(a).map(dress), next, o?.optInt("total", -1) ?: -1) { p -> of(ask(p), at, ask, dress) }
+            return SongPart(Items.of(a).map(dress), next, o?.optInt("total", -1) ?: -1, by = by) { p -> of(ask(p), at, ask, by, dress) }
         }
     }
 }

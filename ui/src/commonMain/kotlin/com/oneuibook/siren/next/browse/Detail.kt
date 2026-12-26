@@ -67,7 +67,7 @@ object DetailLoad {
         val img = Items.image(o, 300) ?: it.image
         // (b83 album page: the year and genre line under the names reads them from the songs)
         val genres = o.optJSONArray("genres")?.let { g -> (0 until g.length()).mapNotNull { g.optString(it).ifEmpty { null } } }.orEmpty()
-        return SongPart.of(first, at, s::get) { t -> t.copy(image = t.image ?: img, albumUri = t.albumUri.ifEmpty { it.uri }, albumName = t.albumName.ifEmpty { o.optString("name") },
+        return SongPart.of(first, at, s::get, Items.byArtists(o)) { t -> t.copy(image = t.image ?: img, albumUri = t.albumUri.ifEmpty { it.uri }, albumName = t.albumName.ifEmpty { o.optString("name") },
             releaseDate = t.releaseDate.ifEmpty { o.optString("release_date") }, genres = t.genres.ifEmpty { genres }) }
     }
 
@@ -159,6 +159,8 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     // the artist and the album's name both the same)
     val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
     val albumArtist = item.artistName.ifEmpty { tracks.firstOrNull()?.artistName.orEmpty() }
+    // (that one is the first artist's name, which covers and notes are found by; shown are all of them)
+    val by = remember(item, tracks, part?.by) { ByLine.album(item, tracks, part?.by.orEmpty()) }
     val isAlbum = DetailLoad.isAlbum(item) || item.type == com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM
     if (app != null && isAlbum && albumArtist.isNotEmpty()) PageEffect(item.uri, albumArtist) { app.followAlbumPage(item.uri, albumArtist, item.title, true) }
     val motionPages = app?.let { a0 -> if (isAlbum) a0.motion.pages.collectAsState().value else null }
@@ -210,7 +212,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
             withContext(Dispatchers.IO) { runCatching { m.spotify.fromSaved { SavedLists.albumSaved(m.spotify, item.id) } }.getOrNull() }?.let { if (albumLiked == null) albumLiked = it }
         }
         val save = ytmHere?.let { ytmAlbumSave(m, opened, it) }
-        DetailTable(m, a, item, padding, got, tracks, liked, isAlbum, albumArtist, motionClip, albumNotes, { notesOpen = true },
+        DetailTable(m, a, item, padding, got, tracks, liked, isAlbum, albumArtist, by, motionClip, albumNotes, { notesOpen = true },
             TableDoes({ order, i -> play(i ?: 0, false, order) }, { order -> play(0, true, order) }),
             buildList {
                 if (spotifyAlbum) add(albumLiked.let { was -> HeadButton(if (was == true) BIcon.HEART_FILL else BIcon.HEART, stringResource(if (was == true) R.string.album_unlike else R.string.album_like), TAG_DESK_LIKE, was == true) { like(was == true) } })
@@ -218,7 +220,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
                 if (sharable && !DetailLoad.isShow(item)) add(HeadButton(BIcon.PLUS, stringResource(R.string.upl_add_all), TAG_ALBUM_ADD) { addAll() })
                 add(HeadButton(BIcon.MORE, stringResource(R.string.a11y_more), TAG_DESK_MORE) { pageMenu = true })
             }, goesOn, part?.total ?: -1, { if (part != null && list.failed == null) list.more() }) { attempt++ }
-    } else if (isAlbum) AlbumBody(m, a, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
+    } else if (isAlbum) AlbumBody(m, a, item, padding, got, tracks, liked, albumArtist, by, motionClip, albumNotes, { notesOpen = true },
         { i, sh -> play(i, sh) }, if (sharable || spotifyAlbum || ytm) ({ pageMenu = true }) else null, goesOn, { attempt++ })
     else ListBody(m, item, padding, got, tracks, liked, { i, sh -> play(i, sh) },
         if (bringable || (sharable && !DetailLoad.isShow(item))) ({ pageMenu = true }) else null, { if (part != null && !part.whole) SongsNear(list, part) }, goesOn, { attempt++ })
@@ -276,18 +278,14 @@ private fun ytmAlbumRows(m: BrowseModel, a: BrowseActions, item: BrowseItem, pag
  */
 @Composable
 private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>,
-                      liked: Set<String>, albumArtist: String, clip: com.oneuibook.siren.next.art.Clip?, notes: com.oneuibook.siren.next.art.AppleMotion.Notes?,
+                      liked: Set<String>, albumArtist: String, by: AlbumBy, clip: com.oneuibook.siren.next.art.Clip?, notes: com.oneuibook.siren.next.art.AppleMotion.Notes?,
                       onNotes: () -> Unit, play: (Int, Boolean) -> Unit, onAdd: (() -> Unit)?, goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, retry: () -> Unit) {
     val ctx = LocalContext.current
     val cover = DetailLoad.cover(item, tracks)
-    val first = tracks.firstOrNull { it.artistName == albumArtist && it.artistUri.isNotEmpty() }
-    val ytm = com.oneuibook.siren.next.ytm.Ytm.isYtm(item)
     // (a YouTube Music album's artist is its header's channel: that artist's YouTube Music page)
-    val onArtist: (() -> Unit)? = if (ytm) item.artistUri.ifEmpty { null }?.let { id ->
-        { m.openYtm(com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.ARTIST, id, albumArtist)) }
-    } else first?.let { t -> { m.open(Route.Artist(BrowseItem("artist", t.artistUri.substringAfterLast(':'), t.artistUri, albumArtist))) } }
+    val onArtist: (() -> Unit)? = by.artists.firstOrNull()?.let { one -> { m.openArtist(one, com.oneuibook.siren.next.ytm.Ytm.isYtm(item)) } }
     val meta = AlbumHead.meta(tracks.firstOrNull()?.genres?.firstOrNull(), item.releaseDate.ifEmpty { tracks.firstOrNull()?.releaseDate.orEmpty() })
-    val words = AlbumHead.Words(item.title, albumArtist.ifEmpty { item.subtitle }, meta, cover, { play(0, false) }, { play(0, true) }, onAdd, clip, notes, onNotes, onArtist)
+    val words = AlbumHead.Words(item.title, by.line, meta, cover, { play(0, false) }, { play(0, true) }, onAdd, clip, notes, onNotes, onArtist)
     CoverPageFrame(m, words, padding, { DetailBar(item, onAdd) }, pad = SidePage.SONG_PAD) { form ->
         places(m, a, item.copy(subtitle = albumArtist.ifEmpty { item.subtitle }, artistName = albumArtist.ifEmpty { item.artistName }), tracks, got is Loaded.Loading || goesOn != null,
             lean = form.lean, modifier = form.item)
@@ -298,7 +296,7 @@ private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, paddin
                 if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
                 itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t ->
                     AlbumRow(form) { w, timed ->
-                        AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, albumArtist, w, timed) { play(i, false) }
+                        AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, by.line, w, timed) { play(i, false) }
                     }
                 }
                 if (goesOn != null) item { Column(form.item) { goesOn { Skeleton.AlbumRows(3, form.wide) } } }

@@ -110,6 +110,13 @@ class CarShelfTest {
         assertNotNull(c.page(CarShelf.HOME_TAB))
     }
 
+    /** The user, 12-26, "아티스트 둘인데 하나만 뜨넹": a song by two names both here too. */
+    @Test fun aSongByTwoNamesBoth() {
+        val f = made("car9")
+        f.ok("/me/tracks?limit=50", Fixtures.saved(Fixtures.track("t1", "A", "x").put("artists", Fixtures.by("Jeremy Quartus", "n-buna")), Fixtures.track("t2", "B", "y")))
+        assertEquals(listOf("Jeremy Quartus, n-buna", "y"), car(f).page(CarShelf.TABS[1]).rows.drop(1).map { it.sub })
+    }
+
     /** Audit BROWSE1-2, in the car: a playlist longer than one page of Spotify's shuffles whole and shows the songs after its first page. */
     @Test fun aLongSpotifyPlaylistShufflesWhole() {
         val f = made("car8"); f.longPlaylist("p1", longSongs("s", 120)); val c = car(f)

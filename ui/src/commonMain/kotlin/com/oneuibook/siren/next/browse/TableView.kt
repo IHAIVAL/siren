@@ -85,7 +85,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.art.AppleMotion
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
@@ -116,7 +115,7 @@ internal class TableCols(val cover: Boolean, val artist: Boolean, val album: Boo
         /** [albumOf]: the page is an album, by this artist. */
         fun of(w: Float, songs: List<TableSong>, albumOf: String? = null) = TableCols(
             cover = albumOf == null,
-            artist = albumOf != null && w >= ALBUM_FROM && songs.any { !byThem(it.line, albumOf) },
+            artist = albumOf != null && w >= ALBUM_FROM && songs.any { !ByLine.same(it.line, albumOf) },
             album = albumOf == null && w >= ALBUM_FROM && songs.any { it.item.albumName.isNotEmpty() },
             added = albumOf == null && w >= ADDED_FROM && songs.any { it.item.added > 0 },
             side = side(w),
@@ -125,9 +124,6 @@ internal class TableCols(val cover: Boolean, val artist: Boolean, val album: Boo
         /** The page's sides to the rows' ends; to what is written over them ([edge]). */
         fun side(w: Float): Dp = if (w >= ALBUM_FROM) 16.dp else 8.dp
         fun edge(w: Float): Dp = side(w) + 12.dp
-
-        /** The song's artists are the album's: not said again. */
-        fun byThem(line: String, albumOf: String) = line.isEmpty() || AppleMotion.norm(line) == AppleMotion.norm(albumOf)
     }
 }
 
@@ -437,7 +433,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
                 if (u.cols.cover) Art(it.image, Modifier.padding(end = 10.dp).size(32.dp).alpha(faint), RoundedCornerShape(5.dp), px = 96)
                 Column(Modifier.weight(1f).alpha(faint)) {
                     BasicText(it.title, style = TextStyle(fontSize = 14.sp, lineHeight = 17.5.sp, color = if (active && !s.gone) look.accent else ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val line = if (u.albumOf != null && (u.cols.artist || TableCols.byThem(s.line, u.albumOf))) "" else s.line
+                    val line = if (u.albumOf != null && (u.cols.artist || remember(s.line, u.albumOf) { ByLine.same(s.line, u.albumOf) })) "" else s.line
                     if (line.isNotEmpty() || s.marks.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                         if (s.marks.isNotEmpty()) SourceMarks(s.marks, 13.dp, Modifier.padding(end = 5.dp))
                         BasicText(line, style = TextStyle(fontSize = 12.sp, lineHeight = 15.sp, color = soft), maxLines = 1, overflow = TextOverflow.Ellipsis)
