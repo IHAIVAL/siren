@@ -8,8 +8,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.WindowGround
+import com.oneuibook.siren.next.desktop.screens.settings.AheadList
 
 /** What of the playing song the panel at the right shows. */
 internal enum class PanelTab { NOW, LYRICS, QUEUE, INFO }
@@ -30,10 +32,15 @@ internal class ShellState(private val prefs: SharedPreferences) {
     /** The playing song over the whole window, and what stands at its right: lyrics, the queue, or nothing. */
     var whole by mutableStateOf(false)
         private set
+    /** 스탠바이 모드 (the phone's ui/Standby): the screen is kept on ([PcApp.keepAwake]) until what covers the window is left. Not kept. */
+    var standby by mutableStateOf(false)
+        private set
     var wholeTab by mutableStateOf<PanelTab?>(PanelTab.LYRICS)
         private set
     /** The first setup of Spotify's lossless is open. */
     var setup by mutableStateOf(false)
+    /** The list of liked songs that is open ([com.oneuibook.siren.next.desktop.screens.settings.AheadList]). */
+    internal var ahead by mutableStateOf<AheadList?>(null)
     /** The music server whose window is open, or a new one's ([com.oneuibook.siren.next.settings.NEW]). */
     var server by mutableStateOf<String?>(null)
     /** Where the settings open again after the whole window was drawn anew ([com.oneuibook.siren.next.desktop.PcLanguage]); taken once. */
@@ -69,17 +76,18 @@ internal class ShellState(private val prefs: SharedPreferences) {
 
     fun fold(on: Boolean) { folded = on; prefs.edit().putBoolean(FOLDED, on).apply() }
 
-    fun whole(on: Boolean) { whole = on; if (on) drawer = false }
+    fun whole(on: Boolean) { whole = on; if (on) drawer = false else standby = false }
+    fun standBy(on: Boolean) { standby = on && whole }
     fun wholeShow(t: PanelTab) { wholeTab = if (wholeTab == t) null else t }
 
     /** The lyrics where the user looks: in the panel, or over the whole window. */
     fun lyrics() { if (whole) wholeShow(PanelTab.LYRICS) else show(PanelTab.LYRICS) }
     fun queue() { if (whole) wholeShow(PanelTab.QUEUE) else show(PanelTab.QUEUE) }
 
-    fun search() { whole = false; drawer = false; searchAsked++ }
+    fun search() { leave(); searchAsked++ }
 
     /** Out of the way of a page that opens. */
-    fun leave() { whole = false; drawer = false }
+    fun leave() { whole(false); drawer = false }
 
     companion object {
         private const val PANEL = "pc_panel"

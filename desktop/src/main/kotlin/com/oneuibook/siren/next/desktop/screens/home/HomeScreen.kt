@@ -72,6 +72,9 @@ import com.oneuibook.siren.next.desktop.design.ShelfHead
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.design.WordLink
+import com.oneuibook.siren.next.desktop.screens.SignInAgain
+import com.oneuibook.siren.next.desktop.screens.askSpotify
+import com.oneuibook.siren.next.desktop.screens.lapsed
 import com.oneuibook.siren.next.desktop.screens.library.Keeps
 import com.oneuibook.siren.next.desktop.screens.library.playOf
 import com.oneuibook.siren.next.desktop.screens.pc.AddMusic
@@ -118,7 +121,7 @@ private fun LazyListScope.head(u: HomeUse, recent: Boolean, pill: Boolean = true
 private fun LazyListScope.welcome(u: HomeUse, vararg ways: Source) = item(key = "welcome") {
     val app = u.app
     Column(Modifier.padding(start = Sizes.EDGE.dp, end = Sizes.EDGE.dp, top = 8.dp)) {
-        Note(stringResource(R.string.pc_welcome), Modifier.widthIn(max = 460.dp))
+        Note(stringResource(if (Source.SPOTIFY in ways) askSpotify(app, R.string.pc_welcome) else R.string.pc_welcome), Modifier.widthIn(max = 460.dp))
         FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((i, s) in ways.withIndex()) when (s) {
                 Source.LOCAL -> AddMusic(app, main = i == 0)
@@ -175,6 +178,7 @@ private fun HomeUse.Every() {
     ScrollPage {
         head(this@Every, some && first)
         if (!some && files?.loaded != false) { welcome(this@Every, Source.LOCAL, Source.SPOTIFY, Source.YTM); return@ScrollPage }
+        if (lapsed(app)) item(key = "lapsed") { SignInAgain(a, Modifier.padding(bottom = 14.dp)) }
         if (spotify) item(key = "wait") { WaitNotice(m) }
         for (r in rows) when (r) {
             UnifiedRow.RECENT -> item(key = r.id) {
@@ -236,8 +240,7 @@ private fun HomeUse.OfSpotify() {
         if (on) withContext(Dispatchers.IO) { for (s in specs) if (s is com.oneuibook.siren.next.browse.Shelf) runCatching { m.spotify.fromSaved { s.load(0) } } }
     }
     val prefs = m.homePrefs
-    val order = prefs.order()
-    val first = order.first() == "recent" && prefs.on("recent")
+    val first = prefs.order().first() == "recent" && prefs.on("recent")
     // (the two rows of mixes, as the phone's Spotify home has them)
     val profile by m.profile.collectAsState()
     val who = "spotify:" + profile?.id.orEmpty()
@@ -247,7 +250,6 @@ private fun HomeUse.OfSpotify() {
         head(this@OfSpotify, on && first)
         if (!on) { welcome(this@OfSpotify, Source.SPOTIFY); return@ScrollPage }
         item(key = "wait") { WaitNotice(m) }
-        var user = 0
         for (s in specs) {
             if (s is com.oneuibook.siren.next.browse.Shelf) { item(key = s.key) { OfApi(s) }; continue }
             if (s is MixRow) {
@@ -255,9 +257,8 @@ private fun HomeUse.OfSpotify() {
                 if (own?.isEmpty() != true || others.isNotEmpty()) item(key = s.id) { Mixes(stringResource(s.title), own, remember(others) { listOf(others) }) }
                 continue
             }
-            val key = order[user++]
-            if (prefs.on(key)) item(key = "u:$key") {
-                when (key) {
+            item(key = "u:$s") {
+                when (s) {
                     "recent" -> recents(m, all = false).let { l ->
                         if (first) Tiles(l) else if (l?.isEmpty() != true) Column { ShelfHead(stringResource(R.string.home_recent), Modifier.padding(horizontal = Sizes.EDGE.dp)) { m.open(Route.Recent) }; Tiles(l) }
                     }

@@ -693,7 +693,8 @@ private fun Notice(menu: ItemMenu) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 96.dp), contentAlignment = Alignment.BottomCenter) {
         BasicText(menu.noticeText ?: if (menu.noticeArg.isEmpty()) stringResource(id) else stringResource(id, menu.noticeArg),
             Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12f }.widthIn(max = 360.dp)
-                .background(if (look.dark) Color(0xF02C2C2E) else Color(0xF0FFFFFF), RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 11.dp),
+                .then(if (LocalDesk.current != null) Modifier.noteGround(look.dark) else Modifier.background(if (look.dark) Color(0xF02C2C2E) else Color(0xF0FFFFFF), RoundedCornerShape(20.dp)))
+                .padding(horizontal = 18.dp, vertical = 11.dp),
             style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text))
     }
 }

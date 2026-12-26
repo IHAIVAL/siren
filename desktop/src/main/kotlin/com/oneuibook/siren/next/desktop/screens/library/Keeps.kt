@@ -60,6 +60,13 @@ internal object Keeps {
         return Route.Listing(app.getString(if (kind == LIKED) R.string.lib_liked else NavTabs.label(kind, mode)), of(mode, kind))
     }
 
+    /** The lists that Spotify alone has beside those, while its account is there: each opens as a page of songs or rows. */
+    fun more(app: PcApp, mode: BrowseMode): List<Route.Listing> =
+        if (mode != BrowseMode.SPOTIFY && mode != BrowseMode.UNIFIED || app.browse.refresh < 0 || !app.browse.loggedIn()) emptyList()
+        // (what was heard lately is every source's where the pages are)
+        else listOf(R.string.lib_recent to if (mode == BrowseMode.UNIFIED) UnifiedPages.RECENT else "recent", R.string.lib_shows to "shows", R.string.lib_episodes to "episodes", R.string.lib_audiobooks to "audiobooks")
+            .map { (title, kind) -> Route.Listing(app.getString(title), kind) }
+
     /** Which list the page [kind] shows, and whose; null: it is none of the three that stand as covers. */
     fun parse(kind: String): Pair<String, BrowseMode>? {
         for (mode in BrowseMode.entries) for (k in listOf(PLAYLISTS, ALBUMS, ARTISTS)) if (of(mode, k) == kind) return k to mode

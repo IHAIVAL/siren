@@ -144,12 +144,16 @@ private fun MenuCard(host: MenuHost, anchor: Rect, pointed: Boolean, heading: St
 @Composable
 private fun MenuRow(title: String, e: MenuEntry, checks: Boolean, icons: Boolean, live: Boolean, onClick: () -> Unit) {
     val look = LocalLook.current
-    val color = if (e.checked) look.accent else look.text
-    Row(Modifier.fillMaxWidth().heightIn(min = Sizes.CONTROL.dp).testTag(TAG_MENU_ROW).alpha(if (e.dim) 0.4f else 1f).then(if (live) Modifier.hit(onClick, mark = Mark.TABLE) else Modifier).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    // (the one picked is told by its ground, weight and check: in the accent alone it looked switched off where that is a grey)
+    val color = look.text
+    Row(Modifier.fillMaxWidth().heightIn(min = Sizes.CONTROL.dp).testTag(TAG_MENU_ROW).alpha(if (e.dim) 0.4f else 1f).then(if (e.checked) Modifier.background(look.under, RoundedCornerShape(10.dp)) else Modifier).then(if (live) Modifier.hit(onClick, mark = Mark.TABLE) else Modifier).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icons) Box(Modifier.padding(end = 10.dp).size(18.dp), contentAlignment = Alignment.Center) {
             e.glyph?.let { GlyphIcon(it, color, Modifier.size(18.dp)) } ?: e.icon?.let { Icon(it, color, Modifier.size(16.dp)) }
         }
-        Words(title, ink(13.5f, color), Modifier.weight(1f), lines = 2)
-        if (checks) Box(Modifier.padding(start = 12.dp).size(16.dp)) { if (e.checked) GlyphIcon(Glyph.CHECK, look.accent, Modifier.size(15.dp)) }
+        Column(Modifier.weight(1f)) {
+            Words(title, if (e.checked) ink(13.5f, color, STRONG) else ink(13.5f, color), lines = if (e.under == null) 2 else 1)
+            if (e.under != null) Words(e.under!!, ink(12f, look.text2))
+        }
+        if (checks) Box(Modifier.padding(start = 12.dp).size(16.dp)) { if (e.checked) GlyphIcon(Glyph.CHECK, color, Modifier.size(15.dp)) }
     }
 }

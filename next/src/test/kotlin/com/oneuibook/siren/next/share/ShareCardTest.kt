@@ -100,6 +100,43 @@ class ShareCardTest {
             }
     }
 
+    private fun StaticLayout.left() = (0 until lineCount).minOf { getLineLeft(it) }
+    private fun StaticLayout.right() = (0 until lineCount).maxOf { getLineRight(it) }
+
+    /** (user 12-26, "공유할때 좌우로 안떠") a duet: one singer's lines at the left edge, the other's at the right, what is under a line with it; the most lines whole on every picture. */
+    @Test fun aDuetStandsOnItsTwoSides() {
+        val eight = List(ShareJob.MOST) { ShareLine("When the river runs uphill", "강물이 거슬러 오르면", right = it % 2 == 1, behind = if (it < 2) "uphill" else null) }
+        for (l in Look.entries) for (z in Size.entries) {
+            val p = ShareCard.plan(l, z, ShareCard.Words("Paper Moon", "Made Up Band", eight))
+            val spots = ShareCard.parts(p, black).spots
+            assertEquals("$l $z", ShareJob.MOST, spots.size)
+            val lefts = spots.filterIndexed { i, _ -> i % 2 == 0 }.flatMap { s -> listOfNotNull(s.main, s.sub, s.behind).map { s.x + it.left() } }
+            val rights = spots.filterIndexed { i, _ -> i % 2 == 1 }.flatMap { s -> listOfNotNull(s.main, s.sub, s.behind).map { s.x + it.right() } }
+            assertTrue("$l $z: $lefts", lefts.max() - lefts.min() < 2f)
+            assertTrue("$l $z: $rights", rights.max() - rights.min() < 4f && rights.min() > ShareCard.W - lefts.min() - 4f)
+            for (s in spots) assertFalse("$l $z", s.main.cut() || s.sub!!.cut() || s.behind?.cut() == true)
+            assertTrue("$l $z: ${p.h}", p.h <= ShareCard.CARD_MAX)
+            val at = lettered(ShareCard.draw(p, black))
+            if (z == Size.STORY) assertTrue("$l: $at", at.first >= 240 && at.last <= ShareCard.STORY_H - 260)
+            else assertEquals("$l", listOf("uphill", "uphill"), spots.mapNotNull { it.behind?.text?.toString() })
+        }
+        // letters read from the right stand on the singer's side too
+        val arabic = ShareCard.Words("Paper Moon", "Made Up Band", listOf(ShareLine("نور في النافذة"), ShareLine("سأعود", right = true)))
+        val (a, b) = ShareCard.parts(ShareCard.plan(Look.PAGE, Size.CARD, arabic), black).spots
+        assertTrue("${b.x + b.main.right()}", b.x + b.main.right() > ShareCard.W - a.x - 4f)
+    }
+
+    /** A duet too full for a story gives up its background vocals first, then the translations, never a line. */
+    @Test fun aFullDuetKeepsItsLines() {
+        val full = ShareCard.Words("Paper Moon", "Made Up Band", List(ShareJob.MOST) {
+            ShareLine("I left the porch light burning all night long so you could find", "네가 돌아오는 길을 찾을 수 있도록 밤새 현관 불을 켜 두고 기다렸어", right = it % 2 == 1, behind = "all night long") })
+        for (l in Look.entries - Look.COVER) {
+            val spots = ShareCard.parts(ShareCard.plan(l, Size.STORY, full), black).spots
+            assertTrue("$l", spots.size == ShareJob.MOST && spots.none { it.main.cut() || it.behind != null })
+            assertTrue("$l", spots[1].x + spots[1].main.right() > ShareCard.W - spots[0].x - 4f)
+        }
+    }
+
     /** Lines too long for a story lose their translations before their own letters; on a card they lose nothing. */
     @Test fun theLyricsStayBeforeTheirTranslations() {
         val w = sung(ShareJob.MOST, "I left the porch light burning all night long so you could find the way", "네가 돌아오는 길을 찾을 수 있도록 밤새 현관 불을 켜 두고 기다리고 있었어")

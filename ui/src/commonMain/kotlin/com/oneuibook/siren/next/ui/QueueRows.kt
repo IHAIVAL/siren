@@ -66,6 +66,7 @@ import com.oneuibook.siren.next.browse.aheadAlpha
 import com.oneuibook.siren.next.browse.aheadOf
 import com.oneuibook.siren.next.browse.isAway
 import com.oneuibook.siren.next.ci.ciMark
+import com.oneuibook.siren.next.look.Moving
 import com.oneuibook.siren.next.state.PlayContext
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.Source
@@ -100,7 +101,9 @@ internal class QueueAhead {
     suspend fun make(now: QueueList, on: Boolean, open: Boolean, wait: suspend (Long) -> Unit, up: suspend () -> Unit) {
         if (!on) {
             scroll.requestScrollToItem(0)
-            if (!open) { list = null; made = 0; return }
+            // (the player is shut: let go of at a rest, not in the frame it arrives in, which has the pages to see to;
+            // docs/STUTTER_ROUND4_PLAN.md V5. Opened again before that, it is still there)
+            if (!open) { if (list != null) { wait(REST_MS); Moving.rest() }; list = null; made = 0; return }
             if (list !== now) { wait(REST_MS); made = 0; list = now }
         } else { list = now; made = maxOf(made, SCREEN) }
         if (on) { if (made < now.rows.size) { up(); made = now.rows.size } }

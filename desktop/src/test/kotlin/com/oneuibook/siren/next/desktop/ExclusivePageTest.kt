@@ -42,6 +42,8 @@ class ExclusivePageTest : PcWindowRig() {
         assertFalse(app.exclusive.on)
         EventQueue.invokeAndWait { app.play.playLocal(app.library.songs.take(5), 0) }
         shotUntil("excl_shared") { app.exclusive.way.plain == true && app.store.value.fileQuality != null }
+        // (what came true after the last picture was drawn is on the next)
+        shot("excl_shared", 0.4f)
         assertTrue("${card()}", "Windows 믹서" in card() && "그대로 통과" in card() && "스피커" in card())
         assertFalse("${quality()}", quality().any { "독점" in it || "비트 그대로" in it })
         find(TAG_SWITCH, app.getString(R.string.pc_excl)).center.let { click(it.x, it.y) }

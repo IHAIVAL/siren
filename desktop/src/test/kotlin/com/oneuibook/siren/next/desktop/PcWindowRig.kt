@@ -35,6 +35,7 @@ import com.oneuibook.siren.next.ui.PlayerMotion
 import java.awt.Color
 import java.awt.EventQueue
 import java.awt.GradientPaint
+import java.awt.event.MouseEvent
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -163,6 +164,12 @@ abstract class PcWindowRig {
         return Bitmap.makeFromImage(picture).also { picture.close() }
     }
 
+    /** [seconds] of the window go by, and no picture is kept of them. */
+    protected fun pass(seconds: Float) = repeat((seconds * 30).toInt()) {
+        EventQueue.invokeAndWait { clock += 33_000_000; scene.render(clock).close() }
+        Thread.sleep(8)
+    }
+
     /**
      * Drawn until [there] is so, 20 s at the most: what a service is asked for comes in the clock's time and not in this scene's
      * (Spotify is asked one thing after another, a quarter of a second apart), so on a quick machine a number of frames is too short.
@@ -194,6 +201,23 @@ abstract class PcWindowRig {
         scene.sendPointerEvent(what, Offset(x, y), scrollDelta = Offset(0f, wheel), type = PointerType.Mouse, timeMillis = clock / 1_000_000 + ++after,
             buttons = PointerButtons(isPrimaryPressed = left && what != PointerEventType.Release, isSecondaryPressed = right && what != PointerEventType.Release), button = button,
             keyboardModifiers = PointerKeyboardModifiers(isCtrlPressed = ctrl, isShiftPressed = shift))
+    }
+
+    private val hand by lazy { Touch.Hand(app.desk) { app.prefs.getBoolean(Touch.AS_FINGER, false) } }
+
+    /** What Java hears of the first button and of moves, handed on as the window does it ([Touch]). [finger]: one made it, not the mouse. */
+    protected fun java(id: Int, x: Float, y: Float, finger: Boolean = false) = EventQueue.invokeAndWait {
+        val move = id == MouseEvent.MOUSE_MOVED
+        val at = clock / 1_000_000 + ++after
+        fun send(what: PointerEventType, by: PointerType, down: Boolean): Boolean {
+            scene.sendPointerEvent(what, Offset(x, y), type = by, timeMillis = at, buttons = PointerButtons(isPrimaryPressed = down), button = if (move || what == PointerEventType.Exit || what == PointerEventType.Move) null else PointerButton.Primary)
+            return true
+        }
+        when (val to = hand.of(id, if (move) MouseEvent.NOBUTTON else MouseEvent.BUTTON1, x.toInt(), y.toInt(), at, finger)) {
+            Touch.Hand.To.MOUSE -> send(when (id) { MouseEvent.MOUSE_PRESSED -> PointerEventType.Press; MouseEvent.MOUSE_RELEASED -> PointerEventType.Release; else -> PointerEventType.Move }, PointerType.Mouse, id == MouseEvent.MOUSE_PRESSED)
+            Touch.Hand.To.NOBODY, Touch.Hand.To.GONE -> {}
+            else -> Touch.give(to, !finger, ::send)
+        }
     }
 
     protected fun click(x: Float, y: Float, right: Boolean = false, ctrl: Boolean = false, shift: Boolean = false) {
