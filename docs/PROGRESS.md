@@ -2,6 +2,13 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC 0.15.0: 보관함 열, 단축키, 기기 메뉴 한 줄 (만드는 중, 2026-12-27, 브랜치 `claude/project-thread-h2ucww`)
+
+사용자에게 전한 0.14.0은 `0d63ecc5`(12-27 04:20 KST). 그 위에 합친 것: `9eadx4` `bbebf153`(W1~W3), `8k2tqs` `7ce84a9d`(기기 목록 한 줄), `byppya` `83400153`(Soloist 규칙을 폰과 같이). 각 절은 아래. 새 라이브러리 없음.
+
+- **내려받는 크기**: 0.14.0의 zip이 GitHub의 한도(104,857,600)보다 670 KB 작을 뿐이라, JNA에 든 다른 운영체제의 파일을 Windows용에서 뺌(`OTHER_SYSTEMS`, 약 1.6 MB). 앱이 쓰는 `win32-x86-64`는 그대로.
+- 자가 점검의 마우스는 넓어진 왼쪽 메뉴를 피해 페이지 위에서 누름.
+
 ## PC의 Soloist 규칙을 폰과 같이 쓰는 자리로 (SP3, 2026-12-26, 브랜치 `claude/project-thread-byppya`, `4ap90z` `e683038d` 위)
 
 계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md` §8.3(이 브랜치에 그 문서와 `SOLOIST_PHONE_PLAN.md`를 같이 넣음, `ctl9ej` `0a3c25d2`의 것 그대로). PC 앱의 화면, 말, 동작은 그대로이고, **폰은 아직 이 코드를 쓰지 않음**(컴파일만 함). 버전은 올리지 않았고 APK도 PC 빌드도 만들지 않음. 새 라이브러리, 크레이트, 권한 없음.

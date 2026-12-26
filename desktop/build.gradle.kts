@@ -211,15 +211,19 @@ fun classArchive(to: File) {
     logger.lifecycle("${tour.resolve("start.txt").readText()} without the archive; ${classes.readLines().size} classes, ${archive.length() / 1024 / 1024} MB")
 }
 
+val OTHER_SYSTEMS = Regex("^com/sun/jna/(?!win32-x86-64/)[a-z0-9]+-[a-z0-9-]+/")
+
 /**
  * [jar] written again with nothing in it pressed together: the zip around the folder then presses it as a whole, where a jar's
  * classes, each pressed by itself, share nothing. A third less to download, for 60 MB more on the disk.
+ * JNA's own library for every other system stays out of the Windows app: 1.6 MB of the download that nothing there can load.
  */
 fun loosen(jar: File) {
     val loose = File(jar.path + ".new")
     ZipFile(jar).use { from ->
         ZipOutputStream(loose.outputStream().buffered()).use { to ->
             for (e in from.entries()) {
+                if (windows && OTHER_SYSTEMS.containsMatchIn(e.name)) continue
                 val bytes = from.getInputStream(e).use { it.readBytes() }
                 to.putNextEntry(ZipEntry(e.name).apply {
                     method = ZipEntry.STORED
