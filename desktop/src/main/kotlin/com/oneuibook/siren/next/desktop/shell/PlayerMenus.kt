@@ -22,6 +22,7 @@ import com.oneuibook.siren.next.local.ofYtm
 import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.playback.SleepTimer
 import com.oneuibook.siren.next.playlist.AppLike
+import com.oneuibook.siren.next.settings.CanvasLook
 import com.oneuibook.siren.next.spotify.Device
 import com.oneuibook.siren.next.spotify.DeviceNames
 import com.oneuibook.siren.next.state.Quality
@@ -176,6 +177,8 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         // (as on the phone: this song's cover in its clip's stead, until the app is closed)
         val covered = t.id in app.canvas.covers.value
         if (covered || app.clipOf(t.id) != null) e += MenuEntry(str(if (covered) R.string.canvas_show_clip else R.string.canvas_show_cover), if (covered) BIcon.VIDEO else BIcon.ALBUM) { app.canvas.showCover(t.id, !covered) }
+        // (Canvas for every song, until the app is closed or it is turned on again; no row while the settings have it off)
+        CanvasLook.menuTitle()?.let { e += MenuEntry(str(it), if (CanvasLook.offForNow) BIcon.VIDEO else BIcon.CLOSE) { CanvasLook.toggleForNow() } }
         e += MenuEntry(str(R.string.my_motion), BIcon.ALBUM) { app.myMotionAsk = MyMotionAsk(t, t.artist, t.album, t.artUrl) }
         val whole = app.queueEntries()
         if (whole.isNotEmpty()) e += MenuEntry(str(R.string.queue_save_shared), BIcon.QUEUE) {
@@ -183,6 +186,8 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         }
         val left = app.sleep.status(app)
         e += MenuEntry(if (left == null) str(R.string.sleep_timer) else str(R.string.sleep_timer) + " · " + left, BIcon.CLOCK, checked = app.sleep.active()) { sleepMenu(host.anchor("more")) }
+        // (the screen stays on while what plays covers the window)
+        if (shell.whole) e += MenuEntry(str(R.string.standby_mode), BIcon.EXPAND, checked = shell.standby, checkable = true) { shell.standBy(!shell.standby) }
         e += MenuEntry(str(R.string.pc_song_info), BIcon.INFO) { leave(); shell.open(PanelTab.INFO) }
         host.pop(e, anchor = host.anchor("more"))
     }

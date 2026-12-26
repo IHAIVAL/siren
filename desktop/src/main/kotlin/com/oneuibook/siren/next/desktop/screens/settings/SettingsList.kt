@@ -26,9 +26,10 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
     return linkedMapOf(
         Part.ACCOUNTS to listOf(
             Settings(R.string.nav_source_spotify, Setting.Own(R.string.set_spotify_account, R.string.connect_spotify, R.string.reconnect, R.string.logout, R.string.guide_title) { SpotifyAccount(app, guide) }),
+            *syncRows(app).toTypedArray(),
             *spotifyWebRows(app).toTypedArray(),
             Settings(R.string.nav_source_ytm, Setting.Own(R.string.set_ytm_account, R.string.ytm_signin, R.string.logout) { YtmAccount(app) })) + statsRows(app),
-        Part.GENERAL to generalRows(app),
+        Part.GENERAL to generalRows(app) + infoRows(app),
         Part.FOLDERS to listOf(Settings(null, Setting.Own(R.string.pc_folders, R.string.pc_folder_add, R.string.pc_read_again, R.string.pc_folders_note) { MusicFolders(app) })) + serverRows(app) +
             Settings(null, Setting.Switch(PcLibrary.MERGE, true, R.string.merge_discs, R.string.merge_discs_note) { app.folders.regroup() }),
         Part.LINK to linkRows(app),
