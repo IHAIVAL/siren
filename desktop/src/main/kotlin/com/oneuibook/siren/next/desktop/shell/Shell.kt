@@ -85,6 +85,7 @@ import com.oneuibook.siren.next.desktop.screens.pc.dropped
 import com.oneuibook.siren.next.desktop.screens.settings.AheadDialog
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
 import com.oneuibook.siren.next.desktop.screens.settings.ServerDialog
+import com.oneuibook.siren.next.desktop.screens.tour.AppTourDialog
 import com.oneuibook.siren.next.desktop.share.ShareWindow
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.Ground
@@ -197,6 +198,8 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 AnimatedVisibility(whole, enter = fadeIn(tween(Times.PANEL)), exit = fadeOut(tween(Times.PAGE))) { WholePlayer(p, s, time, art, film, full) }
                 SongNote(app)
                 ItemSheets(m, actions)
+                // (the server window stands in its place, and the tour is there again after)
+                if (shell.server == null) shell.tour?.let { AppTourDialog(app, it) }
                 if (shell.setup) LosslessSetup(app)
                 shell.server?.let { key(it) { ServerDialog(app, it) } }
                 shell.ahead?.let { AheadDialog(app, it) }

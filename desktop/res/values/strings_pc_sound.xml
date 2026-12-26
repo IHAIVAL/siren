@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 독점 출력 and the way of the sound on the PC (docs/PC_FEATURES_PLAN.md 10.7 A1). -->
+<resources>
+    <string name="pc_excl">Exclusive output (bit-perfect)</string>
+    <string name="pc_excl_note">Sends your own files, music servers\' songs and YouTube Music past the Windows mixer, at each song\'s own rate and bit depth. While they play, no other program is heard on this device, and crossfade, fades, ReplayGain and balance rest. The Windows volume has no effect on some devices, so turn Siren\'s volume down before the first try. Spotify plays through its own player and stays as it is.</string>
+    <string name="pc_excl_exact">Bit-perfect</string>
+    <string name="pc_excl_open">Exclusive</string>
+    <string name="pc_excl_at">Exclusive %1$s</string>
+    <string name="pc_excl_shared">Exclusive output didn\'t open, so it plays the usual way. %1$s</string>
+    <string name="pc_excl_in_use">Another program has this device to itself.</string>
+    <string name="pc_excl_not_allowed">Windows\' sound settings don\'t allow exclusive use of this device.</string>
+    <string name="pc_excl_no_format">This device takes none of the formats Siren can send.</string>
+    <string name="pc_excl_failed">Windows didn\'t open this device.</string>
+    <string name="pc_sig_out">Output</string>
+    <string name="pc_sig_volume">Siren volume %1$d%%</string>
+    <string name="pc_sig_full">At 100% the samples go out unchanged</string>
+    <string name="pc_sig_through">Measured: no sample was changed</string>
+    <string name="pc_sig_ends">%1$s changes it only between songs and at a stop</string>
+    <string name="pc_sig_touched">Right after a stop or a jump this shows for a moment, to keep it from clicking</string>
+    <string name="pc_sig_idle">Opens when a song plays</string>
+    <string name="pc_sig_alone">Not through the Windows mixer</string>
+    <string name="pc_sig_fitted">This device doesn\'t take %1$s, so Siren converts it to %2$s</string>
+    <string name="pc_sig_mixer">Windows mixer</string>
+    <string name="pc_sig_mixed">Mixed with the sound of other programs</string>
+    <string name="pc_sig_mixed_to">Windows converts %1$s to %2$s and mixes it with other programs</string>
+    <string name="pc_sig_spotify">Spotify plays it itself</string>
+    <string name="pc_sig_spotify_note">It doesn\'t pass through Siren, so exclusive output isn\'t used</string>
+</resources>

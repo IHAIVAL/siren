@@ -6,7 +6,11 @@ mod card;
 mod clip;
 mod colour;
 mod controls;
-#[cfg(any(windows, test))]
+#[cfg(test)]
+mod counting;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod exclusive;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod feed;
 mod fill;
 #[cfg(windows)]
@@ -19,10 +23,11 @@ mod music;
 mod names;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod nv12;
+mod opens;
 mod output;
 mod place;
 mod pointer;
-#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
 mod ring;
 mod seen;
 mod shell;

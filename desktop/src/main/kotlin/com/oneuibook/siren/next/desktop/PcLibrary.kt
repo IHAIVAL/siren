@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.updateAndGet
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /**
@@ -41,8 +42,21 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
     @Volatile private var byIds: Map<String, LocalSong> = emptyMap()
 
     /** The file of a song in the folders; null for a music server's. */
-    fun file(id: String): MusicSong? = files[id]
-    fun song(id: String): LocalSong? = byIds[id]
+    fun file(id: String): MusicSong? = files[id] ?: opened[id]?.first
+    fun song(id: String): LocalSong? = byIds[id] ?: opened[id]?.second
+
+    /** Songs that were opened by themselves ([open]): in no list, and known while the app runs. */
+    private val opened = ConcurrentHashMap<String, Pair<MusicSong, LocalSong>>()
+
+    /** The song in [f]: the folders' own when it lies in one of them, else one by itself, whose folder stays out; null: no music. Reads it. */
+    fun open(f: File): LocalSong? {
+        files.entries.firstOrNull { File(it.value.file) == f }?.let { byIds[it.key] }?.let { return it }
+        val s = music.open(f.path, unknown()) ?: return null
+        return songOf(s).let { it.copy(art = artOf(it.albumKey)) }.also { opened[it.trackId.value] = s to it }
+    }
+
+    private fun songOf(s: MusicSong) =
+        LocalSong(0, "net:" + s.id, s.title, s.artist, s.album, 0, s.durationMs, s.added, s.disc, s.track, s.albumKey, s.albumGroup, net = s.id)
 
     /** What is known of a music server's song, and the picture of an album there (made from its server when it is not here yet); set by the app. */
     @Volatile var netFile: ((LocalSong) -> FileFacts?)? = null
@@ -107,9 +121,7 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
 
     private fun show() {
         val found = music.songs(mergeDiscs(), unknown())
-        val songs = found.map { s ->
-            LocalSong(0, "net:" + s.id, s.title, s.artist, s.album, 0, s.durationMs, s.added, s.disc, s.track, s.albumKey, s.albumGroup, net = s.id)
-        }.sortedByDescending { it.added }
+        val songs = found.map(::songOf).sortedByDescending { it.added }
         files = found.associateBy { "local:net." + it.id }
         join(loaded = true) { mine = songs }
     }

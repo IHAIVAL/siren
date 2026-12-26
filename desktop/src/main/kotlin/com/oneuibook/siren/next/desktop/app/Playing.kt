@@ -79,6 +79,11 @@ internal fun PcApp.makeLocal() = LocalPlayback(store, folders, prefs,
     l.onTakeOver = connect::yieldToOther
     // (the song stands where it was and goes on from there when asked)
     voices.onNoOutput = { l.pauseNow(); l.sync(); say(getString(R.string.pc_no_output)) }
+    // (독점 출력, Exclusive.kt)
+    l.wired = out
+    voices.onRules = { l.soundChanged(); l.queueChanged() }
+    voices.onPulled = l::onNoisy
+    voices.onShared = { why -> say(getString(R.string.pc_excl_shared, getString(wordsOf(why)))) }
 }
 
 /** Whether [t] can play now: a server's when its server is there or it was kept here, a file's when it is there and opened. */

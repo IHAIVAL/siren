@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app tour on the PC (screens/tour); its buttons and a few names are the phone's (strings_p1.xml, tour_*). -->
+<resources>
+    <string name="pc_tour_row">Siren의 기능, 메인 재생 고르기, 로그인을 차례로 안내해요</string>
+    <string name="pc_tour_step">%1$d / %2$d</string>
+    <string name="pc_tour_music_b">음악이 든 폴더를 고르면 로그인하지 않아도 바로 들을 수 있어요. 파일이나 폴더를 창에 끌어다 놓아도 돼요. Siren은 파일을 읽기만 해요.\n이제 주요 기능을 짧게 보고, 스트리밍 서비스를 연결해요. 이 안내는 설정\u00a0›\u00a0정보에서 다시 볼 수 있어요.</string>
+    <string name="pc_tour_music_has">폴더 %1$d개 · 노래 %2$d곡</string>
+    <string name="pc_tour_lyrics_t">가사와 따라 부르기</string>
+    <string name="pc_tour_lyrics_b">아래 재생 바의 가사 단추를 누르면 페이지 옆에 가사가 열려요. 번역과 발음도 함께 나오고, 줄을 누르면 그 부분부터 들어요.\n발음이 있는 곡은 Sing을 누르면 발음을 보며 따라 부를 수 있어요. 가사가 없거나 틀리면 Aa 단추에서 다른 가사를 연결하거나 고쳐요.</string>
+    <string name="pc_tour_covers_t">캔버스와 움직이는 커버</string>
+    <string name="pc_tour_covers_b">Spotify에 캔버스가 있는 곡은 커버 대신 그 영상이, 움직이는 커버가 있는 앨범은 움직이는 커버가 소리 없이 나와요.\n움직이는 커버는 로그인 없이 나오고, 캔버스는 설정\u00a0›\u00a0계정의 웹 플레이어 로그인을 해 두어야 나와요. 둘 다 설정\u00a0›\u00a0테마와 색에서 끌 수 있어요.</string>
+    <string name="pc_tour_link_b">같은 Wi-Fi에 있는 휴대폰, 태블릿, 다른 PC의 Siren을 연결해요. 재생 바의 기기 단추에서 기기를 고르면 음악이 그 기기로 넘어가고, 이 PC는 리모컨이 돼요.\n설정\u00a0›\u00a0내 Siren 기기에서 숫자 6자리로 한 번만 연결하면 돼요.</string>
+    <string name="pc_tour_server_t">음악 서버</string>
+    <string name="pc_tour_server_b">NAS나 다른 PC에 있는 음악도 들을 수 있어요. 서버를 추가하면 이 PC의 음악에 함께 나와요.\n나중에 설정\u00a0›\u00a0음악 폴더와 서버에서 추가하거나 바꿀 수 있어요.</string>
+    <string name="pc_tour_lossless_b">Spotify Premium이면 이 PC에서 Spotify 곡을 무손실로 들을 수 있어요. 소리는 Spotify가 만든 프로그램 Soloist가 내고, 처음 한 번 설정이 필요해요.\nSpotify를 연결한 뒤 설정\u00a0›\u00a0소리에서 설정해요.</string>
+    <string name="pc_tour_main_b">홈, 탐색, 보관함, 검색에서 무엇을 볼지 골라요. 고르지 않으면 이 PC의 음악이 나와요. 오른쪽 위 계정 단추에서 언제든 바꿀 수 있어요.</string>
+    <string name="pc_tour_main_all">Spotify, YouTube Music, 이 PC의 음악을 한 화면에</string>
+    <string name="pc_tour_spotify_t">Spotify 연결과 폴백 모드</string>
+    <string name="pc_tour_spotify_setup">Spotify는 처음 한 번 내 개발자 앱을 만들어 연결해야 해요. 5분쯤 걸려요. 이 둘러보기를 마치면 단계별 안내를 열어 드려요.</string>
+    <string name="pc_tour_spotify_connect">Client ID가 들어 있어요. 지금 Spotify에 로그인하거나, 나중에 설정\u00a0›\u00a0계정에서 해도 돼요.</string>
+    <string name="pc_tour_spotify_in">Spotify에 연결돼 있어요.</string>
+    <string name="pc_tour_fallback_b">Spotify에서 재생할 수 없는 곡을 YouTube Music에서 찾아 이어서 재생해요. 다음 단계의 YouTube Music 로그인이 필요해요. 나중에 설정\u00a0›\u00a0재생에서 바꿀 수 있어요.</string>
+    <string name="pc_tour_ytm_b">로그인하면 YouTube Music의 보관함, 추천, 좋아요가 Siren에 나오고 곡을 재생할 수 있어요. 나중에 설정\u00a0›\u00a0계정에서 해도 돼요.</string>
+</resources>
