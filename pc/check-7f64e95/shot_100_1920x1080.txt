@@ -1,0 +1,64 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.16.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 149, libraries 155, settings 984, library 1039, players 1071, window 1462, own songs 1479, first page 1521 ms; classes read ahead: yes; the last to the first page: 1521 ms
+frames, one stays 15.6 ms on the screen:
+  page: 33 in 6 goes, middle 48.5, 95 % 157.0, longest 186.6 ms, 30 over 31.3 (thread held 0, made 4, drawn 26)
+  scroll: 188 in 6 goes, middle 32.5, 95 % 51.0, longest 82.5 ms, 138 over 31.3 (thread held 1, made 0, drawn 137)
+  still for 44 s: 189 frames; while a song played, 0 s: 0
+  the longest: 186.6 page (held 0.5, made 29.7, drawn 156.4), 156.9 page (held 2.7, made 117.1, drawn 37.1), 154.3 page (held 2.0, made 126.6, drawn 25.7), 132.2 page (held 1.1, made 75.7, drawn 55.3), 124.3 page (held 0.4, made 1.0, drawn 122.9)
+the window's thread was held over 50 ms while it started: 3 times, 966 ms, longest 509 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms ShellKt.Root
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms ShellKt.gone_H0pRuoY < MutableVector.removeAt
+  30 ms ShellKt.Root < MethodHandleNatives.resolve
+  30 ms ShellKt.gone_H0pRuoY < AlignmentLines.setUsedByModifierLayout$org_jetbrains_compose_ui_ui
+  30 ms SirenWindowKt.SirenWindow < WinNTFileSystem.getBooleanAttributes0
+  30 ms MissFile.open
+  30 ms SkikoInside.device < Method.setMethodAccessor
+  30 ms Direct3DRenderer.drawFrame < SurfaceColorFormat.$values
+the window's thread was held over 50 ms since then: 12 times, 1082 ms, longest 170 ms
+  30 ms DesignKt.Words < HeightInLinesModifierKt.validateMinMaxLines
+  30 ms RoundedCornerShape.createOutline < Rect.<init>
+  30 ms IconsKt.Icon < CanvasKt.Canvas
+  30 ms RenderNode.setClipRRect$default < RenderNodeKt.RenderNode_nSetClipRRect
+  30 ms RememberEventDispatcher.dispatchSideEffects < AnimateAsState.getAnimatable
+  30 ms Images.<init>
+  30 ms Operations.executeAndFlushAllPendingOperations < AbstractApplier.down
+  30 ms SquircleShape.createOutline < CanvasDrawScope.getDensity
+  30 ms SkikoGraphicsLayer.record < RenderNodeKt.RenderNode_nEndRecording
+  30 ms ShellKt.gone_H0pRuoY < GraphicsLayerOwnerLayer.invalidate
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
