@@ -1498,7 +1498,7 @@ fn a_parcel_goes_on_when_the_other_device_is_back() {
     // (b is looking through its songs still when the Wi-Fi goes)
     let held = b.library.lock().unwrap();
     a.link().give(a.peer("bbbbbbbb2"), songs);
-    a.until("b answers", |a| !parcel(a).title.is_empty());
+    b.until("b is told", |b| b.link().now().parcels.len() == 1);
     for d in &both {
         d.link().wifi(false);
     }
