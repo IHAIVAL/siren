@@ -1,0 +1,9 @@
+share_lyrics.mp4: ClipFacts(kind=avc1, w=1080, h=1574, ms=6200, pictures=186, hdr=false), 816120 bytes, 1080x1575, 186 pictures at 30 a second in 1414 ms
+the last picture: 7 of 6566 places are not the card's
+share_clip.mp4: ClipFacts(kind=avc1, w=1080, h=1398, ms=9599, pictures=288, hdr=false), 1170890 bytes, 1080x1399, 288 pictures at 30 a second in 6027 ms
+the clip's red: ffff0002
+share_lyrics_clip.mp4: ClipFacts(kind=avc1, w=1080, h=1574, ms=2999, pictures=90, hdr=false), 778851 bytes, 1080x1575, 90 pictures at 30 a second, 3000 ms of sound at 48000 in 2295 ms
+share_lyrics_clip.mp4: the note is heard from 1000 ms on
+share_song_heard.mp4: ClipFacts(kind=avc1, w=1080, h=1398, ms=3000, pictures=90, hdr=false), 208865 bytes, 1080x1399, 90 pictures at 30 a second, 3000 ms of sound at 48000 in 505 ms
+share_song_heard.mp4: the note is heard from 1000 ms on
+clipboard: Success([D:\a\siren\siren\out\data\app\cache\share\3653389381047485396\Siren - 시험.png, D:\a\siren\siren\out\data\app\cache\share\11185434810220626095\Siren - 시험.m4a]), Success(1080x1575)
