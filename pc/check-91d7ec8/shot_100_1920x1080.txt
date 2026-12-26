@@ -1,0 +1,61 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 168, libraries 172, settings 910, library 973, players 1003, window 1381, own songs 1398, first page 1437 ms; classes read ahead: yes; the last to the first page: 1437 ms
+frames, one stays 15.6 ms on the screen:
+  page: 34 in 6 goes, middle 43.0, 95 % 169.0, longest 307.9 ms, 31 over 31.3 (thread held 0, made 3, drawn 28)
+  scroll: 190 in 6 goes, middle 32.5, 95 % 50.0, longest 63.5 ms, 149 over 31.3 (thread held 0, made 0, drawn 149)
+  still for 43 s: 195 frames; while a song played, 0 s: 1
+  the longest: 307.9 page (held 0.7, made 2.1, drawn 305.1), 168.8 page (held 1.1, made 129.6, drawn 38.1), 150.9 page (held 2.9, made 47.8, drawn 100.2), 140.7 page (held 1.7, made 116.2, drawn 22.8), 116.3 page (held 1.0, made 5.3, drawn 110.0)
+the window's thread was held over 50 ms while it started: 3 times, 964 ms, longest 496 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms MainKt.siren < FileDescriptor.close0
+  30 ms FieldsKt.Field < BasicTextContextMenu.Area
+  30 ms MainKt.siren < RandomAccessFile.writeBytes0
+  30 ms ShellKt.gone < IntOffset.getX
+  30 ms PersistentCompositionLocalHashMap.get < TrieNode.get
+  30 ms Siren_desktopKt.takeFrame
+  30 ms SirenWindowKt.SirenWindow < MethodHandleNatives.resolve
+  30 ms Following.start < BufferedChannel.receiveCatchingOnNoWaiterSuspend
+the window's thread was held over 50 ms since then: 10 times, 932 ms, longest 130 ms
+  30 ms ShellKt.gone < DepthSortedSet.add
+  30 ms ParagraphLayouter.layoutParagraph < ParagraphStyle.getPlatformStyle
+  30 ms FfiConverterString.lower < ScopedMemoryAccess.copyMemoryInternal
+  30 ms DroppedKt.dropped < LinearGradient.createShader
+  30 ms PcFilesKt.swapIn < WindowsNativeDispatcher.MoveFileEx0
+  30 ms SoundVoice.<init>
+  30 ms Recomposer.composeInitial$androidx_compose_runtime_runtime < ArrayList.indexOfRange
+  30 ms DroppedKt.dropped < SnapshotKt.readable
+  30 ms EnterExitTransitionKt.createGraphicsLayerBlock < Transition.updateAnimationStates
+  30 ms WholePlayerKt.Ground < MethodTypeForm.cachedLambdaForm
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

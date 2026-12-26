@@ -1,0 +1,61 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 137, libraries 141, settings 869, library 934, players 968, window 1336, own songs 1400, first page 1463 ms; classes read ahead: yes; the last to the first page: 1463 ms
+frames, one stays 15.6 ms on the screen:
+  page: 35 in 6 goes, middle 50.0, 95 % 162.5, longest 183.3 ms, 35 over 31.3 (thread held 1, made 5, drawn 29)
+  scroll: 190 in 6 goes, middle 33.0, 95 % 48.5, longest 70.1 ms, 154 over 31.3 (thread held 0, made 0, drawn 154)
+  still for 42 s: 198 frames; while a song played, 0 s: 1
+  the longest: 183.3 page (held 0.0, made 0.0, drawn 183.3), 162.2 page (held 72.0, made 19.8, drawn 70.5), 120.8 page (held 0.0, made 0.0, drawn 120.8), 113.9 page (held 1.9, made 87.8, drawn 24.2), 102.8 page (held 0.5, made 1.2, drawn 101.1)
+the window's thread was held over 50 ms while it started: 4 times, 995 ms, longest 488 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms SirenWindowKt.SirenWindow < Hashtable.put
+  30 ms WindowButtonsKt.glyph < ClassLoader.findLoadedClass0
+  30 ms Opening.Frame < WindowsNativeDispatcher.FindFirstFile0
+  30 ms MainKt.siren < RandomAccessFile.writeBytes0
+  30 ms WComponentPeer.updateCursorImmediately < WGlobalCursorManager.findHeavyweightUnderCursor
+  30 ms OpenReader.newNonce < ByteArrayAccess.i2bBig
+  30 ms SirenWindowKt.SirenWindow < Object.clone
+  30 ms Operation.execute < Operation.executeWithComposeStackTrace
+the window's thread was held over 50 ms since then: 8 times, 859 ms, longest 238 ms
+  30 ms LiveMark.draw < NodeCoordinator.draw
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_prepared < ClassLoader.defineClass0
+  30 ms Press.pressable < MutableScatterSet.resizeStorage$collection
+  30 ms PlayerStore.changed < JobNode.dispose
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms IconsKt.Icon_sW7UJKQ
+  30 ms LayoutNodeSubcompositionsState.subcompose < LayoutNode.<init>
+  30 ms MusicBackgroundEffect.WORK < AccessController.getStackAccessControlContext
+  30 ms LiveMark.draw < RenderNodeKt.RenderNode_nDrawInto
+  30 ms LiveMark.draw < NodeCoordinator._get_drawBlock_
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

@@ -1,0 +1,61 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 141, libraries 147, settings 944, library 1010, players 1040, window 1421, own songs 1449, first page 1488 ms; classes read ahead: yes; the last to the first page: 1488 ms
+frames, one stays 15.6 ms on the screen:
+  page: 55 in 8 goes, middle 37.5, 95 % 114.0, longest 139.6 ms, 43 over 31.3 (thread held 0, made 5, drawn 38)
+  scroll: 210 in 6 goes, middle 31.5, 95 % 46.0, longest 73.9 ms, 127 over 31.3 (thread held 0, made 0, drawn 127)
+  still for 54 s: 338 frames; while a song played, 0 s: 1
+  the longest: 139.6 page (held 0.0, made 0.0, drawn 139.6), 114.3 page (held 0.9, made 55.4, drawn 58.0), 113.7 page (held 1.6, made 94.6, drawn 17.6), 107.5 page (held 1.1, made 88.1, drawn 18.3), 101.4 page (held 0.8, made 8.9, drawn 91.8)
+the window's thread was held over 50 ms while it started: 3 times, 997 ms, longest 499 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_missfile_drop_before_301
+  30 ms Direct3DRenderer.drawAndSwap$default < Direct3DRenderer.swap
+  30 ms UniffiVTableCallbackInterfaceWebListener.<init> < Unsafe.park
+  30 ms PageHostKt.PageHost < LambdaProxyClassArchive.findFromArchive
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms PlayBarKt.Tail < LambdaProxyClassArchive.findFromArchive
+  30 ms FieldsKt.Field < DirectMethodHandle.<init>
+  30 ms Canvas.drawPicture < CanvasKt._nDrawPicture
+the window's thread was held over 50 ms since then: 16 times, 1284 ms, longest 207 ms
+  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms TableViewKt.TableRow < BiasAlignment.equals
+  30 ms SkikoParagraphIntrinsics.newLayouter < DrawScope.getDefaultBlendMode
+  30 ms PcDesk.measure < SnapshotKt.resetGlobalSnapshotLocked
+  30 ms SmallRowKt.SmallRow
+  30 ms DesignKt.Words < RangesKt___RangesKt.coerceAtMost
+  30 ms Direct3DRenderer.drawAndSwap$default < Direct3DRenderer.swap
+  30 ms WeakHashMap.get < FontStyle.hashCode
+  30 ms TableViewKt.TableRow < GapComposer.startReplaceGroup
+  30 ms MutableIntSet.<init> < ScatterMapKt.normalizeCapacity
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
