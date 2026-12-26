@@ -37,7 +37,7 @@
 
 - 폰 단위 테스트 전체 2,681개, 실패 0(103개는 원래 건너뜀). 폰 동작 테스트 전체 130묶음 265개, 실패 0. PC 앱 테스트 전체 253개, 실패 0(9개는 전부터 조건부로 건너뜀. 메모리가 모자라 한 번 끊겨 남은 묶음을 따로 돌림). 그 뒤에 고친 것(`PhoneSoloist`가 Android의 거절을 말하기, 자가 진단의 `announced`)은 그 테스트만 다시 돌림. `checkFastMethodSizes`는 CI의 APK 빌드에서 통과.
 - 새로 만든 것: `PhoneFetchTest`, `UnpackTest`, `ControlSocketTest`, `AnnounceTest`, `SoloistRestTest`, `PhoneSoloistTest`(진짜 프로세스, 진짜 파이프, 진짜 소켓. Soloist 자리에는 셸 스크립트), `PhoneWebTest`, `PhoneLosslessTest`, `SoloistInAppTest`(앱 전체).
-- CI `soloist-runtime`: Android 17 에뮬레이터에서 우리 가짜 Soloist로 받기 → 키 → 켜기 → 기기 알림 → 연결 → 출력까지 온 소리 → 끄기 → 지우기(`ci/CiSoloist.kt`), 그동안의 로그에 키, 계정, 곡, 기기 id가 없는 것도 봄. 두 번째 실행(`d733f70ee`)에서 30초의 소리가 끊김 없이 출력까지 나옴(그때 멈춘 것은 확인용 앱에 Android 17의 주변 기기 권한을 주지 않아 `NsdManager` 알림이 거절된 것). 권한을 넣은 세 번째(`788768243`)의 결과를 기다리는 중.
+- CI `soloist-runtime`: Android 17 에뮬레이터에서 우리 가짜 Soloist로 받기 → 키 → 켜기 → 기기 알림 → 연결 → 출력까지 온 소리 → 끄기 → 지우기(`ci/CiSoloist.kt`), 그동안의 로그에 키, 계정, 곡, 기기 id가 없는 것도 봄. 두 번째 실행(`d733f70ee`)에서 30초의 소리가 끊김 없이 출력까지 나옴(그때 멈춘 것은 확인용 앱에 Android 17의 주변 기기 권한을 주지 않아 `NsdManager` 알림이 거절된 것). 권한을 넣은 세 번째(`788768243`, 실행 52007995235)는 **열 걸음 모두 통과**: Android가 기기 알림을 받아들였고, 연결 뒤 2초 만에 소리가 출력에 닿았고, 끊김 0, 끈 뒤 남은 프로그램 0, 로그의 사적인 줄 0. 에뮬레이터라 소리를 귀로 들은 것은 아님.
 - 단위 테스트 전체를 돌릴 때 로그에 UniFFI 콜백 오류가 한 번 찍힘(`SpotifyShell.page`가 null). 실패한 테스트는 없고 까닭은 모름. 이 브랜치 전부터인지는 확인하지 않음.
 
 **합칠 때**
