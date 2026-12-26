@@ -120,7 +120,6 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             waitFor(5) { app.keys.last == MediaButton.NEXT }
             if (song.artist !in seen || app.keys.last != MediaButton.NEXT) wrong += "Windows' media controls: $seen, ${app.keys.last}, ${app.keys.said}"
         }
-        opened(window)
         clips(window)
         reading()
         FilmCheck(out, wrong).run { lines, made -> film(window, lines, made) }
@@ -130,6 +129,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         webSignIn()
         youtube(window)
         minimized(window)
+        opened(window)   // (the steps before go on with the song of the folder)
         app.label.go()   // (there is no Spotify app here: only that Windows answers)
         waitFor(20) { !app.label.said.isNullOrEmpty() }
         if (app.label.said != "no Spotify window") wrong += "the look for Spotify's window: ${app.label.said}"

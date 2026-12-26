@@ -93,7 +93,7 @@ public static class Opens {
 $box = "$In\data\open"; $music = "$In\my music & more"; $stand = "$In\where it starts"; mkdir -Force $music, $stand | Out-Null
 # (a second of silence; one name has letters no code page has together)
 $wav = [byte[]]::new(44 + 88200); [Text.Encoding]::ASCII.GetBytes("RIFF").CopyTo($wav, 0); [BitConverter]::GetBytes(36 + 88200).CopyTo($wav, 4); [Text.Encoding]::ASCII.GetBytes("WAVEfmt ").CopyTo($wav, 8)
-[BitConverter]::GetBytes(16).CopyTo($wav, 16); [byte[]](1, 0, 1, 0, 0x44, 0xac, 0, 0, 0x88, 0x58, 1, 0, 2, 0, 16, 0).CopyTo($wav, 20); [Text.Encoding]::ASCII.GetBytes("data").CopyTo($wav, 36); [BitConverter]::GetBytes(88200).CopyTo($wav, 40)
+[BitConverter]::GetBytes(16).CopyTo($wav, 16); ([byte[]](1, 0, 1, 0, 0x44, 0xac, 0, 0, 0x88, 0x58, 1, 0, 2, 0, 16, 0)).CopyTo($wav, 20); [Text.Encoding]::ASCII.GetBytes("data").CopyTo($wav, 36); [BitConverter]::GetBytes(88200).CopyTo($wav, 40)
 $songs = "100% (1).wav", "夜に駆ける 한글 🎵.wav" | ForEach-Object { [IO.File]::WriteAllBytes("$music\$_", $wav); "$music\$_" }
 function Lists { @(Get-ChildItem HKCU:\Software\Classes -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like ".*" -and (Test-Path -LiteralPath "$($_.PSPath)\OpenWithProgids") -and (Get-Item -LiteralPath "$($_.PSPath)\OpenWithProgids").Property -contains "Siren.Music.Check" }).Count }
 # (each start leaves its files in a folder; the Siren that runs takes them out)
