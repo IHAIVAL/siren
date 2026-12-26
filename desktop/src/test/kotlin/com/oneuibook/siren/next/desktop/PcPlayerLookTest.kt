@@ -152,7 +152,10 @@ class PcPlayerLookTest : PcWindowRig() {
         val c = cover(true)
         val seen = HashMap<Style, List<Int>>()
         for (style in ArtChange.BUTTON - Style.RANDOM) {
-            ui { Looks.setArtChange(app.prefs, true, style); Looks.setArtChange(app.prefs, false, Style.NONE) }
+            // (a press counts for three seconds of the real clock, which a busy machine can need for one picture: the other
+            // setting is then the same way, and which of the two is taken is the next test's)
+            val alone = if (style == Style.SLIDE) Style.PUSH else style
+            ui { Looks.setArtChange(app.prefs, true, style); Looks.setArtChange(app.prefs, false, alone) }
             covered()
             shot("player_way_before", 0.3f)
             skip()
