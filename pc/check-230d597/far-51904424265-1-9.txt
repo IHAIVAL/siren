@@ -1,0 +1,3 @@
+06:46:51Z one that cannot start next
+memory free 12980 MB, to promise 16016 MB, disk free 24894 MB, 142 programs
+MsMpEng 375, explorer 170, pwsh 169, StartMenuExperienceHost 130, SearchHost 110
