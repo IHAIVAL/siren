@@ -74,6 +74,7 @@ import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.KeyName
 import com.oneuibook.siren.next.desktop.design.MovingCover
 import com.oneuibook.siren.next.desktop.design.STRONG
+import com.oneuibook.siren.next.desktop.design.ShapedCover
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.SongChange
 import com.oneuibook.siren.next.desktop.design.TAG_TALL
@@ -97,8 +98,10 @@ import com.oneuibook.siren.next.desktop.frame.kept
 import com.oneuibook.siren.next.layout.Box as Place
 import com.oneuibook.siren.next.layout.VideoPlace
 import com.oneuibook.siren.next.layout.lerp
+import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.look.MirrorCanvas
 import com.oneuibook.siren.next.look.androidCanvas
+import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ui.LocalMenus
@@ -189,6 +192,7 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
             val clip = rememberSongClip(p.app, s.track?.id).takeIf { film == null }
             val tall = clip?.takeIf { it.tall }
             val come = rememberClipIn(tall)
+            val flat = rememberClipIn(clip?.takeIf { !it.tall })
             val own by p.app.motionArt.ready.collectAsState()
             val moving by p.app.motion.ready.collectAsState()
             // (Apple's moving cover stands on its own first picture, its mirror and ground too, as on the phone)
@@ -207,8 +211,8 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
                 val middle = with(LocalDensity.current) { at.square.box.let { Offset(it.cx.dp.toPx(), it.cy.dp.toPx()) } }
                 val across = with(LocalDensity.current) { at.cover.dp.toPx() }
                 ArtSwap(Shows(shown, film, id, moves), shown, { was -> if (id == null || was.id == id || was.art == null || shown == null || was.moves || moves) SongChange.plain() else p.change.to(id) },
-                    { middle }, { across }, Modifier.fillMaxSize(), better = { was -> was.id == id && was.film == film && was.moves == moves }) { x -> if (x.art != null) Ground(x.art, x.film, at, come, side != null) }
-                MovingCover(p.app.clips, clip?.takeIf { !it.tall }, s.playback.playing, Modifier.place(at.square))
+                    { middle }, { across }, Modifier.fillMaxSize(), better = { was -> was.id == id && was.film == film && was.moves == moves }) { x -> if (x.art != null) Ground(p, x.art, x.film, at, come, flat, side != null, now = x.id == id) }
+                MovingCover(p.app.clips, clip?.takeIf { !it.tall }, s.playback.playing, Modifier.place(at.square), first = flat::there)
                 Clips(tall, Modifier.fillMaxSize()) { c -> TallClip(p, c, at, s.playback.playing) { come.there(c) } }
             }
             Box(Modifier.place(if (film?.ready == true) at.film(film.clip.shape) else if (tall != null && come.stands) at.tall(tall.shape) else at.square)
@@ -259,26 +263,32 @@ private const val HOLD_MS = 1_500L
 
 /**
  * The album's ground, and over it the cover with its mirror, as much of the two as the tall clip that has [come] leaves; or the song's
- * own [film], grown out of the cover, whose mirror it takes along. [side]: something stands beside it.
+ * own [film], grown out of the cover, whose mirror it takes along. [side]: something stands beside it. As a record or in a frame
+ * ([CoverLook]) the cover stands without a mirror, until a moving one is there in its place ([flat]) or the film; [now]: its song plays.
  */
 @Composable
-private fun Ground(a: Art, film: Film?, at: WholeSpot, come: ClipIn, side: Boolean) = Box(Modifier.fillMaxSize()) {
+private fun Ground(p: Player, a: Art, film: Film?, at: WholeSpot, come: ClipIn, flat: ClipIn, side: Boolean, now: Boolean) = Box(Modifier.fillMaxSize()) {
     StageBack(a, dark = true)
     val seen by remember(come) { derivedStateOf { come.cover > 0f } }
     val out = rememberFilmOut(film)
     if (seen) Box(Modifier.fillMaxSize().graphicsLayer { alpha = come.cover }) {
         val cover = remember(a) { a.cover.asImageBitmap() }
         val shows = out.film
+        val shaped = Looks.coverLook != CoverLook.FULL
+        val level by remember(flat) { derivedStateOf { flat.much > 0f } }
         if (shows == null) {
-            Mirrored(a.sheet, at.cover, { at.square.box })
-            Image(cover, null, Modifier.place(at.square), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
+            if (!shaped || level) Box(Modifier.fillMaxSize().then(if (shaped) Modifier.graphicsLayer { alpha = flat.much } else Modifier)) { Mirrored(a.sheet, at.cover, { at.square.box }) }
+            if (!shaped) Image(cover, null, Modifier.place(at.square), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
         } else {
             val to = { shape: Float -> at.film(shape).box }
             val picture = { out.at(at.square.box, to).let { VideoPlace.picture(it.cover, it.shape) } }
-            // (the mirror of a video's picture is made round its middle square, a cover's round all of what stands there)
-            Mirrored(a.sheet, at.cover, picture, side) { if (shows.still != null) out.at(at.square.box, to).cover else picture() }
-            FilmPicture(shows, cover, to(shows.clip.shape), sizes = true, picture)
+            Box(Modifier.fillMaxSize().then(if (shaped) Modifier.graphicsLayer { alpha = out.much } else Modifier)) {
+                // (the mirror of a video's picture is made round its middle square, a cover's round all of what stands there)
+                Mirrored(a.sheet, at.cover, picture, side) { if (shows.still != null) out.at(at.square.box, to).cover else picture() }
+                FilmPicture(shows, cover, to(shows.clip.shape), sizes = true, picture)
+            }
         }
+        if (shaped) ShapedCover(p.app, a, at.square.box, now, k = { if (out.film == null) 1f else 1f - out.much }) { 1f - flat.much }
     }
 }
 
