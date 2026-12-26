@@ -131,6 +131,8 @@ class ShareWindowTest : PcWindowRig() {
         until("no pictures") { shown().isNotEmpty() && enabled(R.string.pc_share_save) }
     }
     private fun first(album: String) = app.library.songs.first { it.album == album }
+    /** (which of an album's songs is the first is up to the scan) */
+    private fun disk(s: LocalSong) = File(dir, "music").walk().first { it.name.endsWith(" ${s.title}.wav") }
     private fun track(s: LocalSong) = Track(com.oneuibook.siren.next.state.TrackId("local:${s.id}"), s.title, s.artist, s.album, s.durationMs)
     /** [own]: shared as the file it is. */
     private fun song(album: String, own: Boolean = false) {
@@ -357,10 +359,10 @@ class ShareWindowTest : PcWindowRig() {
         val (picture, sound) = files(copied(1))
         assertEquals("png", picture.extension)
         assertEquals("가수 3 - ${first("雨の日").title}.wav", sound.name)
-        val own = File(dir, "music").walk().first { it.name.endsWith("노래 11.wav") }
+        val own = disk(first("雨の日"))
         assertFalse("their own file", sound.canonicalPath == own.canonicalPath)
         assertTrue(own.readBytes().contentEquals(sound.readBytes()))
-        assertFalse("a name in the report", "노래 11" in app.report())
+        assertFalse("a name in the report", first("雨の日").title in app.report())
         // what is saved is the picture alone, where the user says
         to = File(dir, "out.png")
         press(words = words(R.string.pc_share_save))
@@ -376,9 +378,7 @@ class ShareWindowTest : PcWindowRig() {
 
     @Test fun `a song file that is gone says so and nothing else goes in its stead`() {
         ready()
-        // (Windows lets none go that is still being read)
-        val f = File(dir, "music").walk().first { it.name.endsWith("노래 11.wav") }
-        until("it stays open") { f.delete() || !f.exists() }
+        assertTrue(disk(first("雨の日")).delete())
         song("雨の日", own = true)
         press(TAG_SHARE_SOUND)
         until("said nothing") { findAll(words = words(R.string.share_sound_none)).isNotEmpty() }
