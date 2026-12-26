@@ -269,7 +269,7 @@ fun PlayerScreen(
     val videoAt = video.at
     // (docs/CIDER_MOTION_PLAN.md 6, stage 1, 3: the screen is composed from the player standing open. How far it is out of the
     // music bar is read where that is placed and drawn, [way], so opening and closing compose nothing but at [steps])
-    val progress by remember(motion) { androidx.compose.runtime.derivedStateOf { motion.progress.copy(open = 1f) } }
+    val progress by remember(motion) { androidx.compose.runtime.derivedStateOf { motion.standing } }
     val spot = row ?: Dock.spot(win, barFolded(), pagesStart)
     fun layoutAt(p: com.oneuibook.siren.next.state.Progress, share: Float, wide: Float?, at: com.oneuibook.siren.next.layout.VideoPlace.At? = videoAt) = Layout.compute(win, p, share, spot = spot, wide = wide, stripShow = com.oneuibook.siren.next.settings.Looks.strip,
                 face = com.oneuibook.siren.next.settings.Looks.plateauFace, volume = com.oneuibook.siren.next.settings.Looks.volumeBar, alone = alone, video = at)

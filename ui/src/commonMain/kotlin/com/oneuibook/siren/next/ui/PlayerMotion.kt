@@ -41,7 +41,16 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** The lyrics page's floating controls: 1 shown, 0 gone ([ControlsClock] drives it; back to 1 whenever the lyrics are shut). */
     val controls = Animatable(1f)
 
-    val progress: Progress get() = Progress(open.value.coerceIn(0f, 1f), expand.value.coerceIn(0f, 1f), lyrics.value.coerceIn(0f, 1f),
+    val progress: Progress get() = at(open.value.coerceIn(0f, 1f))
+
+    /**
+     * [progress] of the player standing open, however far out of the music bar it is: that is not even read. Read and thrown
+     * away, all the screen works out from this was gone through again on every frame of the player's own way, and nothing of
+     * it changes there (docs/STUTTER_ROUND4_PLAN.md V1-a).
+     */
+    val standing: Progress get() = at(1f)
+
+    private fun at(open: Float) = Progress(open, expand.value.coerceIn(0f, 1f), lyrics.value.coerceIn(0f, 1f),
         sheet.value.coerceIn(0f, 1f), pane2.value.coerceIn(0f, 1f), controls.value.coerceIn(0f, 1f))
 
     /**
