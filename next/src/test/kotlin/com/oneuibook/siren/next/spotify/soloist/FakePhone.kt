@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.spotify.soloist
 
 import com.oneuibook.siren.next.spotify.Device
+import com.oneuibook.siren.next.spotify.SdkState
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
@@ -86,6 +87,31 @@ class FakePlayer(private val phone: FakePhone) : SoloistHost.Player {
     fun plays(song: String, status: String = "playing", tier: String = "lossless") = says("""{"type":"playback_state","status":"$status","audio_quality":{"tier":"$tier","source_bit_depth":24},
         "item":{"uri":"spotify:track:$song","decorations":{"identity":{"name":"Song $song"},"playback":{"duration_ms":210000}}},"position":{"position_ms":1000,"speed":1.0},"is_active":true}""")
     fun commands(): List<String> = sent.map { t -> JSONObject(t).let { o -> assertEquals("command", o.getString("type")); o.getString("command") + if (o.has("position_ms")) " ${o.getLong("position_ms")}" else "" } }
+}
+
+/** A web player that can leave Spotify's list of devices and come back, as [InAppWeb] asks. */
+class FakeWeb(override val connectName: String) : InAppWeb {
+    val did = mutableListOf<String>()
+    override var listener: InAppListener = object : InAppListener {}
+    override var resting = false
+    override var connecting = false
+    override var deviceId: String? = null
+    override val ready get() = deviceId != null
+    override val failed = false
+    override fun rest() { did += "rest"; resting = true; deviceId = null }
+    override fun connect() { did += "connect"; resting = false; connecting = true; deviceId = null }
+    override fun signOut() { did += "sign out"; deviceId = null }
+    override fun setLevel(k: Float) { did += "level $k" }
+    override fun close() { did += "close" }
+    override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) { did += if (wasPlaying) "pause" else "play" }
+    override fun next() { did += "next" }
+    override fun previous() { did += "previous" }
+    override fun seek(ms: Long) { did += "seek $ms" }
+    override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) { did += "switch"; send() }
+    override fun restart() { did += "restart" }
+
+    fun arrives(id: String) { connecting = false; deviceId = id; listener.onReady(id) }
+    fun plays(song: String, paused: Boolean = false) = listener.onState(SdkState(paused, 1000, 200000, false, 0, "", song, "spotify:track:$song", "Song $song", "", "", listOf("A"), emptyList(), emptyList()))
 }
 
 /** The test's own thread as the window's: what is put off runs when the test waits. */

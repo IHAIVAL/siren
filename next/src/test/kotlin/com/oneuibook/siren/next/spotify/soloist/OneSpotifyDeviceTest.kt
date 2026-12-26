@@ -14,33 +14,7 @@ import org.robolectric.RobolectricTestRunner
 /** The one device in front of a web player and Soloist where neither is a PC's (the PC's own: desktop/…/PcSpotifyDeviceTest). */
 @RunWith(RobolectricTestRunner::class)
 class OneSpotifyDeviceTest : PhoneRig() {
-    /** A web player that can leave Spotify's list of devices and come back, as [InAppWeb] asks. */
-    private inner class Web : InAppWeb {
-        val did = mutableListOf<String>()
-        override var listener: InAppListener = object : InAppListener {}
-        override var resting = false
-        override var connecting = false
-        override val connectName get() = phone.connectName
-        override var deviceId: String? = null
-        override val ready get() = deviceId != null
-        override val failed = false
-        override fun rest() { did += "rest"; resting = true; deviceId = null }
-        override fun connect() { did += "connect"; resting = false; connecting = true; deviceId = null }
-        override fun signOut() { did += "sign out"; deviceId = null }
-        override fun setLevel(k: Float) { did += "level $k" }
-        override fun close() { did += "close" }
-        override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) { did += if (wasPlaying) "pause" else "play" }
-        override fun next() { did += "next" }
-        override fun previous() { did += "previous" }
-        override fun seek(ms: Long) { did += "seek $ms" }
-        override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) { did += "switch"; send() }
-        override fun restart() { did += "restart" }
-
-        fun arrives(id: String) { connecting = false; deviceId = id; listener.onReady(id) }
-        fun plays(song: String, paused: Boolean = false) = listener.onState(SdkState(paused, 1000, 200000, false, 0, "", song, "spotify:track:$song", "Song $song", "", "", listOf("A"), emptyList(), emptyList()))
-    }
-
-    private val web = Web()
+    private val web = FakeWeb(phone.connectName)
     private val device = OneSpotifyDevice(web, soloist, window.later)
     private val heard = mutableListOf<String>()
 
