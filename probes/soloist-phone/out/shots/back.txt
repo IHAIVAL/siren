@@ -1,12 +1,12 @@
 pass  the report is still there  
-pass  and says how it ended  켜 둔 채 시험 앱이 끝났음: 이유 번호 2
+pass  and says how it ended  켜 둔 채 시험 앱이 끝났음: 밖에서 온 신호 9로
 pass  on again  
 Soloist 시험 보고서
 unknown Android SDK built for x86_64, Android 17 (API 37), 보안 패치 2026-08-05
-커널 6.12.81, 페이지 4096, 영역 u:r:untrusted_app, targetSdk 37, 시험 앱 b6
+커널 6.12.81, 페이지 4096, 영역 u:r:untrusted_app, targetSdk 37, 시험 앱 b7
 
 [1. 샌드박스 확인]
-10:14:42 시작
+10:24:27 시작
 ① 파일에서: 모두 됨
   됨: start threads fork again files events accept accept-raw signals-blocked addresses names ld-env-gone tone
   slr: program file ok
@@ -41,8 +41,8 @@ unknown Android SDK built for x86_64, Android 17 (API 37), 보안 패치 2026-08
   등급 모름: 24비트 격자 100.000%, 16비트 격자 0.562%, 무음 0.045%, 온전한 초 1/1
 
 [2. Soloist 받기]
-10:14:47 시작
-받은 파일 9238바이트, SHA-256 764125c5ce11bfcac96e3fb7739553b9ca4b6809551559884371a3897feaa2b5
+10:24:31 시작
+받은 파일 9242바이트, SHA-256 3dfc385a4f2979090dc595cd831d7c46a38926d4e309f6e4eb8a813bf500d2c7
 꺼낸 것: soloist, CHANGELOG.md (soloist 51416바이트), 두고 온 것 0개
 --version: 종료 코드 0
   soloist 0.0.0-fake (built 2026-12-20T00:00:00Z)
@@ -53,13 +53,13 @@ unknown Android SDK built for x86_64, Android 17 (API 37), 보안 패치 2026-08
 처음부터 찾는 소리 이름: 없음 (쓸 때 찾음)
 
 [3. 키 넣기]
-10:14:49 저장됨
+10:24:34 저장됨
 
 [4. 기기로 켜기]
-10:15:30 켬
-10:15:31 끔, 종료 코드 0
+10:25:14 켬
+10:25:15 끔, 종료 코드 0
 ZeroConf 줄 있음, 알림 등록됨, 다른 기기에 열린 소켓 있음
-ws.port 생김, 조종 소켓 끊김
+ws.port 생김, 조종 소켓 붙음
 남은 날 84일
 slr: program file ok
 slr: loader file ok
@@ -78,8 +78,8 @@ Soloist가 말한 등급: 아직 없음
 
 [6. 재기]
 잰 시간 0.4분 (화면 꺼짐 0.4분), 네트워크 Wi-Fi
-Soloist 메모리 3~3MB, 프로세서 분당 0.17초
-시험 앱 프로세서 분당 1.27초
+Soloist 메모리 3~3MB, 프로세서 분당 0.12초
+시험 앱 프로세서 분당 1.71초
 그동안 나온 소리 0.4분, 끊김 0번
 배터리 100% → 100% (충전 중)
 walk back failed: 0

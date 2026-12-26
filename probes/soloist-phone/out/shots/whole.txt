@@ -8,8 +8,8 @@ pass  step 4: other devices see it  {CPath=/fake/zc, Stack=SP, VERSION=1.0}
 pass  step 4: and can reach it  
 pass  still on after the dark  재생 중
 isForeground=true foregroundId=1 types=0x00000002 foregroundNoti=Notification(channel=device shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|ONLY_ALERT_ONCE|NO_CLEAR|FOREGROUND_SERVICE color=0x00000000 actions=1 vis=PRIVATE)
-pass  step 5: lossless, unchanged, no gaps  [페어링: 됨, 시작한 곡 5개, 끝까지 나오고 넘어간 곡 0개, Soloist가 말한 등급: lossless 24비트, 소리 형식: 44100Hz 2채널 32비트 부동소수점, 받은 소리: 25.6초, 끊김 0번, 출력 쪽 끊김 0번, lossless 24비트: 24비트 격자 100.000%, 16비트 격자 0.387%, 무음 0.001%, 온전한 초 4/4, 소리 대역 호출: threaded_mainloop_unlock 742, stream_write 994, stream_writable_size 1736, stream_get_state 2, stream_connect_playback 1, stream_set_state_callback 1, stream_new_with_proplist 1, stream_new 1, threaded_mainloop_signal 5, threaded_mainloop_wait 2, context_get_state 2, context_connect 1, context_set_state_callback 1, context_new_with_proplist 1, context_new 1, threaded_mainloop_get_api 1, threaded_mainloop_lock 742, threaded_mainloop_start 1, threaded_mainloop_new 1]
-FAIL  step 5: songs to their end  
+pass  step 5: lossless, unchanged, no gaps  [페어링: 됨, 시작한 곡 5개, 끝까지 나오고 넘어간 곡 3개, Soloist가 말한 등급: lossless 24비트, 소리 형식: 44100Hz 2채널 32비트 부동소수점, 받은 소리: 25.5초, 끊김 0번, 출력 쪽 끊김 0번, lossless 24비트: 24비트 격자 100.000%, 16비트 격자 0.387%, 무음 0.001%, 온전한 초 4/4, 소리 대역 호출: threaded_mainloop_unlock 727, stream_write 994, stream_writable_size 1721, stream_get_state 2, stream_connect_playback 1, stream_set_state_callback 1, stream_new_with_proplist 1, stream_new 1, threaded_mainloop_signal 5, threaded_mainloop_wait 2, context_get_state 2, context_connect 1, context_set_state_callback 1, context_new_with_proplist 1, context_new 1, threaded_mainloop_get_api 1, threaded_mainloop_lock 727, threaded_mainloop_start 1, threaded_mainloop_new 1]
+pass  step 5: songs to their end  
 pass  step 6: measured in the dark  
 pass  step 4: ended by itself when asked  
 pass  not in the report: Secret  
@@ -22,13 +22,13 @@ pass  not in the report: fakefake
 pass  not in the report: /fake/zc  
 pass  not in the report: test-key-0000-not-a-real-one  
 pass  not in the report: the port  
-FAIL  no sound on the disk  3854903 bytes besides Soloist
+pass  no sound on the disk  ca.pem 217790, r 49, fake-key-length 2, CHANGELOG.md 8, key-saved 0, 1 1353, 2 415, 3 18, 4 465, 5 826, 6 233
 Soloist 시험 보고서
 unknown Android SDK built for x86_64, Android 17 (API 37), 보안 패치 2026-08-05
-커널 6.12.81, 페이지 4096, 영역 u:r:untrusted_app, targetSdk 37, 시험 앱 b6
+커널 6.12.81, 페이지 4096, 영역 u:r:untrusted_app, targetSdk 37, 시험 앱 b7
 
 [1. 샌드박스 확인]
-10:14:42 시작
+10:24:27 시작
 ① 파일에서: 모두 됨
   됨: start threads fork again files events accept accept-raw signals-blocked addresses names ld-env-gone tone
   slr: program file ok
@@ -63,8 +63,8 @@ unknown Android SDK built for x86_64, Android 17 (API 37), 보안 패치 2026-08
   등급 모름: 24비트 격자 100.000%, 16비트 격자 0.562%, 무음 0.045%, 온전한 초 1/1
 
 [2. Soloist 받기]
-10:14:47 시작
-받은 파일 9238바이트, SHA-256 764125c5ce11bfcac96e3fb7739553b9ca4b6809551559884371a3897feaa2b5
+10:24:31 시작
+받은 파일 9242바이트, SHA-256 3dfc385a4f2979090dc595cd831d7c46a38926d4e309f6e4eb8a813bf500d2c7
 꺼낸 것: soloist, CHANGELOG.md (soloist 51416바이트), 두고 온 것 0개
 --version: 종료 코드 0
   soloist 0.0.0-fake (built 2026-12-20T00:00:00Z)
@@ -75,13 +75,13 @@ unknown Android SDK built for x86_64, Android 17 (API 37), 보안 패치 2026-08
 처음부터 찾는 소리 이름: 없음 (쓸 때 찾음)
 
 [3. 키 넣기]
-10:14:49 저장됨
+10:24:34 저장됨
 
 [4. 기기로 켜기]
-10:14:49 켬
-10:15:17 끔, 종료 코드 0
+10:24:34 켬
+10:25:02 끔, 종료 코드 0
 ZeroConf 줄 있음, 알림 등록됨, 다른 기기에 열린 소켓 있음
-ws.port 생김, 조종 소켓 끊김
+ws.port 생김, 조종 소켓 붙음
 남은 날 84일
 slr: program file ok
 slr: loader file ok
@@ -94,18 +94,18 @@ Soloist: WARN fake: local discovery failed: no address on #
 
 [5. 재생]
 페어링: 됨
-시작한 곡 5개, 끝까지 나오고 넘어간 곡 0개
+시작한 곡 5개, 끝까지 나오고 넘어간 곡 3개
 Soloist가 말한 등급: lossless 24비트
 소리 형식: 44100Hz 2채널 32비트 부동소수점
-받은 소리: 25.6초, 끊김 0번, 출력 쪽 끊김 0번
+받은 소리: 25.5초, 끊김 0번, 출력 쪽 끊김 0번
 lossless 24비트: 24비트 격자 100.000%, 16비트 격자 0.387%, 무음 0.001%, 온전한 초 4/4
-소리 대역 호출: threaded_mainloop_unlock 742, stream_write 994, stream_writable_size 1736, stream_get_state 2, stream_connect_playback 1, stream_set_state_callback 1, stream_new_with_proplist 1, stream_new 1, threaded_mainloop_signal 5, threaded_mainloop_wait 2, context_get_state 2, context_connect 1, context_set_state_callback 1, context_new_with_proplist 1, context_new 1, threaded_mainloop_get_api 1, threaded_mainloop_lock 742, threaded_mainloop_start 1, threaded_mainloop_new 1
+소리 대역 호출: threaded_mainloop_unlock 727, stream_write 994, stream_writable_size 1721, stream_get_state 2, stream_connect_playback 1, stream_set_state_callback 1, stream_new_with_proplist 1, stream_new 1, threaded_mainloop_signal 5, threaded_mainloop_wait 2, context_get_state 2, context_connect 1, context_set_state_callback 1, context_new_with_proplist 1, context_new 1, threaded_mainloop_get_api 1, threaded_mainloop_lock 727, threaded_mainloop_start 1, threaded_mainloop_new 1
 
 [6. 재기]
 잰 시간 0.4분 (화면 꺼짐 0.4분), 네트워크 Wi-Fi
-Soloist 메모리 3~3MB, 프로세서 분당 0.17초
-시험 앱 프로세서 분당 1.27초
+Soloist 메모리 3~3MB, 프로세서 분당 0.12초
+시험 앱 프로세서 분당 1.71초
 그동안 나온 소리 0.4분, 끊김 0번
 배터리 100% → 100% (충전 중)
-walk whole failed: 2
-INSTRUMENTATION_CODE: 1
+walk whole failed: 0
+INSTRUMENTATION_CODE: -1

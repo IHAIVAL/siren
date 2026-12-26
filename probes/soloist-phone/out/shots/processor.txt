@@ -1,6 +1,6 @@
 vendor_id	: GenuineIntel
-model name	: Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
-flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ss ht syscall nx pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch cpuid_fault pti tpr_shadow ept vpid ept_ad fsgsbase tsc_adjust bmi1 hle avx2 smep bmi2 erms invpcid rtm avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves arat vnmi avx512vbmi umip avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid
+model name	: INTEL(R) XEON(R) PLATINUM 8573C
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ss ht syscall nx pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch cpuid_fault pti tpr_shadow ept vpid fsgsbase tsc_adjust bmi1 hle avx2 smep bmi2 erms invpcid rtm avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves arat vnmi avx512vbmi umip avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid
 dl_hwcap=0x6
 dl_hwcap2=0x2
 dl_hwcap3=0x0
@@ -9,12 +9,12 @@ dl_hwcaps_subdirs="x86-64-v4:x86-64-v3:x86-64-v2"
 dl_hwcaps_subdirs_active=0x7
 dl_platform="haswell"
 x86.cpu_features.basic.kind=0x1
-x86.cpu_features.basic.max_cpuid=0x1b
+x86.cpu_features.basic.max_cpuid=0x1c
 x86.cpu_features.basic.family=0x6
-x86.cpu_features.basic.model=0x6a
-x86.cpu_features.basic.stepping=0x6
-x86.cpu_features.features[0x0].cpuid[0x0]=0x606a6
-x86.cpu_features.features[0x0].cpuid[0x1]=0x20800
+x86.cpu_features.basic.model=0xcf
+x86.cpu_features.basic.stepping=0x2
+x86.cpu_features.features[0x0].cpuid[0x0]=0xc06f2
+x86.cpu_features.features[0x0].cpuid[0x1]=0x1020800
 x86.cpu_features.features[0x0].cpuid[0x2]=0xfffa3223
 x86.cpu_features.features[0x0].cpuid[0x3]=0x1f8bfbff
 x86.cpu_features.features[0x0].active[0x0]=0x0
