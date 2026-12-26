@@ -134,7 +134,7 @@ class SettingsRegroupTest {
         val want = linkedMapOf(
             "appearance" to listOf(R.string.set_theme, R.string.set_accent, R.string.ground, R.string.ground_strength),
             "look_player" to listOf(R.string.set_look_plateau, R.string.plateau_face, R.string.plateau_glow, R.string.seek_wave, R.string.volume_bar,
-                R.string.show_total, R.string.badge_rainbow, R.string.now_strip, R.string.now_strip_auto, R.string.art_change,
+                R.string.show_total, R.string.badge_rainbow, R.string.now_strip, R.string.now_strip_auto, R.string.cover_look, R.string.cover_look_lp, R.string.art_change,
                 R.string.set_unfold_player, R.string.unfold_split, R.string.panel_expand),
             "look_cover" to listOf(R.string.canvas_setting, R.string.apple_motion, R.string.motion_over_canvas, R.string.canvas_pos, R.string.canvas_ambient),
             "look_home" to listOf(R.string.home_edit_hint, R.string.home_order_reset, R.string.home_recap,

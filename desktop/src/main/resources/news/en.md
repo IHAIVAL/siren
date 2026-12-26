@@ -9,6 +9,9 @@
 - **Look and colours**: pick your own accent colour or follow Windows'. The play bar's wave, the rainbow quality text and the way covers change can be chosen as on the phone. In Settings > Theme and colours.
 - **The same look on your devices**: your phone and PC keep the same look. Turn it on for both in Settings > My Siren devices; it is off at first.
 - **Songs between your devices**: a song that is only on this PC goes on when you hand it to your phone, and the other way round. "Send to another device" in a song's or an album's menu copies the files there. Siren has to be up to date on both devices.
+- **Cover look**: choose a full cover, a record or a frame for the player's cover. The record turns while a song plays, and you can keep it still. It's in Settings > Theme and colours > Player.
+- **Find lyrics in Siren's own window**: "Find in the browser" now opens a window of Siren. On a page with the lyrics, just press "Link these lyrics". Google's results are looked at too when lyrics are searched for.
+- Fixed: right after the app started, the keyboard did nothing until you clicked somewhere.
 
 ## 0.13.0
 

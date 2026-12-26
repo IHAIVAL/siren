@@ -142,7 +142,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
             val a = LyricsBrowser.activity(ctx)
             val ok = a != null && LyricsBrowser.open(a, words.text.trim().toString().ifEmpty { link.defaultQuery(t) }, accent,
                 link = { url, html -> link.linkUrl(t, url, shown, html) },
-                done = { app.browse.menu.say(R.string.lyrics_hook_done); app.linking = null },
+                done = { app.browse.menu.say(R.string.lyrics_hook_done); if (app.linking?.id == t.id) app.linking = null },
                 reading = { app.browse.menu.say(R.string.lyrics_video_reading) })
             if (!ok) status = R.string.lyrics_hook_failed
         }

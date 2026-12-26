@@ -105,6 +105,14 @@ jobs:
           Copy-Item desktop/src/test/resources/clips/words.mp4 out/words.mp4
           Copy-Item desktop/src/test/resources/clips/wide_pieces.mp4 out/film.mp4
           Copy-Item desktop/src/test/resources/clips/tall_own.mp4 out/clip_tall.mp4
+          # (the lyrics browser opens https only: its pages come from this machine with a certificate made for this run, LyricsWebCheck.kt.
+          # Not under out/, which is handed over)
+          $cert = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1)
+          $env:SIREN_CHECK_WORD = [guid]::NewGuid().ToString()
+          $env:SIREN_CHECK_PFX = "$env:RUNNER_TEMP\siren-check.pfx"
+          Export-PfxCertificate -Cert $cert -FilePath $env:SIREN_CHECK_PFX -Password (ConvertTo-SecureString $env:SIREN_CHECK_WORD -AsPlainText -Force) | Out-Null
+          Export-Certificate -Cert $cert -FilePath "$env:RUNNER_TEMP\siren-check.cer" | Out-Null
+          Import-Certificate -FilePath "$env:RUNNER_TEMP\siren-check.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
           Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', "$PWD\out"
           foreach ($i in 1..96) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
           if (!(Test-Path out/report.txt)) { Write-Host '::error::the app did not report'; exit 1 }
