@@ -164,7 +164,7 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
                     SideItem(stringResource(R.string.pc_music), names, at == ThisPc.KIND, { go { m.show(Tab.LIBRARY, listOf(ThisPc.route(app))) } }) { GlyphIcon(Glyph.DEVICE_PC, it, Modifier.size(19.dp)) }
                 }
                 if (names) item(key = "add") {
-                    FlowRow(Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(Modifier.fillMaxWidth().padding(start = 4.dp, end = BAR_ROOM.dp - 2.dp, top = 4.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         WordButton(stringResource(R.string.pc_folder_add), icon = BIcon.PLUS, ground = look.small(look.raised), rim = look.cardRim) { app.addFolder() }
                         WordButton(stringResource(R.string.net_add), icon = BIcon.PLUS, ground = look.small(look.raised), rim = look.cardRim) { app.shell.server = NEW }
                     }
