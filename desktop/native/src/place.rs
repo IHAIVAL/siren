@@ -36,6 +36,12 @@ pub fn entries_folder() -> Result<String, DesktopError> {
     os::entries_folder()
 }
 
+/// The user's own music folder, wherever they have it.
+#[uniffi::export]
+pub fn music_folder() -> Result<String, DesktopError> {
+    os::music_folder()
+}
+
 /// Makes [`Entry::file`], in place of one that was there.
 #[uniffi::export]
 pub fn put_entry(entry: Entry) -> Result<(), DesktopError> {
@@ -76,7 +82,7 @@ mod os {
     };
     use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
     use windows::Win32::UI::Shell::{
-        FOLDERID_Programs, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, SetCurrentProcessExplicitAppUserModelID,
+        FOLDERID_Music, FOLDERID_Programs, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, SetCurrentProcessExplicitAppUserModelID,
         ShellLink,
     };
     use windows_core::{BSTR, GUID, HSTRING, Interface};
@@ -104,9 +110,17 @@ mod os {
     }
 
     pub fn entries_folder() -> Result<String, DesktopError> {
+        known(&FOLDERID_Programs)
+    }
+
+    pub fn music_folder() -> Result<String, DesktopError> {
+        known(&FOLDERID_Music)
+    }
+
+    fn known(folder: &GUID) -> Result<String, DesktopError> {
         // SAFETY: the name is COM's memory, read once and let go once.
         unsafe {
-            let name = SHGetKnownFolderPath(&FOLDERID_Programs, KF_FLAG_DEFAULT, None).map_err(refused)?;
+            let name = SHGetKnownFolderPath(folder, KF_FLAG_DEFAULT, None).map_err(refused)?;
             let path = name.to_string();
             CoTaskMemFree(Some(name.0.cast()));
             path.map_err(|e| DesktopError::Refused { reason: e.to_string() })
@@ -249,6 +263,11 @@ mod os {
         }
 
         #[test]
+        fn the_user_has_a_music_folder() {
+            assert!(!music_folder().expect("its name").is_empty());
+        }
+
+        #[test]
         fn a_line_comes_into_the_list_and_goes() {
             let key = format!("Siren test {}", std::process::id());
             let app = Listed {
@@ -301,6 +320,10 @@ mod os {
     }
 
     pub fn entries_folder() -> Result<String, DesktopError> {
+        Err(missing())
+    }
+
+    pub fn music_folder() -> Result<String, DesktopError> {
         Err(missing())
     }
 

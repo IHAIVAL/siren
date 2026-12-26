@@ -221,6 +221,7 @@ private fun SeveralMenu(m: BrowseModel, a: BrowseActions, t: TrackTable, does: T
     val places = t.pickedPlaces()
     val items = places.map { t.songs[it].plays }
     if (items.size < 2) { SideEffect(close); return }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     OverBars(m, "table_several") {
         val name = stringResource(R.string.upl_pick_count, items.size)
         MenuSheet("table_several:${items.size}", name, items.first().title, items.first().image, buildList {
@@ -228,6 +229,7 @@ private fun SeveralMenu(m: BrowseModel, a: BrowseActions, t: TrackTable, does: T
             add(MenuEntry(stringResource(R.string.play_next), BIcon.PLAYLIST_GO) { m.menu.enqueueAll(a, items, true) })
             add(MenuEntry(stringResource(R.string.add_to_queue), BIcon.LIST) { m.menu.enqueueAll(a, items, false) })
             if (m.playlists != null) add(MenuEntry(stringResource(R.string.upl_add_track), BIcon.QUEUE) { m.menu.sharing = SharePick(items, name, items.first().image) })
+            givable(ctx, items).let { l -> if (l.isNotEmpty()) add(giveEntry(ctx, m.menu, l, name, items.first().image)) }
             does.takeOut?.let { out -> add(MenuEntry(stringResource(R.string.pl_remove_track), BIcon.CLOSE) { out(places.sorted()) }) }
         }, close)
     }

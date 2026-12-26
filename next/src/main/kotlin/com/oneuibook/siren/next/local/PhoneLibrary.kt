@@ -184,6 +184,12 @@ class PhoneLibrary(
         done(ok)
     }
 
+    /** [jpeg], which came with songs another of the user's devices sent, as the album's cover; the user's own stays. Not on the main thread. */
+    fun giveCover(albumKey: String, jpeg: ByteArray) {
+        if (hasCover(albumKey)) return
+        runCatching { LocalArt.coverFile(app.filesDir, albumKey).run { parentFile?.mkdirs(); writeBytes(jpeg) } }.onSuccess { refreshArt(albumKey) }
+    }
+
     /** Back to the album's own picture. */
     override fun clearCover(albumKey: String) = io.execute {
         runCatching { LocalArt.coverFile(app.filesDir, albumKey).delete() }

@@ -33,6 +33,8 @@ import com.oneuibook.siren.next.desktop.design.SettingRow
 import com.oneuibook.siren.next.desktop.design.Toggle
 import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.link.PcLink
+import com.oneuibook.siren.next.link.ended
+import com.oneuibook.siren.next.link.wordsOf
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.delay
@@ -63,6 +65,7 @@ private fun MySirens(app: PcApp) {
         if (paired) SettingRow(stringResource(R.string.link_new_group), stringResource(R.string.link_new_group_note)) { WordButton(stringResource(R.string.link_new_group)) { link.newGroup() } }
     }
     if (paired) Others(app)
+    if (paired) Parcels(app)
     SettingHead(stringResource(R.string.pc_this))
     Name(app)
     var listen by remember { mutableStateOf(app.prefs.getBoolean(PcLink.LISTEN, false)) }
@@ -125,6 +128,18 @@ private fun Others(app: PcApp) {
         if (came.lastAt > 0) Note(stringResource(R.string.link_sync_last, came.from, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(came.lastAt))), Modifier.padding(top = 4.dp))
         if (covers.coming > 0) Note(stringResource(R.string.link_covers_coming, covers.coming), Modifier.padding(top = 4.dp), lines = 3)
         if (covers.full > 0) Note(stringResource(R.string.link_covers_full, covers.full), Modifier.padding(top = 4.dp), lines = 3)
+    }
+}
+
+/** Song files on their way to another device, or coming from one ("다른 기기로 보내기" is in a song's and an album's menu). */
+@Composable
+private fun Parcels(app: PcApp) {
+    val parcels by app.link.parcels.collectAsState()
+    DisposableEffect(app) { onDispose { app.link.parcelsSeen() } }
+    if (parcels.isEmpty()) return
+    SettingHead(stringResource(R.string.give_group))
+    for (p in parcels) SettingRow(stringResource(if (p.sent) R.string.give_to else R.string.give_from, p.name), wordsOf(app, p), icon = if (p.sent) BIcon.DEVICE else BIcon.DOWNLOAD) {
+        WordButton(stringResource(if (p.ended) R.string.close else R.string.give_stop)) { app.link.stopParcel(p.id) }
     }
 }
 

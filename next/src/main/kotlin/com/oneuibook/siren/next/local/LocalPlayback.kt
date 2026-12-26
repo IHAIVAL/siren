@@ -112,10 +112,13 @@ class LocalPlayback(
      * [com.oneuibook.siren.next.net.NetMusic.playable]): it is passed over, wherever the next song is looked for.
      */
     var playable: (LocalSong) -> Boolean = { true }
-    /** A song that isn't [playable] was asked for itself (the app says so). */
-    var onUnreachable: () -> Unit = {}
-    /** The song playing and the one after it (null: none), as soon as they are known: the play cache takes them. */
-    var onAhead: (now: LocalSong, next: LocalSong?) -> Unit = { _, _ -> }
+    /** A song that isn't [playable] was asked for itself, or the queue ends or goes past one of another device's (the app says so); null: which is not known. */
+    var onUnreachable: (LocalSong?) -> Unit = {}
+    /**
+     * The song playing and the one after it (null: none), as soon as they are known, and the [LocalSong.net] of those further
+     * on: the play cache takes them.
+     */
+    var onAhead: (now: LocalSong, next: LocalSong?, later: List<String>) -> Unit = { _, _, _ -> }
     /** The playing song's picture changed: the art is to be made again for it (the app sets it). */
     var onArtChanged: (com.oneuibook.siren.next.state.Track) -> Unit = {}
 
@@ -278,7 +281,8 @@ class LocalPlayback(
         override fun library(): List<PhoneSong> = library.songs.filter { !it.twin && playable(it) }.map { it.core() }
         override fun find(files: List<Long>, net: List<String>): List<PhoneSong> {
             val (ids, keys) = files.toHashSet() to net.toHashSet()
-            return library.songs.filter { s -> s.net?.let { it in keys } ?: (s.id in ids) }.map { it.core() }
+            // (another device's songs are in no list of this one's)
+            return (library.songs.filter { s -> s.net?.let { it in keys } ?: (s.id in ids) } + keys.mapNotNull { library.lent("local:net.$it") }).map { it.core() }
         }
         override fun hasRadio() = radio != null
         override fun askRadio(seed: PhoneSong, cont: String?, ticket: ULong) {
@@ -288,8 +292,8 @@ class LocalPlayback(
         override fun takeOver() = onTakeOver()
         override fun sayFailed() = onFailed()
         override fun sayHeld() = onStreamHeld()
-        override fun sayUnreachable() = onUnreachable()
-        override fun ahead(now: PhoneSong, next: PhoneSong?) = onAhead(LocalSong.of(now), next?.let(LocalSong::of))
+        override fun sayUnreachable(song: PhoneSong?) = onUnreachable(song?.let(LocalSong::of))
+        override fun ahead(now: PhoneSong, next: PhoneSong?, later: List<String>) = onAhead(LocalSong.of(now), next?.let(LocalSong::of), later)
         override fun artChanged(song: PhoneSong) = onArtChanged(LocalSong.of(song).track())
         override fun holdsNext() = this@LocalPlayback.holdsNext()
         override fun foreign() = this@LocalPlayback.foreign()

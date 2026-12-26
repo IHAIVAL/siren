@@ -38,4 +38,32 @@
     <string name="link_sync_last">%2$s에 %1$s에서 받아 맞췄어요</string>
     <string name="link_covers_coming">내 커버 %1$d개를 아직 다 받지 못했어요. 그 커버가 있는 기기와 함께 켜져 있으면 이어서 받아요.</string>
     <string name="link_covers_full">내 커버가 모두 합쳐 1GB를 넘어서 %1$d개를 받지 못했어요. 설정 > 저장 공간에서 지우면 이어서 받아요.</string>
+    <!-- 다른 기기에 있는 곡 듣기, 곡 파일 보내기 (L4) -->
+    <string name="link_song_away">%1$s에 연결할 수 없어서 그 기기에 있는 곡을 재생하지 못해요. 두 기기가 같은 Wi-Fi에 있고 Siren이 켜져 있어야 해요.</string>
+    <string name="link_song_held">%1$s 연결이 끊겨서 이 자리에 멈췄어요. 다시 연결되면 ▶를 눌러 이어서 재생해요.</string>
+    <string name="lent_song">내 다른 기기에 있는 곡</string>
+    <string name="give_title">다른 기기로 보내기</string>
+    <string name="give_nobody">지금 연결된 내 기기가 없어요. 받을 기기에서 Siren을 열고 같은 Wi-Fi에 연결하세요.</string>
+    <string name="give_old">%1$s · Siren 업데이트 필요</string>
+    <string name="give_note">곡 파일을 복사해서 보내요. 받은 곡은 그 기기의 내 기기 음악에 계속 남아요. 다 보낼 때까지 두 기기에서 Siren을 켜 두세요.</string>
+    <string name="give_stop">보내기 멈추기</string>
+    <string name="give_starting">준비하는 중</string>
+    <string name="give_going">%1$d / %2$d곡 · %3$s · %4$d%%</string>
+    <string name="give_waiting">%1$s 연결을 기다리는 중 · %2$d / %3$d곡</string>
+    <string name="give_had">이미 있던 %1$d곡은 그대로 뒀어요.</string>
+    <string name="give_sent">%1$s에 %2$d곡을 보냈어요.</string>
+    <string name="give_sent_had">%1$s에 이미 있는 곡이에요.</string>
+    <string name="give_sent_part">%1$s에 %2$d곡을 보냈어요. %3$d곡은 보내지 못했어요.</string>
+    <string name="give_sent_full">%1$s에 남은 공간이 모자라서 멈췄어요. %2$d곡을 보냈어요.</string>
+    <string name="give_sent_stopped">곡 보내기를 멈췄어요. %1$s에 %2$d곡을 보냈어요.</string>
+    <string name="give_came">%1$s에서 %2$d곡을 받았어요. 내 기기 음악에 있어요.</string>
+    <string name="give_came_had">%1$s에서 보낸 곡은 이 기기에 이미 있어요.</string>
+    <string name="give_came_part">%1$s에서 %2$d곡을 받았어요. %3$d곡은 받지 못했어요.</string>
+    <string name="give_came_full">이 기기에 남은 공간이 모자라서 멈췄어요. %1$s에서 %2$d곡을 받았어요.</string>
+    <string name="give_came_stopped">곡 받기가 멈췄어요. %1$s에서 %2$d곡을 받았어요.</string>
+    <string name="give_lost">%1$s 연결이 끊겨서 곡 보내기가 멈췄어요. 옮긴 곡: %2$d곡.</string>
+    <string name="give_group">곡 보내기</string>
+    <string name="give_to">%1$s에 보내기</string>
+    <string name="give_from">%1$s에서 받기</string>
+    <string name="give_group_note">다 옮길 때까지 두 기기에서 Siren을 켜 두세요. 행을 누르면 멈출 수 있어요.</string>
 </resources>

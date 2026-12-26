@@ -28,7 +28,10 @@ import com.oneuibook.siren.next.browse.Caption
 import com.oneuibook.siren.next.browse.Group
 import com.oneuibook.siren.next.browse.GroupRow
 import com.oneuibook.siren.next.browse.GroupSeparator
+import com.oneuibook.siren.next.link.Giving
 import com.oneuibook.siren.next.link.Link
+import com.oneuibook.siren.next.link.ended
+import com.oneuibook.siren.next.link.wordsOf
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.pairCodeShown
 import com.oneuibook.siren.next.ui.put
@@ -125,10 +128,31 @@ private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.core.ffi.Pee
                 else stringResource(R.string.link_idle))
         }
     }
+    if (paired) Parcels(link)
     if (paired) LinkShareNote()
     val problem = link.problem
     if (problem.isNotEmpty()) Caption(stringResource(R.string.link_problem, problem))
     Caption(stringResource(R.string.link_note))
+}
+
+/** Song files on their way to another device, or coming from one ("다른 기기로 보내기" is in a song's and an album's menu). */
+@Composable
+internal fun Parcels(giving: Giving) {
+    val ctx = LocalContext.current
+    val parcels by giving.parcels.collectAsState()
+    DisposableEffect(giving) { onDispose { giving.parcelsSeen() } }
+    if (parcels.isEmpty()) return
+    Group(stringResource(R.string.give_group)) {
+        parcels.forEachIndexed { i, p ->
+            if (i > 0) GroupSeparator()
+            // (a tap: a question first, there is no way back)
+            var asking by remember(p.id) { mutableStateOf(false) }
+            GroupRow(if (asking) stringResource(R.string.give_stop) else stringResource(if (p.sent) R.string.give_to else R.string.give_from, p.name),
+                if (asking) BIcon.CLOSE else if (p.sent) BIcon.DEVICE else BIcon.DOWNLOAD, wordsOf(ctx, p),
+                { if (p.ended || asking) giving.stopParcel(p.id) else asking = true })
+        }
+    }
+    if (parcels.any { !it.ended }) Caption(stringResource(R.string.give_group_note))
 }
 
 /** The settings main page's row value: off, on, or how many are found. */

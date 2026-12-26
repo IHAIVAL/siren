@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.LocalMenus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -117,7 +118,7 @@ abstract class Desk {
 
     /** What the phone asks in a sheet from below ([Sheet], [SheetRow]), as the PC's window does. */
     @Composable abstract fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean, rows: @Composable ((dismiss: () -> Unit) -> Unit))
-    @Composable abstract fun AskRow(title: String, icon: BIcon, art: String?, color: Color?, onClick: () -> Unit)
+    @Composable abstract fun AskRow(title: String, icon: BIcon, art: String?, color: Color?, glyph: Glyph?, onClick: () -> Unit)
     /** What else stands in it: a part's name, a line to read, something found and a line on it. */
     @Composable abstract fun AskHead(text: String)
     @Composable abstract fun AskLine(text: String, modifier: Modifier, faint: Boolean)

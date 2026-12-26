@@ -53,6 +53,8 @@ import com.oneuibook.siren.next.browse.DeskBar
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.ui.Glyph
+import com.oneuibook.siren.next.ui.GlyphIcon
 import com.oneuibook.siren.next.ui.LocalMenus
 import kotlinx.coroutines.launch
 
@@ -114,11 +116,12 @@ internal fun Dialog(key: String, title: String, subtitle: String, art: String?, 
 
 /** A row of a dialog: an icon or a small picture, and its words. */
 @Composable
-internal fun DialogRow(title: String, icon: BIcon, art: String?, color: Color?, onClick: () -> Unit) {
+internal fun DialogRow(title: String, icon: BIcon, art: String?, color: Color?, glyph: Glyph? = null, onClick: () -> Unit) {
     val look = LocalLook.current
     val fg = color ?: look.text
     Row(Modifier.fillMaxWidth().heightIn(min = Sizes.ITEM.dp).hit(onClick, mark = Mark.TABLE).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (art != null) Art(art, Modifier.padding(end = 12.dp).size(26.dp), RoundedCornerShape(5.dp), px = 160, glyph = BIcon.LIST)
+        else if (glyph != null) GlyphIcon(glyph, fg, Modifier.padding(start = 3.dp, end = 15.dp).size(19.dp))
         else Icon(icon, fg, Modifier.padding(start = 4.dp, end = 16.dp).size(17.dp))
         Words(title, ink(Sizes.BODY, fg), Modifier.weight(1f), lines = 3)
     }

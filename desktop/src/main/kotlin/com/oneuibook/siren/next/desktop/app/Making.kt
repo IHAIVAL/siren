@@ -140,7 +140,7 @@ internal fun PcApp.makeLyrics() {
     LyricsTitle.lookup = LyricsTitle.Lookup(Genius(http), { "genius" in browse.lyrics.asked(sync = false) }, pick.providers.firstOrNull { it.id == "netease" }, pick.providers.firstOrNull { it.id == "qq" })
     TransMemory.file = File(filesDir, TransMemory.FILE)
     // (the .lrc beside a song, in a folder or on a music server, comes before every provider)
-    fun fileWords(q: LyricsQuery, wantKo: Boolean) = (LocalSong.serverSong(q.key)?.let { n -> runCatching { net.words(n) }.getOrNull() } ?: folders.file(q.key)?.file?.let { OwnWords.beside(File(it)) })
+    fun fileWords(q: LyricsQuery, wantKo: Boolean) = (LocalSong.farSong(q.key)?.let { n -> runCatching { net.words(n) }.getOrNull() } ?: folders.file(q.key)?.file?.let { OwnWords.beside(File(it)) })
         .let { FileWords.of(it, getString(R.string.net_lyrics), q.durationMs, wantKo) }
     fun wantKo() = PcLanguage.korean && browse.lyrics.koTrans()
     fun syncIds() = browse.lyrics.asked(sync = true)
