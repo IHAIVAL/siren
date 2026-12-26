@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,10 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -1435,7 +1435,7 @@ fun PlayerScreen(
             val lyricsShare = remember { if (com.oneuibook.siren.next.browse.SHARE_PICTURES) { page: List<LyricsTimeline.Shown>, i: Int -> shareNow(page, i) } else null }
             val lyricsKeep = remember { LyricsKeep() }
             if (words == null) lyricsKeep.drop()
-            val version by app.browse.lyrics.version.collectAsState()
+            val sizes by app.browse.lyrics.sizes.collectAsState()
             // (old setBig: 26sp lines 22dp apart, or the big look beside the cover / in the unfolded split; diff item 27)
             // (0.0.7 feedback 7 and 13: the preview and the page each have their size on the cover screen and on the main
             // screen; the main screen's preview starts at 32sp, the cover screen's at 26)
@@ -1452,11 +1452,11 @@ fun PlayerScreen(
             val mainScreen = mainScreenAt(expandedAtRest)
             val pageSize = com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(mainScreen, page = true)
             // (0.0.8 b49 feedback 3: each is the size set, in sp; no width rule or base under it any more)
-            val style = remember(version, mainScreen) { LyricsStyle.ofSp(app.browse.lyrics.sp(pageSize)) }
+            val style = remember(sizes, mainScreen) { LyricsStyle.ofSp(app.browse.lyrics.sp(pageSize)) }
             // (user 12-25, "전환시 가사 깜빡임, 크기 전환 어색함": where the player has a place beside the pages, the preview is
             // each end's own line, laid out for the place it stands in there, and grows from the one to the other with the way.
             // Was: one line, its width the pane's of the moment, its letters switched once the way had ended)
-            @Composable fun previewEnd(full: Boolean, share: Float, wide: Float?) = remember(version, win, share, wide, videoAt, com.oneuibook.siren.next.settings.Looks.strip,
+            @Composable fun previewEnd(full: Boolean, share: Float, wide: Float?) = remember(sizes, win, share, wide, videoAt, com.oneuibook.siren.next.settings.Looks.strip,
                 com.oneuibook.siren.next.settings.Looks.plateauFace, com.oneuibook.siren.next.settings.Looks.volumeBar) {
                 layoutAt(com.oneuibook.siren.next.state.Progress(open = 1f, expand = if (full) 1f else 0f), share, wide)
                     .takeIf { it.preview.h > 1f && !it.previewPill }?.let { PreviewEnds.End(it.preview.w, previewStyleOf(mainScreenAt(full)), it.previewRoom, it.raise) }
@@ -1470,9 +1470,9 @@ fun PlayerScreen(
             val previewEnds = previewEndsOf(atPane, atFull)
             val paneMoves by live { if (snapsNow.isNotEmpty()) shareNow() !in snapsNow else wideHeld != null }
             // (no such way, or a preview at one end of it only: the one line's)
-            val previewStyle = (atPane ?: atFull)?.style ?: remember(version, mainScreen) { previewStyleOf(mainScreen) }
+            val previewStyle = (atPane ?: atFull)?.style ?: remember(sizes, mainScreen) { previewStyleOf(mainScreen) }
             // (2.10.3: the phone-on-its-side pill's own size, Settings > 가사 > 가로 화면 미리보기)
-            val pillStyle = remember(version) { LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.SIDE_PREVIEW)) }
+            val pillStyle = remember(sizes) { LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.SIDE_PREVIEW)) }
             val sheetOn by live { sheetThere && !shut }
             // (made with the shade, and the panel's own after it: both are composed as the sheet comes and as it is gone)
             val sheetFace = remember { arrayOfNulls<androidx.compose.runtime.State<Color>>(1) }
@@ -1723,7 +1723,7 @@ fun PlayerScreen(
                 }
                 Panel.QUEUE -> Box(Modifier.at { lay.pane2.copy(t = Layout.queueTop(lay.more)) }.ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2() }) {
                     val end by live { Layout.queueEnd(lay.pane2, lay.more) }
-                    Queue(app, queueNow, Int.MAX_VALUE, rememberScrollState(), actions, top = 0f, end = end, toLyrics = { motion.toggleLyrics() }) {
+                    Queue(app, queueNow, Int.MAX_VALUE, rememberLazyListState(), actions, top = 0f, end = end, toLyrics = { motion.toggleLyrics() }) {
                         motion.run(motion.sheet, 0f); if (splits) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
                     }
                 }
@@ -2143,21 +2143,22 @@ private fun IconChip(g: Glyph, mark: String = "", onClick: () -> Unit) {
  */
 @Composable
 internal fun Queue(
-    app: SirenApp, s: QueueList, made: Int, scroll: androidx.compose.foundation.ScrollState, actions: PlateauActions, top: Float, end: Float,
+    app: SirenApp, s: QueueList, made: Int, list: androidx.compose.foundation.lazy.LazyListState, actions: PlateauActions, top: Float, end: Float,
     toLyrics: (() -> Unit)?, leave: () -> Unit,
 ) {
     val rows = s.rows
     val from = s.context.name.ifEmpty { s.track?.album.orEmpty() }
     val fromUri = s.context.uri
+    var auto by remember(s) { mutableStateOf(s.autoplay) }
     // (old placeQueue: 4dp over the list in the phone's sheet, none beside the cover)
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = top.dp, bottom = 16.dp)) {
+    QueueRows(rows, s.track, remember(s) { QueueEdit(minOf(s.left, rows.size), app::queueRemove, app::queueMove) }, s.there, list, Modifier.fillMaxSize(), made,
+        PaddingValues(top = top.dp, bottom = 16.dp), head = { Column {
         // (old loadQueue: a row of wide capsules, shuffle, repeat and autoplay ∞, and beside the cover the way over to the
         // lyrics; diff item 30)
         // (b42, user "다음 재생도!": the queue stands as far from the sides as the plateau, as the song info's cards do:
         // its capsules and its rows' faces 8dp in (were 24 and 16), the writing 14 inside them)
         Row(Modifier.fillMaxWidth().padding(start = PANEL_SIDE.dp, end = end.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val one = s.repeat == com.oneuibook.siren.next.state.RepeatMode.ONE
-            var auto by remember(s) { mutableStateOf(s.autoplay) }
             Toggle(Glyph.SHUFFLE, s.shuffle, Modifier.weight(1f)) { actions.shuffle() }
             Toggle(if (one) Glyph.REPEAT_ONE else Glyph.REPEAT, s.repeat != com.oneuibook.siren.next.state.RepeatMode.OFF, Modifier.weight(1f)) { actions.repeat() }
             Toggle(Glyph.INFINITY, auto, Modifier.weight(1f).ciMark("queue_autoplay")) {
@@ -2190,9 +2191,8 @@ internal fun Queue(
         }
         if (rows.isEmpty()) BasicText(stringResource(R.string.queue_empty), Modifier.padding(horizontal = (PANEL_SIDE + 14f).dp, vertical = 10.dp),
             style = TextStyle(color = Color(0x99FFFFFF), fontSize = 14.sp))
-        QueueRows(rows, s.track, remember(s) { QueueEdit(minOf(s.left, rows.size), app::queueRemove, app::queueMove) }, s.there, scroll, made) { app.playFromQueue(it) }
-    }
-    DeskSide(scroll)
+    } }) { app.playFromQueue(it) }
+    DeskSide(list)
 }
 
 /** Old inBackZone: a swipe from this close to the window's left or right edge is the system's back. */

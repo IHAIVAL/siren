@@ -15,8 +15,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// This PC's folders among the places songs come from: song ids are "local:net.<this>.<key>", as a music server's are.
 const PLACE: &str = "00000000";
-/// Told after this many files' tags, and the scan so far is kept this often: a scan cut short goes on where it was.
+/// Looked after this many files' tags whether it is time to tell, each telling being a copy of the whole index; and the
+/// scan so far is kept this often: a scan cut short goes on where it was.
 const BATCH: usize = 25;
+const TELL_EVERY: Duration = Duration::from_millis(200);
 const KEEP_EVERY: Duration = Duration::from_secs(10);
 /// A folder picture bigger than this is not read.
 const PICTURE_MAX: u64 = 24 * 1024 * 1024;
@@ -182,10 +184,15 @@ impl MusicFolders {
         index.covers.extend(left_covers);
 
         let mut kept_at = Instant::now();
+        let mut told_at: Option<Instant> = None;
         let mut tell = |index: &Index, last: bool| {
+            if !last && told_at.is_some_and(|t| t.elapsed() < TELL_EVERY) {
+                return Ok(());
+            }
             *hold(&self.index) = index.clone();
             let read = index.files.iter().filter(|f| f.tagged).count();
             progress.found(index.files.len() as u32, read as u32);
+            told_at = Some(Instant::now());
             if last || kept_at.elapsed() > KEEP_EVERY {
                 kept_at = Instant::now();
                 return hold(&self.kept).write(&index.written());
@@ -381,6 +388,26 @@ mod tests {
         // a folder the user took off the list goes with its songs
         m.scan(vec![text(&a)], Arc::new(Heard::default())).expect("scanned");
         assert_eq!(m.songs(true, "?".into()).len(), 2);
+    }
+
+    #[test]
+    fn a_long_scan_is_told_now_and_then_and_whole_at_its_end() {
+        const SONGS: u32 = 400;
+        let dir = Scratch::new("music-long");
+        let a = dir.path("a");
+        for i in 0..SONGS {
+            put("plain.wav", &a.join(format!("{i}.wav")));
+        }
+        let m = MusicFolders::new(text(&dir.path("index.json")), vec![]);
+        let heard = Arc::new(Heard::default());
+        let from = Instant::now();
+        m.scan(vec![text(&a)], heard.clone()).expect("scanned");
+        let most = 2 + (from.elapsed().as_millis() / TELL_EVERY.as_millis()) as usize;
+        let heard = hold(&heard.0);
+        assert!(heard.len() <= most, "{} times, not {most}", heard.len());
+        assert_eq!(heard.first(), Some(&(SONGS, 0)));
+        assert_eq!(heard.last(), Some(&(SONGS, SONGS)));
+        assert_eq!(m.songs(true, "?".into()).len(), SONGS as usize);
     }
 
     #[test]
