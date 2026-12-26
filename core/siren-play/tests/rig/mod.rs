@@ -291,8 +291,8 @@ impl Shell for Phone {
     }
     fn say_failed(&self) {}
     fn say_held(&self) {}
-    fn say_unreachable(&self) {}
-    fn ahead(&self, _: &PhoneSong, _: Option<&PhoneSong>) {}
+    fn say_unreachable(&self, _: Option<&PhoneSong>) {}
+    fn ahead(&self, _: &PhoneSong, _: Option<&PhoneSong>, _: Vec<String>) {}
     fn art_changed(&self, _: &PhoneSong) {}
     fn holds_next(&self) -> bool {
         false

@@ -115,6 +115,16 @@ impl Cache {
         self.state().names.contains(&name(net, f))
     }
 
+    /// When the kept file of `net` was last changed where it came from, and its size, without asking the storage.
+    pub fn kept_as(&self, net: &str) -> Option<(i64, i64)> {
+        let s = self.state();
+        let figures = |n: &String| {
+            let (modified, size) = n.strip_prefix(net)?.strip_prefix('-')?.rsplit_once('-')?;
+            Some((modified.parse().ok()?, size.parse().ok()?))
+        };
+        s.names.iter().find_map(figures)
+    }
+
     fn changed(&self) {
         let names = self.kept().into_iter().map(|k| k.0).collect();
         self.state().names = names;

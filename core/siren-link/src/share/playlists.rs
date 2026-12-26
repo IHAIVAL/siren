@@ -8,7 +8,7 @@
 use super::{Home, Kind};
 use siren_match::names::Named;
 use siren_play::song::PhoneSong;
-use siren_sync::entry::{Entry, LIKED, Playlist, of_server};
+use siren_sync::entry::{Entry, LIKED, Playlist, of_link, of_server};
 use siren_sync::merge::{self, Doc};
 use siren_sync::playlists::{Playlists, is_photo};
 use siren_sync::sending::Sending;
@@ -183,6 +183,14 @@ fn sent(p: &Playlist, me: &str) -> Playlist {
                 uri: e.ouri.clone(),
                 oid: String::new(),
                 ouri: String::new(),
+                ..Entry::clone(e)
+            })
+        } else if let Some((dev, id)) = of_link(&e.id).filter(|_| e.is_local()) {
+            // (put in while it played from another device's file: that device's song)
+            Arc::new(Entry {
+                id: id.into(),
+                uri: String::new(),
+                dev: dev.into(),
                 ..Entry::clone(e)
             })
         } else if e.is_net() && !e.dev.is_empty() {

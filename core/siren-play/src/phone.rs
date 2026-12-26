@@ -9,6 +9,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 pub const UP_NEXT_MAX: usize = 50;
+/// Songs told of ahead of time.
+const LATER: usize = 20;
 /// The playing song is looked at this often.
 const WATCH_MS: i64 = 1000;
 /// Within this of the song's length counts as its end.
@@ -343,7 +345,13 @@ impl Brain {
     fn tell_ahead(&self) {
         let Some(now) = self.phone.current() else { return };
         let next = self.phone_next_index().and_then(|i| self.phone.queue.get(i));
-        self.shell.ahead(&now, next.map(|s| &**s));
+        let later = self
+            .phone
+            .queue
+            .iter()
+            .skip(self.phone.index + 1)
+            .filter_map(|s| s.net.clone());
+        self.shell.ahead(&now, next.map(|s| &**s), later.take(LATER).collect());
     }
 
     /// The `idx`-th of `list` was picked and can't be played now: said, and true. A shuffle starts from another of its songs
@@ -354,7 +362,7 @@ impl Brain {
         };
         let refuses = !self.shell.playable(s) && !(shuffled && list.iter().any(|s| self.shell.playable(s)));
         if refuses {
-            self.shell.say_unreachable();
+            self.shell.say_unreachable(Some(s));
         }
         refuses
     }
@@ -812,9 +820,10 @@ impl Brain {
             }
         }
         // (a music server found gone while its song was opened: the queue goes on with a song that can play)
-        let away = cur.is_some_and(|c| c.net.is_some() && !self.shell.playable(&c));
+        let gone = cur.filter(|c| c.net.is_some() && !self.shell.playable(c));
+        let away = gone.is_some();
         if away {
-            self.shell.say_unreachable();
+            self.shell.say_unreachable(gone.as_deref());
         } else {
             self.shell.say_failed();
         }
@@ -1048,7 +1057,7 @@ impl Brain {
                 return;
             };
             if !self.shell.playable(&cur) {
-                self.shell.say_unreachable();
+                self.shell.say_unreachable(Some(&cur));
                 return;
             }
             return self.phone_start(self.position_now(), true);
@@ -1087,7 +1096,8 @@ impl Brain {
     /// The song at `to` plays; None: none can be had.
     fn go_to(&mut self, to: Option<usize>) {
         let Some(to) = to else {
-            self.shell.say_unreachable();
+            let next = self.phone.queue.get(self.phone.index + 1);
+            self.shell.say_unreachable(next.map(|s| &**s));
             return;
         };
         self.phone.index = to;
