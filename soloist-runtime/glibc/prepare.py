@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Gets the few files of Debian 13's C library that a Linux program needs, and fits libc to Android's app sandbox.
 
-prepare.py ARCH OUT [--root DIR]     ARCH arm64 or x86_64 (x86_64 only for the Android emulator in CI)
+prepare.py ARCH OUT [--licences DIR] [--root DIR]     ARCH arm64 or x86_64 (x86_64 only for the Android emulator)
 
 The packages come from Debian (addresses and SHA-256 in packages.json; a file that differs is refused). Nothing of them is
 in this repository. They go into the APK under names Android unpacks (lib….so); the app links them back to the names
-glibc's loader looks for. --root takes the files from an unpacked Debian instead, for work without Debian's servers.
+glibc's loader looks for. --root takes the files from an unpacked Debian instead, for work without Debian's servers. --licences writes what the APK
+has to say about them. Exit code 3: Debian's servers cannot be reached.
 
-What is changed, and nothing else (written into NOTICE.txt, which goes into the APK):
+What is changed, and nothing else (written into soloist-runtime.txt, which goes into the APK):
   1. libc.so.6: the path "/etc/resolv.conf" becomes "/proc/self/cwd/r", of the same length: Android has no such file,
      the app writes the phone's name servers into "r" in the folder the program is started in.
   2. libc.so.6: the system call set_robust_list, made by every new thread and every forked child while all signals are
@@ -18,6 +19,7 @@ What is changed, and nothing else (written into NOTICE.txt, which goes into the 
 import argparse, hashlib, io, json, os, shutil, struct, sys, tarfile, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+OFFLINE = 3
 # name in Debian -> name in the APK. The loader's own name differs between the two architectures
 FILES = {
     "libc.so.6": "libglibc_c.so",
@@ -72,7 +74,8 @@ def fetch(p):
         if sha(b) != p["sha256"]:
             sys.exit(f"{url}: SHA-256 {sha(b)}, expected {p['sha256']}")
         return b
-    sys.exit(f"{p['name']}: {last}")
+    print(f"{p['name']}: {last}", file=sys.stderr)
+    sys.exit(OFFLINE)
 
 
 def once(b, old, new, what):
@@ -138,11 +141,31 @@ def main():
         lines.append(f"{names[n]} = {n}  SHA-256 {sha(b)}")
     lines.append("changed in libc.so.6: the path of resolv.conf; set_robust_list answered in place at " + ", ".join(hex(s) for s in sites))
     print("\n".join(lines))
-    if o.licences:
-        os.makedirs(o.licences, exist_ok=True)
-        for n in os.listdir(os.path.join(HERE, "licences")): shutil.copy(os.path.join(HERE, "licences", n), o.licences)
-        for n, b in papers.items(): open(os.path.join(o.licences, n + ".txt"), "wb").write(b)
-        open(os.path.join(o.licences, "glibc-NOTICE.txt"), "w").write(__doc__.split("What is changed", 1)[1].join(["What is changed", "\n"]) + "\n".join(lines) + "\n")
+    if o.licences: notices(o.licences, lines, papers)
+
+
+def notices(to, lines, papers):
+    """What the APK says about these files (Settings > 정보 > 오픈소스 라이선스), beside the GPL-3.0 it holds anyway"""
+    os.makedirs(to, exist_ok=True)
+    shutil.copy(os.path.join(HERE, "../../licenses/texts/LGPL-2.1.txt"), to)
+    shutil.copy(os.path.join(HERE, "licences/libgcc-libatomic.txt"), to) # (Debian keeps it in a package of its own: gcc-14-base)
+    if "libc6" in papers:
+        with open(os.path.join(to, "glibc.txt"), "wb") as w: w.write(papers["libc6"])
+    changed = __doc__.split("What is changed, and nothing else (written into soloist-runtime.txt, which goes into the APK):\n")[1]
+    with open(os.path.join(to, "soloist-runtime.txt"), "w", encoding="utf-8") as w:
+        w.write("""The Linux libraries inside this test build, with which it starts a program made for Linux. The four libsoloist….so are Siren's own
+(Siren-MIT.txt). The libglibc_….so are Debian 13's:
+
+The GNU C Library (glibc), under the GNU Lesser General Public License 2.1 or later (LGPL-2.1.txt), with parts under other
+licences (glibc.txt).
+libgcc_s and libatomic of GCC, unchanged, under the GNU General Public License 3.0 (GPL-3.0.txt) with the GCC Runtime Library
+Exception 3.1 (libgcc-libatomic.txt).
+
+They come WITHOUT ANY WARRANTY. Debian keeps their source at the addresses below. What changes them is soloist-runtime/glibc/prepare.py
+in Siren's source, https://github.com/IHAIVAL/siren. With it you can put a glibc of your own in their place.
+
+What is changed, and nothing else:
+""" + changed + "\n" + "\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":
