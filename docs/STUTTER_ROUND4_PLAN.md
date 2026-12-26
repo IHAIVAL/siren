@@ -55,9 +55,9 @@
 
 ### 4-1. 코드로 확실한 것
 
-- 3.18.0의 플레이어는 파생 값(`derivedStateOf`)이 `PlayerScreen.kt`에 3개, `OpenSteps`에 11개였습니다. 3.19.0은 `live { … }`(= `derivedStateOf`, `ui/PlayerWay.kt:103`)가 `PlayerScreen.kt`에 112곳, `Plateau.kt` 26곳, `Strip.kt` 7곳, `CoverStage.kt` 6곳이고, `goes`(안에서 `live`를 하나 만듦)가 17곳입니다. 합해 약 170곳.
+- 3.18.0의 플레이어는 파생 값(`derivedStateOf`)이 `PlayerScreen.kt`에 3개, `OpenSteps`에 11개였습니다. 3.19.0은 `live { … }`(= `derivedStateOf`, `ui/PlayerWay.kt:103`)가 `PlayerScreen.kt`에 113곳, `Plateau.kt` 26곳, `Strip.kt` 7곳, `CoverStage.kt` 5곳이고(`VideoLook.kt`에도 조금), `goes`(안에서 `live`를 하나 만듦)가 17곳입니다. 합해 약 170곳.
 - 이 가운데 상당수가 **프레임마다 바뀌는 자리와 세기**입니다(`PlayerScreen.kt:937` `val o by live { lay.content }`, `:952` `cv`, `:976` `sheetK`, `:959` `clipHide` 등). `live`의 설명(`ui/PlayerWay.kt:96~100`)은 "한두 번 바뀌는 것에만, 자리나 세기에는 쓰지 않는다"고 적고 있습니다. 값이 다른 `live`를 읽는 사슬도 있습니다(`:1033` `moreL` → `:1057` `moreSpot`, `:1034` `moreOverClip`).
-- 모든 `lay`는 `progress`를 거치고, `progress`는 `motion.progress.copy(open = 1f)`입니다(`PlayerScreen.kt:256`). `motion.progress`는 `open`도 읽습니다(`ui/PlayerMotion.kt:44`). 그래서 **열기 / 닫기 길에서도**(이 길에서 `lay`는 바뀌지 않는데도) `lay`에서 나온 값 전부가 `open`에 딸린 것으로 등록되어 프레임마다 "바뀌었는지"를 확인받습니다. 3.18.0에서는 그렇게 확인받는 값이 하나였습니다.
+- 모든 `lay`는 `progress`를 거치고, `progress`는 `motion.progress.copy(open = 1f)`입니다(`PlayerScreen.kt:256`). `motion.progress`는 `open`도 읽습니다(`ui/PlayerMotion.kt:44`). 그래서 **열기 / 닫기 길에서도**(이 길에서 `lay`는 바뀌지 않는데도) `lay`에서 나온 값 전부가 `open`에 딸린 것으로 등록되어 프레임마다 "바뀌었는지"를 확인받습니다. 3.18.0에서는 그렇게 확인받는 값이 한두 개였습니다.
 - Compose는 파생 값이 기대는 값이 바뀌면 그 파생 값을 읽은 곳마다 값을 다시 계산하거나 다시 확인하고, 바뀌지 않았으면 그 범위가 읽은 것을 모두 다시 등록합니다. Android 문서도 `derivedStateOf`는 비용이 크니 결과가 바뀌지 않았을 때의 불필요한 재구성을 피하는 데만 쓰라고 적습니다(developer.android.com, Compose의 Side-effects 문서, derivedStateOf의 주의 글).
 - 가사·패널·전체 창 길에서는 `lay`가 프레임마다 바뀌므로 약 170개가 프레임마다 **다시 계산**됩니다.
 
