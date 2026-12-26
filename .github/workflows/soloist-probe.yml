@@ -1,0 +1,23 @@
+name: Soloist probe
+
+# The separate probe app of docs/SOLOIST_PHONE_PLAN.md, never part of Siren (probes/soloist-phone/README.md).
+on:
+  push:
+    branches: [claude/project-thread-t4bddi]
+    paths: ['probes/soloist-phone/**', '.github/workflows/soloist-probe.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # once: what Debian's own signed index says about the packages, to write into glibc/packages.json
+  pins:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          docker run --rm debian:trixie-slim sh -c '
+            dpkg --add-architecture arm64; apt-get update -qq
+            for a in arm64 amd64; do apt-cache show libc6:$a libgcc-s1:$a libatomic1:$a | grep -E "^(Package|Source|Version|Architecture|Filename|Size|SHA256):|^$"; done
+            apt-get install -y -qq curl >/dev/null 2>&1
+            for f in g/glibc/libc6_2.41-12+deb13u6_arm64.deb; do for d in 20261220T000000Z 20261226T000000Z; do curl -sSIL https://snapshot.debian.org/archive/debian/$d/pool/main/$f | grep -iE "^(HTTP|location|content-length)"; done; done'
