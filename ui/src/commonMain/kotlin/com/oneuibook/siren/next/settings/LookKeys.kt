@@ -16,12 +16,12 @@ object LookKeys {
     enum class Kind { SWITCH, NUMBER, WORDS }
 
     val ALL: Map<String, Kind> = buildMap {
-        for (k in listOf(Looks.SHOW_TOTAL, Looks.RAINBOW, Looks.WAVE, Looks.PLATEAU_FACE, Looks.PLATEAU_GLOW, Looks.VOLUME_BAR, Looks.TITLES_BELOW,
+        for (k in listOf(Looks.SHOW_TOTAL, Looks.RAINBOW, Looks.WAVE, Looks.PLATEAU_FACE, Looks.PLATEAU_GLOW, Looks.VOLUME_BAR, Looks.COVER_SPIN, Looks.TITLES_BELOW,
             Looks.APPLE_ARTIST, Looks.APPLE_MOTION, Looks.MOTION_FIRST, Looks.NAV_NAMES, SongVideos.PREF_ON)) put(k, Kind.SWITCH)
         for (id in HomePrefs.ROWS) put(HomePrefs.key(id), Kind.SWITCH)
         for (r in UnifiedRow.entries) put(UnifiedHome.key(r), Kind.SWITCH)
         for (k in listOf(AppPrefs.ACCENT_RGB, Ground.STRENGTH)) put(k, Kind.NUMBER)
-        for (k in listOf(AppPrefs.THEME, AppPrefs.ACCENT, Ground.PREF, Looks.STRIP, Looks.ART_CHANGE_AUTO, Looks.ART_CHANGE_BUTTON, Looks.ART_CHANGE_POOL,
+        for (k in listOf(AppPrefs.THEME, AppPrefs.ACCENT, Ground.PREF, Looks.STRIP, Looks.COVER_LOOK, Looks.ART_CHANGE_AUTO, Looks.ART_CHANGE_BUTTON, Looks.ART_CHANGE_POOL,
             Fonts.WEIGHT, Fonts.CAPTION, CanvasStore.PREF, HomePrefs.ORDER, HomePrefs.OLD_ORDER, UnifiedHome.ORDER)) put(k, Kind.WORDS)
     }
 

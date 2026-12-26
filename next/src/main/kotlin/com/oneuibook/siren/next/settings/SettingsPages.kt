@@ -70,6 +70,7 @@ import com.oneuibook.siren.next.browse.PageFrame
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.spotify.SpotifyAuth
 import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.state.Source
@@ -731,6 +732,17 @@ private fun PlayerLook(m: BrowseModel) {
         }
     }
     Caption(stringResource(R.string.now_strip_note))
+    // (user's card 12-26 14:24 KST: what the cover stands as)
+    Group(stringResource(R.string.cover_look)) {
+        CoverLook.entries.forEachIndexed { i, k ->
+            if (i > 0) GroupSeparator()
+            Option(stringResource(com.oneuibook.siren.next.ui.coverLookName(k)), Looks.coverLook == k) { Looks.setCoverLook(m.prefs, k) }
+        }
+    }
+    if (Looks.coverLook == CoverLook.LP) Group(null) {
+        Toggle(BIcon.ALBUM, stringResource(R.string.cover_spin), Looks.coverSpin) { Looks.set(m.prefs, Looks.COVER_SPIN, it) }
+    }
+    Caption(stringResource(R.string.cover_look_note))
     // (2.8.0, user's cards 12-13 02:39 KST: the cover's change on a song change, by itself and by ⏭ ⏮)
     Group(null) {
         GroupRow(stringResource(R.string.art_change), BIcon.ALBUM,
