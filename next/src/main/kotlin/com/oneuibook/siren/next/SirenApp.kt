@@ -949,7 +949,7 @@ class SirenApp : Application() {
     private fun nameRemote(s: PlayerState) {
         val r = remoteRoute ?: return
         if (!::link.isInitialized || !::routes.isInitialized) return
-        val spot = if (dormant.awake && shows(s)) com.oneuibook.siren.next.output.RemoteRoute.spot(s.output) else null
+        val spot = if (dormant.awake && shows(s)) com.oneuibook.siren.next.output.RemoteRoute.spot(s.output, link.peers.value) else null
         // (a system that will not have it takes the card's name only, never the card)
         runCatching { r.follow(spot, if (spot == null) emptyList() else outputs.spots()) }
             .onFailure { com.oneuibook.siren.next.playback.EventLogs.mediaKeys.add("route: " + it.javaClass.simpleName) }

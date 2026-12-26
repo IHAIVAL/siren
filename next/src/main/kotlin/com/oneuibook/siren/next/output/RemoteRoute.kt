@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.output
 
 import android.media.MediaRoute2Info
 import androidx.annotation.RequiresApi
+import com.oneuibook.siren.next.core.ffi.Peer
 import com.oneuibook.siren.next.state.OutputDevice
 import java.util.Locale
 
@@ -198,7 +199,15 @@ class RemoteRoute(
         /** With the app on the screen routes are looked for this long, no longer. */
         const val LOOK_MS = 15_000L
 
-        fun spot(o: OutputDevice): Spot? = if (o.remote && o.name.isNotEmpty()) Spot(o.kind, o.id, o.name, o.type) else null
+        /**
+         * Where [o] is. One of [sirens]' own player on Spotify Connect is that Siren, as its row in the list is ([Outputs.rows]): one
+         * name for a device, and not itself once more beside it.
+         */
+        fun spot(o: OutputDevice, sirens: List<Peer> = emptyList()): Spot? = when {
+            !o.remote || o.name.isEmpty() -> null
+            o.kind == OutputDevice.Kind.SIREN -> Spot(o.kind, o.id, o.name, o.type)
+            else -> Outputs.sirenOf(o, sirens)?.let { Spot(OutputDevice.Kind.SIREN, it.id, it.name, it.form) } ?: Spot(o.kind, o.id, o.name, o.type)
+        }
 
         /** The system's kind of device, for its icon. */
         @RequiresApi(35)

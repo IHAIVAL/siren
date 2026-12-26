@@ -277,4 +277,15 @@ class RemoteRouteTest {
         assertNull(RemoteRoute.spot(OutputDevice("b", "Buds4 Pro", Kind.BLUETOOTH)))
         assertNull(RemoteRoute.spot(OutputDevice("t", "", Kind.CONNECT)))
     }
+
+    /** A PC's own player on Spotify Connect and the PC are one device: the name of its row, and no second one to pick beside it. */
+    @Test fun aSirensOwnPlayerIsThatSiren() {
+        val ally = com.oneuibook.siren.next.core.ffi.Peer("pcpcpcpc01", "RogAlly", "PC", spotifyDevice = "c9")
+        assertEquals(pc, RemoteRoute.spot(OutputDevice("c9", "Siren PC (6167)", Kind.CONNECT, "Computer"), listOf(ally)))
+        assertEquals("Spotify's own app on it", pc, RemoteRoute.spot(OutputDevice("c7", "rogally", Kind.CONNECT, "Computer"), listOf(ally)))
+        assertEquals("another device", speaker, RemoteRoute.spot(OutputDevice("c1", "거실 스피커", Kind.CONNECT, "Speaker"), listOf(ally)))
+        screen(true)
+        plays(RemoteRoute.spot(OutputDevice("c9", "Siren PC (6167)", Kind.CONNECT, "Computer"), listOf(ally)), pc, speaker)
+        assertNamed("RogAlly"); assertEquals(listOf("RogAlly", "거실 스피커"), sys.rows())
+    }
 }
