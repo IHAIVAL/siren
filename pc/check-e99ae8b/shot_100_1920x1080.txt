@@ -1,0 +1,60 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 181, libraries 187, settings 973, library 1051, players 1084, window 1494, own songs 1516, first page 1554 ms; classes read ahead: yes; the last to the first page: 1554 ms
+frames, one stays 15.6 ms on the screen:
+  page: 32 in 6 goes, middle 46.0, 95 % 179.0, longest 192.1 ms, 30 over 31.3 (thread held 0, made 6, drawn 24)
+  scroll: 173 in 6 goes, middle 34.5, 95 % 57.5, longest 108.9 ms, 136 over 31.3 (thread held 0, made 0, drawn 136)
+  still for 45 s: 186 frames; while a song played, 0 s: 1
+  the longest: 192.1 page (held 1.5, made 150.5, drawn 40.1), 178.8 page (held 3.1, made 20.5, drawn 155.1), 165.6 page (held 2.2, made 137.6, drawn 25.8), 118.2 page (held 0.6, made 1.8, drawn 115.8), 113.6 page (held 1.2, made 58.9, drawn 53.5)
+the window's thread was held over 50 ms while it started: 3 times, 1066 ms, longest 545 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms Link.<init>
+  30 ms MainKt.siren < Raster.getWidth
+  30 ms WComponentPeer.updateCursorImmediately < WGlobalCursorManager.findHeavyweightUnderCursor
+  30 ms Direct3DRenderer.drawFrame < Direct3DRenderer.initSwapChain
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms SirenWindowKt.SirenWindow < AccessController.doPrivileged
+  30 ms SideMenuKt.SideMenu < Class.isInterface
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_missfile_drop_before_301
+  30 ms WindowSync.hear < ConcurrentHashMap.putVal
+the window's thread was held over 50 ms since then: 10 times, 1186 ms, longest 327 ms
+  60 ms ShellKt.gone < ParagraphKt._nLayout
+  60 ms ShellKt.gone < AccessController.getStackAccessControlContext
+  30 ms ShellKt.gone < SnapshotKt.takeNewSnapshot
+  30 ms LayoutNodeSubcompositionsState.createNodeAt < CompositionLocalMap.getEmpty
+  30 ms RecapStore.io < AccessController.getStackAccessControlContext
+  30 ms Quality.getLossless < ArraysKt___ArraysKt.toSet
+  30 ms TableViewKt.TableNames$name < Intrinsics.areEqual
+  30 ms RecomposeScopeImpl.recordRead < MutableObjectIntMap.initializeStorage
+  30 ms ShellKt.gone < SnapshotStateObserver.clearObsoleteStateReads
+  30 ms LocalSong.getArtistKey
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

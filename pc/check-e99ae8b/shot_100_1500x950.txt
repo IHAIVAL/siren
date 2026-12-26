@@ -1,0 +1,60 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 173, libraries 181, settings 1000, library 1059, players 1096, window 1513, own songs 1566, first page 1622 ms; classes read ahead: yes; the last to the first page: 1622 ms
+frames, one stays 15.6 ms on the screen:
+  page: 49 in 8 goes, middle 44.0, 95 % 131.5, longest 175.5 ms, 41 over 31.3 (thread held 1, made 9, drawn 31)
+  scroll: 203 in 6 goes, middle 32.0, 95 % 47.5, longest 72.9 ms, 135 over 31.3 (thread held 1, made 0, drawn 134)
+  still for 55 s: 317 frames; while a song played, 0 s: 1
+  the longest: 175.5 page (held 0.0, made 0.0, drawn 175.5), 143.1 page (held 2.5, made 118.5, drawn 22.1), 131.2 page (held 1.1, made 67.0, drawn 63.1), 128.9 page (held 0.0, made 0.0, drawn 128.9), 125.4 page (held 49.3, made 26.9, drawn 49.2)
+the window's thread was held over 50 ms while it started: 3 times, 1078 ms, longest 540 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms FieldsKt.Field < BasicTextFieldKt.BasicTextField
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms FlushCoroutineDispatcher.flush < DragAndDropHoverInteractionKt.invokeSuspend
+  30 ms ShellKt.gone < AlignmentLines.onAlignmentsChanged
+  30 ms PageHostKt.PageHost < SaveableStateHolderImpl.SaveableStateProvider
+  30 ms ShellKt.Root
+  30 ms WheelKt.wheel < Class.isAssignableFrom
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms SirenWindowKt.SirenWindow < StrongReferenceKey.hashCode
+the window's thread was held over 50 ms since then: 19 times, 1614 ms, longest 159 ms
+  30 ms TrackArtStore.request < ThreadPoolExecutor.<init>
+  30 ms ParagraphKt__Paragraph_nonAndroidKt.Paragraph < SkikoParagraph.<init>
+  30 ms WholePlayerKt.WholePlayer
+  30 ms MeasurePassDelegate.placeOuterCoordinatorBlock < Placeable.handleMotionFrameOfReferencePlacement
+  30 ms ClassLoader.findNative < NativeLibrary.findEntry0
+  30 ms LazyListItemProviderImpl.Item < ComposableLambdaImpl.trackRead
+  30 ms ShellKt.gone < ParagraphBuilderKt._nMake
+  30 ms ShellKt.gone < ColumnMeasurePolicy.crossAxisSize
+  30 ms PlayingBarsKt.PlayingBars < ClassLoader.defineClass0
+  30 ms LiveMark.draw < RenderNodeKt.RenderNode_nBeginRecording
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
