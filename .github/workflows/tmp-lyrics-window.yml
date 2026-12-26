@@ -42,14 +42,13 @@ jobs:
           & "C:\Program Files\Git\usr\bin\openssl.exe" pkcs12 -in "$env:RUNNER_TEMP\p.pfx" -passin "pass:$word" -nodes -nocerts -out "$env:RUNNER_TEMP\k.pem"
           & "C:\Program Files\Git\usr\bin\openssl.exe" pkcs12 -in "$env:RUNNER_TEMP\p.pfx" -passin "pass:$word" -nodes -nokeys -out "$env:RUNNER_TEMP\c.pem"
           Start-Process python -ArgumentList ".github/probe/serve.py", "$env:RUNNER_TEMP\c.pem", "$env:RUNNER_TEMP\k.pem" -RedirectStandardOutput "$o\asked.txt" -RedirectStandardError "$o\server_err.txt" -NoNewWindow
-          Start-Sleep 2
+          Start-Process "$env:JAVA_HOME_21_X64\bin\java.exe" -ArgumentList ".github/probe/Serve.java", "$env:RUNNER_TEMP\p.pfx", $word, ".github/probe/song.html" -RedirectStandardOutput "$o\java_asked.txt" -RedirectStandardError "$o\java_err.txt" -NoNewWindow
+          Start-Sleep 6
           $base = "--disable-features=msWebOOUI,msPdfOOUI,HardwareMediaKeyHandling"
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           foreach ($t in @(
-            @{ n = 'as_is'; u = '/song'; }, @{ n = 'nohost'; u = '/song-nohost'; },
-            @{ n = 'nosmart'; u = '/song-nohost-nosmart'; e = "--disable-features=msWebOOUI,msPdfOOUI,HardwareMediaKeyHandling,msSmartScreenProtection" },
-            @{ n = 'nofiles'; u = '/song-nohost-nofiles'; f = '1' })) {
-            $env:PROBE_URL = "https://localhost:8443" + $t.u
+            @{ n = 'java1'; u = 'https://localhost:8444/song'; }, @{ n = 'java2'; u = 'https://localhost:8444/song'; }, @{ n = 'python'; u = 'https://localhost:8443/song'; })) {
+            $env:PROBE_URL = $t.u
             $env:PROBE_DIR = "$env:RUNNER_TEMP\web-" + $t.n
             if ($t.e) { $env:PROBE_ENGINE = $t.e } else { Remove-Item Env:PROBE_ENGINE -ErrorAction SilentlyContinue }
             if ($t.f) { $env:PROBE_FILES = '1' } else { Remove-Item Env:PROBE_FILES -ErrorAction SilentlyContinue }

@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset="utf-8"><title>song</title><style>body{margin:0;font:20px sans-serif} a,input{display:block;width:100%;height:100px;font-size:20px;background:#cde}</style>
+                <a href="/second" target="_blank">a new window</a><input type="file"><div id="words"></div><div id="to-app"></div><script>
+                document.cookie = 'siren-check-mark=1; Secure; Max-Age=86400'; localStorage.setItem('siren-check-mark', 'siren-check-mark');
+                let bridge = [];
+                if (window.ipc) bridge.push('ipc');
+                // (says nothing of whether it was heard; the engine lets none through, web.rs `sealed`)
+                try { chrome.webview.postMessage('siren-check-mark'); } catch (e) {}
+                try { if (chrome.webview.hostObjects.sync.x) bridge.push('objects'); } catch (e) {}
+                document.getElementById('to-app').textContent = bridge.join(' ') || 'none';
+                setTimeout(() => { document.getElementById('words').innerHTML = ['첫 줄', '둘째 줄'].map((t, i) => '<p>' + t + ' ' + (i + 1) + '</p>').join(''); fetch('/ready'); }, 400);
+                </script>
