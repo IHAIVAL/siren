@@ -53,6 +53,7 @@ import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.under
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
+import com.oneuibook.siren.next.desktop.turnsVolume
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Quality
@@ -91,14 +92,14 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
     val rail = look.text.copy(alpha = if (LocalGround.current?.covered == true) 0.24f else 0.14f)
     // (what a double click's first press shut or opened is as it was, under the whole window)
     var was by remember { mutableStateOf<PanelTab?>(null) }
-    Box(Modifier.fillMaxWidth().height(Sizes.BAR.dp).testTag(TAG_BAR)) {
+    Box(Modifier.fillMaxWidth().height(Sizes.BAR.dp).testTag(TAG_BAR).turnsVolume(p.app, p.app.wheels)) {
         Row(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).width(((w - mid) / 2f - 28f).dp), verticalAlignment = Alignment.CenterVertically) {
             Art(t?.artUrl, Modifier.size(52.dp).then(if (t == null) Modifier else Modifier.hit({ was = p.shell.panel; p.shell.open(PanelTab.NOW) }, mark = Mark.BUTTON, twice = { p.shell.open(was); p.shell.whole(true) }).named(stringResource(R.string.pc_now))),
                 RoundedCornerShape(8.dp), px = 320, rim = true)
             if (t == null) Words(stringResource(R.string.pc_nothing), ink(13f, soft), Modifier.padding(start = 12.dp))
             else {
                 Column(Modifier.padding(start = 12.dp).weight(1f, fill = false)) {
-                    Words(t.title, ink(Sizes.BODY, look.text, STRONG))
+                    Words(t.title, ink(Sizes.BODY, look.text, STRONG), Modifier.hit(p::album, mark = Mark.BUTTON))
                     Words(t.artist, ink(Sizes.SMALL, soft), Modifier.hit(p::artist, mark = Mark.BUTTON))
                 }
                 Heart(p, s, look.text, look.accent, Modifier.padding(start = 8.dp))
@@ -137,9 +138,9 @@ internal fun VideoChip(p: Player, s: PlayerState, modifier: Modifier = Modifier)
 internal fun RowScope.Controls(p: Player, s: PlayerState, ink: Color, soft: Color, on: Color, ground: Color, glyph: Color, play: Int, skip: Int, box: Int = Sizes.CONTROL) {
     val playing = s.playback.playing
     GlyphButton(Glyph.SHUFFLE, stringResource(R.string.shuffle), ink = if (s.shuffle) on else soft, size = 18, box = box, onClick = p::shuffle)
-    GlyphButton(Glyph.PREV, stringResource(R.string.pc_previous), ink = ink, size = skip, box = box, onClick = p::previous)
+    GlyphButton(Glyph.PREV, stringResource(R.string.pc_previous), ink = ink, size = skip, box = box, song = p::songBefore, onClick = p::previous)
     GlyphButton(if (playing) Glyph.PAUSE else Glyph.PLAY, stringResource(if (playing) R.string.pc_pause else R.string.play), Modifier.testTag("pc_play"), ink = glyph, size = play / 2, box = play, ground = ground, onClick = p::toggle)
-    GlyphButton(Glyph.NEXT, stringResource(R.string.pc_next), ink = ink, size = skip, box = box, onClick = p::next)
+    GlyphButton(Glyph.NEXT, stringResource(R.string.pc_next), ink = ink, size = skip, box = box, song = p::nextSong, onClick = p::next)
     GlyphButton(if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, stringResource(R.string.pc_repeat), ink = if (s.repeat != RepeatMode.OFF) on else soft, size = 18, box = box, onClick = p::repeat)
 }
 
@@ -150,7 +151,7 @@ internal fun SeekRow(p: Player, s: PlayerState, time: PlayTime, ink: Color, rail
     Now(time, soft)
     Slider({ time.part }, stringResource(R.string.pc_seek), Modifier.weight(1f).padding(horizontal = 8.dp), ink, rail, enabled = s.track != null, over = { to, y, held ->
         beat.wave(held).let { if (it > 0f) seekWave(to, y, wave.dp.toPx(), it, beat.ms, ink) }
-    }) { k ->
+    }, tip = if (time.length > 0) { k -> clock((k * time.length).toLong()) } else null) { k ->
         val to = (k * time.length).toLong()
         time.ms = to
         p.seek(to)

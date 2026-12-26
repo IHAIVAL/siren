@@ -31,15 +31,16 @@ import com.oneuibook.siren.next.ui.GlyphIcon
 /**
  * A song's small row, 40 high: its cover, title over artist, and what [end] puts there. Two clicks play it, or one on the ▶ that comes
  * over its cover with the mouse; a finger plays it at once. [now]: the one that plays. [faint]: it will not play.
+ * [middle]: at the mouse's middle button.
  */
 @Composable
-internal fun SmallRow(title: String, line: String, image: String?, modifier: Modifier = Modifier, now: Boolean = false, faint: Float = 1f, menu: (() -> Unit)? = null, play: (() -> Unit)? = null,
+internal fun SmallRow(title: String, line: String, image: String?, modifier: Modifier = Modifier, now: Boolean = false, faint: Float = 1f, menu: (() -> Unit)? = null, middle: (() -> Unit)? = null, play: (() -> Unit)? = null,
                       end: @Composable RowScope.(over: Boolean) -> Unit = {}) {
     val look = LocalLook.current
     val desk = LocalDesk.current
     val mouse = remember { MouseOver() }
     val over = isOver(mouse)
-    Row(modifier.fillMaxWidth().height(Sizes.ROW.dp).then(if (play == null) Modifier else Modifier.overWith(mouse).hit({ if (desk?.mouse != true) play() }, mark = Mark.TABLE, menu = menu, twice = { if (desk?.mouse == true) play() }))
+    Row(modifier.fillMaxWidth().height(Sizes.ROW.dp).then(if (play == null) Modifier else Modifier.overWith(mouse).hit({ if (desk?.mouse != true) play() }, mark = Mark.TABLE, menu = menu, middle = middle, twice = { if (desk?.mouse == true) play() }))
         .padding(horizontal = 4.dp).alpha(faint), verticalAlignment = Alignment.CenterVertically) {
         val shape = RoundedCornerShape(5.dp)
         Box(Modifier.size(Sizes.ROW_COVER.dp), contentAlignment = Alignment.Center) {

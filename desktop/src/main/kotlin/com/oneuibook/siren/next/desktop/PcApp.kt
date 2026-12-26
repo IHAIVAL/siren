@@ -140,6 +140,9 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     val trail by lazy { PcTrail(browse) }
     val desk = PcDesk()
     val shortcuts by lazy { PcKeys(this) }
+    /** How large everything in the window is. */
+    val zoom = Zoom(settings) { say(getString(R.string.pc_zoom_now, it)) }
+    val wheels = Wheels()
     /** What the window is painted with, for its title bar ([Main]); null: not known yet. */
     var painted by mutableStateOf<Look?>(null)
     /** Windows' accent colour, 0xRRGGBB; null: none is known. */

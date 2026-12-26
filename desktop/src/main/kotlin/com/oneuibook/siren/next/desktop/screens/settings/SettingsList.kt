@@ -52,11 +52,11 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
         Part.LOOK to listOf(Settings(null,
             Setting.Choice(R.string.set_theme, AppPrefs.THEMES.zip(listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark)), now = { m.app.theme.value }) { m.app.setTheme(it) },
             Setting.Own(R.string.set_accent, R.string.accent_note, R.string.accent_custom, R.string.accent_dynamic) { Accents(app) },
-            *groundRows(app))) + textRows(app) + playerRows(app) + CoverRows(app) + VideoRows(app),
+            *groundRows(app), zoomRow(app))) + textRows(app) + playerRows(app) + CoverRows(app) + VideoRows(app),
         Part.HOME to listOf(Settings(null, Setting.Own(R.string.set_home_sections, R.string.home_order, R.string.home_order_reset) { HomeRows(app) }), homeLookRows(app)),
         Part.WINDOW to listOf(Settings(null,
             Setting.Switch(PcTray.KEEP, false, R.string.pc_close_to_tray, R.string.pc_close_to_tray_note),
-            Setting.Switch(Touch.AS_FINGER, false, R.string.pc_mouse_finger, R.string.pc_mouse_finger_note))),
+            Setting.Switch(Touch.AS_FINGER, false, R.string.pc_mouse_finger, R.string.pc_mouse_finger_note), keysRow(app))),
         Part.STORAGE to aheadRows(app) + storageRows(app) + backupRows(app),
         Part.ABOUT to listOf(
             Settings(null, Setting.Own(R.string.version, R.string.pc_report, R.string.pc_report_note) { ThisSiren(app) }, *newsRows(app), tourRow(app)),

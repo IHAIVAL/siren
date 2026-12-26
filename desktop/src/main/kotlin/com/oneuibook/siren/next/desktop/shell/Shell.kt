@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -68,6 +69,7 @@ import com.oneuibook.siren.next.browse.Win
 import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.SongNote
+import com.oneuibook.siren.next.desktop.Zoomed
 import com.oneuibook.siren.next.desktop.design.LocalBeat
 import com.oneuibook.siren.next.desktop.design.rememberBeat
 import com.oneuibook.siren.next.desktop.design.GroundBack
@@ -81,6 +83,7 @@ import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.design.overCover
 import com.oneuibook.siren.next.desktop.design.pane
 import com.oneuibook.siren.next.desktop.design.rememberFilm
+import com.oneuibook.siren.next.desktop.design.twice
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
 import com.oneuibook.siren.next.desktop.screens.settings.AheadDialog
@@ -89,6 +92,7 @@ import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
 import com.oneuibook.siren.next.desktop.screens.settings.ServerDialog
 import com.oneuibook.siren.next.desktop.screens.tour.AppTourDialog
 import com.oneuibook.siren.next.desktop.share.ShareWindow
+import com.oneuibook.siren.next.desktop.wheels
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.settings.Ground
@@ -113,7 +117,7 @@ internal const val TAG_EDGE = "pc_panel_edge"
  */
 @Composable
 fun PcShell(app: PcApp, full: Boolean = false, menus: MenuHost = remember { MenuHost() }, top: @Composable BoxScope.() -> Unit = {}) =
-    CompositionLocalProvider(LocalContext provides app, LocalDesk provides app.desk, LocalMenus provides menus) { key(app.language.now, app.shell.anew) { app.desk.Fields { Lettered { Root(app, full, menus, top) } } } }
+    CompositionLocalProvider(LocalContext provides app, LocalDesk provides app.desk, LocalMenus provides menus) { key(app.language.now, app.shell.anew) { app.desk.Fields { Zoomed(app.zoom.now) { Lettered { Root(app, full, menus, top) } } } } }
 
 @Composable
 private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable BoxScope.() -> Unit) {
@@ -121,7 +125,8 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     val shell = app.shell
     val s by app.store.state.collectAsState()
     val pm = remember { PlayerMenus(app, menus, shell) }
-    val p = remember { Player(app, shell, pm) }
+    val scope = rememberCoroutineScope()
+    val p = remember { Player(app, shell, pm, scope) }
     val actions = remember { PcActions(app, { pm.sleepMenu() }) { shell.whole(true) } }
     menus.others = { app.coverEdit != null }
     // (the app ended while it read the user's font file: it is dropped, and that is said once)
@@ -142,7 +147,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     SideEffect { app.painted = look }
     val mode = LocalInputModeManager.current
     SideEffect {
-        app.shortcuts.lyrics = { shell.lyrics() }
+        app.shortcuts.player = p
         app.shortcuts.over = { menus.open }
         app.shortcuts.playPreview = { m.preview?.play(actions) }
         app.shortcuts.tabbing = { mode.inputMode == InputMode.Keyboard }
@@ -150,7 +155,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     Follow(app, shell)
 
     CompositionLocalProvider(LocalBeat provides rememberBeat(app, s.playback.playing), LocalLook provides look, LocalBrowseActions provides actions) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(look.bg).menuTouches(menus).dropped(app)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(look.bg).menuTouches(menus).dropped(app).wheels(app, app.wheels)) {
             val w = maxWidth.value
             val h = maxHeight.value
             val win = WindowSpec(w, h, displayLong = maxOf(w, h), displayShort = minOf(w, h), density = 1f, statusBar = false)
@@ -180,7 +185,8 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                         CompositionLocalProvider(LocalLook provides onPane) { TopRow(p, side, w, full) { if (wide) shell.fold(!shell.folded) else shell.drawer = !shell.drawer } }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             val beside = w >= ShellState.BESIDE
-                            val panel = if (shell.panel != null) shell.panelW else null
+                            val most = ShellState.panelMost(w, side)
+                            val panel = if (shell.panel != null) minOf(shell.panelW, most) else null
                             Row(Modifier.fillMaxSize()) {
                                 Box(Modifier.width(side.dp).fillMaxHeight().padding(start = Sizes.GAP.dp, end = ShellState.beside(side).dp).pane(RoundedCornerShape(Sizes.SHEET.dp), firm = true)) {
                                     CompositionLocalProvider(LocalLook provides onPane) { SideMenu(app, side == Sizes.SIDE, Modifier.fillMaxWidth().padding(top = 6.dp)) }
@@ -190,7 +196,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                             }
                             // (a play of its own over the page where there is no room beside it)
                             if (panel != null && !beside) Box(Modifier.fillMaxSize().tap(Mark.NONE) { shell.open(null) })
-                            Side(p, s, art, film, beside)
+                            Side(p, s, art, film, beside, most)
                         }
                         Box(Modifier.fillMaxWidth().padding(Sizes.GAP.dp).pane(RoundedCornerShape(Sizes.SHEET.dp), firm = true)) {
                             CompositionLocalProvider(LocalLook provides onPane) { PlayBar(p, s, time, w) }
@@ -231,20 +237,24 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
 /** Kept as it is, but neither seen, read out nor reached by the keyboard. */
 private fun Modifier.gone(on: Boolean) = then(if (on) Modifier.clearAndSetSemantics {} else Modifier).layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { if (!on) p.place(0, 0) } }
 
-/** The panel of what plays: beside the page, whose room is there at once, or over its right end. The gap before it is drawn wider and narrower. */
+/**
+ * The panel of what plays: beside the page, whose room is there at once, or over its right end. The gap before it is drawn wider and
+ * narrower, up to [most] dp in this window, and pressed twice it is as wide as at first.
+ */
 @Composable
-private fun BoxScope.Side(p: Player, s: com.oneuibook.siren.next.state.PlayerState, art: com.oneuibook.siren.next.art.Art?, film: Film?, beside: Boolean) {
+private fun BoxScope.Side(p: Player, s: com.oneuibook.siren.next.state.PlayerState, art: com.oneuibook.siren.next.art.Art?, film: Film?, beside: Boolean, most: Float) {
     val shell = p.shell
     val tab = shell.panel
     val last = remember { arrayOf(tab ?: PanelTab.NOW) }
+    val room by rememberUpdatedState(most)
     if (tab != null) last[0] = tab
     AnimatedVisibility(tab != null, Modifier.align(Alignment.CenterEnd), fadeIn(tween(Times.PANEL)) + slideInHorizontally(tween(Times.PANEL)) { it / 8 }, fadeOut(tween(Times.PAGE)) + slideOutHorizontally(tween(Times.PAGE)) { it / 8 }) {
         Row(Modifier.fillMaxHeight().padding(end = Sizes.GAP.dp)) {
-            Box(Modifier.width(Sizes.GAP.dp).fillMaxHeight().testTag(TAG_EDGE).pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR))).pointerInput(shell) {
+            Box(Modifier.width(Sizes.GAP.dp).fillMaxHeight().testTag(TAG_EDGE).pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR))).twice { shell.widen(Sizes.PANEL_MIN.toFloat(), true) }.pointerInput(shell) {
                 var at = 0f
-                detectHorizontalDragGestures({ at = shell.panelW }, { shell.widen(at, true) }, { shell.widen(at, true) }) { c, by -> c.consume(); at -= by / density; shell.widen(at, false) }
+                detectHorizontalDragGestures({ at = minOf(shell.panelW, room) }, { shell.widen(minOf(at, room), true) }, { shell.widen(minOf(at, room), true) }) { c, by -> c.consume(); at -= by / density; shell.widen(minOf(at, room), false) }
             })
-            RightPanel(p, s, last[0], art, film, Modifier.width(shell.panelW.dp).fillMaxHeight().then(if (beside) Modifier else Modifier.shadow(24.dp, RoundedCornerShape(Sizes.SHEET.dp))))
+            RightPanel(p, s, last[0], art, film, Modifier.width(minOf(shell.panelW, most).dp).fillMaxHeight().then(if (beside) Modifier else Modifier.shadow(24.dp, RoundedCornerShape(Sizes.SHEET.dp))))
         }
     }
 }

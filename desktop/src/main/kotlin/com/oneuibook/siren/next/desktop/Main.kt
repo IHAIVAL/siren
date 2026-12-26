@@ -129,7 +129,7 @@ private fun siren(all: Array<String>) {
             state = state,
             visible = shown,
             title = "Siren",
-            smallest = Dimension(MIN_W, MIN_H),
+            smallest = smallest(Zoom.of(settings)),
             drawing = Meter.drawing,
             onClose = { if (made?.tray?.keeps == true) { remembered(); shown = false } else quit() },
             onPreviewKeyEvent = { made?.shortcuts?.first(it) ?: false },
@@ -142,7 +142,7 @@ private fun siren(all: Array<String>) {
             remember { Meter.drawing.on(window); Meter.drawing.onFirst = { Meter.start.mark(StartTimes.WINDOW) } }
             val app = made
             if (app == null) {
-                Opening.Frame(settings, frame, filled = state.placement == WindowPlacement.Maximized)
+                Zoomed(Zoom.of(settings)) { Opening.Frame(settings, frame, filled = state.placement == WindowPlacement.Maximized) }
                 LaunchedEffect(Unit) {
                     frame.ready(window)
                     // (the second is asked for when the first one has been drawn)
@@ -193,6 +193,8 @@ private fun siren(all: Array<String>) {
                 LaunchedEffect(look.dark) { frame.dark(window, look.dark); window.background = java.awt.Color(look.bg.toArgb()); app.frame = frame.said }
                 val shell = app.shell
                 val panel = shell.panelW.takeIf { shell.panel != null }
+                // (as much room inside at every size; a smaller window than that grows)
+                LaunchedEffect(app.zoom.now) { window.minimumSize = smallest(app.zoom.now) }
                 LaunchedEffect(look.dark, shell.folded, panel) { Opening.keep(settings, look.dark, shell.folded, panel) }
             }
             remember {
@@ -220,3 +222,6 @@ private fun siren(all: Array<String>) {
 
 private const val MIN_W = 720
 private const val MIN_H = 480
+
+/** The least the window can be made, with everything in it at [zoom]. */
+internal fun smallest(zoom: Int) = Dimension(Zoom.smallest(MIN_W, zoom), Zoom.smallest(MIN_H, zoom))

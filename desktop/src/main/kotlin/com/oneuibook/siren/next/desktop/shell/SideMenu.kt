@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop.shell
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,10 +20,17 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -61,9 +69,13 @@ import com.oneuibook.siren.next.desktop.screens.library.KeptItem
 import com.oneuibook.siren.next.desktop.screens.library.newPlaylist
 import com.oneuibook.siren.next.desktop.screens.library.rememberKept
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.settings.NEW
+import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.GlyphIcon
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 internal const val TAG_SIDE = "pc_side"
 /** One of the kept playlists in it. */
@@ -94,6 +106,8 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
     val mode = m.mode
     val kept = rememberKept(app, Keeps.PLAYLISTS, mode, list)
     val fixed = remember(app, mode) { listOf(ThisPc.KIND, "settings", "preview") + listOf(Keeps.LIKED, Keeps.ALBUMS, Keeps.ARTISTS).map { Keeps.route(app, it).kind } }
+    // (only the place it plays from: the rest of the player's state is another with every second)
+    val from by remember(app) { app.store.state.map { it.playsFrom() }.distinctUntilChanged() }.collectAsState(app.store.value.playsFrom())
     val at = m.at { x -> x in fixed || kept.rows.orEmpty().any { x == (it.shared?.let { id -> "shared:$id" } ?: it.item.uri) } }
     fun go(f: () -> Unit) { app.shell.leave(); gone(); f() }
     fun place(t: Tab) = go { if (m.tab != t || m.stack().isNotEmpty()) m.show(t, emptyList()) }
@@ -125,7 +139,7 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
                 val rows = kept.rows.orEmpty()
                 items(rows.size, key = { "$it:" + rows[it].item.uri }, contentType = { "playlist" }) { i ->
                     val it = rows[i]
-                    ListItem(app, it, names, at == (it.shared?.let { id -> "shared:$id" } ?: it.item.uri)) { go { m.show(Tab.LIBRARY, emptyList()); m.openItem(it.item, null) } }
+                    ListItem(app, it, names, at == (it.shared?.let { id -> "shared:$id" } ?: it.item.uri), it.plays(from)) { go { m.show(Tab.LIBRARY, emptyList()); m.openItem(it.item, null) } }
                 }
                 if (names && (kept.failed != null || kept.lost)) item(key = "again") { WordLink(stringResource(R.string.retry), Modifier.padding(top = 4.dp)) { kept.again() } }
                 if (names && kept.signIn != null) item(key = "signin") {
@@ -156,7 +170,7 @@ private fun Label(text: String, on: Boolean = false, open: (() -> Unit)? = null,
 }
 
 @Composable
-private fun SideItem(label: String, names: Boolean, on: Boolean, onClick: () -> Unit, menu: (() -> Unit)? = null, tag: String = "", lead: @Composable (Color) -> Unit) {
+private fun SideItem(label: String, names: Boolean, on: Boolean, onClick: () -> Unit, menu: (() -> Unit)? = null, tag: String = "", plays: Boolean = false, lead: @Composable (Color) -> Unit) {
     val look = LocalLook.current
     if (!names) {
         Box(Modifier.size(40.dp).testTag(tag).hit(onClick, label, menu = menu).named(label).semantics { selected = on }.background(if (on) look.under else Color.Transparent, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
@@ -168,13 +182,41 @@ private fun SideItem(label: String, names: Boolean, on: Boolean, onClick: () -> 
         if (on) Box(Modifier.align(Alignment.CenterStart).size(3.dp, 16.dp).background(look.accent, RoundedCornerShape(2.dp)))
         Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { lead(if (on) look.accent else look.text) }
-            Words(label, ink(Sizes.BODY, look.text, if (on) STRONG else PLAIN), Modifier.padding(start = 10.dp))
+            Words(label, ink(Sizes.BODY, if (plays) look.accent else look.text, if (on) STRONG else PLAIN), Modifier.weight(1f).padding(start = 10.dp))
+            if (plays) PlaysSign(Modifier.padding(start = 8.dp))
         }
     }
 }
 
 @Composable
-private fun ListItem(app: PcApp, it: KeptItem, names: Boolean, on: Boolean, onClick: () -> Unit) =
-    SideItem(it.item.title, names, on, onClick, { app.browse.menu.open(it.item) }, TAG_SIDE_LIST) { _ ->
-        Art(it.item.image, Modifier.size(if (names) 24.dp else 28.dp), RoundedCornerShape(if (names) 5.dp else 6.dp), px = 160)
+private fun ListItem(app: PcApp, it: KeptItem, names: Boolean, on: Boolean, plays: Boolean, onClick: () -> Unit) =
+    SideItem(it.item.title, names, on, onClick, { app.browse.menu.open(it.item) }, TAG_SIDE_LIST, plays) { _ ->
+        Art(it.item.image, Modifier.then(if (plays && !names) Modifier.playsRing(LocalLook.current.accent) else Modifier).size(if (names) 24.dp else 28.dp), RoundedCornerShape(if (names) 5.dp else 6.dp), px = 160)
     }
+
+/** The place the playing song is from; null: nothing plays, or it says none. */
+internal fun PlayerState.playsFrom(): String? = context.uri?.takeIf { track != null && it.isNotEmpty() }
+
+/** Whether what plays is from this list. */
+internal fun KeptItem.plays(from: String?): Boolean = from != null && (item.uri == from || shared != null && UnifiedPlaylists.URI_PREFIX + shared == from)
+
+internal const val TAG_PLAYS = "pc_side_plays"
+
+/** The sign of what plays, which does not move: a menu that stands asks for no frames. */
+@Composable
+internal fun PlaysSign(modifier: Modifier = Modifier) {
+    val ink = LocalLook.current.accent
+    Canvas(modifier.size(12.dp).testTag(TAG_PLAYS)) {
+        val w = 2.4.dp.toPx()
+        val gap = (size.width - 3 * w) / 2f
+        floatArrayOf(0.55f, 0.95f, 0.72f).forEachIndexed { i, k -> drawRoundRect(ink, Offset(i * (w + gap), size.height * (1f - k)), Size(w, size.height * k), CornerRadius(w / 2f)) }
+    }
+}
+
+/** The same round a cover that stands alone. */
+private fun Modifier.playsRing(ink: Color) = testTag(TAG_PLAYS).drawWithContent {
+    drawContent()
+    val w = 2.dp.toPx()
+    val r = 9.dp.toPx()
+    drawRoundRect(ink, Offset(-w * 1.5f, -w * 1.5f), Size(size.width + 3 * w, size.height + 3 * w), CornerRadius(r), style = Stroke(w))
+}

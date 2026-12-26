@@ -106,6 +106,11 @@ internal class ShellState(private val prefs: SharedPreferences) {
         fun side(window: Float, folded: Boolean): Int = if (window < ALL_THREE || folded) Sizes.SIDE_FOLDED else Sizes.SIDE
         /** The ground between the left menu, [side] wide with it, and the page. */
         fun beside(side: Int): Int = if (side == Sizes.SIDE) Sizes.GAP else Sizes.GAP / 2
+        /** The most the panel at the right has beside a left menu [side] wide: the page keeps [Sizes.PAGE_MIN], under which its songs are no table any more. Over the page it takes nothing from it. */
+        fun panelMost(window: Float, side: Int): Float =
+            if (window < BESIDE) PANEL_OVER else (window - side - 2 * Sizes.GAP - Sizes.PAGE_MIN).coerceIn(Sizes.PANEL_MIN.toFloat(), Sizes.PANEL_MAX.toFloat())
+        private const val PANEL_OVER = 400f
+
         /** What the page keeps of a window [window] dp wide. */
         fun page(window: Float, folded: Boolean, panel: Float?): Float =
             window - side(window, folded) - Sizes.GAP - if (panel != null && window >= BESIDE) panel + Sizes.GAP else 0f

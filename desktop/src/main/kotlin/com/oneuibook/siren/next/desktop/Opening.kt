@@ -42,7 +42,7 @@ internal object Opening {
         val kept = settings[KEPT]?.split(' ')
         val look = Look(kept?.getOrNull(0)?.let { it == "dark" } ?: isSystemInDarkTheme())
         val folded = kept?.getOrNull(1) == "folded"
-        val panel = kept?.getOrNull(2)?.toFloatOrNull()
+        val wide = kept?.getOrNull(2)?.toFloatOrNull()
         BoxWithConstraints(Modifier.fillMaxSize().background(look.bg)) {
             val w = maxWidth.value
             if (frame != null) WindowButtons(frame, look.text, filled, Modifier.align(Alignment.TopEnd))
@@ -51,6 +51,7 @@ internal object Opening {
             val side = ShellState.side(w, folded)
             val pane = WindowGround.plain(look.dark, Through.PANE)
             val left = side.toFloat()
+            val panel = wide?.coerceAtMost(ShellState.panelMost(w, side))
             sheet(Sizes.GAP.toFloat(), left - Sizes.GAP - ShellState.beside(side), pane)
             Box(Modifier.align(Alignment.BottomCenter).padding(Sizes.GAP.dp).fillMaxWidth().height(Sizes.BAR.dp).background(pane, SHEET).border(1.dp, look.cardRim, SHEET))
             val page = ShellState.page(w, folded, panel)

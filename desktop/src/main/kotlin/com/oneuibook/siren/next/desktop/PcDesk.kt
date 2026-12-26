@@ -15,10 +15,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
@@ -60,6 +62,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.AskButton
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Desk
@@ -73,9 +76,13 @@ import com.oneuibook.siren.next.desktop.design.DialogHead
 import com.oneuibook.siren.next.desktop.design.DialogLine
 import com.oneuibook.siren.next.desktop.design.DialogRow
 import com.oneuibook.siren.next.desktop.design.DialogText
+import com.oneuibook.siren.next.desktop.design.STRONG
+import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.WIDE_DIALOG
 import com.oneuibook.siren.next.desktop.design.NOTCH
 import com.oneuibook.siren.next.desktop.design.Over
+import com.oneuibook.siren.next.desktop.design.Words
+import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.wheel
 import com.oneuibook.siren.next.ui.Glyph
 import kotlin.math.roundToInt
@@ -139,7 +146,7 @@ class PcDesk : Desk() {
     @Composable override fun AskText(state: TextFieldState, label: String, hint: String, modifier: Modifier, done: () -> Unit) = DialogText(state, label, hint, modifier, done)
     @Composable override fun AskButtons(all: List<AskButton>, foot: Boolean) = DialogButtons(all, foot)
 
-    /** The words of the button the mouse rests on, under it (over it at the window's foot). */
+    /** The words of the button the mouse rests on, or the song it goes to, under it (over it at the window's foot, and where the tip is to be over it). */
     @Composable
     fun Tips() {
         val now = tip
@@ -147,20 +154,30 @@ class PcDesk : Desk() {
         var last by remember { mutableStateOf<Tip?>(null) }
         if (now != null) last = now
         val seen = remember { Animatable(0f) }
-        LaunchedEffect(now) { seen.animateTo(if (now != null) 1f else 0f, tween(if (now != null) 90 else 70)); if (now == null) last = null }
+        LaunchedEffect(now != null) { seen.animateTo(if (now != null) 1f else 0f, tween(if (now != null) 90 else 70)); if (now == null) last = null }
         val t = last ?: return
         val look = LocalLook.current
         val shape = RoundedCornerShape(9.dp)
-        BasicText(t.text, Modifier.layout { m, c ->
+        val box = Modifier.layout { m, c ->
             val p = m.measure(c.copy(minWidth = 0, minHeight = 0))
             val edge = 8.dp.roundToPx()
             layout(c.maxWidth, c.maxHeight) {
                 val x = (t.at.center.x - p.width / 2f).roundToInt().coerceIn(edge, maxOf(edge, c.maxWidth - p.width - edge))
                 val under = t.at.bottom.roundToInt() + 6.dp.roundToPx()
-                p.place(x, if (under + p.height + edge <= c.maxHeight) under else t.at.top.roundToInt() - 6.dp.roundToPx() - p.height)
+                p.place(x, if (!t.over && under + p.height + edge <= c.maxHeight) under else t.at.top.roundToInt() - 6.dp.roundToPx() - p.height)
             }
         }.graphicsLayer { alpha = seen.value }.testTag(TAG_TIP).shadow(6.dp, shape).background(if (look.dark) Color(0xFF2C2C2E) else Color.White, shape)
-            .border(0.8.dp, look.cardRim, shape).padding(horizontal = 10.dp, vertical = 6.dp), style = TextStyle(fontSize = 12.sp, color = look.text), maxLines = 1)
+            .border(0.8.dp, look.cardRim, shape)
+        val song = t.song
+        if (song == null) BasicText(t.text, box.padding(horizontal = 10.dp, vertical = 6.dp), style = TextStyle(fontSize = 12.sp, color = look.text), maxLines = 1)
+        else Row(box.padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Art(song.art, Modifier.size(36.dp), RoundedCornerShape(6.dp), px = 160)
+            Column(Modifier.padding(start = 10.dp).widthIn(max = 240.dp)) {
+                Words(song.word, ink(11f, look.text2, line = 1.25f))
+                Words(song.title, ink(13f, look.text, STRONG, line = 1.25f))
+                if (song.artist.isNotEmpty()) Words(song.artist, ink(Sizes.SMALL, look.text2, line = 1.25f))
+            }
+        }
     }
 
     /** What the mouse carries, beside the pointer. */

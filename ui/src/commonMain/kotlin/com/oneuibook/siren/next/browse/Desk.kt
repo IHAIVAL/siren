@@ -56,6 +56,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -95,8 +96,11 @@ abstract class Desk {
     var tip by mutableStateOf<Tip?>(null)
         internal set
 
-    /** [at]: the button, px in the window. */
-    class Tip(val text: String, val at: Rect)
+    /** [at]: the button, px in the window. [song]: shown in the words' stead, under them. [over]: they stand over it, wherever that is. */
+    class Tip(val text: String, val at: Rect, val song: TipSong? = null, val over: Boolean = false)
+
+    /** The song a button goes to: its cover, title and artist. */
+    class TipSong(val word: String, val title: String, val artist: String, val art: String?)
 
     /** What the mouse carries (songs of a table on their way to another place); the window draws it beside the pointer. */
     var carried by mutableStateOf<Carried?>(null)
@@ -107,6 +111,9 @@ abstract class Desk {
         /** The pointer, px in the window. */
         var at by mutableStateOf(Offset.Zero)
     }
+
+    /** The playing song's row is to come into view, as soon as the page that is open has it ([rememberTable]). */
+    var toNow by mutableStateOf(false)
 
     /** The lists that take the keys no button or text field took ([TrackTable]); the page opened last has them. */
     private val lists = ArrayList<(KeyEvent) -> Boolean>()
@@ -205,30 +212,32 @@ private val CHIP = object : Shape {
 
 /**
  * In front of a clickable: the mouse over it, the keyboard's focus at it, [tip] once the mouse has rested on it, and [menu]
- * at a press of the mouse's right button. Nothing of it without a [LocalDesk].
+ * at a press of the mouse's right button, [middle] at one of its middle button. [song]: asked as the words come, for a song to be shown
+ * in their stead. Nothing of it without a [LocalDesk].
  */
-internal fun Modifier.mark(mark: Mark?, tip: String? = null, menu: (() -> Unit)? = null): Modifier = this then MarkElement(mark, tip, menu)
+internal fun Modifier.mark(mark: Mark?, tip: String? = null, menu: (() -> Unit)? = null, middle: (() -> Unit)? = null, song: (() -> Desk.TipSong?)? = null): Modifier =
+    this then MarkElement(mark, tip, menu, middle, song)
 
 /** The words of a button that has none on it. */
 fun Modifier.tip(text: String): Modifier = mark(null, tip = text)
 
-private data class MarkElement(val mark: Mark?, val tip: String?, val menu: (() -> Unit)?) : ModifierNodeElement<MarkNode>() {
-    override fun create() = MarkNode(mark, tip, menu)
-    override fun update(node: MarkNode) = node.take(mark, tip, menu)
+private data class MarkElement(val mark: Mark?, val tip: String?, val menu: (() -> Unit)?, val middle: (() -> Unit)?, val song: (() -> Desk.TipSong?)?) : ModifierNodeElement<MarkNode>() {
+    override fun create() = MarkNode(mark, tip, menu, middle, song)
+    override fun update(node: MarkNode) = node.take(mark, tip, menu, middle, song)
     override fun InspectorInfo.inspectableProperties() { name = "mark" }
 }
 
 /** Empty on the phone: what works is made only where there is a desk. */
-private class MarkNode(var mark: Mark?, var tip: String?, var menu: (() -> Unit)?) : DelegatingNode(), CompositionLocalConsumerModifierNode {
+private class MarkNode(var mark: Mark?, var tip: String?, var menu: (() -> Unit)?, var middle: (() -> Unit)?, var song: (() -> Desk.TipSong?)?) : DelegatingNode(), CompositionLocalConsumerModifierNode {
     private var live: LiveMark? = null
 
     // (with a new [menu] or [tip] nothing is drawn or focused anew. And Compose, asked to look at the focus again, passes over
     // a node that is another's delegate: the ring of a row that is drawn anew as the keyboard gets there would go at once)
     override val shouldAutoInvalidate get() = false
 
-    fun take(mark: Mark?, tip: String?, menu: (() -> Unit)?) {
+    fun take(mark: Mark?, tip: String?, menu: (() -> Unit)?, middle: (() -> Unit)?, song: (() -> Desk.TipSong?)?) {
         val new = mark !== this.mark
-        this.mark = mark; this.tip = tip; this.menu = menu
+        this.mark = mark; this.tip = tip; this.menu = menu; this.middle = middle; this.song = song
         if (new) live?.invalidateDraw()
     }
 
@@ -260,6 +269,11 @@ private class LiveMark(private val desk: Desk, private val of: MarkNode) : Modif
                     currentValueOf(LocalMenus)?.lastDown = requireLayoutCoordinates().localToRoot(pointerEvent.changes.first().position)
                     menu()
                 }
+                val middle = of.middle
+                if (middle != null && pointerEvent.buttons.isTertiaryPressed && pointerEvent.changes.none { it.isConsumed }) {
+                    pointerEvent.changes.forEach { it.consume() }
+                    middle()
+                }
             }
         }
     }
@@ -274,7 +288,7 @@ private class LiveMark(private val desk: Desk, private val of: MarkNode) : Modif
         else if (of.tip != null) waits = coroutineScope.launch {
             delay(Desk.TIP_MS)
             val words = of.tip ?: return@launch
-            shown = Desk.Tip(words, requireLayoutCoordinates().boundsInRoot()).also { desk.tip = it }
+            shown = Desk.Tip(words, requireLayoutCoordinates().boundsInRoot(), of.song?.invoke()).also { desk.tip = it }
         }
     }
 

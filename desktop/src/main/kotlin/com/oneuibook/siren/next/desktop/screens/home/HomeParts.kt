@@ -137,7 +137,7 @@ internal fun HomeUse.Songs(title: String, l: List<BrowseItem>?, all: (() -> Unit
                     Column(Modifier.width(w.dp)) {
                         for (i in c * SONGS until minOf(l.size, (c + 1) * SONGS)) {
                             val x = l[i]
-                            SmallRow(x.title, x.subtitle, x.image, Modifier.testTag(TAG_HOME_SONG), now = at != null && isNow(x, at), menu = { m.menu.open(x) }, play = { play(i) }) { over ->
+                            SmallRow(x.title, x.subtitle, x.image, Modifier.testTag(TAG_HOME_SONG), now = at != null && isNow(x, at), menu = { m.menu.open(x) }, middle = { m.menu.enqueue(a, x, false) }, play = { play(i) }) { over ->
                                 if (over) IconButton(BIcon.MORE, stringResource(R.string.pc_more), ink = LocalLook.current.text, size = 15, box = 28) { m.menu.open(x) }
                                 else Length(x.durationMs)
                             }

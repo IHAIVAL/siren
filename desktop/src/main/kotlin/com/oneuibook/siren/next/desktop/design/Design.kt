@@ -32,7 +32,8 @@ internal object Sizes {
     const val BAR = 76
     const val FOOT = BAR + 2 * 8
     const val PANEL_MIN = 320
-    const val PANEL_MAX = 400
+    const val PANEL_MAX = 640
+    const val PAGE_MIN = 420
     /** A song's row and its cover; a menu's item. */
     const val ROW = 40
     const val ROW_COVER = 32

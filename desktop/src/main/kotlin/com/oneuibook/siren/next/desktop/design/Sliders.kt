@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,38 +16,48 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.browse.Desk
+import com.oneuibook.siren.next.browse.LocalDesk
 
 /**
  * A thin line that is drawn along: the song's time, the volume. [at]: 0–1, read as it is drawn, so only the line is drawn anew.
  * Pressed anywhere it goes there at once and follows; [moves] hears of the way there (null: only of its end), [done] of the end.
  * Its knob is there under the mouse. [turn]: how far a notch of the wheel moves it. [over]: what stands on the part
- * before the knob, under the line itself: up to where, at which height, and whether it is being drawn along.
+ * before the knob, under the line itself: up to where, at which height, and whether it is being drawn along. [tip]: what is said of a
+ * place on the line, over it for as long as the mouse is there or draws along.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Color, rail: Color, enabled: Boolean = true, turn: Float = 0f, over: (DrawScope.(to: Float, y: Float, held: Boolean) -> Unit)? = null, moves: ((Float) -> Unit)? = null, done: (Float) -> Unit) {
+internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Color, rail: Color, enabled: Boolean = true, turn: Float = 0f, over: (DrawScope.(to: Float, y: Float, held: Boolean) -> Unit)? = null, tip: ((Float) -> String)? = null, moves: ((Float) -> Unit)? = null, done: (Float) -> Unit) {
     val src = remember { MutableInteractionSource() }
     val near by src.collectIsHoveredAsState()
     var held by remember { mutableStateOf<Float?>(null) }
     val go by rememberUpdatedState(moves)
     val end by rememberUpdatedState(done)
     val now by rememberUpdatedState(at)
-    Spacer(modifier.height(18.dp).semantics {
+    Spacer(modifier.height(18.dp).then(if (tip != null && enabled) Modifier.tells(tip) else Modifier).semantics {
         contentDescription = name
         progressBarRangeInfo = ProgressBarRangeInfo(now().coerceIn(0f, 1f), 0f..1f)
         setProgress { end(it.coerceIn(0f, 1f)); true }
@@ -58,7 +69,7 @@ internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Colo
     }).pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown()
-            fun of(x: Float) = ((x - LINE.toPx() / 2) / (size.width - LINE.toPx())).coerceIn(0f, 1f)
+            fun of(x: Float) = part(x, size.width, LINE.toPx())
             down.consume()
             held = of(down.position.x).also { go?.invoke(it) }
             try {
@@ -85,3 +96,31 @@ internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Colo
 }
 
 private val LINE = 4.dp
+/** What is said of a place stands this far over the line, dp, beside the gap every tip keeps. */
+private val CLEAR = 7.dp
+
+/** Which part of a line [width] px long the pointer at [x] is at; its ends are round, [line] px thick. */
+private fun part(x: Float, width: Int, line: Float) = ((x - line / 2) / (width - line)).coerceIn(0f, 1f)
+
+/** Says [tip] of the place the mouse is at, at once and over it; a finger's place only while it draws along. */
+@OptIn(ExperimentalComposeUiApi::class)
+private fun Modifier.tells(tip: (Float) -> String): Modifier = composed {
+    val desk = LocalDesk.current ?: return@composed Modifier
+    val says by rememberUpdatedState(tip)
+    val shown = remember { arrayOfNulls<Desk.Tip>(1) }
+    val at = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    fun quiet() { if (shown[0] != null && desk.tip === shown[0]) desk.tip = null; shown[0] = null }
+    DisposableEffect(desk) { onDispose { quiet() } }
+    fun AwaitPointerEventScope.tell(e: PointerEvent) {
+        val c = e.changes.first()
+        val inside = c.position.x in 0f..size.width.toFloat() && c.position.y in 0f..size.height.toFloat()
+        if (!c.pressed && (c.type != PointerType.Mouse || !inside)) { quiet(); return }
+        val on = at[0]?.takeIf { it.isAttached } ?: return
+        val line = LINE.toPx()
+        val p = on.localToRoot(Offset(c.position.x.coerceIn(line / 2, size.width - line / 2), size.height / 2f))
+        val clear = CLEAR.toPx()
+        shown[0] = Desk.Tip(says(part(c.position.x, size.width, line)), Rect(p.x, p.y - clear, p.x, p.y + clear), over = true).also { desk.tip = it }
+    }
+    onGloballyPositioned { at[0] = it }.onPointerEvent(PointerEventType.Enter) { tell(it) }.onPointerEvent(PointerEventType.Move) { tell(it) }.onPointerEvent(PointerEventType.Press) { tell(it) }
+        .onPointerEvent(PointerEventType.Release) { tell(it) }.onPointerEvent(PointerEventType.Exit) { if (!it.changes.first().pressed) quiet() }
+}

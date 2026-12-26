@@ -423,7 +423,11 @@ class PcShellTest : PcWindowRig() {
         assertEquals(Sizes.SIDE, ShellState.side(1100f, false))
         assertEquals(Sizes.SIDE_FOLDED, ShellState.side(1099f, false))
         // (however wide the panel was drawn, the page's songs stand in their table)
-        for (w in listOf(1100f, ShellState.BESIDE)) assertTrue("$w", ShellState.page(w, false, Sizes.PANEL_MAX.toFloat()) >= TABLE_FROM)
+        for (w in listOf(1920f, 1186f, 1100f, ShellState.BESIDE)) for (folded in listOf(false, true)) {
+            val panel = minOf(Sizes.PANEL_MAX.toFloat(), ShellState.panelMost(w, ShellState.side(w, folded)))
+            assertTrue("$w $folded: $panel", panel >= Sizes.PANEL_MIN && ShellState.page(w, folded, panel) >= Sizes.PAGE_MIN && Sizes.PAGE_MIN >= TABLE_FROM)
+        }
+        assertEquals("a wide window's panel", 640f, ShellState.panelMost(1920f, Sizes.SIDE), 0f)
         // (under it the panel lies over the page, which keeps its width)
         assertEquals(ShellState.page(860f, false, null), ShellState.page(860f, false, 320f), 0f)
         assertEquals(320f + Sizes.GAP, ShellState.page(1280f, false, null) - ShellState.page(1280f, false, 320f), 0f)
