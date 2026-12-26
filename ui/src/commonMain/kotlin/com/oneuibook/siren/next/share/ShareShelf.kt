@@ -53,6 +53,7 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.ShareJob
+import com.oneuibook.siren.next.browse.ShareLine
 import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.look.androidCanvas
 import kotlinx.coroutines.Dispatchers
@@ -97,7 +98,7 @@ internal class ShareChoice(val job: ShareJob, last: String?, lastKind: String?) 
     fun toggle(i: Int) { if (i in lines) lines -= i else if (!full) lines += i }
 
     /** The picture's words: the chosen lines in the song's order. */
-    fun words() = ShareCard.Words(job.title, job.artist, lines.sorted().map { i -> job.lines[i].let { if (trans) it else it.copy(trans = null) } })
+    fun words() = ShareCard.Words(job.title, job.artist, ShareLine.together(lines.sorted().map { i -> job.lines[i].let { if (trans) it else it.copy(trans = null) } }))
 }
 
 // ---- the pictures ----
