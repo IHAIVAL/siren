@@ -295,7 +295,7 @@ object KeptPics {
  * "아티스트 폰트 한박자 느리지"): read on its own thread, never behind the photo, and drawn at once, no fade.
  */
 @Composable
-private fun KeptImage(f: File, modifier: Modifier, scale: ContentScale, align: Alignment, maxSide: Int, fast: Boolean = false) {
+internal fun KeptImage(f: File, modifier: Modifier, scale: ContentScale, align: Alignment, maxSide: Int, fast: Boolean = false) {
     val first = remember(f.path) { KeptPics.cached(f) }
     var img by remember(f.path) { mutableStateOf(first) }
     val a = remember(f.path) { Animatable(if (first != null || fast) 1f else 0f) }
@@ -456,7 +456,7 @@ private fun Color.toArgb(): Int = ((alpha * 255 + 0.5f).toInt() shl 24) or ((red
  * when the page goes.
  */
 @Composable
-private fun StatusIcons(light: Boolean?, full: Boolean) {
+internal fun StatusIcons(light: Boolean?, full: Boolean) {
     val want = if (full) light else null
     // (2.0.1: said through StatusInk, so the player over the bar and the app's theme are weighed in one place)
     DisposableEffect(want) {
