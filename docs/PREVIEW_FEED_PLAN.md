@@ -2,7 +2,8 @@
 
 사용자(12-26 12:39 KST): Laya(`github.com/towwz/Laya`) 링크. 그 안의 "미리듣기 넘겨보기"를 화면 그림부터 만들어 볼지 물었고 12:50 KST "ㅇㅇ".
 
-**조사와 그림만 한 문서입니다.** 앱 코드는 바꾸지 않았고 버전도 APK도 없습니다. 코드는 사용자가 2.1절의 하나를 고른 뒤 Opus 스레드가 씁니다.
+**조사와 그림만 한 문서입니다.** 앱 코드는 바꾸지 않았고 버전도 APK도 없습니다. 코드는 Opus 스레드가 씁니다.
+**결정(사용자 카드 12-26 14:23 KST): "Spotify 30초 클립 쓰기"**(2.1절의 1번). 그림에 대한 말은 아직 없습니다.
 기준 코드: 폰 `claude/project-thread-4ap90z` @ `faa4468e`, PC `claude/project-thread-h2ucww` @ `4fffb5f6`.
 
 Laya에서 가져온 것은 README의 설명 한 줄뿐입니다(들어 온 곡으로 고른 노래를 릴스처럼 넘기고, 곡마다 영상이나 Canvas와 30초를 들려주고, 다음 곡을 미리 받아 둠).
@@ -16,8 +17,8 @@ Laya는 GPL-3.0이고 BitChord의 포크라, 코드와 그림은 보지 않았�
 - 만들 수 있습니다. 추천은 이미 홈이 읽는 길(앱 안 웹 플레이어, YouTube Music)에서 오고 **Spotify 개발자 API 요청은 늘지 않습니다.**
 - 소리는 **플레이어를 거치지 않고** 코어 소리 엔진에 "미리듣기 목소리"를 하나 더 두어 냅니다. 그래서 대기열, Siren의 재생 기록, 스크로블,
   Spotify의 기록과 추천이 그대로입니다. 듣던 곡은 멈춘 채 하단바에 남고, 나가거나 ▶을 누르면 이어집니다.
-- Spotify의 30초 미리듣기 주소는 **공식 API에는 이제 없습니다.** Spotify의 공개 임베드 페이지에는 아직 있습니다(1.1절). 이것을 쓸지는
-  사용자가 정합니다(2.1절). 쓰지 않으면 같은 곡을 YouTube Music에서 찾아 30초를 들려줍니다.
+- Spotify의 30초 미리듣기 주소는 **공식 API에는 이제 없습니다.** Spotify의 공개 임베드 페이지에는 아직 있습니다(1.1절). 사용자가 이것을
+  쓰기로 정했습니다(2.1절). 클립이 없는 곡만 같은 곡을 YouTube Music에서 찾아 30초를 들려줍니다.
 - 새 라이브러리는 없습니다.
 
 ## 1. 확인한 것 (12-26)
@@ -73,7 +74,9 @@ Laya는 GPL-3.0이고 BitChord의 포크라, 코드와 그림은 보지 않았�
 
 ## 2. 제안
 
-### 2.1 사용자가 고를 것 하나: Spotify 곡의 소리
+### 2.1 사용자가 고른 것: Spotify 곡의 소리
+
+**1번으로 정해짐**(사용자 카드 12-26 14:23 KST "Spotify 30초 클립 쓰기"). 카드에 적은 것: "Spotify가 공개한 30초 클립을 로그인 없이 받아 바로 들려줘요. 공식 API 밖의 길이라 규칙에 예외 한 줄을 넣어요." 고르지 않은 것은 2번과 3번.
 
 1. **Spotify 30초 클립 쓰기(추천).** Spotify 곡은 (나), YouTube Music 곡은 (다), 내 기기 곡은 (라). 클립이 없는 Spotify 곡만 (다)로 넘어가고,
    그것도 안 되면 그 곡은 건너뜁니다. 5절의 줄을 `CLAUDE.md`에 넣습니다.
@@ -134,17 +137,17 @@ Laya는 GPL-3.0이고 BitChord의 포크라, 코드와 그림은 보지 않았�
 |---|---|---|
 | PF1 | 코어에 미리듣기 목소리: 주소나 파일, 시작 지점, 30초, 켜고 끌 때의 페이드. 플레이어의 두뇌와 기록이 보지 못함을 테스트로 고정 | `core/siren-audio`, `core/siren-ffi`, `next/…/local/SongOut.kt`, PC의 `SongOut.kt` |
 | PF2 | 넘겨볼 곡 목록: 1.2절의 곳에서 모으고, 들은 곡·좋아요한 곡·최근에 본 곡을 뺌. 요청 수를 테스트로 고정 | `browse/`(새 `PreviewPicks`), `UnifiedPicks.kt`, `RecapStore.kt` |
-| PF3 | (2.1에서 1번일 때만) 클립 주소: 숨은 웹 페이지로 임베드 페이지를 읽고, `p.scdn.co`만 가는 요청으로 받음. 자가 진단 한 줄 | `spotify/SpotifyOpen`, `core/siren-net`, `core/siren-sources` |
+| PF3 | 클립 주소: 숨은 웹 페이지로 임베드 페이지를 읽고, `p.scdn.co`만 가는 요청으로 받음. 자가 진단 한 줄 | `spotify/SpotifyOpen`, `core/siren-net`, `core/siren-sources` |
 | PF4 | 폰 화면: 한 열·두 열, 접힌 하단바, 홈 카드, 하단바의 곳, 문자열 셋 | `browse/`, `ui/Dock.kt`, `browse/NavTabs.kt` |
 | PF5 | PC 화면과 왼쪽 메뉴, 키 | `desktop/…/screens/`, `shell/SideMenu.kt`, `PcKeys.kt` |
 
 화면은 새 부품을 만들지 않고 있는 것을 씁니다: 커버와 미러는 `Stage`, Canvas는 `CanvasLayer`, 버튼은 `AlbumHead`의 것, 목록 줄은 `TrackRow`.
 
-## 5. `CLAUDE.md`에 넣을 줄 (2.1에서 1번일 때만, 초안)
+## 5. `CLAUDE.md`에 넣은 줄
 
-"하지 않는 것"의 "DRM 우회, 스트리밍 음원 추출·저장" 아래에:
+"하지 않는 것"의 "DRM 우회, 스트리밍 음원 추출·저장" 아래에 넣었습니다(이 브랜치). 코드는 이 줄 안에서만 씁니다:
 
-> 예외(사용자 카드 2026-12-26 "Spotify 30초 클립 쓰기", 계획 `docs/PREVIEW_FEED_PLAN.md`): 미리듣기 화면은 Spotify가 공개 임베드 페이지에 올려 둔
+> 예외(사용자 카드 2026-12-26 14:23 KST "Spotify 30초 클립 쓰기", 계획 `docs/PREVIEW_FEED_PLAN.md`): 미리듣기 화면은 Spotify가 공개 임베드 페이지(`open.spotify.com/embed/track/…`)에 올려 둔
 > 30초 미리듣기 MP3(`p.scdn.co/mp3-preview/…`)를 받아 들려줍니다. 재생만 하고 저장하지 않으며(메모리 버퍼뿐), 요청에 계정·토큰·쿠키를 넣지 않고,
 > 30초 클립 말고 다른 소리는 받지 않습니다. 이 클립으로 곡 전체를 대신하지 않습니다.
 
