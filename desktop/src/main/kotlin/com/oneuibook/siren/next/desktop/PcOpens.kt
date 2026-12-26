@@ -68,9 +68,13 @@ class PcOpens(dir: File, private val now: () -> Long = System::currentTimeMillis
             (listOf(PcPlace.java(app).path, "@" + File(app, ARGS).path) + more + WORD + "%1").joinToString(" ") { if (it.startsWith("--")) it else "\"$it\"" }
         private const val ARGS = "app/open.args"
 
+        /** Java finds that file only by a path its code page has every letter of; elsewhere Siren would stand in the list and not start. */
+        internal fun reads(app: File, letters: Charset): Boolean = letters.newEncoder().canEncode(app.path)
+
         /** Siren in [app] comes into "Open with" of each kind of music under [id], beside what is there: what opens a file by itself stays as it is. */
         fun offer(app: File, id: String, more: List<String> = emptyList()) {
             val letters = Charset.forName(System.getProperty("sun.jnu.encoding"))
+            if (!reads(app, letters)) return
             File(app, ARGS).writeBytes(bytes(wholePaths(File(app, "app/siren.args").readText(), app), letters))
             putOpener(Opener(id, "Siren", File(app, "app/siren.ico").path, command(app, more), PcPlace.ID, OFFERED.toList()))
         }

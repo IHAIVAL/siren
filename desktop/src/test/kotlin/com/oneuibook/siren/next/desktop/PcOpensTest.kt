@@ -70,8 +70,10 @@ class PcOpensTest {
 
     @Test fun `what Windows starts`() {
         val app = File(dir, "Programs/Siren/current")
-        assertEquals("\"${app.path}/runtime/bin/javaw.exe\" \"@${app.path}/app/open.args\" --open \"%1\"", PcOpens.command(app))
-        assertEquals("\"${app.path}/runtime/bin/javaw.exe\" \"@${app.path}/app/open.args\" --within \"/a b\" --open \"%1\"", PcOpens.command(app, listOf("--within", "/a b")))
+        val java = File(app, "runtime/bin/javaw.exe").path
+        val args = File(app, "app/open.args").path
+        assertEquals("\"$java\" \"@$args\" --open \"%1\"", PcOpens.command(app))
+        assertEquals("\"$java\" \"@$args\" --within \"/a b\" --open \"%1\"", PcOpens.command(app, listOf("--within", "/a b")))
         assertTrue("flac" in PcOpens.OFFERED && "mp3" in PcOpens.OFFERED && "mp4" !in PcOpens.OFFERED && "mp4" in PcOpens.KINDS)
         assertEquals("not started so", emptyList<String>(), startedWith(PcOpens.WORD))
     }
@@ -98,15 +100,25 @@ class PcOpensTest {
         assertEquals(listOf(0x95, 0x5c, 0x5c, 0x61), PcOpens.bytes("表a", Charset.forName("windows-31j")).map { it.toInt() and 0xff })
     }
 
+    @Test fun `Siren offers itself only where Java can start by that file`() {
+        assertTrue(PcOpens.reads(File("/앱 a"), Charset.forName("x-windows-949")))
+        assertFalse(PcOpens.reads(File("/앱 a"), Charset.forName("windows-1252")))
+    }
+
     /** Java itself reads it: the program is found by its whole path from any folder. */
     @Test fun `Java starts by that file from another folder`() {
-        val app = File(dir, "a b/current").apply { File(this, "app").mkdirs() }
+        // (a folder of letters every PC's code page has: the file is in that code page, and the one of a test machine may have no Korean)
+        val there = Files.createTempDirectory("siren open").toFile()
+        val app = File(there, "a b/current").apply { File(this, "app").mkdirs() }
         File(app, "app/siren.args").writeText("\"-Dx=app/y\"\n\"-cp\"\n\"app/none.jar\"")
         val args = File(app, "app/open.args").apply { writeBytes(PcOpens.bytes(PcOpens.wholePaths(File(app, "app/siren.args").readText(), app), Charset.forName(System.getProperty("sun.jnu.encoding")))) }
         val p = ProcessBuilder(File(System.getProperty("java.home"), "bin/java").path, "@" + args.path, "-XshowSettings:properties", "-version").directory(dir).redirectErrorStream(true).start()
         val said = p.inputStream.bufferedReader(Charset.forName(System.getProperty("sun.jnu.encoding"))).readText()
-        assertEquals(said, 0, p.waitFor())
-        assertTrue(said, "x = ${app.path}/app/y" in said && "java.class.path = ${app.path}/app/none.jar" in said)
+        val ended = p.waitFor()
+        there.deleteRecursively()
+        assertEquals(said, 0, ended)
+        val whole = File(app, "app").path.replace('\\', '/')
+        assertTrue(said, "x = $whole/y" in said && "java.class.path = $whole/none.jar" in said)
     }
 
     private fun <T> onWindow(f: suspend () -> T): T = runBlocking { withContext(Dispatchers.Main) { f() } }
