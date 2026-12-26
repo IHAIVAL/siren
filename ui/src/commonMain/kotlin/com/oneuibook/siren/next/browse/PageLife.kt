@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import com.oneuibook.siren.next.look.Moving
@@ -51,6 +52,8 @@ internal class PageLife(internal val flow: PageFlow, val me: Shown) {
     /** Something of it can be seen, as far as the pages go. */
     var inSight by mutableStateOf(sight())
         private set
+    /** The page laid out, as if it were not moved or grown on its way. */
+    var box: LayoutCoordinates? = null
     /** What the page reads, asks for and waits for. */
     val starts = PageStarts().also { it.look(covered, spread = false) }
     /** The player was over it when it was last looked at. */

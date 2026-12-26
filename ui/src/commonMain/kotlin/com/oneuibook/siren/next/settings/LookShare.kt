@@ -18,6 +18,8 @@ class LookShare(private val prefs: SharedPreferences, private val now: () -> Lon
     private val seen = HashMap<String, String?>()
 
     init {
+        // (an older setting's new name is no change of the user's)
+        Ground.fromOld(prefs)
         runCatching { JSONObject(prefs.getString(TIMES, null) ?: "{}") }.getOrNull()?.let { o -> for (k in o.keys()) if (k in LookKeys.ALL) times[k] = o.optLong(k) }
         for (k in LookKeys.ALL.keys) seen[k] = LookKeys.of(prefs, k)
     }

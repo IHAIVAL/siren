@@ -11,6 +11,7 @@ import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_BAR
 import com.oneuibook.siren.next.desktop.shell.TAG_CARD_PLAYER
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
+import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -70,7 +71,7 @@ class PcPlayerLookTest : PcWindowRig() {
     @Test fun `the wave is on the played part while the song plays, in the bar and on the card, and gone with its switch or a pause`() {
         runs(true)
         // (nothing else changes over the line then)
-        ui { Looks.set(app.prefs, Looks.RAINBOW, false); app.shell.setCovers(false) }
+        ui { Looks.set(app.prefs, Looks.RAINBOW, false); Ground.set(app.prefs, Ground.NONE) }
         for (whole in listOf(false, true)) {
             ui { app.shell.whole(whole) }
             val tag = if (whole) "card" else "bar"
@@ -107,7 +108,7 @@ class PcPlayerLookTest : PcWindowRig() {
 
     @Test fun `the quality's letters are coloured, and plain without the switch`() {
         play()
-        ui { app.shell.setCovers(false); app.browse.app.setTheme("light") }
+        ui { Ground.set(app.prefs, Ground.NONE); app.browse.app.setTheme("light") }
         until("no quality") { shot("player_wait", 0.1f); parts(TAG_BAR).any { "kHz" in it.first } }
         val tag = parts(TAG_BAR).first { "kHz" in it.first }.second
         val on = coloured(shot("player_rainbow", 0.6f), tag)

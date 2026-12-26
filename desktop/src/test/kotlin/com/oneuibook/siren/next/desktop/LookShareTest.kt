@@ -9,6 +9,7 @@ import com.oneuibook.siren.next.layout.StripShow
 import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.settings.AppPrefs
 import com.oneuibook.siren.next.settings.Fonts
+import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.LookKeys
 import com.oneuibook.siren.next.settings.LookShare
 import com.oneuibook.siren.next.settings.Looks
@@ -60,7 +61,7 @@ class LookShareTest {
         val each: List<() -> Unit> = AppPrefs.THEMES.map { { app.setTheme(it) } } + AppPrefs.KEYS.map { { app.setAccent(it) } } +
             StripShow.entries.map { { Looks.setStrip(a.prefs, it) } } + CoverLook.entries.map { { Looks.setCoverLook(a.prefs, it) } } + CanvasStore.Mode.entries.map { { Looks.setCanvas(a.prefs, it) } } +
             ArtChange.AUTO.map { { Looks.setArtChange(a.prefs, false, it) } } + ArtChange.BUTTON.map { { Looks.setArtChange(a.prefs, true, it) } } +
-            { Looks.setArtChangePool(a.prefs, ArtChange.Style.ZOOM, false) } +
+            Ground.entries.map { { Ground.set(a.prefs, it) } } + { Ground.setStrength(a.prefs, 40) } + { Looks.setArtChangePool(a.prefs, ArtChange.Style.ZOOM, false) } +
             Fonts.Weight.entries.map { { Fonts.setWeight(a.prefs, it) } } + Fonts.Caption.entries.map { { Fonts.setCaption(a.prefs, it) } }
         for (set in each) { set(); give(a, b) }
         assertEquals("all of them are set by now", LookKeys.ALL.keys, a.looks.keys().toSet())
@@ -72,7 +73,7 @@ class LookShareTest {
 
     @Test fun `what is no such setting, or nothing it can be, is not taken`() {
         val d = Device().also { it.looks.setOn(true) }
-        for ((k, v) in listOf("client_id" to "abc", "link_on" to "true", "nav_tabs" to "home", LookShare.PREF to "false", Looks.WAVE to "maybe", AppPrefs.ACCENT_RGB to "red", AppPrefs.THEME to "enc:AbC="))
+        for ((k, v) in listOf("client_id" to "abc", "link_on" to "true", "nav_tabs" to "home", Ground.OLD to "false", Ground.STRENGTH to "much", LookShare.PREF to "false", Looks.WAVE to "maybe", AppPrefs.ACCENT_RGB to "red", AppPrefs.THEME to "enc:AbC="))
             assertFalse("$k = $v", d.looks.put(k, v, d.now))
         assertTrue(d.came.isEmpty() && d.looks.keys().isEmpty() && d.prefs.all.keys == setOf(LookShare.PREF, LookShare.TIMES))
     }

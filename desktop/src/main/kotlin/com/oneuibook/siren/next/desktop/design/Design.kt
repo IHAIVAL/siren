@@ -57,8 +57,6 @@ internal object Times {
     const val PAGE = 110
     const val PANEL = 160
     const val HOVER = 80
-    /** One song's cover behind the window into the next one's. */
-    const val GROUND = 450
 }
 
 /** The two weights every one of Windows' fonts has: Malgun Gothic and Yu Gothic UI have nothing between them that Segoe has too. */

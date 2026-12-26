@@ -687,7 +687,7 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
                             // (2.5.1 A-2, design C: on home the card is the bottom bar's frosted glass, its rim the glass's;
                             // same corners and size; elsewhere as it was)
                             val face = if (back != null) Modifier.frosted(back, shape, look.dark, shadow = 0f, part = com.oneuibook.siren.next.look.Without.CARD_GLASS)
-                                else Modifier.background(look.card, shape).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
+                                else Modifier.background(look.block, shape).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
                             Column(Modifier.width(colW.dp).testTag(TAG_TRACK_COL).then(face)
                                 .padding(vertical = 4.dp)) {
                                 col.forEachIndexed { r, it ->
@@ -760,7 +760,7 @@ fun MessageCard(icon: BIcon, message: String, button: String? = null, onClick: (
     val look = LocalLook.current
     Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.TopCenter) {
         val shape = RoundedCornerShape(26.dp)
-        Column(Modifier.widthIn(max = 300.dp).padding(horizontal = 32.dp).background(look.card, shape).border(0.75.dp, look.cardRim, shape)
+        Column(Modifier.widthIn(max = 300.dp).padding(horizontal = 32.dp).background(look.block, shape).border(0.75.dp, look.cardRim, shape)
             .padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(52.dp).background(look.accent.copy(alpha = if (look.dark) 0.18f else 0.10f), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(icon, look.accent, Modifier.size(28.dp), size = 26f)
@@ -798,7 +798,7 @@ fun Spinner(heightDp: Int = 120) {
 fun CardGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(26.dp)
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).background(look.card, shape).padding(vertical = 6.dp)) { content() }
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).background(look.block, shape).padding(vertical = 6.dp)) { content() }
 }
 
 /** A One UI group: optional grey header, then a card of rows (old Widgets.Group). */
@@ -809,7 +809,7 @@ fun Group(header: String?, content: @Composable () -> Unit) {
         style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
     else Spacer(Modifier.height(20.dp))
     val shape = RoundedCornerShape(26.dp)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).background(look.card, shape)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).background(look.block, shape)
         .border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape).padding(vertical = 4.dp)) { content() }
 }
 

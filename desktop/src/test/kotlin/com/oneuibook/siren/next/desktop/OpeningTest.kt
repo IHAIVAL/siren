@@ -7,8 +7,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import com.oneuibook.siren.next.browse.Look
-import com.oneuibook.siren.next.desktop.design.Through
-import com.oneuibook.siren.next.desktop.design.WindowGround
+import com.oneuibook.siren.next.look.Through
+import com.oneuibook.siren.next.look.WindowGround
 import com.oneuibook.siren.next.desktop.shell.ShellState
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.skia.Bitmap

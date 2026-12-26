@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The phone's look switches in the PC's settings; a name the phone has too is said otherwise here -->
 <resources>
-    <string name="pc_ground">Playing cover behind the window</string>
-    <string name="pc_ground_note">The playing song\'s cover, blurred, lies behind the whole window and its colours on Home. Off: a plain ground.</string>
+    <string name="pc_ground_note">What lies behind the window, its background. Cover picture: the playing album\'s cover, blurred, which shows through the menu and the pages like glass. Cover colour: only its colours, on Home.</string>
     <string name="pc_look_player">Player</string>
     <string name="pc_show_total_note">Off: the time left stands at the right of the seek bar.</string>
     <string name="pc_motion_first_note">Where a song has both, the album\'s moving cover is shown and not the Canvas video.</string>

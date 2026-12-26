@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
@@ -59,8 +60,8 @@ internal sealed class Setting(val name: Int, val note: Int?, val words: List<Int
     /** One of a few. [there]: only while this holds. */
     class Choice(name: Int, val of: List<Pair<String, Int>>, note: Int? = null, val there: () -> Boolean = { true }, val now: () -> String, val pick: (String) -> Unit) : Setting(name, note, of.map { it.second })
 
-    /** So much of [steps]. */
-    class Amount(name: Int, val steps: Int, note: Int? = null, val now: () -> Int, val says: @Composable (Int) -> String, val put: (Int) -> Unit) : Setting(name, note)
+    /** So much of [steps]. [on]: only while this holds can it be set. [moves] hears of the way there. */
+    class Amount(name: Int, val steps: Int, note: Int? = null, val on: () -> Boolean = { true }, val moves: (Int) -> Unit = {}, val now: () -> Int, val says: @Composable (Int) -> String, val put: (Int) -> Unit) : Setting(name, note)
 
     /** What is no single value. */
     class Own(name: Int, vararg words: Int, val draw: @Composable () -> Unit) : Setting(name, null, words.toList())
@@ -89,12 +90,13 @@ internal fun SettingLine(s: Setting, prefs: SharedPreferences, turned: Int, turn
             SettingRow(name, note) { Segments(s.of.map { (k, n) -> k to stringResource(n) }, now, Modifier.width((s.of.size * 96).dp)) { now = it; s.pick(it); turn() } }
         }
         is Setting.Amount -> {
+            val on = turned >= 0 && s.on()
             var now by remember(s.name) { mutableIntStateOf(s.now()) }
             fun of(k: Float) = (k * s.steps).roundToInt()
-            SettingRow(name, note) {
+            SettingRow(name, note, if (on) Modifier else Modifier.alpha(0.4f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Words(s.says(now), ink(Sizes.SMALL, look.text2), Modifier.padding(end = 12.dp))
-                    Slider({ now / s.steps.toFloat() }, name, Modifier.width(200.dp), look.accent, look.soft, turn = 1f / s.steps, moves = { now = of(it) }) { now = of(it); s.put(now); turn() }
+                    Slider({ now / s.steps.toFloat() }, name, Modifier.width(200.dp), look.accent, look.soft, enabled = on, turn = 1f / s.steps, moves = { now = of(it); s.moves(now) }) { now = of(it); s.put(now); turn() }
                 }
             }
         }

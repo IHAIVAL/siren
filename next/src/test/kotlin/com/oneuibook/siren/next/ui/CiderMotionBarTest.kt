@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.UnderPlayer
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.Layout
+import com.oneuibook.siren.next.settings.Ground
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,7 +68,7 @@ class CiderMotionBarTest : SmallMotionRig() {
     @Test fun thePlayerComesUpWithTheFinger() {
         start(); settle(1500)
         // (the clip, the wave, the clock and home's slowly breathing glow stand still for the pictures)
-        app.browse.prefs.edit().putBoolean(com.oneuibook.siren.next.browse.AlbumWash.PREF, false).commit()
+        Ground.set(app.browse.prefs, Ground.NONE)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; settle(1500)
         val before = look(window)
         val bar = Dock.drawn!!.mini!!
