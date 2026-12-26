@@ -1,3 +1,13 @@
+## 0.11.1
+
+Nothing new this time, only fixes.
+
+- **Lyrics**: a song whose lyrics could not be asked for while the connection was down is looked up again instead of staying at "no lyrics". Lyrics of another song with a similar length or short title are no longer used, and translations you linked yourself stay.
+- **Long lists**: long playlists, albums and Liked Songs load to the very end. Shuffle and add all take every song.
+- **Likes and playlists**: one playlist that Spotify does not let you change no longer holds up the rest of the sync. Several songs played next keep the order you picked. A shared playlist is deleted only after you confirm.
+- **Music servers and folders**: a server that refused your password is not asked over and over. An FTP connection that was idle for a while comes back on its own. Reading a folder with many songs slows the app down less.
+- **Your covers and settings**: a damaged file no longer deletes the covers you added or resets your settings. A settings backup you import takes effect at once.
+
 ## 0.11.0
 
 - **The playing cover behind the window**: the colours of the playing album cover show softly through the whole window, with the menu and the play bar as panes of glass on it. With no song, or a song without a cover, the window is plain as before.
