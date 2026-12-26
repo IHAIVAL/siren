@@ -125,7 +125,7 @@ private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.core.ffi.Pee
                 else stringResource(R.string.link_idle))
         }
     }
-    if (paired) LinkShareNote()
+    if (paired) { LooksToo(); LinkShareNote() }
     val problem = link.problem
     if (problem.isNotEmpty()) Caption(stringResource(R.string.link_problem, problem))
     Caption(stringResource(R.string.link_note))
@@ -143,6 +143,15 @@ internal fun linkValue(link: Link): String {
 }
 
 private const val REQUEST_LOCAL_NETWORK = 7341
+
+/** Whether the look is kept the same too (off at first). */
+@Composable
+private fun LooksToo() {
+    val looks = (LocalContext.current.applicationContext as SirenApp).share.looks
+    var on by remember { mutableStateOf(looks.on) }
+    Group(null) { Toggle(BIcon.APPEARANCE, stringResource(R.string.link_looks), on) { on = it; looks.setOn(it) } }
+    Caption(stringResource(R.string.link_looks_note))
+}
 
 /** Siren 링크 L3: what stays the same on the paired devices, and when something last came from one. */
 @Composable

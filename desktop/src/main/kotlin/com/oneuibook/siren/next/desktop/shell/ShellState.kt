@@ -46,6 +46,8 @@ internal class ShellState(private val prefs: SharedPreferences) {
     /** (what is kept says nothing when it changes) */
     private var turned by mutableIntStateOf(0)
     fun setCovers(on: Boolean) { prefs.edit().putBoolean(AlbumWash.PREF, on).apply(); turned++ }
+    /** It was changed from outside. */
+    fun coversAgain() { turned++ }
     /** What the user is writing to us (설정 > 정보), kept while the page is left. */
     val feedback = TextFieldState()
     /** What lies behind the whole window; it stays while the window is drawn anew. */

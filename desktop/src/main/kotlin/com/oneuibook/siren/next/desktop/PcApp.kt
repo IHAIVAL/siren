@@ -322,6 +322,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** ▶/⏸; what stands still in Spotify's app beside Siren goes on in Siren's own player when that can bring lossless. */
     fun toggle() { if (besideLossless && !store.value.playback.playing && store.value.track != null) connect.takeHere(play = true) else play.toggle() }
 
+    override fun looksCame(keys: Set<String>) { super.looksCame(keys); shell.coversAgain() }
+
     /** Siren in another language at once: the window draws itself anew ([PcLanguage.now]), and what had read its words before reads them again. */
     fun speak(l: String, keepLyrics: Boolean = false) {
         val korean = PcLanguage.korean

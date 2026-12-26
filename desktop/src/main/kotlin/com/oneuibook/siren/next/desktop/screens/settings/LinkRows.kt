@@ -39,7 +39,7 @@ import kotlinx.coroutines.delay
 
 /** 내 Siren 기기 (Siren 링크): the phone's page of that name (next/…/settings/LinkSettings.kt) as a PC goes about it. */
 internal fun linkRows(app: PcApp): List<Settings> = listOf(Settings(null,
-    Setting.Own(R.string.link_on, R.string.pc_link_note, R.string.link_enter_code, R.string.link_add_device, R.string.pc_link_show, R.string.pc_link_listen, R.string.link_new_group, R.string.link_found, R.string.link_sync_note) { MySirens(app) }))
+    Setting.Own(R.string.link_on, R.string.pc_link_note, R.string.link_enter_code, R.string.link_add_device, R.string.pc_link_show, R.string.pc_link_listen, R.string.link_new_group, R.string.link_found, R.string.link_looks, R.string.link_sync_note) { MySirens(app) }))
 
 @Composable
 private fun MySirens(app: PcApp) {
@@ -118,6 +118,9 @@ private fun Others(app: PcApp) {
     SettingHead(stringResource(R.string.link_found))
     if (peers.isEmpty()) SettingRow(stringResource(if (running) R.string.link_searching else R.string.link_none_found), if (running) stringResource(R.string.pc_link_none) else null)
     for (p in peers) SettingRow(p.name, listOf(p.title, p.artist).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { stringResource(R.string.link_idle) }, icon = BIcon.DEVICE)
+    var looks by remember { mutableStateOf(app.share.looks.on) }
+    val same = stringResource(R.string.link_looks)
+    SettingRow(same, stringResource(R.string.link_looks_note)) { Toggle(looks, same) { looks = it; app.share.looks.setOn(it) } }
     val came by app.share.status.collectAsState()
     val covers by app.share.covers.waiting.collectAsState()
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {

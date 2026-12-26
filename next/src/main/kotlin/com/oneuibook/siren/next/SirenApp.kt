@@ -1006,6 +1006,12 @@ class SirenApp : Application() {
         browse.refresh++
     }
 
+    /** Another of the user's devices changed how this one looks (Siren 링크): it shows at once. Main thread. */
+    fun looksCame(keys: Set<String>) {
+        browse.looksCame(keys)
+        if (com.oneuibook.siren.next.playback.SongVideos.PREF_ON in keys) videos.again()
+    }
+
     /** The same song on another source ([com.oneuibook.siren.next.playback.SameSong]). */
     internal val sameSong by lazy { com.oneuibook.siren.next.playback.SameSong(this, com.oneuibook.siren.next.ci.Ci.on) }
 

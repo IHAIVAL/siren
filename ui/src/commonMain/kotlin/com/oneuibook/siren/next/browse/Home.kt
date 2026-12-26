@@ -59,16 +59,19 @@ class HomePrefs(private val prefs: SharedPreferences) {
             "artistrecords", "newalbums", "charts")
         /** The user's five sections, whose places an order set in Settings fills (old HOME_DEFAULT). */
         val USER_ROWS = listOf("recent", "foryou", "artists", "playlists", "charts")
+        const val ORDER = "home_order"
+        /** What says whether the row [id] shows. */
+        fun key(id: String) = "home_$id"
     }
 
-    fun on(id: String) = prefs.getBoolean("home_$id", true)
-    fun set(id: String, on: Boolean) = prefs.edit().putBoolean("home_$id", on).apply()
+    fun on(id: String) = prefs.getBoolean(key(id), true)
+    fun set(id: String, on: Boolean) = prefs.edit().putBoolean(key(id), on).apply()
 
     fun order(): List<String> {
-        val o = prefs.getString("home_order", null)?.split(",") ?: return USER_ROWS
+        val o = prefs.getString(ORDER, null)?.split(",") ?: return USER_ROWS
         return if (o.size == USER_ROWS.size && o.toSet() == USER_ROWS.toSet()) o else USER_ROWS
     }
-    fun setOrder(o: List<String>) = prefs.edit().putString("home_order", o.joinToString(",")).apply()
+    fun setOrder(o: List<String>) = prefs.edit().putString(ORDER, o.joinToString(",")).apply()
 }
 
 /** One row of home or explore: its title, whether it holds songs, and how it fills (empty or failing: hidden). */
