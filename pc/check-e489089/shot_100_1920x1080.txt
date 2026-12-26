@@ -1,0 +1,64 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.15.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 183, libraries 192, settings 980, library 1041, players 1078, window 1515, own songs 1533, first page 1575 ms; classes read ahead: yes; the last to the first page: 1575 ms
+frames, one stays 15.6 ms on the screen:
+  page: 32 in 6 goes, middle 52.5, 95 % 171.0, longest 298.4 ms, 30 over 31.3 (thread held 0, made 4, drawn 26)
+  scroll: 186 in 6 goes, middle 33.5, 95 % 50.0, longest 91.6 ms, 142 over 31.3 (thread held 1, made 0, drawn 141)
+  still for 45 s: 184 frames; while a song played, 0 s: 1
+  the longest: 298.4 page (held 0.9, made 11.9, drawn 285.6), 170.6 page (held 2.8, made 133.2, drawn 34.6), 161.7 page (held 1.7, made 129.6, drawn 30.5), 113.9 page (held 1.9, made 58.1, drawn 53.8), 110.3 page (held 0.4, made 12.1, drawn 97.8)
+the window's thread was held over 50 ms while it started: 3 times, 1078 ms, longest 568 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms ShellKt.gone_H0pRuoY < Placeable.place
+  30 ms MutableScatterMap.set < MutableScatterMap.resizeStorage$collection
+  30 ms MainKt.siren < URLClassPath.getBytes
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_watch_spotify < ClassLoader.defineClass0
+  30 ms ShellKt.gone_H0pRuoY < SnapshotStateObserver.start
+  30 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
+  30 ms ItemSheetKt.Notice < MethodHandleNatives.resolve
+  30 ms UniffiLib.uniffi_siren_ffi_fn_constructor_fillorder_new < Structure.write
+the window's thread was held over 50 ms since then: 12 times, 1281 ms, longest 304 ms
+  30 ms ShellKt.gone_H0pRuoY < ConstraintsKt.constrainWidth
+  30 ms uniffiCallbackInterfacePlayShell.callback < LambdaProxyClassArchive.findFromArchive
+  30 ms uniffiCallbackInterfacePlayShell.callback
+  30 ms ShellKt.gone_H0pRuoY < GapComposer.exitRecomposeScope
+  30 ms LyricsAcc.breaksAnywhere < Character.<clinit>
+  30 ms SkiaBackedPaint_skikoKt.asComposePaint < FilterQuality.getLow
+  30 ms TableHeadKt.lengthLine
+  30 ms MeasurePassDelegate.layoutChildren < LayoutNodeSubcompositionsState.placeChildren
+  30 ms LiveMark.draw < Paint.setShader
+  30 ms WindowGround.fill_ubNVwUQ$one < DrawScope.drawImage
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

@@ -1,0 +1,25 @@
+read: Probe(mime=video/avc, w=480, h=480, ms=3200, frames=96, hdr=false, bytes=7381, plays=true), [], null
+in the panel: 30.0 a second
+red 16102, blue 16094, red over blue: true, changed 31944
+over the whole window: 30.0 a second
+after the graphics card was lost: 30.0 a second
+minimized: 0.0 a second, minimized or in the tray
+back again: 30.0 a second
+under another window: 0.0 a second, under another window (untitled, in use, 1064x760)
+in sight again: 30.0 a second
+under one that is nearly all hole: 30.0 a second, though under another window (a tool, 1064x760)
+under a clear one: 30.0 a second, though under another window (a tool, 1064x760)
+under one without a title that nobody uses: 30.0 a second, though under another window (a tool, 1064x760)
+read: Probe(mime=video/avc, w=720, h=1280, ms=4000, frames=96, hdr=false, bytes=15348, plays=true), [], null
+a tall one in the panel: 24.0 a second
+a tall one in the panel: red 38895, blue 14337, red over blue: true, changed 75423
+a tall one over the whole window: 24.0 a second
+a tall one over the whole window: red 84097, blue 43731, red over blue: true, changed 122605
+paused: 0.0 a second, paused
+clips: opens 4, errors 0, reopened 0, surface back 0, open 0, told to play 0, 720x1280 as 296x526, 2.7 ms a picture (at most 49), 1573 read, 1553 shown, 0 late
+frames, one stays 15.6 ms on the screen:
+  page: 72 in 12 goes, middle 32.0, 95 % 200.5, longest 1249.6 ms, 38 over 31.3 (thread held 1, made 11, drawn 26)
+  drag: 61 in 2 goes, middle 16.5, 95 % 32.0, longest 32.8 ms, 8 over 31.3 (thread held 0, made 0, drawn 8)
+  scroll: 14 in 1 goes, middle 24.0, 95 % 41.0, longest 41.0 ms, 5 over 31.3 (thread held 0, made 0, drawn 5)
+  still for 41 s: 137 frames; while a song played, 51 s: 1716
+  the longest: 1249.6 page (held 1061.8, made 37.0, drawn 150.7), 777.1 page (held 0.9, made 526.1, drawn 250.1), 299.5 page (held 0.8, made 163.8, drawn 134.9), 242.0 page (held 0.0, made 0.0, drawn 242.0), 109.0 page (held 10.6, made 43.4, drawn 55.0)
