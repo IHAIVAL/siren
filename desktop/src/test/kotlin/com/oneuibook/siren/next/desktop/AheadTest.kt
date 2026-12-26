@@ -192,7 +192,8 @@ class AheadTest : PcWindowRig() {
         ui { app.shell.ahead = AheadList.MADE }
         shot("ahead_made", 0.8f)
         assertEquals(6, findAll(TAG_AHEAD_SONG).size)
-        findAll(TAG_AHEAD_SONG)[0].center.let { click(it.x, it.y) }
+        // (the songs stand as they were finished, by more than one worker: not always the first liked one first)
+        findAll(words = "Supernova Love — IVE")[0].center.let { click(it.x, it.y) }
         val lines = (1..4).joinToString("\n") { "Supernova Love 가사 $it" }
         shotUntil("ahead_made_open") { findAll(words = lines).isNotEmpty() }
         assertTrue(findAll(words = lines).isNotEmpty())
