@@ -302,4 +302,11 @@ class MyCoverShareTest {
         assertFalse(a.share.put("t:spotify:y", Cover(5, GivenCover(id, "", 0, 1, odd), emptyList())))
         for (k in listOf("t:local:5", "l:lalbum:5", "d:x", "zz")) assertFalse(k, a.share.put(k, Cover(5, null, emptyList())))
     }
+
+    /** A cover of a song in a PC's own folder stays on that PC; a music server's song is the same song on every device. */
+    @Test fun aPcFoldersSongDoesNotTravel() {
+        assertTrue(MyCoverShare.travels("t:local:net.0a1b2c3d.77"))
+        assertFalse(MyCoverShare.travels("t:local:net.00000000.77"))
+        assertFalse(MyCoverShare.travels("t:local:12"))
+    }
 }

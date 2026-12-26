@@ -181,6 +181,8 @@ class SmbFs(
     }
 
     companion object {
+        /** SMB is built in (the PC app may be built without: desktop/src/nosmb). */
+        const val HERE = true
         const val OPEN_MAX = 4
         /** At most this much in one read request (well under what every SMB 2 server takes). */
         const val READ_MAX = 1024 * 1024

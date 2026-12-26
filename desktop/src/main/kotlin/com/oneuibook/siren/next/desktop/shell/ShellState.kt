@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.desktop.shell
 
 import android.content.SharedPreferences
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -8,6 +9,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.desktop.design.Sizes
+import com.oneuibook.siren.next.desktop.design.WindowGround
 
 /** What of the playing song the panel at the right shows. */
 internal enum class PanelTab { NOW, LYRICS, QUEUE, INFO }
@@ -32,6 +34,16 @@ internal class ShellState(private val prefs: SharedPreferences) {
         private set
     /** The first setup of Spotify's lossless is open. */
     var setup by mutableStateOf(false)
+    /** The music server whose window is open, or a new one's ([com.oneuibook.siren.next.settings.NEW]). */
+    var server by mutableStateOf<String?>(null)
+    /** Where the settings open again after the whole window was drawn anew ([com.oneuibook.siren.next.desktop.PcLanguage]); taken once. */
+    var settingsAgain: String? = null
+    /** Counts what the whole window was drawn anew for, other than the language: a settings backup put in. */
+    var anew by mutableIntStateOf(0)
+    /** What the user is writing to us (설정 > 정보), kept while the page is left. */
+    val feedback = TextFieldState()
+    /** What lies behind the whole window; it stays while the window is drawn anew. */
+    val ground = WindowGround()
     /** Counts the asks for the search field (Ctrl+K). */
     var searchAsked by mutableIntStateOf(0)
         private set
@@ -79,6 +91,8 @@ internal class ShellState(private val prefs: SharedPreferences) {
         const val BESIDE = 900f
 
         fun side(window: Float, folded: Boolean): Int = if (window < ALL_THREE || folded) Sizes.SIDE_FOLDED else Sizes.SIDE
+        /** The ground between the left menu, [side] wide with it, and the page. */
+        fun beside(side: Int): Int = if (side == Sizes.SIDE) Sizes.GAP else Sizes.GAP / 2
         /** What the page keeps of a window [window] dp wide. */
         fun page(window: Float, folded: Boolean, panel: Float?): Float =
             window - side(window, folded) - Sizes.GAP - if (panel != null && window >= BESIDE) panel + Sizes.GAP else 0f

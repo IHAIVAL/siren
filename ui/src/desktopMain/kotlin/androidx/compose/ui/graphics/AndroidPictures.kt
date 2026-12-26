@@ -14,6 +14,9 @@ fun android.graphics.Bitmap.asImageBitmap(): ImageBitmap = synchronized(shown) {
 
 fun ImageBitmap.asAndroidBitmap(): android.graphics.Bitmap = android.graphics.Bitmap.of(asSkiaBitmap())
 
+/** Compose drawing on a bitmap. */
+fun Canvas(c: android.graphics.Canvas): Canvas = c.raw().asComposeCanvas()
+
 fun Path.asAndroidPath(): android.graphics.Path = android.graphics.Path(asSkiaPath())
 fun android.graphics.Path.asComposePath(): Path = skia().asComposePath()
 

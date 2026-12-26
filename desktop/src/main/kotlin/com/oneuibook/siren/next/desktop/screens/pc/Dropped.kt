@@ -62,7 +62,8 @@ internal fun Modifier.dropped(app: PcApp): Modifier = composed {
     val words = stringResource(R.string.pc_drop_here)
     val letters = rememberTextMeasurer()
     val style = ink(Sizes.SECTION, Color.White, STRONG)
-    dragAndDropTarget({ it.dragData() is DragData.FilesList }, target).drawWithContent {
+    // (not what is just being dragged out of the share window)
+    dragAndDropTarget({ !app.shareOut.dragging && it.dragData() is DragData.FilesList }, target).drawWithContent {
         drawContent()
         if (!over) return@drawWithContent
         drawRect(Color.Black.copy(alpha = 0.45f))

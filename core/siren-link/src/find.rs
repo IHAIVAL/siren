@@ -4,7 +4,7 @@ use crate::link::Shell;
 use crate::wire::{Owner, Session, Song};
 use siren_play::entry_of;
 use siren_play::song::PhoneSong;
-use siren_sync::entry::{Entry, LOCAL, SPOTIFY, YTM};
+use siren_sync::entry::{Entry, LOCAL, SPOTIFY, YTM, of_server};
 use siren_text::is_letter_or_digit_unit;
 use std::cell::OnceCell;
 
@@ -26,7 +26,7 @@ pub(crate) fn find(shell: &dyn Shell, s: &Session, my_id: &str) -> Found {
     let files = OnceCell::new();
     let file = |i: usize, x: &Song| {
         // (a music server's song has the same id on every device that has the server)
-        let known = (s.device == my_id || x.id.starts_with("net."))
+        let known = (s.device == my_id || of_server(&x.id))
             .then(|| shell.file(&x.id))
             .flatten();
         known

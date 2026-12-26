@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A song's own video (docs/PC_FEATURES_PLAN.md V1) -->
+<resources>
+    <string name="pc_video_show">Show the video of a song</string>
+    <string name="pc_video_note">Songs that are videos on YouTube show their picture in the player with the Video button beside the heart. Only the picture is fetched while it shows, at most 1080p, and nothing is saved. The screen stays on while a video plays. It rests while the window is out of sight or Windows is saving the battery.</string>
+    <string name="pc_video_saving">Windows is saving the battery, so no video.</string>
+</resources>

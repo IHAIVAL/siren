@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC app's settings over what it shares with the phone (docs/PC_FEATURES_PLAN.md 5.2). -->
+<resources>
+    <string name="pc_balance_note">내 파일과 YouTube Music에 적용돼요. Spotify는 자기 플레이어로 재생해서 바꿀 수 없어요.</string>
+    <string name="pc_language_note">바로 바뀌어요. YouTube Music에서 오는 제목은 Siren을 다시 켜면 바뀌어요.</string>
+    <string name="pc_scrobble_waiting">전송 대기 중인 기록</string>
+    <string name="pc_scrobble_send">지금 보내기</string>
+    <string name="pc_scrobble_asking">연결하는 중…</string>
+    <string name="pc_scrobble_page">%1$s 페이지 열기</string>
+    <string name="pc_licenses_none">빌드에서 바로 켠 Siren이라 라이선스 글이 함께 들어 있지 않아요.</string>
+    <string name="pc_storage_again">빨리 열려고 보관한 것</string>
+    <string name="pc_storage_clear">지우기</string>
+    <string name="pc_storage_pictures_note">커버와 가수 사진이에요. 지우면 필요할 때 다시 받아요.</string>
+    <string name="pc_storage_lyrics_note">전에 찾은 가사예요. 지우면 곡을 틀 때 다시 찾아요.</string>
+    <string name="pc_storage_artists_note">전에 연 가수 페이지예요.</string>
+    <string name="pc_cover_out">%1$s 커버 빼기</string>
+</resources>

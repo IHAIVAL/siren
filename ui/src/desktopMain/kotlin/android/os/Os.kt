@@ -48,6 +48,12 @@ class Handler(@Suppress("UNUSED_PARAMETER") looper: Looper) {
     }
 }
 
+/** Android's thread priorities: Java's own are not Windows' (they hardly tell there), so a thread stays as it is. */
+object Process {
+    const val THREAD_PRIORITY_DISPLAY = -4
+    @Suppress("UNUSED_PARAMETER") @JvmStatic fun setThreadPriority(priority: Int) {}
+}
+
 /** [SDK_INT]: Skia and Compose here do all the newest Android does. */
 object Build {
     object VERSION { @JvmField val SDK_INT: Int = 36 }

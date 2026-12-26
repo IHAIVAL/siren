@@ -237,7 +237,8 @@ class MyCoverShare(private val store: MyMotionStore, private val songs: () -> Li
 
         /** Whether [key] means the same on every device, or can be said so that it does. */
         fun travels(key: String): Boolean = when {
-            key.startsWith("t:local:") -> key.startsWith("t:local:net.")
+            // (a song in a PC's own folder means nothing on another device)
+            key.startsWith("t:local:") -> LocalSong.serverSong(key.removePrefix("t:")) != null
             else -> listOf("t:", "n:", "a:", ALBUM_HERE, "l:lalbumn:", "l:lalbumx:").any { key.startsWith(it) }
         }
 

@@ -11,9 +11,9 @@ import java.io.IOException
 
 /**
  * A video's pictures, read from [film] (in memory only, core/siren-sources ytm/picture.rs) and decoded by the platform into
- * [surface]. One thread uses it; [attach] and [stop] come from any. No sound: the file holds none.
+ * [surface]. No sound: the file holds none.
  */
-class HardwarePictures(private val film: YtmFilm) : Pictures {
+class HardwarePictures(private val film: YtmFilm) : FilmPictures {
     private val source = FilmSource(film)
     private val extractor = MediaExtractor()
     private var codec: MediaCodec? = null
@@ -28,13 +28,12 @@ class HardwarePictures(private val film: YtmFilm) : Pictures {
     private val lock = Any()
     private var surface: Surface? = null
 
-    var width = 0
+    override var width = 0
         private set
-    var height = 0
+    override var height = 0
         private set
 
-    /** Reads what the video is; waits for the network. */
-    fun read() {
+    override fun read() {
         extractor.setDataSource(source)
         val i = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("video/") }
             ?: throw IOException(source.broke ?: "no picture in it")
@@ -44,11 +43,9 @@ class HardwarePictures(private val film: YtmFilm) : Pictures {
         width = f.getInteger(MediaFormat.KEY_WIDTH); height = f.getInteger(MediaFormat.KEY_HEIGHT)
     }
 
-    /** The bytes round [ms] on their way, before the pictures there are wanted ([read] first). */
-    fun near(ms: Long) = extractor.seekTo(ms * 1000L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+    override fun near(ms: Long) = extractor.seekTo(ms * 1000L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
 
-    /** The decoder starts, drawing into [to]. */
-    fun start(to: Surface) {
+    override fun start(to: Surface) {
         val f = format ?: throw IllegalStateException("not read")
         val mime = f.getString(MediaFormat.KEY_MIME).orEmpty()
         val best = if (mime == MediaFormat.MIMETYPE_VIDEO_VP9) PictureDecoders.vp9 else PictureDecoders.h264
@@ -102,8 +99,7 @@ class HardwarePictures(private val film: YtmFilm) : Pictures {
         fed = false; fedAll = false; ended = false
     }
 
-    /** The view's surface went (null), or is there again: the decoder goes on into the new one. */
-    fun attach(to: Surface?) {
+    override fun attach(to: Surface?) {
         synchronized(lock) {
             surface = null
             if (to == null) return
@@ -113,10 +109,9 @@ class HardwarePictures(private val film: YtmFilm) : Pictures {
         }
     }
 
-    /** Whatever waits for bytes ends now, and no more are fetched. */
-    fun stop() { runCatching { film.stop() } }
+    override fun stop() { runCatching { film.stop() } }
 
-    fun release() {
+    override fun release() {
         stop()
         synchronized(lock) { surface = null }
         codec?.let { c -> runCatching { c.stop() }; runCatching { c.release() } }

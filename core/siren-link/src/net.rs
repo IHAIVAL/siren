@@ -1,6 +1,6 @@
-//! The group on the same Wi-Fi: every Siren listens on a port it announces by name (the shell does that, with the system's own
-//! service discovery), and of two devices the one with the lower id dials. Every frame is 4 bytes of length and as many
-//! bytes. Reading and writing have threads of their own.
+//! The group on the same Wi-Fi: a Siren listens on a port it announces by name (the shell does that, with the system's own
+//! service discovery), and of two that do the one with the lower id dials. One that opens no port dials every other. Every
+//! frame is 4 bytes of length and as many bytes. Reading and writing have threads of their own.
 
 use crate::hub::Way;
 use crate::wire::valid_id;

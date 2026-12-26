@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.desktop.screens.pc
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +48,7 @@ import com.oneuibook.siren.next.browse.songs
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.PcLibrary
 import com.oneuibook.siren.next.desktop.design.Chevron
+import com.oneuibook.siren.next.desktop.design.Chip
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.Note
 import com.oneuibook.siren.next.desktop.design.PageTitle
@@ -59,7 +61,12 @@ import com.oneuibook.siren.next.desktop.design.grid
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.soft
+import com.oneuibook.siren.next.desktop.screens.settings.TAG_SERVER
 import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.net.NetMusic
+import com.oneuibook.siren.next.net.NetServer
+import com.oneuibook.siren.next.settings.NEW
+import com.oneuibook.siren.next.settings.statusText
 import com.oneuibook.siren.next.ui.LocalMenus
 import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ui.menuAnchor
@@ -77,56 +84,81 @@ private enum class Part { ALBUMS, ARTISTS, SONGS, FOLDERS }
 private enum class Sorted(val name_: Int) { ADDED(R.string.pc_sort_added), NAME(R.string.pc_sort_name), ARTIST(R.string.pc_sort_artist) }
 
 /**
- * The songs in the user's folders: the folders themselves in plain sight with the button that adds one, then what was found in them
- * as albums, artists, songs or folder by folder.
+ * The songs in the user's folders and on their music servers: those themselves in plain sight with the buttons that add one, then
+ * what was found in them as albums, artists, songs or folder by folder; with a server also only this PC's or only the servers'.
  */
 @Composable
 internal fun ThisPcScreen(app: PcApp, a: BrowseActions, w: Float) {
     val m = app.browse
     val st by app.folders.state.collectAsState()
     val scan by app.folders.scan.collectAsState()
-    LaunchedEffect(Unit) { if (!st.loaded) app.folders.load() }
+    val status by app.net.status.collectAsState()
+    val servers = remember(status) { app.net.sources.list() }
+    LaunchedEffect(Unit) { if (!st.loaded) app.folders.load(); app.net.check() }
     var part by rememberSaveable { mutableStateOf(Part.ALBUMS) }
     var sorted by rememberSaveable { mutableStateOf(Sorted.ADDED) }
     val room = w - 2 * Sizes.EDGE
-    val songs = st.songs
-    val albums = remember(songs) { LocalPages.groups(songs, true) }
+    /** There is a folder or a server to have music from. */
+    val some = scan.folders.isNotEmpty() || servers.isNotEmpty()
+    val show = LocalPages.showing(m)
+    val songs = remember(st.songs, show) { LocalLibrary.shown(st.songs, show) }
+    val albums = remember(st.songs, show) { LocalPages.groups(st.songs, true, show) }
     val shown = remember(songs, albums, part, sorted) {
-        val l = if (part == Part.ALBUMS) albums else if (part == Part.ARTISTS) LocalPages.groups(songs, false) else emptyList()
+        val l = if (part == Part.ALBUMS) albums else if (part == Part.ARTISTS) LocalPages.groups(st.songs, false, show) else emptyList()
         val col = Collator.getInstance()
         when (sorted) { Sorted.ADDED -> l; Sorted.NAME -> l.sortedWith { x, y -> col.compare(x.title, y.title) }; Sorted.ARTIST -> l.sortedWith { x, y -> col.compare(x.subtitle, y.subtitle) } }
     }
     val by = if (part == Part.FOLDERS) LocalShelves.remembered(app.folders) else null
-    val shelves = remember(songs, by) { by?.let { LocalShelves.folders(songs, it) }.orEmpty() }
+    // (a folder is there with all its songs, but a song that is here and on a server is one song in the other lists)
+    val shelves = remember(songs, by) { by?.let { LocalShelves.folders(if (show == LocalLibrary.SHOW_ALL) st.songs else songs, it) }.orEmpty() }
 
     val head: LazyListScope.() -> Unit = {
         item(key = "title") {
             val facts = listOfNotNull(stringResource(R.string.pc_n_folders, scan.folders.size).takeIf { scan.folders.size > 1 }, stringResource(R.string.pc_n_albums, albums.size).takeIf { albums.isNotEmpty() },
                 stringResource(R.string.n_tracks, songs.size).takeIf { songs.isNotEmpty() })
             PageTitle(stringResource(R.string.pc_music), facts.joinToString(" · ")) {
+                // (with neither yet, both stand in the empty place under it)
+                if (!some) return@PageTitle
                 WordButton(stringResource(R.string.pc_folder_add), icon = BIcon.PLUS, main = true) { app.addFolder() }
-                if (scan.folders.isNotEmpty()) WordButton(stringResource(R.string.pc_read_again), Modifier.padding(start = 8.dp), enabled = scan.unread == null) { app.folders.reload() }
+                WordButton(stringResource(R.string.net_add), Modifier.padding(start = 8.dp), BIcon.PLUS) { app.shell.server = NEW }
+                WordButton(stringResource(R.string.pc_read_again), Modifier.padding(start = 8.dp), enabled = scan.unread == null && servers.none { status[it.id]?.scanning == true }) {
+                    if (scan.folders.isNotEmpty()) app.folders.reload()
+                    for (s in servers) app.net.scan(s.id)
+                }
             }
         }
-        item(key = "folders") { Folders(app, scan) }
-        if (songs.isNotEmpty()) item(key = "parts") {
+        item(key = "folders") { Folders(app, scan, servers, status) }
+        if (st.songs.isNotEmpty()) item(key = "parts") {
             Row(Modifier.fillMaxWidth().padding(start = (Sizes.EDGE - 6).dp, end = (Sizes.EDGE - 8).dp, top = 12.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Tabs(listOf(Part.ALBUMS to stringResource(R.string.lib_albums), Part.ARTISTS to stringResource(R.string.lib_artists), Part.SONGS to stringResource(R.string.songs), Part.FOLDERS to stringResource(R.string.lib_folders)), part) { part = it }
                 Spacer(Modifier.weight(1f))
                 if (part == Part.ALBUMS || part == Part.ARTISTS) Sort(sorted, part == Part.ALBUMS) { sorted = it }
             }
         }
+        if (st.songs.isNotEmpty() && servers.isNotEmpty()) item(key = "where") {
+            Row(Modifier.padding(start = Sizes.EDGE.dp, end = Sizes.EDGE.dp, bottom = 16.dp).testTag(LocalPages.TAG_SHOW), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((k, name) in listOf(LocalLibrary.SHOW_ALL to R.string.net_show_all, LocalLibrary.SHOW_PHONE to R.string.net_show_phone, LocalLibrary.SHOW_NET to R.string.net_show_net)) Chip(stringResource(name), k == show) { m.localShow = k }
+            }
+        }
     }
     val none: LazyListScope.() -> Unit = {
-        if (songs.isEmpty() && st.loaded && scan.unread == null) item(key = "none") {
-            Note(stringResource(if (scan.folders.isEmpty()) R.string.pc_folders_note else R.string.pc_none_found), Modifier.padding(start = Sizes.EDGE.dp, end = Sizes.EDGE.dp, top = 20.dp))
+        if (!some) item(key = "none") {
+            Column(Modifier.padding(start = Sizes.EDGE.dp, end = Sizes.EDGE.dp, top = 20.dp)) {
+                Note(stringResource(R.string.pc_music_none), Modifier.widthIn(max = 520.dp))
+                FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { AddMusic(app) }
+            }
+        }
+        // (what a server says of itself stands beside its name)
+        else if (songs.isEmpty() && st.loaded && scan.unread == null) {
+            val words = if (st.songs.isNotEmpty()) R.string.empty else if (servers.isEmpty()) R.string.pc_none_found else null
+            if (words != null) item(key = "none") { Note(stringResource(words), Modifier.padding(start = Sizes.EDGE.dp, end = Sizes.EDGE.dp, top = 20.dp)) }
         }
     }
 
     if (part == Part.SONGS && songs.isNotEmpty()) {
         val list = rememberLazyListState()
         val checks by m.checks.collectAsState()
-        val tracks = remember(songs) { LocalLibrary.shown(songs) }
+        val tracks = remember(st.songs, show) { LocalLibrary.shown(st.songs, show) }
         val items = remember(tracks) { tracks.map(LocalLibrary::item) }
         val does = localDoes(a, tracks, null)
         val t = rememberLocalTable(m, items)
@@ -158,15 +190,20 @@ internal fun LocalCard(app: PcApp, a: BrowseActions, x: BrowseItem, size: Float,
     }) { m.openItem(x, a) }
 }
 
-/** Each folder with its ✕, and what is going on in them. */
+/** Each folder with its ✕ and what is going on in them; each server with how it is, a press on it opens its window. */
 @Composable
-private fun Folders(app: PcApp, scan: PcLibrary.Scan) {
+private fun Folders(app: PcApp, scan: PcLibrary.Scan, servers: List<NetServer>, status: Map<String, NetMusic.Status>) {
     val look = LocalLook.current
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = Sizes.EDGE.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         for (f in scan.folders) Row(Modifier.height(28.dp).testTag(TAG_FOLDER).background(look.soft, SquircleShape).padding(start = 10.dp, end = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(BIcon.STORAGE, look.text2, Modifier.size(14.dp))
             Words(f, ink(12.5f, look.text), Modifier.padding(start = 6.dp, end = 2.dp).widthIn(max = 320.dp))
             IconButton(BIcon.CLOSE, stringResource(R.string.pc_folder_out), ink = look.text2, size = 9, box = 22) { app.folders.useFolders(scan.folders - f) }
+        }
+        for (s in servers) Row(Modifier.height(28.dp).testTag(TAG_SERVER).hit({ app.shell.server = s.id }, mark = Mark.BUTTON).background(look.soft, SquircleShape).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(BIcon.GLOBE, look.text2, Modifier.size(14.dp))
+            Words(s.label(), ink(12.5f, look.text), Modifier.padding(start = 6.dp).widthIn(max = 240.dp))
+            statusText(status[s.id])?.let { Words(it, ink(12.5f, look.text2), Modifier.padding(start = 8.dp).widthIn(max = 280.dp)) }
         }
         val unread = scan.unread
         Words(if (unread == null) stringResource(R.string.pc_drop) else if (unread > 0) stringResource(R.string.pc_reading, unread) else stringResource(R.string.pc_looking), ink(Sizes.SMALL, look.text2), Modifier.padding(start = if (scan.folders.isEmpty()) 0.dp else 4.dp))

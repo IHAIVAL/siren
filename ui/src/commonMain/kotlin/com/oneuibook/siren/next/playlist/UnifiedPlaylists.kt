@@ -21,6 +21,7 @@ import com.oneuibook.siren.next.core.ffi.songMatch
 import com.oneuibook.siren.next.core.ffi.songNorm
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.browse.YTM_ROW
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmStream
@@ -105,7 +106,7 @@ class UnifiedPlaylists(
 
         val local: Boolean get() = source == SRC_LOCAL
         /** A song of a music server ("net.<server>.<key>"): the same id on every device that has the server. */
-        val net: Boolean get() = local && id.startsWith("net.")
+        val net: Boolean get() = local && LocalSong.serverSong(id) != null
         /** A YouTube Music song (user 12-12): this phone's player plays it from its stream. */
         val ytm: Boolean get() = source == SRC_YTM
         /** Played by this phone's own player (a file or a YouTube Music song), not by Spotify. */

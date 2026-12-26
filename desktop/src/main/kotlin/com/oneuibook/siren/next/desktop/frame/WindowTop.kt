@@ -4,7 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -22,13 +22,14 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.desktop.design.AtHand
 import com.oneuibook.siren.next.desktop.ffi.FrameButton
 import com.oneuibook.siren.next.ui.LocalMenus
 import kotlin.math.roundToInt
 
 /**
  * What the window's upper right corner holds over every page: its three buttons, or, while it covers the whole screen (F11,
- * [covers]) and has none, the way back out. It also keeps [frame] told how high the row is.
+ * [covers]) and has none, the way back out, there once the mouse nears it ([AtHand]). It also keeps [frame] told how high the row is.
  */
 @Composable
 fun BoxScope.WindowTop(frame: WindowFrame, filled: Boolean, covers: Boolean, leave: () -> Unit, press: (FrameButton) -> Unit) {
@@ -41,14 +42,16 @@ fun BoxScope.WindowTop(frame: WindowFrame, filled: Boolean, covers: Boolean, lea
         WindowButtons(frame, look.text, filled, Modifier.align(Alignment.TopEnd), names, press)
         return
     }
-    Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(32.dp).testTag(TAG_LEAVE).pressable(Press.ICON, leave, stringResource(R.string.pc_full_leave))
-        .background(look.text.copy(alpha = 0.08f), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(14.dp)) {
-            val line = (density * 1.4f).roundToInt().coerceAtLeast(1).toFloat()
-            val w = size.width
-            // (two corners that point inwards)
-            fun corner(at: Offset, out: Float) = Path().apply { moveTo(at.x, at.y + out); lineTo(at.x, at.y); lineTo(at.x + out, at.y) }
-            for ((at, out) in listOf(Offset(w * 0.4f, w * 0.4f) to -w * 0.4f, Offset(w * 0.6f, w * 0.6f) to w * 0.4f)) drawPath(corner(at, out), look.text, style = Stroke(line))
+    AtHand(Alignment.TopEnd, PaddingValues(start = 64.dp, top = 6.dp, end = 6.dp, bottom = 64.dp)) {
+        Box(Modifier.size(32.dp).testTag(TAG_LEAVE).pressable(Press.ICON, leave, stringResource(R.string.pc_full_leave))
+            .background(look.text.copy(alpha = 0.08f), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(14.dp)) {
+                val line = (density * 1.4f).roundToInt().coerceAtLeast(1).toFloat()
+                val w = size.width
+                // (two corners that point inwards)
+                fun corner(at: Offset, out: Float) = Path().apply { moveTo(at.x, at.y + out); lineTo(at.x, at.y); lineTo(at.x + out, at.y) }
+                for ((at, out) in listOf(Offset(w * 0.4f, w * 0.4f) to -w * 0.4f, Offset(w * 0.6f, w * 0.6f) to w * 0.4f)) drawPath(corner(at, out), look.text, style = Stroke(line))
+            }
         }
     }
 }
