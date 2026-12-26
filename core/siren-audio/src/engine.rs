@@ -1,5 +1,5 @@
 //! The songs as the app handles them: opened, started, moved and let go from any thread. Each has a thread of its own
-//! that decodes ahead; the [`Mixer`] takes from that what the output asks for.
+//! that decodes ahead; the [`Mixer`] takes from that what the output asks for. One kind is not decoded: [`pipe`].
 
 use crate::decode::{Decoder, Info, OpenError};
 use crate::gain::Curve;
@@ -13,6 +13,10 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::*}
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::Duration;
 
+pub use pipe::Came;
+
+mod pipe;
+
 /// What becomes of a song, told from the engine's threads.
 pub trait Events: Send + Sync {
     /// It is open and its first samples are there. Once, before anything but the last two.
@@ -23,6 +27,11 @@ pub trait Events: Send + Sync {
     fn failed(&self, why: String);
     /// Not a format read here.
     fn unsupported(&self, why: String);
+    /// Only of a [`pipe`]'s voice: there is something to be heard from now on (told again when it may have come to rest in
+    /// between), or it stands still. On the thread that reads the pipe, which goes on when this returns.
+    fn flows(&self, _on: bool) {}
+    /// Only of a [`pipe`]'s voice: what was not heard yet is not to be heard any more. The engine has thrown away its part.
+    fn flushed(&self) {}
 }
 
 pub struct Engine {
@@ -57,6 +66,8 @@ struct Song {
     gone: AtomicBool,
     order: Mutex<Order>,
     wake: Condvar,
+    /// It is not decoded: it comes through a pipe.
+    fed: Option<pipe::Fed>,
 }
 
 /// Nothing was asked: it plays when the song before hands over.
@@ -106,29 +117,7 @@ impl Engine {
         start_ms: u64,
         events: Arc<dyn Events>,
     ) -> Voice {
-        let song = {
-            let mut c = hold(&self.control);
-            let song = Arc::new(Song {
-                id: c.next_id,
-                engine: Arc::downgrade(self),
-                events,
-                told: Arc::new(Told::new()),
-                info: OnceLock::new(),
-                length_us: AtomicU64::new(0),
-                target_us: AtomicU64::new(start_ms * 1000),
-                rate: AtomicU32::new(0),
-                asked: AtomicU8::new(WAIT),
-                end_told: AtomicBool::new(false),
-                gone: AtomicBool::new(false),
-                order: Mutex::default(),
-                wake: Condvar::new(),
-            });
-            c.next_id += 1;
-            c.songs.retain(|s| s.strong_count() > 0);
-            c.songs.push(Arc::downgrade(&song));
-            c.send(Cmd::Add(song.id, song.told.clone()));
-            song
-        };
+        let song = self.add(start_ms, events, None);
         let worker = song.clone();
         let started = std::thread::Builder::new()
             .name("siren-decode".to_owned())
@@ -137,6 +126,31 @@ impl Engine {
             song.events.failed(e.to_string());
         }
         Voice { song }
+    }
+
+    fn add(self: &Arc<Self>, start_ms: u64, events: Arc<dyn Events>, fed: Option<pipe::Fed>) -> Arc<Song> {
+        let mut c = hold(&self.control);
+        let song = Arc::new(Song {
+            id: c.next_id,
+            engine: Arc::downgrade(self),
+            events,
+            told: Arc::new(Told::new()),
+            info: OnceLock::new(),
+            length_us: AtomicU64::new(0),
+            target_us: AtomicU64::new(start_ms * 1000),
+            rate: AtomicU32::new(0),
+            asked: AtomicU8::new(WAIT),
+            end_told: AtomicBool::new(false),
+            gone: AtomicBool::new(false),
+            order: Mutex::default(),
+            wake: Condvar::new(),
+            fed,
+        });
+        c.next_id += 1;
+        c.songs.retain(|s| s.strong_count() > 0);
+        c.songs.push(Arc::downgrade(&song));
+        c.send(Cmd::Add(song.id, song.told.clone()));
+        song
     }
 
     /// Frames mixed since the start.
@@ -153,10 +167,18 @@ impl Engine {
             c.songs
                 .iter()
                 .filter_map(Weak::upgrade)
-                .filter(|s| s.ended(heard) && !s.end_told.swap(true, AcqRel))
+                .filter(|s| match &s.fed {
+                    Some(f) => f.tend(s, heard),
+                    None => s.ended(heard) && !s.end_told.swap(true, AcqRel),
+                })
                 .collect()
         };
         for s in ended {
+            // (more of it may come: it is still asked to play)
+            if s.fed.is_some() {
+                s.events.ended();
+                continue;
+            }
             s.asked.store(PAUSE, Release);
             let broke = hold(&s.order).broke.clone();
             match broke {
@@ -168,7 +190,13 @@ impl Engine {
 
     /// The output threw away what it had not played yet (`heard` starts again at [`Engine::mixed`]).
     pub fn cut(&self) {
-        hold(&self.control).send(Cmd::Cut);
+        let mut c = hold(&self.control);
+        c.send(Cmd::Cut);
+        for s in c.songs.iter().filter_map(Weak::upgrade) {
+            if let Some(f) = &s.fed {
+                f.heard(self.mixed());
+            }
+        }
     }
 }
 
@@ -211,7 +239,7 @@ impl Song {
         }
     }
 
-    /// The rate another song sounds at now.
+    /// The rate another song sounds at now (one from a pipe is never joined by a crossfade).
     fn rate_of_others(&self) -> Option<u32> {
         let e = self.engine.upgrade()?;
         let c = hold(&e.control);
@@ -219,7 +247,7 @@ impl Song {
             .songs
             .iter()
             .filter_map(Weak::upgrade)
-            .filter(|o| o.id != self.id && o.sounding());
+            .filter(|o| o.id != self.id && o.fed.is_none() && o.sounding());
         others.map(|o| o.rate.load(Acquire)).find(|r| *r > 0)
     }
 
@@ -244,7 +272,8 @@ impl Voice {
             self.seek(0);
         }
         // (with another song sounding, a crossfade: this one is made at the output's rate, whatever its own is)
-        if let Some(rate) = s.rate_of_others()
+        if s.fed.is_none()
+            && let Some(rate) = s.rate_of_others()
             && s.rate.load(Acquire) != rate
         {
             s.wake(|o| {
@@ -260,10 +289,17 @@ impl Voice {
     pub fn pause(&self) {
         self.song.asked.store(PAUSE, Release);
         self.song.send(Cmd::Pause(self.song.id));
+        if self.song.fed.is_some() {
+            self.song.wake(|_| {});
+        }
     }
 
+    /// A voice from a [`pipe`] only goes back, and only over what was mixed last: to where it was heard to.
     pub fn seek(&self, ms: u64) {
         let s = &self.song;
+        if s.fed.is_some() {
+            return s.send(Cmd::Back(s.id, ms * 1000));
+        }
         s.target_us.store(ms * 1000, Release);
         let rate = s.rate_of_others();
         s.wake(|o| {
@@ -332,6 +368,11 @@ impl Voice {
             }
     }
 
+    /// What came through its pipe; None for a song that is decoded.
+    pub fn came(&self) -> Option<Came> {
+        self.song.fed.as_ref().map(pipe::Fed::came)
+    }
+
     pub fn info(&self) -> Option<Info> {
         self.song.info.get().cloned()
     }
@@ -341,6 +382,9 @@ impl Voice {
             self.song.asked.store(PAUSE, Release);
             self.song.send(Cmd::Remove(self.song.id));
             self.song.wake(|_| {});
+            if let Some(f) = &self.song.fed {
+                f.nudge();
+            }
         }
     }
 }
@@ -392,6 +436,7 @@ fn work(s: &Song, open: impl FnOnce() -> io::Result<Arc<dyn Source>>) {
                 start_us,
                 turn,
                 over: AtomicBool::new(false),
+                last: AtomicBool::new(false),
             });
             s.rate.store(rate, Release);
             // (at once: what sounded of the old place stops now, not when the new one is there)

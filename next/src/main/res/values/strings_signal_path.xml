@@ -32,6 +32,8 @@
     <string name="sig_source">Song</string>
     <string name="sig_source_file">Read from the file</string>
     <string name="sig_source_ytm">As YouTube Music gives it</string>
+    <string name="sig_source_told">As Spotify gives it</string>
+    <string name="sig_source_came">came in as %1$s</string>
     <string name="sig_source_spotify">Not read from the song. Spotify\'s documents say %1$s</string>
     <string name="sig_source_unread">Format not read</string>
     <string name="sig_siren">Siren</string>
@@ -42,6 +44,7 @@
     <string name="sig_siren_rate">fitted to %1$s</string>
     <string name="sig_siren_gain">ReplayGain %1$sdB</string>
     <string name="sig_siren_balance">balance %1$s%%</string>
+    <string name="sig_siren_spotify">Volume set in Spotify %1$sdB</string>
     <string name="sig_siren_crossfade">crossfade %1$d s</string>
     <string name="sig_siren_fade">pause fade</string>
     <string name="sig_siren_past">Played by Spotify\'s own player</string>
@@ -107,6 +110,7 @@
     <!-- 유선 무손실 (13.3): the switch in Settings > 소리, the quality line's capsule, and what the page says of it -->
     <string name="wired_lossless">Wired lossless</string>
     <string name="wired_lossless_note">With a USB DAC or USB-C earphones, songs on this device and on your music servers go out at their own rate and Siren leaves their sound alone. Meanwhile crossfade, ReplayGain, balance, fades and the equalizer are not used, and unplugging always pauses. Spotify, YouTube Music, Bluetooth and the speaker play as before.</string>
+    <string name="wired_lossless_note_spotify">With a USB DAC or USB-C earphones, songs on this device and on your music servers, and Spotify lossless, go out at their own rate and Siren leaves their sound alone. Meanwhile crossfade, ReplayGain, balance, fades and the equalizer are not used, and unplugging always pauses. YouTube Music, Bluetooth and the speaker play as before.</string>
     <string name="wired_lossless_old">Needs Android 14 or later</string>
     <string name="wired_lossless_off_now">Off in wired lossless</string>
     <string name="wired_lossless_through">Passed through (wired lossless)</string>
@@ -115,6 +119,7 @@
     <string name="sig_wl_failed">Not opened as wired lossless</string>
     <string name="sig_wl_failed_note">The song\'s own rate, %1$s, was asked for but not opened. This song plays the ordinary way.</string>
     <string name="sig_wl_song">Wired lossless is only for songs on this device and your music servers that Siren plays itself.</string>
+    <string name="sig_wl_song_spotify">Wired lossless is only for songs on this device and your music servers, and for Spotify lossless, that Siren plays itself.</string>
     <string name="sig_wl_output">The sound does not go to a USB device, so wired lossless is not used.</string>
     <string name="sig_wl_rate">There is no %1$s output for the connected device, so wired lossless is not used.</string>
     <string name="sig_wl_taken">Another app changed the connected device\'s output. Siren asks again with the next song.</string>
@@ -128,4 +133,5 @@
     <string name="sig_wl_asked_unread">Asked for %1$s, but how it was opened could not be read</string>
     <string name="sig_wl_asked_note">Asked %1$s. The song\'s own rate, other apps\' sound may be mixed in</string>
     <string name="sig_wired_rates_on_note">%1$s can open this device at a song\'s own rate, 44.1kHz included. Wired lossless is on, so songs on this device and your music servers are opened this way.</string>
+    <string name="sig_wired_rates_on_note_spotify">%1$s can open this device at a song\'s own rate, 44.1kHz included. Wired lossless is on, so songs on this device and your music servers, and Spotify lossless, are opened this way.</string>
 </resources>

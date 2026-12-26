@@ -99,6 +99,53 @@ PC에 남은 것: `SoloistFiles`(파일, zip, 서명), `SoloistZip`, `SoloistFet
 
 1. 설치할 때 Play Protect가 막거나 묻는지.
 2. 설정 > Debug > "리눅스 런타임 확인"이 두 길 모두 괜찮다고 나오는지.
+## 폰의 Spotify 무손실 2단계(SP2): 소리의 길 (2026-12-26, 브랜치 `claude/project-thread-n17499`)
+
+계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md` §4와 §8.2(계획서 둘은 `claude/project-thread-ctl9ej` `0a3c25d2`에서 이 파일들만 가져옴). 바탕은 `4ap90z` `e683038d`. **앱에서 달라지는 것은 아직 없음**: 파이프를 여는 곳이 없고, 그 일은 SP4임. 앱 버전 그대로, APK 없음, 새 라이브러리와 크레이트와 권한 없음. 코어는 0.7.0에서 **0.8.0**(`desktop/native/Cargo.lock`의 두 줄도).
+
+**한 것**
+
+| 자리 | 하는 일 |
+|---|---|
+| `core/siren-audio/src/engine/pipe.rs` | 엔진의 새 목소리: 이름 있는 파이프로 오는 샘플(§4.2의 글)을 디코드도 리샘플도 하지 않고 믹서에 넣음. 엶, 소리, 멈춤, 비움, 닫음, 끊김. 받는 스레드 하나, 앞서 받아 두는 길이 0.6초 |
+| 같은 곳 | §4.2의 수(`SLR_PULSE_AHEAD`): 받았지만 아직 들리지 않은 길이를 받는 스레드가 파일의 제자리에 씀. 글이 오지 않는 동안에도 들리는 만큼 줄어듦 |
+| `core/siren-ffi/src/sound.rs` | `SoundEngine.openPipe`, `SoundVoice.came`, `PipeEvents`, `PipeCame`. Windows에서는 "못 읽는 형식"으로 답함 |
+| `next/…/local/PipeVoice.kt` | 폰쪽. 있는 출력 하나(`SongOut`)로 냄. 좌우 밸런스와 수면 타이머는 내 곡과 같이, 음량 평준화는 걸지 않음 |
+| `output/WiredLossless.kt` | 이 목소리로 나오는 Spotify 곡도 유선 무손실의 대상(`own`). 내 곡의 규칙과 테스트는 그대로 |
+| `output/SignalPath.kt`, `SignalProbe.kt` | `Song.SPOTIFY` + `Engine.CORE`: 온 형식, Spotify가 말한 음질, Siren이 손댔는지를 내 곡과 같은 줄로. 세 언어 |
+
+**SP4가 부를 곳**
+
+1. 차례는 `LinuxRuntime.prepare()`(SP1) → `PipeVoice.open(context, runtime.pipe, runtime.ahead, told)` → `LinuxRuntime.start(Program.SOLOIST, …)`. `open`이 그 자리에 파이프를 새로 만들므로 반드시 켜기 **전에**. Soloist를 한 번 켤 때마다 하나씩 새로 열고, 끝나면 `release()`.
+2. 소리가 오면 저절로 남. `Told.flows(true/false)`에서 오디오 포커스를 얻고 놓음. 전화 같은 때는 `pause()`(바로 조용해지고 잃는 것 없음), 돌아오면 `play()`. 포커스를 얻은 뒤에만 내려면 열자마자 `pause()`해 둠.
+3. `Told.failed`(파이프가 어긋남, 출력이 안 열림): 새로 켬. `Told.unsupported`: 웹 플레이어로.
+4. `setVolume(k)`: Spotify의 음량 막대. **0~100을 샘플에 곱할 수로 바꾸는 법은 정하지 않았음**(SP4). 100은 1이어야 함. `fade(…)`는 기다릴 시간(ms)을 돌려주고, 유선 무손실 중에는 0(페이드 없음).
+   - SP3(`byppya`)의 규칙과 이을 때: `SoloistHost.Player.level(k)`는 16ms마다 오는 페이드의 걸음이므로 `setVolume`이 아니라 `fade(FadeCurve.SMOOTH, null, k, 16)`으로(유선 무손실 중에는 저절로 아무것도 하지 않음). 앱 자신의 줄임(수면 타이머)은 `SirenApp.pageLevel`이 이미 이 목소리에 걸므로 `SpotifySoloist.setLevel`로 한 번 더 넘기지 않음(두 번 줄어듦).
+5. 곡이 바뀌면 `nextSong()`, 웹 플레이어가 이어받으면 `away()`(그때부터 Spotify 곡은 유선 무손실과 신호 경로에서 전처럼 웹 플레이어의 것).
+6. 기능 스위치와 같이 `WiredLossless.spotify(on)`(`wired.start` 뒤에): 설정과 신호 경로의 유선 무손실 설명이 Spotify 무손실도 말함. 끄면 지금 문장 그대로.
+7. `Quality.ofSpotify`: 아직 모르면 null. 배지는 재생 상태, 유선 무손실의 상태, `PipeVoice.plays`가 바뀔 때만 다시 따지므로, 음질만 늦게 오는 때에 다시 따지게 하는 것은 SP4.
+8. 상태 복사: `came()`(샘플레이트, 받은 프레임, Soloist 쪽 끊김, 알려 준 길이), `heardMs()`(마지막 비움 뒤로 들린 길이, §4.6의 "앱이 세어 본 위치"), `SongOut.breaks`(출력 쪽 끊김).
+9. 하지 않은 것(SP4): 오디오 포커스, Wi-Fi 잠금(YouTube Music 곡은 `LocalVoice.Wifi`를 씀), 이어폰이 뽑혔을 때 실제로 멈추는 것(유선 무손실 중이면 설정과 상관없이 멈추라고 말하는 것까지는 됨).
+
+**계획과 다르거나 계획에 없던 것**
+
+- Spotify의 음량 막대는 유선 무손실 중에도 먹힘(사용자가 직접 움직인 것이라). 그때는 배지가 사라지고 신호 경로가 "Spotify에서 정한 음량 −6.0dB"라고 말함. 밸런스, 수면 타이머, 페이드는 내 곡처럼 쓰지 않음.
+- 유선 무손실의 문장 셋은 고치지 않고 "Spotify 무손실"까지 말하는 것을 하나씩 더 둠: 스위치가 꺼졌거나 정식 빌드이면 지금 문장이 맞기 때문.
+- 고친 것 하나(내 곡에도 있던 것): 멈추는 중에 출력을 비우면 그 곡이 다음 곡과 같이 울릴 수 있었음(`mixer.rs`의 `Slot::halt`).
+- 파이프의 크기를 16KB로 줄임(기본 64KB): 멈춤이 그 뒤에 줄 서 있기 때문. 크레이트 없이 `fcntl`과 `poll`을 부름.
+- 비운 뒤 첫 10ms에는 옛 소리의 끝이 겹쳐 사라짐(내 곡의 탐색과 같은 부드러운 이음).
+
+**PC 줄(`h2ucww`)과 합칠 때**: 거기서 더한 `takes`(출력이 받는 샘플레이트)는 이 목소리를 건너뛰어야 함(지금 짜임으로는 저절로 그렇게 됨: 이 목소리에는 `info`가 없음). 대신 `pipe.rs`의 `Reader::open`에서 `takes`에 없는 샘플레이트를 "못 읽는 형식"으로 답하게 한 줄 더함. `Stream { … }`를 만드는 곳에는 `last`가 필요함.
+
+**테스트**
+
+- 코어 전체 통과. 새것: `core/siren-audio/tests/pipe.rs` 15개(진짜 파이프와 지어낸 글), `ring.rs`와 FFI에 하나씩.
+- 폰: `PipeVoiceTest` 17개, `SignalPathTest`·`WiredLosslessTest`·`SignalPathPageTest`에 더함. 있던 `WiredLosslessTest`와 `SongVoiceTest`는 고치지 않고 통과.
+- SP1(`mpxif9`)의 소리 대역과 이 엔진을 컴퓨터에서 직접 이어 봄(저장소 밖): 샘플이 모두 순서대로 그대로 옴, 멈춤·이어 감·비움·끝이 맞음, 대역이 프로그램에 답하는 "들린 위치"가 실제로 들린 것과 0~22ms 차이.
+- 전체: 폰 단위 테스트 전체, 폰 동작 테스트 129묶음 전체, PC 앱 259개(251 통과, 전부터 조건부로 건너뛰는 8) 모두 실패 없음. 폰의 두 묶음은 한 번에 끝까지 돌린 것이 아니라 나눠 돌린 것임: 단위는 도중에 메모리가 모자라 끊겨 남은 묶음을 따로, 동작은 세 번에 나눠. `desktop/native`도 새 코어와 잠금 파일(`--locked`)로 컴파일됨. `checkFastMethodSizes` 통과.
+- SP1(`mpxif9`)과 SP3(`byppya`)의 브랜치와 각각 합쳐 봄(커밋하지 않음): 코드에 충돌 없음. 둘 다 이 문서 맨 위에 적으므로 여기만 손으로.
+
+**[실기기]** 없음(SP4 뒤에 같이). 유선 무손실은 내 곡에서도 아직 실기기에서 확인되지 않았음.
 
 ## 끊김 4차: 플레이어 여닫기, 끌어내리는 첫 순간, 다 닫힌 다음 프레임 (2026-12-26, 브랜치 `claude/project-thread-7b8o2s`)
 

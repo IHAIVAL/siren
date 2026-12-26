@@ -6,7 +6,7 @@ use crate::hold;
 use siren_audio::gain::{self, Curve};
 use siren_audio::source::{FileSource, Source};
 use siren_audio::tags::{self, Tags};
-use siren_audio::{Engine, Events, Mixer, Voice};
+use siren_audio::{Came, Engine, Events, Mixer, Voice};
 use std::io;
 use std::sync::{Arc, Mutex};
 
@@ -63,6 +63,48 @@ impl Events for Told {
     }
     fn unsupported(&self, why: String) {
         self.0.unsupported(why);
+    }
+}
+
+/// What becomes of a voice fed from a pipe ([`SoundEngine::open_pipe`]). Told on the engine's threads; what is told on the one
+/// that reads the pipe (all but `ended`) holds it up until it returns.
+#[uniffi::export(with_foreign)]
+pub trait PipeEvents: Send + Sync {
+    /// The pipe is being read. First, once.
+    fn ready(&self);
+    /// There is something to be heard from now on: to be played (told again when the output may have come to rest in
+    /// between). Or it stands still where it is.
+    fn flows(&self, on: bool);
+    /// What was not heard yet is not to be heard any more: what the output holds of it is for the caller to throw away.
+    fn flushed(&self);
+    /// All that came was heard; more may come. ([`PipeCame::flows`] says whether it has by the time this is read.)
+    fn ended(&self);
+    /// The pipe could not be opened, or what came through it makes no sense: nothing more is read.
+    fn failed(&self, why: String);
+    /// The sound has a format that is not taken, or there are no such pipes here: nothing more is read.
+    fn unsupported(&self, why: String);
+}
+
+struct Piped(Arc<dyn PipeEvents>);
+
+impl Events for Piped {
+    fn ready(&self) {
+        self.0.ready();
+    }
+    fn ended(&self) {
+        self.0.ended();
+    }
+    fn failed(&self, why: String) {
+        self.0.failed(why);
+    }
+    fn unsupported(&self, why: String) {
+        self.0.unsupported(why);
+    }
+    fn flows(&self, on: bool) {
+        self.0.flows(on);
+    }
+    fn flushed(&self) {
+        self.0.flushed();
     }
 }
 
@@ -195,6 +237,17 @@ impl SoundEngine {
     ) -> Arc<SoundVoice> {
         self.open(move || stream.open(), start_ms, events)
     }
+
+    /// A voice for the sound another program writes into the named pipe at `path`, 32-bit floats in the messages of
+    /// docs/SOLOIST_PHONE_SIREN_PLAN.md 4.2. `ahead`: a file of one number the program reads, the length (µs) of what was
+    /// taken from the pipe and is not heard yet; made when it is not there, and kept up to date. On Android and Linux only:
+    /// elsewhere the answer is [`PipeEvents::unsupported`].
+    pub fn open_pipe(&self, path: String, ahead: Option<String>, events: Arc<dyn PipeEvents>) -> Arc<SoundVoice> {
+        let voice = self
+            .engine
+            .pipe(path.into(), ahead.map(Into::into), Arc::new(Piped(events)));
+        Arc::new(SoundVoice(voice))
+    }
 }
 
 impl SoundEngine {
@@ -263,6 +316,26 @@ impl SoundVoice {
     pub fn release(&self) {
         self.0.release();
     }
+    /// What came through its pipe; None for a voice that has none.
+    pub fn came(&self) -> Option<PipeCame> {
+        self.0.came()
+    }
+}
+
+pub type PipeCame = Came;
+
+#[uniffi::remote(Record)]
+pub struct PipeCame {
+    /// Frames a second, of the sound opened last; 0: none was yet. Always 32-bit floats, left and right.
+    pub rate: u32,
+    /// All frames since the voice was made.
+    pub frames: u64,
+    /// How often the sound broke off and went on: the program was too slow.
+    pub gaps: u32,
+    /// What was taken from the pipe and not heard yet, as the program was told last.
+    pub ahead_us: u32,
+    /// Something is to be heard.
+    pub flows: bool,
 }
 
 pub type FadeCurve = Curve;
@@ -346,6 +419,38 @@ mod tests {
         fn unsupported(&self, why: String) {
             self.say(&why);
         }
+    }
+
+    impl PipeEvents for Says {
+        fn ready(&self) {
+            self.say("ready");
+        }
+        fn flows(&self, on: bool) {
+            self.say(if on { "flows" } else { "stands" });
+        }
+        fn flushed(&self) {
+            self.say("flushed");
+        }
+        fn ended(&self) {
+            self.say("ended");
+        }
+        fn failed(&self, _: String) {
+            self.say("failed");
+        }
+        fn unsupported(&self, why: String) {
+            self.say(&why);
+        }
+    }
+
+    #[test]
+    fn a_pipe_that_is_not_there_is_told() {
+        let (tell, told) = channel();
+        let e = SoundEngine::new(44_100);
+        let v = e.open_pipe("/nowhere/pipe".to_owned(), None, Arc::new(Says(Mutex::new(tell))));
+        let here = cfg!(any(target_os = "linux", target_os = "android"));
+        let want = if here { "failed" } else { "no named pipes here" };
+        assert_eq!(told.recv_timeout(Duration::from_secs(10)).as_deref(), Ok(want));
+        assert_eq!(v.came().map(|c| (c.rate, c.frames, c.flows)), Some((0, 0, false)));
     }
 
     /// As Android hands a song over: a descriptor, with the file somewhere inside it (an asset, a backup).

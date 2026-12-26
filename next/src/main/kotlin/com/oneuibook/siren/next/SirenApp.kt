@@ -157,6 +157,8 @@ class SirenApp : Application() {
         internal set
     lateinit var local: com.oneuibook.siren.next.local.LocalPlayback
         internal set
+    /** Spotify's songs that Siren plays itself. */
+    private val pipe = com.oneuibook.siren.next.local.PipeVoice
     lateinit var play: com.oneuibook.siren.next.playback.PlayRouter
         internal set
     /** 2.5.2 B-3: the lyric line for the lock screen (off unless Settings > Lyrics turns it on). */
@@ -446,7 +448,7 @@ class SirenApp : Application() {
             }
             override fun playedFrom(i: Int) = upNext.playedFrom(i)
             override fun problem(p: SpotifyPlayback.Problem) = sayProblem(p)
-            override fun pageLevel(k: Float) = SpotifyWebDevice.setLevel(k)
+            override fun pageLevel(k: Float) { SpotifyWebDevice.setLevel(k); pipe.setLevel(k) }
 
             override fun libraryRead() = library.state.value.loaded
             override fun file(e: Entry) = library.byId()["local:" + e.id] ?: library.songs.firstOrNull { it.uri == e.uri }
@@ -469,13 +471,14 @@ class SirenApp : Application() {
         val awake = com.oneuibook.siren.next.playback.SleepAwake(this)
         val sleep = play.sleep.also { t -> t.changed = { awake.look(t.active(), t.remainingMs(), store.value) } }
         scope.launch { store.state.collect { sleep.changed() } }
-        // (유선 무손실: it is for songs of the user's own playing here, and its badge for what was measured of this very song)
+        // (유선 무손실: it is for songs of the user's own playing here and Spotify's that come through the pipe, and its badge for
+        // what was measured of this very song)
         val wired = com.oneuibook.siren.next.output.WiredLossless
         local.wired = wired
-        wired.start(this, prefs, here = { wired.own(store.value) }, changed = { local.soundChanged(); local.queueChanged() })
-        scope.launch { store.state.map(wired::own).distinctUntilChanged().collect { wired.look() } }
+        wired.start(this, prefs, here = { wired.own(store.value) }, changed = { soundAgain() })
+        scope.launch { combine(store.state, pipe.plays) { s, _ -> wired.own(s) }.distinctUntilChanged().collect { wired.look() } }
         scope.launch {
-            combine(store.state.map { it to Quality.of(it) }.distinctUntilChangedBy { it.second to wired.own(it.first) }, wired.state) { (s, q), w -> wired.own(s) && wired.badge(w, q) }
+            combine(store.state.map { it to Quality.of(it) }.distinctUntilChangedBy { it.second to wired.own(it.first) }, wired.state, pipe.plays) { (s, q), w, _ -> wired.own(s) && wired.badge(w, q) }
                 .collect { com.oneuibook.siren.next.ui.QualityBadge.wired = it }
         }
         dormant.whenAwake { scope.launch { while (true) { kotlinx.coroutines.delay(1000); play.watch() } } }
@@ -484,7 +487,7 @@ class SirenApp : Application() {
             registerReceiver(object : android.content.BroadcastReceiver() {
                 override fun onReceive(c: Context, i: android.content.Intent) {
                     if (i.action == android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY && !ownSwitch())
-                        play.onNoisy(prefs.getBoolean(com.oneuibook.siren.next.local.LocalPlayback.PREF_UNPLUG, true))
+                        play.onNoisy(prefs.getBoolean(com.oneuibook.siren.next.local.LocalPlayback.PREF_UNPLUG, true) || (pipe.plays.value && wired.pausesUnplugged))
                 }
             }, android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         }
@@ -995,6 +998,9 @@ class SirenApp : Application() {
         } }
     }
 
+    /** A sound setting changed, or 유선 무손실 begins or ends: what plays hears it at once. Main thread. */
+    internal fun soundAgain() { local.soundChanged(); local.queueChanged(); pipe.soundChanged() }
+
     /**
      * A settings backup was read in: what holds a setting since the app started reads it again (the pages do as the activity
      * is made anew, which follows). The rest reads its settings each time. Main thread.
@@ -1008,7 +1014,7 @@ class SirenApp : Application() {
         lyricOffsets.again(listOfNotNull(store.value.track?.id) + store.value.upNext.take(1).map { it.id })
         if (BuildConfig.TEST_APP) SpotifyWebDevice.setRest(browse.prefs.getBoolean(SpotifyWebDevice.PREF_REST, false))
         // (the sound's own, the up-next list's, and albums in several discs as one)
-        local.soundChanged(); local.queueChanged()
+        soundAgain()
         library.reload()
         lockLyrics.follow()
         // (the lyrics in the file are on the disk now: they are read from there)

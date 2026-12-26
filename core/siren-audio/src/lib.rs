@@ -12,5 +12,5 @@ pub mod source;
 pub mod tags;
 
 pub use decode::{Decoder, Info, OpenError};
-pub use engine::{Engine, Events, Voice};
+pub use engine::{Came, Engine, Events, Voice};
 pub use mixer::{Filled, Mixer};

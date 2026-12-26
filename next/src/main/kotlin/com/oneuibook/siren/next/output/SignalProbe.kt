@@ -14,6 +14,7 @@ import androidx.annotation.RequiresApi
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.local.LocalSound
 import com.oneuibook.siren.next.local.LocalVoice
+import com.oneuibook.siren.next.local.PipeVoice
 import com.oneuibook.siren.next.local.ReplayGain
 import com.oneuibook.siren.next.local.SongOut
 import com.oneuibook.siren.next.state.OutputDevice.Kind
@@ -41,10 +42,12 @@ class SignalProbe(private val app: SirenApp) {
             else -> SignalFacts.Song.FILE
         }
         val own = song == SignalFacts.Song.FILE || song == SignalFacts.Song.YTM
-        // (Spotify's figures are what its documents say, not read from the song)
-        return SignalFacts(song, if (song == SignalFacts.Song.AWAY) s.output.name else "", if (own) Quality.of(s) else null,
-            set = SignalFacts.Settings(LocalSound.crossfadeMs(prefs) / 1000, if (own && t != null) gain(t.id.value) else 1f,
-                LocalSound.balance(prefs), LocalSound.pauseFadeMs(prefs) > 0),
+        // (of a song in Spotify's web player nothing is said but what Spotify's documents do; one that comes through the pipe has its own word)
+        val piped = song == SignalFacts.Song.SPOTIFY && PipeVoice.plays.value
+        return SignalFacts(song, if (song == SignalFacts.Song.AWAY) s.output.name else "", if (own || piped) Quality.of(s) else null,
+            // (Siren's crossfade is not for these: one song after the other comes through the same pipe)
+            set = SignalFacts.Settings(if (piped) 0 else LocalSound.crossfadeMs(prefs) / 1000, if (own && t != null) gain(t.id.value) else 1f,
+                LocalSound.balance(prefs), LocalSound.pauseFadeMs(prefs) > 0, if (piped) PipeVoice.now?.volume ?: 1f else 1f),
             tablet = DeviceForm.of(app) == DeviceForm.Form.TABLET)
     }
 
@@ -63,9 +66,9 @@ class SignalProbe(private val app: SirenApp) {
         val hz = SongOut.rateNow()
         val engine = when {
             song.song == SignalFacts.Song.NONE || song.song == SignalFacts.Song.AWAY -> SignalFacts.Engine.NONE
-            song.song == SignalFacts.Song.SPOTIFY -> SignalFacts.Engine.WEB
+            song.song == SignalFacts.Song.SPOTIFY && !PipeVoice.plays.value -> SignalFacts.Engine.WEB
             hz > 0 -> SignalFacts.Engine.CORE
-            LocalVoice.sounds() -> SignalFacts.Engine.PHONE
+            song.song != SignalFacts.Song.SPOTIFY && LocalVoice.sounds() -> SignalFacts.Engine.PHONE
             else -> SignalFacts.Engine.NONE
         }
         val own = engine == SignalFacts.Engine.CORE || engine == SignalFacts.Engine.PHONE
@@ -79,7 +82,8 @@ class SignalProbe(private val app: SirenApp) {
         val there = if (playsTo != null && system != null) playsTo.id == system.id else app.routes.preferredId == null
         val spec = if (kind == Kind.BLUETOOTH) runCatching { AudioInfo.current(app, route?.takeIf { it.kind == kind }) }.getOrNull() else null
         val wired = devs.filter { LocalRoutes.kindOf(it.type).let { k -> k == Kind.USB || k == Kind.WIRED } }.map(::wired)
-        return song.copy(engine = engine, trackHz = if (engine == SignalFacts.Engine.CORE) hz else 0, volume = volume(to),
+        val came = if (song.song == SignalFacts.Song.SPOTIFY && engine != SignalFacts.Engine.WEB) PipeVoice.now?.came()?.rate?.toInt()?.takeIf { it > 0 } else null
+        return song.copy(engine = engine, came = came?.let { SignalFacts.Opened(it, AudioFormat.ENCODING_PCM_FLOAT, 2) }, trackHz = if (engine == SignalFacts.Engine.CORE) hz else 0, volume = volume(to),
             opened = if (engine == SignalFacts.Engine.CORE) HardwareOut.now(MEASURE_MS) else null,
             untouched = if (engine == SignalFacts.Engine.CORE) SongOut.untouched() else null, lossless = WiredLossless.state.value,
             mixerHz = if (there) runCatching { AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC) }.getOrDefault(0).coerceAtLeast(0) else 0,
