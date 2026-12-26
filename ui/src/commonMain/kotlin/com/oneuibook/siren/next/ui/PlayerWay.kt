@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -30,25 +31,31 @@ import kotlinx.coroutines.flow.first
  * What of the way out of the music bar ([way], [Layout.opening]) the screen is composed from after all: each of these turns
  * once on the way, and only what reads it is composed for it.
  */
-internal class OpenSteps(way: State<PlayerLayout>, open: () -> Float, win: WindowSpec, ahead: () -> Boolean) {
+internal class OpenSteps(way: State<PlayerLayout>, open: () -> Float, win: WindowSpec, private val lives: Lives? = null, ahead: () -> Boolean) : RememberObserver {
+    private val mine = ArrayList<Live<*>>()
+    private fun <T> step(what: () -> T): State<T> = if (lives == null) derivedStateOf(what) else Live(lives, what).also { mine += it }
+    override fun onRemembered() = mine.forEach { it.onRemembered() }
+    override fun onForgotten() = mine.forEach { it.onForgotten() }
+    override fun onAbandoned() {}
+
     /** Where the pages are, or none: under the player standing open over the whole window, but for the moment before it leaves it ([PlayerMotion.ahead]). */
-    val pages: LBox? by derivedStateOf { way.value.pages ?: if (ahead()) win.box else null }
-    val shut: Boolean by derivedStateOf { open() <= 0f }
-    val begun: Boolean by derivedStateOf { open() > 0.001f }
+    val pages: LBox? by step { way.value.pages ?: if (ahead()) win.box else null }
+    val shut: Boolean by step { open() <= 0f }
+    val begun: Boolean by step { open() > 0.001f }
     /** On its way. */
-    val moves: Boolean by derivedStateOf { open().let { it > 0f && it < 1f } }
+    val moves: Boolean by step { open().let { it > 0f && it < 1f } }
     /** All but there: what it can do open it does from here on. */
-    val near: Boolean by derivedStateOf { open() >= 0.95f }
+    val near: Boolean by step { open() >= 0.95f }
     /** The pane has the status bar: all of it, or its end beside the pages. */
-    val fullTop: Boolean by derivedStateOf { top(way.value, open(), win) && way.value.pane.l <= 0.5f }
-    val beside: Boolean by derivedStateOf { way.value.let { top(it, open(), win) && standsBeside(it) } }
+    val fullTop: Boolean by step { top(way.value, open(), win) && way.value.pane.l <= 0.5f }
+    val beside: Boolean by step { way.value.let { top(it, open(), win) && standsBeside(it) } }
     /** Of what is behind the status bar more is the black the pages, made smaller, leave free than they ([UnderPlayer]). */
-    val gap: Boolean by derivedStateOf { way.value.pages != null && UnderPlayer.blackAtBar(open(), win.h, win.insets.top) }
+    val gap: Boolean by step { way.value.pages != null && UnderPlayer.blackAtBar(open(), win.h, win.insets.top) }
     /** The music bar's names are still there. */
-    val text: Boolean by derivedStateOf { way.value.let { it.bar != null && it.barText > 0.01f } }
+    val text: Boolean by step { way.value.let { it.bar != null && it.barText > 0.01f } }
     /** The band and the grip are there; the grip can be taken. */
-    val band: Boolean by derivedStateOf { way.value.bandAlpha > 0.004f }
-    val touch: Boolean by derivedStateOf { way.value.handleTouch }
+    val band: Boolean by step { way.value.bandAlpha > 0.004f }
+    val touch: Boolean by step { way.value.handleTouch }
 
     companion object {
         private fun top(l: PlayerLayout, k: Float, win: WindowSpec) = k >= 0.5f && l.pane.t <= 0.5f && l.pane.r >= win.w - 0.5f
@@ -97,10 +104,13 @@ fun Modifier.placed(at: () -> LBox): Modifier = this.layout { m, room ->
  * full window's ways made the whole player anew on every frame, about 500 composables of it). Read where a thing is laid out or
  * drawn it is as it is on that frame, and nothing is composed for it. Read where the screen is composed, that is composed again
  * only as this turns to another value: there it has to be something that turns once or twice on a way (there or not, a size of
- * letters), never a place or a strength.
+ * letters), never a place or a strength. All of a screen's are gone through once a frame, in one go ([Lives]).
  */
 @Composable
-internal fun <T> live(what: () -> T): State<T> = remember(what) { derivedStateOf(structuralEqualityPolicy(), what) }
+internal fun <T> live(what: () -> T): State<T> {
+    val lives = LocalLives.current ?: return remember(what) { derivedStateOf(structuralEqualityPolicy(), what) }
+    return remember(lives, what) { Live(lives, what) }
+}
 
 /** [placed], for a place given in a composition: told to its own one alone, and only when it is another place. */
 @Composable
