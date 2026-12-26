@@ -1,0 +1,3 @@
+05:21:24Z the newer one is there; Defender next
+memory free 12863 MB, to promise 15615 MB, disk free 21913 MB, 144 programs
+MsMpEng 321, pwsh 309, javaw 265, explorer 172, StartMenuExperienceHost 130
