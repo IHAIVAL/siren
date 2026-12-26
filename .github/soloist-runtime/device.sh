@@ -20,6 +20,8 @@ timeout 400 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)
 "$adb" shell 'getprop ro.build.version.release; getprop ro.build.version.sdk; getenforce'
 "$adb" shell 'settings put system screen_off_timeout 1800000; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'
 "$adb" install "$apk" || exit 1
+# (Siren asks for it as the lossless player is set up: Android 17 announces nothing to the Wi-Fi without it)
+"$adb" shell pm grant $PKG android.permission.ACCESS_LOCAL_NETWORK || exit 1
 "$adb" logcat -c
 "$adb" shell am start -W -n $PKG/com.oneuibook.siren.next.MainActivity -a $PKG.CI --es do linux
 for _ in $(seq 1 100); do

@@ -37,11 +37,18 @@ class AnnounceTest {
 
     @Test fun nothingElseIsTakenFromWhatItWrites() {
         val a = announce()
+        assertEquals("no", a.how)
         a.wait(true)
         for (l in listOf("ZeroConf service starting", "ZeroConf service on port 70000 path /zc", "ZeroConf service on port 0 path /zc", "logged in as someone", "")) a.heard(l)
         assertFalse(a.on)
+        assertEquals("not yet", a.how)
+        a.heard(line)
+        assertEquals("Android has not answered", "asked for", a.how)
+        a.wait(false)
+        assertEquals("no", a.how)
         val fails = Announce("Siren") { throw IllegalStateException("no such service") }
         fails.wait(true); fails.heard(line)
         assertFalse(fails.on)
+        assertEquals("refused, IllegalStateException", fails.how)
     }
 }

@@ -58,7 +58,7 @@ internal object CiSoloist {
             step("fetched", 60) { soloist.step == Step.NO_KEY && soloist.job == null }
             main { soloist.saveKey(KEY) }
             step("started", 60) { soloist.step == Step.PAIRING }
-            step("announced", 10) { place != null }
+            step("announced", 15) { place != null && "announced: yes" in host.report() }
             // (as Spotify's app does when this phone is picked there)
             val p = main { place!! }
             Socket(InetAddress.getByName("127.0.0.1"), p.port).use { s ->

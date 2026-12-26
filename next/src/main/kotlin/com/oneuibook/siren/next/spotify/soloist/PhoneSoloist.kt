@@ -234,7 +234,7 @@ class PhoneSoloist(
         val came = player?.voice?.came()
         return (if (came == null || came.rate == 0u) "sound: none came" else
             "sound: ${came.rate} Hz, ${came.frames.toLong() / came.rate.toLong()} s came, breaks ${came.gaps}, told ${came.aheadUs.toLong() / 1000} ms ahead") +
-            "; its volume ${if (volume < 0) "not known" else "$volume"}; errors: ${faults.line()}; announced ${player?.announce?.on == true}"
+            "; its volume ${if (volume < 0) "not known" else "$volume"}; errors: ${faults.line()}; announced: ${player?.announce?.how ?: "no"}"
     }
 
     companion object {

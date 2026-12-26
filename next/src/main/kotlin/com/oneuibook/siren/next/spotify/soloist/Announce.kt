@@ -11,7 +11,10 @@ import android.net.nsd.NsdServiceInfo
  */
 class Announce(private val name: String, private val tell: (Place) -> AutoCloseable) : AutoCloseable {
     /** Where Soloist listens for Spotify's app. */
-    class Place(val name: String, val port: Int, val path: String)
+    class Place(val name: String, val port: Int, val path: String) {
+        /** What became of it, for the report. */
+        @Volatile var answer = "asked for"
+    }
 
     private var place: Place? = null
     private var waits = false
@@ -31,10 +34,13 @@ class Announce(private val name: String, private val tell: (Place) -> AutoClosea
     fun wait(on: Boolean) = synchronized(this) { waits = on; look() }
 
     val on: Boolean get() = synchronized(this) { told != null }
+    /** For the report: nothing of where it listens. Android 17 refuses it without the permission for devices nearby. */
+    val how: String get() = synchronized(this) { if (told != null) place?.answer.orEmpty() else if (waits && !closed) refused ?: "not yet" else "no" }
+    private var refused: String? = null
 
     private fun look() {
         val p = place
-        if (!waits || closed || p == null) drop() else if (told == null) told = runCatching { tell(p) }.getOrNull()
+        if (!waits || closed || p == null) drop() else if (told == null) told = runCatching { tell(p) }.onFailure { refused = "refused, ${it.javaClass.simpleName}" }.getOrNull()
     }
     private fun drop() { told?.let { runCatching(it::close) }; told = null }
 
@@ -49,8 +55,8 @@ class Announce(private val name: String, private val tell: (Place) -> AutoClosea
         fun on(c: Context): (Place) -> AutoCloseable = { p ->
             val nsd = c.getSystemService(NsdManager::class.java)
             val listener = object : NsdManager.RegistrationListener {
-                override fun onServiceRegistered(i: NsdServiceInfo) {}
-                override fun onRegistrationFailed(i: NsdServiceInfo, error: Int) {}
+                override fun onServiceRegistered(i: NsdServiceInfo) { p.answer = "yes" }
+                override fun onRegistrationFailed(i: NsdServiceInfo, error: Int) { p.answer = "refused, $error" }
                 override fun onServiceUnregistered(i: NsdServiceInfo) {}
                 override fun onUnregistrationFailed(i: NsdServiceInfo, error: Int) {}
             }
