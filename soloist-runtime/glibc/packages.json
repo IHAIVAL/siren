@@ -1,0 +1,72 @@
+{
+ "arm64": [
+  {
+   "name": "libc6",
+   "version": "2.41-12+deb13u6",
+   "sha256": "ebcfd639bfc151e63d4826ea573aebc2a1cda2e0558b544fe712ea0fbd58ac30",
+   "licence": "LGPL-2.1-or-later and others, see its copyright file",
+   "urls": [
+    "https://deb.debian.org/debian-security/pool/updates/main/g/glibc/libc6_2.41-12+deb13u6_arm64.deb",
+    "https://snapshot.debian.org/archive/debian/20261226T000000Z/pool/main/g/glibc/libc6_2.41-12+deb13u6_arm64.deb"
+   ],
+   "source": "https://snapshot.debian.org/package/glibc/2.41-12+deb13u6/"
+  },
+  {
+   "name": "libgcc-s1",
+   "version": "14.2.0-19",
+   "sha256": "1108bc87879833d6d9a145f22a4a15cddb34e065b4b5f4b97bee586adbac2851",
+   "licence": "GPL-3.0 with the GCC Runtime Library Exception 3.1",
+   "urls": [
+    "https://deb.debian.org/debian/pool/main/g/gcc-14/libgcc-s1_14.2.0-19_arm64.deb",
+    "https://snapshot.debian.org/archive/debian/20261226T000000Z/pool/main/g/gcc-14/libgcc-s1_14.2.0-19_arm64.deb"
+   ],
+   "source": "https://snapshot.debian.org/package/gcc-14/14.2.0-19/"
+  },
+  {
+   "name": "libatomic1",
+   "version": "14.2.0-19",
+   "sha256": "7ccff90234484bf21ae5ecb79d25b6a84b2f4038f65dd139085b2e3a937cd8dc",
+   "licence": "GPL-3.0 with the GCC Runtime Library Exception 3.1",
+   "urls": [
+    "https://deb.debian.org/debian/pool/main/g/gcc-14/libatomic1_14.2.0-19_arm64.deb",
+    "https://snapshot.debian.org/archive/debian/20261226T000000Z/pool/main/g/gcc-14/libatomic1_14.2.0-19_arm64.deb"
+   ],
+   "source": "https://snapshot.debian.org/package/gcc-14/14.2.0-19/"
+  }
+ ],
+ "x86_64": [
+  {
+   "name": "libc6",
+   "version": "2.41-12+deb13u6",
+   "sha256": "e9bb3497fa0def62266ef6300d07ce830ef52d52922352723417d3719ef87f0e",
+   "licence": "LGPL-2.1-or-later and others, see its copyright file",
+   "urls": [
+    "https://deb.debian.org/debian-security/pool/updates/main/g/glibc/libc6_2.41-12+deb13u6_amd64.deb",
+    "https://snapshot.debian.org/archive/debian/20261226T000000Z/pool/main/g/glibc/libc6_2.41-12+deb13u6_amd64.deb"
+   ],
+   "source": "https://snapshot.debian.org/package/glibc/2.41-12+deb13u6/"
+  },
+  {
+   "name": "libgcc-s1",
+   "version": "14.2.0-19",
+   "sha256": "3c71917b490d1a17aed43196a2787a256ecf060526cdb20216a74bedc061b150",
+   "licence": "GPL-3.0 with the GCC Runtime Library Exception 3.1",
+   "urls": [
+    "https://deb.debian.org/debian/pool/main/g/gcc-14/libgcc-s1_14.2.0-19_amd64.deb",
+    "https://snapshot.debian.org/archive/debian/20261226T000000Z/pool/main/g/gcc-14/libgcc-s1_14.2.0-19_amd64.deb"
+   ],
+   "source": "https://snapshot.debian.org/package/gcc-14/14.2.0-19/"
+  },
+  {
+   "name": "libatomic1",
+   "version": "14.2.0-19",
+   "sha256": "212b399aae2f7299203d261a57e49372e09565a9a5ea971905f94a3960366c05",
+   "licence": "GPL-3.0 with the GCC Runtime Library Exception 3.1",
+   "urls": [
+    "https://deb.debian.org/debian/pool/main/g/gcc-14/libatomic1_14.2.0-19_amd64.deb",
+    "https://snapshot.debian.org/archive/debian/20261226T000000Z/pool/main/g/gcc-14/libatomic1_14.2.0-19_amd64.deb"
+   ],
+   "source": "https://snapshot.debian.org/package/gcc-14/14.2.0-19/"
+  }
+ ]
+}
