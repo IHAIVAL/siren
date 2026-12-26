@@ -1611,6 +1611,73 @@ fn a_hidden_page_leaves_the_keyboard_alone() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// TEMPORARY: as the self check does it: a sign-in window is closed for a page that forgets it, and the user's window opens at once.
+#[cfg(all(test, windows))]
+#[test]
+fn tmp_after_a_sign_in() {
+    use std::sync::mpsc::{Sender, channel};
+    use std::time::{Duration, Instant};
+    use tao::event::Event;
+    use tao::event_loop::ControlFlow;
+    use tao::platform::run_return::EventLoopExtRunReturn;
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
+    struct Player(Sender<String>);
+    impl WebListener for Player {
+        fn said(&self, _: String) { let _ = self.0.send("the player".to_owned()); }
+        fn signed_in(&self, _: String) {}
+        fn sign_in_closed(&self) {}
+        fn host_refused(&self, _: String) {}
+        fn failed(&self, reason: String) { let _ = self.0.send(reason); }
+    }
+    struct Session(Sender<String>);
+    impl SessionListener for Session {
+        fn at(&self, host: String) { let _ = self.0.send(host); }
+        fn signed_in(&self) {}
+        fn closed(&self) { let _ = self.0.send("closed".to_owned()); }
+        fn host_refused(&self, _: String) {}
+        fn failed(&self, reason: String) { let _ = self.0.send(reason); }
+    }
+    let in_front = || {
+        let mut text = [0u16; 200];
+        // SAFETY: as above.
+        let n = unsafe { GetWindowTextW(GetForegroundWindow(), &mut text) };
+        String::from_utf16_lossy(&text[..n.max(0) as usize])
+    };
+    let dir = std::env::temp_dir().join(format!("siren-keyboard2-{}", std::process::id()));
+    let (tell, told) = channel();
+    let page = "<!DOCTYPE html><script>window.ipc.postMessage('n\\there')</script>";
+    let pages = os::Pages::open(dir.to_string_lossy().into_owned(), page.to_owned(), "n".to_owned(), Arc::new(Player(tell.clone())));
+    println!("{:?}", told.recv_timeout(Duration::from_secs(60)));
+    pages.sign_in_site("siren test: sign-in".to_owned(), Arc::new(Session(tell)));
+    println!("{:?}", told.recv_timeout(Duration::from_secs(60)));
+    std::thread::sleep(Duration::from_secs(1));
+    println!("in front: {}", in_front());
+    let from = Instant::now();
+    pages.forget_site();
+    println!("{:?} {} ms", told.recv_timeout(Duration::from_secs(60)), from.elapsed().as_millis());
+    let (made, proxy) = channel();
+    std::thread::spawn(move || {
+        let mut events = os::events();
+        let window = tao::window::WindowBuilder::new().with_title("siren test: the user's window").build(&events).unwrap();
+        window.set_focus();
+        made.send(events.create_proxy()).unwrap();
+        events.run_return(|event, _, flow| {
+            *flow = ControlFlow::Wait;
+            if let Event::UserEvent(_) = event { *flow = ControlFlow::Exit }
+        });
+        drop(window);
+    });
+    let proxy = proxy.recv().unwrap();
+    let mut last = String::new();
+    while from.elapsed() < Duration::from_secs(7) {
+        let now = in_front();
+        if now != last { println!("{} ms: {now:?}", from.elapsed().as_millis()); last = now; }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    pages.close();
+    proxy.send_event(os::Ask::Close).ok().unwrap();
+}
+
 #[cfg(not(windows))]
 mod os {
     use super::{AccountListener, PageListener, ResultsListener, SessionListener, SiteListener, WebListener};

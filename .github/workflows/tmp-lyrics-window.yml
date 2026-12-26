@@ -1,0 +1,61 @@
+# Temporary: does a page that nobody sees take the keyboard, on Windows.
+name: tmp-lyrics-window
+on:
+  push:
+    branches: ['claude/project-thread-7h0xd5']
+    paths: ['.github/probe/**']
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc2-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          restore-keys: |
+            pc2-
+      - name: Try
+        working-directory: desktop/native
+        run: |
+          mkdir -p ../../out
+          for how in fixed before; do
+            if [ $how = before ]; then sed -i 's/with_focused(false)/with_focused(true)/' src/web.rs; fi
+            for i in 1 2 3; do
+              for t in a_hidden_page_leaves_the_keyboard_alone tmp_after_a_sign_in; do
+                echo "== $how $i $t" >> ../../out/said.txt
+                timeout 200 cargo test --locked $t -- --nocapture --test-threads=1 2>&1 | grep -vE "Compiling|^$|filtered out|running 0|Running|Doc-tests" >> ../../out/said.txt || true
+              done
+            done
+          done
+          cat ../../out/said.txt
+      - name: Keep
+        if: always()
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          timeout 180 git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/kept"
+          cd "$RUNNER_TEMP/kept"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git sparse-checkout set --no-cone /pc/none
+          for i in 1 2 3; do
+            timeout 60 git fetch -q --depth=1 --filter=blob:none origin u1-shots
+            git checkout -q -f -B u1-shots FETCH_HEAD
+            mkdir -p "pc/probe-$SHA"
+            cp -r "$GITHUB_WORKSPACE"/out/* "pc/probe-$SHA/" || true
+            git add -f --sparse pc
+            git commit -q -m "Lyrics browser probe $SHA"
+            timeout 60 git push -q origin u1-shots && break
+            sleep $((i * 3))
+          done
