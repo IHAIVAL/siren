@@ -58,6 +58,7 @@ import com.oneuibook.siren.next.share.ShareMotion
 import com.oneuibook.siren.next.share.Stretch
 import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.spotify.UrlHttp
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.ytm.Ytm

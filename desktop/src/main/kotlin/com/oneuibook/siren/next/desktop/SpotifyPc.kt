@@ -10,7 +10,9 @@ import com.oneuibook.siren.next.desktop.ffi.WebPlayer
 import com.oneuibook.siren.next.desktop.ffi.webEngineVersion
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SdkState
-import com.oneuibook.siren.next.spotify.SpotifyWebDevice
+import com.oneuibook.siren.next.spotify.soloist.InAppListener
+import com.oneuibook.siren.next.spotify.soloist.InAppWeb
+import com.oneuibook.siren.next.spotify.soloist.SkipFade
 import java.io.File
 import java.security.SecureRandom
 import java.util.Base64
@@ -25,7 +27,7 @@ import java.util.concurrent.Executor
  * all else through [later] on the window's thread.
  */
 class SpotifyPc(private val io: Executor, private val backend: Backend,
-                private val later: (ms: Long, () -> Unit) -> Unit = { ms, f -> MAIN.postDelayed(f, ms) }) : SpotifyWebDevice(), WebListener, AutoCloseable {
+                private val later: (ms: Long, () -> Unit) -> Unit = { ms, f -> MAIN.postDelayed(f, ms) }) : InAppWeb, WebListener {
     /** The account behind the player. */
     interface Backend {
         val signedIn: Boolean
@@ -37,15 +39,6 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
         fun refused()
         /** The sign-in window came back with [address]. */
         fun returned(address: String)
-    }
-
-    interface Listener {
-        fun onReady(deviceId: String) {}
-        fun onState(state: SdkState) {}
-        /** Another device took the song over, or nothing is loaded. */
-        fun onNoState() {}
-        /** Something the user may have to know: what ("playback_error", "offline", …) and why. */
-        fun onError(kind: String, message: String) {}
     }
 
     enum class Step { NO_ENGINE, STARTING, SIGNED_OUT, SIGNING_IN, CONNECTING, READY, RESTING }
@@ -60,7 +53,7 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
     /** For the self test: never a token, a song or an address. */
     val errors = CopyOnWriteArrayList<String>()
 
-    var listener: Listener = object : Listener {}
+    override var listener: InAppListener = object : InAppListener {}
 
     /** The browser engine, for the pages beside the player's too. */
     @Volatile var web: WebPlayer? = null
@@ -92,10 +85,11 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
     }
 
     /** Another player of this PC's is in use ([rest]): this one is not on Spotify's list of devices. */
-    var resting = false
+    override var resting = false
         private set
+    override val connecting: Boolean get() = step == Step.CONNECTING
 
-    fun rest() {
+    override fun rest() {
         resting = true
         if (step == Step.CONNECTING || step == Step.READY) step = Step.RESTING
         if (web == null) return
@@ -105,7 +99,7 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
     }
 
     /** With the account that is signed in now: a new player, which Spotify gives a new id. */
-    fun connect() {
+    override fun connect() {
         resting = false
         // (no page yet: its first word does it, see "drm"; no account: the sign-in does)
         if (web == null || widevine == null || !backend.signedIn) return
@@ -116,7 +110,7 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
         run("window.sirenConnect()")
     }
 
-    fun signOut() {
+    override fun signOut() {
         run("window.sirenSignOut()")
         deviceId = null; tries = 0
         if (step != Step.NO_ENGINE) step = Step.SIGNED_OUT
@@ -147,7 +141,7 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
     }
 
     /** The app's own level over the fades, 0–1. */
-    fun setLevel(k: Float) = run("window.sirenSetMul(${k.coerceIn(0f, 1f)})")
+    override fun setLevel(k: Float) = run("window.sirenSetMul(${k.coerceIn(0f, 1f)})")
 
     private val skips = SkipFade(later) { to, ms, word -> run("window.sirenFade(${to.toInt()}, $ms, '$word')") }
 

@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop
 
+import com.oneuibook.siren.next.spotify.soloist.SoloistTrouble
 import java.io.File
 import java.io.IOException
 import java.net.URI

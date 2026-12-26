@@ -3,11 +3,15 @@ package com.oneuibook.siren.next.desktop
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.desktop.MadeUpServer.Companion.file
 import com.oneuibook.siren.next.desktop.MadeUpServer.Companion.head
-import com.oneuibook.siren.next.desktop.SpotifySoloist.Job
-import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
 import com.oneuibook.siren.next.desktop.ffi.Signature
 import com.oneuibook.siren.next.spotify.Device
 import com.oneuibook.siren.next.spotify.SdkState
+import com.oneuibook.siren.next.spotify.soloist.SoloistTimes
+import com.oneuibook.siren.next.spotify.soloist.SoloistTrouble
+import com.oneuibook.siren.next.spotify.soloist.SoloistView
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Job
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Step
 import com.oneuibook.siren.next.state.Quality
 import org.junit.After
 import org.junit.Assert.assertEquals
