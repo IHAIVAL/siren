@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionTracer
 import com.oneuibook.siren.next.art.TrackArtStore
 import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.settings.Fonts
+import com.oneuibook.siren.next.settings.TinyFont
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -71,6 +73,22 @@ abstract class ComposedRig : PlayerRig() {
 class CiderMotionComposedCoverTest : ComposedRig() {
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
     @Test fun movingThePlayerComposesNothing() { drawn = false; song(391f, 960f); ways(*everyWay()) }
+}
+
+/** The same in fonts of the user's for the app and the lyrics, with larger letters and heavier lines ([Fonts]): no more is composed than in the device's font. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class CiderMotionComposedFontTest : ComposedRig() {
+    private val prefs by lazy { org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("fonts", android.content.Context.MODE_PRIVATE) }
+    @org.junit.After fun fontsBack() = Fonts.reset(prefs)
+
+    @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
+    @Test fun movingThePlayerComposesNothing() {
+        Fonts.load(prefs, File(org.robolectric.RuntimeEnvironment.getApplication().filesDir, "fonts_composed"))
+        for (slot in Fonts.Slot.entries) assertTrue(kotlinx.coroutines.runBlocking { Fonts.take(prefs, slot, "f.ttf") { TinyFont.of(('!'..'~').joinToString("") + "곡가수앨범夜の向こうへ").inputStream() } })
+        Fonts.setScale(prefs, 115); Fonts.setWeight(prefs, Fonts.Weight.HEAVY); Fonts.setCaption(prefs, Fonts.Caption.LARGE)
+        drawn = false; song(391f, 960f); ways(*everyWay())
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)

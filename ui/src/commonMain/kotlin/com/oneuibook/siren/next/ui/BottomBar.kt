@@ -444,7 +444,7 @@ fun BottomBar(
             val th = if (stood != null) stood.cell - 4f else pill.h - 10f
             fun cx(i: Float) = if (stood != null) pill.cx else pill.l + 5f + slotW * (i + 0.5f)
             fun cy(i: Float) = if (stood != null) g.cellY(i) else pill.cy
-            val named = stood == null || stood.named
+            val named = (stood == null || stood.named) && com.oneuibook.siren.next.settings.Looks.navNames
             val lensCx = cx(lens)
             val lensCy = cy(lens)
             Dock.drawnLens = if (selected >= 0 && tabsA > 0.01f) (if (stood != null) lensCy else lensCx) else Float.NaN

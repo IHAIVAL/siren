@@ -9,6 +9,7 @@ import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.share.Films
 import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.playback.MediaClips
+import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
@@ -28,6 +29,7 @@ fun PcApp.report(): String = listOfNotNull(
     "spotify's web page: " + spotifyOpen.line(),
     "canvas: ${Looks.canvas.key}, " + canvas.counts().let { (with, without) -> "$with songs with one, $without without" } + (canvas.lastSkip?.let { ", the last not taken: $it" } ?: ""),
     "soloist: ${soloistLine()}",
+    "letters: ${Fonts.scale}%" + (if (Fonts.ownFile) ", the user's own font file" else "") + (Fonts.trouble?.let { ", $it" } ?: ""),
     "made ahead: " + ahead.line(),
     "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
         listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }) + (google.broke?.let { "\nyoutube music did not get ready: $it" } ?: "") + (google.coming.lastLost?.let { "\n  the last song lost: " + songless(it.take(160)) } ?: ""),

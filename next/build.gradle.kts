@@ -78,6 +78,8 @@ android {
     sourceSets.getByName("main").kotlin.srcDir("../ui/src/androidMain/kotlin")
     // (lyrics-ui 2.0.0's source, vendored: vendor/lyrics-ui/README.md)
     sourceSets.getByName("main").kotlin.srcDir("vendor/lyrics-ui/src")
+    // (what the tests of both apps are made with)
+    sourceSets.getByName("test").kotlin.srcDir("../ui/src/sharedTest/kotlin")
     // (what only the test app has: its sleep mode's alarm receiver; the release manifest is src/main's alone)
     sourceSets.getByName("debug").manifest.srcFile("src/testapp/AndroidManifest.xml")
     // (and its gray launcher icon, user 12-23)
@@ -241,6 +243,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/HomeBoard*Test (the board of home's rows in the settings, home's answers read off the main thread).
 val homeBoard = "*.HomeBoard*Test"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(homeBoard) } }
+// And ui/LettersPlaceTest (the whole app gone round in one font and size after another).
+val lettersPlace = "*.LettersPlaceTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(lettersPlace) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -267,6 +272,7 @@ afterEvaluate {
         filter { includeTestsMatching(listPages) }
         filter { includeTestsMatching(lyricsWay) }
         filter { includeTestsMatching(homeBoard) }
+        filter { includeTestsMatching(lettersPlace) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

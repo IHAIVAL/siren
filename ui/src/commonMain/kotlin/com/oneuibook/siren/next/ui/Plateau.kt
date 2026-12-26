@@ -267,7 +267,7 @@ fun Plateau(
         val deviceName = output.name.ifEmpty { stringResource(R.string.this_phone) }
         val deviceMeasurer = rememberTextMeasurer()
         val deviceSp by live { deviceItem().let { if (it.sp <= 0f) 0f else it.textSp } }
-        val deviceLayout = remember(deviceName, deviceSp) {
+        val deviceLayout = remember(deviceName, deviceSp, deviceMeasurer) {
             if (deviceSp <= 0f) null else deviceMeasurer.measure(deviceName, TextStyle(fontSize = deviceSp.sp), maxLines = 1)
         }
         val deviceW = {
@@ -283,7 +283,7 @@ fun Plateau(
         val artistText = words.artist
         val nameMeasurer = rememberTextMeasurer()
         val nameSp by live { artistItem.let { if (it.sp <= 0f) 0f else it.textSp } }
-        val nameWhole = remember(artistText, nameSp) {
+        val nameWhole = remember(artistText, nameSp, nameMeasurer) {
             if (artistText.isEmpty() || nameSp <= 0f) null else nameMeasurer.measure(artistText, TextStyle(fontSize = nameSp.sp), maxLines = 1)
         }
         // (cut in its room only where it does not fit it: the room changes every frame of a movement)
@@ -419,7 +419,7 @@ fun Plateau(
         val titleSp by live { rows[Part.TITLE].textSp }
         val titleMeasurer = rememberTextMeasurer()
         val dens = LocalDensity.current
-        val inkDrop = remember(titleText, titleSp, dens) { TitleInk.drop(titleMeasurer, titleText, titleSp, dens) }
+        val inkDrop = remember(titleText, titleSp, dens, titleMeasurer) { TitleInk.drop(titleMeasurer, titleText, titleSp, dens) }
         fun onTitle(it: PlateauRows.Item): PlateauRows.Item {
             val b = it.box
             val title = rows[Part.TITLE]
@@ -696,7 +696,7 @@ private fun Label(text: String, item: () -> PlateauRows.Item, color: () -> Color
         // (user 12-13 "제목 길때 스크롤이 없네": the line's whole width against its row's; one that fits is drawn as before)
         val d = density()
         val measurer = rememberTextMeasurer()
-        val whole = remember(text, sp, weight, d) {
+        val whole = remember(text, sp, weight, d, measurer) {
             measurer.measure(text, TextStyle(fontSize = sp.sp, fontWeight = weight), maxLines = 1, softWrap = false).size.width / d
         }
         val textW = { whole * item().scale }
@@ -756,7 +756,7 @@ internal object TitleInk {
         if (text.isEmpty() || sp <= 0f) return 0f
         val r = m.measure(text, TextStyle(fontSize = sp.sp, fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false)
         val px = with(d) { sp.sp.toPx() }
-        val p = android.graphics.Paint().apply { textSize = px; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD) }
+        val p = android.graphics.Paint().apply { textSize = px; typeface = com.oneuibook.siren.next.settings.Fonts.made?.bold ?: android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD) }
         val cap = android.graphics.Rect().also { p.getTextBounds("H", 0, 1, it) }.height().toFloat()
         return (r.firstBaseline - cap / 2f - r.size.height / 2f) / d.density
     }
