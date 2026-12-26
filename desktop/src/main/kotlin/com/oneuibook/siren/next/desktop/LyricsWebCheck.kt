@@ -39,7 +39,7 @@ internal class LyricsWebCheck(private val app: PcApp, private val out: File, pri
     suspend fun run() = try {
         results()
         val pfx = System.getenv(PFX)?.let(::File)
-        if (pfx?.isFile == true) Pages(pfx, System.getenv(WORD).orEmpty()).use { browser(it) } else lines += "no certificate for pages of our own: the browser was not tried"
+        if (pfx?.isFile == true) Pages(pfx, System.getenv(WORD).orEmpty()).use { try { browser(it) } finally { onWindow { app.lyricsWeb.close() } } } else lines += "no certificate for pages of our own: the browser was not tried"
         lines += app.lyricsWeb.line()
     } catch (e: Exception) { bad("$e") } finally { File(out, "lyrics_web.txt").writeText(lines.joinToString("\n") + "\n") }
 
@@ -76,7 +76,13 @@ internal class LyricsWebCheck(private val app: PcApp, private val out: File, pri
         fun at(): String { var a = ""; onWindow { a = web.at().orEmpty() }; return a }
         val from = System.nanoTime()
         open("/song")
-        if (!until(40) { pages.ready }) return bad("the page did not come: asked ${pages.asked}, ${web.line()}")
+        if (!until(40) { pages.ready }) {
+            screen("lyrics_web_none")
+            var state: String? = null
+            onWindow { web.ask("document.readyState + ' ' + document.visibilityState + ' ' + document.documentElement.outerHTML.length") { state = it } }
+            until(5) { state != null }
+            return bad("the page did not come: asked ${pages.times}, it is ${state ?: "silent"}, ${web.line()}")
+        }
         lines += "there after ${(System.nanoTime() - from) / 1_000_000} ms"
         delay(1500)
         val w = Mouse(title)
@@ -178,6 +184,9 @@ internal class LyricsWebCheck(private val app: PcApp, private val out: File, pri
         }
         /** The paths asked for, in order. */
         val asked = CopyOnWriteArrayList<String>()
+        /** The same with the time of each, and what went wrong in answering. */
+        val times = CopyOnWriteArrayList<String>()
+        private val from = System.nanoTime()
         /** The paths a cookie came with, and whether one came with the first of the second window's. */
         val cookies = CopyOnWriteArrayList<String>()
         @Volatile var kept = false
@@ -190,7 +199,7 @@ internal class LyricsWebCheck(private val app: PcApp, private val out: File, pri
             thread(name = "siren-check-pages", isDaemon = true) {
                 while (!server.isClosed) {
                     val s = runCatching { server.accept() }.getOrNull() ?: continue
-                    thread(isDaemon = true) { runCatching { s.use { answer(it) } } }
+                    thread(isDaemon = true) { runCatching { s.use { answer(it) } }.onFailure { times += "$it" } }
                 }
             }
         }
@@ -201,6 +210,7 @@ internal class LyricsWebCheck(private val app: PcApp, private val out: File, pri
             val path = r.readLine()?.split(' ')?.getOrNull(1) ?: return
             val cookie = generateSequence { r.readLine()?.ifEmpty { null } }.toList().any { it.startsWith("cookie:", true) && MARK in it }
             asked += path
+            times += "$path after ${(System.nanoTime() - from) / 1_000_000} ms"
             if (cookie) cookies += path
             if (cookie && path == "/results") kept = true
             if (path == "/ready") ready = true
@@ -229,7 +239,8 @@ internal class LyricsWebCheck(private val app: PcApp, private val out: File, pri
                 document.cookie = '$MARK=1; Secure; Max-Age=86400'; localStorage.setItem('$MARK', '$MARK');
                 let bridge = [];
                 if (window.ipc) bridge.push('ipc');
-                try { chrome.webview.postMessage('$MARK'); bridge.push('postMessage'); } catch (e) {}
+                // (says nothing of whether it was heard; the engine lets none through, web.rs `sealed`)
+                try { chrome.webview.postMessage('$MARK'); } catch (e) {}
                 try { if (chrome.webview.hostObjects.sync.x) bridge.push('objects'); } catch (e) {}
                 document.getElementById('to-app').textContent = bridge.join(' ') || 'none';
                 setTimeout(() => { document.getElementById('words').innerHTML = ['첫 줄', '둘째 줄'].map((t, i) => '<p>' + t + ' ' + (i + 1) + '</p>').join(''); fetch('/ready'); }, 400);
