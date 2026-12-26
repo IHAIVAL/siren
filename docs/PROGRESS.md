@@ -2,6 +2,31 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 홈 편집을 홈의 축소판으로 (2026-12-26, 브랜치 `claude/project-thread-ebxro4`, `4ap90z` `c1875c4b` 위)
+
+사용자 12-26 10:09 KST "ㅇㅇ"("홈 편집을 작은 홈 화면 미리보기에서 끌어 옮기고 숨기는 식으로 바꿀까요?"와 그림에). 설정 > 홈·탐색 화면의 스위치 목록과 순서 목록이 보드 하나가 됨. `next/VERSION`은 올리지 않았고 APK도 만들지 않음. 새 라이브러리 없음, `core/` 안 건드림.
+
+- **보드**(`settings/HomeRows.kt`): 줄마다 카드 하나, 홈의 순서대로. 손잡이로 끌고 눈으로 숨김. 카드 안의 축소판은 홈이 그 줄을 그리는 바로 그 부품(`rememberSpotifyRows`, `rememberUnifiedRows`)이고 번호도 홈과 같음(`homeItems`).
+- **요청 없음**: `LocalPicture`가 켜진 곳은 받아 둔 답만 읽음(`PageEffect`, `rememberLoaded`, `rememberRowState`, `rememberSpotifyHomeState`). 받아 둔 것이 없으면 제목과 빈 틀.
+- **끌기**(`settings/DragOrder.kt`의 `DragColumn`): 재생 순서·가사 순서와 같은 하나. 보드는 목록 끝 56dp에서 따라 스크롤하고, 놓은 카드가 손가락의 속도를 이어 앉음. 손잡이에 위로·아래로 접근성 동작이 생김(재생 순서·가사 순서에도).
+- **넓은 페이지**(600×480dp 이상): 왼쪽에 실제 홈이 작게 서 있고 방금 건드린 줄로 스크롤(300ms). 페이지 크기가 바뀌어도(펼침, 옆 플레이어 닫음) 보드는 하나라 건드린 줄이 남음.
+- **Spotify 홈의 순서**: 13줄 모두 옮길 수 있음(새 키 `home_order_all`). 없으면 옛 `home_order`의 다섯 줄을 그 자리에 넣은 전과 같은 순서. `homeSpecs`는 이제 켜진 줄만 이 순서로 냄. 설정 백업에는 저절로 실림(목록에서 빼는 방식). Siren 링크는 설정을 옮기지 않아 고칠 것 없음.
+- **YouTube Music·내 기기 음악 모드**: 줄 대신 안내 한 줄(전에는 Spotify 홈의 줄이 잘못 나왔음).
+- **PC**(`screens/settings/Rows.kt`, `screens/home/HomeScreen.kt`): 자기 화면 그대로, 13줄이 한 목록에서 옮겨지고 홈이 그 순서를 따름. `desktop/build.gradle.kts`가 가져가던 폰의 `HomeRows.kt`·`DragOrder.kt`는 PC가 쓰지 않아 목록에서 뺌.
+
+사용자가 그림에서 못 본 것(제가 정함, 결과 그림에 넣음): ① Spotify 홈도 모든 줄을 옮김 ② 통합 홈 22줄이 모두 카드이고 꺼진 줄은 제자리에서 흐리게 ③ 순서 초기화·리캡·나머지 스위치는 카드 아래 ④ 왼쪽 홈이 건드린 줄을 따라감 ⑤ 축소판은 받아 둔 것만 ⑥ 끝에서 목록이 따라 스크롤 ⑦ YouTube Music·내 기기 모드는 안내 한 줄 ⑧ 눕힌 폰은 카드만, 태블릿은 두 칸 ⑨ 꺼진 줄은 번호 없음.
+
+바꾼 테스트(없어진 화면을 누르던 것과 순서의 뜻이 바뀐 것): `BrowseDataTest.homeOrderKeepsOnlyAWholeValidOrder` → `homeStandsAsItDidUntilItsRowsAreMoved`, `homeOrderHasEveryRowOnceWhateverWasKept`. `UnifiedHomeTest`(기본 순서가 `FIRST`), `UnifiedHomePageTest.theSettingsShowTheUnifiedHomesRowsWhileItIsOn`(눈 단추로), `SettingsRegroupTest`(보드의 글자), `BackupTest`(새 키). `DesignCGlassTest.homeCardsAreGlassOnlyOnHome`(설정의 작은 홈도 홈이라 그 한 곳만 더함). 새 테스트: `HomeBoardTest` 10개.
+
+테스트: 폰 단위 전체에서 난 실패 셋 중 둘은 이번 변경 때문이라 맞춤(`HomeMotionTest`는 코드, `DesignCGlassTest`는 위처럼), 하나(`SignalPathPageTest.itReadsByItself`)는 원래 있던 것. 화면 동작 전체 251개 중 실패 하나(`LongListPageTest`)도 원래 있던 것이고 `4ap90z`의 고침을 합친 뒤 통과. PC 전체 259개 중 `PcTrayTest`(뒤에 있을 때 앨범아트 비우기) 하나가 전체로 돌 때만 실패, 따로는 통과.
+
+[실기기] (아직 아무것도 확인되지 않음)
+1. 폴드 울트라 바깥: 맨 아래 카드를 맨 위까지 끌기. 목록이 따라 올라가고, 카드가 손가락 밑에 있고, 버벅이지 않는지.
+2. 눈으로 한 줄을 끄고 홈으로 가서 그 줄이 없는지.
+3. 폴드 울트라 안쪽: 왼쪽 작은 홈이 건드린 줄로 따라가는지.
+4. 업데이트한 뒤 홈의 순서가 전과 같은지.
+5. 탭 S10+에서 두 칸으로 나오는지, 플레이어를 옆에 열면 카드만 남는지.
+
 ## 3.19.0 다음 폰 빌드: 합친 것 (2026-12-26, 브랜치 `claude/project-thread-4ap90z`)
 
 3.19.0(b206 = `e8616ef9`) 위에 아래를 합침. **APK는 만들지 않음**: 사용자가 3.19.0의 프레임 기록을 준 뒤에 만듦(한 번에 하나). `next/VERSION`은 그때 올리고 `.github/update-check/OLD`에 `e8616ef9`를 적음. main 병합·태그·릴리스 없음. 새 라이브러리 없음. 모두 실기기에서 본 적 없음.
