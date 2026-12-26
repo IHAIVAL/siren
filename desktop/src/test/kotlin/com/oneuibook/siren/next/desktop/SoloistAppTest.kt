@@ -14,7 +14,10 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.desktop.MadeUpServer.Companion.head
-import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
+import com.oneuibook.siren.next.spotify.soloist.SoloistTrouble
+import com.oneuibook.siren.next.spotify.soloist.SoloistView
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Step
 import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
 import com.oneuibook.siren.next.spotify.Http

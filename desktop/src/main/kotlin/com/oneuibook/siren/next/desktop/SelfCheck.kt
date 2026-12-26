@@ -22,6 +22,7 @@ import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.spotify.UrlHttp
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth

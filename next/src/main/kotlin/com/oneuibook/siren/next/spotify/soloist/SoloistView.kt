@@ -1,8 +1,8 @@
-package com.oneuibook.siren.next.desktop
+package com.oneuibook.siren.next.spotify.soloist
 
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.desktop.SpotifySoloist.Job
-import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Job
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Step
 import java.util.Locale
 
 /** The four things the user does once, in their order; [LOSSLESS]: all but the last are done. */
@@ -14,6 +14,9 @@ class SoloistView(private val s: SpotifySoloist) {
     data class Line(val id: Int, val with: List<Any> = emptyList())
 
     private fun line(id: Int, vararg with: Any) = Line(id, with.toList())
+
+    /** What the user looks for in Spotify's app. */
+    val name: String get() = s.connectName
 
     /** Where the first setup stands; it goes on from there by itself. */
     val setUp: SetUp get() = when {
@@ -112,14 +115,12 @@ class SoloistView(private val s: SpotifySoloist) {
         SoloistTrouble.Kind.NO_ROOM -> line(R.string.sol_fetch_room)
     }
 
-    /** An exit code as Windows shows it. */
+    /** An exit code; a large one is Windows' own, as Windows shows it. */
     private fun code(n: Int) = if (n in 0..255) "$n" else "0x%08X".format(Locale.ROOT, n)
 
     companion object {
         const val SOON_DAYS = 14
 
-        /** What the user looks for in Spotify's app. */
-        val NAME: String get() = Pc.connectName
         /** Spotify's own pages: the user makes the key there, and can get the file there themselves instead of by [SpotifySoloist.fetch]. */
         const val KEY_PAGE = "https://developer.spotify.com/dashboard/soloist"
         const val FILE_PAGE = "https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates"

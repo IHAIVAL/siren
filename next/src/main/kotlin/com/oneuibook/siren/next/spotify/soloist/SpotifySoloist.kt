@@ -1,14 +1,13 @@
-package com.oneuibook.siren.next.desktop
+package com.oneuibook.siren.next.spotify.soloist
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.oneuibook.siren.next.desktop.SoloistNow.Status
 import com.oneuibook.siren.next.spotify.Device
+import com.oneuibook.siren.next.spotify.InAppDevice
 import com.oneuibook.siren.next.spotify.SdkState
-import com.oneuibook.siren.next.spotify.SpotifyWebDevice
+import com.oneuibook.siren.next.spotify.soloist.SoloistNow.Status
 import com.oneuibook.siren.next.state.Quality
-import java.io.File
 import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.ExecutorService
@@ -36,14 +35,15 @@ class SoloistTimes(
 )
 
 /**
- * Spotify's own Soloist as this PC's player of Spotify, which can bring lossless (docs/SOLOIST_PLAN.md): the program is the
- * user's ([files]), runs beside Siren as long as Siren is signed in to Spotify, and is told what to do through its socket on
- * this computer. The songs themselves are asked for through Spotify's Web API, as for the web player. Its sound is not
- * touched and what it writes is not kept; only its level in Windows' mixer is Siren's. On the window's thread but for what
- * waits ([work]), what is said to the program ([mouth]) and the level's steps ([steps]).
+ * Spotify's own Soloist as this device's player of Spotify, which can bring lossless (docs/SOLOIST_PLAN.md for the PC,
+ * docs/SOLOIST_PHONE_SIREN_PLAN.md for the phone): the program is the user's, runs beside Siren as long as Siren is signed in
+ * to Spotify, and is told what to do through its socket on this device. Where it is and how it runs is the machine's side
+ * ([host]). The songs themselves are asked for through Spotify's Web API, as for the web player. What it writes is not kept;
+ * only its level is Siren's. On the window's thread but for what waits ([work]), what is said to the program ([mouth]) and
+ * the level's steps ([steps]).
  */
-class SpotifySoloist(
-    private val files: SoloistFiles,
+open class SpotifySoloist(
+    private val host: SoloistHost,
     /** Siren's own account: its devices as Spotify lists them. Asks the network. */
     private val devices: () -> List<Device>,
     private val signedIn: () -> Boolean,
@@ -51,12 +51,10 @@ class SpotifySoloist(
     private val times: SoloistTimes = SoloistTimes(),
     /** The id Spotify gave this device last, kept over the app's ends: one it had before may still be listed under the same name. */
     private val lastId: Kept = object : Kept { override var id = "" },
-    /** What the check of 0.6.1 to 0.7.1 left. */
-    private val old: File? = null,
-) : SpotifyWebDevice(), AutoCloseable {
+) : InAppDevice, AutoCloseable {
     interface Kept { var id: String }
 
-    interface Listener : SpotifyPc.Listener {
+    interface Listener : InAppListener {
         /** [ready] or [hope] changed. */
         fun onChange() {}
         /** The player is gone; it was playing [left]. */
@@ -97,8 +95,6 @@ class SpotifySoloist(
     var quality by mutableStateOf<Quality?>(null); private set
     /** The word of the last quality that was told, and its bits. */
     var lastTier by mutableStateOf<String?>(null); private set
-    /** For the report. */
-    val programs: SoloistFiles.Programs? get() = files.programs
     val daysLeft: Long? get() = version?.daysLeft(LocalDate.now())
 
     var listener: Listener = object : Listener {}
@@ -113,12 +109,12 @@ class SpotifySoloist(
 
     // ---- the player that runs, or is to
 
-    private class Run(val program: SoloistFiles.Program, val volume: SoloistWindows.Volume) {
-        @Volatile var socket: SoloistSocket? = null
+    private class Run(val player: SoloistHost.Player) {
+        @Volatile var socket: SoloistHost.Socket? = null
         /** All it said, put together on the socket's thread. */
         var heard = SoloistNow()
         private val over = AtomicBoolean()
-        fun end() { if (over.compareAndSet(false, true)) { socket?.close(); program.close(); volume.close() } }
+        fun end() { if (over.compareAndSet(false, true)) { socket?.close(); player.close() } }
     }
     @Volatile private var run: Run? = null
     /** The one started last, before the window's thread has it: the app may close in between. */
@@ -134,8 +130,8 @@ class SpotifySoloist(
     private var held = false
     @Volatile private var closed = false
 
-    override var ready = false; private set
-    override var deviceId: String? = null; private set
+    final override var ready = false; private set
+    final override var deviceId: String? = null; private set
     /** The id Spotify did not know any more. */
     private var lostId: String? = null
     /** What the last look at the account's devices brought, in numbers, for the report. */
@@ -145,7 +141,7 @@ class SpotifySoloist(
     override val running: Boolean get() = signedIn() && (ready || hope)
     override val failed: Boolean get() = false
     override val lastError: String? get() = trouble?.let { "soloist: ${it.kind} ${it.number}" }
-    override val connectName: String get() = Pc.connectName
+    override val connectName: String get() = host.connectName
 
     private fun ms() = System.nanoTime() / 1_000_000
 
@@ -154,7 +150,7 @@ class SpotifySoloist(
         this.on = on
         hope = on
         work.execute {
-            runCatching { old?.let(files::takeOver); files.dropFetched(); if (files.hasNew) files.swap() }
+            runCatching { host.begin(); if (host.hasNew) host.swap() }
             seen()
             later(0) { follow(); then() }
         }
@@ -162,7 +158,7 @@ class SpotifySoloist(
 
     /** (on [work]) */
     private fun seen() {
-        val (file, key, new) = Triple(files.program != null, files.hasKey, files.hasNew)
+        val (file, key, new) = Triple(host.hasProgram, host.hasKey, host.hasNew)
         later(0) { hasFile = file; hasKey = key; hasNew = new }
     }
 
@@ -215,14 +211,13 @@ class SpotifySoloist(
 
     /** (on [work]) */
     private fun launch(mine: Int) {
-        if (version == null) files.version()?.let { v -> later(0) { version = v } }
-        files.count()
-        val p = try { files.play(connectName) } catch (e: IOException) {
-            val why = if (files.program == null) SoloistTrouble(SoloistTrouble.Kind.GONE) else SoloistTrouble(SoloistTrouble.Kind.BLOCKED, SoloistText.refused(e))
-            later(0) { if (mine == turn) { hasFile = files.program != null; ended(why) } }
+        if (version == null) host.version()?.let { v -> later(0) { version = v } }
+        val p = try { host.play() } catch (e: IOException) {
+            val why = if (!host.hasProgram) SoloistTrouble(SoloistTrouble.Kind.GONE) else SoloistTrouble(SoloistTrouble.Kind.BLOCKED, SoloistText.refused(e))
+            later(0) { if (mine == turn) { hasFile = host.hasProgram; ended(why) } }
             return
         }
-        val r = Run(p, files.windows.volume((listOf(p.process.toHandle()) + p.process.descendants().toList()).map { it.pid() }))
+        val r = Run(p)
         begun = r
         if (closed) return r.end()
         later(0) {
@@ -231,19 +226,15 @@ class SpotifySoloist(
             level.again()
         }
         thread(name = "siren-soloist-out", isDaemon = true) {
-            p.drop()
-            val exit = runCatching { p.process.waitFor() }.getOrDefault(-1)
-            later(0) { if (mine == turn) ended(SoloistTrouble(if (exit == SoloistFiles.OLD) SoloistTrouble.Kind.OLD else SoloistTrouble.Kind.ENDED, exit)) }
+            val exit = p.drain()
+            later(0) { if (mine == turn) ended(SoloistTrouble(if (exit == SoloistText.OLD) SoloistTrouble.Kind.OLD else SoloistTrouble.Kind.ENDED, exit)) }
         }
         val until = ms() + times.start
-        while (p.process.isAlive && ms() < until && mine == turn && !closed) {
-            val port = files.port()
-            r.socket = port?.let { n ->
-                SoloistSocket.open(n, said = { text ->
-                    val next = r.heard.hears(text, System.currentTimeMillis())
-                    if (next !== r.heard) { r.heard = next; later(0) { if (mine == turn) hears(next) } }
-                }, gone = { later(0) { if (mine == turn) ended(SoloistTrouble(SoloistTrouble.Kind.CUT)) } })
-            }
+        while (p.exit == null && ms() < until && mine == turn && !closed) {
+            r.socket = p.socket(said = { text ->
+                val next = r.heard.hears(text, System.currentTimeMillis())
+                if (next !== r.heard) { r.heard = next; later(0) { if (mine == turn) hears(next) } }
+            }, gone = { later(0) { if (mine == turn) ended(SoloistTrouble(SoloistTrouble.Kind.CUT)) } })
             if (r.socket != null) return
             Thread.sleep(LOOK_MS)
         }
@@ -282,6 +273,7 @@ class SpotifySoloist(
     private fun hears(n: SoloistNow) {
         val was = now
         now = n
+        if (n.loggedIn != was.loggedIn) n.loggedIn?.let { run?.player?.account(it) }
         if (n.loggedIn == true) { if (was.loggedIn != true) { looks = 0; find(turn) } }
         else if (n.loggedIn == false) {
             if (was.loggedIn == true) lost(Step.PAIRING, was)
@@ -296,7 +288,7 @@ class SpotifySoloist(
     /** What it plays, handed on once Spotify's id for it is known: before that nobody can tell it from another device. */
     private fun tells(wasActive: Boolean) {
         val s = now.state(System.currentTimeMillis())
-        run?.volume?.watch(s != null && !s.paused)
+        run?.player?.watch(s != null && !s.paused)
         if (s != null && s.paused && quietPause) later(REST_MS, ::loudAgain)
         if (now.status == Status.PLAYING && s != null) { skips.runs(s); if (rising > 0) rise() }
         if (!ready) return
@@ -344,7 +336,7 @@ class SpotifySoloist(
     }
 
     /**
-     * Whether [d] is this player: no other PC of the account has its name ([Pc.connectName]), and Siren's web player, which
+     * Whether [d] is this player: no other device of the account has its name ([connectName]), and Siren's web player, which
      * has it too, is a "Computer". Its id may hold more than letters and digits (12-24, the user's PC: Siren took its own
      * Soloist for somebody else's device); it only goes to Spotify's Web API, never into a page.
      */
@@ -383,17 +375,17 @@ class SpotifySoloist(
 
     /**
      * The newest file from Spotify's server, as the user has just pressed the button for it: nothing but a button calls this
-     * (12-24 17:18 KST). What came is taken like a zip they picked.
+     * (12-24 17:18 KST). What came is looked at while the player plays on, and taken as soon as that is quiet.
      */
     fun fetch() {
         if (job != null) return
         job = Job.FETCH
         refused = null
         fetched = 0f
-        val going = files.fetch.Going().also { fetching = it }
+        val going = host.fetch().also { fetching = it }
         var told = 0
         net.execute {
-            val wrong = files.fetch(going) { part ->
+            val wrong = going.run { part ->
                 val now = (part * 100).toInt()
                 if (now != told) { told = now; later(0) { if (fetching === going) fetched = part } }
             }
@@ -401,25 +393,22 @@ class SpotifySoloist(
                 if (fetching !== going) return@later
                 fetching = null
                 job = null
-                if (wrong == null) take(Job.FETCH, files::takeFetched) else refused = Job.FETCH to wrong
+                if (wrong == null) take(Job.FETCH, host::takeFetched) else refused = Job.FETCH to wrong
             }
         }
     }
-    private var fetching: SoloistFetch.Going? = null
+    private var fetching: SoloistHost.Fetching? = null
     /** The user does not want it any more: all is as before. */
     fun stopFetching() {
         val going = fetching ?: return
         fetching = null
         job = null
         going.stop()
-        net.execute(files::dropFetched)
+        net.execute(host::dropFetched)
     }
 
-    /** The user's zip: looked at while the player plays on, and taken as soon as that is quiet. */
-    fun take(zip: File) = take(Job.FILE) { files.take(zip) }
-
-    /** ([asked]: how the user came by the file) */
-    private fun take(asked: Job, look: () -> SoloistTrouble?) {
+    /** A program that [look] looks at and leaves for [SoloistHost.swap]; [asked]: how the user came by it. */
+    protected fun take(asked: Job, look: () -> SoloistTrouble?) {
         if (job != null) return
         job = Job.FILE
         refused = null
@@ -433,52 +422,52 @@ class SpotifySoloist(
     private fun takeNew() {
         if (!hasNew || job != null || closed || now.state(0)?.paused == false) return
         hold(Job.FILE) {
-            files.swap()
-            val v = files.version()
+            host.swap()
+            val v = host.version()
             later(0) { version = v }
         }
     }
 
     /** False: [key] cannot be one. It goes into Soloist's own store once, and nothing of it stays here. */
     fun saveKey(key: String): Boolean {
-        val line = SoloistFiles.keyLine(key) ?: return false
+        val line = SoloistText.keyLine(key) ?: return false
         if (job != null) { line.fill(0); return true }
-        hold(Job.KEY) { try { refuse(Job.KEY, files.saveKey(line)) } finally { line.fill(0) } }
+        hold(Job.KEY) { try { refuse(Job.KEY, host.saveKey(line)) } finally { line.fill(0) } }
         return true
     }
 
     /** Waits for the user to pick the device in Spotify's app, with the account that is to be Soloist's from then on. */
     fun pair() = hold(Job.PAIR) {
         try {
-            files.pair(connectName).use { p ->
-                pairing = p.process
-                thread(name = "siren-soloist-out", isDaemon = true) { p.drop() }
+            host.pair()?.use { p ->
+                pairing = p
+                thread(name = "siren-soloist-out", isDaemon = true) { p.drain() }
                 val until = ms() + times.pair
-                while (p.process.isAlive && ms() < until && !closed) Thread.sleep(LOOK_MS)
-                if (!p.process.isAlive && p.process.exitValue() != 0 && pairing != null) refuse(Job.PAIR, SoloistTrouble(SoloistTrouble.Kind.ENDED, p.process.exitValue()))
+                while (p.exit == null && ms() < until && !closed) Thread.sleep(LOOK_MS)
+                p.exit?.let { if (it != 0 && pairing != null) refuse(Job.PAIR, SoloistTrouble(SoloistTrouble.Kind.ENDED, it)) }
             }
         } catch (e: IOException) { refuse(Job.PAIR, SoloistTrouble(SoloistTrouble.Kind.BLOCKED, SoloistText.refused(e))) } finally { pairing = null }
     }
-    @Volatile private var pairing: Process? = null
+    @Volatile private var pairing: SoloistHost.Program? = null
     /** The user does not want to wait for it any more: all is as before. */
-    fun stopPairing() { pairing.also { pairing = null }?.destroy() }
+    fun stopPairing() { pairing.also { pairing = null }?.stop() }
 
     /** Takes away the program, the key, the session and the cache; the switch is off then. */
     fun erase() {
         stopFetching()
         if (job != null) return
         on = false
-        hold(Job.ERASE) { runCatching { net.submit {}.get(3, TimeUnit.SECONDS) }; files.erase(); lastId.id = ""; later(0) { version = null; deviceId = null; lastTier = null } }
+        hold(Job.ERASE) { runCatching { net.submit {}.get(3, TimeUnit.SECONDS) }; host.erase(); lastId.id = ""; later(0) { version = null; deviceId = null; lastTier = null } }
     }
 
-    // ---- what the phone's rules ask of it
+    // ---- what Spotify's rules ask of it
 
     private fun send(command: String, name: String? = null, value: Long = 0) {
         val (r, mine) = (run ?: return) to turn
-        mouth.execute { if (r.socket?.send(command, name, value) == false) later(0) { if (mine == turn) ended(SoloistTrouble(SoloistTrouble.Kind.CUT)) } }
+        mouth.execute { if (r.socket?.send(SoloistText.command(command, name, value)) == false) later(0) { if (mine == turn) ended(SoloistTrouble(SoloistTrouble.Kind.CUT)) } }
     }
 
-    private val level = SoloistLevel({ k -> run?.volume?.set(k) }, ::ms) { ms, f -> runCatching { steps.schedule(f, ms, TimeUnit.MILLISECONDS) } }
+    private val level = SoloistLevel({ k -> run?.player?.level(k) }, ::ms) { ms, f -> runCatching { steps.schedule(f, ms, TimeUnit.MILLISECONDS) } }
     private val skips: SkipFade = SkipFade(later) { to, ms, word -> level.fade(to, ms) { if (word == "out") later(0) { quiet() } } }
     private fun quiet() = skips.quiet()
 

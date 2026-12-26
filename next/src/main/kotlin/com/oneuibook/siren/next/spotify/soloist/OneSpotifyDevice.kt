@@ -1,21 +1,48 @@
-package com.oneuibook.siren.next.desktop
+package com.oneuibook.siren.next.spotify.soloist
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.spotify.InAppDevice
 import com.oneuibook.siren.next.spotify.SdkState
-import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 import com.oneuibook.siren.next.state.Quality
 
+/** What a player of Spotify's inside this app tells, on the window's thread. */
+interface InAppListener {
+    fun onReady(deviceId: String) {}
+    fun onState(state: SdkState) {}
+    /** Another device took the song over, or nothing is loaded. */
+    fun onNoState() {}
+    /** Something the user may have to know: what ("playback_error", "offline", …) and why. */
+    fun onError(kind: String, message: String) {}
+}
+
+/** Spotify's own web player inside this app, as [OneSpotifyDevice] needs it: one that can leave Spotify's list of devices and come back. */
+interface InAppWeb : InAppDevice, AutoCloseable {
+    var listener: InAppListener
+    /** It is not on Spotify's list of devices, as [rest] was asked last. */
+    val resting: Boolean
+    /** It is on its way to that list. */
+    val connecting: Boolean
+    /** Another player of this app's is in use: off the list, from its first start on when that is still to come. */
+    fun rest()
+    /** Back, with the account that is signed in now: a new player, which Spotify gives a new id. */
+    fun connect()
+    /** Siren's account is signed out. */
+    fun signOut()
+    /** The app's own level over the fades, 0–1. */
+    fun setLevel(k: Float)
+}
+
 /**
- * This PC as Spotify's rules know it (the phone's SpotifyPlayback): one device, behind which either Spotify's web player
- * plays or, when the user has it and it is ready, Soloist. Which one changes only while nothing plays or when a song is
- * asked for anew, and when the one in use is gone; the one not in use is not on Spotify's list of devices (the web player),
- * or stands idle there (Soloist). On the window's thread.
+ * This device as Spotify's rules know it ([com.oneuibook.siren.next.spotify.SpotifyPlayback]): one, behind which either
+ * Spotify's web player plays or, when the user has it and it is ready, Soloist. Which one changes only while nothing plays or
+ * when a song is asked for anew, and when the one in use is gone; the one not in use is not on Spotify's list of devices (the
+ * web player), or stands idle there (Soloist). On the window's thread.
  */
-class PcSpotifyDevice(private val web: SpotifyPc, private val soloist: SpotifySoloist, private val later: (ms: Long, () -> Unit) -> Unit) : SpotifyWebDevice(), AutoCloseable {
-    interface Listener : SpotifyPc.Listener {
-        /** This PC's player is another one now, or one begun anew: [id] in place of [from], with no song. [going]: it stopped in the midst of one. */
+class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySoloist, private val later: (ms: Long, () -> Unit) -> Unit) : InAppDevice, AutoCloseable {
+    interface Listener : InAppListener {
+        /** This device's player is another one now, or one begun anew: [id] in place of [from], with no song. [going]: it stopped in the midst of one. */
         fun onMoved(from: String, id: String, going: Boolean) {}
         /** It is to go on and has no song. */
         fun onNothingLoaded() {}
@@ -23,7 +50,7 @@ class PcSpotifyDevice(private val web: SpotifyPc, private val soloist: SpotifySo
 
     var listener: Listener = object : Listener {}
 
-    private var use by mutableStateOf<SpotifyWebDevice>(web)
+    private var use by mutableStateOf<InAppDevice>(web)
     /** Soloist is the one in use. */
     val hifi: Boolean get() = use === soloist
     /** What the song playing here comes in; null: not known. */
@@ -33,16 +60,16 @@ class PcSpotifyDevice(private val web: SpotifyPc, private val soloist: SpotifySo
     private var sounds = false
     /** It was playing when it went. */
     private var going = false
-    /** The id this PC has for the phone's rules until the one in use has its own. */
+    /** The id this device has for Spotify's rules until the one in use has its own. */
     private var known: String? = null
     /** The one in use has begun anew: its next "ready" is to bring the song along. */
     private var anew = false
     /** The one before, while a song on it goes out. */
-    private var leaving: SpotifyWebDevice? = null
+    private var leaving: InAppDevice? = null
     private var askedAt = 0L
 
     init {
-        web.listener = object : SpotifyPc.Listener {
+        web.listener = object : InAppListener {
             override fun onReady(deviceId: String) { if (!hifi) arrived() }
             override fun onState(state: SdkState) { if (!hifi) told(state) }
             override fun onNoState() { if (!hifi) gone() }
@@ -69,7 +96,7 @@ class PcSpotifyDevice(private val web: SpotifyPc, private val soloist: SpotifySo
         }
     }
 
-    /** The app starts: [on] as the user has the switch. Before the browser's engine, which then need not connect. */
+    /** The app starts: [on] as the user has the switch. Before the web player, which then need not connect. */
     fun begin(on: Boolean) {
         if (on) { use = soloist; web.rest() }
         soloist.load(on) { settle() }
@@ -94,7 +121,7 @@ class PcSpotifyDevice(private val web: SpotifyPc, private val soloist: SpotifySo
 
     private fun forget() { known = null; anew = false; going = false; sounds = false; leaving = null }
 
-    /** One of this PC's own devices, whichever is in use. */
+    /** One of this app's own devices, whichever is in use. */
     fun owns(id: String) = id == web.deviceId || id == soloist.deviceId || id == known
 
     // ---- which one
@@ -109,7 +136,7 @@ class PcSpotifyDevice(private val web: SpotifyPc, private val soloist: SpotifySo
         if (asked) { known = to.deviceId; anew = false } else arrived()
     }
 
-    private fun change(to: SpotifyWebDevice) {
+    private fun change(to: InAppDevice) {
         val from = use
         known = from.deviceId ?: known
         anew = known != null
@@ -144,7 +171,7 @@ class PcSpotifyDevice(private val web: SpotifyPc, private val soloist: SpotifySo
 
     private fun now() = System.nanoTime() / 1_000_000
 
-    // ---- what the phone's rules ask of it
+    // ---- what Spotify's rules ask of it
 
     override val connectName: String get() = use.connectName
     override val ready: Boolean get() = use.ready
@@ -164,7 +191,7 @@ class PcSpotifyDevice(private val web: SpotifyPc, private val soloist: SpotifySo
     }
 
     override fun restart() {
-        if (hifi) { soloist.restart(); if (hifi) change(web) } else if (web.step != SpotifyPc.Step.CONNECTING || now() - askedAt > CONNECT_MS) web.restart()
+        if (hifi) { soloist.restart(); if (hifi) change(web) } else if (!web.connecting || now() - askedAt > CONNECT_MS) web.restart()
     }
 
     override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) {
