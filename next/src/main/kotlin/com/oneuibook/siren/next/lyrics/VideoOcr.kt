@@ -296,7 +296,19 @@ object VideoOcr {
         // lines read before: put on the lyrics again (no network)
         if (videoId == null) readCues(ctx, id)?.let { saved ->
             if (!byHand) {
-                amend(id) { r -> again(r, saved, id)?.takeIf { n -> n.lines.map { it.trans to it.pron } != r.lines.map { it.trans to it.pron } } }
+                var fits: Boolean? = null
+                val on = amend(id) { r ->
+                    if (saved.untried && !saved.byHand && !takes(r)) null
+                    else again(r, saved, id).also { fits = it != null }?.takeIf { n -> n.lines.map { it.trans to it.pron } != r.lines.map { it.trans to it.pron } }
+                }
+                // (lines read while the song's lyrics were not to be had meet them for the first time: they fit and are kept
+                // from now on, or are another recording's, which is what is remembered then)
+                if (saved.untried && (on || fits == true)) saveCues(ctx, id, saved.title, saved.cues, saved.byHand, saved.video)
+                else if (saved.untried && fits == false) {
+                    dropCues(ctx, id)
+                    if (!saved.byHand) miss(ctx, id)
+                    note(id, "the lines read before from \"" + saved.title + "\" did not line up with these lyrics")
+                }
                 return REUSED
             }
             // (0.0.15 OCR O1/O2: asked by hand, the lines kept go on as a reading by hand's would; when they don't, read anew)
@@ -340,6 +352,7 @@ object VideoOcr {
         var videos = 0
         var unread = 0
         var unmatched = 0
+        var untried: String? = null
         val queries = if (videoId != null) listOf("") else listOf("$artist ${alt ?: clean} 가사 번역", "$artist ${alt ?: clean} 한글 자막")
         for (q in queries) {
             val list = if (videoId != null) {
@@ -364,13 +377,22 @@ object VideoOcr {
                 val cues = read(ctx, engine, v, id, log)
                 if (cues == null) { unread++; continue }
                 if (cues.size < 4) { log.append(v.title).append(": ").append(cues.size).append(" Korean lines on screen\n"); step("too few Korean lines (" + cues.size + ")"); continue }
-                if (put(ctx, t, byHand, v.id, v.title, cues, log)) return FOUND
+                val on = place(ctx, t, byHand, v.id, v.title, cues, log)
+                if (on == Placed.ON) return FOUND
+                if (on == Placed.NOTHING_THERE) {
+                    // (the song's lyrics were not to be had: what was read is kept, and put on them when they are)
+                    untried = v.title
+                    log.append(v.title).append(": ").append(cues.size).append(" lines kept until the song's lyrics are there\n")
+                    step("lines kept: no lyrics to put them on now")
+                    break
+                }
                 unmatched++
                 log.append(v.title).append(": ").append(cues.size).append(" lines did not line up with these lyrics\n")
                 step("lines did not line up")
             }
             break
         }
+        untried?.let { title -> note(id, "read: the lines of \"$title\" are kept until the song's lyrics are there", log); queued.remove(id); return NO_SYNC }
         stoppedWhy?.let { why -> note(id, "stopped ($why): read again later", log); return STOPPED }
         // (0.0.8, Ally's check: a reading that reached 99 % ended on "nothing usable found", the reason only further down
         // the log: the last thing the log says comes with it, for the source sheet and the toast's line)
@@ -394,13 +416,25 @@ object VideoOcr {
      * ([byHandPut]), else on the lyrics shown in place of their translation ([handOn]). What went on is kept to be put on
      * again ([saveCues], [reapplies]) unless [keep] is false; a pin keeps its own.
      */
-    internal fun put(ctx: Context?, t: Track, byHand: Boolean, video: String, title: String, cues: List<Cue>, log: StringBuilder?, keep: Boolean = true): Boolean {
+    internal fun put(ctx: Context?, t: Track, byHand: Boolean, video: String, title: String, cues: List<Cue>, log: StringBuilder?, keep: Boolean = true): Boolean =
+        place(ctx, t, byHand, video, title, cues, log, keep) == Placed.ON
+
+    /** What [place] came to: the lines are on; they did not line up with the song's lyrics; there were none to compare them with (none kept, or with a translation of their own). */
+    internal enum class Placed { ON, NO_FIT, NOTHING_THERE }
+
+    /**
+     * [put], told apart why not. Lines that met no lyrics are kept too, marked so ([Saved.untried]): a video read for minutes
+     * is not thrown away because the song was no longer there (audit LYRICSUI-1).
+     */
+    internal fun place(ctx: Context?, t: Track, byHand: Boolean, video: String, title: String, cues: List<Cue>, log: StringBuilder?, keep: Boolean = true): Placed {
         val id = t.id.value
         var pinned = false
-        val used = if (!byHand) amend(id) { r -> if (!takes(r)) null else applyCues(r, cues, id, title, log)?.lyrics }
-            else byHandPut(t, video, title, cues)?.also { pinned = true } ?: amend(id) { r -> handOn(r, cues, id, title, log) }
-        if (used && keep && !pinned) saveCues(ctx, id, title, cues, byHand, video)
-        return used
+        var met = false
+        val used = if (!byHand) amend(id) { r -> if (!takes(r)) null else { met = true; applyCues(r, cues, id, title, log)?.lyrics } }
+            else byHandPut(t, video, title, cues)?.also { pinned = true } ?: amend(id) { r -> met = true; handOn(r, cues, id, title, log) }
+        val r = if (used) Placed.ON else if (met || pinned) Placed.NO_FIT else Placed.NOTHING_THERE
+        if (r != Placed.NO_FIT && keep && !pinned) saveCues(ctx, id, title, cues, byHand, video, untried = r == Placed.NOTHING_THERE)
+        return r
     }
 
     /** Lines kept put on [r] again: by hand over its translation, else only where [takes] lets them. */
@@ -1561,8 +1595,11 @@ object VideoOcr {
 
     // ---- what was read, and songs without a video ---------------------------------------------------------------------
 
-    /** Lines kept: [byHand] read by hand (they go over another translation, 0.0.15 OCR O2), [video] its id or "". */
-    class Saved(val title: String, val cues: List<Cue>, val byHand: Boolean = false, val video: String = "")
+    /**
+     * Lines kept: [byHand] read by hand (they go over another translation, 0.0.15 OCR O2), [video] its id or ""; [untried]
+     * they met no lyrics yet, so whether they line up is not known.
+     */
+    class Saved(val title: String, val cues: List<Cue>, val byHand: Boolean = false, val video: String = "", val untried: Boolean = false)
 
     private fun cacheDir(c: Context?): File? {
         dirForTest?.let { return it }
@@ -1572,14 +1609,17 @@ object VideoOcr {
 
     private fun safe(id: String) = id.replace(Regex("[^A-Za-z0-9_-]"), "_")
 
-    fun saveCues(c: Context?, id: String, title: String, cues: List<Cue>, byHand: Boolean = false, video: String = "") {
+    fun saveCues(c: Context?, id: String, title: String, cues: List<Cue>, byHand: Boolean = false, video: String = "", untried: Boolean = false) {
         val d = cacheDir(c) ?: return
         d.mkdirs()
         val o = JSONObject().put("title", title).put("cues", cuesJson(cues))
         if (byHand) o.put("byHand", true)
         if (video.isNotEmpty()) o.put("video", video)
+        if (untried) o.put("untried", true)
         try { File(d, safe(id) + ".json").writeText(o.toString()) } catch (_: Exception) {}
     }
+
+    private fun dropCues(c: Context?, id: String) { cacheDir(c)?.let { File(it, safe(id) + ".json").delete() } }
 
     /** [cues] as kept ([[start, end, text], …]); also in a pin's video fill (0.0.15 OCR O1). */
     fun cuesJson(cues: List<Cue>): JSONArray {
@@ -1598,7 +1638,7 @@ object VideoOcr {
         if (!f.isFile) return null
         return try {
             val o = JSONObject(f.readText())
-            Saved(o.optString("title", ""), cuesOf(o.getJSONArray("cues")) ?: return null, o.optBoolean("byHand"), o.optString("video", ""))
+            Saved(o.optString("title", ""), cuesOf(o.getJSONArray("cues")) ?: return null, o.optBoolean("byHand"), o.optString("video", ""), o.optBoolean("untried"))
         } catch (e: Exception) { null }
     }
 

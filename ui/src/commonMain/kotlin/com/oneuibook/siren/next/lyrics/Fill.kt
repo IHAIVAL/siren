@@ -8,6 +8,7 @@ import com.oneuibook.siren.next.core.ffi.LyricsFiller
 import com.oneuibook.siren.next.core.ffi.LyricsStop
 import com.oneuibook.siren.next.core.ffi.MissFile
 import com.oneuibook.siren.next.core.ffi.OwnTitleAsk
+import com.oneuibook.siren.next.core.ffi.Reach
 import com.oneuibook.siren.next.core.ffi.SearchOnce
 import com.oneuibook.siren.next.core.ffi.lyricsKoreanShare
 import com.oneuibook.siren.next.core.ffi.pageEnough
@@ -51,6 +52,9 @@ class Fill(internal val sources: List<FillSource>, private val misses: Misses? =
             stop: () -> Boolean = { false }): Lyrics? = core.run(q.wire(), start?.wire(), wantKo, key.wire(), ids,
         loose?.let { find -> object : LooseAsk { override fun find(query: CoreSong): CoreLyrics? = runCatching { find(query.app()) }.getOrNull()?.wire() } },
         object : LyricsStop { override fun stopped(): Boolean = runCatching(stop).getOrDefault(false) })?.app()
+
+    /** Whether the sources answered at the last [run] for the song [key]; silent: it still lacks what one that did not may have. */
+    fun reach(key: String): Reach = core.reach(key.wire())
 
     /** A song's misses are forgotten: the next [run] asks every source again. */
     fun forget(key: String) { misses?.forget(key) }
