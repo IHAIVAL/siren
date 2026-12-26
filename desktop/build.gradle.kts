@@ -142,6 +142,9 @@ val CLEANS_BESIDE = "-XX:+ExplicitGCInvokesConcurrent"
 
 tasks.test {
     jvmArgs(SENDS_ORIGIN)
+    // (the core holds each app's callbacks as long as the process lives: one app in the user's, some three hundred here, a megabyte or two each.
+    // With Gradle's own 512 MB the last classes ran out)
+    maxHeapSize = "1536m"
     testLogging {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         // (so that a run that stops says at which test)
