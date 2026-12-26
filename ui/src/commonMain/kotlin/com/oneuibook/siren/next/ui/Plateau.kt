@@ -447,7 +447,10 @@ fun Plateau(
         if (!bare) Box(Modifier.fillMaxSize().pictureWhile(com.oneuibook.siren.next.look.Without.PLATEAU_PICTURE, moves)) { RowsPart() }
         // (§3: the rows over the mirror with the lyric preview's letter shadow, round what moves by itself too: the bar's
         // wave and the quality's rainbow)
-        else Shaded(remember(bar, words, densityNow) { MovingRows.reach(bar, qualityItem, { qualityNameShown }, words, densityNow) }, { SeekPart(); QualityPart() }) { RowsPart() }
+        // (asked anew each time, never a [live] value kept in something remembered: the name's own is made again as the name is
+        // measured at another size, and the one let go of says for good what it said last. The band did not reach the quality
+        // after the name in the 1:1:1's small card, 12-27, and its letters' upper half was not drawn)
+        else Shaded({ MovingRows.reach(bar(), qualityItem(), qualityNameShown, words, densityNow) }, { SeekPart(); QualityPart() }) { RowsPart() }
     }
 }
 
@@ -650,15 +653,14 @@ internal object MovingRows {
     const val LETTERS = 8f
 
     /** The first and the last px of those that show; null: none does. Read while drawing (the song's line moves there). */
-    fun reach(barNow: () -> PlateauRows.Item, qualityNow: () -> PlateauRows.Item, byNameNow: () -> PlateauRows.Item, words: SongWords, density: Float): () -> ClosedFloatingPointRange<Float>? = {
-        val bar = barNow(); val quality = qualityNow(); val byName = byNameNow()
+    fun reach(bar: PlateauRows.Item, quality: PlateauRows.Item, byName: PlateauRows.Item, words: SongWords, density: Float): ClosedFloatingPointRange<Float>? {
         var from = Float.MAX_VALUE; var to = -Float.MAX_VALUE
         fun add(t: Float, b: Float) { from = minOf(from, t); to = maxOf(to, b) }
         // (a pixel more for soft edges)
         if (bar.alpha > 0f) add(bar.box.cy - SeekWave.HEIGHT - 1f / density, bar.box.cy + SeekWave.HEIGHT + 1f / density)
         if (quality.alpha > 0.01f) add(quality.box.t - LETTERS, quality.box.b + LETTERS)
         if (byName.alpha > 0.01f) { val off = words.off; add(byName.box.t - LETTERS + off, byName.box.b + LETTERS + off) }
-        if (from > to) null else from * density..to * density
+        return if (from > to) null else from * density..to * density
     }
 }
 

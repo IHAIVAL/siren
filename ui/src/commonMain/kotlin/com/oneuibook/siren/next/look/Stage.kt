@@ -553,8 +553,8 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         private const val SOFT_W = 96
         private const val SOFT_R = 8
         private const val SPILL = 0.3f
-        /** Backgrounds kept for one cover: the tablet's three places beside the pages and over them, and one for a window turned. */
-        private const val MADE = 4
+        /** Backgrounds kept for one cover: the tablet's four places beside the pages and over them, and one for a window turned. */
+        private const val MADE = 5
         /** Build at once on the drawing thread (the unit tests look at a frame right after asking). */
         @JvmField var inline = false
         private val WORK = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-mirror").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
