@@ -16,12 +16,6 @@ fun ShareCard.write(c: Context, b: Bitmap, name: String): File? = runCatching {
     File(ShareProvider.dir(c), "$name.png").also { f -> FileOutputStream(f).use { check(b.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
 }.getOrNull()
 
-/** The phone has no room for a copy of the song. */
-internal class NoRoom : IOException()
-
-/** What stays free on the phone. */
-private const val SPARE = 50_000_000L
-
 /**
  * The user's own song [from] whole in the share folder, called [name] where it goes: a copy, as the other app may read it
  * when Siren is long gone. [done]: how far it is, 0..1; it may throw to stop. Off the main thread.
@@ -30,20 +24,9 @@ internal fun ShareCard.song(c: Context, from: SongBytes, kind: SongKind, name: S
     val dir = ShareProvider.dir(c)
     // (one at a time: the last one shared goes)
     dir.listFiles { f -> f.nameWithoutExtension == ShareProvider.SONG }?.forEach { it.delete() }
-    val size = from.size
-    if (room(dir) < size + SPARE) throw NoRoom()
     val part = File(dir, "${ShareProvider.SONG}.part")
     try {
-        part.outputStream().use { out ->
-            var at = 0L
-            while (at < size) {
-                val b = from.read(at, 256 * 1024)
-                if (b.isEmpty()) throw IOException("ended at $at of $size")
-                out.write(b)
-                at += b.size
-                done((at.toFloat() / size).coerceAtMost(1f))
-            }
-        }
+        from.into(part, room, done)
         File(dir, ShareProvider.SONG_NAME).writeText(name)
         return File(dir, "${ShareProvider.SONG}.${kind.ext}").also { if (!part.renameTo(it)) throw IOException("no name") }
     } finally { part.delete() }
