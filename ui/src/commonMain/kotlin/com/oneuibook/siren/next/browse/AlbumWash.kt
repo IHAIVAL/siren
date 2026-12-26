@@ -27,10 +27,9 @@ import kotlin.math.pow
  * user 12-01/12-02: "그라데이션 전체 화면으로 적용", "삼성뮤직 원본만큼 과감하게"). Fixed to the screen, not scrolled: the main
  * colour cast over all of it, then three wide glows (main from the top left, second from the bottom right, the most vivid
  * from the right side), each gone exactly at its radius. Light theme lifts them to pastels, dark theme deepens them, so the
- * page's text reads. Settings > Appearance can switch it off ([PREF]).
+ * page's text reads. The user picks whether it is there and how strong ([com.oneuibook.siren.next.settings.Ground]).
  */
 object AlbumWash {
-    const val PREF = "explore_album_wash"
     const val ALPHA_DARK = 0.85f
     const val ALPHA_LIGHT = 0.90f
     const val BASE_DARK = 0.55f
@@ -173,9 +172,9 @@ fun PageWash(url: String?, on: Boolean, content: @Composable () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(LocalWash provides if (on) w else null) { content() }
 }
 
-/** [cols] crossfaded over [AlbumWash.FADE_MS] when the song changes. */
+/** [cols] crossfaded over [AlbumWash.FADE_MS] when the song changes. [strong]: how much of them is seen, 0–1. */
 @Composable
-fun rememberWash(cols: List<Int>, dark: Boolean): Wash {
+fun rememberWash(cols: List<Int>, dark: Boolean, strong: () -> Float = { 1f }): Wash {
     val target = AlbumWash.three(cols, dark)
     val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val steps = target.mapIndexed { i, c -> animateColorAsState(c, tween(AlbumWash.FADE_MS, easing = ease), label = "wash$i") }
@@ -185,7 +184,8 @@ fun rememberWash(cols: List<Int>, dark: Boolean): Wash {
             val now = steps.map { it.value }
             // (the frame record: the page's background is drawn anew with every step of this)
             if (now != goal) com.oneuibook.siren.next.ci.FrameStats.mark("page.wash")
-            now
+            val s = strong()
+            if (s >= 1f) now else now.map { it.copy(alpha = it.alpha * s) }
         }
     }
 }

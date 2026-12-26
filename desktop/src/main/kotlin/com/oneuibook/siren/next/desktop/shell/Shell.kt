@@ -87,6 +87,7 @@ import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
 import com.oneuibook.siren.next.desktop.screens.settings.ServerDialog
 import com.oneuibook.siren.next.desktop.share.ShareWindow
 import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.LocalPreviewHost
 import com.oneuibook.siren.next.settings.PreviewHost
 import com.oneuibook.siren.next.state.Source
@@ -150,7 +151,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
             val art = s.track?.let { ready[it.id] }
             val wide = w >= ShellState.ALL_THREE
             LaunchedEffect(wide) { if (wide) shell.drawer = false }
-            val cover = shell.covers
+            val cover = Ground.now == Ground.PICTURE
             val ground = shell.ground
             GroundFollows(ground, art?.cover.takeIf { cover }, cover && s.track?.artUrl != null)
             val onPage = if (ground.covered) look.overCover(0.3f) else look

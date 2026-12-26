@@ -11,6 +11,7 @@ import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.browse.TileGrow
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.look.Without
+import com.oneuibook.siren.next.settings.Ground
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,7 +42,7 @@ class CiderMotionPictureTest : SmallMotionRig() {
     @Test fun aPageOnItsWayIsAPicture() {
         start(); settle(1500)
         nothingBreathes()
-        m.prefs.edit().putBoolean(com.oneuibook.siren.next.browse.AlbumWash.PREF, false).commit()
+        Ground.set(m.prefs, Ground.NONE)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; settle(1500)
         nothingChanges()
     }

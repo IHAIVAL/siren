@@ -63,6 +63,7 @@ import com.oneuibook.siren.next.desktop.screens.settings.LicenseText
 import com.oneuibook.siren.next.desktop.screens.settings.NEWS
 import com.oneuibook.siren.next.desktop.screens.settings.NewsPage
 import com.oneuibook.siren.next.desktop.screens.settings.SettingsScreen
+import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.ytm.YtmFallback
 import java.io.File
@@ -82,8 +83,8 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
     BackHandler(stack.isNotEmpty() && !app.trail.hasBack) { m.back() }
     BackHandler(m.tab == Tab.SEARCH && stack.isEmpty() && m.search.kind != null) { m.search.back() }
     val look = LocalLook.current
-    val cover = s.palette.corners.take(3).takeIf { s.track != null && app.shell.covers }.orEmpty()
-    val wash = rememberWash(cover, look.dark)
+    val cover = s.palette.corners.take(3).takeIf { s.track != null && Ground.now != Ground.NONE }.orEmpty()
+    val wash = rememberWash(cover, look.dark) { Ground.strength / Ground.FULL.toFloat() }
     val holder = rememberSaveableStateHolder()
     val pick = m.songPick?.takeIf { m.tab == Tab.SEARCH }
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }

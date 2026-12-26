@@ -3,7 +3,6 @@ package com.oneuibook.siren.next.ui
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import com.oneuibook.siren.next.browse.AlbumWash
 import com.oneuibook.siren.next.browse.Fixtures
 import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.browse.Route
@@ -12,6 +11,7 @@ import com.oneuibook.siren.next.browse.TAG_ALBUM_HERO
 import com.oneuibook.siren.next.browse.TAG_ALBUM_PLAY
 import com.oneuibook.siren.next.browse.TAG_ALBUM_SHUFFLE
 import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.settings.Ground
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -31,7 +31,7 @@ abstract class SidewaysPages : SmallMotionRig() {
     protected fun begin() {
         start(); settle(900)
         // (home's breathing glow and the song's clock stand still for the pictures)
-        m.prefs.edit().putBoolean(AlbumWash.PREF, false).commit()
+        Ground.set(m.prefs, Ground.NONE)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
         val songs = (1..SONGS).map { Fixtures.track("s$it", "Song number $it", "IVE", "al_t1") }
         f.ok("/albums/al_t1", Fixtures.album("al_t1", "Album Supernova Love", "IVE").put("tracks", JSONObject(Fixtures.page(*songs.toTypedArray()))).toString())

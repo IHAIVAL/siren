@@ -65,7 +65,7 @@ abstract class SirenApp(home: File) : android.content.Context(home) {
     open fun queueMove(i: Int, t: Track, to: Int) {}
 
     /** Another of the user's devices changed how this one looks (Siren 링크): it shows at once. */
-    open fun looksCame(keys: Set<String>) {
+    fun looksCame(keys: Set<String>) {
         browse.looksCame(keys)
         if (com.oneuibook.siren.next.playback.SongVideos.PREF_ON in keys) videos.again()
     }

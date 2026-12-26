@@ -13,6 +13,7 @@ import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.desktop.shell.TAG_BAR
 import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
 import com.oneuibook.siren.next.spotify.Http
+import com.oneuibook.siren.next.settings.Ground
 import java.awt.EventQueue
 import java.io.File
 import org.junit.After
@@ -108,9 +109,11 @@ class LinkScreenTest : PcWindowRig() {
         ui { app.browse.open(Route.Settings("look_home")) }
         shot("link_looks_home", 0.6f)
         val was = app.browse.refresh
-        ui { other.browse.homePrefs.set("recap", false); other.shell.setCovers(false) }
-        shotUntil("link_looks_home_other") { app.browse.refresh > was && !app.shell.covers }
-        assertFalse(app.browse.homePrefs.on("recap") || app.shell.covers)
+        // (both are in this one process: what is shown is this one's again)
+        ui { other.browse.homePrefs.set("recap", false); Ground.set(other.prefs, Ground.COLOUR); Ground.load(app.prefs) }
+        shotUntil("link_looks_home_other") { app.browse.refresh > was && Ground.now == Ground.COLOUR }
+        assertFalse(app.browse.homePrefs.on("recap"))
+        assertEquals("colour", app.prefs.getString(Ground.PREF, null))
         ui { app.browse.app.setAccent("teal") }
         shotUntil("link_looks_back") { other.browse.app.accentKey.value == "teal" }
         assertEquals("teal", other.browse.app.accentKey.value)
