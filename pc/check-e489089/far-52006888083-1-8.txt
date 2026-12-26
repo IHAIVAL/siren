@@ -1,0 +1,3 @@
+21:33:02Z it is ended; the folder that lacks a file goes next
+memory free 13054 MB, to promise 16028 MB, disk free 21627 MB, 139 programs
+MsMpEng 373, pwsh 245, explorer 171, powershell 148, StartMenuExperienceHost 130
