@@ -2,6 +2,18 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 3.22.0: 폰의 Spotify 무손실 (다음 테스트 빌드, 준비 중, 2026-12-27)
+
+**아직 넘기지 않음.** 3.21.0의 첫 질문(PC 무손실 중 ⏯와 가사 줄)에 답이 온 뒤에 CI를 돌려 넘김. 3.21.0(`a9f097ebc`) 위에 `d44etv` `de77cc706`(SP1~SP5) 하나만 합침. 폰 + 워치 테스트 빌드에만 있고 처음엔 꺼짐. 정식 빌드(`release`)에는 런타임이 없음. `update-check`는 3.21.0에서.
+
+합치면서 고친 것:
+- `link/PhoneLink.kt`의 기기 id와 이름은 `app.spotify.ownId`, `ownName`(충돌 없이 조용히 틀리던 곳).
+- `SettingsBackup.kt`(PC와 공용)가 폰에만 있는 이름을 불러 PC 앱이 컴파일되지 않음 → 키를 글자로 적고 `LosslessRowTest`가 폰의 이름과 같은지 봄.
+- 미리듣기 뒤로 `LocalFocus`의 인자 차례가 바뀜.
+- `PreviewBesideAppTest`가 마지막 소리를 끝내지 않아 하나뿐인 엔진이 8,000 Hz에 머물고 뒤의 `PhoneSoloistTest`가 아무것도 듣지 못함 → 테스트가 끝날 때 보냄.
+
+**[실기기]** `docs/SOLOIST_PHONE_SIREN_PLAN.md` §9의 11가지, 한 번에 하나씩. 먼저: 설정 > 소리 > Spotify 무손실에서 받기 → 키 → Spotify 앱에서 이 기기 고르기 → 한 곡이 "FLAC"으로 나오는지.
+
 ## 폰의 Soloist 기기 (SP4, 2026-12-27, 브랜치 `claude/project-thread-d44etv`, `4ap90z` `e683038d` 위)
 
 계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md` §8.4. **폰의 Siren에서 Spotify 곡이 Soloist로 나옴**: 받기, 키, 켜기, 처음 연결, 재생, 쉬기, 끄기까지 이어짐. 테스트 빌드에만 있고 처음엔 꺼져 있음. 버전은 올리지 않았고 사용자용 APK도 만들지 않음. 새 라이브러리, 크레이트, 권한 없음. **진짜 Soloist와 진짜 휴대폰에서는 아직 한 번도 돌지 않음.**
