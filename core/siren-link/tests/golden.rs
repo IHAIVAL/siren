@@ -529,17 +529,44 @@ impl Talk {
     }
 }
 
+fn talk(v: &Value) -> Talk {
+    Talk {
+        hub: Hub::new(&text(v, "id"), seal(&text(v, "code"))),
+        id: text(v, "id"),
+        code: text(v, "code"),
+        now: long(v, "now"),
+        ways: BTreeMap::new(),
+    }
+}
+
 #[test]
 fn hub() {
-    check_steps(
-        "link/hub",
-        |v| Talk {
-            hub: Hub::new(&text(v, "id"), seal(&text(v, "code"))),
-            id: text(v, "id"),
-            code: text(v, "code"),
-            now: long(v, "now"),
-            ways: BTreeMap::new(),
-        },
-        Talk::step,
+    check_steps("link/hub", talk, Talk::step);
+}
+
+/// Not in `golden/`: the old link, which answers from there too, knows no such button (it hears the plain one).
+#[test]
+fn a_button_for_the_spotify_player_says_so() {
+    let mut t = talk(&json!({"id": "aaaaaaaa1", "code": "23456789ABCDEFGHJKLM", "now": 5_000_000}));
+    t.step(&json!({"do": "open", "way": "w"}));
+    let mut hears = |mid: i64, say: Value| {
+        let mut m = json!({"ts": 5_000_000, "mid": mid});
+        m.as_object_mut().unwrap().extend(say.as_object().unwrap().clone());
+        let then = t.step(&json!({"do": "hear", "way": "w", "from": "bbbbbbbb2", "say": m}));
+        then["did"].clone()
+    };
+    hears(1, json!({"k": "here", "p": {"id": "bbbbbbbb2", "name": "탭"}}));
+    assert_eq!(
+        hears(2, json!({"k": "cmd", "c": "toggle", "arg": 1, "spotify": true})),
+        json!([["cmd", "bbbbbbbb2", "toggle", 1, "spotify"]])
+    );
+    assert_eq!(
+        hears(3, json!({"k": "cmd", "c": "toggle"})),
+        json!([["cmd", "bbbbbbbb2", "toggle", 0]])
+    );
+    let sent = t.step(&json!({"do": "cmd", "to": "bbbbbbbb2", "cmd": "toggle", "arg": 2, "spotify": true}));
+    assert_eq!(
+        sent["did"],
+        json!([["sent", "w", {"k": "cmd", "c": "toggle", "arg": 2, "spotify": true}]])
     );
 }
