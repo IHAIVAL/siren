@@ -154,7 +154,9 @@ object Classic {
              volume: Boolean = false,
              /** A tablet's pane beside the pages in its wide form (12-25): [Form.V4] whatever its shape. */
              wide: Boolean = false): Rest {
-        if (wide) return v4(w, h, top, nav, fontScale, translation, volume).stripOff(strip)
+        // (12-27: in a window with lines the strip is as tall at every width of the pane as at 1/2, where it rests; from 840dp on
+        // it was the tablet's, and the card and the strip went 10dp in one frame of the handle's way to 2/3)
+        if (wide) return v4(w, h, top, nav, fontScale, translation, volume, tall = screenW >= SplitShare.THIRDS_MIN_W).stripOff(strip)
         val isWide = !side && splitPlayerWindow(w, h) && !uprightSingle(w, h)
         // (old Ui.cover(): the short cover screen is a property of the whole screen, not of the pane)
         if (!isWide) return bleed(w, h, top, nav, gesture, side, density, fontScale, shortCover(screenW, screenH), !face, volume).stripOff(strip)
@@ -248,9 +250,9 @@ object Classic {
     }
 
     /** wideSlots, not two columns (v4): the cover ≤ 560dp centred from the top, the card and the strip under it. */
-    private fun v4(W: Float, H: Float, s: Float, nav: Float, fs: Float, translation: Boolean, volume: Boolean = false): Rest {
+    private fun v4(W: Float, H: Float, s: Float, nav: Float, fs: Float, translation: Boolean, volume: Boolean = false, tall: Boolean = false): Rest {
         val vr = if (volume) VOL_ROW else 0f
-        val stripH = if (tabletDock(W, H)) WIDE_STRIP_H_TABLET else WIDE_STRIP_H_TALL
+        val stripH = if (tabletDock(W, H) && !tall) WIDE_STRIP_H_TABLET else WIDE_STRIP_H_TALL
         val bottomY = H - nav - STRIP_NAV_GAP
         val rowCy = bottomY - stripH / 2f
         // (b67: the card's foot STRIP_DOCK_GAP over the strip, was 14)

@@ -19,7 +19,7 @@ object Haptics {
         LIKE,
         /** Another tab picked on the bottom bar. */
         TAB,
-        /** The split handle let go and settling into its place (a third line, the full window or back). */
+        /** The split handle let go and settling into its place (a line, the full window or back). */
         SNAP,
     }
 

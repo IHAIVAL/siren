@@ -98,36 +98,54 @@ object SplitShare {
     }
 
     /**
-     * 2.0.0 b68 item 27 (user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개"): where the tablet's handle settles when let
-     * go, the two third lines: player 1/3 (pages 2/3) or player 2/3 (pages 1/3). None elsewhere (the 폴드 울트라 keeps 5:5,
-     * a narrower tablet window stays free).
+     * Every place the tablet's handle rests in, the player's narrowest first: 1/3 (pages 2/3), 1/2 and 2/3 (2.0.0 b68 item 27,
+     * user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개"; 1/2: user 12-26 on 1:2, "전체 플레이어 좌우 버리는게 많아서 별로", the
+     * card's "1:1 자리 추가" 12-27). Which of them it may rest in now: [snaps]. None elsewhere (the 폴드 울트라 keeps 5:5, a
+     * narrower tablet window stays free).
      */
-    fun snaps(kind: WindowKind, w: Float): List<Float> =
-        if (kind == WindowKind.TABLET_SPLIT && w >= THIRDS_MIN_W) listOf(clamp(1f / 3f, w), clamp(2f / 3f, w)) else emptyList()
+    fun lines(kind: WindowKind, w: Float): List<Float> =
+        if (kind == WindowKind.TABLET_SPLIT && w >= THIRDS_MIN_W) listOf(clamp(1f / 3f, w), clamp(1f / 2f, w), clamp(2f / 3f, w)) else emptyList()
 
-    /** The pages' widths beside the player on each of the [snaps] in a window [w] wide, dp. */
-    fun pageWidths(kind: WindowKind, w: Float): List<Float> = snaps(kind, w).map { (w - BAND) * (1f - it) }
+    /**
+     * The two of the [lines] the pane has a form of its own at: one column at the first, its wide form from the second on
+     * ([wide]). Not the two it rests in ([snaps]): with a panel open it passes the second by.
+     */
+    fun forms(kind: WindowKind, w: Float): List<Float> = lines(kind, w).take(2)
 
-    /** A flick faster than this (dp/s) picks the third line it goes towards, else the nearer one. */
+    /**
+     * Where the handle rests: the player alone at 1/3 or 1/2; with a [panel] beside or over it, the lyrics, the queue or the
+     * song info, at 1/3 or 2/3 (a third each for the pages, the player and the panel). Empty where there are no [lines].
+     */
+    fun snaps(kind: WindowKind, w: Float, panel: Boolean): List<Float> =
+        lines(kind, w).let { if (it.isEmpty()) it else listOf(it[0], it[if (panel) 2 else 1]) }
+
+    /** The pages' widths beside the player on each of the [lines] in a window [w] wide, dp. */
+    fun pageWidths(kind: WindowKind, w: Float): List<Float> = lines(kind, w).map { (w - BAND) * (1f - it) }
+
+    /** A flick faster than this (dp/s) picks the line it goes towards, else the nearer one. */
     const val SNAP_FLING = 600f
 
     /** Where a share let go at [share], the handle moving at [vx] dp/s (left negative: the player widens), settles; null: where it is. */
-    fun snap(kind: WindowKind, w: Float, share: Float, vx: Float): Float? {
-        val s = snaps(kind, w)
+    fun snap(kind: WindowKind, w: Float, share: Float, vx: Float, panel: Boolean): Float? {
+        val s = snaps(kind, w, panel)
         if (s.isEmpty()) return null
         if (vx <= -SNAP_FLING) return s.firstOrNull { it > share + 1e-4f } ?: s.last()
         if (vx >= SNAP_FLING) return s.lastOrNull { it < share - 1e-4f } ?: s.first()
-        return s.minByOrNull { kotlin.math.abs(it - share) }
+        return rest(kind, w, share, panel)
     }
 
     /**
-     * Where a share stands at rest (user 12-23, the Tab S10+ with the pages at 26 %: "1대2아닌데"): on the nearer third
-     * line where there are any, whatever was remembered or a drag on its way to the full window left; else as it is.
+     * Where a share stands at rest (user 12-23, the Tab S10+ with the pages at 26 %: "1대2아닌데"): on the nearer of the [snaps]
+     * where there are any, whatever was remembered or a drag on its way to the full window left; else as it is. (1/2, where a
+     * player alone rests, is as far from 1/3 as from 2/3: a panel opened there widens it)
      */
-    fun rest(kind: WindowKind, w: Float, share: Float): Float = snap(kind, w, share, 0f) ?: share
+    fun rest(kind: WindowKind, w: Float, share: Float, panel: Boolean): Float {
+        val (one, two) = snaps(kind, w, panel).ifEmpty { return share }
+        return if (share >= (one + two) / 2f - 1e-4f) two else one
+    }
 
     /**
-     * A tablet's player pane at least this wide beside the pages is in its wide form where there are no third lines (12-25;
+     * A tablet's player pane at least this wide beside the pages is in its wide form where there are no [lines] (12-25;
      * from b68 item 21 Y1 the width for two columns, user "태블릿 이상태, 가사 좌우분할이 아님": the lyrics, the queue and the
      * song info in its right half, the cover, the plateau and the strip in its left).
      */
@@ -135,24 +153,29 @@ object SplitShare {
 
     /**
      * How far a tablet's pane beside the pages is from its one column (0) to its wide form (1) with the handle at [share]:
-     * between the two third lines as far as the handle is; with none, the form of a pane that wide.
+     * between 1/3 and 1/2 as far as the handle is, and all of the way past that; with no [lines], the form of a pane that wide.
      */
     fun wide(kind: WindowKind, w: Float, share: Float): Float {
         if (kind != WindowKind.TABLET_SPLIT) return 0f
-        val s = snaps(kind, w)
-        if (s.size < 2) return if ((w - BAND) * share >= PANE_WIDE_MIN) 1f else 0f
+        val s = forms(kind, w)
+        if (s.isEmpty()) return if ((w - BAND) * share >= PANE_WIDE_MIN) 1f else 0f
         return ((share - s[0]) / (s[1] - s[0])).coerceIn(0f, 1f)
     }
 
     /** A place the pane rests in: the [share], how far in its [wide] form (0 or 1), and how much of it a pane between two is. */
     class End(val share: Float, val wide: Float, val weight: Float)
 
-    /** The resting places round the pane at [share], [wide] as [Layout.compute]'s: itself at rest, else the two it is between. */
+    /** The resting places round the pane at [share], [wide] as [Layout.compute]'s: itself at rest or past them all, else the two it is between. */
     fun ends(kind: WindowKind, w: Float, share: Float, wide: Float? = null): List<End> {
-        val k = wide ?: wide(kind, w, share)
-        if (k <= 0f || k >= 1f) return listOf(End(share, k, 1f))
-        val s = snaps(kind, w).takeIf { it.size == 2 } ?: listOf(share, share)
-        return listOf(End(s[0], 0f, 1f - k), End(s[1], 1f, k))
+        val s = lines(kind, w)
+        if (s.isEmpty()) {
+            val k = wide ?: wide(kind, w, share)
+            return if (k <= 0f || k >= 1f) listOf(End(share, k, 1f)) else listOf(End(share, 0f, 1f - k), End(share, 1f, k))
+        }
+        val i = s.indexOfLast { it <= share }
+        if (i < 0 || i == s.size - 1 || s[i] == share) return listOf(End(share, wide(kind, w, share), 1f))
+        val k = (share - s[i]) / (s[i + 1] - s[i])
+        return listOf(End(s[i], wide(kind, w, s[i]), 1f - k), End(s[i + 1], wide(kind, w, s[i + 1]), k))
     }
 
     private fun clamp(share: Float, w: Float): Float {

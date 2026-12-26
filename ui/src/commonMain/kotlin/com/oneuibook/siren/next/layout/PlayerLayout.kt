@@ -359,7 +359,7 @@ object Layout {
         m: PlateauMetrics = PlateauMetrics(),
         spot: BarSpot? = null,
         /**
-         * Only on a tablet split with no third lines, where the handle rests anywhere: how far the pane is in its wide form
+         * Only on a tablet split with no lines ([SplitShare.lines]), where the handle rests anywhere: how far the pane is in its wide form
          * while a finger has the handle and as it goes over to the other form after ([SplitShare.wide]). Null: where the
          * handle is says it, as on every split with lines.
          */
@@ -391,18 +391,20 @@ object Layout {
         fun beside(w: Float, wide: Boolean) =
             content(kind, Box(win.w - w, 0f, win.w, win.h), win, p, m, inSplit = true, wide = wide, strip = stripShow, face = face, volume = volume, video = video)
         // (12-25, user's card "B 폴드 울트라 세로 모양", on "태블릿 전환이 이상하넹": the form of a tablet's pane is where the
-        // handle is, nothing else. Up to the first third line its one column, from the second on its wide form, both as wide
-        // as the pane; between them every box between the two, each laid out at its own line, so on a line it is the one that
-        // rests there and nothing is left to settle. Was: the form of where the handle had rested, squeezed or stretched to
-        // the finger, and the other one in the frame the finger let go)
+        // handle is, nothing else. Up to the first line its one column, from the second on its wide form, both as wide as the
+        // pane; between them every box between the two, each laid out at its own line, so on a line it is the one that rests
+        // there and nothing is left to settle. Was: the form of where the handle had rested, squeezed or stretched to the
+        // finger, and the other one in the frame the finger let go. 12-27: the second is 1/2, was 2/3, where the wide form
+        // filled 60 % of the pane)
         val a = if (kind != WindowKind.TABLET_SPLIT) beside(paneW, false) else {
-            val lines = SplitShare.snaps(kind, win.w)
-            val on = lines.size == 2
+            val lines = SplitShare.forms(kind, win.w)
+            val on = lines.isNotEmpty()
             between(beside(if (on) minOf(paneW, span * lines[0]) else paneW, false),
                 // (its lyrics end at a foot as the one column's do: a page with one is drawn in a layer of its own, its lines
                 // plainer, LyricsPage's blendMode, and the lines lit up in one frame as the handle came to its line)
                 beside(if (on) maxOf(paneW, span * lines[1]) else paneW, true).let { it.copy(lyricsFoot = it.lyrics.b) },
-                wide ?: SplitShare.wide(kind, win.w, share), opening = true)
+                // (the lyrics' cover comes out from under them as far as it did when this way was twice as long, to 2/3)
+                wide ?: SplitShare.wide(kind, win.w, share), opening = true, cameBy = if (on) 1f else 0.5f)
         }
         // beside the pages ↔ the whole window: both ends laid out, everything moves between them (§3.5: nothing teleports,
         // the plateau moves as one block, the pages stay still under the player)
@@ -427,7 +429,7 @@ object Layout {
      * [opening]: the lyrics come while [e] goes, as a tap on them widens a tablet's pane (b68 item 27). The cover, big at both
      * ends, then stays the big one: only a page that is nearly there has its small cover, and hands it over.
      */
-    private fun between(a: PlayerLayout, b: PlayerLayout, e: Float, opening: Boolean = false): PlayerLayout {
+    private fun between(a: PlayerLayout, b: PlayerLayout, e: Float, opening: Boolean = false, /** By then the cover from under the lyrics shows whole. */ cameBy: Float = 0.5f): PlayerLayout {
         // (b67, user "가사에서 전체로 갈때 꺼내지는 아래쪽 미러가 약하네": from the split's lyrics page, which has no mirror and
         // the poured cover, to the whole window, which has the mirror, the two crossed half way and the mirror came up
         // weak all the way; now the end with the mirror has it from the first quarter of the way on, whichever way it goes)
@@ -455,7 +457,9 @@ object Layout {
         // (only where the lyrics keep their column, the window's right half, with the cover's half left of it: 5:5)
         val column = b.lyrics.l - LyricsLook.FULL_IN
         val slideFrom = b.cover.offset(maxOf(0f, column - b.cover.l), 0f)
-        val sliding = leaving > 0f && sameColumn && b.cover.r <= column + 1f && column > b.cover.l + 1f
+        // (12-27: on a tablet's way to its wide form whatever is left of the column. At 1/2 the two overlap, [twoColumn], and it
+        // goes on out from under the lines from there)
+        val sliding = leaving > 0f && sameColumn && (opening || b.cover.r <= column + 1f) && column > b.cover.l + 1f
         // (on the way to its small place in the header, it turns back to the big one)
         val from = if (opening) lerp(a.cover, a.pourAt, smooth(e.coerceIn(0f, 1f)) * a.lyricsAlpha * (1f - leaving)) else a.cover
         val cover = if (e >= 1f) b.cover
@@ -465,7 +469,7 @@ object Layout {
         // 다름"): leaving the lyrics page the cover, its mirror and the poured cover move on one curve [unit]: the mirror is
         // the big cover's own all the way (no schedule of its own) and the poured cover is 1 − unit, drawn under the
         // cover's layer too, so nothing jumps where the movement starts or ends)
-        val unit = if (sliding || opening) (e / 0.5f).coerceIn(0f, 1f) else fadeIn(e)
+        val unit = if (sliding || opening) (e / cameBy).coerceIn(0f, 1f) else fadeIn(e)
         return PlayerLayout(
             kind = b.kind,
             pages = null,
@@ -791,8 +795,11 @@ object Layout {
             // (b30, user "5:5도 안맞잖아" / "이 상황에서는 걍 커버랑 같은 화면을 렌더하면 되는건데": the left half is the cover
             // screen's player, the same one-column composition the split's pane shows, laid out for that half; the lyrics
             // or the queue take the right half; the mirror stays in the left half)
-            // (b68 Y1–Y2, 12-25: a tablet's wide pane beside the pages the same way: at 2/3 its left half is the 1/3 player)
-            val half = pane.w * 0.5f
+            // (b68 Y1–Y2, 12-25: a tablet's wide pane beside the pages the same way: at 2/3 its left half is the 1/3 player.
+            // 12-27: on its way there from 1/3 or 1/2 too, where it is narrower than the two: the lyrics keep the window's
+            // last third, where they stand at both, and the player's half goes on out from under them. Halves of such a
+            // pane had the lines laid out again for another width on every step, and the plateau narrower and wider again)
+            val half = maxOf(pane.w * 0.5f, if (kind == WindowKind.TABLET_SPLIT) SplitShare.forms(kind, win.w).firstOrNull()?.times(win.w - SplitShare.BAND) ?: 0f else 0f)
             val left = Box(pane.l, pane.t, pane.l + half, pane.b)
             val h = rest(kind, left, win, inSplit = true, stripOn = r.stripOn, volume = r.volume)
             cover = h.cover
@@ -803,7 +810,7 @@ object Layout {
             strip = h.strip
             melt = h.cover.w * Classic.LAND_BLEED_SHARE * l
             stage = Box(pane.l, pane.t, lerp(pane.r, left.r + h.cover.w * Classic.LAND_BLEED_SHARE, l), pane.b)
-            lyricsBox = Box(left.r, lyricsTop, pane.r, pane.b - win.insets.bottom - 20f)
+            lyricsBox = Box(pane.r - half, lyricsTop, pane.r, pane.b - win.insets.bottom - 20f)
         } else if (r.form == Classic.Form.TWO_COL) {
             // (old stageShare: half and half; on the tablet's full window, old tabletFull, user 12-03 16:35 "두개 띄워서
             // 1:1:1": a third each with two panes open; with one, TABLET_ONE_PANE (4 : 6, b84))

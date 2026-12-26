@@ -98,7 +98,7 @@ internal class HeadParts(
  * as things are laid out and drawn, so that nothing is composed for it but what each end alone has ([stage]).
  */
 internal class SideForm(val w: Float, val h: Float, val top: Float, val bar: Float, val win: Win, val move: SplitMove?, val pad: Float,
-                        /** Both ends are beside the player, its handle on the one third line and on the other ([rememberSideForm]). */
+                        /** Both ends are beside the player, its handle on the one line and on the next ([rememberSideForm]). */
                         beside: Boolean = false) {
     enum class Stage { REST, WAY, BESIDE }
 
@@ -176,8 +176,8 @@ internal class RowWay(private val f: SideForm) {
     }
 }
 
-/** The handle is off a third line from this on, dp. */
-private const val LINE_OFF = 0.5f
+/** The handle is off a line from this on, dp (0.5 until 12-27: the page turns on half the way now, twice as fast for the handle's). */
+private const val LINE_OFF = 0.25f
 
 internal val LocalRowWay = staticCompositionLocalOf<RowWay?> { null }
 
@@ -190,8 +190,9 @@ internal fun RowTail(content: @Composable () -> Unit) {
 
 /**
  * The page's form in a window on its side, or null: it is laid out as it always was. While the player's handle is between
- * two third lines where the page has two forms, it is on the way from the one line's into the other's, as far as the
- * handle is: at 600dp it would turn into the other in the middle of the drag, in one frame.
+ * two lines, it is on the way from the one line's into the next one's, as far as the handle is: from 1/2 to 2/3 at 600dp
+ * it would turn into one column in the middle of the drag, in one frame; from 1/3 to 1/2 both its ends have two (12-27),
+ * and it stays one form, made once, all along it.
  */
 @Composable
 internal fun rememberSideForm(pad: Float): SideForm? {
@@ -203,11 +204,13 @@ internal fun rememberSideForm(pad: Float): SideForm? {
     val bar = LocalBarRoom.current
     val move = LocalSplitMove.current
     val form = remember(win, w, top, bar, move, pad) { SideForm(w, win.h, top, bar, win, move, pad) }
-    val lines = move?.lines?.takeIf { it.size == 2 && PageForm.of(it[0], win.h, win.w, win.h, true) != PageForm.of(it[1], win.h, win.w, win.h, true) }
     val now = rememberUpdatedState(move?.toW ?: 0f)
-    if (lines == null || now.value > lines[0] - LINE_OFF || now.value < lines[1] + LINE_OFF || form.stage != SideForm.Stage.BESIDE) return form
-    return remember(win, lines, top, bar, pad) {
-        val (wide, narrow) = lines
+    val between = move?.lines?.zipWithNext()?.firstOrNull { (wide, narrow) ->
+        now.value <= wide - LINE_OFF && now.value >= narrow + LINE_OFF && PageForm.of(wide, win.h, win.w, win.h, true).columns
+    }
+    if (between == null || form.stage != SideForm.Stage.BESIDE) return form
+    return remember(win, between, top, bar, pad) {
+        val (wide, narrow) = between
         SideForm(wide, win.h, top, bar, win, SplitMove({ (wide - now.value) / (wide - narrow) }, narrow), pad, beside = true)
     }
 }
