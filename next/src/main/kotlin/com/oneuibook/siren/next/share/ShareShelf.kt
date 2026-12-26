@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.share
 
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -65,13 +66,14 @@ import kotlin.math.roundToInt
 internal const val TAG_SHARE_SHOT = "share_shot"
 internal const val PREF_LOOK = "share_look"
 internal const val PREF_KIND = "share_kind"
+internal const val PREF_SOUND = "share_sound"
 
-/** What is sent (user 12-25): the picture standing still, or a silent film: of its lines being sung ([ShareMotion]), or of a song with its clip ([ShareClip]). */
+/** What is sent (user 12-25): the picture standing still, or a film: of its lines being sung ([ShareMotion]), or of a song with its clip ([ShareClip]); silent but for a file's own sound ([ShareChoice.sound]). */
 internal enum class ShareKind { PICTURE, VIDEO }
 
 /** What is chosen on the share screen, for as long as it is up. */
 @Stable
-internal class ShareChoice(val job: ShareJob, last: String?, lastKind: String?) {
+internal class ShareChoice(val job: ShareJob, last: String?, lastKind: String?, lastSound: Boolean = false) {
     private val wanted = ShareKind.entries.firstOrNull { it.name == lastKind } ?: ShareKind.PICTURE
     /** The lines' step is over, or there is none. */
     var picking by mutableStateOf(job.lines.isEmpty())
@@ -81,15 +83,57 @@ internal class ShareChoice(val job: ShareJob, last: String?, lastKind: String?) 
     var size by mutableStateOf(ShareCard.Size.CARD)
     var look by mutableStateOf(ShareCard.Look.entries.firstOrNull { it.name == last } ?: ShareCard.Look.entries.first())
 
-    /** A song's lyrics can move, and a song with a [clip]; anything else is a picture. */
-    var kind by mutableStateOf(if (job.lines.isEmpty()) ShareKind.PICTURE else wanted)
+    /** A song's lyrics can move, and a song with a [clip]; anything else is a picture, unless it is to be heard. */
+    private var picked by mutableStateOf(if (job.lines.isEmpty()) ShareKind.PICTURE else wanted)
+    val kind: ShareKind get() = if (sound) ShareKind.VIDEO else picked
+
+    /** "소리 넣기" (docs/SHARE_SOUND_PLAN.md 3): what is shared is a film that sounds as the user's own file does. For such files alone. */
+    val sound: Boolean get() = asked && why == null
+    private var asked by mutableStateOf(job.file != null && lastSound)
+    /** It was on when a picture was chosen, and what was chosen before it came on. */
+    private var had = false
+    private var before = picked
+    /** Where in the song the chosen lines are sung; null: a song alone, no file, or lines without times. */
+    val sungIn: Stretch? get() = job.file?.let { f -> SharePart.ofLines(lines.map { job.lines[it] }, f.durationMs) }
+    /** Why the chosen lines can't be heard (a text); null: they can. */
+    val why: Int? get() = when {
+        job.file == null || lines.isEmpty() -> null
+        sungIn == null -> R.string.share_sound_no_times
+        sungIn!!.lenMs > SharePart.MOST_MS -> R.string.share_sound_apart
+        else -> null
+    }
+
+    /** The picture or the film chosen; a picture is silent, and the film sounds again if it did. */
+    fun pick(k: ShareKind) {
+        if (k == ShareKind.PICTURE) { had = sound; asked = false } else if (had) asked = true
+        picked = k
+    }
+
+    /** The box tapped. */
+    fun sound(on: Boolean) {
+        if (on) { before = picked; if (moves) picked = ShareKind.VIDEO }
+        asked = on
+        had = on
+    }
+
+    /** What was tapped last is what the share screen opens with next time; a song that has no such choice leaves it as it is. */
+    fun keep(p: SharedPreferences) {
+        val e = p.edit()
+        if (moves) e.putString(PREF_KIND, picked.name)
+        if (job.file != null) e.putBoolean(PREF_SOUND, sound)
+        e.apply()
+    }
+
+    /** The song can't be heard after all: as before the box was tapped. No silent film goes in its stead. */
+    fun soundless() { asked = false; had = false; picked = before }
+
     /** The clip the player shows with the song shared alone, once it is here. */
     var clip by mutableStateOf<Clip?>(null)
         private set
     val moves: Boolean get() = job.lines.isNotEmpty() || clip != null
 
     /** The song's clip is here; [seen]: its pictures stand already, and stay the ones chosen. */
-    fun found(c: Clip, seen: Boolean) { clip = c; if (!seen) kind = wanted }
+    fun found(c: Clip, seen: Boolean) { clip = c; if (!seen) { picked = wanted; before = wanted } }
 
     val full: Boolean get() = lines.size >= ShareJob.MOST
     val hasTrans: Boolean get() = lines.any { job.lines[it].trans != null }
@@ -141,16 +185,16 @@ internal fun shots(app: SirenApp, c: ShareChoice): Shots? {
     return now
 }
 
-/** The pictures of [s] as films, once all of them are there to start together; none while still pictures are chosen. */
+/** The pictures of [s] as films, once all of them are there to start together; none while still pictures are chosen. [part]: what is heard of the song with them. */
 @Composable
-internal fun motions(s: Shots?, kind: ShareKind): Map<ShareCard.Look, ShareMotion> {
-    var now by remember { mutableStateOf<Pair<Shots, Map<ShareCard.Look, ShareMotion>>?>(null) }
-    LaunchedEffect(s, kind) {
-        now = if (s == null || kind == ShareKind.PICTURE || s.words.lines.isEmpty()) null else s to withContext(Dispatchers.Default) {
-            s.plans.map { p -> async { s.made[p.look]?.let { b -> runCatching { p.look to ShareMotion(p, s.art, b, s.words) }.getOrNull() } } }.awaitAll().filterNotNull().toMap()
-        }
+internal fun motions(s: Shots?, kind: ShareKind, part: Stretch? = null): Map<ShareCard.Look, ShareMotion> {
+    var now by remember { mutableStateOf<Triple<Shots, Stretch?, Map<ShareCard.Look, ShareMotion>>?>(null) }
+    LaunchedEffect(s, kind, part) {
+        now = if (s == null || kind == ShareKind.PICTURE || s.words.lines.isEmpty() && part == null) null else Triple(s, part, withContext(Dispatchers.Default) {
+            s.plans.map { p -> async { s.made[p.look]?.let { b -> runCatching { p.look to ShareMotion(p, s.art, b, s.words, part) }.getOrNull() } } }.awaitAll().filterNotNull().toMap()
+        })
     }
-    return now?.takeIf { it.first === s && kind != ShareKind.PICTURE }?.second.orEmpty()
+    return now?.takeIf { it.first === s && it.second == part && kind != ShareKind.PICTURE }?.third.orEmpty()
 }
 
 /** A film played over and over, [clock] being the frame up; the same frames as in the file. */

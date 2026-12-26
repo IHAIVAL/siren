@@ -1,6 +1,8 @@
 package com.oneuibook.siren.next.share
 
 import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -80,6 +82,7 @@ import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.ShareJob
 import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.browse.Type
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.ui.StatusInk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +91,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 internal const val TAG_SHARE = "share_screen"
 internal const val TAG_SHARE_LINE = "share_line"
@@ -95,6 +99,8 @@ internal const val TAG_SHARE_NEXT = "share_next"
 internal const val TAG_SHARE_GO = "share_go"
 internal const val TAG_SHARE_OTHER = "share_other"
 internal const val TAG_SHARE_KIND = "share_kind"
+internal const val TAG_SHARE_SOUND = "share_sound"
+internal const val TAG_SHARE_FILE = "share_file"
 
 private val EASE = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 /** The list of lines and the buttons are no wider than this. */
@@ -114,7 +120,7 @@ fun ShareScreen(app: SirenApp, job: ShareJob, onClose: () -> Unit) {
     val look = LocalLook.current
     val scope = rememberCoroutineScope()
     val prefs = app.browse.prefs
-    val c = remember(job) { ShareChoice(job, prefs.getString(PREF_LOOK, null), prefs.getString(PREF_KIND, null)) }
+    val c = remember(job) { ShareChoice(job, prefs.getString(PREF_LOOK, null), prefs.getString(PREF_KIND, null), prefs.getBoolean(PREF_SOUND, false)) }
     val k = remember(job) { Animatable(0f) }
     var leaving by remember(job) { mutableStateOf(false) }
     LaunchedEffect(job) { k.animateTo(1f, tween(350, easing = EASE)) }
@@ -217,47 +223,71 @@ private fun Pictures(app: SirenApp, c: ShareChoice, back: () -> Unit, leave: () 
     // (what is shared is the picture shown: not while another one is being drawn in its place)
     val fresh = s?.takeIf { it.of(c) }
     val ready = fresh?.made?.get(chosen)
-    val moving = motions(s, c.kind)
-    // (what makes the film of the picture chosen)
-    val film: ((File, (Float) -> Unit) -> Unit)? = if (song) fresh?.over?.get(chosen)?.let { o -> fresh.clip?.let { k -> { f, done -> ShareVideo.write(f, k, o, done) } } }
-        else moving[chosen]?.takeIf { ready != null }?.let { m -> { f, done -> ShareVideo.write(f, m, done) } }
+    // (the user's own song file: its sound in the film, the file beside it)
+    val files = remember(app) { PhoneFiles(app) }
+    val own = own(app, c, files) { app.store.value.let { st -> if (st.track?.id == job.file?.trackId) st.playback.positionAt(SystemClock.elapsedRealtime()) else -1L } }
+    val sound = own?.sound(c)
+    val moving = motions(s, c.kind, own?.part(c))
+    // (what makes the film of the picture chosen; one that is to be heard waits for its sound)
+    val film: ((File, (Float) -> Unit) -> Unit)? = when {
+        c.sound && sound == null -> null
+        fresh?.clip != null -> fresh.over[chosen]?.let { o -> { f, done -> ShareVideo.write(f, fresh.clip, o, sound, done) } }
+        else -> moving[chosen]?.takeIf { ready != null }?.let { m -> { f, done -> ShareVideo.write(f, m, sound, done) } }
+    }
     var busy by remember { mutableStateOf(false) }
-    // (a film being made, and how far it is, %)
+    // (what is shared being made: the song file's copy, then the film, and how far that is, %)
     var making by remember { mutableStateOf<Job?>(null) }
+    var fetching by remember { mutableStateOf(false) }
     var made by remember { mutableIntStateOf(0) }
+    // (no app here takes both at once: the picture has gone, this file is next)
+    var second by remember(job) { mutableStateOf<File?>(null) }
     val stop = { making?.cancel(); making = null }
-    val fail = { app.browse.menu.say(R.string.action_failed) }
-    val send = { f: File -> runCatching {
-        ctx.startActivity(ShareCard.intent(ctx, f, job.link.ifEmpty { names(job) }, ctx.getString(if (song) R.string.share else R.string.lyrics_share)))
-    }.isSuccess }
-    val keep = { chosen?.let { app.browse.prefs.edit().putString(PREF_LOOK, it.name).apply() } }
+    val say = { id: Int -> app.browse.menu.say(id) }
+    val start = { i: Intent -> runCatching { ctx.startActivity(Intent.createChooser(i, ctx.getString(if (song) R.string.share else R.string.lyrics_share))) }.isSuccess.also { if (!it) say(R.string.action_failed) } }
+    val send = { f: File, copy: File? ->
+        val text = job.link.ifEmpty { names(job) }
+        val both = copy?.let { ShareCard.sending(ctx, listOf(f, it), text) }
+        if (both == null || ShareCard.taken(ctx, both)) { busy = true; start(both ?: ShareCard.sending(ctx, listOf(f), text)); leave() }
+        else if (start(ShareCard.sending(ctx, listOf(f), text))) second = copy
+    }
+    val able = (if (c.kind == ShareKind.VIDEO) film != null else ready != null) && (own?.sent != true || own.note != null)
     val go: () -> Unit = {
-        if (c.kind == ShareKind.VIDEO) {
-            if (film != null && making == null && !busy) {
-                keep()
-                made = 0
-                making = scope.launch {
-                    val f = film(ctx, if (song) "song" else "lyrics", film) { made = it }
-                    making = null
-                    if (f == null) app.browse.menu.say(R.string.share_no_video) else { busy = true; if (!send(f)) fail(); leave() }
-                }
-            }
-        } else if (ready != null && !busy) {
-            busy = true
-            keep()
-            scope.launch {
-                val f = withContext(Dispatchers.IO) { ShareCard.write(ctx, ready, if (song) "song" else "lyrics") }
-                if (f == null || !send(f)) fail()
-                leave()
+        val next = second
+        if (next != null) { busy = true; start(ShareCard.sending(ctx, listOf(next), "")); leave() }
+        else if (able && making == null && !busy) {
+            chosen?.let { app.browse.prefs.edit().putString(PREF_LOOK, it.name).apply() }
+            made = 0
+            making = scope.launch {
+                try {
+                    val note = own?.note?.takeIf { own.sent }
+                    fetching = note != null
+                    val copy = note?.let { n -> songCopy(ctx, files, own.song, n) { made = it } }
+                    fetching = false
+                    made = 0
+                    val f = if (c.kind == ShareKind.VIDEO) film?.let { film(ctx, if (song) "song" else "lyrics", it) { p -> made = p } }
+                        else ready?.let { withContext(Dispatchers.IO) { ShareCard.write(ctx, it, if (song) "song" else "lyrics") } }
+                    if (f != null) send(f, copy) else say(if (c.kind == ShareKind.VIDEO) R.string.share_no_video else R.string.action_failed)
+                } catch (e: NoRoom) { say(R.string.share_no_room) } catch (e: IOException) {
+                    Log.w("Siren", "share song", e); say(if (own?.song?.net != null) R.string.net_away else R.string.share_file_none)
+                } finally { fetching = false }
+                making = null
             }
         }
     }
-    val other: () -> Unit = { if (song) { if (!ItemMenu.shareLink(ctx, job.link)) fail(); leave() } else { stop(); back() } }
-    // (another choice: the film being made is not the one wanted any more)
-    LaunchedEffect(c.kind, c.size, c.trans, chosen) { stop() }
+    val other: () -> Unit = { if (song) { if (!ItemMenu.shareLink(ctx, job.link)) say(R.string.action_failed); leave() } else { stop(); back() } }
+    // (another choice: what is being made is not what is wanted any more)
+    LaunchedEffect(c.kind, c.size, c.trans, chosen, c.sound, own?.sent) { stop(); second = null }
     BackHandler(making != null) { stop() }
-    val able = if (c.kind == ShareKind.VIDEO) film != null else ready != null
     val part = if (making != null) made else null
+    val doing = when {
+        second != null -> stringResource(R.string.share_file_send)
+        part == null -> null
+        fetching -> stringResource(R.string.share_fetching, part)
+        c.kind == ShareKind.VIDEO -> stringResource(R.string.share_making, part)
+        else -> null
+    }
+    // (a file whose song nobody knows elsewhere has no link)
+    val wide = second != null || song && job.link.isEmpty()
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         val low = maxHeight < LOW.dp
         val head = @Composable { chips: @Composable RowScope.() -> Unit ->
@@ -269,18 +299,20 @@ private fun Pictures(app: SirenApp, c: ShareChoice, back: () -> Unit, leave: () 
                 head {}
                 Row(Modifier.padding(start = 20.dp, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Trans(c); Sizes(c) }
                 if (c.moves) Box(Modifier.padding(start = 20.dp, top = 10.dp)) { Kinds(app, c) }
+                if (own != null) Boxes(app, c, own)
                 Box(Modifier.weight(1f))
-                Buttons(song, able, part, other, go)
+                Buttons(song, able || second != null, doing, wide, other, go)
             }
         } else Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            val wide = this@BoxWithConstraints.maxWidth >= WIDE.dp
-            head { if (wide) Trans(c); Sizes(c) }
+            val roomy = this@BoxWithConstraints.maxWidth >= WIDE.dp
+            head { if (roomy) Trans(c); Sizes(c) }
             Shelf(s, moving, chosen, Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) { c.look = it }
             if (c.moves) FlowRow(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) {
                 Kinds(app, c)
-                if (!wide) Trans(c)
+                if (!roomy) Trans(c)
             }
-            Buttons(song, able, part, other, go)
+            if (own != null) Boxes(app, c, own)
+            Buttons(song, able || second != null, doing, wide, other, go)
         }
     }
 }
@@ -297,13 +329,37 @@ private fun Kinds(app: SirenApp, c: ShareChoice) {
     Row(Modifier.background(look.chip, SquircleShape).border(0.8.dp, if (look.dark) Color(0x29FFFFFF) else Color(0x1A000000), SquircleShape)) {
         for (k in ShareKind.entries) {
             val on = c.kind == k
-            Box(Modifier.testTag("$TAG_SHARE_KIND:${k.name.lowercase()}").pressable(Press.BUTTON, { c.kind = k; app.browse.prefs.edit().putString(PREF_KIND, k.name).apply() })
+            Box(Modifier.testTag("$TAG_SHARE_KIND:${k.name.lowercase()}").pressable(Press.BUTTON, { c.pick(k); c.keep(app.browse.prefs) })
                 .semantics { selected = on }.background(if (on) look.accent else Color.Transparent, SquircleShape).height(33.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                 BasicText(stringResource(if (k == ShareKind.PICTURE) R.string.share_kind_picture else R.string.share_kind_video),
                     style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) Color.White else look.text), maxLines = 1)
             }
         }
     }
+}
+
+/** What of the user's own song file goes along (user 12-26 "체크박스로 하지", docs/SHARE_SOUND_PLAN.md 3): its sound in the film and, of a song, the file itself; under them what that is, or why it can't be. */
+@Composable
+private fun Boxes(app: SirenApp, c: ShareChoice, o: ShareOwn) {
+    val look = LocalLook.current
+    @Composable fun One(on: Boolean, able: Boolean, text: Int, tag: String, tap: () -> Unit) {
+        Row(Modifier.testTag(tag).height(40.dp).alpha(if (able) 1f else 0.45f).pressable(Press.ROW, { if (able) tap() }).semantics { selected = on; if (!able) disabled() }.padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            PickBox(on, false)
+            BasicText(stringResource(text), style = TextStyle(fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = look.text), maxLines = 1)
+        }
+    }
+    Column(Modifier.widthIn(max = BUTTONS_W.dp).fillMaxWidth().padding(start = 14.dp, end = 20.dp, top = 6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            One(c.sound, c.why == null, R.string.share_sound, TAG_SHARE_SOUND) { c.sound(!c.sound); c.keep(app.browse.prefs) }
+            if (c.job.lines.isEmpty() && !o.odd) One(o.sent, true, R.string.share_file, TAG_SHARE_FILE) { o.sent = !o.sent }
+        }
+        for (n in o.says(c)) BasicText(n, Modifier.padding(start = 6.dp, top = 1.dp, bottom = 2.dp), style = TextStyle(fontSize = 12.5.sp, color = look.text2), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A copy of the user's own [song] in the share folder. [done]: %. */
+private suspend fun songCopy(ctx: Context, files: ShareFiles, song: LocalSong, n: ShareOwn.Note, done: (Int) -> Unit): File = withContext(Dispatchers.IO) {
+    files.bytes(song).use { b -> ShareCard.song(ctx, b, n.kind, n.name) { ensureActive(); done((it * 100).toInt()) } }
 }
 
 /** The film [make] writes, in the share folder as [name].mp4; null when the phone can't make it. [done]: %. Stopped, it leaves nothing behind. */
@@ -322,9 +378,9 @@ private fun Trans(c: ShareChoice) {
     if (c.hasTrans) Chip((if (c.trans) "✓ " else "") + stringResource(R.string.share_trans), c.trans) { c.trans = !c.trans }
 }
 
-/** The two wide buttons: the lines again or the link alone, and the picture ([part]: how much of its film is made, %). */
+/** The two wide buttons: the lines again or the link alone, and the picture ([doing]: what it says instead); [one]: that alone. */
 @Composable
-private fun Buttons(song: Boolean, ready: Boolean, part: Int?, other: () -> Unit, go: () -> Unit) {
+private fun Buttons(song: Boolean, ready: Boolean, doing: String?, one: Boolean, other: () -> Unit, go: () -> Unit) {
     val look = LocalLook.current
     @Composable fun RowScope.Wide(text: String, ground: Color, ink: Color, tag: String, on: Boolean, tap: () -> Unit) {
         Box(Modifier.weight(1f).height(52.dp).testTag(tag).alpha(if (on) 1f else 0.45f).pressable(Press.BUTTON, tap)
@@ -333,7 +389,7 @@ private fun Buttons(song: Boolean, ready: Boolean, part: Int?, other: () -> Unit
         }
     }
     Row(Modifier.widthIn(max = BUTTONS_W.dp).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Wide(stringResource(if (song) R.string.share_link else R.string.share_lines_again), look.chip, look.text, TAG_SHARE_OTHER, true, other)
-        Wide(if (part != null) stringResource(R.string.share_making, part) else stringResource(R.string.share), look.accent, Color.White, TAG_SHARE_GO, ready, go)
+        if (!one) Wide(stringResource(if (song) R.string.share_link else R.string.share_lines_again), look.chip, look.text, TAG_SHARE_OTHER, true, other)
+        Wide(doing ?: stringResource(R.string.share), look.accent, Color.White, TAG_SHARE_GO, ready, go)
     }
 }

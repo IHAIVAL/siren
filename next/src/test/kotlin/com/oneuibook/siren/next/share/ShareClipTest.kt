@@ -81,6 +81,16 @@ class ShareClipTest {
         assertEquals(6.0, ClipTimes(66_666, 66_666 + 179 * 1_000_000L / 30, 180).roundUs / 1e6, 0.001)
     }
 
+    /** With a part of the song heard, the clip goes round for as long as that lasts, its last round cut there. */
+    @Test fun aClipWithSoundLastsAsLongAsTheSound() {
+        for (s in listOf(3.0, 8.0, 15.0, 40.0)) for (want in listOf(5_500_000L, 30_000_000L)) {
+            val n = (s * 30).toInt()
+            val t = ClipTimes(0, (n - 1) * 1_000_000L / 30, n, want)
+            assertEquals("$s s", want, t.endUs)
+            assertTrue("$s s: ${t.rounds}", t.rounds * t.roundUs >= want && (t.rounds - 1) * t.roundUs < want)
+        }
+    }
+
     private val alone = ShareCard.Words("Paper Moon", "Made Up Band")
     private fun art(top: Int = 0xFF204080.toInt(), foot: Int = 0xFF803020.toInt()) = Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888).let {
         val c = Canvas(it); c.drawColor(top); c.drawRect(0f, 320f, 640f, 640f, Paint().apply { color = foot })

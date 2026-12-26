@@ -302,9 +302,7 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
          * False: nothing to share it by.
          */
         fun share(c: Context, it: BrowseItem): Boolean {
-            val url = webUrl(it.uri) ?: YtmPages.webUrl(it) ?: return false
-            val text = listOf(it.title, it.subtitle).filter { s -> s.isNotBlank() }.joinToString(" · ")
-            val link = if (text.isEmpty()) url else "$text\n$url"
+            val link = linkOf(it) ?: return false
             val app = c.applicationContext as? com.oneuibook.siren.next.SirenApp
             if (!SHARE_PICTURES || app == null || !pictured(it)) return shareLink(c, link)
             val now = app.store.value.track?.takeIf { t -> t.id.local == it.id }
@@ -312,6 +310,30 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
             val by = if (com.oneuibook.siren.next.ytm.Ytm.isYtm(it)) it.artistName.ifEmpty { it.subtitle } else it.subtitle
             app.sharing = ShareJob(it.title, by, it.bigImage ?: it.image, now, link = link, song = now ?: songOf(it, by))
             return true
+        }
+
+        /** [it]'s names and its page; null: it has none. */
+        private fun linkOf(it: BrowseItem): String? {
+            val url = webUrl(it.uri) ?: YtmPages.webUrl(it) ?: return null
+            val text = listOf(it.title, it.subtitle).filter { s -> s.isNotBlank() }.joinToString(" · ")
+            return if (text.isEmpty()) url else "$text\n$url"
+        }
+
+        /**
+         * What "공유" on [it] does, false when it could not; null: there is nothing to share it by. A file of the user's own is
+         * shared as itself, its pictures with its own cover and names (user 12-26 "내 로컬곡 공유하면 음원 나오게",
+         * docs/SHARE_SOUND_PLAN.md 2), the link beside them where the same song's is known ([shareable]).
+         */
+        fun sharing(c: Context, there: Elsewhere?, it: BrowseItem): (() -> Boolean)? {
+            val pair = shareable(there, it)
+            val app = c.applicationContext as? com.oneuibook.siren.next.SirenApp
+            val file = if (SHARE_PICTURES && it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) app?.library?.byId()?.get(it.id) else null
+            if (app == null || file == null) return pair?.let { p -> { share(c, p) } }
+            return {
+                val t = app.store.value.track?.takeIf { t -> t.id == file.trackId } ?: file.track()
+                app.sharing = ShareJob(t.title, t.artist, t.artUrl, t, link = pair?.let(::linkOf).orEmpty(), song = t, file = file)
+                true
+            }
         }
 
         /** [it] as the player would have it, by [by]; null: not a song. */
@@ -337,11 +359,11 @@ private fun Entry(title: String, icon: BIcon, run: () -> Unit) = MenuEntry(title
 
 /**
  * What a file can do by the same song elsewhere: its radio, from the song on YouTube Music (looked for when it is tapped),
- * and "공유" when its page is known already.
+ * and "공유": the file itself, with the same song's link when that is known already.
  */
 private fun MutableList<MenuEntry>.addByPair(m: BrowseModel, a: BrowseActions, ctx: Context, it: BrowseItem) {
-    val there = m.elsewhere ?: return
-    if (Source.YTM in there.sources(it)) add(Entry(ctx.getString(R.string.radio_song), BIcon.INFINITY) {
+    val there = m.elsewhere
+    if (there != null && Source.YTM in there.sources(it)) add(Entry(ctx.getString(R.string.radio_song), BIcon.INFINITY) {
         val name = ctx.getString(sourceName(Source.YTM))
         m.ui.launch {
             if (!there.isFound(it, Source.YTM)) m.menu.say(ctx.getString(R.string.elsewhere_looking, name))
@@ -351,9 +373,7 @@ private fun MutableList<MenuEntry>.addByPair(m: BrowseModel, a: BrowseActions, c
                 durationMs = it.durationMs), ctx.getString(R.string.ytm_radio_name, it.title))
         }
     })
-    ItemMenu.shareable(there, it)?.let { s ->
-        add(Entry(ctx.getString(R.string.share), BIcon.LINK) { if (!ItemMenu.share(ctx, s)) m.menu.say(R.string.action_failed) })
-    }
+    ItemMenu.sharing(ctx, there, it)?.let { go -> add(Entry(ctx.getString(R.string.share), BIcon.LINK) { if (!go()) m.menu.say(R.string.action_failed) }) }
 }
 
 /** The song menu and the playlist picker over the browse pages, and the notice line (old GlassMenu sheet look). */
