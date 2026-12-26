@@ -132,7 +132,7 @@ class Shelves(private val ctx: Context, private val m: BrowseModel, private val 
         val order = UnifiedLibrary.order(m)
         val on = UnifiedLibrary.sources(m, kind, order).filter { shut(it) == null }
         if (Source.LOCAL in on) readLocal()
-        val got = runBlocking { on.map { s -> async(Dispatchers.IO) { runCatching { UnifiedLibrary.load(m, s, kind) } } }.awaitAll() }
+        val got = runBlocking { on.map { s -> async(Dispatchers.IO) { runCatching { UnifiedLibrary.load(m, s, kind, now = true) } } }.awaitAll() }
         val lists = got.mapNotNull { it.getOrNull() }
         val rows = if (kind == Kind.PLAYLISTS) UnifiedLibrary.playlists(m.playlists?.list().orEmpty(), lists) { m.sync?.appPlaylistOf(it) } else UnifiedLibrary.together(lists, kind, order)
         if (rows.isEmpty()) got.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { throw it }

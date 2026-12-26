@@ -209,16 +209,16 @@ class YtmCatalog(
     /** Subscribes the signed-in account to a channel or ends it (12-12 item 3). */
     fun subscribe(channelId: String, on: Boolean) {
         require(channelId.isNotEmpty())
-        asking { subscribe(channelId.wire(), on) }
+        changing { subscribe(channelId.wire(), on) }
     }
 
     /** Gives a song the signed-in account's like, or takes it back. */
-    fun like(videoId: String, on: Boolean) = asking { like(videoId.wire(), on) }
+    fun like(videoId: String, on: Boolean) = changing { like(videoId.wire(), on) }
 
     /** Gives a song the signed-in account's dislike (12-12 item 3: the player then skips it). */
     fun dislike(videoId: String) {
         require(YtmStream.isVideoId(videoId))
-        asking { dislike(videoId) }
+        changing { dislike(videoId) }
     }
 
     /** An artist's public channel id by name, "" when none. */
@@ -264,9 +264,12 @@ class YtmCatalog(
     internal fun library(list: YtmList, limit: Int): YtmLibrary.Read = asking { library(list, limit.toUInt()) }.let { YtmLibrary.Read(it.rows.apps(), it.whole) }
     internal fun playlist(browseId: String): YtmLibrary.Read = asking { playlist(browseId.wire()) }.let { YtmLibrary.Read(it.rows.apps(), it.whole) }
     internal fun profile(): YtmAuth.Account? = core.profile()?.let { YtmAuth.Account(it.name, it.photo) }
-    internal fun addToPlaylist(playlist: String, videoId: String) = asking { addToPlaylist(playlist.wire(), videoId.wire()) }
-    internal fun saveAlbum(listId: String, on: Boolean) = asking { saveAlbum(listId.wire(), on) }
-    internal fun createPlaylist(title: String, videoIds: List<String>): String = asking { createPlaylist(title.wire(), videoIds.wire()) }
+    internal fun addToPlaylist(playlist: String, videoId: String) = changing { addToPlaylist(playlist.wire(), videoId.wire()) }
+    internal fun saveAlbum(listId: String, on: Boolean) = changing { saveAlbum(listId.wire(), on) }
+    internal fun createPlaylist(title: String, videoIds: List<String>): String = changing { createPlaylist(title.wire(), videoIds.wire()) }
+
+    /** [asking] for something that makes the account's lists and pages other than they were. */
+    private fun <T> changing(what: YtmClient.() -> T): T = YtmAges.change { asking(what) }
 
     private fun <T> asking(what: YtmClient.() -> T): T = try {
         core.what()

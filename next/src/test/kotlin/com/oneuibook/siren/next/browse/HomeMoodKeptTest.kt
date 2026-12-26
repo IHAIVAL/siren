@@ -20,6 +20,7 @@ import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Frames
 import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAges
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmKeep
 import org.json.JSONObject
@@ -90,9 +91,18 @@ class HomeMoodKeptTest {
         asked.clear()
         m.select(Tab.HOME); settle()
         assertEquals("the row of moods", row, chips())
-        assertTrue("the mood's page, not all of home: $asked", asked.isNotEmpty() && asked.all { it == "P_WORKOUT" })
-        // (and there is a way back to all of it)
-        tap(row[0]); settle()
-        assertEquals("", asked.last()); assertEquals(row, chips())
+        // (12-26: the mood's page stands for half an hour, [YtmAgainTest]; after that it is asked for)
+        assertEquals(emptyList<String>(), asked.toList())
+        val clock = YtmAges.clock
+        m.select(Tab.LIBRARY); settle()
+        YtmAges.clock = { clock() + YtmAges.AGAIN_MS }
+        try {
+            m.select(Tab.HOME); settle()
+            assertEquals("the row of moods", row, chips())
+            assertTrue("the mood's page, not all of home: $asked", asked.isNotEmpty() && asked.all { it == "P_WORKOUT" })
+            // (and there is a way back to all of it)
+            tap(row[0]); settle()
+            assertEquals("", asked.last()); assertEquals(row, chips())
+        } finally { YtmAges.clock = clock }
     }
 }

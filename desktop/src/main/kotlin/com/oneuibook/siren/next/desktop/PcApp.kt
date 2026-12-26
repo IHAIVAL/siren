@@ -145,6 +145,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         BuildConfig.VERSION_NAME = VERSION
         SecureVault.seal = Dpapi
         YtmAuth.init(prefs)
+        // (nothing here is pulled down to be asked for sooner: YouTube Music's pages are read each time they are opened)
+        com.oneuibook.siren.next.ytm.YtmAges.againMs = 0L
         YtmItx.init(this)
         YtmFallback.onStopped = { say(getString(R.string.fallback_signed_out)) }
         takeOver(PcVault(File(dir, "vault")), settings, prefs)

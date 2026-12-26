@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAges
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmFeed
 import com.oneuibook.siren.next.ytm.YtmFeeds
@@ -87,7 +88,7 @@ object YtmHome {
         val base = st.feed
         var tail by remember(base) { mutableStateOf<YtmFeed?>(null) }
         val shown = base?.let { b -> tail?.let { b.plus(it) } ?: b }
-        PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { again++ }) {
+        PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { YtmAges.clear(); again++ }) {
             if (moods.chips.isNotEmpty()) item(key = "chips") {
                 LazyRow(Modifier.testTag(TAG_YTM_CHIPS).padding(top = 6.dp, bottom = 2.dp), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,10 +169,10 @@ object YtmHome {
 
     /**
      * The home feed for the unified home: the one this home keeps, asked again when [again] changes, but not sooner than
-     * [FEED_AGAIN_MS] after the last time unless [askAgain] was called.
+     * [YtmAges.AGAIN_MS] after the last time unless [askAgain] was called.
      */
     @Composable
-    internal fun rememberHomeFeed(again: Int): YtmFeed? = rememberFeed(homeKey(null), again, FEED_AGAIN_MS) { fuller(YtmFeeds.home(catalog, null)) }.feed
+    internal fun rememberHomeFeed(again: Int): YtmFeed? = rememberFeed(homeKey(null), again, YtmAges.AGAIN_MS, minds = false) { fuller(YtmFeeds.home(catalog, null)) }.feed
 
     /** [f] with the pages after it, [MORE_PAGES] at most, until it has something for each of the unified home's rows. */
     private fun fuller(f: YtmFeed): YtmFeed {
@@ -185,13 +186,13 @@ object YtmHome {
 
     /** Explore's first page for the unified home and explore: asked for every six hours, across starts of the app too. */
     @Composable
-    internal fun rememberNewMusic(again: Int): FeedState = rememberFeed("new|${account()}", again, NEW_AGAIN_MS, kept = true) { YtmFeeds.fresh(catalog) }
+    internal fun rememberNewMusic(again: Int): FeedState = rememberFeed("new|${account()}", again, NEW_AGAIN_MS, minds = false, kept = true) { YtmFeeds.fresh(catalog) }
 
     /** Every mood and genre for the unified explore: asked for once a day, as above. */
     @Composable
-    internal fun rememberMoods(again: Int): FeedState = rememberFeed("moods|${account()}", again, MOODS_AGAIN_MS, kept = true) { YtmFeeds.moods(catalog) }
+    internal fun rememberMoods(again: Int): FeedState = rememberFeed("moods|${account()}", again, MOODS_AGAIN_MS, minds = false, kept = true) { YtmFeeds.moods(catalog) }
 
-    internal fun askAgain() { asked.clear(); pulledAt = System.currentTimeMillis() }
+    internal fun askAgain() { YtmAges.clear(); pulledAt = System.currentTimeMillis() }
 
     // ---- explore
 
@@ -201,7 +202,7 @@ object YtmHome {
         val ctx = LocalContext.current
         var again by remember { mutableIntStateOf(0) }
         val st = rememberFeed("explore|${account()}", again) { YtmFeeds.explore(catalog) }
-        PageFrame(stringResource(R.string.tab_explore), padding, avatar = { AccountButton(m) }, onRefresh = { again++ }) {
+        PageFrame(stringResource(R.string.tab_explore), padding, avatar = { AccountButton(m) }, onRefresh = { YtmAges.clear(); again++ }) {
             if (head != null) item(key = "head") { head(null) }
             val f = st.feed
             if (f == null) {
@@ -291,9 +292,6 @@ object YtmHome {
 
     // ---- loading
 
-    /** When each feed was last asked for in this run. */
-    private val asked = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    private const val FEED_AGAIN_MS = 30L * 60_000
     private const val NEW_AGAIN_MS = 6L * 60 * 60_000
     private const val MOODS_AGAIN_MS = 24L * 60 * 60_000
     private const val MORE_PAGES = 2
@@ -305,9 +303,13 @@ object YtmHome {
         val loading: Boolean get() = feed == null && !failed
     }
 
-    /** [load] read off the main thread: what was kept first (memory at once, the disk a frame later), then fresh. */
+    /**
+     * [load] read off the main thread: what was kept first (memory at once, the disk a frame later), then fresh, unless what
+     * is kept is no older than [freshMs] ([YtmAges]). [minds]: nor from before a change the user made in the account.
+     * [kept]: [freshMs] counts from when it was kept, not only within this run.
+     */
     @Composable
-    internal fun rememberFeed(key: String, again: Int, freshMs: Long = 0, /** [freshMs] counts from when it was kept, not only within this run. */ kept: Boolean = false, load: () -> YtmFeed): FeedState {
+    internal fun rememberFeed(key: String, again: Int, freshMs: Long = YtmAges.againMs, minds: Boolean = true, kept: Boolean = false, load: () -> YtmFeed): FeedState {
         YtmKeep.use(LocalContext.current.cacheDir)
         var feed by remember(key) { mutableStateOf(YtmKeep.memory(key)) }
         var failed by remember(key) { mutableStateOf(false) }
@@ -315,16 +317,15 @@ object YtmHome {
             if (feed == null) withContext(Dispatchers.IO) { YtmKeep.saved(key) }?.let { if (feed == null) feed = it }
         }
         PageEffect(key, again) {
-            val at = android.os.SystemClock.elapsedRealtime()
-            if (feed != null && asked[key]?.let { at - it < freshMs } == true) return@PageEffect
+            (YtmKeep.memory(key) ?: feed)?.takeIf { YtmAges.fresh(key, freshMs, minds) }?.let { f ->
+                if (f !== feed || failed) whenLanded { feed = f; failed = false }
+                return@PageEffect
+            }
             if (kept && withContext(Dispatchers.IO) { YtmKeep.at(key).let { it > maxOf(pulledAt, System.currentTimeMillis() - freshMs) && YtmKeep.saved(key)?.also { f -> feed = f } != null } }) return@PageEffect
             failed = false
-            val got = withContext(Dispatchers.IO) { runCatching { load() } }
-            got.getOrNull()?.let { f ->
-                whenLanded { feed = f }
-                asked[key] = at
-                withContext(Dispatchers.IO) { YtmKeep.put(key, f) }
-            }
+            // (kept where it is read: it is there for the next time also if the page was covered meanwhile)
+            val got = withContext(Dispatchers.IO) { runCatching { YtmAges.ask(key, { !minds || !it.isEmpty }) { load().also { YtmKeep.put(key, it) } } } }
+            got.getOrNull()?.let { f -> whenLanded { feed = f } }
             if (got.isFailure && got.exceptionOrNull() is kotlinx.coroutines.CancellationException) throw got.exceptionOrNull()!!
             if (got.isFailure) whenLanded { failed = true }
         }

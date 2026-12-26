@@ -350,6 +350,7 @@ class BrowseModel(
      */
     fun pullRefresh() {
         refreshedAt = android.os.SystemClock.elapsedRealtime()
+        com.oneuibook.siren.next.ytm.YtmAges.clear()
         io.execute {
             if (spotify.browseWaitMs() <= 0L) spotify.forget("/me/", "/playlists/")
             refresh++

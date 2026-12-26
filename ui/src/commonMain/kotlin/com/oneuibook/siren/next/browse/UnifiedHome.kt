@@ -25,6 +25,7 @@ import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAges
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmFeed
 import com.oneuibook.siren.next.ytm.YtmShelf
@@ -100,12 +101,10 @@ class UnifiedHome(private val m: BrowseModel) {
     internal val exploreNewKept = Kept<BrowseItem>()
     internal val todayKept = Kept<BrowseItem>()
     internal val artistsKept = Kept<BrowseItem>()
-    @Volatile private var ytmListsAt = 0L
     private val ytmLock = Any()
 
     /** Pull to refresh: YouTube Music's lists are asked again too. */
     fun askAgain() {
-        ytmListsAt = 0L
         YtmHome.askAgain()
         m.pullRefresh()
     }
@@ -140,10 +139,8 @@ class UnifiedHome(private val m: BrowseModel) {
     /** One reader at a time: the row is read again while the first answer is still on its way, and must not ask twice. */
     private fun ytmPlaylists(ask: Boolean): List<BrowseItem> = synchronized(ytmLock) {
         if (!YtmAuth.signedIn) return emptyList()
-        val now = android.os.SystemClock.elapsedRealtime()
         val kept = YtmLibraryPages.kept(YtmLibraryPages.PLAYLISTS)
-        val due = kept == null || ytmListsAt == 0L || now - ytmListsAt > YTM_AGAIN_MS
-        val l = if (ask && due) runCatching { YtmLibraryPages.load(YtmLibraryPages.PLAYLISTS) }.onSuccess { ytmListsAt = now }.getOrNull() ?: kept else kept
+        val l = if (ask) runCatching { YtmLibraryPages.current(YtmLibraryPages.PLAYLISTS, YtmAges.AGAIN_MS) }.getOrNull() ?: kept else kept
         return l.orEmpty().map(Ytm::item)
     }
 
@@ -181,7 +178,6 @@ class UnifiedHome(private val m: BrowseModel) {
         /** How many songs are put together for a row of songs. */
         private const val POOL = 90
         private const val LIKED_MAX = 30
-        private const val YTM_AGAIN_MS = 30L * 60_000
         /** The place the row's songs play from. */
         const val HEARD_URI = "siren:heard"
         /** How many of the phone's albums [UnifiedRow.ADDED] shows. */

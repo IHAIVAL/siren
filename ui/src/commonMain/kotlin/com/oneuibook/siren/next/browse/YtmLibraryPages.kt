@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAges
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmItem
 import kotlinx.coroutines.Dispatchers
@@ -45,20 +46,22 @@ object YtmLibraryPages {
         "liked" -> LIKED; "playlists" -> PLAYLISTS; "albums" -> ALBUMS; "artists" -> ARTISTS; else -> kind
     }
 
-    /** The lists read this run (kind → rows): a list opened again shows at once and is read again behind it. */
+    /** The lists read this run (kind → rows): a list opened again shows at once and, once it is old ([YtmAges]), is read again behind it. */
     private val kept = HashMap<String, List<YtmItem>>()
 
     internal fun kept(kind: String): List<YtmItem>? = synchronized(kept) { kept[kind] }
 
-    internal fun load(kind: String): List<YtmItem> {
+    /** [kind] asked for now. */
+    internal fun load(kind: String): List<YtmItem> = YtmAges.ask(kind, { it.isNotEmpty() }) {
         val lib = Ytm.library
-        val l = when (kind) {
+        when (kind) {
             LIKED -> lib.likedSongs(); PLAYLISTS -> lib.playlists(); ALBUMS -> lib.albums(); ARTISTS -> lib.artists()
             else -> emptyList()
-        }
-        synchronized(kept) { kept[kind] = l }
-        return l
+        }.also { synchronized(kept) { kept[kind] = it } }
     }
+
+    /** [kind] as it was read last while that is new enough ([YtmAges]), else asked for now. */
+    internal fun current(kind: String, forMs: Long = YtmAges.againMs): List<YtmItem> = kept(kind)?.takeIf { YtmAges.fresh(kind, forMs) } ?: load(kind)
 
     /** Signed out: everything kept goes. */
     fun forget() = synchronized(kept) { kept.clear() }
@@ -96,7 +99,7 @@ fun YtmListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: 
     PageEffect(r, acc, attempt, m.refresh) {
         if (acc == null) return@PageEffect
         failed = false
-        val got = withContext(Dispatchers.IO) { runCatching { YtmLibraryPages.load(r.kind) } }
+        val got = withContext(Dispatchers.IO) { runCatching { YtmLibraryPages.current(r.kind) } }
         whenLanded { got.onSuccess { rows = it }.onFailure { if (rows == null) failed = true } }
     }
     val items = remember(rows) { rows.orEmpty().map(Ytm::item) }
