@@ -75,9 +75,9 @@ internal fun BrowseHost(
     val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
     val look = Look(dark, accent ?: m.app.accent(ctx, dark, accentKey, m.coverAccent).also { rgb.hashCode() })
     val holder = rememberSaveableStateHolder()
-    val wash = rememberWash(if (m.prefs.getBoolean(AlbumWash.PREF, true)) cover else emptyList(), dark)
+    val wash = rememberWash(if (m.washSet >= 0 && m.prefs.getBoolean(AlbumWash.PREF, true)) cover else emptyList(), dark)
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
-    CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu, LocalTileGrow provides m.grow) {
+    CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu, LocalTileGrow provides m.grow, LocalHomeWash provides wash) {
         val stack = m.stack()
         // (b32, user "화면 전환될때마다 홈화면 1프레임씩 뜸": the page was looked up in the stack as it is NOW, so after a
         // pop the page still fading out had no route left and drew the tab's first page, home, for its whole exit;

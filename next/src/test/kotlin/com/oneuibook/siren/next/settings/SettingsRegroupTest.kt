@@ -137,7 +137,7 @@ class SettingsRegroupTest {
                 R.string.show_total, R.string.badge_rainbow, R.string.now_strip, R.string.now_strip_auto, R.string.art_change,
                 R.string.set_unfold_player, R.string.unfold_split, R.string.panel_expand),
             "look_cover" to listOf(R.string.canvas_setting, R.string.apple_motion, R.string.motion_over_canvas, R.string.canvas_pos, R.string.canvas_ambient),
-            "look_home" to listOf(R.string.set_home_sections, R.string.home_order, R.string.home_order_reset, R.string.explore_wash,
+            "look_home" to listOf(R.string.home_edit_hint, R.string.home_order_reset, R.string.home_recap, R.string.explore_wash,
                 R.string.shelf_titles_below, R.string.artist_apple_look),
             "playback" to listOf(R.string.scrobble, R.string.grp_listening, R.string.open_spotify_app),
             "general" to listOf(R.string.merge_discs),

@@ -69,9 +69,11 @@ internal val LocalPageLife = staticCompositionLocalOf<PageLife?> { null }
  * What a page reads, asks for or waits for. As [LaunchedEffect]; but a page that stays made under another one
  * ([PageFlow.kept]) does none of it, and does it all once more when it stands on top again: just as when the page was
  * thrown away and made anew on the way back, so nothing more is asked of Spotify and what had to be brought up to date is.
+ * A picture of a page ([LocalPicture]) does only what [asks] nothing of a service.
  */
 @Composable
-internal fun PageEffect(vararg keys: Any?, block: suspend CoroutineScope.() -> Unit) {
+internal fun PageEffect(vararg keys: Any?, asks: Boolean = true, block: suspend CoroutineScope.() -> Unit) {
+    if (asks && LocalPicture.current) return
     val life = LocalPageLife.current
     if (life?.covered != true) LaunchedEffect(*keys) { if (life == null) block() else withContext(OnPage(life.flow), block) }
 }

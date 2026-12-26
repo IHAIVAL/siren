@@ -154,6 +154,8 @@ class BrowseModel(
         out
     }
     val homePrefs = HomePrefs(prefs)
+    /** The wash was switched on or off ([AlbumWash.PREF]): the pages look again. */
+    var washSet by androidx.compose.runtime.mutableIntStateOf(0)
     /** The unified home's rows (Settings > 홈·탐색 화면 while [unified]) and what it read last. */
     val unifiedHome by lazy { UnifiedHome(this) }
     val search = SearchState(prefs)
@@ -748,8 +750,8 @@ fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<
         if (v !is Loaded.Ok) withContext(Dispatchers.IO) { runCatching { spotify.fromSaved(load) }.getOrNull() }
             ?.takeUnless(::nothing)?.let { whenLanded { if (v !is Loaded.Ok) v = Loaded.Ok(it, false) } }
     }
-    // (a page made ready under another one has what is kept, and asks for the rest when it is shown)
-    if (LocalPageLife.current?.covered == true) LaunchedEffect(key) { saved() }
+    // (a page made ready under another one has what is kept, and asks for the rest when it is shown; a picture of a page never asks)
+    if (LocalPageLife.current?.covered == true || LocalPicture.current) LaunchedEffect(key) { saved() }
     PageEffect(key) {
         saved()
         // (API diet A6, 0.0.8 b49 feedback 4–5: a list Spotify asked to wait for is asked again when the wait ends; what
