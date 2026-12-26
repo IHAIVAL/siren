@@ -376,7 +376,9 @@ class ShareWindowTest : PcWindowRig() {
 
     @Test fun `a song file that is gone says so and nothing else goes in its stead`() {
         ready()
-        File(dir, "music").walk().first { it.name.endsWith("노래 11.wav") }.delete()
+        // (Windows lets none go that is still being read)
+        val f = File(dir, "music").walk().first { it.name.endsWith("노래 11.wav") }
+        until("it stays open") { f.delete() || !f.exists() }
         song("雨の日", own = true)
         press(TAG_SHARE_SOUND)
         until("said nothing") { findAll(words = words(R.string.share_sound_none)).isNotEmpty() }
