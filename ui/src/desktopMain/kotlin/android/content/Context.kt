@@ -35,6 +35,8 @@ open class Context(private val home: File) {
         else -> null
     }
 
+    fun getSystemService(name: String): Any? = if (name == CLIPBOARD_SERVICE) ClipboardManager(this) else null
+
     /** One of the system's colours: a PC gives none, so the app's own stands. */
     fun getColor(id: Int): Int = throw android.content.res.Resources.NotFoundException("no system colour $id")
 
@@ -59,5 +61,8 @@ open class Context(private val home: File) {
     /** After a text was copied for the user to paste; the PC app says so on its screen. */
     open fun shared() {}
 
-    companion object { const val MODE_PRIVATE = 0 }
+    companion object {
+        const val MODE_PRIVATE = 0
+        const val CLIPBOARD_SERVICE = "clipboard"
+    }
 }

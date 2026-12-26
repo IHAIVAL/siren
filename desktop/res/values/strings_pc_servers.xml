@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- music servers -->
+    <string name="pc_set_folders">Folders and servers</string>
+    <string name="pc_music_none">Pick a folder with music, or add the music on a NAS or another PC as a music server. Siren only reads the files.</string>
+    <string name="pc_server_add">Add a music server</string>
+    <string name="pc_server_open">Open</string>
+    <string name="pc_server_address">Address</string>
+    <string name="pc_server_cached">Space used now</string>
+    <!-- the phone's texts under the same names, said of a PC -->
+    <string name="net_note">Play the music in another PC\'s shared folder or on a NAS. Its songs show in Music on this PC; the password stays on this PC, encrypted.</string>
+    <string name="net_plain_note">Without encryption, your password and the music cross the network readable by anyone on it. Use it only on your own home network, with a password you use nowhere else. If the server has FTPS, leave this off.</string>
+    <string name="net_err_cert">Windows doesn\'t know the server\'s certificate</string>
+    <string name="net_folders_note">Only these folders are scanned. After the check, open folders above and add the ones with music.</string>
+    <string name="net_remove_confirm">Press again to remove it</string>
+    <string name="net_keep_clear_confirm">Press again to remove all of them</string>
+    <string name="net_show_phone">This PC</string>
+    <string name="net_keep">Keep on this PC</string>
+    <string name="net_kept">Kept on this PC</string>
+    <string name="net_unkeep">Remove from this PC</string>
+    <string name="net_keep_said">It will stay on this PC</string>
+    <string name="net_unkeep_said">Removed from this PC</string>
+    <string name="net_keep_note">Pick songs in an album, an artist, a playlist or a song\'s menu. They play without the server and are never removed by themselves. They are copied while Siren is open.</string>
+    <string name="net_keep_full">This PC is nearly full. Make some space and the rest will be copied.</string>
+    <string name="net_keep_away">The rest is copied when the server can be reached.</string>
+    <string name="net_cache_note">The song that is playing and the next one are kept on this PC, so they play on when the connection drops and need no server the next time. The songs not heard for longest are removed first.</string>
+    <string name="net_err_no_password">Type its password on this PC once</string>
+</resources>

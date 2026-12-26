@@ -10,6 +10,7 @@ import com.oneuibook.siren.next.desktop.screens.library.Keeps
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.state.Source
+import java.awt.Point
 import java.awt.Rectangle
 import java.awt.Robot
 import java.awt.event.InputEvent
@@ -65,6 +66,7 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
                 if (!short) ImageIO.write(all, "png", File(out, "shot_${name}_$of.png"))
             }
         }
+        fun near(at: Point) = robot.mouseMove(window.x + at.x, window.y + at.y)
         step(1500) { app.play.playLocal(songs, 0) }
         step(2000) { app.browse.select(Tab.HOME) }; picture("home")
         val idle = if (short) "" else still()
@@ -93,7 +95,9 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         picture("list_mouse", still = true)
         step(1500) { app.shell.open(PanelTab.LYRICS) }; picture("lyrics")
         step(1500) { app.shell.open(PanelTab.QUEUE) }; picture("queue")
-        step(2500) { app.shell.whole(true) }; picture("whole")
+        // (its way out is seen for three seconds, and again with the mouse near it, in what would else be the window's title bar)
+        step(3500) { app.shell.whole(true) }; picture("whole")
+        near(Point(150, 20)); picture("whole_near", still = true)
         // (over a dark cover, a bright one and one of many small things; in the window's first size, for the others show no more)
         if (size == FIRST) for (n in 1..MadeUp.SHAPES) {
             val of = songs.filter { it.album == "Album $n" }
@@ -107,6 +111,10 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         step(900) { app.shell.setup = true }; picture("dialog")
         step(600) { app.shell.setup = false }
         if (size == FIRST) {
+            // (over the whole screen, F11, whose way out is at the right)
+            step(3500) { app.shortcuts.fill() }; picture("full")
+            near(Point(window.width - 60, 60)); picture("full_near", still = true)
+            step(1500) { app.shortcuts.fill() }
             step(1500) { app.browse.app.setTheme("dark"); app.shell.open(null); app.browse.show(Tab.HOME, emptyList()) }; picture("home_dark")
             step(1500) { app.browse.show(Tab.SONGS, emptyList()); app.shell.open(PanelTab.NOW) }; picture("songs_dark")
         }

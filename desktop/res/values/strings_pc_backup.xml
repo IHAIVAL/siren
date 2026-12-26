@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC app's backup, news, feedback and Spotify's history files (docs/PC_FEATURES_PLAN.md 5.6). -->
+<resources>
+    <string name="pc_backup_kind">Siren settings</string>
+    <string name="pc_backup_save">Save…</string>
+    <string name="pc_backup_pick">Choose…</string>
+    <string name="pc_backup_across">A file saved by Siren on a phone can be restored here, and this one on a phone. What only fits this PC, such as the music folders and the window, is left out.</string>
+    <string name="pc_stats_kind">Spotify history (ZIP, JSON)</string>
+    <string name="stats_note">On Spotify\'s privacy page ask for the \"Extended streaming history\" (all plays, up to 30 days) or the \"Account data\" (a year, about 5 days); a ZIP comes by email. Choose the ZIP, or all the JSON files in it at once. They are read on this PC only and sent nowhere. Bringing in again replaces the history brought in before. Its \"YourLibrary.json\" fills in the ✓ of your liked songs at once.</string>
+    <string name="pc_news_note">What each version changed</string>
+    <string name="pc_news_there">Updated to Siren %1$s. See Settings &gt; About &gt; What\'s new</string>
+    <string name="pc_feedback_row">Write it here and post it on GitHub</string>
+    <string name="pc_feedback_hint">What happened, where, and what you expected.</string>
+    <string name="pc_feedback_go">Copy and open GitHub</string>
+    <string name="pc_feedback_copy">Copy only</string>
+    <string name="pc_feedback_paste">Copied. Paste it into the page that opens</string>
+    <string name="pc_feedback_note">Siren sends nothing by itself. Paste the copied text into the page that opens and post it there; screenshots can be added on that page. It needs a GitHub account, and anyone can read what is posted. Without an account, copy the text and send it another way.</string>
+    <string name="pc_feedback_status">Copied along with your words</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC app's settings over what it shares with the phone (docs/PC_FEATURES_PLAN.md 5.2). -->
+<resources>
+    <string name="pc_balance_note">自分のファイルとYouTube Musicに適用されます。Spotifyは専用プレーヤーで再生するため変更できません。</string>
+    <string name="pc_language_note">すぐに切り替わります。YouTube Musicから届くタイトルは、次にSirenを起動したときに変わります。</string>
+    <string name="pc_scrobble_waiting">送信待ちの記録</string>
+    <string name="pc_scrobble_send">今すぐ送信</string>
+    <string name="pc_scrobble_asking">接続中…</string>
+    <string name="pc_scrobble_page">%1$sのページを開く</string>
+    <string name="pc_licenses_none">ビルドから直接起動したSirenのため、ライセンスの文書は付属していません。</string>
+    <string name="pc_storage_again">すばやく開くための保存データ</string>
+    <string name="pc_storage_clear">削除</string>
+    <string name="pc_storage_pictures_note">カバーとアーティスト写真です。削除しても必要なときに再取得します。</string>
+    <string name="pc_storage_lyrics_note">以前に見つけた歌詞です。削除しても曲の再生時にもう一度探します。</string>
+    <string name="pc_storage_artists_note">以前に開いたアーティストページです。</string>
+    <string name="pc_cover_out">%1$sのカバーを外す</string>
+</resources>

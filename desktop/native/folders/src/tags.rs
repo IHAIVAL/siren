@@ -4,17 +4,87 @@
 use crate::index::Tags;
 use crate::old_text::mended;
 use std::fs::File;
-use std::io;
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
+use std::sync::Arc;
 use symphonia::core::codecs::audio::AudioCodecId;
 use symphonia::core::codecs::audio::well_known::*;
 use symphonia::core::errors::Error;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
-use symphonia::core::io::MediaSourceStream;
+use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::well_known::METADATA_ID_ID3V1;
 use symphonia::core::meta::{MetadataOptions, MetadataRevision, StandardTag, StandardVisualKey, Tag};
 use symphonia::core::units::TimeBase;
+
+/// Where a song is read from: a file on this computer, or bytes that lie [`Elsewhere`].
+pub trait Song {
+    fn open(self) -> io::Result<Box<dyn MediaSource>>;
+}
+
+impl<P: AsRef<Path>> Song for P {
+    fn open(self) -> io::Result<Box<dyn MediaSource>> {
+        Ok(Box::new(File::open(self)?))
+    }
+}
+
+/// The bytes of a song that is no file here (a music server's).
+pub trait Bytes: Send + Sync {
+    fn size(&self) -> u64;
+    /// Fills `to` from `at` on, as far as it goes in one piece; 0 at the end.
+    fn read(&self, at: u64, to: &mut [u8]) -> io::Result<usize>;
+}
+
+pub struct Elsewhere(pub Arc<dyn Bytes>);
+
+impl Song for Elsewhere {
+    fn open(self) -> io::Result<Box<dyn MediaSource>> {
+        Ok(Box::new(Reading {
+            size: self.0.size(),
+            bytes: self.0,
+            at: 0,
+        }))
+    }
+}
+
+struct Reading {
+    bytes: Arc<dyn Bytes>,
+    size: u64,
+    at: u64,
+}
+
+impl Read for Reading {
+    fn read(&mut self, to: &mut [u8]) -> io::Result<usize> {
+        if to.is_empty() || self.at >= self.size {
+            return Ok(0);
+        }
+        let n = self.bytes.read(self.at, to)?;
+        self.at += n as u64;
+        Ok(n)
+    }
+}
+
+impl Seek for Reading {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        let at = match to {
+            SeekFrom::Start(n) => Some(n),
+            SeekFrom::End(n) => self.size.checked_add_signed(n),
+            SeekFrom::Current(n) => self.at.checked_add_signed(n),
+        };
+        self.at = at.ok_or(io::ErrorKind::InvalidInput)?;
+        Ok(self.at)
+    }
+}
+
+impl MediaSource for Reading {
+    fn is_seekable(&self) -> bool {
+        true
+    }
+
+    fn byte_len(&self) -> Option<u64> {
+        Some(self.size)
+    }
+}
 
 /// What a tag of one kind says.
 macro_rules! said {
@@ -27,8 +97,8 @@ macro_rules! said {
 }
 
 /// None: not a song file that can be read here.
-pub fn read(path: &Path) -> Option<Tags> {
-    let mut f = open(path).ok()?;
+pub fn read(song: impl Song) -> Option<Tags> {
+    let mut f = reader(song.open().ok()?).ok()?;
     let said = revisions(&mut *f);
     let tags = || said.iter().flat_map(|r| r.media.tags.iter());
     let first = |of: fn(&StandardTag) -> Option<&str>| tags().find_map(|t| text(t, of)).unwrap_or_default();
@@ -61,8 +131,8 @@ pub fn read(path: &Path) -> Option<Tags> {
 }
 
 /// The picture in the file, as it is there (JPEG, PNG …): the front cover, else the first one.
-pub fn picture(path: &Path) -> Option<Vec<u8>> {
-    let mut f = open(path).ok()?;
+pub fn picture(song: impl Song) -> Option<Vec<u8>> {
+    let mut f = reader(song.open().ok()?).ok()?;
     let said = revisions(&mut *f);
     let all = || (said.iter().flat_map(|r| r.media.visuals.iter())).filter(|v| !v.data.is_empty());
     let front = all().find(|v| v.usage == Some(StandardVisualKey::FrontCover));
@@ -79,11 +149,12 @@ pub struct Quality {
     pub hz: u32,
 }
 
-pub fn quality(path: &Path) -> Option<Quality> {
-    let f = open(path).ok()?;
+pub fn quality(song: impl Song) -> Option<Quality> {
+    let song = song.open().ok()?;
+    let bytes = song.byte_len()?;
+    let f = reader(song).ok()?;
     let track = f.default_track(TrackType::Audio)?;
     let p = track.codec_params.as_ref()?.audio()?;
-    let bytes = std::fs::metadata(path).ok()?.len();
     let ms = length(&*f).and_then(|l| u64::try_from(l).ok()).filter(|l| *l > 0);
     let codec = codec(p.codec);
     Some(Quality {
@@ -113,8 +184,8 @@ fn codec(id: AudioCodecId) -> &'static str {
     }
 }
 
-fn open(path: &Path) -> Result<Box<dyn FormatReader>, Error> {
-    let stream = MediaSourceStream::new(Box::new(File::open(path)?), Default::default());
+fn reader(song: Box<dyn MediaSource>) -> Result<Box<dyn FormatReader>, Error> {
+    let stream = MediaSourceStream::new(song, Default::default());
     let opened = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         symphonia::default::get_probe().probe(
             &Hint::new(),

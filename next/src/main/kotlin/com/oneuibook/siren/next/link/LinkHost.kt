@@ -1,0 +1,44 @@
+package com.oneuibook.siren.next.link
+
+import com.oneuibook.siren.next.core.ffi.Address
+import com.oneuibook.siren.next.core.ffi.Service
+import com.oneuibook.siren.next.core.ffi.SirenLink
+import com.oneuibook.siren.next.output.DeviceForm
+import com.oneuibook.siren.next.spotify.SpotifyPlayback
+import com.oneuibook.siren.next.ytm.YtmItem
+
+/** What [Link] asks that the phone and the PC answer each in their own way ([PhoneLink]; the PC's is in desktop/). */
+interface LinkHost {
+    val spotify: SpotifyPlayback
+    /** This app's own player among the Spotify account's devices, by its id there; "": none now. */
+    val spotifyDevice: String
+    /** The app may do anything at all now (rest/Dormant). */
+    val awake: Boolean
+    /** The user has it before them, so the others should find it. */
+    val onScreen: Boolean
+    /** Others may dial this device: it opens a port and is announced. False: it does all the dialling itself. */
+    val listens: Boolean
+    /** What it is called until the user names it. */
+    fun name(): String
+    val form: DeviceForm.Form
+    /** What the ids made here start with: of two devices that listen the lower id dials. */
+    val idStart: String get() = ""
+
+    /** The system lets this app talk to the local network. */
+    fun permitted(): Boolean
+    /** The same song on YouTube Music; may ask the network. */
+    fun onYtm(title: String, artist: String, durationMs: Long): YtmItem?
+    /** [core]: whom to tell; [taken]: the name this device is to be found under is another's on this network. */
+    fun names(core: () -> SirenLink, taken: () -> Unit): LinkNames
+}
+
+/** The names on the local network (DNS-SD), by the system's own service discovery. */
+interface LinkNames {
+    /** This device is at [port] under [name], in place of what was announced of [what] before. */
+    fun announce(what: Service, name: String, port: Int)
+    fun look(what: Service)
+    /** Neither announced nor looked for any more. */
+    fun quiet(what: Service)
+    /** Where the found [name] is; null: not to be found. May take seconds. */
+    fun resolve(what: Service, name: String): Address?
+}

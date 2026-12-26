@@ -52,6 +52,16 @@ class Bitmap private constructor(private var px: org.jetbrains.skia.Bitmap) {
     /** The pixels for a [Canvas]: the same ones for good. */
     @Synchronized internal fun forCanvas(): org.jetbrains.skia.Bitmap { canvasOn = true; return writing() }
 
+    // (what is drawn small is smoothed on the way by Skia itself)
+    fun setHasMipMap(@Suppress("UNUSED_PARAMETER") on: Boolean) {}
+    private var alpha = true
+    /** Whether anything of it may be seen through, as whoever made it says. */
+    fun hasAlpha(): Boolean = alpha
+    fun setHasAlpha(on: Boolean) { alpha = on }
+
+    /** [f] reads or writes the pixels where they lie in memory: blue, green, red and a fourth, so many bytes from one line to the next. */
+    fun <T> memory(f: (at: Long, pitch: Int) -> T): T = checkNotNull(forCanvas().peekPixels()) { "no pixels" }.use { f(it.addr, it.rowBytes) }
+
     fun getPixel(x: Int, y: Int): Int {
         require(x in 0 until width && y in 0 until height) { "($x, $y) outside $width x $height" }
         return px.getColor(x, y)

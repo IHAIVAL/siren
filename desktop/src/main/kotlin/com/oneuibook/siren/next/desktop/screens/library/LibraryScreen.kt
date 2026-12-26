@@ -2,12 +2,15 @@ package com.oneuibook.siren.next.desktop.screens.library
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,11 +39,13 @@ import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Tabs
 import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.design.grid
+import com.oneuibook.siren.next.desktop.screens.pc.AddMusic
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.state.Source
 
 /** The user's playlists, albums and artists as covers: one page whose tabs are the three, of the sources the pages show ([mode]). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LibraryScreen(app: PcApp, a: BrowseActions, kind: String, mode: BrowseMode, w: Float) {
     val m = app.browse
@@ -48,6 +53,7 @@ internal fun LibraryScreen(app: PcApp, a: BrowseActions, kind: String, mode: Bro
     val kept = rememberKept(app, kind, mode, list)
     var chip by rememberSaveable(kind) { mutableStateOf("") }
     val rows = remember(kept.rows, chip) { kept.rows?.filter { it.of(chip) } }
+    val own by app.folders.state.collectAsState()
     val room = w - 2 * Sizes.EDGE
     ScrollPage(list) {
         item(key = "title") {
@@ -80,6 +86,11 @@ internal fun LibraryScreen(app: PcApp, a: BrowseActions, kind: String, mode: Bro
                     if (failed?.code != 429) WordButton(stringResource(R.string.retry), Modifier.padding(top = 14.dp)) { kept.again() }
                 }
                 kept.loading -> if (rows.isNullOrEmpty()) CardBones(room, kind == Keeps.ARTISTS)
+                // (of this PC's own there is nothing at all, whatever kind is asked for)
+                rows != null && rows.isEmpty() && mode == BrowseMode.LOCAL && kind != Keeps.PLAYLISTS && own.songs.isEmpty() -> Column(sides) {
+                    Note(stringResource(R.string.local_empty))
+                    FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { AddMusic(app) }
+                }
                 rows != null && rows.isEmpty() -> Note(stringResource(R.string.empty), sides)
             }
         }

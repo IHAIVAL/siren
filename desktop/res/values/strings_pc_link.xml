@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Siren link on the PC; the rest of its texts are the phone's (strings_link.xml). -->
+<resources>
+    <string name="pc_link_note">Connects this Siren with those on your phone, tablet and other PCs. Pick a device with the device button in the play bar and the music moves there, with this PC as its remote. It stays on your Wi-Fi, encrypted.</string>
+    <string name="pc_link_type_note">In Siren on your phone or tablet, press Settings &gt; My Siren devices &gt; Add a device, and type the 6 digits it shows here within 3 minutes. Both have to be on the same Wi-Fi.</string>
+    <string name="pc_link_show">Show a code on this PC</string>
+    <string name="pc_link_show_do">Show a code</string>
+    <string name="pc_link_show_note">For adding another PC. The other device has to reach this PC meanwhile, so Windows may open a firewall window and ask you to allow it. Siren works either way: if you would rather not, show the code on the other device and type it above.</string>
+    <string name="pc_link_left">%1$s left</string>
+    <string name="pc_link_joining">Looking for the device that shows the code…</string>
+    <string name="pc_link_listen">Let other PCs find this one</string>
+    <string name="pc_link_listen_note">Not needed for phones and tablets. To connect two PCs, turn it on on one of them. Windows may then open a firewall window and ask you to allow it. If you would rather not, turn it on on the other PC.</string>
+    <string name="pc_link_connect">Connect your phone or tablet</string>
+    <string name="pc_link_none">Not here? Open Siren on that device</string>
+    <string name="pc_link_said">%1$s · playing %2$s</string>
+</resources>

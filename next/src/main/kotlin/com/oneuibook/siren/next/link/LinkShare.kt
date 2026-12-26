@@ -11,6 +11,7 @@ import com.oneuibook.siren.next.core.ffi.SirenLink
 import com.oneuibook.siren.next.core.ffi.Thing
 import com.oneuibook.siren.next.core.ffi.Timing
 import com.oneuibook.siren.next.core.wire
+import com.oneuibook.siren.next.lyrics.LyricsPins
 import com.oneuibook.siren.next.net.NetServer
 import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +36,7 @@ import java.util.zip.GZIPOutputStream
  * same on the user's paired Sirens whenever they see each other. The core does it (core/siren-link, share.rs) on a thread of
  * its own; here is what it asks of the app.
  */
-class LinkShare(private val app: SirenApp) {
+class LinkShare(private val app: SirenApp, private val linkOf: () -> Link, private val pinsOf: () -> LyricsPins) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     data class Status(val lastAt: Long = 0L, val from: String = "")
@@ -50,12 +51,12 @@ class LinkShare(private val app: SirenApp) {
     private fun songs() = app.library.state.value.let { l -> if (l.loaded && l.permitted) l.songs else emptyList() }
 
     fun install() {
-        val link = app.link
+        val link = linkOf()
         app.playlists.device = { link.myId }
         link.again = ::keepSame
         keepSame(link.core)
         app.playlists.changed = { link.core.changedHere(Thing.PLAYLIST, it.wire()) }
-        app.lyricPins.changed = { link.core.changedHere(Thing.LYRICS_LINK, it.wire()) }
+        pinsOf().changed = { link.core.changedHere(Thing.LYRICS_LINK, it.wire()) }
         app.lyricOffsets.changed = { link.core.changedHere(Thing.LYRICS_TIMING, it.value.wire()) }
         app.net.changed = { link.core.changedHere(Thing.SERVER, it) }
         app.myMotion.told = { k -> covers.portable(k)?.let { link.core.changedHere(Thing.COVER, it.wire()) } }
@@ -71,7 +72,7 @@ class LinkShare(private val app: SirenApp) {
     }
 
     private fun keepSame(core: SirenLink) =
-        core.keepSame(app.playlists.core(), app.sync.core(), app.lyricPins.dir.path.wire(), File(app.filesDir, LYRIC_STAMPS).path.wire(),
+        core.keepSame(app.playlists.core(), app.sync.core(), pinsOf().dir.path.wire(), File(app.filesDir, LYRIC_STAMPS).path.wire(),
             File(app.cacheDir, PARTS).path.wire(), Home())
 
     private inner class Home : ShareHome {

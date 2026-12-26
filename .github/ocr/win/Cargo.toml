@@ -1,0 +1,14 @@
+# Tries Windows' own text reading from a plain program (no installed package), for the PC's lyric video reading (docs/PC_FEATURES_PLAN.md 5.9).
+# Only the pc-ocr workflow builds it; nothing of it is in the app.
+[workspace]
+
+[package]
+name = "ocr-try"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[target.'cfg(windows)'.dependencies]
+# (the crate and version the PC app already has)
+windows = { version = "0.62.2", features = ["Foundation", "Foundation_Collections", "Globalization", "Graphics_Imaging", "Media_Ocr", "Storage", "Storage_Streams", "Win32_System_WinRT"] }

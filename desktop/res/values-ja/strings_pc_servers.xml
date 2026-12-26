@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- music servers -->
+    <string name="pc_set_folders">フォルダーとサーバー</string>
+    <string name="pc_music_none">音楽の入ったフォルダーを選ぶか、NASやほかのPCにある音楽をミュージックサーバーとして追加してください。Sirenはファイルを読むだけです。</string>
+    <string name="pc_server_add">ミュージックサーバーを追加</string>
+    <string name="pc_server_open">開く</string>
+    <string name="pc_server_address">アドレス</string>
+    <string name="pc_server_cached">現在の使用量</string>
+    <!-- the phone's texts under the same names, said of a PC -->
+    <string name="net_note">ほかのPCの共有フォルダーやNASにある音楽を再生します。曲は「このPCの音楽」に一緒に表示され、パスワードはこのPCにだけ暗号化して保存します。</string>
+    <string name="net_plain_note">暗号化しないと、パスワードと音楽がそのまま流れ、同じネットワークの人に見られるおそれがあります。自宅のネットワークだけで、ほかで使っていないパスワードで使ってください。サーバーにFTPSがあればオフのままにしてください。</string>
+    <string name="net_err_cert">Windowsが知らないサーバー証明書です</string>
+    <string name="net_folders_note">このフォルダーだけをスキャンします。接続確認のあと、上でフォルダーを開いて音楽のあるフォルダーを追加してください。</string>
+    <string name="net_remove_confirm">もう一度押すと削除します</string>
+    <string name="net_keep_clear_confirm">もう一度押すとすべて削除します</string>
+    <string name="net_show_phone">このPC</string>
+    <string name="net_keep">このPCに保存</string>
+    <string name="net_kept">このPCに保存済み</string>
+    <string name="net_unkeep">このPCから削除</string>
+    <string name="net_keep_said">このPCに保存します</string>
+    <string name="net_unkeep_said">このPCから削除しました</string>
+    <string name="net_keep_note">アルバム、アーティスト、プレイリスト、曲のメニューで選びます。サーバーがなくても再生でき、自動では消えません。Sirenを開いている間に保存します。</string>
+    <string name="net_keep_full">このPCの空き容量がほとんどありません。空けると残りを保存します。</string>
+    <string name="net_keep_away">残りはサーバーに接続できたときに保存します。</string>
+    <string name="net_cache_note">再生中の曲と次の曲をこのPCに保存します。接続が切れても続けて再生でき、次に聴くときはサーバーがなくても再生できます。長く聴いていない曲から削除されます。</string>
+    <string name="net_err_no_password">このPCでパスワードを一度入力してください</string>
+</resources>
