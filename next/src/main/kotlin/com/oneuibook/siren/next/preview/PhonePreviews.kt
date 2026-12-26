@@ -76,6 +76,20 @@ class PhonePreviews(
     }
 
     companion object {
+        /**
+         * For the self test: whether [url]'s 30 seconds open in the engine, with how long they are, in ms; null: they do
+         * not. Nothing is heard. A worker thread.
+         */
+        internal fun opens(app: SirenApp, url: String): Long? {
+            val came = java.util.concurrent.CompletableFuture<Long?>()
+            var v: Voice? = null
+            app.main.post {
+                v = SongVoice.openPreview(app, url)
+                v?.prepare(0, false, { came.complete(v?.duration) }, {}, { came.complete(null) }) ?: came.complete(null)
+            }
+            return runCatching { came.get(15, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull().also { app.main.post { v?.release() } }
+        }
+
         /** The feed of [app], with the phone's own sound. */
         internal fun feed(app: SirenApp, io: Executor, switching: () -> Boolean): PreviewFeed {
             val sound = PhonePreviews(

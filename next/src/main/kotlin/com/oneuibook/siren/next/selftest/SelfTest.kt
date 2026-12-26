@@ -814,6 +814,7 @@ object SelfTest {
             }
         }
         webPlayer(app)
+        previewClip(app)
         canvas(app)
         skips()
         searches()
@@ -925,6 +926,23 @@ object SelfTest {
 
     /** The judged clips listed in the self test's `canvas:` line (banded ones first). */
     private const val BAND_LINES = 40
+
+    /**
+     * The preview feed's 30 seconds (docs/PREVIEW_FEED_PLAN.md PF3), on this phone: whether the hidden page reads the public
+     * embed page of a song that has them, and whether they open in the engine. Nothing is heard and nothing kept.
+     */
+    private fun previewClip(app: SirenApp) {
+        val it = add("spotify", "preview clip (a song's public 30 seconds)")
+        if (!SpotifyOpen.enabled()) { it.done("SKIP", "switched off in settings"); return }
+        val t0 = SystemClock.elapsedRealtime()
+        val url = try { SpotifyOpen.preview("0VjIjW4GlUZAMYd2vXMi3b")?.url } catch (e: Exception) { null }
+        val asked = SystemClock.elapsedRealtime() - t0
+        if (url == null) { it.done("FAIL", "no address: " + SpotifyOpen.previewNote, null, asked); return }
+        val long = com.oneuibook.siren.next.preview.PhonePreviews.opens(app, url)
+        val all = SystemClock.elapsedRealtime() - t0
+        if (long != null) it.done("PASS", "address in $asked ms, open in ${all - asked} ms, ${long / 1000} s long", null, all)
+        else it.done("FAIL", "address in $asked ms, but it does not open", null, all)
+    }
 
     private fun webPlayer(app: SirenApp?) {
         val web = add("spotify", "web player fallback (an album)")
