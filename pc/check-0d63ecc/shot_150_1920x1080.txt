@@ -1,0 +1,64 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.14.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 177, libraries 186, settings 1207, library 1275, players 1315, window 1817, own songs 1924, first page 2020 ms; classes read ahead: yes; the last to the first page: 2020 ms
+frames, one stays 15.6 ms on the screen:
+  page: 30 in 6 goes, middle 58.0, 95 % 157.5, longest 253.5 ms, 29 over 31.3 (thread held 0, made 4, drawn 25)
+  scroll: 158 in 6 goes, middle 45.5, 95 % 57.5, longest 76.4 ms, 146 over 31.3 (thread held 0, made 0, drawn 146)
+  still for 45 s: 178 frames; while a song played, 0 s: 0
+  the longest: 253.5 page (held 0.0, made 0.0, drawn 253.5), 157.4 page (held 2.6, made 117.0, drawn 37.8), 153.5 page (held 0.0, made 0.0, drawn 153.5), 146.3 page (held 3.2, made 107.7, drawn 35.4), 123.7 page (held 10.5, made 27.8, drawn 85.4)
+the window's thread was held over 50 ms while it started: 5 times, 1454 ms, longest 649 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms MainKt.invokeSuspend < RandomAccessFile.readBytes0
+  30 ms SlotWriter.recalculateMarks < SlotWriter.groupSize
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms SirenWindowKt.SirenWindow < LambdaProxyClassArchive.findFromArchive
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_watch_spotify < SymbolTable.hash
+  30 ms UniffiLib.<clinit> < Native.registerMethod
+  30 ms MeasureAndLayoutDelegate.remeasureIfNeeded < MeasurePassDelegate.remeasure
+  30 ms MakingKt.makeLyrics < LambdaProxyClassArchive.findFromArchive
+  30 ms MethodTypeForm.findForm < Object.clone
+the window's thread was held over 50 ms since then: 13 times, 1206 ms, longest 140 ms
+  30 ms Direct3DRenderer.drawFrame < Direct3DRenderer.resizeBuffers
+  30 ms UniffiLib.uniffi_siren_ffi_fn_func_borrow_for_track
+  30 ms TableViewKt.TableRow < Operations.resizeObjectArgs
+  30 ms Recomposer.invokeSuspend < RememberEventDispatcher.clear
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms LazyValueHolder.readValue < IndicationKt.LocalIndication
+  30 ms ShellKt.gone < TwoWayConverterImpl.getConvertToVector
+  30 ms Glyphs.draw < Managed.<init>
+  30 ms TransformingSequence.next < StringsKt__StringsKt.split
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
