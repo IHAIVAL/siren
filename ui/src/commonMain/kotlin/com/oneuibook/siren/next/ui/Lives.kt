@@ -36,6 +36,8 @@ internal class Lives(private val scope: CoroutineScope) : RememberObserver {
     internal var round = 0
         private set
     private var told = 0
+    /** They are being gone through. */
+    private var going = false
 
     /**
      * All they read, and maybe some of what those that are gone did ([thin]). A song that plays, a line that is sung: something
@@ -56,19 +58,21 @@ internal class Lives(private val scope: CoroutineScope) : RememberObserver {
         if (thin) { thin = false; known.clear(); for (h in all) known.addAll(h.leaves) }
         Snapshot.global {
             Snapshot.observe(reads) {
-                changed = what; round++; told = 0
+                changed = what; round++; told = 0; going = true
                 // (one that comes in or goes while they are gone through: none does, nothing is composed meanwhile)
-                for (h in all) look(h)
-                changed = emptySet()
+                try { for (h in all) look(h) } finally { going = false; changed = emptySet() }
             }
             // (in this frame still: the composer and the layout are told before they begin)
             if (told > 0) { Snapshot.sendApplyNotifications(); told = 0 }
         }
     }
 
-    /** [h] as it is after this round's changes. */
+    /**
+     * [h] as it is after this round's changes. Between two rounds it is as it was worked out: one made since the last round is
+     * not to be worked out again for what turned in that one, and where it is read then nothing may be written.
+     */
     internal fun look(h: Live<*>) {
-        if (h.seen == round || !h.warm) return
+        if (!going || h.seen == round || !h.warm) return
         h.seen = round
         var i = 0; var other = h.reads(changed)
         while (!other && i < h.from.size) { val f = h.from[i++]; look(f); other = f.turned == round }
