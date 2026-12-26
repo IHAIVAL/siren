@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Siren link on the PC; the rest of its texts are the phone's (strings_link.xml). -->
 <resources>
-    <string name="pc_link_note">スマホ、タブレット、ほかの PC の Siren とつながります。再生バーのデバイスボタンで選ぶと音楽がそのデバイスに移り、この PC はリモコンになります。同じ Wi-Fi の中だけで、暗号化してやり取りします。</string>
+    <string name="pc_link_note">スマホ、タブレット、ほかの PC の Siren とつながります。再生バーのデバイスボタンで選ぶと音楽がそのデバイスに移り、この PC はリモコンになります。そのデバイスにない曲ファイルは、この PC から受け取りながら再生します。同じ Wi-Fi の中だけで、暗号化してやり取りします。</string>
     <string name="pc_link_type_note">スマホかタブレットの Siren で「設定 &gt; マイSirenデバイス &gt; デバイスを追加」を押し、表示される 6 桁の数字を 3 分以内にここへ入力してください。どちらも同じ Wi-Fi にいる必要があります。</string>
     <string name="pc_link_show">この PC にコードを表示</string>
     <string name="pc_link_show_do">コードを表示</string>

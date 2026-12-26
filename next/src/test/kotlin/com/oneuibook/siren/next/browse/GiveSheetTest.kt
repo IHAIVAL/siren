@@ -53,7 +53,7 @@ class GiveSheetTest {
     /** The user's other devices, without a network. */
     private val giving = object : Giving {
         override var givable = true
-        override val peers = MutableStateFlow(listOf(Peer("t", "승원의 Tab S10+", "TABLET", files = true), Peer("p", "서재 PC", "PC", files = true), Peer("o", "와이드 폴드", "FOLDABLE")))
+        override val peers = MutableStateFlow(listOf(Peer("t", "탭 S10+", "TABLET", files = true), Peer("p", "서재 PC", "PC", files = true), Peer("o", "와이드 폴드", "FOLDABLE")))
         override fun glyph(peer: Peer) = Outputs.sirenGlyph(peer.form)
         override val parcels = MutableStateFlow(emptyList<Parcel>())
         val given = ArrayList<Pair<String, List<String>>>()
@@ -111,23 +111,23 @@ class GiveSheetTest {
     }
     private val song get() = com.oneuibook.siren.next.local.LocalLibrary.item(rig.app.library.songs.first { it.title == "踊り子" })
     private fun parcel(done: Int, state: ParcelState, title: String = "怪獣の花唄", percent: Int = 40) =
-        Parcel("1", "t", "승원의 Tab S10+", sent = true, total = 2u, done = done.toUInt(), had = 0u, failed = 0u, title = title, percent = percent.toUInt(), state = state)
+        Parcel("1", "t", "탭 S10+", sent = true, total = 2u, done = done.toUInt(), had = 0u, failed = 0u, title = title, percent = percent.toUInt(), state = state)
 
     @Test fun `an album goes to the device that is tapped, once, and how far it is stands under it`() {
         start()
         shot("1_album")
         tap(str(R.string.give_title))
         shot("2_sheet")
-        assertTrue("${texts()}", texts().containsAll(listOf("승원의 Tab S10+", "서재 PC", str(R.string.give_old, "와이드 폴드"), str(R.string.give_note), "strobo · " + str(R.string.n_tracks, 2))))
+        assertTrue("${texts()}", texts().containsAll(listOf("탭 S10+", "서재 PC", str(R.string.give_old, "와이드 폴드"), str(R.string.give_note), "strobo · " + str(R.string.n_tracks, 2))))
         tap(str(R.string.give_old, "와이드 폴드"))
         assertTrue("an older Siren takes none", giving.given.isEmpty())
 
-        tap("승원의 Tab S10+")
+        tap("탭 S10+")
         assertEquals(listOf("t" to listOf("踊り子", "怪獣の花唄")), giving.given.map { (to, l) -> to to l.sorted() }.map { it.first to it.second.sortedByDescending { t -> t == "踊り子" } })
         giving.parcels.value = listOf(parcel(1, ParcelState.GOING)); settle()
         shot("3_going")
         assertTrue("${texts()}", str(R.string.give_going, 2, 2, "怪獣の花唄", 40) in texts())
-        tap("승원의 Tab S10+")
+        tap("탭 S10+")
         assertEquals("not twice at once", 1, giving.given.size)
         tap(str(R.string.give_stop))
         assertEquals(listOf("1"), giving.stopped)
@@ -136,10 +136,10 @@ class GiveSheetTest {
         giving.peers.value = emptyList()
         giving.parcels.value = listOf(parcel(1, ParcelState.WAITING)); settle()
         shot("4_waiting")
-        assertTrue("${texts()}", texts().containsAll(listOf(str(R.string.give_nobody), str(R.string.give_waiting, "승원의 Tab S10+", 1, 2))))
+        assertTrue("${texts()}", texts().containsAll(listOf(str(R.string.give_nobody), str(R.string.give_waiting, "탭 S10+", 1, 2))))
         giving.parcels.value = listOf(parcel(2, ParcelState.DONE)); settle()
         shot("5_done")
-        assertTrue("${texts()}", str(R.string.give_sent, "승원의 Tab S10+", 2, 0) in texts())
+        assertTrue("${texts()}", str(R.string.give_sent, "탭 S10+", 2, 0) in texts())
         assertFalse(str(R.string.give_stop) in texts())
     }
 
@@ -149,7 +149,7 @@ class GiveSheetTest {
         settle()
         assertTrue("nothing on its way, no words about it: ${texts()}", texts().isEmpty())
         giving.parcels.value = listOf(parcel(1, ParcelState.GOING), Parcel("2", "p", "서재 PC", sent = false, total = 3u, done = 2u, had = 1u, failed = 0u, title = "", percent = 0u, state = ParcelState.DONE)); settle()
-        val to = str(R.string.give_to, "승원의 Tab S10+")
+        val to = str(R.string.give_to, "탭 S10+")
         assertTrue("${texts()}", texts().containsAll(listOf(str(R.string.give_group), to, str(R.string.give_from, "서재 PC"), str(R.string.give_came, "서재 PC", 2, 0) + " " + str(R.string.give_had, 1))))
         tap(to)
         assertTrue(giving.stopped.isEmpty())

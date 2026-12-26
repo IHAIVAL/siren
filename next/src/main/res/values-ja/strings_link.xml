@@ -18,7 +18,7 @@
     <string name="link_none_found">まだありません。同じWi-Fiで他のデバイスのSirenを開いてください。</string>
     <string name="link_idle">再生していません</string>
     <string name="link_searching">このWi-Fiで検索中</string>
-    <string name="link_note">プレーヤーの出力デバイス一覧でデバイスを選ぶと、今の再生(Spotify、YouTube Music、共有プレイリスト、デバイスの曲)がそのデバイスに移り、このデバイスはリモコンになります。同じ一覧でこのデバイスを選ぶと戻ります。内容は自分のデバイス同士で共有した鍵で暗号化され、サーバーを通さず同じWi-Fi内だけでやり取りされます。完全に閉じたSirenは表示されません。</string>
+    <string name="link_note">プレーヤーの出力デバイス一覧でデバイスを選ぶと、今の再生(Spotify、YouTube Music、共有プレイリスト、デバイスの曲)がそのデバイスに移り、このデバイスはリモコンになります。同じ一覧でこのデバイスを選ぶと戻ります。そのデバイスにない曲ファイルはこのデバイスから受け取りながら再生するので、聴いている間は両方でSirenを起動したままにしてください。内容は自分のデバイス同士で共有した鍵で暗号化され、サーバーを通さず同じWi-Fi内だけでやり取りされます。完全に閉じたSirenは表示されません。</string>
     <string name="link_problem">ネットワーク: %1$s</string>
     <string name="link_hand_failed">%1$sで再生を始められませんでした。</string>
     <string name="link_nothing_playable">このデバイスで再生できる曲がありません。</string>

@@ -82,8 +82,8 @@ mod os {
     };
     use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
     use windows::Win32::UI::Shell::{
-        FOLDERID_Music, FOLDERID_Programs, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, SetCurrentProcessExplicitAppUserModelID,
-        ShellLink,
+        FOLDERID_Music, FOLDERID_Programs, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
+        SetCurrentProcessExplicitAppUserModelID, ShellLink,
     };
     use windows_core::{BSTR, GUID, HSTRING, Interface};
 

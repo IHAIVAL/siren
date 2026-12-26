@@ -18,7 +18,7 @@
     <string name="link_none_found">아직 없어요. 같은 Wi-Fi에서 다른 기기의 Siren을 열어 두세요.</string>
     <string name="link_idle">재생 중 아님</string>
     <string name="link_searching">이 Wi-Fi에서 찾는 중</string>
-    <string name="link_note">플레이어의 출력 기기 목록에서 기기를 고르면 지금 재생(Spotify, YouTube Music, 공용 플레이리스트, 기기 곡)이 그 기기로 넘어가고 이 기기는 리모컨이 돼요. 같은 목록에서 이 기기를 고르면 다시 가져와요. 내용은 내 기기끼리 나눈 키로 암호화되고 서버 없이 같은 Wi-Fi 안에서만 오가요. 완전히 닫힌 Siren은 보이지 않아요.</string>
+    <string name="link_note">플레이어의 출력 기기 목록에서 기기를 고르면 지금 재생(Spotify, YouTube Music, 공용 플레이리스트, 기기 곡)이 그 기기로 넘어가고 이 기기는 리모컨이 돼요. 같은 목록에서 이 기기를 고르면 다시 가져와요. 그 기기에 없는 곡 파일은 이 기기에서 받아 가며 재생하니, 듣는 동안 두 기기에서 Siren을 켜 두세요. 내용은 내 기기끼리 나눈 키로 암호화되고 서버 없이 같은 Wi-Fi 안에서만 오가요. 완전히 닫힌 Siren은 보이지 않아요.</string>
     <string name="link_problem">네트워크: %1$s</string>
     <string name="link_hand_failed">%1$s에서 시작하지 못했어요.</string>
     <string name="link_nothing_playable">이 기기에서 재생할 수 있는 곡이 없어요.</string>
