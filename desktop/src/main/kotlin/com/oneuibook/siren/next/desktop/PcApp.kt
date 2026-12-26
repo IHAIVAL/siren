@@ -45,7 +45,7 @@ import com.oneuibook.siren.next.desktop.ffi.stayAwake
 import com.oneuibook.siren.next.desktop.share.FilmEngine
 import com.oneuibook.siren.next.desktop.share.ShareOut
 import com.oneuibook.siren.next.desktop.share.WindowsFilms
-import com.oneuibook.siren.next.desktop.ffi.windowSeen
+import com.oneuibook.siren.next.desktop.ffi.windowSight
 import com.oneuibook.siren.next.desktop.link.LinkNet
 import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.desktop.link.WindowsNames
@@ -283,8 +283,12 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
     /** Videos can be shown from now on, as far as Windows reads them; they stand still while nobody sees [window]. */
     fun startClips(window: Long) {
-        inSight = { windowSeen(window) }
-        clipRest.seen = { inSight() && !savingBattery() }
+        inSight = { windowSight(window).unseen == null }
+        clipRest.unseen = {
+            val s = windowSight(window)
+            clipRest.though = s.though
+            s.unseen ?: if (savingBattery()) "Windows saves the battery" else null
+        }
         clipRest.awake = ::stayAwake
         MediaClips.engine = WindowsClips
         films = WindowsFilms

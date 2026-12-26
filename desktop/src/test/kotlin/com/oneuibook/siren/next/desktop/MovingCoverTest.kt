@@ -130,11 +130,11 @@ class MovingCoverTest : PcWindowRig() {
         ui { app.visible = true }
         until("back, and it stands") { shown() > 3 }
         // (another window over all of it: Windows is asked)
-        app.clipRest.seen = { false }
+        app.clipRest.unseen = { "under another window" }
         until("under another window") { MediaClips.rest }
         shot("moving_covered", 0.2f)
         assertEquals(0L, shown())
-        app.clipRest.seen = { true }
+        app.clipRest.unseen = { null }
         until("back in sight, and it stands") { shown() > 3 }
     }
 

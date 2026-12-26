@@ -432,14 +432,14 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         suspend fun moves(where: String) {
             waitFor(8) { MediaClips.pictures.let { n -> delay(500); MediaClips.pictures > n + 5 } }
             val a = pace()
-            lines += "$where: %.1f a second".format(a)
-            if (a < 20) bad("$where, %.1f pictures a second: ${MediaClips.report()}, seen ${app.clipRest.seen()}".format(a))
+            lines += "$where: %.1f a second".format(a) + (app.clipRest.though?.let { ", though $it" } ?: "")
+            if (a < 20) bad("$where, %.1f pictures a second: ${MediaClips.report()}, unseen ${app.clipRest.unseen()}, though ${app.clipRest.though}".format(a))
         }
         suspend fun stands(where: String) {
             // (Windows is asked once a second)
             delay(1800)
             val a = pace()
-            lines += "$where: %.1f a second".format(a)
+            lines += "$where: %.1f a second, ${MediaClips.unseen ?: "paused"}".format(a)
             if (a > 0) bad("$where, and it moves")
         }
         val panel = app.shell.panel
@@ -475,6 +475,19 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         stands("under another window")
         onWindow { over.dispose() }
         moves("in sight again")
+        // (programs and Windows itself lay clear windows over the whole screen: what one asks of them says that they hide it)
+        suspend fun laid(where: String, look: (Frame) -> Unit) {
+            // (another one is in use: Siren is not seen for being the one in front)
+            val used = onWindow { Frame("other").apply { setBounds(0, 0, 200, 120); isAlwaysOnTop = true; isVisible = true; toFront() } }
+            val over = onWindow { Frame().apply { isUndecorated = true; focusableWindowState = false; look(this); bounds = window.bounds.apply { grow(20, 20) }; isAlwaysOnTop = true; isVisible = true } }
+            delay(1800)
+            moves(where)
+            onWindow { over.dispose(); used.dispose() }
+        }
+        laid("under one that is nearly all hole") { it.shape = Rectangle(0, 0, 1, 1) }
+        laid("under a clear one") { it.background = Color(0, 0, 0, 0) }
+        laid("under one without a title that nobody uses") {}
+        onWindow { window.toFront() }
         val tall = app.myMotion.stage { File(out, "clip_tall.mp4").inputStream() }
         lines += "read: ${tall.probe}, ${tall.verdict?.failed}, ${tall.refused}"
         if (tall.verdict?.ok != true) { app.myMotion.cancel(); bad("the tall video was not taken") } else {

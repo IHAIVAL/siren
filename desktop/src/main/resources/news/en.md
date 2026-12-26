@@ -1,5 +1,6 @@
 ## 0.12.0
 
+- **Canvas and moving covers** no longer stop at their first picture.
 - **Play buttons**: the play button that appears over covers and songs did not respond to touch, or with "Drag to scroll with the mouse" on. It does now, and it tells you why when there is nothing to play.
 - **Device menu**: the play bar's device menu is one tidy list. Each device appears once, and the one in use stands out.
 - **Liked songs made ready ahead**: lyrics, mirrors and Canvas of your liked songs are prepared in advance, so they show the moment a song starts. It runs every 6 hours while the PC is plugged in and Siren is open but not in use. "Run now" under Settings > Storage management starts it at once.
