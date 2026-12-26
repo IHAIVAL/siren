@@ -1,0 +1,61 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 162, libraries 168, settings 1041, library 1107, players 1140, window 1596, own songs 1688, first page 1784 ms; classes read ahead: yes; the last to the first page: 1784 ms
+frames, one stays 15.6 ms on the screen:
+  page: 32 in 6 goes, middle 56.5, 95 % 181.0, longest 233.1 ms, 31 over 31.3 (thread held 1, made 4, drawn 26)
+  scroll: 168 in 6 goes, middle 40.5, 95 % 53.5, longest 59.7 ms, 140 over 31.3 (thread held 0, made 0, drawn 140)
+  still for 45 s: 183 frames; while a song played, 0 s: 1
+  the longest: 233.1 page (held 0.0, made 0.0, drawn 233.1), 180.7 page (held 75.7, made 31.5, drawn 73.5), 152.7 page (held 2.6, made 121.7, drawn 28.4), 147.6 page (held 0.0, made 0.0, drawn 147.6), 128.3 page (held 1.4, made 98.9, drawn 28.0)
+the window's thread was held over 50 ms while it started: 5 times, 1277 ms, longest 591 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SideMenuKt.SideMenu < LazySaveableStateHolder.<init>
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
+  30 ms ShellKt.Root < MethodHandleNatives.linkCallSite
+  30 ms ShellKt.gone < ArrayList.<init>
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms BrowseModel.seen < String.startsWith
+  30 ms DirectColorModel.createCompatibleWritableRaster < DataBuffer.<init>
+the window's thread was held over 50 ms since then: 15 times, 1226 ms, longest 142 ms
+  30 ms ShellKt.gone < TextStyleKt._nGetFontMetrics
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms Animatable.getVelocity < ColorKt.Color
+  30 ms ShellKt.gone < LookaheadCapablePlaceable.captureRulersIfNeeded$org_jetbrains_compose_ui_ui
+  30 ms LiveMark.draw < ParagraphKt._nLayout
+  30 ms BuildersKt.launch < CombinedContext.get
+  30 ms WComponentPeer.updateCursorImmediately < WGlobalCursorManager.findHeavyweightUnderCursor
+  30 ms PcDesk.measure < SnapshotIdSet.access$getEMPTY$cp
+  30 ms LayoutNode.invalidateSemantics$org_jetbrains_compose_ui_ui < LayoutNode.calculateSemanticsConfiguration
+  30 ms FfiConverterBoolean.read
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
