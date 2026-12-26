@@ -1,7 +1,9 @@
 package com.oneuibook.siren.next.ui
 
 import android.os.SystemClock
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import com.oneuibook.siren.next.state.Quality
 
 /**
@@ -42,6 +44,13 @@ object QualityLook {
         val v = 1f + (0.7f - 1f) * ink.coerceIn(0f, 1f)
         val k = RAINBOW_MIX + (RAINBOW_MIX_LIGHT - RAINBOW_MIX) * ink.coerceIn(0f, 1f)
         return RAINBOW_HUES.map { h -> Color(mix(base, android.graphics.Color.HSVToColor(0xE6, floatArrayOf(h, 0.5f, v)), k)) }
+    }
+
+    /** The rainbow as it stands now over letters that begin at [x] px in a line [w] px wide. */
+    fun brush(w: Float, base: Int, ink: Float, x: Float = 0f): Brush {
+        val period = maxOf(1f, w * 1.2f)
+        val off = shift(now(), w, period, 0.35) - x
+        return Brush.horizontalGradient(rainbow(base, ink), off, off + period, TileMode.Repeated)
     }
 
     /** Where the moving gradient starts (px) at [ms] for a line [w] wide whose gradient repeats every [period] and moves [speed] widths a second. */

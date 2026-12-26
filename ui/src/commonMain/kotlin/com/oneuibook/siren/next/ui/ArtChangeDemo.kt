@@ -17,19 +17,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.R
 
 /**
- * The cover change styles played on two sample covers in Settings > 곡 전환 애니메이션 (user 12-13 "애니메이션 데모
+ * The cover change styles played on two sample covers in Settings > 곡 전환 애니메이션, the phone's and the PC's (user 12-13 "애니메이션 데모
  * 추가"): the same rules as the player's change ([ArtChange]: its fades, scales, shifts, the iris' and the wipe's masks,
  * the blotch's noise mask where the runtime shader exists), on a square stage. [play] counts up each time a style is to
  * be shown again: the covers swap, the leaving one over the new one, for that style's own length. Random takes one of its
@@ -61,8 +61,8 @@ fun ArtChangeDemoStage(style: ArtChange.Style, pool: Set<ArtChange.Style>, play:
     var run by remember { mutableStateOf(ArtChange.Style.NONE) }
     var lastPick by remember { mutableStateOf<ArtChange.Style?>(null) }
     val k = remember { Animatable(1f) }
-    val shader = remember { if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { android.graphics.RuntimeShader(Dissolve.AGSL) }.getOrNull() else null }
-    val noise = remember(play) { Dissolve(null, null, null, kotlin.random.Random.nextFloat() * 97f, true) }
+    val mask = remember { LeavingMask() }
+    val going = remember(play, run) { Dissolve(null, null, null, kotlin.random.Random.nextFloat() * 97f, run == ArtChange.Style.BLOTCH, run) }
     LaunchedEffect(play) {
         if (play == 0) return@LaunchedEffect
         val s = ArtChangeDemo.shown(style, pool, lastPick)
@@ -86,45 +86,13 @@ fun ArtChangeDemoStage(style: ArtChange.Style, pool: Set<ArtChange.Style>, play:
         if (k.value < 1f) Canvas(Modifier.size(side).graphicsLayer {
             compositingStrategy = CompositingStrategy.Offscreen
             val t = k.value
-            alpha = if (run == ArtChange.Style.BLOTCH && shader == null) 1f - Dissolve.curve(t) else ArtChange.leavingAlpha(run, t)
+            alpha = mask.alpha(run, t)
             val sc = ArtChange.leavingScale(run, t)
             scaleX = sc; scaleY = sc
             translationX = ArtChange.leavingDx(run, t, 1) * size.width
         }.drawWithContent {
             drawContent()
-            val t = k.value
-            when (run) {
-                ArtChange.Style.IRIS -> {
-                    val c = Offset(size.width / 2, size.height / 2)
-                    val far = kotlin.math.hypot(c.x, c.y)
-                    val edge = ArtChange.irisEdge(t, far)
-                    val outer = edge + ArtChange.IRIS_SOFT * far
-                    if (outer > 0.5f) {
-                        val stops = if (edge >= 0f) arrayOf(0f to Color.Transparent, edge / outer to Color.Transparent, 1f to Color.Black)
-                            else arrayOf(0f to Color.Black.copy(alpha = (-edge / (outer - edge)).coerceIn(0f, 1f)), 1f to Color.Black)
-                        drawRect(Brush.radialGradient(*stops, center = c, radius = outer), blendMode = BlendMode.DstIn)
-                    }
-                }
-                ArtChange.Style.WIPE -> {
-                    val e = ArtChange.wipeEdge(t)
-                    drawRect(Brush.linearGradient(0f to Color.Black, 1f to Color.Transparent,
-                        start = Offset(e * size.width, 0f), end = Offset((e + ArtChange.WIPE_SOFT) * size.width, 0f)), blendMode = BlendMode.DstIn)
-                }
-                ArtChange.Style.BLOTCH -> if (shader != null && android.os.Build.VERSION.SDK_INT >= 33) {
-                    val cw = size.width.coerceAtLeast(1f)
-                    shader.setFloatUniform("size", cw, size.height)
-                    shader.setFloatUniform("th", Dissolve.threshold(Dissolve.curve(t)))
-                    shader.setFloatUniform("seed", noise.seed)
-                    val q = noise.knots(Dissolve.CELLS, size.height / cw * Dissolve.CELLS)
-                    shader.setFloatUniform("qa", q[0], q[1], q[2], q[3])
-                    shader.setFloatUniform("qb", q[4], q[5], q[6], q[7])
-                    shader.setFloatUniform("q8", q[8])
-                    shader.setFloatUniform("cells", Dissolve.CELLS)
-                    shader.setFloatUniform("soft", Dissolve.SOFT)
-                    drawRect(ShaderBrush(shader), blendMode = BlendMode.DstIn)
-                }
-                else -> {}
-            }
+            with(mask) { wipe(going, k.value, Rect(Offset.Zero, size), Offset(size.width / 2, size.height / 2), size.width) }
         }) { cover(ArtChangeDemo.COVERS[1 - showing]) }
     }
 }
@@ -135,4 +103,17 @@ private fun DrawScope.cover(c: List<Color>) {
     drawCircle(Color.White.copy(alpha = 0.28f), radius = size.minDimension * 0.26f, center = Offset(size.width / 2, size.height / 2),
         style = androidx.compose.ui.graphics.drawscope.Stroke(width = size.minDimension * 0.05f))
     drawCircle(Color.White.copy(alpha = 0.5f), radius = size.minDimension * 0.05f, center = Offset(size.width / 2, size.height / 2))
+}
+
+/** A cover change style's name in the settings (ui/ArtChange). */
+fun artChangeName(style: ArtChange.Style): Int = when (style) {
+    ArtChange.Style.SLIDE -> R.string.art_change_slide
+    ArtChange.Style.BLOTCH -> R.string.art_change_blotch
+    ArtChange.Style.FADE -> R.string.art_change_fade
+    ArtChange.Style.PUSH -> R.string.art_change_push
+    ArtChange.Style.ZOOM -> R.string.art_change_zoom
+    ArtChange.Style.IRIS -> R.string.art_change_iris
+    ArtChange.Style.WIPE -> R.string.art_change_wipe
+    ArtChange.Style.NONE -> R.string.art_change_none
+    ArtChange.Style.RANDOM -> R.string.art_change_random
 }
