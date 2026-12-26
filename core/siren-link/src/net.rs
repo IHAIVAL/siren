@@ -14,6 +14,7 @@ use std::time::Duration;
 
 const MAX_FRAME: usize = 1 << 20;
 const CONNECT: Duration = Duration::from_secs(6);
+const FIRST: Duration = Duration::from_secs(10);
 
 /// What brings frames to another device: the Wi-Fi's sockets ([`Lines`]), or a test's own way.
 pub trait Carrier: Send + Sync {
@@ -86,6 +87,17 @@ impl Door {
     }
 }
 
+/// The first four bytes one who dialled sends, which tell a talk ([`Lines`]) from a [`crate::lane`]. It says something at
+/// once, whichever it is.
+pub(crate) fn begun(s: &TcpStream) -> io::Result<[u8; 4]> {
+    let mut b = [0; 4];
+    s.set_read_timeout(Some(FIRST))?;
+    let mut from = s;
+    from.read_exact(&mut b)?;
+    s.set_read_timeout(None)?;
+    Ok(b)
+}
+
 /// What a line says, on its own thread.
 pub(crate) enum Said {
     Frame(Vec<u8>),
@@ -107,8 +119,14 @@ impl Lines {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// `stream` is way `way` now; `say` is told what comes on it, `Closed` last.
-    pub fn open(&self, way: Way, stream: TcpStream, say: impl Fn(Said) + Send + 'static) -> io::Result<()> {
+    /// `stream` is way `way` now; `say` is told what comes on it, `Closed` last. `begun`: what was read of it already.
+    pub fn open(
+        &self,
+        way: Way,
+        stream: TcpStream,
+        begun: Vec<u8>,
+        say: impl Fn(Said) + Send + 'static,
+    ) -> io::Result<()> {
         let (mut write, read) = (stream.try_clone()?, stream.try_clone()?);
         let (out, frames) = mpsc::channel::<Vec<u8>>();
         thread::Builder::new().name("siren-link-write".into()).spawn(move || {
@@ -121,7 +139,7 @@ impl Lines {
             let _ = write.shutdown(Shutdown::Both);
         })?;
         thread::Builder::new().name("siren-link-read".into()).spawn(move || {
-            let mut read = BufReader::new(read);
+            let mut read = BufReader::new(io::Cursor::new(begun).chain(read));
             while let Ok(f) = next_frame(&mut read) {
                 say(Said::Frame(f));
             }

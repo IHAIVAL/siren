@@ -216,7 +216,7 @@ impl SoundEngine {
 }
 
 #[cfg(unix)]
-fn descriptor(fd: i32) -> io::Result<std::fs::File> {
+pub(crate) fn descriptor(fd: i32) -> io::Result<std::fs::File> {
     use std::os::fd::{FromRawFd, OwnedFd};
     if fd < 0 {
         return Err(io::ErrorKind::InvalidInput.into());
@@ -226,7 +226,7 @@ fn descriptor(fd: i32) -> io::Result<std::fs::File> {
 }
 
 #[cfg(not(unix))]
-fn descriptor(_: i32) -> io::Result<std::fs::File> {
+pub(crate) fn descriptor(_: i32) -> io::Result<std::fs::File> {
     Err(io::ErrorKind::Unsupported.into())
 }
 

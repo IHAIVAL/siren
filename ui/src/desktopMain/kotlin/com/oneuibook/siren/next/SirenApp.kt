@@ -34,6 +34,9 @@ abstract class SirenApp(home: File) : android.content.Context(home) {
     lateinit var sync: com.oneuibook.siren.next.spotify.SpotifySync
     lateinit var ytmLikes: com.oneuibook.siren.next.ytm.YtmLikes
 
+    /** "다른 기기로 보내기"; null: there is none (a test's app). */
+    open val giving: com.oneuibook.siren.next.link.Giving? = null
+
     /** An album page's moving cover and words are asked for (its uri, artist, name; whether the cover may move). */
     var followAlbumPage: (uri: String, artist: String, name: String, cover: Boolean) -> Unit = { _, _, _, _ -> }
     var clips: com.oneuibook.siren.next.playback.ClipPlayers = com.oneuibook.siren.next.playback.MediaClips

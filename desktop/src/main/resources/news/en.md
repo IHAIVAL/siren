@@ -4,6 +4,9 @@
 - **Signal path**: the steps a song goes through on its way out, and what changes it. In Settings > Sound.
 - **Opening music files**: right-click a music file in File Explorer, choose "Open with" and Siren, and it plays. Several songs work too. Only with Siren installed on this PC.
 - **App tour**: shows what Siren can do, step by step. See it any time in Settings > About.
+- **Look and colours**: pick your own accent colour or follow Windows'. The play bar's wave, the rainbow quality text and the way covers change can be chosen as on the phone. In Settings > Theme and colours.
+- **The same look on your devices**: your phone and PC keep the same look. Turn it on for both in Settings > My Siren devices; it is off at first.
+- **Songs between your devices**: a song that is only on this PC goes on when you hand it to your phone, and the other way round. "Send to another device" in a song's or an album's menu copies the files there. Siren has to be up to date on both devices.
 
 ## 0.12.0
 

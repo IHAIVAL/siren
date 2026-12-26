@@ -7,11 +7,13 @@ import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.pairCodeShown
+import com.oneuibook.siren.next.desktop.design.TAG_DIALOG
 import com.oneuibook.siren.next.desktop.design.TAG_MENU
 import com.oneuibook.siren.next.desktop.design.TAG_SWITCH
 import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.desktop.shell.TAG_BAR
 import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
+import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.settings.Ground
 import java.awt.EventQueue
@@ -155,5 +157,28 @@ class LinkScreenTest : PcWindowRig() {
         pick(row)
         shotUntil("link_driven") { app.link.remote.on && app.store.value.track?.title == "노래 2" }
         assertTrue(other.local.owns && other.store.value.playback.playing)
+    }
+
+    /** User 12-26 "로컬곡 사이렌 링크로 보내는건": from an album's menu to the other device, and how far it is. */
+    @Test fun `an album is sent to a paired device from its menu`() {
+        songs()
+        another()
+        ui { other.link.setName("거실 PC") }
+        val album = LocalLibrary.groupItem(app.library.songs.first().albumKey, app.library.songs, true)
+        ui { app.browse.open(Route.Detail(album)) }
+        shot("give_album", 0.8f)
+        ui { app.browse.menu.open(LocalLibrary.item(app.library.songs.first())) }
+        shot("give_menu_unpaired", 0.6f)
+        val send = app.getString(R.string.give_title)
+        assertTrue("nobody to send it to", inMenu(send).isEmpty())
+        ui { app.browse.menu.close(); other.link.startPairing(); app.link.join((other.link.core.now().pairing as Pairing.Showing).code) }
+        shotUntil("give_paired") { app.link.peers.value.any { it.files } }
+        ui { app.browse.menu.open(LocalLibrary.item(app.library.songs.first())) }
+        shot("give_menu", 0.6f)
+        pick(send)
+        shotUntil("give_sheet") { findAll(TAG_DIALOG).isNotEmpty() && findAll(words = "거실 PC").isNotEmpty() }
+        findAll(words = "거실 PC").last().center.let { click(it.x, it.y) }
+        shotUntil("give_done") { findAll(words = app.getString(R.string.give_sent_had, "거실 PC")).isNotEmpty() }
+        assertEquals("the same songs are there", app.library.songs.size, other.library.songs.size)
     }
 }

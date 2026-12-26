@@ -24,6 +24,7 @@ import com.oneuibook.siren.next.desktop.app.Dpapi
 import com.oneuibook.siren.next.desktop.app.Exclusive
 import com.oneuibook.siren.next.desktop.app.FileWindows
 import com.oneuibook.siren.next.desktop.app.Following
+import com.oneuibook.siren.next.desktop.app.KeptSongs
 import com.oneuibook.siren.next.desktop.app.LabelTry
 import com.oneuibook.siren.next.desktop.app.Loudness
 import com.oneuibook.siren.next.desktop.app.Opened
@@ -41,8 +42,8 @@ import com.oneuibook.siren.next.desktop.app.makeUpNext
 import com.oneuibook.siren.next.desktop.app.marker
 import com.oneuibook.siren.next.desktop.app.restoreMixed
 import com.oneuibook.siren.next.desktop.app.takeOver
-import com.oneuibook.siren.next.desktop.design.Beat
 import com.oneuibook.siren.next.desktop.app.wordsOf
+import com.oneuibook.siren.next.desktop.design.Beat
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
 import com.oneuibook.siren.next.desktop.ffi.stayAwake
@@ -177,6 +178,9 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     internal val broken = ConcurrentHashMap<String, Long>()
     /** The user's other Sirens on the same Wi-Fi (Siren 링크), and what is kept the same on them. */
     val link: Link
+    override val giving get() = link
+    /** The song files they sent here. */
+    internal val kept = KeptSongs(this)
     val share: LinkShare
     /** The lyrics the user linked to a song, here or on another of their Sirens. */
     internal val lyricPins = LyricsPins(File(filesDir, "lyrics_pin"))

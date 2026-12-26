@@ -207,6 +207,12 @@ pub fn song_quality(file: String) -> Option<SongQuality> {
     tags::quality(file).map(SongQuality::of)
 }
 
+/// Whether `file` has a picture in it. Reads its head.
+#[uniffi::export]
+pub fn song_pictured(file: String) -> bool {
+    tags::picture(file).is_some()
+}
+
 #[derive(uniffi::Object)]
 pub struct MusicFolders {
     index: Mutex<Index>,

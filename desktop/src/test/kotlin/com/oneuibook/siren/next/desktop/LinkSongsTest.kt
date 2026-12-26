@@ -1,0 +1,119 @@
+package com.oneuibook.siren.next.desktop
+
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.core.ffi.ParcelState
+import com.oneuibook.siren.next.link.wordsOf
+import com.oneuibook.siren.next.local.LocalSong
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The user's own files over Siren 링크 (user 12-26 "로컬곡 사이렌 링크로 보내는건"): [laptop] has three songs, [desk] the second of them. */
+class LinkSongsTest : TwoSirens() {
+    private val album get() = File(dir, "laptop files/가수/앨범")
+
+    override fun write() {
+        fun song(at: File, n: Int) = File(at, "0$n - 노래 $n.wav").apply { parentFile.mkdirs() }.writeBytes(silence(n))
+        for (n in 1..3) song(album, n)
+        song(File(dir, "desk files/가수/앨범"), 2)
+        ImageIO.write(BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB), "jpg", File(album, "cover.jpg"))
+        File(album, "01 - 노래 1.lrc").writeText("[00:01.00]첫 줄\n[00:05.00]둘째 줄")
+    }
+    override fun music(name: String) = File(dir, "$name files") to if (name == "laptop") 3 else 1
+
+    private val PcApp.track get() = store.value.track!!.id.value
+    private val PcApp.sorted get() = library.songs.sortedBy { it.title }
+
+    /** Heard there, once enough of it came over. */
+    private fun soundsAt(app: PcApp) = assertTrue("heard: ${app.store.value.playback} $told", (1..30).any { heard(app) })
+    /** The one parcel is over. */
+    private fun sent() {
+        val end = System.nanoTime() + 30_000_000_000
+        while (laptop.link.parcels.value.singleOrNull()?.state != ParcelState.DONE) {
+            assertTrue("${laptop.link.parcels.value} there: ${desk.link.parcels.value} $told", System.nanoTime() < end)
+            Thread.sleep(50)
+        }
+    }
+
+    @Test fun `a song whose file is only here plays there from here`() {
+        pair()
+        laptop.playFiles()
+        until("it plays here") { laptop.sounds }
+        ui { laptop.link.hand(peer(laptop)!!) }
+        until("it goes on there") { desk.sounds && laptop.link.remote.on }
+        soundsAt(desk)
+        assertEquals(listOf("노래 1", laptop.link.myId), listOf(desk.now, LocalSong.lender(desk.track)))
+        val song = desk.folders.song(desk.track)!!
+        assertEquals("it is in none of the lists there", 1, desk.library.songs.size)
+        assertEquals("laptop", desk.link.lenderName(song))
+        assertTrue("with the words beside it", desk.net.words(song.net!!)!!.contains("둘째 줄"))
+        assertNotNull("and its album's picture", desk.folders.picture(song.art, 64))
+        assertEquals("the laptop shows its own song", laptop.sorted[0].trackId.value, laptop.track)
+
+        ui { laptop.play.next() }
+        until("the next one") { desk.now == "노래 2" }
+        assertNull("a file it has itself is played from there", LocalSong.lender(desk.track))
+        ui { laptop.play.next() }
+        until("and the last one") { desk.now == "노래 3" && desk.sounds }
+        assertEquals(laptop.link.myId, LocalSong.lender(desk.track))
+
+        // (it comes back to the file it is)
+        ui { laptop.toThisPc() }
+        until("back here") { laptop.sounds && !laptop.link.remote.on }
+        assertEquals(laptop.sorted[2].trackId.value, laptop.track)
+    }
+
+    @Test fun `what is on a device that went away is said to be there, and plays again once it is back`() {
+        pair()
+        laptop.playFiles()
+        until("it plays here") { laptop.sounds }
+        ui { laptop.link.hand(peer(laptop)!!) }
+        until("it goes on there") { desk.sounds }
+        // (a song that never came over)
+        val far = LocalSong.lent("net.link.${laptop.link.myId}.${laptop.sorted[2].net}x", "노래 9", "가수", "", 60_000, "")!!
+        assertTrue(desk.net.playable(far.net!!))
+        ui { desk.local.pauseNow(); laptop.link.setOn(false) }
+        until("out of reach") { peer(desk) == null && !desk.net.playable(far.net!!) }
+        ui { desk.play.playLocal(listOf(far), 0) }
+        until("said with its name") { desk.getString(R.string.link_song_away, "laptop") in told }
+        ui { laptop.link.setOn(true) }
+        until("back", 40) { peer(desk) != null && desk.net.playable(far.net!!) }
+    }
+
+    @Test fun `files sent there are kept there with their words and picture, one it has is not sent`() {
+        pair()
+        val mine = laptop.sorted
+        ui { laptop.link.give(peer(laptop)!!, mine + LocalSong.lent("net.link.x1x1x1x1x1.5", "남의 곡", "", "", 1, "")!!) }
+        sent()
+        val p = laptop.link.parcels.value.single()
+        assertEquals("only files of its own went", listOf(3u, 2u, 1u, 0u), listOf(p.total, p.done, p.had, p.failed))
+        assertTrue(wordsOf(laptop, p) in told)
+        until("among its songs") { desk.library.songs.size == 3 && desk.folders.scan.value.unread == null }
+        assertTrue(desk.getString(R.string.give_came, "laptop", 2, 0) + " " + desk.getString(R.string.give_had, 1) in told)
+
+        val there = File(dir, "desk/Music/Siren/가수/앨범")
+        assertEquals(setOf("01 - 노래 1.wav", "01 - 노래 1.lrc", "03 - 노래 3.wav", "cover.jpg"), there.list()!!.toSet())
+        assertTrue(File(album, "01 - 노래 1.wav").readBytes().contentEquals(File(there, "01 - 노래 1.wav").readBytes()))
+        assertTrue("nothing half-fetched is left", File(desk.cacheDir, "link_songs").listFiles().orEmpty().isEmpty())
+        assertTrue(desk.library.songs.all { it.own })
+        assertEquals("its folder is the library's now", 2, desk.folders.scan.value.folders.size)
+
+        // (the user saw it; again, and nothing more comes)
+        ui { laptop.link.parcelsSeen(); laptop.link.give(peer(laptop)!!, mine) }
+        sent()
+        assertEquals(3u, laptop.link.parcels.value.single().had)
+        // (one handed over now is the file there)
+        laptop.playFiles()
+        until("it plays here") { laptop.sounds }
+        ui { laptop.link.hand(peer(laptop)!!) }
+        until("it goes on there") { desk.sounds }
+        assertNull(LocalSong.lender(desk.track))
+        assertFalse(told.any { it == desk.getString(R.string.net_away) })
+    }
+}
