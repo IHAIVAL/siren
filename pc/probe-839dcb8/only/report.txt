@@ -1,0 +1,51 @@
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: nothing
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1008x712 dp, 1008x712 px, scale 1.00, screen 1024x768 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 190, libraries 196, settings 1099, library 1178, players 1220, window 1728, own songs 1765, first page 1812 ms; classes read ahead: yes; the last to the first page: 1812 ms
+frames, one stays 15.6 ms on the screen:
+  page: 9 in 1 goes, middle 44.5, 95 % 173.5, longest 173.1 ms, 7 over 31.3 (thread held 0, made 1, drawn 6)
+  still for 22 s: 13 frames; while a song played, 0 s: 0
+  the longest: 173.1 page (held 0.0, made 0.0, drawn 173.1), 77.4 page (held 0.5, made 1.5, drawn 75.5), 55.9 page (held 0.8, made 3.9, drawn 51.1), 45.3 page (held 7.7, made 16.4, drawn 21.2), 44.3 page (held 3.1, made 27.1, drawn 14.0)
+the window's thread was held over 50 ms while it started: 3 times, 1245 ms, longest 654 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms PcDesk.Fields < PlatformTextInputModifierNodeKt.<clinit>
+  30 ms Following.start < YieldKt.yield
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms ShellKt.gone < SnapshotStateObserver.readObserver
+  30 ms VideoOcr.<clinit> < LambdaProxyClassArchive.findFromArchive
+  30 ms ShellKt.gone < MutableVector.isEmpty
+  30 ms UniffiLib.uniffi_siren_desktop_fn_init_callback_vtable_namesheard < CallbackReference.getFunctionPointer
+  30 ms SpotifyBrowse.<init>
+  30 ms ButtonsKt.press
+the window's thread was held over 50 ms since then: 0 times, 0 ms, longest 0 ms
+folders: 0, songs 0, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 2 times, the last: open, not opened http+intent+siren-check
+canvas: wifi, 0 songs with one, 0 without
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 790,720 32x48, buttons placed 1
+errors: none
+
+

@@ -1,0 +1,22 @@
+2026-12-26 10:05:16.270: [INFO] CurrentProfilePath: D:\a\siren\siren\out\sign\data\web\EBWebView\WV2Profile_open-spotify
+2026-12-26 10:05:16.270: [INFO] Profiles total count: 2
+2026-12-26 10:05:16.270: [INFO] Profile: name=Profile 1 path=D:\a\siren\siren\out\sign\data\web\EBWebView\Default lastActive=2026-12-26T10:05:08.947Z
+2026-12-26 10:05:16.270: [INFO] Profile: name=Profile 2 path=D:\a\siren\siren\out\sign\data\web\EBWebView\WV2Profile_open-spotify lastActive=null
+2026-12-26 10:05:16.270: [INFO] LastUsedProfileDir: D:\a\siren\siren\out\sign\data\web\EBWebView\Default
+2026-12-26 10:05:16.270: [INFO] MostRecentlyActiveProfile: name=Profile 1 path=D:\a\siren\siren\out\sign\data\web\EBWebView\Default lastActive=2026-12-26T10:05:08.947Z
+2026-12-26 10:05:16.270: [INFO] OnDoneLoading sync enabled: 0
+2026-12-26 10:05:16.270: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-12-26 10:05:16.270: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-12-26 10:05:16.270: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-26 10:05:21.633: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-26 10:05:22.271: [INFO] CurrentProfilePath: D:\a\siren\siren\out\sign\data\web\EBWebView\WV2Profile_open-spotify
+2026-12-26 10:05:22.271: [INFO] Profiles total count: 2
+2026-12-26 10:05:22.271: [INFO] Profile: name=Profile 1 path=D:\a\siren\siren\out\sign\data\web\EBWebView\Default lastActive=2026-12-26T10:05:08.947Z
+2026-12-26 10:05:22.271: [INFO] Profile: name=Profile 2 path=D:\a\siren\siren\out\sign\data\web\EBWebView\WV2Profile_open-spotify lastActive=2026-12-26T10:05:16.281Z
+2026-12-26 10:05:22.271: [INFO] LastUsedProfileDir: D:\a\siren\siren\out\sign\data\web\EBWebView\WV2Profile_open-spotify
+2026-12-26 10:05:22.271: [INFO] MostRecentlyActiveProfile: name=Profile 2 path=D:\a\siren\siren\out\sign\data\web\EBWebView\WV2Profile_open-spotify lastActive=2026-12-26T10:05:16.281Z
+2026-12-26 10:05:22.271: [INFO] OnDoneLoading sync enabled: 0
+2026-12-26 10:05:22.271: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-12-26 10:05:22.271: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-12-26 10:05:22.271: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-26 10:05:26.381: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1

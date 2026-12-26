@@ -1,0 +1,52 @@
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: nothing
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1008x712 dp, 1008x712 px, scale 1.00, screen 1024x768 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 211, libraries 219, settings 1096, library 1168, players 1202, window 1663, own songs 1702, first page 1752 ms; classes read ahead: yes; the last to the first page: 1752 ms
+frames, one stays 15.6 ms on the screen:
+  page: 12 in 1 goes, middle 29.5, 95 % 178.0, longest 178.0 ms, 5 over 31.3 (thread held 0, made 1, drawn 4)
+  still for 33 s: 17 frames; while a song played, 0 s: 0
+  the longest: 178.0 page (held 0.0, made 0.0, drawn 178.0), 59.9 page (held 0.5, made 3.8, drawn 55.6), 58.5 page (held 0.6, made 2.4, drawn 55.5), 48.4 page (held 8.5, made 17.3, drawn 22.6), 39.6 page (held 1.4, made 20.8, drawn 17.4)
+the window's thread was held over 50 ms while it started: 3 times, 1191 ms, longest 600 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SirenWindowKt.SirenWindow < AWTKeyStroke.getVKValue
+  30 ms ShellKt.Side
+  30 ms Paint_nonAndroidKt.Paint < SkiaBackedPaint_skikoKt__SkiaBackedPaint_nonAndroidKt.asComposePaint
+  30 ms WToolkit.createCanvas < WCanvasPeer.create
+  30 ms UniffiLib.ffi_siren_ffi_rustbuffer_alloc < Reflection.getCallerClass
+  30 ms MainKt.siren < ByteInterleavedRaster.putByteData
+  30 ms SunFontManager.initCompositeFonts < StringTokenizer.scanToken
+  30 ms Siren_desktopKt.takeFrame
+  30 ms PageHostKt.PageHost < TransitionKt.<clinit>
+the window's thread was held over 50 ms since then: 1 times, 51 ms, longest 51 ms
+  30 ms PcTray.icon < PNGImageReader.decodePass
+folders: 0, songs 0, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in, sign-in: accounts.spotify.com > closed
+lyrics on the web: google 0 searches, the last: not asked; browser opened 2 times, the last: open, not opened http+intent+siren-check
+canvas: wifi, 0 songs with one, 0 without
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 790,720 32x48, buttons placed 1
+errors: none
+
+
