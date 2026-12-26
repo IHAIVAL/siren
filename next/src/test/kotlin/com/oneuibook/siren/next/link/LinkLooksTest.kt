@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.link
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.settings.AppPrefs
 import com.oneuibook.siren.next.settings.Looks
+import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.shadows.ShadowLooper
 
 /** User 12-26 "모바일 pc 공통으로 커스터마이징": how the app looks goes to the other devices and comes from them, only while that is switched on. */
 @RunWith(RobolectricTestRunner::class)
@@ -28,6 +30,8 @@ class LinkLooksTest {
             while (!is_()) {
                 assertTrue("never: $what", System.nanoTime() < end)
                 a.link.core.work(); others.pump(); Thread.sleep(5)
+                // (what came is shown a moment later, all of it at once)
+                ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS)
             }
         }
         fun said(key: String, value: Any, at: Long) {
