@@ -161,8 +161,8 @@ private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.sire
     // (the going one keeps its height until it is gone)
     var high by remember { mutableFloatStateOf(0f) }
     if (tall != null && come.stands) high = wide / tall.shape
-    // (under what plays over the whole window it stands still)
-    val play = s.playback.playing && !p.shell.whole
+    // (under what plays over the whole window it stands still, and while the window is the small one)
+    val play = s.playback.playing && !p.shell.whole && !p.shell.mini
     val form = RoundedCornerShape(ROUND.dp)
     val shaped = Looks.coverLook != CoverLook.FULL
     val flat = rememberClipIn(clip?.takeIf { !it.tall })

@@ -718,16 +718,16 @@ internal fun SheetRow(title: String, icon: BIcon, art: String? = null, color: Co
     }
 }
 
-/** The notice line at the bottom of the pane, for two seconds. */
+/** The notice line at the bottom of the pane, [foot] dp over its edge, for two seconds. */
 @Composable
-fun Notice(menu: ItemMenu) {
+fun Notice(menu: ItemMenu, foot: Float = 96f) {
     val look = LocalLook.current
     val id = menu.notice ?: return
     val a = remember { Animatable(0f) }
     LaunchedEffect(menu.noticeKey) {
         a.animateTo(1f, tween(180)); delay(2000); a.animateTo(0f, tween(220))
     }
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 96.dp), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = foot.dp), contentAlignment = Alignment.BottomCenter) {
         BasicText(menu.noticeText ?: if (menu.noticeArg.isEmpty()) stringResource(id) else stringResource(id, menu.noticeArg),
             Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12f }.widthIn(max = 360.dp)
                 .then(if (LocalDesk.current != null) Modifier.noteGround(look.dark) else Modifier.background(if (look.dark) Color(0xF02C2C2E) else Color(0xF0FFFFFF), RoundedCornerShape(20.dp)))

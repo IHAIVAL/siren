@@ -33,6 +33,8 @@ class PcTray(private val app: PcApp, private val scope: CoroutineScope, private 
     /** The window is wanted, and the whole app's end: the window's to do (Main.kt). */
     var show: () -> Unit = {}
     var quit: () -> Unit = {}
+    /** The small window is wanted, or the large one again. */
+    var mini: () -> Unit = {}
     /** The last button Windows passed on, for the check. */
     @Volatile var last: TaskbarButton? = null
         private set
@@ -52,7 +54,7 @@ class PcTray(private val app: PcApp, private val scope: CoroutineScope, private 
         this.window = window to scale
         fun str(id: Int) = app.getString(id)
         val words = TaskbarWords(app = "Siren", previous = str(R.string.a11y_previous), play = str(R.string.play), pause = str(R.string.a11y_pause),
-            next = str(R.string.a11y_next), show = str(R.string.pc_tray_show), quit = str(R.string.pc_tray_quit))
+            next = str(R.string.a11y_next), show = str(R.string.pc_tray_show), mini = str(R.string.pc_mini), quit = str(R.string.pc_tray_quit))
         // (the size of Windows' small icons)
         val pictures = pictures((16 * scale).roundToInt())
         val before = job
@@ -67,9 +69,14 @@ class PcTray(private val app: PcApp, private val scope: CoroutineScope, private 
             }
             val b = runCatching { Taskbar.open(window, words, pictures, listener) }.onFailure { why = "$it" }.getOrNull() ?: return@launch
             bar = b
+            b.mini(small)
             app.store.state.map { it.track?.let { t -> name(t.title, t.artist) } to it.playback.playing }.distinctUntilChanged().collect { (song, playing) -> b.state(song, playing) }
         }
     }
+
+    /** The window is the small one now, or the large one: the menu has a tick for it. */
+    fun small(on: Boolean) { small = on; bar?.mini(on) }
+    @Volatile private var small = false
 
     /** The app speaks another language: the icon and the buttons are asked for again with its words. */
     fun reword() { window?.let { (w, scale) -> start(w, scale) } }
@@ -78,6 +85,7 @@ class PcTray(private val app: PcApp, private val scope: CoroutineScope, private 
         when (b) {
             TaskbarButton.SHOW -> show()
             TaskbarButton.QUIT -> quit()
+            TaskbarButton.MINI -> mini()
             else -> if (acts(app.store.value)) when (b) {
                 TaskbarButton.PREVIOUS -> app.play.previous()
                 TaskbarButton.NEXT -> app.play.next()

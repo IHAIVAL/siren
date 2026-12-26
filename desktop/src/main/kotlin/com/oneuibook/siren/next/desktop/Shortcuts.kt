@@ -29,9 +29,10 @@ internal class Combo(val key: Key, val ctrl: Boolean = false, val alt: Boolean =
 /**
  * What some keys do: [says] in the list of them. [again]: over and over while it is held. [typing], [over]: also while a text is
  * written, or a menu or a sheet stands over everything. [run] null: the song table on the page has it
- * ([com.oneuibook.siren.next.browse.TrackTable.key]), or 미리듣기 ([PcKeys.first]).
+ * ([com.oneuibook.siren.next.browse.TrackTable.key]), or 미리듣기 ([PcKeys.first]). [large]: it is about the large window alone, and
+ * does nothing in the small one.
  */
-internal class Shortcut(val group: Group, val says: Int, vararg val keys: Combo, val again: Boolean = false, val typing: Boolean = false, val over: Boolean = false, val run: (() -> Unit)?) {
+internal class Shortcut(val group: Group, val says: Int, vararg val keys: Combo, val again: Boolean = false, val typing: Boolean = false, val over: Boolean = false, val large: Boolean = false, val run: (() -> Unit)?) {
     enum class Group(val title: Int) { PLAYING(R.string.set_playback), WINDOW(R.string.pc_set_window), PREVIEW(R.string.preview_title), LIST(R.string.pc_key_list) }
 
     fun fits(e: KeyEvent) = keys.any { it.fits(e) }

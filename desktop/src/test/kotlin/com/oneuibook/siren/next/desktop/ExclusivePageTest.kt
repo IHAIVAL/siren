@@ -83,7 +83,7 @@ class ExclusivePageTest : PcWindowRig() {
 
     @Test fun `the longest word leaves the buttons alone in the narrowest window that has the quality line`() {
         dac = FakeDac(88_200, 176_400)
-        EventQueue.invokeAndWait { app.close(); app = made(); app.exclusive.turn(true); scene.close(); scene = window(1100, 640) }
+        EventQueue.invokeAndWait { app.close(); app = made(); app.exclusive.turn(true); scene.close(); scene = window(1164, 640) }
         songs()
         EventQueue.invokeAndWait { app.play.playLocal(app.library.songs.take(5), 0) }
         shotUntil("excl_narrow") { app.exclusive.way.alone && app.store.value.fileQuality != null }

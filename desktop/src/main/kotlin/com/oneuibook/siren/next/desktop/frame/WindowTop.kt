@@ -29,14 +29,16 @@ import kotlin.math.roundToInt
 
 /**
  * What the window's upper right corner holds over every page: its three buttons, or, while it covers the whole screen (F11,
- * [covers]) and has none, the way back out, there once the mouse nears it ([AtHand]). It also keeps [frame] told how high the row is.
+ * [covers]) and has none, the way back out, there once the mouse nears it ([AtHand]). The small window ([mini]) has buttons of its own. It
+ * also keeps [frame] told how high the row is; all of the small one's face is.
  */
 @Composable
-fun BoxScope.WindowTop(frame: WindowFrame, filled: Boolean, covers: Boolean, leave: () -> Unit, press: (FrameButton) -> Unit) {
+fun BoxScope.WindowTop(frame: WindowFrame, filled: Boolean, covers: Boolean, leave: () -> Unit, mini: Boolean = false, press: (FrameButton) -> Unit) {
     val look = LocalLook.current
     val row = with(LocalDensity.current) { FrameSize.ROW.dp.roundToPx() }
     val menu = LocalMenus.current?.open == true
-    SideEffect { frame.height(if (covers) 0 else row); frame.covered(menu) }
+    SideEffect { frame.height(if (mini) Int.MAX_VALUE else if (covers) 0 else row); frame.covered(menu) }
+    if (mini) return
     if (!covers) {
         val names = WindowButtonNames(stringResource(R.string.pc_window_minimize), stringResource(if (filled) R.string.pc_window_restore else R.string.pc_window_fill), stringResource(R.string.close))
         WindowButtons(frame, look.text, filled, Modifier.align(Alignment.TopEnd), names, press)

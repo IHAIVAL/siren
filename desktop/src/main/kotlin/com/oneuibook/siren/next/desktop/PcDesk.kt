@@ -164,7 +164,9 @@ class PcDesk : Desk() {
             layout(c.maxWidth, c.maxHeight) {
                 val x = (t.at.center.x - p.width / 2f).roundToInt().coerceIn(edge, maxOf(edge, c.maxWidth - p.width - edge))
                 val under = t.at.bottom.roundToInt() + 6.dp.roundToPx()
-                p.place(x, if (!t.over && under + p.height + edge <= c.maxHeight) under else t.at.top.roundToInt() - 6.dp.roundToPx() - p.height)
+                val over = t.at.top.roundToInt() - 6.dp.roundToPx() - p.height
+                // (a low small window has room for some at neither side: those are not shown)
+                if (!t.over && under + p.height + edge <= c.maxHeight) p.place(x, under) else if (over >= 0) p.place(x, over)
             }
         }.graphicsLayer { alpha = seen.value }.testTag(TAG_TIP).shadow(6.dp, shape).background(if (look.dark) Color(0xFF2C2C2E) else Color.White, shape)
             .border(0.8.dp, look.cardRim, shape)

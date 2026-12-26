@@ -235,12 +235,12 @@ internal fun GroundFollows(ground: WindowGround, cover: Bitmap?, coming: Boolean
     LaunchedEffect(ground) { ground.follow() }
 }
 
-/** The ground itself behind all of the window, [room] px large, but for where a pane lies on it. */
+/** The ground itself behind all of the window, [room] px large, but for where a pane lies on it. [bare]: the panes that are always there are not. */
 @Composable
-internal fun GroundBack(ground: WindowGround, room: IntSize, modifier: Modifier = Modifier) {
+internal fun GroundBack(ground: WindowGround, room: IntSize, modifier: Modifier = Modifier, bare: Boolean = false) {
     val dark = LocalLook.current.dark
     SideEffect { ground.room = room }
-    Canvas(modifier.fillMaxSize()) { if (ground.covered) beside(ground.hidden.values) { with(ground) { fill(Offset.Zero, dark, Through.NOTHING) } } }
+    Canvas(modifier.fillMaxSize()) { if (ground.covered) beside(if (bare) emptyList() else ground.hidden.values) { with(ground) { fill(Offset.Zero, dark, Through.NOTHING) } } }
 }
 
 /** [draw] everywhere but in [holes], none of which lies over another. */

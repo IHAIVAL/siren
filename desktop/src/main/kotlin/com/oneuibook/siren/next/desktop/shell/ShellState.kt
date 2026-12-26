@@ -49,6 +49,16 @@ internal class ShellState(private val prefs: SharedPreferences) {
     /** The playing song over the whole window, and what stands at its right: lyrics, the queue, or nothing. */
     var whole by mutableStateOf(false)
         private set
+    /**
+     * The window made small and kept over the others (Ctrl+Shift+M): what plays alone ([MiniWindow]), and nothing of what is open in the large
+     * one is drawn, but it stays as it is. Not kept: Siren always starts large.
+     */
+    var mini by mutableStateOf(false)
+        private set
+    /** Set by the window ([com.oneuibook.siren.next.desktop.SmallWindow]): makes it small, or what it was before, at once. */
+    var small: (Boolean) -> Unit = {}
+    /** Set by the window: what its close button does. */
+    var shut: () -> Unit = {}
     /** 스탠바이 모드 (the phone's ui/Standby): the screen is kept on ([PcApp.keepAwake]) until what covers the window is left. Not kept. */
     var standby by mutableStateOf(false)
         private set
@@ -113,18 +123,31 @@ internal class ShellState(private val prefs: SharedPreferences) {
     /** How wide the left menu is in a window [window] dp wide, as everything is now. */
     fun side(window: Float): Int = side(window, folded, menuW.roundToInt(), panel != null, autoHide)
 
-    fun whole(on: Boolean) { whole = on; if (on) drawer = false else standby = false }
+    fun whole(on: Boolean) { if (on) mini(false); whole = on; if (on) drawer = false else standby = false }
+
+    fun mini(on: Boolean) {
+        if (mini == on) return
+        if (on) { standby = false; drawer = false; mini = true; small(true) }
+        // (large again before anything in it is drawn: the open page is never laid out in the small one, and stays where it was)
+        else { small(false); mini = false }
+    }
     fun standBy(on: Boolean) { standby = on && whole }
     fun wholeShow(t: PanelTab) { wholeTab = if (wholeTab == t) null else t }
 
     /** The lyrics where the user looks: in the panel, or over the whole window. */
-    fun lyrics() { if (whole) wholeShow(PanelTab.LYRICS) else show(PanelTab.LYRICS) }
-    fun queue() { if (whole) wholeShow(PanelTab.QUEUE) else show(PanelTab.QUEUE) }
+    fun lyrics() = look(PanelTab.LYRICS)
+    fun queue() = look(PanelTab.QUEUE)
+    private fun look(t: PanelTab) = when {
+        // (out of the small window they are wanted, whether they were open in the large one or not)
+        mini -> { mini(false); if (whole) wholeTab = t else open(t) }
+        whole -> wholeShow(t)
+        else -> show(t)
+    }
 
     fun search() { leave(); searchAsked++ }
 
     /** Out of the way of a page that opens. */
-    fun leave() { whole(false); drawer = false }
+    fun leave() { mini(false); whole(false); drawer = false }
 
     companion object {
         private const val PANEL = "pc_panel"

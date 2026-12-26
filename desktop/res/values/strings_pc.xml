@@ -166,6 +166,8 @@
     <string name="pc_whole">Fill the window</string>
     <string name="pc_whole_twice">Double-click to fill the window</string>
     <string name="pc_whole_leave_twice">Double-click to go back</string>
+    <string name="pc_mini">Mini window</string>
+    <string name="pc_mini_leave">Back to the large window</string>
     <string name="pc_like">Like</string>
     <string name="pc_unlike">Remove like</string>
     <string name="pc_previous">Previous song</string>

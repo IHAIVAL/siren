@@ -59,6 +59,7 @@ abstract class PcDrawRig : PcWindowRig() {
         override fun places(all: FramePlaces) {}
         override fun dark(window: Long, dark: Boolean) {}
         override fun panes(window: Long) {}
+        override fun small(window: Long, small: Boolean) {}
     }).apply { take(7) }
 
     /** What the user would see of it: [w]×[h] dp at [scale]. */
@@ -68,7 +69,7 @@ abstract class PcDrawRig : PcWindowRig() {
             dp = scale; wDp = w; hDp = h
             scene = ImageComposeScene((w * scale).toInt(), (h * scale).toInt(), Density(scale), coroutineContext = Dispatchers.Main) {
                 if (content != null) content() else CompositionLocalProvider(LocalWindowFrame provides frame) {
-                    PcShell(app, menus = remember { MenuHost().also { menus = it } }) { WindowTop(frame, filled = false, covers = false, leave = {}) {} }
+                    PcShell(app, menus = remember { MenuHost().also { menus = it } }) { WindowTop(frame, filled = false, covers = false, leave = {}, mini = app.shell.mini) {} }
                 }
             }
         }

@@ -19,6 +19,7 @@ import com.oneuibook.siren.next.desktop.ffi.FramePlace
 import com.oneuibook.siren.next.desktop.ffi.FramePlaces
 import com.oneuibook.siren.next.desktop.ffi.frameDark
 import com.oneuibook.siren.next.desktop.ffi.framePlaces
+import com.oneuibook.siren.next.desktop.ffi.frameSmall
 import com.oneuibook.siren.next.desktop.ffi.takeFrame
 import com.oneuibook.siren.next.desktop.ffi.watchPointer
 import com.sun.jna.Native
@@ -39,6 +40,8 @@ class WindowFrame(private val os: Os = Windows) {
         fun take(window: Long, listener: FrameListener)
         fun places(all: FramePlaces)
         fun dark(window: Long, dark: Boolean)
+        /** The window lies over the others and never fills its screen ([small]). */
+        fun small(window: Long, small: Boolean)
         /** The panes Java put into the window let what lies there through. */
         fun panes(window: Long)
     }
@@ -55,7 +58,13 @@ class WindowFrame(private val os: Os = Windows) {
     var down by mutableStateOf(false)
         private set
 
+    /** Two presses on what moves the window, while it is the small one: Windows keeps those to itself too. */
+    var twice: () -> Unit = {}
+
     private val kept = LinkedHashMap<Any, FramePlace>()
+    /** What the large window keeps, while it is the small one and nothing of the large one is there to say that it went. */
+    private val aside = LinkedHashMap<Any, FramePlace>()
+    private var small = false
     private val buttons = HashMap<FrameButton, FramePlace>()
     private var height = 0
     private var covered = false
@@ -81,6 +90,7 @@ class WindowFrame(private val os: Os = Windows) {
             os.take(window, object : FrameListener {
                 // (on the thread that hears Windows, which waits for the answer)
                 override fun over(button: FrameButton?, down: Boolean) = SwingUtilities.invokeLater { over = button; this@WindowFrame.down = down }
+                override fun twice() = SwingUtilities.invokeLater { if (small) this@WindowFrame.twice() }
             })
             on = true
             said = "own"
@@ -92,6 +102,19 @@ class WindowFrame(private val os: Os = Windows) {
 
     fun dark(window: Window, dark: Boolean) { if (on) runCatching { os.dark(numberOf(window), dark) }.onFailure { said = "own, dark: ${it.message}" } }
 
+    /** [window] is the small one now, or the large one again: before it gets that one's size. */
+    fun small(window: Window, on: Boolean) = small(numberOf(window), on)
+
+    internal fun small(window: Long, on: Boolean) {
+        if (on == small) return
+        small = on
+        if (on) aside.putAll(kept)
+        kept.clear()
+        if (!on) { kept.putAll(aside); aside.clear() }
+        if (this.on) runCatching { os.small(window, on) }.onFailure { said = "own, small: ${it.message}" }
+        tell()
+    }
+
     /** How far down the window can be held to move it, in pixels. */
     fun height(px: Int) { if (px != height) { height = px; tell() } }
 
@@ -99,7 +122,7 @@ class WindowFrame(private val os: Os = Windows) {
     fun covered(on: Boolean) { if (on != covered) { covered = on; tell() } }
 
     /** [what] wants the pointer to itself at [at]; null: it is gone. */
-    fun kept(what: Any, at: Rect?) { if (put(kept, what, at)) tell() }
+    fun kept(what: Any, at: Rect?) { if (at == null) aside -= what; if (put(kept, what, at)) tell() }
 
     fun button(b: FrameButton, at: Rect?) { if (put(buttons, b, at)) tell() }
 
@@ -120,6 +143,7 @@ class WindowFrame(private val os: Os = Windows) {
         override fun take(window: Long, listener: FrameListener) = takeFrame(window, listener)
         override fun places(all: FramePlaces) = framePlaces(all)
         override fun dark(window: Long, dark: Boolean) = frameDark(window, dark)
+        override fun small(window: Long, small: Boolean) = frameSmall(window, small)
         override fun panes(window: Long) { watchPointer(window) }
     }
 }

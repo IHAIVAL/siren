@@ -166,6 +166,8 @@
     <string name="pc_whole">ウィンドウ全体で表示</string>
     <string name="pc_whole_twice">ダブルクリックでウィンドウ全体に</string>
     <string name="pc_whole_leave_twice">ダブルクリックで元に戻す</string>
+    <string name="pc_mini">ミニウィンドウ</string>
+    <string name="pc_mini_leave">大きいウィンドウに戻す</string>
     <string name="pc_like">お気に入り</string>
     <string name="pc_unlike">お気に入りを解除</string>
     <string name="pc_previous">前の曲</string>

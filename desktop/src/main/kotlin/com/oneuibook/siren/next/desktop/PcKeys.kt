@@ -65,10 +65,11 @@ class PcKeys(private val app: PcApp) {
             app.shell.leave()
             if (app.browse.stack().lastOrNull() !is Route.Settings) app.browse.open(Route.Settings("main"))
         },
-        Shortcut(WINDOW, R.string.a11y_back, Combo(Key.DirectionLeft, alt = true, shift = null), typing = true, over = true) { BackStack.back() },
-        Shortcut(WINDOW, R.string.pc_forward, Combo(Key.DirectionRight, alt = true, shift = null), typing = true, over = true) { app.trail.forward() },
-        Shortcut(WINDOW, R.string.pc_key_close, Combo(Key.Escape, shift = null), typing = true, over = true) { if (full() && !over()) fill() else BackStack.back() },
-        Shortcut(WINDOW, R.string.pc_key_full, Combo(Key.F11, shift = null), typing = true, over = true) { fill() },
+        Shortcut(WINDOW, R.string.a11y_back, Combo(Key.DirectionLeft, alt = true, shift = null), typing = true, over = true, large = true) { BackStack.back() },
+        Shortcut(WINDOW, R.string.pc_forward, Combo(Key.DirectionRight, alt = true, shift = null), typing = true, over = true, large = true) { app.trail.forward() },
+        Shortcut(WINDOW, R.string.pc_key_close, Combo(Key.Escape, shift = null), typing = true, over = true, large = true) { if (full() && !over()) fill() else BackStack.back() },
+        Shortcut(WINDOW, R.string.pc_key_full, Combo(Key.F11, shift = null), typing = true, over = true, large = true) { fill() },
+        Shortcut(WINDOW, R.string.pc_mini, Combo(Key.M, ctrl = true, shift = true), typing = true) { app.shell.mini(!app.shell.mini) },
         // (＋ is on the key of = with Shift, and the number pad has one of its own)
         Shortcut(WINDOW, R.string.pc_key_larger, Combo(Key.Equals, ctrl = true, shift = null), Combo(Key.NumPadAdd, ctrl = true, shown = false), again = true) { app.zoom.step(1) },
         Shortcut(WINDOW, R.string.pc_key_smaller, Combo(Key.Minus, ctrl = true, shift = null), Combo(Key.NumPadSubtract, ctrl = true, shown = false), again = true) { app.zoom.step(-1) },
@@ -102,7 +103,7 @@ class PcKeys(private val app: PcApp) {
     }
 
     /** 미리듣기 where it is what the user looks at, with a song. */
-    private fun feed(): PreviewFeed? = app.browse.preview?.takeIf { app.browse.previewing && !app.shell.whole && !over() && it.current != null }
+    private fun feed(): PreviewFeed? = app.browse.preview?.takeIf { app.browse.previewing && !app.shell.whole && !app.shell.mini && !over() && it.current != null }
 
     /** What nothing in the window took. */
     fun rest(e: KeyEvent): Boolean {
@@ -110,7 +111,7 @@ class PcKeys(private val app: PcApp) {
         val ctrl = e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed
         if (!over() && (!typing || (ctrl && e.key == Key.F)) && app.desk.key(e)) return true
         val s = all.firstOrNull { it.run != null && it.fits(e) } ?: return false
-        if (typing && !s.typing || !s.over && over()) return false
+        if (typing && !s.typing || !s.over && over() || s.large && app.shell.mini) return false
         return down(e, s.again) { s.run?.invoke() }
     }
 

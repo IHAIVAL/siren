@@ -42,6 +42,7 @@ import com.oneuibook.siren.next.desktop.design.GlyphButton
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.LocalBeat
 import com.oneuibook.siren.next.desktop.design.LocalGround
+import com.oneuibook.siren.next.desktop.design.MiniButton
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Slider
@@ -66,6 +67,7 @@ import com.oneuibook.siren.next.ui.seekWave
 
 internal const val TAG_BAR = "pc_bar"
 internal const val TAG_DEVICE = "pc_device"
+internal const val TAG_MINI_BUTTON = "pc_mini_button"
 internal const val TAG_VIDEO_CHIP = "pc_video_chip"
 
 /**
@@ -81,13 +83,13 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
     // (the figures go first when the window gets narrow)
     // (what larger letters take at an end: the figures and where it plays)
     val more = 240f * (lettersUp() - 1f)
-    val quality = window >= ShellState.ALL_THREE + 2f * more
+    val quality = window >= ShellState.ALL_THREE + 2f * (Sizes.CONTROL + more)
     // (the bar of the volume gives way to the song's)
-    val short = if (quality) window < 1280f else window < 960f
+    val short = if (quality) window < 1344f else window < 1024f
     // (in the narrowest windows the panel's own tabs are the way to the lyrics and the queue)
-    val tabs = window >= 880f
-    val edge = more + if (quality) (if (short) 436f else 464f) else if (!short) 344f else if (tabs) 320f else 256f
-    val mid = (w - edge * 2f).coerceIn(220f, 520f)
+    val tabs = window >= 912f
+    val edge = more + if (quality) (if (short) 468f else 496f) else if (!short) 376f else if (tabs) 352f else 288f
+    val mid = (w - edge * 2f).coerceIn(188f, 520f)
     val soft = look.text2
     val rail = look.text.copy(alpha = if (LocalGround.current?.covered == true) 0.24f else 0.14f)
     // (what a double click's first press shut or opened is as it was, under the whole window)
@@ -111,8 +113,9 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
         }
         Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (quality) QualityTag(p, s, soft, Modifier.padding(end = 6.dp))
-            Tail(p, s, look.text, soft, look.accent, rail, if (short) 56 else 84, tabs = tabs)
-            IconButton(BIcon.EXPAND, stringResource(R.string.pc_whole), Modifier.padding(start = 6.dp), ink = look.text, size = 16) { if (t != null) p.shell.whole(true) }
+            Tail(p, s, look.text, soft, look.accent, rail, if (window < 760f) 40 else if (short) 56 else 84, tabs = tabs)
+            MiniButton(stringResource(R.string.pc_mini), Modifier.padding(start = 6.dp).testTag(TAG_MINI_BUTTON)) { p.shell.mini(true) }
+            IconButton(BIcon.EXPAND, stringResource(R.string.pc_whole), ink = look.text, size = 16) { if (t != null) p.shell.whole(true) }
         }
     }
 }
@@ -133,15 +136,15 @@ internal fun VideoChip(p: Player, s: PlayerState, modifier: Modifier = Modifier)
     Small(stringResource(R.string.video_chip), on, modifier.testTag(TAG_VIDEO_CHIP)) { videos.press(t, on, !savingBattery()) }
 }
 
-/** ⇄ ⏮ ▶ ⏭ ↻; [ground] and [glyph]: the round button's, [play] dp wide. */
+/** ⇄ ⏮ ▶ ⏭ ↻; [ground] and [glyph]: the round button's, [play] dp wide. [all]: with the two at the ends. */
 @Composable
-internal fun RowScope.Controls(p: Player, s: PlayerState, ink: Color, soft: Color, on: Color, ground: Color, glyph: Color, play: Int, skip: Int, box: Int = Sizes.CONTROL) {
+internal fun RowScope.Controls(p: Player, s: PlayerState, ink: Color, soft: Color, on: Color, ground: Color, glyph: Color, play: Int, skip: Int, box: Int = Sizes.CONTROL, all: Boolean = true) {
     val playing = s.playback.playing
-    GlyphButton(Glyph.SHUFFLE, stringResource(R.string.shuffle), ink = if (s.shuffle) on else soft, size = 18, box = box, onClick = p::shuffle)
+    if (all) GlyphButton(Glyph.SHUFFLE, stringResource(R.string.shuffle), ink = if (s.shuffle) on else soft, size = 18, box = box, onClick = p::shuffle)
     GlyphButton(Glyph.PREV, stringResource(R.string.pc_previous), ink = ink, size = skip, box = box, song = p::songBefore, onClick = p::previous)
     GlyphButton(if (playing) Glyph.PAUSE else Glyph.PLAY, stringResource(if (playing) R.string.pc_pause else R.string.play), Modifier.testTag("pc_play"), ink = glyph, size = play / 2, box = play, ground = ground, onClick = p::toggle)
     GlyphButton(Glyph.NEXT, stringResource(R.string.pc_next), ink = ink, size = skip, box = box, song = p::nextSong, onClick = p::next)
-    GlyphButton(if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, stringResource(R.string.pc_repeat), ink = if (s.repeat != RepeatMode.OFF) on else soft, size = 18, box = box, onClick = p::repeat)
+    if (all) GlyphButton(if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, stringResource(R.string.pc_repeat), ink = if (s.repeat != RepeatMode.OFF) on else soft, size = 18, box = box, onClick = p::repeat)
 }
 
 /** The time, the bar it is moved by, the song's length or what is left. [wave]: how high the phone's wave rises on it while it plays, dp. */

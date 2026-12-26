@@ -167,6 +167,18 @@ internal fun PanelButton(on: Boolean, name: String, modifier: Modifier = Modifie
     }
 }
 
+/** The way to the small window: a window with a small one in its corner. */
+@Composable
+internal fun MiniButton(name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val ink = LocalLook.current.text
+    Canvas(modifier.size(Sizes.CONTROL.dp).hit(onClick, name).named(name)) {
+        val u = 17.dp.toPx() / 24f
+        val o = Offset((size.width - 24f * u) / 2f, (size.height - 24f * u) / 2f)
+        drawRoundRect(ink, o + Offset(2.9f * u, 4.4f * u), Size(18.2f * u, 15.2f * u), CornerRadius(3.4f * u), style = Stroke(1.9f * u))
+        drawRoundRect(ink, o + Offset(11.6f * u, 11.4f * u), Size(7f * u, 5.8f * u), CornerRadius(1.5f * u))
+    }
+}
+
 /** [on] at a double click here, wherever a drag has not begun. */
 internal fun Modifier.twice(on: () -> Unit): Modifier = composed {
     val t = remember { Twice() }

@@ -14,6 +14,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -48,6 +49,8 @@ class WindowFrameTest : PcWindowRig() {
         override fun places(all: FramePlaces) { told += all }
         override fun dark(window: Long, dark: Boolean) {}
         override fun panes(window: Long) {}
+        override fun small(window: Long, small: Boolean) { sizes += small }
+        val sizes = ArrayList<Boolean>()
     }
 
     private val os = Asked()
@@ -133,6 +136,27 @@ class WindowFrameTest : PcWindowRig() {
         EventQueue.invokeAndWait { there = false }
         draw(scene)
         assertEquals(emptyList<FramePlace>(), os.told.last().kept)
+    }
+
+    @Test fun `the small window keeps its own places, and the large one has its own again after`() {
+        frame.take(7)
+        val a = Any(); val b = Any(); val c = Any()
+        var twice = 0
+        frame.twice = { twice++ }
+        frame.kept(a, Rect(0f, 0f, 10f, 10f)); frame.kept(b, Rect(20f, 0f, 30f, 10f))
+        os.listener!!.twice(); EventQueue.invokeAndWait {}
+        assertEquals("the large one is windows' to fill the screen with", 0, twice)
+        frame.small(7, true)
+        assertEquals(emptyList<FramePlace>(), os.told.last().kept)
+        frame.kept(c, Rect(5f, 5f, 6f, 6f))
+        assertEquals(listOf(FramePlace(5, 5, 6, 6)), os.told.last().kept)
+        os.listener!!.twice(); EventQueue.invokeAndWait {}
+        assertEquals(1, twice)
+        // (one that goes meanwhile does not come back)
+        frame.kept(b, null)
+        frame.small(7, false)
+        assertEquals(listOf(FramePlace(0, 0, 10, 10)), os.told.last().kept)
+        assertEquals(listOf(true, false), os.sizes)
     }
 
     private var covers by mutableStateOf(false)

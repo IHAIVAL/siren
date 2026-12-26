@@ -255,7 +255,7 @@ class PcShellTest : PcWindowRig() {
     @Test fun `large letters do not run into each other on the play bar`() {
         songs(); sing(); play()
         try {
-            for (k in listOf(Fonts.SCALE_MAX, Fonts.SCALE_MIN)) for (w in listOf(1920, 1300, 1280, 1186, 1172, 1171, 1100, 960, 880, 860, 720)) {
+            for (k in listOf(Fonts.SCALE_MAX, Fonts.SCALE_MIN)) for (w in listOf(1920, 1344, 1343, 1300, 1280, 1236, 1235, 1186, 1172, 1171, 1164, 1163, 1100, 1024, 1023, 960, 912, 911, 880, 860, 759, 720)) {
                 EventQueue.invokeAndWait { Fonts.setScale(app.prefs, k); scene.close(); scene = window(w, 700) }
                 shot("letters_${k}_$w", 1f)
                 val all = parts(TAG_BAR)

@@ -52,7 +52,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.CoverEditor
@@ -118,7 +121,7 @@ internal const val TAG_MENU_EDGE = "pc_menu_edge"
  * The window's whole inside (docs/PC_FOUNDATION_PLAN.md 4.6), one frame at every size: the upper row, the menu at the left, the page,
  * the panel of what plays at the right, the play bar along the foot; or what plays over all of the window. The menu, the page, the panel and
  * the bar are panes on the playing cover ([com.oneuibook.siren.next.desktop.design.CoverGround]). [top]: what lies over all of it
- * at the window's upper edge; [full]: the window covers the screen.
+ * at the window's upper edge; [full]: the window covers the screen. Made small ([ShellState.mini]) the window shows [MiniWindow] alone.
  */
 @Composable
 fun PcShell(app: PcApp, full: Boolean = false, menus: MenuHost = remember { MenuHost() }, top: @Composable BoxScope.() -> Unit = {}) =
@@ -142,7 +145,10 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
 
     // (Siren 링크: the device driven from here went away; the player that covers the window showed that one)
     val left by app.link.remote.left.collectAsState()
-    LaunchedEffect(left) { if (left) { app.link.remote.leftSeen(); shell.leave() } }
+    LaunchedEffect(left) { if (left) { app.link.remote.leftSeen(); shell.whole(false); shell.drawer = false } }
+    // (what asks, picks or shows something has no room in the small window)
+    val asks = menus.open
+    LaunchedEffect(asks) { if (asks) shell.mini(false) }
 
     val theme by m.app.theme.collectAsState()
     val accent by m.app.accentKey.collectAsState()
@@ -162,10 +168,15 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     CompositionLocalProvider(LocalBeat provides rememberBeat(app, s.playback.playing), LocalLook provides look, LocalBrowseActions provides actions) {
         val per = LocalDensity.current.density
         val hover = remember { PeekPointer() }
-        BoxWithConstraints(Modifier.fillMaxSize().background(look.bg).menuTouches(menus).dropped(app).wheels(app, app.wheels).then(if (shell.autoHide) Modifier.follows(hover) else Modifier)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(look.bg).menuTouches(menus).dropped(app).wheels(app, app.wheels).then(if (shell.autoHide && !shell.mini) Modifier.follows(hover) else Modifier)) {
+            val mini = shell.mini
+            val inside = IntSize(constraints.maxWidth, constraints.maxHeight)
+            // (while the window is the small one the large one stays laid out as it was: what is open in it is the same when it is back)
+            val large = remember { arrayOf(inside) }
+            if (!mini) large[0] = inside
             // (by [per], which this is drawn again for: with everything larger the window has as many pixels, and Compose would take it for the same)
-            val w = constraints.maxWidth / per
-            val h = constraints.maxHeight / per
+            val w = large[0].width / per
+            val h = large[0].height / per
             val win = WindowSpec(w, h, displayLong = maxOf(w, h), displayShort = minOf(w, h), density = 1f, statusBar = false)
             val time = rememberPlayTime(app)
             val ready by app.art.ready.collectAsState()
@@ -177,18 +188,18 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
             GroundFollows(ground, art?.cover.takeIf { cover }, cover && s.track?.artUrl != null)
             val onPage = if (ground.covered) look.overCover(0.3f) else look
             val onPane = if (ground.covered) look.overCover(0.4f) else look
-            val film = rememberFilm(app, s, shell.whole || shell.panel == PanelTab.NOW)
-            CompositionLocalProvider(LocalWin provides Win(w, h), LocalPreviewHost provides PreviewHost(win, false), LocalPagesCovered provides { shell.whole }) {
+            val film = rememberFilm(app, s, !mini && (shell.whole || shell.panel == PanelTab.NOW))
+            CompositionLocalProvider(LocalWin provides Win(w, h), LocalPreviewHost provides PreviewHost(win, false), LocalPagesCovered provides { shell.whole || shell.mini }) {
                 // (under what plays over the whole window nothing is drawn, once it is there, and no key gets to it)
                 val whole = remember { MutableTransitionState(shell.whole) }
                 whole.targetState = shell.whole
-                val covered = whole.currentState && whole.isIdle
+                val covered = mini || whole.currentState && whole.isIdle
                 val focus = LocalFocusManager.current
-                LaunchedEffect(shell.whole) { if (shell.whole) focus.clearFocus() }
-                CompositionLocalProvider(LocalWindowFrame provides if (shell.whole) null else LocalWindowFrame.current) {
+                LaunchedEffect(shell.whole, mini) { if (shell.whole || mini) focus.clearFocus() }
+                CompositionLocalProvider(LocalWindowFrame provides if (shell.whole && !mini) null else LocalWindowFrame.current) {
                     CompositionLocalProvider(LocalGround provides ground, LocalLook provides onPage) {
-                    GroundBack(ground, IntSize(constraints.maxWidth, constraints.maxHeight), Modifier.gone(covered))
-                    Column(Modifier.fillMaxSize().gone(covered)) {
+                    GroundBack(ground, inside, Modifier.gone(covered && !mini, inside), bare = mini)
+                    Column(Modifier.fillMaxSize().gone(covered, large[0])) {
                         val side = shell.side(w)
                         CompositionLocalProvider(LocalLook provides onPane) { TopRow(p, maxOf(side, Sizes.SIDE_FOLDED), w, full) { if (wide && !shell.autoHide) shell.fold(!shell.folded) else shell.drawer = !shell.drawer } }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -215,14 +226,21 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                             CompositionLocalProvider(LocalLook provides onPane) { PlayBar(p, s, time, w) }
                         }
                     }
-                    CompositionLocalProvider(LocalLook provides onPane) { if (!shell.autoHide) Drawer(app, shell) }
+                    CompositionLocalProvider(LocalLook provides onPane) {
+                        if (!shell.autoHide && !mini) Drawer(app, shell)
+                        if (mini) MiniWindow(p, s, time, inside.width / per, inside.height / per)
+                    }
                     }
                 }
                 BackHandler(shell.panel != null && w < ShellState.BESIDE) { shell.open(null) }
                 BackHandler(shell.drawer) { shell.drawer = false }
                 BackHandler(shell.whole) { shell.whole(false) }
-                AnimatedVisibility(whole, enter = fadeIn(tween(Times.PANEL)), exit = fadeOut(tween(Times.PAGE))) { WholePlayer(p, s, time, art, film, full) }
-                SongNote(app)
+                // (nothing is closed or gone back from that is not seen)
+                BackHandler(mini) {}
+                if (!mini) AnimatedVisibility(whole, enter = fadeIn(tween(Times.PANEL)), exit = fadeOut(tween(Times.PAGE))) { WholePlayer(p, s, time, art, film, full) }
+                // (in the small window what is said stands in its middle, not over its foot)
+                val low = inside.height / per
+                SongNote(app, if (mini) ((low - 68f) / 2f).coerceAtLeast(0f) else 96f)
                 ItemSheets(m, actions, notices = false)
                 // (the server window stands in its place, and the tour is there again after)
                 if (shell.server == null) shell.tour?.let { AppTourDialog(app, it) }
@@ -237,9 +255,9 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 app.sharing?.let { j -> ShareWindow(app, j) { if (app.sharing === j) app.sharing = null } }
                 app.coverEdit?.let { j -> CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
                 // (over the windows above too: what the share window says, it says while it is up)
-                Notice(m.menu)
+                Notice(m.menu, if (mini) ((low - 42f) / 2f).coerceAtLeast(0f) else 96f)
                 Menus(menus)
-                CompositionLocalProvider(LocalLook provides if (shell.whole) Look(true, look.accent) else look) { top() }
+                CompositionLocalProvider(LocalLook provides if (shell.whole && !mini) Look(true, look.accent) else look) { top() }
                 app.desk.Load()
                 app.desk.Tips()
             }
@@ -247,8 +265,11 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     }
 }
 
-/** Kept as it is, but neither seen, read out nor reached by the keyboard. */
-private fun Modifier.gone(on: Boolean) = then(if (on) Modifier.clearAndSetSemantics {} else Modifier).layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { if (!on) p.place(0, 0) } }
+/** Kept as it is, [size] px large, but neither seen, read out nor reached by the keyboard. */
+private fun Modifier.gone(on: Boolean, size: IntSize) = then(if (on) Modifier.clearAndSetSemantics {} else Modifier).layout { m, c ->
+    val p = m.measure(if (on) Constraints.fixed(size.width, size.height) else c)
+    layout(c.constrainWidth(p.width), c.constrainHeight(p.height)) { if (!on) p.place(0, 0) }
+}
 
 /**
  * The panel of what plays: beside the page, whose room is there at once, or over its right end. The gap before it is drawn wider and
@@ -327,6 +348,6 @@ private fun Follow(app: PcApp, shell: ShellState) {
     LaunchedEffect(id, m.opening) { m.opened(id?.value) }
     LaunchedEffect(shell.standby) { if (shell.standby) app.keepAwake() }
     // (what the account plays elsewhere is asked when the song is looked at, as on the phone)
-    val looks by rememberUpdatedState(shell.whole || shell.panel == PanelTab.NOW)
+    val looks by rememberUpdatedState(shell.whole || shell.mini || shell.panel == PanelTab.NOW)
     LaunchedEffect(app) { snapshotFlow { looks }.collect { if (it && app.auth.loggedIn) app.connect.onPlayerShown() } }
 }

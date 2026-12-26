@@ -40,6 +40,7 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.noteGround
+import com.oneuibook.siren.next.desktop.frame.kept
 import com.oneuibook.siren.next.ytm.YtmStream
 import kotlinx.coroutines.delay
 
@@ -109,9 +110,9 @@ class SongComing(private val now: () -> Long, private val why: (video: String) -
     }
 }
 
-/** Over the player and the pages: the playing song is still being fetched, or did not come, why, and once more. */
+/** Over the player and the pages, [foot] dp over the window's edge: the playing song is still being fetched, or did not come, why, and once more. */
 @Composable
-fun SongNote(app: PcApp) {
+fun SongNote(app: PcApp, foot: Float = 96f) {
     val s by app.store.state.collectAsState()
     val video = s.track?.id?.value?.takeIf { it.startsWith("ytm:") }?.removePrefix("ytm:")?.takeIf { !s.output.remote } ?: return
     val at = app.google.coming.of(video) ?: return
@@ -121,8 +122,8 @@ fun SongNote(app: PcApp) {
     // (a song that stands ready to be played on, as after a start, is fetched in peace)
     if (since != null && (gone < SongComing.QUIET_MS || !s.playback.playing)) return
     val look = LocalLook.current
-    Box(Modifier.fillMaxSize().padding(bottom = 96.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
-        Row(Modifier.testTag("song note").widthIn(max = 400.dp).noteGround(look.dark)
+    Box(Modifier.fillMaxSize().padding(bottom = foot.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
+        Row(Modifier.testTag("song note").kept().widthIn(max = 400.dp).noteGround(look.dark)
             .padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (at is SongComing.At.Lost) {
                 Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {

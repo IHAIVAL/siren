@@ -97,7 +97,7 @@ internal fun Peeks(app: PcApp, p: PeekPointer, menus: MenuHost, h: Float) {
             val at = p.at
             Peek.Signs(edge = at != null && !p.down && !menus.open && at.there() && at.x <= Peek.EDGE, over = at != null && at.over(),
                 held = menus.open || p.keys && (app.desk.typing || mode.inputMode == InputMode.Keyboard),
-                pressed = !menus.open && p.pressed?.let { !it.over() } == true, off = shell.whole || shell.drawer)
+                pressed = !menus.open && p.pressed?.let { !it.over() } == true, off = shell.whole || shell.mini || shell.drawer)
         }.collectLatest { s ->
             while (true) {
                 val now = System.nanoTime() / 1_000_000
