@@ -1,0 +1,24 @@
+vendor_id	: AuthenticAMD
+model name	: AMD EPYC 7763 64-Core Processor
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm rep_good nopl xtopology cpuid extd_apicid tsc_known_freq pni pclmulqdq ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy svm cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw topoext vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves arat npt nrip_save tsc_scale vmcb_clean flushbyasid pausefilter pfthreshold umip vaes vpclmulqdq rdpid
+dl_hwcap=0x2
+dl_hwcap2=0x2
+dl_hwcap3=0x0
+dl_hwcap4=0x0
+dl_hwcaps_subdirs="x86-64-v4:x86-64-v3:x86-64-v2"
+dl_hwcaps_subdirs_active=0x6
+dl_platform="x86_64"
+x86.cpu_features.basic.kind=0x2
+x86.cpu_features.basic.max_cpuid=0xd
+x86.cpu_features.basic.family=0x19
+x86.cpu_features.basic.model=0x1
+x86.cpu_features.basic.stepping=0x1
+x86.cpu_features.features[0x0].cpuid[0x0]=0xa00f11
+x86.cpu_features.features[0x0].cpuid[0x1]=0x20800
+x86.cpu_features.features[0x0].cpuid[0x2]=0xfffa3203
+x86.cpu_features.features[0x0].cpuid[0x3]=0x178bfbff
+x86.cpu_features.features[0x0].active[0x0]=0x0
+x86.cpu_features.features[0x0].active[0x1]=0x0
+x86.cpu_features.features[0x0].active[0x2]=0x7ed83203
+x86.cpu_features.features[0x0].active[0x3]=0x17888110
+x86.cpu_features.isa_1=0x7

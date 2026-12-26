@@ -1,22 +1,23 @@
-12-26 09:52:55.429  2100  2100 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-26 09:52:55.439  2100  2100 I AndroidRuntime: Using default boot image
-12-26 09:52:55.439  2100  2100 I AndroidRuntime: Leaving lock profiling enabled
-12-26 09:52:55.622  2100  2100 D AndroidRuntime: Calling main entry com.android.commands.am.Am
-12-26 09:53:00.104  2472  2472 W libsoloistrun.s: type=1400 audit(0.0:24): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/check" dev="dm-6" ino=352455 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
-12-26 09:53:01.784  2594  2594 W libsoloistrun.s: type=1400 audit(0.0:25): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/soloist" dev="dm-6" ino=352494 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
-12-26 09:53:01.904  2596  2596 W libsoloistrun.s: type=1400 audit(0.0:26): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/soloist" dev="dm-6" ino=352494 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
-12-26 09:53:03.668  2606  2606 W libsoloistrun.s: type=1400 audit(0.0:27): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/soloist" dev="dm-6" ino=352494 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
-12-26 09:53:14.084  2628  2628 W libsoloistrun.s: type=1400 audit(0.0:28): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/soloist" dev="dm-6" ino=352494 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
-12-26 09:53:44.142  2100  2100 I AndroidRuntime: VM exiting with result code 0.
-12-26 09:53:44.465  2652  2652 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-26 09:53:44.471  2652  2652 I AndroidRuntime: Using default boot image
-12-26 09:53:44.473  2652  2652 I AndroidRuntime: Leaving lock profiling enabled
-12-26 09:53:45.055  2652  2652 D AndroidRuntime: Calling main entry com.android.commands.am.Am
-12-26 09:53:56.744  2702  2702 W libsoloistrun.s: type=1400 audit(0.0:29): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/soloist" dev="dm-6" ino=352494 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
-12-26 09:54:27.313  2652  2652 I AndroidRuntime: VM exiting with result code 0.
-12-26 09:54:31.645  2716  2716 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-26 09:54:31.648  2716  2716 I AndroidRuntime: Using default boot image
-12-26 09:54:31.648  2716  2716 I AndroidRuntime: Leaving lock profiling enabled
-12-26 09:54:31.718  2716  2716 D AndroidRuntime: Calling main entry com.android.commands.am.Am
-12-26 09:54:43.364  2761  2761 W libsoloistrun.s: type=1400 audit(0.0:30): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/soloist" dev="dm-6" ino=352494 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
-12-26 09:55:23.447  2716  2716 I AndroidRuntime: VM exiting with result code 0.
+12-26 10:02:47.530  2061  2061 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 10:02:47.536  2061  2061 I AndroidRuntime: Using default boot image
+12-26 10:02:47.536  2061  2061 I AndroidRuntime: Leaving lock profiling enabled
+12-26 10:02:47.676  2061  2061 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-26 10:02:55.268  2417  2417 W libsoloistrun.s: type=1400 audit(0.0:24): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/check" dev="dm-6" ino=352468 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
+12-26 10:02:55.316  2429  2429 W exe     : type=1400 audit(0.0:25): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/check" dev="dm-6" ino=352468 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
+12-26 10:02:59.972  2683  2683 W libsoloistrun.s: type=1400 audit(0.0:26): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/soloist" dev="dm-6" ino=352508 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file
+12-26 10:03:00.104  2689  2689 W libsoloistrun.s: type=1400 audit(0.0:27): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/soloist" dev="dm-6" ino=352508 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
+12-26 10:03:11.944  2703  2703 W libsoloistrun.s: type=1400 audit(0.0:28): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/soloist" dev="dm-6" ino=352508 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
+12-26 10:03:22.404  2710  2710 W libsoloistrun.s: type=1400 audit(0.0:29): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/soloist" dev="dm-6" ino=352508 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
+12-26 10:03:52.451  2061  2061 I AndroidRuntime: VM exiting with result code 0.
+12-26 10:03:52.877  2726  2726 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 10:03:52.885  2726  2726 I AndroidRuntime: Using default boot image
+12-26 10:03:52.885  2726  2726 I AndroidRuntime: Leaving lock profiling enabled
+12-26 10:03:53.216  2726  2726 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-26 10:03:55.748  2770  2770 W libsoloistrun.s: type=1400 audit(0.0:30): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/soloist" dev="dm-6" ino=352508 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
+12-26 10:04:26.260  2726  2726 I AndroidRuntime: VM exiting with result code 0.
+12-26 10:04:30.667  2786  2786 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 10:04:30.671  2786  2786 I AndroidRuntime: Using default boot image
+12-26 10:04:30.671  2786  2786 I AndroidRuntime: Leaving lock profiling enabled
+12-26 10:04:30.759  2786  2786 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-26 10:04:33.360  2829  2829 W libsoloistrun.s: type=1400 audit(0.0:31): avc:  granted  { execute } for  path="/data/data/io.github.ihaival.siren.soloistprobe/files/soloist/soloist" dev="dm-6" ino=352508 scontext=u:r:untrusted_app:s0:c156,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c156,c256,c512,c768 tclass=file app=io.github.ihaival.siren.soloistprobe
+12-26 10:05:13.287  2786  2786 I AndroidRuntime: VM exiting with result code 0.

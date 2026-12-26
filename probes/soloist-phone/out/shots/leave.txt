@@ -1,5 +1,4 @@
-FAIL  켜기 can be pressed  after 10 s; busy null , device null
 FAIL  step 4: on  after 30 s; busy null 켜는 중, device null
-walk leave failed: 2
+walk leave failed: 1
 INSTRUMENTATION_RESULT: shortMsg=Process crashed.
 INSTRUMENTATION_CODE: 0
