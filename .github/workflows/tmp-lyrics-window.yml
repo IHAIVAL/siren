@@ -9,7 +9,7 @@ permissions:
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -26,48 +26,46 @@ jobs:
           key: pc2-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
           restore-keys: |
             pc2-
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
       - name: Build
-        working-directory: desktop/native
-        run: cargo test --release --locked --lib --no-run
+        run: ./gradlew --no-daemon -p desktop handOver
       - name: Try
         shell: pwsh
         run: |
           mkdir out -Force | Out-Null
           $o = "$PWD\out"
-          $cert = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1) -KeyExportPolicy Exportable
-          $word = [guid]::NewGuid().ToString()
-          Export-PfxCertificate -Cert $cert -FilePath "$env:RUNNER_TEMP\p.pfx" -Password (ConvertTo-SecureString $word -AsPlainText -Force) | Out-Null
-          Export-Certificate -Cert $cert -FilePath "$env:RUNNER_TEMP\p.cer" | Out-Null
-          Import-Certificate -FilePath "$env:RUNNER_TEMP\p.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-          & "C:\Program Files\Git\usr\bin\openssl.exe" pkcs12 -in "$env:RUNNER_TEMP\p.pfx" -passin "pass:$word" -nodes -nocerts -out "$env:RUNNER_TEMP\k.pem"
-          & "C:\Program Files\Git\usr\bin\openssl.exe" pkcs12 -in "$env:RUNNER_TEMP\p.pfx" -passin "pass:$word" -nodes -nokeys -out "$env:RUNNER_TEMP\c.pem"
-          New-Item -ItemType Directory -Force scan | Out-Null; Set-Content scan/x.txt x
-          & desktop/scan.ps1 -Path scan -Report "$o\defender.txt"
-          Start-Process python -ArgumentList ".github/probe/serve.py", "$env:RUNNER_TEMP\c.pem", "$env:RUNNER_TEMP\k.pem" -RedirectStandardOutput "$o\asked.txt" -RedirectStandardError "$o\server_err.txt" -NoNewWindow
-          Start-Process "$env:JAVA_HOME_21_X64\bin\java.exe" -ArgumentList ".github/probe/Serve.java", "$env:RUNNER_TEMP\p.pfx", $word, ".github/probe/song.html" -RedirectStandardOutput "$o\java_asked.txt" -RedirectStandardError "$o\java_err.txt" -NoNewWindow
-          Start-Sleep 6
-          $base = "--disable-features=msWebOOUI,msPdfOOUI,HardwareMediaKeyHandling"
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          foreach ($t in @(
-            @{ n = 'java1'; u = 'https://localhost:8444/song'; }, @{ n = 'java2'; u = 'https://localhost:8444/song'; },
-            @{ n = 'nosmart'; u = 'https://localhost:8444/song'; e = "--disable-features=msWebOOUI,msPdfOOUI,HardwareMediaKeyHandling,msSmartScreenProtection" })) {
-            $env:PROBE_URL = $t.u
-            $env:PROBE_DIR = "$env:RUNNER_TEMP\web-" + $t.n
-            if ($t.e) { $env:PROBE_ENGINE = $t.e } else { Remove-Item Env:PROBE_ENGINE -ErrorAction SilentlyContinue }
-            if ($t.f) { $env:PROBE_FILES = '1' } else { Remove-Item Env:PROBE_FILES -ErrorAction SilentlyContinue }
-            $p = Start-Process cargo -WorkingDirectory desktop/native -ArgumentList 'test', '--release', '--locked', '--lib', '--', '--ignored', '--nocapture', 'browser_probe' -RedirectStandardOutput "$o\$($t.n).txt" -RedirectStandardError "$o\$($t.n)_err.txt" -NoNewWindow -PassThru
-            Start-Sleep 14
-            $b = New-Object System.Drawing.Bitmap 1024, 768
-            [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
-            $b.Save("$o\$($t.n).png")
-            $p.WaitForExit(60000) | Out-Null
+          $cert = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1)
+          $env:SIREN_CHECK_WORD = [guid]::NewGuid().ToString()
+          $env:SIREN_CHECK_PFX = "$env:RUNNER_TEMP\siren-check.pfx"
+          Export-PfxCertificate -Cert $cert -FilePath $env:SIREN_CHECK_PFX -Password (ConvertTo-SecureString $env:SIREN_CHECK_WORD -AsPlainText -Force) | Out-Null
+          Export-Certificate -Cert $cert -FilePath "$env:RUNNER_TEMP\siren-check.cer" | Out-Null
+          Import-Certificate -FilePath "$env:RUNNER_TEMP\siren-check.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          $cdb = "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe"
+          "cdb: $(Test-Path $cdb)" | Set-Content "$o\tools.txt"
+          foreach ($n in 'only', 'only_nofocus', 'sign') {
+            mkdir "$o\$n" -Force | Out-Null
+            $env:PROBE_ONLY = $n; $env:PROBE_LOG = "$o\$n\trace.txt"
+            if ($n -like '*nofocus') { $env:PROBE_NOFOCUS = '1' } else { Remove-Item Env:PROBE_NOFOCUS -ErrorAction SilentlyContinue }
+            Start-Process -WorkingDirectory C:\ "$PWD\desktop\build\hand-over\Siren\Siren.cmd" -ArgumentList '--check', "$o\$n"
+            $wait = if ($n -eq 'sign') { 75 } else { 45 }
+            foreach ($i in 1..$wait) { Start-Sleep 1; if ($i -gt 5 -and !(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
+            $p = Get-Process javaw -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($p) {
+              $p.Threads | Sort-Object { $_.TotalProcessorTime } -Descending | Select-Object -First 8 Id, ThreadState, WaitReason, TotalProcessorTime | Out-File -Encoding utf8 "$o\$n\threads.txt"
+              & "$env:JAVA_HOME\bin\jstack.exe" -l $p.Id | Out-File -Encoding utf8 "$o\$n\jstack.txt"
+              if (Test-Path $cdb) { & $cdb -pv -p $p.Id -c "~*k 40; qd" | Out-File -Encoding utf8 "$o\$n\native.txt" }
+            }
+            foreach ($i in 1..60) { if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break }; Start-Sleep 1 }
+            Get-Process javaw -ErrorAction SilentlyContinue | Stop-Process -Force
           }
-          Copy-Item .github/probe/serve.py $o
       - name: Keep
         if: always()
         run: |
           SHA=$(git rev-parse --short HEAD)
-          rm -f out/serve.py
+          rm -rf out/*/songs
           timeout 180 git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/kept"
           cd "$RUNNER_TEMP/kept"
           git config user.name "github-actions[bot]"
@@ -77,7 +75,7 @@ jobs:
             timeout 60 git fetch -q --depth=1 --filter=blob:none origin u1-shots
             git checkout -q -f -B u1-shots FETCH_HEAD
             mkdir -p "pc/probe-$SHA"
-            cp "$GITHUB_WORKSPACE"/out/* "pc/probe-$SHA/" || true
+            cp -r "$GITHUB_WORKSPACE"/out/* "pc/probe-$SHA/" || true
             git add -f --sparse pc
             git commit -q -m "Lyrics browser probe $SHA"
             timeout 60 git push -q origin u1-shots && break

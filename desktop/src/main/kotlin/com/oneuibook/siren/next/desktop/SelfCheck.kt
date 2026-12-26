@@ -89,6 +89,14 @@ class SelfCheck(private val app: PcApp, private val out: File) {
 
     suspend fun run(window: ComposeWindow): Unit = withContext(Dispatchers.IO) {
         out.mkdirs()
+        System.getenv("PROBE_ONLY")?.let { only ->   // temporary
+            delay(8000)
+            if ("sign" in only) webSignIn()
+            LyricsWebCheck(app, out, wrong, ::inFront, ::screen).run()
+            File(out, "report.txt").writeText(app.report() + "\n\n" + wrong.joinToString("\n") + "\n")
+            app.close()
+            exitProcess(0)
+        }
         val songs = File(out, "songs/Siren/시험").apply { mkdirs() }
         val first = File(songs, "01 - 시험 소리.wav")
         writeTestWav(first.path)

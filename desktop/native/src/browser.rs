@@ -222,6 +222,18 @@ mod os {
     use wry::http::Request;
     use wry::{Rect, WebContext, WebView, WebViewBuilderExtWindows, WebViewExtWindows};
 
+    /// Temporary.
+    fn trace(what: &str) {
+        use std::io::Write;
+        let Ok(to) = std::env::var("PROBE_LOG") else { return };
+        let at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() % 1_000_000);
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(to) {
+            let _ = writeln!(f, "{at} {:?} {what}", std::thread::current().id());
+        }
+    }
+
     enum Ask {
         Show(String),
         Read(String),
@@ -313,6 +325,7 @@ mod os {
         listener: &Arc<dyn BrowserListener>,
         made: impl FnOnce(EventLoopProxy<Ask>) -> bool,
     ) {
+        trace("run");
         let mut windows = EventLoopBuilder::<Ask>::with_user_event().with_any_thread(true).build();
         let ask = windows.create_proxy();
         if !made(ask.clone()) {
@@ -324,8 +337,16 @@ mod os {
             Err(e) => return listener.failed(e),
         };
         let mut why = None;
+        trace("made");
         windows.run_return(|event, _, flow| {
             *flow = ControlFlow::Wait;
+            trace(&match &event {
+                Event::UserEvent(Ask::Show(_)) => "> show".to_owned(),
+                Event::UserEvent(Ask::Read(_)) => "> read".to_owned(),
+                Event::UserEvent(_) => "> ask".to_owned(),
+                Event::WindowEvent { event, .. } => format!("> {event:?}"),
+                _ => "> other".to_owned(),
+            });
             match event {
                 Event::UserEvent(Ask::Show(script)) => {
                     let _ = views.bar.evaluate_script(&script);
@@ -364,11 +385,15 @@ mod os {
                     event: WindowEvent::Focused(true),
                     ..
                 } => {
-                    let _ = views.page.focus();
+                    if std::env::var("PROBE_NOFOCUS").is_err() {
+                        let _ = views.page.focus();
+                    }
                 }
                 _ => {}
             }
+            trace("<");
         });
+        trace("over");
         drop(views);
         listener.closed(why);
     }
@@ -382,15 +407,21 @@ mod os {
         listener: &Arc<dyn BrowserListener>,
     ) -> Result<Views, String> {
         let window = window(windows, &look)?;
+        trace("window");
         let (bar_at, page_at) = places(&window);
         let bar = bar(&window, context, look, bar_at, listener.clone()).map_err(|e| e.to_string())?;
+        trace("bar");
         let page = page(&window, context, page_at, ask, listener.clone()).map_err(|e| e.to_string())?;
+        trace("page");
         sealed(&page)
             .and_then(|()| follow(&page, ask, listener))
             .map_err(|e| e.to_string())?;
         // (only now: what `sealed` sets holds from the next page on)
+        trace("sealed");
         page.load_url(address).map_err(|e| e.to_string())?;
+        trace("load");
         let _ = page.focus();
+        trace("focus");
         Ok(Views { bar, page, window })
     }
 
@@ -459,7 +490,9 @@ mod os {
             .with_ipc_handler(move |r: Request<String>| {
                 let own = is_bar(&r.uri().to_string());
                 if let Some(m) = message(&look.nonce, r.body()).filter(|_| own) {
+                    trace("said >");
                     listener.said(m.to_owned());
+                    trace("said <");
                 }
             })
             .build_as_child(window)
@@ -493,6 +526,7 @@ mod os {
 
     /// Whether the page itself may go to `to`. An app link's https address, and one a `new` window was for, are opened in its place.
     fn open(to: &str, new: bool, ask: &EventLoopProxy<Ask>, listener: &dyn BrowserListener) -> bool {
+        trace(&format!("to {to}"));
         match rules::in_app_target(to) {
             Some(t) if t == to && !new => return true,
             Some(t) => {
@@ -557,7 +591,9 @@ mod os {
         let mut back = BOOL::default();
         // SAFETY: `page` is the one the engine called about, on its own thread, and `back` outlives the call.
         let known = unsafe { page.CanGoBack(&mut back) }.is_ok();
+        trace("at >");
         listener.at(source(page), known && back.as_bool());
+        trace("at <");
     }
 
     /// The address of the page that is shown.
