@@ -18,7 +18,7 @@
     <string name="link_none_found">まだありません。同じWi-Fiで他のデバイスのSirenを開いてください。</string>
     <string name="link_idle">再生していません</string>
     <string name="link_searching">このWi-Fiで検索中</string>
-    <string name="link_note">プレーヤーの出力デバイス一覧でデバイスを選ぶと、今の再生(Spotify、YouTube Music、共有プレイリスト、デバイスの曲)がそのデバイスに移り、このデバイスはリモコンになります。同じ一覧でこのデバイスを選ぶと戻ります。内容は自分のデバイス同士で共有した鍵で暗号化され、サーバーを通さず同じWi-Fi内だけでやり取りされます。完全に閉じたSirenは表示されません。</string>
+    <string name="link_note">プレーヤーの出力デバイス一覧でデバイスを選ぶと、今の再生(Spotify、YouTube Music、共有プレイリスト、デバイスの曲)がそのデバイスに移り、このデバイスはリモコンになります。同じ一覧でこのデバイスを選ぶと戻ります。そのデバイスにない曲ファイルはこのデバイスから受け取りながら再生するので、聴いている間は両方でSirenを起動したままにしてください。内容は自分のデバイス同士で共有した鍵で暗号化され、サーバーを通さず同じWi-Fi内だけでやり取りされます。完全に閉じたSirenは表示されません。</string>
     <string name="link_problem">ネットワーク: %1$s</string>
     <string name="link_hand_failed">%1$sで再生を始められませんでした。</string>
     <string name="link_nothing_playable">このデバイスで再生できる曲がありません。</string>
@@ -40,4 +40,32 @@
     <string name="link_sync_last">%2$sに%1$sから受け取りました</string>
     <string name="link_covers_coming">マイカバー%1$d件をまだ受け取り終えていません。そのカバーがあるデバイスと同時に起動していれば、続きを受け取ります。</string>
     <string name="link_covers_full">マイカバーの合計が1GBを超えるため、%1$d件を受け取れませんでした。設定 > ストレージで削除すると、続きを受け取ります。</string>
+    <!-- 다른 기기에 있는 곡 듣기, 곡 파일 보내기 (L4) -->
+    <string name="link_song_away">%1$sに接続できないため、そのデバイスにある曲を再生できません。両方のデバイスが同じWi-FiにあってSirenが開いている必要があります。</string>
+    <string name="link_song_held">%1$sとの接続が切れたため、ここで一時停止しました。再接続後に▶で続きを再生できます。</string>
+    <string name="lent_song">自分の別のデバイスにある曲</string>
+    <string name="give_title">別のデバイスに送る</string>
+    <string name="give_nobody">いま接続中の自分のデバイスがありません。受け取るデバイスでSirenを開き、同じWi-Fiに接続してください。</string>
+    <string name="give_old">%1$s · Sirenの更新が必要</string>
+    <string name="give_note">曲のファイルをコピーして送ります。受け取った曲はそのデバイスのこのデバイスの音楽に残ります。送り終わるまで両方のデバイスでSirenを開いておいてください。</string>
+    <string name="give_stop">送信を止める</string>
+    <string name="give_starting">準備中</string>
+    <string name="give_going">%1$d / %2$d曲 · %3$s · %4$d%%</string>
+    <string name="give_waiting">%1$sの接続を待っています · %2$d / %3$d曲</string>
+    <string name="give_had">すでにあった%1$d曲はそのままです。</string>
+    <string name="give_sent">%1$sに%2$d曲を送りました。</string>
+    <string name="give_sent_had">%1$sにすでにある曲です。</string>
+    <string name="give_sent_part">%1$sに%2$d曲を送りました。%3$d曲は送れませんでした。</string>
+    <string name="give_sent_full">%1$sの空き容量が足りないため止まりました。%2$d曲を送りました。</string>
+    <string name="give_sent_stopped">曲の送信を止めました。%1$sに%2$d曲を送りました。</string>
+    <string name="give_came">%1$sから%2$d曲を受け取りました。このデバイスの音楽にあります。</string>
+    <string name="give_came_had">%1$sからの曲はこのデバイスにすでにあります。</string>
+    <string name="give_came_part">%1$sから%2$d曲を受け取りました。%3$d曲は受け取れませんでした。</string>
+    <string name="give_came_full">このデバイスの空き容量が足りないため止まりました。%1$sから%2$d曲を受け取りました。</string>
+    <string name="give_came_stopped">曲の受信が止まりました。%1$sから%2$d曲を受け取りました。</string>
+    <string name="give_lost">%1$sとの接続が切れたため、曲の送信が止まりました。移した曲: %2$d曲。</string>
+    <string name="give_group">曲の送信</string>
+    <string name="give_to">%1$sへ</string>
+    <string name="give_from">%1$sから</string>
+    <string name="give_group_note">すべて移るまで両方のデバイスでSirenを開いておいてください。行をタップすると止められます。</string>
 </resources>

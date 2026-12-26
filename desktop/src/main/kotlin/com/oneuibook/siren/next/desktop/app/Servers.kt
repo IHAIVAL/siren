@@ -10,7 +10,8 @@ import java.net.NetworkInterface
 /** The user's music servers, the phone's own ([NetMusic]): their songs stand beside the PC's folders'. */
 internal fun PcApp.makeServers() {
     net = NetMusic(this, prefs, folders)
-    folders.netFile = { t -> t.server?.let { n -> FileFacts(bytes = net.size(n), place = net.sources.get(n.substringBefore('.'))?.label().orEmpty(), added = t.added) } }
+    folders.netFile = { t -> t.far?.let { n -> FileFacts(bytes = net.size(n), place = (if (t.server != null) net.sources.get(n.substringBefore('.'))?.label() else link.lenderName(t)).orEmpty(), added = t.added) } }
+    folders.missingArt = { net.makeArt(it) }
     folders.netRegroup = { net.publish() }
     folders.netArt = { key -> NetArt.file(filesDir, key)?.takeIf { it.isFile || net.makeArt(it) } }
 }

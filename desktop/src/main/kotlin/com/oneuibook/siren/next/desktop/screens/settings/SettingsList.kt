@@ -8,6 +8,7 @@ import com.oneuibook.siren.next.desktop.PcLibrary
 import com.oneuibook.siren.next.desktop.PcTray
 import com.oneuibook.siren.next.desktop.SoloistView
 import com.oneuibook.siren.next.desktop.Touch
+import com.oneuibook.siren.next.desktop.screens.tour.tourRow
 import com.oneuibook.siren.next.local.LocalSound
 import com.oneuibook.siren.next.local.ReplayGain
 import com.oneuibook.siren.next.settings.AppPrefs
@@ -58,7 +59,7 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
             Setting.Switch(Touch.AS_FINGER, false, R.string.pc_mouse_finger, R.string.pc_mouse_finger_note))),
         Part.STORAGE to aheadRows(app) + storageRows(app) + backupRows(app),
         Part.ABOUT to listOf(
-            Settings(null, Setting.Own(R.string.version, R.string.pc_report, R.string.pc_report_note) { ThisSiren(app) }, *newsRows(app)),
+            Settings(null, Setting.Own(R.string.version, R.string.pc_report, R.string.pc_report_note) { ThisSiren(app) }, *newsRows(app), tourRow(app)),
             Settings(R.string.upd_group, Setting.Own(R.string.upd_check, R.string.upd_group, R.string.upd_auto, R.string.pc_update_note) { Updates(app) }),
             Settings(null, Setting.Own(R.string.pc_place, R.string.pc_leave_row, R.string.pc_place_note) { Place(app) }),
             Settings(R.string.licenses, Setting.Own(R.string.licenses, R.string.licenses_note, R.string.licenses_list, R.string.licenses_source, R.string.about_note) { LicenseRows(app) }),

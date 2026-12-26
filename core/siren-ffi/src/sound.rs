@@ -143,6 +143,12 @@ impl SoundEngine {
         self.engine.tend(heard);
     }
 
+    /// The output takes sound at these rates only (none: at any); the core makes songs of another one fit, also those that
+    /// are open, which go on where they are. `heard` as in [`SoundEngine::tend`].
+    pub fn takes(&self, rates: Vec<u32>, heard: u64) {
+        self.engine.takes(&rates, heard);
+    }
+
     /// The output threw away what it had not played.
     pub fn cut(&self) {
         self.engine.cut();
@@ -210,7 +216,7 @@ impl SoundEngine {
 }
 
 #[cfg(unix)]
-fn descriptor(fd: i32) -> io::Result<std::fs::File> {
+pub(crate) fn descriptor(fd: i32) -> io::Result<std::fs::File> {
     use std::os::fd::{FromRawFd, OwnedFd};
     if fd < 0 {
         return Err(io::ErrorKind::InvalidInput.into());
@@ -220,7 +226,7 @@ fn descriptor(fd: i32) -> io::Result<std::fs::File> {
 }
 
 #[cfg(not(unix))]
-fn descriptor(_: i32) -> io::Result<std::fs::File> {
+pub(crate) fn descriptor(_: i32) -> io::Result<std::fs::File> {
     Err(io::ErrorKind::Unsupported.into())
 }
 

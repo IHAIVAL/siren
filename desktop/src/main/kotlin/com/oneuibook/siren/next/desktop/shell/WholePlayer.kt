@@ -192,18 +192,22 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
             val own by p.app.motionArt.ready.collectAsState()
             val moving by p.app.motion.ready.collectAsState()
             // (Apple's moving cover stands on its own first picture, its mirror and ground too, as on the phone)
-            val shown = rememberHeld(s.track?.id?.let { id -> own[id]?.takeIf { clip != null && clip === moving[id] } } ?: art, wait = s.track?.artUrl != null && film == null)
+            val its = s.track?.id?.let { id -> own[id]?.takeIf { clip != null && clip === moving[id] } } ?: art
+            val shown = rememberHeld(its, wait = s.track?.artUrl != null && film == null)
             val behind = rememberBehind()
             val large = animateFloatAsState(if (alone && film?.ready == true) 1f else 0f, tween(CHANGE_MS), label = "film behind")
             val over by remember(come) { derivedStateOf { large.value > 0f || come.much > 0f } }
             behind.on = over
             Box(Modifier.fillMaxSize().behind(behind)) {
-                val id = s.track?.id
+                // (whose picture it is: the one before's, while the song's own is on its way)
+                val whose = remember { arrayOfNulls<TrackId>(1) }
+                if (its != null || shown == null) whose[0] = s.track?.id
+                val id = whose[0]
                 val moves = film != null || clip != null
                 val middle = with(LocalDensity.current) { at.square.box.let { Offset(it.cx.dp.toPx(), it.cy.dp.toPx()) } }
                 val across = with(LocalDensity.current) { at.cover.dp.toPx() }
                 ArtSwap(Shows(shown, film, id, moves), shown, { was -> if (id == null || was.id == id || was.art == null || shown == null || was.moves || moves) SongChange.plain() else p.change.to(id) },
-                    { middle }, { across }, Modifier.fillMaxSize()) { x -> if (x.art != null) Ground(x.art, x.film, at, come, side != null) }
+                    { middle }, { across }, Modifier.fillMaxSize(), better = { was -> was.id == id && was.film == film && was.moves == moves }) { x -> if (x.art != null) Ground(x.art, x.film, at, come, side != null) }
                 MovingCover(p.app.clips, clip?.takeIf { !it.tall }, s.playback.playing, Modifier.place(at.square))
                 Clips(tall, Modifier.fillMaxSize()) { c -> TallClip(p, c, at, s.playback.playing) { come.there(c) } }
             }

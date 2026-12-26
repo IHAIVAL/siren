@@ -246,6 +246,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/LettersPlaceTest (the whole app gone round in one font and size after another).
 val lettersPlace = "*.LettersPlaceTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(lettersPlace) } }
+// And browse/GiveSheetTest (an album's page and the sheet over it): after other tests in one JVM what it writes is not drawn.
+val giveSheet = "*.GiveSheetTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(giveSheet) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -273,6 +276,7 @@ afterEvaluate {
         filter { includeTestsMatching(lyricsWay) }
         filter { includeTestsMatching(homeBoard) }
         filter { includeTestsMatching(lettersPlace) }
+        filter { includeTestsMatching(giveSheet) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

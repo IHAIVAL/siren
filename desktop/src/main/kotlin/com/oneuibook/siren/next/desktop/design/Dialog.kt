@@ -53,6 +53,8 @@ import com.oneuibook.siren.next.browse.DeskBar
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.ui.Glyph
+import com.oneuibook.siren.next.ui.GlyphIcon
 import com.oneuibook.siren.next.ui.LocalMenus
 import kotlinx.coroutines.launch
 
@@ -64,10 +66,11 @@ internal const val WIDE_DIALOG = 560
 
 /**
  * A question in the middle of the window, with the page dimmed behind it: what asks, picks from a list or takes a name. Esc, ✕ and a
- * press beside it close it. [rows] get the way to close it.
+ * press beside it close it; that press does nothing with [beside] off. The keyboard starts on [first], or on the first thing in it.
+ * [rows] get the way to close it.
  */
 @Composable
-internal fun Dialog(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, width: Int = DIALOG, rows: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit) {
+internal fun Dialog(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, width: Int = DIALOG, first: FocusRequester? = null, beside: Boolean = true, rows: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit) {
     val look = LocalLook.current
     val seen = remember(key) { Animatable(0f) }
     var closing by remember(key) { mutableStateOf(false) }
@@ -76,7 +79,7 @@ internal fun Dialog(key: String, title: String, subtitle: String, art: String?, 
     LaunchedEffect(key) { seen.animateTo(1f, tween(120)) }
     // (the keyboard comes into it, and stays until it is shut)
     val here = remember { FocusRequester() }
-    LaunchedEffect(key) { runCatching { here.requestFocus() } }
+    LaunchedEffect(key) { runCatching { (first ?: here).requestFocus() } }
     val dismiss: () -> Unit = {
         if (!closing) {
             closing = true
@@ -87,7 +90,7 @@ internal fun Dialog(key: String, title: String, subtitle: String, art: String?, 
     val menus = LocalMenus.current
     DisposableEffect(menus) { menus?.let { it.sheets++ }; onDispose { menus?.let { it.sheets-- } } }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen.value }.background(Color.Black.copy(alpha = if (look.dark) 0.5f else 0.32f)).hit(dismiss, mark = Mark.NONE))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen.value }.background(Color.Black.copy(alpha = if (look.dark) 0.5f else 0.32f)).hit({ if (beside) dismiss() }, mark = Mark.NONE))
         Column(Modifier.padding(24.dp).widthIn(max = width.dp).fillMaxWidth().heightIn(max = maxHeight - 96.dp).testTag(TAG_DIALOG).focusRequester(here).focusProperties { onExit = { if (!closing) cancelFocusChange() } }.focusGroup().graphicsLayer {
             alpha = seen.value
             val k = 0.98f + 0.02f * seen.value
@@ -114,11 +117,12 @@ internal fun Dialog(key: String, title: String, subtitle: String, art: String?, 
 
 /** A row of a dialog: an icon or a small picture, and its words. */
 @Composable
-internal fun DialogRow(title: String, icon: BIcon, art: String?, color: Color?, onClick: () -> Unit) {
+internal fun DialogRow(title: String, icon: BIcon, art: String?, color: Color?, glyph: Glyph? = null, onClick: () -> Unit) {
     val look = LocalLook.current
     val fg = color ?: look.text
     Row(Modifier.fillMaxWidth().heightIn(min = Sizes.ITEM.dp).hit(onClick, mark = Mark.TABLE).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (art != null) Art(art, Modifier.padding(end = 12.dp).size(26.dp), RoundedCornerShape(5.dp), px = 160, glyph = BIcon.LIST)
+        else if (glyph != null) GlyphIcon(glyph, fg, Modifier.padding(start = 3.dp, end = 15.dp).size(19.dp))
         else Icon(icon, fg, Modifier.padding(start = 4.dp, end = 16.dp).size(17.dp))
         Words(title, ink(Sizes.BODY, fg), Modifier.weight(1f), lines = 3)
     }

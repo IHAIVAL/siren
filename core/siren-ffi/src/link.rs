@@ -3,14 +3,17 @@
 use crate::app::Far;
 use crate::play::{PlayBrain, StateStore};
 use crate::playlists::{WholePlaylist, playlist};
+use crate::sound::descriptor;
 use crate::spotify::SpotifyPlayer;
 use siren_link::here::Players;
-use siren_link::link::{self, About, Link, Pairing, Service, Status};
+use siren_link::lane::{Lender, Lent};
+use siren_link::link::{self, About, Kept, Link, Pairing, Parcel, ParcelState, Service, Status};
 use siren_link::net::Carrier;
 use siren_link::wire::Peer;
 use siren_link::{code, pair};
 use siren_play::song::PhoneSong;
 use std::net::{IpAddr, SocketAddr, SocketAddrV6};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Another Siren of the user's: who it is and what it plays.
@@ -32,6 +35,79 @@ pub struct Peer {
     pub artist: String,
     #[uniffi(default = false)]
     pub playing: bool,
+    /// It lends its song files and takes others'.
+    #[uniffi(default = false)]
+    pub files: bool,
+}
+
+#[uniffi::remote(Enum)]
+pub enum ParcelState {
+    Going,
+    Waiting,
+    Done,
+    Stopped,
+    Full,
+    Lost,
+}
+
+/// Songs on their way to be kept, as the screens show them.
+#[uniffi::remote(Record)]
+pub struct Parcel {
+    pub id: String,
+    /// The other device.
+    pub peer: String,
+    pub name: String,
+    /// From here to there; false: coming here.
+    pub sent: bool,
+    pub total: u32,
+    /// Kept now, there before, and not to be had.
+    pub done: u32,
+    pub had: u32,
+    pub failed: u32,
+    /// The song on its way, and how much of it came.
+    pub title: String,
+    pub percent: u32,
+    pub state: ParcelState,
+}
+
+/// A song file of this device for another of the user's.
+#[derive(uniffi::Enum)]
+pub enum LentFile {
+    /// Android's: `fd` was detached from its owner and is closed here.
+    Open {
+        name: String,
+        fd: i32,
+    },
+    Path {
+        name: String,
+        path: String,
+    },
+}
+
+impl LentFile {
+    fn open(self) -> Option<Lent> {
+        let (name, file) = match self {
+            LentFile::Open { name, fd } => (name, descriptor(fd)),
+            LentFile::Path { name, path } => (name, std::fs::File::open(path)),
+        };
+        Some(Lent { name, file: file.ok()? })
+    }
+}
+
+/// A whole file to be put among this device's songs.
+#[derive(uniffi::Record)]
+pub struct KeptFile {
+    pub file: String,
+    /// Its file name, safe on every system, and the folders it is to stand in below Siren's own: the artist's and the album's.
+    pub name: String,
+    pub folders: Vec<String>,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: i64,
+    /// The album's picture on the other device, and the words that lie beside the song there.
+    pub art: Option<Vec<u8>>,
+    pub words: Option<String>,
 }
 
 /// What a device announces on the network and looks for there.
@@ -69,15 +145,24 @@ pub struct Status {
     pub left: bool,
     pub pairing: Pairing,
     pub busy: bool,
+    pub parcels: Vec<Parcel>,
     pub problem: String,
 }
 
 /// Said to the person, with the other device's name.
 #[derive(uniffi::Enum)]
 pub enum LinkNote {
-    HandFailed { name: String },
+    HandFailed {
+        name: String,
+    },
     NothingPlayable,
-    Lost { name: String },
+    Lost {
+        name: String,
+    },
+    /// Songs sent to be kept, or kept here, came to an end.
+    Parcel {
+        parcel: Parcel,
+    },
 }
 
 /// Where a device was found. `scope`: the network an IPv6 address of one network only is on, else 0.
@@ -102,7 +187,7 @@ impl Address {
 }
 
 /// What the link asks of the app and the system. Nothing here may throw. What it calls back into the link from inside a call
-/// is done after that call. All on the main thread, but for `wake`, `resolve` and the last three.
+/// is done after that call. All on the main thread, but for `wake`, `resolve` and those from `file` on.
 #[uniffi::export(with_foreign)]
 pub trait LinkShell: Send + Sync {
     /// The wall clock and the monotonic one (ms).
@@ -141,6 +226,22 @@ pub trait LinkShell: Send + Sync {
     fn files(&self) -> Vec<PhoneSong>;
     /// The same song on YouTube Music.
     fn on_ytm(&self, title: String, artist: String, duration_ms: i64) -> Option<PhoneSong>;
+
+    /// The song file with the player's id "local:<id>", its album's picture and the words beside it: only of what this
+    /// device's own library holds, and null for what is no file on it.
+    fn lend(&self, id: String) -> Option<LentFile>;
+    fn lend_art(&self, id: String) -> Option<Vec<u8>>;
+    fn lend_words(&self, id: String) -> Option<String>;
+    /// `song` is to be played from another device's file: the app keeps it among the songs it can find by their ids, and says
+    /// it with its picture.
+    fn borrowed(&self, song: PhoneSong) -> PhoneSong;
+
+    /// Where half-fetched files of songs to be kept stand; null: there is no place.
+    fn parts(&self) -> Option<String>;
+    /// Bytes free where they are kept.
+    fn free(&self) -> i64;
+    /// Puts the whole file among the songs of this device; false when that fails. It is taken away after this.
+    fn keep(&self, song: KeptFile) -> bool;
 }
 
 struct Around(Arc<dyn LinkShell>);
@@ -193,6 +294,7 @@ impl link::Shell for Around {
             link::Note::HandFailed(name) => LinkNote::HandFailed { name },
             link::Note::NothingPlayable => LinkNote::NothingPlayable,
             link::Note::Lost(name) => LinkNote::Lost { name },
+            link::Note::Parcel(parcel) => LinkNote::Parcel { parcel },
         });
     }
     fn changed(&self) {
@@ -206,6 +308,40 @@ impl link::Shell for Around {
     }
     fn on_ytm(&self, title: &str, artist: &str, duration_ms: i64) -> Option<PhoneSong> {
         self.0.on_ytm(title.into(), artist.into(), duration_ms)
+    }
+    fn borrowed(&self, s: PhoneSong) -> PhoneSong {
+        self.0.borrowed(s)
+    }
+    fn parts(&self) -> Option<PathBuf> {
+        self.0.parts().map(PathBuf::from)
+    }
+    fn free(&self) -> i64 {
+        self.0.free()
+    }
+    fn keep(&self, k: &Kept) -> bool {
+        self.0.keep(KeptFile {
+            file: k.file.to_string_lossy().into_owned(),
+            name: k.name.clone(),
+            folders: k.folders.clone(),
+            title: k.title.clone(),
+            artist: k.artist.clone(),
+            album: k.album.clone(),
+            duration_ms: k.duration_ms,
+            art: k.art.clone(),
+            words: k.words.clone(),
+        })
+    }
+}
+
+impl Lender for Around {
+    fn lend(&self, id: &str) -> Option<Lent> {
+        self.0.lend(id.into())?.open()
+    }
+    fn lend_art(&self, id: &str) -> Option<Vec<u8>> {
+        self.0.lend_art(id.into())
+    }
+    fn lend_words(&self, id: &str) -> Option<String> {
+        self.0.lend_words(id.into())
     }
 }
 
@@ -368,6 +504,21 @@ impl SirenLink {
     /// One look whether the other device still says a word; the link does it by itself every few seconds.
     pub fn hear(&self) {
         self.0.hear();
+    }
+
+    // ---- song files sent to be kept
+
+    /// The files of `songs`, songs of this device's library, go to `to`, which keeps them as its own.
+    pub fn give(&self, to: Peer, songs: Vec<PhoneSong>) {
+        self.0.give(to, songs);
+    }
+    /// The parcel `id` is off, sent or coming; one that ended is shown no more.
+    pub fn stop_parcel(&self, id: String) {
+        self.0.stop_parcel(id);
+    }
+    /// The user has seen how the parcels ended.
+    pub fn parcels_seen(&self) {
+        self.0.parcels_seen();
     }
 
     // ---- another carrier than the Wi-Fi

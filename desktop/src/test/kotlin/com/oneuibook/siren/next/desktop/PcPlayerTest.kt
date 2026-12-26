@@ -42,7 +42,7 @@ import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.math.abs
 
 /** An output that hears in real time, as Windows does, and keeps what it heard. */
-internal class FakeOutput(override val name: String, val rate: Int, aheadMs: Int) : PcOutput {
+internal class FakeOutput(override val name: String, val rate: Int, aheadMs: Int, override val bits: Int = 0) : PcOutput {
     private val room = rate * aheadMs / 1000
     private val waiting = ArrayDeque<Float>()
     private val kept = ArrayList<Float>()
@@ -51,6 +51,7 @@ internal class FakeOutput(override val name: String, val rate: Int, aheadMs: Int
     private var running = true
     private var last = System.nanoTime()
     @Volatile override var lost = false
+    @Volatile override var gone = false
     @Volatile var closed = false
 
     @Synchronized private fun play() {
@@ -93,10 +94,10 @@ internal class Stream(private val bytes: ByteArray) : MediaDataSource() {
 }
 
 /** The phone's player over this PC's output, with nothing asked of the network. Its calls go on the window's thread, as in the app. */
-internal class Player(dir: File, val prefs: FilePreferences = FilePreferences(null), private val radio: (seed: String?, page: String?) -> Pair<List<LocalSong>, String?>? = { _, _ -> null }) : AutoCloseable {
+internal class Player(dir: File, val prefs: FilePreferences = FilePreferences(null), private val alone: AloneOutputs = WindowsAlone, private val radio: (seed: String?, page: String?) -> Pair<List<LocalSong>, String?>? = { _, _ -> null }) : AutoCloseable {
     val outputs = CopyOnWriteArrayList<FakeOutput>()
     @Volatile var none = false
-    val out = SongOut { rate, ahead, place ->
+    val out = SongOut(alone) { rate, ahead, place ->
         if (none) throw DesktopException.Missing("none")
         FakeOutput(place ?: "out ${outputs.size + 1}", rate, ahead).also { outputs += it }
     }
@@ -126,10 +127,15 @@ internal class Player(dir: File, val prefs: FilePreferences = FilePreferences(nu
                 later = { ms, f -> main.postDelayed(f, ms) })
             local.playable = { it.uri !in broken }
             local.onFailed = { told += "failed" }
-            local.onUnreachable = { told += "no song" }
+            local.onUnreachable = { t -> told += "no song: ${t?.title}" }
             local.onStreamHeld = { told += "held" }
             local.radio = { seed, page, done -> Thread { val r = radio(seed.ytm, page); main.post { done(r?.first.orEmpty(), r?.second) } }.start() }
             voices.onNoOutput = { local.pauseNow(); local.sync(); told += "no output" }
+            // (as makeLocal does)
+            local.wired = out
+            voices.onRules = { local.soundChanged(); local.queueChanged() }
+            voices.onPulled = local::onNoisy
+            voices.onShared = { told += "shared $it" }
             val web = SpotifyPc({ it.run() }, Nobody)
             val nowhere = Http { _, _, _, _ -> HttpResponse(404, "{}") }
             val spotify = SpotifyPlayback(store, SpotifyApi(SpotifyAuth(prefs, nowhere), prefs, nowhere), prefs, web,

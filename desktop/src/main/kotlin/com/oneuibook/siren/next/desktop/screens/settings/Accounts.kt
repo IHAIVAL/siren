@@ -125,15 +125,19 @@ private fun FirstSetup(app: PcApp, actions: PcActions, changed: () -> Unit) {
     }
 }
 
-/** The YouTube Music account. */
+/** The YouTube Music account. Within the [tour] its buttons stand under it, plain, and the pages do not go over to it once it is signed in to. */
 @Composable
-internal fun YtmAccount(app: PcApp) {
+internal fun YtmAccount(app: PcApp, tour: Boolean = false) {
     val account by YtmAuth.account.collectAsState()
     val signed = account
     val name = if (signed != null) signed.name.ifEmpty { null } ?: stringResource(R.string.connected) else stringResource(R.string.not_connected)
     val over = signed != null && app.google.over
-    SettingRow(name, if (over) stringResource(R.string.pc_ytm_over) else stringResource(R.string.ytm_account_note), icon = BIcon.NOTE, line = false) {
-        if (signed == null || over) WordButton(stringResource(R.string.ytm_signin), main = true) { app.google.signIn() }
-        if (signed != null) WordButton(stringResource(R.string.logout), Modifier.padding(start = 8.dp)) { app.google.signOut() }
-    }
+    SettingRow(name, if (over) stringResource(R.string.pc_ytm_over) else stringResource(R.string.ytm_account_note), icon = if (tour) null else BIcon.NOTE, line = false) { if (!tour) YtmButtons(app, signed != null, over) }
+    if (tour) Row(Modifier.padding(top = 6.dp)) { YtmButtons(app, signed != null, over, tour = true) }
+}
+
+@Composable
+private fun YtmButtons(app: PcApp, signed: Boolean, over: Boolean, tour: Boolean = false) {
+    if (!signed || over) WordButton(stringResource(R.string.ytm_signin), main = !tour) { app.google.signIn(show = !tour) }
+    if (signed) WordButton(stringResource(R.string.logout), Modifier.padding(start = if (tour && !over) 0.dp else 8.dp)) { app.google.signOut() }
 }

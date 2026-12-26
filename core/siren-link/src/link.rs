@@ -7,11 +7,12 @@
 
 use crate::here::Here;
 use crate::hub::{Hub, Out, TICK_MS, Way};
-use crate::net::{Carrier, Door, Lines, Said, dial, dials, peer_id, service_name};
+use crate::lane::{self, Lanes, Lender, Route, Trouble, What};
+use crate::net::{Carrier, Door, Lines, Said, begun, dial, dials, peer_id, service_name};
 use crate::seal::Seal;
 use crate::session::{self, Now};
 use crate::share::{Share, Thing};
-use crate::wire::{Peer, Session, playback_moved};
+use crate::wire::{LANE, Peer, Session, playback_moved};
 use crate::{code, pair, random};
 use siren_play::Store;
 use siren_play::host::Far;
@@ -22,12 +23,16 @@ use siren_text::json::{Object, Value};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io;
 use std::net::{SocketAddr, TcpStream};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::*};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError, Weak};
 use std::thread;
 
 mod hand;
 mod pairing;
+mod parcel;
+
+pub use parcel::{Kept, PARCEL_MAX, Parcel, ParcelState};
 
 pub const IDLE_MS: i64 = 60_000;
 /// A hand-over waits this long for the other device's "got"; nothing changes here without it.
@@ -45,6 +50,8 @@ const HEAR_EVERY_MS: i64 = 5_000;
 const MOVED_ASK_MS: i64 = 1_500;
 /// A song handed over that does not start within this is not put to its time any more.
 const START_MS: i64 = 20_000;
+/// The link goes on this long after another device last read a song from here: it plays there, and wants the next piece.
+pub const LENT_MS: i64 = 10 * 60_000;
 /// The hand-overs remembered, so that one that comes again does not start again.
 const TAKEN: usize = 32;
 
@@ -63,6 +70,8 @@ pub enum Note {
     HandFailed(String),
     NothingPlayable,
     Lost(String),
+    /// Songs sent to be kept, or kept here, came to an end.
+    Parcel(Parcel),
 }
 
 /// What the app tells of itself.
@@ -75,7 +84,7 @@ pub struct About {
 }
 
 /// The app and the system around the link.
-pub trait Shell: Send + Sync {
+pub trait Shell: Lender {
     fn wall(&self) -> i64;
     /// Monotonic (ms).
     fn clock(&self) -> i64;
@@ -113,6 +122,19 @@ pub trait Shell: Send + Sync {
     fn files(&self) -> Vec<PhoneSong>;
     /// The same song on YouTube Music.
     fn on_ytm(&self, title: &str, artist: &str, duration_ms: i64) -> Option<PhoneSong>;
+    /// `s` is to be played from another device's file: the app keeps it among the songs it can find by their ids, and says
+    /// it with its picture.
+    fn borrowed(&self, s: PhoneSong) -> PhoneSong;
+
+    // ---- songs to be kept here, from a thread of the link's own
+
+    /// Where their half-fetched files stand; None: there is no place.
+    fn parts(&self) -> Option<PathBuf>;
+    /// Bytes free where they are kept.
+    fn free(&self) -> i64;
+    /// Puts the whole file among the songs of this device; false when that fails. The file goes from where it was, or is
+    /// taken away after this.
+    fn keep(&self, k: &Kept) -> bool;
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -147,8 +169,10 @@ pub struct Status {
     /// It went away, and an open player, which showed it, is to close.
     pub left: bool,
     pub pairing: Pairing,
-    /// A song is on its way to another device, or a pairing goes on.
+    /// A song is on its way to another device or plays there from here, songs go to be kept, or a pairing goes on.
     pub busy: bool,
+    /// Songs sent to be kept on another device, or coming here, the newest last; those that ended stay until they were seen.
+    pub parcels: Vec<Parcel>,
     /// What went wrong on the network last, "" nothing.
     pub problem: String,
 }
@@ -166,6 +190,8 @@ enum Due {
     PairNotFound,
     Tick,
     Settle,
+    /// A device that songs go to, or come from, did not come back.
+    ParcelLost,
 }
 
 /// A hand-over sent and not answered yet.
@@ -211,6 +237,8 @@ struct Net {
     /// The group's devices seen on the Wi-Fi, by id: the names they are announced under.
     seen: HashMap<String, String>,
     dialing: HashSet<String>,
+    /// Where the ways this device dialled go.
+    dialled: HashMap<Way, SocketAddr>,
 }
 
 impl Net {
@@ -280,6 +308,7 @@ struct Desk {
     typed: String,
     timers: HashMap<Due, u64>,
     last_token: u64,
+    parcels: Vec<parcel::Moving>,
 }
 
 type Job = Box<dyn FnOnce(&mut Desk) + Send>;
@@ -295,6 +324,9 @@ struct Shared {
     is_remote: AtomicBool,
     resolving: Mutex<()>,
     share: OnceLock<Share>,
+    lanes: Lanes,
+    /// Songs are fetched to be kept one after another.
+    fetching: Mutex<()>,
 }
 
 fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -347,16 +379,29 @@ fn one_of(n: usize) -> usize {
 
 impl Link {
     pub fn new(my_id: String, shell: Arc<dyn Shell>, here: Arc<dyn Here>, store: Arc<Store>) -> Self {
-        let shared = Arc::new(Shared {
-            my_id,
-            shell,
-            here,
-            store,
-            jobs: Mutex::default(),
-            now: Mutex::default(),
-            is_remote: AtomicBool::new(false),
-            resolving: Mutex::default(),
-            share: OnceLock::new(),
+        let shared = Arc::new_cyclic(|me: &Weak<Shared>| {
+            let (me, time) = (me.clone(), shell.clone());
+            let tell = move |peer: &str, word: &str| {
+                let (Some(me), to, word) = (me.upgrade(), peer.to_owned(), word.to_owned()) else {
+                    return;
+                };
+                me.post(move |d| {
+                    d.talk(|h, now| h.send(&to, LANE, Object::new().put("w", word), now));
+                });
+            };
+            Shared {
+                lanes: Lanes::new(&my_id, shell.clone(), Box::new(move || time.clock()), Box::new(tell)),
+                my_id,
+                shell,
+                here,
+                store,
+                jobs: Mutex::default(),
+                now: Mutex::default(),
+                is_remote: AtomicBool::new(false),
+                resolving: Mutex::default(),
+                share: OnceLock::new(),
+                fetching: Mutex::default(),
+            }
         });
         let desk = Desk {
             me: shared.clone(),
@@ -385,6 +430,7 @@ impl Link {
             typed: String::new(),
             timers: HashMap::new(),
             last_token: 0,
+            parcels: Vec::new(),
         };
         Self {
             desk: Mutex::new(desk),
@@ -404,6 +450,23 @@ impl Link {
 
     pub fn now(&self) -> Status {
         hold(&self.shared.now).clone()
+    }
+
+    // ---- the songs of the user's other devices, from any thread; these wait for the network
+
+    /// Device `peer` is in reach and lends its songs.
+    pub fn lends(&self, peer: &str) -> bool {
+        self.shared.lanes.is_there(peer)
+    }
+
+    /// The song `id` of `peer`'s library ([`Lender`]) as it is there.
+    pub fn stat(&self, peer: &str, what: What, id: &str) -> Result<lane::About, Trouble> {
+        self.shared.lanes.stat(peer, what, id)
+    }
+
+    /// Bytes of it from `at` on into `buf`: how many, 0 at the end; they may come back short.
+    pub fn read(&self, peer: &str, what: What, id: &str, at: i64, buf: &mut [u8]) -> Result<usize, Trouble> {
+        self.shared.lanes.read(peer, what, id, at, buf)
     }
 
     // ---- what the app does (all on the main thread)
@@ -577,6 +640,23 @@ impl Link {
         });
     }
 
+    // ---- song files sent to be kept
+
+    /// The files of `songs`, songs of this device's library, go to `to`, which keeps them as its own.
+    pub fn give(&self, to: Peer, songs: Vec<PhoneSong>) {
+        self.run(move |d| d.give(to, songs));
+    }
+
+    /// The parcel `id` is off, sent or coming.
+    pub fn stop_parcel(&self, id: String) {
+        self.run(move |d| d.stop_parcel(&id));
+    }
+
+    /// The user has seen how the parcels ended.
+    pub fn parcels_seen(&self) {
+        self.run(Desk::parcels_seen);
+    }
+
     // ---- as a remote
 
     /// A button or a new play while this device is a remote.
@@ -640,6 +720,7 @@ impl Link {
 
 impl Desk {
     fn publish(&mut self) {
+        self.tell_lanes();
         let status = Status {
             peers: self.peers.clone(),
             running: self.net.is_some(),
@@ -647,7 +728,8 @@ impl Desk {
             lost: self.remote.as_ref().is_some_and(|r| r.lost),
             left: self.left,
             pairing: self.pairing.clone(),
-            busy: self.handing.is_some() || self.pair.is_some(),
+            busy: self.handing.is_some() || self.pair.is_some() || self.files_move(),
+            parcels: self.parcels.iter().map(|p| p.shown.clone()).collect(),
             problem: self.problem.clone(),
         };
         let is_new = {
@@ -720,6 +802,7 @@ impl Desk {
             }
             Due::Tick => self.tick(),
             Due::Settle => self.settle(),
+            Due::ParcelLost => self.parcels_lost(),
         }
     }
 
@@ -731,7 +814,14 @@ impl Desk {
                 || self.me.store.with(|s| s.playback.playing)
                 || self.remote.is_some()
                 || !self.watchers.is_empty()
-                || self.handing.is_some())
+                || self.handing.is_some()
+                || self.files_move())
+    }
+
+    /// Another device keeps, or plays, songs from here, or this one keeps some from there.
+    fn files_move(&self) -> bool {
+        self.parcels.iter().any(|p| !p.shown.state.is_over())
+            || self.net.is_some() && self.me.lanes.lent_since(self.me.shell.clock() - LENT_MS)
     }
 
     fn wake(&mut self) {
@@ -765,7 +855,10 @@ impl Desk {
             group: group.clone(),
             seen: HashMap::new(),
             dialing: HashSet::new(),
+            dialled: HashMap::new(),
         });
+        self.me.lanes.begin(code::key(&secret), &group);
+        self.tell_of_me();
         if let Some(d) = door {
             self.answer(d, &group);
         }
@@ -779,11 +872,18 @@ impl Desk {
         let (me, port, run) = (self.me.clone(), door.port, Arc::downgrade(&n.lines));
         let waits = move || {
             while let Some(s) = door.accept() {
-                let run = run.clone();
-                me.post(move |d| {
-                    if d.net.as_ref().is_some_and(|n| n.is(&run)) {
-                        d.open(s);
+                let (me, run) = (me.clone(), run.clone());
+                let _ = named("siren-link-answer", move || match begun(&s) {
+                    Ok(lane::MAGIC) => {
+                        let _ = me.lanes.answer(s);
                     }
+                    Ok(first) => me.post(move |d| {
+                        if d.net.as_ref().is_some_and(|n| n.is(&run)) {
+                            d.open(s, first.into(), None);
+                        }
+                    }),
+                    // (it said nothing: no Siren)
+                    Err(_) => {}
                 });
             }
         };
@@ -804,6 +904,8 @@ impl Desk {
 
     fn stop(&mut self) {
         self.cancel(Due::Tick);
+        self.parcels_off();
+        self.me.lanes.end();
         if let Some(n) = self.net.take() {
             self.me.shell.quiet(Service::Siren);
             if let Some(d) = n.door {
@@ -842,28 +944,34 @@ impl Desk {
         let (me, id) = (self.me.clone(), id.to_owned());
         let run = Arc::downgrade(&n.lines);
         let calls = move || {
-            let s = me.resolve(Service::Siren, &name).and_then(|to| dial(to).ok());
+            let s = me
+                .resolve(Service::Siren, &name)
+                .and_then(|to| Some((to, dial(to).ok()?)));
             me.post(move |d| {
                 let Some(n) = d.net.as_mut().filter(|n| n.is(&run)) else {
                     return;
                 };
                 n.dialing.remove(&id);
-                if let Some(s) = s {
-                    d.open(s);
+                if let Some((to, s)) = s {
+                    d.open(s, Vec::new(), Some(to));
                 }
             });
         };
         let _ = named("siren-link-dial", calls);
     }
 
-    fn open(&mut self, s: TcpStream) {
-        let Some(n) = &self.net else { return };
+    /// `begun`: what was read of it already; `to`: where this device dialled.
+    fn open(&mut self, s: TcpStream, begun: Vec<u8>, to: Option<SocketAddr>) {
+        let Some(n) = &mut self.net else { return };
         self.last_way += 1;
+        if let Some(to) = to {
+            n.dialled.insert(self.last_way, to);
+        }
         let (way, me, lines) = (self.last_way, self.me.clone(), n.lines.clone());
         let say = move |said: Said| {
             let run = Arc::downgrade(&lines);
             me.post(move |d| {
-                let Some(n) = d.net.as_ref().filter(|n| n.is(&run)) else {
+                let Some(n) = d.net.as_mut().filter(|n| n.is(&run)) else {
                     return;
                 };
                 match said {
@@ -872,12 +980,13 @@ impl Desk {
                     }
                     Said::Closed => {
                         n.lines.close(way);
+                        n.dialled.remove(&way);
                         d.talk(|h, _| h.closed(way));
                     }
                 }
             });
         };
-        if n.lines.open(way, s, say).is_ok() {
+        if n.lines.open(way, s, begun, say).is_ok() {
             self.talk(|h, now| h.opened(way, now));
         }
     }
@@ -917,12 +1026,32 @@ impl Desk {
             self.later(Due::AskMoved, MOVED_ASK_MS);
         }
         self.met.retain(|id| self.peers.iter().any(|p| p.id == *id));
+        let mut back = Vec::new();
         for p in &self.peers {
             let new = self.met.insert(p.id.clone());
+            if new && p.files {
+                back.push(p.clone());
+            }
             if let Some(s) = self.me.share.get().filter(|_| new) {
                 s.met(&p.id);
             }
         }
+        for p in back {
+            self.parcels_go_on(&p);
+        }
+    }
+
+    /// Where the devices that lend their songs are asked: of two devices the one that dialled the talk dials for songs too.
+    fn tell_lanes(&self) {
+        let (Some(n), Some(h)) = (&self.net, &self.hub) else {
+            return;
+        };
+        let lend = self.peers.iter().filter(|p| p.files);
+        let routes = lend.filter_map(|p| {
+            let to = n.dialled.get(&h.way_to(&p.id)?).copied();
+            Some((p.id.clone(), to.map_or(Route::Told, Route::Dial)))
+        });
+        self.me.lanes.reach(routes.collect());
     }
 
     fn name_of(&self, id: &str) -> String {
@@ -941,6 +1070,8 @@ impl Desk {
             form: a.form,
             app: a.app,
             spotify_device: a.spotify_device,
+            // (over the Wi-Fi's own sockets: another carrier has no lanes)
+            files: self.net.is_some(),
             ..Peer::default()
         };
         // (a remote does not offer its song: the device playing it does)

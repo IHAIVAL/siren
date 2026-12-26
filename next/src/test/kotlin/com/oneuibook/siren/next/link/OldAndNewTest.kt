@@ -4,6 +4,8 @@ import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.core.ffi.About
 import com.oneuibook.siren.next.core.ffi.Address
 import com.oneuibook.siren.next.core.ffi.LinkNote
+import com.oneuibook.siren.next.core.ffi.KeptFile
+import com.oneuibook.siren.next.core.ffi.LentFile
 import com.oneuibook.siren.next.core.ffi.LinkShell
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.Peer
@@ -68,6 +70,14 @@ class OldAndNewTest {
         override fun file(id: String): PhoneSong? = null
         override fun files() = emptyList<PhoneSong>()
         override fun onYtm(title: String, artist: String, durationMs: Long): PhoneSong? = null
+        // (an old Siren has no way for a song's bytes, so nothing of these is asked)
+        override fun lend(id: String): LentFile? = null
+        override fun lendWords(id: String): String? = null
+        override fun lendArt(id: String): ByteArray? = null
+        override fun borrowed(song: PhoneSong) = song
+        override fun parts(): String? = null
+        override fun free() = 0L
+        override fun keep(song: KeptFile) = false
     }, app.local.brain, app.spotify.player, app.store.core)
 
     private fun until(what: String, f: () -> Boolean) {

@@ -617,3 +617,44 @@ fn a_song_made_for_another_rate_is_not_plain() {
     assert!(!a.playing(r.heard()) && b.playing(r.heard()));
     assert!(r.plain[4_410..].iter().all(|p| !p));
 }
+
+/// Exclusive output on a PC: the device takes some rates only.
+#[test]
+fn a_song_is_made_for_what_the_output_takes_and_goes_on_where_it_was() {
+    let tone = |rate: u32| move |i: usize| (i as f32 * 100.0 * std::f32::consts::TAU / rate as f32).sin() * 0.5;
+    let mut r = Rig::new();
+    r.engine.takes(&[RATE, 96_000], 0);
+    let a = r.open("a", Bytes(wav(88_200, 88_200 * 2, tone(88_200))), 0);
+    a.play();
+    r.run(48_000);
+    assert_eq!(r.rates, [RATE, 96_000]);
+    assert!(r.plain.iter().all(|p| !p), "it was changed");
+    assert_eq!((a.duration_ms(), a.position_ms(r.heard())), (2_000, 500));
+
+    // shared with other programs again: at its own rate, from the frame that is heard (4,800 are not yet, and are thrown away)
+    r.engine.takes(&[], r.heard() - 4_800);
+    r.engine.cut();
+    assert_eq!(a.position_ms(r.heard()), 450);
+    r.settle();
+    let from = r.out.len();
+    r.run(44_100);
+    assert_eq!(r.rates, [RATE, 96_000, 88_200]);
+    assert_eq!(a.position_ms(r.heard()), 950);
+    let at = 88_200 * 450 / 1_000;
+    assert!((1_000..44_100).all(|i| (r.out[from + i][0] - tone(88_200)(at + i)).abs() < 1e-3));
+    assert!(r.plain[from + 1_000..].iter().all(|p| *p));
+
+    // a song that fits is left alone, and one that came to its end stays there
+    r.engine.takes(&[44_100, 88_200], r.heard());
+    let from = r.out.len();
+    r.run(100_000);
+    assert!(r.plain[from..from + 80_000].iter().all(|p| *p));
+    r.told.wait("a ended");
+    r.engine.takes(&[96_000], r.heard());
+    r.settle();
+    assert_eq!((a.playing(r.heard()), a.position_ms(r.heard())), (false, 2_000));
+    a.play();
+    r.settle();
+    r.run(9_600);
+    assert_eq!((a.position_ms(r.heard()), r.rates.last()), (100, Some(&96_000)));
+}
