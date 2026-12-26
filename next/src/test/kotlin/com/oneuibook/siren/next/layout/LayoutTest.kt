@@ -368,6 +368,19 @@ class LayoutTest {
         }
     }
 
+    /** 12-27: a flick to the left by a finger that took the handle at 1/2, the player alone, is for the whole window; no other is. */
+    @Test fun aFlickOnFromAHalfIsForTheWholeWindow() {
+        val k = WindowKind.TABLET_SPLIT; val fast = -SplitShare.SNAP_FLING
+        val (third, half, two) = SplitShare.lines(k, 1400f)
+        fun whole(from: Float, at: Float, vx: Float = fast, panel: Boolean = false, w: Float = 1400f, kind: WindowKind = k) = SplitShare.flicksWhole(kind, w, from, at, vx, panel)
+        assertTrue(whole(half, half + 0.05f) && whole(half, two))
+        assertFalse("let go slowly it settles", whole(half, half + 0.05f, vx = fast + 1f))
+        assertFalse("from 1/3 it goes to 1/2, however far it was thrown", whole(third, half + 0.05f) || whole(third, 0.4f))
+        assertFalse("pulled to the right and flicked back it goes to 1/2", whole(half, half - 0.05f))
+        assertFalse("with a panel open it stays on 2/3", whole(two, two + 0.05f, panel = true) || whole(half, half + 0.05f, panel = true))
+        assertFalse("no lines, no such place", whole(0.5f, 0.55f, w = 1100f) || whole(0.5f, 0.55f, w = 872f, kind = WindowKind.FOLD_SPLIT))
+    }
+
     /**
      * 2.0.0 b68 item 21 (user "태블릿 이상태, 가사 좌우분할이 아님"): a wide tablet pane beside the pages opens the lyrics in
      * its right half, the cover and the plateau in its left; a narrow one keeps its one-column lyrics page. (12-25: that wide

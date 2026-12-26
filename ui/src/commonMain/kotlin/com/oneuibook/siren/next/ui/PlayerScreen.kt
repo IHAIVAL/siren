@@ -188,6 +188,8 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
     // (docs/STUTTER_ROUND3_PLAN.md U1, on the tablet: a panel widens the pane from one line to another, and the handle
     // takes it anywhere. Where the screen is composed the share of the moment is not read either, but [shareStood])
     fun shareNow() = SplitShare.resolve(kind, win.w, picked)
+    // (the glide to a line: [to] that line; [from]: the one the player rested on alone before a panel widened it, for the way back)
+    val shareGlide = remember(shareKey) { object { var job: kotlinx.coroutines.Job? = null; var to by mutableStateOf<Float?>(null); var from: Float? = null } }
     // (old: out of the full window the split comes back at the ratio it had before the handle was dragged there. The
     // drag to the full window goes through the largest share on its way, and that was what Next remembered and came
     // back to, pages 23 : player 77 on the tablet: Ally QA 12-06. The ratio from before the drag is put back once the
@@ -196,19 +198,21 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
     androidx.compose.runtime.LaunchedEffect(shareKey) {
         androidx.compose.runtime.snapshotFlow { motion.expand.value }.collect { e ->
             if (e >= 1f && shareBack.on) {
-                shareBack.on = false
+                shareBack.on = false; shareGlide.to = null
                 val v = shareBack.value?.let { SplitShare.rest(kind, win.w, it, panelThere()) }
                 picked = v
                 prefs.edit().apply { if (v == null) remove(shareKey) else putFloat(shareKey, v) }.apply()
-            } else if (e <= 0f && !shareBack.held) shareBack.on = false
+            } else if (e <= 0f && !shareBack.held && shareBack.on) {
+                shareBack.on = false
+                // (flicked to the full window and called back on the way: it settles from where it was let go)
+                if (shareGlide.job?.isActive != true) shareGlide.to = null
+            }
         }
     }
     // (b68 item 27: the tablet's handle settles on a line when let go, gliding there. The pane's form is where the
     // handle is, [Layout.compute]: nothing here holds one or sets it, 12-25)
     val shareScope = androidx.compose.runtime.rememberCoroutineScope()
     var dragging by remember { mutableStateOf(false) }
-    // ([to]: the line it is gliding to; [from]: the one the player rested on alone before a panel widened it, for the way back)
-    val shareGlide = remember(shareKey) { object { var job: kotlinx.coroutines.Job? = null; var to: Float? = null; var from: Float? = null } }
     val linesNow = SplitShare.lines(kind, win.w)
     // (a tablet split with no lines, whose handle rests anywhere: its form stays while a finger has the handle, and goes over
     // to the one for where it was let go; null at rest)
@@ -1898,8 +1902,15 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                 onRelease = { vx ->
                     // (b68 item 27: let go beside the pages, it glides to a line)
                     val now = shareNow()
-                    val to = if (motion.expand.value <= 0f && motion.expand.targetValue <= 0f) SplitShare.snap(kind, win.w, now, vx, panelThere()) else null
-                    if (to != null) { Haptics.play(hapticView, Haptics.Kind.SNAP); glideShare(to) }
+                    val beside = motion.expand.value <= 0f && motion.expand.targetValue <= 0f
+                    val to = if (beside) SplitShare.snap(kind, win.w, now, vx, panelThere()) else null
+                    if (to != null) Haptics.play(hapticView, Haptics.Kind.SNAP)
+                    // (flicked on from 1/2 it takes the whole window, at the finger's pace; the share stays where it was let go
+                    // on that way, as a drag there leaves it, and is put back once the window is full)
+                    if (to != null && SplitShare.flicksWhole(kind, win.w, shareBack.value ?: now, now, vx, panelThere())) {
+                        shareGlide.to = to; shareBack.on = true
+                        motion.run(motion.expand, 1f, velocity = -vx / ((win.w - SplitShare.BAND) * (1f - now)))
+                    } else if (to != null) glideShare(to)
                 },
             ) { v -> picked = v; prefs.edit().putFloat(shareKey, v).apply() }
         } }

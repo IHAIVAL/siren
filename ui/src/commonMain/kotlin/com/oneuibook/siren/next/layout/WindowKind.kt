@@ -135,6 +135,16 @@ object SplitShare {
     }
 
     /**
+     * The handle flicked on to the left by a finger that took it at 1/2, the player alone ([from], [share] and [vx] as [snap]'s):
+     * the next place that way is the whole window. The way there by a drag is as long as the pages are wide, 698dp on the Tab
+     * S10+, where it was 465 from 2/3 (12-27; my addition, the user has not judged it).
+     */
+    fun flicksWhole(kind: WindowKind, w: Float, from: Float, share: Float, vx: Float, panel: Boolean): Boolean {
+        val half = snaps(kind, w, panel).lastOrNull() ?: return false
+        return !panel && vx <= -SNAP_FLING && kotlin.math.abs(from - half) < 0.02f && share >= half - 1e-4f
+    }
+
+    /**
      * Where a share stands at rest (user 12-23, the Tab S10+ with the pages at 26 %: "1대2아닌데"): on the nearer of the [snaps]
      * where there are any, whatever was remembered or a drag on its way to the full window left; else as it is. (1/2, where a
      * player alone rests, is as far from 1/3 as from 2/3: a panel opened there widens it)
