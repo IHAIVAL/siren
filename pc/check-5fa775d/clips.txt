@@ -1,0 +1,27 @@
+read: Probe(mime=video/avc, w=480, h=480, ms=3200, frames=96, hdr=false, bytes=7381, plays=true), [], null
+in the panel: 30.0 a second
+red 16102, blue 16094, red over blue: true, changed 31944
+over the whole window: 30.0 a second
+after the graphics card was lost: 30.5 a second
+minimized: 0.0 a second
+back again: 30.0 a second
+under another window: 0.0 a second
+in sight again: 30.0 a second
+under one that is nearly all hole: 0.0 a second
+FAIL under one that is nearly all hole, 0.0 pictures a second: opens 2, errors 0, reopened 0, surface back 0, open 1, at rest, 480x480 as 254x254, 3.5 ms a picture (at most 112), 923 shown, 0 late, seen false
+under a clear one: 30.0 a second
+under one without a title that nobody uses: 0.0 a second
+FAIL under one without a title that nobody uses, 0.0 pictures a second: opens 2, errors 0, reopened 0, surface back 0, open 1, at rest, 480x480 as 254x254, 3.4 ms a picture (at most 112), 1045 shown, 0 late, seen false
+read: Probe(mime=video/avc, w=720, h=1280, ms=4000, frames=96, hdr=false, bytes=15348, plays=true), [], null
+a tall one in the panel: 24.0 a second
+a tall one in the panel: red 38895, blue 14337, red over blue: true, changed 75477
+a tall one over the whole window: 24.0 a second
+a tall one over the whole window: red 86078, blue 43731, red over blue: true, changed 122964
+paused: 0.0 a second
+clips: opens 4, errors 0, reopened 0, surface back 0, open 0, 720x1280 as 296x526, 4.2 ms a picture (at most 112), 1262 shown, 0 late
+frames, one stays 15.6 ms on the screen:
+  page: 57 in 9 goes, middle 29.0, 95 % 200.5, longest 1222.3 ms, 22 over 31.3 (thread held 1, made 9, drawn 12)
+  drag: 64 in 3 goes, middle 16.0, 95 % 33.0, longest 210.4 ms, 8 over 31.3 (thread held 1, made 0, drawn 7)
+  scroll: 9 in 1 goes, middle 31.0, 95 % 85.0, longest 85.0 ms, 4 over 31.3 (thread held 0, made 0, drawn 4)
+  still for 33 s: 110 frames; while a song played, 97 s: 1948
+  the longest: 1222.3 page (held 1043.0, made 1.9, drawn 177.4), 299.6 page (held 1.9, made 148.3, drawn 149.4), 273.1 page (held 0.0, made 0.0, drawn 273.1), 271.7 page (held 0.5, made 255.3, drawn 15.9), 210.4 drag (held 152.8, made 5.3, drawn 52.3)
