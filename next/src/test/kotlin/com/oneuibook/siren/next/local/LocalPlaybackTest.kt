@@ -959,7 +959,7 @@ class LocalPlaybackTest {
         val ahead = ArrayList<String>()
         p.playable = { it.net == null || !away }
         p.onUnreachable = { said++ }
-        p.onAhead = { t, n -> ahead += "${t.title}>${n?.title}" }
+        p.onAhead = { t, n, _ -> ahead += "${t.title}>${n?.title}" }
         val l = served(2, 3, 5)
         p.play(l, 0)
         assertEquals("Song 1>Song 4", ahead.last())

@@ -1,14 +1,20 @@
 package com.oneuibook.siren.next.desktop.link
 
 import android.os.Handler
+import com.oneuibook.siren.next.core.ffi.KeptFile
+import com.oneuibook.siren.next.core.ffi.LentFile
 import com.oneuibook.siren.next.core.ffi.SirenLink
+import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.desktop.Pc
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.app.OwnWords
 import com.oneuibook.siren.next.link.LinkHost
 import com.oneuibook.siren.next.link.LinkNames
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.output.DeviceForm
 import com.oneuibook.siren.next.ytm.YtmFallback
 import com.oneuibook.siren.next.ytm.YtmItem
+import java.io.File
 
 /** Who does the names on the network ([WindowsNames]; a test's own). [core]: whom to tell. */
 fun interface LinkNet { fun names(main: Handler, core: () -> SirenLink): LinkNames }
@@ -31,6 +37,12 @@ internal class PcLink(private val app: PcApp, private val net: LinkNet) : LinkHo
     override fun permitted() = true
     override fun onYtm(title: String, artist: String, durationMs: Long): YtmItem? =
         (app.sameSong.onYtm(YtmFallback.Want("link:$title|$artist", title, artist, durationMs)) as? YtmFallback.Found.Song)?.item
+    override fun file(song: LocalSong) = app.folders.file(song.trackId.value)?.let { File(it.file) }?.takeIf { it.isFile }?.let { LentFile.Path(it.name.wire(), it.path.wire()) }
+    override fun picture(song: LocalSong) = song.art.takeIf { it.isNotEmpty() }?.let { app.folders.picture(it, 1200) }
+    override fun words(song: LocalSong) = app.folders.file(song.trackId.value)?.let { OwnWords.beside(File(it.file)) }
+    override val room get() = app.kept.room
+    override fun keep(song: KeptFile) = app.kept.keep(song)
+    override fun kept() = app.kept.read()
     // (Windows gives a name announced again another one while it still holds the first: that is no sign of a second Siren with this id)
     override fun names(core: () -> SirenLink, taken: () -> Unit) = net.names(app.main, core)
 

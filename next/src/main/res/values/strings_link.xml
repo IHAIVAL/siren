@@ -18,7 +18,7 @@
     <string name="link_none_found">None yet. Open Siren on your other device on the same Wi-Fi.</string>
     <string name="link_idle">Not playing</string>
     <string name="link_searching">Looking on this Wi-Fi</string>
-    <string name="link_note">Pick a device in the player\'s output list to move what plays here to it (Spotify, YouTube Music, shared playlists and song files); this device then works as its remote, and this phone in the same list takes it back. Messages are encrypted with your devices\' shared key and stay on your Wi-Fi, with no server. A Siren that is fully closed doesn\'t show.</string>
+    <string name="link_note">Pick a device in the player\'s output list to move what plays here to it (Spotify, YouTube Music, shared playlists and song files); this device then works as its remote, and this phone in the same list takes it back. A song file that device doesn\'t have plays from this one, so keep Siren running on both while you listen. Everything is encrypted with your devices\' shared key and stays on your Wi-Fi, with no server. A Siren that is fully closed doesn\'t show.</string>
     <string name="link_problem">Network: %1$s</string>
     <string name="link_hand_failed">Couldn\'t start on %1$s.</string>
     <string name="link_nothing_playable">None of these songs can play on this device.</string>
@@ -40,4 +40,32 @@
     <string name="link_sync_last">Last update from %1$s at %2$s</string>
     <string name="link_covers_coming">Covers still to come: %1$d. They go on coming while a device that has them is on too.</string>
     <string name="link_covers_full">Your covers are over 1 GB together, so %1$d could not come. Remove some in Settings > Storage and they will.</string>
+    <!-- 다른 기기에 있는 곡 듣기, 곡 파일 보내기 (L4) -->
+    <string name="link_song_away">%1$s can\'t be reached, so its songs can\'t play here. Both devices need the same Wi-Fi with Siren open.</string>
+    <string name="link_song_held">The connection to %1$s was lost, so the song paused here. Press ▶ to go on once it is back.</string>
+    <string name="lent_song">Song on your other device</string>
+    <string name="give_title">Send to another device</string>
+    <string name="give_nobody">None of your devices is connected now. Open Siren on the device that should get the songs, on the same Wi-Fi.</string>
+    <string name="give_old">%1$s · needs a Siren update</string>
+    <string name="give_note">The song files are copied and stay in the other device\'s on-device music. Keep Siren open on both devices until they are sent.</string>
+    <string name="give_stop">Stop sending</string>
+    <string name="give_starting">Getting ready</string>
+    <string name="give_going">%1$d / %2$d · %3$s · %4$d%%</string>
+    <string name="give_waiting">Waiting for %1$s · %2$d / %3$d</string>
+    <string name="give_had">%1$d already there were left as they are.</string>
+    <string name="give_sent">Songs sent to %1$s: %2$d.</string>
+    <string name="give_sent_had">Already on %1$s.</string>
+    <string name="give_sent_part">Songs sent to %1$s: %2$d. Not sent: %3$d.</string>
+    <string name="give_sent_full">%1$s has too little free space, so sending stopped. Songs sent: %2$d.</string>
+    <string name="give_sent_stopped">Sending stopped. Songs sent to %1$s: %2$d.</string>
+    <string name="give_came">Songs received from %1$s: %2$d. They are in your on-device music.</string>
+    <string name="give_came_had">The songs from %1$s are already on this device.</string>
+    <string name="give_came_part">Songs received from %1$s: %2$d. Not received: %3$d.</string>
+    <string name="give_came_full">This device has too little free space, so receiving stopped. Songs received from %1$s: %2$d.</string>
+    <string name="give_came_stopped">Receiving stopped. Songs received from %1$s: %2$d.</string>
+    <string name="give_lost">The connection to %1$s was lost, so sending stopped. Songs moved: %2$d.</string>
+    <string name="give_group">Sending songs</string>
+    <string name="give_to">To %1$s</string>
+    <string name="give_from">From %1$s</string>
+    <string name="give_group_note">Keep Siren open on both devices until all songs are there. Tap a row to stop it.</string>
 </resources>

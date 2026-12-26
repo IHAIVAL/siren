@@ -117,7 +117,7 @@ internal class SongInfoLoad(private val app: SirenApp, private val ctx: Context,
     // ---- the song's own source
 
     private fun device(): DevicePart? {
-        val song = app.library.byId()[track.id.value] ?: return null
+        val song = app.library.song(track.id.value) ?: return null
         val by = app.library.group(false)[song.artistKey].orEmpty()
         val album = app.library.group(true)[song.albumKey].orEmpty()
         val named = song.artist.isNotEmpty() && song.artist != ctx.getString(R.string.unknown_artist)
@@ -404,7 +404,7 @@ internal class SongInfoLoad(private val app: SirenApp, private val ctx: Context,
                 albumUri = if (t.albumId.isEmpty()) "" else "spotify:album:" + t.albumId, albumName = t.album,
                 artistUri = if (t.artistId.isEmpty()) "" else "spotify:artist:" + t.artistId, artistName = t.artist)
             Source.YTM -> Ytm.item(YtmItem(YtmKind.SONG, t.id.local, t.title, t.artist, t.artist, t.album, t.albumId, t.artistId, t.artUrl.orEmpty(), t.durationMs))
-            Source.LOCAL -> app.library.byId()[t.id.value]?.let { LocalLibrary.item(it) }
+            Source.LOCAL -> app.library.song(t.id.value)?.let { LocalLibrary.item(it) }
         }
 
         private fun year(y: Int) = if (y in 1000..9999) y.toString() else ""

@@ -13,6 +13,10 @@
 //!  - `dig`, `doc`  what the devices keep the same: every document's name and hash, and one document.
 //!  - `docp`  a piece of a document too long for one word, for a device whose `dig` says that it takes them (`long`).
 //!  - `want`, `part`  a piece of a cover's file asked for, and that piece.
+//!  - `lane`  "dial me for songs, and say `w`": to the device that dialled the talk ([`crate::lane`]).
+//!  - `give`  "keep these songs of mine": the parcel's id `g` and its songs; the other fetches the files over lanes.
+//!  - `gave`  how far that is: `done`, `had` (it had them already), `failed`, the song on its way, its percent, `st`.
+//!  - `nogive`  the parcel is off, from either side.
 
 use siren_play::state::Quality;
 use siren_text::json::{Object, Value};
@@ -30,6 +34,10 @@ pub const DOC: &str = "doc";
 pub const DOC_PIECE: &str = "docp";
 pub const WANT: &str = "want";
 pub const PART: &str = "part";
+pub const LANE: &str = "lane";
+pub const GIVE: &str = "give";
+pub const GAVE: &str = "gave";
+pub const NO_GIVE: &str = "nogive";
 
 /// Most songs a session carries: the playing one and those around it.
 pub const MAX_SONGS: usize = 200;
@@ -53,6 +61,9 @@ pub struct Song {
     pub artist_id: String,
     /// A song file's uri on the sending device: only that device can open it.
     pub uri: String,
+    /// The device whose song file it is, when that is not the session's own ([`Session::device`]): one played from another
+    /// device's file.
+    pub dev: String,
 }
 
 impl Song {
@@ -69,6 +80,7 @@ impl Song {
             .put("albumId", &*self.album_id)
             .put("artistId", &*self.artist_id)
             .put("uri", &*self.uri)
+            .put_if(!self.dev.is_empty(), "dev", &*self.dev)
             .into()
     }
 
@@ -89,6 +101,7 @@ impl Song {
             album_id: o.text("albumId"),
             artist_id: o.text("artistId"),
             uri: o.text("uri"),
+            dev: Some(o.text("dev")).filter(|d| valid_id(d)).unwrap_or_default(),
         })
     }
 }
@@ -151,6 +164,11 @@ pub struct Session {
 impl Session {
     pub fn current(&self) -> &Song {
         &self.songs[self.index]
+    }
+
+    /// The device that has `x`, one of its "local" songs.
+    pub fn owner_of<'a>(&'a self, x: &'a Song) -> &'a str {
+        if x.dev.is_empty() { &self.device } else { &x.dev }
     }
 
     /// Where the playing song is at `now` (wall clock) on this device.
@@ -262,6 +280,8 @@ pub struct Peer {
     pub title: String,
     pub artist: String,
     pub playing: bool,
+    /// It lends its song files and takes others' ([`crate::lane`]).
+    pub files: bool,
 }
 
 impl Peer {
@@ -275,6 +295,7 @@ impl Peer {
             .put("title", &*self.title)
             .put("artist", &*self.artist)
             .put("playing", self.playing)
+            .put_if(self.files, "files", true)
             .into()
     }
 
@@ -289,6 +310,7 @@ impl Peer {
             title: short("title", 200),
             artist: short("artist", 200),
             playing: o.bool("playing", false),
+            files: o.bool("files", false),
             id,
         })
     }

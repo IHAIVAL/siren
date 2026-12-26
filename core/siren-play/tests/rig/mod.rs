@@ -107,6 +107,15 @@ pub struct World {
     pub takes_focus: Option<i64>,
     /// What `/me/player` says.
     pub answer: Option<Heard>,
+    /// Another device whose songs can't be had now, but for those kept here (their nets).
+    pub away: bool,
+    pub kept: Vec<String>,
+    /// What was said of songs that can't be had, by their titles.
+    pub unreachable: Vec<Option<String>>,
+    /// The songs told of ahead.
+    pub later: Vec<String>,
+    /// This device's own songs, for the ∞ after a queue.
+    pub library: Vec<PhoneSong>,
 }
 
 impl World {
@@ -270,14 +279,15 @@ impl Shell for Phone {
     fn read_gains(&self, _: &str, _: bool) {}
     fn read_quality(&self, _: &PhoneSong) {}
     fn forget_stream(&self, _: &str) {}
-    fn playable(&self, _: &PhoneSong) -> bool {
-        true
+    fn playable(&self, s: &PhoneSong) -> bool {
+        let w = self.0.w();
+        !w.away || s.net.as_ref().is_none_or(|n| w.kept.contains(n))
     }
     fn library_size(&self) -> usize {
-        0
+        self.0.w().library.len()
     }
     fn library(&self) -> Vec<PhoneSong> {
-        Vec::new()
+        self.0.w().library.clone()
     }
     fn find(&self, _: Vec<i64>, _: Vec<String>) -> Vec<PhoneSong> {
         Vec::new()
@@ -291,8 +301,12 @@ impl Shell for Phone {
     }
     fn say_failed(&self) {}
     fn say_held(&self) {}
-    fn say_unreachable(&self) {}
-    fn ahead(&self, _: &PhoneSong, _: Option<&PhoneSong>) {}
+    fn say_unreachable(&self, s: Option<&PhoneSong>) {
+        self.0.w().unreachable.push(s.map(|s| s.title.clone()));
+    }
+    fn ahead(&self, _: &PhoneSong, _: Option<&PhoneSong>, later: Vec<String>) {
+        self.0.w().later = later;
+    }
     fn art_changed(&self, _: &PhoneSong) {}
     fn holds_next(&self) -> bool {
         false

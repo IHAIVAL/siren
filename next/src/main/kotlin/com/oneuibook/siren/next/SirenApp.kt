@@ -175,6 +175,10 @@ class SirenApp : Application() {
     /** Siren 링크: the user's other Sirens on the same Wi-Fi (hand over, remote). */
     lateinit var link: com.oneuibook.siren.next.link.Link
         internal set
+    /** "다른 기기로 보내기", as the shared screens ask for it. */
+    var giving: com.oneuibook.siren.next.link.Giving? = null
+        get() = field ?: if (::link.isInitialized) link else null
+        internal set
     /** Siren 링크 L3: shared playlists, the app's likes and lyric links kept the same on the user's paired Sirens. */
     val share = com.oneuibook.siren.next.link.LinkShare(this)
     /** Android Auto: the lists and picks of the car's screen (car/). */
@@ -370,7 +374,7 @@ class SirenApp : Application() {
         library = com.oneuibook.siren.next.local.PhoneLibrary(this, io, prefs, finder = Executors.newSingleThreadExecutor { r -> Thread(r, "local-find") })
         net = com.oneuibook.siren.next.net.NetMusic(this, prefs, library)
         library.onReload = { io.execute { net.publish() } }
-        library.netFile = { t -> t.net?.let { n -> com.oneuibook.siren.next.local.FileFacts(bytes = net.size(n), place = net.sources.get(n.substringBefore('.'))?.name.orEmpty(), added = t.added) } }
+        library.netFile = { t -> t.net?.let { n -> com.oneuibook.siren.next.local.FileFacts(bytes = net.size(n), place = net.sources.get(n.substringBefore('.'))?.name ?: t.lender?.let { link.lenderName(t) }.orEmpty(), added = t.added) } }
         com.oneuibook.siren.next.local.LocalArt.netMissing = { f -> net.makeArt(f) }
         val focus = com.oneuibook.siren.next.local.LocalFocus(this, { local.onFocusChange(it) }, { if (!ownSwitch()) local.onNoisy() })
         local = com.oneuibook.siren.next.local.LocalPlayback(store, library, prefs,
@@ -404,9 +408,9 @@ class SirenApp : Application() {
         local.onFailed = { say(getString(R.string.playback_failed)) }
         // (music servers, plan 4: a song whose server isn't there is dimmed, passed over, and said when it is tapped)
         local.playable = { t -> t.net?.let { net.playable(it) } ?: true }
-        local.onUnreachable = { say(getString(R.string.net_away)); net.check(again = true) }
-        local.onAhead = { t, next -> net.playing(t.net, next?.net) }
-        local.onStreamHeld = { say(getString(R.string.stream_held)) }
+        local.onUnreachable = { t -> if (t?.lender == null || !link.sayAway(t)) { say(getString(R.string.net_away)); net.check(again = true) } }
+        local.onAhead = { t, next, later -> net.playing(t.net, next?.net, later) }
+        local.onStreamHeld = { if (store.value.track?.let { link.sayHeld(it.id.value) } != true) say(getString(R.string.stream_held)) }
         // (YouTube Music's up-next after a list of its songs, and a song's radio, user 12-12; signed in: the account's own)
         val ytmRadio by lazy { com.oneuibook.siren.next.ytm.YtmRadio(com.oneuibook.siren.next.ytm.Ytm.catalog) }
         local.radio = { seed, cont, done ->
@@ -439,7 +443,7 @@ class SirenApp : Application() {
             override fun pageLevel(k: Float) = SpotifyWebDevice.setLevel(k)
 
             override fun libraryRead() = library.state.value.loaded
-            override fun file(e: Entry) = library.byId()["local:" + e.id] ?: library.songs.firstOrNull { it.uri == e.uri }
+            override fun file(e: Entry) = library.song("local:" + e.id) ?: library.songs.firstOrNull { it.uri == e.uri }
             override fun loggedIn() = auth.loggedIn
             override fun findLocal(e: Entry) = sameSong.onPhone(e)
             override fun findOnSpotify(e: Entry, done: (Entry?) -> Unit) {
@@ -669,9 +673,10 @@ class SirenApp : Application() {
         com.oneuibook.siren.next.lyrics.LyricsTitle.lookup = com.oneuibook.siren.next.lyrics.LyricsTitle.Lookup(
             com.oneuibook.siren.next.lyrics.Genius(LyricsHttp.URL), { "genius" in browse.lyrics.asked(sync = false) },
             pick.providers.firstOrNull { it.id == "netease" }, pick.providers.firstOrNull { it.id == "qq" })
-        // (the .lrc beside a song on the user's own music server comes before every provider)
-        fun fileWords(q: com.oneuibook.siren.next.lyrics.LyricsQuery, wantKo: Boolean) = q.key.takeIf { it.startsWith("local:net.") }?.let {
-            com.oneuibook.siren.next.lyrics.FileWords.of(runCatching { net.words(it.removePrefix("local:net.")) }.getOrNull(), getString(R.string.net_lyrics), q.durationMs, wantKo)
+        // (the .lrc beside a song on the user's own music server, or that came with one from their other device, comes before every provider)
+        fun fileWords(q: com.oneuibook.siren.next.lyrics.LyricsQuery, wantKo: Boolean) = q.key.takeIf { it.startsWith("local:") }?.let {
+            val words = if (it.startsWith("local:net.")) runCatching { net.words(it.removePrefix("local:net.")) }.getOrNull() else keptSongs.words(it)
+            com.oneuibook.siren.next.lyrics.FileWords.of(words, getString(R.string.net_lyrics), q.durationMs, wantKo)
         }
         fun wantKo() = korean && browse.lyrics.koTrans()
         fun syncIds() = browse.lyrics.asked(sync = true)
@@ -1011,6 +1016,9 @@ class SirenApp : Application() {
         browse.looksCame(keys)
         if (com.oneuibook.siren.next.playback.SongVideos.PREF_ON in keys) videos.again()
     }
+
+    /** The song files the user's other devices sent here. */
+    internal val keptSongs by lazy { com.oneuibook.siren.next.local.KeptSongs(this, library) }
 
     /** The same song on another source ([com.oneuibook.siren.next.playback.SameSong]). */
     internal val sameSong by lazy { com.oneuibook.siren.next.playback.SameSong(this, com.oneuibook.siren.next.ci.Ci.on) }

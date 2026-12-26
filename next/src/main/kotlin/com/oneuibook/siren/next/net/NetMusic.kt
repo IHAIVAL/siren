@@ -19,6 +19,7 @@ import com.oneuibook.siren.next.core.ffi.ServerStatus
 import com.oneuibook.siren.next.core.ffi.ServerStream
 import com.oneuibook.siren.next.core.ffi.ServerTags
 import com.oneuibook.siren.next.core.ffi.ServerTried
+import com.oneuibook.siren.next.core.ffi.SirenLink
 import com.oneuibook.siren.next.core.ffi.Staying
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.local.LocalLibrary
@@ -200,10 +201,33 @@ class NetMusic(
     /** The song [net] for the core's player, which connects to its server when it opens it. */
     fun stream(net: String): ServerStream = core.stream(net)
 
-    /** The songs playing now and next: copied whole into the play cache, as far as its setting allows; not on mobile data. */
-    fun playing(now: String?, next: String?) = core.playing(now, next)
+    /**
+     * The songs playing now and next: copied whole into the play cache, as far as its setting allows; not on mobile data. Of
+     * those [later] in the queue the ones of another of the user's devices are, too: it may leave.
+     */
+    fun playing(now: String?, next: String?, later: List<String> = emptyList()) = core.playing(now, next, later)
 
-    /** False when the song [net] can't be played now: its server can't be had and it isn't kept on the phone. */
+    // ---- songs on another of the user's devices ("link.<device>.<its id there>"), played from there (Siren 링크)
+
+    private val lenderFlow = MutableStateFlow(0)
+    /** Goes up when a device that lends its songs comes or goes: what [playable] says may be another then. */
+    val lenders: StateFlow<Int> = lenderFlow
+
+    /** Those devices are the ones [link] finds, from now on. */
+    fun lendFrom(link: SirenLink) = core.lendFrom(link)
+
+    /** A device came ([back]) or went. */
+    fun lendersChanged(back: Boolean) {
+        core.othersChanged()
+        lenderFlow.value++
+        // (the pictures that could not be had while it was away are asked for again)
+        if (back) Images.version++
+    }
+
+    /** [song], one of theirs, with the picture of its album as this device keeps it. */
+    fun lent(song: PhoneSong): PhoneSong = core.otherSong(song)
+
+    /** False when the song [net] can't be played now: its server or device can't be had and it isn't kept on the phone. */
     fun playable(net: String): Boolean = core.playable(net)
 
     /** Whether servers are asked at all on the network there is now. */

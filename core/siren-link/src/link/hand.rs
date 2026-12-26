@@ -230,7 +230,16 @@ impl Desk {
                     s.heard(from, kind, body);
                 }
             }
+            // (it dialled the talk, so this device can't dial it; it can)
+            Heard::Lane { from, word } => {
+                let me = self.me.clone();
+                let _ = named("siren-link-answer", move || {
+                    let _ = me.lanes.come(&from.id, &word);
+                });
+            }
+            Heard::Parcel { from, kind, body } => self.parcel_heard(from, kind, &body),
             Heard::Gone(p) => {
+                self.parcels_wait(&p.id);
                 self.watchers.retain(|w| *w != p.id);
                 if self.is_remote_of(&p.id) {
                     self.lose_remote();
@@ -291,7 +300,7 @@ impl Desk {
         let me = self.me.clone();
         let (turn, starts) = (self.turn, me.here.starts());
         let looks = move || {
-            let found = find(&*me.shell, &s, &me.my_id);
+            let found = find(&*me.shell, &s, &me.my_id, &|dev| me.lanes.is_there(dev));
             me.post(move |d| {
                 // (another song came meanwhile, or one was started here: that one stays)
                 if d.turn == turn && d.me.here.starts() == starts {
@@ -484,7 +493,7 @@ impl Desk {
     fn show_session(&mut self, from: Peer, s: Session) {
         let now = self.me.times();
         let my_id = &self.me.my_id;
-        let mine = |x: &Song| (x.src == "local" && s.device == *my_id).then(|| format!("local:{}", x.id));
+        let mine = |x: &Song| (x.src == "local" && s.owner_of(x) == *my_id).then(|| format!("local:{}", x.id));
         let shown = self.me.store.show(|st| session::view(st, &s, &from, now, &mine));
         if let Some(r) = &mut self.remote {
             r.peer = from;

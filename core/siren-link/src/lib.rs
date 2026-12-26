@@ -6,6 +6,7 @@ pub mod code;
 mod find;
 pub mod here;
 pub mod hub;
+pub mod lane;
 pub mod link;
 pub mod net;
 pub mod pair;
