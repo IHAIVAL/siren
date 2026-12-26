@@ -1,0 +1,72 @@
+package io.github.ihaival.siren.soloistprobe
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import java.io.DataInputStream
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.security.MessageDigest
+import java.util.Base64
+import kotlin.concurrent.thread
+
+class WsTest {
+    private fun server(rightKey: Boolean = true, talk: (Socket, DataInputStream) -> Unit): Int {
+        val s = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
+        thread(isDaemon = true) {
+            s.accept().use { c ->
+                val i = DataInputStream(c.getInputStream())
+                val head = StringBuilder()
+                while (!head.endsWith("\r\n\r\n")) head.append(i.readByte().toInt().toChar())
+                val key = head.lines().first { it.startsWith("Sec-WebSocket-Key: ") }.removePrefix("Sec-WebSocket-Key: ")
+                val a = if (rightKey) Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray())) else "x"
+                c.getOutputStream().write("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: $a\r\n\r\n".toByteArray())
+                talk(c, i)
+            }
+        }
+        return s.localPort
+    }
+    private fun frame(first: Int, body: ByteArray): ByteArray =
+        byteArrayOf(first.toByte()) + (if (body.size < 126) byteArrayOf(body.size.toByte()) else byteArrayOf(126, (body.size shr 8).toByte(), body.size.toByte())) + body
+
+    @Test fun readsWholeAndSplitMessagesAndAnswersPings() {
+        var pong = ByteArray(0)
+        val long = "가".repeat(200)
+        val port = server { c, i ->
+            val o = c.getOutputStream()
+            o.write(frame(0x81, "one".toByteArray()))
+            o.write(frame(0x01, "tw".toByteArray()) + frame(0x89, "hey".toByteArray()) + frame(0x80, "o".toByteArray()))
+            val h = ByteArray(6).also(i::readFully) // masked, as a client must
+            pong = ByteArray(h[1].toInt() and 127).also(i::readFully).mapIndexed { n, b -> (b.toInt() xor h[2 + n % 4].toInt()).toByte() }.toByteArray()
+            o.write(frame(0x81, long.toByteArray()) + frame(0x88, ByteArray(0)))
+        }
+        Ws(port).use { w ->
+            assertEquals("one", w.read())
+            assertEquals("two", w.read())
+            assertEquals(long, w.read())
+            assertNull(w.read())
+        }
+        assertEquals("hey", String(pong))
+    }
+
+    @Test fun commandsAreMaskedJson() {
+        var text = ""
+        val port = server { c, i ->
+            i.readByte()
+            val n = i.readByte().toInt() and 127
+            val m = ByteArray(4).also(i::readFully)
+            text = String(ByteArray(n).also(i::readFully).mapIndexed { k, b -> (b.toInt() xor m[k % 4].toInt()).toByte() }.toByteArray())
+            c.getOutputStream().write(frame(0x81, "x".toByteArray()))
+        }
+        Ws(port).use { it.command("get_state"); it.read() }
+        assertEquals("""{"type":"command","command":"get_state"}""", text)
+    }
+
+    @Test fun refusesOtherPlacesAndOtherServers() {
+        assertThrows(IOException::class.java) { Ws(80, "192.0.2.1") }
+        assertThrows(IOException::class.java) { Ws(server(rightKey = false) { _, _ -> Thread.sleep(200) }) }
+    }
+}

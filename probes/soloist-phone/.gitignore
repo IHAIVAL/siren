@@ -3,3 +3,4 @@ build/
 .gradle/
 /libs/
 local.properties
+keystore.properties

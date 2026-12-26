@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- the walk through all steps, for CI's emulator: am instrument -w -e part … (Walk.kt) -->
+    <instrumentation
+        android:name=".Walk"
+        android:targetPackage="io.github.ihaival.siren.soloistprobe" />
+</manifest>

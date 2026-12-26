@@ -100,6 +100,11 @@ static void auth(void) {
              paired ? "true" : "false", paired ? "true" : "false");
     event(b);
 }
+static int seconds(void) {
+    const char *t = getenv("FAKE_SONG_S");
+    return t ? atoi(t) : 6;
+}
+static int position; // milliseconds into the song
 static void state(const char *status, int bits) {
     char b[900], q[20] = "null";
     if (bits) snprintf(q, sizeof q, "%d", bits);
@@ -107,8 +112,8 @@ static void state(const char *status, int bits) {
              "{\"type\":\"playback_state\",\"status\":\"%s\",\"audio_quality\":{\"tier\":\"%s\",\"source_bit_depth\":%s},"
              "\"item\":{\"uri\":\"spotify:track:fakefakefake%d\",\"entity_type\":\"track\",\"decorations\":{\"identity\":{\"name\":\"Secret Song %d\"},"
              "\"creators\":[{\"entity\":{\"entity_type\":\"artist\",\"decorations\":{\"identity\":{\"name\":\"Secret Artist\"}}}}],"
-             "\"playback\":{\"duration_ms\":6000}}},\"position\":{\"position_ms\":0,\"timestamp_ms\":0,\"speed\":1.0},\"volume\":100,\"is_active\":true}",
-             status, bits ? "lossless" : "unknown", q, song, song);
+             "\"playback\":{\"duration_ms\":%d}}},\"position\":{\"position_ms\":%d,\"timestamp_ms\":0,\"speed\":1.0},\"volume\":100,\"is_active\":true}",
+             status, bits ? "lossless" : "unknown", q, song, song, seconds() * 1000, position);
     event(b);
 }
 
@@ -229,13 +234,13 @@ static void play(void) {
     pa_stream_set_state_callback(s, (pa_stream_notify_cb_t)woke, NULL);
     pa_stream_connect_playback(s, NULL, NULL, 0, NULL, NULL);
     while (pa_stream_get_state(s) != STR_READY) pa_threaded_mainloop_wait(loop);
-    const char *t = getenv("FAKE_SONG_S");
-    int length = 44100 * (t ? atoi(t) : 6);
+    int length = 44100 * seconds();
     uint32_t r = 1;
     static float b[882];
     while (!quit) {
-        if (song) state("playing", 0); // (the bit depth comes a little later, as Spotify's document says)
         song++;
+        position = 0;
+        state("playing", 0); // (the bit depth comes a little later, as Spotify's document says)
         for (int at = 0; at < length && !quit;) {
             if (pa_stream_writable_size(s) < sizeof b) {
                 pa_threaded_mainloop_unlock(loop);
@@ -249,6 +254,7 @@ static void play(void) {
             }
             pa_stream_write(s, b, sizeof b, NULL, 0, 0);
             if (at < 441 * 100 && at + 441 >= 441 * 100) state("playing", 24);
+            position = at / 44 - (at > 88200 ? 2000 : at / 44); // (about two seconds wait to be heard)
             at += 441;
         }
     }

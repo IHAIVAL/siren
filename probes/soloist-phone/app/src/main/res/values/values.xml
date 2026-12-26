@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Korean only, on purpose: a probe for one person (docs/SOLOIST_PHONE_PLAN.md 10.1) -->
+    <string name="app_name">Soloist 시험</string>
+    <style name="Probe" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+    </style>
+</resources>

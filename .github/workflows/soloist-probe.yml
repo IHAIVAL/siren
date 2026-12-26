@@ -1,14 +1,18 @@
 name: Soloist probe
 
-# The separate probe app of docs/SOLOIST_PHONE_PLAN.md, never part of Siren (probes/soloist-phone/README.md).
+# The separate probe app of docs/SOLOIST_PHONE_PLAN.md, never part of Siren (probes/soloist-phone/README.md). Soloist
+# itself is never fetched here: every test uses our own stand-in (native/test/fake_soloist.c).
 on:
   push:
     branches: [claude/project-thread-t4bddi]
-    paths: ['probes/soloist-phone/**', '.github/workflows/soloist-probe.yml']
+    paths: ['probes/soloist-phone/**', '!probes/soloist-phone/out/**', '!probes/soloist-phone/**.md', '.github/workflows/soloist-probe.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
+concurrency:
+  group: soloist-probe
+  cancel-in-progress: false
 
 jobs:
   # the Linux side on a real 64-bit ARM machine, under the system call filter Android 17 puts on apps
@@ -27,3 +31,105 @@ jobs:
           gcc -fsyntax-only native/test/pulse_abi.c
           native/test/names.sh "$RUNNER_TEMP/libs/libsoloistpulse.so" /usr/lib/aarch64-linux-gnu/libpulse.so.0
       - run: python3 native/test/whole.py arm64 "$RUNNER_TEMP/libs"
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-soloist-probe-${{ hashFiles('probes/soloist-phone/**/*.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross > /dev/null
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
+      - run: probes/soloist-phone/native/make.sh arm64 && probes/soloist-phone/native/make.sh x86_64
+      # Signed like Siren's test builds (next.yml), so that each build installs over the last. Never printed, removed after
+      - name: Key (the release key's secrets; never printed, removed after the build)
+        env:
+          KS_B64: ${{ secrets.SIREN_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.SIREN_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KS_B64" ] && [ -n "$KS_PW" ] || { echo "::error::no signing key"; exit 1; }
+          KS="$RUNNER_TEMP/probe.jks"
+          umask 077
+          printf '%s' "$KS_B64" | tr -d ' \r\n' | base64 -d > "$KS"
+          echo "::add-mask::$KS_PW"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=siren\nkeyPassword=%s\n' "$KS" "$KS_PW" "$KS_PW" > probes/soloist-phone/keystore.properties
+      - run: chmod +x gradlew && ./gradlew --no-daemon -p probes/soloist-phone :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease -PprobeCode=${{ github.run_number }}
+      - if: always()
+        run: rm -f probes/soloist-phone/keystore.properties "$RUNNER_TEMP/probe.jks"
+      - name: What is in the APK
+        run: |
+          cd probes/soloist-phone/app/build/outputs/apk
+          unzip -l release/app-release.apk
+          ! unzip -l release/app-release.apk | grep -iE 'fake|test-assets|tgz|x86' || { echo "::error::a test's file is in the APK"; exit 1; }
+          CERT=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs release/app-release.apk | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+          echo "::notice::signer SHA-256 $CERT"
+          mkdir "$RUNNER_TEMP/apk" && cp release/app-release.apk debug/app-debug.apk "$RUNNER_TEMP/apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: ${{ runner.temp }}/apk
+          retention-days: 3
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: ${{ runner.temp }}/apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: probes/soloist-phone/test-on-emulator.sh "$RUNNER_TEMP/apk/app-debug.apk" "$RUNNER_TEMP/walk"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: walk
+          path: ${{ runner.temp }}/walk
+          retention-days: 3
+
+  # onto this very branch, which is never merged, into probes/soloist-phone/out/: the screens always, the APK when all is
+  # well (the newest one only). GitHub does not start workflows for this push
+  publish:
+    needs: [arm, build, emulator]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/got
+      - env:
+          WELL: ${{ needs.arm.result == 'success' && needs.emulator.result == 'success' }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          SHA=$(git rev-parse --short HEAD); N=${{ github.run_number }}; FILE="soloist-probe-b$N.apk"; GOT="$RUNNER_TEMP/got"; OUT=probes/soloist-phone/out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            git fetch -q --depth=1 origin "$BRANCH"
+            git checkout -q -f -B out FETCH_HEAD
+            mkdir -p $OUT
+            if [ -d "$GOT/walk/shots" ]; then rm -rf $OUT/shots; cp -r "$GOT/walk/shots" $OUT/shots; cp "$GOT"/walk/*.txt $OUT/shots/; rm -f $OUT/shots/logcat.txt; fi
+            if [ "$WELL" = true ]; then rm -f $OUT/*.apk; cp "$GOT/apk/app-release.apk" "$OUT/$FILE"; fi
+            git add -A -f $OUT
+            git diff --cached --quiet && break
+            git commit -q -m "soloist-probe: CI's output of build $N ($SHA)"
+            git push -q origin "HEAD:$BRANCH" && break
+            sleep $((i * 3))
+          done
+          [ "$WELL" = true ] && echo "::notice::Soloist probe -> https://github.com/IHAIVAL/siren/raw/$BRANCH/$OUT/$FILE" || echo "::warning::no APK: a test failed"
