@@ -207,7 +207,7 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
                 val middle = with(LocalDensity.current) { at.square.box.let { Offset(it.cx.dp.toPx(), it.cy.dp.toPx()) } }
                 val across = with(LocalDensity.current) { at.cover.dp.toPx() }
                 ArtSwap(Shows(shown, film, id, moves), shown, { was -> if (id == null || was.id == id || was.art == null || shown == null || was.moves || moves) SongChange.plain() else p.change.to(id) },
-                    { middle }, { across }, Modifier.fillMaxSize()) { x -> if (x.art != null) Ground(x.art, x.film, at, come, side != null) }
+                    { middle }, { across }, Modifier.fillMaxSize(), better = { was -> was.id == id && was.film == film && was.moves == moves }) { x -> if (x.art != null) Ground(x.art, x.film, at, come, side != null) }
                 MovingCover(p.app.clips, clip?.takeIf { !it.tall }, s.playback.playing, Modifier.place(at.square))
                 Clips(tall, Modifier.fillMaxSize()) { c -> TallClip(p, c, at, s.playback.playing) { come.there(c) } }
             }

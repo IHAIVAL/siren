@@ -67,12 +67,17 @@ internal class SongChange(private val app: PcApp) {
 
 /**
  * [one] of [now]; when [key] changes, what was there goes over the new one as [how] says of it (null: at once), the two as one piece each.
- * [middle] and [across]: the cover's in it, px.
+ * [better]: only a better picture of what is there came (a cover's whole mirror follows its first one), and a change that runs goes on
+ * with it. [middle] and [across]: the cover's in it, px.
  */
 @Composable
-internal fun <T> ArtSwap(now: T, key: Any?, how: (T) -> Dissolve?, middle: (Size) -> Offset, across: (Size) -> Float, modifier: Modifier = Modifier, one: @Composable (T) -> Unit) {
+internal fun <T> ArtSwap(now: T, key: Any?, how: (T) -> Dissolve?, middle: (Size) -> Offset, across: (Size) -> Float, modifier: Modifier = Modifier,
+    better: (T) -> Boolean = { false }, one: @Composable (T) -> Unit) {
     val at = remember { Swapping(now, key) }
-    if (at.key != key) { at.going = how(at.now)?.let { Going(at.now, at.key, it) }; at.key = key }
+    if (at.key != key) {
+        if (at.going == null || !better(at.now)) at.going = how(at.now)?.let { Going(at.now, at.key, it) }
+        at.key = key
+    }
     at.now = now
     val going = at.going
     val mask = remember { LeavingMask() }
