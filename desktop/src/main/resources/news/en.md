@@ -1,3 +1,7 @@
+## 0.16.0
+
+- **Mini window**: press the small-window button at the right end of the play bar, or Ctrl+Shift+M, and Siren becomes small and stays on top of your other windows. Keep it square for the cover, make it tall for lyrics, or flatten it into a bar. Double-click the cover to go back to the large window.
+
 ## 0.15.0
 
 - **Your library on the left**: playlists, albums and artists are in the left menu with their covers. Find them by name, and sort by recent or by name. Drag the menu's right edge to change its width.
