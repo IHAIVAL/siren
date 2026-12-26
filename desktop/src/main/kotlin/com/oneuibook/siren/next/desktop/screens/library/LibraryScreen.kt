@@ -112,7 +112,7 @@ private fun KeptCard(app: PcApp, a: BrowseActions, x: KeptItem, size: Float, art
 /** ▶ on a card: what plays the whole of [x] as it stands, where that needs no page of it. */
 internal fun playOf(app: PcApp, a: BrowseActions, x: BrowseItem): (() -> Unit)? = when {
     LocalLibrary.isLocal(x) && x.type != LocalLibrary.TYPE_TRACK -> ({
-        app.folders.tracksFor(x.uri).sortedBy(LocalLibrary::order).takeIf { it.isNotEmpty() }?.let { l -> a.playLocal(l.map { it.trackId.value }, 0, x.uri, x.title) }
+        app.folders.tracksFor(x.uri).sortedBy(LocalLibrary::order).let { l -> a.playLocal(l.map { it.trackId.value }, 0, x.uri, x.title) }
     })
     x.uri.startsWith(UnifiedPlaylists.URI_PREFIX) -> ({ a.playShared(x.uri.removePrefix(UnifiedPlaylists.URI_PREFIX), 0, false) })
     x.uri.startsWith("spotify:album:") || x.uri.startsWith("spotify:playlist:") -> ({ a.playContext(x.uri, null, emptyList(), 0) })
