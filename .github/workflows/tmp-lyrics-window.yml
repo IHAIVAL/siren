@@ -7,9 +7,9 @@ on:
 permissions:
   contents: write
 jobs:
-  probe:
+  rust:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     defaults:
       run:
         shell: bash
@@ -30,16 +30,14 @@ jobs:
         working-directory: desktop/native
         run: |
           mkdir -p ../../out
-          for how in fixed before; do
-            if [ $how = before ]; then sed -i 's/with_focused(false)/with_focused(true)/' src/web.rs; fi
-            for i in 1 2 3; do
-              for t in a_hidden_page_leaves_the_keyboard_alone tmp_after_a_sign_in; do
-                echo "== $how $i $t" >> ../../out/said.txt
-                timeout 200 cargo test --locked $t -- --nocapture --test-threads=1 2>&1 | grep -vE "Compiling|^$|filtered out|running 0|Running|Doc-tests" >> ../../out/said.txt || true
-              done
+          cargo test --locked --no-run
+          for i in 1 2; do
+            for how in before fixed; do
+              if [ $how = before ]; then export PROBE_FOCUS=1; else unset PROBE_FOCUS; fi
+              echo "== $how $i" >> ../../out/said.txt
+              timeout 300 cargo test --locked tmp_after_a_sign_in -- --nocapture --test-threads=1 2>&1 | grep -vE "Compiling|^$|filtered out|running 0|Running|Doc-tests" >> ../../out/said.txt || true
             done
           done
-          cat ../../out/said.txt
       - name: Keep
         if: always()
         run: |
@@ -54,6 +52,69 @@ jobs:
             git checkout -q -f -B u1-shots FETCH_HEAD
             mkdir -p "pc/probe-$SHA"
             cp -r "$GITHUB_WORKSPACE"/out/* "pc/probe-$SHA/" || true
+            git add -f --sparse pc
+            git commit -q -m "Lyrics browser probe $SHA"
+            timeout 60 git push -q origin u1-shots && break
+            sleep $((i * 3))
+          done
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc2-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          restore-keys: |
+            pc2-
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build
+        run: ./gradlew --no-daemon -p desktop handOver
+      - name: Try
+        shell: pwsh
+        run: |
+          mkdir out -Force | Out-Null
+          $o = "$PWD\out"
+          $cert = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1)
+          $env:SIREN_CHECK_WORD = [guid]::NewGuid().ToString()
+          $env:SIREN_CHECK_PFX = "$env:RUNNER_TEMP\siren-check.pfx"
+          Export-PfxCertificate -Cert $cert -FilePath $env:SIREN_CHECK_PFX -Password (ConvertTo-SecureString $env:SIREN_CHECK_WORD -AsPlainText -Force) | Out-Null
+          Export-Certificate -Cert $cert -FilePath "$env:RUNNER_TEMP\siren-check.cer" | Out-Null
+          Import-Certificate -FilePath "$env:RUNNER_TEMP\siren-check.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          $env:PROBE_ONLY = '1'
+          foreach ($n in 'before1', 'fixed1', 'before2', 'fixed2') {
+            mkdir "$o\$n" -Force | Out-Null
+            if ($n -like 'before*') { $env:PROBE_FOCUS = '1' } else { Remove-Item Env:PROBE_FOCUS -ErrorAction SilentlyContinue }
+            Start-Process -WorkingDirectory C:\ "$PWD\desktop\build\hand-over\Siren\Siren.cmd" -ArgumentList '--check', "$o\$n"
+            foreach ($i in 1..300) { Start-Sleep 1; if ($i -gt 5 -and !(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
+            Get-Process javaw -ErrorAction SilentlyContinue | Stop-Process -Force
+          }
+      - name: Keep
+        if: always()
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          timeout 180 git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/kept"
+          cd "$RUNNER_TEMP/kept"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git sparse-checkout set --no-cone /pc/none
+          for i in 1 2 3; do
+            timeout 60 git fetch -q --depth=1 --filter=blob:none origin u1-shots
+            git checkout -q -f -B u1-shots FETCH_HEAD
+            mkdir -p "pc/probe-$SHA"
+            rm -rf "$GITHUB_WORKSPACE"/out/*/data; cp -r "$GITHUB_WORKSPACE"/out/* "pc/probe-$SHA/" || true
             git add -f --sparse pc
             git commit -q -m "Lyrics browser probe $SHA"
             timeout 60 git push -q origin u1-shots && break
