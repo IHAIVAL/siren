@@ -56,6 +56,7 @@ import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessHint
 import com.oneuibook.siren.next.desktop.screens.settings.News
+import com.oneuibook.siren.next.desktop.screens.tour.AppTour
 import com.oneuibook.siren.next.desktop.shell.ShellState
 import com.oneuibook.siren.next.keep.ArtistSoon
 import com.oneuibook.siren.next.keep.SoonDevice
@@ -331,9 +332,11 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** Where what is shared goes. */
     internal val shareOut by lazy { ShareOut(File(cacheDir, "share")) }
 
-    /** The first page was there [ms] after the start: counted and kept for the report. */
-    fun started(ms: Long) {
-        if (News.unseen(prefs, usedBefore = (settings.int(STARTS) ?: 0) > 0)) say(getString(R.string.pc_news_there, VERSION))
+    /** The first page was there [ms] after the start: counted and kept for the report. [user]: someone sits before it, no check of the build. */
+    fun started(ms: Long, user: Boolean = true) {
+        val usedBefore = (settings.int(STARTS) ?: 0) > 0
+        if (user && AppTour.first(prefs, usedBefore)) shell.tour = AppTour.Step.MUSIC
+        if (News.unseen(prefs, usedBefore)) say(getString(R.string.pc_news_there, VERSION))
         settings[STARTS] = "${(settings.int(STARTS) ?: 0) + 1}"
         settings[START_LOG] = StartTimes.log(settings[START_LOG], ms)
     }
