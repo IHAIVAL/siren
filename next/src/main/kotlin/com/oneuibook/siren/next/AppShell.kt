@@ -184,8 +184,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             // (old MainActivity: the status bar's top, the navigation bar's bottom and, apart, the gesture area's bottom)
             Insets(bars.getTop(d) / d.density, WindowInsets.navigationBars.getBottom(d) / d.density,
                 WindowInsets.mandatorySystemGestures.getBottom(d) / d.density,
-                // (the camera's hole or the three buttons at the left of a phone on its side: the bar stands beside them)
-                maxOf(WindowInsets.displayCutout.getLeft(d, LayoutDirection.Ltr), WindowInsets.navigationBars.getLeft(d, LayoutDirection.Ltr)) / d.density),
+                // (the camera's hole or the three buttons at either side of a phone on its side: the bar and the pages stand clear of them)
+                maxOf(WindowInsets.displayCutout.getLeft(d, LayoutDirection.Ltr), WindowInsets.navigationBars.getLeft(d, LayoutDirection.Ltr)) / d.density,
+                maxOf(WindowInsets.displayCutout.getRight(d, LayoutDirection.Ltr), WindowInsets.navigationBars.getRight(d, LayoutDirection.Ltr)) / d.density),
             given?.first ?: (maxOf(display.width(), display.height()) / d.density),
             given?.second ?: (minOf(display.width(), display.height()) / d.density),
             d.density,
@@ -312,6 +313,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         // (the pages shrink and the tabs go down under a player that comes over the whole window, not beside one)
         val under = remember(kind, motion) { if (kind.split) ({ 0f }) else ({ motion.open.value }) }
         val ready = remember(kind, motion) { if (kind.split) ({ false }) else ({ motion.ahead }) }
+        val pictured = remember(kind, motion) { if (kind.split) ({ false }) else ({ motion.pictured || motion.pagesKept }) }
         // (the app under the menus is recorded: their glass blurs it, old GlassMenu over Glass.Backdrop. Ally QA 12-06: the
         // old sheets were frosted with the cover's colours in them, Next's plain white)
         val appBack = rememberHazeState()
@@ -328,7 +330,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                     if (besideW > 0f) ({ motion.expand.value >= 1f }) else ({ motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE })
                 }
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
-                    Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, under = under, ready = ready) { motion.run(motion.open, 1f) }
+                    Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured) { motion.run(motion.open, 1f) }
                 }
             }
         }

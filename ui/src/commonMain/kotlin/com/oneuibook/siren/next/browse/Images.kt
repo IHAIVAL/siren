@@ -164,10 +164,13 @@ internal class PicturePlace {
  * with the icon [glyph] in the middle (old Img.ArtView).
  */
 @Composable
-fun Art(url: String?, modifier: Modifier, shape: Shape, px: Int = 320, glyph: BIcon? = BIcon.NOTE, rim: Boolean = false) {
+fun Art(url: String?, modifier: Modifier, shape: Shape, px: Int = 320, glyph: BIcon? = BIcon.NOTE, rim: Boolean = false, /** The picture before stays until the next one is there. */ keep: Boolean = false) {
     val look = LocalLook.current
     val place = remember { PicturePlace() }
-    val img = rememberPicture(url, px, place)
+    val now = rememberPicture(url, px, place)
+    val last = remember { arrayOfNulls<ImageBitmap>(1) }
+    if (now != null || url == null) last[0] = now
+    val img = if (keep) last[0] else now
     var m = modifier.onPlaced { place.placed() }.clip(shape).background(look.placeholder)
     if (rim) m = m.border(0.7.dp, look.coverRim, shape)
     Box(m, contentAlignment = Alignment.Center) {

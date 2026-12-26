@@ -21,7 +21,11 @@ internal fun playPause(playing: Boolean): State<Float> =
 private const val PLAY_PAUSE_MS = 200
 
 @Composable
-internal fun PlayPauseIcon(playing: Boolean, color: Color, modifier: Modifier) {
+internal fun PlayPauseIcon(playing: Boolean, color: Color, modifier: Modifier) = PlayPauseIcon(playing, { color }, modifier)
+
+/** The same in a colour asked as it is drawn. */
+@Composable
+internal fun PlayPauseIcon(playing: Boolean, color: () -> Color, modifier: Modifier) {
     val k = playPause(playing)
-    Canvas(modifier) { drawPlayPause(k.value, size.width / 2, size.height / 2, minOf(size.width, size.height), color) }
+    Canvas(modifier) { drawPlayPause(k.value, size.width / 2, size.height / 2, minOf(size.width, size.height), color()) }
 }

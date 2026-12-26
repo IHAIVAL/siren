@@ -3,6 +3,7 @@ package com.mocharealm.accompanist.lyrics.ui.internal.scene
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics
+import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
 import com.mocharealm.accompanist.lyrics.ui.preparation.PreparedLyrics
 import com.mocharealm.accompanist.lyrics.ui.internal.rendering.LyricsRenderResources
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +66,8 @@ internal fun rememberLyricsScene(
             // after it the scene changes anyway and the rest come in as they are made)
             try {
                 if (replacing) warm?.let { w -> withTimeoutOrNull(WARM_UP_LIMIT_MS) { w(next) } }
+                // (Siren, 12-25: lines that are drawn would be gone until their new pictures are made)
+                if (replacing && held.scene?.resources?.pictured == true && !resources.pictured) LyricsHooks.blanked.incrementAndGet()
                 sceneState.value = next
             } finally {
                 // (Siren 3.15.0: given up before it was shown, it holds nothing)

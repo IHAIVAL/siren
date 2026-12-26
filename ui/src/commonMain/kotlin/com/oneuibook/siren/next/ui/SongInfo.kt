@@ -90,10 +90,9 @@ import java.util.Locale
  * player for its page ([leave]). The look is the queue sheet's: white on the sheet's glass, in soft cards.
  */
 @Composable
-fun SongInfo(m: Modifier, app: SirenApp, track: Track?, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
-             /** On the phone's sheet: the room under the last card ([PanelPull.foot]), px. */
-             foot: () -> Int = { 0 }, leave: () -> Unit) {
+fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
     val ctx = LocalContext.current
+    val scroll = rememberScrollState()
     var retry by remember { mutableIntStateOf(0) }
     val load = remember(track?.id, retry) { track?.let { SongInfoLoad(app, ctx, it) } }
     // (nothing for a moment: what is kept comes in at once, the cards that have to be asked for come in after it)
@@ -108,7 +107,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, scroll: androidx.compose
             settled = true
         }
     }
-    Column(m.verticalScroll(scroll).footRoom(foot).padding(top = 4.dp, bottom = 16.dp)) {
+    Column(m.verticalScroll(scroll).padding(top = 4.dp, bottom = 16.dp)) {
         if (load == null || track == null || !started) return@Column
         val p by load.parts.collectAsState()
         val cards = remember(p) { load.cards(p) }

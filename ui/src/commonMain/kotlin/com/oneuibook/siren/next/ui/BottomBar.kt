@@ -126,11 +126,13 @@ fun BottomBar(
     miniCovered: () -> Boolean = { false },
     /** A finger went down on the music bar, where it opens the player (not on ▶). */
     onMiniDown: () -> Unit = {},
+    /** That finger is gone again, whatever it did. */
+    onMiniUp: () -> Unit = {},
     /** How far the tabs have gone down out of the window under the player coming over it, 0..1 (read as the bar is drawn). */
     sink: () -> Float = { 0f },
     /** Not so while the player stands open over all of it: it stays made, and nothing is done for it. */
     seen: () -> Boolean = { true },
-    /** The bar stands at the window's left edge, clear of these insets ([Dock.stands]); null: it lies at the foot. */
+    /** The bar stands at the window's right edge, clear of these insets ([Dock.stands]); null: it lies at the foot. */
     stand: com.oneuibook.siren.next.layout.Insets? = null,
     /** How far the keyboard is up over the foot, px: the standing bar's search field stands over it (a lying bar is moved whole). */
     raise: () -> Int = { 0 },
@@ -230,6 +232,7 @@ fun BottomBar(
     val areaNow = rememberUpdatedState(area)
     val showNow = rememberUpdatedState(miniShow)
     val downNow = rememberUpdatedState(onMiniDown)
+    val upNow = rememberUpdatedState(onMiniUp)
     val dragNow = rememberUpdatedState(onOpenDrag)
     val releaseNow = rememberUpdatedState(onOpenRelease)
     val view = androidx.compose.ui.platform.LocalView.current
@@ -280,7 +283,11 @@ fun BottomBar(
             awaitEachGesture {
                 downAt[0] = awaitFirstDown(requireUnconsumed = false).position
                 val x = downAt[0].x / density + areaNow.value.l; val y = downAt[0].y / density + areaNow.value.t
-                if (showNow.value > 0.5f && geoNow.value.mini?.let { x >= it.l && x < it.r && y in it.t..it.b } == true && !geoNow.value.onGlyph(x, y)) downNow.value()
+                if (showNow.value > 0.5f && geoNow.value.mini?.let { x >= it.l && x < it.r && y in it.t..it.b } == true && !geoNow.value.onGlyph(x, y)) {
+                    downNow.value()
+                    // (told after the tap and the drag have been)
+                    try { while (awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final).changes.any { it.pressed }) { } } finally { upNow.value() }
+                }
             }
         }
         .pointerInput(Unit) {
@@ -342,8 +349,8 @@ fun BottomBar(
                     CornerRadius(minOf(b.h / 2f, Dock.CARD_R) * k)))
             }
         }
-        // (the way out of the window under the player coming over it, px: down from the foot, to the left from the left edge)
-        val sunk = { if (g.stand != null) Offset(-sink() * all.r * k, 0f) else Offset(0f, sink() * (heightDp - all.t) * k) }
+        // (the way out of the window under the player coming over it, px: down from the foot, to the right from the right edge)
+        val sunk = { if (g.stand != null) Offset(sink() * (widthDp - all.l) * k, 0f) else Offset(0f, sink() * (heightDp - all.t) * k) }
         val fieldDown = { if (g.stand != null) sink() * (heightDp - fieldAt.t) * k else sunk().y }
         val aside = Modifier.graphicsLayer { sunk().let { translationX = it.x; translationY = it.y }; alpha = if (sink() >= 1f) 0f else 1f }
         WhileSeen({ sink() < 1f }, Modifier.offset(all.l.dp, all.t.dp).requiredSize(all.w.coerceAtLeast(0f).dp, all.h.coerceAtLeast(0f).dp)) {
@@ -469,7 +476,7 @@ fun BottomBar(
                 }
             }
         }
-        // (its own field is drawn apart from the standing bar: it leaves by the foot, the tabs by the left)
+        // (its own field is drawn apart from the standing bar: it leaves by the foot, the tabs by the right)
         if (g.stand != null && (searchOn || searchSeen)) Canvas(over.fillMaxSize().graphicsLayer { translationY = fieldDown(); alpha = if (sink() >= 1f) 0f else 1f }) { searching(fieldAt) }
         Box(touchIn)
         if (searchOn || searchSeen) {

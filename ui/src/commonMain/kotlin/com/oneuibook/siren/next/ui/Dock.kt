@@ -20,8 +20,8 @@ import com.oneuibook.siren.next.layout.lerp
  * the accent. The music bar (2.5.1 design C): the pill's own frosted glass ([frosted]), the played part filling the bar
  * in a light accent wash, the cover, title 14sp, artist 12sp in the pill's ink, the time left on the artist's line, ⏯;
  * a tap or a drag up opens the player, a swipe sideways skips.
- *  - a low window on its side ([stands], user card 12-24 23:45 KST): the bar stands at the left edge, the tabs one under
- *    the other, the song's cover and ⏯ at its foot; the pages start beside it ([STAND_ROOM]).
+ *  - a low window on its side ([stands], user card 12-24 23:45 KST): the bar stands at the right edge (12-25 17:27 KST, was
+ *    the left), the tabs one under the other, the song's cover and ⏯ at its foot; the pages end beside it ([STAND_ROOM]).
  */
 object Dock {
     const val ROW_MIN_W = 700f
@@ -50,11 +50,11 @@ object Dock {
     const val SEARCH_CLOSE_IN = 26f
     const val TAG_SEARCH_FIELD = "search_field"
 
-    /** The standing bar: this wide, this far from the left safe edge, and at least this far from the window's top and foot. */
+    /** The standing bar: this wide, this far from the right safe edge, and at least this far from the window's top and foot. */
     const val STAND_W = 64f
     const val STAND_SIDE = 8f
     const val STAND_TOP = 10f
-    /** Where the pages start beside it. */
+    /** Where the pages end beside it, from the right safe edge. */
     const val STAND_ROOM = STAND_SIDE + STAND_W + 8f
     /** Its tabs: from this far under its top, each this tall at most and at least, named from [STAND_NAMED] on. */
     const val STAND_PAD = 7f
@@ -70,10 +70,10 @@ object Dock {
     const val STAND_GLYPH = 22f
     const val STAND_FOOT = 12f
     const val STAND_PLAY = STAND_ART + STAND_GLYPH_GAP + STAND_GLYPH + STAND_FOOT
-    /** The search field's own pill beside it. */
+    /** The search field's own pill beside it, ending where the pages do. */
     const val STAND_FIELD_H = 48f
 
-    /** The bar standing at the left: [cell] a tab's height, [field] where the search field stands at the pages' foot. */
+    /** The bar standing at the right: [cell] a tab's height, [field] where the search field stands at the pages' foot. */
     data class Stand(val cell: Float, val field: LBox) {
         val named: Boolean get() = cell >= STAND_NAMED
     }
@@ -100,18 +100,18 @@ object Dock {
      * window; [slots] the pill's slots (tabs + search); [mini] 0..1 the music bar shown; [collapse] 0..1 folded; [place]
      * 0..1 where a row's tabs stand, from the middle to the left half's middle (0.0.7 feedback 5, "하단바로 축소할때 메뉴
      * 위치 튐": with a song they keep the left place while the music bar fades in after the player went beside the pages).
-     * [stand]: the bar stands at the left of the area, which is the window's, clear of these insets.
+     * [stand]: the bar stands at the right of the area, which is the window's, clear of these insets.
      */
     fun geometry(w: Float, h: Float, nav: Float, tablet: Boolean, slots: Int, mini: Float, collapse: Float, winW: Float = w, place: Float = mini, stand: Insets? = null): Geo {
         val bottom = h - maxOf(nav + RAISE, 10f)
         if (stand != null) {
-            val l = stand.left + STAND_SIDE
-            val bar = LBox(l, stand.top + STAND_TOP, l + STAND_W, h - maxOf(nav, STAND_TOP))
+            val r = w - stand.right - STAND_SIDE
+            val bar = LBox(r - STAND_W, stand.top + STAND_TOP, r, h - maxOf(nav, STAND_TOP))
             val cell = ((bar.h - STAND_PAD - STAND_PLAY - STAND_GAP) / slots).coerceIn(STAND_CELL_MIN, STAND_CELL)
-            val x = stand.left + STAND_ROOM
+            val end = w - stand.right - STAND_ROOM
             // (as tall without a song: the tabs stay where they are when one starts)
             return Geo(bar, null, if (mini > 0f) LBox(bar.l, bar.b - STAND_PLAY, bar.r, bar.b) else null, false,
-                Stand(cell, LBox(x, bottom - STAND_FIELD_H, minOf(x + MAX_W, w - SIDE), bottom)))
+                Stand(cell, LBox(maxOf(end - MAX_W, stand.left + SIDE), bottom - STAND_FIELD_H, end, bottom)))
         }
         if (tablet) {
             // (old keptTabW: the tabs as wide as in the whole window, narrower only where the pages' area is too small;
@@ -166,7 +166,7 @@ object Dock {
         winW < ROW_MIN_W && !com.oneuibook.siren.next.layout.Classic.tabletDock(winW, winH)
 
     /**
-     * Whether the bar stands at the left of the window [win] (user card 12-24 23:45 KST, "가로 ①+② 먼저"): the phone app's,
+     * Whether the bar stands at the right of the window [win] (user card 12-24 23:45 KST, "가로 ①+② 먼저"): the phone app's,
      * on its side and low, where a bar at the foot covers a quarter of the pages. A window too low even for the smallest
      * tabs over the cover keeps the bar at its foot.
      */

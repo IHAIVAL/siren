@@ -53,6 +53,14 @@ class WidgetScreenOffTest {
         return info.javaClass.getDeclaredField("lastRemoteViews").apply { isAccessible = true }.get(info) as? android.widget.RemoteViews
     }
 
+    /** What the widget shows once no drawing begun before is still on its way (its picture and words are made on other threads, later on a busy machine). */
+    private fun settled(id: Int): android.widget.RemoteViews? {
+        var last = given(id)
+        var same = 0
+        while (same < 50) { run(100); Thread.sleep(20); if (given(id) === last) same++ else { last = given(id); same = 0 } }
+        return last
+    }
+
     private fun play(song: String, playing: Boolean = true) = app.store.update {
         PlayerState().withTrack(Track(TrackId("local:$song"), song, "artist", "album", 200_000), it.palette)
             .copy(playback = Playback(playing, 1000, android.os.SystemClock.elapsedRealtime(), durationMs = 200_000))
@@ -76,7 +84,7 @@ class WidgetScreenOffTest {
         run(3000)
         screen(false)
         run(3000)
-        val before = given(id)
+        val before = settled(id)
         play("two")
         assertTrue("the words are kept for a widget drawn by itself", until { words() == "two" })
         run(10_000)
@@ -97,11 +105,13 @@ class WidgetScreenOffTest {
         run(3000)
         screen(false)
         run(3000)
-        val before = given(id)
+        val before = settled(id)
         play("one", playing = false)
-        assertTrue(until { given(id) !== before })
+        // (a drawing begun before the pause may still come first on a busy machine: the pause's own follows it, with no screen on)
+        fun paused() = !WidgetSnapshot.read(NowPlayingWidget.prefs(c)).playing
+        var late = before
+        assertTrue(until { if (!paused()) late = given(id); paused() && given(id) !== late })
         assertNotSame(before, given(id))
-        assertFalse(WidgetSnapshot.read(NowPlayingWidget.prefs(c)).playing)
     }
 
     /** The lyric clock asks every 0.3 s: the whole text goes through the core once for a song, its lyrics and what times them. */

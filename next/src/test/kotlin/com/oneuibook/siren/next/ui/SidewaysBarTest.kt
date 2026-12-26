@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The whole app on a phone on its side (user card 12-24 23:45 KST "가로 ①+②"): the bar stands at the left, its tabs are
+ * The whole app on a phone on its side (user card 12-24 23:45 KST "가로 ①+②"): the bar stands at the right (12-25 17:27 KST, was the left), its tabs are
  * tapped, its cover opens the player and is pulled up, ⏯ plays and pauses; the search field has a pill of its own over
  * the keyboard; bar and pages keep clear of the camera's hole; and the bar leaves and comes back without a jump.
  */
@@ -57,9 +57,17 @@ class SidewaysBarTest : SmallMotionRig() {
         // the pages: their backs under the bar, what is on them beside it
         val back = tag(TAG_BAR_BACK)!!
         assertEquals("the page's back goes on under the bar", 0f, back.l, 0.01f); assertEquals(w, back.r, 0.01f)
-        val texts = nodes().filter { n -> n.config.getOrNull(SemanticsProperties.Text) != null && n.boundsInRoot.width > 0f }.map { it.boundsInRoot }
-        assertTrue("nothing of the page under the bar", texts.none { it.left / dd < Dock.STAND_ROOM && it.center.x / dd > g.pill.r })
-        assertTrue("the account's picture is inside the window", tag(TAG_AVATAR)!!.r <= w)
+        // (the shut player waits under the window)
+        val texts = nodes().filter { n -> n.config.getOrNull(SemanticsProperties.Text) != null && n.boundsInRoot.width > 0f && n.boundsInRoot.top < h * dd }.map { it.boundsInRoot }
+        assertTrue("nothing of the page under the bar", texts.none { it.right / dd > w - Dock.STAND_ROOM + 0.6f && it.center.x / dd < g.pill.l })
+        val picture = tag(TAG_AVATAR)!!
+        assertTrue("the account's picture $picture is beside the bar", picture.r <= g.pill.l)
+        // what the picture opens is under it, and not under the bar
+        press(picture.cx to picture.cy); settle(700)
+        assertTrue(m.accountOpen)
+        val said = textAt(str(com.oneuibook.siren.next.R.string.tab_settings))!!
+        assertTrue("the account's panel $said is beside the bar", said.first < g.pill.l - 40f)
+        m.accountOpen = false; settle(400)
         // no strip clears the pages' foot: there is no bar there
         assertNull(tag(TAG_FOOT_BACK))
         // a page scrolled: the bar stays as it is
@@ -90,7 +98,7 @@ class SidewaysBarTest : SmallMotionRig() {
         at(0f)
         // along the bar's cover sideways: nothing (that edge is the system's Back swipe)
         f.sent.clear()
-        down(art.cx to art.cy); move(180f, 0f, 12); up(); settle(700)
+        down(art.cx to art.cy); move(-180f, 0f, 12); up(); settle(700)
         assertEquals(0f, motion.open.value, 0f); assertTrue("${f.sent}", f.sent.none { "/me/player/" in it })
     }
 
@@ -133,23 +141,32 @@ class SidewaysBarTest : SmallMotionRig() {
     private fun theCamerasHole() {
         val before = tag(TAG_AVATAR)!!
         val title = textAt(str(com.oneuibook.siren.next.R.string.tab_home))
+        val bar = Dock.drawn!!.pill
+        // the top of the phone at the left: the bar has its place, the page starts beside the hole
         insets(hole = 34f); settle(600)
         look(LBox(0f, 0f, w, h))
-        assertEquals("the bar beside the hole", 42f, Dock.drawn!!.pill.l, 0.6f)
+        assertEquals("the bar as it was", bar, Dock.drawn!!.pill)
         assertEquals("the pages' right edge as it was", before.r, tag(TAG_AVATAR)!!.r, 0.6f)
-        assertEquals("the page's back under all of it", 0f, tag(TAG_BAR_BACK)!!.l, 0.01f)
+        assertEquals("the page starts beside the hole", title!!.first + 34f, textAt(str(com.oneuibook.siren.next.R.string.tab_home))!!.first, 0.6f)
+        assertEquals("the page's back under all of it", 0f, tag(TAG_BAR_BACK)!!.l, 0.01f); assertEquals(w, tag(TAG_BAR_BACK)!!.r, 0.01f)
+        // the other way round: the bar beside the hole, the page beside the bar
+        insets(holeR = 34f); settle(600)
+        look(LBox(0f, 0f, w, h))
+        assertEquals("the bar beside the hole", w - 42f, Dock.drawn!!.pill.r, 0.6f)
+        assertEquals("the pages end with it", before.r - 34f, tag(TAG_AVATAR)!!.r, 0.6f)
+        assertEquals("the pages' left edge as it was", title, textAt(str(com.oneuibook.siren.next.R.string.tab_home)))
         val y = Dock.drawn!!.cellY(1f)
-        press(74f to y); settle(600); assertEquals("its tabs with it", NavTabs.tabOf(m.nav.places.value[1]), m.tab)
-        press(74f to Dock.drawn!!.cellY(0f)); settle(600)
+        press(w - 74f to y); settle(600); assertEquals("its tabs with it", NavTabs.tabOf(m.nav.places.value[1]), m.tab)
+        press(w - 74f to Dock.drawn!!.cellY(0f)); settle(600)
         insets(); settle(600)
         assertEquals(title, textAt(str(com.oneuibook.siren.next.R.string.tab_home)))
     }
 
-    // the player opens over it and closes again: the bar out to the left and back, frame by frame
+    // the player opens over it and closes again: the bar out to the right and back, frame by frame
     private fun theWayOfThePlayer() {
         settle(900)
         val g = geo()
-        val strip = LBox(0f, 0f, 80f, h)
+        val strip = LBox(w - 80f, 0f, w, h)
         val whole = LBox(0f, 0f, w, h)
         val rest = look(strip)
         motion.run(motion.open, 1f)
@@ -176,12 +193,12 @@ class SidewaysBarTest : SmallMotionRig() {
         look(LBox(0f, 0f, w, h)); assertNotNull(Dock.drawn!!.stand)
     }
 
-    /** The system's insets: a camera's [hole] at the left, a keyboard [ime] tall (dp). */
-    private fun insets(hole: Float = 0f, ime: Float = 0f) {
+    /** The system's insets: a camera's [hole] at the left or [holeR] at the right, a keyboard [ime] tall (dp). */
+    private fun insets(hole: Float = 0f, holeR: Float = 0f, ime: Float = 0f) {
         val v = act.window.decorView
         val b = v.rootWindowInsets?.let { WindowInsets.Builder(it) } ?: WindowInsets.Builder()
         fun px(x: Float) = Math.round(x * dd)
-        b.setInsets(WindowInsets.Type.displayCutout(), android.graphics.Insets.of(px(hole), 0, 0, 0))
+        b.setInsets(WindowInsets.Type.displayCutout(), android.graphics.Insets.of(px(hole), 0, px(holeR), 0))
         b.setInsets(WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, px(ime))).setVisible(WindowInsets.Type.ime(), ime > 0f)
         v.dispatchApplyWindowInsets(b.build())
         frame(2)

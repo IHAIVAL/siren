@@ -23,8 +23,8 @@ import com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown
  * [For]; what the system took back is not made again before it is opened.
  */
 internal class LyricsKeep {
-    /** What the page is made with. */
-    class Page(val lines: List<Shown>, val view: LBox, val anchor: Float, val style: LyricsStyle, val foot: Boolean,
+    /** What the page is made with; [anchor]: where its sung line stands, dp, read as it is laid out. */
+    class Page(val lines: List<Shown>, val view: LBox, val anchor: () -> Float, val style: LyricsStyle, val foot: Boolean,
                val header: (@Composable () -> Unit)?, val footer: (@Composable () -> Unit)?)
 
     /** What a page made ahead is for: these lines at this size, this song, this window. */

@@ -32,8 +32,12 @@ enum class Glyph {
 }
 
 @Composable
-fun GlyphIcon(g: Glyph, color: Color, modifier: Modifier) {
-    Canvas(modifier) { drawGlyph(g, size.width / 2, size.height / 2, minOf(size.width, size.height), color) }
+fun GlyphIcon(g: Glyph, color: Color, modifier: Modifier) = GlyphIcon(g, { color }, modifier)
+
+/** The same in a colour asked as it is drawn. */
+@Composable
+fun GlyphIcon(g: Glyph, color: () -> Color, modifier: Modifier) {
+    Canvas(modifier) { drawGlyph(g, size.width / 2, size.height / 2, minOf(size.width, size.height), color()) }
 }
 
 /** ⏯ [k] of the way to the two bars; at rest it is the glyph itself, to the pixel. */

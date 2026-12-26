@@ -13,11 +13,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The bar standing at the left of a low window on its side (user card 12-24 23:45 KST): which windows have it, and where its parts are. */
+/** The bar standing at the right of a low window on its side (user card 12-24 23:45 KST; at the right since 12-25 17:27 KST): which windows have it, and where its parts are. */
 class StandBarTest {
     private val nav = 14.857f
-    private fun win(w: Float, h: Float, left: Float = 0f, long: Float = maxOf(w, h), short: Float = minOf(w, h), phone: Boolean = true) =
-        WindowSpec(w, h, Insets(top = 24f, bottom = nav, gesture = 32f, left = left), long, short, 2.625f, sideForms = phone)
+    private fun win(w: Float, h: Float, left: Float = 0f, right: Float = 0f, long: Float = maxOf(w, h), short: Float = minOf(w, h), phone: Boolean = true) =
+        WindowSpec(w, h, Insets(top = 24f, bottom = nav, gesture = 32f, left = left, right = right), long, short, 2.625f, sideForms = phone)
     private val low = listOf(win(891f, 411f), win(905f, 369f, long = 905f, short = 369f), win(751f, 475f, long = 751f, short = 475f))
     private fun geo(s: WindowSpec, slots: Int, mini: Float = 1f) = Dock.geometry(s.w, s.h, s.insets.bottom, false, slots, mini, 0f, stand = s.insets)
 
@@ -37,7 +37,7 @@ class StandBarTest {
             val what = "${s.w}x${s.h}, $slots"
             val g = geo(s, slots)
             val stand = g.stand!!
-            assertEquals(what, LBox(8f, 34f, 72f, s.h - nav), g.pill)
+            assertEquals(what, LBox(s.w - 72f, 34f, s.w - 8f, s.h - nav), g.pill)
             assertTrue("$what: a tab ${stand.cell}", stand.cell in Dock.STAND_CELL_MIN..Dock.STAND_CELL)
             assertEquals("$what: named from 50 on", stand.cell >= 50f, stand.named)
             val art = Dock.standArt(g.mini!!)
@@ -71,22 +71,27 @@ class StandBarTest {
     }
 
     @Test fun clearOfTheCamerasHole() {
-        val s = win(891f, 411f, left = 34f)
+        // at the right, where the bar is: it stands beside the hole
+        val s = win(891f, 411f, right = 34f)
         val g = geo(s, 4)
-        assertEquals(42f, g.pill.l, 0f); assertEquals(64f, g.pill.w, 0f)
-        assertEquals("the search field starts with the pages", 34f + Dock.STAND_ROOM, g.stand!!.field.l, 0f)
-        assertEquals(g.pill.l, Dock.spot(s).bar.l, 0f)
+        assertEquals(891f - 42f, g.pill.r, 0f); assertEquals(64f, g.pill.w, 0f)
+        assertEquals("the search field ends with the pages", 891f - 34f - Dock.STAND_ROOM, g.stand!!.field.r, 0f)
+        assertEquals(g.pill.r, Dock.spot(s).bar.r, 0f)
+        // turned the other way the hole is at the left: the bar has its place at the right edge
+        val o = win(891f, 411f, left = 34f)
+        assertEquals(geo(win(891f, 411f), 4), geo(o, 4))
     }
 
     @Test fun theSearchFieldAtThePagesFoot() {
         for (s in low) {
             val f = geo(s, 4).stand!!.field
-            assertEquals(LBox(80f, s.h - nav - Dock.RAISE - 48f, 540f, s.h - nav - Dock.RAISE), f)
+            assertEquals(LBox(s.w - 540f, s.h - nav - Dock.RAISE - 48f, s.w - 80f, s.h - nav - Dock.RAISE), f)
             val at = Dock.fieldPlace(geo(s, 4).stand!!, s.h) { 200f }
             assertEquals("over a keyboard", s.h - f.b + 200f, at.foot(), 0.01f)
         }
         // (a window with less room: to its edge)
-        assertEquals(540f - 10f, geo(win(540f, 360f), 4).stand!!.field.r, 0.01f)
+        assertEquals(10f, geo(win(540f, 360f), 4).stand!!.field.l, 0.01f)
+        assertEquals("clear of the hole", 44f, geo(win(540f, 360f, left = 34f), 4).stand!!.field.l, 0.01f)
     }
 
     /** The player grows out of the cover on the bar and goes back into it. */
@@ -109,6 +114,21 @@ class StandBarTest {
             assertTrue(what, l.frame!!.w * l.scale >= l.pane.w - 0.01f && l.frame!!.h * l.scale >= l.pane.h - 0.01f && l.scale <= 1.001f)
             // (a lying bar is wider than tall: there it is the rect's width, as it was)
             if (!Dock.stands(s)) assertEquals(what, l.pane.w / l.frame!!.w, l.scale, 1e-5f)
+        }
+    }
+
+    /** The cover goes to its place in the player's left column with it: held at the bar on the right, it went behind the player's other column on the way. */
+    @Test fun theCoverStaysInItsColumnOnTheWay() {
+        for (s in low + win(891f, 411f, right = 34f)) {
+            val open = Layout.compute(s, Progress(open = 1f)); val spot = Dock.spot(s)
+            for (i in 1..99) {
+                val l = Layout.compute(s, Progress(open = i / 100f))
+                assertTrue("${s.w}x${s.h} at ${i / 100f}: ${l.cover} in ${open.cover}", l.cover.l >= open.cover.l - 0.5f && l.cover.r <= open.cover.r + 0.5f)
+            }
+            // (it sets out from the bar's)
+            val l = Layout.compute(s, Progress(open = 0.001f))
+            assertEquals(spot.art.l, l.pane.l + (l.cover.l - l.frame!!.l) * l.scale, 1.5f)
+            assertEquals(spot.art.t, l.pane.t + (l.cover.t - l.frame!!.t) * l.scale, 1.5f)
         }
     }
 }

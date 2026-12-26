@@ -45,7 +45,7 @@ private fun InCoverColours(cover: String?, content: @Composable () -> Unit) {
 @Composable
 internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>, liked: Set<String>,
                          album: Boolean, artist: String, clip: Clip?, notes: AppleMotion.Notes?, onNotes: () -> Unit, does: TableDoes, buttons: List<HeadButton>, retry: () -> Unit) {
-    val cover = item.bigImage ?: item.image ?: tracks.firstNotNullOfOrNull { it.image }
+    val cover = DetailLoad.cover(item, tracks)
     val shows = DetailLoad.isShow(item)
     val t = rememberTrackTable(remember(tracks, album) { TableSong.of(tracks) { i, it -> if (album && it.trackNumber > 0) it.trackNumber else i + 1 } })
     val first = tracks.firstOrNull { it.artistName == artist && it.artistUri.isNotEmpty() }

@@ -82,15 +82,18 @@ object AlbumHead {
     @Composable
     internal fun coverColours(url: String?): List<Int> {
         val kept = com.oneuibook.siren.next.keep.ColourKeep.of(LocalContext.current)
-        var col by remember(url) { mutableStateOf(url?.let { kept.get(it)?.toList() }.orEmpty()) }
+        // (a page whose picture changes for a larger one of it keeps its colour until that one's is known)
+        val last = remember { arrayOf(emptyList<Int>()) }
+        var col by remember(url) { mutableStateOf(url?.let { kept.get(it)?.toList() ?: last[0] }.orEmpty()) }
+        last[0] = col
         val life = LocalPageLife.current
         DisposableEffect(url) {
             var live = true
             if (url != null) Images.load(url, 160) { b ->
                 if (live && b != null) {
                     val c = com.oneuibook.siren.next.art.CoverPalette.corners(b.asAndroidBitmap()).take(3)
-                    // (S4: all of the page changes with it; so not while it grows out of its tile)
-                    if (c.isNotEmpty()) { life.land { if (live) col = c }; kept.put(url, c.toIntArray()) }
+                    // (S4: all of the page changes with it; so once the page stands, not while it grows out of its tile, however long that takes)
+                    if (c.isNotEmpty()) { life.land(soon = false) { if (live) col = c }; kept.put(url, c.toIntArray()) }
                 }
             }
             onDispose { live = false }
@@ -114,15 +117,15 @@ object AlbumHead {
                 val onArtist: (() -> Unit)? = null)
 
     /** A narrow cover's lowest quarter into the page's colour, no line between them. */
-    internal fun melt(look: Look): Brush = Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.75f to look.bg.copy(alpha = 0f), 1f to look.bg)
+    internal fun melt(bg: Color): Brush = Brush.verticalGradient(0f to bg.copy(alpha = 0f), 0.75f to bg.copy(alpha = 0f), 1f to bg)
 
     /** Shuffle · play · ＋ as wide as they are together, dp. */
     const val BUTTONS_W = 316f
 
     /** The parts of an album's head beside its songs ([SidePageFrame]). */
-    internal fun parts(w: Words, pad: Float, tag: String?) = HeadParts(true, pad, true, w.onAdd != null, tag,
+    internal fun parts(w: Words, pad: Float, tag: String?) = HeadParts(pad, true, w.onAdd != null, tag,
         cover = { seen ->
-            Art(w.cover, Modifier.matchParentSize().testTag(TAG_ALBUM_COVER), RectangleShape, px = 1000)
+            Art(w.cover, Modifier.matchParentSize().testTag(TAG_ALBUM_COVER), RectangleShape, px = 1000, keep = true)
             if (seen) w.clip?.let { AlbumMotion.Layer(it, Modifier.matchParentSize()) }
         },
         names = { align, lines, told -> Names(w.title, w.artist, w.meta, w.onArtist, align, lines, told) },
@@ -185,9 +188,9 @@ object AlbumHead {
                 this.clip = true
                 shadowElevation = 12.dp.toPx() * w
             }) {
-                Art(words.cover, Modifier.matchParentSize().testTag(TAG_ALBUM_COVER), RectangleShape, px = 1000)
+                Art(words.cover, Modifier.matchParentSize().testTag(TAG_ALBUM_COVER), RectangleShape, px = 1000, keep = true)
                 words.clip?.let { AlbumMotion.Layer(it, Modifier.matchParentSize()) }
-                Box(Modifier.matchParentSize().graphicsLayer { alpha = 1f - f() }.background(melt(look)))
+                Box(Modifier.matchParentSize().graphicsLayer { alpha = 1f - f() }.melts(look, LocalVeil.current))
             }
             Names(words.title, words.artist, words.meta, words.onArtist, if (centred) TextAlign.Center else TextAlign.Start, lines)
             Buttons(words.onPlay, words.onShuffle, words.onAdd)

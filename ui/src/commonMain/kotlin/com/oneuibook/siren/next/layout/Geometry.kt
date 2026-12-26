@@ -24,8 +24,8 @@ fun lerp(a: Box, b: Box, k: Float) = Box(lerp(a.l, b.l, k), lerp(a.t, b.t, k), l
 data class Insets(val top: Float = 0f, val bottom: Float = 0f,
                   /** The system's bottom gesture area (old Ui.gestureInset, mandatorySystemGestures): the strip keeps clear of up to 18dp of it. */
                   val gesture: Float = bottom,
-                  /** The camera's hole or the navigation bar at the left edge: only the bar standing there and the pages beside it keep clear of it. */
-                  val left: Float = 0f)
+                  /** The camera's hole or the navigation bar at the left and the right edge: only the standing bar and the pages beside it keep clear of them. */
+                  val left: Float = 0f, val right: Float = 0f)
 
 /**
  * The window the app gets (dp) and, for telling a nearly square foldable apart from a tablet, the whole display's long
@@ -46,7 +46,7 @@ data class WindowSpec(
     /** The system draws its own icons over the window's top (a phone's status bar); false in a PC's window, which needs no veil for them. */
     val statusBar: Boolean = true,
     /**
-     * The phone app's forms for a window on its side (user card 12-24 23:45 KST): the bottom bar standing at the left of a
+     * The phone app's forms for a window on its side (user card 12-24 23:45 KST): the bottom bar standing at the right of a
      * low one, an album's cover and songs in two columns. A PC's window has a frame of its own and leaves them off.
      */
     val sideForms: Boolean = false,
