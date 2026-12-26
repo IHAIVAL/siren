@@ -22,7 +22,7 @@ use siren_sync::servers::Server;
 use std::collections::{BTreeMap, VecDeque};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::*};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering::*};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
@@ -57,6 +57,10 @@ struct Device {
     /// Its own Spotify player says what it plays.
     spotify_says: AtomicBool,
     library: Mutex<Vec<PhoneSong>>,
+    /// How many songs its user started on it.
+    starts: AtomicU64,
+    /// Held: YouTube Music does not answer yet.
+    searching: Mutex<()>,
     ways: Mutex<Vec<(Way, Weak<Device>)>>,
     awake: AtomicBool,
 }
@@ -148,6 +152,7 @@ impl Shell for Of {
     }
     fn on_ytm(&self, title: &str, artist: &str, duration_ms: i64) -> Option<PhoneSong> {
         self.get().note(format!("ask {title}"));
+        drop(self.get().searching.lock().unwrap());
         (artist != "nobody").then(|| ytm(&format!("found{title:_<6}"), title, duration_ms))
     }
 }
@@ -210,6 +215,9 @@ impl Here for Of {
     fn queue(&self) -> Queue {
         self.get().queue.lock().unwrap().clone()
     }
+    fn starts(&self) -> u64 {
+        self.get().starts.load(SeqCst)
+    }
     fn empty(&self) {
         let d = self.get();
         d.note("empty".into());
@@ -258,6 +266,8 @@ impl World {
             queue: Mutex::new(Queue::Spotify),
             spotify_says: AtomicBool::new(false),
             library: Mutex::default(),
+            starts: AtomicU64::new(0),
+            searching: Mutex::default(),
             ways: Mutex::default(),
             awake: AtomicBool::new(false),
         });
@@ -758,6 +768,86 @@ fn songs_are_found_by_name_among_the_files_and_near_the_playing_one_on_youtube_m
     assert!(same_file(&song("show!", 102_001), &here).is_none());
     assert!(same_file(&song("show!", 0), &here).is_some());
     assert!(same_file(&song("!?", 100_000), &here).is_none());
+}
+
+/// `a`, the remote of `b`, picks one of its files, which `b` has to look for on YouTube Music; that takes until
+/// `searching` is let go.
+fn a_slow_song(w: &World, a: &Arc<Device>, b: &Arc<Device>, title: &str) {
+    a.link().far(Far::Phone {
+        list: vec![file(9, title, "Ado", 200_000)],
+        index: 0,
+        key: None,
+        title: None,
+        shuffled: false,
+    });
+    w.pump();
+    let asked = format!("ask {title}");
+    b.until("it is looked for", |b| b.log.lock().unwrap().contains(&asked));
+}
+
+/// What the link's own threads have brought is done.
+fn settled(b: &Arc<Device>, searches: usize) {
+    let done = |b: &Device| b.log.lock().unwrap().iter().filter(|l| l.starts_with("phone")).count();
+    let end = Instant::now() + Duration::from_millis(300);
+    b.until("time goes by", |b| done(b) > searches || Instant::now() > end);
+}
+
+#[test]
+fn a_song_picked_later_is_not_replaced_by_one_still_looked_for() {
+    let (w, a, b, _) = three();
+    handed(&w, &a, &b);
+    let slow = b.searching.lock().unwrap();
+    a_slow_song(&w, &a, &b, "slow");
+    a.link().far(Far::Phone {
+        list: vec![ytm("bbcdefghijk", "群青", 248_000)],
+        index: 0,
+        key: None,
+        title: None,
+        shuffled: false,
+    });
+    w.pump();
+    b.until("the later one plays", |b| {
+        b.store.with(|s| s.is_on("ytm:bbcdefghijk") && s.playback.playing)
+    });
+    b.log();
+    drop(slow);
+    settled(&b, 0);
+    assert_eq!(b.store.get().track.unwrap().id, "ytm:bbcdefghijk");
+
+    // with nothing after it the song that was looked for plays, however long that took
+    a_slow_song(&w, &a, &b, "alone");
+    b.until("found", |b| b.store.with(|s| s.is_on("ytm:foundalone_")));
+}
+
+#[test]
+fn a_song_started_on_the_device_itself_is_not_replaced_by_one_still_looked_for() {
+    let (w, a, b, _) = three();
+    handed(&w, &a, &b);
+    let slow = b.searching.lock().unwrap();
+    a_slow_song(&w, &a, &b, "slow");
+    b.starts.fetch_add(1, SeqCst);
+    b.plays("ytm:cccdefghijk", "its own", true);
+    b.log();
+    drop(slow);
+    settled(&b, 0);
+    assert_eq!(b.store.get().track.unwrap().id, "ytm:cccdefghijk");
+}
+
+/// The song is still looked for when the device becomes the remote of another one: it does not start over there.
+#[test]
+fn a_song_looked_for_does_not_follow_to_another_device() {
+    let (w, a, b, c) = three();
+    handed(&w, &a, &b);
+    let slow = b.searching.lock().unwrap();
+    a_slow_song(&w, &a, &b, "slow");
+    c.plays("ytm:cccdefghijk", "its own", true);
+    w.pump();
+    b.link().attach(b.peer("foldfold01"));
+    w.pump();
+    b.log();
+    drop(slow);
+    settled(&b, 0);
+    assert!(b.log().iter().all(|l| !l.starts_with("phone")));
 }
 
 #[test]

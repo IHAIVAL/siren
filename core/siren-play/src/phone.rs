@@ -409,13 +409,13 @@ impl Brain {
 
     /// `song` goes right after the playing one. Nothing changes when this player is not the one playing.
     pub fn phone_play_next(&mut self, song: Arc<PhoneSong>) {
-        self.phone_insert(song, true);
+        self.phone_insert(vec![song], true);
     }
 
-    /// The same, or (`next` false) after those put there by hand before.
-    pub(crate) fn phone_insert(&mut self, song: Arc<PhoneSong>, next: bool) {
+    /// `songs` in their order there, or (`next` false) after those put there by hand before.
+    pub(crate) fn phone_insert(&mut self, songs: Vec<Arc<PhoneSong>>, next: bool) {
         let Some(cur) = self.phone.current() else { return };
-        if !self.phone_owns() {
+        if !self.phone_owns() || songs.is_empty() {
             return;
         }
         self.drop_next();
@@ -425,16 +425,16 @@ impl Brain {
         } else {
             self.phone.added.clamp(first, self.phone.queue.len())
         };
-        self.phone.added = self.phone.added.max(first) + 1;
+        self.phone.added = self.phone.added.max(first) + songs.len();
         let before = if at == first {
             cur
         } else {
             self.phone.queue[at - 1].clone()
         };
-        self.phone.queue_mut().insert(at, song.clone());
+        self.phone.queue_mut().splice(at..at, songs.iter().cloned());
         let o = &mut self.phone.original;
         let at = o.iter().position(|s| *s == before).map_or(o.len(), |i| i + 1);
-        o.insert(at, song);
+        o.splice(at..at, songs);
         self.show_list(false);
         self.save(true);
         self.phone_queue_changed();

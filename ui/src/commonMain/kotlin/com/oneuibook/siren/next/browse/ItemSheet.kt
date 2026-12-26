@@ -154,11 +154,11 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
         }
     }
 
-    /** A YouTube Music list's [songs] put into what plays as [enqueue] puts one, in their order; said once. */
+    /** A list's [songs] put into what plays as [enqueue] puts one, in their order; said once. */
     fun enqueueAll(a: BrowseActions, songs: List<BrowseItem>, next: Boolean) {
         val e = songs.mapNotNull { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) }
-        val taken = e.takeWhile { a.enqueue(it, next) == com.oneuibook.siren.next.core.ffi.Added.YES }
-        say(if (taken.isEmpty()) R.string.queue_cant else if (next) R.string.play_next_added else R.string.added_to_queue)
+        val taken = a.enqueueAll(e, next) == com.oneuibook.siren.next.core.ffi.Added.YES
+        say(if (!taken) R.string.queue_cant else if (next) R.string.play_next_added else R.string.added_to_queue)
     }
 
     /**

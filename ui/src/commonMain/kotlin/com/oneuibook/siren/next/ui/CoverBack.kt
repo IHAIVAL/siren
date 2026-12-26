@@ -73,7 +73,8 @@ import kotlin.math.sign
  *  - a sideways swipe takes the cover and its mirror, the next / previous cover coming in beside it; let go past 35 % of
  *    the width or faster than 800dp/s that way the song changes (the cover goes out in at most 200 ms and the incoming
  *    one holds the place until the new song's own is drawn, 3 s at most), else it springs back (420 ms). Toward no song
- *    it gives at most an eighth of the width (old rubber);
+ *    it gives at most an eighth of the width (old rubber). While the new song is waited for, a pull starts from the cover
+ *    that stands there: back the way it came it brings the song before again, on the same way it asks for the next one;
  *  - a long press lifts it a little (3.5 %) and shrinks it into the small cover of the album's songs ([AlbumBack],
  *    [CoverFlight]), 400 ms; a tap on that small cover or an empty part brings it back.
  */
@@ -91,6 +92,12 @@ class CoverMoves(private val scope: CoroutineScope) {
     var incoming by mutableStateOf<Track?>(null)
         private set
     private var from = 0f
+    /** The finger's way since it went down, and whether it is still there. */
+    private var travel = 0f
+    private var held = false
+    /** Where the pull stands while the song asked for is waited for, its cover in the middle: a width to the side; else 0. */
+    private var rest = 0f
+    private var near: (Int) -> Track? = { null }
     private var job: Job? = null
     private var holdJob: Job? = null
 
@@ -102,11 +109,24 @@ class CoverMoves(private val scope: CoroutineScope) {
 
     val busy get() = swipe.value != 0f || holdFor != null || dir != 0
 
-    fun grab() { job?.cancel(); from = swipe.value }
+    fun grab() {
+        job?.cancel()
+        holdJob?.cancel()
+        sliding = false
+        from = swipe.value
+        travel = 0f
+        held = true
+        // (the slide was under way and its song is there already)
+        if (landedEarly) { landedEarly = false; endHold() }
+    }
 
     /** The finger is [travel] dp from where it went down; [has] whether a song is that way, [neighbor] which. */
     fun drag(travel: Float, width: Float, has: (Int) -> Boolean, neighbor: (Int) -> Track? = { null }) {
+        this.travel = travel
+        near = neighbor
         val raw = from + travel
+        // (the song asked for stands in the middle, the one it came from beside it: both as they are)
+        if (holdFor != null) { job = scope.launch { swipe.snapTo(raw) }; return }
         val d = if (raw < 0f) 1 else -1
         if (d != dir || incoming == null) incoming = neighbor(d)
         dir = d
@@ -115,19 +135,16 @@ class CoverMoves(private val scope: CoroutineScope) {
     }
 
     fun release(vxDp: Float, width: Float, has: (Int) -> Boolean, go: (Int) -> Unit, showing: TrackId?) {
+        held = false
+        if (holdFor != null) { releaseWaiting(vxDp, width, has, go); return }
         val x = swipe.value
         val d = if (x < 0f) 1 else -1
         val fast = abs(vxDp) >= FLING_DP && sign(vxDp) == sign(x)
         val ok = x != 0f && has(d) && (abs(x) >= width * COMMIT || fast)
         job?.cancel()
         job = scope.launch {
-            if (!ok) {
-                swipe.animateTo(0f, tween(BACK_MS, easing = POPUP_ENTER))
-                dir = 0
-                incoming = null
-                return@launch
-            }
-            val ms = max(100L, (200 * (1f - abs(x) / width)).roundToLong()).toInt()
+            if (!ok) { springBack(BACK_MS, POPUP_ENTER); return@launch }
+            val ms = slideMs(x, width)
             // (skip latency K1: the song is asked for as the slide starts, its sound's fade inside the slide)
             holdFor = showing
             go(d)
@@ -135,10 +152,49 @@ class CoverMoves(private val scope: CoroutineScope) {
         }
     }
 
+    /** The finger is gone without letting go of anything (another gesture took it, the window changed): as it was before it. */
+    fun cancel() {
+        if (!held) return
+        held = false
+        job?.cancel()
+        job = scope.launch { if (holdFor != null) slideOut(rest, BACK_MS, POPUP_ENTER) else springBack(BACK_MS, POPUP_ENTER) }
+    }
+
+    /**
+     * Let go while the song asked for is waited for (audit 12-25 PLAYER1-2: the way was read from the whole pull, a width
+     * out already, so every touch asked for the next song again). The finger's own way counts, from the cover that stands
+     * there: back, the cover of the song it came from is in its place again and nothing is waited for; on, the next one is
+     * asked for as well; not far enough, it waits on.
+     */
+    private fun releaseWaiting(vxDp: Float, width: Float, has: (Int) -> Boolean, go: (Int) -> Unit) {
+        val d = if (travel < 0f) 1 else -1
+        val back = travel != 0f && sign(travel) != sign(rest)
+        val fast = abs(vxDp) >= FLING_DP && sign(vxDp) == sign(travel)
+        val ok = travel != 0f && (back || has(d)) && (abs(travel) >= width * COMMIT || fast)
+        job?.cancel()
+        if (ok) go(d)
+        if (ok && back) { holdFor = null; rest = 0f }
+        job = scope.launch {
+            when {
+                !ok -> slideOut(rest, BACK_MS, POPUP_ENTER)
+                back -> springBack(slideMs(travel, width), EMPHASIZED)
+                else -> slideOut(rest, slideMs(travel, width))
+            }
+        }
+    }
+
+    private suspend fun springBack(ms: Int, easing: androidx.compose.animation.core.Easing) {
+        swipe.animateTo(0f, tween(ms, easing = easing))
+        dir = 0
+        incoming = null
+    }
+
     /** The slide out, the song already asked for; one that arrives during it is put down on the slide's last frame. */
-    private suspend fun slideOut(to: Float, ms: Int) {
+    private suspend fun slideOut(to: Float, ms: Int, easing: androidx.compose.animation.core.Easing = EMPHASIZED) {
+        rest = to
+        landedEarly = false
         sliding = true
-        try { swipe.animateTo(to, tween(ms, easing = EMPHASIZED)) } finally { sliding = false }
+        try { swipe.animateTo(to, tween(ms, easing = easing)) } finally { sliding = false }
         holdJob?.cancel()
         if (landedEarly) { landedEarly = false; endHold(); return }
         holdJob = scope.launch { delay(HOLD_MS); endHold() }
@@ -181,12 +237,26 @@ class CoverMoves(private val scope: CoroutineScope) {
      */
     fun landed(showing: TrackId?): Boolean = holdFor != null && showing != holdFor && !sliding
 
+    /** Where the stage stands in that frame: in its place, or where a finger has pulled the cover meanwhile. */
+    val landedAt: Float get() = if (held) swipe.value - rest else 0f
+
     private fun endHold() {
         holdJob?.cancel()
         job?.cancel()
+        if (held) {
+            // (a finger has the cover: it is the shown song's own now, and stays under the finger)
+            val x = swipe.value - rest
+            from -= rest
+            rest = 0f
+            holdFor = null
+            dir = if (x < 0f) 1 else if (x > 0f) -1 else 0
+            incoming = if (dir == 0) null else near(dir)
+            job = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { swipe.snapTo(x) }
+            return
+        }
         // (at once where nothing else moves the pull, as when the hold ends; the values are put away whatever happens)
         job = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-            try { swipe.snapTo(0f) } finally { holdFor = null; dir = 0; incoming = null }
+            try { swipe.snapTo(0f) } finally { holdFor = null; rest = 0f; dir = 0; incoming = null }
         }
     }
 
@@ -249,6 +319,9 @@ class CoverMoves(private val scope: CoroutineScope) {
         val STANDARD = CubicBezierEasing(0.2f, 0f, 0f, 1f)
         val POPUP_ENTER = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)
         val SINE_80 = CubicBezierEasing(0.33f, 0f, 0.2f, 1f)
+
+        /** The rest of a slide out or in, [x] of the width gone already. */
+        private fun slideMs(x: Float, width: Float): Int = max(100L, (200 * (1f - abs(x) / width)).roundToLong()).toInt()
 
         /** Toward no song: at most an eighth of the width, less and less the further the finger goes. */
         fun rubber(raw: Float, width: Float): Float {

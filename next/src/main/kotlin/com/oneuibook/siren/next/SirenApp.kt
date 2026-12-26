@@ -466,6 +466,9 @@ class SirenApp : Application() {
             }
         })
         scope.launch { store.state.collect { play.watch() } }
+        val awake = com.oneuibook.siren.next.playback.SleepAwake(this)
+        val sleep = play.sleep.also { t -> t.changed = { awake.look(t.active(), t.remainingMs(), store.value) } }
+        scope.launch { store.state.collect { sleep.changed() } }
         // (유선 무손실: it is for songs of the user's own playing here, and its badge for what was measured of this very song)
         val wired = com.oneuibook.siren.next.output.WiredLossless
         local.wired = wired

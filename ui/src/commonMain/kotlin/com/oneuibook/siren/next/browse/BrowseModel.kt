@@ -36,6 +36,9 @@ interface BrowseActions {
     /** A song's menu: right after the playing song, or (not [next]) after those put there before. */
     fun enqueue(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, next: Boolean): com.oneuibook.siren.next.core.ffi.Added =
         com.oneuibook.siren.next.core.ffi.Added.NO
+    /** The same with several songs, in their order, at once. */
+    fun enqueueAll(l: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, next: Boolean): com.oneuibook.siren.next.core.ffi.Added =
+        com.oneuibook.siren.next.core.ffi.Added.NO
     /** A YouTube Music song's radio, named [name]: the song plays, its radio follows. */
     fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) {}
     fun askLocalPermission() {}

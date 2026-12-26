@@ -42,7 +42,7 @@ use spotify::{Problem, Spotify};
 use stand_in::StandIn;
 use state::Quality;
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::*};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering::*};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 
 /// What is left to do once the brain is at rest again.
@@ -93,6 +93,8 @@ pub struct Brain {
     seen: Arc<Seen>,
     due: HashMap<u64, Due>,
     pub(crate) last_token: u64,
+    /// What another device handed over is being started.
+    pub(crate) from_afar: bool,
 }
 
 impl Brain {
@@ -128,6 +130,8 @@ struct Seen {
     queue: Mutex<(Arc<Vec<Arc<PhoneSong>>>, usize)>,
     sleep_at: AtomicI64,
     sleep_at_end: AtomicBool,
+    /// How many times something was started here.
+    starts: AtomicU64,
     shared: Mutex<Shared>,
 }
 
@@ -169,6 +173,7 @@ impl Player {
             seen: seen.clone(),
             due: HashMap::new(),
             last_token: 0,
+            from_afar: false,
         };
         Self {
             brain: Mutex::new(brain),
@@ -372,6 +377,12 @@ impl Player {
     /// The shared playlist playing.
     pub fn shared(&self) -> Shared {
         hold(&self.seen.shared).clone()
+    }
+
+    /// Another number after every start asked for here (a new play, a row of the queue, ▶), but for those of
+    /// [`Brain::from_afar`].
+    pub fn starts(&self) -> u64 {
+        self.seen.starts.load(Acquire)
     }
 
     /// When the sleep timer stops the music (0: at no set time), and whether it waits for the end of the song.
