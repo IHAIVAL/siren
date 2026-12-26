@@ -77,7 +77,7 @@ class QueueAheadTest {
     /** (each laid out as the device's frame is, which makes the rows of a list: Robolectric's own pass does not come after another test's) */
     private fun frames(ms: Long) = repeat(maxOf(1, (ms / 16).toInt())) { Frames.run(16); lay() }
     private fun lay() { root(act.window.decorView)?.measureAndLayoutForTest() }
-    @After fun quiet() = trace(false)
+    @After fun quiet() { trace(false); com.oneuibook.siren.next.look.Moving.clearForTest() }
 
     private fun trace(on: Boolean) = under.clear().also { Composer.setTracer(object : CompositionTracer {
         override fun isTraceInProgress() = on
@@ -202,6 +202,24 @@ class QueueAheadTest {
         assertTrue("gone", texts().none { it.startsWith("새 ") })
         motion.toggleSheet(); frames(1500)
         assertEquals("at its top again", top, topOf("새 0"), 1f)
+    }
+
+    /** docs/STUTTER_ROUND4_PLAN.md V5: the rows made ahead are not let go of in the frame in which the player ends shut, but at a rest. */
+    @Test fun theRowsMadeAheadGoAtARest() {
+        open(queue(20))
+        frames(1500)
+        com.oneuibook.siren.next.look.Moving.clock = { android.os.SystemClock.uptimeMillis() }
+        fun there() = all(root(act.window.decorView)!!.semanticsOwner.unmergedRootSemanticsNode).any { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "다음 0" } }
+        assertTrue("made ahead", there())
+        fun shut() { motion.run(motion.open, 0f); var n = 0; while (motion.open.value > 0f && n++ < 200) frames(16); assertEquals(0f, motion.open.value) }
+        shut(); frames(QueueAhead.REST_MS / 2)
+        assertTrue("shut, and still there", there())
+        // (opened again before they went: the same rows)
+        motion.run(motion.open, 1f); frames(1500); assertTrue("open again", there())
+        shut(); frames(QueueAhead.REST_MS + 800)
+        // (whether all rests is looked for by the wall clock)
+        var n = 0; while (there() && n++ < 200) { Thread.sleep(10); frames(16) }
+        assertTrue("gone", !there())
     }
 
     /** The most rows a frame makes, and how many in all, as the queue of [n] comes up in [win]. */

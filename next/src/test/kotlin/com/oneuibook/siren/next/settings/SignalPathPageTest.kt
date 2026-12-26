@@ -85,7 +85,8 @@ class SignalPathPageTest {
         override fun login() {}
     }
 
-    @Before fun first() = com.oneuibook.siren.next.ui.Frames.firstPicture()
+    // (12-26: Compose's dispatcher left stuck by an earlier test: the probe answered and nothing moved, now and then on GitHub)
+    @Before fun first() { com.oneuibook.siren.next.ui.Frames.firstPicture(); com.oneuibook.siren.next.ui.Frames.fresh() }
     @After fun end() { SignalProbe.test = null; FakeWired.end() }
 
     private fun root(v: View): RootForTest? {

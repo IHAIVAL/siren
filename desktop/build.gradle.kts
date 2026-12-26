@@ -62,7 +62,7 @@ val phoneParts = tasks.register<Sync>("phoneParts") {
         include("$next/local/LocalPlayback.kt", "$next/local/PlaceKept.kt", "$next/local/LocalSound.kt", "$next/local/ReplayGain.kt", "$next/local/YtmSongs.kt",
             "$next/link/Link.kt", "$next/link/LinkHost.kt", "$next/link/LinkShare.kt", "$next/output/Outputs.kt", "$next/output/DeviceForm.kt",
             "$next/playback/PlayRouter.kt", "$next/playback/SameSong.kt", "$next/playlist/MixedQueue.kt",
-            "$next/spotify/SpotifyPlayback.kt", "$next/spotify/AppSession.kt", "$next/spotify/InAppTrace.kt", "$next/settings/DragOrder.kt", "$next/settings/HomeRows.kt",
+            "$next/spotify/SpotifyPlayback.kt", "$next/spotify/AppSession.kt", "$next/spotify/InAppTrace.kt",
             "$next/ytm/YtmStream.kt", "$next/ytm/YtmItx.kt", "$next/ytm/YtmBotGuard.kt",
             // (the user's music servers; what they ask of the device: src/main/kotlin/…/net/NetDevice.kt)
             "$next/net/*.kt", "$next/settings/NetWords.kt", "$next/settings/ServerForm.kt")

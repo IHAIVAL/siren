@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BIcon
-import com.oneuibook.siren.next.browse.HomePrefs
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.UnifiedRow
@@ -121,17 +120,16 @@ internal fun HomeRows(app: PcApp) {
         }
     } else {
         val hp = m.homePrefs
-        val names = mapOf("recap" to R.string.home_recap, "recent" to R.string.home_recent, "made" to R.string.home_mixes, "again" to R.string.home_again, "today" to R.string.home_today, "newforyou" to R.string.home_new_for_you, "playlists" to R.string.home_playlists,
+        val names = mapOf("recent" to R.string.home_recent, "made" to R.string.home_mixes, "again" to R.string.home_again, "today" to R.string.home_today, "newforyou" to R.string.home_new_for_you, "playlists" to R.string.home_playlists,
             "foryou" to R.string.home_heard, "liked" to R.string.lib_liked, "savedalbums" to R.string.exp_saved_albums, "artists" to R.string.home_artists, "artistrecords" to R.string.home_artist_records_rows,
             "newalbums" to R.string.exp_new_albums, "charts" to R.string.home_charts).mapValues { stringResource(it.value) }
         val order = remember(version) { hp.order() }
-        Ordered(order, { names.getValue(it) }, { hp.setOrder(it); changed() }, faint = { version >= 0 && it in HomePrefs.ROWS && !hp.on(it) }) { id ->
-            if (id in HomePrefs.ROWS) Toggle(version >= 0 && hp.on(id), names.getValue(id), Modifier.padding(start = 10.dp)) { hp.set(id, it); changed() }
+        Recap()
+        Ordered(order, { names.getValue(it) }, { hp.setOrder(it); changed() }, faint = { version >= 0 && !hp.on(it) }) { id ->
+            Toggle(version >= 0 && hp.on(id), names.getValue(id), Modifier.padding(start = 10.dp)) { hp.set(id, it); changed() }
         }
-        SettingHead(stringResource(R.string.set_home_sections))
-        for (id in HomePrefs.ROWS - order.toSet()) SettingRow(names.getValue(id)) { Toggle(version >= 0 && hp.on(id), names.getValue(id)) { hp.set(id, it); changed() } }
     }
-    WordButton(stringResource(R.string.home_order_reset), Modifier.padding(top = 14.dp)) { if (m.unified) m.unifiedHome.resetOrder() else m.prefs.edit().remove("home_order").apply(); changed() }
+    WordButton(stringResource(R.string.home_order_reset), Modifier.padding(top = 14.dp)) { if (m.unified) m.unifiedHome.resetOrder() else m.homePrefs.resetOrder(); changed() }
 }
 
 // ---- this Siren

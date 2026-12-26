@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
@@ -50,10 +51,17 @@ internal class PageLife(internal val flow: PageFlow, val me: Shown) {
     /** Something of it can be seen, as far as the pages go. */
     var inSight by mutableStateOf(sight())
         private set
+    /** What the page reads, asks for and waits for. */
+    val starts = PageStarts().also { it.look(covered, spread = false) }
+    /** The player was over it when it was last looked at. */
+    private var beneath = false
     private fun under() = Snapshot.withoutReadObservation { flow.kept == me || flow.beneath }
     private fun sight() = Snapshot.withoutReadObservation { me in flow.seen }
     /** Where it is has changed. */
-    fun look() { covered = under(); inSight = sight() }
+    fun look() {
+        covered = under(); inSight = sight()
+        starts.look(covered, spread = beneath && !flow.beneath); beneath = flow.beneath
+    }
     /** Something of it is drawn: it can be seen, or is made ready to be. */
     val drawn: Boolean get() = inSight || flow.making == me
     /** A page is on its way, or made ready for it. */
@@ -69,11 +77,18 @@ internal val LocalPageLife = staticCompositionLocalOf<PageLife?> { null }
  * What a page reads, asks for or waits for. As [LaunchedEffect]; but a page that stays made under another one
  * ([PageFlow.kept]) does none of it, and does it all once more when it stands on top again: just as when the page was
  * thrown away and made anew on the way back, so nothing more is asked of Spotify and what had to be brought up to date is.
+ * When: [PageStarts]. [under]: done instead while the page is under another one. Neither composes anything as it goes.
+ * A picture of a page ([LocalPicture]) does only what [asks] nothing of a service, and [under] in place of the rest.
  */
 @Composable
-internal fun PageEffect(vararg keys: Any?, block: suspend CoroutineScope.() -> Unit) {
+internal fun PageEffect(vararg keys: Any?, under: (suspend () -> Unit)? = null, asks: Boolean = true, block: suspend CoroutineScope.() -> Unit) {
+    if (asks && LocalPicture.current) { if (under != null) LaunchedEffect(*keys) { under() }; return }
     val life = LocalPageLife.current
-    if (life?.covered != true) LaunchedEffect(*keys) { if (life == null) block() else withContext(OnPage(life.flow), block) }
+    val now by rememberUpdatedState(block)
+    val nowUnder by rememberUpdatedState(under)
+    LaunchedEffect(life, *keys) {
+        if (life == null) now() else life.starts.run(nowUnder) { withContext(OnPage(life.flow)) { now() } }
+    }
 }
 
 /** Puts something on this page with [write]: now or, while a page is on its way, in the frame in which it comes to rest ([PageFlow.put], [soon] as there). */
@@ -148,6 +163,7 @@ internal fun Living(life: PageLife, modifier: Modifier, content: @Composable Box
     val focus = LocalFocusManager.current
     val has = remember { booleanArrayOf(false) }
     LaunchedEffect(life.covered) { if (life.covered && has[0]) focus.clearFocus(force = true) }
+    LaunchedEffect(life) { life.starts.tend() }
     Box(modifier.onFocusEvent { has[0] = it.hasFocus }, propagateMinConstraints = true) {
         CompositionLocalProvider(LocalPageLife provides life, LocalInputModeManager provides remember(input, life) { PageInput(input, life) }) { content() }
     }

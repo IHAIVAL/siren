@@ -96,6 +96,8 @@ internal object Composed {
     @Volatile var pages = 0
     /** Of [pages], those of a page that was not there before: the others are composed again. */
     @Volatile var made = 0
+    /** The whole player, that is all its own function has. */
+    @Volatile var player = 0
     @Volatile var bars = 0
     /** Pictures of the bottom bar drawn: the music bar's and the tabs'. */
     @Volatile var barsDrawn = 0
