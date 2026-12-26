@@ -239,6 +239,11 @@ class FontsTest {
         StartPage.seen(prefs, Tab.EXPLORE); StartPage.seen(prefs, Tab.SEARCH)
         assertEquals("search is none", Tab.EXPLORE, StartPage.tab(prefs, bar))
         assertEquals("no longer on the bar", Tab.HOME, StartPage.tab(prefs, bar.take(3)))
+        // (the song previews sound by themselves: Siren never opens on them)
+        val heard = listOf(NavTabs.PREVIEW) + bar
+        StartPage.seen(prefs, Tab.PREVIEW); assertEquals("the one before them", Tab.EXPLORE, StartPage.tab(prefs, heard))
+        prefs.edit().putString(StartPage.SEEN, Tab.PREVIEW.name).commit(); assertEquals(Tab.HOME, StartPage.tab(prefs, heard))
+        StartPage.set(prefs, StartPage.FIRST); assertEquals(Tab.LIBRARY, StartPage.tab(prefs, heard))
     }
 
     @Test fun `with touch feedback off nothing is felt`() {
