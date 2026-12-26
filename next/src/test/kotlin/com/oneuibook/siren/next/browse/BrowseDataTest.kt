@@ -468,6 +468,36 @@ class BrowseDataTest {
     }
 
     /**
+     * Audit BROWSE1-3: a page of the liked list read while a take-back still waits to go to Spotify (the library, the liked
+     * page, home's shelf) does not bring the ✓ back; nor does such a page read before, once the take-back went.
+     */
+    @Test fun aPageOfTheLikedListDoesNotBringATakenBackTickBack() {
+        val f = Fixtures("like7")
+        f.ok(LikedSongs.FIRST, likedPage(listOf("s1", "s2", "s3"), 0))
+        val l = LikedSongs(f.spotify, f.now, f.prefs, java.io.File(f.dir, "liked_list.json"), sleep = {}) { f.clock }
+        val waiting = mutableMapOf<String, Boolean>("s2" to false, "s4" to true)
+        l.held = { waiting[it] }
+        l.learn(listOf("s1", "s2", "s3", "s4"))
+        assertEquals("not shown before: the take-back counts all the same", setOf("s1", "s3", "s4"), l.ids.value)
+        waiting["s3"] = false
+        l.drop("s3")
+        l.learn(listOf("s1", "s2", "s3"))
+        assertEquals(setOf("s1", "s4"), l.ids.value)
+        waiting.clear()
+        l.learn(listOf("s1", "s3"))
+        assertFalse("sent; the page is still the old one", l.isLiked("s3"))
+        // liked once more in Spotify's own app: the whole list read anew says so, and its pages are believed again
+        l.check(listOf("s1"))
+        assertEquals(setOf("s1", "s2", "s3"), l.ids.value)
+        // the ♡'s own waiting take-backs count too
+        val q = com.oneuibook.siren.next.spotify.LikeQueue(f.prefs, { _, _ -> }, { 60_000L }, io = { it() }, later = { _, _ -> })
+        l.waiting = q
+        l.set("s1", false)
+        l.learn(listOf("s1", "s5"))
+        assertEquals(setOf("s2", "s3", "s5"), l.ids.value)
+    }
+
+    /**
      * 2.0.0 item 9, F4 (first connect used up the API): just connected, the first page's ✓ come at once and the rest of
      * the list is asked a minute later; the next day's check does not wait.
      */

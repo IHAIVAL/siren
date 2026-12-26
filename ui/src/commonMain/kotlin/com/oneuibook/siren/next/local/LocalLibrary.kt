@@ -88,7 +88,13 @@ abstract class LocalLibrary(
 
     fun tracksFor(key: String): List<LocalSong> = songs.filter { it.albumKey == key || it.artistKey == key }
 
-    fun byId(): Map<String, LocalSong> = songs.associateBy { it.trackId.value }
+    /** The songs by their track ids, made again when the songs change (the queue asks for some fifty songs one by one at a tap, on the main thread). */
+    @Volatile private var ids: Pair<List<LocalSong>, Map<String, LocalSong>>? = null
+
+    fun byId(): Map<String, LocalSong> {
+        val l = songs
+        return ids?.takeIf { it.first === l }?.second ?: l.associateBy { it.trackId.value }.also { ids = l to it }
+    }
 
     /** [song]'s file, asked for one song at a time (a worker thread); null when nothing is known of it. */
     open fun fileOf(song: LocalSong): FileFacts? = null

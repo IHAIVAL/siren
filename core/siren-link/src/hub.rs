@@ -5,7 +5,7 @@
 
 use crate::random;
 use crate::seal::{Replay, Seal};
-use crate::wire::{CMD, DIG, DOC, GOT, HAND, HERE, PART, Peer, STATE, Session, TAKE, WANT, WATCH, valid_id};
+use crate::wire::{CMD, DIG, DOC, DOC_PIECE, GOT, HAND, HERE, PART, Peer, STATE, Session, TAKE, WANT, WATCH, valid_id};
 use siren_text::json::{Object, Value, object};
 use siren_text::{take, units};
 
@@ -212,7 +212,7 @@ impl Hub {
             },
             k => Heard::Sync {
                 from,
-                kind: [DIG, DOC, WANT, PART].into_iter().find(|s| *s == k)?,
+                kind: [DIG, DOC, DOC_PIECE, WANT, PART].into_iter().find(|s| *s == k)?,
                 body: o,
             },
         })

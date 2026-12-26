@@ -220,6 +220,8 @@ pub struct Music {
     keeping: Mutex<()>,
     /// Raised when a server is changed or taken away: its running scan stops.
     turns: Mutex<HashMap<String, u32>>,
+    /// Servers that turned the account away and were not signed in to since.
+    denied: Mutex<HashSet<String>>,
     /// Albums with no picture to be had (not asked again until the next scan).
     no_art: Mutex<HashSet<String>>,
     user_scans: AtomicU32,
@@ -313,6 +315,7 @@ impl Music {
                 albums: Mutex::default(),
                 open: Mutex::default(),
                 turns: Mutex::default(),
+                denied: Mutex::default(),
                 no_art: Mutex::default(),
                 keeping: Mutex::default(),
                 user_scans: AtomicU32::new(0),
@@ -358,7 +361,7 @@ impl Music {
     }
 
     /// Reads the kept scans (songs show at once) and tells [`Shell::ready`], then each server not scanned for a day, or not to
-    /// its end, is scanned again.
+    /// its end, or with a folder that looked empty, is scanned again.
     pub fn start(&self) {
         self.on_scan(|me| {
             for s in me.shell.servers() {
@@ -376,7 +379,9 @@ impl Music {
             for s in me.shell.servers() {
                 let done = me.scan_of(&s.id).is_some_and(|i| {
                     // (or the app ended in the middle of reading the tags: the rest of them)
-                    me.shell.now() - i.index.scanned <= DAY_MS && i.index.files.iter().all(|f| f.tagged)
+                    me.shell.now() - i.index.scanned <= DAY_MS
+                        && i.index.emptied.is_empty()
+                        && i.index.files.iter().all(|f| f.tagged)
                 });
                 if !done {
                     me.scan(&s.id, false);
@@ -463,7 +468,10 @@ impl Music {
             });
         }
         self.reach.forget(&s.id);
-        self.scan(&s.id, true);
+        if typed {
+            self.anew(&s.id);
+        }
+        self.scan_as(&s.id, true, false);
         true
     }
 
@@ -484,6 +492,7 @@ impl Music {
         self.cache.clear(Some(id));
         self.keep.clear(Some(id));
         self.reach.forget(id);
+        locked(&self.denied).remove(id);
         let id = id.to_owned();
         self.on_scan(move |me| {
             locked(&me.scans).remove(&id);
@@ -554,6 +563,22 @@ impl Music {
 
     /// Scans a server again (its listing, then the tags of the files new or changed); `by_user`: not the app's own daily one.
     pub fn scan(&self, id: &str, by_user: bool) {
+        if by_user {
+            self.anew(id);
+        }
+        self.scan_as(id, by_user, by_user);
+    }
+
+    /// A server that turned the account away is asked again: the user wants it to be.
+    fn anew(&self, id: &str) {
+        let refused = locked(&self.open).get(id).is_some_and(|f| f.refused());
+        if refused {
+            self.close(id);
+        }
+    }
+
+    /// `sure`: as [`Scanner::new`] takes it.
+    fn scan_as(&self, id: &str, by_user: bool, sure: bool) {
         let turn = self.turn(id);
         self.set_status(id, |s| {
             s.scanning = true;
@@ -564,14 +589,14 @@ impl Music {
         }
         let id = id.to_owned();
         self.on_scan(move |me| {
-            me.scan_now(&id, turn);
+            me.scan_now(&id, turn, sure);
             if by_user {
                 me.user_scans.fetch_sub(1, SeqCst);
             }
         });
     }
 
-    fn scan_now(&self, id: &str, turn: u32) {
+    fn scan_now(&self, id: &str, turn: u32, sure: bool) {
         let stop = || self.turn(id) != turn;
         let Some(s) = self.server(id).filter(|_| !stop()) else {
             // (a server taken away has no scan to show)
@@ -595,7 +620,7 @@ impl Music {
                 s.error = Some(Kind::NoPassword.word().into());
             });
         }
-        let Err(e) = self.scan_all(&s, &stop) else {
+        let Err(e) = self.scan_all(&s, sure, &stop) else {
             return;
         };
         if !stop() {
@@ -611,16 +636,20 @@ impl Music {
         });
     }
 
-    fn scan_all(&self, s: &Server, stop: &dyn Fn() -> bool) -> Asked<()> {
+    fn scan_all(&self, s: &Server, sure: bool, stop: &dyn Fn() -> bool) -> Asked<()> {
         let id = &*s.id;
         let fs = self.folder(s)?;
-        let mut sc = Scanner::default();
+        let mut sc = Scanner::new(sure);
         let old = self
             .scan_of(id)
             .unwrap_or_else(|| Scan::new(Index::load(&self.index_file(id))));
         let mut i = sc.list(&*fs, &s.folders, &old.index, &|| self.shell.now(), stop)?;
         drop(old);
         self.scanned(id, &i);
+        // (the password is right again: the copies that stopped at the wrong one go on)
+        if locked(&self.denied).remove(id) {
+            self.back()();
+        }
         self.set_status(id, |t| (t.found, t.tagged) = (i.files.len() as u32, tagged(&i)));
         locked(&self.no_art).clear();
         // (a big library is not written and shown again after every few songs: it takes longer than reading them)
@@ -650,6 +679,7 @@ impl Music {
         self.set_status(id, |t| {
             t.scanning = false;
             (t.found, t.tagged, t.scanned) = (i.files.len() as u32, tagged(&i), i.scanned);
+            t.error = (!i.emptied.is_empty()).then(|| Kind::Emptied.word().into());
         });
         Ok(())
     }
@@ -673,17 +703,28 @@ impl Music {
     /// Read from the file's first bytes. An error: the connection broke, so nothing is known of the file (which is not the
     /// same as a file without tags).
     fn tags(&self, fs: &Arc<dyn Folder>, e: &Entry) -> Asked<Option<Tags>> {
+        self.reading(fs, e, TAG_BUDGET, |song| self.shell.tags(song, e))
+    }
+
+    /// What `f` makes of a song's bytes; an error when the connection broke on the way or the account was turned away.
+    fn reading<T>(
+        &self,
+        fs: &Arc<dyn Folder>,
+        e: &Entry,
+        budget: i64,
+        f: impl FnOnce(SongBytes) -> Option<T>,
+    ) -> Asked<Option<T>> {
         let lost = Arc::new(Mutex::new(None));
-        let to = lost.clone();
+        let (to, of) = (lost.clone(), fs.clone());
         let way = Way {
             lost: Box::new(move |e| {
-                if range::broke(e) {
+                if range::broke(e) || of.refused() {
                     *locked(&to) = Some(e.clone());
                 }
             }),
-            ..Way::tags(TAG_BUDGET)
+            ..Way::tags(budget)
         };
-        let t = self.shell.tags(there(fs, &e.path, e.size, at_once(), way), e);
+        let t = f(there(fs, &e.path, e.size, at_once(), way));
         match locked(&lost).take() {
             Some(e) => Err(e),
             None => Ok(t),
@@ -850,6 +891,14 @@ impl Music {
         if e.kind == Kind::Unreachable {
             self.reach.lost(id);
         }
+        let refused = || locked(&self.open).get(id).is_some_and(|f| f.refused());
+        if e.kind == Kind::SignIn && refused() {
+            locked(&self.denied).insert(id.into());
+            let word = Some(e.kind.word().to_owned());
+            if locked(&self.status).get(id).is_none_or(|s| s.error != word) {
+                self.set_status(id, |s| s.error = word);
+            }
+        }
     }
 
     fn find(&self, net: &str) -> Option<(Server, File)> {
@@ -979,22 +1028,44 @@ impl Music {
         let Some(p) = locked(&self.pictures).get(&album).cloned() else {
             return false;
         };
-        let Some(fs) = self.server(&p.server).and_then(|s| self.folder(&s).ok()) else {
+        // (away, or on mobile data where it is not to be asked: each try would hold up the other pictures for seconds)
+        if self.reach.is_down(&p.server) {
+            return false;
+        }
+        let Some(fs) = self.server(&p.server).and_then(|s| self.folder_or_none(&s)) else {
             return false;
         };
-        let cover = p.cover.and_then(|c| read_all(&*fs, &c, PICTURE_MAX).ok().flatten());
-        let inside = || {
-            let e = fs.stat(&p.song).ok()??;
-            self.shell.picture(
-                there(&fs, &p.song, e.size, at_once(), Way::tags(PICTURE_BUDGET)),
-                &p.song,
-            )
-        };
-        let made = cover.or_else(inside).is_some_and(|b| self.shell.save_picture(b, f));
-        if !made {
-            locked(&self.no_art).insert(album);
+        match self.picture(&fs, &p) {
+            Ok(b) => {
+                let made = b.is_some_and(|b| self.shell.save_picture(b, f));
+                if !made {
+                    locked(&self.no_art).insert(album);
+                }
+                made
+            }
+            // (nothing is known of the picture: asked again the next time it is shown)
+            Err(e) => {
+                self.failed(&p.server, &e);
+                false
+            }
         }
-        made
+    }
+
+    /// An album's picture: the file in its folder, else the one inside a song. None: the server has none; an error: it could
+    /// not be asked.
+    fn picture(&self, fs: &Arc<dyn Folder>, p: &Picture) -> Asked<Option<Vec<u8>>> {
+        if let Some(c) = &p.cover {
+            match read_all(&**fs, c, PICTURE_MAX) {
+                Ok(None) => {}
+                // (or it is not for this account: the picture inside a song may be)
+                Err(e) if e.kind == Kind::NoFolder || e.kind == Kind::SignIn && !fs.refused() => {}
+                r => return r,
+            }
+        }
+        let Some(e) = fs.stat(&p.song)? else {
+            return Ok(None);
+        };
+        self.reading(fs, &e, PICTURE_BUDGET, |song| self.shell.picture(song, &p.song))
     }
 
     /// The connection to a server.
@@ -1006,9 +1077,13 @@ impl Music {
         Ok(locked(&self.open).entry(s.id.clone()).or_insert(f).clone())
     }
 
-    /// As [`Music::folder`]; None when it cannot be had (noted, so its songs dim).
+    /// As [`Music::folder`]; None when it cannot be had (noted, so its songs dim) or turned the account away.
     fn folder_or_none(&self, s: &Server) -> Option<Arc<dyn Folder>> {
-        self.folder(s).inspect_err(|e| self.failed(&s.id, e)).ok()
+        let f = self.folder(s).and_then(|f| match f.refused() {
+            true => Err(Failure::refused()),
+            false => Ok(f),
+        });
+        f.inspect_err(|e| self.failed(&s.id, e)).ok()
     }
 
     fn close(&self, id: &str) {

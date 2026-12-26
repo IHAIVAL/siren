@@ -106,6 +106,19 @@ object SharedPages {
     }
 }
 
+/**
+ * Asked first, as taking several songs out of one is ([SharedTable]): a list that is deleted does not come back, on the
+ * user's other devices neither, and the likes are one of them.
+ */
+private fun BrowseModel.askDelete(p: UnifiedPlaylists.Playlist, ctx: android.content.Context) {
+    val pls = playlists ?: return
+    menu.ask(ItemMenu.Ask(ctx.getString(if (p.liked) R.string.upl_delete_ask_liked else R.string.upl_delete_ask),
+        ctx.getString(R.string.upl_delete_ask_note, ctx.getString(R.string.n_tracks, p.tracks.size), p.name), p.coverArt().ifEmpty { null }, ctx.getString(R.string.upl_delete), ctx.getString(R.string.cancel), BIcon.CLOSE) { yes ->
+        // (the page is left when it is still the one on top)
+        if (yes && pls.delete(p.id) && (stack().lastOrNull() as? Route.Shared)?.id == p.id) back()
+    })
+}
+
 /** The shared playlists: a create pill, then each one (old UnifiedPlaylistsPage); an empty note when there are none. */
 @Composable
 fun SharedListPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, root: Boolean = false) {
@@ -219,7 +232,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
             }
             add(MenuEntry(stringResource(R.string.pl_edit), BIcon.APPEARANCE) { editing = true })
             add(MenuEntry(stringResource(R.string.cover_set), BIcon.ALBUM) { covering = true })
-            add(MenuEntry(stringResource(R.string.upl_delete), BIcon.CLOSE) { pls.delete(p.id); m.back() })
+            add(MenuEntry(stringResource(R.string.upl_delete), BIcon.CLOSE) { m.askDelete(p, ctx) })
         }) { menuOpen = false }
     }
     rowMenu?.let { i ->
@@ -376,7 +389,7 @@ fun SharedPicker(m: BrowseModel, pick: SharePick) {
     val es = remember(pick) { pick.songs.mapNotNull { UnifiedPlaylists.Entry.fromItem(it) } }
     val sync = m.sync
     val spotify = if (m.loggedIn() && sync != null) rememberLoaded(m.spotify, "upl_pick" to pick.hashCode()) {
-        SharedPages.spotifyTargets(m.spotify.page("/me/playlists?limit=50"), m.profile.value?.id.orEmpty(), sync.linkedSpotifyIds())
+        SavedLists.playlists(m.spotify).of { SharedPages.spotifyTargets(org.json.JSONArray(it), m.profile.value?.id.orEmpty(), sync.linkedSpotifyIds()) }
     } else null
     var naming by remember { mutableStateOf(false) }
     val name = remember { TextFieldState() }
@@ -396,7 +409,7 @@ fun SharedPicker(m: BrowseModel, pick: SharePick) {
         apps.forEach { p -> SheetRow(p.name + "  (" + p.tracks.size + ")", BIcon.LIST, art = p.coverArt().ifEmpty { null }) { dismiss(); into(p.id) } }
         when (spotify) {
             null -> {}
-            is Loaded.Ok -> spotify.value.forEach { (id, n) ->
+            is Loaded.Ok -> { spotify.value.forEach { (id, n) ->
                 SheetRow(ctx.getString(R.string.sync_spotify_playlist, n), BIcon.PLAYLIST_GO) {
                     dismiss()
                     val sent = sync!!.addToSpotifyPlaylist(id, es.map { it.uri })
@@ -404,7 +417,7 @@ fun SharedPicker(m: BrowseModel, pick: SharePick) {
                     if (sent == 0) menu.say(R.string.sync_local_only)
                     else menu.say(ctx.getString(R.string.sync_queued, sent) + if (skipped > 0) " " + ctx.getString(R.string.sync_skipped_files, skipped) else "")
                 }
-            }
+            }; RestFailed(spotify) }
             is Loaded.Failed -> {}
             Loaded.Loading -> Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) { Spinner() }
         }

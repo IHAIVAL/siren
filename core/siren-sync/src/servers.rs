@@ -190,11 +190,13 @@ impl File {
 }
 
 /// What one scan of a server found: its music files, and each folder's cover picture. [scanned]: when the listing ended.
+/// [emptied]: the chosen folders that had songs and have none since (ms); their songs are still in [files].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Index {
     pub files: Vec<File>,
     pub covers: BTreeMap<String, String>,
     pub scanned: i64,
+    pub emptied: BTreeMap<String, i64>,
 }
 
 impl Index {
@@ -204,9 +206,11 @@ impl Index {
             .iter()
             .map(|(k, v)| (k.clone(), Value::Text(v.clone())))
             .collect();
+        let emptied = self.emptied.iter().map(|(k, v)| (k.clone(), Value::Long(*v))).collect();
         Object::new()
             .put("v", 1)
             .put("scanned", self.scanned)
+            .put_if(!self.emptied.is_empty(), "emptied", Value::Object(emptied))
             .put("covers", Value::Object(covers))
             .put("files", Value::Array(self.files.iter().map(File::json).collect()))
             .into()
@@ -228,6 +232,13 @@ impl Index {
                 .map(|(k, v)| (k.clone(), v.as_text()))
                 .collect(),
             scanned: o.long("scanned", 0),
+            emptied: o
+                .child("emptied")
+                .map(|c| c.entries())
+                .unwrap_or_default()
+                .iter()
+                .map(|(k, v)| (k.clone(), v.as_long().unwrap_or(0)))
+                .collect(),
         }
     }
 
@@ -330,6 +341,7 @@ mod tests {
             files: (0..4).map(file).collect(),
             covers: BTreeMap::from([("음악".into(), "음악/cover.jpg".into())]),
             scanned: 9,
+            emptied: BTreeMap::from([(String::new(), 7)]),
         };
         i.save(&p).unwrap();
         assert_eq!(Index::load(&p), i);

@@ -50,14 +50,17 @@ class BlurBackgroundLayer {
         c.restore()
     }
 
-    /** [blurred] with [glow] over it, as one picture (see the class). */
-    fun draw(c: Canvas, rect: RectF, blurred: Bitmap?, glow: GlowConfig, alpha: Float) {
+    /**
+     * [blurred] with [glow] over it, as one picture (see the class), made for a background [forW] x [forH] px: another size
+     * than [rect]'s while that is on its way between two (Stage.rests), so none is made for each frame of it.
+     */
+    fun draw(c: Canvas, rect: RectF, blurred: Bitmap?, glow: GlowConfig, alpha: Float, forW: Int = rect.width().roundToInt(), forH: Int = rect.height().roundToInt()) {
         if (alpha <= 0.004f || blurred == null || blurred.isRecycled) return
         val w = rect.width()
         val h = rect.height()
-        if (w < 1f || h < 1f) return
-        val key = "${System.identityHashCode(blurred)}|${System.identityHashCode(glow)}|${w.roundToInt()}|${h.roundToInt()}"
-        val pic = pictures.getOrPut(key) { picture(blurred, glow, w, h) }
+        if (w < 1f || h < 1f || forW < 1 || forH < 1) return
+        val key = "${System.identityHashCode(blurred)}|${System.identityHashCode(glow)}|$forW|$forH"
+        val pic = pictures.getOrPut(key) { picture(blurred, glow, forW.toFloat(), forH.toFloat()) }
         // (half a pixel of the picture past each edge: its outer pixels' centres sit on the background's edges)
         val sx = w / (pic.width - 1)
         val sy = h / (pic.height - 1)

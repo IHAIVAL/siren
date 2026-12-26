@@ -173,7 +173,7 @@ impl App {
     }
 
     fn insert(&mut self, id: &str, next: bool) {
-        let d = self.q.insert(song(id), next, &self.w);
+        let d = self.q.insert(vec![song(id)], next, &self.w);
         self.act(d);
     }
 

@@ -132,7 +132,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
         results.forEach { c ->
             Cand(c.title + " — " + c.artist, candLine(link.providerName(c.provider), c, t.durationMs, synced, plain)) { run { link.linkCandidate(t, c, shown) } }
         }
-        if (picked.first != null) SheetRow(stringResource(R.string.lyrics_pick_sync_auto), BIcon.CLOCK) { run { link.syncToAutomatic(t); LyricsLink.Outcome.OK } }
+        if (picked.first != null) SheetRow(stringResource(R.string.lyrics_pick_sync_auto), BIcon.CLOCK) { run { link.syncToAutomatic(t) } }
 
         Head(stringResource(R.string.lyrics_pick_fill_now, picked.second ?: auto))
         // (old openBrowser; b42 feedback "가사 직접연결할때 내장브라우저로 찾는거"): the search in Siren's own browser, whose

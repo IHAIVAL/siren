@@ -59,7 +59,7 @@ internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier
     val app = p.app
     val look = LocalLook.current
     val found by app.lyrics.lyrics.collectAsState()
-    val version by app.browse.lyrics.version.collectAsState()
+    val version by app.browse.lyrics.sizes.collectAsState()
     val t = s.track
     val state = t?.let { found[it.id] }
     val raw = (state as? LyricsFor.Found)?.lyrics

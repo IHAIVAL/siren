@@ -55,9 +55,11 @@ fun CoverStage(
     edges: () -> Box? = { null },
     /** With [coverOnly], a cover shown [shown] times this size is read from its halves (look/Halves). */
     halves: com.oneuibook.siren.next.look.Halves? = null, shown: () -> Float = { 1f },
+    rests: PaneRests = PaneRests.NONE,
 ) {
     var tick by remember { mutableIntStateOf(0) }
     val stage = remember { Stage { tick++ } }
+    stage.rests = restsOf(rests)
     val pane = remember { RectF() }
     val box = remember { RectF() }
     val pourBox = remember { RectF() }
@@ -86,6 +88,21 @@ fun CoverStage(
     }
 }
 
+/**
+ * The places a pane goes between while a finger or a spring moves it (look/Stage.rests), the narrowest first: their [boxes], dp,
+ * and the room [beside] the cover, left and right, in the one of that number, as the panels are now.
+ */
+class PaneRests(val boxes: List<Box>, private val beside: (Int) -> Pair<Float, Float>) {
+    internal fun px(density: Float): List<Stage.Rest> = boxes.mapIndexed { i, b -> Stage.Rest(b.w * density, b.h * density) { beside(i) } }
+    companion object { val NONE = PaneRests(emptyList()) { 0f to 0f } }
+}
+
+@Composable
+private fun restsOf(rests: PaneRests): List<Stage.Rest> {
+    val d = androidx.compose.ui.platform.LocalDensity.current.density
+    return remember(rests, d) { rests.px(d) }
+}
+
 /** This box where the stage rests, [lift] under where it stands ([CoverStage]). */
 internal fun Box.atRest(lift: Float): Box = if (lift == 0f) this else Box(l, near(t + lift), r, near(b + lift))
 private fun near(v: Float) = Math.round(v * 64f) / 64f
@@ -108,9 +125,11 @@ fun FlipBed(art: Art?, modifier: Modifier = Modifier.fillMaxSize(),
  * as they lie at the card's place; [pane], [cover] and [at] in dp from this canvas' corner, read as it is drawn.
  */
 @Composable
-fun StageGround(art: Art?, pane: () -> Box, cover: () -> Box, dark: Boolean, edges: () -> Box? = { null }, modifier: Modifier = Modifier.fillMaxSize(), at: () -> StageNow) {
+fun StageGround(art: Art?, pane: () -> Box, cover: () -> Box, dark: Boolean, edges: () -> Box? = { null }, modifier: Modifier = Modifier.fillMaxSize(),
+                rests: PaneRests = PaneRests.NONE, at: () -> StageNow) {
     var tick by remember { mutableIntStateOf(0) }
     val stage = remember { Stage { tick++ } }
+    stage.rests = restsOf(rests)
     val paneR = remember { RectF() }
     val box = remember { RectF() }
     val pourBox = remember { RectF() }
@@ -134,11 +153,12 @@ fun StageGround(art: Art?, pane: () -> Box, cover: () -> Box, dark: Boolean, edg
  * background spans the whole player, b30 "5대5").
  */
 @Composable
-fun StageBack(art: Art?, modifier: Modifier = Modifier.fillMaxSize(), dark: Boolean = true,
+fun StageBack(art: Art?, modifier: Modifier = Modifier.fillMaxSize(), dark: Boolean = true, rests: PaneRests = PaneRests.NONE,
               /** b84 T1: the poured cover, as the cover's layer over this has it, while that layer fades; read as it is drawn. */
               at: () -> StageNow = { StageNow() }) {
     var tick by remember { mutableIntStateOf(0) }
     val stage = remember { Stage { tick++ } }
+    stage.rests = restsOf(rests)
     val pane = remember { RectF() }
     val pourBox = remember { RectF() }
     val stands by live(at)

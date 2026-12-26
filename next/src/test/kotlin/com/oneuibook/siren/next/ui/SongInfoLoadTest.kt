@@ -1,7 +1,9 @@
 package com.oneuibook.siren.next.ui
 
+import android.database.MatrixCursor
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Fixtures
+import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
@@ -166,5 +168,24 @@ class SongInfoLoadTest {
         assertNull(c.artist); assertNull(c.album)
         assertEquals("only the player's own length", listOf(str(R.string.np_file_length) to "3:45"), c.details)
         assertTrue(c.credits.isEmpty() && c.similar.isEmpty())
+    }
+
+    /** Thousands of files on the device: they are gone through once, as the info is loaded, not on the main thread at each card that comes in (audit PLAYER2-2). */
+    @Test fun theCardsAreMadeWithoutGoingThroughTheDevicesSongs() {
+        fun library(n: Int) = PhoneLibrary(app, { it.run() }, rig.f.prefs, permitted = { true }, rows = { MatrixCursor(PhoneLibrary.COLUMNS).apply {
+            for (i in 100 until 100 + n) addRow(arrayOf<Any?>(i.toLong(), "Song $i", "Artist ${i % 300}", "Album ${i % 900}", i % 900L, 200_000L, i.toLong(), 1, null))
+            if (n > 0) addRow(arrayOf<Any?>(7L, "紡ぐ", "Tota", "紡ぐ", 7L, 0L, 1L, 1, "Tota"))
+        } }).also { it.load() }
+        app.library = library(5_000)
+        val l = SongInfoLoad(app, app, YTM)
+        runBlocking { l.run() }
+        val p = l.parts.value
+        val ms = (1..5).map { val t = System.nanoTime(); l.cards(p); (System.nanoTime() - t) / 1e6 }
+        println("MEASURE PLAYER2-2 the cards made on the main thread with 5000 files: first %.1f ms, then %.1f ms".format(ms[0], ms.drop(1).average()))
+        val c = l.cards(p)
+        assertTrue("the file goes before the stream: ${c.similar.map { it.uri }}", c.similar.any { it.uri.endsWith("/7") })
+        assertEquals("each once", c.similar.size, c.similar.distinctBy { it.uri }.size)
+        app.library = library(0)
+        assertEquals("they are what was found as the info was loaded", c.similar, l.cards(p).similar)
     }
 }

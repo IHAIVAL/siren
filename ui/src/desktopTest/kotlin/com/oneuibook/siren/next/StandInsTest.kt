@@ -37,6 +37,58 @@ class StandInsTest {
         assertTrue(FilePreferences(f).all.isEmpty())
     }
 
+    /** Audit 12-25 PC2-2: a file damaged once made the PC app start as if new, and the next setting wrote over what was left of it. */
+    @Test fun aDamagedSettingsFileIsKeptBesideTheNewOne() {
+        for ((n, damage) in listOf<(String) -> String>({ "" }, { "\u0000".repeat(it.length) }, { it.take(it.length / 2) }).withIndex()) {
+            val f = File(dir, "e$n.json")
+            FilePreferences(f).edit().putString("token", "enc:1").putInt("volume", 40).commit()
+            val left = damage(f.readText())
+            f.writeText(left)
+            val p = FilePreferences(f)
+            assertTrue(p.all.isEmpty())
+            assertTrue(p.edit().putString("source", "local").commit())
+            assertEquals(mapOf("source" to "local"), FilePreferences(f).all)
+            assertEquals("what was left of it", left, File(dir, "e$n.json.broken1").readText())
+            // damaged once more: that one is kept too
+            f.writeText("{")
+            FilePreferences(f)
+            assertEquals(left to "{", File(dir, "e$n.json.broken1").readText() to File(dir, "e$n.json.broken2").readText())
+        }
+    }
+
+    @Test fun settingsWrittenButNotYetInTheirPlaceAreRead() {
+        val f = File(dir, "f.json")
+        val whole = "{\"token\":[\"string\",\"enc:1\"],\"volume\":[\"int\",40]}"
+        for (first in listOf(null, "", "{\"token\":[\"str")) {
+            f.delete()
+            first?.let { f.writeText(it) }
+            File(dir, "f.json.new").writeText(whole)
+            assertEquals("after $first", mapOf("token" to "enc:1", "volume" to 40), FilePreferences(f).all)
+            assertEquals("and at the next start", mapOf("token" to "enc:1", "volume" to 40), FilePreferences(f).all)
+        }
+        // the first file is whole: what was being written beside it is not asked
+        File(dir, "f.json.new").writeText("{\"volume\":[\"int\",7]}")
+        assertEquals(40, FilePreferences(f).getInt("volume", 0))
+    }
+
+    @Test fun oneWrongValueDoesNotTakeTheOthersWithIt() {
+        val f = File(dir, "g.json").apply { writeText("{\"a\":[\"int\",\"x\"],\"token\":[\"string\",\"enc:1\"],\"b\":null,\"c\":[]}") }
+        assertEquals(mapOf("token" to "enc:1"), FilePreferences(f).all)
+    }
+
+    @Test fun aDamagedFileThatCannotBePutAsideIsNotWrittenOver() {
+        val f = File(dir, "h.json").apply { writeText("{\"token\":[\"str") }
+        // (folders with something in them where it would go, as above)
+        val full = (1..9).map { File(dir, "h.json.broken$it/x").apply { mkdirs() } }
+        val p = FilePreferences(f)
+        assertFalse(p.edit().putString("source", "local").commit())
+        assertEquals("{\"token\":[\"str", f.readText())
+        full.last().run { delete(); parentFile.delete() }
+        assertTrue(p.edit().putInt("volume", 40).commit())
+        assertEquals("{\"token\":[\"str", File(dir, "h.json.broken9").readText())
+        assertEquals(mapOf("source" to "local", "volume" to 40), FilePreferences(f).all)
+    }
+
     @Test fun aSettingWaitsForAFileThatIsInUse() {
         // (a folder with something in it can not be replaced, as a file that is open can not on Windows)
         val f = File(dir, "d.json")

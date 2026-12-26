@@ -41,10 +41,29 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
     private class Kept {
         var bg: Bitmap? = null
         var bgKey = ""
-        var fx: BackgroundState? = null
-        var fxKey = ""
-        var fxAsk = ""
+        /** Its backgrounds, for the sizes asked for last (the last used last): where the pane stands, and the ends of its way. */
+        val made = ArrayList<Made>(MADE)
+        /** The one drawn last: it stays until the one asked for is there. */
+        var last: Made? = null
     }
+
+    /** A background for a pane [w] x [h] px, once it is there. */
+    private class Made(val w: Int, val h: Int, val dark: Boolean) {
+        var fx: BackgroundState? = null
+        /** (a pixel more or less is the same place: a pane is laid out in whole pixels, its resting place worked out in dp) */
+        fun fits(w: Int, h: Int, dark: Boolean) = dark == this.dark && abs(w - this.w) <= 1 && abs(h - this.h) <= 1
+    }
+
+    /** A size the pane comes to rest in, px; [beside]: the room left and right of the cover there, dp, asked for on the way only. */
+    class Rest(val w: Float, val h: Float, val beside: () -> Pair<Float, Float>)
+
+    /**
+     * The sizes the pane goes between while a finger or a spring moves it (the split's handle), the narrowest first; fewer than
+     * two: its size only ever jumps. On the way from one to the next nothing is made: the backgrounds of both are laid over the
+     * pane as it is, the one crossing into the other (docs/STUTTER_ROUND3_PLAN.md §9). One was made for each shape on the way
+     * and put on as it came: the colours beside the cover jumped twice on the way to the full window (user's recording 12-25).
+     */
+    var rests: List<Rest> = emptyList()
 
     private val kept = object : LinkedHashMap<Bitmap, Kept>(4, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Bitmap, Kept>?) = size > 4
@@ -229,16 +248,40 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
     private val scrim = Paint()
 
     private fun back(c: Canvas, cover: Bitmap, k: Float, dark: Boolean) {
-        val s = fxState(cover, dark)
-        if (s == null) {
+        val m = of(cover)
+        val t = onWay(rect.width())
+        val a = wayFrom; val b = wayTo
+        val from = made(m, cover, a?.w ?: rect.width(), a?.h ?: rect.height(), dark)
+        val to = if (b == null || b === a) null else made(m, cover, b.w, b.h, dark)
+        // (one end's not there yet: the other's; neither: what was drawn last)
+        val one = from ?: to ?: m.last
+        val fx = one?.fx
+        if (fx == null) {
             immBg(c, cover, k)
             poured(c, cover, k * pour)
             immDark(c, k)
-        } else {
-            bgFx.drawLayers(c, rect, s, k)
-            poured(c, cover, k * pour)
-            bgFx.drawTint(c, rect, null, s, 1f, k)
+            return
         }
+        val two = to?.takeIf { from != null && t > 0f }
+        m.last = if (two != null && t > 0.5f) two else one
+        bgFx.drawLayers(c, rect, fx, k, one.w, one.h)
+        two?.fx?.let { bgFx.drawLayers(c, rect, it, k * t, two.w, two.h) }
+        poured(c, cover, k * pour)
+        bgFx.drawTint(c, rect, if (two == null) null else fx, two?.fx ?: fx, t, k)
+    }
+
+    /** The two of [rests] the pane is between, the same one twice outside them all; null: it stands in one, or has none. */
+    private var wayFrom: Rest? = null
+    private var wayTo: Rest? = null
+
+    /** How far a pane [w] px wide is from [wayFrom] to [wayTo], both found here. */
+    private fun onWay(w: Float): Float {
+        wayFrom = null; wayTo = null
+        if (rests.size < 2 || rests.any { abs(it.w - w) <= 1f }) return 0f
+        val i = rests.count { it.w < w }
+        val a = rests[maxOf(0, i - 1)]; val b = rests[minOf(rests.size - 1, i)]
+        wayFrom = a; wayTo = b
+        return if (a === b) 0f else (w - a.w) / (b.w - a.w)
     }
 
     // ---- the poured cover page (old pourCover / drawPouredCover): the phone's lyrics and queue background ----
@@ -299,25 +342,25 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         c.drawRect(rect, betweenPaint)
     }
 
-    private fun fxState(cover: Bitmap, dark: Boolean): BackgroundState? {
-        val m = of(cover)
-        val w = rect.width().roundToInt(); val h = rect.height().roundToInt()
-        if (w < 2 || h < 2) return m.fx
-        val key = "${w}x$h${if (dark) "d" else "l"}"
-        if (m.fx != null && m.fxKey == key) return m.fx
-        if (still) return MusicBackgroundEffect.build(null, cover, w, h, density, dark, keep = false).also { m.fx = it; m.fxKey = key }
-        if (m.fxAsk == key) return m.fx
-        m.fxAsk = key
+    /** [cover]'s background for a pane [w] x [h] px; asked for, once, where there is none yet: null until it comes. */
+    private fun made(m: Kept, cover: Bitmap, w: Float, h: Float, dark: Boolean): Made? {
+        val pw = w.roundToInt(); val ph = h.roundToInt()
+        if (pw < 2 || ph < 2) return null
+        val i = m.made.indexOfLast { it.fits(pw, ph, dark) }
+        if (i >= 0) return m.made.removeAt(i).also { m.made += it }.takeIf { it.fx != null }
+        val it = Made(pw, ph, dark)
+        m.made += it
+        while (m.made.size > MADE) m.made.removeAt(0)
+        if (still) return it.apply { fx = MusicBackgroundEffect.build(null, cover, pw, ph, density, dark, keep = false) }
         MusicBackgroundEffect.inline = inline
         var now = true
-        MusicBackgroundEffect.request(null, cover, w, h, density, dark, { s ->
-            val mm = kept[cover] ?: return@request
-            if (s == null || mm.fxAsk != key) return@request
-            mm.fx = s; mm.fxKey = key
+        MusicBackgroundEffect.request(null, cover, pw, ph, density, dark, { s ->
+            if (s == null || kept[cover]?.made?.contains(it) != true) return@request
+            it.fx = s
             if (!now) changed()
         }, { kept.containsKey(cover) })
         now = false
-        return m.fx
+        return it.takeIf { it.fx != null }
     }
 
     private fun immBg(c: Canvas, cover: Bitmap, a: Float) {
@@ -388,10 +431,19 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage.mirror")
         MirrorCanvas.draw(c, sheet, art, 1f, sheetPen)
         com.oneuibook.siren.next.ci.FrameStats.end("stage.mirror", t0)
-        val minGap = Mirror.SIDE_MIN_GAP_DP * density
-        val gl = edges.left - rect.left; val gr = rect.right - edges.right
-        if (gl >= minGap) sideMelt(c, rect.left, edges.left)
-        if (gr >= minGap) sideMelt(c, rect.right, edges.right)
+        // (on the way between two places it goes from as it is in the one to as it is in the other: it was there whole in the one
+        // frame in which the room came to be enough, and the pane's edge took another colour, STUTTER_ROUND3_PLAN.md §9)
+        val t = onWay(rect.width())
+        val a = wayFrom?.beside?.invoke(); val b = wayTo?.beside?.invoke()
+        if (a == null || b == null) {
+            val d = 1f / density
+            sideMelt(c, rect.left, edges.left, melts((edges.left - rect.left) * d))
+            sideMelt(c, rect.right, edges.right, melts((rect.right - edges.right) * d))
+        } else {
+            val k = t * t * (3f - 2f * t)
+            sideMelt(c, rect.left, edges.left, melts(a.first) + (melts(b.first) - melts(a.first)) * k)
+            sideMelt(c, rect.right, edges.right, melts(a.second) + (melts(b.second) - melts(a.second)) * k)
+        }
         alongMelt(c, art.bottom, rect.bottom, if (phone) Mirror.MELT_PHONE else Mirror.MELT)
         alongMelt(c, art.top, rect.top, Mirror.MELT_TOP)
         c.restoreToCount(ly)
@@ -422,15 +474,19 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         maskP.shader = null
     }
 
-    /** The room between the pane's edge [outer] and the cover's [inner]: whole up to its middle, then melting out. */
-    private fun sideMelt(c: Canvas, outer: Float, inner: Float) {
+    /** How far the mirror melts out in [gap] dp of room beside the cover where the pane stands: whole, or in too little not at all. */
+    private fun melts(gap: Float): Float = if (gap >= Mirror.SIDE_MIN_GAP_DP) 1f else 0f
+
+    /** The room between the pane's edge [outer] and the cover's [inner]: whole up to its middle, then melting out, [k] of the way. */
+    private fun sideMelt(c: Canvas, outer: Float, inner: Float, k: Float) {
+        if (k <= 0f || abs(outer - inner) < 1f) return
         val n = 9
         val cols = IntArray(n + 1); val at = FloatArray(n + 1)
         cols[0] = BLACK; at[0] = 0f
         for (i in 1..n) {
             val t = i / n.toFloat()
             at[i] = 0.5f + 0.5f * t
-            cols[i] = Ui.alpha(BLACK, 1f - t * t * (3f - 2f * t))
+            cols[i] = Ui.alpha(BLACK, 1f - k * t * t * (3f - 2f * t))
         }
         maskP.shader = LinearGradient(inner, 0f, outer, 0f, cols, at, Shader.TileMode.CLAMP)
         c.drawRect(min(outer, inner), rect.top, max(outer, inner), rect.bottom, maskP)
@@ -450,6 +506,8 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         private const val SOFT_W = 96
         private const val SOFT_R = 8
         private const val SPILL = 0.3f
+        /** Backgrounds kept for one cover: the tablet's three places beside the pages and over them, and one for a window turned. */
+        private const val MADE = 4
         /** Build at once on the drawing thread (the unit tests look at a frame right after asking). */
         @JvmField var inline = false
         private val WORK = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-mirror").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }

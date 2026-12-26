@@ -618,6 +618,9 @@ abstract class OpenReader : WebCatalog {
     /** The page starts again on its next question, also after it had failed. */
     protected fun startOver() { failedUntil = 0; stop() }
 
+    /** The same, and on screen at once. */
+    protected fun again() { startOver(); if (onScreen) warm() }
+
     /** The page is gone, or did not come up: none is asked for a while. */
     protected fun lost() {
         failedUntil = System.currentTimeMillis() + 5 * 60_000L

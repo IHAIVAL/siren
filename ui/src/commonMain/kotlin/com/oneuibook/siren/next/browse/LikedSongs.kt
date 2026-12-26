@@ -90,6 +90,7 @@ class LikedSongs(
     /** Signed out: nothing is known any more. */
     fun forget() {
         generation++
+        dropped.clear()
         _ids.value = emptySet(); _whole.value = false; listAt = 0L; listTotal = -1; listHead = ""; prefs?.edit()?.remove(PREF)?.apply()
         slow.execute { list.forget() }
     }
@@ -102,10 +103,17 @@ class LikedSongs(
      * itself goes to Spotify with the app's other likes ([held] keeps it off until then).
      */
     fun drop(id: String) {
+        dropped += id
         if (id !in _ids.value) return
         _ids.value = _ids.value - id
         io.execute { save() }
     }
+
+    /**
+     * What [drop] took off since the app started: a list on a page that was read before still has them, also once Spotify
+     * knows of the take-back. Only the whole list read anew likes one again.
+     */
+    private val dropped = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /**
      * The app's own likes still waiting to go to Spotify, by track id (true like, false take-back), or null: a read of
@@ -113,10 +121,16 @@ class LikedSongs(
      */
     @Volatile var held: ((String) -> Boolean?)? = null
 
-    /** Songs read from the liked list are liked. */
+    /** Songs read from the liked list are liked, but for those whose take-back Spotify or the page does not know of yet. */
     fun learn(likedIds: Collection<String>) {
-        if (likedIds.isEmpty() || likedIds.all { it in _ids.value }) return
-        _ids.value = _ids.value + likedIds
+        val known = _ids.value
+        val new = likedIds.filter { it !in known }
+        if (new.isEmpty()) return
+        val q = waiting?.all().orEmpty()
+        val h = held
+        val liked = new.filter { it !in dropped && (q[it] ?: h?.invoke(it)) != false }
+        if (liked.isEmpty()) return
+        _ids.value = _ids.value + liked
         io.execute { save() }
     }
 
@@ -146,7 +160,10 @@ class LikedSongs(
         if (generation != g) return
         when {
             r.unchanged || r.whole -> {
-                if (!r.unchanged || firstTime) _ids.value = withWaiting(r.ids().toSet(), _ids.value)
+                if (!r.unchanged || firstTime) {
+                    _ids.value = withWaiting(r.ids().toSet(), _ids.value)
+                    dropped.removeAll(_ids.value)
+                }
                 listAt = now(); listTotal = r.total; listHead = r.head
                 _whole.value = true
                 save()
@@ -180,6 +197,7 @@ class LikedSongs(
      */
     fun set(trackId: String, like: Boolean, done: (Boolean) -> Unit = {}) {
         val was = isLiked(trackId)
+        if (like) dropped -= trackId
         _ids.value = if (like) _ids.value + trackId else _ids.value - trackId
         val q = waiting
         if (q != null && (q.limited() || q.pending(trackId) != null)) {
