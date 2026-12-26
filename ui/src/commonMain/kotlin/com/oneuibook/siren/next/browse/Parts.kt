@@ -206,10 +206,11 @@ fun Caption(text: String) {
 /**
  * A list that could not load: what Spotify said ([failedText]: its wait in minutes, its day's budget, or "couldn't load")
  * and, unless it asked to wait (asked again by itself when the wait ends), a button to try again (0.0.12 feedback D+,
- * "불러오지 못했어요 … 다시 시도 없음"; one look for every page that loads a list).
+ * "불러오지 못했어요 … 다시 시도 없음"; one look for every page that loads a list). A column of its own: in an album's page,
+ * whose rows stand in a box, the button lay on the words (12-27).
  */
 @Composable
-fun LoadFailed(f: Loaded.Failed, retry: () -> Unit) {
+fun LoadFailed(f: Loaded.Failed, retry: () -> Unit) = Column(Modifier.fillMaxWidth()) {
     Caption(failedText(androidx.compose.ui.platform.LocalContext.current, f))
     if (f.code != 429 && f.reason != "not_own_playlist") Row(Modifier.fillMaxWidth().testTag(TAG_RETRY), horizontalArrangement = Arrangement.Center) {
         PillButton(BIcon.REPEAT, stringResource(R.string.retry), false, Modifier.height(44.dp)) { retry() }
