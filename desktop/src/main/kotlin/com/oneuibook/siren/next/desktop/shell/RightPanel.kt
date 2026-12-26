@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -45,10 +47,12 @@ import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.rememberPicture
 import com.oneuibook.siren.next.desktop.design.ArtSwap
 import com.oneuibook.siren.next.desktop.design.ClipPicture
 import com.oneuibook.siren.next.desktop.design.Clips
 import com.oneuibook.siren.next.desktop.design.Film
+import com.oneuibook.siren.next.desktop.design.FilmOut
 import com.oneuibook.siren.next.desktop.design.FilmPicture
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.Length
@@ -56,6 +60,7 @@ import com.oneuibook.siren.next.desktop.design.MovingCover
 import com.oneuibook.siren.next.desktop.design.Note
 import com.oneuibook.siren.next.desktop.design.PlainSheet
 import com.oneuibook.siren.next.desktop.design.STRONG
+import com.oneuibook.siren.next.desktop.design.ShapedCover
 import com.oneuibook.siren.next.desktop.design.Segments
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.SmallRow
@@ -73,6 +78,9 @@ import com.oneuibook.siren.next.desktop.design.tall
 import com.oneuibook.siren.next.desktop.design.wheel
 import com.oneuibook.siren.next.layout.Box as Place
 import com.oneuibook.siren.next.layout.VideoPlace
+import com.oneuibook.siren.next.look.CoverLook
+import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.state.Palette
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
@@ -155,7 +163,10 @@ private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.sire
     if (tall != null && come.stands) high = wide / tall.shape
     // (under what plays over the whole window it stands still)
     val play = s.playback.playing && !p.shell.whole
-    val form = RoundedCornerShape(12.dp)
+    val form = RoundedCornerShape(ROUND.dp)
+    val shaped = Looks.coverLook != CoverLook.FULL
+    val flat = rememberClipIn(clip?.takeIf { !it.tall })
+    val out = rememberFilmOut(film, art?.sheet != null)
     /** How much of the clip's foot is below what is seen. */
     fun Density.under() = ((TOP + high).dp.roundToPx() - seen()).coerceIn(0, (high * 0.6f).dp.roundToPx())
     val open = Modifier.hit({}, stringResource(R.string.pc_whole_twice), Mark.NONE, twice = { p.shell.whole(true) })
@@ -163,9 +174,14 @@ private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.sire
         Box(Modifier.size(cover.dp).graphicsLayer { alpha = come.cover }) {
             val shown = rememberComing(t)
             ArtSwap(shown to (clip != null || film != null), shown.artUrl, { (was, moved) -> if (moved || clip != null || film != null || was.artUrl == null || shown.artUrl == null) null else p.change.to(shown.id) },
-                { Offset(it.width / 2f, it.height / 2f) }, { it.width }, Modifier.fillMaxSize().clip(form).then(open).named(stringResource(R.string.pc_whole))) { (x, _) -> Art(x.artUrl, Modifier.fillMaxSize(), form, px = 640, rim = true) }
-            MovingCover(p.app.clips, clip?.takeIf { !it.tall }, play, Modifier.fillMaxSize(), Modifier.clip(form).border(0.7.dp, look.coverRim, form))
-            FilmFace(film, art, cover, sizes = !p.shell.whole, Modifier.clip(form).border(0.7.dp, look.coverRim, form))
+                { Offset(it.width / 2f, it.height / 2f) }, { if (shaped) it.width / WIDE else it.width },
+                // (a record's shadow and a frame's go past the cover's place)
+                if (shaped) Modifier.requiredSize((cover * WIDE).dp) else Modifier.fillMaxSize().clip(form).then(open).named(stringResource(R.string.pc_whole))) { (x, _) ->
+                if (shaped) PanelShape(p, x, cover, x.id == t.id, { 1f - out.much }) { 1f - flat.much } else Art(x.artUrl, Modifier.fillMaxSize(), form, px = 640, rim = true)
+            }
+            if (shaped) Box(Modifier.fillMaxSize().then(open).named(stringResource(R.string.pc_whole)))
+            MovingCover(p.app.clips, clip?.takeIf { !it.tall }, play, Modifier.fillMaxSize(), Modifier.clip(form).border(0.7.dp, look.coverRim, form), first = flat::there)
+            FilmFace(out, art, cover, fades = shaped, sizes = !p.shell.whole, Modifier.clip(form).border(0.7.dp, look.coverRim, form))
         }
         Clips(tall) { c ->
             Box(Modifier.size(wide.dp, (wide / c.shape).dp).graphicsLayer { alpha = come.much }.clip(form).border(0.7.dp, look.coverRim, form).then(if (come.stands) open else Modifier)) {
@@ -188,6 +204,16 @@ private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.sire
     }
 }
 
+/** The cover of [t], [side] dp large, as a record or in its frame, in the middle of a box [WIDE] times that; the square one until a picture of it is there, and as much as [look] leaves of the other; [k]: how much there is of it at all. */
+@Composable
+private fun PanelShape(p: Player, t: Track, side: Float, now: Boolean, k: () -> Float, look: () -> Float) {
+    val picture = rememberPicture(t.artUrl, 640)
+    val room = side * (WIDE - 1f) / 2f
+    if (picture == null) { Box(Modifier.fillMaxSize().padding(room.dp)) { Art(null, Modifier.fillMaxSize(), RoundedCornerShape(ROUND.dp), rim = true) }; return }
+    val art = remember(picture) { com.oneuibook.siren.next.art.Art(picture.asAndroidBitmap(), Palette.DEFAULT) }
+    ShapedCover(p.app, art, Place.square(room, room, side), now, radius = ROUND, k = k, look = look)
+}
+
 /** The song whose cover shows: [t], once its picture is there or is known not to come. */
 @Composable
 private fun rememberComing(t: Track): Track {
@@ -201,16 +227,15 @@ private fun rememberComing(t: Track): Track {
     return shown
 }
 
-/** A song's own [film] in the place of its cover, [side] dp large: the whole of it, and its mirror in what it leaves of that. */
+/** A song's own film as it is [out] in the place of its cover, [side] dp large: the whole of it, and its mirror in what it leaves of that. [fades]: no cover stands there that it could grow out of. */
 @Composable
-private fun FilmFace(film: Film?, art: com.oneuibook.siren.next.art.Art?, side: Float, sizes: Boolean, form: Modifier) {
+private fun FilmFace(out: FilmOut, art: com.oneuibook.siren.next.art.Art?, side: Float, fades: Boolean, sizes: Boolean, form: Modifier) {
     val sheet = art?.sheet
-    val out = rememberFilmOut(film, sheet != null)
     val shows = out.film ?: return
     val square = Place.square(0f, 0f, side)
     val to = { shape: Float -> val w = side * minOf(shape, 1f); Place.ltwh((side - w) / 2f, (side - w / shape) / 2f, w, w / shape) }
     val picture = { out.at(square, to).let { VideoPlace.picture(it.cover, it.shape) } }
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (out.much > 0f) 1f else 0f }.then(form)) {
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (fades) out.much else if (out.much > 0f) 1f else 0f }.then(form)) {
         Mirror(sheet, Modifier.fillMaxSize()) { if (shows.still != null) out.at(square, to).cover else picture() }
         FilmPicture(shows, remember(art) { art?.cover?.asImageBitmap() }, to(shows.clip.shape), sizes, picture)
     }
@@ -249,3 +274,6 @@ private fun NowNames(p: Player, s: PlayerState, t: Track, on: Float) {
 /** How far up from its foot a clip grows dark for the names on it. */
 private const val FOOT = 220
 private const val TOP = 12
+/** The cover's corners, dp. */
+private const val ROUND = 12f
+private const val WIDE = 1.32f

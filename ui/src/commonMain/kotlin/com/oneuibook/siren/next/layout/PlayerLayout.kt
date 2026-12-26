@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.layout
 
+import com.oneuibook.siren.next.settings.LyricsPrefs
 import com.oneuibook.siren.next.state.Progress
 
 /**
@@ -89,6 +90,8 @@ data class PlayerLayout(
     val preview: Box,
     /** The room for the preview's line over its foot once it stands on the raised block, up to just under the status bar (dp). */
     val previewRoom: Float = 0f,
+    /** The share of the cover's height, from its foot up, that the preview has where that stands over it: a record and a frame stand above it (look/CoverLook). */
+    val coverFoot: Float = 0f,
     /** Where the lyrics' lines run (their text edges). */
     val lyrics: Box,
     val lyricsAlpha: Float,
@@ -494,7 +497,7 @@ object Layout {
             stripWide = lerp(a.stripWide, b.stripWide, e),
             more = lerp(a.more, b.more, e),
             moreAlpha = lerp(a.moreAlpha, b.moreAlpha, e),
-            preview = lerp(a.preview, b.preview, e), previewRoom = lerp(a.previewRoom, b.previewRoom, e), previewPill = if (e >= 0.5f) b.previewPill else a.previewPill,
+            preview = lerp(a.preview, b.preview, e), previewRoom = lerp(a.previewRoom, b.previewRoom, e), coverFoot = lerp(a.coverFoot, b.coverFoot, e), previewPill = if (e >= 0.5f) b.previewPill else a.previewPill,
             lyrics = lyrics,
             lyricsAlpha = lerp(a.lyricsAlpha, b.lyricsAlpha, e),
             lyricsFoot = if (a.lyricsFoot == null && b.lyricsFoot == null) null
@@ -662,6 +665,21 @@ object Layout {
     /** The 와이드 폴드 cover screen on its side: the cover's column (user 12-05, 4:6). */
     const val SHORT_SIDE_COVER = 0.4f
 
+    /**
+     * [PlayerLayout.coverFoot] of a cover at rest with the preview's place at [preview]. In a narrow pane, where a long line in its
+     * letters ([main]: the main screen's, LyricsPrefs) breaks into three, that goes up over its place: as far as those are high.
+     */
+    private fun footOf(cover: Box, preview: Box, main: Boolean): Float {
+        if (preview.h <= 1f || preview.l >= cover.r || preview.r <= cover.l || cover.h <= 0f) return 0f
+        val letter = (if (main) LyricsPrefs.MAIN_PREVIEW_SP else LyricsPrefs.Size.COVER_PREVIEW.baseSp) * preview.h / Classic.lineRoom()
+        val high = lerp(preview.h, maxOf(preview.h, LINES_HIGH * letter), ((LINES_WIDE + 2f - preview.w / letter) / 2f).coerceIn(0f, 1f))
+        return ((cover.b - preview.b + high) / cover.h).coerceIn(0f, 0.5f)
+    }
+
+    /** Three rows of the preview's line, and the pane they are broken by, in its letters' height. */
+    private const val LINES_HIGH = 4.1f
+    private const val LINES_WIDE = 14f
+
     private fun oneColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest, inSplit: Boolean = false,
                           video: VideoPlace.At? = null): PlayerLayout {
         val top = pane.t + win.insets.top
@@ -737,6 +755,7 @@ object Layout {
             cover = cover, coverLift = lift, sheet = sheetOf(cover), shape = lerp(big.shape, 1f, l),
             plateau = lerp(plateau, mini, s), plateauAlpha = 1f - hide, form = PlateauRows.Form.of(r),
             preview = lerp(r.preview, raised, s), previewRoom = raised.b - top - LYRIC_TOP,
+            coverFoot = footOf(r.cover, r.preview, LyricsPrefs.mainSizes(win.w, win.h, kind == WindowKind.FOLD_SPLIT, !inSplit)),
             lyrics = lyricsBox, lyricsAlpha = l, lyricsFoot = lyricsFoot,
             lyricsSp = if (likeFull) LyricsLook.bigSp(win.w / 2f - 16f) else LyricsLook.SP,
             lyricsAnchor = anchorY - lyricsBox.t, coverRadius = THUMB_R * l,
@@ -951,7 +970,7 @@ object Layout {
             form = if (l >= 1f) formTo else form, formTo = formTo, formK = if (l >= 1f) 0f else l,
             // (b30, user "가사창 계속 재생창 위 버튼 전부 겹쳐짐": the queue opened from the lyrics takes their place in the right
             // column, as old setPanel(2) did; the lyrics and their buttons go while it comes, and come back as it goes)
-            preview = restPreview, previewPill = side, lyrics = text, lyricsAlpha = p.lyrics * (1f - p.sheet),
+            preview = restPreview, coverFoot = if (side) 0f else footOf(r.cover, r.preview, LyricsPrefs.mainScreen(win.w, win.h)) * (1f - l), previewPill = side, lyrics = text, lyricsAlpha = p.lyrics * (1f - p.sheet),
             // (old setBig: the pane's own width on the tablet)
             lyricsSp = LyricsLook.bigSp(if (unfolded) win.w / 2f - 16f else if (tablet) panel.w else panel.w + 2f * PANEL_IN),
             lyricsAnchor = (anchorY - text.t).coerceIn(0f, text.h),

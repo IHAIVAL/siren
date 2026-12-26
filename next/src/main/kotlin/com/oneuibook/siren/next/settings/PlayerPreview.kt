@@ -156,7 +156,7 @@ internal fun PlayerPreview(modifier: Modifier = Modifier, focus: Boolean = false
                     Box(Modifier.fillMaxSize().hazeSource(back)) {
                         StageBack(art, dark = dark)
                         CoverStage(art, { lay.cover.offset(-o.l, -o.t) }, { StageNow(if (o.t <= 0.5f) win.insets.top else 0f,
-                            phone = lay.sheetTravel > 1f, mirror = lay.mirror, radius = lay.coverRadius) }, dark = dark)
+                            phone = lay.sheetTravel > 1f, mirror = lay.mirror, radius = lay.coverRadius, look = lay.mirror, foot = lay.coverFoot) }, dark = dark)
                     }
                     val from = stringResource(R.string.strip_playing_from)
                     val playsFrom = s.context.name.ifEmpty { track.album }
@@ -170,7 +170,7 @@ internal fun PlayerPreview(modifier: Modifier = Modifier, focus: Boolean = false
                             glow = Looks.plateauGlow, named = com.oneuibook.siren.next.ui.stripNamed(playsFrom, label.name) { lay }(),
                             accent = PlayerAccent.animated(app.browse.app, Looks.plateauFace, dark, s.palette.corners.firstOrNull() ?: 0)) {
                             StageGround(art, { LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t) }, { lay.cover.offset(-pl.l, -pl.t) }, dark) {
-                                StageNow(phone = lay.sheetTravel > 1f, mirror = lay.mirror) }
+                                StageNow(phone = lay.sheetTravel > 1f, mirror = lay.mirror, look = lay.mirror) }
                         }
                     }
                 }

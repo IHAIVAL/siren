@@ -65,6 +65,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.DeskSide
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.ci.ciMark
+import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.look.glassSource
 import com.oneuibook.siren.next.ci.Ci
 import com.oneuibook.siren.next.SirenApp
@@ -652,6 +653,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         // one; the pair is taken here, on the frame the song changes, and kept to the end)
         var dissolve by remember { mutableStateOf<Dissolve?>(null) }
         var seenShown by remember { mutableStateOf(ShownTrack.Shown(null, null)) }
+        val record = remember { Turntable() }
         val animationsOn = remember { runCatching { android.provider.Settings.Global.getFloat(ctxP.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) > 0f }
         // (2.8.0 ArtChange: the song before the shown one, as it stood when that one came: a change to it goes back)
         var seenBefore by remember { mutableStateOf<TrackId?>(null) }
@@ -675,7 +677,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             val dir = pressDir ?: if (shownId != null && shownId == seenBefore) -1 else 1
             val oldClip = clipShow.clip?.takeIf { clipShow.k > 0.5f }
             dissolve = if (go && run.style != ArtChange.Style.NONE)
-                Dissolve(prev.art, oldClip?.let { clipShow.snapshot() }, oldClip, kotlin.random.Random.nextFloat() * 97f, masked, run.style, dir, run.ms, videoSeen.at) else null
+                Dissolve(prev.art, oldClip?.let { clipShow.snapshot() }, oldClip, kotlin.random.Random.nextFloat() * 97f, masked, run.style, dir, run.ms, videoSeen.at, record.still()) else null
             ArtChange.runningMs = dissolve?.ms ?: 0
             com.oneuibook.siren.next.ui.ClipTrace.path(shownId?.local, when {
                 slidIn -> "slide"
@@ -692,7 +694,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         } else if (shown.art !== seenShown.art) seenShown = shown
         if (videoCross && animationsOn && shown.art != null) {
             val oldClip = clipShow.clip?.takeIf { clipShow.k > 0.5f }
-            dissolve = Dissolve(shown.art, oldClip?.let { clipShow.snapshot() }, oldClip, 0f, false, ArtChange.Style.FADE, 1, ClipShow.SWITCH_MS, videoSeen.at)
+            dissolve = Dissolve(shown.art, oldClip?.let { clipShow.snapshot() }, oldClip, 0f, false, ArtChange.Style.FADE, 1, ClipShow.SWITCH_MS, videoSeen.at, record.still())
         }
         videoSeen.id = shownId; videoSeen.on = video.wanted; videoSeen.at = videoAt
         androidx.compose.runtime.LaunchedEffect(dissolve) {
@@ -1028,6 +1030,13 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             // colours round it, no glow)
             val onCover = clipShow.face?.onCover == true
             val glowLive = !onCover
+            // (the user's look, look/CoverLook: how much of it the cover stands in; a moving cover and a video have the cover's place as it always was)
+            fun lookOf(over: Float = 0f): Float = com.oneuibook.siren.next.settings.Looks.coverLook.let { if (it == CoverLook.FULL) 0f else CoverLook.much(it, lay.mirror, motion.open.value, over, sheetK) }
+            fun lookNow() = if (com.oneuibook.siren.next.settings.Looks.coverLook == CoverLook.FULL) 0f else lookOf(maxOf(if (onCover) faceK else 0f, videoAt?.on ?: 0f))
+            Own { if (com.oneuibook.siren.next.settings.Looks.let { it.coverLook == CoverLook.LP && it.coverSpin }) {
+                val seen by live { lookNow() * (1f - faceK) * lay.thumbK > 0.004f && !FlipFrame.turning(moves.flip.value) && moves.flipTo <= 0f }
+                record.Turns(playingNow, seen && front && animationsOn && power?.isPowerSaveMode != true)
+            } }
             // (2.0.3 K1: the clip stands where it rests; while the form changes, its places at either end mixed by the one
             // progress, each end's column and plateau laid out at rest (this frame's own layout where it is at rest); and so as the tablet's
             // handle goes from line to line, SplitShare.ends)
@@ -1085,8 +1094,9 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             val sceneArt by live { stageArt(songArt, ownArt, ownK) }
             val clipStill by live { clipOn?.let { f -> clipShow.still(f) ?: clipShow.held?.takeIf { clipShow.heldClip?.file == f.file } } }
             val clipGlow by live { if (clipOn != null) clipShow.glow else null }
+            val statusTop by live { if (o.t <= 0.5f) win.insets.top else 0f }
             val scene by live { sceneArt?.let { a ->
-                TopLight.Scene(a, paneBox, cv, lay.sheetTravel > 1f, lay.mirror, themeDark, lay.pour, lay.pourAt.offset(-o.l, -o.t), lay.coverAlpha, st,
+                TopLight.Scene(a, paneBox, cv, lay.sheetTravel > 1f, lay.mirror, themeDark, lay.pour, lay.pourAt.offset(-o.l, -o.t), lay.coverAlpha, st, look = if (a === songArt) lookNow() else 0f, inset = statusTop, foot = lay.coverFoot,
                     clip = clipStill?.asAndroidBitmap(), clipFile = if (clipOn != null) clipFit?.file else null, clipPic = if (clipOn != null) clipFit?.pic else null,
                     glow = clipGlow?.let { g -> { c: android.graphics.Canvas, r: android.graphics.RectF -> paintGlow(c, g, r, 1f) } }, rests = rests)
             } }
@@ -1130,7 +1140,6 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             val flying = flipFace != null && clipShow.face != null || shown.art != null
             // (old setTopInset: 24dp under the status bar, 52 in the pane beside the pages. Ally QA 12-06: Next's back
             // began 12dp higher, so the same tap fell on another row)
-            val statusTop by live { if (o.t <= 0.5f) win.insets.top else 0f }
             val backTop by live { statusTop + if (splits && motion.expand.value < 0.5f) 52f else 24f }
             // (the small cover's place as laid out, its name on one line or two; before that is known nothing has moved yet)
             // (turned, the player opening or closing: the album side has the cover, the picture as it stands; only one under way goes with it)
@@ -1162,7 +1171,8 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = FlipFrame.coverK(m) }) {
                         CoverStage(shown.art, { flightNow().frameInside(m) }, coverOnly = true, halves = halves, shown = shownAs)
                     }
-                } else CoverStage(shown.art, { flightNow().cover }, coverOnly = true, halves = halves, shown = shownAs)
+                } else CoverStage(shown.art, { flightNow().cover }, { flightNow().stands(FlipFrame.shrink(moves.flip.value), lookNow(), statusTop, lay.coverFoot) },
+                    coverOnly = true, halves = halves, shown = shownAs, turn = { record.angle })
             }
             // (one picture, on its way or landed: it is not made again as it lands)
             val flown = remember { androidx.compose.runtime.movableContentOf<@Composable () -> Unit> { it() } }
@@ -1223,8 +1233,9 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                     CrossArt(shown.art, ownArt, { ownK }) { a -> CoverStage(a, cvNow, { StageNow(statusTop,
                         phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - if (glowLive) faceK else 0f),
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves, radius = lay.coverRadius,
-                        coverK = (1f - faceK) * lay.thumbK, lift = lay.coverLift, left = if (turning && flying) FlipFrame.leftK(FlipFrame.shrink(fk)) else -1f) },
-                        dark = themeDark, edges = { edgesOf(way.value) }, rests = rests) }
+                        coverK = (1f - faceK) * lay.thumbK, lift = lay.coverLift, left = if (turning && flying) FlipFrame.leftK(FlipFrame.shrink(fk)) else -1f,
+                        look = if (a === shown.art) lookNow() else 0f, foot = lay.coverFoot) },
+                        dark = themeDark, edges = { edgesOf(way.value) }, rests = rests, turns = record) }
                     // (3.6.0 item 4: the landing frame's still stands as its clip will, StillFace)
                     if (pendingStill != null && shownClip != null)
                         StillFace(clipShow, shownClip, pendingStill, placeNow(shownClip), paneBox, clipEdgeStage, { clipHide },
@@ -1281,7 +1292,8 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                             val dl by live { if (dv.at == videoAt) lay else layoutAt(progress, shareNow(), wideHeld, dv.at) }
                             @Composable fun Leaving(coverK: () -> Float) = CoverStage(dv.leaving, { coverOf(nowOf(dl)) }, { StageNow(statusTop,
                                 phone = lay.sheetTravel > 1f, mirror = lay.mirror, pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves,
-                                radius = lay.coverRadius, coverK = coverK(), lift = dl.coverLift) }, dark = themeDark, edges = { edgesOf(nowOf(dl)) }, rests = rests)
+                                radius = lay.coverRadius, coverK = coverK(), lift = dl.coverLift, look = lookOf(dv.at?.on ?: 0f), foot = lay.coverFoot) }, dark = themeDark, edges = { edgesOf(nowOf(dl)) }, rests = rests,
+                                turn = { dv.turn })
                             // (3.6.0 item 4: the leaving clip's picture stands as it stood, its glow and soft edges, StillFace)
                             if (pic != null && oc != null) {
                                 if (oc is com.oneuibook.siren.next.playback.VideoClip) Leaving { 0f }
@@ -1306,7 +1318,8 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                     }
                     if (flying && fk < 1f) CoverFlight(flightNow(), m, paneBox,
                         // (a clip whose picture could not be read fades out under it: it comes in as that goes, not in one frame)
-                        alpha = lay.coverAlpha * (if (flipFace == null) 1f - clipK else 1f), lift = { moves.lift.value }) { flown(flownPicture) }
+                        alpha = lay.coverAlpha * (if (flipFace == null) 1f - clipK else 1f), lift = { moves.lift.value },
+                        cut = flipFace != null || lookNow() <= 0f) { flown(flownPicture) }
                 }
             }
             }
@@ -1333,7 +1346,8 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                     }
                 }).graphicsLayer { translationX = dx.dp.toPx() }) {
                     if (inArt != null) CoverStage(inArt, { coverOf(nowOf(inLay)) }, { StageNow(statusTop, phone = lay.sheetTravel > 1f,
-                        mirror = lay.mirror * (if (inAt != null) 1f else 1f - inK), coverK = 1f - inK, lift = inLay.coverLift) }, dark = themeDark, edges = { edgesOf(nowOf(inLay)) }, rests = rests)
+                        mirror = lay.mirror * (if (inAt != null) 1f else 1f - inK), coverK = 1f - inK, lift = inLay.coverLift,
+                        look = lookOf(maxOf(inAt?.on ?: 0f, if (inClip?.onCover == true) inK else 0f)), foot = lay.coverFoot) }, dark = themeDark, edges = { edgesOf(nowOf(inLay)) }, rests = rests, turns = record)
                     // (b68 J5: a song not known at all comes in as the stage's own ground, the album's colours, not a flat
                     // grey square)
                     else StageBack(shown.art, dark = themeDark, rests = rests)
@@ -1764,7 +1778,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                 lead = moves.incoming?.takeIf { moves.holdFor != null && moves.holdFor == shownTrack?.id }, moves = onWay) {
                 CrossArt(shown.art, ownArt, { ownK }) { a -> StageGround(a, { LBox(o.l - pl.l, o.t - pl.t - lay.coverLift, o.r - pl.l, o.b - pl.t - lay.coverLift) }, { cvNow().offset(o.l - pl.l, o.t - pl.t) }, themeDark,
                     edges = { edgesOf(way.value)?.offset(o.l - pl.l, o.t - pl.t) }, rests = rests) {
-                    StageNow(phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t - lay.coverLift), pourMoves = pourMoves)
+                    StageNow(phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t - lay.coverLift), pourMoves = pourMoves, look = if (a === shown.art) lookNow() else 0f)
                 } }
                 // (a clip showing: the card's ground is its glow where the mirror was; the clip's foot behind the card
                 // does not show through, as the cover's does not, 4.1)
