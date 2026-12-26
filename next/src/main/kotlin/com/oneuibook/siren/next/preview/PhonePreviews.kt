@@ -2,7 +2,6 @@ package com.oneuibook.siren.next.preview
 
 import android.media.AudioManager
 import com.oneuibook.siren.next.SirenApp
-import com.oneuibook.siren.next.core.ffi.FadeCurve
 import com.oneuibook.siren.next.local.Focus
 import com.oneuibook.siren.next.local.LocalFocus
 import com.oneuibook.siren.next.local.LocalSound
@@ -36,44 +35,7 @@ class PhonePreviews(
     override fun take(lost: (PreviewSound.Lost) -> Unit): Boolean = focus.request().also { this.lost = if (it) lost else null }
     override fun letGo() { lost = null; focus.abandon() }
 
-    override fun open(clip: PreviewClip): PreviewVoice? = opens(clip)?.let(::Heard)
-
-    private inner class Heard(private val v: Voice) : PreviewVoice {
-        /** Counts what is asked, so that a pause waiting for its fade is dropped by the play after it. */
-        private var asked = 0
-        private var gone = false
-
-        override fun prepare(at: Long, ready: () -> Unit, ended: () -> Unit, failed: () -> Unit) {
-            v.prepare(at, false, ready, ended, failed)
-            balance().let { v.setVolume(it[0], it[1]) }
-        }
-
-        override fun play(fadeMs: Int) {
-            if (gone) return
-            asked++
-            v.fade(FadeCurve.SMOOTH, if (v.playing) null else 0f, 1f, fadeMs)
-            v.start()
-        }
-
-        override fun pause(fadeMs: Int) { if (!gone) fadeOut(fadeMs) { v.pause() } }
-
-        private fun fadeOut(ms: Int, then: () -> Unit) {
-            val n = ++asked
-            if (ms <= 0 || !v.playing) { then(); return }
-            v.fade(FadeCurve.SMOOTH, null, 0f, ms)
-            later(ms.toLong()) { if (n == asked) then() }
-        }
-
-        override fun seek(ms: Long) = v.seekTo(ms)
-        override val position: Long get() = v.position
-        override val duration: Long get() = v.duration
-
-        override fun release(fadeMs: Int) {
-            if (gone) return
-            gone = true
-            fadeOut(fadeMs) { v.release() }
-        }
-    }
+    override fun open(clip: PreviewClip): PreviewVoice? = opens(clip)?.let { EngineVoice(it, later, balance) }
 
     companion object {
         /**
