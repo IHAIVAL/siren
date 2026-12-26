@@ -133,12 +133,13 @@ fun NowStrip(
         val labelStyle = TextStyle(color = ink.copy(alpha = 0.6f), fontSize = 12.sp)
         val outStyle = OUT_STYLE.copy(color = ink.copy(alpha = 0.9f))
         val dpx = androidx.compose.ui.platform.LocalDensity.current.density
-        val nameM = remember(name, dpx) { measure.measure(name, nameStyle, maxLines = 1) }
-        val outW = remember(output.name, dpx) { measure.measure(output.name, outStyle, maxLines = 1).size.width / dpx }
-        val outH = remember(output.name, dpx) { measure.measure(output.name, outStyle).size.height / dpx }
+        // (the measurer comes anew with another font or size of the letters)
+        val nameM = remember(name, measure, dpx) { measure.measure(name, nameStyle, maxLines = 1) }
+        val outW = remember(output.name, measure, dpx) { measure.measure(output.name, outStyle, maxLines = 1).size.width / dpx }
+        val outH = remember(output.name, measure, dpx) { measure.measure(output.name, outStyle).size.height / dpx }
         val countStyle = TextStyle(color = ink.copy(alpha = 0.6f), fontSize = 14.sp)
         val countText = if (count > 0 && !one) count.toString() else ""
-        val countW = remember(countText, dpx) { if (countText.isEmpty()) 0f else measure.measure(countText, countStyle, maxLines = 1).size.width / dpx + 8f }
+        val countW = remember(countText, measure, dpx) { if (countText.isEmpty()) 0f else measure.measure(countText, countStyle, maxLines = 1).size.width / dpx + 8f }
         val oneLine by live { !one && output.name.isNotEmpty() && nameM.size.width / dpx + countW + 12f + outW <= iconL() - 8f - textL }
         // (3.2.0 now-playing bar §5, user 12-20 02:55 KST "재생 기기 중앙 정렬 아니지 않냐?" → "ㅇㅇ": the output's name and
         // icon on the strip's middle, as its cover, whatever its face; they sat on the playlist's lower line, ~7dp under it,
