@@ -96,11 +96,16 @@ class CiderMotionUnderTest : SmallMotionRig() {
         m.select(Tab.HOME); settle(1500); assertEquals(0, m.stack().size); assertEquals(1, here.size)
     }
 
-    /** What is sent from now until nothing more is. */
-    private fun sent(act: () -> Unit): List<String> {
+    /**
+     * What is sent from now until nothing more is. The app asks on threads of its own, which go by the real clock: a busy
+     * computer may let the first of them wait longer than [settle] does ([some]: there is one to wait for).
+     */
+    private fun sent(some: Boolean = true, act: () -> Unit): List<String> {
         f.sent.clear(); act()
+        val end = System.nanoTime() + 10_000_000_000
+        while (some && f.sent.isEmpty() && System.nanoTime() < end) settle(200)
         var n = -1
-        while (n != f.sent.size) { n = f.sent.size; settle(1500) }
+        while (n != f.sent.size) { n = f.sent.size; settle(1500); Thread.sleep(500); settle(200) }
         return f.sent.sorted()
     }
     /** What was kept is a day old and more. */
@@ -112,7 +117,7 @@ class CiderMotionUnderTest : SmallMotionRig() {
             aDayLater()
             m.open(Route.Settings("main")); settle(1500)
             aDayLater()
-            val quiet = sent { m.notePlaying("spotify:album:al_t5", "Album Hype Boy", null); settle(3000) }
+            val quiet = sent(some = false) { m.notePlaying("spotify:album:al_t5", "Album Hype Boy", null); settle(3000) }
             assertEquals("asked under another page", emptyList<String>(), quiet)
             return sent { goBack() }
         }
