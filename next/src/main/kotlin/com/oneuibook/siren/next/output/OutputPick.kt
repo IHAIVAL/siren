@@ -5,7 +5,6 @@ import android.content.Context
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.spotify.Device
-import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.ui.Glyph
 
@@ -20,7 +19,9 @@ class OutputPick(private val app: SirenApp) {
 
     fun rows(connect: List<Device>?, limited: Boolean): List<Outputs.Row> {
         val local = app.routes.now.value
-        return Outputs.rows(app.store.value.output, local.routes, local.current, connect, SpotifyWebDevice.deviceId, limited, spotify, app.link.peers.value,
+        // (this phone may be there twice, with its web player and its lossless one: neither is another device)
+        val others = connect?.filterNot { app.spotify.owns(it.id) }
+        return Outputs.rows(app.store.value.output, local.routes, local.current, others, app.spotify.ownId, limited, spotify, app.link.peers.value,
             app.link.remote.lost)
     }
 

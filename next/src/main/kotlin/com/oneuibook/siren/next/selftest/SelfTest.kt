@@ -624,6 +624,8 @@ object SelfTest {
         sb.append("\nin-app player reconnects: ").append(com.oneuibook.siren.next.spotify.SpotifyWebDevice.reconnect.total)
             .append(", pages made again: ").append(com.oneuibook.siren.next.spotify.SpotifyWebDevice.restarts)
             .append(", last no-device recovery: ").append(app.spotify.lastRecovery)
+        // (docs/SOLOIST_PHONE_SIREN_PLAN.md 8.4: what became of Spotify's lossless player on this phone, in steps and numbers)
+        app.soloist?.let { phone -> sb.append("\nSpotify lossless: ").append(onMain { phone.report() }.orEmpty().prependIndent("  ").trim()) }
         // (2.0.0 items 24 E1 and 20 G3: the last Connect events and media keys, newest last)
         val logs = com.oneuibook.siren.next.playback.EventLogs
         sb.append("\nConnect (last 10): ").append(logs.connect.lines().ifEmpty { listOf("none") }.joinToString(" | "))
@@ -743,9 +745,8 @@ object SelfTest {
         var others = "not asked (not signed in)"
         var otherActive = false
         if (app.auth.loggedIn) others = try {
-            val mine = com.oneuibook.siren.next.spotify.SpotifyWebDevice.deviceId
             val list = com.oneuibook.siren.next.spotify.SpotifyMapping.devices(app.api.call("GET", "/me/player/devices"))
-                .filter { d -> d.name.startsWith("Siren") && d.id != mine }
+                .filter { d -> d.name.startsWith("Siren") && !app.spotify.owns(d.id) }
             otherActive = list.any { d -> d.active }
             // (types and the first letters of ids only: a Connect name carries the owner's name)
             list.joinToString(", ") { d -> com.oneuibook.siren.next.playback.EventLogs.device(d.type, d.id) + if (d.active) " (playing)" else "" }.ifEmpty { "none" }

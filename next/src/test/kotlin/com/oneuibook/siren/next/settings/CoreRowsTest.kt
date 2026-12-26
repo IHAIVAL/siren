@@ -61,4 +61,12 @@ class CoreRowsTest {
         for (s in listOf(R.string.output_test, R.string.output_test_aaudio, R.string.output_test_track, R.string.output_test_auto))
             assertTrue("${act.getString(s)} in $t", act.getString(s) in t)
     }
+
+    /** (docs/SOLOIST_PHONE_SIREN_PLAN.md 8.1) A computer's build unpacks no libraries: the row says that the runtime is not there. */
+    @Test fun theLinuxCheckHasARowUnderDebug() {
+        val (act, t) = texts("")
+        val row = act.getString(R.string.linux_check)
+        assertTrue("$row in $t", row in t)
+        assertEquals("$t", act.getString(R.string.linux_not_in_build), t[t.indexOf(row) + 1])
+    }
 }

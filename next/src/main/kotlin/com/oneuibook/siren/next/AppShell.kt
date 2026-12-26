@@ -345,6 +345,9 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             app.coverEdit?.let { j -> com.oneuibook.siren.next.browse.CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
             // (the pictures to share: of the lyrics, a song, an album or a playlist)
             app.sharing?.let { j -> com.oneuibook.siren.next.share.ShareScreen(app, j) { if (app.sharing === j) app.sharing = null } }
+            // (Spotify 무손실: its first setup, opened from 설정 > 소리 or the quality line; it stays while the user is in Spotify's app)
+            if (app.lossless.setup) com.oneuibook.siren.next.browse.LosslessSetup(app, actions)
+            com.oneuibook.siren.next.settings.LosslessAge(app)
             // (over the sheets above too: what the share sheet says, it says while it is up)
             com.oneuibook.siren.next.browse.Notice(m.menu)
             MenuLayer(menus, dark)
@@ -443,7 +446,7 @@ private class ShellActions(app: SirenApp, private val activity: Activity, privat
     }
     override fun checkUpdate() = Updater.check { r, _ -> Updater.known = r; r?.let { activity.runOnUiThread { com.oneuibook.siren.next.settings.offer(activity, it) } } }
     override fun updateKnown(): Boolean = Updater.known != null
-    override fun loggedOut() { app.store.update { PlayerState() } }
+    override fun loggedOut() { app.store.update { PlayerState() }; app.soloist?.one?.signOut() }
     override fun lyricsChanged(clearCache: Boolean) = app.lyrics.reset(app.store.value, clearCache)
 }
 

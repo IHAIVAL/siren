@@ -2,6 +2,85 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 폰의 Soloist 기기 (SP4, 2026-12-27, 브랜치 `claude/project-thread-d44etv`, `4ap90z` `e683038d` 위)
+
+계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md` §8.4. **폰의 Siren에서 Spotify 곡이 Soloist로 나옴**: 받기, 키, 켜기, 처음 연결, 재생, 쉬기, 끄기까지 이어짐. 테스트 빌드에만 있고 처음엔 꺼져 있음. 버전은 올리지 않았고 사용자용 APK도 만들지 않음. 새 라이브러리, 크레이트, 권한 없음. **진짜 Soloist와 진짜 휴대폰에서는 아직 한 번도 돌지 않음.**
+
+**이 브랜치가 품은 것** (앞에서부터 합친 차례): `4ap90z` ← SP3 `byppya` `83400153a` ← SP1 `mpxif9` `09295710c` ← SP2 `n17499` `300407bb3` ← SP5 `9wmovv` `250d6a5d5` ← SP4. LC1(`5b28th` `3ea8227a9`)은 폰과 같이 쓰는 파일 몫만 글자 그대로 넣음(`77b0b23b3`): `5b28th`의 PC 파일 둘(`app/Report.kt`의 한 줄, `SoloistControlsTest.kt`)은 그쪽에서 옴.
+
+**어디에 무엇이** (`next/…/spotify/soloist/`, 모두 폰에만)
+
+| 파일 | 하는 일 |
+|---|---|
+| `PhoneSoloist.kt` | `SoloistHost`의 폰쪽: 받은 파일 살피기와 자리 바꾸기, 키, 켜는 명령줄, 처음 연결과 `--pair`, 소리(`PipeVoice`), 음량 막대, 리포트의 수 |
+| `PhoneFetch.kt`, `Unpack.kt`, `ControlSocket.kt`, `Announce.kt` | 시험 앱(`probes/soloist-phone/`)에서 옮긴 것: 주소 하나에서 받기, tar.gz 풀기, 루프백만 되는 소켓, `NsdManager` 알림 |
+| `PhoneWeb.kt` | 웹 플레이어(`SpotifyWebDevice`)를 `InAppWeb`으로. 웹 플레이어에는 "기기 목록에서 빠져 있음"(`off`, `goOff`, `comeBack`)이 생김 |
+| `PhoneLossless.kt` | `SirenApp.soloist`. 웹 플레이어와 Soloist를 묶은 한 기기(`device`를 `SpotifyPlayback`이 받음), 스위치, 오디오 포커스, Wi-Fi 잠금, 언제 쉬는지, 음질의 흐름 |
+| `SoloistRest.kt` + 공용 `SpotifySoloist.rest(…)` | "켜져 있지만 쉬는 중". PC는 이 입력을 주지 않으므로 그대로 |
+
+- 런타임이 없는 빌드(정식 빌드, `-PsirenSoloistRuntime=off`)와 Android 13 이하에서는 `SirenApp.soloist`가 null이고 웹 플레이어가 전처럼 바로 이어짐. 스위치가 꺼져 있을 때도 명령, id, 이름, 음질이 전부 웹 플레이어의 것.
+- 다른 앱의 소리와 전화는 내 노래와 같은 규칙(`phone_focus`), 이어폰 분리는 원래 있던 앱의 귀 하나가 둘 다 멈춤. 페이드 없는 멈춤은 그 자리에서 소리를 막고 나서 Soloist에 말함.
+- Spotify의 음량 막대는 (n/100)²을 곱함. 100이 아니면 `plain`이 아니어서 유선 배지와 신호 경로가 그렇다고 말함. `set_volume`은 보내지 않음. 다시 켤 때 `-i`로 마지막 값.
+- 이 폰의 두 재생기는 서로를 "다른 기기"로 보이지 않음: `SpotifyPlayback.owns(id)`(기기 목록, 자가 진단), 링크와 차는 `ownId`, `ownReady`.
+- 자가 진단의 "Spotify lossless:" 줄들: 단계, 종류, 수만(§7.1의 10). `announced`가 `refused, SecurityException`이면 주변 기기 권한이 없는 것(설정 창 3번 걸음이 물음).
+- 휴면 모드: 저절로 도는 것은 `whenAwake`로. 잠들 때 Soloist도 끝남.
+
+**계획이나 지시서와 다른 것과 까닭**
+
+- 곡을 눌렀을 때 기다리는 시간: 계획 §3.3은 최대 20초인데 코어의 `READY_WAIT_MS`가 8초라 8초 뒤 웹 플레이어로 넘어감. 코어의 값은 PC와 웹 플레이어에도 쓰이므로 바꾸지 않고 계획 스레드에 알림.
+- 쉬기까지의 10분은 마지막 소리와 화면에서 떠난 때 중 나중부터 셈(지시서는 마지막 소리부터).
+- Siren이 받지 않는 소리 형식이 오면 한 번 더 켜 보고 나서 "막힘"으로 멈추고 웹 플레이어가 틂. 그 전용 말은 없음(새 문자열을 만들지 않음).
+- 에뮬레이터 확인의 가짜 Soloist는 밖에서 밀어 넣지 않고 그 확인용 APK 안에만 넣음(`libsoloistfake.so`, `-PsirenCiHooks=true`일 때만): 밖에서 온 파일을 실행하는 코드를 두지 않으려고(§7.1의 8).
+- SP5의 "무손실 고르는 법" 판단은 곡의 음질이 실제로 온 때에 물음(전에는 화면의 상태가 바뀔 때).
+
+**테스트**
+
+- 폰 단위 테스트 전체 2,681개, 실패 0(103개는 원래 건너뜀). 폰 동작 테스트 전체 130묶음 265개, 실패 0. PC 앱 테스트 전체 253개, 실패 0(9개는 전부터 조건부로 건너뜀. 메모리가 모자라 한 번 끊겨 남은 묶음을 따로 돌림). 그 뒤에 고친 것(`PhoneSoloist`가 Android의 거절을 말하기, 자가 진단의 `announced`)은 그 테스트만 다시 돌림. `checkFastMethodSizes`는 CI의 APK 빌드에서 통과.
+- 새로 만든 것: `PhoneFetchTest`, `UnpackTest`, `ControlSocketTest`, `AnnounceTest`, `SoloistRestTest`, `PhoneSoloistTest`(진짜 프로세스, 진짜 파이프, 진짜 소켓. Soloist 자리에는 셸 스크립트), `PhoneWebTest`, `PhoneLosslessTest`, `SoloistInAppTest`(앱 전체).
+- CI `soloist-runtime`: Android 17 에뮬레이터에서 우리 가짜 Soloist로 받기 → 키 → 켜기 → 기기 알림 → 연결 → 출력까지 온 소리 → 끄기 → 지우기(`ci/CiSoloist.kt`), 그동안의 로그에 키, 계정, 곡, 기기 id가 없는 것도 봄. 두 번째 실행(`d733f70ee`)에서 30초의 소리가 끊김 없이 출력까지 나옴(그때 멈춘 것은 확인용 앱에 Android 17의 주변 기기 권한을 주지 않아 `NsdManager` 알림이 거절된 것). 권한을 넣은 세 번째(`788768243`, 실행 52007995235)는 **열 걸음 모두 통과**: Android가 기기 알림을 받아들였고, 연결 뒤 2초 만에 소리가 출력에 닿았고, 끊김 0, 끈 뒤 남은 프로그램 0, 로그의 사적인 줄 0. 에뮬레이터라 소리를 귀로 들은 것은 아님.
+- 단위 테스트 전체를 돌릴 때 로그에 UniFFI 콜백 오류가 한 번 찍힘(`SpotifyShell.page`가 null). 실패한 테스트는 없고 까닭은 모름. 이 브랜치 전부터인지는 확인하지 않음.
+
+**합칠 때**
+
+- PC 줄(`h2ucww`): SP3와 SP2 항목에 적힌 대로(`phoneParts`에는 `SoloistControls`까지 아홉 이름, `Reader::open`은 `takes`에 없는 속도도 거절, `Stream { … }`에 `last`). 그 밖에 이 브랜치가 PC와 같이 쓰는 파일에서 바꾼 것은 `InAppDevice.owns(id)`(기본 답이 있음)와 쉬기 입력뿐.
+- **부딪치지 않고 조용히 틀리는 곳 하나** (`h2ucww` `a9c2f41e9`와 합쳐 봄): 그쪽 `link/PhoneLink.kt`의 `spotifyDevice`가 `SpotifyWebDevice.deviceId`를 말함. `app.spotify.ownId.orEmpty()`로 바꿔야 함. 안 그러면 무손실로 틀 때 다른 기기의 Siren이 이 폰을 못 알아봄. 이 브랜치에서 `Link.kt`의 `about()`에 고친 것이 그쪽에서는 이 파일로 옮겨 간 것임(`Link.kt`의 충돌은 그쪽 것을 고르면 됨).
+- 부딪치는 곳(같은 커밋 기준): `SpotifySoloist.kt` 두 곳은 이 브랜치 것, `AppShell.kt`, `SettingsPages.kt`, `sound.rs`, `next/build.gradle.kts`는 둘 다 남김.
+- `SoloistView.setUp`이 보는 `ready`는 Compose 상태가 아니라 PC의 설정 창이 3번 걸음에 머물 수 있어 보인다는 SP5의 말은 확인하지 않음(공용 파일이라 그대로 둠).
+
+**[실기기]** 계획 §9의 11가지 전부. 먼저 볼 것: 설정 > 소리 > Spotify 무손실에서 받기 → 키 → Spotify 앱에서 이 기기 고르기 → 한 곡이 "FLAC"으로 나오는지. 안 되면 바로 자가 진단.
+
+## 폰의 Spotify 무손실 화면 (SP5, 2026-12-27, 브랜치 `claude/project-thread-9wmovv`, `byppya` `83400153a` 위)
+
+계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md` §8.5. 설정 > 소리의 "Spotify 무손실" 줄, 처음 설정 창 네 걸음, "자세히" 페이지, 저절로 나오는 안내. **재생기(SP4)는 아직 없어서 지금 앱에서는 흐린 줄 "이 빌드에는 들어 있지 않아요"만 보임.** 버전을 올리지 않았고 빌드도 만들지 않음. 새 라이브러리, 권한 없음.
+
+**어디에 무엇이**
+
+- `spotify/soloist/SpotifyLossless.kt`: 화면이 보는 창구(`SirenApp.lossless`). 쓸 수 없는 까닭, 하루에 한 번인 만료 안내(`tellAge`), 무손실 고르는 법을 다시 보여 줄 때(`LosslessHint`).
+- `settings/LosslessSettings.kt`: 줄(`LosslessGroup`), 자세히(`Route.Settings("lossless")`), 만료 안내(`LosslessAge`).
+- `browse/LosslessSetup.kt`: 설정 창. `AppShell`이 다른 시트들과 같이 그림. Spotify 앱에 다녀와도 그대로 있음.
+- 음질 줄의 메뉴에 "무손실 고르는 법"(안내할 때만).
+
+**SP4가 이을 것**
+
+- `app.lossless.player`에 `LosslessPlayer`를 넣기(런타임이 있고 Android 14 이상일 때): `soloist`, `use(켬)`(고른 것을 저장하고 `turn`), `erase()`. null인 동안은 "이 빌드에는 들어 있지 않아요".
+- Android 17에서 3번 걸음이 로컬 네트워크 권한을 묻고, 허용되면 `tryAgain()`을 부름. 그때 켜지는 플레이어가 다시 알려야 함.
+- 스위치를 저장하는 키는 `SettingsBackup.OWN`에 넣기.
+
+**지시서와 다른 것과 까닭**
+
+- 3번 걸음의 "이 휴대폰의 Spotify 앱"을 "이 기기의"로: 탭에서도 같은 글이 나옴. 이름 뒤 조사는 "‘이름’ 항목을".
+- "자세히"는 접는 줄이 아니라 자기 페이지: 소리 페이지를 짧게 두려고.
+- 평소 화면에 나올 수 있는 이유 넷(대답 없음, 꺼짐, 연결 끊김, 파일이 안전하지 않음)과 키 거절에서 "Soloist"를 "재생 프로그램"으로 바꿈.
+- 키 칸은 눈 단추 없이 늘 점(`SirenField(eye = false)`). Compose의 비밀번호 칸은 화면을 읽는 쪽에 글자를 그대로 알려서 점으로 바꿔 알리고, Compose 화면은 자동 완성에서 빼 달라는 값을 늘 무시해서 그 바깥 뷰에 적음.
+
+**확인한 것** (Linux, 가짜 프로그램으로): 새 테스트 `LosslessRowTest` 13개와 `LosslessSetupTest` 7개(네 걸음이 상태를 따라감, 닫았다 열면 같은 걸음, 쓸 수 없는 세 경우와 정식 빌드, 키가 화면과 로그와 자동 완성에 남지 않음, 세 언어), 폰 단위 테스트 전체 2,599개, 동작 테스트는 `BehaviourTest`와 글자 칸 셋만. 실패 없음. PC는 컴파일만 함(공용 `SirenField`에 `eye`가 생김)
+
+**하지 않은 것 / 모르는 것**
+
+- 권한을 묻는 화면은 테스트에서 돌려 보지 못함(테스트의 Android가 15).
+- `SoloistView.setUp`이 보는 `ready`는 Compose 상태가 아님. 폰의 창은 `step`을 같이 읽어 넘어가지만, PC의 창은 3번 걸음에 머물 수 있어 보임(PC에서 확인하지 않음, 공용 파일이라 고치지 않고 SP4에 알림).
+- [실기기] 계획 §9의 2번이 화면만으로 되는지. SP4가 붙은 빌드에서.
+
 ## 3.21.0: 합친 것과 확인할 것 (테스트 빌드, 2026-12-27)
 
 폰 + 워치 테스트 빌드. 3.20.0(b211 = `f6bfd6c1`)을 대신함. main 병합·태그·릴리스 없음. `update-check`는 3.20.0에서 업데이트하는 것으로 봄. 새 라이브러리 없음. 모두 실기기에서 본 적 없음.
@@ -121,6 +200,99 @@ PC에 남은 것: `SoloistFiles`(파일, zip, 서명), `SoloistZip`, `SoloistFet
 **[실기기]** (PC 빌드에 실릴 때 그쪽 목록에 한 줄)
 
 - PC에서 무손실이 전처럼 되는지: 켜기, 재생과 음질 줄, 곡 넘기기, 다른 기기로 갔다 오기, 새 파일 받기, 앱을 껐다 켜기.
+
+## 휴대폰 Soloist SP1: 리눅스 런타임을 테스트 빌드에 (2026-12-26, 브랜치 `claude/project-thread-mpxif9`)
+
+계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md`의 8.1(사용자 카드 2026-12-26 20:19 KST "Siren 안에 넣기"). 3.20.0 **다음** 빌드 몫. 버전은 올리지 않았고 사용자용 APK도 만들지 않음. **기능은 아직 없음**: 새로 보이는 것은 설정 > Debug의 "리눅스 런타임 확인" 한 줄뿐. 새 권한과 Kotlin 라이브러리 없음. Soloist 파일은 어디에도 없고 CI도 받지 않음(시험은 우리가 만든 가짜로).
+
+**한 것**
+
+- `soloist-runtime/`: 검증 앱(`claude/project-thread-t4bddi`)의 `native/`와 `glibc/`를 시험까지 옮김. `make.sh`가 한 번에 만듦. 쓰는 법과 앱과의 약속(파이프, 숫자 파일)은 `soloist-runtime/README.md`.
+- 소리 대역(`pulse.c`)이 `SLR_PULSE_AHEAD` 파일의 숫자(앱이 파이프에서 가져갔지만 아직 들리지 않은 소리, 마이크로초)로 실제 지연을 답함. 없거나 짧거나 10초를 넘으면 전처럼 200ms.
+- Gradle(`next/build.gradle.kts`): `debug`와 `fast`에만 넣음(폰용 약 1.3MB, 압축한 크기). `sirenSoloistRuntime` = `auto`(기본: 도구나 Debian 서버가 없으면 빼고 경고) / `require`(CI의 테스트 빌드) / `off`. SHA-256이 다르면 어느 쪽이든 빌드가 멈춤.
+- 검사: `assemble…`마다 `check…SoloistRuntime`이 APK를 열어 봄. 테스트 APK에는 만든 파일이 바이트까지 그대로, `release`에는 하나도 없어야 함. `release`에 가짜 파일을 하나 넣어 빌드가 멈추는 것도 봄.
+- Kotlin(`next/…/spotify/soloist/`): `LinuxRuntime`(준비, 띄우기, 네트워크 따라가기, 남은 프로그램 끝내기, 모두 지우기), `RuntimeCheck`(Soloist 자리에 우리 확인 프로그램을 두 가지 길로).
+- CI: `next.yml`의 테스트 APK는 `require`. 새 `soloist-runtime.yml`은 이 부분이 바뀔 때만 실제 ARM 기기의 시험과, 줄인 APK를 Android 17 에뮬레이터에서 돌리는 시험을 함.
+- 고지(LGPL-2.1, glibc, libgcc_s·libatomic, 무엇을 고쳤는지)와 `CLAUDE.md`(계획 7.2의 글).
+
+**계획과 다르게 한 것**
+
+- 고지 글은 `licenses.more`가 아니라 런타임을 만드는 작업이 앱에 넣음. 그래서 런타임이 든 빌드에만 있고, 뺀 빌드와 정식 빌드에는 없음.
+- 에뮬레이터 시험을 CI에 더함(계획은 ARM 시험만): "앱 안에서 뜬다"를 실제 앱으로 확인하려고.
+- 확인 프로그램은 Soloist와 다른 폴더(`linux-check`)를 씀. 재생 중에 확인을 눌러도 서로 건드리지 않음.
+- 숫자 파일의 10초 넘는 값은 믿지 않음(계획에 없던 한도).
+- 정식 빌드에 **코드**는 있음(클래스와 글자). 파일이 없으니 `NOT_IN_BUILD`라고 답하고, Debug 줄은 테스트 앱에만 보임.
+
+**다음 단계가 부르는 것**
+
+- SP4: `LinuxRuntime(app)`의 `unusable` → `endLeftOver()` → `prepare()` → `followNetwork()` → `start(Program.SOLOIST, args)`. 받은 파일은 `soloist`, `--data-dir`은 `data`, `--cache-dir`은 `cache`. 짧은 실행(`--version`, `setup-api-key`)은 `finish(p, 초, 입력) { 줄 }`. 끌 때 `eraseAll()`. 모두 메인 스레드 밖에서. 시험용 가짜 묶음은 `soloist-runtime/native/test/pack.sh`.
+- SP2: `pipe`를 읽기+쓰기로 열어 읽고, `prepare()` 뒤에 `ahead`에 숫자를 제자리에서 씀.
+- SP5: 못 쓰는 까닭의 글은 `linuxUnusable()`(`settings/LinuxCheckRow.kt`).
+- `LinuxRuntime`과 `RuntimeCheck`는 Android 전용임: PC의 `phoneParts`가 `spotify/soloist/` 폴더를 통째로 가져가면 안 되고 파일 이름을 적어야 함.
+
+**테스트**
+
+- 실제 64비트 ARM 기기(CI), Debian 13의 진짜 glibc 2.41, Android 17의 시스템 콜 필터 아래: 옮긴 시험 전부와 `SLR_PULSE_AHEAD` 시험 통과(`soloist-runtime` 실행 51963104809).
+- Android 17 에뮬레이터에서 줄인 APK(`fast`) 안: 두 길(파일에서, 메모리에서) 모두 13가지 통과, 소리 352,800바이트가 다 옴, 끝난 뒤 남은 프로그램 없음(같은 실행).
+- 휴대폰 테스트 전체(CI, 실행 51963114954, 커밋 `2c31cb481`): 단위 2,618개와 동작 1,035개 통과, 실패 0. 그 뒤에 바뀐 코드는 `LinuxRuntime.prepare()`의 숫자 파일 비우기 하나이고(`ed2b62807`), 그것은 `LinuxRuntimeTest`만 다시 돌림.
+- 고지: 런타임이 든 빌드로 `LicensesTest` 통과(여기서, 아래의 임시 glibc로).
+- 이 클라우드에서는 Debian 서버가 막혀 `prepare.py --root`(Ubuntu의 glibc 2.39)로만 해 봄. 세 APK(`debug`, `fast`, `release`)를 만들어 검사가 통과하는 것과 메서드 크기 한도도 그렇게 확인. 그 APK는 넘기지 않음.
+- 여기의 qemu(ARM 흉내)에서는 "스스로 다시 시작" 세 가지가 실패함: 환경 차이(실제 ARM에서는 통과).
+
+**하지 않은 것**: Soloist 받기, 키, 재생, 스위치(SP2~SP5). 정식 빌드에 넣는 것(사용자에게 묻지 않음). Windows에서 런타임 만들기(그 빌드는 빠진 채로 됨).
+
+**[실기기]** (아무것도 확인되지 않음)
+
+1. 설치할 때 Play Protect가 막거나 묻는지.
+2. 설정 > Debug > "리눅스 런타임 확인"이 두 길 모두 괜찮다고 나오는지.
+
+## 폰의 Spotify 무손실 2단계(SP2): 소리의 길 (2026-12-26, 브랜치 `claude/project-thread-n17499`)
+
+계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md` §4와 §8.2(계획서 둘은 `claude/project-thread-ctl9ej` `0a3c25d2`에서 이 파일들만 가져옴). 바탕은 `4ap90z` `e683038d`. **앱에서 달라지는 것은 아직 없음**: 파이프를 여는 곳이 없고, 그 일은 SP4임. 앱 버전 그대로, APK 없음, 새 라이브러리와 크레이트와 권한 없음. 코어는 0.7.0에서 **0.8.0**(`desktop/native/Cargo.lock`의 두 줄도).
+
+**한 것**
+
+| 자리 | 하는 일 |
+|---|---|
+| `core/siren-audio/src/engine/pipe.rs` | 엔진의 새 목소리: 이름 있는 파이프로 오는 샘플(§4.2의 글)을 디코드도 리샘플도 하지 않고 믹서에 넣음. 엶, 소리, 멈춤, 비움, 닫음, 끊김. 받는 스레드 하나, 앞서 받아 두는 길이 0.6초 |
+| 같은 곳 | §4.2의 수(`SLR_PULSE_AHEAD`): 받았지만 아직 들리지 않은 길이를 받는 스레드가 파일의 제자리에 씀. 글이 오지 않는 동안에도 들리는 만큼 줄어듦 |
+| `core/siren-ffi/src/sound.rs` | `SoundEngine.openPipe`, `SoundVoice.came`, `PipeEvents`, `PipeCame`. Windows에서는 "못 읽는 형식"으로 답함 |
+| `next/…/local/PipeVoice.kt` | 폰쪽. 있는 출력 하나(`SongOut`)로 냄. 좌우 밸런스와 수면 타이머는 내 곡과 같이, 음량 평준화는 걸지 않음 |
+| `output/WiredLossless.kt` | 이 목소리로 나오는 Spotify 곡도 유선 무손실의 대상(`own`). 내 곡의 규칙과 테스트는 그대로 |
+| `output/SignalPath.kt`, `SignalProbe.kt` | `Song.SPOTIFY` + `Engine.CORE`: 온 형식, Spotify가 말한 음질, Siren이 손댔는지를 내 곡과 같은 줄로. 세 언어 |
+
+**SP4가 부를 곳**
+
+1. 차례는 `LinuxRuntime.prepare()`(SP1) → `PipeVoice.open(context, runtime.pipe, runtime.ahead, told)` → `LinuxRuntime.start(Program.SOLOIST, …)`. `open`이 그 자리에 파이프를 새로 만들므로 반드시 켜기 **전에**. Soloist를 한 번 켤 때마다 하나씩 새로 열고, 끝나면 `release()`.
+2. 소리가 오면 저절로 남. `Told.flows(true/false)`에서 오디오 포커스를 얻고 놓음. 전화 같은 때는 `pause()`(바로 조용해지고 잃는 것 없음), 돌아오면 `play()`. 포커스를 얻은 뒤에만 내려면 열자마자 `pause()`해 둠.
+3. `Told.failed`(파이프가 어긋남, 출력이 안 열림): 새로 켬. `Told.unsupported`: 웹 플레이어로.
+4. `setVolume(k)`: Spotify의 음량 막대. **0~100을 샘플에 곱할 수로 바꾸는 법은 정하지 않았음**(SP4). 100은 1이어야 함. `fade(…)`는 기다릴 시간(ms)을 돌려주고, 유선 무손실 중에는 0(페이드 없음).
+   - SP3(`byppya`)의 규칙과 이을 때: `SoloistHost.Player.level(k)`는 16ms마다 오는 페이드의 걸음이므로 `setVolume`이 아니라 `fade(FadeCurve.SMOOTH, null, k, 16)`으로(유선 무손실 중에는 저절로 아무것도 하지 않음). 앱 자신의 줄임(수면 타이머)은 `SirenApp.pageLevel`이 이미 이 목소리에 걸므로 `SpotifySoloist.setLevel`로 한 번 더 넘기지 않음(두 번 줄어듦).
+5. 곡이 바뀌면 `nextSong()`, 웹 플레이어가 이어받으면 `away()`(그때부터 Spotify 곡은 유선 무손실과 신호 경로에서 전처럼 웹 플레이어의 것).
+6. 기능 스위치와 같이 `WiredLossless.spotify(on)`(`wired.start` 뒤에): 설정과 신호 경로의 유선 무손실 설명이 Spotify 무손실도 말함. 끄면 지금 문장 그대로.
+7. `Quality.ofSpotify`: 아직 모르면 null. 배지는 재생 상태, 유선 무손실의 상태, `PipeVoice.plays`가 바뀔 때만 다시 따지므로, 음질만 늦게 오는 때에 다시 따지게 하는 것은 SP4.
+8. 상태 복사: `came()`(샘플레이트, 받은 프레임, Soloist 쪽 끊김, 알려 준 길이), `heardMs()`(마지막 비움 뒤로 들린 길이, §4.6의 "앱이 세어 본 위치"), `SongOut.breaks`(출력 쪽 끊김).
+9. 하지 않은 것(SP4): 오디오 포커스, Wi-Fi 잠금(YouTube Music 곡은 `LocalVoice.Wifi`를 씀), 이어폰이 뽑혔을 때 실제로 멈추는 것(유선 무손실 중이면 설정과 상관없이 멈추라고 말하는 것까지는 됨).
+
+**계획과 다르거나 계획에 없던 것**
+
+- Spotify의 음량 막대는 유선 무손실 중에도 먹힘(사용자가 직접 움직인 것이라). 그때는 배지가 사라지고 신호 경로가 "Spotify에서 정한 음량 −6.0dB"라고 말함. 밸런스, 수면 타이머, 페이드는 내 곡처럼 쓰지 않음.
+- 유선 무손실의 문장 셋은 고치지 않고 "Spotify 무손실"까지 말하는 것을 하나씩 더 둠: 스위치가 꺼졌거나 정식 빌드이면 지금 문장이 맞기 때문.
+- 고친 것 하나(내 곡에도 있던 것): 멈추는 중에 출력을 비우면 그 곡이 다음 곡과 같이 울릴 수 있었음(`mixer.rs`의 `Slot::halt`).
+- 파이프의 크기를 16KB로 줄임(기본 64KB): 멈춤이 그 뒤에 줄 서 있기 때문. 크레이트 없이 `fcntl`과 `poll`을 부름.
+- 비운 뒤 첫 10ms에는 옛 소리의 끝이 겹쳐 사라짐(내 곡의 탐색과 같은 부드러운 이음).
+
+**PC 줄(`h2ucww`)과 합칠 때**: 거기서 더한 `takes`(출력이 받는 샘플레이트)는 이 목소리를 건너뛰어야 함(지금 짜임으로는 저절로 그렇게 됨: 이 목소리에는 `info`가 없음). 대신 `pipe.rs`의 `Reader::open`에서 `takes`에 없는 샘플레이트를 "못 읽는 형식"으로 답하게 한 줄 더함. `Stream { … }`를 만드는 곳에는 `last`가 필요함.
+
+**테스트**
+
+- 코어 전체 통과. 새것: `core/siren-audio/tests/pipe.rs` 15개(진짜 파이프와 지어낸 글), `ring.rs`와 FFI에 하나씩.
+- 폰: `PipeVoiceTest` 17개, `SignalPathTest`·`WiredLosslessTest`·`SignalPathPageTest`에 더함. 있던 `WiredLosslessTest`와 `SongVoiceTest`는 고치지 않고 통과.
+- SP1(`mpxif9`)의 소리 대역과 이 엔진을 컴퓨터에서 직접 이어 봄(저장소 밖): 샘플이 모두 순서대로 그대로 옴, 멈춤·이어 감·비움·끝이 맞음, 대역이 프로그램에 답하는 "들린 위치"가 실제로 들린 것과 0~22ms 차이.
+- 전체: 폰 단위 테스트 전체, 폰 동작 테스트 129묶음 전체, PC 앱 259개(251 통과, 전부터 조건부로 건너뛰는 8) 모두 실패 없음. 폰의 두 묶음은 한 번에 끝까지 돌린 것이 아니라 나눠 돌린 것임: 단위는 도중에 메모리가 모자라 끊겨 남은 묶음을 따로, 동작은 세 번에 나눠. `desktop/native`도 새 코어와 잠금 파일(`--locked`)로 컴파일됨. `checkFastMethodSizes` 통과.
+- SP1(`mpxif9`)과 SP3(`byppya`)의 브랜치와 각각 합쳐 봄(커밋하지 않음): 코드에 충돌 없음. 둘 다 이 문서 맨 위에 적으므로 여기만 손으로.
+
+**[실기기]** 없음(SP4 뒤에 같이). 유선 무손실은 내 곡에서도 아직 실기기에서 확인되지 않았음.
 
 ## 기기 목록 정리: 한 기기에 한 줄 (2026-12-26, 브랜치 `claude/project-thread-8k2tqs`, PC 줄 `h2ucww` `ef76b0d2` 위)
 

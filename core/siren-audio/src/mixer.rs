@@ -23,6 +23,8 @@ pub(crate) struct Stream {
     pub turn: u32,
     /// Nothing comes after what `frames` holds.
     pub over: AtomicBool,
+    /// Nothing is known to come: what is there is played to its last frame, without waiting for more. More may come.
+    pub last: AtomicBool,
 }
 
 /// Where a song is, written by the mixer and read by anyone: at the output's frame `out` it was at `song_us`, and `run`
@@ -137,6 +139,8 @@ pub(crate) enum Cmd {
     Gain(u64, [f32; 2]),
     Fade(u64, Fade),
     Next(u64, Option<u64>),
+    /// Back to the place `.1` (µs) of the same samples, as far as they are kept.
+    Back(u64, u64),
     Remove(u64),
     /// What was mixed and not heard is thrown away: nothing of it is faded out.
     Cut,
@@ -367,6 +371,7 @@ impl Mixer {
             | Cmd::Gain(id, _)
             | Cmd::Fade(id, _)
             | Cmd::Next(id, _)
+            | Cmd::Back(id, _)
             | Cmd::Remove(id) => (*id, self.rate),
         };
         let edge = frames(rate, EDGE_MS);
@@ -385,7 +390,7 @@ impl Mixer {
                     }
                 }
                 for s in self.slots.iter_mut().flatten() {
-                    s.running = false;
+                    s.halt();
                 }
             }
             (Cmd::Stream(_, st), Some(s)) => {
@@ -400,7 +405,7 @@ impl Mixer {
                 s.told.write(s.place);
                 if let Some(old) = s.stream.replace(st) {
                     let tail = s.running.then(|| s.levels());
-                    s.running = false;
+                    s.halt();
                     self.let_go(old, tail);
                 }
             }
@@ -441,6 +446,22 @@ impl Mixer {
                 }
             }
             (Cmd::Next(_, n), Some(s)) => s.next = n,
+            (Cmd::Back(_, us), Some(s)) => {
+                s.halt();
+                let Some(st) = &s.stream else { return };
+                let (now, rate) = (s.place.now_us(), u64::from(st.rate.max(1)));
+                let n = st.frames.back(now.saturating_sub(us) * rate / 1_000_000);
+                s.place = Place {
+                    out: self.out.load(Relaxed),
+                    song_us: now - n * 1_000_000 / rate,
+                    run: 0,
+                    ..s.place
+                };
+                s.told.write(s.place);
+                if n > 0 {
+                    s.told.ended.store(NEVER, Release);
+                }
+            }
             (Cmd::Remove(_), Some(_)) => {
                 let s = self.slots[found.expect("a slot")].take().expect("a slot");
                 s.told.playing.store(false, Release);
@@ -535,6 +556,14 @@ impl Slot {
         self.gain.map(|g| g.now * self.level * self.gate.now)
     }
 
+    /// What comes next is a new run. A song that was coming to a stop has stopped.
+    fn halt(&mut self) {
+        if self.running && self.gate.to == 0.0 {
+            self.stop();
+        }
+        self.running = false;
+    }
+
     fn stop(&mut self) {
         self.playing = false;
         self.running = false;
@@ -553,10 +582,11 @@ impl Slot {
         let want = buf.len() / 2 - from;
         // (looked at first: what is there after it was set is all there will be)
         let over = st.over.load(Acquire);
+        let last = over || st.last.load(Acquire);
         let there = st.frames.waiting() as usize;
         let edge = frames(rate, EDGE_MS);
         if !self.running {
-            if !over && there < frames(rate, REFILL_MS) as usize {
+            if !over && there < if last { 1 } else { frames(rate, REFILL_MS) as usize } {
                 return did;
             }
             self.running = true;
@@ -572,7 +602,7 @@ impl Slot {
             self.gate.go(1.0, edge);
         }
         let pausing = self.gate.to == 0.0;
-        let dry = there < want && !over;
+        let dry = there < want && !last;
         if dry && !pausing {
             // (down to nothing over what is left of it; it goes on by itself when there is more)
             self.gate.go(0.0, (there as u32).min(edge));
@@ -633,6 +663,8 @@ impl Slot {
             self.stop();
             self.told.ended.store(out + (from + n) as u64, Release);
             did.over = true;
+        } else if last && !over && there < want {
+            self.halt();
         }
         did
     }
