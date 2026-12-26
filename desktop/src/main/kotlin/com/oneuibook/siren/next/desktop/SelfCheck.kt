@@ -409,6 +409,19 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         stands("under another window")
         onWindow { over.dispose() }
         moves("in sight again")
+        // (programs and Windows itself lay clear windows over the whole screen: what one asks of them says that they hide it)
+        suspend fun laid(where: String, look: (Frame) -> Unit) {
+            // (another one is in use: Siren is not seen for being the one in front)
+            val used = onWindow { Frame("other").apply { setBounds(0, 0, 200, 120); isAlwaysOnTop = true; isVisible = true; toFront() } }
+            val over = onWindow { Frame().apply { isUndecorated = true; focusableWindowState = false; look(this); bounds = window.bounds.apply { grow(20, 20) }; isAlwaysOnTop = true; isVisible = true } }
+            delay(1800)
+            moves(where)
+            onWindow { over.dispose(); used.dispose() }
+        }
+        laid("under one that is nearly all hole") { it.shape = Rectangle(0, 0, 1, 1) }
+        laid("under a clear one") { it.background = Color(0, 0, 0, 0) }
+        laid("under one without a title that nobody uses") {}
+        onWindow { window.toFront() }
         val tall = app.myMotion.stage { File(out, "clip_tall.mp4").inputStream() }
         lines += "read: ${tall.probe}, ${tall.verdict?.failed}, ${tall.refused}"
         if (tall.verdict?.ok != true) { app.myMotion.cancel(); bad("the tall video was not taken") } else {
