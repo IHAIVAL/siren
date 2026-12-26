@@ -8,4 +8,8 @@
     <string name="pc_motion_first_note">둘 다 있는 곡은 Canvas 영상 대신 앨범의 움직이는 커버를 보여 줘요.</string>
     <string name="accent_dynamic">Windows 색</string>
     <string name="pc_colour_code">색 코드 %s</string>
+    <string name="pc_seek_wave_note">재생하는 동안 지나간 부분 위로 물결이 일어요. 창이 안 보이거나 Windows가 배터리를 아끼는 동안에는 쉬어요.</string>
+    <string name="pc_badge_rainbow_note">음질 글자에 은은한 무지개색이 흘러요.</string>
+    <string name="pc_art_change_note">창 전체 플레이어와 오른쪽 패널에서 커버가 바뀌는 모양이에요. Canvas나 움직이는 커버, 영상이 있는 곡은 그냥 겹쳐 바뀌어요.</string>
+    <string name="pc_art_change_again">다시 보기</string>
 </resources>

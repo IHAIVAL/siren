@@ -38,6 +38,7 @@ import com.oneuibook.siren.next.desktop.app.makeUpNext
 import com.oneuibook.siren.next.desktop.app.marker
 import com.oneuibook.siren.next.desktop.app.restoreMixed
 import com.oneuibook.siren.next.desktop.app.takeOver
+import com.oneuibook.siren.next.desktop.design.Beat
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
 import com.oneuibook.siren.next.desktop.ffi.stayAwake
@@ -130,6 +131,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     private var windowsColour by mutableStateOf<Int?>(null)
     /** How Windows is asked for it; a test has its own. */
     internal var askColour: () -> Int? = { runCatching { windowsColour()?.toInt() }.getOrNull() }
+    /** What the wave and the rainbow move by. */
+    internal val beat = Beat()
     /** The output picked for the user's own songs ([SongOut.goTo]). */
     var place: String? = settings["output"]?.ifEmpty { null }
         private set

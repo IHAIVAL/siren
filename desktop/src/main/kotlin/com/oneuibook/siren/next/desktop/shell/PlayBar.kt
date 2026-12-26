@@ -20,7 +20,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -34,6 +39,7 @@ import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.desktop.design.Chevron
 import com.oneuibook.siren.next.desktop.design.GlyphButton
 import com.oneuibook.siren.next.desktop.design.IconButton
+import com.oneuibook.siren.next.desktop.design.LocalBeat
 import com.oneuibook.siren.next.desktop.design.LocalGround
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
@@ -52,7 +58,9 @@ import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.GlyphIcon
+import com.oneuibook.siren.next.ui.QualityLook
 import com.oneuibook.siren.next.ui.menuAnchor
+import com.oneuibook.siren.next.ui.seekWave
 
 internal const val TAG_BAR = "pc_bar"
 internal const val TAG_DEVICE = "pc_device"
@@ -95,7 +103,7 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
         }
         Column(Modifier.align(Alignment.Center).width(mid.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, 36, 22) }
-            SeekRow(p, s, time, look.accent, rail, soft, Modifier.padding(top = 2.dp))
+            SeekRow(p, s, time, look.accent, rail, soft, 10f, Modifier.padding(top = 2.dp))
         }
         Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (quality) QualityTag(p, s, soft, Modifier.padding(end = 6.dp))
@@ -132,11 +140,14 @@ internal fun RowScope.Controls(p: Player, s: PlayerState, ink: Color, soft: Colo
     GlyphButton(if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, stringResource(R.string.pc_repeat), ink = if (s.repeat != RepeatMode.OFF) on else soft, size = 18, box = box, onClick = p::repeat)
 }
 
-/** The time, the bar it is moved by, the song's length or what is left. */
+/** The time, the bar it is moved by, the song's length or what is left. [wave]: how high the phone's wave rises on it while it plays, dp. */
 @Composable
-internal fun SeekRow(p: Player, s: PlayerState, time: PlayTime, ink: Color, rail: Color, soft: Color, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+internal fun SeekRow(p: Player, s: PlayerState, time: PlayTime, ink: Color, rail: Color, soft: Color, wave: Float, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val beat = LocalBeat.current
     Now(time, soft)
-    Slider({ time.part }, stringResource(R.string.pc_seek), Modifier.weight(1f).padding(horizontal = 8.dp), ink, rail, enabled = s.track != null) { k ->
+    Slider({ time.part }, stringResource(R.string.pc_seek), Modifier.weight(1f).padding(horizontal = 8.dp), ink, rail, enabled = s.track != null, over = { to, y, held ->
+        beat.wave(held).let { if (it > 0f) seekWave(to, y, wave.dp.toPx(), it, beat.ms, ink) }
+    }) { k ->
         val to = (k * time.length).toLong()
         time.ms = to
         p.seek(to)
@@ -161,7 +172,15 @@ private fun Now(time: PlayTime, soft: Color) = Words(if (time.length > 0) clock(
 internal fun QualityTag(p: Player, s: PlayerState, ink: Color, modifier: Modifier = Modifier, longest: Boolean = false) {
     val steps = Quality.of(s)?.steps()
     val text = steps?.let { if (longest) it.first() else it.getOrElse(1) { _ -> it.last() } } ?: if (Quality.spotifyApp(s)) stringResource(R.string.quality_by_app) else return
-    Tag(text, ink, modifier.menuAnchor("quality"), onClick = p.menus::sound, tip = stringResource(R.string.pc_quality))
+    val beat = LocalBeat.current
+    val dark = LocalLook.current.dark
+    // (the letters as they are, and their colours over them)
+    val letters = if (!Looks.rainbow) Modifier else Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        beat.ms
+        drawContent()
+        drawRect(QualityLook.brush(size.width, ink.toArgb(), if (dark) 0f else 1f), blendMode = BlendMode.SrcIn)
+    }
+    Tag(text, if (Looks.rainbow) ink.copy(alpha = 1f) else ink, modifier.menuAnchor("quality"), rim = ink.copy(alpha = 0.45f), onClick = p.menus::sound, tip = stringResource(R.string.pc_quality), letters = letters)
 }
 
 /** The lyrics, the queue, where it plays, how loud. */

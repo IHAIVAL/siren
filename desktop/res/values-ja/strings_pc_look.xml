@@ -8,4 +8,8 @@
     <string name="pc_motion_first_note">両方ある曲では、Canvas動画の代わりにアルバムの動くカバーを表示します。</string>
     <string name="accent_dynamic">Windowsの色</string>
     <string name="pc_colour_code">カラーコード %s</string>
+    <string name="pc_seek_wave_note">再生中、再生済みの部分に波が立ちます。ウィンドウが見えないときや、Windowsがバッテリーを節約しているときは休みます。</string>
+    <string name="pc_badge_rainbow_note">音質の文字に淡い虹色が流れます。</string>
+    <string name="pc_art_change_note">ウィンドウ全体のプレーヤーと右のパネルで、カバーが切り替わる様子です。Canvas、動くカバー、動画がある曲はそのままクロスフェードします。</string>
+    <string name="pc_art_change_again">もう一度見る</string>
 </resources>

@@ -1,10 +1,8 @@
 package com.oneuibook.siren.next.desktop.shell
 
 import android.graphics.RectF
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -36,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
@@ -60,6 +61,7 @@ import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.ci.FrameStats
+import com.oneuibook.siren.next.desktop.design.ArtSwap
 import com.oneuibook.siren.next.desktop.design.AtHand
 import com.oneuibook.siren.next.desktop.design.CHANGE_MS
 import com.oneuibook.siren.next.desktop.design.Chevron
@@ -73,6 +75,7 @@ import com.oneuibook.siren.next.desktop.design.KeyName
 import com.oneuibook.siren.next.desktop.design.MovingCover
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
+import com.oneuibook.siren.next.desktop.design.SongChange
 import com.oneuibook.siren.next.desktop.design.TAG_TALL
 import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.design.Words
@@ -97,10 +100,12 @@ import com.oneuibook.siren.next.layout.lerp
 import com.oneuibook.siren.next.look.MirrorCanvas
 import com.oneuibook.siren.next.look.androidCanvas
 import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ui.LocalMenus
 import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.StageBack
 import com.oneuibook.siren.next.ui.menuAnchor
+import kotlinx.coroutines.delay
 
 internal const val TAG_WHOLE = "pc_whole"
 internal const val TAG_WHOLE_CLOSE = "pc_whole_close"
@@ -187,13 +192,18 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
             val own by p.app.motionArt.ready.collectAsState()
             val moving by p.app.motion.ready.collectAsState()
             // (Apple's moving cover stands on its own first picture, its mirror and ground too, as on the phone)
-            val shown = s.track?.id?.let { id -> own[id]?.takeIf { clip != null && clip === moving[id] } } ?: art
+            val shown = rememberHeld(s.track?.id?.let { id -> own[id]?.takeIf { clip != null && clip === moving[id] } } ?: art, wait = s.track?.artUrl != null && film == null)
             val behind = rememberBehind()
             val large = animateFloatAsState(if (alone && film?.ready == true) 1f else 0f, tween(CHANGE_MS), label = "film behind")
             val over by remember(come) { derivedStateOf { large.value > 0f || come.much > 0f } }
             behind.on = over
             Box(Modifier.fillMaxSize().behind(behind)) {
-                updateTransition(Shows(shown, film), label = "whole").Crossfade(Modifier.fillMaxSize(), tween(CHANGE_MS), contentKey = { it.art }) { x -> if (x.art != null) Ground(x.art, x.film, at, come, side != null) }
+                val id = s.track?.id
+                val moves = film != null || clip != null
+                val middle = with(LocalDensity.current) { at.square.box.let { Offset(it.cx.dp.toPx(), it.cy.dp.toPx()) } }
+                val across = with(LocalDensity.current) { at.cover.dp.toPx() }
+                ArtSwap(Shows(shown, film, id, moves), shown, { was -> if (id == null || was.id == id || was.art == null || shown == null || was.moves || moves) SongChange.plain() else p.change.to(id) },
+                    { middle }, { across }, Modifier.fillMaxSize()) { x -> if (x.art != null) Ground(x.art, x.film, at, come, side != null) }
                 MovingCover(p.app.clips, clip?.takeIf { !it.tall }, s.playback.playing, Modifier.place(at.square))
                 Clips(tall, Modifier.fillMaxSize()) { c -> TallClip(p, c, at, s.playback.playing) { come.there(c) } }
             }
@@ -229,8 +239,19 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
 
 private fun Modifier.place(at: Spot) = offset(at.left.dp, at.top.dp).size(at.w.dp, at.h.dp)
 
-/** A song's ground, by its cover: its own video belongs to it. */
-private class Shows(val art: Art?, val film: Film?)
+/** The song [id]'s ground, by its cover: its own video belongs to it. [moves]: it has one, or a clip. */
+private class Shows(val art: Art?, val film: Film?, val id: TrackId?, val moves: Boolean)
+
+/** [art], and for a moment the one before while a song's own is still on its way ([wait]): the one gives way to the other, not to nothing. */
+@Composable
+private fun rememberHeld(art: Art?, wait: Boolean): Art? {
+    var last by remember { mutableStateOf(art) }
+    if (art != null || !wait) last = art
+    LaunchedEffect(art == null) { if (art == null) { delay(HOLD_MS); last = null } }
+    return art ?: last
+}
+
+private const val HOLD_MS = 1_500L
 
 /**
  * The album's ground, and over it the cover with its mirror, as much of the two as the tall clip that has [come] leaves; or the song's
@@ -314,7 +335,7 @@ private fun PlayCard(p: Player, s: PlayerState, time: PlayTime, w: Float, modifi
             Heart(p, s, white, white)
             IconButton(BIcon.MORE, stringResource(R.string.pc_more), Modifier.menuAnchor("more"), ink = white, onClick = p.menus::more)
         }
-        SeekRow(p, s, time, white, rail, soft, Modifier.padding(top = 8.dp, end = 4.dp))
+        SeekRow(p, s, time, white, rail, soft, 15f, Modifier.padding(top = 8.dp, end = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 2.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             Controls(p, s, white, soft, white, white, Color.Black, 42, 25, box = 36)
         }

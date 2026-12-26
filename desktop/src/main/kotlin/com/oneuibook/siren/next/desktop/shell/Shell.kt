@@ -67,6 +67,8 @@ import com.oneuibook.siren.next.browse.Win
 import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.SongNote
+import com.oneuibook.siren.next.desktop.design.LocalBeat
+import com.oneuibook.siren.next.desktop.design.rememberBeat
 import com.oneuibook.siren.next.desktop.design.GroundBack
 import com.oneuibook.siren.next.desktop.design.GroundFollows
 import com.oneuibook.siren.next.desktop.design.LocalGround
@@ -137,7 +139,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     }
     Follow(app, shell)
 
-    CompositionLocalProvider(LocalLook provides look, LocalBrowseActions provides actions) {
+    CompositionLocalProvider(LocalBeat provides rememberBeat(app, s.playback.playing), LocalLook provides look, LocalBrowseActions provides actions) {
         BoxWithConstraints(Modifier.fillMaxSize().background(look.bg).menuTouches(menus).dropped(app)) {
             val w = maxWidth.value
             val h = maxHeight.value

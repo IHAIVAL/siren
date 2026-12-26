@@ -16,6 +16,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,11 +32,15 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
+import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.design.Picker
 import com.oneuibook.siren.next.desktop.design.STRONG
+import com.oneuibook.siren.next.desktop.design.SettingHead
 import com.oneuibook.siren.next.desktop.design.SettingRow
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Slider
+import com.oneuibook.siren.next.desktop.design.Toggle
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
@@ -40,6 +48,9 @@ import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.soft
 import com.oneuibook.siren.next.settings.AppPrefs
 import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.ui.ArtChange
+import com.oneuibook.siren.next.ui.ArtChangeDemoStage
+import com.oneuibook.siren.next.ui.artChangeName
 import kotlin.math.roundToInt
 
 private fun look(app: PcApp, key: String, name: Int, note: Int?, on: () -> Boolean) = Setting.Turn(name, note, on) { Looks.set(app.prefs, key, it) }
@@ -49,12 +60,39 @@ internal fun groundRow(app: PcApp) = Setting.Turn(R.string.pc_ground, R.string.p
 
 /** 설정 > 화면 > 플레이어, the phone's 플레이어 화면. */
 internal fun playerRows(app: PcApp): List<Settings> = listOf(Settings(R.string.pc_look_player,
-    look(app, Looks.SHOW_TOTAL, R.string.show_total, R.string.pc_show_total_note) { Looks.showTotal }))
+    look(app, Looks.WAVE, R.string.seek_wave, R.string.pc_seek_wave_note) { Looks.wave },
+    look(app, Looks.RAINBOW, R.string.badge_rainbow, R.string.pc_badge_rainbow_note) { Looks.rainbow },
+    look(app, Looks.SHOW_TOTAL, R.string.show_total, R.string.pc_show_total_note) { Looks.showTotal },
+    Setting.Own(R.string.art_change, R.string.pc_art_change_note, R.string.art_change_auto, R.string.art_change_button, R.string.art_change_pool, *ArtChange.Style.entries.map(::artChangeName).toIntArray()) { ArtChanges(app) }))
 
 /** 설정 > 홈·탐색: how its pages look, as on the phone. */
 internal fun homeLookRows(app: PcApp) = Settings(null,
     look(app, Looks.TITLES_BELOW, R.string.shelf_titles_below, R.string.shelf_titles_below_note) { Looks.titlesBelow },
     look(app, Looks.APPLE_ARTIST, R.string.artist_apple_look, R.string.artist_apple_look_note) { Looks.appleArtist })
+
+/** How the covers change with the song: by itself, by the player's buttons, and what random takes; each shown on two sample covers as it is picked. */
+@Composable
+private fun ArtChanges(app: PcApp) {
+    var style by remember { mutableStateOf(Looks.artChangeAuto) }
+    var play by remember { mutableIntStateOf(0) }
+    fun show(s: ArtChange.Style) { style = s; play++ }
+    val again = stringResource(R.string.pc_art_change_again)
+    SettingRow(stringResource(R.string.art_change), stringResource(R.string.pc_art_change_note), line = false) {
+        Box(Modifier.hit({ play++ }, again, Mark.BUTTON).named(again)) { ArtChangeDemoStage(style, Looks.artChangePool, play, side = 104.dp) }
+    }
+    for (button in listOf(false, true)) SettingRow(stringResource(if (button) R.string.art_change_button else R.string.art_change_auto)) {
+        val of = if (button) ArtChange.BUTTON else ArtChange.AUTO
+        val now = if (button) Looks.artChangeButton else Looks.artChangeAuto
+        Picker(if (button) Looks.ART_CHANGE_BUTTON else Looks.ART_CHANGE_AUTO, of.map { it.key to stringResource(artChangeName(it)) }, now.key) { k -> of.first { it.key == k }.let { Looks.setArtChange(app.prefs, button, it); show(it) } }
+    }
+    if (ArtChange.Style.RANDOM != Looks.artChangeAuto && ArtChange.Style.RANDOM != Looks.artChangeButton) return
+    SettingHead(stringResource(R.string.art_change_pool))
+    for (s in ArtChange.POOL) {
+        val name = stringResource(artChangeName(s))
+        // (the last one stays in)
+        SettingRow(name) { Toggle(s in Looks.artChangePool, name) { on -> Looks.setArtChangePool(app.prefs, s, on); show(s) } }
+    }
+}
 
 /** The app's colour: Siren's own, Windows' where it is known, one of the user's, or the playing cover's. */
 @OptIn(ExperimentalLayoutApi::class)

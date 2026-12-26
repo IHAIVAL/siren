@@ -8,4 +8,8 @@
     <string name="pc_motion_first_note">Where a song has both, the album\'s moving cover is shown and not the Canvas video.</string>
     <string name="accent_dynamic">Windows colour</string>
     <string name="pc_colour_code">Colour code %s</string>
+    <string name="pc_seek_wave_note">While a song plays, a soft wave rises on the part already played. It rests while the window is out of sight or Windows is saving the battery.</string>
+    <string name="pc_badge_rainbow_note">The sound\'s figures in soft moving colours.</string>
+    <string name="pc_art_change_note">How the cover changes in the whole-window player and the panel on the right. Songs with a Canvas, a moving cover or a video just cross-fade.</string>
+    <string name="pc_art_change_again">Show it again</string>
 </resources>
