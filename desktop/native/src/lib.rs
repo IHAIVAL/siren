@@ -22,6 +22,7 @@ mod music;
 mod names;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod nv12;
+mod opens;
 mod output;
 mod place;
 mod pointer;

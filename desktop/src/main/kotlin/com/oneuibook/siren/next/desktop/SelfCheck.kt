@@ -90,7 +90,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
- * one as far as the machine has an output, uses the mouse and keys on the list of them ([hands]), goes
+ * one as far as the machine has an output, takes a file as Explorer hands it over ([opened]), uses the mouse and keys on the list of them ([hands]), goes
  * into the tray and comes back, shows a clip ([clips]) and a song's own video ([FilmCheck]), reads lyrics off a video ([reading]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
@@ -141,6 +141,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         webSignIn()
         youtube(window)
         minimized(window)
+        opened(window)   // (the steps before go on with the song of the folder)
         app.label.go()   // (there is no Spotify app here: only that Windows answers)
         waitFor(20) { !app.label.said.isNullOrEmpty() }
         if (app.label.said != "no Spotify window") wrong += "the look for Spotify's window: ${app.label.said}"
@@ -428,6 +429,18 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (alike(before, picture(window, "card_after") ?: return) > STILL) wrong += "a lost graphics card: the window stood still"
         onWindow { app.browse.back() }
         delay(700)
+    }
+
+    /** A file in none of the folders, with letters this PC's code page lacks, as a second Siren hands it over. */
+    private suspend fun opened(window: ComposeWindow) {
+        val f = File(out, "opened/夜 🎵.wav").apply { parentFile.mkdirs() }
+        writeTestWav(f.path)
+        PcOpens(app.dir).ask(listOf(f.path))
+        waitFor(20) { app.store.value.track?.title == "夜 🎵" }
+        if (app.store.value.track?.title != "夜 🎵") wrong += "the opened file does not play: ${app.said}"
+        if (app.folders.scan.value.folders.any { "opened" in it }) wrong += "the opened file's folder was added"
+        delay(500)
+        picture(window, "opened")
     }
 
     /**
