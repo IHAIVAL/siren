@@ -1,10 +1,11 @@
 # The Linux runtime for Spotify's Soloist (soloist-runtime/README.md), whenever something of it changes: its own tests on a real
 # 64-bit ARM machine under Android 17's system call filter, and our small check program inside Siren's shrunk APK on an Android 17
-# emulator. Soloist itself is never fetched here: every test uses our own stand-in. Nothing is published.
+# emulator, then the way from the fetched file to the sound with our own stand-in for Soloist (ci/CiSoloist.kt). Soloist itself is never fetched here: every test uses our own stand-in. Nothing is published.
 name: soloist-runtime
 on:
   push:
-    paths: ['soloist-runtime/**', '!soloist-runtime/**.md', '.github/soloist-runtime/**', '.github/workflows/soloist-runtime.yml', 'next/src/main/kotlin/com/oneuibook/siren/next/spotify/soloist/LinuxRuntime.kt', 'next/src/main/kotlin/com/oneuibook/siren/next/spotify/soloist/RuntimeCheck.kt']
+    paths: ['soloist-runtime/**', '!soloist-runtime/**.md', '.github/soloist-runtime/**', '.github/workflows/soloist-runtime.yml', 'next/src/main/kotlin/com/oneuibook/siren/next/spotify/soloist/LinuxRuntime.kt', 'next/src/main/kotlin/com/oneuibook/siren/next/spotify/soloist/RuntimeCheck.kt',
+            'next/src/main/kotlin/com/oneuibook/siren/next/spotify/soloist/PhoneSoloist.kt', 'next/src/main/kotlin/com/oneuibook/siren/next/ci/CiSoloist.kt']
   workflow_dispatch:
 permissions:
   contents: read

@@ -57,6 +57,7 @@ object Ci {
                     said.forEach { Log.i(TAG, "linux $it") }
                     Log.i(TAG, "linux checked ${linux.unusable ?: "usable"}")
                 }
+                "soloist" -> if (BuildConfig.TEST_APP) kotlin.concurrent.thread { CiSoloist.run(app) { Log.i(TAG, "soloist $it") } }
                 "close" -> reset(false)
                 "open" -> reset(true)
             }

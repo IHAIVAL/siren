@@ -573,6 +573,8 @@ abstract class BuildSoloistRuntime : DefaultTask() {
     @get:Input abstract val mode: Property<String>
     /** What this computer lacks for it. */
     @get:Input abstract val lacks: ListProperty<String>
+    /** Our own stand-in for Soloist too (native/test/fake_soloist.c): the emulator checks' build alone (ci/CiSoloist.kt). */
+    @get:Input abstract val fake: Property<Boolean>
     @get:OutputDirectory abstract val out: DirectoryProperty
     @get:OutputDirectory abstract val texts: DirectoryProperty
 
@@ -593,6 +595,7 @@ abstract class BuildSoloistRuntime : DefaultTask() {
             }.exitValue
             if (done == OFFLINE) return without("Debian's servers cannot be reached")
             if (done != 0) throw GradleException("soloist-runtime/make.sh ended with $done")
+            if (fake.get()) execs.exec { commandLine(dir.get().file("native/build.sh").asFile.path, ARCH.getValue(abi), out.get().dir(abi).asFile.path, "fake") }
         }
     }
 
@@ -657,7 +660,9 @@ androidComponents {
         if (v.buildType !in withSoloistRuntime) return@onVariants
         val runtime = tasks.register<BuildSoloistRuntime>("build${name}SoloistRuntime") {
             dir.set(rootProject.layout.projectDirectory.dir("soloist-runtime"))
+            fake.set(providers.gradleProperty("sirenCiHooks").map { it == "true" }.orElse(false))
             sources.from(fileTree(dir) { exclude("**/test/**", "**/*.md") }, rootProject.file("licenses/texts/LGPL-2.1.txt"))
+            if (fake.get()) sources.from(dir.file("native/test/fake_soloist.c"))
             abis.set((android.defaultConfig.ndk.abiFilters + android.buildTypes.getByName(v.buildType!!).ndk.abiFilters).sorted())
             mode.set(providers.gradleProperty("sirenSoloistRuntime").orElse("auto"))
             lacks.set(abis.map { BuildSoloistRuntime.lacking(it) })
