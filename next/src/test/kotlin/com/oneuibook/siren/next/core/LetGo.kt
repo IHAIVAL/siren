@@ -37,7 +37,7 @@ class LetGo : TestEnvironmentLifecyclePlugin {
             Float::class.javaPrimitiveType -> 0f
             String::class.java -> ""
             List::class.java -> emptyList<Any>()
-            About::class.java -> About("", "", "", "")
+            About::class.java -> About("", "", "", "", "")
             else -> null
         }
     }

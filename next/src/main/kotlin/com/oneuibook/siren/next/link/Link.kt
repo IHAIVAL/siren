@@ -165,6 +165,9 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         wake()
     }
 
+    /** What this device tells of itself may be another now (its Spotify player's id): the others hear it if so. */
+    fun tellOfMe() = core.stateChanged()
+
     /** The app came on screen, something started playing, a setting changed: start if wanted; stop later if not. */
     fun wake() = core.start()
     /** A song on its way to or from another device, or a pairing going on. */
@@ -248,7 +251,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         override fun allowed() = host.awake && on && paired() && permitted()
         override fun onScreen() = host.onScreen
         override fun listens() = host.listens
-        override fun about() = About(name().wire(), host.form.name, BuildConfig.VERSION_NAME, host.spotifyDevice.wire())
+        override fun about() = About(name().wire(), host.form.name, BuildConfig.VERSION_NAME, host.spotifyDevice.wire(), host.spotifyName.wire())
         override fun secret() = this@Link.secret()
         override fun keepSecret(secret: ByteArray) {
             SecureVault.put(prefs, PREF_SECRET, Base64.encodeToString(secret, Base64.NO_WRAP))

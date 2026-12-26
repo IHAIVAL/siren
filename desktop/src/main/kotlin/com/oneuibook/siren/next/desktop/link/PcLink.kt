@@ -25,7 +25,9 @@ fun interface LinkNet { fun names(main: Handler, core: () -> SirenLink): LinkNam
  */
 internal class PcLink(private val app: PcApp, private val net: LinkNet) : LinkHost {
     override val spotify get() = app.connect
-    override val spotifyDevice get() = app.spotify.deviceId.orEmpty()
+    // (the player in use: with Soloist the web player has none)
+    override val spotifyDevice get() = app.device.deviceId.orEmpty()
+    override val spotifyName get() = Pc.connectName
     override val awake get() = true
     // (in the tray too: what plays there is to be found)
     override val onScreen get() = true

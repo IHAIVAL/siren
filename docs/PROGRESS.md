@@ -2,6 +2,27 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 기기 목록 정리: 한 기기에 한 줄 (2026-12-26, 브랜치 `claude/project-thread-8k2tqs`, PC 줄 `h2ucww` `ef76b0d2` 위)
+
+사용자 12-26 20:17 KST 스크린샷(탭 S10+, 3.20.0 b211의 기기 메뉴)과 "ㅇㅇ 그쪽 정리", "아 갤북은 따로네". 계획 `docs/DEVICE_LIST_PLAN.md`의 S1~S4를 모두 만듦. 새 라이브러리 없음, 앱과 코어의 버전은 올리지 않음(빌드를 만드는 쪽이 올림). 실제 기기에서 본 적 없음.
+
+- **한 줄(S1)**: `Outputs.ownerOf`가 "이 Connect 기기는 어느 Siren의 플레이어인가"를 정함. 알린 id, 알린 이름(그 이름을 알린 Siren이 하나뿐일 때), 이름을 알리지 않는 PC(0.14.0까지)는 Windows 이름으로 계산한 이름. 주인이 있으면 Connect 줄은 없고, 거기서 소리가 나면 주인의 줄에 체크. 그 줄을 다시 누르면 아무 일도 없음(`Row.Siren.player`).
+- **링크**: `Peer`와 `About`에 `spotifyName`(전선의 키도 같음, 비면 넣지 않음). PC는 지금 쓰는 플레이어의 id를 알리고(전에는 무손실 중에 빈 값), 플레이어가 바뀌면 바로 다시 알림(`Link.tellOfMe`). PC의 이름 규칙은 `DeviceNames.pcConnectName` 한 곳.
+- **아이콘(S2)**: `Siren PC (…)`은 PC. 휴대폰·폴드·태블릿은 Siren이 실제로 올리는 이름일 때만. PC 앱의 따로 있던 아이콘 표는 없앰.
+- **제목과 안내(S3)**: `MenuEntry.kind`(ROW, HEAD, NOTE). 폰의 "내 Siren 기기" 제목 줄은 없고, 안내는 작은 글이며 눌러도 메뉴가 닫히지 않음. `Row.SirenHeader`와 `Row.ConnectHeader`는 지움(줄의 순서를 보는 테스트 셋은 그 두 줄만 빼고 그대로).
+- **이름표(S4)**: `Outputs.label(…, sirens)`. 폰, 워치, PC가 같은 함수.
+- 계획과 다른 것: 링크로 조종 중인 줄에는 `player`를 켜지 않음(그 경우의 "아무 일 없음"은 전부터 있던 규칙이 함).
+- **합치는 쪽에**: Now Bar와 미디어 카드의 기기 이름(`79jnfw`의 `output/RemoteRoute.kt`)도 `Outputs.ownerOf`(또는 `Outputs.label(…, sirens)`)를 쓰게 맞출 것.
+- **테스트**: `OutputsTest`(여섯), `DeviceFormTest`, `DeviceNamesTest`, `DeviceMenuShellTest`(앱 전체에서 메뉴를 열고 누름, 따로 된 JVM), PC `OnePcTest`·`SoloistAppTest`, 코어 `a_siren_tells_its_name_on_connect`, `golden/link/wire-peer.json`에 사례 둘.
+
+[실기기] 새 폰 빌드와 새 PC 빌드가 둘 다 있어야 완전함(폰만 새것이어도 첫째는 됨)
+- [ ] PC에서 Siren으로 Spotify 곡을 틀고 태블릿의 기기 메뉴: PC가 한 줄, PC 아이콘, 체크. `Siren PC (…)` 줄이 따로 없는지
+- [ ] PC에서 무손실을 켠 채로도 한 줄인지
+- [ ] 재생 화면 아래의 기기 이름이 목록의 그 줄과 같은 이름·아이콘인지
+- [ ] 노트북의 Spotify 앱은 자기 줄(PC 아이콘)로 남고, 고르면 그리로 옮겨 가는지
+- [ ] "내 Siren 기기" 줄이 없는지. 안내를 눌러도 메뉴가 닫히지 않는지
+- [ ] PC가 두 대 켜져 있을 때 PC 앱의 기기 메뉴에서 다른 PC가 한 줄인지
+
 ## PC: 마우스와 키보드(W1), 보관함 열(W2), 왼쪽 메뉴 자동 숨김(W3) (2026-12-26, 브랜치 `claude/project-thread-9eadx4`, `h2ucww` `20e77da3`까지 합침)
 
 사용자 카드 12-26 20:52 KST "넷 다 만들기"의 앞 셋(넷째 미니 창은 따로). PC 0.14.0 다음 빌드용이고 버전은 올리지 않음. 새 라이브러리 없음, `core/`는 그대로. Stopify에서 가져온 코드는 없음. 실제 Windows에서 본 적 없음.
