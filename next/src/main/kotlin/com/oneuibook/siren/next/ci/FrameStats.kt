@@ -115,6 +115,9 @@ object FrameStats {
         com.mocharealm.accompanist.lyrics.ui.LyricsHooks.begin = { n -> begin(n) }
         com.mocharealm.accompanist.lyrics.ui.LyricsHooks.end = { n, t -> end(n, t) }
         refreshHz = try { a.display?.refreshRate ?: 0f } catch (_: Throwable) { 0f }
+        PhoneHeat.start(a)
+        MainStacks.start(refreshHz)
+        happened("the window came"); MainStacks.watch()
         a.window.addOnFrameMetricsAvailableListener(listener, h)
     }
 
@@ -169,7 +172,7 @@ object FrameStats {
 
     /** A point in time worth seeing in the report (e.g. the player starting to move), shown as a section of 0ms. */
     @JvmStatic fun mark(name: String) {
-        if (enabled) record(name, System.nanoTime(), 0L)
+        if (enabled) { record(name, System.nanoTime(), 0L); happened(name) }
     }
 
     private fun longMessage(s: String, end: Long, d: Long) {
@@ -295,7 +298,9 @@ object FrameStats {
         if (!enabled) return
         pageBase = name
         val p = com.mocharealm.accompanist.lyrics.ui.LyricsHooks.probe
-        pageNow = name?.let { without(if (p == 0) it else "$it (${probeName(p)} off)") }
+        val now = name?.let { without(if (p == 0) it else "$it (${probeName(p)} off)") }
+        if (now != null && now != pageNow) happened("\"$now\" came")
+        pageNow = now
     }
 
     /** [name] as it is now, with what is left out for a measurement (look/Without): "lyrics open, without mirror". */
@@ -424,13 +429,21 @@ object FrameStats {
         var limits = 0
         /** The times a browse page was composed from the tap to the way's end, and the pages new among them. */
         var pages = 0; var made = 0
+        /** The screen's own values worked out in them ([com.oneuibook.siren.next.ui.Lives]), and the times the whole player was composed. */
+        var values = 0L; var player = 0
+        /** What each had before it ([moveNoted]), the last [NOTES]. */
+        val notes = ArrayDeque<String>()
+        /** What each left to be done after it ([moveLeft]). */
+        val left = ArrayDeque<String>()
     }
 
     /** One movement, from [from] to [to] (System.nanoTime), a frame due [every] ns; [last]: its newest frame's. */
     private class Move(val name: String, val from: Long, val every: Long, val sum: MoveSum) {
         var to = Long.MAX_VALUE
         var last = from
-        var pictures = 0L; var blurs = 0; var pages = 0; var made = 0
+        var pictures = 0L; var blurs = 0; var pages = 0; var made = 0; var values = 0L; var player = 0
+        /** When the next thing was asked for once this was over: what comes from then on is not after this any more. */
+        var cut = Long.MAX_VALUE
         /** Its clock runs from the frame of [start], and [way] is how far on it is so many ns later; null: a finger's has none. */
         var start = 0L; var way: ((Long) -> Float)? = null
         /** It was started from rest and has not been seen on its way yet. */
@@ -453,6 +466,13 @@ object FrameStats {
     private const val AFTER_MOVE_NS = 500_000_000L
     /** A frame longer than this is one of the long ones, each counted by its kind. */
     private const val LONG_NS = 50_000_000L
+    private const val NOTES = 12
+    /** What a frame can come after besides a movement, the newest last: what, and when. */
+    private val things = ArrayDeque<Pair<String, Long>>()
+    private const val THINGS = 16
+    /** The longest frames over [LONG_NS] in no movement, with what each came after. */
+    private val loose = ArrayList<Worst>()
+    private const val LOOSE = 10
     /** A finger's movement goes on this long past its last step. */
     private const val FINGER_NS = 100_000_000L
 
@@ -461,12 +481,44 @@ object FrameStats {
         if (!enabled) return 0L
         val said = without(name)
         LyricsProbe.moved(said)
+        MainStacks.watch()
         return began(said, System.nanoTime())
     }
+
+    /**
+     * The user has just asked for something that will move: the tap, the finger's first step (main thread). What the last
+     * movement left behind ends here; from here on it is this one being made ready (docs/STUTTER_ROUND4_PLAN.md V0-2).
+     */
+    @JvmStatic fun moveAsked() { if (enabled) { asked(System.nanoTime()); MainStacks.watch() } }
+
+    internal fun asked(at: Long) = synchronized(lock) { for (m in moves) if (m.to <= at && m.cut == Long.MAX_VALUE) m.cut = at }
+
+    /** What the movement [id] had before it, in a few words ("stood 812 ms, by tap, pages kept"). */
+    @JvmStatic fun moveNoted(id: Long, note: String) {
+        if (id != 0L) synchronized(lock) { moves.lastOrNull { it.from == id }?.sum?.notes?.let { it.addLast(note); while (it.size > NOTES) it.removeFirst() } }
+    }
+
+    /** What the last movement called [name] left to be done after it, in a few words ("12 page effects started, the last 640 ms after it"). */
+    @JvmStatic fun moveLeft(name: String, note: String) {
+        if (enabled) synchronized(lock) { moves.lastOrNull { it.name.startsWith(name) }?.sum?.left?.let { it.addLast(note); while (it.size > NOTES) it.removeFirst() } }
+    }
+
+    internal fun happened(what: String, at: Long = System.nanoTime()) = synchronized(lock) { things.addLast(what to at); while (things.size > THINGS) things.removeFirst(); Unit }
+
+    /** Where [from] to [to] lies: the kind of movement it is told under, and "at 96 to 100 % of its way: player close" or "212 ms after player close". */
+    internal fun placeOf(from: Long, to: Long): Pair<String, String> = synchronized(lock) {
+        moves.lastOrNull { it.from <= to && it.to >= from }?.let { return it.name to "in ${it.name}, ${it.where(maxOf(from, it.from), to)}" }
+        afterWhat(from)?.let { (what, at) -> "after $what" to "${(from - at) / 1_000_000L} ms after $what" } ?: ("" to "after nothing known")
+    }
+
+    /** What was over, or happened, last before [at], and when. Under [lock]. */
+    private fun afterWhat(at: Long): Pair<String, Long>? =
+        (moves.filter { it.to <= at }.map { it.name to it.to } + things.filter { it.second <= at }).maxByOrNull { it.second }
 
     internal fun began(name: String, at: Long): Long {
         val hz = try { window?.decorView?.display?.refreshRate ?: refreshHz } catch (_: Throwable) { refreshHz }
         synchronized(lock) {
+            asked(at)
             val sum = moveSums.getOrPut(name) { MoveSum() }
             sum.times++
             moves.addLast(Move(name, at, (1e9 / (if (hz > 1f) hz else 60f)).toLong(), sum).also { counted(it) })
@@ -476,7 +528,7 @@ object FrameStats {
     }
 
     /** The movement that began at [id] is over. */
-    @JvmStatic fun moveEnded(id: Long) { if (id != 0L) ended(id, System.nanoTime()) }
+    @JvmStatic fun moveEnded(id: Long) { if (id != 0L) { ended(id, System.nanoTime()); MainStacks.watch() } }
 
     internal fun ended(id: Long, at: Long) {
         synchronized(lock) {
@@ -491,6 +543,7 @@ object FrameStats {
         if (!enabled) return
         val now = System.nanoTime()
         val name = without(what)
+        MainStacks.watch()
         synchronized(lock) {
             val m = moves.lastOrNull { it.name == name && now <= it.to }
             if (m != null) { m.to = now + FINGER_NS; counted(m); return }
@@ -506,11 +559,14 @@ object FrameStats {
         val blurs = com.oneuibook.siren.next.look.Stage.pouredHere.get()
         val pages = com.oneuibook.siren.next.browse.Composed.pages
         val made = com.oneuibook.siren.next.browse.Composed.made
+        val values = com.oneuibook.siren.next.ui.Lives.worked
+        val player = com.oneuibook.siren.next.browse.Composed.player
         if (m.last != m.from || m.to != Long.MAX_VALUE) {
             m.sum.pictures += (pictures - m.pictures).coerceAtLeast(0L); m.sum.blurs += (blurs - m.blurs).coerceAtLeast(0)
             m.sum.pages += (pages - m.pages).coerceAtLeast(0); m.sum.made += (made - m.made).coerceAtLeast(0)
+            m.sum.values += (values - m.values).coerceAtLeast(0L); m.sum.player += (player - m.player).coerceAtLeast(0)
         }
-        m.pictures = pictures; m.blurs = blurs; m.pages = pages; m.made = made
+        m.pictures = pictures; m.blurs = blurs; m.pages = pages; m.made = made; m.values = values; m.player = player
     }
 
     /**
@@ -559,8 +615,13 @@ object FrameStats {
         }
         had[1] = had[0]; had[0] = main + p[5] + p[6] + p[7] to told
         if (within) return@synchronized
+        if (p[9] > LONG_NS) {
+            loose += Worst(p[9], told() + (afterWhat(vsync)?.let { (what, at) -> ", ${(vsync - at) / 1_000_000L} ms after $what" } ?: ""))
+            loose.sortByDescending { it.total }
+            while (loose.size > LOOSE) loose.removeAt(loose.size - 1)
+        }
         val m = moves.filter { it.to < vsync }.maxByOrNull { it.to } ?: return@synchronized
-        if (vsync - m.to > AFTER_MOVE_NS) return@synchronized
+        if (vsync - m.to > AFTER_MOVE_NS || vsync >= m.cut) return@synchronized
         val s = m.sum
         s.after++
         if (late) s.afterLate++
@@ -580,7 +641,7 @@ object FrameStats {
      * a second one: "3 in a row at 0 to 12 % of its way, ended by 48.0ms/27.0 delay=20.1, after 61.3ms/27.0 issue=44.0".
      */
     @JvmStatic fun movesLine(): String = synchronized(lock) {
-        if (moveSums.isEmpty()) return "movements: none\n"
+        if (moveSums.isEmpty()) return StringBuilder("movements: none\n").also(::looseLines).toString()
         val sb = StringBuilder("movements (missed: refreshes without a frame; late: past the deadline):\n")
         for ((name, s) in moveSums) {
             fun avg(vararg k: Int) = ms(k.sumOf { s.parts[it] } / s.frames)
@@ -594,13 +655,24 @@ object FrameStats {
             }
             if (s.waits.isNotEmpty()) sb.append(" | tap to start ").append(midAndMost(s.waits, "ms")).append(", at the limit ").append(s.limits).append(", first shown at ").append(midAndMost(s.firsts, "%"))
                 .append(", pages made ").append(s.made).append(", again ").append((s.pages - s.made).coerceAtLeast(0))
+            if (s.values > 0 && s.frames > 0) sb.append(" | values worked out ").append(s.values / s.frames).append(" a frame, player composed ").append(s.player)
             sb.append(" | line pictures ").append(s.pictures).append(", blurs ").append(s.blurs).append(" | web at work in ").append(s.web)
                 .append(" | 0.5 s after: ").append(s.after).append(" frames")
             if (s.after > 0) sb.append(", late ").append(s.afterLate).append(", over 2 refreshes ").append(s.afterSlow).append(", longest ").append(s.afterIs)
             sb.append('\n')
             if (s.most > 0) sb.append("    ").append(s.most).append(" in a row ").append(s.gap).append('\n')
+            if (s.notes.isNotEmpty()) sb.append("    before it: ").append(s.notes.joinToString(" | ")).append('\n')
+            if (s.left.isNotEmpty()) sb.append("    after it: ").append(s.left.joinToString(" | ")).append('\n')
         }
+        looseLines(sb)
         sb.toString()
+    }
+
+    /** "over 50 ms in no movement:", each with what it came after (docs/STUTTER_ROUND4_PLAN.md V0-7). */
+    private fun looseLines(sb: StringBuilder) {
+        if (loose.isEmpty()) return
+        sb.append("over ").append(LONG_NS / 1_000_000L).append(" ms in no movement:\n")
+        for (w in loose) sb.append("  ").append(w.text).append('\n')
     }
 
     /** "median 96, worst 173 ms". */
@@ -640,6 +712,7 @@ object FrameStats {
         val sb = StringBuilder(shortLine()).append('\n')
         if (frames == 0) return sb.toString()
         val secs = (nowMs() - since) / 1000
+        sb.append(PhoneHeat.warning()).append(PhoneHeat.line())
         sb.append("recorded over ").append(secs).append(" s, ").append(dropped).append(" not measured\n")
         if (janky > 0) {
             sb.append("slow frames, avg ms:")
@@ -651,7 +724,7 @@ object FrameStats {
             .append(com.oneuibook.siren.next.look.Moving.line()).append('\n')
         sb.append(pageLines())
         sb.append(lyricsLine()).append('\n').append(rasterLine()).append('\n')
-        sb.append(LyricsProbe.line()).append('\n')
+        sb.append(LyricsProbe.line()).append('\n').append(MainStacks.lines())
         if (sec.isNotEmpty()) {
             sb.append("sections (avg ms, max ms, ms in slow frames):\n")
             for ((name, a) in sec) sb.append("  ").append(name).append(": ").append(ms(a[0] / a[1])).append(", ").append(ms(a[2]))
@@ -674,8 +747,8 @@ object FrameStats {
     @JvmStatic fun report(reset: Boolean): String = synchronized(lock) {
         val sb = StringBuilder()
         val secs = (nowMs() - since) / 1000
-        sb.append("Siren Next frame report ").append(BuildConfig.VERSION_NAME).append(' ').append(android.os.Build.MODEL)
-            .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n")
+        sb.append(PhoneHeat.warning()).append("Siren Next frame report ").append(BuildConfig.VERSION_NAME).append(' ').append(android.os.Build.MODEL)
+            .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n").append(PhoneHeat.line())
         if (frames > 0) sb.append("frames=").append(frames).append(" janky=").append(janky)
             .append(String.format(Locale.US, " (%.1f%%)", 100f * janky / frames)).append(" listenerDropped=").append(dropped)
             .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms")
@@ -685,6 +758,7 @@ object FrameStats {
         sb.append(pageLines())
         sb.append(rasterLine()).append('\n').append(lyricsLine(reset)).append('\n')
         sb.append(LyricsProbe.line()).append('\n')
+        sb.append(MainStacks.lines(reset))
         sb.append("total ms histogram:")
         var lo = 0L
         for (b in buckets.indices) {
@@ -716,6 +790,7 @@ object FrameStats {
             frames = 0; janky = 0; jankyPregen = 0; dropped = 0; deadlineSum = 0
             hist.fill(0); fine.fill(0); phase.fill(0)
             sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear(); pages.clear(); moveSums.clear(); moves.clear(); had.fill(null)
+            things.clear(); loose.clear(); PhoneHeat.reset()
         }
         sb.toString()
     }
