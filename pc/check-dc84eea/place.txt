@@ -1,0 +1,10 @@
+Siren 0.11.1, from an unpacked folder
+      6.8 s
+ok    it lies at its place: 0.11.1
+ok    it has shown its window
+ok    it runs from there
+ok    the Start menu has it
+ok    and leads there: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\runtime\bin\javaw.exe -Xshare:auto @app\siren.args --within "C:\Users\runneradmin\AppData\Local\Siren check"
+ok    Windows' list of apps has it: 0.11.1
+ok    it starts from the Start menu
+FAIL  this check stopped: At least one element in the source array could not be cast down to the destination array type.
