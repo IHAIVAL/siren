@@ -2,7 +2,7 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
-## PC 0.16.0: 미니 창 (만드는 중, 2026-12-27, 브랜치 `claude/project-thread-h2ucww`)
+## PC 0.16.0: 미니 창 (2026-12-27 07:50 KST 전함, 앱 코드 `7f64e954`, 브랜치 `claude/project-thread-h2ucww`)
 
 0.15.0(`a9c2f41e`) 위에 `c0pr7n` `02057d0f`(W4)만. 확인할 것은 바로 아래 절에 있음. 새 라이브러리 없음.
 
