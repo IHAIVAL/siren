@@ -2,6 +2,16 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 폰에서 Soloist: 따로 된 시험 앱 (2026-12-26, 브랜치 `claude/project-thread-t4bddi`)
+
+사용자 2026-12-26 14:24 KST "모바일 무손실 어디까지 했지", "리눅스 솔로이스트는", 시험 앱부터 만들자는 제안에 14:26 KST "ㅇㅇㅇ". Siren의 코드는 바뀐 것이 없고, 이 브랜치는 어디에도 합치지 않음. 계획과 규칙은 `docs/SOLOIST_PHONE_PLAN.md`(계획 스레드 `claude/project-thread-ctl9ej`에서 이어받음), 코드는 `probes/soloist-phone/`.
+
+- 앱 "Soloist 시험"(`io.github.ihaival.siren.soloistprobe`): 샌드박스 확인 → 받기 → 키 → 기기로 켜기 → 재생 → 재기, 보고서 복사. arm64, Android 14 이상, 표준 라이브러리만.
+- 계획에서 틀린 곳: glibc의 `set_robust_list`도 고쳐야 함(고치지 않으면 첫 스레드에서 죽음). 문서 §4, §9, §10.3을 고침.
+- 클라우드에서 본 것과 못 보는 것: 문서 §10.5. 진짜 Soloist는 클라우드에서 한 번도 받거나 돌리지 않음.
+- [실기기] 폴드 울트라: 문서 §11. 통과 기준은 §10.6. 결과를 받기 전에는 완료가 아님.
+- 사용자가 아직 정하지 않은 것(문서 §12): Siren에 넣을지, 별도 도우미 앱으로 뗄지, glibc(LGPL) 등 라이브러리 승인.
+
 ## README를 3.15.0 기준으로 다시 씀 (2026-12-25, 브랜치 `claude/project-thread-97ov3e`)
 
 문서만. README가 2.8.7 때 글이라 통합 모드, 음악 서버, Siren 링크, 디자인 고르기, 커버 편집, 듀엣 가사가 없었음. 정식 3.15.0(`47db6c4b`)의 문자열과 코드에 있는 것만 적음.

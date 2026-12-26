@@ -6,7 +6,9 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 arch=$1; shift
 abi=$arch; [ "$arch" = arm64 ] && abi=arm64-v8a
 "$here/native/build.sh" "$arch" "$here/libs/jni/$abi"
-python3 "$here/glibc/prepare.py" "$arch" "$here/libs/jni/$abi" --licences "$here/libs/licences/licences" "$@"
+# (the licences and what was changed: of the APK people get)
+papers=(); [ "$arch" = arm64 ] && papers=(--licences "$here/libs/licences/licences")
+python3 "$here/glibc/prepare.py" "$arch" "$here/libs/jni/$abi" ${papers[@]+"${papers[@]}"} "$@"
 if [ "$arch" = x86_64 ]; then
     t=$(mktemp -d)
     "$here/native/build.sh" "$arch" "$t" tests > /dev/null

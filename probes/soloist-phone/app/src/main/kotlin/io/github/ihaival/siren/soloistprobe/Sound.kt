@@ -22,7 +22,8 @@ class Sound(private val pipe: File) : Closeable {
     @Volatile var gaps = 0; private set
     @Volatile var trackGaps = 0; private set
     @Volatile var trouble: String? = null; private set
-    @Volatile var milliseconds = 0L; private set
+    @Volatile private var microseconds = 0L
+    val milliseconds get() = (microseconds + 500) / 1000
     /** One count for each quality Soloist names; the first seconds after a change belong to neither. */
     val grids = linkedMapOf<String, Grid>()
     private var quality = ""
@@ -77,7 +78,7 @@ class Sound(private val pipe: File) : Closeable {
                         if (o.track.playState != AudioTrack.PLAYSTATE_PLAYING && !o.paused) o.track.play()
                         o.track.write(p.sound.array(), 0, p.a, AudioTrack.WRITE_BLOCKING)
                     }
-                    milliseconds += p.a * 1000L / (if (o.float) 4 else 2) / o.channels / o.rate
+                    microseconds += p.a / (if (o.float) 4 else 2) / o.channels * 1_000_000L / o.rate
                     trackGaps = maxOf(trackGaps, o.track.underrunCount)
                 }
                 Pipe.Kind.PAUSE -> o?.apply { paused = p.a != 0; if (paused) track.pause() else track.play() }

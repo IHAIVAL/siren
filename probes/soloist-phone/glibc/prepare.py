@@ -15,7 +15,7 @@ What is changed, and nothing else (written into NOTICE.txt, which goes into the 
      while that signal is blocked ends the process. (Robust mutexes shared between processes no longer notice a dead
      owner; nothing here uses them.)
 """
-import argparse, hashlib, io, json, os, re, struct, sys, tarfile, urllib.request
+import argparse, hashlib, io, json, os, shutil, struct, sys, tarfile, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # name in Debian -> name in the APK. The loader's own name differs between the two architectures
@@ -140,6 +140,7 @@ def main():
     print("\n".join(lines))
     if o.licences:
         os.makedirs(o.licences, exist_ok=True)
+        for n in os.listdir(os.path.join(HERE, "licences")): shutil.copy(os.path.join(HERE, "licences", n), o.licences)
         for n, b in papers.items(): open(os.path.join(o.licences, n + ".txt"), "wb").write(b)
         open(os.path.join(o.licences, "glibc-NOTICE.txt"), "w").write(__doc__.split("What is changed", 1)[1].join(["What is changed", "\n"]) + "\n".join(lines) + "\n")
 
