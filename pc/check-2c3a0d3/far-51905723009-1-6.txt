@@ -1,0 +1,3 @@
+06:46:31Z it has ended
+memory free 12826 MB, to promise 16384 MB, disk free 20970 MB, 141 programs
+MsMpEng 375, pwsh 255, powershell 222, explorer 171, javaw 167
