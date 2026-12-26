@@ -135,6 +135,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     SideEffect {
         app.shortcuts.lyrics = { shell.lyrics() }
         app.shortcuts.over = { menus.open }
+        app.shortcuts.playPreview = { m.preview?.play(actions) }
         app.shortcuts.tabbing = { mode.inputMode == InputMode.Keyboard }
     }
     Follow(app, shell)

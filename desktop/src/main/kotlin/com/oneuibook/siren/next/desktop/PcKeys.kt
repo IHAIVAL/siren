@@ -12,11 +12,13 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.preview.PreviewFeed
 import kotlin.math.roundToInt
 
 /**
  * What the window's keys do (docs/PC_REBUILD_PLAN.md §3.2): Space, Ctrl+← →: the player; Ctrl+↑ ↓: louder, quieter;
  * Ctrl+K, Ctrl+L, Ctrl+,: the search, the lyrics, the settings; F11: the whole screen; Esc, Alt+← →: back and forward.
+ * On 미리듣기 ↑ and ↓ are the song before and the next, Space stops and goes on with the preview, and Enter plays the song itself.
  * The song table on the page has the arrows, Home, End, Enter, Delete, Ctrl+A and Ctrl+F ([com.oneuibook.siren.next.browse.TrackTable]).
  * The keys a text is written with do nothing here while one is.
  */
@@ -31,6 +33,9 @@ class PcKeys(private val app: PcApp) {
     /** Set by [com.oneuibook.siren.next.desktop.shell.PcShell]: the user goes from button to button with Tab. */
     var tabbing: () -> Boolean = { false }
 
+    /** Set by [com.oneuibook.siren.next.desktop.shell.PcShell]: 재생 of the song 미리듣기 shows. */
+    var playPreview: () -> Unit = {}
+
     /** Set while what plays is over the whole window: some key was pressed. */
     var heard: () -> Unit = {}
 
@@ -42,8 +47,19 @@ class PcKeys(private val app: PcApp) {
         if (e.type == KeyEventType.KeyDown) heard()
         if (e.type == KeyEventType.KeyUp && held == e.key) held = null
         // (a button that was clicked keeps the keyboard, and Space would press it again)
-        return e.key == Key.Spacebar && plain(e) && !e.isShiftPressed && !tabbing() && !app.desk.typing && down(e) { app.toggle() }
+        if (!plain(e) || e.isShiftPressed || tabbing() || app.desk.typing) return false
+        val feed = feed()
+        return when (e.key) {
+            Key.Spacebar -> down(e) { feed?.toggle() ?: app.toggle() }
+            Key.DirectionUp -> feed != null && down(e) { feed.step(-1) }
+            Key.DirectionDown -> feed != null && down(e) { feed.step(1) }
+            Key.Enter, Key.NumPadEnter -> feed != null && down(e) { playPreview() }
+            else -> false
+        }
     }
+
+    /** 미리듣기 where it is what the user looks at, with a song. */
+    private fun feed(): PreviewFeed? = app.browse.preview?.takeIf { app.browse.previewing && !app.shell.whole && !over() && it.current != null }
 
     /** What nothing in the window took. */
     fun rest(e: KeyEvent): Boolean {
