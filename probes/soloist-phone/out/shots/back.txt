@@ -1,0 +1,64 @@
+pass  the report is still there  
+FAIL  and says how it ended  slr: blocked 273
+FAIL  켜기 can be pressed  after 10 s; busy null , device null
+FAIL  step 4: on  after 30 s; busy null 켜는 중, device null
+FAIL  on again  
+FAIL  끄기 can be pressed  after 10 s; busy null 켜는 중, device null
+Soloist 시험 보고서
+unknown Android SDK built for x86_64, Android 17 (API 37), 보안 패치 2026-08-05
+커널 6.12.81, 페이지 4096, 영역 u:r:untrusted_app, targetSdk 37, 시험 앱 b4
+
+[1. 샌드박스 확인]
+09:53:00 시작
+① 파일에서: 끝까지 못 감, 종료 코드 127
+  slr: program file ok
+  slr: loader file ok
+  slr: blocked 21
+  slr: blocked 273
+  소리 형식: 소리가 오지 않음
+  받은 소리: 0.0초, 끊김 0번, 출력 쪽 끊김 0번
+② 메모리에서: 끝까지 못 감, 종료 코드 127
+  slr: program memfd ok
+  slr: loader file ok
+  slr: blocked 21
+  slr: blocked 273
+  소리 형식: 소리가 오지 않음
+  받은 소리: 0.0초, 끊김 0번, 출력 쪽 끊김 0번
+
+[2. Soloist 받기]
+09:53:01 시작
+받은 파일 9243바이트, SHA-256 d7c73fcd628cd0770aafe7c9978797f8ab2e5f2d6e495ceac0c381564ae95a89
+꺼낸 것: soloist, CHANGELOG.md (soloist 51416바이트), 두고 온 것 0개
+--version: 종료 코드 127
+  /data/user/0/io.github.ihaival.siren.soloistprobe/files/soloist/soloist: CPU ISA level is lower than required
+  slr: program file ok
+  slr: loader file ok
+  slr: blocked 21
+  slr: blocked 273
+처음부터 찾는 소리 이름: 없음 (쓸 때 찾음)
+
+[3. 키 넣기]
+09:53:03 저장 안 됨, 종료 코드 127
+slr: program file ok
+slr: loader file ok
+slr: blocked 21
+slr: blocked 273
+
+[4. 기기로 켜기]
+09:54:43 켬
+09:54:43 스스로 끝남, 종료 코드 127
+ZeroConf 줄 없음, 알림 안 함, 다른 기기에 열린 소켓 없음
+ws.port 없음, 조종 소켓 아직
+slr: program file ok
+slr: loader file ok
+slr: blocked 21
+slr: blocked 273
+
+[5. 재생]
+페어링: 아직
+시작한 곡 0개, 끝까지 나오고 넘어간 곡 0개
+Soloist가 말한 등급: 아직 없음
+소리 형식: 소리가 오지 않음
+받은 소리: 0.0초, 끊김 0번, 출력 쪽 끊김 0번
+walk back failed: 5
+INSTRUMENTATION_CODE: 1
