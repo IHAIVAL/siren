@@ -59,6 +59,8 @@ import com.oneuibook.siren.next.desktop.screens.preview.PreviewScreen
 import com.oneuibook.siren.next.desktop.screens.search.SearchScreen
 import com.oneuibook.siren.next.desktop.screens.settings.FEEDBACK
 import com.oneuibook.siren.next.desktop.screens.settings.FeedbackPage
+import com.oneuibook.siren.next.desktop.screens.settings.KEYS
+import com.oneuibook.siren.next.desktop.screens.settings.KeysPage
 import com.oneuibook.siren.next.desktop.screens.settings.LICENSE
 import com.oneuibook.siren.next.desktop.screens.settings.LicenseText
 import com.oneuibook.siren.next.desktop.screens.settings.NEWS
@@ -107,6 +109,7 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
                                 route is Route.Settings && route.page.startsWith(LICENSE) -> LicenseText(app, route.page.removePrefix(LICENSE))
                                 route is Route.Settings && route.page == NEWS -> NewsPage(app)
                                 route is Route.Settings && route.page == FEEDBACK -> FeedbackPage(app)
+                                route is Route.Settings && route.page == KEYS -> KeysPage(app)
                                 route is Route.Settings -> SettingsScreen(app, route.page, w)
                                 route is Route.Preview -> PreviewScreen(app, a)
                                 kept != null -> LibraryScreen(app, a, kept.first, kept.second, w)

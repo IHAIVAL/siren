@@ -33,6 +33,7 @@ class SpotifyPlaybackTest {
         override var ready = false
         override var deviceId: String? = null
         override var failed = false
+        override var connectName = ""
         override var running = true
         override var lastError: String? = null
         val calls = mutableListOf<String>()
@@ -120,6 +121,21 @@ class SpotifyPlaybackTest {
         assertEquals("mine", SpotifyPlayback.target(rel.copy(name = me), "mine", playing = false, ownName = test.name))
         assertEquals(emptyList<String>(), SpotifyMapping.visibleDevices(listOf(test.copy(active = false)), "mine", "Siren (Galaxy Z Fold6)").map { it.id })
         assertEquals("never renamed", test.name, SpotifyMapping.devices(org.json.JSONObject("""{"devices":[{"id":"test","name":"${test.name}","type":"Computer"}]}""")).single().name)
+    }
+
+    /** The in-app device says its own name, whichever player it is (only the web player's was known: docs/SOLOIST_PHONE_SIREN_PLAN.md 8.3). */
+    @Test fun theOwnNameIsWhatTheDeviceSays() {
+        dev.ready = true; dev.deviceId = "mine"; dev.connectName = "Siren 테스트 (Galaxy Z Fold6)"
+        routes["GET /me/player/devices"] = { HttpResponse(200, """{"devices":[{"id":"rel","name":"Siren (Galaxy Z Fold6)","type":"Computer","is_active":false},
+            {"id":"tab","name":"Siren (Galaxy Tab S10+)","type":"Computer","is_active":false},{"id":"mine","name":"Siren 테스트 (Galaxy Z Fold6)","type":"Speaker","is_active":false}]}""") }
+        fun shown(): List<String> { var ids = emptyList<String>(); pb.devices({ l -> ids = l.map { it.id } }, { throw it }); return ids }
+        assertEquals("the other Siren on this phone is left out", listOf("tab", "mine"), shown())
+        pb.applyApi(org.json.JSONObject(player("T1", "rel", "Siren (Galaxy Z Fold6)", playing = false)), clock)
+        sent.clear()
+        pb.playUris(listOf("spotify:track:T2"), 0)
+        assertTrue("and is not where a play goes: $sent", sent.any { "/me/player/play" in it && "device_id=mine" in it })
+        dev.connectName = ""
+        assertEquals("before it has a name", listOf("rel", "tab", "mine"), shown())
     }
 
     @Test fun commandsGoToTheReportedDeviceNeverOurOwn() {

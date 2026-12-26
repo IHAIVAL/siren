@@ -19,7 +19,7 @@ plugins {
 }
 
 // The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open); the same as VERSION in Main.kt.
-version = "0.14.0"
+version = "0.15.0"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {
@@ -55,7 +55,7 @@ apply(from = "../ui/shared.gradle.kts")
 tasks.named("pcStrings") { (property("res") as ConfigurableFileCollection).from(fileTree("res") { include("*/*.xml") }) }
 
 // The phone's players and what plays with them, built from where they are: what they ask of a phone is its own small interfaces
-// (Voice, Focus, InAppDevice), which this app answers for a PC
+// (Voice, Focus, InAppDevice, SoloistHost, InAppWeb), which this app answers for a PC
 val phoneParts = tasks.register<Sync>("phoneParts") {
     from("../next/src/main/kotlin") {
         val next = "com/oneuibook/siren/next"
@@ -70,6 +70,11 @@ val phoneParts = tasks.register<Sync>("phoneParts") {
         if (!smb) exclude("$next/net/SmbFs.kt")
     }
     into(layout.buildDirectory.dir("phone-parts"))
+    // Spotify's Soloist: by name, as what the phone has behind SoloistHost and InAppWeb lies beside these
+    from("../next/src/main/kotlin") {
+        include(listOf("OneSpotifyDevice", "SkipFade", "SoloistControls", "SoloistHost", "SoloistLevel", "SoloistNow", "SoloistText", "SoloistView", "SpotifySoloist")
+            .map { "com/oneuibook/siren/next/spotify/soloist/$it.kt" })
+    }
 }
 kotlin.sourceSets.main {
     kotlin.srcDir(phoneParts)
@@ -206,15 +211,19 @@ fun classArchive(to: File) {
     logger.lifecycle("${tour.resolve("start.txt").readText()} without the archive; ${classes.readLines().size} classes, ${archive.length() / 1024 / 1024} MB")
 }
 
+val OTHER_SYSTEMS = Regex("^com/sun/jna/(?!win32-x86-64/)[a-z0-9]+-[a-z0-9-]+/")
+
 /**
  * [jar] written again with nothing in it pressed together: the zip around the folder then presses it as a whole, where a jar's
  * classes, each pressed by itself, share nothing. A third less to download, for 60 MB more on the disk.
+ * JNA's own library for every other system stays out of the Windows app: 1.6 MB of the download that nothing there can load.
  */
 fun loosen(jar: File) {
     val loose = File(jar.path + ".new")
     ZipFile(jar).use { from ->
         ZipOutputStream(loose.outputStream().buffered()).use { to ->
             for (e in from.entries()) {
+                if (windows && OTHER_SYSTEMS.containsMatchIn(e.name)) continue
                 val bytes = from.getInputStream(e).use { it.readBytes() }
                 to.putNextEntry(ZipEntry(e.name).apply {
                     method = ZipEntry.STORED

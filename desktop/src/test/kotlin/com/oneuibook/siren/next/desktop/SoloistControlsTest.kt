@@ -5,7 +5,6 @@ import androidx.compose.ui.InternalComposeUiApi
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.core.ffi.Pairing
-import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
 import com.oneuibook.siren.next.desktop.app.report
 import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.desktop.shell.PcActions
@@ -13,6 +12,11 @@ import com.oneuibook.siren.next.playback.EventLogs
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
+import com.oneuibook.siren.next.spotify.soloist.SoloistControls
+import com.oneuibook.siren.next.spotify.soloist.SoloistNow
+import com.oneuibook.siren.next.spotify.soloist.SoloistTimes
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Step
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.Quality
 import java.awt.EventQueue

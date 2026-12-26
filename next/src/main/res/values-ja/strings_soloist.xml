@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotify lossless on the phone: what SoloistView says (the PC app has its own words under the same names, desktop/res) -->
+<resources>
+    <string name="sol_off">Spotify 製の再生プログラムで、Spotify の曲をロスレスで聴けます。Premium アカウントが必要です。</string>
+    <string name="sol_need_siren">Siren が Spotify にログインしていません</string>
+    <string name="sol_left">設定がまだ終わっていません</string>
+    <string name="sol_starting">起動中…</string>
+    <string name="sol_again">再起動中…</string>
+    <string name="sol_other_account">別の Spotify アカウントに接続されています</string>
+    <string name="sol_now_lossy">オン · 今の曲は %1$s</string>
+    <string name="sol_now">ロスレスで再生中 · %1$s</string>
+    <string name="sol_on">オンになっています</string>
+    <string name="sol_old_line">再生プログラムの期限が切れました。新しく入手するまで、ロスレスでは再生されません。</string>
+    <string name="sol_silent">Soloist は起動しましたが応答がありません</string>
+    <string name="sol_fetch_stop">中止</string>
+    <string name="sol_fetch_new">新しく入手</string>
+    <string name="sol_fetch">Soloist を入手</string>
+    <string name="sol_fetching">受け取り中… %1$s</string>
+    <string name="sol_busy">処理中…</string>
+    <string name="sol_file_new">新しいファイルは曲が止まると切り替わります</string>
+    <string name="sol_file_ok">Soloist %1$s · 残り %2$s 日</string>
+    <string name="sol_file_there">入っています</string>
+    <string name="sol_file_other">この端末用のファイルではありません</string>
+    <string name="sol_file_bad">Soloist のファイルではないか安全でないため、使いませんでした</string>
+    <string name="sol_file_unsigned">中のプログラムに Spotify の署名がないため、使いませんでした</string>
+    <string name="sol_old">期限切れのファイルです。新しいものを受け取ってください</string>
+    <string name="sol_blocked">この端末では実行できませんでした（エラー %1$s）</string>
+    <string name="sol_file_gone">プログラムのファイルが消えました。もう一度受け取ってください</string>
+    <string name="sol_ended">Soloist が終了しました（終了コード %1$s）</string>
+    <string name="sol_cut">Soloist との接続が切れました</string>
+    <string name="sol_key_failed">Soloist がキーを受け付けませんでした</string>
+    <string name="sol_fetch_net">Spotify のサーバーに接続できませんでした</string>
+    <string name="sol_fetch_code">Spotify のサーバーが今はファイルを渡してくれません（%1$s）</string>
+    <string name="sol_fetch_moved">ファイルの場所が変わったようです。Siren を更新すると受け取れるようになります</string>
+    <string name="sol_fetch_half">途中で切れました</string>
+    <string name="sol_fetch_room">この端末に保存できませんでした。空き容量を確認してください</string>
+</resources>

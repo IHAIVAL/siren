@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,11 +32,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.InputMode
@@ -43,6 +47,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
@@ -68,6 +73,7 @@ import com.oneuibook.siren.next.browse.Win
 import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.SongNote
+import com.oneuibook.siren.next.desktop.Zoomed
 import com.oneuibook.siren.next.desktop.design.LocalBeat
 import com.oneuibook.siren.next.desktop.design.rememberBeat
 import com.oneuibook.siren.next.desktop.design.GroundBack
@@ -81,6 +87,7 @@ import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.design.overCover
 import com.oneuibook.siren.next.desktop.design.pane
 import com.oneuibook.siren.next.desktop.design.rememberFilm
+import com.oneuibook.siren.next.desktop.design.twice
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
 import com.oneuibook.siren.next.desktop.screens.settings.AheadDialog
@@ -89,6 +96,7 @@ import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
 import com.oneuibook.siren.next.desktop.screens.settings.ServerDialog
 import com.oneuibook.siren.next.desktop.screens.tour.AppTourDialog
 import com.oneuibook.siren.next.desktop.share.ShareWindow
+import com.oneuibook.siren.next.desktop.wheels
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.settings.Ground
@@ -104,6 +112,7 @@ import java.awt.Cursor
 
 internal const val TAG_PAGE = "pc_page"
 internal const val TAG_EDGE = "pc_panel_edge"
+internal const val TAG_MENU_EDGE = "pc_menu_edge"
 
 /**
  * The window's whole inside (docs/PC_FOUNDATION_PLAN.md 4.6), one frame at every size: the upper row, the menu at the left, the page,
@@ -113,7 +122,7 @@ internal const val TAG_EDGE = "pc_panel_edge"
  */
 @Composable
 fun PcShell(app: PcApp, full: Boolean = false, menus: MenuHost = remember { MenuHost() }, top: @Composable BoxScope.() -> Unit = {}) =
-    CompositionLocalProvider(LocalContext provides app, LocalDesk provides app.desk, LocalMenus provides menus) { key(app.language.now, app.shell.anew) { app.desk.Fields { Lettered { Root(app, full, menus, top) } } } }
+    CompositionLocalProvider(LocalContext provides app, LocalDesk provides app.desk, LocalMenus provides menus) { key(app.language.now, app.shell.anew) { app.desk.Fields { Zoomed(app.zoom.now) { Lettered { Root(app, full, menus, top) } } } } }
 
 @Composable
 private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable BoxScope.() -> Unit) {
@@ -121,7 +130,8 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     val shell = app.shell
     val s by app.store.state.collectAsState()
     val pm = remember { PlayerMenus(app, menus, shell) }
-    val p = remember { Player(app, shell, pm) }
+    val scope = rememberCoroutineScope()
+    val p = remember { Player(app, shell, pm, scope) }
     val actions = remember { PcActions(app, { pm.sleepMenu() }) { shell.whole(true) } }
     menus.others = { app.coverEdit != null }
     // (the app ended while it read the user's font file: it is dropped, and that is said once)
@@ -142,7 +152,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     SideEffect { app.painted = look }
     val mode = LocalInputModeManager.current
     SideEffect {
-        app.shortcuts.lyrics = { shell.lyrics() }
+        app.shortcuts.player = p
         app.shortcuts.over = { menus.open }
         app.shortcuts.playPreview = { m.preview?.play(actions) }
         app.shortcuts.tabbing = { mode.inputMode == InputMode.Keyboard }
@@ -150,9 +160,12 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     Follow(app, shell)
 
     CompositionLocalProvider(LocalBeat provides rememberBeat(app, s.playback.playing), LocalLook provides look, LocalBrowseActions provides actions) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(look.bg).menuTouches(menus).dropped(app)) {
-            val w = maxWidth.value
-            val h = maxHeight.value
+        val per = LocalDensity.current.density
+        val hover = remember { PeekPointer() }
+        BoxWithConstraints(Modifier.fillMaxSize().background(look.bg).menuTouches(menus).dropped(app).wheels(app, app.wheels).then(if (shell.autoHide) Modifier.follows(hover) else Modifier)) {
+            // (by [per], which this is drawn again for: with everything larger the window has as many pixels, and Compose would take it for the same)
+            val w = constraints.maxWidth / per
+            val h = constraints.maxHeight / per
             val win = WindowSpec(w, h, displayLong = maxOf(w, h), displayShort = minOf(w, h), density = 1f, statusBar = false)
             val time = rememberPlayTime(app)
             val ready by app.art.ready.collectAsState()
@@ -176,27 +189,33 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                     CompositionLocalProvider(LocalGround provides ground, LocalLook provides onPage) {
                     GroundBack(ground, IntSize(constraints.maxWidth, constraints.maxHeight), Modifier.gone(covered))
                     Column(Modifier.fillMaxSize().gone(covered)) {
-                        val side = ShellState.side(w, shell.folded)
-                        CompositionLocalProvider(LocalLook provides onPane) { TopRow(p, side, w, full) { if (wide) shell.fold(!shell.folded) else shell.drawer = !shell.drawer } }
+                        val side = shell.side(w)
+                        CompositionLocalProvider(LocalLook provides onPane) { TopRow(p, maxOf(side, Sizes.SIDE_FOLDED), w, full) { if (wide && !shell.autoHide) shell.fold(!shell.folded) else shell.drawer = !shell.drawer } }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             val beside = w >= ShellState.BESIDE
-                            val panel = if (shell.panel != null) shell.panelW else null
+                            val most = ShellState.panelMost(w, side)
+                            val panel = if (shell.panel != null) minOf(shell.panelW, most) else null
                             Row(Modifier.fillMaxSize()) {
-                                Box(Modifier.width(side.dp).fillMaxHeight().padding(start = Sizes.GAP.dp, end = ShellState.beside(side).dp).pane(RoundedCornerShape(Sizes.SHEET.dp), firm = true)) {
-                                    CompositionLocalProvider(LocalLook provides onPane) { SideMenu(app, side == Sizes.SIDE, Modifier.fillMaxWidth().padding(top = 6.dp)) }
+                                if (shell.autoHide) Spacer(Modifier.width(side.dp)) else Box(Modifier.width(side.dp).fillMaxHeight().padding(start = Sizes.GAP.dp, end = ShellState.beside(side).dp).pane(RoundedCornerShape(Sizes.SHEET.dp), firm = true)) {
+                                    CompositionLocalProvider(LocalLook provides onPane) { SideMenu(app, side > Sizes.SIDE_FOLDED, Modifier.fillMaxWidth().padding(top = 6.dp)) }
                                 }
-                                val pageW = ShellState.page(w, shell.folded, panel)
+                                val pageW = ShellState.page(w, side, panel)
                                 PlainSheet(Modifier.width(pageW.dp).fillMaxHeight().testTag(TAG_PAGE), firm = true) { PageHost(app, s, pageW, h) }
                             }
+                            if (wide && !shell.autoHide) MenuEdge(shell, side)
                             // (a play of its own over the page where there is no room beside it)
                             if (panel != null && !beside) Box(Modifier.fillMaxSize().tap(Mark.NONE) { shell.open(null) })
-                            Side(p, s, art, film, beside)
+                            Side(p, s, art, film, beside, most)
+                            if (shell.autoHide) {
+                                Peeks(app, hover, menus, h)
+                                CompositionLocalProvider(LocalLook provides onPane) { HiddenMenu(app, shell, hover) }
+                            }
                         }
                         Box(Modifier.fillMaxWidth().padding(Sizes.GAP.dp).pane(RoundedCornerShape(Sizes.SHEET.dp), firm = true)) {
                             CompositionLocalProvider(LocalLook provides onPane) { PlayBar(p, s, time, w) }
                         }
                     }
-                    CompositionLocalProvider(LocalLook provides onPane) { Drawer(app, shell) }
+                    CompositionLocalProvider(LocalLook provides onPane) { if (!shell.autoHide) Drawer(app, shell) }
                     }
                 }
                 BackHandler(shell.panel != null && w < ShellState.BESIDE) { shell.open(null) }
@@ -231,22 +250,49 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
 /** Kept as it is, but neither seen, read out nor reached by the keyboard. */
 private fun Modifier.gone(on: Boolean) = then(if (on) Modifier.clearAndSetSemantics {} else Modifier).layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { if (!on) p.place(0, 0) } }
 
-/** The panel of what plays: beside the page, whose room is there at once, or over its right end. The gap before it is drawn wider and narrower. */
+/**
+ * The panel of what plays: beside the page, whose room is there at once, or over its right end. The gap before it is drawn wider and
+ * narrower, up to [most] dp in this window, and pressed twice it is as wide as at first.
+ */
 @Composable
-private fun BoxScope.Side(p: Player, s: com.oneuibook.siren.next.state.PlayerState, art: com.oneuibook.siren.next.art.Art?, film: Film?, beside: Boolean) {
+private fun BoxScope.Side(p: Player, s: com.oneuibook.siren.next.state.PlayerState, art: com.oneuibook.siren.next.art.Art?, film: Film?, beside: Boolean, most: Float) {
     val shell = p.shell
     val tab = shell.panel
     val last = remember { arrayOf(tab ?: PanelTab.NOW) }
+    val room by rememberUpdatedState(most)
     if (tab != null) last[0] = tab
     AnimatedVisibility(tab != null, Modifier.align(Alignment.CenterEnd), fadeIn(tween(Times.PANEL)) + slideInHorizontally(tween(Times.PANEL)) { it / 8 }, fadeOut(tween(Times.PAGE)) + slideOutHorizontally(tween(Times.PAGE)) { it / 8 }) {
         Row(Modifier.fillMaxHeight().padding(end = Sizes.GAP.dp)) {
-            Box(Modifier.width(Sizes.GAP.dp).fillMaxHeight().testTag(TAG_EDGE).pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR))).pointerInput(shell) {
+            Box(Modifier.width(Sizes.GAP.dp).fillMaxHeight().testTag(TAG_EDGE).pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR))).twice { shell.widen(Sizes.PANEL_MIN.toFloat(), true) }.pointerInput(shell) {
                 var at = 0f
-                detectHorizontalDragGestures({ at = shell.panelW }, { shell.widen(at, true) }, { shell.widen(at, true) }) { c, by -> c.consume(); at -= by / density; shell.widen(at, false) }
+                detectHorizontalDragGestures({ at = minOf(shell.panelW, room) }, { shell.widen(minOf(at, room), true) }, { shell.widen(minOf(at, room), true) }) { c, by -> c.consume(); at -= by / density; shell.widen(minOf(at, room), false) }
             })
-            RightPanel(p, s, last[0], art, film, Modifier.width(shell.panelW.dp).fillMaxHeight().then(if (beside) Modifier else Modifier.shadow(24.dp, RoundedCornerShape(Sizes.SHEET.dp))))
+            RightPanel(p, s, last[0], art, film, Modifier.width(minOf(shell.panelW, most).dp).fillMaxHeight().then(if (beside) Modifier else Modifier.shadow(24.dp, RoundedCornerShape(Sizes.SHEET.dp))))
         }
     }
+}
+
+/** The left menu that hides itself, over the page between the upper row and the play bar; by ☰ the page is shaded, and a press on it puts the menu away. */
+@Composable
+private fun HiddenMenu(app: PcApp, shell: ShellState, hover: PeekPointer) {
+    val shape = RoundedCornerShape(Sizes.SHEET.dp)
+    if (shell.drawer) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)).tap(Mark.NONE) { shell.drawer = false })
+    AnimatedVisibility(shell.drawer || shell.peek.open, enter = fadeIn(tween(Times.PAGE)) + slideInHorizontally(tween(Times.PANEL)) { -it / 6 }, exit = fadeOut(tween(Times.PAGE))) {
+        Box(Modifier.padding(start = Sizes.GAP.dp).shadow(24.dp, shape).pane(shape).width((shell.menuW - 2 * Sizes.GAP).dp).fillMaxHeight().onFocusChanged { hover.keys = it.hasFocus }.tap(Mark.NONE) {}) {
+            SideMenu(app, true, Modifier.fillMaxWidth().padding(top = 6.dp)) { shell.drawer = false }
+        }
+    }
+}
+
+/** The gap after the left menu, [side] dp wide with it: drawn, the menu is wider and narrower, or folded and open; pressed twice it is as wide as at first. */
+@Composable
+private fun MenuEdge(shell: ShellState, side: Int) {
+    val now by rememberUpdatedState(side.toFloat())
+    Box(Modifier.offset(x = (side - if (side > Sizes.SIDE_FOLDED) Sizes.GAP else Sizes.GAP * 3 / 4).dp).width(Sizes.GAP.dp).fillMaxHeight().testTag(TAG_MENU_EDGE).pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
+        .twice { shell.drawMenu(Sizes.SIDE.toFloat(), true) }.pointerInput(shell) {
+            var at = 0f
+            detectHorizontalDragGestures({ at = now }, { shell.drawMenu(at, true) }, { shell.drawMenu(at, true) }) { c, by -> c.consume(); at += by / density; shell.drawMenu(at, false) }
+        })
 }
 
 /** The left menu with its names over a window that has room for its icons only. */
@@ -254,7 +300,7 @@ private fun BoxScope.Side(p: Player, s: com.oneuibook.siren.next.state.PlayerSta
 private fun Drawer(app: PcApp, shell: ShellState) {
     if (shell.drawer) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)).tap(Mark.NONE) { shell.drawer = false })
     AnimatedVisibility(shell.drawer, enter = fadeIn(tween(Times.PAGE)) + slideInHorizontally(tween(Times.PANEL)) { -it / 6 }, exit = fadeOut(tween(Times.PAGE))) {
-        Box(Modifier.shadow(24.dp).pane(RectangleShape).width(Sizes.SIDE.dp).fillMaxHeight().padding(top = Sizes.TOP.dp).tap(Mark.NONE) {}) { SideMenu(app, true, Modifier.fillMaxWidth()) { shell.drawer = false } }
+        Box(Modifier.shadow(24.dp).pane(RectangleShape).width(shell.menuW.dp).fillMaxHeight().padding(top = Sizes.TOP.dp).tap(Mark.NONE) {}) { SideMenu(app, true, Modifier.fillMaxWidth()) { shell.drawer = false } }
     }
 }
 

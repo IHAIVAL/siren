@@ -137,6 +137,8 @@ internal val Look.line: Color get() = separator
 internal class TableUse(val t: TrackTable, val cols: TableCols, val does: TableDoes, val liked: (TableSong) -> Boolean, val albumOf: String?,
                         /** The menu of a row, or of all that are picked where it is one of them; null: it has none. */
                         val menu: (TableSong) -> (() -> Unit)?,
+                        /** The mouse's middle button on a row: it goes to the end of what plays. */
+                        val middle: (TableSong) -> (() -> Unit),
                         /** The ♡ of a row; null: it can't be liked in the app. */
                         val like: (TableSong) -> (() -> Unit)?,
                         /** Something more under a row. */
@@ -197,6 +199,17 @@ internal fun rememberTable(m: BrowseModel, a: BrowseActions, t: TrackTable, does
     if (edge != 0) LaunchedEffect(t.drag, edge) {
         while (true) withFrameNanos { list.dispatchRawDelta(edge * TrackTable.ROW_DP * t.px / 7f); t.drag?.let { t.over(it.y) } }
     }
+    if (desk?.toNow == true) {
+        val now = LocalNowPlaying.current
+        val place = remember(t.shown, now) { t.shown.indexOfFirst { i -> t.songs[i].let { s -> now?.matches(s.item) == true || s.plays !== s.item && now?.matches(s.plays) == true } } }
+        if (place >= 0) LaunchedEffect(t, place) {
+            // (the page has laid its rows by then, and what stands over them)
+            repeat(2) { withFrameNanos {} }
+            t.show(place)
+            t.shown.getOrNull(place)?.let { t.press(t.songs[it].key) }
+            desk.toNow = false
+        }
+    }
     var many by remember(t) { mutableStateOf(false) }
     if (many) SeveralMenu(m, a, t, does) { many = false }
     val itemMenu = LocalItemMenu.current
@@ -208,7 +221,7 @@ internal fun rememberTable(m: BrowseModel, a: BrowseActions, t: TrackTable, does
                 if (s.key !in t.picked) t.press(s.key)
                 if (t.picked.size > 1) many = true else one()
             })
-        }, { s -> UnifiedPlaylists.Entry.fromItem(s.item)?.takeIf { m.playlists != null }?.let { e -> { AppLike.toggle(m, e) } } }, note)
+        }, { s -> { m.menu.enqueue(a, s.plays, false) } }, { s -> UnifiedPlaylists.Entry.fromItem(s.item)?.takeIf { m.playlists != null }?.let { e -> { AppLike.toggle(m, e) } } }, note)
     }
 }
 
@@ -373,7 +386,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
             .onGloballyPositioned { c -> at = c }
             .overWith(mouse)
             .background(if (on) look.accent.copy(alpha = if (look.dark) 0.24f else 0.13f) else Color.Transparent, ROW)
-            .mark(Mark.TABLE, menu = menu)
+            .mark(Mark.TABLE, menu = menu, middle = if (picking) null else u.middle(s))
             .semantics(mergeDescendants = true) { selected = on; onClick(says) { press(); true } }
             .focusRequester(focus).onFocusChanged { f ->
                 focusIn = f.hasFocus

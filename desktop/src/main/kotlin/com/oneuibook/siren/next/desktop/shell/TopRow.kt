@@ -65,7 +65,7 @@ internal fun TopRow(p: Player, side: Int, window: Float, full: Boolean, menu: ()
     val app = p.app
     val shell = p.shell
     val look = LocalLook.current
-    val open = side == Sizes.SIDE
+    val open = side > Sizes.SIDE_FOLDED
     val trail = app.trail
     Row(Modifier.fillMaxWidth().height(Sizes.TOP.dp).testTag(TAG_TOP), verticalAlignment = Alignment.CenterVertically) {
         @Composable fun ways() = Row(Modifier.kept()) {

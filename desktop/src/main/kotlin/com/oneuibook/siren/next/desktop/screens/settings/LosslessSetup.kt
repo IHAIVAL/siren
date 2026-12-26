@@ -38,10 +38,6 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.desktop.PcApp
-import com.oneuibook.siren.next.desktop.SetUp
-import com.oneuibook.siren.next.desktop.SoloistView
-import com.oneuibook.siren.next.desktop.SpotifySoloist.Job
-import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
 import com.oneuibook.siren.next.desktop.design.Dialog
 import com.oneuibook.siren.next.desktop.design.Field
 import com.oneuibook.siren.next.desktop.design.Note
@@ -54,6 +50,10 @@ import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.soft
+import com.oneuibook.siren.next.spotify.soloist.SetUp
+import com.oneuibook.siren.next.spotify.soloist.SoloistView
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Job
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Step
 import kotlinx.coroutines.delay
 
 /** A step of the first setup; the one to be done is `selected`. */
@@ -167,7 +167,7 @@ private fun wipe(key: TextFieldState) { key.clearText(); key.undoState.clearHist
 private fun ConnectStep(app: PcApp, v: SoloistView) {
     val s = app.soloist
     val stuck = v.stuck
-    Note(stringResource(R.string.sol_s3_note, SoloistView.NAME), lines = 6)
+    Note(stringResource(R.string.sol_s3_note, v.name), lines = 6)
     // (the switch was put off in between: nothing waits then)
     if (!s.on) { Buttons { WordButton(stringResource(R.string.sol_s3), main = true) { app.useSoloist(true) } }; return }
     if (stuck != null) {
@@ -191,7 +191,7 @@ private fun ConnectStep(app: PcApp, v: SoloistView) {
 @Composable
 private fun LosslessStep(app: PcApp, v: SoloistView, dismiss: () -> Unit) {
     val came = app.soloist.quality?.lossless == true
-    Note(stringResource(R.string.sol_s4_note, SoloistView.NAME), lines = 6)
+    Note(stringResource(R.string.sol_s4_note, v.name), lines = 6)
     if (came) Words(stringResource(R.string.sol_done, v.figures), ink(13.5f, LocalLook.current.text, STRONG), Modifier.padding(top = 12.dp), lines = 2)
     else Note(stringResource(R.string.sol_s4_play), Modifier.padding(top = 8.dp), lines = 4)
     Buttons { WordButton(stringResource(if (came) R.string.close else R.string.upd_later), main = came, onClick = dismiss) }

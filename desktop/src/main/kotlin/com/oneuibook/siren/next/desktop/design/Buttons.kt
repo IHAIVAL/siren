@@ -5,6 +5,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -13,7 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -36,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.Desk
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
@@ -47,10 +53,12 @@ import com.oneuibook.siren.next.ui.GlyphIcon
 /**
  * Something to press: lit under the mouse, ringed at the keyboard, [tip] once the mouse rests on it. [menu]: at the mouse's right
  * button and under a finger that stays. It does not give way under the press, as the phone's does. [twice]: at a double click's second
- * press. The first does what it does at once: waiting whether another comes would hold every single press up.
+ * press. The first does what it does at once: waiting whether another comes would hold every single press up. [middle]: at the mouse's
+ * middle button. [song]: the one it goes to, shown in the [tip]'s stead while it is known.
  */
-internal fun Modifier.hit(onClick: () -> Unit, tip: String? = null, mark: Mark = Mark.ICON, menu: (() -> Unit)? = null, twice: (() -> Unit)? = null, on: Boolean = true): Modifier =
-    if (!on) this else mark(mark, tip, menu).then(if (twice == null) Modifier.press(menu, onClick) else Modifier.composed {
+internal fun Modifier.hit(onClick: () -> Unit, tip: String? = null, mark: Mark = Mark.ICON, menu: (() -> Unit)? = null, twice: (() -> Unit)? = null, on: Boolean = true,
+                          middle: (() -> Unit)? = null, song: (() -> Desk.TipSong?)? = null): Modifier =
+    if (!on) this else mark(mark, tip, menu, middle, song).then(if (twice == null) Modifier.press(menu, onClick) else Modifier.composed {
         val t = remember { Twice() }
         Modifier.pointerInput(t) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).let { if (it.type == PointerEventType.Press) t.down = it.changes.first().uptimeMillis } } }
             .press(menu) { if (t.second()) twice() else onClick() }
@@ -95,8 +103,8 @@ internal fun IconButton(icon: BIcon, name: String, modifier: Modifier = Modifier
 /** The same with one of the player's glyphs. */
 @Composable
 internal fun GlyphButton(glyph: Glyph, name: String, modifier: Modifier = Modifier, ink: Color = LocalLook.current.text, size: Int = 19, box: Int = Sizes.CONTROL, ground: Color = Color.Transparent,
-                         enabled: Boolean = true, mark: Mark = Mark.ICON, onClick: () -> Unit) =
-    Box(modifier.size(box.dp).hit(onClick, name, mark, on = enabled).named(name).background(ground, CircleShape), contentAlignment = Alignment.Center) {
+                         enabled: Boolean = true, mark: Mark = Mark.ICON, song: (() -> Desk.TipSong?)? = null, onClick: () -> Unit) =
+    Box(modifier.size(box.dp).hit(onClick, name, mark, on = enabled, song = song).named(name).background(ground, CircleShape), contentAlignment = Alignment.Center) {
         GlyphIcon(glyph, if (enabled) ink else ink.copy(alpha = ink.alpha * 0.4f), Modifier.size(size.dp))
     }
 
@@ -156,5 +164,19 @@ internal fun PanelButton(on: Boolean, name: String, modifier: Modifier = Modifie
         drawRoundRect(ink, o + Offset(3.2f * u, 4.6f * u), Size(17.6f * u, 14.8f * u), CornerRadius(3.4f * u), style = Stroke(1.8f * u))
         if (on) drawRoundRect(ink, o + Offset(14.4f * u, 7.2f * u), Size(3.8f * u, 9.6f * u), CornerRadius(1.2f * u))
         else drawLine(ink, o + Offset(14.6f * u, 5f * u), o + Offset(14.6f * u, 19f * u), 1.8f * u)
+    }
+}
+
+/** [on] at a double click here, wherever a drag has not begun. */
+internal fun Modifier.twice(on: () -> Unit): Modifier = composed {
+    val t = remember { Twice() }
+    val go by rememberUpdatedState(on)
+    pointerInput(t) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (waitForUpOrCancellation() == null) return@awaitEachGesture
+            t.down = down.uptimeMillis
+            if (t.second()) go()
+        }
     }
 }

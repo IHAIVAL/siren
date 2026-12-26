@@ -58,6 +58,7 @@ import com.oneuibook.siren.next.share.ShareMotion
 import com.oneuibook.siren.next.share.Stretch
 import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.spotify.UrlHttp
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.ytm.Ytm
@@ -290,14 +291,16 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         val at = window.contentPane.locationOnScreen
         val (w, h) = window.contentPane.width to window.contentPane.height
         val robot = Robot().apply { autoDelay = 15 }
+        // (on the page, right of the left menu, in the machine's small window too)
+        val list = at.x + maxOf(w / 3, Sizes.SIDE + 60)
         suspend fun seen(name: String): BufferedImage? { robot.mouseMove(at.x + w * 3 / 4, at.y + 3); delay(1500); return picture(window, name) }
         fun pull() {
-            robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4)
+            robot.mouseMove(list, at.y + h * 3 / 4)
             robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
-            for (i in 1..20) robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4 - h * i / 40)
+            for (i in 1..20) robot.mouseMove(list, at.y + h * 3 / 4 - h * i / 40)
             robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
         }
-        fun press(y: Int, x: Int = at.x + w / 4) { robot.mouseMove(x, y); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK) }
+        fun press(y: Int, x: Int = list) { robot.mouseMove(x, y); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK) }
         // (the song that is pulled at later is picked already: it looks the same afterwards)
         press(at.y + h * 3 / 4)
         val before = seen("songs") ?: return
@@ -306,7 +309,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         pull()
         // (nothing on the page moves by itself. A list turned by whole rows differs only in the songs' numbers)
         if (alike(before, seen("songs_mouse") ?: return) < STILL) wrong += "the mouse dragged the list"
-        robot.mouseMove(at.x + w / 4, at.y + h / 2)
+        robot.mouseMove(list, at.y + h / 2)
         robot.mouseWheel(5)
         val turned = seen("songs_wheel") ?: return
         if (alike(before, turned) > STILL) wrong += "the wheel did not move the list"
@@ -315,7 +318,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         app.prefs.edit().putBoolean(Touch.AS_FINGER, false).apply()
         if (alike(turned, seen("songs_pulled") ?: return) > STILL) wrong += "the list did not follow the finger"
         val plain = seen("songs_again") ?: return
-        robot.mouseMove(at.x + w / 4, at.y + h / 2)
+        robot.mouseMove(list, at.y + h / 2)
         robot.mousePress(InputEvent.BUTTON3_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON3_DOWN_MASK)
         if (alike(plain, seen("menu") ?: return) > 0.98) wrong += "the right button opened no menu"
         fun key(k: Int) { robot.keyPress(k); robot.keyRelease(k) }

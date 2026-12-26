@@ -42,6 +42,8 @@ data class BrowseItem(
     val playable: Boolean? = null,
     /** When its list got it, epoch ms; 0: the list does not say. */
     val added: Long = 0,
+    /** Who a playlist is of, by name, where its list says it ([subtitle] is its description first). */
+    val ownerName: String = "",
 ) {
     // (폴백 모드: a Spotify song's name, for playing it from YouTube Music when Spotify can't; YtmFallback.saw)
     init {
@@ -117,6 +119,7 @@ object Items {
             releaseDate = o.optString("release_date").ifEmpty { album?.optString("release_date") ?: "" },
             albumType = o.optString("album_group").ifEmpty { o.optString("album_type") },
             ownerId = o.optJSONObject("owner")?.optString("id") ?: "",
+            ownerName = o.optJSONObject("owner")?.optString("display_name") ?: "",
             explicit = o.optBoolean("explicit"), trackNumber = o.optInt("track_number", 0), genres = genres,
             artistUri = o.optJSONArray("artists")?.optJSONObject(0)?.optString("uri") ?: "",
             artistName = o.optJSONArray("artists")?.optJSONObject(0)?.optString("name") ?: "",

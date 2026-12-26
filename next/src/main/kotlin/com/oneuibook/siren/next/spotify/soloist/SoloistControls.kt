@@ -1,6 +1,6 @@
-package com.oneuibook.siren.next.desktop
+package com.oneuibook.siren.next.spotify.soloist
 
-import com.oneuibook.siren.next.desktop.SoloistNow.Status
+import com.oneuibook.siren.next.spotify.soloist.SoloistNow.Status
 import org.json.JSONObject
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter

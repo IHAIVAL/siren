@@ -50,7 +50,7 @@ object SpotifyWebDevice : InAppDevice {
     val NAME_PREFIX: String = DeviceNames.sirenPrefix(com.oneuibook.siren.next.BuildConfig.APPLICATION_ID)
 
     /** The name this app's in-app player has on Spotify Connect (set as the page is made; "" before). */
-    @Volatile var connectName: String = ""
+    @Volatile override var connectName: String = ""
     private const val SDK_URL = "https://sdk.scdn.co/spotify-player.js"
     private const val SDK_TTL_MS = 24L * 60 * 60 * 1000
     private const val SWITCH_FADE_MS = 110
