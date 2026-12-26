@@ -1,0 +1,21 @@
+list global top 50 25
+list korea top 50 25
+list japan top 50 25
+list today's top hits 25
+list YOASOBI 51
+list Vaundy 107
+list Eminem 102
+list NewJeans 28
+list Fall Out Boy 117
+clips global top 50 25/25 {} []
+clips korea top 50 25/25 {} []
+clips japan top 50 25/25 {} []
+clips today's top hits 25/25 {} []
+clips YOASOBI 27/30 {"200 data without a clip":3} ["6ndQS8VSLxFJX1NRtyiOTj","7ujA4r5MeXmW46HU7VnDxm","4me4Gb2WQK66yuuwHabxJS"]
+clips Vaundy 24/30 {"200 data without a clip":6} ["06dwq0wg1XMPBFoy28DPqk","0dIECHnpevE2EtX1xhcugo","4i1JbGbZnVVk7h4KJBjWEi","6Dho1RivPX3JGLm6Vnv3Go","24hqGMWp71eqVFBOx9HNPa","6QcW5ndksc0Jj4JsgQEuil"]
+clips Eminem 19/30 {"200 data without a clip":11} ["38EOM6YzEu8nkPoIReQDwR","3Iwo01UoS5X9f9i1QU7XQK","0s8J4o4EN99enCNnjxZ3h1","4OjldJv5LfsLqTiF7ONeYa","7vYZumGgsQw7788DLje9CQ","6CkMgAvdwwX7XniCt6Futj"]
+clips NewJeans 27/28 {"200 data without a clip":1} ["4PbclepgIVUJtwlFfIXb2s"]
+clips Fall Out Boy 28/30 {"200 data without a clip":2} ["0iAriGjzePPiYPZm1FI7C6","0dATnCMYo0zFc0dkTjcTrl"]
+TOTAL 225/248 ms median 215 p90 488 {"https://p.scdn.co/mp3-preview/*":225}
+clip 206 audio/mpeg bytes 0-65535/360176 starts 49 44 33 4
+clip whole 200 360176 bytes max-age=604800, no-transform
