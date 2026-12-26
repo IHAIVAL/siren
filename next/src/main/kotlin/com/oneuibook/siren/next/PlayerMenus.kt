@@ -70,6 +70,8 @@ class PlayerMenus(
             val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
             if (max > 0) e += MenuEntry(str(R.string.snd_volume_fmt, Math.round(100f * am.getStreamVolume(AudioManager.STREAM_MUSIC) / max)), BIcon.WAVE)
         }
+        // (songs keep coming in less than lossless: the way to pick it, docs/SOLOIST_SCREENS.md 4)
+        if (!remote && app.lossless.hint.due) e += MenuEntry(str(R.string.sol_how_open), BIcon.INFO) { app.lossless.setup = true }
         // (Spotify's web player is never hi-res: old tier "none")
         if (!remote) e += MenuEntry(str(R.string.hires_none), BIcon.WAVE)
         if (SystemEq.available(activity)) e += MenuEntry(str(R.string.eq_title), BIcon.SLIDERS) { SystemEq.open(activity) }

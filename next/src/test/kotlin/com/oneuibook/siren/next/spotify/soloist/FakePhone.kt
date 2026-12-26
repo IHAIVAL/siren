@@ -24,6 +24,8 @@ class FakePhone : SoloistHost {
     val did = CopyOnWriteArrayList<String>()
     /** What the next player does instead of running: ends with that code, or is not started at all. */
     @Volatile var ends: Int? = null
+    /** The day its file was made: it runs for 90. */
+    @Volatile var built = "2026-12-23"
     @Volatile var refuses: IOException? = null
     @Volatile var player: FakePlayer? = null
     /** The key as it was handed over, and the very bytes, for whether they were wiped. */
@@ -41,7 +43,7 @@ class FakePhone : SoloistHost {
     override fun takeFetched(): SoloistTrouble? { did += "take"; hasNew = true; return null }
     override fun dropFetched() { did += "drop" }
     override fun swap(): Boolean { did += if (player?.let { it.exit == null } == true) "swap under the one that runs" else "swap"; hasNew = false; hasProgram = true; return true }
-    override fun version() = if (hasProgram) SoloistText.version("soloist 2.1.1.8 (built 2026-12-23)") else null
+    override fun version() = if (hasProgram) SoloistText.version("soloist 2.1.1.8 (built $built)") else null
     override fun saveKey(key: ByteArray): SoloistTrouble? { this.key = String(key, Charsets.US_ASCII); keyBytes = key; hasKey = true; return null }
     override fun erase(): Boolean { did += "erase"; hasProgram = false; hasNew = false; hasKey = false; hasAccount = false; return true }
 
@@ -51,7 +53,12 @@ class FakePhone : SoloistHost {
         return FakePlayer(this).also { p -> player = p; ends?.let(p.over::complete) }
     }
 
-    override fun pair(): SoloistHost.Program? { did += "forget the account"; hasAccount = false; return null }
+    /** Whether [pair] is a wait of its own, given up by [SpotifySoloist.stopPairing]; else the next player that runs waits. */
+    @Volatile var waits = false
+    override fun pair(): SoloistHost.Program? {
+        if (waits) { did += "wait"; return FakePlayer(this) }
+        did += "forget the account"; hasAccount = false; return null
+    }
 }
 
 class FakePlayer(private val phone: FakePhone) : SoloistHost.Player {

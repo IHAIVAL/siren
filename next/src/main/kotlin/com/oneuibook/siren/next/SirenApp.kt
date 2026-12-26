@@ -119,6 +119,9 @@ class SirenApp : Application() {
     var myMotionAsk by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.MyMotionAsk?>(null)
     /** 3.3.0 E3: the cover edit screen, over everything (a photo of the user's cover, a shared playlist's cover). */
     var coverEdit by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.CoverEditJob?>(null)
+    /** Spotify 무손실 as the screens see it; [com.oneuibook.siren.next.spotify.soloist.SpotifyLossless.player] is null until a build brings one. */
+    lateinit var lossless: com.oneuibook.siren.next.spotify.soloist.SpotifyLossless
+        internal set
     /** The song whose "가사 출처" sheet is up. */
     var lyricsInfo by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
     /** "이어서 재생": Spotify's queue, or the rest of the playlist / album (b30). */
@@ -306,6 +309,7 @@ class SirenApp : Application() {
         dormant = com.oneuibook.siren.next.rest.Dormant(this, main, restHost)
         store = PlayerStore()
         lyricOffsets = com.oneuibook.siren.next.lyrics.LyricOffsets(prefs)
+        lossless = com.oneuibook.siren.next.spotify.soloist.SpotifyLossless(prefs)
         com.oneuibook.siren.next.ytm.YtmAuth.init(prefs)
         com.oneuibook.siren.next.ytm.YtmFallback.finder = { w -> lookForMark(w) }
         // (user 12-13: 폴백 모드 needs YouTube Music's sign-in; signed out, it stops and says so. The stand-in playing
@@ -813,6 +817,7 @@ class SirenApp : Application() {
                 gate(s)
                 dormant.look()
                 if (::away.isInitialized) away.changed()
+                lossless.player?.soloist?.quality?.let { q -> lossless.hint.heard(s.track?.id?.takeIf { it.source == com.oneuibook.siren.next.state.Source.SPOTIFY }?.value, q.lossless) }
                 stages.follow(s.track?.id) { followAhead(store.value) }
                 followAhead(s)
                 canvas.follow(s)

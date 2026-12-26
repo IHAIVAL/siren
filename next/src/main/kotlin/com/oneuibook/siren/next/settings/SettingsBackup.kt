@@ -69,6 +69,8 @@ class SettingsBackup(
             "update_last", "pregen_last", "selftest_last", "browse_reset", "artist_releases_reset", "tour_seen_v2", "news_seen",
             // the permission was refused on this phone
             "output_nearby_denied",
+            // Spotify 무손실: when its age was told, and whether a song ever came lossless to this phone
+            com.oneuibook.siren.next.spotify.soloist.SpotifyLossless.TOLD, com.oneuibook.siren.next.spotify.soloist.SpotifyLossless.CAME,
         )
         /** The same by the start of the name: the phone's queue, Spotify's limits, what its web page last asked. */
         private val OWN_START = listOf("lq_", "api_day", "rate_", "open_hash_", "open_vars_")

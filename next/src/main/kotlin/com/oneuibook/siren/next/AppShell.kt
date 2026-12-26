@@ -350,6 +350,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             app.coverEdit?.let { j -> com.oneuibook.siren.next.browse.CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
             // (the pictures to share: of the lyrics, a song, an album or a playlist)
             app.sharing?.let { j -> com.oneuibook.siren.next.share.ShareScreen(app, j) { if (app.sharing === j) app.sharing = null } }
+            // (Spotify 무손실: its first setup, opened from 설정 > 소리 or the quality line; it stays while the user is in Spotify's app)
+            if (app.lossless.setup) com.oneuibook.siren.next.browse.LosslessSetup(app, actions)
+            com.oneuibook.siren.next.settings.LosslessAge(app)
             MenuLayer(menus, dark)
             // (user 12-07: the web player's sign-in is required; over everything until it is there)
             com.oneuibook.siren.next.browse.WebSignInGate(m)
