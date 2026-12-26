@@ -1,18 +1,13 @@
 package com.oneuibook.siren.next.desktop.app
 
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.browse.BrowseMode
-import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Route
-import com.oneuibook.siren.next.browse.SearchScope
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.PcLanguage
-import com.oneuibook.siren.next.settings.AppPrefs
 import com.oneuibook.siren.next.settings.CanvasLook
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.settings.SettingsBackup
-import com.oneuibook.siren.next.state.Source
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -56,20 +51,13 @@ internal fun PcApp.takeBackup() {
 /** The settings were put in from outside: what read them before reads them again, and the window is drawn anew. On the window's thread. */
 internal fun PcApp.settingsRestored() {
     val p = prefs
-    browse.app.run {
-        setTheme(p.getString(AppPrefs.THEME, theme.value)!!)
-        setAccent(p.getString(AppPrefs.ACCENT, accentKey.value)!!)
-        setRgb(p.getInt(AppPrefs.ACCENT_RGB, rgb.value))
-    }
     Looks.load(p)
     CanvasLook.load(p)
-    val all = p.getBoolean(BrowseModel.PREF_UNIFIED, false)
-    Source.ofPrefix(p.getString("source", "")!!)?.let { browse.pickSource(it) }
-    if (all && browse.source != Source.LOCAL) browse.pickMode(BrowseMode.UNIFIED)
-    SearchScope.of(p.getString(SearchScope.PREF, null))?.let { browse.search.pick(it) }
+    // (theme, tabs, the page's source, the search's scope, and what the user's own files show)
+    browse.settingsAgain()
+    videos.again()
     // (the timing of the songs on the screen; the others' is read when they come)
-    val shown = store.value.let { s -> listOfNotNull(s.track) + s.upNext }.map { it.id }
-    for (id in shown) lyricOffsets.kept(id).let { (shift, start) -> lyricOffsets.putKept(id, shift, start) { it.run() } }
+    lyricOffsets.again(listOfNotNull(store.value.track?.id) + store.value.upNext.map { it.id })
     local.soundChanged(); local.queueChanged()
     val l = p.getString(PcLanguage.PREF, language.now)!!
     if (l != language.now && l in PcLanguage.ALL) speak(l, keepLyrics = true)
