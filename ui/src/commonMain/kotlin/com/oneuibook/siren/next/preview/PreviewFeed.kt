@@ -54,7 +54,7 @@ class PreviewFeed(
         private const val OUT_MS = 220
         private const val READY_MS = 15_000L
         private const val LOOK_MS = 80L
-        /** A song the player still told of as playing just after it stopped is looked at once more. */
+        /** Told of as playing so soon after it was asked to stop, the player's song is looked at once more. */
         private const val SETTLE_MS = 1_500L
         private const val ASKS_MOST = 5
         /** So many songs in a row that can't be heard: nothing can, now. */
@@ -320,13 +320,14 @@ class PreviewFeed(
         else { held = true; quiet() }
     }
 
-    /** The player's song sounds: the user started it, and the preview gives way. */
+    /** The player's song sounds: the user started it, and the preview gives way at once. */
     private fun started() {
-        if (!open || held) return
-        val since = clock() - asideAt
-        if (since < SETTLE_MS) { scope.launch { delay(SETTLE_MS / 2); if (open && !held && player.sounds && clock() - asideAt >= SETTLE_MS / 2) yields() }; return }
         // (nothing is heard here yet: the player's song goes on until something is)
-        if (playing || waiting?.isActive == true) yields()
+        if (!open || held || (!playing && waiting?.isActive != true)) return
+        if (clock() - asideAt >= SETTLE_MS) { yields(); return }
+        // (it was only just asked to stop: a word from before that is no wish of the user's)
+        quiet()
+        waiting = scope.launch { delay(SETTLE_MS / 2); if (player.sounds) yields() else go() }
     }
 
     private fun yields() { held = true; quiet(); letGo(); player.stay() }
