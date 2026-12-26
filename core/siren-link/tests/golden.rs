@@ -120,6 +120,7 @@ fn peer(v: &Value) -> Peer {
         form: text(v, "form"),
         app: text(v, "app"),
         spotify_device: text(v, "spotifyDevice"),
+        spotify_name: text(v, "spotifyName"),
         title: text(v, "title"),
         artist: text(v, "artist"),
         playing: v["playing"] == true,
@@ -129,7 +130,7 @@ fn peer(v: &Value) -> Peer {
 
 fn peer_json(p: &Peer) -> Value {
     without_empty(json!({ "id": p.id, "name": p.name, "form": p.form, "app": p.app,
-        "spotifyDevice": p.spotify_device, "title": p.title, "artist": p.artist, "playing": p.playing }))
+        "spotifyDevice": p.spotify_device, "spotifyName": p.spotify_name, "title": p.title, "artist": p.artist, "playing": p.playing }))
 }
 
 const KINDS: [(PlaceKind, &str); 6] = [

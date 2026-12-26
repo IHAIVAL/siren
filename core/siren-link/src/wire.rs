@@ -277,6 +277,8 @@ pub struct Peer {
     pub app: String,
     /// Its own Spotify Connect device id, when it has one: that row is not listed twice.
     pub spotify_device: String,
+    /// What its players are called on Spotify Connect: one name, though a PC's two players have an id each.
+    pub spotify_name: String,
     pub title: String,
     pub artist: String,
     pub playing: bool,
@@ -292,6 +294,7 @@ impl Peer {
             .put("form", &*self.form)
             .put("app", &*self.app)
             .put("spotifyDevice", &*self.spotify_device)
+            .put_if(!self.spotify_name.is_empty(), "spotifyName", &*self.spotify_name)
             .put("title", &*self.title)
             .put("artist", &*self.artist)
             .put("playing", self.playing)
@@ -307,6 +310,7 @@ impl Peer {
             form: o.text_or("form", "PHONE"),
             app: short("app", 32),
             spotify_device: short("spotifyDevice", 80),
+            spotify_name: short("spotifyName", 80),
             title: short("title", 200),
             artist: short("artist", 200),
             playing: o.bool("playing", false),

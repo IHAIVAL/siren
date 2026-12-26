@@ -6,6 +6,7 @@ import com.oneuibook.siren.next.browse.HomePrefs
 import com.oneuibook.siren.next.browse.UnifiedHome
 import com.oneuibook.siren.next.browse.UnifiedRow
 import com.oneuibook.siren.next.layout.StripShow
+import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.settings.AppPrefs
 import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.settings.Ground
@@ -58,7 +59,7 @@ class LookShareTest {
         a.prefs.edit().putString(HomePrefs.OLD_ORDER, HomePrefs.USER_ROWS.reversed().joinToString(",")).apply()
         a.prefs.edit().putString(UnifiedHome.ORDER, UnifiedRow.entries.reversed().joinToString(",") { it.id }).apply()
         val each: List<() -> Unit> = AppPrefs.THEMES.map { { app.setTheme(it) } } + AppPrefs.KEYS.map { { app.setAccent(it) } } +
-            StripShow.entries.map { { Looks.setStrip(a.prefs, it) } } + CanvasStore.Mode.entries.map { { Looks.setCanvas(a.prefs, it) } } +
+            StripShow.entries.map { { Looks.setStrip(a.prefs, it) } } + CoverLook.entries.map { { Looks.setCoverLook(a.prefs, it) } } + CanvasStore.Mode.entries.map { { Looks.setCanvas(a.prefs, it) } } +
             ArtChange.AUTO.map { { Looks.setArtChange(a.prefs, false, it) } } + ArtChange.BUTTON.map { { Looks.setArtChange(a.prefs, true, it) } } +
             Ground.entries.map { { Ground.set(a.prefs, it) } } + { Ground.setStrength(a.prefs, 40) } + { Looks.setArtChangePool(a.prefs, ArtChange.Style.ZOOM, false) } +
             Fonts.Weight.entries.map { { Fonts.setWeight(a.prefs, it) } } + Fonts.Caption.entries.map { { Fonts.setCaption(a.prefs, it) } }

@@ -70,6 +70,8 @@ struct Device {
     /// The files of its library, by the songs' ids.
     files: Mutex<BTreeMap<String, PathBuf>>,
     free: AtomicI64,
+    /// What its players are called on Spotify Connect.
+    connect: Mutex<String>,
     /// What was put among its songs.
     kept: Mutex<Vec<Kept>>,
 }
@@ -138,6 +140,7 @@ impl Shell for Of {
             form: "PHONE".into(),
             app: "3.11.0".into(),
             spotify_device: String::new(),
+            spotify_name: self.get().connect.lock().unwrap().clone(),
         }
     }
     fn secret(&self) -> Option<Vec<u8>> {
@@ -326,6 +329,7 @@ impl World {
             ways: Mutex::default(),
             awake: AtomicBool::new(false),
             dir: Scratch::new(&format!("link_{id}")),
+            connect: Mutex::default(),
             files: Mutex::default(),
             free: AtomicI64::new(i64::MAX / 4),
             kept: Mutex::default(),
@@ -1160,6 +1164,18 @@ fn two_sirens_pair_find_each_other_and_talk_over_sockets() {
 }
 
 /// Every device looks on its own, as the system's service discovery does all the time.
+/// A PC tells what its players are called on Spotify Connect, and the others hear when that changes.
+#[test]
+fn a_siren_tells_its_name_on_connect() {
+    let (w, a, b, _) = three();
+    let told = || a.peer("tabtabtab1").spotify_name;
+    assert_eq!(told(), "");
+    *b.connect.lock().unwrap() = "Siren PC (6167)".into();
+    b.link().state_changed();
+    w.pump();
+    assert_eq!(told(), "Siren PC (6167)");
+}
+
 fn discover_all(w: &World, what: Service, all: &[&Arc<Device>]) {
     for d in all {
         discover(w, what, d);

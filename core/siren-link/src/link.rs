@@ -81,6 +81,7 @@ pub struct About {
     pub form: String,
     pub app: String,
     pub spotify_device: String,
+    pub spotify_name: String,
 }
 
 /// The app and the system around the link.
@@ -1070,6 +1071,7 @@ impl Desk {
             form: a.form,
             app: a.app,
             spotify_device: a.spotify_device,
+            spotify_name: a.spotify_name,
             // (over the Wi-Fi's own sockets: another carrier has no lanes)
             files: self.net.is_some(),
             ..Peer::default()

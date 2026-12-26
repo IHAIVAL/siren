@@ -76,13 +76,13 @@ internal val Clip.shape: Float get() = w.toFloat() / picH.coerceAtLeast(1)
 
 /**
  * [clip] over the still cover that stands in the same place, without sound: there once its first picture is, moving while [play],
- * and one gives way to the next as the covers do. It takes no mouse. [form]: the cover's own shape and edge.
+ * and one gives way to the next as the covers do. It takes no mouse. [form]: the cover's own shape and edge. [first] is told once it is there.
  */
 @Composable
-internal fun MovingCover(players: ClipPlayers, clip: Clip?, play: Boolean, modifier: Modifier = Modifier, form: Modifier = Modifier) = Clips(clip, modifier) { c ->
+internal fun MovingCover(players: ClipPlayers, clip: Clip?, play: Boolean, modifier: Modifier = Modifier, form: Modifier = Modifier, first: (Clip) -> Unit = {}) = Clips(clip, modifier) { c ->
     var there by remember { mutableStateOf(false) }
     val k by animateFloatAsState(if (there) 1f else 0f, tween(APPEAR_MS), label = "clip")
-    ClipPicture(players, c, play, Modifier.fillMaxSize().testTag(TAG_MOVING).graphicsLayer { alpha = k }.then(form)) { there = true }
+    ClipPicture(players, c, play, Modifier.fillMaxSize().testTag(TAG_MOVING).graphicsLayer { alpha = k }.then(form)) { there = true; first(c) }
 }
 
 /** [one] for each clip there is, the going one fading out as the coming one fades in. */

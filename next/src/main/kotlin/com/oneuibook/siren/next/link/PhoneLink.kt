@@ -21,6 +21,7 @@ import com.oneuibook.siren.next.spotify.localDeviceName
 private class PhoneLink(private val app: SirenApp) : LinkHost {
     override val spotify get() = app.spotify
     override val spotifyDevice get() = SpotifyWebDevice.deviceId.orEmpty()
+    override val spotifyName get() = SpotifyWebDevice.connectName
     override val awake get() = app.dormant.awake
     override val onScreen get() = app.onScreen
     override val listens get() = true

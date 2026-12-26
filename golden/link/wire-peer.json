@@ -59,6 +59,10 @@
 {"name": "only an id", "in": {"json": {"id": "phonephone1"}},
  "out": {"peer": {"id": "phonephone1", "form": "PHONE"}, "json": {"id": "phonephone1", "name": "", "form": "PHONE", "app": "", "spotifyDevice": "", "title": "", "artist": "", "playing": false}}},
 {"name": "no id", "in": {"json": {"name": "x"}}, "out": null},
-{"name": "nothing", "in": {"json": null}, "out": null}
+{"name": "nothing", "in": {"json": null}, "out": null},
+{"name": "a name on Spotify Connect", "in": {"json": {"id": "pcpcpcpc01", "name": "거실PC", "form": "PC", "app": "0.14.0", "spotifyDevice": "dev1", "spotifyName": "Siren PC (6167)", "title": "Song", "artist": "Artist", "playing": true}},
+ "out": {"peer": {"id": "pcpcpcpc01", "name": "거실PC", "form": "PC", "app": "0.14.0", "spotifyDevice": "dev1", "title": "Song", "artist": "Artist", "playing": true, "spotifyName": "Siren PC (6167)"}, "json": {"id": "pcpcpcpc01", "name": "거실PC", "form": "PC", "app": "0.14.0", "spotifyDevice": "dev1", "title": "Song", "artist": "Artist", "playing": true, "spotifyName": "Siren PC (6167)"}}},
+{"name": "a name on Spotify Connect of 81", "in": {"json": {"id": "pcpcpcpc01", "name": "거실PC", "form": "PC", "app": "0.14.0", "spotifyDevice": "dev1", "spotifyName": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn", "title": "Song", "artist": "Artist", "playing": true}},
+ "out": {"peer": {"id": "pcpcpcpc01", "name": "거실PC", "form": "PC", "app": "0.14.0", "spotifyDevice": "dev1", "title": "Song", "artist": "Artist", "playing": true, "spotifyName": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"}, "json": {"id": "pcpcpcpc01", "name": "거실PC", "form": "PC", "app": "0.14.0", "spotifyDevice": "dev1", "title": "Song", "artist": "Artist", "playing": true, "spotifyName": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"}}}
 ]
 }

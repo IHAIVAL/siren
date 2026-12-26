@@ -46,12 +46,14 @@ import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.soft
+import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.settings.AppPrefs
 import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.ui.ArtChange
 import com.oneuibook.siren.next.ui.ArtChangeDemoStage
 import com.oneuibook.siren.next.ui.artChangeName
+import com.oneuibook.siren.next.ui.coverLookName
 import kotlin.math.roundToInt
 
 private fun look(app: PcApp, key: String, name: Int, note: Int?, on: () -> Boolean) = Setting.Turn(name, note, on) { Looks.set(app.prefs, key, it) }
@@ -66,7 +68,19 @@ internal fun playerRows(app: PcApp): List<Settings> = listOf(Settings(R.string.p
     look(app, Looks.WAVE, R.string.seek_wave, R.string.pc_seek_wave_note) { Looks.wave },
     look(app, Looks.RAINBOW, R.string.badge_rainbow, R.string.pc_badge_rainbow_note) { Looks.rainbow },
     look(app, Looks.SHOW_TOTAL, R.string.show_total, R.string.pc_show_total_note) { Looks.showTotal },
+    Setting.Own(R.string.cover_look, R.string.cover_look_note, R.string.cover_spin, *CoverLook.entries.map(::coverLookName).toIntArray()) { CoverLooks(app) },
     Setting.Own(R.string.art_change, R.string.pc_art_change_note, R.string.art_change_auto, R.string.art_change_button, R.string.art_change_pool, *ArtChange.Style.entries.map(::artChangeName).toIntArray()) { ArtChanges(app) }))
+
+/** What the cover stands as in the player over the whole window and in the panel. */
+@Composable
+private fun CoverLooks(app: PcApp) {
+    SettingRow(stringResource(R.string.cover_look), stringResource(R.string.cover_look_note)) {
+        Picker(Looks.COVER_LOOK, CoverLook.entries.map { it.key to stringResource(coverLookName(it)) }, Looks.coverLook.key) { Looks.setCoverLook(app.prefs, CoverLook.of(it)) }
+    }
+    if (Looks.coverLook != CoverLook.LP) return
+    val name = stringResource(R.string.cover_spin)
+    SettingRow(name) { Toggle(Looks.coverSpin, name) { Looks.set(app.prefs, Looks.COVER_SPIN, it) } }
+}
 
 /** 설정 > 홈·탐색: how its pages look, as on the phone. */
 internal fun homeLookRows(app: PcApp) = Settings(null,

@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.output
 
 import com.oneuibook.siren.next.core.ffi.Peer
 import com.oneuibook.siren.next.spotify.Device
+import com.oneuibook.siren.next.spotify.DeviceNames
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.OutputLabel
@@ -24,13 +25,14 @@ object Outputs {
         /** [route] null: this phone's own speaker. */
         data class Local(val route: Route?, override val current: Boolean) : Row
         data class Connect(val device: Device, override val current: Boolean) : Row
-        data object ConnectHeader : Row
         /** No Connect device to show, or the list could not be loaded ([limited]: Spotify's request limit). */
         data class ConnectNote(val limited: Boolean) : Row
         data object FindBluetooth : Row
-        /** Siren 링크: "내 Siren 기기", the user's other Sirens on the same Wi-Fi. */
-        data object SirenHeader : Row
-        data class Siren(val peer: Peer, override val current: Boolean) : Row
+        /**
+         * Siren 링크: one of the user's other Sirens on the same Wi-Fi. [player]: the sound comes from that Siren's own player on
+         * Spotify Connect ([ownerOf]), not from Spotify's app on its device.
+         */
+        data class Siren(val peer: Peer, override val current: Boolean, val player: Boolean = false) : Row
     }
 
     /** What picking a row does, in order. */
@@ -87,20 +89,21 @@ object Outputs {
         // (one device stands there once: where Spotify's own app is on a Siren's device under the same name, the Siren is it, and
         // it is the one playing while that app plays)
         fun on(p: Peer, name: String) = p.name.trim().equals(name.trim(), true)
-        if (sirens.isNotEmpty()) {
-            out += Row.SirenHeader
-            sirens.forEach { p -> out += Row.Siren(p, if (output.kind == OutputDevice.Kind.SIREN) !sirenLost && output.id == p.id else spotify && output.remote && on(p, output.name)) }
+        val owner = if (spotify) ownerOf(output, sirens) else null
+        sirens.forEach { p ->
+            out += when {
+                output.kind == OutputDevice.Kind.SIREN -> Row.Siren(p, !sirenLost && output.id == p.id)
+                owner != null -> Row.Siren(p, p == owner, player = p == owner)
+                else -> Row.Siren(p, spotify && output.elsewhere && on(p, output.name))
+            }
         }
-        // (a Siren of the list is not listed again as its Spotify Connect device)
-        val sirenDevices = sirens.mapNotNull { it.spotifyDevice.ifEmpty { null } }.toSet()
         if (spotify) {
-            out += Row.ConnectHeader
             // (2.11.1, user 12-15 "와이파이 없는데 저새끼가 왜 떠", the S20's "Siren Next (승원의 S20+)" listed on mobile data:
             // a Siren is reached through Siren 링크 only (2.11.0 dropped the Spotify transfer between Sirens), so another
             // Siren's own Connect device is never a row, unless it is the one playing now)
             // (12-26, user "이기기 아래에 저것들은 좀 정리해야할닷": a browser's web player is a tab left open somewhere, so it is
             // a row only while it is the one playing)
-            val list = connect.orEmpty().filter { d -> d.id != inAppId && d.id !in sirenDevices && sirens.none { on(it, d.name) } &&
+            val list = connect.orEmpty().filter { d -> d.id != inAppId && ownerOf(d.id, d.name, sirens) == null && sirens.none { on(it, d.name) } &&
                 !((sirenDevice(d.name) || webPlayer(d.name)) && !(output.remote && d.id == output.id)) }
             // (2.10.3, user 12-14 screenshot: "다른 기기가 없어요" under the user's other Sirens listed just above it: said
             // only when there is no other device at all; Spotify's request limit is still said)
@@ -111,8 +114,27 @@ object Outputs {
         return out
     }
 
+    /**
+     * Whose own player the Connect device [id] called [name] is, of the user's Sirens in reach: it is no row of its own then, the
+     * Siren is (12-26, user "ㅇㅇ 그쪽 정리" on a list with one PC in two rows). Only what is certain, or a device would be missing from the
+     * list: the id a Siren told; else the Connect name it told, when just one told it (a PC has two players of one name, with an id each);
+     * else, of the PCs that tell no name (up to 0.14.0), the one whose name makes it.
+     */
+    fun ownerOf(id: String, name: String, sirens: List<Peer>): Peer? {
+        val n = name.trim()
+        sirens.firstOrNull { it.spotifyDevice.isNotEmpty() && it.spotifyDevice == id }?.let { return it }
+        if (n.isEmpty()) return null
+        return sirens.singleOrNull { it.spotifyName.trim() == n }
+            ?: if (sirens.any { it.spotifyName.trim() == n }) null
+            else sirens.singleOrNull { it.spotifyName.isEmpty() && it.form == DeviceForm.Form.PC.name && DeviceNames.pcConnectName(it.name.trim()) == n }
+    }
+
+    /** The Siren whose own player [output] is; null: it is none's. */
+    private fun ownerOf(output: OutputDevice, sirens: List<Peer>): Peer? =
+        if (output.elsewhere && output.kind != OutputDevice.Kind.SIREN) ownerOf(output.id, output.name, sirens) else null
+
     /** A Siren app's own Connect device, by the name it registers ("Siren 테스트 (Galaxy S20+)", "Siren (…)"). */
-    internal fun sirenDevice(name: String): Boolean = com.oneuibook.siren.next.spotify.DeviceNames.isRegistered(name)
+    internal fun sirenDevice(name: String): Boolean = DeviceNames.isRegistered(name)
 
     private val WEB_PLAYER = Regex("^Web Player( \\(.*\\))?$", RegexOption.IGNORE_CASE)
 
@@ -151,18 +173,22 @@ object Outputs {
         Row.FindBluetooth -> listOf(Step.BluetoothSettings)
         is Row.Siren -> when {
             // (one whose Spotify app plays is marked too: picked, its Siren takes the song over)
-            row.current && output.kind == OutputDevice.Kind.SIREN -> emptyList()
+            row.player || row.current && output.kind == OutputDevice.Kind.SIREN -> emptyList()
             // (nothing here and that Siren has a song: its remote, nothing moved; else what is here (also another Siren's
             // song this one is the remote of) goes on there)
             !somethingHere -> if (row.peer.title.isNotEmpty()) listOf(Step.Attach(row.peer)) else emptyList()
             else -> listOf(Step.Hand(row.peer))
         }
-        Row.ConnectHeader, is Row.ConnectNote, Row.SirenHeader -> emptyList()
+        is Row.ConnectNote -> emptyList()
     }
 
-    /** The label of where the sound is now (§4): the Connect device, else the system's local route, else this phone. */
-    fun label(output: OutputDevice, systemRoute: Route?, phone: Glyph = Glyph.DEVICE_PHONE): OutputLabel = when {
+    /**
+     * The label of where the sound is now (§4): the Connect device, else the system's local route, else this phone. One of [sirens]
+     * goes by the name and icon of its row in the list, its own Connect player too.
+     */
+    fun label(output: OutputDevice, systemRoute: Route?, phone: Glyph = Glyph.DEVICE_PHONE, sirens: List<Peer> = emptyList()): OutputLabel = when {
         output.kind == OutputDevice.Kind.SIREN -> OutputLabel(output.name, sirenGlyph(output.type))
+        ownerOf(output, sirens) != null -> ownerOf(output, sirens)!!.let { OutputLabel(it.name, sirenGlyph(it.form)) }
         output.remote -> OutputLabel(output.name, connectGlyph(output.type, output.name))
         systemRoute != null && systemRoute.kind != OutputDevice.Kind.THIS_PHONE -> OutputLabel(systemRoute.name, routeGlyph(systemRoute))
         else -> OutputLabel("", phone)

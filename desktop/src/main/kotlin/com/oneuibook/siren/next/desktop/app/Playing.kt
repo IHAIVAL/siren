@@ -150,9 +150,10 @@ internal fun PcApp.hostOfPlays() = object : PlayRouter.Host {
 
 /** Spotify's player speaks (the phone's SpotifyWebDevice.listener). */
 internal fun PcApp.hearsSpotify() = object : PcSpotifyDevice.Listener {
-    override fun onReady(deviceId: String) { loud.tellPage(); connect.onDeviceReady(deviceId); tellAge() }
+    override fun onReady(deviceId: String) { loud.tellPage(); connect.onDeviceReady(deviceId); tellAge(); link.tellOfMe() }
     override fun onMoved(from: String, id: String, going: Boolean) {
         loud.tellPage()
+        link.tellOfMe()
         val at = connect.reportedDevice?.id
         when {
             // (what plays is another source's, or another device's of the account)
