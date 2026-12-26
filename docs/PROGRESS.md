@@ -40,7 +40,7 @@ PC에 남은 것: `SoloistFiles`(파일, zip, 서명), `SoloistZip`, `SoloistFet
 - `SkipFade`도 옮김: 목록에 없었지만 옮기는 규칙이 씀(PC의 웹 플레이어도 같은 것을 씀).
 - 폰의 문자열 33개를 먼저 넣음(`strings_soloist.xml` 세 언어): `SoloistView`가 폰에서 컴파일되려면 있어야 함. PC와 같은 이름이고 PC는 자기 말을 그대로 씀. zip, 고르기, Windows가 나오던 여섯은 폰의 말로 바꿈. SP5가 다듬을 초안.
 
-**PC 줄(`h2ucww`)과 합칠 때**: `phoneParts`의 긴 목록은 건드리지 않고 `into(…)` 아래에 `from` 한 묶음을 따로 둠. `h2ucww` `ef76b0d2`에 합쳐 보니 부딪친 곳은 `desktop/…/app/Playing.kt`의 import 한 곳뿐: `PcVoices`는 남기고 `PcSpotifyDevice` 줄은 지움.
+**PC 줄(`h2ucww`)과 합칠 때**: `phoneParts`의 긴 목록은 건드리지 않고 `into(…)` 아래에 `from` 한 묶음을 따로 둠. `h2ucww` `ef76b0d2`에 합쳐 보니 부딪친 코드는 `desktop/…/app/Playing.kt`의 import 한 곳뿐: `PcVoices`는 남기고 `PcSpotifyDevice` 줄은 지움. 그 뒤의 `20e77da3`도 같음(합쳐지는지만 봄). 기기 메뉴 정리(`8k2tqs` `7ce84a9d`)까지 들어오면 같은 파일의 `hearsSpotify()` 첫 두 줄도 부딪침: `OneSpotifyDevice.Listener`로 두고 `onReady`는 `link.tellOfMe()`가 있는 저쪽 줄.
 
 **무손실 중 조작의 수정(LC1, `5b28th` `1d752d6c`)과 합칠 때**: 옛 자리에 쓴 커밋이라 `SpotifySoloist.kt`의 세 곳이 부딪침. ① 소켓의 람다는 이쪽 `p.socket(…)`을 두고 그 안에 저쪽 `else SoloistControls.answer(…)` 줄. ② `hears`는 저쪽 두 줄 다음에 이쪽 `account` 줄. ③ `send`는 저쪽 것으로, 보내는 글은 `SoloistText.command(…)`, 크기는 `run?.player?.level(k)`. 새 파일 `SoloistControls.kt`는 `spotify/soloist/`로 옮기고 `desktop/build.gradle.kts`의 여덟 이름에 더함. 합쳐 본 결과는 패치 하나로 프로젝트 파일 `soloist/lc1-on-shared-rules.patch`(`h2ucww` + 이 브랜치 위). LC1이 들어오면 위 "이 규칙에 없는 것"과 달리 오류 답과 `volume_changed`의 값은 규칙이 앎.
 
