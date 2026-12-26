@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.ui
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.State
@@ -10,6 +12,8 @@ import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
@@ -73,6 +77,27 @@ internal val LocalUnseen = androidx.compose.runtime.staticCompositionLocalOf<() 
 
 /** Comes back once it is seen ([LocalUnseen]). */
 internal suspend fun untilSeen(unseen: () -> Boolean) { if (unseen()) androidx.compose.runtime.snapshotFlow(unseen).first { !it } }
+
+/**
+ * A finger on the player: where it came down goes into [at] (px, in this box), and while it may yet pull the player down what
+ * goes with the player is made the picture it is on its way ([PlayerMotion.hold]). Where that is so is the player's drag's own
+ * rule: nothing raised over it, and not the full window of a split ([beside]: it stands beside the pages). Lifted, or once
+ * another has taken the finger up (the seek bar, a list, the cover's swipe, a pull up), they are let go of.
+ */
+internal fun Modifier.playerTouch(motion: PlayerMotion, at: FloatArray, beside: Boolean): Modifier = pointerInput(motion, beside) {
+    awaitEachGesture {
+        val dn = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        at[0] = dn.position.x; at[1] = dn.position.y
+        if (motion.progress.let { it.lyrics > 0f || it.sheet > 0f || beside && it.expand > 0.001f }) return@awaitEachGesture
+        motion.hold()
+        try {
+            do {
+                val e = awaitPointerEvent(PointerEventPass.Final)
+                val elses = !motion.has(motion.open) && e.changes.any { it.pressed && it.previousPressed && it.isConsumed }
+            } while (!elses && e.changes.any { it.pressed })
+        } finally { motion.letGo() }
+    }
+}
 
 /** A scope of its own: what [content] reads composes it again, and nothing round it. */
 @Composable

@@ -469,13 +469,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         // strip raises the queue and nothing else; one that began on the plateau or the cover, the song info. Where the
         // finger came down, in this box's own px: the drag itself is first told of the finger a touch slop further up.)
         val downAt = remember { floatArrayOf(0f, 0f) }
-        val downSeen = Modifier.pointerInput(Unit) {
-            awaitEachGesture {
-                val dn = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                downAt[0] = dn.position.x; downAt[1] = dn.position.y
-            }
-        }
-        val playerDrag = downSeen.pointerInput(kind) {
+        val playerDrag = Modifier.playerTouch(motion, downAt, beside = splits).pointerInput(kind) {
             var target: androidx.compose.animation.core.Animatable<Float, *>? = null
             var onStrip = false
             var onCard = false

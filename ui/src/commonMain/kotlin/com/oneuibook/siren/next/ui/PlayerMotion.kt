@@ -162,7 +162,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      * touch of the music bar until the way starts ([drawAhead]). Let go of between the two, the pictures were made again on
      * the first step of a drag (docs/STUTTER_ROUND3_PLAN.md U3).
      */
-    val pictured: Boolean get() = ahead || kept
+    val pictured: Boolean get() = ahead || kept || holding
     /** From the finger's touch until the way starts. */
     private var kept by mutableStateOf(false)
     /** The finger is on the music bar. */
@@ -193,9 +193,31 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** The finger has left the music bar, with a way of the player's or without. */
     fun touchOver() { touched = false }
 
+    /** A finger is down on the player standing open, where it can pull it down ([hold]). */
+    private var holding by mutableStateOf(false)
+
+    /**
+     * A finger is down on the player standing open, and pulled down it takes the player with it ([playerTouch]): what goes with
+     * the way is the picture it is on it from here on ([pictured]), the pages under it too if they are not yet. Made on the
+     * first step of the pull, they held up its first two frames for 60 to 73 ms each (docs/STUTTER_ROUND4_PLAN.md V4). The
+     * player waits for nothing: it is the finger's. [letGo] as the finger is lifted, or has turned out to be something else's.
+     */
+    fun hold() {
+        if (holding || open.value < 1f || open.isRunning || com.oneuibook.siren.next.look.Without.AHEAD.now) return
+        holding = true
+        if (keeping) pagesKept = true
+        scope.launch {
+            val m = com.oneuibook.siren.next.ci.FrameStats.moveBegan("player held ready")
+            try { repeat(2) { withFrameNanos { } } } finally { com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
+        }
+    }
+    fun letGo() { holding = false }
+
     /** The pages under the player standing open are drawn, unseen, and stay the picture they are on its way ([keepPages]). */
     var pagesKept by mutableStateOf(false)
         private set
+    /** [keepPages] runs, and the player stands open. */
+    private var keeping = false
 
     /**
      * Runs while the player is on the screen over the pages: once it stands open and nothing moves, they are drawn under it
@@ -206,11 +228,12 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         try {
             snapshotFlow { open.value >= 1f }.collectLatest { stands ->
                 pagesKept = false
-                if (!stands || !PAGES_AS_PICTURES) return@collectLatest
+                keeping = stands && PAGES_AS_PICTURES
+                if (!keeping) return@collectLatest
                 do Moving.rest() while (!Moving.resting)
                 pagesKept = true
             }
-        } finally { pagesKept = false }
+        } finally { pagesKept = false; keeping = false }
     }
 
     private fun springOf(a: Animatable<Float, *>) = if (a === sheet || a === lyrics) PANEL_SPRING else PLAYER_SPRING
@@ -225,6 +248,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
 
     /** Where [a] is asked to be: where the finger has it, else its value. */
     fun at(a: Animatable<Float, *>): Float = if (held === a) heldAt else a.value
+    /** A finger has [a]. */
+    internal fun has(a: Animatable<Float, *>) = held === a
 
     /** A finger moved [a] by [delta] (progress units). */
     fun drag(a: Animatable<Float, *>, delta: Float): kotlinx.coroutines.Job = dragTo(a, at(a) + delta)
