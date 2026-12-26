@@ -1,0 +1,176 @@
+== before 1
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
+running 1 test
+test web::tmp_after_a_sign_in ...   0 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+  9898 ms in front: "tao window" class "Window Class" own true thread 9584 seen false 0x5018c
+10266 ms Ok("the player")
+-- round 0
+  10387 ms in front: "tao window" class "Window Class" own true thread 9584 seen false 0x10226
+15940 ms Ok("the site")
+  15967 ms in front: "siren test: sign-in" class "Window Class" own true thread 9584 seen true 0x10234
+19571 ms accounts.spotify.com
+22572 ms sign out
+22590 ms closed
+22596 ms the lyrics window is asked for
+  22619 ms in front: "the lyrics window" class "Window Class" own true thread 5748 seen true 0x2022e
+29602 ms the lyrics window ends
+  29640 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+-- round 1
+32857 ms Ok("the site")
+  32936 ms in front: "siren test: sign-in" class "Window Class" own true thread 9584 seen true 0x3026e
+35077 ms accounts.spotify.com
+38078 ms sign out
+38092 ms closed
+38095 ms the lyrics window is asked for
+  38101 ms in front: "" class "" own false thread 0 seen false 0x0
+  38119 ms in front: "the lyrics window" class "Window Class" own true thread 6076 seen true 0x6023c
+38831 ms the page moved
+38832 ms the page moved
+38832 ms the page moved
+45832 ms the lyrics window ends
+  45872 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+-- round 2
+48964 ms Ok("the site")
+  49017 ms in front: "siren test: sign-in" class "Window Class" own true thread 9584 seen true 0x50280
+50507 ms accounts.spotify.com
+53507 ms sign out
+53525 ms closed
+53530 ms the lyrics window is asked for
+  53555 ms in front: "the lyrics window" class "Window Class" own true thread 10172 seen true 0x60234
+54262 ms the page moved
+54262 ms the page moved
+54262 ms the page moved
+61263 ms the lyrics window ends
+  61301 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+ok
+== fixed 1
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+running 1 test
+test web::tmp_after_a_sign_in ...   0 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+2810 ms Ok("the player")
+-- round 0
+5779 ms Ok("the site")
+  5822 ms in front: "siren test: sign-in" class "Window Class" own true thread 8552 seen true 0x8023a
+7209 ms accounts.spotify.com
+10209 ms sign out
+10226 ms closed
+10231 ms the lyrics window is asked for
+  10257 ms in front: "the lyrics window" class "Window Class" own true thread 8308 seen true 0x40192
+17244 ms the lyrics window ends
+  17283 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+-- round 1
+20430 ms Ok("the site")
+  20485 ms in front: "siren test: sign-in" class "Window Class" own true thread 8552 seen true 0x80280
+21752 ms accounts.spotify.com
+24752 ms sign out
+24770 ms closed
+24773 ms the lyrics window is asked for
+  24796 ms in front: "the lyrics window" class "Window Class" own true thread 10088 seen true 0x80254
+30501 ms the page moved
+30501 ms the page moved
+30501 ms the page moved
+37501 ms the lyrics window ends
+  37541 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+-- round 2
+41702 ms Ok("the site")
+  41768 ms in front: "siren test: sign-in" class "Window Class" own true thread 8552 seen true 0x5021e
+42320 ms accounts.spotify.com
+45320 ms sign out
+45337 ms closed
+45341 ms the lyrics window is asked for
+  45363 ms in front: "the lyrics window" class "Window Class" own true thread 9512 seen true 0x70090
+46087 ms the page moved
+46088 ms the page moved
+46088 ms the page moved
+53088 ms the lyrics window ends
+  53130 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+ok
+== before 2
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+running 1 test
+test web::tmp_after_a_sign_in ...   0 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+  693 ms in front: "tao window" class "Window Class" own true thread 6652 seen false 0x60074
+1382 ms Ok("the player")
+-- round 0
+  1499 ms in front: "tao window" class "Window Class" own true thread 6652 seen false 0x70268
+5296 ms Ok("the site")
+  5317 ms in front: "siren test: sign-in" class "Window Class" own true thread 6652 seen true 0x60288
+6935 ms accounts.spotify.com
+9936 ms sign out
+9956 ms closed
+9960 ms the lyrics window is asked for
+  9986 ms in front: "the lyrics window" class "Window Class" own true thread 5376 seen true 0x90266
+16916 ms the page moved
+16916 ms the page moved
+16916 ms the page moved
+23922 ms the lyrics window ends
+  23963 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+-- round 1
+28166 ms Ok("the site")
+  28231 ms in front: "siren test: sign-in" class "Window Class" own true thread 6652 seen true 0x90268
+28800 ms accounts.spotify.com
+31800 ms sign out
+31818 ms closed
+31822 ms the lyrics window is asked for
+  31846 ms in front: "the lyrics window" class "Window Class" own true thread 8372 seen true 0xc0254
+32566 ms the page moved
+32566 ms the page moved
+32566 ms the page moved
+39570 ms the lyrics window ends
+  39609 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+-- round 2
+42620 ms Ok("the site")
+  42670 ms in front: "siren test: sign-in" class "Window Class" own true thread 6652 seen true 0xf023a
+44688 ms accounts.spotify.com
+47688 ms sign out
+47705 ms closed
+47709 ms the lyrics window is asked for
+  47738 ms in front: "the lyrics window" class "Window Class" own true thread 8560 seen true 0xc025e
+48748 ms the page moved
+48748 ms the page moved
+48748 ms the page moved
+55755 ms the lyrics window ends
+  55796 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+ok
+== fixed 2
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+running 1 test
+test web::tmp_after_a_sign_in ...   0 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+1894 ms Ok("the player")
+-- round 0
+5921 ms Ok("the site")
+  5962 ms in front: "siren test: sign-in" class "Window Class" own true thread 1328 seen true 0xd0260
+7649 ms accounts.spotify.com
+10649 ms sign out
+10668 ms closed
+10673 ms the lyrics window is asked for
+  10695 ms in front: "the lyrics window" class "Window Class" own true thread 2280 seen true 0x6020e
+17675 ms the lyrics window ends
+  17714 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+-- round 1
+22623 ms Ok("the site")
+  22677 ms in front: "siren test: sign-in" class "Window Class" own true thread 1328 seen true 0x80204
+24310 ms accounts.spotify.com
+27310 ms sign out
+27330 ms closed
+27339 ms the lyrics window is asked for
+  27360 ms in front: "the lyrics window" class "Window Class" own true thread 5232 seen true 0x11027c
+28121 ms the page moved
+28121 ms the page moved
+28121 ms the page moved
+35122 ms the lyrics window ends
+  35162 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+-- round 2
+41733 ms Ok("the site")
+  41826 ms in front: "siren test: sign-in" class "Window Class" own true thread 1328 seen true 0x40226
+43256 ms accounts.spotify.com
+46257 ms sign out
+46273 ms closed
+46277 ms the lyrics window is asked for
+  46305 ms in front: "the lyrics window" class "Window Class" own true thread 2392 seen true 0xd028c
+51917 ms the page moved
+51917 ms the page moved
+51917 ms the page moved
+58924 ms the lyrics window ends
+  58963 ms in front: "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent" class "CASCADIA_HOSTING_WINDOW_CLASS" own false thread 10112 seen true 0x2017c
+ok
