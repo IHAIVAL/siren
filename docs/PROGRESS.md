@@ -2,6 +2,60 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC의 Soloist 규칙을 폰과 같이 쓰는 자리로 (SP3, 2026-12-26, 브랜치 `claude/project-thread-byppya`, `4ap90z` `e683038d` 위)
+
+계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md` §8.3(이 브랜치에 그 문서와 `SOLOIST_PHONE_PLAN.md`를 같이 넣음, `ctl9ej` `0a3c25d2`의 것 그대로). PC 앱의 화면, 말, 동작은 그대로이고, **폰은 아직 이 코드를 쓰지 않음**(컴파일만 함). 버전은 올리지 않았고 APK도 PC 빌드도 만들지 않음. 새 라이브러리, 크레이트, 권한 없음.
+
+**어디에 무엇이** (`next/src/main/kotlin/com/oneuibook/siren/next/spotify/soloist/`, PC는 `phoneParts`로 같은 파일을 가져감)
+
+| 파일 | 하는 일 | 전의 자리 |
+|---|---|---|
+| `SpotifySoloist.kt` | 켜기, 다시 켜기, 로그인 기다리기, 자기 기기 찾기, 명령, 새 파일로 바꾸기. `SoloistTimes` | PC의 같은 이름 |
+| `OneSpotifyDevice.kt` | 한 기기 뒤에서 웹 플레이어와 Soloist를 바꿔 쓰기. `InAppWeb`, `InAppListener` | PC `PcSpotifyDevice.kt`, `SpotifyPc.Listener` |
+| `SoloistNow.kt`, `SoloistLevel.kt`, `SkipFade.kt`, `SoloistView.kt` | 소켓의 글을 상태로, 크기, 곡을 넘길 때의 페이드, 말 고르기 | PC의 같은 이름 |
+| `SoloistText.kt` | 버전과 남은 날, 문제의 종류(`SoloistTrouble`), 끝난 번호 10, 키 한 줄, 명령의 JSON | PC `SoloistRules.kt`, `SoloistFiles.kt`, `SoloistSocket.kt` |
+| `SoloistHost.kt` | **새 창구**: 규칙이 기기에 묻는 것 전부 | 없었음 |
+
+PC에 남은 것: `SoloistFiles`(파일, zip, 서명), `SoloistZip`, `SoloistFetch`, `SoloistSocket`, Windows의 음량, 화면. 이들을 창구에 잇는 것이 새 파일 `PcSoloist.kt`이고, zip을 직접 고르는 `take(zip)`은 거기에만 있음(폰에는 고른 파일을 실행하는 길이 없음).
+
+**SP4가 채울 것** (폰쪽)
+
+- `SoloistHost`: `connectName`, 있는지 셋(`hasProgram`, `hasNew`, `hasKey`), `begin()`(앱이 켜질 때 남은 것 치우기), `fetch()` / `takeFetched()` / `dropFetched()` / `swap()`, `version()`, `saveKey(줄)`, `erase()`, `play()`, `pair()`.
+- `pair()`는 폰에서 **null을 답함**: 지금 계정의 연결 정보를 지우기만 하면, 다음에 평소처럼 켠 플레이어가 스스로 새 계정을 기다림. 처음 연결은 `turn(true)`만으로 `PAIRING`까지 감.
+- `SoloistHost.Player`: `socket()`(아직 없으면 null. 50ms마다 다시 물음), `level(k)`(SP2의 목소리로. 이미 귀에 맞춘 값이라 다시 제곱하지 않음), `watch(재생 중인지)`, `account(있는지)`(**false인 동안만** `NsdManager`로 알리고, true이거나 `close()`되면 내림. 창의 스레드에서 불림), `drain()`(쓰는 글을 읽음. 폰은 여기서 알림에 필요한 줄만 씀), `stop()`, `close()`(끝날 때까지 기다림).
+- `InAppWeb`: 폰의 `SpotifyWebDevice`를 감쌀 것. `rest()`(기기 목록에서 빠짐), `connect()`(다시 붙음), `resting`, `connecting`, `signOut()`, `setLevel()`, `listener`.
+- `SpotifyPlayback`에 `OneSpotifyDevice`를 주고 `OneSpotifyDevice.Listener`의 `onMoved`, `onNothingLoaded`를 PC의 `app/Playing.kt` `hearsSpotify()`처럼 이음. `quality`가 지금 소리의 음질, `owns(id)`가 "이 앱의 것인지".
+- 파일을 같은 폴더에 더해도 PC로 가지 않음: `phoneParts`가 이름으로 고름. 이 폴더의 위 여덟 파일은 안드로이드의 것도 Windows의 것도 부르면 안 됨(PC가 컴파일하지 못함).
+
+**이 규칙에 없는 것** (SP4가 정할 것. 여기서는 더하지 않음)
+
+- §3.4의 "켜져 있지만 쉬게 함"(10분 뒤 끄기, 휴면 직전)이라는 상태. 지금 `turn(false)`는 사용자가 끈 것과 같음.
+- 소켓의 `volume_changed`(Spotify 앱의 음량 막대)는 `SoloistNow`가 일부러 듣지 않음(PC에서는 Soloist가 스스로 줄임). `--volume-passthrough`로 켜는 폰은 소켓을 감싼 쪽에서 읽어야 함.
+- 소켓의 오류 답(`error`)을 듣지 않음. PC의 무손실 중 조작 버그를 보는 스레드의 몫이라 손대지 않음.
+
+**이름을 아는 길 하나로** (§8.3의 5): `InAppDevice.connectName`. `SpotifyPlayback`이 기기의 종류를 보지 않고 그것에 물음. 전에는 `SpotifyWebDevice`가 아니면 이름이 비어, 같은 폰의 다른 Siren을 남의 기기로 봤을 것.
+
+**계획과 다른 것**
+
+- `SkipFade`도 옮김: 목록에 없었지만 옮기는 규칙이 씀(PC의 웹 플레이어도 같은 것을 씀).
+- 폰의 문자열 33개를 먼저 넣음(`strings_soloist.xml` 세 언어): `SoloistView`가 폰에서 컴파일되려면 있어야 함. PC와 같은 이름이고 PC는 자기 말을 그대로 씀. zip, 고르기, Windows가 나오던 여섯은 폰의 말로 바꿈. SP5가 다듬을 초안.
+
+**PC 줄(`h2ucww`)과 합칠 때**: `phoneParts`의 긴 목록은 건드리지 않고 `into(…)` 아래에 `from` 한 묶음을 따로 둠. `h2ucww` `ef76b0d2`에 합쳐 보니 부딪친 곳은 `desktop/…/app/Playing.kt`의 import 한 곳뿐: `PcVoices`는 남기고 `PcSpotifyDevice` 줄은 지움.
+
+**무손실 중 조작의 수정(LC1, `5b28th` `1d752d6c`)과 합칠 때**: 옛 자리에 쓴 커밋이라 `SpotifySoloist.kt`의 세 곳이 부딪침. ① 소켓의 람다는 이쪽 `p.socket(…)`을 두고 그 안에 저쪽 `else SoloistControls.answer(…)` 줄. ② `hears`는 저쪽 두 줄 다음에 이쪽 `account` 줄. ③ `send`는 저쪽 것으로, 보내는 글은 `SoloistText.command(…)`, 크기는 `run?.player?.level(k)`. 새 파일 `SoloistControls.kt`는 `spotify/soloist/`로 옮기고 `desktop/build.gradle.kts`의 여덟 이름에 더함. 합쳐 본 결과는 패치 하나로 프로젝트 파일 `soloist/lc1-on-shared-rules.patch`(`h2ucww` + 이 브랜치 위). LC1이 들어오면 위 "이 규칙에 없는 것"과 달리 오류 답과 `volume_changed`의 값은 규칙이 앎.
+
+**테스트**
+
+- PC 전체: 259개, 실패 없음(8개는 원래 건너뛰는 것: Windows에서만 도는 1개, 화면을 찍는 7개). Soloist의 옛 테스트는 import와 이름만 바꿨고 묻는 것은 그대로.
+- 폰 전체: 기본 묶음 341개 클래스 2,586개, 실패 없음(103개는 원래 건너뜀). 화면을 움직이는 묶음(`behaviourDebugUnitTest`): 129개 클래스 258개, 실패 없음.
+- 새 테스트: `SoloistOnPhoneTest` 12개(폰처럼 답하는 가짜 기기로 켜기, 처음 연결, 계정이 바뀜, 새 파일, 오래된 파일, 키, 지우기), `OneSpotifyDeviceTest` 4개, `SpotifyPlaybackTest`에 1개(5번의 이름). 진짜 Soloist는 쓰지 않음.
+- `h2ucww` `ef76b0d2`와 합친 코드(올리지 않음)에서 Soloist와 PC 재생 테스트 105개, 실패 없음(1개는 Windows에서만). LC1까지 얹은 코드에서는 109개, 실패 없음. PC 전체는 합친 뒤 그쪽에서 돌릴 것.
+- **Windows에서 돌려 보지 않음.** 이 브랜치를 올려도 CI가 돌지 않으므로, PC 줄이 합친 뒤 만드는 첫 빌드가 처음임.
+
+**[실기기]** (PC 빌드에 실릴 때 그쪽 목록에 한 줄)
+
+- PC에서 무손실이 전처럼 되는지: 켜기, 재생과 음질 줄, 곡 넘기기, 다른 기기로 갔다 오기, 새 파일 받기, 앱을 껐다 켜기.
+
 ## 끊김 4차: 플레이어 여닫기, 끌어내리는 첫 순간, 다 닫힌 다음 프레임 (2026-12-26, 브랜치 `claude/project-thread-7b8o2s`)
 
 계획 `docs/STUTTER_ROUND4_PLAN.md`(`claude/project-thread-kv51b4`)의 V1-a, V1-b, V0, V4, V5. 3.19.0(b206) **다음** 빌드 몫이고 3.19.0에는 없음. 버전은 올리지 않았고 APK도 만들지 않음. 새 라이브러리와 권한 없음. 모양과 움직임의 길이는 그대로. **매끄러워졌는지는 모름: 식은 폰의 새 프레임 기록만 말해 줌.**
