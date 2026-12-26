@@ -668,11 +668,14 @@ object Layout {
     /**
      * [PlayerLayout.coverFoot] of a cover at rest with the preview's place at [preview]. In a narrow pane, where a long line in its
      * letters ([main]: the main screen's, LyricsPrefs) breaks into three, that goes up over its place: as far as those are high.
+     * (12-27: by the letters alone, not by how high the place is: [Classic.Form.V4]'s is two small rows, and the line goes up past it.
+     * On the tablet at 1:1 its letters began 30dp over the foot of the paper and the record)
      */
     private fun footOf(cover: Box, preview: Box, main: Boolean): Float {
         if (preview.h <= 1f || preview.l >= cover.r || preview.r <= cover.l || cover.h <= 0f) return 0f
-        val letter = (if (main) LyricsPrefs.MAIN_PREVIEW_SP else LyricsPrefs.Size.COVER_PREVIEW.baseSp) * preview.h / Classic.lineRoom()
-        val high = lerp(preview.h, maxOf(preview.h, LINES_HIGH * letter), ((LINES_WIDE + 2f - preview.w / letter) / 2f).coerceIn(0f, 1f))
+        val letter = if (main) LyricsPrefs.MAIN_PREVIEW_SP else LyricsPrefs.Size.COVER_PREVIEW.baseSp
+        val two = Classic.lineRoom()
+        val high = lerp(two, maxOf(two, LINES_HIGH * letter), ((LINES_WIDE + 2f - preview.w / letter) / 2f).coerceIn(0f, 1f))
         return ((cover.b - preview.b + high) / cover.h).coerceIn(0f, 0.5f)
     }
 
