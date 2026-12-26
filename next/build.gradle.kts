@@ -25,6 +25,12 @@ val keystoreProps = Properties().apply {
  */
 val withWatch = listOf("debug", "fast")
 
+/**
+ * The builds that get the Linux runtime for Spotify's Soloist (soloist-runtime/, docs/SOLOIST_PHONE_SIREN_PLAN.md 6): the test builds
+ * alone (user card 12-26 20:19 KST "Siren 안에 넣기", asked for those). [CheckSoloistRuntime] looks at each APK.
+ */
+val withSoloistRuntime = listOf("debug", "fast")
+
 android {
     namespace = "com.oneuibook.siren.next"
     // same SDKs as app/ (Compose BOM 2026.11.01 needs compileSdk 37.1)
@@ -64,7 +70,11 @@ android {
 
     // (as the old app: native libraries compressed in the APK; libonnxruntime.so alone is 36 MB stored)
     packaging {
-        jniLibs { useLegacyPackaging = true }
+        jniLibs {
+            useLegacyPackaging = true
+            // (soloist-runtime/ finishes its files itself; its launcher and glibc's loader are no libraries for the NDK to work on)
+            keepDebugSymbols += listOf("**/libsoloist*.so", "**/libglibc_*.so")
+        }
     }
 
     buildFeatures {
@@ -542,6 +552,119 @@ androidComponents {
     onVariants { v ->
         val put = tasks.register<LicenseAssets>("put${v.name.replaceFirstChar { it.uppercase() }}Licenses") { texts.from(tasks.named(if (v.buildType in withWatch) "licensesFast" else "licenses")) }
         v.sources.assets!!.addGeneratedSourceDirectory(put, LicenseAssets::out)
+    }
+}
+
+// ---------------------------------------------------------------- the Linux runtime for Spotify's Soloist (soloist-runtime/README.md)
+// [withSoloistRuntime], at the top, says which builds get it. -PsirenSoloistRuntime: "auto" (as if not said) puts it in where this
+// computer can build it (Linux, a gcc for the phone's processor, Debian's servers) and leaves it out elsewhere, which the app then
+// says; "require" fails there (CI's test builds, next.yml); "off" leaves it out.
+
+/** Builds soloist-runtime/ for each of [abis]: its files into [out], what the APK has to say about them into [texts]. */
+abstract class BuildSoloistRuntime : DefaultTask() {
+    @get:Inject abstract val execs: ExecOperations
+    @get:Internal abstract val dir: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:Input abstract val abis: ListProperty<String>
+    @get:Input abstract val mode: Property<String>
+    /** What this computer lacks for it. */
+    @get:Input abstract val lacks: ListProperty<String>
+    @get:OutputDirectory abstract val out: DirectoryProperty
+    @get:OutputDirectory abstract val texts: DirectoryProperty
+
+    init {
+        // (Debian's servers could not be reached last time: they are asked again)
+        outputs.upToDateWhen { mode.get() == "off" || lacks.get().isNotEmpty() || out.get().asFile.list().orEmpty().isNotEmpty() }
+    }
+
+    @TaskAction fun run() {
+        if (mode.get() !in listOf("auto", "require", "off")) throw GradleException("sirenSoloistRuntime is auto, require or off, not ${mode.get()}")
+        empty()
+        if (mode.get() == "off") return
+        if (lacks.get().isNotEmpty()) return without("it needs ${lacks.get().joinToString()}")
+        for (abi in abis.get()) {
+            val done = execs.exec {
+                commandLine(dir.get().file("make.sh").asFile.path, ARCH.getValue(abi), out.get().dir(abi).asFile.path, "--licences", texts.get().asFile.path)
+                isIgnoreExitValue = true
+            }.exitValue
+            if (done == OFFLINE) return without("Debian's servers cannot be reached")
+            if (done != 0) throw GradleException("soloist-runtime/make.sh ended with $done")
+        }
+    }
+
+    private fun without(why: String) {
+        if (mode.get() == "require") throw GradleException("The Linux runtime for Soloist has to be in this build, but $why")
+        logger.warn("Built without the Linux runtime for Soloist: $why")
+        empty()
+    }
+    private fun empty() { for (d in listOf(out, texts)) d.get().asFile.run { deleteRecursively(); mkdirs() } }
+
+    companion object {
+        const val OFFLINE = 3
+        val ARCH = mapOf("arm64-v8a" to "arm64", "x86_64" to "x86_64")
+
+        fun lacking(abis: List<String>): List<String> {
+            if (System.getProperty("os.name") != "Linux") return listOf("Linux")
+            val arm = System.getProperty("os.arch") == "aarch64"
+            // (native/build.sh's compilers)
+            val gcc = abis.map { if (it == "arm64-v8a") (if (arm) "gcc" else "aarch64-linux-gnu-gcc") else if (arm) "an x86_64 computer" else "gcc" }
+            val path = System.getenv("PATH").orEmpty().split(File.pathSeparator)
+            return (gcc + "python3" + "readelf").distinct().filter { tool -> path.none { File(it, tool).canExecute() } }
+        }
+    }
+}
+
+/** The APK holds the runtime's files as they were built, or, with [runtime] not set, nothing of it at all. */
+abstract class CheckSoloistRuntime : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.NONE) abstract val apk: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val runtime: ConfigurableFileCollection
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val texts: ConfigurableFileCollection
+    @get:OutputFile abstract val report: RegularFileProperty
+
+    @TaskAction fun run() {
+        val want = runtime.asFileTree.files.associateBy { "lib/${it.parentFile.name}/${it.name}" } + texts.asFileTree.files.associateBy { "assets/licenses/${it.name}" }
+        val said = apk.get().asFile.walk().filter { it.extension == "apk" }.map { f ->
+            ZipFile(f).use { z ->
+                val its = z.entries().toList().filter { e -> e.name in want || NAMES.any { it in e.name.lowercase() } }
+                val strange = its.map { it.name } - want.keys
+                val gone = want.keys - its.map { it.name }.toSet()
+                val changed = its.filter { e -> want[e.name]?.let { !it.readBytes().contentEquals(z.getInputStream(e).readBytes()) } ?: false }.map { it.name }
+                if (strange.isNotEmpty() || gone.isNotEmpty() || changed.isNotEmpty())
+                    throw GradleException("The Linux runtime for Soloist in ${f.name}: not to be there $strange, missing $gone, changed on the way $changed")
+                "${f.name}: ${its.size} files of the Linux runtime for Soloist, ${its.sumOf { it.compressedSize } / 1024} KB"
+            }
+        }.toList()
+        if (said.isEmpty()) throw GradleException("No APK in ${apk.get()}: the check reads nothing")
+        report.get().asFile.writeText(said.joinToString("\n", postfix = "\n"))
+        said.forEach { logger.lifecycle(it) }
+    }
+
+    companion object { val NAMES = listOf("soloist", "glibc", "libgcc") }
+}
+
+androidComponents {
+    onVariants { v ->
+        val name = v.name.replaceFirstChar { it.uppercase() }
+        val check = tasks.register<CheckSoloistRuntime>("check${name}SoloistRuntime") {
+            apk.set(v.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+            report.set(layout.buildDirectory.file("reports/soloist-runtime-${v.name}.txt"))
+        }
+        tasks.matching { it.name == "assemble$name" }.configureEach { dependsOn(check) }
+        if (v.buildType !in withSoloistRuntime) return@onVariants
+        val runtime = tasks.register<BuildSoloistRuntime>("build${name}SoloistRuntime") {
+            dir.set(rootProject.layout.projectDirectory.dir("soloist-runtime"))
+            sources.from(fileTree(dir) { exclude("**/test/**", "**/*.md") }, rootProject.file("licenses/texts/LGPL-2.1.txt"))
+            abis.set((android.defaultConfig.ndk.abiFilters + android.buildTypes.getByName(v.buildType!!).ndk.abiFilters).sorted())
+            mode.set(providers.gradleProperty("sirenSoloistRuntime").orElse("auto"))
+            lacks.set(abis.map { BuildSoloistRuntime.lacking(it) })
+            texts.set(layout.buildDirectory.dir("soloist-runtime/${v.name}/licenses"))
+        }
+        v.sources.jniLibs!!.addGeneratedSourceDirectory(runtime, BuildSoloistRuntime::out)
+        tasks.named<LicenseAssets>("put${name}Licenses") { texts.from(runtime.flatMap { it.texts }) }
+        check.configure {
+            this.runtime.from(runtime.flatMap { it.out })
+            texts.from(runtime.flatMap { it.texts })
+        }
     }
 }
 
