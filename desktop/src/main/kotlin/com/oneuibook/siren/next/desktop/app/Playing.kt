@@ -51,22 +51,23 @@ internal fun PcApp.makeLocal() = LocalPlayback(store, folders, prefs,
     sound = LocalSound(prefs) { uri, done ->
         // (a file of this PC's is a "net:" song too, see PcLibrary)
         val id = "local:" + uri.replaceFirst(':', '.')
-        LocalSong.serverSong(id)?.let { n -> ReplayGain.loadNet(uri, net.size(n), { from, len -> net.part(n, from, len) }, io, { main.post(it) }, done) }
+        LocalSong.farSong(id)?.let { n -> ReplayGain.loadNet(uri, net.size(n), { from, len -> net.part(n, from, len) }, io, { main.post(it) }, done) }
             ?: folders.file(id)?.let { File(it.file) }?.let { f -> ReplayGain.loadNet(uri, f.length(), { from, len -> part(f, from, len) }, io, { main.post(it) }, done) }
     },
     later = { ms, f -> main.postDelayed(f, ms) }).also { l ->
-    // (which song could not be played is not told with it: the one asked for last)
-    var refused: LocalSong? = null
-    l.playable = { t -> plays(t).also { if (!it) refused = t } }
+    l.playable = ::plays
     // (of a YouTube Music song the window says why, and keeps saying it: [SongNote])
     l.onFailed = {
         val id = store.value.track?.id
         if (id?.source == Source.YTM) noted(getString(R.string.playback_failed))
-        else say(getString(if (id != null && LocalSong.serverSong(id.value) != null) R.string.playback_failed else R.string.pc_file_failed))
+        else say(getString(if (id != null && LocalSong.farSong(id.value) != null) R.string.playback_failed else R.string.pc_file_failed))
     }
-    l.onUnreachable = { if (refused?.server != null) { say(getString(R.string.net_away)); net.check(again = true) } else say(getString(R.string.pc_file_failed)) }
-    l.onAhead = { now, next -> net.playing(now.server, next?.server) }
-    l.onStreamHeld = { say(getString(R.string.stream_held)) }
+    l.onUnreachable = { t ->
+        if (t?.server != null) { say(getString(R.string.net_away)); net.check(again = true) } else if (t?.lender == null || !link.sayAway(t)) say(getString(R.string.pc_file_failed))
+    }
+    // (of those later in the queue only the ones on another device are asked for, whatever stands with them)
+    l.onAhead = { now, next, later -> net.playing(now.far, next?.far, later) }
+    l.onStreamHeld = { if (store.value.track?.let { link.sayHeld(it.id.value) } != true) say(getString(R.string.stream_held)) }
     l.radio = { seed, page, done ->
         io.execute {
             val r = runCatching { if (page != null) ytmRadio.more(page) else ytmRadio.start(seed.ytm!!) }.getOrNull()
@@ -87,14 +88,14 @@ internal fun PcApp.makeLocal() = LocalPlayback(store, folders, prefs,
 /** What [t] sounds from, or null where it is not. [way]: how a stream of YouTube Music's comes, [bad]: the file could not be opened. */
 internal fun PcApp.voiceOf(t: LocalSong, way: (PcVoices.Way) -> Unit = {}, bad: () -> Unit = {}): Voice? =
     t.ytm?.let { ytmVoice(it, way) }
-        ?: t.server?.let { n -> voices.server(net.stream(n)) }
+        ?: t.far?.let { n -> voices.server(net.stream(n)) }
         ?: folders.file(t.trackId.value)?.let { f -> voices.file(f.file, bad) }
 
 /** The YouTube Music song [video], from its stream. */
 internal fun PcApp.ytmVoice(video: String, way: (PcVoices.Way) -> Unit = {}): Voice = voices.stream(way) { if (!YtmStream.ready(video)) google.ask(); YtmStream.open(video) }
 
-/** Whether [t] can play now: a server's when its server is there or it was kept here, a file's when it is there and opened. */
-private fun PcApp.plays(t: LocalSong): Boolean = t.server?.let(net::playable)
+/** Whether [t] can play now: a server's, or another device's, when its server is there or it was kept here, a file's when it is there and opened. */
+private fun PcApp.plays(t: LocalSong): Boolean = t.far?.let(net::playable)
     ?: (t.net == null || folders.file(t.trackId.value) != null && broken[t.trackId.value].let { it == null || SystemClock.elapsedRealtime() - it > BROKEN_MS })
 
 /** A list shows a song Spotify can't play: whether YouTube Music has it, one after the other, a few waiting at most (the phone's). */
@@ -197,7 +198,7 @@ private fun PcApp.goOn() {
 }
 
 private fun PcApp.qualityOf(s: LocalSong): Quality? = s.ytm?.let { v -> runCatching { YtmStream.resolve(v)?.quality() }.getOrNull() }
-    ?: s.server?.let { n -> runCatching { net.probe(n)?.use(NetDevice::quality) }.getOrNull() }
+    ?: s.far?.let { n -> runCatching { net.probe(n)?.use(NetDevice::quality) }.getOrNull() }
     ?: folders.file(s.trackId.value)?.let { runCatching { songQuality(it.file) }.getOrNull() }?.let { Quality(it.codec, it.kbps.toInt(), it.bits.toInt(), it.hz.toInt() / 1000f) }
 
 /** How long a file that did not open is passed over. */

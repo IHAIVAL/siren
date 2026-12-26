@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.browse.AlbumWash
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.BrowseMode
 import com.oneuibook.siren.next.browse.ExplorePage
@@ -84,7 +83,7 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
     BackHandler(stack.isNotEmpty() && !app.trail.hasBack) { m.back() }
     BackHandler(m.tab == Tab.SEARCH && stack.isEmpty() && m.search.kind != null) { m.search.back() }
     val look = LocalLook.current
-    val cover = s.palette.corners.take(3).takeIf { s.track != null && m.prefs.getBoolean(AlbumWash.PREF, true) }.orEmpty()
+    val cover = s.palette.corners.take(3).takeIf { s.track != null && app.shell.covers }.orEmpty()
     val wash = rememberWash(cover, look.dark)
     val holder = rememberSaveableStateHolder()
     val pick = m.songPick?.takeIf { m.tab == Tab.SEARCH }

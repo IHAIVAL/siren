@@ -127,7 +127,7 @@ internal class Player(dir: File, val prefs: FilePreferences = FilePreferences(nu
                 later = { ms, f -> main.postDelayed(f, ms) })
             local.playable = { it.uri !in broken }
             local.onFailed = { told += "failed" }
-            local.onUnreachable = { told += "no song" }
+            local.onUnreachable = { t -> told += "no song: ${t?.title}" }
             local.onStreamHeld = { told += "held" }
             local.radio = { seed, page, done -> Thread { val r = radio(seed.ytm, page); main.post { done(r?.first.orEmpty(), r?.second) } }.start() }
             voices.onNoOutput = { local.pauseNow(); local.sync(); told += "no output" }

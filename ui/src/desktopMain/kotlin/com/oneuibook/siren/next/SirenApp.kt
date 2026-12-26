@@ -34,6 +34,9 @@ abstract class SirenApp(home: File) : android.content.Context(home) {
     lateinit var sync: com.oneuibook.siren.next.spotify.SpotifySync
     lateinit var ytmLikes: com.oneuibook.siren.next.ytm.YtmLikes
 
+    /** "다른 기기로 보내기"; null: there is none (a test's app). */
+    open val giving: com.oneuibook.siren.next.link.Giving? = null
+
     /** An album page's moving cover and words are asked for (its uri, artist, name; whether the cover may move). */
     var followAlbumPage: (uri: String, artist: String, name: String, cover: Boolean) -> Unit = { _, _, _, _ -> }
     var clips: com.oneuibook.siren.next.playback.ClipPlayers = com.oneuibook.siren.next.playback.MediaClips
@@ -63,6 +66,12 @@ abstract class SirenApp(home: File) : android.content.Context(home) {
     open fun queueLeft(): Int = 0
     open fun queueRemove(i: Int, t: Track) {}
     open fun queueMove(i: Int, t: Track, to: Int) {}
+
+    /** Another of the user's devices changed how this one looks (Siren 링크): it shows at once. */
+    open fun looksCame(keys: Set<String>) {
+        browse.looksCame(keys)
+        if (com.oneuibook.siren.next.playback.SongVideos.PREF_ON in keys) videos.again()
+    }
 
     /** Sing: on for this song only, and only when its lyrics have a pronunciation line. */
     abstract fun toggleSing()

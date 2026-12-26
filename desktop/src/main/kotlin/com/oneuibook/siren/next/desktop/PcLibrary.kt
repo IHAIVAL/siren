@@ -43,7 +43,7 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
 
     /** The file of a song in the folders; null for a music server's. */
     fun file(id: String): MusicSong? = files[id] ?: opened[id]?.first
-    fun song(id: String): LocalSong? = byIds[id] ?: opened[id]?.second
+    override fun song(id: String): LocalSong? = byIds[id] ?: opened[id]?.second ?: lent(id)
 
     /** Songs that were opened by themselves ([open]): in no list, and known while the app runs. */
     private val opened = ConcurrentHashMap<String, Pair<MusicSong, LocalSong>>()
@@ -61,6 +61,8 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
     /** What is known of a music server's song, and the picture of an album there (made from its server when it is not here yet); set by the app. */
     @Volatile var netFile: ((LocalSong) -> FileFacts?)? = null
     @Volatile var netArt: ((String) -> File?)? = null
+    /** Makes a picture file that is not there yet (of an album on another of the user's devices); set by the app. */
+    @Volatile var missingArt: (File) -> Unit = {}
 
     fun useFolders(l: List<String>) {
         // (a line each: no folder's name has a line end in it)
@@ -75,7 +77,7 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
         files.mapValues { (_, f) -> SongShelf(folder = File(f.file).parent.orEmpty().replace('\\', '/')) } +
             songs.filter { it.server != null }.associate { it.trackId.value to SongShelf(folder = netFile?.invoke(it)?.place.orEmpty()) }
 
-    override fun fileOf(song: LocalSong): FileFacts? = if (song.server != null) netFile?.invoke(song) else null
+    override fun fileOf(song: LocalSong): FileFacts? = if (song.far != null) netFile?.invoke(song) else null
 
     /** What is known already first, then what is new in the folders. */
     override fun load(done: (() -> Unit)?) {
@@ -151,7 +153,7 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
         val bytes = if (art.startsWith(ART)) {
             val key = art.removePrefix(ART).substringAfter('/')
             own(key).takeIf { it.isFile }?.readBytes() ?: if (key.startsWith(MINE)) music.picture(key) else netArt?.invoke(key)?.readBytes()
-        } else runCatching { File(art.substringBefore("?v=").removePrefix("file://")).readBytes() }.getOrNull()
+        } else runCatching { File(art.substringBefore("?v=").removePrefix("file://")).also { if (!it.isFile) missingArt(it) }.readBytes() }.getOrNull()
         return bytes?.let { decode(it, px) }
     }
 

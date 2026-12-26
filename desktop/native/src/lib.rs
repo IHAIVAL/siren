@@ -4,6 +4,7 @@
 
 mod card;
 mod clip;
+mod colour;
 mod controls;
 #[cfg(test)]
 mod counting;

@@ -7,11 +7,13 @@ import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.pairCodeShown
+import com.oneuibook.siren.next.desktop.design.TAG_DIALOG
 import com.oneuibook.siren.next.desktop.design.TAG_MENU
 import com.oneuibook.siren.next.desktop.design.TAG_SWITCH
 import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.desktop.shell.TAG_BAR
 import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
+import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.spotify.Http
 import java.awt.EventQueue
 import java.io.File
@@ -91,6 +93,31 @@ class LinkScreenTest : PcWindowRig() {
         assertTrue(app.local.owns)
     }
 
+    @Test fun `how one device looks is how the other does, once both are switched to it`() {
+        songs()
+        another()
+        ui { other.link.startPairing(); app.link.join((other.link.core.now().pairing as Pairing.Showing).code) }
+        shotUntil("link_looks_met") { app.link.peers.value.isNotEmpty() && other.link.peers.value.isNotEmpty() }
+        val row = app.getString(R.string.link_looks)
+        ui { other.browse.app.setTheme("dark"); other.share.looks.setOn(true); app.browse.open(Route.Settings("link")) }
+        shot("link_looks_off", 3f)
+        assertEquals("off here", "system", app.browse.app.theme.value)
+        find(TAG_SWITCH, row).center.let { click(it.x, it.y) }
+        shotUntil("link_looks_on") { app.browse.app.theme.value == "dark" }
+        assertEquals("dark", app.browse.app.theme.value)
+
+        // at once from then on, both ways, on the page that shows it too
+        ui { app.browse.open(Route.Settings("look_home")) }
+        shot("link_looks_home", 0.6f)
+        val was = app.browse.refresh
+        ui { other.browse.homePrefs.set("recap", false); other.shell.setCovers(false) }
+        shotUntil("link_looks_home_other") { app.browse.refresh > was && !app.shell.covers }
+        assertFalse(app.browse.homePrefs.on("recap") || app.shell.covers)
+        ui { app.browse.app.setAccent("teal") }
+        shotUntil("link_looks_back") { other.browse.app.accentKey.value == "teal" }
+        assertEquals("teal", other.browse.app.accentKey.value)
+    }
+
     @Test fun `a code is shown here, and goes with the page`() {
         ui { app.link.setOn(true); app.browse.open(Route.Settings("link")) }
         shot("link_code_before", 0.6f)
@@ -127,5 +154,28 @@ class LinkScreenTest : PcWindowRig() {
         pick(row)
         shotUntil("link_driven") { app.link.remote.on && app.store.value.track?.title == "노래 2" }
         assertTrue(other.local.owns && other.store.value.playback.playing)
+    }
+
+    /** User 12-26 "로컬곡 사이렌 링크로 보내는건": from an album's menu to the other device, and how far it is. */
+    @Test fun `an album is sent to a paired device from its menu`() {
+        songs()
+        another()
+        ui { other.link.setName("거실 PC") }
+        val album = LocalLibrary.groupItem(app.library.songs.first().albumKey, app.library.songs, true)
+        ui { app.browse.open(Route.Detail(album)) }
+        shot("give_album", 0.8f)
+        ui { app.browse.menu.open(LocalLibrary.item(app.library.songs.first())) }
+        shot("give_menu_unpaired", 0.6f)
+        val send = app.getString(R.string.give_title)
+        assertTrue("nobody to send it to", inMenu(send).isEmpty())
+        ui { app.browse.menu.close(); other.link.startPairing(); app.link.join((other.link.core.now().pairing as Pairing.Showing).code) }
+        shotUntil("give_paired") { app.link.peers.value.any { it.files } }
+        ui { app.browse.menu.open(LocalLibrary.item(app.library.songs.first())) }
+        shot("give_menu", 0.6f)
+        pick(send)
+        shotUntil("give_sheet") { findAll(TAG_DIALOG).isNotEmpty() && findAll(words = "거실 PC").isNotEmpty() }
+        findAll(words = "거실 PC").last().center.let { click(it.x, it.y) }
+        shotUntil("give_done") { findAll(words = app.getString(R.string.give_sent_had, "거실 PC")).isNotEmpty() }
+        assertEquals("the same songs are there", app.library.songs.size, other.library.songs.size)
     }
 }

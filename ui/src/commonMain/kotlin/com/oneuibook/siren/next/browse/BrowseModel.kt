@@ -231,6 +231,18 @@ class BrowseModel(
         localShowNow = keptLocalShow()
     }
 
+    /** Counts the times another of the user's devices changed how this one looks, for what reads such a setting as it is drawn. */
+    var looked by mutableStateOf(0)
+        private set
+
+    /** These settings of how it looks ([com.oneuibook.siren.next.settings.LookKeys]) are others now. Main thread. */
+    fun looksCame(keys: Set<String>) {
+        com.oneuibook.siren.next.settings.Looks.load(prefs)
+        app.again()
+        looked++
+        if (keys.any(com.oneuibook.siren.next.settings.LookKeys::home)) refresh++
+    }
+
     val mode: BrowseMode get() = if (unified) BrowseMode.UNIFIED else BrowseMode.of(source)
 
     fun pickMode(m: BrowseMode) {

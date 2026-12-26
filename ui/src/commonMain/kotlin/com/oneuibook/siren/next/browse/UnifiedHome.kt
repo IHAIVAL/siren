@@ -71,8 +71,8 @@ enum class UnifiedRow(val title: Int, val icon: BIcon, val source: Source?, val 
  * sources hold. No drawing.
  */
 class UnifiedHome(private val m: BrowseModel) {
-    fun on(r: UnifiedRow): Boolean = m.prefs.getBoolean("uhome_${r.id}", r.on)
-    fun set(r: UnifiedRow, on: Boolean) = m.prefs.edit().putBoolean("uhome_${r.id}", on).apply()
+    fun on(r: UnifiedRow): Boolean = m.prefs.getBoolean(key(r), r.on)
+    fun set(r: UnifiedRow, on: Boolean) = m.prefs.edit().putBoolean(key(r), on).apply()
 
     /** Every row, shown or not; one the kept order doesn't know (from a later version) comes after the one it follows at first. */
     fun order(): List<UnifiedRow> =
@@ -177,7 +177,9 @@ class UnifiedHome(private val m: BrowseModel) {
     }
 
     companion object {
-        private const val ORDER = "uhome_order"
+        const val ORDER = "uhome_order"
+        /** What says whether [r] shows. */
+        fun key(r: UnifiedRow) = "uhome_${r.id}"
         private const val RECENT_MAX = 200
         /** How many songs are put together for a row of songs. */
         private const val POOL = 90

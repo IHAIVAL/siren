@@ -19,6 +19,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
@@ -32,13 +34,14 @@ import androidx.compose.ui.unit.dp
 /**
  * A thin line that is drawn along: the song's time, the volume. [at]: 0–1, read as it is drawn, so only the line is drawn anew.
  * Pressed anywhere it goes there at once and follows; [moves] hears of the way there (null: only of its end), [done] of the end.
- * Its knob is there under the mouse. [turn]: how far a notch of the wheel moves it.
+ * Its knob is there under the mouse. [turn]: how far a notch of the wheel moves it. [over]: what stands on the part
+ * before the knob, under the line itself: up to where, at which height, and whether it is being drawn along.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Color, rail: Color, enabled: Boolean = true, turn: Float = 0f, moves: ((Float) -> Unit)? = null, done: (Float) -> Unit) {
+internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Color, rail: Color, enabled: Boolean = true, turn: Float = 0f, over: (DrawScope.(to: Float, y: Float, held: Boolean) -> Unit)? = null, moves: ((Float) -> Unit)? = null, done: (Float) -> Unit) {
     val src = remember { MutableInteractionSource() }
-    val over by src.collectIsHoveredAsState()
+    val near by src.collectIsHoveredAsState()
     var held by remember { mutableStateOf<Float?>(null) }
     val go by rememberUpdatedState(moves)
     val end by rememberUpdatedState(done)
@@ -74,8 +77,10 @@ internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Colo
         val y = size.height / 2f
         val x = t / 2f + (size.width - t) * k
         drawLine(rail, Offset(t / 2f, y), Offset(size.width - t / 2f, y), t, StrokeCap.Round)
+        // (it begins at the line's round end)
+        if (over != null) translate(left = t / 2f) { over(x - t / 2f, y, held != null) }
         if (k > 0f) drawLine(ink, Offset(t / 2f, y), Offset(x, y), t, StrokeCap.Round)
-        if (enabled && (over || held != null)) drawCircle(ink, 6.dp.toPx(), Offset(x.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), y))
+        if (enabled && (near || held != null)) drawCircle(ink, 6.dp.toPx(), Offset(x.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), y))
     })
 }
 

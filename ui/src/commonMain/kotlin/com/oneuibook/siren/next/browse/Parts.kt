@@ -488,22 +488,32 @@ fun aheadOf(uri: String): YtmFallback.Ahead {
 /** How faint a row is drawn for [a]: a song nothing will play, or not known yet to play from YouTube Music. */
 fun aheadAlpha(a: YtmFallback.Ahead): Float = if (a == YtmFallback.Ahead.CANT || a == YtmFallback.Ahead.LOOKING) 0.38f else 1f
 
-/** Whether a music server's song (its [id], "local:net.…") can't be played now: its server isn't there and it isn't kept on the phone. */
+/** Whether a song that is not on this device (its [id], "local:net.…") can't be played now: its server or the user's other device isn't there and it isn't kept here. */
 @Composable
 fun isAway(id: String): Boolean {
-    val song = LocalSong.serverSong(id) ?: return false
+    val song = LocalSong.farSong(id) ?: return false
     val net = com.oneuibook.siren.next.settings.netMusic() ?: return false
     val down by net.reach.down.collectAsState()
     val kept by net.cache.changes.collectAsState()
-    return remember(id, down, kept) { !net.playable(song) }
+    val lenders by net.lenders.collectAsState()
+    return remember(id, down, kept, lenders) { !net.playable(song) }
 }
 
 const val TAG_NET = "net_song"
 const val TAG_NET_KEPT = "net_song_kept"
+const val TAG_LENT = "lent_song"
 
-/** The mark of a music server's song ([id], "local:net.…"; plan 10): a disk, or an arrow down once it stays on the phone. */
+/**
+ * The mark of a song that is not on this device ([id], "local:net.…"; plan 10): of a music server's a disk, or an arrow down
+ * once it stays on the phone; of the user's other device, a device.
+ */
 @Composable
 fun NetMark(id: String) {
+    if (LocalSong.lender(id) != null) {
+        val there = stringResource(R.string.lent_song)
+        Icon(BIcon.DEVICE, LocalLook.current.text3, Modifier.size(20.dp).testTag(TAG_LENT).semantics { contentDescription = there }, size = 14f)
+        return
+    }
     val song = LocalSong.serverSong(id) ?: return
     val net = com.oneuibook.siren.next.settings.netMusic() ?: return
     val st by net.keep.state.collectAsState()

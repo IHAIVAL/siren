@@ -1,4 +1,5 @@
-//! The songs of another device's session as this device can play them: its own files, YouTube Music for the rest.
+//! The songs of another device's session as this device can play them: its own files, then those of the device that has them,
+//! read from there while they play ([`crate::lane`]), YouTube Music for the rest.
 
 use crate::link::Shell;
 use crate::wire::{Owner, Session, Song};
@@ -20,17 +21,24 @@ pub(crate) enum Found {
     Entries(Vec<(usize, Entry)>),
 }
 
-/// May take seconds: on a thread of its own.
-pub(crate) fn find(shell: &dyn Shell, s: &Session, my_id: &str) -> Found {
+/// May take seconds: on a thread of its own. `lends`: the devices in reach that lend their songs.
+pub(crate) fn find(shell: &dyn Shell, s: &Session, my_id: &str, lends: &dyn Fn(&str) -> bool) -> Found {
     let until = shell.clock() + LOOK_MS;
     let files = OnceCell::new();
     let file = |i: usize, x: &Song| {
         // (a music server's song has the same id on every device that has the server)
-        let known = (s.device == my_id || of_server(&x.id))
+        let owner = s.owner_of(x);
+        let known = (owner == my_id || of_server(&x.id))
             .then(|| shell.file(&x.id))
             .flatten();
+        let there = || {
+            // (a server's song is that server's to give, and only a plain id can be asked for)
+            let can = owner != my_id && !of_server(&x.id) && is_plain(&x.id) && lends(owner);
+            can.then(|| shell.borrowed(borrowed(x, owner)))
+        };
         known
             .or_else(|| same_file(x, files.get_or_init(|| shell.files())).cloned())
+            .or_else(there)
             .or_else(|| {
                 let near = (s.index..=s.index + AHEAD).contains(&i) && shell.clock() <= until;
                 near.then(|| shell.on_ytm(&x.title, &x.artist, x.duration_ms)).flatten()
@@ -77,6 +85,25 @@ fn streamed(x: &Song) -> PhoneSong {
             x.art.clone(),
         )
     }
+}
+
+/// The song `x`, played from `owner`'s file.
+fn borrowed(x: &Song, owner: &str) -> PhoneSong {
+    let net = format!("link.{owner}.{}", x.id);
+    PhoneSong {
+        uri: format!("net:{net}"),
+        title: x.title.clone(),
+        artist: x.artist.clone(),
+        album: x.album.clone(),
+        duration_ms: x.duration_ms,
+        net: Some(net),
+        ..PhoneSong::default()
+    }
+}
+
+/// An id as the players make them: a number, or a server's or folder's place and a key.
+pub(crate) fn is_plain(id: &str) -> bool {
+    (1..=80).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.')
 }
 
 fn entry(x: &Song) -> Entry {
