@@ -19,6 +19,8 @@ import com.oneuibook.siren.next.ui.ArtChange
 import com.oneuibook.siren.next.ui.ArtChange.Style
 import com.oneuibook.siren.next.ui.ArtChangeDemo
 import java.awt.EventQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import org.jetbrains.skia.Bitmap
 import org.junit.Assert.assertEquals
@@ -144,6 +146,30 @@ class PcPlayerLookTest : PcWindowRig() {
             ui { app.play.previous() }
             shot("player_change_back", 1.5f)
         }
+    }
+
+    @Test fun `a song whose cover comes later than its name changes in the picked way too`() {
+        play()
+        ui { Looks.setArtChange(app.prefs, false, Style.WIPE); app.shell.whole(true) }
+        val before = shot("player_late_before", 1.2f)
+        val c = cover(true)
+        val l = app.library.songs.filter { it.trackNo == 1 || it.title.endsWith("1") || it.title.endsWith("6") }.distinctBy { it.album }
+        val come = CountDownLatch(1)
+        val read = app.art.local!!
+        app.art.local = { come.await(20, TimeUnit.SECONDS); read(it) }
+        app.art.keepOnly(app.store.value.track!!.id)
+        ui { app.play.playLocal(l, 2, "mix", "mix") }
+        until("no song") { app.store.value.track?.title == l[2].title }
+        shot("player_late_name", 0.2f)
+        assertFalse(app.store.value.track!!.id in app.art.ready.value)
+        come.countDown()
+        val at = System.nanoTime() + 20_000_000_000
+        while (app.store.value.track!!.id !in app.art.ready.value) { check(System.nanoTime() < at); shot("player_wait", 0.034f) }
+        val mid = shot("player_late_mid", 0.33f)
+        val after = shot("player_late_after", 1.2f)
+        assertTrue("the old one at the left", near(mid.at(c, 0.02f, 0.4f), before.at(c, 0.02f, 0.4f)))
+        assertTrue("the new one at the right", near(mid.at(c, 0.98f, 0.4f), after.at(c, 0.98f, 0.4f)))
+        assertFalse("the covers are alike", near(before.at(c, 0.02f, 0.4f), after.at(c, 0.02f, 0.4f), 30))
     }
 
     @Test fun `each way of changing is its own picture half way, and none is at once`() {
