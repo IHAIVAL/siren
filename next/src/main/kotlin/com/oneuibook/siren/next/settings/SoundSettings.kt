@@ -55,7 +55,7 @@ import com.oneuibook.siren.next.state.Source
 /** The on-device player hears a sound setting at once (balance, ReplayGain, gapless, crossfade). */
 internal fun soundChanged(c: android.content.Context) {
     val app = c.applicationContext as? SirenApp ?: return
-    runCatching { app.local.soundChanged(); app.local.queueChanged() }
+    runCatching { app.soundAgain() }
 }
 
 /**
@@ -113,7 +113,7 @@ private fun WiredLosslessGroup() {
         if (old) Box(Modifier.testTag("wired_lossless").alpha(0.45f)) { GroupRow(stringResource(R.string.wired_lossless), BIcon.HEADPHONES, stringResource(R.string.wired_lossless_old), trailing = {}) }
         else Box(Modifier.testTag("wired_lossless")) { Toggle(BIcon.HEADPHONES, stringResource(R.string.wired_lossless), state.on) { WiredLossless.set(it) } }
     }
-    Caption(stringResource(R.string.wired_lossless_note))
+    Caption(stringResource(if (state.spotify) R.string.wired_lossless_note_spotify else R.string.wired_lossless_note))
 }
 
 /** What the rows say that change nothing while 유선 무손실 has a USB device; null: they are as ever. Their settings are kept. */

@@ -32,6 +32,8 @@
     <string name="sig_source">원본</string>
     <string name="sig_source_file">파일에서 읽음</string>
     <string name="sig_source_ytm">YouTube Music이 알려 준 값</string>
+    <string name="sig_source_told">Spotify가 알려 준 값</string>
+    <string name="sig_source_came">%1$s로 들어옴</string>
     <string name="sig_source_spotify">곡에서 읽은 값이 아님. Spotify 안내로는 %1$s</string>
     <string name="sig_source_unread">형식을 읽지 못함</string>
     <string name="sig_siren">Siren 처리</string>
@@ -42,6 +44,7 @@
     <string name="sig_siren_rate">%1$s에 맞춤</string>
     <string name="sig_siren_gain">음량 평준화 %1$sdB</string>
     <string name="sig_siren_balance">밸런스 %1$s%%</string>
+    <string name="sig_siren_spotify">Spotify에서 정한 음량 %1$sdB</string>
     <string name="sig_siren_crossfade">크로스페이드 %1$d초</string>
     <string name="sig_siren_fade">일시정지 페이드</string>
     <string name="sig_siren_past">Spotify 플레이어가 재생</string>
@@ -107,6 +110,7 @@
     <!-- 유선 무손실 (13.3): the switch in Settings > 소리, the quality line's capsule, and what the page says of it -->
     <string name="wired_lossless">유선 무손실</string>
     <string name="wired_lossless_note">USB DAC나 USB-C 이어폰으로 내 기기 음악과 음악 서버의 곡을 들을 때, 곡과 같은 속도로 내보내고 Siren은 소리를 바꾸지 않습니다. 그동안 크로스페이드, 음량 평준화, 좌우 밸런스, 페이드, 이퀄라이저를 쓰지 않고, 이어폰을 뽑으면 항상 멈춥니다. Spotify, YouTube Music, 블루투스, 스피커는 지금처럼 재생합니다.</string>
+    <string name="wired_lossless_note_spotify">USB DAC나 USB-C 이어폰으로 내 기기 음악, 음악 서버의 곡, Spotify 무손실을 들을 때, 곡과 같은 속도로 내보내고 Siren은 소리를 바꾸지 않습니다. 그동안 크로스페이드, 음량 평준화, 좌우 밸런스, 페이드, 이퀄라이저를 쓰지 않고, 이어폰을 뽑으면 항상 멈춥니다. YouTube Music, 블루투스, 스피커는 지금처럼 재생합니다.</string>
     <string name="wired_lossless_old">Android 14부터 쓸 수 있음</string>
     <string name="wired_lossless_off_now">유선 무손실 중에는 꺼짐</string>
     <string name="wired_lossless_through">그대로 통과 (유선 무손실)</string>
@@ -115,6 +119,7 @@
     <string name="sig_wl_failed">유선 무손실로 열지 못함</string>
     <string name="sig_wl_failed_note">곡의 속도 %1$s로 열어 달라고 했지만 그렇게 열리지 않았습니다. 이 곡은 일반 재생으로 나갑니다.</string>
     <string name="sig_wl_song">유선 무손실은 내 기기와 음악 서버의 곡 중 Siren이 직접 재생하는 곡에만 씁니다.</string>
+    <string name="sig_wl_song_spotify">유선 무손실은 내 기기와 음악 서버의 곡, Spotify 무손실 중 Siren이 직접 재생하는 곡에만 씁니다.</string>
     <string name="sig_wl_output">소리가 USB 기기로 나가지 않아 유선 무손실을 쓰지 않습니다.</string>
     <string name="sig_wl_rate">꽂은 기기에 %1$s 출력이 없어 유선 무손실을 쓰지 않습니다.</string>
     <string name="sig_wl_taken">다른 앱이 꽂은 기기의 출력을 바꿨습니다. 다음 곡에서 다시 요청합니다.</string>
@@ -128,4 +133,5 @@
     <string name="sig_wl_asked_unread">%1$s를 요청했지만 어떻게 열렸는지 읽지 못함</string>
     <string name="sig_wl_asked_note">요청 %1$s. 곡과 같은 속도, 다른 앱 소리와 섞일 수 있음</string>
     <string name="sig_wired_rates_on_note">%1$s은 여기 꽂은 기기를 44.1kHz를 포함해 곡의 속도에 맞춰 열 수 있습니다. 유선 무손실이 켜져 있어 내 기기와 음악 서버의 곡을 이렇게 엽니다.</string>
+    <string name="sig_wired_rates_on_note_spotify">%1$s은 여기 꽂은 기기를 44.1kHz를 포함해 곡의 속도에 맞춰 열 수 있습니다. 유선 무손실이 켜져 있어 내 기기와 음악 서버의 곡, Spotify 무손실을 이렇게 엽니다.</string>
 </resources>

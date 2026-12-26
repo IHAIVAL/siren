@@ -325,6 +325,59 @@ class SignalPathTest {
         assertEquals("그대로 통과", p.step(R.string.sig_siren).value)
     }
 
+    // ---------------------------------------------------------------- Spotify's songs that Siren plays itself (docs/SOLOIST_PHONE_SIREN_PLAN.md 4.5)
+
+    private val told = Quality("FLAC", 0, 24, 44.1f)
+    private val piped = clean.copy(song = Song.SPOTIFY, quality = told, came = Opened(44_100, AudioFormat.ENCODING_PCM_FLOAT, 2))
+
+    @Test fun spotifysSoundThatComesThroughSirenHasTheSameLines() {
+        val p = path(piped)
+        assertEquals(path(clean).steps.map { it.tag }, p.steps.map { it.tag })
+        assertEquals(s(R.string.sig_same), p.head.value)
+        p.step(R.string.sig_source).let {
+            assertEquals(Mark.OK, it.mark)
+            assertEquals("FLAC · 44.1kHz / 24bit", it.value)
+            assertEquals("whose word it is, and what was seen", "Spotify가 알려 준 값 · 44.1kHz / 32bit float로 들어옴", it.note)
+        }
+        assertEquals(path(clean).step(R.string.sig_siren).value, p.step(R.string.sig_siren).value)
+        assertEquals(path(clean).step(R.string.sig_android).value, p.step(R.string.sig_android).value)
+        p.steps.plus(p.head).forEach { assertFalse("$it", "Soloist" in it.value + it.note || "비트 단위" in it.value + it.note) }
+
+        val slow = path(piped.copy(quality = Quality("OGG", 320, 0, 44.1f)))
+        assertEquals(s(R.string.sig_lossy), slow.head.value)
+        assertEquals("OGG · 320kbps · 44.1kHz", slow.step(R.string.sig_source).value)
+        val silent = path(piped.copy(quality = null))
+        assertEquals("Spotify has not said yet: nothing is guessed", Mark.UNSEEN, silent.step(R.string.sig_source).mark)
+        assertTrue("the rate that came is known", "44.1kHz" in silent.step(R.string.sig_source).note && silent.head.value == s(R.string.sig_same))
+        val mixed = path(piped.copy(opened = Opened(48_000, AudioFormat.ENCODING_PCM_32BIT, 2)))
+        assertEquals("곡은 44.1kHz인데 나가면서 48kHz로 바뀝니다.", mixed.head.note)
+        assertTrue("came in: 44100 Hz float, 2 ch\n" in SignalPath.report(piped))
+        assertFalse("came in" in SignalPath.report(clean))
+    }
+
+    @Test fun wiredLosslessHoldsForSpotifysToo() {
+        val f = lossless.copy(song = Song.SPOTIFY, quality = told, came = piped.came)
+        assertEquals("유선 무손실", path(f).head.value)
+        assertEquals("그대로 통과", path(f).step(R.string.sig_siren).value)
+        assertTrue("not what Spotify calls lossless", path(f.copy(quality = Quality("OGG", 320, 0, 44.1f))).head.value != "유선 무손실")
+        // the volume bar in Spotify is the user's own hand: it counts, and is said
+        val low = path(f.copy(set = f.set.copy(spotify = 0.5f), untouched = false, lossless = acts.copy(plain = false)))
+        low.step(R.string.sig_siren).let { assertEquals(Mark.CHANGED, it.mark); assertEquals("Spotify에서 정한 음량 -6.0dB", it.value) }
+        assertTrue(low.head.value != "유선 무손실")
+        val out = Opened(384_000, AudioFormat.ENCODING_PCM_32BIT, 2, 7)
+        assertEquals(Mark.FAIL, path(f.copy(opened = out, lossless = WiredLossless.State(on = true, usb = true, why = WiredLossless.Why.FAILED, want = want, failed = WiredLossless.Failed(want, out)))).head.mark)
+    }
+
+    @Test fun theWordsNameSpotifysLosslessOnlyWhereItIsSwitchedOn() {
+        val ytm = clean.copy(song = Song.YTM, quality = Quality("AAC", 256, 0, 44.1f))
+        fun note(spotify: Boolean) = path(ytm.copy(lossless = WiredLossless.State(on = true, why = WiredLossless.Why.SONG, spotify = spotify))).head.note
+        assertTrue(note(false), s(R.string.sig_wl_song) in note(false) && "Spotify" !in note(false))
+        assertTrue(note(true), s(R.string.sig_wl_song_spotify) in note(true) && "Spotify 무손실" in note(true))
+        val w = dac.copy(offers = listOf(Offer(44_100, AudioFormat.ENCODING_PCM_32BIT, 2, false)))
+        fun wired(spotify: Boolean) = path(lossless.copy(wired = listOf(w), lossless = acts.copy(spotify = spotify))).wired.single().head.note
+        assertTrue("Spotify" !in wired(false) && "Spotify 무손실" in wired(true))
+    }
+
     @Test fun theDiagnosisPointsAtTheSwitch() {
         val w = dac.copy(offers = listOf(Offer(44_100, AudioFormat.ENCODING_PCM_32BIT, 2, false)))
         assertTrue("설정 > 소리의 유선 무손실을 켜면" in path(clean.copy(wired = listOf(w))).wired.single().head.note)
