@@ -51,6 +51,7 @@ class Handler(@Suppress("UNUSED_PARAMETER") looper: Looper) {
 /** Android's thread priorities: Java's own are not Windows' (they hardly tell there), so a thread stays as it is. */
 object Process {
     const val THREAD_PRIORITY_DISPLAY = -4
+    const val THREAD_PRIORITY_BACKGROUND = 10
     @Suppress("UNUSED_PARAMETER") @JvmStatic fun setThreadPriority(priority: Int) {}
 }
 
