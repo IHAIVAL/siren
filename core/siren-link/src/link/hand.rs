@@ -75,7 +75,8 @@ impl Desk {
         if self.watchers.is_empty() {
             return;
         }
-        let sent = self.me.store.with(Sent::of);
+        let own = self.me.shell.spotify_quality();
+        let sent = self.me.store.with(|st| Sent::of(st, own));
         if sent != self.sent {
             self.sent = sent;
             self.later(Due::PushState, STATE_SOON_MS);
@@ -88,7 +89,8 @@ impl Desk {
             return;
         }
         if let Some(s) = self.current(STATE_NEXT + 1, 0) {
-            let s = self.me.store.with(|st| session::with_quality(s, st));
+            let own = self.me.shell.spotify_quality();
+            let s = self.me.store.with(|st| session::with_quality(s, st, own));
             for w in self.watchers.clone() {
                 self.talk(|h, now| h.state(&w, &s, now));
             }

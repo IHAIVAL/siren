@@ -265,21 +265,22 @@ pub fn mixed(q: &SharedQueue, st: &State, (max, before): (usize, usize), now: No
     })
 }
 
-/// `s` with the quality of what `st` plays, for this device's remotes. Not while the two name different songs (a shared
-/// playlist on its way to its next song): the last song's figures never go out with the next one.
-pub fn with_quality(s: Session, st: &State) -> Session {
+/// `s` with the quality of what `st` plays (`own_spotify`: what this device's own Spotify player gets), for this device's
+/// remotes. Not while the two name different songs (a shared playlist on its way to its next song): the last song's figures
+/// never go out with the next one.
+pub fn with_quality(s: Session, st: &State, own_spotify: Option<Quality>) -> Session {
     let x = s.current();
     let same = st.track.as_ref().is_some_and(|t| {
         t.id.split_once(':') == Some((&x.src, &x.id))
             || (x.src == LOCAL && t.id.starts_with("local:") && t.title == x.title && t.artist == x.artist)
     });
-    let quality = if same { quality_of(st) } else { None };
+    let quality = if same { quality_of(st, own_spotify) } else { None };
     Session { quality, ..s }
 }
 
 /// The quality of what `st` plays; None when it cannot be known. (Another device's is not, but another Siren plays Spotify
-/// through the same web player.)
-pub(crate) fn quality_of(st: &State) -> Option<Quality> {
+/// through the same web player, all but a PC's Soloist, which is a "Speaker" there.)
+pub(crate) fn quality_of(st: &State, own_spotify: Option<Quality>) -> Option<Quality> {
     let web = || Quality {
         codec: "AAC".into(),
         kbps: 256,
@@ -289,8 +290,11 @@ pub(crate) fn quality_of(st: &State) -> Option<Quality> {
     let of_spotify = st.track.as_ref()?.id.starts_with("spotify:");
     match st.output.kind {
         OutputKind::Siren => st.quality.clone(),
-        OutputKind::Connect => (of_spotify && is_siren_name(&st.output.name)).then(web),
-        _ if of_spotify => Some(web()),
+        OutputKind::Connect => {
+            let by_web = is_siren_name(&st.output.name) && !st.output.form.eq_ignore_ascii_case("speaker");
+            (of_spotify && by_web).then(web)
+        }
+        _ if of_spotify => own_spotify,
         _ => st.quality.clone(),
     }
 }

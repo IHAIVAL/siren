@@ -14,6 +14,7 @@ import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.Quality
 import java.awt.EventQueue
 import java.io.File
 import java.time.LocalTime
@@ -290,8 +291,9 @@ class LosslessControlsTest : PcWindowRig() {
         val phone = PcApp(File(dir, "phone"), http, names = wifi.net, out = SongOut { rate, ahead, _ -> FakeOutput("phone", rate, ahead) })
         ui {
             phone.prefs.edit().putBoolean(PcLink.LISTEN, true).apply()
-            // (each app that is made sets Windows' own)
+            // (each app that is made sets Windows' own, and what its own player gets)
             SecureVault.seal = object : SecureVault.Seal { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed }
+            Quality.ofSpotify = { app.device.quality }
             for (a in listOf(app, phone)) { a.share.install(); a.link.install() }
             phone.link.startPairing()
             app.link.join((phone.link.core.now().pairing as Pairing.Showing).code)
@@ -307,6 +309,7 @@ class LosslessControlsTest : PcWindowRig() {
             ui { phone.link.attach(phone.link.peers.value.single()) }
             fun there() = phone.store.value
             waitFor("the remote") { phone.link.remote.on && there().track?.title == "Song a" && there().playback.playing }
+            waitFor("what is heard there") { Quality.of(there())?.steps()?.first() == "FLAC 24bit/44.1kHz" }
             asked.clear()
 
             sends("pause") { phone.toggle() }

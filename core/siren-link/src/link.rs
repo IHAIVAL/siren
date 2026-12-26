@@ -102,6 +102,8 @@ pub trait Shell: Lender {
     /// all the dialling itself, for a system that asks the person about every program with an open port.
     fn listens(&self) -> bool;
     fn about(&self) -> About;
+    /// What this device's own Spotify player gets its song in; None: not known (yet).
+    fn spotify_quality(&self) -> Option<Quality>;
     fn secret(&self) -> Option<Vec<u8>>;
     /// Keeps the group's secret, in place of any before, and switches the link on.
     fn keep_secret(&self, secret: &[u8]);
@@ -263,7 +265,7 @@ struct Sent {
 }
 
 impl Sent {
-    fn of(st: &State) -> Self {
+    fn of(st: &State, own_spotify: Option<Quality>) -> Self {
         Self {
             track: st.track.as_ref().map(|t| t.id.clone()),
             playing: st.playback.playing,
@@ -272,7 +274,7 @@ impl Sent {
             place: st.context.uri.clone(),
             seek_mark: st.playback.seek_mark,
             next: st.up_next.iter().take(3).map(|t| t.id.clone()).collect(),
-            quality: session::quality_of(st),
+            quality: session::quality_of(st, own_spotify),
         }
     }
 }

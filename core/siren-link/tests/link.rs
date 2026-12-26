@@ -15,7 +15,7 @@ use siren_link::{link, same_file};
 use siren_play::host::Far;
 use siren_play::song::PhoneSong;
 use siren_play::spotify;
-use siren_play::state::{Change, OutputKind, Place, PlaceKind, Repeat, State, Track};
+use siren_play::state::{Change, OutputKind, Place, PlaceKind, Quality, Repeat, State, Track};
 use siren_play::{Store, Watcher};
 use siren_store::Scratch;
 use siren_sync::entry::{Entry, Playlist};
@@ -62,6 +62,7 @@ struct Device {
     spotify_says: AtomicBool,
     /// Its own Spotify player is what plays there, and what that gets its song in.
     on_spotify: AtomicBool,
+    spotify_quality: Mutex<Option<Quality>>,
     library: Mutex<Vec<PhoneSong>>,
     /// How many songs its user started on it.
     starts: AtomicU64,
@@ -145,6 +146,9 @@ impl Shell for Of {
             spotify_device: String::new(),
             spotify_name: self.get().connect.lock().unwrap().clone(),
         }
+    }
+    fn spotify_quality(&self) -> Option<Quality> {
+        self.get().spotify_quality.lock().unwrap().clone()
     }
     fn secret(&self) -> Option<Vec<u8>> {
         self.get().secret.lock().unwrap().clone()
@@ -331,6 +335,7 @@ impl World {
             queue: Mutex::new(Queue::Spotify),
             spotify_says: AtomicBool::new(false),
             on_spotify: AtomicBool::new(false),
+            spotify_quality: Mutex::default(),
             library: Mutex::default(),
             starts: AtomicU64::new(0),
             searching: Mutex::default(),
@@ -616,6 +621,31 @@ fn a_button_for_another_sirens_spotify_player_is_pressed_there() {
     w.cut(&b);
     c.link().closed(way);
     assert!(!c.link().press(&b.id, Next), "not in reach");
+}
+
+#[test]
+fn a_remote_is_told_what_the_spotify_player_there_really_gets() {
+    let flac = Quality {
+        codec: "FLAC".into(),
+        kbps: 0,
+        bits: 24,
+        khz: 44.1,
+    };
+    let (w, a, b, _) = three();
+    b.on_spotify.store(true, SeqCst);
+    b.plays("spotify:a", "Song a", true);
+    a.link().attach(a.peer(&b.id));
+    w.pump();
+    w.pass(0, &[&a, &b]);
+    assert_eq!(
+        (a.title(), a.store.get().quality),
+        ("Song a".into(), None),
+        "not known yet: nothing is claimed"
+    );
+    *b.spotify_quality.lock().unwrap() = Some(flac.clone());
+    b.link().state_changed();
+    w.pass(250, &[&a, &b]);
+    assert_eq!(a.store.get().quality, Some(flac));
 }
 
 #[test]
