@@ -1,0 +1,45 @@
+Siren 0.13.0, from an unpacked folder
+      7.5 s
+ok    it lies at its place: 0.13.0
+ok    it has shown its window
+ok    it runs from there
+ok    the Start menu has it
+ok    and leads there: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\runtime\bin\javaw.exe -Xshare:auto @app\siren.args --within "C:\Users\runneradmin\AppData\Local\Siren check"
+ok    Windows' list of apps has it: 0.13.0
+ok    it starts from the Start menu
+ok    Siren is in the lists of 13 kinds of music
+ok    under its own name and picture
+ok    a file is opened with it
+ok    a file is opened with it
+ok    the Siren that runs takes them
+ok    and stays the only one
+ok    a file is opened while none runs
+ok    Siren starts for it and takes it
+ok    and does not hold on to the folder it was started in
+ok    read ahead for an opened file too: 8856
+ok    the classes read ahead are used: 8669
+      until its window has a picture: with the classes read ahead 1555, 1508, 1599 ms, without 2901, 2744, 2853 ms
+a newer one, while that one runs
+      8.9 s
+ok    it took the place: 99.0.0, 99.0.0
+ok    one runs
+ok    what was left behind goes
+ok    Defender finds nothing in it
+one with a file missing
+      4.4 s
+ok    without ktor-client-core-jvm-3.6.2-f9655cb81e6769ef1dd2e59ede394411.jar it takes no place: 99.0.0, 99.0.0
+ok    the one before runs
+one that cannot start
+ok    the list of its files names the core's library
+      7.8 s
+ok    the one before is back: 99.0.0, 99.0.0
+ok    without a long wait for a window that cannot come
+ok    and runs
+away
+ok    it asks
+ok    nothing is gone before the answer
+ok    its folder is gone
+ok    so are the entry and the line
+ok    and it is in no list of what opens music
+ok    none runs
+ok    what Siren kept of the user's is still there
