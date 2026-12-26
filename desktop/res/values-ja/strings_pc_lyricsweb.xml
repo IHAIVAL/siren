@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The window for finding lyrics on the web (PcLyricsWeb). -->
+<resources>
+    <string name="pc_lyrics_web_title">Siren · 歌詞を探す</string>
+    <string name="pc_lyrics_web_outside">Sirenのウィンドウを開けなかったため、ブラウザで開きました。見つけたページのアドレスをコピーして「リンクを貼り付け」に入れてください。</string>
+    <string name="pc_lyrics_web_http">httpsではないアドレスなので開きませんでした</string>
+</resources>

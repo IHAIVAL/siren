@@ -26,6 +26,7 @@ fun PcApp.report(): String = listOfNotNull(
     "music servers: " + serverLine(),
     "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
     "spotify's web page: " + spotifyOpen.line(),
+    "lyrics on the web: " + lyricsWeb.line(),
     "canvas: ${Looks.canvas.key}, " + canvas.counts().let { (with, without) -> "$with songs with one, $without without" } + (canvas.lastSkip?.let { ", the last not taken: $it" } ?: ""),
     "soloist: ${soloistLine()}",
     "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +

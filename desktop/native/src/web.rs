@@ -8,6 +8,9 @@
 //! And open.spotify.com, the phone's hidden page of it ([`WebPlayer::site`]), in a profile of its own: nobody's, or the user's once
 //! they signed in on Spotify's own page there ([`WebPlayer::sign_in_site`]; the phone's `SpotifyOpen.signIn`). The session stays in the
 //! engine: of its cookie the app is told only whether there is one.
+//!
+//! And Google's results for a lyrics search, as the phone's `GoogleSearch` reads them ([`WebPlayer::results`]): a hidden page that no
+//! sign-in here is known to, and that keeps nothing.
 
 use crate::DesktopError;
 use std::sync::Arc;
@@ -74,6 +77,19 @@ pub trait SessionListener: Send + Sync {
     fn closed(&self);
     /// The host only.
     fn host_refused(&self, host: String);
+    fn failed(&self, reason: String);
+}
+
+/// Google's results in a hidden page ([`WebPlayer::results`]). Told on the browser's own thread: return quickly.
+#[uniffi::export(with_foreign)]
+pub trait ResultsListener: Send + Sync {
+    /// The page is loaded, and this is where it is.
+    fn loaded(&self, address: String);
+    /// What [`WebPlayer::results_read`]'s script came to, as JSON.
+    fn answered(&self, value: String);
+    /// The page wanted to go to another host, which it may not; the host only.
+    fn host_refused(&self, host: String);
+    /// It could not be made, or its engine has ended.
     fn failed(&self, reason: String);
 }
 
@@ -168,6 +184,22 @@ impl WebPlayer {
         self.0.forget_site();
     }
 
+    /// Loads Google's results page at `address` unseen: www.google.com and no other site, no pictures, no sound, and no way from the page
+    /// into the app. Nobody is signed in there: it shares nothing with the other pages, YouTube's sign-in least of all, and what it kept
+    /// is gone with it ([`Self::results_end`]). `id`: the caller's own name for it.
+    pub fn results(&self, id: u32, address: String, listener: Arc<dyn ResultsListener>) {
+        self.0.results(id, address, listener);
+    }
+
+    /// Runs a script in that page, which reads it: [`ResultsListener::answered`] is told what it came to.
+    pub fn results_read(&self, id: u32, script: String) {
+        self.0.results_read(id, script);
+    }
+
+    pub fn results_end(&self, id: u32) {
+        self.0.results_end(id);
+    }
+
     /// Whether the player page is making sound, as the browser engine itself sees it. None when it does not answer.
     pub fn sounding(&self) -> Option<bool> {
         self.0.sounding()
@@ -180,7 +212,17 @@ impl WebPlayer {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-mod rules {
+pub(crate) mod rules {
+    /// The browser's profiles besides its first one, which the player and the pages without a name here have.
+    pub mod profile {
+        /// Of open.spotify.com and its sign-in, where the session is kept.
+        pub const OPEN_SPOTIFY: &str = "open-spotify";
+        /// Where the sign-in to YouTube Music is kept.
+        pub const YOUTUBE: &str = "youtube";
+        /// Of Google's results, in private: nothing of it is written down, and it ends with its last page.
+        pub const GOOGLE_RESULTS: &str = "google-results";
+    }
+
     /// Where the player page lives: a name that is never looked up, answered by the app itself.
     const PLAYER: &str = "siren.player";
     /// The return address the users' own Spotify developer apps already have (the phone's).
@@ -244,6 +286,11 @@ mod rules {
     /// `script` for the site's own page: the engine runs it in the frames of other sites within it, too.
     pub fn on_open_spotify(script: &str) -> String {
         format!("if (window === window.top && location.origin === 'https://open.spotify.com') {{\n{script}\n}}")
+    }
+
+    /// Google's own results page and no other site (the phone's `GoogleSearch.allowed`).
+    pub fn is_google(address: &str) -> bool {
+        host(address).as_deref() == Some("www.google.com")
     }
 
     fn within(host: &str, site: &str) -> bool {
@@ -430,6 +477,41 @@ mod rules {
         }
 
         #[test]
+        fn the_results_page_shares_no_profile_with_a_sign_in() {
+            use profile::{GOOGLE_RESULTS, OPEN_SPOTIFY, YOUTUBE};
+            assert!(![OPEN_SPOTIFY, YOUTUBE, "Default", ""].contains(&GOOGLE_RESULTS));
+        }
+
+        #[test]
+        fn the_results_page_stays_on_google() {
+            for ok in [
+                "https://www.google.com/search?hl=ko&num=10&q=x",
+                "https://www.google.com/sorry/index?continue=x",
+                "HTTPS://WWW.GOOGLE.COM/",
+            ] {
+                assert!(is_google(ok), "{ok}");
+            }
+            for no in [
+                "http://www.google.com/search?q=x",
+                "https://google.com/",
+                "https://accounts.google.com/ServiceLogin",
+                "https://consent.google.com/m?continue=x",
+                "https://www.google.co.kr/",
+                "https://www.google.com.example.org/",
+                "https://www.google.com@example.org/",
+                "https://example.org/www.google.com",
+                "https://example.org\\.www.google.com/",
+                "intent://www.google.com/#Intent;scheme=https;end",
+                "about:blank",
+                "javascript:alert(1)",
+                "file:///c:/x",
+                "",
+            ] {
+                assert!(!is_google(no), "{no}");
+            }
+        }
+
+        #[test]
         fn a_message_needs_the_nonce() {
             assert_eq!(message("abc", "abc\tready"), Some("ready"));
             assert_eq!(message("abc", "abc\ta\tb"), Some("a\tb"));
@@ -441,8 +523,11 @@ mod rules {
 }
 
 #[cfg(windows)]
-mod os {
-    use super::{AccountListener, PageListener, SessionListener, SiteListener, WebListener, rules};
+pub(crate) mod os {
+    use super::{
+        AccountListener, PageListener, ResultsListener, SessionListener, SiteListener, WebListener, rules,
+        rules::profile,
+    };
     use crate::DesktopError;
     use std::collections::HashMap;
     use std::sync::mpsc::{Sender, channel};
@@ -455,13 +540,17 @@ mod os {
     use tao::platform::windows::{EventLoopBuilderExtWindows, WindowBuilderExtWindows};
     use tao::window::{Window, WindowBuilder};
     use webview2_com::Microsoft::Web::WebView2::Win32::{
-        COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+        COREWEBVIEW2_PDF_TOOLBAR_ITEMS_SAVE, COREWEBVIEW2_PDF_TOOLBAR_ITEMS_SAVE_AS, COREWEBVIEW2_PROCESS_FAILED_KIND,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
-        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE,
-        ICoreWebView2_2, ICoreWebView2_8, ICoreWebView2CookieList,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
+        COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_CANCEL, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE, ICoreWebView2_2,
+        ICoreWebView2_8, ICoreWebView2_14, ICoreWebView2_18, ICoreWebView2Controller4, ICoreWebView2CookieList,
+        ICoreWebView2Settings7,
     };
     use webview2_com::{
-        GetCookiesCompletedHandler, ProcessFailedEventHandler, WebResourceRequestedEventHandler, take_pwstr,
+        GetCookiesCompletedHandler, LaunchingExternalUriSchemeEventHandler, ProcessFailedEventHandler,
+        ServerCertificateErrorDetectedEventHandler, WebResourceRequestedEventHandler, take_pwstr,
     };
     use windows_core::{BOOL, HSTRING, Interface, PWSTR, w};
     use wry::http::{Request, Response, header};
@@ -489,6 +578,9 @@ mod os {
         SiteSignInAt(String),
         SiteSignedIn,
         SiteForget,
+        Results(u32, String, Arc<dyn ResultsListener>),
+        ResultsRead(u32, String),
+        ResultsEnd(u32),
         Account(String, String, Arc<dyn AccountListener>),
         /// Google's sign-in came to this address.
         AccountAt(String),
@@ -535,10 +627,13 @@ mod os {
         listener: Arc<dyn SessionListener>,
     }
 
-    /// The profile of both, where the session is kept, apart from the profile of the other pages.
-    const OPEN_SPOTIFY: &str = "open-spotify";
-    /// Where the sign-in to YouTube Music is kept, apart from the profile of the other pages.
-    const YOUTUBE: &str = "youtube";
+    /// Google's results, hidden.
+    struct Results {
+        view: WebView,
+        _window: Window,
+        listener: Arc<dyn ResultsListener>,
+    }
+
     /// How long the page has, once loaded, to have its cookies renewed (its scripts do that after the page itself is there).
     const SETTLE: Duration = Duration::from_secs(4);
     /// A page that never finishes loading is read, too.
@@ -579,6 +674,7 @@ mod os {
                 let mut pages: HashMap<u32, (WebView, Window)> = HashMap::new();
                 let mut sites: HashMap<u32, Site> = HashMap::new();
                 let mut site_sign_in: Option<SiteSignIn> = None;
+                let mut results: HashMap<u32, Results> = HashMap::new();
                 let mut account: Option<Account> = None;
                 let mut renewal: Option<Renewal> = None;
                 let mut renewals = 0;
@@ -701,7 +797,32 @@ mod os {
                             if let Some(s) = site_sign_in.take() {
                                 s.listener.closed();
                             }
-                            forgetting.extend(forget(windows, &mut context, OPEN_SPOTIFY, &ask));
+                            forgetting.extend(forget(windows, &mut context, profile::OPEN_SPOTIFY, &ask));
+                        }
+                        Event::UserEvent(Ask::Results(id, address, listener)) => {
+                            match google_results(windows, &mut context, &address, listener.clone()) {
+                                Ok((view, window)) => {
+                                    let r = Results {
+                                        view,
+                                        _window: window,
+                                        listener,
+                                    };
+                                    results.insert(id, r);
+                                }
+                                Err(e) => listener.failed(e),
+                            }
+                        }
+                        Event::UserEvent(Ask::ResultsRead(id, script)) => {
+                            // (as with the pages: one that ended answers nothing)
+                            if let Some(r) = results.get(&id) {
+                                let listener = r.listener.clone();
+                                let _ = r
+                                    .view
+                                    .evaluate_script_with_callback(&script, move |v| listener.answered(v));
+                            }
+                        }
+                        Event::UserEvent(Ask::ResultsEnd(id)) => {
+                            results.remove(&id);
                         }
                         Event::UserEvent(Ask::Account(address, title, listener)) => {
                             match google(windows, &mut context, address, title, &ask, listener.clone()) {
@@ -789,7 +910,7 @@ mod os {
                             if let Some(r) = renewal.take() {
                                 r.listener.closed();
                             }
-                            forgetting.extend(forget(windows, &mut context, YOUTUBE, &ask));
+                            forgetting.extend(forget(windows, &mut context, profile::YOUTUBE, &ask));
                         }
                         Event::UserEvent(Ask::Forgotten) => {
                             // (each has its own four seconds: the oldest is the one whose time is over)
@@ -888,6 +1009,22 @@ mod os {
             self.ask(Ask::SiteForget);
         }
 
+        pub fn results(&self, id: u32, address: String, listener: Arc<dyn ResultsListener>) {
+            if !rules::is_google(&address) {
+                listener.failed("not Google's results".to_owned());
+            } else if !self.ask(Ask::Results(id, address, listener.clone())) {
+                listener.failed("the engine has ended".to_owned());
+            }
+        }
+
+        pub fn results_read(&self, id: u32, script: String) {
+            self.ask(Ask::ResultsRead(id, script));
+        }
+
+        pub fn results_end(&self, id: u32) {
+            self.ask(Ask::ResultsEnd(id));
+        }
+
         pub fn sign_in_youtube(&self, address: String, title: String, listener: Arc<dyn AccountListener>) {
             self.ask(Ask::Account(address, title, listener));
         }
@@ -919,14 +1056,18 @@ mod os {
 
     /// All pages share one browser engine, which takes only one set of these.
     fn builder<'a>(context: &'a mut WebContext) -> WebViewBuilder<'a> {
+        builder_of(context, ENGINE).with_autoplay(true)
+    }
+
+    /// A page that may ask for nothing of this PC's and download nothing. `engine`: the same for all pages of one [`WebContext`].
+    pub(crate) fn builder_of<'a>(context: &'a mut WebContext, engine: &str) -> WebViewBuilder<'a> {
         WebViewBuilder::new_with_web_context(context)
-            .with_autoplay(true)
             .with_devtools(false)
             .with_permission_handler(|_| PermissionResponse::Deny)
             .with_download_started_handler(|_, _| false)
             .with_general_autofill_enabled(false)
             .with_browser_accelerator_keys(false)
-            .with_additional_browser_args(ENGINE)
+            .with_additional_browser_args(engine)
     }
 
     fn unseen(windows: &EventLoopWindowTarget<Ask>) -> Result<Window, String> {
@@ -942,7 +1083,7 @@ mod os {
             .map_err(|e| e.to_string())
     }
 
-    fn html(page: &str) -> Response<std::borrow::Cow<'static, [u8]>> {
+    pub(crate) fn html(page: &str) -> Response<std::borrow::Cow<'static, [u8]>> {
         Response::builder()
             .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
             .body(page.as_bytes().to_vec().into())
@@ -1055,7 +1196,7 @@ mod os {
         let (told, died) = (listener.clone(), listener.clone());
         let ask = ask.clone();
         let view = builder(context)
-            .with_profile_name(OPEN_SPOTIFY)
+            .with_profile_name(profile::OPEN_SPOTIFY)
             .with_initialization_script(rules::on_open_spotify(script))
             .with_navigation_handler(move |to| {
                 let ok = rules::is_open_spotify(&to);
@@ -1077,12 +1218,81 @@ mod os {
             })
             .build(&window)
             .map_err(|e| e.to_string())?;
-        still(&view, died).map_err(|e| e.to_string())?;
+        still(&view, move |why| died.failed(why)).map_err(|e| e.to_string())?;
         Ok((view, window))
     }
 
-    /// No sound and no pictures from the page, and `listener` hears when its process ends or hangs.
-    fn still(view: &WebView, listener: Arc<dyn SiteListener>) -> windows_core::Result<()> {
+    /// Google's results as anybody gets them who was never there. (The size is a PC's window: a narrow one gets the phone's page.)
+    fn google_results(
+        windows: &EventLoopWindowTarget<Ask>,
+        context: &mut WebContext,
+        address: &str,
+        listener: Arc<dyn ResultsListener>,
+    ) -> Result<(WebView, Window), String> {
+        let window = unseen_of(windows, LogicalSize::new(1280, 800))?;
+        let (told, died) = (listener.clone(), listener.clone());
+        let view = builder(context)
+            .with_profile_name(profile::GOOGLE_RESULTS)
+            .with_incognito(true)
+            .with_navigation_handler(move |to| {
+                let ok = rules::is_google(&to);
+                if !ok && to != "about:blank" {
+                    told.host_refused(rules::host(&to).unwrap_or_else(|| "not https".to_owned()));
+                }
+                ok
+            })
+            .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+            .with_on_page_load_handler(move |e, address| {
+                if matches!(e, PageLoadEvent::Finished) && rules::is_google(&address) {
+                    listener.loaded(address);
+                }
+            })
+            .build(&window)
+            .map_err(|e| e.to_string())?;
+        still(&view, move |why| died.failed(why))
+            .and_then(|()| sealed(&view))
+            .map_err(|e| e.to_string())?;
+        // (only now: what `sealed` sets holds from the next page on)
+        view.load_url(address).map_err(|e| e.to_string())?;
+        Ok((view, window))
+    }
+
+    /// For a page that is only read: it cannot speak to the app, what is no web address is handed to no other program, a file dropped on
+    /// it does not open, and a server whose certificate is not good is not gone on to. An engine too old for one of these: no page.
+    pub(crate) fn sealed(view: &WebView) -> windows_core::Result<()> {
+        let page = view.webview();
+        let outside = LaunchingExternalUriSchemeEventHandler::create(Box::new(|_, what| {
+            // SAFETY: called on the engine's own thread with the event it handed over.
+            what.map_or(Ok(()), |w| unsafe { w.SetCancel(true) })
+        }));
+        let not_good = ServerCertificateErrorDetectedEventHandler::create(Box::new(|_, what| {
+            // SAFETY: as above.
+            what.map_or(Ok(()), |w| unsafe {
+                w.SetAction(COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_CANCEL)
+            })
+        }));
+        let mut token = 0;
+        // SAFETY: `page` and its settings are alive (its WebView is borrowed), this is the thread that made it, `token` outlives the
+        // calls, and the engine keeps both handlers itself.
+        unsafe {
+            let settings = page.Settings()?;
+            settings.SetIsWebMessageEnabled(false)?;
+            settings.SetAreHostObjectsAllowed(false)?;
+            settings.cast::<ICoreWebView2Settings7>()?.SetHiddenPdfToolbarItems(
+                COREWEBVIEW2_PDF_TOOLBAR_ITEMS_SAVE | COREWEBVIEW2_PDF_TOOLBAR_ITEMS_SAVE_AS,
+            )?;
+            view.controller()
+                .cast::<ICoreWebView2Controller4>()?
+                .SetAllowExternalDrop(false)?;
+            page.cast::<ICoreWebView2_18>()?
+                .add_LaunchingExternalUriScheme(&outside, &mut token)?;
+            page.cast::<ICoreWebView2_14>()?
+                .add_ServerCertificateErrorDetected(&not_good, &mut token)
+        }
+    }
+
+    /// No sound and no pictures from the page, and `died` hears why when its process ends or hangs.
+    fn still(view: &WebView, died: impl Fn(String) + 'static) -> windows_core::Result<()> {
         let (page, engine) = (view.webview(), view.environment());
         let blocked = WebResourceRequestedEventHandler::create(Box::new(move |_, request| {
             if let Some(r) = request {
@@ -1091,6 +1301,19 @@ mod os {
             }
             Ok(())
         }));
+        let mut token = 0;
+        // SAFETY: `page` is alive (its WebView is borrowed), this is the thread that made it, `token` outlives the calls, and
+        // the engine keeps the handler itself.
+        unsafe {
+            page.cast::<ICoreWebView2_8>()?.SetIsMuted(true)?;
+            page.AddWebResourceRequestedFilter(w!("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE)?;
+            page.add_WebResourceRequested(&blocked, &mut token)?;
+        }
+        ends(view, true, died)
+    }
+
+    /// `died` hears why when the page's process ends, or, for one that nobody sees and that is only waited for, when it `hangs`.
+    pub(crate) fn ends(view: &WebView, hangs: bool, died: impl Fn(String) + 'static) -> windows_core::Result<()> {
         let failed = ProcessFailedEventHandler::create(Box::new(move |_, what| {
             let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
             if let Some(w) = what {
@@ -1098,26 +1321,18 @@ mod os {
                 unsafe { w.ProcessFailedKind(&mut kind)? };
             }
             // (the others, such as the graphics one, the engine starts again by itself)
-            if [
-                COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
-                COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
-                COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
-            ]
-            .contains(&kind)
-            {
-                listener.failed(format!("its process ended ({})", kind.0));
+            let over = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
+                || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+                || hangs && kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE;
+            if over {
+                died(format!("its process ended ({})", kind.0));
             }
             Ok(())
         }));
         let mut token = 0;
-        // SAFETY: `page` is alive (its WebView is borrowed), this is the thread that made it, `token` outlives the calls, and
-        // the engine keeps both handlers itself.
-        unsafe {
-            page.cast::<ICoreWebView2_8>()?.SetIsMuted(true)?;
-            page.AddWebResourceRequestedFilter(w!("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE)?;
-            page.add_WebResourceRequested(&blocked, &mut token)?;
-            page.add_ProcessFailed(&failed, &mut token)
-        }
+        // SAFETY: the page is alive (its WebView is borrowed), this is the thread that made it, `token` outlives the call, and the
+        // engine keeps the handler itself.
+        unsafe { view.webview().add_ProcessFailed(&failed, &mut token) }
     }
 
     /// Spotify's sign-in for the page above, in the same profile. Nothing of it is passed to the app: no script, no messages.
@@ -1135,7 +1350,7 @@ mod os {
             .map_err(|e| e.to_string())?;
         let ask = ask.clone();
         let view = builder(context)
-            .with_profile_name(OPEN_SPOTIFY)
+            .with_profile_name(profile::OPEN_SPOTIFY)
             .with_url(rules::OPEN_SPOTIFY_LOGIN)
             .with_navigation_handler(move |to| {
                 let ok = rules::may_sign_in_to_site_at(&to);
@@ -1172,7 +1387,7 @@ mod os {
         window.set_focus();
         let ask = ask.clone();
         let view = builder(context)
-            .with_profile_name(YOUTUBE)
+            .with_profile_name(profile::YOUTUBE)
             .with_url(address)
             .with_navigation_handler(move |to| {
                 let ok = rules::may_sign_in_to_youtube_at(&to);
@@ -1202,7 +1417,7 @@ mod os {
         let window = unseen(windows)?;
         let ask = ask.clone();
         let view = builder(context)
-            .with_profile_name(YOUTUBE)
+            .with_profile_name(profile::YOUTUBE)
             .with_url(rules::MUSIC)
             .with_navigation_handler(|to| rules::may_sign_in_to_youtube_at(&to))
             .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
@@ -1286,7 +1501,7 @@ mod os {
 
 #[cfg(not(windows))]
 mod os {
-    use super::{AccountListener, PageListener, SessionListener, SiteListener, WebListener};
+    use super::{AccountListener, PageListener, ResultsListener, SessionListener, SiteListener, WebListener};
     use crate::DesktopError;
     use std::sync::Arc;
 
@@ -1331,6 +1546,14 @@ mod os {
         }
 
         pub fn forget_site(&self) {}
+
+        pub fn results(&self, _: u32, _: String, listener: Arc<dyn ResultsListener>) {
+            listener.failed("Windows only".to_owned());
+        }
+
+        pub fn results_read(&self, _: u32, _: String) {}
+
+        pub fn results_end(&self, _: u32) {}
 
         pub fn sign_in_youtube(&self, _: String, _: String, listener: Arc<dyn AccountListener>) {
             listener.failed("Windows only".to_owned());

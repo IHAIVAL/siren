@@ -1,0 +1,43 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Siren</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-__NONCE__'; style-src 'unsafe-inline'">
+<style>
+/* Siren's own bar over the page in the window for finding lyrics (PcLyricsWeb.kt, browser.rs): 44 px high, as the app's upper row. */
+* { box-sizing: border-box; margin: 0 }
+html, body { height: 44px; overflow: hidden; background: __GROUND__; color: __TEXT__; user-select: none; cursor: default }
+body { display: flex; align-items: center; gap: 8px; padding: 0 8px; font: 14px/20px "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", "Yu Gothic UI", sans-serif }
+button { font: inherit; color: inherit; border: 0; border-radius: 10px; height: 32px; background: none; flex: none }
+button:focus-visible { outline: 2px solid __ACCENT__; outline-offset: 1px }
+#back { width: 32px; display: grid; place-items: center }
+#back:hover:enabled { background: __CHIP__ }
+#back:disabled { opacity: .35 }
+#at { flex: 1; min-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: __TEXT2__ }
+#host { color: __TEXT__ }
+#said { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: __TEXT2__ }
+#link { padding: 0 16px; background: __ACCENT__; color: #fff; font-weight: 600 }
+#link:hover:enabled { filter: brightness(1.1) }
+#link:disabled { opacity: .5 }
+</style></head><body>
+<button id="back" disabled title="__BACK__" aria-label="__BACK__"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+<div id="at"><span id="host"></span><span id="rest"></span></div>
+<div id="said" role="status"></div>
+<button id="link">__LINK__</button>
+<script nonce="__NONCE__">
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  function say(what) { window.ipc.postMessage('__NONCE__\t' + what); }
+  $('back').onclick = function () { say('back'); };
+  $('link').onclick = function () { say('link'); };
+  function legible(rest) { try { return decodeURI(rest); } catch (e) { return rest; } }
+  // all it shows is what the app says ({host, rest, whole, back, said, busy})
+  window.siren = function (now) {
+    $('host').textContent = now.host;
+    $('rest').textContent = legible(now.rest);
+    $('at').title = now.whole;
+    $('back').disabled = !now.back;
+    $('said').textContent = $('said').title = now.said;
+    $('link').disabled = now.busy;
+  };
+  say('ready');
+})();
+</script></body></html>
