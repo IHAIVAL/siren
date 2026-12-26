@@ -258,6 +258,8 @@
 | 점검 묶음 7: 좋아요와 동기화 | `audit-group7-likes-sync` `d5a74721` |
 | 점검 묶음 8: 나머지 | `audit-group8-rest` `0f28d90e` |
 
+**b209(`38a43379`)는 넘기지 않음**: Canvas가 켜진 곡에서 화면이 통째로 멈춤. CI의 화면 동작(CV2c부터 끝까지), `FlipShrinkClipTest`, `CanvasEdgeVideoOverClipTest`가 잡음. 끊김 4차 V1-b의 `Lives`가, 마지막 걸음 뒤에 새로 생긴 값을 처음 읽히는 자리에서 다시 셈하고 알렸음(그 걸음에 바뀐 것을 읽는다는 까닭으로). 그 자리가 쓸 수 없는 읽기(`snapshotFlow`)면 예외가 나고 Compose의 프레임이 멎음. 이제 걸음을 도는 동안에만 다시 봄(`Lives.look`). 회귀 테스트 `LivesTest.aFirstReadWhereNothingMayBeWritten`(고치기 전에 실패하는 것을 봄).
+
 합치며 정한 것:
 
 - 묶음 3 + 플레이리스트의 앨범 모양(`Detail.kt`): 옛 머리(`PlainPageFrame`)는 없는 채로, `ListBody`에 `near`(끝에서 8줄 앞에서 다음 쪽을 물음)와 `goesOn`(곡 아래에 서는 것)을 더함. 표(`TablePages.kt`)의 커버는 `DetailLoad.cover`.
