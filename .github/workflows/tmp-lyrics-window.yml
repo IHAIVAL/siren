@@ -28,7 +28,7 @@ jobs:
             pc2-
       - name: Build
         working-directory: desktop/native
-        run: cargo test --locked --lib --no-run
+        run: cargo test --release --locked --lib --no-run
       - name: Try
         shell: pwsh
         run: |
@@ -41,18 +41,21 @@ jobs:
           Import-Certificate -FilePath "$env:RUNNER_TEMP\p.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
           & "C:\Program Files\Git\usr\bin\openssl.exe" pkcs12 -in "$env:RUNNER_TEMP\p.pfx" -passin "pass:$word" -nodes -nocerts -out "$env:RUNNER_TEMP\k.pem"
           & "C:\Program Files\Git\usr\bin\openssl.exe" pkcs12 -in "$env:RUNNER_TEMP\p.pfx" -passin "pass:$word" -nodes -nokeys -out "$env:RUNNER_TEMP\c.pem"
+          New-Item -ItemType Directory -Force scan | Out-Null; Set-Content scan/x.txt x
+          & desktop/scan.ps1 -Path scan -Report "$o\defender.txt"
           Start-Process python -ArgumentList ".github/probe/serve.py", "$env:RUNNER_TEMP\c.pem", "$env:RUNNER_TEMP\k.pem" -RedirectStandardOutput "$o\asked.txt" -RedirectStandardError "$o\server_err.txt" -NoNewWindow
           Start-Process "$env:JAVA_HOME_21_X64\bin\java.exe" -ArgumentList ".github/probe/Serve.java", "$env:RUNNER_TEMP\p.pfx", $word, ".github/probe/song.html" -RedirectStandardOutput "$o\java_asked.txt" -RedirectStandardError "$o\java_err.txt" -NoNewWindow
           Start-Sleep 6
           $base = "--disable-features=msWebOOUI,msPdfOOUI,HardwareMediaKeyHandling"
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           foreach ($t in @(
-            @{ n = 'java1'; u = 'https://localhost:8444/song'; }, @{ n = 'java2'; u = 'https://localhost:8444/song'; }, @{ n = 'python'; u = 'https://localhost:8443/song'; })) {
+            @{ n = 'java1'; u = 'https://localhost:8444/song'; }, @{ n = 'java2'; u = 'https://localhost:8444/song'; },
+            @{ n = 'nosmart'; u = 'https://localhost:8444/song'; e = "--disable-features=msWebOOUI,msPdfOOUI,HardwareMediaKeyHandling,msSmartScreenProtection" })) {
             $env:PROBE_URL = $t.u
             $env:PROBE_DIR = "$env:RUNNER_TEMP\web-" + $t.n
             if ($t.e) { $env:PROBE_ENGINE = $t.e } else { Remove-Item Env:PROBE_ENGINE -ErrorAction SilentlyContinue }
             if ($t.f) { $env:PROBE_FILES = '1' } else { Remove-Item Env:PROBE_FILES -ErrorAction SilentlyContinue }
-            $p = Start-Process cargo -WorkingDirectory desktop/native -ArgumentList 'test', '--locked', '--lib', '--', '--ignored', '--nocapture', 'browser_probe' -RedirectStandardOutput "$o\$($t.n).txt" -RedirectStandardError "$o\$($t.n)_err.txt" -NoNewWindow -PassThru
+            $p = Start-Process cargo -WorkingDirectory desktop/native -ArgumentList 'test', '--release', '--locked', '--lib', '--', '--ignored', '--nocapture', 'browser_probe' -RedirectStandardOutput "$o\$($t.n).txt" -RedirectStandardError "$o\$($t.n)_err.txt" -NoNewWindow -PassThru
             Start-Sleep 14
             $b = New-Object System.Drawing.Bitmap 1024, 768
             [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
