@@ -241,6 +241,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/HomeBoard*Test (the board of home's rows in the settings, home's answers read off the main thread).
 val homeBoard = "*.HomeBoard*Test"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(homeBoard) } }
+// And output/RemoteRouteSystemTest (Android 16 and 17 whole, with the system server's code: too much memory beside the rest).
+val systemSide = "*.RemoteRouteSystemTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(systemSide) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -267,6 +270,7 @@ afterEvaluate {
         filter { includeTestsMatching(listPages) }
         filter { includeTestsMatching(lyricsWay) }
         filter { includeTestsMatching(homeBoard) }
+        filter { includeTestsMatching(systemSide) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)
