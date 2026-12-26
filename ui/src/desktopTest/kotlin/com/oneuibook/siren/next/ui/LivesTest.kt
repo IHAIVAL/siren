@@ -97,4 +97,22 @@ class LivesTest {
         while (true) (queue.poll() ?: break).run()
         assertEquals(4, length.value)
     }
+
+    /**
+     * A snapshotFlow reads where nothing may be written. One made since the last step was worked out once more for whoever read
+     * it first there, because what it reads had come out another in that step, and told of it: the write threw, and with it went
+     * the frames of the whole screen (a Canvas song, 3.20.0 b209).
+     */
+    @Test fun aFirstReadWhereNothingMayBeWritten() {
+        val far = value { way > 0.5f }; far.value
+        worked { way = 1f }
+        val made = value { listOf(Any().takeIf { far.value }) }
+        val kept = made.value
+        val first = value { made.value.size }
+        val only = Snapshot.takeSnapshot()
+        try { only.enter { assertEquals(1, first.value) } } finally { only.dispose() }
+        assertTrue("it is what it was", kept === made.value)
+        worked { way = 0f }
+        assertEquals("and goes on with the steps", listOf<Any?>(null), made.value)
+    }
 }
