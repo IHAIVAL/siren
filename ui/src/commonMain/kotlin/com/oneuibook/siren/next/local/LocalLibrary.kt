@@ -97,6 +97,9 @@ abstract class LocalLibrary(
     /** The songs by their track ids, made again when the songs change (the queue asks for some fifty songs one by one at a tap, on the main thread). */
     @Volatile private var ids: Pair<List<LocalSong>, Map<String, LocalSong>>? = null
 
+    /** The song with the track id [id]; the PC also knows those opened by themselves, which are in no list. */
+    open fun song(id: String): LocalSong? = byId()[id]
+
     fun byId(): Map<String, LocalSong> {
         val l = songs
         return ids?.takeIf { it.first === l }?.second ?: l.associateBy { it.trackId.value }.also { ids = l to it }

@@ -16,18 +16,23 @@ import com.oneuibook.siren.next.desktop.design.TAG_DIALOG
 import com.oneuibook.siren.next.desktop.share.FilmEngine
 import com.oneuibook.siren.next.desktop.share.FilmStrip
 import com.oneuibook.siren.next.desktop.share.ShareOut
+import com.oneuibook.siren.next.desktop.share.TAG_SHARE_FILE
 import com.oneuibook.siren.next.desktop.share.TAG_SHARE_ROW
+import com.oneuibook.siren.next.desktop.share.TAG_SHARE_SOUND
 import com.oneuibook.siren.next.desktop.share.TAG_SHARE_WINDOW
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_LYRICS
 import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsStore
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.share.ClipTimes
+import com.oneuibook.siren.next.share.FilmSound
 import com.oneuibook.siren.next.share.ShareCard
+import com.oneuibook.siren.next.share.Stretch
 import com.oneuibook.siren.next.share.TAG_SHARE_SHOT
 import com.oneuibook.siren.next.state.Track
 import com.sun.jna.Pointer
@@ -53,14 +58,17 @@ class ShareWindowTest : PcWindowRig() {
     /** Windows' encoder made up: what was asked for and the times of the pictures. Its files are their times. */
     private class Films(private val slow: Long = 0) : FilmEngine {
         val asked = CopyOnWriteArrayList<List<Int>>()
+        /** What each was to sound with; null: nothing. */
+        val sounds = CopyOnWriteArrayList<FilmSound?>()
         val times = CopyOnWriteArrayList<Long>()
         /** The colour of each picture at [spot]. */
         val colours = CopyOnWriteArrayList<Int>()
         @Volatile var spot = 540 to 100
         @Volatile var broken = false
-        override fun start(to: File, w: Int, h: Int, fps: Int, bits: Int, whole: Int): FilmStrip {
+        override fun start(to: File, w: Int, h: Int, fps: Int, bits: Int, whole: Int, sound: FilmSound?): FilmStrip {
             if (broken) throw IOException("no encoder")
             asked += listOf(w, h, fps, bits, whole)
+            sounds += sound
             times.clear(); colours.clear()
             to.writeText("")
             return object : FilmStrip {
@@ -116,15 +124,20 @@ class ShareWindowTest : PcWindowRig() {
     }
 
     /** A song's lyrics to share, [n] lines of a second each, the third chosen. */
-    private fun lyrics(n: Int = 10) {
-        val lines = List(n) { i -> ShareLine("노래의 ${i + 1}번째 줄", if (i % 2 == 0) "line ${i + 1}" else null, ShareSung(i * 1000L, listOf(LyricsTimeline.Span(4, i * 1000L, i * 1000L + 400), LyricsTimeline.Span(9, i * 1000L + 400, i * 1000L + 900)))) }
-        ui { app.sharing = ShareJob("노래: 하나", "가수", null, lines = lines, at = 2) }
+    private fun lyrics(n: Int = 10, of: String? = null, timed: Boolean = true) {
+        val lines = List(n) { i -> ShareLine("노래의 ${i + 1}번째 줄", if (i % 2 == 0) "line ${i + 1}" else null, if (!timed) null else ShareSung(i * 1000L, listOf(LyricsTimeline.Span(4, i * 1000L, i * 1000L + 400), LyricsTimeline.Span(9, i * 1000L + 400, i * 1000L + 900)))) }
+        val file = of?.let(::first)
+        ui { app.sharing = ShareJob("노래: 하나", "가수", null, lines = lines, at = 2, song = file?.let(::track), file = file) }
         until("no pictures") { shown().isNotEmpty() && enabled(R.string.pc_share_save) }
     }
-    private fun song(album: String) {
-        val s = app.library.songs.first { it.album == album }
-        val t = Track(com.oneuibook.siren.next.state.TrackId("local:${s.id}"), s.title, s.artist, s.album, s.durationMs)
-        ui { app.sharing = ShareJob(s.title, s.artist, null, link = "https://example.com/x", song = t) }
+    private fun first(album: String) = app.library.songs.first { it.album == album }
+    /** (which of an album's songs is the first is up to the scan) */
+    private fun disk(s: LocalSong) = File(dir, "music").walk().first { it.name.endsWith(" ${s.title}.wav") }
+    private fun track(s: LocalSong) = Track(com.oneuibook.siren.next.state.TrackId("local:${s.id}"), s.title, s.artist, s.album, s.durationMs)
+    /** [own]: shared as the file it is. */
+    private fun song(album: String, own: Boolean = false) {
+        val s = first(album)
+        ui { app.sharing = ShareJob(s.title, s.artist, null, link = "https://example.com/x", song = track(s), file = s.takeIf { own }) }
         until("no pictures") { shown().isNotEmpty() && enabled(R.string.pc_share_save) }
     }
 
@@ -135,7 +148,15 @@ class ShareWindowTest : PcWindowRig() {
         return findAll(words = words(id)) { n -> n.parent?.config?.getOrNull(SemanticsActions.OnClick) != null }.isNotEmpty()
     }
     private fun selected(tag: String) = findAll(tag) { it.config.getOrNull(SemanticsProperties.Selected) == true }.isNotEmpty()
-    private fun file(t: Transferable) = (t.getTransferData(DataFlavor.javaFileListFlavor) as List<*>).single() as File
+    private fun files(t: Transferable) = (t.getTransferData(DataFlavor.javaFileListFlavor) as List<*>).map { it as File }
+    private fun file(t: Transferable) = files(t).single()
+    private fun boxes() = listOf(TAG_SHARE_SOUND, TAG_SHARE_FILE).filter { findAll(it).isNotEmpty() }
+    private fun copied(n: Int): Transferable {
+        until("nothing to copy") { enabled(R.string.pc_share_copy) }
+        press(words = words(R.string.pc_share_copy))
+        until("nothing on the clipboard") { given.size == n }
+        return given[n - 1]
+    }
 
     @Test fun `a song's own share opens it, with a picture and without a film where nothing moves`() {
         ready()
@@ -144,6 +165,7 @@ class ShareWindowTest : PcWindowRig() {
         assertEquals(1, findAll(TAG_DIALOG).size)
         assertTrue("lines of a song", findAll("$TAG_SHARE_ROW:0").isEmpty())
         assertTrue("a film of nothing", findAll(words = words(R.string.share_kind_video)).isEmpty())
+        assertEquals("a song that is no file of the user's", emptyList<String>(), boxes())
         // the picture, as the file and as a picture
         press(words = words(R.string.pc_share_copy))
         until("nothing on the clipboard") { given.size == 1 }
@@ -292,15 +314,127 @@ class ShareWindowTest : PcWindowRig() {
         until("not the last kind") { findAll(words = words(R.string.pc_share_drag_later)).isNotEmpty() }
     }
 
+    @Test fun `a song file is heard in a film of its picture`() {
+        ready()
+        song("雨の日", own = true)
+        assertEquals(listOf(TAG_SHARE_SOUND, TAG_SHARE_FILE), boxes())
+        assertFalse("on by itself", selected(TAG_SHARE_SOUND) || selected(TAG_SHARE_FILE))
+        press(TAG_SHARE_SOUND)
+        until("not chosen") { selected(TAG_SHARE_SOUND) && enabled(R.string.pc_share_copy) }
+        shot("share_sound", 1f)
+        val f = file(copied(1))
+        assertEquals("가수 3 - ${first("雨の日").title}.mp4", f.name)
+        val s = films.sounds.single()!!
+        assertEquals("all of a song of eight seconds", Stretch(0, 8000) to 44_100, s.at to s.rate)
+        assertEquals(8 * 44_100 * 4, s.pcm.size)
+        assertTrue("silence", s.pcm.any { it.toInt() !in -1..1 })
+        assertTrue("as long as it sounds", films.times.last() in 7_900_000L until 8_000_000L)
+        // it is what the next song starts with, and off is the picture again
+        ui { app.sharing = null }
+        shot("share_shut", 0.6f)
+        song("새벽 산책", own = true)
+        until("not kept") { selected(TAG_SHARE_SOUND) }
+        press(TAG_SHARE_SOUND)
+        until("still on") { !selected(TAG_SHARE_SOUND) }
+        assertEquals("png", file(copied(2)).extension)
+        assertEquals(1, films.sounds.size)
+        // a song that is no file is not heard, whatever was chosen for the last one
+        ui { app.sharing = null }
+        shot("share_shut", 0.6f)
+        song("雨の日", own = true)
+        press(TAG_SHARE_SOUND)
+        ui { app.sharing = null }
+        shot("share_shut", 0.6f)
+        song("雨の日")
+        assertEquals(emptyList<String>(), boxes())
+        assertEquals("png", file(copied(3)).extension)
+    }
+
+    @Test fun `the song file goes along as a copy, when it is asked for`() {
+        ready()
+        song("雨の日", own = true)
+        press(TAG_SHARE_FILE)
+        until("not chosen") { selected(TAG_SHARE_FILE) }
+        shot("share_file", 1f)
+        val (picture, sound) = files(copied(1))
+        assertEquals("png", picture.extension)
+        assertEquals("가수 3 - ${first("雨の日").title}.wav", sound.name)
+        val own = disk(first("雨の日"))
+        assertFalse("their own file", sound.canonicalPath == own.canonicalPath)
+        assertTrue(own.readBytes().contentEquals(sound.readBytes()))
+        assertFalse("a name in the report", first("雨の日").title in app.report())
+        // what is saved is the picture alone, where the user says
+        to = File(dir, "out.png")
+        press(words = words(R.string.pc_share_save))
+        until("not saved") { to!!.isFile && enabled(R.string.pc_share_save) }
+        assertEquals(listOf("out.png"), dir.list()!!.filter { it.startsWith("out") })
+        // it goes out only when it was asked for this time
+        ui { app.sharing = null }
+        shot("share_shut", 0.6f)
+        song("雨の日", own = true)
+        assertFalse(selected(TAG_SHARE_FILE))
+        file(copied(2))
+    }
+
+    @Test fun `a song file that is gone says so and nothing else goes in its stead`() {
+        ready()
+        assertTrue(disk(first("雨の日")).delete())
+        song("雨の日", own = true)
+        press(TAG_SHARE_SOUND)
+        until("said nothing") { findAll(words = words(R.string.share_sound_none)).isNotEmpty() }
+        assertFalse(selected(TAG_SHARE_SOUND))
+        press(TAG_SHARE_FILE)
+        until("said nothing of the file") { findAll { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { words(R.string.share_file_none) in it.text } == true }.isNotEmpty() }
+        assertFalse(selected(TAG_SHARE_FILE))
+        assertTrue(films.asked.isEmpty())
+        assertEquals("png", file(copied(1)).extension)
+    }
+
+    @Test fun `lines are sung over the song's own clip, and heard`() {
+        ready()
+        lyrics(of = "Harbour")
+        assertEquals("a file of a song's lines", listOf(TAG_SHARE_SOUND), boxes())
+        press(words = words(R.string.share_kind_video))
+        until("no clip") { clips.opened.isNotEmpty() && enabled(R.string.pc_share_copy) }
+        shot("share_lyrics_clip", 1f)
+        press(look(ShareCard.Look.GLASS))
+        shot("share_lyrics_glass", 0.6f)
+        // (the middle of the small cover on the glass)
+        films.spot = 190 to 190
+        copied(1)
+        assertNull("heard without being asked", films.sounds.single())
+        val seen = films.colours.toList()
+        assertEquals("the clip's pictures one after another, over and over", List(seen.size) { it % 5 }, seen.map(FakeClips::number))
+        val long = films.times.last()
+        press(TAG_SHARE_SOUND)
+        until("not chosen") { selected(TAG_SHARE_SOUND) && enabled(R.string.pc_share_copy) }
+        shot("share_lyrics_heard", 0.6f)
+        copied(2)
+        val s = films.sounds.last()!!
+        assertTrue("the line at two seconds is not in ${s.at.fromMs} + ${s.at.lenMs}", s.at.fromMs <= 2000 && s.at.fromMs + s.at.lenMs >= 2900)
+        assertEquals(s.at.lenMs, s.ms)
+        assertTrue("$long, ${films.times.last()} for ${s.ms}", films.times.last() in (s.ms - 80) * 1000 until s.ms * 1000)
+    }
+
+    @Test fun `lines without times can't be heard, and that is said`() {
+        ready()
+        lyrics(of = "雨の日", timed = false)
+        assertTrue(findAll(words = words(R.string.share_sound_no_times)).isNotEmpty())
+        press(TAG_SHARE_SOUND)
+        shot("share_no_times", 0.6f)
+        assertFalse(selected(TAG_SHARE_SOUND))
+    }
+
     @Test fun `where Windows has no encoder there is no film`() {
         ready(null)
         lyrics()
         assertTrue(findAll(words = words(R.string.share_kind_video)).isEmpty())
         ui { app.sharing = null }
         shot("share_shut", 0.6f)
-        song("Harbour")
+        song("Harbour", own = true)
         shot("share_no_film", 1f)
         assertTrue(findAll(words = words(R.string.share_kind_video)).isEmpty())
+        assertEquals("the file alone can go", listOf(TAG_SHARE_FILE), boxes())
     }
 
     @Test fun `a line of the lyrics is shared from its own menu`() {

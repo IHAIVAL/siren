@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a song file shared with its sound and the file itself (docs/SHARE_SOUND_PLAN.md) -->
+<resources>
+    <string name="share_sound">音を入れる</string>
+    <string name="share_file">音源ファイルも送る</string>
+    <string name="share_sound_song">動画で送ります · %1$sから%2$d秒</string>
+    <string name="share_sound_lines">選んだ歌詞の部分の音が入ります · %1$sから%2$d秒</string>
+    <string name="share_sound_wait">音を準備しています…</string>
+    <string name="share_sound_none">このファイルの音は入れられません</string>
+    <string name="share_sound_apart">選んだ行が1分以上離れているため、音を入れられません</string>
+    <string name="share_sound_no_times">この歌詞には時間の情報がないため、音を合わせられません</string>
+    <string name="share_sound_wifi">Wi-Fiで入れられます</string>
+    <string name="share_file_wifi">Wi-Fiで送れます</string>
+    <string name="share_file_none">このファイルは送れません</string>
+    <string name="share_file_send">音源ファイルを送る</string>
+    <string name="share_fetching">ファイルを受信中 %1$d%%</string>
+    <string name="share_no_room">空き容量が足りません</string>
+</resources>

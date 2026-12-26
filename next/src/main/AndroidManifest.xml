@@ -33,6 +33,11 @@
         <intent>
             <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
         </intent>
+        <!-- whether an app here takes a picture and a song file at once (share/ShareSend.kt); asked only when both are shared -->
+        <intent>
+            <action android:name="android.intent.action.SEND_MULTIPLE" />
+            <data android:mimeType="*/*" />
+        </intent>
         <!-- the self test says whether the other Siren app (released or test build) is on this phone too -->
         <package android:name="io.github.ihaival.siren" />
         <package android:name="io.github.ihaival.siren.next" />
@@ -66,7 +71,7 @@
             android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
             tools:node="remove" />
 
-        <!-- A picture to share (lyrics, a song) handed to the app it is shared with (old ShareProvider): not exported, read grant only,
+        <!-- A picture or film to share (lyrics, a song), or a copy of the user's own song file, handed to the app it is shared with (old ShareProvider): not exported, read grant only,
              plain names in cache/share only. -->
         <provider
             android:name=".ShareProvider"

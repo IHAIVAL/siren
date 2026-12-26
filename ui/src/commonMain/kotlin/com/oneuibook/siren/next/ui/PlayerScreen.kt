@@ -2022,8 +2022,12 @@ private fun leave(motion: PlayerMotion, splits: Boolean) {
 internal fun shareLine(app: SirenApp, t: com.oneuibook.siren.next.state.Track?, words: com.oneuibook.siren.next.lyrics.Lyrics?, page: List<LyricsTimeline.Shown>, i: Int) {
     if (t == null || words == null) return
     val at = com.oneuibook.siren.next.browse.ShareJob.rowOf(com.oneuibook.siren.next.browse.ShareJob.rows(words), page, i)
-    if (at >= 0) app.sharing = com.oneuibook.siren.next.browse.ShareJob.lyrics(t, words, at)
+    if (at >= 0) app.sharing = lyricsJob(app, t, words, at)
 }
+
+/** [t]'s lyrics to share, at the times the song has them (the user's shift, [com.oneuibook.siren.next.lyrics.LyricOffsets]), and the file it is if it is the user's own. */
+private fun lyricsJob(app: SirenApp, t: com.oneuibook.siren.next.state.Track, words: com.oneuibook.siren.next.lyrics.Lyrics, at: Int) =
+    com.oneuibook.siren.next.browse.ShareJob.lyrics(t, words, at, late = app.lyricOffsets.shiftOf(t.id), file = app.library.song(t.id.value))
 
 /**
  * Aa (old lyricsQuickMenu): the lyrics' size −/+ and the sync ±0.25 s (both stay open, their value in the title), the
@@ -2073,7 +2077,7 @@ internal fun aaEntries(c: android.content.Context, app: SirenApp, id: TrackId?, 
         if (words != null && rows.isNotEmpty())
             e += MenuEntry(c.getString(R.string.lyrics_share), com.oneuibook.siren.next.browse.BIcon.LINK) {
                 val now = app.store.value.let { st -> app.lyricClock.at(st.playback, st.track?.id, android.os.SystemClock.elapsedRealtime()) } - app.lyricOffsets.shiftOf(id)
-                app.sharing = com.oneuibook.siren.next.browse.ShareJob.lyrics(t, words, com.oneuibook.siren.next.browse.ShareJob.sung(rows, now))
+                app.sharing = lyricsJob(app, t, words, com.oneuibook.siren.next.browse.ShareJob.sung(rows, now))
             }
         e += MenuEntry(c.getString(R.string.lyrics_hook), com.oneuibook.siren.next.browse.BIcon.LINK) { app.linking = t }
         // (old Prism 9.5 A1A6: write or edit this song's lyrics; saved lyrics win over every online source)
