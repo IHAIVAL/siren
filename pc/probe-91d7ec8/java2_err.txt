@@ -1,0 +1,2 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
+     Running unittests src\lib.rs (target\debug\build\siren-desktop/1a021ef34ccea2de\out\siren_desktop-1a021ef34ccea2de.exe)
