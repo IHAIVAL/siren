@@ -10,6 +10,7 @@ import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.LookKeys
 import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.settings.LyricsPrefs
 import com.oneuibook.siren.next.settings.SettingsBackup
 import com.oneuibook.siren.next.state.Progress
 import org.junit.After
@@ -174,6 +175,22 @@ class CoverLookTest {
             if (w in over) assertTrue("${w.w}x${w.h}: ${l.preview}, $foot", foot <= l.preview.t + 0.05f && foot > l.preview.t - 40f) else assertEquals("${w.w}x${w.h}", l.cover.b, foot, 0.05f)
             // (the list coming up moves the cover as it stands, and draws nothing again)
             for (s in 0..10) assertEquals(l.coverFoot, Layout.compute(w, Progress(open = 1f, sheet = s / 10f)).coverFoot, 0f)
+        }
+        // (the form of a tablet's half and two thirds, and of a nearly square window (12-27, the tablet at 1:1): its place for the line is
+        // only two small rows high and the line goes up past it. So by the letters: two rows and a translation, from the foot to
+        // the top of the first row's capitals)
+        val row = 1.17f * LyricsPrefs.MAIN_PREVIEW_SP
+        val letters = 2f * row + 8f + row * 17f / 26f - 0.21f * LyricsPrefs.MAIN_PREVIEW_SP
+        val tablet = WindowSpec(1400f, 876f, bars)
+        val form = listOf(0.5f, 0.6f, 2f / 3f).map { "a tablet's $it" to Layout.compute(tablet, Progress(open = 1f), it, wide = 1f) } +
+            listOf(WindowSpec(800f, 800f, bars), WindowSpec(720f, 840f, bars), WindowSpec(900f, 1000f, bars)).map { "${it.w}x${it.h}" to Layout.compute(it, Progress(open = 1f, expand = 1f)) }
+        for ((name, l) in form) {
+            assertEquals("$name is in that form", 22f * 1.3f * 2f, l.preview.h, 0.05f)
+            val top = CoverForm.top(l.cover.t, bars.top); val foot = CoverForm.foot(l.cover.t, l.cover.b, l.coverFoot)
+            for ((look, tall) in listOf(CoverLook.LP to CoverForm.disc(l.cover.w, foot - top), CoverLook.FRAME to CoverForm.paper(l.cover.w, foot - top) * CoverForm.PAPER_TALL)) {
+                val end = (top + foot + tall) / 2f
+                assertTrue("$name, $look down to $end, the letters from ${l.preview.b - letters}", end <= l.preview.b - letters && end > l.preview.b - letters - 60f)
+            }
         }
         // (a third of a tablet: a line of three rows of its large letters)
         Layout.compute(over[0], Progress(open = 1f)).let { l -> assertEquals(l.preview.b - 4.1f * 32f, CoverForm.foot(l.cover.t, l.cover.b, l.coverFoot), 0.05f) }
