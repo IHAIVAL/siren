@@ -2288,12 +2288,17 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
         androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "grip")
     val parked by live { motion.expand.value >= 0.999f }
     // (item E: on its way in with the pane the grip is drawn and takes no touch)
+    // (when the finger last did anything, its lifting too, and when it last moved, by the touches' own clock)
+    val times = remember { LongArray(2) }
     val gestures = if (!touch) Modifier else Modifier
         .pointerInput(win) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
                 held = true
-                do { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial) } while (e.changes.any { it.pressed })
+                do {
+                    val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    e.changes.firstOrNull()?.let { times[0] = it.uptimeMillis }
+                } while (e.changes.any { it.pressed })
                 held = false
             }
         }
@@ -2305,7 +2310,8 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
                 onDragCancel = { drop() },
                 onDragEnd = {
                     drop()
-                    val vx = v.calculateVelocity().x / density
+                    // (12-27: a finger that has stood still is no flick, though the tracker has nothing newer than its last move)
+                    val vx = if (times[0] - times[1] > STILL_MS) 0f else v.calculateVelocity().x / density
                     // (BitChord study 12-12: a short haptic as the handle settles into the full window or back)
                     if (motion.at(motion.expand) > 0f) { Haptics.play(view, Haptics.Kind.SNAP); motion.release(motion.expand, -vx / win.w) }
                     release(vx)
@@ -2313,6 +2319,7 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
                 },
             ) { ch, dx ->
                 travel += dx
+                times[1] = ch.uptimeMillis
                 v.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(travel, 0f))
                 val kind = WindowKind.of(win)
                 val d = dx / density
@@ -2349,6 +2356,9 @@ internal const val TAG_PREVIEW = "lyrics_preview"
 internal const val TAG_PAGE = "lyrics_page"
 internal const val TAG_PANE2 = "pane2"
 internal const val TAG_QUEUE_LYRICS = "queue_lyrics"
+
+/** The handle let go this long after the finger's last move is let go standing still. */
+private const val STILL_MS = 60L
 
 /** The tablet's handle gliding to a line (b68 item 27). */
 private const val SHARE_GLIDE_MS = 320

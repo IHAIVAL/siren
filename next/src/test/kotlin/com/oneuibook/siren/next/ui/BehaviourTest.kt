@@ -291,7 +291,7 @@ abstract class BehaviourRig {
 
     // ---- touches (dp, the window's coordinates) ----
 
-    private fun ev(action: Int, down: Long, x: Float, y: Float) = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x * d, y * d, 0)
+    protected fun ev(action: Int, down: Long, x: Float, y: Float) = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x * d, y * d, 0)
 
     protected fun tap(x: Float, y: Float) {
         val t = SystemClock.uptimeMillis()
@@ -1647,6 +1647,17 @@ abstract class BehaviourRig {
         check("S15", "1:1에서 오른쪽으로 튕기면 1/3로", on(one), say())
         flick(-110f)
         check("S15", "1/3에서 왼쪽으로 튕기면 전체화면이 아니라 1:1로", on(half), say())
+        // (a quick pull, then the finger held still and let go: no flick, it settles where it is nearest)
+        fun pullAndHold(by: Float) {
+            val g = lay().handle!!; val t = press(g.cx, g.cy, g.cx + by, g.cy, steps = 5)
+            Frames.run(300)
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t, g.cx + by, g.cy))
+            settle(1500)
+        }
+        pullAndHold(-110f)
+        check("S15", "1:1에서 왼쪽으로 끌고 멈췄다 놓으면 전체화면이 아니라 1:1로", on(half), say())
+        pullAndHold(60f)
+        check("S15", "1:1에서 오른쪽으로 조금 끌고 멈췄다 놓으면 1:1로", on(half), say())
         // (called back in the middle of its way there)
         val g0 = lay().handle!!
         drag(g0.cx, g0.cy, g0.cx - 110f, g0.cy, steps = 5, settleMs = 60)
