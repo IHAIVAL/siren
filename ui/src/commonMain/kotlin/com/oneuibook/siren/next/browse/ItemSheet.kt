@@ -11,6 +11,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -377,9 +378,9 @@ private fun MutableList<MenuEntry>.addByPair(m: BrowseModel, a: BrowseActions, c
     ItemMenu.sharing(ctx, there, it)?.let { go -> add(Entry(ctx.getString(R.string.share), BIcon.LINK) { if (!go()) m.menu.say(R.string.action_failed) }) }
 }
 
-/** The song menu and the playlist picker over the browse pages, and the notice line (old GlassMenu sheet look). */
+/** The song menu and the playlist picker over the browse pages, and the notice line (old GlassMenu sheet look; [notices]: not where the app has more sheets over these and draws [Notice] over them all). */
 @Composable
-fun ItemSheets(m: BrowseModel, a: BrowseActions) {
+fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
     val menu = m.menu
     val ctx = LocalContext.current
     for ((k, sheet) in menu.portal.toList()) androidx.compose.runtime.key(k) { sheet() }
@@ -477,7 +478,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
     menu.sharing?.let { pick -> SharedPicker(m, pick) }
     menu.asking?.let { a -> StandInAsk(menu, a) }
     menu.savingQueue?.let { (name0, uris) -> QueueSaver(menu, name0, uris) }
-    Notice(menu)
+    if (notices) Notice(menu)
 }
 
 /** "이름만 같은 곡이에요": play the stand-in, or not; closing it (scrim, drag, Back) is a no. */
@@ -608,9 +609,12 @@ internal fun MenuSheet(key: String, title: String, subtitle: String, art: String
  * then the rows; dragging the header down, tapping the scrim or Back closes it (old GlassMenu.bottomSheet). It comes and goes
  * on the queue panel's spring, at the finger's speed where one lets it go, and a flick down closes it however short
  * (docs/SMALL_MOTION_PLAN.md 3, user 12-23 on the film). [wide]: there is much to read or write in it, for a PC's window.
+ * [rolls]: the rows are scrolled as a whole; where not, they have all of the room and what scrolls is in them. [titled]: the
+ * head says what it is; a low window has the handle alone. [onLeave]: it starts to go, whichever way; [onClose]: it is gone
+ * (docs/SHARE_POPUP_PLAN.md 2).
  */
 @Composable
-internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean = false,
+internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean = false, rolls: Boolean = true, titled: Boolean = true, onLeave: () -> Unit = {},
                    rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
     // (a PC's window asks in its middle)
     LocalDesk.current?.let { it.Ask(key, title, subtitle, art, onClose, wide, rows); return }
@@ -626,6 +630,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
     fun leave(speed: Float?) {
         if (closing) return
         closing = true
+        onLeave()
         scope.launch {
             // (it stops at 0, its lower bound, still moving)
             k.animateTo(SheetPull.AWAY, PlayerMotion.PANEL_SPRING, initialVelocity = if (speed == null) k.velocity else -maxOf(0f, speed) / maxOf(1f, h.toFloat()))
@@ -671,7 +676,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
                 })
             }) {
                 Box(Modifier.padding(top = 16.dp, bottom = 12.dp).size(32.dp, 4.dp).align(Alignment.CenterHorizontally).background(text2, RoundedCornerShape(2.dp)))
-                Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (titled) Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (art != null) Art(art, Modifier.padding(end = 16.dp).size(52.dp), RoundedCornerShape(6.dp), px = 160)
                     Column(Modifier.weight(1f)) {
                         BasicText(title, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = text), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -679,9 +684,11 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(if (look.dark) Color(0x26FFFFFF) else Color(0x1F000000)))
+                if (titled) Box(Modifier.fillMaxWidth().height(1.dp).background(if (look.dark) Color(0x26FFFFFF) else Color(0x1F000000)))
             }
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { rows(dismiss) }
+            if (rolls) Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { rows(dismiss) }
+            // (what is tapped beside the things on it is not the scrim under it)
+            else Box(Modifier.weight(1f, fill = false).pointerInput(Unit) { detectTapGestures {} }) { rows(dismiss) }
           }
         }
     }
@@ -703,7 +710,7 @@ internal fun SheetRow(title: String, icon: BIcon, art: String? = null, color: Co
 
 /** The notice line at the bottom of the pane, for two seconds. */
 @Composable
-private fun Notice(menu: ItemMenu) {
+fun Notice(menu: ItemMenu) {
     val look = LocalLook.current
     val id = menu.notice ?: return
     val a = remember { Animatable(0f) }

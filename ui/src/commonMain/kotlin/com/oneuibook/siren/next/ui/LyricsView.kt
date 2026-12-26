@@ -381,7 +381,7 @@ private fun Plain(scroll: androidx.compose.foundation.ScrollState, lines: List<S
 
 /** [text] in rows no wider than [room] px, broken where the lyrics library breaks its own lines and captions ([LineWrap]). */
 @Composable
-private fun wrapped(text: String, style: TextStyle, room: Int): String {
+internal fun wrapped(text: String, style: TextStyle, room: Int): String {
     val measurer = rememberTextMeasurer(0)
     return remember(text, style, room, measurer) { wrapTextWithBalancedLineBreaks(text, style, room.toFloat(), measurer).replace(RowEndSpaces, "") }
 }

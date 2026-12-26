@@ -73,12 +73,10 @@ internal const val PREF_SOUND = "share_sound"
 /** What is sent (user 12-25): the picture standing still, or a film: of its lines being sung ([ShareMotion]), or of a song with its clip ([ShareClip]); silent but for a file's own sound ([ShareChoice.sound]). */
 internal enum class ShareKind { PICTURE, VIDEO }
 
-/** What is chosen on the share screen, for as long as it is up. */
+/** What is chosen on the share sheet, for as long as it is up. */
 @Stable
 internal class ShareChoice(val job: ShareJob, last: String?, lastKind: String?, lastSound: Boolean = false) {
     private val wanted = ShareKind.entries.firstOrNull { it.name == lastKind } ?: ShareKind.PICTURE
-    /** The lines' step is over, or there is none. */
-    var picking by mutableStateOf(job.lines.isEmpty())
     var lines by mutableStateOf(if (job.at in job.lines.indices) setOf(job.at) else emptySet())
         private set
     var trans by mutableStateOf(true)
@@ -118,7 +116,7 @@ internal class ShareChoice(val job: ShareJob, last: String?, lastKind: String?, 
         had = on
     }
 
-    /** What was tapped last is what the share screen opens with next time; a song that has no such choice leaves it as it is. */
+    /** What was tapped last is what the share sheet opens with next time; a song that has no such choice leaves it as it is. */
     fun keep(p: SharedPreferences) {
         val e = p.edit()
         if (moves) e.putString(PREF_KIND, picked.name)
@@ -140,8 +138,11 @@ internal class ShareChoice(val job: ShareJob, last: String?, lastKind: String?, 
     val full: Boolean get() = lines.size >= ShareJob.MOST
     val hasTrans: Boolean get() = lines.any { job.lines[it].trans != null }
 
-    /** Line [i] tapped: on the picture, or off it again; one more than fits is left out. */
-    fun toggle(i: Int) { if (i in lines) lines -= i else if (!full) lines += i }
+    /** Line [i] tapped: on the picture, or off it again; one more than fits is left out, and the answer is false. */
+    fun toggle(i: Int): Boolean {
+        if (i in lines) lines -= i else if (full) return false else lines += i
+        return true
+    }
 
     /** The picture's words: the chosen lines in the song's order. */
     fun words() = ShareCard.Words(job.title, job.artist, ShareLine.together(lines.sorted().map { i -> job.lines[i].let { if (trans) it else it.copy(trans = null) } }))
@@ -234,6 +235,29 @@ private fun Clipped(o: ShareCard.Over, clip: Clip, still: Bitmap?, chosen: Boole
     if (film != null) Film(film, clock) else Image(over, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium)
 }
 
+/** What a look is called: its picture says it to TalkBack. */
+@Composable
+internal fun nameOf(l: ShareCard.Look) = stringResource(when (l) {
+    ShareCard.Look.COVER -> R.string.share_look_cover
+    ShareCard.Look.PAGE -> R.string.share_look_page
+    ShareCard.Look.GLASS -> R.string.share_look_glass
+})
+
+/** The finished picture [p] of [s] in its rounded corners, its rim round it; its [film] where that plays, over the clip if there is one ([on]: which plays too). */
+@Composable
+internal fun Face(s: Shots, p: ShareCard.Plan, film: ShareMotion?, on: Boolean, clock: () -> Int) {
+    val look = LocalLook.current
+    val shape = RoundedCornerShape(CORNER.dp)
+    val img = remember(s.made[p.look]) { s.made[p.look]?.asImageBitmap() }
+    Box(Modifier.fillMaxSize().clip(shape).background(look.placeholder)) {
+        val over = s.over[p.look]
+        if (over != null && s.clip != null) Clipped(over, s.clip, s.still, on, film, clock)
+        else if (film != null) Film(film, clock)
+        else if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium)
+    }
+    Box(Modifier.fillMaxSize().border(0.8.dp, look.coverRim, shape))
+}
+
 /** The pictures side by side ([SharePlaces]), as large as the room shows all of them; those with a film in [moving] play it, and the [chosen] one its clip. */
 @Composable
 internal fun Shelf(s: Shots?, moving: Map<ShareCard.Look, ShareMotion>, chosen: ShareCard.Look?, modifier: Modifier,
@@ -256,24 +280,11 @@ internal fun Shelf(s: Shots?, moving: Map<ShareCard.Look, ShareMotion>, chosen: 
             for ((i, p) in s.plans.withIndex()) {
                 val b = laid.at[i]
                 val on = p.look == chosen
-                val name = stringResource(when (p.look) {
-                    ShareCard.Look.COVER -> R.string.share_look_cover
-                    ShareCard.Look.PAGE -> R.string.share_look_page
-                    ShareCard.Look.GLASS -> R.string.share_look_glass
-                })
+                val name = nameOf(p.look)
                 Box(Modifier.offset((SIDE + b.l - RING).dp, (EDGE + b.t - RING).dp).size((b.w + 2 * RING).dp, (b.h + 2 * RING).dp)
                     .then(each(p.look)).testTag("$TAG_SHARE_SHOT:${p.look.name.lowercase()}").pressable(Press.ROW, { pick(p.look) }).semantics { contentDescription = name; selected = on }
                     .then(if (on) Modifier.border(2.5.dp, look.accent, RoundedCornerShape((CORNER + RING).dp)) else Modifier).padding(RING.dp)) {
-                    val shape = RoundedCornerShape(CORNER.dp)
-                    val img = remember(s.made[p.look]) { s.made[p.look]?.asImageBitmap() }
-                    Box(Modifier.fillMaxSize().clip(shape).background(look.placeholder)) {
-                        val film = moving[p.look]
-                        val over = s.over[p.look]
-                        if (over != null && s.clip != null) Clipped(over, s.clip, s.still, on, film) { clock.intValue }
-                        else if (film != null) Film(film) { clock.intValue }
-                        else if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium)
-                    }
-                    Box(Modifier.fillMaxSize().border(0.8.dp, look.coverRim, shape))
+                    Face(s, p, moving[p.look], on) { clock.intValue }
                 }
             }
             // (on the ring's corner, off the picture's words)
@@ -287,7 +298,7 @@ internal fun Shelf(s: Shots?, moving: Map<ShareCard.Look, ShareMotion>, chosen: 
 /** The pictures' distance from the shelf's sides and ends, their corners, the chosen one's ring round it, its check and how far that stands out (dp). */
 private const val SIDE = 20f
 private const val EDGE = 10f
-private const val CORNER = 16f
+internal const val CORNER = 16f
 private const val RING = 5f
 private const val CHECK = 26f
 private const val OUT = 10f
