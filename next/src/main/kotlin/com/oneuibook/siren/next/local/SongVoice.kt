@@ -85,7 +85,7 @@ class SongVoice private constructor(
     }
 
     /** Another song sounds beside this one (a crossfade). */
-    private fun others(v: SoundVoice) = synchronized(live) { live.any { it.voice !== v && it.old == null && it.playing } }
+    private fun others(v: SoundVoice) = PipeVoice.now?.sounds == true || synchronized(live) { live.any { it.voice !== v && it.old == null && it.playing } }
 
     override fun seekTo(ms: Long) {
         old?.let { return it.seekTo(ms) }
@@ -145,6 +145,9 @@ class SongVoice private constructor(
         private val live = HashSet<SongVoice>()
 
         private fun live(v: SongVoice): SongVoice = v.also { synchronized(live) { live.add(it) } }
+
+        /** One of them sounds through [SongOut] now. Any thread. */
+        internal fun anySounds(): Boolean = synchronized(live) { live.any { v -> runCatching { v.old == null && v.playing }.getOrDefault(false) } }
 
         /** Opens [t]'s file; null when it cannot be opened (deleted, unreadable). */
         fun open(c: Context, t: LocalSong): Voice? {

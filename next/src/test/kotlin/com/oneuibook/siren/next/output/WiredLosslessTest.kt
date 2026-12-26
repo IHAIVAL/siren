@@ -90,6 +90,20 @@ class WiredLosslessTest {
         assertFalse(WiredLossless.own(PlayerState()))
     }
 
+    /** docs/SOLOIST_PHONE_SIREN_PLAN.md 4.5: with nothing coming through the pipe Spotify's songs are the web player's; see [com.oneuibook.siren.next.local.PipeVoiceTest]. */
+    @Test fun spotifysLosslessSoundGetsTheBadgeByWhatSpotifySaysOfIt() {
+        val good = State(on = true, usb = true, acting = true, want = Want(7, Offer(44_100, ENCODING_PCM_32BIT, 2, false)), opened = Opened(44_100, ENCODING_PCM_32BIT, 2, 7), there = true, plain = true)
+        assertTrue(WiredLossless.badge(good, Quality("FLAC", 0, 24, 44.1f)))
+        assertTrue(WiredLossless.badge(good, Quality("FLAC", 0, 16, 44.1f)))
+        assertFalse("a song without it", WiredLossless.badge(good, Quality("OGG", 320, 0, 44.1f)))
+        assertFalse("the web player's", WiredLossless.badge(good, Quality.SPOTIFY_WEB))
+        assertFalse("16 bits do not hold it", WiredLossless.badge(good.copy(opened = Opened(44_100, ENCODING_PCM_16BIT, 2, 7)), Quality("FLAC", 0, 24, 44.1f)))
+        WiredLossless.spotify(true)
+        assertTrue(now.spotify)
+        FakeWired.start(FakeWired())
+        assertFalse("said anew when the app starts", now.spotify)
+    }
+
     @Test fun theSwitchIsOffAtFirstAndThenNothingIsAsked() {
         val p = FakeWired()
         FakeWired.prefs.edit().clear().commit()
