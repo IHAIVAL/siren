@@ -2,7 +2,7 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
-## PC: 미니 창(W4) (2026-12-27, 브랜치 `claude/project-thread-c0pr7n`, PC 0.15.0 `h2ucww` `15adc44c` 위)
+## PC: 미니 창(W4) (2026-12-27, 브랜치 `claude/project-thread-c0pr7n`, PC 0.15.0 `h2ucww` `a9c2f41e`까지 합침)
 
 사용자 카드 12-26 20:52 KST "넷 다 만들기"의 넷째. PC 0.15.0 다음 빌드용. 지금 창을 작게 만들어 다른 창들 위에 띄움. 새 라이브러리 없음, 버전은 올리지 않음(빌드를 만드는 쪽이 올림), `core/`는 그대로. Stopify에서 가져온 코드는 없음.
 
@@ -17,7 +17,7 @@
 - **재생 바의 자리**: 단추 하나가 늘어 양끝을 32 넓힘. 그래서 음질 글자는 창 폭 1100이 아니라 1164부터, 긴 음량 막대는 1280이 아니라 1344부터, 가사·대기열 단추는 880이 아니라 912부터 보임. 갤럭시 북(1186)에서는 음질 글자가 그대로 있고 시간 막대가 298에서 234로 짧아짐. ROG Ally(853)는 보이는 것이 전과 같음.
 - **정한 것(사용자에게 묻지 않음)**: 처음 자리와 크기, 모양이 바뀌는 124와 1.25, 단추가 늘 보임, Canvas와 영상이 쉼, 닫기, 글자 뒤의 어둠(흰 커버에서도 읽히게 그림보다 진함), 시작할 때는 언제나 큰 창.
 
-테스트: `MiniWindowTest`(크기 13가지와 글자 크기 둘에서 모든 단추가 있고 겹치지 않고 창 옮기기에서 빠지는지, 들어갔다 나온 뒤의 페이지·스크롤·패널, 키, 빠른 두 번 누르기), `PcWindowPlaceTest`와 `WindowFrameTest`에 셋, Rust에 둘. `PcShellTest`의 재생 바 폭 목록에 새 경계를 더함. PC 전체(Linux, `b9ab2c7e` 위) 468개 중 둘 실패. `ExclusivePageTest`의 "음질 글자가 있는 가장 좁은 창"은 그 창이 1100에서 1164로 바뀐 것이라 폭을 맞춤. `OverPlayTest`의 "a finger alone…"은 셋을 나란히 돌려 기계가 느릴 때만 떨어졌고 따로 돌리면 통과. `15adc44c` 위로 옮긴 뒤 이 둘과 `MiniWindowTest` 통과. Rust fmt·clippy(Linux와 Windows 대상)·test 통과.
+테스트: `MiniWindowTest`(크기 13가지와 글자 크기 둘에서 모든 단추가 있고 겹치지 않고 창 옮기기에서 빠지는지, 들어갔다 나온 뒤의 페이지·스크롤·패널, 키, 빠른 두 번 누르기), `PcWindowPlaceTest`와 `WindowFrameTest`에 셋, Rust에 둘. `PcShellTest`의 재생 바 폭 목록에 새 경계를 더함. PC 전체(Linux, `b9ab2c7e` 위) 468개 중 둘 실패. `ExclusivePageTest`의 "음질 글자가 있는 가장 좁은 창"은 그 창이 1100에서 1164로 바뀐 것이라 폭을 맞춤. `OverPlayTest`의 "a finger alone…"은 셋을 나란히 돌려 기계가 느릴 때만 떨어졌고 따로 돌리면 통과. PC 0.15.0(`a9c2f41e`)과 합친 뒤 이 둘과 창, 키, 재생 바의 테스트 통과. Rust fmt·clippy(Linux와 Windows 대상)·test 통과.
 
 자가 점검에 `mini` 단계를 더함(`mini.txt`, 그림 `mini.png`·`mini_bar.png`): 진짜 Windows에서 들어가기, 항상 위, 끌어서 옮기기, 위 가장자리로 줄이기, 두 번 누르기, 화면을 채운 창에서 들어갔다 나오기. 결과는 아래 "Windows 점검".
 
