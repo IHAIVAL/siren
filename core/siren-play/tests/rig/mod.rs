@@ -109,6 +109,8 @@ pub struct World {
     pub takes_focus: Option<i64>,
     /// What `/me/player` says.
     pub answer: Option<Heard>,
+    /// Spotify answers each command with this code.
+    pub refuses: Option<i32>,
     /// Another device whose songs can't be had now, but for those kept here (their nets).
     pub away: bool,
     pub kept: Vec<String>,
@@ -347,6 +349,14 @@ impl SpotifyShell for Spot {
     fn send(&self, method: &str, path: &str, body: Option<&str>) -> Option<Refusal> {
         let mut w = self.0.w();
         w.sent.push(format!("{method} {path}"));
+        if let Some(code) = w.refuses {
+            return Some(Refusal {
+                code,
+                message: String::new(),
+                reason: String::new(),
+                broken: false,
+            });
+        }
         if let Some(to) = path
             .strip_prefix("/me/player/repeat?state=")
             .filter(|_| !w.web.keeps_off)
