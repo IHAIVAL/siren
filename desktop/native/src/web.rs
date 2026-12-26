@@ -1069,6 +1069,12 @@ pub(crate) mod os {
         builder_of(context, ENGINE).with_autoplay(true)
     }
 
+    /// A page that nobody sees. (A new page takes the keyboard to its window, and Windows gives it even to a hidden one, out of
+    /// whatever window of Siren's the user is in, 2026-12-26.)
+    fn unseen_page<'a>(context: &'a mut WebContext) -> WebViewBuilder<'a> {
+        builder(context).with_focused(false)
+    }
+
     /// A page that may ask for nothing of this PC's and download nothing. `engine`: the same for all pages of one [`WebContext`].
     pub(crate) fn builder_of<'a>(context: &'a mut WebContext, engine: &str) -> WebViewBuilder<'a> {
         WebViewBuilder::new_with_web_context(context)
@@ -1108,7 +1114,7 @@ pub(crate) mod os {
         listener: Arc<dyn WebListener>,
     ) -> Result<(WebView, Window), String> {
         let window = unseen(windows)?;
-        let view = builder(context)
+        let view = unseen_page(context)
             .with_https_scheme(true)
             .with_custom_protocol("siren".to_owned(), move |_, _| html(&page))
             .with_url("siren://player/")
@@ -1172,7 +1178,7 @@ pub(crate) mod os {
     ) -> Result<(WebView, Window), String> {
         let window = unseen(windows)?;
         let told = listener.clone();
-        let view = builder(context)
+        let view = unseen_page(context)
             .with_https_scheme(true)
             .with_custom_protocol("www".to_owned(), move |_, _| html(&page))
             .with_url("www://youtube.com/")
@@ -1205,7 +1211,7 @@ pub(crate) mod os {
         let window = unseen_of(windows, LogicalSize::new(1280, 800))?;
         let (told, died) = (listener.clone(), listener.clone());
         let ask = ask.clone();
-        let view = builder(context)
+        let view = unseen_page(context)
             .with_profile_name(profile::OPEN_SPOTIFY)
             .with_initialization_script(rules::on_open_spotify(script))
             .with_navigation_handler(move |to| {
@@ -1241,7 +1247,7 @@ pub(crate) mod os {
     ) -> Result<(WebView, Window), String> {
         let window = unseen_of(windows, LogicalSize::new(1280, 800))?;
         let (told, died) = (listener.clone(), listener.clone());
-        let view = builder(context)
+        let view = unseen_page(context)
             .with_profile_name(profile::GOOGLE_RESULTS)
             .with_incognito(true)
             .with_navigation_handler(move |to| {
@@ -1426,7 +1432,7 @@ pub(crate) mod os {
     ) -> Result<(WebView, Window), String> {
         let window = unseen(windows)?;
         let ask = ask.clone();
-        let view = builder(context)
+        let view = unseen_page(context)
             .with_profile_name(profile::YOUTUBE)
             .with_url(rules::MUSIC)
             .with_navigation_handler(|to| rules::may_sign_in_to_youtube_at(&to))
@@ -1461,7 +1467,7 @@ pub(crate) mod os {
         profile: &str,
     ) -> Result<(WebView, Window), String> {
         let window = unseen(windows)?;
-        let view = builder(context)
+        let view = unseen_page(context)
             .with_profile_name(profile)
             .with_html("<!DOCTYPE html>")
             .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
@@ -1507,6 +1513,102 @@ pub(crate) mod os {
         unsafe { page.IsDocumentPlayingAudio(&mut on) }.ok()?;
         Some(on.as_bool())
     }
+}
+
+/// The user goes on typing where they are while pages that nobody sees are made (one took the keyboard from the lyrics window).
+#[cfg(all(test, windows))]
+#[test]
+fn a_hidden_page_leaves_the_keyboard_alone() {
+    use std::sync::mpsc::{Sender, channel};
+    use std::time::{Duration, Instant};
+    use tao::event::Event;
+    use tao::event_loop::ControlFlow;
+    use tao::platform::run_return::EventLoopExtRunReturn;
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
+
+    struct Player(Sender<String>);
+    impl WebListener for Player {
+        fn said(&self, _: String) {
+            let _ = self.0.send("the player".to_owned());
+        }
+        fn signed_in(&self, _: String) {}
+        fn sign_in_closed(&self) {}
+        fn host_refused(&self, _: String) {}
+        fn failed(&self, reason: String) {
+            let _ = self.0.send(reason);
+        }
+    }
+    struct Page(Sender<String>);
+    impl PageListener for Page {
+        fn loaded(&self) {
+            let _ = self.0.send("a page".to_owned());
+        }
+        fn said(&self, _: String) {}
+        fn failed(&self, reason: String) {
+            let _ = self.0.send(reason);
+        }
+    }
+
+    const TITLE: &str = "siren test: the user's window";
+    let in_front = || {
+        let mut text = [0u16; 200];
+        // SAFETY: the handle is only asked for its title, which is cut to the buffer, and one that is gone has none.
+        let n = unsafe { GetWindowTextW(GetForegroundWindow(), &mut text) };
+        String::from_utf16_lossy(&text[..n.max(0) as usize])
+    };
+    let soon = Duration::from_secs(60);
+    let dir = std::env::temp_dir().join(format!("siren-keyboard-{}", std::process::id()));
+    let (tell, told) = channel();
+    let page = "<!DOCTYPE html><script>window.ipc.postMessage('n\\there')</script>";
+    let pages = os::Pages::open(
+        dir.to_string_lossy().into_owned(),
+        page.to_owned(),
+        "n".to_owned(),
+        Arc::new(Player(tell.clone())),
+    );
+    assert_eq!(told.recv_timeout(soon).unwrap(), "the player");
+
+    let (made, proxy) = channel();
+    let user = std::thread::spawn(move || {
+        let mut events = os::events();
+        let window = tao::window::WindowBuilder::new()
+            .with_title(TITLE)
+            .build(&events)
+            .unwrap();
+        window.set_focus();
+        made.send(events.create_proxy()).unwrap();
+        events.run_return(|event, _, flow| {
+            *flow = ControlFlow::Wait;
+            match event {
+                Event::UserEvent(os::Ask::Close) => *flow = ControlFlow::Exit,
+                Event::UserEvent(_) => window.set_focus(),
+                _ => {}
+            }
+        });
+    });
+    let proxy = proxy.recv().unwrap();
+    let from = Instant::now();
+    while in_front() != TITLE && from.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(in_front(), TITLE, "before any page");
+
+    let stays = |after: &str| {
+        let from = Instant::now();
+        while from.elapsed() < Duration::from_millis(1500) {
+            assert_eq!(in_front(), TITLE, "after {after}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    pages.page(1, "<!DOCTYPE html>".to_owned(), Arc::new(Page(tell)));
+    assert_eq!(told.recv_timeout(soon).unwrap(), "a page");
+    stays("a page of the app's own");
+    pages.forget_site();
+    stays("the page that forgets a sign-in");
+    pages.close();
+    proxy.send_event(os::Ask::Close).ok().unwrap();
+    user.join().unwrap();
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[cfg(not(windows))]
