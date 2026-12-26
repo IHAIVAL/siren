@@ -2,6 +2,53 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 폰의 Soloist 기기 (SP4, 2026-12-27, 브랜치 `claude/project-thread-d44etv`, `4ap90z` `e683038d` 위)
+
+계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md` §8.4. **폰의 Siren에서 Spotify 곡이 Soloist로 나옴**: 받기, 키, 켜기, 처음 연결, 재생, 쉬기, 끄기까지 이어짐. 테스트 빌드에만 있고 처음엔 꺼져 있음. 버전은 올리지 않았고 사용자용 APK도 만들지 않음. 새 라이브러리, 크레이트, 권한 없음. **진짜 Soloist와 진짜 휴대폰에서는 아직 한 번도 돌지 않음.**
+
+**이 브랜치가 품은 것** (앞에서부터 합친 차례): `4ap90z` ← SP3 `byppya` `83400153a` ← SP1 `mpxif9` `09295710c` ← SP2 `n17499` `300407bb3` ← SP5 `9wmovv` `250d6a5d5` ← SP4. LC1(`5b28th` `3ea8227a9`)은 폰과 같이 쓰는 파일 몫만 글자 그대로 넣음(`77b0b23b3`): `5b28th`의 PC 파일 둘(`app/Report.kt`의 한 줄, `SoloistControlsTest.kt`)은 그쪽에서 옴.
+
+**어디에 무엇이** (`next/…/spotify/soloist/`, 모두 폰에만)
+
+| 파일 | 하는 일 |
+|---|---|
+| `PhoneSoloist.kt` | `SoloistHost`의 폰쪽: 받은 파일 살피기와 자리 바꾸기, 키, 켜는 명령줄, 처음 연결과 `--pair`, 소리(`PipeVoice`), 음량 막대, 리포트의 수 |
+| `PhoneFetch.kt`, `Unpack.kt`, `ControlSocket.kt`, `Announce.kt` | 시험 앱(`probes/soloist-phone/`)에서 옮긴 것: 주소 하나에서 받기, tar.gz 풀기, 루프백만 되는 소켓, `NsdManager` 알림 |
+| `PhoneWeb.kt` | 웹 플레이어(`SpotifyWebDevice`)를 `InAppWeb`으로. 웹 플레이어에는 "기기 목록에서 빠져 있음"(`off`, `goOff`, `comeBack`)이 생김 |
+| `PhoneLossless.kt` | `SirenApp.soloist`. 웹 플레이어와 Soloist를 묶은 한 기기(`device`를 `SpotifyPlayback`이 받음), 스위치, 오디오 포커스, Wi-Fi 잠금, 언제 쉬는지, 음질의 흐름 |
+| `SoloistRest.kt` + 공용 `SpotifySoloist.rest(…)` | "켜져 있지만 쉬는 중". PC는 이 입력을 주지 않으므로 그대로 |
+
+- 런타임이 없는 빌드(정식 빌드, `-PsirenSoloistRuntime=off`)와 Android 13 이하에서는 `SirenApp.soloist`가 null이고 웹 플레이어가 전처럼 바로 이어짐. 스위치가 꺼져 있을 때도 명령, id, 이름, 음질이 전부 웹 플레이어의 것.
+- 다른 앱의 소리와 전화는 내 노래와 같은 규칙(`phone_focus`), 이어폰 분리는 원래 있던 앱의 귀 하나가 둘 다 멈춤. 페이드 없는 멈춤은 그 자리에서 소리를 막고 나서 Soloist에 말함.
+- Spotify의 음량 막대는 (n/100)²을 곱함. 100이 아니면 `plain`이 아니어서 유선 배지와 신호 경로가 그렇다고 말함. `set_volume`은 보내지 않음. 다시 켤 때 `-i`로 마지막 값.
+- 이 폰의 두 재생기는 서로를 "다른 기기"로 보이지 않음: `SpotifyPlayback.owns(id)`(기기 목록, 자가 진단), 링크와 차는 `ownId`, `ownReady`.
+- 자가 진단의 "Spotify lossless:" 줄들: 단계, 종류, 수만(§7.1의 10). `announced`가 `refused, SecurityException`이면 주변 기기 권한이 없는 것(설정 창 3번 걸음이 물음).
+- 휴면 모드: 저절로 도는 것은 `whenAwake`로. 잠들 때 Soloist도 끝남.
+
+**계획이나 지시서와 다른 것과 까닭**
+
+- 곡을 눌렀을 때 기다리는 시간: 계획 §3.3은 최대 20초인데 코어의 `READY_WAIT_MS`가 8초라 8초 뒤 웹 플레이어로 넘어감. 코어의 값은 PC와 웹 플레이어에도 쓰이므로 바꾸지 않고 계획 스레드에 알림.
+- 쉬기까지의 10분은 마지막 소리와 화면에서 떠난 때 중 나중부터 셈(지시서는 마지막 소리부터).
+- Siren이 받지 않는 소리 형식이 오면 한 번 더 켜 보고 나서 "막힘"으로 멈추고 웹 플레이어가 틂. 그 전용 말은 없음(새 문자열을 만들지 않음).
+- 에뮬레이터 확인의 가짜 Soloist는 밖에서 밀어 넣지 않고 그 확인용 APK 안에만 넣음(`libsoloistfake.so`, `-PsirenCiHooks=true`일 때만): 밖에서 온 파일을 실행하는 코드를 두지 않으려고(§7.1의 8).
+- SP5의 "무손실 고르는 법" 판단은 곡의 음질이 실제로 온 때에 물음(전에는 화면의 상태가 바뀔 때).
+
+**테스트**
+
+- 폰 단위 테스트 전체 2,681개, 실패 0(103개는 원래 건너뜀). 폰 동작 테스트 전체 130묶음 265개, 실패 0. PC 앱 테스트 전체 253개, 실패 0(9개는 전부터 조건부로 건너뜀. 메모리가 모자라 한 번 끊겨 남은 묶음을 따로 돌림). 그 뒤에 고친 것(`PhoneSoloist`가 Android의 거절을 말하기, 자가 진단의 `announced`)은 그 테스트만 다시 돌림. `checkFastMethodSizes`는 CI의 APK 빌드에서 통과.
+- 새로 만든 것: `PhoneFetchTest`, `UnpackTest`, `ControlSocketTest`, `AnnounceTest`, `SoloistRestTest`, `PhoneSoloistTest`(진짜 프로세스, 진짜 파이프, 진짜 소켓. Soloist 자리에는 셸 스크립트), `PhoneWebTest`, `PhoneLosslessTest`, `SoloistInAppTest`(앱 전체).
+- CI `soloist-runtime`: Android 17 에뮬레이터에서 우리 가짜 Soloist로 받기 → 키 → 켜기 → 기기 알림 → 연결 → 출력까지 온 소리 → 끄기 → 지우기(`ci/CiSoloist.kt`), 그동안의 로그에 키, 계정, 곡, 기기 id가 없는 것도 봄. 두 번째 실행(`d733f70ee`)에서 30초의 소리가 끊김 없이 출력까지 나옴(그때 멈춘 것은 확인용 앱에 Android 17의 주변 기기 권한을 주지 않아 `NsdManager` 알림이 거절된 것). 권한을 넣은 세 번째(`788768243`)의 결과를 기다리는 중.
+- 단위 테스트 전체를 돌릴 때 로그에 UniFFI 콜백 오류가 한 번 찍힘(`SpotifyShell.page`가 null). 실패한 테스트는 없고 까닭은 모름. 이 브랜치 전부터인지는 확인하지 않음.
+
+**합칠 때**
+
+- PC 줄(`h2ucww`): SP3와 SP2 항목에 적힌 대로(`phoneParts`에는 `SoloistControls`까지 아홉 이름, `Reader::open`은 `takes`에 없는 속도도 거절, `Stream { … }`에 `last`). 그 밖에 이 브랜치가 PC와 같이 쓰는 파일에서 바꾼 것은 `InAppDevice.owns(id)`(기본 답이 있음)와 쉬기 입력뿐.
+- **부딪치지 않고 조용히 틀리는 곳 하나** (`h2ucww` `a9c2f41e9`와 합쳐 봄): 그쪽 `link/PhoneLink.kt`의 `spotifyDevice`가 `SpotifyWebDevice.deviceId`를 말함. `app.spotify.ownId.orEmpty()`로 바꿔야 함. 안 그러면 무손실로 틀 때 다른 기기의 Siren이 이 폰을 못 알아봄. 이 브랜치에서 `Link.kt`의 `about()`에 고친 것이 그쪽에서는 이 파일로 옮겨 간 것임(`Link.kt`의 충돌은 그쪽 것을 고르면 됨).
+- 부딪치는 곳(같은 커밋 기준): `SpotifySoloist.kt` 두 곳은 이 브랜치 것, `AppShell.kt`, `SettingsPages.kt`, `sound.rs`, `next/build.gradle.kts`는 둘 다 남김.
+- `SoloistView.setUp`이 보는 `ready`는 Compose 상태가 아니라 PC의 설정 창이 3번 걸음에 머물 수 있어 보인다는 SP5의 말은 확인하지 않음(공용 파일이라 그대로 둠).
+
+**[실기기]** 계획 §9의 11가지 전부. 먼저 볼 것: 설정 > 소리 > Spotify 무손실에서 받기 → 키 → Spotify 앱에서 이 기기 고르기 → 한 곡이 "FLAC"으로 나오는지. 안 되면 바로 자가 진단.
+
 ## 폰의 Spotify 무손실 화면 (SP5, 2026-12-27, 브랜치 `claude/project-thread-9wmovv`, `byppya` `83400153a` 위)
 
 계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md` §8.5. 설정 > 소리의 "Spotify 무손실" 줄, 처음 설정 창 네 걸음, "자세히" 페이지, 저절로 나오는 안내. **재생기(SP4)는 아직 없어서 지금 앱에서는 흐린 줄 "이 빌드에는 들어 있지 않아요"만 보임.** 버전을 올리지 않았고 빌드도 만들지 않음. 새 라이브러리, 권한 없음.
@@ -87,6 +134,7 @@ PC에 남은 것: `SoloistFiles`(파일, zip, 서명), `SoloistZip`, `SoloistFet
 **[실기기]** (PC 빌드에 실릴 때 그쪽 목록에 한 줄)
 
 - PC에서 무손실이 전처럼 되는지: 켜기, 재생과 음질 줄, 곡 넘기기, 다른 기기로 갔다 오기, 새 파일 받기, 앱을 껐다 켜기.
+
 ## 휴대폰 Soloist SP1: 리눅스 런타임을 테스트 빌드에 (2026-12-26, 브랜치 `claude/project-thread-mpxif9`)
 
 계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md`의 8.1(사용자 카드 2026-12-26 20:19 KST "Siren 안에 넣기"). 3.20.0 **다음** 빌드 몫. 버전은 올리지 않았고 사용자용 APK도 만들지 않음. **기능은 아직 없음**: 새로 보이는 것은 설정 > Debug의 "리눅스 런타임 확인" 한 줄뿐. 새 권한과 Kotlin 라이브러리 없음. Soloist 파일은 어디에도 없고 CI도 받지 않음(시험은 우리가 만든 가짜로).
@@ -131,6 +179,7 @@ PC에 남은 것: `SoloistFiles`(파일, zip, 서명), `SoloistZip`, `SoloistFet
 
 1. 설치할 때 Play Protect가 막거나 묻는지.
 2. 설정 > Debug > "리눅스 런타임 확인"이 두 길 모두 괜찮다고 나오는지.
+
 ## 폰의 Spotify 무손실 2단계(SP2): 소리의 길 (2026-12-26, 브랜치 `claude/project-thread-n17499`)
 
 계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md` §4와 §8.2(계획서 둘은 `claude/project-thread-ctl9ej` `0a3c25d2`에서 이 파일들만 가져옴). 바탕은 `4ap90z` `e683038d`. **앱에서 달라지는 것은 아직 없음**: 파이프를 여는 곳이 없고, 그 일은 SP4임. 앱 버전 그대로, APK 없음, 새 라이브러리와 크레이트와 권한 없음. 코어는 0.7.0에서 **0.8.0**(`desktop/native/Cargo.lock`의 두 줄도).
