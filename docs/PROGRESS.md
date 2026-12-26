@@ -11,6 +11,7 @@
 - **"재생 중"이 틀렸던 까닭**: 멈춘 곡도 "재생 중"으로 썼고, 폰은 Spotify Connect로 보여 주기만 하는 곡도 자기 곡처럼 알림(`core/siren-link/src/link.rs` `tell_of_me`). 이제 그 기기가 실제로 재생 중이고 이 PC의 곡과 제목이 다를 때만, 이름 아래 작은 줄에 한 줄로 잘라 씀. 코어는 고치지 않음(제안: `tell_of_me`가 Connect로 보기만 하는 곡은 알리지 않게).
 - **쓰는 중인 기기**(`design/Menus.kt`): 강조색이 회색일 때 꺼진 것처럼 보이던 것을, 본문색 굵은 글자와 옅은 바탕, 체크로. 체크가 있는 다른 메뉴도 같이 바뀜.
 - **테스트**: `OnePcTest`(순서, 한 번씩, 쉬는 웹 플레이어), `LinkScreenTest`(이름과 곡 줄이 따로, 멈춘 곡은 안 씀), `OutputsTest` 둘. `LinkScreenTest`에서 "내 Siren 기기" 제목을 찾던 확인은 제목이 없어져서 뺌.
+- **전체 시험**: 폰 `OutputsTest` 통과. `desktop` 전체에서 셋 실패(`PcDeskTest`의 버튼 불빛, `SongVideoFullTest`의 유리, `SongVideoRestTest`의 카드). 셋 다 이 변경이 없는 `4fffb5f6`에서도 이 클라우드 컴퓨터에서 똑같이 실패함(시간과 이름표 그림자에 민감). Windows CI에서 볼 것.
 
 [실기기: 다음 PC 빌드]
 - [x] PC와 폰을 6자리로 연결하고 곡 넘기기 (0.11.1, 사용자 12-26)
