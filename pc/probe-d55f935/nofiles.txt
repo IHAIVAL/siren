@@ -1,0 +1,22 @@
+
+running 1 test
+PROBE   3003 ms asking
+PROBE   6004 ms asking
+PROBE   6017 ms said ready
+PROBE   6896 ms at https://localhost:8443/song-nohost-nofiles back false
+PROBE   6913 ms at https://localhost:8443/song-nohost-nofiles back false
+PROBE   6953 ms answered about:blank "loading | visible | https://localhost:8443/song-nohost-nofiles | postMessage |  | a new window\npostMessage"
+PROBE   6954 ms answered about:blank "loading | visible | https://localhost:8443/song-nohost-nofiles | postMessage |  | a new window\npostMessage"
+PROBE   9034 ms asking
+PROBE   9035 ms answered https://localhost:8443/song-nohost-nofiles "complete | visible | https://localhost:8443/song-nohost-nofiles | postMessage | words | a new window\nwords\npostMessage"
+PROBE  12034 ms asking
+PROBE  12036 ms answered https://localhost:8443/song-nohost-nofiles "complete | visible | https://localhost:8443/song-nohost-nofiles | postMessage | words | a new window\nwords\npostMessage"
+PROBE  15035 ms asking
+PROBE  15037 ms answered https://localhost:8443/song-nohost-nofiles "complete | visible | https://localhost:8443/song-nohost-nofiles | postMessage | words | a new window\nwords\npostMessage"
+PROBE  18036 ms asking
+PROBE  18054 ms answered https://localhost:8443/song-nohost-nofiles 
+PROBE  18081 ms closed
+test browser_probe::probe ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 73 filtered out; finished in 20.04s
+
