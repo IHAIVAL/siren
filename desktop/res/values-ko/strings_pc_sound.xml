@@ -13,6 +13,7 @@
     <string name="pc_excl_failed">Windows가 이 기기를 열어 주지 않았어요.</string>
     <string name="pc_sig_out">출력</string>
     <string name="pc_sig_volume">Siren 음량 %1$d%%</string>
+    <string name="pc_sig_full">100%로 두면 비트 그대로 나가요</string>
     <string name="pc_sig_through">재 보니 바뀐 샘플이 없어요</string>
     <string name="pc_sig_ends">%1$s: 곡이 바뀌거나 멈출 때만 소리를 바꿔요</string>
     <string name="pc_sig_touched">멈추거나 자리를 옮긴 직후에는 딸깍 소리를 막느라 잠깐 이렇게 보여요</string>

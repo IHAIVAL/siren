@@ -13,6 +13,7 @@
     <string name="pc_excl_failed">Windowsがこの機器を開けませんでした。</string>
     <string name="pc_sig_out">出力</string>
     <string name="pc_sig_volume">Sirenの音量 %1$d%%</string>
+    <string name="pc_sig_full">100%にするとビットそのままで出力します</string>
     <string name="pc_sig_through">測定では変わったサンプルはありません</string>
     <string name="pc_sig_ends">%1$s：曲の変わり目と停止のときだけ音を変えます</string>
     <string name="pc_sig_touched">停止や移動の直後は、ノイズを防ぐため少しの間こう表示されます</string>

@@ -13,6 +13,7 @@
     <string name="pc_excl_failed">Windows didn\'t open this device.</string>
     <string name="pc_sig_out">Output</string>
     <string name="pc_sig_volume">Siren volume %1$d%%</string>
+    <string name="pc_sig_full">At 100% the samples go out unchanged</string>
     <string name="pc_sig_through">Measured: no sample was changed</string>
     <string name="pc_sig_ends">%1$s changes it only between songs and at a stop</string>
     <string name="pc_sig_touched">Right after a stop or a jump this shows for a moment, to keep it from clicking</string>

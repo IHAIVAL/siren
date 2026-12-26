@@ -56,14 +56,15 @@ internal fun PcApp.signalSteps(s: PlayerState, way: SoundWay, sets: SignalSets):
 
     fun engine(): SignalStep {
         val place = getString(R.string.bpa_step_engine)
+        val quiet = (sets.volume * 100).roundToInt().takeIf { it < 100 }
         val always = listOfNotNull(
             if (fitted) getString(R.string.sig_siren_rate, khz(way.rate)) else null,
-            (sets.volume * 100).roundToInt().takeIf { it < 100 }?.let { getString(R.string.pc_sig_volume, it) },
+            quiet?.let { getString(R.string.pc_sig_volume, it) },
             if (abs(sets.gain - 1f) > 0.001f) getString(R.string.sig_siren_gain, String.format(Locale.US, "%+.1f", 20 * log10(sets.gain.coerceAtLeast(0.0001f)))) else null,
             if (sets.balance != 0) getString(R.string.sig_siren_balance, (if (sets.balance < 0) "L " else "R ") + abs(sets.balance)) else null)
         val ends = listOfNotNull(if (sets.crossfadeS > 0) getString(R.string.sig_siren_crossfade, sets.crossfadeS) else null, if (sets.pauseFade) getString(R.string.sig_siren_fade) else null)
         return when {
-            always.isNotEmpty() -> SignalStep(place, (always + ends).joinToString(" · "))
+            always.isNotEmpty() -> SignalStep(place, (always + ends).joinToString(" · "), if (way.alone && quiet != null && always.size == 1) getString(R.string.pc_sig_full) else "")
             way.plain == true -> SignalStep(place, getString(R.string.sig_wl_through), if (ends.isEmpty()) getString(R.string.pc_sig_through) else getString(R.string.pc_sig_ends, ends.joinToString(" · ")))
             way.plain == false -> SignalStep(place, ends.joinToString(" · ").ifEmpty { getString(R.string.sig_wl_touched) }, getString(R.string.pc_sig_touched))
             else -> SignalStep(place, ends.joinToString(" · ").ifEmpty { getString(R.string.sig_siren_none) })

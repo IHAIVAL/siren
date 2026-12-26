@@ -27,7 +27,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /** 독점 출력 in the settings, and what the window says of the sound's way (docs/PC_FEATURES_PLAN.md A1). */
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
 class ExclusivePageTest : PcWindowRig() {
-    private val dac = FakeDac(44_100, 48_000, 96_000)
+    private var dac = FakeDac(44_100, 48_000, 96_000)
     private val mixed = CopyOnWriteArrayList<FakeOutput>()
     override fun output() = SongOut(dac) { rate, ahead, place -> FakeOutput(place ?: "스피커", rate, ahead).also { mixed += it } }
 
@@ -57,7 +57,7 @@ class ExclusivePageTest : PcWindowRig() {
         EventQueue.invokeAndWait { app.loud.set(0.5f, true) }
         shotUntil("excl_quiet") { app.exclusive.way.plain == false }
         shot("excl_quiet", 0.4f)
-        assertTrue("${card()}", "Siren 음량 50%" in card())
+        assertTrue("${card()}", "Siren 음량 50%" in card() && app.getString(R.string.pc_sig_full) in card())
         assertEquals("PCM · 독점 출력", quality()[1])
         find(TAG_SWITCH, app.getString(R.string.pc_excl)).center.let { click(it.x, it.y) }
         shotUntil("excl_off") { mixed.last().run { !closed && sounded.isNotEmpty() } }
@@ -77,6 +77,20 @@ class ExclusivePageTest : PcWindowRig() {
         EventQueue.invokeAndWait { app.close(); app = made() }
         assertTrue("kept", app.exclusive.on && app.out.acting)
         assertTrue("exclusive on" in app.report())
+    }
+
+    @Test fun `the longest word leaves the buttons alone in the narrowest window that has the quality line`() {
+        dac = FakeDac(88_200, 176_400)
+        EventQueue.invokeAndWait { app.close(); app = made(); app.exclusive.turn(true); scene.close(); scene = window(1100, 640) }
+        songs()
+        EventQueue.invokeAndWait { app.play.playLocal(app.library.songs.take(5), 0) }
+        shotUntil("excl_narrow") { app.exclusive.way.alone && app.store.value.fileQuality != null }
+        shot("excl_narrow", 0.4f)
+        val tag = find(words = quality()[1])
+        val repeat = find(words = app.getString(R.string.pc_repeat))
+        assertTrue(quality()[1], quality()[1].endsWith("kHz"))
+        // (the icon is half as wide as what takes the press)
+        assertTrue("$tag, $repeat", tag.left > repeat.center.x + repeat.width / 4)
     }
 
     private fun steps(id: String, way: SoundWay, q: Quality? = null, sets: SignalSets = SignalSets(), out: OutputDevice = OutputDevice.THIS_PHONE) =

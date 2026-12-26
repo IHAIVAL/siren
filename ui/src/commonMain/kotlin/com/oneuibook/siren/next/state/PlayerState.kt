@@ -90,7 +90,7 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
                    val way: String = "") {
     val lossless: Boolean get() = codec in setOf("FLAC", "ALAC", "PCM", "APE")
 
-    /** The line's texts, longest first: codec and both figures, codec and one, codec alone. The [way] comes after the first's figures and in place of the second's, which has room for one of the two. */
+    /** The line's texts, longest first: codec and both figures, codec and one, codec alone. The [way] comes after the first's figures and in place of the second's; one with a figure of its own takes the codec's place too, for there is no room for more. */
     fun steps(): List<String> {
         val rate = when {
             bits > 0 && khz > 0f -> "${bits}bit/${khzText(khz)}"
@@ -102,7 +102,7 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
         val second = if (lossless) kb else rate
         val lines = listOf(listOf(codec, first, second), listOf(codec, first), listOf(codec))
             .map { l -> l.filter { it.isNotEmpty() }.joinToString(" ") }.distinct()
-        return if (way.isEmpty()) lines else listOf("${lines[0]} · $way", "$codec · $way", codec).distinct()
+        return if (way.isEmpty()) lines else listOf("${lines[0]} · $way", if (way.any(Char::isDigit)) way else "$codec · $way", codec).distinct()
     }
 
     companion object {
