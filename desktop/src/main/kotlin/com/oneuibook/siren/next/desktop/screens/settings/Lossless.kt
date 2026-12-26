@@ -17,14 +17,14 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.desktop.PcApp
-import com.oneuibook.siren.next.desktop.SoloistView
-import com.oneuibook.siren.next.desktop.SpotifySoloist.Job
-import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
 import com.oneuibook.siren.next.desktop.design.Note
 import com.oneuibook.siren.next.desktop.design.SettingRow
 import com.oneuibook.siren.next.desktop.design.Toggle
 import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.design.WordLink
+import com.oneuibook.siren.next.spotify.soloist.SoloistView
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Job
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Step
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File

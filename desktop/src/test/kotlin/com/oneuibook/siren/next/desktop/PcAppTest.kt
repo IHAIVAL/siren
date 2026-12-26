@@ -19,6 +19,7 @@ import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.spotify.UrlHttp
+import com.oneuibook.siren.next.spotify.soloist.InAppListener
 import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.Playback
 import com.oneuibook.siren.next.state.PlayerState
@@ -91,7 +92,7 @@ class PcAppTest {
 
     @Test fun `the player's words are handed on`() {
         val said = ArrayList<String>()
-        spotify.listener = object : SpotifyPc.Listener {
+        spotify.listener = object : InAppListener {
             override fun onReady(deviceId: String) { said += "ready $deviceId" }
             override fun onState(state: SdkState) { said += "${state.trackId} ${if (state.paused) "stands" else "plays"}" }
             override fun onNoState() { said += "gone" }

@@ -1,10 +1,11 @@
-package com.oneuibook.siren.next.desktop
+package com.oneuibook.siren.next.spotify.soloist
 
 import com.oneuibook.siren.next.spotify.SdkState
 
 /**
- * Another song without a click, for whichever player of Spotify's this PC uses (the phone's SpotifyWebDevice.switchTrack): the
- * song playing goes out, then the new one is asked for, and the level comes back once that one runs, or after a while.
+ * Another song without a click, as the phone's web player has it (its own SpotifyWebDevice.switchTrack), for the other players
+ * of Spotify's in this app: the song playing goes out, then the new one is asked for, and the level comes back once that one
+ * runs, or after a while.
  * [fade]: the player's level to there in that many ms, told as that word at its end ([quiet] for "out"). On the window's thread.
  */
 class SkipFade(private val later: (ms: Long, () -> Unit) -> Unit, private val fade: (to: Float, ms: Int, word: String) -> Unit) {

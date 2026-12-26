@@ -1,18 +1,11 @@
 package com.oneuibook.siren.next.desktop
 
 import java.io.File
-import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption
-import java.time.DateTimeException
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
-import java.time.temporal.ChronoUnit
-import java.util.Locale
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
 
@@ -97,36 +90,4 @@ object SoloistZip {
         }
         true
     }
-}
-
-/** What Soloist writes, read. */
-object SoloistText {
-    /** A build works this long (Spotify's downloads page). */
-    const val LIFE_DAYS = 90L
-
-    class Version(val number: String?, val built: LocalDate?) {
-        fun daysLeft(today: LocalDate): Long? = built?.let { ChronoUnit.DAYS.between(today, it.plusDays(LIFE_DAYS)) }
-    }
-
-    private val NUMBER = Regex("""(?<![\d.])(?!20\d\d\.)\d{1,3}\.\d{1,4}\.\d{1,6}(?:\.\d{1,6})?(?![\d.])""")
-    private val YMD = Regex("""(?<!\d)(20\d\d)([-/.]?)(0[1-9]|1[0-2])\2(0[1-9]|[12]\d|3[01])(?!\d{3,})""")
-    private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
-    private val MDY = Regex("""\b(${MONTHS.joinToString("|")})[a-z]*\.?\s+(\d{1,2}),?\s+(?:\d\d:\d\d:\d\d\s+(?:[A-Z]{3,4}\s+)?)?(20\d\d)\b""", RegexOption.IGNORE_CASE)
-    private val DMY = Regex("""\b(\d{1,2})\s+(${MONTHS.joinToString("|")})[a-z]*\.?\s+(20\d\d)\b""", RegexOption.IGNORE_CASE)
-    private val EPOCH = Regex("""(?<!\d)1[789]\d{8}(?!\d)""")
-
-    /** `--version`: the version, and the day it was built in whichever way that is written. */
-    fun version(text: String): Version {
-        fun day(y: String, m: Int, d: String) = try { LocalDate.of(y.toInt(), m, d.toInt()) } catch (_: DateTimeException) { null }
-        val built = YMD.find(text)?.groupValues?.let { day(it[1], it[3].toInt(), it[4]) }
-            ?: MDY.find(text)?.groupValues?.let { day(it[3], MONTHS.indexOf(it[1].lowercase(Locale.ROOT)) + 1, it[2]) }
-            ?: DMY.find(text)?.groupValues?.let { day(it[3], MONTHS.indexOf(it[2].lowercase(Locale.ROOT)) + 1, it[1]) }
-            ?: EPOCH.find(text)?.value?.toLong()?.let { Instant.ofEpochSecond(it).atZone(ZoneOffset.UTC).toLocalDate() }
-        return Version(NUMBER.find(text)?.value, built)
-    }
-
-    private val ERROR = Regex("""\berror[=:] ?(\d{1,6})\b""")
-
-    /** Windows' number for a program it would not start (225: Defender), 0 when it gave none. */
-    fun refused(e: IOException): Int = generateSequence<Throwable>(e) { it.cause }.firstNotNullOfOrNull { t -> t.message?.let { ERROR.find(it) }?.groupValues?.get(1)?.toInt() } ?: 0
 }

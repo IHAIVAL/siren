@@ -1,4 +1,4 @@
-package com.oneuibook.siren.next.desktop
+package com.oneuibook.siren.next.spotify.soloist
 
 import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.state.Quality
@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 /**
  * What Soloist has said so far (developer.spotify.com, "WebSocket API"), put together: an event names only what changed.
- * [state] is that in the words of Spotify's web player, for the phone's rules.
+ * [state] is that in the words of Spotify's web player, for Spotify's rules here.
  */
 data class SoloistNow(
     /** null: not said yet. */
@@ -19,7 +19,7 @@ data class SoloistNow(
     val song: SdkState? = null,
     val contextUri: String = "",
     val placeMs: Long = 0,
-    /** When it was there, by the computer's clock, and how fast it moves on. */
+    /** When it was there, by this device's clock, and how fast it moves on. */
     val placed: Long = 0,
     val speed: Float = 0f,
     val shuffle: Boolean = false,

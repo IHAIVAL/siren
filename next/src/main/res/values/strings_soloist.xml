@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotify lossless on the phone: what SoloistView says (the PC app has its own words under the same names, desktop/res) -->
+<resources>
+    <string name="sol_off">Plays Spotify songs in lossless with a program of Spotify\'s own. It needs a Premium account.</string>
+    <string name="sol_need_siren">Siren is not signed in to Spotify</string>
+    <string name="sol_left">The setup is not finished yet</string>
+    <string name="sol_starting">Starting…</string>
+    <string name="sol_again">Starting again…</string>
+    <string name="sol_other_account">Connected to another Spotify account</string>
+    <string name="sol_now_lossy">On · this song comes in %1$s</string>
+    <string name="sol_now">Playing in lossless · %1$s</string>
+    <string name="sol_on">On</string>
+    <string name="sol_old_line">The program has expired. Until you get a new one, songs do not play in lossless.</string>
+    <string name="sol_silent">Soloist started but does not answer</string>
+    <string name="sol_fetch_stop">Stop</string>
+    <string name="sol_fetch_new">Get the newest file</string>
+    <string name="sol_fetch">Get Soloist</string>
+    <string name="sol_fetching">Getting it… %1$s</string>
+    <string name="sol_busy">Working…</string>
+    <string name="sol_file_new">The new file is used once the song stops</string>
+    <string name="sol_file_ok">Soloist %1$s · %2$s days left</string>
+    <string name="sol_file_there">It is in</string>
+    <string name="sol_file_other">That file is not for this device</string>
+    <string name="sol_file_bad">Not used: not Soloist\'s file, or not a safe one</string>
+    <string name="sol_file_unsigned">Not used: the program in it is not signed by Spotify</string>
+    <string name="sol_old">This file has expired; please get a new one</string>
+    <string name="sol_blocked">This device would not run it (error %1$s)</string>
+    <string name="sol_file_gone">The program file is gone; please get it again</string>
+    <string name="sol_ended">Soloist ended (exit code %1$s)</string>
+    <string name="sol_cut">The connection to Soloist broke</string>
+    <string name="sol_key_failed">Soloist did not take the key</string>
+    <string name="sol_fetch_net">Spotify\'s server could not be reached</string>
+    <string name="sol_fetch_code">Spotify\'s server does not give the file right now (%1$s)</string>
+    <string name="sol_fetch_moved">The file seems to have moved. Siren can get it again after an update</string>
+    <string name="sol_fetch_half">It broke off halfway</string>
+    <string name="sol_fetch_room">It could not be saved on this device. Is there enough room?</string>
+</resources>

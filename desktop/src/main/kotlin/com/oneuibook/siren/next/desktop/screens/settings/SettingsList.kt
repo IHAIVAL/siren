@@ -5,11 +5,11 @@ import androidx.compose.ui.res.stringResource
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.PcTray
-import com.oneuibook.siren.next.desktop.SoloistView
 import com.oneuibook.siren.next.desktop.Touch
 import com.oneuibook.siren.next.local.LocalSound
 import com.oneuibook.siren.next.local.ReplayGain
 import com.oneuibook.siren.next.settings.AppPrefs
+import com.oneuibook.siren.next.spotify.soloist.SoloistView
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmFallback
 

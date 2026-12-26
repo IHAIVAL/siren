@@ -4,6 +4,9 @@ import com.oneuibook.siren.next.desktop.ffi.Leash
 import com.oneuibook.siren.next.desktop.ffi.ProgramVolume
 import com.oneuibook.siren.next.desktop.ffi.Signature
 import com.oneuibook.siren.next.desktop.ffi.signatureOf
+import com.oneuibook.siren.next.spotify.soloist.SoloistHost
+import com.oneuibook.siren.next.spotify.soloist.SoloistText
+import com.oneuibook.siren.next.spotify.soloist.SoloistTrouble
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -38,24 +41,6 @@ interface SoloistWindows {
             @Synchronized override fun watch(on: Boolean) { if (open) of.watch(on) }
             @Synchronized override fun close() { if (open) { open = false; of.close() } }
         }
-    }
-}
-
-/** Why Soloist does not run; [number]: Windows' own, or the program's exit code. */
-data class SoloistTrouble(val kind: Kind, val number: Int = 0) {
-    enum class Kind {
-        /** The zip is the one for Linux or the Mac; is not Soloist's, or not a safe one; or is not signed by Spotify. */
-        OTHER_SYSTEM, NOT_SOLOIST, NOT_SPOTIFYS,
-        /** The program is past its 90 days. */
-        OLD,
-        /** Windows would not start it; or it was gone once it was unpacked. */
-        BLOCKED, GONE,
-        /** It ended by itself; does not answer; its socket broke. */
-        ENDED, SILENT, CUT,
-        /** It would not take the key. */
-        KEY,
-        /** Fetching it: Spotify's server does not answer, or not with the file; it is not at its address any more; it broke off halfway; the disk does not take it. */
-        NO_ANSWER, MOVED, HALF, NO_ROOM,
     }
 }
 
@@ -135,7 +120,7 @@ class SoloistFiles(val root: File, val windows: SoloistWindows = SoloistWindows.
         return when {
             // (an antivirus may take it away as it starts)
             !exe.isFile -> SoloistTrouble(SoloistTrouble.Kind.GONE)
-            said.exit == OLD -> SoloistTrouble(SoloistTrouble.Kind.OLD)
+            said.exit == SoloistText.OLD -> SoloistTrouble(SoloistTrouble.Kind.OLD)
             said.exit == null -> SoloistTrouble(SoloistTrouble.Kind.SILENT)
             said.exit != 0 -> SoloistTrouble(SoloistTrouble.Kind.ENDED, said.exit)
             else -> null
@@ -192,9 +177,15 @@ class SoloistFiles(val root: File, val windows: SoloistWindows = SoloistWindows.
     }
 
     /** A program of Soloist's, tied to Siren. */
-    class Program(val process: Process, private val hold: AutoCloseable) : AutoCloseable {
-        /** Reads what it writes until it ends, so that it can go on, and keeps none of it. */
-        fun drop() { runCatching { process.inputStream.use { i -> val part = ByteArray(1 shl 12); while (i.read(part) >= 0) Unit } } }
+    class Program(val process: Process, private val hold: AutoCloseable) : SoloistHost.Program {
+        override val exit: Int? get() = if (process.isAlive) null else process.exitValue()
+
+        override fun drain(): Int {
+            runCatching { process.inputStream.use { i -> val part = ByteArray(1 shl 12); while (i.read(part) >= 0) Unit } }
+            return runCatching { process.waitFor() }.getOrDefault(-1)
+        }
+
+        override fun stop() = process.destroy()
 
         override fun close() {
             process.destroy()
@@ -230,8 +221,6 @@ class SoloistFiles(val root: File, val windows: SoloistWindows = SoloistWindows.
     fun port(): Int? = runCatching { File(data, PORT).readText().trim().toInt() }.getOrNull()?.takeIf { it in 1..65535 }
 
     companion object {
-        /** Soloist's own code for a build past its 90 days. */
-        const val OLD = 10
         private const val PORT = "ws.port"
         /** There while it runs only. */
         private val RUNNING = setOf(PORT, "ws.addr", "soloist.pid")
@@ -239,8 +228,5 @@ class SoloistFiles(val root: File, val windows: SoloistWindows = SoloistWindows.
         private const val MAX_TEXT = 20_000
         private const val TRIES = 10
         private const val TRY_MS = 300L
-
-        /** [key] as Soloist takes it, a line of up to 4096 printable characters; null: it cannot be one. */
-        fun keyLine(key: String): ByteArray? = if (key.length !in 1..4096 || key.any { it !in '!'..'~' }) null else (key + "\n").toByteArray(Charsets.US_ASCII)
     }
 }

@@ -50,7 +50,7 @@ apply(from = "../ui/shared.gradle.kts")
 tasks.named("pcStrings") { (property("res") as ConfigurableFileCollection).from(fileTree("res") { include("*/*.xml") }) }
 
 // The phone's players and what plays with them, built from where they are: what they ask of a phone is its own small interfaces
-// (Voice, Focus, InAppDevice), which this app answers for a PC
+// (Voice, Focus, InAppDevice, SoloistHost, InAppWeb), which this app answers for a PC
 val phoneParts = tasks.register<Sync>("phoneParts") {
     from("../next/src/main/kotlin") {
         val next = "com/oneuibook/siren/next"
@@ -60,6 +60,11 @@ val phoneParts = tasks.register<Sync>("phoneParts") {
             "$next/ytm/YtmStream.kt", "$next/ytm/YtmItx.kt", "$next/ytm/YtmBotGuard.kt")
     }
     into(layout.buildDirectory.dir("phone-parts"))
+    // Spotify's Soloist: by name, as what the phone has behind SoloistHost and InAppWeb lies beside these
+    from("../next/src/main/kotlin") {
+        include(listOf("OneSpotifyDevice", "SkipFade", "SoloistHost", "SoloistLevel", "SoloistNow", "SoloistText", "SoloistView", "SpotifySoloist")
+            .map { "com/oneuibook/siren/next/spotify/soloist/$it.kt" })
+    }
 }
 kotlin.sourceSets.main {
     kotlin.srcDir(phoneParts)

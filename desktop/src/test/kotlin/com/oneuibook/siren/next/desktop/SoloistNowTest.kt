@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.desktop
 
-import com.oneuibook.siren.next.desktop.SoloistNow.Status
+import com.oneuibook.siren.next.spotify.soloist.SoloistNow
+import com.oneuibook.siren.next.spotify.soloist.SoloistNow.Status
 import com.oneuibook.siren.next.state.Quality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

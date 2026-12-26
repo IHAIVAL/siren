@@ -8,7 +8,6 @@ import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.core.ffi.sharedSavedPlaylist
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.desktop.PcApp
-import com.oneuibook.siren.next.desktop.PcSpotifyDevice
 import com.oneuibook.siren.next.desktop.ffi.songQuality
 import com.oneuibook.siren.next.desktop.main
 import com.oneuibook.siren.next.local.Focus
@@ -27,6 +26,7 @@ import com.oneuibook.siren.next.spotify.PlayReasons
 import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.spotify.SpotifyMapping
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
+import com.oneuibook.siren.next.spotify.soloist.OneSpotifyDevice
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.YtmFallback
@@ -121,7 +121,7 @@ internal fun PcApp.hostOfPlays() = object : PlayRouter.Host {
 }
 
 /** Spotify's player speaks (the phone's SpotifyWebDevice.listener). */
-internal fun PcApp.hearsSpotify() = object : PcSpotifyDevice.Listener {
+internal fun PcApp.hearsSpotify() = object : OneSpotifyDevice.Listener {
     override fun onReady(deviceId: String) { loud.tellPage(); connect.onDeviceReady(deviceId); tellAge() }
     override fun onMoved(from: String, id: String, going: Boolean) {
         loud.tellPage()

@@ -2,8 +2,9 @@ package com.oneuibook.siren.next.desktop
 
 import com.oneuibook.siren.next.desktop.MadeUpServer.Companion.file
 import com.oneuibook.siren.next.desktop.MadeUpServer.Companion.head
-import com.oneuibook.siren.next.desktop.SoloistTrouble.Kind
 import com.oneuibook.siren.next.desktop.ffi.Signature
+import com.oneuibook.siren.next.spotify.soloist.SoloistTrouble
+import com.oneuibook.siren.next.spotify.soloist.SoloistTrouble.Kind
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

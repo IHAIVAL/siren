@@ -1,7 +1,8 @@
 package com.oneuibook.siren.next.desktop
 
-import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
 import com.oneuibook.siren.next.spotify.SdkState
+import com.oneuibook.siren.next.spotify.soloist.OneSpotifyDevice
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Step
 import com.oneuibook.siren.next.state.Quality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,8 +22,8 @@ class PcSpotifyDeviceTest : SoloistRig() {
         override fun returned(address: String) {}
     }, later)
     private val device by lazy {
-        PcSpotifyDevice(web, soloist, later).also { d ->
-            d.listener = object : PcSpotifyDevice.Listener {
+        OneSpotifyDevice(web, soloist, later).also { d ->
+            d.listener = object : OneSpotifyDevice.Listener {
                 override fun onReady(deviceId: String) { heard += "ready $deviceId" }
                 override fun onMoved(from: String, id: String, going: Boolean) { heard += "moved $from $id${if (going) " going" else ""}" }
                 override fun onState(state: SdkState) { heard += "${state.trackId} ${if (state.paused) "stands" else "plays"}" }

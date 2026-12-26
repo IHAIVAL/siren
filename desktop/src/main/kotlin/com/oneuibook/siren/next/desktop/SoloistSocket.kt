@@ -1,6 +1,6 @@
 package com.oneuibook.siren.next.desktop
 
-import org.json.JSONObject
+import com.oneuibook.siren.next.spotify.soloist.SoloistHost
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.WebSocket
@@ -11,12 +11,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /** Soloist's WebSocket on this computer; the port is known to nobody else. */
-class SoloistSocket private constructor(private val client: HttpClient, private val socket: WebSocket) : AutoCloseable {
-    /** False: it is gone. Waits until it is on its way: not for the window's thread. */
-    @Synchronized fun send(command: String, name: String? = null, value: Long = 0): Boolean = try {
-        val o = JSONObject().put("type", "command").put("command", command)
-        if (name != null) o.put(name, value)
-        socket.sendText(o.toString(), true).get(2, TimeUnit.SECONDS)
+class SoloistSocket private constructor(private val client: HttpClient, private val socket: WebSocket) : SoloistHost.Socket {
+    @Synchronized override fun send(text: String): Boolean = try {
+        socket.sendText(text, true).get(2, TimeUnit.SECONDS)
         true
     } catch (_: Exception) { false }
 

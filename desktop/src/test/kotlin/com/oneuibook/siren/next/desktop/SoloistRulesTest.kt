@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop
 
+import com.oneuibook.siren.next.spotify.soloist.SoloistText
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
