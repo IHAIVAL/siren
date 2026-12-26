@@ -252,6 +252,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/GiveSheetTest (an album's page and the sheet over it): after other tests in one JVM what it writes is not drawn.
 val giveSheet = "*.GiveSheetTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(giveSheet) } }
+// And ui/PlateauBareQualityTest, for the same reason.
+val bareQuality = "*.PlateauBareQualityTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(bareQuality) } }
 // And output/RemoteRouteSystemTest (Android 16 and 17 whole, with the system server's code: too much memory beside the rest).
 val systemSide = "*.RemoteRouteSystemTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(systemSide) } }
@@ -287,6 +290,7 @@ afterEvaluate {
         filter { includeTestsMatching(lettersPlace) }
         filter { includeTestsMatching(previewPage) }
         filter { includeTestsMatching(giveSheet) }
+        filter { includeTestsMatching(bareQuality) }
         filter { includeTestsMatching(systemSide) }
         filter { includeTestsMatching(deviceMenu) }
         setForkEvery(1)
