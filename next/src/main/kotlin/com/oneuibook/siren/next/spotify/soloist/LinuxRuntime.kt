@@ -34,7 +34,7 @@ import kotlin.concurrent.thread
 class LinuxRuntime(
     private val app: Context,
     name: String = "soloist",
-    private val native: File = File(app.applicationInfo.nativeLibraryDir.orEmpty()),
+    private val native: File = libraries(app),
     private val sdk: Int = Build.VERSION.SDK_INT,
     private val phone: Phone = Phone.Real,
 ) {
@@ -55,6 +55,8 @@ class LinuxRuntime(
     enum class Program {
         /** Spotify's, as Siren fetched it from Spotify's address into [soloist]. */
         SOLOIST,
+        /** The same, fetched just now into [fetched]: only asked for its version, before it takes the other one's place. */
+        FETCHED,
         /** Siren's own (soloist-runtime/native/check.c), out of the APK. */
         CHECK,
     }
@@ -74,6 +76,8 @@ class LinuxRuntime(
 
     /** Where Soloist belongs, and its own folders: its data (--data-dir) and what it may lose (--cache-dir). */
     val soloist = File(root, "program/soloist")
+    /** Where one that was fetched is unpacked and looked at. */
+    val fetched = File(root, "program.part/soloist")
     val data = File(root, "data")
     val cache = File(passing, "cache")
 
@@ -129,12 +133,19 @@ class LinuxRuntime(
     /** All that a program finds in its environment. SLR_…: for the launcher, the guard and the sound stand-in. */
     internal fun environment(program: Program, how: How): Map<String, String> = mapOf(
         "PATH" to "/system/bin", "HOME" to home.path, "TMPDIR" to tmp.path, "TZ" to "UTC0", "LANG" to "C.UTF-8", "SSL_CERT_FILE" to certificates.path,
-        "SLR_PROG" to (if (program == Program.SOLOIST) soloist else checker).path, "SLR_LDSO" to File(native, "libglibc_ld.so").path, "SLR_HOW" to how.word,
+        "SLR_PROG" to when (program) { Program.SOLOIST -> soloist; Program.FETCHED -> fetched; Program.CHECK -> checker }.path, "SLR_LDSO" to File(native, "libglibc_ld.so").path, "SLR_HOW" to how.word,
         "SLR_X_LD_LIBRARY_PATH" to lib.path, "SLR_X_LD_PRELOAD" to File(native, "libsoloistguard.so").path,
         "SLR_X_GLIBC_TUNABLES" to "glibc.pthread.rseq=0",
         "SLR_MAP" to "/etc/resolv.conf=${home.path}/r;/etc/ssl/certs/ca-certificates.crt=${certificates.path}",
         "SLR_PULSE_FIFO" to pipe.path, "SLR_PULSE_AHEAD" to ahead.path, "SLR_PULSE_TRACK_MS" to TRACK_MS.toString(),
     ) + if (program == Program.CHECK) mapOf("SLR_CHECK_DIR" to tmp.path, "SLR_CHECK_NAME" to CHECKED_NAME) else emptyMap()
+
+    /** Asks [p], which was started here, to end; what it still writes meanwhile can be read (Java's own way shuts that at once). */
+    fun ask(p: Process) {
+        if (!p.isAlive) return
+        val pid = PID.find(p.toString())?.groupValues?.get(1)?.toInt()
+        if (pid == null || runCatching { phone.signal(pid, OsConstants.SIGTERM) }.isFailure) p.destroy()
+    }
 
     /** Ends a Soloist that is still there from before (the app was killed, not switched off). True: there was one. */
     fun endLeftOver(): Boolean {
@@ -181,10 +192,13 @@ class LinuxRuntime(
 
     companion object {
         private const val LAUNCHER = "libsoloistrun.so"
+        /** Where Android unpacked the APK's programs (tests: a folder of theirs). */
+        internal var libraries: (Context) -> File = { File(it.applicationInfo.nativeLibraryDir.orEmpty()) }
         /** The sound that waits in the phone's output, as long as nobody says better in [ahead]. */
         private const val TRACK_MS = 200
         /** A name for the check program to look up: the one Soloist is fetched from. Nothing is fetched by it. */
         private const val CHECKED_NAME = "soloist-builds.spotifycdn.com"
+        private val PID = Regex("\\bpid=(\\d+)")
         private val LINES = Base64.getMimeEncoder(64, "\n".toByteArray())
 
         /** What the APK holds, under names Android unpacks, and what glibc's loader looks for (its own name: ARM's and the emulator's). */

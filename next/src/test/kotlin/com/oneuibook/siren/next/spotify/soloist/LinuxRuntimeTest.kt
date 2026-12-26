@@ -171,6 +171,26 @@ class LinuxRuntimeTest {
         assertTrue("left alone", other.isAlive)
     }
 
+    @Test fun askedToEndItMaySayItsLastWords() {
+        launcher("trap 'echo last; exit 3' TERM; echo first; while :; do /bin/sleep 0.05; done")
+        val l = linux()
+        l.prepare()
+        val p = l.start(LinuxRuntime.Program.SOLOIST).also { started += it }
+        val lines = p.inputStream.bufferedReader()
+        assertEquals("first", lines.readLine())
+        l.ask(p)
+        assertEquals("last", lines.readLine())
+        assertTrue(p.waitFor(5, TimeUnit.SECONDS) && p.exitValue() == 3)
+        l.ask(p) // (nobody else is asked in its place)
+    }
+
+    @Test fun oneThatWasFetchedIsAskedBesideTheOneInUse() {
+        val l = linux()
+        val places = LinuxRuntime.Program.entries.associateWith { l.environment(it, LinuxRuntime.How.EITHER)["SLR_PROG"] }
+        assertEquals(mapOf(LinuxRuntime.Program.SOLOIST to l.soloist.path, LinuxRuntime.Program.FETCHED to l.fetched.path, LinuxRuntime.Program.CHECK to File(app.filesDir, "soloist/check").path), places)
+        assertEquals("what is started is Soloist as Siren fetched it, and Siren's own check: nothing else (CLAUDE.md)", 3, LinuxRuntime.Program.entries.size)
+    }
+
     @Test fun allIsErasedAndNothingElse() {
         val outside = folder.newFolder("outside").also { File(it, "kept").writeText("kept") }
         val l = linux()
