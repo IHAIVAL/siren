@@ -152,15 +152,13 @@ class PcPlayerLookTest : PcWindowRig() {
         val c = cover(true)
         val seen = HashMap<Style, List<Int>>()
         for (style in ArtChange.BUTTON - Style.RANDOM) {
-            // (a press counts for three seconds of the real clock, which a busy machine can need for one picture: the other
-            // setting is then the same way, and which of the two is taken is the next test's)
-            val alone = if (style == Style.SLIDE) Style.PUSH else style
-            ui { Looks.setArtChange(app.prefs, true, style); Looks.setArtChange(app.prefs, false, alone) }
+            ui { Looks.setArtChange(app.prefs, true, style); Looks.setArtChange(app.prefs, false, Style.NONE) }
             covered()
             shot("player_way_before", 0.3f)
             skip()
-            val ms = if (style == Style.SLIDE) Style.PUSH.ms else style.ms
-            val mid = shot("player_way_${style.key}", maxOf(0.034f, ms / 2000f))
+            // (the push has gone nearly all its way at half its time)
+            val s = if (style == Style.SLIDE) Style.PUSH.ms / 5000f else style.ms / 2000f
+            val mid = shot("player_way_${style.key}", maxOf(0.067f, s))
             val after = shot("player_way_after", 1.6f)
             val points = listOf(0.02f, 0.3f, 0.6f, 0.98f).flatMap { x -> listOf(0.1f, 0.4f, 0.65f).map { y -> x to y } }
             val still = points.count { (x, y) -> near(mid.at(c, x, y), after.at(c, x, y)) }

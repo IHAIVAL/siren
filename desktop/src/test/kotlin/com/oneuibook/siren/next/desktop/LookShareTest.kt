@@ -51,7 +51,9 @@ class LookShareTest {
         val home = HomePrefs(a.prefs)
         app.setRgb(0xFF7AFF)
         for (k in LookKeys.ALL) if (k.value == LookKeys.Kind.SWITCH) a.prefs.edit().putBoolean(k.key, false).apply()
-        home.setOrder(HomePrefs.USER_ROWS.reversed())
+        home.setOrder(HomePrefs.FIRST.reversed())
+        // (what was set before all of home's rows could be moved goes with it)
+        a.prefs.edit().putString(HomePrefs.OLD_ORDER, HomePrefs.USER_ROWS.reversed().joinToString(",")).apply()
         a.prefs.edit().putString(UnifiedHome.ORDER, UnifiedRow.entries.reversed().joinToString(",") { it.id }).apply()
         val each: List<() -> Unit> = AppPrefs.THEMES.map { { app.setTheme(it) } } + AppPrefs.KEYS.map { { app.setAccent(it) } } +
             StripShow.entries.map { { Looks.setStrip(a.prefs, it) } } + CanvasStore.Mode.entries.map { { Looks.setCanvas(a.prefs, it) } } +
