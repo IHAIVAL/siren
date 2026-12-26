@@ -4,7 +4,8 @@ use siren_link::share::{Cover, CoverCrop, CoverPhoto, Edit, Exchange, GivenCover
 use siren_lyrics::kept::{Pick, Pin, read_pin, write_pin};
 use siren_play::song::PhoneSong;
 use siren_store::Scratch;
-use siren_sync::entry::{Entry, LIKED, LOCAL, SPOTIFY};
+use siren_sync::entry::{Entry, LIKED, LOCAL, Playlist, SPOTIFY};
+use siren_sync::merge::Doc;
 use siren_sync::playlists::{Now, Playlists};
 use siren_sync::sending::Sending;
 use siren_sync::servers::Server;
@@ -453,6 +454,111 @@ fn a_song_liked_on_both_before_they_first_meet_is_liked_once() {
     assert_eq!(a.ids(LIKED), ["2"]);
     meet(&a, &b);
     assert_eq!(b.ids(LIKED), ["2"]);
+}
+
+/// More songs than one word of the link holds (1.4 million characters).
+fn thousands(from: usize) -> Vec<Entry> {
+    (from..from + 5_000).map(|i| sp(&format!("{i:022}"))).collect()
+}
+
+#[test]
+fn likes_by_the_thousand_go_across_in_pieces() {
+    let (a, b) = two();
+    a.change(LIKED, |l, now| l.import_liked(thousands(0), now));
+    b.like(sp("9"));
+    let words = a.x().met("b");
+    assert!(words.iter().all(|w| w.2.written().len() < 1 << 20));
+    meet(&a, &b);
+    assert_eq!(b.ids(LIKED).len(), 5_001);
+    assert!(a.digest() == b.digest(), "the same on both");
+    assert_eq!(meet(&a, &b), 2, "nothing more to say");
+    // a like, a take-back, and lists that are long on both
+    b.clock(3_000);
+    b.like(sp("10"));
+    push(&b, &[&a]);
+    a.clock(4_000);
+    a.like(sp("9"));
+    push(&a, &[&b]);
+    let ids = a.ids(LIKED);
+    assert!(ids.contains(&"10".into()) && !ids.contains(&"9".into()));
+    assert_eq!(ids.len(), 5_001);
+    assert!(b.ids(LIKED) == ids);
+    b.change(LIKED, |l, now| l.import_liked(thousands(4_000), now));
+    a.change(LIKED, |l, now| l.import_liked(thousands(4_500), now));
+    push(&a, &[]);
+    push(&b, &[]);
+    meet(&a, &b);
+    assert_eq!(a.ids(LIKED).len(), 9_501);
+    assert!(a.digest() == b.digest(), "the same on both");
+}
+
+#[test]
+fn every_word_of_a_long_list_fits_the_link() {
+    let (a, b) = two();
+    a.change(LIKED, |l, now| l.import_liked(thousands(0), now));
+    let theirs = b.x().met(a.phone.name).remove(0).2;
+    let said = a.x().heard(b.phone.name, "B", "dig", &theirs);
+    assert!(said.len() > 2);
+    for w in &said {
+        assert!(w.2.written().len() < 600_000, "{}", w.1);
+    }
+    // cut short: nothing is taken, and the next time it comes whole
+    let last = said.len() - 1;
+    for w in &said[..last] {
+        assert!(b.x().heard(a.phone.name, "A", w.1, &w.2).is_empty());
+    }
+    assert!(!b.has(LIKED));
+    meet(&a, &b);
+    assert!(b.ids(LIKED) == a.ids(LIKED));
+    // a piece out of turn, or of no end, is dropped
+    let odd = |i: i64, of: i64| {
+        Object::new()
+            .put("n", "pl_upl_x")
+            .put("h", "x")
+            .put("i", i)
+            .put("of", of)
+            .put("z", "p")
+    };
+    for (i, of) in [(1, 3), (0, 0), (0, 1 << 40), (-1, 2), (3, 3)] {
+        assert!(b.x().heard(a.phone.name, "A", "docp", &odd(i, of).into()).is_empty());
+    }
+}
+
+/// An app of before knows no pieces: it gets the lists that fit one word, as always, and is sent no others.
+#[test]
+fn an_older_app_gets_what_it_knows() {
+    let (a, b) = two();
+    a.change(LIKED, |l, now| l.import_liked(thousands(0), now));
+    let p = a.create("Short", "");
+    a.add(&p, vec![sp("1")]);
+    let nothing = Object::new().put("d", Object::new()).into();
+    let kinds = |l: &[Word]| l.iter().map(|w| (w.1, w.2.text("n"))).collect::<Vec<_>>();
+    let short = vec![("doc", format!("pl_{p}"))];
+    assert_eq!(kinds(&a.x().heard(b.phone.name, "B", "dig", &nothing)), short);
+    a.change(LIKED, |l, now| l.toggle_liked(sp("2"), now));
+    a.x().changed(Thing::Playlist, &p);
+    assert_eq!(kinds(&a.x().push(&[b.phone.name.into()])), short);
+    // its own likes come in here all the same, and none of those here go
+    let its = Entry {
+        rid: "r".into(),
+        at: 5,
+        ..sp("old")
+    };
+    let its = Doc {
+        id: LIKED.into(),
+        playlist: Some(Playlist {
+            id: LIKED.into(),
+            name: "liked".into(),
+            tracks: vec![Arc::new(its)],
+            ..Playlist::default()
+        }),
+        dropped_at: 0,
+        spotify: String::new(),
+    };
+    let z = a.phone.pack(&its.json().written());
+    let word = Object::new().put("n", "pl_upl_liked").put("z", z).into();
+    assert!(a.x().heard(b.phone.name, "B", "doc", &word).is_empty());
+    assert_eq!(a.ids(LIKED).len(), 5_002);
 }
 
 #[test]

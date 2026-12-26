@@ -6,6 +6,8 @@ use crate::{Brain, Due};
 
 pub const FADE_MS: i64 = 8_000;
 const STEP_MS: i64 = 100;
+/// The time left is looked at this often until the fade.
+const WAIT_MS: i64 = 30_000;
 /// The playing song is looked at this often while its end is waited for.
 const LOOK_MS: i64 = 1000;
 /// The level is full again this long after the pause, so the next play is not silent.
@@ -33,7 +35,12 @@ impl Brain {
         self.sleep_off();
         let now = self.shell.clock();
         self.sleep.ends_at = now + i64::from(minutes) * 60_000;
-        let wait = (self.sleep.ends_at - FADE_MS - now).max(0);
+        self.sleep_wait(self.sleep.ends_at - now);
+    }
+
+    /// Until the fade, in steps: what the shell puts off stands still while a phone's processor sleeps, the clock does not.
+    fn sleep_wait(&mut self, left: i64) {
+        let wait = (left - FADE_MS).clamp(0, WAIT_MS);
         self.later(wait, Due::SleepFade(self.sleep.set));
     }
 
@@ -100,6 +107,10 @@ impl Brain {
             return;
         }
         let left = self.sleep.ends_at - self.shell.clock();
+        if left > FADE_MS {
+            self.sleep_wait(left);
+            return;
+        }
         if left > 0 {
             self.sleep.fading = true;
             // (another device's volume stays as the user set it)

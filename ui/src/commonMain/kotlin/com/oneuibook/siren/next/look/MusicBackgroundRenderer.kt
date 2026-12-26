@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.look
 
 import android.graphics.Canvas
 import android.graphics.RectF
+import kotlin.math.roundToInt
 
 /**
  * MusicBackgroundEffect: draws a background in its layers, bottom to top:
@@ -45,14 +46,14 @@ class MusicBackgroundRenderer @JvmOverloads constructor(
         drawTint(c, rect, from, to, p, alpha)
     }
 
-    /** Base, blur and glow of [state] (no tint). */
-    fun drawLayers(c: Canvas, rect: RectF, state: BackgroundState, alpha: Float) {
+    /** Base, blur and glow of [state] (no tint), put together for a background [w] x [h] px and laid over [rect]. */
+    fun drawLayers(c: Canvas, rect: RectF, state: BackgroundState, alpha: Float, w: Int = rect.width().roundToInt(), h: Int = rect.height().roundToInt()) {
         if (alpha <= 0.004f) return
         // (the base only where the blur does not cover: switched off, or not made)
         if (!blurEnabled || state.blurredArtwork == null) blur.drawBase(c, rect, state.colors.background, alpha)
         if (blurEnabled && glowEnabled && state.blurredArtwork != null) {
             // (the two put together into one picture once, drawn as one: BlurBackgroundLayer)
-            blur.draw(c, rect, state.blurredArtwork, state.glowConfig, alpha)
+            blur.draw(c, rect, state.blurredArtwork, state.glowConfig, alpha, w, h)
             return
         }
         if (blurEnabled) blur.draw(c, rect, state.blurredArtwork, alpha)

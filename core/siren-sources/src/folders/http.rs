@@ -2,10 +2,10 @@
 //! trusts no home server's certificate). Connections are kept and used again; one the server closed meanwhile is made anew.
 //!
 //! The account goes only to this server: a redirect to another host or port is not followed. It is sent when the server asks
-//! for it, as Basic or Digest.
+//! for it, as Basic or Digest. Once it was turned away the server is not asked any more ([`Http::refused`]).
 
 use super::fs::{Asked, Failure, Kind};
-use super::tls;
+use super::{locked, tls};
 use crate::md5::md5;
 use ring::digest;
 use ring::rand::{SecureRandom, SystemRandom};
@@ -27,6 +27,9 @@ pub(super) struct Http {
     password: String,
     tls: ServerTls,
     state: Mutex<State>,
+    /// Held while the account is sent and nobody knows yet whether it is taken: a wrong password is sent once, however many
+    /// ask at the same time.
+    trying: Mutex<()>,
 }
 
 #[derive(Default)]
@@ -36,6 +39,10 @@ struct State {
     /// How the server wants the account, once it has asked.
     auth: Option<Challenge>,
     nonces: u32,
+    /// An address the server wanted the account for, and took it.
+    taken: Option<String>,
+    /// It turned the account away.
+    refused: bool,
 }
 
 struct Conn {
@@ -145,7 +152,13 @@ impl Http {
             password: password.unwrap_or_default().into(),
             tls,
             state: Mutex::default(),
+            trying: Mutex::default(),
         }
+    }
+
+    /// Whether the server turned the account away: nothing is asked of it any more.
+    pub fn refused(&self) -> bool {
+        self.state().refused
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -156,14 +169,32 @@ impl Http {
         let mut at = target.to_owned();
         let (mut hops, mut asked) = (0, false);
         loop {
-            let r = self.once(method, &at, headers, content)?;
+            let one = {
+                let s = self.state();
+                s.auth.is_some() && (asked || s.taken.is_none())
+            };
+            let one = one.then(|| locked(&self.trying));
+            let sent = {
+                let s = self.state();
+                if s.refused {
+                    return Err(Failure::refused());
+                }
+                s.auth.clone()
+            };
+            let r = self.once(method, &at, headers, content, sent.as_ref())?;
             match r.code {
-                401 if !asked && !self.user.is_empty() => {
-                    asked = true;
+                401 if !self.user.is_empty() => {
                     let c = challenge(r.header("www-authenticate").unwrap_or_default());
                     self.done(r);
                     let c = c.ok_or_else(|| Failure::new(Kind::SignIn, "no known way to sign in"))?;
+                    // (the account goes once more only when it had not gone, or as the answer to a number that is over)
+                    let new = sent.is_none_or(|s| c["scheme"] == "digest" && c.get("nonce") != s.get("nonce"));
                     self.state().auth = Some(c);
+                    if asked || !new {
+                        self.turned_away(&at, one.is_some());
+                        return Err(Failure::new(Kind::SignIn, "sign-in refused (401)"));
+                    }
+                    asked = true;
                 }
                 301 | 302 | 303 | 307 | 308 => {
                     let to = r.header("location").map(str::to_owned);
@@ -176,9 +207,37 @@ impl Http {
                         .here(&to)
                         .ok_or_else(|| Failure::new(Kind::Other, "redirected to another server"))?;
                 }
-                _ => return Ok(r),
+                _ => {
+                    if asked && r.code < 500 {
+                        self.state().taken = Some(at);
+                    }
+                    return Ok(r);
+                }
             }
         }
+    }
+
+    /// The account was turned away at `at`: with a password that is wrong, or only there (some servers answer the same for a
+    /// folder that is not for this account), which is told by asking for what it was taken for before. `held`: by a caller
+    /// that holds [`Http::trying`].
+    fn turned_away(&self, at: &str, held: bool) {
+        let _one = (!held).then(|| locked(&self.trying));
+        let (taken, auth) = {
+            let s = self.state();
+            if s.refused {
+                return;
+            }
+            (s.taken.clone(), s.auth.clone())
+        };
+        if let Some(t) = taken.filter(|t| t != at) {
+            match self.once("PROPFIND", &t, &[("Depth", "0")], None, auth.as_ref()) {
+                Ok(r) if r.code == 401 => self.done(r),
+                Ok(r) => return self.done(r),
+                // (the connection broke: nothing is known by that)
+                Err(_) => return,
+            }
+        }
+        self.state().refused = true;
     }
 
     /// An address as a path of this server; None when it is another's.
@@ -199,11 +258,18 @@ impl Http {
         Some(m.get(3).map_or("/", |p| p.as_str()).into())
     }
 
-    fn once(&self, method: &str, target: &str, headers: &[(&str, &str)], content: Option<&[u8]>) -> Asked<Reply> {
+    fn once(
+        &self,
+        method: &str,
+        target: &str,
+        headers: &[(&str, &str)],
+        content: Option<&[u8]>,
+        auth: Option<&Challenge>,
+    ) -> Asked<Reply> {
         loop {
             let c = self.borrow()?;
             let used = c.used;
-            match self.exchange(c, method, target, headers, content) {
+            match self.exchange(c, method, target, headers, content, auth) {
                 // (kept too long: the server had closed it)
                 Err(_) if used => {}
                 r => return Ok(r?),
@@ -218,13 +284,14 @@ impl Http {
         target: &str,
         headers: &[(&str, &str)],
         content: Option<&[u8]>,
+        auth: Option<&Challenge>,
     ) -> io::Result<Reply> {
         let mut b = format!("{method} {target} HTTP/1.1\r\nHost: {}", self.host);
         if self.port != 443 {
             b += &format!(":{}", self.port);
         }
         b += "\r\nUser-Agent: Siren\r\nAccept-Encoding: identity\r\n";
-        if let Some(a) = self.authorization(method, target) {
+        if let Some(a) = auth.and_then(|a| self.authorization(a, method, target)) {
             b += &format!("Authorization: {a}\r\n");
         }
         for (k, v) in headers {
@@ -288,22 +355,19 @@ impl Http {
         self.reset();
     }
 
-    fn authorization(&self, method: &str, target: &str) -> Option<String> {
-        let (a, count) = {
-            let mut s = self.state();
-            let a = s.auth.clone()?;
-            if a["scheme"] != "basic" {
-                s.nonces += 1;
-            }
-            (a, s.nonces)
-        };
+    fn authorization(&self, a: &Challenge, method: &str, target: &str) -> Option<String> {
         let (user, pw) = (&self.user, &self.password);
         if a["scheme"] == "basic" {
             return Some(format!("Basic {}", base64(format!("{user}:{pw}").as_bytes())));
         }
+        let count = {
+            let mut s = self.state();
+            s.nonces += 1;
+            s.nonces
+        };
         let mut random = [0; 16];
         SystemRandom::new().fill(&mut random).ok()?;
-        Some(digest_line(&a, user, pw, method, target, count, &hex(&random)))
+        Some(digest_line(a, user, pw, method, target, count, &hex(&random)))
     }
 }
 

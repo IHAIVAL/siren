@@ -456,6 +456,9 @@ class SirenApp : Application() {
             }
         })
         scope.launch { store.state.collect { play.watch() } }
+        val awake = com.oneuibook.siren.next.playback.SleepAwake(this)
+        val sleep = play.sleep.also { t -> t.changed = { awake.look(t.active(), t.remainingMs(), store.value) } }
+        scope.launch { store.state.collect { sleep.changed() } }
         // (유선 무손실: it is for songs of the user's own playing here, and its badge for what was measured of this very song)
         val wired = com.oneuibook.siren.next.output.WiredLossless
         local.wired = wired
@@ -692,9 +695,11 @@ class SirenApp : Application() {
             if (ci) return@LyricsStore com.oneuibook.siren.next.ci.CiSpotify.lyrics()
             com.oneuibook.siren.next.lyrics.LyricsTrail.begin(key)
             laid(q, key, com.oneuibook.siren.next.lyrics.FileWords.first(fileWords(q, wantKo())) { pick.find(q, wantKo(), syncIds(), key) })
-        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) },
+        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it); isrcFind.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) },
             // (2.0.0 b68 Q3: the songs ahead on a thread of their own, so the playing song's lookup comes first)
             aheadIo = Executors.newSingleThreadExecutor(),
+            heard = { key -> com.oneuibook.siren.next.lyrics.SourcesHeard.of(pick.reach(key), fill.reach(key)) },
+            lay = { q, key, l -> com.oneuibook.siren.next.lyrics.LyricsTrail.begin(key); laid(q, key, l) },
             // (user 12-24 "싱크가사 최우선이 애플이어야 하는데": a song kept with another's lyrics asks Apple alone again)
             first = pick.first({ if (ci) emptyList() else syncIds() }, ::wantKo, own = { q -> fileWords(q, wantKo()) != null }, lay = ::laid))
         // Lyric videos (old LyricsVideoOcr): after synced lyrics in another language come without Korean lines, a fan
@@ -739,7 +744,8 @@ class SirenApp : Application() {
             fillAuto = { q, base, key ->
                 if (ci) null else fill.run(q, base, korean && browse.lyrics.koTrans(), key, browse.lyrics.asked(sync = false))
                     ?.let { r -> machineTranslate(r) ?: r }
-            })
+            },
+            kept = { t -> lyrics.kept(t.id) })
         val yt = com.oneuibook.siren.next.lyrics.YouTube(LyricsHttp.URL, com.oneuibook.siren.next.ytm.YtmStream::details)
         lyricsLink.captions = { _, video ->
             yt.fromVideo(com.oneuibook.siren.next.lyrics.YouTube.Video(video, video, "", 0L, false), null, korean && browse.lyrics.koTrans())
@@ -965,7 +971,9 @@ class SirenApp : Application() {
         if (!ci) dormant.whenAwake { runCatching {
             getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
                 object : android.net.ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: android.net.Network) { main.post { if (dormant.awake) shared.onNetworkBack() } }
+                    override fun onAvailable(network: android.net.Network) {
+                        main.post { if (dormant.awake) { shared.onNetworkBack(); lyrics.onNetworkBack(store.value); com.oneuibook.siren.next.spotify.SpotifyOpen.networkBack() } }
+                    }
                     // (the music servers are asked again; on mobile data alone, or on nothing, they are away at once)
                     override fun onCapabilitiesChanged(network: android.net.Network, c: android.net.NetworkCapabilities) {
                         if (dormant.awake) net.onNetwork(network,
@@ -975,6 +983,27 @@ class SirenApp : Application() {
                     override fun onLost(network: android.net.Network) { if (dormant.awake) net.onNetwork(null, false) }
                 })
         } }
+    }
+
+    /**
+     * A settings backup was read in: what holds a setting since the app started reads it again (the pages do as the activity
+     * is made anew, which follows). The rest reads its settings each time. Main thread.
+     */
+    fun settingsRestored() {
+        com.oneuibook.siren.next.settings.Looks.load(browse.prefs)
+        com.oneuibook.siren.next.settings.CanvasLook.load(browse.prefs)
+        browse.settingsAgain()
+        videos.again()
+        com.oneuibook.siren.next.output.WiredLossless.again()
+        lyricOffsets.again(listOfNotNull(store.value.track?.id) + store.value.upNext.take(1).map { it.id })
+        if (BuildConfig.TEST_APP) SpotifyWebDevice.setRest(browse.prefs.getBoolean(SpotifyWebDevice.PREF_REST, false))
+        // (the sound's own, the up-next list's, and albums in several discs as one)
+        local.soundChanged(); local.queueChanged()
+        library.reload()
+        lockLyrics.follow()
+        // (the lyrics in the file are on the disk now: they are read from there)
+        lyrics.reset(store.value, clearDisk = false)
+        browse.refresh++
     }
 
     /** The same song on another source ([com.oneuibook.siren.next.playback.SameSong]). */

@@ -5,6 +5,8 @@ import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseMode
 import com.oneuibook.siren.next.browse.Fixtures
 import com.oneuibook.siren.next.browse.Shelves
+import com.oneuibook.siren.next.browse.longPlaylist
+import com.oneuibook.siren.next.browse.longSongs
 import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.YtmItem
@@ -106,5 +108,17 @@ class CarShelfTest {
         f.model.pickMode(BrowseMode.YTM)
         val l = c.page(CarShelf.TABS[1]); assertTrue(l.rows.isEmpty()); assertTrue(l.note, l.note.contains("로그인"))
         assertNotNull(c.page(CarShelf.HOME_TAB))
+    }
+
+    /** Audit BROWSE1-2, in the car: a playlist longer than one page of Spotify's shuffles whole and shows the songs after its first page. */
+    @Test fun aLongSpotifyPlaylistShufflesWhole() {
+        val f = made("car8"); f.longPlaylist("p1", longSongs("s", 120)); val c = car(f)
+        val l = c.page(c.page(CarShelf.TABS[2]).row("드라이브").id)
+        assertEquals("곡 1", l.rows[1].title)
+        did.clear(); c.pick(l.rows[0].id)!!.play()
+        val end = System.nanoTime() + 10_000_000_000
+        while (did.isEmpty() && System.nanoTime() < end) { Thread.sleep(10); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }
+        assertEquals("uris ${(1..120).map { "s-$it" }.sorted().joinToString(",")} 0", did.last())
+        c.pick(l.rows[3].id)!!.play(); assertEquals("context spotify:playlist:p1 spotify:track:s-3 ${CarShelf.SHOWN} 2", did.last())
     }
 }

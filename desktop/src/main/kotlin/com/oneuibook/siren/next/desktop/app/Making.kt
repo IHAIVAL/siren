@@ -33,6 +33,7 @@ import com.oneuibook.siren.next.lyrics.MachineTranslate
 import com.oneuibook.siren.next.lyrics.MadePron
 import com.oneuibook.siren.next.lyrics.Misses
 import com.oneuibook.siren.next.lyrics.Namuwiki
+import com.oneuibook.siren.next.lyrics.SourcesHeard
 import com.oneuibook.siren.next.lyrics.SyncPick
 import com.oneuibook.siren.next.lyrics.TransMemory
 import com.oneuibook.siren.next.lyrics.VideoOcr
@@ -165,7 +166,8 @@ internal fun PcApp.makeLyrics() {
     lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
         LyricsTrail.begin(key)
         laid(q, key, FileWords.first(fileWords(q, wantKo())) { pick.find(q, wantKo(), syncIds(), key) })
-    }, pinned = { id -> lyricPins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) }, aheadIo = one("siren-lyrics-ahead"),
+    }, pinned = { id -> lyricPins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it); isrcFind.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) }, aheadIo = one("siren-lyrics-ahead"),
+        heard = { key -> SourcesHeard.of(pick.reach(key), fill.reach(key)) }, lay = { q, key, l -> LyricsTrail.begin(key); laid(q, key, l) },
         // (a song kept with another's lyrics asks Apple alone again)
         first = pick.first(::syncIds, ::wantKo, own = { q -> fileWords(q, wantKo()) != null }, lay = ::laid))
     val madePron = MadePron(lyrics, one("siren-lyrics-sound"), TransMemory::open) { PcLanguage.korean && browse.lyrics.online() }

@@ -1,7 +1,11 @@
 package com.oneuibook.siren.next.art
 
 import com.oneuibook.siren.next.browse.ArtistArt
+import com.oneuibook.siren.next.keep.asides
+import com.oneuibook.siren.next.keep.putAside
+import com.oneuibook.siren.next.keep.readWhole
 import com.oneuibook.siren.next.keep.swapIn
+import com.oneuibook.siren.next.keep.writeSure
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
@@ -128,7 +132,7 @@ class MyMotionStore(
             val b = bindOf(t) ?: continue
             if (record.pic(b.second.clip) != null) h += t.id
             // (an album's song played: its picture's address is the album's too, for the lists, [albumCover])
-            if (Keys.isAlbum(b.first)) t.artUrl?.let { u -> ArtAddress.key(u)?.let { k -> if (record.art(k) != b.first) record.putArt(k, b.first) } }
+            if (Keys.isAlbum(b.first)) t.artUrl?.let { u -> ArtAddress.key(u)?.let { k -> if (record.art(k) != b.first) io.execute { record.putArt(k, b.first) } } }
         }
         if (m != made.value) made.value = m
         if (h != hidden.value) hidden.value = h
@@ -382,7 +386,7 @@ class MyMotionStore(
 
     private fun label(a: String, b: String) = listOf(a, b).filter { it.isNotBlank() }.joinToString(" · ")
 
-    @Synchronized
+    /** (the video is looked through before the lock is taken: [follow] waits for it on the main thread at each change of the player's state) */
     private fun keep(st: Staged, keys: List<String>, label: String, ms: Long): Put {
         val id = st.id ?: return Put.NOT_STAGED
         val p = st.probe ?: return Put.NOT_STAGED
@@ -390,19 +394,28 @@ class MyMotionStore(
         if (!st.ok) return Put.NOT_STAGED
         val bare = File(dir, STAGE + ".mp4")
         val mp4 = File(dir, "$id.mp4")
-        val fresh = !(mp4.isFile && mp4.length() > 0L && record.clip(id) != null)
-        if (fresh) {
+        fun kept() = mp4.isFile && mp4.length() > 0L && record.clip(id) != null
+        fun full() = bytes() + photoBytes() - freedBy(keys) + bare.length() > MyMotionGate.TOTAL_CAP
+        val ready = if (kept()) null else {
             if (!bare.isFile) return Put.NOT_STAGED
-            // (the old binds' files that this one takes the place of do not count: they go when it is in)
-            val freed = keys.mapNotNull { k -> record.bind(k)?.clip }.distinct().filter { c -> record.users(c).all { it in keys } }
-                .sumOf { c -> sizeOf(c) }
-            if (bytes() + photoBytes() - freed + bare.length() > MyMotionGate.TOTAL_CAP) return Put.FULL
-            if (!putClip(id, clipReady(id, bare, File(dir, STAGE + ".jpg"), p, shape))) return Put.NOT_STAGED
+            if (full()) return Put.FULL
+            clipReady(id, bare, File(dir, STAGE + ".jpg"), p, shape)
         }
-        clearStage()
-        bindAll(keys, id, label, ms)
+        synchronized(this) {
+            if (!kept()) {
+                if (ready == null) return Put.NOT_STAGED
+                if (full()) { ready.cover?.delete(); return Put.FULL }
+                if (!putClip(id, ready)) return Put.NOT_STAGED
+            } else ready?.cover?.delete()
+            clearStage()
+            bindAll(keys, id, label, ms)
+        }
         return Put.OK
     }
+
+    /** The bytes that go once [keys] name something else: the files nothing but them names. */
+    private fun freedBy(keys: List<String>): Long =
+        keys.mapNotNull { k -> record.bind(k)?.clip }.distinct().filter { c -> record.users(c).all { it in keys } }.sumOf { c -> sizeOf(c) }
 
     /** A judged video [file] with what [putClip] needs beside it: its first picture, a square one's cover, its line. */
     internal class ClipReady(val file: File, val still: File, val cover: File?, val line: MyMotionRecord.ClipRec)
@@ -548,7 +561,7 @@ class MyMotionStore(
         return put
     }
 
-    @Synchronized
+    /** (cropped and made into files' bytes before the lock is taken, as [keep]) */
     private fun putPhoto(src: String, box: CropBox, keys: List<String>, label: String, ms: Long, alt: CropBox? = null): Put {
         val pic = srcPicture(src) ?: return Put.NOT_STAGED
         val r = box.px(pic.width, pic.height)
@@ -564,19 +577,20 @@ class MyMotionStore(
         val nb = narrowPic?.let { MyCoverIo.jpeg(it, MyCoverIo.QUALITY) ?: return Put.NOT_STAGED }
         // (of every file: the same crop with its 대표 네모 or its narrow crop moved is another cover)
         val id = sha1(bytes + (sq ?: ByteArray(0)) + (nb ?: ByteArray(0))).take(24)
-        if (record.pic(id) == null || picFile(id) == null) {
-            val add = bytes.size + (sq?.size ?: 0) + (nb?.size ?: 0)
-            val freed = keys.mapNotNull { k -> record.bind(k)?.clip }.distinct().filter { c -> record.users(c).all { it in keys } }.sumOf { c -> sizeOf(c) }
-            if (bytes() + photoBytes() - freed + add > MyMotionGate.TOTAL_CAP) return Put.FULL
-            coverDir.mkdirs()
-            if (!MyCoverIo.put(bytes, photoFile(id))) return Put.NOT_STAGED
-            if (sq != null && !MyCoverIo.put(sq, squareFile(id))) { photoFile(id).delete(); return Put.NOT_STAGED }
-            if (nb != null && !MyCoverIo.put(nb, narrowFile(id))) { photoFile(id).delete(); squareFile(id).delete(); return Put.NOT_STAGED }
-            record.putPic(id, MyMotionRecord.PicRec(shape, made.picture.width, made.picture.height, src, box, add.toLong(), clock(),
-                if (narrowPic != null) alt else null, narrowPic?.width ?: 0, narrowPic?.height ?: 0))
+        synchronized(this) {
+            if (record.pic(id) == null || picFile(id) == null) {
+                val add = bytes.size + (sq?.size ?: 0) + (nb?.size ?: 0)
+                if (bytes() + photoBytes() - freedBy(keys) + add > MyMotionGate.TOTAL_CAP) return Put.FULL
+                coverDir.mkdirs()
+                if (!MyCoverIo.put(bytes, photoFile(id))) return Put.NOT_STAGED
+                if (sq != null && !MyCoverIo.put(sq, squareFile(id))) { photoFile(id).delete(); return Put.NOT_STAGED }
+                if (nb != null && !MyCoverIo.put(nb, narrowFile(id))) { photoFile(id).delete(); squareFile(id).delete(); return Put.NOT_STAGED }
+                record.putPic(id, MyMotionRecord.PicRec(shape, made.picture.width, made.picture.height, src, box, add.toLong(), clock(),
+                    if (narrowPic != null) alt else null, narrowPic?.width ?: 0, narrowPic?.height ?: 0))
+            }
+            if (stagedSrc == src) stagedSrc = null
+            bindAll(keys, id, label, ms)
         }
-        synchronized(this) { if (stagedSrc == src) stagedSrc = null }
-        bindAll(keys, id, label, ms)
         return Put.OK
     }
 
@@ -633,10 +647,12 @@ class MyMotionStore(
 
     /**
      * At start, off the main thread: a file in [dir] or a cover of ours in [coverDir] that no clip line names goes (a
-     * stage left by a killed app, a clip whose line was never written).
+     * stage left by a killed app, a clip whose line was never written). None goes when the record was damaged once: what it
+     * does not name may be a cover the user put in.
      */
     fun tidy() = io.execute {
         synchronized(this) {
+            if (record.damaged()) return@execute
             val ids = record.clipIds().filter { record.users(it).isNotEmpty() }.toSet()
             for (c in record.clipIds()) if (c !in ids) tidyClip(c)
             val pics = record.picIds().filter { record.users(it).isNotEmpty() }.toSet()
@@ -747,7 +763,8 @@ class MyMotionStore(
 
 /**
  * The record of the user's moving covers: clips, photo crops (3.3.0), binds, the binds taken off, and the album pictures'
- * addresses their album binds stand for. One JSON file; a 3.2.0 one (no photos, no addresses) reads as it was.
+ * addresses their album binds stand for. One JSON file; a 3.2.0 one (no photos, no addresses) reads as it was. A copy of it
+ * as it was when last read whole is kept beside it, for when it is damaged; the damaged one is kept too, never written over.
  */
 class MyMotionRecord(private val file: File) {
     data class ClipRec(val shape: MyMotionGate.Shape, val w: Int, val h: Int, val ms: Long, val bytes: Long, val at: Long, val bt: Int = 0, val bb: Int = 0)
@@ -769,6 +786,30 @@ class MyMotionRecord(private val file: File) {
     private var gone: HashMap<String, Long>? = null
     private var coming: LinkedHashMap<String, Coming>? = null
     private var arts: HashMap<String, String>? = null
+    private val tmp = File(file.path + ".tmp")
+    private val copy = File(file.path + ".bak")
+    /** The file could be neither read nor put aside: nothing is written over it until it can. */
+    private var held = false
+
+    /** The record was damaged, now or in an earlier run: it may not name every cover the user put in. */
+    @Synchronized fun damaged(): Boolean { load(); return held || file.asides().any { it.exists() } }
+
+    /**
+     * The record as it is written; when it is not there or damaged, the newer one that did not come to take its place, or the
+     * copy. Null: there is none of them.
+     */
+    private fun written(): JSONObject? {
+        file.readWhole { JSONObject(it) }?.let { o ->
+            runCatching { if (!copy.isFile || !copy.readBytes().contentEquals(file.readBytes())) file.copyTo(copy, true) }
+            return o
+        }
+        tmp.readWhole { JSONObject(it) }?.let { o -> runCatching { tmp.swapIn(file) }; return o }
+        // (no record and no copy of one: the first start. One that is gone altogether is marked as a damaged one is)
+        val gone = !file.isFile && copy.isFile
+        held = !file.putAside()
+        if (gone) runCatching { file.asides().first().createNewFile() }
+        return copy.readWhole { JSONObject(it) }
+    }
 
     @Synchronized fun clip(id: String): ClipRec? { load(); return clips!![id] }
     @Synchronized fun pic(id: String): PicRec? { load(); return pics!![id] }
@@ -811,8 +852,7 @@ class MyMotionRecord(private val file: File) {
         val cc = HashMap<String, ClipRec>(); val pp = HashMap<String, PicRec>(); val bb = LinkedHashMap<String, Bind>()
         val ww = LinkedHashMap<String, Coming>()
         val gg = HashMap<String, Long>(); val aa = LinkedHashMap<String, String>()
-        runCatching {
-            val o = JSONObject(file.readText())
+        written()?.let { o ->
             o.optJSONObject("clips")?.let { c -> for (k in c.keys()) c.optJSONObject(k)?.let { e ->
                 val shape = MyMotionGate.Shape.of(e.optString("s")) ?: return@let
                 cc[k] = ClipRec(shape, e.optInt("w"), e.optInt("h"), e.optLong("ms"), e.optLong("b"), e.optLong("t"), e.optInt("bt"), e.optInt("bb"))
@@ -859,8 +899,9 @@ class MyMotionRecord(private val file: File) {
         val a = JSONObject(); for ((k, v) in arts!!) a.put(k, v)
         runCatching {
             file.parentFile?.mkdirs()
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(JSONObject().put("v", 2).put("clips", c).put("pics", p).put("binds", b).put("gone", g).put("arts", a).put("coming", w).toString())
+            if (held) held = !file.putAside()
+            if (held) return
+            tmp.writeSure(JSONObject().put("v", 2).put("clips", c).put("pics", p).put("binds", b).put("gone", g).put("arts", a).put("coming", w).toString())
             // (renameTo does not replace a file on Windows: only the first change would be kept there)
             runCatching { tmp.swapIn(file) }.onFailure { tmp.delete() }
         }

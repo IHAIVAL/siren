@@ -78,11 +78,16 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
         scans.execute {
             // (in one go: the user may choose folders in this very moment, and theirs must stay)
             val l = scanFlow.updateAndGet { Scan(it.folders, if (it.folders.isEmpty()) null else 0) }.folders
+            // (how many are left is said each time; the list itself is made anew now and then: that takes as long as it is, and
+            // every page that shows it goes through all of it again)
+            var shownAt: Long? = null
             try {
                 music.scan(l, object : MusicProgress {
                     override fun found(songs: UInt, read: UInt) {
                         scanFlow.update { it.copy(unread = (songs - read).toInt()) }
+                        if (shownAt?.let { System.nanoTime() - it < SHOW_EVERY_NS } == true) return
                         show()
+                        shownAt = System.nanoTime()
                     }
                 })
             } catch (_: MusicException) { }
@@ -169,6 +174,8 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
     fun close() { music.stop(); scans.shutdownNow() }
 
     companion object {
+        /** The list is made anew this long after it was last, while the folders are read. */
+        private const val SHOW_EVERY_NS = 1_500_000_000L
         const val FOLDERS = "pc_music_folders"
         /** 여러 디스크 앨범 하나로 묶기, as on the phone. */
         const val MERGE = "merge_discs"

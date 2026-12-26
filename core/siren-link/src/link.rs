@@ -263,6 +263,8 @@ struct Desk {
     was_playing: bool,
     handing: Option<Handing>,
     taken: VecDeque<String>,
+    /// Another number for every song handed over to be started here, and when this device goes on as a remote.
+    turn: u64,
     starting: Option<Starting>,
     settling: Option<Starting>,
     remote: Option<Remote>,
@@ -370,6 +372,7 @@ impl Link {
             was_playing: false,
             handing: None,
             taken: VecDeque::new(),
+            turn: 0,
             starting: None,
             settling: None,
             remote: None,

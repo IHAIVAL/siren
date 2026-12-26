@@ -315,6 +315,16 @@ impl ListFallback {
         self.stalled = false;
     }
 
+    /// The app's queue, which gave the list, was changed after its [on]-th song: [uris] is what is left of it. False: it is
+    /// no list of that queue's.
+    pub fn goes_on_as(&mut self, uris: Vec<String>, on: usize) -> bool {
+        let same = uris.get(..=on).is_some_and(|u| self.uris.get(..=on) == Some(u));
+        if same {
+            self.uris = uris;
+        }
+        same
+    }
+
     /// The stand-in for the [index]-th song plays now.
     pub fn standing_in(&mut self, index: i32) {
         self.stand_in = index;

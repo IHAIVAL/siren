@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.browse
 import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * (API_MIN_PLAN C2) Whether an album is saved or an artist followed, read from the user's own kept lists (the library
@@ -26,6 +27,19 @@ object SavedLists {
         return out.distinctBy { it.uri }
     }
 
+    /** Things of a list; [whole]: all of them, not up to a page that did not come. */
+    class Rows<T>(private val rows: List<T>, val whole: Boolean) : List<T> by rows {
+        fun <R> of(f: (List<T>) -> List<R>) = Rows(f(rows), whole)
+    }
+
+    /** My playlists as Spotify tells of them, to the end of the list; throws when not even its first page can be read. */
+    fun playlists(s: SpotifyBrowse): Rows<JSONObject> {
+        val out = LinkedHashMap<String, JSONObject>()
+        val read = runCatching { walk(s, SpotifyBrowse.MY_PLAYLISTS, null) { a -> (0 until a.length()).mapNotNull(a::optJSONObject).forEach { out.putIfAbsent(it.optString("id"), it) }; true } }
+        if (out.isEmpty()) read.getOrThrow()
+        return Rows(out.values.toList(), read.getOrDefault(false))
+    }
+
     /** [id] among the items of the list at [first] and its next pages ([inner]: each item holds the thing under this key). */
     private fun has(s: SpotifyBrowse, first: String, wrap: String?, inner: String?, id: String): Boolean {
         var found = false
@@ -39,15 +53,16 @@ object SavedLists {
         return found
     }
 
-    /** The pages of the list at [first], at most [pages], for as long as [page] says so ([wrap]: the list is one object down). */
-    private fun walk(s: SpotifyBrowse, first: String, wrap: String?, pages: Int = PAGES, page: (JSONArray) -> Boolean) {
+    /** The pages of the list at [first], at most [pages], for as long as [page] says so ([wrap]: the list is one object down); true: to its end. */
+    private fun walk(s: SpotifyBrowse, first: String, wrap: String?, pages: Int = PAGES, page: (JSONArray) -> Boolean): Boolean {
         var path: String? = first
         var n = 0
         while (path != null && n++ < pages) {
             var o = s.get(path)
-            if (wrap != null) o = o.optJSONObject(wrap) ?: return
-            if (!page(o.optJSONArray("items") ?: return)) return
+            if (wrap != null) o = o.optJSONObject(wrap) ?: return false
+            if (!page(o.optJSONArray("items") ?: return false)) return false
             path = o.optString("next").takeIf { it.isNotEmpty() && it != "null" }?.removePrefix(SpotifyApi.API)
         }
+        return path == null
     }
 }

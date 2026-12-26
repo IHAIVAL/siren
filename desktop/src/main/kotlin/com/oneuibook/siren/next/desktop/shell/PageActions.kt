@@ -48,6 +48,7 @@ internal class PcActions(private val app: PcApp, private val sleep: () -> Unit, 
         if (likes != null && at >= 0) app.link.remote.playMixed(likes, at, shuffle) else app.browse.openItem(song.toItem(), this)
     }
     override fun enqueue(e: Entry, next: Boolean) = app.play.enqueue(e, next)
+    override fun enqueueAll(l: List<Entry>, next: Boolean) = app.play.enqueueAll(l, next)
     override fun ytmRadio(song: YtmItem, name: String) = app.play.playYtmRadio(LocalSong.ofYtm(song), name)
     override fun signIn(source: Source) { if (source == Source.YTM) app.google.signIn() }
     override fun openPlayer() = open()

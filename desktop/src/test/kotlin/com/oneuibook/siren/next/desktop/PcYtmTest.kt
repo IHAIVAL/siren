@@ -48,6 +48,18 @@ class PcYtmTest {
     }
     private fun titles() = p.next()
 
+    @Test fun `the account's cookie waits for a browser that is coming, and says when there is none to ask`() {
+        var looks = 0
+        val coming = PcYtm({ if (++looks < 4) null else throw IllegalStateException("it is there") }) { _, _ -> }
+        assertEquals("it is there", runCatching { coming.renewed() }.exceptionOrNull()?.message)
+        val late = PcYtm({ null }) { _, _ -> }.also { it.comesMs = 120 }
+        assertTrue(runCatching { late.renewed() }.exceptionOrNull() is PcYtm.Unasked)
+        val never = PcYtm({ null }) { _, _ -> }.also { it.comes = { false } }
+        val began = System.nanoTime()
+        assertTrue(runCatching { never.renewed() }.exceptionOrNull() is PcYtm.Unasked)
+        assertTrue("not waited for", System.nanoTime() - began < 5_000_000_000)
+    }
+
     @Test fun `the report does not say which song`() {
         assertEquals("a song: none (UNAVAILABLE), a song, visitor id sent", songless("video lYBUbBu4W08: none (UNAVAILABLE), video a-b_cdEFGH1, visitor id sent"))
     }

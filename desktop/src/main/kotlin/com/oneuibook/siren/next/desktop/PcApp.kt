@@ -205,7 +205,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         spotify = SpotifyPc(io, account.backend)
         SpotifyOpen.init(prefs, spotifyOpen)
         browse.spotify.web = SpotifyOpen
-        ytm = PcYtm({ spotify.web }, spotify::note)
+        ytm = PcYtm({ spotify.web }, spotify::note).also { it.comes = { spotify.step != SpotifyPc.Step.NO_ENGINE } }
         // (a test's own web stays)
         google = PcYtmAccount(this, ytm) { spotify.step != SpotifyPc.Step.NO_ENGINE }
         if (Ytm.http === UrlHttp || Ytm.http is PcYtmSession) Ytm.http = google.session

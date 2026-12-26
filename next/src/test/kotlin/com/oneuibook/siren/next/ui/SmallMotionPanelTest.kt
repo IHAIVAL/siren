@@ -48,8 +48,34 @@ abstract class PanelRig : SmallMotionRig() {
         val p = lay().sheetPanel
         return nodes().last { n -> n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null && (n.positionInRoot.x / dd).let { it in p.l - 1f..p.r - 40f } && n.size.width / dd > 100f }
     }
-    private fun range() = list().config[SemanticsProperties.VerticalScrollAxisRange]
-    protected fun now(): At = list().let { n -> At(motion.sheet.value, n.positionInRoot.y / dd, n.config[SemanticsProperties.VerticalScrollAxisRange].value() / dd) }
+    /** The queue's rows in [list]: how high one is and where the first stands, in sight or not, px down the list; null: the song info. */
+    private fun rows(list: SemanticsNode): Pair<Float, Float>? {
+        fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::all)
+        val there = all(list).filter { it.layoutInfo.isPlaced }.mapNotNull { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().firstNotNullOfOrNull { ROW.matchEntire(it.text) }?.let { it.groupValues[1].toInt() to n.positionInRoot.y - list.positionInRoot.y } }
+            .distinctBy { it.first }.sortedBy { it.first }
+        if (there.size < 2) return null
+        val (i, y) = there.first(); val (j, z) = there.last()
+        return ((z - y) / (j - i)).let { it to y - i * it }
+    }
+    /** Where the queue's first row stands at the list's top, px. */
+    private var first = 0f
+    /**
+     * How far [list] is scrolled, px. (A list that makes only the rows in sight says so itself only as long as its first item is
+     * there, under [FAR]; from there on it is read off where the rows are.)
+     */
+    private fun scrolled(list: SemanticsNode): Float {
+        val said = list.config[SemanticsProperties.VerticalScrollAxisRange].value()
+        val at = rows(list)?.second ?: return said
+        if (said < FAR) { first = at + said; return said }
+        return first - at
+    }
+    /** How far it can be, px. */
+    private fun most(list: SemanticsNode): Float {
+        val (row, _) = rows(list) ?: return list.config[SemanticsProperties.VerticalScrollAxisRange].maxValue()
+        scrolled(list)
+        return first + app.store.value.upNext.size * row - list.size.height
+    }
+    protected fun now(): At = list().let { n -> At(motion.sheet.value, n.positionInRoot.y / dd, scrolled(n) / dd) }
     protected fun watched(frames: Int): List<At> = List(frames) { frame(); now() }
     /** The finger goes [dy] dp further, each step seen as it is drawn. */
     protected fun slowly(dy: Float, steps: Int): List<At> { val out = ArrayList<At>(); move(0f, dy, steps) { frame(); out += now() }; return out }
@@ -64,7 +90,8 @@ abstract class PanelRig : SmallMotionRig() {
     protected fun upScrollsAtOnce(what: String) {
         val was = now()
         assertEquals("$what at its top", 0f, was.scroll, 0f)
-        assertTrue("$what has more than it shows: ${range().maxValue() / dd}", range().maxValue() / dd > 250f)
+        val most = most(list()) / dd
+        assertTrue("$what has more than it shows: $most", most > 250f)
         down(inList(0.8f))
         val seen = slowly(-160f, 32)
         stands("$what, up", seen, was)
@@ -132,6 +159,12 @@ abstract class PanelRig : SmallMotionRig() {
     protected fun nowhereFurtherUp(what: String, vararg from: Pair<Float, Float>) {
         val was = now()
         for (p in from) { down(p); val dy = -(p.second - 30f).coerceAtMost(260f); stands("$what, up from $p", slowly(dy, 16) + run { up(); watched(60) }, was) }
+    }
+
+    private companion object {
+        val ROW = Regex("다음 (\\d+)")
+        /** What a lazy list counts for each item it has scrolled past, px. */
+        const val FAR = 500f
     }
 }
 

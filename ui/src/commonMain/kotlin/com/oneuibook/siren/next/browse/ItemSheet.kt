@@ -155,11 +155,11 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
         }
     }
 
-    /** A YouTube Music list's [songs] put into what plays as [enqueue] puts one, in their order; said once. */
+    /** A list's [songs] put into what plays as [enqueue] puts one, in their order; said once. */
     fun enqueueAll(a: BrowseActions, songs: List<BrowseItem>, next: Boolean) {
         val e = songs.mapNotNull { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) }
-        val taken = e.takeWhile { a.enqueue(it, next) == com.oneuibook.siren.next.core.ffi.Added.YES }
-        say(if (taken.isEmpty()) R.string.queue_cant else if (next) R.string.play_next_added else R.string.added_to_queue)
+        val taken = a.enqueueAll(e, next) == com.oneuibook.siren.next.core.ffi.Added.YES
+        say(if (!taken) R.string.queue_cant else if (next) R.string.play_next_added else R.string.added_to_queue)
     }
 
     /**
@@ -169,13 +169,11 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     fun ytmPlaylists(): List<BrowseItem> = YtmLibraryPages.load(YtmLibraryPages.PLAYLISTS).filter(::takesSongs).map(com.oneuibook.siren.next.ytm.Ytm::item)
 
     /** The playlists a song can go in: the user's own and the collaborative ones (old addToPlaylistDialog). */
-    fun ownPlaylists(): List<BrowseItem> {
-        val all = Items.of(spotify.page("/me/playlists?limit=50"))
-        val raw = spotify.page("/me/playlists?limit=50")
+    fun ownPlaylists(): SavedLists.Rows<BrowseItem> {
+        val all = SavedLists.playlists(spotify)
         val mine = me().orEmpty()
-        return all.filterIndexed { i, p ->
-            val collab = raw.optJSONObject(i)?.optBoolean("collaborative") == true
-            mine.isEmpty() || p.ownerId.isEmpty() || p.ownerId == mine || collab
+        return all.of { l ->
+            l.mapNotNull { o -> Items.item(o)?.takeIf { p -> mine.isEmpty() || p.ownerId.isEmpty() || p.ownerId == mine || o.optBoolean("collaborative") } }
         }
     }
 
@@ -486,6 +484,12 @@ private fun rememberYtmPlaylists(menu: ItemMenu): Loaded<List<BrowseItem>> {
     return v
 }
 
+/** Under the playlists of a picker when Spotify did not give all of them. */
+@Composable
+internal fun RestFailed(got: Loaded.Ok<out List<*>>) {
+    if (got.fresh && (got.value as? SavedLists.Rows<*>)?.whole == false) SheetRow(stringResource(R.string.load_failed), BIcon.INFO) {}
+}
+
 /** Where a song goes: the user's playlists on Spotify, a YouTube Music song's on YouTube Music. */
 @Composable
 private fun PlaylistPicker(m: BrowseModel, song: BrowseItem) {
@@ -498,7 +502,10 @@ private fun PlaylistPicker(m: BrowseModel, song: BrowseItem) {
         if (!naming) SheetRow("+ " + stringResource(R.string.pl_create), BIcon.PLUS) { naming = true }
         else NameRow(name) { if (name.text.isNotBlank()) { dismiss(); menu.create(name.text.trim().toString(), song) } }
         when (got) {
-            is Loaded.Ok -> got.value.forEach { p -> SheetRow(p.title, BIcon.PLAYLIST_GO, art = p.image) { dismiss(); menu.addTo(p, song) } }
+            is Loaded.Ok -> {
+                got.value.forEach { p -> SheetRow(p.title, BIcon.PLAYLIST_GO, art = p.image) { dismiss(); menu.addTo(p, song) } }
+                RestFailed(got)
+            }
             is Loaded.Failed -> SheetRow(stringResource(R.string.load_failed), BIcon.INFO) {}
             Loaded.Loading -> Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) { Spinner() }
         }

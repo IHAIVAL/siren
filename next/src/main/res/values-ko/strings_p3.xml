@@ -33,6 +33,9 @@
     <string name="upl_ask_yes_spotify">Spotify 곡으로 재생</string>
     <string name="upl_ask_no">재생하지 않기</string>
     <string name="upl_delete">공용 플레이리스트 삭제</string>
+    <string name="upl_delete_ask">플레이리스트를 삭제할까요?</string>
+    <string name="upl_delete_ask_liked">좋아요 목록을 지울까요?</string>
+    <string name="upl_delete_ask_note">%1$s · 되돌릴 수 없어요 · %2$s</string>
     <string name="upl_cover_photo">사진에서 고르기</string>
     <string name="upl_cover_songs">곡 커버에서 고르기</string>
     <string name="upl_cover_auto">기본 커버로 되돌리기</string>
@@ -56,6 +59,7 @@
     <string name="sync_err_network">네트워크</string>
     <string name="sync_err_wait">Spotify 요청 한도</string>
     <string name="sync_err_login">다시 로그인 필요</string>
+    <string name="sync_err_refused">곡을 넣을 수 없는 플레이리스트가 있음</string>
     <string name="sync_err_code">Spotify 응답 %1$s</string>
     <string name="like_state_waiting">Siren에 저장됨 · Spotify 대기 중</string>
     <string name="like_state_sent">Siren에 저장됨 · Spotify 동기화 완료</string>

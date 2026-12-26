@@ -82,13 +82,13 @@ internal fun SongWords.now(app: PcApp, s: PlayerState): Long = app.lyricClock.at
 internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier, whole: Boolean = false) = BoxWithConstraints(modifier.fillMaxSize()) {
     val app = p.app
     val look = LocalLook.current
-    val version by app.browse.lyrics.version.collectAsState()
+    val sizes by app.browse.lyrics.sizes.collectAsState()
     val t = s.track
     val song = rememberSongWords(app, s)
     val (state, raw, words) = Triple(song.state, song.raw, song.words)
     val off = song.off
     val size = if (whole) LyricsPrefs.Size.MAIN_PAGE else LyricsPrefs.Size.COVER_PAGE
-    val style = remember(version, size) { LyricsStyle.ofSp(app.browse.lyrics.sp(size)) }
+    val style = remember(sizes, size) { LyricsStyle.ofSp(app.browse.lyrics.sp(size)) }
     val h = maxHeight.value
     if (words == null) {
         if (state == LyricsFor.Looking || state == LyricsFor.None || t == null)
