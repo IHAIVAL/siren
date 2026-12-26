@@ -1,0 +1,83 @@
+# Temporary: the lyrics browser alone, on Windows.
+name: tmp-lyrics-window
+on:
+  push:
+    branches: ['claude/project-thread-7h0xd5']
+    paths: ['.github/probe/**']
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc2-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          restore-keys: |
+            pc2-
+      - name: Build
+        working-directory: desktop/native
+        run: cargo test --locked --lib --no-run
+      - name: Try
+        shell: pwsh
+        run: |
+          mkdir out -Force | Out-Null
+          $o = "$PWD\out"
+          $cert = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1) -KeyExportPolicy Exportable
+          $word = [guid]::NewGuid().ToString()
+          Export-PfxCertificate -Cert $cert -FilePath "$env:RUNNER_TEMP\p.pfx" -Password (ConvertTo-SecureString $word -AsPlainText -Force) | Out-Null
+          Export-Certificate -Cert $cert -FilePath "$env:RUNNER_TEMP\p.cer" | Out-Null
+          Import-Certificate -FilePath "$env:RUNNER_TEMP\p.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          & "C:\Program Files\Git\usr\bin\openssl.exe" pkcs12 -in "$env:RUNNER_TEMP\p.pfx" -passin "pass:$word" -nodes -nocerts -out "$env:RUNNER_TEMP\k.pem"
+          & "C:\Program Files\Git\usr\bin\openssl.exe" pkcs12 -in "$env:RUNNER_TEMP\p.pfx" -passin "pass:$word" -nodes -nokeys -out "$env:RUNNER_TEMP\c.pem"
+          Start-Process python -ArgumentList ".github/probe/serve.py", "$env:RUNNER_TEMP\c.pem", "$env:RUNNER_TEMP\k.pem" -RedirectStandardOutput "$o\asked.txt" -RedirectStandardError "$o\server_err.txt" -NoNewWindow
+          Start-Sleep 2
+          $base = "--disable-features=msWebOOUI,msPdfOOUI,HardwareMediaKeyHandling"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          foreach ($t in @(
+            @{ n = 'as_is'; u = '/song'; }, @{ n = 'nohost'; u = '/song-nohost'; },
+            @{ n = 'nosmart'; u = '/song-nohost-nosmart'; e = "--disable-features=msWebOOUI,msPdfOOUI,HardwareMediaKeyHandling,msSmartScreenProtection" },
+            @{ n = 'nofiles'; u = '/song-nohost-nofiles'; f = '1' })) {
+            $env:PROBE_URL = "https://localhost:8443" + $t.u
+            $env:PROBE_DIR = "$env:RUNNER_TEMP\web-" + $t.n
+            if ($t.e) { $env:PROBE_ENGINE = $t.e } else { Remove-Item Env:PROBE_ENGINE -ErrorAction SilentlyContinue }
+            if ($t.f) { $env:PROBE_FILES = '1' } else { Remove-Item Env:PROBE_FILES -ErrorAction SilentlyContinue }
+            $p = Start-Process cargo -WorkingDirectory desktop/native -ArgumentList 'test', '--locked', '--lib', '--', '--ignored', '--nocapture', 'browser_probe' -RedirectStandardOutput "$o\$($t.n).txt" -RedirectStandardError "$o\$($t.n)_err.txt" -NoNewWindow -PassThru
+            Start-Sleep 14
+            $b = New-Object System.Drawing.Bitmap 1024, 768
+            [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+            $b.Save("$o\$($t.n).png")
+            $p.WaitForExit(60000) | Out-Null
+          }
+          Copy-Item .github/probe/serve.py $o
+      - name: Keep
+        if: always()
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          rm -f out/serve.py
+          timeout 180 git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/kept"
+          cd "$RUNNER_TEMP/kept"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git sparse-checkout set --no-cone /pc/none
+          for i in 1 2 3; do
+            timeout 60 git fetch -q --depth=1 --filter=blob:none origin u1-shots
+            git checkout -q -f -B u1-shots FETCH_HEAD
+            mkdir -p "pc/probe-$SHA"
+            cp "$GITHUB_WORKSPACE"/out/* "pc/probe-$SHA/" || true
+            git add -f --sparse pc
+            git commit -q -m "Lyrics browser probe $SHA"
+            timeout 60 git push -q origin u1-shots && break
+            sleep $((i * 3))
+          done

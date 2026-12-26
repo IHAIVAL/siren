@@ -439,7 +439,7 @@ mod os {
         listener: Arc<dyn BrowserListener>,
     ) -> wry::Result<WebView> {
         let is_bar = |to: &str| to == "siren://bar/" || to.starts_with("https://siren.bar/");
-        builder_of(context, ENGINE)
+        builder_of(context, &std::env::var("PROBE_ENGINE").unwrap_or(ENGINE.to_owned()))
             .with_profile_name(BAR_PROFILE)
             .with_incognito(true)
             .with_default_context_menus(false)
@@ -468,14 +468,18 @@ mod os {
     ) -> wry::Result<WebView> {
         let ask = ask.clone();
         // (no handler for new windows here: without one wry opens none, and `follow` brings them in here)
-        builder_of(context, ENGINE)
+        builder_of(context, &std::env::var("PROBE_ENGINE").unwrap_or(ENGINE.to_owned()))
             .with_profile_name(PAGES)
             .with_incognito(true)
             .with_default_context_menus(false)
             .with_hotkeys_zoom(true)
             .with_back_forward_navigation_gestures(true)
             .with_bounds(at)
-            .with_initialization_script(NO_FILES)
+            .with_initialization_script(if std::env::var("PROBE_FILES").is_ok() {
+                ""
+            } else {
+                NO_FILES
+            })
             .with_navigation_handler(move |to| open(&to, false, &ask, &*listener))
             .build_as_child(window)
     }

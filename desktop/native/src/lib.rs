@@ -3,6 +3,8 @@
 //! ([`shell`]). Built on every system so that the bindings are the same; most of it only works on Windows.
 
 mod browser;
+#[cfg(all(test, windows))]
+mod browser_probe;
 mod card;
 mod clip;
 mod controls;
