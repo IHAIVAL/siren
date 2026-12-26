@@ -133,10 +133,11 @@ class PcDeskTest : PcWindowRig() {
         val next = find(words = "다음 곡으로")
         mouse(PointerEventType.Move, next.center.x, next.center.y)
         val lit = shot("desk_player_lit", 0.6f)
-        // (above and below its picture, inside its round ground, and not outside)
+        // (above and below its picture, inside its round ground, and not outside at its sides: over it its words come by the real clock, with a shadow)
         val x = next.center.x.toInt()
         for (y in listOf(next.top + 4, next.bottom - 5)) assertFalse("$y", near(at.getColor(x, y.toInt()), lit.getColor(x, y.toInt())))
-        for (y in listOf(next.top - 3, next.bottom + 2)) assertTrue("$y", near(at.getColor(x, y.toInt()), lit.getColor(x, y.toInt())))
+        val y = next.center.y.toInt()
+        for (beside in listOf(next.left - 3, next.right + 2)) assertTrue("$beside", near(at.getColor(beside.toInt(), y), lit.getColor(beside.toInt(), y)))
         val more = find(TAG_PANEL).let { p -> findAll(words = "더 보기").first { p.contains(it.center) } }
         click(more.center.x, more.center.y)
         shot("desk_player_menu", 0.8f)
