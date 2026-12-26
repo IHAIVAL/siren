@@ -1,6 +1,6 @@
 # PC 무손실(Soloist) 재생 중의 조작: 원인과 수정 지시서
 
-2026-12-26, 스레드 "Fix controls during PC lossless". 코드는 쓰지 않고 읽기와 버리는 시험만 했습니다. 기준은 `claude/project-thread-h2ucww` @ `ef76b0d2`(PC 0.14.0의 줄)입니다.
+2026-12-26, 스레드 "Fix controls during PC lossless". 코드는 쓰지 않고 읽기와 버리는 시험만 했습니다. 기준은 `claude/project-thread-h2ucww` @ `ef76b0d2`(PC 0.14.0의 줄)입니다. 12-26 23:59 KST에 온 사용자의 답으로 §1, §4, LC1의 6번, LC3의 6번, 순서를 고쳤습니다.
 
 사용자(12-26 22:57 KST): "PC 무손실 켜둔 상태에서는 리모컨 및 가사 눌러서 이동 등이 안되는듯"
 
@@ -9,8 +9,9 @@
 - 태블릿·폰이 무손실로 재생 중인 PC를 조작하는 길은 **Siren 링크가 아니라 Spotify의 Web API 하나뿐**입니다. PC 창의 단추는 Soloist의 소켓으로 바로 가므로 길이 다릅니다.
 - 그 Web API 길에서 **Siren의 화면 규칙이 약합니다**(시험으로 확인, §3.2). 일시정지는 1.2초 뒤 한 번만 다시 묻고, 그 답이 아직 옛 상태면 화면이 "재생 중"으로 돌아가 최대 90초 그대로입니다. 탐색(가사 줄 누르기 포함)은 아예 다시 묻지 않습니다.
 - PC는 **Soloist가 거절한 명령을 듣지 않습니다**(§3.3). 웹 플레이어에는 있는 "거절된 탐색을 한 번 다시"가 Soloist에는 없고, 화면에도 상태 복사에도 남지 않습니다.
-- **모르는 것**: 사용자의 기기에서 실제로 어느 고리가 끊겼는지입니다(§4). Spotify의 문서는 Soloist를 "Spotify 앱에서" 조작할 수 있다고만 하고 Web API로 일시정지·탐색·다음이 되는지는 적지 않았습니다. 12-23의 확인(S0)과 그 뒤 사용에서 본 것은 Web API의 **재생 요청**이 닿는다는 것뿐입니다.
-- 고침은 어느 쪽이 원인이든 맞도록 세 단계입니다(§5). LC1 PC가 Soloist의 거절을 듣고 남김, LC2 다른 기기에 보낸 단추 뒤의 늦은 답을 버리고 다시 물음, LC3 내 Siren의 플레이어에는 단추를 Siren 링크로 보냄(그 PC가 자기 Soloist에 직접 누름).
+- **사용자의 답(12-26 23:59 KST "ㅇㅇpc에선 됨")**: PC 창에서 직접 누르면 됩니다. 그러니 Soloist는 소켓의 명령을 받고, 끊긴 곳은 태블릿·폰이 Spotify를 거쳐 가는 길입니다(§4).
+- **아직 모르는 것**: Spotify가 그 명령을 Soloist에 전하지 않는지, 전하는데 폰 화면만 되돌아가는지입니다. Spotify의 문서는 Soloist를 "Spotify 앱에서" 조작할 수 있다고만 하고 Web API로 일시정지·탐색·다음이 되는지는 적지 않았습니다. 12-23의 확인(S0)과 그 뒤 사용에서 본 것은 Web API의 **재생 요청**이 닿는다는 것뿐입니다.
+- 고침의 중심은 **LC3**입니다(§5): 내 Siren의 플레이어에는 단추를 Siren 링크로 보내, 그 PC가 자기 Soloist에 직접 누릅니다. 사용자의 기기에서 되는 것이 확인된 바로 그 길입니다. LC2는 링크가 닿지 않아 Spotify로 보낼 때의 화면을 고치고(늦은 답을 버리고 다시 물음), LC1은 PC가 Soloist의 거절을 듣고 남기게 합니다(이번 신고의 원인은 아니고 곁의 빈 곳).
 
 ## 2. 조작이 가는 길 (코드로 확인)
 
@@ -57,21 +58,27 @@ Spotify의 문서: "For most commands, command_result confirms that Soloist disp
 3. **링크의 자리**: 링크가 리모컨에 새 상태를 보내는 조건(`link.rs` `Sent`)에 자리는 `seek_mark`(이 기기에서 누른 탐색)뿐입니다. 다른 기기가 Spotify로 자리를 옮기면 링크 리모컨에는 새 자리가 가지 않습니다. LC3 뒤에는 드문 경우라 적어만 둡니다.
 4. **반복**: 폰과 PC가 같은 재생을 볼 때 각자 자기 설정의 반복을 Spotify에 맞추려 합니다(`fix_repeat`, 곡마다 두 번까지). 웹 플레이어에서도 같고 이번 신고와 무관합니다.
 
-## 4. 모르는 것과 사용자에게 물은 것
+## 4. 사용자의 답과 아직 모르는 것
 
-실제 원인은 아래 셋 중 하나이거나 겹친 것입니다.
+원인의 후보는 셋이었습니다.
 
 - (가) Spotify가 Web API의 일시정지·탐색·다음을 Soloist 기기에 전하지 않거나 거절한다.
 - (나) 전하지만 Soloist의 새 상태가 Spotify에 늦게 올라가, 폰 화면이 §3.2처럼 되돌아간다.
 - (다) PC 창에서 직접 눌러도 안 된다(Soloist가 소켓 명령을 거절하거나 답하지 않음).
 
-사용자에게 한 가지를 물었습니다(12-26): **PC 창에서 직접 누르면 되는지.** 된다면 (가)나 (나)이고 LC2와 LC3가 고침입니다. PC 창에서도 안 되면 (다)이고, LC1이 넣는 상태 복사의 줄이 다음 증거입니다. 답이 오기 전에도 LC1은 시작할 수 있습니다.
+사용자에게 한 가지를 물었고(12-26 밤: PC 창에서 직접 누르면 되는지), 답은 **"ㅇㅇpc에선 됨"**(23:59 KST)입니다.
+
+- **(다)는 아닙니다.** PC 창의 단추와 가사 줄은 Soloist의 소켓으로 가서 됩니다. §3.3(거절을 듣지 않음)은 이번 신고의 원인이 아니고, 그대로 남은 빈 곳입니다.
+- 남은 것은 (가)나 (나)이고, 둘 다 태블릿·폰이 Spotify의 Web API로 보내는 길의 일입니다. 어느 쪽인지는 아직 모릅니다.
+- **LC3는 둘 다 고칩니다.** 단추가 Spotify를 거치지 않고 Siren 링크로 PC에 가서, 사용자의 기기에서 되는 바로 그 길(PC가 자기 Soloist에 누름)로 들어갑니다.
+- 링크가 닿지 않을 때(다른 네트워크, 짝짓지 않은 기기)는 Web API 길이 남습니다. (나)라면 LC2로 화면이 맞게 되고, (가)라면 Siren이 고칠 수 없는 Spotify 쪽의 한계라 LC2가 화면을 약 3.6초 뒤 사실로 돌려놓는 데까지입니다.
+- (가)와 (나)는 LC1의 6번으로 가릴 수 있습니다: Spotify로 보낸 ⏯ 뒤 PC의 상태 복사에 "시키지 않은 변화"가 찍히면 (나), 없으면 (가)입니다. 사용자에게 따로 더 묻지는 않았습니다.
 
 ## 5. 지시서
 
 공통: 테스트를 지우거나 약하게 하지 않습니다. 새 라이브러리 없음. 새 글자는 영어·한국어·일본어 세 파일에. `CLAUDE.md`의 Soloist 규칙 그대로: 문서에 있는 소켓 명령만, 소켓은 `127.0.0.1`만, Soloist가 쓰는 글은 읽고 버림(보관·표시·리포트 금지: 리포트에는 Siren 자신의 낱말만), 키·계정·기기 id·곡 이름은 리포트에 넣지 않음. `found`·`isThis`·`meets`와 기기 고르는 규칙(`PcSpotifyDevice.settle/change`)은 건드리지 않습니다.
 
-### LC1. PC가 Soloist의 거절을 듣는다 (PC만, 먼저)
+### LC1. PC가 Soloist의 거절을 듣는다 (PC만)
 
 바꾸는 곳: `desktop/…/SpotifySoloist.kt`, `SoloistNow.kt`, `PcSpotifyDevice.kt`(듣는 쪽으로 넘기기만), `app/Playing.kt`, `app/Report.kt`, 테스트와 `FakeSoloist`. 이 파일들은 스레드 "Share PC lossless rules with phone"(`claude/project-thread-byppya`)가 `next/…/spotify/soloist/`로 옮기는 중이므로 **있는 함수 안에서만 고치고 이름과 순서를 바꾸지 않습니다.** 커밋을 그 스레드에 알립니다.
 
@@ -80,6 +87,7 @@ Spotify의 문서: "For most commands, command_result confirms that Soloist disp
 3. 거절되거나 답이 없는 `pause`·`play`·`skip_*`: `get_state`를 물어 화면이 Soloist의 실제 상태를 따르게 합니다. 화면의 말은 웹 플레이어가 같은 일을 당했을 때와 같게 합니다.
 4. `playback_state`의 `available_actions`(이름만)와 `volume`, `volume_changed`를 기억합니다(동작은 바꾸지 않음, 상태 복사용).
 5. 상태 복사에 한 줄: `soloist controls:` 뒤에 마지막 10개 명령의 이름과 결과(`ok` / `refused` / `no answer` / `not sent`)와 걸린 시간, 지금의 `actions`, Soloist의 음량. 그리고 PC의 단추가 지금 어디로 가는지(`소켓` / `Spotify`, 곧 `connect.inAppActive`).
+6. (12-26 사용자의 답 뒤에 더함) **시키지 않은 변화**도 같은 줄에 남깁니다: 이 PC가 맞는 종류의 명령을 보낸 지 3초가 지났는데 Soloist가 말한 멈춤, 다시 재생, 자리 옮김(바가 있을 곳과 2.5초 넘게 다름), 곡이 끝나기 전의 곡 바뀜. 마지막 5개의 종류와 시각만(`others: pause 23:41:07, seek 23:41:15`), 곡 이름과 자리는 넣지 않습니다. 태블릿·폰이 Spotify로 보낸 단추가 Soloist에 닿았는지를 이 줄로 가립니다(§4의 (가)와 (나)). LC3 뒤에는 링크로 온 단추가 PC 자신의 명령으로 찍히므로, 단추가 어느 길로 왔는지도 여기서 보입니다.
 
 테스트(가짜 Soloist, `SoloistAppTest`·`SpotifySoloistTest`의 틀):
 
@@ -88,6 +96,7 @@ Spotify의 문서: "For most commands, command_result confirms that Soloist disp
 - 탐색 거절 한 번: 한 번 다시 보내고 아무 말 없음. 두 번: 말 한 번, 바는 Soloist의 자리로.
 - 다른 기기가 멈춤·자리 옮김·다음 곡(시키지 않은 `playback_changed`·`position_sync`·`track_changed`): PC가 그대로 보이고 아무 명령도 보내지 않음. 앱의 대기열이 켜진 때의 다음 곡도.
 - 상태 복사: 거절 뒤 `seek refused`가 있고, Soloist의 글·곡 이름·기기 id·키가 없음.
+- 시키지 않은 변화: 가짜 Soloist가 스스로 말한 멈춤과 자리 옮김은 `others:`에 찍히고, PC가 누른 ⏯와 탐색의 결과는 찍히지 않음.
 
 ### LC2. 다른 기기에 보낸 단추 뒤의 늦은 답 (코어, 폰과 PC 공통)
 
@@ -109,6 +118,7 @@ Spotify의 문서: "For most commands, command_result confirms that Soloist disp
 3. `toggle`은 바라는 상태를 실어 보냅니다(`arg` 1 재생, 2 멈춤, 0은 지금처럼 뒤집기). 받는 쪽이 이미 그 상태면 아무것도 하지 않습니다. 옛 빌드는 0으로 읽어 뒤집습니다.
 4. 링크에 새 입구가 필요합니다: 리모컨이 아닌 때에도 한 기기에 `cmd`를 보내기(지금 `press()`는 `self.remote`에만). 받는 쪽의 규칙(짝지은 기기의 `cmd`를 받음)은 그대로입니다.
 5. 기기 목록의 줄과 고르기(`Outputs.rows/pick`), `PcLink`는 8k2tqs의 것이고 여기서 바꾸지 않습니다. 재생은 옮기지 않습니다(누른 것만 링크로 감).
+6. (12-26 사용자의 답 뒤에 더함) 단추가 어느 길로 갔는지를 보내는 쪽의 Connect 기록(`SpotifyPlayback.log`, 폰의 자가 진단 리포트 "Connect (last 10)"에 나옴)에 남깁니다: `toggle via link`, 링크로 못 보내 Web API로 갔으면 그 까닭 한 낱말(`no owner` / `unreachable`). 기기 이름과 id는 넣지 않습니다. 실기기에서 안 될 때 누른 기기의 이 기록과 PC의 `soloist controls:` 줄(LC1)로 끊긴 곳을 찾습니다. PC의 상태 복사에는 Connect 기록이 없으므로 더하지 않습니다(PC가 보내는 쪽일 때는 테스트로만 봄).
 
 테스트: 코어(주인이 받으면 Web API 명령이 없고 화면은 LC2대로, 안 받으면 지금대로) / 링크(닿는 주인에게만 감, `toggle`의 `arg`, 이미 그 상태면 무시, 골든 `golden/link/`) / 앱(PC 테스트의 `phone()`: 폰 쪽 앱이 PC의 Soloist를 Connect 출력으로 볼 때 ⏯ ⏭ 탐색이 PC의 가짜 Soloist에 `pause`·`skip_next`·`seek`로 닿고 폰은 `/me/player/pause` 등을 보내지 않음. 링크가 끊기면 Web API로).
 
@@ -120,7 +130,9 @@ Spotify의 문서: "For most commands, command_result confirms that Soloist disp
 
 ### 순서와 빌드
 
-- LC1 → LC2 → LC3 → LC4. LC1은 PC만이라 다음 PC 빌드에 먼저 넣을 수 있습니다. LC2~LC4는 코어와 `next/`를 바꾸므로 PC 줄과 함께 폰 줄로 갑니다.
+- 처음 적은 순서는 LC1 → LC2 → LC3 → LC4였습니다. 사용자의 답(§4) 뒤에는 **신고를 고치는 것이 LC3**이고, LC2가 그 받침, LC1은 곁의 고침입니다. LC1과 LC2는 이미 쓰는 중이므로 그대로 끝내고, 8k2tqs가 h2ucww에 들어오는 대로 LC3를 가장 먼저 합니다. LC4는 맨 뒤이고, 늦으면 다음 빌드로 넘겨도 됩니다.
+- 신고가 고쳐지려면 **태블릿·폰과 PC 모두** LC3가 든 빌드가 있어야 합니다. LC2만 든 폰 빌드는 화면이 틀린 채로 남는 것만 고칩니다.
+- LC1은 PC만이라 PC 빌드에 따로 먼저 들어가도 됩니다. LC2~LC4는 코어와 `next/`를 바꾸므로 PC 줄과 함께 폰 줄로 갑니다.
 - 한 Opus 스레드(xhigh: 코어의 시간 규칙과 링크)로 충분합니다.
 - 커밋 전에 `core/`에서 `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`. PC 테스트는 `LC_ALL=C.UTF-8`로.
 
@@ -128,13 +140,14 @@ Spotify의 문서: "For most commands, command_result confirms that Soloist disp
 
 1. PC에서 무손실로 재생 중, 태블릿이나 폰에서 ⏯: PC 소리가 곧 멈추고 화면도 멈춘 채로 있는지.
 2. 같은 상태에서 가사 줄을 누르면 PC 소리가 그 줄로 가는지. ⏭ ⏮도.
-3. PC 창에서 같은 것.
-4. 안 되는 것이 있으면 그 직후 PC의 설정 > 정보 > 상태 복사(`soloist controls:` 줄).
+3. PC 창에서 같은 것(12-26에 된다고 답함. 그대로인지만 봄).
+4. 안 되는 것이 있으면 그 직후 PC의 설정 > 정보 > 상태 복사(`soloist controls:` 줄)와, 누른 기기의 자가 진단 리포트(Connect 기록).
 
 ## 6. 다른 스레드와 나눈 것
 
 - "Merge duplicate rows in device list"(`8k2tqs`): `PcLink`(쓰는 플레이어의 id와 `spotifyName`), `Outputs.rows/pick/label/ownerOf`, 기기 메뉴. 이 지시서는 그 파일들을 바꾸지 않고 LC3가 `ownerOf`를 씁니다.
 - "Share PC lossless rules with phone"(`byppya`): `SoloistNow`, `SpotifySoloist`, `PcSpotifyDevice` 등을 `next/…/spotify/soloist/`로 옮김(동작 그대로). LC1은 옛 자리에서 함수 안만 고치고 커밋을 알립니다. 옮긴 뒤에 시작하면 새 자리에서 합니다.
+- 코드는 스레드 "Make remote control work with lossless"가 씁니다(12-26 23:47 KST부터).
 - PC 빌드는 "Try the first PC test app"만 만듭니다.
 
 ## 7. 제안만 (정해지면 따로)
