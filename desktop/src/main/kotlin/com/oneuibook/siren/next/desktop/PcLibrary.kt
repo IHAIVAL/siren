@@ -43,7 +43,7 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
 
     /** The file of a song in the folders; null for a music server's. */
     fun file(id: String): MusicSong? = files[id] ?: opened[id]?.first
-    fun song(id: String): LocalSong? = byIds[id] ?: opened[id]?.second
+    override fun song(id: String): LocalSong? = byIds[id] ?: opened[id]?.second
 
     /** Songs that were opened by themselves ([open]): in no list, and known while the app runs. */
     private val opened = ConcurrentHashMap<String, Pair<MusicSong, LocalSong>>()

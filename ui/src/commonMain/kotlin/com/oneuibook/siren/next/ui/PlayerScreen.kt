@@ -2061,7 +2061,7 @@ internal fun shareLine(app: SirenApp, t: com.oneuibook.siren.next.state.Track?, 
 
 /** [t]'s lyrics to share, at the times the song has them (the user's shift, [com.oneuibook.siren.next.lyrics.LyricOffsets]), and the file it is if it is the user's own. */
 private fun lyricsJob(app: SirenApp, t: com.oneuibook.siren.next.state.Track, words: com.oneuibook.siren.next.lyrics.Lyrics, at: Int) =
-    com.oneuibook.siren.next.browse.ShareJob.lyrics(t, words, at, late = app.lyricOffsets.shiftOf(t.id), file = app.library.byId()[t.id.value])
+    com.oneuibook.siren.next.browse.ShareJob.lyrics(t, words, at, late = app.lyricOffsets.shiftOf(t.id), file = app.library.song(t.id.value))
 
 /**
  * Aa (old lyricsQuickMenu): the lyrics' size −/+ and the sync ±0.25 s (both stay open, their value in the title), the

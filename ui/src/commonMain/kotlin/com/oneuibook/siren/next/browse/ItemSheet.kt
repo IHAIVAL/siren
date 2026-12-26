@@ -328,7 +328,7 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
         fun sharing(c: Context, there: Elsewhere?, it: BrowseItem): (() -> Boolean)? {
             val pair = shareable(there, it)
             val app = c.applicationContext as? com.oneuibook.siren.next.SirenApp
-            val file = if (SHARE_PICTURES && it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) app?.library?.byId()?.get(it.id) else null
+            val file = if (SHARE_PICTURES && it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) app?.library?.song(it.id) else null
             if (app == null || file == null) return pair?.let { p -> { share(c, p) } }
             return {
                 val t = app.store.value.track?.takeIf { t -> t.id == file.trackId } ?: file.track()
