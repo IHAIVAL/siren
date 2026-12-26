@@ -74,7 +74,7 @@ __attribute__((noreturn)) static void jump(ul sp, ul entry) {
     __builtin_unreachable();
 }
 #define REG_RESULT(uc) (uc)->uc_mcontext.gregs[REG_RAX]
-static const int arg_reg[3] = {REG_RDI, REG_RSI, REG_RDX};
+static const int arg_reg[4] = {REG_RDI, REG_RSI, REG_RDX, REG_R10};
 #define REG_ARG(uc, i) (uc)->uc_mcontext.gregs[arg_reg[i]]
 #define RESTORER 0x04000000UL
 #else
@@ -134,6 +134,29 @@ __attribute__((noreturn)) static void quit(int code) {
 
 static unsigned char seen[1024];
 
+#if defined(__x86_64__)
+// x86 has two calls for some things, and glibc there uses the old one, which ARM never had and Android's apps may not
+// make: the new one in its place
+static long newer(int nr, long a, long b, long c, long d) {
+    switch (nr) {
+        case __NR_access: return sc(__NR_faccessat, AT_FDCWD, a, b, 0, 0, 0);
+        case __NR_mkdir: return sc(__NR_mkdirat, AT_FDCWD, a, b, 0, 0, 0);
+        case __NR_rmdir: return sc(__NR_unlinkat, AT_FDCWD, a, AT_REMOVEDIR, 0, 0, 0);
+        case __NR_unlink: return sc(__NR_unlinkat, AT_FDCWD, a, 0, 0, 0, 0);
+        case __NR_rename: return sc(__NR_renameat, AT_FDCWD, a, AT_FDCWD, b, 0, 0);
+        case __NR_readlink: return sc(__NR_readlinkat, AT_FDCWD, a, b, c, 0, 0);
+        case __NR_chmod: return sc(__NR_fchmodat, AT_FDCWD, a, b, 0, 0, 0);
+        case __NR_dup2: return a == b ? a : sc(__NR_dup3, a, b, 0, 0, 0, 0);
+        case __NR_epoll_wait: return sc(__NR_epoll_pwait, a, b, c, d, 0, 8);
+        case __NR_poll: {
+            long t[2] = {(int)c / 1000, (int)c % 1000 * 1000000L};
+            return sc(__NR_ppoll, a, b, (int)c < 0 ? 0 : (long)t, 0, 8, 0);
+        }
+    }
+    return -E_NOSYS;
+}
+#endif
+
 static void on_sys(int sig, siginfo_t *si, void *ctx) {
     (void)sig;
     if (si->si_code != SYS_SECCOMP_CODE) return;
@@ -142,7 +165,11 @@ static void on_sys(int sig, siginfo_t *si, void *ctx) {
     if (nr == __NR_accept) // the sandbox has accept4 only, which does the same with one more argument
         REG_RESULT(uc) = (ul)sc(__NR_accept4, (long)REG_ARG(uc, 0), (long)REG_ARG(uc, 1), (long)REG_ARG(uc, 2), 0, 0, 0);
     else
+#if defined(__x86_64__)
+        REG_RESULT(uc) = newer(nr, REG_ARG(uc, 0), REG_ARG(uc, 1), REG_ARG(uc, 2), REG_ARG(uc, 3));
+#else
         REG_RESULT(uc) = (ul)-E_NOSYS;
+#endif
     if (nr >= 0 && nr < (int)sizeof seen && !__atomic_exchange_n(&seen[nr], 1, __ATOMIC_RELAXED)) {
         struct line l = {.n = 0};
         put(&l, "slr: blocked ");

@@ -44,6 +44,12 @@ class Walk : Instrumentation() {
         finish(if (bad == 0) Activity.RESULT_OK else 1, Bundle())
     }
 
+    /** The one on the screen, also after Android has made it anew. */
+    override fun callActivityOnResume(a: Activity) {
+        super.callActivityOnResume(a)
+        screen = a
+    }
+
     private fun say(s: String) = sendStatus(0, Bundle().apply { putString(REPORT_KEY_STREAMRESULT, s + "\n") })
     private fun check(name: String, ok: Boolean, more: String = "") {
         if (!ok) bad++

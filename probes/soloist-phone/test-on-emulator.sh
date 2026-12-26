@@ -17,7 +17,8 @@ kill -0 $emulator || { cat "$out/emulator.log"; exit 1; }
 adb="$sdk/platform-tools/adb"
 timeout 400 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' || { tail -30 "$out/emulator.log"; exit 1; }
 "$adb" shell 'getprop ro.build.version.release; getprop ro.build.version.sdk; getenforce; getprop ro.build.type'
-"$adb" shell 'svc power stayon false; settings put global window_animation_scale 0; settings put global transition_animation_scale 0'
+# (its screen would go off by itself after a minute; the walk turns it off when it wants to)
+"$adb" shell 'svc power stayon false; settings put system screen_off_timeout 1800000; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; settings put global window_animation_scale 0; settings put global transition_animation_scale 0'
 "$adb" install "$apk" || exit 1
 # what glibc sees of the processor
 "$adb" shell 'grep -m3 -E "vendor_id|model name|flags" /proc/cpuinfo; d=$(dirname $(pm path '$p' | cut -d: -f2)); '\

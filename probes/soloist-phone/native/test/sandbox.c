@@ -30,7 +30,10 @@ static const int calls[][2] = {
 #define LISTED SECCOMP_RET_TRAP
 #define OTHERS SECCOMP_RET_ALLOW
 static const int calls[][2] = {{SYS_shmget, SYS_shmctl}, {SYS_accept, SYS_accept}, {SYS_semget, SYS_semctl}, {SYS_shmdt, SYS_msgctl},
-    {SYS_mbind, SYS_get_mempolicy}, {SYS_set_robust_list, SYS_get_robust_list}, {SYS_rseq, SYS_rseq}, {425, 427}, {449, 449}};
+    {SYS_mbind, SYS_get_mempolicy}, {SYS_set_robust_list, SYS_get_robust_list}, {SYS_rseq, SYS_rseq}, {425, 427}, {449, 449},
+    // (old calls that ARM never had, seen refused in the emulator)
+    {SYS_poll, SYS_poll}, {SYS_access, SYS_access}, {SYS_dup2, SYS_dup2}, {SYS_rename, SYS_rmdir}, {SYS_unlink, SYS_unlink},
+    {SYS_readlink, SYS_chmod}, {SYS_epoll_wait, SYS_epoll_wait}};
 #endif
 
 int main(int argc, char **argv) {
