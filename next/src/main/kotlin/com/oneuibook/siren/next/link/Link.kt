@@ -28,7 +28,6 @@ import com.oneuibook.siren.next.output.DeviceForm
 import com.oneuibook.siren.next.playback.PlayRouter
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.spotify.DeviceNames
-import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 import com.oneuibook.siren.next.spotify.localDeviceName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -206,7 +205,7 @@ class Link(private val app: SirenApp) {
 
         override fun allowed() = app.dormant.awake && on && paired() && permitted()
         override fun onScreen() = app.onScreen
-        override fun about() = About(name().wire(), DeviceForm.of(app).name, BuildConfig.VERSION_NAME, SpotifyWebDevice.deviceId.orEmpty().wire())
+        override fun about() = About(name().wire(), DeviceForm.of(app).name, BuildConfig.VERSION_NAME, app.spotify.ownId.orEmpty().wire())
         override fun secret() = this@Link.secret()
         override fun keepSecret(secret: ByteArray) {
             SecureVault.put(prefs, PREF_SECRET, Base64.encodeToString(secret, Base64.NO_WRAP))

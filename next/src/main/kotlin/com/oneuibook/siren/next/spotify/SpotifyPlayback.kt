@@ -32,6 +32,8 @@ interface InAppDevice {
     val failed: Boolean
     /** This app's own name on Spotify Connect, whichever of its players this is; "" before it has one. */
     val connectName: String get() = ""
+    /** [id] is this device: one of this app's own players, whichever of them it is now. */
+    fun owns(id: String): Boolean = id == deviceId
     /** Pause when [wasPlaying], else play (never a toggle: 2.0.1 b69 P1-3), with a fade of [fadeMs] (0: at once). */
     fun togglePlay(wasPlaying: Boolean, fadeMs: Int)
     fun next()
@@ -158,6 +160,11 @@ class SpotifyPlayback(
 
     /** 2.11.0: just after [pauseOwn] the player may refuse that pause (the playback is already elsewhere): its error is not said. */
     fun quietErrors(): Boolean = player.quietErrors()
+
+    /** This phone on Spotify Connect: its id there, whether it can be played on, and whether [id] is it too. */
+    val ownId: String? get() = device.deviceId
+    val ownReady: Boolean get() = device.ready
+    fun owns(id: String): Boolean = device.owns(id)
 
     /** The in-app device is the one playing. */
     val inAppActive: Boolean get() = player.inAppActive()

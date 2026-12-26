@@ -130,7 +130,7 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
     private fun forget() { known = null; anew = false; rested = false; going = false; sounds = false; leaving = null }
 
     /** One of this app's own devices, whichever is in use. */
-    fun owns(id: String) = id == web.deviceId || id == soloist.deviceId || id == known
+    override fun owns(id: String) = id == web.deviceId || id == soloist.deviceId || id == known
 
     // ---- which one
 

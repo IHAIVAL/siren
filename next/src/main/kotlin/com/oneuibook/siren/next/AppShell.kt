@@ -449,7 +449,7 @@ private class ShellActions(app: SirenApp, private val activity: Activity, privat
     }
     override fun checkUpdate() = Updater.check { r, _ -> Updater.known = r; r?.let { activity.runOnUiThread { com.oneuibook.siren.next.settings.offer(activity, it) } } }
     override fun updateKnown(): Boolean = Updater.known != null
-    override fun loggedOut() { app.store.update { PlayerState() } }
+    override fun loggedOut() { app.store.update { PlayerState() }; app.soloist?.one?.signOut() }
     override fun lyricsChanged(clearCache: Boolean) = app.lyrics.reset(app.store.value, clearCache)
 }
 
