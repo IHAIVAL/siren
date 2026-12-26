@@ -78,9 +78,11 @@ internal val LocalPageLife = staticCompositionLocalOf<PageLife?> { null }
  * ([PageFlow.kept]) does none of it, and does it all once more when it stands on top again: just as when the page was
  * thrown away and made anew on the way back, so nothing more is asked of Spotify and what had to be brought up to date is.
  * When: [PageStarts]. [under]: done instead while the page is under another one. Neither composes anything as it goes.
+ * A picture of a page ([LocalPicture]) does only what [asks] nothing of a service, and [under] in place of the rest.
  */
 @Composable
-internal fun PageEffect(vararg keys: Any?, under: (suspend () -> Unit)? = null, block: suspend CoroutineScope.() -> Unit) {
+internal fun PageEffect(vararg keys: Any?, under: (suspend () -> Unit)? = null, asks: Boolean = true, block: suspend CoroutineScope.() -> Unit) {
+    if (asks && LocalPicture.current) { if (under != null) LaunchedEffect(*keys) { under() }; return }
     val life = LocalPageLife.current
     val now by rememberUpdatedState(block)
     val nowUnder by rememberUpdatedState(under)

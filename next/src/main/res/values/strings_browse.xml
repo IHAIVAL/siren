@@ -214,6 +214,11 @@
     <string name="set_home_sections">Home sections</string>
     <string name="home_order">Home order</string>
     <string name="home_order_reset">Reset to default order</string>
+    <string name="home_edit_hint">Drag to reorder, tap the eye to hide</string>
+    <string name="home_row_hide">Hide %1$s</string>
+    <string name="home_row_show">Show %1$s</string>
+    <string name="home_fixed_ytm">This home is as YouTube Music sends it, so its rows can’t be changed</string>
+    <string name="home_fixed_local">The rows of the on-device home can’t be changed</string>
     <string name="home_recap">Show Recap on Home</string>
     <string name="home_artist_records_rows">Records by your top artists</string>
     <string name="eq_title">Equalizer</string>

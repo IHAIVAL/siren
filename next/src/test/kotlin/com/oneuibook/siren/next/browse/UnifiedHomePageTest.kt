@@ -610,14 +610,15 @@ class UnifiedHomePageTest {
         m.select(Tab.SETTINGS)
         m.open(Route.Settings("look_home"))
         show(m)
-        until("the rows") { "홈의 나머지 줄" in texts() }
+        // (one card a row; its eye says which)
+        fun eyes() = nodes().flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+        until("the rows") { "홈의 나머지 줄 보이기" in eyes() }
         shot("settings")
-        // (the order holds the twelve that show)
-        assertEquals("on and in the order", 2, texts().count { it == "빠른 선곡" })
-        assertEquals("off: only its switch", 1, texts().count { it == "내 기기 앨범" })
+        assertEquals("on: its eye hides it", 1, eyes().count { it == "빠른 선곡 숨기기" })
+        assertEquals("off: its eye shows it", 1, eyes().count { it == "내 기기 앨범 보이기" })
         m.pickSource(Source.SPOTIFY)
         show(m)
-        until("Spotify's rows") { "홈의 나머지 줄" !in texts() && "오늘의 추천" in texts() }
+        until("Spotify's rows") { "홈의 나머지 줄 보이기" !in eyes() && "오늘의 추천 숨기기" in eyes() }
     }
 
     /** A phone's half page beside the player: the chips and the picture-only button fit. */

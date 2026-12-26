@@ -44,7 +44,7 @@ class UnifiedHomeTest {
         h.set(UnifiedRow.RECENT, false)
         h.setOrder(listOf(UnifiedRow.CHARTS) + (UnifiedRow.entries - UnifiedRow.CHARTS))
         assertEquals("the kept order", listOf(UnifiedRow.CHARTS) + (thirteen - UnifiedRow.RECENT), h.rows { true })
-        assertTrue("Spotify's own home is as it was", HomePrefs.ROWS.all(r.m.homePrefs::on) && r.m.homePrefs.order() == HomePrefs.USER_ROWS)
+        assertTrue("Spotify's own home is as it was", HomePrefs.ROWS.all(r.m.homePrefs::on) && r.m.homePrefs.order() == HomePrefs.FIRST)
         h.resetOrder()
         assertEquals(UnifiedRow.entries.toList(), h.order())
     }

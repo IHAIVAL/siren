@@ -5,8 +5,18 @@ import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown
 import com.oneuibook.siren.next.state.Track
 
-/** A lyric line as a picture to share has it: what is sung, its translation, and when it is sung (null: lyrics without times). */
-data class ShareLine(val text: String, val trans: String? = null, val sung: ShareSung? = null)
+/**
+ * A lyric line as a picture to share has it: what is sung, its translation, and when it is sung (null: lyrics without times).
+ * [right]: the other singer's side, as on the lyrics page ([LyricsTimeline.Shown.right]); [behind]: the background vocals under it.
+ */
+data class ShareLine(val text: String, val trans: String? = null, val sung: ShareSung? = null, val right: Boolean = false, val behind: String? = null) {
+    companion object {
+        /** Some of [lines] on each side. */
+        fun duet(lines: List<ShareLine>) = lines.any { it.right } && lines.any { !it.right }
+        /** [lines] as they stand together: a duet as on the page; all on one side: as any song's, on the left and without background vocals. */
+        fun together(lines: List<ShareLine>) = if (duet(lines)) lines else lines.map { it.copy(right = false, behind = null) }
+    }
+}
 
 /** A line's own time in the song: its letters are sung from [startMs] on, piece by piece ([LyricsTimeline.Shown.spans]). */
 data class ShareSung(val startMs: Long, val spans: List<LyricsTimeline.Span>)
@@ -25,12 +35,12 @@ class ShareJob(
         /** The most lines on a picture (5 until the user's "좀 늘려줘", 12-25): as many as a story holds in every look, translations too, at letters still read. */
         const val MOST = 8
 
-        /** [words]' lines that can go on a picture: no credits, notes or blanks. */
-        fun rows(words: Lyrics): List<Shown> = LyricsTimeline.shown(words, sing = false, preview = true)
+        /** [words]' lines that can go on a picture: the lyrics page's, no credits, notes or blanks. (Not the preview's: it knows no sides, user 12-26 "공유할때 좌우로 안떠".) */
+        fun rows(words: Lyrics): List<Shown> = LyricsTimeline.shown(words, sing = false, preview = false).filter { !it.credit }
 
         /** [t]'s lyrics [words], the line [at] of their [rows] chosen. */
         fun lyrics(t: Track, words: Lyrics, at: Int) =
-            ShareJob(t.title, t.artist, t.artUrl, t, rows(words).map { ShareLine(it.text, it.caption, sung(it)) }, at)
+            ShareJob(t.title, t.artist, t.artUrl, t, rows(words).map { ShareLine(it.text, it.caption, sung(it), it.right, it.behind?.text) }, at)
 
         private fun sung(l: Shown): ShareSung? = if (l.startMs < 0 || l.spans.isEmpty()) null else ShareSung(l.startMs, l.spans)
 
