@@ -103,6 +103,33 @@ class ShareMotionTest {
         }
     }
 
+    /** (user 12-26, "공유할때 좌우로 안떠") a duet's film stands as its picture does: both ends the still one, its parts together the same, the other singer's letters filled where they are. */
+    @Test fun aDuetsFilmStandsAsItsPicture() {
+        val duet = listOf(line(0, 3_000), line(4_000, 3_000).copy(right = true, behind = "more of it"))
+        for (l in Look.entries) for (z in Size.entries) {
+            val m = motion(l, z, duet)
+            val still = px(ShareCard.draw(m.plan, art()))
+            assertTrue("$l $z", px(drawn(m, 0)).contentEquals(still) && px(drawn(m, m.frames - 1)).contentEquals(still))
+            val b = Bitmap.createBitmap(ShareCard.W, m.plan.h, Bitmap.Config.ARGB_8888)
+            m.Brush().draw(Canvas(b), ShareMotion.Frame(255, IntArray(2) { 255 }, IntArray(2), IntArray(2), 0.0001f))
+            // (where the lines stand: the glass card's lower edge has a grain of its own, whatever is written on it)
+            val spots = ShareCard.parts(m.plan, null).spots
+            val at = spots.first().y.toInt() * ShareCard.W until spots.last().let { it.behindY + it.behind!!.height }.toInt() * ShareCard.W
+            val d = apart(px(b).sliceArray(at), still.sliceArray(at))
+            assertTrue("$l $z: $d", d <= if (l == Look.GLASS) 12 else 4)
+        }
+        // while the second line is sung: its first letters lit before its last, on the right half
+        val m = motion(Look.PAGE, Size.CARD, duet, null)
+        val s = ShareCard.parts(m.plan, null).spots[1]
+        val from = s.x + s.main.getLineLeft(0); val to = s.x + s.main.getLineRight(0)
+        val times = ShareTimes(duet)
+        val p = px(drawn(m, ((times.from[1] + times.secs[1] * 0.45f) * ShareMotion.FPS).toInt()))
+        fun light(x0: Float, x1: Float) = (s.y.toInt() until (s.y + s.main.height).toInt()).maxOf { y -> (x0.toInt() until x1.toInt()).maxOf { x -> Color.red(p[y * ShareCard.W + x]) } }
+        assertTrue("$from", from > ShareCard.W * 0.25f)
+        val a = light(from, from + 60); val z = light(to - 60, to)
+        assertTrue("$a, $z", a > z + 40)
+    }
+
     /** Frame by frame: a line's letters light up from left to right, with no flash and no step back. */
     @Test fun aLineLightsUpFromLeftToRight() {
         val m = motion(Look.PAGE, Size.CARD, listOf(line(0, 3_000)), null)

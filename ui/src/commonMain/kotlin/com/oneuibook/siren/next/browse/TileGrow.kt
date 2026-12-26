@@ -276,7 +276,7 @@ internal class TileGrow {
         private set
 
     /** The user has just asked for another page. */
-    fun asks() { asked = clock(); had = Composed.pages; hadMade = Composed.made }
+    fun asks() { FrameStats.moveAsked(); asked = clock(); had = Composed.pages; hadMade = Composed.made }
 
     /** When the page now asked for was: now, if [asks] was not told of it. */
     fun askedAt(): Long { if (clock() - asked !in 0L..ASKED_NS) asks(); return asked }

@@ -122,6 +122,16 @@ fun PlayerScreen(
     /** The browse pages in their box; the second value: how wide they are beside the open player, dp (0: no split here). */
     pages: @Composable (Modifier, Float) -> Unit,
 ) {
+    val lives = rememberLives()
+    androidx.compose.runtime.CompositionLocalProvider(LocalLives provides lives) {
+        PlayerScreen(lives, app, win, motion, actions, barFolded, row, keepPages, pagesStart, pages)
+    }
+}
+
+/** The player itself; what it works out from its movements is [lives]'. */
+@Composable
+private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions,
+    barFolded: () -> Boolean, row: BarSpot?, keepPages: Boolean, pagesStart: Float, pages: @Composable (Modifier, Float) -> Unit) {
     val s by app.store.state.collectAsState()
     // (read where the player is composed of the playing song alone: the next songs' covers and lyrics come in one by one, at
     // any moment, a movement's among them, and each made the whole player anew)
@@ -269,17 +279,18 @@ fun PlayerScreen(
     val videoAt = video.at
     // (docs/CIDER_MOTION_PLAN.md 6, stage 1, 3: the screen is composed from the player standing open. How far it is out of the
     // music bar is read where that is placed and drawn, [way], so opening and closing compose nothing but at [steps])
-    val progress by remember(motion) { androidx.compose.runtime.derivedStateOf { motion.progress.copy(open = 1f) } }
+    val progress by live(remember(motion) { { motion.standing } })
     val spot = row ?: Dock.spot(win, barFolded(), pagesStart)
     fun layoutAt(p: com.oneuibook.siren.next.state.Progress, share: Float, wide: Float?, at: com.oneuibook.siren.next.layout.VideoPlace.At? = videoAt) = Layout.compute(win, p, share, spot = spot, wide = wide, stripShow = com.oneuibook.siren.next.settings.Looks.strip,
                 face = com.oneuibook.siren.next.settings.Looks.plateauFace, volume = com.oneuibook.siren.next.settings.Looks.volumeBar, alone = alone, video = at)
     // (docs/STUTTER_ROUND3_PLAN.md U1: how far the lyrics, the queue and the full window are is read in it, so where the screen
     // is composed nothing of [lay] may be read but through a [live] that turns once or twice on a way: a place or a strength
     // read there makes the whole player anew on every frame)
-    val layLive = remember(motion, win, spot, alone, videoAt) { androidx.compose.runtime.derivedStateOf { layoutAt(progress, shareNow(), wideHeld) } }
+    val layLive = live(remember(motion, win, spot, alone, videoAt) { { layoutAt(progress, shareNow(), wideHeld) } })
     val lay by layLive
-    val way = remember(motion, layLive, win, spot, alone) { androidx.compose.runtime.derivedStateOf { Layout.opening(layLive.value, win, motion.open.value.coerceIn(0f, 1f), spot, alone) } }
-    val steps = remember(way) { OpenSteps(way, { motion.open.value }, win) { motion.ahead } }
+    androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.player++ }
+    val way = live(remember(motion, layLive, win, spot, alone) { { Layout.opening(layLive.value, win, motion.open.value.coerceIn(0f, 1f), spot, alone) } })
+    val steps = remember(way) { OpenSteps(way, { motion.open.value }, win, lives) { motion.ahead } }
     val onWay = remember(steps, motion) { { steps.moves || motion.pictured } }
     // (자가 진단: the player as it is drawn now, read when a run asks)
     val wayNow by androidx.compose.runtime.rememberUpdatedState(way)
@@ -447,7 +458,7 @@ fun PlayerScreen(
         val themeDark = com.oneuibook.siren.next.browse.LocalLook.current.dark
         val drag = remember { VelocityTracker() }
         val layRef = androidx.compose.runtime.rememberUpdatedState(layLive)
-        val layNow by remember { androidx.compose.runtime.derivedStateOf { layRef.value.value } }
+        val layNow by remember { object : androidx.compose.runtime.State<PlayerLayout> { override val value get() = layRef.value.value } }
         // (the list on the queue / info sheet, pulled down at its top, takes the sheet down)
         val pull = remember(motion, d) { PanelPull(motion, { layNow.sheetTravel * d.density }, PanelPull.SLACK_DP * d.density) }
         androidx.compose.runtime.DisposableEffect(pull, kind) { onDispose { pull.settle() } }
@@ -459,13 +470,7 @@ fun PlayerScreen(
         // strip raises the queue and nothing else; one that began on the plateau or the cover, the song info. Where the
         // finger came down, in this box's own px: the drag itself is first told of the finger a touch slop further up.)
         val downAt = remember { floatArrayOf(0f, 0f) }
-        val downSeen = Modifier.pointerInput(Unit) {
-            awaitEachGesture {
-                val dn = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                downAt[0] = dn.position.x; downAt[1] = dn.position.y
-            }
-        }
-        val playerDrag = downSeen.pointerInput(kind) {
+        val playerDrag = Modifier.playerTouch(motion, downAt, beside = splits).pointerInput(kind) {
             var target: androidx.compose.animation.core.Animatable<Float, *>? = null
             var onStrip = false
             var onCard = false
@@ -770,13 +775,13 @@ fun PlayerScreen(
         // the next the background is those two's, look/Stage.rests; the one not stood in is made while nothing moves)
         // (without third lines the pane rests anywhere: between two such places it has a background for each shape, as before)
         val restShares by live { if (!splits || snapsNow.isEmpty() && shareMoves && motion.expand.value <= 0f) emptyList() else snapsNow.ifEmpty { listOf(shareNow()) } }
-        val rests = remember(motion, win, restShares, spot, alone, videoAt, looks.strip, looks.plateauFace, looks.volumeBar) {
-            // (as the panels are: the same all along the handle's way, so worked out once for it)
-            val panels = androidx.compose.runtime.derivedStateOf { progress.copy(expand = 0f) }
-            fun at(i: Int, p: com.oneuibook.siren.next.state.Progress) = layoutAt(p.copy(expand = if (i < restShares.size) 0f else 1f), restShares[minOf(i, restShares.size - 1)], null)
-            val places = if (restShares.isEmpty()) IntRange.EMPTY else 0..restShares.size
-            val beside = androidx.compose.runtime.derivedStateOf { places.map { i -> at(i, panels.value).let { l -> val c = if (l.shape != 1f) l.picture else l.cover; c.l - l.content.l to l.content.r - c.r } } }
-            PaneRests(places.map { at(it, com.oneuibook.siren.next.state.Progress(open = 1f)).content }) { beside.value[it] }
+        val places = if (restShares.isEmpty()) IntRange.EMPTY else 0..restShares.size
+        fun restAt(i: Int, p: com.oneuibook.siren.next.state.Progress) = layoutAt(p.copy(expand = if (i < restShares.size) 0f else 1f), restShares[minOf(i, restShares.size - 1)], null)
+        // (as the panels are: the same all along the handle's way, so worked out once for it)
+        val panels by live { progress.copy(expand = 0f) }
+        val restSides = live(remember(motion, win, restShares, spot, alone, videoAt) { { places.map { i -> restAt(i, panels).let { l -> val c = if (l.shape != 1f) l.picture else l.cover; c.l - l.content.l to l.content.r - c.r } } } })
+        val rests = remember(restSides, looks.strip, looks.plateauFace, looks.volumeBar) {
+            PaneRests(places.map { restAt(it, com.oneuibook.siren.next.state.Progress(open = 1f)).content }) { restSides.value[it] }
         }
         val shownReady by live { shownId?.let { ready[it] } }
         androidx.compose.runtime.LaunchedEffect(shownReady, ownArt, rests, themeDark, d.density) {
@@ -1077,7 +1082,9 @@ fun PlayerScreen(
             // the app's theme wherever no clip and no lyrics were under them; now what is behind them is looked at,
             // [TopLight], again for each song and once a movement has settled. The album side's bed is always dark)
             val clipOn by live { clipHere?.takeIf { !onCover && clipK >= 0.5f } }
-            val sceneArt by live { stageArt(shown.art, ownArt, ownK) }
+            // (the song shown is picked as this is composed: given to it, not read in it, [Lives])
+            val songArt = shown.art
+            val sceneArt by live { stageArt(songArt, ownArt, ownK) }
             val clipStill by live { clipOn?.let { f -> clipShow.still(f) ?: clipShow.held?.takeIf { clipShow.heldClip?.file == f.file } } }
             val clipGlow by live { if (clipOn != null) clipShow.glow else null }
             val scene by live { sceneArt?.let { a ->
