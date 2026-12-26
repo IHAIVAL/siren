@@ -459,6 +459,26 @@ fn the_program_is_told_how_long_its_sound_takes() {
     r.until(|r| r.ahead_ms() == 0);
 }
 
+/// The output runs on in silence for a moment, and only then the program closes its line.
+#[test]
+fn a_line_closed_after_its_last_sound_was_heard_says_nothing_new() {
+    let mut r = Rig::new();
+    r.lag = 6_615;
+    program(&r, |p| {
+        p.open(1, CD);
+        p.data(1, &tone(0, 8_820));
+        p.short();
+    })
+    .join()
+    .unwrap();
+    r.until_said("ended");
+    r.run_ms(100);
+    program(&r, |p| p.close(1)).join().unwrap();
+    r.run_ms(300);
+    assert_eq!(r.app.said(), ["ready", "flows", "ended"]);
+    assert_eq!(r.ahead_ms(), 0);
+}
+
 /// Siren holds the voice before the program was told to stop: what the program says meanwhile is known when it goes on.
 #[test]
 fn a_flush_behind_a_held_voice_is_seen_while_it_is_held() {

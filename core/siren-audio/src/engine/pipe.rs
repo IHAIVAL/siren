@@ -354,6 +354,10 @@ impl Reader<'_> {
         while self.told_us != Some(0) && self.sounds() && !comes(&self.pipe, IDLE) {
             self.tell(0);
         }
+        // (its end was heard since)
+        if !self.sounds() {
+            self.tell(0);
+        }
     }
 
     fn sounds(&self) -> bool {
@@ -642,6 +646,10 @@ impl Reader<'_> {
     fn unheard(&self, rate: u32) -> u64 {
         let mixed = self.s.engine.upgrade().map_or(0, |e| e.mixed());
         let (heard, at) = *hold(&self.f.heard);
+        // (heard to its end: what was mixed since is silence)
+        if self.s.ended(heard) {
+            return 0;
+        }
         let mut since = 0;
         if self.sounds() {
             since = (at.elapsed().as_micros() as u64).min(SINCE_US) * u64::from(rate) / 1_000_000;
@@ -655,12 +663,7 @@ impl Reader<'_> {
             return self.write(0);
         };
         let (rate, there) = (run.rate, run.frames.waiting());
-        let held = self.now.and_then(|i| self.line(i)).is_some_and(|l| l.held);
-        let mut all = there + rest as u64;
-        // (heard to its end: what is mixed since is silence)
-        if all > 0 || held || !run.last.load(Acquire) || self.f.flows.load(Acquire) {
-            all += self.unheard(rate);
-        }
+        let all = there + rest as u64 + self.unheard(rate);
         self.write((all * 1_000_000 / u64::from(rate.max(1))).min(u64::from(u32::MAX)) as u32);
     }
 
