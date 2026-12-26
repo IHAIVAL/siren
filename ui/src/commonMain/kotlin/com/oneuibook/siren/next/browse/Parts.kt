@@ -207,10 +207,11 @@ fun Caption(text: String) {
 /**
  * A list that could not load: what Spotify said ([failedText]: its wait in minutes, its day's budget, or "couldn't load")
  * and, unless it asked to wait (asked again by itself when the wait ends), a button to try again (0.0.12 feedback D+,
- * "불러오지 못했어요 … 다시 시도 없음"; one look for every page that loads a list).
+ * "불러오지 못했어요 … 다시 시도 없음"; one look for every page that loads a list). A column of its own: in an album's page,
+ * whose rows stand in a box, the button lay on the words (12-27).
  */
 @Composable
-fun LoadFailed(f: Loaded.Failed, retry: () -> Unit) {
+fun LoadFailed(f: Loaded.Failed, retry: () -> Unit) = Column(Modifier.fillMaxWidth()) {
     Caption(failedText(androidx.compose.ui.platform.LocalContext.current, f))
     if (f.code != 429 && f.reason != "not_own_playlist") Row(Modifier.fillMaxWidth().testTag(TAG_RETRY), horizontalArrangement = Arrangement.Center) {
         PillButton(BIcon.REPEAT, stringResource(R.string.retry), false, Modifier.height(44.dp)) { retry() }
@@ -852,8 +853,12 @@ fun PillButton(icon: BIcon, label: String, accent: Boolean, modifier: Modifier, 
     val fg = if (accent) Color.White else look.accent
     Row(modifier.pressable(Press.BUTTON, onClick).background(if (accent) look.accent else look.chip, SquircleShape),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        // (the room at the ends, as the button of an empty page has; in a button whose width is given it goes before the letters break)
+        val end = Modifier.weight(1f, fill = false).width(22.dp)
+        Spacer(end)
         Icon(icon, fg, Modifier.size(20.dp), size = 17f)
         BasicText(label, Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = fg))
+        Spacer(end)
     }
 }
 
