@@ -14,6 +14,7 @@ use siren_link::wire::{Peer, Song};
 use siren_link::{link, same_file};
 use siren_play::host::Far;
 use siren_play::song::PhoneSong;
+use siren_play::spotify;
 use siren_play::state::{Change, OutputKind, Place, PlaceKind, Repeat, State, Track};
 use siren_play::{Store, Watcher};
 use siren_store::Scratch;
@@ -59,6 +60,8 @@ struct Device {
     queue: Mutex<Queue>,
     /// Its own Spotify player says what it plays.
     spotify_says: AtomicBool,
+    /// Its own Spotify player is what plays there, and what that gets its song in.
+    on_spotify: AtomicBool,
     library: Mutex<Vec<PhoneSong>>,
     /// How many songs its user started on it.
     starts: AtomicU64,
@@ -222,6 +225,7 @@ impl Here for Of {
             Press::Toggle => s.playback.playing = !s.playback.playing,
             Press::Seek(ms) => s.playback.position_ms = ms,
             Press::Repeat => s.repeat = s.repeat.next(),
+            Press::Shuffle => s.shuffle = !s.shuffle,
             _ => {}
         });
         d.link().state_changed();
@@ -287,6 +291,9 @@ impl Here for Of {
     fn ask_spotify(&self) {
         self.get().note("ask Spotify".into());
     }
+    fn on_own_spotify(&self) -> bool {
+        self.get().on_spotify.load(SeqCst)
+    }
 }
 
 impl Carrier for Of {
@@ -323,6 +330,7 @@ impl World {
             listens: AtomicBool::new(true),
             queue: Mutex::new(Queue::Spotify),
             spotify_says: AtomicBool::new(false),
+            on_spotify: AtomicBool::new(false),
             library: Mutex::default(),
             starts: AtomicU64::new(0),
             searching: Mutex::default(),
@@ -401,6 +409,14 @@ impl Device {
     }
     fn note(&self, what: String) {
         self.log.lock().unwrap().push(what);
+    }
+    /// The way this device has to `other`.
+    fn way_of(&self, other: &Device) -> Way {
+        let ways = self.ways.lock().unwrap();
+        ways.iter()
+            .find(|(_, d)| d.upgrade().is_some_and(|d| d.id == other.id))
+            .unwrap()
+            .0
     }
     /// What was noted since the last time.
     fn log(&self) -> Vec<String> {
@@ -550,6 +566,56 @@ fn a_song_goes_over_and_this_device_is_the_others_remote() {
     assert!(!a.link().is_remote() && !b.link().is_remote());
     assert_eq!(b.log(), ["empty"]);
     assert_eq!(a.store.get().output.kind, OutputKind::ThisPhone);
+}
+
+#[test]
+fn a_button_for_another_sirens_spotify_player_is_pressed_there() {
+    use spotify::Press::{Next, Pause, Play, Previous, Repeat as Again, Seek, Shuffle};
+    let (w, a, b, c) = three();
+    b.on_spotify.store(true, SeqCst);
+    b.plays("spotify:a", "Song a", true);
+    w.pump();
+    // told what is wanted, not the other way: what is so already stays
+    for (what, there) in [
+        (Pause, vec!["Toggle"]),
+        (Pause, vec![]),
+        (Play, vec!["Toggle"]),
+        (Play, vec![]),
+        (Next, vec!["Next"]),
+        (Previous, vec!["PreviousSong"]),
+        (Seek(42_000), vec!["Seek(42000)"]),
+        (Shuffle(true), vec!["Shuffle"]),
+        (Shuffle(true), vec![]),
+        (Shuffle(false), vec!["Shuffle"]),
+        (Again(Repeat::One), vec!["Repeat", "Repeat"]),
+        (Again(Repeat::One), vec![]),
+        (Again(Repeat::Off), vec!["Repeat"]),
+    ] {
+        assert!(a.link().press(&b.id, what));
+        w.pump();
+        assert_eq!(b.log(), there, "{what:?}");
+    }
+    // (nothing is handed over by that, and only that one is told)
+    assert!(!a.link().is_remote() && a.log().is_empty() && c.log().is_empty());
+
+    // another source's song there is not what the button was for
+    b.on_spotify.store(false, SeqCst);
+    b.plays_phone();
+    for what in [Pause, Next, Seek(1)] {
+        assert!(a.link().press(&b.id, what));
+    }
+    w.pump();
+    assert!(b.log().is_empty() && b.store.get().playback.playing);
+    // (a remote's buttons are for whatever plays)
+    a.link().attach(a.peer(&b.id));
+    a.link().far(Far::Toggle);
+    w.pump();
+    assert_eq!(b.log(), ["Toggle"]);
+
+    let way = c.way_of(&b);
+    w.cut(&b);
+    c.link().closed(way);
+    assert!(!c.link().press(&b.id, Next), "not in reach");
 }
 
 #[test]

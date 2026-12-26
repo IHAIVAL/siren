@@ -37,6 +37,7 @@
   {"do": "watch", "to": "bbbbbbbb2", "on": false, "then": {"did": [["sent", "w", {"on": false, "k": "watch"}]], "peers": [{"id": "bbbbbbbb2", "name": "탭", "form": "PHONE"}], "ok": true}},
   {"do": "cmd", "to": "bbbbbbbb2", "cmd": "seek", "arg": 42000, "then": {"did": [["sent", "w", {"c": "seek", "arg": 42000, "k": "cmd"}]], "peers": [{"id": "bbbbbbbb2", "name": "탭", "form": "PHONE"}], "ok": true}},
   {"do": "cmd", "to": "bbbbbbbb2", "cmd": "toggle", "then": {"did": [["sent", "w", {"c": "toggle", "arg": 0, "k": "cmd"}]], "peers": [{"id": "bbbbbbbb2", "name": "탭", "form": "PHONE"}], "ok": true}},
+  {"do": "cmd", "to": "bbbbbbbb2", "cmd": "toggle", "arg": 2, "spotify": true, "then": {"did": [["sent", "w", {"c": "toggle", "arg": 2, "spotify": true, "k": "cmd"}]], "peers": [{"id": "bbbbbbbb2", "name": "탭", "form": "PHONE"}], "ok": true}},
   {"do": "send", "to": "bbbbbbbb2", "kind": "dig", "body": {"docs": {"pl:x": "ab"}}, "then": {"did": [["sent", "w", {"docs": {"pl:x": "ab"}, "k": "dig"}]], "peers": [{"id": "bbbbbbbb2", "name": "탭", "form": "PHONE"}], "ok": true}},
   {"do": "cmd", "to": "cccccccc3", "cmd": "next", "then": {"did": [], "peers": [{"id": "bbbbbbbb2", "name": "탭", "form": "PHONE"}], "ok": false}}
  ]},
@@ -59,6 +60,7 @@
   {"do": "hear", "way": "w", "from": "bbbbbbbb2", "say": {"k": "watch", "ts": 5000000, "mid": 117, "on": true}, "then": {"did": [["watch", "bbbbbbbb2", true]], "peers": [{"id": "bbbbbbbb2", "name": "탭", "form": "PHONE"}]}},
   {"do": "hear", "way": "w", "from": "bbbbbbbb2", "say": {"k": "watch", "ts": 5000000, "mid": 118}, "then": {"did": [["watch", "bbbbbbbb2", false]], "peers": [{"id": "bbbbbbbb2", "name": "탭", "form": "PHONE"}]}},
   {"do": "hear", "way": "w", "from": "bbbbbbbb2", "say": {"k": "cmd", "ts": 5000000, "mid": 119, "c": "seek", "arg": 42000}, "then": {"did": [["cmd", "bbbbbbbb2", "seek", 42000]], "peers": [{"id": "bbbbbbbb2", "name": "탭", "form": "PHONE"}]}},
+  {"do": "hear", "way": "w", "from": "bbbbbbbb2", "say": {"k": "cmd", "ts": 5000000, "mid": 1190, "c": "toggle", "arg": 1, "spotify": true}, "then": {"did": [["cmd", "bbbbbbbb2", "toggle", 1, "spotify"]], "peers": [{"id": "bbbbbbbb2", "name": "탭", "form": "PHONE"}]}},
   {"do": "hear", "way": "w", "from": "bbbbbbbb2", "say": {"k": "cmd", "ts": 5000000, "mid": 120, "c": "next"}, "then": {"did": [["cmd", "bbbbbbbb2", "next", 0]], "peers": [{"id": "bbbbbbbb2", "name": "탭", "form": "PHONE"}]}},
   {"do": "hear", "way": "w", "from": "bbbbbbbb2", "say": {"k": "cmd", "ts": 5000000, "mid": 121}, "then": {"did": [["cmd", "bbbbbbbb2", "", 0]], "peers": [{"id": "bbbbbbbb2", "name": "탭", "form": "PHONE"}]}},
   {"do": "hear", "way": "w", "from": "bbbbbbbb2", "say": {"k": "dig", "ts": 5000000, "mid": 122, "docs": {"pl:x": "ab"}}, "then": {"did": [["sync", "bbbbbbbb2", "dig", {"k": "dig", "ts": 5000000, "mid": 122, "docs": {"pl:x": "ab"}}]], "peers": [{"id": "bbbbbbbb2", "name": "탭", "form": "PHONE"}]}},

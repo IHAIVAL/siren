@@ -12,6 +12,7 @@ use siren_link::net::Carrier;
 use siren_link::wire::Peer;
 use siren_link::{code, pair};
 use siren_play::song::PhoneSong;
+use siren_play::spotify::Press;
 use std::net::{IpAddr, SocketAddr, SocketAddrV6};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -480,6 +481,11 @@ impl SirenLink {
     /// This device becomes `to`'s remote.
     pub fn attach(&self, to: Peer) {
         self.0.attach(to);
+    }
+    /// The Siren `to` presses `what` for its own Spotify player, which this device sees on Spotify Connect. False: it is not in
+    /// reach.
+    pub fn press(&self, to: String, what: Press) -> bool {
+        self.0.press(&to, what)
     }
     /// "이 휴대폰" while this device is a remote.
     pub fn give_back(&self) {

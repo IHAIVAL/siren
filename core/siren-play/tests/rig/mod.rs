@@ -5,7 +5,9 @@
 use siren_play::host::{Far, Host};
 use siren_play::known::{Known, ListSong};
 use siren_play::song::PhoneSong;
-use siren_play::spotify::{Device, Heard, Page, PageState, Press, Problem, Refusal, Session, Spotify, SpotifyShell};
+use siren_play::spotify::{
+    Device, Heard, OwnerTook, Page, PageState, Press, Problem, Refusal, Session, Spotify, SpotifyShell,
+};
 use siren_play::state::{Change, Repeat, State, Track};
 use siren_play::{Curve, Focus, Look, Player, Setting, Settings, Shell, Store, Watcher};
 use siren_sync::Entry;
@@ -111,6 +113,10 @@ pub struct World {
     pub answer: Option<Heard>,
     /// Spotify answers each command with this code.
     pub refuses: Option<i32>,
+    /// Whose player another device is; one that takes a button writes it into `sent`.
+    pub owner: OwnerTook,
+    /// The lines for the self-test.
+    pub logged: Vec<String>,
     /// Another device whose songs can't be had now, but for those kept here (their nets).
     pub away: bool,
     pub kept: Vec<String>,
@@ -434,12 +440,21 @@ impl SpotifyShell for Spot {
     fn session_press(&self, _: Press) -> bool {
         false
     }
+    fn owner_press(&self, on: &Device, what: Press) -> OwnerTook {
+        let mut w = self.0.w();
+        if w.owner == OwnerTook::Took {
+            w.sent.push(format!("{} {what:?}", on.id));
+        }
+        w.owner
+    }
     fn say(&self, p: Problem) {
         self.0.w().said.push(p.code);
         self.0.player().problem(p);
     }
     fn refused(&self, _: u64) {}
-    fn log(&self, _: String) {}
+    fn log(&self, line: String) {
+        self.0.w().logged.push(line);
+    }
     fn note(&self, _: String) {}
     fn trace(&self, _: String, _: Option<bool>, _: Option<i64>, _: &str) {}
 }

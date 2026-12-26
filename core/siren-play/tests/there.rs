@@ -3,7 +3,7 @@
 mod rig;
 
 use rig::{App, ME, SONG_MS};
-use siren_play::spotify::{Device, Heard};
+use siren_play::spotify::{Device, Heard, OwnerTook};
 use siren_play::state::{Repeat, Track};
 
 const GET: &str = "GET /me/player";
@@ -239,4 +239,127 @@ fn its_own_player_is_asked_as_before() {
     app.pass(10_000);
     assert_eq!(app.shown(), ("spotify:a".into(), false));
     assert_eq!(app.sent(), [""; 0]);
+}
+
+/// The PC's player is that of the user's Siren there, which is in reach.
+fn on_my_pc() -> App {
+    let app = on_the_pc();
+    app.rig.w().owner = OwnerTook::Took;
+    app.rig.w().logged.clear();
+    app
+}
+
+fn vias(app: &App) -> Vec<String> {
+    let mut w = app.rig.w();
+    w.logged.drain(..).filter(|l| l.contains(" via ")).collect()
+}
+
+#[test]
+fn a_siren_presses_its_own_players_buttons_itself() {
+    let app = on_my_pc();
+    app.spotify.toggle();
+    assert!(!app.shown().1);
+    app.spotify.toggle();
+    app.spotify.seek(120_000);
+    app.spotify.toggle_shuffle();
+    app.spotify.cycle_repeat();
+    app.spotify.next();
+    app.spotify.previous();
+    app.pass(100);
+    // (past its first seconds ⏮ goes back to the top)
+    app.spotify.seek(30_000);
+    app.spotify.previous();
+    let told = [
+        "Pause",
+        "Play",
+        "Seek(120000)",
+        "Shuffle(true)",
+        "Repeat(All)",
+        "Next",
+        "Previous",
+        "Seek(30000)",
+        "Seek(0)",
+    ];
+    app.pass(100);
+    assert_eq!(
+        app.sent(),
+        told.map(|b| format!("PC {b}")),
+        "nothing goes to Spotify's server"
+    );
+    let words = [
+        "toggle", "toggle", "seek", "shuffle", "repeat", "next", "prev", "seek", "seek",
+    ];
+    assert_eq!(vias(&app), words.map(|b| format!("{b} via link")));
+}
+
+#[test]
+fn what_was_pressed_there_is_looked_for_as_before() {
+    let app = on_my_pc();
+    says(&app, heard("PC", "a", true, 61_000));
+    app.spotify.toggle();
+    app.pass(1_300);
+    assert_eq!(
+        (app.sent(), app.shown().1),
+        (vec!["PC Pause".into(), GET.into()], false)
+    );
+    says(&app, heard("PC", "a", false, 60_400));
+    app.pass(20_000);
+    assert_eq!((asks(&app), app.shown().1, bar(&app)), (1, false, 60_400));
+
+    let app = on_my_pc();
+    says(&app, heard("PC", "a", true, 61_500));
+    app.spotify.next();
+    app.pass(1_600);
+    assert_eq!(bar(&app), 1_600, "the song left is not shown again");
+    says(&app, heard("PC", "b", true, 1_000));
+    app.pass(1_500);
+    assert_eq!(app.shown(), ("spotify:b".into(), true));
+    assert_eq!(app.sent(), ["PC Next", GET, GET]);
+}
+
+#[test]
+fn a_player_that_is_no_sirens_or_out_of_reach_is_told_by_spotify() {
+    for (owner, why) in [
+        (OwnerTook::NoOwner, "no owner"),
+        (OwnerTook::Unreachable, "unreachable"),
+    ] {
+        let app = on_the_pc();
+        app.rig.w().owner = owner;
+        app.rig.w().logged.clear();
+        app.spotify.toggle();
+        app.spotify.next();
+        app.pass(100);
+        assert_eq!(app.sent(), ["PUT /me/player/pause", "POST /me/player/next"]);
+        assert_eq!(
+            vias(&app),
+            ["toggle", "next"].map(|b| format!("{b} via Spotify: {why}"))
+        );
+    }
+}
+
+#[test]
+fn a_song_file_started_here_stops_the_song_there() {
+    let app = on_my_pc();
+    app.spotify.yield_to_other();
+    app.pass(100);
+    assert_eq!(app.sent(), ["PC Pause"]);
+}
+
+#[test]
+fn its_own_player_asks_no_other_siren() {
+    let app = App::new();
+    app.rig.w().owner = OwnerTook::Took;
+    app.play_spotify("a");
+    app.pass(10_000);
+    app.sent();
+    app.spotify.toggle();
+    app.spotify.seek(90_000);
+    app.spotify.toggle_shuffle();
+    app.spotify.next();
+    app.pass(200);
+    assert_eq!(
+        app.sent(),
+        ["PUT /me/player/shuffle?state=true&device_id=PHONE", "page next"]
+    );
+    assert_eq!(vias(&app), [""; 0]);
 }

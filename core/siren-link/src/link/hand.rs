@@ -11,7 +11,8 @@ use crate::session::{self, BEFORE, List, SharedQueue, repeat_of};
 use crate::wire::{MAX_SONGS, Owner, Peer, STATE_NEXT, Session, Song};
 use siren_play::RADIO_PREFIX;
 use siren_play::host::Far;
-use siren_play::state::{Output, State};
+use siren_play::spotify;
+use siren_play::state::{Output, Repeat, State};
 use siren_sync::entry::{Entry, Playlist, SPOTIFY};
 use std::sync::Arc;
 use std::sync::atomic::Ordering::*;
@@ -28,6 +29,34 @@ fn started_at(songs: &mut [Entry], index: i32, shuffled: bool) -> usize {
         songs.swap(i, 1 + one_of(i));
     }
     0
+}
+
+/// What `cmd` says of something wanted on or off.
+fn yes(on: bool) -> i64 {
+    if on { 1 } else { 2 }
+}
+
+/// And of a repeat mode.
+fn repeat_arg(r: Repeat) -> i64 {
+    match r {
+        Repeat::Off => 1,
+        Repeat::All => 2,
+        Repeat::One => 3,
+    }
+}
+
+/// `cmd`'s for a button of another Siren's Spotify player.
+pub(super) fn button(b: spotify::Press) -> (&'static str, i64) {
+    use spotify::Press::*;
+    match b {
+        Play => ("toggle", 1),
+        Pause => ("toggle", 2),
+        Next => ("next", 0),
+        Previous => ("prev", 1),
+        Seek(ms) => ("seek", ms),
+        Shuffle(on) => ("shuffle", yes(on)),
+        Repeat(r) => ("repeat", repeat_arg(r)),
+    }
 }
 
 impl Desk {
@@ -224,7 +253,13 @@ impl Desk {
                 self.later(Due::PushState, 0);
             }
             Heard::Watch { from, .. } => self.watchers.retain(|w| *w != from.id),
-            Heard::Cmd { from, cmd, arg } => self.pressed(&from, &cmd, arg),
+            Heard::Cmd {
+                from,
+                cmd,
+                arg,
+                spotify: false,
+            } => self.pressed(&from, &cmd, arg),
+            Heard::Cmd { cmd, arg, .. } => self.spotify_pressed(&cmd, arg),
             Heard::Sync { from, kind, body } => {
                 if let Some(s) = self.me.share.get() {
                     s.heard(from, kind, body);
@@ -273,6 +308,35 @@ impl Desk {
             _ => return,
         };
         self.me.here.press(b);
+    }
+
+    /// A button for this device's own Spotify player, by a device that sees it on Spotify Connect. Never handed on to another
+    /// device's, nor to a song of another source.
+    fn spotify_pressed(&self, cmd: &str, arg: i64) {
+        let here = &self.me.here;
+        if self.remote.is_some() || !here.on_own_spotify() {
+            return;
+        }
+        let (playing, shuffled, repeat) = self.me.store.with(|s| (s.playback.playing, s.shuffle, s.repeat));
+        let is_so = |now: bool| arg == yes(now);
+        match cmd {
+            "toggle" if !is_so(playing) => here.press(Press::Toggle),
+            "next" => here.press(Press::Next),
+            "prev" => here.press(if arg == 1 { Press::PreviousSong } else { Press::Previous }),
+            "seek" => here.press(Press::Seek(arg.max(0))),
+            "shuffle" if !is_so(shuffled) => here.press(Press::Shuffle),
+            "repeat" => {
+                let presses = if (1..=3).contains(&arg) {
+                    (arg - repeat_arg(repeat)).rem_euclid(3)
+                } else {
+                    1
+                };
+                for _ in 0..presses {
+                    here.press(Press::Repeat);
+                }
+            }
+            _ => {}
+        }
     }
 
     fn peer(&self, id: &str) -> Option<Peer> {

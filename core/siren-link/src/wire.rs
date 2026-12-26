@@ -10,6 +10,10 @@
 //!  - `watch` "I am your remote now" (on), or no longer: the device playing sends `state` to its watchers.
 //!  - `state` the playing device's session as it is now, with `q`, the playing song's quality, once it is known.
 //!  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (a row of 이어서 재생), back.
+//!    With `spotify` the button is for this device's own Spotify player, which the sender sees on Spotify Connect without
+//!    being a remote: it is pressed only while that player is what plays here. `arg` then says what is wanted, and a device
+//!    that is so already does nothing: toggle 1 plays, 2 paused; shuffle 1 on, 2 off; repeat 1 off, 2 all, 3 one; prev 1 the
+//!    song before, wherever this one is. 0: the other way, the next, as a remote's.
 //!  - `dig`, `doc`  what the devices keep the same: every document's name and hash, and one document.
 //!  - `docp`  a piece of a document too long for one word, for a device whose `dig` says that it takes them (`long`).
 //!  - `want`, `part`  a piece of a cover's file asked for, and that piece.

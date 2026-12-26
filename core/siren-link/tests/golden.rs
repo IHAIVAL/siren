@@ -450,7 +450,13 @@ impl Talk {
                 Heard::Hand { from, to, done } => json!(["hand", from.id, to, done]),
                 Heard::State { from, session: s } => json!(["state", from.id, session_json(&s)]),
                 Heard::Watch { from, on } => json!(["watch", from.id, on]),
-                Heard::Cmd { from, cmd, arg } => json!(["cmd", from.id, cmd, arg]),
+                Heard::Cmd {
+                    from,
+                    cmd,
+                    arg,
+                    spotify: false,
+                } => json!(["cmd", from.id, cmd, arg]),
+                Heard::Cmd { from, cmd, arg, .. } => json!(["cmd", from.id, cmd, arg, "spotify"]),
                 Heard::Sync { from, kind, body } => json!(["sync", from.id, kind, said(&body)]),
                 Heard::Gone(p) => json!(["gone", p.id]),
                 // (words the old link had not)
@@ -504,6 +510,9 @@ impl Talk {
             "hand" => ok = Some(self.hub.hand_to(&to, &text(s, "target"), s["done"] == true, now)),
             "state" => ok = Some(self.hub.state(&to, &session(&s["s"]), now)),
             "watch" => ok = Some(self.hub.watch(&to, s["on"] == true, now)),
+            "cmd" if s["spotify"] == true => {
+                ok = Some(self.hub.cmd_spotify(&to, &text(s, "cmd"), long(s, "arg"), now));
+            }
             "cmd" => ok = Some(self.hub.cmd(&to, &text(s, "cmd"), long(s, "arg"), now)),
             "pass" => self.now += long(s, "ms"),
             "tick" => self.hub.tick(now),

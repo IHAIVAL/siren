@@ -14,10 +14,12 @@ import com.oneuibook.siren.next.core.ffi.Far
 import com.oneuibook.siren.next.core.ffi.KeptFile
 import com.oneuibook.siren.next.core.ffi.LinkNote
 import com.oneuibook.siren.next.core.ffi.LinkShell
+import com.oneuibook.siren.next.core.ffi.OwnerTook
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.Parcel
 import com.oneuibook.siren.next.core.ffi.Peer
 import com.oneuibook.siren.next.core.ffi.PhoneSong
+import com.oneuibook.siren.next.core.ffi.Press
 import com.oneuibook.siren.next.core.ffi.Service
 import com.oneuibook.siren.next.core.ffi.SirenLink
 import com.oneuibook.siren.next.core.ffi.linkCode
@@ -28,6 +30,8 @@ import com.oneuibook.siren.next.local.ofYtm
 import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.playback.PlayRouter
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.spotify.Device
+import com.oneuibook.siren.next.spotify.DeviceNames
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -159,6 +163,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
 
     fun install() {
         app.play.remote = remote
+        host.spotify.owner = ::pressThere
         app.library.lent = lent::song
         app.net.lendFrom(core)
         scope.launch { app.store.state.collect { core.stateChanged() } }
@@ -183,6 +188,20 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     fun attach(peer: Peer) = core.attach(peer)
     /** "이 휴대폰" while this device is a remote: the other device hands its playback back here (돌려받기). */
     fun giveBack() = core.giveBack()
+
+    /**
+     * A button for the song on [d], which this device sees on Spotify Connect: where [d] is the own player of a Siren in reach, that Siren
+     * presses it (user 12-26 "PC 무손실 켜둔 상태에서는 리모컨 및 가사 눌러서 이동 등이 안되는듯": its lossless player hears it on its own PC, and
+     * whether it hears Spotify's servers is not known).
+     */
+    private fun pressThere(d: Device, what: Press): OwnerTook {
+        val to = Outputs.ownerOf(d.id, d.name, core.now().peers)
+        return when {
+            to != null && core.press(to.id, what) -> OwnerTook.TOOK
+            to != null || DeviceNames.isRegistered(d.name) || DeviceNames.isPcName(d.name) -> OwnerTook.UNREACHABLE
+            else -> OwnerTook.NO_OWNER
+        }
+    }
 
     // ---------------------------------------------------------------- song files sent to be kept
 

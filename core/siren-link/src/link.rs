@@ -17,6 +17,7 @@ use crate::{code, pair, random};
 use siren_play::Store;
 use siren_play::host::Far;
 use siren_play::song::PhoneSong;
+use siren_play::spotify;
 use siren_play::state::{Quality, Repeat, State};
 use siren_sync::entry::Playlist;
 use siren_text::json::{Object, Value};
@@ -639,6 +640,22 @@ impl Link {
                 d.resume_here();
             }
         });
+    }
+
+    // ---- a song on another Siren's own Spotify player, which this device sees on Spotify Connect
+
+    /// `to` presses `what` for its Spotify player; nothing is handed over, and this device is no remote. False: `to` is not in
+    /// reach.
+    pub fn press(&self, to: &str, what: spotify::Press) -> bool {
+        let there = hold(&self.shared.now).peers.iter().any(|p| p.id == to);
+        if there {
+            let to = to.to_owned();
+            self.run(move |d| {
+                let (cmd, arg) = hand::button(what);
+                d.talk(|h, now| h.cmd_spotify(&to, cmd, arg, now));
+            });
+        }
+        there
     }
 
     // ---- song files sent to be kept

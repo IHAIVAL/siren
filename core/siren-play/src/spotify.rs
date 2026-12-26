@@ -229,6 +229,35 @@ pub enum Press {
     Next,
     Previous,
     Seek(i64),
+    /// On or off: only another Siren is told ([`SpotifyShell::owner_press`]).
+    Shuffle(bool),
+    Repeat(Repeat),
+}
+
+impl Press {
+    /// For the log.
+    fn word(self) -> &'static str {
+        match self {
+            Self::Play | Self::Pause => "toggle",
+            Self::Next => "next",
+            Self::Previous => "prev",
+            Self::Seek(_) => "seek",
+            Self::Shuffle(_) => "shuffle",
+            Self::Repeat(_) => "repeat",
+        }
+    }
+}
+
+/// What came of a button for a device that may be another Siren's own player.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OwnerTook {
+    /// That Siren was told over the link, and presses it itself.
+    Took,
+    /// It is no Siren's.
+    #[default]
+    NoOwner,
+    /// It is a Siren's that is not in reach.
+    Unreachable,
 }
 
 pub trait SpotifyShell: Settings {
@@ -273,6 +302,8 @@ pub trait SpotifyShell: Settings {
     fn session(&self) -> Session;
     /// False: the session didn't take it.
     fn session_press(&self, what: Press) -> bool;
+    /// `on` plays, not this device's own player: where it is another Siren's of the user's, that Siren presses `what`.
+    fn owner_press(&self, on: &Device, what: Press) -> OwnerTook;
 
     // ---- the rest of the app
 
@@ -948,6 +979,24 @@ impl Spotify {
 
     fn session_took(&self, what: Press) -> bool {
         self.session_takes() && self.shell.session_press(what)
+    }
+
+    /// The song plays on another Siren's own player and that Siren pressed `what` there itself: Spotify's server is not
+    /// needed, which may not bring its commands to every player (user 12-26, a PC that plays lossless: "리모컨 및 가사 눌러서
+    /// 이동 등이 안되는듯").
+    fn owner_took(&self, what: Press) -> bool {
+        let own = self.shell.page().id;
+        let Some(on) = self.reported().filter(|d| own.as_ref() != Some(&d.id)) else {
+            return false;
+        };
+        let took = self.shell.owner_press(&on, what);
+        let way = match took {
+            OwnerTook::Took => "link",
+            OwnerTook::NoOwner => "Spotify: no owner",
+            OwnerTook::Unreachable => "Spotify: unreachable",
+        };
+        self.shell.log(format!("{} via {way}", what.word()));
+        took == OwnerTook::Took
     }
 
     /// How long until the next `/me/player` while the player is on screen; 0: none needed.
@@ -1848,8 +1897,11 @@ impl Spotify {
         if self.session_took(if was { Press::Pause } else { Press::Play }) {
             return;
         }
-        let path = if was { "/me/player/pause" } else { "/me/player/play" };
         self.await_there(false);
+        if self.owner_took(if was { Press::Pause } else { Press::Play }) {
+            return;
+        }
+        let path = if was { "/me/player/pause" } else { "/me/player/play" };
         self.command("PUT", path.into(), None, true);
     }
 
@@ -1934,8 +1986,10 @@ impl Spotify {
             v.skip_until = until;
             v.awaited = None;
         }
-        let path = if on { "/me/player/next" } else { "/me/player/previous" };
-        self.command("POST", path.into(), None, true);
+        if !self.owner_took(if on { Press::Next } else { Press::Previous }) {
+            let path = if on { "/me/player/next" } else { "/me/player/previous" };
+            self.command("POST", path.into(), None, true);
+        }
         // (one check; a second only when it still named the song left)
         self.vars().skip_recheck = 1;
         self.refresh_later(SKIP_CHECK_MS);
@@ -1956,13 +2010,18 @@ impl Spotify {
         }
         if !self.session_took(Press::Seek(ms)) {
             self.await_there(true);
-            self.command("PUT", format!("/me/player/seek?position_ms={ms}"), None, true);
+            if !self.owner_took(Press::Seek(ms)) {
+                self.command("PUT", format!("/me/player/seek?position_ms={ms}"), None, true);
+            }
         }
     }
 
     pub fn toggle_shuffle(self: &Arc<Self>) {
         let on = !self.store.with(|s| s.shuffle);
         self.show(|s, _| s.shuffle = on);
+        if self.owner_took(Press::Shuffle(on)) {
+            return;
+        }
         let to = self.target_id();
         let path = with_device(&format!("/me/player/shuffle?state={on}"), to.as_deref());
         self.command("PUT", path, None, true);
@@ -1974,7 +2033,9 @@ impl Spotify {
         self.shell.keep(vec![Setting::Text("repeat", Some(next.name().into()))]);
         self.vars().repeat_fixes = 0;
         self.show(|s, _| s.repeat = next);
-        self.send_repeat(self.asked_repeat(), true);
+        if !self.owner_took(Press::Repeat(next)) {
+            self.send_repeat(self.asked_repeat(), true);
+        }
         next
     }
 
@@ -2018,7 +2079,7 @@ impl Spotify {
             self.vars().last_command = now;
             if self.in_app_active() {
                 self.shell.page_toggle(true, 0);
-            } else if !self.session_took(Press::Pause) {
+            } else if !self.session_took(Press::Pause) && !self.owner_took(Press::Pause) {
                 self.command("PUT", "/me/player/pause".into(), None, false);
             }
         }

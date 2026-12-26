@@ -9,12 +9,16 @@ import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
 import com.oneuibook.siren.next.desktop.app.report
 import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.desktop.shell.PcActions
+import com.oneuibook.siren.next.playback.EventLogs
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.spotify.Http
+import com.oneuibook.siren.next.spotify.HttpResponse
+import com.oneuibook.siren.next.state.OutputDevice
 import java.awt.EventQueue
 import java.io.File
 import java.time.LocalTime
 import java.util.concurrent.CopyOnWriteArrayList
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -58,7 +62,7 @@ class SoloistControlsTest : SoloistRig() {
         // No answer: it is asked how it stands, but for a seek, which waits for its song
         says("mute")
         onWindow { soloist.seek(9_000); soloist.togglePlay(false, 0) }
-                wait("the end of waiting") { ends().takeLast(2) == listOf("seek no answer", "play no answer") }
+        wait("the end of waiting") { ends().takeLast(2) == listOf("seek no answer", "play no answer") }
         wait("the question") { commands().takeLast(3) == listOf("seek 9000", "play", "get_state") }
         assertEquals(listOf("skip_prev", "pause"), refused)
 
@@ -281,19 +285,25 @@ class LosslessControlsTest : PcWindowRig() {
         assertTrue(app.play.mixed.isActive)
     }
 
+    /** The user's phone: a Siren of its own, paired with this one, that has [http] for a network. */
+    private fun phone(http: Http): PcApp {
+        val phone = PcApp(File(dir, "phone"), http, names = wifi.net, out = SongOut { rate, ahead, _ -> FakeOutput("phone", rate, ahead) })
+        ui {
+            phone.prefs.edit().putBoolean(PcLink.LISTEN, true).apply()
+            // (each app that is made sets Windows' own)
+            SecureVault.seal = object : SecureVault.Seal { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed }
+            for (a in listOf(app, phone)) { a.share.install(); a.link.install() }
+            phone.link.startPairing()
+            app.link.join((phone.link.core.now().pairing as Pairing.Showing).code)
+        }
+        waitFor("each other") { app.link.peers.value.isNotEmpty() && phone.link.peers.value.isNotEmpty() }
+        return phone
+    }
+
     @Test fun `a remote over Siren's link presses Soloist's buttons and sees what comes of it`() {
         plays()
-        val phone = PcApp(File(dir, "phone"), Http { _, _, _, _ -> error("no network") }, names = wifi.net, out = SongOut { rate, ahead, _ -> FakeOutput("phone", rate, ahead) })
+        val phone = phone(Http { _, _, _, _ -> error("no network") })
         try {
-            ui {
-                phone.prefs.edit().putBoolean(PcLink.LISTEN, true).apply()
-                // (each app that is made sets Windows' own)
-                SecureVault.seal = object : SecureVault.Seal { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed }
-                for (a in listOf(app, phone)) { a.share.install(); a.link.install() }
-                phone.link.startPairing()
-                app.link.join((phone.link.core.now().pairing as Pairing.Showing).code)
-            }
-            waitFor("each other") { app.link.peers.value.isNotEmpty() && phone.link.peers.value.isNotEmpty() }
             ui { phone.link.attach(phone.link.peers.value.single()) }
             fun there() = phone.store.value
             waitFor("the remote") { phone.link.remote.on && there().track?.title == "Song a" && there().playback.playing }
@@ -313,6 +323,81 @@ class LosslessControlsTest : PcWindowRig() {
             waitFor("the next song, there too") { there().track?.title == "Song b" }
             sends("skip_prev") { phone.play.previous() }
             nothingToSpotify()
+        } finally { phone.close(); wifi.cut() }
+    }
+
+    /** The user's way (12-26): the phone is no remote, it sees this PC's Soloist on Spotify Connect as any other device of the account. */
+    @Test fun `a phone that sees this PC on Spotify Connect presses Soloist over the link, and asks Spotify's server only when it is not in reach`() {
+        plays()
+        val told = CopyOnWriteArrayList<String>()
+        // (what Spotify's server says of the player)
+        var shown = ""
+        fun shows(song: String, playing: Boolean, at: Long, shuffle: Boolean = false) {
+            shown = """{"device":{"id":"$id","name":"${Pc.connectName}","type":"Speaker","is_active":true,"is_restricted":false,"volume_percent":100},"is_playing":$playing,"progress_ms":$at,
+                "shuffle_state":$shuffle,"repeat_state":"off","context":{"uri":"spotify:playlist:p"},"item":{"id":"$song","uri":"spotify:track:$song","name":"Song $song","duration_ms":210000,"artists":[{"id":"x","name":"One"}],"album":{"id":"y","name":"Y","images":[]}}}"""
+        }
+        shows("a", true, 45_000)
+        val phone = phone(Http { method, url, _, _ ->
+            val path = url.substringAfter("/v1").substringBefore('?')
+            when {
+                url.startsWith("https://accounts.spotify.com/") -> HttpResponse(200, """{"access_token":"AT","expires_in":3600}""")
+                method != "GET" -> { told += "$method $path"; HttpResponse(204, "") }
+                path == "/me/player" -> HttpResponse(200, shown)
+                else -> HttpResponse(404, "")
+            }
+        })
+        fun there() = phone.store.value
+        fun placeThere() = there().playback.positionAt(android.os.SystemClock.elapsedRealtime())
+        fun log() = EventLogs.connect.lines()
+        try {
+            ui {
+                phone.auth.switchClient("client123")
+                SecureVault.put(phone.prefs, "refresh_token", "RT")
+                phone.connect.applyApi(JSONObject(shown), android.os.SystemClock.elapsedRealtime())
+            }
+            assertEquals(OutputDevice.Kind.CONNECT to id, there().output.run { kind to this.id })
+            asked.clear()
+
+            sends("pause") { phone.play.toggle() }
+            shows("a", false, 46_000)
+            assertFalse(there().playback.playing)
+            says(soloist.status("paused"))
+            waitFor("the pause") { !app.store.value.playback.playing }
+            sends("play") { phone.play.toggle() }
+            shows("a", true, 47_000)
+            says(soloist.status("playing"))
+            waitFor("the play") { app.store.value.playback.playing }
+            // (the bar and a line of the lyrics)
+            sends("seek") { phone.play.seek(100_000) }
+            shows("a", true, 100_500)
+            assertEquals("seek 100000", soloist.commands().last())
+            Thread.sleep(1_500)
+            assertTrue("${placeThere()}", placeThere() in 100_000..110_000)
+            sends("skip_next") { phone.play.next() }
+            shows("b", true, 500)
+            says(soloist.playing("b", 0))
+            waitFor("the next song, there too") { there().track?.title == "Song b" }
+            sends("skip_prev") { phone.play.previous() }
+            for (what in listOf("toggle", "seek", "next", "prev")) assertTrue("$what: ${log()}", log().any { "$what via link" in it })
+            nothingToSpotify()
+            // (Soloist has no button for this one: the PC asks the server itself, as for its own)
+            ui { phone.play.toggleShuffle() }
+            shows("b", true, 5_000, shuffle = true)
+            waitFor("the shuffle") { asked.any { it.startsWith("PUT /me/player/shuffle?state=true") } }
+            assertEquals(emptyList<String>(), told)
+            assertFalse(phone.link.remote.on)
+
+            // Out of reach: Spotify's server is asked, as before
+            wifi.shut = true
+            wifi.cut()
+            waitFor("that it is gone") { phone.link.peers.value.isEmpty() }
+            val before = soloist.commands().size
+            ui { phone.play.toggle() }
+            waitFor("the server") { told.isNotEmpty() }
+            assertEquals("PUT /me/player/pause", told.first())
+            assertEquals(before, soloist.commands().size)
+            assertTrue("${log()}", log().any { "toggle via Spotify: unreachable" in it })
+            assertFalse("${log()}", log().any { l -> "via" in l && (id in l || Pc.connectName in l) })
         } finally { phone.close(); wifi.cut() }
     }
 }

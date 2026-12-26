@@ -81,6 +81,15 @@ pub enum Press {
     Next,
     Previous,
     Seek(i64),
+    Shuffle(bool),
+    Repeat(Repeat),
+}
+
+#[uniffi::remote(Enum)]
+pub enum OwnerTook {
+    Took,
+    NoOwner,
+    Unreachable,
 }
 
 /// An answer of `/me/player`; null inside: nothing plays anywhere.
@@ -130,6 +139,8 @@ pub trait SpotifyShell: Send + Sync {
 
     fn session(&self) -> Session;
     fn session_press(&self, what: Press) -> bool;
+    /// `on` plays, not this app's own player: where it is another Siren's of the user's, that Siren is to press `what`.
+    fn owner_press(&self, on: Device, what: Press) -> OwnerTook;
 
     fn say(&self, p: Problem);
     /// Spotify refused the transfer asked with this ticket.
@@ -225,6 +236,9 @@ impl spotify::SpotifyShell for Phone {
     }
     fn session_press(&self, what: Press) -> bool {
         self.0.session_press(what)
+    }
+    fn owner_press(&self, on: &Device, what: Press) -> OwnerTook {
+        self.0.owner_press(on.clone(), what)
     }
     fn say(&self, p: Problem) {
         self.0.say(p);
