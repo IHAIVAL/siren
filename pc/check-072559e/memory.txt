@@ -1,0 +1,6 @@
+before: own 978 MB, here 1187 MB, heap 101 MB of 240 MB
+looked at, 30 covers: own 1089 MB, here 1299 MB, heap 164 MB of 240 MB
+minimized, 2 s on, 30 covers: own 1090 MB, here 1301 MB, heap 164 MB of 240 MB
+minimized, 8 s on, 0 covers: own 993 MB, here 1227 MB, heap 69 MB of 240 MB
+minimized, 10 s on, 0 covers: own 992 MB, here 1208 MB, heap 69 MB of 240 MB
+back: own 1038 MB, here 1247 MB, heap 73 MB of 240 MB

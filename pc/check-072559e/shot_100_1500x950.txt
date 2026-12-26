@@ -1,0 +1,61 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 183, libraries 189, settings 1229, library 1297, players 1333, window 1832, own songs 1866, first page 1926 ms; classes read ahead: yes; the last to the first page: 1926 ms
+frames, one stays 15.6 ms on the screen:
+  page: 47 in 8 goes, middle 47.5, 95 % 151.5, longest 194.3 ms, 41 over 31.3 (thread held 0, made 9, drawn 32)
+  scroll: 195 in 6 goes, middle 32.5, 95 % 49.0, longest 83.8 ms, 145 over 31.3 (thread held 0, made 0, drawn 145)
+  still for 57 s: 308 frames; while a song played, 0 s: 1
+  the longest: 194.3 page (held 5.8, made 159.6, drawn 28.9), 174.9 page (held 0.0, made 0.0, drawn 174.9), 151.4 page (held 1.0, made 79.3, drawn 71.0), 149.9 page (held 5.3, made 105.2, drawn 39.4), 131.2 page (held 1.4, made 108.9, drawn 20.9)
+the window's thread was held over 50 ms while it started: 3 times, 1299 ms, longest 628 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms WebSearch.<init> < ClassLoader.findLoadedClass0
+  30 ms WWindowPeer.show < WWindowPeer.setIconImagesData
+  30 ms SkiaLayer.frameDriverManager < SingleFrameScheduler.<init>
+  30 ms ShellKt.gone < ConstraintsKt.createConstraints
+  30 ms ShellKt.Root < MutableTransitionState.<init>
+  30 ms MainKt.siren < PNGImageReader.readHeader
+  30 ms LayoutNode.attach$org_jetbrains_compose_ui_ui < NodeChain.markAsAttached
+  30 ms RootNodeOwner.onRequestMeasure < MeasureAndLayoutDelegate.getMeasuredByPlacedParent
+the window's thread was held over 50 ms since then: 24 times, 2143 ms, longest 177 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms ShellKt.gone < LookaheadCapablePlaceable.captureRulersIfNeeded$org_jetbrains_compose_ui_ui
+  30 ms DesignKt.Words < TypeIntrinsics.isFunctionOfArity
+  30 ms RustBuffer.<init> < MethodHandleLongFieldAccessorImpl.getLong
+  30 ms DesignKt.Words < Intrinsics.areEqual
+  30 ms Glyphs.render < Path.addRoundRect
+  30 ms LayoutNode.attach$org_jetbrains_compose_ui_ui < RootNodeOwner.onSemanticsChange
+  30 ms WindowButtonsKt.cornerRadius
+  30 ms Modifier.runDetachLifecycle$org_jetbrains_compose_ui_ui < MutableLongObjectMap.clear
+  30 ms InnerNodeCoordinator.placeAt < MeasurePassDelegate.markNodeAndSubtreeAsPlaced
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

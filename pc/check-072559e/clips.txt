@@ -1,0 +1,22 @@
+read: Probe(mime=video/avc, w=480, h=480, ms=3200, frames=96, hdr=false, bytes=7381, plays=true), [], null
+in the panel: 29.9 a second
+red 16102, blue 16094, red over blue: true, changed 31944
+over the whole window: 29.9 a second
+after the graphics card was lost: 30.0 a second
+minimized: 0.0 a second
+back again: 30.0 a second
+under another window: 0.0 a second
+in sight again: 30.0 a second
+read: Probe(mime=video/avc, w=720, h=1280, ms=4000, frames=96, hdr=false, bytes=15348, plays=true), [], null
+a tall one in the panel: 24.0 a second
+a tall one in the panel: red 38895, blue 14337, red over blue: true, changed 75513
+a tall one over the whole window: 24.0 a second
+a tall one over the whole window: red 86078, blue 43731, red over blue: true, changed 122699
+paused: 0.0 a second
+clips: opens 4, errors 0, reopened 0, surface back 0, open 0, 720x1280 as 296x526, 5.0 ms a picture (at most 140), 1122 shown, 0 late
+frames, one stays 15.6 ms on the screen:
+  page: 55 in 9 goes, middle 26.5, 95 % 200.5, longest 1221.2 ms, 17 over 31.3 (thread held 1, made 8, drawn 8)
+  drag: 57 in 2 goes, middle 16.0, 95 % 33.0, longest 33.2 ms, 8 over 31.3 (thread held 0, made 0, drawn 8)
+  scroll: 13 in 1 goes, middle 18.5, 95 % 83.0, longest 82.7 ms, 4 over 31.3 (thread held 0, made 0, drawn 4)
+  still for 33 s: 111 frames; while a song played, 38 s: 1054
+  the longest: 1221.2 page (held 1032.5, made 2.5, drawn 186.2), 328.6 page (held 0.4, made 303.6, drawn 24.6), 273.4 page (held 0.0, made 0.0, drawn 273.4), 250.9 page (held 1.3, made 107.3, drawn 142.2), 126.6 page (held 5.5, made 90.7, drawn 30.4)
