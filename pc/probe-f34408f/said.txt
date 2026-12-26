@@ -1,0 +1,43 @@
+== fixed 1
+test web::a_hidden_page_leaves_the_keyboard_alone ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 75 filtered out; finished in 9.17s
+== fixed 2
+test web::a_hidden_page_leaves_the_keyboard_alone ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 75 filtered out; finished in 2.84s
+== fixed 3
+test web::a_hidden_page_leaves_the_keyboard_alone ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 75 filtered out; finished in 2.98s
+== fixed, all the tests at once
+test web::a_hidden_page_leaves_the_keyboard_alone ... ok
+test result: ok. 75 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 28.98s
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+== before 1
+test web::a_hidden_page_leaves_the_keyboard_alone ... 
+thread 'web::a_hidden_page_leaves_the_keyboard_alone' (7144) panicked at src\web.rs:1585:5:
+assertion `left == right` failed: times a window that nobody sees was the one in front
+  left: 689
+ right: 0
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 75 filtered out; finished in 3.22s
+== before 2
+test web::a_hidden_page_leaves_the_keyboard_alone ... 
+thread 'web::a_hidden_page_leaves_the_keyboard_alone' (6988) panicked at src\web.rs:1585:5:
+assertion `left == right` failed: times a window that nobody sees was the one in front
+  left: 673
+ right: 0
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 75 filtered out; finished in 2.74s
+== before 3
+test web::a_hidden_page_leaves_the_keyboard_alone ... 
+thread 'web::a_hidden_page_leaves_the_keyboard_alone' (7592) panicked at src\web.rs:1585:5:
+assertion `left == right` failed: times a window that nobody sees was the one in front
+  left: 743
+ right: 0
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 75 filtered out; finished in 3.00s
+== before, all the tests at once
+test web::a_hidden_page_leaves_the_keyboard_alone ... FAILED
+---- web::a_hidden_page_leaves_the_keyboard_alone stdout ----
+thread 'web::a_hidden_page_leaves_the_keyboard_alone' (7076) panicked at src\web.rs:1585:5:
+    web::a_hidden_page_leaves_the_keyboard_alone
+test result: FAILED. 74 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 30.21s
