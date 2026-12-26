@@ -497,7 +497,7 @@ private fun Appearance(m: BrowseModel) {
 /** 바탕 and 진하기 (user's card 12-26, [Ground]); was the album wash's switch among 홈·탐색 화면 (user 12-01). */
 @Composable
 private fun Grounds(m: BrowseModel) {
-    val names = mapOf(Ground.COLOUR to R.string.ground_colour, Ground.NONE to R.string.ground_none)
+    val names = mapOf(Ground.PICTURE to R.string.ground_picture, Ground.COLOUR to R.string.ground_colour, Ground.NONE to R.string.ground_none)
     Group(stringResource(R.string.ground)) {
         names.entries.forEachIndexed { i, (g, name) -> if (i > 0) GroupSeparator(); Option(stringResource(name), g == Ground.now) { Ground.set(m.prefs, g) } }
     }

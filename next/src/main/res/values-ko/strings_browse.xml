@@ -215,7 +215,7 @@
     <string name="ground_none">없음</string>
     <string name="ground_strength">진하기</string>
     <string name="ground_strength_note">100%가 원래 모양이고, 줄일수록 테마의 단색에 가까워져요.</string>
-    <string name="ground_note">재생 중인 앨범의 색을 홈과 탐색 화면 뒤에 은은하게 깔아요.</string>
+    <string name="ground_note">커버 그림은 재생 중인 커버를 흐리게 해서 모든 화면 뒤에 깔고, 커버 색은 그 색만 홈과 탐색 화면 뒤에 은은하게 깔아요. 앨범·재생목록·아티스트 화면은 늘 자기 색이에요.</string>
     <string name="set_home_sections">홈 섹션</string>
     <string name="home_order">홈 표시 순서</string>
     <string name="home_order_reset">기본 순서로 되돌리기</string>

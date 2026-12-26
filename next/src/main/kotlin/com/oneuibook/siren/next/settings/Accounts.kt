@@ -159,7 +159,7 @@ private fun MainCard(main: Boolean, name: String, sub: String, pick: () -> Unit,
     val look = LocalLook.current
     val shape = RoundedCornerShape(26.dp)
     val edge = if (main) look.accent else if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 12.dp).background(look.card, shape)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 12.dp).background(look.block, shape)
         .border(if (main) 1.6.dp else 0.6.dp, edge, shape)) {
         Row(Modifier.fillMaxWidth().pressable(Press.ROW, pick)
             .semantics { role = Role.RadioButton; selected = main; contentDescription = name }

@@ -386,6 +386,8 @@ class BrowseModel(
     }
     /** The pages that come out of the tile that was tapped, and go back into it. */
     internal val grow = TileGrow()
+    /** The playing cover behind the pages (Settings > 바탕). */
+    internal val ground = PagesGround()
     /** Which page is shown, and which stays made under it. */
     internal var flow: PageFlow? = null
     /** The system runs short of memory: the page under the one shown goes. Main thread. */

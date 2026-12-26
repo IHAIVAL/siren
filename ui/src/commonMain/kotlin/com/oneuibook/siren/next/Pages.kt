@@ -35,8 +35,10 @@ import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.ui.Dock
 import com.oneuibook.siren.next.ui.rememberBarFold
 import com.oneuibook.siren.next.browse.LocalPageHead
+import com.oneuibook.siren.next.browse.PagesGroundFollows
 import com.oneuibook.siren.next.browse.collectWhileSeen
 import com.oneuibook.siren.next.browse.pageStart
+import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.ui.BottomBar
 import com.oneuibook.siren.next.ui.pictureWhile
 
@@ -112,6 +114,7 @@ internal fun Pages(
     // (search speed plan R5: a tapped YouTube Music song's mark until the player has it)
     androidx.compose.runtime.LaunchedEffect(s.track?.id, m.opening) { m.opened(s.track?.id?.value) }
     val searching = m.tab == com.oneuibook.siren.next.browse.Tab.SEARCH
+    if (Ground.now == Ground.PICTURE) PagesGroundFollows(m.ground, app.store.state, app.art.ready, remember(under) { { under() >= 1f } })
     BoxWithConstraints(mod) {
         // (beside the window's library, where it has one)
         // (or beside the bar standing at the right: the pages' backgrounds go on under it, what is on them ends at its side;

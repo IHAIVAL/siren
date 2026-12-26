@@ -215,7 +215,7 @@
     <string name="ground_none">なし</string>
     <string name="ground_strength">濃さ</string>
     <string name="ground_strength_note">100%が本来の見た目で、下げるほどテーマの単色に近づきます。</string>
-    <string name="ground_note">再生中のアルバムの色をホームと探索画面の後ろにやわらかく敷きます。</string>
+    <string name="ground_note">カバー画像は再生中のカバーをぼかしてすべての画面の後ろに、カバーの色はその色だけをホームと探索画面の後ろにやわらかく敷きます。アルバム・プレイリスト・アーティストの画面はいつもそれぞれの色です。</string>
     <string name="set_home_sections">ホームのセクション</string>
     <string name="home_order">ホームの表示順</string>
     <string name="home_order_reset">デフォルトの順に戻す</string>

@@ -215,7 +215,7 @@
     <string name="ground_none">None</string>
     <string name="ground_strength">Strength</string>
     <string name="ground_strength_note">100% is how it is made to look. Less, and more of the theme\'s own colour comes through.</string>
-    <string name="ground_note">Lays the colours of the playing album softly behind Home and Explore.</string>
+    <string name="ground_note">Cover picture lays the playing cover, blurred, behind every page. Cover colour lays only its colours softly behind Home and Explore. Albums, playlists and artists keep their own colours.</string>
     <string name="set_home_sections">Home sections</string>
     <string name="home_order">Home order</string>
     <string name="home_order_reset">Reset to default order</string>

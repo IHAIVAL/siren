@@ -103,6 +103,12 @@ internal object Grow {
 /** The growing page's edges, its corner radius (px in the pane) and how large the page in it is drawn. */
 internal data class GrowBox(val at: Rect, val round: Float, val scale: Float)
 
+/** That box in the pane's own px. */
+private data class PaneShape(val box: GrowBox) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Rounded(RoundRect(box.at, CornerRadius(box.round)))
+}
+
 /** The page's box in the page's own px, before it is drawn smaller. */
 private data class BoxShape(val w: Float, val h: Float, val round: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
@@ -264,6 +270,16 @@ internal class TileGrow {
         alpha = Grow.page(q)
     }
 
+    /** Lays what is right under [s]'s page, as large as the pane, [q] of its way: of the page's shape and strength there, but where it is. */
+    fun GraphicsLayerScope.layUnder(s: Spot, q: Float) {
+        if (q >= 1f) return
+        if (!s.lost) follow(s)
+        if (s.lost) { alpha = q.coerceIn(0f, 1f); return }
+        shape = PaneShape(Grow.box(s.at, s.round, size.width, size.height, q))
+        clip = true
+        alpha = Grow.page(q)
+    }
+
     // ---- the frame record (docs/ALBUM_STUTTER_PLAN.md S0)
 
     /** When the page now on its way was asked for: the finger left the tile, or Back came (System.nanoTime). */
@@ -378,7 +394,7 @@ internal class TileNode(tile: Tile) : Modifier.Node(), DrawModifierNode, LayoutA
  * for a tap.
  */
 @Composable
-internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transition<Shown>, content: @Composable BoxScope.() -> Unit) {
+internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transition<Shown>, /** The cover it lies on; null: it has a ground of its own. */ ground: PagesGround? = null, content: @Composable BoxScope.() -> Unit) {
     if (!flow.live(me)) return
     val spot = remember(me) { grow.spotOf(me) }
     val way = pages.animateFloat({ Grow.WAY }, "way") { spot?.standing(me, it) ?: 1f }
@@ -399,12 +415,18 @@ internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transit
         val b = Grow.box(spot.at, spot.round, size.width, size.height, q)
         if (pic.size.width > 0) scale(b.at.width / pic.size.width / b.scale, pivot = Offset.Zero) { drawLayer(pic) }
     })
+    // (what the page hides the one under it with on the way: the cover, still where it is while the page moves over it. It is
+    // there until the other one is gone, a frame longer than the way)
+    if (ground != null) Spacer(Modifier.fillMaxSize().graphicsLayer {
+        if (flow.seen.size < 2 || me !in flow.seen || grow.move?.lower == me) alpha = 0f
+        else if (spot != null) with(grow) { layUnder(spot, q(spot)) }
+    }.ground(ground, LocalLook.current.dark, remember(grow) { { grow.pane } }))
     Living(life, Modifier.fillMaxSize().graphicsLayer {
             compositingStrategy = flow.picture(me)
             if (me !in flow.seen) alpha = flow.faint(me) else if (spot != null) with(grow) { lay(spot, q(spot)) }
         }
         .then(if (seen) Modifier else Modifier.clearAndSetSemantics { })
-        .onPlaced { grow.placed(me) }
+        .onPlaced { grow.placed(me); life.box = it }
         .pointerInput(me) {
             awaitPointerEventScope {
                 while (true) {

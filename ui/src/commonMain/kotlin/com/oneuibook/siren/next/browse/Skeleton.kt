@@ -88,7 +88,7 @@ object Skeleton {
     @Composable
     fun TrackCard(count: Int) = Sweep {
         val look = LocalLook.current
-        Column(Modifier.fillMaxWidth().testTag(TAG).padding(horizontal = 16.dp).background(look.card, RoundedCornerShape(26.dp))) {
+        Column(Modifier.fillMaxWidth().testTag(TAG).padding(horizontal = 16.dp).background(look.block, RoundedCornerShape(26.dp))) {
             repeat(count) { i -> TrackRowBone(i, false) }
         }
     }
@@ -173,7 +173,7 @@ object Skeleton {
     @Composable
     fun TopCard(modifier: Modifier) = Sweep {
         val look = LocalLook.current
-        Column(modifier.testTag(TAG).background(look.card, RoundedCornerShape(26.dp)).padding(18.dp)) {
+        Column(modifier.testTag(TAG).background(look.block, RoundedCornerShape(26.dp)).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(96.dp).bone(CircleShape))
                 Column(Modifier.weight(1f).padding(start = 16.dp)) {

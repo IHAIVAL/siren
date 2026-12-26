@@ -15,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,9 +36,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
@@ -77,7 +80,7 @@ internal fun BrowseHost(
     val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
     val look = Look(dark, accent ?: m.app.accent(ctx, dark, accentKey, m.coverAccent).also { rgb.hashCode() })
     val holder = rememberSaveableStateHolder()
-    val wash = rememberWash(if (Ground.now != Ground.NONE) cover else emptyList(), dark) { Ground.strength / Ground.FULL.toFloat() }
+    val wash = rememberWash(if (Ground.now == Ground.COLOUR) cover else emptyList(), dark) { Ground.strength / Ground.FULL.toFloat() }
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
     CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu, LocalTileGrow provides m.grow, LocalHomeWash provides wash) {
         val stack = m.stack()
@@ -125,6 +128,7 @@ internal fun BrowseHost(
         val pickBack = rememberHazeState()
         val searchPad = remember(padding, field) { if (field == null) padding else FootPadding(padding) { field.top().dp } }
         val pagePad = remember(searchPad, pick == null) { if (pick == null) searchPad else FootPadding(searchPad) { searchPad.calculateBottomPadding() + SongPick.ROOM_DP.dp } }
+        val pane = remember(m) { { m.grow.pane } }
         Box(modifier) {
             val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
             val pages = rememberDeferredTransition(flow.state, "pages")
@@ -132,6 +136,8 @@ internal fun BrowseHost(
             // (begun anew as the way starts: after the way's own clock, whose frames it goes by)
             LaunchedEffect(flow.busy, flow.still) { flow.land() }
             DisposableEffect(flow) { onDispose { flow.left() } }
+            // (the playing cover, in a layer of its own: as one goes over into the next this is all that is drawn)
+            if (Ground.now == Ground.PICTURE) Spacer(Modifier.fillMaxSize().testTag(TAG_GROUND).then(if (pick != null) Modifier.glassSource(pickBack) else Modifier).graphicsLayer { }.ground(m.ground, dark, pane))
             pages.AnimatedContent(Modifier.fillMaxSize().onPlaced { m.grow.pane = it }.then(if (pick != null) Modifier.glassSource(pickBack) else Modifier), transitionSpec = {
                 val forward = targetState.tab == initialState.tab && targetState.depth > initialState.depth
                 val back = targetState.tab == initialState.tab && targetState.depth < initialState.depth
@@ -146,7 +152,7 @@ internal fun BrowseHost(
                     back -> fadeIn(tween(250)) togetherWith slideOutHorizontally(tween(300, easing = ease)) { it / 4 } + fadeOut(tween(200)) + stay
                     else -> fadeIn(tween(180)) togetherWith fadeOut(tween(120)) + stay
                 }.apply { targetContentZIndex = z }
-            }) { me -> GrownPage(m.grow, flow, me, pages) {
+            }) { me -> val ground = m.groundOf(me); GrownPage(m.grow, flow, me, pages, ground) { OnGround(ground, look, flow, me, pane) {
                 val (tab, depth, route) = me
                 @Suppress("NAME_SHADOWING") val padding = whileSeen(if (field == null || tab == Tab.SEARCH) pagePad else padding)
                 // the wash behind home and explore, and every page opened from explore (old AlbumTint / Page.albumWash)
@@ -182,7 +188,7 @@ internal fun BrowseHost(
                     } else Page(m, a, route, padding)
                 } }
                 FrameStats.end(if (route == null) "root.compose" else "page.compose", t0)
-            } }
+            } } }
             if (pick != null) PickBar(pick, pickBack, cover.takeIf { it.size >= 2 },
                 Modifier.align(Alignment.BottomCenter).pageStart(LocalPageHead.current).padding(remember(searchPad) { FootPadding(PaddingValues(horizontal = 12.dp)) { searchPad.calculateBottomPadding() + 10.dp } }),
                 onAdd = { m.finishPick() }, onCancel = { m.closeSearch() })
@@ -191,6 +197,8 @@ internal fun BrowseHost(
         }
     }
 }
+
+internal const val TAG_GROUND = "pages_ground"
 
 /** What the pages' pane shows: the tab, how deep, and the page itself ([route] null: the tab's first page). */
 internal data class Shown(val tab: Tab, val depth: Int, val route: Route?)
