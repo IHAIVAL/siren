@@ -97,9 +97,6 @@ abstract class LocalLibrary(
     /** The songs by their track ids, made again when the songs change (the queue asks for some fifty songs one by one at a tap, on the main thread). */
     @Volatile private var ids: Pair<List<LocalSong>, Map<String, LocalSong>>? = null
 
-    /** The song with the track id [id]; the PC also knows those opened by themselves, which are in no list. */
-    open fun song(id: String): LocalSong? = byId()[id]
-
     fun byId(): Map<String, LocalSong> {
         val l = songs
         return ids?.takeIf { it.first === l }?.second ?: l.associateBy { it.trackId.value }.also { ids = l to it }
@@ -108,7 +105,7 @@ abstract class LocalLibrary(
     /** The songs of the user's other devices played here from there, by their track ids ([com.oneuibook.siren.next.link.LentSongs]; the app sets it). They are in no list. */
     @Volatile var lent: (String) -> LocalSong? = { null }
 
-    /** The song of the track [id], of this library or lent by another device. */
+    /** The song of the track [id], of this library or lent by another device; the PC also knows those opened by themselves, which are in no list. */
     open fun song(id: String): LocalSong? = byId()[id] ?: lent(id)
 
     /** [song]'s file, asked for one song at a time (a worker thread); null when nothing is known of it. */
