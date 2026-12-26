@@ -28,6 +28,10 @@ data class SoloistNow(
     val next: List<SdkState> = emptyList(),
     val tier: String = UNKNOWN,
     val bits: Int = 0,
+    /** What can be asked of it now, in Spotify's words ([ACTIONS]). */
+    val actions: List<String> = emptyList(),
+    /** Its own level, 0–100; -1: not said. */
+    val volume: Int = -1,
 ) {
     enum class Status { IDLE, PLAYING, PAUSED, BUFFERING }
 
@@ -41,6 +45,8 @@ data class SoloistNow(
                 .let { if (uri(o.optJSONObject("item")).isEmpty()) it else it.place(o.optJSONObject("position"), now) }.options(o.optJSONObject("options"))
                 .copy(loggedIn = true, active = o.optBoolean("is_active"), contextUri = uri(o.optJSONObject("context")))
                 .quality(o.optJSONObject("audio_quality"))
+                .copy(actions = o.optJSONObject("available_actions").let { a -> ACTIONS.filter { a?.has(it) == true } }, volume = o.optInt("volume", volume))
+            "volume_changed" -> o.optInt("volume", volume).let { if (it == volume) this else copy(volume = it) }
             "track_changed" -> of(o.optJSONObject("item"), now)
             "playback_changed" -> status(o.optString("status"), now)
             "context_changed" -> copy(contextUri = uri(o.optJSONObject("context")))
@@ -99,6 +105,7 @@ data class SoloistNow(
 
     companion object {
         const val LOSSLESS = "lossless"
+        private val ACTIONS = listOf("play", "pause", "seek", "seek_forward", "seek_backward", "skip_next", "skip_prev", "add_to_queue", "shuffle", "set_repeat")
         private const val UNKNOWN = "unknown"
         private val TIERS = setOf("low", "normal", "high", "very_high", LOSSLESS, UNKNOWN)
         /** As many of the songs to come as the web player tells. */

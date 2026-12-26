@@ -27,6 +27,7 @@ import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.spotify.SpotifyMapping
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.soloist.OneSpotifyDevice
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.YtmFallback
@@ -135,6 +136,14 @@ internal fun PcApp.hearsSpotify() = object : OneSpotifyDevice.Listener {
         }
     }
     override fun onNothingLoaded() = goOn()
+    // (as the web player's refusals below: a seek goes once more, and only then it is said)
+    override fun onRefused(command: String) {
+        val quiet = !connect.inAppActive || connect.quietErrors()
+        if (!quiet && command == SpotifySoloist.SEEK && connect.retryRefusedSeek()) return
+        // (the bar and the button go back to what it does)
+        device.askState()
+        if (!quiet) say(getString(R.string.pc_spotify_failed))
+    }
     override fun onState(state: SdkState) {
         connect.onSdkState(state)
         if (connect.inAppActive && !play.mixed.isActive) SpotifyMapping.trackOf(state)?.let { now -> upNext.fromPlayer(now.id, state.next.mapNotNull(SpotifyMapping::trackOf)) }

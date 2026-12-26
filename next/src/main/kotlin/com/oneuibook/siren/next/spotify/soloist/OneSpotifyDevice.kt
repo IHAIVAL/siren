@@ -46,6 +46,8 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
         fun onMoved(from: String, id: String, going: Boolean) {}
         /** It is to go on and has no song. */
         fun onNothingLoaded() {}
+        /** Soloist, which plays here, did not do [command]. */
+        fun onRefused(command: String) {}
     }
 
     var listener: Listener = object : Listener {}
@@ -86,6 +88,7 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
             override fun onNoState() { if (hifi) gone() }
             override fun onChange() = settle()
             override fun onNothingLoaded() { if (hifi) listener.onNothingLoaded() }
+            override fun onRefused(command: String) { if (hifi) listener.onRefused(command) }
             override fun onEnd(left: SdkState?) {
                 if (!hifi) return
                 anew = true

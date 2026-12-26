@@ -62,7 +62,7 @@ val phoneParts = tasks.register<Sync>("phoneParts") {
     into(layout.buildDirectory.dir("phone-parts"))
     // Spotify's Soloist: by name, as what the phone has behind SoloistHost and InAppWeb lies beside these
     from("../next/src/main/kotlin") {
-        include(listOf("OneSpotifyDevice", "SkipFade", "SoloistHost", "SoloistLevel", "SoloistNow", "SoloistText", "SoloistView", "SpotifySoloist")
+        include(listOf("OneSpotifyDevice", "SkipFade", "SoloistControls", "SoloistHost", "SoloistLevel", "SoloistNow", "SoloistText", "SoloistView", "SpotifySoloist")
             .map { "com/oneuibook/siren/next/spotify/soloist/$it.kt" })
     }
 }
