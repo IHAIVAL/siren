@@ -1,0 +1,60 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 186, libraries 195, settings 1229, library 1311, players 1354, window 1899, own songs 1923, first page 1975 ms; classes read ahead: yes; the last to the first page: 1975 ms
+frames, one stays 15.6 ms on the screen:
+  page: 30 in 6 goes, middle 52.5, 95 % 200.5, longest 279.7 ms, 30 over 31.3 (thread held 1, made 4, drawn 25)
+  scroll: 159 in 6 goes, middle 42.0, 95 % 63.0, longest 83.4 ms, 146 over 31.3 (thread held 0, made 0, drawn 146)
+  still for 46 s: 174 frames; while a song played, 0 s: 1
+  the longest: 279.7 page (held 1.8, made 4.2, drawn 273.6), 234.4 page (held 1.4, made 189.4, drawn 43.6), 213.6 page (held 2.0, made 177.1, drawn 34.5), 146.1 page (held 96.1, made 20.2, drawn 29.8), 131.3 page (held 2.5, made 78.5, drawn 50.3)
+the window's thread was held over 50 ms while it started: 3 times, 1371 ms, longest 700 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms MethodWriter.visitMaxs < Type.getArgumentTypes
+  30 ms RootNodeOwner.<init> < PlatformClipboard_desktopKt.<clinit>
+  30 ms SirenWindowKt.SirenWindow < basic.getContents
+  30 ms MainKt.siren < NativeLibrary.findEntry0
+  30 ms MethodTypeForm.findForm < Object.clone
+  30 ms SirenWindowKt.SirenWindow < ComposeSceneMediator.<init>
+  30 ms DroppedKt.dropped < LayoutNodeDrawScope.draw
+  30 ms Siren_desktopKt.takeFrame
+  30 ms LyricsStore.<init>
+the window's thread was held over 50 ms since then: 21 times, 2126 ms, longest 214 ms
+  60 ms ShellKt.gone < Unsafe.allocateInstance
+  60 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms WireKt.wire < IntIterator.<init>
+  30 ms LiveMark.draw < SpanStyle.getBrush
+  30 ms ThisPcKt.LocalCard < IntObjectMap.get
+  30 ms PageHostKt.PageHost < ProvidableCompositionLocal.updatedStateOf$androidx_compose_runtime_runtime
+  30 ms NodeCoordinator.updateLayerParameters < GraphicsLayer.configureOutlineAndClip
+  30 ms UniffiLib.ffi_siren_desktop_rustbuffer_alloc < Class.privateGetDeclaredConstructors
+  30 ms ShellKt.gone < MutableScatterMap.resizeStorage$collection
+  30 ms FfiConverterLong.write
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
