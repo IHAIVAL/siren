@@ -61,12 +61,14 @@ internal class ShareOwn(val song: LocalSong, private val atMs: Long) {
     /** What kind of file it is, and how large. */
     suspend fun look(files: ShareFiles) {
         if (note != null || odd) return
+        // (asked for again; once it is known why not, the box goes off and that stays said)
+        if (sent) noFile = null
         files.barred(song)?.let { why -> if (sent) { noFile = if (why == ShareFiles.Barred.WIFI) R.string.share_file_wifi else R.string.net_away; sent = false }; return }
-        noFile = null
         val n = withContext(Dispatchers.IO) {
             runCatching { files.bytes(song).use { b -> SongKind.of(b::read) to b.size } }.getOrNull()
         }
         if (n == null) { if (sent) { noFile = if (song.net != null) R.string.net_away else R.string.share_file_none; sent = false }; return }
+        noFile = null
         val kind = n.first
         if (kind == null) { odd = true; sent = false } else note = Note(kind, SongKind.name(song.title, song.artist) + "." + kind.ext, n.second)
     }

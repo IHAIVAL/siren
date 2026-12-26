@@ -47,6 +47,9 @@ internal object ShareVideo {
     private val WIDTHS = intArrayOf(1080, 720)
     /** An encoder that says nothing for this long has hung. */
     private const val PATIENCE_NS = 5_000_000_000L
+    /** Frames of sound in one piece of AAC, and those of nothing Android's own encoder begins with (seen on an emulator: the sound 43 ms late). */
+    private const val PIECE = 1024
+    private const val LEAD = 2048
 
     /** What came out: the encoder's name and the film's size. */
     class Made(val codec: String, val w: Int, val h: Int)
@@ -192,12 +195,16 @@ internal object ShareVideo {
         }
     }
 
-    /** The film's sound as the file has it: all of it made before the first picture, as the file can begin only once both its tracks are known. */
+    /**
+     * The film's sound as the file has it: all of it made before the first picture, as the file can begin only once both its
+     * tracks are known. An encoder puts a little of nothing before the sound, and the file has no word for that: it is left
+     * out, or everything would be heard so much after it is seen.
+     */
     private class Aac(s: FilmSound) {
         class Piece(val atUs: Long, val b: ByteArray, val flags: Int)
         lateinit var format: MediaFormat
             private set
-        val pieces = ArrayList<Piece>()
+        val pieces: List<Piece>
 
         init {
             val codec = MediaCodec.createEncoderByType(SOUND)
@@ -208,6 +215,10 @@ internal object ShareVideo {
                 }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                 codec.start()
                 val info = MediaCodec.BufferInfo()
+                val made = ArrayList<Pair<ByteArray, Int>>()
+                // (as much of nothing after the sound: its end is still in the encoder)
+                val all = s.pcm.size + LEAD * 4
+                val nothing = ByteArray(LEAD * 4)
                 var fed = 0
                 var ended = false
                 var since = System.nanoTime()
@@ -216,9 +227,9 @@ internal object ShareVideo {
                     if (room >= 0) {
                         val b = codec.getInputBuffer(room)!!
                         // (whole frames: two samples of two bytes)
-                        val n = min(b.remaining() / 4 * 4, s.pcm.size - fed)
-                        b.put(s.pcm, fed, n)
-                        ended = fed + n >= s.pcm.size
+                        val n = min(b.remaining() / 4 * 4, (if (fed < s.pcm.size) s.pcm.size else all) - fed)
+                        if (fed < s.pcm.size) b.put(s.pcm, fed, n) else b.put(nothing, fed - s.pcm.size, n)
+                        ended = fed + n >= all
                         codec.queueInputBuffer(room, 0, n, fed / 4 * 1_000_000L / s.rate, if (ended) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
                         fed += n
                     }
@@ -230,12 +241,14 @@ internal object ShareVideo {
                     if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
                         val piece = ByteArray(info.size)
                         codec.getOutputBuffer(i)!!.run { position(info.offset); get(piece) }
-                        pieces += Piece(maxOf(info.presentationTimeUs, pieces.lastOrNull()?.atUs ?: 0), piece, info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv())
+                        made += piece to (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv())
                     }
                     codec.releaseOutputBuffer(i, false)
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
                 }
-                check(::format.isInitialized && pieces.isNotEmpty()) { "${codec.name}: no sound came" }
+                val lead = if (::format.isInitialized) format.getInteger(MediaFormat.KEY_ENCODER_DELAY, LEAD).takeIf { it in 0..2 * LEAD } ?: LEAD else 0
+                pieces = made.drop((lead + PIECE / 2) / PIECE).mapIndexed { i, (b, flags) -> Piece(i * PIECE * 1_000_000L / s.rate, b, flags) }.filter { it.atUs < s.ms * 1000 }
+                check(pieces.isNotEmpty()) { "${codec.name}: no sound came" }
             } finally {
                 runCatching { codec.stop() }
                 codec.release()
