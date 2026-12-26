@@ -16,6 +16,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.text.LineBreaker
+import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
@@ -41,6 +42,7 @@ import com.oneuibook.siren.next.ui.RIM
 import com.oneuibook.siren.next.ui.glowFace
 import java.io.File
 import java.io.FileOutputStream
+import java.text.Bidi
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -88,6 +90,10 @@ object ShareCard {
     /** Between two lines, of their letters' size; closer where the smallest letters alone don't make a story's lines fit. */
     private const val BETWEEN = 0.56f
     private const val CLOSER = 0.38f
+    /** A duet's lines leave a fifth of the width free on the other singer's side; background vocals are smaller and weaker than their line (the lyrics page's: LyricsStyle.BACK, BackingAlpha). */
+    private const val DUET = 0.8f
+    private const val BACK = 0.7f
+    private const val BACK_INK = 0xB3FFFFFF.toInt()
     /** The most rows a line and its translation take on a card; a story whose lines still do not fit cuts to the next. */
     private val ROWS = arrayOf(6 to 4, 3 to 2, 2 to 1, 1 to 1)
     /** A story's cover: its top edge, at most and, before the lines stand closer, at least this wide... */
@@ -149,8 +155,8 @@ object ShareCard {
         return Over(b, checkNotNull(pen.clipAt))
     }
 
-    /** A line's place on a picture: its letters [main] at [x], [y], its translation [sub] at [subY]. */
-    internal class Spot(val x: Float, val y: Float, val main: StaticLayout, val sub: StaticLayout?, val subY: Float)
+    /** A line's place on a picture: its letters [main] at [x], [y], its translation [sub] at [subY], its background vocals [behind] at [behindY]. */
+    internal class Spot(val x: Float, val y: Float, val main: StaticLayout, val sub: StaticLayout?, val subY: Float, val behind: StaticLayout?, val behindY: Float)
 
     /**
      * A picture without its lines, and their places. The glass card, whose lights drift, is not in it either: it goes [at]
@@ -206,10 +212,11 @@ object ShareCard {
         if (shadow) setShadowLayer(px * 0.42f, 0f, px * 0.03f, SHADOW)
     }
 
-    /** [t] in [w], broken where the lyrics page breaks its lines ([rows]); over [most] rows of them cut short. */
-    private fun lay(t: String, p: TextPaint, w: Int, most: Int, spacing: Float = 1.1f): StaticLayout {
+    /** [t] in [w], broken where the lyrics page breaks its lines ([rows]); over [most] rows of them cut short. [right]: against the right edge, whichever way it is read. */
+    private fun lay(t: String, p: TextPaint, w: Int, most: Int, spacing: Float = 1.1f, right: Boolean = false): StaticLayout {
         val s = rows(t, p, w)?.takeIf { it.size <= most }?.joinToString("\n") ?: t
         return StaticLayout.Builder.obtain(s, 0, s.length, p, w).setLineSpacing(0f, spacing).setIncludePad(false)
+            .setAlignment(if (right && Bidi(t, Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseIsLeftToRight()) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL)
             .setBreakStrategy(LineBreaker.BREAK_STRATEGY_BALANCED).setMaxLines(most).setEllipsize(TextUtils.TruncateAt.END).build()
     }
 
@@ -225,34 +232,51 @@ object ShareCard {
 
     private fun Canvas.put(l: StaticLayout, x: Float, y: Float) { save(); translate(x, y); l.draw(this); restore() }
 
-    /** The chosen lines, each with its translation under it. */
-    internal class Block(lines: List<ShareLine>, w: Int, val size: Float, shadow: Boolean, most: Pair<Int, Int> = ROWS[0], apart: Float = BETWEEN) {
+    /** The chosen lines, each with its translation and its background vocals under it; a duet's on their two sides, [narrow]: with room free on the other. */
+    internal class Block(lines: List<ShareLine>, private val w: Int, val size: Float, shadow: Boolean, most: Pair<Int, Int> = ROWS[0], apart: Float = BETWEEN, narrow: Boolean = true) {
+        private class Row(val main: StaticLayout, val sub: StaticLayout?, val behind: StaticLayout?, val right: Boolean)
         private val main = ink(size, 700, Color.WHITE, shadow).apply { letterSpacing = -0.01f }
         private val sub = ink(size * 0.64f, 600, 0xD1FFFFFF.toInt(), shadow)
-        private val rows = lines.map { l -> lay(l.text, main, w, most.first) to l.trans?.let { lay(it, sub, w, most.second) } }
+        private val back = ink(size * BACK, 700, BACK_INK, shadow)
+        private val lw = if (narrow && ShareLine.duet(lines)) (w * DUET).toInt() else w
+        private val rows = lines.map { l ->
+            Row(lay(l.text, main, lw, most.first, right = l.right), l.trans?.let { lay(it, sub, lw, most.second, right = l.right) }, l.behind?.let { lay(it, back, lw, most.second, right = l.right) }, l.right)
+        }
         private val within = (size * 0.12f).toInt()
+        private val under = (size * 0.2f).toInt()
         private val between = (size * apart).toInt()
+        private fun tall(r: Row) = r.main.height + (if (r.sub != null) r.sub.height + within else 0) + if (r.behind != null) r.behind.height + under else 0
         /** How many rows of letters there are in all. */
-        val count = rows.sumOf { (a, b) -> a.lineCount + (b?.lineCount ?: 0) }
-        val height = rows.sumOf { (a, b) -> a.height + if (b != null) b.height + within else 0 } + between * max(0, rows.size - 1)
+        val count = rows.sumOf { it.main.lineCount + (it.sub?.lineCount ?: 0) + (it.behind?.lineCount ?: 0) }
+        val height = rows.sumOf(::tall) + between * max(0, rows.size - 1)
         /** Where each line stands, the first at [x], [top]. */
         fun spots(x: Float, top: Float): List<Spot> {
             var y = top
-            return rows.map { (a, b) -> Spot(x, y, a, b, y + a.height + within).also { y += a.height + (if (b != null) b.height + within else 0) + between } }
+            return rows.map { r ->
+                val subY = y + r.main.height + within
+                Spot(if (r.right) x + w - lw else x, y, r.main, r.sub, subY, r.behind, (if (r.sub != null) subY + r.sub.height else y + r.main.height) + under).also { y += tall(r) + between }
+            }
         }
     }
 
     /**
      * A story's lines: the largest of [sizes] at which they take no more than [room]. One over a card's own size [base]
      * only where it breaks no line that [base] leaves whole. Where not even the smallest will do they stand closer, in
-     * [last] if there is more room to give; then the translations go, and only then are rows cut.
+     * [last] if there is more room to give, and a duet's take the whole width; then the background vocals go, then the
+     * translations, and only then are rows cut.
      */
     private fun fit(lines: List<ShareLine>, w: Int, shadow: Boolean, room: Int, sizes: FloatArray, base: Float, last: Int = room): Block {
-        val whole = Block(lines, w, base, shadow).count
-        for (s in sizes) { val b = Block(lines, w, s, shadow); if (b.height <= room && (s <= base || b.count <= whole)) return b }
-        for (l in listOf(lines, lines.map { it.copy(trans = null) })) { val b = Block(l, w, sizes.last(), shadow, apart = CLOSER); if (b.height <= last) return b }
-        for (r in ROWS.drop(1)) { val b = Block(lines, w, sizes.last(), shadow, r, CLOSER); if (b.height <= last) return b }
-        return Block(lines, w, sizes.last(), shadow, ROWS.last(), CLOSER)
+        fun whole(l: List<ShareLine>): Block? {
+            val rows = Block(l, w, base, shadow).count
+            return sizes.toList().firstNotNullOfOrNull { s -> Block(l, w, s, shadow).takeIf { it.height <= room && (s <= base || it.count <= rows) } }
+        }
+        fun close(l: List<ShareLine>, most: Pair<Int, Int> = ROWS[0], narrow: Boolean = false) = Block(l, w, sizes.last(), shadow, most, CLOSER, narrow).takeIf { it.height <= last }
+        fun all(l: List<ShareLine>) = whole(l) ?: close(l, narrow = true) ?: close(l)
+        all(lines)?.let { return it }
+        val bare = lines.map { it.copy(behind = null) }
+        if (bare != lines) all(bare)?.let { return it }
+        close(bare.map { it.copy(trans = null) })?.let { return it }
+        return ROWS.drop(1).firstNotNullOfOrNull { close(bare, it) } ?: Block(bare, w, sizes.last(), shadow, ROWS.last(), CLOSER, narrow = false)
     }
 
     /** A card's lines: at its own size [base], or the largest of [sizes] at which they take no more than [room]; never cut to fit it. */
@@ -340,7 +364,7 @@ object ShareCard {
 
         fun lines(b: Block, x: Float, top: Float) {
             spots = b.spots(x, top)
-            if (which and LINES != 0) for (l in spots) { c.put(l.main, l.x, l.y); l.sub?.let { c.put(it, l.x, l.subY) } }
+            if (which and LINES != 0) for (l in spots) { c.put(l.main, l.x, l.y); l.sub?.let { c.put(it, l.x, l.subY) }; l.behind?.let { c.put(it, l.x, l.behindY) } }
         }
 
         fun names(n: Names, x: Float, top: Float) { if (which and HEADER != 0) n.draw(c, x, top) }
