@@ -30,6 +30,9 @@ class LinkScreenTest : PcWindowRig() {
     override val net get() = wifi.net
     private lateinit var other: PcApp
 
+    /** (the rig's songs are 8 s long: on a slow machine the one looked for has given way to the next, or the last has ended) */
+    override fun before() { for (n in 1..2) File(dir, "music/가수 1/새벽 산책/0$n - 노래 $n.wav").apply { check(isFile) }.writeBytes(silence(n)) }
+
     @After fun closeOther() { if (::other.isInitialized) other.close(); wifi.cut() }
 
     private fun ui(f: () -> Unit) = EventQueue.invokeAndWait(f)
@@ -134,7 +137,7 @@ class LinkScreenTest : PcWindowRig() {
         songs()
         another()
         ui { other.link.startPairing(); app.link.join((other.link.core.now().pairing as Pairing.Showing).code) }
-        ui { other.play.playLocal(other.library.songs.sortedBy { it.title }, 1) }
+        ui { other.play.playLocal(other.library.songs.filter { it.title == "노래 2" }, 0) }
         val row = "거실 태블릿"
         val plays = app.getString(R.string.pc_link_plays, "노래 2")
         shotUntil("link_playing") { app.link.peers.value.any { it.title == "노래 2" } }
