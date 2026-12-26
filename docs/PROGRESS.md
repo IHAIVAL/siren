@@ -19,7 +19,7 @@
 
 **SP4가 부를 곳**
 
-1. Soloist를 켜기 **전에** `PipeVoice.open(context, pipe, ahead, told)`. 파이프는 이때 새로 만들어짐. 환경 변수 `SLR_PULSE_FIFO`와 `SLR_PULSE_AHEAD`에 그 두 파일의 자리. Soloist를 한 번 켤 때마다 하나씩 새로 열고, 끝나면 `release()`.
+1. 차례는 `LinuxRuntime.prepare()`(SP1) → `PipeVoice.open(context, runtime.pipe, runtime.ahead, told)` → `LinuxRuntime.start(Program.SOLOIST, …)`. `open`이 그 자리에 파이프를 새로 만들므로 반드시 켜기 **전에**. Soloist를 한 번 켤 때마다 하나씩 새로 열고, 끝나면 `release()`.
 2. 소리가 오면 저절로 남. `Told.flows(true/false)`에서 오디오 포커스를 얻고 놓음. 전화 같은 때는 `pause()`(바로 조용해지고 잃는 것 없음), 돌아오면 `play()`. 포커스를 얻은 뒤에만 내려면 열자마자 `pause()`해 둠.
 3. `Told.failed`(파이프가 어긋남, 출력이 안 열림): 새로 켬. `Told.unsupported`: 웹 플레이어로.
 4. `setVolume(k)`: Spotify의 음량 막대. **0~100을 샘플에 곱할 수로 바꾸는 법은 정하지 않았음**(SP4). 100은 1이어야 함. `fade(…)`는 기다릴 시간(ms)을 돌려주고, 유선 무손실 중에는 0(페이드 없음).
@@ -45,7 +45,7 @@
 - 코어 전체 통과. 새것: `core/siren-audio/tests/pipe.rs` 15개(진짜 파이프와 지어낸 글), `ring.rs`와 FFI에 하나씩.
 - 폰: `PipeVoiceTest` 17개, `SignalPathTest`·`WiredLosslessTest`·`SignalPathPageTest`에 더함. 있던 `WiredLosslessTest`와 `SongVoiceTest`는 고치지 않고 통과.
 - SP1(`mpxif9`)의 소리 대역과 이 엔진을 컴퓨터에서 직접 이어 봄(저장소 밖): 샘플이 모두 순서대로 그대로 옴, 멈춤·이어 감·비움·끝이 맞음, 대역이 프로그램에 답하는 "들린 위치"가 실제로 들린 것과 0~22ms 차이.
-- 전체: 폰 단위 테스트 전체, 폰 동작 테스트 129묶음 전체, PC 앱 259개(251 통과, 전부터 조건부로 건너뛰는 8) 모두 실패 없음. 폰의 두 묶음은 한 번에 끝까지 돌린 것이 아니라 나눠 돌린 것임: 단위는 도중에 메모리가 모자라 끊겨 남은 묶음을 따로, 동작은 세 번에 나눠. `desktop/native`도 새 코어와 잠금 파일(`--locked`)로 컴파일됨.
+- 전체: 폰 단위 테스트 전체, 폰 동작 테스트 129묶음 전체, PC 앱 259개(251 통과, 전부터 조건부로 건너뛰는 8) 모두 실패 없음. 폰의 두 묶음은 한 번에 끝까지 돌린 것이 아니라 나눠 돌린 것임: 단위는 도중에 메모리가 모자라 끊겨 남은 묶음을 따로, 동작은 세 번에 나눠. `desktop/native`도 새 코어와 잠금 파일(`--locked`)로 컴파일됨. `checkFastMethodSizes` 통과.
 - SP1(`mpxif9`)과 SP3(`byppya`)의 브랜치와 각각 합쳐 봄(커밋하지 않음): 코드에 충돌 없음. 둘 다 이 문서 맨 위에 적으므로 여기만 손으로.
 
 **[실기기]** 없음(SP4 뒤에 같이). 유선 무손실은 내 곡에서도 아직 실기기에서 확인되지 않았음.
