@@ -3,7 +3,6 @@ package com.oneuibook.siren.next.desktop
 import com.oneuibook.siren.next.spotify.DeviceNames
 import java.io.File
 import java.io.FileInputStream
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
 
@@ -17,14 +16,10 @@ object Pc {
 
     /**
      * This computer on Spotify Connect, whichever of Siren's players plays: with its own name, or two PCs of one account
-     * could not be told apart. A name that is not plain letters (it goes on a command line and into a page) is a short code.
+     * could not be told apart ([DeviceNames.pcConnectName]).
      */
     val connectName: String get() = connectName(name)
-    fun connectName(of: String): String = when {
-        of.isEmpty() -> "Siren PC"
-        of.length <= 32 && of.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_' } -> "Siren PC ($of)"
-        else -> "Siren PC (%04X)".format(Locale.ROOT, of.hashCode() and 0xFFFF)
-    }
+    fun connectName(of: String): String = DeviceNames.pcConnectName(of)
 
     /** Whether the Connect device [name] of Spotify's kind [type] is an app on this very computer: Siren's own, or Spotify's. */
     fun isHere(name: String, type: String): Boolean =

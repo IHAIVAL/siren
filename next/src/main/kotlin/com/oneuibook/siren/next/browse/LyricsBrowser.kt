@@ -37,8 +37,6 @@ import kotlinx.coroutines.withContext
  * the page, no file access.
  */
 object LyricsBrowser {
-    const val SEARCH = "https://www.google.com/search?q="
-
     /** The views of the browser that is open (for the checks). */
     class Open(val dialog: Dialog, val web: WebView, val link: TextView, val status: TextView, val close: TextView)
 
@@ -46,8 +44,7 @@ object LyricsBrowser {
         private set
 
     /** The search's address for [words] and the language's word for "lyrics". */
-    fun searchUrl(words: String, lyricsWord: String): String =
-        SEARCH + java.net.URLEncoder.encode((words.trim() + " " + lyricsWord).trim(), "UTF-8")
+    fun searchUrl(words: String, lyricsWord: String): String = LyricsPages.searchUrl(words, lyricsWord)
 
     /**
      * Where the browser goes for a link to [url]: the address itself for https, the https fallback of an app link
@@ -65,22 +62,19 @@ object LyricsBrowser {
     }
 
     /** The most of a page's HTML that is read for its lyrics (a Namuwiki article is about 1 MB). */
-    const val PAGE_MAX = 4_000_000
+    const val PAGE_MAX = LyricsPages.PAGE_MAX
 
     /** The page on screen's HTML, as the browser has it now, or null. Main thread. */
-    private suspend fun pageHtml(w: WebView): String? = kotlinx.coroutines.withTimeoutOrNull(3000) {
+    private suspend fun pageHtml(w: WebView): String? = kotlinx.coroutines.withTimeoutOrNull(LyricsPages.HTML_MS) {
         kotlinx.coroutines.suspendCancellableCoroutine { k ->
             try {
-                w.evaluateJavascript("(function(){var d=document.documentElement;return d?d.outerHTML:''})()") { v -> if (k.isActive) k.resume(decodeJsString(v)) {} }
+                w.evaluateJavascript(LyricsPages.HTML) { v -> if (k.isActive) k.resume(decodeJsString(v)) {} }
             } catch (e: Throwable) { if (k.isActive) k.resume(null) {} }
         }
     }
 
     /** evaluateJavascript's answer (a JSON string, or "null") as text; null when empty or too long. */
-    fun decodeJsString(v: String?): String? {
-        if (v.isNullOrEmpty() || v == "null" || v.length > PAGE_MAX) return null
-        return runCatching { org.json.JSONArray("[$v]").getString(0) }.getOrNull()?.takeIf { it.isNotEmpty() }
-    }
+    fun decodeJsString(v: String?): String? = LyricsPages.decodeJsString(v)
 
     fun activity(c: Context): Activity? {
         var x: Context? = c
@@ -185,10 +179,7 @@ object LyricsBrowser {
                     LyricsLink.Outcome.OK -> { done(); try { d.dismiss() } catch (_: Exception) {} }
                     // (a YouTube video without captions: its picture is being read; the browser closes as when linked)
                     LyricsLink.Outcome.READING -> { reading(); try { d.dismiss() } catch (_: Exception) {} }
-                    LyricsLink.Outcome.UNSUPPORTED -> status.setText(R.string.lyrics_hook_unsupported)
-                    LyricsLink.Outcome.NOTHING -> status.setText(R.string.lyrics_hook_failed)
-                    LyricsLink.Outcome.HAS_TRANS -> status.setText(R.string.lyrics_video_has_trans)
-                    LyricsLink.Outcome.NO_FIT -> status.setText(R.string.lyrics_hook_no_fit)
+                    else -> LyricsPages.said(out)?.let(status::setText)
                 }
             }
         }

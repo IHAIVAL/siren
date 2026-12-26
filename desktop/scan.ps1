@@ -47,5 +47,22 @@ foreach ($level in "Default", "High") {
         if ($code -ne 0) { $found = $true; ($said -split "`r?`n") | Where-Object { $_.Trim() } | ForEach-Object { Say "    $_" } }
     }
 }
-foreach ($d in @(Get-MpThreatDetection)) { if ($d) { $found = $true; Say "detected: $((Get-MpThreat -ThreatID $d.ThreatID).ThreatName) in $($d.Resources -join ', ')" } }
+# What Defender met anywhere else on this machine counts too, but for one thing: a program of the build machine itself that was
+# running before this job began (GitHub's own provjobd.exe, 12-26). All must be so: nothing of it lies in our folders, and
+# each process it names started before the job's worker. Whatever cannot be told counts as found.
+$worker = Get-Process Runner.Worker -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1
+$ours = @($Path | ForEach-Object { (Resolve-Path $_).Path }) + @((Get-Location).Path)
+function BeforeUs($d) {
+    if (!$worker) { return $false }
+    $all = @($d.Resources)
+    foreach ($r in $all) { foreach ($o in $ours) { if ("$r".IndexOf($o, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $false } } }
+    $starts = @($all | ForEach-Object { if ("$_" -match 'ProcessStart:(\d+)') { [DateTime]::FromFileTimeUtc([long]$Matches[1]) } })
+    if ($starts.Count -eq 0) { return $false }
+    return @($starts | Where-Object { $_ -ge $worker.StartTime.ToUniversalTime() }).Count -eq 0
+}
+foreach ($d in @(Get-MpThreatDetection)) {
+    if (!$d) { continue }
+    $what = "$((Get-MpThreat -ThreatID $d.ThreatID).ThreatName) in $($d.Resources -join ', ')"
+    if (BeforeUs $d) { Say "the build machine's own, running before this job: $what" } else { $found = $true; Say "detected: $what" }
+}
 Done $(if ($found) { 1 } else { 0 })

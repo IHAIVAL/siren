@@ -255,6 +255,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And output/RemoteRouteSystemTest (Android 16 and 17 whole, with the system server's code: too much memory beside the rest).
 val systemSide = "*.RemoteRouteSystemTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(systemSide) } }
+// And ui/DeviceMenuShellTest (the list of devices opened and pressed in the whole app).
+val deviceMenu = "*.DeviceMenuShellTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(deviceMenu) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -285,6 +288,7 @@ afterEvaluate {
         filter { includeTestsMatching(previewPage) }
         filter { includeTestsMatching(giveSheet) }
         filter { includeTestsMatching(systemSide) }
+        filter { includeTestsMatching(deviceMenu) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

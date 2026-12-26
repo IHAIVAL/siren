@@ -238,6 +238,9 @@ class FontsTest {
         StartPage.set(prefs, StartPage.LAST); assertEquals("none yet", Tab.HOME, StartPage.tab(prefs, bar))
         StartPage.seen(prefs, Tab.EXPLORE); StartPage.seen(prefs, Tab.SEARCH)
         assertEquals("search is none", Tab.EXPLORE, StartPage.tab(prefs, bar))
+        StartPage.seen(prefs, Tab.PREVIEW)
+        assertEquals("the preview feed would sound as Siren opens", Tab.EXPLORE, StartPage.tab(prefs, bar + NavTabs.PREVIEW))
+        StartPage.set(prefs, StartPage.FIRST); assertEquals(Tab.LIBRARY, StartPage.tab(prefs, listOf(NavTabs.PREVIEW) + bar)); StartPage.set(prefs, StartPage.LAST)
         assertEquals("no longer on the bar", Tab.HOME, StartPage.tab(prefs, bar.take(3)))
         // (the song previews sound by themselves: Siren never opens on them)
         val heard = listOf(NavTabs.PREVIEW) + bar

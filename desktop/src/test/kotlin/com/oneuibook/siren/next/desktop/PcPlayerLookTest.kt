@@ -155,6 +155,8 @@ class PcPlayerLookTest : PcWindowRig() {
         val before = shot("player_late_before", 1.2f)
         val c = cover(true)
         val l = app.library.songs.filter { it.trackNo == 1 || it.title.endsWith("1") || it.title.endsWith("6") }.distinctBy { it.album }
+        // (a cover still on its way from the first asking would come in spite of the wait below: a slow machine)
+        until("the covers are still being made") { app.store.value.let { listOfNotNull(it.track) + it.upNext }.all { app.art.ready.value[it.id]?.whole == true } }
         val come = CountDownLatch(1)
         val read = app.art.local!!
         app.art.local = { come.await(20, TimeUnit.SECONDS); read(it) }

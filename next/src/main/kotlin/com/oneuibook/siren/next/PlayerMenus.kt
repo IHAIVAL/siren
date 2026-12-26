@@ -97,11 +97,8 @@ class PlayerMenus(
                 is Outputs.Row.Local, is Outputs.Row.Siren, is Outputs.Row.Connect ->
                     e += MenuEntry(outputs.name(activity, r), glyph = outputs.glyph(activity, r), checked = r.current, checkable = true,
                         dim = r is Outputs.Row.Connect && r.device.restricted) { pick(r) }
-                is Outputs.Row.ConnectNote -> e += MenuEntry(str(if (r.limited) R.string.output_limit else R.string.output_no_devices))
+                is Outputs.Row.ConnectNote -> e += MenuEntry(str(if (r.limited) R.string.output_limit else R.string.output_no_devices), kind = MenuEntry.Kind.NOTE)
                 Outputs.Row.FindBluetooth -> e += MenuEntry(str(R.string.output_find_bt), glyph = Glyph.BLUETOOTH) { pick(r) }
-                Outputs.Row.ConnectHeader -> {}
-                // (Siren 링크: the user's other Sirens; the one this device is the remote of is checked)
-                Outputs.Row.SirenHeader -> e += MenuEntry(str(R.string.link_title))
             }
             if (spotify) e += MenuEntry(str(R.string.open_spotify_app), BIcon.LINK) { ItemMenu.openInSpotify(activity, "spotify:") }
             e

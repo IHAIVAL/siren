@@ -87,13 +87,15 @@ object LinkWire {
 
     fun json(p: Peer): JSONObject = JSONObject().put("id", p.id).put("name", p.name).put("form", p.form).put("app", p.app)
         .put("spotifyDevice", p.spotifyDevice).put("title", p.title).put("artist", p.artist).put("playing", p.playing)
+        .apply { if (p.spotifyName.isNotEmpty()) put("spotifyName", p.spotifyName) }
 
     fun peer(o: JSONObject?): Peer? {
         if (o == null) return null
         val id = o.optString("id")
         if (!Peer.validId(id)) return null
         return Peer(id, o.optString("name").take(60), o.optString("form", "PHONE"), o.optString("app").take(32), o.optString("spotifyDevice").take(80),
-            o.optString("title").take(200), o.optString("artist").take(200), o.optBoolean("playing"))
+            o.optString("title").take(200), o.optString("artist").take(200), o.optBoolean("playing"),
+            o.optString("spotifyName").take(80))
     }
 }
 
@@ -174,6 +176,8 @@ data class Peer(
     val title: String = "",
     val artist: String = "",
     val playing: Boolean = false,
+    /** What its players are called on Spotify Connect (after 3.20.0). */
+    val spotifyName: String = "",
 ) {
     companion object {
         fun validId(id: String) = id.length in 8..32 && id.all { it.isLetterOrDigit() }
