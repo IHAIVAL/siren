@@ -2,6 +2,30 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC A1: 독점 출력(비트 그대로)과 신호 경로 카드 (2026-12-26, 브랜치 `claude/project-thread-80l71f`, `h2ucww` `4fffb5f63` 위)
+
+지시서: `docs/PC_FEATURES_PLAN.md` 10.7의 A1(`claude/project-thread-jn2rzn` `3261a68a`). 새 라이브러리 없음(승인된 `windows` 크레이트). **실제 사운드카드에서 열어 본 적이 없음**: 개발 컨테이너는 Linux이고 GitHub의 Windows에는 사운드카드가 없음. PC 빌드는 "Try the first PC test app"이 만듦.
+
+- **스위치**: 설정 > 소리 "독점 출력 (비트 그대로)", 기본 꺼짐. 이 PC에만 기억하고(`settings`의 `exclusive`) 백업에 넣지 않음. 켜면 내 파일·음악 서버·YouTube Music 곡이 Windows 믹서를 거치지 않고 곡의 속도로 나감. 멈추고 0.3초 뒤 기기를 놓아 다른 프로그램이 다시 들림. 다시 재생하면 멈춘 자리에서 이어짐.
+- **Windows 쪽**(`desktop/native/src/exclusive.rs`): WASAPI 독점, 이벤트 방식, 자기 스레드(MMCSS "Pro Audio"). 형식은 32 / 24 in 32 / 24 / 16비트 중 기기가 받는 가장 넓은 것. 소리 스레드에서 잠금·메모리 할당 없음(할당을 세는 테스트). 공유 출력(cpal)은 그대로.
+- **기기가 안 받는 속도**: 코어가 가장 가까운 것으로 바꿈(같은 배수 먼저, `SoundEngine.takes`). 음질 줄은 "독점 출력 88.2kHz", 카드는 무엇을 무엇으로 바꿨는지.
+- **못 열 때**: 공유로 재생하고 한 번만 말함(다른 프로그램이 쓰는 중 / Windows 설정이 막음 / 맞는 형식 없음). 다음에 재생할 때 다시 해 봄. 열리지 않았으면 "독점"이라는 말은 어디에도 없음.
+- **규칙은 폰의 유선 무손실과 같음**(`WiredRules`를 `SongOut`이 채움): 그동안 크로스페이드, 페이드, ReplayGain, 밸런스, 잠자기 타이머의 줄임이 쉼. 뽑으면 설정과 관계없이 멈춤. "비트 그대로"는 코어가 잰 것(`plain`)이 바뀌지 않았고 속도와 비트가 모두 들어갈 때만.
+- **음질 줄**: 재생 바의 자리가 좁아(창 1100 dp에서 약 137 dp) 수치 대신 "FLAC · 비트 그대로"로 줄임(속도를 바꿨을 때는 "독점 출력 88.2kHz"만). 눌러 나오는 메뉴에는 수치도 같이. 그리는 파일(`PlayBar`, `WholePlayer`, `RightPanel`)은 건드리지 않고 `Quality.steps()`에서 만듦.
+- **합칠 때 볼 것**: 코어의 FFI에 `takes`가 늘어남(코어 버전은 0.7.0 그대로 둠). `Quality`에 `way` 칸과 `wayOf`가 생김(폰은 늘 비어 있음). `PcWindowRig`에 `output()`, `Player`에 `alone`.
+- **알아 둘 것**: YouTube Music 곡은 이 모드에서도 밸런스와 타이머의 줄임이 적용됨(폰과 함께 쓰는 `LocalPlayback.level`이 `ytm:`을 빼 둠). 그때는 "비트 그대로"가 뜨지 않음.
+- **테스트**: 새 `ExclusiveTest` 11개, `ExclusivePageTest` 4개, 코어 2개, `desktop/native` 3개. 사운드카드가 있는 Windows에서만 도는 것 하나(`cargo test --lib -- --ignored --nocapture had_alone`, 작은 소리가 남). 앱의 자가 점검은 `exclusive.txt`에 적음(기기가 없으면 "no device, skipped").
+- **PC 전체 테스트**(컨테이너의 Linux, 418개, 24개는 부를 때만 도는 것): 하나 실패, `PcDeskTest`의 "the player's buttons are lit…"(`AssertionError: 645.0`, 단추 바로 아래 2픽셀의 색). 이 가지를 만들기 전의 `4fffb5f63`에서도 같은 값으로 실패하므로 이 변경 탓이 아님. 고치지 않고 둠.
+
+[실기기: 사용자의 PC와 DAC]
+- [ ] Siren 음량을 낮추고 스위치를 켠 뒤 44.1, 48, 96 kHz 곡을 이어서: 끊김이나 딱 소리 없이 나오고, DAC의 표시가 곡마다 바뀌는지
+- [ ] 음량 100 %에서 재생 바에 "비트 그대로"가 뜨는지
+- [ ] 재생 중 다른 프로그램(브라우저) 소리는 안 나고, 멈추면 다시 나는지
+- [ ] 재생 중 DAC를 뽑으면 멈추고, 다시 재생하면 스피커로 나오는지
+- [ ] 절전에서 깨어난 뒤 다시 재생되는지
+- [ ] 스위치를 끄면 곡이 이어지면서 평소처럼 나오는지
+- [ ] 이상하면 설정 > 정보 "상태 복사"의 글
+
 ## PC 0.11.1: 코드 점검의 고칠 것 여덟 묶음 (2026-12-26, 브랜치 `claude/project-thread-h2ucww`)
 
 0.11.0(`a7f9fe27`) 위에 폰의 3.19.0(`4ap90z` `a8d73169`)과 12-25 코드 점검의 여덟 묶음(`4ap90z` `00ac2d9d`)을 합침. 새 기능과 새 라이브러리 없음. 사용자에게 줄 것은 0.11.0의 답을 받은 뒤 하나로 함. 릴리스·태그·main 병합 없음.
