@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop
 
+import android.widget.Toast
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -273,6 +274,21 @@ class MiniWindowTest : PcWindowRig() {
         pass(0.4f)
         assertFalse(app.shell.mini)
         assertTrue("it is still there", menus.open)
+    }
+
+    @Test fun `what a key did is said in it, whole`() {
+        start(); still()
+        Toast.shown = { app.browse.menu.say(it) }
+        try {
+            for ((w, h) in listOf(320 to 320, 460 to 96, 280 to 96, 320 to 470)) {
+                enter(w, h)
+                assertTrue(key(Key.DirectionUp, ctrl = true))
+                shot("mini_said_${w}x$h", 0.4f).close()
+                val said = find(words = app.said!!)
+                assertTrue("$w $h: $said", said.left >= 0f && said.top >= 0f && said.right <= w && said.bottom <= h)
+                pass(2.6f)
+            }
+        } finally { Toast.shown = {} }
     }
 
     @Test fun `without a song, and without timed words, it says so little`() {
