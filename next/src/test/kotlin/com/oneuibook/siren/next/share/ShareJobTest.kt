@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.share
 
 import com.oneuibook.siren.next.browse.ShareJob
 import com.oneuibook.siren.next.browse.ShareLine
+import com.oneuibook.siren.next.lyrics.Backing
 import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
@@ -36,6 +37,28 @@ class ShareJobTest {
         assertEquals(listOf(null, null), ShareJob.lyrics(t, Lyrics(listOf(Line(-1, 0, "one"), Line(-1, 0, "two")), synced = false), 0).lines.map { it.sung })
         assertEquals(1, job.at)
         assertEquals("Paper Moon" to "Made Up Band", job.title to job.artist)
+    }
+
+    private val duet = Lyrics(listOf(
+        Line(500, 0, "作词 : Someone"),
+        Line(1_000, 4_000, "Leave the light on", trans = "불을 켜 둬", voice = 1, backing = Backing(3_500, 5_500, "light on", trans = "켜 둬")),
+        Line(5_000, 7_000, "I will be home", trans = "집에 갈게", voice = 2, backing = Backing(6_500, 7_800, "be home")),
+        Line(8_000, 9_000, "Two windows", voice = -1),
+        Line(10_000, 11_000, "One more mile", voice = 2),
+    ), synced = true)
+
+    /** (user 12-26, "공유할때 좌우로 안떠") a duet's lines go on the picture on the side they have on the lyrics page, with their background vocals. */
+    @Test fun aDuetsLinesKeepTheirSides() {
+        val lines = ShareJob.lyrics(t, duet, 0).lines
+        val page = LyricsTimeline.shown(duet, sing = false, preview = false).filter { !it.credit }
+        assertEquals(listOf(false, true, false, true), page.map { it.right })
+        assertEquals(page.map { Triple(it.text, it.right, it.behind?.text) }, lines.map { Triple(it.text, it.right, it.behind) })
+        assertEquals(listOf("light on", "be home", null, null), lines.map { it.behind })
+        // some of them: each where it was, also where the first chosen is the other singer's
+        assertEquals(listOf(true, false), ShareLine.together(lines.slice(1..2)).map { it.right })
+        assertEquals(lines, ShareLine.together(lines))
+        // only one singer's: as any song's
+        for (one in listOf(listOf(1, 3), listOf(0, 2), listOf(1))) assertEquals(one.map { lines[it].copy(right = false, behind = null) }, ShareLine.together(one.map { lines[it] }))
     }
 
     /** A line held on the lyrics page is the same line among those to choose from, also one sung twice; a credit is none. */
