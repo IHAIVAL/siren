@@ -141,3 +141,4 @@
 203	3.18.0	320efc5	2026-12-25T04:53:11Z	siren-3.18.0-b203-320efc5.apk	3.18.0: ci: the APK and the tests are two jobs side by side
 206	3.19.0	e8616ef	2026-12-25T10:47:06Z	siren-3.19.0-b206-e8616ef.apk	3.19.0: docs: what the test build holds
 209	3.20.0	38a4337	2026-12-26T04:39:56Z	siren-3.20.0-b209-38a4337.apk	3.20.0: test build: stutter round 4, home board, duet sharing, the eight audit groups; update-check from 3.19.0
+211	3.20.0	f6bfd6c	2026-12-26T09:23:12Z	siren-3.20.0-b211-f6bfd6c.apk	3.20.0: a Canvas song no longer stops the screen: the player's values are worked out again only in a step (stutter round 4 V1-b)
