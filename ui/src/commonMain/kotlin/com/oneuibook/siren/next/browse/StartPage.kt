@@ -19,7 +19,8 @@ enum class StartPage(val key: String) {
         fun set(p: SharedPreferences, v: StartPage) = p.edit().putString(PREF, v.key).apply()
 
         internal fun tab(p: SharedPreferences, places: List<String>): Tab {
-            val there = places.mapNotNull(NavTabs::tabOf)
+            // (never the preview feed: Siren would sound by itself as it opens)
+            val there = places.mapNotNull(NavTabs::tabOf) - Tab.PREVIEW
             return when (of(p)) {
                 HOME -> null
                 FIRST -> there.firstOrNull()
@@ -27,7 +28,7 @@ enum class StartPage(val key: String) {
             } ?: Tab.HOME
         }
 
-        /** (not the preview feed either: Siren would sound by itself as it opens) */
+        /** (the preview feed leaves the tab before it) */
         internal fun seen(p: SharedPreferences, t: Tab) { if (t != Tab.SEARCH && t != Tab.PREVIEW) p.edit().putString(SEEN, t.name).apply() }
     }
 }
