@@ -61,7 +61,7 @@ internal object CiSoloist {
             step("announced", 10) { place != null }
             // (as Spotify's app does when this phone is picked there)
             val p = main { place!! }
-            Socket(InetAddress.getLoopbackAddress(), p.port).use { s ->
+            Socket(InetAddress.getByName("127.0.0.1"), p.port).use { s ->
                 s.getOutputStream().write("GET ${p.path}?action=getInfo HTTP/1.1\r\nHost: phone\r\n\r\n".toByteArray())
                 s.getInputStream().readBytes()
             }
