@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC app's settings over what it shares with the phone (docs/PC_FEATURES_PLAN.md 5.2). -->
+<resources>
+    <string name="pc_balance_note">For your own files and YouTube Music. Spotify\'s player has no balance.</string>
+    <string name="pc_language_note">Changes at once. Titles that come from YouTube Music change the next time Siren starts.</string>
+    <string name="pc_scrobble_waiting">Listens waiting to be sent</string>
+    <string name="pc_scrobble_send">Send now</string>
+    <string name="pc_scrobble_asking">Connecting…</string>
+    <string name="pc_scrobble_page">Open the %1$s page</string>
+    <string name="pc_licenses_none">This copy was started from a build, so the license texts aren\'t beside it.</string>
+    <string name="pc_storage_again">Kept to open faster</string>
+    <string name="pc_storage_clear">Clear</string>
+    <string name="pc_storage_pictures_note">Covers and artist photos. They are fetched again when needed.</string>
+    <string name="pc_storage_lyrics_note">Lyrics found before. They are looked up again when a song plays.</string>
+    <string name="pc_storage_artists_note">Artist pages you opened before.</string>
+    <string name="pc_cover_out">Remove the cover of %1$s</string>
+</resources>

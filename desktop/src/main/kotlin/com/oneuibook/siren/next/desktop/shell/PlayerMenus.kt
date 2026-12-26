@@ -13,15 +13,17 @@ import com.oneuibook.siren.next.browse.SharePick
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.desktop.Pc
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.design.clipOf
 import com.oneuibook.siren.next.desktop.design.menuHead
 import com.oneuibook.siren.next.desktop.design.menuNote
 import com.oneuibook.siren.next.desktop.ffi.soundPlaces
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.ofYtm
+import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.playback.SleepTimer
 import com.oneuibook.siren.next.playlist.AppLike
+import com.oneuibook.siren.next.settings.CanvasLook
 import com.oneuibook.siren.next.spotify.Device
-import com.oneuibook.siren.next.spotify.DeviceNames
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Glyph
@@ -31,6 +33,11 @@ import com.oneuibook.siren.next.ui.SongInfoLoad
 import com.oneuibook.siren.next.ytm.Ytm
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 
 /** The playing song's menus. */
 internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, private val shell: ShellState) {
@@ -49,7 +56,7 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         // (another device plays: what comes out of it is its own)
         if (s.output.elsewhere) {
             host.pop(listOf(MenuEntry(if (from == null) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, from), BIcon.WAVE),
-                MenuEntry(str(R.string.snd_switch_output), glyph = app.glyphOf(s.output.type)) { output() }), heading = str(R.string.quality_remote, s.output.name), anchor = host.anchor("quality"))
+                MenuEntry(str(R.string.snd_switch_output), glyph = app.glyphOf(s.output)) { output() }), heading = str(R.string.quality_remote, s.output.name), anchor = host.anchor("quality"))
             return
         }
         // (the way to lossless, where songs come in less though it is on)
@@ -60,9 +67,9 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
     }
 
     /**
-     * Where the music plays, one list (docs/PC_FOUNDATION_PLAN.md 4.6): this PC or another of the Spotify account's devices, which then
-     * plays it itself, and under that this PC's own outputs. Those hold for the user's own files and YouTube Music; Spotify always
-     * plays where Windows does, and with one of its songs on the list only says so.
+     * Where the music plays, one short list: this PC, the user's other Sirens (Siren 링크), then the Spotify account's other devices,
+     * which play it themselves. Who is in it and in which order is the phone's rule ([Outputs.rows]). Under it this PC's own outputs, only
+     * where there is one to choose: they hold for the user's own files and YouTube Music (Spotify always plays where Windows does).
      */
     fun output() {
         val s = app.store.value
@@ -73,16 +80,31 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         var limited = false
         var places: List<com.oneuibook.siren.next.desktop.ffi.SoundPlace> = emptyList()
         fun rows(): List<MenuEntry> {
+            val link = app.link
             val out = app.store.value.output
             val e = ArrayList<MenuEntry>()
             e += menuHead(str(R.string.pc_devices))
             e += MenuEntry(str(R.string.pc_this), glyph = Glyph.DEVICE_PC, checked = !out.elsewhere, checkable = true) { app.toThisPc() }
-            // (another Siren's own player is listed only while it is the one playing, as on the phone; Spotify's app on this PC is this PC)
-            val others = devices.orEmpty().filter { !app.device.owns(it.id) && !Pc.isHere(it.name, it.type) && (!DeviceNames.isRegistered(it.name) || out.remote && it.id == out.id) }
-            for (d in others) e += MenuEntry(d.name, glyph = app.glyphOf(d.type), checked = out.remote && d.id == out.id, checkable = true, dim = d.restricted) { app.connect.transfer(d) }
-            if (connect && others.isEmpty()) e += menuNote(str(if (asking) R.string.pc_devices_looking else if (limited) R.string.output_limit else R.string.output_no_devices))
-            e += menuHead(str(R.string.pc_outputs))
-            if (spotify) e += menuNote(str(R.string.pc_output_spotify)) else {
+            val paired = link.on && link.paired()
+            // (Spotify's app on this PC is this PC)
+            val there = devices.orEmpty().filter { !app.device.owns(it.id) && !Pc.isHere(it.name, it.type) }
+            val others = Outputs.rows(out, emptyList(), null, there, null, spotify = connect, sirens = if (paired) link.peers.value else emptyList(), sirenLost = link.remote.lost)
+            for (r in others) when (r) {
+                is Outputs.Row.Siren -> e += siren(r)
+                is Outputs.Row.Connect -> e += MenuEntry(r.device.name, glyph = Outputs.connectGlyph(r.device.type, r.device.name), checked = r.current, checkable = true, dim = r.device.restricted) { app.connect.transfer(r.device) }
+                else -> {}
+            }
+            // (one line at the most of what is missing)
+            val alone = e.size == 2
+            when {
+                asking -> e += menuNote(str(R.string.pc_devices_looking))
+                limited -> e += menuNote(str(R.string.output_limit))
+                paired && link.peers.value.isEmpty() -> e += menuNote(str(R.string.link_searching))
+                connect && alone -> e += menuNote(str(R.string.output_no_devices))
+            }
+            if (!paired) e += MenuEntry(str(R.string.pc_link_connect), BIcon.PLUS) { leave(); app.browse.open(Route.Settings("link")) }
+            if (!spotify && !out.elsewhere && places.size > 1) {
+                e += menuHead(str(R.string.pc_outputs))
                 val at = app.place?.takeIf { p -> places.any { it.id == p } }
                 e += MenuEntry(str(R.string.pc_default_output), glyph = Glyph.SPEAKER, checked = at == null, checkable = true) { app.goTo(null) }
                 for (p in places) e += MenuEntry(p.name, glyph = Glyph.SPEAKER, checked = at == p.id, checkable = true) { app.goTo(p.id) }
@@ -92,8 +114,33 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         host.pop(rows(), anchor = host.anchor("device"), minWDp = 288f)
         val mine = host.key
         fun again() = app.main.post { if (host.key == mine) host.update(rows()) }.let {}
+        finding?.cancel()
+        finding = app.link.running.combine(app.link.peers) { _, _ -> }.onEach { again() }.launchIn(scope)
+        app.link.wake()
         if (!spotify) app.io.execute { places = runCatching { soundPlaces() }.getOrDefault(emptyList()); again() }
         if (connect) app.connect.devices({ l -> devices = l; asking = false; again() }, { e -> limited = e.code == 429; asking = false; again() })
+    }
+
+    private val scope = MainScope()
+    /** The list that is open hears of Sirens that come and go. */
+    private var finding: Job? = null
+
+    /**
+     * Another Siren of the user's, with what it plays in small under its name. What a pick does is the phone's rule ([Outputs.pick]).
+     * Its song is said only while it plays there: a phone that shows what this window shows, because Spotify tells it, says the same song.
+     */
+    private fun siren(r: Outputs.Row.Siren): MenuEntry {
+        val p = r.peer
+        // (by its title alone: each player of Spotify's joins the artists its own way)
+        val here = app.store.value.track?.title?.trim()
+        val song = p.title.takeIf { p.playing && it.isNotEmpty() && !it.trim().equals(here, true) }
+        return MenuEntry(p.name, glyph = Outputs.sirenGlyph(p.form), checked = r.current, checkable = true, under = song?.let { str(R.string.pc_link_plays, it) }) {
+            for (step in Outputs.pick(r, app.store.value.output, null, somethingHere = app.store.value.track != null)) when (step) {
+                is Outputs.Step.Hand -> app.link.hand(step.peer)
+                is Outputs.Step.Attach -> app.link.attach(step.peer)
+                else -> {}
+            }
+        }
     }
 
     /** ⋯: the song's actions. */
@@ -138,6 +185,11 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         }
         if (app.play.standingIn) e += MenuEntry(str(R.string.not_this), BIcon.CLOSE) { menu.say(R.string.not_this_done); app.play.notThis() }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { shell.open(PanelTab.QUEUE); shell.leave() }
+        // (as on the phone: this song's cover in its clip's stead, until the app is closed)
+        val covered = t.id in app.canvas.covers.value
+        if (covered || app.clipOf(t.id) != null) e += MenuEntry(str(if (covered) R.string.canvas_show_clip else R.string.canvas_show_cover), if (covered) BIcon.VIDEO else BIcon.ALBUM) { app.canvas.showCover(t.id, !covered) }
+        // (Canvas for every song, until the app is closed or it is turned on again; no row while the settings have it off)
+        CanvasLook.menuTitle()?.let { e += MenuEntry(str(it), if (CanvasLook.offForNow) BIcon.VIDEO else BIcon.CLOSE) { CanvasLook.toggleForNow() } }
         e += MenuEntry(str(R.string.my_motion), BIcon.ALBUM) { app.myMotionAsk = MyMotionAsk(t, t.artist, t.album, t.artUrl) }
         val whole = app.queueEntries()
         if (whole.isNotEmpty()) e += MenuEntry(str(R.string.queue_save_shared), BIcon.QUEUE) {
@@ -145,6 +197,8 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         }
         val left = app.sleep.status(app)
         e += MenuEntry(if (left == null) str(R.string.sleep_timer) else str(R.string.sleep_timer) + " · " + left, BIcon.CLOCK, checked = app.sleep.active()) { sleepMenu(host.anchor("more")) }
+        // (the screen stays on while what plays covers the window)
+        if (shell.whole) e += MenuEntry(str(R.string.standby_mode), BIcon.EXPAND, checked = shell.standby, checkable = true) { shell.standBy(!shell.standby) }
         e += MenuEntry(str(R.string.pc_song_info), BIcon.INFO) { leave(); shell.open(PanelTab.INFO) }
         host.pop(e, anchor = host.anchor("more"))
     }

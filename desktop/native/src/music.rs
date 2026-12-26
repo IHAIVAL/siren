@@ -1,11 +1,12 @@
 //! The music in the user's folders on this PC: siren-folders on this computer's own disks, its scan kept in the app's
 //! folder, for Kotlin to show and to play.
 
-use siren_folders::index::{Index, Tags};
+use siren_folders::index::{File, Index, Tags};
 use siren_folders::scan::{Entry, Files, Scan};
 use siren_folders::songs::{self, AlbumArt, Place, Songs};
 use siren_folders::{names, tags};
 use siren_store::Kept;
+use std::collections::BTreeMap;
 use std::fs::{self, Metadata};
 use std::io;
 use std::path::PathBuf;
@@ -70,6 +71,116 @@ pub struct MusicSong {
     pub added: i64,
 }
 
+impl MusicSong {
+    fn of(s: &songs::Song) -> Self {
+        Self {
+            id: format!("{PLACE}.{}", s.key),
+            file: on_disk(&s.path).to_string_lossy().into_owned(),
+            title: s.title.clone(),
+            artist: s.artist.clone(),
+            album: s.album.clone(),
+            album_key: s.album_key.clone(),
+            album_group: s.album_group.clone(),
+            disc: s.disc,
+            track: s.track,
+            duration_ms: s.duration_ms,
+            added: s.added,
+        }
+    }
+}
+
+/// What a file has to end in to be music here, in small letters.
+#[uniffi::export]
+pub fn music_kinds() -> Vec<String> {
+    names::AUDIO.map(str::to_owned).to_vec()
+}
+
+#[derive(Debug, uniffi::Error)]
+pub enum SongReadError {
+    Failed { why: String },
+}
+
+impl std::fmt::Display for SongReadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self::Failed { why } = self;
+        f.write_str(why)
+    }
+}
+
+impl std::error::Error for SongReadError {}
+
+impl From<uniffi::UnexpectedUniFFICallbackError> for SongReadError {
+    fn from(e: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        Self::Failed { why: e.reason }
+    }
+}
+
+/// A song, or a video, that is no file here: a music server's, or YouTube's, which the core reads.
+#[uniffi::export(with_foreign)]
+pub trait SongBytes: Send + Sync {
+    fn size(&self) -> u64;
+    /// At most `len` bytes from `at` on; none at the end.
+    fn read(&self, at: u64, len: u32) -> Result<Vec<u8>, SongReadError>;
+}
+
+struct Read(Arc<dyn SongBytes>);
+
+impl tags::Bytes for Read {
+    fn size(&self) -> u64 {
+        self.0.size()
+    }
+
+    fn read(&self, at: u64, to: &mut [u8]) -> io::Result<usize> {
+        let len = u32::try_from(to.len()).unwrap_or(u32::MAX);
+        let got = self.0.read(at, len).map_err(io::Error::other)?;
+        let n = got.len().min(to.len());
+        to[..n].copy_from_slice(&got[..n]);
+        Ok(n)
+    }
+}
+
+fn elsewhere(song: Arc<dyn SongBytes>) -> tags::Elsewhere {
+    tags::Elsewhere(Arc::new(Read(song)))
+}
+
+/// What a song says of itself; "" or 0: nothing.
+#[derive(Debug, uniffi::Record)]
+pub struct SongTags {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub album_artist: String,
+    pub track: i32,
+    pub disc: i32,
+    pub duration_ms: i64,
+}
+
+/// None: not a song that can be read here.
+#[uniffi::export]
+pub fn song_tags_of(song: Arc<dyn SongBytes>) -> Option<SongTags> {
+    let t = tags::read(elsewhere(song))?;
+    Some(SongTags {
+        title: t.title,
+        artist: t.artist,
+        album: t.album,
+        album_artist: t.album_artist,
+        track: t.track,
+        disc: t.disc,
+        duration_ms: t.duration_ms,
+    })
+}
+
+/// The picture in it.
+#[uniffi::export]
+pub fn song_picture_of(song: Arc<dyn SongBytes>) -> Option<Vec<u8>> {
+    tags::picture(elsewhere(song))
+}
+
+#[uniffi::export]
+pub fn song_quality_of(song: Arc<dyn SongBytes>) -> Option<SongQuality> {
+    tags::quality(elsewhere(song)).map(SongQuality::of)
+}
+
 /// What a song file is made of; 0 or "": not known.
 #[derive(Debug, uniffi::Record)]
 pub struct SongQuality {
@@ -79,16 +190,21 @@ pub struct SongQuality {
     pub hz: u32,
 }
 
+impl SongQuality {
+    fn of(q: tags::Quality) -> Self {
+        Self {
+            codec: q.codec.to_owned(),
+            kbps: q.kbps,
+            bits: q.bits,
+            hz: q.hz,
+        }
+    }
+}
+
 /// `file`: [`MusicSong::file`]. Reads its head.
 #[uniffi::export]
 pub fn song_quality(file: String) -> Option<SongQuality> {
-    let q = tags::quality(file.as_ref())?;
-    Some(SongQuality {
-        codec: q.codec.to_owned(),
-        kbps: q.kbps,
-        bits: q.bits,
-        hz: q.hz,
-    })
+    tags::quality(file).map(SongQuality::of)
 }
 
 #[derive(uniffi::Object)]
@@ -97,6 +213,8 @@ pub struct MusicFolders {
     kept: Mutex<Kept>,
     /// The folders' pictures as [`MusicFolders::songs`] last had them.
     art: Mutex<Songs>,
+    /// The pictures of the files opened by themselves ([`MusicFolders::open`]), by their albums.
+    opened: Mutex<BTreeMap<String, AlbumArt>>,
     folders: Mutex<Vec<String>>,
     scanning: Mutex<()>,
     stop: AtomicBool,
@@ -117,6 +235,7 @@ impl MusicFolders {
             index: Mutex::new(index),
             kept: Mutex::new(kept),
             art: Mutex::default(),
+            opened: Mutex::default(),
             folders: Mutex::new(clean(&folders)),
             scanning: Mutex::new(()),
             stop: AtomicBool::new(false),
@@ -132,21 +251,7 @@ impl MusicFolders {
             folders: &folders,
         };
         let made = songs::songs(&place, &hold(&self.index), merge, &unknown);
-        let out = (made.songs.iter())
-            .map(|s| MusicSong {
-                id: format!("{PLACE}.{}", s.key),
-                file: on_disk(&s.path).to_string_lossy().into_owned(),
-                title: s.title.clone(),
-                artist: s.artist.clone(),
-                album: s.album.clone(),
-                album_key: s.album_key.clone(),
-                album_group: s.album_group.clone(),
-                disc: s.disc,
-                track: s.track,
-                duration_ms: s.duration_ms,
-                added: s.added,
-            })
-            .collect();
+        let out = (made.songs.iter()).map(MusicSong::of).collect();
         *hold(&self.art) = made;
         out
     }
@@ -207,19 +312,61 @@ impl MusicFolders {
         if stop() { Err(MusicError::Stopped) } else { Ok(()) }
     }
 
+    /// The one file at `path`, in none of the folders, as a song to play; None: it is no music file that is there. Reads it.
+    pub fn open(&self, path: String, unknown: String) -> Option<MusicSong> {
+        let path = if cfg!(windows) { path.replace('\\', "/") } else { path };
+        let path = path.trim_start_matches('/');
+        let there = fs::metadata(on_disk(path)).ok()?;
+        if !there.is_file() || !names::is_audio(names::last(path)) {
+            return None;
+        }
+        let file = File {
+            // (never a folder's song's: that one keeps its key when it is moved, and this may be what lies there now)
+            key: names::hash(&format!("opened:{path}")),
+            path: path.to_owned(),
+            size: there.len() as i64,
+            ..File::default()
+        };
+        let dir = names::parent(path);
+        // (only one that is named so: any picture may lie among what was downloaded)
+        let images: Vec<String> = Disks
+            .list(dir)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|e| e.name)
+            .collect();
+        let images: Vec<String> = images.into_iter().filter(|n| names::is_image(n)).collect();
+        let covers = names::named_cover(&images).map(|c| (dir.to_owned(), names::join(dir, c)));
+        let index = Index {
+            files: vec![file.with_tags(tags::read(on_disk(path)).as_ref())],
+            covers: covers.into_iter().collect(),
+            ..Index::default()
+        };
+        // (as if its folder was chosen: the name of the one above says nothing of the artist)
+        let place = Place {
+            id: PLACE,
+            label: "PC",
+            folders: &[dir.to_owned()],
+        };
+        let made = songs::songs(&place, &index, false, &unknown);
+        hold(&self.opened).extend(made.art);
+        made.songs.first().map(MusicSong::of)
+    }
+
     /// The scan under way ends soon, with what it has.
     pub fn stop(&self) {
         self.stop.store(true, Relaxed);
     }
 
-    /// The picture of an album of [`MusicFolders::songs`], as its file has it (JPEG, PNG, WebP). Reads files.
+    /// The picture of an album of [`MusicFolders::songs`], or of a file that was opened, as its file has it (JPEG, PNG, WebP). Reads files.
     pub fn picture(&self, album_key: String) -> Option<Vec<u8>> {
-        let AlbumArt { cover, song } = hold(&self.art).art.get(&album_key)?.clone();
+        let known = hold(&self.art).art.get(&album_key).cloned();
+        let AlbumArt { cover, song } = known.or_else(|| hold(&self.opened).get(&album_key).cloned())?;
         let own = || {
             let path = on_disk(&cover?);
             (fs::metadata(&path).ok()?.len() <= PICTURE_MAX).then(|| fs::read(path).ok())?
         };
-        own().or_else(|| tags::picture(&on_disk(&song)))
+        own().or_else(|| tags::picture(on_disk(&song)))
     }
 }
 
@@ -388,6 +535,42 @@ mod tests {
         // a folder the user took off the list goes with its songs
         m.scan(vec![text(&a)], Arc::new(Heard::default())).expect("scanned");
         assert_eq!(m.songs(true, "?".into()).len(), 2);
+    }
+
+    #[test]
+    fn a_file_by_itself_is_a_song_and_its_folder_stays_out() {
+        let dir = Scratch::new("music-open");
+        let down = dir.path("Down loads/받은 것");
+        put("song.flac", &down.join(" 07 - x.FLAC"));
+        put("plain.wav", &down.join("08 - Plain.wav"));
+        fs::write(down.join("notes.txt"), b"x").expect("written");
+        fs::write(down.join("holiday.jpg"), b"jpg").expect("written");
+        fs::create_dir_all(down.join("folder.mp3")).expect("made");
+        let m = MusicFolders::new(text(&dir.path("index.json")), vec![]);
+        let open = |n: &str| m.open(text(&down.join(n)), "?".into());
+
+        let flac = open(" 07 - x.FLAC").expect("a song");
+        assert_eq!([&*flac.title, &*flac.artist], ["봄날", "방탄소년단"]);
+        assert!(Path::new(&flac.file).is_file());
+        // (the one in it, not whatever picture lies beside it)
+        assert!(
+            m.picture(flac.album_key.clone())
+                .is_some_and(|p| p.starts_with(b"\x89PNG"))
+        );
+        let plain = open("08 - Plain.wav").expect("a song");
+        assert_eq!([&*plain.title, &*plain.artist], ["Plain", "?"]);
+        assert_eq!(m.picture(plain.album_key.clone()), None);
+        assert_ne!(plain.id, flac.id);
+
+        for not in ["notes.txt", "holiday.jpg", "folder.mp3", "gone.mp3", ""] {
+            assert!(open(not).is_none(), "{not}");
+        }
+        assert!(m.songs(true, "?".into()).is_empty(), "the folder is not the user's");
+
+        // once its folder is chosen, the song there is another than the one that was opened
+        m.scan(vec![text(&down)], Arc::new(Heard::default())).expect("scanned");
+        assert!(m.songs(true, "?".into()).iter().all(|s| s.id != flac.id));
+        assert!(music_kinds().contains(&"flac".to_owned()));
     }
 
     #[test]

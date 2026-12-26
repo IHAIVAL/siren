@@ -42,7 +42,7 @@ import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.math.abs
 
 /** An output that hears in real time, as Windows does, and keeps what it heard. */
-internal class FakeOutput(override val name: String, val rate: Int, aheadMs: Int) : PcOutput {
+internal class FakeOutput(override val name: String, val rate: Int, aheadMs: Int, override val bits: Int = 0) : PcOutput {
     private val room = rate * aheadMs / 1000
     private val waiting = ArrayDeque<Float>()
     private val kept = ArrayList<Float>()
@@ -51,6 +51,7 @@ internal class FakeOutput(override val name: String, val rate: Int, aheadMs: Int
     private var running = true
     private var last = System.nanoTime()
     @Volatile override var lost = false
+    @Volatile override var gone = false
     @Volatile var closed = false
 
     @Synchronized private fun play() {
@@ -93,10 +94,10 @@ internal class Stream(private val bytes: ByteArray) : MediaDataSource() {
 }
 
 /** The phone's player over this PC's output, with nothing asked of the network. Its calls go on the window's thread, as in the app. */
-internal class Player(dir: File, val prefs: FilePreferences = FilePreferences(null), private val radio: (seed: String?, page: String?) -> Pair<List<LocalSong>, String?>? = { _, _ -> null }) : AutoCloseable {
+internal class Player(dir: File, val prefs: FilePreferences = FilePreferences(null), private val alone: AloneOutputs = WindowsAlone, private val radio: (seed: String?, page: String?) -> Pair<List<LocalSong>, String?>? = { _, _ -> null }) : AutoCloseable {
     val outputs = CopyOnWriteArrayList<FakeOutput>()
     @Volatile var none = false
-    val out = SongOut { rate, ahead, place ->
+    val out = SongOut(alone) { rate, ahead, place ->
         if (none) throw DesktopException.Missing("none")
         FakeOutput(place ?: "out ${outputs.size + 1}", rate, ahead).also { outputs += it }
     }
@@ -130,6 +131,11 @@ internal class Player(dir: File, val prefs: FilePreferences = FilePreferences(nu
             local.onStreamHeld = { told += "held" }
             local.radio = { seed, page, done -> Thread { val r = radio(seed.ytm, page); main.post { done(r?.first.orEmpty(), r?.second) } }.start() }
             voices.onNoOutput = { local.pauseNow(); local.sync(); told += "no output" }
+            // (as makeLocal does)
+            local.wired = out
+            voices.onRules = { local.soundChanged(); local.queueChanged() }
+            voices.onPulled = local::onNoisy
+            voices.onShared = { told += "shared $it" }
             val web = SpotifyPc({ it.run() }, Nobody)
             val nowhere = Http { _, _, _, _ -> HttpResponse(404, "{}") }
             val spotify = SpotifyPlayback(store, SpotifyApi(SpotifyAuth(prefs, nowhere), prefs, nowhere), prefs, web,
@@ -417,6 +423,20 @@ class PcPlayerTest {
         waitFor("quieter") { heard().last().first == 0.2f }
         onWindow { p.voices.level = 1f; p.local.soundChanged() }
         waitFor("as before") { heard().last().first == 0.8f }
+    }
+
+    @Test fun `the balance takes from one ear, at once`() {
+        // (the made-up output keeps what the left ear hears)
+        fun lean(to: Int) = onWindow { p.prefs.edit().putInt(LocalSound.PREF_BALANCE, to).apply(); p.local.soundChanged() }
+        play(listOf(song(0.8f, 8000)))
+        waitFor("sound") { p.voices.at() > 400 }
+        lean(50)
+        waitFor("half of it left") { heard().last().first == 0.4f }
+        lean(-100)
+        waitFor("the left alone, as loud as it was") { heard().last().first == 0.8f }
+        lean(100)
+        waitFor("nothing at the left") { outputs.single().sounded.takeLast(2000).all { abs(it) < 0.001f } }
+        assertTrue(p.playing)
     }
 
     @Test fun `the queue is there again at the next start, not playing`() {

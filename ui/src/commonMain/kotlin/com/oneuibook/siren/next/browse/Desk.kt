@@ -3,18 +3,24 @@ package com.oneuibook.siren.next.browse
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +31,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusEventModifierNode
 import androidx.compose.ui.focus.FocusProperties
 import androidx.compose.ui.focus.FocusPropertiesModifierNode
@@ -41,6 +48,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.pointer.PointerEvent
@@ -64,6 +72,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -115,14 +124,27 @@ abstract class Desk {
     abstract fun wheel(page: ScrollableState): Modifier
 
     /** What the phone asks in a sheet from below ([Sheet], [SheetRow]), as the PC's window does. */
-    @Composable abstract fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, rows: @Composable ((dismiss: () -> Unit) -> Unit))
+    @Composable abstract fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean, rows: @Composable ((dismiss: () -> Unit) -> Unit))
     @Composable abstract fun AskRow(title: String, icon: BIcon, art: String?, color: Color?, onClick: () -> Unit)
+    /** What else stands in it: a part's name, a line to read, something found and a line on it. */
+    @Composable abstract fun AskHead(text: String)
+    @Composable abstract fun AskLine(text: String, modifier: Modifier, faint: Boolean)
+    @Composable abstract fun AskFound(title: String, about: String, modifier: Modifier, onClick: () -> Unit)
+    /** A field and the button at its side; [icon]: it is searched with. */
+    @Composable abstract fun AskField(state: TextFieldState, label: String, action: String, modifier: Modifier, icon: BIcon?, hint: String, multi: Boolean, done: () -> Unit)
+    /** A long text to write in; [done]: the keys that save it. */
+    @Composable abstract fun AskText(state: TextFieldState, label: String, hint: String, modifier: Modifier, done: () -> Unit)
+    /** Buttons beside each other: over a text what it is filled from, or ([foot]) at the window's end what is done with it. */
+    @Composable abstract fun AskButtons(all: List<AskButton>, foot: Boolean)
 
     companion object {
         /** How long the mouse rests on a button before its words come. */
         const val TIP_MS = 500L
     }
 }
+
+/** One of [Desk.AskButtons]. [main]: the one the window is there for. */
+class AskButton(val label: String, val icon: BIcon, val main: Boolean = false, val onClick: () -> Unit)
 
 val LocalDesk = staticCompositionLocalOf<Desk?> { null }
 
@@ -331,6 +353,50 @@ internal fun Modifier.rightPress(on: (Offset) -> Unit): Modifier = composed {
             }
         }
     }
+}
+
+/**
+ * The ground of what the PC says over the foot of the page, which is as white as it. Its shadow is not [androidx.compose.ui.draw.shadow]'s:
+ * low in a tall window that one is thrown further down than it is filled, and a white edge stood under the box.
+ */
+internal fun Modifier.noteGround(dark: Boolean): Modifier = NOTE.let { shape ->
+    dropShadow(shape, Shadow(radius = 16.dp, color = Color.Black.copy(alpha = if (dark) 0.5f else 0.22f), offset = DpOffset(0.dp, 5.dp)))
+        .background(if (dark) Color(0xFF2C2C2E) else Color.White, shape)
+}
+private val NOTE = RoundedCornerShape(20.dp)
+
+/**
+ * The mouse over something, for the buttons that come there with it ([overWith]). What was there when the pointer went down stays until
+ * it is up again: a finger ends the mouse's being there before it presses, and so does a mouse that drags the lists as one, and the
+ * button would be gone from under the press (user 12-26: "팝업으로 나오는 재생버튼은 싹 다 구라네, 안눌림").
+ */
+@Stable
+internal class MouseOver {
+    internal val src = MutableInteractionSource()
+    internal var held by mutableStateOf(false)
+    /** What was drawn last: the mouse has gone already when the press comes. */
+    internal var drawn = false
+}
+
+/** Whether the mouse is over what [o] is put on, or has pressed what came there with it. */
+@Composable
+internal fun isOver(o: MouseOver): Boolean {
+    val over by o.src.collectIsHoveredAsState()
+    val now = over || o.held
+    SideEffect { o.drawn = now }
+    return now
+}
+
+internal fun Modifier.overWith(o: MouseOver): Modifier = hoverable(o.src).pointerInput(o) {
+    try {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                if (e.type == PointerEventType.Press && o.drawn) o.held = true
+                if (e.changes.none { it.pressed }) o.held = false
+            }
+        }
+    } finally { o.held = false }
 }
 
 /**

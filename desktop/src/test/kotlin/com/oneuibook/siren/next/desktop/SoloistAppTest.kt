@@ -11,6 +11,9 @@ import androidx.activity.compose.BackStack
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.ui.MenuEntry
+import com.oneuibook.siren.next.desktop.link.PcLink
+import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.desktop.MadeUpServer.Companion.head
@@ -118,6 +121,10 @@ class OnePcTest : PcWindowRig() {
     /** What Spotify lists, and what it says of the player. */
     @Volatile private var listed = ""
     @Volatile private var player: JSONObject? = null
+    private val wifi = Wifi()
+    override val net get() = wifi.net
+    /** The rows of the list as it was last opened. */
+    private var last = emptyList<MenuEntry>()
 
     @Before fun name() { Pc.name = "PSW-GALAXYBOOKI" }
     @After fun back() { Pc.name = pc }
@@ -136,10 +143,14 @@ class OnePcTest : PcWindowRig() {
     private val app1 = device("a0b1", "PSW-GALAXYBOOKI", "Computer")
     private val tv = device("tv", "TV", "TV")
     private val hifi get() = device(id, Pc.connectName, "Speaker")
-    /** Spotify says that [on] has the song. */
-    private fun has(on: String, playing: Boolean) = EventQueue.invokeAndWait {
+    /** Spotify says that [on] has the song, when it is asked next. */
+    private fun answers(on: String, playing: Boolean) {
         player = JSONObject("""{"is_playing":$playing,"progress_ms":61000,"currently_playing_type":"track","shuffle_state":false,"repeat_state":"off",
             "item":{"type":"track","id":"a","uri":"spotify:track:a","name":"Song a","duration_ms":210000,"artists":[],"album":{"name":"","images":[]}}}""").put("device", JSONObject(on))
+    }
+    /** The same, and the app has heard it. */
+    private fun has(on: String, playing: Boolean) = EventQueue.invokeAndWait {
+        answers(on, playing)
         app.connect.applyApi(player!!, android.os.SystemClock.elapsedRealtime())
     }
     private fun waitFor(what: String, done: () -> Boolean) {
@@ -157,7 +168,9 @@ class OnePcTest : PcWindowRig() {
         press(TAG_DEVICE)
         // (it is there at once, and Spotify's devices come into it)
         waitFor("the list") { (menus.shown as? MenuHost.Pop)?.entries?.none { it.title == app.getString(R.string.pc_devices_looking) } == true }
-        val l = (menus.shown as MenuHost.Pop).entries.filter { it.checkable }.map { it.title to it.checked }
+        shot("one_pc_devices", 0.4f)
+        last = (menus.shown as MenuHost.Pop).entries
+        val l = last.filter { it.checkable }.map { it.title to it.checked }
         EventQueue.invokeAndWait { BackStack.back() }
         shot("one_pc_list", 1f)
         return l
@@ -208,6 +221,8 @@ class OnePcTest : PcWindowRig() {
             EventQueue.invokeAndWait(press)
             assertEquals(id, app.connect.reportedDevice?.id)
             asks("PUT /me/player")
+            // (Spotify knows of it from then on: the app may ask at any moment who plays)
+            answers(hifi, playing = true)
             soloist.say(soloist.playing())
             waitFor("the song here") { app.store.value.output.let { !it.remote } && app.store.value.playback.playing && Quality.of(app.store.value)?.lossless == true }
         }
@@ -228,6 +243,51 @@ class OnePcTest : PcWindowRig() {
         EventQueue.invokeAndWait { app.toThisPc(); app.toggle() }
         asks("PUT /me/player/play")
         assertEquals("a0b1", app.connect.reportedDevice?.id)
+    }
+
+    /** The user's phone: a Siren of its own, paired with this one over the made-up Wi-Fi. */
+    private fun phone(): PcApp {
+        val phone = PcApp(File(dir, "phone"), com.oneuibook.siren.next.spotify.Http { _, _, _, _ -> error("no network") }, names = wifi.net, out = SongOut { rate, ahead, _ -> FakeOutput("phone", rate, ahead) })
+        EventQueue.invokeAndWait {
+            phone.prefs.edit().putBoolean(PcLink.LISTEN, true).apply()
+            // (each app that is made sets Windows' own)
+            SecureVault.seal = object : SecureVault.Seal { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed }
+            for (a in listOf(app, phone)) { a.share.install(); a.link.install() }
+            phone.link.setName("승원의 Z Fold6")
+            phone.link.startPairing()
+            app.link.join((phone.link.core.now().pairing as Pairing.Showing).code)
+        }
+        waitFor("the phone") { app.link.peers.value.isNotEmpty() }
+        return phone
+    }
+
+    /** User 12-26, with a picture of the list: "이기기 아래에 저것들은 좀 정리해야할닷". */
+    @Test fun `the list has this PC first, each device once in a line of its own, and no browser left open`() {
+        fun web() = device("web", "Web Player (Microsoft Edge)", "Computer")
+        fun its() = device("f", "승원의 Z Fold6", "Smartphone")
+        listed = listOf(app1, web(), its(), device("b", "ROG-ALLY", "Computer"), tv).joinToString()
+        signIn()
+        val phone = phone()
+        try {
+            has(app1, playing = true)
+            // (Spotify tells the phone too what this PC plays, and it says so of itself)
+            EventQueue.invokeAndWait { phone.connect.applyApi(JSONObject(player!!.toString()).apply { getJSONObject("item").put("artists", org.json.JSONArray("""[{"id":"x","name":"One"}]""")) }, android.os.SystemClock.elapsedRealtime()) }
+            waitFor("what the phone says") { app.link.peers.value.single().run { playing && title == "Song a" } }
+            assertEquals(listOf("이 PC" to true, "승원의 Z Fold6" to false, "ROG-ALLY" to false, "TV" to false), rows())
+            // (the song is not said again, and there is no output to choose for Spotify's songs)
+            assertEquals(listOf(app.getString(R.string.pc_devices), "이 PC", "승원의 Z Fold6", "ROG-ALLY", "TV"), last.map { it.title })
+            assertTrue(last.all { it.under == null })
+            // (another song is its own, under its name)
+            EventQueue.invokeAndWait { phone.connect.applyApi(JSONObject(player!!.toString()).apply { getJSONObject("item").put("id", "z").put("uri", "spotify:track:z").put("name", "Song z") }, android.os.SystemClock.elapsedRealtime()) }
+            waitFor("its own song") { app.link.peers.value.single().title == "Song z" }
+            rows()
+            assertEquals(app.getString(R.string.pc_link_plays, "Song z"), last.first { it.title == "승원의 Z Fold6" }.under)
+            // (the browser that plays is there; Spotify on the phone is the phone)
+            has(web(), playing = true)
+            assertEquals(listOf("이 PC" to false, "승원의 Z Fold6" to false, "Web Player (Microsoft Edge)" to true, "ROG-ALLY" to false, "TV" to false), rows())
+            has(its(), playing = true)
+            assertEquals(listOf("이 PC" to false, "승원의 Z Fold6" to true, "ROG-ALLY" to false, "TV" to false), rows())
+        } finally { phone.close(); wifi.cut() }
     }
 
     @Test fun `this PC goes by its own name on Spotify Connect`() {

@@ -55,6 +55,7 @@ class OldAndNewTest {
         override fun wake() { work += { link.work() } }
         override fun allowed() = secret != null
         override fun onScreen() = true
+        override fun listens() = true
         override fun about() = About("Z Fold6", "FOLDABLE", "3.11.0", "")
         override fun secret() = secret
         override fun keepSecret(secret: ByteArray) { this@OldAndNewTest.secret = secret }

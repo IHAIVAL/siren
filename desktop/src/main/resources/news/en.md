@@ -1,0 +1,57 @@
+## 0.13.0
+
+- **Exclusive output**: this PC's music, music servers and YouTube Music songs go out in their own quality, without Windows mixing or changing them. Other programs are silent while a song plays. Turn Siren's volume down before you switch it on. It is in Settings > Sound, off at first.
+- **Signal path**: the steps a song goes through on its way out, and what changes it. In Settings > Sound.
+- **Opening music files**: right-click a music file in File Explorer, choose "Open with" and Siren, and it plays. Several songs work too. Only with Siren installed on this PC.
+- **App tour**: shows what Siren can do, step by step. See it any time in Settings > About.
+
+## 0.12.0
+
+- **Canvas and moving covers** no longer stop at their first picture.
+- **Play buttons**: the play button that appears over covers and songs did not respond to touch, or with "Drag to scroll with the mouse" on. It does now, and it tells you why when there is nothing to play.
+- **Device menu**: the play bar's device menu is one tidy list. Each device appears once, and the one in use stands out.
+- **Liked songs made ready ahead**: lyrics, mirrors and Canvas of your liked songs are prepared in advance, so they show the moment a song starts. It runs every 6 hours while the PC is plugged in and Siren is open but not in use. "Run now" under Settings > Storage management starts it at once.
+- **Sharing duet lyrics**: lyrics sung by two people now stand left and right when you share them, as on the lyrics page. In pictures and videos alike.
+- **Home order**: every row of the Spotify home can be put in the order you like, under Settings > Home and Explore.
+- **Fallback mode**: songs in a playlist that Spotify cannot play are known ahead, so the same song from YouTube Music follows without a wait.
+- **Library**: new tabs for recently played, podcasts, saved episodes and audiobooks.
+- **Sending to Spotify**: likes and playlists made in Siren go to Spotify, and you see how many are waiting. Under Settings > Accounts.
+- The ⋮ menu of the full-window player has a standby mode that keeps the screen on, and a way to turn Canvas off for now.
+- Reading lyrics from lyric videos never switched on in the PC app. That is fixed.
+
+## 0.11.1
+
+Nothing new this time, only fixes.
+
+- **Lyrics**: a song whose lyrics could not be asked for while the connection was down is looked up again instead of staying at "no lyrics". Lyrics of another song with a similar length or short title are no longer used, and translations you linked yourself stay.
+- **Long lists**: long playlists, albums and Liked Songs load to the very end. Shuffle and add all take every song.
+- **Likes and playlists**: one playlist that Spotify does not let you change no longer holds up the rest of the sync. Several songs played next keep the order you picked. A shared playlist is deleted only after you confirm.
+- **Music servers and folders**: a server that refused your password is not asked over and over. An FTP connection that was idle for a while comes back on its own. Reading a folder with many songs slows the app down less.
+- **Your covers and settings**: a damaged file no longer deletes the covers you added or resets your settings. A settings backup you import takes effect at once.
+
+## 0.11.0
+
+- **The playing cover behind the window**: the colours of the playing album cover show softly through the whole window, with the menu and the play bar as panes of glass on it. With no song, or a song without a cover, the window is plain as before.
+- **Sharing lyrics and songs**: make a picture or a silent video of up to eight lyric lines or a song, then copy it, save it or drag it out of the window. Right-click a lyric line, or use Share in a song's ⋯ menu.
+- **Reading lyric videos**: lyrics in another language without a translation take the Korean subtitles of a YouTube lyric video. The first use fetches about 23 MB once. A video YouTube refuses cannot be read. You can turn this off in Settings > Lyrics.
+
+## 0.10.0
+
+- **Siren link**: hand the song over to your phone or tablet and back, and control one from the other. Type the 6 digits your phone shows in Settings > My Siren devices.
+- **Music servers**: play the music on a NAS or another server (SMB, WebDAV, FTP). Add one on the page of this PC's music.
+- **Moving covers**: album covers and artist photos move. You can turn this off in Settings > Theme and colours.
+- **YouTube videos**: for songs that are videos on YouTube Music, the player's “Video” button shows the video.
+- **Canvas**: sign in to the web player in Settings > Accounts to try Spotify's Canvas videos in the cover's place. This is new on the PC, so tell us if they do not show.
+- **Lyrics**: link or type lyrics yourself, read the .lrc file beside a song, and turn on machine translation. It is in Settings > Lyrics.
+- **Settings backup**: save your settings to a file and restore them. A file saved by Siren on a phone works too. It is in Settings > Storage management.
+- **Spotify history**: choose the ZIP you got from Spotify to bring in what you listened to before. It is in Settings > Accounts.
+- **Scrobbling**: send the songs you hear to Last.fm and ListenBrainz. It is in Settings > Playback.
+- Settings now also has the **left and right balance**, **joining albums of several discs**, the **language**, **clearing kept files** and the **open source licenses**.
+- You can **send feedback** and read **what's new** here. Both are in Settings > About.
+- The button to leave the full screen shows only when the mouse comes near it.
+
+## 0.9.0
+
+- The screens were made anew for the PC. The menu at the left, the page, the panel at the right and the play bar follow the size of the window.
+- YouTube Music songs that did not play now play.
+- The file Spotify's lossless sound needs is fetched with one button. It is in Settings > Sound.

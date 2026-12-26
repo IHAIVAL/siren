@@ -24,6 +24,7 @@ data class LocalSong(
     /**
      * A song file on one of the user's music servers (docs/NETWORK_SOURCES_PLAN.md): "<server id>.<key>"
      * (`folders` in core/siren-sources). Null for a file on the phone. Its [id] is 0, its [uri] "net:" + this.
+     * A song in a PC's own folders has one too, of the place [HERE]: ask [server] whether it is a server's.
      */
     val net: String? = null,
     /**
@@ -39,6 +40,9 @@ data class LocalSong(
     }
     val artistKey: String get() = ARTIST_PREFIX + artist
 
+    /** [net] of a song on one of the user's music servers; null for a file of this device's own, on the phone or in a PC's folders. */
+    val server: String? get() = net?.takeIf(::ofServer)
+
     /** The player's track for it. */
     fun track(): Track = Track(trackId, title, artist, albumGroup ?: album, durationMs, art.ifEmpty { null }, albumId = ytmAlbum, artistId = ytmArtist)
 
@@ -49,6 +53,14 @@ data class LocalSong(
             s.albumGroup, s.art, s.ytm, s.ytmAlbum, s.ytmArtist, s.net)
 
         const val ARTIST_PREFIX = "lartist:"
+
+        /** Where a PC's own folders stand among the servers' ids (desktop/native/src/music.rs): this device, no server. */
+        const val HERE = "00000000"
+
+        /** The music server's song ([server]) that a track's or a playlist song's [id] names ("local:net.…", "net.…"); null: it is none. */
+        fun serverSong(id: String): String? = id.removePrefix("local:").takeIf { it.startsWith("net.") }?.substring(4)?.takeIf(::ofServer)
+
+        private fun ofServer(net: String) = !net.startsWith("$HERE.")
 
         /** A YouTube Music song to play from its stream ([ytm]). */
         fun ofYtm(videoId: String, title: String, artist: String, album: String, durationMs: Long, art: String,

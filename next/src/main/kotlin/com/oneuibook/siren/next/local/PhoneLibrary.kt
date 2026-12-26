@@ -41,7 +41,7 @@ class PhoneLibrary(
     override fun hasPermission(): Boolean = runCatching { permitted() }.getOrDefault(false)
 
     /** Multi-disc albums as one (old pref merge_discs, on unless switched off). */
-    fun mergeDiscs(): Boolean = prefs.getBoolean("merge_discs", true)
+    override fun mergeDiscs(): Boolean = prefs.getBoolean("merge_discs", true)
 
     /**
      * Reads the library; calls made while a read is running wait for it instead of starting another. [done] runs on the
@@ -78,11 +78,7 @@ class PhoneLibrary(
     /** The music servers' songs ([com.oneuibook.siren.next.net.NetMusic], docs/NETWORK_SOURCES_PLAN.md 4.3). */
     @Volatile private var net: List<LocalSong> = emptyList()
 
-    /**
-     * The music servers' songs are now [l] (a scan found more, a server was added or taken away): they join the phone's
-     * in [songs], newest first.
-     */
-    fun setNet(l: List<LocalSong>) {
+    override fun setNet(l: List<LocalSong>) {
         // (kept at once: a read of the phone's files started after this call has them)
         synchronized(mix) { net = l }
         io.execute { synchronized(mix) {

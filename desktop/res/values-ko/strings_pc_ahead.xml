@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC's words for the liked songs made ready ahead; a name the phone also has takes the phone's place on the PC only. -->
+<resources>
+    <string name="pregen_note">좋아요한 곡의 가사(번역·발음 포함)와 미러를 미리 만들어 두어, 곡을 틀면 바로 보여요. Siren을 켜 두고 쓰지 않는 동안, 음악도 틀지 않을 때 6시간마다 해요.</string>
+    <string name="pregen_charging">전원 연결 중에만</string>
+    <string name="pc_ahead_mains_note">노트북과 휴대용 PC에서만 달라져요.</string>
+    <string name="pregen_wait_wifi">인터넷 연결을 기다리는 중</string>
+    <string name="pregen_busy">Siren을 쓰고 있거나 전원이 연결되지 않아 멈췄어요. 나중에 이어서 해요</string>
+    <string name="pregen_gaps_hint">곡을 누르면 가사 직접 연결이 열려요.</string>
+    <string name="pregen_made_hint">%1$d곡: 가사 %2$d, 미러 %3$d, Canvas %4$d. ✓ 만듦, ✗ 없음, … 아직. 곡을 누르면 볼 수 있어요.</string>
+    <string name="pc_ahead_mirrors">좋아요한 곡의 미러</string>
+    <string name="pc_ahead_mirrors_note">미리 만들어 둔 것이에요. 400MB까지 보관하고, 지우면 다음 실행 때 다시 만들어요.</string>
+    <string name="pc_ahead_clips">좋아요한 곡의 Canvas 영상</string>
+    <string name="pc_ahead_clips_note">웹 플레이어에 로그인했을 때 미리 받아 둔 것이에요. 1GB까지 보관해요.</string>
+</resources>

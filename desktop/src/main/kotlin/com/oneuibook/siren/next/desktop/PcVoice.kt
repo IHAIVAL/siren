@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import com.oneuibook.siren.next.core.ffi.FadeCurve
+import com.oneuibook.siren.next.core.ffi.ServerStream
 import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundReadException
 import com.oneuibook.siren.next.core.ffi.SoundSource
@@ -19,18 +20,32 @@ class PcVoices(private val out: SongOut) : AutoCloseable {
 
     /** The output could not be opened ([SongOut.broken]): the songs stand where they are. */
     var onNoOutput: () -> Unit = {}
+    /** The output that was Siren's alone was pulled out ([SongOut.pulled]). */
+    var onPulled: () -> Unit = {}
+    /** It could not be had alone, and is shared ([SongOut.shared]). */
+    var onShared: (SoundWay.Why) -> Unit = {}
+    /** The songs' levels and what follows them are to be asked for again ([SongOut.rules]). */
+    var onRules: () -> Unit = {}
 
     /** The output could not be opened since [onNoOutput] was last told of it (for the report). */
     @Volatile var silent = false
         private set
 
-    init { out.broken += { silent = true; MAIN.post { onNoOutput() } } }
+    init {
+        out.broken += { silent = true; MAIN.post { onNoOutput() } }
+        out.pulled = { MAIN.post { onPulled() } }
+        out.shared = { why -> MAIN.post { onShared(why) } }
+        out.rules = { done -> MAIN.post { try { onRules() } finally { done() } } }
+    }
 
     /** How far the song that sounds has come, 0 without one. */
     fun positionMs(): Long = live.maxOfOrNull { if (it.playing) it.position else 0L } ?: 0L
 
     /** The file at [path]; [bad]: it could not be opened, told before the player is. */
     fun file(path: String, bad: () -> Unit = {}): Voice = keep(PcVoice({ at, told -> out.engine.openPath(path, at.toULong(), told) }, bad = bad))
+
+    /** A music server's song, which the core reads by itself. */
+    fun server(song: ServerStream): Voice = keep(PcVoice({ at, told -> out.engine.openServer(song, at.toULong(), told) }, close = song::shut))
 
     /** What [source] gives, on the core's threads, which may wait for it; null: nothing. It is held in memory only. [way]: how it comes. */
     fun stream(way: (Way) -> Unit = {}, source: () -> MediaDataSource?): Voice {

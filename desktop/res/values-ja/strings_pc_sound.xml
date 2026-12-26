@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 독점 출력 and the way of the sound on the PC (docs/PC_FEATURES_PLAN.md 10.7 A1). -->
+<resources>
+    <string name="pc_excl">排他出力（ビットパーフェクト）</string>
+    <string name="pc_excl_note">自分のファイル、音楽サーバー、YouTube Musicの曲を、Windowsのミキサーを通さず曲と同じレートとビット数で出力します。再生中はほかのアプリの音がこの機器から出ず、クロスフェード、フェード、音量均一化、バランスは休みます。Windowsの音量が効かない機器もあるので、初めてオンにするときは先にSirenの音量を下げてください。Spotifyは自分のプレーヤーで再生するため変わりません。</string>
+    <string name="pc_excl_exact">ビットそのまま</string>
+    <string name="pc_excl_open">排他出力</string>
+    <string name="pc_excl_at">排他出力 %1$s</string>
+    <string name="pc_excl_shared">排他出力を開けなかったため、いつもどおり再生します。%1$s</string>
+    <string name="pc_excl_in_use">ほかのアプリがこの機器を占有しています。</string>
+    <string name="pc_excl_not_allowed">Windowsのサウンド設定で、この機器の排他使用が許可されていません。</string>
+    <string name="pc_excl_no_format">Sirenが送れる形式のうち、この機器が受け取れるものがありません。</string>
+    <string name="pc_excl_failed">Windowsがこの機器を開けませんでした。</string>
+    <string name="pc_sig_out">出力</string>
+    <string name="pc_sig_volume">Sirenの音量 %1$d%%</string>
+    <string name="pc_sig_full">100%にするとビットそのままで出力します</string>
+    <string name="pc_sig_through">測定では変わったサンプルはありません</string>
+    <string name="pc_sig_ends">%1$s：曲の変わり目と停止のときだけ音を変えます</string>
+    <string name="pc_sig_touched">停止や移動の直後は、ノイズを防ぐため少しの間こう表示されます</string>
+    <string name="pc_sig_idle">曲を再生すると開きます</string>
+    <string name="pc_sig_alone">Windowsのミキサーを通しません</string>
+    <string name="pc_sig_fitted">この機器は%1$sを受け取れないため、Sirenが%2$sに変換して出力します</string>
+    <string name="pc_sig_mixer">Windowsのミキサー</string>
+    <string name="pc_sig_mixed">ほかのアプリの音と混ざります</string>
+    <string name="pc_sig_mixed_to">Windowsが%1$sを%2$sに変換し、ほかのアプリの音と混ぜます</string>
+    <string name="pc_sig_spotify">Spotifyが直接出力します</string>
+    <string name="pc_sig_spotify_note">Sirenを通らないため、排他出力は使いません</string>
+</resources>
