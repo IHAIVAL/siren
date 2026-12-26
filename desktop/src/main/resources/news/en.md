@@ -1,3 +1,10 @@
+## 0.14.0
+
+- **Share with sound**: for songs in this PC's music folders and on your music servers, turn on "Add the sound" when you share, and the video has the song's sound. "Send the audio file too" copies the song file along with it. Not for Spotify and YouTube Music songs.
+- **Moving lyric videos**: share lyrics as a video and they fill in over the song's Canvas or moving cover. For every song.
+- **Background**: choose what lies behind the window: the cover picture, the cover's colour or nothing, and how strong it is. In Settings > Theme and colours.
+- **Fonts**: use a font installed on this PC or your own font file for the app and for lyrics. Text size, lyrics weight and the size of translations and pronunciation can be set too. In Settings > Theme and colours.
+
 ## 0.13.0
 
 - **Exclusive output**: this PC's music, music servers and YouTube Music songs go out in their own quality, without Windows mixing or changing them. Other programs are silent while a song plays. Turn Siren's volume down before you switch it on. It is in Settings > Sound, off at first.
