@@ -23,7 +23,6 @@ import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.playback.SleepTimer
 import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.spotify.Device
-import com.oneuibook.siren.next.spotify.DeviceNames
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Glyph
@@ -67,9 +66,9 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
     }
 
     /**
-     * Where the music plays, one list (docs/PC_FOUNDATION_PLAN.md 4.6): this PC or another of the Spotify account's devices, which then
-     * plays it itself, the user's other Sirens (Siren 링크), and under that this PC's own outputs. Those hold for the user's own files and YouTube Music; Spotify always
-     * plays where Windows does, and with one of its songs on the list only says so.
+     * Where the music plays, one short list: this PC, the user's other Sirens (Siren 링크), then the Spotify account's other devices,
+     * which play it themselves. Who is in it and in which order is the phone's rule ([Outputs.rows]). Under it this PC's own outputs, only
+     * where there is one to choose: they hold for the user's own files and YouTube Music (Spotify always plays where Windows does).
      */
     fun output() {
         val s = app.store.value
@@ -80,18 +79,31 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         var limited = false
         var places: List<com.oneuibook.siren.next.desktop.ffi.SoundPlace> = emptyList()
         fun rows(): List<MenuEntry> {
+            val link = app.link
             val out = app.store.value.output
             val e = ArrayList<MenuEntry>()
             e += menuHead(str(R.string.pc_devices))
             e += MenuEntry(str(R.string.pc_this), glyph = Glyph.DEVICE_PC, checked = !out.elsewhere, checkable = true) { app.toThisPc() }
-            // (another Siren's own player is listed only while it is the one playing, as on the phone; Spotify's app on this PC is this PC)
-            val others = devices.orEmpty().filter { !app.device.owns(it.id) && !Pc.isHere(it.name, it.type) && (!DeviceNames.isRegistered(it.name) || out.remote && it.id == out.id) }
-            for (d in others) e += MenuEntry(d.name, glyph = app.glyphOf(d.type), checked = out.remote && d.id == out.id, checkable = true, dim = d.restricted) { app.connect.transfer(d) }
-            if (connect && others.isEmpty() && (asking || limited || app.link.peers.value.isEmpty())) e += menuNote(str(if (asking) R.string.pc_devices_looking else if (limited) R.string.output_limit else R.string.output_no_devices))
-            e += menuHead(str(R.string.link_title))
-            e += sirens()
-            e += menuHead(str(R.string.pc_outputs))
-            if (spotify) e += menuNote(str(R.string.pc_output_spotify)) else {
+            val paired = link.on && link.paired()
+            // (Spotify's app on this PC is this PC)
+            val there = devices.orEmpty().filter { !app.device.owns(it.id) && !Pc.isHere(it.name, it.type) }
+            val others = Outputs.rows(out, emptyList(), null, there, null, spotify = connect, sirens = if (paired) link.peers.value else emptyList(), sirenLost = link.remote.lost)
+            for (r in others) when (r) {
+                is Outputs.Row.Siren -> e += siren(r)
+                is Outputs.Row.Connect -> e += MenuEntry(r.device.name, glyph = Outputs.connectGlyph(r.device.type, r.device.name), checked = r.current, checkable = true, dim = r.device.restricted) { app.connect.transfer(r.device) }
+                else -> {}
+            }
+            // (one line at the most of what is missing)
+            val alone = e.size == 2
+            when {
+                asking -> e += menuNote(str(R.string.pc_devices_looking))
+                limited -> e += menuNote(str(R.string.output_limit))
+                paired && link.peers.value.isEmpty() -> e += menuNote(str(R.string.link_searching))
+                connect && alone -> e += menuNote(str(R.string.output_no_devices))
+            }
+            if (!paired) e += MenuEntry(str(R.string.pc_link_connect), BIcon.PLUS) { leave(); app.browse.open(Route.Settings("link")) }
+            if (!spotify && !out.elsewhere && places.size > 1) {
+                e += menuHead(str(R.string.pc_outputs))
                 val at = app.place?.takeIf { p -> places.any { it.id == p } }
                 e += MenuEntry(str(R.string.pc_default_output), glyph = Glyph.SPEAKER, checked = at == null, checkable = true) { app.goTo(null) }
                 for (p in places) e += MenuEntry(p.name, glyph = Glyph.SPEAKER, checked = at == p.id, checkable = true) { app.goTo(p.id) }
@@ -112,21 +124,20 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
     /** The list that is open hears of Sirens that come and go. */
     private var finding: Job? = null
 
-    /** The user's other Sirens in reach; without any, how they come here. What a pick does is the phone's rule ([Outputs.pick]). */
-    private fun sirens(): List<MenuEntry> {
-        val link = app.link
-        if (!link.on || !link.paired()) return listOf(MenuEntry(str(R.string.pc_link_connect), BIcon.PLUS) { leave(); app.browse.open(Route.Settings("link")) })
-        val peers = link.peers.value
-        if (peers.isEmpty()) return listOf(menuNote(str(R.string.link_searching)), menuNote(str(R.string.pc_link_none)))
-        val out = app.store.value.output
-        val here = Outputs.rows(out, emptyList(), null, null, null, spotify = false, sirens = peers, sirenLost = link.remote.lost).filterIsInstance<Outputs.Row.Siren>()
-        return here.map { r ->
-            MenuEntry(if (r.peer.title.isEmpty()) r.peer.name else str(R.string.pc_link_said, r.peer.name, r.peer.title), glyph = Outputs.sirenGlyph(r.peer.form), checked = r.current, checkable = true) {
-                for (step in Outputs.pick(r, app.store.value.output, null, somethingHere = app.store.value.track != null)) when (step) {
-                    is Outputs.Step.Hand -> link.hand(step.peer)
-                    is Outputs.Step.Attach -> link.attach(step.peer)
-                    else -> {}
-                }
+    /**
+     * Another Siren of the user's, with what it plays in small under its name. What a pick does is the phone's rule ([Outputs.pick]).
+     * Its song is said only while it plays there: a phone that shows what this window shows, because Spotify tells it, says the same song.
+     */
+    private fun siren(r: Outputs.Row.Siren): MenuEntry {
+        val p = r.peer
+        // (by its title alone: each player of Spotify's joins the artists its own way)
+        val here = app.store.value.track?.title?.trim()
+        val song = p.title.takeIf { p.playing && it.isNotEmpty() && !it.trim().equals(here, true) }
+        return MenuEntry(p.name, glyph = Outputs.sirenGlyph(p.form), checked = r.current, checkable = true, under = song?.let { str(R.string.pc_link_plays, it) }) {
+            for (step in Outputs.pick(r, app.store.value.output, null, somethingHere = app.store.value.track != null)) when (step) {
+                is Outputs.Step.Hand -> app.link.hand(step.peer)
+                is Outputs.Step.Attach -> app.link.attach(step.peer)
+                else -> {}
             }
         }
     }

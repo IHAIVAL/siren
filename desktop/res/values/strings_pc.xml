@@ -181,7 +181,6 @@
     <string name="pc_devices">Play on</string>
     <string name="pc_devices_looking">Looking for devices…</string>
     <string name="pc_outputs">This PC\'s sound outputs</string>
-    <string name="pc_output_spotify">Spotify songs come out of Windows\' default output</string>
     <string name="pc_mute">Mute</string>
     <string name="pc_volume">Volume</string>
     <string name="pc_more">More</string>

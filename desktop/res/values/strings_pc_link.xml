@@ -12,5 +12,5 @@
     <string name="pc_link_listen_note">Not needed for phones and tablets. To connect two PCs, turn it on on one of them. Windows may then open a firewall window and ask you to allow it. If you would rather not, turn it on on the other PC.</string>
     <string name="pc_link_connect">Connect your phone or tablet</string>
     <string name="pc_link_none">Not here? Open Siren on that device</string>
-    <string name="pc_link_said">%1$s · playing %2$s</string>
+    <string name="pc_link_plays">Playing %1$s</string>
 </resources>
