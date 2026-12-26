@@ -119,6 +119,16 @@ impl SendingFile {
         hold(&self.0).deleted(&id, now);
     }
 
+    /// The like of [uri] was taken back in an account that was not told yet, now or before another signed in.
+    pub fn took_back(&self, uri: String) -> bool {
+        hold(&self.0).state().took_back(&uri)
+    }
+
+    /// Who is signed in ("" not known): what was for another account waits for it.
+    pub fn signed_in(&self, user: String, now: i64) {
+        hold(&self.0).signed_in(&user, now);
+    }
+
     /// Once, and again with [force]: the likes and playlists made before anything was sent wait too.
     pub fn backfill(&self, lists: Arc<PlaylistFile>, force: bool, now: i64) {
         send::backfill(&self.0, &lists.lists(), force, now);

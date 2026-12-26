@@ -32,6 +32,21 @@ pub struct State {
     pub sent: i32,
     pub last_sent: i64,
     pub last_error: String,
+    /// Targets Spotify refused last time. Their songs stay, but start no send by themselves and go after the others.
+    pub refused: Vec<String>,
+    /// The account all this is for, "" not known yet.
+    pub user: String,
+    /// What was left of other accounts, by account.
+    pub others: Vec<(String, Left)>,
+}
+
+/// What means something to one account only: take-backs, its playlists and what waits for them. Kept while another is
+/// signed in, so that nothing of it goes there, and nothing is lost or made twice when the first returns.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Left {
+    pub like_del: Vec<String>,
+    pub adds: Vec<(String, Vec<String>)>,
+    pub links: Vec<(String, String)>,
 }
 
 fn texts(a: &[Value]) -> Vec<String> {
@@ -42,30 +57,68 @@ fn array(l: &[String]) -> Value {
     Value::Array(l.iter().map(|s| Value::from(&**s)).collect())
 }
 
+fn entries<'a>(o: &'a Value, name: &str) -> &'a [(String, Value)] {
+    o.child(name).map_or(&[][..], Value::entries)
+}
+
+fn adds_of(o: &Value) -> Vec<(String, Vec<String>)> {
+    let adds = entries(o, "adds").iter();
+    adds.map(|(k, v)| (k.clone(), texts(v.items()))).collect()
+}
+
+fn links_of(o: &Value) -> Vec<(String, String)> {
+    let links = entries(o, "links").iter();
+    links
+        .map(|(k, v)| (k.clone(), v.as_text()))
+        .filter(|(_, v)| !v.is_empty())
+        .collect()
+}
+
+fn adds_json(l: &[(String, Vec<String>)]) -> Value {
+    Value::Object(l.iter().map(|(k, v)| (k.clone(), array(v))).collect())
+}
+
+fn links_json(l: &[(String, String)]) -> Value {
+    Value::Object(l.iter().map(|(k, v)| (k.clone(), Value::from(&**v))).collect())
+}
+
+impl Left {
+    fn from_json(o: &Value) -> Left {
+        Left {
+            like_del: texts(o.array("likeDel").unwrap_or_default()),
+            adds: adds_of(o),
+            links: links_of(o),
+        }
+    }
+
+    fn json(&self) -> Value {
+        Object::new()
+            .put("likeDel", array(&self.like_del))
+            .put("adds", adds_json(&self.adds))
+            .put("links", links_json(&self.links))
+            .into()
+    }
+}
+
 impl State {
     pub fn from_json(o: &Value) -> State {
         let list = |name| texts(o.array(name).unwrap_or_default());
         State {
             like_add: list("likeAdd"),
             like_del: list("likeDel"),
-            adds: o
-                .child("adds")
-                .map_or(&[][..], Value::entries)
-                .iter()
-                .map(|(k, v)| (k.clone(), texts(v.items())))
-                .collect(),
-            links: o
-                .child("links")
-                .map_or(&[][..], Value::entries)
-                .iter()
-                .map(|(k, v)| (k.clone(), v.as_text()))
-                .filter(|(_, v)| !v.is_empty())
-                .collect(),
+            adds: adds_of(o),
+            links: links_of(o),
             since: o.long("since", 0),
             backfilled: o.bool("backfilled", false),
             sent: o.int("sent", 0),
             last_sent: o.long("lastSent", 0),
             last_error: o.text("lastError"),
+            refused: list("refused"),
+            user: o.text("user"),
+            others: entries(o, "others")
+                .iter()
+                .map(|(k, v)| (k.clone(), Left::from_json(v)))
+                .collect(),
         }
     }
 
@@ -73,24 +126,39 @@ impl State {
         Object::new()
             .put("likeAdd", array(&self.like_add))
             .put("likeDel", array(&self.like_del))
-            .put(
-                "adds",
-                Value::Object(self.adds.iter().map(|(k, v)| (k.clone(), array(v))).collect()),
-            )
-            .put(
-                "links",
-                Value::Object(self.links.iter().map(|(k, v)| (k.clone(), Value::from(&**v))).collect()),
-            )
+            .put("adds", adds_json(&self.adds))
+            .put("links", links_json(&self.links))
             .put("since", self.since)
             .put("backfilled", self.backfilled)
             .put("sent", self.sent)
             .put("lastSent", self.last_sent)
             .put("lastError", &*self.last_error)
+            .put_if(!self.refused.is_empty(), "refused", array(&self.refused))
+            .put_if(!self.user.is_empty(), "user", &*self.user)
+            .put_if(
+                !self.others.is_empty(),
+                "others",
+                Value::Object(self.others.iter().map(|(k, l)| (k.clone(), l.json())).collect()),
+            )
             .into()
     }
 
     pub fn pending(&self) -> usize {
-        self.like_add.len() + self.like_del.len() + self.adds.iter().map(|(_, l)| l.len().max(1)).sum::<usize>()
+        self.waits(|_| true)
+    }
+
+    /// Of [State::pending], what a send may start for: not what is for a playlist Spotify refused.
+    pub fn ready(&self) -> usize {
+        self.waits(|t| !self.is_refused(t))
+    }
+
+    fn waits(&self, target: impl Fn(&str) -> bool) -> usize {
+        let adds = self.adds.iter().filter(|(t, _)| target(t));
+        self.like_add.len() + self.like_del.len() + adds.map(|(_, l)| l.len().max(1)).sum::<usize>()
+    }
+
+    pub fn is_refused(&self, target: &str) -> bool {
+        self.refused.iter().any(|t| t == target)
     }
 
     fn adds_to(&mut self, target: &str) -> &mut Vec<String> {
@@ -119,14 +187,61 @@ impl State {
 
     fn unlink(&mut self, id: &str) {
         self.links.retain(|(k, _)| k != id);
+        self.refused.retain(|t| t != id);
     }
 
     fn forget(&mut self, target: &str) {
         self.adds.retain(|(k, _)| k != target);
+        self.refused.retain(|t| t != target);
+    }
+
+    /// `user` is signed in from now on. Of the account before stays only what is of the app: its likes, and the playlists
+    /// that have no copy yet.
+    fn change_user(&mut self, user: &str) {
+        let before = std::mem::replace(&mut self.user, user.into());
+        if before.is_empty() {
+            return;
+        }
+        let links = std::mem::take(&mut self.links);
+        let its = |t: &String| t.starts_with(PICKED) || links.iter().any(|(id, _)| id == t);
+        let (adds, rest) = std::mem::take(&mut self.adds).into_iter().partition(|(t, _)| its(t));
+        self.adds = rest;
+        self.refused.clear();
+        let left = Left {
+            like_del: std::mem::take(&mut self.like_del),
+            adds,
+            links,
+        };
+        self.others.retain(|(u, _)| *u != before);
+        if left != Left::default() {
+            self.others.push((before, left));
+        }
+        let Some(i) = self.others.iter().position(|(u, _)| u == user) else {
+            return;
+        };
+        let back = self.others.remove(i).1;
+        self.links = back.links;
+        self.like_del = back.like_del;
+        self.like_del.retain(|u| !self.like_add.contains(u));
+        for (target, mut uris) in back.adds {
+            let now = self.adds_to(&target);
+            uris.extend(now.drain(..).filter(|u| !uris.contains(u)).collect::<Vec<_>>());
+            *now = uris;
+        }
+    }
+
+    /// The app's like of `uri` was taken back, and the account it was taken back in was not told yet, now or before
+    /// another signed in.
+    pub fn took_back(&self, uri: &str) -> bool {
+        let others = self.others.iter().map(|(_, l)| &l.like_del);
+        others.chain([&self.like_del]).any(|l| l.iter().any(|u| u == uri))
     }
 
     fn like(&mut self, uri: &str, on: bool) {
         if on {
+            for (_, l) in &mut self.others {
+                l.like_del.retain(|u| u != uri);
+            }
             self.like_del.retain(|u| u != uri);
             if !self.like_add.iter().any(|u| u == uri) {
                 self.like_add.push(uri.into());
@@ -164,9 +279,9 @@ impl Sending {
     }
 
     fn edit(&mut self, now: i64, f: impl FnOnce(&mut State)) {
-        let before = self.state.pending();
+        let before = self.state.ready();
         f(&mut self.state);
-        let after = self.state.pending();
+        let after = self.state.ready();
         if before == 0 && after > 0 {
             self.state.since = now;
         }
@@ -202,12 +317,25 @@ impl Sending {
         self.edit(now, |s| {
             s.forget(id);
             s.unlink(id);
+            for (_, l) in &mut s.others {
+                l.adds.retain(|(k, _)| k != id);
+                l.links.retain(|(k, _)| k != id);
+            }
         });
     }
 
-    /// Another of the user's devices made the Spotify copy [spotify] of [id]: this one uses it too, unless it has one.
+    /// `user` is who is signed in ("" not known): what was for another account waits until that one is back.
+    pub fn signed_in(&mut self, user: &str, now: i64) {
+        if !user.is_empty() && user != self.state.user {
+            self.edit(now, |s| s.change_user(user));
+        }
+    }
+
+    /// Another of the user's devices made the Spotify copy [spotify] of [id]: this one uses it too, unless it has one, or
+    /// knows it for the copy of an account signed out since (that device is still signed in there).
     pub fn adopt(&mut self, id: &str, spotify: &str, now: i64) {
-        if self.state.copy_of(id) == Some(spotify) {
+        let its = |l: &[(String, String)]| l.iter().any(|(k, v)| k == id && v == spotify);
+        if its(&self.state.links) || self.state.others.iter().any(|(_, l)| its(&l.links)) {
             return;
         }
         self.edit(now, |s| {
@@ -262,6 +390,7 @@ impl Sending {
         if let Some((_, l)) = s.adds.iter_mut().find(|(k, _)| k == target) {
             l.drain(..n.min(l.len()));
         }
+        s.refused.retain(|t| t != target);
         s.sent += n as i32;
         s.last_sent = now;
         self.save();
@@ -300,15 +429,22 @@ impl Sending {
         self.save();
     }
 
+    /// Spotify lets nothing be put in [target] (another account's playlist): its songs stay, out of the others' way.
+    pub fn target_refused(&mut self, target: &str) {
+        if !self.state.is_refused(target) {
+            self.state.refused.push(target.into());
+            self.save();
+        }
+    }
+
     /// The send ended, with [error] ("" none). How many still wait.
     pub fn ended(&mut self, error: &str) -> usize {
         self.state.last_error = error.into();
-        let left = self.state.pending();
-        if left == 0 {
+        if self.state.ready() == 0 {
             self.state.since = 0;
         }
         self.save();
-        left
+        self.state.pending()
     }
 }
 
