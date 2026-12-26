@@ -172,9 +172,14 @@ internal fun HomeUse.Tiles(l: List<BrowseItem>?) {
 
 private const val FOUR = 760f
 
+/** The liked songs' picture: a white heart on red. */
+@Composable
+internal fun LikedTile(modifier: Modifier, heart: Int) =
+    Box(modifier.background(Brush.linearGradient(listOf(Color(0xFFE92D44), Color(0xFFFF7A50)))), contentAlignment = Alignment.Center) { Icon(BIcon.HEART_FILL, Color.White, Modifier.size(heart.dp)) }
+
 @Composable
 private fun TileArt(x: BrowseItem) {
-    if (x.type == "liked") Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFE92D44), Color(0xFFFF7A50)))), contentAlignment = Alignment.Center) { Icon(BIcon.HEART_FILL, Color.White, Modifier.size(20.dp)) }
+    if (x.type == "liked") LikedTile(Modifier.fillMaxSize(), 20)
     else Art(x.image, Modifier.fillMaxSize(), RectangleShape, px = 160, glyph = if (x.isArtist) BIcon.ARTIST else BIcon.NOTE)
 }
 

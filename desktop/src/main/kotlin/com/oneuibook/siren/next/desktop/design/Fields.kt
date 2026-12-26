@@ -139,9 +139,9 @@ internal fun <T> Tabs(all: List<Pair<T, String>>, now: T?, modifier: Modifier = 
 
 /** Something to pick among others, in the row over what it is about. */
 @Composable
-internal fun Chip(name: String, on: Boolean, modifier: Modifier = Modifier, lead: (@Composable () -> Unit)? = null, end: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+internal fun Chip(name: String, on: Boolean, modifier: Modifier = Modifier, lead: (@Composable () -> Unit)? = null, end: (@Composable () -> Unit)? = null, sides: Int = 11, onClick: () -> Unit) {
     val look = LocalLook.current
-    Row(modifier.height(28.dp).hit(onClick, mark = Mark.BUTTON).semantics { selected = on }.background(if (on) look.text else look.soft, SquircleShape).padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(28.dp).hit(onClick, mark = Mark.BUTTON).semantics { selected = on }.background(if (on) look.text else look.soft, SquircleShape).padding(horizontal = sides.dp), verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) { lead(); Spacer(Modifier.width(6.dp)) }
         Words(name, ink(13f, if (on) look.bg else look.text))
         if (end != null) { Spacer(Modifier.width(5.dp)); end() }

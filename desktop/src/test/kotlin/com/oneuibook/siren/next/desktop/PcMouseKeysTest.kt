@@ -22,6 +22,7 @@ import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
 import com.oneuibook.siren.next.desktop.shell.TAG_PLAYS
 import com.oneuibook.siren.next.desktop.shell.TAG_SEARCH
 import com.oneuibook.siren.next.desktop.shell.TAG_SIDE_LIST
+import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE
 import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.PlayContext
 import com.oneuibook.siren.next.state.RepeatMode
@@ -325,6 +326,24 @@ class PcMouseKeysTest : PcWindowRig() {
             assertTrue("$z: $bar", bar.right <= s.width && bar.bottom <= s.height)
             val all = parts(TAG_BAR)
             for ((i, a) in all.withIndex()) for (b in all.drop(i + 1)) a.second.intersect(b.second).let { x -> assertFalse("$z: $a over $b", x.width > 1f && x.height > 1f) }
+        }
+    }
+
+    @Test fun `what stands in the window has its places at once as everything grows and shrinks`() {
+        still(); pass(0.4f)
+        for (z in listOf(80, 150, 100)) {
+            ui { app.zoom.put(z) }
+            pass(0.5f)
+            val k = z / 100f
+            for (whole in listOf(false, true)) {
+                ui { app.shell.whole(whole) }
+                pass(0.5f)
+                if (whole) { assertEquals("$z", 1280f, find(TAG_WHOLE).width, 1f); continue }
+                assertEquals("$z", 1280f - Sizes.GAP * k, find(TAG_PAGE).right, 1.5f)
+                assertEquals("$z", ShellState.side(1280f / k, false) * k, find(TAG_PAGE).left, 1.5f)
+                assertEquals("$z", 1280f - Sizes.GAP * k, find(TAG_BAR).right, 1.5f)
+            }
+            ui { app.shell.whole(false) }; pass(0.4f)
         }
     }
 

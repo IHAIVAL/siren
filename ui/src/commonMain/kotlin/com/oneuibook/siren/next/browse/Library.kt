@@ -153,7 +153,7 @@ class Listing(private val m: BrowseModel, private val kind: String) {
 
 /** The list [kind], a page read now and the next ones as [state] nears its end; read anew for another [key]. */
 @Composable
-fun rememberListing(m: BrowseModel, kind: String, state: androidx.compose.foundation.lazy.LazyListState, key: Any = kind): Listing {
+fun rememberListing(m: BrowseModel, kind: String, state: androidx.compose.foundation.lazy.LazyListState, key: Any = kind, /** Nothing more is asked for: what [state] shows is only a part of the list. */ resting: Boolean = false): Listing {
     val l = remember(key) { Listing(m, kind) }
     val asked = remember(l) { intArrayOf(-1) }
     PageEffect(l, l.attempt) { if (asked[0] == l.attempt) l.again() else { asked[0] = l.attempt; l.failed = null; l.more() } }
@@ -165,7 +165,7 @@ fun rememberListing(m: BrowseModel, kind: String, state: androidx.compose.founda
         l.attempt++
     }
     val nearEnd by remember(state) { computedStateOf { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 8 } }
-    PageEffect(l, nearEnd, l.all.size) { if (nearEnd && l.all.isNotEmpty()) l.more() }
+    PageEffect(l, nearEnd && !resting, l.all.size) { if (nearEnd && !resting && l.all.isNotEmpty()) l.more() }
     return l
 }
 

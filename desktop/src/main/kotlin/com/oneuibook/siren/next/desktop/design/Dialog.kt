@@ -41,6 +41,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -89,7 +90,9 @@ internal fun Dialog(key: String, title: String, subtitle: String, art: String?, 
     BackHandler { dismiss() }
     val menus = LocalMenus.current
     DisposableEffect(menus) { menus?.let { it.sheets++ }; onDispose { menus?.let { it.sheets-- } } }
+    val per = LocalDensity.current.density
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val maxHeight = (constraints.maxHeight / per).dp
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen.value }.background(Color.Black.copy(alpha = if (look.dark) 0.5f else 0.32f)).hit({ if (beside) dismiss() }, mark = Mark.NONE))
         Column(Modifier.padding(24.dp).widthIn(max = width.dp).fillMaxWidth().heightIn(max = maxHeight - 96.dp).testTag(TAG_DIALOG).focusRequester(here).focusProperties { onExit = { if (!closing) cancelFocusChange() } }.focusGroup().graphicsLayer {
             alpha = seen.value

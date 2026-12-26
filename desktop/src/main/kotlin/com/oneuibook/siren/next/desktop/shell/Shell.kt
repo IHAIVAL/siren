@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
@@ -108,6 +110,7 @@ import java.awt.Cursor
 
 internal const val TAG_PAGE = "pc_page"
 internal const val TAG_EDGE = "pc_panel_edge"
+internal const val TAG_MENU_EDGE = "pc_menu_edge"
 
 /**
  * The window's whole inside (docs/PC_FOUNDATION_PLAN.md 4.6), one frame at every size: the upper row, the menu at the left, the page,
@@ -155,9 +158,11 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     Follow(app, shell)
 
     CompositionLocalProvider(LocalBeat provides rememberBeat(app, s.playback.playing), LocalLook provides look, LocalBrowseActions provides actions) {
+        val per = LocalDensity.current.density
         BoxWithConstraints(Modifier.fillMaxSize().background(look.bg).menuTouches(menus).dropped(app).wheels(app, app.wheels)) {
-            val w = maxWidth.value
-            val h = maxHeight.value
+            // (by [per], which this is drawn again for: with everything larger the window has as many pixels, and Compose would take it for the same)
+            val w = constraints.maxWidth / per
+            val h = constraints.maxHeight / per
             val win = WindowSpec(w, h, displayLong = maxOf(w, h), displayShort = minOf(w, h), density = 1f, statusBar = false)
             val time = rememberPlayTime(app)
             val ready by app.art.ready.collectAsState()
@@ -181,7 +186,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                     CompositionLocalProvider(LocalGround provides ground, LocalLook provides onPage) {
                     GroundBack(ground, IntSize(constraints.maxWidth, constraints.maxHeight), Modifier.gone(covered))
                     Column(Modifier.fillMaxSize().gone(covered)) {
-                        val side = ShellState.side(w, shell.folded)
+                        val side = shell.side(w)
                         CompositionLocalProvider(LocalLook provides onPane) { TopRow(p, side, w, full) { if (wide) shell.fold(!shell.folded) else shell.drawer = !shell.drawer } }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             val beside = w >= ShellState.BESIDE
@@ -189,11 +194,12 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                             val panel = if (shell.panel != null) minOf(shell.panelW, most) else null
                             Row(Modifier.fillMaxSize()) {
                                 Box(Modifier.width(side.dp).fillMaxHeight().padding(start = Sizes.GAP.dp, end = ShellState.beside(side).dp).pane(RoundedCornerShape(Sizes.SHEET.dp), firm = true)) {
-                                    CompositionLocalProvider(LocalLook provides onPane) { SideMenu(app, side == Sizes.SIDE, Modifier.fillMaxWidth().padding(top = 6.dp)) }
+                                    CompositionLocalProvider(LocalLook provides onPane) { SideMenu(app, side > Sizes.SIDE_FOLDED, Modifier.fillMaxWidth().padding(top = 6.dp)) }
                                 }
-                                val pageW = ShellState.page(w, shell.folded, panel)
+                                val pageW = ShellState.page(w, side, panel)
                                 PlainSheet(Modifier.width(pageW.dp).fillMaxHeight().testTag(TAG_PAGE), firm = true) { PageHost(app, s, pageW, h) }
                             }
+                            if (wide) MenuEdge(shell, side)
                             // (a play of its own over the page where there is no room beside it)
                             if (panel != null && !beside) Box(Modifier.fillMaxSize().tap(Mark.NONE) { shell.open(null) })
                             Side(p, s, art, film, beside, most)
@@ -259,12 +265,23 @@ private fun BoxScope.Side(p: Player, s: com.oneuibook.siren.next.state.PlayerSta
     }
 }
 
+/** The gap after the left menu, [side] dp wide with it: drawn, the menu is wider and narrower, or folded and open; pressed twice it is as wide as at first. */
+@Composable
+private fun MenuEdge(shell: ShellState, side: Int) {
+    val now by rememberUpdatedState(side.toFloat())
+    Box(Modifier.offset(x = (side - if (side > Sizes.SIDE_FOLDED) Sizes.GAP else Sizes.GAP * 3 / 4).dp).width(Sizes.GAP.dp).fillMaxHeight().testTag(TAG_MENU_EDGE).pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
+        .twice { shell.drawMenu(Sizes.SIDE.toFloat(), true) }.pointerInput(shell) {
+            var at = 0f
+            detectHorizontalDragGestures({ at = now }, { shell.drawMenu(at, true) }, { shell.drawMenu(at, true) }) { c, by -> c.consume(); at += by / density; shell.drawMenu(at, false) }
+        })
+}
+
 /** The left menu with its names over a window that has room for its icons only. */
 @Composable
 private fun Drawer(app: PcApp, shell: ShellState) {
     if (shell.drawer) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)).tap(Mark.NONE) { shell.drawer = false })
     AnimatedVisibility(shell.drawer, enter = fadeIn(tween(Times.PAGE)) + slideInHorizontally(tween(Times.PANEL)) { -it / 6 }, exit = fadeOut(tween(Times.PAGE))) {
-        Box(Modifier.shadow(24.dp).pane(RectangleShape).width(Sizes.SIDE.dp).fillMaxHeight().padding(top = Sizes.TOP.dp).tap(Mark.NONE) {}) { SideMenu(app, true, Modifier.fillMaxWidth()) { shell.drawer = false } }
+        Box(Modifier.shadow(24.dp).pane(RectangleShape).width(shell.menuW.dp).fillMaxHeight().padding(top = Sizes.TOP.dp).tap(Mark.NONE) {}) { SideMenu(app, true, Modifier.fillMaxWidth()) { shell.drawer = false } }
     }
 }
 

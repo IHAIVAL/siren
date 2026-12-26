@@ -195,7 +195,7 @@ private fun siren(all: Array<String>) {
                 val panel = shell.panelW.takeIf { shell.panel != null }
                 // (as much room inside at every size; a smaller window than that grows)
                 LaunchedEffect(app.zoom.now) { window.minimumSize = smallest(app.zoom.now) }
-                LaunchedEffect(look.dark, shell.folded, panel) { Opening.keep(settings, look.dark, shell.folded, panel) }
+                LaunchedEffect(look.dark, shell.folded, panel, shell.menuW) { Opening.keep(settings, look.dark, shell.folded, panel, shell.menuW.toInt()) }
             }
             remember {
                 app.shortcuts.full = { covers }

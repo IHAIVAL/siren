@@ -271,4 +271,12 @@
     <string name="pc_shuffle_off">Shuffle off</string>
     <string name="pc_next_song">Next</string>
     <string name="pc_previous_song">Previous</string>
+    <string name="pc_keeps_find">Find in your library</string>
+    <string name="pc_keeps_find_shut">Stop finding</string>
+    <string name="pc_keeps_look">Sort and view</string>
+    <string name="pc_keeps_sort">Sort</string>
+    <string name="pc_sort_recent">Recent</string>
+    <string name="pc_keeps_view">View</string>
+    <string name="pc_keeps_covers">Covers with two lines</string>
+    <string name="pc_keeps_line">One line</string>
 </resources>

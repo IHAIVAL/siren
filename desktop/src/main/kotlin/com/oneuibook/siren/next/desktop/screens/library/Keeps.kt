@@ -35,6 +35,7 @@ import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
+import java.text.Collator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -85,13 +86,47 @@ internal class KeptItem(val item: BrowseItem, val line: String = item.subtitle, 
     fun of(chip: String) = when (chip) { "" -> true; UnifiedPages.SHARED -> shared != null; else -> marks.any { it.prefix == chip } }
 }
 
-/** The user's playlists, albums or artists as [mode] has them; more is read as [state] nears its end. */
+/** What stands under [x]'s name in the left menu: which of the three [kind] it is, and whose. */
 @Composable
-internal fun rememberKept(app: PcApp, kind: String, mode: BrowseMode, state: LazyListState): Kept = when (mode) {
+internal fun underName(x: KeptItem, kind: String): String {
+    if (x.shared != null) return x.line
+    val it = x.item
+    val word = stringResource(when (kind) { Keeps.ALBUMS -> R.string.search_kind_album; Keeps.ARTISTS -> R.string.sort_artist; else -> R.string.search_kind_playlist })
+    val whose = when {
+        kind == Keeps.ARTISTS -> ""
+        // (its own line begins with the same word, in the account's language: "앨범 • 아이유 • 2021")
+        UnifiedLibrary.sourceOf(it) == Source.YTM -> it.subtitle.split('•', '·').map { p -> p.trim() }.filter { p -> p.isNotEmpty() && !p.matches(YEAR) }.let { l -> if (l.size > 1) l.drop(1) else l }.joinToString(" · ")
+        kind == Keeps.PLAYLISTS -> it.ownerName.ifEmpty { it.subtitle }
+        else -> it.subtitle
+    }
+    return if (whose.isEmpty()) word else "$word · $whose"
+}
+private val YEAR = Regex("\\d{4}")
+
+/** [rows] as the left menu lists them: those with [find] in their name, in the order they came or [byName]. */
+internal fun listed(rows: List<KeptItem>, find: String, byName: Boolean): List<KeptItem> {
+    val q = find.trim().lowercase()
+    val l = if (q.isEmpty()) rows else rows.filter { q in it.item.title.lowercase() }
+    if (!byName) return l
+    val col = Collator.getInstance()
+    return l.map { col.getCollationKey(it.item.title) to it }.sortedBy { it.first }.map { it.second }
+}
+
+/** How many songs the user likes, where it is known without asking. */
+@Composable
+internal fun likedCount(m: BrowseModel, mode: BrowseMode): Int? = when (mode) {
+    BrowseMode.UNIFIED, BrowseMode.LOCAL -> m.shown.likes?.size
+    BrowseMode.SPOTIFY -> { val whole by m.liked.whole.collectAsState(); val ids by m.liked.ids.collectAsState(); ids.size.takeIf { whole && m.loggedIn() } }
+    BrowseMode.YTM -> null
+}
+
+/** The user's playlists, albums or artists as [mode] has them; more is read as [state] nears its end, but not while it is [resting]. */
+@Composable
+internal fun rememberKept(app: PcApp, kind: String, mode: BrowseMode, state: LazyListState, resting: Boolean = false): Kept = when (mode) {
     BrowseMode.UNIFIED -> every(app.browse, kind)
     BrowseMode.LOCAL -> if (kind == Keeps.PLAYLISTS) mine(app.browse) else here(app, kind)
     BrowseMode.YTM -> ytm(app.browse, kind)
-    BrowseMode.SPOTIFY -> spotify(app, kind, state)
+    BrowseMode.SPOTIFY -> spotify(app, kind, state, resting)
 }
 
 @Composable
@@ -121,12 +156,12 @@ private fun here(app: PcApp, kind: String): Kept {
 }
 
 @Composable
-private fun spotify(app: PcApp, kind: String, state: LazyListState): Kept {
+private fun spotify(app: PcApp, kind: String, state: LazyListState, resting: Boolean): Kept {
     val m = app.browse
     if (!m.loggedIn()) return Kept(emptyList(), signIn = Source.SPOTIFY)
     // (read once: again when home is pulled down, a playlist is made here, or someone else signs in)
     val who by m.profile.collectAsState()
-    val list = rememberListing(m, kind, state, Triple(kind, m.refresh to app.shell.made, who?.id))
+    val list = rememberListing(m, kind, state, Triple(kind, m.refresh to app.shell.made, who?.id), resting)
     val n = list.all.size
     val rows = remember(list, n) { list.all.map { KeptItem(it) } }
     return Kept(rows.takeIf { n > 0 || list.whole }, list.loading, list.failed) { list.attempt++ }

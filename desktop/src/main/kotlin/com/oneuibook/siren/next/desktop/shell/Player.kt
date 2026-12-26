@@ -150,7 +150,7 @@ internal class Player(val app: PcApp, val shell: ShellState, val menus: PlayerMe
     /** The page of the place [uri], as the recent tiles know it. */
     private fun placeOf(uri: String, from: PlayContext): BrowseItem? {
         val m = app.browse
-        if (uri == LIKED || uri.endsWith(":collection")) return BrowseItem("liked", LIKED, LIKED, "")
+        if (likedPlace(uri)) return BrowseItem("liked", LIKED, LIKED, "")
         val e = m.seen().firstOrNull { it.uri == uri } ?: SeenPlace(uri, from.name, from.artUrl)
         m.ytmPlace(e)?.let { return it }
         m.sharedPlace(e)?.let { return it }

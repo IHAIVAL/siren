@@ -1,9 +1,11 @@
 package com.oneuibook.siren.next.desktop.shell
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,24 +15,40 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -44,9 +62,12 @@ import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.SourceMarks
 import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.design.Chip
+import com.oneuibook.siren.next.desktop.design.Field
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.PLAIN
 import com.oneuibook.siren.next.desktop.design.PageBar
@@ -58,28 +79,40 @@ import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.melt
+import com.oneuibook.siren.next.desktop.design.menuHead
 import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.raised
 import com.oneuibook.siren.next.desktop.design.small
 import com.oneuibook.siren.next.desktop.design.under
 import com.oneuibook.siren.next.desktop.design.wheel
+import com.oneuibook.siren.next.desktop.screens.home.LikedTile
 import com.oneuibook.siren.next.desktop.screens.lapsed
 import com.oneuibook.siren.next.desktop.screens.library.Keeps
 import com.oneuibook.siren.next.desktop.screens.library.KeptItem
+import com.oneuibook.siren.next.desktop.screens.library.likedCount
+import com.oneuibook.siren.next.desktop.screens.library.listed
 import com.oneuibook.siren.next.desktop.screens.library.newPlaylist
 import com.oneuibook.siren.next.desktop.screens.library.rememberKept
+import com.oneuibook.siren.next.desktop.screens.library.underName
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.settings.NEW
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.GlyphIcon
+import com.oneuibook.siren.next.ui.LocalMenus
+import com.oneuibook.siren.next.ui.MenuEntry
+import com.oneuibook.siren.next.ui.menuAnchor
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 internal const val TAG_SIDE = "pc_side"
 /** One of the kept playlists in it. */
 internal const val TAG_SIDE_LIST = "pc_side_list"
+/** The liked songs over them, one of the three kinds of lists, and the field one is looked for in. */
+internal const val TAG_SIDE_LIKED = "pc_side_liked"
+internal const val TAG_SIDE_KIND = "pc_side_kind"
+internal const val TAG_SIDE_FIND = "pc_side_find"
 
 /** Where the user is, as the left menu names it: the page that is open where the menu has it ([has]), else the one it was opened from. */
 private fun BrowseModel.at(has: (String) -> Boolean): String? {
@@ -104,11 +137,19 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
     val look = LocalLook.current
     val list = rememberLazyListState()
     val mode = m.mode
-    val kept = rememberKept(app, Keeps.PLAYLISTS, mode, list)
+    val shell = app.shell
+    // (the icons are the playlists', as they always were)
+    val kind = if (names) shell.keeps else Keeps.PLAYLISTS
+    val find = remember { Finding() }
+    val kept = key(kind) { rememberKept(app, kind, mode, list, resting = find.on) }
     val fixed = remember(app, mode) { listOf(ThisPc.KIND, "settings", "preview") + listOf(Keeps.LIKED, Keeps.ALBUMS, Keeps.ARTISTS).map { Keeps.route(app, it).kind } }
     // (only the place it plays from: the rest of the player's state is another with every second)
     val from by remember(app) { app.store.state.map { it.playsFrom() }.distinctUntilChanged() }.collectAsState(app.store.value.playsFrom())
     val at = m.at { x -> x in fixed || kept.rows.orEmpty().any { x == (it.shared?.let { id -> "shared:$id" } ?: it.item.uri) } }
+    val rows = remember(kept.rows, names, find.text, shell.byName) { kept.rows.orEmpty().let { if (names) listed(it, find.text, shell.byName) else it } }
+    // (by its place's name alone, that a row keeps the keyboard and the list its place as others come and go; one may be there twice)
+    val keys = remember(rows) { val seen = HashMap<String, Int>(); rows.map { r -> r.item.uri.let { u -> seen.merge(u, 1, Int::plus)!!.let { n -> if (n == 1) u else "$u#$n" } } } }
+    val liked = Keeps.route(app, Keeps.LIKED)
     fun go(f: () -> Unit) { app.shell.leave(); gone(); f() }
     fun place(t: Tab) = go { if (m.tab != t || m.stack().isNotEmpty()) m.show(t, emptyList()) }
     Column(modifier.fillMaxHeight().padding(start = if (names) 8.dp else 0.dp, end = if (names) 8.dp else 0.dp, bottom = 4.dp).testTag(TAG_SIDE),
@@ -128,18 +169,32 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
                         WordButton(stringResource(R.string.net_add), icon = BIcon.PLUS, ground = look.small(look.raised), rim = look.cardRim) { app.shell.server = NEW }
                     }
                 }
-                label("library", R.string.tab_library, names)
-                for ((k, icon) in listOf(Keeps.LIKED to BIcon.HEART, Keeps.ALBUMS to BIcon.ALBUM, Keeps.ARTISTS to BIcon.ARTIST)) item(key = k) {
+                if (names) {
+                    item(key = "keeps") { KeepsHead(app, kind, find, at) { go { Keeps.open(app, kind) } } }
+                    item(key = "kinds") {
+                        FlowRow(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            for ((k, name) in KIND_NAMES) Chip(stringResource(name), k == kind, Modifier.testTag(TAG_SIDE_KIND), sides = 9) { shell.keeps(k) }
+                        }
+                    }
+                    if (kind == Keeps.PLAYLISTS && (!find.on || find.text.trim().lowercase() in liked.title.lowercase())) item(key = Keeps.LIKED) {
+                        val n = likedCount(m, mode)
+                        KeepItem(liked.title, listOfNotNull(stringResource(R.string.search_kind_playlist), n?.let { stringResource(R.string.n_tracks, it) }).joinToString(" · "), shell.oneLine, at == liked.kind, from?.let(::likedPlace) == true,
+                            { go { m.show(Tab.LIBRARY, listOf(liked)) } }, null, TAG_SIDE_LIKED) { size -> LikedTile(Modifier.size(size.dp).clip(RoundedCornerShape((size / 5).dp)), size / 2) }
+                    }
+                } else for ((k, icon) in listOf(Keeps.LIKED to BIcon.HEART, Keeps.ALBUMS to BIcon.ALBUM, Keeps.ARTISTS to BIcon.ARTIST)) item(key = k) {
                     val r = Keeps.route(app, k)
                     SideItem(r.title, names, at == r.kind, { go { m.show(Tab.LIBRARY, listOf(r)) } }) { Icon(icon, it, Modifier.size(18.dp)) }
                 }
-                if (names) item(key = "lists") {
-                    Label(stringResource(R.string.lib_playlists), at == Keeps.PLAYLISTS, { go { Keeps.open(app, Keeps.PLAYLISTS) } }) { newPlaylist(app) }
-                } else item(key = "lists") { Box(Modifier.padding(vertical = 4.dp).size(24.dp, 1.dp).background(look.separator)) }
-                val rows = kept.rows.orEmpty()
-                items(rows.size, key = { "$it:" + rows[it].item.uri }, contentType = { "playlist" }) { i ->
+                if (!names) item(key = "lists") { Box(Modifier.padding(vertical = 4.dp).size(24.dp, 1.dp).background(look.separator)) }
+                items(rows.size, key = { "$kind:" + keys[it] }, contentType = { "playlist" }) { i ->
                     val it = rows[i]
-                    ListItem(app, it, names, at == (it.shared?.let { id -> "shared:$id" } ?: it.item.uri), it.plays(from)) { go { m.show(Tab.LIBRARY, emptyList()); m.openItem(it.item, null) } }
+                    val on = at == (it.shared?.let { id -> "shared:$id" } ?: it.item.uri)
+                    val open = { go { m.show(Tab.LIBRARY, emptyList()); m.openItem(it.item, null) } }
+                    if (names) KeepItem(it.item.title, underName(it, kind), shell.oneLine, on, it.plays(from), open, { m.menu.open(it.item) }, TAG_SIDE_LIST) { size -> KeepArt(it, kind, size) }
+                    else ListItem(app, it, on, it.plays(from), open)
+                }
+                if (names && rows.isEmpty() && find.on && find.text.isNotBlank()) item(key = "none") {
+                    Words(stringResource(R.string.no_results), ink(12.5f, look.text2), Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp), lines = 2)
                 }
                 if (names && (kept.failed != null || kept.lost)) item(key = "again") { WordLink(stringResource(R.string.retry), Modifier.padding(top = 4.dp)) { kept.again() } }
                 if (names && kept.signIn != null) item(key = "signin") {
@@ -158,16 +213,88 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
 
 private fun LazyListScope.label(key: String, text: Int, names: Boolean) { if (names) item(key = "label:$key") { Label(stringResource(text)) } }
 
-/** What a part of the menu is called. [open]: its own page, [on]: which is there; [add]: ＋ at its end. */
+/** What a part of the menu is called. */
 @Composable
-private fun Label(text: String, on: Boolean = false, open: (() -> Unit)? = null, add: (() -> Unit)? = null) {
+private fun Label(text: String) = Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(26.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Words(text, ink(Sizes.SMALL, LocalLook.current.text2, STRONG))
+}
+
+/** What is looked for among the user's lists: only in those that are read already. */
+@Stable
+private class Finding {
+    var on by mutableStateOf(false)
+        private set
+    val typed = TextFieldState()
+    val text: String get() = if (on) typed.text.toString() else ""
+    fun open() { on = true }
+    fun shut() { on = false; typed.clearText() }
+}
+
+/** The list's scroll bar is there, and would take the press of a button under it. */
+private const val BAR_ROOM = 10
+
+private val KIND_NAMES = listOf(Keeps.PLAYLISTS to R.string.lib_playlists, Keeps.ALBUMS to R.string.lib_albums, Keeps.ARTISTS to R.string.lib_artists)
+
+/** Over the user's lists: 보관함, which opens the whole page of [kind]; to look for one, how they stand, and ＋. While one is looked for, the field in its place. */
+@Composable
+private fun KeepsHead(app: PcApp, kind: String, find: Finding, at: String?, open: () -> Unit) {
     val look = LocalLook.current
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(26.dp).padding(start = if (open != null) 5.dp else 12.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (open != null) WordLink(text, size = Sizes.SMALL, weight = STRONG, on = on, onClick = open) else Words(text, ink(Sizes.SMALL, look.text2, STRONG))
+    val shell = app.shell
+    val menus = LocalMenus.current
+    BackHandler(find.on) { find.shut() }
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp).height(34.dp).padding(start = if (find.on) 4.dp else 5.dp, end = if (find.on) 4.dp else BAR_ROOM.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (find.on) {
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(find) { runCatching { focus.requestFocus() } }
+            Field(find.typed, stringResource(R.string.pc_keeps_find), Modifier.weight(1f).testTag(TAG_SIDE_FIND).onPreviewKeyEvent { e -> (e.key == Key.Escape).also { if (it && e.type == KeyEventType.KeyDown) find.shut() } }, icon = BIcon.SEARCH, focus = focus) {
+                IconButton(BIcon.CLOSE, stringResource(R.string.pc_keeps_find_shut), ink = look.text2, size = 11, box = 24) { find.shut() }
+            }
+            return@Row
+        }
+        WordLink(stringResource(R.string.tab_library), ink = look.text, size = Sizes.BODY, weight = STRONG, on = at == kind || at == Keeps.route(app, kind).kind, onClick = open)
         Box(Modifier.weight(1f))
-        if (add != null) IconButton(BIcon.PLUS, stringResource(R.string.upl_create), ink = look.text2, size = 13, box = 26, onClick = add)
+        IconButton(BIcon.SEARCH, stringResource(R.string.pc_keeps_find), ink = look.text2, size = 14, box = 28) { find.open() }
+        IconButton(BIcon.SLIDERS, stringResource(R.string.pc_keeps_look), Modifier.menuAnchor("keeps"), ink = look.text2, size = 14, box = 28) {
+            menus?.pop(listOf(menuHead(app.getString(R.string.pc_keeps_sort)),
+                MenuEntry(app.getString(R.string.pc_sort_recent), checked = !shell.byName, checkable = true) { shell.byName(false) },
+                MenuEntry(app.getString(R.string.pc_sort_name), checked = shell.byName, checkable = true) { shell.byName(true) },
+                menuHead(app.getString(R.string.pc_keeps_view)),
+                MenuEntry(app.getString(R.string.pc_keeps_covers), checked = !shell.oneLine, checkable = true) { shell.oneLine(false) },
+                MenuEntry(app.getString(R.string.pc_keeps_line), checked = shell.oneLine, checkable = true) { shell.oneLine(true) }), anchor = menus.anchor("keeps"))
+        }
+        IconButton(BIcon.PLUS, stringResource(R.string.upl_create), ink = look.text2, size = 14, box = 28) { newPlaylist(app) }
     }
 }
+
+/** One of the user's lists: its cover, name and [under] it what it is, or ([oneLine]) as high as a menu's item with the name alone. */
+@Composable
+private fun KeepItem(name: String, under: String, oneLine: Boolean, on: Boolean, plays: Boolean, onClick: () -> Unit, menu: (() -> Unit)?, tag: String, art: @Composable (Int) -> Unit) {
+    if (oneLine) { SideItem(name, true, on, onClick, menu, tag, plays) { art(24) }; return }
+    val look = LocalLook.current
+    Box(Modifier.fillMaxWidth().height(Sizes.KEEP.dp).testTag(tag).hit(onClick, mark = Mark.TABLE, menu = menu).semantics { selected = on }.background(if (on) look.under else Color.Transparent, SquircleShape)) {
+        if (on) OnSign()
+        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            art(Sizes.KEEP_COVER)
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Words(name, ink(13.5f, if (plays) look.accent else look.text, if (on) STRONG else PLAIN))
+                Words(under, ink(12f, look.text2))
+            }
+            if (plays) PlaysSign(Modifier.padding(start = 8.dp))
+        }
+    }
+}
+
+/** The cover of [it], [size] dp; an artist's is round. The services that have it stand on it where every source is shown, as on the library's page. */
+@Composable
+private fun KeepArt(it: KeptItem, kind: String, size: Int) = Box {
+    val artist = kind == Keeps.ARTISTS
+    Art(it.item.image, Modifier.size(size.dp), if (artist) CircleShape else RoundedCornerShape((size / 5).dp), px = 160, glyph = if (artist) BIcon.ARTIST else BIcon.NOTE)
+    if (it.marks.isNotEmpty() && size >= Sizes.KEEP_COVER) SourceMarks(it.marks, 14.dp, Modifier.align(Alignment.BottomStart).offset((-2).dp, 2.dp))
+}
+
+/** The bar at the start of the row whose page is open. */
+@Composable
+private fun BoxScope.OnSign() = Box(Modifier.align(Alignment.CenterStart).size(3.dp, 16.dp).background(LocalLook.current.accent, RoundedCornerShape(2.dp)))
 
 @Composable
 private fun SideItem(label: String, names: Boolean, on: Boolean, onClick: () -> Unit, menu: (() -> Unit)? = null, tag: String = "", plays: Boolean = false, lead: @Composable (Color) -> Unit) {
@@ -179,7 +306,7 @@ private fun SideItem(label: String, names: Boolean, on: Boolean, onClick: () -> 
         return
     }
     Box(Modifier.fillMaxWidth().height(Sizes.ITEM.dp).testTag(tag).hit(onClick, mark = Mark.TABLE, menu = menu).semantics { selected = on }.background(if (on) look.under else Color.Transparent, SquircleShape)) {
-        if (on) Box(Modifier.align(Alignment.CenterStart).size(3.dp, 16.dp).background(look.accent, RoundedCornerShape(2.dp)))
+        if (on) OnSign()
         Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { lead(if (on) look.accent else look.text) }
             Words(label, ink(Sizes.BODY, if (plays) look.accent else look.text, if (on) STRONG else PLAIN), Modifier.weight(1f).padding(start = 10.dp))
@@ -188,14 +315,18 @@ private fun SideItem(label: String, names: Boolean, on: Boolean, onClick: () -> 
     }
 }
 
+/** One of them in the folded menu: its cover alone. */
 @Composable
-private fun ListItem(app: PcApp, it: KeptItem, names: Boolean, on: Boolean, plays: Boolean, onClick: () -> Unit) =
-    SideItem(it.item.title, names, on, onClick, { app.browse.menu.open(it.item) }, TAG_SIDE_LIST, plays) { _ ->
-        Art(it.item.image, Modifier.then(if (plays && !names) Modifier.playsRing(LocalLook.current.accent) else Modifier).size(if (names) 24.dp else 28.dp), RoundedCornerShape(if (names) 5.dp else 6.dp), px = 160)
+private fun ListItem(app: PcApp, it: KeptItem, on: Boolean, plays: Boolean, onClick: () -> Unit) =
+    SideItem(it.item.title, false, on, onClick, { app.browse.menu.open(it.item) }, TAG_SIDE_LIST, plays) { _ ->
+        Art(it.item.image, Modifier.then(if (plays) Modifier.playsRing(LocalLook.current.accent) else Modifier).size(28.dp), RoundedCornerShape(6.dp), px = 160)
     }
 
 /** The place the playing song is from; null: nothing plays, or it says none. */
 internal fun PlayerState.playsFrom(): String? = context.uri?.takeIf { track != null && it.isNotEmpty() }
+
+/** Whether the place [uri] is the liked songs, whoever's list it is. */
+internal fun likedPlace(uri: String) = uri == Keeps.LIKED || uri.endsWith(":collection") || uri == UnifiedPlaylists.URI_PREFIX + UnifiedPlaylists.LIKED_ID
 
 /** Whether what plays is from this list. */
 internal fun KeptItem.plays(from: String?): Boolean = from != null && (item.uri == from || shared != null && UnifiedPlaylists.URI_PREFIX + shared == from)

@@ -271,4 +271,12 @@
     <string name="pc_shuffle_off">シャッフル オフ</string>
     <string name="pc_next_song">次の曲</string>
     <string name="pc_previous_song">前の曲</string>
+    <string name="pc_keeps_find">ライブラリから探す</string>
+    <string name="pc_keeps_find_shut">検索を閉じる</string>
+    <string name="pc_keeps_look">並べ替えと表示</string>
+    <string name="pc_keeps_sort">並べ替え</string>
+    <string name="pc_sort_recent">最近の順</string>
+    <string name="pc_keeps_view">表示</string>
+    <string name="pc_keeps_covers">カバーと2行</string>
+    <string name="pc_keeps_line">1行</string>
 </resources>

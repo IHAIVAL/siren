@@ -27,8 +27,12 @@ internal object Sizes {
     const val ICON = 17
     /** The window's upper row, the left menu open and folded, the play bar and the room it has with the ground around it, the right panel. */
     const val TOP = 44
-    const val SIDE = 240
+    const val SIDE = 264
     const val SIDE_FOLDED = 64
+    /** The left menu is drawn this narrow and wide; narrower than [SIDE_FOLDS] it is folded. */
+    const val SIDE_MIN = 220
+    const val SIDE_MAX = 360
+    const val SIDE_FOLDS = 180
     const val BAR = 76
     const val FOOT = BAR + 2 * 8
     const val PANEL_MIN = 320
@@ -38,6 +42,9 @@ internal object Sizes {
     const val ROW = 40
     const val ROW_COVER = 32
     const val ITEM = 36
+    /** One of the user's lists in the left menu, its cover and a second line in it. */
+    const val KEEP = 46
+    const val KEEP_COVER = 36
     /** The window's ground between its sheets, and their corners. */
     const val GAP = 8
     const val SHEET = 14

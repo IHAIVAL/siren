@@ -181,9 +181,11 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
         // (what its pictures cost this PC, with the glass and without, for the user's report)
         val drawn = if (film?.moves != true || !s.playback.playing) null else if (!alone) "video beside" else if (still.gone) "video by itself" else "video under the card"
         DisposableEffect(drawn) { val id = drawn?.let(FrameStats::moveBegan) ?: 0; onDispose { FrameStats.moveEnded(id) } }
+        // (by the density: see the shell's own)
+        val per = LocalDensity.current.density
         BoxWithConstraints(Modifier.fillMaxSize().stirs(still).background(GROUND).hit({}, mark = Mark.NONE).testTag(TAG_WHOLE)) {
-            val w = maxWidth.value
-            val h = maxHeight.value
+            val w = constraints.maxWidth / per
+            val h = constraints.maxHeight / per
             val side = p.shell.wholeTab
             val at = remember(w, h, side != null, full) { WholeSpot(w, h, side != null, full) }
             val clip = rememberSongClip(p.app, s.track?.id).takeIf { film == null }

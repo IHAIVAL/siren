@@ -271,4 +271,12 @@
     <string name="pc_shuffle_off">셔플 끔</string>
     <string name="pc_next_song">다음 곡</string>
     <string name="pc_previous_song">이전 곡</string>
+    <string name="pc_keeps_find">보관함에서 찾기</string>
+    <string name="pc_keeps_find_shut">찾기 닫기</string>
+    <string name="pc_keeps_look">정렬과 보기</string>
+    <string name="pc_keeps_sort">정렬</string>
+    <string name="pc_sort_recent">최근 순</string>
+    <string name="pc_keeps_view">보기</string>
+    <string name="pc_keeps_covers">커버와 두 줄</string>
+    <string name="pc_keeps_line">한 줄</string>
 </resources>

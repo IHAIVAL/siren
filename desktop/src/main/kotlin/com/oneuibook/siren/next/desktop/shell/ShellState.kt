@@ -11,8 +11,10 @@ import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.WindowGround
+import com.oneuibook.siren.next.desktop.screens.library.Keeps
 import com.oneuibook.siren.next.desktop.screens.settings.AheadList
 import com.oneuibook.siren.next.desktop.screens.tour.AppTour
+import kotlin.math.roundToInt
 
 /** What of the playing song the panel at the right shows. */
 internal enum class PanelTab { NOW, LYRICS, QUEUE, INFO }
@@ -27,6 +29,16 @@ internal class ShellState(private val prefs: SharedPreferences) {
         private set
     /** The left menu as icons, by the user's hand. */
     var folded by mutableStateOf(prefs.getBoolean(FOLDED, false))
+        private set
+    /** How wide the left menu is with its names, dp, as the user drew it; [side] has what a window gives it. */
+    var menuW by mutableFloatStateOf(prefs.getFloat(MENU_W, Sizes.SIDE.toFloat()).coerceIn(Sizes.SIDE_MIN.toFloat(), Sizes.SIDE_MAX.toFloat()))
+        private set
+    /** Which of the user's lists the left menu has ([Keeps.PLAYLISTS], [Keeps.ALBUMS], [Keeps.ARTISTS]), in which order, and with their covers and a second line or in one. */
+    var keeps by mutableStateOf(prefs.getString(KEEPS, "")!!.takeIf { it in KINDS } ?: Keeps.PLAYLISTS)
+        private set
+    var byName by mutableStateOf(prefs.getBoolean(BY_NAME, false))
+        private set
+    var oneLine by mutableStateOf(prefs.getBoolean(ONE_LINE, false))
         private set
     /** The left menu open over the page, where the window has no room for it beside. */
     var drawer by mutableStateOf(false)
@@ -81,6 +93,21 @@ internal class ShellState(private val prefs: SharedPreferences) {
 
     fun fold(on: Boolean) { folded = on; prefs.edit().putBoolean(FOLDED, on).apply() }
 
+    /** The left menu's edge is drawn to [to] dp from the window's: folded where that is too narrow for names, and open again from there. */
+    fun drawMenu(to: Float, done: Boolean) {
+        val fold = to < Sizes.SIDE_FOLDS
+        if (fold != folded) fold(fold)
+        if (!fold) menuW = to.coerceIn(Sizes.SIDE_MIN.toFloat(), Sizes.SIDE_MAX.toFloat())
+        if (done) prefs.edit().putFloat(MENU_W, menuW).apply()
+    }
+
+    fun keeps(kind: String) { keeps = kind; prefs.edit().putString(KEEPS, kind).apply() }
+    fun byName(on: Boolean) { byName = on; prefs.edit().putBoolean(BY_NAME, on).apply() }
+    fun oneLine(on: Boolean) { oneLine = on; prefs.edit().putBoolean(ONE_LINE, on).apply() }
+
+    /** How wide the left menu is in a window [window] dp wide, as everything is now. */
+    fun side(window: Float): Int = side(window, folded, menuW.roundToInt(), panel != null)
+
     fun whole(on: Boolean) { whole = on; if (on) drawer = false else standby = false }
     fun standBy(on: Boolean) { standby = on && whole }
     fun wholeShow(t: PanelTab) { wholeTab = if (wholeTab == t) null else t }
@@ -98,21 +125,31 @@ internal class ShellState(private val prefs: SharedPreferences) {
         private const val PANEL = "pc_panel"
         private const val PANEL_W = "pc_panel_w"
         private const val FOLDED = "pc_menu_folded"
+        private const val MENU_W = "pc_menu_w"
+        private const val KEEPS = "pc_menu_keeps"
+        private const val BY_NAME = "pc_menu_by_name"
+        private const val ONE_LINE = "pc_menu_one_line"
+        val KINDS = listOf(Keeps.PLAYLISTS, Keeps.ALBUMS, Keeps.ARTISTS)
 
         /** dp of the window from where on the left menu has its names, and from where on the panel stands beside the page. */
         const val ALL_THREE = 1100f
         const val BESIDE = 900f
 
-        fun side(window: Float, folded: Boolean): Int = if (window < ALL_THREE || folded) Sizes.SIDE_FOLDED else Sizes.SIDE
+        /** How wide the left menu is, drawn [menu] dp wide: with the [panel] open too it leaves the page and that their least. */
+        fun side(window: Float, folded: Boolean, menu: Int = Sizes.SIDE, panel: Boolean = false): Int = when {
+            window < ALL_THREE || folded -> Sizes.SIDE_FOLDED
+            panel -> minOf(menu, (window - 2 * Sizes.GAP - Sizes.PAGE_MIN - Sizes.PANEL_MIN).toInt())
+            else -> menu
+        }
         /** The ground between the left menu, [side] wide with it, and the page. */
-        fun beside(side: Int): Int = if (side == Sizes.SIDE) Sizes.GAP else Sizes.GAP / 2
+        fun beside(side: Int): Int = if (side > Sizes.SIDE_FOLDED) Sizes.GAP else Sizes.GAP / 2
         /** The most the panel at the right has beside a left menu [side] wide: the page keeps [Sizes.PAGE_MIN], under which its songs are no table any more. Over the page it takes nothing from it. */
         fun panelMost(window: Float, side: Int): Float =
             if (window < BESIDE) PANEL_OVER else (window - side - 2 * Sizes.GAP - Sizes.PAGE_MIN).coerceIn(Sizes.PANEL_MIN.toFloat(), Sizes.PANEL_MAX.toFloat())
         private const val PANEL_OVER = 400f
 
-        /** What the page keeps of a window [window] dp wide. */
-        fun page(window: Float, folded: Boolean, panel: Float?): Float =
-            window - side(window, folded) - Sizes.GAP - if (panel != null && window >= BESIDE) panel + Sizes.GAP else 0f
+        /** What the page keeps of a window [window] dp wide beside a left menu [side] wide. */
+        fun page(window: Float, side: Int, panel: Float?): Float =
+            window - side - Sizes.GAP - if (panel != null && window >= BESIDE) panel + Sizes.GAP else 0f
     }
 }
