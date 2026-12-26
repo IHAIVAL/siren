@@ -1,0 +1,61 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 148, libraries 154, settings 963, library 1021, players 1053, window 1467, own songs 1497, first page 1544 ms; classes read ahead: yes; the last to the first page: 1544 ms
+frames, one stays 15.6 ms on the screen:
+  page: 55 in 8 goes, middle 36.5, 95 % 130.5, longest 151.6 ms, 37 over 31.3 (thread held 1, made 7, drawn 29)
+  scroll: 213 in 6 goes, middle 31.5, 95 % 43.5, longest 74.3 ms, 136 over 31.3 (thread held 0, made 0, drawn 136)
+  still for 54 s: 329 frames; while a song played, 0 s: 2
+  the longest: 151.6 page (held 0.0, made 0.0, drawn 151.6), 131.5 page (held 64.4, made 11.0, drawn 56.2), 130.2 page (held 1.1, made 61.9, drawn 67.2), 126.8 page (held 2.0, made 103.0, drawn 21.8), 111.1 page (held 1.1, made 91.7, drawn 18.3)
+the window's thread was held over 50 ms while it started: 3 times, 1028 ms, longest 526 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms GapComposer.endRestartGroup < SlotTableKt.search
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms LayoutNode.calculateSemanticsConfiguration < TextFieldDecoratorModifierNode.applySemantics
+  30 ms SwapInKt.readWhole < WinNTFileSystem.getBooleanAttributes0
+  30 ms SideMenuKt.SideMenu < LazyLayoutPrefetchState.<init>
+  30 ms WToolkit.createCanvas < WCanvasPeer.create
+  30 ms MainKt.siren < ZipCoder.hash
+  30 ms Canvas.drawPicture < CanvasKt._nDrawPicture
+  30 ms ShellKt.gone < MethodHandleNatives.resolve
+the window's thread was held over 50 ms since then: 17 times, 1366 ms, longest 169 ms
+  60 ms LiveMark.draw < ParagraphKt._nUpdateForegroundPaint
+  60 ms ShellKt.gone < AccessController.getStackAccessControlContext
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassWriter.visit
+  30 ms ShellKt.gone < LazyListCacheWindowScope.getLayoutInfo
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms TransitionKt.createTransitionAnimation < SnapshotKt.current
+  30 ms CardsKt.Tile < DpCornerSize.<init>
+  30 ms LazyListCacheWindowStrategy.onVisibleItemsUpdated < LazyListMeasuredItem.getSize
+  30 ms LayoutNode.<init> < NodeChain.<init>
+  30 ms LayoutNode.Constructor < LayoutNodeKt.access$getDefaultDensity$p
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
