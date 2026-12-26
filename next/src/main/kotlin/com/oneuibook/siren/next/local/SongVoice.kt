@@ -8,11 +8,13 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import com.oneuibook.siren.next.browse.SearchTrace
+import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.core.ffi.FadeCurve
 import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundReadException
 import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.SoundVoice
+import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.net.NetMusic
 import com.oneuibook.siren.next.output.WiredLossless
 import com.oneuibook.siren.next.ytm.YtmStream
@@ -202,6 +204,12 @@ class SongVoice private constructor(
             val s = music.stream(song)
             return live(SongVoice({ at, told -> SongOut.engine.openServer(s, at.toULong(), told) },
                 other = { LocalVoice.openStream(app, io, {}) { music.dataSource(song) } }, wifi = LocalVoice.Wifi(app), close = s::shut))
+        }
+
+        /** Spotify's public 30 seconds of a song at [url], for the preview feed: held in memory, never in a file (CLAUDE.md). */
+        fun openPreview(c: Context, url: String): Voice {
+            SongOut.attach(c)
+            return live(SongVoice({ _, told -> SongOut.engine.openPreview(CoreNet.sources, url.wire(), told) }, other = { null }, own = false))
         }
 
         private fun stream(app: Context, io: Executor, readied: () -> Unit, source: () -> MediaDataSource?): Voice {

@@ -120,6 +120,8 @@ class BrowseModel(
     var links: com.oneuibook.siren.next.core.ffi.SongLinkFile? = null
     /** The same song from another source, for a song's menu (the app sets it; null: no such row). */
     var elsewhere: Elsewhere? = null
+    /** The preview feed (docs/PREVIEW_FEED_PLAN.md); the app sets it (null: it has none, and nothing leads to it). */
+    var preview: com.oneuibook.siren.next.preview.PreviewFeed? by mutableStateOf(null)
     /** Settings > Lyrics, read by the player's lyrics code too. */
     val lyrics = com.oneuibook.siren.next.settings.LyricsPrefs(prefs) { java.util.Locale.getDefault().language == "ko" }
     /** The playing cover's colour for the "album" accent (0: none yet); the shell sets it. */
@@ -169,6 +171,7 @@ class BrowseModel(
 
     /** The app came on the screen or left it: the genre tiles' covers are seen to while it is there, not beside a search. */
     fun onScreen(on: Boolean) {
+        preview?.onScreen(on)
         covers?.cancel()
         covers = if (on && loggedIn()) ui.launch(Dispatchers.IO) { genreCovers.fill { tab != Tab.SEARCH && loggedIn() } } else null
     }

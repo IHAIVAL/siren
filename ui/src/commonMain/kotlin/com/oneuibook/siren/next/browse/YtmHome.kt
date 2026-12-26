@@ -183,6 +183,10 @@ object YtmHome {
         return all
     }
 
+    /** The home feed as it was kept, asked for only when there is none yet (a worker thread): the preview feed takes its mixes from it. */
+    internal fun homeFeedNow(): YtmFeed? = YtmKeep.saved(homeKey(null))
+        ?: runCatching { fuller(YtmFeeds.home(catalog, null)) }.getOrNull()?.also { YtmKeep.put(homeKey(null), it) }
+
     /** Explore's first page for the unified home and explore: asked for every six hours, across starts of the app too. */
     @Composable
     internal fun rememberNewMusic(again: Int): FeedState = rememberFeed("new|${account()}", again, NEW_AGAIN_MS, kept = true) { YtmFeeds.fresh(catalog) }
