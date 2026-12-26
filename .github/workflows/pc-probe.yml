@@ -13,13 +13,47 @@ on:
         description: 'without the tests: only the app, tried on this machine'
         type: boolean
         default: false
+      only:
+        description: 'nothing but these tests, as Gradle takes them (*PcLookTest*)'
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
   group: pc-probe-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # (a test that failed by its own fault is run again here once it is put right, in place of the whole hour)
+  only:
+    if: inputs.only != ''
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc2-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          restore-keys: pc2-
+      - name: These tests
+        shell: bash
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -f
+          ARGS=(); for t in $ONLY; do ARGS+=(--tests "$t"); done
+          ./gradlew --no-daemon -p desktop test "${ARGS[@]}"
   build:
+    if: inputs.only == '' || inputs.only == null
     runs-on: windows-latest
     timeout-minutes: 90
     permissions:
@@ -50,8 +84,10 @@ jobs:
       - name: Rust checks
         working-directory: desktop/native
         run: cargo fmt --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace
+      # (a failed test does not keep the rest from being looked at: the run ends red all the same, at its last step)
       - name: Tests and the app
         id: tests
+        continue-on-error: true
         run: |
           # (the tests took six minutes at first and take thirteen by 12-25: cut off at twelve they failed though all went on; now and then they stopped here without a word until the job's time was up)
           (
@@ -70,8 +106,9 @@ jobs:
           ) &
           WATCH=$!
           CODE=0
-          ./gradlew --no-daemon -p desktop ${{ inputs.quick && ' ' || 'test' }} handOver || CODE=$?
+          ./gradlew --no-daemon -p desktop ${{ inputs.quick && ' ' || 'test' }} handOver --continue || CODE=$?
           kill $WATCH || true
+          if [ $CODE != 0 ]; then mkdir -p out; echo "FAILED: not to be given to anyone before they are right" > out/tests.txt; fi
           exit $CODE
       # (after a failed test too: the core alone takes ten minutes here)
       - uses: actions/cache/save@v4
@@ -211,4 +248,7 @@ jobs:
         run: exit 1
       - name: The zip went wrong
         if: steps.zip.outcome == 'failure'
+        run: exit 1
+      - name: The tests went wrong
+        if: steps.tests.outcome == 'failure'
         run: exit 1
