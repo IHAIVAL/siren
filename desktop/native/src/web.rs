@@ -535,7 +535,7 @@ pub(crate) mod os {
     use std::time::Duration;
     use tao::dpi::LogicalSize;
     use tao::event::{Event, WindowEvent};
-    use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
+    use tao::event_loop::{ControlFlow, EventLoop, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
     use tao::platform::run_return::EventLoopExtRunReturn;
     use tao::platform::windows::{EventLoopBuilderExtWindows, WindowBuilderExtWindows};
     use tao::window::{Window, WindowBuilder};
@@ -559,7 +559,8 @@ pub(crate) mod os {
         WebViewExtWindows,
     };
 
-    enum Ask {
+    /// What an event loop of this process can be asked: the one here, and the lyrics window's own ([`Ask::Lyrics`]). See [`events`].
+    pub(crate) enum Ask {
         Run(String),
         SignIn(String, String),
         SignedIn,
@@ -595,6 +596,15 @@ pub(crate) mod os {
         Forget,
         Forgotten,
         Close,
+        /// Of the window for a song's lyrics; never asked of the loop here.
+        Lyrics(crate::browser::os::Ask),
+    }
+
+    /// The only place that makes an event loop, so that all of this process are asked in one type. Tao has Windows register its window
+    /// classes once, with the code for the first loop's type: what a loop of another type was asked would be read as if it were the
+    /// first one's (2026-12-26: its thread span for ever, and it is not sound).
+    pub(crate) fn events() -> EventLoop<Ask> {
+        EventLoopBuilder::<Ask>::with_user_event().with_any_thread(true).build()
     }
 
     /// Google's sign-in while it stands open.
@@ -662,7 +672,7 @@ pub(crate) mod os {
             let (tell, told) = channel();
             let said = listener.clone();
             let thread = std::thread::Builder::new().name("siren-web".to_owned()).spawn(move || {
-                let mut events = EventLoopBuilder::<Ask>::with_user_event().with_any_thread(true).build();
+                let mut events = events();
                 let ask = events.create_proxy();
                 let _ = tell.send(ask.clone());
                 let mut context = WebContext::new(Some(data_dir.into()));

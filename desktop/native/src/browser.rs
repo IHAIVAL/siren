@@ -190,6 +190,24 @@ mod rules {
             assert_eq!(scheme(""), "?");
         }
 
+        /// (why: `web.rs`, `events`)
+        #[test]
+        fn one_place_makes_every_event_loop() {
+            let made = concat!("EventLoop", "Builder::");
+            let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+            let places: Vec<(String, usize)> = std::fs::read_dir(src)
+                .unwrap()
+                .map(|f| f.unwrap().path())
+                .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+                .map(|f| {
+                    let n = std::fs::read_to_string(&f).unwrap().matches(made).count();
+                    (f.file_name().unwrap().to_string_lossy().into_owned(), n)
+                })
+                .filter(|(_, n)| *n > 0)
+                .collect();
+            assert_eq!(places, [("web.rs".to_owned(), 1)]);
+        }
+
         #[test]
         fn the_window_fits_the_screen() {
             assert_eq!(size(2560.0, 1440.0), (1040.0, 780.0));
@@ -201,18 +219,18 @@ mod rules {
 }
 
 #[cfg(windows)]
-mod os {
+pub(crate) mod os {
     use super::{BrowserListener, BrowserLook, rules};
     use crate::DesktopError;
-    use crate::web::os::{builder_of, ends, html, sealed};
+    use crate::web::os::{Ask as Any, builder_of, ends, events, html, sealed};
     use crate::web::rules::message;
     use std::sync::Arc;
     use std::sync::mpsc::channel;
     use tao::dpi::{LogicalPosition, LogicalSize, PhysicalPosition};
     use tao::event::{Event, WindowEvent};
-    use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
+    use tao::event_loop::{ControlFlow, EventLoopProxy, EventLoopWindowTarget};
     use tao::platform::run_return::EventLoopExtRunReturn;
-    use tao::platform::windows::{EventLoopBuilderExtWindows, IconExtWindows};
+    use tao::platform::windows::IconExtWindows;
     use tao::window::{Icon, Theme, Window, WindowBuilder};
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
     use webview2_com::{
@@ -222,19 +240,7 @@ mod os {
     use wry::http::Request;
     use wry::{Rect, WebContext, WebView, WebViewBuilderExtWindows, WebViewExtWindows};
 
-    /// Temporary.
-    fn trace(what: &str) {
-        use std::io::Write;
-        let Ok(to) = std::env::var("PROBE_LOG") else { return };
-        let at = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_millis() % 1_000_000);
-        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(to) {
-            let _ = writeln!(f, "{at} {:?} {what}", std::thread::current().id());
-        }
-    }
-
-    enum Ask {
+    pub(crate) enum Ask {
         Show(String),
         Read(String),
         Load(String),
@@ -264,7 +270,17 @@ mod os {
         window.print = () => {};
     })()";
 
-    pub struct Shown(EventLoopProxy<Ask>);
+    /// The way to the window's thread. A window that is shut wants nothing.
+    #[derive(Clone)]
+    struct Asks(EventLoopProxy<Any>);
+
+    impl Asks {
+        fn send(&self, what: Ask) {
+            let _ = self.0.send_event(Any::Lyrics(what));
+        }
+    }
+
+    pub struct Shown(Asks);
 
     struct Views {
         bar: WebView,
@@ -290,24 +306,19 @@ mod os {
         }
 
         pub fn show(&self, script: String) {
-            self.ask(Ask::Show(script));
+            self.0.send(Ask::Show(script));
         }
 
         pub fn read(&self, script: String) {
-            self.ask(Ask::Read(script));
+            self.0.send(Ask::Read(script));
         }
 
         pub fn back(&self) {
-            self.ask(Ask::Back);
+            self.0.send(Ask::Back);
         }
 
         pub fn end(&self) {
-            self.ask(Ask::End);
-        }
-
-        fn ask(&self, what: Ask) {
-            // (a window that is shut wants nothing)
-            let _ = self.0.send_event(what);
+            self.0.send(Ask::End);
         }
     }
 
@@ -323,11 +334,10 @@ mod os {
         address: &str,
         look: BrowserLook,
         listener: &Arc<dyn BrowserListener>,
-        made: impl FnOnce(EventLoopProxy<Ask>) -> bool,
+        made: impl FnOnce(Asks) -> bool,
     ) {
-        trace("run");
-        let mut windows = EventLoopBuilder::<Ask>::with_user_event().with_any_thread(true).build();
-        let ask = windows.create_proxy();
+        let mut windows = events();
+        let ask = Asks(windows.create_proxy());
         if !made(ask.clone()) {
             return;
         }
@@ -337,38 +347,30 @@ mod os {
             Err(e) => return listener.failed(e),
         };
         let mut why = None;
-        trace("made");
         windows.run_return(|event, _, flow| {
             *flow = ControlFlow::Wait;
-            trace(&match &event {
-                Event::UserEvent(Ask::Show(_)) => "> show".to_owned(),
-                Event::UserEvent(Ask::Read(_)) => "> read".to_owned(),
-                Event::UserEvent(_) => "> ask".to_owned(),
-                Event::WindowEvent { event, .. } => format!("> {event:?}"),
-                _ => "> other".to_owned(),
-            });
             match event {
-                Event::UserEvent(Ask::Show(script)) => {
+                Event::UserEvent(Any::Lyrics(Ask::Show(script))) => {
                     let _ = views.bar.evaluate_script(&script);
                 }
-                Event::UserEvent(Ask::Read(script)) => {
+                Event::UserEvent(Any::Lyrics(Ask::Read(script))) => {
                     let (listener, at) = (listener.clone(), source(&views.page.webview()));
                     let _ = views
                         .page
                         .evaluate_script_with_callback(&script, move |v| listener.answered(at.clone(), v));
                 }
-                Event::UserEvent(Ask::Load(address)) => {
+                Event::UserEvent(Any::Lyrics(Ask::Load(address))) => {
                     let _ = views.page.load_url(&address);
                 }
-                Event::UserEvent(Ask::Back) => {
+                Event::UserEvent(Any::Lyrics(Ask::Back)) => {
                     let _ = views.page.go_back();
                     let _ = views.page.focus();
                 }
-                Event::UserEvent(Ask::Died(reason)) => {
+                Event::UserEvent(Any::Lyrics(Ask::Died(reason))) => {
                     why = Some(reason);
                     *flow = ControlFlow::Exit;
                 }
-                Event::UserEvent(Ask::End)
+                Event::UserEvent(Any::Lyrics(Ask::End))
                 | Event::WindowEvent {
                     event: WindowEvent::CloseRequested,
                     ..
@@ -385,48 +387,38 @@ mod os {
                     event: WindowEvent::Focused(true),
                     ..
                 } => {
-                    if std::env::var("PROBE_NOFOCUS").is_err() {
-                        let _ = views.page.focus();
-                    }
+                    let _ = views.page.focus();
                 }
                 _ => {}
             }
-            trace("<");
         });
-        trace("over");
         drop(views);
         listener.closed(why);
     }
 
     fn views(
-        windows: &EventLoopWindowTarget<Ask>,
+        windows: &EventLoopWindowTarget<Any>,
         context: &mut WebContext,
         address: &str,
         look: BrowserLook,
-        ask: &EventLoopProxy<Ask>,
+        ask: &Asks,
         listener: &Arc<dyn BrowserListener>,
     ) -> Result<Views, String> {
         let window = window(windows, &look)?;
-        trace("window");
         let (bar_at, page_at) = places(&window);
         let bar = bar(&window, context, look, bar_at, listener.clone()).map_err(|e| e.to_string())?;
-        trace("bar");
         let page = page(&window, context, page_at, ask, listener.clone()).map_err(|e| e.to_string())?;
-        trace("page");
         sealed(&page)
             .and_then(|()| follow(&page, ask, listener))
             .map_err(|e| e.to_string())?;
         // (only now: what `sealed` sets holds from the next page on)
-        trace("sealed");
         page.load_url(address).map_err(|e| e.to_string())?;
-        trace("load");
         let _ = page.focus();
-        trace("focus");
         Ok(Views { bar, page, window })
     }
 
     /// In the middle of the screen the user is at.
-    fn window(windows: &EventLoopWindowTarget<Ask>, look: &BrowserLook) -> Result<Window, String> {
+    fn window(windows: &EventLoopWindowTarget<Any>, look: &BrowserLook) -> Result<Window, String> {
         let screen = windows
             .cursor_position()
             .ok()
@@ -477,7 +469,7 @@ mod os {
         listener: Arc<dyn BrowserListener>,
     ) -> wry::Result<WebView> {
         let is_bar = |to: &str| to == "siren://bar/" || to.starts_with("https://siren.bar/");
-        builder_of(context, &std::env::var("PROBE_ENGINE").unwrap_or(ENGINE.to_owned()))
+        builder_of(context, ENGINE)
             .with_profile_name(BAR_PROFILE)
             .with_incognito(true)
             .with_default_context_menus(false)
@@ -490,9 +482,7 @@ mod os {
             .with_ipc_handler(move |r: Request<String>| {
                 let own = is_bar(&r.uri().to_string());
                 if let Some(m) = message(&look.nonce, r.body()).filter(|_| own) {
-                    trace("said >");
                     listener.said(m.to_owned());
-                    trace("said <");
                 }
             })
             .build_as_child(window)
@@ -503,34 +493,29 @@ mod os {
         window: &Window,
         context: &mut WebContext,
         at: Rect,
-        ask: &EventLoopProxy<Ask>,
+        ask: &Asks,
         listener: Arc<dyn BrowserListener>,
     ) -> wry::Result<WebView> {
         let ask = ask.clone();
         // (no handler for new windows here: without one wry opens none, and `follow` brings them in here)
-        builder_of(context, &std::env::var("PROBE_ENGINE").unwrap_or(ENGINE.to_owned()))
+        builder_of(context, ENGINE)
             .with_profile_name(PAGES)
             .with_incognito(true)
             .with_default_context_menus(false)
             .with_hotkeys_zoom(true)
             .with_back_forward_navigation_gestures(true)
             .with_bounds(at)
-            .with_initialization_script(if std::env::var("PROBE_FILES").is_ok() {
-                ""
-            } else {
-                NO_FILES
-            })
+            .with_initialization_script(NO_FILES)
             .with_navigation_handler(move |to| open(&to, false, &ask, &*listener))
             .build_as_child(window)
     }
 
     /// Whether the page itself may go to `to`. An app link's https address, and one a `new` window was for, are opened in its place.
-    fn open(to: &str, new: bool, ask: &EventLoopProxy<Ask>, listener: &dyn BrowserListener) -> bool {
-        trace(&format!("to {to}"));
+    fn open(to: &str, new: bool, ask: &Asks, listener: &dyn BrowserListener) -> bool {
         match rules::in_app_target(to) {
             Some(t) if t == to && !new => return true,
             Some(t) => {
-                let _ = ask.send_event(Ask::Load(t));
+                ask.send(Ask::Load(t));
             }
             None if to == "about:blank" => {}
             None => listener.refused(rules::scheme(to)),
@@ -539,11 +524,7 @@ mod os {
     }
 
     /// Has the listener told where the page is, brings a window it opens in here, and shuts this one when the page's process ends.
-    fn follow(
-        view: &WebView,
-        ask: &EventLoopProxy<Ask>,
-        listener: &Arc<dyn BrowserListener>,
-    ) -> windows_core::Result<()> {
+    fn follow(view: &WebView, ask: &Asks, listener: &Arc<dyn BrowserListener>) -> windows_core::Result<()> {
         let page = view.webview();
         let (one, other) = (listener.clone(), listener.clone());
         let moved = SourceChangedEventHandler::create(Box::new(move |page, _| {
@@ -582,7 +563,7 @@ mod os {
         }
         let ask = ask.clone();
         ends(view, false, move |why| {
-            let _ = ask.send_event(Ask::Died(why));
+            ask.send(Ask::Died(why));
         })
     }
 
@@ -591,9 +572,7 @@ mod os {
         let mut back = BOOL::default();
         // SAFETY: `page` is the one the engine called about, on its own thread, and `back` outlives the call.
         let known = unsafe { page.CanGoBack(&mut back) }.is_ok();
-        trace("at >");
         listener.at(source(page), known && back.as_bool());
-        trace("at <");
     }
 
     /// The address of the page that is shown.
@@ -603,6 +582,48 @@ mod os {
         unsafe { page.Source(&mut at) }
             .map(|()| take_pwstr(at))
             .unwrap_or_default()
+    }
+}
+
+/// The player's loop and this window's run side by side: each hears what it was asked itself.
+#[cfg(all(test, windows))]
+#[test]
+fn two_event_loops_hear_their_own() {
+    use crate::web::os::{Ask, events};
+    use std::sync::mpsc::channel;
+    use tao::event::Event;
+    use tao::event_loop::ControlFlow;
+    use tao::platform::run_return::EventLoopExtRunReturn;
+    let start = || {
+        let ((made, proxy), (heard, hears)) = (channel(), channel());
+        std::thread::spawn(move || {
+            let mut events = events();
+            made.send(events.create_proxy()).unwrap();
+            events.run_return(|event, _, flow| {
+                *flow = ControlFlow::Wait;
+                match event {
+                    Event::UserEvent(Ask::Close) => *flow = ControlFlow::Exit,
+                    Event::UserEvent(Ask::Run(what)) => heard.send(what).unwrap(),
+                    Event::UserEvent(Ask::Lyrics(os::Ask::Show(what))) => heard.send(what + " in the window").unwrap(),
+                    _ => {}
+                }
+            });
+        });
+        (proxy.recv().unwrap(), hears)
+    };
+    let ((player, player_hears), (window, window_hears)) = (start(), start());
+    for i in 0..3 {
+        window
+            .send_event(Ask::Lyrics(os::Ask::Show(format!("w{i}"))))
+            .ok()
+            .unwrap();
+        player.send_event(Ask::Run(format!("p{i}"))).ok().unwrap();
+        let soon = std::time::Duration::from_secs(10);
+        assert_eq!(window_hears.recv_timeout(soon).unwrap(), format!("w{i} in the window"));
+        assert_eq!(player_hears.recv_timeout(soon).unwrap(), format!("p{i}"));
+    }
+    for one in [player, window] {
+        one.send_event(Ask::Close).ok().unwrap();
     }
 }
 
