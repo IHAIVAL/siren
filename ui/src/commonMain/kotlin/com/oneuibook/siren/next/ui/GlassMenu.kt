@@ -210,12 +210,15 @@ fun MenuLayer(host: MenuHost, dark: Boolean, modifier: Modifier = Modifier.fillM
             is MenuHost.Pop -> Popover(host, s, host.key, dark)
             is MenuHost.BottomSheet -> {
                 val k = host.key
-                var tick by remember(k) { mutableStateOf(0) }
-                Sheet(key = "menu$k", title = s.title, subtitle = s.subtitle, art = s.art, onClose = { host.gone(k) }) { dismiss ->
-                    s.entries.forEach { e ->
-                        val title = remember(e, tick) { if (tick == 0) e.title else e.retitle?.invoke() ?: e.title }
-                        SheetRow(title, e.icon ?: BIcon.NOTE, color = if (e.checked) ACCENT else null) {
-                            if (e.stays) { e.run(); tick++ } else { dismiss(); e.run() }
+                // (one opened from another's row stands by itself: the first, closed as it leaves, closed the second too)
+                androidx.compose.runtime.key(k) {
+                    var tick by remember(k) { mutableStateOf(0) }
+                    Sheet(key = "menu$k", title = s.title, subtitle = s.subtitle, art = s.art, onClose = { host.gone(k) }) { dismiss ->
+                        s.entries.forEach { e ->
+                            val title = remember(e, tick) { if (tick == 0) e.title else e.retitle?.invoke() ?: e.title }
+                            SheetRow(title, e.icon ?: BIcon.NOTE, color = if (e.checked) ACCENT else null) {
+                                if (e.stays) { e.run(); tick++ } else { dismiss(); e.run() }
+                            }
                         }
                     }
                 }

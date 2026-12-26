@@ -94,6 +94,9 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     var item by mutableStateOf<BrowseItem?>(null)
     /** The song being added to a playlist (the playlist picker is open). */
     var picking by mutableStateOf<BrowseItem?>(null)
+    /** Which of several artists to go to ([ArtistPick]): what they made, and a row for each. */
+    class Choice(val title: String, val subtitle: String, val art: String?, val rows: List<MenuEntry>)
+    var choosing by mutableStateOf<Choice?>(null)
     /**
      * Songs being added to a shared playlist (old addToUnifiedPlaylistDialog: the app's playlists, then my Spotify ones);
      * one song from its menu or the player's ＋, or a whole album or playlist page.
@@ -424,7 +427,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
                 m.open(Route.Detail(BrowseItem("album", it.albumUri.substringAfterLast(':'), it.albumUri, it.albumName)))
             })
             if (it.artistUri.isNotEmpty()) add(Entry(goAr, BIcon.ARTIST) {
-                m.open(Route.Artist(BrowseItem("artist", it.artistUri.substringAfterLast(':'), it.artistUri, it.artistName)))
+                m.goArtist(it.artists.filter { x -> x.uri.isNotEmpty() }.ifEmpty { listOf(ByArtist(it.artistName, it.artistUri)) }, false, it.title, it.subtitle, it.image)
             })
             if (it.isTrack) add(Entry(radio, BIcon.INFINITY) {
                 menu.radio(it) { p ->
@@ -451,6 +454,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
             rows = if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) { menu.close() }
     }
     menu.elsewhere?.let { x -> m.elsewhere?.let { ElsewhereSheet(m, a, x, it) } }
+    menu.choosing?.let { c -> MenuSheet("by:" + c.hashCode(), c.title, c.subtitle, c.art, c.rows) { if (menu.choosing === c) menu.choosing = null } }
     menu.picking?.let { song -> PlaylistPicker(m, song) }
     menu.sharing?.let { pick -> SharedPicker(m, pick) }
     menu.asking?.let { a -> StandInAsk(menu, a) }

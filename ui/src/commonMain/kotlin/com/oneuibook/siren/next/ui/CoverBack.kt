@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.browse.ArtistPick
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.ByArtist
@@ -424,6 +425,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
         else { album = a.first; saved = a.second }
     }
     val menus = LocalMenus.current
+    fun goArtist(a: BackAlbum) = ArtistPick.go(a.artists, { leave(); app.browse.openArtist(it, a.ytm) }) { menus?.sheet(a.name, a.artist, a.image, it) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).tap(Mark.NONE, onClick = back).padding(top = top.dp, bottom = 24.dp)) {
         val a = album
         Row(Modifier.fillMaxWidth().tap(Mark.NONE, onClick = back).padding(start = 24.dp, end = 14.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -435,7 +437,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
                 // (b83 item 5, user 12-12 "앨범면에서 앨범이름을": the album's name opens its page, the artist's theirs; the
                 // thumbnail and the rest still turn the cover back)
                 val toAlbum: (() -> Unit)? = a?.takeIf { it.local == null }?.let { al -> { leave(); app.browse.open(Route.Detail(albumItem(al))) } }
-                val toArtist: (() -> Unit)? = a?.artists?.firstOrNull()?.let { one -> { leave(); app.browse.openArtist(one, a.ytm) } }
+                val toArtist: (() -> Unit)? = a?.takeIf { it.artists.isNotEmpty() }?.let { al -> { goArtist(al) } }
                 BasicText(a?.name ?: track?.album.orEmpty(), Modifier.testTag(TAG_BACK_ALBUM).tap(toAlbum ?: back),
                     style = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 BasicText(a?.artist ?: track?.artist.orEmpty(), Modifier.testTag(TAG_BACK_ARTIST).tap(toArtist ?: back),
@@ -460,7 +462,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
                 Box(Modifier.size(40.dp).tap {
                     val e = ArrayList<MenuEntry>()
                     e += MenuEntry(ctx.getString(R.string.go_album), BIcon.ALBUM) { leave(); app.browse.open(Route.Detail(albumItem(a))) }
-                    a.artists.firstOrNull()?.let { one -> e += MenuEntry(ctx.getString(R.string.go_artist), BIcon.ARTIST) { leave(); app.browse.openArtist(one, a.ytm) } }
+                    if (a.artists.isNotEmpty()) e += MenuEntry(ctx.getString(R.string.go_artist), BIcon.ARTIST) { goArtist(a) }
                     if (!a.ytm) e += MenuEntry(ctx.getString(R.string.open_in_spotify), BIcon.LINK) { ItemMenu.openInSpotify(ctx, a.uri) }
                     if (a.ytm || ItemMenu.webUrl(a.uri) != null) e += MenuEntry(ctx.getString(R.string.share), BIcon.LINK) {
                         if (!ItemMenu.share(ctx, albumItem(a).copy(subtitle = a.artist))) app.browse.menu.say(R.string.action_failed)

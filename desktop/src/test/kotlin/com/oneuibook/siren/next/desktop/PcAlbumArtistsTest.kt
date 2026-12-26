@@ -6,6 +6,8 @@ import com.oneuibook.siren.next.browse.TAG_DESK_HEAD
 import com.oneuibook.siren.next.browse.TAG_TABLE_NAMES
 import java.awt.EventQueue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** An album by two, on the PC's page: the head names both and the songs of the two have no artists' column (user 12-26, "아티스트 둘인데 하나만 뜨넹"). */
@@ -34,5 +36,20 @@ class PcAlbumArtistsTest : PcWindowRig() {
         open("guest")
         assertEquals(1, inHead("Jeremy Quartus, n-buna"))
         assertEquals("a guest's song", 1, column())
+    }
+
+    /** Which of the two is asked in a menu beside the press; the picked one's page opens. */
+    @Test fun `a tap on the two names asks which`() {
+        signIn()
+        open("two")
+        val line = find(TAG_DESK_HEAD).let { h -> findAll(words = "Jeremy Quartus, n-buna").first { h.contains(it.center) } }
+        click(line.left + 10f, line.center.y)
+        shot("album_by_menu")
+        assertNull("not before one is picked", app.browse.stack().lastOrNull() as? Route.Artist)
+        val row = find(words = "n-buna")
+        assertTrue("beside the press: $row of $line", row.left - line.left < 200f && kotlin.math.abs(row.top - line.bottom) < 200f)
+        click(row.center.x, row.center.y)
+        shot("album_by_picked", 0.5f)
+        assertEquals("n-buna" to "n-buna", (app.browse.stack().lastOrNull() as? Route.Artist)?.item?.let { it.id to it.title })
     }
 }

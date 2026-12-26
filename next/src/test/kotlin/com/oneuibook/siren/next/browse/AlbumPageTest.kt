@@ -22,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -166,12 +167,12 @@ abstract class AlbumPageShot {
     }
 
     /** What an album's page says of its artists. */
-    protected class Said(val texts: List<String>, val opened: BrowseItem?) {
+    protected class Said(val texts: List<String>, val opened: List<BrowseItem?>, val menu: List<String>?) {
         fun times(s: String) = texts.count { it == s }
     }
 
-    /** The page of the album [json], opened from [card]; then [press] on it is tapped. */
-    protected fun said(name: String, json: JSONObject?, card: BrowseItem, press: String): Said {
+    /** The page of the album [json], opened from [card]; then what says each of [presses] is tapped, one after the other. */
+    protected fun said(name: String, json: JSONObject?, card: BrowseItem, vararg presses: String, before: (BrowseModel) -> Unit = {}): Said {
         val f = Fixtures("album_by_$name")
         f.library()
         Images.fetch = Fixtures::fakeImage
@@ -186,9 +187,16 @@ abstract class AlbumPageShot {
         f.model.open(Route.Detail(card))
         settle(100)
         val seen = nodes().flatMap(::texts)
-        nodes().firstOrNull { press in texts(it) && it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null }
-            ?.config?.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke()
-        return Said(seen, (f.model.stack().lastOrNull() as? Route.Artist)?.item).also { act.finish() }
+        before(f.model)
+        var menu: List<String>? = null
+        val opened = presses.map { p ->
+            settle(40)
+            nodes().lastOrNull { p in all(it).flatMap(::texts) && it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null }
+                ?.config?.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke()
+            menu = menu ?: f.model.menu.choosing?.rows?.map { it.title }
+            (f.model.stack().lastOrNull() as? Route.Artist)?.item
+        }
+        return Said(seen, opened, menu).also { act.finish() }
     }
 
     protected val pair = "Jeremy Quartus, n-buna"
@@ -203,11 +211,29 @@ abstract class AlbumPageShot {
             "all" -> Items.item(o)!!
             "one" -> Items.item(JSONObject(o.toString()).put("artists", Fixtures.by("n-buna")))!!
             else -> BrowseItem("album", "pops", "spotify:album:pops", "ポップス")
-        }, pair)
+        }, pair, "n-buna")
         org.junit.Assert.assertEquals("$card: ${s.texts}", 1, s.times(pair))
         org.junit.Assert.assertEquals("$card: ${s.texts}", 0, s.times("n-buna, Jeremy Quartus"))
         org.junit.Assert.assertEquals("$card: ${s.texts}", 1, s.times("$pair, Someone"))
-        org.junit.Assert.assertEquals("the first one's page, by their own name", "ar_Jeremy Quartus" to "Jeremy Quartus", s.opened?.let { it.id to it.title })
+        org.junit.Assert.assertEquals("a row for each", listOf("Jeremy Quartus", "n-buna"), s.menu)
+        org.junit.Assert.assertEquals("the picked one's page, by their own name", listOf(null, "ar_n-buna" to "n-buna"), s.opened.map { o -> o?.let { it.id to it.title } })
+    }
+
+    /** An album by one goes to them at once. */
+    protected fun oneIsNotAsked() {
+        val s = said("one", single().put("artists", Fixtures.by("n-buna")), BrowseItem("album", "pops", "spotify:album:pops", "ポップス"), "n-buna")
+        org.junit.Assert.assertNull(s.menu)
+        org.junit.Assert.assertEquals("ar_n-buna", s.opened.single()?.id)
+    }
+
+    /** "아티스트로 이동" of a song by two asks as well. */
+    protected fun theSongsMenuAsksToo() {
+        val o = single()
+        val s = said("song_menu", o, Items.item(o)!!, RuntimeEnvironment.getApplication().getString(com.oneuibook.siren.next.R.string.go_artist), "n-buna") {
+            it.menu.open(Items.item(Fixtures.track("p1", "ポップス", "x").put("artists", Fixtures.by("Jeremy Quartus", "n-buna")))!!)
+        }
+        org.junit.Assert.assertEquals(listOf("Jeremy Quartus", "n-buna"), s.menu)
+        org.junit.Assert.assertEquals(listOf(null, "ar_n-buna"), s.opened.map { it?.id })
     }
 
     /** YouTube Music's line of two, as it writes it; its first artist's page. */
@@ -215,7 +241,7 @@ abstract class AlbumPageShot {
         answerYtm(ytmAlbum("""{"text":"Jeremy Quartus","navigationEndpoint":{"browseEndpoint":{"browseId":"UCJQ"}}},{"text":" & "},{"text":"n-buna","navigationEndpoint":{"browseEndpoint":{"browseId":"UCNB"}}}"""))
         val s = said("ytm_pair", null, com.oneuibook.siren.next.ytm.Ytm.item(com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.ALBUM, "MPREb_PAIR", "Album Supernova Love")), "Jeremy Quartus & n-buna")
         org.junit.Assert.assertEquals("${s.texts}", 1, s.times("Jeremy Quartus & n-buna"))
-        org.junit.Assert.assertEquals("UCJQ", s.opened?.id)
+        org.junit.Assert.assertEquals("UCJQ", s.opened.single()?.id)
     }
 
     /** A record of many, opened from a song: it is not its first song's singer's. */
@@ -224,7 +250,7 @@ abstract class AlbumPageShot {
             .put("uri", "spotify:artist:0LyfQWJT6nXafLPZqxe9Of"))).put("tracks", JSONObject(Fixtures.page(Fixtures.track("m1", "One", "IVE"), Fixtures.track("m2", "Two", "XG"))))
         val s = said("mix", o, BrowseItem("album", "mix", "spotify:album:mix", "Mix"), "Various Artists")
         org.junit.Assert.assertEquals("${s.texts}", listOf(1, 1, 1), listOf("Various Artists", "IVE", "XG").map(s::times))
-        org.junit.Assert.assertNull("they have no page", s.opened)
+        org.junit.Assert.assertNull("they have no page", s.opened.single())
     }
 }
 
@@ -238,6 +264,8 @@ class AlbumPageTest : AlbumPageShot() {
     @Test fun bothArtistsFromASong() = bothNamed("none")
     @Test fun ytmNamesBothAsItWritesThem() = ytmPair()
     @Test fun aCompilationIsNotItsFirstSongs() = compilation()
+    @Test fun anAlbumByOneGoesToThemAtOnce() = oneIsNotAsked()
+    @Test fun aSongsMenuAsksWhichArtist() = theSongsMenuAsksToo()
     @Test fun narrowYtmAlbumPage() = run("ytm_narrow", wide = false, ytm = true)
 }
 

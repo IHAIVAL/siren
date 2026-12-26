@@ -283,7 +283,7 @@ private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, paddin
     val ctx = LocalContext.current
     val cover = DetailLoad.cover(item, tracks)
     // (a YouTube Music album's artist is its header's channel: that artist's YouTube Music page)
-    val onArtist: (() -> Unit)? = by.artists.firstOrNull()?.let { one -> { m.openArtist(one, com.oneuibook.siren.next.ytm.Ytm.isYtm(item)) } }
+    val onArtist: (() -> Unit)? = if (by.artists.isEmpty()) null else ({ m.goArtist(by.artists, com.oneuibook.siren.next.ytm.Ytm.isYtm(item), item.title, by.line, cover) })
     val meta = AlbumHead.meta(tracks.firstOrNull()?.genres?.firstOrNull(), item.releaseDate.ifEmpty { tracks.firstOrNull()?.releaseDate.orEmpty() })
     val words = AlbumHead.Words(item.title, by.line, meta, cover, { play(0, false) }, { play(0, true) }, onAdd, clip, notes, onNotes, onArtist)
     CoverPageFrame(m, words, padding, { DetailBar(item, onAdd) }, pad = SidePage.SONG_PAD) { form ->

@@ -51,7 +51,7 @@ internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, pad
     val t = rememberTrackTable(remember(tracks, album) { TableSong.of(tracks) { i, it -> if (album && it.trackNumber > 0) it.trackNumber else i + 1 } })
     // (put in another order or looked through, the rest of the list is read too, as a library list's)
     androidx.compose.runtime.LaunchedEffect(t.own, tracks.size) { if (!t.own && goesOn != null) more() }
-    val onArtist: (() -> Unit)? = by.artists.firstOrNull()?.takeIf { album }?.let { one -> { m.openArtist(one, Ytm.isYtm(item)) } }
+    val onArtist: (() -> Unit)? = if (!album || by.artists.isEmpty()) null else ({ m.goArtist(by.artists, Ytm.isYtm(item), item.title, by.line, cover) })
     val kind = stringResource(when { album -> R.string.search_kind_album; item.type == "audiobook" -> R.string.lib_audiobooks; shows -> R.string.lib_shows; else -> R.string.search_kind_playlist })
     val meta = if (album) AlbumHead.meta(tracks.firstOrNull()?.genres?.firstOrNull(), item.releaseDate.ifEmpty { tracks.firstOrNull()?.releaseDate.orEmpty() }) else ""
     val length = if (goesOn == null) songsLine(tracks, shows) else if (total > 0) stringResource(if (shows) R.string.n_episodes else R.string.n_tracks, total) else ""
