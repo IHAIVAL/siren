@@ -183,6 +183,10 @@ object LyricsProbe {
         main.postDelayed({ cancel.cancel() }, SAMPLE_MS + SAMPLE_LATE_MS)
     }
 
+    /** What is left to do about Android's limit on samples (docs/STUTTER_ROUND4_PLAN.md V0-6). */
+    internal const val LIMITED = " (Android's own limit, for hours or days; it is off after, on a PC, adb shell device_config put profiling_testing rate_limiter.disabled true;" +
+        " the main thread's own stacks are in this record all the same)"
+
     /** ProfilingResult's error codes (API 35) by name. */
     internal fun sampleError(code: Int): String = when (code) {
         1 -> "rate limit, system"; 2 -> "rate limit, app"; 3 -> "already profiling"; 4 -> "failed"
@@ -205,6 +209,6 @@ object LyricsProbe {
 
     /** One line for the frame report and the self test: the measurement and the sample. */
     fun line(): String = "lyrics auto measurement: " + (if (autoMs.intValue >= 0) "running " + autoMs.intValue / 1000 + "/" + TOTAL_MS / 1000 + " s" else if (autoDone.value) "done" else "not run") +
-        ", RenderThread sample: " + sampleState.value +
+        ", RenderThread sample: " + sampleState.value + (if (sampleState.value.startsWith("refused (rate limit")) LIMITED else "") +
         synchronized(sampleMoves) { if (sampleMoves.isEmpty()) "" else sampleMoves.entries.joinToString(prefix = ", over ") { (n, k) -> "$n x$k" } }
 }

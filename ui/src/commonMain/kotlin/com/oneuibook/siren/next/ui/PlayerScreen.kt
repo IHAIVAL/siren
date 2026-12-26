@@ -288,6 +288,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
     // read there makes the whole player anew on every frame)
     val layLive = live(remember(motion, win, spot, alone, videoAt) { { layoutAt(progress, shareNow(), wideHeld) } })
     val lay by layLive
+    androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.player++ }
     val way = live(remember(motion, layLive, win, spot, alone) { { Layout.opening(layLive.value, win, motion.open.value.coerceIn(0f, 1f), spot, alone) } })
     val steps = remember(way) { OpenSteps(way, { motion.open.value }, win, lives) { motion.ahead } }
     val onWay = remember(steps, motion) { { steps.moves || motion.pictured } }

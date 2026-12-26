@@ -71,8 +71,19 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      */
     fun run(a: Animatable<Float, *>, to: Float, velocity: Float? = null): kotlinx.coroutines.Job {
         if (held === a) held = null
+        com.oneuibook.siren.next.ci.FrameStats.moveAsked()
+        if (a === open && to == 0f && velocity == null && open.value >= 1f) before(by = "tap or back")
         val asked = clock()
         return scope.launch { go(a, to, velocity, asked) }
+    }
+
+    /** For the frame record (docs/STUTTER_ROUND4_PLAN.md V0-5): since when the player stands open, and what a close found. */
+    private var stoodFrom = 0L
+    private var stood = ""
+    /** [pagesKept] as the finger came down ([hold]). */
+    private var pagesWere = false
+    private fun before(by: String) {
+        stood = (if (stoodFrom == 0L) "stood open" else "stood ${(clock() - stoodFrom) / 1_000_000L} ms") + ", by $by, pages under it " + if (if (holding) pagesWere else pagesKept) "made" else "not made"
     }
 
     /** The time of the frames ([androidx.compose.runtime.withFrameNanos]). */
@@ -95,7 +106,9 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
             fun started(start: Long) = com.oneuibook.siren.next.ci.FrameStats.moveStarted(m, start, (start - asked).coerceAtLeast(0L).takeIf { rests }, limit = LIMIT_NS) { ns ->
                 com.oneuibook.siren.next.browse.Grow.share(ns / 1e9f, springOf(a).stiffness, v / (to - from)) }
             if (m != 0L) { if (at != null) started(at) else launch(start = CoroutineStart.UNDISPATCHED) { withFrameNanos { started(it) } } }
+            if (a === open && to == 0f && stood.isNotEmpty()) { com.oneuibook.siren.next.ci.FrameStats.moveNoted(m, stood); stood = "" }
             a.animateTo(to, springOf(a), initialVelocity = v) { if (making === me && value != from) making = null }
+            if (a === open && to == 1f && moves) stoodFrom = clock()
         } finally {
             if (making === me) making = null
             if (moves) Moving.end(covers)
@@ -204,7 +217,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      */
     fun hold() {
         if (holding || open.value < 1f || open.isRunning || com.oneuibook.siren.next.look.Without.AHEAD.now) return
-        holding = true
+        before(by = "finger")
+        pagesWere = pagesKept; holding = true
         if (keeping) pagesKept = true
         scope.launch {
             val m = com.oneuibook.siren.next.ci.FrameStats.moveBegan("player held ready")
