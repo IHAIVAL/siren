@@ -74,6 +74,45 @@ Running | Stop-Process -Force
 Start-Sleep 2; Remove-Item "$root\up"
 Start-Process "$In\Menu\Siren.lnk"
 Must "it starts from the Start menu" (Until 60 { Test-Path "$root\up" })
+
+# A music file opened with Siren, as Explorer does it for what the user picks in "Open with"
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct Execute { public int cb; public uint mask; public IntPtr w; public string verb, file, args, dir; public int show; public IntPtr inst, idl; public string cls; public IntPtr key; public uint hot; public IntPtr icon, process; }
+[ComImport, Guid("973810ae-9599-4b88-9e4d-6ee98c9552da"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] public interface IHandlers { [PreserveSig] int Next(uint n, out IHandler h, out uint got); }
+[ComImport, Guid("F04061AC-1659-4a3f-A954-775AA57FC083"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] public interface IHandler {
+    [PreserveSig] int GetName([MarshalAs(UnmanagedType.LPWStr)] out string s); [PreserveSig] int GetUIName([MarshalAs(UnmanagedType.LPWStr)] out string s); [PreserveSig] int GetIconLocation([MarshalAs(UnmanagedType.LPWStr)] out string s, out int i); }
+public static class Opens {
+    [DllImport("shell32", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ShellExecuteExW(ref Execute e);
+    [DllImport("shell32", CharSet = CharSet.Unicode)] static extern int SHAssocEnumHandlers(string ext, int filter, out IHandlers e);
+    public static bool With(string id, string file, string dir) { var e = new Execute(); e.cb = Marshal.SizeOf(typeof(Execute)); e.mask = 1; e.verb = "open"; e.cls = id; e.file = file; e.dir = dir; e.show = 1; return ShellExecuteExW(ref e); }
+    // the names and pictures Windows shows in the list for [ext]
+    public static string List(string ext) { IHandlers e; if (SHAssocEnumHandlers(ext, 0, out e) != 0) return ""; var all = ""; IHandler h; uint n; while (e.Next(1, out h, out n) == 0 && n == 1) { string s, i; int x; h.GetUIName(out s); h.GetIconLocation(out i, out x); all += s + "|" + i + "\n"; } return all; }
+}
+'@
+$box = "$In\data\open"; $music = "$In\my music & more"; $stand = "$In\where it starts"; mkdir -Force $music, $stand | Out-Null
+# (a second of silence; one name has letters no code page has together)
+$wav = [byte[]]::new(44 + 88200); [Text.Encoding]::ASCII.GetBytes("RIFF").CopyTo($wav, 0); [BitConverter]::GetBytes(36 + 88200).CopyTo($wav, 4); [Text.Encoding]::ASCII.GetBytes("WAVEfmt ").CopyTo($wav, 8)
+[BitConverter]::GetBytes(16).CopyTo($wav, 16); [byte[]](1, 0, 1, 0, 0x44, 0xac, 0, 0, 0x88, 0x58, 1, 0, 2, 0, 16, 0).CopyTo($wav, 20); [Text.Encoding]::ASCII.GetBytes("data").CopyTo($wav, 36); [BitConverter]::GetBytes(88200).CopyTo($wav, 40)
+$songs = "100% (1).wav", "夜に駆ける 한글 🎵.wav" | ForEach-Object { [IO.File]::WriteAllBytes("$music\$_", $wav); "$music\$_" }
+function Lists { @(Get-ChildItem HKCU:\Software\Classes -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like ".*" -and (Test-Path -LiteralPath "$($_.PSPath)\OpenWithProgids") -and (Get-Item -LiteralPath "$($_.PSPath)\OpenWithProgids").Property -contains "Siren.Music.Check" }).Count }
+# (each start leaves its files in a folder; the Siren that runs takes them out)
+function Taken { (Test-Path $box) -and !(Get-ChildItem $box) }
+Must "Siren is in the lists of $(Lists) kinds of music" ((Lists) -gt 10)
+Must "under its own name and picture" ([Opens]::List(".flac") -like "*Siren|$root\current\app\siren.ico*")
+foreach ($s in $songs) { Must "a file is opened with it" ([Opens]::With("Siren.Music.Check", $s, $music)) }
+Must "the Siren that runs takes them" ((Until 30 { Test-Path $box }) -and (Until 30 { Taken }))
+Must "and stays the only one" (Until 30 { (Running).Count -eq 1 })
+Start-Sleep 2; Picture "opened"
+Running | Stop-Process -Force
+Start-Sleep 2; Remove-Item "$root\up"; Remove-Item -Recurse $box
+Must "a file is opened while none runs" ([Opens]::With("Siren.Music.Check", $songs[1], $stand))
+Must "Siren starts for it and takes it" ((Until 60 { Test-Path "$root\up" }) -and (Until 30 { Taken }))
+Start-Sleep 2; Picture "opened_first"
+# (a folder a running program stands in cannot be renamed)
+$free = try { Rename-Item $stand "moved" -ErrorAction Stop; $true } catch { Say "      $_"; $false }
+Must "and does not hold on to the folder it was started in" $free
+
 # What Java itself says of its start ([log]): how many classes it took from the archive, what it says of that, and where the time went
 function Story($how, $log) {
     $all = Get-Content $log
@@ -102,13 +141,13 @@ foreach ($i in 1..4) { foreach ($how in "without", "siren") {
     # (the first of each reads its files into Windows' memory)
     if ($i -gt 1) { $ms[$how] += $t.ElapsedMilliseconds }
 } }
-foreach ($how in "without", "siren") {
+foreach ($how in "without", "open", "siren") {
     Running | Stop-Process -Force
     Start-Sleep 2; Remove-Item "$root\up"
     Start-Process -WorkingDirectory "$root\current" "$root\current\runtime\bin\javaw.exe" -ArgumentList "-Xlog:class+load,class+path,cds*:file=start.log:uptime", "@app\$how.args", "--within", "`"$In`""
     Until 60 { Test-Path "$root\up" } | Out-Null
     Running | Stop-Process -Force
-    Start-Sleep 2; Story $how "$root\current\start.log"; Remove-Item "$root\current\start.log*"
+    Start-Sleep 2; Story $how "$root\current\start.log"; if ($how -eq "open") { Must "read ahead for an opened file too: $script:read" ($script:read -gt 3000) }; Remove-Item "$root\current\start.log*"
 }
 Must "the classes read ahead are used: $script:read" ($with[0] -like "*SharedArchiveFile=*" -and $script:read -gt 3000)
 Say "      until its window has a picture: with the classes read ahead $($ms.siren -join ', ') ms, without $($ms.without -join ', ') ms"
@@ -179,6 +218,7 @@ if ($script:asks) {
 Must "its folder is gone" (Until 90 { !(Test-Path $root) })
 if (Test-Path $root) { Get-ChildItem -Recurse $root | Select-Object -First 20 | ForEach-Object { Say "      left: $($_.FullName)" } }
 Must "so are the entry and the line" (!(Test-Path "$In\Menu\Siren.lnk") -and !(Test-Path $line))
+Must "and it is in no list of what opens music" ((Lists) -eq 0 -and !(Test-Path "HKCU:\Software\Classes\Siren.Music.Check"))
 Must "none runs" ((Running).Count -eq 0)
 Must "what Siren kept of the user's is still there" ((Get-ChildItem "$In\data" -Recurse -File).Count -gt 0)
 Picture "gone"

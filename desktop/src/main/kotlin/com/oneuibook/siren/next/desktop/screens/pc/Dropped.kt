@@ -29,6 +29,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.PcOpens
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.ink
@@ -76,7 +77,7 @@ internal fun Modifier.dropped(app: PcApp): Modifier = composed {
 
 /** The folders [files] bring: they themselves, or where a music file of them lies. */
 internal fun foldersOf(files: List<File>): List<String> =
-    files.mapNotNull { f -> if (f.isDirectory) f else f.parentFile?.takeIf { f.extension.lowercase(Locale.ROOT) in MUSIC } }.map { it.path }.distinct()
+    files.mapNotNull { f -> if (f.isDirectory) f else f.parentFile?.takeIf { f.extension.lowercase(Locale.ROOT) in PcOpens.KINDS } }.map { it.path }.distinct()
 
 private fun take(app: PcApp, files: List<File>) {
     // (the first setup of lossless is open: the program the user got on their own)
@@ -91,5 +92,3 @@ private fun take(app: PcApp, files: List<File>) {
     app.say(app.getString(if (new.isEmpty()) R.string.pc_folder_had else R.string.pc_folder_added, (new.ifEmpty { found }).joinToString(", ") { File(it).name.ifEmpty { it } }))
 }
 
-/** What the core takes for music (core/siren-sources/src/folders/names.rs, AUDIO). */
-private val MUSIC = setOf("mp3", "flac", "m4a", "mp4", "aac", "ogg", "oga", "opus", "wav", "aif", "aiff", "mka", "ape", "wv", "3gp")

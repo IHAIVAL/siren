@@ -24,6 +24,7 @@ import com.oneuibook.siren.next.desktop.app.FileWindows
 import com.oneuibook.siren.next.desktop.app.Following
 import com.oneuibook.siren.next.desktop.app.LabelTry
 import com.oneuibook.siren.next.desktop.app.Loudness
+import com.oneuibook.siren.next.desktop.app.Opened
 import com.oneuibook.siren.next.desktop.app.OwnFiles
 import com.oneuibook.siren.next.desktop.app.PcSpotifyAccount
 import com.oneuibook.siren.next.desktop.app.PcYtmAccount
@@ -151,6 +152,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     val update = PcUpdate(home, one("siren-update"))
     /** Its own files, its place on this PC, and what is newer. */
     val own = OwnFiles(this)
+    /** The files opened with Siren in Explorer. */
+    val opened = Opened(this)
     /** Files that did not open, and when: passed over for a while. */
     internal val broken = ConcurrentHashMap<String, Long>()
     /** The user's other Sirens on the same Wi-Fi (Siren 링크), and what is kept the same on them. */
@@ -248,7 +251,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         Toast.shown = { browse.menu.say(it) }
         // (its queue from last time, not playing; then the app's own that was over it)
         // (the servers' songs as they were last read come first: some may be in that queue)
-        net.start { folders.load { main.post { Meter.start.mark("own songs"); local.restore(); restoreMixed() } }; lookAtNetwork() }
+        net.start { folders.load { main.post { Meter.start.mark("own songs"); local.restore(); restoreMixed(); opened.queueBack.complete(Unit) } }; lookAtNetwork() }
         shared.start()
         sync.onAppEvent()
     }
@@ -256,6 +259,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** What nobody waits for before the first page is there: the output, and Spotify's and YouTube Music's hidden pages. */
     fun startPlayers() {
         out.goTo(place)
+        opened.outputThere.complete(Unit)
         device.begin(prefs.getBoolean(SOLOIST, false))
         share.install()
         link.install()
