@@ -25,15 +25,18 @@ import java.nio.ByteOrder
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.min
 
 /**
- * A silent MP4 made of pictures (docs/SHARE_MOTION_PLAN.md §4.2) or of a song's clip with a picture over it
- * (docs/SHARE_CLIP_PLAN.md 5): the phone's own H.264 encoder, fed through its input
- * surface so that each frame's time is written by hand and does not depend on how fast it is made. There is no sound track
- * (user 12-25). Blocking, all on one worker thread.
+ * An MP4 made of pictures (docs/SHARE_MOTION_PLAN.md §4.2) or of a song's clip with a picture over it
+ * (docs/SHARE_CLIP_PLAN.md 5) or its lines being sung (docs/SHARE_SOUND_PLAN.md 7): the phone's own H.264 encoder, fed through its input
+ * surface so that each frame's time is written by hand and does not depend on how fast it is made. It is silent (user 12-25)
+ * but for a song file of the user's own, whose sound they asked for ([FilmSound], docs/SHARE_SOUND_PLAN.md; the phone's own
+ * AAC encoder). Blocking, all on one worker thread.
  */
 internal object ShareVideo {
     private const val TYPE = MediaFormat.MIMETYPE_VIDEO_AVC
+    private const val SOUND = MediaFormat.MIMETYPE_AUDIO_AAC
     /** Drawn pictures, and a clip's. */
     private const val BITS = 4_000_000
     private const val CLIP_BITS = 6_000_000
@@ -44,17 +47,20 @@ internal object ShareVideo {
     private val WIDTHS = intArrayOf(1080, 720)
     /** An encoder that says nothing for this long has hung. */
     private const val PATIENCE_NS = 5_000_000_000L
+    /** Frames of sound in one piece of AAC, and those of nothing Android's own encoder begins with (seen on an emulator: the sound 43 ms late). */
+    private const val PIECE = 1024
+    private const val LEAD = 2048
 
     /** What came out: the encoder's name and the film's size. */
     class Made(val codec: String, val w: Int, val h: Int)
 
-    /** [m] into [to]. */
-    fun write(to: File, m: ShareMotion, done: (Float) -> Unit): Made {
+    /** [m] into [to], with [sound]. */
+    fun write(to: File, m: ShareMotion, sound: FilmSound? = null, done: (Float) -> Unit): Made {
         val b = Bitmap.createBitmap(ShareCard.W, m.plan.h, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         val brush = m.Brush()
         var last: ShareMotion.Frame? = null
-        return write(to, ShareCard.W, m.plan.h, m.frames, ShareMotion.FPS.toInt(), done) { i ->
+        return write(to, ShareCard.W, m.plan.h, m.frames, ShareMotion.FPS.toInt(), done, sound) { i ->
             val f = m.frame(i)
             if (i > 0 && last?.same(f) == true) null else { brush.draw(c, f); last = f; b }
         }
@@ -64,8 +70,8 @@ internal object ShareVideo {
      * [frames] pictures of [w] × [h], [fps] a second. [picture]: the i-th, null where it is the one before it (never for the
      * first; it starts over where the phone can't take the size). [done]: how far it is, 0..1; it may throw to stop.
      */
-    fun write(to: File, w: Int, h: Int, frames: Int, fps: Int, done: (Float) -> Unit, picture: (Int) -> Bitmap?): Made =
-        write(to, w, h, fps, BITS, KEY_EVERY) { gl, show ->
+    fun write(to: File, w: Int, h: Int, frames: Int, fps: Int, done: (Float) -> Unit, sound: FilmSound? = null, picture: (Int) -> Bitmap?): Made =
+        write(to, w, h, fps, SharePart.bits(BITS, frames * 1000L / fps), KEY_EVERY, sound) { gl, show ->
             for (i in 0 until frames) {
                 picture(i)?.let(gl::load)
                 gl.picture()
@@ -75,17 +81,40 @@ internal object ShareVideo {
         }
 
     /**
-     * [clip] playing in the open place of [over], as long as [ClipTimes] has it. [done] as above. Every picture and its time
+     * [clip] playing in the open place of [over], as long as [ClipTimes] has it or [sound] lasts. [done] as above. Every picture and its time
      * are the clip's own.
      */
-    fun write(to: File, clip: Clip, over: ShareCard.Over, done: (Float) -> Unit): Made {
-        val times = times(clip.file)
+    fun write(to: File, clip: Clip, over: ShareCard.Over, sound: FilmSound? = null, done: (Float) -> Unit): Made {
+        val times = times(clip.file, (sound?.ms ?: 0) * 1000)
         val b = over.picture
         val at = ShareClip.whole(clip, over.at)
-        return write(to, b.width, b.height, times.fps, CLIP_BITS, CLIP_KEY_EVERY) { gl, show ->
+        return write(to, b.width, b.height, times.fps, SharePart.bits(CLIP_BITS, times.endUs / 1000), CLIP_KEY_EVERY, sound) { gl, show ->
             gl.load(b)
             Reel(clip.file, times).use { reel ->
                 while (reel.next()) {
+                    gl.clip(reel.turn, at, b.width.toFloat())
+                    gl.picture(over = true)
+                    show(reel.atUs * 1000)
+                    done((reel.atUs.toFloat() / times.endUs).coerceIn(0f, 1f))
+                }
+            }
+        }
+    }
+
+    /** [clip] playing under [m]'s lines, over and over for as long as they are sung; as above. */
+    fun write(to: File, clip: Clip, m: ShareMotion, sound: FilmSound? = null, done: (Float) -> Unit): Made {
+        val times = times(clip.file, (m.length * 1e6).toLong())
+        val b = Bitmap.createBitmap(ShareCard.W, m.plan.h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val brush = m.Brush()
+        val at = ShareClip.whole(clip, checkNotNull(m.clipAt))
+        return write(to, b.width, b.height, times.fps, SharePart.bits(CLIP_BITS, times.endUs / 1000), CLIP_KEY_EVERY, sound) { gl, show ->
+            var last: ShareMotion.Frame? = null
+            Reel(clip.file, times).use { reel ->
+                while (reel.next()) {
+                    // (the last one is whole, as the first is)
+                    val f = m.at(if (reel.atUs + 1_500_000L / times.fps >= times.endUs) m.length else reel.atUs / 1e6f)
+                    if (last?.same(f) != true) { b.eraseColor(0); brush.draw(c, f); gl.load(b); last = f }
                     gl.clip(reel.turn, at, b.width.toFloat())
                     gl.picture(over = true)
                     show(reel.atUs * 1000)
@@ -103,20 +132,21 @@ internal object ShareVideo {
         } catch (e: Exception) { ex.release(); throw e }
     }
 
-    private fun times(f: File): ClipTimes {
+    private fun times(f: File, forUs: Long): ClipTimes {
         val ex = open(f)
         try {
             var first = Long.MAX_VALUE; var last = 0L; var n = 0
             while (ex.sampleTime >= 0) { first = minOf(first, ex.sampleTime); last = maxOf(last, ex.sampleTime); n++; if (!ex.advance()) break }
             check(n > 0) { "an empty clip" }
-            return ClipTimes(first, last, n)
+            return ClipTimes(first, last, n, forUs)
         } finally { ex.release() }
     }
 
-    private fun write(to: File, w: Int, h: Int, fps: Int, bits: Int, keys: Int, shoot: (Gl, (Long) -> Unit) -> Unit): Made {
+    private fun write(to: File, w: Int, h: Int, fps: Int, bits: Int, keys: Int, sound: FilmSound?, shoot: (Gl, (Long) -> Unit) -> Unit): Made {
+        val aac = sound?.let(::Aac)
         var why: Exception? = null
         for (width in WIDTHS) {
-            try { return film(to, width, w, h, fps, bits, keys, shoot) }
+            try { return film(to, width, w, h, fps, bits, keys, aac, shoot) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { why?.let(e::addSuppressed); why = e }
         }
@@ -124,7 +154,7 @@ internal object ShareVideo {
     }
 
     /** [shoot] draws the pictures one after another, each shown from the time (ns) it then gives. */
-    private fun film(to: File, width: Int, w: Int, h: Int, fps: Int, bits: Int, keys: Int, shoot: (Gl, (Long) -> Unit) -> Unit): Made {
+    private fun film(to: File, width: Int, w: Int, h: Int, fps: Int, bits: Int, keys: Int, aac: Aac?, shoot: (Gl, (Long) -> Unit) -> Unit): Made {
         val codec = MediaCodec.createEncoderByType(TYPE)
         var input: Surface? = null
         var gl: Gl? = null
@@ -147,7 +177,7 @@ internal object ShareVideo {
             val surface = codec.createInputSurface().also { input = it }
             codec.start()
             val mux = MediaMuxer(to.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4).also { muxer = it }
-            val out = Out(codec, mux)
+            val out = Out(codec, mux, aac)
             val screen = Gl(surface).also { gl = it }
             screen.start(vw, vh, vh.toFloat() * w / (vw.toFloat() * h))
             shoot(screen) { ns -> screen.show(ns); out.take(end = false) }
@@ -165,10 +195,80 @@ internal object ShareVideo {
         }
     }
 
-    /** What the encoder gives back, into the file. */
-    private class Out(private val codec: MediaCodec, private val mux: MediaMuxer) {
+    /**
+     * The film's sound as the file has it: all of it made before the first picture, as the file can begin only once both its
+     * tracks are known. An encoder puts a little of nothing before the sound, and the file has no word for that: it is left
+     * out, or everything would be heard so much after it is seen.
+     */
+    private class Aac(s: FilmSound) {
+        class Piece(val atUs: Long, val b: ByteArray, val flags: Int)
+        lateinit var format: MediaFormat
+            private set
+        val pieces: List<Piece>
+
+        init {
+            val codec = MediaCodec.createEncoderByType(SOUND)
+            try {
+                codec.configure(MediaFormat.createAudioFormat(SOUND, s.rate, 2).apply {
+                    setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                    setInteger(MediaFormat.KEY_BIT_RATE, SharePart.SOUND_BITS)
+                }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                codec.start()
+                val info = MediaCodec.BufferInfo()
+                val made = ArrayList<Pair<ByteArray, Int>>()
+                // (as much of nothing after the sound: its end is still in the encoder)
+                val all = s.pcm.size + LEAD * 4
+                val nothing = ByteArray(LEAD * 4)
+                var fed = 0
+                var ended = false
+                var since = System.nanoTime()
+                while (true) {
+                    val room = if (ended) -1 else codec.dequeueInputBuffer(0)
+                    if (room >= 0) {
+                        val b = codec.getInputBuffer(room)!!
+                        // (whole frames: two samples of two bytes)
+                        val n = min(b.remaining() / 4 * 4, (if (fed < s.pcm.size) s.pcm.size else all) - fed)
+                        if (fed < s.pcm.size) b.put(s.pcm, fed, n) else b.put(nothing, fed - s.pcm.size, n)
+                        ended = fed + n >= all
+                        codec.queueInputBuffer(room, 0, n, fed / 4 * 1_000_000L / s.rate, if (ended) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+                        fed += n
+                    }
+                    val i = codec.dequeueOutputBuffer(info, if (room >= 0) 0 else 10_000)
+                    if (room >= 0 || i != MediaCodec.INFO_TRY_AGAIN_LATER) since = System.nanoTime()
+                    check(System.nanoTime() - since < PATIENCE_NS) { "${codec.name}: no sound" }
+                    if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) format = codec.outputFormat
+                    if (i < 0) continue
+                    if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                        val piece = ByteArray(info.size)
+                        codec.getOutputBuffer(i)!!.run { position(info.offset); get(piece) }
+                        made += piece to (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv())
+                    }
+                    codec.releaseOutputBuffer(i, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                }
+                val lead = if (::format.isInitialized) format.getInteger(MediaFormat.KEY_ENCODER_DELAY, LEAD).takeIf { it in 0..2 * LEAD } ?: LEAD else 0
+                pieces = made.drop((lead + PIECE / 2) / PIECE).mapIndexed { i, (b, flags) -> Piece(i * PIECE * 1_000_000L / s.rate, b, flags) }.filter { it.atUs < s.ms * 1000 }
+                check(pieces.isNotEmpty()) { "${codec.name}: no sound came" }
+            } finally {
+                runCatching { codec.stop() }
+                codec.release()
+            }
+        }
+    }
+
+    /** What the encoder gives back, into the file, and [aac] beside it. */
+    private class Out(private val codec: MediaCodec, private val mux: MediaMuxer, private val aac: Aac?) {
         private val info = MediaCodec.BufferInfo()
         private var track = -1
+        private var ear = -1
+        private var heard = 0
+
+        /** The sound up to [us] into the film. */
+        private fun sound(us: Long) {
+            while (aac != null && heard < aac.pieces.size && aac.pieces[heard].atUs <= us) aac.pieces[heard++].let { p ->
+                mux.writeSampleData(ear, ByteBuffer.wrap(p.b), MediaCodec.BufferInfo().apply { set(0, p.b.size, p.atUs, p.flags) })
+            }
+        }
 
         /** All there is now; [end]: all there will be. */
         fun take(end: Boolean) {
@@ -181,15 +281,20 @@ internal object ShareVideo {
                     continue
                 }
                 since = System.nanoTime()
-                if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { track = mux.addTrack(codec.outputFormat); mux.start() }
+                if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    track = mux.addTrack(codec.outputFormat)
+                    if (aac != null) ear = mux.addTrack(aac.format)
+                    mux.start()
+                }
                 if (i < 0) continue
                 // (the encoder's own settings are in the track's format already)
                 if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
                     check(track >= 0) { "${codec.name}: a picture before its format" }
                     mux.writeSampleData(track, codec.getOutputBuffer(i)!!, info)
+                    sound(info.presentationTimeUs)
                 }
                 codec.releaseOutputBuffer(i, false)
-                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return
+                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) { if (track >= 0) sound(Long.MAX_VALUE); return }
             }
         }
     }

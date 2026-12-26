@@ -175,9 +175,9 @@ class PlayerMenus(
             menu.say(R.string.ytm_disliked_skip)
             app.play.next()
         }
-        // (3.16.0, UNIFIED_GAPS_PLAN 1 item 4: a YouTube Music song by its own page, a file by the same song's where that is known)
-        SongInfoLoad.itemOf(app, t)?.let { ItemMenu.shareable(app.browse.elsewhere, it) }?.let { shared ->
-            e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(activity, shared)) menu.say(R.string.action_failed) }
+        // (3.16.0, UNIFIED_GAPS_PLAN 1 item 4: a YouTube Music song by its own page; a file as itself, docs/SHARE_SOUND_PLAN.md 2)
+        SongInfoLoad.itemOf(app, t)?.let { ItemMenu.sharing(activity, app.browse.elsewhere, it) }?.let { go ->
+            e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!go()) menu.say(R.string.action_failed) }
         }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }
         // (Canvas, T3: on every screen, only for a song with a clip; the two-column player has no tap for it)
