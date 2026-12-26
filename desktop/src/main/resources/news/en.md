@@ -3,6 +3,10 @@
 - **Liked songs made ready ahead**: lyrics, mirrors and Canvas of your liked songs are prepared in advance, so they show the moment a song starts. It runs every 6 hours while the PC is plugged in and Siren is open but not in use. "Run now" under Settings > Storage management starts it at once.
 - **Sharing duet lyrics**: lyrics sung by two people now stand left and right when you share them, as on the lyrics page. In pictures and videos alike.
 - **Home order**: every row of the Spotify home can be put in the order you like, under Settings > Home and Explore.
+- **Fallback mode**: songs in a playlist that Spotify cannot play are known ahead, so the same song from YouTube Music follows without a wait.
+- **Library**: new tabs for recently played, podcasts, saved episodes and audiobooks.
+- **Sending to Spotify**: likes and playlists made in Siren go to Spotify, and you see how many are waiting. Under Settings > Accounts.
+- The ⋮ menu of the full-window player has a standby mode that keeps the screen on, and a way to turn Canvas off for now.
 - Reading lyrics from lyric videos never switched on in the PC app. That is fixed.
 
 ## 0.11.1
