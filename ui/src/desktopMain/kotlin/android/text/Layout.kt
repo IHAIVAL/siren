@@ -99,6 +99,9 @@ abstract class Layout internal constructor(val text: CharSequence, val paint: Te
     fun getLineBottom(line: Int): Int = getLineTop(line + 1)
     abstract fun draw(c: Canvas)
 
+    /** NORMAL: at the side its words are read from; OPPOSITE: at the other. */
+    enum class Alignment { ALIGN_NORMAL, ALIGN_OPPOSITE }
+
     companion object {
         const val DIR_LEFT_TO_RIGHT = 1
         const val DIR_RIGHT_TO_LEFT = -1
@@ -115,6 +118,7 @@ class StaticLayout private constructor(b: Builder) : Layout(b.text, b.paint, b.w
     private val above = (ASCENT * paint.textSize).roundToInt()
     private val below = (DESCENT * paint.textSize).roundToInt()
     private val step = above + below + ((above + below) * (b.spacing - 1f) + 0.5f).toInt()
+    private val across = b.align == Alignment.ALIGN_OPPOSITE
     private val lines = ArrayList<Line>()
 
     init {
@@ -193,7 +197,7 @@ class StaticLayout private constructor(b: Builder) : Layout(b.text, b.paint, b.w
         val row = Row(shown, paint, back)
         val at = FloatArray(shown.length + 1) { if (back) 0f else row.width }
         row.letters { a, z, box -> if (box != null) at.fill(if (box.direction == Direction.RTL) box.rect.right else box.rect.left, a, z) }
-        return Line(from, end, seen, cut, back, row, if (back) width - row.width else 0f, at)
+        return Line(from, end, seen, cut, back, row, if (back != across) width - row.width else 0f, at)
     }
 
     private fun seen(all: String, from: Int, end: Int): Int { var e = end; while (e > from && all[e - 1].isWhitespace()) e--; return e }
@@ -210,11 +214,12 @@ class StaticLayout private constructor(b: Builder) : Layout(b.text, b.paint, b.w
 
     /** ([obtain]'s start and end are always the whole text here.) */
     class Builder private constructor(internal val text: String, internal val paint: TextPaint, internal val width: Int) {
-        internal var spacing = 1f; internal var most = Int.MAX_VALUE; internal var cut = false
+        internal var spacing = 1f; internal var most = Int.MAX_VALUE; internal var cut = false; internal var align = Alignment.ALIGN_NORMAL
         fun setLineSpacing(@Suppress("UNUSED_PARAMETER") add: Float, times: Float) = apply { spacing = times }
         fun setIncludePad(@Suppress("UNUSED_PARAMETER") on: Boolean) = this
         /** (Whoever asks has broken the text already; what is over is cut, and that row is a full one.) */
         fun setBreakStrategy(@Suppress("UNUSED_PARAMETER") how: Int) = this
+        fun setAlignment(at: Alignment) = apply { align = at }
         fun setMaxLines(n: Int) = apply { most = n }
         fun setEllipsize(at: TextUtils.TruncateAt?) = apply { cut = at != null }
         fun build() = StaticLayout(this)
