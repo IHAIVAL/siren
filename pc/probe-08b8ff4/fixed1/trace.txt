@@ -1,0 +1,33 @@
+8 ms   in front: 'Siren' class SunAwtFrame own true thread 2872 seen 1 native@0x70132
+5002 ms spotify
+10034 ms openSpotify
+13946 ms webSignIn
+14008 ms   in front: 'Siren: Spotify's web sign-in' class Window Class own true thread 4128 seen 1 native@0x40228
+17594 ms   in front: 'Siren' class SunAwtFrame own true thread 2872 seen 1 native@0x70132
+17782 ms lyrics
+18310 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 6512 seen 1 native@0x30262
+29802 ms   in front: 'Siren' class SunAwtFrame own true thread 2872 seen 1 native@0x70132
+31351 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 9204 seen 1 native@0x150246
+33555 ms   in front: 'Siren' class SunAwtFrame own true thread 2872 seen 1 native@0x70132
+35677 ms lyrics done: []
+35677 ms openSpotify
+39337 ms webSignIn
+39357 ms   in front: 'Siren: Spotify's web sign-in' class Window Class own true thread 4128 seen 1 native@0x60218
+42389 ms lyrics
+42478 ms   in front: '' class  own false thread 0 seen 0 native@0x60218
+42481 ms   in front: 'Siren' class SunAwtFrame own true thread 2872 seen 1 native@0x70132
+42528 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 3512 seen 1 native@0xe0254
+58648 ms   in front: 'Siren' class SunAwtFrame own true thread 2872 seen 1 native@0x70132
+60195 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 10072 seen 1 native@0xc0228
+62408 ms   in front: 'Siren' class SunAwtFrame own true thread 2872 seen 1 native@0x70132
+64499 ms lyrics done: []
+64499 ms openSpotify
+67979 ms webSignIn
+68000 ms   in front: 'Siren: Spotify's web sign-in' class Window Class own true thread 4128 seen 1 native@0xe02ac
+71028 ms lyrics
+71095 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 4456 seen 1 native@0x150272
+82271 ms   in front: 'Siren' class SunAwtFrame own true thread 2872 seen 1 native@0x70132
+83824 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 5388 seen 1 native@0xb021a
+86022 ms   in front: 'Siren' class SunAwtFrame own true thread 2872 seen 1 native@0x70132
+88110 ms lyrics done: []
+88110 ms openSpotify

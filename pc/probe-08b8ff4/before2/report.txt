@@ -1,0 +1,51 @@
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: nothing
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1008x712 dp, 1008x712 px, scale 1.00, screen 1024x768 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 160, libraries 164, settings 775, library 834, players 861, window 1226, own songs 1265, first page 1304 ms; classes read ahead: yes; the last to the first page: 1304 ms
+frames, one stays 15.6 ms on the screen:
+  page: 12 in 1 goes, middle 25.5, 95 % 150.5, longest 150.4 ms, 5 over 31.3 (thread held 0, made 0, drawn 5)
+  still for 77 s: 15 frames; while a song played, 0 s: 0
+  the longest: 150.4 page (held 0.0, made 0.0, drawn 150.4), 82.0 page (held 0.5, made 1.2, drawn 80.3), 80.4 page (held 0.9, made 2.2, drawn 77.3), 60.4 page (held 0.5, made 3.4, drawn 56.5), 35.8 page (held 5.9, made 13.9, drawn 16.0)
+the window's thread was held over 50 ms while it started: 3 times, 893 ms, longest 473 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms MainKt.siren < ImageLocation.verify
+  30 ms PageHostKt.PageHost < SnapshotKt.valid
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms KeptNode.onGloballyPositioned < Window.isShowing
+  30 ms LayoutNodeDrawScope.draw < BackgroundNode.drawOutline
+  30 ms NodeKindKt.calculateNodeKindSetFromIncludingDelegates < Object.hashCode
+the window's thread was held over 50 ms since then: 0 times, 0 ms, longest 0 ms
+folders: 0, songs 0, unread 0
+music servers: none
+spotify: CONNECTING, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: page there, 4 made, nobody signed in, sign-in: accounts.spotify.com > closed > accounts.spotify.com > closed > accounts.spotify.com > closed, canvas ok none (), refused hosts example.com
+lyrics on the web: google 0 searches, the last: not asked; browser opened 6 times, the last: open, not opened http+intent+siren-check
+canvas: wifi, 0 songs with one, 0 without
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 790,720 32x48, buttons placed 1
+errors: authentication_error: Authentication failed
+
+lyrics on the web: not in front of the app: tao window

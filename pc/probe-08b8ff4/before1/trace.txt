@@ -1,0 +1,39 @@
+10 ms   in front: 'Siren' class SunAwtFrame own true thread 5436 seen 1 native@0x30254
+635 ms   in front: 'tao window' class Window Class own true thread 3272 seen 0 native@0x2023c
+5002 ms spotify
+10285 ms openSpotify
+10404 ms   in front: 'tao window' class Window Class own true thread 3272 seen 0 native@0x60026
+14278 ms webSignIn
+14302 ms   in front: 'Siren: Spotify's web sign-in' class Window Class own true thread 3272 seen 1 native@0x20274
+18174 ms   in front: '' class  own false thread 0 seen 0 null
+18180 ms   in front: 'Siren' class SunAwtFrame own true thread 5436 seen 1 native@0x30254
+18264 ms   in front: 'tao window' class Window Class own true thread 3272 seen 0 native@0x2027a
+18376 ms lyrics
+18950 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 4464 seen 1 native@0x2026a
+30296 ms   in front: 'Siren' class SunAwtFrame own true thread 5436 seen 1 native@0x30254
+31848 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 8844 seen 1 native@0x20294
+34036 ms   in front: 'Siren' class SunAwtFrame own true thread 5436 seen 1 native@0x30254
+36174 ms lyrics done: []
+36174 ms openSpotify
+39426 ms webSignIn
+39491 ms   in front: 'Siren: Spotify's web sign-in' class Window Class own true thread 3272 seen 1 native@0x40298
+42475 ms lyrics
+42550 ms   in front: '' class  own false thread 0 seen 0 native@0x40298
+42554 ms   in front: 'Siren' class SunAwtFrame own true thread 5436 seen 1 native@0x30254
+42594 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 5808 seen 1 native@0x4028e
+42666 ms   in front: 'tao window' class Window Class own true thread 3272 seen 0 native@0x50282
+45307 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 5808 seen 1 native@0x4028e
+53847 ms   in front: 'Siren' class SunAwtFrame own true thread 5436 seen 1 native@0x30254
+55391 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 9448 seen 1 native@0x7026e
+57593 ms   in front: 'Siren' class SunAwtFrame own true thread 5436 seen 1 native@0x30254
+59678 ms lyrics done: [FAIL not in front of the app: tao window]
+59678 ms openSpotify
+63211 ms webSignIn
+63277 ms   in front: 'Siren: Spotify's web sign-in' class Window Class own true thread 3272 seen 1 native@0x602b8
+66260 ms lyrics
+66356 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 6644 seen 1 native@0x70268
+77548 ms   in front: 'Siren' class SunAwtFrame own true thread 5436 seen 1 native@0x30254
+79097 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 3500 seen 1 native@0x9027c
+81306 ms   in front: 'Siren' class SunAwtFrame own true thread 5436 seen 1 native@0x30254
+83392 ms lyrics done: []
+83392 ms openSpotify

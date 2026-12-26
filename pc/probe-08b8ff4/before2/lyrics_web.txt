@@ -1,0 +1,8 @@
+there after 1091 ms
+the window: java.awt.Rectangle[x=59,y=78,width=922,height=630]
+FAIL not in front of the app: tao window
+asked for: [/song, /favicon.ico, /ready, /second, /favicon.ico, /file.bin], not opened: {siren-check=3, http=3, intent=3}, in front: Siren · Find lyrics
+what the page has of the app: none
+cookies sent: [/favicon.ico, /ready, /second, /favicon.ico, /file.bin, /song, /favicon.ico, /ready]
+files that hold what the page kept: 0
+google 0 searches, the last: not asked; browser opened 6 times, the last: open, not opened http+intent+siren-check

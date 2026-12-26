@@ -1,0 +1,31 @@
+7 ms   in front: 'C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent' class CASCADIA_HOSTING_WINDOW_CLASS own false thread 9440 seen 1 native@0x300b8
+5003 ms spotify
+9776 ms openSpotify
+13842 ms webSignIn
+13908 ms   in front: 'Siren: Spotify's web sign-in' class Window Class own true thread 1148 seen 1 native@0x130214
+17512 ms   in front: 'C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent' class CASCADIA_HOSTING_WINDOW_CLASS own false thread 9440 seen 1 native@0x300b8
+17705 ms lyrics
+18323 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 5880 seen 1 native@0xa008e
+29668 ms   in front: 'C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent' class CASCADIA_HOSTING_WINDOW_CLASS own false thread 9440 seen 1 native@0x300b8
+31228 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 8368 seen 1 native@0x280026
+33430 ms   in front: 'C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent' class CASCADIA_HOSTING_WINDOW_CLASS own false thread 9440 seen 1 native@0x300b8
+35582 ms lyrics done: []
+35582 ms openSpotify
+38896 ms webSignIn
+38920 ms   in front: 'Siren: Spotify's web sign-in' class Window Class own true thread 1148 seen 1 native@0xf02bc
+41949 ms lyrics
+42011 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 5280 seen 1 native@0xd016c
+53206 ms   in front: 'C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent' class CASCADIA_HOSTING_WINDOW_CLASS own false thread 9440 seen 1 native@0x300b8
+54751 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 3200 seen 1 native@0x1b0296
+56932 ms   in front: 'C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent' class CASCADIA_HOSTING_WINDOW_CLASS own false thread 9440 seen 1 native@0x300b8
+59022 ms lyrics done: []
+59022 ms openSpotify
+62236 ms webSignIn
+62281 ms   in front: 'Siren: Spotify's web sign-in' class Window Class own true thread 1148 seen 1 native@0x180230
+65288 ms lyrics
+65341 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 5612 seen 1 native@0x1d02a4
+76516 ms   in front: 'C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent' class CASCADIA_HOSTING_WINDOW_CLASS own false thread 9440 seen 1 native@0x300b8
+78070 ms   in front: 'Siren · Find lyrics' class Window Class own true thread 3736 seen 1 native@0x1f00a2
+80267 ms   in front: 'C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent' class CASCADIA_HOSTING_WINDOW_CLASS own false thread 9440 seen 1 native@0x300b8
+82353 ms lyrics done: []
+82353 ms openSpotify

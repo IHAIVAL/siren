@@ -1,0 +1,51 @@
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: nothing
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1008x712 dp, 1008x712 px, scale 1.00, screen 1024x768 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 192, libraries 196, settings 820, library 868, players 901, window 1260, own songs 1278, first page 1315 ms; classes read ahead: yes; the last to the first page: 1315 ms
+frames, one stays 15.6 ms on the screen:
+  page: 9 in 1 goes, middle 33.5, 95 % 90.0, longest 89.6 ms, 8 over 31.3 (thread held 1, made 1, drawn 6)
+  still for 84 s: 12 frames; while a song played, 0 s: 0
+  the longest: 89.6 page (held 0.7, made 1.8, drawn 87.1), 69.7 page (held 0.4, made 2.1, drawn 67.2), 42.5 page (held 0.6, made 4.2, drawn 37.7), 41.1 page (held 20.5, made 6.1, drawn 14.6), 33.2 page (held 1.1, made 1.0, drawn 31.2)
+the window's thread was held over 50 ms while it started: 3 times, 889 ms, longest 456 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_missfile_drop_before_301
+  30 ms WindowFrame.tell
+  30 ms Following.start < AbstractMutableList.size
+  30 ms Frame.addNotify < Component.addNotify
+  30 ms FieldsKt.KeyName < InnerClassLambdaMetafactory.<init>
+  30 ms MarkNode.onAttach < Modifier.setAsDelegateTo$org_jetbrains_compose_ui_ui
+  30 ms Canvas.drawPicture < CanvasKt._nDrawPicture
+  30 ms Operations.executeAndFlushAllPendingOperations < AbstractApplier.down
+  30 ms SnapshotStateList.<init> < SnapshotKt.currentSnapshot
+the window's thread was held over 50 ms since then: 0 times, 0 ms, longest 0 ms
+folders: 0, songs 0, unread 0
+music servers: none
+spotify: CONNECTING, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: page there, 4 made, nobody signed in, sign-in: accounts.spotify.com > closed > accounts.spotify.com > closed > accounts.spotify.com > closed, canvas ok none (), refused hosts example.com
+lyrics on the web: google 0 searches, the last: not asked; browser opened 6 times, the last: open, not opened http+intent+siren-check
+canvas: wifi, 0 songs with one, 0 without
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 790,720 32x48, buttons placed 1
+errors: authentication_error: Authentication failed
+
+
