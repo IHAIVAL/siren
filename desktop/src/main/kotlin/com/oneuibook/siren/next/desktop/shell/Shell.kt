@@ -81,6 +81,7 @@ import com.oneuibook.siren.next.desktop.design.pane
 import com.oneuibook.siren.next.desktop.design.rememberFilm
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
+import com.oneuibook.siren.next.desktop.screens.settings.AheadDialog
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
 import com.oneuibook.siren.next.desktop.screens.settings.ServerDialog
 import com.oneuibook.siren.next.desktop.share.ShareWindow
@@ -196,6 +197,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 ItemSheets(m, actions)
                 if (shell.setup) LosslessSetup(app)
                 shell.server?.let { key(it) { ServerDialog(app, it) } }
+                shell.ahead?.let { AheadDialog(app, it) }
                 app.linking?.let { LyricsLinkSheet(app, it) }
                 app.editing?.let { LyricsEditSheet(app, it) }
                 app.lyricsInfo?.let { LyricsInfoSheet(app, it) }

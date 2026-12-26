@@ -28,6 +28,7 @@ fun PcApp.report(): String = listOfNotNull(
     "spotify's web page: " + spotifyOpen.line(),
     "canvas: ${Looks.canvas.key}, " + canvas.counts().let { (with, without) -> "$with songs with one, $without without" } + (canvas.lastSkip?.let { ", the last not taken: $it" } ?: ""),
     "soloist: ${soloistLine()}",
+    "made ahead: " + ahead.line(),
     "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
         listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }) + (google.broke?.let { "\nyoutube music did not get ready: $it" } ?: "") + (google.coming.lastLost?.let { "\n  the last song lost: " + songless(it.take(160)) } ?: ""),
     *YtmStream.starts.lines().takeLast(6).map { "  " + songless(it) }.toTypedArray(),

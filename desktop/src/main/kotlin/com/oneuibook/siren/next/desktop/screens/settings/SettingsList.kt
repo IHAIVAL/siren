@@ -54,7 +54,7 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
         Part.WINDOW to listOf(Settings(null,
             Setting.Switch(PcTray.KEEP, false, R.string.pc_close_to_tray, R.string.pc_close_to_tray_note),
             Setting.Switch(Touch.AS_FINGER, false, R.string.pc_mouse_finger, R.string.pc_mouse_finger_note))),
-        Part.STORAGE to storageRows(app) + backupRows(app),
+        Part.STORAGE to aheadRows(app) + storageRows(app) + backupRows(app),
         Part.ABOUT to listOf(
             Settings(null, Setting.Own(R.string.version, R.string.pc_report, R.string.pc_report_note) { ThisSiren(app) }, *newsRows(app)),
             Settings(R.string.upd_group, Setting.Own(R.string.upd_check, R.string.upd_group, R.string.upd_auto, R.string.pc_update_note) { Updates(app) }),

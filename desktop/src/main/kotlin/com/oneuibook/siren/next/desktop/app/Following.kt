@@ -13,6 +13,7 @@ import com.oneuibook.siren.next.desktop.design.clipOf
 import com.oneuibook.siren.next.desktop.design.tall
 import com.oneuibook.siren.next.desktop.main
 import com.oneuibook.siren.next.desktop.meter.Meter
+import com.oneuibook.siren.next.keep.ArtistSoon
 import com.oneuibook.siren.next.look.Ambient
 import com.oneuibook.siren.next.lyrics.LyricsHttp
 import com.oneuibook.siren.next.playback.MediaClips
@@ -86,7 +87,9 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
             // (out of sight only the playing song's: Windows' media controls show it)
             val near = if (!visible) 0 else if (stages.due(SongStages.ART_AHEAD_MS)) Int.MAX_VALUE else SongStages.ART_AT_ONCE
             app.art.follow(s.copy(upNext = s.upNext.take(near)))
-            app.lyrics.follow(s, ahead = stages.due(SongStages.LYRICS_AHEAD_MS))
+            val later = stages.due(SongStages.LYRICS_AHEAD_MS)
+            app.lyrics.follow(s, ahead = later)
+            if (visible && later) ArtistSoon.follow(app, s)
             // (nobody sees a cover move out of sight: neither is one looked for there)
             if (visible) { app.canvas.follow(s); app.motion.follow(s); app.motionArt.follow(s) }
         }

@@ -19,6 +19,7 @@ import com.oneuibook.siren.next.browse.ArtistArt
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.SearchMerge
+import com.oneuibook.siren.next.desktop.app.Ahead
 import com.oneuibook.siren.next.desktop.app.Dpapi
 import com.oneuibook.siren.next.desktop.app.FileWindows
 import com.oneuibook.siren.next.desktop.app.Following
@@ -53,6 +54,8 @@ import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessHint
 import com.oneuibook.siren.next.desktop.screens.settings.News
 import com.oneuibook.siren.next.desktop.shell.ShellState
+import com.oneuibook.siren.next.keep.ArtistSoon
+import com.oneuibook.siren.next.keep.SoonDevice
 import com.oneuibook.siren.next.link.Link
 import com.oneuibook.siren.next.link.LinkShare
 import com.oneuibook.siren.next.local.LocalPlayback
@@ -60,6 +63,7 @@ import com.oneuibook.siren.next.lyrics.LyricOffsets
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsPins
+import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.playback.PlayOrder
@@ -171,6 +175,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     internal val following = Following(this, scope)
     /** False while the window is minimized or in the tray. */
     var visible: Boolean by following::visible
+    /** The liked songs made ready while nobody uses the PC. */
+    internal val ahead = Ahead(this, scope)
     private var lookedAt = Long.MIN_VALUE / 2
 
     init {
@@ -192,7 +198,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         api = SpotifyApi(auth, prefs, http)
         makeArt()
         browse = BrowseModel(SpotifyBrowse(api, File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
-            likedFile = File(filesDir, "liked.json"), likedIo = one("siren-liked"), scrobbleHttp = scrobbles)
+            likedFile = File(filesDir, LIKED), likedIo = one("siren-liked"), scrobbleHttp = scrobbles)
         browse.local = folders
         shared = SharedLikes(this, prefs, { api.browseWaitMs() }, spotify = { auth.loggedIn }, ytm = { YtmAuth.signedIn }, say = ::say)
         playlists = shared.playlists
@@ -283,6 +289,14 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         // (an artist's photo that moves, from Apple's catalog as on the phone)
         ArtistArt.webMotion = { id, cc -> AppleWeb.artistMotion(id, cc) }
         following.again()
+    }
+
+    /** From now on Siren also looks up by itself what may be wanted next: a test never does. [scale]: how large the screen is drawn. */
+    fun startAhead(scale: Float) {
+        SoonDevice.scale = scale
+        ArtistSoon.off = false
+        VideoOcr.off = false
+        ahead.start()
     }
 
     /** What writes films to share; null: none here. */
@@ -427,6 +441,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     var frame = "not dressed"
 
     override fun close() {
+        ahead.close()
         link.rest()
         clipRest.close()
         scope.cancel()
@@ -443,6 +458,9 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     }
 
     companion object {
+        /** Where the liked songs are kept, for the ✓ and for what is made ahead. */
+        internal const val LIKED = "liked.json"
+
         /** The switch of Spotify's Soloist, off until the user sets it. */
         const val SOLOIST = "pc_soloist"
 

@@ -154,6 +154,7 @@ private fun siren(args: Array<String>) {
                 app.tray.start(window.windowHandle, window.graphicsConfiguration.defaultTransform.scaleX)
                 app.started(Meter.start[StartTimes.SCREEN]!!)
                 app.sayIfSoftware(Meter.drawing.software)
+                app.startAhead(window.graphicsConfiguration.defaultTransform.scaleX.toFloat())
                 app.own.lookForMissing()
                 withContext(Dispatchers.IO) { home.dateJars() }
                 if (FELL_BACK in args) app.own.fellBack(after(FELL_BACK)?.takeUnless { it.startsWith("-") || it == "." })
@@ -168,10 +169,12 @@ private fun siren(args: Array<String>) {
             LaunchedEffect(calls) { if (calls > 0) { window.toFront(); window.requestFocus() } }
             DisposableEffect(Unit) {
                 val seen = object : WindowAdapter() {
-                    override fun windowGainedFocus(e: WindowEvent) = app.inFront()
-                    override fun windowLostFocus(e: WindowEvent) = app.shortcuts.left()
+                    override fun windowGainedFocus(e: WindowEvent) { app.ahead.front = true; app.inFront() }
+                    override fun windowLostFocus(e: WindowEvent) { app.ahead.front = false; app.shortcuts.left() }
                 }
                 window.addWindowFocusListener(seen)
+                // (it has the keyboard already when Siren was just opened)
+                app.ahead.front = window.isFocused
                 onDispose { window.removeWindowFocusListener(seen) }
             }
             LaunchedEffect(Unit) { app.touch = Touch.on(window, app.desk, { app.prefs.getBoolean(Touch.AS_FINGER, false) }) { app.trail.forward() } }
