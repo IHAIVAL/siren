@@ -139,7 +139,7 @@ class PcLyricsWebTest {
         override fun show(script: String) { shown += JSONObject(script.removeSurrounding("siren(", ")")) }
         override fun read(script: String) { read += script; html?.let { told.answered(address, it) } }
         override fun back() { backs++ }
-        override fun end() { if (!ended) { ended = true; told.closed() } }
+        override fun end() { if (!ended) { ended = true; told.closed(null) } }
     }
 
     /** What the page gives of itself, as the engine hands a script's answer on; null: it does not answer. */
@@ -224,10 +224,20 @@ class PcLyricsWebTest {
         assertEquals(1, later.size)
         assertTrue(w.bar.getBoolean("busy"))
         assertEquals("<${R.string.lyrics_hook_loading}>", w.bar.getString("said"))
-        w.told.closed(); settle()
+        w.told.closed(null); settle()
         later.single().run(); settle()
         assertEquals(1, linked.size)
         assertEquals(0, done)
+    }
+
+    @Test fun `the report says that a window was shut, and why when it was the page's`() {
+        val web = browser()
+        web.show().told.closed(null); settle()
+        assertTrue(web.line(), web.line().endsWith("browser opened 1 times, the last: open, shut"))
+        web.show().told.closed("its process ended (1)"); settle()
+        assertTrue(web.line(), web.line().endsWith("browser opened 2 times, the last: open, shut (its process ended (1))"))
+        web.show().press()
+        assertTrue(web.line(), web.line().endsWith("browser opened 3 times, the last: asked to link: ok"))
     }
 
     @Test fun `the bar's words are for this window alone, and what a name holds is no HTML`() {

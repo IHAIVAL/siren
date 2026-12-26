@@ -235,7 +235,13 @@ class PcLyricsWeb(private val host: Host, private val engine: () -> WebPlayerInt
             if (scheme == "http") main.post { if (!busy) { said = host.text(R.string.pc_lyrics_web_http); draw() } }
         }
 
-        override fun closed() { main.post { over = true; if (window === this) window = null } }
+        override fun closed(why: String?) {
+            main.post {
+                if (!over) lastWindow += ", shut" + why?.let { " ($it)" }.orEmpty()
+                over = true
+                if (window === this) window = null
+            }
+        }
         override fun failed(reason: String) { main.post { if (!over) instead(reason) } }
     }
 

@@ -22,8 +22,8 @@ impl BrowserListener for Told {
     fn refused(&self, s: String) {
         self.say(format!("refused {s}"));
     }
-    fn closed(&self) {
-        self.say("closed".to_owned());
+    fn closed(&self, why: Option<String>) {
+        self.say(format!("closed {why:?}"));
     }
     fn failed(&self, r: String) {
         self.say(format!("failed {r}"));

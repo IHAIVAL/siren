@@ -20,8 +20,8 @@ pub trait BrowserListener: Send + Sync {
     fn answered(&self, address: String, value: String);
     /// The page wanted to go to what does not open here; only its scheme ("http", "intent").
     fn refused(&self, scheme: String);
-    /// The window is shut: by the user, by [`WebBrowser::end`], or because the page's process ended.
-    fn closed(&self);
+    /// The window is shut: by the user or by [`WebBrowser::end`] (None), or because the page's process ended (`why`).
+    fn closed(&self, why: Option<String>);
     /// It could not be opened, and there is no window.
     fn failed(&self, reason: String);
 }
@@ -228,6 +228,8 @@ mod os {
         Load(String),
         Back,
         End,
+        /// The page's process ended.
+        Died(String),
     }
 
     /// The bar's height, as `lyrics_bar.html` has it.
@@ -321,6 +323,7 @@ mod os {
             Ok(v) => v,
             Err(e) => return listener.failed(e),
         };
+        let mut why = None;
         windows.run_return(|event, _, flow| {
             *flow = ControlFlow::Wait;
             match event {
@@ -339,6 +342,10 @@ mod os {
                 Event::UserEvent(Ask::Back) => {
                     let _ = views.page.go_back();
                     let _ = views.page.focus();
+                }
+                Event::UserEvent(Ask::Died(reason)) => {
+                    why = Some(reason);
+                    *flow = ControlFlow::Exit;
                 }
                 Event::UserEvent(Ask::End)
                 | Event::WindowEvent {
@@ -363,7 +370,7 @@ mod os {
             }
         });
         drop(views);
-        listener.closed();
+        listener.closed(why);
     }
 
     fn views(
@@ -540,8 +547,8 @@ mod os {
             page.add_NewWindowRequested(&window, &mut token)?;
         }
         let ask = ask.clone();
-        ends(view, false, move |_| {
-            let _ = ask.send_event(Ask::End);
+        ends(view, false, move |why| {
+            let _ = ask.send_event(Ask::Died(why));
         })
     }
 
