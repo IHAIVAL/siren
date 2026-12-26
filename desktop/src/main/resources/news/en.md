@@ -1,3 +1,10 @@
+## 0.13.0
+
+- **Exclusive output**: this PC's music, music servers and YouTube Music songs go out in their own quality, without Windows mixing or changing them. Other programs are silent while a song plays. Turn Siren's volume down before you switch it on. It is in Settings > Sound, off at first.
+- **Signal path**: the steps a song goes through on its way out, and what changes it. In Settings > Sound.
+- **Opening music files**: right-click a music file in File Explorer, choose "Open with" and Siren, and it plays. Several songs work too. Only with Siren installed on this PC.
+- **App tour**: shows what Siren can do, step by step. See it any time in Settings > About.
+
 ## 0.12.0
 
 - **Canvas and moving covers** no longer stop at their first picture.

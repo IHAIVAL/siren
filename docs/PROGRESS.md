@@ -2,6 +2,13 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC 0.13.0: 독점 출력, 음악 파일 열기, 앱 둘러보기 (2026-12-26, 브랜치 `claude/project-thread-h2ucww`)
+
+0.12.0(`2c3a0d32`, 12-26 18:05 KST에 사용자에게 전함) 다음 빌드. 아직 전하지 않음. 합친 것: `80l71f` `504207e0`(A1), `kjfmct` `230d597f`(O1), `p1hh39` `37e880a9`(T1), `4ap90z` `f6bfd6c1`(`Lives` 고침).
+
+- `Lives`의 멈춤은 PC에 없음: 0.12.0의 zip에서 컴파일된 코드를 확인함. `Lives`를 만드는 곳은 폰의 `PlayerScreen`뿐이고 PC는 그것을 부르지 않음. 두 줄이 같은 파일을 갖도록 고친 것을 가져옴.
+- 실기기 확인은 아래 세 절에 있음. 새 라이브러리 없음.
+
 ## PC A1: 독점 출력(비트 그대로)과 신호 경로 카드 (2026-12-26, 브랜치 `claude/project-thread-80l71f`, `h2ucww` `4fffb5f63` 위)
 
 지시서: `docs/PC_FEATURES_PLAN.md` 10.7의 A1(`claude/project-thread-jn2rzn` `3261a68a`). 새 라이브러리 없음(승인된 `windows` 크레이트). **실제 사운드카드에서 열어 본 적이 없음**: 개발 컨테이너는 Linux이고 GitHub의 Windows에는 사운드카드가 없음. PC 빌드는 "Try the first PC test app"이 만듦.
@@ -139,6 +146,7 @@
 [실기기]
 - [ ] 설치한 Siren을 끈 채, 탐색기에서 음악 파일 오른쪽 단추 > 연결 프로그램 > Siren: Siren이 켜지며 그 곡이 나옴
 - [ ] Siren이 떠 있을 때 여러 곡을 골라 같은 방법으로: 창이 하나로 남고 고른 차례로 나옴
+
 ## PC: 앱 둘러보기 T1 (2026-12-26, 브랜치 `claude/project-thread-p1hh39`, `h2ucww` `4fffb5f6` 위)
 
 사용자 12-26 12:36 KST "PC는 계속 모든 기능을 집어넣는 작업 시작". 지시서 `docs/PC_FEATURES_PLAN.md` 10.7 T1(`jn2rzn` `3261a68a`). 새 라이브러리 없음, `ui/`와 폰 파일은 건드리지 않음. PC 빌드에는 아직 없음.
