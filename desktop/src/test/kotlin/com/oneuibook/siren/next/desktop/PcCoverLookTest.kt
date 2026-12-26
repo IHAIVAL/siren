@@ -122,7 +122,9 @@ class PcCoverLookTest : PcWindowRig() {
         shot("look_set", 0.8f)
         fun reach(there: () -> Rect?): Rect {
             repeat(60) {
-                there()?.takeIf { it.top > 90f && it.bottom < 600f }?.let { return it }
+                // (and at rest there: the page still goes on for a moment after the wheel, away from under the press)
+                val at = there()?.takeIf { it.top > 90f && it.bottom < 600f }
+                if (at != null) { shot("look_wait", 0.1f); if (there() == at) return at else return@repeat }
                 mouse(PointerEventType.Move, 800f, 400f); mouse(PointerEventType.Scroll, 800f, 400f, wheel = 1f)
                 shot("look_wait", 0.1f)
             }
