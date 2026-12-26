@@ -66,6 +66,8 @@ class Fixtures(name: String = "browse_test", likedIo: java.util.concurrent.Execu
             return ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         }
 
+        /** The artists of a song or an album made by several. */
+        fun by(vararg names: String) = JSONArray(names.map { JSONObject().put("name", it).put("id", "ar_$it").put("uri", "spotify:artist:ar_$it") })
         fun img(id: String) = JSONArray().put(JSONObject().put("url", "https://i.scdn.co/image/$id").put("width", 300).put("height", 300))
         fun track(id: String, name: String, artist: String, album: String = "al_$id") = JSONObject().put("type", "track").put("id", id)
             .put("uri", "spotify:track:$id").put("name", name).put("duration_ms", 201_000)
