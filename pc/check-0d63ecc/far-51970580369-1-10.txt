@@ -1,0 +1,3 @@
+16:51:53Z away next
+memory free 12400 MB, to promise 16730 MB, disk free 24355 MB, 152 programs
+MsMpEng 390, javaw 253, pwsh 182, explorer 170, StartMenuExperienceHost 130
