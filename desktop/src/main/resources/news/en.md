@@ -5,6 +5,7 @@
 - **Keyboard shortcuts**: L opens lyrics, Q the queue, and M mutes. Shift+← → moves five seconds, and Ctrl+J goes to the song that's playing. They are all in Settings > Window and mouse > Keyboard shortcuts.
 - **More with the mouse**: turn the wheel over the play bar to change the volume, and middle-click a song to add it to the queue. Point at the time bar to see the time there.
 - **Size of everything**: make everything in the window 80–150% with Ctrl and + or −, or Ctrl and the mouse wheel.
+- **Albums by several artists**: the album page names all of them. Click the names to choose whose page to open.
 - **Device menu**: another PC with Siren open is a single row, also while it plays lossless. Both devices need the new version.
 - **Remote during lossless**: while the PC plays lossless, play, previous, next and a tap on a lyric line on your phone or tablet go straight to the PC over Siren link. Both devices need the new version.
 
