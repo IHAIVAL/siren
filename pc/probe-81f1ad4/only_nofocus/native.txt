@@ -1,0 +1,1089 @@
+
+************* Preparing the environment for Debugger Extensions Gallery repositories **************
+   ExtensionRepository : Implicit
+   UseExperimentalFeatureForNugetShare : true
+   AllowNugetExeUpdate : true
+   NonInteractiveNuget : true
+   AllowNugetMSCredentialProviderInstall : true
+   AllowParallelInitializationOfLocalRepositories : true
+
+   EnableRedirectToV8JsProvider : false
+
+   -- Configuring repositories
+      ----> Repository : LocalInstalled, Enabled: true
+      ----> Repository : UserExtensions, Enabled: true
+
+>>>>>>>>>>>>> Preparing the environment for Debugger Extensions Gallery repositories completed, duration 0.000 seconds
+
+************* Waiting for Debugger Extensions Gallery to Initialize **************
+
+>>>>>>>>>>>>> Waiting for Debugger Extensions Gallery to Initialize completed, duration 0.016 seconds
+   ----> Repository : UserExtensions, Enabled: true, Packages count: 0
+   ----> Repository : LocalInstalled, Enabled: true, Packages count: 30
+
+Microsoft (R) Windows Debugger Version 10.0.26100.9457 AMD64
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+*** wait with pending attach
+
+************* Path validation summary **************
+Response                         Time (ms)     Location
+Deferred                                       srv*
+Symbol search path is: srv*
+Executable search path is: 
+WARNING: Process 4932 is not attached as a debuggee
+         The process can be examined but debug events will not be received
+................................................................
+......................................
+Loading unloaded module list
+....
+(1344.22b8): Wake debugger - code 80000007 (first chance)
+
++------------------------------------------------------------------------+
+| This target supports Hardware-enforced Stack Protection. A HW based    |
+| "Shadow Stack" may be available to assist in debugging and analysis.   |
+| See aka.ms/userhsp for more info.                                      |
+|                                                                        |
+| dps @ssp                                                               |
+|                                                                        |
++------------------------------------------------------------------------+
+
+ntdll!NtWaitForSingleObject+0x14:
+00007ffb`258c2304 c3              ret
+0:000> cdb: Reading initial command '~*k 40; qd'
+
+.  0  Id: 1344.22b8 Suspend: 1 Teb: 000000b9`cf3e5000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`cf4ff5e8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`cf4ff5f0 00007ffb`09797d74     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`cf4ff690 00007ffb`09794894     jli!JLI_ReportMessage+0x2c98
+000000b9`cf4ff6d0 00007ffb`097950b8     jli!JLI_GetStdArgs+0x2c28
+000000b9`cf4ff760 00007ff7`bf1211db     jli!JLI_Launch+0x4b4
+000000b9`cf4ffb80 00007ff7`bf12146a     javaw+0x11db
+000000b9`cf4ffc00 00007ffb`2470dd37     javaw+0x146a
+000000b9`cf4ffc40 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`cf4ffc70 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+   1  Id: 1344.19b4 Suspend: 1 Teb: 000000b9`cf3e7000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`cf5ff4f8 00007ffb`257e4965     ntdll!NtWaitForWorkViaWorkerFactory+0x14
+000000b9`cf5ff500 00007ffb`2470dd37     ntdll!TppWorkerThread+0x375
+000000b9`cf5ff800 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`cf5ff830 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+   2  Id: 1344.364 Suspend: 1 Teb: 000000b9`cf3e9000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`cf6ffb38 00007ffb`257e4965     ntdll!NtWaitForWorkViaWorkerFactory+0x14
+000000b9`cf6ffb40 00007ffb`2470dd37     ntdll!TppWorkerThread+0x375
+000000b9`cf6ffe40 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`cf6ffe70 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+   3  Id: 1344.2f4 Suspend: 1 Teb: 000000b9`cf3eb000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`cf7ffb08 00007ffb`257e4965     ntdll!NtWaitForWorkViaWorkerFactory+0x14
+000000b9`cf7ffb10 00007ffb`2470dd37     ntdll!TppWorkerThread+0x375
+000000b9`cf7ffe10 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`cf7ffe40 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+   4  Id: 1344.ff4 Suspend: 1 Teb: 000000b9`cf3ed000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`cf8feef8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`cf8fef00 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`cf8fefa0 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`cf8fefe0 0000027a`6174cd6b     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`cf8ff080 00000000`00000000     0x0000027a`6174cd6b
+
+   5  Id: 1344.4a0 Suspend: 1 Teb: 000000b9`cf3ef000 Unfrozen "GC Thread#0"
+Child-SP          RetAddr               Call Site
+000000b9`cf9ffd18 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`cf9ffd20 00007ffa`e4255590     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`cf9ffdc0 00007ffa`e41d1bcd     jvm!topLevelExceptionFilter+0x21a2b0
+000000b9`cf9ffe00 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`cf9ffe80 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`cf9ffeb0 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`cf9ffee0 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`cf9fff10 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+   6  Id: 1344.e0c Suspend: 1 Teb: 000000b9`cf3f1000 Unfrozen "G1 Main Marker"
+Child-SP          RetAddr               Call Site
+000000b9`cfaff928 00007ffb`2576ca1b     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`cfaff930 00007ffb`22e94c48     ntdll!RtlSleepConditionVariableCS+0x14b
+000000b9`cfaff9a0 00007ffa`e403bb4a     KERNELBASE!SleepConditionVariableCS+0x38
+000000b9`cfaff9d0 00007ffa`e4009eb5     jvm!topLevelExceptionFilter+0x86a
+000000b9`cfaffa00 00007ffa`e3ca2d86     jvm!c2v_getThreadLocalLong+0x1edf45
+000000b9`cfaffa30 00007ffa`e3bceb4e     jvm!AsyncGetCallTrace+0x26406
+000000b9`cfaffb70 00007ffa`e41d1bcd     jvm!JVM_EnqueueOperation+0x139b3e
+000000b9`cfaffba0 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`cfaffc20 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`cfaffc50 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`cfaffc80 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`cfaffcb0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+   7  Id: 1344.22d4 Suspend: 1 Teb: 000000b9`cf3f3000 Unfrozen "G1 Conc#0"
+Child-SP          RetAddr               Call Site
+000000b9`cfbffd78 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`cfbffd80 00007ffa`e4255590     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`cfbffe20 00007ffa`e41d1bcd     jvm!topLevelExceptionFilter+0x21a2b0
+000000b9`cfbffe60 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`cfbffee0 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`cfbfff10 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`cfbfff40 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`cfbfff70 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+   8  Id: 1344.1998 Suspend: 1 Teb: 000000b9`cf3f5000 Unfrozen "G1 Refine#0"
+Child-SP          RetAddr               Call Site
+000000b9`cfcff918 00007ffb`2576ca1b     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`cfcff920 00007ffb`22e94c48     ntdll!RtlSleepConditionVariableCS+0x14b
+000000b9`cfcff990 00007ffa`e403bb4a     KERNELBASE!SleepConditionVariableCS+0x38
+000000b9`cfcff9c0 00007ffa`e4009eb5     jvm!topLevelExceptionFilter+0x86a
+000000b9`cfcff9f0 00007ffa`e3ca70fd     jvm!c2v_getThreadLocalLong+0x1edf45
+000000b9`cfcffa20 00007ffa`e3ca7054     jvm!AsyncGetCallTrace+0x2a77d
+000000b9`cfcffa50 00007ffa`e3bceb4e     jvm!AsyncGetCallTrace+0x2a6d4
+000000b9`cfcffb30 00007ffa`e41d1bcd     jvm!JVM_EnqueueOperation+0x139b3e
+000000b9`cfcffb60 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`cfcffbe0 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`cfcffc10 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`cfcffc40 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`cfcffc70 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+   9  Id: 1344.2724 Suspend: 1 Teb: 000000b9`cf3f7000 Unfrozen "G1 Service"
+Child-SP          RetAddr               Call Site
+000000b9`cfdff5d8 00007ffb`2576ca1b     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`cfdff5e0 00007ffb`22e94c48     ntdll!RtlSleepConditionVariableCS+0x14b
+000000b9`cfdff650 00007ffa`e403bb4a     KERNELBASE!SleepConditionVariableCS+0x38
+000000b9`cfdff680 00007ffa`e4009eb5     jvm!topLevelExceptionFilter+0x86a
+000000b9`cfdff6b0 00007ffa`e3cd1437     jvm!c2v_getThreadLocalLong+0x1edf45
+000000b9`cfdff6e0 00007ffa`e3bceb4e     jvm!AsyncGetCallTrace+0x54ab7
+000000b9`cfdff750 00007ffa`e41d1bcd     jvm!JVM_EnqueueOperation+0x139b3e
+000000b9`cfdff780 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`cfdff800 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`cfdff830 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`cfdff860 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`cfdff890 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  10  Id: 1344.27b8 Suspend: 1 Teb: 000000b9`cf3f9000 Unfrozen "VM Periodic Task Thread"
+Child-SP          RetAddr               Call Site
+000000b9`cfeff9e8 00007ffb`2576ca1b     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`cfeff9f0 00007ffb`22e94c48     ntdll!RtlSleepConditionVariableCS+0x14b
+000000b9`cfeffa60 00007ffa`e403bb4a     KERNELBASE!SleepConditionVariableCS+0x38
+000000b9`cfeffa90 00007ffa`e4009eb5     jvm!topLevelExceptionFilter+0x86a
+000000b9`cfeffac0 00007ffa`e40195eb     jvm!c2v_getThreadLocalLong+0x1edf45
+000000b9`cfeffaf0 00007ffa`e41d1bcd     jvm!c2v_getThreadLocalLong+0x1fd67b
+000000b9`cfeffb80 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`cfeffc00 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`cfeffc30 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`cfeffc60 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`cfeffc90 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  11  Id: 1344.2510 Suspend: 1 Teb: 000000b9`cf3fb000 Unfrozen "VM Thread"
+Child-SP          RetAddr               Call Site
+000000b9`cffff688 00007ffb`2576ca1b     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`cffff690 00007ffb`22e94c48     ntdll!RtlSleepConditionVariableCS+0x14b
+000000b9`cffff700 00007ffa`e403bb4a     KERNELBASE!SleepConditionVariableCS+0x38
+000000b9`cffff730 00007ffa`e4009eb5     jvm!topLevelExceptionFilter+0x86a
+000000b9`cffff760 00007ffa`e4231765     jvm!c2v_getThreadLocalLong+0x1edf45
+000000b9`cffff790 00007ffa`e4231a53     jvm!topLevelExceptionFilter+0x1f6485
+000000b9`cffff810 00007ffa`e41d1bcd     jvm!topLevelExceptionFilter+0x1f6773
+000000b9`cffff880 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`cffff900 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`cffff930 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`cffff960 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`cffff990 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  12  Id: 1344.1fa0 Suspend: 1 Teb: 000000b9`cf3fd000 Unfrozen "Reference Handler"
+Child-SP          RetAddr               Call Site
+000000b9`d00fef28 00007ffb`2576ca1b     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d00fef30 00007ffb`22e94c48     ntdll!RtlSleepConditionVariableCS+0x14b
+000000b9`d00fefa0 00007ffa`e403bb4a     KERNELBASE!SleepConditionVariableCS+0x38
+000000b9`d00fefd0 00007ffa`e4009e17     jvm!topLevelExceptionFilter+0x86a
+000000b9`d00ff000 00007ffa`e3df1b8d     jvm!c2v_getThreadLocalLong+0x1edea7
+000000b9`d00ff060 0000027a`6174cd6b     jvm!JVM_WaitForReferencePendingList+0x9d
+000000b9`d00ff090 0000027a`0003e1b8     0x0000027a`6174cd6b
+000000b9`d00ff098 00000007`003d9420     0x0000027a`0003e1b8
+000000b9`d00ff0a0 00000000`00000009     0x00000007`003d9420
+000000b9`d00ff0a8 00000007`003d9420     0x9
+000000b9`d00ff0b0 000000b9`d00ff0b0     0x00000007`003d9420
+000000b9`d00ff0b8 00000000`00000000     0x000000b9`d00ff0b0
+
+  13  Id: 1344.500 Suspend: 1 Teb: 000000b9`cf200000 Unfrozen "Finalizer"
+Child-SP          RetAddr               Call Site
+000000b9`d01fee48 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d01fee50 00007ffa`e4039000     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d01feef0 00007ffa`e4021aa4     jvm!c2v_getThreadLocalLong+0x21d090
+000000b9`d01fef20 00007ffa`e419bf05     jvm!c2v_getThreadLocalLong+0x205b34
+000000b9`d01ff040 00007ffa`e3dee833     jvm!topLevelExceptionFilter+0x160c25
+000000b9`d01ff080 0000027a`6174cd6b     jvm!JVM_MonitorWait+0x1d3
+000000b9`d01ff0d0 000000b9`d01ff858     0x0000027a`6174cd6b
+000000b9`d01ff0d8 0000027a`01ca73c0     0x000000b9`d01ff858
+000000b9`d01ff0e0 000000b9`d01ff150     0x0000027a`01ca73c0
+000000b9`d01ff0e8 000000b9`d01ff850     0x000000b9`d01ff150
+000000b9`d01ff0f0 00000000`00000000     0x000000b9`d01ff850
+
+  14  Id: 1344.2658 Suspend: 1 Teb: 000000b9`cf202000 Unfrozen "Signal Dispatcher"
+Child-SP          RetAddr               Call Site
+000000b9`d02ff828 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d02ff830 00007ffa`e403ae9d     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d02ff8d0 00007ffa`e402fcd7     jvm!c2v_getThreadLocalLong+0x21ef2d
+000000b9`d02ff920 00007ffa`e3d595ee     jvm!c2v_getThreadLocalLong+0x213d67
+000000b9`d02ffb20 00007ffa`e41d1bcd     jvm!AsyncGetCallTrace+0xdcc6e
+000000b9`d02ffbb0 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`d02ffc30 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`d02ffc60 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`d02ffc90 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d02ffcc0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  15  Id: 1344.1874 Suspend: 1 Teb: 000000b9`cf204000 Unfrozen "Attach Listener"
+Child-SP          RetAddr               Call Site
+000000b9`d03ff778 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d03ff780 00007ffa`e3a94910     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d03ff820 00007ffa`e3a9420a     jvm+0x134910
+000000b9`d03ff850 00007ffa`e3d595ee     jvm+0x13420a
+000000b9`d03ff910 00007ffa`e41d1bcd     jvm!AsyncGetCallTrace+0xdcc6e
+000000b9`d03ff9a0 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`d03ffa20 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`d03ffa50 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`d03ffa80 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d03ffab0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  16  Id: 1344.2260 Suspend: 1 Teb: 000000b9`cf206000 Unfrozen "Service Thread"
+Child-SP          RetAddr               Call Site
+000000b9`d04ff738 00007ffb`2576ca1b     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d04ff740 00007ffb`22e94c48     ntdll!RtlSleepConditionVariableCS+0x14b
+000000b9`d04ff7b0 00007ffa`e403bb4a     KERNELBASE!SleepConditionVariableCS+0x38
+000000b9`d04ff7e0 00007ffa`e4009eb5     jvm!topLevelExceptionFilter+0x86a
+000000b9`d04ff810 00007ffa`e40a17fc     jvm!c2v_getThreadLocalLong+0x1edf45
+000000b9`d04ff840 00007ffa`e3d595ee     jvm!topLevelExceptionFilter+0x6651c
+000000b9`d04ff900 00007ffa`e41d1bcd     jvm!AsyncGetCallTrace+0xdcc6e
+000000b9`d04ff990 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`d04ffa10 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`d04ffa40 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`d04ffa70 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d04ffaa0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  17  Id: 1344.1418 Suspend: 1 Teb: 000000b9`cf208000 Unfrozen "Monitor Deflation Thread"
+Child-SP          RetAddr               Call Site
+000000b9`d05ffc78 00007ffb`2576ca1b     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d05ffc80 00007ffb`22e94c48     ntdll!RtlSleepConditionVariableCS+0x14b
+000000b9`d05ffcf0 00007ffa`e403bb4a     KERNELBASE!SleepConditionVariableCS+0x38
+000000b9`d05ffd20 00007ffa`e4009eb5     jvm!topLevelExceptionFilter+0x86a
+000000b9`d05ffd50 00007ffa`e40012ef     jvm!c2v_getThreadLocalLong+0x1edf45
+000000b9`d05ffd80 00007ffa`e3d595ee     jvm!c2v_getThreadLocalLong+0x1e537f
+000000b9`d05ffdb0 00007ffa`e41d1bcd     jvm!AsyncGetCallTrace+0xdcc6e
+000000b9`d05ffe40 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`d05ffec0 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`d05ffef0 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`d05fff20 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d05fff50 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  18  Id: 1344.10d8 Suspend: 1 Teb: 000000b9`cf20a000 Unfrozen "C2 CompilerThread0"
+Child-SP          RetAddr               Call Site
+000000b9`d06ff3f8 00007ffb`2576ca1b     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d06ff400 00007ffb`22e94c48     ntdll!RtlSleepConditionVariableCS+0x14b
+000000b9`d06ff470 00007ffa`e403bb4a     KERNELBASE!SleepConditionVariableCS+0x38
+000000b9`d06ff4a0 00007ffa`e4009e17     jvm!topLevelExceptionFilter+0x86a
+000000b9`d06ff4d0 00007ffa`e3bbaf8b     jvm!c2v_getThreadLocalLong+0x1edea7
+000000b9`d06ff530 00007ffa`e3bbaa88     jvm!JVM_EnqueueOperation+0x125f7b
+000000b9`d06ff5c0 00007ffa`e3d595ee     jvm!JVM_EnqueueOperation+0x125a78
+000000b9`d06ff730 00007ffa`e41d1bcd     jvm!AsyncGetCallTrace+0xdcc6e
+000000b9`d06ff7c0 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`d06ff840 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`d06ff870 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`d06ff8a0 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d06ff8d0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  19  Id: 1344.ec0 Suspend: 1 Teb: 000000b9`cf20c000 Unfrozen "C1 CompilerThread0"
+Child-SP          RetAddr               Call Site
+000000b9`d07ff568 00007ffb`2576ca1b     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d07ff570 00007ffb`22e94c48     ntdll!RtlSleepConditionVariableCS+0x14b
+000000b9`d07ff5e0 00007ffa`e403bb4a     KERNELBASE!SleepConditionVariableCS+0x38
+000000b9`d07ff610 00007ffa`e4009e17     jvm!topLevelExceptionFilter+0x86a
+000000b9`d07ff640 00007ffa`e3bbaf8b     jvm!c2v_getThreadLocalLong+0x1edea7
+000000b9`d07ff6a0 00007ffa`e3bbaa88     jvm!JVM_EnqueueOperation+0x125f7b
+000000b9`d07ff730 00007ffa`e3d595ee     jvm!JVM_EnqueueOperation+0x125a78
+000000b9`d07ff8a0 00007ffa`e41d1bcd     jvm!AsyncGetCallTrace+0xdcc6e
+000000b9`d07ff930 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`d07ff9b0 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`d07ff9e0 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`d07ffa10 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d07ffa40 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  20  Id: 1344.16e4 Suspend: 1 Teb: 000000b9`cf20e000 Unfrozen "Notification Thread"
+Child-SP          RetAddr               Call Site
+000000b9`d08ff928 00007ffb`2576ca1b     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d08ff930 00007ffb`22e94c48     ntdll!RtlSleepConditionVariableCS+0x14b
+000000b9`d08ff9a0 00007ffa`e403bb4a     KERNELBASE!SleepConditionVariableCS+0x38
+000000b9`d08ff9d0 00007ffa`e4009eb5     jvm!topLevelExceptionFilter+0x86a
+000000b9`d08ffa00 00007ffa`e4019abc     jvm!c2v_getThreadLocalLong+0x1edf45
+000000b9`d08ffa30 00007ffa`e3d595ee     jvm!c2v_getThreadLocalLong+0x1fdb4c
+000000b9`d08ffa70 00007ffa`e41d1bcd     jvm!AsyncGetCallTrace+0xdcc6e
+000000b9`d08ffb00 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`d08ffb80 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`d08ffbb0 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`d08ffbe0 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d08ffc10 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  21  Id: 1344.a54 Suspend: 1 Teb: 000000b9`cf210000 Unfrozen "Common-Cleaner"
+Child-SP          RetAddr               Call Site
+000000b9`d09fec48 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d09fec50 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d09fecf0 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d09fed30 0000027a`61e59e0e     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d09fedd0 00000007`003caf38     0x0000027a`61e59e0e
+000000b9`d09fedd8 00000000`000003cc     0x00000007`003caf38
+000000b9`d09fede0 00000000`00000005     0x3cc
+000000b9`d09fede8 00000007`003caec0     0x5
+000000b9`d09fedf0 00000007`003d8268     0x00000007`003caec0
+000000b9`d09fedf8 000000b9`d09fedf8     0x00000007`003d8268
+000000b9`d09fee00 0000027a`02e4f0c0     0x000000b9`d09fedf8
+000000b9`d09fee08 00000000`00000003     0x0000027a`02e4f0c0
+000000b9`d09fee10 0000027a`001ed500     0x3
+000000b9`d09fee18 00000000`00000000     0x0000027a`001ed500
+
+  22  Id: 1344.1a2c Suspend: 1 Teb: 000000b9`cf214000 Unfrozen "Java2D Disposer"
+Child-SP          RetAddr               Call Site
+000000b9`d0bfea58 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d0bfea60 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d0bfeb00 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d0bfeb40 0000027a`61e59e0e     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d0bfebe0 000000b9`d0bfec58     0x0000027a`61e59e0e
+000000b9`d0bfebe8 00000000`000003ca     0x000000b9`d0bfec58
+000000b9`d0bfebf0 000000b9`00000005     0x3ca
+000000b9`d0bfebf8 00000000`00000000     0x000000b9`00000005
+
+  23  Id: 1344.700 Suspend: 1 Teb: 000000b9`cf216000 Unfrozen "AWT-Shutdown"
+Child-SP          RetAddr               Call Site
+000000b9`d0cfed78 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d0cfed80 00007ffa`e4039000     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d0cfee20 00007ffa`e4021aa4     jvm!c2v_getThreadLocalLong+0x21d090
+000000b9`d0cfee50 00007ffa`e419bf05     jvm!c2v_getThreadLocalLong+0x205b34
+000000b9`d0cfef70 00007ffa`e3dee833     jvm!topLevelExceptionFilter+0x160c25
+000000b9`d0cfefb0 0000027a`6174cd6b     jvm!JVM_MonitorWait+0x1d3
+000000b9`d0cff000 0000027a`70af12a8     0x0000027a`6174cd6b
+000000b9`d0cff008 0000027a`01ca73c0     0x0000027a`70af12a8
+000000b9`d0cff010 000000b9`d0cff088     0x0000027a`01ca73c0
+000000b9`d0cff018 0000027a`7103dc20     0x000000b9`d0cff088
+000000b9`d0cff020 000000b9`d0cff250     0x0000027a`7103dc20
+000000b9`d0cff028 0000027a`70afaa80     0x000000b9`d0cff250
+000000b9`d0cff030 0000027a`70afaa80     0x0000027a`70afaa80
+000000b9`d0cff038 000000b9`d0cff118     0x0000027a`70afaa80
+000000b9`d0cff040 000000b9`d0cff040     0x000000b9`d0cff118
+000000b9`d0cff048 00000000`00000000     0x000000b9`d0cff040
+
+  24  Id: 1344.2398 Suspend: 1 Teb: 000000b9`cf218000 Unfrozen "AWT-Windows"
+Child-SP          RetAddr               Call Site
+000000b9`d0dff488 00007ffb`00976401     win32u!NtUserWaitMessage+0x14
+000000b9`d0dff490 00007ffb`00975f82     awt!Java_sun_awt_windows_WToolkit_getNumberOfButtonsImpl+0x10c1
+000000b9`d0dff4c0 00007ffb`009780e2     awt!Java_sun_awt_windows_WToolkit_getNumberOfButtonsImpl+0xc42
+000000b9`d0dff520 0000027a`6174cd6b     awt!Java_sun_awt_windows_WToolkit_eventLoop+0x32
+000000b9`d0dff550 0000027a`0078fd80     0x0000027a`6174cd6b
+000000b9`d0dff558 00000000`00000cc0     0x0000027a`0078fd80
+000000b9`d0dff560 0000027a`71047dd0     0xcc0
+000000b9`d0dff568 0000027a`708a8740     0x0000027a`71047dd0
+000000b9`d0dff570 000000b9`d0dff648     0x0000027a`708a8740
+000000b9`d0dff578 0000027a`6174c9ff     0x000000b9`d0dff648
+000000b9`d0dff580 000000b9`d0dff580     0x0000027a`6174c9ff
+000000b9`d0dff588 0000027a`035bc768     0x000000b9`d0dff580
+000000b9`d0dff590 00000000`00000004     0x0000027a`035bc768
+000000b9`d0dff598 0000027a`0078c000     0x4
+000000b9`d0dff5a0 00000000`00000000     0x0000027a`0078c000
+
+  25  Id: 1344.1a1c Suspend: 1 Teb: 000000b9`cf21a000 Unfrozen "Reference Cleaner"
+Child-SP          RetAddr               Call Site
+000000b9`d0eff078 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d0eff080 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d0eff120 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d0eff160 0000027a`61e59e0e     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d0eff200 00000007`003d1f10     0x0000027a`61e59e0e
+000000b9`d0eff208 00000000`000003d0     0x00000007`003d1f10
+000000b9`d0eff210 00000000`00000005     0x3d0
+000000b9`d0eff218 00000007`003d1e98     0x5
+000000b9`d0eff220 00000007`003d8268     0x00000007`003d1e98
+000000b9`d0eff228 000000b9`d0eff228     0x00000007`003d8268
+000000b9`d0eff230 0000027a`02e4f0c0     0x000000b9`d0eff228
+000000b9`d0eff238 00000000`00000003     0x0000027a`02e4f0c0
+000000b9`d0eff240 0000027a`001ed500     0x3
+000000b9`d0eff248 00000000`00000000     0x0000027a`001ed500
+
+  26  Id: 1344.2458 Suspend: 1 Teb: 000000b9`cf21c000 Unfrozen "DefaultDispatcher-worker-1"
+Child-SP          RetAddr               Call Site
+000000b9`d0fff0f8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d0fff100 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d0fff1a0 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d0fff1e0 0000027a`61e59e0e     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d0fff280 000000b9`d0fff480     0x0000027a`61e59e0e
+000000b9`d0fff288 0000027a`71aafa78     0x000000b9`d0fff480
+000000b9`d0fff290 0000027a`00000005     0x0000027a`71aafa78
+000000b9`d0fff298 0000027a`5a9163a4     0x0000027a`00000005
+000000b9`d0fff2a0 00000007`003d8268     0x0000027a`5a9163a4
+000000b9`d0fff2a8 00000000`00000000     0x00000007`003d8268
+
+  27  Id: 1344.524 Suspend: 1 Teb: 000000b9`cf21e000 Unfrozen "DefaultDispatcher-worker-2"
+Child-SP          RetAddr               Call Site
+000000b9`d10ff0c8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d10ff0d0 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d10ff170 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d10ff1b0 0000027a`61e59e0e     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d10ff250 000000b9`d10ff450     0x0000027a`61e59e0e
+000000b9`d10ff258 0000027a`71aafa78     0x000000b9`d10ff450
+000000b9`d10ff260 0000027a`00000005     0x0000027a`71aafa78
+000000b9`d10ff268 0000027a`5a9163a4     0x0000027a`00000005
+000000b9`d10ff270 00000007`003d8268     0x0000027a`5a9163a4
+000000b9`d10ff278 00000000`00000000     0x00000007`003d8268
+
+  28  Id: 1344.6b4 Suspend: 1 Teb: 000000b9`cf220000 Unfrozen "DefaultDispatcher-worker-3"
+Child-SP          RetAddr               Call Site
+000000b9`d11ff328 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d11ff330 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d11ff3d0 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d11ff410 0000027a`61e59e0e     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d11ff4b0 000000b9`d11ff6b0     0x0000027a`61e59e0e
+000000b9`d11ff4b8 0000027a`71aafa78     0x000000b9`d11ff6b0
+000000b9`d11ff4c0 0000027a`00000005     0x0000027a`71aafa78
+000000b9`d11ff4c8 0000027a`5a9163a4     0x0000027a`00000005
+000000b9`d11ff4d0 00000007`003d8268     0x0000027a`5a9163a4
+000000b9`d11ff4d8 0000027a`6174893e     0x00000007`003d8268
+000000b9`d11ff4e0 0000027a`6174893e     0x0000027a`6174893e
+000000b9`d11ff4e8 00000400`00000000     0x0000027a`6174893e
+000000b9`d11ff4f0 00000007`0056b7e8     0x00000400`00000000
+000000b9`d11ff4f8 00000007`0057d530     0x00000007`0056b7e8
+000000b9`d11ff500 00000000`00000038     0x00000007`0057d530
+000000b9`d11ff508 00000000`00000003     0x38
+000000b9`d11ff510 000000b9`d11ff6b0     0x3
+000000b9`d11ff518 0000027a`5a99555c     0x000000b9`d11ff6b0
+000000b9`d11ff520 00000007`003cb3f0     0x0000027a`5a99555c
+000000b9`d11ff528 0000027a`5a8edf9b     0x00000007`003cb3f0
+000000b9`d11ff530 00000007`0057d580     0x0000027a`5a8edf9b
+000000b9`d11ff538 00000007`0057d530     0x00000007`0057d580
+000000b9`d11ff540 00000007`003cb3f0     0x00000007`0057d530
+000000b9`d11ff548 00000003`00000003     0x00000007`003cb3f0
+000000b9`d11ff550 00000007`0057d530     0x00000003`00000003
+000000b9`d11ff558 7fffffff`ffffffff     0x00000007`0057d530
+000000b9`d11ff560 00000003`00000002     0x7fffffff`ffffffff
+000000b9`d11ff568 00000007`003cb3f0     0x00000003`00000002
+000000b9`d11ff570 00000007`0056b588     0x00000007`003cb3f0
+000000b9`d11ff578 00000007`0056b618     0x00000007`0056b588
+000000b9`d11ff580 00000007`003cb3f0     0x00000007`0056b618
+000000b9`d11ff588 00000007`003cb3f0     0x00000007`003cb3f0
+000000b9`d11ff590 00000000`00000000     0x00000007`003cb3f0
+
+  29  Id: 1344.1b38 Suspend: 1 Teb: 000000b9`cf222000 Unfrozen "kotlinx.coroutines.DefaultExecutor"
+Child-SP          RetAddr               Call Site
+000000b9`d12fecd8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d12fece0 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d12fed80 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d12fedc0 0000027a`61e59e0e     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d12fee60 0000027a`5a94bb20     0x0000027a`61e59e0e
+000000b9`d12fee68 0000027a`71a2dd40     0x0000027a`5a94bb20
+000000b9`d12fee70 000000b9`00000005     0x0000027a`71a2dd40
+000000b9`d12fee78 0000027a`5a915f8c     0x000000b9`00000005
+000000b9`d12fee80 00000007`003d8268     0x0000027a`5a915f8c
+000000b9`d12fee88 00000007`0f6844e8     0x00000007`003d8268
+000000b9`d12fee90 00000007`003d2278     0x00000007`0f6844e8
+000000b9`d12fee98 0000019b`2cfbce44     0x00000007`003d2278
+000000b9`d12feea0 0000027a`001ed9c8     0x0000019b`2cfbce44
+000000b9`d12feea8 0000027a`71a2dd40     0x0000027a`001ed9c8
+000000b9`d12feeb0 000000b9`d12fefa0     0x0000027a`71a2dd40
+000000b9`d12feeb8 0000027a`5a936b64     0x000000b9`d12fefa0
+000000b9`d12feec0 000000b9`d12fefa0     0x0000027a`5a936b64
+000000b9`d12feec8 0000027a`5a94bdb4     0x000000b9`d12fefa0
+000000b9`d12feed0 ffffffff`ffffffff     0x0000027a`5a94bdb4
+000000b9`d12feed8 0000027a`001ed9c8     0xffffffff`ffffffff
+000000b9`d12feee0 0000027a`008da0f0     0x0000027a`001ed9c8
+000000b9`d12feee8 0000027a`01c62920     0x0000027a`008da0f0
+000000b9`d12feef0 000000b9`d12fefa0     0x0000027a`01c62920
+000000b9`d12feef8 0000027a`5a71e600     0x000000b9`d12fefa0
+000000b9`d12fef00 ffffffff`ffffffff     0x0000027a`5a71e600
+000000b9`d12fef08 00000007`003d2200     0xffffffff`ffffffff
+000000b9`d12fef10 00000000`05f58e94     0x00000007`003d2200
+000000b9`d12fef18 0000027a`5a98ea7b     0x5f58e94
+000000b9`d12fef20 0000027a`710ca5c0     0x0000027a`5a98ea7b
+000000b9`d12fef28 0000027a`61753559     0x0000027a`710ca5c0
+000000b9`d12fef30 000000b9`d12fefa0     0x0000027a`61753559
+000000b9`d12fef38 0000027a`61748860     0x000000b9`d12fefa0
+000000b9`d12fef40 00000000`05f58e94     0x0000027a`61748860
+000000b9`d12fef48 00000000`00000000     0x5f58e94
+
+  30  Id: 1344.1a20 Suspend: 1 Teb: 000000b9`cf224000 Unfrozen "GC Thread#1"
+Child-SP          RetAddr               Call Site
+000000b9`d13ff8b8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d13ff8c0 00007ffa`e4255590     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d13ff960 00007ffa`e41d1bcd     jvm!topLevelExceptionFilter+0x21a2b0
+000000b9`d13ff9a0 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`d13ffa20 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`d13ffa50 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`d13ffa80 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d13ffab0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  31  Id: 1344.c80 Suspend: 1 Teb: 000000b9`cf226000 Unfrozen "GC Thread#2"
+Child-SP          RetAddr               Call Site
+000000b9`d14ff798 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d14ff7a0 00007ffa`e4255590     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d14ff840 00007ffa`e41d1bcd     jvm!topLevelExceptionFilter+0x21a2b0
+000000b9`d14ff880 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`d14ff900 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`d14ff930 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`d14ff960 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d14ff990 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  32  Id: 1344.1ae4 Suspend: 1 Teb: 000000b9`cf228000 Unfrozen "GC Thread#3"
+Child-SP          RetAddr               Call Site
+000000b9`d15ffbf8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d15ffc00 00007ffa`e4255590     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d15ffca0 00007ffa`e41d1bcd     jvm!topLevelExceptionFilter+0x21a2b0
+000000b9`d15ffce0 00007ffa`e403b29d     jvm!topLevelExceptionFilter+0x1968ed
+000000b9`d15ffd60 00007ffb`22a137b0     jvm!c2v_getThreadLocalLong+0x21f32d
+000000b9`d15ffd90 00007ffb`2470dd37     ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+000000b9`d15ffdc0 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d15ffdf0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  33  Id: 1344.275c Suspend: 1 Teb: 000000b9`cf22a000 Unfrozen "AWT-EventQueue-1"
+Child-SP          RetAddr               Call Site
+000000b9`d16ff108 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d16ff110 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d16ff1b0 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d16ff1f0 0000027a`61e59e0e     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d16ff290 0000027a`75348cb0     0x0000027a`61e59e0e
+000000b9`d16ff298 00000000`000006f0     0x0000027a`75348cb0
+000000b9`d16ff2a0 000000b9`00000005     0x6f0
+000000b9`d16ff2a8 00000007`009bb6d0     0x000000b9`00000005
+000000b9`d16ff2b0 00000007`003d8268     0x00000007`009bb6d0
+000000b9`d16ff2b8 000000b9`d16ff399     0x00000007`003d8268
+000000b9`d16ff2c0 000000b9`00000000     0x000000b9`d16ff399
+000000b9`d16ff2c8 0000027a`708a8582     0x000000b9`00000000
+000000b9`d16ff2d0 000000b9`d16ff300     0x0000027a`708a8582
+000000b9`d16ff2d8 00000000`00000000     0x000000b9`d16ff300
+
+  34  Id: 1344.1554 Suspend: 1 Teb: 000000b9`cf22c000 Unfrozen "siren-meter"
+Child-SP          RetAddr               Call Site
+000000b9`d17fed38 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d17fed40 00007ffa`e4038edb     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d17fede0 00007ffa`e3d59ab8     jvm!c2v_getThreadLocalLong+0x21cf6b
+000000b9`d17fee30 00007ffa`e3df0ee8     jvm!AsyncGetCallTrace+0xdd138
+000000b9`d17fee70 0000027a`61e5bb30     jvm!JVM_Sleep+0x1c8
+000000b9`d17feed0 000000b9`00000005     0x0000027a`61e5bb30
+000000b9`d17feed8 000000b9`d17fef30     0x000000b9`00000005
+000000b9`d17feee0 00000000`000001d0     0x000000b9`d17fef30
+000000b9`d17feee8 00000000`00000000     0x1d0
+
+  35  Id: 1344.eac Suspend: 1 Teb: 000000b9`cf22e000 Unfrozen "JNA Cleaner"
+Child-SP          RetAddr               Call Site
+000000b9`d18fed58 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d18fed60 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d18fee00 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d18fee40 0000027a`61e59e0e     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d18feee0 0000027a`70af0858     0x0000027a`61e59e0e
+000000b9`d18feee8 0000027a`71a2dd40     0x0000027a`70af0858
+000000b9`d18feef0 000000b9`00000005     0x0000027a`71a2dd40
+000000b9`d18feef8 0000027a`5a915f8c     0x000000b9`00000005
+000000b9`d18fef00 00000007`003d8268     0x0000027a`5a915f8c
+000000b9`d18fef08 00000000`00000000     0x00000007`003d8268
+
+  36  Id: 1344.404 Suspend: 1 Teb: 000000b9`cf232000 Unfrozen "TimerQueue"
+Child-SP          RetAddr               Call Site
+000000b9`d1afee58 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d1afee60 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d1afef00 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d1afef40 0000027a`61e59e0e     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d1afefe0 000000b9`d1afe780     0x0000027a`61e59e0e
+000000b9`d1afefe8 0000027a`71a2dd40     0x000000b9`d1afe780
+000000b9`d1afeff0 000000b9`00000005     0x0000027a`71a2dd40
+000000b9`d1afeff8 0000027a`5a915f8c     0x000000b9`00000005
+000000b9`d1aff000 00000007`003d8268     0x0000027a`5a915f8c
+000000b9`d1aff008 00000007`0ea45700     0x00000007`003d8268
+000000b9`d1aff010 00000007`0f205ac8     0x00000007`0ea45700
+000000b9`d1aff018 00000007`00f53190     0x00000007`0f205ac8
+000000b9`d1aff020 000000b9`d1aff1e0     0x00000007`00f53190
+000000b9`d1aff028 0000027a`5a99b394     0x000000b9`d1aff1e0
+000000b9`d1aff030 00000000`00000000     0x0000027a`5a99b394
+
+  37  Id: 1344.1f8 Suspend: 1 Teb: 000000b9`cf234000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d0aff908 00007ffb`22e938f3     ntdll!NtWaitForMultipleObjects+0x14
+000000b9`d0aff910 00007ffb`2429356e     KERNELBASE!WaitForMultipleObjectsEx+0x123
+(Inline Function) --------`--------     combase!WaitCoalesced+0x79
+000000b9`d0affc00 00007ffb`2428b911     combase!CROIDTable::WorkerThreadLoop+0xae
+000000b9`d0affe70 00007ffb`2428b7c9     combase!CRpcThread::WorkerLoop+0x4d
+000000b9`d0affee0 00007ffb`2470dd37     combase!CRpcThreadCache::RpcWorkerThreadEntry+0x29
+000000b9`d0afff10 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d0afff40 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  38  Id: 1344.2e8 Suspend: 1 Teb: 000000b9`cf236000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d1bff898 00007ffb`257e4965     ntdll!NtWaitForWorkViaWorkerFactory+0x14
+000000b9`d1bff8a0 00007ffb`2470dd37     ntdll!TppWorkerThread+0x375
+000000b9`d1bffba0 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d1bffbd0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  39  Id: 1344.1cd4 Suspend: 1 Teb: 000000b9`cf238000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d1cff598 00007ffb`257e4965     ntdll!NtWaitForWorkViaWorkerFactory+0x14
+000000b9`d1cff5a0 00007ffb`2470dd37     ntdll!TppWorkerThread+0x375
+000000b9`d1cff8a0 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d1cff8d0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  40  Id: 1344.20a8 Suspend: 1 Teb: 000000b9`cf23a000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d1dffba8 00007ffb`257e4965     ntdll!NtWaitForWorkViaWorkerFactory+0x14
+000000b9`d1dffbb0 00007ffb`2470dd37     ntdll!TppWorkerThread+0x375
+000000b9`d1dffeb0 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d1dffee0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  41  Id: 1344.1f84 Suspend: 1 Teb: 000000b9`cf23c000 Unfrozen "skiko-dispatcher-to-block-on"
+Child-SP          RetAddr               Call Site
+000000b9`d1efeaf8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d1efeb00 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d1efeba0 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d1efebe0 0000027a`61e59e0e     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d1efec80 0000027a`6174a3da     0x0000027a`61e59e0e
+000000b9`d1efec88 00000000`000004b4     0x0000027a`6174a3da
+000000b9`d1efec90 00000007`00000005     0x4b4
+000000b9`d1efec98 0000027a`61d1a586     0x00000007`00000005
+000000b9`d1efeca0 00000007`003d8268     0x0000027a`61d1a586
+000000b9`d1efeca8 00000007`009e0960     0x00000007`003d8268
+000000b9`d1efecb0 00000007`009e0960     0x00000007`009e0960
+000000b9`d1efecb8 00007ffa`e403775f     0x00000007`009e0960
+000000b9`d1efecc0 0000027a`61748860     jvm!c2v_getThreadLocalLong+0x21b7ef
+000000b9`d1efecf0 0000000d`f84747fc     0x0000027a`61748860
+000000b9`d1efecf8 00000000`00000000     0x0000000d`f84747fc
+
+  42  Id: 1344.22b0 Suspend: 1 Teb: 000000b9`cf23e000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d1fff968 00007ffb`257e4965     ntdll!NtWaitForWorkViaWorkerFactory+0x14
+000000b9`d1fff970 00007ffb`2470dd37     ntdll!TppWorkerThread+0x375
+000000b9`d1fffc70 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d1fffca0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  43  Id: 1344.2544 Suspend: 1 Teb: 000000b9`cf240000 Unfrozen "Cleaner-0"
+Child-SP          RetAddr               Call Site
+000000b9`d20feb18 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d20feb20 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d20febc0 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d20fec00 0000027a`6174cd6b     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d20feca0 0000027a`01c775a0     0x0000027a`6174cd6b
+000000b9`d20feca8 00000000`00000000     0x0000027a`01c775a0
+
+  44  Id: 1344.1990 Suspend: 1 Teb: 000000b9`cf242000 Unfrozen "Cleaner-1"
+Child-SP          RetAddr               Call Site
+000000b9`d21fed88 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d21fed90 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d21fee30 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d21fee70 0000027a`6174cd6b     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d21fef10 0000027a`01c775a0     0x0000027a`6174cd6b
+000000b9`d21fef18 00000000`00000000     0x0000027a`01c775a0
+
+  45  Id: 1344.1cdc Suspend: 1 Teb: 000000b9`cf244000 Unfrozen "siren-my-covers"
+Child-SP          RetAddr               Call Site
+000000b9`d22fee08 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d22fee10 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d22feeb0 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d22feef0 0000027a`6174cd6b     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d22fef90 0000027a`758fad00     0x0000027a`6174cd6b
+000000b9`d22fef98 00000000`00000000     0x0000027a`758fad00
+
+  46  Id: 1344.1948 Suspend: 1 Teb: 000000b9`cf246000 Unfrozen "siren-prefs"
+Child-SP          RetAddr               Call Site
+000000b9`d23fec58 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d23fec60 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d23fed00 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d23fed40 0000027a`6174cd6b     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d23fede0 000000b9`d23fee80     0x0000027a`6174cd6b
+000000b9`d23fede8 00000000`00000152     0x000000b9`d23fee80
+000000b9`d23fedf0 000000b9`00000005     0x152
+000000b9`d23fedf8 0000027a`61748860     0x000000b9`00000005
+000000b9`d23fee00 00000007`00388a58     0x0000027a`61748860
+000000b9`d23fee08 0000027a`6174a3d7     0x00000007`00388a58
+000000b9`d23fee10 000000b9`d23fee80     0x0000027a`6174a3d7
+000000b9`d23fee18 0000027a`61748860     0x000000b9`d23fee80
+000000b9`d23fee20 000000b9`d23fee20     0x0000027a`61748860
+000000b9`d23fee28 00000000`00000000     0x000000b9`d23fee20
+
+  47  Id: 1344.1320 Suspend: 1 Teb: 000000b9`cf248000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d25ff3d8 00007ffb`25795303     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d25ff3e0 00007ffb`22f3fe28     ntdll!RtlWaitOnAddress+0x213
+*** WARNING: Unable to verify checksum for D:\a\siren\siren\desktop\build\hand-over\Siren\app\resources\siren_ffi.dll
+000000b9`d25ff450 00007ffa`e27227f1     KERNELBASE!WaitOnAddress+0x38
+000000b9`d25ff490 00007ffa`e22383e8     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x95d6e1
+000000b9`d25ff4f0 00007ffa`e2302a9a     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x4732d8
+000000b9`d25ff580 00007ffa`e220b54f     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x53d98a
+000000b9`d25ff6f0 00007ffa`e2244365     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x44643f
+000000b9`d25ff770 00007ffa`e272b807     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x47f255
+000000b9`d25ff830 00007ffb`2470dd37     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x9666f7
+000000b9`d25ff8d0 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d25ff900 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  48  Id: 1344.2390 Suspend: 1 Teb: 000000b9`cf24a000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d27ff598 00007ffb`25795303     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d27ff5a0 00007ffb`22f3fe28     ntdll!RtlWaitOnAddress+0x213
+000000b9`d27ff610 00007ffa`e27a0e84     KERNELBASE!WaitOnAddress+0x38
+000000b9`d27ff650 00007ffa`e220b5ac     siren_ffi!uniffi_siren_ffi_fn_method_wavfile_info+0x25904
+000000b9`d27ff6b0 00007ffa`e2244365     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x44649c
+000000b9`d27ff730 00007ffa`e272b807     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x47f255
+000000b9`d27ff7f0 00007ffb`2470dd37     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x9666f7
+000000b9`d27ff890 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d27ff8c0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  49  Id: 1344.219c Suspend: 1 Teb: 000000b9`cf24c000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d29ff2d8 00007ffb`25795303     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d29ff2e0 00007ffb`22f3fe28     ntdll!RtlWaitOnAddress+0x213
+000000b9`d29ff350 00007ffa`e27227f1     KERNELBASE!WaitOnAddress+0x38
+000000b9`d29ff390 00007ffa`e22383e8     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x95d6e1
+000000b9`d29ff3f0 00007ffa`e2302a9a     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x4732d8
+000000b9`d29ff480 00007ffa`e220b54f     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x53d98a
+000000b9`d29ff5f0 00007ffa`e2244365     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x44643f
+000000b9`d29ff670 00007ffa`e272b807     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x47f255
+000000b9`d29ff730 00007ffb`2470dd37     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x9666f7
+000000b9`d29ff7d0 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d29ff800 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  50  Id: 1344.14e0 Suspend: 1 Teb: 000000b9`cf24e000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d2bffb48 00007ffb`25795303     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d2bffb50 00007ffb`22f3fe28     ntdll!RtlWaitOnAddress+0x213
+000000b9`d2bffbc0 00007ffa`e27a0e84     KERNELBASE!WaitOnAddress+0x38
+000000b9`d2bffc00 00007ffa`e220b5ac     siren_ffi!uniffi_siren_ffi_fn_method_wavfile_info+0x25904
+000000b9`d2bffc60 00007ffa`e2244365     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x44649c
+000000b9`d2bffce0 00007ffa`e272b807     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x47f255
+000000b9`d2bffda0 00007ffb`2470dd37     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x9666f7
+000000b9`d2bffe40 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d2bffe70 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  51  Id: 1344.af4 Suspend: 1 Teb: 000000b9`cf250000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d2dff728 00007ffb`25795303     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d2dff730 00007ffb`22f3fe28     ntdll!RtlWaitOnAddress+0x213
+000000b9`d2dff7a0 00007ffa`e27a0e84     KERNELBASE!WaitOnAddress+0x38
+000000b9`d2dff7e0 00007ffa`e220b5ac     siren_ffi!uniffi_siren_ffi_fn_method_wavfile_info+0x25904
+000000b9`d2dff840 00007ffa`e2244365     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x44649c
+000000b9`d2dff8c0 00007ffa`e272b807     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x47f255
+000000b9`d2dff980 00007ffb`2470dd37     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x9666f7
+000000b9`d2dffa20 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d2dffa50 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  52  Id: 1344.1cb4 Suspend: 1 Teb: 000000b9`cf252000 Unfrozen "siren-flush"
+Child-SP          RetAddr               Call Site
+000000b9`d2fff5b8 00007ffb`25795303     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d2fff5c0 00007ffb`22f3fe28     ntdll!RtlWaitOnAddress+0x213
+000000b9`d2fff630 00007ffa`e27227f1     KERNELBASE!WaitOnAddress+0x38
+000000b9`d2fff670 00007ffa`e266c0d8     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x95d6e1
+000000b9`d2fff6d0 00007ffa`e266a0d6     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x8a6fc8
+000000b9`d2fff760 00007ffa`e266d818     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x8a4fc6
+000000b9`d2fff910 00007ffa`e272b807     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x8a8708
+000000b9`d2fff9e0 00007ffb`2470dd37     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x9666f7
+000000b9`d2fffa80 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d2fffab0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  53  Id: 1344.20fc Suspend: 1 Teb: 000000b9`cf254000 Unfrozen "siren-net-scan"
+Child-SP          RetAddr               Call Site
+000000b9`d30feef8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d30fef00 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d30fefa0 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d30fefe0 0000027a`6174cd6b     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d30ff080 0000027a`61748988     0x0000027a`6174cd6b
+000000b9`d30ff088 00000000`00000000     0x0000027a`61748988
+
+  54  Id: 1344.27f8 Suspend: 1 Teb: 000000b9`cf256000 Unfrozen "siren-io"
+Child-SP          RetAddr               Call Site
+000000b9`d31fece8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d31fecf0 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d31fed90 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d31fedd0 0000027a`6174cd6b     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d31fee70 00000000`00000000     0x0000027a`6174cd6b
+
+  55  Id: 1344.2710 Suspend: 1 Teb: 000000b9`cf258000 Unfrozen "siren-net-cache"
+Child-SP          RetAddr               Call Site
+000000b9`d32fef88 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d32fef90 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d32ff030 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d32ff070 0000027a`6174cd6b     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d32ff110 0000027a`61748988     0x0000027a`6174cd6b
+000000b9`d32ff118 00000000`00000000     0x0000027a`61748988
+
+  56  Id: 1344.1924 Suspend: 1 Teb: 000000b9`cf25a000 Unfrozen "siren-scan"
+Child-SP          RetAddr               Call Site
+000000b9`d33fe9e8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d33fe9f0 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d33fea90 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d33fead0 0000027a`6174cd6b     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d33feb70 0000027a`03285201     0x0000027a`6174cd6b
+000000b9`d33feb78 00000000`00000000     0x0000027a`03285201
+
+  57  Id: 1344.2350 Suspend: 1 Teb: 000000b9`cf25c000 Unfrozen "siren-flush"
+Child-SP          RetAddr               Call Site
+000000b9`d35ff738 00007ffb`25795303     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d35ff740 00007ffb`22f3fe28     ntdll!RtlWaitOnAddress+0x213
+*** WARNING: Unable to verify checksum for D:\a\siren\siren\desktop\build\hand-over\Siren\app\resources\siren_desktop.dll
+000000b9`d35ff7b0 00007ffb`005b90e1     KERNELBASE!WaitOnAddress+0x38
+000000b9`d35ff7f0 00007ffb`004d9878     siren_desktop!uniffi_siren_desktop_fn_method_webplayer_sounding+0x20f7d1
+000000b9`d35ff850 00007ffb`004d7876     siren_desktop!uniffi_siren_desktop_fn_method_webplayer_sounding+0x12ff68
+000000b9`d35ff8e0 00007ffb`004dafb8     siren_desktop!uniffi_siren_desktop_fn_method_webplayer_sounding+0x12df66
+000000b9`d35ffa90 00007ffb`005bfc57     siren_desktop!uniffi_siren_desktop_fn_method_webplayer_sounding+0x1316a8
+000000b9`d35ffb60 00007ffb`2470dd37     siren_desktop!uniffi_siren_desktop_fn_method_webplayer_sounding+0x216347
+000000b9`d35ffc00 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d35ffc30 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  58  Id: 1344.2498 Suspend: 1 Teb: 000000b9`cf25e000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d36ff478 00007ffb`257e4965     ntdll!NtWaitForWorkViaWorkerFactory+0x14
+000000b9`d36ff480 00007ffb`2470dd37     ntdll!TppWorkerThread+0x375
+000000b9`d36ff780 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d36ff7b0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  59  Id: 1344.22bc Suspend: 1 Teb: 000000b9`cf260000 Unfrozen "siren-soloist"
+Child-SP          RetAddr               Call Site
+000000b9`d37fedc8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d37fedd0 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d37fee70 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d37feeb0 0000027a`6174cd6b     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d37fef50 00000000`00000000     0x0000027a`6174cd6b
+
+  60  Id: 1344.d78 Suspend: 1 Teb: 000000b9`cf262000 Unfrozen "siren-link-sync"
+Child-SP          RetAddr               Call Site
+000000b9`d39ff0f8 00007ffb`25795303     ntdll!NtWaitForAlertByThreadId+0x14
+000000b9`d39ff100 00007ffb`22f3fe28     ntdll!RtlWaitOnAddress+0x213
+000000b9`d39ff170 00007ffa`e27227f1     KERNELBASE!WaitOnAddress+0x38
+000000b9`d39ff1b0 00007ffa`e1e00938     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x95d6e1
+000000b9`d39ff210 00007ffa`e1e36085     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x3b828
+000000b9`d39ff2a0 00007ffa`e1df8900     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x70f75
+000000b9`d39ff3f0 00007ffa`e1e05828     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x337f0
+000000b9`d39ff8a0 00007ffa`e272b807     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x40718
+000000b9`d39ffda0 00007ffb`2470dd37     siren_ffi!uniffi_siren_ffi_fn_method_ytmstreams_resolve+0x9666f7
+000000b9`d39ffe40 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d39ffe70 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  61  Id: 1344.1a28 Suspend: 1 Teb: 000000b9`cf264000 Unfrozen "siren-later"
+Child-SP          RetAddr               Call Site
+000000b9`d3afec98 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d3afeca0 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d3afed40 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d3afed80 0000027a`6174cd6b     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d3afee20 0000027a`01c775a0     0x0000027a`6174cd6b
+000000b9`d3afee28 00000000`00000130     0x0000027a`01c775a0
+000000b9`d3afee30 00000007`00000005     0x130
+000000b9`d3afee38 0000027a`01c75bf0     0x00000007`00000005
+000000b9`d3afee40 00000000`00000000     0x0000027a`01c75bf0
+
+  62  Id: 1344.cf8 Suspend: 1 Teb: 000000b9`cf268000 Unfrozen "siren-keys"
+Child-SP          RetAddr               Call Site
+000000b9`d3cff028 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d3cff030 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d3cff0d0 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d3cff110 0000027a`61e59e0e     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d3cff1b0 00000007`0f926ad0     0x0000027a`61e59e0e
+000000b9`d3cff1b8 00000000`00000344     0x00000007`0f926ad0
+000000b9`d3cff1c0 00000007`00000005     0x344
+000000b9`d3cff1c8 00000000`00000001     0x00000007`00000005
+000000b9`d3cff1d0 00000007`003d8268     0x1
+000000b9`d3cff1d8 00000007`0e82cba8     0x00000007`003d8268
+000000b9`d3cff1e0 000000b9`d3cff1e0     0x00000007`0e82cba8
+000000b9`d3cff1e8 0000027a`03d26bd4     0x000000b9`d3cff1e0
+000000b9`d3cff1f0 00000000`00000005     0x0000027a`03d26bd4
+000000b9`d3cff1f8 0000027a`00d49eb8     0x5
+000000b9`d3cff200 00000000`00000000     0x0000027a`00d49eb8
+
+  63  Id: 1344.9b8 Suspend: 1 Teb: 000000b9`cf26a000 Unfrozen "siren-web"
+Child-SP          RetAddr               Call Site
+000000b9`d3efee98 00007ffb`2362de72     win32u!NtUserGetMessage+0x14
+000000b9`d3efeea0 00007ffb`002a565d     USER32!GetMessageW+0x22
+000000b9`d3efef00 00007ffb`002e1d1f     siren_desktop+0x2565d
+000000b9`d3eff960 00007ffb`005bfc57     siren_desktop+0x61d1f
+000000b9`d3effb00 00007ffb`2470dd37     siren_desktop!uniffi_siren_desktop_fn_method_webplayer_sounding+0x216347
+000000b9`d3effba0 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d3effbd0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  64  Id: 1344.1298 Suspend: 1 Teb: 000000b9`cf26c000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d40ff958 00007ffb`2362de72     win32u!NtUserGetMessage+0x14
+000000b9`d40ff960 00007ffb`005a6291     USER32!GetMessageW+0x22
+000000b9`d40ff9c0 00007ffb`002ad0e1     siren_desktop!uniffi_siren_desktop_fn_method_webplayer_sounding+0x1fc981
+000000b9`d40ffa90 00007ffb`002e26f0     siren_desktop+0x2d0e1
+000000b9`d40ffac0 00007ffb`005bfc57     siren_desktop+0x626f0
+000000b9`d40ffb90 00007ffb`2470dd37     siren_desktop!uniffi_siren_desktop_fn_method_webplayer_sounding+0x216347
+000000b9`d40ffc30 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d40ffc60 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  65  Id: 1344.10c0 Suspend: 1 Teb: 000000b9`cf270000 Unfrozen "MojoThread"
+Child-SP          RetAddr               Call Site
+000000b9`d41ff838 00007ffb`22e93edc     ntdll!NtRemoveIoCompletion+0x14
+000000b9`d41ff840 00007ffa`e1354f4b     KERNELBASE!GetQueuedCompletionStatus+0x6c
+000000b9`d41ff8a0 00007ffa`e1354ad1     EmbeddedBrowserWebView!DllCanUnloadNow+0x1761bb
+000000b9`d41ff950 00007ffa`e14063f2     EmbeddedBrowserWebView!DllCanUnloadNow+0x175d41
+000000b9`d41ffa50 00007ffa`e13f14a1     EmbeddedBrowserWebView!GetHandleVerifier+0x26872
+000000b9`d41ffac0 00007ffa`e13f97c0     EmbeddedBrowserWebView!GetHandleVerifier+0x11921
+000000b9`d41ffb50 00007ffa`e1409204     EmbeddedBrowserWebView!GetHandleVerifier+0x19c40
+000000b9`d41ffc20 00007ffa`e1409322     EmbeddedBrowserWebView!GetHandleVerifier+0x29684
+000000b9`d41ffc80 00007ffa`e13be708     EmbeddedBrowserWebView!GetHandleVerifier+0x297a2
+000000b9`d41ffd00 00007ffb`2470dd37     EmbeddedBrowserWebView!DllCanUnloadNow+0x1df978
+000000b9`d41ffd90 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d41ffdc0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  66  Id: 1344.2790 Suspend: 1 Teb: 000000b9`cf272000 Unfrozen "siren-taskbar"
+Child-SP          RetAddr               Call Site
+000000b9`d43ff208 00007ffb`2362de72     win32u!NtUserGetMessage+0x14
+000000b9`d43ff210 00007ffb`002ac77d     USER32!GetMessageW+0x22
+000000b9`d43ff270 00007ffb`002e23e8     siren_desktop+0x2c77d
+000000b9`d43ff7b0 00007ffb`005bfc57     siren_desktop+0x623e8
+000000b9`d43ffc80 00007ffb`2470dd37     siren_desktop!uniffi_siren_desktop_fn_method_webplayer_sounding+0x216347
+000000b9`d43ffd20 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d43ffd50 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  67  Id: 1344.1cc0 Suspend: 1 Teb: 000000b9`cf274000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d44ff638 00007ffb`257e4965     ntdll!NtWaitForWorkViaWorkerFactory+0x14
+000000b9`d44ff640 00007ffb`2470dd37     ntdll!TppWorkerThread+0x375
+000000b9`d44ff940 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d44ff970 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  68  Id: 1344.10c Suspend: 1 Teb: 000000b9`cf276000 Unfrozen "skiko-dispatcher-to-block-on"
+Child-SP          RetAddr               Call Site
+000000b9`d45febe8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d45febf0 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d45fec90 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d45fecd0 0000027a`6174cd6b     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d45fed70 00000007`0e800488     0x0000027a`6174cd6b
+000000b9`d45fed78 00000000`000001e4     0x00000007`0e800488
+000000b9`d45fed80 00000000`00000005     0x1e4
+000000b9`d45fed88 00000007`0037c198     0x5
+000000b9`d45fed90 000000b9`d45fee10     0x00000007`0037c198
+000000b9`d45fed98 00007ffa`e41f6bf9     0x000000b9`d45fee10
+000000b9`d45feda0 00000000`00000007     jvm!topLevelExceptionFilter+0x1bb919
+000000b9`d45fedd0 0000027a`01c775a0     0x7
+000000b9`d45fedd8 00000000`00000000     0x0000027a`01c775a0
+
+  69  Id: 1344.444 Suspend: 1 Teb: 000000b9`cf278000 Unfrozen "EBWorkerThread"
+Child-SP          RetAddr               Call Site
+000000b9`d19ffa68 00007ffa`e1406a75     win32u!NtUserMsgWaitForMultipleObjectsEx+0x14
+000000b9`d19ffa70 00007ffa`e1406758     EmbeddedBrowserWebView!GetHandleVerifier+0x26ef5
+000000b9`d19ffb50 00007ffa`e14063f2     EmbeddedBrowserWebView!GetHandleVerifier+0x26bd8
+000000b9`d19ffc00 00007ffa`e13f14a1     EmbeddedBrowserWebView!GetHandleVerifier+0x26872
+000000b9`d19ffc70 00007ffa`e13f97c0     EmbeddedBrowserWebView!GetHandleVerifier+0x11921
+000000b9`d19ffd00 00007ffa`e1409204     EmbeddedBrowserWebView!GetHandleVerifier+0x19c40
+000000b9`d19ffdd0 00007ffa`e1409322     EmbeddedBrowserWebView!GetHandleVerifier+0x29684
+000000b9`d19ffe30 00007ffa`e13be708     EmbeddedBrowserWebView!GetHandleVerifier+0x297a2
+000000b9`d19ffeb0 00007ffb`2470dd37     EmbeddedBrowserWebView!DllCanUnloadNow+0x1df978
+000000b9`d19fff40 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d19fff70 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  70  Id: 1344.d4c Suspend: 1 Teb: 000000b9`cf27c000 Unfrozen "siren-check-pages"
+Child-SP          RetAddr               Call Site
+000000b9`d47feac8 00007ffb`21ac944a     ntdll!NtWaitForSingleObject+0x14
+000000b9`d47fead0 00007ffb`21adfc84     mswsock!SockWaitForSingleObject+0x15a
+000000b9`d47feb60 00007ffb`2350658e     mswsock!WSPAccept+0x3e4
+000000b9`d47fef70 00007ffb`02d92ca3     WS2_32!accept+0xfe
+000000b9`d47ff020 0000027a`6174cd6b     nio!Java_sun_nio_ch_Net_accept+0x63
+000000b9`d47ff0a0 00000000`00000000     0x0000027a`6174cd6b
+
+  71  Id: 1344.25d0 Suspend: 1 Teb: 000000b9`cf27e000 Unfrozen "siren-lyrics-web"
+Child-SP          RetAddr               Call Site
+000000b9`d49feb58 00007ffb`25830fd4     ntdll!NtDelayExecution+0x14
+000000b9`d49feb60 00007ffb`22f1325b     ntdll!RtlDelayExecution+0x34
+000000b9`d49feb90 00007ffb`002b624c     KERNELBASE!SwitchToThread+0x1b
+000000b9`d49febc0 00007ffb`236074f6     siren_desktop+0x3624c
+000000b9`d49feda0 00007ffb`2360504d     USER32!UserCallWinProcCheckWow+0x356
+000000b9`d49fef00 00007ffb`002a985c     USER32!DispatchMessageWorker+0x1dd
+000000b9`d49fef80 00007ffb`002e2075     siren_desktop+0x2985c
+000000b9`d49ff610 00007ffb`005bfc57     siren_desktop+0x62075
+000000b9`d49ff900 00007ffb`2470dd37     siren_desktop!uniffi_siren_desktop_fn_method_webplayer_sounding+0x216347
+000000b9`d49ff9a0 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d49ff9d0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  72  Id: 1344.42c Suspend: 1 Teb: 000000b9`cf280000 Unfrozen
+Child-SP          RetAddr               Call Site
+000000b9`d4bffab8 00007ffb`2362de72     win32u!NtUserGetMessage+0x14
+000000b9`d4bffac0 00007ffb`005a6291     USER32!GetMessageW+0x22
+000000b9`d4bffb20 00007ffb`002ad0e1     siren_desktop!uniffi_siren_desktop_fn_method_webplayer_sounding+0x1fc981
+000000b9`d4bffbf0 00007ffb`002e26f0     siren_desktop+0x2d0e1
+000000b9`d4bffc20 00007ffb`005bfc57     siren_desktop+0x626f0
+000000b9`d4bffcf0 00007ffb`2470dd37     siren_desktop!uniffi_siren_desktop_fn_method_webplayer_sounding+0x216347
+000000b9`d4bffd90 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d4bffdc0 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  73  Id: 1344.24d0 Suspend: 1 Teb: 000000b9`cf282000 Unfrozen "EBWorkerThread"
+Child-SP          RetAddr               Call Site
+000000b9`d46ff918 00007ffa`e1406a75     win32u!NtUserMsgWaitForMultipleObjectsEx+0x14
+000000b9`d46ff920 00007ffa`e1406758     EmbeddedBrowserWebView!GetHandleVerifier+0x26ef5
+000000b9`d46ffa00 00007ffa`e14063f2     EmbeddedBrowserWebView!GetHandleVerifier+0x26bd8
+000000b9`d46ffab0 00007ffa`e13f14a1     EmbeddedBrowserWebView!GetHandleVerifier+0x26872
+000000b9`d46ffb20 00007ffa`e13f97c0     EmbeddedBrowserWebView!GetHandleVerifier+0x11921
+000000b9`d46ffbb0 00007ffa`e1409204     EmbeddedBrowserWebView!GetHandleVerifier+0x19c40
+000000b9`d46ffc80 00007ffa`e1409322     EmbeddedBrowserWebView!GetHandleVerifier+0x29684
+000000b9`d46ffce0 00007ffa`e13be708     EmbeddedBrowserWebView!GetHandleVerifier+0x297a2
+000000b9`d46ffd60 00007ffb`2470dd37     EmbeddedBrowserWebView!DllCanUnloadNow+0x1df978
+000000b9`d46ffdf0 00007ffb`2579f2dc     KERNEL32!BaseThreadInitThunk+0x17
+000000b9`d46ffe20 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+
+  74  Id: 1344.574 Suspend: 1 Teb: 000000b9`cf288000 Unfrozen "DefaultDispatcher-worker-4"
+Child-SP          RetAddr               Call Site
+000000b9`d3bfeff8 00007ffb`22e8d01f     ntdll!NtWaitForSingleObject+0x14
+000000b9`d3bff000 00007ffa`e4038d0e     KERNELBASE!WaitForSingleObjectEx+0xaf
+000000b9`d3bff0a0 00007ffa`e41f3d4b     jvm!c2v_getThreadLocalLong+0x21cd9e
+000000b9`d3bff0e0 0000027a`61e59e0e     jvm!topLevelExceptionFilter+0x1b8a6b
+000000b9`d3bff180 000000b9`d3bff380     0x0000027a`61e59e0e
+000000b9`d3bff188 0000027a`71aafa78     0x000000b9`d3bff380
+000000b9`d3bff190 0000027a`00000005     0x0000027a`71aafa78
+000000b9`d3bff198 0000027a`5a9163a4     0x0000027a`00000005
+000000b9`d3bff1a0 00000007`003d8268     0x0000027a`5a9163a4
+000000b9`d3bff1a8 0000027a`5a9df980     0x00000007`003d8268
+000000b9`d3bff1b0 00000000`00000120     0x0000027a`5a9df980
+000000b9`d3bff1b8 00007ffa`e403775f     0x120
+000000b9`d3bff1c0 0000027a`5a99555c     jvm!c2v_getThreadLocalLong+0x21b7ef
+000000b9`d3bff1f0 00000004`1c8cdce5     0x0000027a`5a99555c
+000000b9`d3bff1f8 0000027a`5a8edf9b     0x00000004`1c8cdce5
+000000b9`d3bff200 00000007`0057d580     0x0000027a`5a8edf9b
+000000b9`d3bff208 00000007`0057d530     0x00000007`0057d580
+000000b9`d3bff210 00000007`0ef017e0     0x00000007`0057d530
+000000b9`d3bff218 00000004`00000003     0x00000007`0ef017e0
+000000b9`d3bff220 00000007`0057d530     0x00000004`00000003
+000000b9`d3bff228 7fffffff`ffffffff     0x00000007`0057d530
+000000b9`d3bff230 00000004`00000003     0x7fffffff`ffffffff
+000000b9`d3bff238 00000007`0ef017e0     0x00000004`00000003
+000000b9`d3bff240 00000007`0056b588     0x00000007`0ef017e0
+000000b9`d3bff248 00000007`0056b618     0x00000007`0056b588
+000000b9`d3bff250 00000007`0ef017e0     0x00000007`0056b618
+000000b9`d3bff258 00000007`0ef017e0     0x00000007`0ef017e0
+000000b9`d3bff260 00000007`0056b5d0     0x00000007`0ef017e0
+000000b9`d3bff268 00000007`0056b618     0x00000007`0056b5d0
+000000b9`d3bff270 000000b9`d3bff380     0x00000007`0056b618
+000000b9`d3bff278 0000027a`5a927e34     0x000000b9`d3bff380
+000000b9`d3bff280 00000000`00000038     0x0000027a`5a927e34
+000000b9`d3bff288 00001000`00200004     0x38
+000000b9`d3bff290 000000b9`d3bff380     0x00001000`00200004
+000000b9`d3bff298 0000027a`5a9dc034     0x000000b9`d3bff380
+000000b9`d3bff2a0 00000007`0ef017e0     0x0000027a`5a9dc034
+000000b9`d3bff2a8 00000007`0056b540     0x00000007`0ef017e0
+000000b9`d3bff2b0 00000007`0ef017e0     0x00000007`0056b540
+000000b9`d3bff2b8 00000007`0057d530     0x00000007`0ef017e0
+000000b9`d3bff2c0 00000007`0ef017e0     0x00000007`0057d530
+000000b9`d3bff2c8 00000000`00000006     0x00000007`0ef017e0
+000000b9`d3bff2d0 000000b9`d3bff380     0x6
+000000b9`d3bff2d8 0000027a`5a923b4c     0x000000b9`d3bff380
+000000b9`d3bff2e0 00000007`003d2188     0x0000027a`5a923b4c
+000000b9`d3bff2e8 0000027a`008eeae8     0x00000007`003d2188
+000000b9`d3bff2f0 00000007`0ef017e0     0x0000027a`008eeae8
+000000b9`d3bff2f8 00000007`0ef017e0     0x00000007`0ef017e0
+000000b9`d3bff300 00000007`0057d530     0x00000007`0ef017e0
+000000b9`d3bff308 00000007`0057d530     0x00000007`0057d530
+000000b9`d3bff310 000000b9`d3bff380     0x00000007`0057d530
+000000b9`d3bff318 0000027a`617489d2     0x000000b9`d3bff380
+000000b9`d3bff320 000000b9`d3bff380     0x0000027a`617489d2
+000000b9`d3bff328 0000027a`61748860     0x000000b9`d3bff380
+000000b9`d3bff330 00000007`0ef017e0     0x0000027a`61748860
+000000b9`d3bff338 000000b9`d3bff338     0x00000007`0ef017e0
+000000b9`d3bff340 0000027a`03756aaf     0x000000b9`d3bff338
+000000b9`d3bff348 00000000`00000004     0x0000027a`03756aaf
+000000b9`d3bff350 0000027a`008ed928     0x4
+000000b9`d3bff358 00000000`00000000     0x0000027a`008ed928
+quit:
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\atlmfc.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\ObjectiveC.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\concurrency.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\cpp_rest.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\stl.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\Windows.Data.Json.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\Windows.Devices.Geolocation.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\Windows.Devices.Sensors.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\Windows.Media.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\windows.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\winrt.natvis'

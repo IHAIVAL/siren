@@ -1,0 +1,51 @@
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: nothing
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1008x712 dp, 1008x712 px, scale 1.00, screen 1024x768 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 191, libraries 197, settings 1048, library 1121, players 1158, window 1649, own songs 1684, first page 1730 ms; classes read ahead: yes; the last to the first page: 1730 ms
+frames, one stays 15.6 ms on the screen:
+  page: 14 in 1 goes, middle 25.0, 95 % 183.5, longest 183.4 ms, 5 over 31.3 (thread held 0, made 1, drawn 4)
+  still for 59 s: 12 frames; while a song played, 0 s: 0
+  the longest: 183.4 page (held 0.0, made 0.0, drawn 183.4), 170.4 page (held 0.6, made 38.0, drawn 131.8), 44.0 page (held 0.6, made 3.8, drawn 39.6), 43.5 page (held 6.9, made 16.6, drawn 19.9), 39.3 page (held 1.6, made 18.9, drawn 18.7)
+the window's thread was held over 50 ms while it started: 3 times, 1214 ms, longest 624 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms SirenWindowKt.SirenWindow < MethodHandleNatives.resolve
+  30 ms UniffiLib.<clinit> < Native.open
+  30 ms SideMenuKt.SideMenu < LazyLayoutNearestRangeState.<clinit>
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms MakingKt.makeApple < WinNTFileSystem.getBooleanAttributes0
+  30 ms ProviderPick.<init> < ClassLoader.findLoadedClass0
+  30 ms MethodHandles.linkMethodHandleConstant < MemberName.equals
+  30 ms ShellKt.Root < LambdaForm.<init>
+  30 ms FieldsKt.Field < ContextMenu_desktopKt.<clinit>
+the window's thread was held over 50 ms since then: 0 times, 0 ms, longest 0 ms
+folders: 0, songs 0, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 1 times, the last: open
+canvas: wifi, 0 songs with one, 0 without
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 790,720 32x48, buttons placed 1
+errors: none
+
+lyrics on the web: the page did not come: asked [java.net.SocketException: An established connection was aborted by the software in your host machine, /song after 1830 ms], it is silent, google 0 searches, the last: not asked; browser opened 1 times, the last: open

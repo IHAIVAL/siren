@@ -1,0 +1,33 @@
+492155 ThreadId(7) run
+492184 ThreadId(7) window
+492642 ThreadId(7) bar
+492788 ThreadId(7) page
+492789 ThreadId(7) sealed
+492791 ThreadId(7) load
+492806 ThreadId(7) focus
+492807 ThreadId(7) made
+492807 ThreadId(7) > other
+492807 ThreadId(7) <
+492807 ThreadId(7) > Focused(true)
+492814 ThreadId(7) <
+492815 ThreadId(7) > Resized(PhysicalSize { width: 922, height: 630 })
+492816 ThreadId(7) <
+492816 ThreadId(7) > Resized(PhysicalSize { width: 922, height: 630 })
+492817 ThreadId(7) <
+492817 ThreadId(7) > other
+492817 ThreadId(7) <
+492817 ThreadId(7) > other
+492817 ThreadId(7) <
+492817 ThreadId(7) > CursorEntered { device_id: DeviceId(DeviceId(0)) }
+492818 ThreadId(7) <
+492818 ThreadId(7) > CursorMoved { device_id: DeviceId(DeviceId(0)), position: PhysicalPosition { x: 453.0, y: 306.0 }, modifiers: ModifiersState(0x0) }
+492888 ThreadId(7) <
+492888 ThreadId(7) > ModifiersChanged(ModifiersState(0x0))
+492888 ThreadId(7) <
+492889 ThreadId(7) > Focused(false)
+492889 ThreadId(7) <
+492889 ThreadId(7) > CursorLeft { device_id: DeviceId(DeviceId(0)) }
+492889 ThreadId(7) <
+492890 ThreadId(7) to https://localhost:52148/song
+493003 ThreadId(7) said >
+493005 ThreadId(7) said <

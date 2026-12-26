@@ -1,0 +1,570 @@
+2026-12-26 09:32:07
+Full thread dump OpenJDK 64-Bit Server VM (21.0.13.1+2-LTS mixed mode, sharing)
+                 JDK version: OpenJDK Runtime Environment Temurin-21.0.13.1+2 (21.0.13.1+2) (build 21.0.13.1+2-LTS)
+
+Threads class SMR info:
+_java_thread_list=0x000001c5788f5b60, length=37, elements={
+0x000001c55ebbb450, 0x000001c57834d0b0, 0x000001c57834dd10, 0x000001c578684400,
+0x000001c578684e60, 0x000001c57868dcd0, 0x000001c57868e860, 0x000001c578694da0,
+0x000001c5786b5980, 0x000001c578816dd0, 0x000001c5788317d0, 0x000001c57d02c5b0,
+0x000001c57d02cc20, 0x000001c57d02f5b0, 0x000001c57d04bfb0, 0x000001c57d072470,
+0x000001c57d072ae0, 0x000001c57d074d40, 0x000001c57d08dc70, 0x000001c57d08c8c0,
+0x000001c57d08e990, 0x000001c57d08fd40, 0x000001c57d08d5e0, 0x000001c57d08e300,
+0x000001c57d08cf50, 0x000001c57d08f020, 0x000001c57d08f6b0, 0x000001c57d3e7f40,
+0x000001c57d3ead30, 0x000001c57d3e85d0, 0x000001c57d3ea010, 0x000001c57d3e92f0,
+0x000001c57d3ea6a0, 0x000001c57d3e8c60, 0x000001c57d7454d0, 0x000001c57d7461f0,
+0x000001c57d7447b0
+}
+
+"main" #1 [8964] prio=5 os_prio=0 cpu=265.62ms elapsed=45.19s tid=0x000001c55ebbb450 nid=8964 waiting on condition  [0x00000038a5afe000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700910280> (a kotlinx.coroutines.BlockingCoroutine)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:57)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlockingImpl(Builders.kt:30)
+	at kotlinx.coroutines.BuildersKt.runBlockingImpl(Unknown Source)
+	at kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK(Builders.concurrent.kt:172)
+	at kotlinx.coroutines.BuildersKt.runBlockingK(Unknown Source)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:22)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:20)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source)
+	at androidx.compose.ui.window.Application_desktopKt.application(Application.desktop.kt:115)
+	at androidx.compose.ui.window.Application_desktopKt.application$default(Application.desktop.kt:107)
+	at com.oneuibook.siren.next.desktop.MainKt.siren(Main.kt:82)
+	at com.oneuibook.siren.next.desktop.MainKt.main(Main.kt:52)
+
+   Locked ownable synchronizers:
+	- None
+
+"Reference Handler" #9 [1928] daemon prio=10 os_prio=2 cpu=0.00ms elapsed=45.12s tid=0x000001c57834d0b0 nid=1928 waiting on condition  [0x00000038a62ff000]
+   java.lang.Thread.State: RUNNABLE
+	at java.lang.ref.Reference.waitForReferencePendingList(java.base@21.0.13.1/Native Method)
+	at java.lang.ref.Reference.processPendingReferences(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.Reference$ReferenceHandler.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"Finalizer" #10 [4684] daemon prio=8 os_prio=1 cpu=0.00ms elapsed=45.12s tid=0x000001c57834dd10 nid=4684 in Object.wait()  [0x00000038a63ff000]
+   java.lang.Thread.State: WAITING (on object monitor)
+	at java.lang.Object.wait0(java.base@21.0.13.1/Native Method)
+	- waiting on <0x00000007003eba88> (a java.lang.ref.NativeReferenceQueue$Lock)
+	at java.lang.Object.wait(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Object.wait(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.NativeReferenceQueue.await(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.NativeReferenceQueue.remove(java.base@21.0.13.1/Unknown Source)
+	- locked <0x00000007003eba88> (a java.lang.ref.NativeReferenceQueue$Lock)
+	at java.lang.ref.Finalizer$FinalizerThread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"Signal Dispatcher" #11 [5244] daemon prio=9 os_prio=2 cpu=0.00ms elapsed=45.12s tid=0x000001c578684400 nid=5244 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"Attach Listener" #12 [748] daemon prio=5 os_prio=2 cpu=0.00ms elapsed=45.12s tid=0x000001c578684e60 nid=748 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"Service Thread" #13 [7044] daemon prio=9 os_prio=0 cpu=0.00ms elapsed=45.12s tid=0x000001c57868dcd0 nid=7044 runnable  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"Monitor Deflation Thread" #14 [3520] daemon prio=9 os_prio=0 cpu=0.00ms elapsed=45.12s tid=0x000001c57868e860 nid=3520 runnable  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"C2 CompilerThread0" #15 [10008] daemon prio=9 os_prio=2 cpu=1781.25ms elapsed=45.12s tid=0x000001c578694da0 nid=10008 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+   No compile task
+
+   Locked ownable synchronizers:
+	- None
+
+"C1 CompilerThread0" #17 [8956] daemon prio=9 os_prio=2 cpu=1390.62ms elapsed=45.12s tid=0x000001c5786b5980 nid=8956 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+   No compile task
+
+   Locked ownable synchronizers:
+	- None
+
+"Notification Thread" #18 [3960] daemon prio=9 os_prio=0 cpu=0.00ms elapsed=45.07s tid=0x000001c578816dd0 nid=3960 runnable  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"Common-Cleaner" #19 [9360] daemon prio=8 os_prio=1 cpu=0.00ms elapsed=45.06s tid=0x000001c5788317d0 nid=9360 waiting on condition  [0x00000038a6bfe000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000007003ec328> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.await(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.remove(java.base@21.0.13.1/Unknown Source)
+	at jdk.internal.ref.CleanerImpl.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+	at jdk.internal.misc.InnocuousThread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"Java2D Disposer" #23 [6748] daemon prio=10 os_prio=2 cpu=0.00ms elapsed=44.91s tid=0x000001c57d02c5b0 nid=6748 waiting on condition  [0x00000038a6eff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700417200> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.await(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.remove(java.base@21.0.13.1/Unknown Source)
+	at sun.java2d.Disposer.run(java.desktop@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"AWT-Shutdown" #24 [2772] prio=5 os_prio=0 cpu=0.00ms elapsed=44.91s tid=0x000001c57d02cc20 nid=2772 in Object.wait()  [0x00000038a6ffe000]
+   java.lang.Thread.State: WAITING (on object monitor)
+	at java.lang.Object.wait0(java.base@21.0.13.1/Native Method)
+	- waiting on <0x0000000700417350> (a java.lang.Object)
+	at java.lang.Object.wait(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Object.wait(java.base@21.0.13.1/Unknown Source)
+	at sun.awt.AWTAutoShutdown.run(java.desktop@21.0.13.1/Unknown Source)
+	- locked <0x0000000700417350> (a java.lang.Object)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"AWT-Windows" #25 [5516] daemon prio=6 os_prio=0 cpu=78.12ms elapsed=44.91s tid=0x000001c57d02f5b0 nid=5516 runnable  [0x00000038a70ff000]
+   java.lang.Thread.State: RUNNABLE
+	at sun.awt.windows.WToolkit.eventLoop(java.desktop@21.0.13.1/Native Method)
+	at sun.awt.windows.WToolkit.run(java.desktop@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"Reference Cleaner" #27 [2708] daemon prio=5 os_prio=0 cpu=0.00ms elapsed=44.89s tid=0x000001c57d04bfb0 nid=2708 waiting on condition  [0x00000038a71fe000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000007004175d8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.await(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.remove(java.base@21.0.13.1/Unknown Source)
+	at org.jetbrains.skia.impl.Cleaner._init_$lambda$0(Managed.jvm.kt:131)
+	at org.jetbrains.skia.impl.Cleaner$$Lambda/0x800000051.invoke(Unknown Source)
+	at kotlin.concurrent.ThreadsKt$thread$thread$1.run(Thread.kt:32)
+
+   Locked ownable synchronizers:
+	- None
+
+"DefaultDispatcher-worker-1" #28 [8060] daemon prio=5 os_prio=0 cpu=671.88ms elapsed=44.87s tid=0x000001c57d072470 nid=8060 waiting on condition  [0x00000038a72fe000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.park(CoroutineScheduler.kt:833)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.tryPark(CoroutineScheduler.kt:781)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:751)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+
+   Locked ownable synchronizers:
+	- None
+
+"DefaultDispatcher-worker-2" #29 [9732] daemon prio=5 os_prio=0 cpu=0.00ms elapsed=44.87s tid=0x000001c57d072ae0 nid=9732 waiting on condition  [0x00000038a73ff000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.park(CoroutineScheduler.kt:833)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.tryPark(CoroutineScheduler.kt:781)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:751)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+
+   Locked ownable synchronizers:
+	- None
+
+"DefaultDispatcher-worker-3" #30 [7376] daemon prio=5 os_prio=0 cpu=0.00ms elapsed=44.87s tid=0x000001c57d074d40 nid=7376 waiting on condition  [0x00000038a74ff000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.park(CoroutineScheduler.kt:833)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.tryPark(CoroutineScheduler.kt:781)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:751)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+
+   Locked ownable synchronizers:
+	- None
+
+"kotlinx.coroutines.DefaultExecutor" #31 [8572] daemon prio=5 os_prio=0 cpu=15.62ms elapsed=44.87s tid=0x000001c57d08dc70 nid=8572 waiting on condition  [0x00000038a75ff000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700417a90> (a kotlinx.coroutines.DefaultExecutor)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at kotlinx.coroutines.DefaultExecutor.run(DefaultExecutor.kt:118)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"AWT-EventQueue-1" #35 [1556] prio=6 os_prio=0 cpu=1218.75ms elapsed=44.82s tid=0x000001c57d08c8c0 nid=1556 waiting on condition  [0x00000038a79fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x000000070041e7a0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.awt.EventQueue.getNextEvent(java.desktop@21.0.13.1/Unknown Source)
+	at java.awt.EventDispatchThread.pumpOneEventForFilters(java.desktop@21.0.13.1/Unknown Source)
+	at java.awt.EventDispatchThread.pumpEventsForFilter(java.desktop@21.0.13.1/Unknown Source)
+	at java.awt.EventDispatchThread.pumpEventsForHierarchy(java.desktop@21.0.13.1/Unknown Source)
+	at java.awt.EventDispatchThread.pumpEvents(java.desktop@21.0.13.1/Unknown Source)
+	at java.awt.EventDispatchThread.pumpEvents(java.desktop@21.0.13.1/Unknown Source)
+	at java.awt.EventDispatchThread.run(java.desktop@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-meter" #20 [2160] daemon prio=5 os_prio=0 cpu=62.50ms elapsed=44.82s tid=0x000001c57d08e990 nid=2160 waiting on condition  [0x00000038a7aff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x000000070042dfd8> (a com.oneuibook.siren.next.desktop.meter.WindowThread)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+	at com.oneuibook.siren.next.desktop.meter.WindowThread.look(WindowThread.kt:100)
+	at com.oneuibook.siren.next.desktop.meter.WindowThread.looker$look(WindowThread.kt:43)
+	at com.oneuibook.siren.next.desktop.meter.WindowThread$$Lambda/0x800000010.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"JNA Cleaner" #36 [10036] daemon prio=5 os_prio=0 cpu=0.00ms elapsed=44.81s tid=0x000001c57d08fd40 nid=10036 waiting on condition  [0x00000038a7bff000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700910630> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.await(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.remove(java.base@21.0.13.1/Unknown Source)
+	at com.sun.jna.internal.Cleaner$CleanerThread.run(Cleaner.java:154)
+
+   Locked ownable synchronizers:
+	- None
+
+"TimerQueue" #38 [4752] daemon prio=5 os_prio=0 cpu=15.62ms elapsed=44.51s tid=0x000001c57d08d5e0 nid=4752 waiting on condition  [0x00000038a7cff000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700910778> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.DelayQueue.take(java.base@21.0.13.1/Unknown Source)
+	at javax.swing.TimerQueue.run(java.desktop@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- <0x0000000700814bb0> (a java.util.concurrent.locks.ReentrantLock$NonfairSync)
+
+"skiko-dispatcher-to-block-on" #40 [9776] daemon prio=5 os_prio=0 cpu=78.12ms elapsed=44.20s tid=0x000001c57d08e300 nid=9776 waiting on condition  [0x00000038a81fe000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000007009337f0> (a java.util.concurrent.SynchronousQueue$Transferer)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.LinkedTransferQueue$DualNode.await(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.SynchronousQueue$Transferer.xferLifo(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.SynchronousQueue.xfer(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.SynchronousQueue.poll(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"Cleaner-0" #41 [5620] daemon prio=8 os_prio=1 cpu=0.00ms elapsed=44.19s tid=0x000001c57d08cf50 nid=5620 waiting on condition  [0x00000038a82ff000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700956ce8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.await(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.remove(java.base@21.0.13.1/Unknown Source)
+	at jdk.internal.ref.CleanerImpl.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+	at jdk.internal.misc.InnocuousThread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"Cleaner-1" #43 [8560] daemon prio=8 os_prio=1 cpu=0.00ms elapsed=44.17s tid=0x000001c57d08f020 nid=8560 waiting on condition  [0x00000038a83ff000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700956db0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.await(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/Unknown Source)
+	at java.lang.ref.ReferenceQueue.remove(java.base@21.0.13.1/Unknown Source)
+	at jdk.internal.ref.CleanerImpl.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+	at jdk.internal.misc.InnocuousThread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-my-covers" #44 [7896] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=44.15s tid=0x000001c57d08f6b0 nid=7896 waiting on condition  [0x00000038a84fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700956eb8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-prefs" #45 [4256] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=44.13s tid=0x000001c57d3e7f40 nid=4256 waiting on condition  [0x00000038a85fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700933998> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-net-scan" #46 [4468] daemon prio=1 os_prio=-2 cpu=31.25ms elapsed=44.05s tid=0x000001c57d3ead30 nid=4468 waiting on condition  [0x00000038a92ff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700933b18> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-io" #47 [4420] daemon prio=6 os_prio=0 cpu=31.25ms elapsed=44.05s tid=0x000001c57d3e85d0 nid=4420 waiting on condition  [0x00000038a93ff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000007009570b0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-net-cache" #48 [9108] daemon prio=1 os_prio=-2 cpu=0.00ms elapsed=44.00s tid=0x000001c57d3ea010 nid=9108 waiting on condition  [0x00000038a94ff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700910968> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-scan" #49 [10192] daemon prio=1 os_prio=-2 cpu=15.62ms elapsed=43.98s tid=0x000001c57d3e92f0 nid=10192 waiting on condition  [0x00000038a95ff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700933c78> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-soloist" #50 [3552] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=43.49s tid=0x000001c57d3ea6a0 nid=3552 waiting on condition  [0x00000038a98ff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700957198> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-later" #51 [812] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=43.48s tid=0x000001c57d3e8c60 nid=812 waiting on condition  [0x00000038a9bfe000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700933d60> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-keys" #53 [6196] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=43.47s tid=0x000001c57d7454d0 nid=6196 waiting on condition  [0x00000038a9cfe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x0000000700910a50> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"skiko-dispatcher-to-block-on" #54 [7460] daemon prio=5 os_prio=0 cpu=78.12ms elapsed=43.06s tid=0x000001c57d7461f0 nid=7460 waiting on condition  [0x00000038aa6fe000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000007009337f0> (a java.util.concurrent.SynchronousQueue$Transferer)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.LinkedTransferQueue$DualNode.await(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.SynchronousQueue$Transferer.xferLifo(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.SynchronousQueue.xfer(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.SynchronousQueue.poll(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-check-pages" #56 [9804] daemon prio=5 os_prio=0 cpu=15.62ms elapsed=34.89s tid=0x000001c57d7447b0 nid=9804 runnable  [0x00000038aa9ff000]
+   java.lang.Thread.State: RUNNABLE
+	at sun.nio.ch.Net.accept(java.base@21.0.13.1/Native Method)
+	at sun.nio.ch.NioSocketImpl.accept(java.base@21.0.13.1/Unknown Source)
+	at java.net.ServerSocket.implAccept(java.base@21.0.13.1/Unknown Source)
+	at java.net.ServerSocket.platformImplAccept(java.base@21.0.13.1/Unknown Source)
+	at java.net.ServerSocket.implAccept(java.base@21.0.13.1/Unknown Source)
+	at sun.security.ssl.SSLServerSocketImpl.accept(java.base@21.0.13.1/Unknown Source)
+	at com.oneuibook.siren.next.desktop.LyricsWebCheck$Pages._init_$lambda$0(LyricsWebCheck.kt:201)
+	at com.oneuibook.siren.next.desktop.LyricsWebCheck$Pages$$Lambda/0x000001c5061370a0.invoke(Unknown Source)
+	at kotlin.concurrent.ThreadsKt$thread$thread$1.run(Thread.kt:32)
+
+   Locked ownable synchronizers:
+	- <0x0000000700e70d10> (a java.util.concurrent.locks.ReentrantLock$NonfairSync)
+
+"GC Thread#3" os_prio=2 cpu=31.25ms elapsed=44.84s tid=0x000001c57d0281f0 nid=2760 runnable  
+
+"GC Thread#1" os_prio=2 cpu=31.25ms elapsed=44.84s tid=0x000001c57d027a90 nid=10228 runnable  
+
+"GC Thread#2" os_prio=2 cpu=31.25ms elapsed=44.84s tid=0x000001c57d0276e0 nid=1012 runnable  
+
+"VM Thread" os_prio=2 cpu=15.62ms elapsed=45.13s tid=0x000001c5783250d0 nid=4912 runnable  
+
+"VM Periodic Task Thread" os_prio=2 cpu=46.88ms elapsed=45.13s tid=0x000001c5783134e0 nid=6388 waiting on condition  
+
+"G1 Service" os_prio=2 cpu=0.00ms elapsed=45.19s tid=0x000001c5781d82f0 nid=5964 runnable  
+
+"G1 Refine#0" os_prio=2 cpu=15.62ms elapsed=45.19s tid=0x000001c55ec6e680 nid=3860 runnable  
+
+"G1 Conc#0" os_prio=2 cpu=0.00ms elapsed=45.19s tid=0x000001c55ec34ba0 nid=6236 runnable  
+
+"G1 Main Marker" os_prio=2 cpu=0.00ms elapsed=45.19s tid=0x000001c55ec34090 nid=9320 runnable  
+
+"GC Thread#0" os_prio=2 cpu=31.25ms elapsed=45.19s tid=0x000001c55ec20a70 nid=7880 runnable  
+
+JNI global refs: 2831, weak refs: 434
+

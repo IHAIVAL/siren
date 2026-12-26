@@ -1,0 +1,52 @@
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: nothing
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1008x712 dp, 1008x712 px, scale 1.00, screen 1024x768 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 164, libraries 170, settings 1018, library 1080, players 1113, window 1569, own songs 1604, first page 1656 ms; classes read ahead: yes; the last to the first page: 1656 ms
+frames, one stays 15.6 ms on the screen:
+  page: 12 in 1 goes, middle 28.5, 95 % 182.0, longest 182.0 ms, 5 over 31.3 (thread held 0, made 1, drawn 4)
+  still for 55 s: 11 frames; while a song played, 0 s: 0
+  the longest: 182.0 page (held 0.0, made 0.0, drawn 182.0), 67.4 page (held 0.8, made 4.2, drawn 62.4), 47.5 page (held 6.8, made 16.8, drawn 23.9), 44.9 page (held 0.4, made 1.6, drawn 42.9), 37.0 page (held 1.0, made 19.5, drawn 16.6)
+the window's thread was held over 50 ms while it started: 3 times, 1173 ms, longest 583 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms String.toCharArray < StringUTF16.getChar
+  30 ms ShellKt.gone < LayoutNodeLayoutDelegate.getNextChildPlaceOrder$org_jetbrains_compose_ui_ui
+  30 ms MethodHandles.findConstructor < String.startsWith
+  30 ms ShellKt.gone < TextUnit.getRawType
+  30 ms PlayBarKt.Tail < MethodHandleNatives.resolve
+  30 ms SirenWindowKt.SirenWindow < LifecycleRegistry.forwardPass
+  30 ms PageHostKt.PageHost < ClassLoader.defineClass0
+  30 ms Canvas.drawPicture < CanvasKt._nDrawPicture
+  30 ms SirenWindowKt.SirenWindow < AppContext.getAppContext
+the window's thread was held over 50 ms since then: 1 times, 59 ms, longest 59 ms
+  30 ms PcTray.icon < DataBuffer.getDataTypeSize
+folders: 0, songs 0, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in, sign-in: accounts.spotify.com > closed
+lyrics on the web: google 0 searches, the last: not asked; browser opened 1 times, the last: open
+canvas: wifi, 0 songs with one, 0 without
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 790,720 32x48, buttons placed 1
+errors: none
+
+lyrics on the web: the page did not come: asked [/song after 1559 ms], it is silent, google 0 searches, the last: not asked; browser opened 1 times, the last: open

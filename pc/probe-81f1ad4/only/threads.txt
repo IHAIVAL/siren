@@ -1,0 +1,12 @@
+
+   Id ThreadState WaitReason   TotalProcessorTime
+   -- ----------- ----------   ------------------
+ 5292     Running              00:00:33.6875000
+10008        Wait Unknown      00:00:01.7812500
+ 8956        Wait Unknown      00:00:01.3906250
+ 1556        Wait UserRequest  00:00:01.2187500
+ 8060        Wait UserRequest  00:00:00.6718750
+ 8964        Wait UserRequest  00:00:00.2656250
+ 8792        Wait EventPairLow 00:00:00.1718750
+ 4120        Wait EventPairLow 00:00:00.1250000
+
