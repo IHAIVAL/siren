@@ -67,7 +67,7 @@ internal class ShareOwn(val song: LocalSong, private val atMs: Long) {
         val n = withContext(Dispatchers.IO) {
             runCatching { files.bytes(song).use { b -> SongKind.of(b::read) to b.size } }.getOrNull()
         }
-        if (n == null) { if (sent) { noFile = if (song.net != null) R.string.net_away else R.string.share_file_none; sent = false }; return }
+        if (n == null) { if (sent) { noFile = if (song.server != null) R.string.net_away else R.string.share_file_none; sent = false }; return }
         noFile = null
         val kind = n.first
         if (kind == null) { odd = true; sent = false } else note = Note(kind, SongKind.name(song.title, song.artist) + "." + kind.ext, n.second)
@@ -98,7 +98,7 @@ internal class ShareOwn(val song: LocalSong, private val atMs: Long) {
             if (part == null) best = sound?.at
             return true
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
-            noSound = if (song.net != null && e !is SoundFileException.Unsupported) R.string.net_away else R.string.share_sound_none
+            noSound = if (song.server != null && e !is SoundFileException.Unsupported) R.string.net_away else R.string.share_sound_none
             return false
         }
     }

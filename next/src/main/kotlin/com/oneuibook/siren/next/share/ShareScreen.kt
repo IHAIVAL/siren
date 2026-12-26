@@ -271,7 +271,7 @@ private fun Pictures(app: SirenApp, c: ShareChoice, back: () -> Unit, leave: () 
                         else ready?.let { withContext(Dispatchers.IO) { ShareCard.write(ctx, it, if (song) "song" else "lyrics") } }
                     if (f != null) send(f, copy) else say(if (c.kind == ShareKind.VIDEO) R.string.share_no_video else R.string.action_failed)
                 } catch (e: NoRoom) { say(R.string.share_no_room) } catch (e: IOException) {
-                    Log.w("Siren", "share song", e); say(if (own?.song?.net != null) R.string.net_away else R.string.share_file_none)
+                    Log.w("Siren", "share song", e); say(if (own?.song?.server != null) R.string.net_away else R.string.share_file_none)
                 } finally { fetching = false }
                 making = null
             }

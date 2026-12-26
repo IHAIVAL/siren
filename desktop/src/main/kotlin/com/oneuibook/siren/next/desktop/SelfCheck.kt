@@ -12,6 +12,7 @@ import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.SoundEngine
 import com.oneuibook.siren.next.core.ffi.SoundEvents
+import com.oneuibook.siren.next.core.ffi.SoundFile
 import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.app.report
@@ -39,9 +40,12 @@ import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.playback.SongVideos
 import com.oneuibook.siren.next.share.ClipTimes
+import com.oneuibook.siren.next.share.FileBytes
+import com.oneuibook.siren.next.share.FilmSound
 import com.oneuibook.siren.next.share.ShareCard
 import com.oneuibook.siren.next.share.ShareClip
 import com.oneuibook.siren.next.share.ShareMotion
+import com.oneuibook.siren.next.share.Stretch
 import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
@@ -68,11 +72,15 @@ import java.awt.event.WindowEvent
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.imageio.ImageIO
 import kotlin.concurrent.thread
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.system.exitProcess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -438,7 +446,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         lines += Meter.frames.lines()
     }
 
-    /** What is shared (docs/PC_FEATURES_PLAN.md 5.7): a film of two lines and one of [song]'s clip, each read again, and a picture on Windows' clipboard. */
+    /** What is shared (docs/PC_FEATURES_PLAN.md 5.7, SHARE_SOUND_PLAN.md): films of two lines and of [song]'s clip, silent and with a note of ours to be heard, each read again, and a picture with a song file on Windows' clipboard. */
     private suspend fun share(window: ComposeWindow, song: Track) {
         val lines = ArrayList<String>()
         fun bad(what: String) { wrong += "share: $what"; lines += "FAIL $what" }
@@ -456,11 +464,14 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             Bitmap.createBitmap(r.w, r.h, Bitmap.Config.ARGB_8888).also { b -> b.memory { at, pitch -> r.draw(at, pitch, b.width, b.height) } }
         }
         fun away(a: Int, b: Int) = maxOf(abs((a shr 16 and 255) - (b shr 16 and 255)), abs((a shr 8 and 255) - (b shr 8 and 255)), abs((a and 255) - (b and 255)))
-        fun facts(f: File, w: Int, h: Int, pictures: Int, ms: Long) {
+        fun facts(f: File, w: Int, h: Int, pictures: Int, ms: Long, heard: Boolean = false) {
             val was = clips.facts(f)
             lines += "${f.name}: $was, ${f.length()} bytes, ${Films.says}"
             if (was.w != w || was.h != h || was.pictures != pictures || abs(was.ms - ms) > 100) bad("${f.name}: $was, not ${w}x$h with $pictures pictures in $ms ms")
-            if (hasSound(f)) bad("${f.name} has a sound track")
+            if (!heard) { if (hasSound(f)) bad("${f.name} has a sound track"); return }
+            val at = noteAt(f)
+            lines += "${f.name}: the note is heard from $at ms on"
+            if (at !in QUIET_MS - 80..QUIET_MS + 80) bad("${f.name}: the note is heard at $at ms, not at $QUIET_MS")
         }
 
         val said = listOf("한 줄을 부르는 동안" to "while a line is sung", "글자가 하나씩 켜집니다" to null).mapIndexed { i, (t, tr) ->
@@ -496,19 +507,44 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             if (away(c, 0xFFFF0000.toInt()) > 60) bad("not the clip's red: ${Integer.toHexString(c)}")
         }
 
+        // (the same lines over the clip, and heard; then the song's still card for as long as its note)
+        val note = note()
+        val wide = ShareCard.over(plan, art)
+        val lay = ShareMotion(plan, art, wide.picture, words, note.at, wide.at)
+        val both = File(out, "share_lyrics_clip.mp4")
+        Films.write(films, clips, both, clip, lay, note) {}
+        facts(both, wide.picture.width, wide.picture.height / 2 * 2, clips.facts(both).pictures, note.ms, heard = true)
+        val one = ShareMotion(alone, art, ShareCard.draw(alone, art), ShareCard.Words(song.title, song.artist), note.at)
+        val heard = File(out, "share_song_heard.mp4")
+        Films.write(films, heard, one, note) {}
+        facts(heard, ShareCard.W, alone.h / 2 * 2, one.frames, note.ms, heard = true)
+
         val png = app.shareOut.picture(card, "${ShareOut.name("시험", song.artist)}.png")
-        app.shareOut.clipboard(ShareOut.Parcel(png, card))
+        val parcel = listOf(png, app.shareOut.song(FileBytes.of(heard), "${ShareOut.name("시험", song.artist)}.m4a") {})
+        app.shareOut.clipboard(ShareOut.Parcel(parcel, card))
         val board = Toolkit.getDefaultToolkit().systemClipboard
         val files = runCatching { board.getData(DataFlavor.javaFileListFlavor) }
         val image = runCatching { board.getData(DataFlavor.imageFlavor) as java.awt.Image }
         lines += "clipboard: $files, ${image.map { "${it.getWidth(null)}x${it.getHeight(null)}" }}"
-        if ((files.getOrNull() as? List<*>)?.singleOrNull() != png || image.getOrNull()?.getWidth(null) != card.width) bad("the clipboard has not got it")
+        if (files.getOrNull() != parcel || image.getOrNull()?.getWidth(null) != card.width) bad("the clipboard has not got it")
 
         onWindow { app.sharing = ShareJob(song.title, song.artist, song.artUrl, song, said, 0, song = song) }
         delay(3000)
         picture(window, "share_window")
         onWindow { app.sharing = null }
         delay(700)
+    }
+
+    /** Three seconds of sound: [QUIET_MS] of silence, then a note. */
+    private fun note(rate: Int = 48_000) = FilmSound(Stretch(0, 3000), rate, ByteBuffer.allocate(3 * rate * 4).order(ByteOrder.LITTLE_ENDIAN).apply {
+        for (i in 0 until 3 * rate) (if (i < QUIET_MS * rate / 1000) 0.0 else sin(i * 2 * PI * 440 / rate) * 12_000).toInt().toShort().let { putShort(it); putShort(it) }
+    }.array())
+
+    /** From when on [f] is heard, ms, as Siren itself reads it; -1: never. */
+    private fun noteAt(f: File): Int = SoundFile.ofPath(f.path).use { s ->
+        val p = s.part(0uL, 3000uL, 0u, 0u)
+        val b = ByteBuffer.wrap(p.pcm).order(ByteOrder.LITTLE_ENDIAN)
+        (0 until b.capacity() / 4).firstOrNull { abs(b.getShort(it * 4).toInt()) > 3000 }?.let { (it * 1000L / p.rate.toInt()).toInt() } ?: -1
     }
 
     /** Whether [f] says it has a sound track. */
@@ -895,6 +931,8 @@ class SelfCheck(private val app: PcApp, private val out: File) {
 
     companion object {
         private const val SONGS = 24
+        /** How long the note of the films made here is waited for. */
+        private const val QUIET_MS = 1000
         /** What stands in words.mp4: from the first second on, one every four. */
         private val BURNT = listOf("너의 목소리가 들려", "밤하늘에 별이 내려", "먼 도시의 불빛을 보며", "내일도 분명 노래할 테니", "우리는 다시 만날 거야")
         /** How much of two pictures of the same page is the same at least. */

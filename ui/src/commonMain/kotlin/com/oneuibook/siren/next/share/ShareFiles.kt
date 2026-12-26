@@ -3,7 +3,10 @@ package com.oneuibook.siren.next.share
 import com.oneuibook.siren.next.core.ffi.SoundFile
 import com.oneuibook.siren.next.local.LocalSong
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 
 /**
  * How this device gets at the user's own songs, for sharing (docs/SHARE_SOUND_PLAN.md 5, 6): the phone's
@@ -36,6 +39,20 @@ interface SongBytes : AutoCloseable {
 
     /** Up to [n] bytes from [at] on; none at the end. */
     fun read(at: Long, n: Int): ByteArray
+}
+
+/** [size] bytes of [c] from [from] on; closing it closes [file]. */
+internal class FileBytes(private val c: FileChannel, private val from: Long, override val size: Long, private val file: AutoCloseable) : SongBytes {
+    override fun read(at: Long, n: Int): ByteArray {
+        val b = ByteBuffer.allocate(minOf(n.toLong(), size - at).coerceAtLeast(0).toInt())
+        while (b.hasRemaining()) if (c.read(b, from + at + b.position()) < 0) break
+        return b.array().copyOf(b.position())
+    }
+    override fun close() = file.close()
+
+    companion object {
+        fun of(f: File): SongBytes = FileInputStream(f).let { FileBytes(it.channel, 0, it.channel.size(), it) }
+    }
 }
 
 /** There is no room for a copy of the song. */

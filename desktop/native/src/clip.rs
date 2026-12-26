@@ -145,9 +145,10 @@ pub(crate) mod os {
         MF_MT_MINIMUM_DISPLAY_APERTURE, MF_MT_SUBTYPE, MF_MT_VIDEO_NOMINAL_RANGE, MF_MT_VIDEO_ROTATION,
         MF_MT_YUV_MATRIX, MF_OPENMODE_FAIL_IF_NOT_EXIST, MF_SOURCE_READER_ALL_STREAMS, MF_SOURCE_READER_DISABLE_DXVA,
         MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED, MF_SOURCE_READERF_ENDOFSTREAM,
-        MF_SOURCE_READERF_ERROR, MF_VERSION, MF2DBuffer_LockFlags_Read, MFMediaType_Video, MFNominalRange_0_255,
-        MFSTARTUP_LITE, MFVideoArea, MFVideoFormat_NV12, MFVideoTransferMatrix_BT601, MFVideoTransferMatrix_BT709,
-        MFVideoTransferMatrix_BT2020_10, MFVideoTransferMatrix_BT2020_12, MFVideoTransferMatrix_SMPTE240M,
+        MF_SOURCE_READERF_ERROR, MF_VERSION, MF2DBuffer_LockFlags_Read, MFMediaType_Audio, MFMediaType_Video,
+        MFNominalRange_0_255, MFSTARTUP_LITE, MFVideoArea, MFVideoFormat_NV12, MFVideoTransferMatrix_BT601,
+        MFVideoTransferMatrix_BT709, MFVideoTransferMatrix_BT2020_10, MFVideoTransferMatrix_BT2020_12,
+        MFVideoTransferMatrix_SMPTE240M,
     };
     use windows::Win32::System::Com::CoIncrementMTAUsage;
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
@@ -234,10 +235,19 @@ pub(crate) mod os {
 
         /// A video of `kind`, of which nothing else is said yet.
         pub(crate) fn video(&self, kind: &GUID) -> windows_core::Result<IMFMediaType> {
-            // SAFETY: as above; the two are what makes it a video of that kind.
+            self.media(&MFMediaType_Video, kind)
+        }
+
+        /// Sound of `kind`, as above.
+        pub(crate) fn sound(&self, kind: &GUID) -> windows_core::Result<IMFMediaType> {
+            self.media(&MFMediaType_Audio, kind)
+        }
+
+        fn media(&self, of: &GUID, kind: &GUID) -> windows_core::Result<IMFMediaType> {
+            // SAFETY: as above; the two are what makes it one of that kind.
             unsafe {
                 let t: IMFMediaType = made(|out| (self.media_type)(out))?;
-                t.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
+                t.SetGUID(&MF_MT_MAJOR_TYPE, of)?;
                 t.SetGUID(&MF_MT_SUBTYPE, kind)?;
                 Ok(t)
             }
@@ -286,6 +296,39 @@ pub(crate) mod os {
                 Ok(reader)
             }
         }
+    }
+
+    /// What Windows' own decoder hears of the film at `path`, for the tests: 16 bits left and right in turn, from how many
+    /// hundreds of nanoseconds on.
+    #[cfg(test)]
+    pub(crate) fn heard(path: &str) -> Result<(i64, Vec<i16>), DesktopError> {
+        use windows::Win32::Media::MediaFoundation::{MF_SOURCE_READER_FIRST_AUDIO_STREAM, MFAudioFormat_PCM};
+        const SOUND: u32 = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32;
+        let windows = Foundation::get()?;
+        let reader = windows.reader(&From::File(path.to_owned()))?;
+        let read = || -> windows_core::Result<(i64, Vec<i16>)> {
+            let (mut from, mut all) = (None, Vec::new());
+            // SAFETY: as in `reader` and `Reader::next`.
+            unsafe {
+                reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)?;
+                reader.SetStreamSelection(SOUND, true)?;
+                reader.SetCurrentMediaType(SOUND, None, &windows.sound(&MFAudioFormat_PCM)?)?;
+                loop {
+                    let (mut flags, mut at, mut sample) = (0, 0, None);
+                    reader.ReadSample(SOUND, 0, None, Some(&mut flags), Some(&mut at), Some(&mut sample))?;
+                    if let Some(s) = sample {
+                        from.get_or_insert(at);
+                        with_bytes(&s.ConvertToContiguousBuffer()?, |b, _| {
+                            all.extend(b.as_chunks().0.iter().map(|c| i16::from_le_bytes(*c)));
+                        })?;
+                    }
+                    if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                        return Ok((from.unwrap_or_default(), all));
+                    }
+                }
+            }
+        };
+        read().map_err(|e| refused("the sound", e))
     }
 
     /// The function `name` of Windows' own `file`.
