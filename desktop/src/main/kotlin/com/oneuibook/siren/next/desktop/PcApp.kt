@@ -351,6 +351,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         // (nothing here says that the network is back, as Android does)
         shared.start()
         shared.onNetworkBack()
+        lyrics.onNetworkBack(store.value)
         sync.onAppEvent()
         if (auth.loggedIn) connect.onForeground()
         io.execute { lookAtNetwork() }

@@ -191,7 +191,8 @@ internal fun PcApp.makeLyrics() {
         wantKo = ::wantKo,
         pastedLabel = { getString(R.string.lyrics_src_pasted) },
         changed = { t -> lyrics.again(t) },
-        fillAuto = { q, base, key -> fill.run(q, base, wantKo(), key, browse.lyrics.asked(sync = false))?.let { r -> MachineTranslate.lay(this, prefs, r) ?: r } })
+        fillAuto = { q, base, key -> fill.run(q, base, wantKo(), key, browse.lyrics.asked(sync = false))?.let { r -> MachineTranslate.lay(this, prefs, r) ?: r } },
+        kept = { t -> lyrics.kept(t.id) })
     val yt = YouTube(http, YtmStream::details)
     lyricsLink.captions = { _, video -> yt.fromVideo(YouTube.Video(video, video, "", 0L, false), null, wantKo()) }
     lyricsLink.readVideo = { t, video -> VideoOcr.readNow(this, t, video) { code -> say(getString(VideoOcr.outcomeText(code))) } }
