@@ -82,6 +82,7 @@ import com.oneuibook.siren.next.playlist.SharedLikes
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.settings.AccentFit
 import com.oneuibook.siren.next.settings.CanvasLook
+import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.SpotifyApi
@@ -210,6 +211,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         YtmFallback.onStopped = { say(getString(R.string.fallback_signed_out)) }
         takeOver(PcVault(File(dir, "vault")), settings, prefs)
         Looks.totalAtFirst = true
+        Ground.atFirst = Ground.PICTURE
         Looks.load(prefs)
         CanvasLook.load(prefs)
         lookAtColour()
@@ -369,8 +371,6 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
     /** ▶/⏸; what stands still in Spotify's app beside Siren goes on in Siren's own player when that can bring lossless. */
     fun toggle() { if (besideLossless && !store.value.playback.playing && store.value.track != null) connect.takeHere(play = true) else play.toggle() }
-
-    override fun looksCame(keys: Set<String>) { super.looksCame(keys); shell.coversAgain() }
 
     /** Siren in another language at once: the window draws itself anew ([PcLanguage.now]), and what had read its words before reads them again. */
     fun speak(l: String, keepLyrics: Boolean = false) {

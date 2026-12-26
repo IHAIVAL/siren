@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.BuildConfig
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.AccountButton
-import com.oneuibook.siren.next.browse.AlbumWash
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseModel
@@ -492,6 +491,23 @@ private fun Appearance(m: BrowseModel) {
         AccentSwatches(m, Modifier.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 10.dp), 10.dp)
     }
     Caption(stringResource(R.string.accent_note))
+    Grounds(m)
+}
+
+/** 바탕 and 진하기 (user's card 12-26, [Ground]); was the album wash's switch among 홈·탐색 화면 (user 12-01). */
+@Composable
+private fun Grounds(m: BrowseModel) {
+    val names = mapOf(Ground.COLOUR to R.string.ground_colour, Ground.NONE to R.string.ground_none)
+    Group(stringResource(R.string.ground)) {
+        names.entries.forEachIndexed { i, (g, name) -> if (i > 0) GroupSeparator(); Option(stringResource(name), g == Ground.now) { Ground.set(m.prefs, g) } }
+    }
+    Caption(stringResource(R.string.ground_note))
+    if (Ground.now == Ground.NONE) return
+    Group(null) {
+        GroupRow(stringResource(R.string.ground_strength), BIcon.SLIDERS, "${Ground.strength}%")
+        OneUiSlider(Ground.strength / Ground.FULL.toFloat(), 20, Modifier.padding(horizontal = 4.dp).testTag("ground_strength")) { Ground.setStrength(m.prefs, Math.round(it * Ground.FULL)) }
+    }
+    Caption(stringResource(R.string.ground_strength_note))
 }
 
 /** The accent's ten swatches, five to a row [gap] apart, and the custom one's sliders while it is chosen (테마와 색, the guide's colour card). */
@@ -593,15 +609,11 @@ private fun NavBar(m: BrowseModel) {
 
 /**
  * 3.7.0 S1: 홈·탐색 화면 (route "look_home", the old "content" too): the home's rows on their board, then the browse
- * pages' looks that were on 화면 (the album wash, titles under the art, the artist page's Apple look).
+ * pages' looks that were on 화면 (titles under the art, the artist page's Apple look).
  */
 @Composable
 private fun HomeLook(m: BrowseModel, a: BrowseActions, home: HomeBoard) {
     HomeRowsSetting(m, a, home)
-    // (user 12-01: the cover-colour wash behind home and explore can be switched off)
-    var wash by remember { mutableStateOf(m.prefs.getBoolean(AlbumWash.PREF, true)) }
-    Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply(); m.washSet++ } }
-    Caption(stringResource(R.string.explore_wash_note))
     // (old AppearancePage, user 12-02 shelf motion: off puts the titles on the covers of Explore's album and playlist shelves)
     var below by remember { mutableStateOf(Looks.titlesBelow) }
     Group(null) { Toggle(BIcon.ALBUM, stringResource(R.string.shelf_titles_below), below) { below = it; Looks.set(m.prefs, Looks.TITLES_BELOW, it) } }

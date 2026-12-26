@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.look.glassSource
+import com.oneuibook.siren.next.settings.Ground
 import dev.chrisbanes.haze.rememberHazeState
 import java.io.File
 
@@ -76,7 +77,7 @@ internal fun BrowseHost(
     val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
     val look = Look(dark, accent ?: m.app.accent(ctx, dark, accentKey, m.coverAccent).also { rgb.hashCode() })
     val holder = rememberSaveableStateHolder()
-    val wash = rememberWash(if (washOn(m)) cover else emptyList(), dark)
+    val wash = rememberWash(if (Ground.now != Ground.NONE) cover else emptyList(), dark) { Ground.strength / Ground.FULL.toFloat() }
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
     CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu, LocalTileGrow provides m.grow, LocalHomeWash provides wash) {
         val stack = m.stack()
@@ -191,8 +192,6 @@ internal fun BrowseHost(
     }
 }
 
-private fun washOn(m: BrowseModel) = m.washSet >= 0 && m.looked >= 0 && m.prefs.getBoolean(AlbumWash.PREF, true)
-
 /** What the pages' pane shows: the tab, how deep, and the page itself ([route] null: the tab's first page). */
 internal data class Shown(val tab: Tab, val depth: Int, val route: Route?)
 
@@ -205,7 +204,7 @@ internal fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingVa
                 SharedPages.sharedOf(r.item, { id -> m.sync?.appPlaylistOf(id) }, { id -> m.playlists?.get(id) != null })
             }
             if (shared != null) SharedDetailPage(m, a, shared, padding)
-            else PageWash(r.item.bigImage ?: r.item.image, washOn(m)) {
+            else PageWash(r.item.bigImage ?: r.item.image, Ground.now != Ground.NONE) {
                 if (com.oneuibook.siren.next.local.LocalLibrary.isLocal(r.item)) LocalListPage(m, a, r.item, padding) else DetailPage(m, a, r.item, padding)
             }
         }

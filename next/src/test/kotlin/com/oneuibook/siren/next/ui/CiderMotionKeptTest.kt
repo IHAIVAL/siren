@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.look.Moving
 import com.oneuibook.siren.next.look.Without
+import com.oneuibook.siren.next.settings.Ground
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,7 +50,7 @@ class CiderMotionKeptTest : SmallMotionRig() {
 
     @Test fun thePicturesAreThereBeforeTheWay() {
         start(); Moving.clock = { android.os.SystemClock.uptimeMillis() }; settle(1500)
-        app.browse.prefs.edit().putBoolean(com.oneuibook.siren.next.browse.AlbumWash.PREF, false).commit()
+        Ground.set(app.browse.prefs, Ground.NONE)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; settle(1500)
         look(window)
         bar = Dock.drawn!!.mini!!.let { it.cx to it.cy }

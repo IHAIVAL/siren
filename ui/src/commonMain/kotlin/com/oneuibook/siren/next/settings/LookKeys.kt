@@ -2,7 +2,6 @@ package com.oneuibook.siren.next.settings
 
 import android.content.SharedPreferences
 import com.oneuibook.siren.next.art.CanvasStore
-import com.oneuibook.siren.next.browse.AlbumWash
 import com.oneuibook.siren.next.browse.HomePrefs
 import com.oneuibook.siren.next.browse.UnifiedHome
 import com.oneuibook.siren.next.browse.UnifiedRow
@@ -18,11 +17,11 @@ object LookKeys {
 
     val ALL: Map<String, Kind> = buildMap {
         for (k in listOf(Looks.SHOW_TOTAL, Looks.RAINBOW, Looks.WAVE, Looks.PLATEAU_FACE, Looks.PLATEAU_GLOW, Looks.VOLUME_BAR, Looks.TITLES_BELOW,
-            Looks.APPLE_ARTIST, Looks.APPLE_MOTION, Looks.MOTION_FIRST, AlbumWash.PREF, SongVideos.PREF_ON)) put(k, Kind.SWITCH)
+            Looks.APPLE_ARTIST, Looks.APPLE_MOTION, Looks.MOTION_FIRST, SongVideos.PREF_ON)) put(k, Kind.SWITCH)
         for (id in HomePrefs.ROWS) put(HomePrefs.key(id), Kind.SWITCH)
         for (r in UnifiedRow.entries) put(UnifiedHome.key(r), Kind.SWITCH)
-        put(AppPrefs.ACCENT_RGB, Kind.NUMBER)
-        for (k in listOf(AppPrefs.THEME, AppPrefs.ACCENT, Looks.STRIP, Looks.ART_CHANGE_AUTO, Looks.ART_CHANGE_BUTTON, Looks.ART_CHANGE_POOL,
+        for (k in listOf(AppPrefs.ACCENT_RGB, Ground.STRENGTH)) put(k, Kind.NUMBER)
+        for (k in listOf(AppPrefs.THEME, AppPrefs.ACCENT, Ground.PREF, Looks.STRIP, Looks.ART_CHANGE_AUTO, Looks.ART_CHANGE_BUTTON, Looks.ART_CHANGE_POOL,
             CanvasStore.PREF, HomePrefs.ORDER, HomePrefs.OLD_ORDER, UnifiedHome.ORDER)) put(k, Kind.WORDS)
     }
 

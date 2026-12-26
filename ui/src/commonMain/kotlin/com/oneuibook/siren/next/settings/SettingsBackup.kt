@@ -224,6 +224,7 @@ class SettingsBackup(
             val e = src.optJSONObject(k) ?: continue
             if (!e.has("v")) continue
             val v = e.get("v")
+            if (k == Ground.OLD) { if (!src.has(Ground.PREF)) { Ground.fromOld(ed, v); n++ }; continue }
             val ok = runCatching {
                 when (e.optString("t")) {
                     "b" -> (v is Boolean && allowed(k, v)).also { if (it) ed.putBoolean(k, v as Boolean) }

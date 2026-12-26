@@ -144,6 +144,7 @@ object Looks {
     }
 
     fun load(p: SharedPreferences) {
+        Ground.load(p)
         artChangeAuto = ArtChange.Style.of(p.getString(ART_CHANGE_AUTO, null), ArtChange.AUTO_DEFAULT, ArtChange.AUTO)
         artChangeButton = ArtChange.Style.of(p.getString(ART_CHANGE_BUTTON, null), ArtChange.BUTTON_DEFAULT, ArtChange.BUTTON)
         artChangePool = ArtChange.poolOf(p.getString(ART_CHANGE_POOL, null))

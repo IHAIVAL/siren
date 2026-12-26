@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.browse.Grow
 import com.oneuibook.siren.next.browse.TAG_BAR_BACK
 import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.settings.Ground
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,7 +36,7 @@ class CiderMotionStripTest : SmallMotionRig() {
     @Test fun nothingOfThePageHangsUnderTheTile() {
         start(); settle(1500)
         // (home's slowly breathing glow, the clip, the wave and the clock stand still for the pictures)
-        m.prefs.edit().putBoolean(com.oneuibook.siren.next.browse.AlbumWash.PREF, false).commit()
+        Ground.set(m.prefs, Ground.NONE)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; settle(900)
         val before = look(window)
         val from = tile()

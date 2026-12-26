@@ -154,8 +154,6 @@ class BrowseModel(
         out
     }
     val homePrefs = HomePrefs(prefs)
-    /** The wash was switched on or off ([AlbumWash.PREF]): the pages look again. */
-    var washSet by androidx.compose.runtime.mutableIntStateOf(0)
     /** The unified home's rows (Settings > 홈·탐색 화면 while [unified]) and what it read last. */
     val unifiedHome by lazy { UnifiedHome(this) }
     val search = SearchState(prefs)
