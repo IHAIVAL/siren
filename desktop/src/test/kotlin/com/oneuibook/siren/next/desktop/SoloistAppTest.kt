@@ -11,6 +11,7 @@ import androidx.activity.compose.BackStack
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.core.ffi.Pairing
@@ -72,6 +73,9 @@ class SoloistAppTest {
             assertEquals(Step.OFF, app.soloist.step)
             EventQueue.invokeAndWait { app.useSoloist(true) }
             waitFor("Soloist", app) { app.device.hifi && app.soloist.ready }
+            // (what the user's other Sirens are told: the player in use, and the name both of this PC's have; docs/DEVICE_LIST_PLAN.md)
+            val told = PcLink(app) { _, _ -> error("no network") }
+            assertEquals(id to Pc.connectName, told.spotifyDevice to told.spotifyName)
 
             EventQueue.invokeAndWait { app.play.playContext("spotify:playlist:p", "spotify:track:a", listOf("spotify:track:a", "spotify:track:b"), 0) }
             waitFor("the song asked for", app) { asked.any { it.first == "/me/player/play?device_id=$id" && it.second.optString("context_uri") == "spotify:playlist:p" } }
@@ -107,6 +111,7 @@ class SoloistAppTest {
             app.spotify.heard(listOf("ready", "device1"))
             waitFor("the song on the web player", app) { asked.any { it.first == "/me/player/play?device_id=device1" } }
             app.spotify.heard(listOf("state", """{"id":"a","uri":"spotify:track:a","name":"Song a","artists":[],"paused":false,"position":46000,"duration":210000}"""))
+            assertEquals("device1" to Pc.connectName, told.spotifyDevice to told.spotifyName)
             waitFor("the web player's quality", app) { Quality.of(app.store.value) == Quality.SPOTIFY_WEB }
             assertFalse(app.prefs.getBoolean(PcApp.SOLOIST, true))
         } finally { SecureVault.seal = was; EventQueue.invokeAndWait { app.close() }; dir.deleteRecursively() }
@@ -246,14 +251,14 @@ class OnePcTest : PcWindowRig() {
     }
 
     /** The user's phone: a Siren of its own, paired with this one over the made-up Wi-Fi. */
-    private fun phone(): PcApp {
+    private fun phone(name: String = "승원의 Z Fold6"): PcApp {
         val phone = PcApp(File(dir, "phone"), com.oneuibook.siren.next.spotify.Http { _, _, _, _ -> error("no network") }, names = wifi.net, out = SongOut { rate, ahead, _ -> FakeOutput("phone", rate, ahead) })
         EventQueue.invokeAndWait {
             phone.prefs.edit().putBoolean(PcLink.LISTEN, true).apply()
             // (each app that is made sets Windows' own)
             SecureVault.seal = object : SecureVault.Seal { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed }
             for (a in listOf(app, phone)) { a.share.install(); a.link.install() }
-            phone.link.setName("승원의 Z Fold6")
+            phone.link.setName(name)
             phone.link.startPairing()
             app.link.join((phone.link.core.now().pairing as Pairing.Showing).code)
         }
@@ -288,6 +293,37 @@ class OnePcTest : PcWindowRig() {
             has(its(), playing = true)
             assertEquals(listOf("이 PC" to false, "승원의 Z Fold6" to true, "ROG-ALLY" to false, "TV" to false), rows())
         } finally { phone.close(); wifi.cut() }
+    }
+
+    /** User 12-26, one PC in two rows: "ㅇㅇ 그쪽 정리". The other PC has Siren's two players on Spotify Connect, of one name. */
+    @Test fun `another PC is one row, checked while either of its players has the song`() {
+        fun web() = device("w2", "Siren PC (6167)", "Computer")
+        fun hifi2() = device("s2", "Siren PC (6167)", "Speaker")
+        listed = listOf(web(), hifi2(), device("b", "MY-LAPTOP", "Computer"), tv).joinToString()
+        signIn()
+        val other = phone("거실PC")
+        try {
+            // (both apps run on this machine: the other one tells its name while the machine goes by that)
+            assertEquals("PC", app.link.peers.value.single().form)
+            val mine = Pc.name
+            Pc.name = "거실PC"
+            EventQueue.invokeAndWait { other.link.tellOfMe() }
+            waitFor("its name on Connect") { app.link.peers.value.single().spotifyName == "Siren PC (6167)" }
+            Pc.name = mine
+            has(tv, playing = true)
+            assertEquals(listOf("이 PC" to false, "거실PC" to false, "MY-LAPTOP" to false, "TV" to true), rows())
+            for (d in listOf(web(), hifi2())) {
+                has(d, playing = true)
+                assertEquals(listOf("이 PC" to false, "거실PC" to true, "MY-LAPTOP" to false, "TV" to false), rows())
+                assertEquals(Glyph.DEVICE_PC, last.single { it.checked }.glyph)
+                assertEquals(Glyph.DEVICE_PC, app.glyphOf(app.store.value.output))
+                // (picked where the song already is: nothing is asked of anyone)
+                asked.clear()
+                EventQueue.invokeAndWait { last.single { it.checked }.run() }
+                assertTrue("$asked", asked.none { it.startsWith("PUT") })
+                assertTrue(app.link.peers.value.isNotEmpty() && !app.link.remote.on)
+            }
+        } finally { other.close(); wifi.cut() }
     }
 
     @Test fun `this PC goes by its own name on Spotify Connect`() {

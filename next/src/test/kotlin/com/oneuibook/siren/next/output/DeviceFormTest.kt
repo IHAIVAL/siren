@@ -30,6 +30,11 @@ class DeviceFormTest {
         assertEquals(Glyph.DEVICE_TABLET, Outputs.connectGlyph("Computer", "Siren 테스트 (승원의 Tab S10+)"))
         assertEquals(Glyph.DEVICE_FOLDABLE, Outputs.connectGlyph("Computer", "Siren 테스트 (갤럭시 Z 폴드6)"))
         assertEquals(Glyph.DEVICE_PHONE, Outputs.connectGlyph("Computer", "Siren 테스트 (Galaxy S25 Ultra)"))
+        // (12-26, the user's list: a PC's Siren was a phone, and so was a speaker with a name that only begins like a Siren's)
+        for (n in listOf("Siren PC", "Siren PC (ABCD)", "Siren PC (MY-LAPTOP)", "Siren PC (Tab)")) for (t in listOf("Computer", "Speaker")) assertEquals(n, Glyph.DEVICE_PC, Outputs.connectGlyph(t, n))
+        assertNull(DeviceForm.ofSirenName("Siren Test"))
+        assertEquals(Glyph.SPEAKER, Outputs.connectGlyph("Speaker", "Siren Test"))
+        assertEquals(DeviceForm.Form.PHONE, DeviceForm.ofSirenName("Siren"))
         // everything else by Spotify's type, as before
         assertEquals(Glyph.DEVICE_PC, Outputs.connectGlyph("Computer", "승원의ROGALLY"))
         assertEquals(Glyph.DEVICE_TABLET, Outputs.connectGlyph("Tablet", "Galaxy Tab S10+"))

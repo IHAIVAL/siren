@@ -54,13 +54,10 @@ import com.oneuibook.siren.next.ui.MenuHost
 internal const val TAG_MENU = "pc_menu"
 internal const val TAG_MENU_ROW = "pc_menu_row"
 
-private val HEAD: () -> Unit = {}
-private val NOTE: () -> Unit = {}
-
 /** Over a part of a menu: what the rows under it are. Not one to press. */
-internal fun menuHead(text: String) = MenuEntry(text, run = HEAD)
+internal fun menuHead(text: String) = MenuEntry(text, kind = MenuEntry.Kind.HEAD)
 /** Something said in a menu, not to press either. */
-internal fun menuNote(text: String) = MenuEntry(text, run = NOTE)
+internal fun menuNote(text: String) = MenuEntry(text, kind = MenuEntry.Kind.NOTE)
 
 /** The ground, rim and shadow of what stands over the page: a menu, a dialog, a panel that floats. */
 @Composable
@@ -113,10 +110,10 @@ private fun MenuCard(host: MenuHost, anchor: Rect, pointed: Boolean, heading: St
                 var tick by remember(key) { mutableIntStateOf(0) }
                 val checks = entries.any { it.checked || it.checkable }
                 val icons = entries.any { it.icon != null || it.glyph != null }
-                for (e in entries) if (e.run === HEAD) {
+                for (e in entries) if (e.kind == MenuEntry.Kind.HEAD) {
                     if (e !== entries.first()) Box(Modifier.padding(horizontal = 10.dp, vertical = 5.dp).fillMaxWidth().height(1.dp).background(look.separator))
                     Words(e.title, ink(Sizes.SMALL, look.text2, STRONG), Modifier.padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 4.dp))
-                } else if (e.run === NOTE) Words(e.title, ink(12.5f, look.text2, line = 1.4f), Modifier.widthIn(max = 300.dp).padding(start = 10.dp, end = 12.dp, top = 4.dp, bottom = 8.dp), lines = 4)
+                } else if (e.kind == MenuEntry.Kind.NOTE) Words(e.title, ink(12.5f, look.text2, line = 1.4f), Modifier.widthIn(max = 300.dp).padding(start = 10.dp, end = 12.dp, top = 4.dp, bottom = 8.dp), lines = 4)
                 else MenuRow(if (tick == 0) e.title else e.retitle?.invoke() ?: e.title, e, checks, icons, !host.closing) { if (e.stays) { e.run(); tick++ } else { close(); e.run() } }
             }
             Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) { DeskBar(scroll, Modifier.fillMaxHeight().padding(vertical = 8.dp)) }

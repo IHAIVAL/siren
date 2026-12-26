@@ -252,6 +252,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/GiveSheetTest (an album's page and the sheet over it): after other tests in one JVM what it writes is not drawn.
 val giveSheet = "*.GiveSheetTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(giveSheet) } }
+// And ui/DeviceMenuShellTest (the list of devices opened and pressed in the whole app).
+val deviceMenu = "*.DeviceMenuShellTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(deviceMenu) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -281,6 +284,7 @@ afterEvaluate {
         filter { includeTestsMatching(lettersPlace) }
         filter { includeTestsMatching(previewPage) }
         filter { includeTestsMatching(giveSheet) }
+        filter { includeTestsMatching(deviceMenu) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

@@ -32,9 +32,9 @@ internal class OldSirens(private val app: SirenApp, private val wall: () -> Long
     override fun frame(way: ULong, frame: ByteArray) { there[way]?.let { d -> queue += { d.hub.received(d, frame) } } }
     override fun close(way: ULong) {}
 
-    /** A device in reach, playing [title] when there is one. */
-    fun device(id: String, name: String, form: String, title: String = ""): Device =
-        Device(id).also { d -> d.hub.me = OldPeer(id, name, form, title = title, playing = title.isNotEmpty()); d.connect() }
+    /** A device in reach, playing [title] when there is one. [connect]: what its players are called on Spotify Connect. */
+    fun device(id: String, name: String, form: String, title: String = "", connect: String = ""): Device =
+        Device(id).also { d -> d.hub.me = OldPeer(id, name, form, title = title, playing = title.isNotEmpty(), spotifyName = connect); d.connect() }
 
     inner class Device(private val id: String) : LinkHub.Conn, LinkHub.Listener {
         val hub = LinkHub(id, LinkCrypto(LinkCode.key(CODE), LinkCode.group(CODE)), wall).also { it.listener = this }

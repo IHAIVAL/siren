@@ -29,6 +29,9 @@ pub struct Peer {
     /// Its own Spotify Connect device id, when it has one: that row is not listed twice.
     #[uniffi(default = "")]
     pub spotify_device: String,
+    /// What its players are called on Spotify Connect.
+    #[uniffi(default = "")]
+    pub spotify_name: String,
     #[uniffi(default = "")]
     pub title: String,
     #[uniffi(default = "")]
@@ -123,6 +126,7 @@ pub struct About {
     pub form: String,
     pub app: String,
     pub spotify_device: String,
+    pub spotify_name: String,
 }
 
 #[uniffi::remote(Enum)]

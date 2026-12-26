@@ -110,7 +110,6 @@ import com.oneuibook.siren.next.ytm.YtmRadio
 import com.oneuibook.siren.next.ytm.quality
 import java.io.File
 import java.time.LocalDate
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -449,18 +448,12 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
     @Composable override fun output(): OutputLabel {
         val s by store.state.collectAsState()
-        return if (s.output.elsewhere) OutputLabel(s.output.name, glyphOf(s.output)) else OutputLabel(stringResource(R.string.pc_this), Glyph.DEVICE_PC)
+        val sirens by link.peers.collectAsState()
+        return if (s.output.elsewhere) Outputs.label(s.output, null, sirens = sirens) else OutputLabel(stringResource(R.string.pc_this), Glyph.DEVICE_PC)
     }
 
-    fun glyphOf(o: OutputDevice): Glyph = if (o.kind == OutputDevice.Kind.SIREN) Outputs.sirenGlyph(o.type) else glyphOf(o.type)
-
-    /** The picture for one of Spotify's kinds of device (the phone's Outputs.connectGlyph). */
-    fun glyphOf(type: String): Glyph = when (type.lowercase(Locale.ROOT)) {
-        "smartphone" -> Glyph.DEVICE_PHONE
-        "tablet" -> Glyph.DEVICE_TABLET
-        "computer" -> Glyph.DEVICE_PC
-        else -> Glyph.SPEAKER
-    }
+    /** The picture of the device [o], as in the list of devices. */
+    fun glyphOf(o: OutputDevice): Glyph = Outputs.label(o, null, sirens = link.peers.value).glyph
 
     override fun playFromQueue(i: Int) = link.jump(i)
     override fun queueLeft(): Int = if (link.remote.on) 0 else play.mixed.left

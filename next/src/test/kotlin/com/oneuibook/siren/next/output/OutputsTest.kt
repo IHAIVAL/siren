@@ -25,7 +25,7 @@ class OutputsTest {
         val rows = Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker, buds, budsLe, dac), buds, listOf(mine, tv), inAppId = "me")
         assertEquals(listOf(
             Row.Local(null, false), Row.Local(buds, true), Row.Local(dac, false),
-            Row.ConnectHeader, Row.Connect(tv, false), Row.FindBluetooth,
+            Row.Connect(tv, false), Row.FindBluetooth,
         ), rows)
     }
 
@@ -39,7 +39,7 @@ class OutputsTest {
         assertTrue(Row.ConnectNote(false) in Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, emptyList(), "me"))
         assertTrue(Row.ConnectNote(true) in Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, null, "me", connectLimited = true))
         // not Spotify: no Connect part at all
-        assertTrue(Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, null, "me", spotify = false).none { it is Row.ConnectHeader })
+        assertTrue(Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, null, "me", spotify = false).none { it is Row.Connect || it is Row.ConnectNote })
     }
 
     /** Old rule: playback moves only when the user picks; picking where it already is does nothing. */
@@ -114,9 +114,8 @@ class OutputsTest {
 
     @Test fun mySirensComeAfterThisPhonesRoutesAndAreNotListedTwice() {
         val rows = Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(tabConnect, tv), "me", sirens = listOf(tab))
-        assertEquals(listOf(Row.Local(null, true), Row.SirenHeader, Row.Siren(tab, false), Row.ConnectHeader, Row.Connect(tv, false), Row.FindBluetooth), rows)
-        // (no Sirens: no header)
-        assertTrue(Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(tv), "me").none { it is Row.SirenHeader })
+        assertEquals(listOf(Row.Local(null, true), Row.Siren(tab, false), Row.Connect(tv, false), Row.FindBluetooth), rows)
+        assertTrue(Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(tv), "me").none { it is Row.Siren })
     }
 
     /**
@@ -195,5 +194,76 @@ class OutputsTest {
         assertEquals(emptyList<Step>(), Outputs.pick(Row.Siren(tab, true), remoteOfTab, speaker))
         assertEquals(listOf(Step.GiveBack), Outputs.pick(Row.Local(null, false), remoteOfTab, speaker))
         assertEquals(listOf(Step.GiveBack, Step.SystemRoute(buds)), Outputs.pick(Row.Local(buds, false), remoteOfTab, speaker))
+    }
+
+    // ---- one row for a device (docs/DEVICE_LIST_PLAN.md; user 12-26, a list with one PC in two rows: "ㅇㅇ 그쪽 정리", "아 갤북은 따로네")
+
+    private fun pc(name: String = "거실PC", device: String = "", told: String = "", id: String = "0000pcpc1") =
+        com.oneuibook.siren.next.core.ffi.Peer(id, name, "PC", spotifyDevice = device, spotifyName = told)
+    // (its two players: one name, an id and a kind each)
+    private val web = Device("pcweb", "Siren PC (6167)", "Computer")
+    private val hifi = Device("pchifi", "Siren PC (6167)", "Speaker")
+    private val laptop = Device("lap", "MY-LAPTOP", "Computer")
+    private fun Device.plays() = OutputDevice(id, name, Kind.CONNECT, type)
+    private fun list(output: OutputDevice, sirens: List<com.oneuibook.siren.next.core.ffi.Peer>, vararg connect: Device) =
+        Outputs.rows(output, listOf(speaker), speaker, connect.toList(), "me", sirens = sirens)
+    private fun others(rows: List<Row>) = rows.filter { it is Row.Siren || it is Row.Connect }
+
+    @Test fun aPcWithBothItsPlayersIsOneRow() {
+        for (p in listOf(pc(told = "Siren PC (6167)"), pc(device = "pchifi", told = "Siren PC (6167)"), pc(device = "pcweb", told = "Siren PC (6167)"), pc())) {
+            assertEquals(listOf(Row.Siren(p, false), Row.Connect(laptop, false)), others(list(OutputDevice.THIS_PHONE, listOf(p), web, hifi, laptop)))
+            // (whichever of them plays, that one row is checked, and only it; picked again it does nothing, for the song is there)
+            for (d in listOf(web, hifi)) {
+                val rows = list(d.plays(), listOf(p), web, hifi, laptop)
+                assertEquals(listOf(Row.Siren(p, true, player = true), Row.Connect(laptop, false)), others(rows))
+                assertEquals(1, rows.count { it.current })
+                assertEquals(emptyList<Step>(), Outputs.pick(rows.first { it is Row.Siren }, d.plays(), speaker))
+                assertEquals(emptyList<Step>(), Outputs.pick(rows.first { it is Row.Siren }, d.plays(), speaker, somethingHere = false))
+            }
+        }
+        // (told by its id alone, whatever it is called)
+        val named = Device("x1", "Siren PC (ABCD)", "Speaker")
+        assertEquals(listOf(Row.Siren(pc(device = "x1"), true, player = true)), others(list(named.plays(), listOf(pc(device = "x1")), named)))
+    }
+
+    /** A device must never be missing: of two that go by one name neither is taken for it. */
+    @Test fun aNameTwoSirensHaveTellsNothing() {
+        val a = pc(told = "Siren PC (6167)"); val b = pc(told = "Siren PC (6167)", device = "pcweb", id = "0000pcpc2")
+        assertEquals(listOf(Row.Siren(a, false), Row.Siren(b, false), Row.Connect(hifi, false)), others(list(OutputDevice.THIS_PHONE, listOf(a, b), web, hifi)))
+        val rows = list(hifi.plays(), listOf(a, b), web, hifi)
+        assertEquals(listOf(Row.Siren(a, false), Row.Siren(b, false), Row.Connect(hifi, true)), others(rows))
+        assertEquals(1, rows.count { it.current })
+        assertEquals(listOf(Row.Siren(a, false), Row.Siren(b, true, player = true), Row.Connect(hifi, false)), others(list(web.plays(), listOf(a, b), web, hifi)))
+        // (two older ones too)
+        assertEquals(1, others(list(OutputDevice.THIS_PHONE, listOf(pc(), pc(id = "0000pcpc2")), web)).count { it is Row.Connect })
+    }
+
+    /** PCs up to 0.14.0 do not tell the name: it follows from the PC's own. */
+    @Test fun anOlderPcIsKnownByItsWindowsName() {
+        val plain = Device("d", "Siren PC (ROOM-PC)", "Speaker")
+        assertEquals(listOf(Row.Siren(pc("ROOM-PC"), true, player = true)), others(list(plain.plays(), listOf(pc("ROOM-PC")), plain)))
+        // (the user gave it another name in Siren: two rows, as before, and none missing)
+        val renamed = pc("책상")
+        assertEquals(listOf(Row.Siren(renamed, false), Row.Connect(hifi, true)), others(list(hifi.plays(), listOf(renamed), hifi)))
+        // (no phone is a PC, and one that tells its name is asked nothing else)
+        assertEquals(1, others(list(OutputDevice.THIS_PHONE, listOf(pc().copy(form = "PHONE")), web)).count { it is Row.Connect })
+        assertEquals(1, others(list(OutputDevice.THIS_PHONE, listOf(pc(told = "Siren PC (OTHER)")), web)).count { it is Row.Connect })
+    }
+
+    @Test fun aSirenPcOutOfTheLinksReachAndAnotherPcKeepTheirRows() {
+        val rows = list(OutputDevice.THIS_PHONE, emptyList(), web, Device("s20web", "Siren 테스트 (승원의 S20+)", "Computer"), laptop)
+        assertEquals(listOf(Row.Connect(web, false), Row.Connect(laptop, false)), others(rows))
+        assertEquals(Glyph.DEVICE_PC, Outputs.connectGlyph(hifi.type, hifi.name))
+        assertEquals(listOf(Step.Transfer(web)), Outputs.pick(Row.Connect(web, false), OutputDevice.THIS_PHONE, speaker))
+        assertTrue(Row.Connect(laptop, true) in list(laptop.plays(), listOf(pc(told = "Siren PC (6167)")), web, laptop))
+    }
+
+    /** The name under the player is the row's, and so is the icon. */
+    @Test fun theLabelIsTheRowOfTheListThatPlays() {
+        for (d in listOf(web, hifi)) for (p in listOf(pc(), pc(told = "Siren PC (6167)")))
+            Outputs.label(d.plays(), speaker, sirens = listOf(p, tab)).let { assertEquals("거실PC" to Glyph.DEVICE_PC, it.name to it.glyph) }
+        Outputs.label(hifi.plays(), speaker, sirens = listOf(tab)).let { assertEquals("Siren PC (6167)" to Glyph.DEVICE_PC, it.name to it.glyph) }
+        assertEquals("Living room TV", Outputs.label(connectTv, buds, sirens = listOf(pc(), tab)).name)
+        assertEquals("탭 S10+", Outputs.label(remoteOfTab, speaker, sirens = listOf(pc(), tab)).name)
     }
 }
