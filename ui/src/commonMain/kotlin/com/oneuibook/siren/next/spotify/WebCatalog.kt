@@ -37,6 +37,15 @@ interface WebCatalog {
     /** The id of Spotify's radio playlist for a song or artist uri, or null. */
     fun radio(seedUri: String): String?
 
+    /** A song's 30 seconds for the preview feed: [url] is where they are, null when Spotify has none for it. */
+    class Preview(@JvmField val url: String?)
+
+    /**
+     * Where Spotify's public embed page of the song has its 30 seconds (an address the core may fetch, asked without the
+     * account), or null when it could not be asked (to be asked again). Blocks: off the main thread only.
+     */
+    fun preview(trackId: String): Preview? = null
+
     /**
      * (API_MIN_PLAN B1) The app came on screen ([on]) or left it: on screen the page is started at once and kept, so the
      * first wave of a screen's questions finds it up; off screen it is let go after a while without questions.

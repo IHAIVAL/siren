@@ -381,6 +381,26 @@ abstract class OpenReader : WebCatalog {
         return false
     }
 
+    // ------------------------------------------------------------------ the preview feed (docs/PREVIEW_FEED_PLAN.md PF3)
+
+    /** Why the last question for a song's 30 seconds got none, for the self test's line. */
+    @Volatile var previewNote: String? = null
+
+    override fun preview(trackId: String): WebCatalog.Preview? {
+        if (!TRACK.matches(trackId) || !usable() || Looper.myLooper() == Looper.getMainLooper()) return null
+        lastUse = System.currentTimeMillis()
+        if (!awaitReady(30_000)) { previewNote = "page not ready"; return null }
+        val (code, text) = send { id ->
+            "window.__sirenP && window.__sirenP(" + id + "," + JSONObject.quote(nonce) + "," + JSONObject.quote(trackId) + ")"
+        } ?: run { previewNote = "no answer"; return null }
+        if (code == 429) coolUntil = System.currentTimeMillis() + 60_000
+        if (code != 200) { previewNote = "$code " + text.take(80); return null }
+        // (the page is Spotify's, but the address it names is taken only where the core will go)
+        val url = text.takeIf { com.oneuibook.siren.next.core.ffi.previewAllowed(it) }
+        previewNote = if (url != null) "ok" else if (text.isEmpty()) "none" else "elsewhere: " + (Uri.parse(text).host ?: "?")
+        return WebCatalog.Preview(url)
+    }
+
     private fun send(op: String, hash: String, vars: JSONObject): Pair<Int, String>? {
         val body = JSONObject().put("variables", vars).put("operationName", op)
             .put("extensions", JSONObject().put("persistedQuery", JSONObject().put("version", 1).put("sha256Hash", hash)))
@@ -763,6 +783,20 @@ abstract class OpenReader : WebCatalog {
       .then(function (r) { return r.text().then(function (t) { SirenOpen.answer(n, id, r.status, t); }); })
       .catch(function (e) { SirenOpen.answer(n, id, 0, String(e)); });
   };
+  // (the preview feed: Spotify's public embed page of a song, read as anyone's browser reads it, without the session: no
+  // token is put to it and no cookie goes along. Only the address of its 30 seconds is told; none: empty)
+  window.__sirenP = function (id, n, track) {
+    if (n !== S.n || typeof track !== 'string' || !/^[A-Za-z0-9]{22}$/.test(track)) return;
+    S.fetch.call(window, '$EMBED' + track, { credentials: 'omit', cache: 'no-store' })
+      .then(function (r) { return r.text().then(function (t) {
+        if (r.status !== 200) return SirenOpen.answer(n, id, r.status, '');
+        var m = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(t);
+        var e = m && ((((JSON.parse(m[1]).props || {}).pageProps || {}).state || {}).data || {}).entity;
+        if (!e) return SirenOpen.answer(n, id, 0, 'no song in the page');
+        SirenOpen.answer(n, id, 200, String((e.audioPreview || {}).url || ''));
+      }); })
+      .catch(function (e) { SirenOpen.answer(n, id, 0, String(e)); });
+  };
 })();
 """.trimIndent()
 
@@ -781,6 +815,9 @@ abstract class OpenReader : WebCatalog {
         private const val SCAN_WAIT_MS = 5_000L
         /** Spotify's own "radio" playlist maker, as the web player's "Go to song radio" asks it. Nothing else is asked there. */
         private const val RADIO = "https://spclient.wg.spotify.com/inspiredby-mix/v2/seed_to_playlist/"
+        /** The page anyone may put into their own site; it needs no sign-in. Read for the preview feed only. */
+        private const val EMBED = "https://open.spotify.com/embed/track/"
+        private val TRACK = Regex("[A-Za-z0-9]{22}")
         private val SEED = Regex("spotify:(track|artist|album|playlist):[A-Za-z0-9]{22}")
     }
 }
