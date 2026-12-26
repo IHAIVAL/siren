@@ -135,6 +135,7 @@ class LinkScreenTest : PcWindowRig() {
     @Test fun `an album is sent to a paired device from its menu`() {
         songs()
         another()
+        ui { other.link.setName("거실 PC") }
         val album = LocalLibrary.groupItem(app.library.songs.first().albumKey, app.library.songs, true)
         ui { app.browse.open(Route.Detail(album)) }
         shot("give_album", 0.8f)
@@ -147,9 +148,9 @@ class LinkScreenTest : PcWindowRig() {
         ui { app.browse.menu.open(LocalLibrary.item(app.library.songs.first())) }
         shot("give_menu", 0.6f)
         pick(send)
-        shotUntil("give_sheet") { findAll(TAG_DIALOG).isNotEmpty() && findAll(words = "거실 태블릿").isNotEmpty() }
-        findAll(words = "거실 태블릿").last().center.let { click(it.x, it.y) }
-        shotUntil("give_done") { findAll(words = app.getString(R.string.give_sent_had, "거실 태블릿")).isNotEmpty() }
+        shotUntil("give_sheet") { findAll(TAG_DIALOG).isNotEmpty() && findAll(words = "거실 PC").isNotEmpty() }
+        findAll(words = "거실 PC").last().center.let { click(it.x, it.y) }
+        shotUntil("give_done") { findAll(words = app.getString(R.string.give_sent_had, "거실 PC")).isNotEmpty() }
         assertEquals("the same songs are there", app.library.songs.size, other.library.songs.size)
     }
 }
