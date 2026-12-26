@@ -2,6 +2,27 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 미리듣기 넘겨보기를 만듦: PF1~PF4, 폰 (2026-12-26, 브랜치 `claude/project-thread-e18wyv`, `4ap90z` `f6bfd6c1` 위)
+
+계획 `docs/PREVIEW_FEED_PLAN.md`. 3.20.0 다음 폰 빌드의 것이고 `next/VERSION`은 바꾸지 않음. 새 라이브러리 없음. **실제 폰에서 본 적도 들은 적도 없음.**
+
+- **소리(PF1, PF3)**: 코어 소리 엔진의 목소리 하나를 플레이어의 두뇌 밖에서 엶(`preview/PreviewFeed.kt`, `PreviewSound.kt`, `PhonePreviews.kt`). Spotify 곡은 공개 30초 클립(`SoundEngine.open_preview`, `core/siren-sources/src/clips.rs`), 없으면 같은 곡의 YouTube Music, 그것도 없으면 건너뜀. YouTube Music 곡과 내 파일은 곡의 35 %부터 30초. 클립은 메모리에만 있고 주소는 `https://p.scdn.co/mp3-preview/`로 시작하는 것만, 요청에는 계정·토큰·쿠키가 없음(코어 테스트로 고정). `CLAUDE.md`의 예외 줄 안에서만 씀.
+- **듣던 곡**: 두뇌의 `step_aside`/`step_back`/`stay_aside`. 0.3초에 작아지며 멈추고, 나가면 듣고 있었던 경우에만 제자리에서 이어짐. 대기열·자리·기록·스크로블이 그대로임을 앱 안에서 테스트로 고정. 다른 기기에서 재생 중이면 그 기기는 건드리지 않음.
+- **곡 고르기(PF2)**: `PreviewPicks`. Discover Weekly·신곡 레이더·Daily Mix·자주 들은 곡의 라디오(웹 플레이어), YouTube Music의 믹스와 라디오. 들은 곡·좋아요한 곡·최근에 본 곡·"그만 보기"한 곡을 뺌. 개발자 API 요청 0(테스트로 고정). 한 번에 30곡, 여섯 곡이 안 남으면 더 가져옴. 그날 것은 그대로.
+- **화면(PF4)**: `preview/PreviewPage.kt`, `PreviewFaces.kt`, 자리는 `layout/PreviewPlaces.kt`. 그림은 `Stage`와 `AlbumMotion.Layer`, 버튼은 `AlbumHead.Buttons`(셔플 자리에 ♡), 목록 줄은 앱의 줄. 홈의 카드는 `browse/PreviewCard.kt`(세 홈), 하단바의 곳은 `NavTabs.PREVIEW`.
+- **제가 정한 것**: ⋮에 "이 곡 그만 보기"와 "30초 뒤 넘기지 않기". 여섯 곡을 이어서 못 들으면 멈추고 다시 시도 단추를 보임. 앱을 벗어나면 미리듣기만 멈추고 듣던 곡은 저절로 이어지지 않음(돌아오면 미리듣기가 이어짐).
+- **옮긴 것**: `ShareClip.kt`가 `share/`로, `SongVideos.beside`(플레이어 밖에서 들리는 곡의 영상). `HomePart(counts = false)`는 줄 번호를 세지 않음.
+- **제안만**: 미리듣기를 보는 동안 화면이 꺼지지 않게 하기.
+- **테스트**: 새로 `PreviewFeedTest` 15개, `PreviewPicksTest` 5개, `PreviewBesideAppTest` 3개, `PreviewWebTest` 3개, `PreviewPlacesTest`, 손가락으로 하는 `PreviewPageTest` 10개, 코어의 것. 줄이 늘어 `UnifiedHomeTest`와 `BrowseDataTest`의 기대 목록에 "미리듣기"를 더함(약하게 한 것 없음). 폰의 단위 테스트 전체 통과(2,599개, 실패 0). 동작 테스트는 이 일이 닿는 클래스만: 앱 전체(`BehaviourTest`), 홈, 앨범·목록, 하단바, Canvas, 접히는 움직임 등 47개 클래스 110개 통과. 나머지 동작 클래스와 APK의 메서드 크기 검사는 빌드 때(바꾼 화면의 가장 큰 메서드는 4,687)
+- 화면을 앱에서 그려 시안과 견줌(커버 화면, 안쪽, 분할, 홈). 영상인 곡의 영상 화면과 커버가 든 홈 카드는 그림으로 보지 못함(컨테이너의 네트워크).
+
+[실기기: 폴드 울트라]
+- [ ] 듣던 곡이 있는 채로 미리듣기를 열고 다섯 곡을 넘긴 뒤 나가기: 듣던 곡이 멈췄던 자리에서 이어지고 대기열이 그대로인지
+- [ ] 그 뒤 Spotify 앱의 최근 재생과 Last.fm에 미리듣기 곡이 없는지
+- [ ] 넘긴 뒤 소리가 나기까지 걸리는 시간(Wi-Fi, 모바일 데이터). 소리가 안 나면 자가 진단의 "preview clip" 줄
+- [ ] Canvas가 있는 곡과 없는 곡이 번갈아 나올 때 글의 자리가 흔들리지 않는지
+- [ ] 미리듣기 중에 하단바의 ▶을 누르면 미리듣기가 멈추고 듣던 곡이 나오는지, 전화가 오면 멈추는지
+
 ## 미리듣기 넘겨보기: 조사, 그림, 고른 것 (2026-12-26, 브랜치 `claude/project-thread-05shz8`, `4ap90z` `faa4468e` 위)
 
 사용자 12-26 12:50 KST "ㅇㅇ"(Laya에서 본 미리듣기 넘겨보기를 화면 그림부터 만들어 볼지에). **문서와 그림뿐입니다.** 앱 코드는 바꾸지 않았고 `next/VERSION`도 APK도 없음. 계획은 `docs/PREVIEW_FEED_PLAN.md`.

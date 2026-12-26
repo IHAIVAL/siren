@@ -30,7 +30,8 @@ Laya는 GPL-3.0이고 BitChord의 포크라, 코드와 그림은 보지 않았�
 | 공식 Web API | **없음.** 곡 정보(Track)에 `preview_url`이 없고, 추천 엔드포인트도 없음 | developer.spotify.com의 Get Track 문서와 2026년 2·3·5·7·12월 변경 기록을 12-26에 읽음. 미리듣기를 되돌린 기록 없음 |
 | 공개 임베드 페이지 | **있음.** `open.spotify.com/embed/track/<id>`의 `__NEXT_DATA__` 안 `entity.audioPreview.url` = `https://p.scdn.co/mp3-preview/<해시>`. 29.7초짜리 MP3, 범위 요청에 206 | 12-26 12:57 KST, 사용자의 ROG Ally에서 로그인 없이 요청. アイドル, Lemon, Ditto, Blinding Lights 넷 모두 있었고 없는 id는 답이 비었음 |
 
-- 확인하지 못한 것: 전체 곡 중 몇 %에 클립이 있는지, 폰의 숨은 웹 페이지(`SpotifyOpen`)에서 이 페이지를 읽을 수 있는지(같은 사이트라 될 것으로 보지만 폰에서 해 보지 않음).
+- 만들면서 확인한 것(12-26 저녁, GitHub의 컴퓨터에서 로그인·쿠키 없이): 앱이 읽는 방식 그대로 읽힘. 248곡 중 225곡(91 %)에 클립이 있었고, 답은 보통 0.2초(열에 아홉은 0.5초 안).
+- 아직 확인하지 못한 것: 폰과 PC의 숨은 웹 페이지(`SpotifyOpen`)에서 실제로 읽히는지. 자가 진단의 "preview clip" 줄(폰)과 "상태 복사"의 "previews" 줄(PC)이 말해 줍니다.
 - 같은 페이지에 `videoPreview`, `isMusicVideo`, `hasVideo`도 있습니다. 이 계획은 쓰지 않습니다.
 - 클라우드 작업 환경에서는 open.spotify.com이 막혀 있어, 다시 확인하려면 사용자 PC의 브라우저가 필요합니다.
 
