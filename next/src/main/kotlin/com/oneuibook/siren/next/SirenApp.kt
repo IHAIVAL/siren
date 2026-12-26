@@ -133,6 +133,7 @@ class SirenApp : Application() {
             field = v
             if (::away.isInitialized) away.app(v)
             if (::remoteCard.isInitialized) remoteCard.app(v)
+            remoteRoute?.app(v)
             if (::dormant.isInitialized) dormant.look()
         }
     /** When the app last left the screen. */
@@ -145,6 +146,13 @@ class SirenApp : Application() {
     /** Whether the device this phone only found playing is live, so that the session shows its song too ([gate]). */
     lateinit var remoteCard: com.oneuibook.siren.next.playback.RemoteCard
         private set
+    /** The device that plays, made known to Android by name (the media card, the Now Bar); null before Android 16. */
+    var remoteRoute: com.oneuibook.siren.next.output.RemoteRoute? = null
+        private set
+    /** Its system side, which the system's binding finds here ([com.oneuibook.siren.next.output.RemoteRouteService]). */
+    internal var routePhone: com.oneuibook.siren.next.output.RouterPhone? = null
+        private set
+    private val outputs by lazy { com.oneuibook.siren.next.output.OutputPick(this) }
     /** Song tempos (old TrackBpm): the quality line's BPM; [com.oneuibook.siren.next.playback.TrackBpm.forVersion] for borrowed lyrics. */
     lateinit var tempo: com.oneuibook.siren.next.playback.TrackBpm
         private set
@@ -499,6 +507,7 @@ class SirenApp : Application() {
             canAsk = { !ci && auth.loggedIn && !api.backedOff() }, ask = { spotify.refresh(force = true) },
             changed = { if (!gating) sessionAgain() })
         remoteCard.app(onScreen)
+        if (android.os.Build.VERSION.SDK_INT >= 36) nameRemotes(com.oneuibook.siren.next.output.RouterPhone(this).also { routePhone = it })
         // (the channel of the notification a remote had up to 3.17, gone from the phone's settings with it)
         runCatching { getSystemService(android.app.NotificationManager::class.java)?.deleteNotificationChannel("remote") }
         runCatching {
@@ -514,6 +523,7 @@ class SirenApp : Application() {
         if (!ci) dormant.whenAwake { net.start { library.load { main.post { local.restore(); restoreMixed(prefs) } } } }
         sessionPlayer = StorePlayer({ store.value }, play)
         sessionPlayer.shows = ::shows
+        sessionPlayer.routeId = { remoteRoute?.id }
         sessionPlayer.waiting = { car.desk.waiting }
         sessionPlayer.letGo = { car.desk.pause() }
         sessionPlayer.idOf = car::idOf
@@ -867,6 +877,7 @@ class SirenApp : Application() {
         scope.launch { store.state.collect { car.follow() } }
         scope.launch { androidx.compose.runtime.snapshotFlow { browse.mode }.collect { car.follow() } }
         scope.launch { browse.checks.collect { car.buttons() } }
+        scope.launch { link.peers.collect { nameRemote(store.value) } }
         // the watch's Now Bar, on a phone whose watch has Siren (docs/WATCH_PLAN.md 8)
         dormant.whenAwake { com.oneuibook.siren.next.watch.Watch.follow(this) }
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
@@ -932,6 +943,22 @@ class SirenApp : Application() {
     /** The gate once more with no new state: a found remote's time is over, the switch, or a car came or went. */
     internal fun sessionAgain() = gate(store.value)
 
+    /** [phone]: the system, or a test's. */
+    internal fun nameRemotes(phone: com.oneuibook.siren.next.output.RemoteRoute.Phone) {
+        remoteRoute = com.oneuibook.siren.next.output.RemoteRoute(phone, SystemClock::elapsedRealtime, { ms, r -> main.postDelayed(r, ms) }, { main.removeCallbacks(it) },
+            pick = { outputs.pick(it) }, changed = { sessionPlayer.changed() }).also { it.app(onScreen) }
+    }
+
+    /** The other device whose song the session shows, and those a pick in the phone's own list of outputs can go to. */
+    private fun nameRemote(s: PlayerState) {
+        val r = remoteRoute ?: return
+        if (!::link.isInitialized || !::routes.isInitialized) return
+        val spot = if (dormant.awake && shows(s)) com.oneuibook.siren.next.output.RemoteRoute.spot(s.output) else null
+        // (a system that will not have it takes the card's name only, never the card)
+        runCatching { r.follow(spot, if (spot == null) emptyList() else outputs.spots()) }
+            .onFailure { com.oneuibook.siren.next.playback.EventLogs.mediaKeys.add("route: " + it.javaClass.simpleName) }
+    }
+
     /**
      * A song there: a session (notification, lock screen), whatever plays it, another device too while it is live (user
      * 12-25, [com.oneuibook.siren.next.playback.SessionGate]). The player it shows comes first: a service that somebody
@@ -946,6 +973,7 @@ class SirenApp : Application() {
             remoteCard.follow(s, barred = own || !dormant.awake || car.on || (::link.isInitialized && link.remote.lost), told = ::link.isInitialized && link.remote.on)
             gating = false
         }
+        nameRemote(s)
         if (::sessionPlayer.isInitialized) sessionPlayer.changed()
         val here = dormant.awake && holdsSession(s)
         if (here && controller == null) {

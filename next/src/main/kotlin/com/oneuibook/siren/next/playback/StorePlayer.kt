@@ -40,6 +40,9 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
     /** Whether the session shows [PlayerState]'s song: with the car's browser there it lives on where the app holds none ([SessionGate]). */
     @Volatile var shows: (PlayerState) -> Boolean = { true }
 
+    /** The system's routing session of the device that plays ([com.oneuibook.siren.next.output.RemoteRoute.id]); null: none. */
+    @Volatile var routeId: () -> String? = { null }
+
     /** Android Auto (car/): a song on its way, shown until it is there; the car's id of the playing song; songs can be picked. */
     @Volatile var waiting: () -> com.oneuibook.siren.next.car.CarDesk.Waiting? = { null }
     @Volatile var idOf: (com.oneuibook.siren.next.state.Track) -> String? = { null }
@@ -148,10 +151,12 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
     /**
      * Where the session says the sound is: elsewhere while another device plays [s] (user 12-25: the media card is what a
      * remote shows). With no volume command among the commands Media3 makes that a remote session of a fixed volume, which
-     * Android passes over for the volume keys: they stay the phone's own.
+     * Android passes over for the volume keys: they stay the phone's own. The device's name is the system's to show, from
+     * the routing session named here ([routeId]).
      */
     private fun deviceOf(s: PlayerState): DeviceInfo =
-        DeviceInfo.Builder(if (s.output.remote) DeviceInfo.PLAYBACK_TYPE_REMOTE else DeviceInfo.PLAYBACK_TYPE_LOCAL).build()
+        if (s.output.remote) DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE).setRoutingControllerId(routeId()).build()
+        else DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_LOCAL).build()
 
     private val done: ListenableFuture<*> = Futures.immediateVoidFuture()
 

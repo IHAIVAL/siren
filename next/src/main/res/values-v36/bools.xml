@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- output/RemoteRouteService: below Android 16 the system binds it for other apps' media cards too -->
+    <bool name="names_remote">true</bool>
+</resources>

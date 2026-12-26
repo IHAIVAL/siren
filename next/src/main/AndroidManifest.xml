@@ -143,6 +143,18 @@
             </intent-filter>
         </service>
 
+        <!-- Android 16 and later: the device this phone is the remote of, by name in the media card and the Now Bar
+             (output/RemoteRoute.kt). SELF_SCAN_ONLY: bound only while Siren itself looks for routes or has one -->
+        <service
+            android:name=".output.RemoteRouteService"
+            android:enabled="@bool/names_remote"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.MediaRoute2ProviderService" />
+                <category android:name="android.media.MediaRoute2ProviderService.SELF_SCAN_ONLY" />
+            </intent-filter>
+        </service>
+
         <!-- 2.0.0 item 20: media keys from other apps (Good Lock's remote, music widgets), as 0.20.0's MediaButtons -->
         <receiver
             android:name=".playback.MediaButtons"
