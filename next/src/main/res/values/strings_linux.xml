@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the Linux runtime for Soloist (spotify/soloist/LinuxRuntime.kt), test builds only: its check in Settings > Debug, and why it cannot be used -->
+    <string name="linux_check">Check the Linux runtime</string>
+    <string name="linux_check_idle">Tap to check</string>
+    <string name="linux_check_running">Checking…</string>
+    <string name="linux_check_not_begun">Could not start</string>
+    <string name="linux_check_file">From a file</string>
+    <string name="linux_check_memory">From memory</string>
+    <string name="linux_check_well">%1$s: all works (%2$d checks)</string>
+    <string name="linux_check_bad">%1$s: does not work: %2$s</string>
+    <string name="linux_check_ended">stopped with exit code %1$d</string>
+    <string name="linux_check_late">did not finish in time</string>
+    <string name="linux_check_sound">part of the sound is missing</string>
+    <string name="linux_not_in_build">Not in this build</string>
+    <string name="linux_old_android">Works on Android 14 and newer</string>
+</resources>

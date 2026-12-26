@@ -51,6 +51,12 @@ object Ci {
                 "seed" -> app.spotify.playContext(CiSpotify.ALBUM_URI, CiSpotify.trackUri(0), CiSpotify.uris(), 0)
                 "pause" -> if (app.store.value.playback.playing) app.spotify.toggle()
                 "netlab" -> CiNet.start(app, i.getStringExtra("pin").orEmpty(), i.getStringExtra("only").orEmpty())
+                "linux" -> if (BuildConfig.TEST_APP) kotlin.concurrent.thread {
+                    val linux = com.oneuibook.siren.next.spotify.soloist.LinuxRuntime(app, com.oneuibook.siren.next.spotify.soloist.RuntimeCheck.FOLDER)
+                    val said = runCatching { com.oneuibook.siren.next.spotify.soloist.RuntimeCheck.run(linux).map { it.said } }.getOrElse { listOf("failed $it") }
+                    said.forEach { Log.i(TAG, "linux $it") }
+                    Log.i(TAG, "linux checked ${linux.unusable ?: "usable"}")
+                }
                 "close" -> reset(false)
                 "open" -> reset(true)
             }
