@@ -32,10 +32,18 @@ class PcVoices(private val out: SongOut) : AutoCloseable {
     /** The file at [path]; [bad]: it could not be opened, told before the player is. */
     fun file(path: String, bad: () -> Unit = {}): Voice = keep(PcVoice({ at, told -> out.engine.openPath(path, at.toULong(), told) }, bad = bad))
 
-    /** What [source] gives, on the core's threads, which may wait for it; null: nothing. It is held in memory only. */
-    fun stream(source: () -> MediaDataSource?): Voice {
+    /** What [source] gives, on the core's threads, which may wait for it; null: nothing. It is held in memory only. [way]: how it comes. */
+    fun stream(way: (Way) -> Unit = {}, source: () -> MediaDataSource?): Voice {
         val b = Bytes(source)
-        return keep(PcVoice({ at, told -> out.engine.openSource(b, at.toULong(), told) }, close = b::close))
+        return keep(PcVoice({ at, told -> out.engine.openSource(b, at.toULong(), told) }, close = b::close, way = way))
+    }
+
+    /** A stream's way to its first sound: asked for, there, given up before it was ready (another song was picked), or broken: why, in the core's words. */
+    sealed interface Way {
+        data object Asked : Way
+        data object Came : Way
+        data object Left : Way
+        data class Lost(val why: String) : Way
     }
 
     private fun keep(v: PcVoice): Voice = v.also { live += it }
@@ -46,10 +54,12 @@ class PcVoices(private val out: SongOut) : AutoCloseable {
      * One song (the phone's SongVoice over this PC's [SongOut]). What the core does not read is not played: there is no other
      * player beside it here.
      */
-    private inner class PcVoice(private val from: (Long, SoundEvents) -> SoundVoice, private val bad: () -> Unit = {}, private val close: () -> Unit = {}) : Voice {
+    private inner class PcVoice(private val from: (Long, SoundEvents) -> SoundVoice, private val bad: () -> Unit = {}, private val close: () -> Unit = {},
+        private val way: (Way) -> Unit = {}) : Voice {
         private var voice: SoundVoice? = null
         private var ready = false
         private var gone = false
+        private var lost = false
         private var left = 1f
         private var right = 1f
         /** A fade to nothing is over then ([SystemClock.elapsedRealtime]). */
@@ -58,12 +68,13 @@ class PcVoices(private val out: SongOut) : AutoCloseable {
 
         override fun prepare(seekTo: Long, play: Boolean, prepared: () -> Unit, completed: () -> Unit, failed: () -> Unit) {
             fun told(what: () -> Unit) { MAIN.post { if (!gone) what() } }
-            fun lost() = told { if (!ready) bad(); failed() }
+            fun lost(why: String) = told { if (!ready) bad(); lost = true; way(Way.Lost(why)); failed() }
+            way(Way.Asked)
             voice = from(seekTo, object : SoundEvents {
-                override fun ready() = told { ready = true; prepared() }
+                override fun ready() = told { ready = true; way(Way.Came); prepared() }
                 override fun ended() = told { over = true; completed() }
-                override fun failed(why: String) = lost()
-                override fun unsupported(why: String) = lost()
+                override fun failed(why: String) = lost(why)
+                override fun unsupported(why: String) = lost(why)
             }).also(::level)
         }
 
@@ -118,6 +129,7 @@ class PcVoices(private val out: SongOut) : AutoCloseable {
         override fun release() {
             if (gone) return
             gone = true
+            if (!ready && !lost) way(Way.Left)
             live -= this
             voice?.let { it.release(); out.moved(it); it.destroy() }
             voice = null

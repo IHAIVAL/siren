@@ -28,6 +28,40 @@ class CiderMotionBarTest : SmallMotionRig() {
     private fun heading(): LBox = nodes().first { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.endsWith("오늘의 추천") } == true }
         .boundsInRoot.let { LBox(it.left / dd, it.top / dd, it.right / dd, it.bottom / dd) }
     private fun open() = motion.open.value
+    /**
+     * What stands at [rest] in [before] is drawn [s] times as large now, about the window's middle: the picture of it fits
+     * better there than 0.8 dp to any side, at either end of it, and better than one of its size at rest.
+     */
+    private fun drawnAboutTheMiddle(before: Look, rest: LBox, s: Float) {
+        val now = look(window)
+        fun off(from: Float, to: Float, s: Float, dx: Float = 0f, dy: Float = 0f): Float {
+            var sum = 0L; var n = 0
+            // (from the middle of one pixel to the middle of the next)
+            val step = 1f / dd
+            var y = rest.t + step / 2f
+            while (y < rest.b) {
+                var x = from + step / 2f
+                while (x < to) {
+                    sum += apart(before.at(x, y), now.at(195.5f + (x - 195.5f) * s + dx, 480f + (y - 480f) * s + dy)); n++
+                    x += step
+                }
+                y += step
+            }
+            return sum / (3f * n)
+        }
+        // (the row is as wide as the page, the writing is not)
+        val ground = before.at(rest.r - 1f, rest.cy)
+        val end = generateSequence(rest.r - 1f) { it - 1f }.first { x -> generateSequence(rest.t) { it + 1f }.takeWhile { it < rest.b }.any { apart(before.at(x, it), ground) > 200 } } + 2f
+        assertTrue("the writing ends at $end", end > rest.l + 60f)
+        for ((from, to) in listOf(rest.l to rest.l + 40f, end - 40f to end)) {
+            val fits = off(from, to, s)
+            for ((dx, dy) in listOf(-0.8f to 0f, 0.8f to 0f, 0f to -0.8f, 0f to 0.8f)) {
+                val aside = off(from, to, s, dx, dy)
+                assertTrue("at $s, $from to $to: $fits there, $aside at $dx, $dy", fits < aside)
+            }
+            if (s < 0.98f) assertTrue("at $s, $from to $to: $fits, at rest ${off(from, to, 1f)}", fits < 0.5f * off(from, to, 1f))
+        }
+    }
     private fun shut(what: String) { settle(900); assertEquals(what, 0f, open(), 0f) }
 
     @Test fun thePlayerComesUpWithTheFinger() {
@@ -45,19 +79,20 @@ class CiderMotionBarTest : SmallMotionRig() {
         down(on); move(0f, -7f, 7)
         assertEquals("not before it is meant", 0f, open(), 0f)
         move(0f, -5f, 5)
-        var last = 0f
+        var last = 0f; var steps = 0; var looked = 0f
         fun follow(up: Boolean): () -> Unit = {
             frame()
             assertEquals("the edge under the finger", bar.t - (on.second - finger.second), lay().pane.t, 2f)
             assertTrue("open ${open()}", open() in 0f..1f && if (up) open() >= last else open() <= last)
             last = open()
-            val s = 1f - 0.08f * open()
-            val h = heading()
-            assertEquals("the page about its middle, across", 195.5f + (rest.l - 195.5f) * s, h.l, 0.7f)
-            assertEquals("the page about its middle, down", 480f + (rest.t - 480f) * s, h.t, 0.7f)
+            // (drawn smaller, not moved: whatever is on the page has the same place all the way, docs/PLAYER_STUTTER_PLAN.md T3)
+            assertEquals("the heading's place", rest, heading())
+            // (as long as the player is not over it)
+            if (steps++ % 5 == 0 && lay().pane.t > rest.b + 4f) { drawnAboutTheMiddle(before, rest, 1f - 0.08f * open()); looked = open() }
         }
         move(0f, -140f, 35, follow(true)); move(0f, 60f, 15, follow(false)); move(0f, -330f, 60, follow(true))
         assertTrue("over half of the way: ${open()}", open() > 0.5f)
+        assertTrue("the page was looked at up to $looked", looked > 0.3f)
         val part = look(window)
         assertEquals("black behind the pages' corner", 0, SmallMotionRig.apart(part.at(1f, 1f), 0xFF000000.toInt()))
         assertEquals("and above them", 0, SmallMotionRig.apart(part.at(195f, 4f), 0xFF000000.toInt()))

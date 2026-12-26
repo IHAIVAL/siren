@@ -27,7 +27,21 @@ enum class Without(/** Its name in the frame record. */ val note: String) {
     /** The browse pages as pictures of their own while they are on their way or the player comes over them ([com.oneuibook.siren.next.browse.PageFlow.picture]): they are drawn again at each step, as before. */
     PAGE_PICTURE("page picture"),
     /** The page under the one shown staying made ([com.oneuibook.siren.next.browse.PageFlow.kept]): Back makes it anew, and starts when it is ready. So do the pages under the player open over all of them. */
-    PAGE_UNDER("page under");
+    PAGE_UNDER("page under"),
+    // (docs/PLAYER_STUTTER_PLAN.md T0-g: the player's pictures and effect layers, each by itself; up to 3.17.0 [PAGE_PICTURE]
+    // and [BLUR] took them out together)
+    /** The plateau's rows as one picture on the player's way, its face on ([com.oneuibook.siren.next.ui.pictureWhile]). */
+    PLATEAU_PICTURE("plateau picture"),
+    /** The strip's words as one picture on the player's way, its face on. */
+    STRIP_PICTURE("strip picture"),
+    /** The letters' shadow round the plateau's rows and the strip's, their face off ([com.oneuibook.siren.next.ui.Shaded]). */
+    LETTER_SHADOW("letter shadow"),
+    /** The blur under home's tiles and cards: they are flat. */
+    CARD_GLASS("home glass"),
+    /** The blur under the bottom bar and the music bar. */
+    BAR_GLASS("bar glass"),
+    /** The blur under the player's strip. */
+    STRIP_GLASS("strip glass");
 
     /** Left out now. */
     val now: Boolean get() = bits shr ordinal and 1 == 1

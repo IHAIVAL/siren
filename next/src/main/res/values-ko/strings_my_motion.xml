@@ -2,7 +2,7 @@
 <resources>
     <!-- 3.2.0 내 움직이는 커버 (docs/CUSTOM_MOTION_PLAN.md) -->
     <string name="my_motion">커버 편집</string>
-    <string name="my_motion_note">사진은 9:16에서 16:9 사이 어떤 틀로든 잘라요. 정사각형은 커버 자리에, 세로는 Canvas 자리에 전체가, 가로는 넓은 화면에서 커버 양옆으로 이어져 나와요. 정사각형(1:1) 영상은 커버 자리에, 세로(9:16부터 정사각형 바로 아래까지) 영상은 Canvas 자리에 나와요. MP4(H.264 또는 HEVC), 3~40초, 480~1080px. 이 기기에만 보관해요.</string>
+    <string name="my_motion_note">사진은 9:16에서 16:9 사이 어떤 틀로든 잘라요. 정사각형은 커버 자리에, 세로는 Canvas 자리에 전체가, 가로는 넓은 화면에서 커버 양옆으로 이어져 나와요. 정사각형(1:1) 영상은 커버 자리에, 세로(9:16부터 정사각형 바로 아래까지) 영상은 Canvas 자리에 나와요. MP4(H.264 또는 HEVC), 3~40초, 480~1080px. 이 기기와 연결한 내 Siren 기기에만 보관해요.</string>
     <string name="my_motion_song">이 곡</string>
     <string name="my_motion_album_of">앨범 · %1$s</string>
     <string name="my_motion_no_album">앨범 이름이 없는 곡이에요</string>

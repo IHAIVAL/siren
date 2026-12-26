@@ -43,11 +43,11 @@ class VideoOcrHandTest {
 
     private val candB = LyricsCand("b", "7", "いばら", "Ado", 200_000, true)
 
-    private fun rig(): Pair<LyricsLink, LyricsPins> {
+    private fun rig(auto: () -> Lyrics? = { synced("Auto") }): Pair<LyricsLink, LyricsPins> {
         val pins = LyricsPins(Files.createTempDirectory("pins").toFile())
         val http = LyricsHttp { _, _, _ -> null }
         val link = LyricsLink(pins, listOf(P("b", "B", listOf(candB), synced("B", first = 12_000))),
-            Namuwiki(http, null), Genius(http), http, Executors.newFixedThreadPool(2), auto = { synced("Auto") }, wantKo = { true })
+            Namuwiki(http, null), Genius(http), http, Executors.newFixedThreadPool(2), auto = { auto() }, wantKo = { true })
         return link to pins
     }
 
@@ -105,6 +105,23 @@ class VideoOcrHandTest {
         // a video read by hand again over that: the earlier video's lines are dropped first
         assertTrue(VideoOcr.put(null, t, true, "vid0000000c", "Another", cues(10_000).map { VideoOcr.Cue(it.startMs, it.endMs, it.text + "!") }, null))
         assertEquals(ko.map { "$it!" }, (link.shown(t) as LyricsFor.Found).lyrics.lines.map { it.trans })
+    }
+
+    /** Audit 12-25 LYRICSUI-3: with nothing looked up (no network) the video's lines, read for minutes, were gone with the link. */
+    @Test
+    fun aVideosLinesStayWhenTheAutomaticLyricsCannotBeHad() {
+        var auto: Lyrics? = null
+        val (link, pins) = rig { auto }
+        link.linkCandidate(t, candB, null)
+        assertEquals(true, link.putVideo(t, "vid0000000b", "Lyric video", cues(12_000)))
+        val out = link.syncToAutomatic(t)
+        assertEquals("B · いばら" to "YouTube · Lyric video", link.picked(t))
+        assertEquals(LyricsLink.Outcome.NOTHING, out)
+        assertEquals(ko, pins.read(t.id.value)!!.lyrics!!.lines.map { it.trans })
+        auto = synced("Auto")
+        assertEquals(LyricsLink.Outcome.OK, link.syncToAutomatic(t))
+        assertEquals(null to "YouTube · Lyric video", link.picked(t))
+        assertEquals(10_000L, pins.read(t.id.value)!!.lyrics!!.lines.first().startMs)
     }
 
     /** O1: what cannot take the lines is said before reading. */

@@ -17,14 +17,15 @@ class DesignCGlassTest {
         val glass = src("look/Glass.kt")
         assertTrue(glass.contains("const val MIN_BLUR = 22f"))
         assertTrue(glass.contains("const val SATURATION = 1.5f"))
-        assertTrue(glass.contains("): Modifier = glass(back, shape, Glass.barTint(dark), dark, Glass.MIN_BLUR, alpha, moving, wash, shadow = shadow)"))
+        assertTrue(glass.contains("): Modifier = glass(back, shape, Glass.barTint(dark), dark, Glass.MIN_BLUR, alpha, moving, wash, shadow = shadow, part = part)"))
     }
 
     @Test fun barsAndHomeCardsUseItAndNothingOfTheirOwn() {
         // (2.8.0, on purpose: home's recently played tiles leave the shared material for a lighter neutral plate of their
         // own, user 12-12 "최근 재생 너무 눈에 안띈다 / 유리판은 좋은데 거기도 커버빛은 별로야"; that one glass, and only it, is
         // allowed in Home.kt, at the shared least blur)
-        val uses = mapOf("ui/BottomBar.kt" to 2, "browse/Home.kt" to 0, "browse/Parts.kt" to 1)
+        // (the bottom bar's: the music bar, the pill, and since 12-24 the search field's own pill beside the standing bar)
+        val uses = mapOf("ui/BottomBar.kt" to 3, "browse/Home.kt" to 0, "browse/Parts.kt" to 1)
         for ((path, n) in uses) {
             val s = src(path)
             assertEquals(path, n, Regex("""\.frosted\(""").findAll(s).count())
@@ -45,6 +46,10 @@ class DesignCGlassTest {
         assertTrue(host.contains("LocalCardGlass provides (tab == Tab.HOME && route == null)"))
         val uses = com.oneuibook.siren.next.Sources.all()
             .filter { Regex("""LocalCardGlass provides""").containsMatchIn(it.readText()) }.map { it.name }.toList()
-        assertEquals(listOf("BrowseHost.kt"), uses)
+        // (and the small home at the left of its settings, which is home itself: once, in [HomePreview])
+        assertEquals(listOf("BrowseHost.kt", "HomeRows.kt"), uses.sorted())
+        val board = com.oneuibook.siren.next.Sources.all().single { it.name == "HomeRows.kt" }.readText()
+        assertEquals(1, Regex("""LocalCardGlass provides""").findAll(board).count())
+        assertTrue(board.substringAfter("internal fun HomePreview(").contains("LocalCardGlass provides true"))
     }
 }

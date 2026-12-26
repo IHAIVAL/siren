@@ -34,6 +34,10 @@ object WatchWire {
     const val CAPABILITY = "siren_phone"
     /** The watch app's own, with its build after it (wear/src/main/res/values/wear.xml): seen by the phone also while it is closed. */
     const val WATCH_BUILD = "siren_watch_b"
+    /** Another of its own: it takes a newer watch app from the phone ([WatchOffer]) and puts it in its own place. */
+    const val WATCH_UPDATES = "siren_watch_updates"
+    /** Phone → watch, a channel and no message: the watch app itself. What it is stands in the path ([WatchOffer.path]). */
+    const val APK = "/siren/apk/"
 
     /** How long the phone goes on telling a watch that says nothing more, and how often an open watch app asks again. */
     const val LEASE_MS = 5 * 60_000L
@@ -54,7 +58,7 @@ data class WatchAsk(
     val px: Int = 0,
     val have: String = "",
     val at: Long = 0,
-    /** [OPEN]: the watch app's build (versionCode); 0 from one of before 3.14.0. */
+    /** [OPEN], [UPDATE]: the watch app's build (versionCode); 0 from one of before 3.14.0. */
     val build: Long = 0,
 ) {
     fun bytes(): ByteArray = JSONObject().put("what", what).put("arg", arg).put("px", px).put("have", have).put("at", at).put("build", build).toString().toByteArray()
@@ -80,11 +84,51 @@ data class WatchAsk(
         const val PLAY = "play"
         const val ALL = -1L
         const val SHUFFLED = -2L
+        /** What becomes of the watch app the phone sent ([have]: a [WatchTold]). Said also with the app closed, and no lease comes of it. */
+        const val UPDATE = "update"
 
         fun of(b: ByteArray): WatchAsk? = json(b)?.let { o ->
             val what = o.optString("what").ifEmpty { return null }
             WatchAsk(what, o.optLong("arg"), o.optInt("px"), o.optString("have"), o.optLong("at"), o.optLong("build"))
         }
+    }
+}
+
+/** The watch app the phone sends: its [build], how many [bytes] it is, and their SHA-256 ([sum]). */
+data class WatchOffer(val build: Long, val bytes: Long, val sum: String) {
+    val path: String get() = WatchWire.APK + build + "/" + bytes + "/" + sum
+
+    companion object {
+        private val PATH = Regex(Regex.escape(WatchWire.APK) + "([0-9]{1,10})/([0-9]{1,10})/([0-9a-f]{64})")
+        fun of(path: String): WatchOffer? = PATH.matchEntire(path)?.destructured?.let { (b, n, s) -> WatchOffer(b.toLong(), n.toLong(), s) }
+    }
+}
+
+/** How it goes with it on the watch. [word]: the system's own for [How.REFUSED]. */
+data class WatchTold(val how: How, val word: String = "") {
+    enum class How {
+        /** This one runs there ([WatchAsk.build]): the update is done, or there was none to make. */
+        IN,
+        /** All of it is there and right, and is being installed. */
+        HERE,
+        /** It is there, and waits for Siren to be off the watch's screen. */
+        LATER,
+        /** The watch asks the user first. */
+        TAP,
+        /** The watch lets Siren install nothing: it was not put there by the phone (docs/WATCH_INSTALL_PLAN.md 4.5). */
+        BARRED,
+        /** What came is not what was promised, or not this app of this key. */
+        BAD,
+        FULL,
+        /** The user said no on the watch. */
+        DECLINED,
+        REFUSED,
+    }
+
+    override fun toString() = "$how $word".trim()
+
+    companion object {
+        fun of(s: String): WatchTold? = How.entries.firstOrNull { it.name == s.substringBefore(' ') }?.let { WatchTold(it, s.substringAfter(' ', "")) }
     }
 }
 

@@ -140,6 +140,7 @@ class SameSong(private val app: SirenApp, private val quiet: Boolean) : Elsewher
                 is YtmHandoff.Result.Missing -> null
             }
         } else (if (on == Source.LOCAL) onPhone(e) else onSpotify(e))?.key()
+        EventLogs.looked(e.title, me, on.prefix, id)
         return id?.also { pair(me, it) }
     }
 

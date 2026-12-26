@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -110,14 +111,19 @@ object ArtistLoad {
     /** 0 album, 1 single/EP, 2 appears on, 3 compilation (old classifyBucket). */
     fun bucket(it: BrowseItem): Int = when (it.albumType) { "single" -> 1; "appears_on" -> 2; "compilation" -> 3; else -> 0 }
 
-    /** Top songs; where Spotify no longer gives them to apps in development mode, the artist's songs found by search. */
+    /**
+     * Top songs; where Spotify no longer gives them to apps in development mode, the artist's songs found by search. Throws
+     * when neither was answered: no songs then is not the artist's having none.
+     */
     fun top(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> {
         // (a fresh web-player profile has the real ones: nothing sent)
         overviewPath(it.id)?.let { p -> Items.tracksOf(s.web(p, false)?.optJSONArray("tracks"), 10) }?.takeIf { l -> l.isNotEmpty() }?.let { l -> return l }
-        val a = runCatching { s.get("/artists/${it.id}/top-tracks?market=from_token").optJSONArray("tracks") }.getOrNull()
-        val l = Items.tracksOf(a, 10)
+        val a = runCatching { s.get("/artists/${it.id}/top-tracks?market=from_token").optJSONArray("tracks") }
+        val l = Items.tracksOf(a.getOrNull(), 10)
         if (l.isNotEmpty()) return l
-        return Items.tracksOf(s.search("track", "artist:\"${it.title}\""), 10).filter { t -> t.subtitle.contains(it.title, ignoreCase = true) }
+        val found = runCatching { s.page(SpotifyBrowse.searchPath("track", "artist:\"${it.title}\""), "tracks") }
+        if (a.isFailure) found.getOrThrow()
+        return Items.tracksOf(found.getOrNull(), 10).filter { t -> t.subtitle.contains(it.title, ignoreCase = true) }
     }
 
     /**
@@ -125,7 +131,7 @@ object ArtistLoad {
      * ("앨범 또 왜 안뜨냐"): asked one kind at a time, the web player answered each with the newest 10 of any kind, and
      * an artist with many new singles had no albums. A1: the web player's whole list, read page by page (up to
      * [MAX_RELEASES]) and split by kind on the page; A3: when the web player cannot answer, the developer API one kind
-     * at a time, 10 each, as before.
+     * at a time, 10 each, as before. Throws when none of it was answered.
      */
     fun releases(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> {
         all(s, it.id)?.let { l ->
@@ -134,10 +140,9 @@ object ArtistLoad {
             return r
         }
         val out = ArrayList<BrowseItem>()
-        for (g in KINDS) {
-            runCatching { Items.of(s.page(kindPath(it.id, g))) }.getOrNull()
-                ?.forEach { r -> out += if (r.albumType.isEmpty()) r.copy(albumType = g) else r }
-        }
+        val kinds = KINDS.map { g -> g to runCatching { Items.of(s.page(kindPath(it.id, g))) } }
+        if (kinds.all { (_, r) -> r.isFailure }) kinds.last().second.getOrThrow()
+        for ((g, l) in kinds) l.getOrNull()?.forEach { r -> out += if (r.albumType.isEmpty()) r.copy(albumType = g) else r }
         val r = Items.newestFirst(Items.distinctByName(out))
         note(r, "api", out.size)
         return r
@@ -186,16 +191,17 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     // (YTM mode, docs/YTM_MODE.md: a YouTube Music artist is this same page, read from YouTube Music in one answer —
     // its songs, albums and singles, "fans also like" and description — then its all-songs list behind it)
     val ytm = com.oneuibook.siren.next.ytm.Ytm.isYtm(item)
-    val yp = if (ytm) rememberYtmPage(item) else null
+    var again by remember(item.id) { mutableIntStateOf(0) }
+    val yp = if (ytm) rememberYtmPage(item, again) else null
     val ypage = (yp as? Loaded.Ok)?.value
     val ytmMore = if (ytm) rememberYtmMore(ypage?.moreSongs.orEmpty()) else emptyList()
-    val info = yp?.map { it.head } ?: rememberLoaded(m.spotify, "artist:" + item.id) { Items.item(m.spotify.get("/artists/${item.id}")) ?: item }
+    val info = yp?.map { it.head } ?: rememberLoaded(m.spotify, "artist:" + item.id to again) { Items.item(m.spotify.get("/artists/${item.id}")) ?: item }
     val artist = (info as? Loaded.Ok)?.value ?: item
-    val top = yp?.map { it.songs } ?: rememberLoaded(m.spotify, "top:" + item.id) { ArtistLoad.top(m.spotify, item) }
-    val rel = yp?.map { it.releases } ?: rememberLoaded(m.spotify, "rel:" + item.id) { ArtistLoad.releases(m.spotify, item) }
+    val top = yp?.map { it.songs } ?: rememberLoaded(m.spotify, "top:" + item.id to again) { ArtistLoad.top(m.spotify, item) }
+    val rel = yp?.map { it.releases } ?: rememberLoaded(m.spotify, "rel:" + item.id to again) { ArtistLoad.releases(m.spotify, item) }
     // (old: the search's songs show first, the web player's real ones replace them with "Fans also like" and "About")
     val ov = yp?.map { p -> JSONObject().also { o -> YtmPages.aboutJson(p.about, p.heard)?.let { o.put("about", it) } } }
-        ?: rememberLoaded(m.spotify, "ov:" + item.id) { ArtistLoad.overview(m.spotify, item) }
+        ?: rememberLoaded(m.spotify, "ov:" + item.id to again) { ArtistLoad.overview(m.spotify, item) }
     val ovJ = (ov as? Loaded.Ok)?.value
     val topL = (if (ytm) ytmMore else Items.tracksOf(ovJ?.optJSONArray("tracks"), 10)).ifEmpty { (top as? Loaded.Ok)?.value.orEmpty() }
     if (topL.isNotEmpty() && !ytm) PageEffect(topL) { m.liked.check(topL.map { it.id }) }
@@ -273,7 +279,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     val move = LocalSplitMove.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
     // (12-2) the arrangement goes by the page's own width, and by the one it is going to while the split moves
-    val wideLayout = artistPageW((maxWidth - LocalPageHead.current.start).value, move) >= ARTIST_WIDE_MIN
+    val wideLayout = artistPageW(LocalPageHead.current.let { maxWidth - it.start - it.end }.value, move) >= ARTIST_WIDE_MIN
     CompositionLocalProvider(LocalLook provides look, LocalWash provides null) {
     PageFrame(artist.title, padding, onBack = { m.back() }, state = state, fullBleed = true, backdrop = if (shown != null) ArtistLook.backdrop(look.bg) else null) {
         item(key = "hero") {
@@ -282,9 +288,13 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         }
         places(m, a, item.copy(title = artist.title), topL, top is Loaded.Loading, centred = true)
         val releases = (rel as? Loaded.Ok)?.value
-        if (wideLayout) {
+        // (what did not come says so in its place and can be asked for again; neither came: said once for the page)
+        val noSongs = (top as? Loaded.Failed)?.takeIf { topL.isEmpty() }
+        val noReleases = rel as? Loaded.Failed
+        if (noSongs != null && noReleases != null) item(key = "failed") { LoadFailed(if (noReleases.code == 429) noReleases else noSongs) { again++ } }
+        else if (wideLayout) {
             // (12-2) the newest release and the popular songs side by side under the head, Apple's own arrangement
-            if (topL.isEmpty() && releases == null) item(key = "wideTop") { Skeleton.TrackRows(5) }
+            if (topL.isEmpty() && releases == null) { if (top is Loaded.Loading || rel is Loaded.Loading) item(key = "wideTop") { Skeleton.TrackRows(5) } }
             else item(key = "wideTop") {
                 ArtistWideTop(releases?.firstOrNull(), topL, { t -> t.id in liked }, { r -> m.openItem(r, a) }, { i -> play(i) })
             }
@@ -295,11 +305,13 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
                     ReleaseRail(ctx.getString(label), l, { m.open(Route.Releases(releases.orEmpty(), which)) }) { r -> m.openItem(r, a) }
                 }
             }
+            if (noSongs != null && rel !is Loaded.Loading) item(key = "topFailed") { Column { SectionTitle(ctx.getString(R.string.popular_songs)); LoadFailed(noSongs) { again++ } } }
+            if (noReleases != null && top !is Loaded.Loading) item(key = "relFailed") { Column { SectionTitle(ctx.getString(R.string.discography)); LoadFailed(noReleases) { again++ } } }
         } else {
         if (top !is Loaded.Ok || topL.isNotEmpty()) item(key = "topHead") { SectionTitle(ctx.getString(R.string.popular_songs)) }
         when (if (topL.isNotEmpty()) Loaded.Ok(topL, true) else top) {
             Loaded.Loading -> item { Skeleton.TrackRows(5) }
-            is Loaded.Failed -> {}
+            is Loaded.Failed -> noSongs?.let { f -> item(key = "topFailed") { LoadFailed(f) { again++ } } }
             is Loaded.Ok -> {
                 val shown = if (allTop) topL else topL.take(5)
                 shown.forEachIndexed { i, t -> item(key = "t$i") { TrackRow(t, t.id in liked, { play(i) }) } }
@@ -317,9 +329,10 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         }
         ovJ?.optJSONObject("about")?.takeIf { it.length() > 0 }?.let { about -> item(key = "about") { ArtistAbout(about) } }
         // (12-2: the wide arrangement has the releases in rails of their own above, with no chip row)
-        if (!wideLayout) item(key = "discog") {
+        if (!wideLayout && (noSongs == null || noReleases == null)) item(key = "discog") {
             when {
                 rel is Loaded.Loading -> Skeleton.ReleaseRail(rememberRailDp())
+                noReleases != null -> Column { SectionTitle(ctx.getString(R.string.discography)); LoadFailed(noReleases) { again++ } }
                 releases.isNullOrEmpty() -> {}
                 else -> Discography(m, a, releases, filter) { filter = it }
             }
@@ -352,9 +365,10 @@ private fun ArtistWideTop(latest: BrowseItem?, top: List<BrowseItem>, liked: (Br
         val side = (if (cardH > 0.dp) cardH else 240.dp).coerceAtMost(leftW - POPULAR_GAP.dp).coerceAtLeast(120.dp)
         val cardW = (maxWidth - PAGE_MARGIN.dp - side - POPULAR_GAP.dp * 2 - POPULAR_PEEK.dp).coerceAtLeast(200.dp)
         val state = rememberLazyListState()
+        val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
         LazyRow(state = state, contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(POPULAR_GAP.dp), flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
-            verticalAlignment = Alignment.Top, modifier = Modifier.testTag(TAG_ARTIST_TOP_PAGES)) {
+            horizontalArrangement = Arrangement.spacedBy(POPULAR_GAP.dp), flingBehavior = snap,
+            verticalAlignment = Alignment.Top, modifier = Modifier.testTag(TAG_ARTIST_TOP_PAGES).mouseRail(state, snap)) {
             item(key = "latest") {
                 Column(Modifier.width(side)) {
                     RowTitle(ctx.getString(R.string.artist_latest), Modifier.testTag(TAG_ARTIST_LATEST_HEAD))
@@ -427,7 +441,7 @@ private fun ReleaseRail(title: String, l: List<BrowseItem>, onAll: () -> Unit, o
         val more = !railFits(l.size, size.value, maxWidth.value)
         Column {
             MoreTitle(title, if (more) onAll else null)
-            Rail(l.take(10), size, 10, key = { it.uri }) { _, r -> ReleaseCard(r, size) { onItem(r) } }
+            Rail(l.take(10), size, 10, key = { it.uri }, scaled = RailWidth.holdsCovers(l)) { _, r -> ReleaseCard(r, size) { onItem(r) } }
         }
     }
 }
@@ -535,7 +549,7 @@ private fun Discography(m: BrowseModel, a: BrowseActions, all: List<BrowseItem>,
             labels.forEachIndexed { i, (res, n) -> if (i == 0 || n > 0) item { Chip(ctx.getString(res), i == filter) { pick(i) } } }
         }
         // (the newest ten of the kind chosen; the ">" by the title opens them all, user 12-07 "확장버튼")
-        Rail(l.take(10), size, 10, key = { it.uri }) { _, it -> ReleaseCard(it, size) { m.openItem(it, a) } }
+        Rail(l.take(10), size, 10, key = { it.uri }, scaled = RailWidth.holdsCovers(l)) { _, it -> ReleaseCard(it, size) { m.openItem(it, a) } }
     }
 }
 
@@ -543,11 +557,13 @@ private fun Discography(m: BrowseModel, a: BrowseActions, all: List<BrowseItem>,
 @Composable
 fun ReleaseCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val look = LocalLook.current
+    // (in a folding rail the words keep the full card's layout and are cut at its edge, as [SquareCard]'s)
+    val fold = LocalRailCard.current
     val tile = rememberTile(it, 20.dp)
-    Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick))) {
+    Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick)).then(if (fold != null) Modifier.clipToBounds() else Modifier)) {
         Art(it.image, Modifier.size(size).tile(tile), RoundedCornerShape(20.dp), rim = true)
-        BasicText(it.title, Modifier.fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BasicText(it.releaseDate.take(4), Modifier.padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1)
+        BasicText(it.title, Modifier.keepRailText(fold).fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(it.releaseDate.take(4), Modifier.keepRailText(fold).padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1)
     }
 }
 

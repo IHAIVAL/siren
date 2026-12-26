@@ -388,6 +388,7 @@ fn work(s: &Song, open: impl FnOnce() -> io::Result<Arc<dyn Source>>) {
             let next = Arc::new(Stream {
                 frames: Frames::new(rate as usize * AHEAD_S),
                 rate,
+                own: rate == own,
                 start_us,
                 turn,
                 over: AtomicBool::new(false),

@@ -66,13 +66,13 @@ class Scrobbler(
     fun onState(t: Track?, playing: Boolean) {
         if (!lastfmOn() && !listenBrainzOn()) { follow.stop(); return }
         val song = t?.let { ScrobbleSong(it.id.value.wire(), it.title.wire(), it.artist.wire(), it.album.wire(), it.durationMs) }
-        when (val s = follow.onState(song, playing, includeSpotify(), clock(), wall())) {
+        for (s in follow.onState(song, playing, includeSpotify(), clock(), wall())) when (s) {
             is ScrobbleStep.NowPlaying -> io.execute { runCatching { if (net.scrobbleNowPlaying(s.v1, keys())) lastfmGone() } }
             is ScrobbleStep.Listened -> {
-                prefs.edit().putString(P_PENDING, scrobbleQueued(prefs.getString(P_PENDING, null), s.v1, lastfmOn(), listenBrainzOn())).apply()
+                prefs.edit().putString(P_PENDING, queued(prefs.getString(P_PENDING, null), s.v1)).apply()
+                if (flushing) late += s.v1
                 flush()
             }
-            ScrobbleStep.Nothing -> {}
         }
     }
 
@@ -86,19 +86,23 @@ class Scrobbler(
     /** Last.fm ended the session: disconnected. */
     private fun lastfmGone() = SecureVault.remove(prefs, K_LF_SESSION)
 
-    @Volatile private var flushing = false
+    private var flushing = false
+    /** Listens that came while the others were being sent: what is left of those is written without them. */
+    private val late = ArrayList<String>()
 
-    /** Sends what waits; keeps what failed. */
+    private fun queued(waiting: String?, listen: String) = scrobbleQueued(waiting, listen, lastfmOn(), listenBrainzOn())
+
+    /** Sends what waits; keeps what failed, and what came meanwhile. */
     fun flush() {
-        if (flushing) return
-        flushing = true
+        synchronized(this) { if (flushing) return; flushing = true }
         io.execute {
             try {
-                val sent = net.scrobbleWaiting(prefs.getString(P_PENDING, null), keys())
+                val waiting = synchronized(this) { late.clear(); prefs.getString(P_PENDING, null) }
+                val sent = net.scrobbleWaiting(waiting, keys())
                 if (sent.signedOut) lastfmGone()
-                sent.left?.let { prefs.edit().putString(P_PENDING, it).apply() }
+                synchronized(this) { sent.left?.let { prefs.edit().putString(P_PENDING, late.fold(it, ::queued)).apply() } }
             } catch (_: Exception) {
-            } finally { flushing = false }
+            } finally { synchronized(this) { flushing = false } }
         }
     }
 

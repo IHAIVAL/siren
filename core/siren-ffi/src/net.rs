@@ -133,6 +133,7 @@ pub fn net_send(request: NetRequest) -> Result<NetAnswer, NetFailure> {
         read_ms: request.read_ms,
         most: request.most.map_or(siren_net::MOST_BYTES, |n| n as usize),
         over: None,
+        stop: None,
     })?;
     Ok(NetAnswer {
         code: answer.code.into(),

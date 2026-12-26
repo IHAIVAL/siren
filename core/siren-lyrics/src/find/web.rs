@@ -143,7 +143,7 @@ fn distinct(l: Vec<WebLink>) -> Vec<WebLink> {
 /// One song's web search, asked once for all who read its pages: the last few queries' links are kept.
 pub struct Once {
     pub web: Arc<WebSearch>,
-    kept: Mutex<Recent<Option<Vec<WebLink>>>>,
+    kept: Mutex<Recent<Vec<WebLink>>>,
 }
 
 impl Once {
@@ -156,11 +156,12 @@ impl Once {
     pub fn links(&self, artist: &str, q: &SongQuery) -> Option<Vec<WebLink>> {
         let words = format!("{artist} {} 가사 번역", q.searched());
         if let Some(l) = hold(&self.kept).get(&words) {
-            return l.clone();
+            return Some(l.clone());
         }
-        let l = self.web.blogs(&words, &mut String::new());
+        // (no answer is not kept: the next lookup of the song searches again)
+        let l = self.web.blogs(&words, &mut String::new())?;
         hold(&self.kept).put(&words, l.clone());
-        l
+        Some(l)
     }
 
     /// yure.me's own pages of the song, for a Japanese or English one still without its Korean lines: one search of the site.

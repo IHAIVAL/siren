@@ -7,16 +7,22 @@ use siren_link::link::{
     About, GOT_MS, IDLE_MS, Link, MOVE_MS, Note, Pairing, QUIET_MS, STATE_EVERY_MS, Service, Shell,
 };
 use siren_link::net::Carrier;
+use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, Places, Share, Thing, Timing};
 use siren_link::wire::{Peer, Song};
 use siren_link::{link, same_file};
 use siren_play::host::Far;
 use siren_play::song::PhoneSong;
 use siren_play::state::{Change, OutputKind, Place, PlaceKind, Repeat, State, Track};
 use siren_play::{Store, Watcher};
+use siren_store::Scratch;
 use siren_sync::entry::{Entry, Playlist};
-use std::collections::VecDeque;
+use siren_sync::playlists::{Now, Playlists};
+use siren_sync::sending::Sending;
+use siren_sync::servers::Server;
+use std::collections::{BTreeMap, VecDeque};
 use std::net::{Ipv4Addr, SocketAddr};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::*};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering::*};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
@@ -41,7 +47,7 @@ struct Device {
     name: String,
     world: Arc<World>,
     store: Arc<Store>,
-    link: OnceLock<Link>,
+    link: OnceLock<Arc<Link>>,
     timers: Mutex<Vec<(i64, u64)>>,
     log: Mutex<Vec<String>>,
     secret: Mutex<Option<Vec<u8>>>,
@@ -51,6 +57,10 @@ struct Device {
     /// Its own Spotify player says what it plays.
     spotify_says: AtomicBool,
     library: Mutex<Vec<PhoneSong>>,
+    /// How many songs its user started on it.
+    starts: AtomicU64,
+    /// Held: YouTube Music does not answer yet.
+    searching: Mutex<()>,
     ways: Mutex<Vec<(Way, Weak<Device>)>>,
     awake: AtomicBool,
 }
@@ -142,6 +152,7 @@ impl Shell for Of {
     }
     fn on_ytm(&self, title: &str, artist: &str, duration_ms: i64) -> Option<PhoneSong> {
         self.get().note(format!("ask {title}"));
+        drop(self.get().searching.lock().unwrap());
         (artist != "nobody").then(|| ytm(&format!("found{title:_<6}"), title, duration_ms))
     }
 }
@@ -204,6 +215,9 @@ impl Here for Of {
     fn queue(&self) -> Queue {
         self.get().queue.lock().unwrap().clone()
     }
+    fn starts(&self) -> u64 {
+        self.get().starts.load(SeqCst)
+    }
     fn empty(&self) {
         let d = self.get();
         d.note("empty".into());
@@ -252,11 +266,13 @@ impl World {
             queue: Mutex::new(Queue::Spotify),
             spotify_says: AtomicBool::new(false),
             library: Mutex::default(),
+            starts: AtomicU64::new(0),
+            searching: Mutex::default(),
             ways: Mutex::default(),
             awake: AtomicBool::new(false),
         });
         let of = || Arc::new(Of(Arc::downgrade(&d)));
-        let _ = d.link.set(Link::new(id.into(), of(), of(), store));
+        let _ = d.link.set(Arc::new(Link::new(id.into(), of(), of(), store)));
         self.devices.lock().unwrap().push(Arc::downgrade(&d));
         d
     }
@@ -317,7 +333,7 @@ impl World {
 }
 
 impl Device {
-    fn link(&self) -> &Link {
+    fn link(&self) -> &Arc<Link> {
         self.link.get().unwrap()
     }
     fn note(&self, what: String) {
@@ -754,6 +770,86 @@ fn songs_are_found_by_name_among_the_files_and_near_the_playing_one_on_youtube_m
     assert!(same_file(&song("!?", 100_000), &here).is_none());
 }
 
+/// `a`, the remote of `b`, picks one of its files, which `b` has to look for on YouTube Music; that takes until
+/// `searching` is let go.
+fn a_slow_song(w: &World, a: &Arc<Device>, b: &Arc<Device>, title: &str) {
+    a.link().far(Far::Phone {
+        list: vec![file(9, title, "Ado", 200_000)],
+        index: 0,
+        key: None,
+        title: None,
+        shuffled: false,
+    });
+    w.pump();
+    let asked = format!("ask {title}");
+    b.until("it is looked for", |b| b.log.lock().unwrap().contains(&asked));
+}
+
+/// What the link's own threads have brought is done.
+fn settled(b: &Arc<Device>, searches: usize) {
+    let done = |b: &Device| b.log.lock().unwrap().iter().filter(|l| l.starts_with("phone")).count();
+    let end = Instant::now() + Duration::from_millis(300);
+    b.until("time goes by", |b| done(b) > searches || Instant::now() > end);
+}
+
+#[test]
+fn a_song_picked_later_is_not_replaced_by_one_still_looked_for() {
+    let (w, a, b, _) = three();
+    handed(&w, &a, &b);
+    let slow = b.searching.lock().unwrap();
+    a_slow_song(&w, &a, &b, "slow");
+    a.link().far(Far::Phone {
+        list: vec![ytm("bbcdefghijk", "群青", 248_000)],
+        index: 0,
+        key: None,
+        title: None,
+        shuffled: false,
+    });
+    w.pump();
+    b.until("the later one plays", |b| {
+        b.store.with(|s| s.is_on("ytm:bbcdefghijk") && s.playback.playing)
+    });
+    b.log();
+    drop(slow);
+    settled(&b, 0);
+    assert_eq!(b.store.get().track.unwrap().id, "ytm:bbcdefghijk");
+
+    // with nothing after it the song that was looked for plays, however long that took
+    a_slow_song(&w, &a, &b, "alone");
+    b.until("found", |b| b.store.with(|s| s.is_on("ytm:foundalone_")));
+}
+
+#[test]
+fn a_song_started_on_the_device_itself_is_not_replaced_by_one_still_looked_for() {
+    let (w, a, b, _) = three();
+    handed(&w, &a, &b);
+    let slow = b.searching.lock().unwrap();
+    a_slow_song(&w, &a, &b, "slow");
+    b.starts.fetch_add(1, SeqCst);
+    b.plays("ytm:cccdefghijk", "its own", true);
+    b.log();
+    drop(slow);
+    settled(&b, 0);
+    assert_eq!(b.store.get().track.unwrap().id, "ytm:cccdefghijk");
+}
+
+/// The song is still looked for when the device becomes the remote of another one: it does not start over there.
+#[test]
+fn a_song_looked_for_does_not_follow_to_another_device() {
+    let (w, a, b, c) = three();
+    handed(&w, &a, &b);
+    let slow = b.searching.lock().unwrap();
+    a_slow_song(&w, &a, &b, "slow");
+    c.plays("ytm:cccdefghijk", "its own", true);
+    w.pump();
+    b.link().attach(b.peer("foldfold01"));
+    w.pump();
+    b.log();
+    drop(slow);
+    settled(&b, 0);
+    assert!(b.log().iter().all(|l| !l.starts_with("phone")));
+}
+
 #[test]
 fn spotify_is_asked_once_when_another_siren_changes_what_it_plays() {
     let (w, a, b, _) = three();
@@ -772,6 +868,115 @@ fn spotify_is_asked_once_when_another_siren_changes_what_it_plays() {
     w.pump();
     w.pass(5_000, &[&a]);
     assert!(a.log().is_empty());
+}
+
+/// An app with one cover of the user's, its file in `dir`, and nothing else to keep the same.
+struct OneCover {
+    dir: Scratch,
+    cover: Mutex<Option<Cover>>,
+}
+
+impl Home for OneCover {
+    fn now(&self) -> i64 {
+        START
+    }
+    fn pack(&self, text: &str) -> String {
+        text.into()
+    }
+    fn unpack(&self, packed: &str) -> Option<String> {
+        Some(packed.into())
+    }
+    fn came(&self, _: &str) {}
+    fn files(&self) -> Vec<PhoneSong> {
+        Vec::new()
+    }
+    fn edit(&self, _: Edit) {}
+    fn timing(&self, _: &str) -> Timing {
+        Timing { shift: 0, start: -1 }
+    }
+    fn set_timing(&self, _: &str, _: Timing) {}
+    fn timed(&self) -> Vec<String> {
+        Vec::new()
+    }
+    fn relinked(&self, _: &str) {}
+    fn servers(&self) -> Vec<Server> {
+        Vec::new()
+    }
+    fn server_stamps(&self) -> BTreeMap<String, i64> {
+        BTreeMap::new()
+    }
+    fn put_server(&self, _: Server, _: i64) {}
+    fn drop_server(&self, _: &str, _: i64) {}
+    fn covers(&self) -> Vec<String> {
+        let c = self.cover.lock().unwrap();
+        c.iter().map(|_| "t:spotify:abc".into()).collect()
+    }
+    fn cover(&self, _: &str) -> Option<Cover> {
+        self.cover.lock().unwrap().clone()
+    }
+    fn put_cover(&self, _: &str, c: Cover) -> bool {
+        *self.cover.lock().unwrap() = Some(c);
+        true
+    }
+    fn cover_files_wanted(&self) -> Vec<String> {
+        let given = self.cover.lock().unwrap().clone().and_then(|c| c.given);
+        let name = given.map(|g| g.id).filter(|n| !self.dir.path(n).exists());
+        name.into_iter().collect()
+    }
+    fn cover_file(&self, name: &str) -> Option<PathBuf> {
+        Some(self.dir.path(name)).filter(|f| f.exists())
+    }
+    fn cover_file_came(&self, name: &str, at: &Path) {
+        std::fs::rename(at, self.dir.path(name)).unwrap();
+    }
+}
+
+fn shares(d: &Arc<Device>) -> Arc<OneCover> {
+    let dir = Scratch::new(&format!("one_cover_{}", d.id));
+    let places = Places {
+        playlists: Arc::new(Mutex::new(Playlists::open(dir.path(""), &Now::default()).0)),
+        sending: Arc::new(Mutex::new(Sending::open(dir.path("")))),
+        pins: dir.path("pins"),
+        stamps: dir.path("ly.json"),
+        parts: dir.path("parts"),
+    };
+    let app = Arc::new(OneCover {
+        dir,
+        cover: Mutex::default(),
+    });
+    let x = Exchange::new(&d.id, places, app.clone());
+    d.link().keep_same(Share::start(x, Arc::downgrade(d.link())));
+    app
+}
+
+#[test]
+fn a_cover_put_on_one_reaches_the_others_with_its_file() {
+    let (w, a, b, c) = three();
+    let [on_a, on_b, on_c] = [&a, &b, &c].map(shares);
+    let file: Vec<u8> = (0..400_000u32).map(|i| (i % 251) as u8).collect();
+    let id = "0123456789abcdef01234567";
+    std::fs::write(on_a.dir.path(id), &file).unwrap();
+    let given = GivenCover {
+        id: id.into(),
+        bytes: file.len() as i64,
+        ..GivenCover::default()
+    };
+    on_a.put_cover(
+        "t:spotify:abc",
+        Cover {
+            at: START,
+            given: Some(given),
+            ..Cover::default()
+        },
+    );
+    a.link().changed_here(Thing::Cover, "t:spotify:abc".into());
+    a.until("both have it", |_| {
+        w.pump();
+        on_b.dir.path(id).exists() && on_c.dir.path(id).exists()
+    });
+    for d in [on_b, on_c] {
+        assert_eq!(std::fs::read(d.dir.path(id)).unwrap(), file);
+    }
 }
 
 #[test]

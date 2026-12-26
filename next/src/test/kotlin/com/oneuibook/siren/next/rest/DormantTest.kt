@@ -133,7 +133,7 @@ class DormantTest {
         val pc = OutputDevice("pc", "PC", OutputDevice.Kind.CONNECT)
         assertTrue(pc.remote)
         use()
-        // (with no card of it on the phone: the test below)
+        // (with the session not showing it: the test below)
         app.getSharedPreferences("siren", 0).edit().putBoolean(com.oneuibook.siren.next.playback.RemoteCard.PREF, false).commit()
         play(true, pc)
         app.onScreen = false
@@ -148,17 +148,17 @@ class DormantTest {
         assertFalse("not for ever", app.dormant.awake)
     }
 
-    /** User 12-23: a device only found playing has the remote's card; the user controls it from there. */
+    /** User 12-23, 12-25: a device only found playing has the media card; the user controls it from there. */
     @Test fun theRemotesCardKeepsItWhileItIsUpAndGoesWithIt() {
         use()
         play(true, OutputDevice("pc", "PC", OutputDevice.Kind.CONNECT))
-        assertTrue(app.remoteCard.shown != null)
+        assertTrue(app.remoteCard.live)
         app.onScreen = false
         pass(Dormant.GRACE_MS)
         assertTrue(app.dormant.awake)
         // (nothing more is heard of it: the card goes, then the app)
         pass(10 * 60_000L)
-        assertEquals(null, app.remoteCard.shown)
+        assertFalse(app.remoteCard.live)
         assertFalse(app.dormant.awake)
     }
 

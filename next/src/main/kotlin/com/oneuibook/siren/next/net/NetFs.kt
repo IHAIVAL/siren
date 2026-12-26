@@ -74,6 +74,8 @@ class NetError(val kind: String, message: String, cause: Throwable? = null, val 
         const val NO_DAV = "no_dav"
         /** The server came from another of the user's devices, its password was never typed on this one. */
         const val NO_PASSWORD = "no_password"
+        /** A chosen folder that had songs shows none; they are kept until that is sure. */
+        const val EMPTIED = "emptied"
         const val OTHER = "other"
     }
 }

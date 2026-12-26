@@ -6,7 +6,7 @@ members = ["siren-adb", "siren-audio", "siren-ffi", "siren-golden", "siren-link"
 
 [workspace.package]
 # the core's own version, shown in Settings > About and in the self test; not next/VERSION
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 license = "MIT"
 publish = false

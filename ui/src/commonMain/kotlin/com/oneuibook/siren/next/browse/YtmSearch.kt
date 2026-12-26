@@ -13,8 +13,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.core.ffi.Usable
+import com.oneuibook.siren.next.playback.EventLogs
 import com.oneuibook.siren.next.playback.PlayOrder
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.browse.Press.pressable
@@ -130,6 +132,7 @@ internal class YtmTaps(private val m: BrowseModel, private val a: BrowseActions)
                     YtmHandoff.candidates(m.spotify.get("/search?type=track&limit=10&q=" + SpotifyBrowse.enc(text)).optJSONObject("tracks")?.optJSONArray("items"))
                 }.also { r ->
                     val id = (r as? YtmHandoff.Result.Local)?.id ?: (r as? YtmHandoff.Result.Spotify)?.uri
+                    EventLogs.looked(s.title, me, "another source", id)
                     if (id != null) m.links?.put(me, YtmHandoff.playerId(id), false, System.currentTimeMillis())
                 }
             }
@@ -186,7 +189,7 @@ internal fun YtmVideoRow(it: BrowseItem, line: String, length: String, onClick: 
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         if (length.isNotEmpty()) androidx.compose.foundation.text.BasicText(length, style = Type.rowSub.copy(color = look.text2), maxLines = 1)
-        if (onMore != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, onMore), size = 18f)
+        if (onMore != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, onMore, tip = stringResource(R.string.a11y_more)), size = 18f)
     }
 }
 

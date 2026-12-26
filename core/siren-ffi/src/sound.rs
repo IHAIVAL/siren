@@ -96,6 +96,8 @@ pub struct SoundFill {
     pub rate: u32,
     /// Something plays, or waits for its samples.
     pub playing: bool,
+    /// Every frame is the sample of one song as it was decoded: nothing was changed, added or left out by the engine.
+    pub plain: bool,
 }
 
 #[derive(uniffi::Object)]
@@ -127,6 +129,7 @@ impl SoundEngine {
             frames: f.frames as u32,
             rate: f.rate,
             playing: f.playing,
+            plain: f.plain,
         }
     }
 

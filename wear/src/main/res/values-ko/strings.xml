@@ -27,4 +27,7 @@
     <string name="preview_artist">Siren</string>
     <string name="shuffle">셔플</string>
     <string name="play_failed">재생하지 못했습니다. 폰을 확인해 주세요</string>
+    <!-- the notification of an update the watch asks about -->
+    <string name="update_title">Siren 업데이트</string>
+    <string name="update_tap">눌러서 설치하기</string>
 </resources>

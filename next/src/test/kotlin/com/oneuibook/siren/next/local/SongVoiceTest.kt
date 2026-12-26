@@ -5,6 +5,10 @@ import android.media.AudioDeviceInfo
 import android.media.AudioTrack
 import android.net.Uri
 import android.os.Looper
+import com.oneuibook.siren.next.output.FakeWired
+import com.oneuibook.siren.next.output.HardwareOut
+import com.oneuibook.siren.next.output.SignalFacts
+import com.oneuibook.siren.next.output.WiredLossless
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -65,7 +69,7 @@ class SongVoiceTest {
             n * 8
         }
 
-        @Implementation override fun play() { synchronized(this) { rate = shadowed().sampleRate; rates += rate; since = System.nanoTime(); on = true } }
+        @Implementation override fun play() { synchronized(this) { rate = shadowed().sampleRate; rates += rate; log += "play $rate"; since = System.nanoTime(); on = true } }
         @Implementation fun pause() { synchronized(this) { now(); on = false } }
         @Implementation public override fun flush() { synchronized(this) { head = 0; inside = 0; flushes++ } }
         @Implementation override fun getPlaybackHeadPosition(): Int = synchronized(this) { now().toInt() }
@@ -75,6 +79,8 @@ class SongVoiceTest {
 
         @org.robolectric.annotation.RealObject lateinit var real: AudioTrack
         private fun shadowed() = real
+        /** (in [made] a moment before it is told whose shadow it is) */
+        val known get() = ::real.isInitialized
         fun device() = device
     }
 
@@ -85,6 +91,8 @@ class SongVoiceTest {
         val heard = ArrayList<Float>()
         val rates = CopyOnWriteArrayList<Int>()
         @Volatile var flushes = 0
+        /** The outputs started, and what else a test puts in between. */
+        val log = CopyOnWriteArrayList<String>()
     }
 
     @get:Rule val dir = TemporaryFolder()
@@ -92,7 +100,7 @@ class SongVoiceTest {
     private val voices = ArrayList<Voice>()
 
     @Before fun clean() { synchronized(heard) { heard.clear() }; SongOut.prefer(null) }
-    @After fun away() { voices.forEach { it.release() }; SongOut.prefer(null); SongOut.routed = null; settle() }
+    @After fun away() { voices.forEach { it.release() }; SongOut.prefer(null); SongOut.routed = null; FakeWired.end(); settle() }
 
     /** A WAV file of [frames] frames, [first] and on: sample n is n, scaled so that each is a number of its own. */
     private fun wav(name: String, first: Int, frames: Int, rate: Int = RATE): File {
@@ -194,6 +202,40 @@ class SongVoiceTest {
         assertEquals("nothing lost, nothing twice", (1..28_000).toList(), numbers())
     }
 
+    /** docs/WIRED_LOSSLESS_PLAN.md 13.2: [HardwareOut] asks with what the track was opened with, off the output's thread. */
+    @Test fun whatTheOutputWasOpenedWithIsAskedAsTheTrackWas() {
+        val asked = CopyOnWriteArrayList<HardwareOut.Ask>()
+        val on = CopyOnWriteArrayList<String>()
+        HardwareOut.test = { asked += it; on += Thread.currentThread().name; SignalFacts.Opened(384_000, android.media.AudioFormat.ENCODING_PCM_32BIT, 2) }
+        try {
+            assertNull("nothing sounds", HardwareOut.now())
+            val (v, _) = open(wav("a.wav", 0, 40_000))
+            v.start()
+            until { asked.isNotEmpty() && v.position > 0 }
+            assertEquals(RATE, asked.first().hz)
+            assertEquals(LocalVoice.session(c), asked.first().session)
+            assertEquals("Siren sent it nowhere", 0, asked.first().device)
+            assertTrue("$on", on.none { it == "siren-output" })
+            val n = asked.size
+            assertEquals(384_000, HardwareOut.now(60_000)?.hz)
+            assertEquals("told again without asking", n, asked.size)
+            v.pause()
+            assertNull("the output rests", HardwareOut.now(60_000))
+        } finally { HardwareOut.test = null }
+    }
+
+    /** No such library here: not known, and the song plays. */
+    @Test fun withoutTheLibraryItIsNotKnown() {
+        assertNull(HardwareOut.read(HardwareOut.Ask(1, RATE, 5)))
+        HardwareOut.test = { SignalFacts.Opened(48_000, 2, 2, device = 9) }
+        try {
+            assertNull("another output than the track's", HardwareOut.read(HardwareOut.Ask(1, RATE, 5, routed = 3)))
+            assertEquals(48_000, HardwareOut.read(HardwareOut.Ask(1, RATE, 5, routed = 9))?.hz)
+        } finally { HardwareOut.test = null }
+        assertEquals(listOf(android.media.AudioFormat.ENCODING_PCM_16BIT, android.media.AudioFormat.ENCODING_PCM_FLOAT, android.media.AudioFormat.ENCODING_PCM_24BIT_PACKED,
+            android.media.AudioFormat.ENCODING_PCM_32BIT, 0, 0), listOf(1, 2, 3, 4, 5, -1).map(HardwareOut::encoding))
+    }
+
     @Test fun aSeekWhilePausedForgetsWhatTheOutputHeld() {
         val (v, h) = open(wav("a.wav", 0, 28_000))
         v.start()
@@ -254,5 +296,162 @@ class SongVoiceTest {
         w.start()
         until { w.position > 50 }
         assertSame("a new AudioTrack too", buds, made.last().device())
+    }
+
+    // ---------------------------------------------------------------- 유선 무손실 (docs/WIRED_LOSSLESS_PLAN.md 13.3)
+
+    /** All of a song of [n] frames ([wav] counts to 30,000 and starts again). */
+    private fun all(n: Int) = (0 until n).map { sample(it).toInt() }
+
+    private val wide = android.media.AudioFormat.ENCODING_PCM_32BIT
+
+    /** The switch on, a USB device there that opens as [opened] says (null: as it is asked). */
+    private fun wired(opened: Int? = null, here: () -> Boolean = { true }): FakeWired {
+        log.clear()
+        HardwareOut.test = { a -> log += "measure ${a.hz}"; SignalFacts.Opened(if (a.wired) opened ?: a.hz else 48_000, wide, 2) }
+        return FakeWired(usb = 0, log = log).also { FakeWired.start(it, here = here); HardwareOut.io.submit {}.get() }
+    }
+
+    private fun session() = made.last { it.known }.real.audioSessionId
+    private val state get() = WiredLossless.state.value
+
+    @Test fun wiredLosslessAsksThenOpensThenMeasures() {
+        wired()
+        val (v, h) = open(wav("a.wav", 0, 60_000))
+        v.start()
+        until { state.opened != null && state.plain }
+        assertEquals(listOf("choose 44100", "play 44100", "measure 44100"), log.take(3))
+        assertTrue("$state", WiredLossless.badge(state, com.oneuibook.siren.next.state.Quality("FLAC", 0, 16, 44.1f)))
+        assertTrue("no equalizer is told of it", session() != LocalVoice.session(c))
+        assertEquals("not a sample changed", true, SongOut.untouched())
+        until { h.ended }
+        assertEquals(all(60_000), numbers())
+        // a DAC that changes its rate swallows some of the first sound: that is silence, and no part of the song
+        val first = synchronized(heard) { heard.indexOfFirst { it != 0f } / 2 }
+        assertTrue("$first", first in 6_600..6_700)
+        assertEquals(v.duration, v.position)
+    }
+
+    @Test fun thePlaceInTheSongKnowsNothingOfTheSilenceBeforeIt() {
+        wired()
+        val (v, h) = open(wav("a.wav", 0, 40_000), seekTo = 300)
+        v.start()
+        val seen = ArrayList<Long>()
+        until { seen += v.position; h.ended }
+        assertTrue("never back, never before where it began: $seen", seen.first() == 300L && seen.zipWithNext().all { (a, b) -> b >= a })
+    }
+
+    @Test fun songsAtTheSameRateStillJoinWithoutAGap() {
+        wired()
+        val (a, ha) = open(wav("a.wav", 0, 12_000))
+        val (b, hb) = open(wav("b.wav", 12_000, 12_000))
+        assertTrue(a.follow(b))
+        a.start()
+        until { ha.ended && hb.ended }
+        assertEquals((1..24_000).toList(), numbers())
+        assertEquals("one output", 1, log.count { it.startsWith("play") })
+        synchronized(heard) {
+            val i = (heard.indexOfFirst { it != 0f }) / 2
+            assertTrue("no silence between them", (i until i + 24_000).all { heard[it * 2] != 0f })
+        }
+    }
+
+    @Test fun anotherRateIsAskedForBeforeItsOutputIsOpened() {
+        wired()
+        val (a, ha) = open(wav("a.wav", 0, 8_000))
+        val (b, hb) = open(wav("b.wav", 8_000, 8_000, rate = 48_000))
+        assertTrue(a.follow(b))
+        a.start()
+        until { ha.ended && hb.ended }
+        assertEquals((1..16_000).toList(), numbers())
+        assertEquals(listOf("choose 44100", "play 44100", "choose 48000", "play 48000"), log.filter { !it.startsWith("measure") }.take(4))
+    }
+
+    @Test fun aRateThatIsNotOfferedPlaysAsEver() {
+        val p = wired()
+        val (v, h) = open(wav("a.wav", 0, 16_000, rate = 88_200))
+        v.start()
+        until { h.ended }
+        assertEquals((1..16_000).toList(), numbers())
+        assertEquals("no other rate is tried", listOf("play 88200"), log.filter { !it.startsWith("measure") && it != "clear" })
+        assertEquals(WiredLossless.Why.RATE, state.why)
+        assertEquals(LocalVoice.session(c), session())
+        assertNull(p.held)
+    }
+
+    @Test fun aRefusedOutputPlaysAsEver() {
+        wired().takes = false
+        val (v, h) = open(wav("a.wav", 0, 16_000))
+        v.start()
+        until { h.ended }
+        assertEquals((1..16_000).toList(), numbers())
+        assertEquals(LocalVoice.session(c), session())
+        assertEquals(WiredLossless.Why.FAILED, state.why)
+        assertNull("refused", state.failed!!.opened)
+    }
+
+    @Test fun anOutputAtAnotherRateGoesBackToOrdinaryPlaybackWithNothingLost() {
+        val p = wired(opened = 384_000)
+        val (v, h) = open(wav("a.wav", 0, 160_000))
+        v.start()
+        until { state.failed != null && !state.acting }
+        assertEquals(384_000, state.failed!!.opened?.hz)
+        assertNull("nothing is left asked for", p.held)
+        until { h.ended }
+        assertEquals("to the sample", 160_000, numbers().size)
+        assertEquals(LocalVoice.session(c), session())
+        assertEquals(1, log.count { it.startsWith("choose") })
+    }
+
+    @Test fun theSwitchTurnedWhileASongPlaysTakesItThere() {
+        val p = wired()
+        FakeWired.start(p, on = false)
+        val (v, h) = open(wav("a.wav", 0, 120_000))
+        v.start()
+        until { v.position > 200 }
+        assertFalse(state.acting)
+        assertEquals(LocalVoice.session(c), session())
+        WiredLossless.set(true)
+        until { state.acting && state.opened != null }
+        assertTrue(session() != LocalVoice.session(c))
+        WiredLossless.set(false)
+        until { !state.acting && p.held == null && session() == LocalVoice.session(c) }
+        until { h.ended }
+        assertEquals("the song goes on where it was", all(120_000), numbers())
+    }
+
+    @Test fun whatIsPausedLetsGoAtOnceWhenAnotherSourcePlays() {
+        var here = true
+        val p = wired(here = { here })
+        val (v, h) = open(wav("a.wav", 0, 40_000))
+        v.start()
+        until { state.acting && v.position > 100 }
+        v.pause()
+        val at = v.position
+        here = false
+        WiredLossless.look()
+        until { p.held == null && !state.acting }
+        assertEquals("a Spotify song plays now", WiredLossless.Why.SONG, state.why)
+        here = true
+        assertEquals(at, v.position)
+        v.start()
+        until { h.ended }
+        val n = numbers()
+        assertEquals("the rest of the song, to its last sample", 40_000 % 30_000, n.last())
+        assertTrue("${n.size}", n.size in 40_000..40_000 + 44 * 140)
+    }
+
+    @Test fun whatSirenChangesIsSeen() {
+        wired()
+        val (v, _) = open(wav("a.wav", 0, 1_200_000))
+        v.start()
+        until { state.plain }
+        v.setVolume(0.5f, 0.5f)
+        until { SongOut.untouched() == false }
+        assertTrue("not at once: the soft edge of a pause is no reason to blink", state.plain)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(2))
+        until { !state.plain }
+        v.setVolume(1f, 1f)
+        until { state.plain }
     }
 }

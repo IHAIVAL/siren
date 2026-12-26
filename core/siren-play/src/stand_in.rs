@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 const TRACK: &str = "spotify:track:";
 /// ⏮ past this goes back to the song's start only.
-const BACK_TO_START_MS: i64 = 3000;
+pub(crate) const BACK_TO_START_MS: i64 = 3000;
 /// How many songs that are on neither may be passed in a row.
 const PASS_MAX: i32 = 12;
 /// So many songs in a row are looked up before their turn.
@@ -175,9 +175,10 @@ impl Brain {
         false
     }
 
-    /// ⏭ (1) or ⏮ (-1) onto a song Spotify can't play here: its stand-in at once, Spotify is not asked to move first.
-    pub(crate) fn stands_in_before_move(&mut self, dir: i32) -> bool {
-        let to_start = dir < 0 && self.book.place_in_song() > BACK_TO_START_MS;
+    /// ⏭ (1) or ⏮ (-1; `always`: from any place in the song) onto a song Spotify can't play here: its stand-in at once,
+    /// Spotify is not asked to move first.
+    pub(crate) fn stands_in_before_move(&mut self, dir: i32, always: bool) -> bool {
+        let to_start = dir < 0 && !always && self.book.place_in_song() > BACK_TO_START_MS;
         if !self.book.host.fallback_on() || !self.book.in_app() || to_start {
             return false;
         }
@@ -187,9 +188,9 @@ impl Brain {
         stands
     }
 
-    /// The user moved Spotify to another song (⏮ past three seconds only goes back to the song's start).
-    pub(crate) fn moved_spotify(&mut self, dir: i32) {
-        if dir > 0 || self.book.place_in_song() <= BACK_TO_START_MS {
+    /// The user moved Spotify to another song (⏮ past three seconds only goes back to the song's start, unless `always`).
+    pub(crate) fn moved_spotify(&mut self, dir: i32, always: bool) {
+        if dir > 0 || always || self.book.place_in_song() <= BACK_TO_START_MS {
             self.list.moved(dir, &self.book);
         }
     }
@@ -204,9 +205,9 @@ impl Brain {
         true
     }
 
-    pub(crate) fn stand_in_previous(&mut self) -> bool {
+    pub(crate) fn stand_in_previous(&mut self, always: bool) -> bool {
         let Some(at) = self.stand_in_now() else { return false };
-        if self.book.place_in_song() > BACK_TO_START_MS {
+        if !always && self.book.place_in_song() > BACK_TO_START_MS {
             return false;
         }
         let act = self
@@ -300,6 +301,31 @@ impl Brain {
             && let Ok(i) = usize::try_from(index)
         {
             self.queue_list_at(i, spotify);
+        }
+    }
+
+    /// The app's queue changed: the list it gave is followed as far as the queue still goes on with it, and what comes then
+    /// is the queue's to say.
+    pub(crate) fn list_follows_queue(&mut self) {
+        if !self.stand_in.of_shared {
+            return;
+        }
+        let Some((uris, on)) = self.mixed.given() else { return };
+        let left = uris.len() as i32;
+        if !self.list.goes_on_as(uris, on) {
+            return;
+        }
+        if self.stand_in.id.is_some()
+            && let Some((_, after)) = self.mixed.place()
+        {
+            self.stand_in.after = Arc::new(after);
+            self.lay_stand_in_over();
+        }
+        // (the song before is over and the one looked for in its turn is not next any more)
+        if self.stand_in.asked.as_ref().is_some_and(|a| a.index >= left) {
+            self.end_looking();
+            self.clear_stand_in();
+            self.shared_ended();
         }
     }
 

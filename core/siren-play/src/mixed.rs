@@ -590,10 +590,10 @@ impl Mixed {
         self.changed(w)
     }
 
-    /// [song] right after the one playing, or ([next] false) after those put there by hand before. Another device that plays
-    /// the queue takes it into its own at that second place ([Added::BySpotify](crate::Added)).
-    pub fn insert(&mut self, song: Arc<Entry>, next: bool, w: &dyn World) -> Vec<Do> {
-        if !self.is_active() {
+    /// [songs] in their order right after the one playing, or ([next] false) after those put there by hand before. Another
+    /// device that plays the queue takes them into its own at that second place ([Added::BySpotify](crate::Added)).
+    pub fn insert(&mut self, songs: Vec<Arc<Entry>>, next: bool, w: &dyn World) -> Vec<Do> {
+        if !self.is_active() || songs.is_empty() {
             return Vec::new();
         }
         let first = self.index + 1;
@@ -603,21 +603,23 @@ impl Mixed {
         } else {
             self.added.clamp(first, self.slots.len())
         };
-        self.added = self.added.max(first) + 1;
-        // (beside the song before it in the list's own order too, for when shuffle goes off)
+        let n = songs.len();
+        self.added = self.added.max(first) + n;
+        // (beside the song before them in the list's own order too, for when shuffle goes off)
         let at = self.slots[to - 1] + 1;
-        Arc::make_mut(&mut self.original).insert(at, song);
         let slots = Arc::make_mut(&mut self.slots);
-        slots.iter_mut().filter(|i| **i >= at).for_each(|i| *i += 1);
-        slots.insert(to, at);
+        slots.iter_mut().filter(|i| **i >= at).for_each(|i| *i += n);
+        slots.splice(to..to, at..at + n);
         self.edited = true;
         if there {
             let run = &mut self.run;
-            run.at.iter_mut().filter(|i| **i >= to).for_each(|i| *i += 1);
+            run.at.iter_mut().filter(|i| **i >= to).for_each(|i| *i += n);
             let k = run.at.partition_point(|i| *i < to);
-            let song = self.original[at].clone();
-            run.at.insert(k, to);
-            run.songs.insert(k, song);
+            run.at.splice(k..k, to..to + n);
+            run.songs.splice(k..k, songs.iter().cloned());
+        }
+        Arc::make_mut(&mut self.original).splice(at..at, songs);
+        if there {
             return vec![self.keep(), Do::Changed];
         }
         self.changed(w)
@@ -664,6 +666,13 @@ impl Mixed {
         }
         self.edited = true;
         self.changed(w)
+    }
+
+    /// The songs given to Spotify, as far as the queue still goes on with them, and which of them it is on.
+    pub fn given(&self) -> Option<(Vec<String>, usize)> {
+        let of_spotify = self.playing_now().is_some_and(|e| !phone(e));
+        (self.is_active() && !self.waiting && of_spotify)
+            .then(|| (self.run.songs.iter().map(|e| e.uri.clone()).collect(), self.run.on))
     }
 
     /// The queue after the song it is on changed: the player that has it is given the right songs to go on with.
@@ -1125,6 +1134,8 @@ impl Mixed {
             Vec::new()
         };
         if spotify {
+            // (asked anew: it has these songs and no others)
+            self.run.rest.clear();
             self.spotify.start = w.now();
             self.spotify.expected = self.run.songs[k].id.clone();
             self.spotify.saw_playing = false;

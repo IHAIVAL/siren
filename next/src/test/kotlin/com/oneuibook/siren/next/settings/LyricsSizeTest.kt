@@ -36,4 +36,16 @@ class LyricsSizeTest {
         lp.setSp(LyricsPrefs.Size.COVER_PAGE, 99f)
         assertEquals(LyricsPrefs.SP_MAX, lp.sp(LyricsPrefs.Size.COVER_PAGE))
     }
+
+    /** The lyrics are looked up again when [LyricsPrefs.version] goes up, and their size is no reason to (audit LYRICSUI-6). */
+    @Test fun aNewSizeIsDrawnAndNothingIsLookedUp() {
+        val lp = LyricsPrefs(prefs, { true })
+        val was = lp.version.value
+        val drawn = lp.sizes.value
+        for (sp in 20..30) lp.setSp(LyricsPrefs.Size.COVER_PAGE, sp.toFloat())
+        assertEquals(was, lp.version.value)
+        assertEquals("each one drawn", drawn + 11, lp.sizes.value)
+        lp.setKoTrans(false)
+        assertEquals("what is shown is looked up again as before", was + 1, lp.version.value)
+    }
 }

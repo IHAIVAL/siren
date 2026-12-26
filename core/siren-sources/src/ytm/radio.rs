@@ -18,6 +18,17 @@ pub struct Page {
     pub playlist_id: String,
 }
 
+/// What a `next` answer says of its songs' videos, for the self test (docs/VIDEO_PLAN.md V0): how many rows it has, how
+/// many of them come with their counterpart (a song's official video, or a video's song), and how many counterparts with a
+/// table of which part of the one is which of the other, of how many parts at most. Counts only.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Pairs {
+    pub rows: u32,
+    pub counterparts: u32,
+    pub tables: u32,
+    pub parts: u32,
+}
+
 /// A song's radio.
 pub fn radio_of(video_id: &str) -> String {
     format!("RDAMVM{video_id}")
@@ -36,6 +47,25 @@ impl Catalog {
         let mut p = page(&self.call("next", body, "")?);
         p.songs.retain(|s| s.id != video_id);
         Ok(p)
+    }
+
+    /// What this account's up-next of [video_id] says of the songs' videos ([Pairs]).
+    pub fn pairs(&self, video_id: &str) -> Answer<Pairs> {
+        // (named as the web app does when it plays a song: only then may a counterpart come)
+        let shown = Object::new()
+            .put("hasPersistentPlaylistPanel", true)
+            .put("musicVideoType", "MUSIC_VIDEO_TYPE_ATV");
+        let body = Object::new()
+            .put("videoId", video_id)
+            .put("playlistId", radio_of(video_id))
+            .put("isAudioOnly", true)
+            .put("enablePersistentPlaylistPanel", true)
+            .put("tunerSettingValue", "AUTOMIX_SETTING_NORMAL")
+            .put(
+                "watchEndpointMusicSupportedConfigs",
+                Object::new().put("watchEndpointMusicConfig", shown),
+            );
+        Ok(pairs(&self.call("next", body, "")?))
     }
 
     /// The page after the one that gave [token].
@@ -73,6 +103,30 @@ pub fn page(res: &Value) -> Page {
         continuation: next.map(|n| n.text("continuation")).unwrap_or_default(),
         playlist_id: panel.text("playlistId"),
     }
+}
+
+/// [Pairs] of a `next` answer.
+pub fn pairs(res: &Value) -> Pairs {
+    let mut out = Pairs::default();
+    let rows = first_panel(res).and_then(|p| p.array("contents")).unwrap_or_default();
+    for row in rows {
+        let wrapped = row.child("playlistPanelVideoWrapperRenderer");
+        if wrapped.is_none() && !row.has("playlistPanelVideoRenderer") {
+            continue;
+        }
+        out.rows += 1;
+        let Some(c) = nth(wrapped.and_then(|w| w.array("counterpart")), 0) else {
+            continue;
+        };
+        out.counterparts += 1;
+        let parts = c
+            .child("segmentMap")
+            .and_then(|m| m.array("segment"))
+            .unwrap_or_default();
+        out.tables += u32::from(!parts.is_empty());
+        out.parts = out.parts.max(parts.len() as u32);
+    }
+    out
 }
 
 fn first_panel(res: &Value) -> Option<&Value> {

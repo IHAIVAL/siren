@@ -32,6 +32,9 @@ class LyricOffsets(private val prefs: SharedPreferences) {
         }
     }
 
+    /** The settings were put in from outside (a backup): [ids]' values are read again, the others' when they are followed. */
+    fun again(ids: List<TrackId>) { shift.clear(); start.clear(); read.clear(); follow(ids) }
+
     /** The song's shift ([shift]'s value), 0 for none. */
     fun shiftOf(id: TrackId?): Long = id?.let { shift[it] } ?: 0L
 

@@ -37,7 +37,7 @@ fun providerName(id: String): String = when (id) {
 /**
  * Settings > Lyrics (old LyricsPage): online lyrics, translations, the lines' size; the synced-lyrics sources and the
  * sources that fill in, each group in the order it is asked, dragged by the handle, each with its switch; clear the kept
- * lyrics. The player is told of every change ([BrowseActions.lyricsChanged]).
+ * lyrics. The player is told of every change but the size's ([BrowseActions.lyricsChanged]).
  */
 @Composable
 internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
@@ -71,7 +71,7 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
             val span = LyricsPrefs.SP_MAX - LyricsPrefs.SP_MIN
             OneUiSlider((sp - LyricsPrefs.SP_MIN) / span, span.roundToInt(), Modifier.padding(horizontal = 4.dp)) { t ->
                 sp = Math.round(LyricsPrefs.SP_MIN + t * span).toFloat()
-                lp.setSp(sz, sp); a.lyricsChanged(false)
+                lp.setSp(sz, sp)
             }
         }
         // (the home screen widget's lyric size moved to Settings > 화면 > 홈 화면 위젯, 12-19 plan F)
@@ -88,6 +88,17 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
         }
     }
     Caption(stringResource(R.string.lyrics_lock_screen_note))
+    // (Android Auto, user 12-25 "ㅇㅇ": off by default, switched on here)
+    Group(null) {
+        val pref = com.oneuibook.siren.next.car.Car.LYRIC_LINE
+        var line by remember { mutableStateOf(m.prefs.getBoolean(pref, false)) }
+        Toggle(BIcon.LYRICS, stringResource(R.string.car_lyric_line), line) {
+            line = it
+            m.prefs.edit().putBoolean(pref, it).apply()
+            (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.lockLyrics?.follow()
+        }
+    }
+    Caption(stringResource(R.string.car_lyric_line_note))
     // (user 12-01 "끌어서 재배치", 12-02 "두 묶음으로": two groups, synced lyrics first, then the sources that fill in)
     Group(stringResource(R.string.lyrics_group_sync)) { ProviderOrder(lp, true) { a.lyricsChanged(true) } }
     Group(stringResource(R.string.lyrics_group_fill)) { ProviderOrder(lp, false) { a.lyricsChanged(true) } }

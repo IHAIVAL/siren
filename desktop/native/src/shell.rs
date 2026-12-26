@@ -1,4 +1,4 @@
-//! Small things only Windows has: its folder window, and keeping a secret for this Windows user.
+//! Small things only Windows has: its folder window, keeping a secret for this Windows user, how much memory the app takes.
 
 use crate::DesktopError;
 
@@ -21,8 +21,23 @@ pub fn unseal(sealed: Vec<u8>) -> Result<Vec<u8>, DesktopError> {
     os::crypt(&sealed, false)
 }
 
+/// What this program takes of the PC's memory, in bytes (the browser engine's own programs are not in it).
+#[derive(Clone, Copy, Debug, uniffi::Record)]
+pub struct Memory {
+    /// Its own, whether in the PC's memory now or moved out of it: what the task manager calls the commit size.
+    pub own: u64,
+    /// In the PC's memory now, with what it shares with other programs.
+    pub here: u64,
+}
+
+#[uniffi::export]
+pub fn memory() -> Result<Memory, DesktopError> {
+    os::memory()
+}
+
 #[cfg(windows)]
 mod os {
+    use super::Memory;
     use crate::DesktopError;
     use windows::Win32::Foundation::{ERROR_CANCELLED, HLOCAL, LocalFree};
     use windows::Win32::Security::Cryptography::{
@@ -31,6 +46,8 @@ mod os {
     use windows::Win32::System::Com::{
         CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
     };
+    use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
+    use windows::Win32::System::Threading::GetCurrentProcess;
     use windows::Win32::UI::Shell::{
         FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
     };
@@ -39,6 +56,17 @@ mod os {
 
     fn refused(e: windows_core::Error) -> DesktopError {
         DesktopError::Refused { reason: e.to_string() }
+    }
+
+    pub fn memory() -> Result<Memory, DesktopError> {
+        let mut m = PROCESS_MEMORY_COUNTERS::default();
+        // SAFETY: Windows writes as many bytes into `m` as it is told there are.
+        unsafe { GetProcessMemoryInfo(GetCurrentProcess(), &mut m, size_of::<PROCESS_MEMORY_COUNTERS>() as u32) }
+            .map_err(refused)?;
+        Ok(Memory {
+            own: m.PagefileUsage as u64,
+            here: m.WorkingSetSize as u64,
+        })
     }
 
     pub fn pick_folder(title: &str) -> Result<Option<String>, DesktopError> {
@@ -115,12 +143,17 @@ mod os {
 
 #[cfg(not(windows))]
 mod os {
+    use super::Memory;
     use crate::DesktopError;
 
     fn windows_only<T>() -> Result<T, DesktopError> {
         Err(DesktopError::Missing {
             reason: "Windows only".to_owned(),
         })
+    }
+
+    pub fn memory() -> Result<Memory, DesktopError> {
+        windows_only()
     }
 
     pub fn pick_folder(_: &str) -> Result<Option<String>, DesktopError> {

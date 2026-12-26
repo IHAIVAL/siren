@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.state
 
+import com.oneuibook.siren.next.spotify.DeviceNames
+
 /**
  * The player's whole state (docs/APP_REWRITE.md §2): one immutable value, source-independent. The UI draws from it and
  * changes it only through new values; animations change [Progress] only.
@@ -103,16 +105,19 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
     companion object {
         val SPOTIFY_WEB = Quality("AAC", 256, 0, 44.1f)
 
+        /** What a Spotify song played by this very device comes in: the web player's, unless another player of Siren's plays it (Siren PC's Soloist says what it gets; null: not yet). */
+        var ofSpotify: () -> Quality? = { SPOTIFY_WEB }
+
         fun khzText(khz: Float): String = if (khz == kotlin.math.floor(khz)) "${khz.toInt()}kHz" else "${khz}kHz"
 
         /** The quality of what [s] plays, or null when it cannot be known. */
         fun of(s: PlayerState): Quality? {
             val t = s.track ?: return null
-            // (a remote device is unknown, b83 item 10: but another Siren plays through the same web player)
+            // (a remote device is unknown, b83 item 10: but another Siren plays through the same web player, all but the PC's Soloist, which is a "Speaker")
             if (s.output.kind == OutputDevice.Kind.SIREN) return s.fileQuality
-            if (s.output.remote) return if (t.id.source == Source.SPOTIFY && com.oneuibook.siren.next.spotify.DeviceNames.isSirenName(s.output.name)) SPOTIFY_WEB else null
+            if (s.output.remote) return if (t.id.source == Source.SPOTIFY && DeviceNames.isSirenName(s.output.name) && !s.output.type.equals("Speaker", true)) SPOTIFY_WEB else null
             return when (t.id.source) {
-                Source.SPOTIFY -> SPOTIFY_WEB
+                Source.SPOTIFY -> ofSpotify()
                 Source.LOCAL, Source.YTM -> s.fileQuality
                 else -> null   // (Apple Music comes with its source, N11)
             }
@@ -140,13 +145,16 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
          * The quality line of a remote (user 12-23 "리모컨인건 구분 가능해야해"): the playing device's name with every
          * step, so the figures never read as this phone's own. The tempo goes first, then the end of a long name, then a
          * figure; the codec alone is last (the line's remote mark stays whatever fits). [byApp]: said instead of the
-         * figures when the Spotify app plays, whose quality nobody tells.
+         * figures when the Spotify app plays, whose quality nobody tells. An app on this very machine needs no name. Not
+         * [named]: the device's name is read elsewhere on the player (user 12-25 "음질줄에 왜 또나오는거더라"), the figures
+         * alone here, or nothing.
          */
-        fun remoteLine(s: PlayerState, byApp: String): List<String> {
-            val name = s.output.name.trim()
+        fun remoteLine(s: PlayerState, byApp: String, named: Boolean = true): List<String> {
+            val name = if (named && s.output.elsewhere) s.output.name.trim() else ""
             val names = listOf(name, shortName(name)).filter { it.isNotEmpty() }.distinct()
             val bpm = s.bpm?.let { "${kotlin.math.round(it).toInt()} BPM" }
             val q = of(s)?.steps() ?: if (spotifyApp(s)) listOf(byApp) else emptyList()
+            if (q.isEmpty() && names.isEmpty()) return listOfNotNull(bpm)
             if (q.isEmpty()) return names.flatMap { n -> listOfNotNull(bpm?.let { "$n · $it" }) } + names
             val full = names.firstOrNull()?.let { "$it · " }.orEmpty() + q.first()
             val said = q.flatMap { x -> if (names.isEmpty()) listOf(x) else names.map { "$it · $x" } }
@@ -217,11 +225,17 @@ data class OutputDevice(val id: String, val name: String, val kind: Kind, val ty
     /** [SIREN]: another Siren of the user's on the same Wi-Fi plays, this one is its remote (Siren 링크, [type] = its form). */
     enum class Kind { THIS_PHONE, BLUETOOTH, WIRED, USB, CONNECT, SIREN }
 
-    /** A remote Connect device plays (the session stays, a local one: the volume keys are the phone's own, 2.5.0 round C1). */
+    /** Another device plays, this one is its remote (the media session says so, and the volume keys stay the phone's own). */
     val remote: Boolean get() = kind == Kind.CONNECT || kind == Kind.SIREN
+
+    /** What the user sees as another device: [remote], but for another app on this very machine. */
+    val elsewhere: Boolean get() = remote && !(kind == Kind.CONNECT && alsoHere(this))
 
     companion object {
         val THIS_PHONE = OutputDevice("local", "", Kind.THIS_PHONE)
+
+        /** Whether a Connect device is an app on this very machine: Siren PC knows Spotify's app beside it (user 12-24: this PC is one thing). The phone tells none apart. */
+        var alsoHere: (OutputDevice) -> Boolean = { false }
     }
 }
 
@@ -234,7 +248,6 @@ enum class Panel { LYRICS, QUEUE, INFO }
  *  - [expand]: beside the pages (split) → the whole window. Only windows with a split use it.
  *  - [lyrics]: cover page → lyrics page.
  *  - [sheet]: the queue / song info sheet down → up (one-column players).
- *  - [tall]: that sheet, once up, over the player's block too, to under the status bar (docs/CIDER_MOTION_PLAN.md 8-4).
  *  - [controls]: the one-column lyrics page's small plateau and buttons' row gone → shown (docs/LYRICS_CONTROLS_PLAN.md:
  *    they float over the lyrics and leave a while after the last touch). Only the open lyrics page uses it.
  */
@@ -243,10 +256,9 @@ data class Progress(
     /** The tablet's full window on its side: the second pane out past the right edge → a third of the window (old pane2K). */
     val pane2: Float = 0f,
     val controls: Float = 1f,
-    val tall: Float = 0f,
 ) {
     init {
-        for (v in floatArrayOf(open, expand, lyrics, sheet, pane2, controls, tall)) require(v in 0f..1f) { "progress values are 0..1: $this" }
+        for (v in floatArrayOf(open, expand, lyrics, sheet, pane2, controls)) require(v in 0f..1f) { "progress values are 0..1: $this" }
     }
 }
 

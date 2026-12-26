@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The song table (docs/PC_REBUILD_PLAN.md §3.4) -->
+    <string name="table_added">追加日</string>
+    <string name="table_find">リスト内を検索</string>
+    <string name="table_none">このリストにはありません</string>
+    <string name="day_today">今日</string>
+    <string name="day_yesterday">昨日</string>
+    <string name="days_ago">%d日前</string>
+    <!-- How a day is written (java.time patterns): this year's, and an earlier one's -->
+    <string name="day_date">M月d日</string>
+    <string name="day_date_year">yyyy/M/d</string>
+</resources>

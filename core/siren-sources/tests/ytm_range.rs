@@ -1,10 +1,12 @@
 //! A YouTube stream read in small ranges, kept in memory only, its address asked again once when refused (as the app's
 //! YtmRangeTest had it).
 
-use siren_sources::ytm::range::{Fault, Range, Runner, TRIES};
+use siren_sources::ytm::range::{Fault, Range, Runner, SoundFirst, TRIES, threads};
 use siren_sources::ytm::stream::Audio;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 
 const OLD: &str = "https://old.googlevideo.com/v?x";
 const NEW: &str = "https://new.googlevideo.com/v?x";
@@ -33,6 +35,8 @@ fn audio(url: &str) -> Audio {
 fn at_once() -> Runner {
     Arc::new(|job| job())
 }
+
+type Job = Box<dyn FnOnce() + Send>;
 
 /// What a stream asked for, and what it is answered.
 #[derive(Default)]
@@ -250,4 +254,128 @@ fn a_stream_that_gives_up_says_where_before_the_player_hears() {
     r.close();
     assert!(r.read(0, 10).is_err());
     assert_eq!(told.lock().unwrap().take(), None);
+}
+
+/// docs/VIDEO_PLAN.md 7: a picture's ranges wait while anything of the sound is on its way, and then come.
+#[test]
+fn a_picture_is_fetched_only_while_nothing_of_the_sound_is_on_its_way() {
+    let w = Web::new();
+    let line = Arc::new(SoundFirst::default());
+    let r = w.open(audio(NEW), 1000, |_, from, to| Ok(part(from, to)), || None);
+    let r = Arc::new(r.beside(line.clone(), 2, 4));
+    let sound = line.coming();
+    let reading = {
+        let r = r.clone();
+        thread::spawn(move || r.read(500, 10))
+    };
+    thread::sleep(Duration::from_millis(100));
+    assert_eq!(w.asked().len(), 0);
+    drop(sound);
+    assert_eq!(reading.join().unwrap(), Ok(part(500, 509)));
+    assert_eq!(w.asked().len(), 3, "the one read and the two after it");
+}
+
+/// The song's own ranges say that they are on their way, and no longer when they came or failed.
+#[test]
+fn the_sound_says_when_it_is_on_its_way() {
+    let w = Web::new();
+    let line = Arc::new(SoundFirst::default());
+    let seen = line.clone();
+    let r = w.open(
+        audio(NEW),
+        1000,
+        move |_, from, to| {
+            assert!(!seen.quiet());
+            if from == 0 {
+                Ok(part(from, to))
+            } else {
+                Err(Fault::Network("gone".into()))
+            }
+        },
+        || None,
+    );
+    let r = r.first(line.clone());
+    assert!(r.read(0, 10).is_ok() && r.read(1000, 10).is_err());
+    assert!(line.quiet());
+}
+
+/// A jump: the ranges of the place left that were not begun are not fetched, and the picture's first bytes (its table of
+/// places) fetch nothing ahead.
+#[test]
+fn a_picture_leaves_what_its_reader_left() {
+    let w = Web::new();
+    let line = Arc::new(SoundFirst::default());
+    let jobs: Arc<Mutex<Vec<Job>>> = Arc::default();
+    let one = w.clone();
+    let kept = jobs.clone();
+    // (the range read is fetched at once, those ahead when the test says so)
+    let first = AtomicU32::new(0);
+    let r = Range::new(
+        audio(NEW),
+        Box::new(move |a, from, to| {
+            one.asked.lock().unwrap().push((a.url.clone(), from, to));
+            Ok(vec![0; (to - from + 1) as usize])
+        }),
+        Box::new(|| None),
+        Arc::new(move |job| {
+            if first.fetch_add(1, Relaxed).is_multiple_of(3) {
+                job();
+            } else {
+                kept.lock().unwrap().push(job);
+            }
+        }),
+        Arc::new(|| 0),
+    );
+    let r = r.small(100).beside(line, 2, 4);
+    r.read(20, 10).unwrap();
+    r.read(1000, 10).unwrap();
+    let ahead = std::mem::take(&mut *jobs.lock().unwrap());
+    ahead.into_iter().for_each(|j| j());
+    let from: Vec<i64> = w.asked().iter().map(|a| a.1).collect();
+    assert_eq!(from, [0, 1000, 1100, 1200]);
+    // (it comes back there: fetched now)
+    r.read(100, 10).unwrap();
+    assert_eq!(w.asked().last().unwrap().1, 100);
+}
+
+#[test]
+fn a_picture_at_its_start_fetches_nothing_ahead_until_it_goes_on() {
+    let w = Web::new();
+    let r = w.open(audio(NEW), 1000, |_, from, to| Ok(part(from, to)), || None);
+    let r = r.beside(Arc::default(), 1, 4);
+    r.read(0, 100).unwrap();
+    assert_eq!(w.asked().len(), 1);
+    r.read(130, 100).unwrap();
+    assert_eq!(w.asked().len(), 2);
+}
+
+/// Screen off, app left: a read that waits is over at once, and its thread can let the decoder go.
+#[test]
+fn a_read_that_waits_ends_when_the_stream_is_closed() {
+    let w = Web::new();
+    let slow = |_: &Audio, from, to| {
+        thread::sleep(Duration::from_millis(1500));
+        Ok(part(from, to))
+    };
+    let clock = w.clone();
+    let r = Range::new(
+        audio(NEW),
+        Box::new(slow),
+        Box::new(|| None),
+        threads(1),
+        Arc::new(move || clock.now.load(Relaxed)),
+    );
+    let stop = Arc::new(AtomicBool::new(false));
+    let r = Arc::new(r.small(1000).until(stop.clone()));
+    let reading = {
+        let r = r.clone();
+        thread::spawn(move || (r.read(0, 10), Instant::now()))
+    };
+    thread::sleep(Duration::from_millis(100));
+    let closed = Instant::now();
+    r.close();
+    let (got, over) = reading.join().unwrap();
+    assert_eq!(got, Err(Fault::Closed));
+    assert!(over - closed < Duration::from_millis(700));
+    assert!(stop.load(Relaxed), "whoever fetches knows too");
 }

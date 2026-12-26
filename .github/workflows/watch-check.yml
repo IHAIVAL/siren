@@ -34,8 +34,10 @@ jobs:
       - id: apk
         uses: actions/cache/restore@v4
         with:
-          path: /tmp/phone.apk
-          key: watch-check-${{ hashFiles('next/**', 'ui/**', 'wear/**', 'core/**', '*.gradle.kts', '.github/watch-check/*.kt', '.github/watch-check/hooks.sh') }}
+          path: |
+            /tmp/phone.apk
+            /tmp/next-watch.apk
+          key: watch-check-2-${{ hashFiles('next/**', 'ui/**', 'wear/**', 'core/**', '*.gradle.kts', '.github/watch-check/*.kt', '.github/watch-check/hooks.sh') }}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "emulator" "$WATCH_IMAGE" "$PHONE_IMAGE" > /dev/null
       - name: The app
         if: steps.apk.outputs.cache-hit != 'true'
@@ -43,11 +45,16 @@ jobs:
           bash .github/watch-check/hooks.sh "$PWD"
           chmod +x gradlew && ./gradlew --no-daemon :next:assembleFast -PsirenCiHooks=true -PsirenSmokeX86=true -PsirenVersionCode=190
           cp next/build/outputs/apk/fast/next-fast.apk /tmp/phone.apk
-          ls -l /tmp/phone.apk wear/build/outputs/apk/fast/*.apk
+          # (the next one, signed with the same key: this runner's debug one)
+          ./gradlew --no-daemon :wear:assembleFast -PsirenVersionCode=191
+          cp wear/build/outputs/apk/fast/wear-fast.apk /tmp/next-watch.apk
+          ls -l /tmp/phone.apk /tmp/next-watch.apk
       - if: steps.apk.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: /tmp/phone.apk
+          path: |
+            /tmp/phone.apk
+            /tmp/next-watch.apk
           key: ${{ steps.apk.outputs.cache-primary-key }}
       - name: Enable KVM
         run: |
@@ -72,8 +79,8 @@ jobs:
           adb devices; tail -n 15 /tmp/phone.log /tmp/watch.log
           up 5554 && up 5556
       - name: From the phone to the watch
-        timeout-minutes: 25
-        run: bash .github/watch-check/device.sh /tmp/phone.apk /tmp/out
+        timeout-minutes: 30
+        run: bash .github/watch-check/device.sh /tmp/phone.apk /tmp/next-watch.apk /tmp/out
       - uses: actions/upload-artifact@v4
         if: always()
         with:

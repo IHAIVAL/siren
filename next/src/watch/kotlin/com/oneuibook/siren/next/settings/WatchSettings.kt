@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.settings
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -39,8 +40,10 @@ import com.oneuibook.siren.next.watch.WatchSeen
 import com.oneuibook.siren.next.watch.install.PhoneKey
 import com.oneuibook.siren.next.watch.install.WatchInstall
 import com.oneuibook.siren.next.watch.install.WatchInstall.Stage
+import com.oneuibook.siren.next.watch.install.WatchUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.oneuibook.siren.next.watch.install.WatchUpdate.Stage as Over
 
 /**
  * Settings > 워치 (docs/WATCH_INSTALL_PLAN.md 6): the connected watch, the Siren on it, and Siren's watch app put on it from here.
@@ -51,6 +54,8 @@ internal fun WatchSettings() {
     val ctx = LocalContext.current
     val app = ctx.applicationContext as SirenApp
     val install = Watch.install
+    val update = Watch.update
+    val over by update.stage.collectAsState()
     val stage by install.stage.collectAsState()
     val leftOn by install.leftOn.collectAsState()
     val switchOff by install.switchOff.collectAsState()
@@ -62,28 +67,30 @@ internal fun WatchSettings() {
         owner.lifecycle.addObserver(o)
         onDispose { owner.lifecycle.removeObserver(o) }
     }
-    DisposableEffect(install) { onDispose { install.stop() } }
+    // (an update over Bluetooth goes on without the page)
+    DisposableEffect(install) { onDispose { install.stop(); update.seen() } }
     // (the user is busy with the watch meanwhile)
     val view = LocalView.current
-    val busy = stage != Stage.Idle && stage != Stage.Installed && stage !is Stage.Failed
+    val busy = stage.busy
     DisposableEffect(busy) { view.keepScreenOn = busy; onDispose { view.keepScreenOn = false } }
 
     var watches by remember { mutableStateOf<List<WatchSeen>?>(null) }
     var key by remember { mutableStateOf(false) }
-    LaunchedEffect(tick, busy) {
+    LaunchedEffect(tick, busy, over) {
         key = withContext(Dispatchers.IO) { PhoneKey.made() }
         watches = install.watches().orEmpty()
     }
     val permitted = remember(tick) { app.link.permitted() }
     var asked by remember { mutableStateOf(false) }
     val inside = remember(install) { install.inside() }
-    WatchPage(watches, BuildConfig.VERSION_CODE.toLong(), inside, permitted, key, install.friend(), stage, leftOn, switchOff, object : WatchDo {
+    WatchPage(watches, BuildConfig.VERSION_CODE.toLong(), inside, permitted, key, install.friend(), stage, over, leftOn, switchOff, object : WatchDo {
         override fun permit() {
             // (refused for good the system asks no more: its own page of the app has the switch)
             if (asked) runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))) }
             else { asked = true; (ctx as? Activity)?.requestPermissions(arrayOf(Link.PERMISSION), REQUEST) }
         }
-        override fun start(anew: Boolean) = install.start(anew)
+        override fun update() = update.start()
+        override fun start(anew: Boolean) { update.seen(); install.start(anew) }
         override fun stop() = install.stop()
         override fun code(s: String) = install.code(s)
         override fun address(s: String) = install.address(s)
@@ -95,6 +102,8 @@ internal fun WatchSettings() {
 /** What the page's rows do. */
 internal interface WatchDo {
     fun permit()
+    /** Over Bluetooth, by the watch itself; [start]: over its wireless debugging. */
+    fun update()
     fun start(anew: Boolean)
     fun stop()
     /** False: what was typed is not one. */
@@ -104,16 +113,31 @@ internal interface WatchDo {
     fun forget()
 }
 
-/** [watches] null: not known yet. [mine]: this app's build. [inside]: it has the watch app in it. [friend]: a watch has this phone's [key]. */
+/**
+ * [watches] null: not known yet. [mine]: this app's build. [inside]: it has the watch app in it. [friend]: a watch has this phone's [key].
+ * [stage]: of an install over wireless debugging; [over]: of an update over Bluetooth, which may have begun by itself.
+ */
 @Composable
-internal fun WatchPage(watches: List<WatchSeen>?, mine: Long, inside: Boolean, permitted: Boolean, key: Boolean, friend: Boolean, stage: Stage,
+internal fun WatchPage(watches: List<WatchSeen>?, mine: Long, inside: Boolean, permitted: Boolean, key: Boolean, friend: Boolean, stage: Stage, over: Over,
     leftOn: Boolean, switchOff: Boolean, act: WatchDo) {
     when (stage) {
         Stage.Idle -> {
             Watches(watches, mine)
+            Over(over)
+            // (the watch's Siren takes the next one itself: that way first, and the other only where it did not do)
+            val itself = watches != null && watches.any { it.updates && it.build != null && it.build < mine }
+            val again = over is Over.Failed && over.why != WatchUpdate.Why.BY_HAND
             if (!inside) Caption(stringResource(R.string.watch_not_inside))
-            else if (!permitted) Group(null) { GroupRow(stringResource(R.string.link_permission), BIcon.KEY, stringResource(R.string.watch_permission_note), act::permit) }
-            else if (watches != null) Install(watches, mine, act)
+            else if (itself && (over !is Over.Failed || again)) {
+                if (over == Over.Idle || again) Group(null) {
+                    GroupRow(stringResource(if (again) R.string.watch_again else R.string.watch_update), if (again) BIcon.REPEAT else BIcon.DOWNLOAD, stringResource(R.string.watch_over_note), act::update)
+                    if (again) { GroupSeparator(); GroupRow(stringResource(R.string.watch_over_other), BIcon.DOWNLOAD, stringResource(R.string.watch_install_note), if (permitted) ({ act.start(false) }) else act::permit) }
+                }
+            } else if (!permitted) Group(null) { GroupRow(stringResource(R.string.link_permission), BIcon.KEY, stringResource(R.string.watch_permission_note), act::permit) }
+            else if (watches != null) {
+                Install(watches, mine, act)
+                if (over == Over.Idle && watches.any { !it.updates && it.build != null && it.build < mine }) Caption(stringResource(R.string.watch_by_hand_note))
+            }
             if (leftOn) Caption(stringResource(R.string.watch_left_on))
             if (inside) Caption(stringResource(R.string.watch_note))
             if (key) {
@@ -179,6 +203,50 @@ internal fun WatchPage(watches: List<WatchSeen>?, mine: Long, inside: Boolean, p
             Failed(stage, act)
             if (leftOn) Caption(stringResource(R.string.watch_left_on))
         }
+    }
+}
+
+/** How the update over Bluetooth goes. Nothing in it is to be stopped: it goes on without the page, and without the app. */
+@Composable
+private fun Over(s: Over) {
+    if (s == Over.Idle) return
+    Group(null) {
+        when (s) {
+            Over.Idle -> {}
+            Over.Sending -> Told(BIcon.CLOCK, stringResource(R.string.watch_over_sending), stringResource(R.string.watch_over_sending_note))
+            Over.Installing -> Busy(stringResource(R.string.watch_installing), null)
+            Over.Quiet -> Told(BIcon.WATCH, stringResource(R.string.watch_sent_quiet), stringResource(R.string.watch_sent_quiet_note))
+            Over.Later -> Told(BIcon.WATCH, stringResource(R.string.watch_over_later), stringResource(R.string.watch_over_later_note))
+            Over.Tap -> Told(BIcon.WATCH, stringResource(R.string.watch_over_tap), stringResource(R.string.watch_over_tap_note))
+            Over.Done -> Told(BIcon.CHECK, stringResource(R.string.watch_over_done), stringResource(R.string.watch_installed_note))
+            is Over.Failed -> when (s.why) {
+                WatchUpdate.Why.BY_HAND -> Told(BIcon.INFO, stringResource(R.string.watch_by_hand), stringResource(R.string.watch_by_hand_note))
+                WatchUpdate.Why.BAD_APK -> Told(BIcon.INFO, stringResource(R.string.watch_fail_apk), stringResource(R.string.watch_fail_apk_note, s.word))
+                WatchUpdate.Why.CUT -> Told(BIcon.INFO, stringResource(R.string.watch_fail_cut), stringResource(R.string.watch_fail_cut_note))
+                WatchUpdate.Why.FULL -> Told(BIcon.INFO, stringResource(R.string.watch_fail_full), stringResource(R.string.watch_fail_full_note))
+                WatchUpdate.Why.DECLINED -> Told(BIcon.INFO, stringResource(R.string.watch_over_declined), stringResource(R.string.watch_over_declined_note))
+                WatchUpdate.Why.REFUSED -> Told(BIcon.INFO, stringResource(R.string.watch_fail_refused), s.word)
+            }
+        }
+    }
+}
+
+/** The watch's Siren did not go along with the phone's by itself: said once, over whatever is open. [open]: Settings > 워치. */
+@Composable
+internal fun WatchNotice(a: Activity, u: WatchUpdate, open: () -> Unit) {
+    val n by u.notice.collectAsState()
+    LaunchedEffect(n) {
+        val it = n ?: return@LaunchedEffect
+        u.noticed()
+        if (a.isFinishing) return@LaunchedEffect
+        val b = AlertDialog.Builder(a)
+        when (it) {
+            WatchUpdate.Notice.TAP -> b.setTitle(R.string.watch_over_tap).setMessage(R.string.watch_over_tap_note).setPositiveButton(R.string.close, null)
+            WatchUpdate.Notice.BY_HAND -> b.setTitle(R.string.watch_state_old).setMessage(R.string.watch_by_hand_ask)
+            WatchUpdate.Notice.FAILED -> b.setTitle(R.string.watch_over_failed).setMessage(R.string.watch_over_failed_note)
+        }
+        if (it != WatchUpdate.Notice.TAP) b.setPositiveButton(R.string.tour_watch_open) { _, _ -> open() }.setNegativeButton(R.string.upd_later, null)
+        b.show()
     }
 }
 

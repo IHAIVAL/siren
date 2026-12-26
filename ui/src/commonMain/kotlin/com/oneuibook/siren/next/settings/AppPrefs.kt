@@ -26,16 +26,23 @@ class AppPrefs(private val prefs: SharedPreferences) {
             R.string.accent_orange, R.string.accent_pink, R.string.accent_dynamic, R.string.accent_custom, R.string.accent_album)
     }
 
-    private val _theme = MutableStateFlow(prefs.getString(THEME, "system")!!.takeIf { it in THEMES } ?: "system")
+    private fun keptTheme() = prefs.getString(THEME, "system")!!.takeIf { it in THEMES } ?: "system"
+    private fun keptAccent() = prefs.getString(ACCENT, "red")!!.takeIf { it in KEYS } ?: "red"
+    private fun keptRgb() = prefs.getInt(ACCENT_RGB, ACCENT_RGB_DEFAULT) or 0xFF000000.toInt()
+
+    private val _theme = MutableStateFlow(keptTheme())
     val theme: StateFlow<String> = _theme
-    private val _accentKey = MutableStateFlow(prefs.getString(ACCENT, "red")!!.takeIf { it in KEYS } ?: "red")
+    private val _accentKey = MutableStateFlow(keptAccent())
     val accentKey: StateFlow<String> = _accentKey
-    private val _rgb = MutableStateFlow(prefs.getInt(ACCENT_RGB, ACCENT_RGB_DEFAULT) or 0xFF000000.toInt())
+    private val _rgb = MutableStateFlow(keptRgb())
     val rgb: StateFlow<Int> = _rgb
 
     fun setTheme(t: String) { if (t in THEMES) { prefs.edit().putString(THEME, t).apply(); _theme.value = t } }
     fun setAccent(k: String) { if (k in KEYS) { prefs.edit().putString(ACCENT, k).apply(); _accentKey.value = k } }
     fun setRgb(c: Int) { val v = c or 0xFF000000.toInt(); prefs.edit().putInt(ACCENT_RGB, v).apply(); _rgb.value = v }
+
+    /** The settings were put in from outside (a backup): read again. */
+    fun again() { _theme.value = keptTheme(); _accentKey.value = keptAccent(); _rgb.value = keptRgb() }
 
     /** Dark or not: the setting, else the system's. */
     fun dark(systemDark: Boolean) = when (theme.value) { "dark" -> true; "light" -> false; else -> systemDark }

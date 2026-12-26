@@ -11,6 +11,7 @@ import com.hierynomus.mssmb2.SMBApiException
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
+import com.hierynomus.smbj.auth.NtlmAuthenticator
 import com.hierynomus.smbj.common.SMBRuntimeException
 import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
@@ -71,6 +72,8 @@ class SmbFs(
             .withDialects(SMB2Dialect.SMB_3_1_1, SMB2Dialect.SMB_3_0_2, SMB2Dialect.SMB_3_0, SMB2Dialect.SMB_2_1, SMB2Dialect.SMB_2_0_2)
             .withSigningRequired(user.isNotBlank())
             .withEncryptData(sealed)
+            // (Kerberos is for company networks; Android has none, and the PC app's Java comes without it)
+            .withAuthenticators(NtlmAuthenticator.Factory())
             .withDfsEnabled(false)
             .withTimeout(20, TimeUnit.SECONDS)
             .withSoTimeout(30, TimeUnit.SECONDS)

@@ -7,6 +7,7 @@
     <string name="home_device_albums">내 기기 앨범</string>
     <!-- Its rows of recommendations (docs/UNIFIED_GAPS_PLAN.md §3.2) -->
     <string name="home_mixes">나를 위한 믹스</string>
+    <string name="home_again">다시 듣기 믹스</string>
     <string name="home_moods">기분에 맞춰</string>
     <string name="home_lists">추천 플레이리스트</string>
     <string name="home_new_music">새로 나온 음악</string>

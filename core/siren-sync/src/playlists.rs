@@ -5,7 +5,7 @@ use crate::entry::{Entry, LIKED, Playlist};
 use siren_store::Kept;
 use siren_text::json::{Object, Value};
 use siren_text::{is_blank, trim};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::path::PathBuf;
@@ -394,23 +394,37 @@ impl Playlists {
 
     /// The song at [index] taken out ([Done::likes]: its like, from the liked songs).
     pub fn remove(&mut self, id: &str, index: usize, now: &Now) -> Done {
-        let Some(i) = self.place(id).filter(|i| index < self.lists[*i].tracks.len()) else {
+        self.remove_all(id, &[index], now)
+    }
+
+    /// The songs at [picked] taken out in one change; places that are none are passed over.
+    pub fn remove_all(&mut self, id: &str, picked: &[usize], now: &Now) -> Done {
+        let Some(i) = self.place(id) else {
             return Done::default();
         };
-        let row = self.lists[i].tracks[index].clone();
-        let rows = if row.rid.is_empty() {
-            vec![index]
+        let tracks = &self.lists[i].tracks;
+        let picked: BTreeSet<usize> = picked.iter().copied().filter(|r| *r < tracks.len()).collect();
+        if picked.is_empty() {
+            return Done::default();
+        }
+        let rids: HashSet<&str> = picked
+            .iter()
+            .map(|r| tracks[*r].rid.as_str())
+            .filter(|r| !r.is_empty())
+            .collect();
+        let rows: Vec<usize> = (0..tracks.len())
+            .filter(|r| picked.contains(r) || rids.contains(tracks[*r].rid.as_str()))
+            .collect();
+        let likes = if id == LIKED {
+            picked.iter().map(|r| (tracks[*r].uri.clone(), false)).collect()
         } else {
-            places(&self.lists[i], |e| e.rid == row.rid)
+            Vec::new()
         };
         self.take_out(i, &rows, now);
         self.saved(Done {
             ok: true,
-            likes: if id == LIKED {
-                vec![(row.uri.clone(), false)]
-            } else {
-                Vec::new()
-            },
+            count: rows.len(),
+            likes,
             ..Done::default()
         })
     }
@@ -428,16 +442,26 @@ impl Playlists {
     }
 
     pub fn move_track(&mut self, id: &str, from: usize, to: usize, now: &Now) -> Done {
+        self.move_tracks(id, &[from], to, now)
+    }
+
+    /// The songs at [picked] put together, in the order they stand in, so that [to] of the others are before them.
+    pub fn move_tracks(&mut self, id: &str, picked: &[usize], to: usize, now: &Now) -> Done {
         let Some(i) = self.place(id) else {
             return Done::default();
         };
         let n = self.lists[i].tracks.len();
-        if from >= n || to >= n || from == to {
+        let picked: BTreeSet<usize> = picked.iter().copied().collect();
+        if picked.is_empty() || picked.iter().any(|r| *r >= n) || to > n - picked.len() {
+            return Done::default();
+        }
+        let mut order: Vec<usize> = (0..n).filter(|r| !picked.contains(r)).collect();
+        order.splice(to..to, picked);
+        if order.is_sorted() {
             return Done::default();
         }
         self.edit(i, |p| {
-            let e = p.tracks.remove(from);
-            p.tracks.insert(to, e);
+            p.tracks = order.iter().map(|r| p.tracks[*r].clone()).collect();
             p.order_at = now.ms;
             p.order_by = now.device.clone();
         });
@@ -616,8 +640,10 @@ mod tests {
                 3 | 4 => s.toggle_liked(song(next(9)), &t),
                 5 => s.add(&id, (0..next(5)).map(song).collect(), &t),
                 6 => s.import_liked((0..next(9)).map(song).collect(), &t),
-                7 | 8 if n > 0 => s.remove(&id, next(n), &t),
-                9 | 10 if n > 0 => s.move_track(&id, next(n), next(n), &t),
+                7 if n > 0 => s.remove(&id, next(n), &t),
+                8 if n > 0 => s.remove_all(&id, &[next(n), next(n), next(n + 2)], &t),
+                9 if n > 0 => s.move_track(&id, next(n), next(n), &t),
+                10 if n > 0 => s.move_tracks(&id, &[next(n), next(n)], next(n), &t),
                 11 => s.set_cover(&id, &format!("pic{}", next(5)), &t),
                 _ => {
                     let p = s.get(&id).cloned();
@@ -634,6 +660,44 @@ mod tests {
         let mut fresh = Copy::default();
         fresh.take(&news);
         assert!(fresh.is(&s));
+    }
+
+    #[test]
+    fn songs_picked_together_go_and_move_as_one_change() {
+        let d = Scratch::new("playlists");
+        let (mut s, _) = Playlists::open(d.path(""), &now(1));
+        s.create("Mix", "", &now(2));
+        let id = s.sync_ids()[0].clone();
+        s.add(&id, (0..6).map(song).collect(), &now(3));
+        let order = |s: &Playlists| uris(s.get(&id).unwrap()).concat().replace('s', "");
+
+        // (however they were picked, they keep the order they stood in)
+        assert!(s.move_tracks(&id, &[4, 1], 0, &now(4)).ok);
+        assert_eq!(order(&s), "140235");
+        assert_eq!(s.get(&id).unwrap().order_at, 4);
+        assert!(s.move_tracks(&id, &[0, 1], 4, &now(5)).ok);
+        assert_eq!(order(&s), "023514");
+        // (where they are already, past the end, or none of them)
+        assert!(!s.move_tracks(&id, &[4, 5], 4, &now(6)).ok);
+        assert!(!s.move_tracks(&id, &[0, 1], 5, &now(6)).ok);
+        assert!(!s.move_tracks(&id, &[0, 6], 1, &now(6)).ok);
+        assert!(!s.move_tracks(&id, &[], 1, &now(6)).ok);
+        assert_eq!(s.get(&id).unwrap().order_at, 5);
+
+        let gone = s.remove_all(&id, &[5, 0, 9, 0], &now(7));
+        assert!(gone.ok && gone.count == 2 && gone.likes.is_empty());
+        assert_eq!(order(&s), "2351");
+        assert_eq!(s.get(&id).unwrap().gone.len(), 2);
+        assert!(!s.remove_all(&id, &[4], &now(8)).ok);
+
+        // (out of the liked songs, each is a like taken back)
+        s.import_liked((0..3).map(song).collect(), &now(9));
+        let first = s.get(LIKED).unwrap().tracks[0].uri.clone();
+        let last = s.get(LIKED).unwrap().tracks[2].uri.clone();
+        assert_eq!(
+            s.remove_all(LIKED, &[2, 0], &now(10)).likes,
+            vec![(first, false), (last, false)]
+        );
     }
 
     #[test]

@@ -90,6 +90,16 @@ class YtmStreamTest {
         assertNull(YtmStream.lastMiss)
     }
 
+    /** docs/VIDEO_PLAN.md V0: the self test's look at a video's picture, which names neither the video nor an address. */
+    @Test fun thePictureProbeNamesNoVideo() {
+        YtmStream.startOver(web(), premium = false)
+        val p = YtmStream.probePicture(VID)
+        assertEquals("FAIL", p.status)
+        assertEquals("no client gave a picture that can be shown", p.summary)
+        assertTrue(p.detail.contains("ANDROID_VR 1.65.10: OK, no picture formats"))
+        assertFalse(p.detail.contains(VID) || p.detail.contains("googlevideo"))
+    }
+
     /** b97: the first megabyte comes, nothing after it while it plays: the reading fails as a stream's does, and why is kept. */
     @Test fun aStreamRefusedWhilePlayingFailsTheRead() {
         YtmStream.startOver(web(), premium = false)

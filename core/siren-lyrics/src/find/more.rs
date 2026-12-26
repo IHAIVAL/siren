@@ -4,7 +4,7 @@
 //! ([hosts]); what is sent is the title, artist, album and length (no account, no token). The servers match by the length
 //! they are given: an answer without a length of its own is taken as the asked one.
 
-use super::{Ask, Http, Later, Provider, SongQuery, enc, fits, hold, only_on};
+use super::{Answer, Ask, Heard, Http, Later, Provider, Reach, SongQuery, enc, fits, hold, only_on};
 use crate::Lyrics;
 use crate::formats::{lyrics_plus, parse_any, unison};
 use std::sync::mpsc::channel;
@@ -164,6 +164,19 @@ impl Provider for LyricsPlus {
         };
         with_length(r, name, q.duration_ms)
     }
+
+    /// (most mirrors are gone for good: one that answers is the source answering)
+    fn answer(&self, q: &SongQuery, want_korean: bool) -> Answer {
+        let a = Heard::listen(&self.http, |http| {
+            let isrc_of = self.isrc_of.clone();
+            LyricsPlus { http, isrc_of, ..*self }.lookup(q, want_korean)
+        });
+        let reach = Reach {
+            silent: !a.reach.answered,
+            ..a.reach
+        };
+        Answer { reach, ..a }
+    }
 }
 
 /// BetterLyrics: Apple Music's TTML ([portato] false) or QQ Music's karaoke timing ([portato] true, "BL Portato").
@@ -198,6 +211,10 @@ impl Provider for BetterLyrics {
         let r = get(&*self.http, &url).and_then(|b| parse_any(&b, want_korean));
         with_length(r, self.name(), q.duration_ms)
     }
+
+    fn answer(&self, q: &SongQuery, want_korean: bool) -> Answer {
+        Heard::listen(&self.http, |http| BetterLyrics { http, ..*self }.lookup(q, want_korean))
+    }
 }
 
 /// Unison, community-submitted lyrics: `{success, data: {lyrics, format, syncType}}`, as TTML, LRC or plain text.
@@ -225,5 +242,9 @@ impl Provider for Unison {
             + &seconds("duration", q.duration_ms);
         let r = get(&*self.0, &url).and_then(|b| unison(&b, want_korean));
         with_length(r, self.name(), q.duration_ms)
+    }
+
+    fn answer(&self, q: &SongQuery, want_korean: bool) -> Answer {
+        Heard::listen(&self.0, |http| Unison(http).lookup(q, want_korean))
     }
 }

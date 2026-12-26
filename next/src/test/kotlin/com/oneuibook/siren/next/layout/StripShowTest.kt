@@ -61,7 +61,7 @@ class StripShowTest {
         assertFalse("와이드 폴드 split on its side 466×704", a.shows(WindowKind.of(WindowSpec(933f, 704f, bars)), true, false, pane(466f, 704f)))
         assertFalse("와이드 폴드 cover screen (as before)", a.shows(WindowKind.of(wideCover), false, false, pane(475f, 751f)))
         assertTrue("the tablet's one-column split pane 467×876", a.shows(WindowKind.TABLET_SPLIT, true, false, pane(467f, 876f)))
-        assertTrue("a two-column split pane", a.shows(WindowKind.TABLET_SPLIT, true, false, pane(933f, 876f), twoCol = true))
+        assertTrue("the tablet's wide split pane (12-25: as the 폴드 울트라 upright)", a.shows(WindowKind.TABLET_SPLIT, true, false, pane(933f, 876f), wide = true))
         assertFalse("shared with another app, top and bottom (폴드 울트라)", a.shows(WindowKind.of(WindowSpec(707f, 411f, bars)), false, true, pane(707f, 411f)))
         // (through the layout: the 폴드 울트라's upright split has it now, its split on its side still none)
         assertEquals(1f, lay(ultraInner, StripShow.AUTO, Progress(open = 1f, expand = 0f)).stripAlpha, 0.001f)

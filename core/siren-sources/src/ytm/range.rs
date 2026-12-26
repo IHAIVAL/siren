@@ -4,7 +4,7 @@
 
 use super::stream::{Audio, CHUNK, Clock, Head};
 use std::fmt;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -33,6 +33,8 @@ pub enum Fault {
     /// YouTube serves another file now.
     Changed,
     Closed,
+    /// The reader had gone elsewhere before its turn came: it was not fetched ([Range::beside]).
+    Passed,
     /// The server gave another number of bytes than asked.
     Short(String),
     TimedOut,
@@ -52,6 +54,7 @@ impl fmt::Display for Fault {
             Fault::Refused(code) => write!(f, "HTTP {code}"),
             Fault::Changed => f.write_str("the stream changed"),
             Fault::Closed => f.write_str("closed"),
+            Fault::Passed => f.write_str("passed over"),
             Fault::Short(why) => write!(f, "short range: {why}"),
             Fault::TimedOut => f.write_str("timed out"),
             Fault::Network(why) => f.write_str(why),
@@ -154,6 +157,43 @@ pub fn threads(n: usize) -> Runner {
     })
 }
 
+/// Sound first (docs/VIDEO_PLAN.md 7): what of the songs' sound is on its way from YouTube now, an address asked for or a
+/// range. A picture's ranges are asked for only while nothing is.
+#[derive(Default)]
+pub struct SoundFirst {
+    coming: AtomicU32,
+}
+
+/// Something of the sound on its way, until dropped.
+pub struct Coming(Arc<SoundFirst>);
+
+impl SoundFirst {
+    pub fn coming(self: &Arc<Self>) -> Coming {
+        self.coming.fetch_add(1, Ordering::SeqCst);
+        Coming(self.clone())
+    }
+
+    pub fn quiet(&self) -> bool {
+        self.coming.load(Ordering::SeqCst) == 0
+    }
+}
+
+impl Drop for Coming {
+    fn drop(&mut self) {
+        self.0.coming.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// How often a picture's range looks whether the sound has all it asked for.
+const LOOK: Duration = Duration::from_millis(20);
+
+/// Whose turn it is on the network.
+enum Turn {
+    Any,
+    Sound(Arc<SoundFirst>),
+    Picture(Arc<SoundFirst>),
+}
+
 /// The bytes from..=to of a stream.
 pub type Fetch = Box<dyn Fn(&Audio, i64, i64) -> Result<Vec<u8>, Fault> + Send + Sync>;
 /// The stream's new address.
@@ -177,11 +217,17 @@ struct Inner {
     now: Clock,
     pause: fn(Duration),
     chunk: i64,
+    /// Ranges fetched ahead of the one read, and kept.
+    ahead_of: i64,
+    keep: usize,
+    turn: Turn,
+    /// The range read last.
+    here: AtomicI64,
     broke: Option<Broke>,
     /// When the address was last asked for again (0: never): a refusal soon after that one fails the song.
     refreshed_at: AtomicI64,
     refreshing: Mutex<()>,
-    closed: AtomicBool,
+    closed: Arc<AtomicBool>,
     /// The ranges held, the one used longest ago first.
     chunks: Mutex<Vec<(i64, Arc<Slot>)>>,
 }
@@ -198,10 +244,14 @@ impl Range {
             now,
             pause: thread::sleep,
             chunk: CHUNK,
+            ahead_of: AHEAD,
+            keep: KEEP,
+            turn: Turn::Any,
+            here: AtomicI64::new(0),
             broke: None,
             refreshed_at: AtomicI64::new(0),
             refreshing: Mutex::default(),
-            closed: AtomicBool::new(false),
+            closed: Arc::default(),
             chunks: Mutex::default(),
         };
         Range {
@@ -216,6 +266,28 @@ impl Range {
 
     pub fn telling(mut self, broke: Broke) -> Range {
         self.made().broke = Some(broke);
+        self
+    }
+
+    /// A song's sound: while a range of it is on its way, no picture's is asked for.
+    pub fn first(mut self, line: Arc<SoundFirst>) -> Range {
+        self.made().turn = Turn::Sound(line);
+        self
+    }
+
+    /// [closed], when raised, closes it as [Range::close] does, and that raises it: a fetch on its way can end by it.
+    pub fn until(mut self, closed: Arc<AtomicBool>) -> Range {
+        self.made().closed = closed;
+        self
+    }
+
+    /// A picture beside a song ([SoundFirst]): [ahead] ranges are fetched ahead and [keep] kept, and one the reader left
+    /// behind or jumped away from before its turn is not fetched at all.
+    pub fn beside(mut self, line: Arc<SoundFirst>, ahead: usize, keep: usize) -> Range {
+        let inner = self.made();
+        inner.turn = Turn::Picture(line);
+        inner.ahead_of = ahead as i64;
+        inner.keep = keep.max(ahead + 2);
         self
     }
 
@@ -264,21 +336,28 @@ impl Range {
             return Ok(Vec::new());
         }
         let i = at / r.chunk;
+        r.here.store(i, Ordering::Relaxed);
         let data = r.take(i)?;
-        // (the ones after it come while this plays)
-        for k in 1..=AHEAD {
+        let from = (at - i * r.chunk) as usize;
+        // (the ones after it come while this plays; a picture's first bytes tell where in the file the song is, and it goes
+        // on from there)
+        let index = matches!(r.turn, Turn::Picture(_)) && at < r.chunk / 8;
+        for k in 1..=if index { 0 } else { r.ahead_of } {
             if (i + k) * r.chunk < self.size {
                 r.chunk_at(i + k);
             }
         }
-        let from = (at - i * r.chunk) as usize;
         let to = data.len().min(from.saturating_add(most));
         Ok(data.get(from..to).unwrap_or_default().to_vec())
     }
 
+    /// Nothing more is fetched, and a read that waits is over.
     pub fn close(&self) {
         self.inner.closed.store(true, Ordering::Relaxed);
-        hold(&self.inner.chunks).clear();
+        let left = std::mem::take(&mut *hold(&self.inner.chunks));
+        for (_, slot) in left {
+            slot.fill(Err(Fault::Closed));
+        }
     }
 }
 
@@ -315,7 +394,8 @@ impl Inner {
     /// the player is told: the song goes on where it was.
     fn take_once(self: &Arc<Inner>, i: i64) -> Result<Arc<Vec<u8>>, Fault> {
         let mut last = Fault::TimedOut;
-        for _ in 0..ROUNDS {
+        let mut rounds = 0;
+        while rounds < ROUNDS {
             self.open()?;
             let slot = self.chunk_at(i);
             last = match slot.wait(WAIT) {
@@ -323,6 +403,11 @@ impl Inner {
                 Err(f) => f,
             };
             hold(&self.chunks).retain(|(k, s)| *k != i || !Arc::ptr_eq(s, &slot));
+            // (passed over just before the reader came back to it)
+            if last == Fault::Passed {
+                continue;
+            }
+            rounds += 1;
             // (refused, or answered wrong: no second round; only a network that was gone gets one)
             if !matches!(last, Fault::Network(_) | Fault::TimedOut) {
                 return Err(last);
@@ -342,7 +427,7 @@ impl Inner {
             }
             let slot = Arc::new(Slot::default());
             chunks.push((i, slot.clone()));
-            if chunks.len() > KEEP {
+            if chunks.len() > self.keep {
                 chunks.remove(0);
             }
             slot
@@ -353,7 +438,32 @@ impl Inner {
 
     fn start(self: Arc<Inner>, i: i64, slot: Arc<Slot>) {
         let ahead = self.ahead.clone();
-        ahead(Box::new(move || slot.fill(self.load(i))));
+        ahead(Box::new(move || {
+            let came = self.load(i);
+            if matches!(came, Err(Fault::Passed)) {
+                hold(&self.chunks).retain(|(k, s)| *k != i || !Arc::ptr_eq(s, &slot));
+            }
+            slot.fill(came);
+        }));
+    }
+
+    /// Waits for its turn: a picture's range until nothing of the sound is on its way. Fails when it is no longer wanted.
+    fn turn(&self, i: i64) -> Result<Option<Coming>, Fault> {
+        match &self.turn {
+            Turn::Any => Ok(None),
+            Turn::Sound(line) => Ok(Some(line.coming())),
+            Turn::Picture(line) => loop {
+                self.open()?;
+                let here = self.here.load(Ordering::Relaxed);
+                if !(here..=here + self.ahead_of).contains(&i) {
+                    return Err(Fault::Passed);
+                }
+                if line.quiet() {
+                    return Ok(None);
+                }
+                thread::sleep(LOOK);
+            },
+        }
     }
 
     fn load(&self, i: i64) -> Result<Vec<u8>, Fault> {
@@ -363,6 +473,7 @@ impl Inner {
         let long_ago = || (self.now)() - self.refreshed_at.load(Ordering::Relaxed) > REFRESH_GAP_MS;
         loop {
             self.open()?;
+            let _turn = self.turn(i)?;
             // (an address about to expire, the song paused for hours or long: asked for again before it is refused)
             let a = self.audio();
             if a.expires_at_ms.saturating_sub((self.now)()) < EARLY_MS && long_ago() {

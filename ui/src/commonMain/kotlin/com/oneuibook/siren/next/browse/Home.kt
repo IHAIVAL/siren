@@ -43,31 +43,41 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.state.Source
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
 /**
- * Which home rows show and in which order (Settings > Content, N10): "home_" + id, on by default; the user's five
- * sections ([USER_ROWS]) can be reordered ("home_order").
+ * Which rows Spotify's home shows and in which order (Settings > Content, N10): "home_" + id, on by default; every row but
+ * the recap pill can be moved ("home_order_all"; until 3.19 only the user's five sections, [USER_ROWS], "home_order").
  */
 class HomePrefs(private val prefs: SharedPreferences) {
     companion object {
         /** Every row Settings > Content can hide, in the home's order (old HOME_ROWS). */
-        val ROWS = listOf("recap", "recent", "today", "newforyou", "playlists", "foryou", "liked", "savedalbums", "artists",
+        val ROWS = listOf("recap", "recent", "made", "again", "today", "newforyou", "playlists", "foryou", "liked", "savedalbums", "artists",
             "artistrecords", "newalbums", "charts")
-        /** The user's five sections, whose places an order set in Settings fills (old HOME_DEFAULT). */
+        /** The five sections that alone could be moved until 3.19, in their first order (old HOME_DEFAULT). */
         val USER_ROWS = listOf("recent", "foryou", "artists", "playlists", "charts")
+        /** The rows that have a place on home, in their first order: as home stood before all of them could be moved. */
+        val FIRST = listOf("recent", "made", "again", "today", "newforyou", "foryou", "artists", "liked", "savedalbums", "playlists",
+            "artistrecords", "newalbums", "charts")
+        private const val ORDER = "home_order_all"
+        private const val OLD_ORDER = "home_order"
     }
 
     fun on(id: String) = prefs.getBoolean("home_$id", true)
     fun set(id: String, on: Boolean) = prefs.edit().putBoolean("home_$id", on).apply()
 
+    /** Every row that has a place, shown or not. Without an order of all of them: the first one, the five's places filled in the order set for them before. */
     fun order(): List<String> {
-        val o = prefs.getString("home_order", null)?.split(",") ?: return USER_ROWS
-        return if (o.size == USER_ROWS.size && o.toSet() == USER_ROWS.toSet()) o else USER_ROWS
+        prefs.getString(ORDER, null)?.let { return wholeOrder(it.split(','), FIRST) }
+        val five = prefs.getString(OLD_ORDER, null)?.split(",")?.takeIf { it.size == USER_ROWS.size && it.toSet() == USER_ROWS.toSet() } ?: USER_ROWS
+        val next = five.iterator()
+        return FIRST.map { if (it in USER_ROWS) next.next() else it }
     }
-    fun setOrder(o: List<String>) = prefs.edit().putString("home_order", o.joinToString(",")).apply()
+    fun setOrder(o: List<String>) = prefs.edit().putString(ORDER, o.joinToString(",")).apply()
+    fun resetOrder() = prefs.edit().remove(ORDER).remove(OLD_ORDER).apply()
 }
 
 /** One row of home or explore: its title, whether it holds songs, and how it fills (empty or failing: hidden). */
@@ -206,15 +216,14 @@ object HomeRows {
 data class SeenPlace(val uri: String, val title: String, val image: String?)
 
 @Composable
-fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: Int) {
-    val look = LocalLook.current
-    val win = rememberWin()
-    // (b105 item 7: the rails' cards for the page's width, smaller in the split's half page)
-    val railSq = rememberRailDp()
+fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: Int) = HomePage(m, a, padding, refresh, rememberHomeList())
+
+@Composable
+internal fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: Int, list: HomeList) {
     val ctx = LocalContext.current
-    val profile by m.profile.collectAsState()
-    val liked by m.checks.collectAsState()
     PageEffect(Unit) { m.loadProfile() }
+    val loggedIn = m.loggedIn()
+    val rows = rememberSpotifyRows(m, a, refresh)
     // (speed plan S3: every row's kept answers read into memory off the main thread, so rows scrolled to draw at once)
     PageEffect(refresh) {
         if (!m.loggedIn()) return@PageEffect
@@ -223,36 +232,51 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
             for (sp in specs) if (sp is Shelf) runCatching { m.spotify.fromSaved { sp.load(0) } }
         }
     }
-    PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = m::pullRefresh, refreshBusy = m::refreshBusy,
+    PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, state = list.state, onRefresh = m::pullRefresh, refreshBusy = m::refreshBusy,
         titleExtra = { HomeTitlePill(m) }) {
-        if (!m.loggedIn()) {
-            item { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login) }
+        if (!loggedIn) {
+            item { SpotifyCard(m, a, R.string.connect_message) }
             return@PageFrame
         }
         item(key = "wait") { WaitNotice(m) }
-        val prefs = m.homePrefs
-        val order = prefs.order()
-        var n = 0
-        var userIdx = 0
-        val sq = railSq
-        for (spec in homeSpecs(m, ctx)) {
-            if (spec is Shelf) {
-                val num = ++n
-                item(key = spec.key) { ShelfRow(m, a, spec, num, sq, refresh, liked) }
-                continue
-            }
-            val key = order[userIdx++]
-            if (!prefs.on(key)) continue
-            val num = ++n
-            item(key = "u:$key") {
-                when (key) {
-                    "recent" -> RecentGrid(m, num, refresh)
-                    "foryou" -> HeardRow(m, a, num, refresh, liked)
-                    "artists" -> ApiRail(m, a, num, stringResource(R.string.home_artists), "/me/top/artists?limit=15&time_range=medium_term", sq, refresh, scale = false)
-                    "playlists" -> ApiRail(m, a, num, stringResource(R.string.home_playlists), "/me/playlists?limit=50", sq, refresh, scale = true)
-                    "charts" -> Charts(m, num, sq)
-                }
-            }
+        list.show(this, homeItems(m.homePrefs.order().filter(m.homePrefs::on), rows)) { it }
+    }
+}
+
+/**
+ * What each row of Spotify's home ([HomePrefs.FIRST]) is made of now, for home and for its picture in the settings, which
+ * reads the rows switched off too ([all]). Nothing for one that has no place now (signed out, or no mixes in it).
+ */
+@Composable
+internal fun rememberSpotifyRows(m: BrowseModel, a: BrowseActions, refresh: Int, all: Boolean = false): (String) -> List<HomePart> {
+    // (b105 item 7: the rails' cards for the page's width, smaller in the split's half page)
+    val sq = rememberRailDp()
+    val ctx = LocalContext.current
+    val profile by m.profile.collectAsState()
+    val liked by m.checks.collectAsState()
+    val prefs = m.homePrefs
+    // (the two rows of mixes are asked for here and not in their rows: one with nothing in it takes no number. What came is
+    // read where the rows are listed: an answer composes the rows, not the page)
+    val who = "spotify:" + profile?.id.orEmpty()
+    val loggedIn = m.loggedIn()
+    val theirs = if (loggedIn && (all || MixRow.entries.any { prefs.on(it.id) })) rememberSpotifyHomeState(m, who) else null
+    val mixes = if (loggedIn && (all || prefs.on(MixRow.AGAIN.id))) rememberRowState(m, m.unifiedHome.mixesKept, who, listOf(refresh, UnifiedPicks.day())) { m.unifiedHome.picks.mixes(ctx, Source.SPOTIFY) } else null
+    fun mixRow(r: MixRow): List<HomePart> {
+        val made = theirs?.value ?: SpotifyHome.NONE
+        val (own, spotifys) = if (r == MixRow.MADE) emptyList<SirenMix>() to made.made else mixes?.value to made.again
+        if (own?.isEmpty() == true && spotifys.isEmpty()) return emptyList()
+        return listOf(HomePart(r.id) { n -> MixesRow(m, a, r.title, n, own, remember(spotifys) { listOf(spotifys) }, sq, marks = false) })
+    }
+    return { id ->
+        if (!loggedIn) emptyList() else when (id) {
+            "made" -> mixRow(MixRow.MADE)
+            "again" -> mixRow(MixRow.AGAIN)
+            "recent" -> listOf(HomePart("u:$id") { n -> RecentGrid(m, n, refresh) })
+            "foryou" -> listOf(HomePart("u:$id") { n -> HeardRow(m, a, n, refresh, liked) })
+            "artists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_artists), "/me/top/artists?limit=15&time_range=medium_term", sq, refresh, scale = false) })
+            "playlists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_playlists), "/me/playlists?limit=50", sq, refresh, scale = true) })
+            "charts" -> listOf(HomePart("u:$id") { n -> Charts(m, n, sq) })
+            else -> homeShelves(m.spotify, ctx, id).map { s -> HomePart(s.key) { n -> ShelfRow(m, a, s, n, sq, refresh, liked) } }
         }
     }
 }
@@ -292,24 +316,12 @@ internal fun WaitNotice(m: BrowseModel) {
 
 internal const val TAG_WAIT = "home_wait"
 
-/** Home's rows in order: user sections are the strings, the others [Shelf]s (old homeSpecs). */
-private fun homeSpecs(m: BrowseModel, ctx: android.content.Context): List<Any> {
-    val s = m.spotify
-    val p = m.homePrefs
-    val l = ArrayList<Any>()
-    l += "recent"
-    fun shelves(id: String) { if (p.on(id)) l.addAll(homeShelves(s, ctx, id)) }
-    shelves("today")
-    shelves("newforyou")
-    l += "playlists"
-    l += "foryou"
-    shelves("liked")
-    shelves("savedalbums")
-    l += "artists"
-    shelves("artistrecords")
-    shelves("newalbums")
-    l += "charts"
-    return l
+/** Spotify's home's two rows of mixes, as the unified home's ([UnifiedRow.MIXES], [UnifiedRow.AGAIN]; docs/HOME_MIXES_PLAN.md). */
+internal enum class MixRow(val id: String, val title: Int) { MADE("made", R.string.home_mixes), AGAIN("again", R.string.home_again) }
+
+/** The rows home shows, in the user's order: the mixes are [MixRow]s, the ones of one list [Shelf]s, the others their ids (old homeSpecs). */
+internal fun homeSpecs(m: BrowseModel, ctx: android.content.Context): List<Any> = m.homePrefs.order().filter(m.homePrefs::on).flatMap { id ->
+    MixRow.entries.firstOrNull { it.id == id }?.let(::listOf) ?: homeShelves(m.spotify, ctx, id).ifEmpty { listOf(id) }
 }
 
 /** What the row [id] of [HomePrefs.ROWS] is made of (an artist's records are a row each); empty: not a row of [Shelf]s. */
@@ -343,12 +355,13 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
     }
     if (items != null && items.isEmpty()) return
     Column {
-        SectionTitle(title ?: s.title, number, mark = mark)
+        // (a picture waits for no name: whose records these are, said as the settings say it)
+        SectionTitle(title ?: if (LocalPicture.current && s.key.startsWith("artistrecords")) stringResource(R.string.home_artist_records_rows) else s.title, number, mark = mark)
         if (items == null) Rail(List(6) { it }, size, scaled = scale) { _, _ -> CoverCard(null, size, null) }
         else {
             // (speed plan S0-3: the start-up time to the first home row)
             val fresh = (got as? Loaded.Ok)?.fresh == true
-            LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
+            if (!LocalPicture.current) LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
             // (API diet A3: the liked row is the liked list: learned, not asked)
             if (s.tracks) PageEffect(items) { if (s.key == "liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
             // (2.5.1 A-4, Cider fold since 2.8.x: only rows of album and playlist covers move; songs, artists and mixed rows stay flat)
@@ -380,7 +393,7 @@ private fun recentPlaces(m: BrowseModel, ctx: android.content.Context, max: Int,
 
 /** [recentPlaces] as a page shows them. */
 @Composable
-private fun rememberRecent(m: BrowseModel, key: Any, max: Int, all: Boolean): Loaded<List<BrowseItem>> {
+internal fun rememberRecent(m: BrowseModel, key: Any, max: Int, all: Boolean): Loaded<List<BrowseItem>> {
     val ctx = LocalContext.current
     val full = "$all|" + if (all) m.loggedIn() else ""
     val got = rememberLoaded(m.spotify, key to full) { recentPlaces(m, ctx, max, all) }
@@ -407,7 +420,7 @@ internal fun RecentGrid(m: BrowseModel, number: Int, refresh: Int, /** Every sou
         MoreTitle(stringResource(R.string.home_recent), { m.open(Route.Recent) }, number = number, tag = TAG_RECENT_ALL)
         if (tiles == null) { Skeleton.RecentTiles(RECENT_STANDINS); return@Column }
         val fresh = (got as? Loaded.Ok)?.fresh == true
-        LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
+        if (!LocalPicture.current) LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
         RecentTileGrid(tiles, marks = all) { t -> m.openItem(t, null) }
     }
 }
@@ -553,7 +566,7 @@ private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier:
     // behind barely tint it, and a thin rim, so it stands off the home's cover-coloured wash)
     val back = LocalCardBack.current
     val face = if (back != null) Modifier.glass(back, shape, RecentTiles.plate(look.dark), look.dark, com.oneuibook.siren.next.look.Glass.MIN_BLUR,
-        rawTint = true, shadow = 0f).border(0.7.dp, RecentTiles.rim(look.dark), shape)
+        rawTint = true, shadow = 0f, part = com.oneuibook.siren.next.look.Without.CARD_GLASS).border(0.7.dp, RecentTiles.rim(look.dark), shape)
     else Modifier.background(look.chip, shape)
     Row(modifier.height(h).pressable(Press.BUTTON, tile.tap(onClick)).tile(tile.takeIf { own }).then(face), verticalAlignment = Alignment.CenterVertically) {
         val glyph = when { it.type == "liked" -> BIcon.HEART; it.isArtist -> BIcon.ARTIST; else -> BIcon.NOTE }

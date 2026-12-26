@@ -8,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 2.5.0 round C1 / b83 item 11: the session stays while a Connect device plays that this phone sent the playback to. */
+/** A session for whatever plays and is live: this phone, a device it sent the playback to (2.5.0 round C1), one it found (user 12-25). */
 class SessionGateTest {
     private val song = Track(TrackId("spotify:track:x"), "Song", "Artist", "Album", 200_000)
 
@@ -18,13 +18,26 @@ class SessionGateTest {
         assertTrue(SessionGate.wanted(tv.copy(output = OutputDevice.THIS_PHONE), off = false))
     }
 
-    /** b83 item 11: an app that only found another device playing holds no session (its card would pull the Buds over). */
-    @Test fun anotherDeviceFoundPlayingGetsNoSession() {
-        val phone = PlayerState(track = song, output = OutputDevice("p", "Siren Next (Fold6)", OutputDevice.Kind.CONNECT))
-        assertFalse(SessionGate.wanted(phone, off = false))
-        assertFalse(SessionGate.wanted(phone, off = false, sentFromHere = false))
-        // (this phone's own sound: always)
-        assertTrue(SessionGate.wanted(phone.copy(output = OutputDevice.THIS_PHONE), off = false, sentFromHere = false))
+    /**
+     * User 12-25 "위에게 나오고", "아래건 없아도 되는데": a device only found playing gets the session while it is live
+     * ([RemoteCard]). It had none before (b83 item 11), and a notification of its own in its place.
+     */
+    @Test fun anotherDeviceFoundPlayingGetsTheSessionWhileItIsLive() {
+        for (kind in listOf(OutputDevice.Kind.CONNECT, OutputDevice.Kind.SIREN)) {
+            val found = PlayerState(track = song, output = OutputDevice("p", "Siren Next (Fold6)", kind))
+            assertTrue(SessionGate.wanted(found, off = false, foundLive = true))
+            assertFalse(SessionGate.wanted(found, off = false))
+            assertFalse(SessionGate.wanted(found, off = true, foundLive = true))
+            // (this phone's own sound: always)
+            assertTrue(SessionGate.wanted(found.copy(output = OutputDevice.THIS_PHONE), off = false))
+        }
+    }
+
+    /** Playback sent to a Connect device earlier says nothing of another Siren found later: that one is there while it is live. */
+    @Test fun anotherSirenIsNeverOneSentTo() {
+        val siren = PlayerState(track = song, output = OutputDevice("s", "RogAlly", OutputDevice.Kind.SIREN))
+        assertFalse(SessionGate.wanted(siren, off = false, sentFromHere = true))
+        assertTrue(SessionGate.wanted(siren, off = false, sentFromHere = true, foundLive = true))
     }
 
     @Test fun noSongOrSessionsOffNone() {

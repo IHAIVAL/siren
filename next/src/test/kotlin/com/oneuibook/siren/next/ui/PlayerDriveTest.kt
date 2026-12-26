@@ -110,6 +110,14 @@ class PlayerDriveTest {
         m.drag(m.sheet, 0.2f); m.release(m.sheet, 0f)
         assertEquals("a pull let go on its way back down opens nothing", 0f, m.sheet.value, 0f)
         assertEquals("and grows nothing", 0f, m.expand.value, 0f)
+        // (12-25: the queue open beside the pages, its list pulled down a little and let go: it was up before)
+        m.run(m.sheet, 1f)
+        m.drag(m.sheet, -0.2f); m.release(m.sheet, 0f)
+        assertEquals("back up", 1f, m.sheet.value, 0f)
+        assertEquals("the split stays", 0f, m.expand.value, 0f)
+        m.run(m.sheet, 0f)
+        m.drag(m.sheet, 0.6f); m.release(m.sheet, 0f)
+        assertEquals("pulled up from below it is opened as before", 1f, m.expand.value, 0f)
     }
 
     /** User 12-23 "뒤로가기하니까 꺼진다": the player that showed a Siren now gone closes by itself, whatever is open in it. */

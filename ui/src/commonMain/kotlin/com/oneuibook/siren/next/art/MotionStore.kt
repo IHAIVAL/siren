@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
 import java.util.concurrent.Executor
+import java.util.concurrent.FutureTask
 
 /**
  * 2.5.2 round, Apple Music's moving album covers (/mnt/project-files/next-009-feedback/bitchord-apple-motion-cover.md
@@ -97,6 +98,20 @@ class MotionStore(
             }
             trimMemory(want.map { it.id })
         }
+    }
+
+    /**
+     * [t]'s moving cover for a song that is not followed (docs/SHARE_CLIP_PLAN.md 2, sharing it), by the same rules: from its
+     * file, else asked for once; null: none, or not now. What the player shows and when it asks again stay as they are. Blocking.
+     */
+    fun once(t: Track): Clip? {
+        if (!shows() || !takes(t)) return null
+        (made.value[t.id] ?: known(keyOf(t)))?.let { return it }
+        if (!asking()) return null
+        // (on the thread the player's are fetched on: one cover is never fetched twice at a time)
+        val job = FutureTask<Clip?> { var c: Clip? = null; take(keyOf(t), { albumOf(t) }, {}) { c = it }; c }
+        io.execute(job)
+        return runCatching { job.get() }.getOrNull()
     }
 
     private val pageMade = MutableStateFlow<Map<String, Clip>>(emptyMap())

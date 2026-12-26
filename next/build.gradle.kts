@@ -204,9 +204,9 @@ dependencies {
 // So do browse/PageFootTest and ui/PageFootShellTest (the one page put at one place after another), and
 // browse/SearchFieldTest, ui/FieldShotTest and ui/SirenFieldTest (typed in letter by letter, the label on its way), and
 // browse/AccountSwipeTest (its slides are watched frame by frame), browse/UnifiedPagesTest, browse/UnifiedHomePageTest and browse/UnifiedPlacesTest,
-// and ui/WatchSettingsShotTest (its page follows an install step by step).
+// and ui/WatchSettingsShotTest (its page follows an install step by step), and browse/LongListPageTest (a list's next pages come as it is scrolled).
 tasks.withType<Test>().configureEach {
-    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.LyricsKeep*Test"); excludeTestsMatching("*.PouredAheadTest"); excludeTestsMatching("*.PlayerMovesTest"); excludeTestsMatching("*.PlayerAheadTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); excludeTestsMatching("*.SearchPageTest"); excludeTestsMatching("*.AlbumPageTest"); excludeTestsMatching("*.AlbumPageWideTest"); excludeTestsMatching("*.SharedCoverSheetTest"); excludeTestsMatching("*.SongPickPageTest"); excludeTestsMatching("*.SearchPeekPageTest"); excludeTestsMatching("*.RailWidthDragTest"); excludeTestsMatching("*.RailWidthLocalDragTest"); excludeTestsMatching("*.YtmSearchOrderTest"); excludeTestsMatching("*.SharedCopyPageTest"); excludeTestsMatching("*.ArtChangeDemoTest"); excludeTestsMatching("*.LinkSettingsPairTest"); excludeTestsMatching("*.RecentAllPageTest"); excludeTestsMatching("*.UnifiedHomePageTest"); excludeTestsMatching("*.WidgetSettingsPageTest"); excludeTestsMatching("*.CoverEditorTest"); excludeTestsMatching("*.SearchSpeedTest"); excludeTestsMatching("*.YtmTapTest"); excludeTestsMatching("*.SearchStillTest"); excludeTestsMatching("*.SearchFieldTest"); excludeTestsMatching("*.FieldShotTest"); excludeTestsMatching("*.SirenFieldTest"); excludeTestsMatching("*.SearchShotTest"); excludeTestsMatching("*.SearchFlowPageTest"); excludeTestsMatching("*.SearchAllPageTest"); excludeTestsMatching("*.PageFoot*Test"); excludeTestsMatching("*.CanvasEdge*Test"); excludeTestsMatching("*.FlipShrink*Test"); isFailOnNoMatchingTests = false; excludeTestsMatching("*.AccountSwipeTest"); excludeTestsMatching("*.UnifiedPagesTest"); excludeTestsMatching("*.UnifiedPlacesTest"); excludeTestsMatching("*.WatchSettingsShotTest") }
+    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.LyricsKeep*Test"); excludeTestsMatching("*.PouredAheadTest"); excludeTestsMatching("*.PlayerMovesTest"); excludeTestsMatching("*.PlayerAheadTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); excludeTestsMatching("*.SearchPageTest"); excludeTestsMatching("*.AlbumPageTest"); excludeTestsMatching("*.AlbumPageWideTest"); excludeTestsMatching("*.SharedCoverSheetTest"); excludeTestsMatching("*.SongPickPageTest"); excludeTestsMatching("*.SearchPeekPageTest"); excludeTestsMatching("*.RailWidthDragTest"); excludeTestsMatching("*.RailWidthLocalDragTest"); excludeTestsMatching("*.YtmSearchOrderTest"); excludeTestsMatching("*.SharedCopyPageTest"); excludeTestsMatching("*.ArtChangeDemoTest"); excludeTestsMatching("*.LinkSettingsPairTest"); excludeTestsMatching("*.RecentAllPageTest"); excludeTestsMatching("*.UnifiedHomePageTest"); excludeTestsMatching("*.WidgetSettingsPageTest"); excludeTestsMatching("*.CoverEditorTest"); excludeTestsMatching("*.SearchSpeedTest"); excludeTestsMatching("*.YtmTapTest"); excludeTestsMatching("*.SearchStillTest"); excludeTestsMatching("*.SearchFieldTest"); excludeTestsMatching("*.FieldShotTest"); excludeTestsMatching("*.SirenFieldTest"); excludeTestsMatching("*.SearchShotTest"); excludeTestsMatching("*.SearchFlowPageTest"); excludeTestsMatching("*.SearchAllPageTest"); excludeTestsMatching("*.PageFoot*Test"); excludeTestsMatching("*.CanvasEdge*Test"); excludeTestsMatching("*.FlipShrink*Test"); isFailOnNoMatchingTests = false; excludeTestsMatching("*.AccountSwipeTest"); excludeTestsMatching("*.UnifiedPagesTest"); excludeTestsMatching("*.UnifiedPlacesTest"); excludeTestsMatching("*.WatchSettingsShotTest"); excludeTestsMatching("*.LongListPageTest") }
 }
 // So do ui/SmallMotion*Test (docs/SMALL_MOTION_PLAN.md: small movements watched frame by frame).
 val smallMotion = "*.SmallMotion*Test"
@@ -217,9 +217,30 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/LocalGroupPagesTest (the phone's album and artist pages read what is told of them off the main thread).
 val localGroups = "*.LocalGroupPagesTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(localGroups) } }
+// And browse/ArtistRetry*Test and browse/HomeMoodKeptTest (a page that did not load, and home come back to).
+val pageAgain = listOf("*.ArtistRetry*Test", "*.HomeMoodKeptTest")
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { pageAgain.forEach { excludeTestsMatching(it) } } }
 // And ui/LyricsLinkFieldTest (the sheet's search answers off the main thread, its field is typed in).
 val linkField = "*.LyricsLinkFieldTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(linkField) } }
+// And ui/WidgetTapShellTest (what a widget's tap opens in the whole app, waited for over several seconds of frames).
+val widgetTap = "*.WidgetTapShellTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(widgetTap) } }
+// And ui/Unseen*Test (the frames the real player asks for are counted).
+val unseenRest = "*.Unseen*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(unseenRest) } }
+// And ui/Sideways*Test (a phone on its side: the standing bar, pages in two columns, the player opening beside them), watched frame by frame.
+val sideways = "*.Sideways*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(sideways) } }
+// And browse/ListPage*Test (a service's playlist in the album page's look, its answers read off the main thread).
+val listPages = "*.ListPage*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(listPages) } }
+// And ui/LyricsWay*Test (the preview's line on the way between the split and the full window), watched frame by frame.
+val lyricsWay = "*.LyricsWay*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(lyricsWay) } }
+// And browse/HomeBoard*Test (the board of home's rows in the settings, home's answers read off the main thread).
+val homeBoard = "*.HomeBoard*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(homeBoard) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -234,11 +255,18 @@ afterEvaluate {
         group = "verification"
         testClassesDirs = files(provider { unit.get().testClassesDirs })
         classpath = files(provider { unit.get().classpath })
-        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.LyricsKeep*Test"); includeTestsMatching("*.PouredAheadTest"); includeTestsMatching("*.PlayerMovesTest"); includeTestsMatching("*.PlayerAheadTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest"); includeTestsMatching("*.SearchPageTest"); includeTestsMatching("*.AlbumPageTest"); includeTestsMatching("*.AlbumPageWideTest"); includeTestsMatching("*.SharedCoverSheetTest"); includeTestsMatching("*.SongPickPageTest"); includeTestsMatching("*.SearchPeekPageTest"); includeTestsMatching("*.RailWidthDragTest"); includeTestsMatching("*.RailWidthLocalDragTest"); includeTestsMatching("*.YtmSearchOrderTest"); includeTestsMatching("*.SharedCopyPageTest"); includeTestsMatching("*.ArtChangeDemoTest"); includeTestsMatching("*.LinkSettingsPairTest"); includeTestsMatching("*.RecentAllPageTest"); includeTestsMatching("*.UnifiedHomePageTest"); includeTestsMatching("*.WidgetSettingsPageTest"); includeTestsMatching("*.CoverEditorTest"); includeTestsMatching("*.SearchSpeedTest"); includeTestsMatching("*.YtmTapTest"); includeTestsMatching("*.SearchStillTest"); includeTestsMatching("*.SearchFieldTest"); includeTestsMatching("*.FieldShotTest"); includeTestsMatching("*.SirenFieldTest"); includeTestsMatching("*.SearchShotTest"); includeTestsMatching("*.SearchFlowPageTest"); includeTestsMatching("*.SearchAllPageTest"); includeTestsMatching("*.PageFoot*Test"); includeTestsMatching("*.CanvasEdge*Test"); includeTestsMatching("*.FlipShrink*Test"); includeTestsMatching("*.AccountSwipeTest"); includeTestsMatching("*.UnifiedPagesTest"); includeTestsMatching("*.UnifiedPlacesTest"); includeTestsMatching("*.WatchSettingsShotTest") }
+        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.LyricsKeep*Test"); includeTestsMatching("*.PouredAheadTest"); includeTestsMatching("*.PlayerMovesTest"); includeTestsMatching("*.PlayerAheadTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest"); includeTestsMatching("*.SearchPageTest"); includeTestsMatching("*.AlbumPageTest"); includeTestsMatching("*.AlbumPageWideTest"); includeTestsMatching("*.SharedCoverSheetTest"); includeTestsMatching("*.SongPickPageTest"); includeTestsMatching("*.SearchPeekPageTest"); includeTestsMatching("*.RailWidthDragTest"); includeTestsMatching("*.RailWidthLocalDragTest"); includeTestsMatching("*.YtmSearchOrderTest"); includeTestsMatching("*.SharedCopyPageTest"); includeTestsMatching("*.ArtChangeDemoTest"); includeTestsMatching("*.LinkSettingsPairTest"); includeTestsMatching("*.RecentAllPageTest"); includeTestsMatching("*.UnifiedHomePageTest"); includeTestsMatching("*.WidgetSettingsPageTest"); includeTestsMatching("*.CoverEditorTest"); includeTestsMatching("*.SearchSpeedTest"); includeTestsMatching("*.YtmTapTest"); includeTestsMatching("*.SearchStillTest"); includeTestsMatching("*.SearchFieldTest"); includeTestsMatching("*.FieldShotTest"); includeTestsMatching("*.SirenFieldTest"); includeTestsMatching("*.SearchShotTest"); includeTestsMatching("*.SearchFlowPageTest"); includeTestsMatching("*.SearchAllPageTest"); includeTestsMatching("*.PageFoot*Test"); includeTestsMatching("*.CanvasEdge*Test"); includeTestsMatching("*.FlipShrink*Test"); includeTestsMatching("*.AccountSwipeTest"); includeTestsMatching("*.UnifiedPagesTest"); includeTestsMatching("*.UnifiedPlacesTest"); includeTestsMatching("*.WatchSettingsShotTest"); includeTestsMatching("*.LongListPageTest") }
         filter { includeTestsMatching(smallMotion) }
         filter { includeTestsMatching(ciderMotion) }
         filter { includeTestsMatching(localGroups) }
+        filter { pageAgain.forEach { includeTestsMatching(it) } }
         filter { includeTestsMatching(linkField) }
+        filter { includeTestsMatching(widgetTap) }
+        filter { includeTestsMatching(unseenRest) }
+        filter { includeTestsMatching(sideways) }
+        filter { includeTestsMatching(listPages) }
+        filter { includeTestsMatching(lyricsWay) }
+        filter { includeTestsMatching(homeBoard) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

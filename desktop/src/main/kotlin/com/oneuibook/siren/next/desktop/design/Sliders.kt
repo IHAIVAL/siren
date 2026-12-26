@@ -1,0 +1,82 @@
+package com.oneuibook.siren.next.desktop.design
+
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.dp
+
+/**
+ * A thin line that is drawn along: the song's time, the volume. [at]: 0–1, read as it is drawn, so only the line is drawn anew.
+ * Pressed anywhere it goes there at once and follows; [moves] hears of the way there (null: only of its end), [done] of the end.
+ * Its knob is there under the mouse. [turn]: how far a notch of the wheel moves it.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Color, rail: Color, enabled: Boolean = true, turn: Float = 0f, moves: ((Float) -> Unit)? = null, done: (Float) -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val over by src.collectIsHoveredAsState()
+    var held by remember { mutableStateOf<Float?>(null) }
+    val go by rememberUpdatedState(moves)
+    val end by rememberUpdatedState(done)
+    val now by rememberUpdatedState(at)
+    Spacer(modifier.height(18.dp).semantics {
+        contentDescription = name
+        progressBarRangeInfo = ProgressBarRangeInfo(now().coerceIn(0f, 1f), 0f..1f)
+        setProgress { end(it.coerceIn(0f, 1f)); true }
+    }.then(if (!enabled) Modifier else Modifier.hoverable(src).then(if (turn == 0f) Modifier else Modifier.onPointerEvent(PointerEventType.Scroll) { e ->
+        val c = e.changes.first()
+        if (c.scrollDelta.y == 0f) return@onPointerEvent
+        c.consume()
+        end((now() - turn * c.scrollDelta.y).coerceIn(0f, 1f))
+    }).pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            fun of(x: Float) = ((x - LINE.toPx() / 2) / (size.width - LINE.toPx())).coerceIn(0f, 1f)
+            down.consume()
+            held = of(down.position.x).also { go?.invoke(it) }
+            try {
+                while (true) {
+                    val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    val k = of(c.position.x)
+                    c.consume()
+                    if (!c.pressed) { end(k); break }
+                    if (k != held) { held = k; go?.invoke(k) }
+                }
+            } finally { held = null }
+        }
+    }).drawBehind {
+        val k = (held ?: now()).coerceIn(0f, 1f)
+        val t = LINE.toPx()
+        val y = size.height / 2f
+        val x = t / 2f + (size.width - t) * k
+        drawLine(rail, Offset(t / 2f, y), Offset(size.width - t / 2f, y), t, StrokeCap.Round)
+        if (k > 0f) drawLine(ink, Offset(t / 2f, y), Offset(x, y), t, StrokeCap.Round)
+        if (enabled && (over || held != null)) drawCircle(ink, 6.dp.toPx(), Offset(x.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), y))
+    })
+}
+
+private val LINE = 4.dp

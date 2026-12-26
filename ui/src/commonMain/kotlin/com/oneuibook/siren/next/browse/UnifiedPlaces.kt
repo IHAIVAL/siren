@@ -168,12 +168,13 @@ class UnifiedPlaces(private val m: BrowseModel, private val keep: ArtistKeep) {
  * the same album or artist there in this page's place; and on a service's artist page the device's songs of the artist as
  * one row. [songs]: the page's, [loading]: they are still to come. [centred]: under a head that is.
  */
-internal fun LazyListScope.places(m: BrowseModel, a: BrowseActions, item: BrowseItem, songs: List<BrowseItem>, loading: Boolean = false, centred: Boolean = false) {
-    if (m.unified && (UnifiedPlaces.isAlbum(item) || UnifiedPlaces.isArtist(item))) item(key = "places") { Places(m, a, item, songs, loading, centred) }
+internal fun LazyListScope.places(m: BrowseModel, a: BrowseActions, item: BrowseItem, songs: List<BrowseItem>, loading: Boolean = false, centred: Boolean = false,
+                                  lean: Alignment.Horizontal = if (centred) Alignment.CenterHorizontally else Alignment.Start, modifier: Modifier = Modifier) {
+    if (m.unified && (UnifiedPlaces.isAlbum(item) || UnifiedPlaces.isArtist(item))) item(key = "places") { Places(m, a, item, songs, loading, lean, modifier) }
 }
 
 @Composable
-private fun Places(m: BrowseModel, a: BrowseActions, item: BrowseItem, songs: List<BrowseItem>, loading: Boolean, centred: Boolean) {
+private fun Places(m: BrowseModel, a: BrowseActions, item: BrowseItem, songs: List<BrowseItem>, loading: Boolean, lean: Alignment.Horizontal, modifier: Modifier) {
     val ctx = LocalContext.current
     val places = remember(m) { UnifiedPlaces(m, ArtistKeep.of(ctx)) }
     val library = m.local?.state?.collectAsState()?.value
@@ -216,9 +217,9 @@ private fun Places(m: BrowseModel, a: BrowseActions, item: BrowseItem, songs: Li
             }
         }
     }
-    Column {
+    Column(modifier) {
         if (on.size > 1) LazyRow(Modifier.fillMaxWidth().testTag(UnifiedPlaces.TAG), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, if (centred) Alignment.CenterHorizontally else Alignment.Start)) {
+            horizontalArrangement = Arrangement.spacedBy(8.dp, lean)) {
             items(on, key = { it.prefix }) { s ->
                 Box(Modifier.alpha(if (s in missing) 0.45f else 1f)) {
                     Chip(if (s == asked) stringResource(R.string.place_looking) else names.getValue(s), s == here) { go(s) }

@@ -105,13 +105,14 @@ private fun icon(m: Mark) = when (m) {
     Mark.OK, Mark.PART, Mark.YES -> BIcon.CHECK
     Mark.CHANGED -> BIcon.SLIDERS
     Mark.UNSEEN -> BIcon.INFO
-    Mark.NO -> BIcon.CLOSE
+    Mark.NO, Mark.FAIL -> BIcon.CLOSE
 }
 
 private fun tint(m: Mark) = Color(when (m) {
     Mark.OK, Mark.YES -> 0xFF34B565
     Mark.PART -> 0xFF2E9BEF
     Mark.CHANGED -> 0xFFD4A017
+    Mark.FAIL -> 0xFFE5484D
     Mark.UNSEEN, Mark.NO -> 0xFF8E8E93
 })
 
@@ -120,6 +121,7 @@ private fun tint(m: Mark) = Color(when (m) {
 private fun said(s: SignalPath.Step) = if (s.tag.isEmpty()) "" else when (s.mark) {
     Mark.OK, Mark.PART -> stringResource(R.string.sig_ok)
     Mark.CHANGED -> stringResource(R.string.sig_changed)
+    Mark.FAIL -> stringResource(R.string.sig_failed)
     Mark.UNSEEN -> stringResource(R.string.sig_unseen)
     Mark.YES, Mark.NO -> ""
 }

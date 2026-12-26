@@ -1,0 +1,30 @@
+name: lyrics-probe
+# A networked look at which synced lyrics a song gets and why (user 12-24 "싱크가사 최우선이 애플이어야 하는데 자꾸
+# 리릭플러스부터 잡냐"): the core's own providers asked for real (the cloud sessions cannot reach the lyrics hosts) and the
+# pick worked out as find/sync.rs makes it (core/siren-lyrics/tests/live_sync.rs). No lyric text is printed.
+on:
+  push:
+    branches: ['claude/project-thread-ptrssy']
+    paths: ['core/siren-lyrics/tests/live_sync.rs', '.github/workflows/lyrics-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lyrics-probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+          key: rust-lyrics-probe-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+      - working-directory: core
+        run: SIREN_LIVE=1 cargo test -p siren-lyrics --test live_sync -- --nocapture 2>&1 | tee /tmp/probe.txt
+      - if: always()
+        run: grep '^PROBE' /tmp/probe.txt >> "$GITHUB_STEP_SUMMARY" || true

@@ -90,6 +90,8 @@ struct Rig {
     /// All that came out, left and right.
     out: Vec<[f32; 2]>,
     rates: Vec<u32>,
+    /// For every frame that came out, whether its block was told to be one song's own samples.
+    plain: Vec<bool>,
 }
 
 impl Rig {
@@ -101,6 +103,7 @@ impl Rig {
             told: Arc::default(),
             out: Vec::new(),
             rates: vec![RATE],
+            plain: Vec::new(),
         }
     }
 
@@ -127,6 +130,7 @@ impl Rig {
             if Some(&f.rate) != self.rates.last() {
                 self.rates.push(f.rate);
             }
+            self.plain.resize(self.out.len(), f.plain);
             playing = f.playing;
             self.engine.tend(self.engine.mixed());
         }
@@ -501,4 +505,115 @@ fn what_is_no_song_is_told() {
         Arc::new(Teller(r.told.clone(), "gone")),
     );
     r.told.wait("gone failed");
+}
+
+/// docs/WIRED_LOSSLESS_PLAN.md 13.3: a song at its own level is told to be untouched, over a gapless join too.
+#[test]
+fn what_nothing_was_done_to_is_told_as_plain() {
+    let mut r = Rig::new();
+    let a = r.open("a", Bytes(wav(RATE, 20_001, saw)), 0);
+    let b = r.open("b", Bytes(wav(RATE, 20_000, |i| saw(i + 20_001))), 0);
+    a.follow(Some(&b));
+    a.play();
+    r.run(441 * 90);
+    assert!(r.out.iter().enumerate().all(|(i, f)| *f == [saw(i), -saw(i)]));
+    assert!(r.plain.iter().all(|p| *p));
+    r.run(441 * 5);
+    assert!(!r.plain[r.plain.len() - 1], "nothing plays: nothing is told of it");
+}
+
+#[test]
+fn a_level_a_pause_and_a_seek_are_not_plain_while_they_last() {
+    let mut r = Rig::new();
+    let a = r.open("a", Bytes(wav(RATE, 400_000, saw)), 0);
+    a.play();
+    r.run(4_410);
+    assert!(r.plain.iter().all(|p| *p));
+    a.gain(1.0, 0.9);
+    let from = r.out.len();
+    r.run(8_820);
+    assert!(r.plain[from..].iter().all(|p| !p), "one side's level is enough");
+    a.gain(1.0, 1.0);
+    let from = r.out.len();
+    r.run(8_820);
+    assert!(!r.plain[from], "on its way back");
+    assert!(r.plain[from + 441..].iter().all(|p| *p));
+    a.pause();
+    let from = r.out.len();
+    r.run(4_410);
+    assert!(r.plain[from..].iter().all(|p| !p));
+    a.play();
+    let from = r.out.len();
+    r.run(4_410);
+    assert!(!r.plain[from], "it comes up softly");
+    assert!(r.plain[from + 441..].iter().all(|p| *p));
+    a.seek(4_000);
+    r.settle();
+    let from = r.out.len();
+    r.run(4_410);
+    assert!(!r.plain[from], "the last of the old place under the new one");
+    assert!(r.plain[from + 441..].iter().all(|p| *p));
+}
+
+#[test]
+fn a_fade_two_songs_and_the_limiter_are_not_plain() {
+    let mut r = Rig::new();
+    let a = r.open("a", Bytes(wav(RATE, 200_000, saw)), 0);
+    a.play();
+    r.run(4_410);
+    a.fade(Curve::Smooth, None, 0.5, 100);
+    let from = r.out.len();
+    r.run(8_820);
+    assert!(
+        r.plain[from..].iter().all(|p| !p),
+        "during the fade and at the level it leaves"
+    );
+
+    let mut r = Rig::new();
+    let a = r.open("a", Bytes(wav(RATE, 200_000, |i| saw(i) * 0.25)), 0);
+    let b = r.open("b", Bytes(wav(RATE, 200_000, |i| saw(i) * 0.25)), 0);
+    a.play();
+    r.run(4_410);
+    assert!(r.plain.iter().all(|p| *p));
+    b.play();
+    let from = r.out.len();
+    r.run(8_820);
+    assert!(r.plain[from..].iter().all(|p| !p), "two at once");
+
+    let mut r = Rig::new();
+    let a = r.open(
+        "a",
+        Bytes(wav(RATE, 200_000, |i| {
+            if (20_000..20_100).contains(&i) { 1.5 } else { saw(i) }
+        })),
+        0,
+    );
+    a.play();
+    r.run(441 * 40);
+    assert!(r.plain.iter().all(|p| *p));
+    r.run(441 * 10);
+    assert!(!r.plain[20_050], "a file's sample over full scale is held down");
+}
+
+#[test]
+fn a_song_made_for_another_rate_is_not_plain() {
+    let mut r = Rig::new();
+    let b = r.open("b", Bytes(wav(44_100, 200_000, saw)), 0);
+    b.play();
+    r.run(8_820);
+    assert_eq!(r.rates, [RATE, 44_100]);
+    assert!(r.plain.iter().all(|p| *p), "the output took the song's own rate");
+
+    // (started over another one, it is made to fit that one's, and stays so)
+    let mut r = Rig::new();
+    let a = r.open("a", Bytes(wav(RATE, 30_000, saw)), 0);
+    let b = r.open("b", Bytes(wav(44_100, 200_000, saw)), 0);
+    a.play();
+    r.run(4_410);
+    b.play();
+    r.settle();
+    r.run(48_510);
+    assert_eq!(r.rates, [RATE]);
+    assert!(!a.playing(r.heard()) && b.playing(r.heard()));
+    assert!(r.plain[4_410..].iter().all(|p| !p));
 }

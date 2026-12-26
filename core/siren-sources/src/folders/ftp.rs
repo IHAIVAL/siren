@@ -51,7 +51,11 @@ pub struct Ftp {
 
 struct Pool {
     free: Vec<Session>,
+    /// Sessions there are, with those still signing in, and how many of them the server has let in.
     count: usize,
+    signed: usize,
+    /// The account was turned away ([`Folder::refused`]).
+    refused: bool,
     limit: usize,
     closed: bool,
     generation: u32,
@@ -99,6 +103,16 @@ struct Session {
     used: Instant,
 }
 
+/// "Closing the connection": to a sign-in, no room for one more; later, one that was quiet for too long. It may come unasked
+/// and is then read as the answer to the next command.
+const CLOSING: u16 = 421;
+
+/// Whether a refused sign-in is about how many are signed in, not about the account (ProFTPD says that with 530 too).
+fn crowded(text: &[u8]) -> bool {
+    static CROWDED: LazyLock<Regex> = LazyLock::new(|| re(r"(?i-u:too many|maximum)"));
+    CROWDED.is_match(&latin(text))
+}
+
 fn full(text: &[u8]) -> String {
     let l = latin(text);
     format!("the server is full: {}", l.chars().take(80).collect::<String>())
@@ -139,20 +153,24 @@ impl Session {
             return Err(No::Full(full(&hi.text)));
         }
         if !of.plain && of.port != IMPLICIT {
-            if self.send(b"AUTH TLS")?.code != 234 {
+            let r = self.say(b"AUTH TLS")?;
+            if r.code == CLOSING {
+                return Err(No::Full(full(&r.text)));
+            }
+            if r.code != 234 {
                 return Err(Failure::new(Kind::NoTls, "the server has no TLS").into());
             }
             self.secure()?;
         }
         let guest = of.user.is_empty();
         let user = if guest { "anonymous" } else { &of.user };
-        let mut r = self.send(&[b"USER ", user.as_bytes()].concat())?;
+        let mut r = self.say(&[b"USER ", user.as_bytes()].concat())?;
         if r.code == 331 {
             let pw = if guest { "siren@" } else { &of.password };
-            r = self.send(&[b"PASS ", pw.as_bytes()].concat())?;
+            r = self.say(&[b"PASS ", pw.as_bytes()].concat())?;
         }
         // (some say "too many connections" with the answer for a wrong password)
-        if r.code == 421 || more && !matches!(r.code, 230 | 202) {
+        if r.code == CLOSING || !matches!(r.code, 230 | 202) && (more || crowded(&r.text)) {
             return Err(No::Full(full(&r.text)));
         }
         if !matches!(r.code, 230 | 202) {
@@ -208,7 +226,15 @@ impl Session {
         Ok(())
     }
 
+    /// A command's answer; a connection the server has closed meanwhile is a broken one.
     fn send(&mut self, command: &[u8]) -> Asked<Said> {
+        match self.say(command)? {
+            r if r.code == CLOSING => Err(Failure::broken("the server closed the connection (421)")),
+            r => Ok(r),
+        }
+    }
+
+    fn say(&mut self, command: &[u8]) -> Asked<Said> {
         // (a line break in a name would be a command of its own)
         if command.iter().any(|b| matches!(b, b'\r' | b'\n' | 0)) {
             return Err(Failure::new(Kind::NoFolder, "a name no command can hold"));
@@ -303,8 +329,10 @@ impl Session {
         self.stop()?;
         // (gone to first, then listed without its name: a listing's own argument may be read as options or a pattern)
         let c = self.send(&[b"CWD ".as_slice(), if dir.is_empty() { b"/" } else { dir }].concat())?;
-        if c.code >= 400 {
-            return Err(Failure::new(Kind::NoFolder, format!("not found ({})", c.code)));
+        match c.code {
+            550 | 553 => return Err(Failure::new(Kind::NoFolder, format!("not found ({})", c.code))),
+            400.. => return Err(Failure::broken(format!("the server said {}", c.code))),
+            _ => {}
         }
         let mut s = match self.transfer(if self.mlsd { b"MLSD" } else { b"LIST" }, 0) {
             Err(e) if self.mlsd && !e.told() => {
@@ -444,6 +472,8 @@ impl Ftp {
             pool: Mutex::new(Pool {
                 free: Vec::new(),
                 count: 0,
+                signed: 0,
+                refused: false,
                 limit: SESSIONS,
                 closed: false,
                 generation: 0,
@@ -459,7 +489,7 @@ impl Ftp {
     }
 
     /// A session to use: one that `fits`, else one with no file open, else a new one, else a tag reader's, else the one
-    /// unused for longest.
+    /// unused for longest. Until the server has let one in, only one at a time tries: a wrong password is sent once.
     fn take(&self, fits: &dyn Fn(&Session) -> bool) -> Asked<Session> {
         let end = Instant::now() + WAIT;
         loop {
@@ -468,6 +498,9 @@ impl Ftp {
                 loop {
                     if p.closed {
                         return Err(Failure::broken("closed"));
+                    }
+                    if p.refused {
+                        return Err(Failure::refused());
                     }
                     let l = &p.free;
                     let at = l
@@ -481,7 +514,7 @@ impl Ftp {
                     if let Some(i) = at {
                         return Ok(p.free.remove(i));
                     }
-                    if p.count < p.limit {
+                    if p.count < p.limit && (p.count == 0 || p.signed > 0) {
                         p.count += 1;
                         break (p.versions, p.count > 1);
                     }
@@ -497,11 +530,16 @@ impl Ftp {
                 }
             };
             let e = match Session::open(&self.of, versions, more) {
-                Ok(s) => return Ok(s),
+                Ok(s) => {
+                    self.pool().signed += 1;
+                    self.freed.notify_all();
+                    return Ok(s);
+                }
                 Err(e) => e,
             };
             let mut p = self.pool();
             p.count -= 1;
+            p.refused |= matches!(&e, No::Failed(e) if e.kind == Kind::SignIn);
             self.freed.notify_all();
             match e {
                 // (as many as it lets in, from now on)
@@ -522,6 +560,7 @@ impl Ftp {
             None
         } else {
             p.count -= 1;
+            p.signed -= 1;
             Some(s)
         };
         self.freed.notify_all();
@@ -561,6 +600,7 @@ impl Ftp {
         let mut p = self.pool();
         let out = std::mem::take(&mut p.free);
         p.count -= out.len();
+        p.signed -= out.len();
         self.freed.notify_all();
         drop(p);
         drop(out);
@@ -683,6 +723,10 @@ impl Folder for Ftp {
 
     fn in_order(&self) -> bool {
         true
+    }
+
+    fn refused(&self) -> bool {
+        self.pool().refused
     }
 
     fn close(&self) {

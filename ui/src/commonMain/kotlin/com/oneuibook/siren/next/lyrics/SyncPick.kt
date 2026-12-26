@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.lyrics
 
 import com.oneuibook.siren.next.core.ffi.ProviderPick
+import com.oneuibook.siren.next.core.ffi.Reach
 import com.oneuibook.siren.next.core.ffi.lyricsRank
 import com.oneuibook.siren.next.core.wire
 
@@ -47,6 +48,9 @@ class SyncPick(val providers: List<SyncProvider>, waitMs: Long? = null, graceMs:
 
     /** The last [find] for the song [key] took another's lyrics because the first source did not answer. */
     fun topMissed(key: String): Boolean = core.topMissed(key.wire())
+
+    /** Whether the providers answered at the last [find] for the song [key]. */
+    fun reach(key: String): Reach = core.reach(key.wire())
 
     /**
      * Apple as [LyricsStore] asks it alone. [ids]: Settings > Lyrics' switched-on providers in the user's order;

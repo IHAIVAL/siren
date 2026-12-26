@@ -118,6 +118,9 @@ object LyricsProbe {
     // ---------------------------------------------------------------- RenderThread stack sample (L4 c)
 
     const val SAMPLE_MS = 10_000L
+    /** How often a second the stacks are taken: a way of the player is a third of a second, a frame of it 8 ms. */
+    const val SAMPLE_HZ = 200
+    private const val SAMPLE_LATE_MS = 5_000L
     const val NOT_TAKEN = "not taken"
     const val WAITING = "waiting for the player to move"
     private const val TAKING = "taking"
@@ -151,6 +154,13 @@ object LyricsProbe {
         } else if (sampleState.value == TAKING) synchronized(sampleMoves) { sampleMoves.merge(name, 1, Int::plus) }
     }
 
+    /**
+     * What Android is asked for (docs/PLAYER_STUTTER_PLAN.md T0): its own length could be shorter than what is done in
+     * [SAMPLE_MS]. The names are the platform's (androidx.core.os.StackSamplingRequestBuilder's; an unknown one is refused, a
+     * number out of its range is set to the nearest in it).
+     */
+    internal fun sampleParams() = android.os.Bundle().apply { putInt("KEY_DURATION_MS", SAMPLE_MS.toInt()); putInt("KEY_FREQUENCY_HZ", SAMPLE_HZ) }
+
     /** Asks Android for a stack sample of this app for [SAMPLE_MS]. */
     fun sample(c: Context) {
         sampleShared = false
@@ -160,7 +170,7 @@ object LyricsProbe {
         val cancel = android.os.CancellationSignal()
         sampleState.value = TAKING
         try {
-            pm.requestProfiling(android.os.ProfilingManager.PROFILING_TYPE_STACK_SAMPLING, null, "lyrics", cancel, { r -> main.post(r) }) { r ->
+            pm.requestProfiling(android.os.ProfilingManager.PROFILING_TYPE_STACK_SAMPLING, sampleParams(), "lyrics", cancel, { r -> main.post(r) }) { r ->
                 val path = r.resultFilePath
                 if (r.errorCode == android.os.ProfilingResult.ERROR_NONE && path != null) {
                     val f = File(path)
@@ -169,8 +179,8 @@ object LyricsProbe {
                 } else sampleState.value = "refused (" + sampleError(r.errorCode) + (r.errorMessage?.let { ": " + it.take(60) } ?: "") + ")"
             }
         } catch (e: Exception) { sampleState.value = "refused (" + e.javaClass.simpleName + ")"; return }
-        // (the stack sample runs until it is cancelled or the system's own limit)
-        main.postDelayed({ cancel.cancel() }, SAMPLE_MS)
+        // (it may begin a while after it is asked for, and ends by itself; one that does not is ended)
+        main.postDelayed({ cancel.cancel() }, SAMPLE_MS + SAMPLE_LATE_MS)
     }
 
     /** ProfilingResult's error codes (API 35) by name. */

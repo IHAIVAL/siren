@@ -9,6 +9,9 @@ pub mod web;
 use siren_text::json::Value;
 use siren_text::web::encode;
 
+/// How the ids of the playlists that Spotify makes itself begin (its editors', its charts, those made for a listener).
+pub(crate) const SPOTIFYS: &str = "37i9dQZ";
+
 /// `Uri.getQueryParameter(name)` of an API path: the first of that name, "" without a value.
 pub(crate) fn param(path: &str, name: &str) -> Option<String> {
     let path = path.split('#').next().unwrap_or(path);

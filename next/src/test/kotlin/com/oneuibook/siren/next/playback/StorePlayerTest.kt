@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.playback
 
+import androidx.media3.common.DeviceInfo
 import androidx.media3.common.Player
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.PlayerState
@@ -62,6 +63,34 @@ class StorePlayerTest {
         s.release()
     }
 
+    /**
+     * User 12-25: as a remote the session says that the sound is elsewhere, with a volume nobody can turn from here. Android
+     * gives the volume keys to no such session (MediaSessionRecord.canHandleVolumeKey), so they stay the phone's own.
+     */
+    @Test fun aRemotesSessionSaysTheSoundIsElsewhereAndTakesNoVolumeKeys() {
+        val p = StorePlayer({ state }, controls)
+        val volume = listOf(Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS, Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS) +
+            @Suppress("DEPRECATION") listOf(Player.COMMAND_ADJUST_DEVICE_VOLUME, Player.COMMAND_SET_DEVICE_VOLUME)
+        assertEquals(DeviceInfo.PLAYBACK_TYPE_LOCAL, p.deviceInfo.playbackType)
+        for (kind in listOf(OutputDevice.Kind.SIREN, OutputDevice.Kind.CONNECT)) {
+            state = state.copy(output = OutputDevice("tab", "Tab S10+", kind)); p.changed(); ShadowLooper.idleMainLooper()
+            assertEquals(DeviceInfo.PLAYBACK_TYPE_REMOTE, p.deviceInfo.playbackType)
+            assertTrue(volume.none { p.isCommandAvailable(it) })
+        }
+        // (what Media3 makes of it for the platform's session)
+        val wrapper = Class.forName("androidx.media3.session.PlayerWrapper")
+        fun told(): Any? {
+            val s = androidx.media3.session.MediaSession.Builder(org.robolectric.RuntimeEnvironment.getApplication(), p).setId("volume").build()
+            val impl = s.javaClass.getDeclaredMethod("getImpl").apply { isAccessible = true }.invoke(s)!!
+            val player = generateSequence<Class<*>>(impl.javaClass) { it.superclass }.firstNotNullOf { c -> c.declaredMethods.firstOrNull { it.name == "getPlayerWrapper" } }.apply { isAccessible = true }.invoke(impl)
+            return Class.forName("androidx.media3.session.MediaSessionLegacyStub").getDeclaredMethod("createVolumeProviderCompat", wrapper).apply { isAccessible = true }.invoke(null, player).also { s.release() }
+        }
+        val provider = (told()!!.let { v -> v.javaClass.getMethod("getVolumeProvider").invoke(v) }) as android.media.VolumeProvider
+        assertEquals(android.media.VolumeProvider.VOLUME_CONTROL_FIXED, provider.volumeControl)
+        state = state.copy(output = OutputDevice.THIS_PHONE); p.changed(); ShadowLooper.idleMainLooper()
+        assertEquals("a local session as ever", null, told())
+    }
+
     @Test fun theLockScreenLineTakesTheArtistRowUnderTheTitle() {
         // (2.5.2 B-3) "♪ line" in the artist's place, "title · artist" as the display title; title and album stay
         val p = StorePlayer({ state }, controls)
@@ -108,6 +137,71 @@ class StorePlayerTest {
         p.changed(); ShadowLooper.idleMainLooper()
         assertEquals("content://media/external/audio/albumart/3", localArt.toString())
         assertEquals(localArt, p.mediaMetadata.artworkUri)
+    }
+
+    /** 12-25 (battery): the place is told when it is another than everyone's own clock has it, and not otherwise. */
+    @Test fun thePlaceIsToldOnlyWhenItIsNotWhereItWouldBe() {
+        val clock = { android.os.SystemClock.elapsedRealtime() }
+        fun report(at: Long, playing: Boolean = true) { state = state.copy(playback = Playback(playing, at, clock(), durationMs = 200_000)) }
+        report(1000)
+        val t0 = clock() - 1000
+        val p = StorePlayer({ state }, controls)
+        val told = mutableListOf<Long>()
+        val all = mutableListOf<Int>()
+        p.addListener(object : Player.Listener {
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) { told += newPosition.positionMs }
+            override fun onEvents(player: Player, events: Player.Events) { all += events.size() }
+        })
+        fun pass(ms: Long) = ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+        fun step(offBy: Long) { pass(4000); report(clock() - t0 + offBy); p.changed(); pass(0) }
+        // reports close to the clock, to both sides: nothing at all goes out
+        for (d in listOf(0L, 120L, -200L, 300L, -90L)) step(d)
+        assertEquals("nothing is sent while the song plays on", emptyList<Int>(), all)
+        // many small steps to one side: told once they add up to half a second, and again from there
+        for (d in listOf(150L, 300L, 450L)) step(d)
+        assertEquals(0, told.size)
+        step(600)
+        assertEquals(1, told.size)
+        assertEquals(clock() - t0 + 600, told[0])
+        for (d in listOf(700L, 900L, 1050L)) step(d)
+        assertEquals("from the place told last", 1, told.size)
+        step(1150)
+        assertEquals(2, told.size)
+        // a real jump is told at once, once
+        step(31_150)
+        assertEquals(3, told.size)
+        step(31_200)
+        assertEquals(3, told.size)
+        // ⏸: told with the pause, at its place
+        report(clock() - t0 + 31_200, playing = false)
+        val sent = all.size
+        p.changed(); pass(0)
+        assertEquals(sent + 1, all.size)
+        assertEquals(3, told.size)
+    }
+
+    @Test fun anotherSongStartsItsPlaceAnew() {
+        val a = SessionPlace()
+        fun at(ms: Long, now: Long, playing: Boolean = true) = Playback(playing, ms, now, durationMs = 200_000)
+        assertEquals(false, a.off("one", at(0, 0), 0))
+        assertEquals(true, a.off("one", at(4700, 4000), 4000))
+        // (another song, nothing, ▶ again: these tell the place themselves)
+        assertEquals(false, a.off("two", at(700, 5000), 5000))
+        assertEquals(false, a.off("two", at(1700, 6000), 6000))
+        assertEquals(false, a.off(null, Playback(), 7000))
+        assertEquals(false, a.off("two", at(5000, 8000), 8000))
+        assertEquals(false, a.off("two", at(5700, 8000, playing = false), 8000))
+        assertEquals(false, a.off("two", at(6100, 8000), 9000))
+    }
+
+    /** Media3's own word every 3 seconds is off ([SessionPlace]). */
+    @Test fun theSessionSendsNothingOnAClock() {
+        val c = org.robolectric.Robolectric.buildService(PlaybackService::class.java).create()
+        fun Any.field(name: String): Any = generateSequence<Class<*>>(javaClass) { it.superclass }.flatMap { it.declaredFields.toList() }
+            .first { it.name == name }.apply { isAccessible = true }.get(this)!!
+        val session = c.get().field("session")
+        assertEquals(false, session.field("impl").field("isPeriodicPositionUpdateEnabled"))
+        c.destroy()
     }
 
     @Test fun nothingPlayingIsIdle() {

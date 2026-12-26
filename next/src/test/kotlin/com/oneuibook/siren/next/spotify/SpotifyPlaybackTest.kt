@@ -4,6 +4,7 @@ import android.content.Context
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.PlayerStore
 import com.oneuibook.siren.next.state.RepeatMode
+import com.oneuibook.siren.next.scrobble.Listens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -397,6 +398,17 @@ class SpotifyPlaybackTest {
         pb.toggle()
         assertTrue(session.calls.isEmpty())
         assertEquals("toggle", dev.calls.last())
+    }
+
+    /** 12-25: the in-app player says nothing between a song's start and the next one's. */
+    @Test fun songsHeardThroughAreScrobbledOnlyWhenSpotifyIsIncluded() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        for (included in listOf(true, false)) {
+            val listens = Listens(store, spotify = included) { clock }
+            for (id in listOf("T1", "T2", "T3")) { pb.onSdkState(sdk(id, 0)); clock += 200_000 }
+            pb.onSdkState(sdk("T3", 200_000, paused = true))
+            assertEquals(if (included) 3 else 0, listens.heard.size)
+        }
     }
 
     private fun sdk(id: String, pos: Long, paused: Boolean = false, repeat: Int = 0) = SdkState(paused, pos, 200_000, false, repeat, "",

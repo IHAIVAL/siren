@@ -11,6 +11,7 @@ pub mod feed;
 pub mod library;
 pub mod lyrics;
 pub mod parse;
+pub mod picture;
 pub mod radio;
 pub mod range;
 pub mod stream;
@@ -119,6 +120,8 @@ pub struct Detail {
     pub saved: Option<bool>,
     /// How often each of [tracks] was played, in YouTube Music's words; none when the page says it of no song.
     pub plays: Vec<String>,
+    /// [tracks] end before the album does: a next page did not come.
+    pub cut: bool,
 }
 
 /// The eleven characters of a video's id.

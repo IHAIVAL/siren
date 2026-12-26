@@ -100,9 +100,12 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val pageH = com.oneuibook.siren.next.browse.LocalWin.current?.h ?: conf.screenHeightDp.toFloat()
     val license = remember(page) { if (page.startsWith(Licenses.PAGE)) page.removePrefix(Licenses.PAGE) else null }
     val text = remember(license) { license?.let { Licenses.pieces(ctx, it) } }
-    PageFrame(license?.let { Licenses.title(ctx, it) } ?: title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null,
+    // (3.19.0: the board of home's rows takes its cards along the page's list, and home itself stands beside it where there is room)
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val home = if (page == "content" || page == "look_home") rememberHomeBoard(m, list, pageW, pageH) else null
+    PageFrame(license?.let { Licenses.title(ctx, it) } ?: title, padding, state = list, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null,
         pinTop = PlayerPreviewSize.band(pageW, pageH).dp, pinStart = PlayerPreviewSize.column(pageW).dp,
-        pin = if (preview) ({ PlayerPreview(Modifier.fillMaxSize()) }) else null) {
+        pin = if (preview) ({ PlayerPreview(Modifier.fillMaxSize()) }) else if (home?.wide == true) ({ HomePreview(m, a, home) }) else null) {
         if (text != null) licenseText(text)
         else item(key = page) {
             Column(Modifier.fillMaxWidth()) {
@@ -117,7 +120,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "look_player" -> PlayerLook(m)
                     "look_cover" -> CoverLook(m)
                     "navbar" -> NavBar(m)
-                    "content", "look_home" -> HomeLook(m)
+                    "content", "look_home" -> HomeLook(m, a, home!!)
                     "playback" -> Playback(m)
                     "sound" -> SoundSettings(m)
                     "sound_dsp" -> SoundDspSettings(m)
@@ -215,6 +218,21 @@ private fun Main(m: BrowseModel) {
                 com.oneuibook.siren.next.pregen.Pregen.schedule(ctx)
             }
         }
+        // (docs/ANDROID_AUTO_PLAN.md 4.1: in the test app only, until a phone has shown that a page with no window plays)
+        if (BuildConfig.TEST_APP) (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.car?.let { car ->
+            var alone by remember { mutableStateOf(car.alone) }
+            Toggle(BIcon.DEVICE, stringResource(R.string.car_alone), alone) { alone = it; car.alone = it }
+        }
+        // (12-25, battery: the hidden Spotify player rests while nothing plays on it; to be tried on the phone first)
+        if (BuildConfig.TEST_APP) {
+            val prefs = m.prefs
+            var rest by remember { mutableStateOf(prefs.getBoolean(com.oneuibook.siren.next.spotify.SpotifyWebDevice.PREF_REST, false)) }
+            Toggle(BIcon.CLOCK, stringResource(R.string.web_player_rests), rest) {
+                rest = it
+                prefs.edit().putBoolean(com.oneuibook.siren.next.spotify.SpotifyWebDevice.PREF_REST, it).apply()
+                com.oneuibook.siren.next.spotify.SpotifyWebDevice.setRest(it)
+            }
+        }
         // (3.7.4: whether this phone lets Siren switch its output, for a screenshot; a tap asks for the permission)
         (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.let { OutputProbeRow(it.routes) }
         if (com.oneuibook.siren.next.ci.FrameStats.enabled) {
@@ -274,7 +292,10 @@ private fun Main(m: BrowseModel) {
             GroupRow(stringResource(R.string.output_test), BIcon.HEADPHONES, onClick = { go("output_test") })
         }
     }
-    if (BuildConfig.TEST_APP) Caption(stringResource(R.string.test_sleep_note))
+    if (BuildConfig.TEST_APP) {
+        Caption(stringResource(R.string.test_sleep_note))
+        Caption(stringResource(R.string.web_player_rests_note))
+    }
 }
 
 /** (3.15.0) What a frame record can be taken without (look/Without), as Settings and the lyrics page name it. */
@@ -288,6 +309,12 @@ internal fun withoutLabel(w: com.oneuibook.siren.next.look.Without): String = st
     com.oneuibook.siren.next.look.Without.AHEAD -> R.string.without_ahead
     com.oneuibook.siren.next.look.Without.PAGE_PICTURE -> R.string.without_page_picture
     com.oneuibook.siren.next.look.Without.PAGE_UNDER -> R.string.without_page_under
+    com.oneuibook.siren.next.look.Without.PLATEAU_PICTURE -> R.string.without_plateau_picture
+    com.oneuibook.siren.next.look.Without.STRIP_PICTURE -> R.string.without_strip_picture
+    com.oneuibook.siren.next.look.Without.LETTER_SHADOW -> R.string.without_letter_shadow
+    com.oneuibook.siren.next.look.Without.CARD_GLASS -> R.string.without_card_glass
+    com.oneuibook.siren.next.look.Without.BAR_GLASS -> R.string.without_bar_glass
+    com.oneuibook.siren.next.look.Without.STRIP_GLASS -> R.string.without_strip_glass
 })
 
 /** (b68 K2, 2.0.1 T1) What the lyrics measurement switch [p] turns off, as Settings and the lyrics page name it. */
@@ -565,15 +592,15 @@ private fun NavBar(m: BrowseModel) {
 }
 
 /**
- * 3.7.0 S1: 홈·탐색 화면 (route "look_home", the old "content" too): the home's rows and their order, then the browse
+ * 3.7.0 S1: 홈·탐색 화면 (route "look_home", the old "content" too): the home's rows on their board, then the browse
  * pages' looks that were on 화면 (the album wash, titles under the art, the artist page's Apple look).
  */
 @Composable
-private fun HomeLook(m: BrowseModel) {
-    HomeRowsSetting(m)
+private fun HomeLook(m: BrowseModel, a: BrowseActions, home: HomeBoard) {
+    HomeRowsSetting(m, a, home)
     // (user 12-01: the cover-colour wash behind home and explore can be switched off)
     var wash by remember { mutableStateOf(m.prefs.getBoolean(AlbumWash.PREF, true)) }
-    Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply() } }
+    Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply(); m.washSet++ } }
     Caption(stringResource(R.string.explore_wash_note))
     // (old AppearancePage, user 12-02 shelf motion: off puts the titles on the covers of Explore's album and playlist shelves)
     var below by remember { mutableStateOf(Looks.titlesBelow) }
@@ -621,14 +648,10 @@ private fun Playback(m: BrowseModel) {
     }
 }
 
-/**
- * User 12-23: the notification while another device plays and this phone is its remote ([RemoteCard]), its switch, and
- * what stands in its way on this phone: Siren's notifications off, or Live Updates (One UI's Now Bar) not let through.
- */
+/** User 12-25: the media card while another device plays and this phone is its remote ([RemoteCard]): its switch. */
 @Composable
 private fun RemoteCardGroup(m: BrowseModel) {
     val ctx = LocalContext.current
-    val F = com.oneuibook.siren.next.playback.RemoteCardFace
     Group(stringResource(R.string.remote_card_group)) {
         var on by remember { mutableStateOf(m.prefs.getBoolean(com.oneuibook.siren.next.playback.RemoteCard.PREF, true)) }
         Toggle(BIcon.NOTE, stringResource(R.string.remote_card), on) {
@@ -636,13 +659,6 @@ private fun RemoteCardGroup(m: BrowseModel) {
             m.prefs.edit().putBoolean(com.oneuibook.siren.next.playback.RemoteCard.PREF, it).apply()
             (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.remoteCard?.look()
         }
-        var blocked by remember { mutableStateOf(F.blocked(ctx)) }
-        var unpromoted by remember { mutableStateOf(F.promotable(ctx) == false) }
-        androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { blocked = F.blocked(ctx); unpromoted = F.promotable(ctx) == false; onPauseOrDispose { } }
-        if (on && blocked) GroupRow(stringResource(R.string.upd_notify_off), BIcon.INFO, stringResource(R.string.upd_notify_off_open), {
-            runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
-        })
-        else if (on && unpromoted) GroupRow(stringResource(R.string.remote_card_now_bar), BIcon.INFO, stringResource(R.string.upd_notify_off_open), { F.openPromotion(ctx) })
     }
     Caption(stringResource(R.string.remote_card_note))
 }
@@ -713,6 +729,7 @@ private fun PlayerLook(m: BrowseModel) {
 /** 3.7.0 S1: 커버와 영상: Spotify Canvas, Apple Music's moving covers, the clip's place and its ambient (were on 재생). */
 @Composable
 private fun CoverLook(m: BrowseModel) {
+    VideoGroup()
     CanvasGroup(m)
     CanvasAmbientGroup(m)
 }
@@ -857,6 +874,7 @@ private fun SyncGroup(m: BrowseModel, sync: com.oneuibook.siren.next.spotify.Spo
                 waiting > 0 && snap.lastError.isNotEmpty() -> stringResource(R.string.sync_last_failed, when {
                     snap.lastError == "429" -> stringResource(R.string.sync_err_wait)
                     snap.lastError == "scope" -> stringResource(R.string.sync_err_login)
+                    snap.lastError == com.oneuibook.siren.next.spotify.SpotifySync.REFUSED -> stringResource(R.string.sync_err_refused)
                     snap.lastError.all { it.isDigit() } -> stringResource(R.string.sync_err_code, snap.lastError)
                     else -> stringResource(R.string.sync_err_network)
                 })
@@ -926,6 +944,20 @@ private fun MyMotionGroup() {
         if (list.isNotEmpty()) { GroupSeparator(); GroupRow(stringResource(R.string.my_motion_settings_total), BIcon.STORAGE, sizeText(total)) }
     }
     Caption(stringResource(R.string.my_motion_settings_note))
+}
+
+/** YouTube songs that are videos (docs/VIDEO_PLAN.md 6): off / Wi-Fi only / always. */
+@Composable
+private fun VideoGroup() {
+    val videos = (LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp)?.videos ?: return
+    Group(stringResource(R.string.video_setting)) {
+        listOf(com.oneuibook.siren.next.playback.SongVideos.Mode.OFF to R.string.video_off, com.oneuibook.siren.next.playback.SongVideos.Mode.WIFI to R.string.video_wifi,
+            com.oneuibook.siren.next.playback.SongVideos.Mode.ALWAYS to R.string.video_always).forEachIndexed { i, (k, name) ->
+            if (i > 0) GroupSeparator()
+            Option(stringResource(name), videos.mode == k) { videos.choose(k) }
+        }
+    }
+    Caption(stringResource(R.string.video_note))
 }
 
 /** Spotify Canvas (docs/CANVAS_PLAN.md 6): off / Wi-Fi only / always, then the videos kept and their clearing. */

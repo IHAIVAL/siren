@@ -46,6 +46,7 @@
     </string-array>
     <string name="n_tracks">%d曲</string>
     <string name="connect_message">Spotifyアカウントを連携すると、ここにあなたの音楽が表示されます。</string>
+    <string name="connect_again">Spotifyのログインが切れました。もう一度ログインしてください</string>
     <string name="connect_spotify">Spotifyと連携</string>
     <string name="exp_refresh">更新</string>
     <string name="lib_playlists">プレイリスト</string>
@@ -213,6 +214,11 @@
     <string name="set_home_sections">ホームのセクション</string>
     <string name="home_order">ホームの表示順</string>
     <string name="home_order_reset">デフォルトの順に戻す</string>
+    <string name="home_edit_hint">ドラッグで並べ替え、目のアイコンで非表示</string>
+    <string name="home_row_hide">%1$sを非表示</string>
+    <string name="home_row_show">%1$sを表示</string>
+    <string name="home_fixed_ytm">このホームは YouTube Music が送るままなので、行は変えられません</string>
+    <string name="home_fixed_local">端末の音楽のホームの行は変えられません</string>
     <string name="home_recap">ホーム画面にリキャップを表示</string>
     <string name="home_artist_records_rows">よく聴くアーティストのレコード</string>
     <string name="eq_title">イコライザー</string>

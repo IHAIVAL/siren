@@ -125,6 +125,42 @@ class MovingTest {
         one.shutdown()
     }
 
+    /**
+     * A sheet for a song further ahead, begun at a rest, stands back as soon as something moves, while it is made and while it
+     * is packed onto the disk, and is finished after it (docs/PLAYER_STUTTER_PLAN.md 10.4: it went on into the player's way).
+     */
+    @Test fun aSheetMadeAheadStandsBackInItsMiddle() {
+        for (packing in listOf(false, true)) {
+            var made = false
+            val build = { c: Bitmap, cell: Int ->
+                if (!packing) Moving.begin()
+                MirrorCanvas.build(c, cell).also { if (packing) Moving.begin(); made = true }
+            }
+            val store = TrackArtStore(java.nio.file.Files.createTempDirectory("moving").toFile(), Executors.newSingleThreadExecutor(), build = build, fetch = { picture() })
+            var thread: Thread? = null
+            store.farIo = object : java.util.concurrent.AbstractExecutorService() {
+                override fun execute(command: Runnable) { thread = Thread(command).apply { isDaemon = true; start() } }
+                override fun shutdown() {}
+                override fun shutdownNow() = mutableListOf<Runnable>()
+                override fun isShutdown() = false
+                override fun isTerminated() = false
+                override fun awaitTermination(timeout: Long, unit: java.util.concurrent.TimeUnit) = true
+            }
+            store.farGapMs = 0
+            val t = track(9)
+            store.followFar(listOf(t))
+            // (through, or standing: whichever comes; the sheet is a second's work here)
+            var stands = 0
+            repeat(3_000) { if (stands < 20 && thread!!.isAlive) { stands = if (thread!!.state == Thread.State.TIMED_WAITING) stands + 1 else 0; Thread.sleep(5) } }
+            assertTrue("it stands, packing $packing", thread!!.isAlive)
+            assertEquals("the sheet itself", packing, made)
+            assertFalse(store.hasSheet(t.artUrl!!))
+            Moving.end(); ms.addAndGet(Moving.REST_MS)
+            thread!!.join(20_000)
+            assertTrue("finished after the rest, packing $packing", store.hasSheet(t.artUrl!!))
+        }
+    }
+
     /** The next song's blurred ground waits; the shown one's is made. */
     @Test fun theNextSongsGroundWaits() {
         Poured.clear(); Stage.pouredMade.set(0)

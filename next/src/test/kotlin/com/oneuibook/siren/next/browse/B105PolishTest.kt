@@ -39,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
 class B105PolishTest {
-    @Before fun pace() = Frames.pace()
+    @Before fun pace() { Frames.pace(); Frames.fresh() }
 
     // ---- item 7: "스플릿뷰시 앨범 사이즈가 커버화면보다 커서 보이는 정보가 너무 적음"
 
@@ -94,10 +94,10 @@ class B105PolishTest {
 
     @Test fun qualityLineHasTheMarkNotTheName() {
         val src = com.oneuibook.siren.next.Sources.file("ui/Plateau.kt").readText()
-        val call = src.substringAfter("val qualitySteps = ").substringBefore("OutputChip(")
-        // (a remote's line has the playing device's name instead, user 12-23)
+        val call = src.substringAfter("fun qualitySteps(").substringBefore("OutputChip(")
+        // (a remote's line has the playing device's name instead, user 12-23, where nothing else on the player has it, 12-25)
         assertTrue("the line's words without the source's name: $call", call.lineSequence().first().endsWith("else Quality.line(s)"))
-        assertEquals("both places draw those words", 2, call.split("FitLabel(qualitySteps, ").size - 1)
+        assertEquals("both places draw those words", 2, call.split("FitLabel(qualitySteps(").size - 1)
         assertTrue("the mark is drawn from the source", call.contains("logo = Quality.source(s)"))
         // (the marks are the account popup's: the same colours and glyphs)
         assertEquals(androidx.compose.ui.graphics.Color(0xFF1ED760), SourceMark.of(Source.SPOTIFY).bg)

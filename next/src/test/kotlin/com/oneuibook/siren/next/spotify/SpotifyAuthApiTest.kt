@@ -19,8 +19,11 @@ class SpotifyAuthApiTest {
     private var clock = 1_000_000L
     private val sent = mutableListOf<String>()
     private val answers = ArrayDeque<HttpResponse>()
+    /** What happens while a request is under way. */
+    private var network: () -> Unit = {}
     private val http = Http { method, url, headers, body ->
         sent += "$method $url ${headers["Authorization"] ?: ""} ${body ?: ""}"
+        network()
         answers.removeFirstOrNull() ?: HttpResponse(200, "{}")
     }
     private lateinit var auth: SpotifyAuth
@@ -33,11 +36,11 @@ class SpotifyAuthApiTest {
         api = SpotifyApi(auth, prefs, http, { clock }, { clock += it })
     }
 
-    private fun signIn() {
+    private fun signIn(access: String = "AT1", refresh: String = "RT1") {
         val url = Uri.parse(auth.authorizeUrl())
         assertEquals("S256", url.getQueryParameter("code_challenge_method"))
         assertEquals(SpotifyAuth.REDIRECT, url.getQueryParameter("redirect_uri"))
-        answers += HttpResponse(200, """{"access_token":"AT1","refresh_token":"RT1","expires_in":3600,"scope":"streaming user-read-private"}""")
+        answers += HttpResponse(200, """{"access_token":"$access","refresh_token":"$refresh","expires_in":3600,"scope":"streaming user-read-private"}""")
         auth.handleRedirect(Uri.parse("sirenmusic://callback?code=C&state=" + url.getQueryParameter("state")))
     }
 
@@ -142,6 +145,177 @@ class SpotifyAuthApiTest {
         fresh.switchClient("")
         assertFalse(fresh.configured)
         assertTrue(fresh.everConfigured)
+    }
+
+    private fun refused(why: String, code: Int = 400) = HttpResponse(code, """{"error":"$why","error_description":"Refresh token revoked"}""")
+    private fun refreshes() = sent.count { "grant_type=refresh_token" in it }
+    private fun failure(block: () -> Unit): Exception { try { block() } catch (e: Exception) { return e }; throw AssertionError("expected a failure") }
+
+    /**
+     * Code audit 12-25 B: a refresh token Spotify takes no more (it lasts 180 days, or the user took the app's access away)
+     * left the app looking signed in, with every request failing and asking the token address again.
+     */
+    @Test fun aSignInSpotifyEndedIsOverAtOnceAndAskedForOnce() {
+        signIn()
+        var told = 0
+        auth.onLapse = { told++ }
+        clock += 3_600_000
+        answers += refused("invalid_grant")
+        val e = failure { api.call("GET", "/me") } as ApiError
+        assertEquals("a page and a play say: sign in", 401 to "login", e.code to e.reason)
+        assertFalse(auth.loggedIn)
+        assertTrue("it was not the user who signed out", auth.lapsed)
+        assertFalse(prefs.contains("refresh_token") || prefs.contains("access_token"))
+        val n = sent.size
+        repeat(3) { assertEquals(401, (failure { api.call("GET", "/me") } as ApiError).code) }
+        assertEquals("nothing more is asked", n, sent.size)
+        assertEquals("the pages are told once", 1, told)
+        // signed in again: as ever, with the new tokens
+        signIn()
+        assertTrue(auth.loggedIn)
+        assertFalse(auth.lapsed)
+        assertEquals("AT1", auth.token())
+        auth.logout()
+        assertFalse("signed out by the user", auth.loggedIn || auth.lapsed)
+    }
+
+    /** Spotify, "When a refresh fails": only invalid_grant is the user's; anything else keeps the tokens for another try. */
+    @Test fun nothingButInvalidGrantEndsTheSignIn() {
+        signIn()
+        auth.onLapse = { fail("told of the end") }
+        clock += 3_600_000
+        val others = listOf(refused("invalid_client"), refused("invalid_request"), refused("server_error"), HttpResponse(400, "<html>invalid_grant</html>"), HttpResponse(400, ""),
+            HttpResponse(400, """{"error":{"status":400,"message":"invalid_grant"}}"""), refused("invalid_grant", 503), HttpResponse(429, "{}", mapOf("Retry-After" to "1")), HttpResponse(500, ""),
+            HttpResponse(200, "<html>sign in to this Wi-Fi</html>"), HttpResponse(200, "{}"))
+        for (a in others) {
+            answers += a
+            failure { auth.token() }
+            assertTrue("${a.code} ${a.body}", auth.loggedIn)
+        }
+        for (x in listOf(java.net.SocketTimeoutException("slow"), java.net.UnknownHostException("away"), java.io.IOException("reset"))) {
+            network = { throw x }
+            assertEquals(x, failure { auth.token() })
+            assertTrue("$x", auth.loggedIn)
+        }
+        network = {}
+        answers += HttpResponse(200, """{"access_token":"AT2","expires_in":3600}""")
+        assertEquals("the same refresh token still does", "AT2", auth.token())
+        assertTrue(sent.last(), "refresh_token=RT1&" in sent.last())
+    }
+
+    /** The way back from Spotify's page with the network away: a failure as every other (the app catches [ApiError] only). */
+    @Test fun aSignInWithoutAnAnswerFailsAsOneThatIsRefused() {
+        for (x in listOf({ throw java.net.UnknownHostException("away") }, { answers += HttpResponse(200, "<html>Wi-Fi</html>") }, { answers += HttpResponse(200, "{}") },
+            { answers += HttpResponse(200, """{"access_token":"SECRET","refresh_token":"SEC""") })) {
+            val state = Uri.parse(auth.authorizeUrl()).getQueryParameter("state")
+            network = x
+            val e = failure { auth.handleRedirect(Uri.parse("sirenmusic://callback?code=C&state=$state")) }
+            assertTrue("$e", e is ApiError)
+            assertFalse("what is said of it holds no token", "SEC" in e.message.orEmpty())
+            assertFalse(auth.loggedIn || auth.lapsed)
+        }
+    }
+
+    /** A sign-in made while the old one was being refused stays, and is what the caller gets. */
+    @Test fun aRefusalOfTheOldSignInDoesNotEndTheNewOne() {
+        signIn()
+        auth.onLapse = { fail("told of the end") }
+        clock += 3_600_000
+        network = {
+            network = {}
+            signIn("AT9", "RT9")
+            answers += refused("invalid_grant")
+        }
+        assertEquals("AT9", auth.token())
+        assertTrue(auth.loggedIn)
+        assertEquals("RT9", SecureVault.get(prefs, "refresh_token"))
+    }
+
+    /** Signing out does not wait for a refresh that is under way (it is a tap), and its answer signs nobody in again. */
+    @Test fun signingOutDuringARefreshStays() {
+        signIn()
+        clock += 3_600_000
+        network = {
+            network = {}
+            val tap = Thread { auth.logout() }.apply { start(); join(10_000) }
+            assertFalse("the tap waits for the network", tap.isAlive)
+            answers += HttpResponse(200, """{"access_token":"AT2","refresh_token":"RT2","expires_in":3600}""")
+        }
+        assertEquals("login", (failure { auth.token() } as ApiError).reason)
+        assertFalse(auth.loggedIn || prefs.contains("refresh_token") || prefs.contains("access_token"))
+    }
+
+    /** Spotify takes the old refresh token no more once it gave a new one: the new one is on the disk before it is needed. */
+    @Test fun aNewRefreshTokenIsOnTheDiskAtOnce() {
+        signIn()
+        clock += 3_600_000
+        val done = ArrayList<String>()
+        val watched = object : android.content.SharedPreferences by prefs {
+            override fun edit(): android.content.SharedPreferences.Editor {
+                val e = prefs.edit()
+                return object : android.content.SharedPreferences.Editor by e {
+                    override fun putString(key: String, v: String?) = apply { done += key; e.putString(key, v) }
+                    override fun commit() = e.commit().also { done += "on the disk" }
+                }
+            }
+        }
+        answers += HttpResponse(200, """{"access_token":"AT2","refresh_token":"RT2","expires_in":3600}""")
+        assertEquals("AT2", SpotifyAuth(watched, http) { clock }.token())
+        assertTrue("$done", done.lastIndexOf("on the disk") > done.lastIndexOf("refresh_token") && "refresh_token" in done)
+        val file = java.io.File(RuntimeEnvironment.getApplication().dataDir, "shared_prefs/spotify_test.xml").readText()
+        assertEquals("RT2", SecureVault.get(prefs, "refresh_token"))
+        assertTrue(prefs.getString("refresh_token", null)!! in file)
+    }
+
+    /** The vault did not take the new refresh token: it is held and put there again, and used meanwhile. */
+    @Test fun aRefreshTokenThatCouldNotBeKeptIsKeptLater() {
+        signIn()
+        clock += 3_600_000
+        val key = SecureVault::class.java.getDeclaredField("testFallbackKey").apply { isAccessible = true }
+        val good = key.get(SecureVault)
+        try {
+            network = { network = {}; key.set(SecureVault, javax.crypto.spec.SecretKeySpec(ByteArray(5), "AES")) }
+            answers += HttpResponse(200, """{"access_token":"AT2","refresh_token":"RT2","expires_in":3600}""")
+            assertEquals("AT2", auth.token())
+            assertTrue("still signed in", auth.loggedIn)
+            assertEquals("AT2", auth.token())
+            assertFalse(prefs.all.values.any { "RT2" in it.toString() || "AT2" in it.toString() })
+            clock += 3_600_000
+            answers += HttpResponse(200, """{"access_token":"AT3","expires_in":3600}""")
+            assertEquals("AT3", auth.token())
+            assertTrue("the new one is used", "refresh_token=RT2&" in sent.last())
+        } finally { key.set(SecureVault, good) }
+        assertEquals("AT3", auth.token())
+        assertEquals("RT2", SecureVault.get(prefs, "refresh_token"))
+        val n = refreshes()
+        assertTrue("the next start has it", SpotifyAuth(prefs, http) { clock }.loggedIn)
+        assertEquals(n, refreshes())
+    }
+
+    /** Code audit 12-25 D: every request opened the vault again. */
+    @Test fun theAccessTokenIsTakenOutOfTheVaultOnce() {
+        signIn()
+        var reads = 0
+        val counted = object : android.content.SharedPreferences by prefs {
+            override fun getString(key: String, d: String?): String? { if (key == "access_token") reads++; return prefs.getString(key, d) }
+        }
+        // (the app's next start)
+        val again = SpotifyAuth(counted, http) { clock }
+        repeat(20) { assertEquals("AT1", again.token()) }
+        assertEquals(1, reads)
+        assertEquals("nothing was asked for it", 0, refreshes())
+        // what ends it in the vault ends it here
+        again.expire()
+        answers += HttpResponse(200, """{"access_token":"AT2","expires_in":3600}""")
+        assertEquals("AT2", again.token())
+        clock += 3_600_000
+        answers += HttpResponse(200, """{"access_token":"AT3","expires_in":3600}""")
+        assertEquals("AT3", again.token())
+        assertTrue(again.switchClient("other"))
+        assertEquals("login", (failure { again.token() } as ApiError).reason)
+        signIn()
+        val third = SpotifyAuth(counted, http) { clock }.also { it.token(); it.logout() }
+        assertEquals("login", (failure { third.token() } as ApiError).reason)
     }
 
     private fun expectError(block: () -> Unit) {

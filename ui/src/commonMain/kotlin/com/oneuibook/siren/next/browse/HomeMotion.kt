@@ -49,8 +49,9 @@ object RailWidth {
     /** A card's share of its full width with its left edge on the rail's right edge. */
     const val AT_EDGE = 0.13f
 
-    /** The types of item a folding rail holds: Spotify albums and playlists, the device's albums. */
-    private val COVERS = setOf("album", "playlist", com.oneuibook.siren.next.local.LocalLibrary.TYPE_ALBUM)
+    /** The types of item a folding rail holds: every source's albums and playlists (the app's own among them). */
+    private val COVERS = setOf("album", "playlist", com.oneuibook.siren.next.local.LocalLibrary.TYPE_ALBUM,
+        com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM, com.oneuibook.siren.next.ytm.Ytm.TYPE_PLAYLIST)
 
     /** Smoothstep of [t] clamped to 0..1: 0 → 0, 1 → 1, flat at both ends. */
     fun ease(t: Float): Float {
@@ -68,7 +69,8 @@ object RailWidth {
     }
 
     /** A rail of [items] may fold: every item an album or a playlist (no songs, artists or tiles among them). */
-    fun holdsCovers(items: List<BrowseItem>): Boolean = items.isNotEmpty() && items.all { it.type in COVERS }
+    fun holdsCovers(items: List<BrowseItem>): Boolean = items.isNotEmpty() && items.all(::isCover)
+    fun isCover(it: BrowseItem): Boolean = it.type in COVERS
 }
 
 /** One card of a folding rail as laid out: its [index], its left edge in the rail and its width, in px. */

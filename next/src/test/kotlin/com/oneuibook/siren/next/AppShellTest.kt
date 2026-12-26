@@ -77,6 +77,7 @@ class AppShellTest {
     /** User 12-23 "탭이 안꺼짐?", "화면만": the Siren this one is the remote of goes away and the open player closes. */
     @Test fun thePlayerOpenOnAnotherSirenClosesOnceThatOneIsGone() {
         val app = RuntimeEnvironment.getApplication() as SirenApp
+        app.noSession = true // (the other Siren's song has a media session, and Robolectric no service to bind)
         val s = com.oneuibook.siren.next.link.old.LinkSession(com.oneuibook.siren.next.link.old.LinkSession.DEVICE, playing = true, atMs = System.currentTimeMillis(),
             songs = listOf(com.oneuibook.siren.next.link.old.LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)))
         fun drive() = com.oneuibook.siren.next.selftest.SelfTest.drive

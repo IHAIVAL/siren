@@ -103,6 +103,20 @@ class SpotifyHistoryTest {
         assertEquals(1, r.files)
     }
 
+    /** Audit SYNC-5: the account data (a year, by names only) alone: a song Siren counted too stood in two lines, its plays twice. */
+    @Test fun theAccountDataIsCountedOnceBesideSirensOwn() {
+        fun heard(d: Int) = RecapStore.record(ctx, Track(TrackId.of(Source.SPOTIFY, "a1"), "Song A", "IVE, aespa", "Album", 200_000), at(2026, 12, d))
+        for (d in 1..3) heard(d)
+        val year = (1..5).joinToString(",", "[", "]") { """{"endTime":"2026-12-0$it 03:00","artistName":"IVE","trackName":"Song A","msPlayed":200000}""" }
+        RecapStore.importHistory(ctx, SpotifyHistory.merge(listOf(read("StreamingHistory_music_0.json", year))).plays)
+        RecapStore.reset()
+        val month = RecapStore.history(ctx, "2026-12")
+        assertEquals(5, month.totalPlays)
+        assertEquals(listOf("Song A" to 5), month.topTracks.map { it.name to it.plays })
+        assertEquals(listOf("IVE, aespa" to 5), month.topArtists.map { it.name to it.plays })
+        assertEquals(5, RecapStore.statsFor(ctx, Track(TrackId.of(Source.SPOTIFY, "a1"), "Song A", "IVE, aespa", "Album", 200_000)).plays)
+    }
+
     @Test fun theHistoryIsBroughtInAndCountedOnce() {
         val plays = read("x.json", extended).plays
         assertEquals("plays of 30 s or more", 3, RecapStore.importHistory(ctx, plays))

@@ -67,7 +67,7 @@ class MediaKeys(private val app: PcApp, private val scope: CoroutineScope, priva
     private inline fun tell(f: () -> Unit) { runCatching(f).onFailure { said = "$it" } }
 
     private fun press(b: MediaButton) = when (act(b, app.store.value)) {
-        Act.TOGGLE -> app.play.toggle()
+        Act.TOGGLE -> app.toggle()
         Act.NEXT -> app.play.next()
         Act.PREVIOUS -> app.play.previous()
         Act.NONE -> {}

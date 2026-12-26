@@ -152,6 +152,9 @@ private fun LinkShareNote() {
     Caption(stringResource(R.string.link_sync_note))
     if (st.lastAt > 0L) Caption(stringResource(R.string.link_sync_last, st.from,
         android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(st.lastAt))))
+    val covers by share.covers.waiting.collectAsState()
+    if (covers.coming > 0) Caption(stringResource(R.string.link_covers_coming, covers.coming))
+    if (covers.full > 0) Caption(stringResource(R.string.link_covers_full, covers.full))
 }
 
 /** A pairing code as it is typed: digits and the space between their halves. */

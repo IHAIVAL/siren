@@ -36,6 +36,9 @@ interface BrowseActions {
     /** A song's menu: right after the playing song, or (not [next]) after those put there before. */
     fun enqueue(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, next: Boolean): com.oneuibook.siren.next.core.ffi.Added =
         com.oneuibook.siren.next.core.ffi.Added.NO
+    /** The same with several songs, in their order, at once. */
+    fun enqueueAll(l: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, next: Boolean): com.oneuibook.siren.next.core.ffi.Added =
+        com.oneuibook.siren.next.core.ffi.Added.NO
     /** A YouTube Music song's radio, named [name]: the song plays, its radio follows. */
     fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) {}
     fun askLocalPermission() {}
@@ -151,6 +154,8 @@ class BrowseModel(
         out
     }
     val homePrefs = HomePrefs(prefs)
+    /** The wash was switched on or off ([AlbumWash.PREF]): the pages look again. */
+    var washSet by androidx.compose.runtime.mutableIntStateOf(0)
     /** The unified home's rows (Settings > 홈·탐색 화면 while [unified]) and what it read last. */
     val unifiedHome by lazy { UnifiedHome(this) }
     val search = SearchState(prefs)
@@ -201,12 +206,25 @@ class BrowseModel(
     val profile: StateFlow<Profile?> = _profile
 
     /** The source chosen in the account popup's toggle; kept across starts. While [unified], the one whose home shows. */
-    var source by mutableStateOf(Source.ofPrefix(prefs.getString("source", "") ?: "") ?: Source.SPOTIFY)
+    var source by mutableStateOf(keptSource())
         private set
 
     /** Every source as one ([BrowseMode.UNIFIED]); off until it is picked, kept across starts. */
-    var unified by mutableStateOf(prefs.getBoolean(PREF_UNIFIED, false) && source != Source.LOCAL)
+    var unified by mutableStateOf(keptUnified())
         private set
+
+    private fun keptSource() = Source.ofPrefix(prefs.getString("source", "") ?: "") ?: Source.SPOTIFY
+    private fun keptUnified() = prefs.getBoolean(PREF_UNIFIED, false) && source != Source.LOCAL
+
+    /** The settings were put in from outside (a backup): what was read of them at the start is read again. Main thread. */
+    fun settingsAgain() {
+        app.again()
+        nav.again()
+        search.again()
+        source = keptSource()
+        unified = keptUnified()
+        localShowNow = keptLocalShow()
+    }
 
     val mode: BrowseMode get() = if (unified) BrowseMode.UNIFIED else BrowseMode.of(source)
 
@@ -553,7 +571,8 @@ class BrowseModel(
     @Volatile var historyAskedAt = 0L
         private set
     /** Which on-device songs the lists show ([com.oneuibook.siren.next.local.LocalLibrary.SHOW]); kept. */
-    private var localShowNow by mutableStateOf(prefs.getString(com.oneuibook.siren.next.local.LocalLibrary.SHOW, null) ?: com.oneuibook.siren.next.local.LocalLibrary.SHOW_ALL)
+    private var localShowNow by mutableStateOf(keptLocalShow())
+    private fun keptLocalShow() = prefs.getString(com.oneuibook.siren.next.local.LocalLibrary.SHOW, null) ?: com.oneuibook.siren.next.local.LocalLibrary.SHOW_ALL
     var localShow: String
         get() = localShowNow
         set(v) { localShowNow = v; prefs.edit().putString(com.oneuibook.siren.next.local.LocalLibrary.SHOW, v).apply() }
@@ -661,11 +680,17 @@ class BrowseModel(
             (if (playedSinceHistory) ", played since" else "")
     }
 
+    init {
+        // (Spotify ended the sign-in: the open page shows the way back in. What was kept stays, unlike in [logout]: who comes
+        // back is the same person, and need not wait for every list again)
+        auth?.onLapse = { ui.launch { if (!loggedIn()) { _profile.value = null; refresh++ } } }
+    }
+
     /** Shown pages ask this when they appear; once per process, then from the cache. */
     fun loadProfile() = io.execute {
         val o = runCatching { spotify.fromSaved { spotify.get("/me") } }.getOrNull()
         if (o != null) _profile.value = profileOf(o)
-        runCatching { spotify.get("/me") }.getOrNull()?.let { _profile.value = profileOf(it) }
+        runCatching { spotify.get("/me") }.getOrNull()?.let { p -> _profile.value = profileOf(p).also { sync?.signedIn(it.id) } }
     }
 
     companion object {
@@ -706,6 +731,7 @@ sealed interface Loaded<out T> {
 private fun nothing(v: Any?): Boolean = when (v) {
     is Collection<*> -> v.isEmpty()
     is Pair<*, *> -> nothing(v.second)
+    is SongPart -> v.songs.isEmpty()
     else -> false
 }
 
@@ -724,8 +750,8 @@ fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<
         if (v !is Loaded.Ok) withContext(Dispatchers.IO) { runCatching { spotify.fromSaved(load) }.getOrNull() }
             ?.takeUnless(::nothing)?.let { whenLanded { if (v !is Loaded.Ok) v = Loaded.Ok(it, false) } }
     }
-    // (a page made ready under another one has what is kept, and asks for the rest when it is shown)
-    if (LocalPageLife.current?.covered == true) LaunchedEffect(key) { saved() }
+    // (a page made ready under another one has what is kept, and asks for the rest when it is shown; a picture of a page never asks)
+    if (LocalPageLife.current?.covered == true || LocalPicture.current) LaunchedEffect(key) { saved() }
     PageEffect(key) {
         saved()
         // (API diet A6, 0.0.8 b49 feedback 4–5: a list Spotify asked to wait for is asked again when the wait ends; what

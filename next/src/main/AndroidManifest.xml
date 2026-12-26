@@ -22,12 +22,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- the remote's card (playback/RemoteCard.kt): kept in step while another device on the network plays, which Android
-         counts as "connected device" work and wants one of the network permissions for (CHANGE_NETWORK_STATE; Siren changes
-         nothing with it); and asked to show as a Live Update (One UI: the Now Bar) -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- Settings > update: installs a newer Siren Next after checking its package name and signing certificate -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -42,6 +36,11 @@
         <!-- the self test says whether the other Siren app (released or test build) is on this phone too -->
         <package android:name="io.github.ihaival.siren" />
         <package android:name="io.github.ihaival.siren.next" />
+        <!-- Android Auto and the Google app that speaks for it: their signatures are read before they are let in (car/CarCallers.kt) -->
+        <package android:name="com.google.android.projection.gearhead" />
+        <package android:name="com.google.android.googlequicksearchbox" />
+        <!-- Android Auto's word whether a car is connected (car/Car.kt) -->
+        <provider android:authorities="androidx.car.app.connection" />
     </queries>
 
     <application
@@ -72,6 +71,18 @@
         <provider
             android:name=".ShareProvider"
             android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!-- Android Auto lists Siren among the car's music apps (docs/ANDROID_AUTO_PLAN.md) -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <!-- The pictures of the car's lists: not exported, each one readable only by the checked app it was given to -->
+        <provider
+            android:name=".car.CarArt"
+            android:authorities="${applicationId}.carart"
             android:exported="false"
             android:grantUriPermissions="true" />
 
@@ -124,18 +135,13 @@
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="androidx.media3.session.MediaSessionService" />
                 <!-- 2.0.0: listed as a music player by widget apps (KWGT) and others that look for a media browser,
-                     as 0.20.0 was; Media3 answers the legacy bind with its own minimal root -->
+                     as 0.20.0 was; Android Auto asks for it too. Who gets more than an empty library: car/CarLibrary.kt -->
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
-
-        <!-- the remote's card: no media session (the Buds would follow it, b83 item 11), so not a media service either -->
-        <service
-            android:name=".playback.RemoteCardService"
-            android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
 
         <!-- 2.0.0 item 20: media keys from other apps (Good Lock's remote, music widgets), as 0.20.0's MediaButtons -->
         <receiver

@@ -215,13 +215,17 @@ impl PlaylistFile {
         done(hold(&self.lists).add(&id, es, &now))
     }
 
-    pub fn remove(&self, id: String, index: u32, now: Now) -> PlaylistDone {
-        done(hold(&self.lists).remove(&id, index as usize, &now))
+    pub fn remove_all(&self, id: String, picked: Vec<u32>, now: Now) -> PlaylistDone {
+        done(hold(&self.lists).remove_all(&id, &places(&picked), &now))
     }
 
-    pub fn move_track(&self, id: String, from: u32, to: u32, now: Now) -> PlaylistDone {
-        done(hold(&self.lists).move_track(&id, from as usize, to as usize, &now))
+    pub fn move_tracks(&self, id: String, picked: Vec<u32>, to: u32, now: Now) -> PlaylistDone {
+        done(hold(&self.lists).move_tracks(&id, &places(&picked), to as usize, &now))
     }
+}
+
+fn places(l: &[u32]) -> Vec<usize> {
+    l.iter().map(|i| *i as usize).collect()
 }
 
 impl PlaylistFile {

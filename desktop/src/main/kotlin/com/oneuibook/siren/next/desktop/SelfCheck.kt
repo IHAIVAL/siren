@@ -2,38 +2,59 @@ package com.oneuibook.siren.next.desktop
 
 import androidx.compose.ui.awt.ComposeWindow
 import com.oneuibook.siren.next.SecureVault
+import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.core.ffi.SoundEngine
 import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.writeTestWav
+import com.oneuibook.siren.next.desktop.app.report
+import com.oneuibook.siren.next.desktop.design.Sizes
+import com.oneuibook.siren.next.desktop.ffi.FrameSpot
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
+import com.oneuibook.siren.next.desktop.ffi.TaskbarButton
+import com.oneuibook.siren.next.desktop.ffi.frameSpot
+import com.oneuibook.siren.next.desktop.ffi.memory
+import com.oneuibook.siren.next.desktop.frame.FrameSize
+import com.oneuibook.siren.next.desktop.frame.Letters
+import com.oneuibook.siren.next.desktop.meter.Meter
+import com.oneuibook.siren.next.desktop.meter.StartTimes
+import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmBotGuard
 import com.oneuibook.siren.next.ytm.YtmCatalog
 import com.oneuibook.siren.next.ytm.YtmItx
 import com.oneuibook.siren.next.ytm.YtmStream
 import com.sun.jna.Memory
 import com.sun.jna.Pointer
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
+import java.awt.Color
+import java.awt.Frame
+import java.awt.MouseInfo
 import java.awt.Rectangle
 import java.awt.Robot
+import java.awt.Toolkit
 import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
+import java.awt.event.WindowEvent
 import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.system.exitProcess
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
- * one as far as the machine has an output, pulls the list of them as a finger would, goes back with the mouse's button, asks
- * Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
+ * one as far as the machine has an output, uses the mouse and keys on the list of them ([hands]), goes
+ * into the tray and comes back, asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
 class SelfCheck(private val app: PcApp, private val out: File) {
@@ -51,7 +72,9 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         val song = list.firstOrNull { it.title == "시험 소리" }
         if (list.size != SONGS || song?.album != "시험" || song.trackNo != 1) wrong += "the folder was not read: ${list.size} songs"
         onWindow { app.browse.pickSource(Source.LOCAL); app.browse.select(Tab.SONGS) }
+        frame(window)
         hands(window)
+        card(window)
         if (song != null) {
             onWindow { app.play.playLocal(listOf(song), 0) }
             // (a CI machine may have no sound output; that is not the app's fault)
@@ -69,40 +92,287 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             waitFor(5) { app.keys.last == MediaButton.NEXT }
             if (song.artist !in seen || app.keys.last != MediaButton.NEXT) wrong += "Windows' media controls: $seen, ${app.keys.last}, ${app.keys.said}"
         }
+        taskbar(window, song?.artist)
         spotify()
         youtube(window)
-        app.tryLabel()   // (there is no Spotify app here: only that Windows answers)
-        waitFor(20) { !app.label.isNullOrEmpty() }
-        if (app.label != "no Spotify window") wrong += "the look for Spotify's window: ${app.label}"
+        minimized(window)
+        app.label.go()   // (there is no Spotify app here: only that Windows answers)
+        waitFor(20) { !app.label.said.isNullOrEmpty() }
+        if (app.label.said != "no Spotify window") wrong += "the look for Spotify's window: ${app.label.said}"
+        soloist()
         val net = runCatching { UrlHttp.request("GET", "https://api.spotify.com/v1/me", emptyMap(), null).code }
         if (net.getOrNull() != 401) wrong += "no secure way to Spotify: $net"
+        // (GitHub may be tired of this machine's address: only that something was said)
+        app.update.look()
+        waitFor(30) { app.update.step.value.let { it != PcUpdate.Step.Idle && it != PcUpdate.Step.Asking } }
+        if (app.update.step.value == PcUpdate.Step.Asking) wrong += "the look for a newer version did not end"
+        measured()
         File(out, "report.txt").writeText(app.report() + "\n\n" + (if (wrong.isEmpty()) "OK" else wrong.joinToString("\n") { "FAIL $it" }) + "\n")
         app.close()
         exitProcess(if (wrong.isEmpty()) 0 else 1)
     }
 
-    /** What a finger and the mouse's side button do in the window. */
+    /**
+     * The window's own frame, by the mouse as a user would: what Windows answers for each part of the upper row, the window moved by
+     * it, filled by two presses there and by the button, made lower at its upper edge, put away and brought back.
+     */
+    private suspend fun frame(window: ComposeWindow) {
+        onWindow { window.toFront() }
+        delay(1500)
+        val lines = arrayListOf(app.frame)
+        try { frame(window, lines) } finally { File(out, "frame.txt").writeText(lines.joinToString("\n") + "\n") }
+    }
+
+    private suspend fun frame(window: ComposeWindow, lines: MutableList<String>) {
+        fun bad(what: String) { wrong += "frame: $what"; lines += "FAIL $what" }
+        if (app.frame != "own") { bad(app.frame); return }
+        val hwnd = window.windowHandle
+        val scale = window.graphicsConfiguration.defaultTransform.scaleX
+        fun px(dp: Int) = (dp * scale).roundToInt()
+        fun inner() = Rectangle(window.contentPane.locationOnScreen, window.contentPane.size)
+        fun spot(x: Int, y: Int) = frameSpot(hwnd, px(x), px(y))
+        lines += "insets ${window.insets}, window ${window.bounds}, inside ${inner()}, scale $scale"
+        if (window.insets.top != 0) bad("${window.insets.top} of Windows' title bar are left")
+        if (inner().y != window.y) bad("the inside begins ${inner().y - window.y} under the window's edge")
+        val w = inner().width
+        val button = FrameSize.BUTTON
+        for ((x, y, spot) in listOf(Triple(w - button / 2, 20, FrameSpot.CLOSE), Triple(w - 1, 0, FrameSpot.CLOSE), Triple(w - button * 3 / 2, 20, FrameSpot.FILL), Triple(w - button * 5 / 2, 20, FrameSpot.MINIMIZE),
+            Triple(w / 2, 1, FrameSpot.TOP), Triple(1, 1, FrameSpot.TOP_LEFT), Triple(w / 2, inner().height / 2, FrameSpot.APP))) {
+            val said = spot(x, y)
+            lines += "$x, $y: $said"
+            if (said != spot) bad("$x, $y is $said, not $spot")
+        }
+        // (somewhere in the row nothing of the app's lies)
+        val free = (20 until w step 10).firstOrNull { x -> (-3..3).all { spot(x + it * 10, 14) == FrameSpot.BAR } } ?: return bad("the row can be held nowhere")
+        val robot = Robot().apply { autoDelay = 25 }
+        suspend fun to(x: Int, y: Int) { inner().let { robot.mouseMove(it.x + x, it.y + y) }; delay(120) }
+        fun down() = robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
+        fun up() = robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+        suspend fun press(x: Int, y: Int) { to(x, y); down(); up(); delay(1200) }
+        val was = window.bounds
+        to(free, 14)
+        down()
+        val from = MouseInfo.getPointerInfo().location
+        for (i in 1..12) { robot.mouseMove(from.x - i * 3, from.y + i * 3); delay(15) }
+        up(); delay(500)
+        lines += "moved: ${window.bounds}"
+        if (abs(window.x - (was.x - 36)) > 6 || abs(window.y - (was.y + 36)) > 6 || window.size != was.size) bad("held at its row it went from $was to ${window.bounds}")
+        val moved = window.bounds
+        // (Windows' own two presses)
+        to(free, 14); down(); up(); down(); up(); delay(1500)
+        val screen = window.graphicsConfiguration.bounds
+        val bars = Toolkit.getDefaultToolkit().getScreenInsets(window.graphicsConfiguration)
+        val all = Rectangle(screen.x + bars.left, screen.y + bars.top, screen.width - bars.left - bars.right, screen.height - bars.top - bars.bottom)
+        fun filled(by: String) {
+            lines += "filled by $by: window ${window.bounds}, inside ${inner()}, free $all, insets ${window.insets}"
+            if (window.extendedState and Frame.MAXIMIZED_BOTH != Frame.MAXIMIZED_BOTH) bad("$by did not fill the screen")
+            else if (inner().let { abs(it.x - all.x) > 1 || abs(it.y - all.y) > 1 || abs(it.width - all.width) > 2 || abs(it.height - all.height) > 2 }) bad("filled by $by its inside is ${inner()}, the screen's free part $all")
+        }
+        filled("two presses")
+        screen("frame_filled")
+        val corner = inner().width
+        if (spot(corner - 1, 0) != FrameSpot.CLOSE) bad("filled, the corner is ${spot(corner - 1, 0)}")
+        if (spot(free, 1) != FrameSpot.BAR) bad("filled, the edge is ${spot(free, 1)}")
+        press(corner - button * 3 / 2, 20)
+        lines += "given back: ${window.bounds}"
+        if (window.bounds != moved) bad("its button gave ${window.bounds} back, it was $moved")
+        // (Windows 11 shows its layouts there after a moment)
+        to(w - button * 3 / 2, 20); delay(1500)
+        screen("frame_fill_over")
+        press(w - button * 3 / 2, 20)
+        filled("its button")
+        press(inner().width - button * 3 / 2, 20)
+        to(w - button / 2, 20); delay(400)
+        picture(window, "frame_close_over")
+        // (lower by its upper edge, and back)
+        to(w / 2, 2); down()
+        val edge = MouseInfo.getPointerInfo().location
+        for (i in 1..10) { robot.mouseMove(edge.x, edge.y + i * 4); delay(15) }
+        up(); delay(600)
+        lines += "pulled: ${window.bounds}"
+        if (abs(window.height - (moved.height - 40)) > 6 || abs(window.y - (moved.y + 40)) > 6) bad("pulled at its edge it is ${window.bounds}, it was $moved")
+        press(w - button * 5 / 2, 20)
+        waitFor(5) { window.isMinimized }
+        if (!window.isMinimized) bad("its button did not put it away")
+        onWindow { window.isMinimized = false; window.toFront() }
+        waitFor(5) { !window.isMinimized }
+        onWindow { window.bounds = was }
+        delay(1000)
+        lines += "again: ${window.bounds}, inside ${inner()}"
+        if (inner().y != window.y) bad("brought back the inside begins ${inner().y - window.y} under the edge")
+    }
+
+    /**
+     * The mouse, which leaves the list where it is and turns it with its wheel; the way a finger's drag goes (the machine has none,
+     * so its mouse is taken for one); the right button's menu; a song found by what is typed, the player over the whole window and away again,
+     * and two presses that play a song;
+     * the whole screen and back, and the mouse's button back.
+     */
     private suspend fun hands(window: ComposeWindow) {
         onWindow { window.toFront() }
         delay(2000)
-        val before = picture(window, "songs") ?: return
         val at = window.contentPane.locationOnScreen
         val (w, h) = window.contentPane.width to window.contentPane.height
         val robot = Robot().apply { autoDelay = 15 }
-        robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4)
-        robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
-        for (i in 1..20) robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4 - h * i / 40)
-        robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+        suspend fun seen(name: String): BufferedImage? { robot.mouseMove(at.x + w * 3 / 4, at.y + 3); delay(1500); return picture(window, name) }
+        fun pull() {
+            robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4)
+            robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
+            for (i in 1..20) robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4 - h * i / 40)
+            robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+        }
+        fun press(y: Int, x: Int = at.x + w / 4) { robot.mouseMove(x, y); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK) }
+        // (the song that is pulled at later is picked already: it looks the same afterwards)
+        press(at.y + h * 3 / 4)
+        val before = seen("songs") ?: return
+        if (app.store.value.track != null) wrong += "one press played a song"
+        if (!app.touch.startsWith("ok, ") || "every" in app.touch) wrong += "touch: ${app.touch}"
+        pull()
+        // (nothing on the page moves by itself. A list turned by whole rows differs only in the songs' numbers)
+        if (alike(before, seen("songs_mouse") ?: return) < STILL) wrong += "the mouse dragged the list"
+        robot.mouseMove(at.x + w / 4, at.y + h / 2)
+        robot.mouseWheel(5)
+        val turned = seen("songs_wheel") ?: return
+        if (alike(before, turned) > STILL) wrong += "the wheel did not move the list"
+        app.prefs.edit().putBoolean(Touch.AS_FINGER, true).apply()
+        pull()
+        app.prefs.edit().putBoolean(Touch.AS_FINGER, false).apply()
+        if (alike(turned, seen("songs_pulled") ?: return) > STILL) wrong += "the list did not follow the finger"
+        val plain = seen("songs_again") ?: return
+        robot.mouseMove(at.x + w / 4, at.y + h / 2)
+        robot.mousePress(InputEvent.BUTTON3_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON3_DOWN_MASK)
+        if (alike(plain, seen("menu") ?: return) > 0.98) wrong += "the right button opened no menu"
+        fun key(k: Int) { robot.keyPress(k); robot.keyRelease(k) }
+        key(KeyEvent.VK_ESCAPE)
+        delay(700)
+        fun find() { robot.keyPress(KeyEvent.VK_CONTROL); key(KeyEvent.VK_F); robot.keyRelease(KeyEvent.VK_CONTROL) }
+        find(); delay(500)
+        key(KeyEvent.VK_1); key(KeyEvent.VK_2); delay(500)
+        seen("find")
+        key(KeyEvent.VK_DOWN); key(KeyEvent.VK_ENTER)
+        waitFor(5) { app.store.value.track != null }
+        if (app.store.value.track?.title != "곡 12") wrong += "Ctrl+F, 12, down, Enter played ${app.store.value.track?.title}"
+        // (what plays over the whole window by two presses on its cover in the play bar, and away again)
         delay(1500)
-        val after = picture(window, "songs_pulled") ?: return
-        if (app.touch != "ok") wrong += "touch: ${app.touch}"
-        if (alike(before, after) > 0.9) wrong += "the list did not follow the finger"
-        onWindow { app.browse.open(Route.Settings("net")) }
+        val away = seen("away") ?: return
+        val cover = (at.y + h - Sizes.BAR / 2) to (at.x + 40)
+        press(cover.first, cover.second); press(cover.first, cover.second)
         delay(700)
-        picture(window, "settings")
-        robot.mousePress(InputEvent.getMaskForButton(4)); robot.mouseRelease(InputEvent.getMaskForButton(4))
+        if (alike(away, seen("whole") ?: return) > 0.9) wrong += "two presses on the cover did not open the player over the window"
+        key(KeyEvent.VK_ESCAPE); delay(1500)
+        if (onWindow { app.shell.whole }) wrong += "Esc left the player over the window"
+        // (what was typed is taken away, or an empty field is left: one Esc more would go back a page)
+        find(); delay(500)
+        key(KeyEvent.VK_ESCAPE); delay(700)
+        press(at.y + h / 2); press(at.y + h / 2)
+        // (that one was found alone; now the others are there to go on with)
+        waitFor(5) { app.queueEntries().size > 1 }
+        if (app.queueEntries().size <= 1) wrong += "two presses played nothing"
+        seen("played")
+        val was = window.bounds
+        key(KeyEvent.VK_F11)
+        delay(1500)
+        val whole = window.graphicsConfiguration.bounds
+        if (window.contentPane.width != whole.width || window.contentPane.height != whole.height) wrong += "F11: ${window.contentPane.size} on $whole, ${app.frame}"
+        screen("full")
+        key(KeyEvent.VK_ESCAPE)
+        delay(1500)
+        if (window.bounds != was) wrong += "the window came back from F11 as ${window.bounds}, was $was"
+        // (over the page, and over the window's upper row, which is Windows' own place)
+        for ((where, y) in listOf("the page" to at.y + h / 2, "the upper row" to at.y + 3)) {
+            onWindow { app.browse.open(Route.Settings("net")) }
+            robot.mouseMove(at.x + w * 3 / 4, y)
+            delay(700)
+            picture(window, "settings")
+            robot.mousePress(InputEvent.getMaskForButton(4)); robot.mouseRelease(InputEvent.getMaskForButton(4))
+            delay(700)
+            if (app.browse.stack().isNotEmpty()) { wrong += "the mouse's button did not go back over $where"; onWindow { app.browse.back() } }
+        }
+    }
+
+    /** The graphics card goes away under the window, as when its driver starts again: what comes after it is still seen. */
+    private suspend fun card(window: ComposeWindow) {
+        val before = picture(window, "card_before") ?: return
+        val drawn = Meter.drawing.lines().first()
+        val said = File(out, "card.txt")
+        if ("DIRECT3D" !in drawn) { said.writeText("not tried: $drawn\n"); return }
+        runCatching { onWindow { Meter.drawing.lose() } }.onFailure { wrong += "the card could not be taken away: $it"; return }
+        onWindow { app.browse.open(Route.Settings("about")) }
+        waitFor(5) { Meter.drawing.lost.count > 0 }
+        delay(1500)
+        val after = Meter.drawing.lines().first()
+        said.writeText("$after\n")
+        if (Meter.drawing.lost.count != 1 || "not by" in after) wrong += "a lost graphics card: $after"
+        if (alike(before, picture(window, "card_after") ?: return) > STILL) wrong += "a lost graphics card: the window stood still"
+        onWindow { app.browse.back() }
         delay(700)
-        if (app.browse.stack().isNotEmpty()) wrong += "the mouse's button did not go back"
+    }
+
+    /** The icon in the tray and the buttons over the taskbar, as far as they go without a hand; and the window into the tray and back. */
+    private suspend fun taskbar(window: ComposeWindow, artist: String?) {
+        val tray = app.tray
+        // (how often Windows took the buttons; what it had against them would stand behind the number)
+        fun placed() = Regex("buttons placed (\\d+)$").find(tray.said)?.groupValues?.get(1)?.toInt() ?: 0
+        waitFor(40) { tray.said.startsWith("in the tray at") && placed() > 0 }
+        File(out, "taskbar.txt").writeText("${tray.said}\n")
+        if (!tray.said.startsWith("in the tray at") || placed() == 0) wrong += "the taskbar: ${tray.said}"
+        val before = placed()
+        tray.pretend(TaskbarButton.NEXT)
+        waitFor(5) { tray.last == TaskbarButton.NEXT }
+        if (tray.last != TaskbarButton.NEXT) wrong += "the taskbar's button was not heard: ${tray.last}"
+        screen("taskbar")
+        if (tray.keeps) wrong += "closing the window leaves Siren in the tray before anybody asked for it"
+        app.prefs.edit().putBoolean(PcTray.KEEP, true).apply()
+        if (!tray.keeps) { wrong += "no icon to come back by"; return }
+        onWindow { window.dispatchEvent(WindowEvent(window, WindowEvent.WINDOW_CLOSING)) }
+        waitFor(5) { !window.isVisible && !app.visible }
+        if (window.isVisible || app.visible) wrong += "the window did not go into the tray"
+        delay(1000)
+        // (gone from the screen, and still Windows' player)
+        if (artist != null) runCatching { app.keys.pressNext() }.getOrElse { "$it" }.let { if (artist !in it) wrong += "Windows' media controls without the window: $it" }
+        tray.pretend(TaskbarButton.SHOW)
+        waitFor(5) { window.isVisible && app.visible }
+        delay(1500)
+        if (!window.isVisible || !app.visible) wrong += "the window did not come back"
+        File(out, "taskbar.txt").appendText("back: active ${window.isActive}, ${tray.said}\n")
+        screen("back")
+        // (its place in the taskbar is a new one, and so are the buttons)
+        waitFor(5) { placed() > before }
+        if (placed() <= before) wrong += "no buttons after coming back: ${tray.said}"
+        app.prefs.edit().remove(PcTray.KEEP).apply()
+    }
+
+    /** What the app takes of the PC's memory while it is looked at, as many covers in it as it keeps, and a while after it was minimized. */
+    private suspend fun minimized(window: ComposeWindow) {
+        fun now(): String {
+            val m = runCatching { memory() }.getOrElse { return "$it" }
+            val r = Runtime.getRuntime()
+            fun mb(b: Long) = "${b / 1024 / 1024} MB"
+            return "own ${mb(m.own.toLong())}, here ${mb(m.here.toLong())}, heap ${mb(r.totalMemory() - r.freeMemory())} of ${mb(r.totalMemory())}"
+        }
+        val lines = arrayListOf("before: ${now()}")
+        // (made up: this machine's songs have none, and no account shows it any)
+        val covers = (1..30).map { "https://covers.invalid/$it.png" }
+        Images.fetch = { url ->
+            val b = BufferedImage(640, 640, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color(url.hashCode()); fillRect(80, 80, 480, 480); dispose() } }
+            ByteArrayOutputStream().also { ImageIO.write(b, "png", it) }.toByteArray()
+        }
+        onWindow { covers.forEach { Images.load(it, 640) {} } }
+        fun kept() = covers.count { Images.cached(it, 640) != null }
+        waitFor(20) { kept() > 25 }
+        Images.fetch = null
+        lines += "looked at, ${kept()} covers: ${now()}"
+        onWindow { window.isMinimized = true }
+        waitFor(5) { !app.visible }
+        if (app.visible) wrong += "minimized, and the app did not hear of it"
+        for (s in listOf(2, 8, 10)) { delay(s * 1000L); lines += "minimized, $s s on, ${kept()} covers: ${now()}" }
+        if (kept() > 0) wrong += "minimized, and ${kept()} covers stay"
+        onWindow { window.isMinimized = false; window.toFront() }
+        waitFor(5) { app.visible }
+        delay(1500)
+        lines += "back: ${now()}"
+        picture(window, "after_minimized")
+        File(out, "memory.txt").writeText(lines.joinToString("\n") + "\n")
     }
 
     private suspend fun spotify() {
@@ -118,6 +388,24 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         app.auth.logout()
     }
 
+    /** The app's record of itself, which is all that somebody whose PC is slow can send: it has to have seen the start, the wheel and what draws. */
+    private fun measured() {
+        if ((Meter.frames.of("scroll")?.first ?: 0) < 5) wrong += "the wheel's frames were not counted: ${Meter.frames.lines()}"
+        if (Meter.drawing.software == null) wrong += "not known what draws the window"
+        if ("Compose's own" in Letters.says) wrong += "the letters are not drawn as Windows draws its own: ${Letters.says}"
+        for (step in listOf("java", "libraries", StartTimes.WINDOW, "players", StartTimes.SCREEN)) if (Meter.start[step] == null) wrong += "the start has no \"$step\": ${Meter.start.line()}"
+    }
+
+    /** What Soloist needs of the finished app and of Windows (Soloist itself is never here, and is off): its socket, who signed a file, a level in the mixer. */
+    private fun soloist() {
+        runCatching { SoloistSocket.open(1, {}) }.let { if (it.isFailure || it.getOrNull() != null) wrong += "the socket for Soloist: $it" }
+        val java = File(System.getProperty("java.home"), "bin/javaw.exe")
+        val sign = runCatching { SoloistWindows.Real.signature(java) }
+        if (sign.getOrNull()?.let { it.code == 0u && "Eclipse" in it.signer.orEmpty() } != true) wrong += "who signed Java: $sign"
+        runCatching { SoloistWindows.Real.volume(listOf(ProcessHandle.current().pid())).use { it.watch(true); it.set(1f); it.watch(false) } }.onFailure { wrong += "the level in Windows' mixer: $it" }
+        if (app.soloist.step != SpotifySoloist.Step.OFF || app.device.hifi) wrong += "Soloist is not off: ${app.soloist.step}"
+    }
+
     /** YouTube Music as far as it goes without an account: its lists, a token of BotGuard's from the hidden page, and a song. */
     private suspend fun youtube(window: ComposeWindow) {
         val lines = ArrayList<String>()
@@ -131,6 +419,10 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (token == null) wrong += "no token of BotGuard's: ${guard.lastError}"
         guard.close()
         if (!YtmItx.warm()) wrong += "InnerTubeX was not made"
+        // (all of what it is made of, also what only an account's songs need: one that lacks a class says so nowhere else, 12-23)
+        Pc.unloadable(Regex("innertubex|quackjs|ktor|serialization")).let { if (it.isNotEmpty()) wrong += "${it.size} classes do not load: " + it.take(5).joinToString(" | ") }
+        Pc.files().let { if ("all there" !in it) wrong += "the app's files: $it" }
+        app.home.here?.let(PcPlace::missing)?.let { if (it.isNotEmpty()) wrong += "missing in its folder: $it" }
         found.getOrNull()?.firstOrNull { it.playable }?.let { song ->
             onWindow { app.browse.pickSource(Source.YTM); PcActions(app, {}, {}).playYtm(listOf(song), 0, null, null) }
             app.forgetSaid()
@@ -144,12 +436,29 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             // Its bytes without an output: the start, and past the first minute, where a stream YouTube does not trust stops
             for (at in listOf(0L, 90_000L)) lines += "samples from ${at / 1000} s: ${Bytes { YtmStream.open(song.id) }.use { samples(it, at) }}"
         }
+        // The way of someone signed in, with an account that is none: YouTube refuses it, but the app has to get as far as that.
+        check(YtmAuth.save("SAPISID=siren/check; __Secure-3PAPISID=siren/check; SID=siren.check; LOGIN_INFO=siren"))
+        // (more than once: until 0.8.2 YouTube's page stood still in the middle here, on some PCs every time, and the song never came)
+        for (n in 1..3) {
+            val began = System.nanoTime()
+            val asked = runCatching { YtmItx.resolve(YtmStream.PROBE_VIDEOS[0], emptySet(), null) }
+            lines += "as an account: ${asked.fold({ YtmItx.lastLine }, Pc::words)}, ${(System.nanoTime() - began) / 1_000_000} ms"
+            if (asked.isFailure || listOf("stopped", "no answer in", "Timeout").any { it in YtmItx.lastLine.orEmpty() })
+                wrong += "a song for an account: ${asked.exceptionOrNull()?.let(Pc::words) ?: YtmItx.lastLine}"
+        }
+        // (and YouTube says that it does not know the account: Siren's own page there is looked at, finds nobody, and the user is told)
+        runCatching { Ytm.catalog.feedHome(null, "KR") }
+        lines += app.google.session.report()
+        if (!app.google.session.isOver) wrong += "a sign-in YouTube does not take went unseen: " + app.google.session.report().joinToString(" | ")
+        onWindow { app.google.signOut() }
         lines += YtmStream.starts.lines().takeLast(6)
         File(out, "youtube.txt").writeText(lines.joinToString("\n") + "\n")
     }
 
     companion object {
         private const val SONGS = 24
+        /** How much of two pictures of the same page is the same at least. */
+        private const val STILL = 0.995
 
         /** Ten seconds of [source] from [at] on through a core of its own that no output listens to: how much came and how loud. */
         fun samples(source: SoundSource, at: Long, seconds: Int = 10): String {
@@ -187,6 +496,11 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     private fun picture(window: ComposeWindow, name: String): BufferedImage? = runCatching {
         Robot().createScreenCapture(Rectangle(window.contentPane.locationOnScreen, window.contentPane.size)).also { ImageIO.write(it, "png", File(out, "$name.png")) }
     }.onFailure { File(out, "$name.txt").writeText("$it") }.getOrNull()
+
+    /** The whole screen, with the taskbar. */
+    private fun screen(name: String) {
+        runCatching { ImageIO.write(Robot().createScreenCapture(Rectangle(Toolkit.getDefaultToolkit().screenSize)), "png", File(out, "$name.png")) }
+    }
 
     /** How much of the left half is the same in both, 0–1. */
     private fun alike(a: BufferedImage, b: BufferedImage): Double {

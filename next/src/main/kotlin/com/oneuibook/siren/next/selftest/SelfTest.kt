@@ -17,10 +17,14 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsText
+import com.oneuibook.siren.next.playback.EventLogs
+import com.oneuibook.siren.next.playback.PlayOrder
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import org.json.JSONArray
 import org.json.JSONObject
@@ -159,12 +163,16 @@ object SelfTest {
         player(a, app)
         art(app, now)
         myMotion(app, now)
+        shareFilm(app, now)
+        shareSongFilm(app, now)
         phase = "round"; notifyUi()
         Round(RunEnv(a)).full(app.store.value.track != null)
         phase = "playback"; notifyUi()
         playback(app)
+        unified(app)
         link(app)
         watch(app)
+        car(app)
         musicServers(app)
         inAppPlayer(app)
         phase = "spotify"; notifyUi()
@@ -174,7 +182,7 @@ object SelfTest {
         appleMotion(app, now)
         appleNotes(app, now)
         phase = "youtube music"; notifyUi()
-        ytmStream(now)
+        ytmStream(app, now)
         phase = "lyrics"; notifyUi()
         lyricsNow(app, now)
         providers(app, now)
@@ -329,6 +337,9 @@ object SelfTest {
         // (files that could not be read whole, put aside instead of written over: core/siren-store)
         val broken = a.filesDir.walkTopDown().maxDepth(2).filter { ".broken" in it.name }.map { it.name + " " + it.length() + " bytes" }.toList()
         sb.append("saved files: ").append(if (broken.isEmpty()) "none broken" else "broken, put aside: " + broken.joinToString(", ")).append('\n')
+        // (Android writes a settings file whole at each change in it: how much that is, docs/PROGRESS.md 3.17.1)
+        sb.append("settings files: ").append(java.io.File(a.dataDir, "shared_prefs").listFiles().orEmpty().sortedByDescending { it.length() }.take(4)
+            .joinToString(", ") { it.name.removeSuffix(".xml") + " " + (it.length() + 512) / 1024 + " KB" }).append('\n')
         sb.append("same songs written down: ").append(app.sameSong.links.size()).append(" pairs\n")
         sb.append("on-device sound (core): ").append(com.oneuibook.siren.next.local.SongOut.report()).append('\n')
         com.oneuibook.siren.next.core.OutputTest.report().lines().filter { it.isNotEmpty() }.forEach { sb.append("output test, ").append(it).append('\n') }
@@ -624,6 +635,40 @@ object SelfTest {
     }
 
     /**
+     * 통합 모드 (docs/UNIFIED_MODE_PLAN.md U8): the mode, the sources that can play now and their order, the pairs of same
+     * songs kept, the app's queue and how often it changes players, the last songs looked for elsewhere. A shared playlist's
+     * name is not said. What 폴백 모드 looked up is in its own line ("fallback mode: last stand-ins").
+     */
+    private fun unified(app: SirenApp) {
+        val (summary, detail) = unifiedLines(app)
+        add("playback", "unified mode").done("INFO", summary, detail)
+    }
+
+    internal fun unifiedLines(app: SirenApp): Pair<String, String> {
+        val mode = app.browse.mode.name.lowercase()
+        val order = PlayOrder.of(prefs(app))
+        val now = app.sameSong.usable()
+        val can = { s: Source -> when (s) {
+            Source.SPOTIFY -> now.spotify
+            Source.YTM -> now.ytm && !now.elsewhere
+            Source.LOCAL -> now.phone && !now.elsewhere
+        } }
+        val links = app.sameSong.links.size()
+        val q = app.mixed
+        val songs = if (q.isActive) q.fullQueue() else emptyList()
+        val queue = if (songs.isEmpty()) "off" else "song ${q.index + 1} of ${songs.size}" + (if (q.waiting) ", waiting for play" else "")
+        // (one player takes the songs in a row that are its own at once: YouTube Music's and files are the phone player's)
+        val runs = songs.zipWithNext().count { (a, b) -> (a.source == UnifiedPlaylists.SRC_SPOTIFY) != (b.source == UnifiedPlaylists.SRC_SPOTIFY) } + if (songs.isEmpty()) 0 else 1
+        val by = songs.groupingBy { it.source }.eachCount().entries.joinToString(", ") { (s, n) -> "$s $n" }
+        val looked = EventLogs.elsewhere.lines()
+        return "$mode, queue: $queue, same songs kept: $links" to listOf(
+            "play order: " + order.joinToString(" > ") { it.prefix + if (can(it)) "" else " (can't now)" },
+            "app queue: $queue" + if (songs.isEmpty()) "" else "; $by; $runs runs",
+            "looked for on another source (last 10): " + looked.ifEmpty { listOf("none since the app started") }.joinToString("\n  ", if (looked.isEmpty()) "" else "\n  "),
+        ).joinToString("\n")
+    }
+
+    /**
      * Siren 링크 (docs/SIREN_LINK_PLAN.md): on or off, the local network permission, looking on the Wi-Fi, how many of
      * the user's other Sirens answer, whether this one is a remote. Never the code or the key; device names are private.
      */
@@ -644,6 +689,12 @@ object SelfTest {
             !l.permitted() -> "local network permission not given"
             else -> "found " + peers.size + (if (l.remote.on) ", remote" else "")
         }, sb.toString())
+    }
+
+    /** Android Auto: who connected, how long the lists took, the pictures, and the in-app player made with no window. */
+    private fun car(app: SirenApp) {
+        val (short, rest) = onMain { app.car.report() } ?: return
+        add("playback", "Android Auto").done("INFO", short, rest)
     }
 
     /** The watch app and its last install ([com.oneuibook.siren.next.watch.Watch.report]); a build without the watch says nothing. */
@@ -915,22 +966,24 @@ object SelfTest {
         detail.append("queries: ").append(SpotifyOpen.knownQueries())
         app?.browse?.spotify?.let { s -> detail.append("\nempty web answers not used: ").append(s.webEmpty).append(s.lastWebEmpty?.let { " (last $it)" } ?: "") }
         lib.done(if (bad == 0) "PASS" else "FAIL", parts.joinToString(", "), detail.toString(), SystemClock.elapsedRealtime() - t0)
-        webHome()
+        webLists("web player home: lists made for me (signed in)", com.oneuibook.siren.next.browse.SpotifyHome.PATH, none = "FAIL")
+        // (HOME_MIXES_PLAN HM2: its query was never seen; this tells whether it answers, and how)
+        webLists("web player made-for-you: lists made for me (signed in)", com.oneuibook.siren.next.browse.SpotifyHome.MADE, none = "WARN")
     }
 
     /**
-     * UNIFIED_GAPS_PLAN §4: whether the web player's home gives the lists made for the user (never seen signed in before
-     * 3.16.0). Kinds and counts only: no list's name, and no song.
+     * UNIFIED_GAPS_PLAN §4, HOME_MIXES_PLAN: whether one of the web player's pages gives the lists made for the user.
+     * Kinds, counts and how a list's id begins only: no list's name, and no song. [none]: what no answer is.
      */
-    private fun webHome() {
-        val c = add("spotify", "web player home: lists made for me (signed in)")
+    private fun webLists(name: String, path: String, none: String) {
+        val c = add("spotify", name)
         SpotifyOpen.lastFailure = null
         val t0 = SystemClock.elapsedRealtime()
-        val o = try { SpotifyOpen.get(com.oneuibook.siren.next.browse.SpotifyHome.PATH) } catch (e: Exception) { null }
+        val o = try { SpotifyOpen.get(path) } catch (e: Exception) { null }
         fun n(name: String) = o?.optJSONObject(name)?.optJSONArray("items")?.length() ?: 0
         val asked = "the page's own queries: " + SpotifyOpen.seenQueries()
-        if (o == null) c.done("FAIL", "no answer", SpotifyOpen.lastFailure + "\n" + asked, SystemClock.elapsedRealtime() - t0)
-        else c.done(if (n("made") > 0) "PASS" else "WARN", "made for me " + n("made") + ", put forward " + n("lists"), "sections: " + o.optString("shape") + "\n" + asked, SystemClock.elapsedRealtime() - t0)
+        if (o == null) c.done(none, "no answer", SpotifyOpen.lastFailure + "\n" + asked, SystemClock.elapsedRealtime() - t0)
+        else c.done(if (n("made") + n("again") > 0) "PASS" else "WARN", "made for me " + n("made") + ", played again " + n("again") + ", put forward " + n("lists"), "sections: " + o.optString("shape") + "\n" + asked, SystemClock.elapsedRealtime() - t0)
     }
 
     // ------------------------------------------------------------------ lyrics
@@ -1036,14 +1089,63 @@ object SelfTest {
         val (photos, kept) = runCatching { store.photoCounts() }.getOrDefault(0 to 0)
         val bytes = runCatching { store.bytes() }.getOrDefault(0L)
         val photoBytes = runCatching { store.photoBytes() }.getOrDefault(0L)
+        val link = app.share.covers.waiting.value
         val playing = now?.let { t ->
             val (own, kind, shape) = store.what(t) ?: return@let "none"
             (if (own) "song's own" else "album's") + ", " + kind.name.lowercase() + " " + shape +
                 (if (store.coverKey(t) != null) ", cover of it" else "") + (if (t.id in store.hides.value) ", no Canvas over it" else "")
         } ?: "-"
         val line = "$clips videos (${"%.1f".format(bytes / (1024.0 * 1024.0))} MB), $photos photo crops of $kept photos (${"%.1f".format(photoBytes / (1024.0 * 1024.0))} MB), " +
-            "$songs songs, $albums albums; song playing: $playing; last refused: ${store.lastRefusal ?: "-"}"
+            "$songs songs, $albums albums; from other devices: ${link.coming} coming, ${link.full} without room, ${link.refused} not playable here; " +
+            "song playing: $playing; last refused: ${store.lastRefusal ?: "-"}"
         it.done("INFO", line, null, SystemClock.elapsedRealtime() - t0)
+    }
+
+    /** 곡 공유 영상 (docs/SHARE_CLIP_PLAN.md 5.3): the playing song's own clip made into a film; its size, length and how long it takes. */
+    private fun shareSongFilm(app: SirenApp, now: Track?) {
+        val it = add("player", "song share film: the playing song with its clip")
+        val t0 = SystemClock.elapsedRealtime()
+        val f = File(com.oneuibook.siren.next.ShareProvider.dir(app), "selftest.part")
+        try {
+            val clip = now?.let { t -> com.oneuibook.siren.next.share.ShareClip.of(app, t) }
+            if (now == null || clip == null) { it.done("SKIP", if (now == null) "no song" else "no clip for this song", null, SystemClock.elapsedRealtime() - t0); return }
+            val art = runCatching { app.art.once(now, now.artUrl) }.getOrNull()
+            val card = com.oneuibook.siren.next.share.ShareCard
+            val words = com.oneuibook.siren.next.share.ShareCard.Words("Siren", "Siren")
+            val size = com.oneuibook.siren.next.share.ShareCard.Size.STORY
+            val look = com.oneuibook.siren.next.share.ShareCard.Look.GLASS
+            val a = SystemClock.elapsedRealtime()
+            val over = card.over(if (clip.onCover) card.plan(look, size, words) else card.tall(look, size, words, clip.w, clip.picH), art)
+            val b = SystemClock.elapsedRealtime()
+            val made = com.oneuibook.siren.next.share.ShareVideo.write(f, clip, over) { }
+            val ms = com.oneuibook.siren.next.art.ClipProbe.read(f)?.ms
+            it.done("PASS", "${clip.w}x${clip.h}${if (clip.onCover) " on the cover" else ""} -> ${made.w}x${made.h}, $ms ms long, picture ${b - a} ms, film ${SystemClock.elapsedRealtime() - b} ms, ${f.length() / 1024} KB, ${made.codec}",
+                null, SystemClock.elapsedRealtime() - t0)
+        } catch (e: Exception) {
+            it.done("WARN", "no film: " + e.javaClass.simpleName + ": " + e.message, android.util.Log.getStackTraceString(e), SystemClock.elapsedRealtime() - t0)
+        } finally { f.delete() }
+    }
+
+    /** 움직이는 공유 그림 (docs/SHARE_MOTION_PLAN.md §4.4): the phone's encoder makes a film of three made-up lines; which one, how long it takes, how large it is. */
+    private fun shareFilm(app: SirenApp, now: Track?) {
+        val it = add("player", "moving share picture: a film of three lyric lines")
+        val t0 = SystemClock.elapsedRealtime()
+        val f = File(com.oneuibook.siren.next.ShareProvider.dir(app), "selftest.part")
+        try {
+            val art = runCatching { app.art.once(now, now?.artUrl) }.getOrNull()
+            val words = com.oneuibook.siren.next.share.ShareCard.Words("Siren", "Siren", List(3) { n -> com.oneuibook.siren.next.browse.ShareLine("self test line ${n + 1}", "자가 진단 ${n + 1}") })
+            val out = com.oneuibook.siren.next.share.ShareCard.Look.entries.filter { art != null || it != com.oneuibook.siren.next.share.ShareCard.Look.COVER }.map { look ->
+                val a = SystemClock.elapsedRealtime()
+                val plan = com.oneuibook.siren.next.share.ShareCard.plan(look, com.oneuibook.siren.next.share.ShareCard.Size.CARD, words)
+                val m = com.oneuibook.siren.next.share.ShareMotion(plan, art, com.oneuibook.siren.next.share.ShareCard.draw(plan, art), words)
+                val b = SystemClock.elapsedRealtime()
+                val made = com.oneuibook.siren.next.share.ShareVideo.write(f, m) { }
+                "${look.name.lowercase()}: ${m.frames} frames, parts ${b - a} ms, film ${SystemClock.elapsedRealtime() - b} ms, ${f.length() / 1024} KB, ${made.w}x${made.h}, ${made.codec}"
+            }
+            it.done("PASS", out.last(), out.joinToString("\n"), SystemClock.elapsedRealtime() - t0)
+        } catch (e: Exception) {
+            it.done("WARN", "no film: " + e.javaClass.simpleName + ": " + e.message, android.util.Log.getStackTraceString(e), SystemClock.elapsedRealtime() - t0)
+        } finally { f.delete() }
     }
 
     /**
@@ -1149,7 +1251,7 @@ object SelfTest {
     /** The song searched for the "search answer" row: the one the user's 12-13 recording could not find. */
     private val SEARCH_PROBE = "BLOODY STREAM Coda"
 
-    private fun ytmStream(now: Track?) {
+    private fun ytmStream(app: SirenApp, now: Track?) {
         val playing = now?.id?.takeIf { it.source == com.oneuibook.siren.next.state.Source.YTM }?.value?.substringAfter(':')
         val videos = listOfNotNull(playing) + com.oneuibook.siren.next.ytm.YtmStream.PROBE_VIDEOS.filter { it != playing }
         for (v in videos.take(2)) {
@@ -1169,6 +1271,7 @@ object SelfTest {
                 else -> "WARN"
             }, com.oneuibook.siren.next.ytm.YtmStream.typeWords(type), type.ifEmpty { null })
         }
+        videoPicture(app, playing)
         // (user card 12-13 "InnerTubeX 라이브러리 추가": the signed-in player's last answer and the PO-token page)
         add("youtube music", "signed-in player (InnerTubeX)").done(
             when { !com.oneuibook.siren.next.ytm.YtmAuth.signedIn -> "WARN"; com.oneuibook.siren.next.ytm.YtmItx.lastLine?.contains("(signed in)") == true -> "PASS"; else -> "SKIP" },
@@ -1210,6 +1313,46 @@ object SelfTest {
         val st = com.oneuibook.siren.next.ytm.YtmStream.starts.lines()
         add("youtube music", "start times: last songs").done("PASS",
             if (st.isEmpty()) "no song started since the app started" else st.size.toString() + " events", st.joinToString("\n").ifEmpty { null })
+    }
+
+    /**
+     * docs/VIDEO_PLAN.md V0 (user card 12-23 "영상인 곡부터"): whether a video's picture comes to this phone, how fast and in
+     * which sizes, past the first megabyte too; what the phone decodes by itself; and whether this account's up-next says
+     * which video belongs to a song. The rows name no address, no account and not the playing song.
+     */
+    private fun videoPicture(app: SirenApp, playing: String?) {
+        val stream = com.oneuibook.siren.next.ytm.YtmStream
+        val own = playing?.takeIf { v -> stream.typeOf(v).let { t -> t.isNotEmpty() && !t.endsWith("_ATV") } }
+        val it = add("youtube music", "video picture: " + if (own != null) "the playing video" else "a known music video")
+        val t0 = SystemClock.elapsedRealtime()
+        val p = try { stream.probePicture(own ?: stream.PROBE_VIDEOS[0]) } catch (e: Throwable) {
+            com.oneuibook.siren.next.ytm.YtmStream.Probe("FAIL", "stopped: " + e.javaClass.simpleName, "")
+        }
+        it.done(p.status, p.summary, p.detail.ifEmpty { null }, SystemClock.elapsedRealtime() - t0)
+
+        val made = listOf("H.264" to com.oneuibook.siren.next.ytm.PictureDecoders.h264, "VP9" to com.oneuibook.siren.next.ytm.PictureDecoders.vp9)
+        add("youtube music", "video picture: this phone's decoders").done(if (made.all { m -> m.second?.full == true }) "PASS" else "WARN",
+            made.joinToString("; ") { (codec, d) ->
+                if (d == null) "$codec: none in hardware" else "$codec up to ${d.width}x${d.height}" + if (d.full) "" else ", not 1080p at 60"
+            }, made.mapNotNull { m -> m.second?.name }.joinToString("\n").ifEmpty { null })
+
+        // (V1: what the pictures in the player did this run: sizes, times and counts)
+        val v = app.videos
+        val notes = com.oneuibook.siren.next.ytm.YtmPlayer.notes.lines()
+        add("youtube music", "video picture: in the player").done("INFO", "setting ${v.mode.key}, button ${if (v.on) "on" else "off"}, " +
+            (if (v.metered) "metered network" else "network not metered") + ", ${notes.size} shown lately", notes.joinToString("\n").ifEmpty { null })
+
+        val pair = add("youtube music", "up-next: songs with their videos")
+        val t1 = SystemClock.elapsedRealtime()
+        val cat = com.oneuibook.siren.next.ytm.Ytm.catalog
+        val who = if (cat.signedIn) "signed in" else "signed out"
+        try {
+            val n = cat.pairs(stream.PROBE_SONG)
+            pair.done(if (n.counterparts > 0u) "PASS" else "WARN",
+                "$who: ${n.rows} songs, ${n.counterparts} with a video, ${n.tables} with a table of its parts (at most ${n.parts} parts)", null, SystemClock.elapsedRealtime() - t1)
+        } catch (e: Throwable) {
+            pair.done("WARN", "$who: " + ((e as? com.oneuibook.siren.next.ytm.YtmError)?.let { y -> "HTTP " + y.code } ?: ("stopped: " + e.javaClass.simpleName)), null, SystemClock.elapsedRealtime() - t1)
+        }
     }
 
     // ------------------------------------------------------------------ lyric video reading (0.0.15 OCR O3)

@@ -1,110 +1,207 @@
 package com.oneuibook.siren.next.desktop
 
-import android.widget.Toast
-import androidx.activity.compose.BackStack
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.oneuibook.siren.next.settings.PcSettings
+import com.oneuibook.siren.next.desktop.ffi.FrameButton
+import com.oneuibook.siren.next.desktop.ffi.fillScreen
+import com.oneuibook.siren.next.desktop.ffi.nameProcess
+import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
+import com.oneuibook.siren.next.desktop.frame.Letters
+import com.oneuibook.siren.next.desktop.frame.WindowFrame
+import com.oneuibook.siren.next.desktop.frame.WindowTop
+import com.oneuibook.siren.next.desktop.shell.PcShell
+import com.oneuibook.siren.next.desktop.meter.Meter
+import com.oneuibook.siren.next.desktop.meter.StartTimes
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.awt.Dimension
-import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
+import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
 import javax.imageio.ImageIO
+import kotlin.system.exitProcess
 
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
-const val VERSION = "0.6.0"
+const val VERSION = "0.9.0"
 
-/** `--check <folder>`: what CI runs, see [SelfCheck]; otherwise the app. */
+/**
+ * `--check <folder>` and `--shots <folder> <size> [short]`: what CI runs, see [SelfCheck] and [Shots]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and
+ * `--uninstall`: Siren's way onto this PC and away from it, see [PcPlace]; otherwise the app. `--within <folder>`: with all that is
+ * its own in that folder, for the check of those ways.
+ */
 fun main(args: Array<String>) {
+    // (one that cannot start ends: without a window it would stay, keep the next one from opening, and be waited for by [placing])
+    try { siren(args) } catch (e: Throwable) { e.printStackTrace(); exitProcess(1) }
+}
+
+private fun siren(args: Array<String>) {
+    Meter.start.mark("java")
     Libraries.find()
-    val check = args.indexOf("--check").takeIf { it >= 0 }?.let { File(args.getOrElse(it + 1) { "." }) }
-    val dir = check?.resolve("data") ?: PcApp.dataDir
+    fun after(asked: String) = args.indexOf(asked).takeIf { it >= 0 }?.let { args.getOrElse(it + 1) { "." } }
+    val check = after("--check")?.let(::File)
+    val tour = after("--tour")?.let(::File)
+    val shots = after("--shots")?.let(::File)
+    val within = after("--within")?.let(::File)
+    val dir = (check ?: tour ?: shots ?: within)?.resolve("data") ?: PcApp.dataDir
+    val home = PcPlace.of(within ?: check ?: tour ?: shots)
+    // (Windows then knows the window, its place in the taskbar and the music by the entry in the Start menu)
+    if (home.installed) runCatching { nameProcess(PcPlace.ID) }
+    if ("--place" in args) return placing(home, asked(after("--place")), dir)
+    if ("--uninstall" in args) return leaving(home, dir)
     val one = OnlyOne.of(dir) ?: return
-    var made: PcApp? = null
-    EventQueue.invokeAndWait { made = PcApp(dir) }
-    val app = made!!
-    PcSettings.page = { _, page, padding, root -> PcSettingsPage(app, page, padding, root) }
-    Toast.shown = { app.browse.menu.say(it) }
+    Meter.start.mark("libraries")
+    Opening.ahead()
+    Meter.begin()
+    Letters.set()
     // (never larger than the screen: a handheld has 1280×720 dp, less its taskbar)
     val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+    val settings = PcSettings(File(dir, "settings"))
     val size = DpSize(
-        (app.settings.int("window_w") ?: 1200).coerceIn(MIN_W, maxOf(MIN_W, screen.width)).dp,
-        (app.settings.int("window_h") ?: 760).coerceIn(MIN_H, maxOf(MIN_H, screen.height)).dp,
+        (settings.int("window_w") ?: 1200).coerceIn(MIN_W, maxOf(MIN_W, screen.width)).dp,
+        (settings.int("window_h") ?: 760).coerceIn(MIN_H, maxOf(MIN_H, screen.height)).dp,
     )
-    val full = if (app.settings["window_full"] == "true") WindowPlacement.Maximized else WindowPlacement.Floating
-    app.start()
+    val full = if (settings["window_full"] == "true") WindowPlacement.Maximized else WindowPlacement.Floating
     application {
-        val state = rememberWindowState(full, position = WindowPosition(Alignment.Center), size = size)
-        Window(
-            onCloseRequest = {
-                app.settings["window_full"] = "${state.placement == WindowPlacement.Maximized}"
-                if (state.placement == WindowPlacement.Floating) {
-                    app.settings["window_w"] = "${state.size.width.value.toInt()}"
-                    app.settings["window_h"] = "${state.size.height.value.toInt()}"
-                }
-                app.close()
-                exitApplication()
-            },
-            title = "Siren",
-            state = state,
-            onKeyEvent = { e ->
-                // (what a text field did not take)
-                val f = when {
-                    e.type != KeyEventType.KeyDown -> null
-                    e.key == Key.Escape || e.key == Key.DirectionLeft && e.isAltPressed -> ({ BackStack.back(); Unit })
-                    e.key == Key.DirectionRight && e.isAltPressed -> ({ app.trail.forward(); Unit })
-                    e.key == Key.K && e.isCtrlPressed -> ({ app.layout.search(app.browse) })
-                    e.key == Key.Spacebar -> app.play::toggle
-                    e.key == Key.DirectionRight && e.isCtrlPressed -> app.play::next
-                    e.key == Key.DirectionLeft && e.isCtrlPressed -> app.play::previous
-                    else -> null
-                }
-                f?.invoke()
-                f != null
-            },
-        ) {
-            remember {
-                window.minimumSize = Dimension(MIN_W, MIN_H)
-                // (the phone's icon: next/src/main/res/drawable/ic_launcher_siren_*.xml)
-                window.iconImage = ImageIO.read(PcApp::class.java.getResource("/siren.png"))
+        // (null: the window is there first, with the bare frame in it, and what it shows is made behind it)
+        var made by remember { mutableStateOf<PcApp?>(null) }
+        val was = remember { PcWindowPlace.again(settings.int("window_x"), settings.int("window_y"), size.width.value.toInt(), PcWindowPlace.screens()) }
+        val state = rememberWindowState(full, position = was?.let { WindowPosition(it.x.dp, it.y.dp) } ?: WindowPosition(Alignment.Center), size = size)
+        // (false: it is in the tray, and plays on)
+        var shown by remember { mutableStateOf(true) }
+        var calls by remember { mutableIntStateOf(0) }
+        // (over the whole screen, F11: nothing of that is kept, but how the window was before)
+        var covers by remember { mutableStateOf(false) }
+        val frame = remember { WindowFrame() }
+        fun remembered() {
+            if (covers) return
+            settings["window_full"] = "${state.placement == WindowPlacement.Maximized}"
+            val at = state.position.takeIf { it.isSpecified }?.let { Rectangle(it.x.value.toInt(), it.y.value.toInt(), state.size.width.value.toInt(), state.size.height.value.toInt()) }
+            if (state.placement == WindowPlacement.Floating) {
+                settings["window_w"] = "${state.size.width.value.toInt()}"
+                settings["window_h"] = "${state.size.height.value.toInt()}"
+                if (at != null) { settings["window_x"] = "${at.x}"; settings["window_y"] = "${at.y}" }
+            } else if (at != null) PcWindowPlace.screenOf(at, PcWindowPlace.screens())?.let { s ->
+                // (it fills the same screen again)
+                val p = PcWindowPlace.onScreen(settings.int("window_x"), settings.int("window_y"), settings.int("window_w") ?: size.width.value.toInt(), s)
+                settings["window_x"] = "${p.x}"; settings["window_y"] = "${p.y}"
             }
-            LaunchedEffect(Unit) {
-                while (true) {
-                    delay(500)
-                    if (one.called()) { state.isMinimized = false; window.toFront(); window.requestFocus() }
+        }
+        fun quit() { remembered(); made?.close(); exitApplication() }
+        fun show() { shown = true; state.isMinimized = false; calls++ }
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(500)
+                when (one.called()) { OnlyOne.Call.SHOW -> show(); OnlyOne.Call.QUIT -> quit(); null -> {} }
+            }
+        }
+        // (out here: nothing inside a hidden window is asked again until it is back)
+        made?.let { app -> LaunchedEffect(app, state.isMinimized, shown) { app.visible = shown && !state.isMinimized; Meter.frames.seen = app.visible; app.browse.onScreen(app.visible) } }
+        SirenWindow(
+            state = state,
+            visible = shown,
+            title = "Siren",
+            smallest = Dimension(MIN_W, MIN_H),
+            drawing = Meter.drawing,
+            onClose = { if (made?.tray?.keeps == true) { remembered(); shown = false } else quit() },
+            onPreviewKeyEvent = { made?.shortcuts?.first(it) ?: false },
+            // (what a text field did not take)
+            onKeyEvent = { made?.shortcuts?.rest(it) ?: false },
+            // (the phone's icon: next/src/main/res/drawable/ic_launcher_siren_*.xml)
+            first = { it.iconImage = ImageIO.read(PcApp::class.java.getResource("/siren.png")); Opening.ground(it, settings); Letters.on(it); frame.of(it) },
+        ) {
+            CompositionLocalProvider(LocalWindowFrame provides frame) {
+            remember { Meter.drawing.on(window); Meter.drawing.onFirst = { Meter.start.mark(StartTimes.WINDOW) } }
+            val app = made
+            if (app == null) {
+                Opening.Frame(settings, frame, filled = state.placement == WindowPlacement.Maximized)
+                LaunchedEffect(Unit) {
+                    frame.ready(window)
+                    // (the second is asked for when the first one has been drawn)
+                    repeat(2) { withFrameNanos {} }
+                    // (one that cannot be made ends, as one without a window does: [main])
+                    made = try { PcApp(dir, home = home, settings = settings) } catch (e: Throwable) { e.printStackTrace(); exitProcess(1) }
+                        .also { it.tray.show = ::show; it.tray.quit = ::quit; it.begin() }
                 }
+                return@CompositionLocalProvider
             }
             if (check != null) LaunchedEffect(Unit) { SelfCheck(app, check).run(window) }
-            LaunchedEffect(state.isMinimized) { app.visible = !state.isMinimized; app.browse.onScreen(app.visible) }
+            LaunchedEffect(Unit) {
+                repeat(2) { withFrameNanos {} }
+                Meter.start.mark(StartTimes.SCREEN)
+                Meter.thread.started = true
+                home.isUp()
+                app.startPlayers()
+                app.keys.start(window.windowHandle)
+                app.tray.start(window.windowHandle, window.graphicsConfiguration.defaultTransform.scaleX)
+                app.started(Meter.start[StartTimes.SCREEN]!!)
+                app.sayIfSoftware(Meter.drawing.software)
+                app.own.lookForMissing()
+                withContext(Dispatchers.IO) { home.dateJars() }
+                if (FELL_BACK in args) app.own.fellBack(after(FELL_BACK)?.takeUnless { it.startsWith("-") || it == "." })
+                // (once the start is over: what an update left behind goes, and a newer one is looked for)
+                delay(20_000)
+                withContext(Dispatchers.IO) { home.tidy() }
+                // (again: an antivirus takes its time)
+                app.own.lookForMissing()
+                while (true) { app.own.lookForUpdate(); delay(3_600_000) }
+            }
+            // (after its first frame: before that a window that was hidden cannot be brought to the front)
+            LaunchedEffect(calls) { if (calls > 0) { window.toFront(); window.requestFocus() } }
             DisposableEffect(Unit) {
-                val seen = object : WindowAdapter() { override fun windowGainedFocus(e: WindowEvent) = app.inFront() }
+                val seen = object : WindowAdapter() {
+                    override fun windowGainedFocus(e: WindowEvent) = app.inFront()
+                    override fun windowLostFocus(e: WindowEvent) = app.shortcuts.left()
+                }
                 window.addWindowFocusListener(seen)
                 onDispose { window.removeWindowFocusListener(seen) }
             }
-            LaunchedEffect(Unit) { app.keys.start(window.windowHandle) }
-            LaunchedEffect(Unit) { app.touch = Touch.on(window) { app.trail.forward() } }
-            PcShell(app, screen = screen.width.toFloat() to screen.height.toFloat())
+            LaunchedEffect(Unit) { app.touch = Touch.on(window, app.desk, { app.prefs.getBoolean(Touch.AS_FINGER, false) }) { app.trail.forward() } }
+            app.painted?.let { look ->
+                LaunchedEffect(look.dark) { frame.dark(window, look.dark); window.background = java.awt.Color(look.bg.toArgb()); app.frame = frame.said }
+                val shell = app.shell
+                val panel = shell.panelW.takeIf { shell.panel != null }
+                LaunchedEffect(look.dark, shell.folded, panel) { Opening.keep(settings, look.dark, shell.folded, panel) }
+            }
+            remember {
+                app.shortcuts.full = { covers }
+                app.shortcuts.fill = {
+                    if (!covers) remembered()
+                    runCatching { fillScreen(window.windowHandle, !covers) }.onSuccess { covers = !covers }.onFailure { app.frame += ", F11: ${it.message}" }
+                }
+            }
+            if (tour != null) LaunchedEffect(Unit) { Tour(app, tour).run(window) }
+            if (shots != null) LaunchedEffect(Unit) { Shots(app, shots, args[args.indexOf("--shots") + 2], short = args.last() == "short").run(window) }
+            PcShell(app, full = covers, top = {
+                WindowTop(frame, filled = state.placement == WindowPlacement.Maximized, covers, leave = { app.shortcuts.fill() }) { b ->
+                    when (b) {
+                        FrameButton.MINIMIZE -> state.isMinimized = true
+                        FrameButton.FILL -> state.placement = if (state.placement == WindowPlacement.Maximized) WindowPlacement.Floating else WindowPlacement.Maximized
+                        FrameButton.CLOSE -> window.dispatchEvent(WindowEvent(window, WindowEvent.WINDOW_CLOSING))
+                    }
+                }
+            })
+            }
         }
     }
 }
 
-private const val MIN_W = 420
-private const val MIN_H = 560
+private const val MIN_W = 720
+private const val MIN_H = 480

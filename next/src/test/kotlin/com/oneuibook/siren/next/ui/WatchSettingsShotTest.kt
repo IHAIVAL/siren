@@ -19,23 +19,30 @@ import com.oneuibook.siren.next.core.ffi.WatchTrouble
 import com.oneuibook.siren.next.watch.Watch
 import com.oneuibook.siren.next.watch.WatchSaid
 import com.oneuibook.siren.next.watch.WatchSeen
+import com.oneuibook.siren.next.watch.WatchTold
 import com.oneuibook.siren.next.watch.install.Place
 import com.oneuibook.siren.next.watch.install.WatchAdb
 import com.oneuibook.siren.next.watch.install.WatchApk
 import com.oneuibook.siren.next.watch.install.WatchInstall
 import com.oneuibook.siren.next.watch.install.WatchPlaces
+import com.oneuibook.siren.next.watch.install.WatchUpdate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlertDialog
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -63,6 +70,9 @@ class WatchSettingsShotTest : BehaviourRig() {
     private var pairs: () -> String = { NAME }
     private var puts: (WatchListener) -> WatchPut = { WatchPut(null, true, true) }
     private var friend: String? = null
+    private var updates = false
+    private var arrives = CompletableDeferred<Boolean>()
+    private fun watches() = listOf(WatchSeen("Galaxy Watch7 (K3VT)", build, updates, "n1"))
 
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-night-400dpi")
     @Test fun korean() = walk("ko", "dark")
@@ -82,6 +92,9 @@ class WatchSettingsShotTest : BehaviourRig() {
     private fun type(s: String) { nodes().last { it.config.getOrNull(SemanticsActions.SetText) != null }.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString(s)); settle(300) }
 
     private fun walk(lang: String, theme: String) {
+        val apk = WatchApk(ByteArray(100), "p", com.oneuibook.siren.next.BuildConfig.VERSION_CODE.toLong())
+        Watch.update = WatchUpdate(object : WatchUpdate.Way { override suspend fun send(node: String, path: String, apk: ByteArray) = arrives.await() },
+            { true }, { apk to null }, { watches() }, { false }, apk.build, RuntimeEnvironment.getApplication().getSharedPreferences("watch", 0), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), Dispatchers.Main)
         boot(391f, 960f)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
         app.browse.app.setTheme(theme)
@@ -89,7 +102,7 @@ class WatchSettingsShotTest : BehaviourRig() {
         Watch.install = WatchInstall(places, object : WatchAdb {
             override fun pair(at: Place, code: String) = pairs()
             override fun put(at: Place, app: WatchApp, heard: WatchListener) = puts(heard)
-        }, { true }, { WatchApk(ByteArray(100), "p", mine) to null }, { listOf(WatchSeen("Galaxy Watch7 (K3VT)", build)) }, said,
+        }, { true }, { apk to null }, { watches() }, said,
             CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), Executors.newSingleThreadExecutor().asCoroutineDispatcher(), SystemClock::elapsedRealtime, { friend }, { friend = it })
         val d = act.resources.displayMetrics.density
         fun shot(name: String, vararg says: Int) {
@@ -140,6 +153,34 @@ class WatchSettingsShotTest : BehaviourRig() {
         build = mine + 1; back(); press(string(R.string.watch_title))
         shot("10newer", R.string.watch_state_newer)
         assertEquals("nothing to install over a newer one", 0, texts().count { it in listOf(string(R.string.watch_install), string(R.string.watch_update), string(R.string.watch_reinstall)) })
+
+        // (from the next version on it goes over Bluetooth, and the watch does it itself)
+        updates = true; build = mine - 1; back(); press(string(R.string.watch_title))
+        shot("11over", R.string.watch_state_old, R.string.watch_update, R.string.watch_over_note)
+        assertFalse("${texts()}", texts().contains(string(R.string.watch_by_hand_note)))
+        press(string(R.string.watch_update))
+        shot("12over_sending", R.string.watch_over_sending, R.string.watch_over_sending_note)
+        assertFalse("one at a time: ${texts()}", texts().contains(string(R.string.watch_update)))
+        back(); press(string(R.string.watch_title))
+        assertTrue("it goes on without the page", texts().contains(string(R.string.watch_over_sending)))
+        arrives.complete(true); shot("13over_installing", R.string.watch_installing)
+        fun says(how: WatchTold.How, b: Long = mine - 1, word: String = "") = Watch.update.told("n1", WatchTold(how, word), b)
+        says(WatchTold.How.LATER); shot("14over_later", R.string.watch_over_later, R.string.watch_over_later_note)
+        says(WatchTold.How.TAP); shot("15over_tap", R.string.watch_over_tap, R.string.watch_over_tap_note)
+        says(WatchTold.How.REFUSED, word = "INSTALL_FAILED_VERIFICATION_FAILURE"); shot("16over_refused", R.string.watch_fail_refused, R.string.watch_again, R.string.watch_over_other)
+        press(string(R.string.watch_again)); says(WatchTold.How.BARRED)
+        shot("17over_byhand", R.string.watch_by_hand, R.string.watch_by_hand_note, R.string.watch_update, R.string.watch_install_note)
+        back(); press(string(R.string.watch_title)); press(string(R.string.watch_update))
+        build = mine; says(WatchTold.How.IN, mine)
+        shot("18over_done", R.string.watch_over_done, R.string.watch_state_current)
+
+        // (and what is said, wherever in the app, where it did not go by itself)
+        app.getSharedPreferences("watch", 0).edit().clear().commit()
+        back(); updates = false; build = mine - 1; Watch.update.follow(); settle(6_000)
+        val d1 = ShadowAlertDialog.getLatestAlertDialog()
+        assertEquals(string(R.string.watch_by_hand_ask), shadowOf(d1).message)
+        d1.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick(); settle(700)
+        shot("19byhand", R.string.watch_state_old, R.string.watch_update, R.string.watch_by_hand_note)
     }
 
     private companion object { const val NAME = "adb-R5MADEUP-x7Qw2e" }

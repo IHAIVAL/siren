@@ -1770,6 +1770,11 @@ impl Spotify {
         }
     }
 
+    /// The song before, wherever this one is.
+    pub fn previous_song(self: &Arc<Self>) {
+        self.skip(false);
+    }
+
     fn skip(self: &Arc<Self>, on: bool) {
         let now = self.clock();
         {

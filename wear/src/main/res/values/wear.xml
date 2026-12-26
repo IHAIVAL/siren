@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What this app tells the phone the watch is paired with (watch/WatchWire.WATCH_BUILD): that it is there, and its build -->
+<!-- What this app tells the phone the watch is paired with (watch/WatchWire.WATCH_BUILD, WATCH_UPDATES): that it is there, its
+     build, and that it takes a newer one from the phone (SelfUpdate) -->
 <resources>
     <string-array name="android_wear_capabilities" translatable="false">
         <item>@string/wear_build</item>
+        <item>siren_watch_updates</item>
     </string-array>
 </resources>

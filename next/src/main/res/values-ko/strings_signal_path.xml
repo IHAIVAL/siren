@@ -57,6 +57,8 @@
     <string name="sig_android_same_note">곡과 같은 속도. 다른 앱 소리와 섞일 수 있음</string>
     <string name="sig_android_changed">%1$s에서 %2$s로</string>
     <string name="sig_android_changed_note">Android가 속도를 바꿔 다른 소리와 섞음</string>
+    <string name="sig_android_opened">%1$s로 열림</string>
+    <string name="sig_android_bits_note">곡의 비트를 다 담지 못함</string>
     <string name="sig_android_told">Android가 알려 준 출력 속도</string>
     <string name="sig_android_unread">출력 속도를 읽지 못함</string>
     <string name="sig_inside">%1$s 안쪽</string>
@@ -76,7 +78,7 @@
     <string name="sig_wired_exact_note">%1$s은 여기 꽂은 기기에 소리를 섞거나 바꾸지 않는 출력을 내줍니다. Siren은 아직 이 출력을 쓰지 않습니다.</string>
     <string name="sig_wired_exact_no_cd_note">%1$s은 여기 꽂은 기기에 비트 퍼펙트 출력을 내주지만 44.1kHz는 없습니다. CD 음질 곡은 바뀌어 나갑니다.</string>
     <string name="sig_wired_rates">비트 퍼펙트 없음, 속도는 고를 수 있음</string>
-    <string name="sig_wired_rates_note">%1$s은 여기 꽂은 기기를 44.1kHz를 포함해 곡의 속도에 맞춰 열 수 있습니다. Siren은 아직 이렇게 열지 않습니다.</string>
+    <string name="sig_wired_rates_note">%1$s은 여기 꽂은 기기를 44.1kHz를 포함해 곡의 속도에 맞춰 열 수 있습니다. 설정 &gt; 소리의 유선 무손실을 켜면 이렇게 엽니다.</string>
     <string name="sig_wired_no_cd_note">%1$s은 여기 꽂은 기기를 44.1kHz로 열지 못합니다. CD 음질 곡은 바뀌어 나갑니다.</string>
     <string name="sig_wired_nothing">비트 퍼펙트 없음</string>
     <string name="sig_wired_nothing_note">%1$s은 여기 꽂은 기기의 출력을 앱이 고르게 해 주지 않습니다. 소리는 정해진 속도로만 나갑니다.</string>
@@ -101,4 +103,29 @@
     <string name="sig_copy">결과 복사</string>
     <string name="sig_copy_without">이 화면은 보기만 하고 재생, 음량, 출력을 바꾸지 않습니다. 복사한 글에는 곡 이름과 계정이 들어가지 않고, 꽂은 USB 기기의 제품 이름은 들어갑니다.</string>
     <string name="sig_note">초록과 노랑은 곡, 설정, Android에서 직접 읽은 값입니다.</string>
+
+    <!-- 유선 무손실 (13.3): the switch in Settings > 소리, the quality line's capsule, and what the page says of it -->
+    <string name="wired_lossless">유선 무손실</string>
+    <string name="wired_lossless_note">USB DAC나 USB-C 이어폰으로 내 기기 음악과 음악 서버의 곡을 들을 때, 곡과 같은 속도로 내보내고 Siren은 소리를 바꾸지 않습니다. 그동안 크로스페이드, 음량 평준화, 좌우 밸런스, 페이드, 이퀄라이저를 쓰지 않고, 이어폰을 뽑으면 항상 멈춥니다. Spotify, YouTube Music, 블루투스, 스피커는 지금처럼 재생합니다.</string>
+    <string name="wired_lossless_old">Android 14부터 쓸 수 있음</string>
+    <string name="wired_lossless_off_now">유선 무손실 중에는 꺼짐</string>
+    <string name="wired_lossless_through">그대로 통과 (유선 무손실)</string>
+    <string name="sig_failed">실패</string>
+    <string name="sig_wl_note">곡과 같은 %1$s로 열렸고 Siren은 소리를 바꾸지 않습니다. 음량은 휴대폰이 조절하고, 그다음 구간은 앱이 볼 수 없습니다.</string>
+    <string name="sig_wl_failed">유선 무손실로 열지 못함</string>
+    <string name="sig_wl_failed_note">곡의 속도 %1$s로 열어 달라고 했지만 그렇게 열리지 않았습니다. 이 곡은 일반 재생으로 나갑니다.</string>
+    <string name="sig_wl_song">유선 무손실은 내 기기와 음악 서버의 곡 중 Siren이 직접 재생하는 곡에만 씁니다.</string>
+    <string name="sig_wl_output">소리가 USB 기기로 나가지 않아 유선 무손실을 쓰지 않습니다.</string>
+    <string name="sig_wl_rate">꽂은 기기에 %1$s 출력이 없어 유선 무손실을 쓰지 않습니다.</string>
+    <string name="sig_wl_taken">다른 앱이 꽂은 기기의 출력을 바꿨습니다. 다음 곡에서 다시 요청합니다.</string>
+    <string name="sig_wl_through">그대로 통과</string>
+    <string name="sig_wl_through_note">재 보니 바뀐 샘플 없음. 크로스페이드, 음량 평준화, 밸런스, 페이드 꺼짐</string>
+    <string name="sig_wl_touched">방금 소리가 바뀜</string>
+    <string name="sig_wl_touched_note">멈추거나 자리를 옮긴 직후에는 딸깍 소리를 막느라 잠깐 이렇게 보임</string>
+    <string name="sig_wl_asked_opened">요청 %1$s, 열린 것 %2$s</string>
+    <string name="sig_wl_asked_refused">요청 %1$s, 거절됨</string>
+    <string name="sig_wl_ordinary">일반 재생으로 나갑니다.</string>
+    <string name="sig_wl_asked_unread">%1$s를 요청했지만 어떻게 열렸는지 읽지 못함</string>
+    <string name="sig_wl_asked_note">요청 %1$s. 곡과 같은 속도, 다른 앱 소리와 섞일 수 있음</string>
+    <string name="sig_wired_rates_on_note">%1$s은 여기 꽂은 기기를 44.1kHz를 포함해 곡의 속도에 맞춰 열 수 있습니다. 유선 무손실이 켜져 있어 내 기기와 음악 서버의 곡을 이렇게 엽니다.</string>
 </resources>

@@ -4,6 +4,7 @@ import android.media.MediaDataSource
 import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.core.ffi.SourceNet
 import com.oneuibook.siren.next.core.ffi.YtmBytes
+import com.oneuibook.siren.next.core.ffi.YtmFilm
 import com.oneuibook.siren.next.core.ffi.YtmHost
 import com.oneuibook.siren.next.core.ffi.YtmPremium
 import com.oneuibook.siren.next.core.ffi.YtmStopped
@@ -121,6 +122,9 @@ object YtmStream {
     /** [videoId]'s bytes for the player, its address asked for first; null when nobody gave one. Nothing is written to a file. */
     fun open(videoId: String): MediaDataSource? = core.bytes(videoId.wire())?.let { YtmSource(it) }
 
+    /** [videoId]'s picture beside its sound (docs/VIDEO_PLAN.md V1), read in memory only; nothing is asked for yet. */
+    fun film(videoId: String): YtmFilm = core.film(videoId.wire())
+
     /**
      * How long each song's address took, for the self test (2.8.5: where the time between a tap and the sound goes): the
      * steps in ms. Video ids and client names; no address, cookie or token.
@@ -160,6 +164,12 @@ object YtmStream {
 
     /** Plan Y0, the device probe: what every client answers for [videoId] and whether its bytes come. Nothing is played or kept. */
     fun probe(videoId: String): Probe = core.probe(videoId.wire()).let { Probe(it.status, it.summary, it.detail) }
+
+    /** The same for the video's picture (docs/VIDEO_PLAN.md V0); its lines do not name the video. */
+    fun probePicture(videoId: String): Probe = core.probePicture(videoId.wire()).let { Probe(it.status, it.summary, it.detail) }
+
+    /** The song whose up-next the self test asks about when none of YouTube Music's plays: one that has an official video. */
+    const val PROBE_SONG = "m9SMT5ipbxk"
 }
 
 /** The core's stream of a song as the player's data source. */

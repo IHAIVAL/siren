@@ -134,6 +134,7 @@ object MirrorCanvas {
         }
         val out = IntArray(s * s)
         for (y in 0 until s) {
+            if (y and 31 == 0) Moving.breath()
             val v = (y - m + 0.5f) / c
             val row = y * s
             for (x in 0 until s) {

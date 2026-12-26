@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The test app's sleep mode (rest/Dormant.kt), Settings > Debug -->
+<!-- The test app's sleep mode (rest/Dormant.kt) and the resting Spotify player (spotify/SpotifyWebDevice.kt), Settings > Debug -->
 <resources>
     <string name="test_sleep">Sleep mode (test app)</string>
     <string name="test_sleep_note">While on, this test app does nothing at all when it isn\'t used: 3 minutes off screen with nothing playing, it ends itself and wakes only when you open it or press its widget. Turn it off to test My Siren devices or liked songs made ready ahead with the app closed.</string>
+    <string name="web_player_rests">Rest the paused Spotify player (test app)</string>
+    <string name="web_player_rests_note">While on, the hidden web player behind Spotify playback rests 30 seconds after a song is paused, and wakes when you press play. Playing again after a long pause may take a little longer; how long it took is in the self test.</string>
 </resources>

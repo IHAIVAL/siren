@@ -18,6 +18,7 @@
     <string name="a11y_like">いいね</string>
     <string name="a11y_add">プレイリストに追加</string>
     <string name="a11y_more">その他</string>
+    <string name="a11y_back">戻る</string>
     <string name="output_title">再生デバイス</string>
     <string name="output_here">このスマートフォンで</string>
     <string name="output_connect">Spotify Connect デバイス</string>

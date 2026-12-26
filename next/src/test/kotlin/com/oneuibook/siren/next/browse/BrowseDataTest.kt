@@ -62,6 +62,31 @@ class BrowseDataTest {
         assertEquals(2, n)
     }
 
+    /**
+     * 12-25, the home's test in the build now and then counted one request too many: a page looks at what is kept, finds it
+     * old, and before it asks another page's question for the same thing is answered. That answer is there: not sent again.
+     */
+    @Test fun anAnswerThatCameWhileAnotherPageLookedIsNotAskedForAgain() {
+        val f = Fixtures("cache_two")
+        val path = "/me/playlists?limit=50"
+        f.ok(path, Fixtures.page(Fixtures.playlist("p1", "A")))
+        val looked = java.util.concurrent.CountDownLatch(1); val answered = java.util.concurrent.CountDownLatch(1)
+        val held = java.util.concurrent.atomic.AtomicBoolean(true)
+        // (the second page stands still at its first look at the clock: how old is what is kept)
+        val s = SpotifyBrowse(f.api, f.dir) {
+            val now = f.clock
+            if (Thread.currentThread().name == "second" && held.compareAndSet(true, false)) { looked.countDown(); answered.await(20, java.util.concurrent.TimeUnit.SECONDS) }
+            now
+        }
+        s.get(path)
+        f.clock += SpotifyBrowse.freshMs(path) + 60_000L
+        f.sent.clear()
+        val second = kotlin.concurrent.thread(name = "second") { s.get(path) }
+        assertTrue(looked.await(20, java.util.concurrent.TimeUnit.SECONDS))
+        s.get(path); answered.countDown(); second.join(20_000)
+        assertEquals(listOf("GET $path"), f.sent.toList())
+    }
+
     @Test fun savedOnlyNeverTouchesTheNetwork() {
         val f = Fixtures("cache2")
         f.ok("/me/albums?limit=50", Fixtures.saved(Fixtures.album("b1", "X", "Y"), key = "album"))
@@ -443,6 +468,36 @@ class BrowseDataTest {
     }
 
     /**
+     * Audit BROWSE1-3: a page of the liked list read while a take-back still waits to go to Spotify (the library, the liked
+     * page, home's shelf) does not bring the ✓ back; nor does such a page read before, once the take-back went.
+     */
+    @Test fun aPageOfTheLikedListDoesNotBringATakenBackTickBack() {
+        val f = Fixtures("like7")
+        f.ok(LikedSongs.FIRST, likedPage(listOf("s1", "s2", "s3"), 0))
+        val l = LikedSongs(f.spotify, f.now, f.prefs, java.io.File(f.dir, "liked_list.json"), sleep = {}) { f.clock }
+        val waiting = mutableMapOf<String, Boolean>("s2" to false, "s4" to true)
+        l.held = { waiting[it] }
+        l.learn(listOf("s1", "s2", "s3", "s4"))
+        assertEquals("not shown before: the take-back counts all the same", setOf("s1", "s3", "s4"), l.ids.value)
+        waiting["s3"] = false
+        l.drop("s3")
+        l.learn(listOf("s1", "s2", "s3"))
+        assertEquals(setOf("s1", "s4"), l.ids.value)
+        waiting.clear()
+        l.learn(listOf("s1", "s3"))
+        assertFalse("sent; the page is still the old one", l.isLiked("s3"))
+        // liked once more in Spotify's own app: the whole list read anew says so, and its pages are believed again
+        l.check(listOf("s1"))
+        assertEquals(setOf("s1", "s2", "s3"), l.ids.value)
+        // the ♡'s own waiting take-backs count too
+        val q = com.oneuibook.siren.next.spotify.LikeQueue(f.prefs, { _, _ -> }, { 60_000L }, io = { it() }, later = { _, _ -> })
+        l.waiting = q
+        l.set("s1", false)
+        l.learn(listOf("s1", "s5"))
+        assertEquals(setOf("s2", "s3", "s5"), l.ids.value)
+    }
+
+    /**
      * 2.0.0 item 9, F4 (first connect used up the API): just connected, the first page's ✓ come at once and the rest of
      * the list is asked a minute later; the next day's check does not wait.
      */
@@ -666,13 +721,48 @@ class BrowseDataTest {
         assertEquals("no lookup of the playlist", listOf("GET /me/player/recently-played?limit=50"), f.sent)
     }
 
-    @Test fun homeOrderKeepsOnlyAWholeValidOrder() {
+    /** Spotify's home as it listed its rows until 3.19 (homeSpecs then): the five had their places in the order set for them, the rest stood fixed. */
+    private fun homeBefore(five: List<String>?): List<String> {
+        val user = (five?.takeIf { it.size == 5 && it.toSet() == HomePrefs.USER_ROWS.toSet() } ?: HomePrefs.USER_ROWS).iterator()
+        return listOf(null, "made", "again", "today", "newforyou", null, null, "liked", "savedalbums", null, "artistrecords", "newalbums", null).map { it ?: user.next() }
+    }
+
+    /** User 12-26 (the board of home's rows): every row can be moved, and nobody's home changes by the update alone. */
+    @Test fun homeStandsAsItDidUntilItsRowsAreMoved() {
         val f = Fixtures("prefs1")
         val p = HomePrefs(f.prefs)
-        p.setOrder(listOf("charts", "recent"))
-        assertEquals(HomePrefs.USER_ROWS, p.order())
-        p.setOrder(listOf("charts", "recent", "foryou", "artists", "playlists"))
-        assertEquals("charts", p.order()[0])
+        assertEquals(homeBefore(null), p.order())
+        for (five in listOf(listOf("charts", "recent", "foryou", "artists", "playlists"), HomePrefs.USER_ROWS.reversed(), listOf("recent", "playlists", "charts", "foryou", "artists"),
+            HomePrefs.USER_ROWS, /* neither whole nor right */ listOf("charts", "recent"), listOf("a", "b", "c", "d", "e"), listOf("recent", "recent", "foryou", "artists", "charts"))) {
+            f.prefs.edit().putString("home_order", five.joinToString(",")).commit()
+            assertEquals(five.toString(), homeBefore(five), p.order())
+        }
+        val m = f.model
+        fun specs() = homeSpecs(m, f.ctx).map { when (it) { is Shelf -> it.key; is MixRow -> it.id; else -> it as String } }
+        f.prefs.edit().putString("home_order", "charts,recent,foryou,artists,playlists").commit()
+        val rows = homeBefore(listOf("charts", "recent", "foryou", "artists", "playlists")).flatMap { if (it == "artistrecords") listOf("artistrecords0", "artistrecords1") else listOf(it) }
+        assertEquals("home lists them so", rows, specs())
+        m.homePrefs.set("today", false); m.homePrefs.set("recent", false)
+        assertEquals("but for those switched off", rows - "today" - "recent", specs())
+    }
+
+    @Test fun homeOrderHasEveryRowOnceWhateverWasKept() {
+        val f = Fixtures("prefs2")
+        val p = HomePrefs(f.prefs)
+        val moved = listOf("charts") + (HomePrefs.FIRST - "charts")
+        p.setOrder(moved)
+        assertEquals(moved, p.order())
+        for (kept in listOf("charts,recent", "", "nonsense,charts,charts,liked", HomePrefs.FIRST.reversed().joinToString(","))) {
+            f.prefs.edit().putString("home_order_all", kept).commit()
+            assertEquals(kept, HomePrefs.FIRST.size, p.order().size)
+            assertEquals(kept, HomePrefs.FIRST.toSet(), p.order().toSet())
+        }
+        // (one the order doesn't know comes after the one it follows at first)
+        f.prefs.edit().putString("home_order_all", (listOf("charts") + (HomePrefs.FIRST - "charts" - "again")).joinToString(",")).commit()
+        assertEquals("made", p.order().let { it[it.indexOf("again") - 1] })
+        f.prefs.edit().putString("home_order", "charts,recent,foryou,artists,playlists").commit()
+        p.resetOrder()
+        assertEquals("as at first, the old order gone too", HomePrefs.FIRST, p.order())
     }
 
     @Test fun searchHistoryKeepsTenNewestFirst() {

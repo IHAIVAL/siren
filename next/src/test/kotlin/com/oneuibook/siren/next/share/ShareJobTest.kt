@@ -29,7 +29,11 @@ class ShareJobTest {
     /** Credits, blanks and the borrowed-timing note never go on a picture; a line's translation does, its pronunciation does not. */
     @Test fun onlySungLinesWithTheirTranslations() {
         val job = ShareJob.lyrics(t, words, 1)
-        assertEquals(listOf(ShareLine("first", "첫 줄"), ShareLine("again"), ShareLine("again"), ShareLine("last", "마지막")), job.lines)
+        assertEquals(listOf(ShareLine("first", "첫 줄"), ShareLine("again"), ShareLine("again"), ShareLine("last", "마지막")), job.lines.map { it.copy(sung = null) })
+        // when each is sung goes with it, for a film; lyrics without times have none
+        assertEquals(listOf(8_000L, 12_000L, 18_000L, 22_000L), job.lines.map { it.sung!!.startMs })
+        for (l in job.lines) assertEquals(l.text.length, l.sung!!.spans.last().toChar)
+        assertEquals(listOf(null, null), ShareJob.lyrics(t, Lyrics(listOf(Line(-1, 0, "one"), Line(-1, 0, "two")), synced = false), 0).lines.map { it.sung })
         assertEquals(1, job.at)
         assertEquals("Paper Moon" to "Made Up Band", job.title to job.artist)
     }

@@ -3,7 +3,7 @@ package com.oneuibook.siren.next.net
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Music servers as the lists see them: none on the PC yet (settings.netMusic() gives null), so this only has their names. */
+/** Music servers as the lists see them, for ui/'s own build, which has none (settings.netMusic() gives null). The PC app takes the phone's (desktop/build.gradle.kts). */
 class NetMusic internal constructor() {
     data class Status(val scanning: Boolean = false)
     class Source internal constructor(val id: String) { fun label(): String = id }

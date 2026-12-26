@@ -62,3 +62,14 @@ Changes made here (Siren, 12-06):
   than the row. `balancedLineBreaks` (`internal/text/LineBreakBoundaries.kt`) had evened the rows over all of ICU's places,
   which are between any two Hangul syllables or kana; its places now carry a rank where they had a penalty
   (`internal/text/BalancedTextWrapping.kt`, `profile/CjkProfile.kt`, `internal/preparation/LyricsPreparation.kt`).
+- 12-25 (user, recordings of the 폴드 split ↔ full window, "전환시 가사 깜빡임, 크기 전환 어색함"): a line on its own (`KaraokeLineText`,
+  the app's preview) hands `rememberLyricsScene` a `warmUp` too (`warmShownLines` for its one line): laid out anew for another
+  width or size, it stays as it is until the new one's picture is made. 2.7.0 had given this to the page only; the line was
+  blank for a frame or two after every way. `LyricsHooks.blanked` counts the times lines on screen give way to the same
+  lyrics with none of their pictures made (0 is right; `LyricsRenderResources.pictured`). `KaraokeLineText(onPictured)`: told once the
+  line's picture is made, for the app's preview, which has a line of its own for either end of that way
+  (`ui/PreviewEnds.kt`) and shows the second only when there is something of it to draw.
+- 3.18.x (docs/STUTTER_ROUND3_PLAN.md U1): `LyricsAnchor.Moving`: the sung line's place as a value read while the list is laid
+  out. The app's plateau and with it that place move on every frame of the page's coming and going, and each of them had
+  composed the whole page anew; the list's padding (`MovingPadding` in `KaraokeLyricsView.kt`) reads it in measure alone.
+  The published anchors are as they were.

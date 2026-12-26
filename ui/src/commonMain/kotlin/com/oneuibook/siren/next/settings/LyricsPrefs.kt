@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
  * Settings > Lyrics as the player's lyrics code reads them (old Lyrics prefs): online lyrics on or off, translations
  * shown, the lines' size, and each provider's switch and place in its group. The two groups (user 12-02 "두 묶음으로")
  * are the synced-lyrics sources and the sources that fill in translations, pronunciation or plain lyrics; each keeps its
- * own order. [version] goes up on every change, so the player drops what it found with the old settings.
+ * own order. [version] goes up on every change but the lines' size's ([sizes]), so the player drops what it found with the old settings.
  */
 class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -> Boolean) {
     companion object {
@@ -62,6 +62,9 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
     private val v = MutableStateFlow(0)
     val version: StateFlow<Int> = v
     private fun changed() { v.value++ }
+    private val sized = MutableStateFlow(0)
+    /** Goes up when a size changes: the lines are drawn anew, and nothing is looked up. */
+    val sizes: StateFlow<Int> = sized
 
     fun online() = prefs.getBoolean(ONLINE, true)
     fun setOnline(on: Boolean) { prefs.edit().putBoolean(ONLINE, on).apply(); changed() }
@@ -106,7 +109,7 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
 
     /** In 1sp steps. */
     fun setSp(s: Size, v: Float) {
-        prefs.edit().putFloat(s.spKey, Math.round(v.coerceIn(SP_MIN, SP_MAX)).toFloat()).apply(); changed()
+        prefs.edit().putFloat(s.spKey, Math.round(v.coerceIn(SP_MIN, SP_MAX)).toFloat()).apply(); sized.value++
     }
 
     fun on(id: String) = prefs.getBoolean(key(id), id !in KOREAN_ONLY || korean())

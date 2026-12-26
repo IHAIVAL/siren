@@ -16,11 +16,13 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.ui.Frames
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -35,6 +37,9 @@ import org.robolectric.shadows.ShadowLooper
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-mdpi")
 class PlayingBarsTest {
+    /** (an earlier test may have left the main thread's Compose waiting: no bar would come) */
+    @Before fun fresh() = Frames.fresh()
+
     private fun song(i: Int) = BrowseItem("track", "t$i", "spotify:track:t$i", "Song $i", "Artist")
 
     @Test fun theRowIsThePlayersSongBySourceAndId() {

@@ -83,6 +83,33 @@ class CanvasStoreTest {
         assertEquals(2, f.matches.size)
     }
 
+    /** docs/SHARE_CLIP_PLAN.md 2: one song's clip for sharing it, by the player's rules and without a trace in what the player shows. */
+    @Test fun oneSongsClipAlone() {
+        val r = Rig()
+        fun t(x: String) = state(x).track!!
+        r.answers = { u -> if (u.endsWith(b)) CanvasStore.Answer(null) else CanvasStore.Answer(clipUrl) }
+        assertEquals("$a.mp4", r.store.once(t(a))!!.file.name)
+        assertEquals("$a.mp4", r.store.once(t(a))!!.file.name)
+        assertEquals("from its file the second time", 1, r.asked.size)
+        assertTrue(r.store.ready.value.isEmpty())
+        // none: written down as for the player
+        assertNull(r.store.once(t(b))); assertNull(r.store.once(t(b)))
+        assertEquals(2, r.asked.size)
+        // on a metered network a new song is not asked for, a kept one is there; off: neither
+        r.metered = true
+        assertNull(r.store.once(t(c))); assertEquals("$a.mp4", r.store.once(t(a))!!.file.name)
+        assertEquals(2, r.asked.size)
+        r.mode = CanvasStore.Mode.OFF
+        assertNull(r.store.once(t(a)))
+        // a fault here does not keep the player from asking when the song comes
+        r.mode = CanvasStore.Mode.WIFI; r.metered = false
+        r.answers = { null }
+        assertNull(r.store.once(t(c)))
+        r.answers = { CanvasStore.Answer(clipUrl) }
+        r.store.follow(state(c))
+        assertEquals(setOf(id(c)), r.store.ready.value.keys)
+    }
+
     /** 3.16.0 (UNIFIED_GAPS_PLAN 1, item 7): a file shows its Spotify twin's Canvas once that twin is known; it is not looked for. */
     @Test fun aFileGetsItsKnownSpotifyTwinsClip() {
         val r = Rig()

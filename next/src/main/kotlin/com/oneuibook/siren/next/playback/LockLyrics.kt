@@ -30,13 +30,15 @@ class LockLyrics(
     private val later: (Long, () -> Unit) -> Unit,
     /** The line changed: the session is asked to read it again. */
     private val changed: () -> Unit,
+    /** While a car is on: whether the line is wanted there (the session is one for the car and the lock screen); null: no car. */
+    private val car: () -> Boolean? = { null },
 ) {
     /** The line the session shows now (null: the song's title). */
     var line: String? = null
         private set
     private var ticking = false
 
-    val on: Boolean get() = prefs.getBoolean(PREF, false)
+    val on: Boolean get() = car() ?: prefs.getBoolean(PREF, false)
 
     /** The player, the lyrics or the setting changed: the line now, and the tick while a song plays. */
     fun follow() {

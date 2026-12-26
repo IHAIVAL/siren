@@ -96,6 +96,8 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
     override fun toggle() = brain.toggle()
     override fun next() = brain.next()
     override fun previous() = brain.previous()
+    /** The song before from anywhere in this one, where [previous] goes to its start first (a swipe on the cover). */
+    fun previousSong() = brain.previousSong()
     override fun seek(ms: Long) = brain.seek(ms)
     override fun toggleShuffle() = brain.toggleShuffle()
     override fun cycleRepeat() = brain.cycleRepeat()
@@ -122,6 +124,8 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
      * has [e] too, else what plays becomes the app's queue, the playing song not cut. [Added.BY_SPOTIFY]: Spotify is asked.
      */
     fun enqueue(e: Entry, next: Boolean): Added = brain.enqueue(e.wire(), next)
+    /** The same with several, in their order. */
+    fun enqueueAll(l: List<Entry>, next: Boolean): Added = brain.enqueueAll(l.map { it.wire() }, next)
 
     /** A YouTube Music song's radio (user 12-12): [seed] plays, its radio follows, named [name]. */
     fun playYtmRadio(seed: LocalSong, name: String) = brain.playRadio(seed.core(), name.wire())
@@ -201,8 +205,9 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
         override fun libraryRead() = app.libraryRead()
         override fun file(e: CoreEntry): PhoneSong? = app.file(Entry.of(e))?.core()
         override fun loggedIn() = app.loggedIn()
-        override fun findLocal(e: CoreEntry): CoreEntry? = app.findLocal(Entry.of(e))?.wire()
-        override fun findOnSpotify(e: CoreEntry, ticket: ULong) = app.findOnSpotify(Entry.of(e)) { brain.foundOnSpotify(ticket, it?.wire()) }
+        override fun findLocal(e: CoreEntry): CoreEntry? = app.findLocal(Entry.of(e)).also { looked(e, "local", it) }?.wire()
+        override fun findOnSpotify(e: CoreEntry, ticket: ULong) = app.findOnSpotify(Entry.of(e)) { looked(e, "spotify", it); brain.foundOnSpotify(ticket, it?.wire()) }
+        private fun looked(e: CoreEntry, on: String, found: Entry?) = EventLogs.looked(e.title, e.source, on, found?.trackId()?.value)
         override fun confirm(e: CoreEntry, same: CoreEntry, ticket: ULong) = app.confirm(Entry.of(e), Entry.of(same)) { brain.answered(ticket, it) }
 
         override fun pageLevel(k: Float) = app.pageLevel(k)

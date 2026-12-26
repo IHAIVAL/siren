@@ -8,10 +8,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -79,22 +81,18 @@ object YtmHome {
     private fun Home(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         val win = rememberWin()
         val railSq = rememberRailDp()
-        var chip by rememberSaveable { mutableStateOf<String?>(null) }
-        var chips by remember { mutableStateOf(emptyList<YtmLink>()) }
         var again by remember { mutableIntStateOf(0) }
-        val picked = chips.firstOrNull { it.params == chip }
-        val st = rememberFeed("home|${chip.orEmpty()}|${account()}", again) { YtmFeeds.home(catalog, picked) }
+        val moods = rememberHomeMoods()
+        val st = rememberHome(moods, again)
         val base = st.feed
-        // (home's chips come with the unfiltered page; a chip's page keeps them as they were)
-        LaunchedEffect(base) { if (base != null && base.chips.isNotEmpty() && chip == null) chips = base.chips }
         var tail by remember(base) { mutableStateOf<YtmFeed?>(null) }
         val shown = base?.let { b -> tail?.let { b.plus(it) } ?: b }
         PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { again++ }) {
-            if (chips.isNotEmpty()) item(key = "chips") {
+            if (moods.chips.isNotEmpty()) item(key = "chips") {
                 LazyRow(Modifier.testTag(TAG_YTM_CHIPS).padding(top = 6.dp, bottom = 2.dp), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { Chip(stringResource(R.string.ytm_home_all), chip == null) { chip = null } }
-                    items(chips, key = { it.params }) { c -> Chip(c.title, c.params == chip) { chip = if (c.params == chip) null else c.params } }
+                    item { Chip(stringResource(R.string.ytm_home_all), moods.picked == null) { moods.picked = null } }
+                    items(moods.chips, key = { it.params }) { c -> Chip(c.title, moods.on(c)) { moods.tap(c) } }
                 }
             }
             if (shown == null || shown.shelves.isEmpty() && st.failed) {
@@ -116,7 +114,42 @@ object YtmHome {
         }
     }
 
-    /** A home shelf: songs in card columns (quick picks), anything else as a row of covers (artists round). */
+    /** Home's mood chips and the one picked ([picked]; null: all of home). The one picked is there again when home is come back to. */
+    internal class HomeMoods(kept: MutableState<YtmLink?>) {
+        var picked by kept
+        /** Home's chips as its unfiltered page last had them (a chip's own page has none). */
+        internal var all by mutableStateOf(YtmKeep.memory(homeKey(null))?.chips.orEmpty())
+        /** (the one picked alone, until the others are known: there is a way back to all of home from it) */
+        val chips: List<YtmLink> get() = all.ifEmpty { listOfNotNull(picked) }
+        fun on(c: YtmLink) = c.params == picked?.params
+        fun tap(c: YtmLink) { picked = if (on(c)) null else c }
+    }
+
+    private val LINK = listSaver<YtmLink?, String>({ l -> l?.let { listOf(it.title, it.browseId, it.params) }.orEmpty() }, { if (it.isEmpty()) null else YtmLink(it[0], it[1], it[2]) })
+
+    @Composable
+    internal fun rememberHomeMoods(): HomeMoods {
+        YtmKeep.use(LocalContext.current.cacheDir)
+        val picked = rememberSaveable(stateSaver = LINK) { mutableStateOf<YtmLink?>(null) }
+        val moods = remember { HomeMoods(picked) }
+        LaunchedEffect(moods) {
+            if (moods.all.isEmpty()) withContext(Dispatchers.IO) { YtmKeep.saved(homeKey(null)) }?.let { if (moods.all.isEmpty()) moods.all = it.chips }
+        }
+        return moods
+    }
+
+    /** Home, or what it has for the mood picked in [moods]. */
+    @Composable
+    internal fun rememberHome(moods: HomeMoods, again: Int): FeedState {
+        val picked = moods.picked
+        val st = rememberFeed(homeKey(picked), again) { YtmFeeds.home(catalog, picked) }
+        LaunchedEffect(st.feed) { st.feed?.let { if (picked == null && it.chips.isNotEmpty()) moods.all = it.chips } }
+        return st
+    }
+
+    private fun homeKey(mood: YtmLink?) = "home|${mood?.params.orEmpty()}|${account()}"
+
+    /** A home shelf: songs in card columns (quick picks), anything else as a row of covers (artists round); all albums and playlists: it folds at the edge ([RailWidth]). */
     @Composable
     internal fun ShelfRow(m: BrowseModel, a: BrowseActions, s: YtmShelf, number: Int, size: Dp, mark: Source? = null, liked: Set<String> = emptySet()) {
         Column {
@@ -126,8 +159,7 @@ object YtmHome {
                 TrackColumns(songs.map(Ytm::item), { "ytm:" + it.id in liked }) { i -> a.playYtm(songs, i) }
             } else {
                 val cards = s.items.map(Ytm::item)
-                // (flat: the rails that scale are only the three the user asked for, HomeMotionTest)
-                Rail(cards, size, key = { it.uri }) { i, it ->
+                Rail(cards, size, key = { it.uri }, scaled = RailWidth.holdsCovers(cards)) { i, it ->
                     CoverCard(it, size) { tap(m, a, s, s.items[i]) }
                 }
             }
@@ -139,7 +171,7 @@ object YtmHome {
      * [FEED_AGAIN_MS] after the last time unless [askAgain] was called.
      */
     @Composable
-    internal fun rememberHomeFeed(again: Int): YtmFeed? = rememberFeed("home||${account()}", again, FEED_AGAIN_MS) { fuller(YtmFeeds.home(catalog, null)) }.feed
+    internal fun rememberHomeFeed(again: Int): YtmFeed? = rememberFeed(homeKey(null), again, FEED_AGAIN_MS) { fuller(YtmFeeds.home(catalog, null)) }.feed
 
     /** [f] with the pages after it, [MORE_PAGES] at most, until it has something for each of the unified home's rows. */
     private fun fuller(f: YtmFeed): YtmFeed {
@@ -250,7 +282,7 @@ object YtmHome {
     // ---- items
 
     /** A tapped card: a song or video plays with the shelf's songs after it; an album, playlist or artist opens its page. */
-    private fun tap(m: BrowseModel, a: BrowseActions, s: YtmShelf, it: YtmItem) {
+    internal fun tap(m: BrowseModel, a: BrowseActions, s: YtmShelf, it: YtmItem) {
         if (it.playable) {
             val songs = s.playable
             a.playYtm(songs, songs.indexOfFirst { x -> x.id == it.id }.coerceAtLeast(0))
@@ -275,7 +307,7 @@ object YtmHome {
 
     /** [load] read off the main thread: what was kept first (memory at once, the disk a frame later), then fresh. */
     @Composable
-    private fun rememberFeed(key: String, again: Int, freshMs: Long = 0, /** [freshMs] counts from when it was kept, not only within this run. */ kept: Boolean = false, load: () -> YtmFeed): FeedState {
+    internal fun rememberFeed(key: String, again: Int, freshMs: Long = 0, /** [freshMs] counts from when it was kept, not only within this run. */ kept: Boolean = false, load: () -> YtmFeed): FeedState {
         YtmKeep.use(LocalContext.current.cacheDir)
         var feed by remember(key) { mutableStateOf(YtmKeep.memory(key)) }
         var failed by remember(key) { mutableStateOf(false) }

@@ -5,9 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +31,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,6 +68,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.art.CoverPalette
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.tap
 import kotlin.math.roundToInt
 
 const val TAG_SCOPES = "search_scopes"
@@ -99,7 +104,7 @@ internal object SearchParts {
         }
     }
 
-    private fun kindName(k: SearchKind): Int = when (k) {
+    internal fun kindName(k: SearchKind): Int = when (k) {
         SearchKind.SONGS -> R.string.songs
         SearchKind.ALBUMS -> R.string.albums
         SearchKind.ARTISTS -> R.string.artists
@@ -139,12 +144,14 @@ internal object SearchParts {
 
     // ---- a search sent: the top result's card, four songs, the shelves
 
-    fun LazyListScope.results(u: SearchUi, s: SearchState, t: SearchTaps, m: BrowseModel, a: BrowseActions, liked: State<Set<String>>) {
+    fun LazyListScope.results(u: SearchUi, s: SearchState, t: SearchTaps, m: BrowseModel, a: BrowseActions, liked: State<Set<String>>,
+                              /** The songs' table, where "노래" is picked and the page has room for one. */
+                              table: TableUse? = null) {
         if (u.nothing) { item(key = "nothing") { Caption(stringResource(R.string.no_results)); if (u.signIn) SignIn() }; return }
         if (u.kind != null) {
             item(key = "gap") { Spacer(Modifier.height(8.dp)) }
-            rows("row", u.rows, u, t, liked)
-            if (u.songBones > 0) item(key = "bones") { Skeleton.TrackRows(u.songBones) }
+            if (table != null && u.kind == SearchKind.SONGS) songs(table) else rows("row", u.rows, u, t, liked)
+            if (u.songBones > 0) item(key = "bones") { if (table != null) Skeleton.TableRows(u.songBones, table.cols.side) else Skeleton.TrackRows(u.songBones) }
             failed(u, t, late = false)
             failed(u, t, late = true)
             return
@@ -265,7 +272,7 @@ internal object SearchParts {
                 BasicText(t, Modifier.weight(1f).padding(start = 14.dp, top = 9.dp, bottom = 9.dp), style = TextStyle(fontSize = 16.sp, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (forget != null) {
                     val say = stringResource(R.string.search_forget, t)
-                    Icon(BIcon.CLOSE, look.text3, Modifier.size(40.dp, 36.dp).pressable(Press.ICON, forget).semantics { contentDescription = say }, size = 13f)
+                    Icon(BIcon.CLOSE, look.text3, Modifier.size(40.dp, 36.dp).pressable(Press.ICON, forget, tip = say).semantics { contentDescription = say }, size = 13f)
                 }
             }
             RowSeparator(56.dp, 14.dp)
@@ -274,7 +281,7 @@ internal object SearchParts {
 
     /** What a result is, before whose it is ("노래 · Vaundy"); a list of one kind leaves the word out. */
     @Composable
-    private fun line(h: Hit, word: Boolean): String {
+    internal fun line(h: Hit, word: Boolean): String {
         val it = h.item
         val name = when (h.kind) {
             SearchKind.SONGS -> R.string.search_kind_song
@@ -292,6 +299,23 @@ internal object SearchParts {
             else -> it.subtitle
         }
         return listOf(if ((word || who.isEmpty()) && name != null) stringResource(name) else "", who).filter { x -> x.isNotEmpty() }.joinToString(" · ")
+    }
+
+    /** The found songs [hits] in a table (docs/PC_REBUILD_PLAN.md §3.4); a row plays what it plays as a row here ([SearchTaps.tap]). */
+    @Composable
+    fun table(m: BrowseModel, a: BrowseActions, hits: List<Hit>, taps: SearchTaps, liked: State<Set<String>>, list: LazyListState): TableUse {
+        val byKey = remember(hits) { hits.associateBy { it.key } }
+        val t = rememberTrackTable(remember(hits) {
+            hits.mapIndexed { i, h -> TableSong(h.item, (i + 1).toString(), h.key, if (h.src == Source.YTM) h.item.artistName.ifEmpty { h.item.subtitle } else h.item.subtitle, h.marks, h.plays.item) }
+        })
+        t.finds = false
+        val top = with(LocalDensity.current) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + LocalPageHead.current.room + PageBar.SOLID_DP.dp).toPx() }
+        SideEffect { t.over = top }
+        val does = TableDoes({ order, i -> hits.getOrNull(order?.getOrNull(i ?: 0) ?: i ?: 0)?.let(taps::tap) })
+        val ids = liked.value
+        return rememberTable(m, a, t, does, { s -> s.item.id in ids || byKey[s.key]?.also?.any { it.item.id in ids } == true }, list) { s ->
+            byKey[s.key]?.plays?.takeIf { it.src == Source.YTM }?.let { YtmTapNote(taps.ytm, it.item.id) }
+        }
     }
 
     /** One result as a row: a song is the lists' song row, a video YouTube Music's, the rest a cover, a name and what it is. */
@@ -332,7 +356,7 @@ internal object SearchParts {
     private val tints = SearchPeek.Memo<List<Color>>(max = 32, keepMs = Long.MAX_VALUE / 2)
 
     @Composable
-    private fun tint(url: String?): List<Color>? {
+    internal fun tint(url: String?): List<Color>? {
         var c by remember(url) { mutableStateOf(url?.let { tints.get(it) }) }
         if (url != null && c == null) DisposableEffect(url) {
             var live = true
@@ -388,7 +412,7 @@ internal fun SourceMenu(s: SearchState, on: SearchScope) {
     val look = LocalLook.current
     var at by remember { mutableStateOf(Offset.Zero) }
     Box(Modifier.fillMaxSize().onGloballyPositioned { at = it.positionInWindow() }) {
-        if (s.choosing) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { s.choosing = false })
+        if (s.choosing) Box(Modifier.fillMaxSize().tap(Mark.NONE) { s.choosing = false })
         val chip: Rect = s.chipAt
         val shape = RoundedCornerShape(22.dp)
         Column(Modifier.offset { IntOffset((chip.left - at.x).roundToInt(), (chip.bottom - at.y + 6.dp.toPx()).roundToInt()) }.testTag(TAG_SCOPE_MENU)

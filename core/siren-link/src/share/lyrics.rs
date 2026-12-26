@@ -247,7 +247,7 @@ impl Kind for Lyrics {
         merge(a, b)
     }
 
-    fn keep(&mut self, key: &str, doc: &Value) {
+    fn keep(&mut self, key: &str, doc: &Value) -> bool {
         let d = Doc::of(doc);
         let had = self.link(key).map(|l| l.written()).unwrap_or_default();
         let relinked = d.link_text() != had;
@@ -277,6 +277,7 @@ impl Kind for Lyrics {
         if relinked {
             self.home.relinked(key);
         }
+        true
     }
 }
 

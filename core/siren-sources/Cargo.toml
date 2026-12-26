@@ -15,4 +15,5 @@ siren-sync = { workspace = true }
 siren-text = { workspace = true }
 
 [dev-dependencies]
+rustls = { workspace = true }
 siren-golden = { workspace = true }

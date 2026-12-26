@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.art.AppleMotion
 import com.oneuibook.siren.next.art.Clip
 import com.oneuibook.siren.next.art.MotionStore
@@ -72,7 +73,8 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
     val st by (m.local ?: return).state.collectAsState()
     val checks by m.checks.collectAsState()
     val sort = rememberLocalSort(m, ALBUM_SORT)
-    val tracks = rememberTracks(m, st, group, sort.value)
+    val table = tabled()
+    val tracks = rememberTracks(m, st, group, if (table) ALBUM_SORT.first else sort.value)
     if (tracks.isEmpty()) { NoSongs(m, a, st, group, padding); return }
     // (named by its first song, whatever the songs are sorted by; opened from a song's menu it comes with its name alone)
     val item = remember(st.songs, group.uri) { LocalLibrary.groupItem(group.uri, st.songs.filter { it.albumKey == group.uri }, true) }
@@ -86,15 +88,25 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
     val numbers = sort.value == "track"
     // (several discs, merged "Disc 1 / Disc 2" albums or disc tags: a heading before each)
     val discHeads = numbers && remember(tracks) { tracks.map { it.disc }.distinct().size > 1 }
-    CoverPageFrame(m, item.title, item.bigImage ?: item.image, padding, {}) { form ->
-        item(key = "head") {
-            Box(Modifier.fillMaxWidth().splitWidth(form.move).testTag(LocalPages.TAG_LIST)) {
-                AlbumHead.Head(item.bigImage ?: item.image, clip, item.title, item.subtitle, meta, notes, form.wideSide, form.narrowW, form.wideness, { whole = true },
-                    if (first.artist.isEmpty()) null else ({ m.open(Route.Detail(LocalLibrary.groupItem(first.artistKey, listOf(first), false))) }),
-                    { play(null, false) }, { play(null, true) }, null)
-            }
+    val onArtist: (() -> Unit)? = if (first.artist.isEmpty()) null else ({ m.open(Route.Detail(LocalLibrary.groupItem(first.artistKey, listOf(first), false))) })
+    if (table) {
+        var menu by remember { mutableStateOf(false) }
+        val covers = albumCovers(m, item, tracks)
+        LocalAlbumTable(m, a, item, padding, tracks, items, checks, meta, clip, notes, { whole = true }, onArtist) { menu = true }
+        if (menu) OverBars(m, "local_album") {
+            MenuSheet("local_album:" + item.uri, item.title, item.subtitle, item.image, buildList {
+                add(MenuEntry(stringResource(R.string.play_next), BIcon.PLAYLIST_GO) { m.menu.enqueueAll(a, items, true) })
+                add(MenuEntry(stringResource(R.string.add_to_queue), BIcon.LIST) { m.menu.enqueueAll(a, items, false) })
+                if (m.playlists != null) add(MenuEntry(stringResource(R.string.upl_add_all), BIcon.PLUS) { m.menu.sharing = SharePick(items, item.title, item.image) })
+                if (notes != null) add(MenuEntry(stringResource(R.string.album_notes_source), BIcon.INFO) { whole = true })
+                for ((label, does) in covers) add(MenuEntry(stringResource(label), BIcon.ALBUM, run = does))
+            }) { menu = false }
         }
-        places(m, a, item, items, centred = !form.wide)
+    } else CoverPageFrame(m, AlbumHead.Words(item.title, item.subtitle, meta, item.bigImage ?: item.image, { play(null, false) }, { play(null, true) }, clip = clip,
+        notes = notes, onNotes = { whole = true },
+        onArtist = onArtist),
+        padding, {}, tag = LocalPages.TAG_LIST) { form ->
+        places(m, a, item, items, lean = form.lean, modifier = form.item)
         item(key = "sorts") { AlbumChips(m, item, tracks, sort) }
         itemsIndexed(items, key = { _, it -> it.id }) { i, it ->
             Column {
@@ -103,7 +115,7 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
                 TrackRow(it, it.id in checks, { play(i, false) }, lead = if (numbers) (if (t.trackNo > 0) t.trackNo.toString() else "–") else null)
             }
         }
-        item(key = "count") { Caption(stringResource(R.string.n_tracks, tracks.size) + " · " + stringResource(R.string.n_minutes, tracks.sumOf { it.durationMs } / 60000)) }
+        item(key = "count") { Box(form.item) { Caption(stringResource(R.string.n_tracks, tracks.size) + " · " + stringResource(R.string.n_minutes, tracks.sumOf { it.durationMs } / 60000)) } }
     }
     if (whole && notes != null) AlbumNotesView.Whole(m, item.uri, item.title, item.image, notes) { whole = false }
 }
@@ -152,26 +164,31 @@ private fun albumLine(lib: LocalLibrary?, tracks: List<LocalSong>): String {
 /** The album's chips: a server's songs kept on the phone, the sorts, its cover changed or put back. */
 @Composable
 private fun AlbumChips(m: BrowseModel, item: BrowseItem, tracks: List<LocalSong>, sort: MutableState<String>) {
-    val lib = m.local ?: return
+    val covers = albumCovers(m, item, tracks)
+    LocalChips(ALBUM_SORT, sort, tracks.mapNotNull { it.net }) {
+        for ((label, does) in covers) item { Chip(stringResource(label), false, does) }
+    }
+}
+
+/** What can be done with the album's cover: changed, and put back once it was. */
+@Composable
+private fun albumCovers(m: BrowseModel, item: BrowseItem, tracks: List<LocalSong>): List<Pair<Int, () -> Unit>> {
+    val lib = m.local ?: return emptyList()
     val app = app()
     val first = tracks.first()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) lib.setCover(item.uri, uri.toString()) }
-    LocalChips(ALBUM_SORT, sort, tracks.mapNotNull { it.net }) {
+    return buildList {
         // (3.6.0 item 3: one way to an album's cover, "커버 편집" as the player's ⋮ opens it; an old "커버 변경" cover still
         // shows, and "원래 커버로" takes both off)
-        item {
-            Chip(stringResource(R.string.cover_set), false) {
-                if (app != null) app.myMotionAsk = MyMotionAsk(null, first.artist, first.albumGroup ?: first.album, first.art.ifEmpty { null }, item.uri)
-                else runCatching { pick.launch(arrayOf("image/*")) }
-            }
-        }
+        add(R.string.cover_set to {
+            if (app != null) app.myMotionAsk = MyMotionAsk(null, first.artist, first.albumGroup ?: first.album, first.art.ifEmpty { null }, item.uri)
+            else runCatching { pick.launch(arrayOf("image/*")) }
+        })
         // (the songs' picture key changes with the cover, so this is read again when it does)
-        if (first.art.startsWith("file://")) item {
-            Chip(stringResource(R.string.cover_reset), false) {
-                lib.clearCover(item.uri)
-                if (app != null) m.ui.launch(Dispatchers.IO) { app.myMotion.unbindAlbum(first.artist, first.albumGroup ?: first.album, item.uri) }
-            }
-        }
+        if (first.art.startsWith("file://")) add(R.string.cover_reset to {
+            lib.clearCover(item.uri)
+            if (app != null) m.ui.launch(Dispatchers.IO) { app.myMotion.unbindAlbum(first.artist, first.albumGroup ?: first.album, item.uri) }
+        })
     }
 }
 
@@ -184,7 +201,8 @@ internal fun LocalArtistPage(m: BrowseModel, a: BrowseActions, group: BrowseItem
     val st by (m.local ?: return).state.collectAsState()
     val checks by m.checks.collectAsState()
     val sort = rememberLocalSort(m, LIST_SORT)
-    val tracks = rememberTracks(m, st, group, sort.value)
+    val table = tabled()
+    val tracks = rememberTracks(m, st, group, if (table) LIST_SORT.first else sort.value)
     if (tracks.isEmpty()) { NoSongs(m, a, st, group, padding); return }
     val item = remember(st.songs, group.uri) { LocalLibrary.groupItem(group.uri, st.songs.filter { it.artistKey == group.uri && !it.twin }, false) }
     val items = remember(tracks) { tracks.map(LocalLibrary::item) }
@@ -194,11 +212,19 @@ internal fun LocalArtistPage(m: BrowseModel, a: BrowseActions, group: BrowseItem
     val state = rememberLazyListState()
     val edge = with(LocalDensity.current) { 280.dp.toPx() }
     val past by remember(state, edge) { derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > edge } }
+    @Composable fun hero(play: () -> Unit, shuffle: () -> Unit) = ArtistHero(item.title, there?.head?.let { it.bigImage ?: it.image } ?: item.bigImage, null, null, past, play, shuffle,
+        scrolled = { if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset.toFloat() else 0f })
+    if (table) {
+        val t = rememberLocalTable(m, items)
+        val does = localDoes(a, tracks, item)
+        val net = com.oneuibook.siren.next.settings.netMusic()
+        TablePage(m, a, item.title, padding, t, does, { it.item.id in checks }, list = state, washed = false,
+            before = { places(m, a, item, items, centred = true); item(key = "find") { FindRow(t, net, tracks.mapNotNull { it.net }) } },
+            after = { if (about != null) item(key = "about") { ArtistAbout(about) } }) { hero({ t.playAll(does) }, { t.shuffle(does) }) }
+        return
+    }
     PageFrame(item.title, padding, onBack = { m.back() }, state = state, fullBleed = true) {
-        item(key = "hero") {
-            ArtistHero(item.title, there?.head?.let { it.bigImage ?: it.image } ?: item.bigImage, null, null, past, { play(null, false) }, { play(null, true) },
-                scrolled = { if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset.toFloat() else 0f })
-        }
+        item(key = "hero") { hero({ play(null, false) }, { play(null, true) }) }
         places(m, a, item, items, centred = true)
         item(key = "sorts") { Box(Modifier.testTag(LocalPages.TAG_LIST)) { LocalChips(LIST_SORT, sort, tracks.mapNotNull { it.net }) } }
         itemsIndexed(items, key = { _, it -> it.id }) { i, it -> TrackRow(it, it.id in checks, { play(i, false) }) }

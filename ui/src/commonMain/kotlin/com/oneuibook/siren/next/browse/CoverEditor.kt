@@ -2,11 +2,9 @@ package com.oneuibook.siren.next.browse
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,6 +54,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.art.CropBox
 import com.oneuibook.siren.next.art.CropMath
 import com.oneuibook.siren.next.art.MyCoverGate
+import com.oneuibook.siren.next.ui.tap
 import kotlin.math.roundToInt
 
 internal const val TAG_COVER_EDITOR = "cover_editor"
@@ -170,7 +169,7 @@ fun CoverEditor(job: CoverEditJob, onClose: () -> Unit) {
     val close = { job.cancel(); onClose() }
     androidx.activity.compose.BackHandler(onBack = close)
     val white = Color.White
-    Box(Modifier.fillMaxSize().background(Color.Black).clickable(remember { MutableInteractionSource() }, null) {}.testTag(TAG_COVER_EDITOR)) {
+    Box(Modifier.fillMaxSize().background(Color.Black).tap(Mark.NONE) {}.testTag(TAG_COVER_EDITOR)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val p = pic
             val pw = p?.width ?: 1
@@ -333,14 +332,14 @@ private data class Corner(val x: Float, val y: Float, val sx: Int, val sy: Int)
 
 @Composable
 private fun TextButton(text: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
-    BasicText(text, modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+    BasicText(text, modifier.tap(onClick).padding(horizontal = 14.dp, vertical = 10.dp),
         style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = color))
 }
 
 @Composable
 private fun Chip(text: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     BasicText(text, modifier.background(if (on) Color.White else Color(0xFF2C2C2E), RoundedCornerShape(16.dp))
-        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        .tap(onClick).padding(horizontal = 14.dp, vertical = 8.dp),
         style = TextStyle(fontSize = 14.sp, color = if (on) Color.Black else Color.White))
 }
 

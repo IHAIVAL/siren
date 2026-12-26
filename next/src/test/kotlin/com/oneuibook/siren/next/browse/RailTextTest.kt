@@ -30,13 +30,16 @@ import org.robolectric.annotation.GraphicsMode
  * the folding rail narrows at its right edge laid its title out again for the narrower width on every frame (the
  * screenshot: "G / … / V…"). Now the words keep the full card's layout and the card cuts them at its edge: on a real
  * Compose screen, the folded card is narrower but its title and line are as wide and as tall (same lines) as a full card's.
- * Both cards the folding rails use: Spotify home's [CoverCard], the device's albums' [SquareCard].
+ * All the cards the folding rails use: Spotify home's [CoverCard], the device's albums' [SquareCard] and, since 12-25, the
+ * artist page's [ReleaseCard].
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
 class RailTextTest {
     @Before fun pace() = Frames.pace()
+
+    private enum class Kind { COVER, SQUARE, RELEASE }
 
     private val cardDp = 150f
     private val d = 2f
@@ -50,18 +53,18 @@ class RailTextTest {
     private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
 
     /** Each card's (by its title) own width and its title text's width and height, px. */
-    private fun show(local: Boolean): Map<String, Triple<Float, Float, Float>> {
+    private fun show(kind: Kind): Map<String, Triple<Float, Float, Float>> {
         // (titles as long as each other, long enough for two lines on a full card)
         val items = (10..30).map { i ->
             val title = "Album $i with a long name that wraps"
-            if (local) BrowseItem(LocalLibrary.TYPE_ALBUM, "a$i", "local:album:a$i", title, "Artist $i")
-            else BrowseItem("album", "a$i", "spotify:album:a$i", title, "Artist number $i")
+            if (kind == Kind.SQUARE) BrowseItem(LocalLibrary.TYPE_ALBUM, "a$i", "local:album:a$i", title, "Artist $i")
+            else BrowseItem("album", "a$i", "spotify:album:a$i", title, "Artist number $i", releaseDate = "2024-05-01")
         }
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
             Box(Modifier.fillMaxWidth().testTag("rail")) {
                 Rail(items, cardDp.dp, key = { it.uri }, scaled = true) { _, it ->
-                    if (local) SquareCard(it, cardDp.dp) {} else CoverCard(it, cardDp.dp) {}
+                    when (kind) { Kind.SQUARE -> SquareCard(it, cardDp.dp) {}; Kind.RELEASE -> ReleaseCard(it, cardDp.dp) {}; Kind.COVER -> CoverCard(it, cardDp.dp) {} }
                 }
             }
         }
@@ -73,15 +76,15 @@ class RailTextTest {
         for (n in nodes) {
             val text = n.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text ?: continue
             if (!text.startsWith("Album ")) continue
-            val card = if (local) generateSequence(n.parent) { it.parent }.first { it.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
+            val card = if (kind != Kind.COVER) generateSequence(n.parent) { it.parent }.first { it.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
                 else generateSequence(n.parent) { it.parent }.first { it.config.getOrNull(SemanticsProperties.ContentDescription) != null }
             out[text] = Triple(card.size.width.toFloat(), n.size.width.toFloat(), n.size.height.toFloat())
         }
         return out
     }
 
-    private fun check(local: Boolean) {
-        val cards = show(local)
+    private fun check(kind: Kind) {
+        val cards = show(kind)
         val full = cardDp * d
         val whole = cards.values.filter { it.first >= full - 1.5f }
         val folded = cards.values.filter { it.first < full * 0.9f }
@@ -95,9 +98,11 @@ class RailTextTest {
         }
     }
 
-    @Test fun spotifyHomeCardsKeepTheirWords() = check(local = false)
+    @Test fun spotifyHomeCardsKeepTheirWords() = check(Kind.COVER)
 
-    @Test fun deviceAlbumCardsKeepTheirWords() = check(local = true)
+    @Test fun deviceAlbumCardsKeepTheirWords() = check(Kind.SQUARE)
+
+    @Test fun anArtistsReleasesKeepTheirWords() = check(Kind.RELEASE)
 
     /** Outside a folding rail nothing changes: [keepRailText] and [clipRailCard] leave the modifier as it is. */
     @Test fun plainRailsAreUntouched() {

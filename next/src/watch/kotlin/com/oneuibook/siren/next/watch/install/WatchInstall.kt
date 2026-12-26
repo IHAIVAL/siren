@@ -85,6 +85,8 @@ internal class WatchInstall(
         data object Installed : Stage
         /** [word]: the watch's own for it, or which look at the app failed. */
         data class Failed(val why: Why, val word: String = "") : Stage
+
+        val busy: Boolean get() = this != Idle && this != Installed && this !is Failed
     }
 
     /** Why it asks again. */

@@ -40,7 +40,7 @@ import kotlin.math.abs
 abstract class AlbumPageShot {
     /** What a YouTube Music page asked to play: the songs' ids, the index, the place. */
     private var ytmPlayed: Triple<List<String>, Int, String?>? = null
-    private val actions = object : BrowseActions {
+    protected val actions = object : BrowseActions {
         override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {}
         override fun playUris(uris: List<String>, index: Int) {}
         override fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {
@@ -54,13 +54,13 @@ abstract class AlbumPageShot {
 
     @After fun back() { Images.fetch = originalFetch; ColourKeep.use(null); YtmPages.catalog = originalYtm; YtmPages.clear() }
 
-    private fun root(v: View): RootForTest? {
+    protected fun root(v: View): RootForTest? {
         if (v is RootForTest) return v
         if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
         return null
     }
 
-    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
+    protected fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
 
     /** A YouTube Music album in InnerTube's shape: the same songs as the Spotify one above (IVE, a guest on the second). */
     private fun ytmAlbum(): String {
@@ -117,6 +117,9 @@ abstract class AlbumPageShot {
         fun check(id: String, ok: Boolean, detail: String) { if (!ok) problems += "$id: $detail" }
         val hero = tag(TAG_ALBUM_HERO); val play = tag(TAG_ALBUM_PLAY); val shuffle = tag(TAG_ALBUM_SHUFFLE); val title = text("Album Supernova Love")
         check("hero", hero != null, "no cover")
+        // (12-24: at a page about 600 wide the ＋ was cut off at the page's edge)
+        val add = tag(TAG_ALBUM_ADD)
+        if (!ytm) check("all of the ＋", add != null && play != null && add.left >= play.right && abs(add.width - add.height) < 2f && w - add.right > 0.02f * w, "＋=$add play=$play page=$w")
         check("play not stretched", play != null && play.width < w * 0.5f, "play=$play page=$w")
         check("shuffle beside play", shuffle != null && play != null && shuffle.right <= play.left && abs(shuffle.center.y - play.center.y) < 2f, "shuffle=$shuffle play=$play")
         if (hero != null && title != null) {
@@ -172,5 +175,7 @@ class AlbumPageTest : AlbumPageShot() {
 @Config(sdk = [35], qualifiers = "w900dp-h1000dp-night-xxhdpi")
 class AlbumPageWideTest : AlbumPageShot() {
     @Test fun wideAlbumPage() = run("wide", wide = true)
+    @Config(sdk = [35], qualifiers = "w600dp-h960dp-night-xxhdpi")
+    @Test fun narrowestWideAlbumPage() = run("wide_600", wide = true)
     @Test fun wideYtmAlbumPage() = run("ytm_wide", wide = true, ytm = true)
 }

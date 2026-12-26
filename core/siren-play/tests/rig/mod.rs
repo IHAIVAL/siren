@@ -2,7 +2,7 @@
 //! what the two players do to each other (outside.rs) and of repeat-one (repeat_one.rs).
 #![allow(dead_code)] // each test file uses its own part of it
 
-use siren_play::host::Host;
+use siren_play::host::{Far, Host};
 use siren_play::known::{Known, ListSong};
 use siren_play::song::PhoneSong;
 use siren_play::spotify::{Device, Heard, Page, PageState, Press, Problem, Refusal, Session, Spotify, SpotifyShell};
@@ -80,6 +80,9 @@ pub struct World {
     pub web: Web,
     /// The phone's voices, each with whether it sounds.
     pub voices: Vec<(u64, bool, i64)>,
+    /// A song takes its time to open, as one from the network does: these voices wait for [`App::opened`].
+    pub slow: bool,
+    pub opening: Vec<u64>,
     pub settings: Vec<(String, Setting)>,
     pub sent: Vec<String>,
     /// The bodies of the plays asked of Spotify.
@@ -91,6 +94,12 @@ pub struct World {
     pub said: Vec<i32>,
     pub remote: bool,
     pub fallback: bool,
+    /// The Spotify account's kind.
+    pub product: Option<String>,
+    /// How often the page was asked for the song before.
+    pub backs: u32,
+    /// What this device was asked to pass on to the one it is the remote of.
+    pub far: Vec<Far>,
     /// Searches of YouTube Music not answered yet.
     pub searches: Vec<u64>,
     pub focus: bool,
@@ -220,6 +229,9 @@ impl Shell for Phone {
         true
     }
     fn prepare(&self, v: u64, _: i64, _: bool) {
+        if self.0.w().slow {
+            return self.0.w().opening.push(v);
+        }
         self.0.player().prepared(v);
     }
     fn start(&self, v: u64) {
@@ -366,7 +378,9 @@ impl SpotifyShell for Spot {
     fn page_next(&self) {
         self.0.w().sent.push("page next".into());
     }
-    fn page_previous(&self) {}
+    fn page_previous(&self) {
+        self.0.w().backs += 1;
+    }
     fn page_seek(&self, ms: i64) {
         let mut w = self.0.w();
         let playing = w.web.playing;
@@ -407,6 +421,12 @@ impl Host for Around {
     }
     fn fallback_on(&self) -> bool {
         self.0.w().fallback
+    }
+    fn far(&self, what: Far) {
+        self.0.w().far.push(what);
+    }
+    fn product(&self) -> Option<String> {
+        self.0.w().product.clone()
     }
     fn look_up(&self, _: ListSong, ticket: Option<u64>, _: bool) {
         self.0.w().searches.extend(ticket);
@@ -594,6 +614,14 @@ impl App {
     pub fn play(&self, song: PhoneSong) {
         self.player
             .run(|b| b.play_phone(vec![song, file(99)], 0, None, None, false));
+    }
+
+    /// The songs that were opening are there.
+    pub fn opened(&self) {
+        let there = std::mem::take(&mut self.rig.w().opening);
+        for v in there {
+            self.player.prepared(v);
+        }
     }
 
     pub fn play_spotify(&self, id: &str) {

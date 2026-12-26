@@ -201,6 +201,10 @@ impl Folder for Dav {
         self.http.reset();
     }
 
+    fn refused(&self) -> bool {
+        self.http.refused()
+    }
+
     fn close(&self) {
         self.http.close();
     }

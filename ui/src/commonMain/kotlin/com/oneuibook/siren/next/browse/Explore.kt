@@ -130,7 +130,7 @@ fun ExplorePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
     PageFrame(stringResource(R.string.tab_explore), padding, avatar = { AccountButton(m) }) {
         if (head != null) item(key = "head") { head(if (m.loggedIn()) ({ salt++ }) else null) }
         if (!m.loggedIn()) {
-            item { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login) }
+            item { SpotifyCard(m, a, R.string.connect_message) }
             return@PageFrame
         }
         if (head == null) item(key = "refresh") {

@@ -29,25 +29,27 @@ class Fixtures(name: String = "browse_test", likedIo: java.util.concurrent.Execu
     val answers = HashMap<String, () -> HttpResponse>()
     /** (pages ask from several threads, and a test may look while they do) */
     val sent: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
+    /** Spotify's answer to a sign-in and to a token asked for again. */
+    @Volatile var token = { HttpResponse(200, """{"access_token":"AT","refresh_token":"RT","expires_in":3600,"scope":"streaming user-library-read"}""") }
     private val http = Http { method, url, _, _ ->
-        if (url.startsWith("https://accounts.spotify.com/")) return@Http HttpResponse(200,
-            """{"access_token":"AT","refresh_token":"RT","expires_in":3600,"scope":"streaming user-library-read"}""")
+        if (url.startsWith("https://accounts.spotify.com/")) return@Http token()
         val path = url.removePrefix(SpotifyApi.API)
         sent += "$method $path"
         // (API diet A2: lists go out as one canonical address; a fixture written for any of its sizes answers it)
         (answers[path] ?: answers["$method $path"] ?: answers.entries.firstOrNull { SpotifyBrowse.canonical(it.key) == path }?.value)
             ?.invoke() ?: HttpResponse(404, """{"error":{"status":404,"message":"no fixture"}}""")
     }
-    val auth = SpotifyAuth(prefs, http) { clock }.also { a ->
-        a.switchClient("client123")
-        val u = Uri.parse(a.authorizeUrl())
-        a.handleRedirect(Uri.parse("sirenmusic://callback?code=C&state=" + u.getQueryParameter("state")))
-    }
+    val auth = SpotifyAuth(prefs, http) { clock }.also { it.switchClient("client123"); signIn(it) }
     val api = SpotifyApi(auth, prefs, http, { clock }, { clock += it })
     val dir = File(ctx.cacheDir, "$name-cache").apply { deleteRecursively() }
     val spotify = SpotifyBrowse(api, dir) { clock }
     val now = Executor { it.run() }
     val model = BrowseModel(spotify, prefs, { true }, now, likedIo = likedIo)
+
+    fun signIn(a: SpotifyAuth = auth) {
+        val u = Uri.parse(a.authorizeUrl())
+        a.handleRedirect(Uri.parse("sirenmusic://callback?code=C&state=" + u.getQueryParameter("state")))
+    }
 
     fun ok(path: String, json: String) { answers[path] = { HttpResponse(200, json) } }
 

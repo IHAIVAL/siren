@@ -307,18 +307,19 @@ class LayoutTest {
     }
 
     /**
-     * The tablet's pane going from its one column to its two with the queue or the song info pulled up as a sheet (user
-     * 12-23, one step an opening): between the two ends everything moves, and nothing jumps from a frame to the next.
+     * The tablet's pane going from its one column to its wide form with the queue or the song info pulled up as a sheet
+     * (user 12-23, one step an opening): between the two ends everything moves, and nothing jumps from a frame to the next.
+     * (12-25: the form is where the handle is, so the way is the share's own; TabletSplitWayTest has every page of it)
      */
-    @Test fun thePulledUpSheetGoesOverToTheSecondColumnWithoutAJump() {
+    @Test fun thePulledUpSheetGoesOverToTheWideFormWithoutAJump() {
         val win = WindowSpec(1244.4f, 777.8f, density = 2.25f)
         val (from, to) = SplitShare.snaps(WindowKind.TABLET_SPLIT, win.w)
-        fun at(k: Float?, sheet: Float = 1f, two: Boolean? = null) = Layout.compute(win, Progress(open = 1f, sheet = sheet), from + (to - from) * (k ?: if (two == true) 1f else 0f), paneTwo = two, paneTwoK = k)
+        fun at(k: Float, sheet: Float = 1f, wide: Float? = null) = Layout.compute(win, Progress(open = 1f, sheet = sheet), from + (to - from) * k, wide = wide)
         for (sheet in listOf(0.55f, 1f)) {
             fun boxes(l: PlayerLayout) = listOf(l.cover, l.plateau, l.strip, l.sheetPanel)
             fun apart(a: PlayerLayout, b: PlayerLayout) = boxes(a).zip(boxes(b)).maxOf { (x, y) -> listOf(x.l - y.l, x.t - y.t, x.r - y.r, x.b - y.b).maxOf { kotlin.math.abs(it) } }
-            assertEquals("starts where the one column stands", 0f, apart(at(0f, sheet), at(null, sheet, false)), 0.5f)
-            assertEquals("ends where the two columns stand", 0f, apart(at(1f, sheet), at(null, sheet, true)), 0.5f)
+            assertEquals("starts where the one column stands", 0f, apart(at(0.0001f, sheet), at(0f, sheet, 0f)), 0.5f)
+            assertEquals("ends where the wide form stands", 0f, apart(at(0.9999f, sheet), at(1f, sheet, 1f)), 0.5f)
             val whole = apart(at(0f, sheet), at(1f, sheet))
             for (i in 1..40) assertTrue("step $i of 40", apart(at((i - 1) / 40f, sheet), at(i / 40f, sheet)) < whole / 10f + 1f)
         }
@@ -351,28 +352,36 @@ class LayoutTest {
 
     /**
      * 2.0.0 b68 item 21 (user "태블릿 이상태, 가사 좌우분할이 아님"): a wide tablet pane beside the pages opens the lyrics in
-     * its right 6, the cover and the plateau staying in its left 4; a narrow one keeps its one-column lyrics page.
+     * its right half, the cover and the plateau in its left; a narrow one keeps its one-column lyrics page. (12-25: that wide
+     * form is the 폴드 울트라's upright one, and between the third lines the pane is as far in it as the handle is)
      */
     @Test fun tabletWidePaneShowsCoverBesideLyrics() {
-        assertFalse(SplitShare.paneTwoColumns(WindowKind.TABLET_SPLIT, 467f))
-        assertFalse(SplitShare.paneTwoColumns(WindowKind.TABLET_SPLIT, 799f))
-        assertTrue(SplitShare.paneTwoColumns(WindowKind.TABLET_SPLIT, 800f))
-        assertTrue(SplitShare.paneTwoColumns(WindowKind.TABLET_SPLIT, 1036f))
-        assertFalse(SplitShare.paneTwoColumns(WindowKind.FOLD_SPLIT, 1036f))
+        fun wide(w: Float, pane: Float, kind: WindowKind = WindowKind.TABLET_SPLIT) = SplitShare.wide(kind, w, pane / (w - SplitShare.BAND))
+        // no third lines: by the pane's width
+        assertEquals(0f, wide(1190f, 467f), 0f)
+        assertEquals(0f, wide(1190f, SplitShare.PANE_WIDE_MIN - 1f), 0f)
+        assertEquals(1f, wide(1190f, SplitShare.PANE_WIDE_MIN + 0.01f), 0f)
+        assertEquals("the 폴드 울트라 has no such form", 0f, wide(1190f, 860f, WindowKind.FOLD_SPLIT), 0f)
+        // between the lines: as far as the handle is
+        assertEquals(0f, wide(1400f, 400f), 0f)
+        assertEquals(0f, wide(1400f, 1396f / 3f), 1e-4f)
+        assertEquals(0.5f, wide(1400f, 698f), 1e-4f)
+        assertEquals(1f, wide(1400f, 1396f * 2f / 3f), 1e-4f)
+        assertEquals(1f, wide(1400f, 1036f), 0f)
         val win = WindowSpec(1400f, 876f, density = 2f)
         val (third, twoThirds) = SplitShare.snaps(WindowKind.TABLET_SPLIT, win.w)
         val wide = Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = twoThirds)
         val pane = wide.pane
         // (T1: the pane beside the pages in halves, each a third of the window)
         val col = pane.l + pane.w / 2f
-        assertTrue("the lines in the right 6 ${wide.lyrics} $pane", wide.lyrics.l >= col - 0.5f)
-        assertTrue("the cover in the left 4 ${wide.cover}", wide.cover.l >= pane.l - 0.5f && wide.cover.r <= col + 0.5f)
-        assertTrue("the plateau in the left 4 ${wide.plateau}", wide.plateau.l >= pane.l - 0.5f && wide.plateau.r <= col + 0.5f)
+        assertTrue("the lines in the right half ${wide.lyrics} $pane", wide.lyrics.l >= col - 0.5f)
+        assertTrue("the cover in the left half ${wide.cover}", wide.cover.l >= pane.l - 0.5f && wide.cover.r <= col + 0.5f)
+        assertTrue("the plateau in the left half ${wide.plateau}", wide.plateau.l >= pane.l - 0.5f && wide.plateau.r <= col + 0.5f)
         assertTrue("the cover big, not the header's thumb ${wide.cover}", wide.cover.w > 200f)
         val narrow = Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = third)
         assertEquals("a third: the one-column page, the cover in its header", Layout.THUMB, narrow.cover.w, 0.01f)
-        // (held while the handle is dragged: the arrangement the screen passes wins over the width)
-        assertEquals(Layout.THUMB, Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = twoThirds, paneTwo = false).cover.w, 0.01f)
+        // (held while a finger has the handle in a window with no lines: the form the screen passes wins over the width)
+        assertEquals(Layout.THUMB, Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = twoThirds, wide = 0f).cover.w, 0.01f)
     }
 
     @Test fun lyricsPagePutsTheCoverInTheHeaderAndKeepsThePlateau() {
@@ -543,43 +552,6 @@ class LayoutTest {
                 assertEquals("$tag mirror", rest.mirror, m.mirror, 0f)
                 if (k == 1f) assertTrue("$tag the cover reaches behind the sheet's corners: ${m.cover} ${m.strip}", near(m.cover.t, m.pane.t) && m.cover.b >= m.strip.t + 30f)
             } else assertTrue("$tag the lyrics page's small cover stays", near(rest.cover.t, o.cover.t) && o.coverLift == 0f)
-        }
-        assertTrue("one-column sheets seen: $seen", seen >= 6)
-    }
-
-    /**
-     * docs/CIDER_MOTION_PLAN.md 8-4 (user 12-23 "이단 확장"): the sheet, up, goes on to just under the status bar, over the block
-     * and the cover, which stay where they are; its list has one size all the way and its face the whole pane at the end.
-     */
-    @Test fun theSheetGoesOnToUnderTheStatusBar() {
-        var seen = 0
-        for ((name, win) in devices) for (lyrics in listOf(0f, 1f)) for (e in listOf(0f, 1f)) {
-            fun at(tall: Float, sheet: Float = 1f) = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = lyrics, sheet = sheet, tall = tall))
-            val o = at(0f)
-            val tag = "$name lyrics=$lyrics expand=$e"
-            if (o.sheetTravel <= 1f) {
-                val u = at(1f)
-                assertTrue("$tag two columns have no second rest", near(u.strip.t, o.strip.t) && near(u.sheetPanel.t, o.sheetPanel.t) && near(u.sheetPanel.b, o.sheetPanel.b) &&
-                    u.headUp == 0f && u.faceOver == 0f && u.tallTravel == 0f)
-                continue
-            }
-            seen++
-            assertTrue("$tag room for it", o.tallTravel > 100f && near(o.listUnder, o.tallTravel))
-            var y = o.strip.t
-            for (i in 0..20) {
-                val m = at(i / 20f)
-                assertTrue("$tag at $i the head", near(m.strip.t, o.strip.t - o.tallTravel * i / 20f) && m.strip.t <= y + 1e-3f)
-                y = m.strip.t
-                assertTrue("$tag at $i the list under the strip, to the pane's foot", near(m.sheetPanel.t, m.strip.b) && near(m.sheetPanel.b, m.pane.b))
-                assertTrue("$tag at $i the list one size: ${o.sheetList} ${m.sheetList}", near(m.sheetList.h, o.sheetList.h) && near(m.sheetList.t, m.strip.b))
-                assertEquals("$tag at $i the block and the cover stay", listOf(o.mini, o.plateau, o.preview, o.cover, o.sheet), listOf(m.mini, m.plateau, m.preview, m.cover, m.sheet))
-                assertEquals("$tag at $i", o.coverLift, m.coverLift, 0f)
-            }
-            val up = at(1f)
-            assertTrue("$tag under the status bar", near(up.strip.t, up.pane.t + win.insets.top + PlateauRows.SHEET_TALL_TOP))
-            assertTrue("$tag its face to the pane's top", near(up.strip.t - up.faceOver, up.pane.t) && o.faceOver == 0f)
-            assertEquals("$tag none of the list under the window", 0f, up.listUnder, 0.01f)
-            assertEquals("$tag shut, it is not there", at(0f, 0f).strip, at(1f, 0f).strip)
         }
         assertTrue("one-column sheets seen: $seen", seen >= 6)
     }
@@ -786,21 +758,24 @@ class LayoutTest {
     }
 
     /**
-     * 2.5.0 round T1 + T3 (user 12-08): the tablet's player at 2/3 beside the pages rests as the unfolded screen on its side
-     * (cover left half, card and strip right half); with the lyrics the cover's column stays, so pages | cover | lyrics are
-     * a third each.
+     * 12-25 (user's card "B 폴드 울트라 세로 모양", in place of 12-08's two columns, 2.5.0 round T1): the tablet's player at 2/3
+     * beside the pages rests as the unfolded 폴드 울트라 upright (the cover centred at the top, the card and the strip under it, the
+     * strip as wide as there); with the lyrics the cover's half stays, so pages | cover | lyrics are a third each (T3).
      */
-    @Test fun tabletPaneBesideThePagesRestsInTwoColumns() {
+    @Test fun tabletPaneBesideThePagesRestsAsTheUprightScreen() {
         val win = WindowSpec(1400f, 876f, density = 2f)
         val (_, twoThirds) = SplitShare.snaps(WindowKind.TABLET_SPLIT, win.w)
-        val rest = Layout.compute(win, Progress(open = 1f), share = twoThirds)
+        val rest = Layout.compute(win, Progress(open = 1f), share = twoThirds, stripShow = StripShow.AUTO)
         val pane = rest.pane
         val mid = pane.l + pane.w / 2f
-        assertEquals(Classic.Form.TWO_COL, rest.form.kind)
-        assertTrue("cover in the left half ${rest.cover} $pane", rest.cover.l >= pane.l - 0.5f && rest.cover.r <= mid + 0.5f && rest.cover.w > 300f)
-        assertTrue("card and strip in the right half ${rest.plateau} ${rest.strip}", rest.plateau.l >= mid && rest.strip.l >= mid && rest.plateau.r <= pane.r)
+        assertEquals(Classic.Form.V4, rest.form.kind)
+        assertEquals("the cover centred", mid, rest.cover.cx, 0.5f)
+        assertTrue("the cover large, no wider than there ${rest.cover}", rest.cover.w > 400f && rest.cover.w <= 560.5f)
+        assertTrue("the card under it ${rest.plateau} ${rest.cover}", rest.plateau.t >= rest.cover.b - 0.5f && near(rest.plateau.cx, mid, 0.5f))
+        assertTrue("the strip under the card ${rest.strip}", rest.strip.t >= rest.plateau.b - 0.5f && near(rest.strip.cx, mid, 0.5f) && rest.strip.b <= pane.b)
+        assertEquals("auto shows it there", 1f, rest.stripAlpha, 0f)
         val ly = Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = twoThirds)
-        assertTrue("lyrics: the column stays ${ly.cover} ${ly.lyrics}", ly.cover.r <= mid + 0.5f && ly.lyrics.l >= mid - 0.5f && ly.plateau.r <= mid + 0.5f)
+        assertTrue("lyrics: the cover's half ${ly.cover} ${ly.lyrics}", ly.cover.r <= mid + 0.5f && ly.lyrics.l >= mid - 0.5f && ly.plateau.r <= mid + 0.5f)
         assertEquals("1:1:1: pages | cover | lyrics a third each", win.w * 2f / 3f, mid, 4f)
     }
 }

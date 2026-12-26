@@ -77,6 +77,24 @@ class ScrobblerTest {
         assertTrue(JSONObject(sent.last().third!!).getJSONArray("payload").getJSONObject(0).has("listened_at"))
     }
 
+    /** 12-25: what was left of the listens being sent was written over the one that came meanwhile. */
+    @Test fun aListenThatComesWhileOthersAreSentIsKept() {
+        val jobs = ArrayList<Runnable>()
+        var meanwhile = {}
+        val slow = Http { _, url, _, _ ->
+            if (url.endsWith("validate-token")) HttpResponse(200, """{"valid":true,"user_name":"me"}""")
+            else { meanwhile.also { meanwhile = {} }(); HttpResponse(503, "") }
+        }
+        val s = Scrobbler(prefs, slow, Executor { jobs += it }, { clock }, { 1_700_000_000_000L })
+        fun work() { while (jobs.isNotEmpty()) jobs.removeAt(0).run() }
+        s.connectListenBrainz("TOKEN") {}; work()
+        s.onState(t(Source.LOCAL, "a"), true); work()
+        clock += 150_000; s.onState(t(Source.LOCAL, "a"), true)
+        meanwhile = { s.onState(t(Source.LOCAL, "b"), true); clock += 150_000; s.onState(t(Source.LOCAL, "b"), true) }
+        work()
+        assertEquals("both wait", 2, s.pendingCount())
+    }
+
     @Test fun lastfmConnectsWithItsSessionAndForgetsThePassword() {
         var err: String? = "x"
         s.connectLastfm("KEY", "SECRET", "user", "pw!secret#") { err = it }

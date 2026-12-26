@@ -69,9 +69,11 @@ internal val LocalPageLife = staticCompositionLocalOf<PageLife?> { null }
  * What a page reads, asks for or waits for. As [LaunchedEffect]; but a page that stays made under another one
  * ([PageFlow.kept]) does none of it, and does it all once more when it stands on top again: just as when the page was
  * thrown away and made anew on the way back, so nothing more is asked of Spotify and what had to be brought up to date is.
+ * A picture of a page ([LocalPicture]) does only what [asks] nothing of a service.
  */
 @Composable
-internal fun PageEffect(vararg keys: Any?, block: suspend CoroutineScope.() -> Unit) {
+internal fun PageEffect(vararg keys: Any?, asks: Boolean = true, block: suspend CoroutineScope.() -> Unit) {
+    if (asks && LocalPicture.current) return
     val life = LocalPageLife.current
     if (life?.covered != true) LaunchedEffect(*keys) { if (life == null) block() else withContext(OnPage(life.flow), block) }
 }
@@ -156,22 +158,26 @@ internal fun Living(life: PageLife, modifier: Modifier, content: @Composable Box
 /**
  * Frame times (ms) for what moves on a page by itself while [on]: the bars of the song playing, the light over stand-ins,
  * a turning arc. The clock holds while its page is on its way or under another one, so that the page then is a picture
- * that needs no drawing (docs/ALBUM_STUTTER_PLAN.md S2), and goes on from there. 0 before the first frame.
+ * that needs no drawing (docs/ALBUM_STUTTER_PLAN.md S2), and goes on from there. 0 before the first frame. [step]: ms
+ * between two of them (0: each frame the screen has).
  */
 @Composable
-internal fun rememberPageClock(on: Boolean = true): LongState {
+internal fun rememberPageClock(on: Boolean = true, step: Long = 0): LongState {
     val life = LocalPageLife.current
     val now = remember { mutableLongStateOf(0L) }
-    if (on) LaunchedEffect(life) {
+    if (on) LaunchedEffect(life, step) {
         // (the time it held, left out)
         var held = 0L
         snapshotFlow { life?.stands != false }.collectLatest { stands ->
             if (!stands) return@collectLatest
             var first = true
-            while (true) withInfiniteAnimationFrameMillis { t ->
-                if (first && now.longValue != 0L) held = (t - now.longValue - FRAME_MS).coerceAtLeast(0L)
-                first = false
-                now.longValue = t - held
+            while (true) {
+                if (step > 0) kotlinx.coroutines.delay(step)
+                withInfiniteAnimationFrameMillis { t ->
+                    if (first && now.longValue != 0L) held = (t - now.longValue - FRAME_MS).coerceAtLeast(0L)
+                    first = false
+                    now.longValue = t - held
+                }
             }
         }
     }

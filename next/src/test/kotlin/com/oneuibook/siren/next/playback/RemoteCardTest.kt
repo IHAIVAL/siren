@@ -7,25 +7,19 @@ import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** User 12-23 "리모컨 띄우면 위에 알림 안오나? 나우바랑": when the remote's card is there, what it says and what it asks. */
+/** User 12-23 "리모컨 띄우면 위에 알림 안오나? 나우바랑", 12-25 "위에게 나오고": how long a found remote is live, and what is asked for it. */
 class RemoteCardTest {
     private var now = 1_000_000L
     private var on = true
     private var free = true
-    private val covers = HashSet<TrackId>()
     private val timers = ArrayList<Pair<Long, Runnable>>()
-    private val drawn = ArrayList<RemoteCard.Card?>()
+    private var told = 0
     private val asks = ArrayList<Long>()
     private val card = RemoteCard({ on }, { now }, { ms, r -> timers += now + ms to r }, { r -> timers.removeAll { it.second === r } },
-        { it in covers }, { free }, { asks += now }, object : RemoteCard.Face {
-            override fun show(c: RemoteCard.Card) { drawn += c }
-            override fun hide() { drawn += null }
-        })
+        { free }, { asks += now }, { told++ })
 
     private fun pass(ms: Long) {
         val until = now + ms
@@ -38,23 +32,24 @@ class RemoteCardTest {
 
     private val tab = OutputDevice("tab", "Tab S10+", OutputDevice.Kind.CONNECT, "tablet")
     private val siren = OutputDevice("s1", "RogAlly", OutputDevice.Kind.SIREN, "PC")
-    private fun song(id: String, ms: Long = 200_000) = Track(TrackId("spotify:$id"), "Song $id", "Artist", "Album", ms).also { covers += it.id }
+    private fun song(id: String, ms: Long = 200_000) = Track(TrackId("spotify:$id"), "Song $id", "Artist", "Album", ms)
     private fun state(t: Track = song("a"), out: OutputDevice = tab, playing: Boolean = true, at: Long = 0) =
         PlayerState(track = t, output = out, playback = Playback(playing, at, now, 1f, t.durationMs))
     private fun follow(s: PlayerState, barred: Boolean = false, told: Boolean = s.output.kind == OutputDevice.Kind.SIREN) = card.follow(s, barred, told)
 
     @Test fun aDeviceFoundPlayingGetsOneAndThisPhonesOwnSoundOrASessionNone() {
         follow(state(at = 5_000))
-        val c = card.shown!!
-        assertEquals("Song a", c.title); assertEquals("Tab S10+", c.device); assertTrue(c.playing)
-        assertEquals(now - 5_000, c.startedAt)
-        // the media session's own notification is there: never two
+        assertTrue(card.live); assertEquals("said once", 1, told)
+        // the next song is no news of it
+        follow(state(song("b")))
+        assertTrue(card.live); assertEquals(1, told)
+        // the session is this phone's own
         follow(state(), barred = true)
-        assertNull(card.shown); assertNull(drawn.last())
+        assertFalse(card.live); assertEquals(2, told)
         follow(state())
-        assertNotNull(card.shown)
+        assertTrue(card.live)
         follow(state(out = OutputDevice.THIS_PHONE))
-        assertNull(card.shown)
+        assertFalse(card.live)
         assertTrue("nothing waits", timers.isEmpty())
     }
 
@@ -62,47 +57,26 @@ class RemoteCardTest {
         follow(state())
         on = false
         card.look()
-        assertNull(card.shown)
+        assertFalse(card.live)
         on = true
         card.look()
-        assertNotNull(card.shown)
+        assertTrue(card.live)
     }
 
     @Test fun aDeviceFoundPausedGetsNoneAndAPauseKeepsItTenMinutes() {
         follow(state(playing = false))
-        assertNull(card.shown)
+        assertFalse(card.live)
         follow(state())
         follow(state(playing = false, at = 30_000))
-        assertFalse(card.shown!!.playing)
+        assertTrue(card.live)
         pass(RemoteCard.PAUSED_MS - 1_000)
-        assertNotNull(card.shown)
+        assertTrue(card.live); assertEquals(1, told)
+        // (no news from there: its own time is over, and the app hears of it)
         pass(1_000)
-        assertNull(card.shown)
+        assertFalse(card.live); assertEquals(2, told)
         // it plays on there: back
         follow(state(at = 30_000))
-        assertNotNull(card.shown)
-    }
-
-    @Test fun drawnOnlyWhenSomethingChanged() {
-        follow(state())
-        repeat(20) { now += 10_000; follow(state(at = (it + 1) * 10_000L)) }   // (another Siren says where it is every 10 s)
-        assertEquals(1, drawn.size)
-        follow(state(at = 50_000))
-        assertEquals("a seek", 2, drawn.size)
-    }
-
-    @Test fun aNewSongWaitsAMomentForItsCover() {
-        follow(state(out = siren))
-        val b = song("b"); covers -= b.id
-        follow(state(b, siren))
-        assertEquals("a", card.shown!!.id.local)
-        covers += b.id
-        card.look()
-        assertEquals("b", card.shown!!.id.local); assertTrue(card.shown!!.cover)
-        val c = song("c"); covers -= c.id
-        follow(state(c, siren))
-        pass(RemoteCard.COVER_MS)
-        assertEquals("no cover comes: the song all the same", "c", card.shown!!.id.local)
+        assertTrue(card.live)
     }
 
     @Test fun aConnectDeviceIsAskedOnceAsItsSongEnds() {
@@ -113,7 +87,7 @@ class RemoteCardTest {
         pass(1)
         assertEquals(1, asks.size)
         follow(state(song("b", 180_000), at = 2_000))
-        assertEquals("b", card.shown!!.id.local)
+        assertTrue(card.live)
         pass(178_000)
         assertEquals("not before its end", 1, asks.size)
         pass(RemoteCard.ASK_MARGIN_MS)
@@ -125,7 +99,7 @@ class RemoteCardTest {
         card.app(false)
         pass(200_000 + RemoteCard.STALE_MS)
         assertEquals(1, asks.size)
-        assertNull("nothing left over", card.shown)
+        assertFalse("nothing left over", card.live)
         pass(3 * 60 * 60_000L)
         assertEquals(1, asks.size)
     }
@@ -139,23 +113,23 @@ class RemoteCardTest {
         card.screen(false); card.app(false)
         follow(state())
         pass(20 * 60_000L)
-        assertTrue(asks.isEmpty()); assertNotNull(card.shown)
+        assertTrue(asks.isEmpty()); assertTrue(card.live)
         card.screen(true)
         assertEquals("one look, as the screen comes on", 1, asks.size)
         card.screen(false)
         follow(state())
         pass(RemoteCard.UNSEEN_MS + 200_000)
-        assertNull(card.shown); assertEquals(1, asks.size)
+        assertFalse(card.live); assertEquals(1, asks.size)
         // another Siren tells by itself
         follow(state(out = siren))
         card.screen(true)
         pass(60 * 60_000L)
-        assertEquals(1, asks.size); assertNotNull(card.shown)
+        assertEquals(1, asks.size); assertTrue(card.live)
         // Spotify asked for fewer requests
         free = false
         follow(state())
         pass(200_000 + RemoteCard.STALE_MS)
-        assertEquals(1, asks.size); assertNull(card.shown)
+        assertEquals(1, asks.size); assertFalse(card.live)
     }
 
     @Test fun twoQuestionsAreNeverClose() {
@@ -172,17 +146,15 @@ class RemoteCardTest {
         assertTrue(asks[1] - asks[0] >= RemoteCard.ASK_GAP_MS)
     }
 
-    @Test fun swipedAwayItStaysAwayForThatDevice() {
-        follow(state())
-        card.dismiss()
-        assertNull(card.shown)
-        follow(state(song("b")))
-        assertNull(card.shown)
-        follow(state(song("b"), siren))
-        assertNotNull(card.shown)
-        card.dismiss()
-        follow(state(out = OutputDevice.THIS_PHONE))
-        follow(state(out = siren))
-        assertNotNull("played here in between: a new time", card.shown)
+    /** The app looks again as it hears of a change ([SirenApp.gate]): the same answer, nothing asked twice, no second timer. */
+    @Test fun lookedAtAgainFromItsOwnNews() {
+        val seen = ArrayList<Boolean>()
+        lateinit var c: RemoteCard
+        c = RemoteCard({ on }, { now }, { ms, r -> timers += now + ms to r }, { r -> timers.removeAll { it.second === r } }, { free }, { asks += now }, { seen += c.live; c.look() })
+        c.app(false)
+        c.follow(state(), barred = false, told = false)
+        assertEquals(1, timers.size)
+        pass(200_000 + RemoteCard.STALE_MS)
+        assertEquals(listOf(true, false), seen); assertEquals(1, asks.size); assertTrue(timers.isEmpty())
     }
 }

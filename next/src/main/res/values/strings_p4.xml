@@ -37,6 +37,10 @@
     <string name="share_look_cover">Cover</string>
     <string name="share_look_page">Lyrics page</string>
     <string name="share_look_glass">Glass card</string>
+    <string name="share_kind_picture">Picture</string>
+    <string name="share_kind_video">Video</string>
+    <string name="share_making">Making %1$d%%</string>
+    <string name="share_no_video">This device can\'t make the video</string>
     <!-- the source line above the first lyric and under the last (old Lyrics.sourceLine) -->
     <string name="lyrics_top_lyrics">Lyrics %1$s</string>
     <string name="lyrics_top_trans">Translation %1$s</string>

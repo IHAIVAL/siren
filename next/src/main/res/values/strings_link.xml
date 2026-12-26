@@ -34,6 +34,8 @@
     <string name="link_paired_joined">Paired. Your other devices show up below when their Siren is open.</string>
     <string name="link_code_expired">The code timed out. Press Add a device for a new one.</string>
     <string name="link_pair_failed">Couldn\'t pair: the code was wrong or no device showing it was found. The code is used up; make a new one and try again.</string>
-    <string name="link_sync_note">Shared playlists, liked songs and each song\'s lyric link and timing stay the same on your paired Sirens: they catch up whenever both are on the same Wi-Fi. Settings stay per device.</string>
+    <string name="link_sync_note">Shared playlists, liked songs, each song\'s lyric link and timing and the covers you made stay the same on your paired Sirens: they catch up whenever both are on the same Wi-Fi. Settings stay per device.</string>
     <string name="link_sync_last">Last update from %1$s at %2$s</string>
+    <string name="link_covers_coming">Covers still to come: %1$d. They go on coming while a device that has them is on too.</string>
+    <string name="link_covers_full">Your covers are over 1 GB together, so %1$d could not come. Remove some in Settings > Storage and they will.</string>
 </resources>

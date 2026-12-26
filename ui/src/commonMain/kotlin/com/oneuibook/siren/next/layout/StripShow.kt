@@ -11,8 +11,8 @@ enum class StripShow(val key: String) {
      * a window shared with another app that lays out in one column and is less than [WindowKind.SHORT_COVER_MAX_RATIO] times
      * as tall as wide. 3.6.0 (user 12-20 "폴드 울트라 스플릿뷰에서 자동 켰을때 지금 재생중 안나오는거 수정"): judged by the
      * pane's shape, not by its being beside the pages; the 폴드 울트라's upright split pane (353 × 823dp) is as tall as its
-     * cover screen and shows it, its split on its side (411 × 707) does not. A two-column pane (the tablet's wide split pane)
-     * lays out as a phone on its side and shows it (user 12-20 "폰가로도 엥간하면 표시해도 됨"). Everywhere else on.
+     * cover screen and shows it, its split on its side (411 × 707) does not. The tablet's wide split pane is
+     * the 폴드 울트라's whole window upright (12-25) and shows it as that does. Everywhere else on.
      */
     AUTO("auto"),
     ON("on"),
@@ -20,15 +20,15 @@ enum class StripShow(val key: String) {
 
     /**
      * The strip shows for a pane of [kind], beside the pages when [inSplit], in a shared window when [multiWindow]; [pane]
-     * its box (null: not known, as short), [twoCol] it lays out in two columns.
+     * its box (null: not known, as short), [wide] a tablet's pane beside the pages in its wide form.
      */
-    fun shows(kind: WindowKind, inSplit: Boolean, multiWindow: Boolean, pane: Box? = null, twoCol: Boolean = false): Boolean = when (this) {
+    fun shows(kind: WindowKind, inSplit: Boolean, multiWindow: Boolean, pane: Box? = null, wide: Boolean = false): Boolean = when (this) {
         ON -> true
         OFF -> false
         AUTO -> when {
             kind == WindowKind.SHORT_COVER -> false
             !inSplit && !multiWindow -> true
-            twoCol -> true
+            wide -> true
             else -> pane != null && pane.w > 0f && pane.h / pane.w >= WindowKind.SHORT_COVER_MAX_RATIO
         }
     }

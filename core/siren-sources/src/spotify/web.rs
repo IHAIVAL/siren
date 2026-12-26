@@ -5,7 +5,7 @@
 //! Covered: `/artists/{id}` (profile) with its `top-tracks`, `related-artists`, `albums` and Siren's own `overview`;
 //! `/albums/{id}` and its `tracks`; `/playlists/{id}` and its `items` or `tracks`; `/search`; and, signed in to the web
 //! player only, `/me/tracks`, `/me/playlists`, `/me/albums`, `/me/following?type=artist` and Siren's own `/me/home` (what
-//! its home puts forward). No query is known for a song.
+//! its home puts forward) and `/me/made` (its page of what is made for the listener). No query is known for a song.
 
 use super::{encode_part, param, with};
 use siren_text::json::{self, Object, Value};
@@ -316,6 +316,17 @@ pub fn plan(path: &str) -> Option<Plan> {
             };
             Plan::library(asked, |a| home(&a[0]))
         }
+        // (Siren's own too: the home carries only some of what is made for the listener, this page all of it. Its query was
+        // never seen: the name and the variables are guesses, the hash is learned where the page asks it)
+        ["me", "made"] => {
+            let page = |limit: i32| Object::new().put("offset", 0).put("limit", limit);
+            let vars = Object::new()
+                .put("uri", format!("spotify:page:{MADE_FOR_YOU}"))
+                .put("pagePagination", page(10))
+                .put("sectionPagination", page(20));
+            let asked = query("browsePage", vars, format!("/genre/{MADE_FOR_YOU}"));
+            Plan::library(asked, |a| made_for_you(&a[0]))
+        }
         // (a question about some songs or artists by id, or a cursor page, stays with the developer API)
         ["me", _] if param(path, "ids").is_some() || param(path, "after").is_some() => None,
         ["me", list] => {
@@ -432,6 +443,11 @@ fn own_id(o: &Value) -> String {
 fn rows<'a>(o: Option<&'a Value>, name: &str) -> impl Iterator<Item = &'a Value> {
     let list = o.and_then(|o| o.array(name)).unwrap_or_default();
     list.iter().filter(|v| v.is_object())
+}
+
+/// How many rows the page `list` has, whatever is in them.
+fn read_in(list: &Value) -> usize {
+    list.array("items").unwrap_or_default().len()
 }
 
 fn count(o: &Value, name: &str, or: usize) -> i32 {
@@ -722,9 +738,11 @@ pub fn appears_on(o: &Value, limit: i32, offset: i32) -> Read {
     Ok(page(cut(all, limit, offset), total, limit, offset))
 }
 
-fn page_of(items: Vec<Value>, total: i32, limit: i32, offset: i32, next: impl Fn(i32) -> String) -> Value {
-    let end = offset.saturating_add(items.len() as i32);
-    let more = end < total && !items.is_empty();
+/// `read`: how many rows Spotify's own page had, those among them that can't be shown and are not in `items` too: the next
+/// page begins after them all.
+fn page_of(items: Vec<Value>, read: usize, total: i32, limit: i32, offset: i32, next: impl Fn(i32) -> String) -> Value {
+    let end = offset.saturating_add(read as i32);
+    let more = end < total && read > 0;
     Object::new()
         .put("items", Value::Array(items))
         .put("total", total)
@@ -735,13 +753,14 @@ fn page_of(items: Vec<Value>, total: i32, limit: i32, offset: i32, next: impl Fn
 }
 
 fn page(items: Vec<Value>, total: i32, limit: i32, offset: i32) -> Value {
-    page_of(items, total, limit, offset, |_| "open:next".into())
+    let read = items.len();
+    page_of(items, read, total, limit, offset, |_| "open:next".into())
 }
 
 /// A page with the developer API's own "next" address, so that screens that follow it ask the next page (here or there).
-fn page_with_next(items: Vec<Value>, total: i32, limit: i32, offset: i32, base: &str) -> Value {
+fn page_with_next(items: Vec<Value>, read: usize, total: i32, limit: i32, offset: i32, base: &str) -> Value {
     let sep = if base.contains('?') { '&' } else { '?' };
-    page_of(items, total, limit, offset, |end| {
+    page_of(items, read, total, limit, offset, |end| {
         format!("{API}{base}{sep}offset={end}&limit={limit}")
     })
 }
@@ -990,7 +1009,8 @@ pub fn library_tracks(o: &Value, limit: i32, offset: i32) -> Read {
     };
     let out: Vec<Value> = rows(Some(lib), "items").filter_map(one).collect();
     let total = count(lib, "totalCount", out.len());
-    Ok(page_with_next(out, total, limit, offset, "/me/tracks"))
+    let read = read_in(lib);
+    Ok(page_with_next(out, read, total, limit, offset, "/me/tracks"))
 }
 
 /// One kind of the library list (`libraryV3`): playlists, albums (`{added_at, album}`) or artists.
@@ -1014,7 +1034,8 @@ pub fn library_page(o: &Value, kind: &str, limit: i32, offset: i32, base: &str) 
     // (the list can hold rows of other kinds, such as Liked Songs: the total is the server's count)
     let end = offset.saturating_add(out.len() as i32);
     let total = count(lib, "totalCount", out.len()).max(end);
-    Ok(page_with_next(out, total, limit, offset, base))
+    let read = read_in(lib);
+    Ok(page_with_next(out, read, total, limit, offset, base))
 }
 
 /// A playlist and its content.
@@ -1052,7 +1073,8 @@ pub fn playlist(o: &Value, id: &str, limit: i32, offset: i32) -> Read {
     };
     let total = content.int("totalCount", 0);
     let base = format!("/playlists/{id}/items");
-    let page = page_with_next(playlist_songs(content), total, limit, offset, &base);
+    let read = read_in(content);
+    let page = page_with_next(playlist_songs(content), read, total, limit, offset, &base);
     Ok(out.put("items", page.clone()).put("tracks", page).into())
 }
 
@@ -1060,37 +1082,52 @@ pub fn playlist_items(o: &Value, limit: i32, offset: i32, base: &str) -> Read {
     let (_, content) = playlist_content(o)?;
     let items = playlist_songs(content);
     let total = count(content, "totalCount", items.len());
-    Ok(page_with_next(items, total, limit, offset, base))
+    let read = read_in(content);
+    Ok(page_with_next(items, read, total, limit, offset, base))
 }
 
-// ---- its home (docs/UNIFIED_GAPS_PLAN.md §4)
+// ---- its home (docs/UNIFIED_GAPS_PLAN.md §4) and what it makes for the listener (docs/HOME_MIXES_PLAN.md)
 
-/// What Spotify's own playlist on the home is, told by its `format` where that is known and else by its id: the ones made
-/// for a listener and its editors' ones have ids of their own.
+/// The page "Made For You" (its id as in the web player's address, told by its users).
+const MADE_FOR_YOU: &str = "0JQ5DAt0tbjZptfcdMSKl3";
+
+/// What Spotify's own playlist is: made for the listener, made of what they have played already (On Repeat, Repeat
+/// Rewind), or put forward to anyone.
+#[derive(Clone, Copy, PartialEq)]
 enum Put {
     Made,
+    Again,
     Forward,
 }
 
-fn put_forward(d: &Value) -> Option<Put> {
+/// The `format`s of the ones that play again what was played. Not seen in an answer yet: a name that is not here is told
+/// by its id.
+const AGAIN: [&str; 4] = ["on-repeat", "repeat-rewind", "time-capsule", "your-top-songs"];
+
+/// Told by its `format` where that is known and else by its id: the ones made for a listener and its editors' ones have ids
+/// of their own (On Repeat and Repeat Rewind `37i9dQZF1Ep`, by what users have posted of theirs). `other`: what one that
+/// neither tells is, by where it stands.
+fn put_forward(d: &Value, other: Put) -> Option<Put> {
     let owner = d.child("ownerV2").and_then(|o| o.child("data"));
-    if owner.is_none_or(|o| o.text("uri") != "spotify:user:spotify") {
-        return None;
-    }
+    let owner = owner.map(|o| o.text("uri")).unwrap_or_default();
     let (format, uri) = (d.text("format"), d.text("uri"));
     let id = id_of(&uri);
+    let is = |prefixes: &[&str]| prefixes.iter().any(|p| id.starts_with(p));
+    if owner != "spotify:user:spotify" && !(owner.is_empty() && is(&[super::SPOTIFYS])) {
+        return None;
+    }
     match &*format {
         // (a chart is the same for everyone, and has a row of its own)
         "chart" => None,
         "editorial" | "inspiredby-mix" => Some(Put::Forward),
-        _ if ["37i9dQZF1E", "37i9dQZEVX"].iter().any(|p| id.starts_with(p)) => Some(Put::Made),
-        _ => Some(Put::Forward),
+        f if AGAIN.contains(&f) || is(&["37i9dQZF1Ep"]) => Some(Put::Again),
+        _ if is(&["37i9dQZF1E", "37i9dQZEVX"]) => Some(Put::Made),
+        _ => Some(other),
     }
 }
 
-/// The home's playlists (`home`): those made for the listener (`made`) and those put forward (`lists`), in the home's
-/// order, each once; `shape`: what its sections hold, by kind and count alone, for the self test. The answer was seen
-/// signed out only (2026-12-02), where nothing is made for anyone: a kind of section or playlist not known is no error.
+/// The home's playlists (`home`): those made for the listener (`made`, `again`) and those put forward (`lists`). A kind of
+/// section or playlist not known is no error.
 pub fn home(o: &Value) -> Read {
     let all = data(o, "home")?
         .child("sectionContainer")
@@ -1098,16 +1135,46 @@ pub fn home(o: &Value) -> Read {
     let Some(all) = all else {
         return none("home sections");
     };
-    let (mut made, mut lists) = (Vec::<Value>::new(), Vec::<Value>::new());
-    let mut shape = Vec::new();
-    for s in rows(Some(all), "items") {
+    Ok(put_apart(rows(Some(all), "items"), Put::Forward))
+}
+
+/// The page "Made For You" (`browsePage`), as [`home`]: whatever else than a chart or its editors' stands there is made for
+/// the listener. Its answer was never seen: one without sections holds nothing, and its `shape` tells its names.
+pub fn made_for_you(o: &Value) -> Read {
+    let Some(data) = o.child("data") else {
+        return none("data");
+    };
+    let sections = sections(data);
+    let out = put_apart(sections.unwrap_or_default().iter(), Put::Made);
+    Ok(match sections {
+        Some(_) => out,
+        None => with(&out, "shape", take(&skeleton(data, 5), 300)),
+    })
+}
+
+/// The first list in `v` that is one of sections, wherever it stands.
+fn sections(v: &Value) -> Option<&[Value]> {
+    match v {
+        Value::Array(a) if a.iter().any(|s| s.child("sectionItems").is_some()) => Some(a),
+        Value::Array(a) => a.iter().find_map(sections),
+        Value::Object(o) => o.iter().find_map(|(_, v)| sections(v)),
+        _ => None,
+    }
+}
+
+/// The sections' playlists by what they are ([`put_forward`]), in their order, each once. `shape`, for the self test: what
+/// the sections hold, by kind and count alone, then of each one made for the listener its `format` and how its id begins.
+fn put_apart<'a>(sections: impl Iterator<Item = &'a Value>, other: Put) -> Value {
+    let (mut made, mut again, mut lists) = (Vec::<Value>::new(), Vec::<Value>::new(), Vec::<Value>::new());
+    let (mut shape, mut ids) = (Vec::new(), Vec::new());
+    for s in sections {
         let mut kinds: Vec<(String, i32)> = Vec::new();
         for i in rows(s.child("sectionItems"), "items") {
             let Some(d) = unwrap(i.child("content")) else {
                 continue;
             };
-            let kind = [d.text("__typename"), d.text("format")];
-            let kind = trim(&kind.join(" ")).to_owned();
+            let format = d.text("format");
+            let kind = trim(&[d.text("__typename"), format.clone()].join(" ")).to_owned();
             match kinds.iter_mut().find(|(k, _)| *k == kind) {
                 Some((_, n)) => *n += 1,
                 None => kinds.push((kind, 1)),
@@ -1115,26 +1182,37 @@ pub fn home(o: &Value) -> Read {
             if d.text("__typename") != "Playlist" || d.text("name").is_empty() {
                 continue;
             }
-            let to = match put_forward(&d) {
+            let put = put_forward(&d, other);
+            let to = match put {
                 Some(Put::Made) => &mut made,
+                Some(Put::Again) => &mut again,
                 Some(Put::Forward) => &mut lists,
                 None => continue,
             };
             let p: Value = playlist_of(&d).into();
-            if !to.iter().any(|x| x.text("uri") == p.text("uri")) {
-                to.push(p);
+            if to.iter().any(|x| x.text("uri") == p.text("uri")) {
+                continue;
             }
+            if put != Some(Put::Forward) {
+                let format = if format.is_empty() { "-" } else { &format };
+                ids.push(format!("{format} {}", take(&p.text("id"), 11)));
+            }
+            to.push(p);
         }
         let kinds: Vec<String> = kinds.iter().map(|(k, n)| format!("{k}×{n}")).collect();
         let name = s.child("data").map(|d| d.text("__typename")).unwrap_or_default();
         shape.push(format!("{name}: {}", kinds.join(", ")));
     }
+    if !ids.is_empty() {
+        shape.push(format!("ids: {}", ids.join(", ")));
+    }
     let list = |items: Vec<Value>| Object::new().put("items", Value::Array(items));
-    Ok(Object::new()
+    Object::new()
         .put("made", list(made))
+        .put("again", list(again))
         .put("lists", list(lists))
         .put("shape", shape.join("; "))
-        .into())
+        .into()
 }
 
 // ---- for the self test
@@ -1187,4 +1265,172 @@ pub fn is_sane(o: &Value) -> bool {
     ok(o)
         && lists.iter().all(|k| o.child(k).is_none_or(ok))
         && o.array("tracks").or_else(|| o.array("artists")).is_none_or(named_list)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn list(id: &str, format: &str, owner: Option<&str>) -> String {
+        let owner = owner.map(|o| format!(r#","ownerV2":{{"data":{{"uri":"spotify:user:{o}"}}}}"#));
+        format!(
+            r#"{{"content":{{"data":{{"__typename":"Playlist","name":"{id}","format":"{format}","uri":"spotify:playlist:{id}"{}}}}}}}"#,
+            owner.unwrap_or_default()
+        )
+    }
+
+    fn section(items: &[String]) -> String {
+        let items = items.join(",");
+        format!(r#"{{"data":{{"__typename":"BrowseGridSectionData"}},"sectionItems":{{"items":[{items}]}}}}"#)
+    }
+
+    fn at_home(sections: &str) -> Value {
+        let o = format!(r#"{{"data":{{"home":{{"sectionContainer":{{"sections":{{"items":[{sections}]}}}}}}}}}}"#);
+        home(&json::object(&o).unwrap()).unwrap()
+    }
+
+    fn ids(o: &Value, name: &str) -> Vec<String> {
+        rows(o.child(name), "items").map(|p| p.text("id")).collect()
+    }
+
+    const SPOTIFY: Option<&str> = Some("spotify");
+    const DAILY: &str = "37i9dQZF1E35aaaaaaaaaa";
+    const WEEKLY: &str = "37i9dQZEVXcbbbbbbbbbbb";
+    const REPEAT: &str = "37i9dQZF1Epccccccccccc";
+    const EDITORS: &str = "37i9dQZF1DXddddddddddd";
+
+    #[test]
+    fn what_was_played_is_told_from_what_is_made() {
+        let o = at_home(&section(&[
+            list(DAILY, "daily-mix", SPOTIFY),
+            list(REPEAT, "", SPOTIFY),
+            list(WEEKLY, "a-format-of-tomorrow", SPOTIFY),
+            // (its format goes before its id, and an id that is only Spotify's does without the owner)
+            list("37i9dQZF1E3eeeeeeeeeee", "on-repeat", SPOTIFY),
+            list("37i9dQZF1Epffffffffff1", "a-format-of-tomorrow", None),
+            list(EDITORS, "editorial", SPOTIFY),
+            list("37i9dQZF1DXggggggggggg", "", SPOTIFY),
+            list("37i9dQZEVXhhhhhhhhhhhh", "chart", SPOTIFY),
+            list("37i9dQZF1E4iiiiiiiiiii", "inspiredby-mix", SPOTIFY),
+            // (someone else's, whatever it calls itself)
+            list("1234567890123456789012", "on-repeat", Some("friend")),
+            list("1234567890123456789013", "", None),
+            list(DAILY, "daily-mix", SPOTIFY),
+        ]));
+        assert_eq!(ids(&o, "made"), [DAILY, WEEKLY]);
+        assert_eq!(
+            ids(&o, "again"),
+            [REPEAT, "37i9dQZF1E3eeeeeeeeeee", "37i9dQZF1Epffffffffff1"]
+        );
+        let lists = [EDITORS, "37i9dQZF1DXggggggggggg", "37i9dQZF1E4iiiiiiiiiii"];
+        assert_eq!(ids(&o, "lists"), lists);
+        // (told in the self test, which anyone can read: no whole id)
+        let shape = o.text("shape");
+        assert!(
+            shape.ends_with(
+                "; ids: daily-mix 37i9dQZF1E3, - 37i9dQZF1Ep, a-format-of-tomorrow 37i9dQZEVXc, on-repeat 37i9dQZF1E3, \
+                 a-format-of-tomorrow 37i9dQZF1Ep"
+            ),
+            "{shape}"
+        );
+    }
+
+    #[test]
+    fn the_page_made_for_you_is_asked_signed_in_and_learned_there() {
+        let p = plan("/me/made").unwrap();
+        assert!(p.sign_in);
+        let q = &p.queries[0];
+        assert_eq!((p.queries.len(), q.op), (1, "browsePage"));
+        assert_eq!(q.learn, "/genre/0JQ5DAt0tbjZptfcdMSKl3");
+        assert_eq!(q.vars.text("uri"), "spotify:page:0JQ5DAt0tbjZptfcdMSKl3");
+        assert!(!DEFAULT_HASHES.iter().any(|(op, _)| *op == q.op));
+    }
+
+    #[test]
+    fn the_page_made_for_you_is_read_wherever_its_sections_stand() {
+        let made = section(&[
+            list(DAILY, "", SPOTIFY),
+            // (nothing tells it, but here it stands for the listener)
+            list("37i9dQZF1DXggggggggggg", "", SPOTIFY),
+            list(EDITORS, "editorial", SPOTIFY),
+        ]);
+        let again = section(&[list(REPEAT, "", SPOTIFY)]);
+        for (before, after) in [
+            (r#"{"browse":{"header":{"items":[1]},"sections":{"items":["#, "]}}}"),
+            (r#"{"page":{"content":["#, "]}}"),
+        ] {
+            let o = format!(r#"{{"data":{before}{made},{again}{after}}}"#);
+            let o = made_for_you(&json::object(&o).unwrap()).unwrap();
+            assert_eq!(ids(&o, "made"), [DAILY, "37i9dQZF1DXggggggggggg"]);
+            assert_eq!(ids(&o, "again"), [REPEAT]);
+            assert_eq!(ids(&o, "lists"), [EDITORS]);
+        }
+    }
+
+    #[test]
+    fn another_answer_for_the_page_made_for_you_holds_nothing_and_no_error() {
+        let o = json::object(r#"{"data":{"browse":{"__typename":"NotFound","message":"private"}}}"#).unwrap();
+        let o = made_for_you(&o).unwrap();
+        for name in ["made", "again", "lists"] {
+            assert!(ids(&o, name).is_empty());
+        }
+        assert_eq!(o.text("shape"), "{browse:{__typename=NotFound,message:s}}");
+        assert!(made_for_you(&json::object(r#"{"errors":[]}"#).unwrap()).is_err());
+    }
+
+    /// `n` rows of a page of songs, those of `hidden` without the song: what is not to be had any more, or not here.
+    fn songs(wrap: &str, n: usize, hidden: &[usize]) -> String {
+        let row = |i: usize| match hidden.contains(&i) {
+            true => format!(r#"{{"{wrap}":{{"data":{{"__typename":"NotFound"}}}}}}"#),
+            false => {
+                format!(r#"{{"{wrap}":{{"data":{{"__typename":"Track","uri":"spotify:track:t{i}","name":"t{i}"}}}}}}"#)
+            }
+        };
+        (0..n).map(row).collect::<Vec<_>>().join(",")
+    }
+
+    /// (audit SRCA-2: the next page was asked for from the row after as many as were left, so a song came twice)
+    #[test]
+    fn the_next_page_begins_after_every_row_of_this_one() {
+        let next = |o: &Value| (o.array("items").unwrap().len(), o.text("next"));
+        let liked = |n, hidden: &[usize], offset| {
+            let rows = songs("track", n, hidden);
+            let o = format!(r#"{{"data":{{"me":{{"library":{{"tracks":{{"totalCount":400,"items":[{rows}]}}}}}}}}}}"#);
+            library_tracks(&json::object(&o).unwrap(), 50, offset).unwrap()
+        };
+        let at = |list: &str, n: i32| format!("{API}{list}?offset={n}&limit=50");
+        assert_eq!(next(&liked(50, &[], 50)), (50, at("/me/tracks", 100)));
+        assert_eq!(next(&liked(50, &[7, 8], 50)), (48, at("/me/tracks", 100)));
+        // (the last page ends the list, whatever it hides)
+        assert_eq!(liked(50, &[7, 49], 350).get("next"), Some(&Value::Null));
+
+        let list = format!(
+            r#"{{"data":{{"playlistV2":{{"__typename":"Playlist","uri":"spotify:playlist:p","content":{{"totalCount":120,"items":[{}]}}}}}}}}"#,
+            songs("itemV2", 50, &[0, 1, 49])
+        );
+        let list = json::object(&list).unwrap();
+        let whole = playlist(&list, "p", 50, 0).unwrap();
+        let of = at("/playlists/p/items", 50);
+        assert_eq!(next(whole.child("items").unwrap()), (47, of.clone()));
+        assert_eq!(
+            next(&playlist_items(&list, 50, 0, "/playlists/p/items").unwrap()),
+            (47, of)
+        );
+
+        // (the sidebar's list has rows of other kinds between the playlists)
+        let mine = format!(
+            r#"{{"data":{{"me":{{"libraryV3":{{"totalCount":70,"items":[{}]}}}}}}}}"#,
+            (0..50)
+                .map(|i| match i {
+                    0 | 1 => r#"{"item":{"data":{"__typename":"PseudoPlaylist"}}}"#.into(),
+                    i => format!(
+                        r#"{{"item":{{"_uri":"spotify:playlist:p{i}","data":{{"__typename":"Playlist","name":"p{i}"}}}}}}"#
+                    ),
+                })
+                .collect::<Vec<String>>()
+                .join(",")
+        );
+        let mine = library_page(&json::object(&mine).unwrap(), "playlist", 50, 0, "/me/playlists").unwrap();
+        assert_eq!(next(&mine), (48, at("/me/playlists", 50)));
+    }
 }

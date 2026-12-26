@@ -126,6 +126,17 @@ class TourTest {
         }
     }
 
+    /** 통합 모드 has a card of its own (UNIFIED_MODE_PLAN U8), which names the place to pick and the setting as they are called there. */
+    @Test fun theUnifiedModesCardNamesWhereItIs() {
+                val at = Tour.CARDS.indexOfFirst { it.title == com.oneuibook.siren.next.R.string.tour_unified_t }
+        assertEquals("after finding music", com.oneuibook.siren.next.R.string.tour_find_t, Tour.CARDS[at - 1].title)
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        for (l in listOf("en", "ko", "ja")) {
+            val c = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(l)) })
+            for (s in listOf(com.oneuibook.siren.next.R.string.nav_source_all, com.oneuibook.siren.next.R.string.play_order)) assertTrue("$l: ${c.getString(s)}", c.getString(s) in c.getString(Tour.CARDS[at].body))
+        }
+    }
+
     @Test fun aSidewaysSwipeTurnsThePage() {
         assertEquals("left: next", 1, Tour.turn(-60f, 10f))
         assertEquals("right: back", -1, Tour.turn(60f, -10f))

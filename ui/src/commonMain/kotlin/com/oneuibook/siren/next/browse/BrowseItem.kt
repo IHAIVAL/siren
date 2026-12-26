@@ -40,6 +40,8 @@ data class BrowseItem(
      * API's is_playable); null when the list does not say. 2.8.2: 폴백 모드 looks a song that can't up before its turn.
      */
     val playable: Boolean? = null,
+    /** When its list got it, epoch ms; 0: the list does not say. */
+    val added: Long = 0,
 ) {
     // (폴백 모드: a Spotify song's name, for playing it from YouTube Music when Spotify can't; YtmFallback.saw)
     init {
@@ -135,10 +137,15 @@ object Items {
                 !o.has("type") && o.optJSONObject("album") != null -> o.optJSONObject("album")
                 else -> o
             }
-            item(t)?.let { out += it }
+            val added = addedAt(o)
+            item(t)?.let { out += if (added > 0) it.copy(added = added) else it }
         }
         return out
     }
+
+    /** "2026-12-24T09:55:00Z", of a list's wrapper; playlists from before Spotify kept it have the year 1970. */
+    private fun addedAt(o: JSONObject): Long =
+        o.optString("added_at").takeIf { it.isNotEmpty() && it != "null" }?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0
 
     /** Songs only, each once, at most [max]. */
     fun tracksOf(a: JSONArray?, max: Int): List<BrowseItem> = of(a).filter { it.isTrack }.distinctBy { it.id }.take(max)

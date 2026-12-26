@@ -1,5 +1,5 @@
-//! The connection to a paired watch and the one thing done with it: Siren's own app put on it, opened once, and wireless
-//! debugging switched off again. The commands below are all there are; there is no way to pass another.
+//! The connection to a paired watch and the one thing done with it: Siren's own app put on it, allowed to put a newer one in
+//! its own place later, opened once, and wireless debugging switched off again. The commands below are all there are; there is no way to pass another.
 
 use crate::tls::{self, Line};
 use crate::wire::{self, CLSE, CNXN, MOST, Message, OKAY, OPEN, STLS, WRTE};
@@ -17,6 +17,9 @@ const VERSIONS: &str = "exec:cmd package list packages --show-versioncode ";
 /// Then the app itself follows, that many bytes.
 const INSTALL: &str = "exec:cmd package install -r -S ";
 const UNINSTALL: &str = "exec:cmd package uninstall ";
+/// The watch's "install unknown apps" for Siren alone: from here on it takes its updates from the phone over Bluetooth and
+/// installs them itself (wear/, SelfUpdate), and wireless debugging is not needed again.
+const ALLOW: (&str, &str) = ("exec:cmd appops set ", " REQUEST_INSTALL_PACKAGES allow");
 /// (a new app has to be opened once before the phone can ask it anything)
 const START: &str = "exec:am start -n ";
 const SCREEN: &str = "/com.oneuibook.siren.next.wear.WatchActivity";
@@ -94,7 +97,9 @@ pub fn install(
         return Err(Trouble::Refused("another build is there".into()));
     }
 
-    // (it is there now: whatever fails from here on is no failure of it)
+    // (it is there now: whatever fails from here on is no failure of it. A watch that does not allow it says so itself when
+    // an update comes)
+    let _ = watch.ask(&format!("{}{}{}", ALLOW.0, app.package, ALLOW.1));
     watch.step(Step::Opening)?;
     let opened = watch
         .ask(&format!("{START}{}{SCREEN}", app.package))

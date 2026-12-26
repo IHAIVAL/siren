@@ -2,7 +2,7 @@
 <resources>
     <!-- 3.2.0 내 움직이는 커버 (docs/CUSTOM_MOTION_PLAN.md) -->
     <string name="my_motion">Edit cover</string>
-    <string name="my_motion_note">A photo is cropped to any frame from 9:16 to 16:9: a square one takes the cover\'s place, a tall one shows whole where a Canvas does, a wide one runs on beside the cover on wide screens. A square (1:1) video takes the cover\'s place; a tall one (9:16 up to just under square) shows where a Canvas does. MP4 (H.264 or HEVC), 3–40 s, 480–1080 px. Kept on this phone only.</string>
+    <string name="my_motion_note">A photo is cropped to any frame from 9:16 to 16:9: a square one takes the cover\'s place, a tall one shows whole where a Canvas does, a wide one runs on beside the cover on wide screens. A square (1:1) video takes the cover\'s place; a tall one (9:16 up to just under square) shows where a Canvas does. MP4 (H.264 or HEVC), 3–40 s, 480–1080 px. Kept only on this device and your paired Sirens.</string>
     <string name="my_motion_song">This song</string>
     <string name="my_motion_album_of">Album · %1$s</string>
     <string name="my_motion_no_album">This song has no album name</string>

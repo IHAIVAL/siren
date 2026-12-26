@@ -58,8 +58,10 @@ fun Modifier.glass(
     alpha: () -> Float = { 1f }, moving: Boolean = true, wash: List<Int>? = null, washScale: Float = 1f, shadow: Float = 0.16f,
     /** [tint] as given over the blur (a dark card over a light backdrop), not the theme's frost (old rawTint). */
     rawTint: Boolean = false,
+    /** What a frame record takes this one's blur out by, next to [Without.BLUR]. */
+    part: Without? = null,
 ): Modifier {
-    val blurred = back != null && (!moving || Glass.movingBlurOk) && !Without.BLUR.now
+    val blurred = back != null && (!moving || Glass.movingBlurOk) && !Without.BLUR.now && part?.now != true
     val a = rememberUpdatedState(alpha)
     val style = remember(blurDp) {
         HazeBlurStyle {
@@ -114,8 +116,8 @@ fun Modifier.glass(
 @Composable
 fun Modifier.frosted(
     back: HazeState?, shape: Shape, dark: Boolean,
-    alpha: () -> Float = { 1f }, moving: Boolean = true, wash: List<Int>? = null, shadow: Float = 0.16f,
-): Modifier = glass(back, shape, Glass.barTint(dark), dark, Glass.MIN_BLUR, alpha, moving, wash, shadow = shadow)
+    alpha: () -> Float = { 1f }, moving: Boolean = true, wash: List<Int>? = null, shadow: Float = 0.16f, part: Without? = null,
+): Modifier = glass(back, shape, Glass.barTint(dark), dark, Glass.MIN_BLUR, alpha, moving, wash, shadow = shadow, part = part)
 
 /** What [glass] surfaces lie over: recorded into [back] as it is drawn. */
 @Composable

@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.isOutOfBounds
@@ -45,8 +46,8 @@ internal suspend fun PointerInputScope.fingerDrag(
         if (tap != null && c.changedToUp() && !c.isOutOfBounds(size, extendedTouchPadding)) { c.consume(); tap(c.position) }
         return@awaitEachGesture
     }
-    // (how far the finger went, not where it is on what it moves: that goes with it)
-    var gone = over + sign(over) * viewConfiguration.touchSlop
+    // (how far the finger went, not where it is on what it moves: that goes with it; a mouse has hardly any slop to go past)
+    var gone = over + if (down.type == PointerType.Mouse) 0f else sign(over) * viewConfiguration.touchSlop
     val speed = VelocityTracker()
     speed.addPosition(down.uptimeMillis, Offset.Zero)
     speed.addPosition(first.uptimeMillis, Offset(gone, 0f))
