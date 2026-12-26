@@ -143,6 +143,12 @@ impl SoundEngine {
         self.engine.tend(heard);
     }
 
+    /// The output takes sound at these rates only (none: at any); the core makes songs of another one fit, also those that
+    /// are open, which go on where they are. `heard` as in [`SoundEngine::tend`].
+    pub fn takes(&self, rates: Vec<u32>, heard: u64) {
+        self.engine.takes(&rates, heard);
+    }
+
     /// The output threw away what it had not played.
     pub fn cut(&self) {
         self.engine.cut();

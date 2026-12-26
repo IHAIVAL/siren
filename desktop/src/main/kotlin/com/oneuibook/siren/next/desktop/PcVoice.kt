@@ -20,12 +20,23 @@ class PcVoices(private val out: SongOut) : AutoCloseable {
 
     /** The output could not be opened ([SongOut.broken]): the songs stand where they are. */
     var onNoOutput: () -> Unit = {}
+    /** The output that was Siren's alone was pulled out ([SongOut.pulled]). */
+    var onPulled: () -> Unit = {}
+    /** It could not be had alone, and is shared ([SongOut.shared]). */
+    var onShared: (SoundWay.Why) -> Unit = {}
+    /** The songs' levels and what follows them are to be asked for again ([SongOut.rules]). */
+    var onRules: () -> Unit = {}
 
     /** The output could not be opened since [onNoOutput] was last told of it (for the report). */
     @Volatile var silent = false
         private set
 
-    init { out.broken += { silent = true; MAIN.post { onNoOutput() } } }
+    init {
+        out.broken += { silent = true; MAIN.post { onNoOutput() } }
+        out.pulled = { MAIN.post { onPulled() } }
+        out.shared = { why -> MAIN.post { onShared(why) } }
+        out.rules = { done -> MAIN.post { try { onRules() } finally { done() } } }
+    }
 
     /** How far the song that sounds has come, 0 without one. */
     fun positionMs(): Long = live.maxOfOrNull { if (it.playing) it.position else 0L } ?: 0L
