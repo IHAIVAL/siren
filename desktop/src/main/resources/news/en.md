@@ -3,6 +3,7 @@
 - **Previews**: open Previews in the left menu and go from song to song with the mouse wheel or ↑ ↓, thirty seconds of each. Enter plays the whole song. When you leave, the song you were hearing goes on from where it stopped.
 - **Share with sound**: for songs in this PC's music folders and on your music servers, turn on "Add the sound" when you share, and the video has the song's sound. "Send the audio file too" copies the song file along with it. Not for Spotify and YouTube Music songs.
 - **Moving lyric videos**: share lyrics as a video and they fill in over the song's Canvas or moving cover. For every song.
+- **Picking lyrics to share**: click a line, then hold Shift and click another to take every line between them. Notices such as "Saved" are no longer hidden behind the share window.
 - **Background**: choose what lies behind the window: the cover picture, the cover's colour or nothing, and how strong it is. In Settings > Theme and colours.
 - **Fonts**: use a font installed on this PC or your own font file for the app and for lyrics. Text size, lyrics weight and the size of translations and pronunciation can be set too. In Settings > Theme and colours.
 - **Look and colours**: pick your own accent colour or follow Windows'. The play bar's wave, the rainbow quality text and the way covers change can be chosen as on the phone. In Settings > Theme and colours.

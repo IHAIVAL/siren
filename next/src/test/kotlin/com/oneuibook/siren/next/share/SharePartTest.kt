@@ -81,6 +81,10 @@ class SharePartTest {
             assertEquals("${f?.ytm}: no film was asked for by a box that is not there", null, c.job.file)
         }
         assertNull(ShareJob("t", "a", null, null, song = ytm.track(), file = ytm).file)
+        // a song played from another of the user's devices: its file is not here
+        val lent = LocalSong.lent("local:net.link.a1b2c3d4.77", "t", "a", "b", 90_000, "")!!
+        assertEquals("a1b2c3d4", lent.lender)
+        assertNull(ShareJob("t", "a", null, null, song = lent.track(), file = lent).file)
     }
 
     @Test fun linesThatCantBeHeardSayWhy() {
@@ -122,6 +126,14 @@ class SharePartTest {
         assertFalse(alone.moves); assertEquals(ShareKind.PICTURE, alone.kind)
         alone.sound(true); assertEquals(ShareKind.VIDEO, alone.kind)
         alone.sound(false); assertEquals(ShareKind.PICTURE, alone.kind)
+    }
+
+    /** The PC's click with Shift: the nearest to where it begins first, and no more than fit. */
+    @Test fun aRunOfLines() {
+        fun of(n: Int, at: Int) = ShareChoice(ShareJob("t", "a", null, lines = List(n) { ShareLine("$it") }, at = at), null, null)
+        of(12, 3).let { c -> assertTrue(c.run(3, 6)); assertEquals(setOf(3, 4, 5, 6), c.lines); assertTrue(c.run(6, 5)); assertEquals(4, c.lines.size) }
+        of(12, 9).let { c -> assertFalse(c.run(9, 0)); assertEquals((2..9).toSet(), c.lines); assertFalse(c.run(9, 11)); assertEquals(8, c.lines.size); assertTrue(c.run(4, 6)) }
+        of(12, 0).let { c -> c.toggle(5); assertFalse(c.run(2, 11)); assertEquals(setOf(0, 5, 2, 3, 4, 6, 7, 8), c.lines) }
     }
 
     @Test fun onlyTheSoundsBoxIsRemembered() {

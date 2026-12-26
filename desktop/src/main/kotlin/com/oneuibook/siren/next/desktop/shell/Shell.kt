@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.CoverEditor
 import com.oneuibook.siren.next.browse.ItemSheets
+import com.oneuibook.siren.next.browse.Notice
 import com.oneuibook.siren.next.browse.LocalBrowseActions
 import com.oneuibook.siren.next.browse.LocalDesk
 import com.oneuibook.siren.next.browse.LocalLook
@@ -203,7 +204,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 BackHandler(shell.whole) { shell.whole(false) }
                 AnimatedVisibility(whole, enter = fadeIn(tween(Times.PANEL)), exit = fadeOut(tween(Times.PAGE))) { WholePlayer(p, s, time, art, film, full) }
                 SongNote(app)
-                ItemSheets(m, actions)
+                ItemSheets(m, actions, notices = false)
                 // (the server window stands in its place, and the tour is there again after)
                 if (shell.server == null) shell.tour?.let { AppTourDialog(app, it) }
                 if (shell.setup) LosslessSetup(app)
@@ -216,6 +217,8 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 app.myMotionAsk?.let { MyMotionSheet(app, it) }
                 app.sharing?.let { j -> ShareWindow(app, j) { if (app.sharing === j) app.sharing = null } }
                 app.coverEdit?.let { j -> CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
+                // (over the windows above too: what the share window says, it says while it is up)
+                Notice(m.menu)
                 Menus(menus)
                 CompositionLocalProvider(LocalLook provides if (shell.whole) Look(true, look.accent) else look) { top() }
                 app.desk.Load()

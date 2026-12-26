@@ -8,7 +8,6 @@ import androidx.compose.foundation.draganddrop.dragAndDropSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,9 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +36,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.disabled
@@ -60,6 +60,7 @@ import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.design.Chip
 import com.oneuibook.siren.next.desktop.design.Dialog
 import com.oneuibook.siren.next.desktop.design.Segments
+import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.WordButton
@@ -68,6 +69,9 @@ import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.ffi.DesktopException
 import com.oneuibook.siren.next.playback.MediaClips
+import com.oneuibook.siren.next.share.LineInk
+import com.oneuibook.siren.next.share.LineRows
+import com.oneuibook.siren.next.share.LinesHead
 import com.oneuibook.siren.next.share.NoRoom
 import com.oneuibook.siren.next.share.PREF_KIND
 import com.oneuibook.siren.next.share.PREF_LOOK
@@ -82,6 +86,7 @@ import com.oneuibook.siren.next.share.Shots
 import com.oneuibook.siren.next.share.Stretch
 import com.oneuibook.siren.next.share.motions
 import com.oneuibook.siren.next.share.own
+import com.oneuibook.siren.next.share.rememberLines
 import com.oneuibook.siren.next.share.shots
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -123,38 +128,39 @@ internal fun ShareWindow(app: PcApp, job: ShareJob, onClose: () -> Unit) {
         val c = remember(job) { ShareChoice(job, prefs.getString(PREF_LOOK, null), prefs.getString(PREF_KIND, null).takeIf { app.films != null }, app.films != null && prefs.getBoolean(PREF_SOUND, false)) }
         // (the dialog's own head, foot and distance from the window's edges)
         Row(Modifier.fillMaxWidth().height((win.h - 96f - 92f).coerceIn(LOW.toFloat(), HIGH.toFloat()).dp).padding(horizontal = 10.dp).testTag(TAG_SHARE_WINDOW)) {
-            if (sung) Lines(c, Modifier.width(if (win.w < 900f) 216.dp else 300.dp).fillMaxHeight().padding(end = 14.dp))
+            if (sung) Lines(app, c, Modifier.width(if (win.w < 900f) 216.dp else 300.dp).fillMaxHeight().padding(end = 14.dp))
             Pictures(app, c, Modifier.weight(1f).fillMaxHeight())
         }
     }
 }
 
-/** The song's lines, each on the picture or not, up to [ShareJob.MOST] of them. */
+/** The lines' letters: the PC's own sizes. */
+private val LINES = LineInk(ink(13f, Color.Unspecified, STRONG), ink(13.5f, Color.Unspecified, line = 1.35f), ink(Sizes.SMALL, Color.Unspecified, line = 1.35f))
+
+/** The song's lines as the phone has them (docs/SHARE_POPUP_PLAN.md 8), each on the picture or not, up to [ShareJob.MOST] of them; with Shift all from the one clicked last. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Lines(c: ShareChoice, modifier: Modifier) {
-    val look = LocalLook.current
-    // (the line it was opened with in sight, two before it)
-    val list = rememberLazyListState((c.lines.minOrNull() ?: 0).minus(2).coerceAtLeast(0))
+private fun Lines(app: PcApp, c: ShareChoice, modifier: Modifier) {
+    val list = rememberLines(c)
+    val from = remember(c) { From(c.job.at) }
     Column(modifier) {
-        Words(stringResource(R.string.share_lines_count, c.lines.size), ink(13f, look.text, com.oneuibook.siren.next.desktop.design.STRONG))
-        Words(if (c.full) stringResource(R.string.share_lines_full, ShareJob.MOST) else stringResource(R.string.share_lines_hint), ink(Sizes.SMALL, look.text2), Modifier.padding(top = 2.dp, bottom = 8.dp), lines = 2)
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(end = 12.dp, bottom = 8.dp)) {
-                itemsIndexed(c.job.lines) { i, l ->
-                    val on = i in c.lines
-                    Row(Modifier.fillMaxWidth().testTag("$TAG_SHARE_ROW:$i").hit({ c.toggle(i) }, mark = Mark.TABLE).semantics { selected = on }.alpha(if (on || !c.full) 1f else 0.4f).padding(horizontal = 8.dp, vertical = 6.dp)) {
-                        Tick(on)
-                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Words(l.text, ink(13.5f, look.text, line = 1.35f), lines = 4)
-                            l.trans?.let { Words(it, ink(Sizes.SMALL, look.text2, line = 1.35f), Modifier.padding(top = 1.dp), lines = 3) }
-                        }
-                    }
-                }
+        LinesHead(c, LINES, Modifier.padding(horizontal = 12.dp))
+        // (the click itself does not say which keys are down; one from the keyboard is a click without them)
+        Box(Modifier.weight(1f).fillMaxWidth().onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) { from.shift = it.keyboardModifiers.isShiftPressed }) {
+            LineRows(c, list, LINES, Modifier.fillMaxSize(), side = 0, end = 12) { i ->
+                Modifier.testTag("$TAG_SHARE_ROW:$i").hit({
+                    val all = if (from.shift && from.line >= 0) c.run(from.line, i) else c.toggle(i)
+                    from.line = i; from.shift = false
+                    if (!all) app.say(app.getString(R.string.share_lines_full, ShareJob.MOST))
+                }, mark = Mark.TABLE)
             }
             DeskBar(list, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
     }
 }
+
+/** The line clicked last, where a run with Shift begins (-1: none yet), and whether Shift is down in the click that comes. */
+private class From(var line: Int) { var shift = false }
 
 @Composable
 private fun Tick(on: Boolean) {

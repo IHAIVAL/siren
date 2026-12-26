@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.desktop
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -45,6 +46,7 @@ import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import javax.imageio.ImageIO
+import org.jetbrains.skia.Bitmap
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -105,7 +107,7 @@ class ShareWindowTest : PcWindowRig() {
         }
     }
 
-    @After fun noClips() { MediaClips.engine = null }
+    @After fun noClips() { MediaClips.engine = null; Toast.shown = {} }
 
     private fun ui(f: () -> Unit) = EventQueue.invokeAndWait(f)
     private fun words(id: Int, vararg with: Any) = app.getString(id, *with)
@@ -209,11 +211,22 @@ class ShareWindowTest : PcWindowRig() {
         assertTrue(selected("$TAG_SHARE_ROW:2"))
         press("$TAG_SHARE_ROW:3"); press("$TAG_SHARE_ROW:1")
         until("not chosen") { selected("$TAG_SHARE_ROW:1") && selected("$TAG_SHARE_ROW:3") }
-        find(words = words(R.string.share_lines_count, 3))
+        find(words = "3 / 8")
         for (i in listOf(0, 4, 5, 6, 7)) press("$TAG_SHARE_ROW:$i")
-        until("eight are full") { findAll(words = words(R.string.share_lines_full, ShareJob.MOST)).isNotEmpty() }
+        until("eight are full") { findAll(words = "8 / 8").isNotEmpty() }
+        assertNull("said before a ninth is asked for", app.said)
+        // (as the app starts it: PcApp.begin)
+        Toast.shown = { app.browse.menu.say(it) }
         press("$TAG_SHARE_ROW:8")
-        shot("share_lyrics_full", 1f)
+        val refused = words(R.string.share_lines_full, ShareJob.MOST)
+        until("a ninth is not refused aloud") { app.said == refused && findAll(words = refused).isNotEmpty() }
+        // (over the window, where it can be read)
+        val said = findAll(words = refused).single()
+        fun letters(b: Bitmap) = (said.left.toInt() until said.right.toInt()).flatMap { x -> (said.top.toInt() until said.bottom.toInt()).map { y -> b.getColor(x, y) } }
+        val with = letters(shot("share_lyrics_full", 0.5f))
+        Thread.sleep(2_100)
+        val without = letters(shot("share_lyrics_after", 0.5f))
+        assertTrue("under the window", with.zip(without).count { (a, b) -> a != b } > 200)
         assertFalse("a ninth line", selected("$TAG_SHARE_ROW:8"))
         until("no pictures of eight") { enabled(R.string.pc_share_copy) }
         val card = find(look(ShareCard.Look.GLASS))
@@ -233,6 +246,24 @@ class ShareWindowTest : PcWindowRig() {
         shot("share_shut", 0.6f)
         lyrics()
         assertTrue(selected(look(ShareCard.Look.GLASS)))
+    }
+
+    @Test fun `a click with Shift takes all the lines from the one before it`() {
+        ready()
+        lyrics()
+        fun on() = (0..8).filter { findAll("$TAG_SHARE_ROW:$it").isNotEmpty() && selected("$TAG_SHARE_ROW:$it") }
+        fun shift(i: Int) = find("$TAG_SHARE_ROW:$i").center.let { click(it.x, it.y, shift = true) }
+        // from the line it was opened with, then from the one clicked last, up or down
+        shift(4); until("not the run") { on() == listOf(2, 3, 4) }
+        shot("share_lyrics_run", 1f)
+        press("$TAG_SHARE_ROW:3"); until("not off") { on() == listOf(2, 4) }
+        shift(0); until("not upwards") { on() == listOf(0, 1, 2, 3, 4) }
+        // no more than fit, the nearest first; that is said. The next click is one line again
+        press("$TAG_SHARE_ROW:4"); press("$TAG_SHARE_ROW:0"); until("not off") { on() == listOf(1, 2, 3) }
+        press("$TAG_SHARE_ROW:1"); press("$TAG_SHARE_ROW:0")
+        shift(8); until("not eight") { on() == (0..7).toList() }
+        until("not said") { app.said == words(R.string.share_lines_full, ShareJob.MOST) }
+        press("$TAG_SHARE_ROW:7"); until("more than one") { on() == (0..6).toList() }
     }
 
     @Test fun `the lyrics become a silent film, made once`() {
