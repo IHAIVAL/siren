@@ -2,6 +2,33 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC: 작은 빈틈 일곱 (G1, 2026-12-26, 브랜치 `claude/project-thread-y4oll3`, PC `h2ucww` `4fffb5f6` 위)
+
+사용자 12:36 KST "PC는 계속 모든 기능을 집어넣는 작업 시작". `docs/PC_FEATURES_PLAN.md` 10.7의 G1(그 문서는 `jn2rzn`에 있음). 새 라이브러리 없음, PC 빌드는 만들지 않음, 실제 Windows에서 본 적 없음.
+
+| 빈틈 | 한 것 |
+|---|---|
+| 폴백 모드가 목록의 곡을 미리 알지 못함 | `browse/SawSong.kt`를 `ui/androidMain`에서 `ui/commonMain`으로 옮기고 PC의 빈 것을 지움. 곡 줄(`BrowseItem`)을 만들면 이제 PC에서도 코어를 부름 |
+| Spotify로 보내기 | 설정 > 계정: 스위치, 기다리는 수와 마지막으로 보낸 때, "지금 보내기"(`settings/GapRows.kt`) |
+| 곡 정보를 YouTube Music에서도 받기 | 설정 > 일반의 스위치(`Looks.INFO_YTM`) |
+| Canvas 잠시 끄기 | 플레이어의 ⋮. 설정에서 Canvas가 꺼져 있으면 줄이 없음 |
+| 스탠바이 모드 | 창 전체 플레이어의 ⋮. 화면이 꺼지지 않게만 함(창이 보이는 동안 1초마다 알림). 그 플레이어를 나가면 꺼지고 저장하지 않음 |
+| 최근 재생, 팟캐스트, 저장한 에피소드, 오디오북 | 보관함 탭 줄의 끝. Spotify나 통합을 볼 때, Spotify에 로그인해 있을 때만 |
+| Spotify가 끝낸 로그인 | 홈, 보관함, 왼쪽 메뉴가 "다시 연결"을 말함. 고르는 곳은 `screens/SignInAgain.kt`의 `lapsed` 하나 |
+
+- **지시서와 다른 것**: 통합의 "최근 재생"은 Spotify만이 아니라 모든 소스의 것(폰과 같음). 끝난 로그인은 통합 홈과 통합 보관함에서도 말함(폰과 같음). 탭 줄(`design/Fields.kt` `Tabs`)은 좁으면 두 줄이 됨: 이 탭 줄을 쓰는 다른 곳도 같음.
+- **글**: `strings_pc_gaps.xml`(세 언어)이 폰의 두 설명에서 "휴대폰"을 "이 PC"로 바꿈.
+- **테스트**: 새 `GapsTest` 8개. `TrackTableTest`는 곡 목록을 라이브러리를 찾은 뒤에 만들게만 바꿈(검사는 그대로). PC 전체 412개 중 실패 1개, 24개는 부를 때만: `PcDeskTest`의 "the player's buttons are lit…"는 이 클라우드에서 바탕 `4fffb5f6`에서도 같은 자리(y=645, 버튼 설명 풍선이 닿음)에서 실패함. 폰은 옮긴 파일 하나만 닿으므로 빌드와 관련 테스트 넷(`AheadMarkTest`, `YtmFallbackTest`, `StandbyTest`, `CanvasLookTest`, 모두 27개)만 돌림: 실패 없음. 폰 전체와 동작 테스트는 돌리지 않음.
+- **합칠 때 볼 곳**: `SettingsList.kt` 두 줄, `Shell.kt`(`Follow`), `ShellState.kt`, `HomeScreen.kt`, `SideMenu.kt`, `LibraryScreen.kt`, `PlayerMenus.kt`, `PcApp.kt`(`keepAwake`, `clipRest.seen`). `BrowseItem`을 `Libraries.find()` 전에 만드는 테스트는 같은 JVM의 다음 테스트까지 모두 실패하게 하므로, 합친 브랜치의 새 테스트에서 살핌.
+
+[실기기: 다음 PC 빌드]
+- [ ] 폴백 모드를 켜고, Spotify에서 재생할 수 없는 곡이 든 재생목록을 열어 그 곡까지 재생: YouTube Music으로 이어짐
+- [ ] 이 PC의 곡에 좋아요를 누르고 설정 > 계정의 "지금 보내기": 기다리는 수가 줄고 Spotify에 보임
+- [ ] 창 전체 플레이어의 ⋮ > 스탠바이 모드: Windows의 화면 끄기 시간이 지나도 켜져 있고, 나가면 다시 꺼짐
+- [ ] ⋮ > Canvas 잠시 끄기와 다시 켜기
+- [ ] 보관함의 최근 재생, 팟캐스트, 저장한 에피소드, 오디오북
+- [ ] 영어와 일본어에서 창을 좁혔을 때 보관함의 탭 줄
+
 ## PC 0.11.1: 코드 점검의 고칠 것 여덟 묶음 (2026-12-26, 브랜치 `claude/project-thread-h2ucww`)
 
 0.11.0(`a7f9fe27`) 위에 폰의 3.19.0(`4ap90z` `a8d73169`)과 12-25 코드 점검의 여덟 묶음(`4ap90z` `00ac2d9d`)을 합침. 새 기능과 새 라이브러리 없음. 사용자에게 줄 것은 0.11.0의 답을 받은 뒤 하나로 함. 릴리스·태그·main 병합 없음.
