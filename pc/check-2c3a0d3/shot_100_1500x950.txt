@@ -1,0 +1,61 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.12.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 135, libraries 139, settings 865, library 917, players 953, window 1334, own songs 1373, first page 1433 ms; classes read ahead: yes; the last to the first page: 1433 ms
+frames, one stays 15.6 ms on the screen:
+  page: 53 in 8 goes, middle 41.5, 95 % 132.5, longest 160.7 ms, 47 over 31.3 (thread held 1, made 6, drawn 40)
+  scroll: 215 in 6 goes, middle 32.0, 95 % 43.0, longest 55.7 ms, 138 over 31.3 (thread held 0, made 0, drawn 138)
+  still for 54 s: 315 frames; while a song played, 0 s: 1
+  the longest: 160.7 page (held 0.9, made 5.2, drawn 154.6), 153.3 page (held 0.0, made 0.0, drawn 153.3), 132.1 page (held 78.7, made 19.3, drawn 34.2), 127.2 page (held 1.9, made 107.3, drawn 18.0), 120.3 page (held 0.7, made 52.1, drawn 67.4)
+the window's thread was held over 50 ms while it started: 3 times, 948 ms, longest 495 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms Opening.Frame < StringLatin1.replace
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms MainKt.siren < RandomAccessFile.readBytes0
+  30 ms ShellKt.gone < FontFamily.access$getDefault$cp
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms ShellKt.Side < LambdaProxyClassArchive.findFromArchive
+  30 ms ButtonsKt.IconButton < ConcurrentHashMap.putVal
+  30 ms WComponentPeer.updateCursorImmediately < WGlobalCursorManager.findHeavyweightUnderCursor
+the window's thread was held over 50 ms since then: 15 times, 1536 ms, longest 249 ms
+  30 ms ParagraphBuilder.textStyleToParagraphStyle < TextStyle.setFontEdging
+  30 ms BuildersKt.launch < CoroutineContextKt.foldCopies
+  30 ms ShellKt.gone < MethodHandles.getDirectMethodCommon
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms uniffiCallbackInterfaceStateWatcher.callback < Arrays.hashCode
+  30 ms FfiConverterLong.write < Unsafe.putShort
+  30 ms ParagraphBuilder.build < TextIndent.getFirstLine
+  30 ms ShellKt.gone < MutableVector.removeRange
+  30 ms ShellKt.gone < AbstractMap.equals
+  30 ms WeakHashMap.get < Color.hashCode
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
