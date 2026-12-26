@@ -78,6 +78,8 @@ kotlin.sourceSets.main {
     val silent = listOf("local/LocalPlayback.kt", "playback/PlayRouter.kt", "ytm/YtmStream.kt", "net/NetMusic.kt", "settings/NetWords.kt").map { file("../ui/src/desktopMain/kotlin/com/oneuibook/siren/next/$it") }
     kotlin.exclude { it.file in silent }
 }
+// (what the tests of both apps are made with)
+kotlin.sourceSets.test { kotlin.srcDir("../ui/src/sharedTest/kotlin") }
 
 // ---------------------------------------------------------------- the Rust side: ../core (as it is) and native/
 

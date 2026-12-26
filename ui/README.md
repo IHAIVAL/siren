@@ -7,6 +7,7 @@
 | `src/commonMain/kotlin` | 화면과 규칙. 패키지는 `next/`에 있을 때 그대로 | 폰(`next/`)과 PC(`desktop/`) |
 | `src/androidMain/kotlin` | 폰에서만 다른 부분 | `next/` |
 | `src/desktopMain/kotlin` | PC에서만 다른 부분 | `desktop/` |
+| `src/sharedTest/kotlin` | 두 앱의 테스트가 같이 쓰는 것(테스트용 폰트) | `next/`와 `desktop/`의 테스트 |
 
 - `next/build.gradle.kts`가 앞의 두 폴더를 소스 폴더로 넣고 지금 쓰는 Jetpack Compose로 빌드합니다. 모듈도 라이브러리도 늘지 않으므로 **폰 APK에 들어가는 것은 바뀌지 않습니다**(Compose Multiplatform은 PC에만).
 - `desktop/`은 `commonMain`과 `desktopMain`을 같은 방법으로 넣고 Compose Multiplatform으로 빌드합니다.

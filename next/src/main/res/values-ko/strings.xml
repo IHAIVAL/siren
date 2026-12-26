@@ -189,4 +189,37 @@
     <string name="output_probe_ready">출력 %1$d개</string>
     <string name="output_probe_moved">마지막 전환 성공</string>
     <string name="output_probe_failed">마지막 전환 실패</string>
+    <!-- 글꼴과 소소한 꾸미기 (docs/PROGRESS.md 12-26) -->
+    <string name="set_text">글자</string>
+    <string name="font_app">앱 글꼴</string>
+    <string name="font_lyrics">가사 글꼴</string>
+    <string name="font_system">기기 글꼴</string>
+    <string name="font_system_pc">Windows 글꼴</string>
+    <string name="font_same">앱과 같게</string>
+    <string name="font_serif">명조</string>
+    <string name="font_installed">이 PC의 폰트</string>
+    <string name="font_file">내 폰트 파일</string>
+    <string name="font_file_pick">폰트 파일 고르기 (TTF, OTF)</string>
+    <string name="font_file_bad">이 파일은 폰트로 열 수 없습니다</string>
+    <string name="font_file_gone">폰트 파일 없음, 다시 고르기</string>
+    <string name="font_file_dropped">폰트를 읽다가 앱이 멈춰 기기 글꼴로 돌아갔습니다</string>
+    <string name="font_tall">이 폰트는 줄이 높아 일부 글자가 잘릴 수 있습니다</string>
+    <string name="font_note">고른 폰트에 없는 글자는 기기 글꼴로 나옵니다. 폰트 파일은 이 기기에만 둡니다.</string>
+    <string name="lyrics_weight">가사 굵기</string>
+    <string name="weight_regular">보통</string>
+    <string name="weight_bold">굵게</string>
+    <string name="weight_heavy">아주 굵게</string>
+    <string name="lyrics_caption">번역·발음 줄 크기</string>
+    <string name="size_small">작게</string>
+    <string name="size_normal">보통</string>
+    <string name="size_large">크게</string>
+    <string name="text_scale">글자 크기</string>
+    <string name="text_scale_note">가사는 가사 글자 크기에서 따로 정합니다.</string>
+    <string name="nav_names">하단바에 탭 이름</string>
+    <string name="start_page">시작 화면</string>
+    <string name="start_home">홈</string>
+    <string name="start_first">하단바의 첫 탭</string>
+    <string name="start_last">마지막에 본 곳</string>
+    <string name="haptics">터치 진동</string>
+    <string name="reset_default">기본으로</string>
 </resources>

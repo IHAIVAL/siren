@@ -231,6 +231,7 @@ class BrowseModel(
     /** These settings of how it looks ([com.oneuibook.siren.next.settings.LookKeys]) are others now. Main thread. */
     fun looksCame(keys: Set<String>) {
         com.oneuibook.siren.next.settings.Looks.load(prefs)
+        com.oneuibook.siren.next.settings.Fonts.looks(prefs)
         app.again()
         looked++
         if (keys.any(com.oneuibook.siren.next.settings.LookKeys::home)) refresh++
@@ -349,7 +350,7 @@ class BrowseModel(
         }
     }
 
-    var tab by mutableStateOf(Tab.HOME)
+    var tab by mutableStateOf(StartPage.tab(prefs, nav.places.value))
     /** Bumped by pull to refresh: the pages load again from Spotify. */
     var refresh by mutableStateOf(0)
 
@@ -419,6 +420,7 @@ class BrowseModel(
         if (t != Tab.SEARCH) songPick = null
         if (t == Tab.SEARCH) beforeSearch = tab
         tab = t
+        StartPage.seen(prefs, t)
     }
 
     /**

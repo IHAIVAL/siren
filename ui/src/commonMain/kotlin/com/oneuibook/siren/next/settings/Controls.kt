@@ -99,10 +99,10 @@ fun OneUiSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
 
 /**
  * The One UI slider (old OneUiSlider): a track that thickens while held, the accent fill, a white thumb with an accent ring.
- * [steps] > 0 snaps to that many steps.
+ * [steps] > 0 snaps to that many steps. [onDone]: the finger has left it.
  */
 @Composable
-fun OneUiSlider(value: Float, steps: Int, modifier: Modifier = Modifier, onChange: (Float) -> Unit) {
+fun OneUiSlider(value: Float, steps: Int, modifier: Modifier = Modifier, onDone: () -> Unit = {}, onChange: (Float) -> Unit) {
     val look = LocalLook.current
     var v by remember { mutableFloatStateOf(value) }
     val lift = remember { Animatable(0f) }
@@ -128,6 +128,7 @@ fun OneUiSlider(value: Float, steps: Int, modifier: Modifier = Modifier, onChang
                 at(c.position.x).let { if (it != v) { v = it; onChange(it) } }
             }
             scope.launch { lift.animateTo(0f, liftSpec) }
+            onDone()
         }
     }) {
         val pad = 18.dp.toPx()

@@ -38,6 +38,8 @@ internal class ShellState(private val prefs: SharedPreferences) {
         private set
     var wholeTab by mutableStateOf<PanelTab?>(PanelTab.LYRICS)
         private set
+    /** The list of this PC's fonts is open, for the app's or the lyrics' ([com.oneuibook.siren.next.settings.Fonts]). */
+    var fonts by mutableStateOf<com.oneuibook.siren.next.settings.Fonts.Slot?>(null)
     /** The first setup of Spotify's lossless is open. */
     var setup by mutableStateOf(false)
     /** The list of liked songs that is open ([com.oneuibook.siren.next.desktop.screens.settings.AheadList]). */

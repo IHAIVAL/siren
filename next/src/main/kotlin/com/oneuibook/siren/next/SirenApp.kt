@@ -997,6 +997,7 @@ class SirenApp : Application() {
     fun settingsRestored() {
         com.oneuibook.siren.next.settings.Looks.load(browse.prefs)
         com.oneuibook.siren.next.settings.CanvasLook.load(browse.prefs)
+        com.oneuibook.siren.next.settings.Fonts.load(browse.prefs, java.io.File(filesDir, "fonts"))
         browse.settingsAgain()
         videos.again()
         com.oneuibook.siren.next.output.WiredLossless.again()

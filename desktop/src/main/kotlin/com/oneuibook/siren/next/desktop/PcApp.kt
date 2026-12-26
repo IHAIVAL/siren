@@ -82,6 +82,7 @@ import com.oneuibook.siren.next.playlist.SharedLikes
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.settings.AccentFit
 import com.oneuibook.siren.next.settings.CanvasLook
+import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.spotify.Http
@@ -214,6 +215,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         Ground.atFirst = Ground.PICTURE
         Looks.load(prefs)
         CanvasLook.load(prefs)
+        Fonts.load(prefs, File(dir, "fonts"))
         lookAtColour()
         Meter.start.mark("settings")
         store = PlayerStore()

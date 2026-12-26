@@ -35,8 +35,9 @@ object Haptics {
     /** Tests: every haptic asked for, in order. */
     @Volatile internal var trace: ((Kind) -> Unit)? = null
 
-    /** [k] on [view] (the window the finger touched); nothing when the phone's touch feedback is off. */
+    /** [k] on [view] (the window the finger touched); nothing when the phone's touch feedback is off, or Siren's own. */
     fun play(view: View, k: Kind) {
+        if (!com.oneuibook.siren.next.settings.Looks.haptics) return
         trace?.invoke(k)
         view.performHapticFeedback(constant(k))
     }
