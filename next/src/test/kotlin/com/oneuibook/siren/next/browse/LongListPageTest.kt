@@ -72,6 +72,7 @@ class LongListPageTest {
         fun say(id: Int) = f.ctx.getString(id)
         fun press(n: SemanticsNode?) { var at = n; while (at != null && at.config.getOrNull(SemanticsActions.OnClick) == null) at = at.parent; at!!.config[SemanticsActions.OnClick].action!!.invoke(); settle() }
         fun word(w: String) = nodes().firstOrNull { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == w } || w in n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+        fun tagged(t: String) = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == t }
         /** The list of the songs, moved by [by]. */
         fun move(by: Float) { nodes().first { n -> n.config.getOrNull(SemanticsActions.ScrollBy) != null && n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null &&
             all(n).any { it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { t -> t.text.startsWith("곡 ") } } }.config[SemanticsActions.ScrollBy].action!!.invoke(0f, by); settle() }
@@ -80,7 +81,7 @@ class LongListPageTest {
 
         // (the third page does not come: nothing is shuffled from 100 of 120, and it is said)
         f.answers[last] = { HttpResponse(500, "{}") }
-        press(word(say(R.string.shuffle)))
+        press(tagged(TAG_ALBUM_SHUFFLE))
         settle(80)
         assertEquals("nothing is played from a part of the list", emptyList<List<String>>(), played)
         assertEquals(R.string.load_failed, m.menu.notice)
@@ -101,11 +102,10 @@ class LongListPageTest {
         assertTrue("the one that did not is, by the button only: $asked", asked.count { it == 100 } in 2..4)
 
         repeat(3) { move(-100_000f) }
-        press(word(say(R.string.shuffle)))
+        press(tagged(TAG_ALBUM_SHUFFLE))
         assertEquals("a shuffle of all of them", (1..120).map { "spotify:track:s-$it" }.sorted(), played.last().sorted())
-        // (⋯, the button right of the shuffle's)
-        val shuffle = word(say(R.string.shuffle))!!.boundsInRoot
-        press(nodes().filter { it.config.getOrNull(SemanticsActions.OnClick) != null && it.boundsInRoot.left >= shuffle.right && kotlin.math.abs(it.boundsInRoot.center.y - shuffle.center.y) < 8f }.minByOrNull { it.boundsInRoot.left })
+        // (the head's ＋ opens the page's menu)
+        press(tagged(TAG_ALBUM_ADD))
         press(word(say(R.string.upl_add_all)))
         assertEquals("all of them go into the shared playlist", (1..120).map { "s-$it" }, m.menu.sharing?.songs?.map { it.id })
     }
