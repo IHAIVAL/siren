@@ -89,7 +89,7 @@ class BackupTest {
         put(p, own)
         // (choices with names like those)
         val chosen = mapOf(Link.PREF_ON to true, "spotify_open_fallback" to false, "spotify_sync" to false, Pregen.PREF_ON to true, Updater.PREF_AUTO to false,
-            "home_order" to "a,b", "home_recap" to false, "lyr_off_abc" to 300L, "net_servers" to "[]", "net_servers_at" to "{}", "search_history" to "yoasobi")
+            "home_order" to "a,b", "home_order_all" to "b,a", "home_recap" to false, "lyr_off_abc" to 300L, "net_servers" to "[]", "net_servers_at" to "{}", "search_history" to "yoasobi")
         put(p, chosen)
         assertEquals(chosen.keys, SettingsBackup(p, null).export().getJSONObject("prefs").keys().asSequence().toSet())
     }

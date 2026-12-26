@@ -235,6 +235,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/LyricsWay*Test (the preview's line on the way between the split and the full window), watched frame by frame.
 val lyricsWay = "*.LyricsWay*Test"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(lyricsWay) } }
+// And browse/HomeBoard*Test (the board of home's rows in the settings, home's answers read off the main thread).
+val homeBoard = "*.HomeBoard*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(homeBoard) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -259,6 +262,7 @@ afterEvaluate {
         filter { includeTestsMatching(sideways) }
         filter { includeTestsMatching(listPages) }
         filter { includeTestsMatching(lyricsWay) }
+        filter { includeTestsMatching(homeBoard) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

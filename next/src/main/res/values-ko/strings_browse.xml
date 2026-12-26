@@ -214,6 +214,11 @@
     <string name="set_home_sections">홈 섹션</string>
     <string name="home_order">홈 표시 순서</string>
     <string name="home_order_reset">기본 순서로 되돌리기</string>
+    <string name="home_edit_hint">끌어서 순서를 바꾸고, 눈을 눌러 숨겨요</string>
+    <string name="home_row_hide">%1$s 숨기기</string>
+    <string name="home_row_show">%1$s 보이기</string>
+    <string name="home_fixed_ytm">이 홈은 YouTube Music이 주는 그대로라 줄을 바꿀 수 없어요</string>
+    <string name="home_fixed_local">내 기기 음악의 홈은 줄을 바꿀 수 없어요</string>
     <string name="home_recap">홈 화면에 리캡 표시</string>
     <string name="home_artist_records_rows">자주 듣는 아티스트의 음반</string>
     <string name="eq_title">이퀄라이저</string>

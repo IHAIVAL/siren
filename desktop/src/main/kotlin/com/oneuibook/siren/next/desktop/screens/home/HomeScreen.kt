@@ -233,8 +233,7 @@ private fun HomeUse.OfSpotify() {
         if (on) withContext(Dispatchers.IO) { for (s in specs) if (s is com.oneuibook.siren.next.browse.Shelf) runCatching { m.spotify.fromSaved { s.load(0) } } }
     }
     val prefs = m.homePrefs
-    val order = prefs.order()
-    val first = order.first() == "recent" && prefs.on("recent")
+    val first = prefs.order().first() == "recent" && prefs.on("recent")
     // (the two rows of mixes, as the phone's Spotify home has them)
     val profile by m.profile.collectAsState()
     val who = "spotify:" + profile?.id.orEmpty()
@@ -244,7 +243,6 @@ private fun HomeUse.OfSpotify() {
         head(this@OfSpotify, on && first)
         if (!on) { welcome(this@OfSpotify, Source.SPOTIFY); return@ScrollPage }
         item(key = "wait") { WaitNotice(m) }
-        var user = 0
         for (s in specs) {
             if (s is com.oneuibook.siren.next.browse.Shelf) { item(key = s.key) { OfApi(s) }; continue }
             if (s is MixRow) {
@@ -252,9 +250,8 @@ private fun HomeUse.OfSpotify() {
                 if (own?.isEmpty() != true || others.isNotEmpty()) item(key = s.id) { Mixes(stringResource(s.title), own, remember(others) { listOf(others) }) }
                 continue
             }
-            val key = order[user++]
-            if (prefs.on(key)) item(key = "u:$key") {
-                when (key) {
+            item(key = "u:$s") {
+                when (s) {
                     "recent" -> recents(m, all = false).let { l ->
                         if (first) Tiles(l) else if (l?.isEmpty() != true) Column { ShelfHead(stringResource(R.string.home_recent), Modifier.padding(horizontal = Sizes.EDGE.dp)) { m.open(Route.Recent) }; Tiles(l) }
                     }
