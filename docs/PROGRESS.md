@@ -2,6 +2,27 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC 무손실 중 리모컨과 가사 눌러 이동 (2026-12-27, 브랜치 `claude/project-thread-5b28th`, `8k2tqs` `7ce84a9d`와 PC `h2ucww` `20e77da3` 위)
+
+사용자 12-26 22:57 KST "PC 무손실 켜둔 상태에서는 리모컨 및 가사 눌러서 이동 등이 안되는듯", 23:59 "ㅇㅇpc에선 됨"(PC 창에서 직접 누르면 됨). 계획 `docs/LOSSLESS_CONTROLS_PLAN.md`의 LC1~LC4를 모두 만듦. 새 라이브러리 없음, 앱과 코어의 버전은 올리지 않음(빌드를 만드는 쪽이 올림). **실제 기기에서 본 적 없으므로 고쳐졌다고 적지 않음.**
+
+- **LC3, 신고의 고침** (`7961b600`): 폰·태블릿이 Spotify Connect로 보는 곡이 지금 닿는 내 Siren의 자체 재생기에서 나오면(`Outputs.ownerOf`) ⏯ ⏭ ⏮ 이동 셔플 반복을 Spotify 서버 대신 Siren 링크로 보내고, 그 Siren이 자기 재생기를 누름(PC 무손실이면 Soloist의 소켓). 리모컨이 되지 않고 재생도 옮기지 않음. 닿지 않으면 전처럼 서버로. 어느 길로 갔는지 누른 기기의 Connect 기록에 남음: `toggle via link`, `… via Spotify: no owner`, `… via Spotify: unreachable`(기기 이름과 id 없음).
+  - 코어: `SpotifyShell.owner_press`, `Link.press`, 전선의 `cmd`에 `"spotify": true`(옛 빌드는 모르고 지나쳐 전처럼 뒤집음). 앱: `SpotifyPlayback.owner`를 `Link.install`이 채움.
+- **LC2, 그 받침** (`08c8616e`): 다른 기기로 보낸 ⏯나 이동 뒤 4초 안에 온 옛 답은 버리고 다시 물음(단추 하나에 최대 3번). 끝내 안 따르면 화면이 사실로 돌아감. 이동 뒤에는 전에 없던 확인이 하나 생김.
+- **LC1, 곁의 고침, PC만** (`1d752d6c`): Soloist가 거절한 명령을 들음. 거절된 이동은 한 번 더 보내고, 또 거절되면 말하고 바가 실제 자리로 돌아감. 상태 복사에 `soloist controls:` 줄(마지막 명령 열 개의 결과, `others:` = 이 PC가 시키지 않은 정지·재생·이동·곡 바뀜 다섯 개와 시각, 할 수 있는 것, 음량). 곡·계정·기기 이름은 없음.
+- **LC4** (`4af62c54`): 링크가 말하는 음질이 그 기기의 재생기가 실제로 받는 것(무손실이면 FLAC 24bit 등). 모르면 보내지 않음. 전에는 Spotify 곡이면 늘 AAC 256kbps.
+- **계획과 다르게 정한 것**: ① 받는 쪽은 `spotify` 단추를 자기 Spotify 재생기가 재생 중일 때만 들음. 그러지 않으면 그 사이 로컬 곡으로 바뀐 기기의 엉뚱한 곡을 넘기거나, 두 기기가 서로에게 되돌려 보낼 수 있음. ② ⏯뿐 아니라 셔플과 반복도 바라는 상태를 실어 보내고, 이미 그러면 아무것도 하지 않음. ⏮는 늘 앞 곡으로. ③ 이 기기에서 다른 소스의 곡을 틀 때 저쪽을 멈추는 것도 링크로 감. ④ Connect로 보는 `Speaker`인 Siren(무손실 PC)의 음질은 링크에서도 모름으로 둠.
+- **아직 모르는 것**: Spotify 서버가 보낸 정지·이동·다음이 Soloist에 닿는지. 링크가 닿지 않을 때만 중요하고, PC 상태 복사의 `others:`가 알려 줌.
+- **합치는 쪽에**: LC1은 `SpotifySoloist.kt`·`SoloistNow.kt`·`PcSpotifyDevice.kt`를 옛 자리에서 고침. `byppya`(`978ef956`)가 그 파일들을 `next/…/spotify/soloist/`로 옮기므로, 둘을 합칠 때는 그쪽 스레드가 만들어 본 것을 따를 것(`/mnt/project-files/soloist/lc1-on-shared-rules.patch`, 그 트리에서 관련 테스트 109개 통과). LC1과 LC2는 따로 가져갈 수 있고, LC3는 `8k2tqs`와 LC2가 먼저 있어야 함.
+- **제안만**: 거절되었을 때의 말이 PC는 "Spotify가 이 곡을 틀지 못했어요."(`pc_spotify_failed`)인데, 이동이나 정지에는 폰의 `why_player_refused`가 더 맞음.
+- **테스트**: 코어 `there.rs`(16), `link.rs`의 둘, `golden/link/hub.json`에 사례 둘. PC `SoloistControlsTest`, `SoloistOthersTest`, `LosslessControlsTest`(가짜 Soloist와, 링크로 이어진 두 앱: 서버를 묻지 않고 눌리는지, 링크가 끊기면 서버로 가는지).
+TESTS
+[실기기] **PC와 태블릿·폰이 모두 새 빌드여야 함**
+- [ ] PC에서 무손실로 재생 중 태블릿이나 폰에서 ⏯: PC 소리가 곧 멈추고 화면도 멈춘 채로 있는지
+- [ ] 같은 상태에서 가사 줄, ⏭, ⏮을 누르면 PC가 따라가는지
+- [ ] PC 창에서는 전처럼 되는지
+- [ ] 안 되는 것이 있으면 바로 뒤에 PC의 설정 > 정보 > 상태 복사와, 누른 기기의 자가 진단 리포트
+
 ## 기기 목록 정리: 한 기기에 한 줄 (2026-12-26, 브랜치 `claude/project-thread-8k2tqs`, PC 줄 `h2ucww` `ef76b0d2` 위)
 
 사용자 12-26 20:17 KST 스크린샷(탭 S10+, 3.20.0 b211의 기기 메뉴)과 "ㅇㅇ 그쪽 정리", "아 갤북은 따로네". 계획 `docs/DEVICE_LIST_PLAN.md`의 S1~S4를 모두 만듦. 새 라이브러리 없음, 앱과 코어의 버전은 올리지 않음(빌드를 만드는 쪽이 올림). 실제 기기에서 본 적 없음.
