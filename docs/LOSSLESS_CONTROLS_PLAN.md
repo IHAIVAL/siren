@@ -147,6 +147,9 @@ Spotify의 문서: "For most commands, command_result confirms that Soloist disp
 
 - "Merge duplicate rows in device list"(`8k2tqs`): `PcLink`(쓰는 플레이어의 id와 `spotifyName`), `Outputs.rows/pick/label/ownerOf`, 기기 메뉴. 이 지시서는 그 파일들을 바꾸지 않고 LC3가 `ownerOf`를 씁니다.
 - "Share PC lossless rules with phone"(`byppya`): `SoloistNow`, `SpotifySoloist`, `PcSpotifyDevice` 등을 `next/…/spotify/soloist/`로 옮김(동작 그대로). LC1은 옛 자리에서 함수 안만 고치고 커밋을 알립니다. 옮긴 뒤에 시작하면 새 자리에서 합니다.
+  - 옮긴 것은 `claude/project-thread-byppya` @ `978ef956c`에 있습니다(12-27 00:10 KST에 알려 옴, `4ap90z e683038d2` 위, h2ucww에는 아직 없음). 새 자리: `next/src/main/kotlin/com/oneuibook/siren/next/spotify/soloist/`의 `SpotifySoloist.kt`(`send`, `hears`), `SoloistNow.kt`, `OneSpotifyDevice.kt`(옛 `PcSpotifyDevice.kt`, 넘겨 주는 듣는 쪽은 `InAppListener`), `SoloistText.kt`(`command(...)`가 JSON을 만듦). PC에 남은 것: `app/Playing.kt`, `app/Report.kt`, `SoloistSocket.kt`, `FakeSoloist`를 쓰는 테스트, 새 `PcSoloist.kt`.
+  - 그 공유 파일에는 Windows나 Android의 것을 이름으로 쓰지 않고, 거기서 쓰는 글자는 폰의 `strings_soloist.xml`(세 언어)과 PC의 글자 양쪽에 있어야 합니다. LC1이 거절을 말하는 글자를 새로 쓰면 양쪽에 넣습니다.
+  - 그쪽은 LC1의 몫(소켓의 `error`를 듣는 것, 실행 중인 플레이어가 없을 때의 `send()`)을 일부러 그대로 두었습니다. LC1의 커밋이 먼저 h2ucww에 들어가면 그 해시를 그 스레드에 알립니다.
 - 코드는 스레드 "Make remote control work with lossless"가 씁니다(12-26 23:47 KST부터).
 - PC 빌드는 "Try the first PC test app"만 만듭니다.
 
