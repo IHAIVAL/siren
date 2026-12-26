@@ -2,6 +2,12 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC 앱 둘러보기(T1)의 그림 확인 통과 (2026-12-26 14:10 KST, 브랜치 `claude/project-thread-jn2rzn`)
+
+- 두 번 봄. 처음(13:23 KST)에 짚은 다섯이 `claude/project-thread-p1hh39` @ 7d61a93e에서 고쳐졌고, 새로 설치한 사람이 보는 길 전체를 한국어·영어·일본어와 어두운 테마로 확인함. 코드는 이 스레드가 바꾸지 않음. 계획 `docs/PC_FEATURES_PLAN.md` 10.10.
+- 넘기기 전에 코딩 스레드가 볼 것 하나: 5단계에서 연 음악 서버 창 둘레로 둘러보기 창이 비치는지.
+- 제안만(만들지 않음): 한글이 낱말 중간에서 줄이 바뀜("있어 / 요."). PC의 모든 글과 폰의 Compose 글이 같고, 폰은 업데이트 창의 릴리스 노트만 고쳐져 있음. 고치는 방법과 비용은 계획 10.10.
+
 ## PC 0.11.1에 아직 없는 폰 기능을 다시 찾음, 새 단계 다섯 (2026-12-26 13:00 KST, 브랜치 `claude/project-thread-jn2rzn`)
 
 - 사용자(12:36 KST): "PC는 계속 모든 기능을 집어넣는 작업 시작". 옛 목록이 아니라 지금 코드로 다시 견줌: PC `claude/project-thread-h2ucww` @ 4fffb5f6(0.11.1), 폰 `claude/project-thread-4ap90z` @ faa4468e. 계획 `docs/PC_FEATURES_PLAN.md` 10장.
