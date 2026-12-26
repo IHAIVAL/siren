@@ -705,7 +705,7 @@ private fun PlayerLook(m: BrowseModel) {
     // (2.8.0, user's cards 12-13 02:39 KST: the cover's change on a song change, by itself and by ⏭ ⏮)
     Group(null) {
         GroupRow(stringResource(R.string.art_change), BIcon.ALBUM,
-            stringResource(artChangeName(Looks.artChangeAuto)) + " · " + stringResource(artChangeName(Looks.artChangeButton)),
+            stringResource(com.oneuibook.siren.next.ui.artChangeName(Looks.artChangeAuto)) + " · " + stringResource(com.oneuibook.siren.next.ui.artChangeName(Looks.artChangeButton)),
             { m.open(Route.Settings("art_change")) })
     }
     // (b32, user "여기서 열면 스플릿뷰일지 전체화면일지 옵션 토글로 주자": a player opened on the cover screen, unfolded)
@@ -734,19 +734,6 @@ private fun CoverLook(m: BrowseModel) {
     CanvasAmbientGroup(m)
 }
 
-/** A cover change style's name in the settings (ui/ArtChange). */
-private fun artChangeName(style: com.oneuibook.siren.next.ui.ArtChange.Style): Int = when (style) {
-    com.oneuibook.siren.next.ui.ArtChange.Style.SLIDE -> R.string.art_change_slide
-    com.oneuibook.siren.next.ui.ArtChange.Style.BLOTCH -> R.string.art_change_blotch
-    com.oneuibook.siren.next.ui.ArtChange.Style.FADE -> R.string.art_change_fade
-    com.oneuibook.siren.next.ui.ArtChange.Style.PUSH -> R.string.art_change_push
-    com.oneuibook.siren.next.ui.ArtChange.Style.ZOOM -> R.string.art_change_zoom
-    com.oneuibook.siren.next.ui.ArtChange.Style.IRIS -> R.string.art_change_iris
-    com.oneuibook.siren.next.ui.ArtChange.Style.WIPE -> R.string.art_change_wipe
-    com.oneuibook.siren.next.ui.ArtChange.Style.NONE -> R.string.art_change_none
-    com.oneuibook.siren.next.ui.ArtChange.Style.RANDOM -> R.string.art_change_random
-}
-
 /**
  * 2.8.0 (plan §5): 곡 전환 애니메이션, two groups of choices as the Canvas group: the change that comes by itself, and
  * the one the player's ⏭ ⏮ make; a swipe always slides.
@@ -767,7 +754,7 @@ private fun ArtChangePage(m: BrowseModel) {
         Group(stringResource(if (button) R.string.art_change_button else R.string.art_change_auto)) {
             choices.forEachIndexed { i, st ->
                 if (i > 0) GroupSeparator()
-                Option(stringResource(artChangeName(st)), cur == st) { cur = st; Looks.setArtChange(m.prefs, button, st); demoStyle = st; demoPlay++ }
+                Option(stringResource(com.oneuibook.siren.next.ui.artChangeName(st)), cur == st) { cur = st; Looks.setArtChange(m.prefs, button, st); demoStyle = st; demoPlay++ }
             }
         }
     }
@@ -778,7 +765,7 @@ private fun ArtChangePage(m: BrowseModel) {
         Group(stringResource(R.string.art_change_pool)) {
             com.oneuibook.siren.next.ui.ArtChange.POOL.forEachIndexed { i, st ->
                 if (i > 0) GroupSeparator()
-                GroupRow(stringResource(artChangeName(st)), null, onClick = { demoStyle = st; demoPlay++ }) {
+                GroupRow(stringResource(com.oneuibook.siren.next.ui.artChangeName(st)), null, onClick = { demoStyle = st; demoPlay++ }) {
                     OneUiSwitch(st in pool) { on -> Looks.setArtChangePool(m.prefs, st, on) }
                 }
             }

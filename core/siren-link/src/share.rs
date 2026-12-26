@@ -1,6 +1,6 @@
 //! What the user's Sirens keep the same: the shared playlists and the app's likes ([`playlists`]), each song's lyrics linked
 //! by hand and its timing ([`lyrics`]), the music servers ([`servers`]), the covers the user gave ([`covers`], their files:
-//! [`files`]). No server and no account: they put their things together whenever they see each other, so a device that was
+//! [`files`]), and where the user wants it how the app looks ([`looks`]). No server and no account: they put their things together whenever they see each other, so a device that was
 //! away catches up the next time both are on.
 //!
 //!  - A device comes into reach: each tells the other a digest (`dig`: every document's name and hash) and sends back each
@@ -32,6 +32,7 @@ use std::time::{Duration, Instant};
 
 mod covers;
 mod files;
+mod looks;
 mod lyrics;
 mod playlists;
 mod servers;
@@ -100,6 +101,13 @@ pub struct CoverCrop {
     pub square: i32,
 }
 
+/// One setting of how the app looks: when it was last set, and to what; without `value` it is as it was at first again.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LookValue {
+    pub at: i64,
+    pub value: Option<String>,
+}
+
 /// A change to the shared playlists.
 pub type Edit = Box<dyn FnOnce(&mut Playlists, &Now) -> Done + Send>;
 
@@ -141,6 +149,12 @@ pub trait Home: Send + Sync {
     fn cover_file(&self, name: &str) -> Option<PathBuf>;
     /// A missing file came whole, at `at` until this returns.
     fn cover_file_came(&self, name: &str, at: &Path);
+
+    /// The settings of how the app looks that were ever set; none while the user keeps those of this device for itself.
+    fn looks(&self) -> Vec<String>;
+    fn look(&self, key: &str) -> Option<LookValue>;
+    /// `l` is what `key` is set to from now on; false: this app has no such setting, or takes none.
+    fn put_look(&self, key: &str, l: LookValue) -> bool;
 }
 
 /// Where the things are kept.
@@ -210,6 +224,8 @@ pub enum Thing {
     LyricsLink,
     LyricsTiming,
     Cover,
+    /// A setting of how the app looks.
+    Look,
     /// All song files here (no key): what other devices said of them is asked for once more.
     Songs,
 }
@@ -227,6 +243,7 @@ impl Exchange {
             )),
             Box::new(lyrics::Lyrics::new(places.pins, places.stamps, home.clone())),
             Box::new(covers::Covers::new(home.clone())),
+            Box::new(looks::Looks::new(home.clone())),
         ];
         Self {
             files: files::Files::new(places.parts, home.clone()),
@@ -246,6 +263,7 @@ impl Exchange {
             Thing::LyricsLink => (2, format!("{}{key}", lyrics::LINK)),
             Thing::LyricsTiming => (2, format!("{}{key}", lyrics::TIMING)),
             Thing::Cover => (3, key.into()),
+            Thing::Look => (4, key.into()),
             Thing::Songs => {
                 self.songs_read = true;
                 return;

@@ -7,7 +7,7 @@ use siren_link::link::{
     About, GOT_MS, IDLE_MS, Link, MOVE_MS, Note, Pairing, QUIET_MS, STATE_EVERY_MS, Service, Shell,
 };
 use siren_link::net::Carrier;
-use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, Places, Share, Thing, Timing};
+use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, LookValue, Places, Share, Thing, Timing};
 use siren_link::wire::{Peer, Song};
 use siren_link::{link, same_file};
 use siren_play::host::Far;
@@ -955,6 +955,15 @@ impl Home for OneCover {
     }
     fn cover_file_came(&self, name: &str, at: &Path) {
         std::fs::rename(at, self.dir.path(name)).unwrap();
+    }
+    fn looks(&self) -> Vec<String> {
+        Vec::new()
+    }
+    fn look(&self, _: &str) -> Option<LookValue> {
+        None
+    }
+    fn put_look(&self, _: &str, _: LookValue) -> bool {
+        false
     }
 }
 

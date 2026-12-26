@@ -1,6 +1,8 @@
 //! What two or three of the user's Sirens keep the same, over a wire of the test's own.
 
-use siren_link::share::{Cover, CoverCrop, CoverPhoto, Edit, Exchange, GivenCover, Home, Places, Thing, Timing, Word};
+use siren_link::share::{
+    Cover, CoverCrop, CoverPhoto, Edit, Exchange, GivenCover, Home, LookValue, Places, Thing, Timing, Word,
+};
 use siren_lyrics::kept::{Pick, Pin, read_pin, write_pin};
 use siren_play::song::PhoneSong;
 use siren_store::Scratch;
@@ -12,7 +14,7 @@ use siren_sync::servers::Server;
 use siren_text::json::{self, Object, Value};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering::*};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering::*};
 use std::sync::{Arc, Mutex};
 
 struct Phone {
@@ -30,6 +32,10 @@ struct Phone {
     shelf: PathBuf,
     /// What is not here to have a cover.
     unknown: Mutex<Vec<String>>,
+    /// How it looks, the settings it knows, and whether they are kept the same.
+    looks: Mutex<BTreeMap<String, LookValue>>,
+    knows: &'static [&'static str],
+    same: AtomicBool,
     came: AtomicUsize,
 }
 
@@ -117,6 +123,25 @@ impl Home for Phone {
     fn cover_file_came(&self, name: &str, at: &Path) {
         std::fs::copy(at, self.shelf.join(name)).unwrap();
     }
+    fn looks(&self) -> Vec<String> {
+        let all = self.looks.lock().unwrap().keys().cloned().collect();
+        if self.same.load(SeqCst) { all } else { Vec::new() }
+    }
+    fn look(&self, key: &str) -> Option<LookValue> {
+        self.looks
+            .lock()
+            .unwrap()
+            .get(key)
+            .filter(|_| self.same.load(SeqCst))
+            .cloned()
+    }
+    fn put_look(&self, key: &str, l: LookValue) -> bool {
+        let takes = self.same.load(SeqCst) && self.knows.contains(&key);
+        if takes {
+            self.looks.lock().unwrap().insert(key.into(), l);
+        }
+        takes
+    }
 }
 
 struct Device {
@@ -145,6 +170,13 @@ impl Device {
             covers: Mutex::default(),
             shelf: dir.path("shelf"),
             unknown: Mutex::default(),
+            looks: Mutex::default(),
+            knows: if name == "old" {
+                &["theme"]
+            } else {
+                &["theme", "accent", "wave"]
+            },
+            same: true.into(),
             came: 0.into(),
         };
         std::fs::create_dir_all(&phone.shelf).unwrap();
@@ -273,6 +305,19 @@ impl Device {
         };
         self.phone.covers.lock().unwrap().insert(key.into(), c);
         self.x().changed(Thing::Cover, key);
+    }
+    /// A setting of how it looks, set (or put back) at `at`.
+    fn set_look(&self, key: &str, at: i64, value: Option<&str>) {
+        let value = value.map(str::to_owned);
+        self.phone
+            .looks
+            .lock()
+            .unwrap()
+            .insert(key.into(), LookValue { at, value });
+        self.x().changed(Thing::Look, key);
+    }
+    fn looks(&self, key: &str) -> Option<String> {
+        self.phone.looks.lock().unwrap().get(key).and_then(|l| l.value.clone())
     }
     fn video(&self, id: &str) -> Option<Vec<u8>> {
         std::fs::read(self.phone.shelf.join(format!("{id}.mp4"))).ok()
@@ -939,4 +984,71 @@ fn a_broken_or_foreign_document_is_dropped() {
         assert!(a.x().heard("devX", "X", "doc", &body).is_empty(), "{n}");
     }
     assert_eq!(a.phone.came.load(SeqCst), 0);
+}
+
+#[test]
+fn of_how_it_looks_each_setting_is_as_it_was_last_set() {
+    let (a, b) = (Device::new("aa", "좋아요"), Device::new("bb", "Liked"));
+    // set on both while they did not see each other
+    a.set_look("theme", 10, Some("dark"));
+    b.set_look("theme", 20, Some("light"));
+    a.set_look("accent", 40, Some("custom"));
+    b.set_look("accent", 30, Some("teal"));
+    b.set_look("wave", 5, Some("false"));
+    meet(&a, &b);
+    for d in [&a, &b] {
+        let all = ["theme", "accent", "wave"].map(|k| d.looks(k).unwrap());
+        assert_eq!(["light", "custom", "false"].map(String::from), all, "{}", d.phone.name);
+    }
+    assert_eq!(a.digest().written(), b.digest().written());
+    assert_eq!(2, meet(&a, &b), "nothing but the two digests");
+    // a change while both are there, and a setting put back to what it was at first
+    a.set_look("theme", 50, Some("dark"));
+    push(&a, &[&b]);
+    b.set_look("wave", 60, None);
+    push(&b, &[&a]);
+    assert_eq!((Some("dark".into()), None), (b.looks("theme"), a.looks("wave")));
+    // the same moment on both: the same one of the two holds on both
+    a.set_look("accent", 70, Some("red"));
+    b.set_look("accent", 70, Some("blue"));
+    meet(&a, &b);
+    assert_eq!(a.looks("accent"), b.looks("accent"));
+}
+
+#[test]
+fn a_device_that_keeps_its_looks_for_itself_neither_tells_nor_takes_them() {
+    let (a, b) = (Device::new("aa", "좋아요"), Device::new("bb", "Liked"));
+    a.set_look("theme", 10, Some("dark"));
+    b.set_look("accent", 10, Some("teal"));
+    b.phone.same.store(false, SeqCst);
+    assert!(!b.digest().written().contains("lk_"));
+    meet(&a, &b);
+    a.set_look("wave", 20, Some("false"));
+    push(&a, &[&b]);
+    b.set_look("theme", 30, Some("light"));
+    push(&b, &[&a]);
+    assert_eq!((Some("dark".into()), None), (a.looks("theme"), a.looks("accent")));
+    assert_eq!((Some("light".into()), None), (b.looks("theme"), b.looks("wave")));
+    // once it does, both are as each was last set
+    b.phone.same.store(true, SeqCst);
+    meet(&a, &b);
+    for d in [&a, &b] {
+        let all = ["theme", "accent", "wave"].map(|k| d.looks(k).unwrap());
+        assert_eq!(["light", "teal", "false"].map(String::from), all, "{}", d.phone.name);
+    }
+}
+
+#[test]
+fn a_setting_a_device_does_not_know_is_left_there_and_goes_back_and_forth_no_more() {
+    let (new, old) = (Device::new("aa", "좋아요"), Device::new("old", "Liked"));
+    new.set_look("wave", 10, Some("false"));
+    new.set_look("theme", 10, Some("dark"));
+    meet(&new, &old);
+    assert_eq!((Some("dark".into()), None), (old.looks("theme"), old.looks("wave")));
+    assert_eq!(3, meet(&new, &old), "the digests, and the one it leaves again");
+    // what is none of a setting's is not looked at
+    let long = "x".repeat(5_000);
+    new.set_look("theme", 20, Some(&long));
+    push(&new, &[&old]);
+    assert_eq!(Some("dark".into()), old.looks("theme"));
 }

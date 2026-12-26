@@ -37,8 +37,8 @@ open class Context(private val home: File) {
 
     fun getSystemService(name: String): Any? = if (name == CLIPBOARD_SERVICE) ClipboardManager(this) else null
 
-    /** One of the system's colours: a PC gives none, so the app's own stands. */
-    fun getColor(id: Int): Int = throw android.content.res.Resources.NotFoundException("no system colour $id")
+    /** One of the system's colours: the PC app knows Windows' accent; there are no others, so the app's own stand. */
+    open fun getColor(id: Int): Int = throw android.content.res.Resources.NotFoundException("no system colour $id")
 
     /** Opens an https address in the user's browser; a text to share goes to the clipboard ([shared] says so). */
     fun startActivity(i: Intent) {

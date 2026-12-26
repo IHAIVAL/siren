@@ -91,6 +91,31 @@ class LinkScreenTest : PcWindowRig() {
         assertTrue(app.local.owns)
     }
 
+    @Test fun `how one device looks is how the other does, once both are switched to it`() {
+        songs()
+        another()
+        ui { other.link.startPairing(); app.link.join((other.link.core.now().pairing as Pairing.Showing).code) }
+        shotUntil("link_looks_met") { app.link.peers.value.isNotEmpty() && other.link.peers.value.isNotEmpty() }
+        val row = app.getString(R.string.link_looks)
+        ui { other.browse.app.setTheme("dark"); other.share.looks.setOn(true); app.browse.open(Route.Settings("link")) }
+        shot("link_looks_off", 3f)
+        assertEquals("off here", "system", app.browse.app.theme.value)
+        find(TAG_SWITCH, row).center.let { click(it.x, it.y) }
+        shotUntil("link_looks_on") { app.browse.app.theme.value == "dark" }
+        assertEquals("dark", app.browse.app.theme.value)
+
+        // at once from then on, both ways, on the page that shows it too
+        ui { app.browse.open(Route.Settings("look_home")) }
+        shot("link_looks_home", 0.6f)
+        val was = app.browse.refresh
+        ui { other.browse.homePrefs.set("recap", false); other.shell.setCovers(false) }
+        shotUntil("link_looks_home_other") { app.browse.refresh > was && !app.shell.covers }
+        assertFalse(app.browse.homePrefs.on("recap") || app.shell.covers)
+        ui { app.browse.app.setAccent("teal") }
+        shotUntil("link_looks_back") { other.browse.app.accentKey.value == "teal" }
+        assertEquals("teal", other.browse.app.accentKey.value)
+    }
+
     @Test fun `a code is shown here, and goes with the page`() {
         ui { app.link.setOn(true); app.browse.open(Route.Settings("link")) }
         shot("link_code_before", 0.6f)
