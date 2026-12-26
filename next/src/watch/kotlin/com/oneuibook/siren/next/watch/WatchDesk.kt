@@ -194,6 +194,8 @@ class WatchDesk(
         val last = w.now
         if (!answer && last != null && n.sameBut(last) && kotlin.math.abs(n.positionMs - last.positionAt(n.clock)) < DRIFT_MS) return
         w.now = n
+        // (told of another song, the watch lets go of the lyrics it has)
+        if (w.words?.key != n.key) w.words = null
         send(w, WatchWire.NOW, n.copy(echo = w.echo).bytes())
         w.echo = 0
     }

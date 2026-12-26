@@ -18,10 +18,10 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.TextView
 import com.oneuibook.siren.next.playback.HeavyPages
+import com.oneuibook.siren.next.web.PageClient
 
 /**
  * Catalog answers from Spotify's own web player when the developer API asks the app to wait (user 2026-12-02, approved:
@@ -141,7 +141,8 @@ object SpotifyOpen : OpenReader() {
         val trace = com.oneuibook.siren.next.playback.EventLogs.signIn
         trace.add("opened")
         var hinted = false
-        w.webViewClient = object : WebViewClient() {
+        w.webViewClient = object : PageClient() {
+            override fun gone(view: WebView) { trace.add("engine gone"); d.dismiss() }
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean {
                 if (req == null) return true
                 if (allowedInSignIn(req.url)) return false
@@ -243,7 +244,12 @@ object SpotifyOpen : OpenReader() {
         s.blockNetworkImage = true
         // (the phone's own user agent gets an "open the app" page with no session: the desktop one, as in the probe)
         s.userAgentString = desktopUa(s.userAgentString)
-        w.webViewClient = object : WebViewClient() {
+        w.webViewClient = object : PageClient() {
+            override fun gone(view: WebView) { if (page === view) giveUp() }
+            override fun onReceivedError(view: WebView, req: WebResourceRequest?, err: android.webkit.WebResourceError?) {
+                // (no network, most of all: nothing will come of this page)
+                if (req?.isForMainFrame == true) MAIN.post { if (page === view) giveUp() }
+            }
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean =
                 req == null || !shouldAllowNavigation(req.url)
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
@@ -264,13 +270,28 @@ object SpotifyOpen : OpenReader() {
             w.layout(0, 0, wpx, hpx)
         }
         w.addJavascriptInterface(Bridge(), "SirenOpen")
+        page = w
+        gaveUp = false
         return Page(w)
+    }
+
+    /** The page there is, and whether the last one was given up (it did not come up, or its engine is gone). Main thread. */
+    private var page: WebView? = null
+    private var gaveUp = false
+    private fun giveUp() { gaveUp = true; lost() }
+    override fun notUp() = giveUp()
+
+    /** The phone is on a network again: a page that was given up is opened anew now, on screen, or with the next question. Main thread. */
+    fun networkBack() {
+        if (!gaveUp) return
+        gaveUp = false
+        again()
     }
 
     private class Page(private val w: WebView) : OpenPage {
         override fun run(js: String, then: ((String?) -> Unit)?) = w.evaluateJavascript(js, then)
         override fun load(url: String) = w.loadUrl(url)
-        override fun close() { w.stopLoading(); w.removeJavascriptInterface("SirenOpen"); w.destroy() }
+        override fun close() { if (page === w) page = null; w.stopLoading(); w.removeJavascriptInterface("SirenOpen"); w.destroy() }
     }
 
     private class Bridge {
