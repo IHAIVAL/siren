@@ -18,11 +18,9 @@ import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.share.PREF_SOUND
-import com.oneuibook.siren.next.share.TAG_SHARE
 import com.oneuibook.siren.next.share.TAG_SHARE_FILE
 import com.oneuibook.siren.next.share.TAG_SHARE_GO
 import com.oneuibook.siren.next.share.TAG_SHARE_KIND
-import com.oneuibook.siren.next.share.TAG_SHARE_NEXT
 import com.oneuibook.siren.next.share.TAG_SHARE_OTHER
 import com.oneuibook.siren.next.share.TAG_SHARE_SOUND
 import org.junit.Assert.assertArrayEquals
@@ -51,23 +49,12 @@ import kotlin.math.sin
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-night-400dpi")
-class SmallMotionShareSoundTest : SmallMotionRig() {
+class SmallMotionShareSoundTest : ShareRig() {
     @Before fun alone() { Frames.fresh(); Frames.alone() }
 
     private fun node(tag: String) = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
-    private fun off(tag: String) = node(tag)!!.config.getOrNull(SemanticsProperties.Disabled) != null
     private fun ticked(tag: String) = node(tag)!!.config.getOrNull(SemanticsProperties.Selected) == true
-    private fun hit(tag: String, ms: Long = 700) { press(placeOf(tag)!!.let { it.cx to it.cy }); settle(ms) }
-    private val up get() = placeOf(TAG_SHARE) != null
-    private fun until(what: String, is_: () -> Boolean) { var n = 0; while (!is_()) { assertTrue(what, n++ < 300); Thread.sleep(30); settle(100) } }
     private fun reads(what: (String) -> Boolean) = nodes().any { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { what(it.text) } == true }
-    private fun drawn() = until("no pictures") { node(TAG_SHARE_GO) != null && !off(TAG_SHARE_GO) }
-    private fun sent(): Intent {
-        var i: Intent? = null
-        until("nothing sent") { i = shadowOf(app).nextStartedActivity; i != null }
-        assertEquals(Intent.ACTION_CHOOSER, i!!.action)
-        return i!!.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
-    }
     private fun file(i: Intent) = i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)!!
     /** What another app is told of [u]: its name and size. */
     private fun told(u: Uri) = ShareProvider().apply { attachInfo(app, android.content.pm.ProviderInfo().also { it.authority = ShareProvider.authority(app); it.grantUriPermissions = true }) }.query(u, null, null, null, null)!!.use {
@@ -160,7 +147,7 @@ class SmallMotionShareSoundTest : SmallMotionRig() {
         drawn()
         // (there is no encoder here: that is said, and no other film goes)
         hit(TAG_SHARE_GO)
-        until("still making") { textAt(str(R.string.share)) != null }
+        made()
         assertNull(shadowOf(app).nextStartedActivity); assertTrue(up)
         assertEquals("nothing is left behind", emptyList<String>(), ShareProvider.dir(app).list()!!.filter { it.endsWith(".part") || it == "song.mp4" })
         back(); assertFalse(up)
@@ -211,7 +198,7 @@ class SmallMotionShareSoundTest : SmallMotionRig() {
         val job = app.sharing!!
         assertEquals(s.trackId to s.uri, job.file?.let { it.trackId to it.uri }); assertEquals(t.id, job.song?.id)
         assertEquals("sung when the user hears it", listOf(8_500L, 12_500L, 16_500L), job.lines.map { it.sung!!.startMs })
-        hit(TAG_SHARE_NEXT); drawn()
+        drawn()
         assertNull(placeOf(TAG_SHARE_FILE))
         assertFalse(ticked(TAG_SHARE_SOUND))
         hit(TAG_SHARE_SOUND)
