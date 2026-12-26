@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.browse.AlbumWash
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.WindowGround
 
@@ -40,6 +41,11 @@ internal class ShellState(private val prefs: SharedPreferences) {
     var settingsAgain: String? = null
     /** Counts what the whole window was drawn anew for, other than the language: a settings backup put in. */
     var anew by mutableIntStateOf(0)
+    /** Whether the playing cover lies behind the window: the phone's key for the cover's colours on its pages. */
+    val covers: Boolean get() = turned >= 0 && prefs.getBoolean(AlbumWash.PREF, true)
+    /** (what is kept says nothing when it changes) */
+    private var turned by mutableIntStateOf(0)
+    fun setCovers(on: Boolean) { prefs.edit().putBoolean(AlbumWash.PREF, on).apply(); turned++ }
     /** What the user is writing to us (설정 > 정보), kept while the page is left. */
     val feedback = TextFieldState()
     /** What lies behind the whole window; it stays while the window is drawn anew. */

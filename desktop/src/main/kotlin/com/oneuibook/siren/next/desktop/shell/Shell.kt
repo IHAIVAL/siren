@@ -50,7 +50,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.browse.AlbumWash
 import com.oneuibook.siren.next.browse.CoverEditor
 import com.oneuibook.siren.next.browse.ItemSheets
 import com.oneuibook.siren.next.browse.LocalBrowseActions
@@ -126,7 +125,8 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
 
     val theme by m.app.theme.collectAsState()
     val accent by m.app.accentKey.collectAsState()
-    val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
+    val rgb by m.app.rgb.collectAsState()
+    val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length; rgb.inv() }
     val look = Look(dark, m.app.accent(app, dark, accent, m.coverAccent))
     SideEffect { app.painted = look }
     val mode = LocalInputModeManager.current
@@ -147,8 +147,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
             val art = s.track?.let { ready[it.id] }
             val wide = w >= ShellState.ALL_THREE
             LaunchedEffect(wide) { if (wide) shell.drawer = false }
-            // (the pages' own switch for the cover's colours is this one's too)
-            val cover = m.prefs.getBoolean(AlbumWash.PREF, true)
+            val cover = shell.covers
             val ground = shell.ground
             GroundFollows(ground, art?.cover.takeIf { cover }, cover && s.track?.artUrl != null)
             val onPage = if (ground.covered) look.overCover(0.3f) else look

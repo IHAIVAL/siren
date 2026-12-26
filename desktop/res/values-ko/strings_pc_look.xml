@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The phone's look switches in the PC's settings; a name the phone has too is said otherwise here -->
+<resources>
+    <string name="pc_ground">창 바탕에 재생 중 커버</string>
+    <string name="pc_ground_note">재생 중인 곡의 커버를 흐리게 해서 창 전체의 바탕에 깔고, 홈에는 그 색을 깔아요. 끄면 단색 바탕이에요.</string>
+    <string name="pc_look_player">플레이어</string>
+    <string name="pc_show_total_note">끄면 재생바 오른쪽에 남은 시간이 나와요.</string>
+    <string name="pc_motion_first_note">둘 다 있는 곡은 Canvas 영상 대신 앨범의 움직이는 커버를 보여 줘요.</string>
+    <string name="accent_dynamic">Windows 색</string>
+    <string name="pc_colour_code">색 코드 %s</string>
+</resources>

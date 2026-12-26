@@ -46,6 +46,7 @@ import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.under
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
+import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
@@ -131,7 +132,7 @@ internal fun RowScope.Controls(p: Player, s: PlayerState, ink: Color, soft: Colo
     GlyphButton(if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, stringResource(R.string.pc_repeat), ink = if (s.repeat != RepeatMode.OFF) on else soft, size = 18, box = box, onClick = p::repeat)
 }
 
-/** The time, the bar it is moved by, the song's length. */
+/** The time, the bar it is moved by, the song's length or what is left. */
 @Composable
 internal fun SeekRow(p: Player, s: PlayerState, time: PlayTime, ink: Color, rail: Color, soft: Color, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Now(time, soft)
@@ -140,7 +141,15 @@ internal fun SeekRow(p: Player, s: PlayerState, time: PlayTime, ink: Color, rail
         time.ms = to
         p.seek(to)
     }
-    Words(if (time.length > 0) clock(time.length) else "–:––", ink(11.5f, soft), Modifier.width(36.dp))
+    Ends(time, soft)
+}
+
+/** The song's length, or what is left of it. As wide as its longest, for the bar not to move with the seconds. */
+@Composable
+private fun Ends(time: PlayTime, soft: Color) {
+    val total = Looks.showTotal
+    val longest = clock(time.length).length + if (total) 0 else 1
+    Words(if (time.length > 0) Looks.endTime(time.length, if (total) 0 else time.second, ::clock, total) else "–:––", ink(11.5f, soft), Modifier.width(if (longest <= 5) 36.dp else (longest * 7).dp))
 }
 
 /** (alone, for nothing else to be drawn anew with each second) */

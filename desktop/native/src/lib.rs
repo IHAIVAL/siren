@@ -4,6 +4,7 @@
 
 mod card;
 mod clip;
+mod colour;
 mod controls;
 #[cfg(any(windows, test))]
 mod feed;
