@@ -37,6 +37,7 @@ BEH_TABLET=panes ./gradlew :next:behaviourDebugUnitTest --tests '*.ui.BehaviourT
 | `golden/`에 적힌 답이 달라짐 | 일부러 바꾼 것이 아니면 회귀. 일부러면 `GOLDEN_RECORD=1 ./gradlew :next:testDebugUnitTest -x :next:behaviourDebugUnitTest --tests '*GoldenTest'`로 다시 적고 바뀐 줄을 하나씩 봄 |
 | 저장 형식, 설정 키, 업데이트 | `update-check`(아래 3) |
 | `wear/`, 워치 연결·설치 | `watch-check`(아래 3) |
+| `soloist-runtime/`, `LinuxRuntime.kt` | `soloist-runtime` 워크플로(올리면 저절로 돎): 실제 ARM에서 도는 테스트와, Android 17 에뮬레이터의 앱 안에서 뜨는 확인 프로그램. APK를 만들 때 `check…SoloistRuntime`이 테스트 빌드에는 다 있고 정식 빌드에는 하나도 없는지 봄 |
 | 배경에서 도는 일 | `rest/Dormant.kt`를 거치는지(테스트 앱 잠자기). `DormantTest`가 직접 부른 것을 잡음 |
 | 문자열 | `values`, `values-ko`, `values-ja` 셋 다 |
 | 큰 화면 함수 | 메서드 하나가 10,000을 넘으면 Android가 컴파일하지 않아 끊김. APK를 만들 때 `check…MethodSizes`가 막음 |

@@ -55,6 +55,50 @@ PC에 남은 것: `SoloistFiles`(파일, zip, 서명), `SoloistZip`, `SoloistFet
 **[실기기]** (PC 빌드에 실릴 때 그쪽 목록에 한 줄)
 
 - PC에서 무손실이 전처럼 되는지: 켜기, 재생과 음질 줄, 곡 넘기기, 다른 기기로 갔다 오기, 새 파일 받기, 앱을 껐다 켜기.
+## 휴대폰 Soloist SP1: 리눅스 런타임을 테스트 빌드에 (2026-12-26, 브랜치 `claude/project-thread-mpxif9`)
+
+계획 `docs/SOLOIST_PHONE_SIREN_PLAN.md`의 8.1(사용자 카드 2026-12-26 20:19 KST "Siren 안에 넣기"). 3.20.0 **다음** 빌드 몫. 버전은 올리지 않았고 사용자용 APK도 만들지 않음. **기능은 아직 없음**: 새로 보이는 것은 설정 > Debug의 "리눅스 런타임 확인" 한 줄뿐. 새 권한과 Kotlin 라이브러리 없음. Soloist 파일은 어디에도 없고 CI도 받지 않음(시험은 우리가 만든 가짜로).
+
+**한 것**
+
+- `soloist-runtime/`: 검증 앱(`claude/project-thread-t4bddi`)의 `native/`와 `glibc/`를 시험까지 옮김. `make.sh`가 한 번에 만듦. 쓰는 법과 앱과의 약속(파이프, 숫자 파일)은 `soloist-runtime/README.md`.
+- 소리 대역(`pulse.c`)이 `SLR_PULSE_AHEAD` 파일의 숫자(앱이 파이프에서 가져갔지만 아직 들리지 않은 소리, 마이크로초)로 실제 지연을 답함. 없거나 짧거나 10초를 넘으면 전처럼 200ms.
+- Gradle(`next/build.gradle.kts`): `debug`와 `fast`에만 넣음(폰용 약 1.3MB, 압축한 크기). `sirenSoloistRuntime` = `auto`(기본: 도구나 Debian 서버가 없으면 빼고 경고) / `require`(CI의 테스트 빌드) / `off`. SHA-256이 다르면 어느 쪽이든 빌드가 멈춤.
+- 검사: `assemble…`마다 `check…SoloistRuntime`이 APK를 열어 봄. 테스트 APK에는 만든 파일이 바이트까지 그대로, `release`에는 하나도 없어야 함. `release`에 가짜 파일을 하나 넣어 빌드가 멈추는 것도 봄.
+- Kotlin(`next/…/spotify/soloist/`): `LinuxRuntime`(준비, 띄우기, 네트워크 따라가기, 남은 프로그램 끝내기, 모두 지우기), `RuntimeCheck`(Soloist 자리에 우리 확인 프로그램을 두 가지 길로).
+- CI: `next.yml`의 테스트 APK는 `require`. 새 `soloist-runtime.yml`은 이 부분이 바뀔 때만 실제 ARM 기기의 시험과, 줄인 APK를 Android 17 에뮬레이터에서 돌리는 시험을 함.
+- 고지(LGPL-2.1, glibc, libgcc_s·libatomic, 무엇을 고쳤는지)와 `CLAUDE.md`(계획 7.2의 글).
+
+**계획과 다르게 한 것**
+
+- 고지 글은 `licenses.more`가 아니라 런타임을 만드는 작업이 앱에 넣음. 그래서 런타임이 든 빌드에만 있고, 뺀 빌드와 정식 빌드에는 없음.
+- 에뮬레이터 시험을 CI에 더함(계획은 ARM 시험만): "앱 안에서 뜬다"를 실제 앱으로 확인하려고.
+- 확인 프로그램은 Soloist와 다른 폴더(`linux-check`)를 씀. 재생 중에 확인을 눌러도 서로 건드리지 않음.
+- 숫자 파일의 10초 넘는 값은 믿지 않음(계획에 없던 한도).
+- 정식 빌드에 **코드**는 있음(클래스와 글자). 파일이 없으니 `NOT_IN_BUILD`라고 답하고, Debug 줄은 테스트 앱에만 보임.
+
+**다음 단계가 부르는 것**
+
+- SP4: `LinuxRuntime(app)`의 `unusable` → `endLeftOver()` → `prepare()` → `followNetwork()` → `start(Program.SOLOIST, args)`. 받은 파일은 `soloist`, `--data-dir`은 `data`, `--cache-dir`은 `cache`. 짧은 실행(`--version`, `setup-api-key`)은 `finish(p, 초, 입력) { 줄 }`. 끌 때 `eraseAll()`. 모두 메인 스레드 밖에서. 시험용 가짜 묶음은 `soloist-runtime/native/test/pack.sh`.
+- SP2: `pipe`를 읽기+쓰기로 열어 읽고, `prepare()` 뒤에 `ahead`에 숫자를 제자리에서 씀.
+- SP5: 못 쓰는 까닭의 글은 `linuxUnusable()`(`settings/LinuxCheckRow.kt`).
+- `LinuxRuntime`과 `RuntimeCheck`는 Android 전용임: PC의 `phoneParts`가 `spotify/soloist/` 폴더를 통째로 가져가면 안 되고 파일 이름을 적어야 함.
+
+**테스트**
+
+- 실제 64비트 ARM 기기(CI), Debian 13의 진짜 glibc 2.41, Android 17의 시스템 콜 필터 아래: 옮긴 시험 전부와 `SLR_PULSE_AHEAD` 시험 통과(`soloist-runtime` 실행 51963104809).
+- Android 17 에뮬레이터에서 줄인 APK(`fast`) 안: 두 길(파일에서, 메모리에서) 모두 13가지 통과, 소리 352,800바이트가 다 옴, 끝난 뒤 남은 프로그램 없음(같은 실행).
+- 휴대폰 테스트 전체(CI, 실행 51963114954, 커밋 `2c31cb481`): 단위 2,618개와 동작 1,035개 통과, 실패 0. 그 뒤에 바뀐 코드는 `LinuxRuntime.prepare()`의 숫자 파일 비우기 하나이고(`ed2b62807`), 그것은 `LinuxRuntimeTest`만 다시 돌림.
+- 고지: 런타임이 든 빌드로 `LicensesTest` 통과(여기서, 아래의 임시 glibc로).
+- 이 클라우드에서는 Debian 서버가 막혀 `prepare.py --root`(Ubuntu의 glibc 2.39)로만 해 봄. 세 APK(`debug`, `fast`, `release`)를 만들어 검사가 통과하는 것과 메서드 크기 한도도 그렇게 확인. 그 APK는 넘기지 않음.
+- 여기의 qemu(ARM 흉내)에서는 "스스로 다시 시작" 세 가지가 실패함: 환경 차이(실제 ARM에서는 통과).
+
+**하지 않은 것**: Soloist 받기, 키, 재생, 스위치(SP2~SP5). 정식 빌드에 넣는 것(사용자에게 묻지 않음). Windows에서 런타임 만들기(그 빌드는 빠진 채로 됨).
+
+**[실기기]** (아무것도 확인되지 않음)
+
+1. 설치할 때 Play Protect가 막거나 묻는지.
+2. 설정 > Debug > "리눅스 런타임 확인"이 두 길 모두 괜찮다고 나오는지.
 
 ## 끊김 4차: 플레이어 여닫기, 끌어내리는 첫 순간, 다 닫힌 다음 프레임 (2026-12-26, 브랜치 `claude/project-thread-7b8o2s`)
 

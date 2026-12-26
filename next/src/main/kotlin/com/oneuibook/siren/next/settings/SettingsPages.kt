@@ -223,6 +223,8 @@ private fun Main(m: BrowseModel) {
             var alone by remember { mutableStateOf(car.alone) }
             Toggle(BIcon.DEVICE, stringResource(R.string.car_alone), alone) { alone = it; car.alone = it }
         }
+        // (docs/SOLOIST_PHONE_SIREN_PLAN.md 8.1: does a Linux program run here; the release build has nothing of it)
+        if (BuildConfig.TEST_APP) LinuxCheckRow()
         // (12-25, battery: the hidden Spotify player rests while nothing plays on it; to be tried on the phone first)
         if (BuildConfig.TEST_APP) {
             val prefs = m.prefs
