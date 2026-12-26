@@ -108,10 +108,13 @@ class PhoneSoloist(
     /** One of its commands that is over in a moment, [input] into it. */
     private fun ask(what: LinuxRuntime.Program, arguments: List<String>, input: ByteArray? = null): Said {
         val text = StringBuffer()
-        if (!runs) runtime.prepare()
+        if (!runs) prepare()
         val p = begin(what, arguments)
         return Said(LinuxRuntime.finish(p, COMMAND_S, input) { l -> if (input == null && text.length < MAX_TEXT) text.append(l).append('\n') }, text.toString())
     }
+
+    /** Whatever Android refuses here, the rules hear of it: they know an [IOException] only. */
+    private fun prepare() = try { runtime.prepare() } catch (e: IOException) { throw e } catch (e: Exception) { throw IOException(e) }
 
     private fun begin(what: LinuxRuntime.Program, arguments: List<String>): Process = try { runtime.start(what, arguments) } catch (e: IllegalStateException) { throw IOException(e) }
 
@@ -125,7 +128,7 @@ class PhoneSoloist(
         if (strange) { strange = false; throw IOException("not a sound that Siren takes") }
         // (left behind when it was ended by force; the new one writes its own)
         File(runtime.data, PORT).delete()
-        runtime.prepare()
+        prepare()
         val told = Told()
         // (the pipe is there before the program looks for it)
         val voice = PipeVoice.open(app, runtime.pipe, runtime.ahead, told)
@@ -143,7 +146,7 @@ class PhoneSoloist(
         if (account != true) return null
         if (!hasProgram) throw IOException("gone")
         account = null
-        runtime.prepare()
+        prepare()
         return Program(begin(LinuxRuntime.Program.SOLOIST, at(listOf("-v", "--pair")))).also { it.announce.wait(true) }
     }
 

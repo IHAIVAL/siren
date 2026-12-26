@@ -42,6 +42,7 @@ import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.KeyStore
+import java.security.KeyStoreException
 import java.security.MessageDigest
 import java.security.cert.Certificate
 import java.util.Base64
@@ -70,7 +71,8 @@ class PhoneSoloistTest {
     private val computer = object : LinuxRuntime.Phone {
         val own: List<Certificate> = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(null as KeyStore?) }
             .trustManagers.filterIsInstance<X509TrustManager>().first().acceptedIssuers.take(1)
-        override fun roots() = own
+        var refuses = false
+        override fun roots() = if (refuses) throw KeyStoreException("no store") else own
         override fun makePipe(at: File) = sh("mkfifo", "-m", "600", at.path)
         override fun signal(pid: Int, signal: Int) = sh("kill", "-$signal", "$pid")
         fun sh(vararg c: String) { ProcessBuilder(*c).start().waitFor() }
@@ -251,6 +253,19 @@ class PhoneSoloistTest {
     }
 
     // ---- the key, and what Soloist writes
+
+    @Test fun `where Android refuses what goes around the program, it is said, and nothing waits for ever`() {
+        computer.refuses = true
+        soloist.load(true) {}
+        soloist.fetch()
+        wait("the refusal") { soloist.job == null && soloist.refused != null }
+        assertEquals(SoloistTrouble.Kind.BLOCKED, soloist.refused!!.second.kind)
+        assertFalse(host.hasProgram || host.hasNew)
+        computer.refuses = false
+        soloist.fetch()
+        wait("it, tried again") { soloist.job == null && soloist.hasFile }
+        assertNull(soloist.refused)
+    }
 
     @Test fun `the key goes into its own store by its input, and nowhere else, nor does what it writes`() {
         assertFalse(host.hasKey)
