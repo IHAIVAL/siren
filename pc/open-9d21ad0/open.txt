@@ -1,0 +1,60 @@
+Siren.Bare: friendlyapp=OpenJDK Platform binary exe=C:\Users\runneradmin\AppData\Local\Siren check\runtime\bin\javaw.exe icon=C:\Users\runneradmin\AppData\Local\Siren check\app\siren.ico appicon=C:\Users\runneradmin\AppData\Local\Siren check\runtime\bin\javaw.exe
+Siren.Verb: friendlyapp=Siren exe=C:\Users\runneradmin\AppData\Local\Siren check\runtime\bin\javaw.exe icon=C:\Users\runneradmin\AppData\Local\Siren check\app\siren.ico appicon=C:\Users\runneradmin\AppData\Local\Siren check\runtime\bin\javaw.exe
+Siren.App: friendlyapp=Siren exe=C:\Users\runneradmin\AppData\Local\Siren check\runtime\bin\javaw.exe icon=C:\Users\runneradmin\AppData\Local\Siren check\app\siren.ico appicon=C:\Users\runneradmin\AppData\Local\Siren check\app\siren.ico,0
+Siren.Both: friendlyapp=Siren exe=C:\Users\runneradmin\AppData\Local\Siren check\runtime\bin\javaw.exe icon=C:\Users\runneradmin\AppData\Local\Siren check\app\siren.ico appicon=C:\Users\runneradmin\AppData\Local\Siren check\app\siren.ico,0
+== .wav
+  name=C:\Program Files (x86)\Windows Media Player\wmplayer.exe | shown=Windows Media Player Legacy | icon=C:\Program Files (x86)\Windows Media Player\wmplayer.exe,0 | recommended=True
+  name=C:\Users\runneradmin\AppData\Local\Siren check\runtime\bin\javaw.exe | shown=OpenJDK Platform binary | icon=C:\Users\runneradmin\AppData\Local\Siren check\runtime\bin\javaw.exe,0 | recommended=True
+  name=C:\Program Files\Mozilla Firefox\firefox.exe | shown=Firefox | icon=C:\Program Files\Mozilla Firefox\firefox.exe,0 | recommended=False
+  name=C:\Windows\system32\mspaint.exe | shown=Paint | icon=C:\Windows\system32\mspaint.exe,0 | recommended=False
+  name=C:\Windows\system32\NOTEPAD.EXE | shown=Notepad | icon=C:\Windows\system32\NOTEPAD.EXE,0 | recommended=False
+  name=C:\Program Files (x86)\Common Files\Microsoft Shared\MSEnv\VSLauncher.exe | shown=Microsoft Visual Studio Version Selector | icon=C:\Program Files (x86)\Common Files\Microsoft Shared\MSEnv\VSLauncher.exe,0 | recommended=False
+== .flac
+  name=C:\Program Files (x86)\Windows Media Player\wmplayer.exe | shown=Windows Media Player Legacy | icon=C:\Program Files (x86)\Windows Media Player\wmplayer.exe,0 | recommended=True
+  name=C:\Users\runneradmin\AppData\Local\Siren check\runtime\bin\javaw.exe | shown=Siren | icon=C:\Users\runneradmin\AppData\Local\Siren check\runtime\bin\javaw.exe,0 | recommended=True
+  name=C:\Program Files\Mozilla Firefox\firefox.exe | shown=Firefox | icon=C:\Program Files\Mozilla Firefox\firefox.exe,0 | recommended=False
+  name=C:\Windows\system32\mspaint.exe | shown=Paint | icon=C:\Windows\system32\mspaint.exe,0 | recommended=False
+  name=C:\Windows\system32\NOTEPAD.EXE | shown=Notepad | icon=C:\Windows\system32\NOTEPAD.EXE,0 | recommended=False
+  name=C:\Program Files (x86)\Common Files\Microsoft Shared\MSEnv\VSLauncher.exe | shown=Microsoft Visual Studio Version Selector | icon=C:\Program Files (x86)\Common Files\Microsoft Shared\MSEnv\VSLauncher.exe,0 | recommended=False
+== .mp3
+  name=C:\Program Files (x86)\Windows Media Player\wmplayer.exe | shown=Windows Media Player Legacy | icon=C:\Program Files (x86)\Windows Media Player\wmplayer.exe,0 | recommended=True
+  name=C:\Users\runneradmin\AppData\Local\Siren check\runtime\bin\javaw.exe | shown=Siren | icon=C:\Users\runneradmin\AppData\Local\Siren check\app\siren.ico,0 | recommended=True
+  name=C:\Program Files\Mozilla Firefox\firefox.exe | shown=Firefox | icon=C:\Program Files\Mozilla Firefox\firefox.exe,0 | recommended=False
+  name=C:\Windows\system32\mspaint.exe | shown=Paint | icon=C:\Windows\system32\mspaint.exe,0 | recommended=False
+  name=C:\Windows\system32\NOTEPAD.EXE | shown=Notepad | icon=C:\Windows\system32\NOTEPAD.EXE,0 | recommended=False
+  name=C:\Program Files (x86)\Common Files\Microsoft Shared\MSEnv\VSLauncher.exe | shown=Microsoft Visual Studio Version Selector | icon=C:\Program Files (x86)\Common Files\Microsoft Shared\MSEnv\VSLauncher.exe,0 | recommended=False
+== .ogg
+  name=C:\Users\runneradmin\AppData\Local\Siren check\runtime\bin\javaw.exe | shown=Siren | icon=C:\Users\runneradmin\AppData\Local\Siren check\app\siren.ico,0 | recommended=True
+  name=C:\Program Files\Mozilla Firefox\firefox.exe | shown=Firefox | icon=C:\Program Files\Mozilla Firefox\firefox.exe,0 | recommended=False
+  name=C:\Windows\system32\mspaint.exe | shown=Paint | icon=C:\Windows\system32\mspaint.exe,0 | recommended=False
+  name=C:\Windows\system32\NOTEPAD.EXE | shown=Notepad | icon=C:\Windows\system32\NOTEPAD.EXE,0 | recommended=False
+  name=C:\Program Files (x86)\Common Files\Microsoft Shared\MSEnv\VSLauncher.exe | shown=Microsoft Visual Studio Version Selector | icon=C:\Program Files (x86)\Common Files\Microsoft Shared\MSEnv\VSLauncher.exe,0 | recommended=False
+  name=C:\Program Files (x86)\Windows Media Player\wmplayer.exe | shown=Windows Media Player Legacy | icon=C:\Program Files (x86)\Windows Media Player\wmplayer.exe,0 | recommended=False
+plain.ogg -> opened
+with space & 100% (1).ogg -> opened
+夜に駆ける 한글.ogg -> opened
+emoji 🎵.ogg -> opened
+--- dump-164557221300.txt
+dir C:\Users\RUNNER~1\AppData\Local\Temp\my music
+cp C:/Users/runneradmin/AppData/Local/Siren check/app
+x C:/Users/runneradmin/AppData/Local/Siren check/out
+arg --open
+arg C:\Users\runneradmin\AppData\Local\Temp\my music\plain.ogg
+--- dump-167582953100.txt
+dir C:\Users\RUNNER~1\AppData\Local\Temp\my music
+cp C:/Users/runneradmin/AppData/Local/Siren check/app
+x C:/Users/runneradmin/AppData/Local/Siren check/out
+arg --open
+arg C:\Users\runneradmin\AppData\Local\Temp\my music\with space & 100% (1).ogg
+--- dump-170608689400.txt
+dir C:\Users\RUNNER~1\AppData\Local\Temp\my music
+cp C:/Users/runneradmin/AppData/Local/Siren check/app
+x C:/Users/runneradmin/AppData/Local/Siren check/out
+arg --open
+arg C:\Users\runneradmin\AppData\Local\Temp\my music\????? ??.ogg
+--- dump-173629459000.txt
+dir C:\Users\RUNNER~1\AppData\Local\Temp\my music
+cp C:/Users/runneradmin/AppData/Local/Siren check/app
+x C:/Users/runneradmin/AppData/Local/Siren check/out
+arg --open
+arg C:\Users\runneradmin\AppData\Local\Temp\my music\emoji ??.ogg
