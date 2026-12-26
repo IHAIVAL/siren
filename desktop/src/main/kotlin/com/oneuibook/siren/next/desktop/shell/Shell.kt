@@ -81,8 +81,10 @@ import com.oneuibook.siren.next.desktop.design.pane
 import com.oneuibook.siren.next.desktop.design.rememberFilm
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
+import com.oneuibook.siren.next.desktop.screens.settings.AheadDialog
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
 import com.oneuibook.siren.next.desktop.screens.settings.ServerDialog
+import com.oneuibook.siren.next.desktop.screens.tour.AppTourDialog
 import com.oneuibook.siren.next.desktop.share.ShareWindow
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.LocalPreviewHost
@@ -194,8 +196,11 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 AnimatedVisibility(whole, enter = fadeIn(tween(Times.PANEL)), exit = fadeOut(tween(Times.PAGE))) { WholePlayer(p, s, time, art, film, full) }
                 SongNote(app)
                 ItemSheets(m, actions)
+                // (the server window stands in its place, and the tour is there again after)
+                if (shell.server == null) shell.tour?.let { AppTourDialog(app, it) }
                 if (shell.setup) LosslessSetup(app)
                 shell.server?.let { key(it) { ServerDialog(app, it) } }
+                shell.ahead?.let { AheadDialog(app, it) }
                 app.linking?.let { LyricsLinkSheet(app, it) }
                 app.editing?.let { LyricsEditSheet(app, it) }
                 app.lyricsInfo?.let { LyricsInfoSheet(app, it) }
@@ -262,6 +267,7 @@ private fun Follow(app: PcApp, shell: ShellState) {
     LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
     // (a tapped YouTube Music song's mark until the player has it)
     LaunchedEffect(id, m.opening) { m.opened(id?.value) }
+    LaunchedEffect(shell.standby) { if (shell.standby) app.keepAwake() }
     // (what the account plays elsewhere is asked when the song is looked at, as on the phone)
     val looks by rememberUpdatedState(shell.whole || shell.panel == PanelTab.NOW)
     LaunchedEffect(app) { snapshotFlow { looks }.collect { if (it && app.auth.loggedIn) app.connect.onPlayerShown() } }

@@ -1,3 +1,24 @@
+## 0.13.0
+
+- **Exclusive output**: this PC's music, music servers and YouTube Music songs go out in their own quality, without Windows mixing or changing them. Other programs are silent while a song plays. Turn Siren's volume down before you switch it on. It is in Settings > Sound, off at first.
+- **Signal path**: the steps a song goes through on its way out, and what changes it. In Settings > Sound.
+- **Opening music files**: right-click a music file in File Explorer, choose "Open with" and Siren, and it plays. Several songs work too. Only with Siren installed on this PC.
+- **App tour**: shows what Siren can do, step by step. See it any time in Settings > About.
+
+## 0.12.0
+
+- **Canvas and moving covers** no longer stop at their first picture.
+- **Play buttons**: the play button that appears over covers and songs did not respond to touch, or with "Drag to scroll with the mouse" on. It does now, and it tells you why when there is nothing to play.
+- **Device menu**: the play bar's device menu is one tidy list. Each device appears once, and the one in use stands out.
+- **Liked songs made ready ahead**: lyrics, mirrors and Canvas of your liked songs are prepared in advance, so they show the moment a song starts. It runs every 6 hours while the PC is plugged in and Siren is open but not in use. "Run now" under Settings > Storage management starts it at once.
+- **Sharing duet lyrics**: lyrics sung by two people now stand left and right when you share them, as on the lyrics page. In pictures and videos alike.
+- **Home order**: every row of the Spotify home can be put in the order you like, under Settings > Home and Explore.
+- **Fallback mode**: songs in a playlist that Spotify cannot play are known ahead, so the same song from YouTube Music follows without a wait.
+- **Library**: new tabs for recently played, podcasts, saved episodes and audiobooks.
+- **Sending to Spotify**: likes and playlists made in Siren go to Spotify, and you see how many are waiting. Under Settings > Accounts.
+- The ⋮ menu of the full-window player has a standby mode that keeps the screen on, and a way to turn Canvas off for now.
+- Reading lyrics from lyric videos never switched on in the PC app. That is fixed.
+
 ## 0.11.1
 
 Nothing new this time, only fixes.

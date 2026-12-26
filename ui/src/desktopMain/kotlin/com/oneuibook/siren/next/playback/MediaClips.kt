@@ -48,9 +48,12 @@ object MediaClips : ClipPlayers {
     /** Told when [wanted] may have changed. */
     @Volatile var asked: () -> Unit = {}
 
-    /** Nobody sees them: they all stand still, whatever they were told. The first picture still comes. */
-    @Volatile var rest = false
-        set(r) { if (field != r) { field = r; open.forEach { it.stir() } } }
+    /** Why nobody can see them, for the report: they all stand still, whatever they were told. The first picture still comes. Null: somebody may. */
+    @Volatile var unseen: String? = null
+        set(w) { val was = rest; field = w; if (was != rest) open.forEach { it.stir() } }
+    var rest: Boolean
+        get() = unseen != null
+        set(r) { unseen = if (r) "told to" else null }
 
     /**
      * Every picture is read anew from the nearest one that needs no other, as on the phone: reading the whole clip for some twenty
@@ -88,8 +91,8 @@ object MediaClips : ClipPlayers {
     /** How many pictures were shown since the start: none are while nothing moves. */
     val pictures: Long get() = shown.get()
 
-    fun report(): String = ClipStats.line() + (if (engine == null) ", no decoder here" else "") + ", open ${open.size}" + (if (rest) ", at rest" else "") +
-        (if (made.get() == 0L) "" else ", $last, %.1f ms a picture (at most %.0f), ${shown.get()} shown, ${late.get()} late".format(java.util.Locale.ROOT, worked.get() / made.get() / 1e6, most / 1e6))
+    fun report(): String = ClipStats.line() + (if (engine == null) ", no decoder here" else "") + ", open ${open.size}, told to play ${open.count { it.on }}" + (unseen?.let { ", at rest: $it" } ?: "") +
+        (if (made.get() == 0L) "" else ", $last, %.1f ms a picture (at most %.0f), ${made.get()} read, ${shown.get()} shown, ${late.get()} late".format(java.util.Locale.ROOT, worked.get() / made.get() / 1e6, most / 1e6))
 
     private const val MAX_FRAMES = 32
 }

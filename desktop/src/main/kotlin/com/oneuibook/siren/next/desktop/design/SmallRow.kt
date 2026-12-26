@@ -1,9 +1,6 @@
 package com.oneuibook.siren.next.desktop.design
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,17 +11,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.LocalDesk
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.MouseOver
+import com.oneuibook.siren.next.browse.isOver
+import com.oneuibook.siren.next.browse.overWith
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.GlyphIcon
 
@@ -37,14 +37,14 @@ internal fun SmallRow(title: String, line: String, image: String?, modifier: Mod
                       end: @Composable RowScope.(over: Boolean) -> Unit = {}) {
     val look = LocalLook.current
     val desk = LocalDesk.current
-    val src = remember { MutableInteractionSource() }
-    val over by src.collectIsHoveredAsState()
-    Row(modifier.fillMaxWidth().height(Sizes.ROW.dp).then(if (play == null) Modifier else Modifier.hoverable(src).hit({ if (desk?.mouse != true) play() }, mark = Mark.TABLE, menu = menu, twice = { if (desk?.mouse == true) play() }))
+    val mouse = remember { MouseOver() }
+    val over = isOver(mouse)
+    Row(modifier.fillMaxWidth().height(Sizes.ROW.dp).then(if (play == null) Modifier else Modifier.overWith(mouse).hit({ if (desk?.mouse != true) play() }, mark = Mark.TABLE, menu = menu, twice = { if (desk?.mouse == true) play() }))
         .padding(horizontal = 4.dp).alpha(faint), verticalAlignment = Alignment.CenterVertically) {
         val shape = RoundedCornerShape(5.dp)
         Box(Modifier.size(Sizes.ROW_COVER.dp), contentAlignment = Alignment.Center) {
             Art(image, Modifier.matchParentSize(), shape, px = 160)
-            if (over && play != null) Box(Modifier.matchParentSize().hit(play, mark = Mark.BUTTON).background(Color.Black.copy(alpha = 0.45f), shape), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(15.dp)) }
+            if (over && play != null) Box(Modifier.matchParentSize().testTag(TAG_OVER_PLAY).hit(play, mark = Mark.BUTTON).background(Color.Black.copy(alpha = 0.45f), shape), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(15.dp)) }
         }
         Column(Modifier.weight(1f).padding(start = 10.dp, end = 8.dp)) {
             Words(title, ink(13.5f, if (now) look.accent else look.text, line = 1.25f))

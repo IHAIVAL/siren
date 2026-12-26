@@ -1,13 +1,20 @@
 package com.oneuibook.siren.next.desktop
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.tooling.ComposeToolingApi
 import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.ShareJob
 import com.oneuibook.siren.next.browse.ShareLine
 import com.oneuibook.siren.next.browse.ShareSung
+import com.oneuibook.siren.next.browse.TAG_TABLE_PLAY
+import com.oneuibook.siren.next.browse.TAG_TABLE_ROW
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.SoundEngine
@@ -18,6 +25,8 @@ import com.oneuibook.siren.next.desktop.app.report
 import com.oneuibook.siren.next.desktop.app.saveBackup
 import com.oneuibook.siren.next.desktop.app.takeBackup
 import com.oneuibook.siren.next.desktop.design.Sizes
+import com.oneuibook.siren.next.desktop.design.TAG_CARD
+import com.oneuibook.siren.next.desktop.design.TAG_CARD_PLAY
 import com.oneuibook.siren.next.desktop.ffi.FrameSpot
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
 import com.oneuibook.siren.next.desktop.ffi.Names
@@ -34,6 +43,7 @@ import com.oneuibook.siren.next.desktop.share.ShareOut
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.screens.settings.copy
 import com.oneuibook.siren.next.desktop.shell.PcActions
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.playback.MediaClips
@@ -80,7 +90,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
- * one as far as the machine has an output, uses the mouse and keys on the list of them ([hands]), goes
+ * one as far as the machine has an output, takes a file as Explorer hands it over ([opened]), uses the mouse and keys on the list of them ([hands]), goes
  * into the tray and comes back, shows a clip ([clips]) and a song's own video ([FilmCheck]), reads lyrics off a video ([reading]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
@@ -101,6 +111,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         onWindow { app.browse.pickSource(Source.LOCAL); app.browse.select(Tab.SONGS) }
         frame(window)
         hands(window)
+        overPlay(window)
         card(window)
         files(window)
         if (song != null) {
@@ -119,6 +130,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             waitFor(15) { seen = runCatching { app.keys.pressNext() }.getOrElse { "$it" }; song.artist in seen }
             waitFor(5) { app.keys.last == MediaButton.NEXT }
             if (song.artist !in seen || app.keys.last != MediaButton.NEXT) wrong += "Windows' media controls: $seen, ${app.keys.last}, ${app.keys.said}"
+            exclusive(song)
         }
         clips(window)
         reading()
@@ -129,6 +141,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         webSignIn()
         youtube(window)
         minimized(window)
+        opened(window)   // (the steps before go on with the song of the folder)
         app.label.go()   // (there is no Spotify app here: only that Windows answers)
         waitFor(20) { !app.label.said.isNullOrEmpty() }
         if (app.label.said != "no Spotify window") wrong += "the look for Spotify's window: ${app.label.said}"
@@ -144,6 +157,26 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         File(out, "report.txt").writeText(app.report() + "\n\n" + (if (wrong.isEmpty()) "OK" else wrong.joinToString("\n") { "FAIL $it" }) + "\n")
         app.close()
         exitProcess(if (wrong.isEmpty()) 0 else 1)
+    }
+
+    /** 독점 출력, as far as this machine has a device: [song] goes on with it, opened so or shared with the reason said, and goes on without it. */
+    private suspend fun exclusive(song: LocalSong) {
+        val lines = ArrayList<String>()
+        suspend fun plays(what: String, there: (SoundWay) -> Boolean) {
+            var at = 0L
+            onWindow { app.play.playLocal(listOf(song), 0) }
+            waitFor(15) { at = onWindow { app.voices.positionMs() }; at > 500 && there(app.out.way.value) }
+            lines += "$what: $at ms, ${app.out.way.value}\n  ${app.out.report()}"
+            if (at <= 500 || !there(app.out.way.value)) { wrong += "exclusive: $what"; lines += "FAIL" }
+        }
+        if (app.voices.silent) lines += "no device, skipped"
+        else {
+            onWindow { app.exclusive.turn(true) }
+            plays("on") { it.why != null || it.alone && it.plain == true }
+            onWindow { app.exclusive.turn(false) }
+            plays("off") { it.device != null && !it.alone && it.why == null }
+        }
+        File(out, "exclusive.txt").writeText(lines.joinToString("\n") + "\n")
     }
 
     /**
@@ -324,6 +357,62 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         }
     }
 
+    /**
+     * The ▶ that comes with the mouse over a song's row and over a cover, pressed there by the machine's mouse as it is and as one that
+     * drags the lists (user 12-26: "PC판에 팝업으로 나오는 재생버튼은 싹 다 구라네, 안눌림").
+     */
+    @OptIn(ComposeToolingApi::class)
+    private suspend fun overPlay(window: ComposeWindow) {
+        val lines = ArrayList<String>()
+        fun bad(what: String) { wrong += "▶ over it: $what"; lines += "FAIL $what" }
+        val robot = Robot()
+        suspend fun marked(tag: String): List<SemanticsNode> = onWindow {
+            val found = ArrayList<SemanticsNode>()
+            fun walk(n: SemanticsNode) { if (n.config.getOrNull(SemanticsProperties.TestTag) == tag && !n.boundsInWindow.isEmpty) found += n; n.children.forEach(::walk) }
+            window.semanticsOwners.forEach { walk(it.unmergedRootSemanticsNode) }
+            found
+        }
+        suspend fun words(n: SemanticsNode?): List<String> = onWindow { n?.children.orEmpty().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text } }
+        suspend fun to(at: Offset) {
+            val k = window.graphicsConfiguration.defaultTransform.scaleX
+            val from = window.contentPane.locationOnScreen
+            robot.mouseMove(from.x + (at.x / k).roundToInt(), from.y + (at.y / k).roundToInt())
+            delay(400)
+        }
+        suspend fun press(what: String, over: SemanticsNode?, button: String, title: String?) {
+            if (over == null || title == null) { bad("$what is not on the page"); return }
+            val r = onWindow { over.boundsInWindow }
+            to(Offset(r.left + 60f, r.center.y))
+            val play = marked(button).singleOrNull()?.let { onWindow { it.boundsInWindow } }
+            if (play == null || !r.contains(play.center)) { bad("$what: nothing comes with the mouse"); return }
+            to(play.center)
+            robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
+            delay(250)
+            val held = marked(button).size
+            robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+            waitFor(5) { app.store.value.track?.title == title }
+            delay(300)
+            lines += "$what: there while pressed $held, plays ${app.store.value.track?.title}, there after it ${marked(button).size}"
+            if (held != 1 || app.store.value.track?.title != title || marked(button).size != 1) bad("$what: not $title")
+        }
+        for ((n, drags) in listOf(false, true).withIndex()) {
+            val how = if (drags) "a mouse that drags" else "the mouse"
+            app.prefs.edit().putBoolean(Touch.AS_FINGER, drags).apply()
+            onWindow { app.browse.pickSource(Source.LOCAL); app.browse.select(Tab.SONGS) }
+            delay(1500)
+            val row = marked(TAG_TABLE_ROW).getOrNull(2 + n)
+            press("a row, $how", row, TAG_TABLE_PLAY, words(row).firstOrNull { t -> app.folders.state.value.songs.any { it.title == t } })
+            picture(window, "over_row_$n")
+            onWindow { app.browse.select(Tab.HOME) }
+            delay(1500)
+            press("a cover, $how", marked(TAG_CARD).firstOrNull { "시험" in words(it) }, TAG_CARD_PLAY, app.folders.state.value.songs.minByOrNull { it.trackNo }?.title)
+            picture(window, "over_card_$n")
+        }
+        app.prefs.edit().putBoolean(Touch.AS_FINGER, false).apply()
+        onWindow { app.browse.select(Tab.SONGS) }
+        File(out, "over_play.txt").writeText(lines.joinToString("\n") + "\n")
+    }
+
     /** The graphics card goes away under the window, as when its driver starts again: what comes after it is still seen. */
     private suspend fun card(window: ComposeWindow) {
         val before = picture(window, "card_before") ?: return
@@ -340,6 +429,18 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (alike(before, picture(window, "card_after") ?: return) > STILL) wrong += "a lost graphics card: the window stood still"
         onWindow { app.browse.back() }
         delay(700)
+    }
+
+    /** A file in none of the folders, with letters this PC's code page lacks, as a second Siren hands it over. */
+    private suspend fun opened(window: ComposeWindow) {
+        val f = File(out, "opened/夜 🎵.wav").apply { parentFile.mkdirs() }
+        writeTestWav(f.path)
+        PcOpens(app.dir).ask(listOf(f.path))
+        waitFor(20) { app.store.value.track?.title == "夜 🎵" }
+        if (app.store.value.track?.title != "夜 🎵") wrong += "the opened file does not play: ${app.said}"
+        if (app.folders.scan.value.folders.any { "opened" in it }) wrong += "the opened file's folder was added"
+        delay(500)
+        picture(window, "opened")
     }
 
     /**
@@ -366,14 +467,14 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         suspend fun moves(where: String) {
             waitFor(8) { MediaClips.pictures.let { n -> delay(500); MediaClips.pictures > n + 5 } }
             val a = pace()
-            lines += "$where: %.1f a second".format(a)
-            if (a < 20) bad("$where, %.1f pictures a second: ${MediaClips.report()}, seen ${app.clipRest.seen()}".format(a))
+            lines += "$where: %.1f a second".format(a) + (app.clipRest.though?.let { ", though $it" } ?: "")
+            if (a < 20) bad("$where, %.1f pictures a second: ${MediaClips.report()}, unseen ${app.clipRest.unseen()}, though ${app.clipRest.though}".format(a))
         }
         suspend fun stands(where: String) {
             // (Windows is asked once a second)
             delay(1800)
             val a = pace()
-            lines += "$where: %.1f a second".format(a)
+            lines += "$where: %.1f a second, ${MediaClips.unseen ?: "paused"}".format(a)
             if (a > 0) bad("$where, and it moves")
         }
         val panel = app.shell.panel
@@ -409,6 +510,19 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         stands("under another window")
         onWindow { over.dispose() }
         moves("in sight again")
+        // (programs and Windows itself lay clear windows over the whole screen: what one asks of them says that they hide it)
+        suspend fun laid(where: String, look: (Frame) -> Unit) {
+            // (another one is in use: Siren is not seen for being the one in front)
+            val used = onWindow { Frame("other").apply { setBounds(0, 0, 200, 120); isAlwaysOnTop = true; isVisible = true; toFront() } }
+            val over = onWindow { Frame().apply { isUndecorated = true; focusableWindowState = false; look(this); bounds = window.bounds.apply { grow(20, 20) }; isAlwaysOnTop = true; isVisible = true } }
+            delay(1800)
+            moves(where)
+            onWindow { over.dispose(); used.dispose() }
+        }
+        laid("under one that is nearly all hole") { it.shape = Rectangle(0, 0, 1, 1) }
+        laid("under a clear one") { it.background = Color(0, 0, 0, 0) }
+        laid("under one without a title that nobody uses") {}
+        onWindow { window.toFront() }
         val tall = app.myMotion.stage { File(out, "clip_tall.mp4").inputStream() }
         lines += "read: ${tall.probe}, ${tall.verdict?.failed}, ${tall.refused}"
         if (tall.verdict?.ok != true) { app.myMotion.cancel(); bad("the tall video was not taken") } else {
