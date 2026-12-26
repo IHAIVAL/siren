@@ -35,6 +35,31 @@
 - [ ] 다음 곡을 빠르게 여러 번 누르기: 바탕이 번쩍이지 않고 마지막 곡의 색으로
 - [ ] 창을 좁혔다 넓히기, 메뉴 접기, 최대화와 F11
 - [ ] 재생 바가 전보다 16 dp 커진 것이 로갈리에서 답답하지 않은지
+## 3.19.0 다음 폰 빌드: 합친 것 (2026-12-26, 브랜치 `claude/project-thread-4ap90z`)
+
+3.19.0(b206 = `e8616ef9`) 위에 아래를 합침. **APK는 만들지 않음**: 사용자가 3.19.0의 프레임 기록을 준 뒤에 만듦(한 번에 하나). `next/VERSION`은 그때 올리고 `.github/update-check/OLD`에 `e8616ef9`를 적음. main 병합·태그·릴리스 없음. 새 라이브러리 없음. 모두 실기기에서 본 적 없음.
+
+| 넣은 것 | 브랜치와 커밋 |
+|---|---|
+| 끊김 3차 다음: 분할 ↔ 전체의 배경색, 태블릿의 칸 너비, 다음 곡이 준비되는 순간 | `7b8o2s` `98d16cee` |
+| 점검 묶음 1: 지워지면 되돌릴 수 없는 것 | `audit-group1-keep-user-data` `3de2a156` |
+| 점검 묶음 2: 가사가 안 나오거나 남의 가사가 나오는 것 | `audit-group2-lyrics` `98775293` |
+| 점검 묶음 3: 중간에서 끊기는 목록 | `audit-group3-whole-lists` `acd5d48d` |
+| 점검 묶음 4: 어긋나는 재생 조작 | `audit-group4-playback-controls` `33e33a00` |
+| 점검 묶음 5: 속도(긴 대기열, 큰 폴더, 가사 크기) | `audit-group5-speed` `af366c93` |
+| 점검 묶음 6: 음악 서버 | `audit-group6-music-servers` `691fda25` |
+| 점검 묶음 7: 좋아요와 동기화 | `audit-group7-likes-sync` `d5a74721` |
+| 점검 묶음 8: 나머지 | `audit-group8-rest` `0f28d90e` |
+
+합치며 정한 것:
+
+- 묶음 3 + 플레이리스트의 앨범 모양(`Detail.kt`): 옛 머리(`PlainPageFrame`)는 없는 채로, `ListBody`에 `near`(끝에서 8줄 앞에서 다음 쪽을 물음)와 `goesOn`(곡 아래에 서는 것)을 더함. 표(`TablePages.kt`)의 커버는 `DetailLoad.cover`.
+- 묶음 5 + 끊김 3차(`PlayerScreen.kt`): 끊김 쪽 구조 그대로, 글자 크기는 `lyrics.version` 대신 `lyrics.sizes`를 보고, 대기열은 `LazyListState`.
+- 묶음 6: "비워진 폴더" 말은 `settings/NetWords.kt`에. 묶음 2 + 8(`SirenApp.kt`): 연결이 돌아오면 링크, 가사, Spotify 열기에 모두 알림.
+- Spotify 요청: 묶음 3은 50곡이 넘는 목록을 끝까지 내리거나 셔플하거나 모두 추가할 때 다음 쪽마다 하나씩 더 물음(2,000곡 셔플이면 약 40개). 대기열 채우기는 많아야 둘 더. 짧은 목록과 내리지 않은 목록은 전과 같음.
+- `PlayerScreen` 메서드 9,351 / 10,000(`checkFastMethodSizes`).
+
+각 묶음의 [실기기] 항목은 그 묶음의 절에 있음.
 
 ## 3.19.0 테스트 빌드: 합친 것 (2026-12-25, 브랜치 `claude/project-thread-4ap90z`)
 
