@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The window for finding lyrics on the web (PcLyricsWeb). -->
+<resources>
+    <string name="pc_lyrics_web_title">Siren · 가사 찾기</string>
+    <string name="pc_lyrics_web_outside">Siren 창이 열리지 않아 브라우저로 열었어요. 찾은 페이지 주소를 복사해 “링크 붙여넣기”에 넣어 주세요.</string>
+    <string name="pc_lyrics_web_http">https가 아닌 주소라 열지 않았어요</string>
+</resources>

@@ -166,6 +166,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     val ytm: PcYtm
     /** Spotify's own web pages, read unseen ([SpotifyOpen]). */
     val spotifyOpen = PcSpotifyOpen(prefs) { spotify.web }
+    /** Google's results and the browser for a song's lyrics. */
+    val lyricsWeb = PcLyricsWeb.of(this, one("siren-lyrics-link")).also { it.install() }
     /** The YouTube Music account. */
     val google: PcYtmAccount
     internal val ytmRadio by lazy { YtmRadio(Ytm.catalog) }
@@ -520,6 +522,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         tray.close()
         folders.close()
         SpotifyOpen.rest()
+        lyricsWeb.close()
         if (local.owns) local.pauseNow()
         local.saveState(true)
         voices.close()

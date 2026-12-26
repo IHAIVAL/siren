@@ -5,15 +5,22 @@ import android.content.Intent
 import android.net.Uri
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.lyrics.LyricsLink
-import java.net.URLEncoder
 
-/** The phone finds a page of lyrics in a browser of its own, with a button that links it. On the PC the search opens in the user's browser, and they copy the page's address. */
+/** The phone finds a page of lyrics in a browser of its own, with a button that links it. On the PC that is a window the app puts in ([window]). */
 object LyricsBrowser {
+    /** Opens at an address. False: it cannot; the rest is as [LyricsBrowser.open]'s. */
+    fun interface Opener { fun open(address: String, accent: Int, link: (url: String, html: String?) -> LyricsLink.Outcome, done: () -> Unit, reading: () -> Unit): Boolean }
+
+    @Volatile var window: Opener? = null
+
     fun activity(c: Context): Context? = c
 
-    @Suppress("UNUSED_PARAMETER")
-    fun open(c: Context, words: String, accent: Int, link: (url: String, html: String?) -> LyricsLink.Outcome, done: () -> Unit, reading: () -> Unit): Boolean =
-        runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(searchUrl(words, c.getString(R.string.lyrics_hook_search_word))))) }.isSuccess
+    /** [link] is asked off the window's thread, [done] and [reading] are called on it. */
+    fun open(c: Context, words: String, accent: Int, link: (url: String, html: String?) -> LyricsLink.Outcome, done: () -> Unit, reading: () -> Unit): Boolean {
+        val address = LyricsPages.searchUrl(words, c.getString(R.string.lyrics_hook_search_word))
+        return window?.open(address, accent, link, done, reading) ?: outside(c, address)
+    }
 
-    internal fun searchUrl(words: String, lyricsWord: String): String = "https://www.google.com/search?q=" + URLEncoder.encode((words.trim() + " " + lyricsWord).trim(), "UTF-8")
+    /** In the user's own browser: they copy the page's address and paste it. */
+    fun outside(c: Context, address: String): Boolean = runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address))) }.isSuccess
 }
