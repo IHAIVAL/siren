@@ -155,12 +155,12 @@ internal fun FieldLines(label: String, motion: FieldMotion, style: TextStyle, re
 /**
  * A text field of the app's pages and sheets. [state] is the field's; the app reads it, and writes into it only a text
  * that differs (한글 and かな are put together in it, see [com.oneuibook.siren.next.browse.SearchState.field]).
- * One line: 56dp tall, a ✕ while it holds something, or with [secret] dots and an eye that shows them. [lines] multi:
+ * One line: 56dp tall, a ✕ while it holds something, or with [secret] dots and, with [eye], one that shows them. [lines] multi:
  * the label stays small over the text, which is [least]..[most] tall and has no ✕ (a long text would be gone at a tap).
  */
 @Composable
 fun SirenField(
-    state: TextFieldState, label: String, modifier: Modifier = Modifier, hint: String = "", secret: Boolean = false,
+    state: TextFieldState, label: String, modifier: Modifier = Modifier, hint: String = "", secret: Boolean = false, eye: Boolean = true,
     lines: TextFieldLineLimits = TextFieldLineLimits.SingleLine, least: Dp = 0.dp, most: Dp = Dp.Infinity, size: TextUnit = 16.sp,
     keyboard: KeyboardOptions = KeyboardOptions.Default, input: InputTransformation? = null, onEnter: (() -> Unit)? = null,
 ) {
@@ -178,9 +178,9 @@ fun SirenField(
             FieldLines(label, motion, style, look.text2, look.accent, hint, look.text3, { !has }, Modifier.weight(1f), oneLine = single) {
                 Box(Modifier.fillMaxWidth().heightIn(least, most), propagateMinConstraints = true) { inner() }
             }
-            if (secret) Icon(if (shown) BIcon.EYE else BIcon.EYE_OFF, look.text2, Modifier.size(40.dp)
+            if (secret && eye) Icon(if (shown) BIcon.EYE else BIcon.EYE_OFF, look.text2, Modifier.size(40.dp)
                 .pressable(Press.ICON, { shown = !shown }, label = stringResource(if (shown) R.string.field_hide else R.string.field_show)), size = 20f)
-            else if (single && has) Box(Modifier.size(40.dp).graphicsLayer { alpha = motion.has }
+            else if (!secret && single && has) Box(Modifier.size(40.dp).graphicsLayer { alpha = motion.has }
                 .pressable(Press.ICON, { state.clearText(); focus.requestFocus() }, label = stringResource(R.string.search_clear)), contentAlignment = Alignment.Center) {
                 Icon(BIcon.CLOSE, look.text, Modifier.size(28.dp).background(look.text.copy(alpha = clearGround(look.dark)), RoundedCornerShape(10.dp)), size = 13f)
             }

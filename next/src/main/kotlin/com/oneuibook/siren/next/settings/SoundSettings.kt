@@ -89,6 +89,7 @@ fun SoundSettings(m: BrowseModel) {
         }
         Caption(stringResource(R.string.bt_codec_note))
     }
+    LosslessGroup(m)
     WiredLosslessGroup()
     val off = offNow()
     Group(stringResource(R.string.bpa_categories)) {

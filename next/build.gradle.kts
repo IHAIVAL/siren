@@ -251,6 +251,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/HomeBoard*Test (the board of home's rows in the settings, home's answers read off the main thread).
 val homeBoard = "*.HomeBoard*Test"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(homeBoard) } }
+// And ui/LosslessSetupTest (Spotify 무손실's setup sheet over the whole app, following what its player does on other threads).
+val losslessSetup = "*.LosslessSetupTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(losslessSetup) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -277,6 +280,7 @@ afterEvaluate {
         filter { includeTestsMatching(listPages) }
         filter { includeTestsMatching(lyricsWay) }
         filter { includeTestsMatching(homeBoard) }
+        filter { includeTestsMatching(losslessSetup) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)
