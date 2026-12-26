@@ -26,7 +26,6 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.SpotifyPc
-import com.oneuibook.siren.next.desktop.SpotifySoloist
 import com.oneuibook.siren.next.desktop.design.Field
 import com.oneuibook.siren.next.desktop.design.Note
 import com.oneuibook.siren.next.desktop.design.SettingRow
@@ -34,6 +33,7 @@ import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.design.WordLink
 import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.spotify.SpotifyAuth
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
 import com.oneuibook.siren.next.ytm.YtmAuth
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor

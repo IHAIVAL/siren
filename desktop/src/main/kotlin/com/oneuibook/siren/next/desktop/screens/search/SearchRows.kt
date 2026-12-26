@@ -298,7 +298,7 @@ internal fun SearchUse.HitRow(h: Hit) {
     val faint = if (h.src in u.faint) FAINT else 1f
     val line = SearchParts.line(h, word = u.kind == null && (!song || h.kind != SearchKind.SONGS))
     Column {
-        if (song) SmallRow(h.item.title, line, h.item.image, Modifier.testTag(TAG_SEARCH_ROW), now = on, faint = faint, menu = { m.menu.open(x) }, play = { t.tap(h) }) { over ->
+        if (song) SmallRow(h.item.title, line, h.item.image, Modifier.testTag(TAG_SEARCH_ROW), now = on, faint = faint, menu = { m.menu.open(x) }, middle = { m.menu.enqueue(a, x, false) }, play = { t.tap(h) }) { over ->
             if (over) IconButton(BIcon.MORE, stringResource(R.string.pc_more), ink = LocalLook.current.text, size = 15, box = 28) { m.menu.open(x) }
             if (u.ask.scope == SearchScope.ALL) SourceMarks(h.marks, 15.dp, Modifier.padding(horizontal = 6.dp))
             if (h.item.durationMs > 0) Words(clock(h.item.durationMs), ink(Sizes.SMALL, LocalLook.current.text2), Modifier.padding(end = 4.dp).widthIn(min = 32.dp))

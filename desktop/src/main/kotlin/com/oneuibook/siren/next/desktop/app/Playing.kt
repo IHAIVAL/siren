@@ -8,7 +8,6 @@ import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.core.ffi.sharedSavedPlaylist
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.desktop.PcApp
-import com.oneuibook.siren.next.desktop.PcSpotifyDevice
 import com.oneuibook.siren.next.desktop.PcVoices
 import com.oneuibook.siren.next.desktop.ffi.songQuality
 import com.oneuibook.siren.next.desktop.main
@@ -30,6 +29,8 @@ import com.oneuibook.siren.next.spotify.PlayReasons
 import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.spotify.SpotifyMapping
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
+import com.oneuibook.siren.next.spotify.soloist.OneSpotifyDevice
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.YtmFallback
@@ -148,7 +149,7 @@ internal fun PcApp.hostOfPlays() = object : PlayRouter.Host {
 }
 
 /** Spotify's player speaks (the phone's SpotifyWebDevice.listener). */
-internal fun PcApp.hearsSpotify() = object : PcSpotifyDevice.Listener {
+internal fun PcApp.hearsSpotify() = object : OneSpotifyDevice.Listener {
     override fun onReady(deviceId: String) { loud.tellPage(); connect.onDeviceReady(deviceId); tellAge(); link.tellOfMe() }
     override fun onMoved(from: String, id: String, going: Boolean) {
         loud.tellPage()
@@ -163,6 +164,14 @@ internal fun PcApp.hearsSpotify() = object : PcSpotifyDevice.Listener {
         }
     }
     override fun onNothingLoaded() = goOn()
+    // (as the web player's refusals below: a seek goes once more, and only then it is said)
+    override fun onRefused(command: String) {
+        val quiet = !connect.inAppActive || connect.quietErrors()
+        if (!quiet && command == SpotifySoloist.SEEK && connect.retryRefusedSeek()) return
+        // (the bar and the button go back to what it does)
+        device.askState()
+        if (!quiet) say(getString(R.string.pc_spotify_failed))
+    }
     override fun onState(state: SdkState) {
         connect.onSdkState(state)
         if (connect.inAppActive && !play.mixed.isActive) SpotifyMapping.trackOf(state)?.let { now -> upNext.fromPlayer(now.id, state.next.mapNotNull(SpotifyMapping::trackOf)) }

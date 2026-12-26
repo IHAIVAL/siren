@@ -1,8 +1,8 @@
-package com.oneuibook.siren.next.desktop
+package com.oneuibook.siren.next.spotify.soloist
 
 /**
- * How loud Soloist is in Windows' mixer: the fades' level, and over it the app's own (the PC's volume, the sleep timer), as
- * the web player's page keeps them (resources/spotify.html). [out] gets each new level; [later] runs a step after some ms on
+ * How loud Soloist is: the fades' level, and over it the app's own (the PC's volume, the sleep timer), as the web player's page
+ * keeps them. [out] gets each new level; [later] runs a step after some ms on
  * a thread of its own, which nothing on the screen holds up.
  */
 class SoloistLevel(private val out: (Float) -> Unit, private val clock: () -> Long, private val later: (Long, () -> Unit) -> Unit) {
@@ -18,7 +18,7 @@ class SoloistLevel(private val out: (Float) -> Unit, private val clock: () -> Lo
     /** The fades' level at once; a fade on its way ends where it is. */
     @Synchronized fun set(to: Float) { fade++; vol = to; apply() }
 
-    /** Said again: a program that has begun anew has the level Windows remembers. */
+    /** Said again: a program that has begun anew has the level the system remembers for it. */
     @Synchronized fun again() = apply()
 
     /** From where it is to [to]; [over] at its end, with false when something else took its place. */

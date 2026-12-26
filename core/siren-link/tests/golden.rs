@@ -450,7 +450,13 @@ impl Talk {
                 Heard::Hand { from, to, done } => json!(["hand", from.id, to, done]),
                 Heard::State { from, session: s } => json!(["state", from.id, session_json(&s)]),
                 Heard::Watch { from, on } => json!(["watch", from.id, on]),
-                Heard::Cmd { from, cmd, arg } => json!(["cmd", from.id, cmd, arg]),
+                Heard::Cmd {
+                    from,
+                    cmd,
+                    arg,
+                    spotify: false,
+                } => json!(["cmd", from.id, cmd, arg]),
+                Heard::Cmd { from, cmd, arg, .. } => json!(["cmd", from.id, cmd, arg, "spotify"]),
                 Heard::Sync { from, kind, body } => json!(["sync", from.id, kind, said(&body)]),
                 Heard::Gone(p) => json!(["gone", p.id]),
                 // (words the old link had not)
@@ -504,6 +510,9 @@ impl Talk {
             "hand" => ok = Some(self.hub.hand_to(&to, &text(s, "target"), s["done"] == true, now)),
             "state" => ok = Some(self.hub.state(&to, &session(&s["s"]), now)),
             "watch" => ok = Some(self.hub.watch(&to, s["on"] == true, now)),
+            "cmd" if s["spotify"] == true => {
+                ok = Some(self.hub.cmd_spotify(&to, &text(s, "cmd"), long(s, "arg"), now));
+            }
             "cmd" => ok = Some(self.hub.cmd(&to, &text(s, "cmd"), long(s, "arg"), now)),
             "pass" => self.now += long(s, "ms"),
             "tick" => self.hub.tick(now),
@@ -520,17 +529,44 @@ impl Talk {
     }
 }
 
+fn talk(v: &Value) -> Talk {
+    Talk {
+        hub: Hub::new(&text(v, "id"), seal(&text(v, "code"))),
+        id: text(v, "id"),
+        code: text(v, "code"),
+        now: long(v, "now"),
+        ways: BTreeMap::new(),
+    }
+}
+
 #[test]
 fn hub() {
-    check_steps(
-        "link/hub",
-        |v| Talk {
-            hub: Hub::new(&text(v, "id"), seal(&text(v, "code"))),
-            id: text(v, "id"),
-            code: text(v, "code"),
-            now: long(v, "now"),
-            ways: BTreeMap::new(),
-        },
-        Talk::step,
+    check_steps("link/hub", talk, Talk::step);
+}
+
+/// Not in `golden/`: the old link, which answers from there too, knows no such button (it hears the plain one).
+#[test]
+fn a_button_for_the_spotify_player_says_so() {
+    let mut t = talk(&json!({"id": "aaaaaaaa1", "code": "23456789ABCDEFGHJKLM", "now": 5_000_000}));
+    t.step(&json!({"do": "open", "way": "w"}));
+    let mut hears = |mid: i64, say: Value| {
+        let mut m = json!({"ts": 5_000_000, "mid": mid});
+        m.as_object_mut().unwrap().extend(say.as_object().unwrap().clone());
+        let then = t.step(&json!({"do": "hear", "way": "w", "from": "bbbbbbbb2", "say": m}));
+        then["did"].clone()
+    };
+    hears(1, json!({"k": "here", "p": {"id": "bbbbbbbb2", "name": "탭"}}));
+    assert_eq!(
+        hears(2, json!({"k": "cmd", "c": "toggle", "arg": 1, "spotify": true})),
+        json!([["cmd", "bbbbbbbb2", "toggle", 1, "spotify"]])
+    );
+    assert_eq!(
+        hears(3, json!({"k": "cmd", "c": "toggle"})),
+        json!([["cmd", "bbbbbbbb2", "toggle", 0]])
+    );
+    let sent = t.step(&json!({"do": "cmd", "to": "bbbbbbbb2", "cmd": "toggle", "arg": 2, "spotify": true}));
+    assert_eq!(
+        sent["did"],
+        json!([["sent", "w", {"k": "cmd", "c": "toggle", "arg": 2, "spotify": true}]])
     );
 }

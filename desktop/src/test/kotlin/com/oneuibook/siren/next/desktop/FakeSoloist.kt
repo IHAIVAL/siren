@@ -15,11 +15,14 @@ import kotlin.system.exitProcess
  * Stands in for Soloist where there is none: the documented arguments, key store, runtime files, exit codes and WebSocket
  * messages, made up from Spotify's documentation. A program of its own (Java's own library and Kotlin's only). What it was
  * started with and told is in "told" beside its data folder; what the test writes to "say" there it says to all, and "exit N"
- * ends it.
+ * ends it. It takes every command, but the next one of a name after "refuse NAME" and all after "mute"; "state …" is what it
+ * says when it is asked.
  */
 object FakeSoloist {
     const val KEY = "SIRENTEST-notAKey_7f3kQ9"
     const val ACCOUNT = "vic.kim.fan"
+    /** What it says of a refusal; not for anybody. */
+    const val ERROR = "command dispatch failed for $ACCOUNT"
 
     @JvmStatic fun main(args: Array<String>) {
         val mode = System.getProperty("mode").orEmpty()
@@ -49,6 +52,9 @@ object FakeSoloist {
     private class Daemon(val data: File, val told: File, val name: String) {
         private val outs = ArrayList<OutputStream>()
         private var signedIn = File(data, "session").exists()
+        private val refuses = java.util.concurrent.CopyOnWriteArrayList<String>()
+        @Volatile private var mute = false
+        @Volatile private var state: String? = null
 
         fun run() {
             val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
@@ -63,7 +69,13 @@ object FakeSoloist {
                 if (!say.exists()) continue
                 val lines = say.readLines()
                 say.delete()
-                for (l in lines) if (l.startsWith("exit ")) exitProcess(l.substringAfter(' ').toInt()) else all(l)
+                for (l in lines) when (l.substringBefore(' ')) {
+                    "exit" -> exitProcess(l.substringAfter(' ').toInt())
+                    "refuse" -> refuses += l.substringAfter(' ')
+                    "mute" -> mute = true
+                    "state" -> state = l.substringAfter(' ')
+                    else -> all(l)
+                }
             }
         }
 
@@ -90,6 +102,14 @@ object FakeSoloist {
                 val mask = ByteArray(4).also(from::readFully)
                 val text = ByteArray(len).also(from::readFully).also { b -> for (i in b.indices) b[i] = (b[i].toInt() xor mask[i % 4].toInt()).toByte() }.toString(Charsets.UTF_8)
                 synchronized(FakeSoloist) { told.appendText(text + "\n") }
+                val command = text.substringAfter("\"command\":\"").substringBefore('"')
+                val answer = when {
+                    command == "get_state" -> state
+                    mute -> null
+                    refuses.remove(command) -> """{"type":"error","message":"$ERROR"}"""
+                    else -> """{"type":"command_result","command":"$command"}"""
+                }
+                if (answer != null) synchronized(outs) { frame(to, answer) }
             }
         }
 

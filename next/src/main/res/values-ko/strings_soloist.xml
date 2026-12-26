@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotify lossless on the phone: what SoloistView says (the PC app has its own words under the same names, desktop/res) -->
+<resources>
+    <string name="sol_off">Spotify가 만든 재생 프로그램으로 Spotify 곡을 무손실로 들어요. Premium 계정이 필요해요.</string>
+    <string name="sol_need_siren">Siren이 Spotify에 로그인돼 있지 않아요</string>
+    <string name="sol_left">설정이 아직 남아 있어요</string>
+    <string name="sol_starting">켜는 중…</string>
+    <string name="sol_again">다시 켜는 중…</string>
+    <string name="sol_other_account">다른 Spotify 계정에 연결돼 있어요</string>
+    <string name="sol_now_lossy">켜져 있어요 · 지금 곡은 %1$s</string>
+    <string name="sol_now">무손실로 재생 중 · %1$s</string>
+    <string name="sol_on">켜져 있어요</string>
+    <string name="sol_old_line">재생 프로그램의 기간이 끝났어요. 새로 받을 때까지는 무손실로 재생되지 않아요.</string>
+    <string name="sol_silent">Soloist를 켰는데 대답이 없어요</string>
+    <string name="sol_fetch_stop">그만 받기</string>
+    <string name="sol_fetch_new">새로 받기</string>
+    <string name="sol_fetch">Soloist 받기</string>
+    <string name="sol_fetching">받는 중… %1$s</string>
+    <string name="sol_busy">하는 중…</string>
+    <string name="sol_file_new">새 파일은 곡이 멈추면 바뀌어요</string>
+    <string name="sol_file_ok">Soloist %1$s · %2$s일 남음</string>
+    <string name="sol_file_there">들어 있어요</string>
+    <string name="sol_file_other">이 기기에서 쓰는 파일이 아니에요</string>
+    <string name="sol_file_bad">Soloist 파일이 아니거나 안전하지 않아 쓰지 않았어요</string>
+    <string name="sol_file_unsigned">안의 프로그램에 Spotify의 서명이 없어 쓰지 않았어요</string>
+    <string name="sol_old">기간이 지난 파일이에요. 새로 받아 주세요</string>
+    <string name="sol_blocked">이 기기에서 실행하지 못했어요 (오류 %1$s)</string>
+    <string name="sol_file_gone">프로그램 파일이 사라졌어요. 다시 받아 주세요</string>
+    <string name="sol_ended">Soloist가 꺼졌어요 (종료 코드 %1$s)</string>
+    <string name="sol_cut">Soloist와 연결이 끊겼어요</string>
+    <string name="sol_key_failed">Soloist가 키를 받지 않았어요</string>
+    <string name="sol_fetch_net">Spotify의 서버에 연결하지 못했어요</string>
+    <string name="sol_fetch_code">Spotify의 서버가 지금 파일을 주지 않아요 (%1$s)</string>
+    <string name="sol_fetch_moved">파일의 주소가 바뀐 것 같아요. Siren을 업데이트해야 받을 수 있어요</string>
+    <string name="sol_fetch_half">받다가 끊겼어요</string>
+    <string name="sol_fetch_room">이 기기에 저장하지 못했어요. 남은 공간을 확인해 주세요</string>
+</resources>

@@ -195,11 +195,11 @@ abstract class PcWindowRig {
     }
 
     /** The mouse, as Windows' own: moved, with its buttons down or not, or its wheel turned by [wheel] notches. */
-    protected fun mouse(what: PointerEventType, x: Float, y: Float, left: Boolean = false, right: Boolean = false, wheel: Float = 0f, ctrl: Boolean = false, shift: Boolean = false) = EventQueue.invokeAndWait {
+    protected fun mouse(what: PointerEventType, x: Float, y: Float, left: Boolean = false, right: Boolean = false, wheel: Float = 0f, ctrl: Boolean = false, shift: Boolean = false, middle: Boolean = false) = EventQueue.invokeAndWait {
         app.desk.mouse = true
-        val button = when { what != PointerEventType.Press && what != PointerEventType.Release -> null; right -> PointerButton.Secondary; else -> PointerButton.Primary }
+        val button = when { what != PointerEventType.Press && what != PointerEventType.Release -> null; right -> PointerButton.Secondary; middle -> PointerButton.Tertiary; else -> PointerButton.Primary }
         scene.sendPointerEvent(what, Offset(x, y), scrollDelta = Offset(0f, wheel), type = PointerType.Mouse, timeMillis = clock / 1_000_000 + ++after,
-            buttons = PointerButtons(isPrimaryPressed = left && what != PointerEventType.Release, isSecondaryPressed = right && what != PointerEventType.Release), button = button,
+            buttons = PointerButtons(isPrimaryPressed = left && what != PointerEventType.Release, isSecondaryPressed = right && what != PointerEventType.Release, isTertiaryPressed = middle && what != PointerEventType.Release), button = button,
             keyboardModifiers = PointerKeyboardModifiers(isCtrlPressed = ctrl, isShiftPressed = shift))
     }
 

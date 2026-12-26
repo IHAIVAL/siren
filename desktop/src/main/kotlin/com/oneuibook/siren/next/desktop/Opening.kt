@@ -42,18 +42,21 @@ internal object Opening {
         val kept = settings[KEPT]?.split(' ')
         val look = Look(kept?.getOrNull(0)?.let { it == "dark" } ?: isSystemInDarkTheme())
         val folded = kept?.getOrNull(1) == "folded"
-        val panel = kept?.getOrNull(2)?.toFloatOrNull()
+        val auto = kept?.getOrNull(1) == "auto"
+        val wide = kept?.getOrNull(2)?.toFloatOrNull()
+        val menu = kept?.getOrNull(3)?.toIntOrNull() ?: Sizes.SIDE
         BoxWithConstraints(Modifier.fillMaxSize().background(look.bg)) {
             val w = maxWidth.value
             if (frame != null) WindowButtons(frame, look.text, filled, Modifier.align(Alignment.TopEnd))
             @Composable fun sheet(left: Float, width: Float, ground: androidx.compose.ui.graphics.Color = look.card) =
                 Box(Modifier.offset(left.dp, Sizes.TOP.dp).width(width.dp).fillMaxHeight().padding(bottom = (Sizes.TOP + Sizes.FOOT).dp).background(ground, SHEET).border(1.dp, look.cardRim, SHEET))
-            val side = ShellState.side(w, folded)
+            val side = ShellState.side(w, folded, menu, wide != null, auto)
             val pane = WindowGround.plain(look.dark, Through.PANE)
             val left = side.toFloat()
-            sheet(Sizes.GAP.toFloat(), left - Sizes.GAP - ShellState.beside(side), pane)
+            val panel = wide?.coerceAtMost(ShellState.panelMost(w, side))
+            if (!auto) sheet(Sizes.GAP.toFloat(), left - Sizes.GAP - ShellState.beside(side), pane)
             Box(Modifier.align(Alignment.BottomCenter).padding(Sizes.GAP.dp).fillMaxWidth().height(Sizes.BAR.dp).background(pane, SHEET).border(1.dp, look.cardRim, SHEET))
-            val page = ShellState.page(w, folded, panel)
+            val page = ShellState.page(w, side, panel)
             sheet(left, page)
             if (panel != null && w >= ShellState.BESIDE) sheet(left + page + Sizes.GAP, panel)
         }
@@ -65,8 +68,8 @@ internal object Opening {
         window.background = Color(Look(dark).bg.toArgb())
     }
 
-    /** [folded]: the left menu is icons; [panel]: how wide the panel at the right is, null: away. */
-    fun keep(settings: PcSettings, dark: Boolean, folded: Boolean, panel: Float?) { settings[KEPT] = "${if (dark) "dark" else "light"} ${if (folded) "folded" else "open"} ${panel?.toInt() ?: "-"}" }
+    /** [folded]: the left menu is icons; [auto]: it hides itself; [menu]: how wide it is else; [panel]: how wide the panel at the right is, null: away. */
+    fun keep(settings: PcSettings, dark: Boolean, folded: Boolean, panel: Float?, menu: Int = Sizes.SIDE, auto: Boolean = false) { settings[KEPT] = "${if (dark) "dark" else "light"} ${if (auto) "auto" else if (folded) "folded" else "open"} ${panel?.toInt() ?: "-"} $menu" }
 
     /** On a thread beside the window's, while that one makes the window: the two native libraries, which the app asks for first of all. */
     fun ahead() {

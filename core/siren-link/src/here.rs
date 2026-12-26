@@ -13,6 +13,8 @@ pub enum Press {
     Toggle,
     Next,
     Previous,
+    /// The song before, wherever this one is.
+    PreviousSong,
     Seek(i64),
     Shuffle,
     Repeat,
@@ -90,6 +92,8 @@ pub trait Here: Send + Sync {
     /// This device's own Spotify player plays the track and has said so since `since`.
     fn plays_here(&self, track: &str, since: i64) -> bool;
     fn ask_spotify(&self);
+    /// This device's own Spotify player is what plays here, and what [`Here::press`] works.
+    fn on_own_spotify(&self) -> bool;
 }
 
 /// The app's players.
@@ -105,6 +109,7 @@ impl Here for Players {
             Press::Toggle => p.toggle(),
             Press::Next => p.next(),
             Press::Previous => p.previous(),
+            Press::PreviousSong => p.previous_song(),
             Press::Seek(ms) => p.seek(ms),
             Press::Shuffle => p.toggle_shuffle(),
             Press::Repeat => p.cycle_repeat(),
@@ -179,5 +184,9 @@ impl Here for Players {
 
     fn ask_spotify(&self) {
         self.spotify.refresh(true);
+    }
+
+    fn on_own_spotify(&self) -> bool {
+        !self.player.phone_owns() && self.spotify.in_app_active()
     }
 }

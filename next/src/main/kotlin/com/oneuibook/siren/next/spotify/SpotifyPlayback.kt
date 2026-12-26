@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.spotify
 import android.content.SharedPreferences
 import com.oneuibook.siren.next.ci.Ci
 import com.oneuibook.siren.next.core.ffi.Heard
+import com.oneuibook.siren.next.core.ffi.OwnerTook
 import com.oneuibook.siren.next.core.ffi.Page
 import com.oneuibook.siren.next.core.ffi.PageState
 import com.oneuibook.siren.next.core.ffi.PlayerAnswer
@@ -30,6 +31,8 @@ interface InAppDevice {
     val ready: Boolean
     val deviceId: String?
     val failed: Boolean
+    /** This app's own name on Spotify Connect, whichever of its players this is; "" before it has one. */
+    val connectName: String get() = ""
     /** Pause when [wasPlaying], else play (never a toggle: 2.0.1 b69 P1-3), with a fade of [fadeMs] (0: at once). */
     fun togglePlay(wasPlaying: Boolean, fadeMs: Int)
     fun next()
@@ -103,6 +106,9 @@ class SpotifyPlayback(
     data class Problem(val code: Int, val detail: String = "", val message: String = "", val reason: String = "")
     @Volatile var onProblem: (Problem) -> Unit = {}
 
+    /** A button for the song on this device, which is not this app's own player: another Siren of the user's whose player it is presses it itself (Siren 링크). */
+    @Volatile var owner: (Device, Press) -> OwnerTook = { _, _ -> OwnerTook.NO_OWNER }
+
     /** The core's half ([com.oneuibook.siren.next.playback.PlayRouter] hands it to the players' brain). */
     internal val player = SpotifyPlayer(Phone(), store.core, inAppName)
     /** What to call when Spotify refuses a transfer, by its ticket. */
@@ -113,7 +119,7 @@ class SpotifyPlayback(
     val lastRecovery: String get() = player.lastRecovery()
 
     /** The device Spotify last reported playing (null: no session anywhere, or not known yet). */
-    val reportedDevice: Device? get() = player.reported()?.let { Device(it.id, it.name, it.kind, it.active, it.restricted, it.volume) }
+    val reportedDevice: Device? get() = player.reported()?.device()
 
     /**
      * 3.6.4 (user 12-20 "플레이어에 음량바 넣을수 있는 옵션"): the Connect device's volume, 0–100, as Spotify last said it or
@@ -243,7 +249,7 @@ class SpotifyPlayback(
         try {
             val all = SpotifyMapping.devices(api.call("GET", "/me/player/devices"))
             onDeviceList(all)
-            val seen = SpotifyMapping.visibleDevices(all, device.deviceId, ownName())
+            val seen = SpotifyMapping.visibleDevices(all, device.deviceId, device.connectName)
             listed = seen; listedAt = android.os.SystemClock.elapsedRealtime()
             done(seen)
         } catch (e: ApiError) {
@@ -271,9 +277,6 @@ class SpotifyPlayback(
     /** Starts the end's fade near the song's end (crossfade on the in-app player). */
     fun endFadeTick() = player.endFadeTick()
 
-    /** This app's own Connect name (the in-app player's), "" before its page is made. */
-    private fun ownName(): String = (device as? SpotifyWebDevice)?.connectName ?: ""
-
     /** What the core asks of this phone. */
     private inner class Phone : SpotifyShell {
         override fun text(name: String): String? = prefs.getString(name, null)
@@ -297,7 +300,7 @@ class SpotifyPlayback(
 
         override fun page() = Page(device.ready, device.deviceId, device.failed, device.running)
         override fun pageError() = device.lastError.orEmpty()
-        override fun ownName() = this@SpotifyPlayback.ownName()
+        override fun ownName() = device.connectName
         override fun pageToggle(was: Boolean, fade: Int) = device.togglePlay(was, fade)
         override fun pageNext() = device.next()
         override fun pagePrevious() = device.previous()
@@ -316,7 +319,9 @@ class SpotifyPlayback(
             Press.Next -> session.next()
             Press.Previous -> session.previous()
             is Press.Seek -> session.seek(what.v1)
+            is Press.Shuffle, is Press.Repeat -> false
         }
+        override fun ownerPress(on: CoreDevice, what: Press) = owner(on.device(), what)
 
         override fun say(p: CoreProblem) = onProblem(Problem(p.code, p.detail, p.message, p.reason))
         override fun refused(ticket: ULong) { refusals.remove(ticket)?.invoke() }
@@ -325,5 +330,7 @@ class SpotifyPlayback(
         override fun trace(who: String, playing: Boolean?, positionMs: Long?, outcome: String) = InAppTrace.answer(who, playing, positionMs, outcome)
     }
 }
+
+private fun CoreDevice.device() = Device(id, name, kind, active, restricted, volume)
 
 private fun SpotifySnapshot.core() = Heard(track?.core(), playing, positionMs, shuffle, Repeat.entries[repeat.ordinal], contextUri, device?.core())

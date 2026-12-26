@@ -95,6 +95,10 @@ import com.oneuibook.siren.next.spotify.SpotifyMapping
 import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.UrlHttp
+import com.oneuibook.siren.next.spotify.soloist.OneSpotifyDevice
+import com.oneuibook.siren.next.spotify.soloist.SoloistTrouble
+import com.oneuibook.siren.next.spotify.soloist.SoloistView
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.PlayerStore
 import com.oneuibook.siren.next.state.Quality
@@ -139,6 +143,9 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     val trail by lazy { PcTrail(browse) }
     val desk = PcDesk()
     val shortcuts by lazy { PcKeys(this) }
+    /** How large everything in the window is. */
+    val zoom = Zoom(settings) { say(getString(R.string.pc_zoom_now, it)) }
+    val wheels = Wheels()
     /** What the window is painted with, for its title bar ([Main]); null: not known yet. */
     var painted by mutableStateOf<Look?>(null)
     /** Windows' accent colour, 0xRRGGBB; null: none is known. */
@@ -157,8 +164,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     val api: SpotifyApi
     /** Spotify's players in this app (its web player, and Soloist when the user has it: 설정 > 소리), the one device they are together, and what is made of it and of the account's other devices. */
     val spotify: SpotifyPc
-    val soloist: SpotifySoloist
-    val device: PcSpotifyDevice
+    val soloist: PcSoloist
+    val device: OneSpotifyDevice
     val connect: SpotifyPlayback
     /** The Spotify account. */
     val account = PcSpotifyAccount(this)
@@ -251,11 +258,11 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         google = PcYtmAccount(this, ytm) { spotify.step != SpotifyPc.Step.NO_ENGINE }
         if (Ytm.http === UrlHttp || Ytm.http is PcYtmSession) Ytm.http = google.session
         val later = { ms: Long, f: () -> Unit -> main.postDelayed(f, ms); Unit }
-        soloist = SpotifySoloist(soloistFiles, { SpotifyMapping.devices(api.call("GET", "/me/player/devices")) }, { auth.loggedIn }, later = later,
+        soloist = PcSoloist(soloistFiles, { SpotifyMapping.devices(api.call("GET", "/me/player/devices")) }, { auth.loggedIn }, later = later,
             lastId = object : SpotifySoloist.Kept {
                 override var id: String get() = prefs.getString("pc_soloist_id", "")!!; set(v) { prefs.edit().putString("pc_soloist_id", v).apply() }
             }, old = File(dir, "soloist-probe"))
-        device = PcSpotifyDevice(spotify, soloist, later)
+        device = OneSpotifyDevice(spotify, soloist, later)
         Quality.ofSpotify = { device.quality }
         Quality.wayOf = { wordsOf(exclusive.way, it) }
         OutputDevice.alsoHere = { Pc.isHere(it.name, it.type) }

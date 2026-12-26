@@ -62,6 +62,8 @@ pub enum Heard {
         from: Peer,
         cmd: String,
         arg: i64,
+        /// For the Spotify player alone ([`crate::wire`]).
+        spotify: bool,
     },
     /// `dig`, `doc`, `want` or `part` ([`crate::wire`]).
     Sync {
@@ -223,6 +225,7 @@ impl Hub {
                 from,
                 cmd: o.text("c"),
                 arg: o.long("arg", 0),
+                spotify: o.bool("spotify", false),
             },
             LANE => Heard::Lane {
                 from,
@@ -281,6 +284,12 @@ impl Hub {
 
     pub fn cmd(&mut self, to: &str, cmd: &str, arg: i64, now: i64) -> bool {
         self.send(to, CMD, Object::new().put("c", cmd).put("arg", arg), now)
+    }
+
+    /// A button for the Spotify player of `to`.
+    pub fn cmd_spotify(&mut self, to: &str, cmd: &str, arg: i64, now: i64) -> bool {
+        let body = Object::new().put("c", cmd).put("arg", arg).put("spotify", true);
+        self.send(to, CMD, body, now)
     }
 
     /// False when `to` is not in reach now.

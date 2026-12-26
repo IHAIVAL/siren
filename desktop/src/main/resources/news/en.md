@@ -1,3 +1,12 @@
+## 0.15.0
+
+- **Your library on the left**: playlists, albums and artists are in the left menu with their covers. Find them by name, and sort by recent or by name. Drag the menu's right edge to change its width.
+- **Hide the left menu**: when this is on, the menu hides and the page gets wider. Move the mouse to the window's left edge or press the menu button to bring it back. It's in Settings > Theme and colours and is off at first.
+- **Keyboard shortcuts**: L opens lyrics, Q the queue, and M mutes. Shift+← → moves five seconds, and Ctrl+J goes to the song that's playing. They are all in Settings > Window and mouse > Keyboard shortcuts.
+- **More with the mouse**: turn the wheel over the play bar to change the volume, and middle-click a song to add it to the queue. Point at the time bar to see the time there.
+- **Size of everything**: make everything in the window 80–150% with Ctrl and + or −, or Ctrl and the mouse wheel.
+- **Device menu**: another PC with Siren open is a single row, also while it plays lossless. Both devices need the new version.
+
 ## 0.14.0
 
 - **Previews**: open Previews in the left menu and go from song to song with the mouse wheel or ↑ ↓, thirty seconds of each. Enter plays the whole song. When you leave, the song you were hearing goes on from where it stopped.
