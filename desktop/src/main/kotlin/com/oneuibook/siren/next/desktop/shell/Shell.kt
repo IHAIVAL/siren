@@ -262,6 +262,7 @@ private fun Follow(app: PcApp, shell: ShellState) {
     LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
     // (a tapped YouTube Music song's mark until the player has it)
     LaunchedEffect(id, m.opening) { m.opened(id?.value) }
+    LaunchedEffect(shell.standby) { if (shell.standby) app.keepAwake() }
     // (what the account plays elsewhere is asked when the song is looked at, as on the phone)
     val looks by rememberUpdatedState(shell.whole || shell.panel == PanelTab.NOW)
     LaunchedEffect(app) { snapshotFlow { looks }.collect { if (it && app.auth.loggedIn) app.connect.onPlayerShown() } }

@@ -104,6 +104,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
@@ -275,7 +277,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
     /** Videos can be shown from now on, as far as Windows reads them; they stand still while nobody sees [window]. */
     fun startClips(window: Long) {
-        clipRest.seen = { windowSeen(window) && !savingBattery() }
+        inSight = { windowSeen(window) }
+        clipRest.seen = { inSight() && !savingBattery() }
         clipRest.awake = ::stayAwake
         MediaClips.engine = WindowsClips
         films = WindowsFilms
@@ -283,6 +286,17 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         // (an artist's photo that moves, from Apple's catalog as on the phone)
         ArtistArt.webMotion = { id, cc -> AppleWeb.artistMotion(id, cc) }
         following.again()
+    }
+
+    /** Whether anybody can see the window; any thread. */
+    @Volatile internal var inSight: () -> Boolean = { true }
+
+    /** The screen stays on, as while a video is watched, for as long as this runs and the window is in sight (스탠바이 모드). */
+    internal suspend fun keepAwake() {
+        while (true) {
+            withContext(Dispatchers.IO) { if (inSight()) clipRest.awake() }
+            delay(ClipRest.EVERY_MS)
+        }
     }
 
     /** What writes films to share; null: none here. */

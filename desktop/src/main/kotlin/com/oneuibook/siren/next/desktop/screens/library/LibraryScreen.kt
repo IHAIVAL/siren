@@ -39,6 +39,9 @@ import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Tabs
 import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.design.grid
+import com.oneuibook.siren.next.desktop.screens.SignInAgain
+import com.oneuibook.siren.next.desktop.screens.askSpotify
+import com.oneuibook.siren.next.desktop.screens.lapsed
 import com.oneuibook.siren.next.desktop.screens.pc.AddMusic
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
@@ -62,9 +65,11 @@ internal fun LibraryScreen(app: PcApp, a: BrowseActions, kind: String, mode: Bro
             }
         }
         item(key = "kinds") {
-            Tabs(listOf(Keeps.PLAYLISTS to stringResource(R.string.lib_playlists), Keeps.ALBUMS to stringResource(R.string.lib_albums), Keeps.ARTISTS to stringResource(R.string.lib_artists)), kind,
-                Modifier.padding(start = (Sizes.EDGE - 6).dp)) { if (it != kind) m.show(Tab.LIBRARY, listOf(Keeps.route(app, it))) }
+            val more = Keeps.more(app, mode)
+            Tabs(listOf(Keeps.PLAYLISTS to stringResource(R.string.lib_playlists), Keeps.ALBUMS to stringResource(R.string.lib_albums), Keeps.ARTISTS to stringResource(R.string.lib_artists)) + more.map { it.kind to it.title }, kind,
+                Modifier.padding(start = (Sizes.EDGE - 6).dp)) { k -> if (k != kind) m.show(Tab.LIBRARY, listOf(more.firstOrNull { it.kind == k } ?: Keeps.route(app, k))) }
         }
+        if (mode == BrowseMode.UNIFIED && lapsed(app)) item(key = "lapsed") { SignInAgain(a, Modifier.padding(top = 12.dp)) }
         if (mode == BrowseMode.UNIFIED) item(key = "sources") {
             val all = listOfNotNull("" to R.string.search_all, (UnifiedPages.SHARED to R.string.nav_shared).takeIf { kind == Keeps.PLAYLISTS }, Source.SPOTIFY.prefix to R.string.nav_source_spotify,
                 Source.YTM.prefix to R.string.nav_source_ytm, (Source.LOCAL.prefix to R.string.pc_music).takeIf { kind != Keeps.PLAYLISTS })
@@ -78,7 +83,7 @@ internal fun LibraryScreen(app: PcApp, a: BrowseActions, kind: String, mode: Bro
             when {
                 kept.signIn != null -> Column(sides) {
                     val ytm = kept.signIn == Source.YTM
-                    Note(stringResource(if (ytm) R.string.ytm_library_signin else R.string.lib_signin))
+                    Note(stringResource(if (ytm) R.string.ytm_library_signin else askSpotify(app, R.string.lib_signin)))
                     WordButton(stringResource(if (ytm) R.string.ytm_signin else R.string.connect_spotify), Modifier.padding(top = 14.dp), main = true) { a.signIn(kept.signIn) }
                 }
                 failed != null || kept.lost -> Column(sides) {

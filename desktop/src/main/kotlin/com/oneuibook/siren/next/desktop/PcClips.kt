@@ -43,7 +43,7 @@ object WindowsClips : ClipEngine {
  * when that changes: it is asked now and then, and only while a clip would move. On the window's thread. While a song's own video is
  * watched the screen is kept on ([awake]), as on the phone.
  */
-internal class ClipRest(private val scope: CoroutineScope, private val everyMs: Long = 1_000) : AutoCloseable {
+internal class ClipRest(private val scope: CoroutineScope, private val everyMs: Long = EVERY_MS) : AutoCloseable {
     /** Any thread. */
     @Volatile var seen: () -> Boolean = { true }
     /** Any thread. */
@@ -70,4 +70,6 @@ internal class ClipRest(private val scope: CoroutineScope, private val everyMs: 
     }
 
     override fun close() { looking?.cancel(); if (MediaClips.asked === asked) MediaClips.asked = {}; MediaClips.rest = false }
+
+    companion object { const val EVERY_MS = 1_000L }
 }
