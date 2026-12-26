@@ -37,3 +37,4 @@ fun main() {
     try { ShareVideo.write(File(d + "stop.mp4"), tall, ShareMotion(ShareCard.Plan(1920), 14f, place), tone(48_000, 14.0)) { if (it > 0.3f) throw java.util.concurrent.CancellationException("stop") }; println("FILM not stopped") } catch (e: Throwable) { println("FILM stop: $e") }
     System.exit(0)
 }
+// round 2: the sound without what the encoder begins with
