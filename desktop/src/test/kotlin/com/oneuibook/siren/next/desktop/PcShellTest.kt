@@ -5,6 +5,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
+import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.TABLE_FROM
 import com.oneuibook.siren.next.browse.Tab
@@ -248,6 +249,19 @@ class PcShellTest : PcWindowRig() {
                 }
             }
         }
+    }
+
+    /** The play bar's parts keep apart with the largest letters the settings give, at the widths where it lets things go. */
+    @Test fun `large letters do not run into each other on the play bar`() {
+        songs(); sing(); play()
+        try {
+            for (k in listOf(Fonts.SCALE_MAX, Fonts.SCALE_MIN)) for (w in listOf(1920, 1300, 1280, 1186, 1172, 1171, 1100, 960, 880, 860, 720)) {
+                EventQueue.invokeAndWait { Fonts.setScale(app.prefs, k); scene.close(); scene = window(w, 700) }
+                shot("letters_${k}_$w", 1f)
+                val all = parts(TAG_BAR)
+                for ((i, a) in all.withIndex()) for (b in all.drop(i + 1)) a.second.intersect(b.second).let { x -> assertFalse("$k $w: $a over $b", x.width > 1f && x.height > 1f) }
+            }
+        } finally { EventQueue.invokeAndWait { Fonts.setScale(app.prefs, 100) } }
     }
 
     @Test fun `the lyrics and the queue open in the panel, and shut by the same button`() {

@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -77,12 +78,14 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
     val w = window - 2 * Sizes.GAP
     val t = s.track
     // (the figures go first when the window gets narrow)
-    val quality = window >= ShellState.ALL_THREE
+    // (what larger letters take at an end: the figures and where it plays)
+    val more = 240f * (lettersUp() - 1f)
+    val quality = window >= ShellState.ALL_THREE + 2f * more
     // (the bar of the volume gives way to the song's)
     val short = if (quality) window < 1280f else window < 960f
     // (in the narrowest windows the panel's own tabs are the way to the lyrics and the queue)
     val tabs = window >= 880f
-    val edge = if (quality) (if (short) 436f else 464f) else if (!short) 344f else if (tabs) 320f else 256f
+    val edge = more + if (quality) (if (short) 436f else 464f) else if (!short) 344f else if (tabs) 320f else 256f
     val mid = (w - edge * 2f).coerceIn(220f, 520f)
     val soft = look.text2
     val rail = look.text.copy(alpha = if (LocalGround.current?.covered == true) 0.24f else 0.14f)
@@ -155,17 +158,21 @@ internal fun SeekRow(p: Player, s: PlayerState, time: PlayTime, ink: Color, rail
     Ends(time, soft)
 }
 
+/** How much larger than Windows has them the letters are, 1 at least: what is as wide as its words grows by it. */
+@Composable
+internal fun lettersUp() = LocalDensity.current.fontScale.coerceAtLeast(1f)
+
 /** The song's length, or what is left of it. As wide as its longest, for the bar not to move with the seconds. */
 @Composable
 private fun Ends(time: PlayTime, soft: Color) {
     val total = Looks.showTotal
     val longest = clock(time.length).length + if (total) 0 else 1
-    Words(if (time.length > 0) Looks.endTime(time.length, if (total) 0 else time.second, ::clock, total) else "–:––", ink(11.5f, soft), Modifier.width(if (longest <= 5) 36.dp else (longest * 7).dp))
+    Words(if (time.length > 0) Looks.endTime(time.length, if (total) 0 else time.second, ::clock, total) else "–:––", ink(11.5f, soft), Modifier.width((if (longest <= 5) 36.dp else (longest * 7).dp) * lettersUp()))
 }
 
 /** (alone, for nothing else to be drawn anew with each second) */
 @Composable
-private fun Now(time: PlayTime, soft: Color) = Words(if (time.length > 0) clock(time.second) else "–:––", ink(11.5f, soft).copy(textAlign = TextAlign.End), Modifier.width(36.dp))
+private fun Now(time: PlayTime, soft: Color) = Words(if (time.length > 0) clock(time.second) else "–:––", ink(11.5f, soft).copy(textAlign = TextAlign.End), Modifier.width(36.dp * lettersUp()))
 
 /** What is known of the sound, as the core says it. */
 @Composable

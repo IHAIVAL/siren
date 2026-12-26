@@ -340,9 +340,10 @@ private fun PlayCard(p: Player, s: PlayerState, time: PlayTime, w: Float, modifi
             Controls(p, s, white, soft, white, white, Color.Black, 42, 25, box = 36)
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (w >= 380f) QualityTag(p, s, soft)
+            val more = 240f * (lettersUp() - 1f)
+            if (w >= 380f + more) QualityTag(p, s, soft)
             Spacer(Modifier.weight(1f))
-            Tail(p, s, white, soft, white, rail, if (w >= 420f) 84 else 56, lit = white.copy(alpha = 0.18f))
+            Tail(p, s, white, soft, white, rail, if (w >= 420f + more) 84 else 56, lit = white.copy(alpha = 0.18f))
         }
     }
 }
