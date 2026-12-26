@@ -1,0 +1,60 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 178, libraries 184, settings 1166, library 1242, players 1284, window 1799, own songs 1824, first page 1878 ms; classes read ahead: yes; the last to the first page: 1878 ms
+frames, one stays 15.6 ms on the screen:
+  page: 31 in 6 goes, middle 56.0, 95 % 156.5, longest 193.0 ms, 31 over 31.3 (thread held 1, made 3, drawn 27)
+  scroll: 165 in 6 goes, middle 44.0, 95 % 58.0, longest 70.5 ms, 145 over 31.3 (thread held 0, made 0, drawn 145)
+  still for 45 s: 178 frames; while a song played, 0 s: 0
+  the longest: 193.0 page (held 104.4, made 22.0, drawn 66.6), 156.4 page (held 2.3, made 126.3, drawn 27.8), 150.1 page (held 1.6, made 70.0, drawn 78.6), 134.9 page (held 1.6, made 105.8, drawn 27.5), 131.1 page (held 0.5, made 1.1, drawn 129.5)
+the window's thread was held over 50 ms while it started: 3 times, 1288 ms, longest 660 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms PcDesk.Fields < PlatformTextInputModifierNodeKt.<clinit>
+  30 ms PageHostKt.PageHost < LambdaProxyClassArchive.findFromArchive
+  30 ms Actuals_awtKt.makeDefaultRenderFactory < AwtRenderer.<init>
+  30 ms UniffiLib.uniffi_siren_ffi_fn_constructor_spotifyrequests_new < Native.getTypeMapper
+  30 ms RoundedCornerShape.createOutline < RoundRectKt.RoundRect
+  30 ms WindowSync.hear
+  30 ms MethodTypeForm.findForm < Object.clone
+  30 ms ShellKt.gone < LayoutNodeLayoutDelegate.markChildrenDirty
+the window's thread was held over 50 ms since then: 17 times, 1689 ms, longest 284 ms
+  30 ms ShellKt.gone < SizeNode.measure
+  30 ms LiveMark.draw < CanvasKt._nRestore
+  30 ms FfiConverterString.toUtf8 < CharBuffer.wrap
+  30 ms NodeCoordinator.access$setMeasurementConstraints < RangesKt___RangesKt.coerceIn
+  30 ms Operation.executeWithComposeStackTrace < SlotWriter.<init>
+  30 ms SnapshotStateObserver.readObserver < MutableObjectIntMap.<init>
+  30 ms BIcons.render < PathBuilderKt.PathBuilder_nMake
+  30 ms NodeCoordinator.updateLayerBlock < LayerPositionalProperties.copyFrom
+  30 ms LayoutNode.attach$org_jetbrains_compose_ui_ui < NodeChain.markAsAttached
+  30 ms GlobalSnapshot.takeNestedMutableSnapshot < SnapshotKt.advanceGlobalSnapshot
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

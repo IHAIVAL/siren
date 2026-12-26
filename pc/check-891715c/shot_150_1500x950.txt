@@ -1,0 +1,60 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 990x628 dp, 1485x942 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 185, libraries 197, settings 1244, library 1323, players 1363, window 1925, own songs 2013, first page 2108 ms; classes read ahead: yes; the last to the first page: 2108 ms
+frames, one stays 15.6 ms on the screen:
+  page: 47 in 8 goes, middle 47.5, 95 % 154.5, longest 236.7 ms, 41 over 31.3 (thread held 1, made 7, drawn 33)
+  scroll: 196 in 6 goes, middle 32.5, 95 % 51.0, longest 64.4 ms, 142 over 31.3 (thread held 0, made 0, drawn 142)
+  still for 57 s: 307 frames; while a song played, 0 s: 1
+  the longest: 236.7 page (held 0.0, made 0.0, drawn 236.7), 192.2 page (held 110.1, made 24.2, drawn 57.9), 154.2 page (held 0.0, made 0.0, drawn 154.2), 150.8 page (held 2.3, made 124.4, drawn 24.0), 135.3 page (held 1.1, made 106.7, drawn 27.5)
+the window's thread was held over 50 ms while it started: 5 times, 1526 ms, longest 722 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms MainKt.invokeSuspend < AwaiterQueue.addAwaiter
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms MainKt.siren < RandomAccessFile.readBytes0
+  30 ms HomeKt.rememberRecent < MethodType.methodType
+  30 ms RootNodeOwner.<init> < DepthSortedSet.<init>
+  30 ms Following.<init> < MethodHandles.in
+  30 ms ShellKt.gone < MethodHandleNatives.resolve
+  30 ms MakingKt.makeLyrics
+  30 ms UniffiVTableCallbackInterfaceMediaListener.<init> < AbstractQueuedSynchronizer.releaseShared
+the window's thread was held over 50 ms since then: 21 times, 1814 ms, longest 162 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms FrameProducer.drawFrame < Direct3DRenderer.drawAndSwap
+  30 ms LayoutNode.applyModifier < NodeChainKt.fillVector
+  30 ms LyricsAcc.pieces < CollectionsKt___CollectionsKt.sumOfInt
+  30 ms FfiConverterString.lower
+  30 ms ShellKt.gone < TextOverflow.equals
+  30 ms DroppedKt.dropped < TextFieldCoreModifierKt.drawDefaultCursor
+  30 ms TableViewKt.TableRow < Unsafe.shouldBeInitialized0
+  30 ms JobSupport.attachChild < LockFreeLinkedListNode.finishAdd
+  30 ms RightPanelKt.measure
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

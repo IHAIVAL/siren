@@ -1,0 +1,60 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 187, libraries 195, settings 1284, library 1358, players 1393, window 1924, own songs 1951, first page 2005 ms; classes read ahead: yes; the last to the first page: 2005 ms
+frames, one stays 15.6 ms on the screen:
+  page: 49 in 8 goes, middle 45.5, 95 % 133.0, longest 166.1 ms, 47 over 31.3 (thread held 0, made 9, drawn 38)
+  scroll: 189 in 6 goes, middle 33.5, 95 % 52.0, longest 83.2 ms, 147 over 31.3 (thread held 0, made 0, drawn 147)
+  still for 57 s: 306 frames; while a song played, 0 s: 1
+  the longest: 166.1 page (held 2.0, made 143.0, drawn 21.0), 144.1 page (held 1.4, made 117.9, drawn 24.7), 133.0 page (held 0.6, made 1.6, drawn 130.9), 112.7 page (held 1.0, made 60.6, drawn 51.1), 111.8 page (held 0.7, made 2.4, drawn 108.7)
+the window's thread was held over 50 ms while it started: 3 times, 1377 ms, longest 667 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms Actuals_awtKt.makeDefaultRenderFactory < Direct3DRenderer.createDirectXDevice
+  30 ms SirenWindowKt.SirenWindow
+  30 ms LookKt.<clinit>
+  30 ms NetMusic.<init> < ClassLoader.findLoadedClass0
+  30 ms SirenWindowKt.SirenWindow < ComposeSceneMediator.<init>
+  30 ms UniffiLib.uniffi_siren_desktop_fn_func_take_frame
+  30 ms SirenWindowKt.SirenWindow < Manifest.<init>
+  30 ms LikesIn.<init>
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findBootstrapClass
+the window's thread was held over 50 ms since then: 26 times, 2112 ms, longest 163 ms
+  90 ms ParagraphLayouter.layoutParagraph < ParagraphKt._nLayout
+  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.gone < TextStringSimpleNode.measure
+  30 ms CoreStateKt.keep < WinNTFileSystem.getBooleanAttributes0
+  30 ms ShellKt.gone < FillParentData.<init>
+  30 ms UniffiRustCallStatus.<init> < ClassLoader.defineClass0
+  30 ms TableViewKt.rememberTable
+  30 ms RustBuffer.<init> < ConcurrentHashMap.putVal
+  30 ms ShellKt.gone < PaintKt.Paint_nMake
+  30 ms ShellKt.gone < SkikoParagraphBuilder_nonAndroidKt.copyWithDefaultFontSize
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
