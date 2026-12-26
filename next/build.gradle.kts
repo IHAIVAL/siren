@@ -244,6 +244,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/GiveSheetTest (an album's page and the sheet over it): after other tests in one JVM what it writes is not drawn.
 val giveSheet = "*.GiveSheetTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(giveSheet) } }
+// And output/RemoteRouteSystemTest (Android 16 and 17 whole, with the system server's code: too much memory beside the rest).
+val systemSide = "*.RemoteRouteSystemTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(systemSide) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -271,6 +274,7 @@ afterEvaluate {
         filter { includeTestsMatching(lyricsWay) }
         filter { includeTestsMatching(homeBoard) }
         filter { includeTestsMatching(giveSheet) }
+        filter { includeTestsMatching(systemSide) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

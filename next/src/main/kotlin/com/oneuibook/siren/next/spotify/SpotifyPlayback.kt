@@ -80,6 +80,9 @@ class SpotifyPlayback(
         /** Where a command goes: [reported] unless it is this phone's other Siren app and nothing plays, then [own]. */
         fun target(reported: Device?, own: String?, playing: Boolean, ownName: String): String? = spotifyTarget(reported?.core(), own, playing, ownName)
 
+        /** A device list is taken to say what is there for this long ([lastDevices]). */
+        const val LISTED_MS = 10 * 60_000L
+
         // [Problem.code] below 0 (siren-play's spotify.rs)
         /** Spotify took the play, the in-app device never started. */
         const val NO_SOUND = -2
@@ -230,12 +233,19 @@ class SpotifyPlayback(
      */
     fun playNextHere() = player.playNextHere()
 
+    @Volatile private var listed: List<Device> = emptyList()
+    @Volatile private var listedAt = 0L
+    /** The Connect list as last asked for ([devices]), while it is no older than [LISTED_MS]: nothing is asked for it. */
+    val lastDevices: List<Device> get() = if (android.os.SystemClock.elapsedRealtime() - listedAt < LISTED_MS) listed else emptyList()
+
     /** The Connect list for the picker (official Spotify app on phones and tablets hidden). */
     fun devices(done: (List<Device>) -> Unit, failed: (ApiError) -> Unit) = io {
         try {
             val all = SpotifyMapping.devices(api.call("GET", "/me/player/devices"))
             onDeviceList(all)
-            done(SpotifyMapping.visibleDevices(all, device.deviceId, ownName()))
+            val seen = SpotifyMapping.visibleDevices(all, device.deviceId, ownName())
+            listed = seen; listedAt = android.os.SystemClock.elapsedRealtime()
+            done(seen)
         } catch (e: ApiError) {
             failed(e)
         }
