@@ -5,9 +5,14 @@ set -uo pipefail
 apk=$1 out=$2
 sdk=$ANDROID_HOME p=io.github.ihaival.siren.soloistprobe image="system-images;android-37.0;default;x86_64"
 mkdir -p "$out"
-yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" "$image" emulator platform-tools > /dev/null
-echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd -f -n probe -k "$image" -d pixel_6 > /dev/null
+export ANDROID_AVD_HOME=$out.avd # (its tools do not agree on a default)
+mkdir -p "$ANDROID_AVD_HOME"
+yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" "$image" emulator platform-tools > /dev/null 2>&1
+echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd -f -n probe -k "$image" -d pixel_6 || exit 1
 "$sdk/emulator/emulator" -avd probe -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$out/emulator.log" 2>&1 &
+emulator=$!
+sleep 5
+kill -0 $emulator || { cat "$out/emulator.log"; exit 1; }
 adb="$sdk/platform-tools/adb"
 timeout 400 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' || { tail -30 "$out/emulator.log"; exit 1; }
 "$adb" shell 'getprop ro.build.version.release; getprop ro.build.version.sdk; getenforce; getprop ro.build.type'
