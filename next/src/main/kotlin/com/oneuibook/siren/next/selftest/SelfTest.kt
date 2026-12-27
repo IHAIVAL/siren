@@ -1376,7 +1376,8 @@ object SelfTest {
         val st = com.oneuibook.siren.next.ytm.YtmStream.starts.lines()
         add("youtube music", "start times: last songs").done("PASS",
             if (st.isEmpty()) "no song started since the app started" else st.size.toString() + " events", st.joinToString("\n").ifEmpty { null })
-        plainYouTube()
+        // (a question for the test builds only: the official app plays nothing this way, coordinator 12-28)
+        if (com.oneuibook.siren.next.BuildConfig.TEST_APP) plainYouTube()
     }
 
     /**
