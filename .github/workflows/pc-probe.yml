@@ -17,6 +17,10 @@ on:
         description: 'nothing but these tests, as Gradle takes them (*PcLookTest*)'
         type: string
         default: ''
+      release:
+        description: 'as everyone is to get it (docs/PC_RELEASE.md): checked the same way, the zip is kept with the run'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -112,6 +116,11 @@ jobs:
           CODE=0
           ./gradlew --no-daemon -p desktop ${{ inputs.quick && ' ' || 'test' }} handOver --continue || CODE=$?
           kill $WATCH || true
+          # (again, for everyone: what is only for trying things out is not in it. The tests above are of the same code)
+          if [ "${{ inputs.release }}" = true ] && [ $CODE = 0 ]; then
+            ./gradlew --no-daemon -p desktop handOver -PsirenRelease=true || CODE=$?
+            if grep -q siren.test desktop/build/hand-over/Siren/app/siren.args; then echo "::error::still a build for trying things out"; CODE=1; fi
+          fi
           if [ $CODE != 0 ]; then mkdir -p out; echo "FAILED: not to be given to anyone before they are right" > out/tests.txt; fi
           exit $CODE
       # (after a failed test too: the core alone takes ten minutes here)
@@ -172,7 +181,7 @@ jobs:
         id: zip
         continue-on-error: true
         env:
-          ZIP: ${{ github.ref_name == 'claude/project-thread-h2ucww' }}
+          ZIP: ${{ github.ref_name == 'claude/project-thread-h2ucww' && !inputs.release }}
         run: |
           SHA=$(git rev-parse --short HEAD)
           FILE="siren-pc-26.1228.1-$SHA.zip"
@@ -243,6 +252,23 @@ jobs:
             timeout 60 git push -q origin u1-shots && break
             sleep $((i * 3))
           done
+      # (kept with the run, not on u1-shots: pc-release.yml takes it from here, and only from a run that ends green)
+      - name: The zip for everyone
+        if: inputs.release && !inputs.quick && steps.tests.outcome == 'success' && steps.shots.outcome == 'success' && steps.place.outcome == 'success'
+        run: |
+          VER=$(cat desktop/build/hand-over/Siren/app/version.txt)
+          mkdir -p "$RUNNER_TEMP/release"
+          tzutil //s "Korea Standard Time"
+          (cd desktop/build/hand-over && timeout 480 7z a -tzip -mx=9 -mfb=258 -mpass=4 "$RUNNER_TEMP/release/siren-pc-$VER.zip" Siren > /dev/null)
+          cd "$RUNNER_TEMP/release" && sha256sum "siren-pc-$VER.zip" | tr -d '*' > "siren-pc-$VER.zip.sha256" && ls -l && cat ./*.sha256
+      - uses: actions/upload-artifact@v4
+        if: inputs.release && !inputs.quick && steps.tests.outcome == 'success' && steps.shots.outcome == 'success' && steps.place.outcome == 'success'
+        with:
+          name: pc-release
+          path: ${{ runner.temp }}/release/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
       - name: The pictures at each scale went wrong
         if: steps.shots.outcome == 'failure'
         run: exit 1

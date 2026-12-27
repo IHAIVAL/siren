@@ -1,0 +1,49 @@
+# The PC app for everyone (docs/PC_RELEASE.md). The user publishes a release with the tag pc-v<version> on GitHub's web page; the tag
+# starts this run, which adds the zip, its SHA-256 and the notes to it. Nothing is built here: the zip is the one pc-probe.yml made and
+# checked on Windows from the very same commit (run by hand with `release`), and without such a green run nothing is published.
+# The phone app looks only at tags that begin with next-v and the PC app only at pc-v, and "Latest" stays with the phone.
+name: pc-release
+on:
+  push:
+    tags: ['pc-v*']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The zip that was checked
+        run: |
+          VER="${TAG#pc-v}"
+          SHA=$(git rev-parse HEAD)
+          grep -qF "const val VERSION = \"$VER\"" desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Main.kt || { echo "::error::the app of this commit is not $VER"; exit 1; }
+          for RUN in $(gh api "repos/$REPO/actions/workflows/pc-probe.yml/runs?head_sha=$SHA&event=workflow_dispatch&status=success&per_page=20" --jq '.workflow_runs[].id'); do
+            if gh run download "$RUN" -R "$REPO" -n pc-release -D dist 2>/dev/null; then echo "from run $RUN"; break; fi
+          done
+          [ -f "dist/siren-pc-$VER.zip" ] || { echo "::error::no green run of pc-probe.yml with 'release' for $SHA"; exit 1; }
+          (cd dist && sha256sum -c "siren-pc-$VER.zip.sha256")
+          if unzip -p "dist/siren-pc-$VER.zip" Siren/app/siren.args | grep -q siren.test; then echo "::error::a build for trying things out"; exit 1; fi
+          unzip -l "dist/siren-pc-$VER.zip" Siren/licenses/GPL-3.0.txt Siren/licenses/NOTICES.txt
+      - name: Publish the GitHub release
+        run: |
+          VER="${TAG#pc-v}"
+          { cat "docs/release-notes/$TAG.md" 2>/dev/null || echo "Siren PC $VER"
+            echo; echo "---"
+            echo "SHA-256: \`$(cut -d' ' -f1 "dist/siren-pc-$VER.zip.sha256")\`"
+          } > /tmp/notes.md
+          if gh release view "$TAG" -R "$REPO" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* -R "$REPO" --clobber
+            gh release edit "$TAG" -R "$REPO" --notes-file /tmp/notes.md
+          else
+            gh release create "$TAG" dist/* -R "$REPO" --title "Siren PC $VER" --notes-file /tmp/notes.md --latest=false
+          fi
+          # (README and the phone's guide point at releases/latest for the APK)
+          PHONE=$(gh api "repos/$REPO/releases?per_page=100" --jq '[.[] | select((.tag_name | startswith("next-v")) and (.draft | not) and (.prerelease | not))][0].id')
+          if [ -n "$PHONE" ]; then gh api -X PATCH "repos/$REPO/releases/$PHONE" -f make_latest=true --jq '"latest: " + .tag_name'; fi

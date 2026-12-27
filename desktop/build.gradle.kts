@@ -139,9 +139,11 @@ tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(ap
 val SENDS_ORIGIN = "-Dsun.net.http.allowRestrictedHeaders=true"
 // (the clean-up the app asks for when its window goes out of sight, PcApp.rest: beside the music, which is only 120 ms ahead)
 val CLEANS_BESIDE = "-XX:+ExplicitGCInvokesConcurrent"
+// (a build for trying things out says so, Main.kt's TEST_APP; -PsirenRelease=true: the one for everyone)
+val TRIED = if (providers.gradleProperty("sirenRelease").orNull == "true") emptyList() else listOf("-Dsiren.test=true")
 
 tasks.test {
-    jvmArgs(SENDS_ORIGIN)
+    jvmArgs(listOf(SENDS_ORIGIN) + TRIED)
     // (the core holds each app's callbacks as long as the process lives: one app in the user's, some three hundred here, a megabyte or two each.
     // With Gradle's own 512 MB the last classes ran out)
     maxHeapSize = "1536m"
@@ -157,7 +159,7 @@ tasks.test {
 compose.desktop {
     application {
         mainClass = "com.oneuibook.siren.next.desktop.MainKt"
-        jvmArgs += listOf(SENDS_ORIGIN, CLEANS_BESIDE)
+        jvmArgs += listOf(SENDS_ORIGIN, CLEANS_BESIDE) + TRIED
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "SirenPc"
