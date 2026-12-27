@@ -340,7 +340,7 @@ object WiredLossless : WiredRules {
         private val known = HashMap<Int, Map<Offer, AudioMixerAttributes>>()
 
         private fun all(): List<AudioDeviceInfo> = runCatching { am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList() }.getOrDefault(emptyList())
-        private fun usb(d: AudioDeviceInfo) = LocalRoutes.kindOf(d.type) == Kind.USB
+        private fun usb(d: AudioDeviceInfo) = LocalRoutes.kindOf(d) == Kind.USB
         private fun device(id: Int) = all().firstOrNull { it.id == id }
 
         override fun usb(): Int? {
