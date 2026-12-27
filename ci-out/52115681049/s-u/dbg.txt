@@ -1,0 +1,14 @@
+  <system-out><![CDATA[DBG begin from=413.3333 to=818.5 layer=831 x 1557
+DBG was 831x1557 after layer=831 x 1557 cfg=ARGB_8888 px=ff65311e, ff8e998c, ff683721, ff633720, ff623a21, ff5c391f, ff5a3d22, ff553b20, ff533e21, ff4f3b1f
+DBG draw both=826.6666 seen=1028.8691 size=Size(2488.0, 1557.0) hw=true
+DBG draw both=826.6666 seen=1028.8691 size=Size(2488.0, 1557.0) hw=false
+DBG draw both=826.6666 seen=1357.4954 size=Size(2488.0, 1557.0) hw=true
+DBG draw both=826.6666 seen=1357.4954 size=Size(2488.0, 1557.0) hw=false
+DBG draw both=826.6666 seen=1528.5859 size=Size(2488.0, 1557.0) hw=true
+DBG draw both=826.6666 seen=1528.5859 size=Size(2488.0, 1557.0) hw=false
+DBG draw both=826.6666 seen=1598.3208 size=Size(2488.0, 1557.0) hw=true
+DBG draw both=826.6666 seen=1598.3208 size=Size(2488.0, 1557.0) hw=false
+DBG draw both=826.6666 seen=1623.8723 size=Size(2488.0, 1557.0) hw=true
+DBG draw both=826.6666 seen=1623.8723 size=Size(2488.0, 1557.0) hw=false
+DBG draw both=826.6666 seen=1632.6902 size=Size(2488.0, 1557.0) hw=true
+DBG draw both=826.6666 seen=1632.6902 size=Size(2488.0, 1557.0) hw=false
