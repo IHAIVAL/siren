@@ -1789,3 +1789,41 @@ fn a_parcel_ends_when_told_when_there_is_no_room_and_when_nobody_comes_back() {
     w.pass(11 * 60_000, &[a]);
     assert_eq!(parcel(a).state, ParcelState::Lost);
 }
+
+/// Two PCs that open no port never find each other; the phone both have a way to tells each who the other is.
+#[test]
+fn a_phone_tells_two_pcs_of_each_other() {
+    let w = Arc::<World>::default();
+    let (phone, a, b) = (
+        w.device("phonephone", "S20"),
+        w.device("0000pcpc1", "거실PC"),
+        w.device("0000pcpc2", "MY-LAPTOP"),
+    );
+    *a.connect.lock().unwrap() = "Siren PC (6167)".into();
+    *b.connect.lock().unwrap() = "Siren PC (MY-LAPTOP)".into();
+    w.wire(&phone, &a);
+    w.wire(&phone, &b);
+    w.pump();
+    let told = |d: &Arc<Device>| {
+        let all = d.peer("phonephone").others;
+        all.into_iter().map(|f| (f.name, f.spotify_name)).collect::<Vec<_>>()
+    };
+    let (living, laptop) = (
+        ("거실PC".to_owned(), "Siren PC (6167)".to_owned()),
+        ("MY-LAPTOP".to_owned(), "Siren PC (MY-LAPTOP)".to_owned()),
+    );
+    for d in [&a, &b] {
+        assert_eq!(told(d), [living.clone(), laptop.clone()]);
+        assert_eq!(d.link().now().peers.len(), 1, "known, not in reach");
+    }
+
+    // (a player's new name goes on as it is told, and a device that is gone is not passed on)
+    *a.connect.lock().unwrap() = "Siren PC (ABCD)".into();
+    a.link().state_changed();
+    w.pump();
+    assert_eq!(told(&b)[0].1, "Siren PC (ABCD)");
+    let way = a.ways.lock().unwrap()[0].0;
+    phone.link().closed(way);
+    w.pump();
+    assert_eq!(told(&b), [laptop]);
+}

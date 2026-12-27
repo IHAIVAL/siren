@@ -299,6 +299,37 @@ impl Sounds {
     }
 }
 
+/// The most devices one passes on.
+const MAX_OTHERS: usize = 16;
+
+/// A Siren of the group that another one has a way to, as that one passes it on: who its players on Spotify Connect are.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Friend {
+    pub id: String,
+    pub name: String,
+    /// As [`Peer::form`].
+    pub form: String,
+    pub spotify_device: String,
+    pub spotify_name: String,
+}
+
+impl Friend {
+    fn json(&self) -> Value {
+        Object::new()
+            .put("id", &*self.id)
+            .put("name", &*self.name)
+            .put("form", &*self.form)
+            .put_if(!self.spotify_device.is_empty(), "spotifyDevice", &*self.spotify_device)
+            .put_if(!self.spotify_name.is_empty(), "spotifyName", &*self.spotify_name)
+            .into()
+    }
+
+    /// It is read as the same device's own word is.
+    fn read(o: &Value) -> Option<Self> {
+        Peer::read(o)?.friend()
+    }
+}
+
 /// Another Siren of the group as it said itself in `here`: who it is and what it plays.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Peer {
@@ -318,9 +349,31 @@ pub struct Peer {
     pub files: bool,
     /// None: its own Spotify player has no song, or it is not known (yet) what that comes in.
     pub sounds: Option<Sounds>,
+    /// The Sirens it has a way to itself. Two PCs never find each other (neither is announced), but both have a way to the phone.
+    pub others: Vec<Friend>,
 }
 
 impl Peer {
+    /// As it is passed on; None: it told no name to know it by, or nothing of its players on Spotify Connect.
+    pub fn friend(self) -> Option<Friend> {
+        let told = !self.name.is_empty() && !(self.spotify_device.is_empty() && self.spotify_name.is_empty());
+        told.then_some(Friend {
+            id: self.id,
+            name: self.name,
+            form: self.form,
+            spotify_device: self.spotify_device,
+            spotify_name: self.spotify_name,
+        })
+    }
+
+    /// Of `peers`, what is passed on, always in the same order: only a change is told.
+    pub fn friends(peers: &[Peer]) -> Vec<Friend> {
+        let mut all: Vec<_> = peers.iter().cloned().filter_map(Peer::friend).collect();
+        all.sort_by(|a, b| a.id.cmp(&b.id));
+        all.truncate(MAX_OTHERS);
+        all
+    }
+
     pub fn json(&self) -> Value {
         Object::new()
             .put("id", &*self.id)
@@ -334,6 +387,11 @@ impl Peer {
             .put("playing", self.playing)
             .put_if(self.files, "files", true)
             .put_some("sounds", self.sounds.as_ref().map(Sounds::json))
+            .put_if(
+                !self.others.is_empty(),
+                "others",
+                Value::Array(self.others.iter().map(Friend::json).collect()),
+            )
             .into()
     }
 
@@ -351,6 +409,13 @@ impl Peer {
             playing: o.bool("playing", false),
             files: o.bool("files", false),
             sounds: o.child("sounds").and_then(Sounds::read),
+            others: o
+                .array("others")
+                .unwrap_or_default()
+                .iter()
+                .take(MAX_OTHERS)
+                .filter_map(Friend::read)
+                .collect(),
             id,
         })
     }
