@@ -172,8 +172,20 @@ object SplitShare {
         return ((share - s[0]) / (s[1] - s[0])).coerceIn(0f, 1f)
     }
 
-    /** A place the pane rests in: the [share], how far in its [wide] form (0 or 1), and how much of it a pane between two is. */
-    class End(val share: Float, val wide: Float, val weight: Float)
+    /**
+     * A panel opened beside the tablet's player has widened its pane with it, from [from], where the player stands alone, to [to]
+     * (12-27, user "자동전개할때 너무 팍팍 바뀌는데", "이상하게 닫혀서": the share had a clock of its own, and closing waited for the
+     * panel to be gone). The share is the panel's own progress all the way, in and out. [straight]: the player stood at rest
+     * alone as it began, so its pane goes straight between those two places ([Layout.coming]); else, a sheet pulled part of its
+     * way up by a finger or one already there, its form is where the share is, as under a finger on the handle.
+     */
+    data class Widened(val from: Float, val to: Float, val straight: Boolean = true) {
+        /** The share with the panel [k] of its way in. */
+        fun share(k: Float): Float = if (k <= 0f) from else if (k >= 1f) to else from + (to - from) * k
+    }
+
+    /** A place the pane rests in: the [share], how far in its [wide] form (0 or 1; null: as far as it is there), and how much of it a pane between two is. */
+    class End(val share: Float, val wide: Float?, val weight: Float)
 
     /** The resting places round the pane at [share], [wide] as [Layout.compute]'s: itself at rest or past them all, else the two it is between. */
     fun ends(kind: WindowKind, w: Float, share: Float, wide: Float? = null): List<End> {

@@ -118,7 +118,7 @@ object PlateauRows {
         val n = narrow.coerceIn(0f, 1f)
         fun small(form: Form) = form.rows { x -> mix(compactForm(w, x), narrowForm(w, x), n) }
         val cf = if (c <= 0f) f else if (to == form || k <= 0f) small(form) else if (k >= 1f) small(to) else mix(small(form), small(to), k)
-        val a = mix(mix(f, cf, c), folded(w), fold.coerceIn(0f, 1f))
+        val a = mix(cross(f, cf, c), folded(w), fold.coerceIn(0f, 1f))
         return mix(a, form.rows { mini(w, it) }, s)
     }
 
@@ -301,6 +301,23 @@ object PlateauRows {
         a.items.mapValues { (p, x) -> val y = b[p]; Item(lerp(x.box, y.box, k), fade(x.alpha, y.alpha, k), lerp(x.sp, y.sp, k), if (k < 0.5f) x.textSp else y.textSp) },
         lerp(a.height, b.height, k), lerp(a.wave, b.wave, k), lerp(a.face, b.face, k),
     )
+
+    /**
+     * [mix] of the full card [a] and the small one [b]: a button that stands on another row there does not go across the bar and
+     * the times to it (12-27, R4: "never both readable on top of each other"). It goes out where [a] has it, by the card's foot,
+     * and comes in where [b] has it, on the title's row.
+     */
+    private fun cross(a: Rows, b: Rows, k: Float): Rows {
+        val m = mix(a, b, k)
+        if (k <= 0f || k >= 1f) return m
+        return m.copy(items = m.items.mapValues { (p, at) ->
+            val x = a[p]; val y = b[p]
+            if (p !in KEYS || kotlin.math.abs(x.box.cy - y.box.cy) < x.box.h / 2f) at
+            else if (k < 0.5f) x.copy(box = x.box.offset(0f, m.height - a.height), alpha = fade(x.alpha, 0f, k))
+            else y.copy(alpha = fade(0f, y.alpha, k))
+        })
+    }
+    private val KEYS = setOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT)
 
     private fun fade(from: Float, to: Float, k: Float): Float = when {
         to < from -> lerp(from, to, (k / FADE).coerceAtMost(1f))

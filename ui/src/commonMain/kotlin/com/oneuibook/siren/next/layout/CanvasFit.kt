@@ -401,6 +401,16 @@ object ClipPlace {
                 layout: (com.oneuibook.siren.next.state.Progress, SplitShare.End) -> PlayerLayout): List<Rest> =
         ends.flatMap { e -> restsOf(p, if (ends.size == 1) now else layout(p, e), splits, face) { q -> layout(q, e) }.map { it.of(e.weight) } }
 
+    /** The same on the way of a panel that widens the pane ([widened]): the player alone where it stood and with the panel at 2/3, as [Layout.compute] goes. */
+    fun restsOf(p: com.oneuibook.siren.next.state.Progress, now: PlayerLayout, splits: Boolean, face: Boolean, ends: () -> List<SplitShare.End>, widened: SplitShare.Widened?,
+                layout: (com.oneuibook.siren.next.state.Progress, SplitShare.End) -> PlayerLayout): List<Rest> {
+        val k = maxOf(p.lyrics, p.sheet)
+        if (widened == null || !widened.straight || k <= 0f || k >= 1f) return restsOf(p, now, splits, face, ends(), layout)
+        fun at(q: com.oneuibook.siren.next.state.Progress, share: Float, weight: Float) = SplitShare.End(share, null, weight).let { e ->
+            restsOf(q, layout(q, e), splits, face) { layout(it, e) }.map { it.of(weight) } }
+        return at(p.copy(lyrics = 0f, sheet = 0f), widened.from, 1f - k) + at(p.copy(lyrics = p.lyrics / k, sheet = p.sheet / k), widened.to, k)
+    }
+
     /**
      * 3.8.3 (user 12-22 17:56 KST "분할선 말인데 버튼 아래보단 그 아래요소와의 중앙점이 더 맞지 않나"): the last line, where a clip
      * is seen to end half way between the buttons' foot (the volume bar's where it is on) and the top of what comes next,

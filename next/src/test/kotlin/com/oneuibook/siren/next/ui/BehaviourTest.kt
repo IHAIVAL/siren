@@ -1415,7 +1415,8 @@ abstract class BehaviourRig {
         keep("2_lyrics_queue")
         check("T2", "가사 옆에서 재생 중 줄을 누르면 대기열이 둘째 패널 (1:1:1), 가사는 그대로",
             motion.second == Panel.QUEUE && motion.lyrics.value >= 0.99f && motion.sheet.value <= 0.01f && kotlin.math.abs(l.cover.r - w / 3f) < 1f
-                && kotlin.math.abs(l.lyrics.r - (w * 2f / 3f - 16f - BIG)) < 1f && kotlin.math.abs(l.pane2.l - (w * 2f / 3f + 16f)) < 1f && kotlin.math.abs(l.pane2.r - (w - 16f)) < 1f
+                // (12-27: as wide as beside the pages, 8dp into its third, so one movement brings it here from there)
+                && kotlin.math.abs(l.lyrics.l - (w / 3f + 8f)) < 1f && l.lyrics.r <= w * 2f / 3f - 8f && kotlin.math.abs(l.pane2.l - (w * 2f / 3f + 16f)) < 1f && kotlin.math.abs(l.pane2.r - (w - 16f)) < 1f
                 && p2 != null && kotlin.math.abs(p2.l - l.pane2.l) < 1f && kotlin.math.abs(p2.r - l.pane2.r) < 1f && TAG_PAGE in tags() && textIn(cont, l.pane2) != null,
             "second=${motion.second} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} cover=${l.cover} lines=${l.lyrics} pane2=${l.pane2} drawn=$p2 ${allTexts()}")
         val pl = l.plateau
