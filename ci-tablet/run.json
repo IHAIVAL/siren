@@ -1,22 +1,24 @@
 {
  "tests": [
   {
-   "name": "shell",
-   "args": ":next:behaviourDebugUnitTest --tests '*.ColumnShellTest' --tests '*.PlayBarShellTest' --tests '*.SongColsShellTest'"
+   "pre": "",
+   "name": "pages",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenPagesTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionBesideTest'"
   },
   {
-   "name": "handle",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionHandleTest' --tests 'com.oneuibook.siren.next.ui.SidewaysHandleTest'"
+   "pre": "sed -i 's/clipRect(left = both, right = seen)/clipRect(left = both)/' ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/PagesStep.kt",
+   "name": "pages-old",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenPagesTest'"
   }
  ],
  "shots": [
   {
-   "name": "a",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzMergeTest"
-  },
-  {
    "name": "u",
    "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest"
+  },
+  {
+   "name": "a",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzMergeTest"
   }
  ]
 }
