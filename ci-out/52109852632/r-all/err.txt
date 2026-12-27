@@ -1,0 +1,40 @@
+BehaviourTest > behaviour FAILED
+    java.lang.AssertionError at BehaviourTest.kt:3419
+
+12-27 13:23:36.674 29128 29160 I HWUI    : Using FreeType backend (prop=Auto)
+
+--
+CiderMotionPictureTest > aPageOnItsWayIsAPicture FAILED
+    java.lang.AssertionError at CiderMotionPictureTest.kt:39
+
+12-27 13:25:01.280 29483 29513 I HWUI    : Using FreeType backend (prop=Auto)
+
+--
+SidewaysHandleTest > thePageGoesWithTheHandle FAILED
+    java.lang.AssertionError at SidewaysHandleTest.kt:34
+
+SidewaysOpenTest > besideThePlayer FAILED
+    java.lang.AssertionError at SidewaysOpenTest.kt:92
+
+SmallMotionPanelSplitTest > besideThePagesAsOnThePhone FAILED
+    java.lang.AssertionError at SmallMotionPanelTest.kt:298
+
+SongColsShellTest > whereTheyAre FAILED
+    java.lang.AssertionError at SongColsShellTest.kt:30
+
+388 tests completed, 6 failed, 2 skipped
+
+> Task :next:behaviourDebugUnitTest FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+--
+* What went wrong:
+Execution failed for task ':next:behaviourDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/siren/siren/next/build/reports/tests/behaviourDebugUnitTest/index.html
+
+* Try:
+--
+BUILD FAILED in 1h 15m 8s
+37 actionable tasks: 37 executed
