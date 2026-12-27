@@ -25,6 +25,8 @@
 
 **테스트**: 폰 단위 테스트 전체 2,829개, 실패 0(104개는 원래 건너뜀. 메모리가 모자라 한 번 끊겨 남은 묶음을 따로 돌림). PC 앱은 컴파일만(같이 쓰는 `CanvasStore`에 함수 하나가 늘어서). 동작 테스트 묶음은 화면을 바꾸지 않아 돌리지 않음. 새로 만든 것: `WidevineHoldTest`(페이지가 사는 동안만 쥐는지, 메인 스레드가 아닌지, 페이지가 기다리지 않는지, Widevine이 없는 기기), `LinkLineTest`, `SelfTestTest`와 `CanvasStoreTest`에 하나씩.
 
+**합칠 때**: `5b28th`와 `SelfTest.link()`에서 부딪침. 이 브랜치의 `linkLines`와 `linkVerdict`를 남기고, 그쪽이 늘린 두 줄(기기 줄의 "tells its Spotify quality", "shown from …" 줄)만 `linkLines`에 옮김(`app.store` 대신 부르는 쪽에서 상태를 넘기거나 `link()`에서 덧붙임).
+
 **[실기기]** 하나씩, 다음 폰 빌드에서:
 1. 태블릿: 앱을 완전히 닫았다 열고 바로 플레이어를 처음 열어 멈추는지. 그 뒤 자가진단 하나(위의 `Widevine:` 줄과 프레임 기록을 봄).
 2. 같은 자가진단에서 링크 줄이 "found N"인지, canvas 줄이 "clip from …"인지.
