@@ -133,7 +133,9 @@ internal fun Pages(
         // (beside the library's column, or beside the bar standing at the right: the pages' backgrounds go on under it, what
         // is on them ends at its side; at the left it starts clear of a camera's hole there)
         val stand = win.insets.takeIf { Dock.stands(win) }
-        val head = if (column != null) remember(column, column.named, maxWidth, playerOpen) { column.head(maxWidth.value, playerOpen) }
+        // (as wide as the pages are laid out in this very frame: the screen around them may know it a frame later)
+        if (playerOpen && maxWidth.value < win.w - 1f) column?.beside(maxWidth.value)
+        val head = if (column != null) remember(column, maxWidth, playerOpen) { column.head(maxWidth.value, playerOpen) }
             else if (stand == null) LocalPageHead.current else remember(stand.left, stand.right) {
                 val x = stand.left.dp
                 com.oneuibook.siren.next.browse.PageHead(start = x, end = (stand.right + Dock.STAND_ROOM).dp) { x }
@@ -195,7 +197,7 @@ internal fun Pages(
                 paused = { still || under() > 0f || !kind.split && barCovered() },
                 beneath = remember(under, ready) { { under().let { if (it >= 1f && !ready()) true else if (it <= 0f) false else null } } })
         }
-        if (column != null) { LibrarySide(app, actions, column, win, h, w, song, playerOpen, backdrop, raise); row(backdrop) }
+        if (column != null) { val page = rememberUpdatedState(w); LibrarySide(app, actions, column, win, h, remember { { page.value } }, song, playerOpen, backdrop, raise); row(backdrop) }
         else BottomBar(app, m, if (stand != null) win.w else w, h, barFold, foot, tablet, openPlayer,
             if (stand != null) Modifier else Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = if (stand != null) win.w else room,
             onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered, onMiniDown = miniDown, onMiniUp = miniUp, sink = { UnderPlayer.sink(under()) }, seen = seen,

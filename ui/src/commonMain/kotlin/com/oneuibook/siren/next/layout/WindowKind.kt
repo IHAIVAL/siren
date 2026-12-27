@@ -232,7 +232,17 @@ object LibraryColumn {
 
     fun on(kind: WindowKind, w: Float): Boolean = kind == WindowKind.TABLET_SPLIT && w >= SplitShare.THIRDS_MIN_W
     fun named(area: Float): Boolean = area >= NAMED_FROM
-    fun width(named: Boolean): Float = if (named) NAMED_W else RAIL_W
+    /**
+     * How much of its names there is beside pages with an [area], 0 (a rail) .. 1: all or nothing with the handle on a line
+     * ([lines]: the areas there, [SplitShare.pageWidths]), and as far from the one to the other as the handle is between two.
+     */
+    fun names(area: Float, lines: List<Float>): Float {
+        fun at(a: Float) = if (named(a)) 1f else 0f
+        val (wide, narrow) = lines.zipWithNext().firstOrNull { (a, b) -> area < a && area > b } ?: return at(area)
+        return lerp(at(narrow), at(wide), (area - narrow) / (wide - narrow))
+    }
+    /** How wide it is with that much of them. */
+    fun width(names: Float): Float = lerp(RAIL_W, NAMED_W, names)
     /** How wide a page is in an [area] beside the column [column] wide. */
     fun page(area: Float, column: Float): Float = maxOf(area - column, PAGE_MIN)
 }

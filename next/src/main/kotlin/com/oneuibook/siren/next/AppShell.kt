@@ -298,7 +298,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         // MainActivity.OPEN_DRAG_DP, and ran away from the finger)
         val barFolded = remember { mutableStateOf(false) }
         // (a tablet on its side has the library's column at its left in place of the tabs)
-        val column = com.oneuibook.siren.next.ui.rememberColumnWay(kind, win, motion, app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE))
+        val column = com.oneuibook.siren.next.ui.rememberColumnWay(kind, win, motion)
         val spot = remember(win) { { com.oneuibook.siren.next.ui.Dock.spot(win, barFolded.value && app.browse.nav.collapses.value) } }
         val lift = remember(spot) { { dy: Float -> motion.drag(motion.open, -dy / com.oneuibook.siren.next.layout.Layout.openTravel(spot())); Unit } }
         // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or pulled far enough when not flung down)
@@ -321,8 +321,9 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }
             PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }, keepPages = true) { mod, besideW ->
                 val lines = remember(win) { com.oneuibook.siren.next.layout.SplitShare.pageWidths(kind, win.w) }
-                val move = remember(besideW, motion, lines, column, column?.named) {
-                    if (besideW <= 0f) null else column?.move(besideW, lines) ?: com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines)
+                if (besideW > 0f) column?.beside(besideW)
+                val move = remember(besideW, motion, lines, column) {
+                    if (besideW <= 0f) null else column?.move(besideW) ?: com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines)
                 }
                 // (b83 item 7: an album page's moving cover stops under the player: a phone's player over the pages, the
                 // split's player at full screen)

@@ -153,11 +153,11 @@ private val KeptItem.place: String get() = shared?.let { "shared:$it" } ?: item.
  * icons and covers alone; [way] says which, and how far it is on its way from the one to the other. Both are made, and stay:
  * the way moves and fades them, and composes nothing.
  *
- * [h]: the pages' height, dp; [page]: how wide a page is beside it; [song]: there is one, so that with the player down it ends
+ * [h]: the pages' height, dp; [page]: how wide a page is beside it, another with every frame the handle moves; [song]: there is one, so that with the player down it ends
  * over the row that plays ([PlayBar]); [beside]: the player stands beside them.
  */
 @Composable
-internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: Float, song: Boolean, beside: Boolean, back: HazeState, raise: () -> Int) {
+internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: () -> Float, song: Boolean, beside: Boolean, back: HazeState, raise: () -> Int) {
     val m = app.browse
     val theme by m.app.theme.collectAsState()
     val accentKey by m.app.accentKey.collectAsState()
@@ -215,7 +215,7 @@ internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: W
                 Icons(side, icons, searchOn) { if (searchOn && m.stack().isEmpty()) pen.write() else { if (!searchOn) Haptics.play(view, Haptics.Kind.TAB); m.show(Tab.SEARCH, emptyList()) } }
             }
         }
-        if (low) SearchPill(pen, Dock.footField(LibraryColumn.RAIL_W, page, h, win.insets.bottom), searchNow, back, glow, Modifier.offset { IntOffset(0, -raise()) })
+        if (low) SearchPill(pen, Dock.footField(LibraryColumn.RAIL_W, page(), h, win.insets.bottom), searchNow, back, glow, Modifier.offset { IntOffset(0, -raise()) })
     }
 }
 

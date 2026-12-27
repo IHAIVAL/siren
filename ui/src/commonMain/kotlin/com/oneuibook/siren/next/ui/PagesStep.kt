@@ -101,21 +101,18 @@ internal class PagesStep(private val layer: GraphicsLayer, private val density: 
     }
 }
 
-/**
- * [PagesStep] of the pages now [edge] dp wide, with the pane at a share [widthAt] dp; null [widen]: a window whose pane no panel widens.
- * [laid]: they are laid out for another width in this frame, under the picture.
- */
+/** [PagesStep] of the pages now [edge] dp wide, with the pane at a share [widthAt] dp; null [widen]: a window whose pane no panel widens. */
 @Composable
-internal fun rememberPagesStep(widen: PaneWiden?, motion: PlayerMotion, density: Float, edge: () -> Float, widthAt: (Float) -> Float, laid: () -> Unit): PagesStep? {
+internal fun rememberPagesStep(widen: PaneWiden?, motion: PlayerMotion, density: Float, edge: () -> Float, widthAt: (Float) -> Float): PagesStep? {
     if (widen == null) return null
     val layer = rememberGraphicsLayer()
     val step = remember(widen, density) { PagesStep(layer, density) }
     // (the window is another one once its insets are known, or it is turned: never the first one's)
-    val edgeNow by rememberUpdatedState(edge); val widthNow by rememberUpdatedState(widthAt); val laidNow by rememberUpdatedState(laid)
+    val edgeNow by rememberUpdatedState(edge); val widthNow by rememberUpdatedState(widthAt)
     LaunchedEffect(step) {
         // (under the player over the whole window nobody sees them)
         snapshotFlow { widen.moves && motion.expand.value < 1f }.collect { moves ->
-            if (moves) widen.next()?.let { step.begin(edgeNow(), widthNow(it)); laidNow() } else { if (step.width != null) laidNow(); step.end() }
+            if (moves) widen.next()?.let { step.begin(edgeNow(), widthNow(it)) } else step.end()
         }
     }
     return step

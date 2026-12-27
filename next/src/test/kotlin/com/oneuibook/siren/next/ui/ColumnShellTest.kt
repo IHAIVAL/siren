@@ -46,6 +46,8 @@ abstract class TabletRig : SmallMotionRig() {
     protected fun boxes(tag: String): List<LBox> = tagged(tag).map(::box)
     /** The column's right edge as it stands now, dp; null: there is none. */
     protected fun column(): Float? = tagged(TAG_COLUMN).lastOrNull()?.let { box(it).r }
+    /** The player's left edge as it is drawn now. */
+    protected fun pane(): Float = com.oneuibook.siren.next.selftest.SelfTest.playerNow!!().lines().first { it.startsWith("pane: ") }.removePrefix("pane: ").substringBefore(',').toFloat()
     /** The account button's: what is at the page's own right end. */
     protected fun pageEnd(): Float = box(tagged(TAG_AVATAR).last()).r
     protected fun on(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.Selected) == true
@@ -83,11 +85,14 @@ class ColumnShellTest : TabletRig() {
         val third = pageEnd()
         assertEquals("the page ends at the window's side", w, pageDown, 1f)
         assertEquals("and at the player's", (w - SplitShare.BAND) * 2f / 3f, third, 1f)
-        // (a finger on the handle changes nothing of it; let go at the half it goes to the rail, one way)
-        val seen = ArrayList<Float>()
-        handle(0.5f, held = { assertEquals("the handle is held", named, column()!!, 1f) }) { seen += column()!! }
+        // (the handle takes it along to the rail: with the finger all the way, never by itself)
+        val seen = ArrayList<Pair<Float, Float>>(); val from = pane(); val to = w - (w - SplitShare.BAND) / 2f
+        fun at() { seen += pane() to column()!! }
+        handle(0.5f, ::at, ::at)
         assertEquals("a rail beside a player of a half", rail, column()!!, 1f)
-        assertTrue("one way, and not at once: $seen", seen.zipWithNext().all { (a, b) -> b <= a + 0.5f && a - b < 60f } && seen.count { it > rail + 2f && it < named - 2f } >= 5)
+        assertTrue("one way: $seen", seen.zipWithNext().all { (a, b) -> b.second <= a.second + 0.5f } && seen.count { it.second > rail + 2f && it.second < named - 2f } >= 15)
+        // (the touch is seen a frame later)
+        for ((edge, at) in seen) assertEquals("the player from $edge on: $seen", rail + (named - rail) * ((edge - to) / (from - to)).coerceIn(0f, 1f), at, 12f)
         motion.run(motion.lyrics, 1f); settle(1600)
         assertEquals("the lyrics have widened the player", 2f / 3f, share(), 0.001f)
         assertEquals("a rail beside it", rail, column()!!, 1f)

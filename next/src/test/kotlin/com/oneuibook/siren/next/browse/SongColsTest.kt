@@ -31,6 +31,14 @@ class SongColsTest {
         assertEquals(667f, LibraryColumn.page(one, LibraryColumn.NAMED_W), 1f)
         assertEquals(622f, LibraryColumn.page(half, LibraryColumn.RAIL_W), 1f)
         assertEquals(389f, LibraryColumn.page(two, LibraryColumn.RAIL_W), 1f)
+        // (between two of the handle's lines it is as far as the handle is, and the page never turns back on the way)
+        for (w in listOf(1200f, 1280f, 1400f, 1680f)) {
+            val lines = SplitShare.pageWidths(WindowKind.TABLET_SPLIT, w)
+            for (a in lines) assertEquals("$w, $a", if (LibraryColumn.named(a)) 1f else 0f, LibraryColumn.names(a, lines), 0f)
+            val way = (0..200).map { lines.first() + 20f - it * (lines.first() - lines.last() + 40f) / 200f }
+            val names = way.map { LibraryColumn.names(it, lines) }; val pages = way.zip(names) { a, n -> LibraryColumn.page(a, LibraryColumn.width(n)) }
+            assertTrue("$w: $names", names.zipWithNext().all { (a, b) -> b <= a + 1e-4f && a - b < 0.05f }); assertTrue("$w: $pages", pages.zipWithNext().all { (a, b) -> b <= a + 1e-3f })
+        }
         // (never narrower than a side of the split may be)
         assertEquals(SplitShare.SIDE_MIN, LibraryColumn.page(330f, LibraryColumn.RAIL_W), 0f)
     }
