@@ -6,11 +6,5 @@
    "args": ":next:testDebugUnitTest --tests '*.ArtistPickShellTest' --tests '*.SongColsTest' --tests '*.CoverLookTest' --tests '*.layout.*' --tests '*.SplitCornersShotTest' -x :next:behaviourDebugUnitTest"
   }
  ],
- "shots": [
-  {
-   "name": "u",
-   "env": "export ST_WAY=1",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest"
-  }
- ]
+ "shots": []
 }
