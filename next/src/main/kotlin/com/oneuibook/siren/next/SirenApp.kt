@@ -179,6 +179,8 @@ class SirenApp : Application() {
     var giving: com.oneuibook.siren.next.link.Giving? = null
         get() = field ?: if (::link.isInitialized) link else null
         internal set
+    /** Signed in to Spotify by another way than its page ([com.oneuibook.siren.next.link.Handover]): the activity there is, goes on as after it. */
+    var spotifyCame: () -> Unit = {}
     /** Siren 링크 L3: shared playlists, the app's likes and lyric links kept the same on the user's paired Sirens. */
     val share = com.oneuibook.siren.next.link.LinkShare(this)
     /** Android Auto: the lists and picks of the car's screen (car/). */

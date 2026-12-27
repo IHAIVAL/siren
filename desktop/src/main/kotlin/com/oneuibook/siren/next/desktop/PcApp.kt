@@ -56,6 +56,7 @@ import com.oneuibook.siren.next.desktop.share.ShareOut
 import com.oneuibook.siren.next.desktop.share.WindowsFilms
 import com.oneuibook.siren.next.desktop.ffi.windowSight
 import com.oneuibook.siren.next.desktop.ffi.windowsColour
+import com.oneuibook.siren.next.desktop.ffi.WebPlayerInterface
 import com.oneuibook.siren.next.desktop.link.LinkNet
 import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.desktop.link.WindowsNames
@@ -172,8 +173,10 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** The Spotify account. */
     val account = PcSpotifyAccount(this)
     val ytm: PcYtm
+    /** The browser engine; a test has one made up. */
+    internal var browser: () -> WebPlayerInterface? = { spotify.web }
     /** Spotify's own web pages, read unseen ([SpotifyOpen]). */
-    val spotifyOpen = PcSpotifyOpen(prefs) { spotify.web }
+    val spotifyOpen = PcSpotifyOpen(prefs) { browser() }
     /** Google's results and the browser for a song's lyrics. */
     val lyricsWeb = PcLyricsWeb.of(this, one("siren-lyrics-link")).also { it.install() }
     /** The YouTube Music account. */

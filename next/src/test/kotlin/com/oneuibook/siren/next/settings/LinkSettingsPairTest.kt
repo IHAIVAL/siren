@@ -49,7 +49,7 @@ class LinkSettingsPairTest {
         val link = app.link
         link.setOn(true)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        act.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { LinkSettings() } }
+        act.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { LinkSettings(app.browse) } }
         // (a real pause too, as the other page tests do: in the whole suite the page did not redraw on the looper alone)
         fun settle() = repeat(20) { Thread.sleep(15); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS); root(act.window.decorView)?.measureAndLayoutForTest() }
         fun nodes() = all(root(act.window.decorView)!!.semanticsOwner.unmergedRootSemanticsNode)

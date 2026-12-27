@@ -88,6 +88,8 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     val pairing: StateFlow<Pairing> = pairingFlow
 
     val remote = Remote()
+    /** The user's sign-ins to their other devices, and from them. */
+    val handover = Handover(app, { core }, host.handover) { on && paired() && permitted() }
 
     // ---------------------------------------------------------------- settings
 
@@ -316,6 +318,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             if (before != after) app.net.lendersChanged((after - before).isNotEmpty())
             runningFlow.value = n.running
             pairingFlow.value = n.pairing
+            handover.told(n.passing, n.taking)
             remote.leftFlow.value = n.left
             if (nextId != null) main.post { renew() }
         }
@@ -342,6 +345,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         override fun parts(): String? = File(app.cacheDir, PARTS).path.wire()
         override fun free() = runCatching { host.room }.getOrDefault(0L)
         override fun keep(song: KeptFile) = runCatching { host.keep(song) }.getOrDefault(false).also { if (it) { unread.set(true); readKept() } }
+        override fun signInsCame(from: Peer, id: String, piece: ByteArray) = handover.came(from, id, piece)
     }
 
     /** Songs were kept that the library has not read yet. */

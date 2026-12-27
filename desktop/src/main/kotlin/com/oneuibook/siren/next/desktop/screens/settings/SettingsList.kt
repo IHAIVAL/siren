@@ -25,7 +25,9 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
     /** The songs that play hear of it at once. */
     val heard: (Boolean) -> Unit = { app.local.soundChanged(); app.local.queueChanged() }
     return linkedMapOf(
+        // (first: who has another Siren needs nothing of the long setup below)
         Part.ACCOUNTS to listOf(
+            handoverRows(app),
             Settings(R.string.nav_source_spotify, Setting.Own(R.string.set_spotify_account, R.string.connect_spotify, R.string.reconnect, R.string.logout, R.string.guide_title) { SpotifyAccount(app, guide) }),
             *syncRows(app).toTypedArray(),
             *spotifyWebRows(app).toTypedArray(),

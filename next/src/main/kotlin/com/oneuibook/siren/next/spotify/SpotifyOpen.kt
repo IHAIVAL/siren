@@ -21,6 +21,7 @@ import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.TextView
 import com.oneuibook.siren.next.playback.HeavyPages
+import com.oneuibook.siren.next.settings.SignIns
 import com.oneuibook.siren.next.web.PageClient
 
 /**
@@ -192,6 +193,25 @@ object SpotifyOpen : OpenReader() {
         signInDialog = d
         d.show()
         w.loadUrl(SIGN_IN)
+    }
+
+    // ---- the session on its way to another of the user's Sirens (link/Handover; test builds): the one moment it is outside the engine
+
+    /** The user's session here; null: nobody is signed in. */
+    fun session(): SignIns.Web? = SignIns.Web.of(runCatching { CookieManager.getInstance().getCookie("https://open.spotify.com") }.getOrNull())
+
+    /** The page has [s] from now on, as after its own sign-in; [done] on the main thread. */
+    fun takeSession(s: SignIns.Web, done: (Boolean) -> Unit) {
+        if (!SignIns.isCookie(s.dc) || s.key?.let(SignIns::isCookie) == false) { MAIN.post { done(false) }; return }
+        // (the one of before goes first: two of different accounts are none)
+        signOut()
+        val cm = try { CookieManager.getInstance() } catch (_: Throwable) { MAIN.post { done(false) }; return }
+        cm.setAcceptCookie(true)
+        for ((name, value) in listOfNotNull("sp_dc" to s.dc, s.key?.let { "sp_key" to it }))
+            cm.setCookie("https://open.spotify.com", "$name=$value; Domain=.spotify.com; Path=/; Secure; HttpOnly; Max-Age=31536000")
+        cm.flush()
+        signedCache = null
+        MAIN.post { again(); done(signedIn()) }
     }
 
     /** Signs the web player out: Spotify's cookies go (other sites' cookies, such as Apple Music's, stay). */

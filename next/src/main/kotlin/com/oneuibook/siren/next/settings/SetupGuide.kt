@@ -73,6 +73,8 @@ internal fun SetupGuidePage(m: BrowseModel, a: BrowseActions) {
     var typing by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Caption(stringResource(R.string.guide_intro))
+        // (another Siren of the user's has all this already)
+        if (!m.loggedIn()) Group(null) { TakeRow(m) }
         Group(stringResource(R.string.guide_step1)) {
             GroupRow(stringResource(R.string.open_dashboard), BIcon.GLOBE, "developer.spotify.com", { SetupGuide.openDashboard(ctx) })
         }

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The user's sign-ins from one of their Sirens to another (docs/ACCOUNT_HANDOVER_PLAN.md) -->
+    <string name="handover_title">Move sign-ins</string>
+    <string name="handover_give">Send sign-ins to my other device</string>
+    <string name="handover_give_note">To a phone, tablet or PC of yours with Siren</string>
+    <string name="handover_take">Get sign-ins from my other device</string>
+    <string name="handover_take_note">Type the 6 digits shown on that device</string>
+    <string name="handover_what">What to send</string>
+    <string name="handover_spotify">Spotify sign-in</string>
+    <string name="handover_translate">Translation keys</string>
+    <string name="handover_scrobble">Last.fm and ListenBrainz</string>
+    <string name="handover_web">Spotify web player sign-in (test)</string>
+    <string name="handover_unknown">something this version doesn\'t know</string>
+    <string name="handover_not_these">Sign in to YouTube Music and type music server passwords on each device.</string>
+    <string name="handover_spotify_trip">Spotify gives the other device a sign-in of its own. Its page opens for a moment, and comes straight back if you are still signed in there.</string>
+    <string name="handover_web_note">The other device stays signed in even if you sign out on this one. To end them all, use \"Sign out everywhere\" on Spotify\'s account page.</string>
+    <string name="handover_send">Send</string>
+    <string name="handover_nothing">There is no sign-in on this device to send yet.</string>
+    <string name="handover_link_first">Connect your devices in My Siren devices first. Both need to be on the same Wi-Fi.</string>
+    <string name="handover_at_spotify">Waiting for Spotify\'s page</string>
+    <string name="handover_packing">Getting the code ready…</string>
+    <string name="handover_code_where">Type it on the device that gets them: Settings &gt; Account &gt; Get sign-ins from my other device.</string>
+    <string name="handover_code_never">Don\'t tell this code to anyone. It is only for your own device.</string>
+    <string name="handover_going">Sending…</string>
+    <string name="handover_cancel_tap">Tap to cancel</string>
+    <string name="handover_sent">Sent to %1$s: %2$s</string>
+    <string name="handover_sent_failed">%1$s could not use: %2$s</string>
+    <string name="handover_unsure">It was sent, but %1$s has not said whether it took it. Check on that device.</string>
+    <string name="handover_expired">The code\'s time is over. Nothing was sent.</string>
+    <string name="handover_failed">It didn\'t go through. The digits were wrong, or the connection was lost. That code is gone, so send again on the first device for a new one.</string>
+    <string name="handover_denied">You didn\'t allow it on Spotify\'s page. Nothing was sent.</string>
+    <string name="handover_spotify_failed">It couldn\'t be made ready. Check the network and try again.</string>
+    <string name="handover_lost">The sending was stopped meanwhile. Start it again in Settings &gt; Account.</string>
+    <string name="handover_get">Get</string>
+    <string name="handover_replaces">What comes replaces the same sign-in on this device. The other device: Settings &gt; Account &gt; Send sign-ins to my other device.</string>
+    <string name="handover_looking">Looking for the device that shows the code…</string>
+    <string name="handover_putting">Signing in…</string>
+    <string name="handover_took">Got from %1$s: %2$s</string>
+    <string name="handover_took_failed">Could not be used here: %1$s</string>
+    <string name="handover_not_found">No device that shows a code was found. Check that both have the new version of Siren and are on the same Wi-Fi.</string>
+    <string name="handover_several">More than one device shows a code. Leave it open on one of them, then type it again.</string>
+    <string name="handover_used">This code was tried already. Send again on the first device and type the new one.</string>
+    <string name="handover_after_pair">Send my sign-ins to that device too</string>
+</resources>

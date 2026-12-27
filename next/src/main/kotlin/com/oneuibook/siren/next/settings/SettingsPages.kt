@@ -87,7 +87,7 @@ import java.io.File
 fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: PaddingValues, root: Boolean = false) {
     val ctx = LocalContext.current
     val title = stringResource(when (page) {
-        "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
+        GIVE -> R.string.handover_give; TAKE -> R.string.handover_take; "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
         "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover; "look_text" -> R.string.set_text
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check
@@ -141,7 +141,9 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "pregen_gaps" -> PregenGapsPage()
                     "pregen_made" -> PregenMadePage()
                     "art_change" -> ArtChangePage(m)
-                    "link" -> LinkSettings()
+                    "link" -> LinkSettings(m)
+                    GIVE -> HandoverGivePage(m)
+                    TAKE -> HandoverTakePage(m)
                     "watch" -> com.oneuibook.siren.next.watch.Watch.Page()
                     "widget" -> WidgetSettings()
                     // (music servers: docs/NETWORK_SOURCES_PLAN.md 10)
@@ -349,6 +351,7 @@ private fun Account(m: BrowseModel, a: BrowseActions) {
         } else {
             GroupRow(stringResource(R.string.not_connected), BIcon.PROFILE)
             GroupRow(stringResource(R.string.connect_spotify), BIcon.LINK, onClick = { a.login() })
+            TakeRow(m)
         }
     }
     if (signed && profile?.product?.let { it != "premium" && it.isNotEmpty() } == true) Caption(stringResource(R.string.free_note))

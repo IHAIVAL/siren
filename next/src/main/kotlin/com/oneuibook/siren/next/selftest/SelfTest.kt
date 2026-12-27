@@ -687,6 +687,7 @@ object SelfTest {
         sb.append("remote of another Siren: ").append(l.remote.on)
         app.store.value.let { s -> if (s.output.remote) sb.append("\nshown from ").append(s.output.kind).append(' ').append(s.output.type).append(", its quality: ").append(com.oneuibook.siren.next.state.Quality.of(s)?.codec ?: "not known") }
         if (l.problem.isNotEmpty()) sb.append("\nnetwork problem: ").append(l.problem)
+        sb.append('\n').append(l.handover.line())
         val warn = l.on && l.code() != null && (!l.permitted() || l.problem.isNotEmpty())
         it.done(if (warn) "WARN" else "INFO", when {
             !l.on || l.code() == null -> "off"

@@ -24,10 +24,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Caption
 import com.oneuibook.siren.next.browse.Group
 import com.oneuibook.siren.next.browse.GroupRow
 import com.oneuibook.siren.next.browse.GroupSeparator
+import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.link.Giving
 import com.oneuibook.siren.next.link.Link
 import com.oneuibook.siren.next.link.ended
@@ -43,7 +45,7 @@ import kotlinx.coroutines.delay
  * device's name, and the Sirens found on this Wi-Fi.
  */
 @Composable
-internal fun LinkSettings() {
+internal fun LinkSettings(m: BrowseModel) {
     val ctx = LocalContext.current
     val link = (ctx.applicationContext as SirenApp).link
     var tick by remember { mutableIntStateOf(0) }
@@ -62,13 +64,13 @@ internal fun LinkSettings() {
     androidx.compose.runtime.key(tick) {
         val on = link.on
         Group(null) { Toggle(BIcon.DEVICE, stringResource(R.string.link_on), on) { link.setOn(it); tick++ } }
-        if (on) LinkOn(link, peers, running) { tick++ } else Caption(stringResource(R.string.link_note))
+        if (on) LinkOn(m, link, peers, running) { tick++ } else Caption(stringResource(R.string.link_note))
     }
 }
 
 /** The page below the switch while it is on. */
 @Composable
-private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.core.ffi.Peer>, running: Boolean, changed: () -> Unit) {
+private fun LinkOn(m: BrowseModel, link: Link, peers: List<com.oneuibook.siren.next.core.ffi.Peer>, running: Boolean, changed: () -> Unit) {
     val ctx = LocalContext.current
     if (!link.permitted()) {
         Group(null) {
@@ -110,7 +112,11 @@ private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.core.ffi.Pee
         }
     }
     when (val p = pairing) {
-        is Pairing.Done -> Caption(stringResource(if (p.added) R.string.link_paired_added else R.string.link_paired_joined))
+        is Pairing.Done -> {
+            Caption(stringResource(if (p.added) R.string.link_paired_added else R.string.link_paired_joined))
+            // (what a new device wants next: never by itself, the user starts it)
+            if (p.added) Group(null) { GroupRow(stringResource(R.string.handover_after_pair), BIcon.PROFILE, onClick = { m.open(Route.Settings(GIVE)) }) }
+        }
         Pairing.Expired -> Caption(stringResource(R.string.link_code_expired))
         Pairing.Failed -> Caption(stringResource(R.string.link_pair_failed))
         else -> Caption(stringResource(R.string.link_code_note))
@@ -190,7 +196,7 @@ private fun LinkShareNote() {
 }
 
 /** A pairing code as it is typed: digits and the space between their halves. */
-private object CodeDigits : InputTransformation {
+internal object CodeDigits : InputTransformation {
     override fun TextFieldBuffer.transformInput() {
         val s = asCharSequence().filter { it.isDigit() || it == ' ' }.take(7)
         if (s.length != length) replace(0, length, s)
