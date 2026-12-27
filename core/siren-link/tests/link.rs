@@ -63,6 +63,7 @@ struct Device {
     /// Its own Spotify player is what plays there, and what that gets its song in.
     on_spotify: AtomicBool,
     spotify_quality: Mutex<Option<Quality>>,
+    spotify_volume: AtomicI64,
     library: Mutex<Vec<PhoneSong>>,
     /// How many songs its user started on it.
     starts: AtomicU64,
@@ -149,6 +150,9 @@ impl Shell for Of {
     }
     fn spotify_quality(&self) -> Option<Quality> {
         self.get().spotify_quality.lock().unwrap().clone()
+    }
+    fn spotify_volume(&self) -> i32 {
+        self.get().spotify_volume.load(SeqCst) as i32
     }
     fn secret(&self) -> Option<Vec<u8>> {
         self.get().secret.lock().unwrap().clone()
@@ -293,8 +297,11 @@ impl Here for Of {
     fn plays_here(&self, _: &str, _: i64) -> bool {
         self.get().spotify_says.load(SeqCst)
     }
-    fn ask_spotify(&self) {
-        self.get().note("ask Spotify".into());
+    fn ask_spotify(&self, playing: &[String]) {
+        self.get().note(format!("ask Spotify {playing:?}"));
+    }
+    fn volume(&self, pct: i32) {
+        self.get().note(format!("volume {pct}"));
     }
     fn on_own_spotify(&self) -> bool {
         self.get().on_spotify.load(SeqCst)
@@ -337,6 +344,7 @@ impl World {
             spotify_says: AtomicBool::new(false),
             on_spotify: AtomicBool::new(false),
             spotify_quality: Mutex::default(),
+            spotify_volume: AtomicI64::new(-1),
             library: Mutex::default(),
             starts: AtomicU64::new(0),
             searching: Mutex::default(),
@@ -1023,7 +1031,7 @@ fn what_came_is_put_to_its_time_once_it_plays() {
     w.pump();
     assert_eq!(b.log(), ["spotify 0/1 at 30000"]);
     w.pass(5_000, &[&b]);
-    assert_eq!(b.log(), ["ask Spotify"], "the other one stopped");
+    assert_eq!(b.log(), ["ask Spotify []"], "the other one stopped");
     b.spotify_says.store(true, SeqCst);
     b.link().state_changed();
     w.pass(0, &[&b]);
@@ -1160,7 +1168,7 @@ fn spotify_is_asked_once_when_another_siren_changes_what_it_plays() {
     w.pass(1_499, &[&a]);
     assert!(a.log().is_empty());
     w.pass(1, &[&a]);
-    assert_eq!(a.log(), ["ask Spotify"]);
+    assert_eq!(a.log(), [r#"ask Spotify ["tabtabtab1"]"#]);
     // not while it plays a song of its own
     a.plays("ytm:abcdefghijk", "Idol", false);
     b.plays("ytm:bbcdefghijk", "群青", false);
@@ -1826,4 +1834,412 @@ fn a_phone_tells_two_pcs_of_each_other() {
     phone.link().closed(way);
     w.pump();
     assert_eq!(told(&b), [laptop]);
+}
+
+// ---- what the Spotify player here does, told to a device that sees it on Spotify Connect
+
+/// `b`'s own Spotify player has the account's playback and plays `a`.
+fn has_the_playback(b: &Device) {
+    b.on_spotify.store(true, SeqCst);
+    b.plays("spotify:a", "Song a", true);
+}
+
+#[test]
+fn a_device_says_what_its_spotify_player_does_and_only_when_that_changes() {
+    let (w, a, b, _) = three();
+    let said = || a.link().says(&b.id);
+    assert_eq!(said(), None);
+    has_the_playback(&b);
+    w.pump();
+    // (its quality is not known, which is no reason to say nothing)
+    assert_eq!(a.peer(&b.id).sounds, None);
+    let word = said().unwrap();
+    assert_eq!(
+        (&*word.siren, &*word.song, &*word.title, word.playing, word.position_ms),
+        ("tabtabtab1", "spotify:a", "Song a", true, 0)
+    );
+    assert_eq!((word.shuffle, word.repeat, word.volume), (false, Repeat::Off, -1));
+
+    // the song plays on: nothing is sent, and here it is known where it is
+    w.ms.fetch_add(7_000, SeqCst);
+    b.link().state_changed();
+    b.store.update(|s| s.playback.reported_at_ms += 400);
+    b.link().state_changed();
+    assert!(w.frames.lock().unwrap().is_empty());
+    assert_eq!(said().unwrap().position_ms, 7_000);
+
+    // sought, stopped, shuffled, repeated: each is told, with the place as it is then
+    b.store.update(|s| {
+        (s.playback.position_ms, s.playback.reported_at_ms) = (90_000, 7_000);
+        s.playback.seek_mark += 1;
+    });
+    b.link().state_changed();
+    w.pump();
+    w.ms.fetch_add(1_000, SeqCst);
+    assert_eq!(said().unwrap().position_ms, 91_000);
+    b.store.update(|s| {
+        (s.playback.position_ms, s.playback.reported_at_ms) = (91_000, 8_000);
+        s.playback.playing = false;
+        (s.shuffle, s.repeat) = (true, Repeat::One);
+    });
+    b.link().state_changed();
+    w.pump();
+    w.ms.fetch_add(5_000, SeqCst);
+    let word = said().unwrap();
+    assert_eq!((word.playing, word.position_ms), (false, 91_000));
+    assert_eq!((word.shuffle, word.repeat), (true, Repeat::One));
+
+    // another source's song, and the playback gone to another device
+    b.plays("ytm:abcdefghijk", "Idol", true);
+    w.pump();
+    assert_eq!(said(), None);
+    b.plays("spotify:a", "Song a", true);
+    w.pump();
+    assert!(said().is_some());
+    b.on_spotify.store(false, SeqCst);
+    b.link().state_changed();
+    w.pump();
+    assert_eq!(said(), None);
+}
+
+/// The place is told as it is when it is sent, not as it was when the song was begun.
+#[test]
+fn a_device_that_comes_later_hears_where_the_song_is_now() {
+    let w = Arc::<World>::default();
+    let (a, b, c) = (
+        w.device("phonephone", "S20"),
+        w.device("tabtabtab1", "탭 S10+"),
+        w.device("foldfold01", "Z Fold6"),
+    );
+    w.wire(&b, &c);
+    has_the_playback(&b);
+    w.pump();
+    w.ms.fetch_add(40_000, SeqCst);
+    w.wire(&a, &b);
+    assert_eq!(a.link().says(&b.id).unwrap().position_ms, 40_000);
+}
+
+#[test]
+fn a_word_counts_as_long_as_its_device_is_heard() {
+    let (w, a, b, _) = three();
+    has_the_playback(&b);
+    w.pump();
+    assert_eq!(a.link().says(&b.id).unwrap().good_ms, QUIET_MS);
+    w.cut(&b);
+    w.ms.fetch_add(QUIET_MS - 1, SeqCst);
+    assert_eq!(a.link().says(&b.id).unwrap().good_ms, 1);
+    w.ms.fetch_add(1, SeqCst);
+    assert_eq!(a.link().says(&b.id), None);
+}
+
+#[test]
+fn a_version_that_says_nothing_of_it_is_heard_as_before() {
+    let old = r#"{"id":"tabtabtab1","name":"PC","form":"PC","title":"Song a","artist":"A","playing":true}"#;
+    let p = Peer::read(&siren_text::json::object(old).unwrap()).unwrap();
+    assert_eq!((p.plays, &*p.source, p.playing), (None, "", true));
+}
+
+#[test]
+fn a_device_that_plays_spotify_itself_asks_nothing_when_others_go_on() {
+    let (w, a, b, _) = three();
+    has_the_playback(&a);
+    b.plays("spotify:b", "Song b", true);
+    w.pump();
+    w.pass(5_000, &[&a]);
+    assert_eq!(a.log(), [""; 0]);
+}
+
+#[test]
+fn songs_of_another_source_there_are_no_reason_to_ask_spotify() {
+    let (w, a, b, _) = three();
+    a.plays("spotify:x", "Never", false);
+    b.plays("ytm:abcdefghijk", "Idol", true);
+    w.pump();
+    w.pass(5_000, &[&a]);
+    a.log();
+    for (id, title, playing) in [
+        ("ytm:b", "群青", true),
+        ("local:7", "비", true),
+        ("local:7", "비", false),
+    ] {
+        b.plays(id, title, playing);
+        w.pump();
+        w.pass(5_000, &[&a]);
+        assert_eq!(a.log(), [""; 0], "{title}");
+    }
+    b.plays("spotify:b", "Song b", true);
+    w.pump();
+    w.pass(5_000, &[&a]);
+    assert_eq!(a.log(), [r#"ask Spotify ["tabtabtab1"]"#]);
+}
+
+#[test]
+fn the_volume_of_the_spotify_player_there_is_set_and_told() {
+    let (w, a, b, _) = three();
+    b.spotify_volume.store(100, SeqCst);
+    has_the_playback(&b);
+    w.pump();
+    let volume = || a.link().says(&b.id).unwrap().volume;
+    assert_eq!(volume(), 100);
+    assert!(a.link().press(&b.id, spotify::Press::Volume(40)));
+    w.pump();
+    assert_eq!(b.log(), ["volume 40"]);
+    // dragged: told now and then, and as it is in the end
+    let mut words = 0;
+    for v in (40..100).step_by(5) {
+        b.spotify_volume.store(v, SeqCst);
+        b.link().state_changed();
+        words += w.frames.lock().unwrap().len();
+        w.pump();
+        w.pass(100, &[&b]);
+    }
+    assert_eq!(words, 0, "not at once");
+    w.pass(300, &[&b]);
+    assert_eq!(volume(), 95);
+    // (with anything else that is told it goes along)
+    b.spotify_volume.store(10, SeqCst);
+    b.plays("spotify:b", "Song b", true);
+    w.pump();
+    assert_eq!(volume(), 10);
+    // not for a player that has not the playback
+    b.on_spotify.store(false, SeqCst);
+    a.link().press(&b.id, spotify::Press::Volume(70));
+    w.pump();
+    assert_eq!(b.log(), [""; 0]);
+}
+
+/// Spotify's rules on the device `of`, and Spotify's server, which counts what it is asked.
+struct SpotifyServer {
+    of: Weak<Device>,
+    /// What plays on the account, as the server knows it.
+    answer: Mutex<Option<spotify::Heard>>,
+    due: Mutex<Vec<(i64, u64)>>,
+    asked: AtomicU64,
+}
+
+impl siren_play::Settings for SpotifyServer {
+    fn text(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn flag(&self, _: &str, or: bool) -> bool {
+        or
+    }
+    fn int(&self, _: &str, or: i32) -> i32 {
+        or
+    }
+    fn long(&self, _: &str, or: i64) -> i64 {
+        or
+    }
+    fn keep(&self, _: Vec<siren_play::Setting>) {}
+}
+
+impl spotify::SpotifyShell for SpotifyServer {
+    fn clock(&self) -> i64 {
+        self.of.upgrade().unwrap().world.ms.load(SeqCst)
+    }
+    fn work(&self, token: u64) {
+        self.later(0, token);
+    }
+    fn later(&self, ms: i64, token: u64) {
+        let at = self.clock() + ms;
+        self.due.lock().unwrap().push((at, token));
+    }
+    fn player(&self, _: bool) -> Option<Option<spotify::Heard>> {
+        self.asked.fetch_add(1, SeqCst);
+        Some(self.answer.lock().unwrap().clone())
+    }
+    fn devices(&self) -> Vec<spotify::Device> {
+        Vec::new()
+    }
+    fn send(&self, method: &str, path: &str, _: Option<&str>) -> Option<spotify::Refusal> {
+        panic!("{method} {path}")
+    }
+    fn page(&self) -> spotify::Page {
+        spotify::Page::default()
+    }
+    fn page_error(&self) -> String {
+        String::new()
+    }
+    fn own_name(&self) -> String {
+        "Siren (S20)".into()
+    }
+    fn page_toggle(&self, _: bool, _: i32) {}
+    fn page_next(&self) {}
+    fn page_previous(&self) {}
+    fn page_seek(&self, _: i64) {}
+    fn page_shuffle(&self, _: bool) -> bool {
+        false
+    }
+    fn page_repeat(&self, _: Repeat) -> bool {
+        false
+    }
+    fn page_volume(&self, _: i32) -> bool {
+        false
+    }
+    fn page_switch(&self, _: bool, _: &str, _: u64) {}
+    fn page_fade(&self, _: f32, _: i32, _: &str) {}
+    fn page_full_level(&self) {}
+    fn page_wake(&self) {}
+    fn page_restart(&self) {}
+    fn page_ask(&self) {}
+    fn session(&self) -> spotify::Session {
+        spotify::Session::default()
+    }
+    fn session_press(&self, _: spotify::Press) -> bool {
+        false
+    }
+    fn owner_press(&self, _: &spotify::Device, what: spotify::Press) -> spotify::OwnerTook {
+        let a = self.of.upgrade().unwrap();
+        match a.link().press("tabtabtab1", what) {
+            true => spotify::OwnerTook::Took,
+            false => spotify::OwnerTook::Unreachable,
+        }
+    }
+    fn owner_says(&self, _: &spotify::Device) -> Option<spotify::OwnerWord> {
+        self.of.upgrade().unwrap().link().says("tabtabtab1")
+    }
+    fn say(&self, p: spotify::Problem) {
+        panic!("{p:?}")
+    }
+    fn refused(&self, _: u64) {}
+    fn log(&self, _: String) {}
+    fn note(&self, _: String) {}
+    fn trace(&self, _: String, _: Option<bool>, _: Option<i64>, _: &str) {}
+}
+
+/// `a` shows what `b` plays, by Spotify's rules and over a real link.
+struct Follows {
+    w: Arc<World>,
+    a: Arc<Device>,
+    b: Arc<Device>,
+    server: Arc<SpotifyServer>,
+    spotify: Arc<spotify::Spotify>,
+    look: AtomicI64,
+}
+
+impl Follows {
+    fn new() -> Self {
+        let (w, a, b, _) = three();
+        let server = Arc::new(SpotifyServer {
+            of: Arc::downgrade(&a),
+            answer: Mutex::default(),
+            due: Mutex::default(),
+            asked: AtomicU64::new(0),
+        });
+        let spotify = spotify::Spotify::new(server.clone(), a.store.clone(), "Siren".into());
+        has_the_playback(&b);
+        w.pump();
+        let f = Self {
+            w,
+            a,
+            b,
+            server,
+            spotify,
+            look: AtomicI64::new(0),
+        };
+        f.hears("a", 0);
+        f.spotify.refresh(true);
+        f.pass(1_000);
+        assert_eq!(f.a.title(), "Song a");
+        f.asked();
+        f
+    }
+
+    /// Spotify's server hears what `b` plays now.
+    fn hears(&self, song: &str, position_ms: i64) {
+        let mut track = self.b.store.get().track.unwrap();
+        track.id = format!("spotify:{song}");
+        track.title = format!("Song {song}");
+        *self.server.answer.lock().unwrap() = Some(spotify::Heard {
+            track: Some(track),
+            playing: self.b.store.get().playback.playing,
+            position_ms,
+            shuffle: false,
+            repeat: Repeat::Off,
+            context_uri: None,
+            device: Some(spotify::Device {
+                id: "speaker1".into(),
+                name: "Siren PC".into(),
+                kind: "Speaker".into(),
+                active: true,
+                restricted: false,
+                volume: 100,
+            }),
+        });
+    }
+
+    fn asked(&self) -> u64 {
+        self.server.asked.swap(0, SeqCst)
+    }
+
+    /// The screen of `a` looks when it is due, and hears every word of `b`'s at once, as the app has it.
+    fn pass(&self, ms: i64) {
+        let until = self.w.ms.load(SeqCst) + ms;
+        loop {
+            let now = self.w.ms.load(SeqCst);
+            // (over the Wi-Fi each device hears a word every so often; this one means nothing to a player that has no playback)
+            if now % siren_link::hub::TICK_MS < 100 {
+                self.b.link().press(&self.a.id, spotify::Press::Next);
+            }
+            self.w.pump();
+            self.spotify.owner_spoke();
+            let due: Vec<_> = self.server.due.lock().unwrap().extract_if(.., |d| d.0 <= now).collect();
+            for (_, token) in due {
+                self.spotify.run(token);
+            }
+            if now >= self.look.load(SeqCst) {
+                self.spotify.look(false);
+                self.look.store(now + self.spotify.poll_ms(), SeqCst);
+            }
+            if now >= until {
+                break;
+            }
+            self.w.pass(100, &[&self.a, &self.b]);
+        }
+    }
+
+    fn bar(&self) -> i64 {
+        let now = self.w.ms.load(SeqCst);
+        self.a.store.with(|s| s.playback.position_at(now))
+    }
+}
+
+#[test]
+fn a_song_on_another_siren_takes_one_request_and_its_buttons_none() {
+    let f = Follows::new();
+    f.pass(60_000);
+    // pressed on `a`, done by `b`
+    f.spotify.toggle();
+    f.pass(100);
+    assert!(!f.b.store.get().playback.playing && !f.a.store.get().playback.playing);
+    f.pass(120_000);
+    f.spotify.toggle();
+    f.pass(100);
+    // pressed on `b` itself
+    f.b.store.update(|s| {
+        s.playback.position_ms = 150_000;
+        s.playback.reported_at_ms = f.w.ms.load(SeqCst);
+        s.playback.seek_mark += 1;
+    });
+    f.b.link().state_changed();
+    f.pass(1_000);
+    assert_eq!(f.bar(), 151_000);
+    assert_eq!(f.asked(), 0);
+
+    f.b.plays("spotify:b", "Song b", true);
+    f.b.store.update(|s| s.playback.position_ms = 0);
+    f.hears("b", 500);
+    f.pass(60_000);
+    assert_eq!((f.a.title(), f.asked()), ("Song b".into(), 1));
+}
+
+#[test]
+fn a_link_that_falls_silent_brings_the_questions_back() {
+    let f = Follows::new();
+    f.w.cut(&f.b);
+    f.hears("c", 1_000);
+    f.pass(QUIET_MS - 3_000);
+    assert_eq!(f.asked(), 0);
+    f.pass(4_000);
+    assert_eq!((f.asked(), f.a.title()), (1, "Song c".into()));
 }

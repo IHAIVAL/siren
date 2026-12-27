@@ -6,6 +6,9 @@
 //!  - `/me/player` is asked at most every 4 s, answers older than the last command are dropped, and right after ⏭/⏮ on
 //!    another device an answer still naming the song left is ignored for a moment, right after ⏯ or a seek there one that
 //!    still says what was before it;
+//!  - where the device playing is another Siren of the user's in reach, that Siren says over the link what it plays and is told
+//!    the buttons ([`SpotifyShell::owner_says`], [`SpotifyShell::owner_press`]): Spotify is asked only for a song's name and
+//!    cover, once a song, and for everything again as soon as the link is quiet;
 //!  - while another source plays, a song started here from another device takes the player over ([`Spotify::outside`]);
 //!  - the user's repeat is put back when Spotify drops it, at most twice a play; under repeat-one the in-app player's song
 //!    plays again at its end whatever Spotify's own repeat says ([`Spotify::repeat_one_net`]).
@@ -51,6 +54,7 @@ const TRANSFER_LATE_MS: i64 = 30_000;
 const POLL_MAX_MS: i64 = 90_000;
 const POLL_END_MARGIN_MS: i64 = 1_500;
 const POLL_SESSION_MS: i64 = 180_000;
+const LOOK_MIN_MS: i64 = 1_000;
 /// Coming on screen asks nothing while the in-app player plays and said something this recently.
 const FOREGROUND_FRESH_MS: i64 = 5 * 60_000;
 /// While the in-app player plays and said something this recently, what `/me/player` says of it is not taken.
@@ -80,7 +84,17 @@ const OUTSIDE_LOOKS: i32 = 10;
 const SEEK_RETRY_WINDOW_MS: i64 = 3_000;
 const SEEK_RETRY_MS: i64 = 1_000;
 /// The volume bar's requests while it is dragged, at most this often.
-const VOLUME_SEND_MS: i64 = 150;
+const VOLUME_SEND_MS: i64 = 500;
+/// The same where another Siren is told over the link, which costs no request; and how long its own word of its volume is
+/// not taken after that: it may be of a moment ago.
+const VOLUME_TELL_MS: i64 = 150;
+const VOLUME_ECHO_MS: i64 = 1_500;
+/// The song another Siren says it plays is asked for this long after it said so, Spotify's server hearing of it later than
+/// the link, and again after each answer that names another one. After the last of them what Spotify says is shown.
+const NAME_ASK_MS: i64 = 1_200;
+const NAME_ASKS_MS: [i64; 2] = [1_500, 4_000];
+/// Two ids of one recording: their lengths differ by no more.
+const SAME_LENGTH_MS: i64 = 500;
 const RELIST_MS: i64 = 20_000;
 /// Repeat-one: this close to the song's end by the clock it is over.
 const STOPPED_END_MS: i64 = 3_500;
@@ -234,6 +248,8 @@ pub enum Press {
     /// On or off: only another Siren is told ([`SpotifyShell::owner_press`]).
     Shuffle(bool),
     Repeat(Repeat),
+    /// 0 to 100, of its Spotify player: only another Siren is told.
+    Volume(i32),
 }
 
 impl Press {
@@ -246,6 +262,7 @@ impl Press {
             Self::Seek(_) => "seek",
             Self::Shuffle(_) => "shuffle",
             Self::Repeat(_) => "repeat",
+            Self::Volume(_) => "volume",
         }
     }
 }
@@ -260,6 +277,36 @@ pub enum OwnerTook {
     NoOwner,
     /// It is a Siren's that is not in reach.
     Unreachable,
+}
+
+/// What another Siren of the user's said over the link of its own Spotify player, on which the account's playback is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OwnerWord {
+    /// That Siren's id in the group.
+    pub siren: String,
+    /// The song as its player names it, which may be by another id than Spotify's server does here ("spotify:…").
+    pub song: String,
+    pub title: String,
+    pub duration_ms: i64,
+    pub playing: bool,
+    /// Where it is now.
+    pub position_ms: i64,
+    pub shuffle: bool,
+    pub repeat: Repeat,
+    /// Of its player, 0 to 100; -1: not known.
+    pub volume: i32,
+    /// How long this counts yet, if nothing more is heard of that Siren.
+    pub good_ms: i64,
+}
+
+impl OwnerWord {
+    /// Whether it is `t`, by its id or as another edition's id of it.
+    fn is(&self, t: &Track) -> bool {
+        let alike = |a: &str, b: &str| !a.trim().is_empty() && a.trim().to_lowercase() == b.trim().to_lowercase();
+        self.song == t.id
+            || alike(&self.title, &t.title)
+            || (self.duration_ms > 0 && (self.duration_ms - t.duration_ms).abs() <= SAME_LENGTH_MS)
+    }
 }
 
 pub trait SpotifyShell: Settings {
@@ -290,6 +337,11 @@ pub trait SpotifyShell: Settings {
     fn page_next(&self);
     fn page_previous(&self);
     fn page_seek(&self, ms: i64);
+    /// The player itself takes its shuffle, its repeat or its volume; false: it can't, and Spotify is to be asked. One it took
+    /// and then refuses comes back as [`Spotify::option_refused`].
+    fn page_shuffle(&self, on: bool) -> bool;
+    fn page_repeat(&self, r: Repeat) -> bool;
+    fn page_volume(&self, pct: i32) -> bool;
     /// Lets the song `id` go (`playing`: it plays here) and then calls [`Spotify::run`] with `token`.
     fn page_switch(&self, playing: bool, id: &str, token: u64);
     /// Its level goes to `to` in `ms`; `tag`: what for.
@@ -306,6 +358,9 @@ pub trait SpotifyShell: Settings {
     fn session_press(&self, what: Press) -> bool;
     /// `on` plays, not this device's own player: where it is another Siren's of the user's, that Siren presses `what`.
     fn owner_press(&self, on: &Device, what: Press) -> OwnerTook;
+    /// What the Siren whose own player `on` is said of it over the link. None: it is none's, or nothing was heard of that
+    /// Siren for a while, or it plays nothing on that player.
+    fn owner_says(&self, on: &Device) -> Option<OwnerWord>;
 
     // ---- the rest of the app
 
@@ -473,6 +528,16 @@ struct Vars {
     /// When `/me/player` last answered.
     answered_at: i64,
     volume_sent_at: i64,
+    /// What the in-app player was asked last of its shuffle and its repeat, until it refused; and that the user did it.
+    option_shuffle: Option<(bool, bool)>,
+    option_repeat: Option<(Repeat, bool)>,
+    /// The other Siren is followed by its own word.
+    followed: bool,
+    /// The song shown for the one it plays: that device, and the song's id there and here.
+    named: Option<(String, String, String)>,
+    /// The song it is on that no answer has named yet.
+    unnamed: Option<Unnamed>,
+    names_asked: u64,
     last_command: i64,
     skip_from: Option<String>,
     /// Checks left after a skip on another device whose answer still names the song left.
@@ -552,6 +617,15 @@ struct Awaited {
     until: i64,
     /// Checks left after an answer that does not show it.
     rechecks: u32,
+}
+
+/// A song only its id is known of, from the Siren that plays it.
+struct Unnamed {
+    song: String,
+    /// The number of the question that is on its way.
+    due: Option<u64>,
+    /// How many answers named another song.
+    wrong: usize,
 }
 
 /// What an answer says of [`Awaited`].
@@ -782,6 +856,12 @@ impl Spotify {
                 refresh_queued: false,
                 answered_at: NEVER,
                 volume_sent_at: NEVER,
+                option_shuffle: None,
+                option_repeat: None,
+                followed: false,
+                named: None,
+                unnamed: None,
+                names_asked: 0,
                 last_command: NEVER,
                 skip_from: None,
                 skip_recheck: 0,
@@ -997,7 +1077,10 @@ impl Spotify {
             OwnerTook::NoOwner => "Spotify: no owner",
             OwnerTook::Unreachable => "Spotify: unreachable",
         };
-        self.shell.log(format!("{} via {way}", what.word()));
+        // (a bar that is dragged would fill the log)
+        if !matches!(what, Press::Volume(_)) {
+            self.shell.log(format!("{} via {way}", what.word()));
+        }
         took == OwnerTook::Took
     }
 
@@ -1008,6 +1091,10 @@ impl Spotify {
         }
         if self.session_takes() {
             return POLL_SESSION_MS;
+        }
+        // (nothing is asked then: it is looked whether that Siren is still heard)
+        if let Some((_, w)) = self.owner_word() {
+            return w.good_ms.max(LOOK_MIN_MS);
         }
         let p = self.state().playback;
         if !p.playing || p.duration_ms <= 0 {
@@ -1051,6 +1138,14 @@ impl Spotify {
 
     // ---- what comes in
 
+    /// What is shown is to be right: as another Siren says of its player, else by asking Spotify. For whoever looks now and
+    /// then, or has just come to look.
+    pub fn look(self: &Arc<Self>, force: bool) {
+        if !self.owner_spoke() {
+            self.refresh(force);
+        }
+    }
+
     /// Asks `/me/player`, at most every 4 s unless `force`.
     pub fn refresh(self: &Arc<Self>, force: bool) {
         let now = self.clock();
@@ -1085,7 +1180,178 @@ impl Spotify {
         {
             return;
         }
+        self.look(true);
+    }
+
+    /// The playback may have moved: another Siren of the user's started, stopped or changed what it plays. `others`: which of
+    /// them play now.
+    pub fn others_moved(self: &Arc<Self>, others: &[String]) {
+        // (a player that plays here says itself when it is taken away)
+        if self.in_app_active() && self.playing() {
+            return;
+        }
+        // (nor is a playback anywhere else that is heard of itself, unless it stands still and another Siren begins)
+        if let Some((_, w)) = self.owner_word()
+            && (w.playing || others.iter().all(|o| *o == w.siren))
+        {
+            return;
+        }
         self.refresh(true);
+    }
+
+    // ---- another Siren's own word of its player
+
+    /// The other device Spotify reported last, and what its Siren says of it.
+    fn owner_word(&self) -> Option<(Device, OwnerWord)> {
+        let own = self.shell.page().id;
+        let on = self.reported().filter(|d| own.as_ref() != Some(&d.id));
+        let word = on.and_then(|d| self.shell.owner_says(&d).map(|w| (d, w)));
+        let is_new = {
+            let mut v = self.vars();
+            std::mem::replace(&mut v.followed, word.is_some()) != word.is_some()
+        };
+        if is_new {
+            let how = if word.is_some() {
+                "over the link"
+            } else {
+                "by asking Spotify"
+            };
+            self.shell.log(format!("other device followed {how}"));
+        }
+        word
+    }
+
+    /// Another Siren said something of itself, or it is looked what it said: where it plays what is shown here, that is shown
+    /// as it says. False: nothing is known from there, and Spotify is to be asked.
+    pub fn owner_spoke(self: &Arc<Self>) -> bool {
+        // (a transfer on its way: Spotify says when it is there)
+        let busy = {
+            let v = self.vars();
+            v.yielded || v.transfer_to.is_some()
+        };
+        if busy || self.in_app_active() {
+            return false;
+        }
+        let Some((on, w)) = self.owner_word() else {
+            return false;
+        };
+        let shown = self.store.with(|s| s.track.clone());
+        let Some(shown) = shown.filter(|t| self.is_named(&on, &w, t)) else {
+            self.ask_name(w.song, NAME_ASK_MS);
+            return true;
+        };
+        let place = self.store.with(|s| s.context.uri.clone());
+        let a = self.as_told(shown, place, on, &w);
+        self.take(a, true, None);
+        true
+    }
+
+    /// `t` stands for the song of `w`. Once it is known what that Siren calls `t`, only that is it: the next song may be as
+    /// long, or have the same title.
+    fn is_named(&self, on: &Device, w: &OwnerWord, t: &Track) -> bool {
+        let mut v = self.vars();
+        let is = match v.named.as_ref().filter(|(d, _, here)| *d == on.id && *here == t.id) {
+            Some((_, there, _)) => *there == w.song || w.song == t.id,
+            None => w.is(t),
+        };
+        if is {
+            v.named = Some((on.id.clone(), w.song.clone(), t.id.clone()));
+            v.unnamed = None;
+        }
+        is
+    }
+
+    /// The song of `w` is the one shown.
+    fn shows(&self, on: &Device, w: &OwnerWord) -> bool {
+        let shown = self.store.with(|s| s.track.clone());
+        shown.is_some_and(|t| self.is_named(on, w, &t))
+    }
+
+    /// `/me/player` in `ms`, for the name and the cover of `song`, unless that is on its way.
+    fn ask_name(self: &Arc<Self>, song: String, ms: i64) {
+        let n = {
+            let mut v = self.vars();
+            let wrong = match &v.unnamed {
+                Some(u) if u.song == song && u.due.is_some() => return,
+                Some(u) if u.song == song => u.wrong,
+                _ => 0,
+            };
+            // (what was waited for of the song before is over)
+            (v.awaited, v.there_due) = (None, None);
+            v.names_asked += 1;
+            let due = Some(v.names_asked);
+            v.unnamed = Some(Unnamed { song, due, wrong });
+            due
+        };
+        self.later(ms, move |p| {
+            let due = {
+                let mut v = p.vars();
+                let u = v.unnamed.as_mut().filter(|u| u.due == n);
+                u.map(|u| u.due = None).is_some()
+            };
+            if !due {
+                return;
+            }
+            // (it may be back at the song shown, or on another one, which is asked for in its turn)
+            let word = p.owner_word();
+            if word.is_some_and(|(on, w)| p.shows(&on, &w)) {
+                p.owner_spoke();
+            } else {
+                p.refresh(true);
+            }
+        });
+    }
+
+    /// What Spotify's server says of another Siren's player, that Siren being in reach: which song it is, and nothing else.
+    /// None: it names the song before, and is asked again.
+    fn by_its_siren(self: &Arc<Self>, a: Heard) -> Option<(Heard, bool)> {
+        let own = self.shell.page().id;
+        let on = a.device.clone().filter(|d| own.as_ref() != Some(&d.id));
+        let Some((on, w)) = on.and_then(|d| self.shell.owner_says(&d).map(|w| (d, w))) else {
+            return Some((a, false));
+        };
+        let Some(t) = a.track.clone() else {
+            return Some((a, false));
+        };
+        if self.is_named(&on, &w, &t) {
+            return Some((self.as_told(t, a.context_uri, on, &w), true));
+        }
+        let wrong = {
+            let mut v = self.vars();
+            let wrong = v.unnamed.as_ref().filter(|u| u.song == w.song).map_or(0, |u| u.wrong);
+            let more = wrong < NAME_ASKS_MS.len();
+            v.unnamed = more.then(|| Unnamed {
+                song: w.song.clone(),
+                due: None,
+                wrong: wrong + 1,
+            });
+            if !more {
+                v.named = Some((on.id.clone(), w.song.clone(), t.id.clone()));
+            }
+            wrong
+        };
+        let Some(ms) = NAME_ASKS_MS.get(wrong) else {
+            return Some((a, false));
+        };
+        self.trace(Some(&a), "ignored (its Siren plays another song)");
+        self.ask_name(w.song, *ms);
+        None
+    }
+
+    fn as_told(&self, t: Track, place: Option<String>, on: Device, w: &OwnerWord) -> Heard {
+        let echo = self.clock() - self.vars().volume_sent_at < VOLUME_ECHO_MS;
+        Heard {
+            track: Some(t),
+            playing: w.playing,
+            position_ms: w.position_ms,
+            shuffle: w.shuffle,
+            repeat: w.repeat,
+            context_uri: place,
+            device: Some(Device {
+                volume: if w.volume >= 0 && !echo { w.volume } else { on.volume },
+                ..on
+            }),
+        }
     }
 
     /// `/me/player` now, or once the 4 s allow it.
@@ -1231,24 +1497,37 @@ impl Spotify {
                 return;
             }
         }
-        // (it stood where it says about half way between asking and hearing back)
-        let trip = now - asked_at;
-        let at = if (0..=TRIP_MAX_MS).contains(&trip) {
-            asked_at + trip / 2
-        } else {
-            now
+        let Some((a, told)) = self.by_its_siren(a) else {
+            return;
+        };
+        self.take(a, told, Some(asked_at));
+    }
+
+    /// What plays on another device, by Spotify's answer or as its Siren says (`told`), is shown unless it is behind the
+    /// buttons pressed here.
+    fn take(self: &Arc<Self>, a: Heard, told: bool, asked_at: Option<i64>) {
+        let now = self.clock();
+        // (it stood where the answer says about half way between asking and hearing back)
+        let at = match asked_at.filter(|asked| !told && (0..=TRIP_MAX_MS).contains(&(now - asked))) {
+            Some(asked) => asked + (now - asked) / 2,
+            None => now,
         };
         let bar = self.store.with(|s| s.playback.position_at(at));
         let there = self.vars().there(&a, bar, now);
+        let answered = asked_at.is_some();
         if let There::NotYet { ask } = there {
-            self.trace(Some(&a), "ignored (not there yet)");
+            if answered {
+                self.trace(Some(&a), "ignored (not there yet)");
+            }
             if ask {
                 self.check_there();
             }
             return;
         }
-        self.trace(Some(&a), "merged");
-        self.merge(a, true, at);
+        if answered {
+            self.trace(Some(&a), if told { "merged (its Siren's word)" } else { "merged" });
+        }
+        self.merge(a, true, at, told);
     }
 
     /// What the in-app player itself said a moment ago of the playback on it that `a` tells of, while it plays: its last
@@ -1463,6 +1742,7 @@ impl Spotify {
             },
             false,
             at,
+            false,
         );
     }
 
@@ -1696,8 +1976,9 @@ impl Spotify {
         });
     }
 
-    /// `smooth`: an answer for the same song, still playing, close to the bar's own clock keeps the clock.
-    fn merge(self: &Arc<Self>, a: Heard, smooth: bool, at: i64) {
+    /// `smooth`: an answer for the same song, still playing, close to the bar's own clock keeps the clock. `told`: by the Siren
+    /// that plays it, whose repeat is its own user's.
+    fn merge(self: &Arc<Self>, a: Heard, smooth: bool, at: i64, told: bool) {
         let own = self.shell.page().id;
         {
             let mut v = self.vars();
@@ -1740,7 +2021,7 @@ impl Spotify {
             if !of_queue {
                 s.shuffle = a.shuffle;
             }
-            s.repeat = wanted;
+            s.repeat = if told && !of_queue { a.repeat } else { wanted };
             // (the same place keeps the name the queue found for it)
             if s.context.uri != a.context_uri {
                 s.context = place_of(a.context_uri.as_deref());
@@ -1751,15 +2032,16 @@ impl Spotify {
             && a.shuffle
             && of_queue
         {
-            self.fix_shuffle(id);
+            self.fix_shuffle(id, told);
         }
-        if let Some(id) = id.filter(|_| a.repeat != asked) {
-            self.fix_repeat(id);
+        if let Some(id) = id.filter(|_| a.repeat != asked && (of_queue || !told)) {
+            self.fix_repeat(id, told);
         }
     }
 
     /// Spotify would play the queue's songs in an order of its own: at most twice a song, as the repeat.
-    fn fix_shuffle(self: &Arc<Self>, id: &str) {
+    /// `told`: by the Siren that plays it, which puts it right itself.
+    fn fix_shuffle(self: &Arc<Self>, id: &str, told: bool) {
         {
             let mut v = self.vars();
             if v.transfer_to.is_some() {
@@ -1774,12 +2056,12 @@ impl Spotify {
             }
             v.shuffle_fixes += 1;
         }
-        let to = self.target_id();
-        let path = with_device("/me/player/shuffle?state=false", to.as_deref());
-        self.command("PUT", path, None, false);
+        if !told || !self.owner_took(Press::Shuffle(false)) {
+            self.send_shuffle(false, false);
+        }
     }
 
-    fn fix_repeat(self: &Arc<Self>, id: String) {
+    fn fix_repeat(self: &Arc<Self>, id: String, told: bool) {
         {
             let mut v = self.vars();
             // (not while a transfer is on its way: the answer naming the device puts it back once)
@@ -1795,7 +2077,10 @@ impl Spotify {
             }
             v.repeat_fixes += 1;
         }
-        self.send_repeat(self.asked_repeat(), false);
+        let r = self.asked_repeat();
+        if !told || !self.owner_took(Press::Repeat(r)) {
+            self.send_repeat(r, false);
+        }
     }
 
     /// The Spotify app's session changed.
@@ -1857,7 +2142,7 @@ impl Spotify {
         self.later(THERE_CHECK_MS, move |p| {
             let due = p.vars().there_due.take_if(|d| *d == n).is_some();
             if due {
-                p.refresh(true);
+                p.look(true);
             }
         });
     }
@@ -2004,12 +2289,19 @@ impl Spotify {
             });
             return;
         }
+        // (that Siren says itself when it is on its next song, and what it does when there is none)
+        if self.owner_word().is_some() {
+            self.await_there(true);
+            if self.owner_took(if on { Press::Next } else { Press::Previous }) {
+                return;
+            }
+        }
         let until = self.clock() + SKIP_GUARD_MS;
         {
             let mut v = self.vars();
             v.skip_from = id;
             v.skip_until = until;
-            v.awaited = None;
+            (v.awaited, v.there_due) = (None, None);
         }
         if !self.owner_took(if on { Press::Next } else { Press::Previous }) {
             let path = if on { "/me/player/next" } else { "/me/player/previous" };
@@ -2047,14 +2339,28 @@ impl Spotify {
         if self.owner_took(Press::Shuffle(on)) {
             return;
         }
+        self.send_shuffle(on, true);
+    }
+
+    /// The in-app player takes it itself where it can; else Spotify is asked.
+    fn send_shuffle(self: &Arc<Self>, on: bool, user: bool) {
+        if self.in_app_active() && self.shell.page_shuffle(on) {
+            self.vars().option_shuffle = Some((on, user));
+            return;
+        }
         let to = self.target_id();
         let path = with_device(&format!("/me/player/shuffle?state={on}"), to.as_deref());
-        self.command("PUT", path, None, true);
+        self.command("PUT", path, None, user);
     }
 
     /// Off, all, one; the mode it went to.
     pub fn cycle_repeat(self: &Arc<Self>) -> Repeat {
-        let next = self.wanted_repeat().next();
+        // (after what is shown: another Siren's own)
+        let next = match self.owner_word() {
+            Some(_) => self.store.with(|s| s.repeat),
+            None => self.wanted_repeat(),
+        }
+        .next();
         self.shell.keep(vec![Setting::Text("repeat", Some(next.name().into()))]);
         self.vars().repeat_fixes = 0;
         self.show(|s, _| s.repeat = next);
@@ -2064,10 +2370,44 @@ impl Spotify {
         next
     }
 
+    /// As [`Self::send_shuffle`].
     fn send_repeat(self: &Arc<Self>, r: Repeat, user: bool) {
+        if self.in_app_active() && self.shell.page_repeat(r) {
+            self.vars().option_repeat = Some((r, user));
+            return;
+        }
         let to = self.target_id();
         let path = with_device(&format!("/me/player/repeat?state={}", r.name()), to.as_deref());
         self.command("PUT", path, None, user);
+    }
+
+    /// The in-app player did not take the shuffle, or the repeat, it was asked for: Spotify is asked, once.
+    pub fn option_refused(self: &Arc<Self>, shuffle: bool) {
+        let (s, r) = {
+            let mut v = self.vars();
+            if shuffle {
+                (v.option_shuffle.take(), None)
+            } else {
+                (None, v.option_repeat.take())
+            }
+        };
+        if !self.in_app_active() || self.yielded() {
+            return;
+        }
+        let (path, user) = match (s, r) {
+            (Some((on, user)), _) => (format!("/me/player/shuffle?state={on}"), user),
+            (_, Some((r, user))) => (format!("/me/player/repeat?state={}", r.name()), user),
+            _ => return,
+        };
+        let to = self.target_id();
+        self.command("PUT", with_device(&path, to.as_deref()), None, user);
+    }
+
+    /// Another Siren, which sees this device's own player on Spotify Connect, sets that player's volume.
+    pub fn set_own_volume(&self, pct: i32) {
+        if self.in_app_active() {
+            self.shell.page_volume(pct.clamp(0, 100));
+        }
     }
 
     /// The other device's volume: while the bar is dragged now and then, always when it is let go (`done`).
@@ -2081,13 +2421,18 @@ impl Spotify {
             "/me/player/volume?volume_percent={volume}&device_id={}",
             web::encode(&d.id)
         );
+        let linked = self.owner_word().is_some();
         {
             let mut v = self.vars();
             v.reported = Some(Device { volume, ..d });
-            if !done && now - v.volume_sent_at < VOLUME_SEND_MS {
+            let every = if linked { VOLUME_TELL_MS } else { VOLUME_SEND_MS };
+            if !done && now - v.volume_sent_at < every {
                 return;
             }
             v.volume_sent_at = now;
+        }
+        if linked && self.owner_took(Press::Volume(volume)) {
+            return;
         }
         self.work(move |p| {
             p.shell.send("PUT", &path, None);
@@ -2289,10 +2634,12 @@ impl Spotify {
     /// play goes to the device that plays now, and here only when nothing does.
     fn play_there(self: &Arc<Self>, mut play: Play, remote: Device) {
         let now = self.clock();
+        // (a Siren that is heard is there)
+        let heard = self.shell.owner_says(&remote).is_some();
         let fresh = {
             let mut v = self.vars();
             v.sent_away = true;
-            now - v.answered_at <= REMOTE_FRESH_MS
+            heard || now - v.answered_at <= REMOTE_FRESH_MS
         };
         self.show(|s, now| {
             s.playback.playing = true;
@@ -2340,6 +2687,15 @@ impl Spotify {
                 p.work(move |p| {
                     if !p.is_last(seq) || p.yielded() || seen.load(Acquire) {
                         return;
+                    }
+                    if let Some(w) = p.shell.owner_says(&remote) {
+                        let begun = w.playing && p.shows(&remote, &w);
+                        seen.store(begun, Release);
+                        // (or it is just being asked which song that is)
+                        let asked = p.vars().unnamed.as_ref().is_some_and(|u| u.due.is_some());
+                        if begun || (asked && !last) {
+                            return;
+                        }
                     }
                     let asked = p.clock();
                     let Some(a) = p.shell.player(true) else {
@@ -2645,7 +3001,7 @@ impl Spotify {
     /// The player was opened while a song plays elsewhere: another device that took it is named.
     pub fn shown(self: &Arc<Self>) {
         if !self.yielded() && !self.in_app_active() && !self.session_takes() && self.vars().reported.is_some() {
-            self.refresh(false);
+            self.look(false);
         }
     }
 

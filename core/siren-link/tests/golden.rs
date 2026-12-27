@@ -272,7 +272,7 @@ fn wire() {
     });
     check("link/wire-peer", |v| {
         let p = v["json"].is_object().then(|| Peer::read(&read(&v["json"]))).flatten();
-        json!(p.map(|p| json!({ "peer": peer_json(&p), "json": said(&p.json()) })))
+        json!(p.map(|p| json!({ "peer": peer_json(&p), "json": said(&p.json(0)) })))
     });
     check("link/playback-moved", |v| {
         json!(playback_moved(&list(v, "before", peer), &list(v, "now", peer)))

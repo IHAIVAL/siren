@@ -2,45 +2,10 @@
 //! what was pressed stays shown until Spotify, which may tell of it late, shows it too.
 mod rig;
 
-use rig::{App, ME, SONG_MS};
-use siren_play::spotify::{Device, Heard, OwnerTook};
-use siren_play::state::{Repeat, Track};
+use rig::{App, ME, heard};
+use siren_play::spotify::{Heard, OwnerTook};
 
 const GET: &str = "GET /me/player";
-
-fn device(id: &str) -> Device {
-    Device {
-        id: id.into(),
-        name: "Somebody's PC".into(),
-        kind: "Speaker".into(),
-        active: true,
-        restricted: false,
-        volume: 100,
-    }
-}
-
-fn heard(on: &str, song: &str, playing: bool, position_ms: i64) -> Heard {
-    Heard {
-        track: Some(Track {
-            id: format!("spotify:{song}"),
-            title: song.into(),
-            artist: "A".into(),
-            album: String::new(),
-            duration_ms: SONG_MS,
-            art: None,
-            liked: false,
-            album_id: String::new(),
-            artist_id: String::new(),
-            app_liked: false,
-        }),
-        playing,
-        position_ms,
-        shuffle: false,
-        repeat: Repeat::Off,
-        context_uri: None,
-        device: Some(device(on)),
-    }
-}
 
 /// The song `a` plays on the PC, 60 s into it.
 fn on_the_pc() -> App {

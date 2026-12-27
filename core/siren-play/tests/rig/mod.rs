@@ -6,7 +6,7 @@ use siren_play::host::{Far, Host};
 use siren_play::known::{Known, ListSong};
 use siren_play::song::PhoneSong;
 use siren_play::spotify::{
-    Device, Heard, OwnerTook, Page, PageState, Press, Problem, Refusal, Session, Spotify, SpotifyShell,
+    Device, Heard, OwnerTook, OwnerWord, Page, PageState, Press, Problem, Refusal, Session, Spotify, SpotifyShell,
 };
 use siren_play::state::{Change, Repeat, State, Track};
 use siren_play::{Curve, Focus, Look, Player, Setting, Settings, Shell, Store, Watcher};
@@ -115,6 +115,11 @@ pub struct World {
     pub refuses: Option<i32>,
     /// Whose player another device is; one that takes a button writes it into `sent`.
     pub owner: OwnerTook,
+    /// What that device's Siren says of its player, from a moment on, and until when that counts.
+    pub word: Option<(String, OwnerWord, i64)>,
+    pub word_until: i64,
+    /// This device's own player takes its shuffle, repeat and volume itself, as Soloist does.
+    pub options: bool,
     /// The lines for the self-test.
     pub logged: Vec<String>,
     /// Another device whose songs can't be had now, but for those kept here (their nets).
@@ -421,6 +426,26 @@ impl SpotifyShell for Spot {
         let playing = w.web.playing;
         w.page_goes(playing, ms);
     }
+    fn page_shuffle(&self, on: bool) -> bool {
+        let mut w = self.0.w();
+        if w.options {
+            w.sent.push(format!("page shuffle {on}"));
+        }
+        w.options
+    }
+    fn page_repeat(&self, r: Repeat) -> bool {
+        let mut w = self.0.w();
+        if w.options {
+            w.sent.push(format!("page repeat {}", r.name()));
+            w.web.repeat = r as i32;
+            w.after(60, Due::Tell);
+        }
+        w.options
+    }
+    fn page_volume(&self, pct: i32) -> bool {
+        self.0.w().sent.push(format!("page volume {pct}"));
+        true
+    }
     fn page_switch(&self, _: bool, _: &str, token: u64) {
         self.0.w().after(0, Due::Spotify(token));
     }
@@ -446,6 +471,19 @@ impl SpotifyShell for Spot {
             w.sent.push(format!("{} {what:?}", on.id));
         }
         w.owner
+    }
+    fn owner_says(&self, on: &Device) -> Option<OwnerWord> {
+        let w = self.0.w();
+        let (_, word, since) = w
+            .word
+            .as_ref()
+            .filter(|(id, ..)| *id == on.id && w.now < w.word_until)?;
+        let ran = if word.playing { w.now - since } else { 0 };
+        Some(OwnerWord {
+            position_ms: word.position_ms + ran,
+            good_ms: w.word_until - w.now,
+            ..word.clone()
+        })
     }
     fn say(&self, p: Problem) {
         self.0.w().said.push(p.code);
@@ -487,6 +525,42 @@ impl Watcher for Eyes {
         if let Some(t) = c.track {
             self.0.w().shown.push(t.map_or(String::new(), |t| t.id));
         }
+    }
+}
+
+/// Another device of the account.
+pub fn device(id: &str) -> Device {
+    Device {
+        id: id.into(),
+        name: "Somebody's PC".into(),
+        kind: "Speaker".into(),
+        active: true,
+        restricted: false,
+        volume: 100,
+    }
+}
+
+/// `/me/player`: `song` on the device `on`.
+pub fn heard(on: &str, song: &str, playing: bool, position_ms: i64) -> Heard {
+    Heard {
+        track: Some(Track {
+            id: format!("spotify:{song}"),
+            title: song.into(),
+            artist: "A".into(),
+            album: String::new(),
+            duration_ms: SONG_MS,
+            art: None,
+            liked: false,
+            album_id: String::new(),
+            artist_id: String::new(),
+            app_liked: false,
+        }),
+        playing,
+        position_ms,
+        shuffle: false,
+        repeat: Repeat::Off,
+        context_uri: None,
+        device: Some(device(on)),
     }
 }
 

@@ -9,11 +9,11 @@ use siren_link::here::Players;
 use siren_link::lane::{Lender, Lent};
 use siren_link::link::{self, About, Kept, Link, Pairing, Parcel, ParcelState, Service, Status};
 use siren_link::net::Carrier;
-use siren_link::wire::{Friend, Peer, Sounds};
+use siren_link::wire::{Friend, Peer, Plays, Sounds};
 use siren_link::{code, pair};
 use siren_play::song::PhoneSong;
-use siren_play::spotify::Press;
-use siren_play::state::Quality;
+use siren_play::spotify::{OwnerWord, Press};
+use siren_play::state::{Quality, Repeat};
 use std::net::{IpAddr, SocketAddr, SocketAddrV6};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -25,6 +25,18 @@ pub struct Sounds {
     pub song: String,
     pub duration_ms: i64,
     pub quality: Quality,
+}
+
+/// What a Siren's own Spotify player does while it has the account's playback ([`SirenLink::says`] has it as it is now).
+#[uniffi::remote(Record)]
+pub struct Plays {
+    pub song: String,
+    pub duration_ms: i64,
+    pub position_ms: i64,
+    pub at_ms: i64,
+    pub shuffle: bool,
+    pub repeat: Repeat,
+    pub volume: i32,
 }
 
 /// A Siren of the user's that another one has a way to: who its players on Spotify Connect are.
@@ -70,6 +82,12 @@ pub struct Peer {
     /// The Sirens it has a way to itself.
     #[uniffi(default = [])]
     pub others: Vec<Friend>,
+    /// null: the account's playback is not on its own Spotify player, or it does not say.
+    #[uniffi(default = None)]
+    pub plays: Option<Plays>,
+    /// Whose song it has: "spotify", "ytm" or "local"; "": not said.
+    #[uniffi(default = "")]
+    pub source: String,
 }
 
 #[uniffi::remote(Enum)]
@@ -240,6 +258,8 @@ pub trait LinkShell: Send + Sync {
     fn about(&self) -> About;
     /// What this app's own Spotify player gets its song in; null: not known (yet).
     fn spotify_quality(&self) -> Option<Quality>;
+    /// And that player's volume on Spotify Connect, 0 to 100; -1: not known.
+    fn spotify_volume(&self) -> i32;
     fn secret(&self) -> Option<Vec<u8>>;
     /// Keeps the group's secret, in place of any before, and switches the link on.
     fn keep_secret(&self, secret: Vec<u8>);
@@ -308,6 +328,9 @@ impl link::Shell for Around {
     }
     fn spotify_quality(&self) -> Option<Quality> {
         self.0.spotify_quality()
+    }
+    fn spotify_volume(&self) -> i32 {
+        self.0.spotify_volume()
     }
     fn secret(&self) -> Option<Vec<u8>> {
         self.0.secret()
@@ -519,6 +542,10 @@ impl SirenLink {
     /// reach.
     pub fn press(&self, to: String, what: Press) -> bool {
         self.0.press(&to, what)
+    }
+    /// What the Siren `of` says its own Spotify player does; null: nothing was heard of it for a while, or it says nothing.
+    pub fn says(&self, of: String) -> Option<OwnerWord> {
+        self.0.says(&of)
     }
     /// "이 휴대폰" while this device is a remote.
     pub fn give_back(&self) {
