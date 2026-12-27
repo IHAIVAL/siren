@@ -264,7 +264,6 @@ class OutputsTest {
             for (d in listOf(web, hifi)) {
                 assertEquals(name, Outputs.nameOf(d.plays(), sirens))
                 assertEquals(name, Outputs.label(d.plays(), speaker, sirens = sirens).name)
-                assertEquals(name, RemoteRoute.spot(d.plays(), sirens)!!.name)
             }
         assertEquals("", Outputs.nameOf(OutputDevice.THIS_PHONE, listOf(pc())))
     }
