@@ -73,6 +73,8 @@ internal object WayTrial {
     /**
      * In this order; the numbers are the plan's (§10-5; its 5 is 18b now). As it is three times: the first, the middle and the
      * end are alike, or the phone itself was not. The hidden page is taken away last: it is loaded anew as it comes back.
+     * 19c is all that 26.1227.1 drew (§11-5): bad while "0" is good, and what is drawn since is the cure; good as well, and it was
+     * the room on the graphics side ([com.oneuibook.siren.next.GraphicsRoom], its line at the record's head).
      */
     val CONDITIONS: List<Condition> = run {
         val lineLayers = one("3 no line layers", LyricsHooks.PROBE_NO_LINE_LAYERS)
@@ -91,7 +93,9 @@ internal object WayTrial {
             one("10a no glow", LyricsHooks.PROBE_NO_GLOW), one("10b no caption fill", LyricsHooks.PROBE_NO_CAPTION_FILL), one("10c captions still", LyricsHooks.PROBE_CAPTION_FROZEN)) +
             pictures + Condition("0 as it is, middle") + controls + glass + canvas + under +
             listOf(one("18a stage layer of 3.22.0", Trial.STAGE_LAYER), one("18b page layer of 3.22.0", Trial.PAGE_LAYER), one("18c strip anew of 3.22.0", Trial.STRIP_AGAIN),
-                Condition("18d all three of 3.22.0", trial = Trial.AS_IT_WAS), Condition("0 as it is, end"), web) +
+                Condition("18d all three of 3.22.0", trial = Trial.AS_IT_WAS),
+                one("19a mirror layer of 26.1227.1", Trial.MIRROR_LAYER), one("19b bar back of 26.1227.1", Trial.BAR_BACK),
+                Condition("19c both of 26.1227.1", trial = Trial.AS_LATELY), Condition("0 as it is, end"), web) +
             (pictures + controls + glass + canvas + under + web).fold(Condition("17 all out: 7, 8, 11 to 16") + layers + lines) { all, c -> all + c }
     }
 

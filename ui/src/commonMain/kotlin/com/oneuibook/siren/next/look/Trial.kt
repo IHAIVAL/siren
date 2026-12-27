@@ -37,6 +37,8 @@ enum class Trial {
     companion object {
         /** [STAGE_LAYER], [PAGE_LAYER] and [STRIP_AGAIN]: as 3.22.0 drew. */
         val AS_IT_WAS = setOf(STAGE_LAYER, PAGE_LAYER, STRIP_AGAIN)
+        /** [MIRROR_LAYER] and [BAR_BACK]: as 26.1227.1 drew. */
+        val AS_LATELY = setOf(MIRROR_LAYER, BAR_BACK)
         private var bits by stateForAll { mutableIntStateOf(0) }
         fun set(what: Set<Trial>) { bits = what.fold(0) { b, t -> b or (1 shl t.ordinal) } }
     }
