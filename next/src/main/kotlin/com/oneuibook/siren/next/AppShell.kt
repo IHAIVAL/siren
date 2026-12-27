@@ -326,6 +326,17 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                     if (besideW > 0f) ({ motion.expand.value >= 1f }) else ({ motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE })
                 }
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
+                    // MOCK (blend pictures)
+                    val bm = com.oneuibook.siren.next.layout.BlendMock.now
+                    if (bm.col > 0f && kind == WindowKind.TABLET_SPLIT) {
+                        val x = bm.col.dp
+                        val down = !beside
+                        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPageHead provides remember(bm.col) { com.oneuibook.siren.next.browse.PageHead(start = x, startNow = { x }) }) {
+                            Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move,
+                                top = { back -> BlendParts(app, back, win, bm, down) { motion.run(motion.open, 1f) } }, rowRoom = if (down) (if (bm.bar) com.oneuibook.siren.next.layout.BlendMock.BAR_ROOM else 88f) else null,
+                                miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured) { motion.run(motion.open, 1f) }
+                        }
+                    } else
                     Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured) { motion.run(motion.open, 1f) }
                 }
             }

@@ -161,12 +161,13 @@ fun rememberRailDp(): Dp {
     val move = LocalSplitMove.current
     val full = win.railDp(pageW)
     val to = move?.let { win.railDp(minOf(pageW.takeIf { p -> p > 0f } ?: win.w, it.toW)) } ?: full
-    if (move == null || to == full) return full.dp
+    if (move == null || to == full) return mockFloor(full).dp
     val now by remember(move, full, to, pageW) {
         androidx.compose.runtime.computedStateOf { move.at(if (pageW > 0f) pageW else win.w, full.toFloat(), to.toFloat()).roundToInt() }
     }
-    return now.dp
+    return mockFloor(now).dp
 }
+private fun mockFloor(v: Int) = if (com.oneuibook.siren.next.layout.BlendMock.now.col > 0f) maxOf(v, 100) else v // MOCK
 
 @Composable
 fun rememberWin(): Win {
@@ -588,11 +589,15 @@ fun TrackRow(
             BasicText(it.title, style = RowArt.title(big).copy(color = if (active) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             RowLine(line, marks)
         }
+        // MOCK (blend pictures): the PC's song table on a wide page, the album and the length
+        val tableW = if (com.oneuibook.siren.next.layout.BlendMock.now.table) LocalPageW.current else 0f
+        if (tableW >= 560f) BasicText(it.albumName, Modifier.width((tableW * 0.27f).dp).padding(end = 16.dp).alpha(faint), style = Type.rowSub.copy(fontSize = 13.5.sp, color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         // (user 12-03 "좋아요 한 노래는 탐색창에서도 보이게": the plateau's ✓ in every song list)
         RowTail {
             AheadMark(ahead, look.text2)
             NetMark(it.id)
             if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
+            if (tableW >= 560f && it.durationMs > 0) BasicText((it.durationMs / 1000).let { s -> "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }, Modifier.padding(start = 10.dp, end = 4.dp).width(40.dp), style = Type.rowSub.copy(fontSize = 13.5.sp, color = look.text2, textAlign = androidx.compose.ui.text.style.TextAlign.End), maxLines = 1)
             if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f)
         }
     }
