@@ -585,6 +585,7 @@ class UnifiedHomePageTest {
         show(r.m)
         until("it says that it could not load") { texts().any { it.startsWith("불러오지 못했어요") } }
         assertFalse(texts().any { it.contains("보여 줄 음악이 없어요") })
+        assertTrue("nor why there would be none", tagged(TAG_YTM_NOTHING).isEmpty())
         up = true
         tap("다시 시도")
         until("its rows") { titles().size >= 3 }

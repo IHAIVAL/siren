@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.desktop.shell
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
@@ -46,12 +48,14 @@ import com.oneuibook.siren.next.desktop.design.MiniButton
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Slider
+import com.oneuibook.siren.next.desktop.design.TAG_SIDE
 import com.oneuibook.siren.next.desktop.design.Tag
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.clock
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.named
+import com.oneuibook.siren.next.desktop.design.tagInk
 import com.oneuibook.siren.next.desktop.design.under
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
 import com.oneuibook.siren.next.desktop.turnsVolume
@@ -111,8 +115,10 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, 36, 22) }
             SeekRow(p, s, time, look.accent, rail, soft, 10f, Modifier.padding(top = 2.dp))
         }
-        Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (quality) QualityTag(p, s, soft, Modifier.padding(end = 6.dp))
+        // (no further than to the buttons, 6 dp apart: the figures give way)
+        val buttons = 4f * (Sizes.CONTROL + 6f) + 36f
+        Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).widthIn(max = ((w - buttons) / 2f - 18f).dp), verticalAlignment = Alignment.CenterVertically) {
+            if (quality) QualityTag(p, s, soft, Modifier.weight(1f, fill = false).padding(end = 6.dp))
             Tail(p, s, look.text, soft, look.accent, rail, if (window < 760f) 40 else if (short) 56 else 84, tabs = tabs)
             MiniButton(stringResource(R.string.pc_mini), Modifier.padding(start = 6.dp).testTag(TAG_MINI_BUTTON)) { p.shell.mini(true) }
             IconButton(BIcon.EXPAND, stringResource(R.string.pc_whole), ink = look.text, size = 16) { if (t != null) p.shell.whole(true) }
@@ -178,11 +184,23 @@ private fun Ends(time: PlayTime, soft: Color) {
 @Composable
 private fun Now(time: PlayTime, soft: Color) = Words(if (time.length > 0) clock(time.second) else "–:––", ink(11.5f, soft).copy(textAlign = TextAlign.End), Modifier.width(36.dp * lettersUp()))
 
-/** What is known of the sound, as the core says it. */
+/** What is known of the sound, never a guess: as much of [Quality.short] as there is room for, or with [all] of every figure. The mouse resting on it has them all. */
 @Composable
-internal fun QualityTag(p: Player, s: PlayerState, ink: Color, modifier: Modifier = Modifier, longest: Boolean = false) {
-    val steps = Quality.of(s)?.steps()
-    val text = steps?.let { if (longest) it.first() else it.getOrElse(1) { _ -> it.last() } } ?: if (Quality.spotifyApp(s)) stringResource(R.string.quality_by_app) else return
+internal fun QualityTag(p: Player, s: PlayerState, ink: Color, modifier: Modifier = Modifier, all: Boolean = false) {
+    val quality = Quality.of(s)
+    val steps = quality?.steps() ?: if (Quality.spotifyApp(s)) listOf(stringResource(R.string.quality_by_app)) else return
+    val tip = stringResource(R.string.pc_quality) + if (quality == null) "" else " · ${steps.first()}"
+    val said = if (all || quality == null) steps else steps.dropWhile { it != quality.short() }
+    val measurer = rememberTextMeasurer()
+    val style = tagInk(ink)
+    BoxWithConstraints(modifier) {
+        val room = constraints.maxWidth - with(LocalDensity.current) { (TAG_SIDE * 2).roundToPx() }
+        QualityWords(p, said.firstOrNull { measurer.measure(it, style, maxLines = 1).size.width <= room } ?: said.last(), tip, ink)
+    }
+}
+
+@Composable
+private fun QualityWords(p: Player, text: String, tip: String, ink: Color) {
     val beat = LocalBeat.current
     val dark = LocalLook.current.dark
     // (the letters as they are, and their colours over them)
@@ -191,7 +209,7 @@ internal fun QualityTag(p: Player, s: PlayerState, ink: Color, modifier: Modifie
         drawContent()
         drawRect(QualityLook.brush(size.width, ink.toArgb(), if (dark) 0f else 1f), blendMode = BlendMode.SrcIn)
     }
-    Tag(text, if (Looks.rainbow) ink.copy(alpha = 1f) else ink, modifier.menuAnchor("quality"), rim = ink.copy(alpha = 0.45f), onClick = p.menus::sound, tip = stringResource(R.string.pc_quality), letters = letters)
+    Tag(text, if (Looks.rainbow) ink.copy(alpha = 1f) else ink, Modifier.menuAnchor("quality"), rim = ink.copy(alpha = 0.45f), onClick = p.menus::sound, tip = tip, letters = letters)
 }
 
 /** The lyrics, the queue, where it plays, how loud. */

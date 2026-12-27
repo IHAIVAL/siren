@@ -6,6 +6,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerEventType
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.TAG_DESK_STRIP
+import com.oneuibook.siren.next.browse.TAG_PLAYING_BARS
 import com.oneuibook.siren.next.browse.TAG_TABLE_NAMES
 import com.oneuibook.siren.next.browse.TAG_TABLE_PINNED
 import com.oneuibook.siren.next.browse.TAG_TABLE_PLAY
@@ -16,6 +17,7 @@ import com.oneuibook.siren.next.core.ffi.NetAnswer
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.screens.search.TAG_SEARCH_KIND
 import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
@@ -323,6 +325,33 @@ class PcTableTest : PcWindowRig() {
             val ground = b.getColor(names.left.toInt() + 3, y)
             assertTrue("$x $y", (0..16 step 8).all { c -> kotlin.math.abs((ground shr c and 255) - (b.getColor(x.toInt(), y) shr c and 255)) <= 6 })
         }
+    }
+
+    /** User's PC 12-27: the song played from the phone's file, and its row was grey, without its picture and without the mark. */
+    @Test fun `the row of another device's file is drawn as the song that plays while it plays`() {
+        songs()
+        val cover = app.library.songs.first { it.album == "Harbour" }.art
+        ui {
+            val id = app.playlists.create("폰의 곡", "")!!.id
+            app.playlists.addEntries(id, listOf(Entry.fromItem(LocalLibrary.item(app.library.songs.first()))!!,
+                Entry("local", "x0000abcd_42", "sirenlink://0000abcdef/42", "폰에만 있는 곡", "가수", dev = "0000abcdef", oid = "42", ouri = "content://media/external/audio/media/42")))
+            app.browse.open(Route.Shared(id))
+        }
+        /** How far the title's letters are from the ground, and how colourful its picture is. */
+        fun look(b: Bitmap): Pair<Int, Int> {
+            val r = findAll(words = "폰에만 있는 곡").first { it.center.y in row(1) - 20..row(1) + 20 && it.left > 270f }
+            fun light(c: Int) = (c shr 16 and 255) + (c shr 8 and 255) + (c and 255)
+            val all = (r.left.toInt() until r.right.toInt()).flatMap { x -> (r.top.toInt() until r.bottom.toInt()).map { y -> light(b.getColor(x, y)) } }
+            val art = (r.left.toInt() - 38 until r.left.toInt() - 14).flatMap { x -> (row(1).toInt() - 12..row(1).toInt() + 12).map { y -> b.getColor(x, y) } }
+            return maxOf(all.max() - light(b.getColor(r.left.toInt() - 2, r.top.toInt())), light(b.getColor(r.left.toInt() - 2, r.top.toInt())) - all.min()) to art.map { c -> listOf(c shr 16 and 255, c shr 8 and 255, c and 255).let { it.max() - it.min() } }.average().toInt()
+        }
+        val (grey, glyph) = look(shot("t_lent_away"))
+        assertTrue(findAll(TAG_PLAYING_BARS).isEmpty())
+        ui { app.store.update { it.copy(track = LocalSong.lent("net.link.0000abcdef.42", "폰에만 있는 곡", "가수", "", 60_000, cover)!!.track(), playback = it.playback.copy(playing = true)) } }
+        val (lit, picture) = look(shot("t_lent_plays"))
+        assertTrue("its row wears the mark", findAll(TAG_PLAYING_BARS).any { it.center.y in row(1) - 5..row(1) + 5 })
+        assertTrue("not grey: $grey, then $lit", lit > grey * 5 / 4)
+        assertTrue("its picture, not the note: $glyph, then $picture", glyph < 20 && picture > 60)
     }
 
     private fun finger(what: PointerEventType, x: Float, y: Float) = EventQueue.invokeAndWait {

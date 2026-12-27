@@ -67,7 +67,9 @@ class YtmItxTest {
             hints = ContentHints().withPremium(true).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
             authenticated = true, premium = true, availablePoTokenProviders = tokens, javaScriptRuntimeAvailable = true, webViewAvailable = true,
             excludedClients = aside)).candidates.mapNotNull { it.manifest?.id }
-        assertTrue("WEB_REMIX" in asked(YtmItx.WITHOUT_TOKEN, setOf(PoTokenProviderKind.WEB_BOTGUARD)))
+        // (the kind the app's page makes: with another the library would not ask it)
+        assertTrue("WEB_REMIX" in asked(YtmItx.WITHOUT_TOKEN, YtmBotGuard.KINDS))
+        assertEquals("a Premium account's order does not go by it", asked(emptySet(), setOf(PoTokenProviderKind.WEB_BOTGUARD)), asked(emptySet(), YtmBotGuard.KINDS))
         assertFalse("no page to make one", "WEB_REMIX" in asked(YtmItx.WITHOUT_TOKEN, emptySet()))
         assertTrue("Premium needs none", "WEB_REMIX" in asked(emptySet(), emptySet()))
     }

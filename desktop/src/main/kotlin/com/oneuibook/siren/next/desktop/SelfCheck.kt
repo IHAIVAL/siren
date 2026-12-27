@@ -16,6 +16,7 @@ import com.oneuibook.siren.next.browse.ShareSung
 import com.oneuibook.siren.next.browse.TAG_TABLE_PLAY
 import com.oneuibook.siren.next.browse.TAG_TABLE_ROW
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.SoundEngine
 import com.oneuibook.siren.next.core.ffi.SoundEvents
@@ -1126,9 +1127,15 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             if (asked.isFailure || listOf("stopped", "no answer in", "Timeout").any { it in YtmItx.lastLine.orEmpty() })
                 wrong += "a song for an account: ${asked.exceptionOrNull()?.let(Pc::words) ?: YtmItx.lastLine}"
         }
+        // (12-27: whether the audio servers take the app's token. The same songs without one and with one, their bytes past the
+        //  first megabyte, where the ones it does not trust stop: the server's code is all that is told)
+        for (video in listOf(YtmStream.PROBE_VIDEOS[0], YtmStream.PROBE_SONG)) for (aside in listOf(emptySet(), YtmItx.WITHOUT_TOKEN)) {
+            val a = runCatching { YtmItx.resolve(video, aside, null) }.getOrNull()
+            val far = a?.let { runCatching { CoreNet.send("GET", it.url, it.headers + ("Range" to "bytes=1500000-1501023")).code }.fold({ "HTTP $it" }, Pc::words) }
+            lines += (if (aside.isEmpty()) "without a token: " else "with a token: ") + YtmItx.lastLine + (far?.let { ", past 1 MB $it" } ?: "") + ", ${YtmItx.guardLine()}"
+        }
         // (and YouTube says that it does not know the account: Siren's own page there is looked at, finds nobody, and the user is told)
-        runCatching { Ytm.catalog.feedHome(null, "KR") }
-        lines += app.google.session.report()
+        com.oneuibook.siren.next.ytm.YtmAnswers.ask().let { lines += it.summary; lines += it.detail }
         if (!app.google.session.isOver) wrong += "a sign-in YouTube does not take went unseen: " + app.google.session.report().joinToString(" | ")
         onWindow { app.google.signOut() }
         lines += YtmStream.starts.lines().takeLast(6)

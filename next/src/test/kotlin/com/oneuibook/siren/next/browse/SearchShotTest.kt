@@ -125,6 +125,13 @@ class SearchShotTest {
     @Config(sdk = [35], qualifiers = "ko-w707dp-h1700dp-night-420dpi")
     @Test fun allSourcesFold() = shots("s3fold", 707f, 1700f, ytmIn = true)
 
+    /** Songs of the term among the likes (user 12-27): over the card after Enter, over the top result while typing. */
+    @Config(sdk = [35], qualifiers = "ko-w411dp-h891dp-night-420dpi")
+    @Test fun likedPhone() = shots("likedphone", 411f, 891f, liked = true)
+
+    @Config(sdk = [35], qualifiers = "ko-w1400dp-h876dp-night-xhdpi")
+    @Test fun likedTablet() = shots("likedtablet", 1400f, 876f, liked = true)
+
     @Config(sdk = [35], qualifiers = "ko-w411dp-h891dp-night-420dpi")
     @Test fun genresPhone() = genres("phone", 411f, 891f)
 
@@ -195,7 +202,7 @@ class SearchShotTest {
         }
     }
 
-    private fun shots(device: String, w: Float, h: Float, winW: Float = w, dark: Boolean = true, all: Boolean = false, ytmIn: Boolean = false) {
+    private fun shots(device: String, w: Float, h: Float, winW: Float = w, dark: Boolean = true, all: Boolean = false, ytmIn: Boolean = false, liked: Boolean = false) {
         val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
         Images.fetch = ::cover
         Images.dir = null
@@ -209,6 +216,9 @@ class SearchShotTest {
         for (q in listOf("Vau", "Vaundy")) f.ok(SearchState.PATH + SpotifyBrowse.enc(q), answer.toString())
         val tracks = answer.getJSONObject("tracks").getJSONArray("items")
         val songs = Items.of(tracks)
+        if (liked) m.playlists = com.oneuibook.siren.next.playlist.UnifiedPlaylists(File(f.ctx.cacheDir, "search_shot_likes").apply { deleteRecursively(); mkdirs() }, { "Liked" }).also { p ->
+            p.importLiked(listOf(songs[4], songs[1], songs[6]).mapNotNull { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) })
+        }
         val albums = Items.of(answer.getJSONObject("albums").getJSONArray("items"))
         // this device's songs (id, title, artist, album, album id, duration, added, track, album artist)
         val rows = { MatrixCursor(PhoneLibrary.COLUMNS).apply {
@@ -274,6 +284,14 @@ class SearchShotTest {
         // (the suggested terms come from Google; here they are put in)
         fun suggest() { m.search.answers.terms = listOf("Vau", "Vaundy", "Vaundy 踊り子", "Vaundy 怪獣の花唄") }
 
+        if (liked) {
+            m.search.type("Vau"); keys = true; Frames.run(1000); Frames.work(20); suggest(); snap("typing")
+            sent("Vaundy", "results")
+            val n = nodes(act)
+            assertTrue("the liked songs over the card", n.at(songs[4].title).bottom < n.single { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_TOP_CARD }.boundsInRoot.top)
+            m.search.kind = SearchKind.SONGS; snap("kind_songs")
+            return
+        }
         snap("empty")
         checkGenres(act, w, ::draw)
         m.search.type("Vau"); keys = true; Frames.run(1000); Frames.work(20); suggest(); snap("typing")

@@ -251,6 +251,8 @@ class UnifiedPicks(private val m: BrowseModel) {
             val was = kept()
             if (was != null && System.currentTimeMillis() - YtmKeep.at(key) < DAY_MS) return@synchronized was
             val got = runCatching(load).getOrNull() ?: return@synchronized was.orEmpty()
+            // (a stranger's answer is not the account's: not for a day)
+            if (com.oneuibook.siren.next.ytm.Ytm.lost) return@synchronized was.orEmpty()
             YtmKeep.put(key, YtmFeed(listOf(YtmShelf(name, got))))
             got
         }

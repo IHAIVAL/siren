@@ -3,5 +3,17 @@
     <!-- YouTube Music home and explore (12-12) -->
     <string name="ytm_home_all">All</string>
     <string name="ytm_moods">Moods &amp; genres</string>
-    <string name="ytm_feed_empty">YouTube Music has nothing to show here yet.</string>
+    <!-- why a YouTube Music page has nothing (12-27) -->
+    <string name="ytm_lost_title">YouTube no longer takes your sign-in</string>
+    <string name="ytm_lost_body">Sign in again to get your music back.</string>
+    <string name="ytm_lost_again">Sign in again</string>
+    <string name="ytm_none_title">YouTube Music sends no music to this account</string>
+    <string name="ytm_none_body">In Korea, an account without a YouTube Music membership (YouTube Premium) gets no music.</string>
+    <string name="ytm_none_out_title">YouTube Music sent no music</string>
+    <string name="ytm_none_out_body">Signing in may change that.</string>
+    <string name="ytm_unread_title">Siren could not read YouTube Music\'s answer</string>
+    <string name="ytm_unread_body">If it stays like this, send the self test from Settings.</string>
+    <string name="ytm_closed_title">This list cannot be opened with this account</string>
+    <string name="ytm_closed_body">It belongs to another account, or YouTube Music does not show it to this one.</string>
+    <string name="ytm_other_account">Change account</string>
 </resources>

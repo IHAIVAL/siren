@@ -169,7 +169,7 @@ internal fun Pages(
             com.oneuibook.siren.next.browse.LocalPageW provides w,
             // (12-12 item 2: the song rows' playing mark)
             com.oneuibook.siren.next.browse.LocalNowPlaying provides com.oneuibook.siren.next.browse.nowPlaying(m.opening, s.track?.id?.value, s.playback.playing,
-                s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) })) {
+                s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) }, s.track?.artUrl)) {
             val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
             BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).underPlayer(under).pictureWhile(com.oneuibook.siren.next.look.Without.PAGE_PICTURE) { pictured() || under().let { it > 0f && it < 1f } }.nestedScroll(fold),
                 padding = pagePad, field = fieldPlace, cover = cover, sheets = false,

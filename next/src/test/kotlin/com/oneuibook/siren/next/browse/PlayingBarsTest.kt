@@ -64,6 +64,21 @@ class PlayingBarsTest {
         assertFalse(NowPlaying("", true).matches(BrowseItem("track", "", "", "x")))
     }
 
+    /** User 12-27: a file played from another of the user's devices is its row's song in a shared playlist, not this device's file of the same number. */
+    @Test fun aSongLentByAnotherDeviceIsItsRowsSong() {
+        fun row(id: String, uri: String) = BrowseItem("ltrack", "local:$id", uri, "x")
+        val phones = nowPlaying(null, "local:net.link.0000abcdef.42", true, null, "file://p")!!
+        assertEquals("file://p", phones.lentArt)
+        assertTrue(phones.matches(row("x0000abcd_42", "sirenlink://0000abcdef/42")))
+        assertFalse(phones.matches(row("x0000abcd_43", "sirenlink://0000abcdef/43")))
+        assertFalse("another device's", phones.matches(row("x1111abcd_42", "sirenlink://1111abcdef/42")))
+        assertFalse("this device's own", phones.matches(row("42", "content://media/external/audio/media/42")))
+        val pcs = NowPlaying("local:net.link.0000abcdef.net.00000000.0123456789abcdef", true)
+        assertTrue(pcs.matches(row("net.00000000.0123456789abcdef", "net:00000000.0123456789abcdef")))
+        assertFalse(pcs.matches(row("net.00000000.0123456789abcdee", "net:00000000.0123456789abcdee")))
+        assertNull("its own songs' pictures are the rows'", nowPlaying(null, "local:42", true, null, "file://p")!!.lentArt)
+    }
+
     @Test fun barsMoveWhilePlayingAndRestWhilePaused() {
         assertArrayEquals(IDLE, FloatArray(4) { height(it, 1.0, false) }, 0f)
         assertArrayEquals("paused: the same at any time", IDLE, FloatArray(4) { height(it, 7.3, false) }, 0f)

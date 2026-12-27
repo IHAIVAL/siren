@@ -15,6 +15,7 @@ use siren_sync::sending::Sending;
 use siren_text::json::Value;
 use siren_text::take;
 use std::cell::OnceCell;
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// The liked songs' name as sent: a playlist needs one.
@@ -55,6 +56,7 @@ impl Lists {
             home: self.home.clone(),
             files: OnceCell::new(),
             servers: OnceCell::new(),
+            ids: OnceCell::new(),
         }
     }
 }
@@ -142,7 +144,8 @@ impl Kind for Lists {
         true
     }
 
-    /// Another device's files are looked for again: the library may have been read since, or a server added.
+    /// Another device's files, and this one's that are not where they were, are looked for again: the library may have been
+    /// read since, or a server added.
     fn prepare(&mut self) {
         let around = self.around();
         let ids = hold(&self.lists).sync_ids();
@@ -150,8 +153,16 @@ impl Kind for Lists {
             let Some(p) = hold(&self.lists).get(&id).cloned() else {
                 continue;
             };
-            let elsewhere = |e: &Arc<Entry>| !e.oid.is_empty() || e.is_net() && !around.has(e);
-            if !p.tracks.iter().any(elsewhere) {
+            let look = |e: &Arc<Entry>| {
+                let own = || e.dev.is_empty() || e.dev == around.me;
+                !e.oid.is_empty()
+                    || if e.is_net() {
+                        !around.has(e)
+                    } else {
+                        e.is_local() && own() && !around.is_there(e)
+                    }
+            };
+            if !p.tracks.iter().any(look) {
                 continue;
             }
             let found = around.here(sent(&p, &self.me), Some(&p));
@@ -230,6 +241,8 @@ struct Around {
     home: Arc<dyn Home>,
     files: OnceCell<Vec<PhoneSong>>,
     servers: OnceCell<Vec<String>>,
+    /// The files' ids, as the players have them.
+    ids: OnceCell<HashSet<String>>,
 }
 
 impl Around {
@@ -252,14 +265,29 @@ impl Around {
         self.files.get_or_init(|| self.home.files())
     }
 
-    /// This device's file of the song: the title, the first artist and the length.
+    /// The file `e` names is among this device's (all are taken as there while none was read).
+    fn is_there(&self, e: &Entry) -> bool {
+        let ids = self
+            .ids
+            .get_or_init(|| self.all().iter().map(PhoneSong::track_id).collect());
+        ids.is_empty() || e.track_id().is_some_and(|id| ids.contains(&id))
+    }
+
+    /// This device's file of the song: the title, the first artist and the length. Of several, the one of the same album, then
+    /// the one nearest in length (a song and its other versions often share the names).
     fn file(&self, e: &Entry) -> Option<&PhoneSong> {
         let song = Named::new(&e.title, &e.artist);
-        self.all().iter().find(|f| {
-            f.ytm.is_none()
-                && (e.duration_ms <= 0 || f.duration_ms <= 0 || (e.duration_ms - f.duration_ms).abs() <= NEAR_MS)
-                && song.is(&f.title, &f.artist)
-        })
+        let gap = |f: &PhoneSong| {
+            if e.duration_ms <= 0 || f.duration_ms <= 0 {
+                0
+            } else {
+                (e.duration_ms - f.duration_ms).abs()
+            }
+        };
+        self.all()
+            .iter()
+            .filter(|f| f.ytm.is_none() && gap(f) <= NEAR_MS && song.is(&f.title, &f.artist))
+            .min_by_key(|f| (f.album != e.album, gap(f)))
     }
 
     /// `p` as sent made this device's: other devices' files, and its own chosen photo kept.
@@ -274,10 +302,12 @@ impl Around {
     }
 
     fn row(&self, e: &Arc<Entry>) -> Arc<Entry> {
+        let mine = !e.is_local() || e.dev.is_empty() || e.dev == self.me;
         let known = if e.is_net() {
             self.has(e)
         } else {
-            !e.is_local() || e.dev.is_empty() || e.dev == self.me
+            // (a file of this device's that was put in anew has another number)
+            mine && (!e.is_local() || self.is_there(e))
         };
         let elsewhere = |id: String, uri: String| {
             Arc::new(Entry {
@@ -303,7 +333,7 @@ impl Around {
                 })
             };
         }
-        if known {
+        if mine {
             return e.clone();
         }
         elsewhere(
