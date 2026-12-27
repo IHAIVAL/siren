@@ -57,7 +57,7 @@ import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmFallback
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
-import com.oneuibook.siren.next.browse.LocalPageW
+import com.oneuibook.siren.next.browse.byPageW
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
@@ -229,9 +229,9 @@ internal fun TourPage(m: BrowseModel, a: BrowseActions, deck: Tour.Deck = Tour.F
     val sign = if (step >= cards) after[step - cards] else null
     val card = if (sign == null) shown[step] else null
     // (a design card with a picture is wide on a wide page; beside the player itself the picture is not drawn, so it isn't)
-    val pageW = LocalPageW.current.takeIf { it > 0f } ?: LocalConfiguration.current.screenWidthDp.toFloat()
+    val conf = LocalConfiguration.current
     val picture = card?.pick?.picture == true && LocalPreviewHost.current?.beside != true
-    val wide = picture && pageW >= PlayerPreviewSize.WIDE_PAGE
+    val wide = byPageW { picture && (if (it > 0f) it else conf.screenWidthDp.toFloat()) >= PlayerPreviewSize.WIDE_PAGE }
     fun go(i: Int) { step = i.coerceIn(0, n - 1) }
     fun finish() { if (deck.signIn) Tour.finish(m) else m.back() }
     val d = LocalDensity.current.density

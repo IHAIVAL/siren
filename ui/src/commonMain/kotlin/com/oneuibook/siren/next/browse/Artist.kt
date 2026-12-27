@@ -366,7 +366,7 @@ private fun ArtistWideTop(latest: BrowseItem?, top: List<BrowseItem>, liked: (Br
         val cardW = (maxWidth - PAGE_MARGIN.dp - side - POPULAR_GAP.dp * 2 - POPULAR_PEEK.dp).coerceAtLeast(200.dp)
         val state = rememberLazyListState()
         val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
-        LazyRow(state = state, contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = 8.dp),
+        RowsFollow(cardW to side) { LazyRow(state = state, contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(POPULAR_GAP.dp), flingBehavior = snap,
             verticalAlignment = Alignment.Top, modifier = Modifier.testTag(TAG_ARTIST_TOP_PAGES).mouseRail(state, snap)) {
             item(key = "latest") {
@@ -392,7 +392,7 @@ private fun ArtistWideTop(latest: BrowseItem?, top: List<BrowseItem>, liked: (Br
                     }
                 }
             }
-        }
+        } }
     }
 }
 

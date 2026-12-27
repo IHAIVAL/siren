@@ -100,7 +100,7 @@ class NowPlayingCard : AppWidgetProvider() {
         /**
          * The card in the launcher's widget list (Android 15+: a picture of the real card with the last song, no
          * buttons that do anything; before that the list shows the bare layout). The system allows a few of these an
-         * hour: asked once for each start of the app. Main thread ([CardLook.glyph]); [art]: the cover read beforehand.
+         * hour: asked once for each start of the app. Off the main thread (five drawings); [art]: the cover read beforehand.
          */
         fun preview(c: Context, w: WidgetSnapshot, art: Bitmap?) {
             if (Build.VERSION.SDK_INT < 35) return

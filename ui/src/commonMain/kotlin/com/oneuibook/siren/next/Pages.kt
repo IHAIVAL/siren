@@ -84,6 +84,8 @@ internal fun Pages(
     ready: () -> Boolean = { false },
     /** They are the picture they are on that way, though it does not start now ([com.oneuibook.siren.next.ui.PlayerMotion.pictured], [com.oneuibook.siren.next.ui.PlayerMotion.pagesKept]). */
     pictured: () -> Boolean = ready,
+    /** How wide they are laid out on this frame, dp, where the shell knows it ([com.oneuibook.siren.next.ui.PagesRoom.now]); null: only once they are measured. */
+    pageW: (() -> Float)? = null,
     openPlayer: () -> Unit,
 ) {
     val m = app.browse
@@ -157,9 +159,11 @@ internal fun Pages(
         val barFold = rememberBarFold(folds)
         val pillPlace = remember(h, foot, tablet, room, raise, dens) { Dock.pillPlace(h, foot, tablet, room, { barFold.value }) { raise() / dens.density } }
         val fieldPlace = remember(barGeo.stand, h, raise, dens) { barGeo.stand?.let { Dock.fieldPlace(it, h) { raise() / dens.density } } }
-        val cover = s.palette.corners.take(3)
+        val cover = remember(s.palette) { s.palette.corners.take(3) }
         // (the pages are what the bars' frost blurs, old Glass.Backdrop)
         val backdrop = rememberHazeState()
+        // (the width of [w] by the shell's own word, the pixels it is laid out in)
+        val widthNow = remember(pageW, head, dens) { pageW?.let { of -> { with(dens) { of().dp.roundToPx().toDp() - head.start - head.end }.value } } }
         // (the pages size their cards for the app's window, as the shell measured it)
         androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h, win.sideForms),
             com.oneuibook.siren.next.browse.LocalBarRoom provides barRoom,
@@ -170,11 +174,16 @@ internal fun Pages(
             com.oneuibook.siren.next.settings.LocalPreviewHost provides com.oneuibook.siren.next.settings.PreviewHost(win, kind.split && playerOpen),
             // (b105 item 7: the rails size their cards for the pages' own width)
             com.oneuibook.siren.next.browse.LocalPageW provides w,
+            com.oneuibook.siren.next.browse.LocalPageWNow provides widthNow,
             // (12-12 item 2: the song rows' playing mark)
             com.oneuibook.siren.next.browse.LocalNowPlaying provides com.oneuibook.siren.next.browse.nowPlaying(m.opening, s.track?.id?.value, s.playback.playing,
                 s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) })) {
             val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
-            BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).underPlayer(under).pictureWhile(com.oneuibook.siren.next.look.Without.PAGE_PICTURE) { pictured() || under().let { it > 0f && it < 1f } }.nestedScroll(fold),
+            // (the same ones each time: another width alone does not compose the pages, docs/STUTTER_ROUND5_PLAN.md W4)
+            val onWay = remember(under, pictured) {
+                Modifier.underPlayer(under).pictureWhile(com.oneuibook.siren.next.look.Without.PAGE_PICTURE) { pictured() || under().let { it > 0f && it < 1f } }
+            }
+            BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).then(onWay).nestedScroll(fold),
                 padding = pagePad, field = fieldPlace, cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on.
                 // ALBUM_STUTTER_PLAN S2: from the first step of the player's way on)

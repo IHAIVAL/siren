@@ -22,6 +22,10 @@ object LyricsHooks {
     const val PROBE_WEB_HOLD = 6
     /** How many probes there are, [PROBE_NONE] included. */
     const val PROBES = 7
+    /** (docs/STUTTER_ROUND5_PLAN.md W5; in [off] alone) The lines there, laid out, and nothing of them drawn. */
+    const val OFF_LINES = 8
+    /** ([off] alone) The clip round what a line shows of a press. */
+    const val OFF_LINE_CLIP = 9
 
     @JvmField @Volatile var begin: ((String) -> Long)? = null
     @JvmField @Volatile var end: ((String, Long) -> Unit)? = null
@@ -30,6 +34,14 @@ object LyricsHooks {
     var probe: Int
         get() = probeState.intValue
         set(v) { probeState.intValue = v }
+
+    /** What the app's own diagnosis has switched off beside [probe], several at a time: a bit for each number above. */
+    private val offState = androidx.compose.runtime.mutableIntStateOf(0)
+    var off: Int
+        get() = offState.intValue
+        set(v) { offState.intValue = v }
+    /** [what] is switched off, by either. */
+    fun out(what: Int): Boolean = probe == what || off shr what and 1 == 1
 
     /** (Siren 3.15.0) False: nothing of the lines is blurred (the sung words' glow, a caption coming and going), for a measurement. */
     private val blurState = androidx.compose.runtime.mutableStateOf(true)

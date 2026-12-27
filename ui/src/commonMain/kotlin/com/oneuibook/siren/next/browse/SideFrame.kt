@@ -176,9 +176,6 @@ internal class RowWay(private val f: SideForm) {
     }
 }
 
-/** The handle is off a line from this on, dp (0.5 until 12-27: the page turns on half the way now, twice as fast for the handle's). */
-private const val LINE_OFF = 0.25f
-
 internal val LocalRowWay = staticCompositionLocalOf<RowWay?> { null }
 
 /** The end of a song's row ([RowWay.tail]). */
@@ -204,14 +201,16 @@ internal fun rememberSideForm(pad: Float): SideForm? {
     val bar = LocalBarRoom.current
     val move = LocalSplitMove.current
     val form = remember(win, w, top, bar, move, pad) { SideForm(w, win.h, top, bar, win, move, pad) }
-    val now = rememberUpdatedState(move?.toW ?: 0f)
-    val between = move?.lines?.zipWithNext()?.firstOrNull { (wide, narrow) ->
-        now.value <= wide - LINE_OFF && now.value >= narrow + LINE_OFF && PageForm.of(wide, win.h, win.w, win.h, true).columns
-    }
-    if (between == null || form.stage != SideForm.Stage.BESIDE) return form
-    return remember(win, between, top, bar, pad) {
-        val (wide, narrow) = between
-        SideForm(wide, win.h, top, bar, win, SplitMove({ (wide - now.value) / (wide - narrow) }, narrow), pad, beside = true)
+    val now = rememberUpdatedState(move?.now ?: { 0f })
+    // (only as the handle leaves a line or comes to one: where it is between them is read as things are laid out)
+    val between by remember(move?.lines, win) { computedStateOf { move?.lines?.zipWithNext()?.firstOrNull { (wide, narrow) ->
+        now.value() <= wide - SplitMove.LINE_OFF && now.value() >= narrow + SplitMove.LINE_OFF && PageForm.of(wide, win.h, win.w, win.h, true).columns
+    } } }
+    val way = between
+    if (way == null || form.stage != SideForm.Stage.BESIDE) return form
+    return remember(win, way, top, bar, pad) {
+        val (wide, narrow) = way
+        SideForm(wide, win.h, top, bar, win, SplitMove({ (wide - now.value()) / (wide - narrow) }, narrow), pad, beside = true)
     }
 }
 

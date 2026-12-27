@@ -111,12 +111,16 @@ fun NowStrip(
             shadow = 0.30f, rawTint = true, part = com.oneuibook.siren.next.look.Without.STRIP_GLASS))
         // (§3: the rest over the mirror with the lyric preview's letter shadow while the strip is not the sheet's head)
         Box(Modifier.fillMaxSize().then(if (face || head) Modifier.pictureWhile(com.oneuibook.siren.next.look.Without.STRIP_PICTURE, moves) else Modifier.testTag(TAG_STRIP_BARE).graphicsLayer { renderEffect = if (letterShadowOff) null else previewShadow(density) })) {
+        // (its two numbers alone: read out of [at], the strip and its shadow's blur were drawn anew on each frame of a way
+        // on which only its place is another, docs/STUTTER_ROUND5_PLAN.md §10-4)
+        val grip by live { 1f - at().wide }
+        val gripUp by live { at().sheet.coerceIn(0f, 1f) }
         Canvas(Modifier.fillMaxSize()) {
-            val now = at()
-            val g = 1f - now.wide
+            if (com.oneuibook.siren.next.look.Trial.STRIP_AGAIN.now) at()
+            val g = grip
             if (g > 0.01f) {
                 val gw = 36.dp.toPx(); val gh = 5.dp.toPx(); val gy = 7.dp.toPx()
-                drawRoundRect(ink.copy(alpha = 0.8f * (0.35f + 0.65f * now.sheet.coerceIn(0f, 1f)) * g),
+                drawRoundRect(ink.copy(alpha = 0.8f * (0.35f + 0.65f * gripUp) * g),
                     Offset(size.width / 2 - gw / 2, gy), Size(gw, gh), CornerRadius(gh / 2))
             }
         }

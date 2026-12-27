@@ -113,6 +113,8 @@ fun KaraokeLyricsView(
     // pictures round it are made as the song goes on; shown again, it goes on from there. False: as published, but for a
     // new list's first place, which is the sung line's)
     standing: Boolean = false,
+    // (Siren: how strongly the view is shown, read as it is drawn, on the viewport's one layer; null: whole, as published)
+    strength: (() -> Float)? = null,
 ) {
     val currentProvider by rememberUpdatedState(currentPosition)
     val timeProvider = remember { { currentProvider() } }
@@ -281,7 +283,7 @@ fun KaraokeLyricsView(
                 modifier =
                     Modifier.fillMaxSize()
                         .then(followModifier)
-                        .lyricsViewportEffects(topFade, bottomFade, anchorOffset, blendMode, footEdge, footFade),
+                        .lyricsViewportEffects(topFade, bottomFade, anchorOffset, blendMode, footEdge, footFade, strength),
             ) { itemIndex ->
                 val index = sourceIndices[itemIndex]
                 val line = lyrics.lines[index]

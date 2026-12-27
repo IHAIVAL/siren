@@ -1,0 +1,47 @@
+package com.oneuibook.siren.next.ui
+
+import android.view.View
+import android.view.ViewGroup
+
+/**
+ * The layers of Compose's nodes in a window that are drawn anew with the next frame, each by its size, "938x180": what a phone does
+ * for one of them it does again, the blur of its effect too. (On a test's canvas everything is drawn each time, whether or not
+ * it would be on a phone. Compose shows its layers to nobody: read by reflection.)
+ */
+internal object RecordedLayers {
+    private val found = HashMap<Pair<Class<*>, String>, Any?>()
+    private fun supers(c: Class<*>) = generateSequence<Class<*>>(c) { it.superclass }
+    private fun field(o: Any, name: String): Any? = (found.getOrPut(o.javaClass to "f$name") {
+        supers(o.javaClass).firstNotNullOfOrNull { c -> c.declaredFields.firstOrNull { it.name == name } }?.apply { isAccessible = true }
+    } as java.lang.reflect.Field?)?.get(o)
+    private fun call(o: Any?, name: String): Any? = if (o == null) null else (found.getOrPut(o.javaClass to "m$name") {
+        supers(o.javaClass).firstNotNullOfOrNull { c -> c.declaredMethods.firstOrNull { it.parameterCount == 0 && !java.lang.reflect.Modifier.isStatic(it.modifiers) && it.name.split('-', '$')[0] == name } }?.apply { isAccessible = true }
+    } as java.lang.reflect.Method?)?.invoke(o)
+    private fun root(v: View): Any? = if (v.javaClass.name.endsWith(".AndroidComposeView")) call(v, "getRoot")
+        else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { root(g.getChildAt(it)) } }
+
+    /** Of all [layers], how many there are, too: none seen at all is a walk that no longer finds them. */
+    class Seen(val layers: Int, val anew: List<String>)
+
+    fun of(decor: View): Seen {
+        var n = 0; val anew = ArrayList<String>()
+        fun node(node: Any) {
+            val chain = call(node, "getNodes")
+            val inner = call(chain, "getInnerCoordinator")
+            var at = call(chain, "getOuterCoordinator")
+            while (at != null) {
+                call(at, "getLayer")?.let { layer ->
+                    n++
+                    val size = field(layer, "size") as? Long
+                    if (size != null && field(layer, "isDirty") == true) anew += "${(size shr 32).toInt()}x${size.toInt()}"
+                }
+                if (at === inner) break
+                at = call(at, "getWrapped")
+            }
+            val kids = call(node, "getZSortedChildren") ?: return
+            for (k in (field(kids, "content") as Array<*>).take(call(kids, "getSize") as Int)) node(k!!)
+        }
+        node(root(decor)!!)
+        return Seen(n, anew)
+    }
+}

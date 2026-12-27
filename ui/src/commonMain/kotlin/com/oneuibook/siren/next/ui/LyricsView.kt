@@ -300,6 +300,11 @@ fun LyricsPage(
     onShare: ((List<Shown>, Int) -> Unit)? = null,
     /** [anchor], dp, where it goes with the player: read as the lines are laid out, so nothing is composed for it. */
     anchorNow: (() -> Float)? = null,
+    /**
+     * The page's strength on its way in and out, given to the one layer its lines are in anyway ([LyricsKeep.Page.inOneLayer]); null:
+     * the box round the page has it. Read as it is drawn.
+     */
+    strength: (() -> Float)? = null,
 ): Unit = OwnSizes {
     val (main, sub) = remember(style) { styles(style) }
     if (lines.none { !it.credit && it.startMs >= 0 }) {
@@ -345,6 +350,7 @@ fun LyricsPage(
         footEdge = footEdge,
         footFade = com.oneuibook.siren.next.layout.Layout.LYRICS_FOOT_FADE.dp,
         standing = unseen,
+        strength = strength,
     )
 }
 

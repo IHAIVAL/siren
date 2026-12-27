@@ -58,6 +58,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.keep.ArtistFetch
 import com.oneuibook.siren.next.keep.ArtistKeep
+import com.oneuibook.siren.next.playback.free
 import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.max
@@ -234,7 +235,7 @@ object ArtistMotion {
                     }
                     override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {}
                     override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
-                        player.release(); shown = false; surface?.release(); surface = null; return true
+                        player.release(); shown = false; players.free(surface, st); surface = null; return false
                     }
                     // (a picture drawn into the view is a picture, whether or not the player said so)
                     override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {
