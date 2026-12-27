@@ -302,7 +302,7 @@ private fun HomeUse.OfYtm() {
                 if (shown == null || st.failed) Column(sides) {
                     Note(stringResource(R.string.ytm_library_failed))
                     WordButton(stringResource(R.string.retry), Modifier.padding(top = 14.dp)) { again++ }
-                } else NothingOf(YtmNothing.ofFeed(shown, ytmLost()), m, a, sides) { YtmAges.clear(); again++ }
+                } else NothingOf(YtmNothing.ofFeed(shown, ytmLost()), app.browse, a, sides) { YtmAges.clear(); again++ }
             }
             else -> {
                 if (account == null) item(key = "signin") {
