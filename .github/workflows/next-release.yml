@@ -136,8 +136,9 @@ jobs:
           grep -q "TelemetryInitializer" /tmp/manifest.txt && { echo "::error::ai.onnxruntime.TelemetryInitializer is in the manifest"; exit 1; }
           # 3.15.0 (user card 12-23 "정식 버전에서는 빼기"): nothing of the watch in the release, above all not Google's closed library
           # that talks to it (next/build.gradle.kts, withWatch). A release that has the watch again takes these lines out
+          # (26.1228.1: the one gms name let through is Android Auto's, by which the car finds the app: a name in our manifest, no library)
           W="$(unzip -p "$APK" 'classes*.dex' | grep -aoE 'Lcom/(google/android/gms|oneuibook/siren/next/(watch/(install/)?[A-Z]|settings/Watch))[A-Za-z/]*;' | grep -v '/next/watch/Watch;' | sort -u || true)
-          $(grep -iE 'gms|wearable|watch' /tmp/manifest.txt || true)
+          $(grep -iE 'gms|wearable|watch' /tmp/manifest.txt | grep -vF '="com.google.android.gms.car.application"' || true)
           $(unzip -l "$APK" | grep -iE 'assets/(watch|licenses/.*watch)' || true)
           $(unzip -p "$APK" 'assets/licenses/*' | grep -a 'com.google.android.gms' || true)"
           [ -z "$(echo "$W" | tr -d ' \n')" ] || { echo "::error::the release has something of the watch in it"; echo "$W" | head -40; exit 1; }
