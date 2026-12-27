@@ -90,6 +90,21 @@ fn bare(path: &str) -> &str {
     path.split('?').next().unwrap_or(path)
 }
 
+/// `tag` ("ko-KR", "ja") as a request asks for it, English after it: Spotify's names where it has none in that language.
+pub fn accept_language(tag: &str) -> String {
+    let language = tag.split('-').next().unwrap_or(tag);
+    let own = if language == tag {
+        tag.to_owned()
+    } else {
+        format!("{tag},{language};q=0.9")
+    };
+    match language {
+        "" => "en".into(),
+        "en" => own,
+        _ => format!("{own},en;q=0.5"),
+    }
+}
+
 // ---- why there is no answer
 
 #[derive(Clone, Debug, PartialEq)]
@@ -149,6 +164,8 @@ pub trait Phone: Send + Sync {
     fn token(&self) -> Result<String, Failure>;
     /// The next [`token`](Self::token) is a new one.
     fn expire(&self);
+    /// The app's language ("ko-KR"): what songs, artists and albums are to be called in.
+    fn language(&self) -> String;
     fn text(&self, name: &str) -> Option<String>;
     fn int(&self, name: &str) -> i32;
     fn long(&self, name: &str) -> i64;
@@ -537,10 +554,12 @@ impl Api {
         first: bool,
     ) -> Result<Option<Value>, Failure> {
         let bearer = format!("Bearer {}", self.phone.token()?);
+        let language = accept_language(&self.phone.language());
         let mut request = Request::api(method, url)
             .only(HOSTS)
             .header("Authorization", &bearer)
-            .header("Accept", "application/json");
+            .header("Accept", "application/json")
+            .header("Accept-Language", &language);
         if let Some(body) = body.or(matches!(method, "PUT" | "POST").then_some("")) {
             request = request.header("Content-Type", "application/json");
             request.body = Some(body.into());

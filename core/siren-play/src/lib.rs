@@ -27,7 +27,7 @@ pub use shared::{Added, Shared, entry_of};
 pub use shell::{Curve, Look, Setting, Settings, Shell};
 pub use sleep::fade_level;
 pub use stand_in::{answers, nameless, stand_in_place};
-pub use store::{Store, Watcher};
+pub use store::{Names, Store, Watcher};
 
 use book::Book;
 use host::{Host, Nobody};

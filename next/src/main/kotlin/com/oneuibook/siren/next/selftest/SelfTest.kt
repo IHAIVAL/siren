@@ -817,6 +817,9 @@ object SelfTest {
                 me.done("FAIL", e.javaClass.simpleName + ": " + e.message, null, SystemClock.elapsedRealtime() - t0)
             }
         }
+        val names = add("spotify", "a song's name in the app's language (Web API)")
+        if (!app.auth.loggedIn || left > 0) names.done("SKIP", "not signed in, or Spotify asks to wait")
+        else runCatching { com.oneuibook.siren.next.spotify.SongNames.probe(app.api) }.let { names.done("INFO", it.getOrNull() ?: ("not asked: " + it.exceptionOrNull()?.message)) }
         webPlayer(app)
         previewClip(app)
         canvas(app)
