@@ -174,8 +174,8 @@ object ShareCard {
     internal fun cut(c: Canvas, at: RectF, r: Float = round(at.width())) =
         c.drawRoundRect(at, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
 
-    /** The plateau's card at [at], its lights as they stand at [t] s. [small]: they are drawn on it, [SMALL] times smaller, and from there (they have no edges; a software canvas takes 40 ms for them at full size). */
-    internal fun face(c: Canvas, at: RectF, art: Art?, t: Double, small: Bitmap? = null) {
+    /** The plateau's card at [at], its lights as they stand at [t] s. [small]: they are drawn on it, [fine] times smaller, and from there (they have no edges; a software canvas takes 40 ms for them at full size). */
+    internal fun face(c: Canvas, at: RectF, art: Art?, t: Double, small: Bitmap? = null, fine: Float = SMALL) {
         val r = PLATEAU_R * D
         val colours = (art?.palette ?: Palette.DEFAULT).corners.map { androidx.compose.ui.graphics.Color(it) }
         fun on(c: Canvas, draw: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit) =
@@ -184,9 +184,9 @@ object ShareCard {
         c.translate(at.left, at.top)
         if (small != null) {
             small.eraseColor(0)
-            on(Canvas(small).apply { scale(1f / SMALL, 1f / SMALL) }) { glowFace(colours, t, dark = true) }
+            on(Canvas(small).apply { scale(1f / fine, 1f / fine) }) { glowFace(colours, t, dark = true) }
             c.drawRoundRect(0f, 0f, at.width(), at.height(), r, r, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                shader = BitmapShader(small, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setScale(SMALL, SMALL) }) }
+                shader = BitmapShader(small, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setScale(fine, fine) }) }
             })
         }
         on(c) {
@@ -204,8 +204,9 @@ object ShareCard {
     }
 
     /** What [face] draws the lights of a card at [at] on. */
-    internal fun small(at: RectF): Bitmap = Bitmap.createBitmap(ceil(at.width() / SMALL).toInt(), ceil(at.height() / SMALL).toInt(), Bitmap.Config.ARGB_8888)
-    private const val SMALL = 4f
+    internal fun small(at: RectF, fine: Float = SMALL): Bitmap = Bitmap.createBitmap(ceil(at.width() / fine).toInt(), ceil(at.height() / fine).toInt(), Bitmap.Config.ARGB_8888)
+    internal const val SMALL = 4f
+    internal const val COARSE = 8f
 
     // ---- the letters ----
 

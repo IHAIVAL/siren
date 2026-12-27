@@ -229,8 +229,14 @@ internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val 
         return if (u <= 0f || u >= 1f) 0f else LIGHTS * span / (2f * PI.toFloat()) * (1f - cos(2f * PI.toFloat() * u))
     }
 
-    /** Draws frames, one after another; one of these for each thread that does. */
-    inner class Brush {
+    init { (listOfNotNull(still, parts.under, parts.over) + lines.flatMap { l -> listOf(l.main.b) + l.under.map { it.b } }).forEach { it.prepareToDraw() } }
+
+    /**
+     * Draws frames, one after another; one of these for each thread that does. [coarse]: for the picker, where a picture is a quarter
+     * as wide as its file: the lights, which have no edges, are drawn half as fine (on the PC they are drawn on the window's own thread).
+     */
+    inner class Brush(coarse: Boolean = false) {
+        private val fine = if (coarse) ShareCard.COARSE else ShareCard.SMALL
         private val p = Paint(Paint.FILTER_BITMAP_FLAG)
         private val cut = Paint().apply { blendMode = BlendMode.DST_IN }
         private var small: Bitmap? = null
@@ -243,7 +249,7 @@ internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val 
             if (f.still) { c.drawBitmap(still, 0f, 0f, p); return }
             c.drawBitmap(parts.under, 0f, 0f, p)
             // (the phone's screen draws the lights at their full size by itself)
-            parts.at?.let { at -> ShareCard.face(c, at, art, f.glow.toDouble(), if (c.isHardwareAccelerated) null else small ?: ShareCard.small(at).also { small = it }) }
+            parts.at?.let { at -> ShareCard.face(c, at, art, f.glow.toDouble(), if (c.isHardwareAccelerated) null else small ?: ShareCard.small(at, fine).also { small = it }, fine) }
             parts.over?.let { c.drawBitmap(it, 0f, 0f, p) }
             parts.hole?.let { ShareCard.cut(c, it) }
             for ((i, l) in lines.withIndex()) {

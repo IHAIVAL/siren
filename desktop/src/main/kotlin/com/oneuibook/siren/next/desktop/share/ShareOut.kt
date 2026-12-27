@@ -24,6 +24,8 @@ internal class ShareOut(private val dir: File) {
     @Volatile var dragging = false
     /** For the report: what went wrong last. */
     @Volatile var says = ""
+    /** Nothing was changed for this long, ms: the pictures' files are made, for dragging. A test has its own. */
+    var settled = 300L
     /** The clipboard; a test has its own. */
     var clipboard: (Transferable) -> Unit = { Toolkit.getDefaultToolkit().systemClipboard.setContents(it, null) }
 
