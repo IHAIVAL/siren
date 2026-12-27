@@ -36,9 +36,9 @@ data class SongCols(val album: Boolean = false, val length: Boolean = false, pri
     companion object {
         private val ROW = { 0f }
         val NONE = SongCols()
-        /** From rows this wide on, dp. */
+        /** From rows this wide on, dp. (12-27: the album's from 550, was 560: beside the player's one place the Tab S10+'s page is 555, was 563 at a third) */
         const val LENGTH_FROM = 420f
-        const val ALBUM_FROM = 560f
+        const val ALBUM_FROM = 550f
         /** The album's part of the row, and the length's room, dp. */
         const val ALBUM_PART = 0.27f
         const val LENGTH_W = 52f
