@@ -1,3 +1,12 @@
+## 26.1227.3
+
+- **Whole-window player**: the cover and the Canvas fill the left side, and the glass card with the controls is larger.
+- **Canvas button**: turn the Canvas off and on right next to the heart in the player.
+- **Pick the player's look**: words alone, glass, or glass with the cover's glow, in Settings > Theme and colours > Player.
+- **Song names in one language**: a Spotify song's title and artist are the same in lists and in the player. Albums of several discs have disc headings.
+- **Lyrics share window**: picking lines and watching the videos should stutter less.
+- **Other PCs' names**: another PC shows up under its own name in the device list. The phone or tablet connected to both needs the new version too.
+
 ## 26.1227.2
 
 - **Pick the sound output**: choose the speakers or headphones in the device menu or in Settings > Sound. Spotify lossless follows it too, after a stop of a few seconds. If the one you picked is disconnected, the music stops.

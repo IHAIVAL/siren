@@ -19,7 +19,7 @@ plugins {
 }
 
 // The day the build is given (YY.MMDD.R, R = its order that day; user 12-27), the phone's form too; the same as VERSION in Main.kt.
-version = "26.1227.2"
+version = "26.1227.3"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {

@@ -105,6 +105,7 @@ class SirenApp : Application() {
     val lyricClock = com.oneuibook.siren.next.state.LyricClock()
     lateinit var browse: com.oneuibook.siren.next.browse.BrowseModel
         internal set // the behaviour tests put in a signed-in fixture library
+    private lateinit var names: com.oneuibook.siren.next.spotify.SongNames
     lateinit var lyrics: LyricsStore
     /** Lyrics linked to a song by hand (the Aa menu's "가사 직접 연결"). */
     lateinit var lyricsLink: com.oneuibook.siren.next.lyrics.LyricsLink
@@ -283,6 +284,13 @@ class SirenApp : Application() {
         if (level >= TRIM_MEMORY_RUNNING_LOW) com.oneuibook.siren.next.ui.LyricsMemory.letGo()
         @Suppress("DEPRECATION")
         if ((level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL) && ::browse.isInitialized) browse.letGo()
+    }
+
+    /** (the language, of the phone or of Siren alone: songs are called in it, and Spotify's page speaks it) */
+    override fun onConfigurationChanged(c: android.content.res.Configuration) {
+        super.onConfigurationChanged(c)
+        if (!::names.isInitialized) return
+        io.execute { if (names.speaks()) { com.oneuibook.siren.next.spotify.SpotifyOpen.reword(); main.post { browse.refresh++ } } }
     }
 
     override fun onLowMemory() {
@@ -565,6 +573,11 @@ class SirenApp : Application() {
             likedIo = Executors.newSingleThreadExecutor { Thread(it, "siren-liked").apply { isDaemon = true } },
         )
         browse.local = library
+        // (this phone's own web player tells of a new song every few minutes with the screen off: no page is started for that)
+        names = com.oneuibook.siren.next.spotify.SongNames(store, browse.spotify, prefs, { io.execute(it) }) {
+            onScreen && !spotify.inAppActive
+        }
+        names.speaks()
         if (!ci) { browse.links = sameSong.links; browse.elsewhere = sameSong }
         com.oneuibook.siren.next.browse.SearchMerge.first = { has -> com.oneuibook.siren.next.playback.PlayOrder.from(has, prefs, sameSong.usable()) }
         // (ARTIST_PAGE_PLAN K5: "my" artists' page answers kept in the data folder too)
@@ -807,6 +820,7 @@ class SirenApp : Application() {
         scope.launch {
             store.state.collect { s ->
                 val t = s.track
+                names.follow(s)
                 if (t != null && t.id != tempoFor) {
                     tempoFor = t.id
                     tempo.request(t) { bpm -> main.post { store.update { st -> if (st.track?.id == t.id && st.bpm != bpm) st.copy(bpm = bpm) else st } } }

@@ -92,6 +92,7 @@ import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.spotify.Http
+import com.oneuibook.siren.next.spotify.SongNames
 import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.spotify.SpotifyAuth
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
@@ -170,6 +171,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     val soloist: PcSoloist
     val device: OneSpotifyDevice
     val connect: SpotifyPlayback
+    /** What Spotify's songs are called, whoever plays them. */
+    val songNames: SongNames
     /** The Spotify account. */
     val account = PcSpotifyAccount(this)
     val ytm: PcYtm
@@ -271,6 +274,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         Quality.wayOf = { wordsOf(exclusive.way, it) }
         OutputDevice.alsoHere = { Pc.isHere(it.name, it.type) }
         connect = SpotifyPlayback(store, api, prefs, device, io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
+        songNames = SongNames(store, browse.spotify, prefs, { io.execute(it) }) { !connect.inAppActive || device.hifi }
+        songNames.speaks()
         device.listener = hearsSpotify()
         outputs.listener = hearsOutputs()
         connect.onProblem = { p -> main.post { play.problem(p) } }
@@ -396,6 +401,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         // (songs without a name for their artist have the app's word there)
         folders.regroup()
         browse.refresh++
+        io.execute { if (songNames.speaks()) { SpotifyOpen.reword(); main.post { browse.refresh++ } } }
         // (translations into Korean are looked for in Korean alone)
         if (korean != PcLanguage.korean && !keepLyrics) lyrics.reset(store.value, clearDisk = true)
     }

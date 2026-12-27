@@ -129,6 +129,11 @@ class BrowseModel(
     /** The playing cover's colour for the "album" accent (0: none yet); the shell sets it. */
     var coverAccent by mutableStateOf(0)
 
+    /** The pages in a colour of their own (an album's, an artist's), while they are made. */
+    internal val pageColours = androidx.compose.runtime.mutableStateMapOf<Shown, androidx.compose.ui.graphics.Color>()
+    /** That of the page shown now; null: it stands on the theme's ground. */
+    internal val pageColour: androidx.compose.ui.graphics.Color? get() = stack().let { pageColours[Shown(tab, it.size, it.lastOrNull())] }
+
     /** Settings > Spotify account > sign out: the sign-in, the kept answers and the profile go. */
     fun logout(a: BrowseActions) {
         auth?.logout()

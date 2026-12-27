@@ -47,7 +47,7 @@ import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
 /** The day this build is given, and its order that day (YY.MMDD.R): a phone and a PC build that belong together have the same one. */
-const val VERSION = "26.1227.2"
+const val VERSION = "26.1227.3"
 
 /**
  * `--check <folder>` and `--shots <folder> <size> [short or pull]`: what CI runs, see [SelfCheck] and [Shots]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and

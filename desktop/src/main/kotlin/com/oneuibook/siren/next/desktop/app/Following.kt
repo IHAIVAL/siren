@@ -100,6 +100,7 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
             app.store.state.collect { s ->
                 Meter.frames.playing = s.playback.playing
                 val t = s.track
+                app.songNames.follow(s)
                 if (t != null && t.id != tempoFor) {
                     tempoFor = t.id
                     tempo.request(t) { bpm -> app.main.post { app.store.update { if (it.track?.id == t.id && it.bpm != bpm) it.copy(bpm = bpm) else it } } }
