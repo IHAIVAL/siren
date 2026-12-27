@@ -15,7 +15,7 @@
 - **공식 문서** (`…/soloist/reference/websocket-api`, 12-27에 다시 읽음): Soloist는 곡, 상태, 빠르기, **음질이 바뀔 때마다** `playback_state` 전체를 스스로 보냄. 그래서 따로 묻지 않음.
 - **자가 진단**(폰, "Siren link"): 다른 Siren이 음질을 말하는지(`tells its Spotify quality: FLAC`), 지금 어느 길로 보는지와 그 음질(`shown from CONNECT Speaker, its quality: …`). 기기와 곡 이름 없음.
 - **어느 커밋을 가져가나**: 고침 자체는 `185630b2a`(문서 `0a24311c6`)로, 폰 줄과 PC 줄이 모두 가진 `3ea8227a9` 바로 위라 어느 쪽에나 그대로 합쳐짐(PC는 이것만). 폰은 이 브랜치의 끝: 폰 줄 `4ap90z`의 3.22.0(`21de0a8c1`)을 합치고, 폰의 무손실 재생기도 음질이 바뀌면 다른 기기에 말하게 이었음(`SirenApp`의 `onQuality`).
-- **확인한 것**: 코어(`fmt`, `clippy`, 테스트 전부), PC의 `OnePcTest`·`SoloistAppTest`·`SoloistNowTest`·`SpotifySoloistTest`·`PcSpotifyDeviceTest`·`LinkTest`·조작 테스트, 폰은 3.22.0과 합친 상태로 단위 테스트 전부(이 컴퓨터의 메모리가 모자라 셋으로 나눠 돌림)와 동작 테스트 `DeviceMenuShellTest`·`LosslessSetupTest`·`LyricsLinkFieldTest`·`PlateauBareQualityTest`. **안 돌린 것**: 나머지 동작 테스트, 메서드 크기, PC 테스트 전체. 실기기에서는 본 적 없음.
+- **확인한 것**: 코어(`fmt`, `clippy`, 테스트 전부), PC의 `OnePcTest`·`SoloistAppTest`·`SoloistNowTest`·`SpotifySoloistTest`·`PcSpotifyDeviceTest`·`LinkTest`·조작 테스트, 폰은 3.22.0과 합친 상태로 단위 테스트 전부(이 컴퓨터의 메모리가 모자라 셋으로 나눠 돌림)와 동작 테스트 `DeviceMenuShellTest`·`LosslessSetupTest`·`LyricsLinkFieldTest`·`PlateauBareQualityTest`. **안 돌린 것**: 나머지 동작 테스트, 메서드 크기, PC 테스트 전체. PC 줄 `h2ucww`의 `fe145b790`(0.16.0)과 `0a24311c6`을 합친 상태에서도 `OnePcTest`·`SoloistAppTest`·`LinkTest`·무손실 조작 테스트가 통과함. 실기기에서는 본 적 없음.
 - **다른 브랜치와**: `8k2tqs`(기기 이름)와는 이 문서만 겹침. 폰 줄 3.22.0과 `8k2tqs`를 합칠 때 겹치는 `output/SignalProbe.kt`는 이 고침과 무관함(3.22.0의 `piped`를 두고 이름만 `Outputs.nameOf`로).
 
 [실기기] **폰(태블릿)과 PC가 모두 새 빌드여야 함**
