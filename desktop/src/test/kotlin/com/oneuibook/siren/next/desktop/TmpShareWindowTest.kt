@@ -93,6 +93,10 @@ class TmpShareWindowTest : PcDrawRig() {
         songs()
         sing()
         ui { val l = app.library.songs.sortedBy { it.trackNo }; app.play.playLocal(l, 0, l[0].albumKey, "x") }
+        // how late a wait on the window's thread ends
+        val late = java.util.concurrent.CopyOnWriteArrayList<Long>()
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withContext(Dispatchers.Main) { for (ms in listOf(13L, 21L, 25L, 29L)) repeat(40) { val t = System.nanoTime(); kotlinx.coroutines.delay(ms); late += System.nanoTime() - t - ms * 1_000_000 } } }
+        late.chunked(40).zip(listOf(13, 21, 25, 29)).forEach { (l, ms) -> l.sorted().let { s -> say.append("wait of $ms late by med ${ms(s[20])} p90 ${ms(s[36])} max ${ms(s.last())}\n") } }
         for (way in if (win) listOf("main", "whole") else listOf(System.getenv("REAL_WINDOW"))) one(way)
         if (win) throw AssertionError("MEASURED\n" + say)
     }
