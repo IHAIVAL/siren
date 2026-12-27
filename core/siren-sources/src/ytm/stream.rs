@@ -32,10 +32,6 @@ const MEDIA_HOSTS: &str = ".googlevideo.com";
 pub const EXPIRY_MARGIN_MS: i64 = 10 * 60_000;
 /// A visitor id is kept this long before a new one is asked for.
 pub const VISITOR_MS: i64 = 6 * 3_600_000;
-/// About one visitor id in four never works (InnerTubeX's measure of 12-25): a song it is refused for is asked for again
-/// with this many others at most, and when none of them helped, no more are asked for this long: it was not the id.
-const OTHER_VISITORS: usize = 2;
-pub const VISITOR_REST_MS: i64 = 5 * 60_000;
 /// b97 (user 12-13 "유튜브 뮤직 1분 넘어가면 끊기는거였네"): some clients' addresses serve the first megabyte and refuse every
 /// range after it (BitChord's measured "CDN 403 after 1 MiB"; at ~130 kbps that is the minute the song stopped at). So, as
 /// BitChord does (its approach, no code), an address is trusted only after one full-size range from past that point came
@@ -366,8 +362,6 @@ pub struct Premium {
     pub line: Option<String>,
     /// The account asked for it without the token that YouTube lets Premium alone go without.
     pub tokenless: bool,
-    /// Nobody is signed in, and YouTube did not take the visitor id the player asked with.
-    pub visitor_refused: bool,
 }
 
 pub trait Host: Send + Sync {
@@ -397,8 +391,6 @@ pub struct Streams {
     /// Runs the first range's fetch beside the check ([Streams::checked]); None: it is not fetched ahead.
     beside: Option<Runner>,
     visitor: Mutex<Option<(String, i64)>>,
-    /// Until when no other visitor id is asked for in place of a refused one.
-    visitor_rest: Mutex<i64>,
     cache: Mutex<HashMap<String, Audio>>,
     /// One search at a time for a song, and when the last one that found nothing was over.
     asking: Mutex<HashMap<String, Arc<Mutex<Option<Instant>>>>>,
@@ -440,19 +432,6 @@ struct Asked {
     steps: Vec<String>,
 }
 
-/// One turn of asking everybody for a song, all with the same visitor id.
-#[derive(Default)]
-struct Turn {
-    visitor: Option<String>,
-    /// The turn before this one had another id: whose answer did not hang on it is not asked again.
-    again: bool,
-    /// YouTube asked for a sign-in, and the id was changed for that already.
-    renewed: bool,
-    /// Something was refused that another visitor id may get; and to the app's own player.
-    doubt: bool,
-    players: bool,
-}
-
 /// Why an address is not played: its bytes past the first megabyte did not come.
 struct Denied {
     why: String,
@@ -477,7 +456,6 @@ impl Streams {
             now,
             beside,
             visitor: Mutex::default(),
-            visitor_rest: Mutex::default(),
             cache: Mutex::default(),
             asking: Mutex::default(),
             refused: Mutex::default(),
@@ -728,84 +706,15 @@ impl Streams {
         hold(&self.cache).remove(video);
     }
 
-    /// Everybody asked for [video] in turn. When nobody gave it and it may be the visitor id that was refused, once more with
-    /// another: YouTube decides by the id whether a client that proves nothing gets a song at all, only its first minute, or
-    /// all of it, and an id it dislikes stays so for as long as it is kept (12-27, InnerTubeX's findings of 12-25).
     fn ask_all(&self, video: &str, itag: i32, asked: &mut Asked) -> Option<Audio> {
         let t = Instant::now();
-        let mut turn = Turn {
-            visitor: self.visitor(false),
-            ..Turn::default()
-        };
+        let mut visitor = self.visitor(false);
         asked.steps.push(format!("visitor id {} ms", ms(t)));
         asked.lines.push(String::new());
-        let mut others = 0;
-        loop {
-            let found = self.ask_turn(video, itag, &mut turn, asked);
-            let sent = if turn.visitor.is_some() { "sent" } else { "none" };
-            asked.lines[0] = format!("video {video}, visitor id {sent}");
-            if found.is_some() && turn.players {
-                self.age_visitor(turn.visitor.as_deref());
-            }
-            if found.is_some() || !turn.doubt {
-                return found;
-            }
-            let t = Instant::now();
-            let other = (others < OTHER_VISITORS).then(|| self.other_visitor(turn.visitor.as_deref()));
-            let Some(other) = other.flatten() else {
-                if others > 0 {
-                    *hold(&self.visitor_rest) = self.now() + VISITOR_REST_MS;
-                }
-                return None;
-            };
-            others += 1;
-            asked.steps.push(format!("another visitor id {} ms", ms(t)));
-            asked.lines.push("with another visitor id:".into());
-            turn = Turn {
-                visitor: Some(other),
-                again: true,
-                players: turn.players,
-                ..Turn::default()
-            };
+        if let Some(a) = self.ask_premium(video, itag, visitor.as_deref(), asked) {
+            return Some(a);
         }
-    }
-
-    /// The app's player was refused with [refused], another client gave the song: it plays, and the next song asks with a new
-    /// id. (An id as young as that is left: it is not the id every time.)
-    fn age_visitor(&self, refused: Option<&str>) {
-        let now = self.now();
-        if let Some((v, at)) = &mut *hold(&self.visitor)
-            && Some(&**v) == refused
-            && now - *at >= VISITOR_REST_MS
-        {
-            *at = now - VISITOR_MS;
-        }
-    }
-
-    /// A visitor id in place of [refused]: the one another song's search has changed it to by now, else a new one. What was
-    /// refused to the old one is forgotten with it (not what was refused to the account, which does not go by it). None:
-    /// there is none, or the last ones did not help either.
-    fn other_visitor(&self, refused: Option<&str>) -> Option<String> {
-        let other = |v: &String| Some(&**v) != refused;
-        let changed = self.visitor(false).filter(other);
-        let resting = self.now() < *hold(&self.visitor_rest);
-        let v = match changed {
-            None if !resting => self.visitor(true).filter(other),
-            v => v,
-        }?;
-        hold(&self.refused).retain(|(_, client), _| account_profile(client).is_some());
-        hold(&self.demoted).retain(|client, _| account_profile(client).is_some());
-        Some(v)
-    }
-
-    /// The app's player, then the signed-out clients, all with [turn]'s visitor id.
-    fn ask_turn(&self, video: &str, itag: i32, turn: &mut Turn, asked: &mut Asked) -> Option<Audio> {
-        if !turn.again || std::mem::take(&mut turn.players) {
-            let found = self.ask_premium(video, itag, turn, asked);
-            if found.is_some() {
-                return found;
-            }
-        }
+        let mut renewed = false;
         for c in self.order() {
             let label = c.label();
             if self.is_refused(video, &label) {
@@ -816,16 +725,15 @@ impl Streams {
                 continue;
             }
             let t = Instant::now();
-            let mut answer = self.ask(video, c, turn.visitor.as_deref());
+            let mut answer = self.ask(video, c, visitor.as_deref());
             // (asked to sign in: the visitor id kept may be the one refused; a new one, once, then the same client again)
-            if answer.status == LOGIN && !turn.renewed && !turn.again {
-                turn.renewed = true;
-                if let Some(new) = self.visitor(true).filter(|n| Some(n) != turn.visitor.as_ref()) {
+            if answer.status == LOGIN && !renewed {
+                renewed = true;
+                if let Some(new) = self.visitor(true).filter(|n| Some(n) != visitor.as_ref()) {
                     answer = self.ask(video, c, Some(&new));
-                    turn.visitor = Some(new);
+                    visitor = Some(new);
                 }
             }
-            turn.doubt |= answer.http == 400;
             asked.lines.push(answer.line());
             asked.steps.push(format!("{label} {} {} ms", answer.said(), ms(t)));
             let same = answer.audio.iter().position(|a| itag != 0 && a.itag == itag);
@@ -837,11 +745,12 @@ impl Streams {
             // (a video's picture came with the same answer: it is not asked for a second time)
             self.note_pictures(video, answer.pictures);
             // (b97: the first megabyte only is no address to play: the next client)
-            match self.passes(&a, asked) {
-                Ok(()) => return Some(a),
-                Err(d) => turn.doubt |= d.forbidden,
+            if self.passes(&a, asked).is_ok() {
+                return Some(a);
             }
         }
+        let sent = if visitor.is_some() { "sent" } else { "none" };
+        asked.lines[0] = format!("video {video}, visitor id {sent}");
         None
     }
 
@@ -854,22 +763,16 @@ impl Streams {
     /// then the player is asked once more, less that profile, which makes it ask with a token from the page it already has.
     /// When that came with what a free account hears, the app is told to ask so from the first ([Host::needs_token]). Premium's
     /// own formats tell the opposite: the refusal was that song's, or the account has Premium now.
-    ///
-    /// When nobody is signed in it asks with the visitor id: a refusal of that is told in [turn].
-    fn ask_premium(&self, video: &str, itag: i32, turn: &mut Turn, asked: &mut Asked) -> Option<Audio> {
-        let (first, tokenless) = self.player_answer(video, itag, turn, false, asked)?;
+    fn ask_premium(&self, video: &str, itag: i32, visitor: Option<&str>, asked: &mut Asked) -> Option<Audio> {
+        let (first, tokenless) = self.player_answer(video, itag, visitor, false, asked)?;
         let (a, again) = match self.passes(&first, asked) {
             Ok(()) => (first, false),
             Err(d) if d.forbidden && tokenless => {
-                let (a, _) = self.player_answer(video, itag, turn, true, asked)?;
+                let (a, _) = self.player_answer(video, itag, visitor, true, asked)?;
                 self.passes(&a, asked).ok()?;
                 (a, true)
             }
-            Err(d) => {
-                turn.players = d.forbidden && account_profile(&first.client).is_none();
-                turn.doubt |= turn.players;
-                return None;
-            }
+            Err(_) => return None,
         };
         if account_profile(&a.client).is_some_and(|p| p.ends_with(WITH_TOKEN)) {
             let premium = PREMIUM_ITAGS.contains(&a.itag);
@@ -886,7 +789,7 @@ impl Streams {
         &self,
         video: &str,
         itag: i32,
-        turn: &mut Turn,
+        visitor: Option<&str>,
         again: bool,
         asked: &mut Asked,
     ) -> Option<(Audio, bool)> {
@@ -896,9 +799,7 @@ impl Streams {
             .filter_map(|(_, c)| c.strip_prefix(ITX)?.split(" (").next().map(String::from))
             .collect();
         let t = Instant::now();
-        let said = self.host.premium(video, &refused, turn.visitor.as_deref())?;
-        turn.players = said.visitor_refused;
-        turn.doubt |= said.visitor_refused;
+        let said = self.host.premium(video, &refused, visitor)?;
         let word = match (&said.audio, &said.line) {
             // (which profile: with a token or, when none could be made, another one without)
             (Some(a), _) if again => format!("answered ({})", account_profile(&a.client).unwrap_or(&a.client)),

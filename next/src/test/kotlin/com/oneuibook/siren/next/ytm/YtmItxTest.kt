@@ -83,11 +83,6 @@ class YtmItxTest {
             attempt("WEB_REMIX", "WEB_REMIX__nopo", "playability:UNPLAYABLE"),
             attempt("WEB_REMIX", null, "cipher:IllegalStateException"))))
         assertEquals("NO_PLAYABLE_STREAM", YtmItx.why(failed()))
-        // (12-27: the words 0.14.0 has for a visitor id that YouTube does not take, tried with it against a made-up YouTube)
-        assertTrue(YtmItx.visitorRefused(failed(attempt("VISIONOS", null, "request:InnerTubeHttpException"), attempt("WEB_KIDS", null, "playability:UNPLAYABLE"))))
-        assertTrue(YtmItx.visitorRefused(failed(attempt("VISIONOS", null, "no_playable_response"))))
-        assertFalse("the song", YtmItx.visitorRefused(failed(attempt("VISIONOS", null, "playability:UNPLAYABLE"), attempt("WEB_REMIX", null, "request:InnerTubeHttpException"))))
-        assertFalse(YtmItx.visitorRefused(failed()))
     }
 
     /** 12-23: the table named before was on a host path InnerTubeX refuses, so it was never read. A kept, fresh table from
