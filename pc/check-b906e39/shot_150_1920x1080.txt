@@ -9,36 +9,36 @@ drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
 animations: off in Windows
 letters: ClearType, RGB_H
-start 1: java 178, libraries 192, settings 1281, library 1351, players 1393, window 1928, own songs 2051, first page 2166 ms; classes read ahead: yes; the last to the first page: 2166 ms
+start 1: java 169, libraries 176, settings 1223, library 1289, players 1328, window 1846, own songs 1960, first page 2077 ms; classes read ahead: yes; the last to the first page: 2077 ms
 frames, one stays 15.6 ms on the screen:
-  window resized: 6 in 2 goes, middle 169.5, 95 % 200.5, longest 285.0 ms, 6 over 31.3 (thread held 1, made 1, drawn 4)
-  page: 21 in 6 goes, middle 76.0, 95 % 200.5, longest 268.6 ms, 21 over 31.3 (thread held 1, made 5, drawn 15)
-  scroll: 158 in 6 goes, middle 45.5, 95 % 62.5, longest 96.7 ms, 146 over 31.3 (thread held 0, made 0, drawn 146)
-  pictures a second on a screen of 64 Hz: window resized 5.2 (4), page 13.5 (14), scroll 22.2 (152)
-  still for 41 s: 135 frames; while a song played, 0 s: 1
-  the longest: 285.0 window resized (held 1.7, made 24.1, drawn 259.3), 268.6 page (held 0.0, made 0.0, drawn 268.6), 206.5 page (held 108.4, made 32.7, drawn 65.4), 169.3 window resized (held 4.1, made 59.1, drawn 106.1), 169.0 page (held 3.5, made 128.6, drawn 36.9)
-the window's thread was held over 50 ms while it started: 5 times, 1351 ms, longest 679 ms
-  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms LiveMark.lit < MutableObjectIntMap.resizeStorage$collection
-  30 ms SirenWindowKt.SirenWindow < RememberedCoroutineScope.<clinit>
-  30 ms PageStepKt.pageStep < SnapshotStateObserver.observeReads
-  30 ms WComponentPeer.<init> < WWindowPeer._setTitle
-  30 ms PageStepKt.pageStep < Native.<init>
-  30 ms Following.invokeSuspend < FlowKt__MergeKt.<init>
-  30 ms MainKt.siren < ByteInterleavedRaster.putByteData
-  30 ms PlayBarKt.SeekRow < MethodType.checkPtypes
-  30 ms SirenWindowKt.SirenWindow < InnerClassLambdaMetafactory.<init>
-the window's thread was held over 50 ms since then: 19 times, 1777 ms, longest 136 ms
-  30 ms PageStepKt.pageStep < LayoutNode.recreateUnfoldedChildrenIfDirty
-  30 ms WholePlayerKt.WholePlayer
-  30 ms ShellKt.Shade < Intrinsics.areEqual
-  30 ms Recomposer.performRecompose < GlobalSnapshot.<init>
-  30 ms PageStepKt.pageStep < CompositionLocalMapKt.read
-  30 ms PageStepKt.pageStep < ParagraphBuilderKt._nMake
-  30 ms MeasurePassDelegate.placeAt < SnapshotStateObserver.observeReads
-  30 ms SnapshotStateObserver.observeReads < AnimatedEnterExitMeasurePolicy.measure_3p2s80s
-  30 ms CompositionKt.ReusableComposition < ScopeMap.constructor
-  30 ms QueueViewKt.Next < MethodHandleNatives.resolve
+  window resized: 6 in 2 goes, middle 139.5, 95 % 200.5, longest 255.5 ms, 6 over 31.3 (thread held 1, made 1, drawn 4)
+  page: 21 in 6 goes, middle 79.5, 95 % 192.5, longest 255.5 ms, 20 over 31.3 (thread held 1, made 4, drawn 15)
+  scroll: 161 in 6 goes, middle 45.0, 95 % 53.0, longest 93.4 ms, 155 over 31.3 (thread held 0, made 0, drawn 155)
+  pictures a second on a screen of 64 Hz: window resized 5.8 (4), page 15.1 (15), scroll 22.7 (155)
+  still for 41 s: 138 frames; while a song played, 0 s: 1
+  the longest: 255.5 page (held 0.0, made 0.0, drawn 255.5), 239.4 window resized (held 0.7, made 7.9, drawn 230.8), 192.1 page (held 118.2, made 26.7, drawn 47.2), 166.1 page (held 3.3, made 131.1, drawn 31.6), 139.2 window resized (held 3.1, made 53.8, drawn 82.3)
+the window's thread was held over 50 ms while it started: 5 times, 1287 ms, longest 658 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SirenWindowKt.SirenWindow < SymbolTable.<init>
+  30 ms WindowsPath.toRealPath < WindowsNativeDispatcher.FindFirstFile0
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms PageStepKt.pageStep < ComputedStyle.getFontSize
+  30 ms Following.start < ThreadContextKt.countAll
+  30 ms PcApp.<init>
+  30 ms ShellKt.Root
+  30 ms CanvasLayersComposeScene_skikoKt.CanvasLayersComposeScene < CanvasLayersComposeSceneImpl.<init>
+  30 ms PlayBarKt.SeekRow
+the window's thread was held over 50 ms since then: 18 times, 1667 ms, longest 183 ms
+  60 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms GlassKt.glass < ParagraphKt._nUpdateForegroundPaint
+  30 ms IconsKt.Icon_sW7UJKQ
+  30 ms ButtonsKt.IconButton < SlotReader.aux
+  30 ms LiveMark.lit < LayoutNodeDrawScope.drawDirect
+  30 ms SlidersKt.tells
+  30 ms LeavingMask.<init> < RuntimeEffectKt._nMakeForShader
+  30 ms GapComposer.composeInitial$androidx_compose_runtime_runtime < Recomposer.addKnownCompositionLocked
+  30 ms ShellKt.gone_H0pRuoY < Class.getSimpleName
+  30 ms PageStepKt.pageStep < FontScalingLinear.toDp
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
@@ -64,5 +64,5 @@ share: nothing yet
 lyric videos: none read
 previews: none
 media keys: ok
-taskbar: in the tray at 1710,1032 32x48, buttons placed 1
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
 errors: none

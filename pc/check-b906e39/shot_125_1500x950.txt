@@ -9,36 +9,36 @@ drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
 animations: off in Windows
 letters: ClearType, RGB_H
-start 1: java 222, libraries 235, settings 1751, library 1833, players 1879, window 2670, own songs 2715, first page 2839 ms; classes read ahead: yes; the last to the first page: 2839 ms
+start 1: java 199, libraries 209, settings 1301, library 1373, players 1411, window 1958, own songs 1980, first page 2041 ms; classes read ahead: yes; the last to the first page: 2041 ms
 frames, one stays 15.6 ms on the screen:
-  window resized: 11 in 3 goes, middle 95.5, 95 % 198.5, longest 198.3 ms, 9 over 31.3 (thread held 0, made 1, drawn 8)
-  page: 26 in 8 goes, middle 51.0, 95 % 178.5, longest 230.1 ms, 26 over 31.3 (thread held 0, made 5, drawn 21)
-  scroll: 157 in 6 goes, middle 43.5, 95 % 62.0, longest 182.0 ms, 140 over 31.3 (thread held 0, made 0, drawn 140)
-  pictures a second on a screen of 64 Hz: window resized 15.1 (8), page 17.3 (18), scroll 22.0 (151)
-  still for 45 s: 233 frames; while a song played, 0 s: 0
-  the longest: 230.1 page (held 2.8, made 189.7, drawn 37.6), 198.3 window resized (held 0.0, made 0.0, drawn 198.3), 182.0 scroll (held 0.7, made 10.7, drawn 170.7), 178.3 page (held 3.6, made 143.6, drawn 31.1), 143.8 window resized (held 50.1, made 1.2, drawn 92.5)
-the window's thread was held over 50 ms while it started: 4 times, 1753 ms, longest 962 ms
-  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  window resized: 12 in 3 goes, middle 64.0, 95 % 162.5, longest 162.5 ms, 10 over 31.3 (thread held 0, made 1, drawn 9)
+  page: 27 in 8 goes, middle 49.0, 95 % 158.0, longest 171.2 ms, 24 over 31.3 (thread held 0, made 6, drawn 18)
+  scroll: 188 in 6 goes, middle 33.0, 95 % 49.5, longest 61.8 ms, 134 over 31.3 (thread held 0, made 0, drawn 134)
+  pictures a second on a screen of 64 Hz: window resized 16.5 (9), page 18.6 (19, 2.6 ms between them not asked for), scroll 27.6 (182)
+  still for 45 s: 238 frames; while a song played, 0 s: 0
+  the longest: 171.2 page (held 2.9, made 140.5, drawn 27.7), 162.5 window resized (held 44.7, made 1.2, drawn 116.7), 157.6 page (held 3.3, made 129.3, drawn 25.0), 157.4 window resized (held 0.0, made 0.0, drawn 157.4), 133.7 page (held 0.7, made 5.4, drawn 127.6)
+the window's thread was held over 50 ms while it started: 3 times, 1194 ms, longest 689 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms MeasureAndLayoutDelegate.measureAndLayout < LayoutNodeLayoutDelegate.getMeasurePassDelegate$org_jetbrains_compose_ui_ui
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms SirenWindowKt.SirenWindow < LambdaProxyClassArchive.findFromArchive
+  30 ms SlotWriter.moveFrom < SlotWriter.access$dataIndexToDataAnchor
+  30 ms TopRowKt.SearchField
+  30 ms MakingKt.makeApple < MethodHandles.identity
+  30 ms LayoutNode.<init> < LookaheadCapablePlaceable.<clinit>
+  30 ms MakingKt.makeLyrics
+  30 ms DroppedKt.dropped < SkiaBackedCanvas_skikoKt.getSkiaCanvas
+the window's thread was held over 50 ms since then: 26 times, 2322 ms, longest 189 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
   60 ms PageStepKt.pageStep < ParagraphKt._nLayout
-  30 ms UniffiLib.ffi_siren_ffi_rustbuffer_alloc < ConcurrentHashMap.transfer
-  30 ms PlayBarKt.SeekRow < Object.clone
-  30 ms Window.show < WWindowPeer.setFocusableWindow
-  30 ms Following.start < FlowKt__ChannelsKt.invokeSuspend
+  30 ms LiveMark.draw < ScopeMap.add
+  30 ms TextStringSimpleElement.update < Intrinsics.areEqual
+  30 ms GlassKt.behind < PainterNode.draw
   30 ms ShellKt.gone_H0pRuoY < ParagraphKt._nLayout
-  30 ms InvocationEvent.<init> < AccessController.getContext
-  30 ms ScrollableElement.create < NestedScrollSource.getUserInput
-  30 ms HomePartsKt.Waiting
-the window's thread was held over 50 ms since then: 31 times, 3394 ms, longest 523 ms
-  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  60 ms PageStepKt.pageStep < ParagraphKt._nLayout
-  30 ms UniffiLib.uniffi_siren_ffi_fn_func_borrow_for_track
-  30 ms MovingCoverKt.Clips < AbstractValidatingLambdaMetafactory.isAdaptableTo
-  30 ms LiveMark.<init> < Segment.<init>
-  30 ms GapComposer.recompose < GapComposer.getCompositeKeyHashCode$androidx_compose_runtime_runtime
-  30 ms DroppedKt.dropped < RenderNodeKt.RenderNode_nDrawInto
-  30 ms CoverGroundKt.compare
-  30 ms LayoutNodeLayoutDelegate.updateParentData < FillNode.modifyParentData
-  30 ms ShellKt.gone_H0pRuoY < ParagraphKt._nLayout
+  30 ms GlowGradientGenerator.shader < Gradient.<init>
+  30 ms TableViewKt.dayOf < Math.floorMod
+  30 ms Blur.downscale < CanvasKt._nDrawImageRect
+  30 ms MeasurePassDelegate.performMeasureBlock < MutableObjectIntMap.clear
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
@@ -64,5 +64,5 @@ share: nothing yet
 lyric videos: none read
 previews: none
 media keys: ok
-taskbar: in the tray at 1710,1032 32x48, buttons placed 1
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
 errors: none
