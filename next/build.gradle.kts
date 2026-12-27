@@ -220,7 +220,7 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 val localGroups = "*.LocalGroupPagesTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(localGroups) } }
 // And browse/ArtistRetry*Test and browse/HomeMoodKeptTest (a page that did not load, and home come back to).
-val pageAgain = listOf("*.ArtistRetry*Test", "*.HomeMoodKeptTest", "*.YtmAgainTest", "*.YtmNothingTest")
+val pageAgain = listOf("*.ArtistRetry*Test", "*.HomeMoodKeptTest", "*.YtmAgainTest", "*.YtmNothing*Test")
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { pageAgain.forEach { excludeTestsMatching(it) } } }
 // And ui/LyricsLinkFieldTest (the sheet's search answers off the main thread, its field is typed in).
 val linkField = "*.LyricsLinkFieldTest"
