@@ -1911,10 +1911,11 @@ abstract class BehaviourRig {
                 // (2.0.0 b68 item 27, user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개": let go, the handle glides to the
                 // nearer line; was free, any ratio kept. 12-27, "529dp": with nothing open there is one, the player's own place)
                 val h0 = lay().handle!!
-                drag(h0.cx, h0.cy, h0.cx - w * 0.22f, h0.cy, steps = 24)
+                // (slowly: let go moving on to the left it takes the whole window, S15)
+                drag(h0.cx, h0.cy, h0.cx - w * 0.22f, h0.cy, steps = 90)
                 settle(700)
                 val saved = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getFloat("split_share_${w.toInt()}", -1f)
-                check("S7", "태블릿: 핸들을 놓으면 제자리로 돌아오고 기억됨", kotlin.math.abs(share() - lines[0]) < 1e-3f &&
+                check("S7", "태블릿: 핸들을 놓으면 제자리로 돌아오고 기억됨", kotlin.math.abs(share() - lines[0]) < 1e-3f && motion.expand.value == 0f &&
                     motion.open.value >= 0.99f && kotlin.math.abs(saved - share()) < 1e-3f, "share $s0 → ${share()} saved $saved")
                 val h2 = lay().handle!!
                 drag(h2.cx, h2.cy, h2.cx + w * 0.06f, h2.cy, steps = 24)
@@ -1923,7 +1924,7 @@ abstract class BehaviourRig {
                 val h3 = lay().handle!!
                 drag(h3.cx, h3.cy, h3.cx + w * 0.22f, h3.cy, steps = 24)
                 settle(700)
-                check("S7", "태블릿: 반대로 끌어도 제자리로 돌아감", kotlin.math.abs(share() - lines[0]) < 1e-3f, "share ${share()}")
+                check("S7", "태블릿: 반대로 끌어도 제자리로 돌아감", kotlin.math.abs(share() - lines[0]) < 1e-3f && motion.expand.value == 0f, "share ${share()}")
                 // (item 27, user "탭 플레이어가 1/3인데 가사 누르면 자동으로 2/3 연장되면서 가사 나오게"; item 21: there the
                 // lyrics open beside the cover; 2.5.0 round T3: half and half, so 1:1:1 with the pages)
                 motion.toggleLyrics()
