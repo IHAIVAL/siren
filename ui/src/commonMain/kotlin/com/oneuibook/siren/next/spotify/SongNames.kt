@@ -83,10 +83,11 @@ class SongNames(
         prefs.edit().putString(PREF, tag).apply()
         // (kept before there was a note of its language: the app's, as far as anyone knows)
         if (was == null) return false
+        // (the kept answers first: a song that plays on looks for its name as soon as it is no longer known)
+        browse.forget("/")
         store.core.forgetNames()
         known.clear()
         looked.clear()
-        browse.forget("/")
         return true
     }
 }
