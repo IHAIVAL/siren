@@ -111,6 +111,11 @@ data class YtmDetail(
     val plays: List<String> = emptyList(),
     /** [tracks] end before the album does: a next page did not come. */
     val cut: Boolean = false,
+    /** The answer had a list of songs, be it empty. */
+    val listed: Boolean = false,
+    /** How many rows that list came with, and how many of them YouTube Music greyed out. */
+    val rowsCame: Int = 0,
+    val greyed: Int = 0,
 )
 
 /** What YouTube Music tells of a song: its own pages, its album's and its first artist's ([YtmCatalog.facts]). */

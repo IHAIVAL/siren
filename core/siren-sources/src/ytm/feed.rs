@@ -41,9 +41,17 @@ pub struct Feed {
     pub chips: Vec<Link>,
     pub groups: Vec<Group>,
     pub continuation: String,
+    /// How many shelves the answer had, read or not: none in a feed without any says that YouTube Music sent no music,
+    /// some that they could not be read.
+    pub came: u32,
 }
 
 impl Feed {
+    /// Nothing in it to show.
+    fn nothing(&self) -> bool {
+        self.shelves.is_empty() && self.chips.is_empty() && self.groups.is_empty()
+    }
+
     /// This page with [next] after it. Shelves of one title are one.
     pub fn plus(mut self, next: Feed) -> Feed {
         for s in next.shelves {
@@ -62,13 +70,15 @@ impl Feed {
         }
         self.groups.extend(next.groups);
         self.continuation = next.continuation;
+        self.came = self.came.saturating_add(next.came);
         self
     }
 
     /// [more]'s shelves after its own, but those whose title it has.
-    fn fill(&mut self, more: Vec<Shelf>) {
+    fn fill(&mut self, more: Feed) {
+        self.came = self.came.saturating_add(more.came);
         let new = |s: &Shelf| self.shelves.iter().all(|x| x.title != s.title);
-        let new: Vec<Shelf> = more.into_iter().filter(new).collect();
+        let new: Vec<Shelf> = more.shelves.into_iter().filter(new).collect();
         self.shelves.extend(new);
     }
 }
@@ -88,8 +98,30 @@ fn is_podcast(l: &Link) -> bool {
     PODCAST_PAGES.contains(&&*l.browse_id) || PODCAST_WORDS.iter().any(|w| title.contains(w))
 }
 
+/// Shelves that are known to hold no music: the "pick artists you like" card, a page's description.
+const NO_MUSIC: &[&str] = &["musicTastebuilderShelfRenderer", "musicDescriptionShelfRenderer"];
+
+/// The shelves in [v], those of a kind not known here too.
+fn shelves_in(v: &Value) -> u32 {
+    let named = |(k, v): &(_, Value)| {
+        let k: &str = AsRef::<str>::as_ref(k);
+        if NO_MUSIC.contains(&k) {
+            0
+        } else if k == "gridRenderer" || k.ends_with("Renderer") && k.contains("Shelf") {
+            1
+        } else {
+            shelves_in(v)
+        }
+    };
+    let own: u32 = v.entries().iter().map(named).sum();
+    own + v.items().iter().map(shelves_in).sum::<u32>()
+}
+
 pub fn read(res: &Value) -> Feed {
-    let mut f = Feed::default();
+    let mut f = Feed {
+        came: shelves_in(res),
+        ..Feed::default()
+    };
     let list = find(res, "sectionListRenderer").or_else(|| find(res, "sectionListContinuation"));
     let Some(list) = list else { return f };
     f.continuation = parse::nth(list.array("continuations"), 0)
@@ -265,7 +297,8 @@ pub fn write(f: &Feed) -> String {
         .put("shelves", list(&f.shelves, shelf))
         .put("chips", list(&f.chips, link))
         .put("groups", list(&f.groups, group))
-        .put("c", &*f.continuation);
+        .put("c", &*f.continuation)
+        .put("n", i64::from(f.came));
     Value::from(o).written()
 }
 
@@ -297,6 +330,7 @@ pub fn saved(s: &str) -> Option<Feed> {
             })
         }),
         continuation: o.text("c"),
+        came: u32::try_from(o.long("n", 0)).unwrap_or(0),
     })
 }
 
@@ -353,7 +387,7 @@ impl Feeds<'_> {
         if chip.is_none() && f.shelves.len() < THIN {
             for id in [NEW_RELEASES, CHARTS] {
                 match self.browse(id, "") {
-                    Ok(x) => f.fill(x.shelves),
+                    Ok(x) => f.fill(x),
                     Err(e) => failed = failed.or(Some(e)),
                 }
             }
@@ -366,23 +400,43 @@ impl Feeds<'_> {
 
     /// Explore: the moods & genres buttons (their own page; when YouTube Music does not answer it, home's mood chips stand
     /// in), explore's shelves (new releases, music videos…) and the charts' shelves in this country. Explore's own buttons
-    /// (new releases, charts) open pages shown here already: they are not repeated.
+    /// (new releases, charts) open pages shown here already: they are not repeated. With nothing at all while one of them did
+    /// not come, explore has failed, as [`Feeds::home`] has.
     pub fn explore(&self) -> Answer<Feed> {
-        let shelves = self.browse(EXPLORE, "")?.shelves;
+        let own = self.browse(EXPLORE, "")?;
         let mut f = Feed {
-            shelves,
+            shelves: own.shelves,
+            came: own.came,
             ..Feed::default()
         };
-        f.groups = self.browse(MOODS, "").map(|m| m.groups).unwrap_or_default();
+        let mut failed = None;
+        let mut beside = |id: &str| {
+            let page = self.browse(id, "");
+            page.unwrap_or_else(|e| {
+                failed.get_or_insert(e);
+                Feed::default()
+            })
+        };
+        let moods = beside(MOODS);
+        f.groups = moods.groups;
+        f.came += moods.came;
         if f.groups.is_empty() {
-            f.chips = self.browse(HOME, "").map(|h| h.chips).unwrap_or_default();
+            let home = beside(HOME);
+            f.chips = home.chips;
+            f.came += home.came;
         }
-        f.fill(self.browse(CHARTS, "").map(|c| c.shelves).unwrap_or_default());
-        Ok(f)
+        f.fill(beside(CHARTS));
+        match failed {
+            Some(e) if f.nothing() => Err(e),
+            _ => Ok(f),
+        }
     }
 
-    /// A mood, genre or chip's page, or a shelf's "more" page.
+    /// A mood, genre or chip's page, or a shelf's "more" page; failed when it has nothing and its next page did not come.
     pub fn page(&self, browse_id: &str, params: &str) -> Answer<Feed> {
-        Ok(self.longer(self.browse(browse_id, params)?).0)
+        match self.longer(self.browse(browse_id, params)?) {
+            (f, Some(e)) if f.nothing() => Err(e),
+            (f, _) => Ok(f),
+        }
     }
 }
