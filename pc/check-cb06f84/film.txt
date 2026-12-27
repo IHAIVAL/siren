@@ -1,0 +1,23 @@
+ours: the first picture after 72 ms, 390452 bytes
+from the beginning: at most 1 pictures from the song, 1.00 of its speed
+sought 41700: there after 26 ms
+from 41700 on: at most 1 pictures from the song, 1.01 of its speed
+sought 8000: there after 31 ms
+from 8000 on: at most 1 pictures from the song, 1.00 of its speed
+it says: -0s ours, first picture after 36 ms at 41 ms, 168 pictures shown, 2 skipped, behind 0 times
+in the panel: red 14705, blue 14567, red over blue: true, changed 17892
+beside the lyrics: red 40043, blue 37392, red over blue: true, changed 41046
+over the window: red 164041, blue 134070, red over blue: true, changed 273410
+by itself: red 164520, blue 166040, red over blue: true, changed 282938
+with the mouse back: red 164066, blue 134070, red over blue: true, changed 279374
+frames, one stays 15.6 ms on the screen:
+  page: 97 in 13 goes, middle 27.5, 95 % 142.0, longest 1208.5 ms, 36 over 31.3 (thread held 2, made 10, drawn 24)
+  drag: 68 in 3 goes, middle 16.0, 95 % 33.0, longest 124.7 ms, 7 over 31.3 (thread held 1, made 0, drawn 6)
+  scroll: 13 in 1 goes, middle 28.5, 95 % 42.5, longest 42.0 ms, 6 over 31.3 (thread held 0, made 0, drawn 6)
+  video beside: 58 in 1 goes, middle 33.0, 95 % 50.5, longest 61.8 ms, 49 over 31.3 (thread held 0, made 1, drawn 48)
+  video under the card: 123 in 2 goes, middle 65.5, 95 % 81.5, longest 93.8 ms, 123 over 31.3 (thread held 0, made 0, drawn 123)
+  video by itself: 61 in 1 goes, middle 59.5, 95 % 69.5, longest 71.7 ms, 61 over 31.3 (thread held 0, made 0, drawn 61)
+  still for 54 s: 167 frames; while a song played, 53 s: 1809
+  the longest: 1208.5 page (held 1042.5, made 29.2, drawn 136.9), 340.5 page (held 2.7, made 289.2, drawn 48.7), 223.5 page (held 0.9, made 189.7, drawn 32.9), 141.7 page (held 51.8, made 27.2, drawn 62.7), 124.7 drag (held 82.8, made 4.1, drawn 37.8)
+YouTube's: no picture
+it says: -0s , 0 pictures shown, 0 skipped, behind 0 times

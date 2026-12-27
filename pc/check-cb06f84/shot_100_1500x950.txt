@@ -1,0 +1,64 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 26.1227.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 141, libraries 147, settings 996, library 1054, players 1083, window 1471, own songs 1510, first page 1566 ms; classes read ahead: yes; the last to the first page: 1566 ms
+frames, one stays 15.6 ms on the screen:
+  page: 54 in 8 goes, middle 41.0, 95 % 152.0, longest 162.5 ms, 46 over 31.3 (thread held 0, made 6, drawn 40)
+  scroll: 224 in 6 goes, middle 31.5, 95 % 40.0, longest 54.7 ms, 124 over 31.3 (thread held 0, made 0, drawn 124)
+  still for 55 s: 315 frames; while a song played, 0 s: 1
+  the longest: 162.5 page (held 0.5, made 1.9, drawn 160.1), 155.9 page (held 0.0, made 0.0, drawn 155.9), 151.6 page (held 58.0, made 19.0, drawn 74.6), 145.4 page (held 0.0, made 0.0, drawn 145.4), 134.7 page (held 2.3, made 111.2, drawn 21.3)
+the window's thread was held over 50 ms while it started: 3 times, 1007 ms, longest 503 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.gone_H0pRuoY < ThreadMap.get
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms UniffiLib.<clinit> < Native.open
+  30 ms PageHostKt.PageHost < StringLatin1.replace
+  30 ms PreviewPlayer.<init> < ClassLoader.findLoadedClass0
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms IconsKt.Icon_sW7UJKQ
+  30 ms MeasurePassDelegate.layoutChildren < LookaheadCapablePlaceable.placeChildren
+  30 ms Win32FontManager.registerFontFile < WinNTFileSystem.checkAccess0
+the window's thread was held over 50 ms since then: 18 times, 1406 ms, longest 144 ms
+  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms Direct3DRenderer.drawFrame < Direct3DRenderer.resizeBuffers
+  30 ms ShellKt.gone_H0pRuoY < SlotTableKt.slotAnchor
+  30 ms ShellKt.gone_H0pRuoY < MeasureAndLayoutDelegate.forceMeasureTheSubtreeInternal
+  30 ms ShellKt.gone_H0pRuoY < RowColumnMeasurePolicyKt.measure
+  30 ms ShellKt.gone_H0pRuoY < ParagraphLayoutCache.layoutWithConstraints
+  30 ms LiveMark.draw < MutableScatterMap.dropDeletes$collection
+  30 ms LayoutNode.detach$org_jetbrains_compose_ui_ui < AlignmentLines.reset$org_jetbrains_compose_ui_ui
+  30 ms FfiConverterLong.write < ScopedMemoryAccess.putLongUnalignedInternal
+  30 ms SettingsKt.Toggle < Oklab.xyzaToColor
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
