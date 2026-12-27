@@ -1,0 +1,3 @@
+07:49:07Z the one before is seen; it ends next
+memory free 12715 MB, to promise 15755 MB, disk free 21555 MB, 147 programs
+MsMpEng 373, javaw 261, pwsh 239, powershell 204, explorer 172
