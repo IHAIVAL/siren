@@ -1,0 +1,16 @@
+2930 run, 3 failed, 103 skipped
+
+com.oneuibook.siren.next.ui.ArtistPickShellTest.aYouTubeMusicSongOfTwo: java.lang.AssertionError: "n-buna" in Living room TV,재생 중,ポップス,Jeremy Quartus & n-buna,0:22,-2:59,Living room TV 리모컨,플레이리스트에 추가,셔플,이전 곡,일시정지,다음 곡,반복,Jeremy Quartus,n-buna
+
+com.oneuibook.siren.next.browse.SongColsTest.howWideItIs: java.lang.AssertionError: expected:<604.0> but was:<602.99994>
+
+com.oneuibook.siren.next.look.CoverLookTest.itStandsOverTheLyricsLine: java.lang.AssertionError: 1280.0x800.0: Box(l=883.0, t=421.8, r=1248.0, b=479.0), 347.8
+
+OUT
+MEASURE PLAYER2-2 the cards made on the main thread with 5000 files: first 1.1 ms, then 0.6 ms
+MEASURE PERF-1 a row dragged over 4 others in a queue of 200: rows gone through 4 in 40 moves, 13.5 ms a move
+MEASURE LYRICSUI-6 lookups for 10 changes while one ran: 1
+MEASURE PLAY-3 5000 songs, 52 asked for at a tap: first 2.13 ms, then 0.02 ms
+MEASURE PLAY-3 10000 songs, 52 asked for at a tap: first 2.15 ms, then 0.00 ms
+MEASURE PERF-1 phone, a queue of 500: rows gone through in all 0, most in one frame 0, longest frame 53 ms, rows there 8
+MEASURE PERF-1 tablet, a queue of 500: rows gone through in all 11, most in one frame 11, longest frame 51 ms, rows there 11
