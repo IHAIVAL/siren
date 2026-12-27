@@ -117,11 +117,6 @@ impl Desk {
     /// `piece` goes to the device on which the code shown here is typed.
     pub(super) fn pass_on(&mut self, piece: Wiped) {
         self.end_passing(Passing::Idle);
-        self.wake();
-        if self.hub.is_none() {
-            self.passing = Passing::Failed;
-            return;
-        }
         self.last_acct += 1;
         let code = pair::make_code();
         self.passing = Passing::Showing {
@@ -136,6 +131,11 @@ impl Desk {
             given: false,
             said: None,
         });
+        // (only now: what goes is a reason of its own for the link to be up)
+        self.wake();
+        if self.hub.is_none() {
+            return self.end_passing(Passing::Failed);
+        }
         self.later(Due::PassExpired, CODE_MS);
         self.tell_of_me();
     }
@@ -213,11 +213,6 @@ impl Desk {
 
     pub(super) fn take_over(&mut self, code: String) {
         self.end_taking(Taking::Idle);
-        self.wake();
-        if self.hub.is_none() {
-            self.taking = Taking::NotFound;
-            return;
-        }
         if self.tried.is(&code, self.me.shell.clock()) {
             self.taking = Taking::Used;
             return;
@@ -229,6 +224,10 @@ impl Desk {
             talk: None,
         });
         self.taking = Taking::Looking;
+        self.wake();
+        if self.hub.is_none() {
+            return self.end_taking(Taking::NotFound);
+        }
         self.later(Due::TakeNotFound, LOOK_MS);
         self.look_for_giver();
     }

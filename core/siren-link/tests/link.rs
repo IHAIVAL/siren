@@ -1951,6 +1951,23 @@ fn a_code_has_its_time_and_an_end() {
     assert_eq!(taking(&b), Taking::Idle);
 }
 
+/// As the user comes back from Spotify's page: what goes, and a code that was typed, are reason enough for the link to be up.
+#[test]
+fn a_device_whose_link_rests_wakes_for_it() {
+    let w = Arc::<World>::default();
+    let (a, b) = (w.device("phonephone", "S20"), w.device("0000pcpc1", "PC"));
+    for d in [&a, &b] {
+        d.on_screen.store(false, SeqCst);
+        d.allowed.store(true, SeqCst);
+        assert!(!d.link().now().running);
+    }
+    a.link().pass_on(b"MARK".to_vec());
+    assert!(a.link().now().running && matches!(passing(&a), Passing::Showing { .. }));
+    b.link().take_over("123456");
+    assert!(b.link().now().running);
+    assert_eq!(taking(&b), Taking::Looking);
+}
+
 #[test]
 fn called_off_in_its_middle_nothing_goes() {
     let (w, a, b, _) = three();
