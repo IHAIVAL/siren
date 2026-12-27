@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -357,8 +356,7 @@ private fun PlayCard(p: Player, s: PlayerState, time: PlayTime, w: Float, modifi
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val more = 240f * (lettersUp() - 1f)
-            if (w >= 380f + more) QualityTag(p, s, soft)
-            Spacer(Modifier.weight(1f))
+            Box(Modifier.weight(1f).padding(end = 6.dp)) { if (w >= 380f + more) QualityTag(p, s, soft, all = true) }
             Tail(p, s, white, soft, white, rail, if (w >= 420f + more) 84 else 56, lit = white.copy(alpha = 0.18f))
         }
     }
