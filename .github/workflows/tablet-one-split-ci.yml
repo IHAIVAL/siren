@@ -28,19 +28,22 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
         t: ${{ fromJSON(needs.plan.outputs.tests) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: gradle-next-
+          key: tabletci-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            tabletci-
+            gradle-next-
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
       - shell: bash
         env:
@@ -55,7 +58,7 @@ jobs:
           for i in 1 2 3 4; do
             eval "./gradlew --no-daemon --continue $R $ARGS" 2>&1 | tee log.txt && exit 0
             grep -qa 'was not found\|Could not \(resolve\|find\|download\|GET\)' log.txt || exit 1
-            R=--refresh-dependencies; sleep $((i * 15))
+            R=--refresh-dependencies; sleep $((i * 60 + RANDOM % 40))
           done
           exit 1
       - if: always()
@@ -92,13 +95,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: gradle-next-
+          key: tabletci-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            tabletci-
+            gradle-next-
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
       - run: |
           git fetch -q --depth=1 origin claude/pc-glass-mockup
@@ -125,7 +130,7 @@ jobs:
           for i in 1 2 3 4; do
             ./gradlew $R -I ci-tablet/rig.gradle :next:behaviourDebugUnitTest --tests '${{ matrix.s.test }}' --console=plain < /dev/null > log.txt 2>&1 && { OK=1; break; }
             grep -qa 'was not found\|Could not \(resolve\|find\|download\|GET\)' log.txt || break
-            R=--refresh-dependencies; sleep $((i * 15))
+            R=--refresh-dependencies; sleep $((i * 60 + RANDOM % 40))
           done
           mkdir -p small; grep -ah DBG log.txt next/build/test-results/*/*Zz*.xml | head -400 > small/dbg.txt; grep -aE '^e: |went wrong|FAILED|PIXELCOPY|BUILD' -A6 log.txt | head -60 | tee small/${{ matrix.s.name }}.err.txt
           python3 - <<'P'
