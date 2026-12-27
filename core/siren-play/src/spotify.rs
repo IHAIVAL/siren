@@ -53,6 +53,8 @@ const POLL_END_MARGIN_MS: i64 = 1_500;
 const POLL_SESSION_MS: i64 = 180_000;
 /// Coming on screen asks nothing while the in-app player plays and said something this recently.
 const FOREGROUND_FRESH_MS: i64 = 5 * 60_000;
+/// While the in-app player plays and said something this recently, what `/me/player` says of it is not taken.
+const OWN_FRESH_MS: i64 = 10_000;
 /// The in-app player registering uses an answer this recent.
 const ANSWER_REUSE_MS: i64 = 15_000;
 /// A reported place this close to the player's own clock keeps the clock.
@@ -1190,6 +1192,16 @@ impl Spotify {
             self.trace(Some(a), "ignored (repeat-one starts its song again)");
             return;
         }
+        if let Some(a) = &a
+            && let Some((page, mine, at)) = self.own_word(a)
+        {
+            self.trace(Some(a), "ignored (own player knows)");
+            // (all the answer tells: the playback has come here)
+            if !self.in_app_active() {
+                self.merge_page(page, mine, at);
+            }
+            return;
+        }
         let Some(a) = a else {
             self.trace(None, "no session: paused");
             self.vars().reported = None;
@@ -1237,6 +1249,19 @@ impl Spotify {
         }
         self.trace(Some(&a), "merged");
         self.merge(a, true, at);
+    }
+
+    /// What the in-app player itself said a moment ago of the playback on it that `a` tells of, while it plays: its last
+    /// state, its id, and when. Spotify's server may still be at the song before. None: it has not answered the last button.
+    fn own_word(&self, a: &Heard) -> Option<(PageState, String, i64)> {
+        let mine = self.shell.page().here()?;
+        let now = self.clock();
+        let v = self.vars();
+        let page = v
+            .last_page
+            .as_ref()
+            .filter(|p| !p.paused && now - v.page_at < OWN_FRESH_MS && v.page_at >= v.last_command)?;
+        (a.device.as_ref()?.id == mine).then(|| (page.clone(), mine, v.page_at))
     }
 
     fn who(&self, d: &Device) -> String {
