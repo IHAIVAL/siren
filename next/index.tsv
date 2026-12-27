@@ -147,3 +147,4 @@
 216	26.1227.1	422fb98	2026-12-27T06:23:51Z	siren-26.1227.1-b216-422fb98.apk	26.1227.1: docs: what the tablet's motion brought into the build
 218	26.1227.2	6460b48	2026-12-27T12:27:10Z	siren-26.1227.2-b218-6460b48.apk	26.1227.2: the test build after 26.1227.1: eleven branches together, checked for updating from 422fb98be
 221	26.1227.2	4e14eac	2026-12-27T14:12:23Z	siren-26.1227.2-b221-4e14eac.apk	26.1227.2: ui: the picked tab keeps its colour while a page is only being made ready
+222	26.1228.1	3d06e3c	2026-12-27T16:21:32Z	siren-26.1228.1-b222-3d06e3c.apk	26.1228.1: version, update-check from 26.1227.2, what is in the build
