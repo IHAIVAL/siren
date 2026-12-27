@@ -224,6 +224,7 @@ open class CiderMotionZzMergeTest : BehaviourRig() {
         motion.openInfo(); settle(1800); still(set + "_info"); motion.backStep(); settle(1800) }
         // (a panel's way, a frame at a time: at rest, then every 64 ms)
         for ((n, go) in listOf<Pair<String, () -> Unit>>("open" to { motion.toggleLyrics() }, "close" to { motion.backStep() })) {
+            way(set + "_" + n + 0); Frames.run(64)
             go(); for (i in 1..6) { repeat(4) { Frames.run(16) }; way(set + "_" + n + i) }; settle(1800)
         }
     }
