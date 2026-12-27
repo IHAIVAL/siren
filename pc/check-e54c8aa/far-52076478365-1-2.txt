@@ -1,0 +1,3 @@
+09:07:32Z the starts are timed; a newer one next
+memory free 13104 MB, to promise 19569 MB, disk free 24807 MB, 136 programs
+MsMpEng 340, pwsh 315, explorer 170, StartMenuExperienceHost 130, SearchHost 110
