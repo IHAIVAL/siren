@@ -30,9 +30,10 @@ public class Main extends Activity {
         super.onCreate(b);
         String mode = getIntent().getStringExtra("mode"), page = getIntent().getStringExtra("page");
         say("mode " + mode + " page " + page + " webview " + WebView.getCurrentWebViewPackage().versionName);
+        if ("race".equals(mode)) { new Thread(() -> { race("free"); hold(); race("held"); say("done"); }).start(); return; }
         if ("checks".equals(mode)) { new Thread(() -> checks()).start(); return; }
         sampler();
-        if ("warm".equals(mode) || "hold".equals(mode)) new Thread(() -> { check("warm"); if ("hold".equals(mode)) hold(); }).start();
+        if ("warm".equals(mode) || "hold".equals(mode)) new Thread(() -> { if ("hold".equals(mode)) hold(); else check("warm"); }).start();
         WebView w = new WebView(this);
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
@@ -46,6 +47,11 @@ public class Main extends Activity {
         ((FrameLayout) findViewById(android.R.id.content)).addView(w, new FrameLayout.LayoutParams(1, 1));
         say("webview made");
         w.loadDataWithBaseURL("https://siren.local/", "sdk".equals(page) ? sdk() : eme(), "text/html", "utf-8", null);
+    }
+
+    static void race(String how) {
+        check(how + " first");
+        for (int gap = 2500; gap <= 6000; gap += 250) { SystemClock.sleep(gap); check(how + ", " + gap + " ms after the last"); }
     }
 
     static void checks() {

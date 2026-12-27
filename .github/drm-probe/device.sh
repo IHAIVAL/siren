@@ -22,13 +22,10 @@ run() { # mode page seconds
     "$adb" logcat -d -s PROBE | grep PROBE | sed 's/.*PROBE *: //'
     "$adb" logcat -d | grep -iE "drm|servicemanager|widevine" | grep -v PROBE | cut -c1-220 | tail -40 > "$out/$1_$2.log"
 }
-run cold eme 20
-drm "after a page"
-run warm eme 20
-run hold eme 20
-run cold sdk 35
-run hold sdk 35
-run checks none 185
-drm "after the checks"
+run race none 150
+run hold eme 15
+run warm eme 15
+run hold eme 15
+run warm eme 15
 grep -iE "waitForService|Waited|lazy|starting service|service .*drm" "$out"/*.log | head -40
 "$adb" emu kill > /dev/null
