@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.desktop.design
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -23,7 +22,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -31,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -69,10 +66,10 @@ internal fun CoverCard(name: String, line: String, image: String?, size: Float, 
             val shape = if (round) CircleShape else RoundedCornerShape(10.dp)
             if (cover != null) Box(Modifier.fillMaxSize().clip(shape)) { cover() }
             else Art(image, Modifier.fillMaxSize(), shape, px = 640, glyph = if (round) BIcon.ARTIST else BIcon.NOTE, rim = true)
-            val seen by animateFloatAsState(if (over) 1f else 0f, tween(Times.HOVER), label = "card")
             if (marks.isNotEmpty()) SourceMarks(marks, 20.dp, Modifier.align(Alignment.BottomStart).padding(7.dp))
-            if (play != null && seen > 0f) GlyphButton(Glyph.PLAY, stringResource(R.string.play), Modifier.align(Alignment.BottomEnd).padding(8.dp).testTag(TAG_CARD_PLAY).graphicsLayer { alpha = seen; translationY = (1f - seen) * 4.dp.toPx() }
-                .shadow(8.dp, CircleShape), Color.White, 20, 40, look.accent, mark = Mark.ROUND, onClick = play)
+            if (play != null) Comes(over) { seen ->
+                GlyphButton(Glyph.PLAY, stringResource(R.string.play), Modifier.align(Alignment.BottomEnd).padding(8.dp).testTag(TAG_CARD_PLAY).rises(seen).shadow(8.dp, CircleShape), Color.White, 20, 40, look.accent, mark = Mark.ROUND, onClick = play)
+            }
         }
         Words(name, ink(Sizes.BODY, look.text), Modifier.padding(top = 8.dp))
         if (line.isNotEmpty()) Words(line, ink(Sizes.SMALL, look.text2), Modifier.padding(top = 1.dp))
@@ -89,7 +86,7 @@ internal fun Tile(name: String, modifier: Modifier, menu: (() -> Unit)? = null, 
     Row(modifier.height(48.dp).testTag(TAG_TILE).overWith(mouse).hit(onClick, mark = Mark.TABLE, menu = menu).clip(shape).background(look.text.copy(alpha = if (look.dark) 0.09f else 0.055f)), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp)) { cover() }
         Words(name, ink(13.5f, look.text, STRONG), Modifier.padding(horizontal = 12.dp).weight(1f))
-        if (play != null && over) GlyphButton(Glyph.PLAY, stringResource(R.string.play), Modifier.padding(end = 8.dp).testTag(TAG_OVER_PLAY), Color.White, 16, ground = look.accent, mark = Mark.ROUND, onClick = play)
+        if (play != null) Comes(over) { GlyphButton(Glyph.PLAY, stringResource(R.string.play), Modifier.padding(end = 8.dp).testTag(TAG_OVER_PLAY).rises(it), Color.White, 16, ground = look.accent, mark = Mark.ROUND, onClick = play) }
     }
 }
 

@@ -77,7 +77,15 @@ internal object Times {
     const val TAB_GOES = 60
     const val TAB_WAITS = 40
     const val TAB_COMES = 120
+    /** The light over a thing as the mouse comes to it and goes; and as it is pressed and let go. */
+    const val LIGHT_IN = 60
+    const val LIGHT_OUT = 140
+    const val PRESS_IN = 50
+    const val PRESS_OUT = 150
+    /** What comes with the mouse (▶ over a cover, a line's knob), the keyboard's ring, a switched button's colour. */
     const val HOVER = 80
+    /** ♡ fills, and empties. */
+    const val LIKE = 150
     /** One song's cover behind the window into the next one's. */
     const val GROUND = 450
 }

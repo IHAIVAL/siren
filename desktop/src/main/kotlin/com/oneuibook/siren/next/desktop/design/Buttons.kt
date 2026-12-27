@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop.design
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -16,7 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -32,6 +35,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,22 +51,25 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.browse.mark
+import com.oneuibook.siren.next.browse.pressed
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.GlyphIcon
+import com.oneuibook.siren.next.ui.PlayPauseIcon
 
 /**
  * Something to press: lit under the mouse, ringed at the keyboard, [tip] once the mouse rests on it. [menu]: at the mouse's right
- * button and under a finger that stays. It does not give way under the press, as the phone's does. [twice]: at a double click's second
+ * button and under a finger that stays. Held down it is lit stronger; [gives]: and drawn a little smaller, as buttons that are an icon
+ * are. Rows, tiles and words keep their size, unlike the phone's. [twice]: at a double click's second
  * press. The first does what it does at once: waiting whether another comes would hold every single press up. [middle]: at the mouse's
  * middle button. [song]: the one it goes to, shown in the [tip]'s stead while it is known.
  */
 internal fun Modifier.hit(onClick: () -> Unit, tip: String? = null, mark: Mark = Mark.ICON, menu: (() -> Unit)? = null, twice: (() -> Unit)? = null, on: Boolean = true,
-                          middle: (() -> Unit)? = null, song: (() -> Desk.TipSong?)? = null): Modifier =
+                          middle: (() -> Unit)? = null, song: (() -> Desk.TipSong?)? = null, gives: Boolean = false): Modifier =
     if (!on) this else mark(mark, tip, menu, middle, song).then(if (twice == null) Modifier.press(menu, onClick) else Modifier.composed {
         val t = remember { Twice() }
         Modifier.pointerInput(t) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).let { if (it.type == PointerEventType.Press) t.down = it.changes.first().uptimeMillis } } }
             .press(menu) { if (t.second()) twice() else onClick() }
-    })
+    }).pressed(gives)
 
 @OptIn(ExperimentalFoundationApi::class)
 private fun Modifier.press(menu: (() -> Unit)?, onClick: () -> Unit): Modifier =
@@ -96,7 +103,7 @@ internal fun Modifier.named(name: String): Modifier = semantics { contentDescrip
 @Composable
 internal fun IconButton(icon: BIcon, name: String, modifier: Modifier = Modifier, ink: Color = LocalLook.current.text, size: Int = Sizes.ICON, box: Int = Sizes.CONTROL, ground: Color = Color.Transparent,
                         enabled: Boolean = true, flip: Boolean = false, mark: Mark = Mark.ICON, onClick: () -> Unit) =
-    Box(modifier.size(box.dp).hit(onClick, name, mark, on = enabled).named(name).background(ground, CircleShape), contentAlignment = Alignment.Center) {
+    Box(modifier.size(box.dp).hit(onClick, name, mark, on = enabled, gives = true).named(name).background(ground, CircleShape), contentAlignment = Alignment.Center) {
         Icon(icon, if (enabled) ink else LocalLook.current.text3, Modifier.size(size.dp).graphicsLayer { scaleX = if (flip) -1f else 1f })
     }
 
@@ -104,9 +111,43 @@ internal fun IconButton(icon: BIcon, name: String, modifier: Modifier = Modifier
 @Composable
 internal fun GlyphButton(glyph: Glyph, name: String, modifier: Modifier = Modifier, ink: Color = LocalLook.current.text, size: Int = 19, box: Int = Sizes.CONTROL, ground: Color = Color.Transparent,
                          enabled: Boolean = true, mark: Mark = Mark.ICON, song: (() -> Desk.TipSong?)? = null, onClick: () -> Unit) =
-    Box(modifier.size(box.dp).hit(onClick, name, mark, on = enabled, song = song).named(name).background(ground, CircleShape), contentAlignment = Alignment.Center) {
+    Box(modifier.size(box.dp).hit(onClick, name, mark, on = enabled, song = song, gives = true).named(name).background(ground, CircleShape), contentAlignment = Alignment.Center) {
         GlyphIcon(glyph, if (enabled) ink else ink.copy(alpha = ink.alpha * 0.4f), Modifier.size(size.dp))
     }
+
+/** ⏯ on its round [ground], [size] across: one shape that changes, as the phone's does. */
+@Composable
+internal fun PlayPauseButton(playing: Boolean, name: String, modifier: Modifier, ink: Color, ground: Color, size: Int, onClick: () -> Unit) =
+    Box(modifier.size(size.dp).hit(onClick, name, gives = true).named(name).background(ground, CircleShape), contentAlignment = Alignment.Center) {
+        PlayPauseIcon(playing, ink, Modifier.size((size / 2).dp))
+    }
+
+/** A button that is on or off: its colour goes over from [off] to [on]. */
+@Composable
+internal fun SwitchedButton(glyph: Glyph, name: String, now: Boolean, on: Color, off: Color, size: Int, box: Int, onClick: () -> Unit) {
+    val k = rememberGoing(if (now) 1f else 0f, tween(Times.HOVER), "switched")
+    Box(Modifier.size(box.dp).hit(onClick, name, gives = true).named(name), contentAlignment = Alignment.Center) { GlyphIcon(glyph, { lerp(off, on, k()) }, Modifier.size(size.dp)) }
+}
+
+/** ♡, which fills as its song is liked, growing into its own size. [of]: the song; another one's is as it is at once. */
+@Composable
+internal fun HeartButton(of: Any?, liked: Boolean, name: String, modifier: Modifier, ink: Color, on: Color, onClick: () -> Unit) =
+    Box(modifier.size(Sizes.CONTROL.dp).hit(onClick, name, gives = true).named(name), contentAlignment = Alignment.Center) {
+        val k = key(of) { rememberGoing(if (liked) 1f else 0f, tween(Times.LIKE, easing = Curves.ARRIVE), "like") }
+        Icon(BIcon.HEART, ink, Modifier.size(16.dp).graphicsLayer { alpha = 1f - k() })
+        Icon(BIcon.HEART_FILL, on, Modifier.size(16.dp).graphicsLayer { val a = k(); alpha = a; scaleX = 0.8f + 0.2f * a; scaleY = scaleX })
+    }
+
+/** What comes with the mouse [over] something, and stays for as long as it takes to fade; [content] is told how much of it is seen. */
+@Composable
+internal fun Comes(over: Boolean, content: @Composable (seen: () -> Float) -> Unit) {
+    val seen = rememberGoing(if (over) 1f else 0f, tween(Times.HOVER), "over")
+    val left by remember { computedStateOf { seen() > 0f } }
+    if (over || left) content(seen)
+}
+
+/** It rises into its place as it is [seen]. */
+internal fun Modifier.rises(seen: () -> Float): Modifier = graphicsLayer { alpha = seen(); translationY = (1f - alpha) * 4.dp.toPx() }
 
 /** A button with a word on it. [main]: the one the place is there for. */
 @Composable
@@ -146,7 +187,7 @@ internal fun Chevron(ink: Color, modifier: Modifier = Modifier, up: Boolean = fa
 @Composable
 internal fun MenuButton(name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ink = LocalLook.current.text
-    Canvas(modifier.size(Sizes.CONTROL.dp).hit(onClick, name).named(name)) {
+    Canvas(modifier.size(Sizes.CONTROL.dp).hit(onClick, name, gives = true).named(name)) {
         val u = 18.dp.toPx() / 24f
         val o = Offset((size.width - 24f * u) / 2f, (size.height - 24f * u) / 2f)
         for (y in listOf(6.5f, 12f, 17.5f)) drawLine(ink, o + Offset(4f * u, y * u), o + Offset(20f * u, y * u), 1.9f * u, StrokeCap.Round)
@@ -158,7 +199,7 @@ internal fun MenuButton(name: String, modifier: Modifier = Modifier, onClick: ()
 internal fun PanelButton(on: Boolean, name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val look = LocalLook.current
     val ink = if (on) look.accent else look.text
-    Canvas(modifier.size(Sizes.CONTROL.dp).hit(onClick, name).named(name)) {
+    Canvas(modifier.size(Sizes.CONTROL.dp).hit(onClick, name, gives = true).named(name)) {
         val u = 18.dp.toPx() / 24f
         val o = Offset((size.width - 24f * u) / 2f, (size.height - 24f * u) / 2f)
         drawRoundRect(ink, o + Offset(3.2f * u, 4.6f * u), Size(17.6f * u, 14.8f * u), CornerRadius(3.4f * u), style = Stroke(1.8f * u))
@@ -171,7 +212,7 @@ internal fun PanelButton(on: Boolean, name: String, modifier: Modifier = Modifie
 @Composable
 internal fun MiniButton(name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ink = LocalLook.current.text
-    Canvas(modifier.size(Sizes.CONTROL.dp).hit(onClick, name).named(name)) {
+    Canvas(modifier.size(Sizes.CONTROL.dp).hit(onClick, name, gives = true).named(name)) {
         val u = 17.dp.toPx() / 24f
         val o = Offset((size.width - 24f * u) / 2f, (size.height - 24f * u) / 2f)
         drawRoundRect(ink, o + Offset(2.9f * u, 4.4f * u), Size(18.2f * u, 15.2f * u), CornerRadius(3.4f * u), style = Stroke(1.9f * u))

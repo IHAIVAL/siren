@@ -39,13 +39,16 @@ import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.desktop.design.Chevron
 import com.oneuibook.siren.next.desktop.design.GlyphButton
+import com.oneuibook.siren.next.desktop.design.HeartButton
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.LocalBeat
 import com.oneuibook.siren.next.desktop.design.LocalGround
 import com.oneuibook.siren.next.desktop.design.MiniButton
+import com.oneuibook.siren.next.desktop.design.PlayPauseButton
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Slider
+import com.oneuibook.siren.next.desktop.design.SwitchedButton
 import com.oneuibook.siren.next.desktop.design.Tag
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.clock
@@ -123,7 +126,7 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
 @Composable
 internal fun Heart(p: Player, s: PlayerState, ink: Color, on: Color, modifier: Modifier = Modifier) {
     val liked = s.track?.let { it.liked || it.appLiked } == true
-    IconButton(if (liked) BIcon.HEART_FILL else BIcon.HEART, stringResource(if (liked) R.string.pc_unlike else R.string.pc_like), modifier, ink = if (liked) on else ink, size = 16) { p.like() }
+    HeartButton(s.track?.id, liked, stringResource(if (liked) R.string.pc_unlike else R.string.pc_like), modifier, ink, on) { p.like() }
 }
 
 /** 영상, left of the heart: only on a song that is a video, and while it plays here. */
@@ -140,11 +143,11 @@ internal fun VideoChip(p: Player, s: PlayerState, modifier: Modifier = Modifier)
 @Composable
 internal fun RowScope.Controls(p: Player, s: PlayerState, ink: Color, soft: Color, on: Color, ground: Color, glyph: Color, play: Int, skip: Int, box: Int = Sizes.CONTROL, all: Boolean = true) {
     val playing = s.playback.playing
-    if (all) GlyphButton(Glyph.SHUFFLE, stringResource(R.string.shuffle), ink = if (s.shuffle) on else soft, size = 18, box = box, onClick = p::shuffle)
+    if (all) SwitchedButton(Glyph.SHUFFLE, stringResource(R.string.shuffle), s.shuffle, on, soft, 18, box, p::shuffle)
     GlyphButton(Glyph.PREV, stringResource(R.string.pc_previous), ink = ink, size = skip, box = box, song = p::songBefore, onClick = p::previous)
-    GlyphButton(if (playing) Glyph.PAUSE else Glyph.PLAY, stringResource(if (playing) R.string.pc_pause else R.string.play), Modifier.testTag("pc_play"), ink = glyph, size = play / 2, box = play, ground = ground, onClick = p::toggle)
+    PlayPauseButton(playing, stringResource(if (playing) R.string.pc_pause else R.string.play), Modifier.testTag("pc_play"), glyph, ground, play, p::toggle)
     GlyphButton(Glyph.NEXT, stringResource(R.string.pc_next), ink = ink, size = skip, box = box, song = p::nextSong, onClick = p::next)
-    if (all) GlyphButton(if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, stringResource(R.string.pc_repeat), ink = if (s.repeat != RepeatMode.OFF) on else soft, size = 18, box = box, onClick = p::repeat)
+    if (all) SwitchedButton(if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, stringResource(R.string.pc_repeat), s.repeat != RepeatMode.OFF, on, soft, 18, box, p::repeat)
 }
 
 /** The time, the bar it is moved by, the song's length or what is left. [wave]: how high the phone's wave rises on it while it plays, dp. */
