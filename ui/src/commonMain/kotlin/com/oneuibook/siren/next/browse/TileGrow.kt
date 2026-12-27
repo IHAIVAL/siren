@@ -206,6 +206,12 @@ internal class TileGrow {
 
     fun spotOf(s: Shown): Spot? = spots[s.tab to s.depth]?.takeIf { it.route == s.route }
 
+    /**
+     * The page on the screen, or the one on its way there: not yet the one asked for while that is only made ready
+     * ([PageFlow]). What goes by the page shown (the bars over it) changes when this does; null: no pages were made yet.
+     */
+    var shown by mutableStateOf<Shown?>(null)
+
     /** The way between [a] and [b] is about to be made ready: the tile has its picture taken now, not on the way's first frame. */
     fun near(a: Shown, b: Shown) {
         if (move != null) return
