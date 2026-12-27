@@ -458,11 +458,12 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     @Composable override fun output(): OutputLabel {
         val s by store.state.collectAsState()
         val sirens by link.peers.collectAsState()
-        return if (s.output.elsewhere) Outputs.label(s.output, null, sirens = sirens) else OutputLabel(stringResource(R.string.pc_this), Glyph.DEVICE_PC)
+        val friends by link.friends.collectAsState()
+        return if (s.output.elsewhere) Outputs.label(s.output, null, sirens = sirens, friends = friends) else OutputLabel(stringResource(R.string.pc_this), Glyph.DEVICE_PC)
     }
 
     /** The picture of the device [o], as in the list of devices. */
-    fun glyphOf(o: OutputDevice): Glyph = Outputs.label(o, null, sirens = link.peers.value).glyph
+    fun glyphOf(o: OutputDevice): Glyph = Outputs.label(o, null, sirens = link.peers.value, friends = link.friends.value).glyph
 
     override fun playFromQueue(i: Int) = link.jump(i)
     override fun queueLeft(): Int = if (link.remote.on) 0 else play.mixed.left
