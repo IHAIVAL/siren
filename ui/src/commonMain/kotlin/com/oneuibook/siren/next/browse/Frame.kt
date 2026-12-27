@@ -147,6 +147,7 @@ internal fun PageFrame(
     androidx.compose.runtime.DisposableEffect(Unit) { Composed.made++; onDispose { } }
     val look = LocalLook.current
     val veil = LocalVeil.current
+    val cuts = LocalGroundCuts.current
     val head = LocalPageHead.current
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + head.room
     val dens = LocalDensity.current
@@ -174,7 +175,8 @@ internal fun PageFrame(
     var pageW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // (2.5.1 A-2, design C: on home the page's background, its wash, is what the cards' frosted glass blurs, kept as a
     // source of its own under the list; elsewhere there is none and the cards stay as they were)
-    val cardBack = if (LocalCardGlass.current) rememberHazeState() else null
+    // (over the playing cover there is nothing to blur: that is a blurred picture already)
+    val cardBack = if (LocalCardGlass.current && !look.sheer) rememberHazeState() else null
     val pulls = columns?.rememberPulls()
     Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }.then(desk?.wheel(state) ?: Modifier)) {
         val breath = LocalWashBreath.current
@@ -218,7 +220,7 @@ internal fun PageFrame(
         // the theme's flat colour fading to nothing by the bar's foot, about half clear behind the title, and not the
         // page's colour on a washed page)
         Box(Modifier.matchParentSize().testTag(TAG_BAR_BACK)
-            .graphicsLayer { alpha = washA; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .graphicsLayer { alpha = washA; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; if (cuts?.invoke() == true) blendMode = androidx.compose.ui.graphics.BlendMode.DstOut }
             .drawWithContent {
                 // (beside a head that stays put only the list's own column is backed)
                 if (columns == null) drawContent()
@@ -235,7 +237,7 @@ internal fun PageFrame(
         // is a layer; what is drawn in it is as tall as the page, so its colours meet the page's own.
         LocalPillPlace.current?.let { pill ->
             Box(Modifier.align(Alignment.BottomStart).testTag(TAG_FOOT_BACK)
-                .graphicsLayer { clip = true; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .graphicsLayer { clip = true; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; if (cuts?.invoke() == true) blendMode = androidx.compose.ui.graphics.BlendMode.DstOut }
                 .drawWithContent {
                     drawContent()
                     val clear = size.height - PageFoot.clear(pill).dp.toPx()
@@ -252,7 +254,10 @@ internal fun PageFrame(
         }
         if (columns != null && columns.f.low) columns.Low(Modifier.pageStart(head), pulls!!)
         // (over the bar's wash, which reaches a little past the bar's foot, and over the rows going under it)
-        if (pin != null && pinTop > 0.dp) Box(Modifier.pageStart(head).padding(top = top + 64.dp).fillMaxWidth().height(pinTop).pageGround(look)) { pin() }
+        if (pin != null && pinTop > 0.dp) Box(Modifier.pageStart(head).padding(top = top + 64.dp).fillMaxWidth().height(pinTop).then(if (cuts == null) Modifier.pageGround(look) else Modifier)) {
+            if (cuts != null) Box(Modifier.matchParentSize().groundPart(cuts).pageGround(look))
+            pin()
+        }
         else if (pin != null && pinStart > 0.dp) Box(Modifier.pageStart(head).padding(remember(padding, top) { FootPadding(PaddingValues(top = top + 64.dp)) { padding.calculateBottomPadding() } }).width(pinStart).fillMaxHeight()) { pin() }
         Row(Modifier.pageStart(head).fillMaxWidth().padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack, tip = stringResource(R.string.a11y_back)).semantics { contentDescription = "back" }

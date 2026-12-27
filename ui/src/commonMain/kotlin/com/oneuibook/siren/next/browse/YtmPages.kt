@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAges
 import com.oneuibook.siren.next.ytm.YtmCatalog
 import com.oneuibook.siren.next.ytm.YtmDetail
 import com.oneuibook.siren.next.ytm.YtmError
@@ -47,7 +48,7 @@ object YtmPages {
         val whole: Boolean = true,
     )
 
-    /** The pages read this run, newest last (a page opened again shows at once and is read again behind it). */
+    /** The pages read this run, newest last (a page opened again shows at once and, once it is old ([YtmAges]), is read again behind it). */
     private val kept = object : LinkedHashMap<String, Page>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Page>?) = size > 40
     }
@@ -58,18 +59,19 @@ object YtmPages {
     @Volatile var catalog: () -> YtmCatalog = { Ytm.catalog }
 
     /** Forget what was read (tests). */
-    fun clear() = synchronized(kept) { kept.clear() }
+    fun clear() { synchronized(kept) { kept.clear() }; YtmAges.clear() }
 
     /** Reads [item]'s page (blocking: a worker thread). Throws [YtmError] when YouTube Music doesn't answer. */
-    fun load(item: BrowseItem, catalog: YtmCatalog = this.catalog()): Page {
-        val page = when (item.type) {
+    fun load(item: BrowseItem, catalog: YtmCatalog = this.catalog()): Page = YtmAges.ask(item.uri, { it.whole }) {
+        when (item.type) {
             Ytm.TYPE_ARTIST -> artist(catalog.detail(item.id, YtmKind.ARTIST, item.title), item)
             Ytm.TYPE_ALBUM -> list(catalog.detail(item.id, YtmKind.ALBUM, item.title), item, album = true)
             else -> list(catalog.detail(playlistId(item.id), YtmKind.PLAYLIST, item.title), item, album = false)
-        }
-        synchronized(kept) { kept[item.uri] = page }
-        return page
+        }.also { synchronized(kept) { kept[item.uri] = it } }
     }
+
+    /** The page [key] as it was read last, while that is new enough to stand as it is ([YtmAges]). */
+    internal fun current(key: String): Page? = kept(key)?.takeIf { YtmAges.fresh(key) }
 
     /** The songs of an artist's all-songs playlist ([Page.moreSongs]), at most [max]. */
     fun moreSongs(browseId: String, max: Int = 20, catalog: YtmCatalog = this.catalog()): List<BrowseItem> {
@@ -222,13 +224,14 @@ internal fun <T, R> Loaded<T>.map(f: (T) -> R): Loaded<R> = when (this) {
 }
 
 /**
- * A YouTube Music page for [item]: what was read this run at once, then read again from YouTube Music off the main
- * thread ([attempt]: asked again, the failed line's retry). Never asks on the main thread.
+ * A YouTube Music page for [item]: what was read this run at once, then, unless that is new enough ([YtmPages.current]), read
+ * again from YouTube Music off the main thread ([attempt]: asked again, the failed line's retry). Never asks on the main thread.
  */
 @Composable
 internal fun rememberYtmPage(item: BrowseItem, attempt: Int = 0): Loaded<YtmPages.Page> {
     var v by remember(item.uri) { mutableStateOf<Loaded<YtmPages.Page>>(YtmPages.kept(item.uri)?.let { Loaded.Ok(it, false) } ?: Loaded.Loading) }
     PageEffect(item.uri, attempt) {
+        YtmPages.current(item.uri)?.let { p -> if ((v as? Loaded.Ok)?.value !== p) whenLanded { v = Loaded.Ok(p, true) }; return@PageEffect }
         val r = withContext(Dispatchers.IO) { runCatching { YtmPages.load(item) } }
         r.onSuccess { whenLanded { v = Loaded.Ok(it, true) } }
         r.onFailure { e ->

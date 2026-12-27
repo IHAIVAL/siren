@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.oneuibook.siren.next.desktop.design.Sizes
-import com.oneuibook.siren.next.desktop.design.Through
-import com.oneuibook.siren.next.desktop.design.WindowGround
+import com.oneuibook.siren.next.look.Through
+import com.oneuibook.siren.next.look.WindowGround
 import com.oneuibook.siren.next.desktop.shell.ShellState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment

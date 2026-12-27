@@ -67,17 +67,18 @@ class QueueAheadTest {
     private val made = HashMap<String, Int>()
     /** What is being composed, the innermost last. */
     private val under = ArrayList<String>()
+    private val fetch = Images.fetch
     private lateinit var app: SirenApp
     private lateinit var act: ComponentActivity
     private lateinit var motion: PlayerMotion
     private val track = Track(TrackId("spotify:qa"), "지금 곡", "가수", "앨범", 220_000, artUrl = "https://example.invalid/qa.png")
     private fun queue(n: Int, name: String = "다음") = (0 until n).map { Track(TrackId("spotify:$name$it"), "$name $it", "가수 $it", durationMs = 180_000L, artUrl = "https://example.invalid/$it.png") }
 
-    @Before fun pace() { Frames.pace(); Frames.fresh() }
+    @Before fun pace() { Frames.pace(); Frames.fresh(); com.oneuibook.siren.next.look.Moving.clearForTest() }
     /** (each laid out as the device's frame is, which makes the rows of a list: Robolectric's own pass does not come after another test's) */
     private fun frames(ms: Long) = repeat(maxOf(1, (ms / 16).toInt())) { Frames.run(16); lay() }
     private fun lay() { root(act.window.decorView)?.measureAndLayoutForTest() }
-    @After fun quiet() { trace(false); com.oneuibook.siren.next.look.Moving.clearForTest() }
+    @After fun quiet() { trace(false); Images.fetch = fetch; com.oneuibook.siren.next.look.Moving.clearForTest() }
 
     private fun trace(on: Boolean) = under.clear().also { Composer.setTracer(object : CompositionTracer {
         override fun isTraceInProgress() = on

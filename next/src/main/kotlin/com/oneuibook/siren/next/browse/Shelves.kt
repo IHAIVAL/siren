@@ -132,7 +132,7 @@ class Shelves(private val ctx: Context, private val m: BrowseModel, private val 
         val order = UnifiedLibrary.order(m)
         val on = UnifiedLibrary.sources(m, kind, order).filter { shut(it) == null }
         if (Source.LOCAL in on) readLocal()
-        val got = runBlocking { on.map { s -> async(Dispatchers.IO) { runCatching { UnifiedLibrary.load(m, s, kind) } } }.awaitAll() }
+        val got = runBlocking { on.map { s -> async(Dispatchers.IO) { runCatching { UnifiedLibrary.load(m, s, kind, now = true) } } }.awaitAll() }
         val lists = got.mapNotNull { it.getOrNull() }
         val rows = if (kind == Kind.PLAYLISTS) UnifiedLibrary.playlists(m.playlists?.list().orEmpty(), lists) { m.sync?.appPlaylistOf(it) } else UnifiedLibrary.together(lists, kind, order)
         if (rows.isEmpty()) got.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { throw it }
@@ -231,7 +231,7 @@ class Shelves(private val ctx: Context, private val m: BrowseModel, private val 
         Shelf(of?.title ?: ctx.getString(R.string.all_songs), songs.map { song(LocalLibrary.item(it)) }, playable = true) { l, i, sh -> a.playLocal(l.map { it.id }, i, of?.uri, of?.title, sh) }
     }
 
-    private fun song(it: BrowseItem) = Row(it, it.title, it.artistName.ifEmpty { it.subtitle })
+    private fun song(it: BrowseItem) = Row(it, it.title, ByLine.of(it))
 
     fun opens(it: BrowseItem) = Row(it, it.title, it.subtitle.ifEmpty { if (it.count >= 0) ctx.getString(R.string.n_tracks, it.count) else "" }, key(ITEM, it.type, it.id, it.uri, it.title))
 

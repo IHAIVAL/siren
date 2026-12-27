@@ -33,6 +33,8 @@ interface InAppDevice {
     val failed: Boolean
     /** This app's own name on Spotify Connect, whichever of its players this is; "" before it has one. */
     val connectName: String get() = ""
+    /** [id] is this device: one of this app's own players, whichever of them it is now. */
+    fun owns(id: String): Boolean = id == deviceId
     /** Pause when [wasPlaying], else play (never a toggle: 2.0.1 b69 P1-3), with a fade of [fadeMs] (0: at once). */
     fun togglePlay(wasPlaying: Boolean, fadeMs: Int)
     fun next()
@@ -82,6 +84,9 @@ class SpotifyPlayback(
     companion object {
         /** Where a command goes: [reported] unless it is this phone's other Siren app and nothing plays, then [own]. */
         fun target(reported: Device?, own: String?, playing: Boolean, ownName: String): String? = spotifyTarget(reported?.core(), own, playing, ownName)
+
+        /** A device list is taken to say what is there for this long ([lastDevices]). */
+        const val LISTED_MS = 10 * 60_000L
 
         // [Problem.code] below 0 (siren-play's spotify.rs)
         /** Spotify took the play, the in-app device never started. */
@@ -163,6 +168,12 @@ class SpotifyPlayback(
     /** 2.11.0: just after [pauseOwn] the player may refuse that pause (the playback is already elsewhere): its error is not said. */
     fun quietErrors(): Boolean = player.quietErrors()
 
+    /** This phone on Spotify Connect: its id and name there, whether it can be played on, and whether [id] is it too. */
+    val ownId: String? get() = device.deviceId
+    val ownReady: Boolean get() = device.ready
+    val ownName: String get() = device.connectName
+    fun owns(id: String): Boolean = device.owns(id)
+
     /** The in-app device is the one playing. */
     val inAppActive: Boolean get() = player.inAppActive()
 
@@ -236,12 +247,19 @@ class SpotifyPlayback(
      */
     fun playNextHere() = player.playNextHere()
 
+    @Volatile private var listed: List<Device> = emptyList()
+    @Volatile private var listedAt = 0L
+    /** The Connect list as last asked for ([devices]), while it is no older than [LISTED_MS]: nothing is asked for it. */
+    val lastDevices: List<Device> get() = if (android.os.SystemClock.elapsedRealtime() - listedAt < LISTED_MS) listed else emptyList()
+
     /** The Connect list for the picker (official Spotify app on phones and tablets hidden). */
     fun devices(done: (List<Device>) -> Unit, failed: (ApiError) -> Unit) = io {
         try {
             val all = SpotifyMapping.devices(api.call("GET", "/me/player/devices"))
             onDeviceList(all)
-            done(SpotifyMapping.visibleDevices(all, device.deviceId, device.connectName))
+            val seen = SpotifyMapping.visibleDevices(all, device.deviceId, device.connectName)
+            listed = seen; listedAt = android.os.SystemClock.elapsedRealtime()
+            done(seen)
         } catch (e: ApiError) {
             failed(e)
         }

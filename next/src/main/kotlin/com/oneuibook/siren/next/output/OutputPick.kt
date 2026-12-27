@@ -5,7 +5,6 @@ import android.content.Context
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.spotify.Device
-import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.ui.Glyph
 
@@ -20,7 +19,9 @@ class OutputPick(private val app: SirenApp) {
 
     fun rows(connect: List<Device>?, limited: Boolean): List<Outputs.Row> {
         val local = app.routes.now.value
-        return Outputs.rows(app.store.value.output, local.routes, local.current, connect, SpotifyWebDevice.deviceId, limited, spotify, app.link.peers.value,
+        // (this phone may be there twice, with its web player and its lossless one: neither is another device)
+        val others = connect?.filterNot { app.spotify.owns(it.id) }
+        return Outputs.rows(app.store.value.output, local.routes, local.current, others, app.spotify.ownId, limited, spotify, app.link.peers.value,
             app.link.remote.lost)
     }
 
@@ -46,10 +47,30 @@ class OutputPick(private val app: SirenApp) {
         else -> Glyph.BLUETOOTH
     }
 
+    /** The rows that are another device, as the phone's own list of outputs may offer them ([RemoteRoute]): only what is known already. */
+    private fun elsewhere(): List<Pair<RemoteRoute.Spot, Outputs.Row>> = rows(app.spotify.lastDevices, false).mapNotNull { r ->
+        when (r) {
+            is Outputs.Row.Siren -> RemoteRoute.Spot(OutputDevice.Kind.SIREN, r.peer.id, r.peer.name, r.peer.form) to r
+            is Outputs.Row.Connect -> if (r.device.restricted) null else RemoteRoute.Spot(OutputDevice.Kind.CONNECT, r.device.id, r.device.name, r.device.type) to r
+            else -> null
+        }
+    }
+
+    fun spots(): List<RemoteRoute.Spot> = elsewhere().map { it.first }
+
+    /** Picked in the phone's own list: [spot], or null: this phone, on whichever output it is on. */
+    fun pick(spot: RemoteRoute.Spot?) {
+        val row = if (spot != null) elsewhere().firstOrNull { it.first.same(spot) }?.second
+            else Outputs.Row.Local(app.routes.now.value.current?.takeIf { it.kind != OutputDevice.Kind.THIS_PHONE }, false)
+        if (row != null && app.store.value.output.remote) pick(row, null)
+    }
+
     /** What a tap on [row] does. [activity] null: picked from the watch, so nothing is asked or opened on the phone. */
     fun pick(row: Outputs.Row, activity: Activity?) {
         val s = app.store.value
         val own = s.track?.id?.source?.phonePlayer == true
+        // (first: while a route of Siren's own is on, Android moves the phone's sound to no other output)
+        if (row is Outputs.Row.Local) app.remoteRoute?.leave()
         for (step in Outputs.pick(row, s.output, app.routes.now.value.current, own && !app.routes.switches, s.track != null)) when (step) {
             Outputs.Step.TakeHere -> app.spotify.takeHere()
             is Outputs.Step.Transfer -> app.spotify.transfer(step.device)

@@ -67,6 +67,8 @@ open class SpotifySoloist(
         fun onRefused(command: String) {}
         /** [quality] changed, after the song it is of was told. */
         fun onQuality() {}
+        /** It is [resting] from now on; [onEnd] is not told then. */
+        fun onRest() {}
     }
 
     enum class Step {
@@ -107,6 +109,10 @@ open class SpotifySoloist(
 
     /** The user's switch. */
     var on by mutableStateOf(false); private set
+    /** [rest]: nobody needs it now. */
+    private var idle = false
+    /** It would run, but nobody needs it: no program is there, and [step] is what it was before. */
+    var resting by mutableStateOf(false); private set
 
     private val work: ExecutorService = one("siren-soloist")
     private val mouth: ExecutorService = one("siren-soloist-say")
@@ -142,6 +148,16 @@ open class SpotifySoloist(
     private var lostId: String? = null
     /** What the last look at the account's devices brought, in numbers, for the report. */
     var looked: String? = null; private set
+    /** What Spotify said that those of its name are ("Speaker", …), in that look. */
+    var lookedKinds = ""; private set
+    /** How often it was started again after it had ended, and how often it was put to [rest]. */
+    var restarts = 0; private set
+    var rests = 0; private set
+    /** From a start until it was ready, in ms: the first time, and after the last [rest]. -1: not yet. */
+    var firstTook = -1L; private set
+    var wokeIn = -1L; private set
+    private var startedAt = 0L
+    private var woke = false
     /** Not [ready], but likely in a moment: its first start, or the first one after it ended while it was in use. */
     var hope = false; private set
     override val running: Boolean get() = signedIn() && (ready || hope)
@@ -158,7 +174,7 @@ open class SpotifySoloist(
         work.execute {
             runCatching { host.begin(); if (host.hasNew) host.swap() }
             seen()
-            later(0) { follow(); then() }
+            later(0) { loaded = true; follow(); then() }
         }
     }
 
@@ -174,6 +190,18 @@ open class SpotifySoloist(
         follow()
     }
 
+    /**
+     * Nobody needs it now ([on]), or somebody does again: then it is started as at the app's start. The user's switch stands as
+     * it is, and it is no fault: neither the tries nor [trouble] are touched. A machine that never says this has it run always.
+     */
+    fun rest(on: Boolean) {
+        if (idle == on) return
+        idle = on
+        // (before [load] has looked, nothing is known of what it needs)
+        if (loaded) follow()
+    }
+    private var loaded = false
+
     /** The account was signed in or out, or something the player needs has come or gone. */
     fun follow() {
         val lacks = when {
@@ -184,14 +212,15 @@ open class SpotifySoloist(
             else -> null
         }
         when {
-            lacks != null || held -> { stop(hopeful = lacks == null && job == Job.FILE); if (lacks != null) { step = lacks; trouble = null }; listener.onChange() }
-            step in RESTS -> start(0)
+            lacks != null || held -> { resting = false; stop(hopeful = lacks == null && job == Job.FILE); if (lacks != null) { step = lacks; trouble = null }; listener.onChange() }
+            idle -> if (!resting) { resting = true; if (step !in RESTS) rests++; stop(hopeful = ready || hope, told = false); listener.onRest(); listener.onChange() }
+            resting || step in RESTS -> { woke = resting && step !in RESTS; resting = false; start(0) }
         }
     }
 
     /** The user says so: once more from the top. */
     fun tryAgain() {
-        if (held) return
+        if (held || resting) return
         if (step == Step.NOT_LISTED) { looks = 0; step = Step.STARTING; find(turn); return }
         stop()
         step = Step.OFF
@@ -201,6 +230,7 @@ open class SpotifySoloist(
     private fun start(nth: Int) {
         tries = nth
         looks = 0
+        startedAt = ms()
         val mine = ++turn
         now = SoloistNow()
         step = if (nth == 0) Step.STARTING else Step.AGAIN
@@ -256,12 +286,12 @@ open class SpotifySoloist(
         val stays = why.kind in setOf(SoloistTrouble.Kind.OLD, SoloistTrouble.Kind.BLOCKED, SoloistTrouble.Kind.GONE)
         val wait = times.again.getOrNull(tries).takeIf { !stays }
         step = if (wait == null) Step.FAILED else Step.AGAIN
-        if (wait != null) { val mine = turn; later(wait) { if (mine == turn) start(tries + 1) } }
+        if (wait != null) { val mine = turn; later(wait) { if (mine == turn) { restarts++; start(tries + 1) } } }
         listener.onChange()
     }
 
-    /** Ends the player, if there is one; [hopeful]: another one comes in a moment. */
-    private fun stop(hopeful: Boolean = false) {
+    /** Ends the player, if there is one; [hopeful]: another one comes in a moment. [told]: that it is gone is said. */
+    private fun stop(hopeful: Boolean = false, told: Boolean = true) {
         turn++
         val r = run
         run = null
@@ -273,7 +303,7 @@ open class SpotifySoloist(
         if (r != null) work.execute(r::end)
         val was = now
         now = SoloistNow()
-        if (was.active) listener.onEnd(was.playing())
+        if (told && was.active) listener.onEnd(was.playing())
     }
 
     // ---- what it says
@@ -281,6 +311,7 @@ open class SpotifySoloist(
     private fun hears(n: SoloistNow) {
         val was = now
         now = n
+        if (n.volume != was.volume && n.volume >= 0) run?.player?.volume(n.volume)
         // (its own level alone: nothing of what it plays)
         if (n.volume != was.volume && n.copy(volume = was.volume) == was) return
         SoloistControls.change(was, n, System.currentTimeMillis())?.let(controls::changed)
@@ -334,6 +365,7 @@ open class SpotifySoloist(
     private fun found(all: List<Device>?) {
         val named = all.orEmpty().filter(::isThis)
         looked = all?.let { "devices ${it.size}, of its name ${it.count { d -> d.name == connectName }}, usable ${named.size}" } ?: "no answer"
+        lookedKinds = all.orEmpty().filter { it.name == connectName }.joinToString { it.type.filter(Char::isLetter).take(20) }
         val d = named.firstOrNull { now.active && it.active } ?: named.firstOrNull { it.id == lastId.id && it.id != lostId }
             ?: named.firstOrNull { it.id != lostId } ?: named.firstOrNull()
         if (d == null) {
@@ -365,6 +397,8 @@ open class SpotifySoloist(
         ready = true
         hope = false
         readySince = ms()
+        (readySince - startedAt).let { if (woke) wokeIn = it else if (firstTook < 0) firstTook = it }
+        woke = false
         step = Step.READY
         trouble = null
         listener.onChange()

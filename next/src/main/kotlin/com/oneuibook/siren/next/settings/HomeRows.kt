@@ -82,6 +82,7 @@ import com.oneuibook.siren.next.browse.LocalSplitMove
 import com.oneuibook.siren.next.browse.LocalTileGrow
 import com.oneuibook.siren.next.browse.LocalWash
 import com.oneuibook.siren.next.browse.LocalWashBreath
+import com.oneuibook.siren.next.browse.OnSmallGround
 import com.oneuibook.siren.next.browse.PageHead
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
@@ -93,6 +94,7 @@ import com.oneuibook.siren.next.browse.UnifiedHomePage
 import com.oneuibook.siren.next.browse.UnifiedRow
 import com.oneuibook.siren.next.browse.albumWash
 import com.oneuibook.siren.next.browse.homeItems
+import com.oneuibook.siren.next.browse.pageGround
 import com.oneuibook.siren.next.browse.rememberHomeList
 import com.oneuibook.siren.next.browse.rememberRailDp
 import com.oneuibook.siren.next.browse.rememberSpotifyRows
@@ -272,7 +274,7 @@ private val MINI = RoundedCornerShape(11.dp)
 private fun Card(row: BoardRow, on: Boolean, width: Dp, handle: Modifier, eye: () -> Unit, mini: @Composable () -> Unit) {
     val look = LocalLook.current
     val name = stringResource(row.title)
-    Box(Modifier.fillMaxSize().testTag(TAG_BOARD_CARD + row.id).background(look.card, CARD).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), CARD)) {
+    Box(Modifier.fillMaxSize().testTag(TAG_BOARD_CARD + row.id).background(look.block, CARD).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), CARD)) {
         Row(Modifier.fillMaxSize().padding(start = BoardSize.MINI_X.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width, BoardSize.MINI_H.dp).graphicsLayer { alpha = if (on) 1f else BoardSize.HIDDEN; shape = MINI; clip = true }.background(look.bg)) { mini() }
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
@@ -300,11 +302,11 @@ private fun Untouched(modifier: Modifier, content: @Composable () -> Unit) {
 private fun Miniature(row: BoardRow, part: HomePart?, number: Int, width: Float, scale: Float, pageH: Float) {
     val look = LocalLook.current
     val d = LocalDensity.current
-    val back = if (row.bones != Bones.COVERS) rememberHazeState() else null
+    val back = if (row.bones != Bones.COVERS && !look.sheer) rememberHazeState() else null
     Untouched(Modifier.fillMaxSize().testTag(TAG_BOARD_MINI)) {
         // (as large as home's page is at this size, its top seen: the same colours in the same places)
-        Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(width.dp, (pageH * scale).dp).then(if (back != null) Modifier.glassSource(back) else Modifier)
-            .background(look.bg).albumWash(LocalHomeWash.current, look.dark))
+        OnSmallGround(scale) { Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(width.dp, (pageH * scale).dp).then(if (back != null) Modifier.glassSource(back) else Modifier)
+            .pageGround(look).albumWash(LocalHomeWash.current, look.dark)) }
         CompositionLocalProvider(LocalDensity provides Density(d.density * scale, d.fontScale), LocalCardBack provides back) {
             SubcomposeLayout { c ->
                 // (a pixel over, never under home's width: a part of a dp less and a column of songs is gone)
@@ -356,9 +358,9 @@ internal fun HomePreview(m: BrowseModel, a: BrowseActions, board: HomeBoard) {
                 LocalPageHead provides PageHead(room = status - status / k), LocalPillPlace provides null, LocalTileGrow provides null,
                 LocalWash provides LocalHomeWash.current, LocalWashBreath provides null, LocalCardGlass provides true) {
                 // (a pixel over, as in [Miniature])
-                Box(Modifier.requiredSize((board.pageW + 1f / LocalDensity.current.density).dp, board.pageH.dp)) {
+                OnSmallGround(k) { Box(Modifier.requiredSize((board.pageW + 1f / LocalDensity.current.density).dp, board.pageH.dp).then(if (look.sheer) Modifier.pageGround(look) else Modifier)) {
                     if (m.unified) UnifiedHomePage(m, a, NONE, list) else HomePage(m, a, NONE, m.refresh, list)
-                }
+                } }
             }
         }
     }

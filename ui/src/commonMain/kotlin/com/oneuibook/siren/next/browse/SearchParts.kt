@@ -249,7 +249,7 @@ internal object SearchParts {
                 else -> stringResource(R.string.search_source_failed, stringResource(if (src == Source.YTM) R.string.nav_source_ytm else R.string.nav_source_spotify)) +
                     if (f.code > 0) " (${f.code})" else ""
             }
-            Row(Modifier.testTag(TAG_SEARCH_FAILED).padding(horizontal = PAGE_MARGIN.dp, vertical = 10.dp).fillMaxWidth().background(look.card, shape).border(0.7.dp, look.cardRim, shape)
+            Row(Modifier.testTag(TAG_SEARCH_FAILED).padding(horizontal = PAGE_MARGIN.dp, vertical = 10.dp).fillMaxWidth().background(look.block, shape).border(0.7.dp, look.cardRim, shape)
                 .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 SourceBadge(src, Modifier.size(20.dp))
                 BasicText(text, Modifier.weight(1f).padding(start = 10.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), style = TextStyle(fontSize = 14.sp, color = look.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -293,7 +293,7 @@ internal object SearchParts {
         }
         val who = when {
             h.kind == SearchKind.ARTISTS -> ""
-            h.src == Source.YTM && h.queue != null -> it.artistName.ifEmpty { it.subtitle }
+            h.src == Source.YTM && h.queue != null -> ByLine.of(it)
             // (YouTube Music's line names the kind itself: "싱글 • Coda • 2013년")
             h.src == Source.YTM -> return it.subtitle.ifEmpty { name?.let { n -> stringResource(n) }.orEmpty() }
             else -> it.subtitle
@@ -306,7 +306,7 @@ internal object SearchParts {
     fun table(m: BrowseModel, a: BrowseActions, hits: List<Hit>, taps: SearchTaps, liked: State<Set<String>>, list: LazyListState): TableUse {
         val byKey = remember(hits) { hits.associateBy { it.key } }
         val t = rememberTrackTable(remember(hits) {
-            hits.mapIndexed { i, h -> TableSong(h.item, (i + 1).toString(), h.key, if (h.src == Source.YTM) h.item.artistName.ifEmpty { h.item.subtitle } else h.item.subtitle, h.marks, h.plays.item) }
+            hits.mapIndexed { i, h -> TableSong(h.item, (i + 1).toString(), h.key, ByLine.of(h.item), h.marks, h.plays.item) }
         })
         t.finds = false
         val top = with(LocalDensity.current) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + LocalPageHead.current.room + PageBar.SOLID_DP.dp).toPx() }
@@ -384,7 +384,7 @@ internal object SearchParts {
         val plays = h.plays
         val wash = colours?.let { (a, b) -> Brush.linearGradient(listOf(a.copy(alpha = 0.55f * on), b.copy(alpha = 0.30f * on), Color.Transparent)) }
         Column(modifier.testTag(TAG_TOP_CARD).pressable(Press.ROW, { t.tap(h) }, onLong = if (song && menu != null) ({ menu(plays.item) }) else null)
-            .background(look.card, shape).then(if (wash != null) Modifier.background(wash, shape) else Modifier).border(0.7.dp, look.cardRim, shape).padding(18.dp)) {
+            .background(look.block, shape).then(if (wash != null) Modifier.background(wash, shape) else Modifier).border(0.7.dp, look.cardRim, shape).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Art(it.image, Modifier.size(96.dp), if (it.isArtist) CircleShape else RoundedCornerShape(20.dp), px = 320, glyph = if (it.isArtist) BIcon.ARTIST else BIcon.NOTE)
                 Column(Modifier.weight(1f).padding(start = 16.dp)) {

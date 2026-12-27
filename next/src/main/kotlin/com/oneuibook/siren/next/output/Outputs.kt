@@ -129,6 +129,10 @@ object Outputs {
             else sirens.singleOrNull { it.spotifyName.isEmpty() && it.form == DeviceForm.Form.PC.name && DeviceNames.pcConnectName(it.name.trim()) == n }
     }
 
+    /** The Siren whose row [output] is in the list ([rows]): its own player, or Spotify's app on its device under the same name; null: a row of its own. */
+    fun sirenOf(output: OutputDevice, sirens: List<Peer>): Peer? = ownerOf(output, sirens)
+        ?: sirens.firstOrNull { output.elsewhere && it.name.trim().equals(output.name.trim(), true) }
+
     /** The Siren whose own player [output] is; null: it is none's. */
     private fun ownerOf(output: OutputDevice, sirens: List<Peer>): Peer? =
         if (output.elsewhere && output.kind != OutputDevice.Kind.SIREN) ownerOf(output.id, output.name, sirens) else null

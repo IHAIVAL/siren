@@ -291,7 +291,7 @@ abstract class BehaviourRig {
 
     // ---- touches (dp, the window's coordinates) ----
 
-    private fun ev(action: Int, down: Long, x: Float, y: Float) = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x * d, y * d, 0)
+    protected fun ev(action: Int, down: Long, x: Float, y: Float) = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x * d, y * d, 0)
 
     protected fun tap(x: Float, y: Float) {
         val t = SystemClock.uptimeMillis()
@@ -1605,14 +1605,15 @@ abstract class BehaviourRig {
     }
 
     /**
-     * S15, S16: the tablet's split and its two lines, pages 2/3 and 1/3. S15 (user 12-23 "1대2아닌데", the pages at 26 %):
+     * S15, S16: the tablet's split and its lines: the player alone at 1/3 or 1/2, with a panel at 1/3 or 2/3 (12-27, card "1:1
+     * 자리 추가", on "1:2 분할시 전체 플레이어 좌우 버리는게 많아서 별로"; alone at 2/3 before). S15 (user 12-23 "1대2아닌데", the pages at 26 %):
      * whatever moved the player, beside the pages it rests on a line; a handle let go a little way into the full window
      * left the largest share, and that was remembered. S16 (the same day "한단계씯이 아니라 한번에 전체로 가네", "ㅇㅇㅇ" to
-     * 1/3 → 2/3 → the whole window): with the setting on each opening goes one step, each closing takes it back.
+     * 1/3 → 2/3 → the whole window): with the setting on each opening goes one step, each closing takes it back; from 1/2 so too.
      */
     protected fun tabletLines() {
         val prefs = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)
-        val (one, two) = SplitShare.snaps(kind(), w)
+        val (one, half, two) = SplitShare.lines(kind(), w)
         val key = "split_share_${w.toInt()}"
         // (the pane as it is drawn, not worked out again here)
         fun pane() = (com.oneuibook.siren.next.selftest.SelfTest.drive as PlayerDrive).pane()!!
@@ -1621,19 +1622,74 @@ abstract class BehaviourRig {
         fun handle(to: Float, steps: Int = 40) { val g = lay().handle!!; drag(g.cx, g.cy, to, g.cy, steps = steps, settleMs = 1500) }
         at(1f)
         settle(900)
+        handle(w * 0.55f)
+        check("S15", "핸들을 가운데 가까이 놓으면 플레이어 1/2 (페이지 1/2)", on(half), say())
         handle(w / 3f)
-        check("S15", "핸들을 끌면 플레이어 2/3 (페이지 1/3)", on(two), say())
+        check("S15", "혼자일 때 1:2까지 끌어도 1:1로", on(half), say())
         handle(SplitShare.SIDE_MIN - 60f)
-        check("S15", "전체화면 쪽으로 조금만 더 끌다 놓아도 정확히 1:2", on(two), say())
+        check("S15", "전체화면 쪽으로 조금만 더 끌다 놓아도 정확히 1:1", on(half), say())
         handle(2f, steps = 24)
         val full = motion.expand.value
         back()
         settle(1200)
-        check("S15", "전체화면에서 뒤로: 정확히 1:2", full == 1f && on(two), "full=$full " + say())
+        check("S15", "전체화면에서 뒤로: 정확히 1:1", full == 1f && on(half), "full=$full " + say())
         handle(2f, steps = 24)
-        handle(SplitShare.SIDE_MIN - 40f)
-        check("S15", "전체화면에서 핸들로: 정확히 1:2", on(two), say())
-        for ((bad, want) in listOf(SplitShare.max(w) to two, 0.45f to one)) {
+        // (past the middle of its way back, which is as long as the pages are wide: 1/2 of the window since 12-27, was a third)
+        handle(w * 0.3f)
+        check("S15", "전체화면에서 핸들로: 정확히 1:1", on(half), say())
+        // (12-27: flicked on from 1/2)
+        fun flick(by: Float) { val g = lay().handle!!; drag(g.cx, g.cy, g.cx + by, g.cy, steps = 5, settleMs = 1500) }
+        flick(-110f)
+        check("S15", "1:1에서 왼쪽으로 튕기면 전체화면", motion.expand.value == 1f, say())
+        flick(220f)
+        check("S15", "전체화면에서 오른쪽으로 튕기면 있던 1:1로", on(half), say())
+        flick(110f)
+        check("S15", "1:1에서 오른쪽으로 튕기면 1/3로", on(one), say())
+        flick(-110f)
+        check("S15", "1/3에서 왼쪽으로 튕기면 전체화면이 아니라 1:1로", on(half), say())
+        // (a quick pull, then the finger held still and let go: no flick, it settles where it is nearest)
+        fun pullAndHold(by: Float) {
+            val g = lay().handle!!; val t = press(g.cx, g.cy, g.cx + by, g.cy, steps = 5)
+            Frames.run(300)
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t, g.cx + by, g.cy))
+            settle(1500)
+        }
+        pullAndHold(-110f)
+        check("S15", "1:1에서 왼쪽으로 끌고 멈췄다 놓으면 전체화면이 아니라 1:1로", on(half), say())
+        pullAndHold(60f)
+        check("S15", "1:1에서 오른쪽으로 조금 끌고 멈췄다 놓으면 1:1로", on(half), say())
+        // (called back in the middle of its way there)
+        val g0 = lay().handle!!
+        drag(g0.cx, g0.cy, g0.cx - 110f, g0.cy, steps = 5, settleMs = 60)
+        val under = motion.expand.value
+        back()
+        settle(1500)
+        check("S15", "전체화면으로 가는 길에 뒤로: 1:1로", under > 0f && under < 1f && on(half), "under=$under " + say())
+        motion.toggleLyrics()
+        settle(1500)
+        check("S15", "1:1에서 가사를 열면 2/3로", on(two) && motion.lyrics.value == 1f, say())
+        handle(w * 0.55f)
+        check("S15", "가사가 열려 있으면 가운데에서 놓아도 가까운 1/3로", on(one), say())
+        handle(w * 0.45f)
+        check("S15", "가사가 열려 있으면 2/3로", on(two), say())
+        handle(SplitShare.SIDE_MIN - 60f)
+        check("S15", "가사가 열린 채 전체화면 쪽으로 조금 끌다 놓아도 정확히 1:2", on(two), say())
+        flick(-60f)
+        check("S15", "가사가 열린 2/3에서 왼쪽으로 튕겨도 2/3 그대로", on(two) && motion.lyrics.value == 1f, say())
+        motion.toggleLyrics()
+        settle(1500)
+        check("S15", "손으로 놓은 2/3에서 가사를 닫으면 1:1로, 기억도 1:1", on(half) && motion.lyrics.value == 0f && kotlin.math.abs(prefs.getFloat(key, -1f) - half) < 1e-3f, say())
+        motion.toggleSheet()
+        settle(1500)
+        check("S15", "1:1에서 다음 재생을 열어도 2/3로", on(two) && motion.sheet.value == 1f, say())
+        // (the whole window with the queue, the queue closed there: the player alone comes back to a line of its own)
+        handle(2f, steps = 24)
+        motion.toggleSheet()
+        settle(1500)
+        back()
+        settle(1200)
+        check("S15", "전체화면에서 다음 재생을 닫고 돌아오면 1:1", on(half) && motion.sheet.value == 0f, say())
+        for ((bad, want) in listOf(SplitShare.max(w) to half, two to half, 0.45f to half, 0.4f to one)) {
             resize(h, w)
             prefs.edit().putFloat(key, bad).commit()
             resize(h, w)
@@ -1666,13 +1722,20 @@ abstract class BehaviourRig {
             back()
             settle(1800)
             check("S16", "곡 정보를 닫으면 1/3로", on(one) && motion.sheet.value == 0f, say())
-            handle(w / 3f)
+            handle(w * 0.5f)
+            check("S16", "1:1에 놓음", on(half), say())
             motion.toggleSheet()
             settle(1500)
-            check("S16", "2/3에 놓고 대기열을 열면 전체화면", motion.expand.value == 1f && motion.sheet.value == 1f && !motion.info, say())
+            check("S16", "1:1에서 대기열을 열면 전체화면이 아니라 2/3까지만", on(two) && motion.sheet.value == 1f && !motion.info, say())
+            motion.toggleLyrics()
+            settle(2400)
+            check("S16", "거기서 가사를 열면 전체화면, 대기열 옆에", motion.expand.value == 1f && motion.openPanels == 2, say())
+            back()
+            settle(2000)
+            check("S16", "뒤로: 2/3로, 대기열은 그대로", on(two) && motion.second == null && motion.openPanels == 1, say())
             back()
             settle(1800)
-            check("S16", "닫으면 놓아 둔 2/3로", on(two) && motion.sheet.value == 0f, say())
+            check("S16", "닫으면 놓아 둔 1:1로", on(half) && motion.openPanels == 0, say())
         } finally { set(false) }
         handle(w * 2f / 3f)
         settle(600)
@@ -1819,24 +1882,24 @@ abstract class BehaviourRig {
             tabletPanes()
             at(1f)
             val s0 = share()
-            val snaps = SplitShare.snaps(kind(), w)
-            if (snaps.size == 2) {
+            val lines = SplitShare.lines(kind(), w)
+            if (lines.isNotEmpty()) {
                 // (2.0.0 b68 item 27, user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개": let go, the handle glides to the
-                // nearer third line; was free, any ratio kept)
+                // nearer line; was free, any ratio kept. 12-27, "1:1 자리 추가": with nothing open that is 1/3 or 1/2, was 1/3 or 2/3)
                 val h0 = lay().handle!!
                 drag(h0.cx, h0.cy, h0.cx - w * 0.22f, h0.cy, steps = 24)
                 settle(700)
                 val saved = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getFloat("split_share_${w.toInt()}", -1f)
-                check("S7", "태블릿: 핸들을 놓으면 삼분할선(플레이어 2/3)에 붙고 기억됨", kotlin.math.abs(share() - snaps[1]) < 1e-3f &&
+                check("S7", "태블릿: 핸들을 놓으면 1:1(플레이어 1/2)에 붙고 기억됨", kotlin.math.abs(share() - lines[1]) < 1e-3f &&
                     motion.open.value >= 0.99f && kotlin.math.abs(saved - share()) < 1e-3f, "share $s0 → ${share()} saved $saved")
                 val h2 = lay().handle!!
-                drag(h2.cx, h2.cy, h2.cx + w * 0.12f, h2.cy, steps = 24)
+                drag(h2.cx, h2.cy, h2.cx + w * 0.06f, h2.cy, steps = 24)
                 settle(700)
-                check("S7", "태블릿: 조금만 끌고 놓으면 가까운 삼분할선으로 돌아감", kotlin.math.abs(share() - snaps[1]) < 1e-3f, "share ${share()}")
+                check("S7", "태블릿: 조금만 끌고 놓으면 가까운 1:1로 돌아감", kotlin.math.abs(share() - lines[1]) < 1e-3f, "share ${share()}")
                 val h3 = lay().handle!!
                 drag(h3.cx, h3.cy, h3.cx + w * 0.22f, h3.cy, steps = 24)
                 settle(700)
-                check("S7", "태블릿: 반대로 끌면 플레이어 1/3에 붙음", kotlin.math.abs(share() - snaps[0]) < 1e-3f, "share ${share()}")
+                check("S7", "태블릿: 반대로 끌면 플레이어 1/3에 붙음", kotlin.math.abs(share() - lines[0]) < 1e-3f, "share ${share()}")
                 // (item 27, user "탭 플레이어가 1/3인데 가사 누르면 자동으로 2/3 연장되면서 가사 나오게"; item 21: there the
                 // lyrics open beside the cover; 2.5.0 round T3: half and half, so 1:1:1 with the pages)
                 motion.toggleLyrics()
@@ -1846,11 +1909,11 @@ abstract class BehaviourRig {
                 // the pages' third less the handle's few dp)
                 val half = wl.pane.l + wl.pane.w / 2f
                 check("S7b", "태블릿 1/3에서 가사 열면 플레이어가 2/3로 넓어지고 페이지 | 커버 | 가사 1:1:1",
-                    kotlin.math.abs(share() - snaps[1]) < 1e-3f && wl.lyrics.l >= half - 0.5f && wl.cover.r <= half + 0.5f &&
+                    kotlin.math.abs(share() - lines[2]) < 1e-3f && wl.lyrics.l >= half - 0.5f && wl.cover.r <= half + 0.5f &&
                         kotlin.math.abs(wl.pane.l - w / 3f) < 4f && wl.plateau.r <= half + 0.5f, "share ${share()} pane=${wl.pane} cover=${wl.cover} lyrics=${wl.lyrics} plateau=${wl.plateau}")
                 motion.toggleLyrics()
                 settle(1500)
-                check("S7b", "가사 닫으면 플레이어 1/3로 돌아감", kotlin.math.abs(share() - snaps[0]) < 1e-3f, "share ${share()}")
+                check("S7b", "가사 닫으면 플레이어 1/3로 돌아감", kotlin.math.abs(share() - lines[0]) < 1e-3f, "share ${share()}")
                 tabletLines()
             } else {
                 val h0 = lay().handle!!
@@ -1865,8 +1928,8 @@ abstract class BehaviourRig {
         // S6 (b32, user "핸들잡고 플레이어 하단바까지 치워지는데 이거 반반 보려는거에 불편함 / 핸들은 딱 반까지만"; was
         // "핸들을 오른쪽 끝까지 끌면 플레이어 닫힘", b19 item 6, changed on the user's word): the handle dragged to the right
         // end leaves the split standing at its smallest share, the 폴드 울트라 at 5:5
-        // (b68 item 27: on a tablet with third lines, the smaller one)
-        val least = SplitShare.snaps(kind(), w).firstOrNull() ?: SplitShare.resolve(kind(), w, 0f)
+        // (b68 item 27: on a tablet with lines, the smallest)
+        val least = SplitShare.lines(kind(), w).firstOrNull() ?: SplitShare.resolve(kind(), w, 0f)
         check("S6", "핸들을 오른쪽 끝까지 끌어도 플레이어는 안 닫히고 스플릿(가장 작은 비율)에서 멈춤",
             motion.open.value >= 0.99f && motion.expand.value <= 0.01f && kotlin.math.abs(share() - least) < 1e-3f && lay().handle != null,
             "open=${motion.open.value} expand=${motion.expand.value} share=${share()} least=$least")

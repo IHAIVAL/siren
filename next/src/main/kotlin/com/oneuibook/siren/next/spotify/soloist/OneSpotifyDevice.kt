@@ -53,6 +53,8 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
     }
 
     var listener: Listener = object : Listener {}
+    /** A song is about to be asked for: who keeps Soloist at rest ([SpotifySoloist.rest]) lets it go first. */
+    var wakes: () -> Unit = {}
 
     private var use by mutableStateOf<InAppDevice>(web)
     /** Soloist is the one in use. */
@@ -68,6 +70,8 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
     private var known: String? = null
     /** The one in use has begun anew: its next "ready" is to bring the song along. */
     private var anew = false
+    /** As [anew], but it was only at rest: a song that is asked for waits for it. */
+    private var rested = false
     /** The one before, while a song on it goes out. */
     private var leaving: InAppDevice? = null
     private var askedAt = 0L
@@ -89,6 +93,7 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
             }
             override fun onNoState() { if (hifi) gone() }
             override fun onChange() = settle()
+            override fun onRest() { if (hifi) { rested = true; anew = false; going = false; sounds = false; leaving = null } }
             override fun onNothingLoaded() { if (hifi) listener.onNothingLoaded() }
             override fun onRefused(command: String) { if (hifi) listener.onRefused(command) }
             override fun onQuality() { if (hifi) listener.onQuality() }
@@ -125,10 +130,10 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
         web.signOut()
     }
 
-    private fun forget() { known = null; anew = false; going = false; sounds = false; leaving = null }
+    private fun forget() { known = null; anew = false; rested = false; going = false; sounds = false; leaving = null }
 
     /** One of this app's own devices, whichever is in use. */
-    fun owns(id: String) = id == web.deviceId || id == soloist.deviceId || id == known
+    override fun owns(id: String) = id == web.deviceId || id == soloist.deviceId || id == known
 
     // ---- which one
 
@@ -146,6 +151,7 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
         val from = use
         known = from.deviceId ?: known
         anew = known != null
+        rested = false
         leaving = from.takeIf { sounds }
         sounds = false
         use = to
@@ -159,8 +165,8 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
     private fun arrived() {
         val id = use.deviceId ?: return
         val from = known
-        val (moved, on) = anew to going
-        known = id; anew = false; going = false
+        val (moved, on) = (anew || rested) to going
+        known = id; anew = false; rested = false; going = false
         if (from != null && moved) listener.onMoved(from, id, on) else listener.onReady(id)
     }
 
@@ -191,12 +197,16 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
 
     /** The user wants sound: from here on it is their own play, not one that goes on by itself. */
     override fun wake() {
+        wakes()
+        if (rested) askedAt = now()
         going = false
         if (sounds || hifi && !use.ready && anew) settle(asked = true)
         use.wake()
     }
 
     override fun restart() {
+        // (it was only at rest, and is on its way)
+        if (hifi && rested && soloist.hope && now() - askedAt <= CONNECT_MS) return
         if (hifi) { soloist.restart(); if (hifi) change(web) } else if (!web.connecting || now() - askedAt > CONNECT_MS) web.restart()
     }
 

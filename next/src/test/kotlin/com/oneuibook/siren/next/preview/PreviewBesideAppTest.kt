@@ -94,7 +94,12 @@ class PreviewBesideAppTest {
         feed = PreviewFeed(app.browse, PreviewPlayer.Of(app), sound, picks, keep, scope, Executor { it.run() }.asCoroutineDispatcher(), ways = { s -> listOf({ PreviewClip.Public(clips.getValue(s.item.id)) }) })
     }
 
-    @After fun close() { feed.leave(); app.local.pauseNow(); scope.cancel(); RecapStore.reset() }
+    @After fun close() {
+        feed.leave(); app.local.pauseNow()
+        // (what fades out is let go by the app's clock: else it holds the one engine at this test's rate for the tests after it)
+        main.idleFor(Duration.ofSeconds(2))
+        scope.cancel(); RecapStore.reset()
+    }
 
     private val player get() = app.store.value
     /** Where the player says its song is. */

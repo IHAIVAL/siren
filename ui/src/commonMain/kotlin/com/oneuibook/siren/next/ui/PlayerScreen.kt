@@ -174,16 +174,21 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
     // the tablet split's share the user dragged to, kept per window width (§3.5)
     val prefs = remember { app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE) }
     val shareKey = "split_share_${win.w.toInt()}"
-    // (a share left off the lines by an earlier version is put right as it is read)
+    // (12-27, card "1:1 자리 추가": which lines the pane rests on is a matter of whether a panel is beside or over the player,
+    // SplitShare.snaps: one is open or opening, or not gone yet)
+    fun panelThere() = motion.openPanels > 0 || motion.lyrics.value > 0.001f || motion.sheet.value > 0.001f
+    // (a share left where it does not rest, by an earlier version or by a panel open as the app went, is put right as it is read)
     var picked by remember(shareKey) {
         val kept = prefs.getFloat(shareKey, -1f).takeIf { it > 0f }
-        val rest = kept?.let { SplitShare.rest(kind, win.w, it) }
+        val rest = kept?.let { SplitShare.rest(kind, win.w, it, androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { panelThere() }) }
         if (rest != null && rest != kept) prefs.edit().putFloat(shareKey, rest).apply()
         mutableStateOf(rest)
     }
-    // (docs/STUTTER_ROUND3_PLAN.md U1, on the tablet: the lyrics widen the pane from one third line to the next, and the handle
+    // (docs/STUTTER_ROUND3_PLAN.md U1, on the tablet: a panel widens the pane from one line to another, and the handle
     // takes it anywhere. Where the screen is composed the share of the moment is not read either, but [shareStood])
     fun shareNow() = SplitShare.resolve(kind, win.w, picked)
+    // (the glide to a line: [to] that line; [from]: the one the player rested on alone before a panel widened it, for the way back)
+    val shareGlide = remember(shareKey) { object { var job: kotlinx.coroutines.Job? = null; var to by mutableStateOf<Float?>(null); var from: Float? = null } }
     // (old: out of the full window the split comes back at the ratio it had before the handle was dragged there. The
     // drag to the full window goes through the largest share on its way, and that was what Next remembered and came
     // back to, pages 23 : player 77 on the tablet: Ally QA 12-06. The ratio from before the drag is put back once the
@@ -192,27 +197,29 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
     androidx.compose.runtime.LaunchedEffect(shareKey) {
         androidx.compose.runtime.snapshotFlow { motion.expand.value }.collect { e ->
             if (e >= 1f && shareBack.on) {
-                shareBack.on = false
-                val v = shareBack.value?.let { SplitShare.rest(kind, win.w, it) }
+                shareBack.on = false; shareGlide.to = null
+                val v = shareBack.value?.let { SplitShare.rest(kind, win.w, it, panelThere()) }
                 picked = v
                 prefs.edit().apply { if (v == null) remove(shareKey) else putFloat(shareKey, v) }.apply()
-            } else if (e <= 0f && !shareBack.held) shareBack.on = false
+            } else if (e <= 0f && !shareBack.held && shareBack.on) {
+                shareBack.on = false
+                // (flicked to the full window and called back on the way: it settles from where it was let go)
+                if (shareGlide.job?.isActive != true) shareGlide.to = null
+            }
         }
     }
-    // (b68 item 27: the tablet's handle settles on a third line when let go, gliding there. The pane's form is where the
+    // (b68 item 27: the tablet's handle settles on a line when let go, gliding there. The pane's form is where the
     // handle is, [Layout.compute]: nothing here holds one or sets it, 12-25)
     val shareScope = androidx.compose.runtime.rememberCoroutineScope()
     var dragging by remember { mutableStateOf(false) }
-    val shareGlide = remember(shareKey) { val here = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { shareNow() }
-        object { var job: kotlinx.coroutines.Job? = null; var to = here; var autoWide = false } }
-    val snapsNow = SplitShare.snaps(kind, win.w)
+    val linesNow = SplitShare.lines(kind, win.w)
     // (a tablet split with no lines, whose handle rests anywhere: its form stays while a finger has the handle, and goes over
     // to the one for where it was let go; null at rest)
     var wideHeld by remember(shareKey) { mutableStateOf<Float?>(null) }
     // (the share the pane stands at, and on its way the one it stood at last: turns once a way)
     var shareStood by remember(shareKey) { androidx.compose.runtime.mutableFloatStateOf(androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { shareNow() }) }
-    androidx.compose.runtime.LaunchedEffect(shareKey, snapsNow) {
-        androidx.compose.runtime.snapshotFlow { shareNow().takeIf { if (snapsNow.isNotEmpty()) it in snapsNow else !dragging && wideHeld == null } }.collect { if (it != null) shareStood = it }
+    androidx.compose.runtime.LaunchedEffect(shareKey, linesNow) {
+        androidx.compose.runtime.snapshotFlow { shareNow().takeIf { if (linesNow.isNotEmpty()) it in linesNow else !dragging && wideHeld == null } }.collect { if (it != null) shareStood = it }
     }
     fun glide(from: Float, to: Float, each: (Float) -> Unit, done: () -> Unit) {
         shareGlide.job?.cancel()
@@ -223,50 +230,56 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
     }
     fun glideShare(to: Float) {
         shareGlide.to = to
-        glide(shareNow(), to, { picked = it }) { picked = to; prefs.edit().putFloat(shareKey, to).apply() }
+        glide(shareNow(), to, { picked = it }) { shareGlide.to = null; picked = to; prefs.edit().putFloat(shareKey, to).apply() }
+    }
+    /** Where the pane stands, or is on its way to. */
+    fun shareNext() = shareGlide.to ?: shareNow()
+    fun aloneAt(share: Float) = SplitShare.snaps(kind, win.w, panel = false).any { kotlin.math.abs(it - share) < 0.02f }
+    /** To 2/3, for a panel, from where the player rests alone. */
+    fun widen() {
+        shareGlide.from = SplitShare.rest(kind, win.w, shareNext(), panel = false)
+        glideShare(linesNow.last())
     }
     fun holdForm(on: Boolean) {
-        if (kind != WindowKind.TABLET_SPLIT || snapsNow.isNotEmpty()) return
+        if (kind != WindowKind.TABLET_SPLIT || linesNow.isNotEmpty()) return
         val now = SplitShare.wide(kind, win.w, shareNow())
         val from = wideHeld ?: now
         if (on) wideHeld = from else if (from == now) wideHeld = null else glide(from, now, { wideHeld = it }) { wideHeld = null }
     }
     @Composable fun SharePart() {
-    // (user 12-23 "1대2아닌데": beside the pages the share rests on a third line whatever brought it there. A handle let go
-    // a little way into the full window goes back to the split through no snap of its own: it stood at the largest share)
-    androidx.compose.runtime.LaunchedEffect(shareKey, snapsNow.size) {
-        if (snapsNow.size < 2) return@LaunchedEffect
-        androidx.compose.runtime.snapshotFlow {
-            val now = shareNow()
-            if (dragging || motion.expand.targetValue > 0f || snapsNow.any { kotlin.math.abs(it - now) < 1e-4f }) null else SplitShare.rest(kind, win.w, now)
-        }.collect { to -> if (to != null && shareGlide.job?.isActive != true) glideShare(to) }
+    // (user 12-23 "1대2아닌데": beside the pages the share rests on a line whatever brought it there. A handle let go a
+    // little way into the full window goes back to the split through no snap of its own: it stood at the largest share.
+    // 12-27, "1:1 자리 추가": and on those of what is open (SplitShare.snaps), one rule for all of it. A panel opened at 1/2
+    // widens the pane to 2/3; the last one closed, once it is gone, the player alone goes back to where it was widened
+    // from, or to 1/2 where a finger had put it at 2/3)
+    androidx.compose.runtime.LaunchedEffect(shareKey, linesNow.size) {
+        if (linesNow.isEmpty()) return@LaunchedEffect
+        fun due(): Float? {
+            val at = shareNext(); val panel = panelThere(); val whole = motion.expand.value >= 1f
+            // (over the pages it shows nowhere: a player left alone there is put right for its way back, else on that way)
+            if (dragging || motion.expand.targetValue > 0f && (panel || !whole || shareBack.on)) return null
+            if (SplitShare.snaps(kind, win.w, panel).any { kotlin.math.abs(it - at) < 1e-4f }) return null
+            return shareGlide.from?.takeIf { !panel } ?: SplitShare.rest(kind, win.w, at, panel)
+        }
+        androidx.compose.runtime.snapshotFlow { due() }.collect { to ->
+            if (to == null) return@collect
+            if (panelThere() && to == linesNow.last()) return@collect widen()
+            shareGlide.from = null
+            if (motion.expand.targetValue <= 0f) return@collect glideShare(to)
+            shareGlide.job?.cancel(); shareGlide.to = null
+            picked = to; prefs.edit().putFloat(shareKey, to).apply()
+        }
     }
     // (item 27, user "탭 플레이어가 1/3인데 가사 누르면 자동으로 2/3 연장되면서 가사 나오게": the lyrics opened beside the
-    // pages with the player at 1/3 widen it to 2/3; closed again, once they are gone, it goes back to 1/3 if nothing
-    // else moved it. My default: back, as it was only widened for them)
-    androidx.compose.runtime.LaunchedEffect(shareKey, snapsNow.size) {
-        if (snapsNow.size < 2) return@LaunchedEffect
-        // (user 12-23, the setting on, PlayerMotion.lines: any of the three widens it, by the motion itself, and it goes
-        // back once they are all closed, from the full window too)
-        fun wanted() = motion.open.targetValue > 0.5f && if (motion.growForPanel) motion.openPanels > 0
-            else motion.lyrics.targetValue > 0.5f && motion.expand.targetValue < 0.5f
-        fun gone() = motion.lyrics.value <= 0.001f && (!motion.growForPanel || motion.sheet.value <= 0.001f)
-        androidx.compose.runtime.snapshotFlow { wanted() }
-            .collect { want ->
-                val now = shareNow()
-                if (want && !motion.growForPanel && !dragging && kotlin.math.abs(now - snapsNow[0]) < 0.02f) {
-                    shareGlide.autoWide = true
-                    glideShare(snapsNow[1])
-                } else if (!want && shareGlide.autoWide) {
-                    androidx.compose.runtime.snapshotFlow { gone() }.first { it }
-                    if (shareGlide.autoWide && !dragging && !wanted()) { shareGlide.autoWide = false; glideShare(snapsNow[0]) }
-                }
-            }
+    // pages with the player at 1/3 widen it to 2/3. 1/3 is a line to rest on with a panel too, so this is the opening's own
+    // doing; back is above. The setting on, user 12-23, PlayerMotion.lines: any of the three does, by the motion itself)
+    androidx.compose.runtime.LaunchedEffect(shareKey, linesNow.size) {
+        if (linesNow.isEmpty()) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { !motion.growForPanel && motion.open.targetValue > 0.5f && motion.lyrics.targetValue > 0.5f && motion.expand.targetValue < 0.5f }
+            .collect { opened -> if (opened && !dragging && kotlin.math.abs(shareNext() - linesNow[0]) < 0.02f) widen() }
     }
-    motion.lines = remember(shareKey, snapsNow.size) {
-        if (snapsNow.size < 2) null else PlayerMotion.Lines(
-            atFirst = { kotlin.math.abs((if (shareGlide.job?.isActive == true) shareGlide.to else shareNow()) - snapsNow[0]) < 0.02f },
-            toSecond = { shareGlide.autoWide = true; glideShare(snapsNow[1]) })
+    motion.lines = remember(shareKey, linesNow.size) {
+        if (linesNow.isEmpty()) null else PlayerMotion.Lines(atFirst = { aloneAt(shareNext()) }, toSecond = { widen() })
     }
     androidx.compose.runtime.LaunchedEffect(motion, shareKey) { motion.forgetGrown(); motion.followPanels() }
     }
@@ -756,9 +769,9 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         // (docs/CIDER_MOTION_PLAN.md §7 step 3: the lyrics' blurred ground is made while nothing asks for it yet, for the
         // songs whose art is ready and at both ends of the split's way; a movement finds it there, look/Poured)
         val looks = com.oneuibook.siren.next.settings.Looks
-        // (on the tablet's third lines the page with that ground is the one at 1/3, wherever the pane rests)
-        val restShare = snapsNow.firstOrNull() ?: shareStood
-        val shareMoves by live { if (snapsNow.isNotEmpty()) shareNow() !in snapsNow else shareNow() != shareStood || wideHeld != null }
+        // (on the tablet's lines the page with that ground is the one at 1/3, wherever the pane rests)
+        val restShare = linesNow.firstOrNull() ?: shareStood
+        val shareMoves by live { if (linesNow.isNotEmpty()) shareNow() !in linesNow else shareNow() != shareStood || wideHeld != null }
         Own { androidx.compose.runtime.LaunchedEffect(ready, ownArt, win, restShare, alone, looks.strip, looks.plateauFace, looks.volumeBar) {
             val shownArt = shownId?.let { ready[it] }
             val covers = (listOfNotNull(ownArt) + ready.values).map { it.cover }
@@ -773,8 +786,8 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         } }
         // (docs/STUTTER_ROUND3_PLAN.md §9: the places the pane rests in beside the pages and over them. On the way from one to
         // the next the background is those two's, look/Stage.rests; the one not stood in is made while nothing moves)
-        // (without third lines the pane rests anywhere: between two such places it has a background for each shape, as before)
-        val restShares by live { if (!splits || snapsNow.isEmpty() && shareMoves && motion.expand.value <= 0f) emptyList() else snapsNow.ifEmpty { listOf(shareNow()) } }
+        // (without lines the pane rests anywhere: between two such places it has a background for each shape, as before)
+        val restShares by live { if (!splits || linesNow.isEmpty() && shareMoves && motion.expand.value <= 0f) emptyList() else linesNow.ifEmpty { listOf(shareNow()) } }
         val places = if (restShares.isEmpty()) IntRange.EMPTY else 0..restShares.size
         fun restAt(i: Int, p: com.oneuibook.siren.next.state.Progress) = layoutAt(p.copy(expand = if (i < restShares.size) 0f else 1f), restShares[minOf(i, restShares.size - 1)], null)
         // (as the panels are: the same all along the handle's way, so worked out once for it)
@@ -1455,7 +1468,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             val atPane = if (splits) previewEnd(full = false, shareStood, null) else null
             val atFull = if (splits) previewEnd(full = true, shareStood, null) else null
             val previewEnds = previewEndsOf(atPane, atFull)
-            val paneMoves by live { if (snapsNow.isNotEmpty()) shareNow() !in snapsNow else wideHeld != null }
+            val paneMoves by live { if (linesNow.isNotEmpty()) shareNow() !in linesNow else wideHeld != null }
             // (no such way, or a preview at one end of it only: the one line's)
             val previewStyle = (atPane ?: atFull)?.style ?: remember(sizes, mainScreen) { previewStyleOf(mainScreen) }
             // (2.10.3: the phone-on-its-side pill's own size, Settings > 가사 > 가로 화면 미리보기)
@@ -1863,15 +1876,21 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         Own { val handled by live { lay.handle != null }; if (handled && steps.band) {
             Handle(Modifier.placed { way.value.handle ?: LBox(0f, 0f, 0f, 0f) }.ciMark("handle").graphicsLayer { alpha = way.value.bandAlpha }, win, motion, { shareNow() },
                 touch = steps.touch,
-                onGrab = { shareBack.held = true; dragging = true; shareGlide.job?.cancel(); holdForm(true); shareGlide.autoWide = false; motion.forgetGrown()
+                onGrab = { shareBack.held = true; dragging = true; shareGlide.job?.cancel(); shareGlide.to = null; shareGlide.from = null; holdForm(true); motion.forgetGrown()
                     if (motion.expand.value <= 0f) { shareBack.on = true; shareBack.value = picked } },
                 onDrop = { shareBack.held = false; dragging = false; holdForm(false); if (motion.expand.value <= 0f) shareBack.on = false },
                 onRelease = { vx ->
-                    // (b68 item 27: let go beside the pages, it glides to a third line)
+                    // (b68 item 27: let go beside the pages, it glides to a line)
                     val now = shareNow()
-                    val to = if (motion.expand.value <= 0f && motion.expand.targetValue <= 0f) SplitShare.snap(kind, win.w, now, vx) else null
-                    if (to != null) { Haptics.play(hapticView, Haptics.Kind.SNAP); glideShare(to) }
-                    shareGlide.autoWide = false
+                    val beside = motion.expand.value <= 0f && motion.expand.targetValue <= 0f
+                    val to = if (beside) SplitShare.snap(kind, win.w, now, vx, panelThere()) else null
+                    if (to != null) Haptics.play(hapticView, Haptics.Kind.SNAP)
+                    // (flicked on from 1/2 it takes the whole window, at the finger's pace; the share stays where it was let go
+                    // on that way, as a drag there leaves it, and is put back once the window is full)
+                    if (to != null && SplitShare.flicksWhole(kind, win.w, shareBack.value ?: now, now, vx, panelThere())) {
+                        shareGlide.to = to; shareBack.on = true
+                        motion.run(motion.expand, 1f, velocity = -vx / ((win.w - SplitShare.BAND) * (1f - now)))
+                    } else if (to != null) glideShare(to)
                 },
             ) { v -> picked = v; prefs.edit().putFloat(shareKey, v).apply() }
         } }
@@ -2253,12 +2272,17 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
         androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "grip")
     val parked by live { motion.expand.value >= 0.999f }
     // (item E: on its way in with the pane the grip is drawn and takes no touch)
+    // (when the finger last did anything, its lifting too, and when it last moved, by the touches' own clock)
+    val times = remember { LongArray(2) }
     val gestures = if (!touch) Modifier else Modifier
         .pointerInput(win) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
                 held = true
-                do { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial) } while (e.changes.any { it.pressed })
+                do {
+                    val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    e.changes.firstOrNull()?.let { times[0] = it.uptimeMillis }
+                } while (e.changes.any { it.pressed })
                 held = false
             }
         }
@@ -2270,7 +2294,8 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
                 onDragCancel = { drop() },
                 onDragEnd = {
                     drop()
-                    val vx = v.calculateVelocity().x / density
+                    // (12-27: a finger that has stood still is no flick, though the tracker has nothing newer than its last move)
+                    val vx = if (times[0] - times[1] > STILL_MS) 0f else v.calculateVelocity().x / density
                     // (BitChord study 12-12: a short haptic as the handle settles into the full window or back)
                     if (motion.at(motion.expand) > 0f) { Haptics.play(view, Haptics.Kind.SNAP); motion.release(motion.expand, -vx / win.w) }
                     release(vx)
@@ -2278,6 +2303,7 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
                 },
             ) { ch, dx ->
                 travel += dx
+                times[1] = ch.uptimeMillis
                 v.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(travel, 0f))
                 val kind = WindowKind.of(win)
                 val d = dx / density
@@ -2315,7 +2341,10 @@ internal const val TAG_PAGE = "lyrics_page"
 internal const val TAG_PANE2 = "pane2"
 internal const val TAG_QUEUE_LYRICS = "queue_lyrics"
 
-/** The tablet's handle gliding to a third line (b68 item 27). */
+/** The handle let go this long after the finger's last move is let go standing still. */
+private const val STILL_MS = 60L
+
+/** The tablet's handle gliding to a line (b68 item 27). */
 private const val SHARE_GLIDE_MS = 320
 
 /** b68 J3: how many songs gone through are remembered for ⏮ and a pull to the right. */

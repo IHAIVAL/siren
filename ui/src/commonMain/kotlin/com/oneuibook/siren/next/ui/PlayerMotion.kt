@@ -304,12 +304,12 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      */
     var growForPanel = false
 
-    /** The tablet's split, its handle resting on two lines (pages 2/3, then 1/3): whether the player is at the first, and to the second. */
+    /** The tablet's split, its handle resting on lines: whether the player is at one it rests on alone (1/3 or 1/2), and to the one with a panel beside it (2/3). */
     class Lines(val atFirst: () -> Boolean, val toSecond: () -> Unit)
 
     /**
      * Set by the screen where the split has them. There [growForPanel] goes one step an opening (user 12-23 "태블릿에서 자동
-     * 전체화면 켜면 한단계씯이 아니라 한번에 전체로 가네", "ㅇㅇㅇ" to 1/3 → 2/3 → the whole window), what is open staying beside
+     * 전체화면 켜면 한단계씯이 아니라 한번에 전체로 가네", "ㅇㅇㅇ" to 1/3 → 2/3 → the whole window; from 1/2 the same way, 12-27), what is open staying beside
      * what opens in the whole window; closing it again takes the step back ([followPanels]; the first step is the screen's).
      */
     var lines: Lines? = null
@@ -331,7 +331,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         run(expand, 1f)
     }
 
-    /** With [lines], the player at the second one and another panel open: the whole window, [p] beside it there. */
+    /** With [lines], the player at 2/3 and another panel open: the whole window, [p] beside it there. */
     private fun besideInFull(p: Panel): Boolean {
         val l = lines ?: return false
         val f = first() ?: return false

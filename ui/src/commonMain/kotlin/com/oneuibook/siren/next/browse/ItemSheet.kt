@@ -101,6 +101,9 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
         private set
     /** The song being added to a playlist (the playlist picker is open). */
     var picking by mutableStateOf<BrowseItem?>(null)
+    /** Which of several artists to go to ([ArtistPick]): what they made, and a row for each. */
+    class Choice(val title: String, val subtitle: String, val art: String?, val rows: List<MenuEntry>)
+    var choosing by mutableStateOf<Choice?>(null)
     /**
      * Songs being added to a shared playlist (old addToUnifiedPlaylistDialog: the app's playlists, then my Spotify ones);
      * one song from its menu or the player's ＋, or a whole album or playlist page.
@@ -315,8 +318,7 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
             val app = c.applicationContext as? com.oneuibook.siren.next.SirenApp
             if (!SHARE_PICTURES || app == null || !pictured(it)) return shareLink(c, link)
             val now = app.store.value.track?.takeIf { t -> t.id.local == it.id }
-            // (a YouTube Music row's line says more than who sings it)
-            val by = if (com.oneuibook.siren.next.ytm.Ytm.isYtm(it)) it.artistName.ifEmpty { it.subtitle } else it.subtitle
+            val by = ByLine.of(it)
             app.sharing = ShareJob(it.title, by, it.bigImage ?: it.image, now, link = link, song = now ?: songOf(it, by))
             return true
         }
@@ -455,7 +457,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
                 m.open(Route.Detail(BrowseItem("album", it.albumUri.substringAfterLast(':'), it.albumUri, it.albumName)))
             })
             if (it.artistUri.isNotEmpty()) add(Entry(goAr, BIcon.ARTIST) {
-                m.open(Route.Artist(BrowseItem("artist", it.artistUri.substringAfterLast(':'), it.artistUri, it.artistName)))
+                m.goArtist(it.artists.filter { x -> x.uri.isNotEmpty() }.ifEmpty { listOf(ByArtist(it.artistName, it.artistUri)) }, false, it.title, it.subtitle, it.image)
             })
             if (it.isTrack) add(Entry(radio, BIcon.INFINITY) {
                 menu.radio(it) { p ->
@@ -482,6 +484,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
             rows = (if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) + menu.more) { menu.close() }
     }
     menu.elsewhere?.let { x -> m.elsewhere?.let { ElsewhereSheet(m, a, x, it) } }
+    menu.choosing?.let { c -> MenuSheet("by:" + c.hashCode(), c.title, c.subtitle, c.art, c.rows) { if (menu.choosing === c) menu.choosing = null } }
     menu.picking?.let { song -> PlaylistPicker(m, song) }
     menu.sharing?.let { pick -> SharedPicker(m, pick) }
     menu.giving?.let { pick -> (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.giving?.let { GiveSheet(menu, it, pick) } }

@@ -66,6 +66,7 @@ object YtmAuth {
         // (it may be another account's)
         p.edit().remove(PREF_NEEDS_TOKEN).apply()
         cookie = clean
+        YtmAges.clear()
         _account.value = Account(p.getString(PREF_NAME, "") ?: "", p.getString(PREF_PHOTO, "") ?: "")
         // (the account's search has songs a signed-out one may not: 폴백 모드 looks again for what it did not find)
         YtmFallback.forgetMisses()
@@ -90,6 +91,7 @@ object YtmAuth {
         if (was) prefs?.let { YtmFallback.signedOut(it) }
         // (the account's home and explore feeds kept for the next visit go with it)
         YtmKeep.clear()
+        YtmAges.clear()
         YtmFactsKeep.app?.clear()
         onSignOut?.invoke()
     }

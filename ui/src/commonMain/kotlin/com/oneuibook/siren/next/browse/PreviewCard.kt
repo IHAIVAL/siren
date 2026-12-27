@@ -54,6 +54,8 @@ private fun PreviewCard(m: BrowseModel, feed: PreviewFeed) {
     // (the recent tiles' own plate)
     val face = if (back != null) Modifier.glass(back, shape, RecentTiles.plate(look.dark), look.dark, com.oneuibook.siren.next.look.Glass.MIN_BLUR,
         rawTint = true, shadow = 0f, part = com.oneuibook.siren.next.look.Without.CARD_GLASS).border(0.7.dp, RecentTiles.rim(look.dark), shape)
+    // (over the playing cover, which is a blurred picture already, that plate alone)
+    else if (look.sheer) Modifier.background(RecentTiles.plate(look.dark), shape).border(0.7.dp, RecentTiles.rim(look.dark), shape)
     else Modifier.background(look.chip, shape)
     Row(Modifier.fillMaxWidth().padding(start = PAGE_MARGIN.dp, end = PAGE_MARGIN.dp, top = 14.dp).testTag(TAG_PREVIEW_CARD).pressable(Press.BUTTON, { m.open(Route.Preview) }).then(face)
         .heightIn(min = 72.dp).padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {

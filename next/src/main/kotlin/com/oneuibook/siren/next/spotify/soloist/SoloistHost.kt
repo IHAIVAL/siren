@@ -6,7 +6,7 @@ import java.io.IOException
  * What [SpotifySoloist] asks of the machine that Siren runs on: the program from Spotify and what it keeps there, the player
  * it runs as, the way to it, and how loud it is. Its rules and its words are the same everywhere; a PC and a phone differ in
  * here. What waits for programs or the network is called on [SpotifySoloist]'s own threads, one thing at a time but for
- * [Fetching.run]; on the window's thread only [connectName], [hasProgram], [fetch] and [Player.account] are.
+ * [Fetching.run]; on the window's thread only [connectName], [hasProgram], [fetch], [Player.account] and [Player.volume] are.
  */
 interface SoloistHost {
     /** This device's name on Spotify Connect: Siren's web player here has the same one. */
@@ -80,6 +80,8 @@ interface SoloistHost {
         fun watch(on: Boolean) {}
         /** It has an account now, or has none and waits for one: told as it says so, on the window's thread. */
         fun account(there: Boolean) {}
+        /** Its own level, 0–100, as Spotify's apps show it for this device: told when it says another one, on the window's thread. */
+        fun volume(n: Int) {}
     }
 
     /** The way to the player, on this device only. */

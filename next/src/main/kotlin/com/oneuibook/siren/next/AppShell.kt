@@ -31,6 +31,7 @@ import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseHost
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.ItemSheets
+import com.oneuibook.siren.next.browse.openArtist
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
@@ -273,14 +274,6 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                     com.oneuibook.siren.next.playback.PlayerVolume.set(app, app.store.value.output, v, done) { p, d -> app.spotify.setRemoteVolume(p, d) }
                 override fun artist() {
                     // (old goArtist + leaveForPage: the artist's page; the player makes room for it)
-                    val y = app.store.value.track?.takeIf { it.id.source == Source.YTM && it.artistId.isNotEmpty() }
-                    if (y != null) {
-                        // (YTM mode: a YouTube Music song's artist is its YouTube Music page)
-                        motion.run(motion.sheet, 0f)
-                        if (kindNow.value.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
-                        m.openYtm(com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.ARTIST, y.artistId, y.artist.substringBefore(", ")))
-                        return
-                    }
                     // (3.16.0: a file's artist is the phone's page of them)
                     val file = app.store.value.track?.takeIf { it.id.source == Source.LOCAL }?.let { app.library.byId()[it.id.value] }
                     if (file != null) {
@@ -289,18 +282,13 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                         m.open(com.oneuibook.siren.next.browse.Route.Detail(com.oneuibook.siren.next.local.LocalLibrary.groupItem(file.artistKey, listOf(file), false)))
                         return
                     }
-                    val t = app.store.value.track?.takeIf { it.id.source == Source.SPOTIFY } ?: return
-                    app.io.execute {
-                        // (API diet A8: the player already knows the artist; asked only when it doesn't)
-                        val a = if (t.artistId.isNotEmpty()) org.json.JSONObject().put("id", t.artistId).put("name", t.artist.substringBefore(", "))
-                            else runCatching { m.spotify.get("/tracks/${t.id.local}").optJSONArray("artists")?.optJSONObject(0) }.getOrNull() ?: return@execute
-                        val id = a.optString("id").ifEmpty { return@execute }
-                        app.main.post {
-                            motion.run(motion.sheet, 0f)
-                            if (kindNow.value.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
-                            m.open(com.oneuibook.siren.next.browse.Route.Artist(com.oneuibook.siren.next.browse.BrowseItem("artist", id, "spotify:artist:$id", a.optString("name", t.artist))))
-                        }
-                    }
+                    // (of several, the one picked; the player stays until then)
+                    val t = app.store.value.track?.takeIf { it.id.source == Source.SPOTIFY || it.id.source == Source.YTM } ?: return
+                    com.oneuibook.siren.next.browse.ArtistPick.playing(app, t, { one ->
+                        motion.run(motion.sheet, 0f)
+                        if (kindNow.value.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
+                        m.openArtist(one, t.id.source == Source.YTM)
+                    }) { rows -> menus.sheet(t.title, t.artist, t.artUrl, rows) }
                 }
             }
         }
@@ -357,6 +345,9 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             app.coverEdit?.let { j -> com.oneuibook.siren.next.browse.CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
             // (the pictures to share: of the lyrics, a song, an album or a playlist)
             app.sharing?.let { j -> com.oneuibook.siren.next.share.ShareScreen(app, j) { if (app.sharing === j) app.sharing = null } }
+            // (Spotify 무손실: its first setup, opened from 설정 > 소리 or the quality line; it stays while the user is in Spotify's app)
+            if (app.lossless.setup) com.oneuibook.siren.next.browse.LosslessSetup(app, actions)
+            com.oneuibook.siren.next.settings.LosslessAge(app)
             // (over the sheets above too: what the share sheet says, it says while it is up)
             com.oneuibook.siren.next.browse.Notice(m.menu)
             MenuLayer(menus, dark)
@@ -455,7 +446,7 @@ private class ShellActions(app: SirenApp, private val activity: Activity, privat
     }
     override fun checkUpdate() = Updater.check { r, _ -> Updater.known = r; r?.let { activity.runOnUiThread { com.oneuibook.siren.next.settings.offer(activity, it) } } }
     override fun updateKnown(): Boolean = Updater.known != null
-    override fun loggedOut() { app.store.update { PlayerState() } }
+    override fun loggedOut() { app.store.update { PlayerState() }; app.soloist?.one?.signOut() }
     override fun lyricsChanged(clearCache: Boolean) = app.lyrics.reset(app.store.value, clearCache)
 }
 

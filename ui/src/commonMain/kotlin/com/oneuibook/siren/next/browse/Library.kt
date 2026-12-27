@@ -88,7 +88,7 @@ fun TrackCard(l: List<BrowseItem>, liked: Set<String>, numbered: Boolean = false
               /** The services the [Int]-th is found on ([RowLine]). */
               marks: (Int) -> List<com.oneuibook.siren.next.state.Source> = { emptyList() }, play: (Int) -> Unit) {
     val look = LocalLook.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(look.card, RoundedCornerShape(26.dp))) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(look.block, RoundedCornerShape(26.dp))) {
         l.forEachIndexed { i, it -> TrackRow(it, it.id in liked, { play(i) }, if (numbered) i + 1 else 0, onMore?.let { f -> { f(it) } }, marks = marks(i)) }
     }
 }

@@ -90,7 +90,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
         "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover; "look_text" -> R.string.set_text
-        "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check
+        "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check; PAGE_LOSSLESS -> R.string.sol_title
         "output_test" -> R.string.output_test; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "watch" -> com.oneuibook.siren.next.watch.Watch.title ?: R.string.tab_settings; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; "licenses" -> R.string.licenses; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
     })
     // (3.7.0 S4: 플레이어 화면's preview, held still over the list or at its left; none while the player itself is beside)
@@ -126,6 +126,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "sound" -> SoundSettings(m)
                     "sound_dsp" -> SoundDspSettings(m)
                     "signal_path" -> SignalPathPage()
+                    PAGE_LOSSLESS -> LosslessPage(m)
                     "storage" -> Storage(m, a)
                     "lyrics" -> LyricsSettings(m, a)
                     "scrobble" -> ScrobbleSettings(m)
@@ -226,6 +227,8 @@ private fun Main(m: BrowseModel) {
             var alone by remember { mutableStateOf(car.alone) }
             Toggle(BIcon.DEVICE, stringResource(R.string.car_alone), alone) { alone = it; car.alone = it }
         }
+        // (docs/SOLOIST_PHONE_SIREN_PLAN.md 8.1: does a Linux program run here; the release build has nothing of it)
+        if (BuildConfig.TEST_APP) LinuxCheckRow()
         // (12-25, battery: the hidden Spotify player rests while nothing plays on it; to be tried on the phone first)
         if (BuildConfig.TEST_APP) {
             val prefs = m.prefs
@@ -501,7 +504,7 @@ private fun Appearance(m: BrowseModel) {
 /** 바탕 and 진하기 (user's card 12-26, [Ground]); was the album wash's switch among 홈·탐색 화면 (user 12-01). */
 @Composable
 private fun Grounds(m: BrowseModel) {
-    val names = mapOf(Ground.COLOUR to R.string.ground_colour, Ground.NONE to R.string.ground_none)
+    val names = mapOf(Ground.PICTURE to R.string.ground_picture, Ground.COLOUR to R.string.ground_colour, Ground.NONE to R.string.ground_none)
     Group(stringResource(R.string.ground)) {
         names.entries.forEachIndexed { i, (g, name) -> if (i > 0) GroupSeparator(); Option(stringResource(name), g == Ground.now) { Ground.set(m.prefs, g) } }
     }

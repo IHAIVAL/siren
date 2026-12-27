@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.CubicBezierEasing
+import com.oneuibook.siren.next.look.CoverGround
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -44,9 +45,13 @@ data class Look(
     val page: Color? = null,
     /** The quieter letters' colour where they stand on a cover's own ground; null: the theme's. */
     val second: Color? = null,
+    /** The playing cover lies behind the page ([com.oneuibook.siren.next.look.CoverGround]): the cards on it let it through. */
+    val sheer: Boolean = false,
 ) {
     val bg = page ?: if (dark) Color(0xFF010102) else Color(0xFFF2F2F5)
     val card = if (dark) Color(0xFF17171A) else Color.White
+    /** A card that lies on a page, with rows in it: as a sheet of the PC's over a cover, on the cover's own ground and so without a blur of its own. */
+    val block = if (sheer) card.copy(alpha = CoverGround.SHEET) else card
     val text = if (dark) Color(0xFFFCFCFF) else Color(0xFF010102)
     val text2 = second ?: if (dark) Color(0xFF99999E) else Color(0xFF77777A)
     val text3 = if (dark) Color(0x66EBEBF5) else Color(0x4D3C3C43)
@@ -62,8 +67,8 @@ data class Look(
 val LocalLook = staticCompositionLocalOf { Look(dark = false) }
 
 /**
- * The PC's page lies on a sheet that lets the playing cover through (its [Look.page] is then transparent): what draws that sheet once
- * more, for what stands over a page's rows and hides them. Null: a page has a colour of its own.
+ * The page lies on the playing cover (its [Look.page] is then transparent), at a PC on a sheet that lets it through: what draws that
+ * ground once more, for what stands over a page's rows and hides them. Null: a page has a colour of its own.
  */
 val LocalSheetGround = compositionLocalOf<(@Composable (Modifier) -> Modifier)?> { null }
 

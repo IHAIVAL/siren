@@ -126,7 +126,7 @@ val LocalWin = androidx.compose.runtime.staticCompositionLocalOf<Win?> { null }
  * 하단바 올라오고 나서 움직이는데 하단바 움직임에 맞춰서" / "계정 프로필 순간이동" / "배경색도 자연스러운 이동").
  */
 class SplitMove(val k: () -> Float, val toW: Float,
-                /** The page's widths with the handle between it and the player on a third line, the widest first ([SplitShare.pageWidths]); empty: there are no lines. */
+                /** The page's widths with the handle between it and the player on a line, the widest first ([SplitShare.pageWidths]); empty: there are no lines. */
                 val lines: List<Float> = emptyList()) {
     /** A length that is [full] in a page [pageW] wide and [to] beside the player, now. Nothing moves in a page already that narrow. */
     fun at(pageW: Float, full: Float, to: Float): Float = if (pageW <= toW + 1f) full else full + (to - full) * k().coerceIn(0f, 1f)
@@ -207,10 +207,11 @@ fun Caption(text: String) {
 /**
  * A list that could not load: what Spotify said ([failedText]: its wait in minutes, its day's budget, or "couldn't load")
  * and, unless it asked to wait (asked again by itself when the wait ends), a button to try again (0.0.12 feedback D+,
- * "불러오지 못했어요 … 다시 시도 없음"; one look for every page that loads a list).
+ * "불러오지 못했어요 … 다시 시도 없음"; one look for every page that loads a list). A column of its own: in an album's page,
+ * whose rows stand in a box, the button lay on the words (12-27).
  */
 @Composable
-fun LoadFailed(f: Loaded.Failed, retry: () -> Unit) {
+fun LoadFailed(f: Loaded.Failed, retry: () -> Unit) = Column(Modifier.fillMaxWidth()) {
     Caption(failedText(androidx.compose.ui.platform.LocalContext.current, f))
     if (f.code != 429 && f.reason != "not_own_playlist") Row(Modifier.fillMaxWidth().testTag(TAG_RETRY), horizontalArrangement = Arrangement.Center) {
         PillButton(BIcon.REPEAT, stringResource(R.string.retry), false, Modifier.height(44.dp)) { retry() }
@@ -687,7 +688,7 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
                             // (2.5.1 A-2, design C: on home the card is the bottom bar's frosted glass, its rim the glass's;
                             // same corners and size; elsewhere as it was)
                             val face = if (back != null) Modifier.frosted(back, shape, look.dark, shadow = 0f, part = com.oneuibook.siren.next.look.Without.CARD_GLASS)
-                                else Modifier.background(look.card, shape).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
+                                else Modifier.background(look.block, shape).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
                             Column(Modifier.width(colW.dp).testTag(TAG_TRACK_COL).then(face)
                                 .padding(vertical = 4.dp)) {
                                 col.forEachIndexed { r, it ->
@@ -760,7 +761,7 @@ fun MessageCard(icon: BIcon, message: String, button: String? = null, onClick: (
     val look = LocalLook.current
     Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.TopCenter) {
         val shape = RoundedCornerShape(26.dp)
-        Column(Modifier.widthIn(max = 300.dp).padding(horizontal = 32.dp).background(look.card, shape).border(0.75.dp, look.cardRim, shape)
+        Column(Modifier.widthIn(max = 300.dp).padding(horizontal = 32.dp).background(look.block, shape).border(0.75.dp, look.cardRim, shape)
             .padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(52.dp).background(look.accent.copy(alpha = if (look.dark) 0.18f else 0.10f), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(icon, look.accent, Modifier.size(28.dp), size = 26f)
@@ -798,7 +799,7 @@ fun Spinner(heightDp: Int = 120) {
 fun CardGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(26.dp)
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).background(look.card, shape).padding(vertical = 6.dp)) { content() }
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).background(look.block, shape).padding(vertical = 6.dp)) { content() }
 }
 
 /** A One UI group: optional grey header, then a card of rows (old Widgets.Group). */
@@ -809,7 +810,7 @@ fun Group(header: String?, content: @Composable () -> Unit) {
         style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
     else Spacer(Modifier.height(20.dp))
     val shape = RoundedCornerShape(26.dp)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).background(look.card, shape)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).background(look.block, shape)
         .border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape).padding(vertical = 4.dp)) { content() }
 }
 
@@ -852,8 +853,12 @@ fun PillButton(icon: BIcon, label: String, accent: Boolean, modifier: Modifier, 
     val fg = if (accent) Color.White else look.accent
     Row(modifier.pressable(Press.BUTTON, onClick).background(if (accent) look.accent else look.chip, SquircleShape),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        // (the room at the ends, as the button of an empty page has; in a button whose width is given it goes before the letters break)
+        val end = Modifier.weight(1f, fill = false).width(22.dp)
+        Spacer(end)
         Icon(icon, fg, Modifier.size(20.dp), size = 17f)
         BasicText(label, Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = fg))
+        Spacer(end)
     }
 }
 

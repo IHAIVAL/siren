@@ -24,6 +24,7 @@ import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.spotify.SpotifyAuth
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.SpotifyWebDevice
+import com.oneuibook.siren.next.spotify.soloist.tells
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.PlayerStore
 import com.oneuibook.siren.next.state.Quality
@@ -119,6 +120,12 @@ class SirenApp : Application() {
     var myMotionAsk by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.MyMotionAsk?>(null)
     /** 3.3.0 E3: the cover edit screen, over everything (a photo of the user's cover, a shared playlist's cover). */
     var coverEdit by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.CoverEditJob?>(null)
+    /** Spotify 무손실 as the screens see it; [com.oneuibook.siren.next.spotify.soloist.SpotifyLossless.player] is null until a build brings one. */
+    lateinit var lossless: com.oneuibook.siren.next.spotify.soloist.SpotifyLossless
+        internal set
+    /** This phone's lossless player of Spotify and what it is together with the web player; null where it cannot be had: the web player alone, as ever. */
+    var soloist: com.oneuibook.siren.next.spotify.soloist.PhoneLossless? = null
+        private set
     /** The song whose "가사 출처" sheet is up. */
     var lyricsInfo by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
     /** "이어서 재생": Spotify's queue, or the rest of the playlist / album (b30). */
@@ -133,6 +140,8 @@ class SirenApp : Application() {
             field = v
             if (::away.isInitialized) away.app(v)
             if (::remoteCard.isInitialized) remoteCard.app(v)
+            remoteRoute?.app(v)
+            soloist?.screen(v)
             if (::dormant.isInitialized) dormant.look()
         }
     /** When the app last left the screen. */
@@ -145,6 +154,13 @@ class SirenApp : Application() {
     /** Whether the device this phone only found playing is live, so that the session shows its song too ([gate]). */
     lateinit var remoteCard: com.oneuibook.siren.next.playback.RemoteCard
         private set
+    /** The device that plays, made known to Android by name (the media card, the Now Bar); null before Android 16. */
+    var remoteRoute: com.oneuibook.siren.next.output.RemoteRoute? = null
+        private set
+    /** Its system side, which the system's binding finds here ([com.oneuibook.siren.next.output.RemoteRouteService]). */
+    internal var routePhone: com.oneuibook.siren.next.output.RouterPhone? = null
+        private set
+    private val outputs by lazy { com.oneuibook.siren.next.output.OutputPick(this) }
     /** Song tempos (old TrackBpm): the quality line's BPM; [com.oneuibook.siren.next.playback.TrackBpm.forVersion] for borrowed lyrics. */
     lateinit var tempo: com.oneuibook.siren.next.playback.TrackBpm
         private set
@@ -157,6 +173,8 @@ class SirenApp : Application() {
         internal set
     lateinit var local: com.oneuibook.siren.next.local.LocalPlayback
         internal set
+    /** Spotify's songs that Siren plays itself. */
+    private val pipe = com.oneuibook.siren.next.local.PipeVoice
     lateinit var play: com.oneuibook.siren.next.playback.PlayRouter
         internal set
     /** 2.5.2 B-3: the lyric line for the lock screen (off unless Settings > Lyrics turns it on). */
@@ -300,6 +318,7 @@ class SirenApp : Application() {
         dormant = com.oneuibook.siren.next.rest.Dormant(this, main, restHost)
         store = PlayerStore()
         lyricOffsets = com.oneuibook.siren.next.lyrics.LyricOffsets(prefs)
+        lossless = com.oneuibook.siren.next.spotify.soloist.SpotifyLossless(prefs)
         com.oneuibook.siren.next.ytm.YtmAuth.init(prefs)
         com.oneuibook.siren.next.ytm.YtmFallback.finder = { w -> lookForMark(w) }
         // (user 12-13: 폴백 모드 needs YouTube Music's sign-in; signed out, it stops and says so. The stand-in playing
@@ -324,8 +343,9 @@ class SirenApp : Application() {
         }
         auth = SpotifyAuth(prefs, http)
         api = SpotifyApi(auth, prefs, http)
+        soloist = losslessOf(prefs)
         spotify = SpotifyPlayback(
-            store, api, prefs, SpotifyWebDevice,
+            store, api, prefs, soloist?.device ?: SpotifyWebDevice,
             io = { io.execute(it) },
             later = { ms, f -> main.postDelayed(f, ms) },
             clock = SystemClock::elapsedRealtime,
@@ -335,8 +355,28 @@ class SirenApp : Application() {
         SpotifyWebDevice.playingHere = { spotify.inAppActive && store.value.playback.playing }
         SpotifyWebDevice.expireToken = { auth.expire() }
         if (BuildConfig.TEST_APP) SpotifyWebDevice.setRest(prefs.getBoolean(SpotifyWebDevice.PREF_REST, false))
-        SpotifyWebDevice.listener = object : SpotifyWebDevice.Listener {
+        val hears = object : com.oneuibook.siren.next.spotify.soloist.OneSpotifyDevice.Listener {
             override fun onReady(deviceId: String) = spotify.onDeviceReady(deviceId)
+            override fun onMoved(from: String, id: String, going: Boolean) {
+                val at = spotify.reportedDevice?.id
+                when {
+                    // (what plays is another source's, or another device's of the account)
+                    spotify.yielded || at != null && at != from && at != id -> {}
+                    going -> spotifyGoesOn()
+                    at == null -> spotify.onDeviceReady(id)
+                    !store.value.playback.playing -> spotify.transfer(com.oneuibook.siren.next.spotify.Device(id, soloist?.device?.connectName.orEmpty(), "Computer"), play = false) {}
+                }
+            }
+            override fun onNothingLoaded() = spotifyGoesOn()
+            override fun onQuality() { if (::link.isInitialized) link.tellOfMe() }
+            // (as the web player's refusals below: a seek goes once more, and only then it is said)
+            override fun onRefused(command: String) {
+                val quiet = !spotify.inAppActive || spotify.quietErrors()
+                if (!quiet && command == com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.SEEK && spotify.retryRefusedSeek()) return
+                // (the bar and the button go back to what it does)
+                soloist?.device?.askState()
+                if (!quiet) say(getString(R.string.play_device_error, getString(R.string.why_player_refused)))
+            }
             override fun onState(state: SdkState) {
                 spotify.onSdkState(state)
                 // (0.0.12 feedback C) the player's own next songs at the head of 이어서 재생, before Spotify's queue answers
@@ -368,6 +408,17 @@ class SirenApp : Application() {
                 say(getString(R.string.play_device_error, playWhy(0, "", message) ?: message.ifBlank { kind }))
             }
         }
+        soloist?.also { phone ->
+            lossless.player = phone
+            Quality.ofSpotify = { phone.one.quality }
+            phone.tells(object : com.oneuibook.siren.next.spotify.soloist.PhoneLossless.App {
+                override val here get() = spotify.inAppActive
+                override val playing get() = store.value.playback.playing
+                override fun pause() = spotify.pauseHere()
+                override fun play() = spotify.toggle()
+                override fun came(song: String, lossless: Boolean) = this@SirenApp.lossless.hint.heard(song, lossless)
+            }, hears)
+        } ?: SpotifyWebDevice.tells(hears)
         // a play the user asked for that went nowhere says why on screen (b25 failed silently)
         spotify.onProblem = { p -> main.post { if (::play.isInitialized) play.problem(p) else sayProblem(p) } }
         // On-device music (old LocalMusic): starting it pauses Spotify, and a Spotify play stops it (PlayRouter)
@@ -440,7 +491,7 @@ class SirenApp : Application() {
             }
             override fun playedFrom(i: Int) = upNext.playedFrom(i)
             override fun problem(p: SpotifyPlayback.Problem) = sayProblem(p)
-            override fun pageLevel(k: Float) = SpotifyWebDevice.setLevel(k)
+            override fun pageLevel(k: Float) { SpotifyWebDevice.setLevel(k); pipe.setLevel(k) }
 
             override fun libraryRead() = library.state.value.loaded
             override fun file(e: Entry) = library.song("local:" + e.id) ?: library.songs.firstOrNull { it.uri == e.uri }
@@ -463,13 +514,18 @@ class SirenApp : Application() {
         val awake = com.oneuibook.siren.next.playback.SleepAwake(this)
         val sleep = play.sleep.also { t -> t.changed = { awake.look(t.active(), t.remainingMs(), store.value) } }
         scope.launch { store.state.collect { sleep.changed() } }
-        // (유선 무손실: it is for songs of the user's own playing here, and its badge for what was measured of this very song)
+        // (유선 무손실: it is for songs of the user's own playing here and Spotify's that come through the pipe, and its badge for
+        // what was measured of this very song)
         val wired = com.oneuibook.siren.next.output.WiredLossless
         local.wired = wired
-        wired.start(this, prefs, here = { wired.own(store.value) }, changed = { local.soundChanged(); local.queueChanged() })
-        scope.launch { store.state.map(wired::own).distinctUntilChanged().collect { wired.look() } }
+        wired.start(this, prefs, here = { wired.own(store.value) }, changed = { soundAgain() })
+        scope.launch { combine(store.state, pipe.plays) { s, _ -> wired.own(s) }.distinctUntilChanged().collect { wired.look() } }
+        // (before the web player's page is made, which then need not be)
+        soloist?.let { phone -> dormant.whenAwake { phone.begin() } }
         scope.launch {
-            combine(store.state.map { it to Quality.of(it) }.distinctUntilChangedBy { it.second to wired.own(it.first) }, wired.state) { (s, q), w -> wired.own(s) && wired.badge(w, q) }
+            // (Spotify's lossless player may say only after the song began what it comes in)
+            val songs = soloist?.let { phone -> combine(store.state, phone.quality) { s, _ -> s } } ?: store.state
+            combine(songs.map { it to Quality.of(it) }.distinctUntilChangedBy { it.second to wired.own(it.first) }, wired.state, pipe.plays) { (s, q), w, _ -> wired.own(s) && wired.badge(w, q) }
                 .collect { com.oneuibook.siren.next.ui.QualityBadge.wired = it }
         }
         dormant.whenAwake { scope.launch { while (true) { kotlinx.coroutines.delay(1000); play.watch() } } }
@@ -478,7 +534,7 @@ class SirenApp : Application() {
             registerReceiver(object : android.content.BroadcastReceiver() {
                 override fun onReceive(c: Context, i: android.content.Intent) {
                     if (i.action == android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY && !ownSwitch())
-                        play.onNoisy(prefs.getBoolean(com.oneuibook.siren.next.local.LocalPlayback.PREF_UNPLUG, true))
+                        play.onNoisy(prefs.getBoolean(com.oneuibook.siren.next.local.LocalPlayback.PREF_UNPLUG, true) || (pipe.plays.value && wired.pausesUnplugged))
                 }
             }, android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         }
@@ -493,6 +549,7 @@ class SirenApp : Application() {
             canAsk = { !ci && auth.loggedIn && !api.backedOff() }, ask = { spotify.refresh(force = true) },
             changed = { if (!gating) sessionAgain() })
         remoteCard.app(onScreen)
+        if (android.os.Build.VERSION.SDK_INT >= 36) nameRemotes(com.oneuibook.siren.next.output.RouterPhone(this).also { routePhone = it })
         // (the channel of the notification a remote had up to 3.17, gone from the phone's settings with it)
         runCatching { getSystemService(android.app.NotificationManager::class.java)?.deleteNotificationChannel("remote") }
         runCatching {
@@ -508,6 +565,7 @@ class SirenApp : Application() {
         if (!ci) dormant.whenAwake { net.start { library.load { main.post { local.restore(); restoreMixed(prefs) } } } }
         sessionPlayer = StorePlayer({ store.value }, play)
         sessionPlayer.shows = ::shows
+        sessionPlayer.routeId = { remoteRoute?.id }
         sessionPlayer.waiting = { car.desk.waiting }
         sessionPlayer.letGo = { car.desk.pause() }
         sessionPlayer.idOf = car::idOf
@@ -863,6 +921,7 @@ class SirenApp : Application() {
         scope.launch { store.state.collect { car.follow() } }
         scope.launch { androidx.compose.runtime.snapshotFlow { browse.mode }.collect { car.follow() } }
         scope.launch { browse.checks.collect { car.buttons() } }
+        scope.launch { link.peers.collect { nameRemote(store.value) } }
         // the watch's Now Bar, on a phone whose watch has Siren (docs/WATCH_PLAN.md 8)
         dormant.whenAwake { com.oneuibook.siren.next.watch.Watch.follow(this) }
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
@@ -902,7 +961,7 @@ class SirenApp : Application() {
          */
         override fun held() = (store.value.playback.playing && elsewhere() && (spotify.sentAway || link.remote.on || remoteCard.live) && SystemClock.elapsedRealtime() - leftAt < FOLLOW_MS) ||
             // (a car connected: the drive is a use of the app, playing or not)
-            car.on || link.busy || com.oneuibook.siren.next.watch.Watch.busy || com.oneuibook.siren.next.selftest.SelfTest.running || com.oneuibook.siren.next.pregen.Pregen.running ||
+            car.on || link.busy || soloist?.busy == true || com.oneuibook.siren.next.watch.Watch.busy || com.oneuibook.siren.next.selftest.SelfTest.running || com.oneuibook.siren.next.pregen.Pregen.running ||
             // (a music server just added or scanned again by hand: read to its end)
             net.scanningForUser || net.keep.busy ||
             // (paused by a call: the song goes on after it)
@@ -910,10 +969,37 @@ class SirenApp : Application() {
         override fun rest() {
             gate(store.value)
             link.rest()
+            soloist?.sleep()
             SpotifyWebDevice.stop()
             com.oneuibook.siren.next.spotify.SpotifyOpen.rest()
         }
         override fun rise() { gate(store.value); link.wake() }
+    }
+
+    /** Spotify's lossless player on this phone, where the build holds what it takes and Android lets it run. */
+    private fun losslessOf(prefs: android.content.SharedPreferences): com.oneuibook.siren.next.spotify.soloist.PhoneLossless? {
+        val runtime = com.oneuibook.siren.next.spotify.soloist.LinuxRuntime(this)
+        if (runtime.unusable != null) return null
+        return com.oneuibook.siren.next.spotify.soloist.PhoneLossless(prefs,
+            com.oneuibook.siren.next.spotify.soloist.PhoneSoloist(this, { SpotifyWebDevice.nameOf(this) }, runtime),
+            com.oneuibook.siren.next.spotify.soloist.PhoneWeb(this),
+            devices = { com.oneuibook.siren.next.spotify.SpotifyMapping.devices(api.call("GET", "/me/player/devices")) },
+            signedIn = { auth.loggedIn },
+            later = { ms, f -> main.postDelayed(f, ms) },
+            clock = SystemClock::elapsedRealtime,
+            // (headphones that are out: the app's own ear below hears it for both of Spotify's players)
+            focus = { changed -> com.oneuibook.siren.next.local.LocalFocus(this, changed, {}) },
+            wifi = com.oneuibook.siren.next.local.LocalVoice.Wifi(this)::keep)
+    }
+
+    /** Spotify's player here went away with its song, or has none: the song shown goes on from where the bar stands. */
+    private fun spotifyGoesOn() {
+        val s = store.value
+        val id = s.track?.id?.takeIf { it.source == com.oneuibook.siren.next.state.Source.SPOTIFY }?.local ?: return
+        val uri = "spotify:track:$id"
+        val at = s.playback.positionAt(SystemClock.elapsedRealtime())
+        val place = s.context.uri?.takeIf { it.startsWith("spotify:playlist:") || it.startsWith("spotify:album:") }
+        if (place != null) spotify.playContext(place, uri, listOf(uri), 0, at, here = true) else spotify.playUris(listOf(uri), 0, at, here = true)
     }
 
     /** Whether the app shows [s] itself, by its media session. */
@@ -927,6 +1013,22 @@ class SirenApp : Application() {
     private var gating = false
     /** The gate once more with no new state: a found remote's time is over, the switch, or a car came or went. */
     internal fun sessionAgain() = gate(store.value)
+
+    /** [phone]: the system, or a test's. */
+    internal fun nameRemotes(phone: com.oneuibook.siren.next.output.RemoteRoute.Phone) {
+        remoteRoute = com.oneuibook.siren.next.output.RemoteRoute(phone, SystemClock::elapsedRealtime, { ms, r -> main.postDelayed(r, ms) }, { main.removeCallbacks(it) },
+            pick = { outputs.pick(it) }, changed = { sessionPlayer.changed() }).also { it.app(onScreen) }
+    }
+
+    /** The other device whose song the session shows, and those a pick in the phone's own list of outputs can go to. */
+    private fun nameRemote(s: PlayerState) {
+        val r = remoteRoute ?: return
+        if (!::link.isInitialized || !::routes.isInitialized) return
+        val spot = if (dormant.awake && shows(s)) com.oneuibook.siren.next.output.RemoteRoute.spot(s.output, link.peers.value) else null
+        // (a system that will not have it takes the card's name only, never the card)
+        runCatching { r.follow(spot, if (spot == null) emptyList() else outputs.spots()) }
+            .onFailure { com.oneuibook.siren.next.playback.EventLogs.mediaKeys.add("route: " + it.javaClass.simpleName) }
+    }
 
     /**
      * A song there: a session (notification, lock screen), whatever plays it, another device too while it is live (user
@@ -942,6 +1044,7 @@ class SirenApp : Application() {
             remoteCard.follow(s, barred = own || !dormant.awake || car.on || (::link.isInitialized && link.remote.lost), told = ::link.isInitialized && link.remote.on)
             gating = false
         }
+        nameRemote(s)
         if (::sessionPlayer.isInitialized) sessionPlayer.changed()
         val here = dormant.awake && holdsSession(s)
         if (here && controller == null) {
@@ -991,6 +1094,9 @@ class SirenApp : Application() {
         } }
     }
 
+    /** A sound setting changed, or 유선 무손실 begins or ends: what plays hears it at once. Main thread. */
+    internal fun soundAgain() { local.soundChanged(); local.queueChanged(); pipe.soundChanged() }
+
     /**
      * A settings backup was read in: what holds a setting since the app started reads it again (the pages do as the activity
      * is made anew, which follows). The rest reads its settings each time. Main thread.
@@ -1005,7 +1111,7 @@ class SirenApp : Application() {
         lyricOffsets.again(listOfNotNull(store.value.track?.id) + store.value.upNext.take(1).map { it.id })
         if (BuildConfig.TEST_APP) SpotifyWebDevice.setRest(browse.prefs.getBoolean(SpotifyWebDevice.PREF_REST, false))
         // (the sound's own, the up-next list's, and albums in several discs as one)
-        local.soundChanged(); local.queueChanged()
+        soundAgain()
         library.reload()
         lockLyrics.follow()
         // (the lyrics in the file are on the disk now: they are read from there)

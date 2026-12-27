@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the Linux runtime for Soloist (spotify/soloist/LinuxRuntime.kt), test builds only: its check in Settings > Debug, and why it cannot be used -->
+    <string name="linux_check">리눅스 런타임 확인</string>
+    <string name="linux_check_idle">눌러서 확인</string>
+    <string name="linux_check_running">확인하는 중</string>
+    <string name="linux_check_not_begun">시작하지 못했어요</string>
+    <string name="linux_check_file">파일에서</string>
+    <string name="linux_check_memory">메모리에서</string>
+    <string name="linux_check_well">%1$s: 모두 됨 (%2$d가지)</string>
+    <string name="linux_check_bad">%1$s: 안 됨: %2$s</string>
+    <string name="linux_check_ended">종료 코드 %1$d로 끝남</string>
+    <string name="linux_check_late">시간 안에 끝나지 않음</string>
+    <string name="linux_check_sound">소리가 다 오지 않음</string>
+    <string name="linux_not_in_build">이 빌드에는 들어 있지 않아요</string>
+    <string name="linux_old_android">Android 14부터 쓸 수 있어요</string>
+</resources>

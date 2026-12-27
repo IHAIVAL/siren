@@ -17,7 +17,6 @@ import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Shelves
 import com.oneuibook.siren.next.playlist.AppLike
-import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -247,7 +246,7 @@ class Car(private val app: SirenApp) : CarDesk.Port {
     fun said(text: String) { if (heard && desk.asked()) { desk.failed(); tell(text) } }
 
     /** A play that found no device: with no page of Siren's to play in, the phone has to be opened once. */
-    fun noDevice(): String? = if (heard && desk.asked() && !SpotifyWebDevice.ready) app.getString(R.string.car_open_phone) else null
+    fun noDevice(): String? = if (heard && desk.asked() && !app.spotify.ownReady) app.getString(R.string.car_open_phone) else null
 
     // ---- the in-app player without a window (plan 4.1)
 

@@ -7,7 +7,7 @@ name: next
 on:
   push:
     branches: [main]
-    paths: ['next/**', 'ui/**', 'wear/**', 'core/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
+    paths: ['next/**', 'ui/**', 'wear/**', 'core/**', 'soloist-runtime/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
   workflow_dispatch:
     inputs:
       only_tests:
@@ -58,6 +58,9 @@ jobs:
             .gradle/cargo-ndk-*
           key: rust-next-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+      # the Linux runtime for Soloist (soloist-runtime/): a test APK without it is not made (-PsirenSoloistRuntime=require below)
+      - if: matrix.part == 'apk'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross > /dev/null
       - run: |
           echo "VER=$(cat next/VERSION)" >> "$GITHUB_ENV"
           echo "CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
@@ -103,7 +106,7 @@ jobs:
       - if: matrix.part == 'tests'
         run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :wear:testDebugUnitTest -PsirenVersionName="$VER" -PsirenVersionCode="$CODE"
       - if: matrix.part == 'apk'
-        run: chmod +x gradlew && ./gradlew --no-daemon :next:assembleFast :wear:assembleFast -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
+        run: chmod +x gradlew && ./gradlew --no-daemon :next:assembleFast :wear:assembleFast -PsirenSoloistRuntime=require -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
       - if: always()
         run: rm -f keystore.properties "$RUNNER_TEMP/siren-test.jks"
       - if: always() && matrix.part == 'tests'
