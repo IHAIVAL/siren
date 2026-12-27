@@ -171,6 +171,9 @@ abstract class AlbumPageShot {
         fun times(s: String) = texts.count { it == s }
     }
 
+    /** Lets [said]'s pages come and go for so many steps; there while its `before` runs. */
+    private var pass: (Int) -> Unit = {}
+
     /** The page of the album [json], opened from [card]; then what says each of [presses] is tapped, one after the other. */
     protected fun said(name: String, json: JSONObject?, card: BrowseItem, vararg presses: String, before: (BrowseModel) -> Unit = {}): Said {
         val f = Fixtures("album_by_$name")
@@ -187,6 +190,7 @@ abstract class AlbumPageShot {
         f.model.open(Route.Detail(card))
         settle(100)
         val seen = nodes().flatMap(::texts)
+        pass = ::settle
         before(f.model)
         var menu: List<String>? = null
         val opened = presses.map { p ->
@@ -258,8 +262,11 @@ abstract class AlbumPageShot {
         val colours = ArrayList<androidx.compose.ui.graphics.Color?>()
         val two = said("discs", album(1, 1, 2, 2), card) { m ->
             colours += m.pageColour
-            m.open(Route.Settings("main")); colours += m.pageColour
-            m.back(); m.back(); colours += m.pageColour
+            m.open(Route.Settings("main"))
+            // (the bars over the pages change with what is on the screen, not at the tap)
+            org.junit.Assert.assertEquals("the next page only being made ready", colours.last(), m.pageColour)
+            pass(60); colours += m.pageColour
+            m.back(); pass(60); m.back(); pass(60); colours += m.pageColour
         }
         val songs = two.texts.filter { it.startsWith("노래") || it == head(1) || it == head(2) }
         org.junit.Assert.assertEquals(listOf(head(1), "노래 0", "노래 1", head(2), "노래 2", "노래 3"), songs)
