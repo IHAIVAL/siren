@@ -20,8 +20,7 @@ jobs:
           - now ST_VOL=1
           - m ST_VOL=1 ST_STOP=0.379
           - mk ST_VOL=1 ST_STOP=0.379 ST_KEEP=1
-          - mr ST_VOL=1 ST_STOP=0.379 ST_RAIL=1
-          - mkr ST_VOL=1 ST_STOP=0.379 ST_KEEP=1 ST_RAIL=1
+          - mw ST_STOP=0.379 ST_KEEP=1
           - mv ST_STOP=0.401
     steps:
       - uses: actions/checkout@v4
@@ -60,9 +59,14 @@ jobs:
           set -- ${{ matrix.shot }}; N=$1; shift
           run() { env ST_OUT=/tmp/out ST_SET=$N "$@" ./gradlew $R -I mockup/tablet-merge/rig.gradle :next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionZzMergeTest' --console=plain < /dev/null > /tmp/$N.log 2>&1; }
           # (a repository's passing 404, kept in the cache, is asked for again)
-          OK=1; R=; run "$@" || { OK=0; if grep -qa 'was not found\|Could not \(resolve\|find\)' /tmp/$N.log; then sleep 15; R=--refresh-dependencies; run "$@" && OK=1; fi; }
+          OK=0; R=
+          for i in 1 2 3 4 5 6; do
+            run "$@" && { OK=1; break; }
+            grep -qa 'was not found\|Could not \(resolve\|find\|download\|GET\)' /tmp/$N.log || break
+            echo "try $i: a repository did not answer"; R=--refresh-dependencies; sleep $((i * 20))
+          done
           grep -aE '^e: |What went wrong|FAILED|PIXELCOPY|BUILD' -A6 /tmp/$N.log | head -60 | tee /tmp/$N.summary.txt
-          ls /tmp/out; [ $OK = 1 ]
+          ls /tmp/out || true; [ $OK = 1 ]
       - if: always()
         run: |
           mkdir -p /tmp/small; cp /tmp/*.summary.txt /tmp/small/

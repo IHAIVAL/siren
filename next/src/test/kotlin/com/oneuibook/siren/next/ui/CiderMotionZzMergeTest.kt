@@ -216,7 +216,9 @@ class CiderMotionZzMergeTest : BehaviourRig() {
             app.browse.openItem(com.oneuibook.siren.next.browse.Items.item(album)!!, null); settle(2500); beat(10); still(tag + "_album"); home()
             app.browse.open(com.oneuibook.siren.next.browse.Route.Listing("좋아요 표시한 곡", "liked")); settle(2500); beat(10); still(tag + "_liked"); home()
             motion.toggleLyrics(); settle(1800); still(tag + "_lyrics"); motion.toggleLyrics(); settle(1800)
-            motion.toggleSheet(); settle(1800); still(tag + "_queue"); motion.backStep(); settle(1800)
+            motion.toggleSheet(); settle(1800)
+            // (the fixtures answer with an empty queue as the list opens: the songs are put back)
+            app.store.update { it.copy(upNext = firstUpNext) }; still(tag + "_queue"); motion.backStep(); settle(1800)
         }
         if (M.stop == null) {
             all("n13"); restAt(0.5f); all("n11")
