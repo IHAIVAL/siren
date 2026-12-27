@@ -1,0 +1,3 @@
+08:50:57Z it is copied and lacks a file; its start next
+memory free 12424 MB, to promise 15354 MB, disk free 24515 MB, 153 programs
+MsMpEng 388, explorer 170, javaw 165, pwsh 140, StartMenuExperienceHost 130
