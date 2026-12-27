@@ -41,6 +41,7 @@ import com.oneuibook.siren.next.look.androidCanvas
 import com.oneuibook.siren.next.playback.ClipPlayer
 import com.oneuibook.siren.next.playback.ClipPlayers
 import com.oneuibook.siren.next.playback.VideoClip
+import com.oneuibook.siren.next.playback.free
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -288,7 +289,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
      */
     private fun drop(keepLook: Boolean = false) {
         player?.release(); player = null
-        surface?.release(); surface = null; texture = null
+        players.free(surface); surface = null; texture = null
         reader?.cancel(); reader = null
         stillJob?.cancel(); stillJob = null
         frames = null; frameAt = -1
@@ -451,7 +452,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
 
     fun surfaceReady(st: SurfaceTexture) {
         if (st === texture) return
-        surface?.release()
+        val old = surface
         texture = st
         val s = Surface(st)
         surface = s
@@ -459,13 +460,17 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         // no second opening, no fade from the cover)
         val p = player
         if (p != null) p.attach(s) else openIfReady()
+        players.free(old)
     }
 
-    /** A view's surface went: the player keeps its place and draws nowhere until [surfaceReady]. */
+    /**
+     * A view's surface went: the player keeps its place and draws nowhere until [surfaceReady]. [st] is let go here, after the
+     * player that drew into it ([ClipPlayers.free]); it may have been let go just before ([drop]) and still be on its way out.
+     */
     fun surfaceGone(st: SurfaceTexture) {
-        if (st !== texture) return
+        if (st !== texture) return players.free(null, st)
         player?.attach(null)
-        surface?.release(); surface = null; texture = null
+        players.free(surface, st); surface = null; texture = null
     }
 
     /** The player screen left: everything let go. */
@@ -826,7 +831,7 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) = show.surfaceReady(st)
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
-                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { show.surfaceGone(st); return true }
+                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { show.surfaceGone(st); return false }
                     override fun onSurfaceTextureUpdated(st: SurfaceTexture) { if (show.beats) show.beat++ }
                 }
                 show.view = this
