@@ -69,8 +69,9 @@ pub(crate) const CLOSE_MS: u64 = 3_000;
 const MAX_ALBUMS: usize = 3;
 
 static FIRST_ARTIST: LazyLock<Regex> = LazyLock::new(|| re(r"\s*(?:,|&|·| feat\.? )\s*"));
-static ARTISTS: LazyLock<Regex> = LazyLock::new(|| re(r"\s*(?:,|&|;|/|×| x | feat\.? | ft\.? |、| 및 | and )\s*"));
-static NAME_IN_BRACKETS: LazyLock<Regex> = LazyLock::new(|| re(r"[(（\[]([^)）\]]+)[)）\]]"));
+pub(crate) static ARTISTS: LazyLock<Regex> =
+    LazyLock::new(|| re(r"\s*(?:,|&|;|/|×| x | feat\.? | ft\.? |、| 및 | and )\s*"));
+pub(crate) static NAME_IN_BRACKETS: LazyLock<Regex> = LazyLock::new(|| re(r"[(（\[]([^)）\]]+)[)）\]]"));
 static BRACKETS: LazyLock<Regex> = LazyLock::new(|| re(r"[(（\[【]([^)）\]】]*)[)）\]】]"));
 static GAPS: LazyLock<Regex> = LazyLock::new(|| re(r"[^\p{L}\p{N}]+"));
 static VERSION_WORDS: LazyLock<Regex> = LazyLock::new(|| {

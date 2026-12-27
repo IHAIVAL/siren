@@ -1391,7 +1391,7 @@ object SelfTest {
             com.oneuibook.siren.next.ytm.Ytm.session?.takes == false -> "signed in, account NOT taken"
             else -> "signed in; songs " + com.oneuibook.siren.next.ytm.YtmItx.accountLine()
         }
-        val asks = stream.PLAIN_SONGS.map { (words, s) -> "official audio of '$words'" to { stream.probePlain(words, s) } } +
+        val asks = stream.PLAIN_SONGS.map { s -> "official audio of '${s.title}'" to { stream.probePlain(s) } } +
             ("a lyric video" to { stream.probePast(stream.PLAIN_VIDEO) })
         for ((name, ask) in asks) {
             val it = add("youtube music", "ordinary YouTube: $name")

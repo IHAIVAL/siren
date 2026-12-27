@@ -5,7 +5,8 @@
 
 use super::catalog::Error;
 use super::stream::{API_HOST, Audio, ITX, LOGIN, Probe, Streams, Tried, WEB_VERSION, WITH_TOKEN, YT, ms};
-use siren_match::plain::{OFFICIAL_WORDS, Video};
+use siren_match::fallback::{self, Want};
+use siren_match::plain::{self, OFFICIAL_WORDS, Official, Video};
 use siren_net::{Http, Request};
 use siren_text::json::{self, Object, Value};
 use siren_text::number::long;
@@ -13,8 +14,6 @@ use siren_text::{take, trim};
 use std::time::Instant;
 
 pub const SEARCH: &str = "https://www.youtube.com/youtubei/v1/search?prettyPrint=false";
-/// The self test takes an official recording this close in length for the song.
-const SAME_S: i64 = 3;
 /// How many of a search's rows the self test writes down.
 const ROWS: usize = 3;
 
@@ -133,26 +132,26 @@ fn probe(status: &'static str, summary: String, detail: Vec<String>) -> Probe {
 }
 
 impl Streams {
-    /// The self test's look at a known song on ordinary YouTube: [words] searched for its official recording, of
-    /// [length] seconds, and that one's bytes ([Streams::probe_past]). Nothing is played or kept.
-    pub fn probe_plain(&self, words: &str, length: i64) -> Probe {
+    /// The self test's look at a known song on ordinary YouTube: [w] searched for as an official recording, which row is
+    /// taken for it, and that one's bytes ([Streams::probe_past]). Nothing is played or kept.
+    pub fn probe_plain(&self, w: &Want) -> Probe {
         let t = Instant::now();
-        let found = match search(&*self.net, &official(words)) {
+        let found = match search(&*self.net, &official(&fallback::query(w))) {
             Ok(found) => found,
             Err(e) => return probe("FAIL", format!("search failed: {e}"), Vec::new()),
         };
         let of = found.iter().filter(|v| v.official()).count();
         let mut lines = vec![format!("search: {} rows, {of} official, {} ms", found.len(), ms(t))];
         lines.extend(found.iter().take(ROWS).map(|v| format!("- {}", line(v))));
-        let same = |v: &&Video| v.official() && v.seconds.abs_diff(length) <= SAME_S as u64;
-        let Some(v) = found.iter().find(same) else {
-            return probe(
-                "WARN",
-                format!("no official recording of {length}s in {} rows", found.len()),
-                lines,
-            );
+        let Some(taken) = plain::official(w, &found) else {
+            return probe("WARN", format!("none of {} rows is the song", found.len()), lines);
         };
-        lines.push(format!("taken: {} {}", v.id, line(v)));
+        let v = &found[taken.at()];
+        let how = match taken {
+            Official::Sure(_) => "taken",
+            Official::IfCredited(_) => "taken by its length, the title in another language",
+        };
+        lines.push(format!("{how}: {} {}", v.id, line(v)));
         let p = self.probe_past(&v.id);
         lines.push(p.detail);
         probe(p.status, p.summary, lines)

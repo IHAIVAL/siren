@@ -168,14 +168,15 @@ object YtmStream {
     /** The same for the video's picture (docs/VIDEO_PLAN.md V0); its lines do not name the video. */
     fun probePicture(videoId: String): Probe = core.probePicture(videoId.wire()).let { Probe(it.status, it.summary, it.detail) }
 
-    /** Songs the self test looks for on ordinary YouTube (docs/YT_PLAIN_PLAN.md P0): the words searched for, and the official recording's length in seconds. */
-    val PLAIN_SONGS = listOf("BLOODY STREAM Coda" to 262L, "唱 Ado" to 193L, "Ditto NewJeans" to 186L)
+    /** Songs the self test looks for on ordinary YouTube (docs/YT_PLAIN_PLAN.md P0), with their official recordings' lengths. */
+    val PLAIN_SONGS = listOf(PlainSong("BLOODY STREAM", "Coda", 262_000), PlainSong("唱", "Ado", 193_000), PlainSong("Ditto", "NewJeans", 186_000))
+    class PlainSong(val title: String, val artist: String, val durationMs: Long)
 
     /** An ordinary upload of a song (a lyric video), not a record company's. */
     const val PLAIN_VIDEO = "pcLHrysWTWI"
 
-    /** Whether [words]' official recording is found on ordinary YouTube and its sound goes on past the first megabyte. Nothing is played or kept. */
-    fun probePlain(words: String, seconds: Long): Probe = core.probePlain(words.wire(), seconds).let { Probe(it.status, it.summary, it.detail) }
+    /** Whether [s]'s official recording is found on ordinary YouTube and its sound goes on past the first megabyte. Nothing is played or kept. */
+    fun probePlain(s: PlainSong): Probe = core.probePlain(s.title.wire(), s.artist.wire(), s.durationMs).let { Probe(it.status, it.summary, it.detail) }
 
     /** The same for a known video, without a search. */
     fun probePast(videoId: String): Probe = core.probePast(videoId.wire()).let { Probe(it.status, it.summary, it.detail) }
