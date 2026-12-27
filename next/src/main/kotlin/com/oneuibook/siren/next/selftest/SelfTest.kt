@@ -685,8 +685,9 @@ object SelfTest {
         val sb = StringBuilder()
         sb.append("on: ").append(l.on).append(", code set: ").append(l.code() != null).append(", local network permission: ").append(l.permitted()).append('\n')
         sb.append("looking on the Wi-Fi: ").append(l.running.value).append(", found: ").append(peers.size)
-            .append(peers.joinToString("") { p -> "\n  " + p.form + " app " + p.app + (if (p.playing) " (playing)" else "") }).append('\n')
+            .append(peers.joinToString("") { p -> "\n  " + p.form + " app " + p.app + (if (p.playing) " (playing)" else "") + (p.sounds?.let { " tells its Spotify quality: " + it.quality.codec } ?: "") }).append('\n')
         sb.append("remote of another Siren: ").append(l.remote.on)
+        app.store.value.let { s -> if (s.output.remote) sb.append("\nshown from ").append(s.output.kind).append(' ').append(s.output.type).append(", its quality: ").append(com.oneuibook.siren.next.state.Quality.of(s)?.codec ?: "not known") }
         if (l.problem.isNotEmpty()) sb.append("\nnetwork problem: ").append(l.problem)
         val warn = l.on && l.code() != null && (!l.permitted() || l.problem.isNotEmpty())
         it.done(if (warn) "WARN" else "INFO", when {

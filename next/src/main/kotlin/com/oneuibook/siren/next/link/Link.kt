@@ -168,11 +168,19 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         host.spotify.owner = ::pressThere
         app.library.lent = lent::song
         app.net.lendFrom(core)
-        scope.launch { app.store.state.collect { core.stateChanged() } }
+        scope.launch { app.store.state.collect { core.stateChanged(); showTold() } }
+        scope.launch { peerFlow.collect { showTold() } }
         wake()
     }
 
-    /** What this device tells of itself may be another now (its Spotify player's id): the others hear it if so. */
+    private val told = ToldQuality()
+    /** The quality another Siren tells of its song, where that is what this device shows. */
+    private fun showTold() {
+        val s = app.store.value
+        if (told.on(s, peerFlow.value) !== s) app.store.update { told.on(it, peerFlow.value) }
+    }
+
+    /** What this device tells of itself may be another now (its Spotify player's id, what its song comes in): the others hear it if so. */
     fun tellOfMe() = core.stateChanged()
 
     /** The app came on screen, something started playing, a setting changed: start if wanted; stop later if not. */

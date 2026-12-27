@@ -368,6 +368,7 @@ class SirenApp : Application() {
                 }
             }
             override fun onNothingLoaded() = spotifyGoesOn()
+            override fun onQuality() { if (::link.isInitialized) link.tellOfMe() }
             // (as the web player's refusals below: a seek goes once more, and only then it is said)
             override fun onRefused(command: String) {
                 val quiet = !spotify.inAppActive || spotify.quietErrors()

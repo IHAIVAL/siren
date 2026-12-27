@@ -48,6 +48,8 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
         fun onNothingLoaded() {}
         /** Soloist, which plays here, did not do [command]. */
         fun onRefused(command: String) {}
+        /** [quality] is another now: it is told a moment after the song, and may change in its middle. */
+        fun onQuality() {}
     }
 
     var listener: Listener = object : Listener {}
@@ -94,6 +96,7 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
             override fun onRest() { if (hifi) { rested = true; anew = false; going = false; sounds = false; leaving = null } }
             override fun onNothingLoaded() { if (hifi) listener.onNothingLoaded() }
             override fun onRefused(command: String) { if (hifi) listener.onRefused(command) }
+            override fun onQuality() { if (hifi) listener.onQuality() }
             override fun onEnd(left: SdkState?) {
                 if (!hifi) return
                 anew = true

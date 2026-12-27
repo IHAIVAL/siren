@@ -99,6 +99,7 @@ class PhoneLossless(
             override fun onNoState() { silent(); to.onNoState() }
             override fun onReady(deviceId: String) { seen(); to.onReady(deviceId) }
             override fun onMoved(from: String, id: String, going: Boolean) { seen(); to.onMoved(from, id, going) }
+            override fun onQuality() { seen(); to.onQuality() }
         }
     }
 

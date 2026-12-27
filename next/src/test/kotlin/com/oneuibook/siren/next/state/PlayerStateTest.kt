@@ -78,6 +78,16 @@ class PlayerStateTest {
         assertEquals(Quality.SPOTIFY_WEB, Quality.of(here))
     }
 
+    /** User 12-27 "리모컨에서 음질 보아게 해달라니까": what the Siren over there told of its song comes before the rule, whichever player it has; another source's is never a Connect device's. */
+    @Test fun qualityOnConnectIsWhatTheSirenThereTold() {
+        val flac = Quality("FLAC", 0, 24, 44.1f)
+        val pc = PlayerState(track = Track(TrackId("spotify:track:x"), "S", "A"), output = OutputDevice("p", "Siren PC (ALLY)", OutputDevice.Kind.CONNECT, "Speaker"), fileQuality = flac)
+        assertEquals(flac, Quality.of(pc))
+        assertEquals(listOf("FLAC 24bit/44.1kHz", "FLAC"), Quality.remoteLine(pc, "app", named = false))
+        assertEquals(flac, Quality.of(pc.copy(output = pc.output.copy(type = "Computer"))))
+        assertEquals(null, Quality.of(pc.copy(track = Track(TrackId("local:1"), "S", "A"))))
+    }
+
     /** User 12-24: Spotify's own app on the PC Siren runs on is no other device: no mark and no name before the words. The phone knows none such. */
     @Test fun anAppOnThisVeryMachineIsNotElsewhere() {
         val s = PlayerState(track = Track(TrackId("spotify:track:x"), "S", "A"), output = OutputDevice("p", "MY-PC", OutputDevice.Kind.CONNECT, "Computer"), bpm = 128f)
