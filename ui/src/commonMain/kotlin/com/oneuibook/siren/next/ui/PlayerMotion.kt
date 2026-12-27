@@ -309,7 +309,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
 
     /** The tablet's split, its handle resting on lines (docs/DESIGN.md §9). */
     class Lines(
-        /** The player is at one it rests on alone (1/3 or 1/2), or on its way back there. */
+        /** The player is in its own place, where it rests alone, or on its way back there. */
         val atFirst: () -> Boolean,
         /** There, the lyrics or the sheet is about to open: its pane widens to 2/3 with it, where it does. */
         val toSecond: (Animatable<Float, *>) -> Unit,
@@ -319,7 +319,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
 
     /**
      * Set by the screen where the split has them. There [growForPanel] goes one step an opening (user 12-23 "태블릿에서 자동
-     * 전체화면 켜면 한단계씯이 아니라 한번에 전체로 가네", "ㅇㅇㅇ" to 1/3 → 2/3 → the whole window; from 1/2 the same way, 12-27), what is open staying beside
+     * 전체화면 켜면 한단계씯이 아니라 한번에 전체로 가네", "ㅇㅇㅇ" to its own place → 2/3 → the whole window), what is open staying beside
      * what opens in the whole window; closing it again takes the step back ([stepBack]; the first step is the screen's).
      */
     var lines: Lines? = null

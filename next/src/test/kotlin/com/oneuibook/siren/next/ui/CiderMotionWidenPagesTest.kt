@@ -58,7 +58,7 @@ class CiderMotionWidenPagesTest : SmallMotionRig() {
     /** [start], and what each frame of what follows composes: the pages at most [most] times. [covers]: the player goes over them. */
     private fun step(name: String, most: Int, covers: Boolean = false, start: () -> Unit) {
         val made = ArrayList<Pair<Int, Int>>(); val jumps = ArrayList<Float>()
-        fun beside() = look(LBox(0f, 0f, SplitShare.lines(kind(), w).let { (w - SplitShare.BAND) * (1f - it[2]) - 1f }, h))
+        fun beside() = look(LBox(0f, 0f, SplitShare.lines(kind(), spec()).let { (w - SplitShare.BAND) * (1f - it[1]) - 1f }, h))
         var last = beside()
         pages = 0; lines = 0; start()
         repeat(64) { frame(); made += pages to lines; pages = 0; lines = 0; if (!covers) { val now = beside(); pages = 0; lines = 0; jumps += jump(last, now); last = now } }
@@ -83,7 +83,7 @@ class CiderMotionWidenPagesTest : SmallMotionRig() {
         at(1f); settle(1500)
         statusBar(24f)
         assertEquals("the status bar", 24f, spec().insets.top, 0.01f)
-        assertEquals("a third at first", SplitShare.lines(kind(), w)[0], share(), 1e-3f)
+        assertEquals("in its own place at first", SplitShare.lines(kind(), spec())[0], share(), 1e-3f)
         motion.toggleLyrics(); settle(1500); goBack(); settle(1500)
         trace()
         try {

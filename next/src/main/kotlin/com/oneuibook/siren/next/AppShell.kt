@@ -327,7 +327,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             // is drawn until the player growing out of it covers it)
             val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }
             PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }, keepPages = true) { mod, room ->
-                val lines = remember(win) { com.oneuibook.siren.next.layout.SplitShare.pageWidths(kind, win.w) }
+                val lines = remember(win) { com.oneuibook.siren.next.layout.SplitShare.pageWidths(kind, win) }
                 val besideW by remember(room, lines, column) { androidx.compose.runtime.computedStateOf { room.beside().let { column?.rest(it) ?: com.oneuibook.siren.next.browse.SplitMove.rest(it, lines) } } }
                 remember(room, column) { column?.beside(room) }
                 val move = remember(besideW, motion, lines, room, column) {

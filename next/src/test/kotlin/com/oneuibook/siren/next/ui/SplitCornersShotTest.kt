@@ -78,9 +78,9 @@ class SplitCornersShotTest {
 
     private fun check(w: Float, h: Float, d: Float, expand: Float, lyrics: Float = 0f, corner: Float = 0f) {
         val win = WindowSpec(w, h, INSETS, corner = corner)
-        // (the tablet's player beside the pages goes from a third to two thirds for its lyrics, item 27)
+        // (the tablet's player beside the pages goes from its own place to two thirds for its lyrics, item 27)
         val kind = WindowKind.of(win)
-        val share = SplitShare.snaps(kind, w, panel = lyrics > 0.5f).ifEmpty { null }?.get(if (lyrics > 0.5f) 1 else 0) ?: SplitShare.default(kind, w)
+        val share = SplitShare.snaps(kind, win, panel = lyrics > 0.5f).ifEmpty { null }?.get(if (lyrics > 0.5f) 1 else 0) ?: SplitShare.default(kind, win)
         val lay = Layout.compute(win, Progress(open = 1f, expand = expand, lyrics = lyrics), share)
         val b = shot(w, h, expand, lyrics, corner)
         val r = lay.bandR

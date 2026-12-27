@@ -36,6 +36,8 @@ class LayoutTest {
 
     private val steps = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
     private fun near(a: Float, b: Float, eps: Float = 0.05f) = abs(a - b) <= eps
+    /** A window [w] dp wide, as tall as the Tab S10+ on its side. */
+    private fun of(w: Float) = WindowSpec(w, 876f, Insets(top = 24f), density = 2f)
 
     @Test fun eachDeviceGetsItsKind() {
         val want = mapOf(
@@ -53,12 +55,12 @@ class LayoutTest {
 
     @Test fun splitShares() {
         val fold = WindowKind.FOLD_SPLIT
-        assertEquals("폴드 울트라 5:5, fixed", 0.5f, SplitShare.resolve(fold, 823f, 0.4f))
-        assertEquals("tablet: pages 2/3 : player 1/3 by default (user 12-05)", 1f / 3f, SplitShare.resolve(WindowKind.TABLET_SPLIT, 1400f, null), 1e-4f)
-        assertEquals("tablet: the dragged ratio is kept", 0.55f, SplitShare.resolve(WindowKind.TABLET_SPLIT, 1400f, 0.55f), 1e-4f)
-        val tiny = SplitShare.resolve(WindowKind.TABLET_SPLIT, 1400f, 0.05f)
+        assertEquals("폴드 울트라 5:5, fixed", 0.5f, SplitShare.resolve(fold, of(823f), 0.4f))
+        assertEquals("tablet: as wide as its cover can be by default (user 12-27 \"529dp\"; a third, 12-05)", 529f / 1396f, SplitShare.resolve(WindowKind.TABLET_SPLIT, of(1400f), null), 1e-3f)
+        assertEquals("tablet: the dragged ratio is kept", 0.55f, SplitShare.resolve(WindowKind.TABLET_SPLIT, of(1400f), 0.55f), 1e-4f)
+        val tiny = SplitShare.resolve(WindowKind.TABLET_SPLIT, of(1400f), 0.05f)
         assertTrue("both sides stay a phone's width", (1400f - SplitShare.BAND) * tiny >= SplitShare.SIDE_MIN - 0.01f)
-        assertEquals("a narrow tablet split: pages 4 : player 6", 0.6f, SplitShare.resolve(WindowKind.TABLET_SPLIT, 933f, null), 1e-4f)
+        assertEquals("a narrow tablet split: pages 4 : player 6", 0.6f, SplitShare.resolve(WindowKind.TABLET_SPLIT, of(933f), null), 1e-4f)
     }
 
     /**
@@ -69,7 +71,7 @@ class LayoutTest {
         val (fold, fe) = SplitShare.drag(WindowKind.FOLD_SPLIT, 823f, 0.5f, 0f, 300f, 411f)
         assertEquals("폴드 울트라 stays 5:5", 0.5f, fold, 1e-4f)
         assertTrue("and nothing to expand (the screen keeps expand at 0): $fe", fe <= 0f)
-        val min = SplitShare.resolve(WindowKind.TABLET_SPLIT, 1400f, 0f)
+        val min = SplitShare.resolve(WindowKind.TABLET_SPLIT, of(1400f), 0f)
         val (tab, te) = SplitShare.drag(WindowKind.TABLET_SPLIT, 1400f, 1f / 3f, 0f, 900f, 930f)
         assertEquals("the tablet stops at its smallest share", min, tab, 1e-4f)
         assertEquals("and no expand", 0f, te, 0f)
@@ -291,7 +293,7 @@ class LayoutTest {
         assertTrue("1:1:1 the first pane's buttons in their pane ${two.chips} ${two.pane2}", two.chips.r <= two.pane2.l)
         // (12-27, one movement from the tablet's 2/3 to here: the first pane as wide as it is there, so its lines are laid out
         // once; it was 16dp and BIG_PAD in on both sides, 419dp of it)
-        val beside = Layout.compute(win, Progress(open = 1f, lyrics = 1f), SplitShare.lines(WindowKind.TABLET_SPLIT, 1400f)[2])
+        val beside = Layout.compute(win, Progress(open = 1f, lyrics = 1f), SplitShare.lines(WindowKind.TABLET_SPLIT, win)[1])
         assertTrue("1:1:1 first ${two.lyrics} ${beside.lyrics}", near(two.lyrics.l, 1400f / 3f + 8f, 0.1f) && near(two.lyrics.w, beside.lyrics.w, 0.1f) && two.lyrics.r <= 1400f * 2f / 3f - 8f)
         assertTrue("1:1:1 second, from the lyrics' top ${two.pane2}", near(two.pane2.l, 1400f * 2f / 3f + 16f, 0.1f) && near(two.pane2.t, 4f) && near(two.pane2.r, 1384f, 0.1f) && near(two.pane2.b, 856f))
         assertTrue("beside the queue the second starts where it does", near(at(0f, sheet = 1f, pane2 = 1f).pane2.t, 30f))
@@ -320,7 +322,7 @@ class LayoutTest {
      */
     @Test fun thePulledUpSheetGoesOverToTheWideFormWithoutAJump() {
         val win = WindowSpec(1244.4f, 777.8f, density = 2.25f)
-        val (from, to) = SplitShare.forms(WindowKind.TABLET_SPLIT, win.w)
+        val (from, to) = SplitShare.lines(WindowKind.TABLET_SPLIT, win)
         fun at(k: Float, sheet: Float = 1f, wide: Float? = null) = Layout.compute(win, Progress(open = 1f, sheet = sheet), from + (to - from) * k, wide = wide)
         for (sheet in listOf(0.55f, 1f)) {
             fun boxes(l: PlayerLayout) = listOf(l.cover, l.plateau, l.strip, l.sheetPanel)
@@ -333,82 +335,78 @@ class LayoutTest {
     }
 
     /**
-     * 2.0.0 b68 item 27 (user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개"): the tablet's handle settles on a line. 12-27 (card
-     * "1:1 자리 추가", on "1:2 분할시 전체 플레이어 좌우 버리는게 많아서 별로"): with the player alone 1/3 or 1/2, was 1/3 or 2/3; with
-     * a panel open 1/3 or 2/3, as before.
+     * 2.0.0 b68 item 27 (user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개"): the tablet's handle settles on a line. 12-27 (user
+     * "529dp, 가사 폈을때 1대1", was 1/3 or 1/2): with the player alone its own place, with a panel open that or 2/3.
      */
     @Test fun tabletHandleSnapsToItsLines() {
-        val k = WindowKind.TABLET_SPLIT
-        val alone = SplitShare.snaps(k, 1400f, panel = false); val panel = SplitShare.snaps(k, 1400f, panel = true)
-        assertEquals(listOf(alone[0], alone[1], panel[1]), SplitShare.lines(k, 1400f))
-        assertEquals("the same third", alone[0], panel[0], 0f)
-        for ((x, want) in listOf(alone[0] to 1f / 3f, alone[1] to 1f / 2f, panel[1] to 2f / 3f)) assertEquals(want, x, 1e-4f)
-        for ((s, open) in listOf(alone to false, panel to true)) {
-            fun snap(at: Float, vx: Float) = SplitShare.snap(k, 1400f, at, vx, open)!!
-            val mid = (s[0] + s[1]) / 2f
-            assertEquals("the nearer line", s[0], snap(mid - 0.02f, 0f), 0f)
-            assertEquals("the nearer line", s[1], snap(mid + 0.02f, 0f), 0f)
-            assertEquals("a flick left widens the player", s[1], snap(0.36f, -SplitShare.SNAP_FLING), 0f)
-            assertEquals("a flick right narrows it", s[0], snap(s[1] - 0.02f, SplitShare.SNAP_FLING), 0f)
-            assertEquals("a flick past the last line stays on it", s[1], snap(s[1], -2000f), 0f)
-        }
-        assertEquals("let go at 0.6 alone: a half", alone[1], SplitShare.snap(k, 1400f, 0.6f, 0f, panel = false)!!, 0f)
-        assertEquals("with the lyrics: two thirds", panel[1], SplitShare.snap(k, 1400f, 0.6f, 0f, panel = true)!!, 0f)
-        assertEquals("a half with a panel opened there", panel[1], SplitShare.rest(k, 1400f, alone[1], panel = true), 0f)
+        val k = WindowKind.TABLET_SPLIT; val win = of(1400f)
+        val own = SplitShare.snaps(k, win, panel = false).single(); val s = SplitShare.snaps(k, win, panel = true)
+        assertEquals(SplitShare.lines(k, win), s); assertEquals("the same place", own, s[0], 0f); assertEquals(2f / 3f, s[1], 1e-4f)
+        assertEquals("the cover's room", Classic.wideCover(876f, 24f, 0f) / 1396f, own, 1e-4f)
+        fun snap(at: Float, vx: Float, open: Boolean = true) = SplitShare.snap(k, win, at, vx, open)!!
+        val mid = (s[0] + s[1]) / 2f
+        assertEquals("the nearer line", s[0], snap(mid - 0.02f, 0f), 0f)
+        assertEquals("the nearer line", s[1], snap(mid + 0.02f, 0f), 0f)
+        assertEquals("a flick left widens the player", s[1], snap(s[0] + 0.02f, -SplitShare.SNAP_FLING), 0f)
+        assertEquals("a flick right narrows it", s[0], snap(s[1] - 0.02f, SplitShare.SNAP_FLING), 0f)
+        assertEquals("a flick past the last line stays on it", s[1], snap(s[1], -2000f), 0f)
+        for (at in listOf(0.25f, 1f / 3f, 0.5f, 0.6f, 2f / 3f)) for (vx in listOf(0f, 2000f, -2000f)) assertEquals("alone, let go at $at", own, snap(at, vx, open = false), 0f)
         for (open in listOf(false, true)) {
-            assertNull("the 폴드 울트라 keeps its own way", SplitShare.snap(WindowKind.FOLD_SPLIT, 872f, 0.5f, 0f, open))
-            assertTrue("a narrow tablet window stays free", SplitShare.snaps(k, 1100f, open).isEmpty())
+            assertNull("the 폴드 울트라 keeps its own way", SplitShare.snap(WindowKind.FOLD_SPLIT, of(872f), 0.5f, 0f, open))
+            assertTrue("a narrow tablet window stays free", SplitShare.snaps(k, of(1100f), open).isEmpty())
         }
         // (user 12-23 "1대2아닌데", the Tab S10+ at 1244dp: the pages stood at 26 %, the largest share, neither line)
         // (12-27: a window of exactly the least width with lines too)
         for (w in floatArrayOf(SplitShare.THIRDS_MIN_W, 1244.4f, 1280f, 1400f)) for (open in listOf(false, true)) {
-            val t = SplitShare.snaps(k, w, open)
-            assertEquals("w=$w", if (open) 2f / 3f else 1f / 2f, t[1], 1e-4f)
-            assertEquals("the largest share rests on the wider one", t[1], SplitShare.rest(k, w, SplitShare.max(w), open), 0f)
-            assertEquals("2/3, kept by 3.20.0, too", t[1], SplitShare.rest(k, w, 2f / 3f, open), 0f)
-            assertEquals("the smallest at 1/3", t[0], SplitShare.rest(k, w, SplitShare.resolve(k, w, 0f), open), 0f)
-            for (x in t) assertEquals("on a line already", x, SplitShare.rest(k, w, x, open), 0f)
+            val t = SplitShare.snaps(k, of(w), open)
+            assertEquals("the largest share rests on the widest one", t.last(), SplitShare.rest(k, of(w), SplitShare.max(w), open), 0f)
+            // (3.20.0 kept 1/3, 1/2 and 2/3)
+            assertEquals("2/3 kept", t.last(), SplitShare.rest(k, of(w), 2f / 3f, open), 0f)
+            assertEquals("1/3 kept", t[0], SplitShare.rest(k, of(w), 1f / 3f, open), 0f)
+            if (!open) assertEquals("1/2 kept", t[0], SplitShare.rest(k, of(w), 0.5f, false), 0f)
+            for (x in t) assertEquals("on a line already", x, SplitShare.rest(k, of(w), x, open), 0f)
         }
         for (open in listOf(false, true)) {
-            assertEquals("no lines: as it was", 0.5f, SplitShare.rest(k, 1100f, 0.5f, open), 0f)
-            assertEquals("the 폴드 울트라 as it was", 0.5f, SplitShare.rest(WindowKind.FOLD_SPLIT, 872f, 0.5f, open), 0f)
+            assertEquals("no lines: as it was", 0.5f, SplitShare.rest(k, of(1100f), 0.5f, open), 0f)
+            assertEquals("the 폴드 울트라 as it was", 0.5f, SplitShare.rest(WindowKind.FOLD_SPLIT, of(872f), 0.5f, open), 0f)
         }
+        // (never so narrow that the pages would be wider than two thirds, nor wider than they are; the volume bar is no matter)
+        for ((w, h) in listOf(1200f to 600f, 1200f to 900f, 1600f to 700f, 1920f to 1200f)) SplitShare.lines(k, WindowSpec(w, h, Insets(top = 24f)))[0].let { assertTrue("$w x $h: $it", it in 0.3333f..0.5001f) }
     }
 
-    /** 12-27: a flick to the left by a finger that took the handle at 1/2, the player alone, is for the whole window; no other is. */
-    @Test fun aFlickOnFromAHalfIsForTheWholeWindow() {
+    /** 12-27: a flick to the left by a finger that took the handle in the player's own place is for the whole window; no other is. */
+    @Test fun aFlickOnFromItsPlaceIsForTheWholeWindow() {
         val k = WindowKind.TABLET_SPLIT; val fast = -SplitShare.SNAP_FLING
-        val (third, half, two) = SplitShare.lines(k, 1400f)
-        fun whole(from: Float, at: Float, vx: Float = fast, panel: Boolean = false, w: Float = 1400f, kind: WindowKind = k) = SplitShare.flicksWhole(kind, w, from, at, vx, panel)
-        assertTrue(whole(half, half + 0.05f) && whole(half, two))
-        assertFalse("let go slowly it settles", whole(half, half + 0.05f, vx = fast + 1f))
-        assertFalse("from 1/3 it goes to 1/2, however far it was thrown", whole(third, half + 0.05f) || whole(third, 0.4f))
-        assertFalse("pulled to the right and flicked back it goes to 1/2", whole(half, half - 0.05f))
-        assertFalse("with a panel open it stays on 2/3", whole(two, two + 0.05f, panel = true) || whole(half, half + 0.05f, panel = true))
+        val (own, two) = SplitShare.lines(k, of(1400f))
+        fun whole(from: Float, at: Float, vx: Float = fast, panel: Boolean = false, w: Float = 1400f, kind: WindowKind = k) = SplitShare.flicksWhole(kind, of(w), from, at, vx, panel)
+        assertTrue(whole(own, own + 0.05f) && whole(own, two))
+        assertFalse("let go slowly it settles", whole(own, own + 0.05f, vx = fast + 1f))
+        assertFalse("pulled to the right and flicked back it goes to its place", whole(own, own - 0.05f))
+        assertFalse("with a panel open it stays on 2/3", whole(two, two + 0.05f, panel = true) || whole(own, own + 0.05f, panel = true))
         assertFalse("no lines, no such place", whole(0.5f, 0.55f, w = 1100f) || whole(0.5f, 0.55f, w = 872f, kind = WindowKind.FOLD_SPLIT))
     }
 
     /**
      * 2.0.0 b68 item 21 (user "태블릿 이상태, 가사 좌우분할이 아님"): a wide tablet pane beside the pages opens the lyrics in
      * its right half, the cover and the plateau in its left; a narrow one keeps its one-column lyrics page. (12-25: that wide
-     * form is the 폴드 울트라's upright one, and between 1/3 and 1/2, until 12-27 2/3, the pane is as far in it as the handle is)
+     * form is the 폴드 울트라's upright one, and between the player's own place and 2/3 the pane is as far in it as the handle is)
      */
     @Test fun tabletWidePaneShowsCoverBesideLyrics() {
-        fun wide(w: Float, pane: Float, kind: WindowKind = WindowKind.TABLET_SPLIT) = SplitShare.wide(kind, w, pane / (w - SplitShare.BAND))
+        fun wide(w: Float, pane: Float, kind: WindowKind = WindowKind.TABLET_SPLIT) = SplitShare.wide(kind, of(w), pane / (w - SplitShare.BAND))
         // no lines: by the pane's width
         assertEquals(0f, wide(1190f, 467f), 0f)
         assertEquals(0f, wide(1190f, SplitShare.PANE_WIDE_MIN - 1f), 0f)
         assertEquals(1f, wide(1190f, SplitShare.PANE_WIDE_MIN + 0.01f), 0f)
         assertEquals("the 폴드 울트라 has no such form", 0f, wide(1190f, 860f, WindowKind.FOLD_SPLIT), 0f)
         // between the lines: as far as the handle is
+        val own = SplitShare.lines(WindowKind.TABLET_SPLIT, of(1400f))[0] * 1396f
         assertEquals(0f, wide(1400f, 400f), 0f)
-        assertEquals(0f, wide(1400f, 1396f / 3f), 1e-4f)
-        assertEquals(0.5f, wide(1400f, 1396f * 5f / 12f), 1e-4f)
-        assertEquals(1f, wide(1400f, 698f), 1e-4f)
+        assertEquals(0f, wide(1400f, own), 1e-4f)
+        assertEquals(0.5f, wide(1400f, (own + 1396f * 2f / 3f) / 2f), 1e-4f)
         assertEquals(1f, wide(1400f, 1396f * 2f / 3f), 0f)
         assertEquals(1f, wide(1400f, 1036f), 0f)
         val win = WindowSpec(1400f, 876f, density = 2f)
-        val (third, twoThirds) = SplitShare.snaps(WindowKind.TABLET_SPLIT, win.w, panel = true)
+        val (ownPlace, twoThirds) = SplitShare.snaps(WindowKind.TABLET_SPLIT, win, panel = true)
         val wide = Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = twoThirds)
         val pane = wide.pane
         // (T1: the pane beside the pages in halves, each a third of the window)
@@ -417,8 +415,8 @@ class LayoutTest {
         assertTrue("the cover in the left half ${wide.cover}", wide.cover.l >= pane.l - 0.5f && wide.cover.r <= col + 0.5f)
         assertTrue("the plateau in the left half ${wide.plateau}", wide.plateau.l >= pane.l - 0.5f && wide.plateau.r <= col + 0.5f)
         assertTrue("the cover big, not the header's thumb ${wide.cover}", wide.cover.w > 200f)
-        val narrow = Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = third)
-        assertEquals("a third: the one-column page, the cover in its header", Layout.THUMB, narrow.cover.w, 0.01f)
+        val narrow = Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = ownPlace)
+        assertEquals("over the player: the one-column page, the cover in its header", Layout.THUMB, narrow.cover.w, 0.01f)
         // (held while a finger has the handle in a window with no lines: the form the screen passes wins over the width)
         assertEquals(Layout.THUMB, Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = twoThirds, wide = 0f).cover.w, 0.01f)
     }
@@ -470,7 +468,9 @@ class LayoutTest {
                 assertTrue("$tag over the system's bar", ly.plateau.b <= win.h - win.insets.bottom + 0.01f)
                 assertEquals("$tag lines further down", ly.plateau.t - player.plateau.t, ly.lyricsFoot!! - (player.plateau.t - 8f), 0.01f)
                 val from = ly.queueFrom!!
-                assertEquals("$tag the queue's swipe from where the handle was", player.strip.b - Layout.QUEUE_FOOT, from.t, 0.01f)
+                assertEquals("$tag the queue's swipe from where the handle was", player.strip.b - Layout.QUEUE_FOOT, from.t,
+                    // (the tablet's player alone is in its wide form, whose strip stands STRIP_NAV_GAP over the window's foot)
+                    if (kind == WindowKind.TABLET_SPLIT) Classic.STRIP_NAV_GAP - Classic.STRIP_GAP + 0.01f else 0.01f)
                 assertEquals("$tag down to the foot", ly.pane.b, from.b, 0.01f)
                 assertEquals("$tag on the player, the strip's", player.strip, player.queueFrom)
                 assertNull("$tag none with the controls gone", lay(1f, c = 0f).queueFrom)
@@ -685,8 +685,8 @@ class LayoutTest {
     @Test fun tabletHandleMovesTheSplitThenExpands() {
         val w = 1400f
         val k = WindowKind.TABLET_SPLIT
-        var share = SplitShare.resolve(k, w, null)
-        assertEquals(1f / 3f, share, 0.01f)
+        var share = SplitShare.resolve(k, of(w), null)
+        assertEquals("from the player's own place", SplitShare.lines(k, of(w))[0], share, 0f)
         var expand = 0f
         // drag left 100 dp: the player grows, nothing expands
         SplitShare.drag(k, w, share, expand, -100f, 900f).let { (s2, de) -> assertTrue(s2 > share && de == 0f); share = s2 }
@@ -804,15 +804,15 @@ class LayoutTest {
     /**
      * 12-25 (user's card "B 폴드 울트라 세로 모양", in place of 12-08's two columns, 2.5.0 round T1): the tablet's wide player
      * beside the pages rests as the unfolded 폴드 울트라 upright (the cover centred at the top, the card and the strip under it, the
-     * strip as wide as there), at 1/2 since 12-27 (was 2/3); with the lyrics it is at 2/3 and the cover's half stays, so pages |
-     * cover | lyrics are a third each (T3).
+     * strip as wide as there), in its own place since 12-27, as wide as the cover (at 2/3 before, then at 1/2); with the lyrics it
+     * is at 2/3, half the cover's, so pages | cover | lyrics are a third each (T3).
      */
     @Test fun tabletPaneBesideThePagesRestsAsTheUprightScreen() {
         val win = WindowSpec(1400f, 876f, density = 2f)
-        val (_, half, twoThirds) = SplitShare.lines(WindowKind.TABLET_SPLIT, win.w)
-        val rest = Layout.compute(win, Progress(open = 1f), share = half, stripShow = StripShow.AUTO)
+        val (own, twoThirds) = SplitShare.lines(WindowKind.TABLET_SPLIT, win)
+        val rest = Layout.compute(win, Progress(open = 1f), share = own, stripShow = StripShow.AUTO)
         val pane = rest.pane
-        assertEquals("as wide as the pages", win.w / 2f, pane.w, 4f)
+        assertEquals("as wide as its cover", rest.cover.w, pane.w, 0.1f)
         val mid = pane.l + pane.w / 2f
         assertEquals(Classic.Form.V4, rest.form.kind)
         assertEquals("the cover centred", mid, rest.cover.cx, 0.5f)

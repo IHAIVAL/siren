@@ -201,9 +201,9 @@ internal fun RowTail(content: @Composable () -> Unit) {
 
 /**
  * The page's form in a window on its side, or null: it is laid out as it always was. While the player's handle is between
- * two lines, it is on the way from the one line's into the next one's, as far as the handle is: from 1/2 to 2/3 at 600dp
- * it would turn into one column in the middle of the drag, in one frame; from 1/3 to 1/2 both its ends have two (12-27),
- * and it stays one form, made once, all along it.
+ * two lines, it is on the way from the one line's into the next one's, as far as the handle is: at 600dp it
+ * would turn into one column in the middle of the drag, in one frame; where both its ends have two it stays one form, made
+ * once, all along it.
  */
 @Composable
 internal fun rememberSideForm(pad: Float): SideForm? {

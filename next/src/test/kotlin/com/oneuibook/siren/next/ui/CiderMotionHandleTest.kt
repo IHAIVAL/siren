@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * [CiderMotionBesideTest]'s way with a finger on the tablet's handle, from 1/3 to 1/2 and back: the page beside the library's
+ * [CiderMotionBesideTest]'s way with a finger on the tablet's handle, pulled out of the player's own place, let go and back, then with the lyrics open to that place and back to 2/3: the page beside the library's
  * column is another width on every frame, and so is the column, which folds under it (12-27). Both are laid out for each of
  * them and composed for none between the two lines. Straight in the pages' box the column was composed on every one of them,
  * 460 composables, for a value it derives that had not changed.
@@ -35,7 +35,7 @@ class CiderMotionHandleTest : SidewaysPages() {
     /** Where the page ends on this frame, dp: at the band before the player's pane, as that is drawn. */
     private fun pageR(): Float = SelfTest.playerNow!!().lines().first { it.startsWith("pane: ") }.removePrefix("pane: ").substringBefore(',').toFloat() - SplitShare.BAND
 
-    private fun drag(what: String, page: Set<String>, most: Int, share: Float) {
+    private fun drag(what: String, page: Set<String>, most: Int, share: Float, lands: Float = share) {
         val from = lay().let { (it.band ?: it.handle)!!.cx } to h / 2f
         val to = (w - SplitShare.BAND) * (1f - share)
         val steps = ArrayList<Step>()
@@ -45,8 +45,8 @@ class CiderMotionHandleTest : SidewaysPages() {
             steps += Step(width, count.values.sum(), count.keys.filter { it in page || it in COLUMN })
         }
         up(); settle(1500)
-        assertEquals("$what: on its line", to, pageR(), 1f)
-        val rests = SplitShare.pageWidths(kind(), w)
+        assertEquals("$what: on its line", (w - SplitShare.BAND) * (1f - lands), pageR(), 1f)
+        val rests = SplitShare.pageWidths(kind(), spec())
         val between = steps.zipWithNext().filter { (a, b) -> a.width != b.width && rests.none { it in minOf(a.width, b.width) - 3f..maxOf(a.width, b.width) + 3f } }.map { it.second }
         println("$what, the handle to $share: ${steps.map { it.all }}")
         assertTrue("$what: ${between.size} frames between two lines", between.size > 30)
@@ -64,7 +64,10 @@ class CiderMotionHandleTest : SidewaysPages() {
         })
         fun both(what: String, page: Set<String>, most: Int) {
             at(1f); settle(1500)
-            drag(what, page, most, 0.5f); drag(what, page, most, 1f / 3f)
+            val (own, two) = SplitShare.lines(kind(), spec())
+            drag(what, page, most, 0.6f, lands = own)
+            at(1f, lyrics = 1f); settle(1500)
+            drag("$what, the lyrics open", page, most, own); drag("$what, the lyrics open", page, most, two)
             at(0f); settle(1200)
         }
         openAlbum(); both("album", PAGES + "$P.browse.DetailPage", 1300)
