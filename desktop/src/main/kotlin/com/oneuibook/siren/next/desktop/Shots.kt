@@ -146,8 +146,13 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         small(320, 320); one("square", -170, -150)
         small(300, 440); one("tall", -60, -150)
         small(380, 100); one("bar", -120, 0)
-        step(1500) { app.shell.mini(false) }
+        val given = check.given()
+        lines += "given a size by the app while it is held: ${if (given) "took it" else "stands still"}"
+        if (!given) wrong += "the app stands still"
         File(out, "resize_$name.txt").writeText((lines + Meter.frames.lines() + wrong).joinToString("\n") + "\n")
+        // (nothing can be asked of it any more)
+        if (!given) Runtime.getRuntime().halt(1)
+        step(1500) { app.shell.mini(false) }
         onWindow { app.close() }
     }
 

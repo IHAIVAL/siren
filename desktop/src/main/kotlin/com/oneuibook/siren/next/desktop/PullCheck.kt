@@ -5,6 +5,7 @@ import com.oneuibook.siren.next.desktop.meter.Meter
 import com.sun.jna.Memory
 import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
+import java.awt.EventQueue
 import java.awt.Rectangle
 import java.awt.RenderingHints
 import java.awt.Robot
@@ -12,6 +13,8 @@ import java.awt.event.InputEvent
 import java.awt.image.BufferedImage
 import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.math.PI
@@ -91,6 +94,16 @@ internal class PullCheck(private val window: ComposeWindow) {
             dispose()
         }
         return all
+    }
+
+    /** While a hand holds the corner the app itself gives the window a size: whether it gets it. If not, the window's thread and Java's wait for each other, for ever. */
+    fun given(): Boolean {
+        val got = CountDownLatch(1)
+        return held { robot, x, y ->
+            for (i in 1..5) { robot.mouseMove(x - i * 4, y); Thread.sleep(40) }
+            EventQueue.invokeLater { window.setBounds(window.x, window.y - 24, window.width, window.height + 24); got.countDown() }
+            got.await(5, TimeUnit.SECONDS)
+        }
     }
 
     /** With the corner held, which was at x, y. */
