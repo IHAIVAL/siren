@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.nsd.NsdServiceInfo
 import android.os.Handler
 import android.os.Looper
+import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.core.ffi.Service
 import com.oneuibook.siren.next.link.old.LinkSession
@@ -64,6 +65,35 @@ class LinkIdTest {
         assertEquals(group, app.getSharedPreferences("siren", Context.MODE_PRIVATE).getString(Link.PREF_SECRET, null))
         link.setOn(false)
         assertFalse(link.running.value)
+    }
+
+    /**
+     * docs/STUTTER_ROUND5_PLAN.md W3: the settings' first page asks [Link.paired] on every drawing, and each time the secret was opened with the
+     * phone's Keystore on the screen's thread. The answer follows the group at once and is not opened again for the same one.
+     */
+    @Test fun whetherItIsPairedIsOpenedOnceAndFollowsAtOnce() {
+        val link = app.link
+        val prefs = app.getSharedPreferences("siren", Context.MODE_PRIVATE)
+        assertFalse(link.paired())
+        link.newGroup()
+        assertTrue(link.paired())
+        // (the key gone: whatever is opened from here on fails)
+        val key = SecureVault::class.java.getDeclaredField("testFallbackKey").apply { isAccessible = true }
+        val was = key.get(SecureVault)
+        key.set(SecureVault, null)
+        assertTrue("asked again, opened again", link.paired())
+        key.set(SecureVault, was)
+        // out of the group, into another, and with a 2.9.0 group's code alone: at once
+        SecureVault.remove(prefs, Link.PREF_SECRET)
+        assertFalse(link.paired())
+        link.newGroup()
+        assertTrue(link.paired())
+        SecureVault.remove(prefs, Link.PREF_SECRET)
+        assertFalse(link.paired())
+        SecureVault.put(prefs, Link.PREF_CODE, "not a code")
+        assertFalse("a kept value that is no group", link.paired())
+        assertFalse(link.paired())
+        link.setOn(false)
     }
 
     @Test fun aRemoteStaysOneUntilItIsOver() {
