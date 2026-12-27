@@ -64,6 +64,7 @@ import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessHint
 import com.oneuibook.siren.next.desktop.screens.settings.News
 import com.oneuibook.siren.next.desktop.screens.tour.AppTour
+import com.oneuibook.siren.next.desktop.shell.CardFace
 import com.oneuibook.siren.next.desktop.shell.ShellState
 import com.oneuibook.siren.next.keep.ArtistSoon
 import com.oneuibook.siren.next.keep.SoonDevice
@@ -230,6 +231,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         Ground.atFirst = Ground.PICTURE
         Looks.load(prefs)
         CanvasLook.load(prefs)
+        CardFace.load(prefs)
         Fonts.load(prefs, File(dir, "fonts"))
         lookAtColour()
         Meter.start.mark("settings")

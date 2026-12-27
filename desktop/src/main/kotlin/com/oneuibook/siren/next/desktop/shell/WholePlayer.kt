@@ -32,8 +32,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -42,6 +45,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -95,9 +99,11 @@ import com.oneuibook.siren.next.layout.Box as Place
 import com.oneuibook.siren.next.layout.VideoPlace
 import com.oneuibook.siren.next.layout.lerp
 import com.oneuibook.siren.next.look.CoverLook
+import com.oneuibook.siren.next.look.Glass
 import com.oneuibook.siren.next.look.MirrorCanvas
 import com.oneuibook.siren.next.look.androidCanvas
 import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.state.Palette
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ui.LocalMenus
@@ -232,6 +238,8 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
             (if (tall != null && come.stands) at.tall else at.square).let { on ->
                 Box(Modifier.offset(on.left.dp).size(on.w.dp, SHADE.dp).graphicsLayer { alpha = SHADE_BESIDE * (1f - large.value) * if (bare) flat.much else 1f }.background(SHADES))
             }
+            // (words alone are read on the picture's own foot, darker there)
+            if (CardFace.now == CardFace.TEXT) FootShade(at, over = { large.value }) { 1f - gone }
             Box(Modifier.offset(at.cardLeft.dp, at.cardTop.dp).unless(still.gone).graphicsLayer { alpha = 1f - gone }) { PlayCard(p, s, time, at, glass(CARD_FORM)) }
             if (alone && film?.ready == true) SungLine(p.app, s, Modifier.layout { m, _ ->
                 val l = m.measure(Constraints(maxWidth = at.card.dp.roundToPx()))
@@ -334,10 +342,39 @@ internal fun Mirror(sheet: MirrorCanvas.Sheet?, modifier: Modifier, cell: () -> 
 @Composable
 private fun PlayCard(p: Player, s: PlayerState, time: PlayTime, at: WholeSpot, modifier: Modifier) {
     val d = LocalDensity.current
-    Box(Modifier.size(at.card.dp, at.cardH.dp).testTag(TAG_CARD_PLAYER).then(modifier).background(CARD_PLATE, CARD_FORM).border(1.dp, CARD_RIM, CARD_FORM)) {
+    Box(Modifier.size(at.card.dp, at.cardH.dp).testTag(TAG_CARD_PLAYER).then(when (CardFace.now) {
+        CardFace.TEXT -> Modifier
+        CardFace.GLASS -> modifier.background(CARD_PLATE, CARD_FORM).border(1.dp, CARD_RIM, CARD_FORM)
+        CardFace.GLOW -> modifier.background(CARD_PLATE, CARD_FORM).coverGlow(remember(s.palette) { s.palette.lights() }).border(1.dp, CARD_RIM, CARD_FORM)
+    })) {
         CompositionLocalProvider(LocalDensity provides remember(d, at.scale) { Density(d.density * at.scale, d.fontScale) }) { CardParts(p, s, time, at.card / at.scale) }
     }
 }
+
+/** The two clearest colours of a cover: a white one with something red on it glows red, not grey. */
+private fun Palette.lights(): List<Int> {
+    fun clear(c: Int) = listOf(c shr 16 and 255, c shr 8 and 255, c and 255).let { it.max() - it.min() }
+    return (glow + corners).distinct().sortedByDescending(::clear).take(2)
+}
+
+/** The cover's own two colours in the glass, from its lower left and its upper right corner. They stand still: a card at rest draws nothing. */
+private fun Modifier.coverGlow(colours: List<Int>): Modifier = if (colours.isEmpty()) this else clip(CARD_FORM).drawBehind {
+    val r = maxOf(size.width, size.height)
+    fun light(c: Int, x: Float, y: Float, far: Float, much: Float) = lerp(Color(Glass.washColour(c)), Color.Black, 0.18f).let { drawRect(Brush.radialGradient(listOf(it, it.copy(alpha = 0f)), Offset(size.width * x, size.height * y), r * far), alpha = much) }
+    light(colours[0], 0.1f, 1f, 0.95f, 0.62f)
+    light(colours.getOrElse(1) { colours[0] }, 0.92f, 0f, 0.8f, 0.5f)
+}
+
+/** The picture's foot, darker under white words, from a little over them on: over the window's width as [over] a video that fills it. */
+@Composable
+private fun FootShade(at: WholeSpot, over: () -> Float, much: () -> Float) = Box(Modifier.fillMaxSize().drawBehind {
+    val k = much()
+    if (k <= 0f) return@drawBehind
+    val top = (at.cardTop - FOOT_OVER).dp.toPx()
+    val l = lerp(at.cardLeft - WholeSpot.EDGE, 0f, over()).dp.toPx()
+    val r = lerp(at.cardLeft + at.card + WholeSpot.EDGE, at.w, over()).dp.toPx()
+    drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.4f to Color.Black.copy(alpha = 0.50f), 1f to Color.Black.copy(alpha = 0.72f), startY = top, endY = size.height), Offset(l, top), Size(r - l, size.height - top), alpha = k)
+})
 
 @Composable
 private fun CardParts(p: Player, s: PlayerState, time: PlayTime, w: Float) {
@@ -372,6 +409,8 @@ private val PLATE_INK = Color(0xFF0C0C10)
 private val CARD_FORM = RoundedCornerShape(26.dp)
 private val CARD_PLATE = PLATE_INK.copy(alpha = 0.20f)
 private val CARD_RIM = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.30f), 0.5f to Color.White.copy(alpha = 0.08f), 1f to Color.White.copy(alpha = 0.14f))
+/** How far over the words the picture begins to be darker, dp. */
+private const val FOOT_OVER = 72f
 /** The sung line stands this far over the card, dp. */
 private const val SUNG_GAP = 10f
 /** How far down a video that fills the window is darker under the upper row, dp: white is seen there over a white picture too. */

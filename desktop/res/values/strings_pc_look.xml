@@ -11,4 +11,5 @@
     <string name="pc_badge_rainbow_note">The sound\'s figures in soft moving colours.</string>
     <string name="pc_art_change_note">How the cover changes in the whole-window player and the panel on the right. Songs with a Canvas, a moving cover or a video just cross-fade.</string>
     <string name="pc_art_change_again">Show it again</string>
+    <string name="pc_card_face_note">The controls of the whole-window player. Text only lays them right on the picture, without a card; cover glow lets the cover\'s colours into the glass. It changes on this PC alone, not on your phone.</string>
 </resources>
