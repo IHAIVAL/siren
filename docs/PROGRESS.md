@@ -2,6 +2,24 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## Spotify 요청 줄이기 SW1~SW4: 멈춰 둠 (2026-12-27, 브랜치 `claude/project-thread-qkzkbv`, `4ap90z` `cc027224a` 위)
+
+계획은 `docs/SPOTIFY_ROLES_PLAN.md`(브랜치 `claude/project-thread-8ubgew` `2db26ff30`, 아직 이 브랜치에 없음). **SW1의 절반만 쓴 상태이고 어느 빌드에도 넣지 않습니다.** 주간 한도 때문에 코디네이터가 멈추게 함(19:43 KST).
+
+**쓴 것**: `spotify.rs`의 `answer`와 `own_word`. 이 기기의 플레이어가 재생 중이고 10초 안에 말했으면, 그 플레이어를 가리키는 `/me/player`의 답은 받지 않음. 계획에 없던 것 둘:
+- 그 말이 마지막 단추보다 먼저면 답을 받음. 단추 뒤 플레이어가 말이 없거나(`expect_state`) Spotify가 거절했을 때(`failed_play`) 다시 묻는 것이 지금처럼 화면을 바로잡아야 하기 때문.
+- 다른 기기가 재생하던 것으로 알고 있었으면, 답 대신 플레이어의 마지막 말로 화면을 놓음.
+
+**돌린 것**: 고치기 전 `siren-play`와 `siren-link` 테스트 통과. 고친 뒤 `siren-play` 통과. 그 다음에 "마지막 단추보다 먼저" 조건을 넣었고, 그 뒤로는 `cargo fmt --check`와 `cargo check -p siren-play`만 함. 새 테스트는 아직 없음.
+
+**이어서 할 곳**
+1. SW1의 나머지. `link.rs`의 `Due::AskMoved`: `here.on_own_spotify()`이고 재생 중이면 묻지 않기. 테스트: 옛 곡을 가리키는 답, 10초 뒤에는 받음, 다른 기기를 가리키는 답은 받음, 단추 뒤 말이 없을 때, 재생 중인 기기는 다른 Siren의 곡이 바뀌어도 요청 0(`there.rs`의 `heard`·`device`를 `rig/mod.rs`로 옮겨 같이 쓰면 됨).
+2. SW2. `SoloistText.command`는 숫자만 넣으므로 `enabled`의 참/거짓이 필요하고, `SoloistControls.told()`는 모르는 명령을 새 곡의 시작으로 보므로 셔플·반복·음량을 따로 다뤄야 함. 명령의 인자 이름은 Spotify 문서에서 확인하고 시작.
+3. SW3. `Sounds`는 음질을 모르면 아예 가지 않으므로 상태(위치, 셔플, 반복)는 음질 없이도 갈 수 있어야 함. 위치는 바뀔 때만 새로 찍기(부를 때마다 다르면 `here`가 계속 나감). `poll_ms`가 0이면 부르는 쪽은 90초를 기다리므로, 링크가 25초 조용해졌을 때 다시 보게 하는 것이 따로 필요함. 어느 Siren의 기기인지는 `Outputs.ownerOf` 하나로만 정함.
+4. SW4, 그다음 폰 줄과 PC 줄로 넘기기. SW5와 SW6은 기기에서 본 값이 먼저.
+
+**옆 스레드**: 곡 이름 언어(`claude/project-thread-d6mcf7`)는 같은 파일을 고치지 않음. 기기 목록 줄(`claude/project-thread-8k2tqs`, PC 줄 위, 새 커밋은 아직 올라오지 않음)은 `wire.rs`의 `Peer`에 `others`를 더하고 `link.rs`의 `peers_changed`·`tell_of_me`, `siren-ffi/src/link.rs`, `link/Link.kt`를 조금 고침. `ownerOf`는 그대로. SW3은 그 위에서 하는 것이 편함.
+
 ## 26.1227.1: 합친 것과 확인할 것 (테스트 빌드 b216, `422fb98be`, 2026-12-27 17:05 KST에 넘김)
 
 CI(next 216): 동작 테스트 1,053 통과. 단위 테스트 2,899 중 3 실패, 모두 테스트의 잘못이라 테스트만 고침(앱 코드는 `422fb98be` 그대로). `WiredLosslessTest` 둘: 앞 테스트가 남긴 소리 스레드가 스위치를 켤 때 다시 보며 테스트가 부탁한 것을 거둠(일부러 늦추면 1,000번에 514번과 206번 실패, 고친 뒤 0번). `RenderWatchTest` 하나: 재던 Java 스레드가 메모리 정리 때 정말로 멈춤. `update-check` 91(3.22.0에서), `watch-check` 44, PC 553(24 건너뜀) 통과.
