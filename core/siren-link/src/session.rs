@@ -1,6 +1,6 @@
 //! [`Session`]s made from what plays here, and what a remote shows of another device's.
 
-use crate::wire::{MAX_SONGS, Owner, Peer, STATE_NEXT, Session, Song, Sounds};
+use crate::wire::{MAX_SONGS, Owner, Peer, Plays, STATE_NEXT, Session, Song, Sounds};
 use siren_play::song::PhoneSong;
 use siren_play::spotify::is_siren_name;
 use siren_play::state::{Output, OutputKind, Place, PlaceKind, Playback, Quality, Repeat, State, Track};
@@ -118,7 +118,7 @@ pub fn window(n: usize, index: usize, max: usize, before: usize) -> Range<usize>
     from..n.min(from + max)
 }
 
-fn repeat_name(r: Repeat) -> &'static str {
+pub(crate) fn repeat_name(r: Repeat) -> &'static str {
     match r {
         Repeat::All => "all",
         Repeat::One => "one",
@@ -294,6 +294,20 @@ pub(crate) fn sounds(st: &State, own_spotify: Option<Quality>) -> Option<Sounds>
         song: t.id.clone(),
         duration_ms: t.duration_ms,
         quality: own_spotify.filter(|_| !elsewhere)?,
+    })
+}
+
+/// What this device's own Spotify player, which has the account's playback, does. `volume`: that player's.
+pub(crate) fn plays(st: &State, volume: i32, now: Now) -> Option<Plays> {
+    let t = st.track.as_ref().filter(|t| t.id.starts_with("spotify:"))?;
+    Some(Plays {
+        song: t.id.clone(),
+        duration_ms: t.duration_ms,
+        position_ms: st.playback.position_at(now.clock).max(0),
+        at_ms: now.wall,
+        shuffle: st.shuffle,
+        repeat: st.repeat,
+        volume,
     })
 }
 
