@@ -119,7 +119,7 @@ fun PlayerScreen(
     /** What the window keeps at the left of its pages while the player is shut, dp: the music bar the player grows out of stands beside it (the PC's library). */
     pagesStart: Float = 0f,
     /** The browse pages in their box; the second value: how wide they are beside the open player, dp (0: no split here). */
-    pages: @Composable (Modifier, Float) -> Unit,
+    pages: @Composable (Modifier, PagesRoom) -> Unit,
 ) {
     val lives = rememberLives()
     androidx.compose.runtime.CompositionLocalProvider(LocalLives provides lives) {
@@ -130,7 +130,7 @@ fun PlayerScreen(
 /** The player itself; what it works out from its movements is [lives]'. */
 @Composable
 private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions,
-    barFolded: () -> Boolean, row: BarSpot?, keepPages: Boolean, pagesStart: Float, pages: @Composable (Modifier, Float) -> Unit) {
+    barFolded: () -> Boolean, row: BarSpot?, keepPages: Boolean, pagesStart: Float, pages: @Composable (Modifier, PagesRoom) -> Unit) {
     val s by app.store.state.collectAsState()
     // (read where the player is composed of the playing song alone: the next songs' covers and lyrics come in one by one, at
     // any moment, a movement's among them, and each made the whole player anew)
@@ -447,9 +447,12 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             val there by live { steps.pages != null }
             if (there || keepPages && !com.oneuibook.siren.next.look.Without.PAGE_UNDER.now) {
                 // (the pages' width once the player stands beside them: on its way open they move what would jump then, b42)
-                val pagesBeside by live { if (splits) Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f), shareNow()).pages?.w ?: 0f else 0f }
+                val besideNow by live { if (splits) Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f), shareNow()).pages?.w ?: 0f else 0f }
+                // (told on in a scope of its own, with what else is composed for the frame: the page's place and its form are of one time)
+                val besideW = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+                Own { besideW.floatValue = besideNow }
                 val place = remember(steps, win) { Modifier.placed { steps.pages ?: win.box } }
-                Box(Modifier.underWhole(there) { motion.pagesKept }) { pages(place, pagesBeside) }
+                Box(Modifier.underWhole(there) { motion.pagesKept }) { pages(place, remember(besideW, steps, win) { PagesRoom({ besideW.floatValue }, { (steps.pages ?: win.box).w }) }) }
             }
         }
         // (3.8.1: how light the player is behind the status bar and ⋮, and the split view's veil for the light pane)

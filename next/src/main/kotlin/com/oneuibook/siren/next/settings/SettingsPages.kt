@@ -96,15 +96,19 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     // (3.7.0 S4: 플레이어 화면's preview, held still over the list or at its left; none while the player itself is beside)
     val preview = page == "look_player" && ctx.applicationContext is com.oneuibook.siren.next.SirenApp && LocalPreviewHost.current?.beside != true
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
-    val pageW = com.oneuibook.siren.next.browse.LocalPageW.current.takeIf { it > 0f } ?: conf.screenWidthDp.toFloat()
+    val pageOr: (Float) -> Float = { w -> if (w > 0f) w else conf.screenWidthDp.toFloat() }
     val pageH = com.oneuibook.siren.next.browse.LocalWin.current?.h ?: conf.screenHeightDp.toFloat()
     val license = remember(page) { if (page.startsWith(Licenses.PAGE)) page.removePrefix(Licenses.PAGE) else null }
     val text = remember(license) { license?.let { Licenses.pieces(ctx, it) } }
     // (3.19.0: the board of home's rows takes its cards along the page's list, and home itself stands beside it where there is room)
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    val home = if (page == "content" || page == "look_home") rememberHomeBoard(m, list, pageW, pageH) else null
+    val home = if (page == "content" || page == "look_home") rememberHomeBoard(m, list, com.oneuibook.siren.next.browse.byPageW { pageOr(it) }, pageH) else null
+    // (0 without a preview, so that nothing is composed for a width no preview goes by)
+    val pinned = preview || home?.wide == true
+    val band = com.oneuibook.siren.next.browse.byPageW { if (pinned) PlayerPreviewSize.band(pageOr(it), pageH) else 0f }
+    val column = com.oneuibook.siren.next.browse.byPageW { if (pinned) PlayerPreviewSize.column(pageOr(it)) else 0f }
     PageFrame(license?.let { Licenses.title(ctx, it) } ?: title, padding, state = list, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null,
-        pinTop = PlayerPreviewSize.band(pageW, pageH).dp, pinStart = PlayerPreviewSize.column(pageW).dp,
+        pinTop = band.dp, pinStart = column.dp,
         pin = if (preview) ({ PlayerPreview(Modifier.fillMaxSize()) }) else if (home?.wide == true) ({ HomePreview(m, a, home) }) else null) {
         if (text != null) licenseText(text)
         else item(key = page) {

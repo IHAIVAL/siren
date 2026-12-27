@@ -69,6 +69,13 @@ internal class OpenSteps(way: State<PlayerLayout>, open: () -> Float, win: Windo
 }
 
 /**
+ * The widths of the pages under the player or beside it, dp: [beside] once it stands beside them (0: it never does), [now] on
+ * this frame. The lyrics opening take the handle along, so both are others on every frame then: they are read where things are
+ * laid out, or through a step that turns once or twice (docs/STUTTER_ROUND5_PLAN.md W4).
+ */
+class PagesRoom(val beside: () -> Float, val now: () -> Float)
+
+/**
  * Whether nobody can see what is composed here: the shut player, which stays made under the window's foot. What moves by itself
  * there rests then (12-25, battery: a song playing on asked for a frame at every refresh of the screen for the shut player's
  * bar, wave and lyric line).
