@@ -69,6 +69,8 @@ pub struct YtmPremium {
     pub line: Option<String>,
     /// The account asked for it without the token that YouTube lets Premium alone go without.
     pub tokenless: bool,
+    /// Nobody is signed in, and YouTube did not take the visitor id the player asked with.
+    pub visitor_refused: bool,
 }
 
 #[uniffi::export(with_foreign)]
@@ -96,6 +98,7 @@ impl Host for App {
             audio: p.audio,
             line: p.line,
             tokenless: p.tokenless,
+            visitor_refused: p.visitor_refused,
         })
     }
 

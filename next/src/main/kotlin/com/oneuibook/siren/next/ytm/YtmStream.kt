@@ -51,10 +51,11 @@ object YtmStream {
         override fun premium(video: String, refused: List<String>, visitor: String?): YtmPremium? {
             if (!premium || !YtmItx.ready) return null
             return try {
-                val a = YtmItx.resolve(video, refused.toSet(), if (YtmAuth.signedIn) null else visitor)
-                YtmPremium(a, if (a == null) YtmItx.lastLine else null, a != null && YtmItx.tokenless(a))
+                val said = YtmItx.ask(video, refused.toSet(), if (YtmAuth.signedIn) null else visitor)
+                val a = said.audio
+                YtmPremium(a, if (a == null) YtmItx.lastLine else null, a != null && YtmItx.tokenless(a), said.visitorRefused)
             } catch (e: Throwable) {
-                YtmPremium(null, "stopped (" + e.javaClass.simpleName + ")", false)
+                YtmPremium(null, "stopped (" + e.javaClass.simpleName + ")", false, false)
             }
         }
 

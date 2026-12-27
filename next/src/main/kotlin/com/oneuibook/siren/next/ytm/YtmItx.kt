@@ -123,8 +123,14 @@ object YtmItx {
      * Every account is asked for as a Premium one, whose songs need no PO token. One that was found to need it
      * ([YtmAuth.needsToken]) has the profiles that go without one set aside, so InnerTubeX asks [YtmBotGuard] from the first.
      */
-    fun resolve(videoId: String, excluded: Set<String>, visitor: String?): YtmAudio? {
-        val p = parts() ?: return null
+    fun resolve(videoId: String, excluded: Set<String>, visitor: String?): YtmAudio? = ask(videoId, excluded, visitor).audio
+
+    /** What InnerTubeX gave, and when that is nothing, whether it was the anonymous visitor id that YouTube did not take. */
+    class Said(val audio: YtmAudio?, val visitorRefused: Boolean = false)
+
+    /** [resolve], with why it came to nothing. */
+    fun ask(videoId: String, excluded: Set<String>, visitor: String?): Said {
+        val p = parts() ?: return Said(null)
         val cookie = YtmAuth.playerCookie()
         p.inner.cookie = cookie
         if (visitor != null) p.inner.visitorData = visitor
@@ -142,23 +148,31 @@ object YtmItx {
             }
         } catch (e: StreamResolveException) {
             lastLine = "video $videoId: none (${why(e)})" + if (signedIn) ", signed in" else ", signed out"
-            return null
+            return Said(null, !signedIn && visitorRefused(e))
         } catch (e: Exception) {
             lastLine = "video $videoId: stopped (${e.javaClass.simpleName})"
-            return null
+            return Said(null)
         }
         if (s == null) {
             lastLine = "video $videoId: none (${if (asked) "every client refused" else "no answer in ${TIMEOUT_MS / 1000} s"})" + (if (signedIn) ", signed in" else ", signed out") +
                 if (asked) "" else ", so far: " + soFar()
-            return null
+            return Said(null)
         }
         val a = audioOf(s, signedIn, System.currentTimeMillis()) ?: run {
             lastLine = "video $videoId: ${s.profileId} gave a stream this player cannot read (HLS/SABR or another host)"
-            return null
+            return Said(null)
         }
         lastLine = "video $videoId: " + a.describe()
-        return a
+        return Said(a)
     }
+
+    /**
+     * Whether YouTube refused the anonymous visitor id and not the song: the visionOS client, which InnerTubeX asks first when
+     * nobody is signed in, then gets an HTTP error or an empty answer, with that id for every song (12-27, InnerTubeX's
+     * findings of 12-25: about one id in four). Where it is the song, YouTube says so (UNPLAYABLE and the like).
+     */
+    fun visitorRefused(e: StreamResolveException): Boolean =
+        e.diagnostics?.attempts.orEmpty().any { it.clientName == "VISIONOS" && (it.outcome == "no_playable_response" || it.outcome.startsWith("request:InnerTubeHttpException")) }
 
     /** Whether the account asked for [a] without the PO token that YouTube lets Premium alone go without. */
     fun tokenless(a: YtmAudio): Boolean = a.client.endsWith(SIGNED_IN) && profileOf(a.client) in WITHOUT_TOKEN

@@ -6,8 +6,8 @@ use siren_sources::ytm::picture::{Codec, FilmWant, Picture, choose, pictures};
 use siren_sources::ytm::radio::{Pairs, pairs};
 use siren_sources::ytm::range::{Fault, Range, Runner};
 use siren_sources::ytm::stream::{
-    AUTH_BOUNDARY, Audio, CHUNK, CLIENTS, EXPIRY_MARGIN_MS, Host, Premium, Streams, VISITOR, VISITOR_MS, fetch,
-    is_media_url, made_for, pick,
+    AUTH_BOUNDARY, Audio, CHUNK, CLIENTS, EXPIRY_MARGIN_MS, Host, Premium, Streams, VISITOR, VISITOR_MS,
+    VISITOR_REST_MS, fetch, is_media_url, made_for, pick,
 };
 use siren_text::json::{self, Object, Value};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::Relaxed};
@@ -91,6 +91,8 @@ type Play = Box<dyn Fn(&Call) -> (u16, String) + Send + Sync>;
 type Refuse = Box<dyn Fn(&str, i64) -> Option<Fault> + Send + Sync>;
 /// The signed-in player: its audio, by the profiles refused for the song.
 type Player = Box<dyn Fn(&[String]) -> Option<Audio> + Send + Sync>;
+/// The same with nobody signed in: its audio by the visitor id it was given; an error: that id was refused.
+type Anonymous = Box<dyn Fn(&str) -> Result<Option<Audio>, ()> + Send + Sync>;
 
 /// Player requests in [calls]; visitor id requests apart in [visits], answered with "VD1", "VD2", …; media fetches in
 /// [fetched] (User-Agent, from, to), the kind of internet address each was to go over in [over]; [premium]: what the app's
@@ -105,6 +107,9 @@ struct Fake {
     over: Mutex<Vec<Option<Family>>>,
     premium: Mutex<Option<String>>,
     player: Mutex<Option<Player>>,
+    anonymous: Mutex<Option<Anonymous>>,
+    /// The visitor ids it was given.
+    given: Mutex<Vec<String>>,
     asked: Mutex<Vec<Vec<String>>>,
     tokens: Mutex<Vec<bool>>,
     started: Mutex<Vec<String>>,
@@ -160,7 +165,21 @@ impl Http for Shared {
 }
 
 impl Host for Shared {
-    fn premium(&self, video: &str, refused: &[String], _: Option<&str>) -> Option<Premium> {
+    fn premium(&self, video: &str, refused: &[String], visitor: Option<&str>) -> Option<Premium> {
+        if let Some(player) = &*self.0.anonymous.lock().unwrap() {
+            let visitor = visitor.unwrap();
+            self.0.given.lock().unwrap().push(visitor.into());
+            let said = player(visitor);
+            return Some(Premium {
+                line: Some("none".into()),
+                tokenless: false,
+                visitor_refused: said.is_err(),
+                audio: said.ok().flatten().map(|a| Audio {
+                    video_id: video.into(),
+                    ..a
+                }),
+            });
+        }
         if let Some(player) = &*self.0.player.lock().unwrap() {
             self.0.asked.lock().unwrap().push(refused.to_vec());
             let audio = player(refused).map(|a| Audio {
@@ -169,13 +188,19 @@ impl Host for Shared {
             });
             let line = audio.is_none().then(|| format!("video {video}: none (timed out)"));
             let tokenless = audio.as_ref().is_some_and(|a| a.client == by(NO_TOKEN, 0).client);
-            return Some(Premium { audio, line, tokenless });
+            return Some(Premium {
+                audio,
+                line,
+                tokenless,
+                visitor_refused: false,
+            });
         }
         let line = self.0.premium.lock().unwrap().clone();
         line.map(|l| Premium {
             audio: None,
             line: Some(l),
             tokenless: false,
+            visitor_refused: false,
         })
     }
 
@@ -200,6 +225,8 @@ fn made(beside: bool, play: impl Fn(&Call) -> (u16, String) + Send + Sync + 'sta
         over: Mutex::default(),
         premium: Mutex::default(),
         player: Mutex::default(),
+        anonymous: Mutex::default(),
+        given: Mutex::default(),
         asked: Mutex::default(),
         tokens: Mutex::default(),
         started: Mutex::default(),
@@ -393,6 +420,113 @@ fn asked_to_sign_in_a_new_visitor_id_is_tried_once() {
 
 /// 3.0.1 (user 12-17 "유튜브 자막을 못가져오던데"): the player answer beside its audio (the caption tracks), asked as a song's
 /// audio is: signed out, the visitor id, a new one once when asked to sign in, the next client after that.
+/// 12-27, InnerTubeX's findings of 12-25: about one visitor id in four is refused with every song, by an answer (HTTP 400)
+/// or by bytes that stop at the first megabyte. Siren kept such an id for six hours, and nothing played signed out.
+#[test]
+fn a_song_refused_for_the_visitor_id_is_asked_for_with_another() {
+    for cut in [false, true] {
+        let given = Arc::new(Mutex::new(String::new()));
+        let last = given.clone();
+        let (f, s) = made(false, move |c| {
+            *last.lock().unwrap() = c.client().text("visitorData");
+            match &*c.client().text("visitorData") {
+                "VD1" if !cut => (400, String::new()),
+                _ => ok(full()),
+            }
+        });
+        let of = given.clone();
+        f.refuse(move |_, from| {
+            let old = *of.lock().unwrap() == "VD1";
+            (cut && old && from >= AUTH_BOUNDARY).then_some(Fault::Refused(403))
+        });
+        let a = s.resolve(VID, false, 0).unwrap();
+        // (the client asked first is not held to what the old id was refused)
+        assert_eq!((a.client, f.visits()), (CLIENTS[0].label(), 2));
+        assert!(f.line().contains("another visitor id "), "{}", f.line());
+        assert!(!f.line().contains("VD"), "the ids themselves are told nowhere");
+        // (the new one is kept)
+        f.calls.lock().unwrap().clear();
+        s.resolve(OTHER, false, 0).unwrap();
+        let calls = f.calls();
+        assert_eq!((calls.len(), f.visits()), (1, 2));
+        assert_eq!(calls[0].header("X-Goog-Visitor-Id"), Some("VD2"));
+    }
+}
+
+#[test]
+fn when_no_visitor_id_helps_it_was_not_the_id() {
+    let (f, s) = made(false, |_| ok(full()));
+    f.refuse(|_, from| (from >= AUTH_BOUNDARY).then_some(Fault::Refused(403)));
+    assert_eq!(s.resolve(VID, false, 0), None);
+    assert_eq!((f.visits(), f.calls().len()), (3, 9), "two others");
+    // (the next songs are given up at once, for a while)
+    assert_eq!(s.resolve(OTHER, false, 0), None);
+    assert_eq!((f.visits(), f.calls().len()), (3, 12));
+    f.later(VISITOR_REST_MS);
+    s.resolve(THIRD, false, 0);
+    assert_eq!(f.visits(), 5);
+    // (a song YouTube has not got or wants a sign-in for, and bytes that are gone, say nothing of the id)
+    for why in ["UNPLAYABLE", "LOGIN_REQUIRED", "gone"] {
+        let (f, s) = made(false, move |_| if why == "gone" { ok(full()) } else { says(why) });
+        f.refuse(|_, _| Some(Fault::Refused(404)));
+        assert_eq!(s.resolve(VID, false, 0), None);
+        let asked = if why == "LOGIN_REQUIRED" { (2, 4) } else { (1, 3) };
+        assert_eq!((f.visits(), f.calls().len()), asked, "{why}");
+    }
+}
+
+/// The same for the app's own player when nobody is signed in: it asks first, with the same id.
+#[test]
+fn the_apps_player_is_asked_again_only_when_its_visitor_id_was_refused() {
+    let anonymous = |by: &str| Audio {
+        client: format!("InnerTubeX {by}"),
+        ..by_nobody()
+    };
+    // (refused by the answer, and nobody else gives the song: asked with the next id)
+    let (f, s) = made(false, |_| says("UNPLAYABLE"));
+    *f.anonymous.lock().unwrap() = Some(Box::new(move |v| match v {
+        "VD1" => Err(()),
+        _ => Ok(Some(anonymous("VISIONOS_0_1__nopo"))),
+    }));
+    assert_eq!(
+        s.resolve(VID, false, 0).unwrap().client,
+        "InnerTubeX VISIONOS_0_1__nopo"
+    );
+    assert_eq!(*f.given.lock().unwrap(), ["VD1", "VD2"]);
+    // (refused, but another client gives the song: it plays, and the next song goes with a new id)
+    let (f, s) = made(false, |_| ok(full()));
+    *f.anonymous.lock().unwrap() = Some(Box::new(move |v| match v {
+        "VD1" => Err(()),
+        _ => Ok(Some(anonymous("VISIONOS_0_1__nopo"))),
+    }));
+    assert_eq!(s.resolve(OTHER, false, 0).unwrap().client, CLIENTS[0].label());
+    assert_eq!(f.visits(), 1, "an id that young is not blamed");
+    f.later(VISITOR_REST_MS);
+    assert_eq!(s.resolve(VID, false, 0).unwrap().client, CLIENTS[0].label());
+    assert_eq!(
+        s.resolve(THIRD, false, 0).unwrap().client,
+        "InnerTubeX VISIONOS_0_1__nopo"
+    );
+    assert_eq!(f.visits(), 2);
+    // (it has not got the song: it is not asked a second time, whatever the others were refused)
+    let (f, s) = made(false, |_| (400, String::new()));
+    *f.anonymous.lock().unwrap() = Some(Box::new(|_| Ok(None)));
+    assert_eq!(s.resolve(VID, false, 0), None);
+    assert_eq!((f.given.lock().unwrap().len(), f.visits()), (1, 3));
+}
+
+/// An account's songs do not go by the visitor id: its player is asked once, and what was refused to it stays refused.
+#[test]
+fn an_account_is_not_asked_again_for_another_visitor_id() {
+    let (f, s) = made(false, |_| (400, String::new()));
+    f.player(|_| Some(by(TOKEN, 251)));
+    f.refuse(|_, from| (from >= AUTH_BOUNDARY).then_some(Fault::Refused(403)));
+    assert_eq!(s.resolve(VID, false, 0), None);
+    assert_eq!((f.account().0, f.visits()), (vec![vec![]], 3));
+    s.resolve(VID, true, 0);
+    assert_eq!(f.account().0, [[TOKEN.to_string()]]);
+}
+
 #[test]
 fn the_player_answer_beside_its_audio() {
     let first = "1.65.10";
@@ -726,6 +860,14 @@ fn by(profile: &str, itag: i32) -> Audio {
         ua: profile.into(),
         expires_at_ms: 1_000_000 + 21_540_000,
         ..Audio::default()
+    }
+}
+
+/// The same without an account.
+fn by_nobody() -> Audio {
+    Audio {
+        ua: "nobody".into(),
+        ..by(NO_TOKEN, 251)
     }
 }
 
