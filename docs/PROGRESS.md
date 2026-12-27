@@ -59,6 +59,8 @@
 - 두 번째 그림을 건너뛰기 전과 후를 같은 실행에서(52107099115): 미니 창 정사각형 48 → 32 ms, 큰 창은 96 ms 그대로.
 - 함정: 서버용 Windows는 끄는 동안 테두리 선만 그림. `PullCheck`가 `SPI_SETDRAGFULLWINDOWS`를 켜고 잼. 창을 화면 맨 위에서 놓으면 Windows가 세로로 꽉 채우고, 다음에 끌 때 되돌림: `resize_…_large.png`에서 아래 테두리가 튀는 것은 이것(고치기 전에도 똑같음).
 
+- 앱의 자체 검사(`--check`) 전체도 진짜 Windows에서 이 코드로 끝까지 통과(272초, 실행 52114298025). 창을 손으로 잡고 있는 동안 앱이 크기를 바꾸면 Windows 쪽과 Java 쪽이 서로 기다리지 않을까 걱정했지만, 같은 실행에서 해 보니 바로 바뀜: 막는 코드는 넣지 않음.
+
 테스트: 새로 `PcPullTest`(Windows만), `PullTest`(2), `WindowFrameTest` 하나. 창에 관한 것(`WindowFrameTest`, `MiniWindowTest`, `PcWindowPlaceTest`, `PcShellTest`, `MeterTest`) 통과. PC 전체 묶음은 돌리지 않음. 지우거나 약하게 한 것 없음.
 
 [실기기] PC
