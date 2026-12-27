@@ -1,0 +1,66 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 26.1227.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+animations: off in Windows
+letters: ClearType, RGB_H
+start 1: java 185, libraries 193, settings 1252, library 1326, players 1363, window 1909, own songs 1933, first page 1985 ms; classes read ahead: yes; the last to the first page: 1985 ms
+frames, one stays 15.6 ms on the screen:
+  page: 21 in 6 goes, middle 63.5, 95 % 169.5, longest 177.7 ms, 21 over 31.3 (thread held 0, made 2, drawn 19)
+  scroll: 150 in 6 goes, middle 45.5, 95 % 63.5, longest 97.5 ms, 137 over 31.3 (thread held 1, made 0, drawn 136)
+  pictures a second on a screen of 64 Hz: page 15.3 (14), scroll 22.3 (144)
+  still for 42 s: 149 frames; while a song played, 0 s: 1
+  the longest: 177.7 page (held 3.6, made 145.6, drawn 28.5), 169.2 page (held 8.3, made 74.0, drawn 86.9), 163.1 page (held 3.4, made 132.4, drawn 27.3), 100.7 page (held 0.9, made 48.2, drawn 51.7), 97.5 scroll (held 37.9, made 29.0, drawn 30.6)
+the window's thread was held over 50 ms while it started: 3 times, 1183 ms, longest 693 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms FieldsKt.Field < BasicTextFieldKt.BasicTextField
+  30 ms MainKt.siren < ClassLoader.defineClassSourceLocation
+  30 ms SharedLikes.<init> < LambdaForm.<init>
+  30 ms DesignKt.clock < Locale.forLanguageTag
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms NodeChain.updateFrom$org_jetbrains_compose_ui_ui < SuspendPointerInputElement.create
+  30 ms SirenWindowKt.SirenWindow < MethodHandleNatives.canBeCalledVirtual
+  30 ms SirenWindowKt.SirenWindow < UTF_8.decodeLoop
+  30 ms DirectMethodHandle.makePreparedLambdaForm < MethodHandleNatives.resolve
+the window's thread was held over 50 ms since then: 19 times, 1852 ms, longest 171 ms
+  30 ms MeasureAndLayoutDelegate.remeasureIfNeeded < LayoutNodeLayoutDelegate.getLookaheadAlignmentLinesOwner$org_jetbrains_compose_ui_ui
+  30 ms LyricsAcc.units$flush < StringConcatFactory.parseRecipe
+  30 ms TableViewKt.TableRow
+  30 ms TrackTable.rowKey
+  30 ms SlidersKt.tells < ClassLoader.findLoadedClass0
+  30 ms WholePlayerKt.WholePlayer < Class.isAssignableFrom
+  30 ms ShellKt.gone_H0pRuoY < SkikoParagraphBuilder_nonAndroidKt.access$toPx
+  30 ms ShaderBrush.applyTo < SkikoShader.getSkiaShader
+  30 ms PageStepKt.pageStep < MutableScatterMap.resizeStorage$collection
+  30 ms ShellKt.gone_H0pRuoY < CompositionLocal.getDefaultValueHolder$androidx_compose_runtime_runtime
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

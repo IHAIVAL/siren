@@ -1,0 +1,2 @@
+large: 0 sizes, 0 pictures of 0 sizes, from size to size 0.0 ms in the middle, 0.0 at 95 %; picture and window apart 0 % of the time, 0.0 ms at the longest
+small: 0 sizes, 0 pictures of 0 sizes, from size to size 0.0 ms in the middle, 0.0 at 95 %; picture and window apart 0 % of the time, 0.0 ms at the longest

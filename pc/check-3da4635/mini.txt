@@ -1,0 +1,14 @@
+small: window java.awt.Rectangle[x=680,y=384,width=336,height=328], inside java.awt.Rectangle[x=688,y=384,width=320,height=320], insets java.awt.Insets[top=0,left=8,bottom=8,right=8], on top true, it was java.awt.Rectangle[x=0,y=0,width=1024,height=720]
+160, 106: BAR
+20, 300: BAR
+299, 21: APP
+267, 21: APP
+160, 289: APP
+160, 1: TOP
+1, 1: TOP_LEFT
+moved: java.awt.Rectangle[x=560,y=294,width=336,height=328]
+large: java.awt.Rectangle[x=0,y=0,width=1024,height=720], on top false
+pulled: window java.awt.Rectangle[x=560,y=518,width=336,height=104], inside java.awt.Rectangle[x=568,y=518,width=320,height=96]
+small out of the whole screen: window java.awt.Rectangle[x=560,y=518,width=336,height=104], inside java.awt.Rectangle[x=568,y=518,width=320,height=96], insets java.awt.Insets[top=0,left=8,bottom=8,right=8], on top true, it was java.awt.Rectangle[x=-8,y=-8,width=1040,height=736]
+large: java.awt.Rectangle[x=-8,y=-8,width=1040,height=736], inside java.awt.Rectangle[x=0,y=0,width=1024,height=720], fills true
+given back: java.awt.Rectangle[x=0,y=0,width=1024,height=720], inside java.awt.Rectangle[x=8,y=0,width=1008,height=712]

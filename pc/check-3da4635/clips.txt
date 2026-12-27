@@ -1,0 +1,26 @@
+read: Probe(mime=video/avc, w=480, h=480, ms=3200, frames=96, hdr=false, bytes=7381, plays=true), [], null
+in the panel: 30.5 a second
+red 16102, blue 16094, red over blue: true, changed 31944
+over the whole window: 30.0 a second
+after the graphics card was lost: 30.0 a second
+minimized: 0.0 a second, minimized or in the tray
+back again: 30.0 a second
+under another window: 0.0 a second, under another window (untitled, in use, 1064x760)
+in sight again: 29.9 a second
+under one that is nearly all hole: 30.0 a second, though under another window (a tool, 1064x760)
+under a clear one: 30.0 a second, though under another window (a tool, 1064x760)
+under one without a title that nobody uses: 30.0 a second, though under another window (a tool, 1064x760)
+read: Probe(mime=video/avc, w=720, h=1280, ms=4000, frames=96, hdr=false, bytes=15348, plays=true), [], null
+a tall one in the panel: 24.0 a second
+a tall one in the panel: red 30163, blue 30156, red over blue: true, changed 60312
+a tall one over the whole window: 24.5 a second
+a tall one over the whole window: red 84097, blue 43731, red over blue: true, changed 119569
+paused: 0.0 a second, paused
+clips: opens 4, errors 0, reopened 0, surface back 0, open 0, told to play 0, 720x1280 as 296x526, 4.2 ms a picture (at most 222), 1647 read, 1627 shown, 2 late
+frames, one stays 15.6 ms on the screen:
+  page: 39 in 12 goes, middle 35.5, 95 % 200.5, longest 337.0 ms, 25 over 31.3 (thread held 0, made 11, drawn 14)
+  drag: 17 in 2 goes, middle 17.0, 95 % 31.5, longest 31.5 ms, 3 over 31.3 (thread held 0, made 0, drawn 3)
+  scroll: 10 in 1 goes, middle 32.0, 95 % 66.0, longest 66.0 ms, 7 over 31.3 (thread held 0, made 0, drawn 7)
+  pictures a second on a screen of 64 Hz: page 14.2 (27), drag 52.6 (13), scroll 26.5 (9)
+  still for 43 s: 50 frames; while a song played, 54 s: 1614
+  the longest: 337.0 page (held 49.0, made 71.6, drawn 216.4), 321.8 page (held 2.0, made 143.0, drawn 176.8), 286.2 page (held 0.4, made 257.4, drawn 28.4), 278.9 page (held 0.0, made 0.0, drawn 278.9), 155.2 page (held 7.4, made 113.6, drawn 34.2)
