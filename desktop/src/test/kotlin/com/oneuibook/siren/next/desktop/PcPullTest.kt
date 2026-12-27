@@ -16,11 +16,11 @@ class PcPullTest {
         assumeTrue(System.getProperty("os.name").startsWith("Windows"))
         val said = StringBuilder()
         // (the first: as Skiko does it by itself)
-        val ended = listOf("true", null).map { together ->
+        val ended = listOf("false", null).map { together ->
             val out = Files.createTempDirectory("siren-pull").toFile()
             val args = File(out, "java.args").apply { writeText("-cp \"${System.getProperty("java.class.path").replace("\\", "\\\\")}\"\n") }
             val app = ProcessBuilder(listOfNotNull(File(System.getProperty("java.home"), "bin/java.exe").path, "@$args", "-Xmx1g",
-                "-Dcompose.application.resources.dir=${System.getProperty("compose.application.resources.dir")}", together?.let { "-Dsiren.quiet=$it" },
+                "-Dcompose.application.resources.dir=${System.getProperty("compose.application.resources.dir")}", together?.let { "-Dskiko.rendering.windows.direct3DSynchronousLiveResize=$it" },
                 "com.oneuibook.siren.next.desktop.MainKt", "--shots", out.path, "1000x700", "pull")).redirectErrorStream(true).redirectOutput(File(out, "out.txt")).start()
             val done = app.waitFor(150, TimeUnit.SECONDS).also { if (!it) app.destroyForcibly() }
             said.append("together: ${together ?: "Siren's own"}\n")

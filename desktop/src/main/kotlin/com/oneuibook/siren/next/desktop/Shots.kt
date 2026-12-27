@@ -166,7 +166,7 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         const val SONGS = 500
         const val STILL_MS = 8000L
         /** For how much of a pull the picture may have another size than the window. */
-        const val APART = 1.0
+        const val APART = 0.25
         /** The window as it opens for the first time, 1200 by 760 dp, on a notebook at 125 %. */
         const val FIRST = "1500x950"
     }

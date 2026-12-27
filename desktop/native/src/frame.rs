@@ -278,25 +278,23 @@ mod os {
         ClientToScreen, GetMonitorInfoW, InvalidateRect, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
         ScreenToClient, ValidateRect,
     };
-    use windows::Win32::System::Threading::GetCurrentThreadId;
     use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
     use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT, TrackMouseEvent};
     use windows::Win32::UI::Shell::{
         ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_GETAUTOHIDEBAREX, APPBARDATA, SHAppBarMessage,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, CallWindowProcW, DefWindowProcW, EnableMenuItem, GA_ROOT, GWL_STYLE, GWLP_WNDPROC, GetAncestor,
-        GetClientRect, GetSystemMenu, GetWindowLongPtrW, HHOOK, HTCAPTION, HTCLIENT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON,
-        HTTOP, HTTOPLEFT, HTTOPRIGHT, IsWindow, IsZoomed, KillTimer, MF_BYCOMMAND, MF_ENABLED, MF_GRAYED, MSG,
-        NCCALCSIZE_PARAMS, PostMessageW, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE,
-        SM_CXPADDEDBORDER, SM_CYSIZEFRAME, SPI_GETCLIENTAREAANIMATION, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
-        SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetTimer,
-        SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, SystemParametersInfoW, TPM_RETURNCMD, TPM_RIGHTBUTTON,
-        TrackPopupMenu, UnhookWindowsHookEx, WH_GETMESSAGE, WINDOWPOS, WM_CAPTURECHANGED, WM_ENTERSIZEMOVE,
-        WM_EXITSIZEMOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN,
-        WM_NCLBUTTONUP, WM_NCMOUSEMOVE, WM_NCRBUTTONUP, WM_NCXBUTTONDBLCLK, WM_NCXBUTTONDOWN, WM_NCXBUTTONUP, WM_NULL,
-        WM_PAINT, WM_SETTINGCHANGE, WM_SYSCOMMAND, WM_TIMER, WM_WINDOWPOSCHANGED, WM_XBUTTONDOWN, WM_XBUTTONUP,
-        WNDPROC, WS_MAXIMIZEBOX, WS_THICKFRAME,
+        CallWindowProcW, DefWindowProcW, EnableMenuItem, GA_ROOT, GWL_STYLE, GWLP_WNDPROC, GetAncestor, GetClientRect,
+        GetSystemMenu, GetWindowLongPtrW, HTCAPTION, HTCLIENT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, HTTOP, HTTOPLEFT,
+        HTTOPRIGHT, IsWindow, IsZoomed, KillTimer, MF_BYCOMMAND, MF_ENABLED, MF_GRAYED, NCCALCSIZE_PARAMS,
+        PostMessageW, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE, SM_CXPADDEDBORDER,
+        SM_CYSIZEFRAME, SPI_GETCLIENTAREAANIMATION, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
+        SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetTimer, SetWindowLongPtrW,
+        SetWindowPos, SystemParametersInfoW, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WINDOWPOS,
+        WM_CAPTURECHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST,
+        WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSEMOVE, WM_NCRBUTTONUP, WM_NCXBUTTONDBLCLK,
+        WM_NCXBUTTONDOWN, WM_NCXBUTTONUP, WM_PAINT, WM_SETTINGCHANGE, WM_SYSCOMMAND, WM_TIMER, WM_WINDOWPOSCHANGED,
+        WM_XBUTTONDOWN, WM_XBUTTONUP, WNDPROC, WS_MAXIMIZEBOX, WS_THICKFRAME,
     };
     use windows::core::BOOL;
 
@@ -311,8 +309,10 @@ mod os {
     static OWN: AtomicIsize = AtomicIsize::new(0);
     static LEAVE_ASKED: AtomicBool = AtomicBool::new(false);
     static SMALL: AtomicBool = AtomicBool::new(false);
-    /// While the window is held to move or to size it: [`waits`], as Windows numbers it.
-    static PULLED: AtomicIsize = AtomicIsize::new(0);
+    /// The window is held, to move or to size it.
+    static HELD: AtomicBool = AtomicBool::new(false);
+    /// The procedure [`front`] stands before, while it does.
+    static BEHIND: AtomicIsize = AtomicIsize::new(0);
     /// It got another size just now.
     static SIZED: AtomicBool = AtomicBool::new(false);
     static PLACES: Mutex<Option<FramePlaces>> = Mutex::new(None);
@@ -597,10 +597,10 @@ mod os {
             }
             // (somebody holds the window or an edge of it, until it is let go)
             WM_ENTERSIZEMOVE | WM_EXITSIZEMOVE => {
-                pulled(message == WM_ENTERSIZEMOVE);
+                pulled(w, message == WM_ENTERSIZEMOVE);
                 None
             }
-            WM_WINDOWPOSCHANGED if PULLED.load(SeqCst) != 0 => {
+            WM_WINDOWPOSCHANGED if HELD.load(SeqCst) && BEHIND.load(SeqCst) != 0 => {
                 // SAFETY: this message carries it, and it belongs to it until it is answered.
                 let sized = !unsafe { &*(l.0 as *const WINDOWPOS) }.flags.contains(SWP_NOSIZE);
                 let done = own(w, message, hit, l);
@@ -726,90 +726,47 @@ mod os {
         }
     }
 
-    static SENT: AtomicIsize = AtomicIsize::new(0);
-    extern "system" fn sent(code: i32, a: WPARAM, l: LPARAM) -> LRESULT {
-        if code >= 0 {
-            // SAFETY: with such a code it is the message.
-            let m = unsafe { &*(l.0 as *const windows::Win32::UI::WindowsAndMessaging::CWPSTRUCT) };
-            if matches!(m.message, WM_PAINT | 0x14 | 0x85 | WM_NCCALCSIZE) {
-                // SAFETY: only asked.
-                let open = unsafe { windows::Win32::Graphics::Gdi::GetUpdateRect(m.hwnd, None, false) }.as_bool();
-                log(format!(
-                    "SENT {:x} to {} open {open}",
-                    m.message,
-                    if m.hwnd.0 as isize == WINDOW.load(SeqCst) {
-                        "us"
-                    } else {
-                        "another"
-                    }
-                ));
-            }
-        }
-        // SAFETY: handed on as it came.
-        unsafe { CallNextHookEx(None, code, a, l) }
-    }
-
-    /// The window is held, or let go: [`waits`] is asked only meanwhile.
-    fn pulled(on: bool) {
+    /// The window is held, or let go. Skiko has put its own procedure in front of [`before`] (WindowFrame.together), so what is
+    /// to be kept from it has to stand in front of that one: [`front`], as long as the window is held.
+    fn pulled(w: HWND, on: bool) {
+        HELD.store(on, SeqCst);
         SIZED.store(false, SeqCst);
-        // SAFETY: a hook on this thread alone, whose procedure is there as long as the process; it is taken away by the number it got.
+        // SAFETY: this process's own window, on its own thread. Both procedures are there as long as the process, and the one that
+        // was first is noted before [`front`] can be called. Somebody who came before [`front`] meanwhile keeps it behind him: it
+        // goes on passing everything to the one it was put before, and is not put in again.
         unsafe {
-            let hook = if on {
-                SetWindowsHookExW(WH_GETMESSAGE, Some(waits), None, GetCurrentThreadId()).map_or(0, |h| h.0 as isize)
-            } else {
-                0
-            };
-            let other = if on {
-                SetWindowsHookExW(
-                    windows::Win32::UI::WindowsAndMessaging::WH_CALLWNDPROC,
-                    Some(sent),
-                    None,
-                    GetCurrentThreadId(),
-                )
-                .map_or(0, |h| h.0 as isize)
-            } else {
-                0
-            };
-            let first = SENT.swap(other, SeqCst);
-            if first != 0 {
-                let _ = UnhookWindowsHookEx(HHOOK(first as *mut c_void));
-            }
-            let before = PULLED.swap(hook, SeqCst);
-            if before != 0 {
-                let _ = UnhookWindowsHookEx(HHOOK(before as *mut c_void));
+            let first = GetWindowLongPtrW(w, GWLP_WNDPROC);
+            let ours = front as *const () as isize;
+            if on && BEHIND.load(SeqCst) == 0 && first != before as *const () as isize {
+                BEHIND.store(first, SeqCst);
+                SetWindowLongPtrW(w, GWLP_WNDPROC, ours);
+            } else if !on {
+                let _ = KillTimer(Some(w), HAND_RESTS);
+                if first == ours {
+                    SetWindowLongPtrW(w, GWLP_WNDPROC, BEHIND.swap(0, SeqCst));
+                }
             }
         }
     }
 
-    /// Each message on its way to the window. Skiko draws a new size before the window gets it (WindowFrame.together), and after it
-    /// the same once more, for Java and Compose ask for that; the next size waited for that second picture, so there were half as many.
-    /// While sizes come it is left out: the next one shows everything, and [`HAND_RESTS`] asks for it once none comes.
-    extern "system" fn waits(code: i32, taken: WPARAM, l: LPARAM) -> LRESULT {
-        if code >= 0 {
-            // SAFETY: as below.
-            let m = unsafe { &*(l.0 as *const MSG) };
-            log(format!(
-                "got {:x} for {} taken {}",
-                m.message,
-                if m.hwnd.0 as isize == WINDOW.load(SeqCst) {
-                    "us"
-                } else {
-                    "another"
-                },
-                taken.0
-            ));
+    /// Skiko draws a new size before the window gets it, and Windows, Java and Compose each ask for that size once more afterwards.
+    /// The next size waited for that second picture, so there were half as many. While sizes come it is left out: the next one
+    /// shows everything, and [`HAND_RESTS`] asks for a picture once none comes.
+    unsafe extern "system" fn front(w: HWND, message: u32, a: WPARAM, l: LPARAM) -> LRESULT {
+        if message == WM_PAINT && SIZED.load(SeqCst) {
+            // SAFETY: this process's own window.
+            let _ = unsafe { ValidateRect(Some(w), None) };
+            return LRESULT(0);
         }
-        if code >= 0 && SIZED.load(SeqCst) {
-            // SAFETY: with such a code it is the message, which belongs to this procedure until it returns.
-            let m = unsafe { &mut *(l.0 as *mut MSG) };
-            if m.message == WM_PAINT && m.hwnd.0 as isize == WINDOW.load(SeqCst) {
-                // SAFETY: this process's own window.
-                let _ = unsafe { ValidateRect(Some(m.hwnd), None) };
-                m.message = WM_NULL;
+        let behind = BEHIND.load(SeqCst);
+        // SAFETY: the procedure this window had when [`front`] was put before it, or Windows' own.
+        unsafe {
+            if behind == 0 {
+                DefWindowProcW(w, message, a, l)
+            } else {
+                CallWindowProcW(std::mem::transmute::<isize, WNDPROC>(behind), w, message, a, l)
             }
         }
-        // SAFETY: handed on as it came.
-        unsafe { CallNextHookEx(None, code, taken, l) }
     }
 
     fn own(w: HWND, message: u32, a: WPARAM, l: LPARAM) -> LRESULT {
@@ -824,64 +781,13 @@ mod os {
         }
     }
 
-    // (for one run on CI's Windows, taken out again)
-    static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
-    static DEPTH: AtomicIsize = AtomicIsize::new(0);
-    fn log(what: String) {
-        if PULLED.load(SeqCst) == 0 {
-            return;
-        }
-        let t = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0.0, |d| (d.as_micros() % 1_000_000_000) as f64 / 1000.0);
-        let deep = "  ".repeat(DEPTH.load(SeqCst).max(0) as usize);
-        held(&LOG).push(format!("{t:.1} {deep}{what}"));
-    }
-    fn told() {
-        let mut all = held(&LOG);
-        all.retain(|l| !l.contains("c148"));
-        let from = all.len() / 3;
-        for line in all.iter().skip(from).take(160) {
-            eprintln!("LOG {line}");
-        }
-        eprintln!("LOG ----- of {}", all.len());
-        all.clear();
-    }
-
     extern "system" fn before(w: HWND, message: u32, a: WPARAM, l: LPARAM) -> LRESULT {
-        if message == WM_EXITSIZEMOVE {
-            told();
-        }
-        let more = if message == WM_NCCALCSIZE && a.0 != 0 {
-            // SAFETY: with a true `a` this message carries these.
-            let r = unsafe { &*(l.0 as *const NCCALCSIZE_PARAMS) };
-            // SAFETY: as Windows gives it, only read.
-            let f = unsafe { &*r.lppos };
-            format!(" {:?} was {:?} flags {:x}", r.rgrc[0], r.rgrc[1], f.flags.0)
-        } else if message == WM_WINDOWPOSCHANGED || message == 0x46 {
-            // SAFETY: this message carries it.
-            let f = unsafe { &*(l.0 as *const WINDOWPOS) };
-            format!(" {}x{} flags {:x}", f.cx, f.cy, f.flags.0)
-        } else {
-            String::new()
-        };
-        log(format!("{message:x}{more}"));
-        DEPTH.fetch_add(1, SeqCst);
-        let done = before2(w, message, a, l);
-        DEPTH.fetch_sub(1, SeqCst);
-        if matches!(message, WM_NCCALCSIZE | WM_WINDOWPOSCHANGED | 0x5 | 0xf | 0x214) {
-            // SAFETY: only asked.
-            let open = unsafe { windows::Win32::Graphics::Gdi::GetUpdateRect(w, None, false) }.as_bool();
-            log(format!("{message:x} done, open {open}"));
-        }
-        done
-    }
-
-    extern "system" fn before2(w: HWND, message: u32, a: WPARAM, l: LPARAM) -> LRESULT {
         if WINDOW.load(SeqCst) == w.0 as isize {
             if message == WM_NCDESTROY {
                 // (the number may be another window's later)
                 WINDOW.store(0, SeqCst);
+                HELD.store(false, SeqCst);
+                BEHIND.store(0, SeqCst);
                 *held(&LISTENER) = None;
             } else if let Some(done) = hear(w, message, a, l) {
                 return done;
