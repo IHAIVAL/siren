@@ -1531,7 +1531,8 @@ impl Spotify {
     }
 
     /// What the in-app player itself said a moment ago of the playback on it that `a` tells of, while it plays: its last
-    /// state, its id, and when. Spotify's server may still be at the song before. None: it has not answered the last button.
+    /// state, its id, and when. Spotify's server may still be at the song before. None: it has not answered the last button, or
+    /// it named no song.
     fn own_word(&self, a: &Heard) -> Option<(PageState, String, i64)> {
         let mine = self.shell.page().here()?;
         let now = self.clock();
@@ -1539,7 +1540,8 @@ impl Spotify {
         let page = v
             .last_page
             .as_ref()
-            .filter(|p| !p.paused && now - v.page_at < OWN_FRESH_MS && v.page_at >= v.last_command)?;
+            .filter(|p| p.track.is_some() && !p.paused)
+            .filter(|_| now - v.page_at < OWN_FRESH_MS && v.page_at >= v.last_command)?;
         (a.device.as_ref()?.id == mine).then(|| (page.clone(), mine, v.page_at))
     }
 
