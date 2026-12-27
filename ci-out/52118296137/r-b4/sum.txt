@@ -1,0 +1,5 @@
+47 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.SmallMotionPanelSplitTest.besideThePagesAsOnThePhone: java.lang.AssertionError: one column in the pane: 0.0
+
+OUT
