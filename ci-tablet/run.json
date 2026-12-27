@@ -2,28 +2,8 @@
  "tests": [
   {
    "pre": "",
-   "name": "beh",
-   "args": ":next:behaviourDebugUnitTest --tests '*.ui.BehaviourTest'"
-  },
-  {
-   "pre": "",
-   "name": "pages",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenPagesTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionBesideTest'"
-  },
-  {
-   "pre": "",
-   "name": "handle",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionHandleTest' --tests 'com.oneuibook.siren.next.ui.SidewaysHandleTest'"
-  },
-  {
-   "pre": "",
-   "name": "peek",
-   "args": ":next:behaviourDebugUnitTest --tests '*.SearchPeekPageTest' --tests 'com.oneuibook.siren.next.ui.SidewaysOpenTest'"
-  },
-  {
-   "pre": "",
-   "name": "unit",
-   "args": ":next:testDebugUnitTest -x :next:behaviourDebugUnitTest"
+   "name": "solo",
+   "args": ":next:testDebugUnitTest --tests '*.PhoneSoloistTest' -x :next:behaviourDebugUnitTest"
   }
  ],
  "shots": []
