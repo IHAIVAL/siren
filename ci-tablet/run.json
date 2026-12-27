@@ -1,10 +1,36 @@
 {
  "tests": [
   {
-   "pre": "git fetch -q --depth=1 origin 6460b486341512a79aaf19e0edd1851c9242d3a5 || git fetch -q --depth=50 origin claude/project-thread-4ap90z; git checkout -q 6460b486341512a79aaf19e0edd1851c9242d3a5 -- ui next desktop",
-   "name": "pc-base",
-   "args": "-p desktop test --tests '*FontsTest'"
+   "pre": "",
+   "name": "split",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionSplitTest'"
+  },
+  {
+   "pre": "",
+   "name": "widen",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenTest'"
+  },
+  {
+   "pre": "",
+   "name": "fix",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.SidewaysOpenTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionPanelSplitTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionPictureTest' --tests 'com.oneuibook.siren.next.ui.SidewaysHandleTest'"
+  },
+  {
+   "pre": "git fetch -q --depth=50 origin claude/project-thread-4ap90z; git rm -rqf ui next; git checkout -q 6460b486341512a79aaf19e0edd1851c9242d3a5 -- ui next",
+   "name": "pic-base",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionPictureTest'"
+  },
+  {
+   "pre": "",
+   "name": "shell",
+   "args": ":next:behaviourDebugUnitTest --tests '*.ColumnShellTest' --tests '*.PlayBarShellTest' --tests '*.SongColsShellTest'"
   }
  ],
- "shots": []
+ "shots": [
+  {
+   "name": "u",
+   "env": "export ST_WAY=1",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest"
+  }
+ ]
 }
