@@ -21,7 +21,7 @@ class OutputPick(private val app: SirenApp) {
     fun rows(connect: List<Device>?, limited: Boolean): List<Outputs.Row> {
         val local = app.routes.now.value
         return Outputs.rows(app.store.value.output, local.routes, local.current, connect, SpotifyWebDevice.deviceId, limited, spotify, app.link.peers.value,
-            app.link.remote.lost)
+            app.link.remote.lost, app.link.friends.value)
     }
 
     /** The name a device's row shows. (item 26: this device's own row says what it is: "이 태블릿" on a tablet) */
@@ -34,14 +34,14 @@ class OutputPick(private val app: SirenApp) {
                 else -> c.getString(R.string.output_wired)
             }
         }
-        is Outputs.Row.Connect -> r.device.name
+        is Outputs.Row.Connect -> r.name
         is Outputs.Row.Siren -> r.peer.name
         else -> ""
     }
 
     fun glyph(c: Context, r: Outputs.Row): Glyph = when (r) {
         is Outputs.Row.Local -> r.route?.let { Outputs.routeGlyph(it) } ?: DeviceForm.glyph(DeviceForm.of(c))
-        is Outputs.Row.Connect -> Outputs.connectGlyph(r.device.type, r.device.name)
+        is Outputs.Row.Connect -> r.glyph
         is Outputs.Row.Siren -> Outputs.sirenGlyph(r.peer.form)
         else -> Glyph.BLUETOOTH
     }

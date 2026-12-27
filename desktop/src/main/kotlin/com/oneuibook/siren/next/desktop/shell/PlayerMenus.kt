@@ -60,7 +60,7 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         // (another device plays: the figures are what it told of the song, and what comes out of it is its own)
         if (s.output.elsewhere) {
             host.pop(listOf(MenuEntry(if (song.isEmpty()) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, song), BIcon.WAVE),
-                MenuEntry(str(R.string.snd_switch_output), glyph = app.glyphOf(s.output)) { output() }), heading = str(R.string.quality_remote, Outputs.nameOf(s.output, app.link.peers.value)), anchor = host.anchor("quality"))
+                MenuEntry(str(R.string.snd_switch_output), glyph = app.glyphOf(s.output)) { output() }), heading = str(R.string.quality_remote, Outputs.nameOf(s.output, app.link.peers.value, app.link.friends.value)), anchor = host.anchor("quality"))
             return
         }
         // (the way to lossless, where songs come in less though it is on)
@@ -91,10 +91,11 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
             val paired = link.on && link.paired()
             // (Spotify's app on this PC is this PC)
             val there = devices.orEmpty().filter { !app.device.owns(it.id) && !Pc.isHere(it.name, it.type) }
-            val others = Outputs.rows(out, emptyList(), null, there, null, spotify = connect, sirens = if (paired) link.peers.value else emptyList(), sirenLost = link.remote.lost)
+            val others = Outputs.rows(out, emptyList(), null, there, null, spotify = connect, sirens = if (paired) link.peers.value else emptyList(), sirenLost = link.remote.lost,
+                friends = link.friends.value)
             for (r in others) when (r) {
                 is Outputs.Row.Siren -> e += siren(r)
-                is Outputs.Row.Connect -> e += MenuEntry(r.device.name, glyph = Outputs.connectGlyph(r.device.type, r.device.name), checked = r.current, checkable = true, dim = r.device.restricted) { app.connect.transfer(r.device) }
+                is Outputs.Row.Connect -> e += MenuEntry(r.name, glyph = r.glyph, checked = r.current, checkable = true, dim = r.device.restricted) { app.connect.transfer(r.device) }
                 else -> {}
             }
             // (one line at the most of what is missing)
@@ -113,7 +114,7 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         val mine = host.key
         fun again() = app.main.post { if (host.key == mine) host.update(rows()) }.let {}
         finding?.cancel()
-        finding = combine(app.link.running, app.link.peers, snapshotFlow { app.outputs.all }) { _, _, _ -> }.onEach { again() }.launchIn(scope)
+        finding = combine(app.link.running, app.link.peers, app.link.friends, snapshotFlow { app.outputs.all }) { _, _, _, _ -> }.onEach { again() }.launchIn(scope)
         app.link.wake()
         app.outputs.look()
         if (connect) app.connect.devices({ l -> devices = l; asking = false; again() }, { e -> limited = e.code == 429; asking = false; again() })
