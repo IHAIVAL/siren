@@ -30,8 +30,8 @@ class CiderMotionRecordedTest : PlayerRig() {
             step(); Thread.sleep(2)
             val seen = RecordedLayers.of(act.window.decorView)
             assertTrue("the layers are found: ${seen.layers}", seen.layers > 20)
-            for (s in seen.anew.toSet()) times.merge(s, 1, Int::plus)
             draw()
+            for (s in seen.anew().toSet()) times.merge(s, 1, Int::plus)
         }
         return times
     }

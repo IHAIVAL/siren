@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.look
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import com.mocharealm.accompanist.lyrics.ui.stateForAll
 
 /**
  * What only the lyrics' way's own diagnosis switches (docs/STUTTER_ROUND5_PLAN.md W5, ci/WayTrial on the phone), beside [Without] and
@@ -31,7 +32,7 @@ enum class Trial {
     companion object {
         /** [STAGE_LAYER], [PAGE_LAYER] and [STRIP_AGAIN]: as 3.22.0 drew. */
         val AS_IT_WAS = setOf(STAGE_LAYER, PAGE_LAYER, STRIP_AGAIN)
-        private var bits by mutableIntStateOf(0)
+        private var bits by stateForAll { mutableIntStateOf(0) }
         fun set(what: Set<Trial>) { bits = what.fold(0) { b, t -> b or (1 shl t.ordinal) } }
     }
 }
