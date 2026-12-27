@@ -36,6 +36,7 @@ import com.oneuibook.siren.next.ytm.YtmLink
 import com.oneuibook.siren.next.ytm.YtmShelf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 /*
  * The Home and Explore tabs when the source is YouTube Music (user 12-12 "유튜브 뮤직 메인 소스"): YouTube Music's own
@@ -101,7 +102,7 @@ object YtmHome {
                 item(key = "state") { if (st.failed) LoadFailed(Loaded.Failed(0, "")) { again++ } else Spinner(160) }
                 return@PageFrame
             }
-            if (shown.shelves.isEmpty()) { item(key = "empty") { Caption(LocalContext.current.getString(R.string.ytm_feed_empty)) }; return@PageFrame }
+            if (shown.shelves.isEmpty()) { item(key = "empty") { YtmNothingCard(YtmNothing.ofFeed(shown, ytmLost()), m, a) { YtmAges.clear(); again++ } }; return@PageFrame }
             val sq = railSq
             shown.shelves.forEachIndexed { i, s -> item(key = "s$i:${s.title}") { ShelfRow(m, a, s, i + 1, sq) } }
             val cont = shown.continuation
@@ -186,8 +187,8 @@ object YtmHome {
     }
 
     /** The home feed as it was kept, asked for only when there is none yet (a worker thread): the preview feed takes its mixes from it. */
-    internal fun homeFeedNow(): YtmFeed? = YtmKeep.saved(homeKey(null))
-        ?: runCatching { fuller(YtmFeeds.home(catalog, null)) }.getOrNull()?.also { YtmKeep.put(homeKey(null), it) }
+    internal fun homeFeedNow(): YtmFeed? = YtmKeep.saved(homeKey(null))?.takeUnless(noShelves)
+        ?: homeKey(null).let { key -> runCatching { fuller(YtmFeeds.home(catalog, null)) }.getOrNull()?.also { keep(key, it, noShelves) } }
 
     /** Explore's first page for the unified home and explore: asked for every six hours, across starts of the app too. */
     @Composable
@@ -195,7 +196,7 @@ object YtmHome {
 
     /** Every mood and genre for the unified explore: asked for once a day, as above. */
     @Composable
-    internal fun rememberMoods(again: Int): FeedState = rememberFeed("moods|${account()}", again, MOODS_AGAIN_MS, minds = false, kept = true) { YtmFeeds.moods(catalog) }
+    internal fun rememberMoods(again: Int): FeedState = rememberFeed("moods|${account()}", again, MOODS_AGAIN_MS, minds = false, kept = true, empty = YtmFeed::isEmpty) { YtmFeeds.moods(catalog) }
 
     internal fun askAgain() { YtmAges.clear(); pulledAt = System.currentTimeMillis() }
 
@@ -206,7 +207,7 @@ object YtmHome {
         val win = rememberWin()
         val ctx = LocalContext.current
         var again by remember { mutableIntStateOf(0) }
-        val st = rememberFeed("explore|${account()}", again) { YtmFeeds.explore(catalog) }
+        val st = rememberFeed("explore|${account()}", again, empty = YtmFeed::isEmpty) { YtmFeeds.explore(catalog) }
         PageFrame(stringResource(R.string.tab_explore), padding, avatar = { AccountButton(m) }, onRefresh = { YtmAges.clear(); again++ }) {
             if (head != null) item(key = "head") { head(null) }
             val f = st.feed
@@ -214,7 +215,7 @@ object YtmHome {
                 item(key = "state") { if (st.failed) LoadFailed(Loaded.Failed(0, "")) { again++ } else Spinner(160) }
                 return@PageFrame
             }
-            if (f.isEmpty) { item(key = "empty") { Caption(ctx.getString(R.string.ytm_feed_empty)) }; return@PageFrame }
+            if (f.isEmpty) { item(key = "empty") { YtmNothingCard(YtmNothing.ofFeed(f, ytmLost()), m, a) { YtmAges.clear(); again++ } }; return@PageFrame }
             val size = ExploreRows.shelfDp(win.w).dp
             var n = 0
             // moods & genres: their own groups when YouTube Music answers them, else home's mood chips
@@ -279,7 +280,7 @@ object YtmHome {
                 item(key = "state") { if (st.failed) LoadFailed(Loaded.Failed(0, "")) { again++ } else Spinner(160) }
                 return@PageFrame
             }
-            if (f.shelves.isEmpty()) { item(key = "empty") { Caption(LocalContext.current.getString(R.string.ytm_feed_empty)) }; return@PageFrame }
+            if (f.shelves.isEmpty()) { item(key = "empty") { YtmNothingCard(YtmNothing.ofFeed(f, ytmLost()), m, a) { YtmAges.clear(); again++ } }; return@PageFrame }
             val sq = railSq
             f.shelves.forEachIndexed { i, s -> item(key = "s$i:${s.title}") { ShelfRow(m, a, s, 0, sq) } }
         }
@@ -300,6 +301,20 @@ object YtmHome {
     private const val NEW_AGAIN_MS = 6L * 60 * 60_000
     private const val MOODS_AGAIN_MS = 24L * 60 * 60_000
     private const val MORE_PAGES = 2
+    /** An answer without music stands no longer than this: it may be another one next time. */
+    private const val EMPTY_MS = 60_000L
+    private val noShelves: (YtmFeed) -> Boolean = { it.shelves.isEmpty() }
+    /** The feeds whose last answer had no music, in this run alone. */
+    private val empties = ConcurrentHashMap<String, YtmFeed>()
+
+    init { YtmAuth.whenGone(empties::clear) }
+
+    /** Keeps [f] for the next visit, unless it has no music, or is a stranger's in place of the account's. */
+    private fun keep(key: String, f: YtmFeed, empty: (YtmFeed) -> Boolean) {
+        if (empty(f)) { empties[key] = f; return }
+        empties.remove(key)
+        if (!Ytm.lost) YtmKeep.put(key, f)
+    }
     /** The last pull to refresh: what was kept before it is asked for again. */
     @Volatile private var pulledAt = 0L
 
@@ -311,25 +326,30 @@ object YtmHome {
     /**
      * [load] read off the main thread: what was kept first (memory at once, the disk a frame later), then fresh, unless what
      * is kept is no older than [freshMs] ([YtmAges]). [minds]: nor from before a change the user made in the account.
-     * [kept]: [freshMs] counts from when it was kept, not only within this run.
+     * [kept]: [freshMs] counts from when it was kept, not only within this run. An answer that is [empty] is shown, but never
+     * kept, and asked for again after [EMPTY_MS] (12-27: an empty home stood for hours, across starts of the app).
      */
     @Composable
-    internal fun rememberFeed(key: String, again: Int, freshMs: Long = YtmAges.againMs, minds: Boolean = true, kept: Boolean = false, load: () -> YtmFeed): FeedState {
+    internal fun rememberFeed(key: String, again: Int, freshMs: Long = YtmAges.againMs, minds: Boolean = true, kept: Boolean = false,
+                              empty: (YtmFeed) -> Boolean = noShelves, load: () -> YtmFeed): FeedState {
         YtmKeep.use(LocalContext.current.cacheDir)
-        var feed by remember(key) { mutableStateOf(YtmKeep.memory(key)) }
+        fun none() = empties[key]?.takeIf { YtmAges.fresh(key, minOf(freshMs, EMPTY_MS)) }
+        fun saved() = YtmKeep.saved(key)?.takeUnless(empty)
+        var feed by remember(key) { mutableStateOf(none() ?: YtmKeep.memory(key)?.takeUnless(empty)) }
         var failed by remember(key) { mutableStateOf(false) }
         LaunchedEffect(key) {
-            if (feed == null) withContext(Dispatchers.IO) { YtmKeep.saved(key) }?.let { if (feed == null) feed = it }
+            if (feed == null) withContext(Dispatchers.IO) { saved() }?.let { if (feed == null) feed = it }
         }
         PageEffect(key, again) {
-            (YtmKeep.memory(key) ?: feed)?.takeIf { YtmAges.fresh(key, freshMs, minds) }?.let { f ->
+            (none() ?: (YtmKeep.memory(key) ?: feed)?.takeIf { !empty(it) && !empties.containsKey(key) && YtmAges.fresh(key, freshMs, minds) })?.let { f ->
                 if (f !== feed || failed) whenLanded { feed = f; failed = false }
                 return@PageEffect
             }
-            if (kept && withContext(Dispatchers.IO) { YtmKeep.at(key).let { it > maxOf(pulledAt, System.currentTimeMillis() - freshMs) && YtmKeep.saved(key)?.also { f -> feed = f } != null } }) return@PageEffect
+            if (kept && !empties.containsKey(key) && withContext(Dispatchers.IO) { YtmKeep.at(key).let { it > maxOf(pulledAt, System.currentTimeMillis() - freshMs) && saved()?.also { f -> feed = f } != null } }) return@PageEffect
             failed = false
+            if (feed?.let(empty) == true) feed = null
             // (kept where it is read: it is there for the next time also if the page was covered meanwhile)
-            val got = withContext(Dispatchers.IO) { runCatching { YtmAges.ask(key, { !minds || !it.isEmpty }) { load().also { YtmKeep.put(key, it) } } } }
+            val got = withContext(Dispatchers.IO) { runCatching { YtmAges.ask(key, { empty(it) || !Ytm.lost }) { load().also { keep(key, it, empty) } } } }
             got.getOrNull()?.let { f -> whenLanded { feed = f } }
             if (got.isFailure && got.exceptionOrNull() is kotlinx.coroutines.CancellationException) throw got.exceptionOrNull()!!
             if (got.isFailure) whenLanded { failed = true }

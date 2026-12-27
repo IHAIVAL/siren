@@ -49,6 +49,8 @@ object YtmLibraryPages {
     /** The lists read this run (kind → rows): a list opened again shows at once and, once it is old ([YtmAges]), is read again behind it. */
     private val kept = HashMap<String, List<YtmItem>>()
 
+    init { YtmAuth.whenGone(::forget) }
+
     internal fun kept(kind: String): List<YtmItem>? = synchronized(kept) { kept[kind] }
 
     /** [kind] asked for now. */
@@ -63,7 +65,7 @@ object YtmLibraryPages {
     /** [kind] as it was read last while that is new enough ([YtmAges]), else asked for now. */
     internal fun current(kind: String, forMs: Long = YtmAges.againMs): List<YtmItem> = kept(kind)?.takeIf { YtmAges.fresh(kind, forMs) } ?: load(kind)
 
-    /** Signed out: everything kept goes. */
+    /** Signed out, or another account: everything kept goes. */
     fun forget() = synchronized(kept) { kept.clear() }
 }
 
@@ -103,6 +105,7 @@ fun YtmListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: 
         whenLanded { got.onSuccess { rows = it }.onFailure { if (rows == null) failed = true } }
     }
     val items = remember(rows) { rows.orEmpty().map(Ytm::item) }
+    val lost = ytmLost()
     val tracks = r.kind == YtmLibraryPages.LIKED
     fun play(i: Int, shuffle: Boolean = false) {
         val l = rows.orEmpty()
@@ -117,6 +120,7 @@ fun YtmListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: 
         ListTable(m, a, r.title, stringResource(R.string.nav_source_ytm), BIcon.HEART_FILL, padding, t, does, { false }) {
             when {
                 rows == null && !failed -> item(key = "wait") { Skeleton.TableRows(DETAIL_STANDINS, TableCols.side(pageW())) }
+                lost && items.isEmpty() -> item(key = "lost") { YtmNothingCard(YtmNothing.LOST, m, a) { attempt++ } }
                 failed -> item(key = "failed") { MessageCard(BIcon.INFO, ctx.getString(R.string.ytm_library_failed), ctx.getString(R.string.retry)) { attempt++ } }
                 items.isEmpty() -> item(key = "empty") { Caption(stringResource(R.string.ytm_library_empty)) }
             }
@@ -136,11 +140,12 @@ fun YtmListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: 
             }
         }
         itemsIndexed(items, key = { i, it -> "$i:${it.uri}" }) { i, it ->
-            if (tracks) TrackRow(it, false, { play(i) })
+            if (tracks) TrackRow(it, false, { play(i) }, cols = songCols())
             else EntityRow(it, round = it.type == Ytm.TYPE_ARTIST) { m.openItem(it, a) }
         }
         when {
             rows == null && !failed -> item { Spinner(90) }
+            lost && items.isEmpty() -> item { YtmNothingCard(YtmNothing.LOST, m, a) { attempt++ } }
             failed -> item { MessageCard(BIcon.INFO, ctx.getString(R.string.ytm_library_failed), ctx.getString(R.string.retry)) { attempt++ } }
             items.isEmpty() -> item { Caption(stringResource(R.string.ytm_library_empty)) }
         }

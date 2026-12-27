@@ -774,7 +774,7 @@ object FrameStats {
         val sb = StringBuilder(shortLine()).append('\n')
         if (frames == 0) return sb.toString()
         val secs = (nowMs() - since) / 1000
-        sb.append(PhoneHeat.warning()).append(PhoneHeat.line()).append(PhoneMemory.line()).append(Conditions.lines()).append(groundLine())
+        sb.append(PhoneHeat.warning()).append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line()).append(Conditions.lines()).append(groundLine())
         sb.append("recorded over ").append(secs).append(" s, ").append(dropped).append(" not measured\n")
         if (janky > 0) {
             sb.append("slow frames, avg ms:")
@@ -810,7 +810,7 @@ object FrameStats {
         val sb = StringBuilder()
         val secs = (nowMs() - since) / 1000
         sb.append(PhoneHeat.warning()).append("Siren Next frame report ").append(BuildConfig.VERSION_NAME).append(' ').append(android.os.Build.MODEL)
-            .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n").append(PhoneHeat.line()).append(PhoneMemory.line())
+            .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n").append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line())
             .append(Conditions.lines()).append(SystemJank.head()).append(groundLine())
         if (frames > 0) sb.append("frames=").append(frames).append(" janky=").append(janky)
             .append(String.format(Locale.US, " (%.1f%%)", 100f * janky / frames)).append(" listenerDropped=").append(dropped)

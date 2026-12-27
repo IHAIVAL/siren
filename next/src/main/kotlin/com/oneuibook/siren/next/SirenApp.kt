@@ -328,6 +328,11 @@ class SirenApp : Application() {
         lyricOffsets = com.oneuibook.siren.next.lyrics.LyricOffsets(prefs)
         lossless = com.oneuibook.siren.next.spotify.soloist.SpotifyLossless(prefs)
         com.oneuibook.siren.next.ytm.YtmAuth.init(prefs)
+        // (does YouTube still take the account? One that it does not is renewed from the sign-in's own page; the pages say it when that fails)
+        com.oneuibook.siren.next.ytm.Ytm.run {
+            if (http === com.oneuibook.siren.next.spotify.UrlHttp || session != null)
+                http = com.oneuibook.siren.next.ytm.YtmSession(renew = { com.oneuibook.siren.next.ytm.YtmLogin.renewed(this@SirenApp) }, over = {})
+        }
         com.oneuibook.siren.next.ytm.YtmFallback.finder = { w -> lookForMark(w) }
         // (user 12-13: 폴백 모드 needs YouTube Music's sign-in; signed out, it stops and says so. The stand-in playing
         // plays on to its end, no other is looked up or started)

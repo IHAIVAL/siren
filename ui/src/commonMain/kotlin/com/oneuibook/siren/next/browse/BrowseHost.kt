@@ -126,7 +126,7 @@ internal fun BrowseHost(
         // boxes, its pages leave room at the foot for the pick bar, and the bar is the bottom bar's glass over them)
         val pick = m.songPick?.takeIf { m.tab == Tab.SEARCH }
         val pickBack = rememberHazeState()
-        val searchPad = remember(padding, field) { if (field == null) padding else FootPadding(padding) { field.top().dp } }
+        val searchPad = remember(padding, field) { if (field == null) padding else FootPadding(padding) { field.room().dp } }
         val pagePad = remember(searchPad, pick == null) { if (pick == null) searchPad else FootPadding(searchPad) { searchPad.calculateBottomPadding() + SongPick.ROOM_DP.dp } }
         val pane = remember(m) { { m.grow.pane } }
         Box(modifier) {

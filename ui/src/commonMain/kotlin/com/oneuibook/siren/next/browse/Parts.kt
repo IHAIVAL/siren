@@ -68,6 +68,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -129,9 +130,13 @@ class SplitMove(val k: () -> Float, val toW: Float,
                 /** The page's widths with the handle between it and the player on a line, the widest first ([SplitShare.pageWidths]); empty: there are no lines. */
                 val lines: List<Float> = emptyList(),
                 /** The page's width beside the player on this frame, its handle between two lines too: to be read where things are laid out. */
-                val now: () -> Float = { toW }) {
+                val now: () -> Float = { toW },
+                /** The pages' area there, over which a page's background goes: the page and the library's column beside it ([com.oneuibook.siren.next.ui.ColumnWay]). */
+                val area: Float = toW) {
     /** A length that is [full] in a page [pageW] wide and [to] beside the player, now. Nothing moves in a page already that narrow. */
     fun at(pageW: Float, full: Float, to: Float): Float = if (pageW <= toW + 1f) full else full + (to - full) * k().coerceIn(0f, 1f)
+    /** How wide the background of a page is now whose area is [full]. */
+    fun areaAt(full: Float): Float = if (full <= area + 1f) full else full + (area - full) * k().coerceIn(0f, 1f)
 
     companion object {
         /** The handle is off a line from this on, dp (0.5 until 12-27: the page turns on half the way now, twice as fast for the handle's). */
@@ -140,10 +145,11 @@ class SplitMove(val k: () -> Float, val toW: Float,
         /**
          * The [toW] of a page [now] dp wide beside the player: its line's, and between two lines the widest one's, so that a page
          * on its way from line to line has nothing to go to, whichever way it goes. It turns once or twice on the way; the
-         * width of each frame was another [SplitMove] for the whole page (docs/STUTTER_ROUND5_PLAN.md W4).
+         * width of each frame was another [SplitMove] for the whole page (docs/STUTTER_ROUND5_PLAN.md W4). [page]: how wide the
+         * page is in an area so wide, where something stands beside it.
          */
-        fun rest(now: Float, lines: List<Float>): Float =
-            if (now <= 0f || lines.isEmpty()) now else lines.firstOrNull { kotlin.math.abs(it - now) < LINE_OFF } ?: maxOf(now, lines.max())
+        fun rest(now: Float, lines: List<Float>, page: (Float) -> Float = { it }): Float =
+            if (now <= 0f || lines.isEmpty()) now else lines.firstOrNull { kotlin.math.abs(page(it) - page(now)) < LINE_OFF } ?: maxOf(now, lines.max())
     }
 }
 /** Not a static one, as [LocalPageW]: it turns on the way from line to line. */
@@ -190,9 +196,10 @@ fun <T> byPageW(of: (Float) -> T): T {
 fun rememberRailDp(): Dp {
     val win = rememberWin()
     val move = LocalSplitMove.current
+    val least = LocalPageHead.current.cards
     return byPageW { pageW ->
-        val full = win.railDp(pageW)
-        val to = move?.let { win.railDp(minOf(pageW.takeIf { p -> p > 0f } ?: win.w, it.toW)) } ?: full
+        val full = win.railDp(pageW).coerceAtLeast(least)
+        val to = move?.let { win.railDp(minOf(pageW.takeIf { p -> p > 0f } ?: win.w, it.toW)).coerceAtLeast(least) } ?: full
         if (move == null || to == full) full else move.at(if (pageW > 0f) pageW else win.w, full.toFloat(), to.toFloat()).roundToInt()
     }.dp
 }
@@ -577,6 +584,8 @@ fun TrackRow(
     marks: List<Source> = emptyList(), line: String = it.subtitle, big: Boolean = false,
     /** The same song where a tap plays it, when that is another source's than the one the row came from (the search page, S3). */
     plays: BrowseItem = it,
+    /** What it says of the song besides, where its page is wide enough ([songCols]). */
+    cols: SongCols = SongCols.NONE,
 ) {
     val look = LocalLook.current
     val menu = LocalItemMenu.current
@@ -621,7 +630,9 @@ fun TrackRow(
         RowTail {
             AheadMark(ahead, look.text2)
             NetMark(it.id)
-            if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
+            if (cols.album) AlbumCell(it.albumName, cols, (way?.album ?: Modifier).alpha(faint))
+            LikedMark(liked, cols, way, say = "liked")
+            if (cols.length) LengthCell(it.durationMs, way?.time ?: Modifier)
             if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f)
         }
     }
@@ -794,9 +805,13 @@ private fun PageDots(count: Int, pos: Float, look: Look) {
     Spacer(Modifier.height(4.dp))
 }
 
-/** Centred card with an icon in an accent circle, a message and an optional button (sign-in prompts, errors). */
+/** Centred card with an icon in an accent circle, a message and an optional button (sign-in prompts, errors). Its lines break between words. */
 @Composable
-fun MessageCard(icon: BIcon, message: String, button: String? = null, onClick: (() -> Unit)? = null) {
+fun MessageCard(icon: BIcon, message: String, button: String? = null, onClick: (() -> Unit)? = null) = MessageCard(icon, message, button, "", null, onClick)
+
+/** The same; [more] says more under the message, and [other] is a second, plain way on under the button. */
+@Composable
+fun MessageCard(icon: BIcon, message: String, button: String?, more: String, other: Pair<String, () -> Unit>?, onClick: (() -> Unit)?) {
     val look = LocalLook.current
     Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.TopCenter) {
         val shape = RoundedCornerShape(26.dp)
@@ -806,10 +821,15 @@ fun MessageCard(icon: BIcon, message: String, button: String? = null, onClick: (
                 Icon(icon, look.accent, Modifier.size(28.dp), size = 26f)
             }
             BasicText(message, Modifier.padding(top = 14.dp), style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = look.text,
-                textAlign = TextAlign.Center, lineHeight = 21.sp))
+                textAlign = TextAlign.Center, lineHeight = 21.sp, lineBreak = LineBreak.Heading))
+            if (more.isNotEmpty()) BasicText(more, Modifier.padding(top = 6.dp), style = Type.caption.copy(color = look.text2, textAlign = TextAlign.Center, lineHeight = 18.sp, lineBreak = LineBreak.Heading))
             if (button != null && onClick != null) Box(Modifier.padding(top = 16.dp).height(42.dp).pressable(Press.BUTTON, onClick)
                 .background(look.accent, SquircleShape).padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-                BasicText(button, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+                BasicText(button, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.onAccent()))
+            }
+            if (other != null) Box(Modifier.padding(top = 8.dp).height(42.dp).pressable(Press.BUTTON, other.second)
+                .background(look.chip, SquircleShape).padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
+                BasicText(other.first, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
             }
         }
     }
@@ -901,16 +921,22 @@ fun PillButton(icon: BIcon, label: String, accent: Boolean, modifier: Modifier, 
     }
 }
 
+/** Letters on the accent: a page in its cover's colour may have white for it (12-27: a card's button there was white on white). */
+private fun Look.onAccent() = if (page != null && accent.luminance() > 0.6f) Color.Black else Color.White
+
 /** A chip: accent-filled when picked (old Widgets.chipBg + discography chips). */
 @Composable
-fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
+fun Chip(label: String, on: Boolean, onClick: () -> Unit) = Chip(label, on, 14.dp, onClick)
+
+/** [sides]: the room at the two ends of its word. */
+@Composable
+fun Chip(label: String, on: Boolean, sides: Dp, onClick: () -> Unit) {
     val look = LocalLook.current
-    // (a page in its cover's colour may have white for its accent)
-    val onAccent = if (look.page != null && look.accent.luminance() > 0.6f) Color.Black else Color.White
+    val onAccent = look.onAccent()
     // (one height whatever the script: a Korean label's line is taller than a Latin one's, and "Spotify" stands by "내 기기")
     Box(Modifier.pressable(Press.BUTTON, onClick).background(if (on) look.accent else look.chip, SquircleShape)
         .then(if (on) Modifier else Modifier.border(0.8.dp, if (look.dark) Color(0x29FFFFFF) else Color(0x1A000000), SquircleShape))
-        .height(33.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        .height(33.dp).padding(horizontal = sides), contentAlignment = Alignment.Center) {
         BasicText(label, style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) onAccent else look.text))
     }
 }

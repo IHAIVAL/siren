@@ -365,6 +365,9 @@ class BrowseModel(
     val previewing: Boolean get() = stack().let { if (it.isEmpty()) tab == Tab.PREVIEW else it.last() == Route.Preview }
     /** Bumped by pull to refresh: the pages load again from Spotify. */
     var refresh by mutableStateOf(0)
+    /** Counts the playlists made here on Spotify, for the lists of them to be read again. */
+    var made by mutableStateOf(0)
+        internal set
 
     /**
      * Pull to refresh: what was kept is dropped and the pages load again; while Spotify asks the app to wait the kept

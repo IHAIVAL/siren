@@ -121,9 +121,9 @@ open class Paint(flags: Int) {
 
 open class Shader internal constructor(private val made: org.jetbrains.skia.Shader) {
     /** As a paint takes it, at the time it is given to the paint. */
-    internal var skia: org.jetbrains.skia.Shader = made
-        private set
-    fun setLocalMatrix(m: Matrix?) { skia = if (m == null) made else made.makeWithLocalMatrix(m.skia()) }
+    internal open val skia: org.jetbrains.skia.Shader get() = laid
+    private var laid = made
+    open fun setLocalMatrix(m: Matrix?) { laid = if (m == null) made else made.makeWithLocalMatrix(m.skia()) }
 
     enum class TileMode(internal val skia: FilterTileMode) {
         CLAMP(FilterTileMode.CLAMP), REPEAT(FilterTileMode.REPEAT), MIRROR(FilterTileMode.MIRROR), DECAL(FilterTileMode.DECAL)
@@ -146,9 +146,20 @@ class RadialGradient(cx: Float, cy: Float, radius: Float, colors: IntArray, stop
     constructor(cx: Float, cy: Float, radius: Float, center: Int, edge: Int, tile: TileMode) : this(cx, cy, radius, intArrayOf(center, edge), null, tile)
 }
 
-/** A picture as a paint, smoothed, going on past its edges as [x] and [y] say. */
+/** A picture as a paint, smoothed (whatever [filterMode] says), going on past its edges as [x] and [y] say. */
 class BitmapShader(b: Bitmap, x: TileMode, y: TileMode) :
-    Shader(b.image().makeShader(x.skia, y.skia, org.jetbrains.skia.SamplingMode.LINEAR, null))
+    Shader(b.image().makeShader(x.skia, y.skia, org.jetbrains.skia.SamplingMode.LINEAR, null)) {
+    var filterMode: Int = FILTER_MODE_LINEAR
+    companion object { const val FILTER_MODE_LINEAR = 2 }
+}
+
+/** Two as one: [a] is what is there and [b] what comes over it, by [mode]. As on Android it follows them to where they are laid later. */
+class ComposeShader(private val a: Shader, private val b: Shader, private val mode: BlendMode) : Shader(join(a, b, mode)) {
+    private var place: org.jetbrains.skia.Matrix33? = null
+    override val skia: org.jetbrains.skia.Shader get() = join(a, b, mode).let { s -> place?.let { s.makeWithLocalMatrix(it) } ?: s }
+    override fun setLocalMatrix(m: Matrix?) { place = m?.skia() }
+    private companion object { fun join(a: Shader, b: Shader, mode: BlendMode) = org.jetbrains.skia.Shader.makeBlend(mode.skia, a.skia, b.skia) }
+}
 
 enum class BlendMode(internal val skia: org.jetbrains.skia.BlendMode) {
     CLEAR(org.jetbrains.skia.BlendMode.CLEAR), SRC(org.jetbrains.skia.BlendMode.SRC), DST(org.jetbrains.skia.BlendMode.DST),

@@ -76,12 +76,12 @@ class SignalProbe(private val app: SirenApp) {
         val system = if (Build.VERSION.SDK_INT >= 33) runCatching { am.getAudioDevicesForAttributes(MUSIC).firstOrNull() }.getOrNull() else null
         val playsTo = if (own) SongOut.playsTo() else null
         val route = app.routes.now.value.current
-        val kind = playsTo?.let { LocalRoutes.kindOf(it.type) } ?: route?.kind ?: Kind.THIS_PHONE
-        val to = listOfNotNull(playsTo, system).firstOrNull { LocalRoutes.kindOf(it.type) == kind } ?: devs.firstOrNull { LocalRoutes.kindOf(it.type) == kind }
+        val kind = playsTo?.let { LocalRoutes.kindOf(it) } ?: route?.kind ?: Kind.THIS_PHONE
+        val to = listOfNotNull(playsTo, system).firstOrNull { LocalRoutes.kindOf(it) == kind } ?: devs.firstOrNull { LocalRoutes.kindOf(it) == kind }
         // (Android tells the rate of the output the phone's music goes to: a song sent elsewhere by Siren itself has another)
         val there = if (playsTo != null && system != null) playsTo.id == system.id else app.routes.preferredId == null
         val spec = if (kind == Kind.BLUETOOTH) runCatching { AudioInfo.current(app, route?.takeIf { it.kind == kind }) }.getOrNull() else null
-        val wired = devs.filter { LocalRoutes.kindOf(it.type).let { k -> k == Kind.USB || k == Kind.WIRED } }.map(::wired)
+        val wired = devs.filter { LocalRoutes.kindOf(it).let { k -> k == Kind.USB || k == Kind.WIRED } }.map(::wired)
         val came = if (song.song == SignalFacts.Song.SPOTIFY && engine != SignalFacts.Engine.WEB) PipeVoice.now?.came()?.rate?.toInt()?.takeIf { it > 0 } else null
         return song.copy(engine = engine, came = came?.let { SignalFacts.Opened(it, AudioFormat.ENCODING_PCM_FLOAT, 2) }, trackHz = if (engine == SignalFacts.Engine.CORE) hz else 0, volume = volume(to),
             opened = if (engine == SignalFacts.Engine.CORE) HardwareOut.now(MEASURE_MS) else null,
@@ -101,7 +101,7 @@ class SignalProbe(private val app: SirenApp) {
     }.getOrNull()
 
     private fun wired(d: AudioDeviceInfo): SignalFacts.Wired {
-        val usb = LocalRoutes.kindOf(d.type) == Kind.USB
+        val usb = LocalRoutes.kindOf(d) == Kind.USB
         val w = SignalFacts.Wired(d.id, d.productName?.toString().orEmpty().trim(), usb, numbers { d.sampleRates }, numbers { d.encodings }, numbers { d.channelCounts },
             if (Build.VERSION.SDK_INT >= 31) runCatching { d.audioProfiles.map { SignalFacts.Profile(it.format, it.sampleRates.toList()) } }.getOrDefault(emptyList()) else emptyList())
         if (!usb || Build.VERSION.SDK_INT < SignalPath.ANDROID_14) return w

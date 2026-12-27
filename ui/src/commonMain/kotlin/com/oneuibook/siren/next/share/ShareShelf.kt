@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.IntState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -33,6 +34,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
@@ -62,6 +64,7 @@ import com.oneuibook.siren.next.look.androidCanvas
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -157,9 +160,15 @@ internal class ShareChoice(val job: ShareJob, last: String?, lastKind: String?, 
 
 // ---- the pictures ----
 
-/** The pictures laid out for [words] and [size], and those drawn already: whole, or [over] the song's [clip], whose first picture is [still]. */
+/**
+ * The pictures laid out for [words] and [size], and those drawn already: whole, or [over] the song's [clip], whose first picture is [still].
+ * Made on a worker thread, which gets them ready for the screen too ([shown]): as large as they are, on the window's thread that held the PC's for 20 to 70 ms.
+ */
 internal class Shots(val words: ShareCard.Words, val size: ShareCard.Size, val plans: List<ShareCard.Plan>, val made: Map<ShareCard.Look, Bitmap>, val art: Art?,
                     val clip: Clip? = null, val over: Map<ShareCard.Look, ShareCard.Over> = emptyMap(), val still: Bitmap? = null) {
+    /** What the screen draws of them. */
+    val shown: Map<ShareCard.Look, ImageBitmap> = made.mapValues { it.value.asImageBitmap() } + over.mapValues { it.value.picture.asImageBitmap() }
+    val stillShown: ImageBitmap? = still?.asImageBitmap()
     fun has(l: ShareCard.Look?) = l in made || l in over
     /** What is chosen now, not what was before it: what is shared is the picture shown. */
     fun of(c: ShareChoice) = words == c.words() && size == c.size && clip == c.clip.takeIf { c.kind == ShareKind.VIDEO }
@@ -210,10 +219,39 @@ internal fun motions(s: Shots?, kind: ShareKind, part: Stretch? = null): Map<Sha
     return now?.takeIf { it.first === s && it.second == part && kind != ShareKind.PICTURE }?.third.orEmpty()
 }
 
+/**
+ * The frame up of a film of [frames], played over and over from when [film] came; none without one. The screen is asked for a picture
+ * only when the film's next one is due: it has two or four of its own for each of those, and on the PC every one asked for draws the
+ * whole window again.
+ */
+@Composable
+internal fun filmClock(film: Any?, frames: Int?): IntState {
+    val clock = remember { mutableIntStateOf(0) }
+    LaunchedEffect(film) {
+        clock.intValue = 0
+        val n = frames ?: return@LaunchedEffect
+        val from = withFrameNanos { it }
+        while (true) {
+            val rest = withFrameNanos {
+                // (one that is as good as due is up: else it would be asked for twice)
+                val at = it - from + EARLY_NS
+                val i = at / FRAME_NS
+                clock.intValue = (i % n).toInt()
+                (i + 1) * FRAME_NS - at
+            }
+            delay(rest / 1_000_000)
+        }
+    }
+    return clock
+}
+
+private const val FRAME_NS = 1_000_000_000L / ShareMotion.FPS.toLong()
+private const val EARLY_NS = 4_000_000L
+
 /** A film played over and over, [clock] being the frame up; the same frames as in the file. Over a clip it is a layer of its own: what it leaves open is open to that alone. */
 @Composable
 private fun Film(m: ShareMotion, clock: () -> Int) {
-    val brush = remember(m) { m.Brush() }
+    val brush = remember(m) { m.Brush(coarse = true) }
     Box(Modifier.fillMaxSize().then(if (m.clipAt != null) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier).drawBehind {
         drawIntoCanvas {
             val c = it.androidCanvas
@@ -225,11 +263,9 @@ private fun Film(m: ShareMotion, clock: () -> Int) {
     })
 }
 
-/** [o], or its [film], over [clip], which plays in its open place if this is the one [chosen] and stands there as its first picture [still] if not: one video at a time. */
+/** [o] ([over] for the screen), or its [film], over [clip], which plays in its open place if this is the one [chosen] and stands there as its [first] picture if not: one video at a time. */
 @Composable
-private fun Clipped(o: ShareCard.Over, clip: Clip, still: Bitmap?, chosen: Boolean, film: ShareMotion?, clock: () -> Int) {
-    val first = remember(still) { still?.asImageBitmap() }
-    val over = remember(o) { o.picture.asImageBitmap() }
+private fun Clipped(o: ShareCard.Over, over: ImageBitmap, clip: Clip, first: ImageBitmap?, chosen: Boolean, film: ShareMotion?, clock: () -> Int) {
     val at = remember(o, clip) { ShareClip.whole(clip, o.at) }
     // (all of the clip's file where it is on the picture, whatever of that is in sight)
     val there = Modifier.layout { m, room ->
@@ -255,10 +291,10 @@ internal fun nameOf(l: ShareCard.Look) = stringResource(when (l) {
 internal fun Face(s: Shots, p: ShareCard.Plan, film: ShareMotion?, on: Boolean, clock: () -> Int) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(CORNER.dp)
-    val img = remember(s.made[p.look]) { s.made[p.look]?.asImageBitmap() }
+    val img = s.shown[p.look]
     Box(Modifier.fillMaxSize().clip(shape).background(look.placeholder)) {
         val over = s.over[p.look]
-        if (over != null && s.clip != null) Clipped(over, s.clip, s.still, on, film, clock)
+        if (over != null && img != null && s.clip != null) Clipped(over, img, s.clip, s.stillShown, on, film, clock)
         else if (film != null) Film(film, clock)
         else if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium)
     }
@@ -272,13 +308,7 @@ internal fun Shelf(s: Shots?, moving: Map<ShareCard.Look, ShareMotion>, chosen: 
                    each: (ShareCard.Look) -> Modifier = { Modifier }, pick: (ShareCard.Look) -> Unit) {
     val look = LocalLook.current
     // (one clock: the same lines take the same time on each)
-    val clock = remember { mutableIntStateOf(0) }
-    LaunchedEffect(moving) {
-        clock.intValue = 0
-        val n = moving.values.firstOrNull()?.frames ?: return@LaunchedEffect
-        val from = withFrameNanos { it }
-        while (true) withFrameNanos { clock.intValue = ((it - from) * ShareMotion.FPS.toLong() / 1_000_000_000L % n).toInt() }
-    }
+    val clock = filmClock(moving, moving.values.firstOrNull()?.frames)
     BoxWithConstraints(modifier) {
         if (s == null) return@BoxWithConstraints
         val laid = SharePlaces.of(maxWidth.value - 2 * SIDE, maxHeight.value - 2 * EDGE, s.plans.map { it.h / ShareCard.W.toFloat() })

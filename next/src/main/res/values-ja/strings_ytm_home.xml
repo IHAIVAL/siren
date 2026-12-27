@@ -3,5 +3,17 @@
     <!-- YouTube Music home and explore (12-12) -->
     <string name="ytm_home_all">すべて</string>
     <string name="ytm_moods">気分とジャンル</string>
-    <string name="ytm_feed_empty">YouTube Music にはまだここに表示する音楽がありません。</string>
+    <!-- why a YouTube Music page has nothing (12-27) -->
+    <string name="ytm_lost_title">YouTube Musicのログインが切れました</string>
+    <string name="ytm_lost_body">もう一度ログインすると音楽が表示されます。</string>
+    <string name="ytm_lost_again">もう一度ログイン</string>
+    <string name="ytm_none_title">YouTube Musicがこのアカウントに音楽を送っていません</string>
+    <string name="ytm_none_body">韓国では、YouTube Musicのメンバーシップ（YouTube Premium）がないアカウントに音楽は表示されません。</string>
+    <string name="ytm_none_out_title">YouTube Musicから音楽が届きませんでした</string>
+    <string name="ytm_none_out_body">ログインすると変わることがあります。</string>
+    <string name="ytm_unread_title">YouTube Musicの応答をSirenが読み取れませんでした</string>
+    <string name="ytm_unread_body">もう一度試しても同じ場合は、設定の自己診断を送ってください。</string>
+    <string name="ytm_closed_title">このリストは今のアカウントでは開けません</string>
+    <string name="ytm_closed_body">別のアカウントのリストか、YouTube Musicがこのアカウントに表示しないリストです。</string>
+    <string name="ytm_other_account">アカウントを変更</string>
 </resources>

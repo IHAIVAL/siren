@@ -194,17 +194,17 @@ object Dock {
     /**
      * Where the player grows out of in the window [win] (old NowPlaying miniR / miniArt): the music bar over the pages'
      * whole width, [folded] between the two buttons; on the standing bar its foot, as wide around the cover as at its sides;
-     * [start] dp of the window at its left are not the pages' (the PC's library).
+     * on a tablet with the library's column the row along its foot.
      */
-    fun spot(win: WindowSpec, folded: Boolean = false, start: Float = 0f): com.oneuibook.siren.next.layout.BarSpot {
+    fun spot(win: WindowSpec, folded: Boolean = false): com.oneuibook.siren.next.layout.BarSpot {
+        if (PlayBar.on(win)) return PlayBar.spot(win)
         if (stands(win)) {
             val mini = geometry(win.w, win.h, win.insets.bottom, false, 1, 1f, 0f, stand = win.insets).mini!!
             return com.oneuibook.siren.next.layout.BarSpot(mini.copy(t = mini.t - (STAND_W - STAND_ART) / 2f), standArt(mini), words = false, round = CARD_R)
         }
         val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
-        val w = win.w - start
-        val g = geometry(w, win.h, win.insets.bottom, tablet, 4, 1f, if (folded && !tablet && win.w < ROW_MIN_W) 1f else 0f, w)
-        val mini = (g.mini ?: LBox(SIDE, g.pill.t - GAP - MINI_H, w - SIDE, g.pill.t - GAP)).let { if (start == 0f) it else LBox(it.l + start, it.t, it.r + start, it.b) }
+        val g = geometry(win.w, win.h, win.insets.bottom, tablet, 4, 1f, if (folded && !tablet && win.w < ROW_MIN_W) 1f else 0f, win.w)
+        val mini = g.mini ?: LBox(SIDE, g.pill.t - GAP - MINI_H, win.w - SIDE, g.pill.t - GAP)
         return com.oneuibook.siren.next.layout.BarSpot(mini, art(mini, tablet))
     }
 
@@ -219,8 +219,16 @@ object Dock {
     }
 
     /** Where the search field beside the standing bar stands over the foot of an area [h] dp tall, as [pillPlace]. */
-    internal fun fieldPlace(s: Stand, h: Float, raise: () -> Float): PillPlace =
-        PillPlace(top = { h - s.field.t + raise() }, foot = { h - s.field.b + raise() })
+    internal fun fieldPlace(s: Stand, h: Float, raise: () -> Float): PillPlace = fieldPlace(s.field, h, raise)
+    internal fun fieldPlace(field: LBox, h: Float, raise: () -> Float): PillPlace =
+        PillPlace(top = { h - field.t + raise() }, foot = { h - field.b + raise() })
+
+    /** The search field's pill at the foot of a page [w] dp wide from [l] on, by the tablet's rail of icons ([LibrarySide]): as high as beside the standing bar. */
+    internal fun footField(l: Float, w: Float, h: Float, nav: Float): LBox {
+        val bottom = h - maxOf(nav + RAISE, 10f)
+        val fw = minOf(w - 2f * SIDE, MAX_W)
+        return LBox(l + (w - fw) / 2f, bottom - STAND_FIELD_H, l + (w + fw) / 2f, bottom)
+    }
 
     /** The height the bar covers above the area's foot (the pages pad by this); none where it stands beside the pages. */
     fun chrome(g: Geo, h: Float): Float = if (g.stand != null) 0f else h - minOf(g.pill.t, g.mini?.t ?: g.pill.t)

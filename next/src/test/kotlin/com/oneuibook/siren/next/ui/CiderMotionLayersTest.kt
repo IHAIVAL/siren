@@ -25,6 +25,8 @@ import org.robolectric.annotation.GraphicsMode
  * docs/STUTTER_ROUND5_PLAN.md §10-4: from half of the lyrics' way on each frame drew 17 layers off the screen, 5.6 windows' worth of
  * pixels, and some of them held nothing but another as large. Those are one now: the real player, frame by frame, is the same
  * picture to the pixel as with the layers of 3.22.0 (the diagnosis' own switches, [Trial]), and draws no more of them than this.
+ * §11-5 F1: the mirror is drawn without a layer since. That one is the same but for the last figure of a colour, as a layer rounds what is
+ * in it and one paint does not ([com.oneuibook.siren.next.look.StageLayerTest] has both unrounded).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -51,12 +53,13 @@ class CiderMotionLayersTest : PlayerRig() {
     @After fun back() { Trial.set(emptySet()); LyricsHooks.probe = LyricsHooks.PROBE_NONE }
 
     private val was by lazy { bmp.copy(Bitmap.Config.ARGB_8888, true) }
+    private val lately by lazy { bmp.copy(Bitmap.Config.ARGB_8888, true) }
     private fun picture(to: Bitmap): Counting = Counting(to).also { to.eraseColor(0); act.window.decorView.draw(it) }
     private fun switch(all: Set<Trial>) { Trial.set(all); Snapshot.sendApplyNotifications(); root(act.window.decorView)?.measureAndLayoutForTest() }
-    private fun apart(): Int {
+    private fun apart(one: Bitmap, two: Bitmap, by: Int): Int {
         val n = bmp.width * bmp.height
-        val a = IntArray(n).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }; val b = IntArray(n).also { was.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
-        return a.indices.count { a[it] != b[it] && (0..16 step 8).any { c -> kotlin.math.abs((a[it] shr c and 255) - (b[it] shr c and 255)) > rounding } }
+        val a = IntArray(n).also { one.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }; val b = IntArray(n).also { two.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
+        return a.indices.count { a[it] != b[it] && (0..16 step 8).any { c -> kotlin.math.abs((a[it] shr c and 255) - (b[it] shr c and 255)) > by } }
     }
 
     /** How far a channel may be off: not at all. */
@@ -75,12 +78,17 @@ class CiderMotionLayersTest : PlayerRig() {
             if (f % each != 0) continue
             val now = picture(bmp)
             most.layers = maxOf(most.layers, now.layers); most.px = maxOf(most.px, now.px)
+            fun off(d: Int, than: Any) { if (d > 0) wrong += "$what, frame $f, lyrics %.3f: %d pixels are others than %s".format(motion.lyrics.value, d, than) }
+            // the mirror in its layer, as in 26.1227.1: two of 255 off, three at one place in ten thousand
+            switch(setOf(Trial.MIRROR_LAYER))
+            picture(lately)
+            off(apart(bmp, lately, 3), "with the mirror's layer, by more than 3")
+            off(apart(bmp, lately, 2).let { if (it <= bmp.width * bmp.height / 10_000) 0 else it }, "with the mirror's layer, by more than 2")
             for (t in Trial.AS_IT_WAS.map { setOf(it) } + setOf(Trial.AS_IT_WAS)) {
-                switch(t)
+                switch(t + Trial.MIRROR_LAYER)
                 val old = picture(was)
                 most.layersWas = maxOf(most.layersWas, old.layers); most.pxWas = maxOf(most.pxWas, old.px)
-                val d = apart()
-                if (d > 0) wrong += "$what, frame $f, lyrics %.3f: %d pixels are others than with %s".format(motion.lyrics.value, d, t)
+                off(apart(lately, was, rounding), "with $t")
             }
             switch(emptySet())
         }
@@ -102,7 +110,8 @@ class CiderMotionLayersTest : PlayerRig() {
             // (the plan counted 17 and 13.1 in 3.22.0; since the lyrics page has no handle (user 12-27) the strip fades on this way, one
             // layer of its own size more, before and after alike)
             assertEquals("the old ones are counted as the plan has them", listOf(18, 13.3), listOf(m.layersWas, Math.round(m.pxWas / 1e5) / 10.0))
-            assertTrue("${m.layers} layers, ${m.px} px", m.layers <= 16 && m.px <= 9.1e6)
+            // (16 and 9.1 in 26.1227.1, with the mirror's as large as the window)
+            assertTrue("${m.layers} layers, ${m.px} px", m.layers <= 15 && m.px <= 6.8e6)
         }
     }
 

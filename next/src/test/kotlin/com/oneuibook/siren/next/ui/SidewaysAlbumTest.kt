@@ -49,7 +49,7 @@ abstract class SidewaysPages : SmallMotionRig() {
         settle(600); m.open(Route.Detail(item)); settle(2000)
     }
 
-    private fun placed(n: SemanticsNode): LBox = n.positionInRoot.let { LBox.ltwh(it.x / dd, it.y / dd, n.size.width / dd, n.size.height / dd) }
+    protected fun placed(n: SemanticsNode): LBox = n.positionInRoot.let { LBox.ltwh(it.x / dd, it.y / dd, n.size.width / dd, n.size.height / dd) }
     /** Where all of the node tagged [tag] is, dp, also what is outside the window of it. */
     protected fun part(tag: String): LBox = partIfMade(tag) ?: error("no $tag")
     /** [part], null while its list has let it go. */
@@ -94,13 +94,14 @@ class SidewaysAlbumTest : SidewaysPages() {
         turned()
     }
 
-    private fun bars(): List<LBox> = Dock.drawn!!.let { listOfNotNull(it.pill, it.mini) }
+    // (a tablet on its side has the row that plays along its foot, and no tabs there: 12-27)
+    private fun bars(): List<LBox> = if (PlayBar.on(spec())) listOf(PlayBar.box(spec())) else Dock.drawn!!.let { listOfNotNull(it.pill, it.mini) }
     private fun apart(a: LBox, b: LBox) = a.r <= b.l + 0.01f || b.r <= a.l + 0.01f || a.b <= b.t + 0.01f || b.b <= a.t + 0.01f
 
     private fun page(what: String, atLeast: Int) {
         val before = look(whole)
         // (a bar at the right is over no song)
-        val foot = bars().minOf { if (Dock.drawn!!.stand == null && it.t > h / 2f && it.r > song(1)!!.l) it.t else h }
+        val foot = bars().minOf { if ((PlayBar.on(spec()) || Dock.drawn!!.stand == null) && it.t > h / 2f && it.r > song(1)!!.l) it.t else h }
         val seen = songs(0f, foot)
         assertTrue("$what: songs on the first screen $seen", seen.size >= atLeast && seen.first() == 1)
         val cover = part(TAG_ALBUM_HERO); val play = part(TAG_ALBUM_PLAY); val first = song(1)!!

@@ -3,19 +3,26 @@ package com.oneuibook.siren.next.ytm
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
+import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.Window
 import android.webkit.CookieManager
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.TextView
 import com.oneuibook.siren.next.web.PageClient
+import java.lang.ref.WeakReference
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /**
  * YouTube Music sign-in (YTM mode, docs/YTM_MODE.md): Google's own sign-in page in a full-screen WebView; once it lands
@@ -46,9 +53,100 @@ object YtmLogin {
         return h == "youtube.com" || h.endsWith(".youtube.com")
     }
 
-    /** Opens the sign-in window; [done] gets true once an account was kept. */
+    /** What a page of the sign-in may do: YouTube's scripts, but no file, and nothing of the app's. */
     @SuppressLint("SetJavaScriptEnabled")
+    private fun WebView.settle() {
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
+        // (Google refuses sign-in in a page that says it is a WebView: the "; wv" mark is taken out of the user agent)
+        settings.userAgentString = settings.userAgentString.replace("; wv", "")
+    }
+
+    // ---- a sign-in that YouTube stopped taking
+
+    private const val RENEW_MS = 15_000L
+    /** How long the page has, once it is there, to renew its cookies. */
+    private const val SETTLE_MS = 4_000L
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    /** The page being asked, and the sign-in window. Main thread. */
+    private var asking: Asking? = null
+    private var window = WeakReference<Dialog>(null)
+    private val signingIn get() = window.get()?.let { it.isShowing && it.ownerActivity?.isDestroyed != true } == true
+    /** Tests look at the page. */
+    internal var page: (Context) -> WebView = ::WebView
+
+    /** Siren's own YouTube page could not be asked whether somebody is signed in there. */
+    class Unasked(why: String) : Exception(why)
+
+    /**
+     * The account's cookie as it is now, read from YouTube Music's page in the app's own browser, where the user signed in: the
+     * page is loaded unseen, which renews its cookies as in any browser, and closed again. Null when nobody is signed in there.
+     * For [YtmSession] alone, which asks when YouTube answered a request as a stranger's. A worker thread.
+     */
+    @Throws(Unasked::class)
+    fun renewed(ctx: Context): String? {
+        if (Looper.myLooper() == Looper.getMainLooper()) throw Unasked("asked on the main thread")
+        val got = ArrayBlockingQueue<Result<String?>>(1)
+        main.post {
+            when {
+                signingIn -> got.offer(Result.failure(Unasked("the sign-in is open")))
+                else -> runCatching { asking?.end(Result.failure(Unasked("asked anew"))); Asking(ctx, got).also { asking = it }.load() }
+                    .onFailure { stopAsking("no web page"); got.offer(Result.failure(Unasked("no web page"))) }
+            }
+        }
+        try {
+            return (got.poll(RENEW_MS, TimeUnit.MILLISECONDS) ?: throw Unasked("no answer")).getOrThrow()
+        } finally {
+            main.post { stopAsking("late") }
+        }
+    }
+
+    private fun stopAsking(why: String) { asking?.end(Result.failure(Unasked(why))) }
+
+    /** YouTube Music's page, loaded unseen for its cookies. Main thread. */
+    private class Asking(ctx: Context, private val got: ArrayBlockingQueue<Result<String?>>) {
+        private val web = page(ctx)
+        private var over = false
+        private val read = Runnable {
+            val cookies = CookieManager.getInstance()
+            cookies.flush()
+            end(Result.success(cookies.getCookie(YtmCatalog.ORIGIN)?.takeIf { YtmAuth.sapisid(it) != null }))
+        }
+
+        fun load() {
+            CookieManager.getInstance().setAcceptCookie(true)
+            web.settle()
+            web.webViewClient = object : PageClient() {
+                override fun gone(view: WebView) = end(Result.failure(Unasked("the page's engine ended")))
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = !isAllowed(request.url.toString())
+                override fun onPageFinished(view: WebView, url: String?) { main.removeCallbacks(read); if (!over) main.postDelayed(read, SETTLE_MS) }
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (request.isForMainFrame) end(Result.failure(Unasked("the page did not load")))
+                }
+            }
+            web.loadUrl(YtmCatalog.ORIGIN + "/")
+        }
+
+        fun end(r: Result<String?>) {
+            if (over) return
+            over = true
+            if (asking === this) asking = null
+            main.removeCallbacks(read)
+            got.offer(r)
+            web.destroy()
+        }
+    }
+
+    // ---- the window
+
+    /** Opens the sign-in window; [done] gets true once an account was kept. */
     fun open(a: Activity, done: (Boolean) -> Unit = {}) {
+        stopAsking("the sign-in opened")
+        // (with the cookies of a sign-in that YouTube no longer takes the window would close at once and keep that one again)
+        val dead = if (Ytm.session?.isOver == true) YtmAuth.playerCookie() else null
+        if (dead != null) forgetCookies()
         val d = Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         d.setOwnerActivity(a)
@@ -58,18 +156,13 @@ object YtmLogin {
         cookies.setAcceptCookie(true)
         val web = WebView(a)
         cookies.setAcceptThirdPartyCookies(web, true)
-        web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = true
-        web.settings.allowFileAccess = false
-        web.settings.allowContentAccess = false
-        // (Google refuses sign-in in a page that says it is a WebView: the "; wv" mark is taken out of the user agent)
-        web.settings.userAgentString = web.settings.userAgentString.replace("; wv", "")
+        web.settle()
         var kept = false
         var sentToMusic = false
         fun check(url: String?) {
             if (kept || !onYouTube(url)) return
             val c = cookies.getCookie(YtmCatalog.ORIGIN)
-            if (c != null && YtmAuth.save(c)) {
+            if (c != null && c != dead && YtmAuth.save(c)) {
                 kept = true
                 cookies.flush()
                 runCatching { d.dismiss() }
@@ -108,6 +201,7 @@ object YtmLogin {
             done(kept)
         }
         d.show()
+        window = WeakReference(d)
         web.loadUrl(START)
     }
 
@@ -117,6 +211,11 @@ object YtmLogin {
      */
     fun signOut() {
         YtmAuth.signOut()
+        stopAsking("signed out")
+        forgetCookies()
+    }
+
+    private fun forgetCookies() {
         runCatching {
             val cm = CookieManager.getInstance()
             for ((url, domains) in listOf(

@@ -28,16 +28,33 @@ internal object RecordedLayers {
 
     fun of(decor: View): Seen {
         var n = 0; val waiting = ArrayList<Pair<Any, String>>()
+        each(decor) { layer ->
+            n++
+            val size = field(layer, "size") as? Long
+            if (size != null && field(layer, "isDirty") == true) waiting += layer to "${(size shr 32).toInt()}x${size.toInt()}"
+        }
+        return Seen(n, waiting)
+    }
+
+    /** The sizes of those that are a picture off the screen of their own, seen or not: each is memory on the phone's graphics side for as long as it stands. */
+    fun apart(decor: View): List<Pair<Int, Int>> {
+        val out = ArrayList<Pair<Int, Int>>()
+        each(decor) { layer ->
+            val gl = field(layer, "graphicsLayer") ?: error("a layer keeps its picture elsewhere now: ${layer.javaClass}")
+            // (1 = Offscreen; 3 = SrcOver)
+            if (call(gl, "getCompositingStrategy") == 1 || call(gl, "getBlendMode") != 3 || call(gl, "getColorFilter") != null || call(gl, "getRenderEffect") != null)
+                (call(gl, "getSize") as Long).let { out += (it shr 32).toInt() to it.toInt() }
+        }
+        return out
+    }
+
+    private fun each(decor: View, on: (Any) -> Unit) {
         fun node(node: Any) {
             val chain = call(node, "getNodes")
             val inner = call(chain, "getInnerCoordinator")
             var at = call(chain, "getOuterCoordinator")
             while (at != null) {
-                call(at, "getLayer")?.let { layer ->
-                    n++
-                    val size = field(layer, "size") as? Long
-                    if (size != null && field(layer, "isDirty") == true) waiting += layer to "${(size shr 32).toInt()}x${size.toInt()}"
-                }
+                call(at, "getLayer")?.let(on)
                 if (at === inner) break
                 at = call(at, "getWrapped")
             }
@@ -45,6 +62,5 @@ internal object RecordedLayers {
             for (k in (field(kids, "content") as Array<*>).take(call(kids, "getSize") as Int)) node(k!!)
         }
         node(root(decor)!!)
-        return Seen(n, waiting)
     }
 }

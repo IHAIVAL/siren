@@ -413,6 +413,8 @@ impl Exchange {
     pub fn push(&mut self, peers: &[String]) -> Vec<Word> {
         let mut out = Vec::new();
         if std::mem::take(&mut self.songs_read) {
+            // (the rows of a playlist find their files with nobody in reach too)
+            self.kinds.iter_mut().for_each(|k| k.prepare());
             out.extend(peers.iter().map(|p| self.digest(p)));
         }
         for k in &mut self.kinds {

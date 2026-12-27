@@ -64,10 +64,10 @@ class Found(
         SearchKind.VIDEOS -> videos
     }
 
-    /** The top result for the term [q] typed: the source's own, else an artist or album named just so, else the first song. */
-    fun best(q: String): Hit? =
-        top?.let { u -> (artists + songs + albums + playlists + videos + shows + books).firstOrNull { it.item.uri == u } }
-            ?: SearchPeek.order(q, songs, albums, artists, SearchPeek.Shape(1, 1, 1)) { it.item.title }.firstOrNull()
+    /** The top result for the term [q] typed: the source's own, else an artist or album named just so, else the first song; none that stands on the page already ([had]). */
+    fun best(q: String, had: (Hit) -> Boolean = { false }): Hit? =
+        top?.let { u -> (artists + songs + albums + playlists + videos + shows + books).firstOrNull { it.item.uri == u } }?.takeUnless(had)
+            ?: SearchPeek.order(q, songs.filterNot(had), albums, artists, SearchPeek.Shape(1, 1, 1)) { it.item.title }.firstOrNull()
             ?: videos.firstOrNull() ?: playlists.firstOrNull() ?: shows.firstOrNull() ?: books.firstOrNull()
 
     /** The rows [q] is in, by title or artist (its songs a queue of their own). */
@@ -176,6 +176,8 @@ class SearchUi(
     /** The kinds' chips, and the one picked. */
     val kinds: List<SearchKind>, val kind: SearchKind?,
     val terms: List<String> = emptyList(),
+    /** The liked songs the term finds, before everything the sources have; they are there before any source's answer is. */
+    val liked: List<Hit> = emptyList(),
     /** The top result; [topBone]: its place is kept, the source that names it hasn't answered. */
     val top: Hit? = null, val topBone: Boolean = false,
     val songs: List<Hit> = emptyList(), val songBones: Int = 0, val allSongs: Boolean = false,
@@ -191,6 +193,9 @@ class SearchUi(
     /** YouTube Music, signed out, gave no song: where to sign in. */
     val signIn: Boolean = false,
 ) {
+    /** [h] is an earlier term's row. */
+    fun isFaint(h: Hit): Boolean = h.src in faint && liked.none { it === h }
+
     /** [LIST]: while typing, and until a search sent has something new to show; [RESULTS]: the card, the songs and the shelves. */
     enum class View { EMPTY, LIST, RESULTS, NO_SOURCE }
 
@@ -199,6 +204,10 @@ class SearchUi(
         const val TYPED_SONGS = 3
         const val PICK_SONGS = 4
         const val CARD_SONGS = 4
+        /** Liked songs while typing; after Enter over the card, and there where two stand beside each other. */
+        const val TYPED_LIKED = 2
+        const val LIKED = 3
+        const val WIDE_LIKED = 4
         /** Videos under YouTube Music's songs. */
         const val VIDEOS = 3
         const val EPISODES = 5
@@ -221,8 +230,8 @@ class SearchUi(
             return if (waiting) head + rest else head + first.drop(head.size).but(rest).take(n - head.size - rest.size) + rest
         }
 
-        /** [signedIn]: to YouTube Music. [kindList]: the picked kind's own list from YouTube Music, when it has come. */
-        fun of(ask: SearchAsk, terms: List<String>, signedIn: Boolean = true, kindList: Found? = null, answer: (Source) -> Answer?): SearchUi {
+        /** [signedIn]: to YouTube Music. [kindList]: the picked kind's own list from YouTube Music, when it has come. [liked]: the liked songs found. */
+        internal fun of(ask: SearchAsk, terms: List<String>, signedIn: Boolean = true, kindList: Found? = null, liked: LikedFound? = null, answer: (Source) -> Answer?): SearchUi {
             val kinds = SearchKind.of(ask.scope, ask.picking, ask.from)
             val kind = ask.kind?.takeIf { it in kinds }
             // (S3: the sources over the network take their places one after the other, so what a slower one brings only
@@ -249,33 +258,45 @@ class SearchUi(
             val found = shownFrom.mapNotNull { got.getValue(it).found }
             val listed = if (view == View.LIST) SearchPeek.suggestions(ask.q, terms) else emptyList()
             // (songs picked for a shared playlist: which source's song goes in is the choice, so each stays a row)
-            fun songsOf(l: List<List<Hit>>) = if (ask.picking) l else SearchMerge.of(l)
+            // (the letters before's liked songs stay for the moment the new ones are looked for, as the other rows do)
+            val likes = liked?.takeIf { !ask.picking && (it.q == ask.q || view == View.LIST) }
+            /** The liked songs and the sources' songs, each told from the others. */
+            fun songsOf(l: List<List<Hit>>): Pair<List<Hit>, List<List<Hit>>> {
+                if (ask.picking) return emptyList<Hit>() to l
+                val n = likes?.lists?.size ?: 0
+                val all = SearchMerge.of(likes?.lists.orEmpty() + l)
+                return likes?.rows(all.take(n)).orEmpty() to all.drop(n)
+            }
             if (kind != null) {
                 val lists = shownFrom.map { s -> (kindList?.takeIf { s == Source.YTM && it.q == ask.q } ?: got.getValue(s).found)?.of(kind).orEmpty() }
-                val rows = (if (kind == SearchKind.SONGS) songsOf(lists) else lists)
-                    .flatMapIndexed { i, l -> if (shownFrom[i] == Source.LOCAL) l.take(LOCAL_ROWS) else l }.distinctBy { it.song }
+                val (first, others) = if (kind == SearchKind.SONGS) songsOf(lists) else emptyList<Hit>() to lists
+                val rows = (first + others.flatMapIndexed { i, l -> if (shownFrom[i] == Source.LOCAL) l.take(LOCAL_ROWS) else l }).distinctBy { it.song }
                 val asking = got.values.any { it.asking && it.found == null } ||
                     (view == View.RESULTS && kindList == null && kind != SearchKind.PLAYLISTS && got[Source.YTM]?.asking == true)
                 return SearchUi(ask, view, kinds, kind, listed, rows = rows, songBones = if (asking) 6 else 0, faint = faint, failed = failures(ask, got),
                     nothing = ask.sent && rows.isEmpty() && got.values.none { it.asking || it.failed != null })
             }
-            val merged = songsOf(shownFrom.map { got.getValue(it).found?.songs.orEmpty() })
+            val (allLiked, merged) = songsOf(shownFrom.map { got.getValue(it).found?.songs.orEmpty() })
+            val likedRows = allLiked.take(if (view == View.LIST) TYPED_LIKED else if (ask.cols > 1) WIDE_LIKED else LIKED)
+            val likedSongs = likedRows.mapTo(HashSet()) { it.song }
+            // (a song that stands among the liked ones is not the top result's card too: the next best is)
+            val had = if (likedRows.isEmpty()) emptySet() else merged.flatten().filter { it.song in likedSongs }.mapTo(HashSet()) { it.key }
             // whose top result leads: the first source's over the network (this device's last), once it can say
             var unnamed = false
             var best: Hit? = null
             for (s in far + ask.from.filter { it == Source.LOCAL }) {
                 val a = got.getValue(s)
                 if (a.asking && (a.found == null || (!a.found.whole && a.found.top == null))) { unnamed = true; break }
-                best = a.found?.best(ask.q)
+                best = a.found?.best(ask.q) { it.key in had }
                 if (best != null) break
             }
             val top = if (ask.picking) null else best?.let { b -> merged.flatten().firstOrNull { it.key == b.key } ?: b }
-            val songs = merged.map { l -> l.filter { it.song !== top?.song } }
+            val songs = merged.map { l -> l.filter { it.song !== top?.song && it.song !in likedSongs } }
             val waiting = got.values.any { it.asking && it.found == null }
             if (view == View.LIST) {
                 val shape = SearchPeek.shape(ask.scope)
                 fun next(l: (Found) -> List<Hit>, n: Int) = found.flatMap { f -> l(f).filter { it !== top }.take(n) }
-                return SearchUi(ask, view, kinds, null, listed, top, topBone = unnamed && !ask.picking && SearchPeek.asks(ask.q),
+                return SearchUi(ask, view, kinds, null, listed, likedRows, top, topBone = unnamed && !ask.picking && SearchPeek.asks(ask.q),
                     songs = mix(if (ask.picking) PICK_SONGS else TYPED_SONGS, songs, waiting),
                     rows = next({ it.albums }, shape.albums) + next({ it.artists }, shape.artists), faint = faint)
             }
@@ -291,13 +312,13 @@ class SearchUi(
             fun shelf(k: SearchKind?, shows: Boolean, l: (Found) -> List<Hit>) = found.flatMap(l).takeIf { it.isNotEmpty() }?.let { SearchShelf(k, shows, it, late = it[0].src != first) }
             val shelves = listOfNotNull(shelf(SearchKind.ALBUMS, false) { it.albums }, shelf(SearchKind.ARTISTS, false) { it.artists }, shelf(SearchKind.PLAYLISTS, false) { it.playlists },
                 shelf(null, true) { it.shows }, shelf(null, false) { it.books })
-            return SearchUi(ask, view, kinds, null, emptyList(), top, topBone = unnamed && !ask.picking,
+            return SearchUi(ask, view, kinds, null, emptyList(), likedRows, top, topBone = unnamed && !ask.picking,
                 songs = shown, songBones = bones,
-                allSongs = !whole && bones == 0 && shown.isNotEmpty() && (youtube || songs.flatten().distinctBy { it.song }.size > shown.size),
+                allSongs = !whole && bones == 0 && ((shown.isNotEmpty() && (youtube || songs.flatten().distinctBy { it.song }.size > shown.size)) || allLiked.size > likedRows.size),
                 // (songs picked for a shared playlist: the term's videos are listed whole under the results, [PickVideos])
                 videos = if (ask.picking) emptyList() else found.flatMap { it.videos }.filter { it !== top }.take(VIDEOS),
                 shelves = shelves, shelfBone = waiting && shelves.isEmpty(), episodes = found.flatMap { it.episodes }.take(EPISODES), faint = faint, failed = failures(ask, got),
-                nothing = found.all { it.empty } && got.values.none { it.asking || it.failed != null },
+                nothing = found.all { it.empty } && likedRows.isEmpty() && got.values.none { it.asking || it.failed != null },
                 signIn = youtube && !signedIn && got.getValue(Source.YTM).found?.let { it.whole && it.songs.isEmpty() && it.videos.isEmpty() } == true)
         }
 

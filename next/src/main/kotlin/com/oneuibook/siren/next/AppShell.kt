@@ -304,6 +304,8 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         // to the window's top (docs/CIDER_MOTION_PLAN.md 8-3; over the whole window it was open after 280dp, old
         // MainActivity.OPEN_DRAG_DP, and ran away from the finger)
         val barFolded = remember { mutableStateOf(false) }
+        // (a tablet on its side has the library's column at its left in place of the tabs)
+        val column = com.oneuibook.siren.next.ui.rememberColumnWay(kind, win, motion)
         val spot = remember(win) { { com.oneuibook.siren.next.ui.Dock.spot(win, barFolded.value && app.browse.nav.collapses.value) } }
         val lift = remember(spot) { { dy: Float -> motion.drag(motion.open, -dy / com.oneuibook.siren.next.layout.Layout.openTravel(spot())); Unit } }
         // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or pulled far enough when not flung down)
@@ -326,15 +328,19 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }
             PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }, keepPages = true) { mod, room ->
                 val lines = remember(win) { com.oneuibook.siren.next.layout.SplitShare.pageWidths(kind, win.w) }
-                val besideW by remember(room, lines) { androidx.compose.runtime.computedStateOf { com.oneuibook.siren.next.browse.SplitMove.rest(room.beside(), lines) } }
-                val move = remember(besideW, motion, lines, room) { if (besideW > 0f) com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines, room.beside) else null }
+                val besideW by remember(room, lines, column) { androidx.compose.runtime.computedStateOf { room.beside().let { column?.rest(it) ?: com.oneuibook.siren.next.browse.SplitMove.rest(it, lines) } } }
+                remember(room, column) { column?.beside(room) }
+                val move = remember(besideW, motion, lines, room, column) {
+                    if (besideW <= 0f) null else column?.move(besideW, room.beside) ?: com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines, room.beside)
+                }
                 // (b83 item 7: an album page's moving cover stops under the player: a phone's player over the pages, the
                 // split's player at full screen)
                 val covered = remember(besideW, motion) {
                     if (besideW > 0f) ({ motion.expand.value >= 1f }) else ({ motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE })
                 }
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
-                    Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured, pageW = room.now) { motion.run(motion.open, 1f) }
+                    Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured, pageW = room.now, column = column,
+                        row = { back -> com.oneuibook.siren.next.ui.PlayBar(app, win, motion, back, plateau, lift, letGo) }) { motion.run(motion.open, 1f) }
                 }
             }
         }

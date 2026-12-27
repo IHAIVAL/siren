@@ -170,10 +170,14 @@ class MenuHost {
 
 val LocalMenus = staticCompositionLocalOf<MenuHost?> { null }
 
+/** Whose buttons these are where the same ones are in two places of the window ([PlayBar], and the player shut under its foot): the places are kept apart. */
+internal val LocalAnchorsOf = staticCompositionLocalOf { "" }
+
 /** Marks a button a menu grows out of (its bounds in the window, kept current). */
 fun Modifier.menuAnchor(key: String): Modifier = composed {
     val h = LocalMenus.current
-    if (h == null) this else onGloballyPositioned { h.anchors[key] = it.boundsInRoot() }
+    val name = LocalAnchorsOf.current + key
+    if (h == null) this else onGloballyPositioned { h.anchors[name] = it.boundsInRoot() }
 }
 
 /** On the app's root: where each touch goes down, before anything under it takes it (for [MenuHost.anchor]). */

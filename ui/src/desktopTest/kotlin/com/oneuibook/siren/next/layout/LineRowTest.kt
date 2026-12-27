@@ -7,15 +7,15 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The PC's layout 3: the plateau in one row, and the player that grows out of it over the whole window. */
+/** The plateau in one row, along a tablet's foot, and the player that grows out of it over the whole window. */
 class LineRowTest {
-    private fun row(w: Float) = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H))
+    private fun row(w: Float, volume: Boolean = true) = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, volume = volume))
     private val buttons = listOf(Part.ACTIONS, Part.MORE, Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT, Part.WORDS, Part.QUEUE, Part.DEVICE)
 
     /** From the narrowest window with a row to a wide one: nothing over anything else, nothing out of the row. */
     @Test fun `everything on the row has its own place`() {
-        for (w in 824..1904 step 8) {
-            val r = row(w.toFloat())
+        for (volume in listOf(true, false)) for (w in 824..1904 step 8) {
+            val r = row(w.toFloat(), volume)
             assertEquals(PlateauRows.LINE_H, r.height, 0f)
             // (the bar's touch reaches up to the buttons over it, and a name's box over its letters: by what is drawn)
             val shown = r.items.filter { it.value.alpha > 0f }.mapValues { (p, i) ->
@@ -34,8 +34,8 @@ class LineRowTest {
     }
 
     @Test fun `every button takes a finger, and the names keep their room`() {
-        for (w in 824..1904 step 8) {
-            val r = row(w.toFloat())
+        for (volume in listOf(true, false)) for (w in 824..1904 step 8) {
+            val r = row(w.toFloat(), volume)
             for (p in buttons) assertTrue("$w: $p", r[p].box.w >= 43.99f && r[p].box.h >= 43.99f)
             assertTrue("$w", r[Part.TITLE].box.w >= PlateauRows.LINE_NAMES)
         }
@@ -46,6 +46,16 @@ class LineRowTest {
         val r = row(1264f)
         assertTrue(r[Part.VOLUME].alpha == 1f && r[Part.VOLUME].box.w >= PlateauRows.LINE_VOLUME_MIN)
         assertTrue("${r[Part.QUALITY].box.w}", r[Part.QUALITY].alpha == 1f && r[Part.QUALITY].box.w >= 128f)
+    }
+
+    /** A tablet has keys for its volume (user card 2026-12-27, the row along its foot): the row has none, and the quality has its room. */
+    @Test fun `without the volume the quality has the room beside the buttons`() {
+        for (w in 1180..1400 step 4) {
+            val r = row(w.toFloat(), volume = false)
+            assertEquals("$w", 0f, r[Part.VOLUME].alpha, 0f)
+            assertEquals("$w: the last button at the row's end", row(w.toFloat())[Part.VOLUME].box.r, r[Part.DEVICE].box.r, 0.01f)
+            assertTrue("$w: ${r[Part.QUALITY].box.w}", r[Part.QUALITY].alpha == 1f && r[Part.QUALITY].box.w >= 128f && r[Part.QUALITY].box.r <= r[Part.WORDS].box.l)
+        }
     }
 
     /** The other forms know nothing of the row's own parts. */

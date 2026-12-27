@@ -513,6 +513,24 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     }
 
     /**
+     * Out of the row along a tablet's foot ([PlayBar]) with [p], the lyrics or the queue, open in it. Shut, nobody sees the
+     * player: [p] is there at once, and it grows to where it stands with it.
+     */
+    fun openWith(p: Panel) {
+        val words = p == Panel.LYRICS
+        if (open.value > 0f) {
+            if (!words) openQueue() else if (first() != Panel.LYRICS) toggleLyrics()
+            run(open, 1f)
+        } else scope.launch {
+            dropSecond(); info = false
+            lyrics.snapTo(if (words) 1f else 0f); sheet.snapTo(if (words) 0f else 1f)
+            // (the pane is as wide as that asks from the start: one way, not the pane's beside the player's)
+            lines?.takeIf { it.atFirst() }?.toSecond?.invoke(if (words) lyrics else sheet)
+            run(open, 1f)
+        }
+    }
+
+    /**
      * The lyrics' ☰: on the tablet's full window the queue beside them, and gone again, as the queue's own lyrics capsule
      * does for the lyrics (user 12-23 "가사 펼치고재생중들어가면 삼분할이 아니라대체됨"; it was old `if (panel == 1)
      * setPanel(2)`: the queue took the lyrics' place, and nothing at all while the lyrics were the second pane, "안눌림").

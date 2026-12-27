@@ -120,7 +120,10 @@ object SplitShare {
         lines(kind, w).let { if (it.isEmpty()) it else listOf(it[0], it[if (panel) 2 else 1]) }
 
     /** The pages' widths beside the player on each of the [lines] in a window [w] wide, dp. */
-    fun pageWidths(kind: WindowKind, w: Float): List<Float> = lines(kind, w).map { (w - BAND) * (1f - it) }
+    fun pageWidths(kind: WindowKind, w: Float): List<Float> = lines(kind, w).map { pages(w, it) }
+
+    /** The pages' width beside a player of [share]. */
+    fun pages(w: Float, share: Float): Float = (w - BAND) * (1f - share)
 
     /** A flick faster than this (dp/s) picks the line it goes towards, else the nearer one. */
     const val SNAP_FLING = 600f
@@ -206,4 +209,40 @@ object SplitShare {
         val hi = 1f - SIDE_MIN / span
         return if (lo > hi) 0.5f else share.coerceIn(lo, hi)
     }
+}
+
+/**
+ * What a tablet on its side has of the PC's window (user card 2026-12-27 10:32 KST "② 열 + 재생 막대 + 곡 표"): the places
+ * and the user's lists in a column at the left instead of the tabs at the foot, and the songs' albums and lengths in their
+ * rows. Nowhere else: an upright tablet, a narrower window, the folds, the phone and the PC stay as they are ([on]).
+ *
+ * The column has its names while the pages' area, the column in it, has room for them ([NAMED_FROM]); else it is a rail of
+ * icons. The card takes back "내비게이션도 줄이지 않습니다" of 12-03 for this column alone.
+ */
+object LibraryColumn {
+    /** The column with its names and as a rail, dp, the room round its card counted in. */
+    const val NAMED_W = 264f
+    const val RAIL_W = 76f
+    /** The pages' area from which on it has its names: what a player of a third leaves in the narrowest window that has the column. */
+    const val NAMED_FROM = (SplitShare.THIRDS_MIN_W - SplitShare.BAND) * 2f / 3f - 0.5f
+    /** A page beside it is never laid out narrower than this: the handle, drawn on, covers it. */
+    const val PAGE_MIN = SplitShare.SIDE_MIN
+    /** Beside it a rail's cards are at least this wide, dp: two names run into each other in a page as narrow as a phone. */
+    const val CARD_MIN = 100
+
+    fun on(kind: WindowKind, w: Float): Boolean = kind == WindowKind.TABLET_SPLIT && w >= SplitShare.THIRDS_MIN_W
+    fun named(area: Float): Boolean = area >= NAMED_FROM
+    /**
+     * How much of its names there is beside pages with an [area], 0 (a rail) .. 1: all or nothing with the handle on a line
+     * ([lines]: the areas there, [SplitShare.pageWidths]), and as far from the one to the other as the handle is between two.
+     */
+    fun names(area: Float, lines: List<Float>): Float {
+        fun at(a: Float) = if (named(a)) 1f else 0f
+        val (wide, narrow) = lines.zipWithNext().firstOrNull { (a, b) -> area < a && area > b } ?: return at(area)
+        return lerp(at(narrow), at(wide), (area - narrow) / (wide - narrow))
+    }
+    /** How wide it is with that much of them. */
+    fun width(names: Float): Float = lerp(RAIL_W, NAMED_W, names)
+    /** How wide a page is in an [area] beside the column [column] wide. */
+    fun page(area: Float, column: Float): Float = maxOf(area - column, PAGE_MIN)
 }

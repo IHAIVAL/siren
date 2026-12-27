@@ -1,18 +1,19 @@
 package com.oneuibook.siren.next
 
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
 import com.oneuibook.siren.next.look.glassSource
+import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -39,7 +40,11 @@ import com.oneuibook.siren.next.browse.PagesGroundFollows
 import com.oneuibook.siren.next.browse.collectWhileSeen
 import com.oneuibook.siren.next.browse.pageStart
 import com.oneuibook.siren.next.settings.Ground
+import com.oneuibook.siren.next.browse.PillPlace
 import com.oneuibook.siren.next.ui.BottomBar
+import com.oneuibook.siren.next.ui.ColumnWay
+import com.oneuibook.siren.next.ui.LibrarySide
+import com.oneuibook.siren.next.ui.PlayBar
 import com.oneuibook.siren.next.ui.pictureWhile
 
 /**
@@ -68,10 +73,10 @@ internal fun Pages(
     app: SirenApp, mod: Modifier, win: WindowSpec, kind: WindowKind, actions: BrowseActions, playerOpen: Boolean,
     barFolded: androidx.compose.runtime.MutableState<Boolean>, barCovered: () -> Boolean,
     lift: (Float) -> Unit, letGo: (Float) -> Unit, move: com.oneuibook.siren.next.browse.SplitMove?,
-    /** Over the pages, given what its glass blurs: the PC's row with the places. The bottom bar is then there only while the music is not beside the pages. */
-    top: (@Composable BoxScope.(dev.chrisbanes.haze.HazeState) -> Unit)? = null,
-    /** What the music's own row in [top] covers of the pages' foot, dp: there is no bottom bar then. */
-    rowRoom: Float? = null,
+    /** The library's column at the pages' left ([LibrarySide]), in place of the tabs at the foot; null: they are there. */
+    column: ColumnWay? = null,
+    /** With it, what plays along the window's foot ([PlayBar]), on the glass over the pages. */
+    row: @Composable (HazeState) -> Unit = { },
     /** A finger went down on the music bar. */
     miniDown: () -> Unit = {},
     /** That finger is gone again. */
@@ -127,38 +132,52 @@ internal fun Pages(
     val searching = m.tab == com.oneuibook.siren.next.browse.Tab.SEARCH
     if (Ground.now == Ground.PICTURE) PagesGroundFollows(m.ground, app.store.state, app.art.ready, remember(under) { { under() >= 1f } })
     BoxWithConstraints(mod) {
-        // (beside the window's library, where it has one)
-        // (or beside the bar standing at the right: the pages' backgrounds go on under it, what is on them ends at its side;
-        // at the left it starts clear of a camera's hole there)
-        val stand = win.insets.takeIf { top == null && Dock.stands(win) }
-        val beside = LocalPageHead.current
-        val head = if (stand == null) beside else remember(stand.left, stand.right) {
-            val x = stand.left.dp; val r = (stand.right + Dock.STAND_ROOM).dp
-            com.oneuibook.siren.next.browse.PageHead(start = x, end = r, endNow = { r }) { x }
-        }
+        // (beside the library's column, or beside the bar standing at the right: the pages' backgrounds go on under it, what
+        // is on them ends at its side; at the left it starts clear of a camera's hole there)
+        val stand = win.insets.takeIf { Dock.stands(win) }
+        val head = if (column != null) column.head(playerOpen)
+            else if (stand == null) LocalPageHead.current else remember(stand.left, stand.right) {
+                val x = stand.left.dp
+                com.oneuibook.siren.next.browse.PageHead(start = x, end = (stand.right + Dock.STAND_ROOM).dp) { x }
+            }
         val w = (maxWidth - head.start - head.end).value
         // (the bar has the window without that: narrower pages than this mean the player beside them)
-        val room = win.w - (head.start + head.end).value
+        val room = win.w - head.whole.value
         @Suppress("NAME_SHADOWING") val folded = (folded || previewing) && !searching
         val h = maxHeight.value
         // on a split the player is beside the pages: no music bar there
-        val music = rowRoom == null && (s.track != null || m.opening != null) && (!kind.split || !playerOpen)
+        val music = (s.track != null || m.opening != null) && (!kind.split || !playerOpen)
         // the old Dock: the tablet row in a tablet-sized window (wide, ≥ 840dp: Classic.tabletDock)
         val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
         val places by m.nav.places.collectAsState()
         val folds = folded && collapses && music && Dock.folds(win.w, win.h)
-        val bar = top == null || music
         val barGeo = Dock.geometry(if (stand != null) win.w else w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folds) 1f else 0f, if (stand != null) win.w else room, stand = stand)
-        // (beside the standing bar only the navigation inset is left to keep clear of at the foot)
-        val barH = if (!bar) rowRoom ?: 0f else if (stand != null) foot else Dock.chrome(barGeo, h)
+        // (beside the standing bar only the navigation inset is left to keep clear of at the foot; so it is beside the column
+        // while there is no song, and with one the row's room stays as the player opens and shuts, that no page moves by it)
+        val song = s.track != null || m.opening != null
+        val barH = if (stand != null || column != null && !song) foot else if (column != null) PlayBar.room(win) else Dock.chrome(barGeo, h)
         // (what the bar covers unfolded and with its music, whatever it shows now: a head that stands beside its songs keeps clear of it)
-        val barRoom = remember(stand != null, h, foot, tablet, room, bar) {
-            if (!bar || stand != null) 0f else Dock.chrome(Dock.geometry(room, h, foot, tablet, 1, 1f, 0f, room), h)
+        val barRoom = remember(stand != null, column != null, win, h, foot, tablet, room) {
+            if (stand != null) 0f else if (column != null) PlayBar.room(win) else Dock.chrome(Dock.geometry(room, h, foot, tablet, 1, 1f, 0f, room), h)
         }
         // (the bar and the pages' foot under it go by the one fold)
         val barFold = rememberBarFold(folds)
-        val pillPlace = remember(h, foot, tablet, room, raise, dens) { Dock.pillPlace(h, foot, tablet, room, { barFold.value }) { raise() / dens.density } }
-        val fieldPlace = remember(barGeo.stand, h, raise, dens) { barGeo.stand?.let { Dock.fieldPlace(it, h) { raise() / dens.density } } }
+        val hasSong = rememberUpdatedState(song)
+        val pillPlace = remember(h, foot, tablet, room, raise, dens, column, win) {
+            if (column == null) Dock.pillPlace(h, foot, tablet, room, { barFold.value }) { raise() / dens.density }
+            // (the row comes and goes with the player's way, and stays where it is under the keyboard)
+            else PlayBar.box(win).let { b -> PillPlace({ win.h - b.t }, { win.h - b.b }) { if (hasSong.value) column.row() else 0f } }
+        }
+        val fieldPlace = remember(barGeo.stand, column, pillPlace, barH, win, h, foot, raise, dens) {
+            val up = { raise() / dens.density }
+            // (by the column's rail it is at the page's foot, by its names it is not: asked as the page is laid out, that the column
+            // folding under the handle composes no page. Its height over the foot alone is asked, whatever the page's width)
+            if (column != null) Dock.fieldPlace(Dock.footField(0f, win.w, h, foot), h, up).let { f ->
+                PillPlace({ if (column.rail) f.top() else pillPlace.top() }, { if (column.rail) f.foot() else pillPlace.foot() },
+                    { if (column.rail) f.room() else barH + up() }) { if (column.rail) f.shows() else pillPlace.shows() }
+            }
+            else barGeo.stand?.let { Dock.fieldPlace(it, h, up) }
+        }
         val cover = remember(s.palette) { s.palette.corners.take(3) }
         // (the pages are what the bars' frost blurs, old Glass.Backdrop)
         val backdrop = rememberHazeState()
@@ -169,7 +188,7 @@ internal fun Pages(
             com.oneuibook.siren.next.browse.LocalBarRoom provides barRoom,
             com.oneuibook.siren.next.browse.LocalSplitMove provides move,
             LocalPageHead provides head,
-            com.oneuibook.siren.next.browse.LocalPillPlace provides pillPlace.takeIf { bar && stand == null },
+            com.oneuibook.siren.next.browse.LocalPillPlace provides pillPlace.takeIf { stand == null },
             // (3.7.0 S4: Settings > 플레이어 화면's preview: this window, and whether the player is beside the pages now)
             com.oneuibook.siren.next.settings.LocalPreviewHost provides com.oneuibook.siren.next.settings.PreviewHost(win, kind.split && playerOpen),
             // (b105 item 7: the rails size their cards for the pages' own width)
@@ -177,7 +196,7 @@ internal fun Pages(
             com.oneuibook.siren.next.browse.LocalPageWNow provides widthNow,
             // (12-12 item 2: the song rows' playing mark)
             com.oneuibook.siren.next.browse.LocalNowPlaying provides com.oneuibook.siren.next.browse.nowPlaying(m.opening, s.track?.id?.value, s.playback.playing,
-                s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) })) {
+                s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) }, s.track?.artUrl)) {
             val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
             // (the same ones each time: another width alone does not compose the pages, docs/STUTTER_ROUND5_PLAN.md W4)
             val onWay = remember(under, pictured) {
@@ -187,11 +206,15 @@ internal fun Pages(
                 padding = pagePad, field = fieldPlace, cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on.
                 // ALBUM_STUTTER_PLAN S2: from the first step of the player's way on)
-                paused = { still || under() > 0f || (!kind.split || rowRoom != null) && barCovered() },
+                paused = { still || under() > 0f || !kind.split && barCovered() },
                 beneath = remember(under, ready) { { under().let { if (it >= 1f && !ready()) true else if (it <= 0f) false else null } } })
         }
-        top?.invoke(this, backdrop)
-        if (bar) BottomBar(app, m, if (stand != null) win.w else w, h, barFold, foot, tablet, openPlayer,
+        if (column != null) {
+            val page = rememberUpdatedState(w)
+            LibrarySide(app, actions, column, win, h, remember { { page.value } }, song, backdrop, raise)
+            row(backdrop)
+        }
+        else BottomBar(app, m, if (stand != null) win.w else w, h, barFold, foot, tablet, openPlayer,
             if (stand != null) Modifier else Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = if (stand != null) win.w else room,
             onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered, onMiniDown = miniDown, onMiniUp = miniUp, sink = { UnderPlayer.sink(under()) }, seen = seen,
             stand = stand, raise = raise)

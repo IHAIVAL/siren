@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.layout.onSizeChanged
@@ -348,7 +349,8 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
  * title and song count; at the right the popular songs in cards of three rows, so ten songs are all there and no
  * "Show all" line is needed. (user 12-07 22:22 KST, Apple Music's recording, "동작 개선") the newest release and the
  * cards are one row swiped sideways together, each stopping at the page margin; at rest the cover is as tall as the
- * first card and the cards follow it a gap away (item 28), the next one [POPULAR_PEEK] dp at the edge. Siren's own rows and buttons: Apple's ＋
+ * first card and the cards follow it a gap away (item 28), the next one [POPULAR_PEEK] dp at the edge. (user 12-27 "이런
+ * 화면은 인기곡 타일 두개씩 띄워도 되잖아") Two cards beside each other where the page has the room ([popularAcross]). Siren's own rows and buttons: Apple's ＋
  * on the release and its music-video shelf are not here (no such action on this page, and no video list in Siren's data).
  */
 @Composable
@@ -364,7 +366,11 @@ private fun ArtistWideTop(latest: BrowseItem?, top: List<BrowseItem>, liked: (Br
         val dens = LocalDensity.current
         var cardH by remember { mutableStateOf(0.dp) }
         val side = (if (cardH > 0.dp) cardH else 240.dp).coerceAtMost(leftW - POPULAR_GAP.dp).coerceAtLeast(120.dp)
-        val cardW = (maxWidth - PAGE_MARGIN.dp - side - POPULAR_GAP.dp * 2 - POPULAR_PEEK.dp).coerceAtLeast(200.dp)
+        // (as the page's arrangement: by the width it is going to while the player opens beside it, so it changes once)
+        val move = LocalSplitMove.current
+        val pageW by remember(move, maxWidth) { derivedStateOf { artistPageW(maxWidth.value, move) } }
+        val across = popularAcross(pageW, side.value, top.size)
+        val cardW = popularCardW(maxWidth.value, side.value, across).dp
         val state = rememberLazyListState()
         val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
         RowsFollow(cardW to side) { LazyRow(state = state, contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = 8.dp),
@@ -408,6 +414,21 @@ private fun RowTitle(text: String, modifier: Modifier = Modifier) {
 /** How much of the next card of songs shows at the edge of its side of the page, and the gap between cards (12-2). */
 private const val POPULAR_PEEK = 28
 private const val POPULAR_GAP = 12
+
+/** The narrowest a card of songs is when two stand side by side: a song's row as wide as on a 360dp phone (12-27). */
+internal const val POPULAR_TWO_MIN = 360f
+
+/**
+ * How many cards of songs stand side by side on a page [pageDp] wide after a cover [sideDp] wide: two where each keeps
+ * [POPULAR_TWO_MIN], else one; one as well when the [songs] fill one card only. The cover counts as at least the 240dp it
+ * has before the card beside it is measured, so the first frame has the same number as the next.
+ */
+internal fun popularAcross(pageDp: Float, sideDp: Float, songs: Int): Int =
+    if (songs > 3 && popularCardW(pageDp, sideDp.coerceAtLeast(240f), 2) >= POPULAR_TWO_MIN) 2 else 1
+
+/** How wide each of [across] cards is, with the next one's [POPULAR_PEEK] at the page's edge. */
+internal fun popularCardW(pageDp: Float, sideDp: Float, across: Int): Float =
+    ((pageDp - PAGE_MARGIN - sideDp - POPULAR_GAP * (across + 1) - POPULAR_PEEK) / across).coerceAtLeast(200f)
 
 /** The newest release (12-2): a large cover, the date, the title and the song count; tapped, the album opens. */
 @Composable

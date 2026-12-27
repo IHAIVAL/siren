@@ -45,7 +45,7 @@ private fun InCoverColours(cover: String?, content: @Composable () -> Unit) {
 internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>, liked: Set<String>,
                          album: Boolean, artist: String, by: AlbumBy, clip: Clip?, notes: AppleMotion.Notes?, onNotes: () -> Unit, does: TableDoes, buttons: List<HeadButton>,
                          /** Stands under the songs that are here when there are more ([total] in all), which [more] reads. */
-                         goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, total: Int, more: () -> Unit, retry: () -> Unit) {
+                         goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, total: Int, more: () -> Unit, empty: @Composable () -> Unit, retry: () -> Unit) {
     val cover = DetailLoad.cover(item, tracks)
     val shows = DetailLoad.isShow(item)
     val discs = remember(tracks) { Discs(tracks.map { it.discNumber }) }
@@ -69,7 +69,7 @@ internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, pad
                 Loaded.Loading -> item(key = "wait") { Skeleton.TableRows(DETAIL_STANDINS, side, covers = !album) }
                 is Loaded.Failed -> item(key = "failed") { LoadFailed(got) { retry() } }
                 is Loaded.Ok -> if (goesOn != null) item { Column { goesOn { Skeleton.TableRows(3, side, covers = !album) } } }
-                    else if (tracks.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.empty)) }
+                    else if (tracks.isEmpty()) item(key = "empty") { empty() }
             }
         }) {
         DeskHead(t, does, kind, item.title, facts, albumOf ?: item.subtitle, onArtist, buttons, notes?.lead?.replace('\n', ' ').orEmpty(), onNotes) { HeadCover(cover, clip) }
@@ -78,12 +78,12 @@ internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, pad
 
 /** One of the user's shared playlists: its rows are drawn to another place, Delete takes them out. */
 @Composable
-internal fun SharedTable(m: BrowseModel, a: BrowseActions, p: UnifiedPlaylists.Playlist, padding: PaddingValues, liked: Set<String>, gone: Set<Int>, facts: String,
+internal fun SharedTable(m: BrowseModel, a: BrowseActions, p: UnifiedPlaylists.Playlist, rows: List<UnifiedPlaylists.Entry>, padding: PaddingValues, liked: Set<String>, gone: Set<Int>, facts: String,
                          play: (Int, Boolean) -> Unit, onRow: (Int) -> Unit, onMenu: () -> Unit) {
     val pls = m.playlists ?: return
-    val songs = remember(p, gone) {
+    val songs = remember(rows, gone) {
         val seen = HashSet<String>()
-        p.tracks.mapIndexed { i, e -> TableSong(e.toItem(), (i + 1).toString(), if (e.rid.isNotEmpty() && seen.add(e.rid)) e.rid else "$i:${e.uri}", marks = listOf(SharedPages.badgeOf(e)), gone = i in gone) }
+        rows.mapIndexed { i, e -> TableSong(e.toItem(), (i + 1).toString(), if (e.rid.isNotEmpty() && seen.add(e.rid)) e.rid else "$i:${e.uri}", marks = listOf(SharedPages.badgeOf(e)), gone = i in gone) }
     }
     val t = rememberTrackTable(songs)
     val count = stringResource(R.string.upl_pick_count)

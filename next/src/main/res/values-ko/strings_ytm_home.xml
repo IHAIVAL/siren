@@ -3,5 +3,17 @@
     <!-- YouTube Music home and explore (12-12) -->
     <string name="ytm_home_all">전체</string>
     <string name="ytm_moods">분위기 및 장르</string>
-    <string name="ytm_feed_empty">YouTube Music이 아직 여기에 보여 줄 음악이 없어요.</string>
+    <!-- why a YouTube Music page has nothing (12-27) -->
+    <string name="ytm_lost_title">YouTube Music 로그인이 풀렸어요</string>
+    <string name="ytm_lost_body">다시 로그인하면 음악이 나와요.</string>
+    <string name="ytm_lost_again">다시 로그인</string>
+    <string name="ytm_none_title">YouTube Music이 이 계정에 음악을 보내 주지 않아요</string>
+    <string name="ytm_none_body">YouTube Music 멤버십(YouTube Premium)이 없는 계정이면 한국에서는 음악이 나오지 않아요.</string>
+    <string name="ytm_none_out_title">YouTube Music이 음악을 보내 주지 않았어요</string>
+    <string name="ytm_none_out_body">로그인하면 달라질 수 있어요.</string>
+    <string name="ytm_unread_title">YouTube Music의 답을 Siren이 읽지 못했어요</string>
+    <string name="ytm_unread_body">다시 해도 같으면 설정의 자가 진단을 보내 주세요.</string>
+    <string name="ytm_closed_title">이 목록은 지금 계정으로 열 수 없어요</string>
+    <string name="ytm_closed_body">다른 계정의 목록이거나, YouTube Music이 이 계정에 보여 주지 않는 목록이에요.</string>
+    <string name="ytm_other_account">계정 바꾸기</string>
 </resources>

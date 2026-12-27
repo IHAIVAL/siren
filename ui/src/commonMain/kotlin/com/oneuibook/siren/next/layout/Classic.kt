@@ -27,7 +27,7 @@ object Classic {
         TWO_COL,
         /** A phone-sized window on its side (old landStage + phoneSide): cover at full height, the block at the foot. */
         PHONE_SIDE,
-        /** One row along the window's foot (the PC's layout 3): no cover or strip of its own, laid out by [PlateauRows] alone. */
+        /** One row along the window's foot ([com.oneuibook.siren.next.ui.PlayBar]): no cover or strip of its own, laid out by [PlateauRows] alone. */
         LINE,
         /**
          * The card under the cover at the left half while lyrics or the queue fill the right (old layoutWide stage 3 on a

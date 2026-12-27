@@ -11,28 +11,15 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
-import com.oneuibook.siren.next.browse.SearchScope
 import com.oneuibook.siren.next.look.Without
 import com.oneuibook.siren.next.look.androidCanvas
 import com.oneuibook.siren.next.look.frosted
@@ -67,8 +53,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -83,26 +67,20 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ytm.YtmItem
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BIcons
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.NavTabs
-import com.oneuibook.siren.next.browse.PillPlace
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.browse.collectWhileSeen
 import com.oneuibook.siren.next.layout.Box as LBox
-import com.oneuibook.siren.next.layout.lerp
 import com.oneuibook.siren.next.settings.AccentFit
 import kotlin.math.abs
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.drop
 
-/** The most frames the keyboard's way up is watched for (a second at 240 Hz and some). */
-private const val RISE_FRAMES = 300
-/** How long after them the parts of the last frames have been told ([com.oneuibook.siren.next.ci.FrameStats.between]). */
-private const val RISE_TOLD_MS = 200L
-
-private val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+internal val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 private fun ink(dark: Boolean) = Color(if (dark) 0xFFFCFCFF else 0xFF010102)
 private fun ink2(dark: Boolean) = Color(if (dark) 0xFF99999E else 0xFF77777A)
@@ -140,7 +118,6 @@ fun BottomBar(
 ) {
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.bars++ }
     val s by app.store.state.collectWhileSeen(seen)
-    val ready by app.art.ready.collectAsState()
     val places by m.nav.places.collectAsState()
     val searchLeft by m.nav.searchLeft.collectAsState()
     val theme by m.app.theme.collectAsState()
@@ -176,38 +153,13 @@ fun BottomBar(
     // composed; the morph runs while the keyboard comes up and made the whole bar again on each of its frames)
     val searchNow = animateFloatAsState(if (searchOn) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")
     val searchSeen by remember { androidx.compose.runtime.computedStateOf { searchNow.value > 0.01f } }
-    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-    val keys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val keysNow = rememberUpdatedState(keys)
-    // (search field plan 4.1: the focus and the letters are read as the bar is drawn, never as it is composed, R10)
-    val typing = remember { FieldFocus() }
-    typing.Watch()
-    val motion = rememberFieldMotion(m.search, { typing.on }, { m.search.text.isNotEmpty() })
-    val hz = androidx.compose.ui.platform.LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
-    val focusOf = androidx.compose.ui.platform.LocalFocusManager.current
-    LaunchedEffect(searchOn, seen) { snapshotFlow(seen).collectLatest { on ->
-        if (!on) { if (typing.on) focusOf.clearFocus(force = true) }
-        else if (searchOn) {
-            val where = com.oneuibook.siren.next.browse.SearchTrace.Where(com.oneuibook.siren.next.browse.SearchTrace.opens(),
-                results = m.search.committed != null, playing = app.store.value.playback.playing)
-            withFrameMillis { }; runCatching { focus.requestFocus() }; keys?.show()
-            // (search speed plan S0: the frames dropped while the keyboard comes up)
-            val frames = com.oneuibook.siren.next.browse.SearchTrace.Frames((1e9 / hz).toLong())
-            var left = RISE_FRAMES
-            while (frames.ms < com.oneuibook.siren.next.browse.SearchTrace.RISE_MS && left-- > 0) androidx.compose.runtime.withFrameNanos { frames.frame(it) }
-            // (what those frames' time went into is told a moment after they are shown)
-            kotlinx.coroutines.delay(RISE_TOLD_MS)
-            val cost = com.oneuibook.siren.next.browse.SearchTrace.Cost.of(com.oneuibook.siren.next.ci.FrameStats.between(frames.from, frames.to), (1e9 / hz).toLong())
-            com.oneuibook.siren.next.browse.SearchTrace.rose(frames.result(cost, where))
-        } else keys?.hide()
-    } }
+    val pen = rememberSearchPen(m, dark, accent)
+    pen.Comes(searchOn, { app.store.value.playback.playing }, seen)
     val first = places.firstOrNull() ?: NavTabs.HOME
     val labels = slots.map { k -> if (k == "search") ctx.getString(R.string.search) else ctx.getString(NavTabs.label(k, m.mode)) }
     val icons = slots.map { k -> if (k == "search") BIcon.SEARCH else NavTabs.icon(k, m.mode) }
     val t = opening?.let { BarSong(it.title, it.artist) } ?: s.track?.let { BarSong(it.title, it.artist) }
-    val art = s.track?.let { ready[it.id]?.cover }
-    val trackImg = remember(art) { art?.asImageBitmap() }
-    val artImg = if (opening != null) rememberPicture(opening.thumb) else trackImg
+    val artImg = songPicture(app, s.track?.id, opening)
     var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     // (under the player on its way the music bar is told once how far the song is, and again when it shows)
     val coveredNow = rememberUpdatedState(miniCovered)
@@ -239,15 +191,6 @@ fun BottomBar(
     val releaseNow = rememberUpdatedState(onOpenRelease)
     val view = androidx.compose.ui.platform.LocalView.current
     val selectedNow = rememberUpdatedState(selected)
-    // the finger on the search field's glyph, its ✕ ([x] dp from the window's left) or beside its letters
-    fun tapField(x: Float) {
-        val clear = x >= fieldAt.r - Dock.SEARCH_CLOSE_W
-        if (clear && m.search.text.isEmpty()) m.closeSearch()
-        else {
-            if (clear) m.search.type("")
-            typing.back(); runCatching { focus.requestFocus() }; keysNow.value?.show()
-        }
-    }
     fun tapTab(i: Int) {
         if (i != selectedNow.value) Haptics.play(view, Haptics.Kind.TAB)
         if (slots[i] == "search") m.select(Tab.SEARCH) else m.go(slots[i])
@@ -268,11 +211,11 @@ fun BottomBar(
                         val again = slots[i] == "search" && searchNow.value > 0.5f
                         tapTab(i)
                         // (the search tab again: into the field, as a tap on the pill that turned into it)
-                        if (again) { typing.back(); runCatching { focus.requestFocus() }; keysNow.value?.show() }
+                        if (again) pen.write()
                     }
                     ft != null && collapse > 0.5f && x in ft.l..ft.r && y in ft.t..ft.b -> m.go(first)
                     x in g.pill.l..g.pill.r && y in g.pill.t..g.pill.b -> {
-                        if (searchNow.value > 0.5f) tapField(x)
+                        if (searchNow.value > 0.5f) pen.tap(x, fieldAt)
                         else if (collapse > 0.5f) m.select(Tab.SEARCH)
                         else tapTab(((x - g.pill.l - 5f) / ((g.pill.w - 10f) / slots.size)).toInt().coerceIn(0, slots.size - 1))
                     }
@@ -353,35 +296,9 @@ fun BottomBar(
         }
         // (the way out of the window under the player coming over it, px: down from the foot, to the right from the right edge)
         val sunk = { if (g.stand != null) Offset(sink() * (widthDp - all.l) * k, 0f) else Offset(0f, sink() * (heightDp - all.t) * k) }
-        val fieldDown = { if (g.stand != null) sink() * (heightDp - fieldAt.t) * k else sunk().y }
         val aside = Modifier.graphicsLayer { sunk().let { translationX = it.x; translationY = it.y }; alpha = if (sink() >= 1f) 0f else 1f }
         WhileSeen({ sink() < 1f }, Modifier.offset(all.l.dp, all.t.dp).requiredSize(all.w.coerceAtLeast(0f).dp, all.h.coerceAtLeast(0f).dp)) {
             Box(Modifier.fillMaxSize().then(aside).frosted(backdrop, barShape, dark, wash = glow, part = Without.BAR_GLASS))
-        }
-        val over = if (g.stand != null) Modifier.offset { IntOffset(0, -raise()) } else Modifier
-        if (g.stand != null && (searchOn || searchSeen)) Box(over.place(fieldAt)
-            .graphicsLayer { translationY = fieldDown(); alpha = if (sink() >= 1f) 0f else 1f }
-            .frosted(backdrop, RoundedCornerShape(minOf(fieldAt.h / 2f, Dock.CARD_R).dp), dark, alpha = { searchNow.value }, wash = glow)
-            .pointerInput(fieldAt) { detectTapGestures { tapField(fieldAt.l + it.x / density) } })
-        // (search mode: the glyph at the field's left, ✕ at the pill's right end, old drawTabs' G style; while the
-        // field is typed in the glyph takes the accent and the glass is a shade lighter, and the ✕ stands on a soft
-        // ground of its own once there is something to take away)
-        fun DrawScope.searching(pill: LBox) {
-            val dp = density
-            val searchK = searchNow.value
-            val sa = ((searchK - 0.25f) / 0.75f).coerceIn(0f, 1f)
-            if (sa <= 0.01f) return
-            val on = motion.on
-            val has = motion.has
-            if (on > 0f) drawRoundRect(Color.White.copy(alpha = (if (dark) 0.05f else 0.30f) * on * sa), Offset(pill.l * dp, pill.t * dp), Size(pill.w * dp, pill.h * dp), CornerRadius(minOf(pill.h / 2f, Dock.CARD_R) * dp))
-            val cx = pill.r - Dock.SEARCH_CLOSE_IN
-            if (has > 0f) drawRoundRect(ink(dark).copy(alpha = clearGround(dark) * has * sa), Offset((cx - 16f) * dp, (pill.cy - 16f) * dp), Size(32f * dp, 32f * dp), CornerRadius(11f * dp))
-            drawIntoCanvas {
-                BIcons.draw(it.androidCanvas, BIcon.SEARCH, (pill.l + 25f) * dp, pill.cy * dp, 20f * dp,
-                    androidx.compose.ui.graphics.lerp(ink2(dark), accent, on).copy(alpha = sa).toArgb())
-                BIcons.draw(it.androidCanvas, BIcon.CLOSE, cx * dp, pill.cy * dp, (18f - 3f * has) * dp,
-                    androidx.compose.ui.graphics.lerp(ink2(dark), ink(dark), has).copy(alpha = sa).toArgb())
-            }
         }
         Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = if (miniCovered()) 0f else 1f }) {
             com.oneuibook.siren.next.browse.Composed.barsDrawn++
@@ -468,7 +385,7 @@ fun BottomBar(
                 if (selected >= 0) clipRect((lensCx - slotW / 2f) * dp, (lensCy - th / 2f) * dp,
                     (lensCx + slotW / 2f) * dp, (lensCy + th / 2f) * dp) { tabs(accent.copy(alpha = tabsA)) }
             }
-            if (stood == null) searching(pill)
+            if (stood == null) with(pen) { marks(pill, searchNow.value) }
             val fa = ((collapse - 0.35f) / 0.65f).coerceIn(0f, 1f)
             if (fa > 0.01f) {
                 drawIntoCanvas { BIcons.draw(it.androidCanvas, BIcon.SEARCH, pill.cx * dp, pill.cy * dp, 24f * dp, ink(dark).copy(alpha = fa).toArgb()) }
@@ -478,15 +395,11 @@ fun BottomBar(
                 }
             }
         }
-        // (its own field is drawn apart from the standing bar: it leaves by the foot, the tabs by the right)
-        if (g.stand != null && (searchOn || searchSeen)) Canvas(over.fillMaxSize().graphicsLayer { translationY = fieldDown(); alpha = if (sink() >= 1f) 0f else 1f }) { searching(fieldAt) }
         Box(touchIn)
         if (searchOn || searchSeen) {
-            val p = fieldAt
-            SearchField(m.search, scopeLabel(m.search.scope(m.mode)), motion, typing, dark, accent, { typing.away(); keysNow.value?.hide() }, over.offset((p.l + Dock.SEARCH_FIELD_IN).dp, (p.cy - 24f).dp)
-                .requiredSize((p.w - Dock.SEARCH_FIELD_IN - Dock.SEARCH_CLOSE_W).coerceAtLeast(1f).dp, 48.dp)
-                .graphicsLayer { translationY = fieldDown(); alpha = ((searchNow.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }
-                .focusRequester(focus).testTag(Dock.TAG_SEARCH_FIELD))
+            // (its own pill is apart from the standing bar: it leaves by the foot, the tabs by the right)
+            if (g.stand != null) SearchPill(pen, fieldAt, searchNow, backdrop, glow, Modifier.offset { IntOffset(0, -raise()) }, down = { sink() * (heightDp - fieldAt.t) * k }, gone = { sink() >= 1f })
+            else pen.Field(fieldAt, searchNow, Modifier) { sunk().y }
         }
         if (com.oneuibook.siren.next.ci.Ci.on) {
             Box(Modifier.place(g.pill).ciMark("dock"))
@@ -512,56 +425,21 @@ internal fun WhileSeen(seen: () -> Boolean, modifier: Modifier, content: @Compos
     }
 }
 
-/**
- * Whether the search field is being typed in ([on]): it has the focus, and its keyboard was not put away since (after a
- * search sent, or by the person; the focus stays then, so a turn or a fold of the phone finds the field as it was).
- */
-internal class FieldFocus {
-    var focused by mutableStateOf(false)
-    private var putAway by mutableStateOf(false)
-    val on: Boolean get() = focused && !putAway
-    fun away() { putAway = true }
-    fun back() { putAway = false }
-
-    @Composable
-    fun Watch() {
-        val ime = WindowInsets.ime
-        val dens = LocalDensity.current
-        LaunchedEffect(ime, dens) {
-            // (where no keyboard ever shows, a PC or one of keys, nothing is put away)
-            snapshotFlow { ime.getBottom(dens) > 0 }.drop(1).collect { up -> putAway = !up }
-        }
-    }
-}
-
-/** What the search field says it is for: where it looks. */
-internal fun scopeLabel(s: SearchScope): Int = when (s) {
-    SearchScope.ALL -> R.string.search_in_all
-    SearchScope.LOCAL -> R.string.search_in_local
-    SearchScope.SPOTIFY -> R.string.search_in_spotify
-    SearchScope.YTM -> R.string.search_in_ytm
-}
-
-/** The search field in the pill. The typed text is read here alone: a letter composes the field, not the bar (search speed plan R10). */
-@Composable
-internal fun SearchField(s: com.oneuibook.siren.next.browse.SearchState, label: Int, motion: FieldMotion, typing: FieldFocus, dark: Boolean, accent: Color,
-                         sent: () -> Unit, modifier: Modifier) {
-    val hint = stringResource(R.string.search_hint)
-    val name = stringResource(label)
-    val style = fieldStyle(ink(dark), 16.sp)
-    val empty by remember(s) { computedStateOf { s.text.isEmpty() } }
-    val caret by remember(typing, accent) { computedStateOf { SolidColor(if (typing.on) accent else Color.Transparent) } }
-    LaunchedEffect(s) { snapshotFlow { s.text }.collect { s.typed() } }
-    BasicTextField(s.field, modifier.onFocusChanged { typing.focused = it.isFocused; typing.back() }
-        // (keys of a real keyboard after the one on the screen was put away)
-        .onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown && it.key != Key.Back) typing.back(); false },
-        lineLimits = TextFieldLineLimits.SingleLine, textStyle = style, cursorBrush = caret,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), onKeyboardAction = { s.submit(); sent() },
-        decorator = { inner -> FieldLines(name, motion, style, ink2(dark), accent, hint, Color(if (dark) 0x66EBEBF5 else 0x4D3C3C43), { empty }, Modifier.fillMaxSize()) { inner() } })
-}
-
 /** The song named on the music bar. */
 private class BarSong(val title: String, val artist: String)
+
+/**
+ * The song's picture for what stands at the foot, here and in [PlayBar]: its cover as the player has it (the user's own, if
+ * there is one), or for a tapped song still [opening] the one its row showed, at once.
+ */
+@Composable
+internal fun songPicture(app: SirenApp, track: TrackId?, opening: YtmItem?): ImageBitmap? {
+    val ready = app.art.ready.collectAsState()
+    // (another song's coming is nothing to it)
+    val art by remember(track) { computedStateOf { track?.let { ready.value[it]?.cover } } }
+    val own = remember(art) { art?.asImageBitmap() }
+    return if (opening != null) rememberPicture(opening.thumb) else own
+}
 
 /** A list picture for the music bar: the one the tapped row showed, at once. */
 @Composable

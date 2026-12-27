@@ -282,7 +282,7 @@ fun AccountPopup(m: BrowseModel, a: BrowseActions) {
     val pop = if (look.dark) Color(0xFF161618) else Color(0xFFFAFAFC)
     val rim = if (look.dark) Color(0x33FFFFFF) else Color(0x24000000)
     // (under the account's picture, where the page has it: beside the bar standing at the right)
-    val end = LocalPageHead.current.let { if (it.avatar) it.end else 0.dp }
+    val end = LocalPageHead.current.let { if (it.avatar) it.end.coerceAtLeast(0.dp) else 0.dp }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().tap(Mark.NONE) { close() })
         val w = minOf(AccountSizes.WIDTH_DP.dp, maxWidth - 32.dp)
