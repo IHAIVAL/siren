@@ -18,8 +18,8 @@ plugins {
     id("org.jetbrains.compose") version "1.13.0"
 }
 
-// The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open); the same as VERSION in Main.kt.
-version = "0.17.0"
+// The day the build is given (YY.MMDD.R, R = its order that day; user 12-27), the phone's form too; the same as VERSION in Main.kt.
+version = "26.1227.1"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {

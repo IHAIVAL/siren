@@ -1,4 +1,4 @@
-## 0.17.0
+## 26.1227.1
 
 - **Sound quality on the remote**: Siren tells your other devices the quality of the current song, so while the PC plays lossless your phone or tablet shows the same quality. Both devices need the new version.
 - **Name of the playing device**: the quality menu and the signal path use the same name as the device menu.

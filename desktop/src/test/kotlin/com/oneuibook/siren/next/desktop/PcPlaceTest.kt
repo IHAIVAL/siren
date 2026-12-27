@@ -243,6 +243,14 @@ class PcPlaceTest {
         assertNull("a name that is no version", pick(whole("9..\\..\\evil")))
     }
 
+    @Test fun `versions are dates, each after those before it and after the old numbers`() {
+        val asTheyCame = listOf("0.16.0", "26.1227.1", "26.1227.2", "26.1227.10", "26.1228.1", "27.0105.1", "27.0105.2", "27.1001.1")
+        for ((i, a) in asTheyCame.withIndex()) for ((j, b) in asTheyCame.withIndex()) assertEquals("$a after $b", i > j, PcUpdate.newer(a, b))
+        fun pick(now: String, vararg r: JSONObject) = PcUpdate.pick(JSONArray(r.toList()).toString(), now)?.version
+        assertEquals("27.0105.1", pick("0.16.0", whole("0.17.0"), whole("27.0105.1"), whole("26.1227.10"), whole("26.1227.9")))
+        assertNull(pick("27.0105.1", whole("26.1227.10"), whole("27.0105.1")))
+    }
+
     @Test fun `only GitHub, only this project, only https`() {
         for (u in listOf("https://api.github.com/repos/IHAIVAL/siren/releases?per_page=100", "https://github.com/IHAIVAL/siren/releases/download/pc-v0.7.0/siren-pc-0.7.0.zip",
             "https://release-assets.githubusercontent.com/github-production-release-asset/1?sig=2")) assertTrue(u, PcUpdate.trusted(u))

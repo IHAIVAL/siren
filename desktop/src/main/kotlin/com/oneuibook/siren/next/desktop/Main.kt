@@ -41,8 +41,8 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
-/** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
-const val VERSION = "0.17.0"
+/** The day this build is given, and its order that day (YY.MMDD.R): a phone and a PC build that belong together have the same one. */
+const val VERSION = "26.1227.1"
 
 /**
  * `--check <folder>` and `--shots <folder> <size> [short]`: what CI runs, see [SelfCheck] and [Shots]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and
