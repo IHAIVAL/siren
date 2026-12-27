@@ -696,6 +696,7 @@ object SelfTest {
             .append(peers.joinToString("") { p -> "\n  " + p.form + " app " + p.app + (if (p.playing) " (playing)" else "") + (p.sounds?.let { " tells its Spotify quality: " + it.quality.codec } ?: "") }).append('\n')
         sb.append("remote of another Siren: ").append(remote)
         if (problem.isNotEmpty()) sb.append("\nnetwork problem: ").append(problem)
+        sb.append('\n').append(l.handover.line())
         val (status, summary) = linkVerdict(on, paired, permitted, problem, peers.size, remote)
         return Triple(status, summary, sb.toString())
     }

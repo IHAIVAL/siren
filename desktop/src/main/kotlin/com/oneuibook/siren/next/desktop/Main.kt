@@ -44,6 +44,9 @@ import kotlin.system.exitProcess
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
 const val VERSION = "0.15.0"
 
+/** This build is for trying things out, as the phone's `BuildConfig.TEST_APP` (docs/ACCOUNT_HANDOVER_PLAN.md 5, H3). The first release of the PC app is to say false. */
+const val TEST_APP = true
+
 /**
  * `--check <folder>` and `--shots <folder> <size> [short]`: what CI runs, see [SelfCheck] and [Shots]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and
  * `--uninstall`: Siren's way onto this PC and away from it, see [PcPlace]; otherwise the app. `--within <folder>`: with all that is

@@ -2,6 +2,7 @@
 //! to another and keep their lists the same. No account and no server; every word between them is sealed ([`seal`]) with a key
 //! made from the group's secret ([`code`]), which a new device gets once by a six-digit code ([`pair`]).
 
+pub mod acct;
 pub mod code;
 mod find;
 pub mod here;

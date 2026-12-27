@@ -86,6 +86,7 @@ internal fun AccountsPage(m: BrowseModel, a: com.oneuibook.siren.next.browse.Bro
     }
     ServiceCard(m, Source.YTM, main == Source.YTM && !m.unified, ytm?.let { Profile(it.name, it.photo.ifEmpty { null }) }, ytmSub, "ytm_account") {}
     Caption(stringResource(R.string.acc_note))
+    HandoverRows(m)
 }
 
 /**

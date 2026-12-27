@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.pairCodeShown
 import com.oneuibook.siren.next.desktop.PcApp
@@ -99,6 +100,8 @@ private fun TypeCode(app: PcApp, was: Pairing) {
         else -> return
     }
     Note(stringResource(said), Modifier.padding(vertical = 8.dp), lines = 4)
+    // (what a new device wants next: never by itself, the user starts it)
+    if (was == Pairing.Done(true)) SettingRow(stringResource(R.string.handover_after_pair)) { WordButton(stringResource(R.string.pc_set_open)) { app.browse.open(Route.Settings("handover_give")) } }
 }
 
 /** What this PC is called on the others. */
@@ -147,7 +150,7 @@ private fun Parcels(app: PcApp) {
 }
 
 /** A pairing code as it is typed: digits, and the space between its halves. */
-private object CodeDigits : InputTransformation {
+internal object CodeDigits : InputTransformation {
     override fun TextFieldBuffer.transformInput() {
         val s = asCharSequence().filter { it.isDigit() || it == ' ' }.take(7)
         if (s.length != length) replace(0, length, s)

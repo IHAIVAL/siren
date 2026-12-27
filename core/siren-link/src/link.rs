@@ -5,6 +5,7 @@
 //! [`IDLE_MS`] after that. Everything is done on the app's main thread, one thing after the other: what comes from inside
 //! another call, or from a thread of the link's own, waits for its turn ([`Link::work`]).
 
+use crate::acct::Wiped;
 use crate::here::Here;
 use crate::hub::{Hub, Out, TICK_MS, Way};
 use crate::lane::{self, Lanes, Lender, Route, Trouble, What};
@@ -29,10 +30,12 @@ use std::sync::atomic::{AtomicBool, Ordering::*};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError, Weak};
 use std::thread;
 
+mod acct;
 mod hand;
 mod pairing;
 mod parcel;
 
+pub use acct::{Passing, Taking};
 pub use parcel::{Kept, PARCEL_MAX, Parcel, ParcelState};
 
 pub const IDLE_MS: i64 = 60_000;
@@ -145,6 +148,10 @@ pub trait Shell: Lender {
     /// Puts the whole file among the songs of this device; false when that fails. The file goes from where it was, or is
     /// taken away after this.
     fn keep(&self, k: &Kept) -> bool;
+
+    /// The user's sign-ins from `from`, as the app there packed them: what it does with them goes back with [`Link::took`] and
+    /// `id`.
+    fn sign_ins_came(&self, from: Peer, id: &str, piece: &[u8]);
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -179,12 +186,16 @@ pub struct Status {
     /// It went away, and an open player, which showed it, is to close.
     pub left: bool,
     pub pairing: Pairing,
-    /// A song is on its way to another device or plays there from here, songs go to be kept, or a pairing goes on.
+    /// A song is on its way to another device or plays there from here, songs go to be kept, or a pairing or an exchange of
+    /// sign-ins goes on.
     pub busy: bool,
     /// Songs sent to be kept on another device, or coming here, the newest last; those that ended stay until they were seen.
     pub parcels: Vec<Parcel>,
     /// What went wrong on the network last, "" nothing.
     pub problem: String,
+    /// The user's sign-ins on their way from here to another device, and from another to here.
+    pub passing: Passing,
+    pub taking: Taking,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -203,6 +214,10 @@ enum Due {
     Settle,
     /// A device that songs go to, or come from, did not come back.
     ParcelLost,
+    PassExpired,
+    /// The device the sign-ins went to says nothing of them.
+    PassUnsure,
+    TakeNotFound,
 }
 
 /// A hand-over sent and not answered yet.
@@ -324,6 +339,12 @@ struct Desk {
     timers: HashMap<Due, u64>,
     last_token: u64,
     parcels: Vec<parcel::Moving>,
+    passing: Passing,
+    gift: Option<acct::Gift>,
+    taking: Taking,
+    want: Option<acct::Want>,
+    last_acct: u64,
+    tried: acct::Tried,
 }
 
 type Job = Box<dyn FnOnce(&mut Desk) + Send>;
@@ -451,6 +472,12 @@ impl Link {
             timers: HashMap::new(),
             last_token: 0,
             parcels: Vec::new(),
+            passing: Passing::Idle,
+            gift: None,
+            taking: Taking::Idle,
+            want: None,
+            last_acct: 0,
+            tried: acct::Tried::default(),
         };
         Self {
             desk: Mutex::new(desk),
@@ -544,6 +571,7 @@ impl Link {
             if there {
                 d.me.shell.look(Service::Siren);
             } else {
+                d.acct_off();
                 d.talk(|h, _| h.close_all());
             }
         });
@@ -716,6 +744,39 @@ impl Link {
         self.run(Desk::parcels_seen);
     }
 
+    // ---- the user's sign-ins ([`crate::acct`])
+
+    /// `piece` (1 to [`acct::MAX`] bytes, the app's own) goes to the device on which the code shown here is typed: one try, for
+    /// [`pair::CODE_MS`]. It goes in place of one that waits.
+    pub fn pass_on(&self, piece: Vec<u8>) {
+        let piece = Wiped::new(piece);
+        self.run(move |d| d.pass_on(piece));
+    }
+
+    /// The code goes, or what was said of the last one.
+    pub fn cancel_passing(&self) {
+        self.run(|d| d.end_passing(Passing::Idle));
+    }
+
+    /// `typed` on this device: what the device showing it gives comes with [`Shell::sign_ins_came`]. False: not six digits.
+    pub fn take_over(&self, typed: &str) -> bool {
+        let code = pair::normalize(typed);
+        let is_code = code.is_some();
+        if let Some(code) = code {
+            self.run(move |d| d.take_over(code));
+        }
+        is_code
+    }
+
+    pub fn cancel_taking(&self) {
+        self.run(|d| d.end_taking(Taking::Idle));
+    }
+
+    /// What became of what came: the names of the kinds that are used here now, and of those that could not be.
+    pub fn took(&self, to: String, id: String, took: Vec<String>, failed: Vec<String>) {
+        self.run(move |d| d.took(&to, id, took, failed));
+    }
+
     // ---- as a remote
 
     /// A button or a new play while this device is a remote.
@@ -792,9 +853,11 @@ impl Desk {
             lost: self.remote.as_ref().is_some_and(|r| r.lost),
             left: self.left,
             pairing: self.pairing.clone(),
-            busy: self.handing.is_some() || self.pair.is_some() || self.files_move(),
+            busy: self.handing.is_some() || self.pair.is_some() || self.files_move() || self.sign_ins_move(),
             parcels: self.parcels.iter().map(|p| p.shown.clone()).collect(),
             problem: self.problem.clone(),
+            passing: self.passing.clone(),
+            taking: self.taking.clone(),
         };
         let is_new = {
             let mut now = hold(&self.me.now);
@@ -873,6 +936,9 @@ impl Desk {
             Due::Tick => self.tick(),
             Due::Settle => self.settle(),
             Due::ParcelLost => self.parcels_lost(),
+            Due::PassExpired => self.pass_expired(),
+            Due::PassUnsure => self.pass_unsure(),
+            Due::TakeNotFound => self.take_not_found(),
         }
     }
 
@@ -885,7 +951,12 @@ impl Desk {
                 || self.remote.is_some()
                 || !self.watchers.is_empty()
                 || self.handing.is_some()
-                || self.files_move())
+                || self.files_move()
+                || self.sign_ins_move())
+    }
+
+    fn sign_ins_move(&self) -> bool {
+        self.gift.is_some() || self.want.is_some()
     }
 
     /// Another device keeps, or plays, songs from here, or this one keeps some from there.
@@ -974,6 +1045,7 @@ impl Desk {
 
     fn stop(&mut self) {
         self.cancel(Due::Tick);
+        self.acct_off();
         self.parcels_off();
         self.me.lanes.end();
         if let Some(n) = self.net.take() {
@@ -1115,6 +1187,7 @@ impl Desk {
         for p in back {
             self.parcels_go_on(&p);
         }
+        self.look_for_giver();
     }
 
     /// Where the devices that lend their songs are asked: of two devices the one that dialled the talk dials for songs too.
@@ -1154,6 +1227,7 @@ impl Desk {
             spotify_name: a.spotify_name,
             // (over the Wi-Fi's own sockets: another carrier has no lanes)
             files: self.net.is_some(),
+            passing: matches!(self.passing, Passing::Showing { .. }),
             others: Peer::friends(&self.peers),
             ..Peer::default()
         };

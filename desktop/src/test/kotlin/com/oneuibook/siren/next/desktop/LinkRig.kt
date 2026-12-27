@@ -108,12 +108,15 @@ abstract class TwoSirens {
     /** The folder of [name]'s library, and how many songs are in it. */
     protected open fun music(name: String) = File(dir, "music") to 4
 
+    /** What [name] gets from the internet. */
+    protected open fun http(name: String) = Http { _, _, _, _ -> error("no network") }
+
     @After fun close() { laptop.close(); desk.close(); wifi.cut(); dir.deleteRecursively() }
 
     private fun pc(name: String, first: (PcApp) -> Unit): PcApp {
         lateinit var app: PcApp
         ui {
-            app = PcApp(File(dir, name), Http { _, _, _, _ -> error("no network") }, names = wifi.net,
+            app = PcApp(File(dir, name), http(name), names = wifi.net,
                 out = SongOut { rate, ahead, place -> FakeOutput(name, rate, ahead).also { outputs += it } })
             first(app)
             app.link.setName(name)

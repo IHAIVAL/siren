@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         SpotifyWebDevice.starter = ::startDevice
+        app.spotifyCame = ::signedInNow
         // (a lyric video that can only be watched plays under this window's views: lyrics/VideoWeb.kt)
         com.oneuibook.siren.next.lyrics.VideoWeb.activity = java.lang.ref.WeakReference(this)
         if (asksNow(savedInstanceState, intent)) handle(intent)
@@ -129,6 +130,7 @@ class MainActivity : ComponentActivity() {
         com.oneuibook.siren.next.ci.FrameStats.uninstall(this)
         SpotifyWebDevice.detach(this)
         if (SpotifyWebDevice.starter == (::startDevice)) SpotifyWebDevice.starter = null
+        if (app.spotifyCame == (::signedInNow)) app.spotifyCame = {}
         com.oneuibook.siren.next.lyrics.GoogleSearch.host(null)
         super.onDestroy()
         if (isFinishing) app.dormant.closed()
@@ -160,6 +162,12 @@ class MainActivity : ComponentActivity() {
         app.main.postDelayed(poll, SpotifyPlayback.POLL_MAX_MS)
     }
 
+    /** Signed in from another device (link/Handover). */
+    private fun signedInNow() {
+        loggedIn = app.auth.loggedIn
+        if (loggedIn && app.onScreen) started()
+    }
+
     private fun handle(i: Intent?) {
         // (the card widget, user 12-13: its cover, lyrics and 이어서 재생 buttons open the player there)
         com.oneuibook.siren.next.widget.WidgetOpen.target(i?.action)?.let {
@@ -187,6 +195,8 @@ class MainActivity : ComponentActivity() {
         val uri = i?.data ?: return
         if (!app.auth.isRedirect(uri)) return
         setIntent(Intent(this, MainActivity::class.java))
+        // (a sign-in for another of the user's devices: this one's own stays as it is)
+        if (app.link.handover.returned(uri)) return
         app.io.execute {
             val err = try { app.auth.handleRedirect(uri); null } catch (e: ApiError) { e.message ?: "?" }
             runOnUiThread {

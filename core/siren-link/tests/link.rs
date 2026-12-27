@@ -5,8 +5,8 @@ use siren_link::here::{Here, Play, Press, Queue};
 use siren_link::hub::Way;
 use siren_link::lane::{Lender, Lent, Trouble, What};
 use siren_link::link::{
-    About, GOT_MS, IDLE_MS, Kept, LENT_MS, Link, MOVE_MS, Note, Pairing, Parcel, ParcelState, QUIET_MS, STATE_EVERY_MS,
-    Service, Shell,
+    About, GOT_MS, IDLE_MS, Kept, LENT_MS, Link, MOVE_MS, Note, Pairing, Parcel, ParcelState, Passing, QUIET_MS,
+    STATE_EVERY_MS, Service, Shell, Taking,
 };
 use siren_link::net::Carrier;
 use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, LookValue, Places, Share, Thing, Timing};
@@ -79,6 +79,8 @@ struct Device {
     connect: Mutex<String>,
     /// What was put among its songs.
     kept: Mutex<Vec<Kept>>,
+    /// The sign-ins that came: whose, in which exchange, and what.
+    pieces: Mutex<Vec<(String, String, Vec<u8>)>>,
 }
 
 struct Unwatched;
@@ -223,6 +225,11 @@ impl Shell for Of {
         d.kept.lock().unwrap().push(k.clone());
         true
     }
+    fn sign_ins_came(&self, from: Peer, id: &str, piece: &[u8]) {
+        let d = self.get();
+        d.note(format!("sign-ins of {}", from.name));
+        d.pieces.lock().unwrap().push((from.id, id.into(), piece.to_vec()));
+    }
 }
 
 impl Here for Of {
@@ -355,6 +362,7 @@ impl World {
             files: Mutex::default(),
             free: AtomicI64::new(i64::MAX / 4),
             kept: Mutex::default(),
+            pieces: Mutex::default(),
         });
         let of = || Arc::new(Of(Arc::downgrade(&d)));
         let _ = d.link.set(Arc::new(Link::new(id.into(), of(), of(), store)));
@@ -1796,6 +1804,282 @@ fn a_parcel_ends_when_told_when_there_is_no_room_and_when_nobody_comes_back() {
     assert_eq!(parcel(a).state, ParcelState::Waiting);
     w.pass(11 * 60_000, &[a]);
     assert_eq!(parcel(a).state, ParcelState::Lost);
+}
+
+// ---- the user's sign-ins from one device to another
+
+/// Every device works, and what they say arrives, until `is`.
+fn talking(w: &World, what: &str, is: impl Fn() -> bool) {
+    let end = Instant::now() + Duration::from_secs(20);
+    let all: Vec<_> = w.devices.lock().unwrap().iter().filter_map(Weak::upgrade).collect();
+    while !is() {
+        assert!(Instant::now() < end, "never: {what}");
+        for d in &all {
+            if d.awake.swap(false, SeqCst) {
+                d.link().work();
+            }
+        }
+        w.pump();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+fn shown(d: &Device) -> String {
+    match d.link().now().passing {
+        Passing::Showing { code, .. } => code,
+        p => panic!("no code: {p:?}"),
+    }
+}
+
+fn other_than(code: &str) -> String {
+    format!("{:06}", (code.parse::<u32>().unwrap() + 1) % 1_000_000)
+}
+
+fn passing(d: &Device) -> Passing {
+    d.link().now().passing
+}
+
+fn taking(d: &Device) -> Taking {
+    d.link().now().taking
+}
+
+#[test]
+fn sign_ins_go_to_the_device_the_code_is_typed_on() {
+    let (w, a, b, c) = three();
+    a.link().pass_on(b"MARK of a token".to_vec());
+    w.pump();
+    let code = shown(&a);
+    assert!(a.link().now().busy);
+    assert!(b.peer(&a.id).passing && c.peer(&a.id).passing);
+    assert!(!b.link().take_over("12345"), "no code");
+    assert!(b.link().take_over(&format!("{} {}", &code[..3], &code[3..])));
+    talking(&w, "it came", || taking(&b) != Taking::Looking);
+    assert_eq!(taking(&b), Taking::Came { name: "S20".into() });
+    let (of, id, piece) = b.pieces.lock().unwrap().pop().unwrap();
+    assert_eq!((&*of, &*piece), ("phonephone", &b"MARK of a token"[..]));
+    assert!(c.pieces.lock().unwrap().is_empty());
+    talking(&w, "it is given", || {
+        a.awake.load(SeqCst) || passing(&a) == Passing::Going
+    });
+    assert!(!b.peer(&a.id).passing, "one try, and the code is gone");
+
+    // (a word of an exchange there is none of)
+    b.link()
+        .took(a.id.clone(), "another".into(), vec!["spotify".into()], vec![]);
+    w.pump();
+    assert_eq!(passing(&a), Passing::Going);
+    b.link()
+        .took(a.id.clone(), id, vec!["spotify".into()], vec!["lastfm".into()]);
+    let done = Passing::Done {
+        name: "탭 S10+".into(),
+        took: vec!["spotify".into()],
+        failed: vec!["lastfm".into()],
+    };
+    talking(&w, "said", || passing(&a) == done);
+    assert!(!a.link().now().busy && !b.link().now().busy);
+    a.link().cancel_passing();
+    assert_eq!(passing(&a), Passing::Idle);
+}
+
+#[test]
+fn a_wrong_code_ends_the_code_and_is_not_tried_again() {
+    let (w, a, b, c) = three();
+    a.link().pass_on(b"MARK".to_vec());
+    w.pump();
+    let code = shown(&a);
+    let wrong = other_than(&code);
+    b.link().take_over(&wrong);
+    talking(&w, "refused", || {
+        taking(&b) == Taking::Failed && passing(&a) == Passing::Failed
+    });
+    assert!(b.pieces.lock().unwrap().is_empty());
+    // the right one is worth nothing now
+    w.pump();
+    b.link().take_over(&code);
+    w.pass(20_000, &[&a, &b, &c]);
+    assert_eq!(taking(&b), Taking::NotFound);
+
+    // a code that was tried here is tried no more, whoever shows one: every try tells a stranger some of it
+    a.link().pass_on(b"MARK".to_vec());
+    w.pump();
+    b.link().take_over(&wrong);
+    assert_eq!(taking(&b), Taking::Used);
+    assert!(matches!(passing(&a), Passing::Showing { .. }), "and nobody was asked");
+    w.pass(180_000, &[&a, &b, &c]);
+    b.link().take_over(&wrong);
+    assert_eq!(taking(&b), Taking::Looking, "no code is good that long");
+}
+
+#[test]
+fn of_two_devices_that_show_a_code_none_is_asked() {
+    let (w, a, b, c) = three();
+    a.link().pass_on(b"MARK".to_vec());
+    c.link().pass_on(b"MARK".to_vec());
+    w.pump();
+    b.link().take_over(&shown(&a));
+    assert_eq!(taking(&b), Taking::Several);
+    a.link().cancel_passing();
+    w.pump();
+    // (it was not tried, so it may be typed again)
+    let code = shown(&c);
+    b.link().take_over(&code);
+    talking(&w, "it came", || matches!(taking(&b), Taking::Came { .. }));
+}
+
+#[test]
+fn a_code_has_its_time_and_an_end() {
+    let (w, a, b, _) = three();
+    a.link().pass_on(b"MARK".to_vec());
+    w.pump();
+    w.pass(179_999, &[&a, &b]);
+    assert!(b.peer(&a.id).passing);
+    w.pass(1, &[&a, &b]);
+    assert_eq!(passing(&a), Passing::Expired);
+    assert!(!b.peer(&a.id).passing);
+
+    a.link().pass_on(b"MARK".to_vec());
+    w.pump();
+    a.link().cancel_passing();
+    w.pump();
+    assert_eq!((passing(&a), b.peer(&a.id).passing), (Passing::Idle, false));
+
+    // nobody shows one, or a Siren too old to say that it does
+    b.link().take_over("123456");
+    w.pass(19_999, &[&a, &b]);
+    assert_eq!(taking(&b), Taking::Looking);
+    w.pass(1, &[&a, &b]);
+    assert_eq!(taking(&b), Taking::NotFound);
+    // typed first, shown after it
+    a.link().pass_on(b"MARK".to_vec());
+    let code = shown(&a);
+    a.link().cancel_passing();
+    w.pump();
+    b.link().take_over(&code);
+    b.link().cancel_taking();
+    assert_eq!(taking(&b), Taking::Idle);
+}
+
+/// As the user comes back from Spotify's page: what goes, and a code that was typed, are reason enough for the link to be up.
+#[test]
+fn a_device_whose_link_rests_wakes_for_it() {
+    let w = Arc::<World>::default();
+    let (a, b) = (w.device("phonephone", "S20"), w.device("0000pcpc1", "PC"));
+    for d in [&a, &b] {
+        d.on_screen.store(false, SeqCst);
+        d.allowed.store(true, SeqCst);
+        assert!(!d.link().now().running);
+    }
+    a.link().pass_on(b"MARK".to_vec());
+    assert!(a.link().now().running && matches!(passing(&a), Passing::Showing { .. }));
+    b.link().take_over("123456");
+    assert!(b.link().now().running);
+    assert_eq!(taking(&b), Taking::Looking);
+}
+
+#[test]
+fn called_off_in_its_middle_nothing_goes() {
+    let (w, a, b, _) = three();
+    a.link().pass_on(b"MARK".to_vec());
+    w.pump();
+    b.link().take_over(&shown(&a));
+    talking(&w, "under way", || passing(&a) == Passing::Going);
+    a.link().cancel_passing();
+    // (its thread hears nothing any more; the other's waits for a word that does not come, and is called off too)
+    for _ in 0..50 {
+        w.pump();
+        a.link().work();
+        b.link().work();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!((passing(&a), taking(&b)), (Passing::Idle, Taking::Looking));
+    b.link().cancel_taking();
+    assert!(b.pieces.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_device_that_goes_away_ends_it() {
+    let (w, a, b, _) = three();
+    let go = |w: &World| {
+        let (x, y) = (a.way_of(&b), b.way_of(&a));
+        a.link().closed(x);
+        b.link().closed(y);
+        w.pump();
+    };
+    a.link().pass_on(b"MARK".to_vec());
+    w.pump();
+    b.link().take_over(&shown(&a));
+    talking(&w, "it came", || matches!(taking(&b), Taking::Came { .. }));
+    a.until("given", |a| !a.awake.load(SeqCst));
+    // it is there, and what became of it is not known
+    go(&w);
+    let left = passing(&a);
+    assert!(
+        [
+            Passing::Unsure {
+                name: "탭 S10+".into()
+            },
+            Passing::Failed
+        ]
+        .contains(&left),
+        "{left:?}"
+    );
+
+    // the whole link off
+    a.link().pass_on(b"MARK".to_vec());
+    b.link().take_over("123456");
+    a.link().stop();
+    b.link().stop();
+    assert_eq!((passing(&a), taking(&b)), (Passing::Failed, Taking::Failed));
+    // and none to be had
+    a.allowed.store(false, SeqCst);
+    a.link().pass_on(b"MARK".to_vec());
+    assert_eq!(passing(&a), Passing::Failed);
+}
+
+#[test]
+fn a_device_that_says_nothing_of_what_it_got_leaves_it_open() {
+    let (w, a, b, _) = three();
+    a.link().pass_on(b"MARK".to_vec());
+    w.pump();
+    b.link().take_over(&shown(&a));
+    talking(&w, "it came", || matches!(taking(&b), Taking::Came { .. }));
+    w.pass(60_000, &[&a, &b]);
+    assert_eq!(
+        passing(&a),
+        Passing::Unsure {
+            name: "탭 S10+".into()
+        }
+    );
+}
+
+/// What the group's other devices can hear of it, with the group's own key: every word on its way, opened.
+#[test]
+fn the_group_hears_the_exchange_and_not_what_is_in_it() {
+    use siren_link::{code, seal::Seal};
+    let (w, a, b, c) = three();
+    let seal = Seal::new(&code::key(SECRET), &code::group(SECRET));
+    a.link().pass_on(b"MARK of a token".to_vec());
+    w.pump();
+    b.link().take_over(&shown(&a));
+    let mut heard = String::new();
+    let end = Instant::now() + Duration::from_secs(20);
+    while !matches!(taking(&b), Taking::Came { .. }) {
+        assert!(Instant::now() < end);
+        for d in [&a, &b, &c] {
+            d.link().work();
+        }
+        let now: Vec<Frame> = w.frames.lock().unwrap().drain(..).collect();
+        for (to, way, f) in now {
+            let n = usize::from(f[0]);
+            let from = std::str::from_utf8(&f[1..=n]).unwrap();
+            heard += &String::from_utf8(seal.open(from, &f[1 + n..]).unwrap()).unwrap();
+            to.upgrade().unwrap().link().received(way, f);
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(heard.contains("\"acct\""));
+    let mark = siren_text::web::base64(b"MARK of a token");
+    assert!(!heard.contains("MARK") && !heard.contains(&mark[..12]));
 }
 
 /// Two PCs that open no port never find each other; the phone both have a way to tells each who the other is.

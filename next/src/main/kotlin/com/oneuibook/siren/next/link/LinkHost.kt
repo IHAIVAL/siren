@@ -30,6 +30,9 @@ interface LinkHost {
     /** What the ids made here start with: of two devices that listen the lower id dials. */
     val idStart: String get() = ""
 
+    /** The user's sign-ins from here to another of their devices, and from there. */
+    val handover: HandoverHost
+
     /** The system lets this app talk to the local network. */
     fun permitted(): Boolean
     /** The same song on YouTube Music; may ask the network. */
