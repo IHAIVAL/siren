@@ -219,15 +219,31 @@ internal fun PageFrame(
         // under the bar's title instead of through it (b106, user "플리 스크롤할때 위에 제목 겹쳐지네": the old wash was
         // the theme's flat colour fading to nothing by the bar's foot, about half clear behind the title, and not the
         // page's colour on a washed page)
+        // Only as much of it as is seen is a layer off the screen, and none while there is nothing of it: each page kept under the player
+        // held one as large as the window for a bar at nothing (docs/STUTTER_ROUND5_PLAN.md §11-5 F2). What is drawn in it is as tall as
+        // the page, so its colours meet the page's own.
+        val barSolid = top + (columns?.solid ?: PageBar.SOLID_DP).dp
         Box(Modifier.matchParentSize().testTag(TAG_BAR_BACK)
-            .graphicsLayer { alpha = washA; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; if (cuts?.invoke() == true) blendMode = androidx.compose.ui.graphics.BlendMode.DstOut }
+            .layout { m, c -> m.measure(c.copy(minWidth = 0, minHeight = 0)).let { layout(c.maxWidth, c.maxHeight) { it.place(0, 0) } } }
+            .graphicsLayer {
+                alpha = washA; clip = true
+                if (washA > 0f || com.oneuibook.siren.next.look.Trial.BAR_BACK.now) {
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                    if (cuts?.invoke() == true) blendMode = androidx.compose.ui.graphics.BlendMode.DstOut
+                }
+            }
             .drawWithContent {
                 // (beside a head that stays put only the list's own column is backed)
                 if (columns == null) drawContent()
                 else clipRect(left = ((head.startNow?.invoke() ?: 0.dp) + columns.f.listX().dp).toPx()) { this@drawWithContent.drawContent() }
-                val solid = (top + (columns?.solid ?: PageBar.SOLID_DP).dp).toPx()
+                val solid = barSolid.toPx()
                 drawRect(Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = solid, endY = solid + PageBar.FADE_DP.dp.toPx()),
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            }
+            .layout { m, c ->
+                val h = if (com.oneuibook.siren.next.look.Trial.BAR_BACK.now) c.maxHeight else kotlin.math.ceil((barSolid + PageBar.FADE_DP.dp).toPx()).toInt().coerceIn(0, c.maxHeight)
+                val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth, c.maxHeight))
+                layout(p.width, h) { p.place(0, 0) }
             }
             .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.pageGround(look)).veiled(veil)
             .albumWash(LocalWash.current, look.dark, breath, washWidth))

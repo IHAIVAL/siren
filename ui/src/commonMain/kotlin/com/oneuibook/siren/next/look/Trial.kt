@@ -21,6 +21,8 @@ enum class Trial {
     // The same of 26.1227.1.
     /** The stage's mirror and its melts drawn over one another in a layer as large as the window ([MeltedSheet]). */
     MIRROR_LAYER,
+    /** The backing of a page's header bar in a layer as large as the page, there or not ([com.oneuibook.siren.next.browse.PageFrame]). */
+    BAR_BACK,
     // What is seen, left out or changed for as long as it is measured without.
     /** The stage's mirrors gone, or there, from one frame to the next: no layer for them on the way. */
     STAGE_AT_ONCE,
