@@ -99,8 +99,10 @@ class CiderMotionLayersTest : PlayerRig() {
         drawn = false
         open(40, 391f, 960f, 2.5f, at = 20 * 60_000L + 2_000, ms = 40 * 60_000L)
         for (m in ways("cover screen")) {
-            assertEquals("the old ones are counted as the plan has them", listOf(17, 13.1), listOf(m.layersWas, Math.round(m.pxWas / 1e5) / 10.0))
-            assertTrue("${m.layers} layers, ${m.px} px", m.layers <= 15 && m.px <= 8.9e6)
+            // (the plan counted 17 and 13.1 in 3.22.0; since the lyrics page has no handle (user 12-27) the strip fades on this way, one
+            // layer of its own size more, before and after alike)
+            assertEquals("the old ones are counted as the plan has them", listOf(18, 13.3), listOf(m.layersWas, Math.round(m.pxWas / 1e5) / 10.0))
+            assertTrue("${m.layers} layers, ${m.px} px", m.layers <= 16 && m.px <= 9.1e6)
         }
     }
 
