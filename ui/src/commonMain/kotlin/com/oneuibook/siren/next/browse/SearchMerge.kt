@@ -17,8 +17,8 @@ internal object SearchMerge {
     private fun pair(a: List<Hit>, b: List<Hit>): IntArray {
         val to = IntArray(b.size) { -1 }
         val left = b.indices.toMutableList()
-        val rows = b.map(::row).toMutableList()
         // (only as many as a page ever lists: a letter or two can fit thousands of files)
+        val rows = b.take(SearchUi.LOCAL_ROWS).map(::row).toMutableList()
         for ((i, h) in a.take(SearchUi.LOCAL_ROWS).withIndex()) {
             val w = h.item.let { YtmFallback.Want(it.uri, it.title, artist(it), it.durationMs, album = it.albumName) }
             // (every row of the song: a source may have it on a single and on its album)
@@ -45,8 +45,8 @@ internal object SearchMerge {
             return make().also { synchronized(l) { l.addLast(k to it); while (l.size > max) l.removeFirst() } }
         }
     }
-    private val pairs = Kept<IntArray>(12)
-    private val merged = Kept<List<List<Hit>>>(6)
+    private val pairs = Kept<IntArray>(40)
+    private val merged = Kept<List<List<Hit>>>(8)
 
     /**
      * [lists], one a source, with each song told apart from the others by its [Hit.song] and holding its other sources'
