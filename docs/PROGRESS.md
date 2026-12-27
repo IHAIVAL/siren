@@ -18,6 +18,8 @@
 
 **알아낸 것**: 검색은 모르는 User-Agent("Siren")에는 HTTP 403, 휴대폰의 기본 이름(Dalvik …)에는 200. 휴대폰은 기본 이름을 쓰므로 그대로 둠. **PC에 이을 때는 PC가 보내는 이름으로 먼저 재 볼 것.** 같은 검색어도 물을 때마다 줄 순서가 달라 첫 줄을 그냥 믿을 수 없음.
 
+**확인한 것**: `cargo test -p siren-match -p siren-sources`, clippy(두 크레이트와 siren-ffi), `GoldenTest`·`SelfTestTest`·`YtmStreamTest` 통과. 전체 묶음과 APK 만들기는 돌리지 않음(합치는 쪽에서).
+
 **[실기기]** (결과 전에는 됨이라고 하지 않음)
 - [ ] 구독 없는 계정으로 YouTube Music에 로그인하고 자가 진단을 한 번 돌려 보내기. "ordinary YouTube" 넷을 봄
 
