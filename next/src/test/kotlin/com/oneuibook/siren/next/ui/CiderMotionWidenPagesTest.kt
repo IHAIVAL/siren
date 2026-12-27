@@ -73,8 +73,8 @@ class CiderMotionWidenPagesTest : SmallMotionRig() {
     }
 
     /**
-     * As the pane comes over them the pages go on up to it, as they were (12-27: laid out for the narrower place at once, they
-     * ended there, and it was black from there to the pane).
+     * As the pane comes over them the pages go on up to it, as they were: laid out for the narrower place at once, they end there,
+     * and from there to the pane it is the picture of them.
      */
     private fun besideThePane() {
         val (own, two) = SplitShare.lines(kind(), spec()).map { (w - SplitShare.BAND) * (1f - it) }

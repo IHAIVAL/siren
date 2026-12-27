@@ -89,9 +89,7 @@ internal class PagesStep(private val layer: GraphicsLayer, private val density: 
                 }
                 drawContext.canvas.restore()
             }
-            // (as far as it is seen: the pages themselves end at [both] already, and with them this scope's own size. Left to that,
-            // it was black from there to the pane until the pane had come, 12-27)
-            if (wider) clipRect(left = both, right = seen) { drawImage(was) }
+            if (wider) clipRect(left = both) { drawImage(was) }
         }
     }
 
