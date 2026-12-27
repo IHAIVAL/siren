@@ -9,7 +9,8 @@
 - 한 열의 가사 화면(폰, 폴드 바깥, 폴드·태블릿 분할의 한 열): 재생 중 줄이 창 아래로 완전히 내려가며 흐려지고, 플래토는 줄을 껐을 때와 같은 자리까지 내려옴(폴드 울트라 바깥에서 32dp 더 아래). 플래토 판을 켜든 끄든 같음. 가사 줄이 보이는 곳도 그만큼 늘어남.
 - 가사 없는 플레이어, 두 열 화면, 대기열·곡 정보의 머리는 그대로.
 - 대기열: ≡ 버튼, 또는 손잡이가 있던 자리(줄의 아래 선 20dp 위부터 창 끝까지)에서 위로 밀기(`PlayerLayout.queueFrom`). 줄을 끈 사람에게도 이 손짓이 생김. 손잡이를 **누르는** 것은 없어짐.
-- 바꾼 테스트(옛 규칙 2.0.0 b68 P1–P6): `LayoutTest.lyricsPageLowersTheStripToItsTop` → `lyricsPageHasNoStripAndThePlateauAtItsFoot`, `lyricsPagePutsTheCoverInTheHeaderAndKeepsThePlateau`, `B67LayoutTest.lyricsPageHasTheWholePlateau`, `BehaviourTest` SP1(누르기 → 위로 밀기).
+- 바꾼 테스트(옛 규칙 2.0.0 b68 P1–P6): `LayoutTest.lyricsPageLowersTheStripToItsTop` → `lyricsPageHasNoStripAndThePlateauAtItsFoot`, `lyricsPagePutsTheCoverInTheHeaderAndKeepsThePlateau`, `B67LayoutTest.lyricsPageHasTheWholePlateau`, `BehaviourTest` SP1(누르기 → 위로 밀기), `CiderMotionSplitTest`(태블릿 가사 화면을 1/3로 끌 때 줄은 핸들을 따라 흐려지고 나타남: 한 번에 바뀌지 않는지 봄).
+- 돌린 것: `layout` 159, `BehaviourTest`(기기 창 전부), 가사·패널·분할·작업량 동작 테스트 통과. 전체 묶음과 PC 묶음은 돌리지 않음.
 
 [실기기]
 - [ ] 가사 화면의 버튼 높이가 마음에 드는지, 버튼을 누를 때 시스템 제스처와 겹치지 않는지
