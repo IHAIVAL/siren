@@ -726,6 +726,29 @@ mod os {
         }
     }
 
+    static SENT: AtomicIsize = AtomicIsize::new(0);
+    extern "system" fn sent(code: i32, a: WPARAM, l: LPARAM) -> LRESULT {
+        if code >= 0 {
+            // SAFETY: with such a code it is the message.
+            let m = unsafe { &*(l.0 as *const windows::Win32::UI::WindowsAndMessaging::CWPSTRUCT) };
+            if matches!(m.message, WM_PAINT | 0x14 | 0x85 | WM_NCCALCSIZE) {
+                // SAFETY: only asked.
+                let open = unsafe { windows::Win32::Graphics::Gdi::GetUpdateRect(m.hwnd, None, false) }.as_bool();
+                log(format!(
+                    "SENT {:x} to {} open {open}",
+                    m.message,
+                    if m.hwnd.0 as isize == WINDOW.load(SeqCst) {
+                        "us"
+                    } else {
+                        "another"
+                    }
+                ));
+            }
+        }
+        // SAFETY: handed on as it came.
+        unsafe { CallNextHookEx(None, code, a, l) }
+    }
+
     /// The window is held, or let go: [`waits`] is asked only meanwhile.
     fn pulled(on: bool) {
         SIZED.store(false, SeqCst);
@@ -736,6 +759,21 @@ mod os {
             } else {
                 0
             };
+            let other = if on {
+                SetWindowsHookExW(
+                    windows::Win32::UI::WindowsAndMessaging::WH_CALLWNDPROC,
+                    Some(sent),
+                    None,
+                    GetCurrentThreadId(),
+                )
+                .map_or(0, |h| h.0 as isize)
+            } else {
+                0
+            };
+            let first = SENT.swap(other, SeqCst);
+            if first != 0 {
+                let _ = UnhookWindowsHookEx(HHOOK(first as *mut c_void));
+            }
             let before = PULLED.swap(hook, SeqCst);
             if before != 0 {
                 let _ = UnhookWindowsHookEx(HHOOK(before as *mut c_void));
@@ -793,15 +831,17 @@ mod os {
         if PULLED.load(SeqCst) == 0 {
             return;
         }
-        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-        let t = START.get_or_init(std::time::Instant::now).elapsed().as_micros() as f64 / 1000.0;
+        let t = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| (d.as_micros() % 1_000_000_000) as f64 / 1000.0);
         let deep = "  ".repeat(DEPTH.load(SeqCst).max(0) as usize);
         held(&LOG).push(format!("{t:.1} {deep}{what}"));
     }
     fn told() {
         let mut all = held(&LOG);
+        all.retain(|l| !l.contains("c148"));
         let from = all.len() / 3;
-        for line in all.iter().skip(from).take(110) {
+        for line in all.iter().skip(from).take(160) {
             eprintln!("LOG {line}");
         }
         eprintln!("LOG ----- of {}", all.len());
@@ -830,7 +870,9 @@ mod os {
         let done = before2(w, message, a, l);
         DEPTH.fetch_sub(1, SeqCst);
         if matches!(message, WM_NCCALCSIZE | WM_WINDOWPOSCHANGED | 0x5 | 0xf | 0x214) {
-            log(format!("{message:x} done"));
+            // SAFETY: only asked.
+            let open = unsafe { windows::Win32::Graphics::Gdi::GetUpdateRect(w, None, false) }.as_bool();
+            log(format!("{message:x} done, open {open}"));
         }
         done
     }

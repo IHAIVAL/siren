@@ -42,14 +42,26 @@ internal class PullCheck(private val window: ComposeWindow) {
     private val handle = Pointer(window.windowHandle)
     private fun now(all: Memory): Size { client.invokeInt(arrayOf(handle, all)); return Size(System.nanoTime(), all.getInt(8), all.getInt(12)) }
 
+    private val times = ConcurrentLinkedQueue<String>()
+    private fun quiet() {
+        if (System.getProperty("siren.quiet") == null) return
+        javax.swing.RepaintManager.setCurrentManager(object : javax.swing.RepaintManager() {
+            override fun addDirtyRegion(c: javax.swing.JComponent, x: Int, y: Int, w: Int, h: Int) {}
+            override fun addDirtyRegion(c: java.awt.Window, x: Int, y: Int, w: Int, h: Int) {}
+        })
+        fun all(c: java.awt.Component) { c.ignoreRepaint = true; (c as? java.awt.Container)?.components?.forEach(::all) }
+        all(window)
+    }
+
     /** Pulls the corner by [dx], [dy] and back, [ROUNDS] times. [name]: as what the frames are counted. */
     fun pull(name: String, dx: Int, dy: Int): Pulled {
         val sizes = ArrayList<Size>()
         val pictures = ConcurrentLinkedQueue<Size>()
         val going = AtomicBoolean(true)
+        quiet(); times.clear()
         val from = held { robot, x, y ->
             val move = Meter.frames.began(name)
-            Meter.drawing.each = { w, h -> pictures += Size(System.nanoTime(), w, h) }
+            Meter.drawing.each = { w, h -> pictures += Size(System.nanoTime(), w, h); times += java.time.Instant.now().let { String.format(Locale.ROOT, "%.1f %dx%d", (it.epochSecond * 1_000_000 + it.nano / 1000) % 1_000_000_000 / 1000.0, w, h) } }
             val t0 = System.nanoTime()
             val watch = thread(isDaemon = true, name = "pull") {
                 val all = Memory(16)
@@ -70,6 +82,7 @@ internal class PullCheck(private val window: ComposeWindow) {
             Meter.frames.ended(move)
             t0
         }
+        times.toList().let { t -> t.drop(t.size / 3).take(30).forEach { System.err.println("PIC $it") } }
         return pulled(from, sizes, pictures.toList())
     }
 
