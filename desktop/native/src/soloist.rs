@@ -36,6 +36,10 @@ pub fn signature_of(path: String) -> Result<Signature, DesktopError> {
 /// is while its volume moves.
 const WATCH: Duration = Duration::from_millis(400);
 const FRESH: Duration = Duration::from_millis(100);
+/// The same for its very first sound, which comes in a moment: Windows gives it the loudness it remembers for that output,
+/// on a new one all there is. After so long without one it is waited for no more.
+const FIRST: Duration = Duration::from_millis(15);
+const COMES: Duration = Duration::from_secs(10);
 
 /// A program's own volume in Windows' mixer (what the volume mixer shows); its sound is not touched otherwise. A thread of
 /// its own talks to Windows: no call here waits for it.
@@ -86,14 +90,21 @@ trait Mixer {
     fn turn(sound: &Self::Sound, level: f32);
 }
 
+/// Between two looks for a sound begun since, of a program that has played for `played`. `none`: it has had no sound yet.
+fn pause(none: bool, played: Duration) -> Duration {
+    if none && played < COMES { FIRST } else { WATCH }
+}
+
 /// Does what is asked until nobody asks any more.
 fn keep<M: Mixer>(asked: &Receiver<Ask>, mut mixer: M) {
     let mut sounds: Vec<(String, M::Sound)> = Vec::new();
     let mut looked: Option<Instant> = None;
-    let (mut level, mut watch) = (1.0, false);
+    let mut level = 1.0;
+    // (since when, while it plays)
+    let mut watch: Option<Instant> = None;
     loop {
-        let first = if watch {
-            asked.recv_timeout(WATCH)
+        let first = if let Some(since) = watch {
+            asked.recv_timeout(pause(sounds.is_empty(), since.elapsed()))
         } else {
             asked.recv().map_err(|_| RecvTimeoutError::Disconnected)
         };
@@ -105,12 +116,12 @@ fn keep<M: Mixer>(asked: &Receiver<Ask>, mut mixer: M) {
                 for a in std::iter::once(a).chain(asked.try_iter()) {
                     match a {
                         Ask::Level(l) => (level, moved) = (l, true),
-                        Ask::Watch(on) => watch = on,
+                        Ask::Watch(on) => watch = on.then(|| watch.unwrap_or_else(Instant::now)),
                     }
                 }
             }
         }
-        let fresh = looked.is_some_and(|t| t.elapsed() < FRESH);
+        let fresh = looked.is_some_and(|t| t.elapsed() < FRESH) && !(sounds.is_empty() && watch.is_some());
         if !fresh {
             let now = mixer.sounds();
             for (_, s) in now
@@ -406,7 +417,7 @@ mod os {
 
 #[cfg(test)]
 mod tests {
-    use super::{Ask, Mixer, WATCH, keep};
+    use super::{Ask, COMES, FIRST, Mixer, WATCH, keep, pause};
     use std::collections::BTreeMap;
     use std::sync::mpsc::channel;
     use std::sync::{Arc, Mutex};
@@ -449,6 +460,17 @@ mod tests {
         fn turn(sound: &Self::Sound, level: f32) {
             *sound.lock().unwrap() = level;
         }
+    }
+
+    #[test]
+    fn a_programs_first_sound_is_looked_for_far_more_often() {
+        let soon = Duration::from_secs(1);
+        assert_eq!(pause(true, Duration::ZERO), FIRST);
+        assert_eq!(pause(true, soon), FIRST);
+        // (one that brings none is not looked for all the time)
+        assert_eq!(pause(true, COMES), WATCH);
+        assert_eq!(pause(false, soon), WATCH);
+        assert!(FIRST * 10 < WATCH);
     }
 
     #[test]

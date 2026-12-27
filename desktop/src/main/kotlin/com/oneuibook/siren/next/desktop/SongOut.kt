@@ -31,8 +31,10 @@ interface PcOutput : AutoCloseable {
     fun clear()
     /** It went away, or Windows plays to another one now. */
     val lost: Boolean
-    /** It is [lost] because its device was pulled out or switched off (told of one that is Siren's alone). */
+    /** Its device was pulled out or switched off: told of one that is Siren's alone and of one that was picked ([usual]). Asks Windows. */
     val gone: Boolean get() = false
+    /** It is the one Windows plays to: none was picked, or the picked one was not there. */
+    val usual: Boolean get() = true
     /** Siren's alone: how many bits the device gets of a sample. 0: Windows mixes it with what other programs play, */
     val bits: Int get() = 0
     /** at this rate (0: not known). */
@@ -96,8 +98,10 @@ class SongOut(private val alone: AloneOutputs = WindowsAlone, private val open: 
     private var rate = FIRST_RATE
     /** The output is to run; false: it stands still, and [heldFor] says for which song's pause (null: nothing was left to play). */
     private var running = false
-    /** The output the user picked; null: the one Windows plays to. */
-    private var place: String? = null
+    /** The output the user picked; null: the one Windows plays to. While it is not there the songs sound where Windows plays. */
+    @Volatile private var place: String? = null
+    /** The picked one was lost and still seemed to be there: the songs go on in it or not at all. */
+    private var stays = false
     private var heldFor: SoundVoice? = null
     private var closed = false
     /** The engine's frame that is the output's first, and the frames it took. */
@@ -141,13 +145,13 @@ class SongOut(private val alone: AloneOutputs = WindowsAlone, private val open: 
     @Volatile override var acting = false
         private set
     override val near: Boolean get() = acting
-    override val pausesUnplugged: Boolean get() = acting
+    override val pausesUnplugged: Boolean get() = acting || place != null
 
     // ---- told on the output's thread
     /** The output could not be opened: for the songs that wait for it. */
     val broken = CopyOnWriteArraySet<() -> Unit>()
-    /** The device that was Siren's alone was pulled out: nothing sounds from here on. */
-    @Volatile var pulled: () -> Unit = {}
+    /** The device that was picked (true), or that Windows plays to and was Siren's alone, was pulled out: nothing sounds from here on, as it would come out of another one. */
+    @Volatile var pulled: (Boolean) -> Unit = {}
     /** The output could not be had alone and is shared. */
     @Volatile var shared: (SoundWay.Why) -> Unit = {}
     /** [acting] changed: the player is to set its levels anew and say when it has, before the first frame is mixed. */
@@ -156,6 +160,8 @@ class SongOut(private val alone: AloneOutputs = WindowsAlone, private val open: 
     /** [voice] plays from here on; the output runs. */
     fun play(voice: SoundVoice): Unit = synchronized(lock) {
         if (closed) return
+        // (pulled out while nothing played: now the user wants to hear it where there is something to hear it from)
+        if (!running) { stays = false; if (out?.let { !it.usual && (it.lost || it.gone) } == true) giveBack() }
         if (heldFor != null && heldFor !== voice) forget()
         val goesOn = heldFor != null
         heldFor = null
@@ -186,10 +192,14 @@ class SongOut(private val alone: AloneOutputs = WindowsAlone, private val open: 
     fun moved(voice: SoundVoice): Unit = synchronized(lock) { if (heldFor === voice) { forget(); heldFor = null } }
 
     /** The songs sound at [to] (a SoundPlace's id; null: where Windows plays) from here on, also the one playing. */
-    fun goTo(to: String?): Unit = synchronized(lock) {
-        if (to == place) return
-        place = to
+    fun goTo(to: String?): Unit = synchronized(lock) { if (to != place) { place = to; openAnew() } }
+
+    /** The output that was picked is there again: what sounds where Windows plays goes back to it. */
+    fun back(): Unit = synchronized(lock) { if (place != null && out?.usual != false) openAnew() }
+
+    private fun openAnew() {
         askAgain()
+        stays = false
         if (out == null) return
         letGo()
         skip()
@@ -270,11 +280,12 @@ class SongOut(private val alone: AloneOutputs = WindowsAlone, private val open: 
 
     private fun step() {
         out?.takeIf { it.lost }?.let { o ->
-            val gone = o.bits > 0 && o.gone
+            val gone = o.gone
+            stays = !o.usual
             letGo()
             skip()
             rates = null
-            if (gone) { running = false; heldFor = null; pulled(); return }
+            if (gone) return unplugged()
             reopened++
         }
         // (its rest is over, and it is tried again whether it can be had alone)
@@ -317,6 +328,9 @@ class SongOut(private val alone: AloneOutputs = WindowsAlone, private val open: 
         if (!rates.isNullOrEmpty() && rate !in rates!! && waited++ < MAKES) return null
         waited = 0
         val o = tryAlone() ?: open(rate, AHEAD_MS, place)
+        // (it went away while it was opened again: nobody expects the song out of another one)
+        if (stays && o.usual) { o.close(); unplugged(); return null }
+        stays = false
         out = o
         failed = 0
         names += o.name
@@ -330,6 +344,14 @@ class SongOut(private val alone: AloneOutputs = WindowsAlone, private val open: 
         acting = acts
         tellRules()
         return null
+    }
+
+    private fun unplugged() {
+        val picked = stays
+        stays = false
+        running = false
+        heldFor = null
+        pulled(picked)
     }
 
     private fun ask() {
@@ -478,6 +500,7 @@ class WindowsOutput private constructor(private val out: SoundOutput) : PcOutput
     override fun clear() = out.clear()
     override val lost: Boolean get() = out.lost()
     override val gone: Boolean get() = out.gone()
+    override val usual: Boolean = out.usual()
     override fun report(): String = out.stats().run {
         (if (bits > 0) "Siren's alone, $bits bit" else "Windows mixes $mixRate Hz ${mixChannels}ch") + ", $burstFrames at once, first sound ${firstSoundMs?.let { "%.0f ms".format(it) } ?: "none"}, $gaps gaps" +
             lastError?.let { ", $it" }.orEmpty()

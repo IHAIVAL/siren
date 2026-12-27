@@ -42,7 +42,7 @@ import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.math.abs
 
 /** An output that hears in real time, as Windows does, and keeps what it heard. */
-internal class FakeOutput(override val name: String, val rate: Int, aheadMs: Int, override val bits: Int = 0) : PcOutput {
+internal class FakeOutput(override val name: String, val rate: Int, aheadMs: Int, override val bits: Int = 0, override val usual: Boolean = true) : PcOutput {
     private val room = rate * aheadMs / 1000
     private val waiting = ArrayDeque<Float>()
     private val kept = ArrayList<Float>()
@@ -97,9 +97,12 @@ internal class Stream(private val bytes: ByteArray) : MediaDataSource() {
 internal class Player(dir: File, val prefs: FilePreferences = FilePreferences(null), private val alone: AloneOutputs = WindowsAlone, private val radio: (seed: String?, page: String?) -> Pair<List<LocalSong>, String?>? = { _, _ -> null }) : AutoCloseable {
     val outputs = CopyOnWriteArrayList<FakeOutput>()
     @Volatile var none = false
+    /** Outputs that are not plugged in. */
+    @Volatile var away = emptySet<String>()
     val out = SongOut(alone) { rate, ahead, place ->
         if (none) throw DesktopException.Missing("none")
-        FakeOutput(place ?: "out ${outputs.size + 1}", rate, ahead).also { outputs += it }
+        val there = place?.takeIf { it !in away }
+        FakeOutput(there ?: "out ${outputs.size + 1}", rate, ahead, usual = there == null).also { outputs += it }
     }
     val streams = HashMap<String, Stream>()
     /** The other files the user has: what a queue finds by its row. */
@@ -134,7 +137,7 @@ internal class Player(dir: File, val prefs: FilePreferences = FilePreferences(nu
             // (as makeLocal does)
             local.wired = out
             voices.onRules = { local.soundChanged(); local.queueChanged() }
-            voices.onPulled = local::onNoisy
+            voices.onPulled = { picked -> if (picked) told += "pulled"; local.onNoisy() }
             voices.onShared = { told += "shared $it" }
             val web = SpotifyPc({ it.run() }, Nobody)
             val nowhere = Http { _, _, _, _ -> HttpResponse(404, "{}") }
@@ -283,6 +286,71 @@ class PcPlayerTest {
         waitFor("the speaker") { outputs.last().name == "speaker" && outputs.last().sounded.size > 4410 }
         assertTrue("${p.voices.at()} after $stood", p.voices.at() - stood in 50..700)
         assertTrue(outputs.dropLast(1).all { it.closed })
+    }
+
+    /** The song plays in the headset the user picked. */
+    private fun inHeadset(): FakeOutput {
+        p.out.goTo("headset")
+        play(listOf(song(0.5f, 9000)))
+        waitFor("sound") { p.voices.at() > 200 }
+        return outputs.single().also { assertEquals("headset", it.name) }
+    }
+
+    @Test fun `the picked output pulled out, the song stands, goes on where Windows plays when asked, and back once it is there`() {
+        // (whatever the setting for headphones says: it is no phone's jack)
+        p.prefs.edit().putBoolean(LocalPlayback.PREF_UNPLUG, false).apply()
+        val headset = inHeadset()
+        p.away = setOf("headset")
+        headset.gone = true; headset.lost = true
+        waitFor("a stop") { !p.playing }
+        Thread.sleep(300)
+        assertEquals("nothing sounds by itself", listOf(headset), outputs.toList())
+        assertEquals(listOf("pulled"), p.told.toList())
+        val stood = p.positionMs()
+        onWindow { p.play.toggle() }
+        waitFor("Windows' own") { outputs.last().usual && p.voices.at() > stood + 50 }
+        assertTrue("${p.voices.at()} after $stood", p.voices.at() - stood < 700)
+        // (still away: it stays where it is)
+        p.out.back()
+        Thread.sleep(200)
+        assertTrue(p.playing && outputs.last().usual)
+        p.away = emptySet()
+        p.out.back()
+        waitFor("the headset again") { outputs.last().run { name == "headset" && sounded.size > 4410 } }
+        assertTrue(p.playing && outputs.dropLast(1).all { it.closed })
+        val n = outputs.size
+        p.out.back()
+        Thread.sleep(200)
+        assertEquals("there already", n, outputs.size)
+        assertEquals(listOf("pulled"), p.told.toList())
+    }
+
+    @Test fun `the picked output pulled out in a pause, one press plays where Windows does`() {
+        val headset = inHeadset()
+        onWindow { p.play.toggle() }
+        waitFor("pause") { !p.playing }
+        Thread.sleep(600)
+        val stood = p.positionMs()
+        p.away = setOf("headset")
+        headset.gone = true; headset.lost = true
+        Thread.sleep(200)
+        onWindow { p.play.toggle() }
+        waitFor("Windows' own") { outputs.last().usual && p.voices.at() > stood + 50 }
+        assertTrue("${p.voices.at()} after $stood", p.playing && p.voices.at() - stood < 700)
+        assertTrue(p.told.isEmpty())
+    }
+
+    @Test fun `the picked output that goes while it is opened again does not leave the song to the speakers`() {
+        val headset = inHeadset()
+        // (it was still there when it was asked for)
+        p.away = setOf("headset")
+        headset.lost = true
+        waitFor("a stop") { !p.playing }
+        Thread.sleep(200)
+        assertEquals(listOf("pulled"), p.told.toList())
+        assertTrue(outputs.drop(1).all { it.closed && it.sounded.isEmpty() })
+        onWindow { p.play.toggle() }
+        waitFor("Windows' own") { outputs.last().run { usual && sounded.size > 4410 } }
     }
 
     @Test fun `without an output the song waits and says so`() {

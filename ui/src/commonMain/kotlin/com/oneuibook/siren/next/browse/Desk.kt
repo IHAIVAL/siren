@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.InputMode
@@ -55,6 +56,8 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isOutOfBounds
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -65,9 +68,13 @@ import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.ObserverModifierNode
 import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -123,6 +130,12 @@ abstract class Desk {
 
     /** A key for the list on the page. True: it did something with it. */
     fun key(e: KeyEvent): Boolean = lists.lastOrNull()?.invoke(e) ?: false
+
+    /** How long what can be pressed takes to say what is at it. */
+    abstract val takes: Takes
+
+    /** [over], [left]: the mouse comes to it and goes; [down], [up]: it is pressed and let go; [ring]: the keyboard gets there or leaves. ms. */
+    class Takes(val over: Int, val left: Int, val down: Int, val up: Int, val ring: Int)
 
     /** [ink]: the colour of what is written there. */
     @Composable abstract fun Bar(list: LazyListState, modifier: Modifier, ink: Color)
@@ -198,8 +211,11 @@ class Mark private constructor(internal val shape: Shape?, internal val inset: D
 
         internal fun of(scale: Float): Mark = when (scale) { Press.ICON -> ICON; Press.ROW -> ROW; else -> BUTTON }
 
-        /** The light over a thing under the mouse, of its ink. */
+        /** The light over a thing under the mouse, of its ink, and while it is pressed. */
         internal const val LIGHT = 0.08f
+        internal const val PRESSED = 0.14f
+        /** A button that gives way under a press is drawn this large ([pressed]). */
+        internal const val GIVES = 0.96f
         internal val RING = 2.dp
     }
 }
@@ -217,6 +233,40 @@ private val CHIP = object : Shape {
  */
 internal fun Modifier.mark(mark: Mark?, tip: String? = null, menu: (() -> Unit)? = null, middle: (() -> Unit)? = null, song: (() -> Desk.TipSong?)? = null): Modifier =
     this then MarkElement(mark, tip, menu, middle, song)
+
+/**
+ * Behind the clickable of what has a [mark] before it: while it is held down there, and by nothing that lies in it, the light over it is
+ * stronger. [gives]: it is drawn a little smaller too, in the room it has. Only pictures: nothing is laid out anew.
+ */
+internal fun Modifier.pressed(gives: Boolean = false): Modifier = this then PressedElement(gives)
+
+private data class PressedElement(val gives: Boolean) : ModifierNodeElement<PressedNode>() {
+    override fun create() = PressedNode(gives)
+    override fun update(node: PressedNode) { node.gives = gives }
+    override fun InspectorInfo.inspectableProperties() { name = "pressed" }
+}
+
+private class PressedNode(var gives: Boolean) : Modifier.Node(), PointerInputModifierNode {
+    /** What shows it, while it is held. */
+    private var held: LiveMark? = null
+
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        val all = pointerEvent.changes
+        // (what lies in it has had the press before; its own clickable takes it after this)
+        if (pass == PointerEventPass.Main && pointerEvent.type == PointerEventType.Press) {
+            if (held != null || all.any { it.isConsumed } || !(pointerEvent.buttons.isPrimaryPressed || all.none { it.type == PointerType.Mouse })) return
+            held = (findNearestAncestor(LiveMark.Key) as? LiveMark)?.also { it.press(true, gives) }
+        }
+        // (let go, gone from it, or something around it is drawn along by it: no click comes of it any more)
+        else if (pass == PointerEventPass.Final && held != null && pointerEvent.type != PointerEventType.Press &&
+            all.any { !it.pressed || it.isConsumed || it.isOutOfBounds(bounds, Size.Zero) }) up()
+    }
+
+    override fun onCancelPointerInput() = up()
+    override fun onDetach() = up()
+
+    private fun up() { held?.press(false, gives); held = null }
+}
 
 /** The words of a button that has none on it. */
 fun Modifier.tip(text: String): Modifier = mark(null, tip = text)
@@ -247,8 +297,14 @@ private class MarkNode(var mark: Mark?, var tip: String?, var menu: (() -> Unit)
 }
 
 private class LiveMark(private val desk: Desk, private val of: MarkNode) : Modifier.Node(), CompositionLocalConsumerModifierNode, PointerInputModifierNode,
-    DrawModifierNode, FocusEventModifierNode, FocusPropertiesModifierNode {
+    DrawModifierNode, FocusEventModifierNode, FocusPropertiesModifierNode, TraversableNode, ObserverModifierNode {
     private val light = Animatable(0f)
+    /** How far it is pressed, and whether it is drawn smaller for it. */
+    private val down = Animatable(0f)
+    private var gives = false
+    private var presses: Job? = null
+    private val ring = Animatable(0f)
+    private var ringed = false
     private var over = false
     private var focused = false
     private var waits: Job? = null
@@ -283,13 +339,24 @@ private class LiveMark(private val desk: Desk, private val of: MarkNode) : Modif
     private fun under(on: Boolean) {
         if (over == on) return
         over = on
-        if (of.mark?.press == true) coroutineScope.launch { light.animateTo(if (on) 1f else 0f, tween(if (on) 60 else 140)) }
+        if (of.mark?.press == true) coroutineScope.launch { light.animateTo(if (on) 1f else 0f, tween(desk.takes.run { if (on) over else left })) }
         if (!on) quiet()
         else if (of.tip != null) waits = coroutineScope.launch {
             delay(Desk.TIP_MS)
             val words = of.tip ?: return@launch
             shown = Desk.Tip(words, requireLayoutCoordinates().boundsInRoot(), of.song?.invoke()).also { desk.tip = it }
         }
+    }
+
+    /** Held down, or let go: a press as short as a click's is seen to its end before it goes back. */
+    fun press(on: Boolean, gives: Boolean) {
+        if (!isAttached || of.mark?.press != true) return
+        val before = presses
+        if (on) {
+            this.gives = gives
+            before?.cancel()
+            presses = coroutineScope.launch { down.animateTo(1f, tween(desk.takes.down)) }
+        } else presses = coroutineScope.launch { before?.join(); down.animateTo(0f, tween(desk.takes.up)) }
     }
 
     /** Its words go: pressed, left, or no longer there. */
@@ -304,19 +371,36 @@ private class LiveMark(private val desk: Desk, private val of: MarkNode) : Modif
     override fun onFocusEvent(focusState: FocusState) {
         if (focusState.isFocused == focused) return
         focused = focusState.isFocused
-        invalidateDraw()
+        ring()
         // (a menu the keyboard opens here comes out of here)
         if (focused && currentValueOf(LocalInputModeManager).inputMode == InputMode.Keyboard) currentValueOf(LocalMenus)?.lastDown = requireLayoutCoordinates().boundsInRoot().center
+    }
+
+    override fun onObservedReadsChanged() = ring()
+
+    /** The ring comes and goes with the keyboard at it: a press of the mouse takes it away again. */
+    private fun ring() {
+        var on = false
+        if (focused) observeReads { on = currentValueOf(LocalInputModeManager).inputMode == InputMode.Keyboard }
+        if (on == ringed) return
+        ringed = on
+        if (of.mark?.press == true) coroutineScope.launch { ring.animateTo(if (on) 1f else 0f, tween(desk.takes.ring)) }
     }
 
     override fun applyFocusProperties(focusProperties: FocusProperties) { if (of.mark?.press == false) focusProperties.canFocus = false }
 
     override fun ContentDrawScope.draw() {
+        val k = down.value
+        if (k > 0f && gives) scale(1f - (1f - Mark.GIVES) * k) { this@draw.lit(k) } else lit(k)
+    }
+
+    /** [k]: how far it is pressed. */
+    private fun ContentDrawScope.lit(k: Float) {
         val mark = of.mark
-        val a = light.value
+        val a = (Mark.LIGHT * light.value).let { it + (Mark.PRESSED - it) * k }
         if (mark == null || !mark.press || a <= 0f) drawContent()
         else {
-            val c = (mark.ink ?: currentValueOf(LocalLook).text).copy(alpha = Mark.LIGHT * a)
+            val c = (mark.ink ?: currentValueOf(LocalLook).text).copy(alpha = a)
             val shape = mark.shape
             if (shape == null) {
                 // (what it draws a little outside itself, a shadow, is in the layer too)
@@ -331,10 +415,11 @@ private class LiveMark(private val desk: Desk, private val of: MarkNode) : Modif
                 fill(shape, mark.inset.toPx(), c)
             }
         }
-        // (a press of the mouse takes the ring away again: it is the keyboard's)
-        if (mark != null && mark.press && focused && currentValueOf(LocalInputModeManager).inputMode == InputMode.Keyboard) {
+        val r = ring.value
+        if (mark != null && mark.press && r > 0f) {
             val w = Mark.RING.toPx()
-            ring(mark.shape ?: RoundedCornerShape(minOf(size.minDimension * 0.34f, 16.dp.toPx())), mark.inset.toPx() + w / 2, mark.ink ?: currentValueOf(LocalLook).accent, w)
+            val c = mark.ink ?: currentValueOf(LocalLook).accent
+            ring(mark.shape ?: RoundedCornerShape(minOf(size.minDimension * 0.34f, 16.dp.toPx())), mark.inset.toPx() + w / 2, c.copy(alpha = c.alpha * r), w)
         }
     }
 
@@ -352,6 +437,9 @@ private class LiveMark(private val desk: Desk, private val of: MarkNode) : Modif
         val s = within(inset)
         translate((size.width - s.width) / 2, (size.height - s.height) / 2) { drawOutline(shape.createOutline(s, layoutDirection, this), c, style = Stroke(w)) }
     }
+
+    override val traverseKey: Any get() = Key
+    companion object Key
 }
 
 /** A press of the mouse's right button here that nothing under it took, where. Nothing without a [LocalDesk]. */

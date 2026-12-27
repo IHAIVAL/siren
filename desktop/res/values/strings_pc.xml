@@ -184,6 +184,14 @@
     <string name="pc_devices">Play on</string>
     <string name="pc_devices_looking">Looking for devices…</string>
     <string name="pc_outputs">This PC\'s sound outputs</string>
+    <string name="pc_outputs_note">The speakers or headphones Siren plays on at this PC. It holds for your own music, YouTube Music and Spotify lossless, and Windows\' own output stays as it is. Spotify without lossless always plays on Windows\' own output.</string>
+    <string name="pc_output_picked">The output you picked</string>
+    <string name="pc_output_away">Plays here again once it is connected</string>
+    <string name="pc_output_gone">%1$s was disconnected, so the music stopped. Press play to go on with Windows\' own output.</string>
+    <string name="pc_output_web">This Spotify song plays only on Windows\' own output.</string>
+    <string name="pc_output_web_how">Turn on Spotify lossless in Settings &gt; Sound to hear it on the one you picked.</string>
+    <string name="pc_output_soloist_moves">Spotify stops for a few seconds while the output changes, then goes on.</string>
+    <string name="pc_output_soloist_not">Spotify lossless could not open this output, so it plays on Windows\' own.</string>
     <string name="pc_mute">Mute</string>
     <string name="pc_volume">Volume</string>
     <string name="pc_more">More</string>

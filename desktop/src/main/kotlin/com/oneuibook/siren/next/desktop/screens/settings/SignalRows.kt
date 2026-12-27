@@ -21,6 +21,7 @@ import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.SoundWay
 import com.oneuibook.siren.next.desktop.app.fitted
 import com.oneuibook.siren.next.desktop.app.khz
+import com.oneuibook.siren.next.desktop.app.outputName
 import com.oneuibook.siren.next.desktop.app.wordsOf
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Words
@@ -50,7 +51,8 @@ internal fun PcApp.signalSteps(s: PlayerState, way: SoundWay, sets: SignalSets):
     val output = getString(R.string.pc_sig_out)
     if (track == null) return listOf(SignalStep(source, getString(R.string.sig_none), getString(R.string.sig_none_note)))
     if (s.output.remote) return listOf(SignalStep(getString(R.string.bpa_step_output), Outputs.nameOf(s.output, link.peers.value).ifEmpty { getString(R.string.sig_away_other) }, getString(R.string.sig_away)))
-    if (track.id.source == Source.SPOTIFY) return listOf(SignalStep(source, "Spotify"), SignalStep(output, getString(R.string.pc_sig_spotify), getString(R.string.pc_sig_spotify_note)))
+    if (track.id.source == Source.SPOTIFY) return listOfNotNull(SignalStep(source, "Spotify"), SignalStep(output, getString(R.string.pc_sig_spotify), getString(R.string.pc_sig_spotify_note)),
+        outputName()?.let { SignalStep(getString(R.string.bpa_step_output), it) })
     val song = s.fileQuality
     val own = song?.takeIf { it.khz > 0f }?.let { khz((it.khz * 1000).roundToInt()) }.orEmpty()
     val fitted = way.device != null && way.fitted(song)

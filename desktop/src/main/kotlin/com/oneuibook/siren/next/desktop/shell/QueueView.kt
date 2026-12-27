@@ -1,6 +1,6 @@
 package com.oneuibook.siren.next.desktop.shell
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -16,9 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,14 +46,17 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.aheadAlpha
 import com.oneuibook.siren.next.browse.aheadOf
 import com.oneuibook.siren.next.browse.isAway
+import com.oneuibook.siren.next.desktop.design.Curves
 import com.oneuibook.siren.next.desktop.design.GlyphButton
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.Length
+import com.oneuibook.siren.next.desktop.design.Motion
 import com.oneuibook.siren.next.desktop.design.Note
 import com.oneuibook.siren.next.desktop.design.PageBar
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.SmallRow
+import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.wheel
@@ -64,32 +68,40 @@ import com.oneuibook.siren.next.ui.GlyphIcon
 import com.oneuibook.siren.next.ui.queueList
 import com.oneuibook.siren.next.ytm.YtmFallback.Ahead
 import kotlin.math.abs
-import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 internal const val TAG_QUEUE = "pc_queue"
 
 /** A song of the queue on its way to another place in it. */
 private class Carry(val list: LazyListState) {
-    var from by mutableIntStateOf(-1)
+    /** Its row's name ([rowKeys]); null: none is carried. */
+    var row by mutableStateOf<String?>(null)
     /** The pointer, px down the list. */
     var y by mutableFloatStateOf(0f)
+    /** The place it was put down at, kept until the queue has it there; under 0: it is still in the hand. */
+    var put by mutableIntStateOf(-1)
 
     /** The song under [at], of the first [count]; under 0: none. */
     fun at(at: Float, count: Int): Int = list.layoutInfo.visibleItemsInfo.firstOrNull { at >= it.offset && at < it.offset + it.size }?.let { it.index - HEAD }?.takeIf { it in 0 until count } ?: -1
 
-    /** Before which song it would be put down, and where that is, px. */
-    fun gap(count: Int): Pair<Int, Float>? {
+    /** The place among the first [count] songs that the [i]-th has while it is carried, or was put down at. */
+    fun place(i: Int, count: Int): Int {
+        if (put >= 0) return put.coerceAtMost(count - 1)
         val seen = list.layoutInfo.visibleItemsInfo.filter { it.index - HEAD in 0 until count }
         val under = seen.lastOrNull { y >= it.offset + it.size / 2f }
-        return if (under != null) (under.index - HEAD + 1) to (under.offset + under.size).toFloat() else seen.firstOrNull()?.let { (it.index - HEAD) to it.offset.toFloat() }
+        val before = if (under != null) under.index - HEAD + 1 else (seen.firstOrNull() ?: return i).index - HEAD
+        return if (before > i) before - 1 else before
     }
+
+    fun over() { row = null; put = -1 }
 
     companion object { const val HEAD = 1 }
 }
 
 /**
  * What plays now and what comes after it. A song of the app's own queue is taken with the mouse and put down elsewhere, or by a finger
- * at its grip; ✕ takes it out. Only the rows in sight are made.
+ * at its grip: the others make room for it as it goes, and it stands where it would be put down. ✕ takes one out, and they close up.
+ * Only the rows in sight are made.
  */
 @Composable
 internal fun QueueView(p: Player, s: PlayerState, modifier: Modifier = Modifier, now: Boolean = true) {
@@ -100,9 +112,20 @@ internal fun QueueView(p: Player, s: PlayerState, modifier: Modifier = Modifier,
     val list = rememberLazyListState()
     val carry = remember(list) { Carry(list) }
     val rows by rememberUpdatedState(q.rows)
+    val keys = remember(q.rows) { rowKeys(q.rows) }
+    val names by rememberUpdatedState(keys)
     val mine by rememberUpdatedState(own)
+    // (which song stands in which row: as in the queue, but for the one that is carried)
+    val i = carry.row?.let(keys::indexOf)?.takeIf { it in 0 until own } ?: -1
+    val to by remember(carry, i, own) { computedStateOf { if (i < 0) -1 else carry.place(i, own) } }
+    val order = remember(q.rows, i, to) { q.rows.indices.toMutableList().apply { if (i >= 0) add(to, removeAt(i)) } }
+    // (the list keeps its place by its first row in sight: one that is carried off would take it along)
+    val stood = remember { arrayOf(to) }
+    SideEffect { if (stood[0] != to) { if (i >= 0) list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset); stood[0] = to } }
+    // (put down it stays there until the queue says the same, or has not in a moment)
+    if (carry.put >= 0) LaunchedEffect(q.rows, carry.put, carry.row) { if (i != carry.put) delay(PUT_MS); carry.over() }
     // (at the list's edge it goes on under what is carried)
-    if (carry.from >= 0) LaunchedEffect(carry) {
+    if (i >= 0 && carry.put < 0) LaunchedEffect(carry) {
         while (true) withFrameNanos {
             val h = list.layoutInfo.viewportSize.height
             val by = if (carry.y < EDGE) carry.y - EDGE else if (carry.y > h - EDGE) carry.y - h + EDGE else 0f
@@ -114,21 +137,23 @@ internal fun QueueView(p: Player, s: PlayerState, modifier: Modifier = Modifier,
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val mouse = down.type == PointerType.Mouse
             if (mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
-            val i = carry.at(down.position.y, mine)
-            if (i < 0 || mine < 2 || !mouse && down.position.x < size.width - GRIP.dp.toPx()) return@awaitEachGesture
-            val t = rows[i]
+            val at = carry.at(down.position.y, mine)
+            if (at < 0 || mine < 2 || !mouse && down.position.x < size.width - GRIP.dp.toPx()) return@awaitEachGesture
+            val row = names[at]
+            var taken = false
             try {
                 while (true) {
                     val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
-                    if (carry.from < 0 && abs(c.position.y - down.position.y) > (if (mouse) 5.dp else 2.dp).toPx()) carry.from = i
-                    if (carry.from >= 0) { carry.y = c.position.y; c.consume() }
+                    if (!taken && abs(c.position.y - down.position.y) > (if (mouse) 5.dp else 2.dp).toPx()) { taken = true; carry.over(); carry.y = c.position.y; carry.row = row }
+                    if (taken) { carry.y = c.position.y; c.consume() }
                     if (c.changedToUp() || !c.pressed) {
-                        val to = carry.gap(mine)?.first
-                        if (carry.from >= 0 && to != null) (if (to > i) to - 1 else to).let { if (it != i) app.queueMove(i, t, it) }
+                        // (songs before it may have gone meanwhile)
+                        val from = names.indexOf(row)
+                        if (taken && from in 0 until mine) carry.place(from, mine).let { if (it != from) { carry.put = it; app.queueMove(from, rows[from], it) } }
                         break
                     }
                 }
-            } finally { carry.from = -1 }
+            } finally { if (taken && carry.put < 0) carry.over() }
         }
     }) {
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
@@ -150,25 +175,34 @@ internal fun QueueView(p: Player, s: PlayerState, modifier: Modifier = Modifier,
                     if (q.rows.isEmpty()) Note(stringResource(R.string.queue_empty), Modifier.padding(start = 4.dp, top = 6.dp))
                 }
             }
-            items(q.rows.size, key = { i -> "$i:${q.rows[i].id.value}" }) { i -> Next(p, q.rows[i], i, i < own, q.there, carry) }
-        }
-        if (carry.from >= 0) carry.gap(own)?.let { (_, y) ->
-            Box(Modifier.padding(horizontal = 14.dp).offset { IntOffset(0, (y - 1.dp.toPx()).roundToInt()) }.fillMaxWidth().height(2.dp).background(look.accent, RoundedCornerShape(1.dp)))
+            items(order.size, key = { keys[order[it]] }) { n ->
+                val at = order[n]
+                Next(p, q.rows[at], at, at < own, q.there, at == i && carry.put < 0, if (Motion.on) Modifier.animateItem(null, GLIDE, null) else Modifier)
+            }
         }
         PageBar(list)
     }
 }
 
+private val GLIDE = tween<IntOffset>(Times.TAB, easing = Curves.MOVE)
+
+/** A name for every row that stays its own as others come and go: its song, counted from the end where that is there more than once, as the queue goes from its head. */
+internal fun rowKeys(rows: List<Track>): List<String> {
+    val seen = HashMap<String, Int>()
+    return rows.asReversed().map { t -> seen.merge(t.id.value, 1, Int::plus)!!.let { n -> if (n == 1) t.id.value else "${t.id.value}#$n" } }.asReversed()
+}
+
 @Composable
-private fun Next(p: Player, t: Track, i: Int, own: Boolean, there: Boolean, carry: Carry) {
+private fun Next(p: Player, t: Track, i: Int, own: Boolean, there: Boolean, carried: Boolean, modifier: Modifier) {
     val look = LocalLook.current
     val ahead = if (t.id.source == Source.SPOTIFY) aheadOf("spotify:track:" + t.id.local) else Ahead.PLAYS
     val faint = aheadAlpha(if (isAway(t.id.value) || there && own && t.id.source != Source.SPOTIFY) Ahead.CANT else ahead)
-    SmallRow(t.title, t.artist, t.artUrl, Modifier.alpha(if (carry.from == i) 0.4f else 1f).testTag("queue_$i"), faint = faint, play = { p.app.playFromQueue(i) }) { over ->
+    SmallRow(t.title, t.artist, t.artUrl, modifier.alpha(if (carried) 0.4f else 1f).testTag("queue_$i"), faint = faint, play = { p.app.playFromQueue(i) }) { over ->
         if (over && own) IconButton(BIcon.CLOSE, stringResource(R.string.pc_queue_out), ink = look.text2, size = 9, box = 28) { p.app.queueRemove(i, t) }
         if (own) GlyphIcon(Glyph.DRAG, look.text3, Modifier.padding(horizontal = 4.dp).size(16.dp)) else Length(t.durationMs)
     }
 }
 
 private const val EDGE = 48f
+private const val PUT_MS = 500L
 private const val GRIP = 40

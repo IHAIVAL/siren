@@ -130,11 +130,14 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
     /** One of this app's own devices, whichever is in use. */
     fun owns(id: String) = id == web.deviceId || id == soloist.deviceId || id == known
 
+    /** The song that stopped with its player stands where it is, until the user wants it to go on; false: none was to go on. */
+    fun stand(): Boolean = going.also { going = false }
+
     // ---- which one
 
     /** The one that is to play is the one in use, if that is possible now. [asked]: a song is about to be asked for. */
     private fun settle(asked: Boolean = false) {
-        val to = if (soloist.ready || hifi && soloist.hope && !(asked && anew)) soloist else web
+        val to = if (soloist.ready || hifi && soloist.hope && (soloist.renewing || !(asked && anew))) soloist else web
         if (to === use) return
         if (sounds && !asked) return
         change(to)
