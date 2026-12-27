@@ -13,7 +13,7 @@
 - 같이 고친 것: YouTube Music에서 좋아요한 곡이 검색 줄에서 ✓ 없이 나오던 것(`SearchParts.isLiked`).
 - **안 되는 것**: 저장된 글자로만 찾으므로 "바운디"로 Vaundy의 좋아요는 나오지 않음(그 아래 서비스의 결과는 전과 같이 나옴).
 
-**테스트**: 새로 만든 `SearchLikedTest` 7개, `SearchLikedPageTest` 1개, `SearchShotTest`의 그림 2개. 검색에 관한 단위 테스트와 화면 테스트, `CarSearchTest`까지 통과. 전체 묶음은 돌리지 않음.
+**테스트**: 새로 만든 `SearchLikedTest` 7개, `SearchLikedPageTest` 1개, `SearchShotTest`의 그림 2개. 검색에 관한 단위 테스트와 화면 테스트, `CarSearchTest`까지 통과. 전체 묶음은 돌리지 않음. PC는 `h2ucww` `e54c8aa59`에 코드 커밋을 얹어 `PcSearchLikedTest`(새것)와 검색·화면 묶음 12개를 돌려 통과, 전체는 메모리가 모자라 끊김.
 
 **[실기기]**
 - [ ] 폰: 좋아요한 곡의 아티스트를 검색. 좋아요한 곡이 맨 위에 있고, 나머지 결과가 뜰 때 줄이 밀리지 않는지.
