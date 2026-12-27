@@ -72,6 +72,8 @@ internal object Times {
     /** The right panel, by its whole width. */
     const val PANEL_IN = 200
     const val PANEL_OUT = 160
+    /** The left menu, between its icons and its names. */
+    const val MENU = 200
     /** The raised place of a picked tab glides, and what the tab holds: the old goes, the new waits for it a little and comes. */
     const val TAB = 160
     const val TAB_GOES = 60

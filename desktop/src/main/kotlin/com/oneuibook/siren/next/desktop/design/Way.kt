@@ -24,10 +24,11 @@ import kotlin.math.roundToInt
 
 /**
  * How far a pane at the window's side is out: 0 it is away, 1 it stands. One number, read where things are placed, for the pane and
- * for what makes room for it, so that the two are never apart. Turned round in the middle it goes back from where it is.
+ * for what makes room for it, so that the two are never apart. Turned round in the middle it goes back from where it is. It comes and
+ * goes as [comes] and [goes] say.
  */
 @Stable
-internal class Way(out: Boolean) {
+internal class Way(out: Boolean, private val comes: AnimationSpec<Float> = tween(Times.PANEL_IN, easing = Curves.ARRIVE), private val goes: AnimationSpec<Float> = tween(Times.PANEL_OUT, easing = Curves.LEAVE)) {
     private val at = Animatable(if (out) 1f else 0f)
     private var to by mutableStateOf(out)
 
@@ -47,7 +48,7 @@ internal class Way(out: Boolean) {
             if (!Motion.on) at.snapTo(end)
             if (at.value == end) return@LaunchedEffect
             val move = FrameStats.moveBegan(name)
-            try { at.animateTo(end, if (out) tween(Times.PANEL_IN, easing = Curves.ARRIVE) else tween(Times.PANEL_OUT, easing = Curves.LEAVE)) } finally { FrameStats.moveEnded(move) }
+            try { at.animateTo(end, if (out) comes else goes) } finally { FrameStats.moveEnded(move) }
         }
     }
 }
