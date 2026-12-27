@@ -1,0 +1,68 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 26.1228.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off, 0 outputs, Windows' own
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+animations: off in Windows
+letters: ClearType, RGB_H
+start 1: java 147, libraries 155, settings 951, library 1002, players 1036, window 1422, own songs 1440, first page 1485 ms; classes read ahead: yes; the last to the first page: 1485 ms
+frames, one stays 15.6 ms on the screen:
+  window resized: 6 in 1 goes, middle 77.0, 95 % 134.5, longest 134.1 ms, 6 over 31.3 (thread held 1, made 1, drawn 4)
+  page: 22 in 6 goes, middle 49.0, 95 % 140.0, longest 152.3 ms, 17 over 31.3 (thread held 1, made 4, drawn 12)
+  scroll: 189 in 6 goes, middle 32.5, 95 % 48.0, longest 93.4 ms, 141 over 31.3 (thread held 0, made 0, drawn 141)
+  pictures a second on a screen of 64 Hz: window resized 12.5 (5), page 18.4 (15), scroll 27.7 (183)
+  still for 40 s: 151 frames; while a song played, 0 s: 1
+  the longest: 152.3 page (held 1.6, made 127.7, drawn 23.0), 139.6 page (held 2.5, made 113.0, drawn 24.1), 134.1 page (held 68.8, made 29.4, drawn 35.9), 129.9 page (held 3.5, made 67.1, drawn 59.3), 128.8 window resized (held 0.0, made 0.0, drawn 128.8)
+the window's thread was held over 50 ms while it started: 3 times, 850 ms, longest 495 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms PageHostKt.PageHost < Frame.execute
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms PageStepKt.pageStep < CompositionImpl.recordReadOf
+  30 ms SnapshotStateObserver.observeReads < WindowContentLayout_desktopKt.measure
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms ShellKt.gone_H0pRuoY < ClassLoader.findLoadedClass0
+  30 ms MakingKt.makeCanvas < WinNTFileSystem.getBooleanAttributes0
+  30 ms ShellKt.PcShell < MethodHandleNatives.resolve
+  30 ms DesignKt.clock < CLDRBaseLocaleDataMetaInfo.<clinit>
+the window's thread was held over 50 ms since then: 15 times, 1433 ms, longest 181 ms
+  30 ms SkikoParagraph_nonAndroidKt.access$trimLastDescent < LineMetrics.getStartIndex
+  30 ms ParagraphBuilder.build < ParagraphBuilderKt._nAddText
+  30 ms uniffiCallbackInterfacePlayShell.callback < LambdaProxyClassArchive.findFromArchive
+  30 ms TableViewKt.TableRow < SemanticsModifierKt.semantics$default
+  30 ms SkiaBackedCanvas.drawRoundRect < CanvasKt._nDrawRRect
+  30 ms PageStepKt.pageStep < CollectionsKt___CollectionsKt.getOrNull
+  30 ms LyricsAcc.pieces < WindowsNativeDispatcher.FindFirstFile0
+  30 ms TableViewKt.TableRow < CompositionLocalMapKt.read
+  30 ms FfiConverterString.write < ByteBuffer.put
+  30 ms RecomposeScopeImpl.invalidateForResult < ScatterMap.get
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+sign-in handover: sent 0, taken 0
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

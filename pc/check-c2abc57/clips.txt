@@ -1,0 +1,28 @@
+read: Probe(mime=video/avc, w=480, h=480, ms=3200, frames=96, hdr=false, bytes=7381, plays=true), [], null
+in the panel: 30.0 a second
+red 16102, blue 16094, red over blue: true, changed 31944
+over the whole window: 30.0 a second
+after the graphics card was lost: 30.0 a second
+minimized: 0.0 a second, minimized or in the tray
+back again: 30.0 a second
+under another window: 0.0 a second, under another window (untitled, in use, 1064x760)
+in sight again: 30.0 a second
+under one that is nearly all hole: 30.0 a second, though under another window (a tool, 1064x760)
+under a clear one: 30.0 a second, though under another window (a tool, 1064x760)
+under one without a title that nobody uses: 30.0 a second, though under another window (a tool, 1064x760)
+read: Probe(mime=video/avc, w=720, h=1280, ms=4000, frames=96, hdr=false, bytes=15348, plays=true), [], null
+a tall one in the panel: 24.0 a second
+a tall one in the panel: red 30163, blue 30156, red over blue: true, changed 60312
+a tall one over the whole window: 23.9 a second
+a tall one over the whole window: red 71725, blue 47556, red over blue: true, changed 153362
+paused: 0.0 a second, paused
+clips: opens 4, errors 0, reopened 0, surface back 0, open 0, told to play 0, 720x1280 as 296x526, 3.0 ms a picture (at most 63), 1558 read, 1538 shown, 0 late
+frames, one stays 15.6 ms on the screen:
+  window resized: 69 in 15 goes, middle 31.5, 95 % 112.5, longest 280.6 ms, 35 over 31.3 (thread held 4, made 10, drawn 21)
+  page: 39 in 12 goes, middle 31.0, 95 % 200.5, longest 1294.7 ms, 19 over 31.3 (thread held 1, made 8, drawn 10)
+  drag: 19 in 3 goes, middle 20.0, 95 % 122.5, longest 122.0 ms, 5 over 31.3 (thread held 1, made 0, drawn 4)
+  mini window resized: 22 in 4 goes, middle 15.5, 95 % 42.5, longest 42.5 ms, 8 over 31.3 (thread held 0, made 0, drawn 8)
+  scroll: 12 in 1 goes, middle 31.5, 95 % 45.0, longest 44.9 ms, 6 over 31.3 (thread held 0, made 0, drawn 6)
+  pictures a second on a screen of 64 Hz: window resized 30.1 (54), page 10.8 (27), drag 49.7 (14), mini window resized 30.7 (18, 8.2 ms between them not asked for), scroll 30.8 (11)
+  still for 27 s: 30 frames; while a song played, 51 s: 1713
+  the longest: 1294.7 page (held 1027.9, made 34.6, drawn 232.2), 280.6 page (held 1.0, made 135.4, drawn 144.2), 236.3 page (held 0.0, made 0.0, drawn 236.3), 201.0 page (held 0.5, made 189.3, drawn 11.1), 122.0 drag (held 80.5, made 3.0, drawn 38.4)

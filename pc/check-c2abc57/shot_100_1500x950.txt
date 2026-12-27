@@ -1,0 +1,68 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 26.1228.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off, 0 outputs, Windows' own
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+animations: off in Windows
+letters: ClearType, RGB_H
+start 1: java 149, libraries 157, settings 1037, library 1093, players 1127, window 1538, own songs 1579, first page 1640 ms; classes read ahead: yes; the last to the first page: 1640 ms
+frames, one stays 15.6 ms on the screen:
+  window resized: 13 in 3 goes, middle 57.5, 95 % 160.0, longest 159.9 ms, 9 over 31.3 (thread held 1, made 1, drawn 7)
+  page: 29 in 8 goes, middle 48.0, 95 % 135.0, longest 159.9 ms, 23 over 31.3 (thread held 1, made 6, drawn 16)
+  scroll: 210 in 6 goes, middle 31.5, 95 % 47.0, longest 74.5 ms, 118 over 31.3 (thread held 0, made 0, drawn 118)
+  pictures a second on a screen of 64 Hz: window resized 21.4 (10), page 21.2 (20), scroll 30.7 (204)
+  still for 43 s: 248 frames; while a song played, 0 s: 1
+  the longest: 159.9 page (held 0.0, made 0.0, drawn 159.9), 134.8 page (held 2.8, made 110.4, drawn 21.6), 128.6 page (held 80.5, made 26.1, drawn 22.0), 120.6 page (held 0.9, made 57.7, drawn 61.9), 105.3 page (held 4.0, made 57.0, drawn 44.3)
+the window's thread was held over 50 ms while it started: 3 times, 933 ms, longest 529 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SideMenuKt.SideMenu < ClassLoader.defineClass0
+  30 ms SirenWindowKt.SirenWindow < Hashtable.put
+  30 ms PreviewFeed.<init> < ClassLoader.findLoadedClass0
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms PlayBarKt.PlayBar < GapComposer.start
+  30 ms FfiConverterOptionalString.lift
+  30 ms TileGrow.<init> < ClassLoader.findLoadedClass0
+  30 ms DesignKt.Words < TrieNode.entryKeyIndex$androidx_compose_runtime_runtime
+  30 ms InnerNodeCoordinator.measure < Constraints.equals
+the window's thread was held over 50 ms since then: 23 times, 1754 ms, longest 142 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.gone_H0pRuoY < ParagraphBuilderKt._nMake
+  30 ms WholePlayerKt.WholePlayer
+  30 ms LiveMark.lit < ParagraphKt._nLayout
+  30 ms ShellKt.Side < TransformingSequence.hasNext
+  30 ms NodeCoordinator.updateLayerBlock < LayerPositionalProperties.copyFrom
+  30 ms FocusableNode.applySemantics < RootNodeOwner.getFocusOwner
+  30 ms PageStepKt.pageStep < ContinuationImpl.<init>
+  30 ms Applier.apply < LayoutNode.setDensity
+  30 ms NodeCoordinator.invalidateLayer < NodeCoordinator.invalidateLayer
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+sign-in handover: sent 0, taken 0
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
