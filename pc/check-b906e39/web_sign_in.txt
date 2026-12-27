@@ -1,0 +1,3 @@
+page there, 1 made, nobody signed in, sign-in: accounts.spotify.com, canvas ok none (), refused hosts example.com
+in front: Siren: Spotify's web sign-in
+no page, 1 made, nobody signed in, sign-in: accounts.spotify.com > closed, canvas ok none (), refused hosts example.com

@@ -1,0 +1,68 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 26.1228.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off, 0 outputs, Windows' own
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+animations: off in Windows
+letters: ClearType, RGB_H
+start 1: java 174, libraries 182, settings 1229, library 1302, players 1340, window 1854, own songs 1879, first page 1949 ms; classes read ahead: yes; the last to the first page: 1949 ms
+frames, one stays 15.6 ms on the screen:
+  window resized: 6 in 1 goes, middle 82.5, 95 % 164.5, longest 164.1 ms, 6 over 31.3 (thread held 1, made 1, drawn 4)
+  page: 21 in 6 goes, middle 66.0, 95 % 184.5, longest 190.5 ms, 19 over 31.3 (thread held 1, made 4, drawn 14)
+  scroll: 159 in 6 goes, middle 42.0, 95 % 60.5, longest 122.1 ms, 143 over 31.3 (thread held 0, made 0, drawn 143)
+  pictures a second on a screen of 64 Hz: window resized 10.4 (5), page 15.3 (15, 3.1 ms between them not asked for), scroll 23.3 (153)
+  still for 41 s: 136 frames; while a song played, 0 s: 0
+  the longest: 190.5 page (held 2.1, made 158.4, drawn 30.0), 184.3 page (held 3.2, made 148.3, drawn 32.8), 164.1 page (held 73.1, made 35.4, drawn 55.7), 161.7 window resized (held 0.0, made 0.0, drawn 161.7), 148.6 page (held 1.4, made 77.3, drawn 69.9)
+the window's thread was held over 50 ms while it started: 3 times, 1162 ms, longest 656 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SirenWindowKt.SirenWindow < Unsafe.allocateInstance
+  30 ms SirenWindowKt.SirenWindow < ComposeContainer.<init>
+  30 ms ShellKt.Root < Object.clone
+  30 ms File.exists < WinNTFileSystem.getBooleanAttributes0
+  30 ms HomePartsKt.<clinit> < MethodHandleNatives.resolve
+  30 ms FieldsKt.Field < ClassLoader.findLoadedClass0
+  30 ms Opening.Frame < SizeKt.<clinit>
+  30 ms Operations.executeAndFlushAllPendingOperations < ComposerKt.removeCurrentGroup
+  30 ms ReferencedKeyMap.get < StrongReferenceKey.equals
+the window's thread was held over 50 ms since then: 20 times, 2122 ms, longest 236 ms
+  30 ms ShellKt.gone_H0pRuoY < MeasureAndLayoutDelegate.forceMeasureTheSubtreeInternal
+  30 ms InsetsConsumingModifierNode.invalidateChildConsumedInsets < DelegatableNodeKt.addLayoutNodeChildren
+  30 ms Placeable.access$placeAt < MeasurePassDelegate.placeOuterCoordinator
+  30 ms PageStepKt.pageStep < LayoutNode.onCoordinatorRectChanged$org_jetbrains_compose_ui_ui
+  30 ms ParagraphBuilder.prepareDefaultStyle < SkikoParagraphBuilder_nonAndroidKt.toPx
+  30 ms LeavingMask.<init> < RuntimeEffectKt._nMakeForShader
+  30 ms SkikoParagraph.paint < ParagraphKt._nPaint
+  30 ms BIcons.render < PathBuilderKt.PathBuilder_nSnapshot
+  30 ms LyricsSideKt.LyricsSide
+  30 ms LiveMark.lit < SnapshotKt.readable
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+sign-in handover: sent 0, taken 0
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1710,1032 32x48, buttons placed 1
+errors: none
