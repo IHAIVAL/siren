@@ -15,6 +15,7 @@ import android.view.PixelCopy
 import com.oneuibook.siren.next.BuildConfig
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.link.Link
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsText
 import com.oneuibook.siren.next.playback.EventLogs
@@ -677,22 +678,33 @@ object SelfTest {
      * the user's other Sirens answer, whether this one is a remote. Never the code or the key; device names are private.
      */
     private fun link(app: SirenApp) {
-        val it = add("playback", "Siren link (my other Sirens on this Wi-Fi)")
-        val l = app.link
+        for (p in app.link.peers.value) if (p.name.length >= 2) privates.add(p.name)
+        val (status, summary, detail) = linkLines(app.link)
+        add("playback", "Siren link (my other Sirens on this Wi-Fi)").done(status, summary, detail)
+    }
+
+    /** The link's status, line and details. */
+    internal fun linkLines(l: Link): Triple<String, String, String> {
         val peers = l.peers.value
-        peers.forEach { p -> if (p.name.length >= 2) privates.add(p.name) }
+        // (asked once: the group's secret is decrypted for it)
+        val on = l.on; val paired = l.paired(); val permitted = l.permitted(); val problem = l.problem; val remote = l.remote.on
         val sb = StringBuilder()
-        sb.append("on: ").append(l.on).append(", code set: ").append(l.code() != null).append(", local network permission: ").append(l.permitted()).append('\n')
+        sb.append("on: ").append(on).append(", paired: ").append(paired).append(", local network permission: ").append(permitted).append('\n')
         sb.append("looking on the Wi-Fi: ").append(l.running.value).append(", found: ").append(peers.size)
             .append(peers.joinToString("") { p -> "\n  " + p.form + " app " + p.app + (if (p.playing) " (playing)" else "") }).append('\n')
-        sb.append("remote of another Siren: ").append(l.remote.on)
-        if (l.problem.isNotEmpty()) sb.append("\nnetwork problem: ").append(l.problem)
-        val warn = l.on && l.code() != null && (!l.permitted() || l.problem.isNotEmpty())
-        it.done(if (warn) "WARN" else "INFO", when {
-            !l.on || l.code() == null -> "off"
-            !l.permitted() -> "local network permission not given"
-            else -> "found " + peers.size + (if (l.remote.on) ", remote" else "")
-        }, sb.toString())
+        sb.append("remote of another Siren: ").append(remote)
+        if (problem.isNotEmpty()) sb.append("\nnetwork problem: ").append(problem)
+        val (status, summary) = linkVerdict(on, paired, permitted, problem, peers.size, remote)
+        return Triple(status, summary, sb.toString())
+    }
+
+    /** A link that is on and has a group, but can't look or be found, is a WARN. */
+    internal fun linkVerdict(on: Boolean, paired: Boolean, permitted: Boolean, problem: String, found: Int, remote: Boolean): Pair<String, String> {
+        if (!on) return "INFO" to "off"
+        if (!paired) return "INFO" to "on, not paired with another device"
+        if (!permitted) return "WARN" to "local network permission not given"
+        return (if (problem.isEmpty()) "INFO" else "WARN") to
+            "found $found" + (if (remote) ", remote" else "") + (if (problem.isEmpty()) "" else ", network problem")
     }
 
     /** Android Auto: who connected, how long the lists took, the pictures, and the in-app player made with no window. */
