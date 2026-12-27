@@ -45,6 +45,8 @@ class SpotifyBrowse(private val api: SpotifyApi, dir: File, private val now: () 
         /** (API diet A2) One address per list, whatever size of it is asked. */
         fun canonical(p: String): String = spotifyCanonical(p.wire())
 
+        private val ALBUM = Regex("/albums/([0-9A-Za-z]+)")
+
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 
         /** The first page of [search]. */
@@ -97,6 +99,9 @@ class SpotifyBrowse(private val api: SpotifyApi, dir: File, private val now: () 
     val webEmpty: Int get() = core.webCounts().empty
     val lastWebEmpty: String? get() = core.webCounts().lastEmpty
 
+    /** An album (its id, its answer) was read ([SongNames]); on the thread that asked. */
+    @Volatile var onAlbum: (String, JSONObject) -> Unit = { _, _ -> }
+
     // ---- the core's answers, read
 
     private class Read(val version: ULong, val json: JSONObject)
@@ -109,6 +114,7 @@ class SpotifyBrowse(private val api: SpotifyApi, dir: File, private val now: () 
         val a = ask(had?.version ?: 0uL) ?: return null
         val json = JSONObject(a.json ?: return had!!.json)
         if (a.version != 0uL) read[path] = Read(a.version, json)
+        ALBUM.matchEntire(path)?.let { onAlbum(it.groupValues[1], json) }
         return json
     }
 

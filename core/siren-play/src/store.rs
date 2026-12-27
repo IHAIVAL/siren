@@ -1,6 +1,7 @@
 //! The one place the player's state lives.
 
-use crate::state::{Change, State};
+use crate::state::{Change, State, Track, TrackId};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// Told of every change, right when it is made and on the thread that made it.
@@ -13,14 +14,49 @@ pub struct Store {
     watcher: Arc<dyn Watcher>,
 }
 
+/// What a song is called in the app's language.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Names {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+}
+
+/// As many songs' names as are remembered ([`Store::call`]).
+const NAMES: usize = 5_000;
+
 struct Held {
     state: State,
     /// Another Siren plays and this device is its remote: what it plays lies over every write, so that this device's own
     /// players, still reporting, never show through.
     over: Option<State>,
+    /// A song is told of in several languages (Spotify's Web API and its players, another Siren set to another language):
+    /// one named here is called this, whoever tells of it.
+    names: HashMap<TrackId, Names>,
 }
 
 impl Held {
+    fn name(&mut self) {
+        if self.names.is_empty() {
+            return;
+        }
+        let other = |t: &Track| {
+            let n = self.names.get(&t.id)?;
+            ((&t.title, &t.artist, &t.album) != (&n.title, &n.artist, &n.album)).then_some(n)
+        };
+        let name = |t: &mut Track| {
+            let Some(n) = other(t) else { return };
+            t.title.clone_from(&n.title);
+            t.artist.clone_from(&n.artist);
+            t.album.clone_from(&n.album);
+        };
+        self.state.track.iter_mut().for_each(name);
+        // (a list that is left as it is stays the same one: it need not be compared)
+        if self.state.up_next.iter().any(|t| other(t).is_some()) {
+            Arc::make_mut(&mut self.state.up_next).iter_mut().for_each(name);
+        }
+    }
+
     fn lay(&mut self) {
         let Some(v) = self.over.clone() else { return };
         let s = &mut self.state;
@@ -41,7 +77,11 @@ impl Held {
 impl Store {
     pub fn new(state: State, watcher: Arc<dyn Watcher>) -> Self {
         Self {
-            held: Mutex::new(Held { state, over: None }),
+            held: Mutex::new(Held {
+                state,
+                over: None,
+                names: HashMap::new(),
+            }),
             watcher,
         }
     }
@@ -85,12 +125,32 @@ impl Store {
         });
     }
 
+    /// These songs are called so from now on, also those that are there already. True: it was too many, and every name
+    /// before these is let go.
+    pub fn call(&self, names: Vec<(TrackId, Names)>) -> bool {
+        let mut full = false;
+        self.change(|h| {
+            full = h.names.len() + names.len() > NAMES;
+            if full {
+                h.names.clear();
+            }
+            h.names.extend(names);
+        });
+        full
+    }
+
+    /// The app speaks another language: no song has a name of its own any more.
+    pub fn forget_names(&self) {
+        self.held().names.clear();
+    }
+
     /// The state never stays locked while the watcher is told: it may ask for it.
     fn change(&self, f: impl FnOnce(&mut Held)) {
         let c = {
             let mut h = self.held();
             let was = h.state.clone();
             f(&mut h);
+            h.name();
             Change::between(&was, &h.state)
         };
         if !c.is_none() {
@@ -104,6 +164,7 @@ impl Store {
         c.put_in(&mut h.state);
         let put = h.state.clone();
         h.lay();
+        h.name();
         Some(Change::between(&put, &h.state)).filter(|c| !c.is_none())
     }
 }
