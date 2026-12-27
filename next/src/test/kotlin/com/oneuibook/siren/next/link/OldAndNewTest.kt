@@ -79,6 +79,7 @@ class OldAndNewTest {
         override fun parts(): String? = null
         override fun free() = 0L
         override fun keep(song: KeptFile) = false
+        override fun signInsCame(from: Peer, id: String, piece: ByteArray) {}
     }, app.local.brain, app.spotify.player, app.store.core)
 
     private fun until(what: String, f: () -> Boolean) {

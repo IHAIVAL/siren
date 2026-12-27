@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The user's sign-ins from one of their Sirens to another (docs/ACCOUNT_HANDOVER_PLAN.md) -->
+    <string name="handover_title">ログインを移す</string>
+    <string name="handover_give">自分の別のデバイスにログインを送る</string>
+    <string name="handover_give_note">Sirenがある自分のスマホ、タブレット、PCへ</string>
+    <string name="handover_take">自分の別のデバイスからログインを受け取る</string>
+    <string name="handover_take_note">そのデバイスに出た6桁の数字を入力します</string>
+    <string name="handover_what">送るもの</string>
+    <string name="handover_spotify">Spotifyのログイン</string>
+    <string name="handover_translate">翻訳のキー</string>
+    <string name="handover_scrobble">Last.fmとListenBrainz</string>
+    <string name="handover_web">Spotifyウェブプレーヤーのログイン（テスト）</string>
+    <string name="handover_unknown">このバージョンが知らない項目</string>
+    <string name="handover_not_these">YouTube Musicのログインと音楽サーバーのパスワードはデバイスごとに入力してください。</string>
+    <string name="handover_spotify_trip">受け取るデバイス用のログインをSpotifyから新しくもらいます。Spotifyのページが少しの間開き、ログインが残っていればすぐに戻ります。</string>
+    <string name="handover_web_note">受け取ったデバイスは、片方でログアウトしてもログインしたままです。すべて終わらせるには、Spotifyのアカウントページの「すべてのデバイスからログアウト」を使ってください。</string>
+    <string name="handover_send">送る</string>
+    <string name="handover_nothing">このデバイスにはまだ送れるログインがありません。</string>
+    <string name="handover_link_first">先に「マイSirenデバイス」で2台をつないでください。同じWi-Fiにある必要があります。</string>
+    <string name="handover_at_spotify">Spotifyのページから戻るのを待っています</string>
+    <string name="handover_packing">数字を準備しています…</string>
+    <string name="handover_code_where">受け取るデバイスの「設定」&gt;「アカウント」&gt;「自分の別のデバイスからログインを受け取る」に入力してください。</string>
+    <string name="handover_code_never">この数字はほかの人に教えないでください。自分のデバイスにだけ入力します。</string>
+    <string name="handover_going">送っています…</string>
+    <string name="handover_cancel_tap">タップでキャンセル</string>
+    <string name="handover_sent">%1$sに送りました：%2$s</string>
+    <string name="handover_sent_failed">%1$sで使えなかったもの：%2$s</string>
+    <string name="handover_unsure">送りましたが、%1$sが受け取ったかはわかりません。そのデバイスで確認してください。</string>
+    <string name="handover_expired">数字の有効時間が過ぎました。何も送っていません。</string>
+    <string name="handover_failed">移せませんでした。数字が違うか、接続が切れました。その数字はもう使えないので、送るデバイスでもう一度「送る」を押してください。</string>
+    <string name="handover_denied">Spotifyのページで許可しなかったため、送っていません。</string>
+    <string name="handover_spotify_failed">送る準備ができませんでした。ネットワークを確認して、もう一度押してください。</string>
+    <string name="handover_lost">その間に送信が止まりました。「設定」&gt;「アカウント」からもう一度始めてください。</string>
+    <string name="handover_get">受け取る</string>
+    <string name="handover_replaces">受け取ると、このデバイスの同じログインは置き換わります。送るデバイスで「設定」&gt;「アカウント」&gt;「自分の別のデバイスにログインを送る」を押すと数字が出ます。</string>
+    <string name="handover_looking">数字を表示しているデバイスを探しています…</string>
+    <string name="handover_putting">ログインしています…</string>
+    <string name="handover_took">%1$sから受け取りました：%2$s</string>
+    <string name="handover_took_failed">ここで使えなかったもの：%1$s</string>
+    <string name="handover_not_found">数字を表示しているデバイスが見つかりませんでした。両方が新しいバージョンで、同じWi-Fiにあるか確認してください。</string>
+    <string name="handover_several">数字を表示しているデバイスが2台以上あります。1台だけ残して閉じてから、もう一度入力してください。</string>
+    <string name="handover_used">この数字は一度使いました。送るデバイスでもう一度「送る」を押し、新しい数字を入力してください。</string>
+    <string name="handover_after_pair">そのデバイスにログインも送る</string>
+</resources>
