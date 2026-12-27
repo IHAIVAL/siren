@@ -1,0 +1,53 @@
+name: account-handover-ci
+on:
+  push:
+    branches: ['claude/account-handover-ci']
+permissions:
+  contents: read
+concurrency:
+  group: account-handover-ci-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  pc-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc2-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          restore-keys: pc2-
+      - run: |
+          set -o pipefail
+          chmod +x gradlew; ./gradlew --no-daemon --continue -p desktop test --tests '*.PcAppTest' --tests '*.Handover*' 2>&1 | tee log.txt
+
+      - if: always()
+        shell: bash
+        run: |
+          cat > sum.py <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+          t = f = s = 0; bad = []
+          for p in glob.glob('*/build/test-results/*/*.xml'):
+              r = ET.parse(p).getroot(); t += int(r.get('tests')); s += int(r.get('skipped') or 0); f += int(r.get('failures')) + int(r.get('errors'))
+              for c in r.iter('testcase'):
+                  for e in list(c.findall('failure')) + list(c.findall('error')):
+                      bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:700]}")
+          esc = lambda x: x.encode('ascii', 'backslashreplace').decode().replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+          print(f"::notice::{t} run, {f} failed, {s} skipped")
+          for i in range(0, min(len(bad), 40), 5): print("::error::" + esc('\n'.join(bad[i:i+5])))
+          if not t and os.path.exists('log.txt'):
+              l = [x[:420] for x in open('log.txt', encoding='utf-8', errors='replace') if any(k in x for k in ('e: ', 'error:', 'went wrong', 'Could not', 'FAILED'))]
+              print("::error::" + esc(''.join(l[:40])))
+          PY
+          python3 sum.py || python sum.py
