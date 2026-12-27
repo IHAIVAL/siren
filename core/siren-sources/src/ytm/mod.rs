@@ -12,6 +12,7 @@ pub mod library;
 pub mod lyrics;
 pub mod parse;
 pub mod picture;
+pub mod plain;
 pub mod radio;
 pub mod range;
 pub mod stream;

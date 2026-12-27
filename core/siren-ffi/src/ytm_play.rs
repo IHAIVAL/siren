@@ -238,6 +238,17 @@ impl YtmStreams {
         self.streams.probe_picture(&video).into()
     }
 
+    /// The self test's look at a known song on ordinary YouTube (docs/YT_PLAIN_PLAN.md): searched for by `words` as an official
+    /// recording of `length` seconds, and whether its sound goes on past the first megabyte. Nothing is played or kept.
+    pub fn probe_plain(&self, words: String, length: i64) -> YtmProbe {
+        self.streams.probe_plain(&words, length).into()
+    }
+
+    /// The same for a video already known.
+    pub fn probe_past(&self, video: String) -> YtmProbe {
+        self.streams.probe_past(&video).into()
+    }
+
     pub fn last(&self) -> YtmLast {
         let last = self.streams.last();
         YtmLast {
