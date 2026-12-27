@@ -23,7 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.SirenApp
-import com.oneuibook.siren.next.browse.Art
+import com.oneuibook.siren.next.browse.ArtPicture
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.collectWhileSeen
 import com.oneuibook.siren.next.layout.BarSpot
@@ -110,6 +110,7 @@ internal object PlayBar {
             }
         }
         val shown = if (opening != null) s.comes(opening) else s
+        val picture = songPicture(app, s.track?.id, opening)
         val place = Modifier.layout { m, c ->
             val p = m.measure(Constraints.fixed(b.w.dp.roundToPx(), b.h.dp.roundToPx()))
             layout(c.maxWidth, c.maxHeight) { p.place(b.l.dp.roundToPx(), b.t.dp.roundToPx()) }
@@ -141,7 +142,7 @@ internal object PlayBar {
                         CompositionLocalProvider(LocalUnseen provides { !down() }, LocalAnchorsOf provides TAG) {
                             Plateau(shown, { PlateauAt(LBox(0f, 0f, b.w, b.h), form = FORM) }, outputLabel(app), does, look.dark, onFoldTap = { motion.run(motion.open, 1f) },
                                 face = false, bare = false, accent = PlayerAccent.animated(app.browse.app, true, look.dark, s.palette.corners.firstOrNull() ?: 0),
-                                cover = { m -> Art(shown.track?.artUrl, m, RoundedCornerShape(12.dp), px = 320, rim = true, keep = true) })
+                                cover = { m -> ArtPicture(picture, m, RoundedCornerShape(12.dp), rim = true) })
                         }
                     }
                 }

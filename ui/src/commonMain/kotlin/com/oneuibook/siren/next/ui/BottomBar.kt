@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ytm.YtmItem
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BIcons
 import com.oneuibook.siren.next.browse.BrowseModel
@@ -115,7 +117,6 @@ fun BottomBar(
 ) {
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.bars++ }
     val s by app.store.state.collectWhileSeen(seen)
-    val ready by app.art.ready.collectAsState()
     val places by m.nav.places.collectAsState()
     val searchLeft by m.nav.searchLeft.collectAsState()
     val theme by m.app.theme.collectAsState()
@@ -156,9 +157,7 @@ fun BottomBar(
     val labels = slots.map { k -> if (k == "search") ctx.getString(R.string.search) else ctx.getString(NavTabs.label(k, m.mode)) }
     val icons = slots.map { k -> if (k == "search") BIcon.SEARCH else NavTabs.icon(k, m.mode) }
     val t = opening?.let { BarSong(it.title, it.artist) } ?: s.track?.let { BarSong(it.title, it.artist) }
-    val art = s.track?.let { ready[it.id]?.cover }
-    val trackImg = remember(art) { art?.asImageBitmap() }
-    val artImg = if (opening != null) rememberPicture(opening.thumb) else trackImg
+    val artImg = songPicture(app, s.track?.id, opening)
     var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     // (under the player on its way the music bar is told once how far the song is, and again when it shows)
     val coveredNow = rememberUpdatedState(miniCovered)
@@ -426,6 +425,19 @@ internal fun WhileSeen(seen: () -> Boolean, modifier: Modifier, content: @Compos
 
 /** The song named on the music bar. */
 private class BarSong(val title: String, val artist: String)
+
+/**
+ * The song's picture for what stands at the foot, here and in [PlayBar]: its cover as the player has it (the user's own, if
+ * there is one), or for a tapped song still [opening] the one its row showed, at once.
+ */
+@Composable
+internal fun songPicture(app: SirenApp, track: TrackId?, opening: YtmItem?): ImageBitmap? {
+    val ready = app.art.ready.collectAsState()
+    // (another song's coming is nothing to it)
+    val art by remember(track) { computedStateOf { track?.let { ready.value[it]?.cover } } }
+    val own = remember(art) { art?.asImageBitmap() }
+    return if (opening != null) rememberPicture(opening.thumb) else own
+}
 
 /** A list picture for the music bar: the one the tapped row showed, at once. */
 @Composable

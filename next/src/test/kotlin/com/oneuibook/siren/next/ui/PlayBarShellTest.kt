@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.ui
 
+import android.graphics.Bitmap
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -80,6 +81,18 @@ class PlayBarShellTest : TabletRig() {
         motion.run(motion.open, 0f)
         val back = arrayListOf(columnFoot()); repeat(120) { frame(); back += columnFoot() }; settle(600)
         assertTrue("and back: $back", back.zipWithNext().all { (a, b) -> b <= a + 0.5f && a - b < 30f } && bar() != null)
+        done()
+    }
+
+    /** Its cover is the player's own, the one the user may have put in the place of the song's, not the list's picture of it. */
+    @Test fun itsCoverIsThePlayers() {
+        tablet(); at(0f)
+        val art = PlayBar.spot(spec()).art
+        val own = Bitmap.createScaledBitmap(app.art.ready.value.getValue(app.store.value.track!!.id).cover, art.w.toInt(), art.h.toInt(), true)
+        val seen = look(art)
+        var far = 0f; var n = 0
+        for (y in 8 until own.height - 8 step 4) for (x in 8 until own.width - 8 step 4) { far += apart(own.getPixel(x, y), seen.at(art.l + x + 0.5f, art.t + y + 0.5f)) / 3f; n++ }
+        assertTrue("$far over $n points", far / n < 14f)
         done()
     }
 
