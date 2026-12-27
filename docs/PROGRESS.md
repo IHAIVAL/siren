@@ -2,6 +2,19 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 로그인 넘겨받기: 만들기 멈춤 (2026-12-27 19:44 KST, 브랜치 `claude/project-thread-1eubll`, 코드 아직 없음)
+
+아래 계획(`docs/ACCOUNT_HANDOVER_PLAN.md`)을 코드로 옮기는 브랜치. `4jp30y` `da19415fd`에서 시작했고, 코드를 읽고 짜는 법만 정한 뒤 사용량 한도 때문에 멈춤(조정 세션의 결정). **이 절 말고는 바뀐 것이 없고, 테스트도 돌리지 않았음.** `CLAUDE.md`의 예외 문장(계획 §6)도 아직 넣지 않았음: 첫 코드 커밋에 같이 넣음.
+
+이어서 할 순서
+1. **H1 코어**. `pair.rs`의 `host`/`join`을 "종류"(매직, HKDF·커밋 문구, 넘기는 크기, 가장 긴 메시지)를 받는 함수로 넓힘. 짝짓기는 지금과 바이트까지 같아야 함(`tests/golden.rs`의 link/pair가 그대로 통과). 새 `acct.rs`는 `SLA1`과 자기 문구, 1바이트~64KiB. `MAX_MESSAGE` 4096은 짝짓기에만 남김.
+   - 새 `link/acct.rs`: `link/pairing.rs`처럼 이름 있는 스레드에서 돌고 `me.post`로 돌아옴. 소켓 대신 채널로 된 `Read + Write`(한 마디 15초), 보내는 것은 `d.talk(|h, now| h.send(..))`의 새 말 `acct`, 끝은 `acctdone`(둘 다 `wire.rs`의 설명과 `hub.rs`의 `Heard`, `link/hand.rs`의 `heard`에 넣음).
+   - `Peer`에 `giving`(`put_if`로 켜졌을 때만), `Status`에 주는 상태와 받는 상태, `Due`에 셋(숫자 3분, 찾기 20초, 끝 기다리기 60초), `wanted()`에 주고받는 동안, `stop()`·`wifi(false)`·상대가 사라짐에서 끝냄. `Status`는 `Default`가 있어도 UniFFI 쪽에는 기본값이 없어서 만드는 곳을 모두 고쳐야 함(`core/siren-ffi/src/link.rs`, Kotlin 테스트).
+   - 테스트는 `core/siren-link/tests/link.rs`의 `three()`·`wire`·`until` 위에.
+2. **H2** `SpotifyAuth`의 `grantUrl`·`isGrant`·`grantFrom`·`take`, 넘길 것을 모으고 읽는 코드, 폰(`MainActivity.handle`)과 PC(`PcSpotifyAccount.returned`), 화면, 문자열 세 언어.
+3. **H3** 폰 `SpotifyOpen.kt`, PC `desktop/native/src/web.rs`와 `PcSpotifyOpen.kt`. 테스트 빌드에서만.
+4. 계획 §7의 테스트, 그다음 이 파일의 절을 [실기기] 여섯 가지(계획 §8)로 바꿔 씀.
+
 ## 로그인 넘겨받기: 계획 (2026-12-27, 브랜치 `claude/project-thread-4jp30y`, 코드 없음)
 
 사용자 12-27 19:26 KST "PC판, 폰 로그인할때 외부에서 못가져오나", 카드 19:29 "알아보고 되면 만들기", 카드 19:35 "Spotify 웹까지 시험". 계획과 지시서: `docs/ACCOUNT_HANDOVER_PLAN.md`. `h2ucww` `25739b554` 위에 문서만 더함.
