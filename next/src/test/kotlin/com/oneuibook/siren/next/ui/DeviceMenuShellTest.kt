@@ -1,6 +1,8 @@
 package com.oneuibook.siren.next.ui
 
 import android.graphics.Bitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.link.OldSirens
 import com.oneuibook.siren.next.state.OutputDevice
@@ -64,7 +66,19 @@ class DeviceMenuShellTest : BehaviourRig() {
             others.device("0000pcpc1", "거실PC", "PC", connect = "Siren PC (6167)")
             app.store.update { it.copy(output = OutputDevice("pchifi", "Siren PC (6167)", OutputDevice.Kind.CONNECT, "Speaker")) }
         }
-        // (the player says where the sound is by the same name)
+        // (the player says where the sound is by the same name, the line under the bar too: user 12-27 "저 상태에서는 기기 표시 이상하네", on the
+        // player with its lyrics open)
+        fun said() = nodes().flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+        fun oneName(where: String) {
+            assertTrue("$where: ${said()}", said().none { "Siren PC" in it })
+            assertTrue("$where: ${said()}", said().any { act.getString(R.string.quality_remote, "거실PC") in it })
+        }
+        oneName("the player")
+        at(open = 1f, lyrics = 1f)
+        assertTrue("the line under the bar: ${said()}", said().any { it.startsWith("거실PC") })
+        oneName("the lyrics")
+        keep("lyrics")
+        at(open = 1f)
         list("거실PC")
         keep("one_row")
         val rows = rows()

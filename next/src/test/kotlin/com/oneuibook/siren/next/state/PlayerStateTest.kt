@@ -93,6 +93,7 @@ class PlayerStateTest {
         val s = PlayerState(track = Track(TrackId("spotify:track:x"), "S", "A"), output = OutputDevice("p", "MY-PC", OutputDevice.Kind.CONNECT, "Computer"), bpm = 128f)
         assertTrue(s.output.elsewhere); assertFalse(OutputDevice.THIS_PHONE.elsewhere)
         assertEquals("MY-PC · by the app · 128 BPM", Quality.remoteLine(s, "by the app").first())
+        assertEquals("by the name the player has for it", "거실PC · by the app · 128 BPM", Quality.remoteLine(s, "by the app", device = "거실PC").first())
         val was = OutputDevice.alsoHere
         try {
             OutputDevice.alsoHere = { it.name == "MY-PC" || it.name == "Siren PC (MY-PC)" }

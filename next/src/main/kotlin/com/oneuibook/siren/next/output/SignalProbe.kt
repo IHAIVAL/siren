@@ -42,7 +42,7 @@ class SignalProbe(private val app: SirenApp) {
         }
         val own = song == SignalFacts.Song.FILE || song == SignalFacts.Song.YTM
         // (Spotify's figures are what its documents say, not read from the song)
-        return SignalFacts(song, if (song == SignalFacts.Song.AWAY) s.output.name else "", if (own) Quality.of(s) else null,
+        return SignalFacts(song, if (song == SignalFacts.Song.AWAY) Outputs.nameOf(s.output, app.link.peers.value) else "", if (own) Quality.of(s) else null,
             set = SignalFacts.Settings(LocalSound.crossfadeMs(prefs) / 1000, if (own && t != null) gain(t.id.value) else 1f,
                 LocalSound.balance(prefs), LocalSound.pauseFadeMs(prefs) > 0),
             tablet = DeviceForm.of(app) == DeviceForm.Form.TABLET)

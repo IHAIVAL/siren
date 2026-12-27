@@ -370,11 +370,13 @@ fun Plateau(
         // (another device plays and this one is its remote: its mark at the line's head, and the device's name where nothing
         // else on the player says it, user 12-25 "출력 디바이스 음질줄에 왜 또나오는거더라": the strip, or with the strip off
         // the artist's line, whose right end it is on the full card; one row has the output's icon alone)
-        val qualityRemote = if (s.output.elsewhere) stringResource(R.string.quality_remote, s.output.name) else null
+        // (by the one name the whole player has for it, [output]'s: user 12-27 "저 상태에서는 기기 표시 이상하네", "메인에선 로갈리로 잘 나오는데")
+        val playsAt = if (s.output.name.isBlank()) "" else output.name
+        val qualityRemote = if (s.output.elsewhere) stringResource(R.string.quality_remote, playsAt) else null
         val byApp = stringResource(R.string.quality_by_app)
         val named = { at().named }
         val onCard = { if (shape.form.bare && !line) 1f else named() }
-        fun qualitySteps(here: Boolean) = if (s.output.remote) Quality.remoteLine(s, byApp, here) else Quality.line(s)
+        fun qualitySteps(here: Boolean) = if (s.output.remote) Quality.remoteLine(s, byApp, here, playsAt) else Quality.line(s)
         fun PlateauRows.Item.turned(elsewhereK: Float) = if (elsewhere) copy(alpha = alpha * NameOnce.alpha(elsewhereK)) else this
         val qualityBadge = if (QualityBadge.wired && !s.output.remote) stringResource(R.string.wired_lossless) else null
         @Composable fun QualityPart() {
