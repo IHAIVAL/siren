@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The lyrics opened beside a page on a tablet take the handle from 1/3 to 2/3, so the page beside is another width on every
+ * The lyrics opened beside a page on a tablet take the handle from the player's own place to 2/3, so the page beside is another width on every
  * frame. It was composed anew for each, all of it and home under it: 3,000 to 5,000 composables a frame, 1,300 in the library
  * (the user's tablet, 12-27: 48 times an opening, 13.4 ms a frame; docs/STUTTER_ROUND5_PLAN.md W4). It is laid out for each of
  * them and composed as the handle leaves a line and comes to one; what is composed between is what has a size of its own by the
@@ -54,10 +54,10 @@ class CiderMotionBesideTest : SidewaysPages() {
 
     private fun ways(what: String, page: Set<String>, most: Int, each: (String) -> Unit = {}) {
         at(1f); settle(1500)
-        val rests = SplitShare.pageWidths(kind(), w)
+        val rests = SplitShare.pageWidths(kind(), spec())
         for (go in listOf("open", "close")) {
             val steps = way(page, { motion.toggleLyrics() }) { each("$what, $go, $it") }
-            // (over 1/2, where an album goes from its two columns into one, the page may turn as it does at the ends)
+            // (at the ends the page may turn)
             val between = steps.zipWithNext().filterIndexed { i, (a, b) -> i > 0 && a.width != b.width && rests.none { it in minOf(a.width, b.width) - 1f..maxOf(a.width, b.width) + 1f } }.map { it.second }
             println("$what, $go: ${steps.map { it.all }}")
             assertTrue("$what, $go: the page goes from line to line, ${between.size} frames between them", between.size > 15)

@@ -21,19 +21,22 @@ class SongColsTest {
         assertFalse(on(823f, 707f)); assertFalse(on(932f, 704f)); assertFalse(on(707f, 823f)); assertFalse(on(891f, 411f)); assertFalse(on(411f, 891f))
     }
 
-    /** With its names from what a third of the narrowest such window leaves the pages; the page has the rest. */
+    private fun win(w: Float, h: Float = w * 876f / 1400f, top: Float = 24f) = WindowSpec(w, h, com.oneuibook.siren.next.layout.Insets(top))
+
+    /** With its names where the player alone leaves the pages the room, icons beside 2/3; the page has the rest. */
     @Test fun howWideItIs() {
-        for (w in listOf(1200f, 1280f, 1400f)) {
-            val (one, half, two) = SplitShare.pageWidths(WindowKind.TABLET_SPLIT, w)
-            assertTrue("$w, a third", LibraryColumn.named(one)); assertFalse("$w, a half", LibraryColumn.named(half)); assertFalse("$w, two thirds", LibraryColumn.named(two))
+        // (the user's Tab S10+, and the drawings' window; a lower, narrower one has no room for the names beside the player)
+        for ((v, names) in listOf(win(1244.4f, 778.7f, 34.2f) to true, win(1400f) to true, win(1200f, 800f) to false)) {
+            val (one, two) = SplitShare.pageWidths(WindowKind.TABLET_SPLIT, v)
+            assertEquals("${v.w}, the player alone", names, LibraryColumn.named(one)); assertFalse("${v.w}, two thirds", LibraryColumn.named(two))
         }
-        val (one, half, two) = SplitShare.pageWidths(WindowKind.TABLET_SPLIT, 1400f)
-        assertEquals(667f, LibraryColumn.page(one, LibraryColumn.NAMED_W), 1f)
-        assertEquals(622f, LibraryColumn.page(half, LibraryColumn.RAIL_W), 1f)
+        val (one, two) = SplitShare.pageWidths(WindowKind.TABLET_SPLIT, win(1400f))
+        assertEquals(603f, LibraryColumn.page(one, LibraryColumn.NAMED_W), 1f)
+        assertEquals(555f, LibraryColumn.page(SplitShare.pageWidths(WindowKind.TABLET_SPLIT, win(1244.4f, 778.7f, 34.2f))[0], LibraryColumn.NAMED_W), 1f)
         assertEquals(389f, LibraryColumn.page(two, LibraryColumn.RAIL_W), 1f)
         // (between two of the handle's lines it is as far as the handle is, and the page never turns back on the way)
         for (w in listOf(1200f, 1280f, 1400f, 1680f)) {
-            val lines = SplitShare.pageWidths(WindowKind.TABLET_SPLIT, w)
+            val lines = SplitShare.pageWidths(WindowKind.TABLET_SPLIT, win(w))
             for (a in lines) assertEquals("$w, $a", if (LibraryColumn.named(a)) 1f else 0f, LibraryColumn.names(a, lines), 0f)
             val way = (0..200).map { lines.first() + 20f - it * (lines.first() - lines.last() + 40f) / 200f }
             val names = way.map { LibraryColumn.names(it, lines) }; val pages = way.zip(names) { a, n -> LibraryColumn.page(a, LibraryColumn.width(n)) }

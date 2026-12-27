@@ -287,7 +287,7 @@ class SmallMotionPanelSideTest : PanelRig() {
     }
 }
 
-/** The tablet's split: one column beside the pages, and the player's whole window with two panes. */
+/** The tablet's split: a panel beside the player at 2/3, and over it with the handle put back to its own place (12-27); and the player's whole window with two panes. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "ko-w1400dp-h876dp-night-320dpi")
@@ -295,9 +295,15 @@ class SmallMotionPanelSplitTest : PanelRig() {
     @Test fun besideThePagesAsOnThePhone() {
         window("tablet", 1400f, 876f)
         assertEquals(WindowKind.TABLET_SPLIT, kind())
-        assertTrue("one column in the pane: ${lay().sheetTravel}", lay().sheetTravel > 1f)
+        val (own, two) = com.oneuibook.siren.next.layout.SplitShare.lines(kind(), spec())
+        assertEquals("the player alone", own, share(), 1e-3f)
         for ((what, open) in listOf<Pair<String, () -> Unit>>("the queue" to { motion.toggleSheet() }, "the song info" to { motion.openInfo() })) {
             open(); settle(1500)
+            assertEquals("$what: beside the player", two, share(), 1e-3f)
+            upScrollsAtOnce("$what, beside the player"); aGestureFromBelowStaysTheLists("$what, beside the player")
+            down(lay().band!!.cx to h / 2f); frame(4); move((two - own) * (w - com.oneuibook.siren.next.layout.SplitShare.BAND), 0f, 40); frame(12); up(); settle(1500)
+            assertEquals("$what: over the player", own, share(), 1e-3f)
+            assertTrue("$what: one column in the pane: ${lay().sheetTravel}", lay().sheetTravel > 1f && motion.sheet.value == 1f)
             upScrollsAtOnce(what); aGestureFromBelowStaysTheLists(what); thePullAtTheTop(what)
             assertEquals("the split stays", 0f, motion.expand.value, 0f)
             theFlickAtTheTopShuts(what)

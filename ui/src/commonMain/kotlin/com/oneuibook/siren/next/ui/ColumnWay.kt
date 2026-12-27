@@ -76,4 +76,4 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
 /** The window's column, or null where the tabs are at the foot ([LibraryColumn.on]). */
 @Composable
 internal fun rememberColumnWay(kind: WindowKind, win: WindowSpec, motion: PlayerMotion): ColumnWay? =
-    if (!LibraryColumn.on(kind, win.w)) null else remember(win.w, motion) { ColumnWay(win.w, SplitShare.pageWidths(kind, win.w)) { motion.open.value } }
+    if (!LibraryColumn.on(kind, win.w)) null else SplitShare.pageWidths(kind, win).let { lines -> remember(win.w, lines, motion) { ColumnWay(win.w, lines) { motion.open.value } } }

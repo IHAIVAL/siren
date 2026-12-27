@@ -56,6 +56,9 @@ abstract class TabletRig : SmallMotionRig() {
     protected fun tapOn(n: SemanticsNode) = box(n).let { tap(it.cx, it.cy) }
     protected fun focused() = tagged(Dock.TAG_SEARCH_FIELD).any { it.config.getOrNull(SemanticsProperties.Focused) == true }
 
+    /** Where the tablet's player stands alone, and with a panel. */
+    protected fun lines() = SplitShare.lines(kind(), spec())
+
     /** A finger takes the handle to where the player has [share] of the window; [each] frame of it, and then of the way it goes on by itself. */
     protected fun handle(share: Float, held: () -> Unit = {}, after: () -> Unit = {}) {
         val from = lay().let { (it.band ?: it.handle)!!.cx } to h / 2f
@@ -70,7 +73,7 @@ abstract class TabletRig : SmallMotionRig() {
 
 /**
  * The library's column at the left of a tablet on its side, in the whole app (user card 2026-12-27 10:32 KST "② 열 + 재생 막대
- * + 곡 표"): with its names while the player is down or a third of the window, icons beside a wider one; and nowhere else.
+ * + 곡 표"): with its names while the player is down or in its own place, icons beside a wider one; and nowhere else.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -81,22 +84,24 @@ class ColumnShellTest : TabletRig() {
         val named = LibraryColumn.NAMED_W - 6f; val rail = LibraryColumn.RAIL_W - 6f
         at(0f); assertEquals("with its names, the player down", named, column()!!, 1f)
         val pageDown = pageEnd()
-        at(1f); assertEquals("and beside a player of a third", named, column()!!, 1f)
-        val third = pageEnd()
+        at(1f); assertEquals("and beside the player alone", named, column()!!, 1f)
+        val beside = pageEnd()
         assertEquals("the page ends at the window's side", w, pageDown, 1f)
-        assertEquals("and at the player's", (w - SplitShare.BAND) * 2f / 3f, third, 1f)
-        // (the handle takes it along to the rail: with the finger all the way, never by itself)
-        val seen = ArrayList<Pair<Float, Float>>(); val from = pane(); val to = w - (w - SplitShare.BAND) / 2f
-        fun at() { seen += pane() to column()!! }
-        handle(0.5f, ::at, ::at)
-        assertEquals("a rail beside a player of a half", rail, column()!!, 1f)
-        assertTrue("one way: $seen", seen.zipWithNext().all { (a, b) -> b.second <= a.second + 0.5f } && seen.count { it.second > rail + 2f && it.second < named - 2f } >= 15)
+        assertEquals("and at the player's", (w - SplitShare.BAND) * (1f - lines()[0]), beside, 1f)
+        // (the handle takes it along towards the rail and back: with the player all the way, never by itself)
+        val out = ArrayList<Pair<Float, Float>>(); val back = ArrayList<Pair<Float, Float>>(); val from = pane(); val to = w - (w - SplitShare.BAND) * lines()[1]
+        handle(0.6f, { out += pane() to column()!! }) { back += pane() to column()!! }
+        assertEquals("its names again beside the player in its place", named, column()!!, 1f)
+        assertTrue("one way: $out", out.zipWithNext().all { (a, b) -> b.second <= a.second + 0.5f } && out.count { it.second > rail + 2f && it.second < named - 2f } >= 15)
+        assertTrue("and back: $back", back.zipWithNext().all { (a, b) -> b.second >= a.second - 0.5f } && back.count { it.second > rail + 2f && it.second < named - 2f } >= 15)
         // (the touch is seen a frame later)
-        for ((edge, at) in seen) assertEquals("the player from $edge on: $seen", rail + (named - rail) * ((edge - to) / (from - to)).coerceIn(0f, 1f), at, 12f)
+        for ((edge, at) in out + back) assertEquals("the player from $edge on: $out $back", rail + (named - rail) * ((edge - to) / (from - to)).coerceIn(0f, 1f), at, 12f)
         motion.run(motion.lyrics, 1f); settle(1600)
-        assertEquals("the lyrics have widened the player", 2f / 3f, share(), 0.001f)
+        assertEquals("the lyrics have widened the player", lines()[1], share(), 0.001f)
         assertEquals("a rail beside it", rail, column()!!, 1f)
         motion.run(motion.lyrics, 0f); settle(1600)
+        assertEquals(named, column()!!, 1f)
+        motion.run(motion.lyrics, 1f); settle(1600)
         assertEquals(rail, column()!!, 1f)
         // (down it has its names again, and goes there and back with the player)
         val down = ArrayList<Float>()
@@ -104,8 +109,8 @@ class ColumnShellTest : TabletRig() {
         assertEquals("the player down", named, column()!!, 1f)
         assertTrue("one way: $down", down.zipWithNext().all { (a, b) -> b >= a - 0.5f && b - a < 60f })
         motion.run(motion.open, 1f); settle(1400)
-        assertEquals(rail, column()!!, 1f)
-        handle(1f / 3f); assertEquals("its names again", named, column()!!, 1f)
+        assertEquals("with the lyrics as they were", rail, column()!!, 1f)
+        handle(lines()[0]); assertEquals("its names again", named, column()!!, 1f)
         done()
     }
 
@@ -168,7 +173,7 @@ class ColumnShellTest : TabletRig() {
         fun from(uri: String) = app.store.update { it.copy(context = PlayContext(ContextKind.PLAYLIST, "x", uri = uri)) }
         from("spotify:playlist:p2"); settle(600)
         assertTrue("on its row", box(tagged(TAG_COLUMN_PLAYS).single()).let { b -> box(row(TAG_COLUMN_LIST, "Workout")).let { b.t >= it.t && b.b <= it.b } })
-        at(1f); handle(0.5f)
+        at(1f, lyrics = 1f); settle(1500)
         assertTrue("on its cover", box(tagged(TAG_COLUMN_PLAYS).single()).let { b -> box(row(TAG_COLUMN_LIST, "Workout")).let { b.t >= it.t && b.b <= it.b } })
         from("spotify:user:me:collection"); settle(600)
         assertTrue("the liked songs", box(tagged(TAG_COLUMN_PLAYS).single()).let { b -> box(tagged(TAG_COLUMN_LIKED).single()).let { b.t >= it.t && b.b <= it.b } })
@@ -186,11 +191,11 @@ class ColumnShellTest : TabletRig() {
         tapOn(row(TAG_COLUMN_PLACE, str(NavTabs.label(NavTabs.HOME, m.mode))))
         assertEquals(Tab.HOME, m.tab); assertFalse("left, it is not written in", focused())
         // (by the rail)
-        at(1f); handle(0.5f)
+        at(1f, lyrics = 1f); settle(1500)
         assertTrue("no field at its top", tagged(TAG_COLUMN_SEARCH).isEmpty() && tagged(Dock.TAG_SEARCH_FIELD).isEmpty())
         tapOn(tagged(TAG_COLUMN_FIND).single())
         assertEquals(Tab.SEARCH, m.tab)
-        val pages = (w - SplitShare.BAND) / 2f
+        val pages = (w - SplitShare.BAND) * (1f - share())
         val low = box(tagged(Dock.TAG_SEARCH_FIELD).single())
         assertTrue("one field, at the page's foot $low", low.t > h - 90f && low.b < h && low.l > LibraryColumn.RAIL_W && low.r < pages)
         tapOn(tagged(TAG_COLUMN_FIND).single()); assertTrue("🔍 again: to write", focused())
@@ -222,9 +227,9 @@ class ColumnShellTest : TabletRig() {
             assertTrue("$what: as it sets out $turns", turns.single() <= 4)
         }
         step("the lyrics", named, rail) { motion.toggleLyrics() }
-        assertEquals(2f / 3f, share(), 0.001f)
+        assertEquals(lines()[1], share(), 0.001f)
         step("shut", rail, named) { motion.toggleLyrics() }
-        assertEquals(1f / 3f, share(), 0.001f)
+        assertEquals(lines()[0], share(), 0.001f)
         // (turned round: it stays as the pages are laid out until what they were is there again)
         look(whole); val seen = ArrayList<Float>()
         motion.toggleLyrics(); repeat(14) { frame(); look(LBox(0f, 0f, 20f, 20f)); seen += column()!! }
@@ -233,7 +238,7 @@ class ColumnShellTest : TabletRig() {
         settle(600)
         assertEquals("there and back in two $seen", 2, seen.zipWithNext().count { (a, b) -> abs(a - b) > 1f } + if (abs(seen.first() - named) > 1f) 1 else 0)
         assertTrue("$seen", seen.all { abs(it - named) <= 1f || abs(it - rail) <= 1f })
-        assertEquals(named, column()!!, 1f); assertEquals(1f / 3f, share(), 0.001f)
+        assertEquals(named, column()!!, 1f); assertEquals(lines()[0], share(), 0.001f)
         // (and the handle after it takes it along again)
         val held = ArrayList<Float>(); handle(0.5f) { held += column()!! }
         assertTrue("a glide: $held", held.count { it > rail + 2f && it < named - 2f } >= 5)
@@ -242,7 +247,10 @@ class ColumnShellTest : TabletRig() {
 
     /** The player's way: the page is laid out once at its end, and nothing at its left end jumps on the way. */
     @Test fun thePageGoesWithTheColumn() {
-        tablet(); at(1f); handle(0.5f); at(0f)
+        tablet()
+        // (a window whose player leaves the column no room for its names, 1200 × 800: it goes to the rail with the player alone)
+        device("tablet_small", 1200f, 800f); resize(1200f, 800f)
+        at(1f); assertFalse("a rail beside the player", LibraryColumn.named(SplitShare.pageWidths(kind(), spec())[0])); at(0f)
         fun title() = box(nodes().last { n -> words(n).firstOrNull() == str(NavTabs.label(NavTabs.HOME, m.mode)) && box(n).l > column()!! + 12f && n.config.getOrNull(SemanticsProperties.Text) != null }).l
         val gap = title() - column()!!
         for (to in listOf(1f, 0f)) {

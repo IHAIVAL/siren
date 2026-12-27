@@ -107,38 +107,38 @@ class PlayBarShellTest : TabletRig() {
         done()
     }
 
-    /** The lyrics' button and the queue's open the player with them: the lyrics at 1:2, the queue in the third it stood at too. */
+    /** The lyrics' button and the queue's open the player with them: both half and half with it (12-27). */
     @Test fun itOpensWithTheLyricsOrTheQueue() {
         tablet()
         for ((name, panel) in listOf(R.string.set_lyrics to Panel.LYRICS, R.string.lyrics_queue to Panel.QUEUE, R.string.set_lyrics to Panel.LYRICS)) {
             at(0f); press(name); settle(1800)
             assertEquals("open", 1f, motion.open.value, 0.001f)
             assertEquals("$panel", panel == Panel.LYRICS, motion.lyrics.value > 0.99f); assertEquals("$panel", panel == Panel.QUEUE, motion.sheet.value > 0.99f)
-            assertEquals("$panel", if (panel == Panel.LYRICS) 2f / 3f else 1f / 3f, share(), 0.001f); assertEquals(0f, motion.expand.value, 0f)
+            assertEquals("$panel", lines()[1], share(), 0.001f); assertEquals(0f, motion.expand.value, 0f)
         }
         done()
     }
 
-    /** With the lyrics it is one movement: the pane is as wide as they ask from the first frame, and the column goes with the player. */
+    /** With the lyrics or the queue it is one movement: the pane is as wide as they ask from the first frame, and the column goes with the player. */
     @Test fun itOpensWithTheLyricsInOneWay() {
         tablet()
-        for (line in listOf(1f / 3f, 0.5f)) {
-            if (line == 0.5f) { at(1f); handle(line) }
-            at(0f); assertEquals("alone at", line, share(), 0.001f)
+        for ((name, shut) in listOf<Pair<Int, () -> Unit>>(R.string.set_lyrics to { motion.toggleLyrics() }, R.string.lyrics_queue to { motion.toggleSheet() })) {
+            val line = str(name)
+            at(0f); assertEquals("alone at", lines()[0], share(), 0.001f)
             val seen = arrayListOf(motion.open.value to column()!!)
-            val b = button(R.string.set_lyrics); tap(b.cx, b.cy)
+            val b = button(name); tap(b.cx, b.cy)
             repeat(120) {
                 seen += motion.open.value to column()!!
-                if (motion.open.value > 0f) assertEquals("from $line, open ${motion.open.value}: the pane", 2f / 3f, share(), 0.001f)
+                if (motion.open.value > 0f) assertEquals("$line, open ${motion.open.value}: the pane", lines()[1], share(), 0.001f)
                 frame()
             }
             settle(600)
-            assertEquals(1f, motion.open.value, 0.001f); assertEquals(1f, motion.lyrics.value, 0.001f); assertEquals(2f / 3f, share(), 0.001f)
+            assertEquals(1f, motion.open.value, 0.001f); assertEquals(1f, motion.lyrics.value + motion.sheet.value, 0.001f); assertEquals(lines()[1], share(), 0.001f)
             // (its names go as the player comes, by that alone)
             val named = LibraryColumn.NAMED_W - 6f; val rail = LibraryColumn.RAIL_W - 6f
-            for ((open, at) in seen) assertEquals("from $line, open $open: the column", named + (rail - named) * open.coerceIn(0f, 1f), at, 12f)
-            motion.toggleLyrics(); settle(1600)
-            assertEquals("back alone", line, share(), 0.001f)
+            for ((open, at) in seen) assertEquals("$line, open $open: the column", named + (rail - named) * open.coerceIn(0f, 1f), at, 12f)
+            shut(); settle(1600)
+            assertEquals("back alone", lines()[0], share(), 0.001f)
         }
         done()
     }

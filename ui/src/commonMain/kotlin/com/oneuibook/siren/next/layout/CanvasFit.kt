@@ -391,7 +391,9 @@ object ClipPlace {
         val pl = r.plateau.offset(-o.l, -o.t)
         val here = CanvasFit.plateauIn(col, pl) != null
         val beside = splits && q.expand < 0.5f
-        val wide = beside && r.form.kind == Classic.Form.V4
+        // (12-27: but where the cover fills that pane from side to side it is a phone's, as the one column's: the tablet's own place)
+        val filled = col.w >= o.w - 1f && r.cover.w >= col.w - 1f
+        val wide = beside && r.form.kind == Classic.Form.V4 && !filled
         Rest(col, pl, wt, split = beside && !wide, wide = wide, inColumn = col.w < o.w - 1f, cover = r.cover.offset(-o.l, -o.t),
             lines = if (here) linesOf(r, pl, face, col.w) else emptyList(), title = if (here) titleLine(r, pl, face, col.w) else null)
     }

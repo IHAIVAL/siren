@@ -389,13 +389,13 @@ object Layout {
     fun compute(
         win: WindowSpec,
         p: Progress,
-        share: Float = SplitShare.default(WindowKind.of(win), win.w),
+        share: Float = SplitShare.default(WindowKind.of(win), win),
         m: PlateauMetrics = PlateauMetrics(),
         spot: BarSpot? = null,
         /**
          * Only on a tablet split with no lines ([SplitShare.lines]), where the handle rests anywhere: how far the pane is in its wide form
          * while a finger has the handle and as it goes over to the other form after ([SplitShare.wide]). Null: where the
-         * handle is says it, as on every split with lines.
+         * handle is and what is open say it, as on every split with lines.
          */
         wide: Float? = null,
         /** The 재생 중 strip setting (now-playing bar §1); the layout decides it per pane ([StripShow.shows]). */
@@ -427,20 +427,24 @@ object Layout {
         fun beside(w: Float, wide: Boolean, q: Progress = p) =
             content(kind, Box(win.w - w, 0f, win.w, win.h), win, q, m, inSplit = true, wide = wide, strip = stripShow, face = face, volume = volume, video = video)
         // (12-25, user's card "B 폴드 울트라 세로 모양", on "태블릿 전환이 이상하넹": the form of a tablet's pane is where the
-        // handle is, nothing else. Up to the first line its one column, from the second on its wide form, both as wide as the
-        // pane; between them every box between the two, each laid out at its own line, so on a line it is the one that rests
-        // there and nothing is left to settle. Was: the form of where the handle had rested, squeezed or stretched to the
-        // finger, and the other one in the frame the finger let go. 12-27: the second is 1/2, was 2/3, where the wide form
-        // filled 60 % of the pane)
+        // handle is and nothing that was before. With a panel open its one column in the player's own place, the panel over
+        // it, and its wide form from 2/3 on, both as wide as the pane; between them every box between the two, each laid out at
+        // its own line, so on a line it is the one that rests there and nothing is left to settle. 12-27 (user "529dp, 가사
+        // 폈을때 1대1"): the player alone is in the wide form everywhere, so a panel that widens the pane finds and leaves it in
+        // the same one; the one column comes and goes with a panel that opens or closes over it, [over])
         fun tablet(at: Float, q: Progress = p): PlayerLayout {
-            val lines = SplitShare.forms(kind, win.w)
+            val lines = SplitShare.lines(kind, win)
             val on = lines.isNotEmpty(); val w = span * at
-            return between(beside(if (on) minOf(w, span * lines[0]) else w, false, q),
-                // (its lyrics end at a foot as the one column's do: a page with one is drawn in a layer of its own, its lines
-                // plainer, LyricsPage's blendMode, and the lines lit up in one frame as the handle came to its line)
-                beside(if (on) maxOf(w, span * lines[1]) else w, true, q).let { it.copy(lyricsFoot = it.lyrics.b) },
-                // (the lyrics' cover comes out from under them as far as it did when this way was twice as long, to 2/3)
-                wide ?: SplitShare.wide(kind, win.w, at), opening = true, cameBy = if (on) 1f else 0.5f)
+            // (its lyrics end at a foot as the one column's do: a page with one is drawn in a layer of its own, its lines
+            // plainer, LyricsPage's blendMode, and the lines lit up in one frame as the handle came to its line)
+            fun wideForm(w: Float, q: Progress) = beside(w, true, q).let { it.copy(lyricsFoot = it.lyrics.b) }
+            val v = wide ?: SplitShare.wide(kind, win, at)
+            val k = if (on) maxOf(q.lyrics, q.sheet) else 1f
+            if (v >= 1f || k <= 0f) return wideForm(w, q)
+            // (a record or a frame is as large under a panel over it as it was alone: drawn once, not anew on the panel's way)
+            val foot = if (on) wideForm(minOf(w, span * lines[0]), q.copy(lyrics = 0f, sheet = 0f)).coverFoot else null
+            fun open(q: Progress) = between(beside(if (on) minOf(w, span * lines[0]) else w, false, q).let { if (foot != null) it.copy(coverFoot = foot) else it }, wideForm(if (on) maxOf(w, span * lines[1]) else w, q), v, opening = true)
+            return if (k >= 1f) open(q) else over(wideForm(w, q.copy(lyrics = 0f, sheet = 0f)), open(q.copy(lyrics = q.lyrics / k, sheet = q.sheet / k)), open(q), k, v, q.sheet * (1f - v))
         }
         // (12-27, user "자동전개할때 너무 팍팍 바뀌는데": a panel that widens the pane has the two rests alone to go between, the
         // player by itself where it stood and with the panel at 2/3, not the forms the handle passes on the way there)
@@ -504,11 +508,12 @@ object Layout {
         // out from under the lyrics, from their column's left edge to its place, as it shows; it faded in where it ends
         // once most of the way was gone)
         // (only where the lyrics keep their column, the window's right half, with the cover's half left of it: 5:5)
-        val column = b.lyrics.l - LyricsLook.FULL_IN
+        // (12-27, on the tablet that column goes along with the handle: from where it begins)
+        val column = (if (opening) a else b).lyrics.l - LyricsLook.FULL_IN
         val slideFrom = b.cover.offset(maxOf(0f, column - b.cover.l), 0f)
         // (12-27: on a tablet's way to its wide form whatever is left of the column. At 1/2 the two overlap, [twoColumn], and it
         // goes on out from under the lines from there)
-        val sliding = leaving > 0f && sameColumn && (opening || b.cover.r <= column + 1f) && column > b.cover.l + 1f
+        val sliding = leaving > 0f && (opening || sameColumn) && (opening || b.cover.r <= column + 1f) && column > b.cover.l + 1f
         // (on the way to its small place in the header, it turns back to the big one)
         val from = if (opening) lerp(a.cover, a.pourAt, smooth(e.coerceIn(0f, 1f)) * a.lyricsAlpha * (1f - leaving)) else a.cover
         val cover = if (e >= 1f) b.cover
@@ -595,6 +600,22 @@ object Layout {
             chips = open.chips, chipsAlpha = open.chipsAlpha * fadeIn(k), ghosts = emptyList(),
         )
     }
+
+    /**
+     * A panel opening over the player in its own place on the tablet, or closing there, [k] of its way: the player goes straight
+     * from its wide form [alone] to where the one column that the panel is a page or a sheet of has it, [open]. The panel, and what
+     * comes and goes with it, is as it is that far on its way in that column, [now]. [wide]: how far [open] is in the wide form; [raised]: how far up its plateau is as the sheet's head.
+     */
+    private fun over(alone: PlayerLayout, open: PlayerLayout, now: PlayerLayout, k: Float, wide: Float, raised: Float): PlayerLayout = between(alone, open, k).copy(
+        lyrics = now.lyrics, lyricsFoot = now.lyricsFoot, lyricsSp = now.lyricsSp, lyricsView = now.lyricsView, lyricsAnchor = now.lyricsAnchor,
+        lyricsAlpha = now.lyricsAlpha, lyricsSlide = now.lyricsSlide,
+        sheetPanel = now.sheetPanel, panelAt = now.panelAt, sheetTravel = now.sheetTravel, queueAlpha = now.queueAlpha, panelHead = now.panelHead, raise = now.raise,
+        header = now.header, headerAlpha = now.headerAlpha, thumbK = now.thumbK, coverAlpha = now.coverAlpha, mirror = now.mirror, pour = now.pour, pourAt = now.pourAt,
+        chips = now.chips, chipsAlpha = now.chipsAlpha, ghosts = now.ghosts,
+        // (the rows go from the one form to the other as the page comes, and straight to the raised block as the sheet does: so
+        // that they are as high as the plateau's box on every frame, [raised] of their way up)
+        form = now.form, formTo = alone.form, formK = (((k - raised) * wide + 1f - k) / (1f - raised)).coerceIn(0f, 1f),
+    )
 
     /**
      * [way] of the tablet's pane [from] beside the pages to the whole window [to], [e] of it, with a second panel coming in beside
@@ -807,7 +828,10 @@ object Layout {
         // items 26-27)
         val likeFull = inSplit && kind == WindowKind.FOLD_SPLIT
         val textL = if (likeFull) win.w / 2f + LyricsLook.FULL_IN else pane.l + LyricsLook.PAD
-        val textR = if (likeFull) win.w - LyricsLook.FULL_IN else pane.r - LyricsLook.PAD
+        val textR0 = if (likeFull) win.w - LyricsLook.FULL_IN else pane.r - LyricsLook.PAD
+        // (12-27: over the tablet's player the lines are no wider than beside it, half of the pane at 2/3: laid out once for
+        // both, they only go along with the handle between the two)
+        val textR = if (!inSplit) textR0 else SplitShare.lines(kind, win).lastOrNull()?.let { minOf(textR0, textL + it * (win.w - SplitShare.BAND) / 2f - 2f * LyricsLook.PAD) } ?: textR0
         // queue · Aa · Sing: their foot 10dp over the small plateau, their right end max(12, the lines' left inset + 1)
         // in from the pane's edge (old drawSing0: t = viewport foot − 2 − h, viewport foot = miniTop − 8; r = w − max(12, pad + 1))
         val chipsR = pane.r - maxOf(12f, (if (likeFull) win.w / 2f + LyricsLook.FULL_CHIP_IN else pane.l + LyricsLook.CHIP_PAD) - pane.l + 1f) + CHIP_END
@@ -902,11 +926,11 @@ object Layout {
             // (b30, user "5:5도 안맞잖아" / "이 상황에서는 걍 커버랑 같은 화면을 렌더하면 되는건데": the left half is the cover
             // screen's player, the same one-column composition the split's pane shows, laid out for that half; the lyrics
             // or the queue take the right half; the mirror stays in the left half)
-            // (b68 Y1–Y2, 12-25: a tablet's wide pane beside the pages the same way: at 2/3 its left half is the 1/3 player.
-            // 12-27: on its way there from 1/3 or 1/2 too, where it is narrower than the two: the lyrics keep the window's
-            // last third, where they stand at both, and the player's half goes on out from under them. Halves of such a
+            // (b68 Y1–Y2, 12-25: a tablet's wide pane beside the pages the same way, at 2/3 half player and half panel (user
+            // 12-27 "가사 폈을때 1대1"). On its way there from the player's own place too, where it is narrower than the two: the
+            // lyrics keep the window's last third, and the player's half goes on out from under them. Halves of such a
             // pane had the lines laid out again for another width on every step, and the plateau narrower and wider again)
-            val half = maxOf(pane.w * 0.5f, if (kind == WindowKind.TABLET_SPLIT) SplitShare.forms(kind, win.w).firstOrNull()?.times(win.w - SplitShare.BAND) ?: 0f else 0f)
+            val half = maxOf(pane.w * 0.5f, SplitShare.lines(kind, win).lastOrNull()?.let { it * (win.w - SplitShare.BAND) / 2f } ?: 0f)
             val left = Box(pane.l, pane.t, pane.l + half, pane.b)
             val h = rest(kind, left, win, inSplit = true, stripOn = r.stripOn, volume = r.volume)
             cover = h.cover

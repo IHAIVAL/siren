@@ -31,7 +31,7 @@ class CiderMotionWidenTest : SmallMotionRig() {
     private val faults = ArrayList<String>()
     private fun must(ok: Boolean, what: () -> String) { if (!ok) faults += what() }
 
-    private fun lines() = SplitShare.lines(kind(), w)
+    private fun lines() = SplitShare.lines(kind(), spec())
     private val span get() = w - SplitShare.BAND
 
     private fun look(ms: Long) {
@@ -81,19 +81,21 @@ class CiderMotionWidenTest : SmallMotionRig() {
         must(most <= 21f) { "$what: the strip's letters change by $most in one frame, at $at ms" }
     }
 
-    /** A panel beside the player at [line], or closed again: the pane is as far as the panel on every frame. */
-    private fun aPanel(name: String, line: Int, opens: Boolean, start: () -> Unit) {
+    /** A panel beside the player in its own place, or closed again: the pane is as far as the panel on every frame. [lyrics]: that one. */
+    private fun aPanel(name: String, opens: Boolean, lyrics: Boolean = true, start: () -> Unit) {
         step(start = start)
-        val end = lines()[if (opens) 2 else line]
+        val end = lines()[if (opens) 1 else 0]
         must(abs(end - seen.last().share) <= 1e-3f) { "$name ends at ${seen.last().share}" }
         val share = way(end) { it.share }; val panel = way(if (opens) 1f else 0f) { it.panel }
         oneMove(name, share)
+        // (12-27: the cover fills the player's own place and half of the pane at 2/3, so it goes from the one to the other with it)
+        val cover = way(seen.last().cover.w) { it.cover.w }
         for ((i, s) in seen.withIndex()) {
             must(abs(share[i] - panel[i]) <= 0.02f) { "$name, ${s.ms} ms: the pane at ${share[i]} of its way, the panel at ${panel[i]}" }
-            if (line == 0) must(abs(s.cover.w - seen.first().cover.w) <= 1f) { "$name, ${s.ms} ms: the cover ${s.cover.w} wide, ${seen.first().cover.w} at first" }
+            must(abs(cover[i] - share[i]) <= 0.06f) { "$name, ${s.ms} ms: the cover ${s.cover.w} wide, ${cover[i]} of its way, the pane ${share[i]}" }
             s.page?.let { p -> must(p.l >= maxOf(s.cover.r, s.plateau.r) - 0.6f) { "$name, ${s.ms} ms: the lyrics at ${p.l} over the player, ${s.cover.r}" } }
         }
-        must(seen.any { it.page != null && it.share < lines()[2] - 0.05f }) { "$name: the lyrics are never seen on the way" }
+        if (lyrics) must(seen.any { it.page != null && it.share < lines()[1] - 0.05f }) { "$name: the lyrics are never seen on the way" }
         lettersFade(name)
     }
 
@@ -129,23 +131,23 @@ class CiderMotionWidenTest : SmallMotionRig() {
         com.oneuibook.siren.next.settings.Looks.set(prefs, com.oneuibook.siren.next.settings.Looks.PANEL_EXPAND, true)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
         at(1f); settle(1500)
-        assertEquals("a third at first", lines()[0], share(), 1e-3f)
+        assertEquals("in its own place at first", lines()[0], share(), 1e-3f)
         // (once unseen: what is made the first time is made)
         motion.toggleLyrics(); settle(1500); goBack(); settle(1500)
 
-        aPanel("1/3, the lyrics", 0, true) { motion.toggleLyrics() }
-        must(abs(share() - lines()[2]) <= 1e-3f) { "remembered at ${share()}, not ${lines()[2]}" }
-        aPanel("1/3, Back", 0, false) { goBack() }
+        aPanel("the lyrics", true) { motion.toggleLyrics() }
+        must(abs(share() - lines()[1]) <= 1e-3f) { "remembered at ${share()}, not ${lines()[1]}" }
+        aPanel("Back", false) { goBack() }
         must(abs(share() - lines()[0]) <= 1e-3f) { "remembered at ${share()}, not ${lines()[0]}" }
 
-        aPanel("1/3, the lyrics again", 0, true) { motion.toggleLyrics() }
+        aPanel("the lyrics again", true) { motion.toggleLyrics() }
         aSecond("the queue", true) { motion.toggleSheet() }
         aSecond("Back from the queue", false) { goBack() }
-        aPanel("and Back once more", 0, false) { goBack() }
+        aPanel("and Back once more", false) { goBack() }
 
         // (turned round on its way: from where it is, with the speed it has)
         step(frames = 100) { motion.toggleLyrics(); repeat(12) { frame(); look(0) }; goBack() }
-        val on = way(lines()[2]) { it.share }
+        val on = way(lines()[1]) { it.share }
         must(on.max() in 0.3f..0.8f) { "turned round at ${on.max()}" }
         for (i in 2 until on.size) must(abs(on[i] - on[i - 2]) <= 0.13f) { "turned round: ${on[i - 2]} to ${on[i]} in 16 ms" }
         must(abs(on.last()) <= 0.001f && motion.lyrics.value == 0f) { "turned round it ends at ${on.last()}" }
@@ -157,13 +159,20 @@ class CiderMotionWidenTest : SmallMotionRig() {
         goBack(); settle(1500)
         must(abs(share() - lines()[0]) <= 1e-3f) { "back at ${share()}" }
 
-        // from a half
-        val grip = lay().band!!.cx to h / 2f
-        down(grip); frame(4); move(-(lines()[1] - lines()[0]) * span, 0f, 30); frame(12); up(); settle(1500)
-        must(abs(share() - lines()[1]) <= 1e-3f) { "a half, by the handle: ${share()}" }
-        aPanel("1/2, the lyrics", 1, true) { motion.toggleLyrics() }
-        aPanel("1/2, Back", 1, false) { goBack() }
-        must(abs(share() - lines()[1]) <= 1e-3f) { "remembered at ${share()}, not ${lines()[1]}" }
+        // the queue and the song info first, the same way
+        motion.toggleSheet(); settle(1500); goBack(); settle(1500)
+        aPanel("the queue alone", true, lyrics = false) { motion.toggleSheet() }
+        aPanel("the queue alone, Back", false, lyrics = false) { goBack() }
+        motion.openInfo(); settle(1500); goBack(); settle(1500)
+        aPanel("the song info", true, lyrics = false) { motion.openInfo() }
+        aPanel("the song info, Back", false, lyrics = false) { goBack() }
+        must(abs(share() - lines()[0]) <= 1e-3f) { "remembered at ${share()}, not ${lines()[0]}" }
+        // and with the setting off
+        com.oneuibook.siren.next.settings.Looks.set(prefs, com.oneuibook.siren.next.settings.Looks.PANEL_EXPAND, false); settle(600)
+        aPanel("setting off, the lyrics", true) { motion.toggleLyrics() }
+        aPanel("setting off, Back", false) { goBack() }
+        aPanel("setting off, the queue", true, lyrics = false) { motion.toggleSheet() }
+        aPanel("setting off, the queue, Back", false, lyrics = false) { goBack() }
 
         assertTrue("${faults.size} faults:\n" + faults.take(60).joinToString("\n"), faults.isEmpty())
     }

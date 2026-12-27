@@ -154,7 +154,7 @@ object Classic {
              volume: Boolean = false,
              /** A tablet's pane beside the pages in its wide form (12-25): [Form.V4] whatever its shape. */
              wide: Boolean = false): Rest {
-        // (12-27: in a window with lines the strip is as tall at every width of the pane as at 1/2, where it rests; from 840dp on
+        // (12-27: in a window with lines the strip is as tall at every width of the pane as in the player's own place; from 840dp on
         // it was the tablet's, and the card and the strip went 10dp in one frame of the handle's way to 2/3)
         if (wide) return v4(w, h, top, nav, fontScale, translation, volume, tall = screenW >= SplitShare.THIRDS_MIN_W).stripOff(strip)
         val isWide = !side && splitPlayerWindow(w, h) && !uprightSingle(w, h)
@@ -248,6 +248,14 @@ object Classic {
         val more = Box(W - 12f - MORE, s + 8f, W - 12f, s + 8f + MORE)
         return Rest(if (side) Form.BLEED_SIDE else Form.BLEED, cover, card, strip, preview, more, 0f, c, faceOff = spread, volume = volume)
     }
+
+    /**
+     * The widest the cover of a tablet's pane beside the pages can be in a window [h] tall ([v4]: it ends at the card's top), the
+     * status bar [top] over it and the navigation bar [nav] under it. With the volume bar's row counted in whether it is on or
+     * not: a pane as wide as this ([SplitShare.lines]) is filled by the cover either way, and does not go wider or narrower as the
+     * bar is turned on.
+     */
+    fun wideCover(h: Float, top: Float, nav: Float): Float = v4(V4_CARD_MAX, h, top, nav, 1f, translation = false, volume = true, tall = true).cover.w
 
     /** wideSlots, not two columns (v4): the cover ≤ 560dp centred from the top, the card and the strip under it. */
     private fun v4(W: Float, H: Float, s: Float, nav: Float, fs: Float, translation: Boolean, volume: Boolean = false, tall: Boolean = false): Rest {

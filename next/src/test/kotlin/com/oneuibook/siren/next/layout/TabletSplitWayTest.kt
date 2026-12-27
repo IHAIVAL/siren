@@ -11,11 +11,14 @@ import kotlin.math.abs
  * going from one line to the next. The pane's form was taken from where the handle had rested, so it was squeezed or
  * stretched under the finger and flipped in one frame at the release (282 to 301dp); the strip went in one frame on the way.
  * Now the form is where the handle is: all of the way in small steps, on every page of the player.
- * 12-27 (card "1:1 자리 추가"): three lines, the player alone resting on 1/3 and 1/2, with a panel on 1/3 and 2/3.
+ * 12-27 (user "529dp, 가사 폈을때 1대1"): two lines, the player's own place, as wide as its cover can be, and 2/3 for a panel
+ * beside it.
  */
 class TabletSplitWayTest {
     private val windows = listOf(WindowSpec(1400f, 876f, Insets(top = 24f, bottom = 0f), density = 2f),
-        WindowSpec(1244.4f, 777.8f, Insets(top = 24f, bottom = 0f), density = 2.25f), WindowSpec(1280f, 800f, Insets(top = 24f, bottom = 0f), density = 2f))
+        WindowSpec(1244.4f, 777.8f, Insets(top = 24f, bottom = 0f), density = 2.25f), WindowSpec(1280f, 800f, Insets(top = 24f, bottom = 0f), density = 2f),
+        // (the user's tablet as its self test tells it, 12-27)
+        WindowSpec(1244.4f, 778.7f, Insets(top = 34.2f, bottom = 0f, gesture = 48f), density = 2.25f))
     private val pages = mapOf("cover" to Progress(open = 1f), "lyrics" to Progress(open = 1f, lyrics = 1f),
         "sheet half up" to Progress(open = 1f, sheet = 0.55f), "sheet" to Progress(open = 1f, sheet = 1f),
         "sheet over the lyrics" to Progress(open = 1f, lyrics = 1f, sheet = 1f))
@@ -42,13 +45,13 @@ class TabletSplitWayTest {
     private fun strengths(l: PlayerLayout) = mapOf("cover" to l.coverAlpha * l.thumbK, "plateau" to l.plateauAlpha, "strip" to l.stripAlpha,
         "strip's inside" to l.stripContent, "lyrics" to l.lyricsAlpha, "chips" to maxOf(l.chipsAlpha, l.ghosts.filter { it.part == Ghost.Part.CHIPS }.maxOfOrNull { it.alpha } ?: 0f), "mirror" to l.mirror * l.coverAlpha, "pour" to l.pour, "more" to l.moreAlpha, "queue" to l.queueAlpha)
 
-    private fun lines(win: WindowSpec) = SplitShare.lines(WindowKind.TABLET_SPLIT, win.w)
+    private fun lines(win: WindowSpec) = SplitShare.lines(WindowKind.TABLET_SPLIT, win)
     /** From line [from] to line [to]. */
     private fun way(win: WindowSpec, p: Progress, from: Int, to: Int): List<PlayerLayout> {
         val a = lines(win)[from]; val b = lines(win)[to]
         return (0..steps).map { Layout.compute(win, p, a + (b - a) * it / steps, stripShow = StripShow.AUTO) }
     }
-    private val between = listOf(0 to 1, 1 to 2)
+    private val between = listOf(0 to 1)
 
     @Test fun nothingJumpsFromLineToLine() {
         for (win in windows) for ((page, p) in pages) for ((from, to) in between) {
@@ -77,53 +80,97 @@ class TabletSplitWayTest {
         }
     }
 
-    /** The lines are laid out in one box all of the way from 1/3 to 2/3, past 1/2, so they are measured once and only drawn elsewhere. */
+    /** The lines are laid out in one box all of the way to 2/3, so they are measured once and only drawn elsewhere. */
     @Test fun theLyricsKeepTheirBoxFromLineToLine() {
         for (win in windows) {
-            val views = way(win, pages.getValue("lyrics"), 0, 2).drop(1).dropLast(1).map { it.lyricsView!! }
+            val views = way(win, pages.getValue("lyrics"), 0, 1).drop(1).dropLast(1).map { it.lyricsView!! }
             assertEquals("${win.w}", 1, views.map { listOf(it.w, it.h) }.distinctBy { (w, h) -> Math.round(w * 10f) to Math.round(h * 10f) }.size)
         }
     }
 
-    @Test fun eachLineHasItsOwnForm() {
+    /** Alone the player is in the one form, the 폴드 울트라's upright one, wherever the handle is; with a panel over it, one column. */
+    @Test fun theFormIsWhatIsOpen() {
         for (win in windows) {
-            val way = way(win, pages.getValue("cover"), 0, 1) + way(win, pages.getValue("cover"), 1, 2)
-            assertEquals("a third: one column", Classic.Form.BLEED_SIDE, way.first().form.kind)
-            for (wide in listOf(way[steps], way.last())) {
-                assertEquals("a half and more: the 폴드 울트라's upright one", Classic.Form.V4, wide.form.kind)
-                assertEquals("its cover centred", wide.pane.cx, wide.cover.cx, 0.5f)
-                assertTrue("the plateau under it, the strip under that ${wide.cover} ${wide.plateau} ${wide.strip}",
-                    wide.plateau.t >= wide.cover.b - 0.5f && wide.strip.t >= wide.plateau.b - 0.5f && wide.strip.b <= win.h)
+            for (l in way(win, pages.getValue("cover"), 0, 1)) {
+                assertEquals("alone", Classic.Form.V4, l.form.kind); assertEquals(0f, l.formK, 0f)
+                assertEquals("its cover centred", l.pane.cx, l.cover.cx, 0.5f)
+                assertTrue("the plateau under it, the strip under that ${l.cover} ${l.plateau} ${l.strip}",
+                    l.plateau.t >= l.cover.b - 0.5f && l.strip.t >= l.plateau.b - 0.5f && l.strip.b <= win.h)
+                // (all of the way the strip shows, as it does at both ends)
+                assertEquals(1f, l.stripAlpha, 0f)
             }
-            // (all of the way the strip shows, as it does at both ends)
-            for (l in way) assertEquals(1f, l.stripAlpha, 0f)
+            for (page in listOf("lyrics", "sheet")) {
+                val way = way(win, pages.getValue(page), 0, 1)
+                assertEquals("the $page over it: one column", Classic.Form.BLEED_SIDE, way.first().form.kind)
+                assertEquals("the $page beside it", Classic.Form.V4, way.last().form.kind)
+            }
         }
     }
 
     /**
-     * User 12-26, the Tab S10+ on its side ("1:2 분할시 전체 플레이어 좌우 버리는게 많아서 별로", "2:1은 괜찮은데"): alone at 2/3 the
-     * cover filled 60 % of the pane, 185dp of mirror at each side. Wherever the player rests alone it fills three quarters.
+     * User 12-26, the Tab S10+ on its side ("1:2 분할시 전체 플레이어 좌우 버리는게 많아서 별로"), and 12-27 "529dp": where the player
+     * rests alone its cover fills the pane from side to side, in every such window, the volume bar on or off.
      */
     @Test fun aloneTheCoverFillsThePane() {
-        val win = windows[0]
-        val rests = SplitShare.snaps(WindowKind.TABLET_SPLIT, win.w, panel = false)
-        // (from anywhere the handle can be let go, still or moving)
-        val from = (0..100).map { SplitShare.resolve(WindowKind.TABLET_SPLIT, win.w, it / 100f) }
-        for (x in from) for (vx in listOf(0f, -2000f, 2000f)) assertTrue(SplitShare.snap(WindowKind.TABLET_SPLIT, win.w, x, vx, panel = false) in rests)
-        val fills = rests.map { x -> Layout.compute(win, Progress(open = 1f), x, stripShow = StripShow.AUTO).let { it.cover.w / it.pane.w } }
-        assertEquals("a third: all of it", 1f, fills[0], 0.001f)
-        assertEquals("a half: four fifths", 0.8f, fills[1], 0.01f)
-        assertTrue("$fills", fills.all { it >= 0.75f })
+        for (win in windows) {
+            val rest = SplitShare.snaps(WindowKind.TABLET_SPLIT, win, panel = false).single()
+            // (from anywhere the handle can be let go, still or moving)
+            for (x in (0..100).map { SplitShare.resolve(WindowKind.TABLET_SPLIT, win, it / 100f) }) for (vx in listOf(0f, -2000f, 2000f))
+                assertEquals(rest, SplitShare.snap(WindowKind.TABLET_SPLIT, win, x, vx, panel = false)!!, 0f)
+            for (volume in listOf(true, false)) Layout.compute(win, Progress(open = 1f), rest, stripShow = StripShow.AUTO, volume = volume).let { l ->
+                assertEquals("${win.w}, volume $volume: ${l.cover} in ${l.pane}", l.pane.w, l.cover.w, 0.1f)
+                assertTrue("a square, not under the plateau", kotlin.math.abs(l.cover.h - l.cover.w) < 0.1f && l.cover.b <= l.plateau.t + 0.1f)
+            }
+        }
+        fun pane(win: WindowSpec) = Layout.compute(win, Progress(open = 1f)).pane.w
+        assertEquals("the user's word, in the window it was said of", 529f, pane(windows[0]), 0.5f)
+        assertEquals("and in the one the tablet has", 421.5f, pane(windows[3]), 0.5f)
     }
 
-    /** A panel opened at 1/2 widens the pane to 2/3 (12-27): the player's part goes to its third one way, never narrower and wider again. */
-    @Test fun aPanelOpenedAtAHalfNarrowsThePlayerOnce() {
+    /** "가사 폈을때 1대1" (12-27): with the lyrics or the queue open the player and that are as wide, a third of the window each. */
+    @Test fun aPanelIsAsWideAsThePlayer() {
+        for (win in windows) for (panel in listOf(Progress(open = 1f, lyrics = 1f), Progress(open = 1f, sheet = 1f))) {
+            val l = Layout.compute(win, panel, lines(win)[1], stripShow = StripShow.AUTO)
+            val third = (win.w - SplitShare.BAND) / 3f
+            assertEquals("the pages", third, l.pages!!.w, 0.1f)
+            assertEquals("the player", third, l.cover.w, 0.1f); assertEquals(l.pane.l, l.cover.l, 0.1f)
+            if (panel.lyrics > 0f) assertEquals("the lyrics", l.pane.l + third * 1.5f, l.lyrics.cx, 0.1f)
+            else { assertEquals("the queue", l.pane.l + third, l.sheetPanel.l, 0.1f); assertEquals(l.pane.r, l.sheetPanel.r, 0.1f) }
+        }
+    }
+
+    /** A panel opened widens the pane to 2/3 (12-27): the player's part goes to its third one way, never narrower and wider again, and in one form. */
+    @Test fun aPanelOpenedNarrowsThePlayerOnce() {
         for (win in windows) for (panel in listOf("lyrics", "sheet")) {
-            val (_, half, two) = lines(win)
+            val (own, two) = lines(win)
+            val widened = SplitShare.Widened(own, two)
             val way = (0..steps).map { i -> val k = i / steps.toFloat()
-                Layout.compute(win, if (panel == "lyrics") Progress(open = 1f, lyrics = k) else Progress(open = 1f, sheet = k), half + (two - half) * k, stripShow = StripShow.AUTO) }
-            for ((a, b) in way.zipWithNext()) for ((x, y) in listOf(a.cover to b.cover, a.plateau to b.plateau, a.strip to b.strip))
+                Layout.compute(win, if (panel == "lyrics") Progress(open = 1f, lyrics = k) else Progress(open = 1f, sheet = k), widened.share(k), stripShow = StripShow.AUTO, widened = widened) }
+            for ((a, b) in way.zipWithNext()) for ((x, y) in listOf(a.cover to b.cover, a.plateau to b.plateau, a.strip to b.strip)) {
                 assertTrue("${win.w} $panel: $x to $y", y.w <= x.w + 0.1f && y.l <= x.l + 0.1f)
+                assertTrue("${win.w} $panel: $x to $y in a step", apart(x, y) <= win.w / 3f / steps * 2f + 0.1f)
+            }
+            assertTrue("one form", way.all { it.form.kind == Classic.Form.V4 })
+        }
+    }
+
+    /**
+     * A panel opened or closed over the player in its own place, where the handle was left with it open: the one column goes
+     * into the player's own form and back with it, and nothing jumps or pops.
+     */
+    @Test fun aPanelOverThePlayerComesAndGoesWithNoJump() {
+        for (win in windows) for (volume in listOf(true, false)) for (panel in listOf("lyrics", "sheet")) {
+            val name = "${win.w} $panel, volume $volume"
+            fun p(k: Float) = if (panel == "lyrics") Progress(open = 1f, lyrics = k) else Progress(open = 1f, sheet = k)
+            val way = (0..steps).map { i -> Layout.compute(win, p(i / steps.toFloat()), lines(win)[0], stripShow = StripShow.AUTO, volume = volume) }
+            assertEquals("$name: from the player alone", Classic.Form.V4, way.first().form.kind); assertEquals("$name: to its page", Classic.Form.BLEED_SIDE, way.last().form.kind)
+            val seen = way.mapIndexed { i, l -> boxes(l) + rows(l, p(i / steps.toFloat())) }
+            for (part in seen.flatMap { it.keys }.toSet()) {
+                val there = seen.mapNotNull { it[part] }; val whole = there.maxOf { apart(it, there.first()) }
+                for (i in 1..steps) { val a = seen[i - 1][part] ?: continue; val b = seen[i][part] ?: continue
+                    assertTrue("$name: $part goes ${apart(a, b)} of $whole at step $i: $a to $b", apart(a, b) <= whole / steps * 4f + 1f) }
+            }
+            for (i in 1..steps) strengths(way[i]).forEach { (part, v) -> assertTrue("$name: $part ${strengths(way[i - 1])[part]} to $v at step $i", abs(v - strengths(way[i - 1]).getValue(part)) <= 0.12f) }
         }
     }
 
@@ -133,9 +180,9 @@ class TabletSplitWayTest {
             val p = pages.getValue(name)
             fun lay(q: Progress, e: SplitShare.End) = Layout.compute(win, q, e.share, stripShow = StripShow.AUTO, wide = e.wide)
             val l = lines(win)
-            val at = (0..2 * steps).map { l[0] + (l[2] - l[0]) * it / (2 * steps) } + l[1]
+            val at = (0..2 * steps).map { l[0] + (l[1] - l[0]) * it / (2 * steps) } + l
             val way = at.sorted().map { x ->
-                val ends = SplitShare.ends(WindowKind.TABLET_SPLIT, win.w, x)
+                val ends = SplitShare.ends(WindowKind.TABLET_SPLIT, win, x)
                 assertEquals("$x: all of it somewhere", 1f, ends.sumOf { it.weight.toDouble() }.toFloat(), 1e-4f)
                 if (l.any { it == x }) assertEquals("on a line only that", listOf(x), ends.map { it.share })
                 val now = Layout.compute(win, p, x, stripShow = StripShow.AUTO)
@@ -166,9 +213,9 @@ class TabletSplitWayTest {
      * or comes back): the way there starts from what stands, the cover beside the lyrics too, which faded out and in again.
      */
     @Test fun theWayToTheFullWindowStartsWhereThePaneStands() {
-        for (win in windows) for ((name, p) in pages) for (at in listOf(0f, 0.25f, 0.5f, 0.75f, 1f, 1.5f, 2f)) {
-            val lines = lines(win); val i0 = minOf(at.toInt(), 1)
-            fun lay(e: Float) = Layout.compute(win, p.copy(expand = e), lines[i0] + (lines[i0 + 1] - lines[i0]) * (at - i0), stripShow = StripShow.AUTO)
+        for (win in windows) for ((name, p) in pages) for (at in listOf(0f, 0.25f, 0.5f, 0.75f, 1f)) {
+            val lines = lines(win)
+            fun lay(e: Float) = Layout.compute(win, p.copy(expand = e), lines[0] + (lines[1] - lines[0]) * at, stripShow = StripShow.AUTO)
             val way = (0..steps).map { lay(it / steps.toFloat()) }
             val here = boxes(way[0]) + rows(way[0], p); val next = lay(0.0005f).let { boxes(it) + rows(it, p) }
             for ((part, b) in here) if (part != "cover" || at > 0f || p.lyrics == 0f) next[part]?.let { assertTrue("${win.w} $name from $at: $part $b to $it", apart(b, it) < 2f) }
@@ -185,7 +232,7 @@ class TabletSplitWayTest {
     @Test fun withNoLinesTheFormGoesOverWhereThePaneStands() {
         val win = WindowSpec(1190f, 780f, Insets(top = 24f, bottom = 0f), density = 2f)
         val share = SplitShare.max(win.w)
-        assertEquals(1f, SplitShare.wide(WindowKind.TABLET_SPLIT, win.w, share), 0f)
+        assertEquals(1f, SplitShare.wide(WindowKind.TABLET_SPLIT, win, share), 0f)
         for ((name, p) in pages) {
             val way = (0..steps).map { Layout.compute(win, p, share, wide = it / steps.toFloat(), stripShow = StripShow.AUTO) }
             assertEquals(Layout.compute(win, p, share, stripShow = StripShow.AUTO).cover, way.last().cover)

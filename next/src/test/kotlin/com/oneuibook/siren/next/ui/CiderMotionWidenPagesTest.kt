@@ -58,7 +58,7 @@ class CiderMotionWidenPagesTest : SmallMotionRig() {
     /** [start], and what each frame of what follows composes: the pages at most [most] times. [covers]: the player goes over them. */
     private fun step(name: String, most: Int, covers: Boolean = false, start: () -> Unit) {
         val made = ArrayList<Pair<Int, Int>>(); val jumps = ArrayList<Float>()
-        fun beside() = look(LBox(0f, 0f, SplitShare.lines(kind(), w).let { (w - SplitShare.BAND) * (1f - it[2]) - 1f }, h))
+        fun beside() = look(LBox(0f, 0f, SplitShare.lines(kind(), spec()).let { (w - SplitShare.BAND) * (1f - it[1]) - 1f }, h))
         var last = beside()
         pages = 0; lines = 0; start()
         repeat(64) { frame(); made += pages to lines; pages = 0; lines = 0; if (!covers) { val now = beside(); pages = 0; lines = 0; jumps += jump(last, now); last = now } }
@@ -72,6 +72,28 @@ class CiderMotionWidenPagesTest : SmallMotionRig() {
         if (covers) must(made.all { it.second == 0 }) { "$name: the lyrics' lines are composed in frames ${made.indices.filter { made[it].second > 0 }}" }
     }
 
+    /**
+     * As the pane comes over them the pages go on up to it, as they were: laid out for the narrower place at once, they end there,
+     * and from there to the pane it is the picture of them.
+     */
+    private fun besideThePane() {
+        val (own, two) = SplitShare.lines(kind(), spec()).map { (w - SplitShare.BAND) * (1f - it) }
+        val was = look(LBox(0f, 0f, own, h)); var seen = 0
+        fun lit(l: Look, x: Float, y: Float) = l.at(x, y).let { ((it shr 16 and 255) + (it shr 8 and 255) + (it and 255)) / 3f }
+        motion.toggleLyrics()
+        repeat(40) {
+            frame()
+            val edge = com.oneuibook.siren.next.selftest.SelfTest.playerNow!!().lines().first { l -> l.startsWith("pane: ") }.removePrefix("pane: ").substringBefore(',').toFloat() - SplitShare.BAND
+            if (edge < two + 60f) return@repeat
+            val now = look(LBox(0f, 0f, own, h)); seen++
+            var off = 0f; var n = 0; var x = two + 8f
+            while (x < edge - 40f) { var y = 8f; while (y < h - 8f) { off += abs(lit(was, x, y) - lit(now, x, y)); n++; y += 12f }; x += 12f }
+            if (n > 0) must(off / n <= 4f) { "frame $it: beside the pane the pages are another by ${off / n}, from $two to $edge" }
+        }
+        must(seen >= 8) { "only $seen frames of the way are seen" }
+        settle(1500); goBack(); settle(1500)
+    }
+
     // (one test: a UI test after another in one JVM gets no more frames of its own, next/build.gradle.kts)
     @Test fun thePagesAreLaidOutOnceAStep() {
         boot(1400f, 876f)
@@ -83,7 +105,7 @@ class CiderMotionWidenPagesTest : SmallMotionRig() {
         at(1f); settle(1500)
         statusBar(24f)
         assertEquals("the status bar", 24f, spec().insets.top, 0.01f)
-        assertEquals("a third at first", SplitShare.lines(kind(), w)[0], share(), 1e-3f)
+        assertEquals("in its own place at first", SplitShare.lines(kind(), spec())[0], share(), 1e-3f)
         motion.toggleLyrics(); settle(1500); goBack(); settle(1500)
         trace()
         try {
@@ -98,6 +120,7 @@ class CiderMotionWidenPagesTest : SmallMotionRig() {
             must(motion.lyrics.value in 0.2f..0.9f) { "turned round at ${motion.lyrics.value}" }
             step("turned round", 1) { goBack() }
         } finally { Composer.setTracer(null) }
+        settle(1500); besideThePane()
         assertTrue("${faults.size} faults:\n" + faults.joinToString("\n"), faults.isEmpty())
     }
 

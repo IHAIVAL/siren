@@ -19,8 +19,8 @@ import kotlin.math.abs
  * The tablet's handle between the pages and the player, by a finger, looked at frame by frame (user 12-25, a recording of the
  * Tab S10+ on its side: "태블릿 전환이 이상하넹"; the card's "B 폴드 울트라 세로 모양"). The player's form was held while the
  * finger went and flipped in one frame when it let go (282 to 301dp), the strip went in one on the way. The player goes with
- * the handle now: with it still nothing moves, with it moving nothing moves further than it does. 12-27 (card "1:1 자리 추가"):
- * the player alone goes between 1/3 and 1/2, with the lyrics or the queue between 1/3 and 2/3; a tap at 1/2 widens it too.
+ * the handle now: with it still nothing moves, with it moving nothing moves further than it does. 12-27 ("529dp, 가사
+ * 폈을때 1대1"): the player alone has one place and comes back to it, with the lyrics or the queue it goes between that and 2/3.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -48,16 +48,16 @@ class CiderMotionSplitTest : SmallMotionRig() {
         com.oneuibook.siren.next.settings.Looks.setStrip(app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE), com.oneuibook.siren.next.layout.StripShow.AUTO)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
         at(1f); settle(1500)
-        assertEquals("a third at first", lines()[0], share(), 1e-3f)
+        assertEquals("in its own place at first", lines()[0], share(), 1e-3f)
     }
-    private fun lines() = SplitShare.lines(kind(), w)
+    private fun lines() = SplitShare.lines(kind(), spec())
     private val span get() = w - SplitShare.BAND
 
-    /** The handle taken where it rests and drawn to line [to], held, let go; every frame of it looked at. [flick]: let go on the way, moving. */
-    private fun across(to: Int, flick: Boolean = false) {
+    /** The handle taken where it rests and drawn to line [to], or as far as [as far][at], held, let go; every frame of it looked at. [flick]: let go on the way, moving. */
+    private fun across(to: Int, flick: Boolean = false, at: Float = lines()[to]) {
         seen.clear()
         look("rest")
-        val go = -(lines()[to] - share()) * span
+        val go = -(at - share()) * span
         down(lay().band!!.cx to h / 2f)
         watch("grabbed", 10)
         if (flick) move(go * 0.45f, 0f, 12) { look("dragged") }
@@ -69,10 +69,10 @@ class CiderMotionSplitTest : SmallMotionRig() {
 
     private fun follows(what: String) {
         // (each part's whole way sideways or up and down, and the pane's own: a part may have a little further to go. On either
-        // side of 1/2 by itself: with a panel open the player goes over to its other form between there and 1/3 alone, 12-27)
+        // side of the player's own place by itself: from there out the player alone stands in the middle, inward it gets narrower)
         val parts = seen.last().boxes.keys
-        val half = w - span * lines()[1]
-        val sides = seen.groupBy { it.pane.l > half }
+        val own = w - span * lines()[0]
+        val sides = seen.groupBy { it.pane.l > own }
         for (part in parts) {
             val far = sides.mapValues { (_, on) ->
                 val from = on.first()
@@ -90,7 +90,7 @@ class CiderMotionSplitTest : SmallMotionRig() {
                 }
                 assertTrue("$what: $part is there in every frame (${b.what})", x != null && y != null)
                 val handle = abs(a.pane.l - b.pane.l)
-                val pace = maxOf(1f, far.getValue(a.pane.l > half), far.getValue(b.pane.l > half))
+                val pace = maxOf(1f, far.getValue(a.pane.l > own), far.getValue(b.pane.l > own))
                 val most = if (handle < 0.15f) 1f else handle * pace + 2f
                 assertTrue("$what, ${b.what}: $part goes ${apart(x!!, y!!)}dp in a frame, the handle $handle (its pace $pace): $x to $y", apart(x, y) <= most)
             }
@@ -128,63 +128,57 @@ class CiderMotionSplitTest : SmallMotionRig() {
     }
 
     private fun theCoverPageGoesWithTheHandle() {
-        across(1); follows("to a half")
+        assertEquals("the cover as wide as the pane", lay().pane.w, lay().cover.w, 1f)
+        across(0, at = 0.6f); follows("pulled out and back")
         assertEquals(Classic.Form.V4, lay().form.kind)
         assertEquals("the cover centred", lay().pane.cx, lay().cover.cx, 0.5f)
-        across(0); follows("back to a third")
-        across(1, flick = true); follows("flicked to a half")
-        across(0, flick = true); follows("flicked back")
+        across(0, at = 0.3f); follows("pushed in and back")
+        across(0, at = 0.25f, flick = true); follows("flicked in and back")
     }
 
     private fun theLyricsPageGoesWithTheHandle() {
-        across(1)
         at(1f, lyrics = 1f); settle(1500)
-        assertEquals("with the lyrics there: two thirds", lines()[2], share(), 1e-3f)
+        assertEquals("with the lyrics there: two thirds", lines()[1], share(), 1e-3f)
         pictures = true
-        across(0); follows("the lyrics, to a third"); rests("the lyrics, to a third")
-        across(2); follows("the lyrics, to two thirds"); rests("the lyrics, to two thirds")
+        across(0); follows("the lyrics, to its own place"); rests("the lyrics, to its own place")
+        across(1); follows("the lyrics, to two thirds"); rests("the lyrics, to two thirds")
         pictures = false
         assertTrue("cover | lyrics", lay().cover.r <= lay().pane.cx + 0.5f && lay().lyrics.l >= lay().pane.cx - 0.5f)
     }
 
     private fun theQueueGoesWithTheHandle() {
         at(1f, sheet = 1f); settle(1500)
-        across(0); follows("the queue, to a third")
-        across(2); follows("the queue, to two thirds")
+        across(0); follows("the queue, to its own place")
+        across(1); follows("the queue, to two thirds")
     }
 
-    /** The queue closed where a finger had put the player at 2/3 (12-27): alone it goes to 1/2, gliding, and is remembered there. */
+    /** The queue closed where a finger had put the player at 2/3 (12-27): alone it goes to its own place, gliding, and is remembered there. */
     private fun aPlayerAloneLeavesTwoThirds() {
         seen.clear(); look("rest")
         act.onBackPressedDispatcher.onBackPressed(); watch("closing", 110)
         assertEquals(0f, motion.sheet.value, 0f)
-        assertEquals("a half", lines()[1], share(), 1e-3f)
+        assertEquals("its own place", lines()[0], share(), 1e-3f)
         small("the queue closing at two thirds")
     }
 
     /**
-     * The lyrics or the queue opened widen the player to 2/3, by a tap at 1/3 (b68 item 27: the form went over in the first frame
-     * of it) and at 1/2 (12-27), and closed again it goes back to where it was.
+     * The lyrics or the queue opened widen the player to 2/3 (b68 item 27: the form went over in the first frame of it), and
+     * closed again it goes back to its own place.
      */
     private fun aPanelOpenedWidensItWithNoJump() {
-        for ((line, name) in listOf(1 to "a half", 0 to "a third")) {
-            if (share() != lines()[line]) across(line)
-            for (what in listOf("lyrics", "queue")) {
-                // (at a third the queue comes up over the player and stays there: a tap on the lyrics alone widens it)
-                if (what == "queue" && line == 0) continue
-                seen.clear(); look("rest")
-                val pv = lay().preview
-                if (what == "lyrics") press(pv.cx to pv.cy) else motion.toggleSheet()
-                look("tapped"); watch("opening", 110)
-                assertEquals("$name: two thirds with the $what", lines()[2], share(), 1e-3f)
-                assertEquals(1f, if (what == "lyrics") motion.lyrics.value else motion.sheet.value, 0f)
-                small("$name: the $what opening")
-                seen.clear(); look("rest")
-                act.onBackPressedDispatcher.onBackPressed(); watch("closing", 110)
-                assertEquals("$name again", lines()[line], share(), 1e-3f)
-                assertEquals(0f, motion.lyrics.value + motion.sheet.value, 0f)
-                small("$name: the $what closing")
-            }
+        for (what in listOf("lyrics", "queue", "song info")) {
+            seen.clear(); look("rest")
+            val pv = lay().preview
+            when (what) { "lyrics" -> press(pv.cx to pv.cy); "queue" -> motion.toggleSheet(); else -> motion.openInfo() }
+            look("tapped"); watch("opening", 110)
+            assertEquals("two thirds with the $what", lines()[1], share(), 1e-3f)
+            assertEquals(1f, if (what == "lyrics") motion.lyrics.value else motion.sheet.value, 0f)
+            small("the $what opening")
+            seen.clear(); look("rest")
+            act.onBackPressedDispatcher.onBackPressed(); watch("closing", 110)
+            assertEquals("its own place again", lines()[0], share(), 1e-3f)
+            assertEquals(0f, motion.lyrics.value + motion.sheet.value, 0f)
+            small("the $what closing")
         }
     }
     /** No part goes more than an eighth of its whole way in a frame of 8 ms. */
