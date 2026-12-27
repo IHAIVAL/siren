@@ -1,3 +1,8 @@
+## 0.17.0
+
+- **Sound quality on the remote**: Siren tells your other devices the quality of the current song, so while the PC plays lossless your phone or tablet shows the same quality. Both devices need the new version.
+- **Name of the playing device**: the quality menu and the signal path use the same name as the device menu.
+
 ## 0.16.0
 
 - **Mini window**: press the small-window button at the right end of the play bar, or Ctrl+Shift+M, and Siren becomes small and stays on top of your other windows. Keep it square for the cover, make it tall for lyrics, or flatten it into a bar. Double-click the cover to go back to the large window.
