@@ -11,6 +11,7 @@ import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.core.ffi.About
 import com.oneuibook.siren.next.core.ffi.Address
 import com.oneuibook.siren.next.core.ffi.Far
+import com.oneuibook.siren.next.core.ffi.Friend
 import com.oneuibook.siren.next.core.ffi.KeptFile
 import com.oneuibook.siren.next.core.ffi.LinkNote
 import com.oneuibook.siren.next.core.ffi.LinkShell
@@ -78,6 +79,9 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
 
     /** The user's other Sirens reachable now (the output list, Settings > 내 Siren 기기). */
     override val peers: StateFlow<List<Peer>> = peerFlow
+    private val known = Friends(prefs)
+    /** Whose a player on Spotify Connect is, in reach over the link or not ([Outputs.friendOf]). */
+    val friends: StateFlow<List<Friend>> = known.all
     override fun glyph(peer: Peer) = Outputs.sirenGlyph(peer.form)
     /** Looking for and talking to the others now. */
     val running: StateFlow<Boolean> = runningFlow
@@ -299,6 +303,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         override fun keepSecret(secret: ByteArray) {
             SecureVault.put(prefs, PREF_SECRET, Base64.encodeToString(secret, Base64.NO_WRAP))
             SecureVault.remove(prefs, PREF_CODE)
+            known.forget()
             prefs.edit().putBoolean(PREF_ON, true).apply()
         }
 
@@ -319,6 +324,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             if (unread.get()) readKept()
             fun lenders(l: List<Peer>) = l.filter { it.files }.map { it.id }.toSet()
             val (before, after) = lenders(peerFlow.value) to lenders(n.peers)
+            known.hear(n.peers, myId)
             peerFlow.value = n.peers
             if (before != after) app.net.lendersChanged((after - before).isNotEmpty())
             runningFlow.value = n.running

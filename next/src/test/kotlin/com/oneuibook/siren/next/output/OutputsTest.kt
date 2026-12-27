@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.output
 
 import com.oneuibook.siren.next.output.Outputs.Row
 import com.oneuibook.siren.next.output.Outputs.Step
+import com.oneuibook.siren.next.core.ffi.Friend
 import com.oneuibook.siren.next.spotify.Device
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.OutputDevice.Kind
@@ -262,11 +263,57 @@ class OutputsTest {
     @Test fun aDeviceHasOneNameEverywhere() {
         for ((sirens, name) in listOf(listOf(pc(told = "Siren PC (6167)")) to pc().name, emptyList<com.oneuibook.siren.next.core.ffi.Peer>() to "Siren PC (6167)"))
             for (d in listOf(web, hifi)) {
-                assertEquals(name, Outputs.nameOf(d.plays(), sirens))
+                assertEquals(name, Outputs.nameOf(d.plays(), sirens, emptyList()))
                 assertEquals(name, Outputs.label(d.plays(), speaker, sirens = sirens).name)
                 assertEquals(name, RemoteRoute.spot(d.plays(), sirens)!!.name)
             }
-        assertEquals("", Outputs.nameOf(OutputDevice.THIS_PHONE, listOf(pc())))
+        assertEquals("", Outputs.nameOf(OutputDevice.THIS_PHONE, listOf(pc()), emptyList()))
+    }
+
+    // ---- a PC the link does not reach (user 12-27, two screenshots: each of two PCs is "Siren PC (…)" in the other's list)
+
+    private fun friend(name: String, connect: String, device: String = "", id: String = "0000pcpc1") = Friend(id, name, "PC", device, connect)
+    private fun near(output: OutputDevice, friends: List<Friend>, vararg connect: Device) =
+        others(Outputs.rows(output, listOf(speaker), speaker, connect.toList(), "me", friends = friends)).map { it as Row.Connect }
+
+    /** It goes by its own name in its row and under the player, once, and Spotify moves the song there. */
+    @Test fun aPcOnlyHeardOfHasItsOwnName() {
+        val f = friend("거실PC", "Siren PC (6167)")
+        for (known in listOf(f, f.copy(spotifyName = "", spotifyDevice = "pcweb"))) {
+            val r = near(OutputDevice.THIS_PHONE, listOf(known), web, laptop)
+            assertEquals(listOf("거실PC", "MY-LAPTOP"), r.map { it.name })
+            assertEquals(Glyph.DEVICE_PC, r[0].glyph)
+            assertEquals(listOf(Step.Transfer(web)), Outputs.pick(r[0], OutputDevice.THIS_PHONE, speaker))
+        }
+        for (d in listOf(web, hifi)) {
+            assertEquals(listOf("거실PC" to true), near(d.plays(), listOf(f), web, hifi).map { it.name to it.current })
+            assertEquals("거실PC", Outputs.nameOf(d.plays(), emptyList(), listOf(f)))
+            Outputs.label(d.plays(), speaker, friends = listOf(f)).let { assertEquals("거실PC" to Glyph.DEVICE_PC, it.name to it.glyph) }
+        }
+        // (in reach, it is the Siren's row as before)
+        assertEquals(listOf(Row.Siren(pc(told = "Siren PC (6167)"), false)),
+            others(Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(web), "me", sirens = listOf(pc(told = "Siren PC (6167)")), friends = listOf(f))))
+    }
+
+    /** Its Siren's player and Spotify's own app there, which goes by the PC's name: one row, the one that plays before the Siren's. */
+    @Test fun aPcOnlyHeardOfIsOneRow() {
+        val siren = Device("lapweb", "Siren PC (MY-LAPTOP)", "Computer")
+        for (friends in listOf(emptyList<Friend>(), listOf(friend("MY-LAPTOP", siren.name)), listOf(friend("노트북", siren.name)))) {
+            assertEquals(listOf(siren), near(OutputDevice.THIS_PHONE, friends, laptop, siren).map { it.device })
+            assertEquals(listOf(siren), near(siren.plays(), friends, laptop, siren).map { it.device })
+            assertEquals(listOf(laptop), near(laptop.plays(), friends, laptop, siren).map { it.device })
+        }
+        // (two TVs of one name are two)
+        assertEquals(2, near(OutputDevice.THIS_PHONE, emptyList(), Device("t1", "TV", "TV"), Device("t2", "TV", "TV")).size)
+    }
+
+    /** Never on a guess: a code says nothing, and neither does a name two of them have. */
+    @Test fun aPcNobodyToldOfKeepsItsCode() {
+        val a = friend("거실PC", web.name); val b = friend("서재PC", web.name, id = "0000pcpc2")
+        for (friends in listOf(emptyList<Friend>(), listOf(a, b))) assertEquals(listOf("Siren PC (6167)"), near(OutputDevice.THIS_PHONE, friends, web).map { it.name })
+        // (one device under an older id of its own and its new one is one)
+        assertEquals("거실PC", near(OutputDevice.THIS_PHONE, listOf(a, a.copy(id = "0000pcpc3")), web).single().name)
+        assertEquals("MY-LAPTOP", Outputs.nameOf(Device("l", "Siren PC (MY-LAPTOP)", "Speaker").plays(), emptyList(), emptyList()))
     }
 
     /** The name under the player is the row's, and so is the icon. */
