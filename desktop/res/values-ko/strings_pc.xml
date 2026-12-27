@@ -165,7 +165,6 @@
     <string name="pc_nothing">재생 중인 곡이 없어요</string>
     <string name="pc_whole">창 전체로 보기</string>
     <string name="pc_whole_twice">두 번 누르면 창 전체로</string>
-    <string name="pc_whole_leave_twice">두 번 누르면 원래대로</string>
     <string name="pc_mini">미니 창</string>
     <string name="pc_mini_leave">큰 창으로</string>
     <string name="pc_like">좋아요</string>

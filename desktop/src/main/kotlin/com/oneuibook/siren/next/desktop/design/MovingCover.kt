@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
+import com.oneuibook.siren.next.art.CanvasStore
 import com.oneuibook.siren.next.art.Clip
 import com.oneuibook.siren.next.art.ClipOrder
 import com.oneuibook.siren.next.browse.KeptPics
@@ -67,6 +68,30 @@ internal fun rememberSongClip(app: PcApp, id: TrackId?): Clip? {
     val hide by app.myMotion.hides.collectAsState()
     val covered by app.canvas.covers.collectAsState()
     return id?.let { songClip(it, canvas, apple, mine, hide, covered) }
+}
+
+/**
+ * Whether the playing song [id]'s Canvas is seen, or null where there is none to switch: the song has none, or another picture goes
+ * before it. While the switch is off nobody asks whether a new song has one, so then it is only null where that is known.
+ */
+@Composable
+internal fun canvasOf(app: PcApp, id: TrackId): Boolean? {
+    val canvas by app.canvas.ready.collectAsState()
+    val apple by app.motion.ready.collectAsState()
+    val mine by app.myMotion.ready.collectAsState()
+    val hide by app.myMotion.hides.collectAsState()
+    val covered by app.canvas.covers.collectAsState()
+    val on = CanvasLook.clipsOn()
+    if (id in mine || id in hide || Looks.motionFirst && Looks.appleMotion && id in apple) return null
+    if (id !in canvas && (on || remember(id) { app.canvas.saidFor(id) } == false)) return null
+    return on && id !in covered
+}
+
+/** The settings' switch for Canvas; [on] ends the ⋯ menu's "off for now" too. */
+internal fun PcApp.turnCanvas(on: Boolean) {
+    if (on) CanvasLook.offForNow = false
+    Looks.setCanvas(prefs, if (on) CanvasStore.DEFAULT else CanvasStore.Mode.OFF)
+    following.again()
 }
 
 /** It has a place of its own and not the cover's. */

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventType
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.art.CanvasRecord
 import com.oneuibook.siren.next.art.CanvasStore
@@ -15,11 +16,11 @@ import com.oneuibook.siren.next.core.ffi.MotionFile
 import com.oneuibook.siren.next.desktop.design.ClipFit
 import com.oneuibook.siren.next.desktop.design.TAG_MOVING
 import com.oneuibook.siren.next.desktop.design.TAG_TALL
-import com.oneuibook.siren.next.desktop.design.pressed
 import com.oneuibook.siren.next.desktop.design.songClip
 import com.oneuibook.siren.next.desktop.screens.settings.CoverRows
 import com.oneuibook.siren.next.desktop.screens.settings.Setting
 import com.oneuibook.siren.next.desktop.shell.PanelTab
+import com.oneuibook.siren.next.desktop.shell.TAG_CANVAS_CHIP
 import com.oneuibook.siren.next.desktop.shell.TAG_CARD_PLAYER
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
 import com.oneuibook.siren.next.desktop.shell.WholeSpot
@@ -37,7 +38,6 @@ import org.jetbrains.skia.Bitmap
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -82,17 +82,28 @@ class CanvasTest : PcWindowRig() {
     private fun tall() = findAll(TAG_TALL)
     private fun near(what: String, want: Float, got: Float) = assertEquals(what, want, got, 1f)
 
-    @Test fun `it stands as high as the window under the upper row, on the cover's axis`() {
-        // (the numbers the user saw: docs/PC_FEATURES_PLAN.md 6.1)
-        for ((w, h, clip) in listOf(Triple(1186f, 754f, 399f to 710f), Triple(1280f, 672f, 353f to 628f))) for (side in listOf(true, false)) {
+    /** The windows the player was drawn at, dp: the user's, a notebook's, the ROG Ally's, a screen without scaling, a square one, the smallest. */
+    private val windows = listOf(1280f to 720f, 1186f to 754f, 1280f to 672f, 1920f to 1080f, 900f to 900f, 760f to 560f)
+
+    @Test fun `picture and card fill the pane in every window`() {
+        for ((w, h) in windows) for (side in listOf(true, false)) {
             val at = WholeSpot(w, h, side)
-            val t = at.tall(9f / 16f)
-            near("width", clip.first, t.w); near("height", clip.second, t.h); near("top", 44f, t.top)
-            near("axis", at.left + at.cover / 2, t.left + t.w / 2)
-            if (!side) near("middle", w / 2, t.left + t.w / 2)
-            // (a wide one as far as the card, a longer one no narrower)
-            near("wide", at.card, at.tall(1f).w); near("long", t.w, at.tall(9f / 20f).w)
+            val told = "$w x $h, beside $side"
+            val t = at.tall
+            near("$told: the clip's height", h, t.h); near("$told: its top", 0f, t.top); near("$told: its width", at.pane, t.w)
+            near("$told: the cover's top", 0f, at.square.top); near("$told: square", at.square.w, at.square.h)
+            assertTrue("$told: all of the cover", at.square.left >= -0.1f && at.square.w <= w + 0.1f && at.square.h <= h + 0.1f)
+            // (the card: the same small edge at both sides and under it, and what is on it as large as that lets it be)
+            for ((what, edge) in listOf("left" to at.cardLeft - t.left, "right" to t.left + t.w - at.cardLeft - at.card, "foot" to h - at.cardTop - at.cardH)) near("$told: the card's $what", 16f, edge)
+            assertTrue("$told: ${at.card} x ${at.cardH} at ${at.scale}", at.card / at.scale >= WholeSpot.CARD_MIN && (at.scale == WholeSpot.SCALE_MOST || at.card / at.scale <= WholeSpot.CARD_AT + 0.1f))
+            at.print.let { assertTrue("$told: a record ${it.top} to ${it.top + it.h}", it.top >= 43.9f && it.top + it.h <= at.cardTop + 0.1f && it.w > 200f) }
+            if (side) {
+                near("$told: from the window's side", 0f, t.left); near("$told: the cover's width", at.pane, at.square.w)
+                assertTrue("$told: ${at.wordsW} for the lyrics", at.words > at.pane && at.wordsW > 240f && at.words + at.wordsW < w)
+            } else near("$told: the middle", w / 2, t.left + t.w / 2)
         }
+        // (the user's own window: the numbers they were shown)
+        WholeSpot(1280f, 720f, true).let { near("pane", 576f, it.pane); near("card", 544f, it.card); near("card's height", 205f, it.cardH) }
     }
 
     @Test fun `it fills its place, what is too much cut alike and the file's black bands outside`() {
@@ -127,11 +138,10 @@ class CanvasTest : PcWindowRig() {
         play("t1")
         until("no clip over the whole window") { tall().size == 1 && shot("canvas_whole", 0.6f).clipAt(tall()[0]) >= 0 }
         val at = tall()[0]
-        near("top", 44f, at.top); near("foot", 720f, at.bottom); near("width", 676f * 9 / 16, at.width)
+        near("left", 0f, at.left); near("top", 0f, at.top); near("foot", 720f, at.bottom); near("width", 576f, at.width)
         assertEquals("the card moved", card, find(TAG_CARD_PLAYER))
         near("not over the card's middle", card.center.x, at.center.x)
-        // (its mirror: at its left the left edge goes on, blue, at its right the right one, red)
-        until("no mirror") { shot("canvas_mirror", 0.2f).run { Color(getColor((at.left - 5).toInt(), 300)).let { it.blue > 2 * it.red && it.blue > 2 * it.green } && Color(getColor((at.right + 5).toInt(), 300)).let { it.red > 2 * it.blue && it.red > 2 * it.green } } }
+        near("nor from its side to its side", at.width - 32f, card.width)
         // drawn no larger than it stands
         assertTrue("${clips.sizes.distinct()}", clips.sizes.all { it.first <= 270 && it.second <= 480 })
         // the next song has none: the cover is back, and nothing moved
@@ -146,7 +156,57 @@ class CanvasTest : PcWindowRig() {
         play("t1")
         until("no clip") { tall().size == 1 }
         near("middle", 640f, tall()[0].center.x)
-        near("height", 676f, tall()[0].height)
+        near("height", 720f, tall()[0].height)
+    }
+
+    @Test fun `the cover's mirror is under it alone, and nothing is said over it`() {
+        val red = File(dir, "red.png").also { ImageIO.write(BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color(230, 0, 0); fillRect(0, 0, 64, 64); dispose() } }, "png", it) }
+        ui { app.shell.whole(true) }
+        ui { app.store.update { it.copy(track = song("t2").copy(artUrl = red.toURI().toString().replace("file:/", "file:///")), playback = it.playback.copy(playing = true)) } }
+        until("no cover") { app.art.ready.value[TrackId.of(Source.SPOTIFY, "t2")]?.sheet != null }
+        val at = WholeSpot(1280f, 720f, true).square
+        shot("canvas_cover", 1f).run {
+            fun red(x: Float, y: Float) = Color(getColor(x.toInt(), y.toInt())).let { it.red > 215 && it.green < 12 && it.blue < 12 }
+            for (y in listOf(200f, 400f)) { assertTrue("the cover at $y", red(at.w - 4, y) && red(4f, y)); assertFalse("a mirror beside it at $y", red(at.w + 6, y)) }
+            assertTrue("none under it", red(6f, at.h + 12)); assertFalse("a mirror beside that", red(at.w + 6, at.h + 12))
+        }
+        // (user 12-27: a bubble stood over the cover for as long as the mouse did)
+        mouse(PointerEventType.Move, at.w / 2, 300f)
+        shot("canvas_cover_rests", 0.9f)
+        Thread.sleep(300)
+        shot("canvas_cover_rests", 0.3f)
+        assertTrue("something is said over the cover", findAll(PcDesk.TAG_TIP).isEmpty())
+    }
+
+    @Test fun `the button on the card and in the panel turns every song's Canvas off and on`() {
+        ui { app.shell.whole(true) }
+        play("t2")
+        shot("canvas_chip_none", 0.6f)
+        assertTrue("on a song that has none", findAll(TAG_CANVAS_CHIP).isEmpty())
+        play("t1")
+        until("no clip") { tall().size == 1 && findAll(TAG_CANVAS_CHIP).size == 1 }
+        val card = find(TAG_CARD_PLAYER)
+        assertTrue("${find(TAG_CANVAS_CHIP)} in $card", find(TAG_CANVAS_CHIP).let { it.left > card.center.x && it.bottom < card.center.y })
+        press(TAG_CANVAS_CHIP)
+        until("it does not go") { tall().isEmpty() }
+        assertEquals(CanvasStore.Mode.OFF, Looks.canvas)
+        assertEquals("the card moved", card, find(TAG_CARD_PLAYER))
+        // (nobody asks now whether a new song has one: the way back is there all the same, but not where it is known to have none)
+        play("t4")
+        until("no way back") { findAll(TAG_CANVAS_CHIP).size == 1 }
+        play("t2")
+        until("one for a song without") { findAll(TAG_CANVAS_CHIP).isEmpty() }
+        play("t1")
+        ui { app.shell.whole(false); app.shell.open(PanelTab.NOW) }
+        until("none in the panel") { findAll(TAG_CANVAS_CHIP).size == 1 }
+        press(TAG_CANVAS_CHIP)
+        until("it does not come back") { tall().size == 1 }
+        assertEquals(CanvasStore.DEFAULT, Looks.canvas)
+        // (one song's cover shown instead: the button brings its clip back)
+        ui { app.canvas.showCover(TrackId.of(Source.SPOTIFY, "t1"), true) }
+        until("the cover is not shown") { tall().isEmpty() }
+        press(TAG_CANVAS_CHIP)
+        until("nor back by the button") { tall().size == 1 }
     }
 
     @Test fun `in the panel it is as wide as that, and what comes next goes on under it`() {
@@ -299,16 +359,5 @@ class CanvasTest : PcWindowRig() {
         ui { Looks.setCanvas(app.prefs, CanvasStore.Mode.OFF) }
         until("Apple's does not come in its stead") { tall().isEmpty() && findAll(TAG_MOVING).size == 1 }
         ui { Looks.setCanvas(app.prefs, CanvasStore.DEFAULT) }
-    }
-
-    @Test fun `its mirror is made of what is seen of it`() {
-        val f = File(dir, "m.jpg")
-        ImageIO.write(sides(200, 400), "jpg", f)
-        val c = Clip(File(dir, "m.mp4"), 200, 400, ClipBands.Cut(50, 50))
-        val all = pressed(c, 1f, 1f)!!
-        assertEquals(all.width, all.height)
-        assertTrue(Color(all.getPixel(5, 5)).blue > 180 && Color(all.getPixel(all.width - 5, 5)).red > 180)
-        assertNotEquals(0, all.getPixel(5, all.height - 1))
-        assertFalse(pressed(Clip(File(dir, "none.mp4"), 200, 400), 1f, 1f) != null)
     }
 }

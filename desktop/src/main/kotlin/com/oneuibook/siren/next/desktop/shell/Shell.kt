@@ -107,11 +107,13 @@ import com.oneuibook.siren.next.desktop.screens.tour.AppTourDialog
 import com.oneuibook.siren.next.desktop.share.ShareWindow
 import com.oneuibook.siren.next.desktop.wheels
 import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.Lettered
 import com.oneuibook.siren.next.settings.LocalPreviewHost
 import com.oneuibook.siren.next.settings.PreviewHost
+import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.LocalMenus
 import com.oneuibook.siren.next.ui.MenuHost
@@ -275,7 +277,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 // (nothing is closed or gone back from that is not seen)
                 BackHandler(mini) {}
                 if (!mini && whole.seen) {
-                    val cover by rememberUpdatedState({ WholeSpot(w, h, shell.wholeTab != null, full).square.let { Rect(Offset(it.left, it.top) * per, Size(it.w, it.h) * per) } })
+                    val cover by rememberUpdatedState({ WholeSpot(w, h, shell.wholeTab != null, full).still(Looks.coverLook != CoverLook.FULL).let { Rect(Offset(it.left, it.top) * per, Size(it.w, it.h) * per) } })
                     Box(Modifier.fillMaxSize().growsFrom(whole, { shell.barCover }) { cover() }) { WholePlayer(p, s, time, art, film, full) }
                 }
                 // (in the small window what is said stands in its middle, not over its foot)

@@ -6,12 +6,17 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Rect
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.desktop.app.settingsRestored
 import com.oneuibook.siren.next.desktop.design.TAG_SWITCH
+import com.oneuibook.siren.next.desktop.screens.settings.Setting
+import com.oneuibook.siren.next.desktop.screens.settings.playerRows
+import com.oneuibook.siren.next.desktop.shell.CardFace
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_BAR
 import com.oneuibook.siren.next.desktop.shell.TAG_CARD_PLAYER
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
 import com.oneuibook.siren.next.settings.Ground
+import com.oneuibook.siren.next.settings.LookKeys
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -87,6 +92,34 @@ class PcPlayerLookTest : PcWindowRig() {
             runs(false)
             assertEquals("$tag: flat when it stands", 0, risen(shot("player_wave_${tag}_paused", 0.6f), off, seek))
         }
+    }
+
+    @Test fun `the card over the whole window is of dark glass at first, and the three looks change that alone and here alone`() {
+        assertEquals(CardFace.GLASS, CardFace.now)
+        assertFalse("the first look is written down", app.prefs.contains(CardFace.PREF))
+        assertFalse("it goes to the phone", CardFace.PREF in LookKeys.ALL)
+        // (what a phone sends for its own card)
+        ui { app.prefs.edit().putBoolean(Looks.PLATEAU_FACE, false).apply(); app.settingsRestored() }
+        assertEquals("the phone's look came over", CardFace.GLASS, CardFace.now)
+        play()
+        ui { app.shell.whole(true); Looks.set(app.prefs, Looks.WAVE, false); Looks.set(app.prefs, Looks.RAINBOW, false) }
+        shot("player_face", 1.5f)
+        val card = find(TAG_CARD_PLAYER)
+        val row = playerRows(app).flatMap { it.all.toList() }.filterIsInstance<Setting.Choice>().single { it.name == R.string.pick_player_t }
+        val pictures = CardFace.entries.associateWith { f ->
+            ui { row.pick(f.key) }
+            assertEquals(f.key, row.now()); assertEquals(f.key, app.prefs.getString(CardFace.PREF, null))
+            shot("player_face_${f.key}", 0.6f).also { assertEquals("$f moves the card", card, find(TAG_CARD_PLAYER)) }
+        }
+        // (in its lower left corner, where nothing stands: the glass and its glow; and in all of them white is read there)
+        val seen = pictures.mapValues { (_, b) -> b.at(card, 0.015f, 0.7f) }
+        assertEquals("$seen", 3, seen.values.distinct().size)
+        for ((f, c) in seen) assertTrue("$f is light: ${Integer.toHexString(c)}", (0..16 step 8).sumOf { c shr it and 255 } / 3 < 150)
+        // (over the card nothing changes but the words' own shade)
+        for ((f, b) in pictures) assertTrue("$f", near(b.getColor(300, 200), pictures.getValue(CardFace.GLASS).getColor(300, 200)))
+        ui { CardFace.load(app.prefs) }
+        assertEquals("it is not kept", CardFace.GLOW, CardFace.now)
+        ui { CardFace.set(app.prefs, CardFace.GLASS) }
     }
 
     @Test fun `nobody sees the window, and the wave rests`() {

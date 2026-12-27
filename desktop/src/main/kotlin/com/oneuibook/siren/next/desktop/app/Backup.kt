@@ -5,6 +5,7 @@ import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.PcLanguage
+import com.oneuibook.siren.next.desktop.shell.CardFace
 import com.oneuibook.siren.next.settings.CanvasLook
 import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.settings.Looks
@@ -54,6 +55,7 @@ internal fun PcApp.settingsRestored() {
     val p = prefs
     Looks.load(p)
     CanvasLook.load(p)
+    CardFace.load(p)
     Fonts.load(p, File(dir, "fonts"))
     // (theme, tabs, the page's source, the search's scope, and what the user's own files show)
     browse.settingsAgain()
