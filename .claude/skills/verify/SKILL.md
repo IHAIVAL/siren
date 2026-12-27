@@ -86,6 +86,7 @@ BEH_TABLET=panes ./gradlew :next:behaviourDebugUnitTest --tests '*.ui.BehaviourT
 | `SearchFieldTest.theBarIsNotComposedForTheField` | 커버 그림이 늦게 끝나면 하단바를 다시 그림 |
 | `StatusInkWindowTest.unfoldedOverADarkSong` | 가끔 실패. 원인은 추측뿐 |
 | `LinkRemoteTest.anotherDevicesState…`, `SearchPeekPageTest`, `FlipShrinkArtTest` | 컴퓨터가 바쁠 때 |
+| `SpotifyAuthApiTest.pkceSignInStoresTokensEncrypted` | 암호문의 아무 글자들 사이에 우연히 "AT1"이나 "RT1"이 생김(4,924번 가운데 2번, 평문이 저장된 적은 없음) |
 | `SplitCornersShotTest.tabletSide`, `MoreSyncTest` | 가끔 실패 |
 | 동작 테스트가 모두 통과한 뒤 `SIGABRT` | 끝날 때 꺼진 것. 결과 XML로 판단 |
 
