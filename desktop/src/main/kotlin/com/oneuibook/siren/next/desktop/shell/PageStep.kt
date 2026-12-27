@@ -35,36 +35,41 @@ import kotlinx.coroutines.launch
 import org.jetbrains.skia.Picture
 import org.jetbrains.skia.PictureRecorder
 
-/** The pages' look from before the last step, while it goes over into the one they have now. */
+/** The look something had before the last step, the pages or the left menu, while it goes over into the one it has now. */
 internal class PageStep {
     var old by mutableStateOf<Picture?>(null)
         internal set
     /** How much of it there still is. */
     var much by mutableFloatStateOf(0f)
         internal set
+    /** Where the sheet began when [old] was taken, px. */
+    internal var at = 0
 }
 
 /**
- * The pages in a sheet whose edge goes along with a pane that comes or goes: they are laid out once, [wide] px, as they will stand, in
- * the frame in which the pane is told to move ([out] changes), and the sheet shows as much of them as there is of it. Their look from
- * before goes over into the new one in [Times.PAGE] ms: a picture of it, drawn by the graphics card like the rest ([step] has it, and
- * only that long). A width that changes without such a move, by a hand at an edge, is followed at once.
+ * The pages in a sheet whose edges go along with the panes beside it: they are laid out once, [wide] px, as they will stand, in the frame
+ * in which a pane is told to move ([out], which of them are there, changes), and the sheet shows as much of them as there is of it. The
+ * sheet begins at [now] in the window and will begin at [at]: what is in it stands where it will all the way. Their look from before goes
+ * over into the new one in [Times.PAGE] ms: a picture of it, drawn by the graphics card like the rest ([step] has it, and only that
+ * long). A width that changes without such a move, by a hand at an edge, is followed at once.
  */
-internal fun Modifier.pageStep(step: PageStep, out: Boolean, wide: Int): Modifier = this then PageStepElement(step, out, wide) then Modifier.layout { m, c ->
+internal fun Modifier.pageStep(step: PageStep, out: Any, wide: Int, at: Int = 0, now: () -> Int = { at }): Modifier = this then PageStepElement(step, out, wide, now) then Modifier.layout { m, c ->
     val p = m.measure(Constraints.fixed(wide, c.maxHeight))
     // (in a layer of its own: the pages are not drawn anew when only their sheet changes)
-    layout(c.maxWidth, c.maxHeight) { p.placeWithLayer(0, 0) }
+    layout(c.maxWidth, c.maxHeight) { p.placeWithLayer(at - now(), 0) }
 }
 
-private data class PageStepElement(val step: PageStep, val out: Boolean, val wide: Int) : ModifierNodeElement<PageStepNode>() {
-    override fun create() = PageStepNode(step, out, wide)
-    override fun update(node: PageStepNode) = node.set(step, out, wide)
+private data class PageStepElement(val step: PageStep, val out: Any, val wide: Int, val at: () -> Int) : ModifierNodeElement<PageStepNode>() {
+    override fun create() = PageStepNode(step, out, wide, at)
+    override fun update(node: PageStepNode) = node.set(step, out, wide, at)
     override fun InspectorInfo.inspectableProperties() { name = "pageStep" }
 }
 
-private class PageStepNode(private var step: PageStep, private var out: Boolean, private var wide: Int) : Modifier.Node(), DrawModifierNode {
+private class PageStepNode(private var step: PageStep, private var out: Any, private var wide: Int, private var at: () -> Int) : Modifier.Node(), DrawModifierNode {
     private var layer: GraphicsLayer? = null
     private var going: Job? = null
+    /** Where the sheet began in the last frame. */
+    private var drawn = 0
 
     override fun onAttach() { layer = requireGraphicsContext().createGraphicsLayer() }
 
@@ -75,20 +80,22 @@ private class PageStepNode(private var step: PageStep, private var out: Boolean,
     }
 
     // (the layer still has what the last frame showed: nothing of this one is laid out yet)
-    fun set(step: PageStep, out: Boolean, wide: Int) {
+    fun set(step: PageStep, out: Any, wide: Int, at: () -> Int) {
         if (out != this.out && wide != this.wide && Motion.on) keep()
         this.step = step
         this.out = out
         this.wide = wide
+        this.at = at
     }
 
     private fun keep() {
         val from = layer?.takeIf { it.size.width > 0 && it.size.height > 0 } ?: return
         // (one that is still going over is kept as it is in the middle of that)
-        val now = picture(from.size) { both(from) }
+        val now = picture(from.size) { both(from, drawn) }
         going?.cancel()
         step.old?.close()
         step.old = now
+        step.at = drawn
         step.much = 1f
         going = coroutineScope.launch {
             animate(1f, 0f, animationSpec = tween(Times.PAGE)) { v, _ -> step.much = v }
@@ -112,11 +119,12 @@ private class PageStepNode(private var step: PageStep, private var out: Boolean,
     override fun ContentDrawScope.draw() {
         val to = layer ?: return drawContent()
         to.record(size = IntSize(maxOf(wide, size.width.toInt()), size.height.toInt())) { this@draw.drawContent() }
-        both(to)
+        drawn = at()
+        both(to, drawn)
     }
 
-    /** What the pages look like in [now], and over it what is left of the old: what is the same in both does not change at all meanwhile. */
-    private fun DrawScope.both(now: GraphicsLayer) {
+    /** What the pages look like in [now], and over it what is left of the old, in its place: what is the same in both does not change at all meanwhile. [at]: where the sheet begins. */
+    private fun DrawScope.both(now: GraphicsLayer, at: Int) {
         val was = step.old
         val a = step.much
         if (was == null || a <= 0f) { drawLayer(now); return }
@@ -127,6 +135,7 @@ private class PageStepNode(private var step: PageStep, private var out: Boolean,
             drawLayer(now)
             c.restore()
             c.saveLayer(all, Paint().apply { alpha = a; blendMode = BlendMode.Plus })
+            c.translate((step.at - at).toFloat(), 0f)
             c.nativeCanvas.drawPicture(was)
             c.restore()
             c.restore()

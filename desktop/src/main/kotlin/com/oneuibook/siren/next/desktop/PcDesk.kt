@@ -82,6 +82,7 @@ import com.oneuibook.siren.next.desktop.design.WIDE_DIALOG
 import com.oneuibook.siren.next.desktop.design.NOTCH
 import com.oneuibook.siren.next.desktop.design.Over
 import com.oneuibook.siren.next.desktop.design.Words
+import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.wheel
 import com.oneuibook.siren.next.ui.Glyph
@@ -93,6 +94,7 @@ class PcDesk : Desk() {
     /** How many text fields are being typed into: one, or none. */
     private var fields = 0
     val typing: Boolean get() = fields > 0
+    override val takes = Takes(over = Times.LIGHT_IN, left = Times.LIGHT_OUT, down = Times.PRESS_IN, up = Times.PRESS_OUT, ring = Times.HOVER)
 
     /** Around everything with a text field in it: knows when one is typed into. */
     @OptIn(ExperimentalComposeUiApi::class)

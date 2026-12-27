@@ -72,12 +72,22 @@ internal object Times {
     /** The right panel, by its whole width. */
     const val PANEL_IN = 200
     const val PANEL_OUT = 160
+    /** The left menu, between its icons and its names. */
+    const val MENU = 200
     /** The raised place of a picked tab glides, and what the tab holds: the old goes, the new waits for it a little and comes. */
     const val TAB = 160
     const val TAB_GOES = 60
     const val TAB_WAITS = 40
     const val TAB_COMES = 120
+    /** The light over a thing as the mouse comes to it and goes; and as it is pressed and let go. */
+    const val LIGHT_IN = 60
+    const val LIGHT_OUT = 140
+    const val PRESS_IN = 50
+    const val PRESS_OUT = 150
+    /** What comes with the mouse (▶ over a cover, a line's knob), the keyboard's ring, a switched button's colour. */
     const val HOVER = 80
+    /** ♡ fills, and empties. */
+    const val LIKE = 150
     /** One song's cover behind the window into the next one's. */
     const val GROUND = 450
 }
