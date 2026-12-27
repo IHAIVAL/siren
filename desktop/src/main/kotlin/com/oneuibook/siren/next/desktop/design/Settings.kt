@@ -52,6 +52,8 @@ import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
+import com.oneuibook.siren.next.ui.Glyph
+import com.oneuibook.siren.next.ui.GlyphIcon
 import com.oneuibook.siren.next.ui.LocalMenus
 import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ui.menuAnchor
@@ -80,11 +82,12 @@ internal fun SettingHead(title: String, modifier: Modifier = Modifier) = Words(t
 
 /** One thing in the settings: what it is, a line on it under that, and at the right what it is set with. */
 @Composable
-internal fun SettingRow(name: String, note: String? = null, modifier: Modifier = Modifier, icon: BIcon? = null, line: Boolean = true, end: @Composable RowScope.() -> Unit = {}) {
+internal fun SettingRow(name: String, note: String? = null, modifier: Modifier = Modifier, icon: BIcon? = null, glyph: Glyph? = null, line: Boolean = true, end: @Composable RowScope.() -> Unit = {}) {
     val look = LocalLook.current
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) Icon(icon, look.text2, Modifier.padding(end = 14.dp).size(18.dp))
+            if (glyph != null) GlyphIcon(glyph, look.text2, Modifier.padding(end = 14.dp).size(18.dp))
             Column(Modifier.weight(1f).padding(end = 20.dp)) {
                 Words(name, ink(Sizes.BODY, look.text), lines = 2)
                 if (!note.isNullOrEmpty()) Words(note, ink(12.5f, look.text2, line = 1.4f), Modifier.padding(top = 1.dp), lines = 12)

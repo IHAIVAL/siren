@@ -120,7 +120,7 @@ private fun Others(app: PcApp) {
     val running by app.link.running.collectAsState()
     SettingHead(stringResource(R.string.link_found))
     if (peers.isEmpty()) SettingRow(stringResource(if (running) R.string.link_searching else R.string.link_none_found), if (running) stringResource(R.string.pc_link_none) else null)
-    for (p in peers) SettingRow(p.name, listOf(p.title, p.artist).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { stringResource(R.string.link_idle) }, icon = BIcon.DEVICE)
+    for (p in peers) SettingRow(p.name, listOf(p.title, p.artist).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { stringResource(R.string.link_idle) }, glyph = app.link.glyph(p))
     var looks by remember { mutableStateOf(app.share.looks.on) }
     val same = stringResource(R.string.link_looks)
     SettingRow(same, stringResource(R.string.link_looks_note)) { Toggle(looks, same) { looks = it; app.share.looks.setOn(it) } }
