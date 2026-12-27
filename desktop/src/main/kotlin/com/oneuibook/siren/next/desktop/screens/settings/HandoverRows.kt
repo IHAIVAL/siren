@@ -129,7 +129,7 @@ private fun TakingRows(app: PcApp, h: Handover) {
     }
     val typed = rememberTextFieldState()
     fun go() { if (h.take(typed.text.toString())) typed.clearText() else app.say(app.getString(R.string.link_code_bad)) }
-    SettingRow(stringResource(R.string.link_code_digits), stringResource(R.string.handover_replaces), inset) {
+    SettingRow(stringResource(R.string.link_enter_code), stringResource(R.string.handover_replaces), inset) {
         Field(typed, stringResource(R.string.link_code_digits), Modifier.width(130.dp), enter = ::go, letters = CodeDigits)
         WordButton(stringResource(R.string.handover_get), Modifier.padding(start = 8.dp), main = true, onClick = ::go)
     }
