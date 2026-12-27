@@ -481,9 +481,12 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             val there by live { steps.pages != null }
             if (there || keepPages && !com.oneuibook.siren.next.look.Without.PAGE_UNDER.now) {
                 // (the pages' width once the player stands beside them: on its way open they move what would jump then, b42)
-                val pagesBeside by live { if (splits) Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f), shareNow()).pages?.w ?: 0f else 0f }
-                val place = remember(steps, win) { Modifier.placed { steps.pages ?: win.box } }
-                Box(Modifier.underWhole(there) { motion.pagesKept }) { pages(place, pagesBeside) }
+                fun widthAt(share: Float) = Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f), share).pages?.w ?: 0f
+                val edge = { (steps.pages ?: win.box).r }
+                val step = rememberPagesStep(widen.takeIf { linesNow.isNotEmpty() }, motion, d.density, edge) { widthAt(it) }
+                val pagesBeside by live { if (splits) step?.width ?: widthAt(shareNow()) else 0f }
+                val place = remember(steps, win, step) { Modifier.placed { step?.width?.let { LBox(0f, 0f, it, win.h) } ?: steps.pages ?: win.box } }
+                Own { Box(Modifier.underWhole(there) { motion.pagesKept }.asStepped(step, edge)) { pages(place, pagesBeside) } }
             }
         }
         // (3.8.1: how light the player is behind the status bar and ⋮, and the split view's veil for the light pane)

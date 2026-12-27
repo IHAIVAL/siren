@@ -33,6 +33,8 @@ internal class PaneWiden(private val motion: PlayerMotion) {
 
     /** A panel the pane goes with is open, or opening. */
     val opens: Boolean get() = on.let { o -> o != null && if (o.by != null) o.by.targetValue > 0.5f else maxOf(motion.lyrics.targetValue, motion.sheet.targetValue) > 0.5f }
+    /** The pane is on its way with a panel. */
+    val moves: Boolean get() = on.let { it != null && k(it).let { k -> if (opens) k < 1f else k > 0f } }
     /** Where the pane is on its way to. */
     fun next(): Float? = on?.let { if (opens) it.way.to else it.way.from }
 
