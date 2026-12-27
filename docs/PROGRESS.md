@@ -56,7 +56,7 @@
 
 - 새로: `CiderMotionWidenTest`(걸음의 매 프레임. 고치기 전 920곳 실패), `CiderMotionWidenPagesTest`.
 - 옛 규칙을 적은 테스트를 새 규칙으로 고침(지운 것 없음): `LayoutTest.tabletSidePanels`(1:1:1 첫 칸의 폭, 둘째 칸은 창이 넓어지는 만큼 들어옴), `BehaviourTest`의 T2(첫 칸의 자리), `PlayerDriveTest`(없어진 함수를 부르지 않음).
-- 돌린 것(`525dfc090`): 폰 단위 테스트 2,829개(104개는 원래 건너뜀)와 동작 테스트 149묶음 340개, 실패 0. `BehaviourTest`는 태블릿 창만(`BEH_TABLET=panes`) 한 번 더. PC 앱은 컴파일만.
+- 돌린 것(`525dfc090`): 폰 단위 테스트 2,829개(104개는 원래 건너뜀)와 동작 테스트 149묶음 340개, 실패 0. `BehaviourTest`는 태블릿 창만(`BEH_TABLET=panes`) 한 번 더. PC 테스트는 합쳐진 코드(`422fb98be` + 문서)에서 584개(29개는 원래 건너뜀), 실패 0(메모리가 모자라 한 번 끊겨 남은 묶음을 따로 돌림).
 
 **합칠 때**: `ui/PlayerScreen.kt`와 `ui/PlayerMotion.kt`가 태블릿 서재 열 작업(`59cmw1`)과 부딪침. 그쪽에서 이 브랜치를 가져가 맞추기로 함.
 
