@@ -136,7 +136,7 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
             val how = check.pull(what, dx, dy)
             lines += "$what: $how"
             ImageIO.write(check.look(dx, dy), "png", File(out, "resize_${name}_$what.png"))
-            if (how.pictures == 0 || how.apart > APART) wrong += "$what: $how"
+            if (how.pictures == 0 || how.apart > APART || how.pictures > how.drawn * ONCE) wrong += "$what: $how"
         }
         // (at its lower right corner as it comes up)
         suspend fun small(w: Int, h: Int) = step(1500) { val b = window.bounds; val i = window.insets; window.setBounds(b.x + b.width - w - i.left - i.right, b.y + b.height - h - i.bottom, w + i.left + i.right, h + i.bottom) }
@@ -167,6 +167,8 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         const val STILL_MS = 8000L
         /** For how much of a pull the picture may have another size than the window. */
         const val APART = 0.25
+        /** How many pictures there may be for each size (a few more come whenever the hand rests). */
+        const val ONCE = 1.5
         /** The window as it opens for the first time, 1200 by 760 dp, on a notebook at 125 %. */
         const val FIRST = "1500x950"
     }

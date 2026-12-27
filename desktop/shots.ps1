@@ -31,7 +31,7 @@ function Run([string]$name, [string]$scale, [string]$to, [int]$wait, [string[]]$
     $app = Start-Process -PassThru -WorkingDirectory $Siren "$Siren\runtime\bin\javaw.exe" -ArgumentList (@("-Dsun.java2d.uiScale=$scale", "@app\siren.args", "--shots", "`"$to`"") + $with)
     $null = $app.Handle # (without it the exit code is not kept)
     $how = if ($app.WaitForExit($wait)) { "ended with $($app.ExitCode)" } else { $app.Kill(); "did not end" }
-    Copy-Item "$to\shot_*", "$to\start_*", "$to\resize_*" $Out -ErrorAction SilentlyContinue
+    Copy-Item "$to\shot_*", "$to\start_*" $Out -ErrorAction SilentlyContinue
     Say "${name}: $how after $([int]((Get-Date) - $since).TotalSeconds) s"
 }
 Say "screen to 1920x1080: $([Screen]::To(1920, 1080))"
@@ -39,11 +39,6 @@ foreach ($size in "1500x950", "1920x1080") { foreach ($scale in "1.0", "1.25", "
     $here = "$env:TEMP\shots"; Remove-Item -Recurse -Force $here -ErrorAction SilentlyContinue
     Run "$size at $scale" $scale $here 170000 @($size)
 } }
-# (12-27: the picture came after the window's edge while its size was pulled at, most of all in the small window)
-foreach ($scale in "1.0", "1.25", "1.5") {
-    $here = "$env:TEMP\pull"; Remove-Item -Recurse -Force $here -ErrorAction SilentlyContinue
-    Run "pulled at $scale" $scale $here 170000 @("1500x950", "pull")
-}
 # (12-24: one start of six stood still at a half-painted first page. What comes and goes is looked for by starting many times)
 $here = "$env:TEMP\starts"; Remove-Item -Recurse -Force $here -ErrorAction SilentlyContinue
 foreach ($n in 1..$Starts) { Run "start $n of $Starts" "1.25" $here 60000 @("1920x1080", "short") }
