@@ -60,9 +60,9 @@ internal class TableSong(
     val words: String by lazy(LazyThreadSafetyMode.NONE) { TrackTable.plain(listOf(item.title, line, item.albumName).joinToString("\n")) }
 
     companion object {
-        /** [l] numbered from 1, or as [number] says. */
-        fun of(l: List<BrowseItem>, number: (Int, BrowseItem) -> Int = { i, _ -> i + 1 }): List<TableSong> =
-            l.mapIndexed { i, it -> TableSong(it, number(i, it).toString(), "$i:${it.uri}") }
+        /** [l] numbered from 1, or as [number] says; [over]: what stands over a song. */
+        fun of(l: List<BrowseItem>, number: (Int, BrowseItem) -> Int = { i, _ -> i + 1 }, over: (Int, BrowseItem) -> String? = { _, _ -> null }): List<TableSong> =
+            l.mapIndexed { i, it -> TableSong(it, number(i, it).toString(), "$i:${it.uri}", over = over(i, it)) }
     }
 }
 
