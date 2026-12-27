@@ -45,10 +45,11 @@ jobs:
       - shell: bash
         env:
           ARGS: ${{ matrix.t.args }}
+          PRE: ${{ matrix.t.pre }}
           LC_ALL: C.UTF-8
         run: |
           set -o pipefail
-          chmod +x gradlew
+          chmod +x gradlew; eval "$PRE"; git diff --stat
           case "$ARGS" in "ENV "*) set -- ${ARGS#ENV }; export "$1"; ARGS="${ARGS#ENV $1 }";; esac
           R=
           for i in 1 2 3 4; do
