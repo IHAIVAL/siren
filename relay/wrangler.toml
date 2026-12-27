@@ -8,6 +8,8 @@ workers_dev = true
 [vars]
 REPO = "IHAIVAL/siren"
 BRANCH = "selftest-reports"
+# where the test builds' list (next/index.tsv: build number, version, commit) is, to name the commits between two builds
+BUILDS_BRANCH = "u1-shots"
 # reports a day (Korea time) in all, and per phone model
 MAX_REPORTS_PER_DAY = "30"
 MAX_REPORTS_PER_MODEL_PER_DAY = "10"

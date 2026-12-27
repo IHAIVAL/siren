@@ -1,7 +1,8 @@
 // node --test test/  — the relay against a GitHub and Claude API stand-in (no network).
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import worker, { scrub } from "../src/index.js";
+import worker, { modelText, scrub } from "../src/index.js";
+import { compareReports, earlier, versionOrder } from "../src/compare.js";
 
 const ENV = {
   GITHUB_TOKEN: "ghs_testtoken", APP_KEY: "k".repeat(40), ANTHROPIC_API_KEY: "sk-ant-test",
@@ -13,7 +14,7 @@ const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString("base64")
 // a tiny in-memory GitHub: blobs, trees (flat path -> blob), commits, one branch, issues
 let gh;
 function resetGh() {
-  gh = { blobs: new Map(), trees: new Map(), commits: new Map(), ref: null, issues: [], claude: [], n: 0, raceOnce: false, noCredit: false };
+  gh = { blobs: new Map(), trees: new Map(), commits: new Map(), ref: null, issues: [], claude: [], builds: null, compare: null, n: 0, raceOnce: false, noCredit: false };
 }
 const sha = () => (++gh.n).toString(16).padStart(40, "0");
 const ok = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -61,9 +62,27 @@ globalThis.fetch = async (input, init = {}) => {
     if (gh.raceOnce) { gh.raceOnce = false; return ok(422, { message: "Update is not a fast forward" }); }
     gh.ref = body.sha; return ok(200, {});
   }
+  if (method === "GET" && p.startsWith("/git/trees/")) {
+    // one level, as GitHub gives it: the top of a tree, or the folder "<tree>:<path>" stands for
+    const [id, dir] = p.slice("/git/trees/".length).split(":");
+    const under = dir ? dir + "/" : "", seen = new Map();
+    for (const [k, s] of gh.trees.get(id)) if (k.startsWith(under)) {
+      const [name, ...rest] = k.slice(under.length).split("/");
+      seen.set(name, rest.length ? { path: name, type: "tree", sha: `${id}:${under}${name}` } : { path: name, type: "blob", sha: s });
+    }
+    return ok(200, { tree: [...seen.values()] });
+  }
+  if (method === "GET" && p.startsWith("/compare/")) {
+    if (!gh.compare) return ok(404, {});
+    // in small pieces, so the end of the commits falls across two of them
+    const bytes = new TextEncoder().encode(JSON.stringify(gh.compare));
+    return new Response(new ReadableStream({ start(c) { for (let i = 0; i < bytes.length; i += 7) c.enqueue(bytes.slice(i, i + 7)); c.close(); } }));
+  }
+  if (method === "GET" && p === "/contents/next/index.tsv") return gh.builds ? new Response(gh.builds) : ok(404, {});
   if (method === "GET" && p.startsWith("/contents/")) {
     const path = decodeURIComponent(p.slice("/contents/".length));
     const files = gh.trees.get(gh.commits.get(url.searchParams.get("ref")).tree);
+    if (files.has(path) && init.headers.Accept.includes("raw")) return new Response(gh.blobs.get(files.get(path)));
     if (files.has(path)) return ok(200, { content: Buffer.from(gh.blobs.get(files.get(path))).toString("base64") });
     for (const k of files.keys()) if (k.startsWith(path + "/")) return ok(200, []);
     return ok(404, {});
@@ -261,4 +280,101 @@ test("feedback has its own daily limit, apart from the reports'", async () => {
   assert.equal(await one(), 429);
   const r = await call("/v1/begin", report(), { env });
   assert.equal(r.status, 200, "a self-test report still goes up");
+});
+
+// ---------------------------------------------------------------- against earlier builds
+
+const item = (section, name, status, summary, detail = "", ms = 0) => ({ section, name, status, summary, detail, ms });
+const build = (app, code, extra) => ({
+  app, model: "SM-F956N", android: "17", counts: { fail: 0, warn: 1, pass: 3, skip: 0 }, md: "# Siren Next self test " + app, shots: [],
+  json: JSON.stringify({ app, device: "samsung SM-F956N", android: "17", started: "2026-12-27T18:46:20+09:00",
+    items: [item("device", "phone and app", "INFO", app, `app: Siren Next (code ${code}, fast)`), ...extra] }),
+});
+async function sendBuild(r, env = ENV) {
+  const b = await (await call("/v1/begin", r, { env })).json();
+  assert.ok(b.ticket, JSON.stringify(b));
+  assert.equal((await call("/v1/finish", { ticket: b.ticket, files: [] }, { env })).status, 200);
+  return b.folder;
+}
+const OLD = [item("device", "speed", "INFO", "slow frames 3.0% of 9000, frame ms p50 10 / p95 20.0 / p99 30.0 (120 Hz)"),
+  item("youtube music", "search", "PASS", "19 rows", "", 900), item("lyrics", "providers", "PASS", "5", "", 1000)];
+const NEW = [item("device", "speed", "INFO", "slow frames 12.0% of 9000, frame ms p50 10 / p95 21.0 / p99 31.0 (120 Hz)"),
+  item("youtube music", "search", "WARN", "0 rows | <b>@someone</b>", "shelves []", 950), item("lyrics", "providers", "PASS", "5", "", 5000)];
+
+test("a report is held against the same device's build before it: table on the page and issue, both and the commits to Claude", async () => {
+  gh.builds = "214\t2.0.0\taaaaaaa\tt\tf\ts\n215\t2.0.0\tbbbbbbb\tt\tf\ts\n216\t2.1.0\tccccccc\tt\tf\ts\n";
+  gh.compare = { total_commits: 2, commits: [
+    { sha: "1111111aaaa", commit: { message: 'the search asks another shelf ,"files":[ in its words\n\nbody' } },
+    { sha: "2222222bbbb", commit: { message: "2.1.0: docs: notes" } }], files: [{ patch: "not json, never read" }] };
+  await sendBuild(build("next-2.0.0", 214, OLD));
+  const folder = await sendBuild(build("next-2.1.0", 216, NEW));
+  const page = read(`${folder}/README.md`), issue = gh.issues[1].body;
+  for (const s of [page, issue]) {
+    assert.match(s, /## 이전 빌드와 비교 \(2\.0\.0 → 2\.1\.0\)/);
+    assert.match(s, /나빠진 것 3개/);
+    assert.match(s, /\| youtube music \/ search \| PASS → WARN \| 19 rows \| 0 rows \\\| &lt;b>/);
+    assert.match(s, /\| device \/ speed \| 느린 프레임 \| 3% \| 12% \|/);
+    assert.match(s, /\| lyrics \/ providers \| 오래 걸림 \| 1\.0초 \| 5\.0초 \|/);
+    assert.ok(!/프레임 p95/.test(s), "a small rise is not listed");
+    assert.ok(!/@someone/.test(s.slice(s.indexOf("## 이전 빌드와"), s.indexOf("## FAIL") + 1 || undefined)), "no @mention");
+  }
+  const [first, second] = gh.claude;
+  assert.ok(!first.system.includes("이전 빌드") && !first.messages[0].content.includes("Compared with"), "nothing to compare with");
+  assert.match(second.system, /이전 빌드/);
+  assert.match(second.messages[0].content, /# Compared with build 2\.0\.0/);
+  assert.match(second.messages[0].content, /1111111 the search asks another shelf ,"files":\[ in its words/);
+  assert.ok(!second.messages[0].content.includes("docs: notes"));
+});
+
+test("another device, the same version and a newer one are no earlier build", async () => {
+  const env = { ...ENV, MAX_REPORTS_PER_DAY: "9", MAX_REPORTS_PER_MODEL_PER_DAY: "9" };
+  await sendBuild({ ...build("next-2.0.0", 214, OLD), model: "SM-X826N" }, env);
+  await sendBuild(build("next-2.1.0", 216, OLD), env);
+  await sendBuild(build("next-3.0.0", 300, OLD), env);
+  const folder = await sendBuild(build("next-2.1.0", 216, NEW), env);
+  assert.ok(!read(`${folder}/README.md`).includes("이전 빌드와 비교"));
+});
+
+test("an earlier report that can't be read, or no list of builds, leaves the report and its summary as they were", async () => {
+  await sendBuild({ ...build("next-2.0.0", 214, OLD), json: "not json" });
+  const folder = await sendBuild(build("next-2.1.0", 216, NEW));
+  assert.match(read(`${folder}/summary.md`), /요약/);
+  assert.ok(!read(`${folder}/README.md`).includes("이전 빌드와 비교"));
+  resetGh();
+  await sendBuild(build("next-2.0.0", 214, OLD));
+  await sendBuild(build("next-2.1.0", 216, NEW));
+  assert.match(gh.claude[1].messages[0].content, /Commits between the builds: not known/);
+});
+
+test("the comparison is on the page without a Claude key too", async () => {
+  const env = { ...ENV, ANTHROPIC_API_KEY: "" };
+  await sendBuild(build("next-2.0.0", 214, OLD), env);
+  const folder = await sendBuild(build("next-2.1.0", 216, NEW), env);
+  assert.match(read(`${folder}/README.md`), /나빠진 것 3개/);
+  assert.equal(gh.claude.length, 0);
+});
+
+test("versions in order: dates after 3.x, and the newest report of each build", () => {
+  assert.ok(versionOrder("26.1227.1", "3.22.0") > 0 && versionOrder("2.10.0", "2.9.1") > 0 && versionOrder("27.101.1", "26.1227.1") > 0);
+  const names = ["20261214-163611_next-2.10.0_SM-F956N_tzzx", "20261215-090812_next-2.11.0_SM-F956N_wajd", "20261215-190812_next-2.11.0_SM-F956N_abcd",
+    "20261215-190812_2.12.0_SM-F956N_abcd", "20261202-115017_relay-check_relay-check_wmp9", "LATEST"];
+  assert.deepEqual(earlier(names, "reports/20261227-095252_next-3.21.0_SM-F956N_5emw").map((f) => f.name), [names[2], names[0]]);
+  assert.deepEqual(earlier(names, "reports/20261227-095252_relay-check_relay-check_5emw"), []);
+});
+
+test("few frames and an odd start are not held against the build", () => {
+  const rep = (s) => ({ items: [item("device", "speed", "INFO", s)] });
+  const c = compareReports(rep("slow frames 10.8% of 176, frame ms p50 8.0 / p95 40.5 / p99 68.0 (120 Hz) · start: first frame 110.81 s, home row 111.29 s, fresh row 111.33 s"),
+    [{ version: "3.21.0", report: rep("slow frames 3.6% of 7737, frame ms p50 13.5 / p95 27.0 / p99 40.5 (120 Hz) · start: first frame 0.69 s, home row 0.96 s, fresh row 5.14 s") }]);
+  assert.equal(c.worse.length, 0);
+  assert.equal(c.unsure.length, 6);
+});
+
+test("a long report keeps every check for the model; only details are shortened, and what has no room is named", () => {
+  const items = Array.from({ length: 90 }, (_, i) => item("s", "check " + i, i === 89 ? "FAIL" : "PASS", "ok " + i, (i === 89 ? "why it failed " : "x") + "y".repeat(3000)));
+  const text = modelText(60_000, "md", { fail: 1, warn: 0, pass: 89, skip: 0 }, { app: "a", device: "d", android: "17", started: "t", items }, null);
+  for (let i = 0; i < 90; i++) assert.ok(text.includes(`s / check ${i} | ok ${i}`), "check " + i);
+  assert.ok(text.includes("why it failed " + "y".repeat(3000)));
+  assert.ok(text.length < 63_000);
+  assert.match(modelText(20_000, "md", {}, { items }, null), /No room for the details of: s \/ check/);
 });
