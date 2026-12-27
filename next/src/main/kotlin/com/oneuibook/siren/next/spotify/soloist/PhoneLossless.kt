@@ -180,6 +180,9 @@ class PhoneLossless(
 
     // ---- the device
 
+    /** It is the one that plays Spotify here, not the web player. */
+    val chosen: Boolean get() = one.hifi
+
     /** [one] for the core, whose own threads ask some of this. */
     val device: InAppDevice = object : InAppDevice by one {
         // (its last id stands in for one that is made anew only where there are two players to change between)

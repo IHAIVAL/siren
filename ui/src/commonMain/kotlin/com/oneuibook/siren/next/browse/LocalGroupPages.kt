@@ -87,7 +87,7 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
     val first = tracks.first()
     val numbers = sort.value == "track"
     // (several discs, merged "Disc 1 / Disc 2" albums or disc tags: a heading before each)
-    val discHeads = numbers && remember(tracks) { tracks.map { it.disc }.distinct().size > 1 }
+    val discs = remember(tracks) { Discs(tracks.map { it.disc }) }
     val onArtist: (() -> Unit)? = if (first.artist.isEmpty()) null else ({ m.open(Route.Detail(LocalLibrary.groupItem(first.artistKey, listOf(first), false))) })
     if (table) {
         var menu by remember { mutableStateOf(false) }
@@ -114,7 +114,7 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
         itemsIndexed(items, key = { _, it -> it.id }) { i, it ->
             Column {
                 val t = tracks[i]
-                if (discHeads && (i == 0 || tracks[i - 1].disc != t.disc)) DiscHead(t.disc, i == 0)
+                if (numbers && discs.starts(i)) DiscHead(t.disc, i == 0)
                 TrackRow(it, it.id in checks, { play(i, false) }, lead = if (numbers) (if (t.trackNo > 0) t.trackNo.toString() else "–") else null, cols = songCols(form, album = false))
             }
         }
@@ -123,10 +123,19 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
     if (whole && notes != null) AlbumNotesView.Whole(m, item.uri, item.title, item.image, notes) { whole = false }
 }
 
+/** The [discs] of an album's songs, in its order: with several, each is headed ([DiscHead]). */
+internal class Discs(private val discs: List<Int>) {
+    private val several = discs.distinct().size > 1
+    fun starts(i: Int) = several && (i == 0 || discs[i - 1] != discs[i])
+}
+
 @Composable
-private fun DiscHead(disc: Int, first: Boolean) = BasicText(
-    if (disc > 0) stringResource(R.string.disc_n, disc) else stringResource(R.string.disc_other),
-    Modifier.fillMaxWidth().padding(start = 20.dp, top = if (first) 6.dp else 18.dp, end = 20.dp, bottom = 6.dp),
+internal fun discName(disc: Int) = if (disc > 0) stringResource(R.string.disc_n, disc) else stringResource(R.string.disc_other)
+
+/** The heading of a disc, over its first song; [pad]: how far in the page's rows start. */
+@Composable
+internal fun DiscHead(disc: Int, first: Boolean, pad: Float = TRACK_PAD) = BasicText(discName(disc),
+    Modifier.fillMaxWidth().padding(start = pad.dp, top = if (first) 6.dp else 18.dp, end = pad.dp, bottom = 6.dp),
     style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = LocalLook.current.text2))
 
 @Composable

@@ -214,6 +214,15 @@ impl play::Watcher for Told {
     }
 }
 
+/// What a song is called in the app's language.
+#[derive(uniffi::Record)]
+pub struct SongName {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+}
+
 /// The one place the player's state lives.
 #[derive(uniffi::Object)]
 pub struct StateStore(Arc<play::Store>);
@@ -235,6 +244,24 @@ impl StateStore {
     /// this one shows it), null: nothing.
     pub fn put(&self, c: StateChange) -> Option<StateChange> {
         self.0.put(c.into()).map(StateChange::from)
+    }
+
+    /// These songs are called so from now on, whoever tells of them. True: every name before these was let go.
+    pub fn call(&self, names: Vec<SongName>) -> bool {
+        let one = |n: SongName| {
+            let names = play::Names {
+                title: n.title,
+                artist: n.artist,
+                album: n.album,
+            };
+            (n.id, names)
+        };
+        self.0.call(names.into_iter().map(one).collect())
+    }
+
+    /// The app speaks another language.
+    pub fn forget_names(&self) {
+        self.0.forget_names();
     }
 }
 

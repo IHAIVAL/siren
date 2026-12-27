@@ -48,7 +48,11 @@ internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, pad
                          goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, total: Int, more: () -> Unit, empty: @Composable () -> Unit, retry: () -> Unit) {
     val cover = DetailLoad.cover(item, tracks)
     val shows = DetailLoad.isShow(item)
-    val t = rememberTrackTable(remember(tracks, album) { TableSong.of(tracks) { i, it -> if (album && it.trackNumber > 0) it.trackNumber else i + 1 } })
+    val discs = remember(tracks) { Discs(tracks.map { it.discNumber }) }
+    val names = if (album) tracks.map { it.discNumber }.distinct().associateWith { discName(it) } else emptyMap()
+    val t = rememberTrackTable(remember(tracks, names) {
+        TableSong.of(tracks, { i, it -> if (album && it.trackNumber > 0) it.trackNumber else i + 1 }) { i, it -> if (discs.starts(i)) names[it.discNumber] else null }
+    })
     // (put in another order or looked through, the rest of the list is read too, as a library list's)
     androidx.compose.runtime.LaunchedEffect(t.own, tracks.size) { if (!t.own && goesOn != null) more() }
     val onArtist: (() -> Unit)? = if (!album || by.artists.isEmpty()) null else ({ m.goArtist(by.artists, Ytm.isYtm(item), item.title, by.line, cover) })
@@ -153,10 +157,10 @@ internal fun LazyListScope.keep(net: NetMusic?, nets: List<String>) {
 @Composable
 internal fun LocalAlbumTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues, tracks: List<LocalSong>, items: List<BrowseItem>, liked: Set<String>,
                              meta: String, clip: Clip?, notes: AppleMotion.Notes?, onNotes: () -> Unit, onArtist: (() -> Unit)?, onMenu: () -> Unit) {
-    val discs = remember(tracks) { tracks.map { it.disc }.distinct().size > 1 }
-    val names = tracks.map { it.disc }.distinct().associateWith { if (it > 0) stringResource(R.string.disc_n, it) else stringResource(R.string.disc_other) }
+    val discs = remember(tracks) { Discs(tracks.map { it.disc }) }
+    val names = tracks.map { it.disc }.distinct().associateWith { discName(it) }
     val t = rememberTrackTable(remember(items, discs) {
-        items.mapIndexed { i, it -> TableSong(it, tracks[i].trackNo.let { n -> if (n > 0) n.toString() else "–" }, it.id, over = if (discs && (i == 0 || tracks[i - 1].disc != tracks[i].disc)) names[tracks[i].disc] else null) }
+        items.mapIndexed { i, it -> TableSong(it, tracks[i].trackNo.let { n -> if (n > 0) n.toString() else "–" }, it.id, over = if (discs.starts(i)) names[tracks[i].disc] else null) }
     })
     val does = localDoes(a, tracks, item)
     val net = com.oneuibook.siren.next.settings.netMusic()

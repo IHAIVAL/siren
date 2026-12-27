@@ -31,6 +31,8 @@ data class BrowseItem(
     val ownerId: String = "",
     val explicit: Boolean = false,
     val trackNumber: Int = 0,
+    /** The disc its number is counted on; 0: not said. */
+    val discNumber: Int = 0,
     val genres: List<String> = emptyList(),
     /** First artist of a song or album (the song menu's "go to artist" and the radio's name). */
     val artistUri: String = "",
@@ -126,7 +128,7 @@ object Items {
             albumType = o.optString("album_group").ifEmpty { o.optString("album_type") },
             ownerId = o.optJSONObject("owner")?.optString("id") ?: "",
             ownerName = o.optJSONObject("owner")?.optString("display_name") ?: "",
-            explicit = o.optBoolean("explicit"), trackNumber = o.optInt("track_number", 0), genres = genres,
+            explicit = o.optBoolean("explicit"), trackNumber = o.optInt("track_number", 0), discNumber = o.optInt("disc_number", 0), genres = genres,
             artistUri = o.optJSONArray("artists")?.optJSONObject(0)?.optString("uri") ?: "",
             artistName = o.optJSONArray("artists")?.optJSONObject(0)?.optString("name") ?: "",
             artists = if (type == "album" || type == "track") byArtists(o) else emptyList(),

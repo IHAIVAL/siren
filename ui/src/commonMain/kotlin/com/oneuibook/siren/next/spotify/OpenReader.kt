@@ -641,6 +641,9 @@ abstract class OpenReader : WebCatalog {
     /** The same, and on screen at once. */
     protected fun again() { startOver(); if (onScreen) warm() }
 
+    /** The app speaks another language: the page starts anew, and answers in that one. */
+    fun reword() { MAIN.post { again() } }
+
     /** The page is gone, or did not come up: none is asked for a while. */
     protected fun lost() {
         failedUntil = System.currentTimeMillis() + 5 * 60_000L
