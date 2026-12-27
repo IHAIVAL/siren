@@ -1,0 +1,69 @@
+# MOCK ONLY, NEVER MERGE: stills of the tablet's split with 1:1 and 1/3 made one, drawn by the real app. No APK, no secrets.
+name: tablet-merge-mock
+on:
+  push:
+    branches: ['claude/tablet-merge-mock']
+    paths: ['mockup/tablet-merge/run.txt']
+permissions:
+  contents: write
+concurrency:
+  group: tablet-merge-mock
+  cancel-in-progress: true
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-next-
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+      - name: Covers (the ones already in this repository)
+        run: |
+          git fetch -q --depth=1 origin claude/pc-glass-mockup
+          mkdir -p /tmp/c /tmp/covers && git archive FETCH_HEAD mockup/pc-glass/covers | tar -x -C /tmp/c
+          C=/tmp/c/mockup/pc-glass/covers
+          while read a b; do cp $C/$b.png /tmp/covers/$a.png; done <<'M'
+          loom 00_loom
+          mania 05_wrecked
+          stardust 04_bloody
+          plazma 06_moon
+          bokura 02_replica
+          datte 01_datte
+          jojo 07_aishi
+          mp3 08_specter
+          strobo 03_kaiju
+          tobu 10_teal
+          M
+      - name: Stills
+        shell: bash
+        run: |
+          chmod +x gradlew; pip install -q pillow
+          export ST_COVERS=/tmp/covers
+          shoot() { N=$1; shift
+            env ST_OUT=/tmp/out ST_SET=$N "$@" ./gradlew -I mockup/tablet-merge/rig.gradle :next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionZzMergeTest' --console=plain < /dev/null > /tmp/$N.log 2>&1 || { echo "::error::$N failed"; FAIL=1; }
+            grep -aE '^e: |What went wrong|FAILED|PIXELCOPY|BUILD' -A3 /tmp/$N.log | head -40 | tee -a /tmp/summary.txt; }
+          while read -r line; do [ -n "$line" ] && shoot $line; done < mockup/tablet-merge/run.txt
+          exit ${FAIL:-0}
+      - name: Hand over (small JPEGs on this mock branch)
+        if: always()
+        run: |
+          mkdir -p mockup/tablet-merge/out && cp /tmp/summary.txt mockup/tablet-merge/out/ 2>/dev/null || true
+          python3 - <<'P'
+          import glob, os, shutil
+          from PIL import Image
+          for p in glob.glob('/tmp/out/*'):
+              n = os.path.basename(p)
+              if n.endswith('.png'): Image.open(p).convert('RGB').resize((2100, 1314), Image.LANCZOS).save('mockup/tablet-merge/out/' + n[:-4] + '.jpg', quality=88)
+              else: shutil.copy(p, 'mockup/tablet-merge/out/' + n)
+          P
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f mockup/tablet-merge/out && git commit -q -m "MOCK: stills" && { git pull -q --rebase; git push -q origin HEAD:claude/tablet-merge-mock; }

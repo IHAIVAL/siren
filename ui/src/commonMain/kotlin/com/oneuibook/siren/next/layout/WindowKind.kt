@@ -66,7 +66,7 @@ object SplitShare {
     /** Default player share for [kind] in a window [w] wide. */
     fun default(kind: WindowKind, w: Float): Float = when (kind) {
         WindowKind.FOLD_SPLIT -> 0.5f
-        WindowKind.TABLET_SPLIT -> if (w >= THIRDS_MIN_W) 1f / 3f else 0.6f
+        WindowKind.TABLET_SPLIT -> if (w >= THIRDS_MIN_W) (MergeMock.stop ?: (1f / 3f)) else 0.6f   // MOCK
         else -> 1f
     }
 
@@ -104,7 +104,8 @@ object SplitShare {
      * narrower tablet window stays free).
      */
     fun lines(kind: WindowKind, w: Float): List<Float> =
-        if (kind == WindowKind.TABLET_SPLIT && w >= THIRDS_MIN_W) listOf(clamp(1f / 3f, w), clamp(1f / 2f, w), clamp(2f / 3f, w)) else emptyList()
+        if (kind == WindowKind.TABLET_SPLIT && w >= THIRDS_MIN_W) (MergeMock.stop?.let { listOf(clamp(it - 0.002f, w), clamp(it, w), clamp(2f / 3f, w)) }   // MOCK
+            ?: listOf(clamp(1f / 3f, w), clamp(1f / 2f, w), clamp(2f / 3f, w))) else emptyList()
 
     /**
      * The two of the [lines] the pane has a form of its own at: one column at the first, its wide form from the second on
@@ -231,7 +232,7 @@ object LibraryColumn {
     const val CARD_MIN = 100
 
     fun on(kind: WindowKind, w: Float): Boolean = kind == WindowKind.TABLET_SPLIT && w >= SplitShare.THIRDS_MIN_W
-    fun named(area: Float): Boolean = area >= NAMED_FROM
+    fun named(area: Float): Boolean = area >= NAMED_FROM && !(MergeMock.rail && area < 1000f)   // MOCK
     /**
      * How much of its names there is beside pages with an [area], 0 (a rail) .. 1: all or nothing with the handle on a line
      * ([lines]: the areas there, [SplitShare.pageWidths]), and as far from the one to the other as the handle is between two.

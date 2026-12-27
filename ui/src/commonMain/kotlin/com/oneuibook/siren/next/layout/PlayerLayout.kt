@@ -906,9 +906,13 @@ object Layout {
             // 12-27: on its way there from 1/3 or 1/2 too, where it is narrower than the two: the lyrics keep the window's
             // last third, where they stand at both, and the player's half goes on out from under them. Halves of such a
             // pane had the lines laid out again for another width on every step, and the plateau narrower and wider again)
-            val half = maxOf(pane.w * 0.5f, if (kind == WindowKind.TABLET_SPLIT) SplitShare.forms(kind, win.w).firstOrNull()?.times(win.w - SplitShare.BAND) ?: 0f else 0f)
+            // MOCK (never merge): one stop; the player's half a third, or as wide as at the stop
+            val mock = MergeMock.stop?.takeIf { kind == WindowKind.TABLET_SPLIT && SplitShare.forms(kind, win.w).isNotEmpty() }
+            val span0 = win.w - SplitShare.BAND
+            val half = if (mock != null) (if (MergeMock.keep) minOf(pane.w, mock * span0) else maxOf(pane.w * 0.5f, span0 / 3f))
+                else maxOf(pane.w * 0.5f, if (kind == WindowKind.TABLET_SPLIT) SplitShare.forms(kind, win.w).firstOrNull()?.times(win.w - SplitShare.BAND) ?: 0f else 0f)
             val left = Box(pane.l, pane.t, pane.l + half, pane.b)
-            val h = rest(kind, left, win, inSplit = true, stripOn = r.stripOn, volume = r.volume)
+            val h = rest(kind, left, win, inSplit = true, stripOn = r.stripOn, volume = r.volume, wide = mock != null && MergeMock.keep)
             cover = h.cover
             // (0.0.7 feedback 8, "전체화면 플래토 축소시 새로고침되고 요소 크기 바뀜": one plateau, the full window's card,
             // that only moves and narrows into the left half; its rows keep their sizes. Until 0.0.7 it crossfaded into the
@@ -917,7 +921,7 @@ object Layout {
             strip = h.strip
             melt = h.cover.w * Classic.LAND_BLEED_SHARE * l
             stage = Box(pane.l, pane.t, lerp(pane.r, left.r + h.cover.w * Classic.LAND_BLEED_SHARE, l), pane.b)
-            lyricsBox = Box(pane.r - half, lyricsTop, pane.r, pane.b - win.insets.bottom - 20f)
+            lyricsBox = Box(pane.r - (if (mock != null && MergeMock.keep) span0 * 2f / 3f - half else half), lyricsTop, pane.r, pane.b - win.insets.bottom - 20f)   // MOCK
         } else if (r.form == Classic.Form.TWO_COL) {
             // (old stageShare: half and half; on the tablet's full window, old tabletFull, user 12-03 16:35 "두개 띄워서
             // 1:1:1": a third each with two panes open; with one, TABLET_ONE_PANE (4 : 6, b84))
