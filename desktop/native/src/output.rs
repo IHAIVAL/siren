@@ -31,12 +31,37 @@ pub struct SoundPlace {
     /// What to open it by; the same the next time the app runs.
     pub id: String,
     pub name: String,
+    /// Windows' own word for it (its endpoint ID), for another program to open it by.
+    pub endpoint: String,
+    /// Windows plays to it now.
+    pub usual: bool,
+    /// Headphones or a headset, as far as it says so.
+    pub headphones: bool,
 }
 
 /// What there is to play to now, as Windows names it. Asks every output: not on the window's thread.
 #[uniffi::export]
 pub fn sound_places() -> Vec<SoundPlace> {
     os::places()
+}
+
+/// Hears that this PC's outputs are others now: one came or went, or Windows plays to another. On a thread of Windows', which
+/// must not wait: what they are is asked elsewhere ([`sound_places`]).
+#[uniffi::export(with_foreign)]
+pub trait PlacesListener: Send + Sync {
+    fn changed(&self);
+}
+
+/// Tells its listener of changes until Kotlin destroys it.
+#[derive(uniffi::Object)]
+pub struct PlacesWatch(#[allow(dead_code)] os::Watch);
+
+#[uniffi::export]
+impl PlacesWatch {
+    #[uniffi::constructor]
+    pub fn begin(listener: Arc<dyn PlacesListener>) -> Arc<Self> {
+        Arc::new(Self(os::Watch::begin(listener)))
+    }
 }
 
 /// The rates the output at `place` (as in [`SoundOutput::open`]) takes from one program alone; never none.
@@ -54,6 +79,7 @@ trait Line: Send + Sync {
     fn clear(&self);
     fn lost(&self) -> bool;
     fn gone(&self) -> bool;
+    fn usual(&self) -> bool;
     fn stats(&self) -> OutputStats;
 }
 
@@ -110,9 +136,15 @@ impl SoundOutput {
         self.0.lost()
     }
 
-    /// It is [`SoundOutput::lost`] because the device was pulled out or switched off. Told of one that is Siren's alone.
+    /// The device was pulled out or switched off. Told of one that is Siren's alone and of one that was picked; the one Windows
+    /// plays to is another one then. Asks Windows.
     pub fn gone(&self) -> bool {
         self.0.gone()
+    }
+
+    /// The one Windows plays to was opened: none was picked, or the picked one was not there.
+    pub fn usual(&self) -> bool {
+        self.0.usual()
     }
 
     pub fn stats(&self) -> OutputStats {
@@ -122,15 +154,22 @@ impl SoundOutput {
 
 #[cfg(windows)]
 mod os {
-    use super::{Line, OutputStats, SoundPlace};
+    use super::{Line, OutputStats, PlacesListener, SoundPlace};
     use crate::DesktopError;
-    use crate::exclusive::{self, ExclusiveError};
+    use crate::exclusive::{self, Com, ExclusiveError};
     use crate::feed::{CHANNELS, Feed};
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-    use cpal::{BufferSize, ErrorKind, StreamConfig};
+    use cpal::{BufferSize, DeviceType, ErrorKind, StreamConfig};
     use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-    use std::sync::{Arc, Mutex, PoisonError};
+    use std::sync::{Arc, Mutex, PoisonError, mpsc};
     use std::time::{Duration, Instant};
+    use windows::Win32::Foundation::PROPERTYKEY;
+    use windows::Win32::Media::Audio::{
+        DEVICE_STATE, EDataFlow, ERole, IMMDeviceEnumerator, IMMNotificationClient, IMMNotificationClient_Impl,
+        MMDeviceEnumerator, eMultimedia, eRender,
+    };
+    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+    use windows_core::{PCWSTR, implement};
 
     struct Shared {
         feed: Feed,
@@ -145,6 +184,8 @@ mod os {
         device: String,
         mix_rate: u32,
         mix_channels: u32,
+        /// The picked one that it is, as Windows names it; none: the one Windows plays to.
+        picked: Option<String>,
         stream: cpal::Stream,
     }
 
@@ -157,16 +198,85 @@ mod os {
     }
 
     pub fn places() -> Vec<SoundPlace> {
-        let Ok(all) = cpal::default_host().output_devices() else {
+        let host = cpal::default_host();
+        let Ok(all) = host.output_devices() else {
             return Vec::new();
         };
+        let usual = host.default_output_device().and_then(|d| d.id().ok());
         all.filter_map(|d| {
+            let id = d.id().ok()?;
+            let is = d.description().ok()?;
             Some(SoundPlace {
-                id: d.id().ok()?.to_string(),
-                name: d.description().ok()?.name().to_owned(),
+                endpoint: id.id().to_owned(),
+                usual: usual.as_ref() == Some(&id),
+                headphones: matches!(is.device_type(), DeviceType::Headphones | DeviceType::Headset),
+                id: id.to_string(),
+                name: is.name().to_owned(),
             })
         })
         .collect()
+    }
+
+    /// Windows calls it back for as long as [`Watch`] is there.
+    #[implement(IMMNotificationClient)]
+    struct Told(Arc<dyn PlacesListener>);
+
+    impl IMMNotificationClient_Impl for Told_Impl {
+        fn OnDeviceStateChanged(&self, _: &PCWSTR, _: DEVICE_STATE) -> windows_core::Result<()> {
+            self.0.changed();
+            Ok(())
+        }
+
+        fn OnDeviceAdded(&self, _: &PCWSTR) -> windows_core::Result<()> {
+            self.0.changed();
+            Ok(())
+        }
+
+        fn OnDeviceRemoved(&self, _: &PCWSTR) -> windows_core::Result<()> {
+            self.0.changed();
+            Ok(())
+        }
+
+        fn OnDefaultDeviceChanged(&self, flow: EDataFlow, role: ERole, _: &PCWSTR) -> windows_core::Result<()> {
+            // (told once for each of its uses)
+            if flow == eRender && role == eMultimedia {
+                self.0.changed();
+            }
+            Ok(())
+        }
+
+        // (many a second while a volume moves)
+        fn OnPropertyValueChanged(&self, _: &PCWSTR, _: &PROPERTYKEY) -> windows_core::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// A thread that holds what Windows calls, and sleeps; when this goes, it tells Windows to call no more. (Never from a
+    /// call of Windows' itself, which waits for those that are on their way.)
+    pub struct Watch(#[allow(dead_code)] mpsc::Sender<()>);
+
+    impl Watch {
+        pub fn begin(listener: Arc<dyn PlacesListener>) -> Self {
+            let (alive, end) = mpsc::channel::<()>();
+            std::thread::spawn(move || {
+                let _com = Com::enter();
+                let told: IMMNotificationClient = Told(listener).into();
+                // SAFETY: COM is there on this thread until all that it handed out is gone, and `told` lives until Windows
+                // has let go of it.
+                unsafe {
+                    let Ok(all) =
+                        CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_INPROC_SERVER)
+                    else {
+                        return;
+                    };
+                    if all.RegisterEndpointNotificationCallback(&told).is_ok() {
+                        let _ = end.recv();
+                        let _ = all.UnregisterEndpointNotificationCallback(&told);
+                    }
+                }
+            });
+            Self(alive)
+        }
     }
 
     /// The output at `place`, and whether it is the one Windows plays to that is meant.
@@ -186,9 +296,14 @@ mod os {
 
     pub fn shared(sample_rate: u32, ahead_ms: u32, place: Option<&str>) -> Result<Box<dyn Line>, DesktopError> {
         let opened = Instant::now();
-        let (device, _) = find(place).ok_or_else(|| DesktopError::Missing {
+        let (device, usual) = find(place).ok_or_else(|| DesktopError::Missing {
             reason: "no sound output".to_owned(),
         })?;
+        let picked = if usual {
+            None
+        } else {
+            Some(device.id().map_err(refused)?.id().to_owned())
+        };
         let mix = device.default_output_config().map_err(refused)?;
         let shared = Arc::new(Shared {
             feed: Feed::new(sample_rate, ahead_ms),
@@ -220,6 +335,7 @@ mod os {
             device: name(&device),
             mix_rate: mix.sample_rate(),
             mix_channels: mix.channels() as u32,
+            picked,
             stream,
         }))
     }
@@ -260,7 +376,11 @@ mod os {
         }
 
         fn gone(&self) -> bool {
-            false
+            self.picked.as_ref().is_some_and(|id| !exclusive::there(id))
+        }
+
+        fn usual(&self) -> bool {
+            self.picked.is_none()
         }
 
         fn stats(&self) -> OutputStats {
@@ -359,6 +479,10 @@ mod os {
             !exclusive::there(&self.id)
         }
 
+        fn usual(&self) -> bool {
+            self.follows.is_some()
+        }
+
         fn stats(&self) -> OutputStats {
             let feed = self.out.feed();
             OutputStats {
@@ -377,14 +501,23 @@ mod os {
 
 #[cfg(not(windows))]
 mod os {
-    use super::{Line, SoundPlace};
+    use super::{Line, PlacesListener, SoundPlace};
     use crate::DesktopError;
     use crate::exclusive::ExclusiveError;
+    use std::sync::Arc;
 
     const NOT_HERE: &str = "Windows only";
 
     pub fn places() -> Vec<SoundPlace> {
         Vec::new()
+    }
+
+    pub struct Watch;
+
+    impl Watch {
+        pub fn begin(_: Arc<dyn PlacesListener>) -> Self {
+            Self
+        }
     }
 
     pub fn rates(_: Option<&str>) -> Result<Vec<u32>, ExclusiveError> {

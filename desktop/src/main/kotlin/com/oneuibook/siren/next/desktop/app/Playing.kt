@@ -82,7 +82,11 @@ internal fun PcApp.makeLocal() = LocalPlayback(store, folders, prefs,
     // (독점 출력, Exclusive.kt)
     l.wired = out
     voices.onRules = { l.soundChanged(); l.queueChanged() }
-    voices.onPulled = { previews.outputGone(); l.onNoisy() }
+    voices.onPulled = { picked ->
+        previews.outputGone()
+        l.onNoisy()
+        if (picked) outputs.picked?.let { say(getString(R.string.pc_output_gone, nameOf(it))) }
+    }
     voices.onShared = { why -> say(getString(R.string.pc_excl_shared, getString(wordsOf(why)))) }
 }
 
@@ -195,6 +199,24 @@ internal fun PcApp.hearsSpotify() = object : OneSpotifyDevice.Listener {
             "sign-in" -> getString(R.string.pc_sign_in_host, message)
             else -> playWhy(0, "", message) ?: getString(R.string.pc_spotify_failed)
         })
+    }
+}
+
+/**
+ * The output picked for this PC ([PcOutputs]) was changed, went or came. The user's own songs hear by themselves that theirs is gone
+ * ([PcVoices.onPulled]); Spotify's sound is Soloist's, which begins anew for each. Its web player always sounds where Windows plays.
+ */
+internal fun PcApp.hearsOutputs() = object : PcOutputs.Listener {
+    override fun onPick() {
+        out.goTo(outputs.picked?.id)
+        val sounds = device.hifi && store.value.run { playback.playing && track?.id?.source == Source.SPOTIFY && !output.remote }
+        if (soloist.output(outputs.here?.endpoint, again = true) && sounds) say(getString(R.string.pc_output_soloist_moves))
+    }
+    override fun onBack() { out.back(); soloist.output(outputs.here?.endpoint) }
+    override fun onGone(name: String) {
+        soloist.output(null)
+        // (nobody expects the song out of another one)
+        if (device.stand()) say(getString(R.string.pc_output_gone, name))
     }
 }
 

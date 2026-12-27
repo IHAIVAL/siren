@@ -21,12 +21,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.BIcon
@@ -58,25 +60,29 @@ internal const val TAG_ACCOUNT = "pc_account"
 
 /**
  * The window's upper row, in its title bar's place: the menu, back and forward, the search field, the account, the panel's switch. What
- * lies between them moves the window. [side]: how wide the left menu is, whose edge the field begins at; [menu]: ☰ pressed.
+ * lies between them moves the window. [side]: how wide the left menu is, dp, whose edge the field begins at while it is [open] with its
+ * names (0 to 1); [menu]: ☰ pressed.
  */
 @Composable
-internal fun TopRow(p: Player, side: Int, window: Float, full: Boolean, menu: () -> Unit) {
+internal fun TopRow(p: Player, side: () -> Float, open: () -> Float, full: Boolean, menu: () -> Unit) {
     val app = p.app
     val shell = p.shell
     val look = LocalLook.current
-    val open = side > Sizes.SIDE_FOLDED
     val trail = app.trail
     Row(Modifier.fillMaxWidth().height(Sizes.TOP.dp).testTag(TAG_TOP), verticalAlignment = Alignment.CenterVertically) {
         @Composable fun ways() = Row(Modifier.kept()) {
             IconButton(BIcon.BACK, stringResource(R.string.a11y_back), ink = look.text, size = 16, enabled = trail.hasBack) { trail.back() }
             IconButton(BIcon.CHEVRON, stringResource(R.string.pc_forward), ink = look.text, size = 16, enabled = trail.hasForward) { trail.forward() }
         }
-        Row(Modifier.width(side.dp).padding(start = if (open) 12.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            MenuButton(stringResource(R.string.pc_menu), Modifier.kept(), menu)
-            if (open) { Spacer(Modifier.width(8.dp)); ways() }
+        // (over the menu's icons ☰ stands on their middle, and the two after it beside them)
+        Layout({ MenuButton(stringResource(R.string.pc_menu), Modifier.kept(), menu); ways() }) { l, c ->
+            val (one, two) = l.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
+            val k = open()
+            layout((maxOf(side(), Sizes.SIDE_FOLDED.toFloat()).dp + (two.width.toDp() + 8.dp) * (1f - k)).roundToPx(), maxOf(one.height, two.height)) {
+                one.place(lerp(16.dp, 12.dp, k).roundToPx(), 0)
+                two.place(lerp(Sizes.SIDE_FOLDED.dp, 20.dp + one.width.toDp(), k).roundToPx(), 0)
+            }
         }
-        if (!open) { ways(); Spacer(Modifier.width(8.dp)) }
         Box(Modifier.weight(1f)) { SearchField(app, shell, Modifier.widthIn(max = 380.dp).fillMaxWidth().kept()) }
         AccountFace(p, Modifier.padding(start = 12.dp).kept())
         Spacer(Modifier.width(6.dp))

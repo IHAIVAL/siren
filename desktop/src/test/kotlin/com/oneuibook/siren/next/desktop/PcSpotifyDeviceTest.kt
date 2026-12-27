@@ -134,6 +134,69 @@ class PcSpotifyDeviceTest : SoloistRig() {
         wait("the song") { sent.isNotEmpty() }
     }
 
+    private val headset = "{0.0.0.00000000}.{aaaa}"
+    /** What each player was to sound on, in turn; null: where Windows plays. */
+    private fun outputs() = told().filter { it.startsWith("-n") && "--ws" in it }.map { it.substringAfter("--audio-device ", "").ifEmpty { null } }
+    private fun output(to: String?, again: Boolean = false) = onWindow { soloist.output(to, again) }
+
+    @Test fun `Soloist sounds on the picked output, and for another one begins anew and goes on with the song`() {
+        assertFalse(output(headset))
+        begin()
+        last("ready $id")
+        assertEquals(listOf<String?>(headset), outputs())
+        say(playing()); last("a plays")
+        assertFalse("the same", output(headset))
+        assertTrue(output(null))
+        assertTrue("it is waited for", device.hifi && device.running && web.resting)
+        last("moved $id $id going")
+        assertEquals(listOf("ready $id", "a plays", "a stands", "moved $id $id going"), heard)
+        assertEquals(listOf(headset, null), outputs())
+        assertFalse(soloist.outputRefused)
+    }
+
+    @Test fun `the picked output gone, the song stands until it is asked for`() {
+        output(headset)
+        begin()
+        last("ready $id")
+        say(playing()); last("a plays")
+        assertTrue(onWindow { soloist.output(null); device.stand() })
+        last("moved $id $id")
+        assertEquals(listOf(headset, null), outputs())
+        assertTrue(device.hifi && web.resting)
+    }
+
+    @Test fun `a song asked for while Soloist changes its output waits for it`() {
+        begin()
+        last("ready $id")
+        say(playing()); last("a plays")
+        onWindow { soloist.output(headset); device.wake() }
+        assertTrue(device.hifi && web.resting)
+        last("moved $id $id")
+        assertTrue(device.hifi)
+    }
+
+    @Test fun `an output Soloist cannot open leaves it where Windows plays, until it is picked again`() {
+        begin()
+        last("ready $id")
+        say(playing()); last("a plays")
+        output(FakeSoloist.NONE)
+        last("moved $id $id going")
+        assertEquals(listOf(null, FakeSoloist.NONE, null), outputs())
+        assertTrue(device.hifi && soloist.outputRefused)
+        assertFalse(output(FakeSoloist.NONE))
+        assertTrue(output(FakeSoloist.NONE, again = true))
+        wait("it once more") { soloist.outputRefused && soloist.ready }
+        assertEquals(listOf(FakeSoloist.NONE, null), outputs().takeLast(2))
+        // (pulled out now it is nothing to Soloist, which sounds elsewhere)
+        assertFalse(output(null))
+        assertTrue(output(FakeSoloist.NONE))
+        wait("it once more") { soloist.outputRefused && soloist.ready }
+        assertTrue(output(headset))
+        step(Step.READY)
+        assertEquals(headset, outputs().last())
+        assertFalse(soloist.outputRefused)
+    }
+
     @Test fun `the switch turned off in a song leaves it to the web player`() {
         begin()
         last("ready $id")

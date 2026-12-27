@@ -26,12 +26,15 @@ internal class FakeDac(vararg takes: Int) : AloneOutputs {
     /** What it says when it is asked for its rates, and when it is to be opened; null: nothing against it. */
     @Volatile var asked: ExclusiveException? = null
     @Volatile var opened: ExclusiveException? = null
+    /** Outputs that are not plugged in. */
+    @Volatile var away = emptySet<String>()
 
     override fun rates(place: String?): List<Int> { asked?.let { throw it }; return takes }
     override fun open(rate: Int, aheadMs: Int, place: String?): PcOutput {
         opened?.let { throw it }
         if (rate !in takes) throw ExclusiveException.NoFormat("$rate")
-        return FakeOutput(place ?: "dac", rate, aheadMs, bits = 24).also { outputs += it }
+        val there = place?.takeIf { it !in away }
+        return FakeOutput(there ?: "dac", rate, aheadMs, bits = 24, usual = there == null).also { outputs += it }
     }
 }
 
@@ -156,6 +159,24 @@ class ExclusiveTest {
         toggle()
         waitFor("the other one") { p.outputs.isNotEmpty() && at() > stood + 100 }
         assertTrue("${at()} after $stood", at() - stood < 900)
+    }
+
+    @Test fun `the picked output is the one that is had alone, and pulled out it is told as such`() {
+        switch(true)
+        p.out.goTo("headset")
+        play(song(0.5f, 9000))
+        waitFor("sound") { way.exact(cd()) && at() > 200 }
+        assertEquals("headset", way.device)
+        dac.away = setOf("headset")
+        dac.outputs.last().run { gone = true; lost = true }
+        waitFor("pause") { !p.playing }
+        assertEquals(listOf("pulled"), p.told.toList())
+        toggle()
+        waitFor("Windows' own, alone too") { way.device == "dac" && way.exact(cd()) }
+        dac.away = emptySet()
+        p.out.back()
+        waitFor("the headset again") { way.device == "headset" && way.exact(cd()) }
+        assertTrue(p.playing && p.outputs.isEmpty())
     }
 
     @Test fun `an output that was lost and is still there is opened again`() {

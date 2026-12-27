@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.Art
@@ -45,7 +46,11 @@ internal fun SmallRow(title: String, line: String, image: String?, modifier: Mod
         val shape = RoundedCornerShape(5.dp)
         Box(Modifier.size(Sizes.ROW_COVER.dp), contentAlignment = Alignment.Center) {
             Art(image, Modifier.matchParentSize(), shape, px = 160)
-            if (over && play != null) Box(Modifier.matchParentSize().testTag(TAG_OVER_PLAY).hit(play, mark = Mark.BUTTON).background(Color.Black.copy(alpha = 0.45f), shape), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(15.dp)) }
+            if (play != null) Comes(over) { seen ->
+                Box(Modifier.matchParentSize().testTag(TAG_OVER_PLAY).graphicsLayer { alpha = seen() }.hit(play, mark = Mark.BUTTON).background(Color.Black.copy(alpha = 0.45f), shape), contentAlignment = Alignment.Center) {
+                    GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(15.dp).rises(seen))
+                }
+            }
         }
         Column(Modifier.weight(1f).padding(start = 10.dp, end = 8.dp)) {
             Words(title, ink(13.5f, if (now) look.accent else look.text, line = 1.25f))

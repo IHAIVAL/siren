@@ -96,9 +96,11 @@ abstract class PcWindowRig {
     }
 
     /** The app over what is kept in [dir]. */
-    protected fun made() = PcApp(File(dir, "app"), spotify, home, soloist.files, scrobbles = scrobbles, names = net, out = output())
+    protected fun made() = PcApp(File(dir, "app"), spotify, home, soloist.files, scrobbles = scrobbles, names = net, out = output(), places = places)
     /** What the songs sound at. */
     protected open fun output() = SongOut()
+    /** The outputs this PC has; none is plugged in. */
+    internal open val places = FakePlaces()
     /** Last.fm and ListenBrainz. */
     protected open val scrobbles = Http { _, _, _, _ -> HttpResponse(404, "") }
 
@@ -268,6 +270,13 @@ abstract class PcWindowRig {
     /** The window's next picture, [ms] after the last one. */
     protected fun frame(ms: Int) { EventQueue.invokeAndWait { clock += ms * 1_000_000L; scene.render(clock).close() }; Thread.sleep(2) }
     private fun frame() { EventQueue.invokeAndWait { clock += 16_000_000; scene.render(clock).close() } }
+    /** The same, and what is seen in it. */
+    protected fun picture(ms: Int): Bitmap {
+        lateinit var seen: Bitmap
+        EventQueue.invokeAndWait { clock += ms * 1_000_000L; scene.render(clock).let { seen = Bitmap.makeFromImage(it); it.close() } }
+        Thread.sleep(2)
+        return seen
+    }
 
     /** Where what is marked [tag] (or says [words]) stands in the window, in its pixels: the first of them, or the one that [which] takes. */
     protected fun find(tag: String? = null, words: String? = null, which: (SemanticsNode) -> Boolean = { true }): Rect =

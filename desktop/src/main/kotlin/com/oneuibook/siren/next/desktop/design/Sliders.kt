@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop.design
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.hoverable
@@ -57,6 +58,7 @@ internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Colo
     val go by rememberUpdatedState(moves)
     val end by rememberUpdatedState(done)
     val now by rememberUpdatedState(at)
+    val knob = rememberGoing(if (enabled && (near || held != null)) 1f else 0f, tween(Times.HOVER), "knob")
     Spacer(modifier.height(18.dp).then(if (tip != null && enabled) Modifier.tells(tip) else Modifier).semantics {
         contentDescription = name
         progressBarRangeInfo = ProgressBarRangeInfo(now().coerceIn(0f, 1f), 0f..1f)
@@ -91,7 +93,8 @@ internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Colo
         // (it begins at the line's round end)
         if (over != null) translate(left = t / 2f) { over(x - t / 2f, y, held != null) }
         if (k > 0f) drawLine(ink, Offset(t / 2f, y), Offset(x, y), t, StrokeCap.Round)
-        if (enabled && (near || held != null)) drawCircle(ink, 6.dp.toPx(), Offset(x.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), y))
+        val seen = knob()
+        if (seen > 0f) drawCircle(ink.copy(alpha = ink.alpha * seen), 6.dp.toPx(), Offset(x.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), y))
     })
 }
 
