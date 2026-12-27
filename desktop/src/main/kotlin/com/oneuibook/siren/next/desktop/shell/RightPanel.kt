@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.desktop.shell
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -8,8 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -27,18 +24,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.oneuibook.siren.next.R
@@ -132,9 +127,10 @@ private fun NowSide(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art
     // (three songs under it have their place)
     val cover = minOf(wide, maxHeight.value - 278f).coerceAtLeast(120f)
     val scroll = rememberScrollState()
-    val shows = constraints.maxHeight
+    // (under a tall clip its names have theirs, a title of two lines too, so that they stand alike for every song)
+    val clip = maxHeight.value - TOP - NAMES * LocalDensity.current.fontScale
     Column(Modifier.fillMaxSize().wheel(scroll).verticalScroll(scroll).padding(horizontal = 12.dp)) {
-        NowFace(p, s, t, art, film, wide, cover) { scroll.value + shows }
+        NowFace(p, s, t, art, film, wide, cover, clip)
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, start = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Words(stringResource(R.string.pc_next_songs), ink(Sizes.BODY, look.text, STRONG), Modifier.weight(1f))
             WordLink(stringResource(R.string.pc_queue_open), size = 12f) { p.shell.open(PanelTab.QUEUE) }
@@ -147,28 +143,28 @@ private fun NowSide(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art
 }
 
 /**
- * The song [t]'s cover, [cover] dp large, with its names under it. A tall clip (docs/PC_FEATURES_PLAN.md 6.2) is as [wide] as the panel,
- * whole, begins where the cover does and has the names on its foot, in a low window on the foot of what is seen of it ([seen]: how far
- * down the panel shows it, px); the one becomes the other, and what comes next goes down with it. The song's own [film] stands whole
- * in the middle of the cover's place, its mirror over and under it there, and nothing below it moves.
+ * The song [t]'s cover, [cover] dp large, with its names under it. A tall clip (docs/PC_FEATURES_PLAN.md 6.2) begins where the cover
+ * does and has the names under it too: it is as [wide] as the panel and no higher than [most], so that they are seen without
+ * scrolling; what is too much of it goes at its head and foot alike, down to [CUT], and from there on it grows narrower. The one
+ * becomes the other, and the names and what comes next go down with it. The song's own [film] stands whole in the middle of the
+ * cover's place, its mirror over and under it there, and nothing below it moves.
  */
 @Composable
-private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.siren.next.art.Art?, film: Film?, wide: Float, cover: Float, seen: () -> Int) {
+private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.siren.next.art.Art?, film: Film?, wide: Float, cover: Float, most: Float) {
     val look = LocalLook.current
     val clip = rememberSongClip(p.app, t.id).takeIf { film == null }
     val tall = clip?.takeIf { it.tall }
     val come = rememberClipIn(tall)
+    val size = { shape: Float -> val h = minOf(wide / shape, most.coerceAtLeast(LEAST)); DpSize(minOf(wide, h * maxOf(shape, CUT)).dp, h.dp) }
     // (the going one keeps its height until it is gone)
-    var high by remember { mutableFloatStateOf(0f) }
-    if (tall != null && come.stands) high = wide / tall.shape
+    var shape by remember { mutableFloatStateOf(1f) }
+    if (tall != null && come.stands) shape = tall.shape
     // (under what plays over the whole window it stands still, and while the window is the small one)
     val play = s.playback.playing && !p.shell.whole && !p.shell.mini
     val form = RoundedCornerShape(ROUND.dp)
     val shaped = Looks.coverLook != CoverLook.FULL
     val flat = rememberClipIn(clip?.takeIf { !it.tall })
     val out = rememberFilmOut(film, art?.sheet != null)
-    /** How much of the clip's foot is below what is seen. */
-    fun Density.under() = ((TOP + high).dp.roundToPx() - seen()).coerceIn(0, (high * 0.6f).dp.roundToPx())
     val open = Modifier.hit({}, stringResource(R.string.pc_whole_twice), Mark.NONE, twice = { p.shell.whole(true) })
     Layout({
         Box(Modifier.size(cover.dp).graphicsLayer { alpha = come.cover }) {
@@ -184,22 +180,21 @@ private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.sire
             FilmFace(out, art, cover, fades = shaped, sizes = !p.shell.whole, Modifier.clip(form).border(0.7.dp, look.coverRim, form))
         }
         Clips(tall) { c ->
-            Box(Modifier.size(wide.dp, (wide / c.shape).dp).graphicsLayer { alpha = come.much }.clip(form).border(0.7.dp, look.coverRim, form).then(if (come.stands) open else Modifier)) {
+            Box(Modifier.size(size(c.shape)).graphicsLayer { alpha = come.much }.clip(form).border(0.7.dp, look.coverRim, form).then(if (come.stands) open else Modifier)) {
                 ClipPicture(p.app.clips, c, play, Modifier.fillMaxSize().testTag(TAG_TALL)) { come.there(c) }
-                Box(Modifier.align(Alignment.BottomCenter).offset { IntOffset(0, -under()) }.fillMaxWidth().height(FOOT.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)))))
             }
         }
-        NowNames(p, s, t, come.much)
+        NowNames(p, s, t)
     }, Modifier.fillMaxWidth().padding(top = TOP.dp)) { (still, moving, names), room ->
         val k = come.much
         val a = still.measure(Constraints())
         val b = moving.measure(Constraints())
         val n = names.measure(Constraints.fixedWidth(room.maxWidth))
-        val foot = high.dp.roundToPx()
-        layout(room.maxWidth, lerp(a.height + n.height, foot, k)) {
+        val foot = lerp(a.height, size(shape).height.roundToPx(), k)
+        layout(room.maxWidth, foot + n.height) {
             a.place((room.maxWidth - a.width) / 2, 0)
             b.place((room.maxWidth - b.width) / 2, 0)
-            n.place(0, lerp(a.height, foot - under() - n.height - 8.dp.roundToPx(), k))
+            n.place(0, foot)
         }
     }
 }
@@ -241,38 +236,39 @@ private fun FilmFace(out: FilmOut, art: com.oneuibook.siren.next.art.Art?, side:
     }
 }
 
-/** What the song [t] is called and sounds like; [on]: how much of it lies on a clip, 0 to 1, where it is white. */
+/** What the song [t] is called and sounds like. */
 @Composable
-private fun NowNames(p: Player, s: PlayerState, t: Track, on: Float) {
+private fun NowNames(p: Player, s: PlayerState, t: Track) {
     val look = LocalLook.current
-    val text = lerp(look.text, Color.White, on)
-    val soft = lerp(look.text2, Color.White.copy(alpha = 0.78f), on)
-    Column(Modifier.padding(start = (4 + 8 * on).dp, end = (6 * on).dp)) {
+    Column(Modifier.padding(start = 4.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Words(t.title, ink(Sizes.SECTION, text, STRONG, -0.01f, 1.25f), lines = 2)
+                Words(t.title, ink(Sizes.SECTION, look.text, STRONG, -0.01f, 1.25f), lines = 2)
                 Row(Modifier.padding(top = 1.dp)) {
-                    Words(t.artist, ink(13f, soft), Modifier.weight(1f, fill = false).hit(p::artist, mark = Mark.BUTTON))
+                    Words(t.artist, ink(13f, look.text2), Modifier.weight(1f, fill = false).hit(p::artist, mark = Mark.BUTTON))
                     if (t.album.isNotEmpty()) {
-                        Words(" · ", ink(13f, soft))
-                        Words(t.album, ink(13f, soft), Modifier.weight(1f, fill = false).hit(p::album, mark = Mark.BUTTON))
+                        Words(" · ", ink(13f, look.text2))
+                        Words(t.album, ink(13f, look.text2), Modifier.weight(1f, fill = false).hit(p::album, mark = Mark.BUTTON))
                     }
                 }
             }
             VideoChip(p, s, Modifier.padding(start = 8.dp, end = 2.dp))
-            Heart(p, s, text, lerp(look.accent, Color.White, on))
-            IconButton(BIcon.MORE, stringResource(R.string.pc_more), Modifier.menuAnchor("more"), ink = text, onClick = p.menus::more)
+            Heart(p, s, look.text, look.accent)
+            IconButton(BIcon.MORE, stringResource(R.string.pc_more), Modifier.menuAnchor("more"), ink = look.text, onClick = p.menus::more)
         }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            QualityTag(p, s, soft, Modifier.padding(end = 6.dp))
+            QualityTag(p, s, look.text2, Modifier.padding(end = 6.dp))
             val from = when (Quality.source(s)) { Source.SPOTIFY -> R.string.nav_source_spotify; Source.YTM -> R.string.nav_source_ytm; Source.LOCAL -> R.string.pc_music; else -> null }
-            if (from != null) Words(stringResource(from), ink(11.5f, soft))
+            if (from != null) Words(stringResource(from), ink(11.5f, look.text2))
         }
     }
 }
 
-/** How far up from its foot a clip grows dark for the names on it. */
-private const val FOOT = 220
+/** The height of a song's names with a title of two lines, dp. */
+private const val NAMES = 112f
+/** The widest a tall clip is cut to, and the lowest it grows, dp. */
+private const val CUT = 3f / 4f
+private const val LEAST = 120f
 private const val TOP = 12
 /** The cover's corners, dp. */
 private const val ROUND = 12f
