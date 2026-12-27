@@ -1,0 +1,5 @@
+58 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.SidewaysOpenTest.besideThePlayer: java.lang.AssertionError: tablet, album: the first song Box(l=314.0, t=733.0, r=429.0, b=753.0) over 618.0
+
+OUT

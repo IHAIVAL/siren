@@ -1,0 +1,12 @@
+> Task :next:behaviourDebugUnitTest FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':next:behaviourDebugUnitTest' (registered in build file 'next/build.gradle.kts').
+> Could not resolve all files for configuration ':next:debugUnitTestRuntimeClasspath'.
+   > Failed to transform nativeruntime-dist-compat-1.0.20.jar (org.robolectric:nativeruntime-dist-compat:1.0.20) to match attributes {artifactType=android-classes-jar, org.gradle.category=library, org.gradle.libraryelements=jar, org.gradle.status=release, org.gradle.usage=java-runtime}.
+      > Could not download nativeruntime-dist-compat-1.0.20.jar (org.robolectric:nativeruntime-dist-compat:1.0.20)
+--
+BUILD FAILED in 27s
+37 actionable tasks: 1 executed, 36 up-to-date
