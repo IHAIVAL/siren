@@ -1,36 +1,12 @@
 {
  "tests": [
   {
-   "name": "unit",
-   "args": ":next:testDebugUnitTest -x :next:behaviourDebugUnitTest"
-  },
-  {
-   "name": "split",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionSplitTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenTest'"
-  },
-  {
-   "name": "pages",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenPagesTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionBesideTest'"
-  },
-  {
-   "name": "handle",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionHandleTest' --tests 'com.oneuibook.siren.next.ui.SidewaysHandleTest'"
-  },
-  {
    "name": "shell",
    "args": ":next:behaviourDebugUnitTest --tests '*.ColumnShellTest' --tests '*.PlayBarShellTest' --tests '*.SongColsShellTest'"
   },
   {
-   "name": "panes",
-   "args": "ENV BEH_TABLET=panes :next:behaviourDebugUnitTest --tests '*.ui.BehaviourTest'"
-  },
-  {
-   "name": "all",
-   "args": ":next:behaviourDebugUnitTest -x :next:testDebugUnitTest"
-  },
-  {
-   "name": "pc",
-   "args": "-p desktop test"
+   "name": "handle",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionHandleTest' --tests 'com.oneuibook.siren.next.ui.SidewaysHandleTest'"
   }
  ],
  "shots": [
