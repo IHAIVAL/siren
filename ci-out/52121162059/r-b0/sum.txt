@@ -1,0 +1,5 @@
+61 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.browse.SearchPeekPageTest.typingShowsTopResultsAfterAPauseAndEnterUsesTheSameAnswer: java.lang.AssertionError: nothing asked before the pause expected:<[]> but was:<[GET /search?type=track,artist,album,playlist,show,episode,audiobook&limit=8&q=Vaundy]>
+
+OUT
