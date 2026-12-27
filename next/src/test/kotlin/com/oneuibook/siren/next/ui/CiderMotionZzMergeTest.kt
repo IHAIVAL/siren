@@ -218,10 +218,10 @@ open class CiderMotionZzMergeTest : BehaviourRig() {
             // (the fixtures answer with an empty queue as the list opens: the songs are put back)
             app.store.update { it.copy(upNext = firstUpNext) }; still(tag + "_queue"); motion.backStep(); settle(1800)
         }
-        all(set)
+        if (System.getenv("ST_WAY") == null) { all(set)
         motion.toggleLyrics(); settle(1800); motion.toggleSheet(); settle(2200); app.store.update { it.copy(upNext = firstUpNext) }; still(set + "_both")
         repeat(2) { motion.backStep(); settle(1800) }
-        motion.openInfo(); settle(1800); still(set + "_info"); motion.backStep(); settle(1800)
+        motion.openInfo(); settle(1800); still(set + "_info"); motion.backStep(); settle(1800) }
         // (a panel's way, a frame at a time: at rest, then every 64 ms)
         for ((n, go) in listOf<Pair<String, () -> Unit>>("open" to { motion.toggleLyrics() }, "close" to { motion.backStep() })) {
             go(); for (i in 1..6) { repeat(4) { Frames.run(16) }; way(set + "_" + n + i) }; settle(1800)
@@ -235,6 +235,8 @@ open class CiderMotionZzMergeTest : BehaviourRig() {
         runCatching { PixelCopy.request(act.window, hard, { }, android.os.Handler(th.looper)); org.robolectric.Shadows.shadowOf(th.looper).idle() }.onFailure { println("PIXELCOPY $it") }
         File(outDir, "$name.png").outputStream().use { hard.compress(Bitmap.CompressFormat.PNG, 100, it) }
         th.quitSafely()
+        val soft = Bitmap.createBitmap(dm.widthPixels, dm.heightPixels, Bitmap.Config.ARGB_8888); act.window.decorView.draw(Canvas(soft))
+        File(outDir, "${name}_soft.png").outputStream().use { soft.compress(Bitmap.CompressFormat.PNG, 100, it) }
         say("$name share=${share()} pane=${lay().pane} lyrics=${motion.lyrics.value}")
     }
 }

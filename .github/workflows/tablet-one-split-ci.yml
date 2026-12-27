@@ -119,6 +119,7 @@ jobs:
       - shell: bash
         run: |
           chmod +x gradlew; pip install -q pillow
+          ${{ matrix.s.env }}
           export ST_COVERS=/tmp/covers ST_OUT=/tmp/out ST_VOL=1 ST_SET=${{ matrix.s.name }}
           R=; OK=0
           for i in 1 2 3 4; do
@@ -126,7 +127,7 @@ jobs:
             grep -qa 'was not found\|Could not \(resolve\|find\|download\|GET\)' log.txt || break
             R=--refresh-dependencies; sleep $((i * 15))
           done
-          mkdir -p small; grep -aE '^e: |went wrong|FAILED|PIXELCOPY|BUILD' -A6 log.txt | head -60 | tee small/${{ matrix.s.name }}.err.txt
+          mkdir -p small; grep -ah DBG log.txt next/build/test-results/*/*Zz*.xml | head -400 > small/dbg.txt; grep -aE '^e: |went wrong|FAILED|PIXELCOPY|BUILD' -A6 log.txt | head -60 | tee small/${{ matrix.s.name }}.err.txt
           python3 - <<'P'
           import glob, os, shutil
           from PIL import Image
