@@ -1,0 +1,7 @@
+5 run, 2 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.CiderMotionPictureTest.aPageOnItsWayIsAPicture: java.lang.AssertionError: home, the album being made ready under it: px that differ expected:<0> but was:<40637>
+
+com.oneuibook.siren.next.ui.SmallMotionPanelSplitTest.besideThePagesAsOnThePhone: java.lang.AssertionError: the queue is shut expected:<0.0> but was:<1.0>
+
+OUT
