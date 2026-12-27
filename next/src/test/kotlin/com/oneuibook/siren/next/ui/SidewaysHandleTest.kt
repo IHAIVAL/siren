@@ -22,7 +22,8 @@ import kotlin.math.abs
 class SidewaysHandleTest : SidewaysPages() {
     @Test fun thePageGoesWithTheHandle() {
         begin()
-        device("tablet", 1400f, 876f); resize(1400f, 876f)
+        // (a window so low that the player's own place is a third of it: the page beside it has the room for its two columns)
+        device("tablet", 1400f, 780f); resize(1400f, 780f)
         openAlbum(); both("album")
         openList(); both("playlist")
     }
