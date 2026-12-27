@@ -91,6 +91,8 @@ class YtmAgainTest {
                 id == YtmFeeds.HOME -> HttpResponse(200, fixture("feed_home_signedin.json"))
                 id == YtmFeeds.EXPLORE -> HttpResponse(200, fixture("feed_explore.json"))
                 id.startsWith("FEmusic_liked_albums") -> HttpResponse(200, albums())
+                // (a mood's own page has shelves; one without any is asked for again after a minute: YtmNothingTest)
+                JSONObject(body ?: "{}").optString("params") == "P_WORKOUT" -> HttpResponse(200, fixture("feed_explore.json"))
                 id.startsWith("FEmusic_moods_and_genres") -> HttpResponse(200, fixture("feed_moods.json"))
                 id.startsWith("FEmusic_charts") -> HttpResponse(200, fixture("feed_charts.json"))
                 id.startsWith("MPREb_") -> HttpResponse(200, fixture("album_detail.json"))
