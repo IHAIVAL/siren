@@ -307,7 +307,11 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
     // turned: at 2/3 there too. Under the whole window it is as wide as that from the start, so that way back is one movement)
     androidx.compose.runtime.LaunchedEffect(shareKey, linesNow) {
         if (linesNow.isEmpty()) return@LaunchedEffect
-        androidx.compose.runtime.snapshotFlow { motion.open.targetValue > 0.5f && motion.expand.targetValue < 0.5f && (motion.lyrics.targetValue > 0.5f || motion.sheet.targetValue > 0.5f && !motion.has(motion.sheet)) }.collect { beside ->
+        // (null: a finger has the sheet, and says nothing until it lets go. One pulled down a little goes back to where it was, over the player)
+        var was = false
+        androidx.compose.runtime.snapshotFlow { (motion.open.targetValue > 0.5f && motion.expand.targetValue < 0.5f && (motion.lyrics.targetValue > 0.5f || motion.sheet.targetValue > 0.5f)).takeIf { !motion.has(motion.sheet) } }.collect { beside ->
+            if (beside == null || beside == was) return@collect
+            was = beside
             if (!beside || dragging || widen.way != null || kotlin.math.abs(shareNext() - linesNow[0]) >= 0.02f) return@collect
             if (motion.expand.value < 1f) return@collect widenNow()
             shareGlide.job?.cancel(); shareGlide.to = null; shareGlide.from = linesNow[0]
