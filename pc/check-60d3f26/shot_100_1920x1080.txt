@@ -1,0 +1,67 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 26.1227.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off, 0 outputs, Windows' own
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+animations: off in Windows
+letters: ClearType, RGB_H
+start 1: java 145, libraries 153, settings 837, library 887, players 911, window 1254, own songs 1271, first page 1316 ms; classes read ahead: yes; the last to the first page: 1316 ms
+frames, one stays 15.6 ms on the screen:
+  window resized: 6 in 1 goes, middle 112.5, 95 % 137.0, longest 136.7 ms, 6 over 31.3 (thread held 1, made 1, drawn 4)
+  page: 22 in 6 goes, middle 44.0, 95 % 129.0, longest 136.7 ms, 18 over 31.3 (thread held 1, made 4, drawn 13)
+  scroll: 199 in 6 goes, middle 32.0, 95 % 48.0, longest 66.8 ms, 136 over 31.3 (thread held 1, made 0, drawn 135)
+  pictures a second on a screen of 64 Hz: window resized 11.4 (5), page 18.2 (15), scroll 29.5 (193)
+  still for 40 s: 156 frames; while a song played, 0 s: 1
+  the longest: 136.7 page (held 5.1, made 71.8, drawn 59.9), 128.8 page (held 0.6, made 2.3, drawn 125.9), 127.8 page (held 1.6, made 103.9, drawn 22.2), 118.7 page (held 71.3, made 23.2, drawn 24.2), 112.3 window resized (held 0.0, made 0.0, drawn 112.3)
+the window's thread was held over 50 ms while it started: 3 times, 733 ms, longest 438 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms PageStepKt.pageStep < TextStyleKt._nGetFontMetrics
+  30 ms PcKeys.<init> < ArraysSupport.mismatch
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms DerivedSnapshotState.currentRecord < SnapshotStateObserver.access$getDeriveStateScopeCount$p
+  30 ms WindowButtonsKt.WindowButtons < TypeIntrinsics.getFunctionArity
+  30 ms VideoCoverKt.rememberFilm
+  30 ms Canvas.drawPicture < CanvasKt._nDrawPicture
+  30 ms MakingKt.makeLyrics
+  30 ms DesignKt.clock < Collections.unmodifiableList
+the window's thread was held over 50 ms since then: 12 times, 1155 ms, longest 309 ms
+  30 ms GlassKt.glass < CanvasDrawScope.getDensity
+  30 ms PageStepKt.pageStep < ParagraphBuilderKt._nBuild
+  30 ms PageStepKt.pageStep < SnapshotKt.readable
+  30 ms PageStepKt.pageStep < NativeKt.getPtr
+  30 ms ImagesKt.Art
+  30 ms PlayerWayKt.<clinit>
+  30 ms Images.load
+  30 ms NodeCoordinator.updateLayerParameters$default < ReusableGraphicsLayerScope.getTranslationY
+  30 ms LiveMark.lit < PainterNode.hasSpecifiedAndFiniteWidth
+  30 ms LiveMark.lit < CanvasKt._nDrawRect
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

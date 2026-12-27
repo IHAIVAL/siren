@@ -1,0 +1,67 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 26.1227.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off, 0 outputs, Windows' own
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+animations: off in Windows
+letters: ClearType, RGB_H
+start 1: java 144, libraries 153, settings 886, library 936, players 961, window 1357, own songs 1373, first page 1419 ms; classes read ahead: yes; the last to the first page: 1419 ms
+frames, one stays 15.6 ms on the screen:
+  window resized: 12 in 3 goes, middle 47.0, 95 % 117.0, longest 116.7 ms, 9 over 31.3 (thread held 0, made 1, drawn 8)
+  page: 27 in 8 goes, middle 44.5, 95 % 109.0, longest 123.4 ms, 18 over 31.3 (thread held 0, made 8, drawn 10)
+  scroll: 216 in 6 goes, middle 31.5, 95 % 47.0, longest 48.8 ms, 116 over 31.3 (thread held 0, made 0, drawn 116)
+  pictures a second on a screen of 64 Hz: window resized 20.1 (9), page 22.2 (18), scroll 31.8 (210)
+  still for 41 s: 262 frames; while a song played, 0 s: 1
+  the longest: 123.4 page (held 3.5, made 101.2, drawn 18.6), 116.7 window resized (held 0.0, made 0.0, drawn 116.7), 108.8 page (held 0.8, made 4.6, drawn 103.5), 104.9 window resized (held 38.9, made 1.2, drawn 64.8), 99.2 page (held 2.6, made 80.8, drawn 15.8)
+the window's thread was held over 50 ms while it started: 3 times, 844 ms, longest 492 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms PageStepKt.pageStep < TextStyleKt._nGetFontMetrics
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms VideoOcr.<clinit> < Pattern.peek
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms PageStepKt.pageStep < SlotWriter.startGroup
+  30 ms SirenApp.io < AccessController.getStackAccessControlContext
+  30 ms SirenWindowKt.SirenWindow < UIDefaults.getResourceCache
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms Component.getLocationOnScreen < Point.<init>
+the window's thread was held over 50 ms since then: 15 times, 1318 ms, longest 299 ms
+  60 ms LiveMark.lit < RenderNodeKt.RenderNode_nDrawInto
+  30 ms Direct3DRenderer.drawAndSwap$default < Direct3DRenderer.swap
+  30 ms LayoutNode.attach$org_jetbrains_compose_ui_ui < MeasurePassDelegate.updateParentData
+  30 ms PlayBarKt.QualityTag_T042LqI < TextMeasurer.measure
+  30 ms NodeCoordinator.updateLayerBlock < FrameRateVoteCollector.collectVote
+  30 ms KeptNode.onGloballyPositioned < SwingUtilities.convertPoint
+  30 ms TableViewKt.TableRow < HeightInLinesModifierKt.validateMinMaxLines
+  30 ms LayoutModifierNodeCoordinator.measure < LayoutNode.getChildMeasurables$org_jetbrains_compose_ui_ui
+  30 ms PageStepKt.pageStep < ScatterMapKt.normalizeCapacity
+  30 ms CoverGroundKt.beside < StrictMath.ceil
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
