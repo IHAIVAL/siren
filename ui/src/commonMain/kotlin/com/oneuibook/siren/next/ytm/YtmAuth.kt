@@ -57,7 +57,27 @@ object YtmAuth {
         if (needs) p.edit().putBoolean(PREF_NEEDS_TOKEN, true).apply() else p.edit().remove(PREF_NEEDS_TOKEN).apply()
     }
 
-    /** Keeps a signed-in cookie; false (nothing kept) when it has no SAPISID or the vault could not encrypt. */
+    /** Whether two cookies are of one sign-in: YouTube renews what stands around the SAPISID, never the SAPISID itself. */
+    fun sameAccount(a: String, b: String): Boolean = sapisid(a).let { it != null && it == sapisid(b) }
+
+    /**
+     * [new] in place of [old], the same sign-in renewed ([YtmSession]): all that is known of the account stays. False, and
+     * nothing changed, when it is another account's or [old] is no longer the one kept (signed out or in meanwhile).
+     */
+    @Synchronized
+    fun renew(old: String, new: String): Boolean {
+        val p = prefs ?: return false
+        val clean = new.trim()
+        if (cookie != old || !sameAccount(old, clean) || !SecureVault.put(p, KEY_COOKIE, clean)) return false
+        cookie = clean
+        // (what was answered to a stranger meanwhile is asked for again)
+        YtmAges.clear()
+        YtmFallback.forgetMisses()
+        return true
+    }
+
+    /** Keeps the cookie of a sign-in; false (nothing kept) when it has no SAPISID or the vault could not encrypt. */
+    @Synchronized
     fun save(c: String): Boolean {
         val clean = c.trim()
         if (sapisid(clean) == null) return false
@@ -73,8 +93,10 @@ object YtmAuth {
         return true
     }
 
-    fun setProfile(name: String, photo: String) {
-        if (cookie == null) return
+    /** [of]: the cookie it was asked for with. One that comes after somebody else signed in is not theirs. */
+    @Synchronized
+    fun setProfile(name: String, photo: String, of: String? = cookie) {
+        if (cookie == null || of == null || !sameAccount(of, cookie!!)) return
         prefs?.edit()?.putString(PREF_NAME, name)?.putString(PREF_PHOTO, photo)?.apply()
         _account.value = Account(name, photo)
     }
@@ -82,6 +104,7 @@ object YtmAuth {
     /** The app's part of a sign-out. */
     @Volatile var onSignOut: (() -> Unit)? = null
 
+    @Synchronized
     fun signOut() {
         val was = cookie != null
         prefs?.let { SecureVault.remove(it, KEY_COOKIE); it.edit().remove(PREF_NAME).remove(PREF_PHOTO).remove(PREF_NEEDS_TOKEN).apply() }

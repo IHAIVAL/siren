@@ -256,7 +256,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         ytm = PcYtm({ spotify.web }, spotify::note).also { it.comes = { spotify.step != SpotifyPc.Step.NO_ENGINE } }
         // (a test's own web stays)
         google = PcYtmAccount(this, ytm) { spotify.step != SpotifyPc.Step.NO_ENGINE }
-        if (Ytm.http === UrlHttp || Ytm.http is PcYtmSession) Ytm.http = google.session
+        if (Ytm.http === UrlHttp || Ytm.http is com.oneuibook.siren.next.ytm.YtmSession) Ytm.http = google.session
         val later = { ms: Long, f: () -> Unit -> main.postDelayed(f, ms); Unit }
         soloist = PcSoloist(soloistFiles, { SpotifyMapping.devices(api.call("GET", "/me/player/devices")) }, { auth.loggedIn }, later = later,
             lastId = object : SpotifySoloist.Kept {
