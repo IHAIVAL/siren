@@ -41,6 +41,8 @@ data class YtmFeed(
     val chips: List<YtmLink> = emptyList(),
     val groups: List<Pair<String, List<YtmLink>>> = emptyList(),
     val continuation: String = "",
+    /** How many shelves YouTube Music sent, read or not: 0 in an empty feed, no music came; more, it could not be read. */
+    val came: Int = 0,
 ) {
     val isEmpty: Boolean get() = shelves.isEmpty() && chips.isEmpty() && groups.isEmpty()
 

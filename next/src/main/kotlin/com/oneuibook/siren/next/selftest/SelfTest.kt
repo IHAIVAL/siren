@@ -1340,6 +1340,12 @@ object SelfTest {
         val miss = com.oneuibook.siren.next.ytm.YtmStream.lastMiss
         add("youtube music", "last song that did not start").done(if (miss == null) "PASS" else "WARN",
             if (miss == null) "none since the app started" else miss.lineSequence().first(), miss)
+        run {
+            val it = add("youtube music", "YouTube Music answers")
+            val t0 = SystemClock.elapsedRealtime()
+            val told = com.oneuibook.siren.next.ytm.YtmAnswers.ask()
+            it.done(if (told.good) "PASS" else "WARN", told.summary, told.detail, SystemClock.elapsedRealtime() - t0)
+        }
         // (2.8.2, user 12-13 on b105 "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴", "로그인해도 똑같단다": what
         // this phone's search really answers for one fixed song, row by row, with the account and without it; and the
         // last search the app itself made, as counts)

@@ -30,6 +30,7 @@ import com.oneuibook.siren.next.browse.Keeps
 import com.oneuibook.siren.next.browse.KeptItem
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.browse.UnifiedPages
+import com.oneuibook.siren.next.browse.YtmNothing
 import com.oneuibook.siren.next.browse.failedText
 import com.oneuibook.siren.next.browse.newPlaylist
 import com.oneuibook.siren.next.browse.rememberKept
@@ -43,6 +44,7 @@ import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Tabs
 import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.design.grid
+import com.oneuibook.siren.next.desktop.screens.NothingOf
 import com.oneuibook.siren.next.desktop.screens.SignInAgain
 import com.oneuibook.siren.next.desktop.screens.askSpotify
 import com.oneuibook.siren.next.desktop.screens.lapsed
@@ -90,6 +92,7 @@ internal fun LibraryScreen(app: PcApp, a: BrowseActions, kind: String, mode: Bro
                     Note(stringResource(if (ytm) R.string.ytm_library_signin else askSpotify(app, R.string.lib_signin)))
                     WordButton(stringResource(if (ytm) R.string.ytm_signin else R.string.connect_spotify), Modifier.padding(top = 14.dp), main = true) { a.signIn(kept.signIn) }
                 }
+                kept.over -> NothingOf(YtmNothing.LOST, m, a, sides) { kept.again() }
                 failed != null || kept.lost -> Column(sides) {
                     Note(if (failed != null) failedText(app, failed) else stringResource(R.string.ytm_library_failed))
                     if (failed?.code != 429) WordButton(stringResource(R.string.retry), Modifier.padding(top = 14.dp)) { kept.again() }

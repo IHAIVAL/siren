@@ -75,8 +75,8 @@ internal object Keeps {
     }
 }
 
-/** One of the user's lists. [rows] null: nothing of it is here yet. */
-internal class Kept(val rows: List<KeptItem>?, val loading: Boolean = false, val failed: Loaded.Failed? = null, val lost: Boolean = false, val signIn: Source? = null, val again: () -> Unit = {})
+/** One of the user's lists. [rows] null: nothing of it is here yet. [over]: nor will be, the sign-in to YouTube Music has ended. */
+internal class Kept(val rows: List<KeptItem>?, val loading: Boolean = false, val failed: Loaded.Failed? = null, val lost: Boolean = false, val signIn: Source? = null, val over: Boolean = false, val again: () -> Unit = {})
 
 /** [shared]: a playlist of the app's own, by its id. */
 internal class KeptItem(val item: BrowseItem, val line: String = item.subtitle, val marks: List<Source> = emptyList(), val shared: String? = null) {
@@ -187,7 +187,8 @@ private fun ytm(m: BrowseModel, kind: String): Kept {
         withContext(Dispatchers.IO) { runCatching { YtmLibraryPages.load(of) } }.onSuccess { rows = it }.onFailure { failed = rows == null }
     }
     val l = remember(rows) { rows?.map { KeptItem(Ytm.item(it)) } }
-    return Kept(l, rows == null && !failed, lost = failed) { attempt++ }
+    val over = ytmLost() && l.isNullOrEmpty() && (failed || rows != null)
+    return Kept(l, rows == null && !failed, lost = failed, over = over) { attempt++ }
 }
 
 /** ＋ makes a playlist where the pages' music is from: Spotify's own, or one of the app's that takes every source's songs. */

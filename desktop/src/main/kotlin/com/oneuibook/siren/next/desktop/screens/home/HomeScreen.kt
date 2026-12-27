@@ -53,6 +53,8 @@ import com.oneuibook.siren.next.browse.UnifiedPicks
 import com.oneuibook.siren.next.browse.UnifiedRow
 import com.oneuibook.siren.next.browse.WaitNotice
 import com.oneuibook.siren.next.browse.YtmHome
+import com.oneuibook.siren.next.browse.YtmNothing
+import com.oneuibook.siren.next.browse.ytmLost
 import com.oneuibook.siren.next.browse.homeShelves
 import com.oneuibook.siren.next.browse.homeSpecs
 import com.oneuibook.siren.next.browse.quick
@@ -73,6 +75,7 @@ import com.oneuibook.siren.next.desktop.design.ShelfHead
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.design.WordLink
+import com.oneuibook.siren.next.desktop.screens.NothingOf
 import com.oneuibook.siren.next.desktop.screens.SignInAgain
 import com.oneuibook.siren.next.desktop.screens.askSpotify
 import com.oneuibook.siren.next.desktop.screens.lapsed
@@ -86,6 +89,7 @@ import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAges
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmFeed
 import com.oneuibook.siren.next.ytm.YtmFeeds
@@ -296,10 +300,10 @@ private fun HomeUse.OfYtm() {
         when {
             shown == null && !st.failed -> item(key = "bones") { Column(Modifier.padding(top = 26.dp)) { CardBones(room) } }
             shown == null || shown.shelves.isEmpty() -> item(key = "none") {
-                Column(sides) {
-                    Note(stringResource(if (st.failed) R.string.ytm_library_failed else R.string.ytm_feed_empty))
+                if (shown == null || st.failed) Column(sides) {
+                    Note(stringResource(R.string.ytm_library_failed))
                     WordButton(stringResource(R.string.retry), Modifier.padding(top = 14.dp)) { again++ }
-                }
+                } else NothingOf(YtmNothing.ofFeed(shown, ytmLost()), app.browse, a, sides) { YtmAges.clear(); again++ }
             }
             else -> {
                 if (account == null) item(key = "signin") {

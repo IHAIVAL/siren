@@ -122,6 +122,11 @@ pub struct Detail {
     pub plays: Vec<String>,
     /// [tracks] end before the album does: a next page did not come.
     pub cut: bool,
+    /// The answer had a list of songs, be it empty.
+    pub listed: bool,
+    /// How many rows that list came with, and how many of them YouTube Music greyed out (they cannot be played).
+    pub rows_came: u32,
+    pub greyed: u32,
 }
 
 /// The eleven characters of a video's id.

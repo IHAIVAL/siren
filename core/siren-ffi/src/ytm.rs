@@ -78,6 +78,9 @@ pub struct YtmDetail {
     pub saved: Option<bool>,
     pub plays: Vec<String>,
     pub cut: bool,
+    pub listed: bool,
+    pub rows_came: u32,
+    pub greyed: u32,
 }
 
 #[uniffi::remote(Record)]
@@ -139,6 +142,7 @@ pub struct YtmFeed {
     pub chips: Vec<YtmLink>,
     pub groups: Vec<YtmGroup>,
     pub continuation: String,
+    pub came: u32,
 }
 
 #[uniffi::remote(Record)]
