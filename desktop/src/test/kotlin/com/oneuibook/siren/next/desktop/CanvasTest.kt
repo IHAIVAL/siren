@@ -21,6 +21,7 @@ import com.oneuibook.siren.next.desktop.screens.settings.CoverRows
 import com.oneuibook.siren.next.desktop.screens.settings.Setting
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_CANVAS_CHIP
+import com.oneuibook.siren.next.desktop.shell.CardFace
 import com.oneuibook.siren.next.desktop.shell.TAG_CARD_PLAYER
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
 import com.oneuibook.siren.next.desktop.shell.WholeSpot
@@ -176,6 +177,20 @@ class CanvasTest : PcWindowRig() {
         Thread.sleep(300)
         shot("canvas_cover_rests", 0.3f)
         assertTrue("something is said over the cover", findAll(PcDesk.TAG_TIP).isEmpty())
+    }
+
+    @Test fun `soft words are read on both glasses over a white Canvas`() {
+        clips.all = Color.WHITE.rgb
+        ui { app.shell.whole(true) }
+        play("t1")
+        until("no clip") { tall().size == 1 && shot("canvas_white", 0.6f).getColor(200, 200) == Color.WHITE.rgb }
+        for (f in listOf(CardFace.GLASS, CardFace.GLOW)) {
+            ui { CardFace.set(app.prefs, f) }
+            val read = softest(shot("canvas_white_${f.key}", 0.8f), find(TAG_CARD_PLAYER))
+            println("glass: Canvas $f $read")
+            assertTrue("$f: $read", read >= 4.5)
+        }
+        ui { CardFace.set(app.prefs, CardFace.GLASS) }
     }
 
     @Test fun `the button on the card and in the panel turns every song's Canvas off and on`() {

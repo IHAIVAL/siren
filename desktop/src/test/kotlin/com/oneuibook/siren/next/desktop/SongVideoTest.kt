@@ -15,6 +15,7 @@ import com.oneuibook.siren.next.desktop.frame.WindowFrame
 import com.oneuibook.siren.next.desktop.frame.WindowTop
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.PcShell
+import com.oneuibook.siren.next.desktop.shell.CardFace
 import com.oneuibook.siren.next.desktop.shell.TAG_CARD_PLAYER
 import com.oneuibook.siren.next.desktop.shell.TAG_LYRICS
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
@@ -340,5 +341,26 @@ class SongVideoFullTest : SongVideoRig() {
         assertTrue("$seen", light.size > 5 && night.size > 5)
         // (white words are read on it: no lighter than a mid grey)
         assertTrue("$seen", light.all { it in 40..110 } && night.all { it < 25 })
+    }
+
+    @Test fun `soft words are read on both glasses over a white video, a white cover and a yellow one`() {
+        for ((name, c) in listOf("white" to Color.WHITE, "yellow" to Color(255, 235, 40))) {
+            val still = BufferedImage(1280, 720, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = c; fillRect(0, 0, 1280, 720); dispose() } }
+            film = FakeFilm(app, 1280, 720, still, FakeFilm.of(c.rgb))
+            ui { videos = film.into(); videos.show(true); app.shell.whole(true) }
+            // ("a…" is no video: its cover stands there)
+            for (id in listOf("v$name", "a$name")) {
+                play(id)
+                until("no cover") { app.art.ready.value[app.store.value.track!!.id]?.sheet != null }
+                if (id[0] == 'v') until("no video") { shown().size == 1 && film.sizes.isNotEmpty() } else until("the video stays") { shown().isEmpty() }
+                for (f in listOf(CardFace.GLASS, CardFace.GLOW)) {
+                    ui { CardFace.set(app.prefs, f) }
+                    val read = look("video_glass_${id}_${f.key}", 0.8f) { softest(it, find(TAG_CARD_PLAYER)) }
+                    println("glass: $id $f $read")
+                    assertTrue("$id, $f: $read", read >= 4.5)
+                }
+            }
+        }
+        ui { CardFace.set(app.prefs, CardFace.GLASS) }
     }
 }

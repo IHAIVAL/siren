@@ -167,6 +167,19 @@ abstract class PcWindowRig {
         return Bitmap.makeFromImage(picture).also { picture.close() }
     }
 
+    /** How well the player card's soft words (white, 68 %) are read on what it is of in [b], where that is worst: along its four sides, where nothing stands on it. */
+    protected fun softest(b: Bitmap, card: Rect): Double {
+        fun light(c: Double) = (c / 255).let { if (it <= 0.04045) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+        fun read(x: Float, y: Float): Double {
+            val c = b.getColor(x.toInt(), y.toInt()).let { p -> listOf(p shr 16 and 255, p shr 8 and 255, p and 255).map { it.toDouble() } }
+            fun lum(l: List<Double>) = 0.2126 * light(l[0]) + 0.7152 * light(l[1]) + 0.0722 * light(l[2])
+            return (lum(c.map { it * 0.32 + 255 * 0.68 }) + 0.05) / (lum(c) + 0.05)
+        }
+        // (not where its corners are round)
+        val across = (0..20).map { card.left + 48 + (card.width - 96) * it / 20 }; val down = (0..8).map { card.top + 48 + (card.height - 96) * it / 8 }
+        return (across.flatMap { listOf(read(it, card.top + 6), read(it, card.bottom - 6)) } + down.flatMap { listOf(read(card.left + 6, it), read(card.right - 6, it)) }).min()
+    }
+
     /** [seconds] of the window go by, and no picture is kept of them. */
     protected fun pass(seconds: Float) = repeat((seconds * 30).toInt()) {
         EventQueue.invokeAndWait { clock += 33_000_000; scene.render(clock).close() }
