@@ -194,17 +194,17 @@ object Dock {
     /**
      * Where the player grows out of in the window [win] (old NowPlaying miniR / miniArt): the music bar over the pages'
      * whole width, [folded] between the two buttons; on the standing bar its foot, as wide around the cover as at its sides;
-     * [start] dp of the window at its left are not the pages' (the PC's library).
+     * on a tablet with the library's column the row along its foot.
      */
-    fun spot(win: WindowSpec, folded: Boolean = false, start: Float = 0f): com.oneuibook.siren.next.layout.BarSpot {
+    fun spot(win: WindowSpec, folded: Boolean = false): com.oneuibook.siren.next.layout.BarSpot {
+        if (PlayBar.on(win)) return PlayBar.spot(win)
         if (stands(win)) {
             val mini = geometry(win.w, win.h, win.insets.bottom, false, 1, 1f, 0f, stand = win.insets).mini!!
             return com.oneuibook.siren.next.layout.BarSpot(mini.copy(t = mini.t - (STAND_W - STAND_ART) / 2f), standArt(mini), words = false, round = CARD_R)
         }
         val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
-        val w = win.w - start
-        val g = geometry(w, win.h, win.insets.bottom, tablet, 4, 1f, if (folded && !tablet && win.w < ROW_MIN_W) 1f else 0f, w)
-        val mini = (g.mini ?: LBox(SIDE, g.pill.t - GAP - MINI_H, w - SIDE, g.pill.t - GAP)).let { if (start == 0f) it else LBox(it.l + start, it.t, it.r + start, it.b) }
+        val g = geometry(win.w, win.h, win.insets.bottom, tablet, 4, 1f, if (folded && !tablet && win.w < ROW_MIN_W) 1f else 0f, win.w)
+        val mini = g.mini ?: LBox(SIDE, g.pill.t - GAP - MINI_H, win.w - SIDE, g.pill.t - GAP)
         return com.oneuibook.siren.next.layout.BarSpot(mini, art(mini, tablet))
     }
 

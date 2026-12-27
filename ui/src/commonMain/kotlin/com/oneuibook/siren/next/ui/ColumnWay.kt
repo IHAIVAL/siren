@@ -14,6 +14,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.PageHead
 import com.oneuibook.siren.next.browse.SplitMove
+import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.SplitShare
 import com.oneuibook.siren.next.layout.WindowKind
@@ -41,8 +42,10 @@ internal class ColumnWay(area: Float, private val open: () -> Float) {
     /** How wide it is now, dp. */
     fun width(): Float = lerp(LibraryColumn.RAIL_W, LibraryColumn.NAMED_W, names())
 
-    /** How far the player is down, 0 .. 1: with it the music's bar comes at the pages' foot. */
-    fun down(): Float = 1f - open().coerceIn(0f, 1f)
+    /** How much there is of the row that plays, along the window's foot ([PlayBar.shows]). */
+    fun row(): Float = PlayBar.shows(open())
+    /** How far the column's foot is over the window's for that row, 0 .. 1: it goes down as long as the player opens, not in the few frames the row goes out in. */
+    fun foot(): Float = 1f - Layout.smooth(open().coerceIn(0f, 1f))
 
     /** How wide it is where the pages come to rest: beside the player ([beside]), or without it. */
     fun rest(beside: Boolean): Float = LibraryColumn.width(!beside || named)

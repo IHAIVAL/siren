@@ -71,7 +71,6 @@ import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BIcons
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.NavTabs
-import com.oneuibook.siren.next.browse.PillPlace
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.browse.collectWhileSeen
 import com.oneuibook.siren.next.layout.Box as LBox
@@ -113,8 +112,6 @@ fun BottomBar(
     stand: com.oneuibook.siren.next.layout.Insets? = null,
     /** How far the keyboard is up over the foot, px: the standing bar's search field stands over it (a lying bar is moved whole). */
     raise: () -> Int = { 0 },
-    /** false: the music bar alone, in its place beside the tabs; the places are in the library's column ([LibrarySide]). */
-    tabs: Boolean = true,
 ) {
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.bars++ }
     val s by app.store.state.collectWhileSeen(seen)
@@ -148,13 +145,13 @@ fun BottomBar(
     // pill turns into the search field over 280 ms, the tabs fading out, a search glyph at its left and ✕ at its right
     // end; the field takes the keyboard. ✕ goes back to the tab search was opened from; 12-23, search field plan: with
     // something typed it only takes that away, and the field and its keyboard stay)
-    val searchOn = m.tab == Tab.SEARCH && tabs
+    val searchOn = m.tab == Tab.SEARCH
     // (3.8.1, user's phone 12-22, 38 of 120 frames dropped as the keyboard rose: read as the bar is drawn, never as it is
     // composed; the morph runs while the keyboard comes up and made the whole bar again on each of its frames)
     val searchNow = animateFloatAsState(if (searchOn) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")
     val searchSeen by remember { androidx.compose.runtime.computedStateOf { searchNow.value > 0.01f } }
     val pen = rememberSearchPen(m, dark, accent)
-    if (tabs) pen.Comes(searchOn, { app.store.value.playback.playing }, seen)
+    pen.Comes(searchOn, { app.store.value.playback.playing }, seen)
     val first = places.firstOrNull() ?: NavTabs.HOME
     val labels = slots.map { k -> if (k == "search") ctx.getString(R.string.search) else ctx.getString(NavTabs.label(k, m.mode)) }
     val icons = slots.map { k -> if (k == "search") BIcon.SEARCH else NavTabs.icon(k, m.mode) }
@@ -182,8 +179,7 @@ fun BottomBar(
 
     // (b25, user "홈 스크롤이 안됨": the touches are taken only on the bar's band at the foot, never over the pages above it;
     // standing, on the bar alone)
-    val area = if (g.stand != null) g.pill else if (!tabs) g.mini ?: LBox(0f, 0f, 0f, 0f)
-        else LBox(0f, minOf(g.pill.t, g.mini?.t ?: g.pill.t, g.foldTab?.t ?: g.pill.t), widthDp, heightDp)
+    val area = if (g.stand != null) g.pill else LBox(0f, minOf(g.pill.t, g.mini?.t ?: g.pill.t, g.foldTab?.t ?: g.pill.t), widthDp, heightDp)
     val downAt = remember { arrayOf(Offset.Zero) }
     val geoNow = rememberUpdatedState(g)
     val areaNow = rememberUpdatedState(area)
@@ -198,7 +194,7 @@ fun BottomBar(
         if (i != selectedNow.value) Haptics.play(view, Haptics.Kind.TAB)
         if (slots[i] == "search") m.select(Tab.SEARCH) else m.go(slots[i])
     }
-    val touch = if (g.stand != null || !tabs) Modifier.offset(area.l.dp, area.t.dp).requiredSize(area.w.dp, area.h.coerceAtLeast(0f).dp)
+    val touch = if (g.stand != null) Modifier.offset(area.l.dp, area.t.dp).requiredSize(area.w.dp, area.h.coerceAtLeast(0f).dp)
         else Modifier.offset(0.dp, area.t.dp).fillMaxWidth().height((heightDp - area.t).coerceAtLeast(0f).dp)
     val touchIn = touch
         .pointerInput(g, slots, playing, area) {
@@ -217,7 +213,7 @@ fun BottomBar(
                         if (again) pen.write()
                     }
                     ft != null && collapse > 0.5f && x in ft.l..ft.r && y in ft.t..ft.b -> m.go(first)
-                    tabs && x in g.pill.l..g.pill.r && y in g.pill.t..g.pill.b -> {
+                    x in g.pill.l..g.pill.r && y in g.pill.t..g.pill.b -> {
                         if (searchNow.value > 0.5f) pen.tap(x, fieldAt)
                         else if (collapse > 0.5f) m.select(Tab.SEARCH)
                         else tapTab(((x - g.pill.l - 5f) / ((g.pill.w - 10f) / slots.size)).toInt().coerceIn(0, slots.size - 1))
@@ -300,7 +296,7 @@ fun BottomBar(
         // (the way out of the window under the player coming over it, px: down from the foot, to the right from the right edge)
         val sunk = { if (g.stand != null) Offset(sink() * (widthDp - all.l) * k, 0f) else Offset(0f, sink() * (heightDp - all.t) * k) }
         val aside = Modifier.graphicsLayer { sunk().let { translationX = it.x; translationY = it.y }; alpha = if (sink() >= 1f) 0f else 1f }
-        if (tabs) WhileSeen({ sink() < 1f }, Modifier.offset(all.l.dp, all.t.dp).requiredSize(all.w.coerceAtLeast(0f).dp, all.h.coerceAtLeast(0f).dp)) {
+        WhileSeen({ sink() < 1f }, Modifier.offset(all.l.dp, all.t.dp).requiredSize(all.w.coerceAtLeast(0f).dp, all.h.coerceAtLeast(0f).dp)) {
             Box(Modifier.fillMaxSize().then(aside).frosted(backdrop, barShape, dark, wash = glow, part = Without.BAR_GLASS))
         }
         Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = if (miniCovered()) 0f else 1f }) {
@@ -354,7 +350,7 @@ fun BottomBar(
                 // (no rim of its own: its edge is the glass's, as the pill's; design C keeps the bottom bar's border)
             }
         }
-        if (tabs) Canvas(Modifier.fillMaxSize().then(aside)) {
+        Canvas(Modifier.fillMaxSize().then(aside)) {
             com.oneuibook.siren.next.browse.Composed.barsDrawn++
             val dp = density
             val searchK = searchNow.value
@@ -405,7 +401,7 @@ fun BottomBar(
             else pen.Field(fieldAt, searchNow, Modifier) { sunk().y }
         }
         if (com.oneuibook.siren.next.ci.Ci.on) {
-            if (tabs) Box(Modifier.place(g.pill).ciMark("dock"))
+            Box(Modifier.place(g.pill).ciMark("dock"))
             g.mini?.takeIf { miniShow > 0.5f }?.let { Box(Modifier.place(it).ciMark("mini")) }
             g.foldTab?.takeIf { collapse > 0.5f }?.let { Box(Modifier.place(it).ciMark("fold_tab")) }
         }

@@ -42,7 +42,12 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -53,6 +58,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -60,7 +66,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
@@ -71,10 +79,10 @@ import com.oneuibook.siren.next.browse.BrowseMode
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Chip
 import com.oneuibook.siren.next.browse.Icon
+import com.oneuibook.siren.next.browse.Keeps
 import com.oneuibook.siren.next.browse.Kept
 import com.oneuibook.siren.next.browse.KeptArt
 import com.oneuibook.siren.next.browse.KeptItem
-import com.oneuibook.siren.next.browse.Keeps
 import com.oneuibook.siren.next.browse.LikedTile
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.LocalPagesCovered
@@ -116,12 +124,10 @@ internal const val TAG_COLUMN_LIST = "library_column_list"
 internal const val TAG_COLUMN_LIKED = "library_column_liked"
 internal const val TAG_COLUMN_PLAYS = "library_column_plays"
 
-/** The room round its card, dp: at the window's side, over it under the status bar, under it, and to the page. */
-private const val SIDE = 10f
+/** The room round its card, dp: at the window's side, over it under the status bar, and to the page. */
+private const val SIDE = PlayBar.SIDE
 private const val TOP = 8f
-private const val FOOT = 10f
 private const val GAP = 6f
-private const val CORNER = 26
 private const val COVER = 44
 /** Which of the user's lists it shows. */
 private const val PREF_KIND = "library_column_kind"
@@ -147,10 +153,11 @@ private val KeptItem.place: String get() = shared?.let { "shared:$it" } ?: item.
  * icons and covers alone; [way] says which, and how far it is on its way from the one to the other. Both are made, and stay:
  * the way moves and fades them, and composes nothing.
  *
- * [h]: the pages' height, dp; [page]: how wide a page is beside it; [beside]: the player stands beside them.
+ * [h]: the pages' height, dp; [page]: how wide a page is beside it; [song]: there is one, so that with the player down it ends
+ * over the row that plays ([PlayBar]); [beside]: the player stands beside them.
  */
 @Composable
-internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: Float, beside: Boolean, back: HazeState, raise: () -> Int) {
+internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: Float, song: Boolean, beside: Boolean, back: HazeState, raise: () -> Int) {
     val m = app.browse
     val theme by m.app.theme.collectAsState()
     val accentKey by m.app.accentKey.collectAsState()
@@ -181,17 +188,20 @@ internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: W
     val places by m.nav.places.collectAsState()
     val view = LocalView.current
     val side = ColumnShows(m, look, kind, kept, liked, heard, at.takeIf { listed }, places.filter { it != NavTabs.LIBRARY },
+        foot = if (song) PlayBar.room(win) - PlayBar.foot(win) else 0f,
         go = { p -> if (NavTabs.tabOf(p) != m.tab) Haptics.play(view, Haptics.Kind.TAB); m.go(p) },
         open = { x -> m.show(Tab.LIBRARY, emptyList()); m.openItem(x.item, null) })
     val glow = heard.glow
     CompositionLocalProvider(LocalLook provides look) {
-        val shape = RoundedCornerShape(CORNER.dp)
+        // (laid out as high as it is without the row, and cut by its shape alone: no list and no blur is made anew on the player's way)
+        val played = animateFloatAsState(if (song) 1f else 0f, tween(280), label = "row")
+        val shape = remember(win, way) { CutCard(PlayBar.ROUND) { (PlayBar.room(win) - PlayBar.foot(win)) * way.foot() * played.value } }
         Box(Modifier.layout { p, c ->
             val top = (win.insets.top + TOP).dp.roundToPx()
-            val foot = maxOf(win.insets.bottom, FOOT).dp.roundToPx()
+            val foot = PlayBar.foot(win).dp.roundToPx()
             val o = p.measure(Constraints.fixed((way.width() - SIDE - GAP).dp.roundToPx(), (c.maxHeight - top - foot).coerceAtLeast(0)))
             layout(c.maxWidth, c.maxHeight) { o.place(SIDE.dp.roundToPx(), top) }
-        }.testTag(TAG_COLUMN).frosted(back, shape, dark, wash = glow).clip(shape).pointerInput(Unit) { }) {
+        }.testTag(TAG_COLUMN).semantics { set(ColumnFoot) { shape.cut() } }.frosted(back, shape, dark, wash = glow).pointerInput(Unit) { }) {
             WhileSeen({ way.names() > 0f }, Modifier.wide(LibraryColumn.NAMED_W - SIDE - GAP).graphicsLayer { alpha = ((way.names() - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
                 Column(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 12.dp)) {
                     Field(pen, look, searchOn, field = !low)
@@ -209,9 +219,9 @@ internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: W
     }
 }
 
-/** What both of its forms show. [at]: which of its rows is the page that is open; [go]: to a place; [open]: one of the lists. */
+/** What both of its forms show. [at]: which of its rows is the page that is open; [foot]: the room its lists leave for the row under them, dp; [go]: to a place; [open]: one of the lists. */
 private class ColumnShows(val m: BrowseModel, val look: Look, val kind: String, val kept: Kept, val liked: Route.Listing, val heard: Heard, val at: String?,
-                   val places: List<String>, val go: (String) -> Unit, val open: (KeptItem) -> Unit) {
+                   val places: List<String>, val foot: Float, val go: (String) -> Unit, val open: (KeptItem) -> Unit) {
     fun on(place: String) = at == null && NavTabs.tabOf(place) == m.tab
     fun liked() { m.show(Tab.LIBRARY, listOf(liked)) }
     val likedPlays: Boolean get() = heard.from?.let(::likedPlace) == true
@@ -219,6 +229,15 @@ private class ColumnShows(val m: BrowseModel, val look: Look, val kind: String, 
     val here: Color get() = look.accent.copy(alpha = if (look.dark) 0.24f else 0.14f)
     val under: Color get() = ground(look)
 }
+
+/** A card with round corners, [cut] dp of whose foot are not there now: asked as it is drawn. */
+private class CutCard(val round: Float, val cut: () -> Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
+        Outline.Rounded(RoundRect(0f, 0f, size.width, (size.height - cut().dp.toPx()).coerceAtLeast(0f), CornerRadius(round.dp.toPx())))
+    }
+}
+/** That, dp, for the checks. */
+internal val ColumnFoot = SemanticsPropertyKey<() -> Float>("ColumnFoot")
 
 private fun ground(look: Look) = look.text.copy(alpha = if (look.dark) 0.10f else 0.06f)
 
@@ -280,7 +299,7 @@ private fun Names(s: ColumnShows, a: BrowseActions, list: LazyListState, modifie
     val bars = s.heard.playing && !hidden
     val rows = s.kept.rows.orEmpty()
     val keys = remember(rows) { keysOf(rows) }
-    LazyColumn(modifier.fillMaxWidth(), list, PaddingValues(bottom = 12.dp)) {
+    LazyColumn(modifier.fillMaxWidth(), list, PaddingValues(bottom = (12f + s.foot).dp)) {
         items(s.places.size, key = { "place:" + s.places[it] }, contentType = { "place" }) { i ->
             val p = s.places[i]
             val on = s.on(p)
@@ -349,7 +368,7 @@ private fun Icons(s: ColumnShows, list: LazyListState, searchOn: Boolean, find: 
     val look = s.look
     val rows = s.kept.rows.orEmpty()
     val keys = remember(rows) { keysOf(rows) }
-    LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(top = 6.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(top = 6.dp, bottom = (8f + s.foot).dp), horizontalAlignment = Alignment.CenterHorizontally) {
         item(key = "find") { Spot(s, BIcon.SEARCH, stringResource(R.string.search), searchOn && s.at == null, TAG_COLUMN_FIND, find) }
         items(s.places.size, key = { "place:" + s.places[it] }, contentType = { "place" }) { i ->
             val p = s.places[i]

@@ -607,7 +607,7 @@ object Layout {
         )
     }
 
-    private fun smooth(t: Float) = t * t * (3f - 2f * t)
+    internal fun smooth(t: Float) = t * t * (3f - 2f * t)
 
     private fun PlayerLayout.moved(dx: Float, dy: Float) = copy(
         pane = pane.offset(dx, dy), band = band?.offset(dx, dy), handle = handle?.offset(dx, dy),

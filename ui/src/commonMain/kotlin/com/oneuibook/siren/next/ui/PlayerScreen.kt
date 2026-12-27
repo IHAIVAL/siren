@@ -116,21 +116,19 @@ fun PlayerScreen(
      * of every way down. They have to know it themselves ([com.oneuibook.siren.next.Pages]' `under`), and rest.
      */
     keepPages: Boolean = false,
-    /** What the window keeps at the left of its pages while the player is shut, dp: the music bar the player grows out of stands beside it (the PC's library). */
-    pagesStart: Float = 0f,
     /** The browse pages in their box; the second value: how wide they are beside the open player, dp (0: no split here). */
     pages: @Composable (Modifier, Float) -> Unit,
 ) {
     val lives = rememberLives()
     androidx.compose.runtime.CompositionLocalProvider(LocalLives provides lives) {
-        PlayerScreen(lives, app, win, motion, actions, barFolded, row, keepPages, pagesStart, pages)
+        PlayerScreen(lives, app, win, motion, actions, barFolded, row, keepPages, pages)
     }
 }
 
 /** The player itself; what it works out from its movements is [lives]'. */
 @Composable
 private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions,
-    barFolded: () -> Boolean, row: BarSpot?, keepPages: Boolean, pagesStart: Float, pages: @Composable (Modifier, Float) -> Unit) {
+    barFolded: () -> Boolean, row: BarSpot?, keepPages: Boolean, pages: @Composable (Modifier, Float) -> Unit) {
     val s by app.store.state.collectAsState()
     // (read where the player is composed of the playing song alone: the next songs' covers and lyrics come in one by one, at
     // any moment, a movement's among them, and each made the whole player anew)
@@ -297,7 +295,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
     // (docs/CIDER_MOTION_PLAN.md 6, stage 1, 3: the screen is composed from the player standing open. How far it is out of the
     // music bar is read where that is placed and drawn, [way], so opening and closing compose nothing but at [steps])
     val progress by live(remember(motion) { { motion.standing } })
-    val spot = row ?: Dock.spot(win, barFolded(), pagesStart)
+    val spot = row ?: Dock.spot(win, barFolded())
     fun layoutAt(p: com.oneuibook.siren.next.state.Progress, share: Float, wide: Float?, at: com.oneuibook.siren.next.layout.VideoPlace.At? = videoAt) = Layout.compute(win, p, share, spot = spot, wide = wide, stripShow = com.oneuibook.siren.next.settings.Looks.strip,
                 face = com.oneuibook.siren.next.settings.Looks.plateauFace, volume = com.oneuibook.siren.next.settings.Looks.volumeBar, alone = alone, video = at)
     // (docs/STUTTER_ROUND3_PLAN.md U1: how far the lyrics, the queue and the full window are is read in it, so where the screen

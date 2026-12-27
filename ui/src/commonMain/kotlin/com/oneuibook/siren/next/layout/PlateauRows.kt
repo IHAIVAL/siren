@@ -156,12 +156,12 @@ object PlateauRows {
     }
 
     /**
-     * One row [w] wide (the PC's layout 3), every button's box [LINE_TOUCH] for a finger: the cover, the names with ＋ and ⋮
+     * One row [w] wide (along a tablet's foot, [com.oneuibook.siren.next.ui.PlayBar]; made for the PC's layout 3 of 12-23), every button's box [LINE_TOUCH] for a finger: the cover, the names with ＋ and ⋮
      * at the left; the five buttons over the bar with its times in the middle of the window, pushed right where the names
-     * would have less than [LINE_NAMES]; the lyrics, the queue and the output at the right, the volume after them and the
-     * quality before them as far as there is room.
+     * would have less than [LINE_NAMES]; the lyrics, the queue and the output at the right, the [volume] after them where it is
+     * asked for and the quality before them as far as there is room.
      */
-    private fun line(w: Float): Rows = Builder(w).run {
+    private fun line(w: Float, volume: Boolean): Rows = Builder(w).run {
         val h = LINE_H
         val cy = h / 2f
         val t = LINE_TOUCH
@@ -187,11 +187,11 @@ object PlateauRows {
         put(Part.REMAIN, Box(mr - LINE_TIME + 8f, LINE_BAR - 8f, mr, LINE_BAR + 8f), sp = 11.5f)
         val room = end - mr - LINE_GAP - 3f * t - LINE_QUALITY_GAP
         // (the volume is short before the quality's words are)
-        val vol = if (room >= LINE_VOLUME_MIN) (room - LINE_QUALITY).coerceIn(LINE_VOLUME_MIN, LINE_VOLUME) else 0f
-        val volume = Box(end - vol, cy - BAR_TOUCH, end, cy + BAR_TOUCH)
-        if (vol > 0f) put(Part.VOLUME, volume) else hidden(Part.VOLUME, volume)
-        for ((i, p) in listOf(Part.DEVICE, Part.QUEUE, Part.WORDS).withIndex()) put(p, Box.square(volume.l - (i + 1) * t, cy - t / 2f, t), sp = LINE_GLYPH)
-        val ql = volume.l - 3f * t - LINE_QUALITY_GAP
+        val vol = if (volume && room >= LINE_VOLUME_MIN) (room - LINE_QUALITY).coerceIn(LINE_VOLUME_MIN, LINE_VOLUME) else 0f
+        val loud = Box(end - vol, cy - BAR_TOUCH, end, cy + BAR_TOUCH)
+        if (vol > 0f) put(Part.VOLUME, loud) else hidden(Part.VOLUME, loud)
+        for ((i, p) in listOf(Part.DEVICE, Part.QUEUE, Part.WORDS).withIndex()) put(p, Box.square(loud.l - (i + 1) * t, cy - t / 2f, t), sp = LINE_GLYPH)
+        val ql = loud.l - 3f * t - LINE_QUALITY_GAP
         val quality = Box(maxOf(mr + LINE_GAP, ql - LINE_QUALITY_MAX), cy - 11f, ql, cy + 11f)
         put(Part.QUALITY, quality, if (quality.w >= LINE_QUALITY_MIN) 1f else 0f, sp = 11.5f)
         rows(h, 0f)
@@ -409,7 +409,7 @@ object PlateauRows {
     /** The times' middle under the bar's top there (16dp high). */
     private const val BLEED_TIMES = 35f
 
-    private fun classic(w: Float, f: Form): Rows = if (f.kind == Classic.Form.LINE) line(w) else Builder(w).run {
+    private fun classic(w: Float, f: Form): Rows = if (f.kind == Classic.Form.LINE) line(w, f.volume) else Builder(w).run {
         val k = f.kind
         if (k == Classic.Form.BLEED || k == Classic.Form.BLEED_SIDE) {
             val side = k == Classic.Form.BLEED_SIDE

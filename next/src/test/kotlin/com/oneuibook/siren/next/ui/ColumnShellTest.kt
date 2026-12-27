@@ -18,7 +18,6 @@ import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.PlayContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -28,21 +27,15 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 
-/**
- * The library's column at the left of a tablet on its side, in the whole app (user card 2026-12-27 10:32 KST "② 열 + 재생 막대
- * + 곡 표"): with its names while the player is down or a third of the window, icons beside a wider one; and nowhere else.
- */
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "ko-w1400dp-h1400dp-night-mdpi")
-class ColumnShellTest : SmallMotionRig() {
+/** A tablet on its side, the whole app in it, and what its tests ask of it. */
+abstract class TabletRig : SmallMotionRig() {
     // (each case has the frame clock of its own)
     @Before fun fresh() = Frames.fresh()
 
-    private val m get() = app.browse
-    private val whole get() = LBox(0f, 0f, w, h)
+    protected val m get() = app.browse
+    protected val whole get() = LBox(0f, 0f, w, h)
 
-    private fun tablet() {
+    protected fun tablet() {
         boot(1400f, 876f); device("tablet", 1400f, 876f)
         // (home's breathing glow and the song's clock stand still for the pictures)
         Ground.set(m.prefs, Ground.NONE)
@@ -50,21 +43,21 @@ class ColumnShellTest : SmallMotionRig() {
         m.select(Tab.HOME); settle(900)
     }
 
-    private fun tagged(tag: String): List<SemanticsNode> = nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
-    private fun box(n: SemanticsNode): LBox = n.positionInRoot.let { LBox.ltwh(it.x / dd, it.y / dd, n.size.width / dd, n.size.height / dd) }
-    private fun boxes(tag: String): List<LBox> = tagged(tag).map(::box)
+    protected fun tagged(tag: String): List<SemanticsNode> = nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
+    protected fun box(n: SemanticsNode): LBox = n.positionInRoot.let { LBox.ltwh(it.x / dd, it.y / dd, n.size.width / dd, n.size.height / dd) }
+    protected fun boxes(tag: String): List<LBox> = tagged(tag).map(::box)
     /** The column's right edge as it stands now, dp; null: there is none. */
-    private fun column(): Float? = tagged(TAG_COLUMN).lastOrNull()?.let { box(it).r }
+    protected fun column(): Float? = tagged(TAG_COLUMN).lastOrNull()?.let { box(it).r }
     /** The account button's: what is at the page's own right end. */
-    private fun pageEnd(): Float = box(tagged(TAG_AVATAR).last()).r
-    private fun on(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.Selected) == true
-    private fun words(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap { words(it) }
-    private fun row(tag: String, name: String) = tagged(tag).first { name in words(it) || it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(name) == true }
-    private fun tapOn(n: SemanticsNode) = box(n).let { tap(it.cx, it.cy) }
-    private fun focused() = tagged(Dock.TAG_SEARCH_FIELD).any { it.config.getOrNull(SemanticsProperties.Focused) == true }
+    protected fun pageEnd(): Float = box(tagged(TAG_AVATAR).last()).r
+    protected fun on(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.Selected) == true
+    protected fun words(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap { words(it) }
+    protected fun row(tag: String, name: String) = tagged(tag).first { name in words(it) || it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(name) == true }
+    protected fun tapOn(n: SemanticsNode) = box(n).let { tap(it.cx, it.cy) }
+    protected fun focused() = tagged(Dock.TAG_SEARCH_FIELD).any { it.config.getOrNull(SemanticsProperties.Focused) == true }
 
     /** A finger takes the handle to where the player has [share] of the window; [each] frame of it, and then of the way it goes on by itself. */
-    private fun handle(share: Float, held: () -> Unit = {}, after: () -> Unit = {}) {
+    protected fun handle(share: Float, held: () -> Unit = {}, after: () -> Unit = {}) {
         val from = lay().let { (it.band ?: it.handle)!!.cx } to h / 2f
         down(from); frame(3)
         move(-(share - share()) * (w - SplitShare.BAND), 0f, 30, held)
@@ -73,7 +66,16 @@ class ColumnShellTest : SmallMotionRig() {
         repeat(80) { frame(); after() }
         settle(600)
     }
+}
 
+/**
+ * The library's column at the left of a tablet on its side, in the whole app (user card 2026-12-27 10:32 KST "② 열 + 재생 막대
+ * + 곡 표"): with its names while the player is down or a third of the window, icons beside a wider one; and nowhere else.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "ko-w1400dp-h1400dp-night-mdpi")
+class ColumnShellTest : TabletRig() {
     @Test fun itStandsWhereThePagesHaveTheRoom() {
         tablet()
         val named = LibraryColumn.NAMED_W - 6f; val rail = LibraryColumn.RAIL_W - 6f
@@ -205,19 +207,6 @@ class ColumnShellTest : SmallMotionRig() {
             repeat(130) { frame(); look(LBox(0f, 0f, 20f, 20f)); assertEquals("open ${motion.open.value}: the page is beside the column", gap, title() - column()!!, 1.5f) }
             settle(500)
         }
-        done()
-    }
-
-    /** With no song nothing is at the foot; with one its bar is, over the pages alone, and it opens the player. */
-    @Test fun theMusicAlone() {
-        tablet(); at(0f); look(whole)
-        val bar = Dock.drawn!!.mini!!
-        assertTrue("over the page's width, not the window's: $bar", bar.r <= w - LibraryColumn.NAMED_W)
-        tap(w - 200f, h - 45f); settle(900)
-        assertEquals("it opens the player", 1f, motion.open.value, 0.001f)
-        at(0f); app.store.update { it.copy(track = null) }; settle(900)
-        Dock.drawn = null; look(whole)
-        assertNull("nothing plays: no bar", Dock.drawn)
         done()
     }
 }

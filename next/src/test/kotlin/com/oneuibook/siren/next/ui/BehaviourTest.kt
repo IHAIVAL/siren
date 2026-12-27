@@ -41,6 +41,7 @@ import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.Classic
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.Layout
+import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.PlayerLayout
 import com.oneuibook.siren.next.layout.SplitShare
 import com.oneuibook.siren.next.layout.WindowKind
@@ -283,8 +284,16 @@ abstract class BehaviourRig {
         return (p.l + 5f + (i + 0.5f) * (p.w - 10f) / slots) to p.cy
     }
 
-    /** The search field's place: the tabs' pill turned into it, or its own beside the standing bar. */
-    protected fun searchAt(g: Dock.Geo): LBox = g.stand?.field ?: g.pill
+    /** The search field's place: the tabs' pill turned into it, its own beside the standing bar, or the library column's. */
+    protected fun searchAt(g: Dock.Geo): LBox = columnAt(TAG_COLUMN_SEARCH).firstOrNull() ?: g.stand?.field ?: g.pill
+
+    /** A tablet on its side has the library's column in place of the tabs, and what plays along the foot (user card 12-27). */
+    protected fun hasColumn() = LibraryColumn.on(kind(), w)
+    protected fun columnAt(tag: String): List<LBox> = if (!hasColumn()) emptyList() else nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
+        .map { n -> n.positionInRoot.let { LBox.ltwh(it.x / d, it.y / d, n.size.width / d, n.size.height / d) } }
+
+    /** What the player shut goes down to: the music's bar beside the tabs, or the row along the foot. */
+    protected fun music(): LBox? = if (hasColumn()) PlayBar.box(spec()) else bar(w).mini
 
     /** On the music bar, clear of its ⏯: the standing bar's is the cover. */
     protected fun onMusic(g: Dock.Geo): Pair<Float, Float>? = g.mini?.let { m -> if (g.stand != null) Dock.standArt(m).let { it.cx to it.cy } else (m.l + 60f) to m.cy }
@@ -523,19 +532,27 @@ abstract class BehaviourRig {
         val slots = m.nav.places.value.size + 1
         val g = bar()
         val search = if (m.nav.searchLeft.value) 0 else slots - 1
-        val (sx, sy) = tabAt(g, search, slots)
+        val rows = columnAt(TAG_COLUMN_PLACE).map { it.cx to it.cy }
+        val (sx, sy) = if (hasColumn()) searchAt(g).let { it.cx to it.cy } else tabAt(g, search, slots)
         // (0.0.7 feedback 11: the search tab turns the pill into the search field, so B1 goes to the second tab and back;
         // search is B8)
         val second = com.oneuibook.siren.next.browse.NavTabs.tabOf(m.nav.places.value[1])
-        val (ex, ey) = tabAt(g, if (search == 0) 2 else 1, slots)
+        val (ex, ey) = rows.getOrNull(1) ?: tabAt(g, if (search == 0) 2 else 1, slots)
         tap(ex, ey)
         check("B1", "탭 누르면 페이지 바뀜 (두번째 탭)", m.tab == second, "tab=${m.tab} want=$second")
-        val (hx, hy) = tabAt(g, if (search == 0) 1 else 0, slots)
+        val (hx, hy) = rows.getOrNull(0) ?: tabAt(g, if (search == 0) 1 else 0, slots)
         tap(hx, hy)
         check("B1", "탭 누르면 페이지 바뀜 (홈)", m.tab == Tab.HOME, "tab=${m.tab}")
         // B7 (0.0.7 feedback 10, "하단바 터치시 강조 이동하는 애니메이션"): the chosen tab's capsule slides from Home to
         // the second tab over several frames (it was drawn on the new tab at once)
-        run {
+        // (the library's column, 12-27, has no capsule: the row of the page that is open is marked)
+        if (hasColumn()) {
+            fun marked() = nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_COLUMN_PLACE }.map { it.config.getOrNull(SemanticsProperties.Selected) == true }.withIndex().filter { it.value }.map { it.index }
+            val home = marked()
+            tap(ex, ey); settle(300)
+            check("B7", "보관함 열: 누른 줄에 표시가 옮겨 감", home == listOf(0) && marked() == listOf(1), "home=$home then=${marked()}")
+            tap(hx, hy)
+        } else run {
             settle(300); shot().recycle()
             val from = Dock.drawnLens
             val t = SystemClock.uptimeMillis()
@@ -569,7 +586,7 @@ abstract class BehaviourRig {
             val cleared = m.search.text.isEmpty() && m.tab == Tab.SEARCH && field()?.config?.getOrNull(SemanticsProperties.Focused) == true
             tap(p.r - 20f, p.cy); settle(600)
             check("B8", "검색 탭: 하단바가 검색창으로 바뀌고 입력이 검색어가 됨, ✕로 비우고 한 번 더 ✕로 원래 탭으로",
-                f0 != null && focused && inPill && typed == "blue" && cleared && m.tab == Tab.HOME && field() == null,
+                f0 != null && focused && inPill && typed == "blue" && cleared && m.tab == Tab.HOME && (if (hasColumn()) field()?.config?.getOrNull(SemanticsProperties.Focused) != true else field() == null),
                 "field=${f0?.boundsInRoot} focused=$focused inPill=$inPill typed=$typed cleared=$cleared tab=${m.tab} after=${m.search.text}")
         }
         m.go("home"); settle(1500)
@@ -1753,12 +1770,14 @@ abstract class BehaviourRig {
         // bar began to fade in, and slid back)
         run {
             settle(300); shot().recycle()
-            val x0 = Dock.drawn?.pill?.cx ?: -1f
+            // (or the library's column, 12-27: its rows)
+            fun tabs(): Float? = if (hasColumn()) columnAt(TAG_COLUMN_PLACE).firstOrNull()?.cx else Dock.drawn?.pill?.cx
+            val x0 = tabs() ?: -1f
             motion.run(motion.open, 0f)
             var worst = 0f; var last = x0; var n = 0
-            repeat(40) { Frames.run(16); root(act.window.decorView)?.measureAndLayoutForTest(); shot().recycle(); Dock.drawn?.pill?.cx?.let { worst = maxOf(worst, kotlin.math.abs(it - last)); last = it; n++ } }
+            repeat(40) { Frames.run(16); root(act.window.decorView)?.measureAndLayoutForTest(); shot().recycle(); tabs()?.let { worst = maxOf(worst, kotlin.math.abs(it - last)); last = it; n++ } }
             settle(800); shot().recycle()
-            val x1 = Dock.drawn?.pill?.cx ?: -1f
+            val x1 = tabs() ?: -1f
             check("S13", "스플릿: 플레이어를 하단바로 접을 때 탭 묶음이 제자리 (튀지 않음)", n > 10 && worst <= 4f && kotlin.math.abs(x1 - x0) <= 4f && motion.open.value <= 0.01f,
                 "from=$x0 to=$x1 worst step=$worst frames=$n open=${motion.open.value}")
             at(1f)
@@ -1874,8 +1893,8 @@ abstract class BehaviourRig {
         // comes back (old MainActivity.onBackPressed: np.close); Next's Back did nothing there
         back()
         settle(900)
-        check("S10", "스플릿에서 뒤로가기: 플레이어가 닫히고 음악 바가 돌아옴 (0.20.0과 같음)", motion.open.value <= 0.01f && bar(w).mini != null,
-            "open=${motion.open.value} mini=${bar(w).mini}")
+        check("S10", "스플릿에서 뒤로가기: 플레이어가 닫히고 음악 바가 돌아옴 (0.20.0과 같음)", motion.open.value <= 0.01f && music() != null,
+            "open=${motion.open.value} mini=${music()}")
         commonPlayerChecks()
         at(1f)
         if (kind() == WindowKind.TABLET_SPLIT) {
@@ -1935,8 +1954,7 @@ abstract class BehaviourRig {
             "open=${motion.open.value} expand=${motion.expand.value} share=${share()} least=$least")
         back()
         settle(900)
-        val g = bar(w)
-        val mini = g.mini
+        val mini = music()
         check("S6", "뒤로가기로 닫으면 하단 음악 바가 돌아옴", mini != null && bright(shot(), mini.l + 30f, mini.cy, 6f) > 40, "mini=$mini")
         if (mini != null) {
             tap(mini.l + 60f, mini.cy)
@@ -1945,7 +1963,7 @@ abstract class BehaviourRig {
             // in its own place (not in from the side), corners round on the way; let go past half, it opens
             at(0f)
             val rest = Layout.compute(spec(), com.oneuibook.siren.next.state.Progress(open = 1f), share()).pane
-            val g2 = bar(w); val m2 = g2.mini
+            val m2 = music()
             if (m2 == null) check("S9", "음악 바 위로 끌면 아래에서 올라옴", false, "no music bar")
             else {
                 val v = act.window.decorView
