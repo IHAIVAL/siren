@@ -145,3 +145,4 @@
 213	3.21.0	824f7ee	2026-12-26T21:52:50Z	siren-3.21.0-b213-824f7ee.apk	3.21.0: the test build with everything merged since 3.20.0
 214	3.22.0	21de0a8	2026-12-27T01:03:01Z	siren-3.22.0-b214-21de0a8.apk	3.22.0: docs: the first question on 3.21.0 is answered
 216	26.1227.1	422fb98	2026-12-27T06:23:51Z	siren-26.1227.1-b216-422fb98.apk	26.1227.1: docs: what the tablet's motion brought into the build
+218	26.1227.2	6460b48	2026-12-27T12:27:10Z	siren-26.1227.2-b218-6460b48.apk	26.1227.2: the test build after 26.1227.1: eleven branches together, checked for updating from 422fb98be
