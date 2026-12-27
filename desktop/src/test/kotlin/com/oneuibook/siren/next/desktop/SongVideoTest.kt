@@ -87,22 +87,22 @@ abstract class SongVideoRig : PcWindowRig() {
 /** A song's own video in the player where docs/PC_FEATURES_PLAN.md 6.4 puts it. */
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
 class SongVideoTest : SongVideoRig() {
-    @Test fun `all of it stands as large as there is room, on the cover's middle beside the lyrics`() {
+    @Test fun `all of it stands as large as there is room, in the middle over the card beside the lyrics`() {
         // (the numbers of docs/PC_FEATURES_PLAN.md 6.4)
-        for ((w, h, want) in listOf(Triple(1186f, 754f, (451f to 254f) to (1186f to 667f)), Triple(1280f, 672f, (398f to 224f) to (1117f to 628f)))) {
+        for ((w, h, want) in listOf(Triple(1186f, 754f, (534f to 300f) to (1186f to 667f)), Triple(1280f, 672f, (576f to 324f) to (1117f to 628f)))) {
             val beside = WholeSpot(w, h, true); val alone = WholeSpot(w, h, false)
             beside.film(16f / 9).let {
                 near("width", want.first.first, it.w); near("height", want.first.second, it.h)
-                near("across", beside.left + beside.cover / 2, it.left + it.w / 2); near("down", beside.top + beside.cover / 2, it.top + it.h / 2)
+                near("across", beside.left + beside.cover / 2, it.left + it.w / 2); near("down", beside.cardTop / 2, it.top + it.h / 2)
             }
             alone.film(16f / 9).let {
                 near("width", want.second.first, it.w); near("height", want.second.second, it.h)
                 near("across", w / 2, it.left + it.w / 2); near("down", 44f + (h - 44f) / 2, it.top + it.h / 2)
             }
-            // (upright, or nearly square: all of it too, no higher than the cover, no wider than the card)
+            // (upright, or nearly square: all of it too, over the card, no wider than the pane)
             for (shape in listOf(9f / 16, 1f, 4f / 3)) for (at in listOf(beside, alone)) at.film(shape).let {
                 near("shape", shape, it.w / it.h, 0.01f)
-                assertTrue("$shape: ${it.w} x ${it.h}", if (at === beside) it.w <= at.card + 0.1f && it.h <= at.cover + 0.1f else it.top >= 43.9f && it.top + it.h <= h + 0.1f && it.w <= w + 0.1f)
+                assertTrue("$shape: ${it.w} x ${it.h}", if (at === beside) it.w <= at.pane + 0.1f && it.top >= -0.1f && it.top + it.h <= at.cardTop + 0.1f else it.top >= 43.9f && it.top + it.h <= h + 0.1f && it.w <= w + 0.1f)
             }
         }
         // (over the whole screen it has the upper row's room too)
@@ -135,7 +135,7 @@ class SongVideoTest : SongVideoRig() {
         assertTrue("${film.said}", film.said.isEmpty())
     }
 
-    @Test fun `card and lyrics stay where they are, and the video is on the cover's middle`() {
+    @Test fun `card and lyrics stay where they are, and the video is as wide as the pane`() {
         start(words = true)
         ui { app.shell.whole(true) }
         play("v1")
@@ -146,7 +146,7 @@ class SongVideoTest : SongVideoRig() {
         until("no video") { moves() }
         look("video_beside", 0.6f) {}
         val at = WholeSpot(1280f, 720f, true).film(16f / 9)
-        shown()[0].let { near("left", at.left, it.left); near("top", at.top, it.top); near("width", at.w, it.width); near("height", at.h, it.height); near("the card's width", card.width, it.width) }
+        shown()[0].let { near("left", at.left, it.left); near("top", at.top, it.top); near("width", at.w, it.width); near("height", at.h, it.height); near("the pane's width", card.width + 32f, it.width) }
         assertEquals(card, find(TAG_CARD_PLAYER)); assertEquals(words, find(TAG_LYRICS))
         assertTrue("a sung line beside the lyrics", findAll(TAG_SUNG).isEmpty())
         // (fetched and drawn no larger than it stands)

@@ -56,11 +56,13 @@ import com.oneuibook.siren.next.desktop.design.SwitchedButton
 import com.oneuibook.siren.next.desktop.design.TAG_SIDE
 import com.oneuibook.siren.next.desktop.design.Tag
 import com.oneuibook.siren.next.desktop.design.Words
+import com.oneuibook.siren.next.desktop.design.canvasOf
 import com.oneuibook.siren.next.desktop.design.clock
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.tagInk
+import com.oneuibook.siren.next.desktop.design.turnCanvas
 import com.oneuibook.siren.next.desktop.design.under
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
 import com.oneuibook.siren.next.desktop.turnsVolume
@@ -78,6 +80,7 @@ internal const val TAG_BAR = "pc_bar"
 internal const val TAG_DEVICE = "pc_device"
 internal const val TAG_MINI_BUTTON = "pc_mini_button"
 internal const val TAG_VIDEO_CHIP = "pc_video_chip"
+internal const val TAG_CANVAS_CHIP = "pc_canvas_chip"
 
 /**
  * The playing song along the window's foot, always there: its cover, title and ♡; the buttons over the time; its quality, the lyrics,
@@ -145,6 +148,17 @@ internal fun VideoChip(p: Player, s: PlayerState, modifier: Modifier = Modifier)
     if (t == null || s.output.remote || !videos.has(t)) return
     val on = videos.wanted(t)
     Small(stringResource(R.string.video_chip), on, modifier.testTag(TAG_VIDEO_CHIP)) { videos.press(t, on, !savingBattery()) }
+}
+
+/** Canvas, in the same place: the settings' own switch for every song, on a song that has one or, while it is off, may have one ([canvasOf]). */
+@Composable
+internal fun CanvasChip(p: Player, s: PlayerState, modifier: Modifier = Modifier) {
+    val t = s.track ?: return
+    val app = p.app
+    // (its video stands there instead)
+    if (!s.output.remote && app.videos.has(t) && app.videos.wanted(t)) return
+    val on = canvasOf(app, t.id) ?: return
+    Small("Canvas", on, modifier.testTag(TAG_CANVAS_CHIP)) { if (!on) app.canvas.showCover(t.id, false); app.turnCanvas(!on) }
 }
 
 /** ⇄ ⏮ ▶ ⏭ ↻; [ground] and [glyph]: the round button's, [play] dp wide. [all]: with the two at the ends. */

@@ -266,6 +266,50 @@ class ShareWindowTest : PcWindowRig() {
         press("$TAG_SHARE_ROW:7"); until("more than one") { on() == (0..6).toList() }
     }
 
+    // (user 12-27 "가사 공유 새 창 엄청 버벅이네": three files at once after every line clicked, while the window was drawn)
+    @Test fun `files for dragging wait until nothing is changed any more, and a copy does not wait for them`() {
+        ready()
+        fun made() = File(app.cacheDir, "share").walk().count { it.name.endsWith(".png") }
+        ui { app.shareOut.settled = 600_000 }
+        lyrics()
+        for (i in listOf(3, 4, 5)) {
+            press("$TAG_SHARE_ROW:$i")
+            until("no pictures of it") { selected("$TAG_SHARE_ROW:$i") && enabled(R.string.pc_share_copy) }
+        }
+        shot("share_quick", 1f)
+        assertEquals("made for nobody", 0, made())
+        assertEquals(ShareCard.W, ImageIO.read(file(copied(1))).width)
+        assertEquals("the one that is copied", 1, made())
+        ui { app.shareOut.settled = 0 }
+        press("$TAG_SHARE_ROW:6")
+        until("not all of them can be dragged") { made() == 1 + shown().size }
+        shot("share_quick_after", 0.6f)
+        assertEquals("made once", 1 + shown().size, made())
+    }
+
+    @Test fun `films ask for a picture of the window when their next one is due, not at every one of the screen's`() {
+        ready()
+        lyrics()
+        press(words = words(R.string.share_kind_video))
+        until("no film to make") { enabled(R.string.pc_share_copy) }
+        shot("share_films", 1.5f)
+        fun asks(): Boolean { var on = false; repeat(3) { ui {} }; ui { on = scene.hasInvalidations() }; return on }
+        // (the scene's time is not the clock's: now and then the next one is due at once)
+        val again = (1..100).count {
+            val until = System.nanoTime() + 1_000_000_000
+            while (!asks()) { assertTrue("they stand still", System.nanoTime() < until); Thread.sleep(2) }
+            pass(0.034f)
+            asks()
+        }
+        assertTrue("asked for again at once: $again of 100", again < 50)
+        // (and they do go on)
+        val before = shot("share_films_one", 0.4f)
+        val after = shot("share_films_two", 0.4f)
+        val box = find(look(ShareCard.Look.GLASS))
+        val differs = (box.left.toInt() until box.right.toInt() step 2).any { x -> (box.top.toInt() until box.bottom.toInt() step 2).any { y -> before.getColor(x, y) != after.getColor(x, y) } }
+        assertTrue("they stand still", differs)
+    }
+
     @Test fun `the lyrics become a silent film, made once`() {
         ready()
         lyrics()

@@ -23,6 +23,7 @@ import com.oneuibook.siren.next.spotify.soloist.SoloistView
 import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
 import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist.Step
 import com.oneuibook.siren.next.desktop.shell.PcActions
+import com.oneuibook.siren.next.desktop.shell.TAG_BAR
 import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
@@ -329,6 +330,42 @@ class OnePcTest : PcWindowRig() {
                 assertTrue(app.link.peers.value.isNotEmpty() && !app.link.remote.on)
             }
         } finally { other.close(); wifi.cut() }
+    }
+
+    /** User 12-27, two screenshots: each of two PCs was "Siren PC (0581)" in the other's list. Neither is announced; a phone has a way to both. */
+    @Test fun `another PC the link does not reach goes by its own name, told by the phone`() {
+        listed = listOf(device("w2", "Siren PC (6167)", "Computer"), device("s2", "Siren PC (6167)", "Speaker"), tv).joinToString()
+        signIn()
+        val phone = phone()
+        var made: PcApp? = null
+        try {
+            EventQueue.invokeAndWait {
+                val other = PcApp(File(dir, "other"), com.oneuibook.siren.next.spotify.Http { _, _, _, _ -> error("no network") }, names = wifi.net, out = SongOut { rate, ahead, _ -> FakeOutput("other", rate, ahead) }).also { made = it }
+                SecureVault.seal = object : SecureVault.Seal { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed }
+                other.share.install(); other.link.install()
+                other.link.setName("거실PC")
+                phone.link.startPairing()
+                other.link.join((phone.link.core.now().pairing as Pairing.Showing).code)
+            }
+            waitFor("the other PC at the phone") { phone.link.peers.value.any { it.name == "거실PC" } }
+            // (the apps run on one machine: the other PC tells its name while the machine goes by that)
+            val mine = Pc.name
+            Pc.name = "거실PC"
+            EventQueue.invokeAndWait { made!!.link.tellOfMe() }
+            waitFor("its name on Connect, by way of the phone") { app.link.friends.value.any { it.name == "거실PC" && it.spotifyName == "Siren PC (6167)" } }
+            Pc.name = mine
+            assertEquals("the phone alone is in reach", listOf("승원의 Z Fold6"), app.link.peers.value.map { it.name })
+            has(tv, playing = true)
+            assertEquals(listOf("이 PC" to false, "승원의 Z Fold6" to false, "거실PC" to false, "TV" to true), rows())
+            has(device("s2", "Siren PC (6167)", "Speaker"), playing = true)
+            assertEquals(listOf("이 PC" to false, "승원의 Z Fold6" to false, "거실PC" to true, "TV" to false), rows())
+            assertEquals(Glyph.DEVICE_PC, last.single { it.checked }.glyph)
+            assertTrue(parts(TAG_BAR).toString(), parts(TAG_BAR).any { it.first == "거실PC" })
+            // (and with no phone near)
+            EventQueue.invokeAndWait { phone.link.setOn(false) }
+            waitFor("the phone gone") { app.link.peers.value.isEmpty() }
+            assertTrue("거실PC" to true in rows())
+        } finally { made?.close(); phone.close(); wifi.cut() }
     }
 
     /** User 12-27 "리모컨에서 음질 보아게 해달라니까": the phone was no remote of the link, but saw the PC, playing lossless, on Spotify Connect. */

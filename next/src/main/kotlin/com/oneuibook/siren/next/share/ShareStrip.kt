@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -25,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -206,13 +204,7 @@ internal fun Strip(s: Shots?, moving: Map<ShareCard.Look, ShareMotion>, chosen: 
     val scope = rememberCoroutineScope()
     val looks = s?.plans.orEmpty().map { it.look }
     val film = moving[looks.getOrNull(slide.plays)]
-    val clock = remember { mutableIntStateOf(0) }
-    LaunchedEffect(film) {
-        clock.intValue = 0
-        val n = film?.frames ?: return@LaunchedEffect
-        val from = withFrameNanos { it }
-        while (true) withFrameNanos { clock.intValue = ((it - from) * ShareMotion.FPS.toLong() / 1_000_000_000L % n).toInt() }
-    }
+    val clock = filmClock(film, film?.frames)
     val picked by rememberUpdatedState { i: Int -> looks.getOrNull(i)?.let(pick) ?: Unit }
     BoxWithConstraints(modifier.clipToBounds().pointerInput(slide) {
         fingerDrag(Orientation.Horizontal, grab = slide::grab, move = { slide.drag(it / density) }, letGo = { v -> slide.land(scope, v?.let { it / density }) { picked(it) } })

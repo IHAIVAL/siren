@@ -42,6 +42,16 @@ object DeviceNames {
     /** A name Siren's players on a PC have on Connect ([pcConnectName]). */
     fun isPcName(name: String): Boolean = PC.matches(name.trim())
 
+    /**
+     * The PC's own name in [name], where it is one of [pcConnectName]'s and has it; null: a short code, which nothing can be read from, or
+     * no Siren's player on a PC.
+     */
+    fun pcOwnName(name: String): String? =
+        PC_NAMED.matchEntire(name.trim())?.groupValues?.get(1)?.takeUnless { CODE.matches(it) }
+
+    private val PC_NAMED = Regex("^Siren PC \\((.+)\\)$")
+    private val CODE = Regex("[0-9A-F]{4}")
+
     /** [rawName] with a known model code replaced by its official name; "" for an empty or "unknown" name. */
     fun resolve(rawName: String?, manufacturer: String = "", ko: Boolean = korean()): String =
         deviceOfficialName(rawName.wire(), manufacturer.wire(), ko)

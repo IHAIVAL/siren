@@ -46,6 +46,7 @@ import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.soft
+import com.oneuibook.siren.next.desktop.shell.CardFace
 import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.settings.AppPrefs
 import com.oneuibook.siren.next.settings.Ground
@@ -65,6 +66,7 @@ internal fun groundRows(app: PcApp) = arrayOf(
 
 /** 설정 > 화면 > 플레이어, the phone's 플레이어 화면. */
 internal fun playerRows(app: PcApp): List<Settings> = listOf(Settings(R.string.pc_look_player,
+    Setting.Choice(R.string.pick_player_t, CardFace.entries.map { it.key to it.label }, R.string.pc_card_face_note, now = { CardFace.now.key }) { CardFace.set(app.prefs, CardFace.of(it)) },
     look(app, Looks.WAVE, R.string.seek_wave, R.string.pc_seek_wave_note) { Looks.wave },
     look(app, Looks.RAINBOW, R.string.badge_rainbow, R.string.pc_badge_rainbow_note) { Looks.rainbow },
     look(app, Looks.SHOW_TOTAL, R.string.show_total, R.string.pc_show_total_note) { Looks.showTotal },

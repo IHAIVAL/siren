@@ -27,12 +27,12 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /**
- * What lies behind the parts that are of glass, kept as it was drawn: over a moving picture white words are read on it blurred and
+ * What lies behind the parts that are of glass, kept as it was drawn: over a picture white words are read on it blurred and
  * dark (docs/PC_FEATURES_PLAN.md 6.4), whatever of it is a clip, a cover or a mirror.
  */
 @Stable
 internal class Behind(internal val layer: GraphicsLayer) {
-    /** Something moves behind them: only then are they of glass, and is anything kept. */
+    /** Only then are they of glass, and is anything kept. */
     var on by mutableStateOf(false)
     internal var at by mutableStateOf(Offset.Zero)
 }
@@ -74,6 +74,6 @@ internal fun Modifier.glass(b: Behind, shape: Shape, much: () -> Float, moves: (
     }
 }
 
-private const val BLUR = 22
+private const val BLUR = 28
 /** A white picture is dark enough under white words. */
 private const val DARK = 0.34f

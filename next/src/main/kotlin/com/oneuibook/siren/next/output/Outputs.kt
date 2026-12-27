@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.output
 
+import com.oneuibook.siren.next.core.ffi.Friend
 import com.oneuibook.siren.next.core.ffi.Peer
 import com.oneuibook.siren.next.spotify.Device
 import com.oneuibook.siren.next.spotify.DeviceNames
@@ -24,7 +25,11 @@ object Outputs {
         val current: Boolean get() = false
         /** [route] null: this phone's own speaker. */
         data class Local(val route: Route?, override val current: Boolean) : Row
-        data class Connect(val device: Device, override val current: Boolean) : Row
+        /** [friend]: the user's Siren whose own player it is, one out of the link's reach (else it is a [Siren]). */
+        data class Connect(val device: Device, override val current: Boolean, val friend: Friend? = null) : Row {
+            val name: String get() = connectName(device.name, friend)
+            val glyph: Glyph get() = friend?.let { sirenGlyph(it.form) } ?: connectGlyph(device.type, device.name)
+        }
         /** No Connect device to show, or the list could not be loaded ([limited]: Spotify's request limit). */
         data class ConnectNote(val limited: Boolean) : Row
         data object FindBluetooth : Row
@@ -78,6 +83,8 @@ object Outputs {
         sirens: List<Peer> = emptyList(),
         /** The Siren [output] names went away: back in the list it is one to pick again, not the one playing. */
         sirenLost: Boolean = false,
+        /** The user's Sirens ever heard of, in reach or not: only for names ([friendOf]). */
+        friends: List<Friend> = emptyList(),
     ): List<Row> {
         val here = !output.remote
         val others = routes.filter { it.kind != OutputDevice.Kind.THIS_PHONE }
@@ -108,10 +115,26 @@ object Outputs {
             // (2.10.3, user 12-14 screenshot: "다른 기기가 없어요" under the user's other Sirens listed just above it: said
             // only when there is no other device at all; Spotify's request limit is still said)
             if (list.isEmpty() && (connectLimited || sirens.isEmpty())) out += Row.ConnectNote(connectLimited)
-            list.forEach { d -> out += Row.Connect(d, output.remote && d.id == output.id) }
+            out += onePc(list.map { d -> Row.Connect(d, output.remote && d.id == output.id, friendOf(d.id, d.name, friends)) })
         }
         out += Row.FindBluetooth
         return out
+    }
+
+    /**
+     * A PC out of the link's reach stands there once too: of its Siren's two players and Spotify's own app on it (which goes by the PC's name),
+     * the one that plays, else the Siren's.
+     */
+    private fun onePc(rows: List<Row.Connect>): List<Row.Connect> {
+        fun names(r: Row.Connect) = setOfNotNull(r.name, DeviceNames.pcOwnName(r.device.name)).map { it.trim().lowercase(Locale.ROOT) }
+        val named = rows.filter { DeviceNames.isPcName(it.device.name) && (it.friend != null || DeviceNames.pcOwnName(it.device.name) != null) }
+        fun same(a: Row.Connect, b: Row.Connect) =
+            if (a in named && b in named) a.device.name == b.device.name && a.friend == b.friend
+            else (a in named || b in named) && names(a).any { it in names(b) }
+        val best = rows.sortedByDescending { (if (it.current) 2 else 0) + (if (it in named) 1 else 0) }
+        val kept = ArrayList<Row.Connect>()
+        best.forEach { r -> if (kept.none { same(it, r) }) kept += r }
+        return rows.filter { it in kept }
     }
 
     /**
@@ -128,6 +151,23 @@ object Outputs {
             ?: if (sirens.any { it.spotifyName.trim() == n }) null
             else sirens.singleOrNull { it.spotifyName.isEmpty() && it.form == DeviceForm.Form.PC.name && DeviceNames.pcConnectName(it.name.trim()) == n }
     }
+
+    /**
+     * As [ownerOf], among all the user's Sirens ever heard of: what the device is called, though the link does not reach it. Null too where
+     * two of different names go by that one.
+     */
+    fun friendOf(id: String, name: String, friends: List<Friend>): Friend? {
+        friends.firstOrNull { it.spotifyDevice.isNotEmpty() && it.spotifyDevice == id }?.let { return it }
+        val n = name.trim()
+        // (one device may be known by two ids of its own, an older one and the one it has now)
+        return if (n.isEmpty()) null else friends.filter { it.spotifyName.trim() == n }.takeIf { l -> l.distinctBy { it.name to it.form }.size == 1 }?.first()
+    }
+
+    private fun friendOf(output: OutputDevice, friends: List<Friend>): Friend? =
+        if (output.elsewhere && output.kind != OutputDevice.Kind.SIREN) friendOf(output.id, output.name, friends) else null
+
+    /** What the Connect device called [name] is shown as: [friend]'s name, the PC's own out of "Siren PC (…)", else [name]. */
+    private fun connectName(name: String, friend: Friend?): String = friend?.name ?: DeviceNames.pcOwnName(name) ?: name
 
     /** The Siren whose own player [output] is; null: it is none's. */
     private fun ownerOf(output: OutputDevice, sirens: List<Peer>): Peer? =
@@ -186,16 +226,18 @@ object Outputs {
      * The label of where the sound is now (§4): the Connect device, else the system's local route, else this phone. One of [sirens]
      * goes by the name and icon of its row in the list, its own Connect player too.
      */
-    fun label(output: OutputDevice, systemRoute: Route?, phone: Glyph = Glyph.DEVICE_PHONE, sirens: List<Peer> = emptyList()): OutputLabel = when {
+    fun label(output: OutputDevice, systemRoute: Route?, phone: Glyph = Glyph.DEVICE_PHONE, sirens: List<Peer> = emptyList(),
+              friends: List<Friend> = emptyList()): OutputLabel = when {
         output.kind == OutputDevice.Kind.SIREN -> OutputLabel(output.name, sirenGlyph(output.type))
         ownerOf(output, sirens) != null -> ownerOf(output, sirens)!!.let { OutputLabel(it.name, sirenGlyph(it.form)) }
-        output.remote -> OutputLabel(output.name, connectGlyph(output.type, output.name))
+        output.remote -> friendOf(output, friends).let { OutputLabel(connectName(output.name, it), it?.run { sirenGlyph(form) } ?: connectGlyph(output.type, output.name)) }
         systemRoute != null && systemRoute.kind != OutputDevice.Kind.THIS_PHONE -> OutputLabel(systemRoute.name, routeGlyph(systemRoute))
         else -> OutputLabel("", phone)
     }
 
     /** What [output] is called wherever another device is named: as [label] names it; "" when it has no name. */
-    fun nameOf(output: OutputDevice, sirens: List<Peer>): String = ownerOf(output, sirens)?.name ?: output.name
+    fun nameOf(output: OutputDevice, sirens: List<Peer>, friends: List<Friend>): String = ownerOf(output, sirens)?.name
+        ?: if (output.kind == OutputDevice.Kind.CONNECT) connectName(output.name, friendOf(output, friends)) else output.name
 
     /** Another Siren's icon by the form it says it is (a [DeviceForm.Form] name). */
     fun sirenGlyph(form: String): Glyph = DeviceForm.glyph(runCatching { DeviceForm.Form.valueOf(form) }.getOrDefault(DeviceForm.Form.PHONE))

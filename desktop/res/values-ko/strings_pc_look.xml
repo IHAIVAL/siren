@@ -11,4 +11,5 @@
     <string name="pc_badge_rainbow_note">음질 글자에 은은한 무지개색이 흘러요.</string>
     <string name="pc_art_change_note">창 전체 플레이어와 오른쪽 패널에서 커버가 바뀌는 모양이에요. Canvas나 움직이는 커버, 영상이 있는 곡은 그냥 겹쳐 바뀌어요.</string>
     <string name="pc_art_change_again">다시 보기</string>
+    <string name="pc_card_face_note">창 전체 플레이어의 조작부예요. 글자만은 판 없이 그림 위에 바로 놓이고, 커버 빛은 유리 판에 커버 색이 번져요. 이 PC에서만 바뀌고 휴대폰은 그대로예요.</string>
 </resources>

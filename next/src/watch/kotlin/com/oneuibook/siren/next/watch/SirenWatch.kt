@@ -185,9 +185,9 @@ private class PhonePlayer(private val app: SirenApp) : WatchDesk.Player {
     private var connect: List<Device>? = null
     private var limited = false
 
-    override val outputsChanged get() = combine(app.routes.now, app.link.peers) { _, _ -> }
+    override val outputsChanged get() = combine(app.routes.now, app.link.peers, app.link.friends) { _, _, _ -> }
     /** As the plateau's label ([com.oneuibook.siren.next.outputLabel]). */
-    override fun output(s: PlayerState) = Outputs.label(s.output, app.routes.now.value.current, Glyph.SPEAKER, app.link.peers.value)
+    override fun output(s: PlayerState) = Outputs.label(s.output, app.routes.now.value.current, Glyph.SPEAKER, app.link.peers.value, app.link.friends.value)
         .let { it.name.ifEmpty { app.getString(DeviceForm.labelRes(DeviceForm.of(app))) } to it.glyph.name }
 
     private fun rows() = pick.rows(connect, limited)
