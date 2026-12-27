@@ -294,7 +294,7 @@ private fun NowNames(p: Player, s: PlayerState, t: Track) {
             IconButton(BIcon.MORE, stringResource(R.string.pc_more), Modifier.menuAnchor("more"), ink = look.text, onClick = p.menus::more)
         }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            QualityTag(p, s, look.text2, Modifier.padding(end = 6.dp))
+            QualityTag(p, s, look.text2, Modifier.weight(1f, fill = false).padding(end = 6.dp), all = true)
             val from = when (Quality.source(s)) { Source.SPOTIFY -> R.string.nav_source_spotify; Source.YTM -> R.string.nav_source_ytm; Source.LOCAL -> R.string.pc_music; else -> null }
             if (from != null) Words(stringResource(from), ink(11.5f, look.text2))
         }

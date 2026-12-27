@@ -101,9 +101,12 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
         val first = if (lossless) rate.ifEmpty { kb } else kb.ifEmpty { rate }
         val second = if (lossless) kb else rate
         val lines = listOf(listOf(codec, first, second), listOf(codec, first), listOf(codec))
-            .map { l -> l.filter { it.isNotEmpty() }.joinToString(" ") }.distinct()
+            .map { l -> l.filter { it.isNotEmpty() }.distinct().joinToString(" ") }.distinct()
         return if (way.isEmpty()) lines else listOf("${lines[0]} · $way", if (way.any(Char::isDigit)) way else "$codec · $way", codec).distinct()
     }
+
+    /** The one of [steps] for a narrow place: the codec and one figure, also where one is all that is known (Spotify's lossless). */
+    fun short(): String = steps().let { if (it.size > 2) it[1] else it.first() }
 
     companion object {
         val SPOTIFY_WEB = Quality("AAC", 256, 0, 44.1f)
