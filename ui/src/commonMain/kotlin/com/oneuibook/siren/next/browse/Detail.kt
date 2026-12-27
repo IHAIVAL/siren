@@ -345,7 +345,7 @@ private fun ListBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, g
                 if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
                 itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t ->
                     if (i == tracks.size - SONGS_AHEAD) near()
-                    TrackRow(t, t.id in liked, { play(i, false) }, if (numbered) i + 1 else 0)
+                    TrackRow(t, t.id in liked, { play(i, false) }, if (numbered) i + 1 else 0, cols = if (shows || numbered) SongCols.NONE else songCols(form))
                 }
                 if (goesOn != null) item { Column(form.item) { goesOn { Skeleton.TrackRows(3, numbered = numbered) } } }
                 else if (tracks.isNotEmpty()) item {
@@ -363,7 +363,7 @@ private fun AlbumRow(form: CoverHeadForm, row: @Composable (wide: Boolean, timed
     val side = form.side
     when {
         // (b105 user "곡 줄바꿈이 튐": on the split's way the rows go from one form into the other with the head)
-        side == null -> AlbumRowMorph(if (form.morph) form.wideness else null, form.move?.toW, form.wide) { w -> row(w, false) }
+        side == null -> songCols(album = false).length.let { timed -> AlbumRowMorph(if (form.morph) form.wideness else null, form.move?.toW, form.wide) { w -> row(w, timed) } }
         // (beside the cover: one row all the way, [RowWay])
         !side.wideRows -> row(false, true)
         else -> androidx.compose.runtime.CompositionLocalProvider(LocalRowWay provides null) {

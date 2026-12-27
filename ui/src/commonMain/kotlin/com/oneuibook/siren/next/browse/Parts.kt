@@ -553,6 +553,8 @@ fun TrackRow(
     marks: List<Source> = emptyList(), line: String = it.subtitle, big: Boolean = false,
     /** The same song where a tap plays it, when that is another source's than the one the row came from (the search page, S3). */
     plays: BrowseItem = it,
+    /** What it says of the song besides, where its page is wide enough ([songCols]). */
+    cols: SongCols = SongCols.NONE,
 ) {
     val look = LocalLook.current
     val menu = LocalItemMenu.current
@@ -597,7 +599,9 @@ fun TrackRow(
         RowTail {
             AheadMark(ahead, look.text2)
             NetMark(it.id)
-            if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
+            if (cols.album > 0f) AlbumCell(it.albumName, cols, (way?.album ?: Modifier).alpha(faint))
+            LikedMark(liked, cols, way, say = "liked")
+            if (cols.length) LengthCell(it.durationMs, way?.time ?: Modifier)
             if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f)
         }
     }

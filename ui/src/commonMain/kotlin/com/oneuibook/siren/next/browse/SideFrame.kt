@@ -161,13 +161,27 @@ internal class RowWay(private val f: SideForm) {
         val p = m.measure(c)
         layout(p.width, p.height) { p.place(slack().roundToInt(), 0) }
     }
-    /** The song's length, which a row under a head doesn't have: it takes no room there, and goes out on the way. */
-    val length: Modifier = Modifier.layout { m, c ->
+    /** What the row beside the player hasn't ([stays]: it has): it takes no room there, and goes out on the way, where it was. */
+    private fun out(stays: Boolean): Modifier = Modifier.layout { m, c ->
         val p = m.measure(c.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-        val gone = f.overThere && f.stage != SideForm.Stage.REST
+        val gone = !stays && f.stage != SideForm.Stage.REST
         layout(if (gone) 0 else p.width, p.height) {
-            if (!f.over) p.placeWithLayer(if (gone) -p.width else 0, 0) { alpha = if (gone) 1f - f.k() else 1f }
+            if (!gone || f.stage != SideForm.Stage.BESIDE) p.placeWithLayer(if (gone) -p.width else 0, 0) { alpha = if (gone) 1f - f.k() else 1f }
         }
+    }
+    /** The song's length, which a row under a head doesn't have. */
+    val length: Modifier = out(!f.overThere)
+
+    // ---- the columns of a list's songs ([SongCols])
+    private val timed = f.to == null || f.toW!! >= SongCols.LENGTH_FROM
+    /** The album's name, in a list's row. */
+    val album: Modifier = out(f.to == null || f.listW1 >= SongCols.ALBUM_FROM)
+    /** The length there, at its very end. */
+    val time: Modifier = out(timed)
+    /** The ✓ before it, which goes to the end as it goes out. */
+    val mark: Modifier = if (timed) Modifier else Modifier.layout { m, c ->
+        val p = m.measure(c)
+        layout(p.width, p.height) { p.place(if (f.stage == SideForm.Stage.WAY) -(SongCols.LENGTH_W * (1f - f.k())).dp.roundToPx() else 0, 0) }
     }
     /** The line under it, as long as the row is now. */
     val line: Modifier = Modifier.graphicsLayer {

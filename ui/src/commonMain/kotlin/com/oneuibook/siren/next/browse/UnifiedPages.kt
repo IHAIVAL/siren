@@ -269,7 +269,7 @@ fun UnifiedListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, paddi
             if (rows == null) item { Skeleton.TrackRows(DETAIL_STANDINS) }
             else if (rows.isEmpty()) item { Caption(stringResource(R.string.empty)) }
             else itemsIndexed(rows, key = { i, it -> "$i:${it.item.uri}" }) { i, it ->
-                TrackRow(it.item, !recent || UnifiedHome.checkOf(it.item) in checks, { UnifiedPages.play(a, rows, i, false, r.title, from) }, marks = it.sources)
+                TrackRow(it.item, !recent || UnifiedHome.checkOf(it.item) in checks, { UnifiedPages.play(a, rows, i, false, r.title, from) }, marks = it.sources, cols = if (recent) SongCols.NONE else songCols())
             }
         }
         return

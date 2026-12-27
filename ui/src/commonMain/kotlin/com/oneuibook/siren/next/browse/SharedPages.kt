@@ -210,7 +210,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
         else {
             itemsIndexed(p.tracks, key = { i, e -> "$i:${e.uri}" }) { i, e ->
                 val it = e.toItem()
-                SharedRow(it, SharedPages.badgeOf(e), it.id in checks, i in gone, { play(i) }) { rowMenu = i }
+                SharedRow(it, SharedPages.badgeOf(e), it.id in checks, i in gone, songCols(form), { play(i) }) { rowMenu = i }
             }
             item(key = "count") { Box(form.item) { Caption(ctx.getString(R.string.n_tracks, p.tracks.size)) } }
         }
@@ -312,7 +312,7 @@ private fun AddSongsRow(onClick: () -> Unit) {
 
 /** A song of a shared playlist: picture, title and artist, the ✓, its source's badge, ⋯ (old trackRow + sourceBadgeView). */
 @Composable
-private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boolean, onClick: () -> Unit, onMore: () -> Unit) {
+private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boolean, cols: SongCols, onClick: () -> Unit, onMore: () -> Unit) {
     val look = LocalLook.current
     // (2.10.5, user 12-14 "공용 플리에 재생중 표기 없음": the player's song wears the other lists' mark, four bars over its
     // picture, moving while it plays, and its title in the accent ([TrackRow]))
@@ -334,7 +334,8 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boole
             BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = if (gone) look.text3 else look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         RowTail {
-        if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
+        if (cols.album > 0f) AlbumCell(it.albumName, cols, way?.album ?: Modifier)
+        LikedMark(liked, cols, way)
         // (old sourceBadgeView: the source's colour at 22 % (14 % light) inside, 36 % on the rim, its icon at 12.5dp)
         // (b97, user 12-12 "위에건 유튜브 뮤직인데 스포티 로고로 뜸": each entry's own source; YouTube Music's red play mark)
         val col = when (badge) { Source.LOCAL -> look.accent; Source.YTM -> SharedPages.YTM_RED; else -> SharedPages.SPOTIFY_GREEN }
@@ -342,6 +343,7 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boole
             .border(0.75.dp, col.copy(alpha = 0.36f), CircleShape), contentAlignment = Alignment.Center) {
             Icon(when (badge) { Source.LOCAL -> BIcon.NOTE; Source.YTM -> BIcon.PLAY_SMALL; else -> BIcon.SPOTIFY }, col, Modifier.size(15.dp), size = 12.5f)
         }
+        if (cols.length) LengthCell(it.durationMs, way?.time ?: Modifier)
         Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, onMore, tip = stringResource(R.string.a11y_more)), size = 18f)
         }
     }

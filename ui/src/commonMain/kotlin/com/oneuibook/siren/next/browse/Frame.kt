@@ -295,6 +295,8 @@ class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true, val start: Dp = 
                val whole: Dp = start + end,
                /** A rail's cards are at least this wide, dp. */
                val cards: Int = 0,
+               /** Its lists' songs say their album and their length ([SongCols]). */
+               val songs: Boolean = false,
                /** Where the page stands now: at [start], or on its way there with what is beside it. Null: nothing is beside it. */
                val startNow: (() -> Dp)? = null)
 

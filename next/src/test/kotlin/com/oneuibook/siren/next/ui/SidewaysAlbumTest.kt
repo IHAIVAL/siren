@@ -49,7 +49,7 @@ abstract class SidewaysPages : SmallMotionRig() {
         settle(600); m.open(Route.Detail(item)); settle(2000)
     }
 
-    private fun placed(n: SemanticsNode): LBox = n.positionInRoot.let { LBox.ltwh(it.x / dd, it.y / dd, n.size.width / dd, n.size.height / dd) }
+    protected fun placed(n: SemanticsNode): LBox = n.positionInRoot.let { LBox.ltwh(it.x / dd, it.y / dd, n.size.width / dd, n.size.height / dd) }
     /** Where all of the node tagged [tag] is, dp, also what is outside the window of it. */
     protected fun part(tag: String): LBox = partIfMade(tag) ?: error("no $tag")
     /** [part], null while its list has let it go. */

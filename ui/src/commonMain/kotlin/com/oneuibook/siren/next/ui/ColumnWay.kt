@@ -58,7 +58,7 @@ internal class ColumnWay(area: Float, private val open: () -> Float) {
     /** What is beside a page in an [area] with the player standing there ([beside]) or not. */
     fun head(area: Float, beside: Boolean): PageHead {
         val at = rest(beside)
-        return PageHead(start = at.dp, end = (area - at - LibraryColumn.page(area, at)).dp, whole = LibraryColumn.NAMED_W.dp, cards = LibraryColumn.CARD_MIN, startNow = { width().dp })
+        return PageHead(start = at.dp, end = (area - at - LibraryColumn.page(area, at)).dp, whole = LibraryColumn.NAMED_W.dp, cards = LibraryColumn.CARD_MIN, songs = true, startNow = { width().dp })
     }
 
     /** The pages' way to an [area] beside the player ([SplitMove]), whose handle leaves them [lines] at its places. */

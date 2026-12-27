@@ -195,7 +195,7 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
             }
         }
         itemsIndexed(all, key = { i, it -> "$i:${it.uri}" }) { i, it ->
-            if (tracks) TrackRow(it, it.id in liked, { m.playList(a, r.kind, all, i) })
+            if (tracks) TrackRow(it, it.id in liked, { m.playList(a, r.kind, all, i) }, cols = if (r.kind == Keeps.LIKED) songCols() else SongCols.NONE)
             else EntityRow(it) { m.openItem(it, a) }
         }
         val f = list.failed

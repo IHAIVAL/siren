@@ -115,7 +115,7 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
             Column {
                 val t = tracks[i]
                 if (discHeads && (i == 0 || tracks[i - 1].disc != t.disc)) DiscHead(t.disc, i == 0)
-                TrackRow(it, it.id in checks, { play(i, false) }, lead = if (numbers) (if (t.trackNo > 0) t.trackNo.toString() else "–") else null)
+                TrackRow(it, it.id in checks, { play(i, false) }, lead = if (numbers) (if (t.trackNo > 0) t.trackNo.toString() else "–") else null, cols = songCols(form, album = false))
             }
         }
         item(key = "count") { Box(form.item) { Caption(stringResource(R.string.n_tracks, tracks.size) + " · " + stringResource(R.string.n_minutes, tracks.sumOf { it.durationMs } / 60000)) } }
