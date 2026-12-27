@@ -20,7 +20,6 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sign
 
 /**
  * The player's stage: the album background (blur, glows, tint; old drawImmersiveBack0) over the pane, the cover's
@@ -462,35 +461,41 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
     private val maskP = Paint().apply { blendMode = BlendMode.DST_IN }
     private val sheetPen = MirrorCanvas.Pen()
 
+    private val melted by lazy(LazyThreadSafetyMode.NONE) { MeltedSheet() }
+
     /**
      * The sheet laid so its cover cell is the cover, clipped to the pane (no sharp band at the edges any more: b30 "미러
      * 꼬라지", the mirror blurs from the cover's edge on). Where the pane
      * has room beside the cover (24dp or more), the inner half of that room is mirror and the outer half melts into the
-     * album background (user 12-03 20:31). [a]: their strength, that of the one layer they melt in: a second one round it
-     * held nothing else, a window's worth of pixels on every frame of the lyrics' way (docs/STUTTER_ROUND5_PLAN.md §10-4).
+     * album background (user 12-03 20:31). [a]: their strength. All of it is one paint ([MeltedSheet]): no layer off the screen.
      */
     private fun mirrors(c: Canvas, sheet: MirrorCanvas.Sheet, a: Float) {
         if (Without.MIRROR.now) return
-        val was = c.save()
-        val k = if (a < 0.999f) (255f * a).roundToInt() else 255
-        if (Trial.STAGE_LAYER.now && k < 255) { c.saveLayerAlpha(rect, k); c.saveLayer(rect, null) } else c.saveLayerAlpha(rect, k)
-        val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage.mirror")
-        MirrorCanvas.draw(c, sheet, art, 1f, sheetPen)
-        com.oneuibook.siren.next.ci.FrameStats.end("stage.mirror", t0)
+        val strong = if (a < 0.999f) (255f * a).roundToInt() else 255
         // (on the way between two places it goes from as it is in the one to as it is in the other: it was there whole in the one
         // frame in which the room came to be enough, and the pane's edge took another colour, STUTTER_ROUND3_PLAN.md §9)
         val t = onWay(rect.width())
-        val a = wayFrom?.beside?.invoke(); val b = wayTo?.beside?.invoke()
-        if (a == null || b == null) {
-            val d = 1f / density
-            sideMelt(c, rect.left, edges.left, melts((edges.left - rect.left) * d))
-            sideMelt(c, rect.right, edges.right, melts((rect.right - edges.right) * d))
-        } else {
-            val k = t * t * (3f - 2f * t)
-            sideMelt(c, rect.left, edges.left, melts(a.first) + (melts(b.first) - melts(a.first)) * k)
-            sideMelt(c, rect.right, edges.right, melts(a.second) + (melts(b.second) - melts(a.second)) * k)
-        }
-        alongMelt(c, art.bottom, rect.bottom, if (phone) Mirror.MELT_PHONE else Mirror.MELT)
+        val from = wayFrom?.beside?.invoke(); val to = wayTo?.beside?.invoke()
+        val d = 1f / density; val e = t * t * (3f - 2f * t)
+        val left = if (from == null || to == null) melts((edges.left - rect.left) * d) else melts(from.first) + (melts(to.first) - melts(from.first)) * e
+        val right = if (from == null || to == null) melts((rect.right - edges.right) * d) else melts(from.second) + (melts(to.second) - melts(from.second)) * e
+        val under = if (phone) Mirror.MELT_PHONE else Mirror.MELT
+        if (!MeltedSheet.CAN || Trial.MIRROR_LAYER.now || Trial.STAGE_LAYER.now) { mirrorsInLayer(c, sheet, strong, left, right, under); return }
+        val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage.mirror")
+        melted.draw(c, sheet, rect, art, edges, under, Mirror.MELT_TOP, left, right, strong)
+        com.oneuibook.siren.next.ci.FrameStats.end("stage.mirror", t0)
+    }
+
+    /** The same in a layer of its own, as it was up to 26.1227.1: on an Android that cannot do it in one paint, and to be measured against ([Trial]). */
+    private fun mirrorsInLayer(c: Canvas, sheet: MirrorCanvas.Sheet, strong: Int, left: Float, right: Float, under: Float) {
+        val was = c.save()
+        if (Trial.STAGE_LAYER.now && strong < 255) { c.saveLayerAlpha(rect, strong); c.saveLayer(rect, null) } else c.saveLayerAlpha(rect, strong)
+        val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage.mirror")
+        MirrorCanvas.draw(c, sheet, art, 1f, sheetPen)
+        com.oneuibook.siren.next.ci.FrameStats.end("stage.mirror", t0)
+        sideMelt(c, rect.left, edges.left, left)
+        sideMelt(c, rect.right, edges.right, right)
+        alongMelt(c, art.bottom, rect.bottom, under)
         alongMelt(c, art.top, rect.top, Mirror.MELT_TOP)
         c.restoreToCount(was)
     }
@@ -504,18 +509,9 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
      */
     private fun alongMelt(c: Canvas, edge: Float, far: Float, melt: Float) {
         val len = far - edge
-        val al = kotlin.math.abs(len)
-        if (al < 2f || melt <= 0f) return
-        val meltLen = max(al * melt, min(al, art.width() * 0.75f))
-        val end = edge + kotlin.math.sign(len) * meltLen
-        val n = 32
-        val cols = IntArray(n + 1); val at = FloatArray(n + 1)
-        for (i in 0..n) {
-            val u = i / n.toFloat()
-            at[i] = u
-            cols[i] = Ui.alpha(BLACK, 1f - u * u * (3f - 2f * u))
-        }
-        maskP.shader = LinearGradient(0f, edge, 0f, end, cols, at, Shader.TileMode.CLAMP)
+        if (abs(len) < 2f || melt <= 0f) return
+        val (cols, at) = MeltedSheet.along()
+        maskP.shader = LinearGradient(0f, edge, 0f, edge + MeltedSheet.length(len, art.width(), melt), cols, at, Shader.TileMode.CLAMP)
         c.drawRect(rect.left, min(edge, far), rect.right, max(edge, far), maskP)
         maskP.shader = null
     }
@@ -526,14 +522,7 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
     /** The room between the pane's edge [outer] and the cover's [inner]: whole up to its middle, then melting out, [k] of the way. */
     private fun sideMelt(c: Canvas, outer: Float, inner: Float, k: Float) {
         if (k <= 0f || abs(outer - inner) < 1f) return
-        val n = 9
-        val cols = IntArray(n + 1); val at = FloatArray(n + 1)
-        cols[0] = BLACK; at[0] = 0f
-        for (i in 1..n) {
-            val t = i / n.toFloat()
-            at[i] = 0.5f + 0.5f * t
-            cols[i] = Ui.alpha(BLACK, 1f - k * t * t * (3f - 2f * t))
-        }
+        val (cols, at) = MeltedSheet.beside(k)
         maskP.shader = LinearGradient(inner, 0f, outer, 0f, cols, at, Shader.TileMode.CLAMP)
         c.drawRect(min(outer, inner), rect.top, max(outer, inner), rect.bottom, maskP)
         maskP.shader = null

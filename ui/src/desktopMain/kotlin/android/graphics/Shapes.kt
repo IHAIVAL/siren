@@ -47,6 +47,12 @@ class Matrix {
     fun setTranslate(x: Float, y: Float) { sx = 1f; sy = 1f; tx = x; ty = y }
     fun postScale(x: Float, y: Float): Boolean { sx *= x; sy *= y; tx *= x; ty *= y; return true }
     fun postTranslate(x: Float, y: Float): Boolean { tx += x; ty += y; return true }
+    /** [r] is where this lays it. */
+    fun mapRect(r: RectF): Boolean {
+        val x0 = r.left * sx + tx; val x1 = r.right * sx + tx; val y0 = r.top * sy + ty; val y1 = r.bottom * sy + ty
+        r.set(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1))
+        return true
+    }
     internal fun skia() = org.jetbrains.skia.Matrix33(sx, 0f, tx, 0f, sy, ty, 0f, 0f, 1f)
 }
 

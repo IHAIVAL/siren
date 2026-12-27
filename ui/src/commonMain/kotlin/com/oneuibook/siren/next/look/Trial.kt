@@ -18,6 +18,11 @@ enum class Trial {
     PAGE_LAYER,
     /** The strip under the player drawn anew, and its shadow blurred anew, whenever it is at another place ([com.oneuibook.siren.next.ui.Strip]). */
     STRIP_AGAIN,
+    // The same of 26.1227.1.
+    /** The stage's mirror and its melts drawn over one another in a layer as large as the window ([MeltedSheet]). */
+    MIRROR_LAYER,
+    /** The backing of a page's header bar in a layer as large as the page, there or not ([com.oneuibook.siren.next.browse.PageFrame]). */
+    BAR_BACK,
     // What is seen, left out or changed for as long as it is measured without.
     /** The stage's mirrors gone, or there, from one frame to the next: no layer for them on the way. */
     STAGE_AT_ONCE,
@@ -32,6 +37,8 @@ enum class Trial {
     companion object {
         /** [STAGE_LAYER], [PAGE_LAYER] and [STRIP_AGAIN]: as 3.22.0 drew. */
         val AS_IT_WAS = setOf(STAGE_LAYER, PAGE_LAYER, STRIP_AGAIN)
+        /** [MIRROR_LAYER] and [BAR_BACK]: as 26.1227.1 drew. */
+        val AS_LATELY = setOf(MIRROR_LAYER, BAR_BACK)
         private var bits by stateForAll { mutableIntStateOf(0) }
         fun set(what: Set<Trial>) { bits = what.fold(0) { b, t -> b or (1 shl t.ordinal) } }
     }
