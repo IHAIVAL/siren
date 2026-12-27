@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use siren_match::fallback::Want;
 use siren_sources::ytm::is_video_id;
 use siren_sources::ytm::picture::FilmWant;
 use siren_sources::ytm::range::{Fault, Range, Runner, threads};
@@ -236,6 +237,25 @@ impl YtmStreams {
     /// how fast the bytes come. Nothing is shown or kept.
     pub fn probe_picture(&self, video: String) -> YtmProbe {
         self.streams.probe_picture(&video).into()
+    }
+
+    /// The self test's look at a known song on ordinary YouTube (docs/YT_PLAIN_PLAN.md): its official recording searched for,
+    /// and whether its sound goes on past the first megabyte. Nothing is played or kept.
+    pub fn probe_plain(&self, title: String, artist: String, duration_ms: i64) -> YtmProbe {
+        let album = String::new();
+        self.streams
+            .probe_plain(&Want {
+                title,
+                artist,
+                album,
+                duration_ms,
+            })
+            .into()
+    }
+
+    /// The same for a video already known.
+    pub fn probe_past(&self, video: String) -> YtmProbe {
+        self.streams.probe_past(&video).into()
     }
 
     pub fn last(&self) -> YtmLast {

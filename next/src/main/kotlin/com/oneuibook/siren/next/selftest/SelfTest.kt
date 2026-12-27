@@ -1375,6 +1375,30 @@ object SelfTest {
         val st = com.oneuibook.siren.next.ytm.YtmStream.starts.lines()
         add("youtube music", "start times: last songs").done("PASS",
             if (st.isEmpty()) "no song started since the app started" else st.size.toString() + " events", st.joinToString("\n").ifEmpty { null })
+        plainYouTube()
+    }
+
+    /**
+     * docs/YT_PLAIN_PLAN.md P0 (user 12-27 17:01 KST "구독없이 유튜브로만 안되는건가 이게", 22:26 "비공식으로"): for an account without a
+     * membership, whether the same official recording is found on ordinary YouTube and whether its sound goes on after the
+     * first megabyte (about a minute), which the cloud and a browser cannot tell. Last of YouTube's items: it asks the
+     * signed-in player too, whose own row above tells of the songs played. No address, token, cookie or account.
+     */
+    private fun plainYouTube() {
+        val stream = com.oneuibook.siren.next.ytm.YtmStream
+        val who = when {
+            !com.oneuibook.siren.next.ytm.YtmAuth.signedIn -> "signed out"
+            com.oneuibook.siren.next.ytm.Ytm.session?.takes == false -> "signed in, account NOT taken"
+            else -> "signed in; songs " + com.oneuibook.siren.next.ytm.YtmItx.accountLine()
+        }
+        val asks = stream.PLAIN_SONGS.map { s -> "official audio of '${s.title}'" to { stream.probePlain(s) } } +
+            ("a lyric video" to { stream.probePast(stream.PLAIN_VIDEO) })
+        for ((name, ask) in asks) {
+            val it = add("youtube music", "ordinary YouTube: $name")
+            val t0 = SystemClock.elapsedRealtime()
+            val p = try { ask() } catch (e: Throwable) { com.oneuibook.siren.next.ytm.YtmStream.Probe("FAIL", "stopped: " + e.javaClass.simpleName, "") }
+            it.done(p.status, p.summary, who + "\n" + p.detail, SystemClock.elapsedRealtime() - t0)
+        }
     }
 
     /**

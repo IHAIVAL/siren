@@ -1,0 +1,1989 @@
+{
+ "format": 1,
+ "area": "match",
+ "topic": "plain-official",
+ "kotlin": "siren_match::plain::official (the video taken, and whether its credits are to be read first)",
+ "cases": [
+  {
+   "name": "the first row is it",
+   "in": {
+    "want": {
+     "title": "BLOODY STREAM",
+     "artist": "Coda",
+     "durationMs": 261600
+    },
+    "found": [
+     {
+      "id": "hmpJqJLsR48",
+      "title": "BLOODY STREAM",
+      "owner": "Coda - Topic",
+      "seconds": 262,
+      "snippet": "Provided to YouTube by NexTone Inc. BLOODY STREAM · Coda · Saori Kodama · 大森俊之 · 大森俊之 BLOO"
+     },
+     {
+      "id": "xEebirNGB1A",
+      "title": "BLOODY STREAM (JOJO BIZARRE'S ADVENTURE)",
+      "owner": "Tuuh - Topic",
+      "seconds": 93,
+      "snippet": "Provided to YouTube by Virgin Music Group BLOODY STREAM (JOJO BIZARRE'S ADVENTURE) · Tuuh "
+     },
+     {
+      "id": "ARCwxBLJDjE",
+      "title": "BLOODY STREAM (instrumental)",
+      "owner": "Coda - Topic",
+      "seconds": 261,
+      "snippet": "Provided to YouTube by NexTone Inc. BLOODY STREAM (instrumental) · Coda · Saori Kodama · 大"
+     },
+     {
+      "id": "l0wMC9bdNNM",
+      "title": "BLOODY STREAM ～mito remix ver.～",
+      "owner": "Coda - Topic",
+      "seconds": 310,
+      "snippet": "Provided to YouTube by NexTone Inc. BLOODY STREAM ～mito remix ver.～ · Coda · Saori Kodama "
+     },
+     {
+      "id": "e24KeAFYx24",
+      "title": "BLOODY STREAM ORIGINAL KARAOKE",
+      "owner": "Coda - Topic",
+      "seconds": 261,
+      "snippet": "Provided to YouTube by NexTone Inc. BLOODY STREAM ORIGINAL KARAOKE · Coda · Saori Kodama ·"
+     },
+     {
+      "id": "L4JEoK1GV0k",
+      "title": "BLOODY STREAM ～mito remix ver.～ ORIGINAL KARAOKE",
+      "owner": "Coda - Topic",
+      "seconds": 310,
+      "snippet": "Provided to YouTube by NexTone Inc. BLOODY STREAM ～mito remix ver.～ ORIGINAL KARAOKE · Cod"
+     },
+     {
+      "id": "JcQyL3-efig",
+      "title": "Bloody Stream (From \"JoJo's Bizarre Adventure\". Originally Performed by Coda)",
+      "owner": "Release - Topic",
+      "seconds": 264,
+      "snippet": "Provided to YouTube by IIP-DDS Bloody Stream (From \"JoJo's Bizarre Adventure\". Originally "
+     },
+     {
+      "id": "fBDc4j125hU",
+      "title": "BLOODY STREAM (JOJO BIZARRE'S ADVENTURE)",
+      "owner": "Nordex",
+      "seconds": 93,
+      "snippet": "Provided to YouTube by Virgin Music Group BLOODY STREAM (JOJO BIZARRE'S ADVENTURE) · Norde",
+      "artistBadge": true
+     },
+     {
+      "id": "YSMw19RPwoI",
+      "title": "BLOODY STREAM",
+      "owner": "Coda Piano Trio - Topic",
+      "seconds": 281,
+      "snippet": "Provided to YouTube by FIREWORKS BLOODY STREAM · Coda Piano Trio Coda Piano Trio ℗ 2021 FI"
+     },
+     {
+      "id": "_lvoK4d1JHs",
+      "title": "Bloody Stream (From \"Jojo's Bizarre Adventure: Battle Tendency\")",
+      "owner": "CyYu - Topic",
+      "seconds": 263,
+      "snippet": "Provided to YouTube by IIP-DDS Bloody Stream (From \"Jojo's Bizarre Adventure: Battle Tende"
+     },
+     {
+      "id": "m0QmFk0uUgc",
+      "title": "Bloody Stream (From \"JoJo's Bizarre Adventure\")",
+      "owner": "Release - Topic",
+      "seconds": 263,
+      "snippet": "Provided to YouTube by Horus Music Limited Bloody Stream (From \"JoJo's Bizarre Adventure\")"
+     },
+     {
+      "id": "2paB9mh0T9w",
+      "title": "Bloody Stream (Extended)",
+      "owner": "MasakoXtreme - Topic",
+      "seconds": 334,
+      "snippet": "Provided to YouTube by DistroKid Bloody Stream (Extended) · MasakoXtreme Bloody Stream ℗ M"
+     }
+    ]
+   },
+   "out": {
+    "take": "hmpJqJLsR48"
+   }
+  },
+  {
+   "name": "the first row, another script",
+   "in": {
+    "want": {
+     "title": "アイドル",
+     "artist": "YOASOBI",
+     "durationMs": 213000
+    },
+    "found": [
+     {
+      "id": "m9SMT5ipbxk",
+      "title": "アイドル",
+      "owner": "YOASOBI",
+      "seconds": 214,
+      "snippet": "Provided to YouTube by The Orchard Enterprises アイドル · YOASOBI · Ayase アイドル ℗ 2023 YOASOBI ",
+      "artistBadge": true
+     },
+     {
+      "id": "IzJ_ioBHrPU",
+      "title": "Idol",
+      "owner": "YOASOBI",
+      "seconds": 214,
+      "snippet": "Provided to YouTube by The Orchard Enterprises Idol · YOASOBI · Ayase · Konnie Aoki Idol ℗",
+      "artistBadge": true
+     },
+     {
+      "id": "msJrm-4qtJs",
+      "title": "アイドル (YOASOBI 5th ANNIVERSARY DOME LIVE 2024 “超現実”)",
+      "owner": "YOASOBI",
+      "seconds": 288,
+      "snippet": "Provided to YouTube by The Orchard Enterprises アイドル (YOASOBI 5th ANNIVERSARY DOME LIVE 202",
+      "artistBadge": true
+     },
+     {
+      "id": "9UYh8sOCjYw",
+      "title": "ツバメ (feat. ミドリーズ)",
+      "owner": "YOASOBI",
+      "seconds": 217,
+      "snippet": "Provided to YouTube by The Orchard Enterprises ツバメ (feat. ミドリーズ) · YOASOBI · ミドリーズ · Ayase",
+      "artistBadge": true
+     },
+     {
+      "id": "lkBsQjXthT8",
+      "title": "HEART BEAT",
+      "owner": "YOASOBI",
+      "seconds": 336,
+      "snippet": "Provided to YouTube by The Orchard Enterprises HEART BEAT · YOASOBI · Ayase HEART BEAT ℗ 2",
+      "artistBadge": true
+     },
+     {
+      "id": "zJ1WRk5HbAc",
+      "title": "Idol",
+      "owner": "Onsa Media - Topic",
+      "seconds": 216,
+      "snippet": "Provided to YouTube by Onsa Media Idol · Onsa Media Idol ℗ 2026 Onsa Media Released on: 20"
+     },
+     {
+      "id": "xhgYtfanNLA",
+      "title": "セブンティーン",
+      "owner": "YOASOBI",
+      "seconds": 200,
+      "snippet": "Provided to YouTube by The Orchard Enterprises セブンティーン · YOASOBI · Ayase はじめての - EP ℗ 2023",
+      "artistBadge": true
+     },
+     {
+      "id": "EMl5rz7jSlE",
+      "title": "Idol",
+      "owner": "Raon",
+      "seconds": 215,
+      "snippet": "Provided to YouTube by Universal Music Group Idol · Raon RA:ONLY vol.2 ℗ 2023 Accelers, In",
+      "artistBadge": true
+     },
+     {
+      "id": "dDnXpnqYwN4",
+      "title": "アイドル Yoasobi",
+      "owner": "Get A Better Beat",
+      "seconds": 171,
+      "snippet": "Provided to YouTube by TuneCore アイドル Yoasobi · Get A Better Beat アイドル Yoasobi ℗ 2024 Get a",
+      "artistBadge": true
+     },
+     {
+      "id": "6Vmm-bPdECU",
+      "title": "New me",
+      "owner": "YOASOBI",
+      "seconds": 207,
+      "snippet": "Provided to YouTube by The Orchard Enterprises New me · YOASOBI · Ayase New me ℗ 2024 YOAS",
+      "artistBadge": true
+     },
+     {
+      "id": "M4-XU0a2hf0",
+      "title": "勇者",
+      "owner": "YOASOBI",
+      "seconds": 195,
+      "snippet": "Provided to YouTube by The Orchard Enterprises 勇者 · YOASOBI · Ayase THE BOOK 3 ℗ 2023 YOAS",
+      "artistBadge": true
+     },
+     {
+      "id": "FQySyHugacs",
+      "title": "ミスター",
+      "owner": "YOASOBI",
+      "seconds": 186,
+      "snippet": "Provided to YouTube by The Orchard Enterprises ミスター · YOASOBI · Ayase はじめての - EP ℗ 2023 YO",
+      "artistBadge": true
+     }
+    ]
+   },
+   "out": {
+    "take": "m9SMT5ipbxk"
+   }
+  },
+  {
+   "name": "a common word by its artist, not by the others",
+   "in": {
+    "want": {
+     "title": "Lemon",
+     "artist": "Kenshi Yonezu",
+     "durationMs": 255000
+    },
+    "found": [
+     {
+      "id": "3NNhrqHZqlI",
+      "title": "Lemon",
+      "owner": "Kenshi Yonezu  米津玄師",
+      "seconds": 257,
+      "snippet": "Provided to YouTube by Sony Music Labels Inc. Lemon · Kenshi Yonezu Lemon ℗ 2018 Sony Musi",
+      "artistBadge": true
+     },
+     {
+      "id": "27qbfxakISw",
+      "title": "Lemon (Kenshi Yonezu 2018)",
+      "owner": "Flower far",
+      "seconds": 287,
+      "snippet": "Released on: 2026-05-08 Lyricist: Kenshi Yonezu Composer: Kenshi Yonezu Auto-generated by ",
+      "artistBadge": true
+     },
+     {
+      "id": "7Mt8wYmEcis",
+      "title": "Lemon (Instrumental)",
+      "owner": "KPH - Topic",
+      "seconds": 216,
+      "snippet": "Provided to YouTube by Ditto Music Lemon (Instrumental) · KPH Lemon (Instrumental) ℗ KPH R"
+     },
+     {
+      "id": "copEvCkA9cc",
+      "title": "Lemon",
+      "owner": "遊助 公式 YouTube チャンネル",
+      "seconds": 295,
+      "snippet": "Provided to YouTube by Sony Music Labels Inc. Lemon · Yusuke Lemon Complete Pack ℗ 2013 So",
+      "artistBadge": true
+     },
+     {
+      "id": "PdwLBGiSFy8",
+      "title": "Lemon",
+      "owner": "Release - Topic",
+      "seconds": 192,
+      "snippet": "Provided to YouTube by ONErpm Lemon · VinnerVex · João Vitor Oliveira Lemon ℗ VinnerVex Re"
+     },
+     {
+      "id": "TMn2Wiwgij4",
+      "title": "Lemon",
+      "owner": "Release - Topic",
+      "seconds": 99,
+      "snippet": "... 2025-01-24 Producer: Moonfrost Music Publisher: Copyright Control Composer: Kenshi Yon"
+     },
+     {
+      "id": "PSxInPkmzyo",
+      "title": "레몬 [국악버전]",
+      "owner": "Flow Music",
+      "seconds": 287,
+      "snippet": "... Flow Music 제이팝 ℗ Flow Music Released on: 2024-12-17 Lyricist, Composer: Kenshi Yonezu ",
+      "artistBadge": true
+     },
+     {
+      "id": "zPDnHSJhMvI",
+      "title": "Lemon",
+      "owner": "CK-10",
+      "seconds": 274,
+      "snippet": "Provided to YouTube by Amuseio AB Lemon · CK-10 · Nicko Play Lemon ℗ CK-10 Released on: 20",
+      "artistBadge": true
+     },
+     {
+      "id": "mepDzc9xyRw",
+      "title": "Paper Flower",
+      "owner": "Kenshi Yonezu  米津玄師",
+      "seconds": 276,
+      "snippet": "Provided to YouTube by Sony Music Labels Inc. Paper Flower · Kenshi Yonezu Lemon ℗ 2018 So",
+      "artistBadge": true
+     },
+     {
+      "id": "RttpbmxeBno",
+      "title": "Lemon",
+      "owner": "Howanoi - Topic",
+      "seconds": 256,
+      "snippet": "... Cover Collection, Vol.01 ℗ 2021 ホワノイ Released on: 2021-04-09 Composer: Kenshi Yonezu A"
+     },
+     {
+      "id": "LmFBHMZxlR4",
+      "title": "Lemon",
+      "owner": "marasy8",
+      "seconds": 272,
+      "snippet": "... piano world 88 ℗ Subcul-rise Record Released on: 2026-02-04 Composer: Kenshi Yonezu Au",
+      "artistBadge": true
+     },
+     {
+      "id": "FwdyAY0Ew5s",
+      "title": "Lemon",
+      "owner": "PelleK - Topic",
+      "seconds": 254,
+      "snippet": "II ℗ PelleK Released on: 2023-05-19 Lyricist, Composer: Kenshi Yonezu Auto-generated by Yo"
+     }
+    ]
+   },
+   "out": {
+    "take": "3NNhrqHZqlI"
+   }
+  },
+  {
+   "name": "two artists",
+   "in": {
+    "want": {
+     "title": "APT.",
+     "artist": "ROSÉ, Bruno Mars",
+     "durationMs": 169900
+    },
+    "found": [
+     {
+      "id": "DiTd771WumE",
+      "title": "APT.",
+      "owner": "ROSÉ",
+      "seconds": 170,
+      "snippet": "Provided to YouTube by Atlantic Records APT. · ROSÉ · Bruno Mars rosie ℗ 2024 ROSÉ and Bru",
+      "artistBadge": true
+     },
+     {
+      "id": "yimgG222tmE",
+      "title": "APT",
+      "owner": "Release - Topic",
+      "seconds": 171,
+      "snippet": "Provided to YouTube by Landr APT · Laura Lee APT ℗ Laura Lee Released on: 2024-12-16 Produ"
+     },
+     {
+      "id": "gSrrBQpKJlg",
+      "title": "APT. (By ROSE(BLACKPINK) & Bruno Mars)",
+      "owner": "Release - Topic",
+      "seconds": 175,
+      "snippet": "Provided to YouTube by SongMate APT. (By ROSE(BLACKPINK) & Bruno Mars) · ZZang KARAOKE ZZa"
+     },
+     {
+      "id": "RdYCdb9BMic",
+      "title": "APT. (By ROSE(BLACKPINK) & Bruno Mars)",
+      "owner": "Release - Topic",
+      "seconds": 175,
+      "snippet": "Provided to YouTube by SongMate APT. (By ROSE(BLACKPINK) & Bruno Mars) · ZZang KARAOKE ZZa"
+     },
+     {
+      "id": "0T72keu5TE8",
+      "title": "ROSÉ & Bruno Mars – APT COVER (Raï Fusion Style)",
+      "owner": "Deep Vocallo - Topic",
+      "seconds": 162,
+      "snippet": "Provided to YouTube by DistroKid ROSÉ & Bruno Mars – APT COVER (Raï Fusion Style) · Deep V"
+     },
+     {
+      "id": "2QSQ-IPe1HI",
+      "title": "rosé - apt 1.0 · official solo full demo version",
+      "owner": "aesthheticallyy",
+      "seconds": 174,
+      "snippet": "Provided to YouTube by ROSÉ & Bruno Mars - APT. ROSÉ & Bruno Mars - APT. 로제 (ROSÉ) Bruno M"
+     },
+     {
+      "id": "b9J1u1GGxSM",
+      "title": "APT. (ROSÉ acoustic cover)",
+      "owner": "Audrey Stclair",
+      "seconds": 188,
+      "snippet": "Provided to YouTube by IIP-DDS APT. (ROSÉ acoustic cover) · Audrey Stclair Galbi: K-POP Ac",
+      "artistBadge": true
+     },
+     {
+      "id": "Kr1RJGghj88",
+      "title": "APT. (ROSE & Bruno Mars) [Original Karaoke Version]",
+      "owner": "Release - Topic",
+      "seconds": 171,
+      "snippet": "Provided to YouTube by Recording Industry Association of Korea APT. (ROSE & Bruno Mars) [O"
+     },
+     {
+      "id": "wBhgQDyAjMU",
+      "title": "APT",
+      "owner": "Louis Louis - Topic",
+      "seconds": 155,
+      "snippet": "Provided to YouTube by The Orchard Enterprises APT · Louis Louis · Rogét Chahayed · Amy Ro"
+     },
+     {
+      "id": "rgN7ANBRBSo",
+      "title": "Apt.",
+      "owner": "ROSEVIXEN - Topic",
+      "seconds": 207,
+      "snippet": "Provided to YouTube by TuneCore Apt. · ROSEVIXEN Apt. ℗ 2025 ROSEVIXEN Released on: 2025-0"
+     },
+     {
+      "id": "5ZDak3HElao",
+      "title": "APT.",
+      "owner": "SƎLFISH - Topic",
+      "seconds": 133,
+      "snippet": "Provided to YouTube by IIP-DDS APT. · SƎLFISH APT. ℗ SƎLFISH Released on: 2025-03-21 Produ"
+     },
+     {
+      "id": "OKHKexpJf3M",
+      "title": "APT. (Cover en Español)",
+      "owner": "Release - Topic",
+      "seconds": 175,
+      "snippet": "Provided to YouTube by IIP-DDS APT. (Cover en Español) · Kyumix · DiakiNiko · LaLuki APT. "
+     }
+    ]
+   },
+   "out": {
+    "take": "DiTd771WumE"
+   }
+  },
+  {
+   "name": "of two releases the nearest in length",
+   "in": {
+    "want": {
+     "title": "Blinding Lights",
+     "artist": "The Weeknd",
+     "durationMs": 200000
+    },
+    "found": [
+     {
+      "id": "J7p4bzqLvCw",
+      "title": "Blinding Lights",
+      "owner": "The Weeknd",
+      "seconds": 202,
+      "snippet": "Provided to YouTube by Universal Music Group Blinding Lights · The Weeknd Blinding Lights ",
+      "artistBadge": true
+     },
+     {
+      "id": "H64a2ggVIWc",
+      "title": "Blinding Lights",
+      "owner": "The Weeknd",
+      "seconds": 201,
+      "snippet": "Provided to YouTube by Universal Music Group Blinding Lights · The Weeknd Blinding Lights ",
+      "artistBadge": true
+     },
+     {
+      "id": "hTAojo7-56w",
+      "title": "Blinding Lights (Remix)",
+      "owner": "The Weeknd",
+      "seconds": 217,
+      "snippet": "Provided to YouTube by Universal Music Group Blinding Lights (Remix) · The Weeknd · ROSALÍ",
+      "artistBadge": true
+     },
+     {
+      "id": "gJW0MRL9vLw",
+      "title": "Blinding Lights (Live)",
+      "owner": "The Weeknd",
+      "seconds": 254,
+      "snippet": "Provided to YouTube by Universal Music Group Blinding Lights (Live) · The Weeknd Live At S",
+      "artistBadge": true
+     },
+     {
+      "id": "qhnfTdpmqOs",
+      "title": "Blinding Lights (Live)",
+      "owner": "The Weeknd",
+      "seconds": 254,
+      "snippet": "Provided to YouTube by Universal Music Group Blinding Lights (Live) · The Weeknd Live At S",
+      "artistBadge": true
+     },
+     {
+      "id": "n38RL-1eUUw",
+      "title": "Blinding Lights",
+      "owner": "The Naked And Famous",
+      "seconds": 188,
+      "snippet": "Provided to YouTube by The Orchard Enterprises Blinding Lights · The Naked and Famous · Ab",
+      "artistBadge": true
+     },
+     {
+      "id": "nkn7R3yp4Sw",
+      "title": "Blinding Lights (Instrumental)",
+      "owner": "The Weeknd",
+      "seconds": 203,
+      "snippet": "Provided to YouTube by Universal Music Group Blinding Lights (Instrumental) · The Weeknd B",
+      "artistBadge": true
+     },
+     {
+      "id": "oPXr_8e_BGg",
+      "title": "Blinding Lights (Made Popular By The Weeknd) [Vocal Version]",
+      "owner": "PARTY TYME KARAOKE CHANNEL",
+      "seconds": 203,
+      "snippet": "Provided to YouTube by Universal Music Group Blinding Lights (Made Popular By The Weeknd) ",
+      "artistBadge": true
+     },
+     {
+      "id": "Az73xtKbOIA",
+      "title": "Blinding Lights",
+      "owner": "Jack Savoretti",
+      "seconds": 215,
+      "snippet": "Provided to YouTube by Universal Music Group Blinding Lights · Jack Savoretti Blinding Lig",
+      "artistBadge": true
+     },
+     {
+      "id": "yAK3T54lT8s",
+      "title": "The Weeknd -  Blinding Lights (Audio)",
+      "owner": "JIXT",
+      "seconds": 251,
+      "snippet": "Provided to YouTube by Universal Music Group Blinding Lights (Live) · The Weeknd Live At S"
+     },
+     {
+      "id": "My-FHHewUYE",
+      "title": "Blinding Lights",
+      "owner": "Pentatonix",
+      "seconds": 183,
+      "snippet": "Provided to YouTube by RCA Records Label Blinding Lights · Pentatonix At Home ℗ 2020 RCA R",
+      "artistBadge": true
+     },
+     {
+      "id": "CNKxJzW96fw",
+      "title": "Blinding Lights",
+      "owner": "Bryan Moore - Topic",
+      "seconds": 197,
+      "snippet": "Provided to YouTube by Ditto Music Blinding Lights · Bryan Moore Blinding Lights ℗ Bryan M"
+     }
+    ]
+   },
+   "out": {
+    "take": "H64a2ggVIWc"
+   }
+  },
+  {
+   "name": "no length known: by its names",
+   "in": {
+    "want": {
+     "title": "SPIN",
+     "artist": "Kroi"
+    },
+    "found": [
+     {
+      "id": "uUaexHgTsUU",
+      "title": "SPIN",
+      "owner": "Kroi",
+      "seconds": 306,
+      "snippet": "Provided to YouTube by IRORI Records SPIN · Kroi SPIN ℗ 2026 IRORI Records/PONY CANYON INC",
+      "artistBadge": true
+     },
+     {
+      "id": "0Mc7vuLOzug",
+      "title": "SPIN (Instrumental)",
+      "owner": "Kroi",
+      "seconds": 306,
+      "snippet": "Provided to YouTube by IRORI Records SPIN (Instrumental) · Kroi SPIN ℗ 2026 IRORI Records/",
+      "artistBadge": true
+     },
+     {
+      "id": "WpWAymGZsMc",
+      "title": "SPIN(ガイド無しカラオケ) -2Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) -2Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "-IWaGb2ZFOw",
+      "title": "SPIN(ガイド無しカラオケ) -3Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) -3Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "iMeHTIeh6Vs",
+      "title": "SPIN(ガイド無しカラオケ) -1Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) -1Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "H3t5_o33ug8",
+      "title": "SPIN(ガイド無しカラオケ) +3Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) +3Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "13_rM2xhWI8",
+      "title": "SPIN(ガイド無しカラオケ) +5Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) +5Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "IuP18mg7_VY",
+      "title": "SPIN(ガイド無しカラオケ) +4Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) +4Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "En48UaAtQKU",
+      "title": "SPIN(ガイド無しカラオケ) -4Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) -4Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "kufa_3nr9Sk",
+      "title": "SPIN(ガイド無しカラオケ) -5Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) -5Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "BRssVsGTlz8",
+      "title": "SPIN(カラオケ) [原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(カラオケ) [原曲歌手:Kroi] · 歌っちゃ王 SPIN(カラオケ) [原曲歌手:Kroi] ℗ 歌"
+     },
+     {
+      "id": "0vfAnBYPhi0",
+      "title": "Stellar",
+      "owner": "Kroi",
+      "seconds": 336,
+      "snippet": "Released on: 2024-06-19 Lyricist: Leo Uchida Composer: Kroi Arranger: Kroi Auto-generated ",
+      "artistBadge": true
+     }
+    ]
+   },
+   "out": {
+    "take": "uUaexHgTsUU"
+   }
+  },
+  {
+   "name": "a title in another language: 唱 is Show",
+   "in": {
+    "want": {
+     "title": "唱",
+     "artist": "Ado",
+     "durationMs": 192000
+    },
+    "found": [
+     {
+      "id": "VJDbgtc692k",
+      "title": "Show",
+      "owner": "Ado",
+      "seconds": 193,
+      "snippet": "Provided to YouTube by Universal Music Group Show · Ado Zanmu ℗ 2023 UNIVERSAL MUSIC LLC R",
+      "artistBadge": true
+     },
+     {
+      "id": "hvMxyUE-XOI",
+      "title": "Show (Instrumental)",
+      "owner": "Ado",
+      "seconds": 192,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Instrumental) · Ado Show LP ℗ 2024 UNIV",
+      "artistBadge": true
+     },
+     {
+      "id": "zbxABRKeXF0",
+      "title": "Show (TeddyLoid Remix)",
+      "owner": "Ado",
+      "seconds": 229,
+      "snippet": "Provided to YouTube by Universal Music Group Show (TeddyLoid Remix) · Ado · TeddyLoid Show",
+      "artistBadge": true
+     },
+     {
+      "id": "9tPYPwP9MCk",
+      "title": "Show (Sped Up)",
+      "owner": "Ado",
+      "seconds": 174,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Sped Up) · Ado Show LP ℗ 2024 UNIVERSAL",
+      "artistBadge": true
+     },
+     {
+      "id": "9eUTl43BvOc",
+      "title": "Show (A Cappella)",
+      "owner": "Ado",
+      "seconds": 190,
+      "snippet": "Provided to YouTube by Universal Music Group Show (A Cappella) · Ado Show LP ℗ 2024 UNIVER",
+      "artistBadge": true
+     },
+     {
+      "id": "C7YQq-nup3A",
+      "title": "Odo",
+      "owner": "Ado",
+      "seconds": 211,
+      "snippet": "Provided to YouTube by Universal Music Group Odo · Ado Kyougen ℗ 2021 UNIVERSAL MUSIC LLC ",
+      "artistBadge": true
+     },
+     {
+      "id": "GtPLYvYeZ_4",
+      "title": "Usseewa",
+      "owner": "Ado",
+      "seconds": 207,
+      "snippet": "Provided to YouTube by Universal Music Group Usseewa · Ado Kyougen ℗ 2020 UNIVERSAL MUSIC ",
+      "artistBadge": true
+     },
+     {
+      "id": "xZRsPnKF2jk",
+      "title": "Show (Live At Japan National Stadium, 2024)",
+      "owner": "Ado",
+      "seconds": 208,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Live At Japan National Stadium, 2024) ·",
+      "artistBadge": true
+     },
+     {
+      "id": "AapB0pE2VIM",
+      "title": "Show (Slowed Down)",
+      "owner": "Ado",
+      "seconds": 212,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Slowed Down) · Ado Show LP ℗ 2024 UNIVE",
+      "artistBadge": true
+     },
+     {
+      "id": "E9UPr5SesCM",
+      "title": "0",
+      "owner": "Ado",
+      "seconds": 181,
+      "snippet": "Provided to YouTube by Universal Music Group 0 · Ado Zanmu ℗ 2024 UNIVERSAL MUSIC LLC Rele",
+      "artistBadge": true
+     },
+     {
+      "id": "83zmIfIiNWc",
+      "title": "AiAiA",
+      "owner": "Ado",
+      "seconds": 255,
+      "snippet": "Provided to YouTube by Universal Music Group AiAiA · Ado AiAiA ℗ 2026 UNIVERSAL MUSIC LLC ",
+      "artistBadge": true
+     },
+     {
+      "id": "n7h7ZyFmDR0",
+      "title": "Show (Live At Peacock Theater, Los Angeles, 2024)",
+      "owner": "Ado",
+      "seconds": 231,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Live At Peacock Theater, Los Angeles, 2",
+      "artistBadge": true
+     }
+    ]
+   },
+   "out": {
+    "take": "VJDbgtc692k",
+    "ifCredited": true
+   }
+  },
+  {
+   "name": "a title in another language: ライラック is Lilac",
+   "in": {
+    "want": {
+     "title": "ライラック",
+     "artist": "Mrs. GREEN APPLE",
+     "durationMs": 288000
+    },
+    "found": [
+     {
+      "id": "DO_aopUeFnw",
+      "title": "Lilac",
+      "owner": "Mrs. GREEN APPLE",
+      "seconds": 289,
+      "snippet": "Provided to YouTube by Universal Music Group Lilac · Mrs. GREEN APPLE Lilac ℗ 2024 UNIVERS",
+      "artistBadge": true
+     },
+     {
+      "id": "YymDJEC7jbk",
+      "title": "Lilac (Instrumental)",
+      "owner": "Mrs. GREEN APPLE",
+      "seconds": 290,
+      "snippet": "Provided to YouTube by Universal Music Group Lilac (Instrumental) · Mrs. GREEN APPLE 10 -I",
+      "artistBadge": true
+     },
+     {
+      "id": "OjQqtsyO4FE",
+      "title": "Really Really",
+      "owner": "Mrs. GREEN APPLE",
+      "seconds": 187,
+      "snippet": "Provided to YouTube by Universal Music Group Really Really · Mrs. GREEN APPLE POPS ℗ 2026 ",
+      "artistBadge": true
+     },
+     {
+      "id": "eRnqb_u18ak",
+      "title": "ライラック (Cover)",
+      "owner": "Release - Topic",
+      "seconds": 288,
+      "snippet": "Provided to YouTube by J-POP CHANNEL PROJECT ライラック (Cover) · PARTY DJ'S J -POP BEST HITS -"
+     },
+     {
+      "id": "416H-H8C7T8",
+      "title": "ライラック +1Key (原曲歌手:Mrs. GREEN APPLE)",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 288,
+      "snippet": "Provided to YouTube by TOMOMUSIC ライラック +1Key (原曲歌手:Mrs. GREEN APPLE) · 歌っちゃ王 ライラック(ガイド無し ."
+     },
+     {
+      "id": "ZGTxf2tzBa8",
+      "title": "ライラック(Healing Piano_water)",
+      "owner": "Healing Energy",
+      "seconds": 234,
+      "snippet": "Provided to YouTube by CRIMSON TECHNOLOGY, Inc. ライラック(Healing Piano_water) · Healing Energ",
+      "artistBadge": true
+     },
+     {
+      "id": "D4qUjgbL0OI",
+      "title": "ライラック (Cover)",
+      "owner": "Release - Topic",
+      "seconds": 288,
+      "snippet": "Provided to YouTube by J-POP CHANNEL PROJECT ライラック (Cover) · PARTY DJ'S J-POP selection to"
+     },
+     {
+      "id": "xq1B10je9qU",
+      "title": "ライラック(Healing Piano_forest)",
+      "owner": "Healing Energy",
+      "seconds": 234,
+      "snippet": "Provided to YouTube by CRIMSON TECHNOLOGY, Inc. ライラック(Healing Piano_forest) · Healing Ener",
+      "artistBadge": true
+     },
+     {
+      "id": "5VzcLprBikU",
+      "title": "ライラック -5Key (原曲歌手:Mrs. GREEN APPLE)",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 288,
+      "snippet": "Provided to YouTube by TOMOMUSIC ライラック -5Key (原曲歌手:Mrs. GREEN APPLE) · 歌っちゃ王 ライラック(ガイド無し ."
+     },
+     {
+      "id": "ftLEBfzDL5I",
+      "title": "ライラック(Healing Piano_ocean)",
+      "owner": "Healing Energy",
+      "seconds": 234,
+      "snippet": "Provided to YouTube by CRIMSON TECHNOLOGY, Inc. ライラック(Healing Piano_ocean) · Healing Energ",
+      "artistBadge": true
+     },
+     {
+      "id": "Noxl9NGQNxU",
+      "title": "ライラック(Healing Piano_rain)",
+      "owner": "Healing Energy",
+      "seconds": 234,
+      "snippet": "Provided to YouTube by CRIMSON TECHNOLOGY, Inc. ライラック(Healing Piano_rain) · Healing Energy",
+      "artistBadge": true
+     },
+     {
+      "id": "oFRAk7ih20Y",
+      "title": "Party",
+      "owner": "Mrs. GREEN APPLE",
+      "seconds": 260,
+      "snippet": "... Vocalist: Motoki Ohmori Recordingarranger: Yosuke Yamashita Producer: Mrs. GREEN APPLE",
+      "artistBadge": true
+     }
+    ]
+   },
+   "out": {
+    "take": "DO_aopUeFnw",
+    "ifCredited": true
+   }
+  },
+  {
+   "name": "a title in another language: 青のすみか is Where Our Blue Is",
+   "in": {
+    "want": {
+     "title": "青のすみか",
+     "artist": "Tatsuya Kitani",
+     "durationMs": 196000
+    },
+    "found": [
+     {
+      "id": "65xX7zyr-fA",
+      "title": "Where Our Blue Is",
+      "owner": "キタニタツヤ / Tatsuya Kitani",
+      "seconds": 197,
+      "snippet": "Provided to YouTube by Sony Music Labels Inc. Where Our Blue Is · Tatsuya Kitani ROUNDABOU",
+      "artistBadge": true
+     },
+     {
+      "id": "WUxYazydXkw",
+      "title": "青のすみか (Short ver.)",
+      "owner": "BABY BAND - Topic",
+      "seconds": 40,
+      "snippet": "... 2023 BABY MUSIC Released on: 2023-09-28 Lyricist: Tatsuya Kitani Composer: Tatsuya Kit"
+     },
+     {
+      "id": "haW4mhpVqkw",
+      "title": "Ao No Sumika (From \"Jujutsu Kaisen\")",
+      "owner": "Edgardo Artieda (André - A!)",
+      "seconds": 197,
+      "snippet": "... (From \"Jujutsu Kaisen\") ℗ André - A! Released on: 2023-08-04 Lyricist, Composer: Tatsu",
+      "artistBadge": true
+     },
+     {
+      "id": "vK05ScbVAcM",
+      "title": "青のすみか（カラオケ） [キタニタツヤ]",
+      "owner": "Release - Topic",
+      "seconds": 199,
+      "snippet": "Provided to YouTube by NexTone Inc. 青のすみか（カラオケ） [キタニタツヤ] · Karaoke Manekineko · Tatsuya Ki"
+     },
+     {
+      "id": "r3_AMzkSXk0",
+      "title": "青のすみか (Cover) [Mixed]",
+      "owner": "Release - Topic",
+      "seconds": 67,
+      "snippet": "Provided to YouTube by DJ KUMA B 青のすみか (Cover) [Mixed] · mimi #Kokoroni Sasaru Minna Daisu"
+     },
+     {
+      "id": "p6rMHVz_k9U",
+      "title": "青のすみか (Cover Ver.) (Mixed)",
+      "owner": "Release - Topic",
+      "seconds": 88,
+      "snippet": "... 2024 G.C.P Released on: 2024-07-05 Lyricist: TATSUYA KITANI Composer: TATSUYA KITANI A"
+     },
+     {
+      "id": "KHMSLDA2TOM",
+      "title": "青のすみか (Cover) [Mixed]",
+      "owner": "Release - Topic",
+      "seconds": 80,
+      "snippet": "Provided to YouTube by DJ RYU KID 青のすみか (Cover) [Mixed] · mimi #Imamo Mukasimo Chou Bazuri"
+     },
+     {
+      "id": "U0vWAfGN4tk",
+      "title": "青のすみか (Cover Ver.) [Mixed]",
+      "owner": "Release - Topic",
+      "seconds": 40,
+      "snippet": "Provided to YouTube by G.C.P 青のすみか (Cover Ver.) [Mixed] · mimi Japan Pop Collection - Vira"
+     },
+     {
+      "id": "-cUyMcd1diI",
+      "title": "青のすみか",
+      "owner": "tamuraharuna - Topic",
+      "seconds": 196,
+      "snippet": "Provided to YouTube by CRYPTON FUTURE MEDIA, INC 青のすみか · たむらはるな · キタニ タツヤ · キタニ タツヤ はるウタ ."
+     },
+     {
+      "id": "8QU18i3xmZM",
+      "title": "Ao No Sumika (From \"Jujutsu Kaisen\")",
+      "owner": "Edgardo Artieda (André - A!)",
+      "seconds": 197,
+      "snippet": "... (From \"Jujutsu Kaisen\") ℗ André - A! Released on: 2023-08-04 Lyricist, Composer: Tatsu",
+      "artistBadge": true
+     },
+     {
+      "id": "qZJttwPUVsY",
+      "title": "Have a nice end!",
+      "owner": "キタニタツヤ / Tatsuya Kitani",
+      "seconds": 192,
+      "snippet": "Provided to YouTube by Sony Music Labels Inc. Have a nice end! · Tatsuya Kitani Where Our ",
+      "artistBadge": true
+     },
+     {
+      "id": "A2jr18ZbkFc",
+      "title": "Where Our Blue Is (Acoustic Version)",
+      "owner": "キタニタツヤ / Tatsuya Kitani",
+      "seconds": 204,
+      "snippet": "Provided to YouTube by Sony Music Labels Inc. Where Our Blue Is (Acoustic Version) · Tatsu",
+      "artistBadge": true
+     }
+    ]
+   },
+   "out": {
+    "take": "65xX7zyr-fA",
+    "ifCredited": true
+   }
+  },
+  {
+   "name": "the title in brackets behind another",
+   "in": {
+    "want": {
+     "title": "사건의 지평선",
+     "artist": "YOUNHA",
+     "durationMs": 300000
+    },
+    "found": [
+     {
+      "id": "j1uXcHwLhHM",
+      "title": "Event Horizon (사건의 지평선)",
+      "owner": "YOUNHA OFFICIAL",
+      "seconds": 301,
+      "snippet": "Provided to YouTube by Kakao Entertainment Event Horizon (사건의 지평선) · YOUNHA · JEWNO · SHAU",
+      "artistBadge": true
+     },
+     {
+      "id": "VWd8tx_5ZkA",
+      "title": "Event Horizon (사건의 지평선) (By YOUNHA(윤하)) (Melody Karaoke Version)",
+      "owner": "Release - Topic",
+      "seconds": 302,
+      "snippet": "Provided to YouTube by SongMate Event Horizon (사건의 지평선) (By YOUNHA(윤하)) (Melody Karaoke Ve"
+     },
+     {
+      "id": "lmKdAeOH9GA",
+      "title": "Event Horizon (사건의 지평선) (By YOUNHA(윤하)) (Instrumental Karaoke Version)",
+      "owner": "Release - Topic",
+      "seconds": 302,
+      "snippet": "Provided to YouTube by SongMate Event Horizon (사건의 지평선) (By YOUNHA(윤하)) (Instrumental Kara"
+     },
+     {
+      "id": "QNt7KUUk_d8",
+      "title": "기다리다",
+      "owner": "YOUNHA OFFICIAL",
+      "seconds": 278,
+      "snippet": "Provided to YouTube by NHN BUGS 기다리다 · 윤하 Audition (Time2Rock) ℗ 스탐 Released on: 2006-12-0",
+      "artistBadge": true
+     },
+     {
+      "id": "mCZ0Zvlk5Sw",
+      "title": "사건의 지평선",
+      "owner": "NEWAGES - Topic",
+      "seconds": 86,
+      "snippet": "Provided to YouTube by OGAM 사건의 지평선 · NEWAGES 무의식 ℗ 오감엔터테인먼트 Released on: 2020-03-09 Auto-"
+     },
+     {
+      "id": "wABPLDACd8M",
+      "title": "Attention! (케이프 혼)",
+      "owner": "YOUNHA OFFICIAL",
+      "seconds": 210,
+      "snippet": "Provided to YouTube by Kakao Entertainment Attention! (케이프 혼) · YOUNHA · JEWNO · Lee shinw",
+      "artistBadge": true
+     },
+     {
+      "id": "8oPnBKTCPW0",
+      "title": "Antmill (죽음의 나선)",
+      "owner": "YOUNHA OFFICIAL",
+      "seconds": 237,
+      "snippet": "Provided to YouTube by Kakao Entertainment Antmill (죽음의 나선) · YOUNHA · Lee haeun · Lee hae",
+      "artistBadge": true
+     },
+     {
+      "id": "0IXWjj7k0ZY",
+      "title": "If",
+      "owner": "YOUNHA OFFICIAL",
+      "seconds": 324,
+      "snippet": "Provided to YouTube by UMAG If · 윤하 (Younha/ユンナ) 혜성 ℗ 2007 주식회사 케미컬레코드 Released on: 2007-1",
+      "artistBadge": true
+     },
+     {
+      "id": "jkdx9PaVKe0",
+      "title": "Seasonal Crime",
+      "owner": "YOUNHA OFFICIAL",
+      "seconds": 223,
+      "snippet": "Provided to YouTube by Kakao Entertainment Seasonal Crime · YOUNHA · Lee Haeun · Miiro · M",
+      "artistBadge": true
+     },
+     {
+      "id": "3XZLVtZeNFw",
+      "title": "Black hole (Black hole)",
+      "owner": "YOUNHA OFFICIAL",
+      "seconds": 189,
+      "snippet": "Provided to YouTube by Kakao Entertainment Black hole (Black hole) · YOUNHA · JEWNO · SHAU",
+      "artistBadge": true
+     },
+     {
+      "id": "bfXsQ9k9PtY",
+      "title": "Oort Cloud (오르트구름)",
+      "owner": "YOUNHA OFFICIAL",
+      "seconds": 207,
+      "snippet": "Provided to YouTube by Kakao Entertainment Oort Cloud (오르트구름) · YOUNHA · JEWNO · JEWNO · K",
+      "artistBadge": true
+     },
+     {
+      "id": "0pIYlRi_4l0",
+      "title": "Girl",
+      "owner": "YOUNHA OFFICIAL",
+      "seconds": 272,
+      "snippet": "Provided to YouTube by NBCUniversal Entertainment Girl · Younha Hitotsu Sora no shita ℗ 20",
+      "artistBadge": true
+     }
+    ]
+   },
+   "out": {
+    "take": "j1uXcHwLhHM"
+   }
+  },
+  {
+   "name": "a title in another language, no length known: none",
+   "in": {
+    "want": {
+     "title": "唱",
+     "artist": "Ado"
+    },
+    "found": [
+     {
+      "id": "VJDbgtc692k",
+      "title": "Show",
+      "owner": "Ado",
+      "seconds": 193,
+      "snippet": "Provided to YouTube by Universal Music Group Show · Ado Zanmu ℗ 2023 UNIVERSAL MUSIC LLC R",
+      "artistBadge": true
+     },
+     {
+      "id": "hvMxyUE-XOI",
+      "title": "Show (Instrumental)",
+      "owner": "Ado",
+      "seconds": 192,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Instrumental) · Ado Show LP ℗ 2024 UNIV",
+      "artistBadge": true
+     },
+     {
+      "id": "zbxABRKeXF0",
+      "title": "Show (TeddyLoid Remix)",
+      "owner": "Ado",
+      "seconds": 229,
+      "snippet": "Provided to YouTube by Universal Music Group Show (TeddyLoid Remix) · Ado · TeddyLoid Show",
+      "artistBadge": true
+     },
+     {
+      "id": "9tPYPwP9MCk",
+      "title": "Show (Sped Up)",
+      "owner": "Ado",
+      "seconds": 174,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Sped Up) · Ado Show LP ℗ 2024 UNIVERSAL",
+      "artistBadge": true
+     },
+     {
+      "id": "9eUTl43BvOc",
+      "title": "Show (A Cappella)",
+      "owner": "Ado",
+      "seconds": 190,
+      "snippet": "Provided to YouTube by Universal Music Group Show (A Cappella) · Ado Show LP ℗ 2024 UNIVER",
+      "artistBadge": true
+     },
+     {
+      "id": "C7YQq-nup3A",
+      "title": "Odo",
+      "owner": "Ado",
+      "seconds": 211,
+      "snippet": "Provided to YouTube by Universal Music Group Odo · Ado Kyougen ℗ 2021 UNIVERSAL MUSIC LLC ",
+      "artistBadge": true
+     },
+     {
+      "id": "GtPLYvYeZ_4",
+      "title": "Usseewa",
+      "owner": "Ado",
+      "seconds": 207,
+      "snippet": "Provided to YouTube by Universal Music Group Usseewa · Ado Kyougen ℗ 2020 UNIVERSAL MUSIC ",
+      "artistBadge": true
+     },
+     {
+      "id": "xZRsPnKF2jk",
+      "title": "Show (Live At Japan National Stadium, 2024)",
+      "owner": "Ado",
+      "seconds": 208,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Live At Japan National Stadium, 2024) ·",
+      "artistBadge": true
+     },
+     {
+      "id": "AapB0pE2VIM",
+      "title": "Show (Slowed Down)",
+      "owner": "Ado",
+      "seconds": 212,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Slowed Down) · Ado Show LP ℗ 2024 UNIVE",
+      "artistBadge": true
+     },
+     {
+      "id": "E9UPr5SesCM",
+      "title": "0",
+      "owner": "Ado",
+      "seconds": 181,
+      "snippet": "Provided to YouTube by Universal Music Group 0 · Ado Zanmu ℗ 2024 UNIVERSAL MUSIC LLC Rele",
+      "artistBadge": true
+     },
+     {
+      "id": "83zmIfIiNWc",
+      "title": "AiAiA",
+      "owner": "Ado",
+      "seconds": 255,
+      "snippet": "Provided to YouTube by Universal Music Group AiAiA · Ado AiAiA ℗ 2026 UNIVERSAL MUSIC LLC ",
+      "artistBadge": true
+     },
+     {
+      "id": "n7h7ZyFmDR0",
+      "title": "Show (Live At Peacock Theater, Los Angeles, 2024)",
+      "owner": "Ado",
+      "seconds": 231,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Live At Peacock Theater, Los Angeles, 2",
+      "artistBadge": true
+     }
+    ]
+   },
+   "out": null
+  },
+  {
+   "name": "a title in another language, five seconds off: none",
+   "in": {
+    "want": {
+     "title": "唱",
+     "artist": "Ado",
+     "durationMs": 198500
+    },
+    "found": [
+     {
+      "id": "VJDbgtc692k",
+      "title": "Show",
+      "owner": "Ado",
+      "seconds": 193,
+      "snippet": "Provided to YouTube by Universal Music Group Show · Ado Zanmu ℗ 2023 UNIVERSAL MUSIC LLC R",
+      "artistBadge": true
+     },
+     {
+      "id": "hvMxyUE-XOI",
+      "title": "Show (Instrumental)",
+      "owner": "Ado",
+      "seconds": 192,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Instrumental) · Ado Show LP ℗ 2024 UNIV",
+      "artistBadge": true
+     },
+     {
+      "id": "zbxABRKeXF0",
+      "title": "Show (TeddyLoid Remix)",
+      "owner": "Ado",
+      "seconds": 229,
+      "snippet": "Provided to YouTube by Universal Music Group Show (TeddyLoid Remix) · Ado · TeddyLoid Show",
+      "artistBadge": true
+     },
+     {
+      "id": "9tPYPwP9MCk",
+      "title": "Show (Sped Up)",
+      "owner": "Ado",
+      "seconds": 174,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Sped Up) · Ado Show LP ℗ 2024 UNIVERSAL",
+      "artistBadge": true
+     },
+     {
+      "id": "9eUTl43BvOc",
+      "title": "Show (A Cappella)",
+      "owner": "Ado",
+      "seconds": 190,
+      "snippet": "Provided to YouTube by Universal Music Group Show (A Cappella) · Ado Show LP ℗ 2024 UNIVER",
+      "artistBadge": true
+     },
+     {
+      "id": "C7YQq-nup3A",
+      "title": "Odo",
+      "owner": "Ado",
+      "seconds": 211,
+      "snippet": "Provided to YouTube by Universal Music Group Odo · Ado Kyougen ℗ 2021 UNIVERSAL MUSIC LLC ",
+      "artistBadge": true
+     },
+     {
+      "id": "GtPLYvYeZ_4",
+      "title": "Usseewa",
+      "owner": "Ado",
+      "seconds": 207,
+      "snippet": "Provided to YouTube by Universal Music Group Usseewa · Ado Kyougen ℗ 2020 UNIVERSAL MUSIC ",
+      "artistBadge": true
+     },
+     {
+      "id": "xZRsPnKF2jk",
+      "title": "Show (Live At Japan National Stadium, 2024)",
+      "owner": "Ado",
+      "seconds": 208,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Live At Japan National Stadium, 2024) ·",
+      "artistBadge": true
+     },
+     {
+      "id": "AapB0pE2VIM",
+      "title": "Show (Slowed Down)",
+      "owner": "Ado",
+      "seconds": 212,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Slowed Down) · Ado Show LP ℗ 2024 UNIVE",
+      "artistBadge": true
+     },
+     {
+      "id": "E9UPr5SesCM",
+      "title": "0",
+      "owner": "Ado",
+      "seconds": 181,
+      "snippet": "Provided to YouTube by Universal Music Group 0 · Ado Zanmu ℗ 2024 UNIVERSAL MUSIC LLC Rele",
+      "artistBadge": true
+     },
+     {
+      "id": "83zmIfIiNWc",
+      "title": "AiAiA",
+      "owner": "Ado",
+      "seconds": 255,
+      "snippet": "Provided to YouTube by Universal Music Group AiAiA · Ado AiAiA ℗ 2026 UNIVERSAL MUSIC LLC ",
+      "artistBadge": true
+     },
+     {
+      "id": "n7h7ZyFmDR0",
+      "title": "Show (Live At Peacock Theater, Los Angeles, 2024)",
+      "owner": "Ado",
+      "seconds": 231,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Live At Peacock Theater, Los Angeles, 2",
+      "artistBadge": true
+     }
+    ]
+   },
+   "out": null
+  },
+  {
+   "name": "the artist's other song of the same length is not it (その血の記憶, user 12-13)",
+   "in": {
+    "want": {
+     "title": "唱",
+     "artist": "Ado",
+     "durationMs": 210500
+    },
+    "found": [
+     {
+      "id": "VJDbgtc692k",
+      "title": "Show",
+      "owner": "Ado",
+      "seconds": 193,
+      "snippet": "Provided to YouTube by Universal Music Group Show · Ado Zanmu ℗ 2023 UNIVERSAL MUSIC LLC R",
+      "artistBadge": true
+     },
+     {
+      "id": "hvMxyUE-XOI",
+      "title": "Show (Instrumental)",
+      "owner": "Ado",
+      "seconds": 192,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Instrumental) · Ado Show LP ℗ 2024 UNIV",
+      "artistBadge": true
+     },
+     {
+      "id": "zbxABRKeXF0",
+      "title": "Show (TeddyLoid Remix)",
+      "owner": "Ado",
+      "seconds": 229,
+      "snippet": "Provided to YouTube by Universal Music Group Show (TeddyLoid Remix) · Ado · TeddyLoid Show",
+      "artistBadge": true
+     },
+     {
+      "id": "9tPYPwP9MCk",
+      "title": "Show (Sped Up)",
+      "owner": "Ado",
+      "seconds": 174,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Sped Up) · Ado Show LP ℗ 2024 UNIVERSAL",
+      "artistBadge": true
+     },
+     {
+      "id": "9eUTl43BvOc",
+      "title": "Show (A Cappella)",
+      "owner": "Ado",
+      "seconds": 190,
+      "snippet": "Provided to YouTube by Universal Music Group Show (A Cappella) · Ado Show LP ℗ 2024 UNIVER",
+      "artistBadge": true
+     },
+     {
+      "id": "C7YQq-nup3A",
+      "title": "Odo",
+      "owner": "Ado",
+      "seconds": 211,
+      "snippet": "Provided to YouTube by Universal Music Group Odo · Ado Kyougen ℗ 2021 UNIVERSAL MUSIC LLC ",
+      "artistBadge": true
+     },
+     {
+      "id": "GtPLYvYeZ_4",
+      "title": "Usseewa",
+      "owner": "Ado",
+      "seconds": 207,
+      "snippet": "Provided to YouTube by Universal Music Group Usseewa · Ado Kyougen ℗ 2020 UNIVERSAL MUSIC ",
+      "artistBadge": true
+     },
+     {
+      "id": "xZRsPnKF2jk",
+      "title": "Show (Live At Japan National Stadium, 2024)",
+      "owner": "Ado",
+      "seconds": 208,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Live At Japan National Stadium, 2024) ·",
+      "artistBadge": true
+     },
+     {
+      "id": "AapB0pE2VIM",
+      "title": "Show (Slowed Down)",
+      "owner": "Ado",
+      "seconds": 212,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Slowed Down) · Ado Show LP ℗ 2024 UNIVE",
+      "artistBadge": true
+     },
+     {
+      "id": "E9UPr5SesCM",
+      "title": "0",
+      "owner": "Ado",
+      "seconds": 181,
+      "snippet": "Provided to YouTube by Universal Music Group 0 · Ado Zanmu ℗ 2024 UNIVERSAL MUSIC LLC Rele",
+      "artistBadge": true
+     },
+     {
+      "id": "83zmIfIiNWc",
+      "title": "AiAiA",
+      "owner": "Ado",
+      "seconds": 255,
+      "snippet": "Provided to YouTube by Universal Music Group AiAiA · Ado AiAiA ℗ 2026 UNIVERSAL MUSIC LLC ",
+      "artistBadge": true
+     },
+     {
+      "id": "n7h7ZyFmDR0",
+      "title": "Show (Live At Peacock Theater, Los Angeles, 2024)",
+      "owner": "Ado",
+      "seconds": 231,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Live At Peacock Theater, Los Angeles, 2",
+      "artistBadge": true
+     }
+    ]
+   },
+   "out": null
+  },
+  {
+   "name": "the song itself did not come: the karaoke, the instrumental and the covers of its length are not it",
+   "in": {
+    "want": {
+     "title": "唱",
+     "artist": "Ado",
+     "durationMs": 192000
+    },
+    "found": [
+     {
+      "id": "hvMxyUE-XOI",
+      "title": "Show (Instrumental)",
+      "owner": "Ado",
+      "seconds": 192,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Instrumental) · Ado Show LP ℗ 2024 UNIV",
+      "artistBadge": true
+     },
+     {
+      "id": "zbxABRKeXF0",
+      "title": "Show (TeddyLoid Remix)",
+      "owner": "Ado",
+      "seconds": 229,
+      "snippet": "Provided to YouTube by Universal Music Group Show (TeddyLoid Remix) · Ado · TeddyLoid Show",
+      "artistBadge": true
+     },
+     {
+      "id": "9tPYPwP9MCk",
+      "title": "Show (Sped Up)",
+      "owner": "Ado",
+      "seconds": 174,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Sped Up) · Ado Show LP ℗ 2024 UNIVERSAL",
+      "artistBadge": true
+     },
+     {
+      "id": "9eUTl43BvOc",
+      "title": "Show (A Cappella)",
+      "owner": "Ado",
+      "seconds": 190,
+      "snippet": "Provided to YouTube by Universal Music Group Show (A Cappella) · Ado Show LP ℗ 2024 UNIVER",
+      "artistBadge": true
+     },
+     {
+      "id": "C7YQq-nup3A",
+      "title": "Odo",
+      "owner": "Ado",
+      "seconds": 211,
+      "snippet": "Provided to YouTube by Universal Music Group Odo · Ado Kyougen ℗ 2021 UNIVERSAL MUSIC LLC ",
+      "artistBadge": true
+     },
+     {
+      "id": "GtPLYvYeZ_4",
+      "title": "Usseewa",
+      "owner": "Ado",
+      "seconds": 207,
+      "snippet": "Provided to YouTube by Universal Music Group Usseewa · Ado Kyougen ℗ 2020 UNIVERSAL MUSIC ",
+      "artistBadge": true
+     },
+     {
+      "id": "xZRsPnKF2jk",
+      "title": "Show (Live At Japan National Stadium, 2024)",
+      "owner": "Ado",
+      "seconds": 208,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Live At Japan National Stadium, 2024) ·",
+      "artistBadge": true
+     },
+     {
+      "id": "AapB0pE2VIM",
+      "title": "Show (Slowed Down)",
+      "owner": "Ado",
+      "seconds": 212,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Slowed Down) · Ado Show LP ℗ 2024 UNIVE",
+      "artistBadge": true
+     },
+     {
+      "id": "E9UPr5SesCM",
+      "title": "0",
+      "owner": "Ado",
+      "seconds": 181,
+      "snippet": "Provided to YouTube by Universal Music Group 0 · Ado Zanmu ℗ 2024 UNIVERSAL MUSIC LLC Rele",
+      "artistBadge": true
+     },
+     {
+      "id": "83zmIfIiNWc",
+      "title": "AiAiA",
+      "owner": "Ado",
+      "seconds": 255,
+      "snippet": "Provided to YouTube by Universal Music Group AiAiA · Ado AiAiA ℗ 2026 UNIVERSAL MUSIC LLC ",
+      "artistBadge": true
+     },
+     {
+      "id": "n7h7ZyFmDR0",
+      "title": "Show (Live At Peacock Theater, Los Angeles, 2024)",
+      "owner": "Ado",
+      "seconds": 231,
+      "snippet": "Provided to YouTube by Universal Music Group Show (Live At Peacock Theater, Los Angeles, 2",
+      "artistBadge": true
+     }
+    ]
+   },
+   "out": null
+  },
+  {
+   "name": "only covers, karaoke and an instrumental",
+   "in": {
+    "want": {
+     "title": "SPIN",
+     "artist": "Kroi",
+     "durationMs": 305000
+    },
+    "found": [
+     {
+      "id": "0Mc7vuLOzug",
+      "title": "SPIN (Instrumental)",
+      "owner": "Kroi",
+      "seconds": 306,
+      "snippet": "Provided to YouTube by IRORI Records SPIN (Instrumental) · Kroi SPIN ℗ 2026 IRORI Records/",
+      "artistBadge": true
+     },
+     {
+      "id": "WpWAymGZsMc",
+      "title": "SPIN(ガイド無しカラオケ) -2Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) -2Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "-IWaGb2ZFOw",
+      "title": "SPIN(ガイド無しカラオケ) -3Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) -3Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "iMeHTIeh6Vs",
+      "title": "SPIN(ガイド無しカラオケ) -1Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) -1Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "H3t5_o33ug8",
+      "title": "SPIN(ガイド無しカラオケ) +3Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) +3Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "13_rM2xhWI8",
+      "title": "SPIN(ガイド無しカラオケ) +5Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) +5Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "IuP18mg7_VY",
+      "title": "SPIN(ガイド無しカラオケ) +4Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) +4Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "En48UaAtQKU",
+      "title": "SPIN(ガイド無しカラオケ) -4Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) -4Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "kufa_3nr9Sk",
+      "title": "SPIN(ガイド無しカラオケ) -5Key[原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(ガイド無しカラオケ) -5Key[原曲歌手:Kroi] · 歌っちゃ王 SPIN(ガイド無しカラオケ)["
+     },
+     {
+      "id": "BRssVsGTlz8",
+      "title": "SPIN(カラオケ) [原曲歌手:Kroi]",
+      "owner": "歌っちゃ王 - Topic",
+      "seconds": 308,
+      "snippet": "Provided to YouTube by TOMOMUSIC SPIN(カラオケ) [原曲歌手:Kroi] · 歌っちゃ王 SPIN(カラオケ) [原曲歌手:Kroi] ℗ 歌"
+     },
+     {
+      "id": "0vfAnBYPhi0",
+      "title": "Stellar",
+      "owner": "Kroi",
+      "seconds": 336,
+      "snippet": "Released on: 2024-06-19 Lyricist: Leo Uchida Composer: Kroi Arranger: Kroi Auto-generated ",
+      "artistBadge": true
+     }
+    ]
+   },
+   "out": null
+  },
+  {
+   "name": "only live takes",
+   "in": {
+    "want": {
+     "title": "Pretender",
+     "artist": "Official HIGE DANdism",
+     "durationMs": 326000
+    },
+    "found": [
+     {
+      "id": "TQ8WlA2GXbk",
+      "title": "Official髭男dism - Pretender［Official Video］",
+      "owner": "Official髭男dism",
+      "seconds": 336,
+      "snippet": "LISTEN & DL「Pretender」 https://lnk.to/Pretender_ 映画『コンフィデンスマンJP ロマンス編』主題歌 MORE INFO ...",
+      "artistBadge": true
+     },
+     {
+      "id": "DQSAq-Uu_F8",
+      "title": "Official髭男dism - Pretender [KAN/ROM/ENG Color-coded Lyrics]",
+      "owner": "Pop Vibes ♪",
+      "seconds": 326,
+      "snippet": "... https://officialhigedandism.ponycanyo... Tags: Official髭男dism Official髭男dism pretender"
+     },
+     {
+      "id": "uk-eiG2E0uA",
+      "title": "[제이팝 띵곡🔥] 짝사랑 해봤다면 다 공감할 노래: official髭男dism 오피셜히게단디즘 - Pretender [가사/해석/발음]",
+      "owner": "감각적노래추천",
+      "seconds": 324,
+      "snippet": "짝사랑노래 #제이팝 #pretender #오피셜히게단디즘 일본 탑밴드 오피셜히게단디즘 띵곡 Pretender 가져왔습니다 절절한 짝사랑 ..."
+     },
+     {
+      "id": "h8rZAMiRTTo",
+      "title": "OFFICIAL HIGE DANDISM - Pretender [Official Live Video]",
+      "owner": "Official髭男dism",
+      "seconds": 345,
+      "snippet": "2026.7.15(wed) Release\nCD/DVD/Blu-ray \nStadium video work\n「OFFICIAL HIGE DANDISM LIVE at S",
+      "artistBadge": true
+     },
+     {
+      "id": "AeHh0TCxuCE",
+      "title": "Pretender (ONLINE LIVE 2020 - Arena Travelers -)",
+      "owner": "Official髭男dism",
+      "seconds": 354,
+      "snippet": "Provided to YouTube by IRORI Records Pretender (ONLINE LIVE 2020 - Arena Travelers -) · Of",
+      "artistBadge": true
+     },
+     {
+      "id": "OT1Sl3CSxzc",
+      "title": "너의 운명은 내가 아니야💔오피셜히게단디즘(Official髭男dism) - 프리텐더(Pretender)(ONLINE LIVE 2020) [가사/해석/발음]",
+      "owner": "만물상 MUSIC J-POP",
+      "seconds": 331,
+      "snippet": "오피셜히게단디즘 #Official髭男dism #프리텐더 #pretender #라이브노래 #제이팝 #듣기좋은노래 #띵곡추천 너의 운명은 내가 ..."
+     },
+     {
+      "id": "kCAhFtG9HYk",
+      "title": "Official髭男dism - Pretender 1hour",
+      "owner": "요루네",
+      "seconds": 3887,
+      "snippet": "1hour #jpop #music."
+     },
+     {
+      "id": "QZ0Z0o5Kyxs",
+      "title": "Official髭男dism (오피셜히게단디즘) - Pretender [가사/Lyrics]",
+      "owner": "웅키",
+      "seconds": 327,
+      "snippet": "Official髭男dism (오피셜히게단디즘) - Pretender [가사/Lyrics] #Official髭男dism #오피셜히게단디즘 #Pretender 발매 "
+     },
+     {
+      "id": "0sDmhAItwbI",
+      "title": "Official髭男dism - Pretender (Acoustic ver.)［Official Video］",
+      "owner": "Official髭男dism",
+      "seconds": 228,
+      "snippet": "LISTEN & DL「Pretender」 https://lnk.to/Pretender_ 映画『コンフィデンスマンJP』主題歌 MORE INFO ...",
+      "artistBadge": true
+     },
+     {
+      "id": "Ihy7leTUU0M",
+      "title": "Official HIGE DANdism - Pretender (2026.8.9 Live in Seoul | 히게단 내한공연 | ASIA TOUR 2026)",
+      "owner": "gofrenzy31",
+      "seconds": 343,
+      "snippet": "Date&Time : August 9th 2026 19:00~ * Concert Venue : KSPO DOME (Seoul, Korea) KSPO 돔 (서울, "
+     },
+     {
+      "id": "1Kkn36RZlCE",
+      "title": "Official髭男dism - 프리텐더 [Pretender]🎵\"저 가수입니다🎤\" by강남",
+      "owner": "동네친구 강나미 [Kangnami]",
+      "seconds": 325,
+      "snippet": "구독자 80만 달성했다! 드디어 상화 출연! 100만까지 구독 부탁드려요  ※ 정주행하기 딱 좋은 강나미 영상은 매주 월요일 7시에 ...",
+      "artistBadge": true
+     },
+     {
+      "id": "BtjdDDfCjvo",
+      "title": "[KR/JP/클린버전] 타케나카 유다이(竹中雄大) - Pretender｜한일가왕전 2회 250909 방송｜CReAstudio",
+      "owner": "트롯가왕",
+      "seconds": 235,
+      "snippet": "구독 & 좋아요 & 알림설정 필수✓ #트롯국가대표 #한일가왕전 한일가왕전 2025 2회 MBN 250909 방송 한국과 일본의 트롯 국가대표 ..."
+     }
+    ]
+   },
+   "out": null
+  },
+  {
+   "name": "no official recording among the rows: an upload is not taken for one",
+   "in": {
+    "want": {
+     "title": "Hotel California - Live On MTV, 1994",
+     "artist": "Eagles",
+     "durationMs": 433000
+    },
+    "found": [
+     {
+      "id": "MEpI7t22DVo",
+      "title": "Hotel California   The Eagles MTV Unplugged, 1994 on Vimeo",
+      "owner": "Steve Cob",
+      "seconds": 417
+     },
+     {
+      "id": "z0LAZGDE2Pw",
+      "title": "Hotel California (Live On MTV, 1994)",
+      "owner": "MetalFan_353",
+      "seconds": 433,
+      "snippet": "1994 (C) UMG Inc. & Eagles Recording Co."
+     },
+     {
+      "id": "09839DpTctU",
+      "title": "Eagles - Hotel California (Live 1977) (Official Video) [HD]",
+      "owner": "Eagles",
+      "seconds": 405,
+      "snippet": "HD Remastered Official Music Video for \"Hotel California\" (Live from the Capital Centre in",
+      "artistBadge": true
+     },
+     {
+      "id": "k4HWjQNN1K8",
+      "title": "Eagles - Hotel California (Live on MTV 1994)",
+      "owner": "pianto",
+      "seconds": 435,
+      "snippet": "네트웍플레이어 : Aurender n100h DAC : Mytek Brooklyn DAC+ Amp : Naim nac202, nap200, hicap, napsc"
+     },
+     {
+      "id": "dLl4PZtxia8",
+      "title": "Eagles - Hotel California (Official Audio)",
+      "owner": "Eagles",
+      "seconds": 392,
+      "snippet": "Official Audio for \"Hotel California\" performed by the Eagles. Original song from 'Hotel C",
+      "artistBadge": true
+     },
+     {
+      "id": "5r5ktX6ECDk",
+      "title": "Eagles - Hotel California (Full Album)",
+      "owner": "Eagles",
+      "seconds": 2608,
+      "snippet": "Eagles' sixth album _Hotel California_ was released on December 8, 1976 by Asylum Records.",
+      "artistBadge": true
+     },
+     {
+      "id": "x2yd-XZtkvk",
+      "title": "Eagles - Hotel California | Lyric Video | Lirik Indonesia | Indo Subtitle | Lirik Terjemahan",
+      "owner": "Pop Paling Panas",
+      "seconds": 392,
+      "snippet": "Eagles - Hotel California | Lyric Video | Lirik Indonesia | Indo Subtitle | Lirik Terjemah"
+     },
+     {
+      "id": "atCX_aEEpVA",
+      "title": "Hotel California - Eagles, Farewell Tour I, Live From Melbourne, November 2004",
+      "owner": "Music Video Concert",
+      "seconds": 542,
+      "snippet": "Hotel California - Eagles, Farewell Tour I, Live From Melbourne Singer : Don Henley Farewe"
+     },
+     {
+      "id": "k2l_pEl0P8k",
+      "title": "Eagles（老鷹合唱團）- Hotel California - Live（1994年發行/2021 LP2D Remastered ）",
+      "owner": "LP2D Remaster Station - 築SOUND ))) ARR 音響實境",
+      "seconds": 442,
+      "snippet": "美國搖滾天團再合體，重新編曲演唱「加州旅館」，更勝1976年首發版本。經典中的經典，百聽不厭。 訂閱追蹤「LP2D黑膠美聲 ..."
+     },
+     {
+      "id": "hSqmNPkXQV4",
+      "title": "Eagles - Hotel California (Live On MTV, 1994) (Eagles Hell Freezes Over)  [cd+260501]",
+      "owner": "MampAud",
+      "seconds": 205
+     },
+     {
+      "id": "FQzdOZOlRBY",
+      "title": "The Eagles   Hotel California Hell Freezes Over MTV Unplugged 1994",
+      "owner": "Jason X 168",
+      "seconds": 418
+     },
+     {
+      "id": "4-kF-wgTHfo",
+      "title": "Eagles - Love Will Keep Us Alive (Live on MTV 1994) (Official Video) [4K]",
+      "owner": "Eagles",
+      "seconds": 248,
+      "snippet": "4K Remastered Official Music Video for \"Love Will Keep Us Alive\" performed by the Eagles f",
+      "artistBadge": true
+     }
+    ]
+   },
+   "out": null
+  },
+  {
+   "name": "the version asked for is not there (裏切り者のレクイエム, user 12-13)",
+   "in": {
+    "want": {
+     "title": "裏切り者のレクイエム - Giorno Ver.",
+     "artist": "Daisuke Hasegawa",
+     "durationMs": 210000
+    },
+    "found": [
+     {
+      "id": "x06wB8UDxMI",
+      "title": "裏切り者のレクイエム",
+      "owner": "ハセガワダイスケ Daisuke Hasegawa Official YouTube Channel",
+      "seconds": 211,
+      "snippet": "Provided to YouTube by NexTone Inc. 裏切り者のレクイエム · ハセガワダイスケ · 藤林聖子 · 菅野祐悟 · 菅野祐悟 裏切り者の ...",
+      "artistBadge": true
+     },
+     {
+      "id": "tdVbx2tHo0s",
+      "title": "Uragirimonono Requiem - English Ver.-",
+      "owner": "ハセガワダイスケ Daisuke Hasegawa Official YouTube Channel",
+      "seconds": 212,
+      "snippet": "Provided to YouTube by NexTone Inc. Uragirimonono Requiem - English Ver.- · ハセガワダイスケ · 藤林聖",
+      "artistBadge": true
+     },
+     {
+      "id": "6lIm_C5NMBk",
+      "title": "裏切り者のレクイエム- English Ver.-",
+      "owner": "ハセガワダイスケ Daisuke Hasegawa Official YouTube Channel",
+      "seconds": 212,
+      "snippet": "Provided to YouTube by NexTone Inc. 裏切り者のレクイエム- English Ver.- · ハセガワダイスケ · 藤林聖子 · 青木カレン · ",
+      "artistBadge": true
+     },
+     {
+      "id": "kEK9yIci30k",
+      "title": "裏切り者のレクイエム (Instrumental)",
+      "owner": "ハセガワダイスケ Daisuke Hasegawa Official YouTube Channel",
+      "seconds": 209,
+      "snippet": "Provided to YouTube by NexTone Inc. 裏切り者のレクイエム (Instrumental) · ハセガワダイスケ · 菅野祐悟 · 菅野祐悟 裏切り",
+      "artistBadge": true
+     },
+     {
+      "id": "6SWCCXd8iUM",
+      "title": "Traitor's Requiem (From \"Jojo's Bizarre Adventure: Golden Wind\")",
+      "owner": "Frozen Silence - Topic",
+      "seconds": 112,
+      "snippet": "Provided to YouTube by IIP-DDS Traitor's Requiem (From \"Jojo's Bizarre Adventure: Golden W"
+     },
+     {
+      "id": "AMC6BpF1sxE",
+      "title": "Uragirimonono Requiem Giorno Ver.",
+      "owner": "Yugo Kanno - Topic",
+      "seconds": 220,
+      "snippet": "Provided to YouTube by NexTone Inc. Uragirimonono Requiem Giorno Ver. · 菅野祐悟 · Syoko Fujib"
+     },
+     {
+      "id": "txQ71X_vRNY",
+      "title": "不審者",
+      "owner": "ハセガワダイスケ Daisuke Hasegawa Official YouTube Channel",
+      "seconds": 189,
+      "snippet": "Provided to YouTube by Fujipacific Music Inc. 不審者 · ハセガワダイスケ フジテレビ系ドラマ「スキャンダル専門 ...",
+      "artistBadge": true
+     },
+     {
+      "id": "UztXN2rKQNc",
+      "title": "Great Days",
+      "owner": "Karen Aoki",
+      "seconds": 244,
+      "snippet": "Provided to YouTube by NexTone Inc. Great Days · Karen Aoki · Daisuke Hasegawa · エンドケイプ · ",
+      "artistBadge": true
+     },
+     {
+      "id": "zbqSjq15Tbo",
+      "title": "Uragirimonono Requiem Diavolo Ver.",
+      "owner": "Yugo Kanno - Topic",
+      "seconds": 225,
+      "snippet": "Provided to YouTube by NexTone Inc. Uragirimonono Requiem Diavolo Ver. · 菅野祐悟 · Syoko Fuji"
+     },
+     {
+      "id": "umlOz3gZJlw",
+      "title": "Uragirimono No Requiem",
+      "owner": "Ryou Sakai Project",
+      "seconds": 217,
+      "snippet": "Provided to YouTube by DistroKid Uragirimono No Requiem · Ryou Sakai Project Uragirimono N",
+      "artistBadge": true
+     },
+     {
+      "id": "p1CLVzM31qQ",
+      "title": "Traitor's Requiem Literal ( Jojo's Bizarre Adventure)",
+      "owner": "Abertura Literal - Otto Anisong - Topic",
+      "seconds": 92,
+      "snippet": "Provided to YouTube by ONErpm Traitor's Requiem Literal ( Jojo's Bizarre Adventure) · Aber"
+     },
+     {
+      "id": "aQsEfuEr-qQ",
+      "title": "Traitor's Requiem (From \"Jojo's Bizarre Adventure: Golden Wind\")",
+      "owner": "CyYu - Topic",
+      "seconds": 210,
+      "snippet": "Provided to YouTube by IIP-DDS Traitor's Requiem (From \"Jojo's Bizarre Adventure: Golden W"
+     }
+    ]
+   },
+   "out": null
+  },
+  {
+   "name": "another artist's of the same title",
+   "in": {
+    "want": {
+     "title": "BLOODY STREAM",
+     "artist": "Tomohisa Sako",
+     "durationMs": 93000
+    },
+    "found": [
+     {
+      "id": "hmpJqJLsR48",
+      "title": "BLOODY STREAM",
+      "owner": "Coda - Topic",
+      "seconds": 262,
+      "snippet": "Provided to YouTube by NexTone Inc. BLOODY STREAM · Coda · Saori Kodama · 大森俊之 · 大森俊之 BLOO"
+     },
+     {
+      "id": "xEebirNGB1A",
+      "title": "BLOODY STREAM (JOJO BIZARRE'S ADVENTURE)",
+      "owner": "Tuuh - Topic",
+      "seconds": 93,
+      "snippet": "Provided to YouTube by Virgin Music Group BLOODY STREAM (JOJO BIZARRE'S ADVENTURE) · Tuuh "
+     },
+     {
+      "id": "ARCwxBLJDjE",
+      "title": "BLOODY STREAM (instrumental)",
+      "owner": "Coda - Topic",
+      "seconds": 261,
+      "snippet": "Provided to YouTube by NexTone Inc. BLOODY STREAM (instrumental) · Coda · Saori Kodama · 大"
+     },
+     {
+      "id": "l0wMC9bdNNM",
+      "title": "BLOODY STREAM ～mito remix ver.～",
+      "owner": "Coda - Topic",
+      "seconds": 310,
+      "snippet": "Provided to YouTube by NexTone Inc. BLOODY STREAM ～mito remix ver.～ · Coda · Saori Kodama "
+     },
+     {
+      "id": "e24KeAFYx24",
+      "title": "BLOODY STREAM ORIGINAL KARAOKE",
+      "owner": "Coda - Topic",
+      "seconds": 261,
+      "snippet": "Provided to YouTube by NexTone Inc. BLOODY STREAM ORIGINAL KARAOKE · Coda · Saori Kodama ·"
+     },
+     {
+      "id": "L4JEoK1GV0k",
+      "title": "BLOODY STREAM ～mito remix ver.～ ORIGINAL KARAOKE",
+      "owner": "Coda - Topic",
+      "seconds": 310,
+      "snippet": "Provided to YouTube by NexTone Inc. BLOODY STREAM ～mito remix ver.～ ORIGINAL KARAOKE · Cod"
+     },
+     {
+      "id": "JcQyL3-efig",
+      "title": "Bloody Stream (From \"JoJo's Bizarre Adventure\". Originally Performed by Coda)",
+      "owner": "Release - Topic",
+      "seconds": 264,
+      "snippet": "Provided to YouTube by IIP-DDS Bloody Stream (From \"JoJo's Bizarre Adventure\". Originally "
+     },
+     {
+      "id": "fBDc4j125hU",
+      "title": "BLOODY STREAM (JOJO BIZARRE'S ADVENTURE)",
+      "owner": "Nordex",
+      "seconds": 93,
+      "snippet": "Provided to YouTube by Virgin Music Group BLOODY STREAM (JOJO BIZARRE'S ADVENTURE) · Norde",
+      "artistBadge": true
+     },
+     {
+      "id": "YSMw19RPwoI",
+      "title": "BLOODY STREAM",
+      "owner": "Coda Piano Trio - Topic",
+      "seconds": 281,
+      "snippet": "Provided to YouTube by FIREWORKS BLOODY STREAM · Coda Piano Trio Coda Piano Trio ℗ 2021 FI"
+     },
+     {
+      "id": "_lvoK4d1JHs",
+      "title": "Bloody Stream (From \"Jojo's Bizarre Adventure: Battle Tendency\")",
+      "owner": "CyYu - Topic",
+      "seconds": 263,
+      "snippet": "Provided to YouTube by IIP-DDS Bloody Stream (From \"Jojo's Bizarre Adventure: Battle Tende"
+     },
+     {
+      "id": "m0QmFk0uUgc",
+      "title": "Bloody Stream (From \"JoJo's Bizarre Adventure\")",
+      "owner": "Release - Topic",
+      "seconds": 263,
+      "snippet": "Provided to YouTube by Horus Music Limited Bloody Stream (From \"JoJo's Bizarre Adventure\")"
+     },
+     {
+      "id": "2paB9mh0T9w",
+      "title": "Bloody Stream (Extended)",
+      "owner": "MasakoXtreme - Topic",
+      "seconds": 334,
+      "snippet": "Provided to YouTube by DistroKid Bloody Stream (Extended) · MasakoXtreme Bloody Stream ℗ M"
+     }
+    ]
+   },
+   "out": null
+  }
+ ]
+}
