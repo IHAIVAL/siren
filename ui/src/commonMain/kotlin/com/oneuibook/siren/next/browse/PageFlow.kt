@@ -60,6 +60,7 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
         private set
 
     private var wanted = first
+    init { grow.shown = first }
     /** The pages made and drawn in time. */
     private val ready = hashSetOf(first)
     /** Which page is over which: one grown out of a tile stays over the page the tile is on, both ways. */
@@ -146,7 +147,7 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
         val out = to.depth > from.depth
         val grows = grow.choose(from, to)
         over[to] = (over[from] ?: 0f) + (if (!grows) 0f else if (out) 1f else -1f)
-        seen = seen + to
+        seen = seen + to; grow.shown = to
         if (grows) grow.began(out)
         state.animateTo(to)
         moves()
