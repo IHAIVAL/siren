@@ -275,7 +275,8 @@ mod os {
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
     use windows::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
     use windows::Win32::Graphics::Gdi::{
-        ClientToScreen, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow, ScreenToClient,
+        ClientToScreen, GetMonitorInfoW, InvalidateRect, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+        ScreenToClient, ValidateRect,
     };
     use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
     use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT, TrackMouseEvent};
@@ -285,25 +286,30 @@ mod os {
     use windows::Win32::UI::WindowsAndMessaging::{
         CallWindowProcW, DefWindowProcW, EnableMenuItem, GA_ROOT, GWL_STYLE, GWLP_WNDPROC, GetAncestor, GetClientRect,
         GetSystemMenu, GetWindowLongPtrW, HTCAPTION, HTCLIENT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, HTTOP, HTTOPLEFT,
-        HTTOPRIGHT, IsWindow, IsZoomed, MF_BYCOMMAND, MF_ENABLED, MF_GRAYED, NCCALCSIZE_PARAMS, PostMessageW, SC_CLOSE,
-        SC_MAXIMIZE, SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE, SM_CXPADDEDBORDER, SM_CYSIZEFRAME,
-        SPI_GETCLIENTAREAANIMATION, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
-        SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetWindowLongPtrW, SetWindowPos,
-        SystemParametersInfoW, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_CAPTURECHANGED, WM_NCCALCSIZE,
-        WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSEMOVE,
-        WM_NCRBUTTONUP, WM_NCXBUTTONDBLCLK, WM_NCXBUTTONDOWN, WM_NCXBUTTONUP, WM_SETTINGCHANGE, WM_SYSCOMMAND,
+        HTTOPRIGHT, IsWindow, IsZoomed, KillTimer, MF_BYCOMMAND, MF_ENABLED, MF_GRAYED, NCCALCSIZE_PARAMS,
+        PostMessageW, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE, SM_CXPADDEDBORDER,
+        SM_CYSIZEFRAME, SPI_GETCLIENTAREAANIMATION, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
+        SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetTimer, SetWindowLongPtrW,
+        SetWindowPos, SystemParametersInfoW, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WINDOWPOS,
+        WM_CAPTURECHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST,
+        WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSEMOVE, WM_NCRBUTTONUP, WM_NCXBUTTONDBLCLK,
+        WM_NCXBUTTONDOWN, WM_NCXBUTTONUP, WM_SETTINGCHANGE, WM_SYSCOMMAND, WM_TIMER, WM_WINDOWPOSCHANGED,
         WM_XBUTTONDOWN, WM_XBUTTONUP, WNDPROC, WS_MAXIMIZEBOX, WS_THICKFRAME,
     };
     use windows::core::BOOL;
 
     /// (Windows' controls name it, which nothing else here needs)
     const WM_NCMOUSELEAVE: u32 = 0x02a2;
+    /// (a number of this window's own timers that Java has none by)
+    const DRAW_AGAIN: usize = 0x5152;
+    const DRAW_AGAIN_MS: u32 = 40;
 
     // One window has this frame: the app's.
     static WINDOW: AtomicIsize = AtomicIsize::new(0);
     static OWN: AtomicIsize = AtomicIsize::new(0);
     static LEAVE_ASKED: AtomicBool = AtomicBool::new(false);
     static SMALL: AtomicBool = AtomicBool::new(false);
+    static PULLED: AtomicBool = AtomicBool::new(false);
     static PLACES: Mutex<Option<FramePlaces>> = Mutex::new(None);
     static LISTENER: Mutex<Option<Arc<dyn FrameListener>>> = Mutex::new(None);
     static OVER: Mutex<(Option<FrameButton>, bool)> = Mutex::new((None, false));
@@ -583,6 +589,35 @@ mod os {
                     leave_hidden_bars(w, &mut sizes.rgrc[0]);
                 }
                 Some(done)
+            }
+            // (somebody holds the window or an edge of it)
+            WM_ENTERSIZEMOVE | WM_EXITSIZEMOVE => {
+                PULLED.store(message == WM_ENTERSIZEMOVE, SeqCst);
+                None
+            }
+            // (Skiko drew the new size before the window got it, WindowFrame.together. Windows asks for the same once more, and
+            // the next size would wait for that: half as many steps. What else is to be drawn comes with the next size, or once
+            // the hand rests)
+            WM_WINDOWPOSCHANGED if PULLED.load(SeqCst) => {
+                // SAFETY: this message carries it, and it belongs to it until it is answered.
+                let sized = !unsafe { &*(l.0 as *const WINDOWPOS) }.flags.contains(SWP_NOSIZE);
+                let done = own(w, message, hit, l);
+                if sized {
+                    // SAFETY: numbers alone, to this process's own window.
+                    unsafe {
+                        let _ = ValidateRect(Some(w), None);
+                        SetTimer(Some(w), DRAW_AGAIN, DRAW_AGAIN_MS, None);
+                    }
+                }
+                Some(done)
+            }
+            WM_TIMER if hit.0 == DRAW_AGAIN => {
+                // SAFETY: numbers alone, to this process's own window.
+                unsafe {
+                    let _ = KillTimer(Some(w), DRAW_AGAIN);
+                    let _ = InvalidateRect(Some(w), None, false);
+                }
+                Some(LRESULT(0))
             }
             WM_NCHITTEST => {
                 let hit = match under(w, l)? {
