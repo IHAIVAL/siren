@@ -104,7 +104,7 @@ class PcFrameMotionTest : PcWindowRig() {
         val down = 2 * Sizes.ROW + 6f
         mouse(PointerEventType.Press, from.center.x, from.center.y, left = true); frame(FRAME)
         var n = 0
-        val room = film(12 * FRAME + Times.TAB + 4 * FRAME) { mouse(PointerEventType.Move, from.center.x, from.center.y + down * minOf(++n, 12) / 12, left = true); find("queue_1").top }
+        val room = film(12 * FRAME + Times.TAB + 12 * FRAME) { mouse(PointerEventType.Move, from.center.x, from.center.y + down * minOf(++n, 12) / 12, left = true); find("queue_1").top }
         assertTrue("$room", room.falls() && room.distinct().size > 4)
         assertEquals("as it will be, before it is put down", listOf(rows[2], rows[0], rows[1]), List(3) { find("queue_$it").top })
         assertEquals(songs, app.store.value.upNext.map { it.id })

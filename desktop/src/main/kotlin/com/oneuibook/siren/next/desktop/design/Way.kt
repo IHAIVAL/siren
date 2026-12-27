@@ -64,14 +64,16 @@ internal class Way(out: Boolean, private val comes: AnimationSpec<Float> = tween
 
 /**
  * Something that covers the window, of which the part at [part] comes out of [from] and goes back into it, everything else around it
- * (both px in the window): only drawn so, and laid out as it stands. As it leaves [from] it comes to be seen.
+ * (both px in the window): only drawn so, and laid out as it stands. As it leaves [from] it comes to be seen; where there is no such
+ * place yet it does only that.
  */
 internal fun Modifier.growsFrom(way: Way, from: () -> Rect, part: () -> Rect): Modifier = graphicsLayer {
     val k = way.k
     if (k >= 1f) return@graphicsLayer
     val a = from()
     val b = part()
-    val small = if (b.width > 0f) a.width / b.width else 1f
+    if (a.isEmpty || b.isEmpty) { alpha = k; return@graphicsLayer }
+    val small = a.width / b.width
     transformOrigin = TransformOrigin(0f, 0f)
     scaleX = lerp(small, 1f, k)
     scaleY = scaleX
