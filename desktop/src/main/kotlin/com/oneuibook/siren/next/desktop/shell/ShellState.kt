@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.design.Sizes
+import com.oneuibook.siren.next.desktop.design.Way
 import com.oneuibook.siren.next.desktop.design.WindowGround
 import com.oneuibook.siren.next.desktop.screens.library.Keeps
 import com.oneuibook.siren.next.desktop.screens.settings.AheadList
@@ -82,6 +83,9 @@ internal class ShellState(private val prefs: SharedPreferences) {
     val feedback = TextFieldState()
     /** What lies behind the whole window while the user wants the cover there ([com.oneuibook.siren.next.settings.Ground]); it stays while the window is drawn anew. */
     val ground = WindowGround()
+    /** How far the right panel is out, and the pages' old look while they make room for it or take it back. */
+    val panelOut = Way(panel != null)
+    val pageStep = PageStep()
     /** Counts the asks for the search field (Ctrl+K). */
     var searchAsked by mutableIntStateOf(0)
         private set

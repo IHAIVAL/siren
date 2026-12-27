@@ -7,7 +7,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -41,6 +40,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -188,7 +188,14 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
             GroundFollows(ground, art?.cover.takeIf { cover }, cover && s.track?.artUrl != null)
             val onPage = if (ground.covered) look.overCover(0.3f) else look
             val onPane = if (ground.covered) look.overCover(0.4f) else look
-            val film = rememberFilm(app, s, !mini && (shell.whole || shell.panel == PanelTab.NOW))
+            // (the panel on its way out is still as it was)
+            val beside = w >= ShellState.BESIDE
+            val side = shell.side(w)
+            val out = shell.panelOut
+            out.Goes(shell.panel != null, "panel")
+            val last = remember { PanelLast() }
+            last.see(shell, ShellState.panelMost(w, side))
+            val film = rememberFilm(app, s, !mini && (shell.whole || out.seen && last.tab == PanelTab.NOW))
             CompositionLocalProvider(LocalWin provides Win(w, h), LocalPreviewHost provides PreviewHost(win, false), LocalPagesCovered provides { shell.whole || shell.mini }) {
                 // (under what plays over the whole window nothing is drawn, once it is there, and no key gets to it)
                 val whole = remember { MutableTransitionState(shell.whole) }
@@ -200,23 +207,29 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                     CompositionLocalProvider(LocalGround provides ground, LocalLook provides onPage) {
                     GroundBack(ground, inside, Modifier.gone(covered && !mini, inside), bare = mini)
                     Column(Modifier.fillMaxSize().gone(covered, large[0])) {
-                        val side = shell.side(w)
                         CompositionLocalProvider(LocalLook provides onPane) { TopRow(p, maxOf(side, Sizes.SIDE_FOLDED), w, full) { if (wide && !shell.autoHide) shell.fold(!shell.folded) else shell.drawer = !shell.drawer } }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
-                            val beside = w >= ShellState.BESIDE
-                            val most = ShellState.panelMost(w, side)
-                            val panel = if (shell.panel != null) minOf(shell.panelW, most) else null
+                            val panel = if (shell.panel != null) last.wide else null
                             Row(Modifier.fillMaxSize()) {
                                 if (shell.autoHide) Spacer(Modifier.width(side.dp)) else Box(Modifier.width(side.dp).fillMaxHeight().padding(start = Sizes.GAP.dp, end = ShellState.beside(side).dp).pane(RoundedCornerShape(Sizes.SHEET.dp), firm = true)) {
                                     CompositionLocalProvider(LocalLook provides onPane) { SideMenu(app, side > Sizes.SIDE_FOLDED, Modifier.fillMaxWidth().padding(top = 6.dp)) }
                                 }
                                 val pageW = ShellState.page(w, side, panel)
-                                PlainSheet(Modifier.width(pageW.dp).fillMaxHeight().testTag(TAG_PAGE), firm = true) { PageHost(app, s, pageW, h) }
+                                val gap = Sizes.GAP.dp
+                                val panelW = last.wide.dp
+                                PlainSheet(Modifier.layout { m, c ->
+                                    // (its right end stays at the panel's left one, wherever that is)
+                                    val p = m.measure(Constraints.fixed(c.maxWidth - gap.roundToPx() - if (beside) out.of(panelW.roundToPx() + gap.roundToPx()) else 0, c.maxHeight))
+                                    layout(p.width, p.height) { p.place(0, 0) }
+                                }.testTag(TAG_PAGE), firm = true) {
+                                    val stands = with(LocalDensity.current) { large[0].width - side.dp.roundToPx() - gap.roundToPx() - if (beside && panel != null) panelW.roundToPx() + gap.roundToPx() else 0 }
+                                    Box(Modifier.pageStep(shell.pageStep, panel != null, stands)) { PageHost(app, s, pageW, h) }
+                                }
                             }
                             if (wide && !shell.autoHide) MenuEdge(shell, side)
                             // (a play of its own over the page where there is no room beside it)
                             if (panel != null && !beside) Box(Modifier.fillMaxSize().tap(Mark.NONE) { shell.open(null) })
-                            Side(p, s, art, film, beside, most)
+                            if (out.seen) Side(p, s, last.tab, art, film, beside, last.wide, last.most)
                             if (shell.autoHide) {
                                 Peeks(app, hover, menus, h)
                                 CompositionLocalProvider(LocalLook provides onPane) { HiddenMenu(app, shell, hover) }
@@ -271,25 +284,48 @@ private fun Modifier.gone(on: Boolean, size: IntSize) = then(if (on) Modifier.cl
     layout(c.constrainWidth(p.width), c.constrainHeight(p.height)) { if (!on) p.place(0, 0) }
 }
 
+/** What the right panel had in it, how wide it was and may be: what it still is on its way out. */
+private class PanelLast {
+    var tab = PanelTab.NOW
+        private set
+    /** dp. */
+    var wide = 0f
+        private set
+    var most = 0f
+        private set
+
+    fun see(shell: ShellState, most: Float) {
+        val now = shell.panel
+        if (now == null && wide > 0f) return
+        tab = now ?: tab
+        this.most = most
+        wide = minOf(shell.panelW, most)
+    }
+}
+
 /**
- * The panel of what plays: beside the page, whose room is there at once, or over its right end. The gap before it is drawn wider and
- * narrower, up to [most] dp in this window, and pressed twice it is as wide as at first.
+ * The panel of what plays, [width] dp wide: beside the page, which makes room for it as it comes, or over its right end. It slides by the
+ * whole of its width, never clear. The gap before it is drawn wider and narrower, up to [most] dp in this window, and pressed twice it is as
+ * wide as at first.
  */
 @Composable
-private fun BoxScope.Side(p: Player, s: com.oneuibook.siren.next.state.PlayerState, art: com.oneuibook.siren.next.art.Art?, film: Film?, beside: Boolean, most: Float) {
+private fun Side(p: Player, s: com.oneuibook.siren.next.state.PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?, beside: Boolean, width: Float, most: Float) {
     val shell = p.shell
-    val tab = shell.panel
-    val last = remember { arrayOf(tab ?: PanelTab.NOW) }
+    val out = shell.panelOut
     val room by rememberUpdatedState(most)
-    if (tab != null) last[0] = tab
-    AnimatedVisibility(tab != null, Modifier.align(Alignment.CenterEnd), fadeIn(tween(Times.PANEL)) + slideInHorizontally(tween(Times.PANEL)) { it / 8 }, fadeOut(tween(Times.PAGE)) + slideOutHorizontally(tween(Times.PAGE)) { it / 8 }) {
-        Row(Modifier.fillMaxHeight().padding(end = Sizes.GAP.dp)) {
-            Box(Modifier.width(Sizes.GAP.dp).fillMaxHeight().testTag(TAG_EDGE).pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR))).twice { shell.widen(Sizes.PANEL_MIN.toFloat(), true) }.pointerInput(shell) {
-                var at = 0f
-                detectHorizontalDragGestures({ at = minOf(shell.panelW, room) }, { shell.widen(minOf(at, room), true) }, { shell.widen(minOf(at, room), true) }) { c, by -> c.consume(); at -= by / density; shell.widen(minOf(at, room), false) }
-            })
-            RightPanel(p, s, last[0], art, film, Modifier.width(minOf(shell.panelW, most).dp).fillMaxHeight().then(if (beside) Modifier else Modifier.shadow(24.dp, RoundedCornerShape(Sizes.SHEET.dp))))
-        }
+    val gap = Sizes.GAP.dp
+    val wide = width.dp
+    Row(Modifier.layout { m, c ->
+        val all = m.measure(Constraints.fixedHeight(c.maxHeight))
+        layout(c.maxWidth, c.maxHeight) { all.placeWithLayer(c.maxWidth - gap.roundToPx() - out.of(wide.roundToPx() + gap.roundToPx()), 0) }
+    }) {
+        Box(Modifier.width(gap).fillMaxHeight().testTag(TAG_EDGE).pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR))).twice { shell.widen(Sizes.PANEL_MIN.toFloat(), true) }.pointerInput(shell) {
+            var at = 0f
+            detectHorizontalDragGestures({ at = minOf(shell.panelW, room) }, { shell.widen(minOf(at, room), true) }, { shell.widen(minOf(at, room), true) }) { c, by -> c.consume(); at -= by / density; shell.widen(minOf(at, room), false) }
+        })
+        // (over the page its shadow comes and goes with it)
+        val over = if (beside) Modifier else Modifier.graphicsLayer { shadowElevation = 24.dp.toPx() * out.k; shape = RoundedCornerShape(Sizes.SHEET.dp); clip = false }
+        RightPanel(p, s, tab, art, film, Modifier.width(wide).fillMaxHeight().then(over))
     }
 }
 

@@ -1,0 +1,68 @@
+package com.oneuibook.siren.next.desktop.design
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.computedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.oneuibook.siren.next.ci.FrameStats
+import kotlin.math.roundToInt
+
+/**
+ * How far a pane at the window's side is out: 0 it is away, 1 it stands. One number, read where things are placed, for the pane and
+ * for what makes room for it, so that the two are never apart. Turned round in the middle it goes back from where it is.
+ */
+@Stable
+internal class Way(out: Boolean) {
+    private val at = Animatable(if (out) 1f else 0f)
+    private var to by mutableStateOf(out)
+
+    val k: Float get() = if (Motion.on) at.value else if (to) 1f else 0f
+    /** There is something of it in the window. */
+    val seen by computedStateOf { to || k > 0f }
+
+    /** As many of [px] as are out. */
+    fun of(px: Int): Int = (px * k).roundToInt()
+
+    /** Keeps it going to where it is to be. [name]: what the frames are counted under ([com.oneuibook.siren.next.desktop.meter.FrameMeter]). */
+    @Composable
+    fun Goes(out: Boolean, name: String) {
+        to = out
+        LaunchedEffect(out, Motion.on) {
+            val end = if (out) 1f else 0f
+            if (!Motion.on) at.snapTo(end)
+            if (at.value == end) return@LaunchedEffect
+            val move = FrameStats.moveBegan(name)
+            try { at.animateTo(end, if (out) tween(Times.PANEL_IN, easing = Curves.ARRIVE) else tween(Times.PANEL_OUT, easing = Curves.LEAVE)) } finally { FrameStats.moveEnded(move) }
+        }
+    }
+}
+
+/** What shows for [now], and how it takes the place of what showed before ([way]); at once where nothing is to move. */
+@Composable
+internal fun <T> Changes(now: T, modifier: Modifier, way: AnimatedContentTransitionScope<T>.() -> ContentTransform, content: @Composable (T) -> Unit) {
+    if (Motion.on) AnimatedContent(now, modifier, transitionSpec = way, label = "changes") { content(it) }
+    else Box(modifier) { key(now) { content(now) } }
+}
+
+/** [to], and between two of them what [spec] says; read it where it is drawn. Where nothing is to move it is there at once, not a frame later. */
+@Composable
+internal fun rememberGoing(to: Float, spec: AnimationSpec<Float>, name: String): () -> Float {
+    val at = animateFloatAsState(to, spec, label = name)
+    val end by rememberUpdatedState(to)
+    return remember { { if (Motion.on) at.value else end } }
+}

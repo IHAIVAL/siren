@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop.design
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -60,13 +61,35 @@ internal object Sizes {
     fun card(room: Float, n: Int = cards(room)): Float = ((room - (n - 1) * CARD_GAP) / n).coerceIn(96f, CARD_MAX)
 }
 
-/** How long things take, ms: nothing on a PC slides for a third of a second. */
+/**
+ * How long things take, ms: nothing on a PC slides for a third of a second. These and [Curves] are the only place that says so
+ * (docs/DESIGN.md 14): nothing that moves has a number of its own.
+ */
 internal object Times {
+    /** One page into another; the pages' old look into the new one when a pane beside them comes or goes. */
     const val PAGE = 110
     const val PANEL = 160
+    /** The right panel, by its whole width. */
+    const val PANEL_IN = 200
+    const val PANEL_OUT = 160
+    /** The raised place of a picked tab glides, and what the tab holds: the old goes, the new waits for it a little and comes. */
+    const val TAB = 160
+    const val TAB_GOES = 60
+    const val TAB_WAITS = 40
+    const val TAB_COMES = 120
     const val HOVER = 80
     /** One song's cover behind the window into the next one's. */
     const val GROUND = 450
+}
+
+/** How things that move spend their time. None goes past its end or springs back. */
+internal object Curves {
+    /** Something comes: quick at first, and settles. */
+    val ARRIVE = CubicBezierEasing(0f, 0f, 0.2f, 1f)
+    /** Something goes away. */
+    val LEAVE = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+    /** From one place to another, both of them seen. */
+    val MOVE = CubicBezierEasing(0.3f, 0f, 0f, 1f)
 }
 
 /** The two weights every one of Windows' fonts has: Malgun Gothic and Yu Gothic UI have nothing between them that Segoe has too. */

@@ -1,5 +1,14 @@
 package com.oneuibook.siren.next.desktop.shell
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,8 +53,10 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.rememberPicture
 import com.oneuibook.siren.next.desktop.design.ArtSwap
+import com.oneuibook.siren.next.desktop.design.Changes
 import com.oneuibook.siren.next.desktop.design.ClipPicture
 import com.oneuibook.siren.next.desktop.design.Clips
+import com.oneuibook.siren.next.desktop.design.Curves
 import com.oneuibook.siren.next.desktop.design.Film
 import com.oneuibook.siren.next.desktop.design.FilmOut
 import com.oneuibook.siren.next.desktop.design.FilmPicture
@@ -60,6 +71,7 @@ import com.oneuibook.siren.next.desktop.design.Segments
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.SmallRow
 import com.oneuibook.siren.next.desktop.design.TAG_TALL
+import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.design.WordLink
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
@@ -86,36 +98,61 @@ import com.oneuibook.siren.next.ui.menuAnchor
 
 internal const val TAG_PANEL = "pc_panel"
 
-/** The panel at the right: what plays now, its lyrics, the queue; the song's info over them, for as long as it is asked for. */
+/**
+ * The panel at the right: what plays now, its lyrics, the queue; the song's info over them, for as long as it is asked for. What a tab
+ * holds comes from the side its name lies on while the last one's goes; the info rises over them and goes down again.
+ */
 @Composable
 internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?, modifier: Modifier = Modifier) = PlainSheet(modifier.testTag(TAG_PANEL)) {
-    val shell = p.shell
-    val look = LocalLook.current
-    if (tab == PanelTab.INFO) {
-        // (the phone's page, white on the cover's own ground)
-        StageBack(art, dark = true)
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Words(stringResource(R.string.pc_song_info), ink(Sizes.BODY, Color.White, STRONG), Modifier.weight(1f))
-                IconButton(BIcon.CLOSE, stringResource(R.string.close), ink = Color.White, size = 12) { shell.open(PanelTab.NOW) }
-            }
-            SongInfo(Modifier.fillMaxSize().padding(top = 6.dp), p.app, s.track) { shell.leave() }
+    // (under the info stays the tab it was opened from, until it is there)
+    val under = remember { arrayOf(PanelTab.NOW) }
+    if (tab != PanelTab.INFO) under[0] = tab
+    Changes(tab == PanelTab.INFO, Modifier.fillMaxSize(), {
+        if (targetState) fadeIn(tween(Times.TAB_COMES)) + slideInVertically(tween(Times.TAB, easing = Curves.ARRIVE)) { it / RISE } togetherWith ExitTransition.KeepUntilTransitionsFinished
+        // (the tabs stand there again at once, under it)
+        else (EnterTransition.None togetherWith fadeOut(tween(Times.PAGE)) + slideOutVertically(tween(Times.PAGE, easing = Curves.LEAVE)) { it / RISE }).apply { targetContentZIndex = -1f }
+    }) { info -> if (info) Info(p, s, art) else Tabbed(p, s, under[0], art, film) }
+}
+
+@Composable
+private fun Info(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.Art?) = Box(Modifier.fillMaxSize()) {
+    // (the phone's page, white on the cover's own ground)
+    StageBack(art, dark = true)
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Words(stringResource(R.string.pc_song_info), ink(Sizes.BODY, Color.White, STRONG), Modifier.weight(1f))
+            IconButton(BIcon.CLOSE, stringResource(R.string.close), ink = Color.White, size = 12) { p.shell.open(PanelTab.NOW) }
         }
-        return@PlainSheet
+        SongInfo(Modifier.fillMaxSize().padding(top = 6.dp), p.app, s.track) { p.shell.leave() }
     }
+}
+
+@Composable
+private fun Tabbed(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?) {
+    val shell = p.shell
     Column(Modifier.fillMaxSize()) {
         Segments(listOf(PanelTab.NOW to stringResource(R.string.pc_now), PanelTab.LYRICS to stringResource(R.string.set_lyrics), PanelTab.QUEUE to stringResource(R.string.pc_queue)), tab,
             Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp)) { shell.open(it) }
-        when (tab) {
-            PanelTab.NOW -> NowSide(p, s, art, film)
-            PanelTab.LYRICS -> {
-                s.track?.let { t -> SmallRow(t.title, t.artist, t.artUrl, Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp), now = true) { Length(t.durationMs) } }
-                LyricsSide(p, s)
+        Changes(tab, Modifier.weight(1f).fillMaxWidth(), {
+            val from = if (targetState > initialState) 1 else -1
+            fadeIn(tween(Times.TAB_COMES, delayMillis = Times.TAB_WAITS)) + slideInHorizontally(tween(Times.TAB, easing = Curves.ARRIVE)) { from * it / RISE } togetherWith fadeOut(tween(Times.TAB_GOES))
+        }) { t ->
+            Column(Modifier.fillMaxSize()) {
+                when (t) {
+                    PanelTab.NOW -> NowSide(p, s, art, film)
+                    PanelTab.LYRICS -> {
+                        s.track?.let { t -> SmallRow(t.title, t.artist, t.artUrl, Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp), now = true) { Length(t.durationMs) } }
+                        LyricsSide(p, s)
+                    }
+                    else -> QueueView(p, s)
+                }
             }
-            else -> QueueView(p, s)
         }
     }
 }
+
+/** The part of the panel's width, or height, by which what comes in it is off its place at first. */
+private const val RISE = 16
 
 /** The playing song's cover, whole, or its tall clip; its names, what it sounds like, and what comes next. */
 @Composable
