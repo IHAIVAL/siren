@@ -27,6 +27,8 @@ class SongNamesTest {
     private val store = PlayerStore()
     private val asked = ArrayList<String>()
     private var mayAsk = true
+    /** Once, while an answer is on its way. */
+    private var meanwhile: (() -> Unit)? = null
     private var clock = 10_000L
     private val was = Locale.getDefault()
 
@@ -37,6 +39,7 @@ class SongNamesTest {
         override fun radio(seedUri: String): String? = null
         override fun ask(path: String, quick: Boolean): JSONObject? {
             synchronized(asked) { asked += path }
+            meanwhile?.also { meanwhile = null }?.invoke()
             if (path != "/albums/al") return null
             val songs = Fixtures.page(Fixtures.track("s1", "정류장", "장범준", "al"), Fixtures.track("s2", "어차피 저차피 (Acoustic)", "장범준", "al"))
             return Fixtures.album("al", "나의 정원", "장범준").put("tracks", JSONObject(songs))
@@ -102,6 +105,19 @@ class SongNamesTest {
                 assertTrue("change ${i + 1}: not asked again", synchronized(asked) { asked.size } > before)
             }
         } finally { going.set(false); plays.join() }
+    }
+
+    /** CI 12-28, the test above at its 42nd change: an answer still on its way in the old language came after all was forgotten, and counted. */
+    @Test fun anAnswerOnItsWayWhileTheLanguageChangesIsAskedForAgain() {
+        names.speaks("ko-KR")
+        moves("s2", "Anyway")
+        meanwhile = { assertTrue(names.speaks("ja-JP")) }
+        names.follow(store.value)
+        assertEquals(listOf("/albums/al"), asked)
+        names.follow(store.value)
+        assertEquals("asked in the new language", listOf("/albums/al", "/albums/al"), asked)
+        names.follow(store.value)
+        assertEquals("and that one counts", 2, asked.size)
     }
 
     @Test fun anAlbumNobodyOpenedIsAskedForOnce() {
