@@ -42,6 +42,10 @@ internal class PullCheck(private val window: ComposeWindow) {
     private val handle = Pointer(window.windowHandle)
     private fun now(all: Memory): Size { client.invokeInt(arrayOf(handle, all)); return Size(System.nanoTime(), all.getInt(8), all.getInt(12)) }
 
+    private val rect = user.getFunction("GetWindowRect")
+    private fun place(): String { val m = Memory(16); rect.invokeInt(arrayOf(handle, m)); val c = Memory(16); client.invokeInt(arrayOf(handle, c)); return "${m.getInt(0)},${m.getInt(4)} to ${m.getInt(8)},${m.getInt(12)} client ${c.getInt(8)}x${c.getInt(12)}" }
+    val places = ArrayList<String>()
+
     /** Pulls the corner by [dx], [dy] and back, [ROUNDS] times. [name]: as what the frames are counted. */
     fun pull(name: String, dx: Int, dy: Int): Pulled {
         val sizes = ArrayList<Size>()
@@ -59,6 +63,7 @@ internal class PullCheck(private val window: ComposeWindow) {
                 val t = (System.nanoTime() - t0) / 1e9 / ROUND
                 if (t >= ROUNDS) break
                 val k = (1 - cos(t * 2 * PI)) / 2
+                if (places.size < 4000) places += "pull ${place()}"
                 robot.mouseMove(x + (dx * k).roundToInt(), y + (dy * k).roundToInt())
                 Thread.sleep(4)
             }
@@ -76,11 +81,13 @@ internal class PullCheck(private val window: ComposeWindow) {
     /** What is on the screen while the corner goes out: [SHOTS] looks at it, each just after a jump of the mouse, side by side in one picture. */
     fun look(dx: Int, dy: Int): BufferedImage {
         val at = Rectangle(window.bounds).apply { add(x + dx, y + dy) }.intersection(window.graphicsConfiguration.bounds)
+        places += "before: ${place()} java ${window.bounds} region $at"
         val shots = held { robot, x, y ->
+            places += "held: ${place()} mouse $x,$y"
             (1..SHOTS).map { i ->
                 robot.mouseMove(x + dx * i / SHOTS, y + dy * i / SHOTS)
                 Thread.sleep(5)
-                robot.createScreenCapture(at).also { Thread.sleep(40) }
+                robot.createScreenCapture(at).also { places += "$i: ${place()} mouse ${java.awt.MouseInfo.getPointerInfo().location} java ${window.bounds}"; Thread.sleep(40); places += "$i later: ${place()}" }
             }.also { robot.mouseMove(x, y); Thread.sleep(300) }
         }
         val (w, h) = at.width / 2 to at.height / 2

@@ -737,7 +737,7 @@ mod os {
         unsafe {
             let first = GetWindowLongPtrW(w, GWLP_WNDPROC);
             let ours = front as *const () as isize;
-            if on && BEHIND.load(SeqCst) == 0 && first != before as *const () as isize {
+            if on && std::env::var_os("SIREN_NOFRONT").is_none() && BEHIND.load(SeqCst) == 0 && first != before as *const () as isize {
                 BEHIND.store(first, SeqCst);
                 SetWindowLongPtrW(w, GWLP_WNDPROC, ours);
             } else if !on {
