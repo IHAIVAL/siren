@@ -113,12 +113,13 @@ class MainActivity : ComponentActivity() {
     /**
      * While the app is on screen and a song plays elsewhere, `/me/player` now and then ([SpotifyPlayback.pollMs]); while
      * the in-app device plays, none (API_MIN_PLAN C7: the 90 s check, 40 an hour, is gone; the in-app player's own
-     * "no state" and a command with no state back still ask once, SpotifyPlayback.onSdkLost / expectState).
+     * "no state" and a command with no state back still ask once, SpotifyPlayback.onSdkLost / expectState). Where another
+     * Siren plays and is heard over the link, it is only looked whether it still is ([SpotifyPlayback.look]).
      */
     private val poll: Runnable = object : Runnable {
         override fun run() {
             val ms = app.spotify.pollMs()
-            if (ms > 0) app.spotify.refresh()
+            if (ms > 0) app.spotify.look()
             app.main.postDelayed(this, if (ms > 0) ms else SpotifyPlayback.POLL_MAX_MS)
         }
     }

@@ -92,13 +92,14 @@ open class SoloistStage(val dir: File) {
     fun starts() = told().count { it.startsWith("-n") && "--ws" in it }
     fun commands() = told().filter { it.startsWith("{") }.map { JSONObject(it) }.map { o ->
         assertEquals("command", o.getString("type"))
-        o.getString("command") + if (o.has("position_ms")) " ${o.getLong("position_ms")}" else ""
+        o.getString("command") + listOf("position_ms", "enabled", "volume").filter(o::has).joinToString("") { " ${o.get(it)}" }
     }
 
-    fun playing(song: String = "a", at: Long = 45_000, status: String = "playing", tier: String = "lossless", bits: String = "24", active: Boolean = true) =
+    fun playing(song: String = "a", at: Long = 45_000, status: String = "playing", tier: String = "lossless", bits: String = "24", active: Boolean = true,
+                vararg can: String) =
         """{"type":"playback_state","status":"$status","audio_quality":{"tier":"$tier","source_bit_depth":$bits},"item":{"uri":"spotify:track:$song","entity_type":"track",
             "decorations":{"identity":{"name":"Song $song"},"playback":{"duration_ms":210000,"content_ratings":[]}}},"context":{"uri":"spotify:playlist:p"},
-            "position":{"position_ms":$at,"timestamp_ms":${System.currentTimeMillis()},"speed":1.0},"volume":100,"is_active":$active}"""
+            "position":{"position_ms":$at,"timestamp_ms":${System.currentTimeMillis()},"speed":1.0},"volume":100,"is_active":$active${if (can.isEmpty()) "" else can.joinToString(",", ""","available_actions":{""", "}") { """"$it":{}""" }}}"""""
     fun status(word: String) = """{"type":"playback_changed","status":"$word"}"""
 }
 

@@ -64,6 +64,6 @@ object SoloistText {
     fun keyLine(key: String): ByteArray? = if (key.length !in 1..4096 || key.any { it !in '!'..'~' }) null else (key + "\n").toByteArray(Charsets.US_ASCII)
 
     /** [command] as its socket takes it, with [value] as [name] when it needs one. */
-    fun command(command: String, name: String? = null, value: Long = 0): String =
+    fun command(command: String, name: String? = null, value: Any = 0): String =
         JSONObject().put("type", "command").put("command", command).apply { if (name != null) put(name, value) }.toString()
 }

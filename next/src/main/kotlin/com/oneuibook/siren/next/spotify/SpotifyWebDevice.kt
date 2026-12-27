@@ -520,7 +520,7 @@ object SpotifyWebDevice : InAppDevice {
      * opposite (the SDK's togglePlay() was sent when there was no fade).
      */
     override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) {
-        if (fadeMs > 0) fadeInPending = false
+        if (fadeMs > 0) { fadeInPending = false; barAsked = -1 }
         if (!wasPlaying) asked()
         js(playScript(wasPlaying, fadeMs))
     }
@@ -534,12 +534,26 @@ object SpotifyWebDevice : InAppDevice {
     override fun seek(ms: Long) = js("window.sirenPlayer && window.sirenPlayer.seek(${ms.coerceAtLeast(0)})")
     override fun fade(to: Float, ms: Int, tag: String) {
         if (tag == "end") fadeInPending = false
+        barAsked = -1
         js("window.sirenFade && window.sirenFade(${to.coerceIn(0f, 1f)}, ${ms.coerceAtLeast(1)}, '${tag.filter { it.isLetter() }}')")
     }
     override fun restoreVolume() = js("window.sirenRestoreVol && window.sirenRestoreVol()")
     override fun askState() = js("window.sirenAsk && window.sirenAsk()")
     /** The app's own level over the fades (0..1): the sleep timer's fade-out. */
-    fun setLevel(k: Float) = js("window.sirenSetMul && window.sirenSetMul(${k.coerceIn(0f, 1f)})")
+    fun setLevel(k: Float) {
+        level = k.coerceIn(0f, 1f); barAsked = -1
+        js("window.sirenSetMul && window.sirenSetMul($level)")
+    }
+    private var level = 1f
+    /** Set from another device, as Spotify's server sets it: it holds until the next fade, which ends at [level]. -1: none. */
+    private var barAsked = -1
+    override val volume: Int get() = if (barAsked >= 0) barAsked else Math.round(level * 100)
+    override fun setVolume(percent: Int): Boolean {
+        if (!ready || web == null) return false
+        barAsked = percent.coerceIn(0, 100)
+        js("window.sirenPlayer && window.sirenPlayer.setVolume(${(barAsked / 100f).coerceAtLeast(0.0001f)})")
+        return true
+    }
 
     /** Browsers allow sound only after a gesture: once per page (every time made a tick at each new song). */
     fun activate() {

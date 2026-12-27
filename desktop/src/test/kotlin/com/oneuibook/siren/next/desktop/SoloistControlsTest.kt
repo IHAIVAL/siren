@@ -77,6 +77,77 @@ class SoloistControlsTest : SoloistRig() {
         for (never in listOf(FakeSoloist.ACCOUNT, "dispatch", "Song", id)) assertFalse(never, onWindow { never in soloist.controlsLine() })
     }
 
+    private val options = CopyOnWriteArrayList<String>()
+    /** It can shuffle and repeat, and says [what] of its options; what Spotify's rules here are told of the repeat goes to [options]. */
+    private fun canAll() {
+        onWindow {
+            soloist.listener = object : SpotifySoloist.Listener {
+                override fun onState(state: com.oneuibook.siren.next.spotify.SdkState) { options += "repeat ${state.repeatMode}" }
+                override fun onRefused(command: String) { refused += command }
+                override fun onOptionRefused(shuffle: Boolean) { options += "refused " + if (shuffle) "shuffle" else "repeat" }
+            }
+        }
+        says(playing(can = arrayOf("shuffle", "set_repeat")))
+        options.clear()
+    }
+    private fun repeats(word: String, shuffle: Boolean = false) = """{"type":"options_changed","options":{"shuffle":$shuffle,"repeat":"$word"}}"""
+
+    @Test fun `shuffle and repeat are its own commands, and a repeat goes from one to the other without a third`() {
+        ready()
+        assertFalse(onWindow { soloist.setShuffle(true) || soloist.setRepeat(1) })
+        canAll()
+        val before = commands().size
+        assertTrue(onWindow { soloist.setShuffle(true) })
+        wait("the shuffle") { commands().size == before + 1 }
+        says(repeats("off", shuffle = true))
+        // (so it is already)
+        assertTrue(onWindow { soloist.setShuffle(true) })
+        assertTrue(onWindow { soloist.setRepeat(1) })
+        wait("the repeat") { commands().size == before + 3 }
+        says(repeats("context", shuffle = true))
+        assertTrue(onWindow { soloist.setRepeat(2) })
+        wait("the next one") { commands().size == before + 5 }
+        // (in between it repeats nothing, which is not told)
+        says(repeats("off", shuffle = true), repeats("track", shuffle = true))
+        assertTrue(onWindow { soloist.setRepeat(0) })
+        wait("none") { commands().size == before + 7 }
+        says(repeats("off", shuffle = true))
+        assertEquals(listOf("set_shuffle true", "set_repeat_track false", "set_repeat_context true", "set_repeat_context false", "set_repeat_track true",
+            "set_repeat_track false", "set_repeat_context false"), commands().drop(before))
+        assertEquals(listOf("repeat 0", "repeat 1", "repeat 2", "repeat 2", "repeat 0"), options)
+        assertTrue(onWindow { "others: none" in soloist.controlsLine() })
+    }
+
+    @Test fun `a refused shuffle or repeat goes back to who asked, and one that never comes is told as it is`() {
+        ready()
+        canAll()
+        says("refuse set_shuffle", "refuse set_repeat_context")
+        onWindow { soloist.setShuffle(true) }
+        wait("the refusal") { "refused shuffle" in options }
+        onWindow { soloist.setRepeat(1) }
+        wait("the other") { "refused repeat" in options }
+        assertEquals(emptyList<String>(), refused)
+        options.clear()
+        // (taken, and never done)
+        onWindow { soloist.setRepeat(1) }
+        wait("what it really does") { options.lastOrNull() == "repeat 0" }
+    }
+
+    @Test fun `its volume is set, and what a bar passed through does not come back`() {
+        ready()
+        val before = commands().size
+        onWindow { for (v in listOf(30, 50, 70)) assertTrue(soloist.setVolume(v)) }
+        wait("the commands") { commands().size == before + 3 }
+        assertEquals(listOf("set_volume 30", "set_volume 50", "set_volume 70"), commands().drop(before))
+        fun volume(n: Int) = """{"type":"volume_changed","volume":$n}"""
+        say(volume(30), volume(50))
+        wait("that it is heard") { soloist.controlsLine().endsWith("its volume 50") }
+        assertEquals(70, onWindow { soloist.volume })
+        say(volume(70), volume(20))
+        wait("somebody else's") { onWindow { soloist.volume } == 20 }
+        assertEquals("set_volume ok", onWindow(::ends).single())
+    }
+
     @Test fun `a refused seek is not told of while another waits, and nothing is sent to one that ended`() {
         ready()
         says("refuse seek")
@@ -405,6 +476,64 @@ class LosslessControlsTest : PcWindowRig() {
             assertEquals(before, soloist.commands().size)
             assertTrue("${log()}", log().any { "toggle via Spotify: unreachable" in it })
             assertFalse("${log()}", log().any { l -> "via" in l && (id in l || Pc.connectName in l) })
+        } finally { phone.close(); wifi.cut() }
+    }
+
+    /** docs/SPOTIFY_ROLES_PLAN.md: the PC says over the link what it plays, so the phone asks Spotify only for a new song's name. */
+    @Test fun `a phone that sees this PC on Spotify Connect follows it over the link, and asks Spotify once a song`() {
+        val can = arrayOf("shuffle", "set_repeat")
+        plays()
+        says(soloist.playing(can = can))
+        val told = CopyOnWriteArrayList<String>()
+        fun shown(song: String) = """{"device":{"id":"$id","name":"${Pc.connectName}","type":"Speaker","is_active":true,"is_restricted":false,"volume_percent":100},"is_playing":true,"progress_ms":45000,
+            "shuffle_state":false,"repeat_state":"off","context":{"uri":"spotify:playlist:p"},"item":{"id":"$song","uri":"spotify:track:$song","name":"Song $song","duration_ms":210000,"artists":[{"id":"x","name":"One"}],"album":{"id":"y","name":"Y","images":[]}}}"""
+        var song = "a"
+        val phone = phone(Http { method, url, _, _ ->
+            val path = url.substringAfter("/v1").substringBefore('?')
+            if (url.startsWith("https://accounts.spotify.com/")) HttpResponse(200, """{"access_token":"AT","expires_in":3600}""")
+            else { told += "$method $path"; if (path == "/me/player") HttpResponse(200, shown(song)) else HttpResponse(404, "") }
+        })
+        fun there() = phone.store.value
+        fun placeThere() = there().playback.positionAt(android.os.SystemClock.elapsedRealtime())
+        try {
+            ui {
+                phone.auth.switchClient("client123")
+                SecureVault.put(phone.prefs, "refresh_token", "RT")
+                phone.connect.applyApi(JSONObject(shown("a")), android.os.SystemClock.elapsedRealtime())
+            }
+            waitFor("its word") { phone.connect.pollMs() in 1..25_000 }
+            told.clear(); asked.clear()
+
+            // done on the PC
+            ui { app.toggle() }
+            says(soloist.status("paused"))
+            waitFor("the pause, there too") { !there().playback.playing }
+            says(soloist.status("playing"))
+            waitFor("the play, there too") { there().playback.playing }
+            sends("seek") { app.play.seek(100_000) }
+            waitFor("the place, there too") { placeThere() in 100_000..110_000 }
+            // done on the phone
+            sends("set_shuffle") { phone.play.toggleShuffle() }
+            says("""{"type":"options_changed","options":{"shuffle":true,"repeat":"off"}}""")
+            val before = soloist.commands().size
+            ui { phone.play.cycleRepeat() }
+            waitFor("the repeat") { soloist.commands().size == before + 2 }
+            says("""{"type":"options_changed","options":{"shuffle":true,"repeat":"context"}}""")
+            waitFor("both, there too") { there().shuffle && there().repeat == com.oneuibook.siren.next.state.RepeatMode.ALL }
+            ui { phone.connect.setRemoteVolume(35, true) }
+            waitFor("the volume") { soloist.commands().last() == "set_volume 35" }
+            // (as the app looks now and then)
+            ui { phone.connect.look(); phone.connect.onForeground() }
+            Thread.sleep(2_000)
+            assertEquals(emptyList<String>(), told)
+            assertEquals(emptyList<String>(), asked.filter { "/me/player" in it && "queue" !in it })
+
+            song = "b"
+            says(soloist.playing("b", 0, can = can))
+            waitFor("the next song, there too") { there().track?.title == "Song b" }
+            Thread.sleep(2_500)
+            assertEquals(listOf("GET /me/player"), told.filter { it == "GET /me/player" })
+            assertTrue("${placeThere()}", placeThere() in 0..20_000)
         } finally { phone.close(); wifi.cut() }
     }
 }

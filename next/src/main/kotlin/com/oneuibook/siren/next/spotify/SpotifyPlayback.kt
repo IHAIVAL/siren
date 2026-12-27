@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import com.oneuibook.siren.next.ci.Ci
 import com.oneuibook.siren.next.core.ffi.Heard
 import com.oneuibook.siren.next.core.ffi.OwnerTook
+import com.oneuibook.siren.next.core.ffi.OwnerWord
 import com.oneuibook.siren.next.core.ffi.Page
 import com.oneuibook.siren.next.core.ffi.PageState
 import com.oneuibook.siren.next.core.ffi.PlayerAnswer
@@ -61,6 +62,15 @@ interface InAppDevice {
      * "playing 0.1s" while it plays on (siren-play's list.rs asks before taking it for stuck).
      */
     fun askState() {}
+    /**
+     * The player itself takes its shuffle, its repeat (0 off, 1 the place, 2 the song) and its volume on Spotify Connect (0–100). False: it
+     * can't, now or ever, and Spotify's Web API is asked. From any thread, but for the volume.
+     */
+    fun setShuffle(on: Boolean): Boolean = false
+    fun setRepeat(mode: Int): Boolean = false
+    fun setVolume(percent: Int): Boolean = false
+    /** That volume; -1: not known. */
+    val volume: Int get() = -1
 }
 
 /**
@@ -110,6 +120,11 @@ class SpotifyPlayback(
 
     /** A button for the song on this device, which is not this app's own player: another Siren of the user's whose player it is presses it itself (Siren 링크). */
     @Volatile var owner: (Device, Press) -> OwnerTook = { _, _ -> OwnerTook.NO_OWNER }
+    /** What that Siren says it plays there; null: it is no Siren's, or not heard now. While it is, Spotify is not asked what plays. */
+    @Volatile var said: (Device) -> OwnerWord? = { null }
+
+    /** Another Siren said something of itself ([said]). */
+    fun ownerSpoke() = player.ownerSpoke()
 
     /** The core's half ([com.oneuibook.siren.next.playback.PlayRouter] hands it to the players' brain). */
     internal val player = SpotifyPlayer(Phone(), store.core, inAppName)
@@ -168,6 +183,9 @@ class SpotifyPlayback(
     /** 2.11.0: just after [pauseOwn] the player may refuse that pause (the playback is already elsewhere): its error is not said. */
     fun quietErrors(): Boolean = player.quietErrors()
 
+    /** The in-app player's own volume on Spotify Connect, 0–100; -1: not known. */
+    val ownVolume: Int get() = device.volume
+
     /** This phone on Spotify Connect: its id and name there, whether it can be played on, and whether [id] is it too. */
     val ownId: String? get() = device.deviceId
     val ownReady: Boolean get() = device.ready
@@ -196,6 +214,12 @@ class SpotifyPlayback(
 
     /** Asks `/me/player`, at most every 4 s unless [force]. */
     fun refresh(force: Boolean = false) = player.refresh(force)
+
+    /** For who looks now and then at what plays elsewhere: as the Siren there says ([said]), else [refresh]. */
+    fun look(force: Boolean = false) = player.look(force)
+
+    /** The in-app player refused the shuffle, or else the repeat, it had taken: Spotify is asked for it. */
+    fun optionRefused(shuffle: Boolean) = player.optionRefused(shuffle)
 
     /** A `/me/player` answer asked at [requestedAt]. */
     fun applyApi(o: JSONObject, requestedAt: Long) = player.answer(SpotifyMapping.fromPlayer(o)?.core(), requestedAt)
@@ -313,6 +337,9 @@ class SpotifyPlayback(
         override fun pageNext() = device.next()
         override fun pagePrevious() = device.previous()
         override fun pageSeek(ms: Long) = device.seek(ms)
+        override fun pageShuffle(on: Boolean) = device.setShuffle(on)
+        override fun pageRepeat(mode: Repeat) = device.setRepeat(mode.ordinal)
+        override fun pageVolume(pct: Int) = device.setVolume(pct)
         override fun pageSwitch(playing: Boolean, id: String, token: ULong) = device.switchTrack(playing, id) { player.run(token) }
         override fun pageFade(to: Float, ms: Int, tag: String) = device.fade(to, ms, tag)
         override fun pageFullLevel() = device.restoreVolume()
@@ -327,9 +354,10 @@ class SpotifyPlayback(
             Press.Next -> session.next()
             Press.Previous -> session.previous()
             is Press.Seek -> session.seek(what.v1)
-            is Press.Shuffle, is Press.Repeat -> false
+            is Press.Shuffle, is Press.Repeat, is Press.Volume -> false
         }
         override fun ownerPress(on: CoreDevice, what: Press) = owner(on.device(), what)
+        override fun ownerSays(on: CoreDevice) = said(on.device())
 
         override fun say(p: CoreProblem) = onProblem(Problem(p.code, p.detail, p.message, p.reason))
         override fun refused(ticket: ULong) { refusals.remove(ticket)?.invoke() }
