@@ -288,6 +288,8 @@ tasks.register<Sync>("handOver") {
     val java = javaToolchains.launcherFor(project.java.toolchain).map { it.metadata.installationPath }
     val out = layout.buildDirectory.dir("hand-over/Siren")
     dependsOn("createDistributable")
+    // (left out of the folder, but the app's arguments are read from it: without this a build with others was taken for the last one)
+    inputs.file(made.map { it.file("app/SirenPc.cfg") })
     from(made) { exclude("SirenPc.exe", "app/SirenPc.cfg", "app/.jpackage.xml") }
     from(java.map { it.file("bin/javaw.exe") }) { into("runtime/bin") }
     from(tasks.named("licenses")) { into("licenses") }
