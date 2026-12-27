@@ -198,7 +198,7 @@ internal fun RowTail(content: @Composable () -> Unit) {
 internal fun rememberSideForm(pad: Float): SideForm? {
     val win = LocalWin.current?.takeIf { it.sides } ?: return null
     val head = LocalPageHead.current
-    val w = win.w - head.start.value - head.end.value
+    val w = win.w - head.whole.value
     if (!PageForm.of(w, win.h, win.w, win.h, true).columns) return null
     val top = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + head.room).value
     val bar = LocalBarRoom.current

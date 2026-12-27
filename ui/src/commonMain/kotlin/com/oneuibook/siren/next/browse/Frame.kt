@@ -180,7 +180,7 @@ internal fun PageFrame(
     val pulls = columns?.rememberPulls()
     Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }.then(desk?.wheel(state) ?: Modifier)) {
         val breath = LocalWashBreath.current
-        val washWidth: (Float) -> Float = { full -> move?.let { it.at(full / dens.density, full, it.toW * dens.density) } ?: full }
+        val washWidth: (Float) -> Float = { full -> move?.let { it.areaAt(full / dens.density) * dens.density } ?: full }
         // (2.5.2 R4: the glass cards blur a wash that holds still, at the breath's middle; the breathing wash is drawn over
         // it as a layer of its own, outside what the cards blur, so the breath no longer blurs every card again a dozen
         // times a second. Was: the one breathing wash was the cards' source)
@@ -237,7 +237,7 @@ internal fun PageFrame(
         // is a layer; what is drawn in it is as tall as the page, so its colours meet the page's own.
         LocalPillPlace.current?.let { pill ->
             Box(Modifier.align(Alignment.BottomStart).testTag(TAG_FOOT_BACK)
-                .graphicsLayer { clip = true; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; if (cuts?.invoke() == true) blendMode = androidx.compose.ui.graphics.BlendMode.DstOut }
+                .graphicsLayer { clip = true; alpha = pill.shows(); compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; if (cuts?.invoke() == true) blendMode = androidx.compose.ui.graphics.BlendMode.DstOut }
                 .drawWithContent {
                     drawContent()
                     val clear = size.height - PageFoot.clear(pill).dp.toPx()
@@ -268,7 +268,8 @@ internal fun PageFrame(
             }
             // (at the page's right end; on the split's way open it goes with the player to where the narrower page has it)
             if (avatar != null && head.avatar && columns?.f?.low != true) Box(Modifier.graphicsLayer {
-                translationX = move?.let { it.at(pageW / density, 0f, it.toW * density - pageW) } ?: 0f
+                val w = pageW - (head.start + head.end).toPx()
+                translationX = move?.let { it.at(w / density, 0f, it.toW * density - w) } ?: 0f
             }.testTag(TAG_AVATAR).padding(end = 16.dp)) { avatar() }
         }
         // (a low page's buttons in a strip down from the back button)
@@ -283,20 +284,27 @@ internal fun PageFrame(
 }
 
 /**
- * What a window keeps over its pages (the PC's row with the places and the search field, its library at the left): the row's
- * height, whether the account button is still the page's, and the library's width, [start] where it comes to rest and
- * [startNow] on its way there. A page's background goes on under both; what is on the page starts beside and below them.
+ * What a window keeps of its pages: a row over them ([room] its height), whether the account button is still the page's, and
+ * what stands at their sides ([start] the tablet's library, [end] the bar standing at the right). A page's background goes on
+ * under it all; what is on the page starts beside and below it.
  */
-class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true, val start: Dp = 0.dp, val end: Dp = 0.dp, val endNow: () -> Dp = { 0.dp }, val startNow: (() -> Dp)? = null)
+class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true, val start: Dp = 0.dp,
+               /** Less than none: the page is laid out wider than its area has room for, and goes on under the player ([com.oneuibook.siren.next.layout.LibraryColumn.PAGE_MIN]). */
+               val end: Dp = 0.dp,
+               /** What of the window is not the page's while no player stands beside it. */
+               val whole: Dp = start + end,
+               /** A rail's cards are at least this wide, dp. */
+               val cards: Int = 0,
+               /** Where the page stands now: at [start], or on its way there with what is beside it. Null: nothing is beside it. */
+               val startNow: (() -> Dp)? = null)
 
-/** What is on a page, beside the window's library ([PageHead]); its way is read as it is laid out. */
+/** What is on a page, beside what the window keeps ([PageHead]). It is laid out once, as wide as it will be; its way is read as it is placed. */
 internal fun Modifier.pageStart(head: PageHead): Modifier {
     val now = head.startNow ?: return this
     return layout { m, c ->
-        val x = now().roundToPx().coerceIn(0, c.maxWidth)
-        val r = head.endNow().roundToPx().coerceIn(0, c.maxWidth - x)
-        val p = m.measure(c.copy(minWidth = (c.minWidth - x - r).coerceAtLeast(0), maxWidth = c.maxWidth - x - r))
-        layout(p.width + x + r, p.height) { p.place(x, 0) }
+        val aside = (head.start + head.end).roundToPx()
+        val p = m.measure(c.copy(minWidth = (c.minWidth - aside).coerceAtLeast(0), maxWidth = (c.maxWidth - aside).coerceAtLeast(0)))
+        layout((p.width + aside).coerceIn(c.minWidth, c.maxWidth), p.height) { p.place(now().roundToPx(), 0) }
     }
 }
 

@@ -219,8 +219,16 @@ object Dock {
     }
 
     /** Where the search field beside the standing bar stands over the foot of an area [h] dp tall, as [pillPlace]. */
-    internal fun fieldPlace(s: Stand, h: Float, raise: () -> Float): PillPlace =
-        PillPlace(top = { h - s.field.t + raise() }, foot = { h - s.field.b + raise() })
+    internal fun fieldPlace(s: Stand, h: Float, raise: () -> Float): PillPlace = fieldPlace(s.field, h, raise)
+    internal fun fieldPlace(field: LBox, h: Float, raise: () -> Float): PillPlace =
+        PillPlace(top = { h - field.t + raise() }, foot = { h - field.b + raise() })
+
+    /** The search field's pill at the foot of a page [w] dp wide from [l] on, by the tablet's rail of icons ([LibrarySide]): as high as beside the standing bar. */
+    internal fun footField(l: Float, w: Float, h: Float, nav: Float): LBox {
+        val bottom = h - maxOf(nav + RAISE, 10f)
+        val fw = minOf(w - 2f * SIDE, MAX_W)
+        return LBox(l + (w - fw) / 2f, bottom - STAND_FIELD_H, l + (w + fw) / 2f, bottom)
+    }
 
     /** The height the bar covers above the area's foot (the pages pad by this); none where it stands beside the pages. */
     fun chrome(g: Geo, h: Float): Float = if (g.stand != null) 0f else h - minOf(g.pill.t, g.mini?.t ?: g.pill.t)

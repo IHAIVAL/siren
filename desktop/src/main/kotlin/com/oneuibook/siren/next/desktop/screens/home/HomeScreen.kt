@@ -35,6 +35,7 @@ import com.oneuibook.siren.next.browse.HOME_ARTISTS
 import com.oneuibook.siren.next.browse.HomeRows
 import com.oneuibook.siren.next.browse.HomeTitlePill
 import com.oneuibook.siren.next.browse.Items
+import com.oneuibook.siren.next.browse.Keeps
 import com.oneuibook.siren.next.browse.LibraryRow
 import com.oneuibook.siren.next.browse.Loaded
 import com.oneuibook.siren.next.browse.LocalPages
@@ -75,7 +76,7 @@ import com.oneuibook.siren.next.desktop.design.WordLink
 import com.oneuibook.siren.next.desktop.screens.SignInAgain
 import com.oneuibook.siren.next.desktop.screens.askSpotify
 import com.oneuibook.siren.next.desktop.screens.lapsed
-import com.oneuibook.siren.next.desktop.screens.library.Keeps
+import com.oneuibook.siren.next.desktop.screens.library.open
 import com.oneuibook.siren.next.desktop.screens.library.playOf
 import com.oneuibook.siren.next.desktop.screens.pc.AddMusic
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc

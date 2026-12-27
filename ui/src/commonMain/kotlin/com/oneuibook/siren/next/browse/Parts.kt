@@ -127,9 +127,13 @@ val LocalWin = androidx.compose.runtime.staticCompositionLocalOf<Win?> { null }
  */
 class SplitMove(val k: () -> Float, val toW: Float,
                 /** The page's widths with the handle between it and the player on a line, the widest first ([SplitShare.pageWidths]); empty: there are no lines. */
-                val lines: List<Float> = emptyList()) {
+                val lines: List<Float> = emptyList(),
+                /** The pages' area there, over which a page's background goes: the page and the library's column beside it ([com.oneuibook.siren.next.ui.ColumnWay]). */
+                val area: Float = toW) {
     /** A length that is [full] in a page [pageW] wide and [to] beside the player, now. Nothing moves in a page already that narrow. */
     fun at(pageW: Float, full: Float, to: Float): Float = if (pageW <= toW + 1f) full else full + (to - full) * k().coerceIn(0f, 1f)
+    /** How wide the background of a page is now whose area is [full]. */
+    fun areaAt(full: Float): Float = if (full <= area + 1f) full else full + (area - full) * k().coerceIn(0f, 1f)
 }
 val LocalSplitMove = androidx.compose.runtime.staticCompositionLocalOf<SplitMove?> { null }
 
@@ -159,8 +163,9 @@ fun rememberRailDp(): Dp {
     val win = rememberWin()
     val pageW = LocalPageW.current
     val move = LocalSplitMove.current
-    val full = win.railDp(pageW)
-    val to = move?.let { win.railDp(minOf(pageW.takeIf { p -> p > 0f } ?: win.w, it.toW)) } ?: full
+    val least = LocalPageHead.current.cards
+    val full = win.railDp(pageW).coerceAtLeast(least)
+    val to = move?.let { win.railDp(minOf(pageW.takeIf { p -> p > 0f } ?: win.w, it.toW)).coerceAtLeast(least) } ?: full
     if (move == null || to == full) return full.dp
     val now by remember(move, full, to, pageW) {
         androidx.compose.runtime.computedStateOf { move.at(if (pageW > 0f) pageW else win.w, full.toFloat(), to.toFloat()).roundToInt() }
@@ -864,14 +869,18 @@ fun PillButton(icon: BIcon, label: String, accent: Boolean, modifier: Modifier, 
 
 /** A chip: accent-filled when picked (old Widgets.chipBg + discography chips). */
 @Composable
-fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
+fun Chip(label: String, on: Boolean, onClick: () -> Unit) = Chip(label, on, 14.dp, onClick)
+
+/** [sides]: the room at the two ends of its word. */
+@Composable
+fun Chip(label: String, on: Boolean, sides: Dp, onClick: () -> Unit) {
     val look = LocalLook.current
     // (a page in its cover's colour may have white for its accent)
     val onAccent = if (look.page != null && look.accent.luminance() > 0.6f) Color.Black else Color.White
     // (one height whatever the script: a Korean label's line is taller than a Latin one's, and "Spotify" stands by "내 기기")
     Box(Modifier.pressable(Press.BUTTON, onClick).background(if (on) look.accent else look.chip, SquircleShape)
         .then(if (on) Modifier else Modifier.border(0.8.dp, if (look.dark) Color(0x29FFFFFF) else Color(0x1A000000), SquircleShape))
-        .height(33.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        .height(33.dp).padding(horizontal = sides), contentAlignment = Alignment.Center) {
         BasicText(label, style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) onAccent else look.text))
     }
 }

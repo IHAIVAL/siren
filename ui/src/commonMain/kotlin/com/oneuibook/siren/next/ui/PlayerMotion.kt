@@ -320,6 +320,13 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
 
     /** How many panels are open, or on their way in. */
     val openPanels: Int get() = listOfNotNull(first(), second, beside).size
+    /** One of them is open or opening, or not gone yet: which lines the pane beside the pages rests on goes by it ([com.oneuibook.siren.next.layout.SplitShare.snaps]). */
+    val panelThere: Boolean get() = openPanels > 0 || lyrics.value > 0.001f || sheet.value > 0.001f
+
+    /** The player's [share] of a window [w] dp wide where its pane beside the pages stands, or is on its way to; while a finger has the handle, where it stood. */
+    data class PaneRest(val w: Float, val share: Float)
+    var paneRests by mutableStateOf<PaneRest?>(null)
+        internal set
 
     private fun grow(from: Int = openPanels) {
         if (!growForPanel || expand.targetValue >= 0.5f) return

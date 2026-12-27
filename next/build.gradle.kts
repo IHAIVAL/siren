@@ -274,6 +274,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/LosslessSetupTest (Spotify 무손실's setup sheet over the whole app, following what its player does on other threads).
 val losslessSetup = "*.LosslessSetupTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(losslessSetup) } }
+// And ui/ColumnShellTest (a tablet on its side: the library column, in the whole app).
+val tabletColumn = listOf("*.ColumnShellTest")
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { tabletColumn.forEach { excludeTestsMatching(it) } } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -307,6 +310,7 @@ afterEvaluate {
         filter { includeTestsMatching(systemSide) }
         filter { includeTestsMatching(deviceMenu) }
         filter { includeTestsMatching(losslessSetup) }
+        filter { tabletColumn.forEach { includeTestsMatching(it) } }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

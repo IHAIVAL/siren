@@ -173,14 +173,14 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
     motion.hz = androidx.compose.ui.platform.LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
     // the tablet split's share the user dragged to, kept per window width (§3.5)
     val prefs = remember { app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE) }
-    val shareKey = "split_share_${win.w.toInt()}"
+    val shareKey = splitShareKey(win.w)
     // (12-27, card "1:1 자리 추가": which lines the pane rests on is a matter of whether a panel is beside or over the player,
     // SplitShare.snaps: one is open or opening, or not gone yet)
-    fun panelThere() = motion.openPanels > 0 || motion.lyrics.value > 0.001f || motion.sheet.value > 0.001f
+    fun panelThere() = motion.panelThere
     // (a share left where it does not rest, by an earlier version or by a panel open as the app went, is put right as it is read)
     var picked by remember(shareKey) {
         val kept = prefs.getFloat(shareKey, -1f).takeIf { it > 0f }
-        val rest = kept?.let { SplitShare.rest(kind, win.w, it, androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { panelThere() }) }
+        val rest = keptShare(prefs, kind, win.w, androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { panelThere() })
         if (rest != null && rest != kept) prefs.edit().putFloat(shareKey, rest).apply()
         mutableStateOf(rest)
     }
@@ -282,6 +282,11 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         if (linesNow.isEmpty()) null else PlayerMotion.Lines(atFirst = { aloneAt(shareNext()) }, toSecond = { widen() })
     }
     androidx.compose.runtime.LaunchedEffect(motion, shareKey) { motion.forgetGrown(); motion.followPanels() }
+    // (what is beside the pages goes by where the pane comes to stand, [ColumnWay]: not by a finger's way, nor by the largest
+    // share a handle on its way to the full window goes through)
+    androidx.compose.runtime.LaunchedEffect(motion, shareKey, kind) {
+        androidx.compose.runtime.snapshotFlow { shareNext().takeIf { !dragging && !shareBack.on } }.collect { if (it != null) motion.paneRests = PlayerMotion.PaneRest(win.w, it) }
+    }
     }
     SharePart()
     // (the song's own video in the cover's place, docs/VIDEO_PLAN.md: where it plays here, and never while saving power)
@@ -2345,7 +2350,13 @@ internal const val TAG_QUEUE_LYRICS = "queue_lyrics"
 private const val STILL_MS = 60L
 
 /** The tablet's handle gliding to a line (b68 item 27). */
-private const val SHARE_GLIDE_MS = 320
+internal const val SHARE_GLIDE_MS = 320
+
+/** Under what the tablet split's share is remembered for a window [w] dp wide. */
+private fun splitShareKey(w: Float) = "split_share_${w.toInt()}"
+/** The share remembered there, on a line it rests on ([panel]: with one open); null: none was picked. */
+internal fun keptShare(prefs: android.content.SharedPreferences, kind: WindowKind, w: Float, panel: Boolean): Float? =
+    prefs.getFloat(splitShareKey(w), -1f).takeIf { it > 0f }?.let { SplitShare.rest(kind, w, it, panel) }
 
 /** b68 J3: how many songs gone through are remembered for ⏮ and a pull to the right. */
 internal const val BACK_KEEP = 10
