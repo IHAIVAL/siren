@@ -8,6 +8,7 @@ mod model;
 
 pub mod borrow;
 pub mod credit;
+pub mod credits;
 pub mod ends;
 pub mod find;
 pub mod formats;

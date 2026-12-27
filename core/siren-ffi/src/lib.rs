@@ -2,6 +2,7 @@
 
 mod app;
 mod apple;
+mod credits;
 mod find;
 mod folders;
 mod kept;

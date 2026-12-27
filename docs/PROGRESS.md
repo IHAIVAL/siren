@@ -2,6 +2,14 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 곡을 만든 사람들과 샘플·커버: 코어만 만들고 미룸 (2026-12-27, 브랜치 `claude/project-thread-kq4iuw`, `aeace8c44` 위)
+
+사용자(2026-12-27 16:15 KST) "일단 나중애": CR1(코어)까지만 저장하고 멈춤. **빌드에 넣지 않음.** 앱에서 이 코드를 부르는 곳이 없어 화면도, 밖으로 나가는 요청도 그대로.
+
+- **있는 것(CR1)**: `core/siren-lyrics/src/credits/`(고르기 `pick`, 읽기 `read`, 저장 `keep`, 묻기 `ask`)와 테스트(실제 답 4개), Kotlin 창구 `core/siren-ffi/src/credits.rs`(`CreditsFinder`: `kept` → `people` → `all`, 테스트용 `unhurried`).
+- **계획과 다른 것**: `User-Agent`는 `Siren/{버전}`만(저장소 주소에 사용자의 계정 이름이 들어 있어 뺌). MusicBrainz가 연락할 곳을 요구하면 사용자에게 먼저 물음.
+- **남은 것(CR2 전부)**: Kotlin 감싸개와 앱 연결(ISRC는 저장된 Spotify 답 → 좋아요 목록 → `IsrcFind.saved`), `SongInfoLoad`의 새 갈래, 카드 둘, 누르면 검색, 스위치(폰·PC), 문자열 세 언어, 자가 진단 한 줄, 화면 테스트. 창구는 컴파일만 했고 Kotlin에서 불러 본 적 없음.
+
 ## 곡을 만든 사람들과 샘플·커버: 재 본 것과 계획 (2026-12-27, 브랜치 `claude/project-thread-otmsbx`, `4ap90z` `422fb98be` 위. 문서만)
 
 사용자(2026-12-27, Spotify의 SongDNA 이야기 끝에) "일단 뭐 이거라도 참고해보지": 공개 프로젝트 `Bazhart/song-dna`의 방식(ISRC → MusicBrainz)을 참고. 계획과 지시서는 `docs/SONG_CREDITS_PLAN.md`. 앱 코드는 바꾸지 않음.

@@ -103,7 +103,7 @@ fn sounds_same(a: &str, b: &str) -> bool {
 }
 
 /// [artist] is one of the found ones, written the same or read the same.
-fn by_the_artist(artist: &str, found: &str) -> bool {
+pub(crate) fn by_the_artist(artist: &str, found: &str) -> bool {
     among(artist, found) || ARTISTS.split(found).any(|a| sounds_same(artist, trim(a)))
 }
 
