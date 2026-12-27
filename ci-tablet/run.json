@@ -12,34 +12,20 @@
   },
   {
    "pre": "",
-   "name": "b1",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.browse.AlbumPageTest' --tests 'com.oneuibook.siren.next.browse.CiderMotionFoldedTileTest' --tests 'com.oneuibook.siren.next.browse.HomeBoardTest' --tests 'com.oneuibook.siren.next.browse.ListPageYtmTest' --tests 'com.oneuibook.siren.next.browse.RecentAllPageTest' --tests 'com.oneuibook.siren.next.browse.SearchShotTest' --tests 'com.oneuibook.siren.next.browse.UnifiedPagesTest' --tests 'com.oneuibook.siren.next.output.RemoteRouteSystemTest' --tests 'com.oneuibook.siren.next.ui.CanvasEdgeBandedShortSideLyricsTest' --tests 'com.oneuibook.siren.next.ui.CanvasEdgeMainTest' --tests 'com.oneuibook.siren.next.ui.CaptionClockTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionClockTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionComposedSplitTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionHoldTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionRecordedTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenPagesTest' --tests 'com.oneuibook.siren.next.ui.DeviceMenuShellTest' --tests 'com.oneuibook.siren.next.ui.LettersPlaceTest' --tests 'com.oneuibook.siren.next.ui.LyricsWayLineTest' --tests 'com.oneuibook.siren.next.ui.PouredAheadTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionMenuTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionSeekTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionToggleTest'"
-  },
-  {
-   "pre": "",
-   "name": "b2",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.browse.AlbumPageWideTest' --tests 'com.oneuibook.siren.next.browse.CiderMotionMarkedRailTest' --tests 'com.oneuibook.siren.next.browse.HomeMoodKeptTest' --tests 'com.oneuibook.siren.next.browse.ListingRetryTest' --tests 'com.oneuibook.siren.next.browse.SearchAllPageTest' --tests 'com.oneuibook.siren.next.browse.SearchSpeedTest' --tests 'com.oneuibook.siren.next.browse.UnifiedPlacesTest' --tests 'com.oneuibook.siren.next.preview.PreviewPageTest' --tests 'com.oneuibook.siren.next.ui.CanvasEdgeBandedShortSideTest' --tests 'com.oneuibook.siren.next.ui.CanvasEdgeSplitTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionAlbumTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionComposedCoverTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionComposedTabletTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionKeptTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionSameFrameTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenTest' --tests 'com.oneuibook.siren.next.ui.FieldShotTest' --tests 'com.oneuibook.siren.next.ui.LosslessSetupTest' --tests 'com.oneuibook.siren.next.ui.LyricsWayTest' --tests 'com.oneuibook.siren.next.ui.SidewaysAlbumTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionPanelRowsTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionSharePopupTest' --tests 'com.oneuibook.siren.next.ui.SongColsShellTest'"
-  },
-  {
-   "pre": "",
-   "name": "b3",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.browse.ArtistPageTest' --tests 'com.oneuibook.siren.next.browse.CiderMotionRailTest' --tests 'com.oneuibook.siren.next.browse.ListPageFailedTest' --tests 'com.oneuibook.siren.next.browse.LocalGroupPagesTest' --tests 'com.oneuibook.siren.next.browse.SearchFieldTest' --tests 'com.oneuibook.siren.next.browse.SearchStillTest' --tests 'com.oneuibook.siren.next.browse.YtmAgainTest' --tests 'com.oneuibook.siren.next.settings.LinkSettingsPairTest' --tests 'com.oneuibook.siren.next.ui.CanvasEdgeBandedSplitTest' --tests 'com.oneuibook.siren.next.ui.CanvasEdgeVideoCoverTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionBackdropTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionComposedFontTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionDiagnosisTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionLandTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionShutTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionWorkCoverTest' --tests 'com.oneuibook.siren.next.ui.FlipShrinkArtTest' --tests 'com.oneuibook.siren.next.ui.LyricsKeepMoveTest' --tests 'com.oneuibook.siren.next.ui.PageFootShellTest' --tests 'com.oneuibook.siren.next.ui.SidewaysBarTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionPanelSideTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionShareSoundTest' --tests 'com.oneuibook.siren.next.ui.UnseenRestTest'"
-  },
-  {
-   "pre": "",
-   "name": "b4",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.browse.ArtistPageWideTest' --tests 'com.oneuibook.siren.next.browse.CiderMotionReleaseRailTest' --tests 'com.oneuibook.siren.next.browse.ListPageFailedWideTest' --tests 'com.oneuibook.siren.next.browse.LongListPageTest' --tests 'com.oneuibook.siren.next.browse.SearchFlowPageTest' --tests 'com.oneuibook.siren.next.browse.SharedCopyPageTest' --tests 'com.oneuibook.siren.next.browse.YtmNothingShotTest' --tests 'com.oneuibook.siren.next.settings.WidgetSettingsPageTest' --tests 'com.oneuibook.siren.next.ui.CanvasEdgeBandedTest' --tests 'com.oneuibook.siren.next.ui.CanvasEdgeVideoOverClipTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionBarTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionComposedFrameTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionFramePageTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionLayersTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionSplitTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionWorkLpTest' --tests 'com.oneuibook.siren.next.ui.FlipShrinkClipTest' --tests 'com.oneuibook.siren.next.ui.LyricsKeepTest' --tests 'com.oneuibook.siren.next.ui.PlateauBareQualityTest' --tests 'com.oneuibook.siren.next.ui.SidewaysHandleTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionPanelSplitTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionShareTest' --tests 'com.oneuibook.siren.next.ui.WatchSettingsShotTest'"
-  },
-  {
-   "pre": "",
-   "name": "b5",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.browse.ArtistRetryPartTest' --tests 'com.oneuibook.siren.next.browse.CiderMotionReleasesTest' --tests 'com.oneuibook.siren.next.browse.ListPageShowTest' --tests 'com.oneuibook.siren.next.browse.PageFootTest' --tests 'com.oneuibook.siren.next.browse.SearchLikedPageTest' --tests 'com.oneuibook.siren.next.browse.SharedCoverSheetTest' --tests 'com.oneuibook.siren.next.browse.YtmNothingTest' --tests 'com.oneuibook.siren.next.ui.ArtChangeDemoTest' --tests 'com.oneuibook.siren.next.ui.CanvasEdgeCoverTest' --tests 'com.oneuibook.siren.next.ui.CanvasEdgeVideoPhoneSideTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionBeneathTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionComposedLpTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionGroundTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionOpenTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionStartTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionWorkSplitTest' --tests 'com.oneuibook.siren.next.ui.FlipShrinkMovingTest' --tests 'com.oneuibook.siren.next.ui.LyricsLinkFieldTest' --tests 'com.oneuibook.siren.next.ui.PlayBarShellTest' --tests 'com.oneuibook.siren.next.ui.SidewaysOpenTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionPanelTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionSheetTest' --tests 'com.oneuibook.siren.next.ui.WidgetTapShellTest'"
-  },
-  {
-   "pre": "",
    "name": "b6",
    "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.browse.ArtistRetryTest' --tests 'com.oneuibook.siren.next.browse.CoverEditorTest' --tests 'com.oneuibook.siren.next.browse.ListPageTest' --tests 'com.oneuibook.siren.next.browse.RailWidthDragTest' --tests 'com.oneuibook.siren.next.browse.SearchPageTest' --tests 'com.oneuibook.siren.next.browse.SongPickPageTest' --tests 'com.oneuibook.siren.next.browse.YtmSearchOrderTest' --tests 'com.oneuibook.siren.next.ui.CanvasEdgeBandedCoverTest' --tests 'com.oneuibook.siren.next.ui.CanvasEdgeDarkTopTest' --tests 'com.oneuibook.siren.next.ui.CanvasEdgeVideoSplitTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionBesideTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionComposedOthersTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionHandleTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionPictureTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionStripTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionWorkTabletTest' --tests 'com.oneuibook.siren.next.ui.FlipShrinkSplitArtTest' --tests 'com.oneuibook.siren.next.ui.LyricsShotTest' --tests 'com.oneuibook.siren.next.ui.PlayerAheadTest' --tests 'com.oneuibook.siren.next.ui.SirenFieldTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionPlayTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionSheetsTest'"
+  },
+  {
+   "pre": "",
+   "name": "fix",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.SidewaysOpenTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionPanelSplitTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionPictureTest' --tests 'com.oneuibook.siren.next.ui.SidewaysHandleTest'"
   }
  ],
- "shots": []
+ "shots": [
+  {
+   "name": "u",
+   "env": "export ST_WAY=1",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest"
+  }
+ ]
 }
