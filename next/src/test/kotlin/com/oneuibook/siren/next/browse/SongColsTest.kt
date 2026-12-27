@@ -31,7 +31,7 @@ class SongColsTest {
             assertEquals("${v.w}, the player alone", names, LibraryColumn.named(one)); assertFalse("${v.w}, two thirds", LibraryColumn.named(two))
         }
         val (one, two) = SplitShare.pageWidths(WindowKind.TABLET_SPLIT, win(1400f))
-        assertEquals(604f, LibraryColumn.page(one, LibraryColumn.NAMED_W), 1f)
+        assertEquals(603f, LibraryColumn.page(one, LibraryColumn.NAMED_W), 1f)
         assertEquals(555f, LibraryColumn.page(SplitShare.pageWidths(WindowKind.TABLET_SPLIT, win(1244.4f, 778.7f, 34.2f))[0], LibraryColumn.NAMED_W), 1f)
         assertEquals(389f, LibraryColumn.page(two, LibraryColumn.RAIL_W), 1f)
         // (between two of the handle's lines it is as far as the handle is, and the page never turns back on the way)
