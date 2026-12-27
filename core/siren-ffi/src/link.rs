@@ -7,7 +7,7 @@ use crate::sound::descriptor;
 use crate::spotify::SpotifyPlayer;
 use siren_link::here::Players;
 use siren_link::lane::{Lender, Lent};
-use siren_link::link::{self, About, Kept, Link, Pairing, Parcel, ParcelState, Service, Status};
+use siren_link::link::{self, About, Kept, Link, Pairing, Parcel, ParcelState, Passing, Service, Status, Taking};
 use siren_link::net::Carrier;
 use siren_link::wire::{Peer, Sounds};
 use siren_link::{code, pair};
@@ -55,6 +55,9 @@ pub struct Peer {
     /// null: its own Spotify player has no song, or it is not known (yet) what that comes in.
     #[uniffi(default = None)]
     pub sounds: Option<Sounds>,
+    /// It shows a code for the user's sign-ins.
+    #[uniffi(default = false)]
+    pub passing: bool,
 }
 
 #[uniffi::remote(Enum)]
@@ -153,6 +156,48 @@ pub enum Pairing {
     Failed,
 }
 
+/// The user's sign-ins on their way from this device to another.
+#[uniffi::remote(Enum)]
+pub enum Passing {
+    Idle,
+    /// `code` is to be typed there until `until` (the monotonic clock).
+    Showing {
+        code: String,
+        until: i64,
+    },
+    Going,
+    /// What `name` says that it took, and what it could not, by the names of the kinds.
+    Done {
+        name: String,
+        took: Vec<String>,
+        failed: Vec<String>,
+    },
+    /// They went to `name`, which said no more.
+    Unsure {
+        name: String,
+    },
+    Expired,
+    /// Another code was typed, or a device went away: nothing was given.
+    Failed,
+}
+
+/// And from another to this one.
+#[uniffi::remote(Enum)]
+pub enum Taking {
+    Idle,
+    Looking,
+    Came {
+        name: String,
+    },
+    /// No device in reach shows a code.
+    NotFound,
+    /// More than one does.
+    Several,
+    /// The code was tried here before.
+    Used,
+    Failed,
+}
+
 /// What the screens show of the link.
 #[uniffi::remote(Record)]
 pub struct Status {
@@ -165,6 +210,8 @@ pub struct Status {
     pub busy: bool,
     pub parcels: Vec<Parcel>,
     pub problem: String,
+    pub passing: Passing,
+    pub taking: Taking,
 }
 
 /// Said to the person, with the other device's name.
@@ -262,6 +309,10 @@ pub trait LinkShell: Send + Sync {
     fn free(&self) -> i64;
     /// Puts the whole file among the songs of this device; false when that fails. It is taken away after this.
     fn keep(&self, song: KeptFile) -> bool;
+
+    /// The user's sign-ins from `from`, as the app there packed them. On the main thread; what became of them goes back with
+    /// [`SirenLink::took`] and `id`.
+    fn sign_ins_came(&self, from: Peer, id: String, piece: Vec<u8>);
 }
 
 struct Around(Arc<dyn LinkShell>);
@@ -353,6 +404,9 @@ impl link::Shell for Around {
             art: k.art.clone(),
             words: k.words.clone(),
         })
+    }
+    fn sign_ins_came(&self, from: Peer, id: &str, piece: &[u8]) {
+        self.0.sign_ins_came(from, id.into(), piece.to_vec());
     }
 }
 
@@ -547,6 +601,27 @@ impl SirenLink {
     /// The user has seen how the parcels ended.
     pub fn parcels_seen(&self) {
         self.0.parcels_seen();
+    }
+
+    // ---- the user's sign-ins from one of their devices to another, by a six-digit code
+
+    /// `piece` (1 to 65,536 bytes) goes to the device on which the code shown here is typed: one try, three minutes.
+    pub fn pass_on(&self, piece: Vec<u8>) {
+        self.0.pass_on(piece);
+    }
+    pub fn cancel_passing(&self) {
+        self.0.cancel_passing();
+    }
+    /// False: not six digits.
+    pub fn take_over(&self, typed: String) -> bool {
+        self.0.take_over(&typed)
+    }
+    pub fn cancel_taking(&self) {
+        self.0.cancel_taking();
+    }
+    /// `took` and `failed`: the names of the kinds that came in the exchange `id` from `to`.
+    pub fn took(&self, to: String, id: String, took: Vec<String>, failed: Vec<String>) {
+        self.0.took(to, id, took, failed);
     }
 
     // ---- another carrier than the Wi-Fi

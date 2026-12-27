@@ -22,6 +22,9 @@
 //!  - `give`  "keep these songs of mine": the parcel's id `g` and its songs; the other fetches the files over lanes.
 //!  - `gave`  how far that is: `done`, `had` (it had them already), `failed`, the song on its way, its percent, `st`.
 //!  - `nogive`  the parcel is off, from either side.
+//!  - `acct`  a word of the exchange `t` in which the user's sign-ins go to another device, from either side: `m`, sealed or proven by
+//!    itself ([`crate::acct`]). The one that takes them speaks first, to a device whose `here` says that it is `passing`.
+//!  - `acctdone`  how that ended there: the kinds it `took`, and those that `failed`.
 
 use siren_play::state::Quality;
 use siren_text::json::{Object, Value};
@@ -43,6 +46,8 @@ pub const LANE: &str = "lane";
 pub const GIVE: &str = "give";
 pub const GAVE: &str = "gave";
 pub const NO_GIVE: &str = "nogive";
+pub const ACCT: &str = "acct";
+pub const ACCT_DONE: &str = "acctdone";
 
 /// Most songs a session carries: the playing one and those around it.
 pub const MAX_SONGS: usize = 200;
@@ -318,6 +323,8 @@ pub struct Peer {
     pub files: bool,
     /// None: its own Spotify player has no song, or it is not known (yet) what that comes in.
     pub sounds: Option<Sounds>,
+    /// It shows a code for the user's sign-ins ([`crate::acct`]).
+    pub passing: bool,
 }
 
 impl Peer {
@@ -334,6 +341,7 @@ impl Peer {
             .put("playing", self.playing)
             .put_if(self.files, "files", true)
             .put_some("sounds", self.sounds.as_ref().map(Sounds::json))
+            .put_if(self.passing, "passing", true)
             .into()
     }
 
@@ -351,6 +359,7 @@ impl Peer {
             playing: o.bool("playing", false),
             files: o.bool("files", false),
             sounds: o.child("sounds").and_then(Sounds::read),
+            passing: o.bool("passing", false),
             id,
         })
     }

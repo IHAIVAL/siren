@@ -3,13 +3,15 @@
 //!
 //! A frame is the sender's device id (one byte of length, then the id) and the sealed box.
 
+use crate::acct;
 use crate::random;
 use crate::seal::{Replay, Seal};
 use crate::wire::{
-    CMD, DIG, DOC, DOC_PIECE, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer, STATE, Session, TAKE, WANT,
-    WATCH, valid_id,
+    ACCT, ACCT_DONE, CMD, DIG, DOC, DOC_PIECE, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer, STATE, Session,
+    TAKE, WANT, WATCH, valid_id,
 };
 use siren_text::json::{Object, Value, object};
+use siren_text::web::mime_base64;
 use siren_text::{take, units};
 
 const PING: &str = "ping";
@@ -17,6 +19,10 @@ const PING: &str = "ping";
 pub const TICK_MS: i64 = 15_000;
 /// A way nothing came on for this long is closed.
 const SILENT_MS: i64 = 50_000;
+/// The longest word of an `acct` exchange: a piece, sealed, and its length.
+const ACCT_WORD: usize = acct::MAX + 64;
+/// More kinds of sign-ins than there are.
+const KINDS: usize = 16;
 
 /// One way to one other device.
 pub type Way = u64;
@@ -81,6 +87,19 @@ pub enum Heard {
         from: Peer,
         kind: &'static str,
         body: Value,
+    },
+    /// A word of the exchange `id` ([`crate::acct`]).
+    Acct {
+        from: Peer,
+        id: String,
+        word: Vec<u8>,
+    },
+    /// How that ended there, by the names of the kinds.
+    AcctDone {
+        from: Peer,
+        id: String,
+        took: Vec<String>,
+        failed: Vec<String>,
     },
     Gone(Peer),
 }
@@ -231,6 +250,23 @@ impl Hub {
                 from,
                 word: Some(short("w")).filter(|w| !w.is_empty())?,
             },
+            ACCT => Heard::Acct {
+                from,
+                id: Some(short("t")).filter(|t| !t.is_empty())?,
+                word: mime_base64(&o.text("m")).filter(|w| (1..=ACCT_WORD).contains(&w.len()))?,
+            },
+            ACCT_DONE => {
+                let names = |name: &str| {
+                    let all = o.array(name).unwrap_or_default().iter().take(KINDS);
+                    all.map(|n| take(&n.as_text(), 24).to_owned()).collect()
+                };
+                Heard::AcctDone {
+                    from,
+                    id: short("t"),
+                    took: names("took"),
+                    failed: names("failed"),
+                }
+            }
             k if let Some(kind) = [GIVE, GAVE, NO_GIVE].into_iter().find(|s| *s == k) => {
                 Heard::Parcel { from, kind, body: o }
             }
