@@ -68,6 +68,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -755,7 +756,7 @@ private fun PageDots(count: Int, pos: Float, look: Look) {
     Spacer(Modifier.height(4.dp))
 }
 
-/** Centred card with an icon in an accent circle, a message and an optional button (sign-in prompts, errors). */
+/** Centred card with an icon in an accent circle, a message and an optional button (sign-in prompts, errors). Its lines break between words. */
 @Composable
 fun MessageCard(icon: BIcon, message: String, button: String? = null, onClick: (() -> Unit)? = null) = MessageCard(icon, message, button, "", null, onClick)
 
@@ -771,11 +772,11 @@ fun MessageCard(icon: BIcon, message: String, button: String?, more: String, oth
                 Icon(icon, look.accent, Modifier.size(28.dp), size = 26f)
             }
             BasicText(message, Modifier.padding(top = 14.dp), style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = look.text,
-                textAlign = TextAlign.Center, lineHeight = 21.sp))
-            if (more.isNotEmpty()) BasicText(more, Modifier.padding(top = 6.dp), style = Type.caption.copy(color = look.text2, textAlign = TextAlign.Center, lineHeight = 18.sp))
+                textAlign = TextAlign.Center, lineHeight = 21.sp, lineBreak = LineBreak.Heading))
+            if (more.isNotEmpty()) BasicText(more, Modifier.padding(top = 6.dp), style = Type.caption.copy(color = look.text2, textAlign = TextAlign.Center, lineHeight = 18.sp, lineBreak = LineBreak.Heading))
             if (button != null && onClick != null) Box(Modifier.padding(top = 16.dp).height(42.dp).pressable(Press.BUTTON, onClick)
                 .background(look.accent, SquircleShape).padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-                BasicText(button, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+                BasicText(button, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.onAccent()))
             }
             if (other != null) Box(Modifier.padding(top = 8.dp).height(42.dp).pressable(Press.BUTTON, other.second)
                 .background(look.chip, SquircleShape).padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
@@ -871,12 +872,14 @@ fun PillButton(icon: BIcon, label: String, accent: Boolean, modifier: Modifier, 
     }
 }
 
+/** Letters on the accent: a page in its cover's colour may have white for it (12-27: a card's button there was white on white). */
+private fun Look.onAccent() = if (page != null && accent.luminance() > 0.6f) Color.Black else Color.White
+
 /** A chip: accent-filled when picked (old Widgets.chipBg + discography chips). */
 @Composable
 fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
     val look = LocalLook.current
-    // (a page in its cover's colour may have white for its accent)
-    val onAccent = if (look.page != null && look.accent.luminance() > 0.6f) Color.Black else Color.White
+    val onAccent = look.onAccent()
     // (one height whatever the script: a Korean label's line is taller than a Latin one's, and "Spotify" stands by "내 기기")
     Box(Modifier.pressable(Press.BUTTON, onClick).background(if (on) look.accent else look.chip, SquircleShape)
         .then(if (on) Modifier else Modifier.border(0.8.dp, if (look.dark) Color(0x29FFFFFF) else Color(0x1A000000), SquircleShape))
