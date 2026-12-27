@@ -67,8 +67,10 @@ internal class FakeWired(@Volatile var usb: Int? = 7, @Volatile var offers: List
         fun ownSessions() {
             val app = RuntimeEnvironment.getApplication()
             LocalVoice.session(app)
-            val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            repeat(100) { am.generateAudioSessionId() }
+            // (the output keeps the app of the first test that let something sound, and takes its own number from that one)
+            SongOut.attach(app)
+            val first = SongOut::class.java.getDeclaredField("app").apply { isAccessible = true }.get(null) as Context
+            for (c in setOf(app, first)) (c.getSystemService(Context.AUDIO_SERVICE) as AudioManager).let { am -> repeat(100) { am.generateAudioSessionId() } }
         }
 
         /** The switch off and what was asked for taken back, then no such Android: nothing of it stays for the next test. */
