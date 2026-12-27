@@ -1,0 +1,625 @@
+{
+ "app": "next-26.1227.1",
+ "device": "samsung SM-G986N",
+ "android": "13",
+ "started": "2026-12-27T18:46:35+09:00",
+ "seconds": 112,
+ "items": [
+  {
+   "section": "device",
+   "name": "phone and app",
+   "status": "INFO",
+   "summary": "26.1227.1 · SM-G986N · Android 13",
+   "ms": 0,
+   "detail": "app: Siren Next 26.1227.1 (code 216, fast)\ncore (Rust): 0.8.0\nsaved files: none broken\nsettings files: siren 72 KB, AwOriginVisitLoggerPrefs 1 KB, car 1 KB, now_playing_widget 0 KB\nsame songs written down: 2 pairs\non-device sound (core): nothing played yet\ndevice: samsung SM-G986N (y2q), Android 13 \/ API 33, One UI 5.1\nWebView: com.google.android.webview 159.0.8154.107\nlanguage: ko_KR\nletters: 100%\nwindow: 384x853dp, density 2.8125, refresh 120 Hz, screen corners 24.2dp\nbattery saver: false\nnetwork: Wi-Fi\nplaying: King Gnu - AIZO (SPOTIFY, 215 s, playing)"
+  },
+  {
+   "section": "device",
+   "name": "home screen widgets",
+   "status": "INFO",
+   "summary": "none",
+   "ms": 0,
+   "detail": "density 2.8125, screen 384x827dp\nno Siren widget on the home screens"
+  },
+  {
+   "section": "device",
+   "name": "crashes and freezes",
+   "status": "INFO",
+   "summary": "last 24 h: 0 crash(es), 0 freeze(s) (ANR) · last exit 12-27 10:02:22 killed by signal",
+   "ms": 0,
+   "detail": "12-27 10:02:22 · killed by signal · importance 400 · 455 MB · went to sleep (test app, not used)\n12-27 10:02:22 · other (system) · importance 300 · 341 MB · isolated not needed\n12-26 20:30:03 · killed by signal · importance 400 · 340 MB · went to sleep (test app, not used)\n12-26 20:30:03 · other (system) · importance 300 · 377 MB · isolated not needed\n12-26 13:26:56 · killed by signal · importance 400 · 254 MB · went to sleep (test app, not used)"
+  },
+  {
+   "section": "device",
+   "name": "speed",
+   "status": "INFO",
+   "summary": "slow frames 52.1% of 8690, frame ms p50 16.5 \/ p95 45.5 \/ p99 70.5 (120 Hz) · start: first frame 0.51 s, home row 1.02 s, fresh row 1.20 s",
+   "ms": 0,
+   "detail": "slow frames 52.1% of 8690, frame ms p50 16.5 \/ p95 45.5 \/ p99 70.5 (120 Hz)\nphone: thermal none; battery 26.9 → 27.9 °C; power saving off; app started 313 s ago\nmemory: graphics 40 MB, free 4.0 GB → graphics 40 MB, free 3.5 GB; most graphics 63 MB\nas it stands: window 384 x 853 dp, phone; cover full, card off, wave on; font system, lyrics' as the app bold, captions normal, letters 100 %, lyrics 26\/26\/32\/28\/26 sp; spotify plays on siren; lyrics 70 lines, by the word, translated 65, pronunciation 65; clip 1080 x 1920\nbehind the pages: colour, 100 %\nrecorded over 312 s, 5 not measured\nslow frames, avg ms: delay=4.7 anim=1.7 draw=1.4 sync=0.4 issue=8.5 swap=1.3 gpu=9.0 total=30.0\nmovements (missed: refreshes without a frame; late: past the deadline):\n  page out of its tile x2: 124 frames, missed 3 (2.4 %), 2 in a row | avg wait 0.9, main 1.2 (input 0.0, anim 1.0, layout 0.1, draw 0.2), render 3.3, gpu 5.0, worst 47.0 ms, over 50 ms 0 | tap to start median 53, worst 87 ms, at the limit 0, first shown at median 1, worst 9 %, pages made 2, again 2 | line pictures 0, blurs 0 | web at work in 61 | 0.5 s after: 5 frames, late 4, over 2 refreshes 4, longest 39.6ms\/16.6 delay=3.2 anim=0.6 issue=5.3 swap=11.8 gpu=24.3\n    2 in a row at 0 to 9 % of its way, ended by 42.7ms\/16.6 delay=24.6 anim=2.7 issue=9.9 swap=0.6 gpu=1.9, after 47.0ms\/16.6 anim=2.6 draw=0.6 sync=0.7 issue=31.6 swap=0.5 gpu=11.0 [page.compose 0.0] [root.compose 0.0]\n    RenderThread: ran 323 of 1037 ms, waited for a core 35, slept 680\n  page into its tile x2: 123 frames, missed 3 (2.4 %), 1 in a row | avg wait 1.0, main 1.0 (input 0.0, anim 0.8, layout 0.0, draw 0.1), render 2.6, gpu 5.0, worst 37.8 ms, over 50 ms 0 | tap to start median 30, worst 36 ms, at the limit 0, first shown at median 1, worst 1 %, pages made 0, again 0 | values worked out 0 a frame, player composed 1 | line pictures 0, blurs 0 | web at work in 61 | 0.5 s after: 47 frames, late 28, over 2 refreshes 30, longest 26.7ms\/16.6 delay=10.1 anim=1.8 draw=0.5 issue=6.2 swap=0.6 gpu=7.5\n    1 in a row at 1 to 9 % of its way, ended by 13.9ms\/16.6 delay=8.8 anim=0.6 issue=1.3 gpu=2.3, after 24.9ms\/16.6 delay=8.1 anim=1.0 issue=1.3 swap=12.6 gpu=13.9\n    RenderThread: ran 350 of 1046 ms, waited for a core 43, slept 653\n  player drawn ahead x2: 6 frames, missed 10 (62.5 %), 10 in a row | avg wait 16.3, main 1.7 (input 0.0, anim 0.9, layout 0.1, draw 0.7), render 26.8, gpu 7.2, worst 128.0 ms, over 50 ms 3 (issue 2, delay 1) | line pictures 0, blurs 0 | web at work in 3 | 0.5 s after: 4 frames, late 4, over 2 refreshes 4, longest 58.3ms\/16.6 delay=13.6 anim=0.8 issue=17.2 swap=0.6 gpu=7.9\n    10 in a row 12 to 103 ms from its start, ended by 128.0ms\/16.6 delay=87.3 anim=2.1 draw=1.0 issue=18.3 swap=0.8 gpu=7.8, after 104.3ms\/16.6 delay=0.6 draw=0.7 issue=96.5 swap=0.8 gpu=5.6\n    RenderThread: ran 110 of 128 ms, waited for a core 2, slept 15\n  player open x2: 88 frames, missed 37 (29.6 %), 6 in a row | avg wait 6.5, main 3.9 (input 0.0, anim 2.2, layout 0.1, draw 1.6), render 9.2, gpu 9.1, worst 99.2 ms, over 50 ms 10 (delay 5, issue 3, anim 1, swap\/gpu 1) | tap to start median 12, worst 30 ms, at the limit 0, first shown at median 1, worst 9 %, pages made 0, again 0 | values worked out 13 a frame, player composed 5 | line pictures 0, blurs 0 | web at work in 0 | 0.5 s after: 114 frames, late 55, over 2 refreshes 55, longest 40.4ms\/16.6 delay=21.5 issue=2.0 swap=4.3 gpu=10.7\n    6 in a row at 20 to 59 % of its way, ended by 74.3ms\/16.6 delay=52.7 anim=1.9 draw=1.4 issue=9.5 swap=0.6 gpu=6.7 [stage 0.5] [stage.mirror 0.0], after 99.2ms\/16.6 delay=18.1 anim=7.7 draw=2.8 issue=58.0 swap=0.8 gpu=6.5\n    RenderThread: ran 734 of 1032 ms, waited for a core 47, slept 251\n  player held ready x5: 10 frames, missed 0 (0.0 %), 0 in a row | avg wait 5.2, main 3.1 (input 0.1, anim 1.4, layout 0.1, draw 1.4), render 9.2, gpu 6.8, worst 49.5 ms, over 50 ms 0 | line pictures 2, blurs 0 | web at work in 6 | 0.5 s after: 120 frames, late 60, over 2 refreshes 60, longest 98.0ms\/16.6 delay=48.8 anim=11.0 draw=1.4 issue=26.6 swap=1.7 gpu=2.8 [Lyrics.prefetchTexture 0.0]\n    RenderThread: ran 50 of 87 ms, waited for a core 8, slept 29\n  player by finger x2: 32 frames, missed 7 (17.9 %), 1 in a row | avg wait 5.6, main 5.6 (input 0.2, anim 3.0, layout 0.2, draw 2.3), render 6.3, gpu 7.2, worst 42.9 ms, over 50 ms 0 | values worked out 4 a frame, player composed 0 | line pictures 3, blurs 0 | web at work in 32 | 0.5 s after: 0 frames\n    1 in a row 17 to 34 ms from its start, ended by 42.2ms\/16.6 delay=10.6 input=1.2 anim=2.5 draw=1.7 issue=8.2 swap=1.1 gpu=10.6 [stage 0.1] [stage.mirror 0.0], after 40.9ms\/16.6 delay=8.0 input=0.5 anim=2.4 draw=1.8 issue=12.6 gpu=9.8 [stage 0.1] [stage.mirror 0.0]\n    RenderThread: ran 75 of 117 ms, waited for a core 13, slept 29\n  player close x2: 102 frames, missed 14 (12.1 %), 2 in a row | avg wait 3.3, main 4.8 (input 0.0, anim 2.5, layout 0.1, draw 2.2), render 5.3, gpu 4.4, worst 48.6 ms, over 50 ms 0 | values worked out 13 a frame, player composed 3 | line pictures 12, blurs 0 | web at work in 102 | 0.5 s after: 66 frames, late 6, over 2 refreshes 5, longest 34.7ms\/16.6 delay=0.5 anim=6.4 draw=3.3 issue=6.4 swap=0.8 gpu=11.0 [root.compose 0.2]\n    2 in a row at 100 to 100 % of its way, ended by 46.5ms\/16.6 delay=19.7 anim=13.3 draw=3.4 sync=1.4 issue=3.2 swap=1.5 gpu=5.1 [stage 1.0] [stage.mirror 0.2], after 28.7ms\/16.6 delay=7.3 anim=5.6 draw=2.8 sync=3.3 issue=4.7 swap=0.7 gpu=4.7 [stage 0.1]\n    RenderThread: ran 549 of 968 ms, waited for a core 64, slept 355\n    before it: stood 16018 ms, by finger, pages under it made | stood 29442 ms, by finger, pages under it made\n    after it: 3 page effects started, the last 520 ms after it | 14 page effects started, the last 586 ms after it\nover 50 ms in no movement:\n  414.2ms\/16.6 delay=295.5 anim=39.6 layout=20.9 draw=5.0 sync=0.6 issue=41.0 swap=2.3 gpu=11.6 [page.rows 15.6] [root.compose 3.1] [plateau.face 0.0], 453 ms after the window came\n  205.2ms\/16.6 delay=29.0 anim=3.8 draw=26.4 sync=0.8 issue=135.0 gpu=6.0 [page.rows 22.6], 569 ms after the window came\n  194.7ms\/16.6 delay=52.1 anim=2.4 draw=13.6 issue=21.6 swap=0.5 gpu=6.6 [page.rows 22.6], 627 ms after the window came\n  185.1ms\/16.6 delay=61.5 anim=7.5 draw=1.2 sync=1.1 issue=61.3 swap=3.6 gpu=6.6 [plateau.face 0.0] [page.wash 0.0] [Lyrics.measure 6.3], 53 ms after page.wash\n  168.9ms\/16.6 delay=114.0 anim=6.1 draw=1.9 issue=31.2 gpu=6.7, 744 ms after the window came\n  163.4ms\/16.6 delay=61.6 anim=2.7 draw=1.3 issue=40.7 swap=4.4 gpu=6.5 [Lyrics.measure 0.4] [plateau.face 0.0] [page.wash 0.0], 54 ms after page.wash\n  152.4ms\/16.6 delay=27.7 anim=2.7 draw=7.3 issue=55.3 swap=2.6 gpu=6.4 [Lyrics.measure 6.3] [plateau.face 0.0] [page.wash 0.0], 25 ms after page.wash\n  151.6ms\/16.6 delay=58.1 anim=5.1 draw=1.2 issue=46.7 swap=5.0 gpu=8.9 [plateau.face 0.0] [page.wash 0.0] [stage 0.1] [stage.mirror 0.0], 34 ms after page.wash\n  149.8ms\/16.6 delay=69.7 anim=2.2 draw=1.0 issue=37.7 swap=2.1 gpu=5.7 [plateau.face 0.0] [page.rows 0.8] [root.compose 0.7], 528 ms after the window came\n  149.4ms\/16.6 delay=31.0 anim=9.4 draw=2.2 issue=53.7 swap=2.2 gpu=14.1, 27 ms after page.wash\nleft out now: nothing\nhidden web pages: google search, open.spotify (open.spotify at work 9 times, 3.7 s)\nwork put off while something moved: 45 times, 3000 ms at most\nplayer standing, face off: 4604 frames, mean 23.2 ms (ui 2.0, render 6.9, gpu 7.8), late 47.4 %, late with a hidden web page at work 1664\nlyrics drawing: captions drawn 0 (reading the clock 0), line layers now 20, lines rasterized 164 (159.4 MB)\nlyrics rasters: 0.52 lines \/ s, evicted before drawn 0; poured backgrounds blurred 8, 0 of them while drawing\nafter lyrics seeks: none\nlyrics auto measurement: not run, RenderThread sample: not taken\nmain thread where frames did not come (the app's own stacks, every 3 ms, gaps from 33 ms on): \n  299 ms 159 ms after the window came, 64 stacks\n    44x other: HardwareRenderer.nSetStopped < HardwareRenderer.setStopped < ViewRootImpl.performDraw (in HardwareRenderer.nSetStopped)\n    2x compose: StripKt.NowStrip < PlayerScreenKt.PlayerScreen$lambda$121$PanePart$126$4$BlockPart < PlayerScreenKt.PlayerScreen$lambda$121$PanePart$126$4$281 (in Paint.nGetFontMetricsInt)\n    2x compose: PagesKt.$r8$lambda$XQNRS7qdMKkYk7u7n8NqSC6TLmU < PagesKt$$ExternalSyntheticLambda25.invoke < PlayerWayKt.$r8$lambda$55-TekN5m8s0Y8SQmAAp6kavKAw (in PagesKt.$r8$lambda$XQNRS7qdMKkYk7u7n8NqSC6TLmU)\n    2x layout: FrameKt.$r8$lambda$m1TduG9ODY9bCHr27l_5qSselPY < FrameKt$$ExternalSyntheticLambda43.invoke < PlayerWayKt.$r8$lambda$55-TekN5m8s0Y8SQmAAp6kavKAw (in Paint.nGetRunAdvance)\n  176 ms 960 ms after the window came, 46 stacks\n    25x waits for work: MediaDrm.isCryptoSchemeSupportedNative < MediaDrm.isCryptoSchemeSupported < MediaDrmBridge.k (in MediaDrm.isCryptoSchemeSupportedNative)\n    19x waits for work: MediaDrm.getPropertyString < MediaDrmBridge.g < MediaDrmBridge.getVersion (in MediaDrm.getPropertyString)\n    1x waits for work: MediaDrm.native_setup < MediaDrm.<init> < MediaDrmBridge.<init> (in MediaDrm.native_setup)\n    1x waits for work: MediaDrm.native_release < MediaDrm.release < MediaDrm.close (in MediaDrm.native_release)\n  159 ms 0 ms after the window came, 43 stacks\n    29x other: SpotifyWebDevice$KeepAliveWebView.<init> < SpotifyWebDevice.make < SpotifyWebDevice.start (in BinderProxy.transactNative)\n    4x other: SpotifyWebDevice.make < SpotifyWebDevice.start < MainActivity.startDevice (in AwContents.b)\n    2x waits for work: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce (in MessageQueue.nativePollOnce)\n    1x other: Nearby.watchWifi < Nearby.look < Link$Shell.look (in BinderProxy.transactNative)\n  33 ms in page out of its tile, at 0 to 16 % of its way, 7 stacks\n    5x waits for the RenderThread: HardwareRenderer.nSyncAndDrawFrame < HardwareRenderer.syncAndDrawFrame < ThreadedRenderer.draw (in HardwareRenderer.nSyncAndDrawFrame)\n    1x waits for work: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce (in MessageQueue.nativePollOnce)\n    1x other: CancellableContinuationImpl.getParentHandle < CancellableContinuationImpl.detachChild$kotlinx_coroutines_core < CancellableContinuationImpl.detachChildIfNonReusable (in Class.isAssignableFrom)\n  96 ms in player drawn ahead, 13 to 109 ms from its start, 25 stacks\n    23x waits for the RenderThread: HardwareRenderer.nSyncAndDrawFrame < HardwareRenderer.syncAndDrawFrame < ThreadedRenderer.draw (in HardwareRenderer.nSyncAndDrawFrame)\n    1x other: Choreographer.doCallbacks < Choreographer.doFrame < Choreographer$FrameDisplayEventReceiver.run (in Choreographer.doCallbacks)\n    1x compose: PlayerScreenKt.PlayerScreen$lambda$121$19 < PlayerScreenKt.$r8$lambda$UuKj4kqOlD5ELMxb9f__VZ6DExI < PlayerScreenKt$$ExternalSyntheticLambda316.invoke (in GapComposer.startRestartGroup)\n  58 ms in player open, at 23 to 62 % of its way, 14 stacks\n    14x waits for the RenderThread: HardwareRenderer.nSyncAndDrawFrame < HardwareRenderer.syncAndDrawFrame < ThreadedRenderer.draw (in HardwareRenderer.nSyncAndDrawFrame)\n  35 ms in player open, at 99 to 100 % of its way, 7 stacks\n    3x waits for the RenderThread: HardwareRenderer.nSyncAndDrawFrame < HardwareRenderer.syncAndDrawFrame < ThreadedRenderer.draw (in HardwareRenderer.nSyncAndDrawFrame)\n    1x coroutine: StateChange.equals < CoreStateKt.changeFrom < PlayerStore.update (in StateChange.equals)\n    1x coroutine: RustBuffer.<init> < RustBuffer$ByValue.<init> < UniffiLib.ffi_siren_ffi_rustbuffer_alloc (in HashMap.getNode)\n    1x coroutine: UniffiLib.uniffi_siren_ffi_fn_func_apple_norm < Siren_ffiKt.appleNorm < ArtistArt.norm (in Cleaner.add)\n  100 ms 540 ms after player open, 21 stacks\n    12x waits for the RenderThread: HardwareRenderer.nSyncAndDrawFrame < HardwareRenderer.syncAndDrawFrame < ThreadedRenderer.draw (in HardwareRenderer.nSyncAndDrawFrame)\n    1x other: UniffiRustCallStatus.<init> < UniffiLib.uniffi_siren_ffi_fn_method_spotifyplayer_page_state < SpotifyPlayer.pageState (in Native.malloc)\n    1x other: UniffiLib.uniffi_siren_ffi_fn_method_spotifyplayer_page_state < SpotifyPlayer.pageState < SpotifyPlayback.onSdkState (in Native.setLong)\n    1x other: UniffiLib.uniffi_siren_ffi_fn_func_apple_norm < Siren_ffiKt.appleNorm < ArtistArt.norm (in Class.getDeclaredConstructorsInternal)\n  62 ms 846 ms after player open, 10 stacks\n    2x other: UniffiLib.ffi_siren_ffi_rustbuffer_alloc < RustBuffer$Companion.alloc-VKZWuLQ$next < FfiConverterString.lower (in Field.set)\n    2x other: RustBuffer.<init> < RustBuffer$ByValue.<init> < UniffiLib.uniffi_siren_ffi_fn_func_artist_title (in Cleaner.add)\n    1x other: UniffiLib.ffi_siren_ffi_rustbuffer_alloc < RustBuffer$Companion.alloc-VKZWuLQ$next < FfiConverter.lowerIntoRustBuffer (in Structure.calculateSize)\n    1x other: RustBuffer$ByValue.<init> < UniffiLib.uniffi_siren_ffi_fn_func_apple_norm < Siren_ffiKt.appleNorm (in RustBuffer$ByValue.<init>)\n  74 ms 448 ms after player held ready, 14 stacks\n    3x other: UniffiLib.uniffi_siren_ffi_fn_func_artist_title < Siren_ffiKt.artistTitle < ArtistArt.title (in Field.set)\n    2x other: RustBuffer.<init> < RustBuffer$ByValue.<init> < UniffiLib.ffi_siren_ffi_rustbuffer_alloc (in Memory.<init>)\n    2x other: UniffiLib.uniffi_siren_ffi_fn_func_apple_norm < Siren_ffiKt.appleNorm < ArtistArt.norm (in UniffiLib.uniffi_siren_ffi_fn_func_apple_norm)\n    1x waits for the RenderThread: HardwareRenderer.nSyncAndDrawFrame < HardwareRenderer.syncAndDrawFrame < ThreadedRenderer.draw (in HardwareRenderer.nSyncAndDrawFrame)\n  66 ms 231 ms after player held ready, 13 stacks\n    10x waits for the RenderThread: HardwareRenderer.nSyncAndDrawFrame < HardwareRenderer.syncAndDrawFrame < ThreadedRenderer.draw (in HardwareRenderer.nSyncAndDrawFrame)\n    1x other: DisplayEventReceiver.nativeScheduleVsync < DisplayEventReceiver.scheduleVsync < Choreographer.scheduleVsyncLocked (in DisplayEventReceiver.nativeScheduleVsync)\n    1x compose: PlayerWayKt.Own < PlayerScreenKt.PlayerScreen$lambda$121$PanePart$126$4$BarShade < PlayerScreenKt.PlayerScreen$lambda$121$PanePart$126$4$StagePart (in ArrayList.remove)\n    1x apply: PlayerScreenKt.PlayerScreen$lambda$121$44$0 < PlayerScreenKt.$r8$lambda$ti6VcjBktuCxD2Z6LvuYnuf-X1k < PlayerScreenKt$$ExternalSyntheticLambda320.invoke (in ArrayList$Itr.next)\n  65 ms 144 ms after player held ready, 11 stacks\n    2x other: UniffiLib.ffi_siren_ffi_rustbuffer_alloc < RustBuffer$Companion.alloc-VKZWuLQ$next < FfiConverterString.lower (in Class.getDeclaredConstructorsInternal)\n    1x other: UniffiRustCallStatusBuffer.get < Siren_ffiKt.artistTitle < ArtistArt.title (in ThreadLocal$ThreadLocalMap.getEntryAfterMiss)\n    1x other: UniffiLib.uniffi_siren_ffi_fn_func_apple_norm < Siren_ffiKt.appleNorm < ArtistArt.norm (in UniffiLib.uniffi_siren_ffi_fn_func_apple_norm)\n    1x other: UniffiLib.uniffi_siren_ffi_fn_func_artist_title < Siren_ffiKt.artistTitle < ArtistArt.title (in UniffiLib.uniffi_siren_ffi_fn_func_artist_title)\nsections (avg ms, max ms, ms in slow frames):\n  page.rows: 1.4, 22.6, 365.8\n  Lyrics.measure: 1.5, 16.4, 147.1\n  stage: 0.2, 3.6, 57.3\n  Lyrics.drawRow: 0.1, 1.1, 36.8\n  page.compose: 0.2, 5.4, 25.9\n  root.compose: 0.2, 2.4, 17.5\n  Lyrics.drawVertices: 0.0, 0.3, 14.1\n  stage.mirror: 0.0, 0.3, 5.2\n  Lyrics.prefetchTexture: 0.0, 0.6, 0.6\n  canvas.ambient: 0.0, 0.1, 0.4\nmain-thread log off (Settings > Debug)\n\nthis start: first frame 0.51 s, home row 1.02 s, fresh row 1.20 s\nlast starts:\n  12-26 13:01 first frame -, home row 1.94 s, fresh row 2.38 s\n  12-26 13:23 first frame -, home row 2.04 s, fresh row 2.04 s\n  12-26 20:00 first frame 0.61 s, home row 1.07 s, fresh row 2.01 s\n  12-27 09:35 first frame 0.53 s, home row 1.05 s, fresh row 2.00 s\n  12-27 18:41 first frame 0.51 s, home row 1.02 s, fresh row 1.20 s"
+  },
+  {
+   "section": "device",
+   "name": "lyrics page frames",
+   "status": "INFO",
+   "summary": "lyrics page not shown since the last report: open it for a minute, then run again",
+   "ms": 0,
+   "detail": "player standing, face off: 4604 frames, mean 23.2 ms (ui 2.0, render 6.9, gpu 7.8), late 47.4 %, late with a hidden web page at work 1664\nlyrics drawing: captions drawn 0 (reading the clock 0), line layers now 20, lines rasterized 164 (159.4 MB)\nlyrics rasters: 0.52 lines \/ s, evicted before drawn 0; poured backgrounds blurred 8, 0 of them while drawing\nafter lyrics seeks: none\nlyrics auto measurement: not run, RenderThread sample: not taken"
+  },
+  {
+   "section": "player",
+   "name": "layout now",
+   "status": "INFO",
+   "summary": "window 384x853 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 384x853 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=25.955555, bottom=0.0, gesture=32.0, left=0.0, right=0.0)\npages: 0.0,0.0,384.0,853.3\npane: 0.0,861.3,384.0,1714.7\ncover: 0.0,887.3,384.0,1271.3\nplateau: 8.0,1376.7,376.0,1596.7\nstrip: 8.0,1626.7,376.0,1698.7\nsheet: -480.0,407.3,864.0,1751.3\npicture: shots\/window.jpg"
+  },
+  {
+   "section": "player",
+   "name": "cover and mirror",
+   "status": "PASS",
+   "summary": "cover and mirror ready, 120 mirrors kept",
+   "ms": 0,
+   "detail": "cover address: yes\ncover: 640x640\nmirror: built\nnext two songs' mirrors built: 2\nmirrors kept on the phone: 120\nfurther ahead: 1 of 1 songs' mirrors on the phone, 11 made since the app started"
+  },
+  {
+   "section": "player",
+   "name": "my motion: the user's own covers on this device (videos and, 3.3.0, photos)",
+   "status": "INFO",
+   "summary": "0 videos (0.0 MB), 1 photo crops of 1 photos (0.7 MB), 0 songs, 1 albums; from other devices: 0 coming, 0 without room, 0 not playable here; song playing: none; last refused: -",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "player",
+   "name": "moving share picture: a film of three lyric lines",
+   "status": "PASS",
+   "summary": "with sound, glass: 278 frames, parts 134 ms, film 4926 ms, 1359 KB, 1080x970, OMX.qcom.video.encoder.avc",
+   "ms": 8311,
+   "detail": "cover: 278 frames, parts 157 ms, film 1848 ms, 1077 KB, 1080x1800, OMX.qcom.video.encoder.avc\npage: 278 frames, parts 82 ms, film 1162 ms, 590 KB, 1080x940, OMX.qcom.video.encoder.avc\nwith sound, glass: 278 frames, parts 134 ms, film 4926 ms, 1359 KB, 1080x970, OMX.qcom.video.encoder.avc"
+  },
+  {
+   "section": "player",
+   "name": "song share film: the playing song with its clip",
+   "status": "PASS",
+   "summary": "1080x1920 -> 1080x1920, 14672 ms long, picture 102 ms, film 4334 ms, 12122 KB, OMX.qcom.video.encoder.avc",
+   "ms": 4438,
+   "detail": ""
+  },
+  {
+   "section": "player",
+   "name": "round · pages",
+   "status": "INFO",
+   "summary": "pages with the music bar (see the picture)",
+   "ms": 0,
+   "detail": "picture: shots\/r1_pages.jpg"
+  },
+  {
+   "section": "player",
+   "name": "round · opened by the music bar",
+   "status": "PASS",
+   "summary": "ok largest move of the bar in one frame 0dp over 174 frames · ok the player grew over 52 frames",
+   "ms": 0,
+   "detail": "ok largest move of the bar in one frame 0dp over 174 frames\nok the player grew over 52 frames\ninfo largest move of the pane in one frame 879dp\ninfo music bar 64–320dp → 64–320dp"
+  },
+  {
+   "section": "player",
+   "name": "round · player · cover",
+   "status": "PASS",
+   "summary": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 · clip 1080x1920, shown 1.00",
+   "ms": 0,
+   "detail": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=25.955555, bottom=0.0, gesture=32.0, left=0.0, right=0.0)\npane: 0.0,0.0,384.0,853.3\ncover: 0.0,26.0,384.0,410.0\nplateau: 8.0,515.3,376.0,735.3\nstrip: 8.0,765.3,376.0,837.3\nsheet: -480.0,-454.0,864.0,890.0\nCanvas: clip 1080x1920, shown 1.00\npicture: shots\/r2_cover.jpg\nmirror seams: top: across 0.3, around 0.3, mirror texture 16.1; bottom: across 0.7, around 0.7, mirror texture 49.0; left: at the window's border; right: at the window's border"
+  },
+  {
+   "section": "player",
+   "name": "round · player · lyrics",
+   "status": "PASS",
+   "summary": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=25.955555, bottom=0.0, gesture=32.0, left=0.0, right=0.0)\npane: 0.0,0.0,384.0,853.3\ncover: 28.0,38.0,92.0,102.0\nplateau: 8.0,599.3,376.0,819.3\nsheet: -52.0,-42.0,172.0,182.0\npicture: shots\/r2_lyrics.jpg"
+  },
+  {
+   "section": "player",
+   "name": "round · player · lyrics, controls gone",
+   "status": "INFO",
+   "summary": "gone by themselves after about 2.3 s",
+   "ms": 0,
+   "detail": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=25.955555, bottom=0.0, gesture=32.0, left=0.0, right=0.0)\npane: 0.0,0.0,384.0,853.3\ncover: 28.0,38.0,92.0,102.0\nplateau: 8.0,611.3,376.0,831.3\nsheet: -52.0,-42.0,172.0,182.0\npicture: shots\/r2_lyrics_quiet.jpg"
+  },
+  {
+   "section": "player",
+   "name": "round · player · queue",
+   "status": "PASS",
+   "summary": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=1.0",
+   "ms": 0,
+   "detail": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=1.0\ninsets: Insets(top=25.955555, bottom=0.0, gesture=32.0, left=0.0, right=0.0)\npane: 0.0,0.0,384.0,853.3\ncover: 0.0,0.0,384.0,384.0\nplateau: 8.0,121.1,376.0,265.1\nstrip: 8.0,273.1,376.0,345.1\nsheet: -480.0,-480.0,864.0,864.0\npicture: shots\/r2_queue.jpg"
+  },
+  {
+   "section": "player",
+   "name": "round · player · song info",
+   "status": "PASS",
+   "summary": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=1.0",
+   "ms": 0,
+   "detail": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=1.0\ninsets: Insets(top=25.955555, bottom=0.0, gesture=32.0, left=0.0, right=0.0)\npane: 0.0,0.0,384.0,853.3\ncover: 0.0,0.0,384.0,384.0\nplateau: 8.0,121.1,376.0,265.1\nstrip: 8.0,273.1,376.0,345.1\nsheet: -480.0,-480.0,864.0,864.0\npicture: shots\/r2_song_info.jpg"
+  },
+  {
+   "section": "playback",
+   "name": "state and output",
+   "status": "INFO",
+   "summary": "remote of another Siren (PC), up next 4",
+   "ms": 0,
+   "detail": "playing: true, position 51 s of 215 s\nshuffle false, repeat OFF\noutput: remote of another Siren (PC)\nfrom: ALBUM, up next 4 songs\nin-app player (streaming scope): true\nlast fades (in-app player): none\nin-app player reconnects: 0, pages made again: 0, last no-device recovery: -\nConnect (last 10): -334s test app awake: opened | -334s answer Speaker\/82db playing=false | -272s answer this phone playing=true | -266s answer Speaker\/506b playing=true | -191s answer Computer\/f193 playing=true | -8s answer Speaker\/506b playing=true\nmedia keys and session (last 10): -274s connected io.github.ihaival.siren.next | -274s connected io.github.ihaival.siren.next\noutput switching: not on this Android; plays to speaker\noutput picks (last 10): none\nsignal path:\n  song: away, format not known\n  played by: none\n  settings: crossfade 0 s, ReplayGain x1.0, balance 0, pause fade false\n  volume: 5 of 15, -30.0 dB\n  Siren: not known\n  wired lossless: off\n  Android opened: not known\n  phone's general output: 48000 Hz\n  goes to: this_phone\n  without the mixer: nothing\n  wired: nothing connected"
+  },
+  {
+   "section": "playback",
+   "name": "unified mode",
+   "status": "INFO",
+   "summary": "spotify, queue: off, same songs kept: 2",
+   "ms": 0,
+   "detail": "play order: spotify > ytm (can't now) > local (can't now)\napp queue: off\nlooked for on another source (last 10): none since the app started"
+  },
+  {
+   "section": "playback",
+   "name": "Siren link (my other Sirens on this Wi-Fi)",
+   "status": "INFO",
+   "summary": "found 2, remote",
+   "ms": 0,
+   "detail": "on: true, paired: true, local network permission: true\nlooking on the Wi-Fi: true, found: 2\n  FOLDABLE app 26.1227.1 (playing)\n  PC app 26.1227.1 (playing) tells its Spotify quality: FLAC\nremote of another Siren: true\nshown from SIREN PC, its quality: FLAC"
+  },
+  {
+   "section": "playback",
+   "name": "Siren on the watch",
+   "status": "INFO",
+   "summary": "inside: build 216, 3916 KB",
+   "ms": 0,
+   "detail": "a watch's Siren last said it is build: nothing yet\nlast install from here: none in this run\nlast update over Bluetooth: none in this run"
+  },
+  {
+   "section": "playback",
+   "name": "Android Auto",
+   "status": "INFO",
+   "summary": "not connected since the app started",
+   "ms": 0,
+   "detail": "callers:\n  io.github.ihaival.siren.next: empty list (not on the list)\ncar connected: false, Android Auto says: nothing\nlists read (last 12): none\nlyric line in the car: off\npictures handed over: 0, refused or not read: 0\nin-app Spotify player without a window: allowed, last: never made"
+  },
+  {
+   "section": "playback",
+   "name": "in-app player",
+   "status": "WARN",
+   "summary": "page worst stand-still 517 ms, stalls 0, other Siren players: Speaker\/506b (playing), Speaker\/82db, Computer\/f193",
+   "ms": 0,
+   "detail": "page heartbeat: last 244s ago (only while a song plays), worst stand-still 517ms, stalls over 1000ms: 0\nheartbeats: -324s max gap 352ms [web: open.spotify] | -314s max gap 253ms [web: open.spotify] | -264s max gap 517ms [web: google search, open.spotify] | -254s max gap 381ms [web: google search, open.spotify] | -244s max gap 342ms [web: open.spotify]\n▶ to playing (last 20): -274s 187 ms (page awake, nothing played on it yet)\npage at rest (last 20): never\nstates (last 40): -274s playing 0.0s 7z4L [web: open.spotify] | -274s playing 0.0s 7z4L [web: open.spotify] | -273s playing 0.0s 7z4L [web: open.spotify] | -273s playing 0.0s 7z4L [web: open.spotify] | -272s playing 0.0s 7z4L [web: open.spotify] | -272s playing 0.0s 7z4L [web: open.spotify] | -272s playing 0.0s 7z4L [web: open.spotify] | -272s playing 0.0s 7z4L [web: open.spotify] | -271s playing 0.6s 7z4L [web: open.spotify] | -270s playing 1.1s 7z4L [web: open.spotify] | -270s playing 1.1s 7z4L [web: open.spotify] | -267s paused 4.1s 7z4L [web: google search, open.spotify] | -267s paused 4.1s 7z4L [web: google search, open.spotify]\ncommands (last 40): -333s connect() by Handler.handleCallback:942 [web: open.spotify] | -332s activateElement() by Handler.handleCallback:942 [web: open.spotify] | -275s sirenRestoreVol() by SpotifyPlayback.pageSwitch-aPcrCvc:316 [web: open.spotify] | -271s sirenAsk() by SpotifyPlayback.pageAsk:321 [web: open.spotify] | -267s pause() by SpotifyPlayback.pageToggle:312 [web: google search, open.spotify] | -267s pause() by SpotifyPlayback.pageToggle:312 [web: google search, open.spotify]\nSpotify answers (last 20): -334s Speaker\/82db playing=false 0.0s -> merged | -272s this phone playing=true 0.2s -> merged | -266s Speaker\/506b playing=true 6.9s -> merged | -244s Speaker\/506b playing=true 29.2s -> merged | -191s Computer\/f193 playing=true 80.1s -> merged | -154s Computer\/f193 playing=true 117.3s -> merged | -67s Computer\/f193 playing=true 2.8s -> merged | -8s Speaker\/506b playing=true 45.9s -> merged\nhidden web pages now: open.spotify\nnew web pages held for a song start: 1\nWidevine: held, opened in 18 ms; asked now: true in 0 ms\nother Siren apps installed: io.github.ihaival.siren\nother Siren players on this Spotify account: Speaker\/506b (playing), Speaker\/82db, Computer\/f193"
+  },
+  {
+   "section": "spotify",
+   "name": "sign-in and request limit",
+   "status": "PASS",
+   "summary": "signed in, no wait",
+   "ms": 0,
+   "detail": "client ID: 5999…2e55\nsigned in: true, streaming scope: true\nwaiting: no\nweb player fallback: on, usable true, signed in true, answers this run 6 (failed 0)\nweb sign-in (last 30): not opened this run"
+  },
+  {
+   "section": "spotify",
+   "name": "requests (today and this run)",
+   "status": "INFO",
+   "summary": "100 today (12 browsing), 429 × 0",
+   "ms": 0,
+   "detail": "today: 100 requests, 12 browsing (budget 1500)\nthis run: 429 × 0, budget refusals 0, refused paths skipped 0\nlast wait: none\ntoday by kind:\n  55  GET \/me\/player\n  16  GET \/me\/player\/queue\n  9  GET \/me\/player\/devices\n  7  PUT \/me\/player\/play\n  3  GET \/me\/following\n  2  GET \/me\/player\/recently-played\n  2  GET \/me\/albums\n  2  GET \/me\/top\/artists\n  1  GET \/me\/top\/tracks\n  1  PUT \/me\/player\n  1  GET \/me\n  1  GET \/me\/tracks\nthis run by kind:\n  8  GET \/me\/player\n  5  GET \/me\/player\/devices\n  3  GET \/me\/player\/queue\n  2  GET \/me\/following\n  1  GET \/me\/albums\n  1  GET \/me\/player\/recently-played\n  1  GET \/me\/tracks\n  1  PUT \/me\/player\/play"
+  },
+  {
+   "section": "spotify",
+   "name": "liked list and songs made ahead",
+   "status": "INFO",
+   "summary": "pages web 0 \/ developer API 0, 429 × 0, pregen idle",
+   "ms": 0,
+   "detail": "liked list: 1181 kept, pages web 0 \/ developer API 0, whole reads 0, cut short 0\npregen: idle, job no run this start\nstopped: no"
+  },
+  {
+   "section": "spotify",
+   "name": "Web API answer (\/me)",
+   "status": "PASS",
+   "summary": "answered",
+   "ms": 86,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "player state (\/me\/player)",
+   "status": "PASS",
+   "summary": "answered",
+   "ms": 318,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "queue (\/me\/player\/queue)",
+   "status": "PASS",
+   "summary": "20 songs",
+   "ms": 282,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player fallback (an album)",
+   "status": "PASS",
+   "summary": "\"Global Warming\", 18 songs",
+   "ms": 243,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player library (signed in)",
+   "status": "PASS",
+   "summary": "liked 5\/1182, playlists 4\/63, albums 5\/255, artists 5\/147, public playlist 50",
+   "ms": 1122,
+   "detail": "queries: browsePage=learned, canvas=default, fetchLibraryTracks=learned, fetchPlaylist=default, getAlbum=default, home=learned, libraryV3=learned, queryAlbumTracks=default, queryArtistDiscographyAll=default, queryArtistOverview=default, searchAlbums=default, searchDesktop=default, searchTracks=default\nempty web answers not used: 0"
+  },
+  {
+   "section": "spotify",
+   "name": "web player home: lists made for me (signed in)",
+   "status": "PASS",
+   "summary": "made for me 21, played again 0, put forward 21",
+   "ms": 467,
+   "detail": "sections: HomeShortsSectionData: Album×8, Playlist artistsets×1, Playlist topic-mix×1; HomeGenericSectionData: Playlist inspiredby-mix×1, Album×7, Playlist topic-mix×1, Playlist format-shows-shuffle×1; HomeGenericSectionData: Playlist inspiredby-mix×10; HomeRecentlyPlayedSectionData: List×1; HomeGenericSectionData: Playlist×10; HomeGenericSectionData: Playlist daily-mix×6, Playlist×1, Playlist discover-weekly×1, Playlist release-radar×1; HomeGenericSectionData: Album×8; HomeGenericSectionData: Playlist topic-mix×7, Playlist artist-mix-reader×2; HomeGenericSectionData: Album×10; HomeGenericSectionData: Playlist inspiredby-mix×1, Album×3, Playlist editorial×3, Artist×3; HomeGenericSectionData: Artist×10; HomeFeedBaselineSectionData: Episode×1; HomeFeedBaselineSectionData: Playlist topic-mix×1; HomeFeedBaselineSectionData: Playlist topic-mix×1; HomeFeedBaselineSectionData: Playlist inspiredby-mix×1; HomeFeedBaselineSectionData: Playlist format-shows-shuffle×1; HomeFeedBaselineSectionData: Playlist format-shows-shuffle×1; HomeFeedBaselineSectionData: Playlist inspiredby-mix×1; HomeFeedBaselineSectionData: Album×1; HomeFeedBaselineSectionData: Playlist inspiredby-mix×1; HomeFeedBaselineSectionData: Album×1; HomeFeedBaselineSectionData: Playlist editorial×1; HomeFeedBaselineSectionData: Playlist artistsets×1; HomeFeedBaselineSectionData: Album×1; HomeFeedBaselineSectionData: Album×1; HomeFeedBaselineSectionData: Episode×1; HomeFeedBaselineSectionData: Episode×1; HomeFeedBaselineSectionData: Episode×1; HomeFeedBaselineSectionData: Episode×1; HomeFeedBaselineSectionData: Episode×1; HomeFeedBaselineSectionData: Episode×1; ids: topic-mix 37i9dQZF1EQ, daily-mix 37i9dQZF1E3, daily-mix 37i9dQZF1E3, daily-mix 37i9dQZF1E3, daily-mix 37i9dQZF1E3, daily-mix 37i9dQZF1E3, daily-mix 37i9dQZF1E3, - 37i9dQZF1EY, discover-weekly 37i9dQZEVXc, release-radar 37i9dQZEVXb, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EV, topic-mix 37i9dQZF1EV, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, artist-mix-reader 37i9dQZF1EI, artist-mix-reader 37i9dQZF1EI, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EV\nthe page's own queries: accountAttributes, browsePage, fetchLibraryTracks, home, libraryV3, profileAttributes"
+  },
+  {
+   "section": "spotify",
+   "name": "web player made-for-you: lists made for me (signed in)",
+   "status": "PASS",
+   "summary": "made for me 68, played again 2, put forward 0",
+   "ms": 411,
+   "detail": "sections: BrowseGenericSectionData: Playlist×1, Playlist daylist×1, Playlist on-repeat×1, Playlist repeat-rewind×1; BrowseGenericSectionData: Playlist video-mix×1, Playlist concerts-near-you×1; BrowseGenericSectionData: BrowseClientFeature×1; BrowseGenericSectionData: Playlist topic-mix×10; BrowseGenericSectionData: Playlist artist-mix-reader×10; BrowseGenericSectionData: Playlist topic-mix×8; BrowseGenericSectionData: Playlist topic-mix×10; BrowseGenericSectionData: Playlist descripto×20; BrowseGenericSectionData: Playlist daily-mix×6; ids: - 37i9dQZF1EY, daylist 37i9dQZF1EP, on-repeat 37i9dQZF1Ep, repeat-rewind 37i9dQZF1Ep, video-mix 37i9dQZEVXd, concerts-near-you 37i9dQZF1Fc, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, artist-mix-reader 37i9dQZF1EI, artist-mix-reader 37i9dQZF1EI, artist-mix-reader 37i9dQZF1EI, artist-mix-reader 37i9dQZF1EI, artist-mix-reader 37i9dQZF1EI, artist-mix-reader 37i9dQZF1EI, artist-mix-reader 37i9dQZF1EI, artist-mix-reader 37i9dQZF1EI, artist-mix-reader 37i9dQZF1EI, artist-mix-reader 37i9dQZF1EI, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EQ, topic-mix 37i9dQZF1EV, topic-mix 37i9dQZF1EV, topic-mix 37i9dQZF1EV, topic-mix 37i9dQZF1EV, topic-mix 37i9dQZF1EV, topic-mix 37i9dQZF1EV, topic-mix 37i9dQZF1EV, topic-mix 37i9dQZF1EV, topic-mix 37i9dQZF1EV, topic-mix 37i9dQZF1EV, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, descripto 37i9dQZF1EI, daily-mix 37i9dQZF1E3, daily-mix 37i9dQZF1E3, daily-mix 37i9dQZF1E3, daily-mix 37i9dQZF1E3, daily-mix 37i9dQZF1E3, daily-mix 37i9dQZF1E3\nthe page's own queries: accountAttributes, browsePage, fetchLibraryTracks, home, libraryV3, profileAttributes"
+  },
+  {
+   "section": "spotify",
+   "name": "preview clip (a song's public 30 seconds)",
+   "status": "PASS",
+   "summary": "address in 357 ms, open in 236 ms, 29 s long",
+   "ms": 593,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "canvas",
+   "status": "PASS",
+   "summary": "clip from canvaz.scdn.co",
+   "ms": 96,
+   "detail": "setting: wifi, page usable: true, web signed in: true\nrecord: 46 with a clip, 49 none\nlast question: ok clip canvaz.scdn.co\nlast skipped: none\nclip player: opens 3, errors 0, reopened 0, surface back 0\ncanvas now: clip 1080x1920 pic 0,0,1080,1920\ncanvas bands: 4 banded \/ 46 judged\n  7uEaT8vxw9gWcZuf6OFR3W: top 18 \/ bottom 18 of 359 rows, 27 frames, edge wobble 0, asym 0.0% [asked 202x360, got 202x359, read 27\/27]\n  59mFNNduTOdS9k677jiomA: top 43 \/ bottom 45 of 359 rows, 32 frames, edge wobble 0, asym 0.6% [asked 202x360, got 202x359, read 32\/32]\n  2PABFoXuIaWgDPCh6E2IUP: top 104 \/ bottom 104 of 359 rows, 29 frames, edge wobble 0, asym 0.0% [asked 202x360, got 202x359, read 29\/29]\n  59hVbgr8rfYkDbHfr8RcGI: top 43 \/ bottom 67 of 359 rows, 30 frames, edge wobble 0, asym 6.7% [asked 202x360, got 202x359, read 30\/30]\n  089TislOKbYb8ANVEhnCvN: none (28 frames) [asked 202x360, got 202x359, read 28\/28]\n  3Qb2QAsOn0GQEa3PF1YKRh: none (29 frames) [asked 202x360, got 202x359, read 29\/29]\n  0xBlufYjHrtf8xk0QifNn1: none (31 frames) [asked 202x360, got 202x359, read 31\/31]\n  4fZg2tFkmln0lraBWvpCzV: none (17 frames) [asked 202x360, got 202x359, read 17\/17]\n  5dSjBOtsr81bahTouvqXaH: none (32 frames) [asked 202x360, got 202x359, read 32\/32]\n  4ozmMfDdkrtUZhDzka92Xm: none (30 frames) [asked 202x360, got 202x359, read 30\/30]\n  Day Trip \/ TiDE: none (29 frames) [asked 202x360, got 202x359, read 29\/29]\n  2wXfd4Vz6pzJrrPvGhpYz0: none (32 frames) [asked 202x360, got 202x359, read 32\/32]\n  3ILqA18bPvS8YzM9MJldPQ: none (25 frames) [asked 202x360, got 202x359, read 25\/25]\n  48N4QmxXPEzt3J9nDMaGP0: none (27 frames) [asked 202x360, got 202x359, read 27\/27]\n  3Ltu1EsS0IiHNJcJYwfTkL: none (31 frames) [asked 202x360, got 202x359, read 31\/31]\n  5KXp9E22MHunsS4W4PNBUf: none (29 frames) [asked 202x360, got 202x359, read 29\/29]\n  59h6J25QnnT8xshPTFLkpe: none (25 frames) [asked 202x360, got 202x359, read 25\/25]\n  39b1lskwYk9W0POCnYQufy: none (32 frames) [asked 202x360, got 202x359, read 32\/32]\n  AIZO \/ King Gnu: none (30 frames) [asked 202x360, got 202x359, read 30\/30]\n  1oFqKeepmT5S8BCGqJl7Ar: none (31 frames) [asked 202x360, got 202x359, read 31\/31]\n  6XWnrtY8Y8UtHVrl1MoCWg: none (32 frames) [asked 202x360, got 202x359, read 32\/32]\n  5cvN2iAlXgvnoILev43kxQ: none (24 frames) [asked 202x360, got 202x359, read 24\/24]\n  2aQpmTVc26tkNVChUYzZcS: none (31 frames) [asked 202x360, got 202x359, read 31\/31]\n  7JcKgDATJsEXbX8m0BZgb4: none (28 frames) [asked 202x360, got 202x359, read 28\/28]\n  19lIivP65x5W53WriQSCTd: none (28 frames) [asked 202x360, got 202x359, read 28\/28]\n  3E3xe7Lppr4LfNvD1ifLrJ: none (32 frames) [asked 202x360, got 202x359, read 32\/32]\n  5ZexeTw2ZDhQDgVdITKKdM: none (28 frames) [asked 202x360, got 202x359, read 28\/28]\n  6GC8uPAFLoe4FKjlHwBFam: none (31 frames) [asked 202x360, got 202x359, read 31\/31]\n  0V8jyTvxnzeM4eL6uYaRmh: none (26 frames) [asked 202x360, got 202x359, read 26\/26]\n  73PjaJWkRvlTqGekbZ3rjZ: none (28 frames) [asked 202x360, got 202x359, read 28\/28]\n  7fw70aWMuI2zr9EukkGmuF: none (32 frames) [asked 202x360, got 202x359, read 32\/32]\n  6IjINOLuPnJFOKBXt0XzC8: none (32 frames) [asked 165x360, got 165x358, read 32\/32]\n  0Uqg877m2zxsdLQsfZ5AtQ: none (22 frames) [asked 202x360, got 202x359, read 22\/22]\n  4Qa2LME2vWWPXMLnFCGgxU: none (32 frames) [asked 202x360, got 202x359, read 32\/32]\n  4XdqhvEAFjRKCpHIZ9LFB2: none (32 frames) [asked 202x360, got 202x359, read 32\/32]\n  烏 - Raven \/ Kenshi Yonezu: none (32 frames) [asked 202x360, got 202x359, read 32\/32]\n  62lk71BlPo7f1KNEifisix: none (28 frames) [asked 202x360, got 202x359, read 28\/28]\n  0Aq4HZ8wFxt8wcHmS79VVE: none (28 frames) [asked 202x360, got 202x359, read 28\/28]\n  4GvJskA0Jn4NorP2YWxuaf: none (32 frames) [asked 202x360, got 202x359, read 32\/32]\n  5VXcsabCd3WBX6UahrAP2k: none: one side only (top 0 \/ bottom 1 of 359 rows, 18 frames, wobble 12) [asked 202x360, got 202x359, read 18\/18]\ncanvas place: cover 50 %, main 0 %\nstage changes:\n  7z4LDuqnHFy9ownckU6uvf: plain (first song)\n  5lFuwtcOrlNm7tt9GDygt7: plain (player shut)\n  7z4LDuqnHFy9ownckU6uvf: iris\n  65X2koe1LhDgQmRkNdJFv9: dissolve\nlast dissolve: first frame covered 100 %, wiped at 25 \/ 50 \/ 75 % = 24 \/ 50 \/ 76 %\nclip changes:\n  5lFuwtcOrlNm7tt9GDygt7: no slide, came in as still, first frame still, clip's first picture 160 ms at 7 ms\n  -: slide, came in as no clip, first frame no clip, clip's first picture -\n  65X2koe1LhDgQmRkNdJFv9: no slide, came in as cover, first frame cover, clip's first picture 197 ms at 3 ms\n  -: no slide, came in as no clip, first frame no clip, clip's first picture -\n  65X2koe1LhDgQmRkNdJFv9: no slide, came in as still, first frame still, clip's first picture 187 ms at 15 ms\n  -: no slide, came in as no clip, first frame no clip, clip's first picture -\nprobe: ok clip canvaz.scdn.co"
+  },
+  {
+   "section": "player",
+   "name": "skip trace",
+   "status": "INFO",
+   "summary": "no ⏭ \/ ⏮ pressed since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "browse",
+   "name": "search times",
+   "status": "INFO",
+   "summary": "no search since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "player",
+   "name": "lyric clock",
+   "status": "INFO",
+   "summary": "lyricClock: reports\/min=2.8 meanErr=327ms snaps=226",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "home recent",
+   "status": "PASS",
+   "summary": "seen 7 places (front spotify:album), app heard 17 songs, history asked 5 min ago, played since",
+   "ms": 0,
+   "detail": "seen 7 places (front spotify:album), app heard 17 songs, history asked 5 min ago, played since"
+  },
+  {
+   "section": "apple",
+   "name": "artist art: Apple Music artist page (no sign-in)",
+   "status": "PASS",
+   "summary": "artist art: found 1487570516 wide with logo, no motion (video: videoArtwork=null, wideVideoArtwork=null, web editorialVideo=none), photo 197 KB (search jp 12 ms, songs 31 ms, page 924 ms, web motion 9 ms, photo 27 ms)",
+   "ms": 2023,
+   "detail": "last on this phone: King Gnu: found 1258439196 circle no logo, no motion (video: videoArtwork=null, wideVideoArtwork=null, web editorialVideo=none)\nmy artists kept: 0 \/ 0, 0 KB (others 7241 KB)\nartist releases: none yet\nlast artist times: playing song, King Gnu (early): search us 10 ms, songs 38 ms, page 880 ms, web motion 229 ms, colours drawn at 1125 ms, photo drawn at 1616 ms, no logo at 1617 ms\nmoving photo, last page: none since the app started\nmoving photo, last one: none since the app started\nknown artist (Imagine Dragons, us): found 358714030 wide with logo, motion (video: videoArtwork.motionArtistSquare1x1, wideVideoArtwork.motionArtistFullscreen16x9, wideVideoArtwork.motionArtistWide16x9, web editorialVideo.motionArtistFullscreen16x9, web editorialVideo.motionArtistSquare1x1, web editorialVideo.motionArtistWide16x9); the player gets one file .mp4 1080x1080"
+  },
+  {
+   "section": "apple",
+   "name": "apple motion: moving album cover on the public album page (no sign-in)",
+   "status": "INFO",
+   "summary": "apple motion: no album, album: no album with the same artist and name (50 results); web: no album id; kept 1",
+   "ms": 1645,
+   "detail": "song playing: King Gnu — AIZO (SPOTIFY); stores in turn kr, us, jp; answer from jp\n  apple motion: no album, album: no album with the same artist and name (50 results)\nknown album (Taylor Swift — Midnights, us):\n  apple motion: album 1649434996, video on the page (motionDetailSquare, motionDetailTall), 29 variants, picked 1080x1080 avc1, one file .mp4, 22.7 s, 10468 KB\n  variant 768x768 avc1.64001f\n  variant 768x768 hvc1.2.20000000.L123.B0\n  variant 360x360 avc1.64001f\n  variant 408x408 avc1.64001f\n  variant 456x456 avc1.64001f\n  variant 486x486 avc1.64001f\n  variant 486x486 avc1.64001f\n  variant 486x486 avc1.64001f\nweb player token: token read, ends in 68192 min\n  song playing: web: no album id\n  known album: web: motionDetailSquare, motionDetailTall, motionSquareVideo1x1, motionTallVideo3x4, notes (3858 chars)\nstore: 1 albums with a moving cover, 19 without; setting on; over Canvas (setting) off; song playing: no moving cover, Canvas said clip; last skip: album: written down as none"
+  },
+  {
+   "section": "apple",
+   "name": "apple notes: album editor's notes on the public album page (no sign-in)",
+   "status": "INFO",
+   "summary": "apple notes: album 1649434996: notes from modalPresentationDescriptor.paragraphText (short 0, whole 2400 chars); keys: contentDescriptor{kind,identifiers,url,locale}, contentDescriptor{kind,identifiers,url}, modalPresentationDescriptor{headerTitle,headerSubtitle,paragraphText}, paragraphText(2406), containerContentDescriptor{kind,identifiers,url}, socialProfileContentDescriptor, description(45); kept 1",
+   "ms": 1695,
+   "detail": "song playing's album: no Apple album with the same artist and name\nknown album (Taylor Swift — Midnights, us): album 1649434996: notes from modalPresentationDescriptor.paragraphText (short 0, whole 2400 chars); keys: contentDescriptor{kind,identifiers,url,locale}, contentDescriptor{kind,identifiers,url}, modalPresentationDescriptor{headerTitle,headerSubtitle,paragraphText}, paragraphText(2406), containerContentDescriptor{kind,identifiers,url}, socialProfileContentDescriptor, description(45)\nstore: 1 albums with notes, 0 without; language ko; last skip: album: kr: no album with the same artist and name (0 results); us: no album with the same artist and name (50 results); jp: no album with the same artist and name (50 results); kr web: no album with the same artist and name (50 results); us web: no album with the same artist and name (50 results)"
+  },
+  {
+   "section": "youtube music",
+   "name": "stream: video dQw4w9WgXcQ",
+   "status": "PASS",
+   "summary": "itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, ANDROID_VR 1.43.32, bytes past 1 MB come",
+   "ms": 920,
+   "detail": "visitor id: yes\nANDROID_VR 1.65.10: HTTP 200 OK, 4 audio formats (best itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, ANDROID_VR 1.65.10)\nANDROID_VR 1.43.32: HTTP 200 OK, 4 audio formats (best itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, ANDROID_VR 1.43.32)\nIOS 20.10.4: HTTP 200 OK, 5 audio formats (best itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, IOS 20.10.4)\nANDROID_VR 1.65.10 first range: 65536 bytes in 62 ms; past 1 MB: HTTP 403\nANDROID_VR 1.43.32 first range: 65536 bytes in 38 ms; past 1 MB: OK\nIOS 20.10.4 first range: 65536 bytes in 51 ms; past 1 MB: OK"
+  },
+  {
+   "section": "youtube music",
+   "name": "stream: video jNQXAC9IVRw",
+   "status": "PASS",
+   "summary": "itag 140 AAC 130kbps 44.1kHz, 309288 bytes, ANDROID_VR 1.65.10, bytes past 1 MB come",
+   "ms": 552,
+   "detail": "visitor id: yes\nANDROID_VR 1.65.10: HTTP 200 OK, 4 audio formats (best itag 140 AAC 130kbps 44.1kHz, 309288 bytes, ANDROID_VR 1.65.10)\nANDROID_VR 1.43.32: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 audio formats\nIOS 20.10.4: HTTP 200 OK, 5 audio formats (best itag 140 AAC 130kbps 44.1kHz, 309288 bytes, IOS 20.10.4)\nANDROID_VR 1.65.10 first range: 65536 bytes in 65 ms; past 1 MB: OK\nIOS 20.10.4 first range: 65536 bytes in 28 ms; past 1 MB: OK"
+  },
+  {
+   "section": "youtube music",
+   "name": "video picture: a known music video",
+   "status": "PASS",
+   "summary": "720p H.264 1280x720 25fps, 993kbps, 25 MB, ANDROID_VR 1.65.10; past 1 MB: 524288 bytes in 27 ms (18962 KB\/s, 156 times what it needs)",
+   "ms": 798,
+   "detail": "ANDROID_VR 1.65.10: OK, H.264 144p-1080p, VP9 144p-2160p, AV1 144p-2160p\nANDROID_VR 1.43.32: OK, H.264 144p-1080p, VP9 144p-2160p\nIOS 20.10.4: OK, H.264 144p-1080p, VP9 144p-2160p, AV1 144p-2160p\n720p H.264 1280x720 25fps, 993kbps, 25 MB, ANDROID_VR 1.65.10; first range: 65536 bytes in 12 ms (5333 KB\/s, 43 times what it needs); past 1 MB: 524288 bytes in 27 ms (18962 KB\/s, 156 times what it needs); three quarters in: HTTP 403 after 11 ms\n480p H.264 854x480 25fps, 530kbps, 13 MB, ANDROID_VR 1.65.10; past 1 MB: 524288 bytes in 73 ms (7013 KB\/s, 108 times what it needs)\n1080p VP9 1920x1080 25fps, 1158kbps, 29 MB, ANDROID_VR 1.65.10; past 1 MB: 524288 bytes in 24 ms (21333 KB\/s, 150 times what it needs)\n720p H.264 1280x720 25fps, 993kbps, 25 MB, ANDROID_VR 1.43.32; first range: 65536 bytes in 20 ms (3200 KB\/s, 26 times what it needs); past 1 MB: 524288 bytes in 26 ms (19692 KB\/s, 162 times what it needs); three quarters in: 65536 bytes in 22 ms (2909 KB\/s, 23 times what it needs)\n720p H.264 1280x720 25fps, 993kbps, 25 MB, IOS 20.10.4; first range: 65536 bytes in 33 ms (1939 KB\/s, 15 times what it needs); past 1 MB: 524288 bytes in 19 ms (26947 KB\/s, 222 times what it needs); three quarters in: 65536 bytes in 23 ms (2782 KB\/s, 22 times what it needs)"
+  },
+  {
+   "section": "youtube music",
+   "name": "video picture: this phone's decoders",
+   "status": "PASS",
+   "summary": "H.264 up to 8192x4320; VP9 up to 8192x4320",
+   "ms": 0,
+   "detail": "OMX.qcom.video.decoder.avc\nOMX.qcom.video.decoder.vp9"
+  },
+  {
+   "section": "youtube music",
+   "name": "video picture: in the player",
+   "status": "INFO",
+   "summary": "setting wifi, button off, network not metered, 0 shown lately",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "youtube music",
+   "name": "up-next: songs with their videos",
+   "status": "WARN",
+   "summary": "signed out: 3 songs, 0 with a video, 0 with a table of its parts (at most 0 parts)",
+   "ms": 531,
+   "detail": ""
+  },
+  {
+   "section": "youtube music",
+   "name": "signed-in player (InnerTubeX)",
+   "status": "WARN",
+   "summary": "signed out: 128 kbps only; last: no song asked yet",
+   "ms": 0,
+   "detail": "PO tokens: not started"
+  },
+  {
+   "section": "youtube music",
+   "name": "last stream that broke while playing",
+   "status": "PASS",
+   "summary": "none since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "youtube music",
+   "name": "last song that did not start",
+   "status": "PASS",
+   "summary": "none since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "youtube music",
+   "name": "search answer: rows as they came",
+   "status": "WARN",
+   "summary": "signed out: 0 song rows of 'BLOODY STREAM Coda'; last search: top ARTIST, songs 3, videos 0, artists 4, albums 3, playlists 5; plain: 1 card, shelves []",
+   "ms": 1137,
+   "detail": "search 'BLOODY STREAM Coda'\nsigned out, client WEB_REMIX 1.20250317.01.00, hl ko, gl KR\nplain: 1 card, shelves [], 13 rows (0 without an id)\n  'BLOODY STREAM' \/ '싱글 • Coda • 2013년' row browse ALBUM, title none, item id no, play watchPlaylist -> ALBUM (not playable)\n  'Coda' \/ '아티스트 • 구독자 7.11만명' row browse ARTIST, title none, item id no, play none -> ARTIST (not playable)\n  'JoJo All OP 1-10 (Full Songs' \/ '재생목록 • AniMelody • 조회수 2537만회' row browse PLAYLIST, title none, item id no, play watchPlaylist -> PLAYLIST (not playable)\n  'Bloody Stream Remastered' \/ '재생목록 • Goatman Gamer • 조회수 480회' row browse PLAYLIST, title none, item id no, play watchPlaylist -> PLAYLIST (not playable)\n  'BLOODY STREAM(ガイド無しカラオケ)[原曲歌' \/ '앨범 • 歌っちゃ王 • 2024년' row browse ALBUM, title none, item id no, play watchPlaylist -> ALBUM (not playable)\n  'every bloody stream but' \/ '재생목록 • Joel • 조회수 3.9만회' row browse PLAYLIST, title none, item id no, play watchPlaylist -> PLAYLIST (not playable)\n  'BLOODY STREAM(カラオケ)[原曲歌手:Cod' \/ '싱글 • 歌っちゃ王 • 2024년' row browse ALBUM, title none, item id no, play watchPlaylist -> ALBUM (not playable)\n  'Rachael' \/ '프로필 • @nova9493' row browse USER_CHANNEL, title none, item id no, play none -> ARTIST (not playable)\n  'MATEMATIK' \/ '프로필 • @Matematik113' row browse USER_CHANNEL, title none, item id no, play none -> ARTIST (not playable)\n  'RadicalOrganix' \/ '프로필 • @radicalorganix6233' row browse USER_CHANNEL, title none, item id no, play none -> ARTIST (not playable)\nalbum page 'BLOODY STREAM': 2 rows\n  'BLOODY STREAM' \/ '' row clickTrackingParams, title clickTrackingParams, item id yes, play none, policy GREY_OUT -> SONG, fixed none, read as 0s by ''\n  'BLOODY STREAM (instrumental)' \/ '' row clickTrackingParams, title clickTrackingParams, item id yes, play none, policy GREY_OUT -> SONG, fixed none, read as 0s by ''\nsongs filter: 0 card, shelves [], 0 rows (0 without an id)\nlast search by the app: top ARTIST, songs 3, videos 0, artists 4, albums 3, playlists 5; plain: 1 card, shelves [], 16 rows (0 without an id); songs filter: 0 card, shelves [], 0 rows (0 without an id); signed out"
+  },
+  {
+   "section": "youtube music",
+   "name": "fallback mode: last stand-ins",
+   "status": "PASS",
+   "summary": "2 events",
+   "ms": 0,
+   "detail": "-13s album pages for 'AIZO': 3 albums answered, opened 'King Gnu Dome Tour THE GREATEST UNKN' 30 rows, 30 to play ['SPECIALZ (King Gnu Dome Tour' by 'King Gnu' 0s; '一途 (King Gnu Dome Tour THE G' by 'King Gnu' 0s; '千両役者 (King Gnu Dome Tour THE' by 'King Gnu' 0s] | 'AIZO(立体音響カラオケ)[原曲歌手:King Gnu）' 1 rows, 1 to play ['AIZO(立体音響カラオケ)[原曲歌手:King Gnu' by '歌っちゃ王' 0s] | 'AIZO(カラオケ) [原曲歌手:King Gnu]' 1 rows, 1 to play ['AIZO(カラオケ) [原曲歌手:King Gnu]' by '歌っちゃ王' 0s]\n-13s want 'AIZO' \/ 'King Gnu' 215s on 'AIZO': none of 36 rows [ARTIST 'King Gnu' by '' 0s; PODCAST_EPISODE '主唱考上「東京藝術大學」一年就休學？因為米津玄師的「建議」成功走紅？〈咒術迴戰〉' by '에피소드' 0s; PODCAST_EPISODE 'King Gnu『ねっこ』を東京藝大卒が聴いたら……' by '에피소드' 0s; PODCAST_EPISODE '내한대비 킹누 스토리 알아보기 | King Gnu 이야기' by '에피소드' 0s; SONG 'SPECIALZ (King Gnu Dome Tour THE GREATES' by 'King Gnu' 0s on 'King Gnu Dome Tour THE GREAT'; SONG '一途 (King Gnu Dome Tour THE GREATEST UNKN' by 'King Gnu' 0s on 'King Gnu Dome Tour THE GREAT'; SONG '千両役者 (King Gnu Dome Tour THE GREATEST UN' by 'King Gnu' 0s on 'King Gnu Dome Tour THE GREAT'; SONG 'STARDOM (King Gnu Dome Tour THE GREATEST' by 'King Gnu' 0s on 'King Gnu Dome Tour THE GREAT']"
+  },
+  {
+   "section": "youtube music",
+   "name": "start times: last songs",
+   "status": "PASS",
+   "summary": "no song started since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "lyrics",
+   "name": "now playing: what was found",
+   "status": "PASS",
+   "summary": "Web · Apple Music (lrc.red): 70 lines synced, 65 translated",
+   "ms": 0,
+   "detail": "King Gnu - AIZO\nsource: Web · Apple Music (lrc.red), 70 lines, synced true, word timing true, translated lines 65, pronunciation true, of it by machine 0 lines\ncredit lines: 0, first sung line at 9804 ms, made for a 215 s recording (song 215 s)\nlinked by hand: no\nlast lines: 195516ms HATE ME HATE ME 今日も無情いね | 198069ms LUV ME LUV ME 愛憎塗れで | 200556ms KILL ME KILL ME 心剥き出しで\npage on synced lines (this run):\nnone (the lyrics came from the saved copy: lyrics source sheet > 다시 찾기, then run again)\napple ttml: isrc yes, by isrc, host lrc.red, answer 200, 85 lines, word sync true, 633 ms, isrc from deezer, tr=en-US tl=ja-Latn\nlyrics lookup times:\nDay Trip: first 1.2 s, all 30.5 s (translation)\nmeguri: first 1.4 s, all 16.5 s (translation)\nAIZO: first 0.6 s, all 18.3 s (translation)\nSPECIALZ - King Gnu Dome Tour : first 1.2 s, all 19.6 s (translation)\n烏 - Raven: first 0.3 s, all 15.9 s (translation)\nsynced sources asked: apple_ttml, lyricsplus, betterlyrics, portato, unison, ytm_lyrics, netease, lrclib, qq, kugou; Apple Music (lrc.red) first; asked again for 0 kept songs, 0 of them its lyrics now\nsources for this song (this run):\nunison: NONE · 0.4 s\nytm_lyrics: NONE · 0.0 s\nnetease: CUT\nlrclib: CUT\nqq: CUT\nkugou: CUT\napple_ttml: USED · word · 0.6 s\nlyricsplus: OTHER · word · 0.4 s\nbetterlyrics: OTHER · word · 0.2 s\nportato: OTHER · word · 0.2 s\nweb: USED · blog.naver.com\/seesawgame_- · 17.7 s\nsynced sources over the last songs:\napple_ttml: shown 5, answered 5, nothing 0, not waited for 0, skipped 0 (of 5 songs)\nlyricsplus: shown 0, answered 5, nothing 0, not waited for 0, skipped 0 (of 5 songs)\nbetterlyrics: shown 0, answered 3, nothing 2, not waited for 0, skipped 0 (of 5 songs)\nportato: shown 0, answered 2, nothing 3, not waited for 0, skipped 0 (of 5 songs)\nunison: shown 0, answered 0, nothing 4, not waited for 1, skipped 0 (of 5 songs)\nytm_lyrics: shown 0, answered 0, nothing 5, not waited for 0, skipped 0 (of 5 songs)\nnetease: shown 0, answered 2, nothing 1, not waited for 2, skipped 0 (of 5 songs)\nlrclib: shown 0, answered 1, nothing 1, not waited for 3, skipped 0 (of 5 songs)\nqq: shown 0, answered 0, nothing 2, not waited for 3, skipped 0 (of 5 songs)\nkugou: shown 0, answered 1, nothing 3, not waited for 1, skipped 0 (of 5 songs)"
+  },
+  {
+   "section": "lyrics",
+   "name": "providers: the playing song",
+   "status": "PASS",
+   "summary": "5 providers, 47 candidates",
+   "ms": 5376,
+   "detail": "King Gnu - AIZO\nApple Music (lrc.red): 8\nNetEase: 10\nLRCLIB: 20\nKugou: 4\nGenius: 5\nbest: Apple Music (lrc.red) · King Gnu - AIZO (216 s, synced true)"
+  },
+  {
+   "section": "lyrics",
+   "name": "apple ttml hosts",
+   "status": "PASS",
+   "summary": "2 of 2 hosts answered",
+   "ms": 424,
+   "detail": "lrc.red 200, 46 lines, word sync true (60 ms)\nlyrics-api.binimum.org 200, 1 results (364 ms)"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "recent readings",
+   "status": "INFO",
+   "summary": "last: waits for charging (0 of 5 found)",
+   "ms": 0,
+   "detail": "12-27 18:45 · auto · Bialystocks - 花束 · waits for charging\n  note: not asked: waits for charging (Settings > Lyrics)\n12-27 09:54 · auto · luv - 37℃ · waits for charging\n  note: not asked: waits for charging (Settings > Lyrics)\n12-27 09:53 · auto · Bialystocks - Onigashima · waits for charging\n  note: not asked: waits for charging (Settings > Lyrics)\n12-26 20:23 · auto · goethe - moon · waits for charging\n  note: not asked: waits for charging (Settings > Lyrics)\n12-26 20:12 · auto · スピラ・スピカ - 燦々デイズ - From THE FIRST TAKE · waits for charging\n  note: not asked: waits for charging (Settings > Lyrics)"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "models",
+   "status": "PASS",
+   "summary": "3 files there, SHA-256 as pinned",
+   "ms": 72,
+   "detail": "ocr_det_v3.onnx: 2429873 bytes, SHA-256 as pinned\nocr_rec_ko_v5.onnx: 13401252 bytes, SHA-256 as pinned\nocr_rec_ko_v5_dict.txt: 47451 bytes, SHA-256 as pinned"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "YouTube search: a known song",
+   "status": "PASS",
+   "summary": "20 results, 17 lyric videos",
+   "ms": 943,
+   "detail": "[YOASOBI]「밤을 달리다\/夜に駆ける」한국어 자막 (278 s)\n「끝내고 싶어」라고 말하니, 네가 처음으로 웃었어: YOASOBI - 밤을 달리다(夜に駆ける) [가사\/발음\/한글 자막] (260 s)\nYOASOBI「밤을 달리다」 Official Music Video (276 s)\n요아소비 - 밤을 달리다(夜に駆ける) [가사\/발음\/해석] (259 s)\n멜로디에 속아 가사를 잊지마🤫🌠 : YOASOBI - 夜に駆ける(밤을 달리다) [가사\/해석\/lyrics] (260 s)"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "YouTube captions: a known video",
+   "status": "PASS",
+   "summary": "43 Korean cues by the player API, the watch page's: none",
+   "ms": 1548,
+   "detail": "player API: 5 tracks (en, id (auto), zh-Hans, zh-Hant, ko), Korean cues 43 [ANDROID_VR 1.65.10: OK]\nwatch page: 5 tracks (en, id (auto), zh-Hans, zh-Hant, ko), Korean cues 0 (served empty)"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "player API: video jNQXAC9IVRw",
+   "status": "PASS",
+   "summary": "1 of 3 clients gave picture streams",
+   "ms": 602,
+   "detail": "ANDROID_VR 1.65.10: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams\nANDROID_VR 1.62.27: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams\nIOS 20.10.4: HTTP 200 OK, 3 picture streams"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "picture file: first 64 KB",
+   "status": "PASS",
+   "summary": "HTTP 200, 65536 bytes",
+   "ms": 51,
+   "detail": "IOS 20.10.4, 240p video\/mp4"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "YouTube's page: 3 frames",
+   "status": "PASS",
+   "summary": "3 frames seen",
+   "ms": 2580,
+   "detail": "watching: stopped after 3 frames"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "models: a drawn Korean line",
+   "status": "PASS",
+   "summary": "read \"너의 목소리가 들려\"",
+   "ms": 439,
+   "detail": "drawn: 너의 목소리가 들려\nread: 너의 목소리가 들려"
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape",
+   "status": "PASS",
+   "summary": "853x384dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape: player · cover",
+   "status": "PASS",
+   "summary": "window 853x384 kind PHONE_SIDE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 853x384 kind PHONE_SIDE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=24.177778, bottom=0.0, gesture=0.0, left=25.955555, right=0.0)\npane: 0.0,0.0,853.3,384.0\ncover: 0.0,0.0,384.0,384.0\nplateau: 435.2,106.0,821.3,302.0\nstrip: 435.2,314.0,821.3,368.0\nclip box: 0.0,0.0,384.0,384.0 (melt 19.2, plateau 51.2 from its edge)\nsheet: -480.0,-480.0,864.0,864.0\npicture: shots\/t1_cover.jpg\nmirror seams: top: at the window's border; bottom: at the window's border; left: at the window's border; right: across 0.2, around 0.0, mirror texture 0.4"
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape: player · lyrics",
+   "status": "PASS",
+   "summary": "window 853x384 kind PHONE_SIDE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 853x384 kind PHONE_SIDE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=24.177778, bottom=0.0, gesture=0.0, left=25.955555, right=0.0)\npane: 0.0,0.0,853.3,384.0\ncover: 0.0,0.0,384.0,384.0\nplateau: 16.0,314.0,384.0,367.7\nstrip: 416.0,314.0,837.3,368.0\nclip box: 0.0,0.0,384.0,384.0 (melt 19.2, plateau -368.0 from its edge)\nsheet: -480.0,-480.0,864.0,864.0\npicture: shots\/t1_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait",
+   "status": "PASS",
+   "summary": "384x853dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait: player · cover",
+   "status": "FAIL",
+   "summary": "the cover did not come up: open + song info",
+   "ms": 0,
+   "detail": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=1.0\ninsets: Insets(top=25.955555, bottom=0.0, gesture=32.0, left=0.0, right=0.0)\npane: 0.0,0.0,384.0,853.3\ncover: 0.0,0.0,384.0,384.0\nplateau: 8.0,121.1,376.0,265.1\nstrip: 8.0,273.1,376.0,345.1\nsheet: -480.0,-480.0,864.0,864.0\nCanvas: clip 1080x1920, shown 1.00\npicture: shots\/t2_cover.jpg\nmirror seams: top: at the window's border; bottom: across 0.0, around 0.8, mirror texture 29.8; left: at the window's border; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait: player · lyrics",
+   "status": "PASS",
+   "summary": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=25.955555, bottom=0.0, gesture=32.0, left=0.0, right=0.0)\npane: 0.0,0.0,384.0,853.3\ncover: 28.0,38.0,92.0,102.0\nplateau: 8.0,599.3,376.0,819.3\nsheet: -52.0,-42.0,172.0,182.0\npicture: shots\/t2_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "3. split screen",
+   "status": "PASS",
+   "summary": "384x435dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "3. split screen: player · cover",
+   "status": "PASS",
+   "summary": "window 384x436 kind SHORT_COVER open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 · clip 1080x1920, shown 1.00",
+   "ms": 0,
+   "detail": "window 384x436 kind SHORT_COVER open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=25.955555, bottom=0.0, gesture=0.0, left=0.0, right=0.0)\npane: 0.0,0.0,384.0,435.6\ncover: 96.0,0.0,288.0,192.0\nplateau: 8.0,183.6,376.0,413.6\nsheet: -144.0,-240.0,528.0,432.0\nCanvas: clip 1080x1920, shown 1.00\npicture: shots\/t3_cover.jpg\nmirror seams: top: at the window's border; bottom: under the plateau; left: across 2.2, around 4.2, mirror texture 40.4; right: across 1.0, around 1.0, mirror texture 29.7"
+  },
+  {
+   "section": "transitions",
+   "name": "3. split screen: player · lyrics",
+   "status": "PASS",
+   "summary": "window 384x436 kind SHORT_COVER open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 384x436 kind SHORT_COVER open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=25.955555, bottom=0.0, gesture=0.0, left=0.0, right=0.0)\npane: 0.0,0.0,384.0,435.6\ncover: 28.0,38.0,92.0,102.0\nplateau: 8.0,183.6,376.0,413.6\nsheet: -52.0,-42.0,172.0,182.0\npicture: shots\/t3_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "4. whole screen",
+   "status": "PASS",
+   "summary": "384x853dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "4. whole screen: player · cover",
+   "status": "PASS",
+   "summary": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 · clip 1080x1920, shown 1.00",
+   "ms": 0,
+   "detail": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=25.955555, bottom=0.0, gesture=32.0, left=0.0, right=0.0)\npane: 0.0,0.0,384.0,853.3\ncover: 0.0,26.0,384.0,410.0\nplateau: 8.0,515.3,376.0,735.3\nstrip: 8.0,765.3,376.0,837.3\nsheet: -480.0,-454.0,864.0,890.0\nCanvas: clip 1080x1920, shown 1.00\npicture: shots\/t4_cover.jpg\nmirror seams: top: across 0.8, around 0.5, mirror texture 9.7; bottom: across 0.7, around 0.7, mirror texture 45.7; left: at the window's border; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "4. whole screen: player · lyrics",
+   "status": "PASS",
+   "summary": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 384x853 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=25.955555, bottom=0.0, gesture=32.0, left=0.0, right=0.0)\npane: 0.0,0.0,384.0,853.3\ncover: 28.0,38.0,92.0,102.0\nplateau: 8.0,599.3,376.0,819.3\nsheet: -52.0,-42.0,172.0,182.0\npicture: shots\/t4_lyrics.jpg"
+  }
+ ]
+}
