@@ -18,6 +18,9 @@ enum class Trial {
     PAGE_LAYER,
     /** The strip under the player drawn anew, and its shadow blurred anew, whenever it is at another place ([com.oneuibook.siren.next.ui.Strip]). */
     STRIP_AGAIN,
+    // The same of 26.1227.1.
+    /** The stage's mirror and its melts drawn over one another in a layer as large as the window ([MeltedSheet]). */
+    MIRROR_LAYER,
     // What is seen, left out or changed for as long as it is measured without.
     /** The stage's mirrors gone, or there, from one frame to the next: no layer for them on the way. */
     STAGE_AT_ONCE,
