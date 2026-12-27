@@ -130,14 +130,16 @@ class BrowseModel(
     var coverAccent by mutableStateOf(0)
 
     /** Settings > Spotify account > sign out: the sign-in, the kept answers and the profile go. */
-    fun logout(a: BrowseActions) {
+    fun logout(a: BrowseActions) = logout(a::loggedOut)
+
+    fun logout(loggedOut: () -> Unit) {
         auth?.logout()
         io.execute { spotify.erase("/") }
         _profile.value = null
         liked.forget()
         genreCovers.forget()
         likesIn?.let { io.execute { it.spotifyOut() } }
-        a.loggedOut()
+        loggedOut()
         refresh++
     }
 

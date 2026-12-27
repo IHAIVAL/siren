@@ -48,7 +48,7 @@ class SettingsBackup(
         private val SONG_FILE = Regex("[0-9a-f]{40}\\.json")
 
         private val EXCLUDED = setOf(
-            "access_token", "refresh_token", "expires_at", "granted_scope", "pkce_state", "pkce_verifier", "client_id",
+            "access_token", "refresh_token", "expires_at", "granted_scope", "pkce_state", "pkce_verifier", "give_pkce_state", "give_pkce_verifier", "client_id",
             "update_notified",   // (UpdateNotice.PREF_TOLD: only the phone has it)
             "lastfm_api_key", "lastfm_secret", "mt_deepl_key", "mt_google_key", "mt_papago_id", "mt_papago_secret", "lastfm_session", "lastfm_user", "listenbrainz_token", "listenbrainz_user", "scrobble_pending",
         )
@@ -80,8 +80,8 @@ class SettingsBackup(
             // the permission was refused on this phone
             "output_nearby_denied",
         )
-        /** The same by the start of the name: the phone's queue, Spotify's limits, what its web page last asked. */
-        private val OWN_START = listOf("lq_", "api_day", "rate_", "open_hash_", "open_vars_")
+        /** The same by the start of the name: the phone's queue, Spotify's limits, what its web page last asked, how often sign-ins went over. */
+        private val OWN_START = listOf("lq_", "api_day", "rate_", "open_hash_", "open_vars_", "handover_")
 
         private val SECRET_NAME = Regex("token|secret|session|password|passwd|api_?key|_key$|pkce|cookie|credential")
 

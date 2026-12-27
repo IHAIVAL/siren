@@ -133,6 +133,19 @@ class Scrobbler(
         prefs.edit().remove(P_LF_USER).apply()
     }
 
+    /** What the user connected on another of their devices, and is used here from now on. False: it could not be kept. */
+    fun takeLastfm(apiKey: String, secret: String, session: String, user: String): Boolean {
+        val kept = SecureVault.put(prefs, K_LF_KEY, apiKey) && SecureVault.put(prefs, K_LF_SECRET, secret) && SecureVault.put(prefs, K_LF_SESSION, session)
+        if (kept) prefs.edit().putString(P_LF_USER, user).apply() else disconnectLastfm()
+        return kept
+    }
+
+    fun takeListenBrainz(token: String, user: String): Boolean {
+        val kept = SecureVault.put(prefs, K_LB_TOKEN, token)
+        if (kept) prefs.edit().putString(P_LB_USER, user).apply() else disconnectListenBrainz()
+        return kept
+    }
+
     // ---------------------------------------------------------------- ListenBrainz
     /** Checks the token with ListenBrainz and keeps it; [done] gets null when it's good, else the reason. */
     fun connectListenBrainz(token: String, done: (String?) -> Unit) = io.execute {

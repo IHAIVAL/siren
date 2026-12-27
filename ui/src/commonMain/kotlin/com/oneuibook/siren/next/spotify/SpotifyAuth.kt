@@ -30,6 +30,10 @@ class SpotifyAuth(private val prefs: SharedPreferences, private val http: Http =
             "playlist-read-private playlist-read-collaborative playlist-modify-public playlist-modify-private " +
             "ugc-image-upload user-follow-read user-follow-modify streaming user-read-playback-position"
         private const val TOKEN_URL = "https://accounts.spotify.com/api/token"
+        /** The state of a sign-in for another device begins with this and is longer than one of this device's own. */
+        private const val FOR_ANOTHER = "give."
+        private const val GIVE_STATE = "give_pkce_state"
+        private const val GIVE_VERIFIER = "give_pkce_verifier"
         private const val VERIFIER_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
 
         fun challenge(verifier: String): String = Base64.encodeToString(
@@ -93,31 +97,99 @@ class SpotifyAuth(private val prefs: SharedPreferences, private val http: Http =
         val state = random(16)
         check(SecureVault.put(prefs, "pkce_verifier", verifier)) { "secure storage unavailable" }
         prefs.edit().putString("pkce_state", state).apply()
-        return "https://accounts.spotify.com/authorize?response_type=code" +
-            "&client_id=" + enc(clientId) +
-            "&scope=" + enc(SCOPES) +
-            "&redirect_uri=" + enc(REDIRECT) +
-            "&state=" + enc(state) +
-            "&code_challenge_method=S256" +
-            "&code_challenge=" + enc(challenge(verifier))
+        return page(state, verifier)
+    }
+
+    private fun page(state: String, verifier: String) = "https://accounts.spotify.com/authorize?response_type=code" +
+        "&client_id=" + enc(clientId) +
+        "&scope=" + enc(SCOPES) +
+        "&redirect_uri=" + enc(REDIRECT) +
+        "&state=" + enc(state) +
+        "&code_challenge_method=S256" +
+        "&code_challenge=" + enc(challenge(verifier))
+
+    /** The code in [uri] and the verifier it goes with, by the names both were kept under; one use only: a replayed redirect finds nothing. */
+    private fun codeOf(uri: Uri, stateKey: String, verifierKey: String): Pair<String, String> {
+        val expected = prefs.getString(stateKey, null)
+        val verifier = SecureVault.get(prefs, verifierKey)
+        SecureVault.remove(prefs, verifierKey)
+        prefs.edit().remove(stateKey).apply()
+        uri.getQueryParameter("error")?.let { throw ApiError(400, it, "login") }
+        val code = uri.getQueryParameter("code")
+        if (code == null || verifier.isNullOrEmpty() || !constantTimeEquals(uri.getQueryParameter("state"), expected)) throw ApiError(400, "state mismatch", "login")
+        return code to verifier
+    }
+
+    private fun exchanged(code: Pair<String, String>): JSONObject {
+        val form = "grant_type=authorization_code&code=${enc(code.first)}&redirect_uri=${enc(REDIRECT)}&client_id=${enc(clientId)}&code_verifier=${enc(code.second)}"
+        return try { tokenRequest(form) } catch (e: ApiError) { throw e } catch (e: Exception) { throw ApiError(0, e.message ?: e.javaClass.simpleName) }
     }
 
     fun isRedirect(uri: Uri): Boolean = uri.scheme == "sirenmusic" && uri.host == "callback"
 
     /** Finishes sign-in from the redirect (network: call off the main thread). Throws [ApiError] on any failure. */
     fun handleRedirect(uri: Uri) {
-        val expected = prefs.getString("pkce_state", null)
-        val verifier = SecureVault.get(prefs, "pkce_verifier")
-        // one use only: a replayed redirect finds nothing
-        SecureVault.remove(prefs, "pkce_verifier")
-        prefs.edit().remove("pkce_state").apply()
-        uri.getQueryParameter("error")?.let { throw ApiError(400, it, "login") }
-        val code = uri.getQueryParameter("code")
-        val state = uri.getQueryParameter("state")
-        if (code == null || verifier.isNullOrEmpty() || !constantTimeEquals(state, expected)) throw ApiError(400, "state mismatch", "login")
-        val form = "grant_type=authorization_code&code=${enc(code)}&redirect_uri=${enc(REDIRECT)}&client_id=${enc(clientId)}&code_verifier=${enc(verifier)}"
-        val t = try { tokenRequest(form) } catch (e: ApiError) { throw e } catch (e: Exception) { throw ApiError(0, e.message ?: e.javaClass.simpleName) }
+        val t = exchanged(codeOf(uri, "pkce_state", "pkce_verifier"))
         synchronized(lock) { era++; store(t) }
+    }
+
+    // ---------------------------------------------------------------- a sign-in for another of the user's Sirens
+    // (docs/ACCOUNT_HANDOVER_PLAN.md: a refresh token dies once it was renewed, so two devices can't share one. The device that gives
+    // asks Spotify for one more, and keeps nothing of it)
+
+    /** A sign-in of its own for another device: the developer app it is for, the refresh token, and what it may do. */
+    class Grant(val clientId: String, val refresh: String, val scope: String) {
+        // (so that it is never written out)
+        override fun toString() = "a sign-in"
+    }
+
+    /** The page to open for a [Grant]: [grantFrom] takes what comes back. This device's own sign-in goes on as it is. */
+    fun grantUrl(): String {
+        check(configured) { "no Client ID" }
+        val verifier = random(64)
+        val state = FOR_ANOTHER + random(16)
+        check(SecureVault.put(prefs, GIVE_VERIFIER, verifier)) { "secure storage unavailable" }
+        prefs.edit().putString(GIVE_STATE, state).apply()
+        return page(state, verifier)
+    }
+
+    /** [uri] is what came back to [grantUrl]'s page, not this device's own sign-in. */
+    fun isGrant(uri: Uri): Boolean = isRedirect(uri) && uri.getQueryParameter("state").let { it != null && it.length == FOR_ANOTHER.length + 16 && it.startsWith(FOR_ANOTHER) }
+
+    /** The sign-in Spotify gives for [uri] (network). Nothing of it is kept here, and nothing of this device's own changes. */
+    fun grantFrom(uri: Uri): Grant {
+        val t = exchanged(codeOf(uri, GIVE_STATE, GIVE_VERIFIER))
+        val refresh = if (t.isNull("refresh_token")) "" else t.optString("refresh_token")
+        if (refresh.isEmpty()) throw ApiError(0, "no refresh token")
+        return Grant(clientId, refresh, t.optString("scope", SCOPES))
+    }
+
+    /** What [grantUrl] kept goes: nobody waits for its answer. */
+    fun dropGrant() {
+        SecureVault.remove(prefs, GIVE_VERIFIER)
+        prefs.edit().remove(GIVE_STATE).apply()
+    }
+
+    /** A [Grant] that Spotify took, or that could not be tried now. */
+    class Tried internal constructor(internal val grant: Grant, internal val answer: JSONObject?)
+
+    /** Whether [g] is good (network), before anything here changes for it; null: Spotify refuses it. */
+    fun tryGrant(g: Grant): Tried? = try {
+        Tried(g, tokenRequest("grant_type=refresh_token&refresh_token=${enc(g.refresh)}&client_id=${enc(g.clientId)}"))
+    } catch (e: ApiError) {
+        // (busy, or an error of its own: it may still be good)
+        if (e.code in 400..499 && e.code != 429) null else Tried(g, null)
+    } catch (_: Exception) { Tried(g, null) }
+
+    /** This device is signed in with [t] from now on, whatever it was before. */
+    fun take(t: Tried) = synchronized(lock) {
+        logout()
+        prefs.edit().putString("client_id", t.grant.clientId).putString("granted_scope", t.grant.scope).apply()
+        // (trying it may have brought the next one, after which the one that was sent is refused)
+        val next = t.answer?.let { if (it.isNull("refresh_token")) "" else it.optString("refresh_token") }.orEmpty()
+        if (next.isEmpty()) keep(t.grant.refresh)
+        t.answer?.let(::store)
+        Unit
     }
 
     /** A valid access token, refreshed when it has expired (network). [ApiError] 401 "login": signed out, or the sign-in is over. */
