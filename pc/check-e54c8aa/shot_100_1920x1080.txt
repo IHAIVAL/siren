@@ -1,0 +1,66 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 26.1227.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+animations: off in Windows
+letters: ClearType, RGB_H
+start 1: java 173, libraries 180, settings 1216, library 1318, players 1359, window 1878, own songs 1902, first page 1953 ms; classes read ahead: yes; the last to the first page: 1953 ms
+frames, one stays 15.6 ms on the screen:
+  page: 21 in 6 goes, middle 61.0, 95 % 184.5, longest 209.5 ms, 20 over 31.3 (thread held 1, made 3, drawn 16)
+  scroll: 160 in 6 goes, middle 41.0, 95 % 58.5, longest 116.2 ms, 139 over 31.3 (thread held 1, made 0, drawn 138)
+  pictures a second on a screen of 64 Hz: page 14.8 (14), scroll 23.5 (154)
+  still for 43 s: 147 frames; while a song played, 0 s: 1
+  the longest: 209.5 page (held 2.1, made 179.5, drawn 27.9), 184.3 page (held 2.5, made 142.6, drawn 39.2), 180.3 page (held 0.9, made 68.5, drawn 110.9), 175.6 page (held 81.8, made 30.1, drawn 63.7), 116.2 scroll (held 0.3, made 12.4, drawn 103.4)
+the window's thread was held over 50 ms while it started: 3 times, 1219 ms, longest 696 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms RecapStore.<clinit>
+  30 ms MainKt.siren < GIFImageWriterSpi.<clinit>
+  30 ms SirenWindowKt.SirenWindow
+  30 ms Operations.executeAndFlushAllPendingOperations < Applier.apply
+  30 ms SirenWindowKt.SirenWindow < Throwable.fillInStackTrace
+  30 ms SpotifyPc.<init> < ClassLoader.findLoadedClass0
+  30 ms YtmStream.<clinit> < MethodHandleNatives.resolve
+  30 ms MainKt.siren < PNGImageReader.decodeUpFilter
+  30 ms PlayBarKt.PlayBar
+the window's thread was held over 50 ms since then: 17 times, 1563 ms, longest 180 ms
+  30 ms ImagesKt.rememberPicture < StateObjectImpl.recordReadIn
+  30 ms PageStepKt.pageStep < TrieNode.mutablePutAll
+  30 ms PageStepKt.pageStep < SnapshotStateObserver.observeReads
+  30 ms CoverGroundKt.pane < AbstractMap.containsEntry$kotlin_stdlib
+  30 ms ParagraphLayouter.layoutParagraph < TextStyle.getTextAlign
+  30 ms ArraysKt___ArraysJvmKt.sortWith < TimSort.binarySort
+  30 ms LiveMark.draw < RenderNode.beginRecording
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ThreadLocal.get
+  30 ms InnerNodeCoordinator.performDraw < SnapshotKt.readable
+  30 ms SmallRowKt.SmallRow < AbstractMap.equals
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1710,1032 32x48, buttons placed 1
+errors: none
