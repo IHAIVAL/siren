@@ -16,6 +16,7 @@ import com.oneuibook.siren.next.core.ffi.KeptFile
 import com.oneuibook.siren.next.core.ffi.LinkNote
 import com.oneuibook.siren.next.core.ffi.LinkShell
 import com.oneuibook.siren.next.core.ffi.OwnerTook
+import com.oneuibook.siren.next.core.ffi.OwnerWord
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.Parcel
 import com.oneuibook.siren.next.core.ffi.Peer
@@ -172,6 +173,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     fun install() {
         app.play.remote = remote
         host.spotify.owner = ::pressThere
+        host.spotify.said = ::saidThere
         app.library.lent = lent::song
         app.net.lendFrom(core)
         scope.launch { app.store.state.collect { core.stateChanged(); showTold() } }
@@ -218,6 +220,9 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             else -> OwnerTook.NO_OWNER
         }
     }
+
+    /** What the Siren whose own player [d] is says of it (docs/SPOTIFY_ROLES_PLAN.md): Spotify need not be asked meanwhile. */
+    private fun saidThere(d: Device): OwnerWord? = core.let { c -> Outputs.ownerOf(d.id, d.name, c.now().peers)?.let { c.says(it.id) } }
 
     // ---------------------------------------------------------------- song files sent to be kept
 
@@ -288,6 +293,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         override fun listens() = host.listens
         override fun about() = About(name().wire(), host.form.name, BuildConfig.VERSION_NAME, host.spotifyDevice.wire(), host.spotifyName.wire())
         override fun spotifyQuality() = Quality.ofSpotify()?.core()
+        override fun spotifyVolume() = host.spotify.ownVolume
         override fun secret() = this@Link.secret()
         override fun keepSecret(secret: ByteArray) {
             SecureVault.put(prefs, PREF_SECRET, Base64.encodeToString(secret, Base64.NO_WRAP))
@@ -314,7 +320,9 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             fun lenders(l: List<Peer>) = l.filter { it.files }.map { it.id }.toSet()
             val (before, after) = lenders(peerFlow.value) to lenders(n.peers)
             known.hear(n.peers, myId)
+            val spoke = peerFlow.value != n.peers
             peerFlow.value = n.peers
+            if (spoke) host.spotify.ownerSpoke()
             if (before != after) app.net.lendersChanged((after - before).isNotEmpty())
             runningFlow.value = n.running
             pairingFlow.value = n.pairing

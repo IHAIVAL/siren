@@ -36,7 +36,7 @@ class SongNamesTest {
         override fun usable() = true
         override fun radio(seedUri: String): String? = null
         override fun ask(path: String, quick: Boolean): JSONObject? {
-            asked += path
+            synchronized(asked) { asked += path }
             if (path != "/albums/al") return null
             val songs = Fixtures.page(Fixtures.track("s1", "정류장", "장범준", "al"), Fixtures.track("s2", "어차피 저차피 (Acoustic)", "장범준", "al"))
             return Fixtures.album("al", "나의 정원", "장범준").put("tracks", JSONObject(songs))
@@ -84,6 +84,24 @@ class SongNamesTest {
         assertEquals("the album was read once, by its page", listOf("/albums/al"), asked)
         assertTrue("and never from the developer API: ${f.sent}", f.sent.none { "/albums" in it })
         assertEquals("scrobbled as it was shown", listOf("정류장"), listens.heard)
+    }
+
+    /** CI 12-28: a song that played on while the language changed read its album's kept answer once more, just before that went, and kept the old name. */
+    @Test fun aSongThatPlaysOnWhileTheLanguageChangesIsAskedForInTheNewOne() {
+        names.speaks("ko-KR")
+        moves("s2", "Anyway"); names.follow(store.value)
+        val state = store.value
+        val going = java.util.concurrent.atomic.AtomicBoolean(true)
+        val plays = kotlin.concurrent.thread { while (going.get()) names.follow(state) }
+        try {
+            repeat(200) { i ->
+                val before = synchronized(asked) { asked.size }
+                assertTrue(names.speaks(if (i % 2 == 0) "ja-JP" else "ko-KR"))
+                val end = System.nanoTime() + 2_000_000_000
+                while (synchronized(asked) { asked.size } == before && System.nanoTime() < end) Thread.sleep(1)
+                assertTrue("change ${i + 1}: not asked again", synchronized(asked) { asked.size } > before)
+            }
+        } finally { going.set(false); plays.join() }
     }
 
     @Test fun anAlbumNobodyOpenedIsAskedForOnce() {

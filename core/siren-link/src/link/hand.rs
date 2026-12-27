@@ -56,6 +56,7 @@ pub(super) fn button(b: spotify::Press) -> (&'static str, i64) {
         Seek(ms) => ("seek", ms),
         Shuffle(on) => ("shuffle", yes(on)),
         Repeat(r) => ("repeat", repeat_arg(r)),
+        Volume(pct) => ("volume", i64::from(pct)),
     }
 }
 
@@ -338,6 +339,7 @@ impl Desk {
             "prev" => here.press(if arg == 1 { Press::PreviousSong } else { Press::Previous }),
             "seek" => here.press(Press::Seek(arg.max(0))),
             "shuffle" if !is_so(shuffled) => here.press(Press::Shuffle),
+            "volume" => here.volume(arg.clamp(0, 100) as i32),
             "repeat" => {
                 let presses = if (1..=3).contains(&arg) {
                     (arg - repeat_arg(repeat)).rem_euclid(3)

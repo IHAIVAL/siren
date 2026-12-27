@@ -83,6 +83,8 @@ interface SoloistHost {
         fun watch(on: Boolean) {}
         /** It has an account now, or has none and waits for one: told as it says so, on the window's thread. */
         fun account(there: Boolean) {}
+        /** Its own level, 0–100, as Spotify's apps show it for this device: told when it says another one, on the window's thread. */
+        fun volume(n: Int) {}
     }
 
     /** The way to the player, on this device only. */

@@ -151,6 +151,16 @@ impl Hub {
         self.peers.iter().find(|p| p.id == id)
     }
 
+    /// As this device tells of itself.
+    pub fn me(&self) -> &Peer {
+        &self.me
+    }
+
+    /// When something was heard of `id` last.
+    pub fn heard_at(&self, id: &str) -> Option<i64> {
+        self.lines.iter().filter(|l| l.is_to(id)).map(|l| l.heard_at).max()
+    }
+
     /// How this device tells of itself; a change goes to everyone.
     pub fn set_me(&mut self, me: Peer, now: i64) {
         if me == self.me {
@@ -159,7 +169,7 @@ impl Hub {
         self.me = me;
         for i in 0..self.lines.len() {
             if self.lines[i].peer.is_some() {
-                self.say(self.lines[i].way, HERE, Object::new().put("p", self.me.json()), now);
+                self.say(self.lines[i].way, HERE, Object::new().put("p", self.me.json(now)), now);
             }
         }
     }
@@ -182,7 +192,7 @@ impl Hub {
             peer: None,
             heard_at: now,
         });
-        self.say(way, HERE, Object::new().put("p", self.me.json()), now);
+        self.say(way, HERE, Object::new().put("p", self.me.json(now)), now);
     }
 
     pub fn closed(&mut self, way: Way) {
@@ -289,8 +299,12 @@ impl Hub {
         })
     }
 
-    fn here(&mut self, at: usize, p: Peer, now: i64) {
+    fn here(&mut self, at: usize, mut p: Peer, now: i64) {
         let id = p.id.clone();
+        // (its place is where the song is now)
+        if let Some(x) = &mut p.plays {
+            x.at_ms = now;
+        }
         let line = &mut self.lines[at];
         let (way, first) = (line.way, line.peer.is_none());
         line.peer = Some(p);

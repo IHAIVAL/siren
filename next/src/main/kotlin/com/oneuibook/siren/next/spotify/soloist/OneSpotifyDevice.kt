@@ -50,6 +50,10 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
         fun onRefused(command: String) {}
         /** [quality] is another now: it is told a moment after the song, and may change in its middle. */
         fun onQuality() {}
+        /** [volume] is another now. */
+        fun onVolume() {}
+        /** Soloist did not take the shuffle, or else the repeat, it was asked for. */
+        fun onOptionRefused(shuffle: Boolean) {}
     }
 
     var listener: Listener = object : Listener {}
@@ -92,6 +96,8 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
             override fun onNothingLoaded() { if (hifi) listener.onNothingLoaded() }
             override fun onRefused(command: String) { if (hifi) listener.onRefused(command) }
             override fun onQuality() { if (hifi) listener.onQuality() }
+            override fun onVolume() { if (hifi) listener.onVolume() }
+            override fun onOptionRefused(shuffle: Boolean) { if (hifi) listener.onOptionRefused(shuffle) }
             override fun onEnd(left: SdkState?) {
                 if (!hifi) return
                 anew = true
@@ -216,6 +222,10 @@ class OneSpotifyDevice(private val web: InAppWeb, private val soloist: SpotifySo
     override fun fade(to: Float, ms: Int, tag: String) = use.fade(to, ms, tag)
     override fun restoreVolume() = use.restoreVolume()
     override fun askState() = use.askState()
+    override fun setShuffle(on: Boolean) = use.setShuffle(on)
+    override fun setRepeat(mode: Int) = use.setRepeat(mode)
+    override fun setVolume(percent: Int) = use.setVolume(percent).also { if (it) listener.onVolume() }
+    override val volume: Int get() = use.volume
 
     override fun close() { soloist.close(); web.close() }
 

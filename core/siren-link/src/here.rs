@@ -93,7 +93,10 @@ pub trait Here: Send + Sync {
     fn empty(&self);
     /// This device's own Spotify player plays the track and has said so since `since`.
     fn plays_here(&self, track: &str, since: i64) -> bool;
-    fn ask_spotify(&self);
+    /// Spotify's playback may be another now: other Sirens started, stopped or went on. `playing`: which of them play.
+    fn ask_spotify(&self, playing: &[String]);
+    /// Of this device's own Spotify player, 0 to 100.
+    fn volume(&self, pct: i32);
     /// This device's own Spotify player is what plays here, and what [`Here::press`] works.
     fn on_own_spotify(&self) -> bool;
 }
@@ -185,8 +188,12 @@ impl Here for Players {
         self.spotify.plays_here(track, since)
     }
 
-    fn ask_spotify(&self) {
-        self.spotify.refresh(true);
+    fn ask_spotify(&self, playing: &[String]) {
+        self.spotify.others_moved(playing);
+    }
+
+    fn volume(&self, pct: i32) {
+        self.spotify.set_own_volume(pct);
     }
 
     fn on_own_spotify(&self) -> bool {

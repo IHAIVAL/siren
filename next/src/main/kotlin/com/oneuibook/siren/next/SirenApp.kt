@@ -499,13 +499,13 @@ class SirenApp : Application() {
         }
         // (2.8.7, user 12-13 "커넥트로 타기기에 보낸 후 곡 넘어갔을때 상단바에서 안바뀌는게 그대로네": the device the playback
         // was sent to is asked on with the app off screen, while the phone's screen is on)
-        away = com.oneuibook.siren.next.spotify.AwayFollow({ if (ci) 0L else spotify.awayPollMs() }, { force -> spotify.refresh(force) },
+        away = com.oneuibook.siren.next.spotify.AwayFollow({ if (ci) 0L else spotify.awayPollMs() }, { force -> spotify.look(force) },
             { ms, r -> main.postDelayed(r, ms) }, { main.removeCallbacks(it) })
         away.app(onScreen)
         remoteCard = com.oneuibook.siren.next.playback.RemoteCard(
             on = { prefs.getBoolean(com.oneuibook.siren.next.playback.RemoteCard.PREF, true) },
             clock = SystemClock::elapsedRealtime, later = { ms, r -> main.postDelayed(r, ms) }, cancel = { main.removeCallbacks(it) },
-            canAsk = { !ci && auth.loggedIn && !api.backedOff() }, ask = { spotify.refresh(force = true) },
+            canAsk = { !ci && auth.loggedIn && !api.backedOff() }, ask = { spotify.look(force = true) },
             changed = { if (!gating) sessionAgain() })
         remoteCard.app(onScreen)
         // (the channel of the notification a remote had up to 3.17, gone from the phone's settings with it)

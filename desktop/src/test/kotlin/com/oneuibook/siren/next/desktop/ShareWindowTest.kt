@@ -327,6 +327,8 @@ class ShareWindowTest : PcWindowRig() {
         assertEquals(films.times.indices.map { it * 1_000_000L / 30 }, films.times.toList())
         // the one that was made is the one saved
         to = File(dir, "out.mp4")
+        // (the buttons rest until the copy is all done, a moment after the clipboard has it)
+        until("still at the copy") { enabled(R.string.pc_share_save) }
         press(words = words(R.string.pc_share_save))
         until("not saved") { to!!.isFile && enabled(R.string.pc_share_save) }
         assertEquals(1, films.asked.size)

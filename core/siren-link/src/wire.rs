@@ -2,7 +2,8 @@
 //! does, since the other device may be of another version.
 //!
 //!  - `here`  who this device is and what it plays now ([`Peer`]): on connecting, and when it changes. With `sounds`, what its
-//!    own Spotify player gets its song in, for a device that sees that player on Spotify Connect, where nobody tells it.
+//!    own Spotify player gets its song in, for a device that sees that player on Spotify Connect, where nobody tells it; and
+//!    with `plays`, what that player does with the account's playback, so that such a device need not ask Spotify.
 //!  - `take`  "play this here": a [`Session`]; `back` when it answers a give-back; `hid` the hand-over's id, `watch` whether
 //!    the sender becomes this device's remote.
 //!  - `got`   "I have hand-over `hid`": the sender stops at once.
@@ -14,7 +15,7 @@
 //!    With `spotify` the button is for this device's own Spotify player, which the sender sees on Spotify Connect without
 //!    being a remote: it is pressed only while that player is what plays here. `arg` then says what is wanted, and a device
 //!    that is so already does nothing: toggle 1 plays, 2 paused; shuffle 1 on, 2 off; repeat 1 off, 2 all, 3 one; prev 1 the
-//!    song before, wherever this one is. 0: the other way, the next, as a remote's.
+//!    song before, wherever this one is. 0: the other way, the next, as a remote's. There alone, volume: 0 to 100.
 //!  - `dig`, `doc`  what the devices keep the same: every document's name and hash, and one document.
 //!  - `docp`  a piece of a document too long for one word, for a device whose `dig` says that it takes them (`long`).
 //!  - `want`, `part`  a piece of a cover's file asked for, and that piece.
@@ -26,7 +27,8 @@
 //!    itself ([`crate::acct`]). The one that takes them speaks first, to a device whose `here` says that it is `passing`.
 //!  - `acctdone`  how that ended there: the kinds it `took`, and those that `failed`.
 
-use siren_play::state::Quality;
+use crate::session::{repeat_name, repeat_of};
+use siren_play::state::{Quality, Repeat};
 use siren_text::json::{Object, Value};
 use siren_text::{is_letter_or_digit_unit, len, take, trim};
 
@@ -304,6 +306,57 @@ impl Sounds {
     }
 }
 
+/// What a Siren's own Spotify player, which has the account's playback, is doing; whether it plays is its [`Peer::playing`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Plays {
+    /// The player's id of the song, and its length: another device may know it by another id.
+    pub song: String,
+    pub duration_ms: i64,
+    /// Where the song was at `at_ms` by the wall clock of the device that has this. On the way it is where the song is as it is
+    /// sent, and it was there when it came: the two clocks need not agree.
+    pub position_ms: i64,
+    pub at_ms: i64,
+    pub shuffle: bool,
+    pub repeat: Repeat,
+    /// The player's own on Spotify Connect, 0 to 100; -1: not known.
+    pub volume: i32,
+}
+
+impl Plays {
+    pub fn position_at(&self, now: i64, playing: bool) -> i64 {
+        let ran = if playing { (now - self.at_ms).max(0) } else { 0 };
+        let most = if self.duration_ms > 0 {
+            self.duration_ms
+        } else {
+            i64::MAX
+        };
+        (self.position_ms + ran).clamp(0, most)
+    }
+
+    fn json(&self, playing: bool, now: i64) -> Value {
+        Object::new()
+            .put("song", &*self.song)
+            .put("len", self.duration_ms)
+            .put("pos", self.position_at(now, playing))
+            .put("shuffle", self.shuffle)
+            .put("repeat", repeat_name(self.repeat))
+            .put_if(self.volume >= 0, "vol", self.volume)
+            .into()
+    }
+
+    fn read(o: &Value) -> Option<Self> {
+        Some(Self {
+            song: Some(take(&o.text("song"), 80).to_owned()).filter(|s| !s.is_empty())?,
+            duration_ms: o.long("len", 0).max(0),
+            position_ms: o.long("pos", 0).max(0),
+            at_ms: 0,
+            shuffle: o.bool("shuffle", false),
+            repeat: repeat_of(&o.text("repeat")),
+            volume: Some(o.int("vol", -1)).filter(|v| (0..=100).contains(v)).unwrap_or(-1),
+        })
+    }
+}
+
 /// The most devices one passes on.
 const MAX_OTHERS: usize = 16;
 
@@ -350,12 +403,16 @@ pub struct Peer {
     pub title: String,
     pub artist: String,
     pub playing: bool,
+    /// Whose song that is: "spotify", "ytm" or "local"; "": it has none, or is of a version that does not say.
+    pub source: String,
     /// It lends its song files and takes others' ([`crate::lane`]).
     pub files: bool,
     /// None: its own Spotify player has no song, or it is not known (yet) what that comes in.
     pub sounds: Option<Sounds>,
     /// It shows a code for the user's sign-ins ([`crate::acct`]).
     pub passing: bool,
+    /// None: the account's playback is not on its own Spotify player, or it is of a version that does not say.
+    pub plays: Option<Plays>,
     /// The Sirens it has a way to itself. Two PCs never find each other (neither is announced), but both have a way to the phone.
     pub others: Vec<Friend>,
 }
@@ -381,7 +438,8 @@ impl Peer {
         all
     }
 
-    pub fn json(&self) -> Value {
+    /// As it is said at `now`, by the wall clock its [`Plays`] is of.
+    pub fn json(&self, now: i64) -> Value {
         Object::new()
             .put("id", &*self.id)
             .put("name", &*self.name)
@@ -392,9 +450,11 @@ impl Peer {
             .put("title", &*self.title)
             .put("artist", &*self.artist)
             .put("playing", self.playing)
+            .put_if(!self.source.is_empty(), "source", &*self.source)
             .put_if(self.files, "files", true)
             .put_some("sounds", self.sounds.as_ref().map(Sounds::json))
             .put_if(self.passing, "passing", true)
+            .put_some("plays", self.plays.as_ref().map(|p| p.json(self.playing, now)))
             .put_if(
                 !self.others.is_empty(),
                 "others",
@@ -416,8 +476,10 @@ impl Peer {
             artist: short("artist", 200),
             playing: o.bool("playing", false),
             files: o.bool("files", false),
+            source: short("source", 16),
             sounds: o.child("sounds").and_then(Sounds::read),
             passing: o.bool("passing", false),
+            plays: o.child("plays").and_then(Plays::read),
             others: o
                 .array("others")
                 .unwrap_or_default()
@@ -435,13 +497,19 @@ pub fn valid_id(id: &str) -> bool {
     (8..=32).contains(&len(id)) && id.chars().all(is_letter_or_digit_unit)
 }
 
-/// Another Siren started or stopped playing, or plays another song, so Spotify's playback may have moved. A device coming or
-/// going alone is not that.
-pub fn playback_moved(before: &[Peer], now: &[Peer]) -> bool {
-    now.iter().any(|p| {
-        before
-            .iter()
-            .rfind(|o| o.id == p.id)
-            .is_some_and(|o| o.playing != p.playing || (p.playing && o.title != p.title))
+/// The Sirens that started or stopped playing, play another song, or got or lost the account's playback on their own player:
+/// Spotify's playback may have moved. A device coming or going alone is not that, nor is one that went from one song to the
+/// next in its own music.
+pub fn moved<'a>(before: &'a [Peer], now: &'a [Peer]) -> impl Iterator<Item = &'a Peer> {
+    let own_music = |p: &Peer| !p.source.is_empty() && p.source != "spotify";
+    now.iter().filter(move |p| {
+        before.iter().rfind(|o| o.id == p.id).is_some_and(|o| {
+            let another = o.playing != p.playing || (p.playing && o.title != p.title);
+            (another && !(own_music(o) && own_music(p))) || o.plays.is_some() != p.plays.is_some()
+        })
     })
+}
+
+pub fn playback_moved(before: &[Peer], now: &[Peer]) -> bool {
+    moved(before, now).next().is_some()
 }
