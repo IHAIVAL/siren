@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,13 +34,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -50,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.art.Art
@@ -85,11 +84,9 @@ import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.rememberBehind
 import com.oneuibook.siren.next.desktop.design.rememberClipIn
-import com.oneuibook.siren.next.desktop.design.rememberClipMirror
 import com.oneuibook.siren.next.desktop.design.rememberFilmOut
 import com.oneuibook.siren.next.desktop.design.rememberSongClip
 import com.oneuibook.siren.next.desktop.design.rememberStillness
-import com.oneuibook.siren.next.desktop.design.shape
 import com.oneuibook.siren.next.desktop.design.stirs
 import com.oneuibook.siren.next.desktop.design.tall
 import com.oneuibook.siren.next.desktop.design.unless
@@ -119,38 +116,35 @@ internal class Spot(val left: Float, val top: Float, val w: Float, val h: Float)
 }
 
 /** Where the parts of the whole window's player stand, dp (docs/PC_FOUNDATION_PLAN.md 4.6); [full]: the window covers the screen. */
-internal class WholeSpot(private val w: Float, private val h: Float, private val side: Boolean, private val full: Boolean = false) {
-    private val room = h - Sizes.TOP
-    /** The cover is always all there, whatever the window's shape. */
-    val cover = minOf(w * 0.38f, room - Sizes.TOP - GAP - CARD).coerceAtLeast(120f)
-    /** The card is as wide as the cover, but for its buttons' sake never under [CARD_MIN]. */
-    val card = maxOf(cover, CARD_MIN)
-    val left = if (side) (w * 0.06f).coerceAtLeast(56f) + (card - cover) / 2f else (w - cover) / 2f
-    val cardLeft = left - (card - cover) / 2f
-    val top = Sizes.TOP + (room - cover - GAP - CARD) / 2f - 6f
+internal class WholeSpot(val w: Float, val h: Float, private val side: Boolean, private val full: Boolean = false) {
+    /** The part of the window the picture has beside the lyrics: from its left side and its top, never more than a square's worth wide. */
+    val pane = minOf(w * PANE, h).coerceAtLeast(CARD_MIN + 2 * EDGE)
+    /** The cover is always all there: as wide as the pane, or with nothing beside it as large as the window has room for. */
+    val cover = if (side) pane else minOf(w, h)
+    val left = if (side) 0f else (w - cover) / 2f
+    val square = Spot(left, 0f, cover, cover)
+    /** The card fills the pane's foot but for an even edge, and what is on it grows with it ([scale]): not a wide card with small things. */
+    val card = pane - 2 * EDGE
+    val scale = (card / CARD_AT).coerceIn(1f, SCALE_MOST)
+    val cardH = CARD * scale
+    val cardLeft = left + (cover - card) / 2f
+    val cardTop = h - EDGE - cardH
     /** What stands at the right of it: from here to the window's side. */
-    val words = left + cover + maxOf((w * 0.06f), 48f, (card - cover) / 2f + 32f)
+    val words = pane + maxOf(w * 0.04f, 44f)
     val wordsW = w - words - 56f
-    val square = Spot(left, top, cover, cover)
 
-    /**
-     * Where a clip of a tall [shape] (its width to its height) stands, as the user chose it (docs/PC_FEATURES_PLAN.md 6.1): from under the
-     * upper row to the window's foot, over the cover's middle, the card on its foot. Never wider than the card nor longer than 9 to 16.
-     */
-    fun tall(shape: Float): Spot {
-        val tw = minOf(room * maxOf(shape, TALL), card)
-        return Spot(left + (cover - tw) / 2f, Sizes.TOP.toFloat(), tw, room)
-    }
+    /** Where a tall clip stands: it fills the whole pane, the window's height, and what is too much of it is cut at head and foot alike. */
+    val tall = Spot(left + (cover - pane) / 2f, 0f, pane, h)
 
     /**
      * Where a song's own video of [shape] stands, never cut (docs/PC_FEATURES_PLAN.md 6.4): beside the lyrics or the queue as wide as the
-     * card, on the cover's middle and no higher than it; with nothing beside it as large as the window has room for under the upper row,
+     * pane, in the middle of the room over the card; with nothing beside it as large as the window has room for under the upper row,
      * of which there is none on the whole screen.
      */
     fun film(shape: Float): Spot {
         if (side) {
-            val fw = minOf(card, cover * shape)
-            return Spot(left + (cover - fw) / 2f, top + (cover - fw / shape) / 2f, fw, fw / shape)
+            val fh = minOf(pane / shape, cardTop, cover)
+            return Spot(left + (pane - fh * shape) / 2f, (cardTop - fh) / 2f, fh * shape, fh)
         }
         val from = if (full) 0f else Sizes.TOP.toFloat()
         val fw = minOf(w, (h - from) * shape)
@@ -158,16 +152,20 @@ internal class WholeSpot(private val w: Float, private val h: Float, private val
     }
 
     companion object {
-        const val TALL = 9f / 16f
-        const val GAP = 16f
-        const val CARD = 170f
+        const val PANE = 0.45f
+        /** Between the card and the pane's sides and foot. */
+        const val EDGE = 16f
+        /** The card's height, and how wide it is, where its things are as large as everywhere else. */
+        const val CARD = 158f
+        const val CARD_AT = 420f
         const val CARD_MIN = 340f
+        const val SCALE_MOST = 1.6f
     }
 }
 
 /**
- * The playing song over the whole window: at the left its cover, whole, with its mirror on four sides, and under it the one plateau as a
- * card with everything the play bar has; at the right the lyrics or the queue, from under the upper row to the window's foot. Nothing
+ * The playing song over the whole window: at the left its cover, whole and from side to side of its pane, its mirror under it, or its
+ * tall clip over all of the pane; on the pane's foot the one plateau as a card of dark glass with everything the play bar has; at the right the lyrics or the queue, from under the upper row to the window's foot. Nothing
  * lies along the foot (user 12-24: "전체화면 아래에 깔지말고 왼쪽으로 보내야"), and the way out comes where the mouse nears it ([AtHand]).
  * A song's own [film] stands in the cover's stead, and fills the window while nothing stands beside it: then the sung line lies on it,
  * and once nobody has touched anything for a while that line alone.
@@ -201,8 +199,8 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
             val shown = rememberHeld(its, wait = s.track?.artUrl != null && film == null)
             val behind = rememberBehind()
             val large = animateFloatAsState(if (alone && film?.ready == true) 1f else 0f, tween(CHANGE_MS), label = "film behind")
-            val over by remember(come) { derivedStateOf { large.value > 0f || come.much > 0f } }
-            behind.on = over
+            // (the card always lies over a picture)
+            behind.on = true
             Box(Modifier.fillMaxSize().behind(behind)) {
                 // (whose picture it is: the one before's, while the song's own is on its way)
                 val whose = remember { arrayOfNulls<TrackId>(1) }
@@ -216,18 +214,20 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
                 MovingCover(p.app.clips, clip?.takeIf { !it.tall }, s.playback.playing, Modifier.place(at.square), first = flat::there)
                 Clips(tall, Modifier.fillMaxSize()) { c -> TallClip(p, c, at, s.playback.playing) { come.there(c) } }
             }
-            Box(Modifier.place(if (film?.ready == true) at.film(film.clip.shape) else if (tall != null && come.stands) at.tall(tall.shape) else at.square)
-                .hit({}, stringResource(R.string.pc_whole_leave_twice).takeIf { !still.gone }, Mark.NONE, twice = { p.shell.whole(false) }))
-            /** White words over a moving picture are read on glass. */
-            val glass = @Composable { shape: Shape -> Modifier.glass(behind, shape, { maxOf(large.value, come.much) }) { film?.target?.picture } }
-            val cardTop = at.top + at.cover + WholeSpot.GAP
+            Box(Modifier.place(if (film?.ready == true) at.film(film.clip.shape) else if (tall != null && come.stands) at.tall else at.square)
+                .hit({}, mark = Mark.NONE, twice = { p.shell.whole(false) }))
+            /** White words over a picture are read on glass. */
+            val glass = @Composable { shape: Shape -> Modifier.glass(behind, shape, { 1f }) { film?.target?.picture } }
             val gone by animateFloatAsState(if (still.gone) 1f else 0f, tween(if (still.gone) PlayerMotion.CONTROLS_OUT_MS else Times.PANEL), label = "card")
             // (the window's own buttons lie on it too, white; on the whole screen the way out alone, for as long as the card is there)
             Box(Modifier.fillMaxWidth().height(SHADE.dp).graphicsLayer { alpha = large.value * if (full) 1f - gone else 1f }.background(SHADES))
-            Box(Modifier.offset(at.cardLeft.dp, cardTop.dp).unless(still.gone).graphicsLayer { alpha = 1f - gone }) { PlayCard(p, s, time, at.card, glass(CARD_FORM)) }
+            (if (tall != null && come.stands) at.tall else at.square).let { on ->
+                Box(Modifier.offset(on.left.dp).size(on.w.dp, SHADE.dp).graphicsLayer { alpha = SHADE_BESIDE * (1f - large.value) }.background(SHADES))
+            }
+            Box(Modifier.offset(at.cardLeft.dp, at.cardTop.dp).unless(still.gone).graphicsLayer { alpha = 1f - gone }) { PlayCard(p, s, time, at, glass(CARD_FORM)) }
             if (alone && film?.ready == true) SungLine(p.app, s, Modifier.layout { m, _ ->
                 val l = m.measure(Constraints(maxWidth = at.card.dp.roundToPx()))
-                val foot = lerp(cardTop - SUNG_GAP, cardTop + WholeSpot.CARD, gone).dp.roundToPx()
+                val foot = lerp(at.cardTop - SUNG_GAP, at.cardTop + at.cardH, gone).dp.roundToPx()
                 layout(l.width, l.height) { l.place(at.cardLeft.dp.roundToPx(), foot - l.height) }
             }) { glass(SHAPE) }
             if (side != null) Box(Modifier.offset(at.words.dp, Sizes.TOP.dp).size(at.wordsW.dp, (h - Sizes.TOP).dp)) {
@@ -278,14 +278,14 @@ private fun Ground(p: Player, a: Art, film: Film?, at: WholeSpot, come: ClipIn, 
         val shaped = Looks.coverLook != CoverLook.FULL
         val level by remember(flat) { derivedStateOf { flat.much > 0f } }
         if (shows == null) {
-            if (!shaped || level) Box(Modifier.fillMaxSize().then(if (shaped) Modifier.graphicsLayer { alpha = flat.much } else Modifier)) { Mirrored(a.sheet, at.cover, { at.square.box }) }
+            if (!shaped || level) Box(Modifier.fillMaxSize().then(if (shaped) Modifier.graphicsLayer { alpha = flat.much } else Modifier)) { Mirrored(a.sheet, { at.square.box }, { at.square.box }) }
             if (!shaped) Image(cover, null, Modifier.place(at.square), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
         } else {
             val to = { shape: Float -> at.film(shape).box }
             val picture = { out.at(at.square.box, to).let { VideoPlace.picture(it.cover, it.shape) } }
             Box(Modifier.fillMaxSize().then(if (shaped) Modifier.graphicsLayer { alpha = out.much } else Modifier)) {
                 // (the mirror of a video's picture is made round its middle square, a cover's round all of what stands there)
-                Mirrored(a.sheet, at.cover, picture, side) { if (shows.still != null) out.at(at.square.box, to).cover else picture() }
+                Mirrored(a.sheet, picture, { if (side) at.square.box else lerp(at.square.box, Place.ltwh(0f, 0f, at.w, at.h), out.much) }) { if (shows.still != null) out.at(at.square.box, to).cover else picture() }
                 FilmPicture(shows, cover, to(shows.clip.shape), sizes = true, picture)
             }
         }
@@ -293,34 +293,23 @@ private fun Ground(p: Player, a: Art, film: Film?, at: WholeSpot, come: ClipIn, 
     }
 }
 
-/** A tall clip as large as the window is high, with its mirror; both there from its first picture on, which [first] is told. */
+/** A tall clip over the whole pane, there from its first picture on, which [first] is told. */
 @Composable
 private fun TallClip(p: Player, c: Clip, at: WholeSpot, play: Boolean, first: () -> Unit) {
     var there by remember { mutableStateOf(false) }
     val k by animateFloatAsState(if (there) 1f else 0f, tween(CHANGE_MS), label = "tall")
-    val spot = at.tall(c.shape)
-    val mirror = rememberClipMirror(c, spot.w, spot.h)
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = k }) {
-        Mirrored(mirror, at.cover, { spot.box })
-        ClipPicture(p.app.clips, c, play, Modifier.place(spot).testTag(TAG_TALL)) { there = true; first() }
+        ClipPicture(p.app.clips, c, play, Modifier.place(at.tall).testTag(TAG_TALL)) { there = true; first() }
     }
 }
 
-/**
- * The mirror [sheet] of what stands at [at] (its cell at [cell], that place itself but for a video's), melting sideways into the ground
- * before the lyrics begin: as far from it as a cover of [cover] dp's. Not so where nothing stands beside it ([melts]).
- */
+/** The mirror [sheet] of what stands at [at] (its cell at [cell], that place itself but for a video's), over it and under it: none beyond the sides of [within]. */
 @Composable
-private fun Mirrored(sheet: MirrorCanvas.Sheet?, cover: Float, at: () -> Place, melts: Boolean = true, cell: () -> Place = at) {
-    Mirror(sheet, Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
-        if (!melts) return@drawWithContent
-        val r = at().r.dp.toPx()
-        val c = cover.dp.toPx()
-        val x = size.width
-        drawRect(Brush.horizontalGradient(0f to Color.Black, (r + c * 0.01f) / x to Color.Black, ((r + c * 0.34f) / x).coerceAtMost(0.999f) to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+private fun Mirrored(sheet: MirrorCanvas.Sheet?, at: () -> Place, within: () -> Place, cell: () -> Place = at) =
+    Mirror(sheet, Modifier.fillMaxSize().drawWithContent {
+        val a = within()
+        clipRect(a.l.dp.toPx(), 0f, a.r.dp.toPx(), size.height) { this@drawWithContent.drawContent() }
     }, cell)
-}
 
 /** The mirror [sheet] with its cell at [cell]. */
 @Composable
@@ -333,24 +322,32 @@ internal fun Mirror(sheet: MirrorCanvas.Sheet?, modifier: Modifier, cell: () -> 
     }
 }
 
-/** The one plateau as a card. [modifier]: what it lies on under its own plate, too. */
+/** The one plateau as a card, all of it as large as [WholeSpot.scale] says. [modifier]: what it lies on under its own plate, too. */
 @Composable
-private fun PlayCard(p: Player, s: PlayerState, time: PlayTime, w: Float, modifier: Modifier) {
+private fun PlayCard(p: Player, s: PlayerState, time: PlayTime, at: WholeSpot, modifier: Modifier) {
+    val d = LocalDensity.current
+    Box(Modifier.size(at.card.dp, at.cardH.dp).testTag(TAG_CARD_PLAYER).then(modifier).background(CARD_PLATE, CARD_FORM).border(1.dp, CARD_RIM, CARD_FORM)) {
+        CompositionLocalProvider(LocalDensity provides remember(d, at.scale) { Density(d.density * at.scale, d.fontScale) }) { CardParts(p, s, time, at.card / at.scale) }
+    }
+}
+
+@Composable
+private fun CardParts(p: Player, s: PlayerState, time: PlayTime, w: Float) {
     val white = Color.White
     val soft = white.copy(alpha = 0.68f)
     val rail = white.copy(alpha = 0.24f)
-    Column(Modifier.width(w.dp).height(WholeSpot.CARD.dp).testTag(TAG_CARD_PLAYER).then(modifier).background(PLATE, CARD_FORM).border(1.dp, white.copy(alpha = 0.12f), CARD_FORM)
-        .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Words(s.track?.title.orEmpty(), ink(Sizes.SECTION, white, STRONG, -0.01f, 1.25f))
                 Words(listOfNotNull(s.track?.artist, s.track?.album?.ifEmpty { null }).joinToString(" · "), ink(13f, soft), Modifier.padding(top = 1.dp).hit(p::artist, mark = Mark.BUTTON))
             }
             VideoChip(p, s, Modifier.padding(start = 8.dp, end = 2.dp))
+            CanvasChip(p, s, Modifier.padding(start = 8.dp, end = 2.dp))
             Heart(p, s, white, white)
             IconButton(BIcon.MORE, stringResource(R.string.pc_more), Modifier.menuAnchor("more"), ink = white, onClick = p.menus::more)
         }
-        SeekRow(p, s, time, white, rail, soft, 15f, Modifier.padding(top = 8.dp, end = 4.dp))
+        SeekRow(p, s, time, white, rail, soft, 15f, Modifier.padding(top = 5.dp, end = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 2.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             Controls(p, s, white, soft, white, white, Color.Black, 42, 25, box = 36)
         }
@@ -363,11 +360,16 @@ private fun PlayCard(p: Player, s: PlayerState, time: PlayTime, w: Float, modifi
 }
 
 private val GROUND = Color(0xFF0B0B0D)
-private val CARD_FORM = RoundedCornerShape(20.dp)
+private val PLATE_INK = Color(0xFF0C0C10)
+private val CARD_FORM = RoundedCornerShape(26.dp)
+private val CARD_PLATE = PLATE_INK.copy(alpha = 0.20f)
+private val CARD_RIM = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.30f), 0.5f to Color.White.copy(alpha = 0.08f), 1f to Color.White.copy(alpha = 0.14f))
 /** The sung line stands this far over the card, dp. */
 private const val SUNG_GAP = 10f
 /** How far down a video that fills the window is darker under the upper row, dp: white is seen there over a white picture too. */
 private const val SHADE = 68
+/** As much of that lies on a cover or a tall clip: the way out is white over a white one. */
+private const val SHADE_BESIDE = 0.7f
 private val SHADES = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.52f), 0.5f to Color.Black.copy(alpha = 0.36f), 1f to Color.Transparent)
 /** What lies under white words over the cover: they are to be read over a white cover too. */
-internal val PLATE = Color(0xFF0C0C10).copy(alpha = 0.46f)
+internal val PLATE = PLATE_INK.copy(alpha = 0.46f)

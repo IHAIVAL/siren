@@ -290,6 +290,7 @@ private fun NowNames(p: Player, s: PlayerState, t: Track) {
                 }
             }
             VideoChip(p, s, Modifier.padding(start = 8.dp, end = 2.dp))
+            CanvasChip(p, s, Modifier.padding(start = 8.dp, end = 2.dp))
             Heart(p, s, look.text, look.accent)
             IconButton(BIcon.MORE, stringResource(R.string.pc_more), Modifier.menuAnchor("more"), ink = look.text, onClick = p.menus::more)
         }
