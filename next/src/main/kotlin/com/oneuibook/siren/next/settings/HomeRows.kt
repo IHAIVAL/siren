@@ -76,6 +76,7 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.LocalPageHead
 import com.oneuibook.siren.next.browse.LocalPageLife
 import com.oneuibook.siren.next.browse.LocalPageW
+import com.oneuibook.siren.next.browse.LocalPageWNow
 import com.oneuibook.siren.next.browse.LocalPicture
 import com.oneuibook.siren.next.browse.LocalPillPlace
 import com.oneuibook.siren.next.browse.LocalSplitMove
@@ -221,7 +222,7 @@ private fun Board(m: BrowseModel, a: BrowseActions, board: HomeBoard) {
     BoxWithConstraints(Modifier.padding(start = side, end = BoardSize.SIDE.dp).widthIn(max = BoardSize.CARD_MAX.dp).onPlaced { board.scroll.item = it.parentLayoutCoordinates ?: it }) {
         val mini = BoardSize.mini(maxWidth.value, board.pageW)
         val scale = BoardSize.scale(mini, board.pageW)
-        CompositionLocalProvider(LocalPicture provides true, LocalPageW provides mini / scale, LocalSplitMove provides null, LocalTileGrow provides null) {
+        CompositionLocalProvider(LocalPicture provides true, LocalPageW provides mini / scale, LocalPageWNow provides null, LocalSplitMove provides null, LocalTileGrow provides null) {
             // (read once for the board: nothing on it is read again as a row is moved or hidden)
             val parts: (String) -> List<HomePart> = if (m.unified) rememberUnifiedRows(m, a, all = true, refresh = 0).parts.let { p -> { id -> p(UnifiedRow.entries.first { it.id == id }) } }
                 else rememberSpotifyRows(m, a, 0, all = true)
@@ -353,7 +354,7 @@ internal fun HomePreview(m: BrowseModel, a: BrowseActions, board: HomeBoard) {
             list.bring(order.drop(order.indexOf(id) + 1).firstOrNull { list.has(it) } ?: return@LaunchedEffect, room)
         }
         Untouched(Modifier.size((board.pageW * k).dp, (board.pageH * k).dp).testTag(TAG_HOME_PREVIEW).clip(PAGE).border(0.6.dp, if (look.dark) Color(0x30FFFFFF) else Color(0x20000000), PAGE)) {
-            CompositionLocalProvider(LocalDensity provides Density(d.density * k, d.fontScale), LocalPicture provides true, LocalPageW provides board.pageW, LocalSplitMove provides null,
+            CompositionLocalProvider(LocalDensity provides Density(d.density * k, d.fontScale), LocalPicture provides true, LocalPageW provides board.pageW, LocalPageWNow provides null, LocalSplitMove provides null,
                 // (the status bar's room as large as the rest)
                 LocalPageHead provides PageHead(room = status - status / k), LocalPillPlace provides null, LocalTileGrow provides null,
                 LocalWash provides LocalHomeWash.current, LocalWashBreath provides null, LocalCardGlass provides true) {

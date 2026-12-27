@@ -198,6 +198,9 @@ object Outputs {
         else -> OutputLabel("", phone)
     }
 
+    /** What [output] is called wherever another device is named: as [label] names it; "" when it has no name. */
+    fun nameOf(output: OutputDevice, sirens: List<Peer>): String = ownerOf(output, sirens)?.name ?: output.name
+
     /** Another Siren's icon by the form it says it is (a [DeviceForm.Form] name). */
     fun sirenGlyph(form: String): Glyph = DeviceForm.glyph(runCatching { DeviceForm.Form.valueOf(form) }.getOrDefault(DeviceForm.Form.PHONE))
 

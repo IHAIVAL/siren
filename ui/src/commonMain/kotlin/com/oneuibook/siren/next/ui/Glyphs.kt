@@ -54,6 +54,7 @@ fun DrawScope.drawGlyph(g: Glyph, cx: Float, cy: Float, size: Float, color: Colo
     drawIntoCanvas { Glyphs.draw(it.androidCanvas, g, cx, cy, size, color.toArgb()) }
 }
 
+/** One paint and path for every glyph, so one thread draws at a time: the player's buttons, the widgets on their own thread. */
 internal object Glyphs {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
@@ -61,6 +62,7 @@ internal object Glyphs {
     private val round2 = CornerPathEffect(2.2f)
     private val round1 = CornerPathEffect(1.2f)
 
+    @Synchronized
     fun draw(c: Canvas, g: Glyph, cx: Float, cy: Float, size: Float, color: Int) {
         c.save()
         c.translate(cx - size / 2f, cy - size / 2f)
@@ -81,6 +83,7 @@ internal object Glyphs {
      * outline drawn in by the corner's radius and stroked round, so no corner jumps on the way (a short edge only rounds
      * off); the corners on the cut are square while the halves touch, so the two make one clean outline.
      */
+    @Synchronized
     fun playPause(c: Canvas, k: Float, cx: Float, cy: Float, size: Float, color: Int) {
         c.save()
         c.translate(cx - size / 2f, cy - size / 2f)

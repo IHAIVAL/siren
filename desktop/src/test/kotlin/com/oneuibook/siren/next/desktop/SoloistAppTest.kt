@@ -26,6 +26,7 @@ import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
+import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.ui.MenuHost
 import java.awt.EventQueue
@@ -327,6 +328,53 @@ class OnePcTest : PcWindowRig() {
                 assertTrue(app.link.peers.value.isNotEmpty() && !app.link.remote.on)
             }
         } finally { other.close(); wifi.cut() }
+    }
+
+    /** User 12-27 "리모컨에서 음질 보아게 해달라니까": the phone was no remote of the link, but saw the PC, playing lossless, on Spotify Connect. */
+    @Test fun `a phone that sees this PC on Spotify Connect shows what its songs come in here`() {
+        listed = hifi
+        signIn()
+        soloist.given()
+        EventQueue.invokeAndWait { app.device.begin(true) }
+        waitFor("Soloist") { app.soloist.ready }
+        val phone = phone()
+        // (of the two apps on this machine the one made last says what Spotify's songs come in)
+        val was = Quality.ofSpotify
+        Quality.ofSpotify = { app.device.quality }
+        /** Spotify tells the phone of [song] on this PC. */
+        fun sees(song: String) = EventQueue.invokeAndWait {
+            phone.connect.applyApi(JSONObject(player!!.toString()).apply { getJSONObject("item").put("id", song).put("uri", "spotify:track:$song").put("name", "Song $song") }, android.os.SystemClock.elapsedRealtime())
+        }
+        fun shown() = Quality.of(phone.store.value)?.steps()?.first()
+        try {
+            answers(hifi, playing = true)
+            soloist.say(soloist.playing(tier = "unknown", bits = "null"))
+            waitFor("the song here") { app.store.value.run { track?.title == "Song a" && playback.playing && !output.remote } }
+            sees("a")
+            assertEquals(OutputDevice.Kind.CONNECT to "Speaker", phone.store.value.output.run { kind to type })
+            assertFalse(phone.link.remote.on)
+            waitFor("what this PC says") { phone.link.peers.value.single().title == "Song a" }
+            assertNull("not known yet: nothing is claimed", shown())
+            // (it is known in the song's middle, and nothing else changes with it)
+            soloist.say(soloist.playing())
+            waitFor("its quality") { shown() == "FLAC 24bit/44.1kHz" }
+
+            // The next song, which this PC tells of before Spotify does: the figures are never the other song's
+            soloist.say(soloist.playing("b", 0, tier = "very_high", bits = "null"))
+            waitFor("the next song here") { phone.link.peers.value.single().run { title == "Song b" && sounds != null } }
+            assertEquals("FLAC 24bit/44.1kHz", shown())
+            sees("b")
+            waitFor("its quality") { shown() == "Vorbis 320kbps" }
+
+            // The link rests: what was told of the song stays with it, and nothing is claimed of another
+            wifi.shut = true
+            wifi.cut()
+            waitFor("the PC out of reach") { phone.link.peers.value.isEmpty() }
+            assertEquals("Vorbis 320kbps", shown())
+            sees("c")
+            waitFor("the song after it") { phone.store.value.track?.title == "Song c" }
+            assertNull(shown())
+        } finally { Quality.ofSpotify = was; phone.close(); wifi.cut() }
     }
 
     @Test fun `this PC goes by its own name on Spotify Connect`() {

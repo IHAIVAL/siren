@@ -126,7 +126,7 @@ internal fun likedCount(m: BrowseModel, mode: BrowseMode): Int? = when (mode) {
 
 /** The user's playlists, albums or artists as [mode] has them; more is read as [state] nears its end, but not while it is [resting]. */
 @Composable
-internal fun rememberKept(m: BrowseModel, kind: String, mode: BrowseMode, state: LazyListState, resting: Boolean = false): Kept = when (mode) {
+internal fun rememberKept(m: BrowseModel, kind: String, mode: BrowseMode, state: () -> LazyListState, resting: Boolean = false): Kept = when (mode) {
     BrowseMode.UNIFIED -> every(m, kind)
     BrowseMode.LOCAL -> if (kind == Keeps.PLAYLISTS) mine(m) else here(m, kind)
     BrowseMode.YTM -> ytm(m, kind)
@@ -163,7 +163,7 @@ private fun here(m: BrowseModel, kind: String): Kept {
 }
 
 @Composable
-private fun spotify(m: BrowseModel, kind: String, state: LazyListState, resting: Boolean): Kept {
+private fun spotify(m: BrowseModel, kind: String, state: () -> LazyListState, resting: Boolean): Kept {
     if (!m.loggedIn()) return Kept(emptyList(), signIn = Source.SPOTIFY)
     // (read once: again when home is pulled down, a playlist is made here, or someone else signs in)
     val who by m.profile.collectAsState()

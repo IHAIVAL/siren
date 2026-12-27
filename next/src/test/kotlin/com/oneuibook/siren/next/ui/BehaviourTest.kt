@@ -908,17 +908,16 @@ abstract class BehaviourRig {
                             (kind() != WindowKind.FOLD_SPLIT || e > 0f || (kotlin.math.abs(inset - 33f) < 2f &&
                                 lo.lyricsSp == com.oneuibook.siren.next.layout.LyricsLook.bigSp(w / 2f - 16f) && (w / 2f - 16f >= 400f || lo.lyricsSp <= 22.5f))),
                         "plateau.h=${lo.plateau.h} want=$want aa=$aa2 right=$right paneR=${lo.pane.r} inset=$inset sp=${lo.lyricsSp}")
-                    // SP1 (2.0.0 b68 item 2 P5, user "재생중이 낮아져서 핸들이랑 사각형 위쪽만 보이게"): the strip's top peeks
-                    // STRIP_PEEK over its old foot, the plateau STRIP_DOCK_GAP over it (8dp until user 12-12 "플래토 아래 여백
-                    // 좀 좁지 않나"); a tap on that top raises the queue
-                    val ls = lay().strip
-                    val peek = lo.pane.b - ls.t
-                    tap(ls.cx, ls.t + 8f)
+                    // SP1 (user 12-27 "플레이어 걍 좀 더 아래로 붙이자 핸들 치우고"; until then the strip's top 20dp stayed): no
+                    // strip, the plateau down at the foot, and a swipe up from where the handle stood raises the queue
+                    val was = lay()
+                    val from = was.queueFrom
+                    if (from != null) drag(was.plateau.cx, from.t + 8f, was.plateau.cx, from.t - 220f)
                     settle(900)
                     val up = motion.sheet.value
-                    check("SP1", "가사 화면: 재생 중 줄은 윗부분 20dp만 보이고, 그걸 누르면 대기열",
-                        up >= 0.99f && !motion.info && ls.t - lo.plateau.b in (com.oneuibook.siren.next.layout.Classic.STRIP_DOCK_GAP - 0.5f)..(com.oneuibook.siren.next.layout.Classic.STRIP_DOCK_GAP + 0.5f) && ls.b > lo.pane.b - 1f,
-                        "sheet=$up info=${motion.info} strip=$ls plateau=${lo.plateau} peek=$peek")
+                    check("SP1", "가사 화면: 재생 중 줄과 손잡이 없이 플래토가 아래에, 그 자리에서 위로 밀면 대기열",
+                        up >= 0.99f && !motion.info && was.stripAlpha < 0.01f && was.strip.t >= was.pane.b - 1f,
+                        "sheet=$up info=${motion.info} strip=${was.strip} a=${was.stripAlpha} plateau=${was.plateau} from=$from")
                     back(); settle(900)
                 }
             }

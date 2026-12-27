@@ -487,4 +487,13 @@ class CanvasStoreTest {
         r.now += CanvasStore.NONE_MS + 1
         assertNull(r.store.said(b))
     }
+
+    /** The songs the self test may ask for again: only those with a clip, the newest first. */
+    @Test fun theSongsWithAClipNewestFirst() {
+        val r = Rig()
+        r.answers = { CanvasStore.Answer(if (it.endsWith(b)) null else clipUrl) }
+        for (k in listOf(a, b, c)) { r.now += 1000; r.store.follow(state(k)) }
+        assertEquals(listOf(c, a), r.store.withClip(3))
+        assertEquals(listOf(c), r.store.withClip(1))
+    }
 }

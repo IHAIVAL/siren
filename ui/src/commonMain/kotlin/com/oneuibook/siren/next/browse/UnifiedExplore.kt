@@ -128,7 +128,7 @@ object UnifiedExplore {
             }
             if (again == null) return@Row
             Box(Modifier.padding(start = 8.dp).testTag(TAG_AGAIN)) {
-                if (LocalPageW.current >= WORDS_DP) RefreshChip(again)
+                if (byPageW { it >= WORDS_DP }) RefreshChip(again)
                 else {
                     val look = LocalLook.current
                     val name = stringResource(R.string.exp_refresh)

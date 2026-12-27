@@ -334,7 +334,7 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boole
             BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = if (gone) look.text3 else look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         RowTail {
-        if (cols.album > 0f) AlbumCell(it.albumName, cols, way?.album ?: Modifier)
+        if (cols.album) AlbumCell(it.albumName, cols, way?.album ?: Modifier)
         LikedMark(liked, cols, way)
         // (old sourceBadgeView: the source's colour at 22 % (14 % light) inside, 36 % on the rim, its icon at 12.5dp)
         // (b97, user 12-12 "위에건 유튜브 뮤직인데 스포티 로고로 뜸": each entry's own source; YouTube Music's red play mark)

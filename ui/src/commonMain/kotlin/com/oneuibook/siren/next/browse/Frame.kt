@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
@@ -172,13 +171,13 @@ internal fun PageFrame(
     val pullConn = remember(onRefresh) { onRefresh?.let { pull.connection(dens.density, scope, { busy() }, { desk?.mouse == true }, it) } }
     // (the split's opening: the background's glows and the account picture go to where the narrower page has them)
     val move = LocalSplitMove.current
-    var pageW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var barW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // (2.5.1 A-2, design C: on home the page's background, its wash, is what the cards' frosted glass blurs, kept as a
     // source of its own under the list; elsewhere there is none and the cards stay as they were)
     // (over the playing cover there is nothing to blur: that is a blurred picture already)
     val cardBack = if (LocalCardGlass.current && !look.sheer) rememberHazeState() else null
     val pulls = columns?.rememberPulls()
-    Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }.then(desk?.wheel(state) ?: Modifier)) {
+    Box(Modifier.fillMaxSize().then(desk?.wheel(state) ?: Modifier)) {
         val breath = LocalWashBreath.current
         val washWidth: (Float) -> Float = { full -> move?.let { it.areaAt(full / dens.density) * dens.density } ?: full }
         // (2.5.2 R4: the glass cards blur a wash that holds still, at the breath's middle; the breathing wash is drawn over
@@ -259,7 +258,11 @@ internal fun PageFrame(
             pin()
         }
         else if (pin != null && pinStart > 0.dp) Box(Modifier.pageStart(head).padding(remember(padding, top) { FootPadding(PaddingValues(top = top + 64.dp)) { padding.calculateBottomPadding() } }).width(pinStart).fillMaxHeight()) { pin() }
-        Row(Modifier.pageStart(head).fillMaxWidth().padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.pageStart(head).fillMaxWidth().layout { m, c ->
+            // (as wide as it is laid out on this very frame: the button at its end goes by it)
+            val p = m.measure(c); barW = p.width
+            layout(p.width, p.height) { p.place(0, 0) }
+        }.padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack, tip = stringResource(R.string.a11y_back)).semantics { contentDescription = "back" }
                 .then(if (roundBar) Modifier.background(roundTint(look), SquircleShape) else Modifier),
                 contentAlignment = Alignment.Center) { Icon(BIcon.BACK, look.text, Modifier.size(24.dp)) }
@@ -268,7 +271,7 @@ internal fun PageFrame(
             }
             // (at the page's right end; on the split's way open it goes with the player to where the narrower page has it)
             if (avatar != null && head.avatar && columns?.f?.low != true) Box(Modifier.graphicsLayer {
-                val w = pageW - (head.start + head.end).toPx()
+                val w = barW.toFloat()
                 translationX = move?.let { it.at(w / density, 0f, it.toW * density - w) } ?: 0f
             }.testTag(TAG_AVATAR).padding(end = 16.dp)) { avatar() }
         }
@@ -288,9 +291,11 @@ internal fun PageFrame(
  * what stands at their sides ([start] the tablet's library, [end] the bar standing at the right). A page's background goes on
  * under it all; what is on the page starts beside and below it.
  */
-class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true, val start: Dp = 0.dp,
+open class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true,
+               /** Beside the library's column these two go with the handle, and are to be read where things are laid out. */
+               open val start: Dp = 0.dp,
                /** Less than none: the page is laid out wider than its area has room for, and goes on under the player ([com.oneuibook.siren.next.layout.LibraryColumn.PAGE_MIN]). */
-               val end: Dp = 0.dp,
+               open val end: Dp = 0.dp,
                /** What of the window is not the page's while no player stands beside it. */
                val whole: Dp = start + end,
                /** A rail's cards are at least this wide, dp. */

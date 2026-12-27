@@ -205,6 +205,13 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         )
         val kind = WindowKind.of(win)
         split = kind.split
+        // (what a frame record says of the window it was taken in)
+        androidx.compose.runtime.DisposableEffect(win.w, win.h, kind) {
+            com.oneuibook.siren.next.ci.Conditions.window = {
+                "window ${Math.round(win.w)} x ${Math.round(win.h)} dp, ${kind.name.lowercase()}" + if (!kind.split) "" else if (motion.expand.value > 0.5f) ", the player all over it" else ", the player beside the pages"
+            }
+            onDispose { }
+        }
         // a split window shows the player beside the pages once something plays (again when the window becomes a split);
         // dragged away by its handle it stays away until the music bar or a song brings it back (b19 item 6)
         val hasTrack = s.track != null
@@ -319,11 +326,12 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             // (the pages make room for the player beside them once it is there, not on its way: b32 item 2; the music bar
             // is drawn until the player growing out of it covers it)
             val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }
-            PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }, keepPages = true) { mod, besideW ->
+            PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }, keepPages = true) { mod, room ->
                 val lines = remember(win) { com.oneuibook.siren.next.layout.SplitShare.pageWidths(kind, win.w) }
-                if (besideW > 0f) column?.beside(besideW)
-                val move = remember(besideW, motion, lines, column) {
-                    if (besideW <= 0f) null else column?.move(besideW) ?: com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines)
+                val besideW by remember(room, lines, column) { androidx.compose.runtime.computedStateOf { room.beside().let { column?.rest(it) ?: com.oneuibook.siren.next.browse.SplitMove.rest(it, lines) } } }
+                remember(room, column) { column?.beside(room) }
+                val move = remember(besideW, motion, lines, room, column) {
+                    if (besideW <= 0f) null else column?.move(besideW, room.beside) ?: com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines, room.beside)
                 }
                 // (b83 item 7: an album page's moving cover stops under the player: a phone's player over the pages, the
                 // split's player at full screen)
@@ -331,7 +339,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                     if (besideW > 0f) ({ motion.expand.value >= 1f }) else ({ motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE })
                 }
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
-                    Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured, column = column,
+                    Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured, pageW = room.now, column = column,
                         row = { back -> com.oneuibook.siren.next.ui.PlayBar(app, win, motion, back, plateau, lift, letGo) }) { motion.run(motion.open, 1f) }
                 }
             }
@@ -359,6 +367,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             MenuLayer(menus, dark)
             // (user 12-07: the web player's sign-in is required; over everything until it is there)
             com.oneuibook.siren.next.browse.WebSignInGate(m)
+            com.oneuibook.siren.next.ci.WayTrialLayer(app, motion)
         }
     }
     }

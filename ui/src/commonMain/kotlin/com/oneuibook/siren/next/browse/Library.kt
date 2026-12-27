@@ -153,7 +153,7 @@ class Listing(private val m: BrowseModel, private val kind: String) {
 
 /** The list [kind], a page read now and the next ones as [state] nears its end; read anew for another [key]. */
 @Composable
-fun rememberListing(m: BrowseModel, kind: String, state: androidx.compose.foundation.lazy.LazyListState, key: Any = kind, /** Nothing more is asked for: what [state] shows is only a part of the list. */ resting: Boolean = false): Listing {
+fun rememberListing(m: BrowseModel, kind: String, /** The list on the screen that shows it. */ state: () -> androidx.compose.foundation.lazy.LazyListState, key: Any = kind, /** Nothing more is asked for: what [state] shows is only a part of the list. */ resting: Boolean = false): Listing {
     val l = remember(key) { Listing(m, kind) }
     val asked = remember(l) { intArrayOf(-1) }
     PageEffect(l, l.attempt) { if (asked[0] == l.attempt) l.again() else { asked[0] = l.attempt; l.failed = null; l.more() } }
@@ -164,7 +164,7 @@ fun rememberListing(m: BrowseModel, kind: String, state: androidx.compose.founda
         kotlinx.coroutines.delay(maxOf(f.waitMs, 5_000L) + 500)
         l.attempt++
     }
-    val nearEnd by remember(state) { computedStateOf { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 8 } }
+    val nearEnd by remember(state) { computedStateOf { state().layoutInfo.let { (it.visibleItemsInfo.lastOrNull()?.index ?: 0) >= it.totalItemsCount - 8 } } }
     PageEffect(l, nearEnd && !resting, l.all.size) { if (nearEnd && !resting && l.all.isNotEmpty()) l.more() }
     return l
 }
@@ -180,7 +180,7 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
     val title = r.title.ifEmpty { if (r.kind == "liked") ctx.getString(R.string.lib_liked) else "" }
     val state = rememberLazyListState()
     val tracks = Listings.isTracks(r.kind)
-    val list = rememberListing(m, r.kind, state, r)
+    val list = rememberListing(m, r.kind, { state }, r)
     val all = list.all
     if (tracks && tabled()) { ListingTable(m, a, r.kind, title, padding, list, state, liked); return }
     // (a bottom-bar place: the tab's first page, big title and the account button, no back)

@@ -81,7 +81,7 @@ data class PlayerLayout(
     /** The now-playing strip under the plateau (old actionPill / wideStrip) and ⋮ at the player's top right (old more). */
     val strip: Box = Box(0f, 0f, 0f, 0f),
     val stripAlpha: Float = 0f,
-    /** The strip's cover, texts and output icon (b68 P3: on the one-column lyrics page only its glass and handle peek). */
+    /** The strip's cover, texts and output icon. */
     val stripContent: Float = 1f,
     /** The strip's look: the phone's sheet head (grabber, two lines) or the wide capsule (one line). */
     val stripWide: Float = 0f,
@@ -196,6 +196,17 @@ data class PlayerLayout(
     /** Where the pane's content is laid out. */
     val content: Box get() = frame ?: pane
 
+    /**
+     * Where a swipe up raises the queue, not the song info: the strip; on the one-column lyrics page, where that is out of
+     * the pane, the pane's foot while the controls show ([Layout.QUEUE_FOOT]). Null: nowhere.
+     */
+    val queueFrom: Box? get() = when {
+        stripAlpha > 0.5f -> strip
+        headerAlpha > 0.5f && plateauAlpha > 0.5f ->
+            Box(content.l, plateau.b + (if (form.spread) Classic.BARE_LIFT else 0f) - Layout.QUEUE_FOOT, content.r, content.b)
+        else -> null
+    }
+
     /** Where a video's picture stands: round [cover], its middle square ([VideoPlace]); the cover itself where none shows. */
     val picture: Box get() = VideoPlace.picture(cover, shape)
 
@@ -272,8 +283,11 @@ object Layout {
     const val FLOAT = 8f
     /** The lyrics page's controls drop this far as they leave (docs/LYRICS_CONTROLS_PLAN.md §1). */
     const val CONTROLS_DROP = 12f
-    /** On the one-column lyrics page the strip goes down and only this much of its top stays over its old foot (b68 P1). */
-    const val STRIP_PEEK = 20f
+    /**
+     * On the one-column lyrics page a swipe up that begins from this far over the strip's foot line down to the pane's
+     * foot raises the queue: where the strip's handle stood until 12-27 ([PlayerLayout.queueFrom]).
+     */
+    const val QUEUE_FOOT = 20f
     /** The lines fade out over this much above [PlayerLayout.lyricsFoot] (plan C4). */
     const val LYRICS_FOOT_FADE = 24f
     /** Free height beside the cover under which nothing goes above it (old TOP_SHARE_MIN_FREE_DP). */
@@ -780,11 +794,11 @@ object Layout {
         // the buttons' row float over the lines and leave a while after the last touch, fading and dropping 12dp; the
         // queue raised from the lyrics always has its block)
         val hide = l * (1f - p.controls) * (1f - p.sheet)
-        // (2.0.0 b68 item 2 P1–P2, user "가사창 들어가면 플래토랑 같이 재생중이 낮아져서 핸들이랑 사각형 위쪽만 보이게": on
-        // the lyrics page the strip goes down until only its top STRIP_PEEK stays over its old foot, and the plateau comes
-        // down with it, the 8dp between them kept; the lines show that much further down. Was: the strip faded where it was)
-        // (§1: no strip, nothing to peek: the plateau stays at its foot line)
-        val drop = if (r.stripOn) maxOf(0f, r.strip.h - STRIP_PEEK) * l else 0f
+        // (user 12-27 "플레이어 걍 좀 더 아래로 붙이자 핸들 치우고", on the lyrics page: the strip goes down out of the pane,
+        // its handle with it, and the plateau comes down to the strip's foot line, where it stands with the strip off
+        // (Classic.stripOff); the lines show that much further down. Was, 2.0.0 b68 P1-P2: the strip's top 20dp stayed)
+        val drop = if (r.stripOn) maxOf(0f, r.strip.b - r.card.b - (if (r.faceOff) Classic.BARE_LIFT else 0f)) * l else 0f
+        val stripDrop = if (r.stripOn) maxOf(0f, pane.b - r.strip.t) * l else 0f
         // (b67, user "축소 플래토 안하기로 했잖아": the lyrics page keeps the whole plateau, title rows and all, the one
         // plateau of every page; it still floats over the lines and leaves with the controls)
         val plateauLy = plateauFull.offset(0f, drop)
@@ -822,8 +836,8 @@ object Layout {
         // as large as it is and as wide, its text on the title's edge; was: it faded, a small one-line copy in the block)
         val raised = r.preview.offset(mini.l + PlateauRows.PAD - r.preview.l, mini.t + PlateauRows.MINI_LYRIC - r.preview.b)
         val stripUp = r.strip.offset(0f, head - r.strip.t)
-        // (P5: the queue raised from the lyrics page rises from the lowered strip)
-        val stripLy = r.strip.offset(0f, drop)
+        // (the queue raised from the lyrics page rises from the pane's foot)
+        val stripLy = r.strip.offset(0f, stripDrop)
         val strip = lerp(stripLy, stripUp, s)
         // (docs/CIDER_MOTION_PLAN.md 6: one size all the way, hanging from the sheet's head, so the list is laid out once and only moved.
         // Was: from the pane's foot up, growing, laid out again on every frame)
@@ -843,10 +857,9 @@ object Layout {
             // header and the small cover leave with the sheet coming up, as ⋮ does)
             header = Box(thumb.r + 14f, thumb.t, more.l - 2f, thumb.b), headerAlpha = fadeIn(l) * (1f - s), chipsAlpha = fadeIn(l),
             thumbK = 1f - l * s,
-            // (P3–P4: what is inside the strip fades with the lyrics, its glass and handle stay and leave with the plateau
-            // when the controls hide; the queue's head shows them again)
+            // (the strip fades with the lyrics as it goes down, what is inside it too; the queue's head shows it again)
             // (§1: with the strip off it shows only as the queue sheet's head, coming up from under the plateau with it)
-            strip = strip, stripAlpha = if (r.stripOn) 1f - hide else s, stripContent = 1f - l * (1f - s), stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
+            strip = strip, stripAlpha = if (r.stripOn) lerp(1f - l, 1f, s) else s, stripContent = 1f - l * (1f - s), stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
             pour = l, pourAt = r.cover, queueAlpha = s,
             more = more, moreAlpha = 1f - s,
         )

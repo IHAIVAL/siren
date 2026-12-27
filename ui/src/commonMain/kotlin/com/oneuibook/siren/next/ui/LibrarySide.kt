@@ -154,10 +154,16 @@ private val KeptItem.place: String get() = shared?.let { "shared:$it" } ?: item.
  * the way moves and fades them, and composes nothing.
  *
  * [h]: the pages' height, dp; [page]: how wide a page is beside it, another with every frame the handle moves; [song]: there is one, so that with the player down it ends
- * over the row that plays ([PlayBar]); [beside]: the player stands beside them.
+ * over the row that plays ([PlayBar]).
  */
 @Composable
-internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: () -> Float, song: Boolean, beside: Boolean, back: HazeState, raise: () -> Int) {
+internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: () -> Float, song: Boolean, back: HazeState, raise: () -> Int) =
+    // (a step between, that reads nothing: the pages' box is composed for every width the handle gives it, and what is called
+    // straight from there is composed along as soon as anything it derives a value from has moved, another value or not)
+    Side(app, a, way, win, h, page, song, back, raise)
+
+@Composable
+private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: () -> Float, song: Boolean, back: HazeState, raise: () -> Int) {
     val m = app.browse
     val theme by m.app.theme.collectAsState()
     val accentKey by m.app.accentKey.collectAsState()
@@ -168,18 +174,18 @@ internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: W
     val heard by remember(app) { app.store.state.map { it.heard() }.distinctUntilChanged() }.collectAsState(app.store.value.heard())
     val pen = rememberSearchPen(m, dark, look.accent)
     val searchOn = m.tab == Tab.SEARCH
-    val rail = beside && !way.named
     // (the one field is at the column's top, and by a rail in a pill at the page's foot, while that is there)
-    val searchNow = animateFloatAsState(if (searchOn && rail) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")
+    val foot by remember(m, way) { computedStateOf { m.tab == Tab.SEARCH && way.rail } }
+    val searchNow = animateFloatAsState(if (foot) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")
     val fades by remember { computedStateOf { searchNow.value > 0.01f } }
-    val low = fades || rail && searchOn
+    val low = fades || foot
     pen.Comes(searchOn, { app.store.value.playback.playing }, stays = true)
     Moves(pen, low)
     var kind by remember { mutableStateOf(m.prefs.getString(PREF_KIND, null)?.takeIf { k -> KINDS.any { it.first == k } } ?: Keeps.PLAYLISTS) }
     val names = rememberLazyListState()
     val icons = rememberLazyListState()
     val mode = m.mode
-    val kept = key(kind) { rememberKept(m, kind, mode, if (rail) icons else names) }
+    val kept = key(kind) { rememberKept(m, kind, mode, { if (way.rail) icons else names }) }
     if (mode == BrowseMode.UNIFIED || mode == BrowseMode.LOCAL) rememberLikes(m, shown = false)
     val word = LocalContext.current.let { c -> { id: Int -> c.getString(id) } }
     val liked = Keeps.route(m, Keeps.LIKED, word)
@@ -209,9 +215,7 @@ internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: W
                     Names(side, a, names, Modifier.weight(1f)) { k -> kind = k; m.prefs.edit().putString(PREF_KIND, k).apply() }
                 }
             }
-            // (made before the player opens beside it, not on its way)
-            val railed by remember(way) { computedStateOf { !way.named || way.names() < 1f } }
-            if (railed) WhileSeen({ way.names() < 1f }, Modifier.wide(LibraryColumn.RAIL_W - SIDE - GAP).graphicsLayer { alpha = (1f - way.names() / 0.6f).coerceIn(0f, 1f) }) {
+            WhileSeen({ way.names() < 1f }, Modifier.wide(LibraryColumn.RAIL_W - SIDE - GAP).graphicsLayer { alpha = (1f - way.names() / 0.6f).coerceIn(0f, 1f) }) {
                 Icons(side, icons, searchOn) { if (searchOn && m.stack().isEmpty()) pen.write() else { if (!searchOn) Haptics.play(view, Haptics.Kind.TAB); m.show(Tab.SEARCH, emptyList()) } }
             }
         }

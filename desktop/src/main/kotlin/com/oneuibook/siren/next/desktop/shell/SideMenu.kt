@@ -142,7 +142,7 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
     // (the icons are the playlists', as they always were)
     val kind = if (names) shell.keeps else Keeps.PLAYLISTS
     val find = remember { Finding() }
-    val kept = key(kind) { rememberKept(m, kind, mode, list, resting = find.on) }
+    val kept = key(kind) { rememberKept(m, kind, mode, { list }, resting = find.on) }
     val fixed = remember(app, mode) { listOf(ThisPc.KIND, "settings", "preview") + listOf(Keeps.LIKED, Keeps.ALBUMS, Keeps.ARTISTS).map { Keeps.route(app, it).kind } }
     // (only the place it plays from: the rest of the player's state is another with every second)
     val from by remember(app) { app.store.state.map { it.playsFrom() }.distinctUntilChanged() }.collectAsState(app.store.value.playsFrom())

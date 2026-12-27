@@ -59,7 +59,7 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         // (another device plays: what comes out of it is its own)
         if (s.output.elsewhere) {
             host.pop(listOf(MenuEntry(if (from == null) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, from), BIcon.WAVE),
-                MenuEntry(str(R.string.snd_switch_output), glyph = app.glyphOf(s.output)) { output() }), heading = str(R.string.quality_remote, s.output.name), anchor = host.anchor("quality"))
+                MenuEntry(str(R.string.snd_switch_output), glyph = app.glyphOf(s.output)) { output() }), heading = str(R.string.quality_remote, Outputs.nameOf(s.output, app.link.peers.value)), anchor = host.anchor("quality"))
             return
         }
         // (the way to lossless, where songs come in less though it is on)

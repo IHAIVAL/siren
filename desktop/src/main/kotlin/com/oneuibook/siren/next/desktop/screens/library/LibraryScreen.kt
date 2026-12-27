@@ -57,7 +57,7 @@ import com.oneuibook.siren.next.state.Source
 internal fun LibraryScreen(app: PcApp, a: BrowseActions, kind: String, mode: BrowseMode, w: Float) {
     val m = app.browse
     val list = rememberLazyListState()
-    val kept = rememberKept(m, kind, mode, list)
+    val kept = rememberKept(m, kind, mode, { list })
     var chip by rememberSaveable(kind) { mutableStateOf("") }
     val rows = remember(kept.rows, chip) { kept.rows?.filter { it.of(chip) } }
     val own by app.folders.state.collectAsState()

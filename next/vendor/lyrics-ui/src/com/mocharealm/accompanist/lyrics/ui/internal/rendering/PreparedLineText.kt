@@ -355,13 +355,13 @@ private fun BandText(
     // (Siren, 2.0.1 b69 L4 (a): the line layers on screen, for the frame report)
     DisposableEffect(Unit) { LyricsHooks.lineLayers++; onDispose { LyricsHooks.lineLayers-- } }
     // (Siren, 2.0.1 L4 b: a measurement may draw the bands without their layers, or without glow)
-    val ownLayer = LyricsHooks.probe != LyricsHooks.PROBE_NO_LINE_LAYERS
+    val ownLayer = !LyricsHooks.out(LyricsHooks.PROBE_NO_LINE_LAYERS)
     Box(
         Modifier.fillMaxWidth()
             .height(with(density) { height.toDp() })
             .then(if (ownLayer) Modifier.graphicsLayer() else Modifier)
             .drawWithCache {
-                val glow = LyricsHooks.probe != LyricsHooks.PROBE_NO_GLOW && LyricsHooks.blurs
+                val glow = !LyricsHooks.out(LyricsHooks.PROBE_NO_GLOW) && LyricsHooks.blurs
                 val alignedGlows =
                     alignedLayers?.takeIf { glow && showAligned && it.hasGlow }?.let {
                         traceLyrics("Lyrics.layerCache") { RowGlowLayers(this, it) }
@@ -480,7 +480,7 @@ private fun BandRenderEnv.blend(blending: Boolean, reveal: Float, aligned: Boole
  */
 internal fun captionK(playback: LyricsPlaybackState, line: PreparedLine, now: () -> Int): Float {
     LyricsHooks.captionDraws++
-    if (!playback.line(line).captionSung.value || LyricsHooks.probe == LyricsHooks.PROBE_CAPTION_FROZEN) return 0f
+    if (!playback.line(line).captionSung.value || LyricsHooks.out(LyricsHooks.PROBE_CAPTION_FROZEN)) return 0f
     LyricsHooks.captionClockReads++
     return captionProgress(line.source, now())
 }
@@ -515,7 +515,7 @@ internal fun DrawScope.drawCaption(
     }
     val dim = activeColor.copy(alpha = activeColor.alpha * FocusedRowUnlitAlpha)
     // (Siren, b68 K2: a device measures the lines without the caption's lit part)
-    if (k <= 0f || LyricsHooks.probe == LyricsHooks.PROBE_NO_CAPTION_FILL) drawText(layout, dim)
+    if (k <= 0f || LyricsHooks.out(LyricsHooks.PROBE_NO_CAPTION_FILL)) drawText(layout, dim)
     else drawCaptionLit(layout, activeColor, dim, k)
 }
 

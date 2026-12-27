@@ -122,20 +122,37 @@ val LocalWin = androidx.compose.runtime.staticCompositionLocalOf<Win?> { null }
 /**
  * The pages making room for the player that opens beside them (the split): they keep the whole window until it is
  * there (b32 item 2), and on the way what would jump at that moment goes to its place with the player, [k] 0 … 1 (the
- * finger's own way when the bar is pulled up), toward the page [toW] dp wide (b42, user "최근재생이 움직이는 애니메이션이
+ * finger's own way when the bar is pulled up), toward the page [toW] dp wide, a width it rests at ([rest]) (b42, user "최근재생이 움직이는 애니메이션이
  * 하단바 올라오고 나서 움직이는데 하단바 움직임에 맞춰서" / "계정 프로필 순간이동" / "배경색도 자연스러운 이동").
  */
 class SplitMove(val k: () -> Float, val toW: Float,
                 /** The page's widths with the handle between it and the player on a line, the widest first ([SplitShare.pageWidths]); empty: there are no lines. */
                 val lines: List<Float> = emptyList(),
+                /** The page's width beside the player on this frame, its handle between two lines too: to be read where things are laid out. */
+                val now: () -> Float = { toW },
                 /** The pages' area there, over which a page's background goes: the page and the library's column beside it ([com.oneuibook.siren.next.ui.ColumnWay]). */
                 val area: Float = toW) {
     /** A length that is [full] in a page [pageW] wide and [to] beside the player, now. Nothing moves in a page already that narrow. */
     fun at(pageW: Float, full: Float, to: Float): Float = if (pageW <= toW + 1f) full else full + (to - full) * k().coerceIn(0f, 1f)
     /** How wide the background of a page is now whose area is [full]. */
     fun areaAt(full: Float): Float = if (full <= area + 1f) full else full + (area - full) * k().coerceIn(0f, 1f)
+
+    companion object {
+        /** The handle is off a line from this on, dp (0.5 until 12-27: the page turns on half the way now, twice as fast for the handle's). */
+        const val LINE_OFF = 0.25f
+
+        /**
+         * The [toW] of a page [now] dp wide beside the player: its line's, and between two lines the widest one's, so that a page
+         * on its way from line to line has nothing to go to, whichever way it goes. It turns once or twice on the way; the
+         * width of each frame was another [SplitMove] for the whole page (docs/STUTTER_ROUND5_PLAN.md W4). [page]: how wide the
+         * page is in an area so wide, where something stands beside it.
+         */
+        fun rest(now: Float, lines: List<Float>, page: (Float) -> Float = { it }): Float =
+            if (now <= 0f || lines.isEmpty()) now else lines.firstOrNull { kotlin.math.abs(page(it) - page(now)) < LINE_OFF } ?: maxOf(now, lines.max())
+    }
 }
-val LocalSplitMove = androidx.compose.runtime.staticCompositionLocalOf<SplitMove?> { null }
+/** Not a static one, as [LocalPageW]: it turns on the way from line to line. */
+val LocalSplitMove = androidx.compose.runtime.compositionLocalOf<SplitMove?> { null }
 
 /**
  * A page's head (cover, title, buttons) laid out for the width the page is going to have beside the player, on the
@@ -150,8 +167,24 @@ fun Modifier.splitWidth(move: SplitMove?): Modifier = if (move == null) this els
     layout(c.maxWidth, p.height) { p.place(0, 0) }
 })
 
-/** The browse pages' width in dp as the shell lays them out (narrower than the window beside the player); 0: unknown. */
-val LocalPageW = androidx.compose.runtime.staticCompositionLocalOf { 0f }
+/** The browse pages' width in dp as the shell lays them out (narrower than the window beside the player); 0: unknown. Not a static one: beside
+ * the player it is another on every frame as the lyrics take the handle along, and only what reads it is composed for it
+ * (docs/STUTTER_ROUND5_PLAN.md W4). */
+val LocalPageW = androidx.compose.runtime.compositionLocalOf { 0f }
+
+/**
+ * [LocalPageW] as [byPageW] watches it, from the shell itself: known before the pages are measured, so the rows of a list too are
+ * composed for it on the frame it is so. Null where only that one is given; whoever gives pages within the pages another width
+ * takes it away.
+ */
+val LocalPageWNow = androidx.compose.runtime.staticCompositionLocalOf<(() -> Float)?> { null }
+
+/** What [of] makes of the pages' width (0: unknown). Whoever asks is composed again only as that is another, not with every width on a way. */
+@Composable
+fun <T> byPageW(of: (Float) -> T): T {
+    val now = LocalPageWNow.current ?: return of(LocalPageW.current)
+    return remember(now, of) { androidx.compose.runtime.computedStateOf { of(now()) } }.value
+}
 
 /**
  * The square card of the rails ([Win.railDp]) for the pages' width now. On the split's way it goes from the whole
@@ -161,16 +194,13 @@ val LocalPageW = androidx.compose.runtime.staticCompositionLocalOf { 0f }
 @Composable
 fun rememberRailDp(): Dp {
     val win = rememberWin()
-    val pageW = LocalPageW.current
     val move = LocalSplitMove.current
     val least = LocalPageHead.current.cards
-    val full = win.railDp(pageW).coerceAtLeast(least)
-    val to = move?.let { win.railDp(minOf(pageW.takeIf { p -> p > 0f } ?: win.w, it.toW)).coerceAtLeast(least) } ?: full
-    if (move == null || to == full) return full.dp
-    val now by remember(move, full, to, pageW) {
-        androidx.compose.runtime.computedStateOf { move.at(if (pageW > 0f) pageW else win.w, full.toFloat(), to.toFloat()).roundToInt() }
-    }
-    return now.dp
+    return byPageW { pageW ->
+        val full = win.railDp(pageW).coerceAtLeast(least)
+        val to = move?.let { win.railDp(minOf(pageW.takeIf { p -> p > 0f } ?: win.w, it.toW)).coerceAtLeast(least) } ?: full
+        if (move == null || to == full) full else move.at(if (pageW > 0f) pageW else win.w, full.toFloat(), to.toFloat()).roundToInt()
+    }.dp
 }
 
 @Composable
@@ -599,7 +629,7 @@ fun TrackRow(
         RowTail {
             AheadMark(ahead, look.text2)
             NetMark(it.id)
-            if (cols.album > 0f) AlbumCell(it.albumName, cols, (way?.album ?: Modifier).alpha(faint))
+            if (cols.album) AlbumCell(it.albumName, cols, (way?.album ?: Modifier).alpha(faint))
             LikedMark(liked, cols, way, say = "liked")
             if (cols.length) LengthCell(it.durationMs, way?.time ?: Modifier)
             if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f)
@@ -655,6 +685,16 @@ private fun PickRow(it: BrowseItem, liked: Boolean, pick: SongPick, e: com.oneui
     }
 }
 
+private val LocalRowsWidth = androidx.compose.runtime.staticCompositionLocalOf<Any?> { null }
+
+/**
+ * For a list in a box measured before it is composed (BoxWithConstraints), whose rows are as wide as [width] says: they are
+ * composed again on the very frame [width] changes, by a local value nobody reads. A list tells its rows of anything new by a
+ * notice, and one given while the frame is being measured is heard on the next: the rows ran a frame behind the page.
+ */
+@Composable
+internal fun RowsFollow(width: Any?, list: @Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(LocalRowsWidth provides width, list)
+
 /** Separator between rows of a card, from the text's start (old: 74dp in, 14dp from the end). */
 @Composable
 fun RowSeparator(start: Dp = 74.dp, end: Dp = 14.dp) {
@@ -687,7 +727,7 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
         val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
         Column {
             if (pages > 1) PageDots(pages, pos, look)
-            LazyRow(state = state, contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp), horizontalArrangement = Arrangement.spacedBy(PAGE_MARGIN.dp),
+            RowsFollow(avail) { LazyRow(state = state, contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp), horizontalArrangement = Arrangement.spacedBy(PAGE_MARGIN.dp),
                 flingBehavior = snap, modifier = Modifier.testTag(TAG_TRACK_PAGES).mouseRail(state, snap)) {
                 itemsIndexed(sheets) { si, sheet ->
                     Row(Modifier.width(avail.dp), horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
@@ -708,7 +748,7 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
                         }
                     }
                 }
-            }
+            } }
         }
     }
 }

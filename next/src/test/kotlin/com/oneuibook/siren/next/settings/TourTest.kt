@@ -80,6 +80,11 @@ class TourTest {
             News.markSeen(f.prefs, "3.6")
             assertFalse(News.shouldAutoShow(f.prefs, "3.6"))
             assertTrue("the next version's page", News.shouldAutoShow(f.prefs, "3.7"))
+            // (dates since 12-27: a January's cards come after a December's)
+            for ((was, now) in listOf("3.15" to "26.1227", "26.1227" to "26.1231", "26.1231" to "27.0105", "27.0105" to "27.1001")) {
+                News.markSeen(f.prefs, was); assertTrue("$now after $was", News.shouldAutoShow(f.prefs, now))
+                News.markSeen(f.prefs, now); assertFalse("not $was after $now", News.shouldAutoShow(f.prefs, was))
+            }
             // (the cards have a version of their own, not the app's: who has seen them is not shown them again by a
             // build without new ones)
             assertEquals("the cards' version", "3.15", News.CURRENT)

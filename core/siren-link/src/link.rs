@@ -161,7 +161,7 @@ pub enum Pairing {
 }
 
 /// What the screens show of the link.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Status {
     /// The user's other Sirens in reach.
     pub peers: Vec<Peer>,
@@ -1097,12 +1097,14 @@ impl Desk {
         };
         // (a remote does not offer its song: the device playing it does)
         if self.remote.is_none() {
+            let own = self.me.shell.spotify_quality();
             self.me.store.with(|s| {
                 if let Some(t) = &s.track {
                     p.title.clone_from(&t.title);
                     p.artist.clone_from(&t.artist);
                     p.playing = s.playback.playing;
                 }
+                p.sounds = session::sounds(s, own);
             });
         }
         self.talk(|h, now| h.set_me(p, now));

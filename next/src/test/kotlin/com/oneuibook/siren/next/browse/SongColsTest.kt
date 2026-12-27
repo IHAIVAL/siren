@@ -45,10 +45,12 @@ class SongColsTest {
 
     @Test fun fromWhichWidth() {
         assertEquals(SongCols.NONE, SongCols.of(389f, true))
-        assertEquals(SongCols(0f, true), SongCols.of(465f, true))
+        assertEquals(SongCols(album = false, length = true), SongCols.of(465f, true))
         for (w in listOf(622f, 667f, 1136f)) {
-            assertEquals(SongCols(w * 0.27f, true), SongCols.of(w, true))
-            assertEquals("an album's own songs", SongCols(0f, true), SongCols.of(w, false))
+            assertEquals(SongCols(album = true, length = true), SongCols.of(w, true))
+            assertEquals("an album's own songs", SongCols(album = false, length = true), SongCols.of(w, false))
+            // (its part of the row goes with the row, as the handle does)
+            assertEquals(w * 0.27f, SongCols.of(w, true).copy(row = { w }).albumW(), 0f)
         }
     }
 }

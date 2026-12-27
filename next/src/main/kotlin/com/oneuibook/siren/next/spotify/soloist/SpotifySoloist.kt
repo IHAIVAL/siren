@@ -65,6 +65,8 @@ open class SpotifySoloist(
         fun onNothingLoaded() {}
         /** Soloist did not do [command] ("seek", "pause", …). */
         fun onRefused(command: String) {}
+        /** [quality] changed, after the song it is of was told. */
+        fun onQuality() {}
         /** It is [resting] from now on; [onEnd] is not told then. */
         fun onRest() {}
     }
@@ -320,9 +322,11 @@ open class SpotifySoloist(
             else if (was.loggedIn == null) { val mine = turn; later(times.login) { if (mine == turn && now.loggedIn == false) lost(Step.PAIRING, now) } }
         }
         val q = if (n.active && n.status != Status.IDLE) n.quality() else null
-        if (q != quality) quality = q
+        val other = q != quality
+        if (other) quality = q
         if (q != null) lastTier = n.tierWord + (q.bits.takeIf { it > 0 }?.let { " $it bit" } ?: "")
         tells(was.active)
+        if (other) listener.onQuality()
     }
 
     /** What it plays, handed on once Spotify's id for it is known: before that nobody can tell it from another device. */

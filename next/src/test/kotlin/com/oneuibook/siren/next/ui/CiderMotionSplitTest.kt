@@ -26,7 +26,7 @@ import kotlin.math.abs
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "ko-w1400dp-h876dp-night-320dpi")
 class CiderMotionSplitTest : SmallMotionRig() {
-    private class Seen(val what: String, val boxes: Map<String, LBox>, val picture: Look?) { val pane get() = boxes.getValue("pane") }
+    private class Seen(val what: String, val boxes: Map<String, LBox>, val picture: Look?, /** The strip's strength, and the pane's edge in that same layout. */ val strip: Float, val edge: Float) { val pane get() = boxes.getValue("pane") }
     private val seen = ArrayList<Seen>()
 
     /** On the lyrics page the small cover is drawn by one copy at rest and another on the way: there the pictures are compared. */
@@ -34,8 +34,9 @@ class CiderMotionSplitTest : SmallMotionRig() {
 
     private fun look(what: String) {
         val text = SelfTest.playerNow!!.invoke()
+        val now = lay()
         seen += Seen(what, Regex("(?m)^(pane|cover|plateau|strip): (-?[\\d.]+),(-?[\\d.]+),(-?[\\d.]+),(-?[\\d.]+)").findAll(text)
-            .associate { m -> m.groupValues[1] to m.groupValues.drop(2).map { it.toFloat() }.let { (l, t, r, b) -> LBox(l, t, r, b) } }, if (pictures && what == "after") look(LBox(w / 3f, 0f, w, h)) else null)
+            .associate { m -> m.groupValues[1] to m.groupValues.drop(2).map { it.toFloat() }.let { (l, t, r, b) -> LBox(l, t, r, b) } }, if (pictures && what == "after") look(LBox(w / 3f, 0f, w, h)) else null, now.stripAlpha, now.pane.l)
     }
     private fun watch(what: String, frames: Int) = repeat(frames) { frame(); look(what) }
     private fun apart(a: LBox, b: LBox) = maxOf(abs(a.l - b.l), abs(a.t - b.t), abs(a.r - b.r), abs(a.b - b.b))
@@ -80,6 +81,13 @@ class CiderMotionSplitTest : SmallMotionRig() {
             for ((a, b) in seen.zipWithNext()) {
                 if (pictures && part == "cover") continue
                 val x = a.boxes[part]; val y = b.boxes[part]
+                // (12-27, "가사 화면에서만 빼라는거야": the one-column lyrics page has no strip; it comes and goes with the
+                // handle, faintly at first, never at once)
+                if (part == "strip") {
+                    assertTrue("$what, ${b.what}: the strip's strength ${a.strip} to ${b.strip}, the handle ${abs(a.edge - b.edge)}",
+                        abs(a.strip - b.strip) <= abs(a.edge - b.edge) / 150f + 0.01f)
+                    if (pictures && (x == null || y == null)) continue
+                }
                 assertTrue("$what: $part is there in every frame (${b.what})", x != null && y != null)
                 val handle = abs(a.pane.l - b.pane.l)
                 val pace = maxOf(1f, far.getValue(a.pane.l > half), far.getValue(b.pane.l > half))
