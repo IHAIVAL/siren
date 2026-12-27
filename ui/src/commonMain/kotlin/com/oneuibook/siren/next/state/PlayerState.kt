@@ -153,10 +153,11 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
          * figure; the codec alone is last (the line's remote mark stays whatever fits). [byApp]: said instead of the
          * figures when the Spotify app plays, whose quality nobody tells. An app on this very machine needs no name. Not
          * [named]: the device's name is read elsewhere on the player (user 12-25 "음질줄에 왜 또나오는거더라"), the figures
-         * alone here, or nothing.
+         * alone here, or nothing. [device]: the name it goes by on the rest of the player (one of the user's Sirens by its own
+         * name, not by its player's on Spotify Connect).
          */
-        fun remoteLine(s: PlayerState, byApp: String, named: Boolean = true): List<String> {
-            val name = if (named && s.output.elsewhere) s.output.name.trim() else ""
+        fun remoteLine(s: PlayerState, byApp: String, named: Boolean = true, device: String = s.output.name): List<String> {
+            val name = if (named && s.output.elsewhere) device.trim() else ""
             val names = listOf(name, shortName(name)).filter { it.isNotEmpty() }.distinct()
             val bpm = s.bpm?.let { "${kotlin.math.round(it).toInt()} BPM" }
             val q = of(s)?.steps() ?: if (spotifyApp(s)) listOf(byApp) else emptyList()
