@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -110,6 +111,7 @@ import com.oneuibook.siren.next.ui.LocalMenus
 import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.StageBack
 import com.oneuibook.siren.next.ui.menuAnchor
+import kotlin.math.pow
 import kotlinx.coroutines.delay
 
 internal const val TAG_WHOLE = "pc_whole"
@@ -357,10 +359,19 @@ private fun Palette.lights(): List<Int> {
     return (glow + corners).distinct().sortedByDescending(::clear).take(2)
 }
 
+/** [c] as a light in dark glass: its own colour, a yellow or a white one darker than the others. */
+private fun glowOf(c: Int): Color {
+    val light = lerp(Color(Glass.washColour(c)), Color.Black, 0.18f)
+    val over = light.luminance() / GLOW_MOST
+    if (over <= 1f) return light
+    val k = over.pow(-1 / 2.2f)
+    return Color(light.red * k, light.green * k, light.blue * k)
+}
+
 /** The cover's own two colours in the glass, from its lower left and its upper right corner. They stand still: a card at rest draws nothing. */
 private fun Modifier.coverGlow(colours: List<Int>): Modifier = if (colours.isEmpty()) this else clip(CARD_FORM).drawBehind {
     val r = maxOf(size.width, size.height)
-    fun light(c: Int, x: Float, y: Float, far: Float, much: Float) = lerp(Color(Glass.washColour(c)), Color.Black, 0.18f).let { drawRect(Brush.radialGradient(listOf(it, it.copy(alpha = 0f)), Offset(size.width * x, size.height * y), r * far), alpha = much) }
+    fun light(c: Int, x: Float, y: Float, far: Float, much: Float) = glowOf(c).let { drawRect(Brush.radialGradient(listOf(it, it.copy(alpha = 0f)), Offset(size.width * x, size.height * y), r * far), alpha = much) }
     light(colours[0], 0.1f, 1f, 0.95f, 0.62f)
     light(colours.getOrElse(1) { colours[0] }, 0.92f, 0f, 0.8f, 0.5f)
 }
@@ -408,7 +419,10 @@ private fun CardParts(p: Player, s: PlayerState, time: PlayTime, w: Float) {
 private val GROUND = Color(0xFF0B0B0D)
 private val PLATE_INK = Color(0xFF0C0C10)
 private val CARD_FORM = RoundedCornerShape(26.dp)
-private val CARD_PLATE = PLATE_INK.copy(alpha = 0.20f)
+/** Over a white picture the glass is no lighter than a dark grey: the card's soft words are to be read there too. */
+private val CARD_PLATE = PLATE_INK.copy(alpha = 0.56f)
+/** No light of a cover in the glass is brighter than this (relative luminance), for the same words. */
+private const val GLOW_MOST = 0.08f
 private val CARD_RIM = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.30f), 0.5f to Color.White.copy(alpha = 0.08f), 1f to Color.White.copy(alpha = 0.14f))
 /** How far over the words the picture begins to be darker, dp. */
 private const val FOOT_OVER = 72f
