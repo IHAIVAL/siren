@@ -144,8 +144,9 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         one("large", 150, 110)
         step(1500) { app.shell.mini(true) }
         small(320, 320); one("square", -170, -150)
+        small(300, 440); one("tall", -60, -150)
+        small(380, 100); one("bar", -120, 0)
         step(1500) { app.shell.mini(false) }
-        File(out, "resize_places.txt").writeText(check.places.filterIndexed { i, p -> !p.startsWith("pull") || i % 6 == 0 }.joinToString("\n", postfix = "\n"))
         File(out, "resize_$name.txt").writeText((lines + Meter.frames.lines() + wrong).joinToString("\n") + "\n")
         onWindow { app.close() }
     }

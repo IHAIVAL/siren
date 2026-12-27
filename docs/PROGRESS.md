@@ -55,7 +55,9 @@
 
 - 마지막 칸은 느려진 것이 맞음: 전에는 그림이 창을 기다리지 않고 따로 나왔고, 이제는 창이 그림을 기다림. 두 번째 그림을 건너뛴 뒤 큰 창은 80 → 64, 세로는 80 → 64 ms가 됐고 정사각형과 막대는 32 ms 그대로. 그래픽 카드가 있는 PC에서 얼마인지는 모름.
 - 효과가 없어서 뺀 것: `WM_WINDOWPOSCHANGED` 뒤의 `ValidateRect`, `WH_GETMESSAGE` 훅(그 `WM_PAINT`는 큐를 거치지 않음), Java의 다시 그리기를 끄기.
-- 함정: 서버용 Windows는 끄는 동안 테두리 선만 그림. `PullCheck`가 `SPI_SETDRAGFULLWINDOWS`를 켜고 잼.
+- 배율 125 %와 150 %에서도 어긋난 시간 2~4 %, 크기마다 그림 하나(실행 52105227495). 끄는 동안의 화면을 찍은 그림에도 빈 줄이나 밀린 그림이 없음.
+- 두 번째 그림을 건너뛰기 전과 후를 같은 실행에서(52107099115): 미니 창 정사각형 48 → 32 ms, 큰 창은 96 ms 그대로.
+- 함정: 서버용 Windows는 끄는 동안 테두리 선만 그림. `PullCheck`가 `SPI_SETDRAGFULLWINDOWS`를 켜고 잼. 창을 화면 맨 위에서 놓으면 Windows가 세로로 꽉 채우고, 다음에 끌 때 되돌림: `resize_…_large.png`에서 아래 테두리가 튀는 것은 이것(고치기 전에도 똑같음).
 
 테스트: 새로 `PcPullTest`(Windows만), `PullTest`(2), `WindowFrameTest` 하나. 창에 관한 것(`WindowFrameTest`, `MiniWindowTest`, `PcWindowPlaceTest`, `PcShellTest`, `MeterTest`) 통과. PC 전체 묶음은 돌리지 않음. 지우거나 약하게 한 것 없음.
 
