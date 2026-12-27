@@ -1,0 +1,25 @@
+SongColsTest > howWideItIs FAILED
+    java.lang.AssertionError at SongColsTest.kt:43
+
+12-27 13:40:38.172 10377 10421 I HWUI    : Using FreeType backend (prop=Auto)
+
+--
+CoverLookTest > itStandsOverTheLyricsLine FAILED
+    java.lang.AssertionError at CoverLookTest.kt:178
+
+187 tests completed, 2 failed
+
+> Task :next:testDebugUnitTest FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+--
+* What went wrong:
+Execution failed for task ':next:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/siren/siren/next/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+--
+BUILD FAILED in 11m 23s
+37 actionable tasks: 37 executed
