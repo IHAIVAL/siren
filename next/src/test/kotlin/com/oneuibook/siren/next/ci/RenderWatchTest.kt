@@ -104,7 +104,8 @@ class RenderWatchTest {
                 RenderWatch.began(s, close = true); Thread.sleep(200); RenderWatch.ends(s, System.nanoTime())
                 wait("it is over") { synchronized(s) { s.ways == 1 } }
                 return synchronized(s) { (s.ranNs + s.waitedNs) / s.spanNs.toFloat() }
-            } finally { go.set(false); t.join() }
+            // (the system has its thread a moment longer than Java has: the next one would have been looked for and this one found)
+            } finally { go.set(false); t.join(); wait("it is gone") { RenderWatch.renderThread() == null } }
         }
         val works = ran { }; val sleeps = ran { Thread.sleep(1) }
         assertTrue("at work $works of the time, asleep $sleeps", works > 0.8f && sleeps < 0.5f)
