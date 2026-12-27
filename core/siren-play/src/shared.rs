@@ -8,7 +8,7 @@ use crate::phone::shuffle;
 use crate::resolve::{Source, song};
 use crate::shell::Setting;
 use crate::song::PhoneSong;
-use crate::state::{Place, PlaceKind, Playback, Track};
+use crate::state::{Place, PlaceKind, Playback, Track, TrackId};
 use crate::{Brain, Due};
 use siren_match::links::Sure;
 use siren_match::names::{Match, match_of};
@@ -46,6 +46,8 @@ pub struct Shared {
     pub waiting: bool,
     /// The songs after the one it is on.
     pub left: usize,
+    /// The song playing in place of the one it is on.
+    pub stand_in: Option<TrackId>,
     songs: Arc<Vec<Arc<Entry>>>,
     slots: Arc<Vec<usize>>,
 }
@@ -59,6 +61,7 @@ impl Shared {
             index: m.index(),
             waiting: m.waiting(),
             left: slots.len().saturating_sub(m.index() + 1),
+            stand_in: stand_in(m),
             songs: songs.clone(),
             slots: slots.clone(),
         }
@@ -72,12 +75,17 @@ impl Shared {
             && self.waiting == m.waiting()
             && self.active == m.is_active()
             && self.playlist == m.playlist()
+            && self.stand_in == stand_in(m)
     }
 
     /// Its songs in the order they play.
     pub fn queue(&self) -> Vec<Entry> {
         self.slots.iter().map(|i| (*self.songs[*i]).clone()).collect()
     }
+}
+
+fn stand_in(m: &Mixed) -> Option<TrackId> {
+    m.standing_in().and_then(|(_, s)| s.track_id())
 }
 
 /// A song as YouTube Music's searches look for it, asked for by the player's id of it.

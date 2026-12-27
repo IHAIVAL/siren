@@ -70,6 +70,8 @@ pub enum Queue {
         queue: Vec<Entry>,
         index: usize,
         playlist: String,
+        /// The player's id of what plays in place of the song it is on.
+        stand_in: Option<String>,
     },
     Phone {
         queue: Arc<Vec<Arc<PhoneSong>>>,
@@ -151,6 +153,7 @@ impl Here for Players {
                 queue: shared.queue(),
                 index: shared.index,
                 playlist: shared.playlist,
+                stand_in: shared.stand_in,
             };
         }
         if !self.player.phone_owns() {

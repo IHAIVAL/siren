@@ -22,6 +22,7 @@ fun Track.core() = CoreTrack(id.value, title, artist, album, durationMs, artUrl,
 fun CoreTrack.app() = Track(TrackId(id), title, artist, album, durationMs, art, liked, albumId, artistId, appLiked)
 
 fun Quality.core() = CoreQuality(codec, kbps, bits, khz)
+fun CoreQuality.app() = Quality(codec, kbps, bits, khz)
 
 internal fun PlayContext.core() = Place(PlaceKind.entries[kind.ordinal], name, artUrl, uri, count)
 private fun Place.app() = PlayContext(ContextKind.entries[kind.ordinal], name, art, uri, count)
@@ -62,7 +63,7 @@ internal fun PlayerState.with(c: StateChange): PlayerState = copy(
     output = c.output?.app() ?: output,
     singFor = c.singFor.let { s -> if (s == null) singFor else s.v?.let(::TrackId) },
     bpm = c.bpm.let { b -> if (b == null) bpm else b.v },
-    fileQuality = c.quality.let { q -> if (q == null) fileQuality else q.v?.let { Quality(it.codec, it.kbps, it.bits, it.khz) } },
+    fileQuality = c.quality.let { q -> if (q == null) fileQuality else q.v?.app() },
 )
 
 /** Settings the core wants kept, all at once. */
