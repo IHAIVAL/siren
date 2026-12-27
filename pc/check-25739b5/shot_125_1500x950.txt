@@ -1,0 +1,66 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 26.1227.2
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off, 0 outputs, Windows' own
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+animations: off in Windows
+letters: ClearType, RGB_H
+start 1: java 127, libraries 133, settings 863, library 906, players 930, window 1263, own songs 1279, first page 1318 ms; classes read ahead: yes; the last to the first page: 1318 ms
+frames, one stays 15.6 ms on the screen:
+  page: 27 in 8 goes, middle 40.5, 95 % 167.0, longest 330.2 ms, 22 over 31.3 (thread held 0, made 7, drawn 15)
+  scroll: 222 in 6 goes, middle 31.5, 95 % 47.0, longest 47.9 ms, 115 over 31.3 (thread held 0, made 0, drawn 115)
+  pictures a second on a screen of 64 Hz: page 15.8 (18), scroll 32.6 (216)
+  still for 45 s: 272 frames; while a song played, 0 s: 0
+  the longest: 330.2 page (held 0.6, made 52.4, drawn 277.2), 166.8 page (held 0.6, made 1.7, drawn 164.5), 116.7 page (held 3.7, made 27.0, drawn 86.0), 108.6 page (held 6.1, made 84.8, drawn 17.7), 93.9 page (held 1.0, made 48.9, drawn 43.9)
+the window's thread was held over 50 ms while it started: 3 times, 752 ms, longest 424 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms PageStepKt.pageStep < MeasurePassDelegate.getLayoutState
+  30 ms PageHostKt.PageHost < LambdaProxyClassArchive.findFromArchive
+  30 ms LiveMark.lit < ThreadMap.get
+  30 ms ComposerChangeListWriter.pushSlotTableOperationPreamble < GapComposer.getReader$androidx_compose_runtime_runtime
+  30 ms RustBuffer.<init> < HashMap.<init>
+  30 ms FieldsKt.Field < ClassLoader.findLoadedClass0
+  30 ms SirenWindowKt.SirenWindow < JPanel.<init>
+  30 ms MutableObjectList.<init> < ObjectList.<init>
+  30 ms Actuals_awtKt.makeDefaultRenderFactory < Direct3DRenderer.createDirectXDevice
+the window's thread was held over 50 ms since then: 16 times, 1438 ms, longest 246 ms
+  120 ms PcTray.icon < RandomAccessFile.writeBytes0
+  30 ms InnerNodeCoordinator.onAfterPlaceAt < Intrinsics.areEqual
+  30 ms GlowConfig.spots
+  30 ms PageStepKt.pageStep < DelegatingNode.setAsDelegateTo$org_jetbrains_compose_ui_ui
+  30 ms ClipIn.getK$siren_desktop
+  30 ms HomeScreenKt.<init>
+  30 ms ImagesKt.Art < SlotWriter.insertGroups
+  30 ms LyricsStore.ask < ClassLoader.findLoadedClass0
+  30 ms GlassMenuKt.menuAnchor < GraphicsLayerOwnerLayer.mapBounds
+  30 ms SideMenuKt.KeepItem < Dp.equals
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
