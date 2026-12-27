@@ -28,11 +28,15 @@ import kotlinx.coroutines.withContext
  * What the app looks like and how it moves on a real Windows (`--shots <folder> <width>x<height>`, the window's size in px;
  * CI's machine, .github/workflows/pc-probe.yml, once for each scale a PC may have): pictures of the window itself, not of a
  * test's drawing, then a long list turned with the wheel and the player opened and shut, and what [Meter] had to say of it.
- * [short]: only the start and three pages, looked at and not kept, to do it many times over.
+ * [how] "short": only the start and three pages, looked at and not kept, to do it many times over; "pull": the large and the small window
+ * pulled at the corner ([PullCheck]).
  */
-class Shots(private val app: PcApp, private val out: File, private val size: String, private val short: Boolean) {
+class Shots(private val app: PcApp, private val out: File, private val size: String, how: String) {
+    private val short = how == "short"
+    private val pull = how == "pull"
     private val seen = HashMap<Int, String>()
     private val twice = ArrayList<String>()
+    private val wrong = ArrayList<String>()
 
     suspend fun run(window: ComposeWindow): Unit = withContext(Dispatchers.IO) {
         out.mkdirs()
@@ -41,7 +45,7 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         if (broke != null) File(out, "shot_failed_$size.txt").writeText(broke.stackTraceToString())
         // (each shows something else: two that are the same are of a window that stood still)
         if (twice.isNotEmpty()) File(out, "shot_failed_$size.txt").writeText(twice.joinToString("\n"))
-        exitProcess(if (broke == null && twice.isEmpty()) 0 else 1)
+        exitProcess(if (broke == null && twice.isEmpty() && wrong.isEmpty()) 0 else 1)
     }
 
     private suspend fun take(window: ComposeWindow) {
@@ -68,6 +72,7 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         }
         fun near(at: Point) = robot.mouseMove(window.x + at.x, window.y + at.y)
         step(1500) { app.play.playLocal(songs, 0) }
+        if (pull) return pulled(window, "${(scale * 100).roundToInt()}")
         step(2000) { app.browse.select(Tab.HOME) }; picture("home")
         val idle = if (short) "" else still()
         step(1500) { app.browse.show(Tab.LIBRARY, listOf(ThisPc.route(app))) }; picture("this_pc")
@@ -123,6 +128,29 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         onWindow { app.close() }
     }
 
+    /** How well the picture goes along with the window while an edge of it is pulled at (resize_….txt, and what was to be seen meanwhile). */
+    private suspend fun pulled(window: ComposeWindow, name: String) {
+        val lines = ArrayList(Meter.drawing.lines())
+        val check = PullCheck(window)
+        suspend fun one(what: String, dx: Int, dy: Int) {
+            val how = check.pull(what, dx, dy)
+            lines += "$what: $how"
+            ImageIO.write(check.look(dx, dy), "png", File(out, "resize_${name}_$what.png"))
+            if (how.pictures == 0 || how.apart > APART) wrong += "$what: $how"
+        }
+        // (at its lower right corner as it comes up)
+        suspend fun small(w: Int, h: Int) = step(1500) { val b = window.bounds; val i = window.insets; window.setBounds(b.x + b.width - w - i.left - i.right, b.y + b.height - h - i.bottom, w + i.left + i.right, h + i.bottom) }
+        step(1500) { app.browse.select(Tab.SONGS) }
+        one("large", 150, 110)
+        step(1500) { app.shell.mini(true) }
+        small(320, 320); one("square", -170, -150)
+        small(300, 440); one("tall", -60, -150)
+        small(380, 100); one("bar", -120, 0)
+        step(1500) { app.shell.mini(false) }
+        File(out, "resize_$name.txt").writeText((lines + Meter.frames.lines() + wrong).joinToString("\n") + "\n")
+        onWindow { app.close() }
+    }
+
     /** Nobody does anything and nothing moves: nothing is to be drawn either. */
     private suspend fun still(): String {
         delay(1500)
@@ -137,6 +165,8 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
     private companion object {
         const val SONGS = 500
         const val STILL_MS = 8000L
+        /** For how much of a pull the picture may have another size than the window. */
+        const val APART = 1.0
         /** The window as it opens for the first time, 1200 by 760 dp, on a notebook at 125 %. */
         const val FIRST = "1500x950"
     }

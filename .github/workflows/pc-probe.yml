@@ -52,6 +52,10 @@ jobs:
           set -f
           ARGS=(); for t in $ONLY; do ARGS+=(--tests "$t"); done
           ./gradlew --no-daemon -p desktop test "${ARGS[@]}"
+      - name: What they wrote down
+        if: always()
+        shell: bash
+        run: cat desktop/build/outputs/pc-said/*.txt 2>/dev/null || true
   build:
     if: inputs.only == '' || inputs.only == null
     runs-on: windows-latest

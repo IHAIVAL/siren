@@ -99,7 +99,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
- * one as far as the machine has an output, takes a file as Explorer hands it over ([opened]), makes the window small ([mini]), pulls at the edge of both ([pulled]), uses the mouse and keys on the list of them ([hands]), goes
+ * one as far as the machine has an output, takes a file as Explorer hands it over ([opened]), makes the window small ([mini]), uses the mouse and keys on the list of them ([hands]), goes
  * into the tray and comes back, shows a clip ([clips]) and a song's own video ([FilmCheck]), reads lyrics off a video ([reading]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
@@ -120,7 +120,6 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         onWindow { app.browse.pickSource(Source.LOCAL); app.browse.select(Tab.SONGS) }
         frame(window)
         mini(window)
-        pulled(window)
         hands(window)
         overPlay(window)
         card(window)
@@ -366,27 +365,6 @@ class SelfCheck(private val app: PcApp, private val out: File) {
                 if (inner().y != window.y) bad("given back the inside begins ${inner().y - window.y} under the edge")
             }
         }
-    }
-
-    /** Pulls at the corner of the large window and of the small one, and writes down how well the picture went along (resize.txt). */
-    private suspend fun pulled(window: ComposeWindow) {
-        if (app.frame != "own") return
-        val lines = ArrayList<String>()
-        val pull = PullCheck(window, out)
-        val was = window.bounds
-        lines += "large: ${pull.pull("large pulled", 150, 110)}"
-        pull.look("pulled_large", 150, 110)
-        onWindow { app.shell.mini(true) }
-        delay(1000)
-        onWindow { val b = window.bounds; window.setBounds(b.x + b.width - 336, b.y + b.height - 328, 336, 328) }
-        delay(1000)
-        lines += "small: ${pull.pull("small pulled", -170, -150)}"
-        pull.look("pulled_small", -170, -150)
-        onWindow { app.shell.mini(false) }
-        delay(1200)
-        if (window.bounds != was) wrong += "pulled out and back it is ${window.bounds}, it was $was"
-        lines += Meter.frames.lines().filter { " pulled" in it }
-        File(out, "resize.txt").writeText(lines.joinToString("\n") + "\n")
     }
 
     /**

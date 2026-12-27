@@ -10,11 +10,9 @@ import java.awt.RenderingHints
 import java.awt.Robot
 import java.awt.event.InputEvent
 import java.awt.image.BufferedImage
-import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
-import javax.imageio.ImageIO
 import kotlin.concurrent.thread
 import kotlin.math.PI
 import kotlin.math.abs
@@ -22,11 +20,11 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 
 /**
- * [SelfCheck]'s look at a window that is pulled at its upper left corner, out and back as a hand does it: Windows moves the edge at
- * once, and what is in the window follows when it is drawn. As long as the two are not of one size, the window trembles. Windows'
- * own pixels are compared (CI's screen is at 100 %).
+ * [Shots]' look at a window that is pulled at its upper left corner, out and back as a hand does it: Windows moves the edge at
+ * once, and what is in the window follows when it is drawn. As long as the two are not of one size, the window trembles. They
+ * are compared in Windows' own pixels.
  */
-internal class PullCheck(private val window: ComposeWindow, private val out: File) {
+internal class PullCheck(private val window: ComposeWindow) {
     /** One size the window or its picture had since [at] (System.nanoTime). */
     class Size(val at: Long, val w: Int, val h: Int) { infix fun like(o: Size) = abs(w - o.w) <= 1 && abs(h - o.h) <= 1 }
 
@@ -39,9 +37,10 @@ internal class PullCheck(private val window: ComposeWindow, private val out: Fil
             sizes, pictures, drawn, middle, most, apart * 100, longest)
     }
 
-    private val user = NativeLibrary.getInstance("user32").getFunction("GetClientRect")
+    private val user = NativeLibrary.getInstance("user32")
+    private val client = user.getFunction("GetClientRect")
     private val handle = Pointer(window.windowHandle)
-    private fun now(all: Memory): Size { user.invokeInt(arrayOf(handle, all)); return Size(System.nanoTime(), all.getInt(8), all.getInt(12)) }
+    private fun now(all: Memory): Size { client.invokeInt(arrayOf(handle, all)); return Size(System.nanoTime(), all.getInt(8), all.getInt(12)) }
 
     /** Pulls the corner by [dx], [dy] and back, [ROUNDS] times. [name]: as what the frames are counted. */
     fun pull(name: String, dx: Int, dy: Int): Pulled {
@@ -75,7 +74,7 @@ internal class PullCheck(private val window: ComposeWindow, private val out: Fil
     }
 
     /** What is on the screen while the corner goes out: [SHOTS] looks at it, each just after a jump of the mouse, side by side in one picture. */
-    fun look(name: String, dx: Int, dy: Int) {
+    fun look(dx: Int, dy: Int): BufferedImage {
         val at = Rectangle(window.bounds).apply { add(x + dx, y + dy) }.intersection(window.graphicsConfiguration.bounds)
         val shots = held { robot, x, y ->
             (1..SHOTS).map { i ->
@@ -91,11 +90,13 @@ internal class PullCheck(private val window: ComposeWindow, private val out: Fil
             shots.forEachIndexed { i, s -> drawImage(s, i % ACROSS * w, i / ACROSS * h, w - 4, h - 4, null) }
             dispose()
         }
-        ImageIO.write(all, "png", File(out, "$name.png"))
+        return all
     }
 
     /** With the corner held, which was at x, y. */
     private fun <T> held(what: (Robot, Int, Int) -> T): T {
+        // (a server's Windows only draws a line where the window would be, until it is let go)
+        user.getFunction("SystemParametersInfoW").invokeInt(arrayOf(SPI_SETDRAGFULLWINDOWS, 1, null, 0))
         val robot = Robot()
         val (x, y) = window.contentPane.locationOnScreen.let { it.x + 2 to it.y + 2 }
         robot.mouseMove(x, y)
@@ -110,6 +111,7 @@ internal class PullCheck(private val window: ComposeWindow, private val out: Fil
         private const val ROUNDS = 3
         private const val SHOTS = 12
         private const val ACROSS = 4
+        private const val SPI_SETDRAGFULLWINDOWS = 0x25
 
         /** [window], [picture]: the sizes each had, in order; [from]: when the pull began. */
         fun pulled(from: Long, window: List<Size>, picture: List<Size>): Pulled {

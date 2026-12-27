@@ -50,7 +50,7 @@ import kotlin.system.exitProcess
 const val VERSION = "26.1227.1"
 
 /**
- * `--check <folder>` and `--shots <folder> <size> [short]`: what CI runs, see [SelfCheck] and [Shots]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and
+ * `--check <folder>` and `--shots <folder> <size> [short or pull]`: what CI runs, see [SelfCheck] and [Shots]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and
  * `--uninstall`: Siren's way onto this PC and away from it, see [PcPlace]; otherwise the app. `--within <folder>`: with all that is
  * its own in that folder, for the check of those ways. `--open <files>`, last: music files the user opens with Siren, see [PcOpens].
  */
@@ -227,7 +227,7 @@ private fun siren(all: Array<String>) {
                 frame.twice = { app.shell.mini(false) }
             }
             if (tour != null) LaunchedEffect(Unit) { Tour(app, tour).run(window) }
-            if (shots != null) LaunchedEffect(Unit) { Shots(app, shots, args[args.indexOf("--shots") + 2], short = args.last() == "short").run(window) }
+            if (shots != null) LaunchedEffect(Unit) { Shots(app, shots, args[args.indexOf("--shots") + 2], args.last()).run(window) }
             PcShell(app, full = covers, top = {
                 WindowTop(frame, filled = state.placement == WindowPlacement.Maximized, covers, leave = { app.shortcuts.fill() }, mini = app.shell.mini) { b ->
                     when (b) {
