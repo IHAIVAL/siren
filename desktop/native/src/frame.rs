@@ -278,38 +278,43 @@ mod os {
         ClientToScreen, GetMonitorInfoW, InvalidateRect, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
         ScreenToClient, ValidateRect,
     };
+    use windows::Win32::System::Threading::GetCurrentThreadId;
     use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
     use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT, TrackMouseEvent};
     use windows::Win32::UI::Shell::{
         ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_GETAUTOHIDEBAREX, APPBARDATA, SHAppBarMessage,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CallWindowProcW, DefWindowProcW, EnableMenuItem, GA_ROOT, GWL_STYLE, GWLP_WNDPROC, GetAncestor, GetClientRect,
-        GetSystemMenu, GetWindowLongPtrW, HTCAPTION, HTCLIENT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, HTTOP, HTTOPLEFT,
-        HTTOPRIGHT, IsWindow, IsZoomed, KillTimer, MF_BYCOMMAND, MF_ENABLED, MF_GRAYED, NCCALCSIZE_PARAMS,
-        PostMessageW, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE, SM_CXPADDEDBORDER,
-        SM_CYSIZEFRAME, SPI_GETCLIENTAREAANIMATION, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
-        SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetTimer, SetWindowLongPtrW,
-        SetWindowPos, SystemParametersInfoW, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WINDOWPOS,
-        WM_CAPTURECHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST,
-        WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSEMOVE, WM_NCRBUTTONUP, WM_NCXBUTTONDBLCLK,
-        WM_NCXBUTTONDOWN, WM_NCXBUTTONUP, WM_SETTINGCHANGE, WM_SYSCOMMAND, WM_TIMER, WM_WINDOWPOSCHANGED,
-        WM_XBUTTONDOWN, WM_XBUTTONUP, WNDPROC, WS_MAXIMIZEBOX, WS_THICKFRAME,
+        CallNextHookEx, CallWindowProcW, DefWindowProcW, EnableMenuItem, GA_ROOT, GWL_STYLE, GWLP_WNDPROC, GetAncestor,
+        GetClientRect, GetSystemMenu, GetWindowLongPtrW, HHOOK, HTCAPTION, HTCLIENT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON,
+        HTTOP, HTTOPLEFT, HTTOPRIGHT, IsWindow, IsZoomed, KillTimer, MF_BYCOMMAND, MF_ENABLED, MF_GRAYED, MSG,
+        NCCALCSIZE_PARAMS, PostMessageW, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE,
+        SM_CXPADDEDBORDER, SM_CYSIZEFRAME, SPI_GETCLIENTAREAANIMATION, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetTimer,
+        SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, SystemParametersInfoW, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+        TrackPopupMenu, UnhookWindowsHookEx, WH_GETMESSAGE, WINDOWPOS, WM_CAPTURECHANGED, WM_ENTERSIZEMOVE,
+        WM_EXITSIZEMOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN,
+        WM_NCLBUTTONUP, WM_NCMOUSEMOVE, WM_NCRBUTTONUP, WM_NCXBUTTONDBLCLK, WM_NCXBUTTONDOWN, WM_NCXBUTTONUP, WM_NULL,
+        WM_PAINT, WM_SETTINGCHANGE, WM_SYSCOMMAND, WM_TIMER, WM_WINDOWPOSCHANGED, WM_XBUTTONDOWN, WM_XBUTTONUP,
+        WNDPROC, WS_MAXIMIZEBOX, WS_THICKFRAME,
     };
     use windows::core::BOOL;
 
     /// (Windows' controls name it, which nothing else here needs)
     const WM_NCMOUSELEAVE: u32 = 0x02a2;
-    /// (a number of this window's own timers that Java has none by)
-    const DRAW_AGAIN: usize = 0x5152;
-    const DRAW_AGAIN_MS: u32 = 40;
+    /// (a number for this window's timer that Java has none by)
+    const HAND_RESTS: usize = 0x5152;
+    const HAND_RESTS_MS: u32 = 40;
 
     // One window has this frame: the app's.
     static WINDOW: AtomicIsize = AtomicIsize::new(0);
     static OWN: AtomicIsize = AtomicIsize::new(0);
     static LEAVE_ASKED: AtomicBool = AtomicBool::new(false);
     static SMALL: AtomicBool = AtomicBool::new(false);
-    static PULLED: AtomicBool = AtomicBool::new(false);
+    /// While the window is held to move or to size it: [`waits`], as Windows numbers it.
+    static PULLED: AtomicIsize = AtomicIsize::new(0);
+    /// It got another size just now.
+    static SIZED: AtomicBool = AtomicBool::new(false);
     static PLACES: Mutex<Option<FramePlaces>> = Mutex::new(None);
     static LISTENER: Mutex<Option<Arc<dyn FrameListener>>> = Mutex::new(None);
     static OVER: Mutex<(Option<FrameButton>, bool)> = Mutex::new((None, false));
@@ -590,31 +595,27 @@ mod os {
                 }
                 Some(done)
             }
-            // (somebody holds the window or an edge of it)
+            // (somebody holds the window or an edge of it, until it is let go)
             WM_ENTERSIZEMOVE | WM_EXITSIZEMOVE => {
-                PULLED.store(message == WM_ENTERSIZEMOVE, SeqCst);
+                pulled(message == WM_ENTERSIZEMOVE);
                 None
             }
-            // (Skiko drew the new size before the window got it, WindowFrame.together. Windows asks for the same once more, and
-            // the next size would wait for that: half as many steps. What else is to be drawn comes with the next size, or once
-            // the hand rests)
-            WM_WINDOWPOSCHANGED if PULLED.load(SeqCst) => {
+            WM_WINDOWPOSCHANGED if PULLED.load(SeqCst) != 0 => {
                 // SAFETY: this message carries it, and it belongs to it until it is answered.
                 let sized = !unsafe { &*(l.0 as *const WINDOWPOS) }.flags.contains(SWP_NOSIZE);
                 let done = own(w, message, hit, l);
                 if sized {
-                    // SAFETY: numbers alone, to this process's own window.
-                    unsafe {
-                        let _ = ValidateRect(Some(w), None);
-                        SetTimer(Some(w), DRAW_AGAIN, DRAW_AGAIN_MS, None);
-                    }
+                    SIZED.store(true, SeqCst);
+                    // SAFETY: numbers alone, to this process's own window. It begins anew when it goes already.
+                    unsafe { SetTimer(Some(w), HAND_RESTS, HAND_RESTS_MS, None) };
                 }
                 Some(done)
             }
-            WM_TIMER if hit.0 == DRAW_AGAIN => {
+            WM_TIMER if hit.0 == HAND_RESTS => {
+                SIZED.store(false, SeqCst);
                 // SAFETY: numbers alone, to this process's own window.
                 unsafe {
-                    let _ = KillTimer(Some(w), DRAW_AGAIN);
+                    let _ = KillTimer(Some(w), HAND_RESTS);
                     let _ = InvalidateRect(Some(w), None, false);
                 }
                 Some(LRESULT(0))
@@ -723,6 +724,40 @@ mod os {
             }
             _ => None,
         }
+    }
+
+    /// The window is held, or let go: [`waits`] is asked only meanwhile.
+    fn pulled(on: bool) {
+        SIZED.store(false, SeqCst);
+        // SAFETY: a hook on this thread alone, whose procedure is there as long as the process; it is taken away by the number it got.
+        unsafe {
+            let hook = if on {
+                SetWindowsHookExW(WH_GETMESSAGE, Some(waits), None, GetCurrentThreadId()).map_or(0, |h| h.0 as isize)
+            } else {
+                0
+            };
+            let before = PULLED.swap(hook, SeqCst);
+            if before != 0 {
+                let _ = UnhookWindowsHookEx(HHOOK(before as *mut c_void));
+            }
+        }
+    }
+
+    /// Each message on its way to the window. Skiko draws a new size before the window gets it (WindowFrame.together), and after it
+    /// the same once more, for Java and Compose ask for that; the next size waited for that second picture, so there were half as many.
+    /// While sizes come it is left out: the next one shows everything, and [`HAND_RESTS`] asks for it once none comes.
+    extern "system" fn waits(code: i32, taken: WPARAM, l: LPARAM) -> LRESULT {
+        if code >= 0 && SIZED.load(SeqCst) {
+            // SAFETY: with such a code it is the message, which belongs to this procedure until it returns.
+            let m = unsafe { &mut *(l.0 as *mut MSG) };
+            if m.message == WM_PAINT && m.hwnd.0 as isize == WINDOW.load(SeqCst) {
+                // SAFETY: this process's own window.
+                let _ = unsafe { ValidateRect(Some(m.hwnd), None) };
+                m.message = WM_NULL;
+            }
+        }
+        // SAFETY: handed on as it came.
+        unsafe { CallNextHookEx(None, code, taken, l) }
     }
 
     fn own(w: HWND, message: u32, a: WPARAM, l: LPARAM) -> LRESULT {
