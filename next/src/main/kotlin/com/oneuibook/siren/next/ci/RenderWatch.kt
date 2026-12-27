@@ -227,8 +227,8 @@ internal object RenderWatch {
     }
 
     private const val RENDER = "RenderThread"
-    // (?.: a test without Android has no such list, and everything that moves asks this object)
-    private val ARM = android.os.Build.SUPPORTED_ABIS?.firstOrNull()?.startsWith("arm64") == true
+    // (asked for only once it is needed: a test on a plain JVM has none, and the player's own movements come through here)
+    private val ARM by lazy { @Suppress("UNNECESSARY_SAFE_CALL") android.os.Build.SUPPORTED_ABIS?.firstOrNull()?.startsWith("arm64") == true }
     /** arm64's numbers (asm-generic/unistd.h) of what a drawing thread calls. */
     private val CALLS = mapOf(20 to "epoll_create", 21 to "epoll_ctl", 22 to "epoll_pwait", 23 to "dup", 24 to "dup3", 25 to "fcntl", 29 to "ioctl", 46 to "ftruncate",
         56 to "openat", 57 to "close", 62 to "lseek", 63 to "read", 64 to "write", 65 to "readv", 66 to "writev", 67 to "pread64", 72 to "pselect6", 73 to "ppoll", 80 to "fstat",
