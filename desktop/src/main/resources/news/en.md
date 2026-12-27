@@ -1,5 +1,6 @@
 ## 26.1227.2
 
+- **Pick the sound output**: choose the speakers or headphones in the device menu or in Settings > Sound. Spotify lossless follows it too, after a stop of a few seconds. If the one you picked is disconnected, the music stops.
 - **Motion**: the right panel, the left menu, the whole-window player, the queue and the buttons now move from one state to the next. If you turn off "Animation effects" in Windows' settings, Siren changes at once too.
 - **Liked songs first in search**: liked songs that match your search are at the top.
 - **Detailed sound quality**: the quality badge shows bit depth, sample rate and bitrate. Where there is little room it shows less; point at it to see everything.
