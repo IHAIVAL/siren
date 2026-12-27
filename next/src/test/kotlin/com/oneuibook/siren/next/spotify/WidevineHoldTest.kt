@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The tablet's player stood still for 1.2 s as it first opened: the hidden page's Widevine question waited on the main thread
- * for a DRM service that was shutting down. The services are held while the page lives, off the main thread, and the page
+ * for the device's DRM services. They are held while the page lives, off the main thread, and the page
  * waits for nothing. What that saves only a device can say.
  */
 @RunWith(RobolectricTestRunner::class)

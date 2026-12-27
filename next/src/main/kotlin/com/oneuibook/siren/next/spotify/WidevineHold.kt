@@ -9,12 +9,13 @@ import java.util.concurrent.Executors
  * Android's DRM services, held on to while the in-app player's page lives.
  *
  * As the SDK loads, the page's engine asks Android whether it has Widevine, on the app's main thread
- * (`MediaDrm.isCryptoSchemeSupported`). Every such question goes to all of the device's DRM services, and one of them runs
- * only while somebody uses it: a question that comes just as it shuts down, a few seconds after the last one, waits a whole
- * second for it. The tablet's player stood still for 1.2 s so as it first opened (self test, 3.21.0). While the app holds a
- * [MediaDrm] the services stay, and the question takes a few ms (docs/PROGRESS.md has the numbers of the emulators).
+ * (`MediaDrm.isCryptoSchemeSupported`). Every such question goes to all of the device's DRM services, and one that runs only
+ * while somebody uses it may have to be started for it. Now and then the question then waits a whole second (seen on two
+ * emulators); most likely that is how the tablet's player stood still for 1.2 s as it first opened (self test, 3.21.0).
+ * While the app holds a [MediaDrm] the services stay up, and the question takes a few ms (numbers: docs/PROGRESS.md).
  *
- * To ask once ahead WITHOUT holding on is worse than nothing: it is what starts that shutting down.
+ * To ask once ahead and let go is not enough: the services leave again a few seconds later, and both waits of a second came
+ * after such a question.
  *
  * Opened on a thread of its own, and nothing waits for it: the page and the song start no later. It opens no session, asks for
  * no key and sees no content.
@@ -46,7 +47,7 @@ internal object WidevineHold {
     /** (Tests: once all that was asked is done.) */
     internal fun after(then: () -> Unit) = io.execute(then)
 
-    /** The self test's line, and what the page's question would take now (asked only while held: see above). Not the main thread. */
+    /** The self test's line, and what the page's question would take now (asked only while held, since a question starts those services). Not the main thread. */
     fun line(): String {
         if (!holds) return "Widevine: $note"
         val t0 = SystemClock.elapsedRealtimeNanos()
