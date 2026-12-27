@@ -12,7 +12,7 @@ use crate::net::{Carrier, Door, Lines, Said, begun, dial, dials, peer_id, servic
 use crate::seal::Seal;
 use crate::session::{self, Now};
 use crate::share::{Share, Thing};
-use crate::wire::{LANE, Peer, Session, playback_moved};
+use crate::wire::{LANE, Peer, Plays, Session, moved};
 use crate::{code, pair, random};
 use siren_play::Store;
 use siren_play::host::Far;
@@ -49,6 +49,10 @@ pub const QUIET_MS: i64 = 25_000;
 const HEAR_EVERY_MS: i64 = 5_000;
 /// After another Siren's playback changed, Spotify needs a moment to name the device it plays on now.
 const MOVED_ASK_MS: i64 = 1_500;
+/// A song this near to where it was told to be is not told of again.
+const PLACE_NEAR_MS: i64 = 1_000;
+/// A volume that is being changed is told of this often.
+const VOLUME_MS: i64 = 300;
 /// A song handed over that does not start within this is not put to its time any more.
 const START_MS: i64 = 20_000;
 /// The link goes on this long after another device last read a song from here: it plays there, and wants the next piece.
@@ -104,6 +108,8 @@ pub trait Shell: Lender {
     fn about(&self) -> About;
     /// What this device's own Spotify player gets its song in; None: not known (yet).
     fn spotify_quality(&self) -> Option<Quality>;
+    /// And that player's volume on Spotify Connect, 0 to 100; -1: not known.
+    fn spotify_volume(&self) -> i32;
     fn secret(&self) -> Option<Vec<u8>>;
     /// Keeps the group's secret, in place of any before, and switches the link on.
     fn keep_secret(&self, secret: &[u8]);
@@ -186,6 +192,7 @@ enum Due {
     Idle,
     /// Ask Spotify where it plays now.
     AskMoved,
+    TellVolume,
     PushState,
     HandFailed,
     Hear,
@@ -287,6 +294,10 @@ struct Desk {
     last_way: Way,
     problem: String,
     peers: Vec<Peer>,
+    /// The Sirens whose playback changed since Spotify was asked about it.
+    moved: HashSet<String>,
+    /// The place last told of the song on this device's own Spotify player: that it played, the seeks until then.
+    told: Option<(Plays, bool, i32)>,
     /// The devices in reach that the share was told of.
     met: HashSet<String>,
     /// The devices that are this one's remotes.
@@ -325,6 +336,8 @@ struct Shared {
     store: Arc<Store>,
     jobs: Mutex<VecDeque<Job>>,
     now: Mutex<Status>,
+    /// When something was heard last of each device in reach (wall clock).
+    heard: Mutex<HashMap<String, i64>>,
     is_remote: AtomicBool,
     resolving: Mutex<()>,
     share: OnceLock<Share>,
@@ -401,6 +414,7 @@ impl Link {
                 store,
                 jobs: Mutex::default(),
                 now: Mutex::default(),
+                heard: Mutex::default(),
                 is_remote: AtomicBool::new(false),
                 resolving: Mutex::default(),
                 share: OnceLock::new(),
@@ -415,6 +429,8 @@ impl Link {
             last_way: 0,
             problem: String::new(),
             peers: Vec::new(),
+            moved: HashSet::new(),
+            told: None,
             met: HashSet::new(),
             watchers: Vec::new(),
             sent: Sent::default(),
@@ -660,6 +676,29 @@ impl Link {
         there
     }
 
+    /// What `of` says its own Spotify player does; None: nothing was heard of it for [`QUIET_MS`], the account's playback is not
+    /// on that player, or it is of a version that does not say.
+    pub fn says(&self, of: &str) -> Option<spotify::OwnerWord> {
+        let now = self.shared.shell.wall();
+        let heard = *hold(&self.shared.heard).get(of)?;
+        let good_ms = QUIET_MS - (now - heard);
+        let status = hold(&self.shared.now);
+        let p = status.peers.iter().find(|p| p.id == of).filter(|_| good_ms > 0)?;
+        let x = p.plays.as_ref()?;
+        Some(spotify::OwnerWord {
+            siren: p.id.clone(),
+            song: x.song.clone(),
+            title: p.title.clone(),
+            duration_ms: x.duration_ms,
+            playing: p.playing,
+            position_ms: x.position_at(now, p.playing),
+            shuffle: x.shuffle,
+            repeat: x.repeat,
+            volume: x.volume,
+            good_ms: good_ms.min(QUIET_MS),
+        })
+    }
+
     // ---- song files sent to be kept
 
     /// The files of `songs`, songs of this device's library, go to `to`, which keeps them as its own.
@@ -741,6 +780,11 @@ impl Link {
 impl Desk {
     fn publish(&mut self) {
         self.tell_lanes();
+        {
+            let hub = self.hub.as_ref();
+            let at = |p: &Peer| Some((p.id.clone(), hub?.heard_at(&p.id)?));
+            *hold(&self.me.heard) = self.peers.iter().filter_map(at).collect();
+        }
         let status = Status {
             peers: self.peers.clone(),
             running: self.net.is_some(),
@@ -785,11 +829,17 @@ impl Desk {
             Due::Idle if self.wanted() => self.wake(),
             Due::Idle => self.stop(),
             Due::AskMoved => {
+                let moved = std::mem::take(&mut self.moved);
                 let of_spotify = |s: &State| s.track.as_ref().is_some_and(|t| t.id.starts_with("spotify:"));
-                if self.remote.is_none() && self.me.store.with(of_spotify) {
-                    self.me.here.ask_spotify();
+                // (what plays here says itself when it is taken away)
+                let plays_here = self.me.here.on_own_spotify() && self.me.store.with(|s| s.playback.playing);
+                if self.remote.is_none() && !plays_here && self.me.store.with(of_spotify) {
+                    let now = self.peers.iter().filter(|p| p.playing && moved.contains(&p.id));
+                    let playing: Vec<String> = now.map(|p| p.id.clone()).collect();
+                    self.me.here.ask_spotify(&playing);
                 }
             }
+            Due::TellVolume => self.tell(true),
             Due::PushState => self.push_state(),
             Due::HandFailed => {
                 if let Some(h) = self.handing.take()
@@ -1044,9 +1094,11 @@ impl Desk {
         if Peer::friends(&before) != friends {
             self.talk(|h, now| h.set_others(friends, now));
         }
-        if playback_moved(&before, &self.peers) {
-            // Another Siren started, stopped or changed what it plays, so a Spotify song shown playing elsewhere, or here, may
-            // have moved. Several changes in a row ask once.
+        // Another Siren started, stopped or changed what it plays, so a Spotify song shown playing elsewhere, or here, may have
+        // moved. Several changes in a row ask once.
+        let which: Vec<String> = moved(&before, &self.peers).map(|p| p.id.clone()).collect();
+        if !which.is_empty() {
+            self.moved.extend(which);
             self.later(Due::AskMoved, MOVED_ASK_MS);
         }
         self.met.retain(|id| self.peers.iter().any(|p| p.id == *id));
@@ -1084,6 +1136,11 @@ impl Desk {
     }
 
     fn tell_of_me(&mut self) {
+        self.tell(false);
+    }
+
+    /// `volume`: also when only that is another; else it goes with the next word, or a moment later.
+    fn tell(&mut self, volume: bool) {
         if self.hub.is_none() {
             return;
         }
@@ -1101,17 +1158,50 @@ impl Desk {
             ..Peer::default()
         };
         // (a remote does not offer its song: the device playing it does)
+        let mut seeks = 0;
         if self.remote.is_none() {
             let own = self.me.shell.spotify_quality();
+            let has_playback = self.me.here.on_own_spotify();
+            let loud = self.me.shell.spotify_volume();
+            let now = self.me.times();
             self.me.store.with(|s| {
                 if let Some(t) = &s.track {
                     p.title.clone_from(&t.title);
                     p.artist.clone_from(&t.artist);
                     p.playing = s.playback.playing;
+                    p.source = t.id.split(':').next().unwrap_or_default().into();
                 }
                 p.sounds = session::sounds(s, own);
+                p.plays = has_playback.then(|| session::plays(s, loud, now)).flatten();
+                seeks = s.playback.seek_mark;
             });
         }
+        if let Some(x) = &mut p.plays {
+            // (a song that just plays on is no news)
+            let on = |(was, playing, mark): &&(Plays, bool, i32)| {
+                (&was.song, *playing, *mark) == (&x.song, p.playing, seeks)
+                    && (was.position_at(x.at_ms, *playing) - x.position_ms).abs() <= PLACE_NEAR_MS
+            };
+            if let Some((was, ..)) = self.told.as_ref().filter(on) {
+                (x.position_ms, x.at_ms) = (was.position_ms, was.at_ms);
+            }
+            let me = self.hub.as_ref().map(Hub::me);
+            if let Some(was) = me.and_then(|m| m.plays.as_ref()).filter(|_| !volume) {
+                let new = std::mem::replace(&mut x.volume, was.volume);
+                if new != x.volume {
+                    if me == Some(&p) {
+                        if !self.timers.contains_key(&Due::TellVolume) {
+                            self.later(Due::TellVolume, VOLUME_MS);
+                        }
+                        return;
+                    }
+                    if let Some(x) = &mut p.plays {
+                        x.volume = new;
+                    }
+                }
+            }
+        }
+        self.told = p.plays.clone().map(|x| (x, p.playing, seeks));
         self.talk(|h, now| h.set_me(p, now));
     }
 }

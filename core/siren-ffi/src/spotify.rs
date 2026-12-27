@@ -83,6 +83,7 @@ pub enum Press {
     Seek(i64),
     Shuffle(bool),
     Repeat(Repeat),
+    Volume(i32),
 }
 
 #[uniffi::remote(Enum)]
@@ -90,6 +91,21 @@ pub enum OwnerTook {
     Took,
     NoOwner,
     Unreachable,
+}
+
+/// What another Siren of the user's says of its own Spotify player, which has the account's playback.
+#[uniffi::remote(Record)]
+pub struct OwnerWord {
+    pub siren: String,
+    pub song: String,
+    pub title: String,
+    pub duration_ms: i64,
+    pub playing: bool,
+    pub position_ms: i64,
+    pub shuffle: bool,
+    pub repeat: Repeat,
+    pub volume: i32,
+    pub good_ms: i64,
 }
 
 /// An answer of `/me/player`; null inside: nothing plays anywhere.
@@ -129,6 +145,11 @@ pub trait SpotifyShell: Send + Sync {
     fn page_next(&self);
     fn page_previous(&self);
     fn page_seek(&self, ms: i64);
+    /// The player takes its shuffle, its repeat or its volume itself; false: Spotify is to be asked.
+    /// [`SpotifyPlayer::option_refused`] when it did not do it after all.
+    fn page_shuffle(&self, on: bool) -> bool;
+    fn page_repeat(&self, mode: Repeat) -> bool;
+    fn page_volume(&self, pct: i32) -> bool;
     /// Lets the song `id` go and then calls [`SpotifyPlayer::run`] with `token`.
     fn page_switch(&self, playing: bool, id: String, token: u64);
     fn page_fade(&self, to: f32, ms: i32, tag: String);
@@ -141,6 +162,8 @@ pub trait SpotifyShell: Send + Sync {
     fn session_press(&self, what: Press) -> bool;
     /// `on` plays, not this app's own player: where it is another Siren's of the user's, that Siren is to press `what`.
     fn owner_press(&self, on: Device, what: Press) -> OwnerTook;
+    /// What that Siren says of it; null: it is none's, or it is not heard now ([`crate::link::SirenLink::says`]).
+    fn owner_says(&self, on: Device) -> Option<OwnerWord>;
 
     fn say(&self, p: Problem);
     /// Spotify refused the transfer asked with this ticket.
@@ -213,6 +236,15 @@ impl spotify::SpotifyShell for Phone {
     fn page_seek(&self, ms: i64) {
         self.0.page_seek(ms);
     }
+    fn page_shuffle(&self, on: bool) -> bool {
+        self.0.page_shuffle(on)
+    }
+    fn page_repeat(&self, r: Repeat) -> bool {
+        self.0.page_repeat(r)
+    }
+    fn page_volume(&self, pct: i32) -> bool {
+        self.0.page_volume(pct)
+    }
     fn page_switch(&self, playing: bool, id: &str, token: u64) {
         self.0.page_switch(playing, id.into(), token);
     }
@@ -239,6 +271,9 @@ impl spotify::SpotifyShell for Phone {
     }
     fn owner_press(&self, on: &Device, what: Press) -> OwnerTook {
         self.0.owner_press(on.clone(), what)
+    }
+    fn owner_says(&self, on: &Device) -> Option<OwnerWord> {
+        self.0.owner_says(on.clone())
     }
     fn say(&self, p: Problem) {
         self.0.say(p);
@@ -324,6 +359,18 @@ impl SpotifyPlayer {
 
     pub fn refresh(&self, force: bool) {
         self.0.refresh(force);
+    }
+    /// What is shown is to be right: as another Siren says of its player, else by asking Spotify.
+    pub fn look(&self, force: bool) {
+        self.0.look(force);
+    }
+    /// Another Siren said something of itself.
+    pub fn owner_spoke(&self) {
+        self.0.owner_spoke();
+    }
+    /// The own player did not take the shuffle (else the repeat) it was asked for.
+    pub fn option_refused(&self, shuffle: bool) {
+        self.0.option_refused(shuffle);
     }
     /// An answer of `/me/player` asked for at `asked_at`.
     pub fn answer(&self, a: Option<Heard>, asked_at: i64) {
