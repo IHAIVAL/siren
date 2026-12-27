@@ -61,8 +61,6 @@ internal class PcActions(private val app: PcApp, private val sleep: () -> Unit, 
     override fun login() { if (!app.account.signIn()) app.browse.open(Route.Settings("guide")) }
     override fun updateKnown() = app.update.known
     override fun checkUpdate() { app.browse.open(Route.Settings("about")); app.update.look() }
-    override fun loggedOut() { app.device.signOut()
-        app.store.update { if (it.track?.id?.source == Source.SPOTIFY) PlayerState() else it }
-    }
+    override fun loggedOut() = app.account.gone()
     override fun lyricsChanged(clearCache: Boolean) = app.lyrics.reset(app.store.value, clearCache)
 }

@@ -135,14 +135,16 @@ class BrowseModel(
     internal val pageColour: androidx.compose.ui.graphics.Color? get() = stack().let { pageColours[Shown(tab, it.size, it.lastOrNull())] }
 
     /** Settings > Spotify account > sign out: the sign-in, the kept answers and the profile go. */
-    fun logout(a: BrowseActions) {
+    fun logout(a: BrowseActions) = logout(a::loggedOut)
+
+    fun logout(loggedOut: () -> Unit) {
         auth?.logout()
         io.execute { spotify.erase("/") }
         _profile.value = null
         liked.forget()
         genreCovers.forget()
         likesIn?.let { io.execute { it.spotifyOut() } }
-        a.loggedOut()
+        loggedOut()
         refresh++
     }
 

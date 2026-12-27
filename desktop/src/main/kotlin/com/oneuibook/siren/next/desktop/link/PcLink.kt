@@ -1,13 +1,18 @@
 package com.oneuibook.siren.next.desktop.link
 
+import android.net.Uri
 import android.os.Handler
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.core.ffi.KeptFile
 import com.oneuibook.siren.next.core.ffi.LentFile
 import com.oneuibook.siren.next.core.ffi.SirenLink
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.desktop.Pc
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.TEST_APP
 import com.oneuibook.siren.next.desktop.app.OwnWords
+import com.oneuibook.siren.next.desktop.screens.settings.findLyricsAgain
+import com.oneuibook.siren.next.link.HandoverHost
 import com.oneuibook.siren.next.link.LinkHost
 import com.oneuibook.siren.next.link.LinkNames
 import com.oneuibook.siren.next.local.LocalSong
@@ -42,6 +47,7 @@ internal class PcLink(private val app: PcApp, private val net: LinkNet) : LinkHo
     override fun file(song: LocalSong) = app.folders.file(song.trackId.value)?.let { File(it.file) }?.takeIf { it.isFile }?.let { LentFile.Path(it.name.wire(), it.path.wire()) }
     override fun picture(song: LocalSong) = song.art.takeIf { it.isNotEmpty() }?.let { app.folders.picture(it, 1200) }
     override fun words(song: LocalSong) = app.folders.file(song.trackId.value)?.let { OwnWords.beside(File(it.file)) }
+    override val handover: HandoverHost = PcHandover(app)
     override val room get() = app.kept.room
     override fun keep(song: KeptFile) = app.kept.keep(song)
     override fun kept() = app.kept.read()
@@ -52,4 +58,19 @@ internal class PcLink(private val app: PcApp, private val net: LinkNet) : LinkHo
         /** The user lets other PCs find this one. */
         const val LISTEN = "link_listen"
     }
+}
+
+/** The PC's own part of a handover of sign-ins ([com.oneuibook.siren.next.link.Handover]). */
+private class PcHandover(private val app: PcApp) : HandoverHost {
+    // (not the player's own sign-in, or the player here would have to begin anew)
+    override fun openSpotify(address: String) = app.spotifyOpen.signInOther(address, app.getString(R.string.pc_sign_in_title)) { back ->
+        val h = app.link.handover
+        if (back == null || !h.returned(Uri.parse(back))) app.main.post { h.leftSpotify() }
+    }
+    override fun closeSpotify() = app.spotifyOpen.endOther()
+    override fun spotifyGoes() = app.account.goes()
+    override fun spotifyCame() = app.account.came()
+    override fun keysCame() = app.findLyricsAgain()
+    // (as on the phone, in the test app only)
+    override val web: HandoverHost.WebSession? = if (TEST_APP) app.spotifyOpen.passing else null
 }

@@ -7,7 +7,8 @@
 //!
 //! And open.spotify.com, the phone's hidden page of it ([`WebPlayer::site`]), in a profile of its own: nobody's, or the user's once
 //! they signed in on Spotify's own page there ([`WebPlayer::sign_in_site`]; the phone's `SpotifyOpen.signIn`). The session stays in the
-//! engine: of its cookie the app is told only whether there is one.
+//! engine: of its cookie the app is told only whether there is one. The one exception is its way to another of the user's own Sirens
+//! or from one ([`WebPlayer::site_session`], [`WebPlayer::site_session_put`]; docs/ACCOUNT_HANDOVER_PLAN.md), when they ask for that.
 //!
 //! And Google's results for a lyrics search, as the phone's `GoogleSearch` reads them ([`WebPlayer::results`]): a hidden page that no
 //! sign-in here is known to, and that keeps nothing.
@@ -80,6 +81,27 @@ pub trait SessionListener: Send + Sync {
     fn failed(&self, reason: String);
 }
 
+/// The user's sign-in to Spotify for another of their devices ([`WebPlayer::sign_in_other`]). Told on the browser's own thread: return
+/// quickly.
+#[uniffi::export(with_foreign)]
+pub trait GrantListener: Send + Sync {
+    /// It came back; the whole address, with the one-use code. The window is closed.
+    fn returned(&self, address: String);
+    /// The window was closed without it.
+    fn closed(&self);
+    /// The host only.
+    fn host_refused(&self, host: String);
+    fn failed(&self, reason: String);
+}
+
+/// The session of open.spotify.com, on its way out of the engine or into it. Told once, on the browser's own thread: return quickly.
+#[uniffi::export(with_foreign)]
+pub trait PassListener: Send + Sync {
+    /// The session that is there now, a secret; without `dc`: none.
+    fn there(&self, dc: Option<String>, key: Option<String>);
+    fn failed(&self, reason: String);
+}
+
 /// Google's results in a hidden page ([`WebPlayer::results`]). Told on the browser's own thread: return quickly.
 #[uniffi::export(with_foreign)]
 pub trait ResultsListener: Send + Sync {
@@ -119,6 +141,18 @@ impl WebPlayer {
     /// Shows Spotify's sign-in page in a window of its own, with nothing kept of it afterwards.
     pub fn sign_in(&self, address: String, title: String) {
         self.0.sign_in(address, title);
+    }
+
+    /// Shows Spotify's sign-in at `address` for another of the user's devices, in a window of its own beside [`Self::sign_in`]'s. `kept`:
+    /// as who is signed in to open.spotify.com here, so that nobody types it again; else with nothing kept of it. One that stands open
+    /// is closed first, and its listener told nothing.
+    pub fn sign_in_other(&self, address: String, title: String, kept: bool, listener: Arc<dyn GrantListener>) {
+        self.0.sign_in_other(address, title, kept, listener);
+    }
+
+    /// Closes that window; its listener is told nothing.
+    pub fn sign_in_other_end(&self) {
+        self.0.sign_in_other_end();
     }
 
     /// Loads `page` (HTML) hidden as if it were `https://www.youtube.com/`; its scripts speak through `window.ipc`. `id`: the
@@ -182,6 +216,21 @@ impl WebPlayer {
     /// pages are the caller's to end first.
     pub fn forget_site(&self) {
         self.0.forget_site();
+    }
+
+    /// Tells the session of open.spotify.com, for the user's own way of it to another of their devices and for nothing else.
+    pub fn site_session(&self, listener: Arc<dyn PassListener>) {
+        self.0.site_session(listener);
+    }
+
+    /// Whoever was signed in to open.spotify.com is not any more, and the session of these two cookies is there instead; `listener` is
+    /// told what is there then. The hidden pages are the caller's to end first.
+    pub fn site_session_put(&self, dc: String, key: Option<String>, listener: Arc<dyn PassListener>) {
+        if rules::is_cookie(&dc) && key.as_deref().is_none_or(rules::is_cookie) {
+            self.0.site_session_put(dc, key, listener);
+        } else {
+            listener.failed("not a cookie".to_owned());
+        }
     }
 
     /// Loads Google's results page at `address` unseen: www.google.com and no other site, no pictures, no sound, and no way from the page
@@ -281,6 +330,29 @@ pub(crate) mod rules {
         cookie
             .split("; ")
             .any(|c| c.split_once('=').is_some_and(|(n, v)| n == "sp_dc" && !v.is_empty()))
+    }
+
+    /// The two of `cookie` that a session is: the second may be missing, and without the first there is none.
+    pub fn session(cookie: &str) -> (Option<String>, Option<String>) {
+        let of = |name: &str| {
+            cookie
+                .split("; ")
+                .filter_map(|c| c.split_once('='))
+                .find(|(n, v)| *n == name && is_cookie(v))
+                .map(|(_, v)| v.to_owned())
+        };
+        match of("sp_dc") {
+            Some(dc) => (Some(dc), of("sp_key")),
+            None => (None, None),
+        }
+    }
+
+    /// What a cookie's value may be (RFC 6265).
+    pub fn is_cookie(value: &str) -> bool {
+        (1..=4000).contains(&value.len())
+            && value
+                .bytes()
+                .all(|b| matches!(b, b'!'..=b'~') && !b"\",;\\".contains(&b))
     }
 
     /// `script` for the site's own page: the engine runs it in the frames of other sites within it, too.
@@ -470,6 +542,37 @@ pub(crate) mod rules {
         }
 
         #[test]
+        fn of_the_cookies_only_the_session_is_passed_on() {
+            let (dc, key) = (Some("b=c".to_owned()), Some("d".to_owned()));
+            assert_eq!(session("sp_t=a; sp_dc=b=c; sp_key=d; sp_m=kr"), (dc.clone(), key));
+            assert_eq!(session("sp_dc=b=c"), (dc.clone(), None));
+            assert_eq!(session("sp_dc=b=c; sp_key=\"d\""), (dc, None));
+            for no in ["", "sp_key=d", "sp_dc=", "xsp_dc=b", "sp_dc=a b"] {
+                assert_eq!(session(no), (None, None), "{no}");
+            }
+        }
+
+        #[test]
+        fn nothing_else_of_a_cookie_is_written_with_its_value() {
+            assert!(is_cookie("AQBx-_.~%2F+/="));
+            let long = "a".repeat(4001);
+            for no in [
+                "",
+                "a;b",
+                "a; Domain=example.org",
+                "a,b",
+                "a\"",
+                "a\\b",
+                "a b",
+                "a\r\nb",
+                "é",
+                &long,
+            ] {
+                assert!(!is_cookie(no), "{no}");
+            }
+        }
+
+        #[test]
         fn its_script_is_for_its_own_page_only() {
             let s = on_open_spotify("a();");
             assert!(s.starts_with("if (window === window.top && location.origin === 'https://open.spotify.com') {"));
@@ -525,8 +628,8 @@ pub(crate) mod rules {
 #[cfg(windows)]
 pub(crate) mod os {
     use super::{
-        AccountListener, PageListener, ResultsListener, SessionListener, SiteListener, WebListener, rules,
-        rules::profile,
+        AccountListener, GrantListener, PageListener, PassListener, ResultsListener, SessionListener, SiteListener,
+        WebListener, rules, rules::profile,
     };
     use crate::DesktopError;
     use std::collections::HashMap;
@@ -545,8 +648,8 @@ pub(crate) mod os {
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
         COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_CANCEL, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE, ICoreWebView2_2,
-        ICoreWebView2_8, ICoreWebView2_14, ICoreWebView2_18, ICoreWebView2Controller4, ICoreWebView2CookieList,
-        ICoreWebView2Settings7,
+        ICoreWebView2_8, ICoreWebView2_14, ICoreWebView2_18, ICoreWebView2Controller4, ICoreWebView2Cookie,
+        ICoreWebView2CookieList, ICoreWebView2CookieManager, ICoreWebView2Settings7,
     };
     use webview2_com::{
         GetCookiesCompletedHandler, LaunchingExternalUriSchemeEventHandler, ProcessFailedEventHandler,
@@ -579,6 +682,16 @@ pub(crate) mod os {
         SiteSignInAt(String),
         SiteSignedIn,
         SiteForget,
+        /// Another device's sign-in, with the session there is or as nobody.
+        Grant(String, String, bool, Arc<dyn GrantListener>),
+        GrantBack(u32, String),
+        GrantEnd,
+        /// The session of open.spotify.com is told, once this one is there, if one is given.
+        SiteSession(Option<(String, Option<String>)>, Arc<dyn PassListener>),
+        /// What there is of it is looked at through the page with this number, and put right if it is not what is to be there.
+        SiteSessionLook(u32),
+        /// That page has done its part.
+        SiteSessionEnd(u32),
         Results(u32, String, Arc<dyn ResultsListener>),
         ResultsRead(u32, String),
         ResultsEnd(u32),
@@ -637,6 +750,24 @@ pub(crate) mod os {
         listener: Arc<dyn SessionListener>,
     }
 
+    /// Spotify's sign-in for another device while it stands open.
+    struct Grant {
+        id: u32,
+        _view: WebView,
+        window: Window,
+        listener: Arc<dyn GrantListener>,
+    }
+
+    /// The empty page that a session of open.spotify.com goes in or out through.
+    struct Pass {
+        view: WebView,
+        _window: Window,
+        /// What is to be there; None: it is only told what is.
+        put: Option<(String, Option<String>)>,
+        looks: u32,
+        listener: Arc<dyn PassListener>,
+    }
+
     /// Google's results, hidden.
     struct Results {
         view: WebView,
@@ -648,6 +779,13 @@ pub(crate) mod os {
     const SETTLE: Duration = Duration::from_secs(4);
     /// A page that never finishes loading is read, too.
     const RENEW: Duration = Duration::from_secs(25);
+
+    /// The engine writes cookies down late, and a page opened in the profile soon after some went in had those of before (on Windows,
+    /// 2026-12-27). So the page they went in through stays longer than that takes.
+    const WRITTEN: Duration = Duration::from_secs(45);
+    /// How long the engine has to do what it was told of its cookies, and how often that is looked at.
+    const LOOK: Duration = Duration::from_millis(250);
+    const LOOKS: u32 = 24;
 
     fn later(ask: &EventLoopProxy<Ask>, after: Duration, what: Ask) {
         let ask = ask.clone();
@@ -684,6 +822,10 @@ pub(crate) mod os {
                 let mut pages: HashMap<u32, (WebView, Window)> = HashMap::new();
                 let mut sites: HashMap<u32, Site> = HashMap::new();
                 let mut site_sign_in: Option<SiteSignIn> = None;
+                let mut grant: Option<Grant> = None;
+                let mut grants = 0;
+                let mut passing: HashMap<u32, Pass> = HashMap::new();
+                let mut passed = 0;
                 let mut results: HashMap<u32, Results> = HashMap::new();
                 let mut account: Option<Account> = None;
                 let mut renewal: Option<Renewal> = None;
@@ -808,6 +950,62 @@ pub(crate) mod os {
                                 s.listener.closed();
                             }
                             forgetting.extend(forget(windows, &mut context, profile::OPEN_SPOTIFY, &ask));
+                        }
+                        Event::UserEvent(Ask::Grant(address, title, kept, listener)) => {
+                            grants += 1;
+                            grant = None;
+                            match other(
+                                windows,
+                                &mut context,
+                                (grants, address, title, kept),
+                                &ask,
+                                listener.clone(),
+                            ) {
+                                Ok((view, window)) => {
+                                    grant = Some(Grant {
+                                        id: grants,
+                                        _view: view,
+                                        window,
+                                        listener,
+                                    });
+                                }
+                                Err(e) => listener.failed(e),
+                            }
+                        }
+                        Event::UserEvent(Ask::GrantBack(id, address)) => {
+                            if let Some(g) = grant.take_if(|g| g.id == id) {
+                                g.listener.returned(address);
+                            }
+                        }
+                        Event::UserEvent(Ask::GrantEnd) => grant = None,
+                        Event::UserEvent(Ask::SiteSession(put, listener)) => {
+                            passed += 1;
+                            match empty(windows, &mut context, profile::OPEN_SPOTIFY) {
+                                Ok((view, window)) => {
+                                    let p = Pass {
+                                        view,
+                                        _window: window,
+                                        put,
+                                        looks: 0,
+                                        listener,
+                                    };
+                                    passing.insert(passed, p);
+                                    let _ = ask.send_event(Ask::SiteSessionLook(passed));
+                                }
+                                Err(e) => listener.failed(e),
+                            }
+                        }
+                        Event::UserEvent(Ask::SiteSessionLook(id)) => {
+                            if let Some(p) = passing.get_mut(&id) {
+                                p.looks += 1;
+                                if let Err(e) = look(p, id, &ask) {
+                                    p.listener.failed(e.to_string());
+                                    passing.remove(&id);
+                                }
+                            }
+                        }
+                        Event::UserEvent(Ask::SiteSessionEnd(id)) => {
+                            passing.remove(&id);
                         }
                         Event::UserEvent(Ask::Results(id, address, listener)) => {
                             match google_results(windows, &mut context, &address, listener.clone()) {
@@ -941,6 +1139,15 @@ pub(crate) mod os {
                             event: WindowEvent::CloseRequested,
                             window_id,
                             ..
+                        } if grant.as_ref().is_some_and(|g| g.window.id() == window_id) => {
+                            if let Some(g) = grant.take() {
+                                g.listener.closed();
+                            }
+                        }
+                        Event::WindowEvent {
+                            event: WindowEvent::CloseRequested,
+                            window_id,
+                            ..
                         } if account.as_ref().is_some_and(|a| a.window.id() == window_id) => {
                             if let Some(a) = account.take() {
                                 a.listener.closed();
@@ -1017,6 +1224,30 @@ pub(crate) mod os {
 
         pub fn forget_site(&self) {
             self.ask(Ask::SiteForget);
+        }
+
+        pub fn sign_in_other(&self, address: String, title: String, kept: bool, listener: Arc<dyn GrantListener>) {
+            if !rules::may_sign_in_at(&address) {
+                listener.failed("not Spotify's sign-in".to_owned());
+            } else if !self.ask(Ask::Grant(address, title, kept, listener.clone())) {
+                listener.failed("the engine has ended".to_owned());
+            }
+        }
+
+        pub fn sign_in_other_end(&self) {
+            self.ask(Ask::GrantEnd);
+        }
+
+        pub fn site_session(&self, listener: Arc<dyn PassListener>) {
+            if !self.ask(Ask::SiteSession(None, listener.clone())) {
+                listener.failed("the engine has ended".to_owned());
+            }
+        }
+
+        pub fn site_session_put(&self, dc: String, key: Option<String>, listener: Arc<dyn PassListener>) {
+            if !self.ask(Ask::SiteSession(Some((dc, key)), listener.clone())) {
+                listener.failed("the engine has ended".to_owned());
+            }
         }
 
         pub fn results(&self, id: u32, address: String, listener: Arc<dyn ResultsListener>) {
@@ -1167,6 +1398,119 @@ pub(crate) mod os {
             .map_err(|e| e.to_string())?;
         Ok((view, window))
     }
+
+    /// As [`window`], for another device: `kept`, in the profile of open.spotify.com, whose session answers for the user.
+    fn other(
+        windows: &EventLoopWindowTarget<Ask>,
+        context: &mut WebContext,
+        (id, address, title, kept): (u32, String, String, bool),
+        ask: &EventLoopProxy<Ask>,
+        listener: Arc<dyn GrantListener>,
+    ) -> Result<(WebView, Window), String> {
+        let window = WindowBuilder::new()
+            .with_title(title)
+            .with_inner_size(LogicalSize::new(520, 760))
+            .build(windows)
+            .map_err(|e| e.to_string())?;
+        // (Windows may open it behind the app's own)
+        window.set_focus();
+        let ask = ask.clone();
+        let page = builder(context);
+        let page = if kept {
+            page.with_profile_name(profile::OPEN_SPOTIFY)
+        } else {
+            page.with_incognito(true)
+        };
+        let view = page
+            .with_https_scheme(true)
+            .with_url(address)
+            .with_navigation_handler(move |to| {
+                if rules::is_return(&to) {
+                    let _ = ask.send_event(Ask::GrantBack(id, to));
+                    return false;
+                }
+                let ok = rules::may_sign_in_at(&to);
+                if !ok {
+                    listener.host_refused(rules::host(&to).unwrap_or_else(|| "not https".to_owned()));
+                }
+                ok
+            })
+            .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+            .build(&window)
+            .map_err(|e| e.to_string())?;
+        Ok((view, window))
+    }
+
+    /// What there is of the session, through `p`; what is to be there is put there until it is. (The engine says of no cookie when it is
+    /// gone or there: on Windows, 2026-12-27, one that was told to go was there still when it was asked the next moment.)
+    fn look(p: &Pass, id: u32, ask: &EventLoopProxy<Ask>) -> windows_core::Result<()> {
+        let jar = jar(&p.view)?;
+        let (to, put, last) = (jar.clone(), p.put.clone(), p.looks >= LOOKS);
+        let (ask, listener) = (ask.clone(), p.listener.clone());
+        read(&jar, rules::OPEN_SPOTIFY, move |list| {
+            let there = rules::session(&line(list));
+            let stays = match put {
+                None => Duration::ZERO,
+                Some((dc, key)) if last || there == (Some(dc.clone()), key.clone()) => WRITTEN,
+                Some((dc, key)) => {
+                    // (all there are of the profile's: they may be another account's)
+                    let again = ask.clone();
+                    let puts = read(&to.clone(), "", move |old| {
+                        // (what it came to is seen at the next look)
+                        let _ = put_session(&to, old, &dc, key.as_deref());
+                        later(&again, LOOK, Ask::SiteSessionLook(id));
+                    });
+                    if puts.is_err() {
+                        later(&ask, LOOK, Ask::SiteSessionLook(id));
+                    }
+                    return;
+                }
+            };
+            listener.there(there.0, there.1);
+            later(&ask, stays, Ask::SiteSessionEnd(id));
+        })
+    }
+
+    /// As Spotify's own page keeps it: for its hosts alone, never sent in the open, out of the reach of any script, and for a year. What
+    /// was there of `old` goes.
+    fn put_session(
+        jar: &ICoreWebView2CookieManager,
+        old: Vec<Cookie>,
+        dc: &str,
+        key: Option<&str>,
+    ) -> windows_core::Result<()> {
+        const YEAR: f64 = 31_536_000.0;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_secs_f64());
+        let new = [("sp_dc", Some(dc)), ("sp_key", key)];
+        let new = new.into_iter().filter_map(|(n, v)| v.map(|v| (n, v)));
+        // SAFETY: called on the engine's own thread, `jar` and the cookies hold their objects alive, and the engine copies every text.
+        unsafe {
+            for c in old {
+                // (what is put in its place needs no going first)
+                let same = c.domain == SPOTIFYS && c.path == "/" && new.clone().any(|(n, _)| n == c.name);
+                if !same {
+                    jar.DeleteCookie(&c.of)?;
+                }
+            }
+            for (name, value) in new {
+                let c = jar.CreateCookie(
+                    &HSTRING::from(name),
+                    &HSTRING::from(value),
+                    &HSTRING::from(SPOTIFYS),
+                    w!("/"),
+                )?;
+                c.SetIsHttpOnly(true)?;
+                c.SetIsSecure(true)?;
+                c.SetExpires(now + YEAR)?;
+                jar.AddOrUpdateCookie(&c)?;
+            }
+        }
+        Ok(())
+    }
+
+    const SPOTIFYS: &str = ".spotify.com";
 
     /// A page of the app's own that answers for `https://www.youtube.com/`: wry serves a "www" of ours in place of every
     /// `https://www.` address, so nothing of YouTube's is loaded into it. Its messages carry their caller's own nonce.
@@ -1479,17 +1823,44 @@ pub(crate) mod os {
     /// Hands `done` what `site` would be sent as a cookie by this page. (Not waited for here: the engine answers on
     /// this thread, once it is free again.)
     fn cookie(view: &WebView, site: &str, done: impl FnOnce(String) + 'static) -> windows_core::Result<()> {
-        let page = view.webview().cast::<ICoreWebView2_2>()?;
+        read(&jar(view)?, site, move |list| done(line(list)))
+    }
+
+    /// The cookies of the page's profile.
+    fn jar(view: &WebView) -> windows_core::Result<ICoreWebView2CookieManager> {
+        // SAFETY: the page is alive (its WebView is borrowed), and this is the thread that made it.
+        unsafe { view.webview().cast::<ICoreWebView2_2>()?.CookieManager() }
+    }
+
+    struct Cookie {
+        name: String,
+        value: String,
+        domain: String,
+        path: String,
+        of: ICoreWebView2Cookie,
+    }
+
+    fn line(list: Vec<Cookie>) -> String {
+        let all: Vec<_> = list.into_iter().map(|c| format!("{}={}", c.name, c.value)).collect();
+        all.join("; ")
+    }
+
+    /// Hands `done` the cookies for `site`; for "", all.
+    fn read(
+        jar: &ICoreWebView2CookieManager,
+        site: &str,
+        done: impl FnOnce(Vec<Cookie>) + 'static,
+    ) -> windows_core::Result<()> {
         let told = GetCookiesCompletedHandler::create(Box::new(move |code, list| {
             code?;
             done(list.map(cookies).transpose()?.unwrap_or_default());
             Ok(())
         }));
-        // SAFETY: `page` is alive (its WebView is borrowed), this is the thread that made it, and the engine keeps `told` itself.
-        unsafe { page.CookieManager()?.GetCookies(&HSTRING::from(site), &told) }
+        // SAFETY: `jar` holds its object alive, this is the thread that made it, and the engine keeps `told` itself.
+        unsafe { jar.GetCookies(&HSTRING::from(site), &told) }
     }
 
-    fn cookies(list: ICoreWebView2CookieList) -> windows_core::Result<String> {
+    fn cookies(list: ICoreWebView2CookieList) -> windows_core::Result<Vec<Cookie>> {
         let mut all = Vec::new();
         // SAFETY: called on the engine's own thread with the list it handed over; every text it gives is freed by `take_pwstr`.
         unsafe {
@@ -1497,13 +1868,22 @@ pub(crate) mod os {
             list.Count(&mut n)?;
             for i in 0..n {
                 let c = list.GetValueAtIndex(i)?;
-                let (mut name, mut value) = (PWSTR::null(), PWSTR::null());
-                c.Name(&mut name)?;
-                c.Value(&mut value)?;
-                all.push(format!("{}={}", take_pwstr(name), take_pwstr(value)));
+                let mut text = [PWSTR::null(); 4];
+                c.Name(&mut text[0])?;
+                c.Value(&mut text[1])?;
+                c.Domain(&mut text[2])?;
+                c.Path(&mut text[3])?;
+                let [name, value, domain, path] = text.map(take_pwstr);
+                all.push(Cookie {
+                    name,
+                    value,
+                    domain,
+                    path,
+                    of: c,
+                });
             }
         }
-        Ok(all.join("; "))
+        Ok(all)
     }
 
     fn sounding(view: &WebView) -> Option<bool> {
@@ -1585,9 +1965,70 @@ fn a_hidden_page_leaves_the_keyboard_alone() {
     assert_eq!(unseen, 0, "times a window that nobody sees was the one in front");
 }
 
+/// A session put in is the one that is told, those of before it gone; made-up ones, and none of them is sent anywhere.
+#[cfg(all(test, windows))]
+#[test]
+fn a_session_goes_in_and_comes_out() {
+    use std::sync::mpsc::{Sender, channel};
+    use std::time::Duration;
+
+    type There = Result<(Option<String>, Option<String>), String>;
+    struct Told(Sender<There>);
+    impl PassListener for Told {
+        fn there(&self, dc: Option<String>, key: Option<String>) {
+            let _ = self.0.send(Ok((dc, key)));
+        }
+        fn failed(&self, reason: String) {
+            let _ = self.0.send(Err(reason));
+        }
+    }
+    struct Page(Sender<There>);
+    impl WebListener for Page {
+        fn said(&self, _: String) {}
+        fn signed_in(&self, _: String) {}
+        fn sign_in_closed(&self) {}
+        fn host_refused(&self, _: String) {}
+        fn failed(&self, reason: String) {
+            let _ = self.0.send(Err(reason));
+        }
+    }
+
+    let dir = std::env::temp_dir().join(format!("siren-session-{}", std::process::id()));
+    let (tell, told) = channel();
+    let pages = os::Pages::open(
+        dir.to_string_lossy().into_owned(),
+        "<!DOCTYPE html>".to_owned(),
+        "n".to_owned(),
+        Arc::new(Page(tell.clone())),
+    );
+    let next = || told.recv_timeout(Duration::from_secs(60)).unwrap();
+    let some = |s: &str| Some(s.to_owned());
+    pages.site_session(Arc::new(Told(tell.clone())));
+    assert_eq!(next(), Ok((None, None)));
+    pages.site_session_put("made-up-1".to_owned(), some("made-up-2"), Arc::new(Told(tell.clone())));
+    assert_eq!(next(), Ok((some("made-up-1"), some("made-up-2"))));
+    pages.site_session_put("made-up-3".to_owned(), None, Arc::new(Told(tell.clone())));
+    assert_eq!(next(), Ok((some("made-up-3"), None)));
+    pages.site_session(Arc::new(Told(tell.clone())));
+    assert_eq!(next(), Ok((some("made-up-3"), None)));
+    // (what goes and what comes must not cross on their way in the engine, however often)
+    for i in 0..10 {
+        let (dc, key) = (some(&format!("made-up-{i}")), some("k").filter(|_| i % 2 == 0));
+        pages.site_session_put(dc.clone().unwrap(), key.clone(), Arc::new(Told(tell.clone())));
+        assert_eq!(next(), Ok((dc.clone(), key.clone())), "{i}");
+        pages.site_session(Arc::new(Told(tell.clone())));
+        assert_eq!(next(), Ok((dc, key)), "{i}, read again");
+    }
+    pages.close();
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[cfg(not(windows))]
 mod os {
-    use super::{AccountListener, PageListener, ResultsListener, SessionListener, SiteListener, WebListener};
+    use super::{
+        AccountListener, GrantListener, PageListener, PassListener, ResultsListener, SessionListener, SiteListener,
+        WebListener,
+    };
     use crate::DesktopError;
     use std::sync::Arc;
 
@@ -1632,6 +2073,20 @@ mod os {
         }
 
         pub fn forget_site(&self) {}
+
+        pub fn sign_in_other(&self, _: String, _: String, _: bool, listener: Arc<dyn GrantListener>) {
+            listener.failed("Windows only".to_owned());
+        }
+
+        pub fn sign_in_other_end(&self) {}
+
+        pub fn site_session(&self, listener: Arc<dyn PassListener>) {
+            listener.failed("Windows only".to_owned());
+        }
+
+        pub fn site_session_put(&self, _: String, _: Option<String>, listener: Arc<dyn PassListener>) {
+            listener.failed("Windows only".to_owned());
+        }
 
         pub fn results(&self, _: u32, _: String, listener: Arc<dyn ResultsListener>) {
             listener.failed("Windows only".to_owned());

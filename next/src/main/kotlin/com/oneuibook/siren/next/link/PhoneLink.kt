@@ -39,6 +39,7 @@ private class PhoneLink(private val app: SirenApp) : LinkHost {
     override val room get() = app.keptSongs.room
     override fun keep(song: KeptFile) = app.keptSongs.keep(song)
     override fun kept() = app.keptSongs.read()
+    override val handover: HandoverHost = PhoneHandover(app)
     override fun names(core: () -> SirenLink, taken: () -> Unit) = Nearby(app, app.main, core, taken)
 }
 

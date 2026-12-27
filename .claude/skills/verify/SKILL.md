@@ -74,7 +74,8 @@ BEH_TABLET=panes ./gradlew :next:behaviourDebugUnitTest --tests '*.ui.BehaviourT
 2. `docs/release-notes/next-v<버전>.md`. 그림 링크가 모두 열리는지, 그림에 개인 이름이 보이지 않는지. 3.15.0까지의 앱은 이 글을 꾸밈 없이 보여 주므로 그대로 읽어도 읽히게 씀(쓰는 법은 `docs/PROGRESS.md`의 "업데이트 창의 새 소식").
 3. 태그 없이 `next-release.yml`을 수동 실행해 봅니다: `release key: OK`, 설치해서 켜 보는 단계(smoke)에 앱이 꺼진 기록이 없는지.
 4. 정식 빌드에는 워치 연결을 넣지 않습니다(12-23, `withWatch`).
-5. 태그 `next-v<버전>`은 `next/VERSION`과 같아야 하고, **테스트를 마친 그 커밋**에 붙입니다. 브랜치 끝이 더 나아갔을 수 있습니다.
+5. 정식 빌드에는 Spotify 웹 플레이어 로그인 넘기기를 넣지 않습니다(12-27, 테스트 앱에서만). 폰은 `BuildConfig.TEST_APP`이 저절로 빼고, PC는 첫 릴리스 전에 `desktop/…/Main.kt`의 `TEST_APP`을 `false`로 바꿔야 빠집니다.
+6. 태그 `next-v<버전>`은 `next/VERSION`과 같아야 하고, **테스트를 마친 그 커밋**에 붙입니다. 브랜치 끝이 더 나아갔을 수 있습니다.
 
 ## 6. 실패했을 때
 
@@ -85,6 +86,7 @@ BEH_TABLET=panes ./gradlew :next:behaviourDebugUnitTest --tests '*.ui.BehaviourT
 | `SearchFieldTest.theBarIsNotComposedForTheField` | 커버 그림이 늦게 끝나면 하단바를 다시 그림 |
 | `StatusInkWindowTest.unfoldedOverADarkSong` | 가끔 실패. 원인은 추측뿐 |
 | `LinkRemoteTest.anotherDevicesState…`, `SearchPeekPageTest`, `FlipShrinkArtTest` | 컴퓨터가 바쁠 때 |
+| `SpotifyAuthApiTest.pkceSignInStoresTokensEncrypted` | 암호문의 아무 글자들 사이에 우연히 "AT1"이나 "RT1"이 생김(4,924번 가운데 2번, 평문이 저장된 적은 없음) |
 | `SplitCornersShotTest.tabletSide`, `MoreSyncTest` | 가끔 실패 |
 | 동작 테스트가 모두 통과한 뒤 `SIGABRT` | 끝날 때 꺼진 것. 결과 XML로 판단 |
 

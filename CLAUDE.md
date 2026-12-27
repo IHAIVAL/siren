@@ -42,6 +42,7 @@
 
 - 서명 키(`*.jks`)와 비밀번호는 저장소, APK, 로그 어디에도 넣지 않습니다.
 - 앱에서 사용자가 입력하는 토큰·API 키는 `SecureVault`로 저장합니다.
+  - 예외(사용자 카드 2026-12-27 19:29 KST "알아보고 되면 만들기", 19:35 KST "Spotify 웹까지 시험"; `docs/ACCOUNT_HANDOVER_PLAN.md`): 사용자의 로그인을 자기 Siren 기기끼리 넘길 수 있습니다. Siren 링크로 짝지은 기기 사이에서만, 주는 기기에서 사용자가 시작해 그때 뜬 여섯 자리를 받는 기기에 입력했을 때만, 그 한 번을 위한 키로 암호화해서(`core/siren-link/src/acct.rs`). 숫자 하나는 두 기기 사이에서 한 번만 쓰고, 받는 기기는 그 숫자를 다른 기기에 다시 대 보지 않습니다. 넘기는 것: Spotify Client ID와 받는 기기 몫으로 새로 받은 로그인, 번역 키, Last.fm·ListenBrainz, 테스트 빌드에서만 Spotify 웹 플레이어의 로그인 쿠키. 넘기지 않는 것: YouTube Music 쿠키, 음악 서버 비밀번호, Soloist 키. 받은 값은 `SecureVault`(쿠키는 브라우저 저장소)에만 두고, 오가는 값은 파일·로그·리포트·자가 진단·백업에 남기지 않습니다.
 - 빌드용 로컬 값은 git이 무시하는 `local.properties`, `keystore.properties`에 둡니다.
 
 ## 보안 (약화 금지, 새 코드도 같은 수준)

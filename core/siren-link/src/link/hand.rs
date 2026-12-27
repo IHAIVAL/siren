@@ -284,7 +284,9 @@ impl Desk {
                 });
             }
             Heard::Parcel { from, kind, body } => self.parcel_heard(from, kind, &body),
+            h @ (Heard::Acct { .. } | Heard::AcctDone { .. }) => self.acct_heard(h),
             Heard::Gone(p) => {
+                self.acct_gone(&p.id);
                 self.parcels_wait(&p.id);
                 self.watchers.retain(|w| *w != p.id);
                 if self.is_remote_of(&p.id) {

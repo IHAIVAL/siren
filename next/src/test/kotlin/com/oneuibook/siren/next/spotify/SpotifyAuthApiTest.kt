@@ -130,6 +130,94 @@ class SpotifyAuthApiTest {
         assertEquals(2, api.call("GET", "/me/tracks/contains?ids=a,b").getJSONArray("items").length())
     }
 
+    // ---- a sign-in for another of the user's Sirens (docs/ACCOUNT_HANDOVER_PLAN.md)
+
+    /** Spotify's page for it, and back with [answer]. */
+    private fun grant(answer: String = """{"access_token":"AT9","refresh_token":"RT9","expires_in":3600,"scope":"streaming"}"""): SpotifyAuth.Grant {
+        val state = Uri.parse(auth.grantUrl()).getQueryParameter("state")
+        val back = Uri.parse("sirenmusic://callback?code=C&state=$state")
+        assertTrue(auth.isGrant(back))
+        answers += HttpResponse(200, answer)
+        return auth.grantFrom(back)
+    }
+
+    @Test fun aSignInForAnotherDeviceLeavesThisOnesAsItIsAndIsNotKept() {
+        signIn()
+        val before = prefs.all.toMap()
+        val g = grant()
+        assertEquals(listOf("client123", "RT9", "streaming"), listOf(g.clientId, g.refresh, g.scope))
+        assertEquals("nothing here is another", before, prefs.all.toMap())
+        assertEquals("AT1", auth.token())
+        assertEquals("a sign-in", "$g")
+        assertTrue(sent.last().contains("grant_type=authorization_code") && sent.last().contains("code_verifier="))
+    }
+
+    @Test fun theTwoSignInsThatCanBeUnderWayAreToldApart() {
+        val own = Uri.parse(auth.authorizeUrl()).getQueryParameter("state")
+        val other = Uri.parse(auth.grantUrl()).getQueryParameter("state")
+        fun back(state: String?) = Uri.parse("sirenmusic://callback?code=C&state=$state")
+        assertFalse(auth.isGrant(back(own)))
+        assertTrue(auth.isGrant(back(other)))
+        assertFalse(auth.isGrant(Uri.parse("sirenmusic://callback?code=C")))
+        assertFalse(auth.isGrant(Uri.parse("https://callback/?state=$other")))
+        // (one's answer is none for the other, and uses up nothing of it)
+        expectError { auth.grantFrom(back(own)) }
+        answers += HttpResponse(200, """{"access_token":"AT1","refresh_token":"RT1","expires_in":3600}""")
+        auth.handleRedirect(back(own))
+        assertTrue(auth.loggedIn)
+        expectError { auth.grantFrom(back(other)) }
+        assertEquals("one question to Spotify, this device's own", 1, sent.count { "api/token" in it })
+    }
+
+    @Test fun aSignInCalledOffIsNotFetched() {
+        val back = Uri.parse("sirenmusic://callback?code=C&state=" + Uri.parse(auth.grantUrl()).getQueryParameter("state"))
+        auth.dropGrant()
+        assertTrue("still known as one, so that it is not taken for this device's own", auth.isGrant(back))
+        expectError { auth.grantFrom(back) }
+        assertTrue(sent.none { "api/token" in it })
+        assertTrue(prefs.all.keys.none { it.startsWith("give_") })
+        // (said no on Spotify's page)
+        val state = Uri.parse(auth.grantUrl()).getQueryParameter("state")
+        expectError { auth.grantFrom(Uri.parse("sirenmusic://callback?error=access_denied&state=$state")) }
+        assertTrue(sent.none { "api/token" in it })
+    }
+
+    @Test fun aSignInThatCameIsUsedWithWhatTryingItBrought() {
+        signIn()
+        answers += HttpResponse(200, """{"access_token":"AT5","refresh_token":"RT6","expires_in":3600}""")
+        val t = auth.tryGrant(SpotifyAuth.Grant("other456", "RT5", "streaming"))!!
+        assertTrue(sent.last().contains("refresh_token=RT5") && sent.last().contains("client_id=other456"))
+        assertEquals("nothing changed by trying", "client123" to "RT1", auth.clientId to SecureVault.get(prefs, "refresh_token"))
+        auth.take(t)
+        assertEquals("other456", auth.clientId)
+        assertTrue(auth.loggedIn && auth.hasScope("streaming"))
+        val asked = sent.size
+        assertEquals("AT5", auth.token())
+        assertEquals("no other question", asked, sent.size)
+        // (the one that was sent is used up: the next question is with what followed it)
+        clock += 3_600_000
+        answers += HttpResponse(200, """{"access_token":"AT7","expires_in":3600}""")
+        assertEquals("AT7", auth.token())
+        assertTrue(sent.last().contains("refresh_token=RT6"))
+        assertFalse(prefs.all.values.any { v -> listOf("RT5", "RT6", "AT5").any { it in "$v" } })
+    }
+
+    @Test fun aRefusedSignInChangesNothingAndOneThatCouldNotBeTriedIsKept() {
+        signIn()
+        val g = SpotifyAuth.Grant("other456", "RT5", "streaming")
+        answers += HttpResponse(400, """{"error":"invalid_grant"}""")
+        assertEquals(null, auth.tryGrant(g))
+        assertEquals("client123" to "RT1", auth.clientId to SecureVault.get(prefs, "refresh_token"))
+        for (code in listOf(503, 429)) { answers += HttpResponse(code, "{}"); assertTrue("$code", auth.tryGrant(g) != null) }
+        network = { throw java.io.IOException("no network") }
+        auth.take(auth.tryGrant(g)!!)
+        assertEquals("other456" to "RT5", auth.clientId to SecureVault.get(prefs, "refresh_token"))
+        network = {}
+        answers += HttpResponse(200, """{"access_token":"AT5","refresh_token":"RT6","expires_in":3600}""")
+        assertEquals("AT5", auth.token())
+        assertTrue(sent.last().contains("refresh_token=RT5"))
+    }
+
     @Test fun switchingClientDropsTheSignIn() {
         signIn()
         assertTrue(auth.switchClient("other"))
