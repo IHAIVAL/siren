@@ -1,11 +1,7 @@
 package com.oneuibook.siren.next.desktop.shell
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -37,6 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -83,6 +82,7 @@ import com.oneuibook.siren.next.desktop.SongNote
 import com.oneuibook.siren.next.desktop.Zoomed
 import com.oneuibook.siren.next.desktop.design.LocalBeat
 import com.oneuibook.siren.next.desktop.design.Way
+import com.oneuibook.siren.next.desktop.design.growsFrom
 import com.oneuibook.siren.next.desktop.design.rememberBeat
 import com.oneuibook.siren.next.desktop.design.GroundBack
 import com.oneuibook.siren.next.desktop.design.GroundFollows
@@ -215,9 +215,9 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
             val film = rememberFilm(app, s, !mini && (shell.whole || out.seen && last.tab == PanelTab.NOW))
             CompositionLocalProvider(LocalWin provides Win(w, h), LocalPreviewHost provides PreviewHost(win, false), LocalPagesCovered provides { shell.whole || shell.mini }) {
                 // (under what plays over the whole window nothing is drawn, once it is there, and no key gets to it)
-                val whole = remember { MutableTransitionState(shell.whole) }
-                whole.targetState = shell.whole
-                val covered = mini || whole.currentState && whole.isIdle
+                val whole = shell.wholeOut
+                whole.Goes(shell.whole, "whole")
+                val covered = mini || whole.stands
                 val focus = LocalFocusManager.current
                 LaunchedEffect(shell.whole, mini) { if (shell.whole || mini) focus.clearFocus() }
                 CompositionLocalProvider(LocalWindowFrame provides if (shell.whole && !mini) null else LocalWindowFrame.current) {
@@ -274,7 +274,10 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 BackHandler(shell.whole) { shell.whole(false) }
                 // (nothing is closed or gone back from that is not seen)
                 BackHandler(mini) {}
-                if (!mini) AnimatedVisibility(whole, enter = fadeIn(tween(Times.PANEL)), exit = fadeOut(tween(Times.PAGE))) { WholePlayer(p, s, time, art, film, full) }
+                if (!mini && whole.seen) {
+                    val cover by rememberUpdatedState({ WholeSpot(w, h, shell.wholeTab != null, full).square.let { Rect(Offset(it.left, it.top) * per, Size(it.w, it.h) * per) } })
+                    Box(Modifier.fillMaxSize().growsFrom(whole, { shell.barCover }) { cover() }) { WholePlayer(p, s, time, art, film, full) }
+                }
                 // (in the small window what is said stands in its middle, not over its foot)
                 val low = inside.height / per
                 SongNote(app, if (mini) ((low - 68f) / 2f).coerceAtLeast(0f) else 96f)

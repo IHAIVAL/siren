@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.design.Curves
 import com.oneuibook.siren.next.desktop.design.Sizes
@@ -92,6 +93,9 @@ internal class ShellState(private val prefs: SharedPreferences) {
     /** How far the left menu is open with its names, out of its icons, and its old look meanwhile. */
     val menuOut = tween<Float>(Times.MENU, easing = Curves.MOVE).let { Way(!folded, it, it) }
     val menuStep = PageStep()
+    /** How far the player that covers the window has come out of the play bar's cover, which stands at [barCover], px in the window. */
+    val wholeOut = Way(false)
+    var barCover by mutableStateOf(Rect.Zero)
     /** Counts the asks for the search field (Ctrl+K). */
     var searchAsked by mutableIntStateOf(0)
         private set

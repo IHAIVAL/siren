@@ -6,9 +6,11 @@ import com.oneuibook.siren.next.desktop.design.Motion
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.shell.PanelTab
+import com.oneuibook.siren.next.desktop.shell.TAG_BAR
 import com.oneuibook.siren.next.desktop.shell.TAG_PAGE
 import com.oneuibook.siren.next.desktop.shell.TAG_SEARCH
 import com.oneuibook.siren.next.desktop.shell.TAG_SIDE
+import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE
 import com.oneuibook.siren.next.desktop.shell.rowKeys
 import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.PlayContext
@@ -115,6 +117,35 @@ class PcFrameMotionTest : PcWindowRig() {
         val keys = rowKeys(rows)
         assertEquals(4, keys.toSet().size)
         assertEquals(keys.drop(1), rowKeys(rows.drop(1)))
+    }
+
+    @Test fun `the player over the whole window comes out of the play bar's cover and goes back into it`() {
+        ui { app.shell.open(null); app.store.update { it.copy(track = Track(TrackId.of(Source.LOCAL, "one"), "첫 노래", "가수", "앨범", 200_000)) } }
+        pass(1f)
+        val bar = find(TAG_BAR)
+        val cover = Rect(bar.left + 12f, bar.center.y - 26f, bar.left + 64f, bar.center.y + 26f)
+        assertEquals(cover, app.shell.barCover)
+        ui { app.shell.whole(true) }
+        val way = film(Times.PANEL_IN + 4 * FRAME) { find(TAG_WHOLE) }
+        assertTrue("$way", way.all { it.contains(cover.center) } && way.first().width < 400f)
+        assertTrue("$way", way.map { it.width }.rises() && way.map { it.width }.distinct().size > 6)
+        assertEquals(Rect(0f, 0f, 1280f, 800f).width, way.last().width)
+        assertTrue("under it nothing is drawn any more", findAll(TAG_PAGE).isEmpty())
+        ui { app.shell.whole(false) }
+        val back = film(6 * FRAME) { find(TAG_WHOLE).width }
+        assertTrue("$back", back.falls())
+        // (asked back in the middle it grows from where it is)
+        ui { app.shell.whole(true) }
+        val again = film(4 * FRAME) { find(TAG_WHOLE).width }
+        assertTrue("${back.last()}, $again", again.rises() && again.first() < back.last() + 200f)
+        ui { app.shell.whole(false) }
+        film(Times.PANEL_OUT + 4 * FRAME) {}
+        assertTrue(findAll(TAG_WHOLE).isEmpty())
+        Motion.on = false
+        ui { app.shell.whole(true) }; frame(FRAME)
+        assertEquals(1280f, find(TAG_WHOLE).width)
+        ui { app.shell.whole(false) }; frame(FRAME)
+        assertTrue(findAll(TAG_WHOLE).isEmpty())
     }
 
     @Test fun `with Windows' animations off the menu is folded in the next picture`() {
