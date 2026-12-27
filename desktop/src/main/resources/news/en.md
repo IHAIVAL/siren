@@ -1,3 +1,13 @@
+## 26.1227.2
+
+- **Motion**: the right panel, the left menu, the whole-window player, the queue and the buttons now move from one state to the next. If you turn off "Animation effects" in Windows' settings, Siren changes at once too.
+- **Liked songs first in search**: liked songs that match your search are at the top.
+- **Detailed sound quality**: the quality badge shows bit depth, sample rate and bitrate. Where there is little room it shows less; point at it to see everything.
+- **Song info under the Canvas**: in the right panel, the title and artist are right under the Canvas instead of on it.
+- **Popular songs side by side**: in a wide window, an artist's page shows two groups of popular songs next to each other.
+- **Shared playlists**: a song from your other device shows its cover and the playing mark while it plays. The same song added to this PC later is found too.
+- **YouTube Music**: when home or your library is empty, Siren tells you why.
+
 ## 26.1227.1
 
 - **Sound quality on the remote**: Siren tells your other devices the quality of the current song, so while the PC plays lossless your phone or tablet shows the same quality. Both devices need the new version.
