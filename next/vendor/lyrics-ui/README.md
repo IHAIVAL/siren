@@ -73,3 +73,5 @@ Changes made here (Siren, 12-06):
   out. The app's plateau and with it that place move on every frame of the page's coming and going, and each of them had
   composed the whole page anew; the list's padding (`MovingPadding` in `KaraokeLyricsView.kt`) reads it in measure alone.
   The published anchors are as they were.
+- 12-27 (docs/STUTTER_ROUND5_PLAN.md §10-4): `KaraokeLyricsView(strength)`: how strongly the view is shown, read as it is drawn, on the
+  viewport's one layer (`lyricsViewportEffects`), or on a layer of its own where the viewport has none.

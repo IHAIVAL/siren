@@ -11,7 +11,9 @@ import androidx.compose.runtime.setValue
  */
 enum class Trial {
     /** The stage's fading mirror in a layer of its own round the mirror's ([Stage]). */
-    STAGE_LAYER;
+    STAGE_LAYER,
+    /** The lyrics page's strength on a layer of its own round the lines' ([com.oneuibook.siren.next.ui.LyricsPage]). */
+    PAGE_LAYER;
 
     /** Switched on now. */
     val now: Boolean get() = bits shr ordinal and 1 == 1

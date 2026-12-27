@@ -1547,11 +1547,13 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                 }
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
-                val inK by live { if (shut) 0f else LyricsIn.page(lay.lyricsAlpha) * (1f - progress.sheet).coerceIn(0f, 1f) }
+                val inKNow = live { if (shut) 0f else LyricsIn.page(lay.lyricsAlpha) * (1f - progress.sheet).coerceIn(0f, 1f) }
+                val inK by inKNow
                 // (b68 item 13 K1/K4: the frames while the lyrics fill their page, on their own line of the frame record)
                 val framePage by live { if (inK < 0.99f || lay.lyrics.h <= 1f) null else if (lay.lyricsFoot != null) "lyrics page" else "lyrics beside" }
                 FramePage(framePage, { progress }, steps)
                 // (one lambda for the page's life, read at draw time: the foot moves with the controls every frame)
+                val pageStrength = remember(inKNow) { { if (com.oneuibook.siren.next.look.Trial.PAGE_LAYER.now) 1f else inKNow.value } }
                 val lyricsFootEdge = remember { { val l = layNow; val v = l.lyricsView ?: l.lyrics; (minOf(l.lyrics.b, l.lyricsFoot ?: l.lyrics.b) - v.t).dp } }
                 // (docs/CIDER_MOTION_PLAN.md §7 step 1: once opened the page stays, hidden, [LyricsKeep]; it is there from the
                 // movement's first frame, before anything of it shows. The box round it takes the movement, so its lines are
@@ -1587,7 +1589,10 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                     ahead = room && ahead == readyFor && androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { stands() })?.let { p ->
                     val m = if (!seen) Modifier.sized { p.view }.placedWhen(false)
                         else Modifier.at { view }.ciMark("lyrics").testTag(TAG_PAGE).placedWhen(true).graphicsLayer {
-                            alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
+                            translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
+                            // (its strength is that of the one layer its lines are in anyway, docs/STUTTER_ROUND5_PLAN.md
+                            // §10-4: another round that one held nothing else)
+                            if (!p.inOneLayer || com.oneuibook.siren.next.look.Trial.PAGE_LAYER.now) alpha = inK
                         }.drawWithContent {
                             val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("lyrics.page")
                             val clip = lay.lyrics
@@ -1600,7 +1605,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                             LyricsPage(p.lines, lyricsPos, lyricsSeek, Modifier.fillMaxSize(), anchorNow = p.anchor, style = p.style, header = p.header, footer = p.footer,
                                 // (plan C4: the lines down to the foot, fading out over the last 24dp, so nothing of them shows
                                 // through the floating plateau; b68 K3: inside the library's one layer, no second layer of ours)
-                                footEdge = if (p.foot) lyricsFootEdge else null, resting = pageRests,
+                                footEdge = if (p.foot) lyricsFootEdge else null, strength = pageStrength.takeIf { p.inOneLayer }, resting = pageRests,
                                 unseen = pageUnseen, onShare = lyricsShare)
                         }
                     }
