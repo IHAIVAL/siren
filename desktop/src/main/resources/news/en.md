@@ -4,6 +4,7 @@
 - **Canvas button**: turn the Canvas off and on right next to the heart in the player.
 - **Pick the player's look**: words alone, glass, or glass with the cover's glow, in Settings > Theme and colours > Player.
 - **Song names in one language**: a Spotify song's title and artist are the same in lists and in the player. Albums of several discs have disc headings.
+- **Resizing the window**: in the mini window and the large one, what is inside now moves along with the edge you pull.
 - **Lyrics share window**: picking lines and watching the videos should stutter less.
 - **Other PCs' names**: another PC shows up under its own name in the device list. The phone or tablet connected to both needs the new version too.
 
