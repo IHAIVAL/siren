@@ -1,0 +1,12 @@
+2930 run, 1 failed, 103 skipped
+
+com.oneuibook.siren.next.spotify.soloist.PhoneSoloistTest.where Android refuses what goes around the program, it is said, and nothing waits for ever: java.lang.AssertionError: expected:<BLOCKED> but was:<NO_ROOM>
+
+OUT
+MEASURE PLAYER2-2 the cards made on the main thread with 5000 files: first 1.4 ms, then 0.8 ms
+MEASURE PERF-1 a row dragged over 4 others in a queue of 200: rows gone through 4 in 40 moves, 10.3 ms a move
+MEASURE LYRICSUI-6 lookups for 10 changes while one ran: 1
+MEASURE PLAY-3 5000 songs, 52 asked for at a tap: first 4.20 ms, then 0.03 ms
+MEASURE PLAY-3 10000 songs, 52 asked for at a tap: first 2.70 ms, then 0.01 ms
+MEASURE PERF-1 phone, a queue of 500: rows gone through in all 0, most in one frame 0, longest frame 48 ms, rows there 8
+MEASURE PERF-1 tablet, a queue of 500: rows gone through in all 11, most in one frame 11, longest frame 124 ms, rows there 11
