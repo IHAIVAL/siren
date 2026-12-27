@@ -23,8 +23,8 @@ class PcVoices(private val out: SongOut) : AutoCloseable {
 
     /** The output could not be opened ([SongOut.broken]): the songs stand where they are. */
     var onNoOutput: () -> Unit = {}
-    /** The output that was Siren's alone was pulled out ([SongOut.pulled]). */
-    var onPulled: () -> Unit = {}
+    /** The output was pulled out, and it was the picked one or not ([SongOut.pulled]). */
+    var onPulled: (Boolean) -> Unit = {}
     /** It could not be had alone, and is shared ([SongOut.shared]). */
     var onShared: (SoundWay.Why) -> Unit = {}
     /** The songs' levels and what follows them are to be asked for again ([SongOut.rules]). */
@@ -36,7 +36,7 @@ class PcVoices(private val out: SongOut) : AutoCloseable {
 
     init {
         out.broken += { silent = true; MAIN.post { onNoOutput() } }
-        out.pulled = { MAIN.post { onPulled() } }
+        out.pulled = { picked -> MAIN.post { onPulled(picked) } }
         out.shared = { why -> MAIN.post { onShared(why) } }
         out.rules = { done -> MAIN.post { try { onRules() } finally { done() } } }
     }

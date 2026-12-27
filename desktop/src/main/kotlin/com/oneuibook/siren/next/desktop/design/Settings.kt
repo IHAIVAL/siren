@@ -98,11 +98,17 @@ internal fun SettingRow(name: String, note: String? = null, modifier: Modifier =
 /** One of more than fit beside each other: the picked one's name, and all of them ([of]: key and name) in a menu under it. [id]: its own among those on the page. */
 @Composable
 internal fun Picker(id: String, of: List<Pair<String, String>>, now: String, strong: Boolean = false, pick: (String) -> Unit) {
+    Dropping(id, of.first { it.first == now }.second, strong = strong) { of.map { (k, n) -> MenuEntry(n, checked = k == now, checkable = true) { pick(k) } } }
+}
+
+/** [words], and under them on a press a menu of [rows]. [id]: its own among those on the page. */
+@Composable
+internal fun Dropping(id: String, words: String, modifier: Modifier = Modifier, strong: Boolean = false, rows: () -> List<MenuEntry>) {
     val look = LocalLook.current
     val menus = LocalMenus.current ?: return
-    Row(Modifier.height(Sizes.CONTROL.dp).menuAnchor(id).hit({ menus.pop(of.map { (k, n) -> MenuEntry(n, checked = k == now, checkable = true) { pick(k) } }, anchor = menus.anchor(id)) }, mark = Mark.BUTTON)
+    Row(modifier.height(Sizes.CONTROL.dp).menuAnchor(id).hit({ menus.pop(rows(), anchor = menus.anchor(id)) }, mark = Mark.BUTTON)
         .background(look.soft, SquircleShape).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Words(of.first { it.first == now }.second, ink(Sizes.BODY, look.text, if (strong) STRONG else PLAIN))
+        Words(words, ink(Sizes.BODY, look.text, if (strong) STRONG else PLAIN), Modifier.weight(1f, fill = false))
         Chevron(look.text2, Modifier.padding(start = 8.dp))
     }
 }

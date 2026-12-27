@@ -108,7 +108,7 @@ fn turn(feed: &Feed, block: &mut [f32], number: Number, out: &mut [u8], now: Dur
 }
 
 #[cfg(windows)]
-pub(crate) use os::{Output, rates_of, there};
+pub(crate) use os::{Com, Output, rates_of, there};
 
 #[cfg(windows)]
 mod os {
@@ -159,10 +159,10 @@ mod os {
     }
 
     /// COM on this thread, for as long as this lives.
-    struct Com(bool);
+    pub(crate) struct Com(bool);
 
     impl Com {
-        fn enter() -> Self {
+        pub(crate) fn enter() -> Self {
             // SAFETY: no arguments that point anywhere. (A thread that has it in another way keeps that: nothing here minds.)
             Self(unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok())
         }

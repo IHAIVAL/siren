@@ -15,12 +15,14 @@ import kotlin.system.exitProcess
  * Stands in for Soloist where there is none: the documented arguments, key store, runtime files, exit codes and WebSocket
  * messages, made up from Spotify's documentation. A program of its own (Java's own library and Kotlin's only). What it was
  * started with and told is in "told" beside its data folder; what the test writes to "say" there it says to all, and "exit N"
- * ends it. It takes every command, but the next one of a name after "refuse NAME" and all after "mute"; "state …" is what it
+ * ends it. It cannot open the output "none". It takes every command, but the next one of a name after "refuse NAME" and all after "mute"; "state …" is what it
  * says when it is asked.
  */
 object FakeSoloist {
     const val KEY = "SIRENTEST-notAKey_7f3kQ9"
     const val ACCOUNT = "vic.kim.fan"
+    /** An output it cannot open. */
+    const val NONE = "none"
     /** What it says of a refusal; not for anybody. */
     const val ERROR = "command dispatch failed for $ACCOUNT"
 
@@ -43,7 +45,7 @@ object FakeSoloist {
                 File(data, "session").writeText(ACCOUNT)
             }
             mode == "old" -> { println("the key $KEY is fine, the build is not"); exitProcess(10) }
-            mode == "ends" -> exitProcess(1)
+            mode == "ends" || arg("--audio-device") == NONE -> exitProcess(1)
             mode == "silent" -> Thread.sleep(60_000)
             else -> Daemon(data, told, arg("-n")!!).run()
         }

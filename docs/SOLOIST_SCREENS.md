@@ -82,3 +82,4 @@
 - Soloist 2.0.0부터는 재생 중에 Windows의 기본 출력이 바뀌면 따라갑니다 [Spotify 문서 "Audio output": "On Windows, Soloist follows changes to the default output during playback unless you select a specific device."]. Spotifast의 이슈 #1214는 그 전 판의 이야기이고 2.0으로 닫혔습니다(12-23). 사용자의 것은 2.1.1.8이고, Siren은 출력을 고정하는 `--audio-device`를 주지 않으므로 그대로 따라갑니다. 새로 만들 것은 없습니다.
 - 음량: 출력이 바뀌면 Windows에 새 소리 칸이 생기는데, Siren은 재생 중에 모든 출력을 0.4초마다 보고 새 칸을 Siren의 음량으로 맞춥니다(`native/src/soloist.rs`). 길어야 0.4초 동안 Windows가 기억하던 크기로 들릴 수 있습니다. [실기기]로 볼 것.
 - 기기 메뉴에서 **이 PC의 출력 중 하나**를 고르는 것은 지금 내 파일과 YouTube Music에만 듣습니다. Spotify 곡에도 듣게 하려면 `--audio-device <Endpoint ID>`로 다시 켜야 하고 곡이 몇 초 끊깁니다. 첫 빌드에서는 Spotify 곡일 때 그 목록을 보이지 않거나 "Windows의 기본 출력으로 나가요"라고만 하는 것이 맞습니다. 만들지는 따로 정합니다.
+  - **12-27에 만듦**(사용자 "일단 출력고르기는 안나오네"): Spotify 곡에도 목록이 늘 있고, 고르면 Soloist가 그 출력으로 다시 켜져 곡이 몇 초 뒤 이어집니다. 웹 플레이어의 곡이면 목록 아래에 "Windows 기본 출력으로만 나와요"라고 씁니다. 자세한 것은 `docs/PROGRESS.md` "PC: 소리 출력 고르기".

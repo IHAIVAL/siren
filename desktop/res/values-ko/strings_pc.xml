@@ -184,6 +184,14 @@
     <string name="pc_devices">재생 기기</string>
     <string name="pc_devices_looking">기기를 찾는 중…</string>
     <string name="pc_outputs">이 PC의 소리 출력</string>
+    <string name="pc_outputs_note">Siren이 이 PC에서 소리를 내보낼 스피커나 헤드폰이에요. 내 음악, YouTube Music, Spotify 무손실에 적용되고, Windows의 기본 출력은 바꾸지 않아요. 무손실을 쓰지 않는 Spotify 재생은 Windows 기본 출력으로만 나가요.</string>
+    <string name="pc_output_picked">고른 출력</string>
+    <string name="pc_output_away">연결되면 다시 이쪽으로 나와요</string>
+    <string name="pc_output_gone">%1$s 연결이 끊겨서 멈췄어요. 다시 재생하면 Windows 기본 출력으로 나와요.</string>
+    <string name="pc_output_web">지금 Spotify 곡은 Windows 기본 출력으로만 나와요.</string>
+    <string name="pc_output_web_how">설정 &gt; 소리에서 Spotify 무손실을 켜면 고른 출력으로 나와요.</string>
+    <string name="pc_output_soloist_moves">출력을 바꾸는 동안 Spotify가 몇 초 멈췄다가 이어져요.</string>
+    <string name="pc_output_soloist_not">Spotify 무손실은 이 출력을 열지 못해서 Windows 기본 출력으로 나와요.</string>
     <string name="pc_mute">음소거</string>
     <string name="pc_volume">음량</string>
     <string name="pc_more">더 보기</string>

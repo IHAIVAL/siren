@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop.shell
 
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Rect
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BIcon
@@ -13,10 +14,10 @@ import com.oneuibook.siren.next.browse.SharePick
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.desktop.Pc
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.app.outputName
 import com.oneuibook.siren.next.desktop.design.clipOf
 import com.oneuibook.siren.next.desktop.design.menuHead
 import com.oneuibook.siren.next.desktop.design.menuNote
-import com.oneuibook.siren.next.desktop.ffi.soundPlaces
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.ofYtm
 import com.oneuibook.siren.next.output.Outputs
@@ -65,14 +66,14 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         // (the way to lossless, where songs come in less though it is on)
         val how = if (spotify && app.hint.due) MenuEntry(str(R.string.sol_how_open), BIcon.INFO) { leave(); shell.setup = true } else null
         host.pop(listOfNotNull(MenuEntry(if (song.isEmpty()) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, song), BIcon.WAVE),
-            MenuEntry(str(R.string.snd_output_fmt, app.out.device ?: str(R.string.pc_default_output)), glyph = Glyph.DEVICE_PC), how),
+            MenuEntry(str(R.string.snd_output_fmt, app.outputName() ?: str(R.string.pc_default_output)), glyph = Glyph.DEVICE_PC), how),
             heading = str(R.string.pc_this), anchor = host.anchor("quality"))
     }
 
     /**
      * Where the music plays, one short list: this PC, the user's other Sirens (Siren 링크), then the Spotify account's other devices,
-     * which play it themselves. Who is in it and in which order is the phone's rule ([Outputs.rows]). Under it this PC's own outputs, only
-     * where there is one to choose: they hold for the user's own files and YouTube Music (Spotify always plays where Windows does).
+     * which play it themselves. Who is in it and in which order is the phone's rule ([Outputs.rows]). Under it this PC's own outputs
+     * ([outputRows]) for as long as it plays here, whatever plays.
      */
     fun output() {
         val s = app.store.value
@@ -81,7 +82,6 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         var devices: List<Device>? = null
         var asking = connect
         var limited = false
-        var places: List<com.oneuibook.siren.next.desktop.ffi.SoundPlace> = emptyList()
         fun rows(): List<MenuEntry> {
             val link = app.link
             val out = app.store.value.output
@@ -106,26 +106,21 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
                 connect && alone -> e += menuNote(str(R.string.output_no_devices))
             }
             if (!paired) e += MenuEntry(str(R.string.pc_link_connect), BIcon.PLUS) { leave(); app.browse.open(Route.Settings("link")) }
-            if (!spotify && !out.elsewhere && places.size > 1) {
-                e += menuHead(str(R.string.pc_outputs))
-                val at = app.place?.takeIf { p -> places.any { it.id == p } }
-                e += MenuEntry(str(R.string.pc_default_output), glyph = Glyph.SPEAKER, checked = at == null, checkable = true) { app.goTo(null) }
-                for (p in places) e += MenuEntry(p.name, glyph = Glyph.SPEAKER, checked = at == p.id, checkable = true) { app.goTo(p.id) }
-            }
+            if (!out.elsewhere) { e += menuHead(str(R.string.pc_outputs)); e += app.outputRows() }
             return e
         }
         host.pop(rows(), anchor = host.anchor("device"), minWDp = 288f)
         val mine = host.key
         fun again() = app.main.post { if (host.key == mine) host.update(rows()) }.let {}
         finding?.cancel()
-        finding = app.link.running.combine(app.link.peers) { _, _ -> }.onEach { again() }.launchIn(scope)
+        finding = combine(app.link.running, app.link.peers, snapshotFlow { app.outputs.all }) { _, _, _ -> }.onEach { again() }.launchIn(scope)
         app.link.wake()
-        if (!spotify) app.io.execute { places = runCatching { soundPlaces() }.getOrDefault(emptyList()); again() }
+        app.outputs.look()
         if (connect) app.connect.devices({ l -> devices = l; asking = false; again() }, { e -> limited = e.code == 429; asking = false; again() })
     }
 
     private val scope = MainScope()
-    /** The list that is open hears of Sirens that come and go. */
+    /** The list that is open hears of Sirens and of outputs that come and go. */
     private var finding: Job? = null
 
     /**

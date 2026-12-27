@@ -96,9 +96,11 @@ abstract class PcWindowRig {
     }
 
     /** The app over what is kept in [dir]. */
-    protected fun made() = PcApp(File(dir, "app"), spotify, home, soloist.files, scrobbles = scrobbles, names = net, out = output())
+    protected fun made() = PcApp(File(dir, "app"), spotify, home, soloist.files, scrobbles = scrobbles, names = net, out = output(), places = places)
     /** What the songs sound at. */
     protected open fun output() = SongOut()
+    /** The outputs this PC has; none is plugged in. */
+    internal open val places = FakePlaces()
     /** Last.fm and ListenBrainz. */
     protected open val scrobbles = Http { _, _, _, _ -> HttpResponse(404, "") }
 

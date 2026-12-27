@@ -184,6 +184,14 @@
     <string name="pc_devices">再生する機器</string>
     <string name="pc_devices_looking">機器を探しています…</string>
     <string name="pc_outputs">このPCの音声出力</string>
+    <string name="pc_outputs_note">SirenがこのPCで音を出すスピーカーやヘッドホンです。自分の音楽、YouTube Music、Spotifyのロスレスに使われ、Windowsの既定の出力は変わりません。ロスレスを使わないSpotifyは、いつもWindowsの既定の出力から鳴ります。</string>
+    <string name="pc_output_picked">選んだ出力</string>
+    <string name="pc_output_away">つながると、またここから鳴ります</string>
+    <string name="pc_output_gone">%1$sの接続が切れたので止めました。もう一度再生すると、Windowsの既定の出力から鳴ります。</string>
+    <string name="pc_output_web">今のSpotifyの曲は、Windowsの既定の出力からだけ鳴ります。</string>
+    <string name="pc_output_web_how">設定 &gt; サウンドでSpotifyのロスレスをオンにすると、選んだ出力から鳴ります。</string>
+    <string name="pc_output_soloist_moves">出力を切り替える間、Spotifyは数秒止まってから続きます。</string>
+    <string name="pc_output_soloist_not">Spotifyのロスレスがこの出力を開けなかったので、Windowsの既定の出力から鳴ります。</string>
     <string name="pc_mute">ミュート</string>
     <string name="pc_volume">音量</string>
     <string name="pc_more">その他</string>
