@@ -9,6 +9,12 @@ import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_PAGE
 import com.oneuibook.siren.next.desktop.shell.TAG_SEARCH
 import com.oneuibook.siren.next.desktop.shell.TAG_SIDE
+import com.oneuibook.siren.next.desktop.shell.rowKeys
+import com.oneuibook.siren.next.state.ContextKind
+import com.oneuibook.siren.next.state.PlayContext
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
 import java.awt.EventQueue
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -72,6 +78,43 @@ class PcFrameMotionTest : PcWindowRig() {
         assertTrue("$way", comes.rises() && comes.distinct().size > 4)
         ui { app.shell.drawer = false }
         film(Times.PANEL_OUT + 4 * FRAME) { menu() }.let { back -> assertTrue("$back", back.falls() && back.last() <= Sizes.SIDE_FOLDED) }
+    }
+
+    @Test fun `the queue closes up where a song is taken out`() {
+        songs()
+        val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
+        ui { app.play.playLocal(l, 0, l[0].albumKey, "Harbour"); app.shell.open(PanelTab.QUEUE) }
+        pass(0.5f)
+        // (as a list of songs of any source: the app's own queue, which the user may put in another order)
+        ui { app.play.mixed.play(app.queueEntries(), PlayContext(ContextKind.PLAYLIST, "Harbour"), 0, false) }
+        pass(0.5f)
+        assertTrue("${app.queueLeft()}", app.queueLeft() >= 4)
+        val rows = List(4) { find("queue_$it").top }
+        val t = app.store.value.upNext[1]
+        ui { app.queueRemove(1, t) }
+        val way = film(Times.TAB + 6 * FRAME) { find("queue_1").top }
+        assertTrue("$way", way.falls() && way.distinct().size > 4)
+        assertEquals(rows[1], way.last())
+        assertEquals(rows[0], find("queue_0").top)
+        // (drawn from its head to a place further down, the list stays where it is)
+        val from = find("queue_0")
+        val first = app.store.value.upNext[0].id
+        draw(from.center.x, from.center.y, from.center.y + 2 * Sizes.ROW + 6f, finger = false)
+        pass(0.5f)
+        assertEquals(first, app.store.value.upNext[2].id)
+        assertEquals(rows.take(3), List(3) { find("queue_$it").top })
+        Motion.on = false
+        ui { app.queueRemove(0, app.store.value.upNext[0]) }
+        frame(FRAME); frame(FRAME)
+        assertEquals(rows[0], find("queue_0").top)
+    }
+
+    @Test fun `a row of the queue keeps its name as others go`() {
+        fun t(id: String) = Track(TrackId.of(Source.LOCAL, id), id, "", "", 1000)
+        val rows = listOf(t("a"), t("b"), t("a"), t("c"))
+        val keys = rowKeys(rows)
+        assertEquals(4, keys.toSet().size)
+        assertEquals(keys.drop(1), rowKeys(rows.drop(1)))
     }
 
     @Test fun `with Windows' animations off the menu is folded in the next picture`() {

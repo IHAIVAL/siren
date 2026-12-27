@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop.shell
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,14 +47,17 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.aheadAlpha
 import com.oneuibook.siren.next.browse.aheadOf
 import com.oneuibook.siren.next.browse.isAway
+import com.oneuibook.siren.next.desktop.design.Curves
 import com.oneuibook.siren.next.desktop.design.GlyphButton
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.Length
+import com.oneuibook.siren.next.desktop.design.Motion
 import com.oneuibook.siren.next.desktop.design.Note
 import com.oneuibook.siren.next.desktop.design.PageBar
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.SmallRow
+import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.wheel
@@ -73,6 +78,8 @@ private class Carry(val list: LazyListState) {
     var from by mutableIntStateOf(-1)
     /** The pointer, px down the list. */
     var y by mutableFloatStateOf(0f)
+    /** What stood there as one was put down elsewhere, until it stands so. */
+    var before: List<Track>? = null
 
     /** The song under [at], of the first [count]; under 0: none. */
     fun at(at: Float, count: Int): Int = list.layoutInfo.visibleItemsInfo.firstOrNull { at >= it.offset && at < it.offset + it.size }?.let { it.index - HEAD }?.takeIf { it in 0 until count } ?: -1
@@ -89,7 +96,7 @@ private class Carry(val list: LazyListState) {
 
 /**
  * What plays now and what comes after it. A song of the app's own queue is taken with the mouse and put down elsewhere, or by a finger
- * at its grip; ✕ takes it out. Only the rows in sight are made.
+ * at its grip; ✕ takes it out, and the others glide to where they stand then. Only the rows in sight are made.
  */
 @Composable
 internal fun QueueView(p: Player, s: PlayerState, modifier: Modifier = Modifier, now: Boolean = true) {
@@ -100,6 +107,9 @@ internal fun QueueView(p: Player, s: PlayerState, modifier: Modifier = Modifier,
     val list = rememberLazyListState()
     val carry = remember(list) { Carry(list) }
     val rows by rememberUpdatedState(q.rows)
+    val keys = remember(q.rows) { rowKeys(q.rows) }
+    // (the list keeps its place by its first row in sight: one that was put down elsewhere would take it along)
+    SideEffect { if (carry.before != null && carry.before !== q.rows) { carry.before = null; list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) } }
     val mine by rememberUpdatedState(own)
     // (at the list's edge it goes on under what is carried)
     if (carry.from >= 0) LaunchedEffect(carry) {
@@ -124,7 +134,7 @@ internal fun QueueView(p: Player, s: PlayerState, modifier: Modifier = Modifier,
                     if (carry.from >= 0) { carry.y = c.position.y; c.consume() }
                     if (c.changedToUp() || !c.pressed) {
                         val to = carry.gap(mine)?.first
-                        if (carry.from >= 0 && to != null) (if (to > i) to - 1 else to).let { if (it != i) app.queueMove(i, t, it) }
+                        if (carry.from >= 0 && to != null) (if (to > i) to - 1 else to).let { if (it != i) { carry.before = rows; app.queueMove(i, t, it) } }
                         break
                     }
                 }
@@ -150,7 +160,7 @@ internal fun QueueView(p: Player, s: PlayerState, modifier: Modifier = Modifier,
                     if (q.rows.isEmpty()) Note(stringResource(R.string.queue_empty), Modifier.padding(start = 4.dp, top = 6.dp))
                 }
             }
-            items(q.rows.size, key = { i -> "$i:${q.rows[i].id.value}" }) { i -> Next(p, q.rows[i], i, i < own, q.there, carry) }
+            items(q.rows.size, key = { keys[it] }) { i -> Next(p, q.rows[i], i, i < own, q.there, carry, if (Motion.on) Modifier.animateItem(null, GLIDE, null) else Modifier) }
         }
         if (carry.from >= 0) carry.gap(own)?.let { (_, y) ->
             Box(Modifier.padding(horizontal = 14.dp).offset { IntOffset(0, (y - 1.dp.toPx()).roundToInt()) }.fillMaxWidth().height(2.dp).background(look.accent, RoundedCornerShape(1.dp)))
@@ -159,12 +169,20 @@ internal fun QueueView(p: Player, s: PlayerState, modifier: Modifier = Modifier,
     }
 }
 
+private val GLIDE = tween<IntOffset>(Times.TAB, easing = Curves.MOVE)
+
+/** A name for every row that stays its own as others come and go: its song, counted from the end where that is there more than once, as the queue goes from its head. */
+internal fun rowKeys(rows: List<Track>): List<String> {
+    val seen = HashMap<String, Int>()
+    return rows.asReversed().map { t -> seen.merge(t.id.value, 1, Int::plus)!!.let { n -> if (n == 1) t.id.value else "${t.id.value}#$n" } }.asReversed()
+}
+
 @Composable
-private fun Next(p: Player, t: Track, i: Int, own: Boolean, there: Boolean, carry: Carry) {
+private fun Next(p: Player, t: Track, i: Int, own: Boolean, there: Boolean, carry: Carry, modifier: Modifier) {
     val look = LocalLook.current
     val ahead = if (t.id.source == Source.SPOTIFY) aheadOf("spotify:track:" + t.id.local) else Ahead.PLAYS
     val faint = aheadAlpha(if (isAway(t.id.value) || there && own && t.id.source != Source.SPOTIFY) Ahead.CANT else ahead)
-    SmallRow(t.title, t.artist, t.artUrl, Modifier.alpha(if (carry.from == i) 0.4f else 1f).testTag("queue_$i"), faint = faint, play = { p.app.playFromQueue(i) }) { over ->
+    SmallRow(t.title, t.artist, t.artUrl, modifier.alpha(if (carry.from == i) 0.4f else 1f).testTag("queue_$i"), faint = faint, play = { p.app.playFromQueue(i) }) { over ->
         if (over && own) IconButton(BIcon.CLOSE, stringResource(R.string.pc_queue_out), ink = look.text2, size = 9, box = 28) { p.app.queueRemove(i, t) }
         if (own) GlyphIcon(Glyph.DRAG, look.text3, Modifier.padding(horizontal = 4.dp).size(16.dp)) else Length(t.durationMs)
     }
