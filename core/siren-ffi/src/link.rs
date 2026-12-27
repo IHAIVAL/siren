@@ -9,7 +9,7 @@ use siren_link::here::Players;
 use siren_link::lane::{Lender, Lent};
 use siren_link::link::{self, About, Kept, Link, Pairing, Parcel, ParcelState, Service, Status};
 use siren_link::net::Carrier;
-use siren_link::wire::Peer;
+use siren_link::wire::{Peer, Sounds};
 use siren_link::{code, pair};
 use siren_play::song::PhoneSong;
 use siren_play::spotify::Press;
@@ -17,6 +17,15 @@ use siren_play::state::Quality;
 use std::net::{IpAddr, SocketAddr, SocketAddrV6};
 use std::path::PathBuf;
 use std::sync::Arc;
+
+/// A Spotify song sounding from a Siren's own player there, and what it comes in.
+#[uniffi::remote(Record)]
+pub struct Sounds {
+    /// The player's id of the song, and its length: another device may know it by another id.
+    pub song: String,
+    pub duration_ms: i64,
+    pub quality: Quality,
+}
 
 /// Another Siren of the user's: who it is and what it plays.
 #[uniffi::remote(Record)]
@@ -43,6 +52,9 @@ pub struct Peer {
     /// It lends its song files and takes others'.
     #[uniffi(default = false)]
     pub files: bool,
+    /// null: its own Spotify player has no song, or it is not known (yet) what that comes in.
+    #[uniffi(default = None)]
+    pub sounds: Option<Sounds>,
 }
 
 #[uniffi::remote(Enum)]
