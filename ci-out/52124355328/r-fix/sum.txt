@@ -1,0 +1,5 @@
+5 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.CiderMotionPictureTest.aPageOnItsWayIsAPicture: java.lang.AssertionError: home, the album being made ready under it: px that differ expected:<0> but was:<40637>
+
+OUT
