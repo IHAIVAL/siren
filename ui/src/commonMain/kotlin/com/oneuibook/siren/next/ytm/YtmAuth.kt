@@ -5,6 +5,7 @@ import com.oneuibook.siren.next.SecureVault
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.security.MessageDigest
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * The signed-in YouTube Music account (YTM mode, docs/YTM_MODE.md, user 12-12 "유튜브 뮤직 메인 소스").
@@ -83,9 +84,11 @@ object YtmAuth {
         if (sapisid(clean) == null) return false
         val p = prefs ?: return false
         if (!SecureVault.put(p, KEY_COOKIE, clean)) return false
-        // (it may be another account's)
-        p.edit().remove(PREF_NEEDS_TOKEN).apply()
+        val before = cookie
+        // (it may be another account's: nothing that is known of the one before is said of it)
+        p.edit().remove(PREF_NEEDS_TOKEN).run { if (before == null || !sameAccount(before, clean)) remove(PREF_NAME).remove(PREF_PHOTO) else this }.apply()
         cookie = clean
+        if (before != null && !sameAccount(before, clean)) forgetKept()
         YtmAges.clear()
         _account.value = Account(p.getString(PREF_NAME, "") ?: "", p.getString(PREF_PHOTO, "") ?: "")
         // (the account's search has songs a signed-out one may not: 폴백 모드 looks again for what it did not find)
@@ -101,7 +104,7 @@ object YtmAuth {
         _account.value = Account(name, photo)
     }
 
-    /** The app's part of a sign-out. */
+    /** The app's part of a sign-out, or of another account's sign-in. */
     @Volatile var onSignOut: (() -> Unit)? = null
 
     @Synchronized
@@ -112,10 +115,20 @@ object YtmAuth {
         _account.value = null
         // (폴백 모드 needs the account: it stops, and says so)
         if (was) prefs?.let { YtmFallback.signedOut(it) }
-        // (the account's home and explore feeds kept for the next visit go with it)
+        forgetKept()
+    }
+
+    private val forget = CopyOnWriteArrayList<() -> Unit>()
+
+    /** [what] is called once the account is gone, signed out or another one in its place: whoever keeps some of it lets go of it. */
+    fun whenGone(what: () -> Unit) { forget += what }
+
+    /** (the account's home and explore feeds kept for the next visit go with it, and the pages of this run) */
+    private fun forgetKept() {
         YtmKeep.clear()
         YtmAges.clear()
         YtmFactsKeep.app?.clear()
+        forget.forEach { it() }
         onSignOut?.invoke()
     }
 

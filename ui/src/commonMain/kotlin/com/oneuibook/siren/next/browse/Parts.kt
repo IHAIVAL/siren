@@ -757,7 +757,11 @@ private fun PageDots(count: Int, pos: Float, look: Look) {
 
 /** Centred card with an icon in an accent circle, a message and an optional button (sign-in prompts, errors). */
 @Composable
-fun MessageCard(icon: BIcon, message: String, button: String? = null, onClick: (() -> Unit)? = null) {
+fun MessageCard(icon: BIcon, message: String, button: String? = null, onClick: (() -> Unit)? = null) = MessageCard(icon, message, button, "", null, onClick)
+
+/** The same; [more] says more under the message, and [other] is a second, plain way on under the button. */
+@Composable
+fun MessageCard(icon: BIcon, message: String, button: String?, more: String, other: Pair<String, () -> Unit>?, onClick: (() -> Unit)?) {
     val look = LocalLook.current
     Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.TopCenter) {
         val shape = RoundedCornerShape(26.dp)
@@ -768,9 +772,14 @@ fun MessageCard(icon: BIcon, message: String, button: String? = null, onClick: (
             }
             BasicText(message, Modifier.padding(top = 14.dp), style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = look.text,
                 textAlign = TextAlign.Center, lineHeight = 21.sp))
+            if (more.isNotEmpty()) BasicText(more, Modifier.padding(top = 6.dp), style = Type.caption.copy(color = look.text2, textAlign = TextAlign.Center, lineHeight = 18.sp))
             if (button != null && onClick != null) Box(Modifier.padding(top = 16.dp).height(42.dp).pressable(Press.BUTTON, onClick)
                 .background(look.accent, SquircleShape).padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
                 BasicText(button, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+            }
+            if (other != null) Box(Modifier.padding(top = 8.dp).height(42.dp).pressable(Press.BUTTON, other.second)
+                .background(look.chip, SquircleShape).padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
+                BasicText(other.first, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
             }
         }
     }

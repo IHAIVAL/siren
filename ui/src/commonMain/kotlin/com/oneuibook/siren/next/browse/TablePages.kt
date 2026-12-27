@@ -45,7 +45,7 @@ private fun InCoverColours(cover: String?, content: @Composable () -> Unit) {
 internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>, liked: Set<String>,
                          album: Boolean, artist: String, by: AlbumBy, clip: Clip?, notes: AppleMotion.Notes?, onNotes: () -> Unit, does: TableDoes, buttons: List<HeadButton>,
                          /** Stands under the songs that are here when there are more ([total] in all), which [more] reads. */
-                         goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, total: Int, more: () -> Unit, retry: () -> Unit) {
+                         goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, total: Int, more: () -> Unit, empty: @Composable () -> Unit, retry: () -> Unit) {
     val cover = DetailLoad.cover(item, tracks)
     val shows = DetailLoad.isShow(item)
     val t = rememberTrackTable(remember(tracks, album) { TableSong.of(tracks) { i, it -> if (album && it.trackNumber > 0) it.trackNumber else i + 1 } })
@@ -65,7 +65,7 @@ internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, pad
                 Loaded.Loading -> item(key = "wait") { Skeleton.TableRows(DETAIL_STANDINS, side, covers = !album) }
                 is Loaded.Failed -> item(key = "failed") { LoadFailed(got) { retry() } }
                 is Loaded.Ok -> if (goesOn != null) item { Column { goesOn { Skeleton.TableRows(3, side, covers = !album) } } }
-                    else if (tracks.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.empty)) }
+                    else if (tracks.isEmpty()) item(key = "empty") { empty() }
             }
         }) {
         DeskHead(t, does, kind, item.title, facts, albumOf ?: item.subtitle, onArtist, buttons, notes?.lead?.replace('\n', ' ').orEmpty(), onNotes) { HeadCover(cover, clip) }
