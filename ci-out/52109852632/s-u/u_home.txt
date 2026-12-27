@@ -1,0 +1,10 @@
+copy=0 share=0.33997098 kind=TABLET_SPLIT lines=[0.33997098, 0.6666667]
+window 1244x779 kind TABLET_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0
+insets: Insets(top=34.0, bottom=0.0, gesture=32.0, left=0.0, right=0.0)
+pages: 0.0,0.0,818.5,778.5
+pane: 822.5,0.0,1244.0,778.5
+cover: 822.5,34.0,1244.0,455.5
+plateau: 830.5,455.5,1236.0,684.5
+strip: 830.5,696.5,1236.0,762.5
+clip box: 822.5,0.0,1244.0,778.5 (melt 0.0, plateau -413.5 from its edge)
+sheet: 295.6,-492.9,1770.9,982.4
