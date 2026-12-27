@@ -287,6 +287,7 @@ private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, paddin
     // (a YouTube Music album's artist is its header's channel: that artist's YouTube Music page)
     val onArtist: (() -> Unit)? = if (by.artists.isEmpty()) null else ({ m.goArtist(by.artists, com.oneuibook.siren.next.ytm.Ytm.isYtm(item), item.title, by.line, cover) })
     val meta = AlbumHead.meta(tracks.firstOrNull()?.genres?.firstOrNull(), item.releaseDate.ifEmpty { tracks.firstOrNull()?.releaseDate.orEmpty() })
+    val discs = remember(tracks) { Discs(tracks.map { it.discNumber }) }
     val words = AlbumHead.Words(item.title, by.line, meta, cover, { play(0, false) }, { play(0, true) }, onAdd, clip, notes, onNotes, onArtist)
     CoverPageFrame(m, words, padding, { DetailBar(item, onAdd) }, pad = SidePage.SONG_PAD) { form ->
         places(m, a, item.copy(subtitle = albumArtist.ifEmpty { item.subtitle }, artistName = albumArtist.ifEmpty { item.artistName }), tracks, got is Loaded.Loading || goesOn != null,
@@ -297,8 +298,11 @@ private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, paddin
             is Loaded.Ok -> {
                 if (tracks.isEmpty()) item { Box(form.item) { empty() } }
                 itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t ->
-                    AlbumRow(form) { w, timed ->
-                        AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, by.line, w, timed) { play(i, false) }
+                    Column {
+                        if (discs.starts(i)) Box(form.item) { DiscHead(t.discNumber, i == 0, if (form.wide) SidePage.WIDE_PAD else SidePage.SONG_PAD) }
+                        AlbumRow(form) { w, timed ->
+                            AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, by.line, w, timed) { play(i, false) }
+                        }
                     }
                 }
                 if (goesOn != null) item { Column(form.item) { goesOn { Skeleton.AlbumRows(3, form.wide) } } }
