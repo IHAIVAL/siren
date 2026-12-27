@@ -18,7 +18,7 @@
 3. SW3. `Sounds`는 음질을 모르면 아예 가지 않으므로 상태(위치, 셔플, 반복)는 음질 없이도 갈 수 있어야 함. 위치는 바뀔 때만 새로 찍기(부를 때마다 다르면 `here`가 계속 나감). `poll_ms`가 0이면 부르는 쪽은 90초를 기다리므로, 링크가 25초 조용해졌을 때 다시 보게 하는 것이 따로 필요함. 어느 Siren의 기기인지는 `Outputs.ownerOf` 하나로만 정함.
 4. SW4, 그다음 폰 줄과 PC 줄로 넘기기. SW5와 SW6은 기기에서 본 값이 먼저.
 
-**옆 스레드**: 곡 이름 언어(`claude/project-thread-d6mcf7`)는 같은 파일을 고치지 않음. 기기 목록 줄(`claude/project-thread-8k2tqs`, PC 줄 위, 새 커밋은 아직 올라오지 않음)은 `wire.rs`의 `Peer`에 `others`를 더하고 `link.rs`의 `peers_changed`·`tell_of_me`, `siren-ffi/src/link.rs`, `link/Link.kt`를 조금 고침. `ownerOf`는 그대로. SW3은 그 위에서 하는 것이 편함.
+**옆 스레드**: 곡 이름 언어(`claude/project-thread-d6mcf7`)는 같은 파일을 고치지 않음. 기기 목록 줄(`claude/project-thread-8k2tqs` `9f6d3f025`, PC 줄 `25739b554` 위의 커밋 둘)은 `wire.rs`의 `Peer`에 `others`를 더하고 `link.rs`의 `peers_changed`, `hub.rs`(`set_others`), `siren-ffi/src/link.rs`, `link/Link.kt`를 조금 고침. `ownerOf`는 그대로. SW3은 그 위에서 하는 것이 편함.
 
 ## 26.1227.1: 합친 것과 확인할 것 (테스트 빌드 b216, `422fb98be`, 2026-12-27 17:05 KST에 넘김)
 
