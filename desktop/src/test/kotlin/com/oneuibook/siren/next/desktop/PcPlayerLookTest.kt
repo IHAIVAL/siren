@@ -18,6 +18,7 @@ import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
 import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.LookKeys
 import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
@@ -120,6 +121,25 @@ class PcPlayerLookTest : PcWindowRig() {
         ui { CardFace.load(app.prefs) }
         assertEquals("it is not kept", CardFace.GLOW, CardFace.now)
         ui { CardFace.set(app.prefs, CardFace.GLASS) }
+    }
+
+    @Test fun `the card says the song's figures at every size of the window, and not its codec alone`() {
+        play()
+        ui { app.shell.whole(true) }
+        until("no quality") { Quality.of(app.store.value) != null }
+        val figures = Quality.of(app.store.value)!!.steps().dropLast(1)
+        assertTrue("$figures", figures.isNotEmpty() && figures.all { "bit/" in it && "kHz" in it })
+        // (the user's window, a large one at 100 and at 125 %, and one over a whole large screen)
+        for ((w, h) in listOf(1280 to 720, 1500 to 950, 1200 to 760, 2560 to 1440)) {
+            ui { scene.close(); scene = window(w, h) }
+            shot("player_figures_$w", 1f)
+            val card = find(TAG_CARD_PLAYER)
+            val said = figures.flatMap { findAll(words = it) }.filter { card.contains(it.center) }
+            assertEquals("$w x $h", 1, said.size)
+            // (all of it before the tail's first button)
+            val lyrics = findAll(words = str(R.string.set_lyrics)).first { card.contains(it.center) && abs(it.center.y - said[0].center.y) < 12f }
+            assertTrue("$w x $h: ${said[0]} $lyrics", said[0].left >= card.left && said[0].right <= lyrics.left)
+        }
     }
 
     @Test fun `nobody sees the window, and the wave rests`() {

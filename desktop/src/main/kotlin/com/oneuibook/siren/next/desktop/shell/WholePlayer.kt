@@ -398,8 +398,9 @@ private fun CardParts(p: Player, s: PlayerState, time: PlayTime, w: Float) {
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val more = 240f * (lettersUp() - 1f)
-            Box(Modifier.weight(1f).padding(end = 6.dp)) { if (w >= 380f + more) QualityTag(p, s, soft, all = true) }
-            Tail(p, s, white, soft, white, rail, if (w >= 420f + more) 84 else 56, lit = white.copy(alpha = 0.18f))
+            Box(Modifier.weight(1f).padding(end = 2.dp)) { if (w >= 380f + more) QualityTag(p, s, soft, all = true) }
+            // (the long volume line only where the sound's figures have room beside it: a card that is made larger is CARD_AT wide in here)
+            Tail(p, s, white, soft, white, rail, if (w >= LONG_VOLUME + more) 84 else 48, lit = white.copy(alpha = 0.18f))
         }
     }
 }
@@ -411,6 +412,8 @@ private val CARD_PLATE = PLATE_INK.copy(alpha = 0.20f)
 private val CARD_RIM = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.30f), 0.5f to Color.White.copy(alpha = 0.08f), 1f to Color.White.copy(alpha = 0.14f))
 /** How far over the words the picture begins to be darker, dp. */
 private const val FOOT_OVER = 72f
+/** From this width of the card on its volume line is the long one, dp. */
+private const val LONG_VOLUME = 448f
 /** The sung line stands this far over the card, dp. */
 private const val SUNG_GAP = 10f
 /** How far down a video that fills the window is darker under the upper row, dp: white is seen there over a white picture too. */
