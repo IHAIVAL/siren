@@ -73,6 +73,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         if (held === a) held = null
         com.oneuibook.siren.next.ci.FrameStats.moveAsked()
         if (a === open && to == 0f && velocity == null && open.value >= 1f) before(by = "tap or back")
+        // (the whole window taken for a panel goes with it, from the same frame: [grownFrom])
+        if (to <= 0f) { if (a === expand) grownFrom = null else if (a === lyrics || a === sheet) stepBack(left(a)) }
         val asked = clock()
         return scope.launch { go(a, to, velocity, asked) }
     }
@@ -90,7 +92,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     internal var clock: () -> Long = System::nanoTime
 
     private suspend fun go(a: Animatable<Float, *>, to: Float, velocity: Float? = null, asked: Long = clock()) = coroutineScope {
-        val from = a.value; val v = velocity ?: a.velocity
+        val from = a.value; val v = velocity ?: a.velocity; val spring = springOf(a)
         val moves = from != to; val rests = velocity == null && (from == 0f || from == 1f)
         // (what can wait does, look/Moving; the player comes over the pages as it opens or takes the whole window)
         val covers = moves && to > from && (a === open || a === expand)
@@ -104,10 +106,10 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
             // one end: how long after the tap)
             if (a.value != to) m = com.oneuibook.siren.next.ci.FrameStats.moveBegan(nameOf(a, to > from))
             fun started(start: Long) = com.oneuibook.siren.next.ci.FrameStats.moveStarted(m, start, (start - asked).coerceAtLeast(0L).takeIf { rests }, limit = LIMIT_NS) { ns ->
-                com.oneuibook.siren.next.browse.Grow.share(ns / 1e9f, springOf(a).stiffness, v / (to - from)) }
+                com.oneuibook.siren.next.browse.Grow.share(ns / 1e9f, spring.stiffness, v / (to - from)) }
             if (m != 0L) { if (at != null) started(at) else launch(start = CoroutineStart.UNDISPATCHED) { withFrameNanos { started(it) } } }
             if (a === open && to == 0f && stood.isNotEmpty()) { com.oneuibook.siren.next.ci.FrameStats.moveNoted(m, stood); stood = "" }
-            a.animateTo(to, springOf(a), initialVelocity = v) { if (making === me && value != from) making = null }
+            a.animateTo(to, spring, initialVelocity = v) { if (making === me && value != from) making = null }
             if (a === open && to == 1f && moves) stoodFrom = clock()
         } finally {
             if (making === me) making = null
@@ -250,7 +252,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         } finally { pagesKept = false; keeping = false }
     }
 
-    private fun springOf(a: Animatable<Float, *>) = if (a === sheet || a === lyrics) PANEL_SPRING else PLAYER_SPRING
+    /** (a panel the pane goes with is as slow as the pane: that is what moves most then, and its share is the panel's progress, 12-27) */
+    private fun springOf(a: Animatable<Float, *>) = if ((a === sheet || a === lyrics) && lines?.goes?.invoke(a) != true) PANEL_SPRING else PLAYER_SPRING
 
     // What a finger has hold of, and where the finger has it. The value itself follows a little later ([dragTo]'s launch):
     // when a frame is late, the last moves and the lift come in together, and the value is still where it was before them
@@ -283,7 +286,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         val to = Settle.target(at(a), velocity)
         // (the song info or the queue pulled up by hand and let go on its way up is opened as a tap opens it; one that was up
         // already, pulled down a little and let go, only goes back)
-        if (a === sheet && to >= 1f && !(held === a && heldOpen)) grow(from = 0)
+        if (a === sheet && to >= 1f && !(held === a && heldOpen)) grow(sheet, from = 0)
         return run(a, to, velocity)
     }
 
@@ -293,7 +296,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         // back, old setPanel(1): the lyrics are there under the queue as it goes)
         if (onePane && sheet.targetValue > 0f) { scope.launch { lyrics.snapTo(1f) }; run(sheet, 0f); return }
         val to = if (lyrics.targetValue > 0.5f) 0f else 1f
-        if (to == 1f) grow()
+        if (to == 1f) grow(lyrics)
         runLyrics(to)
     }
 
@@ -304,73 +307,79 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      */
     var growForPanel = false
 
-    /** The tablet's split, its handle resting on lines: whether the player is at one it rests on alone (1/3 or 1/2), and to the one with a panel beside it (2/3). */
-    class Lines(val atFirst: () -> Boolean, val toSecond: () -> Unit)
+    /** The tablet's split, its handle resting on lines (docs/DESIGN.md §9). */
+    class Lines(
+        /** The player is at one it rests on alone (1/3 or 1/2), or on its way back there. */
+        val atFirst: () -> Boolean,
+        /** There, the lyrics or the sheet is about to open: its pane widens to 2/3 with it, where it does. */
+        val toSecond: (Animatable<Float, *>) -> Unit,
+        /** The pane is as wide as that one is open. */
+        val goes: (Animatable<Float, *>) -> Boolean = { false },
+    )
 
     /**
      * Set by the screen where the split has them. There [growForPanel] goes one step an opening (user 12-23 "태블릿에서 자동
      * 전체화면 켜면 한단계씯이 아니라 한번에 전체로 가네", "ㅇㅇㅇ" to 1/3 → 2/3 → the whole window; from 1/2 the same way, 12-27), what is open staying beside
-     * what opens in the whole window; closing it again takes the step back ([followPanels]; the first step is the screen's).
+     * what opens in the whole window; closing it again takes the step back ([stepBack]; the first step is the screen's).
      */
     var lines: Lines? = null
     /** How many panels were open when one more took the whole window (null: none did, or a finger moved the handle since). */
     private var grownFrom by mutableStateOf<Int?>(null)
-    /** Asked for from the split with another panel open: it comes in beside that one once the window is the whole one. */
-    private var beside by mutableStateOf<Panel?>(null)
 
     /** How many panels are open, or on their way in. */
-    val openPanels: Int get() = listOfNotNull(first(), second, beside).size
+    val openPanels: Int get() = listOfNotNull(first(), second.takeIf { secondStays }).size
     /** One of them is open or opening, or not gone yet: which lines the pane beside the pages rests on goes by it ([com.oneuibook.siren.next.layout.SplitShare.snaps]). */
     val panelThere: Boolean get() = openPanels > 0 || lyrics.value > 0.001f || sheet.value > 0.001f
 
-    /** The player's [share] of a window [w] dp wide where its pane beside the pages stands, or is on its way to; while a finger has the handle, where it stood. */
-    data class PaneRest(val w: Float, val share: Float)
+    /**
+     * The player's [share] of a window [w] dp wide where its pane beside the pages stands, or is on its way to; while a finger has the
+     * handle, where it stood. [atOnce]: the pages are there from the first frame, a picture of their old look over them ([PagesStep])
+     * or the player still down, and so is what is beside them.
+     */
+    data class PaneRest(val w: Float, val share: Float, val atOnce: Boolean = false)
     var paneRests by mutableStateOf<PaneRest?>(null)
         internal set
 
-    private fun grow(from: Int = openPanels) {
-        if (!growForPanel || expand.targetValue >= 0.5f) return
+    /** How many are left with [a], the lyrics or the sheet, shut. */
+    private fun left(a: Animatable<Float, *>): Int =
+        (if (a !== lyrics && lyrics.targetValue > 0.5f || a !== sheet && sheet.targetValue > 0.5f) 1 else 0) + if (secondStays) 1 else 0
+
+    /** [a], the lyrics or the sheet, is about to open: the player beside the pages widens with it where it is asked to. */
+    private fun grow(a: Animatable<Float, *>, from: Int = openPanels) {
+        if (expand.targetValue >= 0.5f) return
         val l = lines
-        if (l != null) {
-            if (l.atFirst()) { l.toSecond(); return }
-            grownFrom = from
-        }
+        if (l != null && l.atFirst()) { l.toSecond(a); return }
+        if (!growForPanel) return
+        if (l != null) grownFrom = from
         run(expand, 1f)
     }
 
-    /** With [lines], the player at 2/3 and another panel open: the whole window, [p] beside it there. */
+    /**
+     * With [lines], the player at 2/3 and another panel open: the whole window, [p] beside it there. One movement (user 12-27
+     * "자동전개할때 너무 팍팍 바뀌는데"): the second pane is as far in as the window is the whole one, [secondIn]. It waited for
+     * that to be over, and the window for it as it closed.
+     */
     private fun besideInFull(p: Panel): Boolean {
         val l = lines ?: return false
         val f = first() ?: return false
         if (!growForPanel || f == p || expand.targetValue >= 0.5f || l.atFirst()) return false
         grownFrom = openPanels
-        beside = p
+        second = p
+        scope.launch { pane2.snapTo(1f) }
         run(expand, 1f)
         return true
     }
 
-    /** The window is the whole one, two panes wide ([panes]): what waited to come in beside the first does. */
-    fun arrived() {
-        val p = beside ?: return
-        beside = null
-        if (first() != p) pick(p)
+    /** With [left] panels left open there, the whole window that was taken for one more goes back, all in it with it. */
+    private fun stepBack(left: Int): Boolean {
+        val from = grownFrom ?: return false
+        if (left > from || expand.targetValue <= 0.5f) return false
+        run(expand, 0f)
+        return true
     }
 
     /** A finger has the handle, or the window is another: how wide the player is from here on is not an opening's doing. */
-    fun forgetGrown() { grownFrom = null; beside = null }
-
-    /** Runs while the player is on the screen: the panel the whole window was taken for closed again, the split comes back. */
-    suspend fun followPanels() {
-        snapshotFlow { grownFrom }.collectLatest { from ->
-            if (from == null) return@collectLatest
-            snapshotFlow { openPanels > from && expand.targetValue > 0.5f }.first { it }
-            // (once it is gone from the screen, so one thing moves at a time)
-            val gone = { if (from == 0) lyrics.value <= 0.001f && sheet.value <= 0.001f else pane2.value <= 0.001f }
-            snapshotFlow { expand.targetValue < 0.5f || (openPanels <= from && gone()) }.first { it }
-            run(expand, 0f)
-            forgetGrown()
-        }
-    }
+    fun forgetGrown() { grownFrom = null }
 
     fun runLyrics(to: Float) = run(lyrics, to)
 
@@ -392,11 +401,17 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     // pane (the second moves over into the first's place); with two open a third kind replaces the second; Back closes
     // the second first; leaving the full window keeps the first only.
 
-    /** The window is the tablet's full one on its side (old tabletFull); the screen sets it. */
+    /** The window is the tablet's full one on its side (old tabletFull), or on its way there or back; the screen sets it. */
     var panes = false
     /** What the second pane holds (old panel2); null: none. */
     var second by mutableStateOf<Panel?>(null)
         private set
+    /** How far the second pane is in: its own way in the whole window, and no further than that is there. */
+    val secondIn: Float get() = minOf(pane2.value, expand.value)
+    /** The second pane is there to stay: not on its way out, by itself or with the whole window. */
+    private val secondStays: Boolean get() = second != null && pane2.targetValue > 0.5f && !goesBack
+    /** The whole window is on its way back to the split. */
+    private val goesBack: Boolean get() = expand.targetValue < 0.5f && expand.value > 0f
     /** The second pane's content coming in over another kind's (old: a 260 ms fade, nothing moves). */
     val swap = Animatable(1f)
 
@@ -418,7 +433,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      */
     private fun pick(p: Panel): Boolean {
         val f = first()
-        if (!panes || f == null) return false
+        // (on its way back to the split nothing opens beside the first there: [besideInFull] turns it round)
+        if (!panes || f == null || goesBack) return false
         // (the song info has no button: a swipe up asks for it again while it is up, and nothing changes)
         if (p == Panel.INFO && (f == p || second == p)) return true
         if (p == f) {
@@ -429,10 +445,10 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
                 if (q == Panel.LYRICS) { lyrics.snapTo(1f); sheet.snapTo(0f) }
                 else { info = q == Panel.INFO; infoOverQueue = false; sheet.snapTo(1f); lyrics.snapTo(0f) }
             }
-            runPane2(0f)
+            if (!stepBack(1)) runPane2(0f)
             return true
         }
-        if (p == second) { closeSecond(); return true }
+        if (p == second) { if (secondStays) closeSecond() else runPane2(1f); return true }
         val replace = second != null && pane2.value >= 0.999f
         second = p
         if (replace) scope.launch { swap.snapTo(0f); swap.animateTo(1f, tween(260)) }
@@ -440,9 +456,13 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         return true
     }
 
-    /** The second pane goes out to the right edge, the first and the cover widening back to TABLET_ONE_PANE (old closePane2). */
+    /**
+     * The second pane goes out to the right edge, the first and the cover widening back to TABLET_ONE_PANE (old closePane2), or
+     * with the whole window that was taken for it.
+     */
     private fun closeSecond() {
         val was = second ?: return
+        if (stepBack(1)) return
         runPane2(0f) { if (second == was && pane2.value <= 0.001f) second = null }
     }
 
@@ -459,7 +479,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         // (old setPanel(2): the queue asked for as the first while it is the second moves over)
         if (second == Panel.QUEUE) dropSecond()
         info = false
-        grow()
+        grow(sheet)
         val up = run(sheet, 1f)
         if (onePane && lyrics.targetValue > 0f) scope.launch { up.join(); if (sheet.value > 0.99f && !info) lyrics.snapTo(0f) }
     }
@@ -493,7 +513,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         if (pick(Panel.INFO) || besideInFull(Panel.INFO)) return
         if (!info) infoOverQueue = sheet.targetValue > 0.5f
         info = true
-        grow()
+        grow(sheet)
         run(sheet, 1f)
     }
 
@@ -515,6 +535,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         } else scope.launch {
             dropSecond(); info = false
             lyrics.snapTo(if (words) 1f else 0f); sheet.snapTo(if (words) 0f else 1f)
+            // (the pane is as wide as that asks from the start: one way, not the pane's beside the player's)
+            lines?.takeIf { it.atFirst() }?.toSecond?.invoke(if (words) lyrics else sheet)
             run(open, 1f)
         }
     }
@@ -554,7 +576,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      * open beside the lyrics, Back went through Settings' pages and never reached the lyrics).
      */
     fun backStep(): Boolean = when {
-        second != null -> { closeSecond(); true }
+        // (gone with the whole window already on its way back: what Back closes next is the first)
+        second != null && !goesBack -> { closeSecond(); true }
         sheet.targetValue > 0f -> { if (onePane && info && infoOverQueue) info = false else run(sheet, 0f); true }
         lyrics.targetValue > 0f -> { runLyrics(0f); true }
         else -> false

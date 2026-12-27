@@ -289,7 +289,10 @@ class LayoutTest {
         assertTrue("1:1:1 strip under the card ${two.strip}", near(two.strip.l, two.plateau.l) && near(two.strip.r, two.plateau.r))
         // (b68 Z4: the first pane's buttons end at that pane's edge, clear of the second pane, where the queue's are)
         assertTrue("1:1:1 the first pane's buttons in their pane ${two.chips} ${two.pane2}", two.chips.r <= two.pane2.l)
-        assertTrue("1:1:1 first ${two.lyrics}", near(two.lyrics.r, 1400f * 2f / 3f - 16f - LyricsLook.BIG_PAD, 0.1f) && two.lyrics.l >= 1400f / 3f + 16f + LyricsLook.BIG_PAD)
+        // (12-27, one movement from the tablet's 2/3 to here: the first pane as wide as it is there, so its lines are laid out
+        // once; it was 16dp and BIG_PAD in on both sides, 419dp of it)
+        val beside = Layout.compute(win, Progress(open = 1f, lyrics = 1f), SplitShare.lines(WindowKind.TABLET_SPLIT, 1400f)[2])
+        assertTrue("1:1:1 first ${two.lyrics} ${beside.lyrics}", near(two.lyrics.l, 1400f / 3f + 8f, 0.1f) && near(two.lyrics.w, beside.lyrics.w, 0.1f) && two.lyrics.r <= 1400f * 2f / 3f - 8f)
         assertTrue("1:1:1 second, from the lyrics' top ${two.pane2}", near(two.pane2.l, 1400f * 2f / 3f + 16f, 0.1f) && near(two.pane2.t, 4f) && near(two.pane2.r, 1384f, 0.1f) && near(two.pane2.b, 856f))
         assertTrue("beside the queue the second starts where it does", near(at(0f, sheet = 1f, pane2 = 1f).pane2.t, 30f))
         assertEquals("the second shown", 1f, two.pane2Alpha, 0f)
@@ -298,12 +301,16 @@ class LayoutTest {
         val lyricsSecond = at(0f, sheet = 1f, pane2 = 1f)
         assertTrue("the second lyrics' buttons ${lyricsSecond.pane2Chips} ${one.chips}", near(lyricsSecond.pane2Chips.r, one.chips.r) &&
             near(lyricsSecond.pane2Chips.t, one.chips.t) && near(lyricsSecond.pane2Chips.b, one.chips.b) && near(lyricsSecond.pane2Chips.l, lyricsSecond.pane2.l))
-        // half way in: the cover's column on its way from 4 : 6 to a third (b84), the first pane ending 32dp before the second begins
+        // half way in: the cover's column on its way from 4 : 6 to a third (b84), the first pane ending 32dp before the second
+        // begins, and its lines BIG_PAD in at first, as far as at rest in the end (12-27)
         val mid = at(1f, pane2 = 0.5f)
-        assertTrue("half way ${mid.cover} ${mid.pane2}", mid.cover.r < one.cover.r - 1f && mid.cover.r > two.cover.r + 1f && mid.pane2.l > 1400f * 2f / 3f && mid.pane2.l < 1400f
-            && near(mid.pane2.l - (mid.lyrics.r + LyricsLook.BIG_PAD), 32f, 0.1f))
-        // beside the pages there is no second pane
-        assertEquals(0f, Layout.compute(win, Progress(open = 1f, expand = 0.5f, lyrics = 1f, pane2 = 1f)).pane2Alpha, 0f)
+        assertTrue("half way ${mid.cover} ${mid.pane2}", mid.cover.r < one.cover.r - 1f && mid.cover.r > two.cover.r + 1f && mid.pane2.l > 1400f * 2f / 3f && mid.pane2.l < 1400f)
+        assertEquals("the gap half way", (32f + LyricsLook.BIG_PAD + two.pane2.l - two.lyrics.r) / 2f, mid.pane2.l - mid.lyrics.r, 0.1f)
+        // beside the pages there is no second pane; it comes from the window's edge with the whole window (12-27: one movement,
+        // it was there only once the window was the whole one)
+        assertEquals(0f, Layout.compute(win, Progress(open = 1f, expand = 0f, lyrics = 1f, pane2 = 1f)).pane2Alpha, 0f)
+        val half = Layout.compute(win, Progress(open = 1f, expand = 0.5f, lyrics = 1f, pane2 = 1f))
+        assertTrue("half way to it ${half.pane2} ${two.pane2}", half.pane2.l > two.pane2.l + 100f && half.pane2.l < 1400f && near(half.pane2.w, two.pane2.w, 0.1f) && half.lyrics.r <= half.pane2.l)
     }
 
     /**

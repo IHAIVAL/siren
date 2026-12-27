@@ -131,6 +131,23 @@ data class PlayerLayout(
     /** The lyrics' buttons where the lyrics are the second pane: on ⋮'s row, as [chips]. */
     val pane2Chips: Box = Box(0f, 0f, 0f, 0f),
     val pane2Alpha: Float = 0f,
+    /**
+     * How much there is of the top row of [sheetPanel] and of [pane2], the queue's or the lyrics' buttons, while the panel slides
+     * in: the row is ⋮'s own and would go by under it, so it comes over the last of the way, where it is clear of it (12-27).
+     */
+    val panelHead: Float = 1f,
+    val pane2Head: Float = 1f,
+    /**
+     * The lyrics page slides in from the window's right edge with the pane it widens, and out again ([Layout.coming], 12-27): how
+     * strongly it is drawn on that way. Null: it comes in as it does elsewhere, late and from below ([LyricsIn]).
+     */
+    val lyricsSlide: Float? = null,
+    /** Where [sheetPanel] and [pane2] rest while they slide in or out: their margins by ⋮ are the ones they have there. */
+    val panelAt: Box = sheetPanel,
+    val pane2At: Box = pane2,
+    /** The lyrics as the second pane, their top and sung line the first pane's: one size, too, while they slide. */
+    val pane2Lyrics: Box = Box(pane2.l, lyrics.t, pane2.r, pane2.b),
+    val pane2Anchor: Float = lyricsAnchor,
     val header: Box = Box(0f, 0f, 0f, 0f),
     val headerAlpha: Float = 0f,
     val chipsAlpha: Float = 0f,
@@ -377,11 +394,13 @@ object Layout {
         alone: Boolean = false,
         /** The song's own video shows in the cover's place, or is on its way in or out ([VideoPlace]); null: the cover. */
         video: VideoPlace.At? = null,
-    ): PlayerLayout = opening(standing(win, p, share, m, wide, stripShow, face, volume, alone, video), win, p.open, spot ?: com.oneuibook.siren.next.ui.Dock.spot(win), alone)
+        /** The panel open, or on its way, has widened the tablet's pane with it ([SplitShare.Widened]): [share] is where that has it now. */
+        widened: SplitShare.Widened? = null,
+    ): PlayerLayout = opening(standing(win, p, share, m, wide, stripShow, face, volume, alone, video, widened), win, p.open, spot ?: com.oneuibook.siren.next.ui.Dock.spot(win), alone)
 
     /** The player as it stands open, whatever [Progress.open] is: [compute] but for the opening ([opening]). */
     private fun standing(win: WindowSpec, p: Progress, share: Float, m: PlateauMetrics, wide: Float?,
-                         stripShow: StripShow, face: Boolean, volume: Boolean, alone: Boolean, video: VideoPlace.At?): PlayerLayout {
+                         stripShow: StripShow, face: Boolean, volume: Boolean, alone: Boolean, video: VideoPlace.At?, widened: SplitShare.Widened?): PlayerLayout {
         val kind = WindowKind.of(win)
         val full = win.box
         if (!kind.split) {
@@ -391,28 +410,38 @@ object Layout {
         if (alone) return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = video).copy(pages = full)
         val span = win.w - SplitShare.BAND
         val paneW = span * share
-        fun beside(w: Float, wide: Boolean) =
-            content(kind, Box(win.w - w, 0f, win.w, win.h), win, p, m, inSplit = true, wide = wide, strip = stripShow, face = face, volume = volume, video = video)
+        fun beside(w: Float, wide: Boolean, q: Progress = p) =
+            content(kind, Box(win.w - w, 0f, win.w, win.h), win, q, m, inSplit = true, wide = wide, strip = stripShow, face = face, volume = volume, video = video)
         // (12-25, user's card "B 폴드 울트라 세로 모양", on "태블릿 전환이 이상하넹": the form of a tablet's pane is where the
         // handle is, nothing else. Up to the first line its one column, from the second on its wide form, both as wide as the
         // pane; between them every box between the two, each laid out at its own line, so on a line it is the one that rests
         // there and nothing is left to settle. Was: the form of where the handle had rested, squeezed or stretched to the
         // finger, and the other one in the frame the finger let go. 12-27: the second is 1/2, was 2/3, where the wide form
         // filled 60 % of the pane)
-        val a = if (kind != WindowKind.TABLET_SPLIT) beside(paneW, false) else {
+        fun tablet(at: Float, q: Progress = p): PlayerLayout {
             val lines = SplitShare.forms(kind, win.w)
-            val on = lines.isNotEmpty()
-            between(beside(if (on) minOf(paneW, span * lines[0]) else paneW, false),
+            val on = lines.isNotEmpty(); val w = span * at
+            return between(beside(if (on) minOf(w, span * lines[0]) else w, false, q),
                 // (its lyrics end at a foot as the one column's do: a page with one is drawn in a layer of its own, its lines
                 // plainer, LyricsPage's blendMode, and the lines lit up in one frame as the handle came to its line)
-                beside(if (on) maxOf(paneW, span * lines[1]) else paneW, true).let { it.copy(lyricsFoot = it.lyrics.b) },
+                beside(if (on) maxOf(w, span * lines[1]) else w, true, q).let { it.copy(lyricsFoot = it.lyrics.b) },
                 // (the lyrics' cover comes out from under them as far as it did when this way was twice as long, to 2/3)
-                wide ?: SplitShare.wide(kind, win.w, share), opening = true, cameBy = if (on) 1f else 0.5f)
+                wide ?: SplitShare.wide(kind, win.w, at), opening = true, cameBy = if (on) 1f else 0.5f)
         }
+        // (12-27, user "자동전개할때 너무 팍팍 바뀌는데": a panel that widens the pane has the two rests alone to go between, the
+        // player by itself where it stood and with the panel at 2/3, not the forms the handle passes on the way there)
+        val k = maxOf(p.lyrics, p.sheet)
+        val a = if (kind != WindowKind.TABLET_SPLIT) beside(paneW, false)
+            else if (widened == null || !widened.straight || k <= 0f || k >= 1f) tablet(share)
+            else coming(tablet(widened.from, p.copy(lyrics = 0f, sheet = 0f)), tablet(widened.to, p.copy(lyrics = p.lyrics / k, sheet = p.sheet / k)), k)
         // beside the pages ↔ the whole window: both ends laid out, everything moves between them (§3.5: nothing teleports,
         // the plateau moves as one block, the pages stay still under the player)
         val e = p.expand
-        var out = between(a, content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = video), e)
+        val whole = content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = video)
+            // (the tablet's lyrics end at a foot there too, as beside the pages: they lit up in the way's last frame)
+            .let { if (kind == WindowKind.TABLET_SPLIT) it.copy(lyricsFoot = it.lyrics.b) else it }
+        var out = between(a, whole, e)
+        if (kind == WindowKind.TABLET_SPLIT && p.pane2 > 0f && e > 0f && e < 1f) out = second(out, a, whole, e)
         val bandBox = Box(win.w - paneW - SplitShare.BAND, 0f, win.w - paneW, win.h)
         out = out.copy(pages = Box(0f, 0f, bandBox.l, win.h), band = lerp(bandBox, Box(0f, 0f, 0f, win.h), e))
         // the handle stays on the band, and parked at the window's edge once expanded (§3.5)
@@ -445,7 +474,10 @@ object Layout {
             a.lyrics.h > 1f && b.lyrics.h > 1f
         val lyrics = lerp(a.lyrics, b.lyrics, e)
         val view = if (sameColumn) Box(b.lyrics.l, minOf(a.lyrics.t, b.lyrics.t), b.lyrics.r, maxOf(a.lyrics.b, b.lyrics.b))
-            else if (e <= 0f) a.lyricsView else if (e >= 1f) b.lyricsView else null
+            else if (e <= 0f) a.lyricsView else if (e >= 1f) b.lyricsView
+            // (12-27: a column as wide at both ends that moves over, the tablet's 2/3 and its 1:1:1: the same, one size all the way)
+            else if (kotlin.math.abs(a.lyrics.w - b.lyrics.w) < 0.5f && a.lyrics.h > 1f && b.lyrics.h > 1f) Box(lyrics.l, lyrics.t, lyrics.l + a.lyrics.w, lyrics.t + maxOf(a.lyrics.h, b.lyrics.h))
+            else null
         // with the lyrics open the header cover and title fade where they are and the big cover fades in at its place;
         // queue · Aa · Sing fade out at the bottom and in at the top of the lyrics column (§3.5, old rule 12-03)
         // (the hand-over happens as the movement starts: the drawn picture does not move, only which copy draws it)
@@ -521,13 +553,53 @@ object Layout {
                 Ghost(Ghost.Part.CHIPS, b.chips, b.chipsAlpha * fadeIn(e)).takeIf { it.alpha > 0f },
             ),
             mini = lerp(a.mini, b.mini, e), sheetTravel = lerp(a.sheetTravel, b.sheetTravel, e),
-            sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
-            pane2 = b.pane2, pane2Chips = b.pane2Chips, pane2Alpha = if (e >= 1f) b.pane2Alpha else 0f,
+            sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e), panelAt = lerp(a.panelAt, b.panelAt, e), panelHead = lerp(a.panelHead, b.panelHead, e),
+            pane2 = b.pane2, pane2Chips = b.pane2Chips, pane2Alpha = if (e >= 1f) b.pane2Alpha else 0f, lyricsSlide = if (e < 1f) a.lyricsSlide else b.lyricsSlide,
             stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
             stageMelt = lerp(a.stageMelt, b.stageMelt, e),
             thumbK = lerp(a.thumbK, b.thumbK, e),
         )
     }
+
+    /**
+     * A panel on its way in beside the player on the tablet, widening the pane with it, or out again (docs/DESIGN.md §9, 12-27):
+     * [k] of the way from [alone], the player by itself where it stood, to [open], the pane at 2/3 with the panel in it. The
+     * player goes straight from the one to the other. The panel is as it rests all the way, and slides: its left edge is the
+     * player's right one, from the window's edge to its place.
+     */
+    private fun coming(alone: PlayerLayout, open: PlayerLayout, k: Float): PlayerLayout {
+        val dx = (alone.pane.r - open.sheetPanel.l) * (1f - k)
+        val slide = slideIn(k)
+        // (the preview's line goes away over the title it stands on, as wide as it was: nothing of it is broken anew)
+        val line = alone.preview.offset((open.plateau.cx - alone.plateau.cx) * k, (open.plateau.t - alone.plateau.t) * k)
+        return between(alone, open, k).copy(
+            lyrics = open.lyrics.offset(dx, 0f), lyricsFoot = open.lyricsFoot, lyricsSp = open.lyricsSp, lyricsView = null, lyricsAnchor = open.lyricsAnchor,
+            lyricsAlpha = open.lyricsAlpha * k, lyricsSlide = LyricsIn.page(open.lyricsAlpha) * slide,
+            sheetPanel = open.sheetPanel.offset(dx, 0f), panelAt = open.sheetPanel, sheetTravel = open.sheetTravel, queueAlpha = open.queueAlpha * slide, panelHead = fadeIn(k),
+            raise = open.raise, preview = line, previewPill = alone.previewPill, previewRoom = alone.previewRoom,
+            // (the lyrics' buttons stand on ⋮'s row, by its dots: they come in there)
+            chips = open.chips, chipsAlpha = open.chipsAlpha * fadeIn(k), ghosts = emptyList(),
+        )
+    }
+
+    /**
+     * [way] of the tablet's pane [from] beside the pages to the whole window [to], [e] of it, with a second panel coming in beside
+     * the first one there, or going out ([Progress.pane2]): it slides in from the window's right edge as [coming]'s does, its left
+     * edge the first one's right one. The first one's buttons go along with it: they are the same ones at both ends.
+     */
+    private fun second(way: PlayerLayout, from: PlayerLayout, to: PlayerLayout, e: Float): PlayerLayout {
+        val dx = (from.pane.r - (to.pane2.l - TABLET_PANE_IN)) * (1f - e)
+        val both = from.chipsAlpha > 0f && to.chipsAlpha > 0f
+        return way.copy(
+            pane2 = to.pane2.offset(dx, 0f), pane2At = to.pane2, pane2Lyrics = to.pane2Lyrics.offset(dx, 0f), pane2Anchor = to.pane2Anchor,
+            pane2Alpha = to.pane2Alpha * slideIn(e), pane2Chips = to.pane2Chips, pane2Head = fadeIn(e),
+            chips = if (both) lerp(from.chips, to.chips, e) else way.chips, chipsAlpha = if (both) lerp(from.chipsAlpha, to.chipsAlpha, e) else way.chipsAlpha,
+            ghosts = if (both) way.ghosts.filter { it.part != Ghost.Part.CHIPS } else way.ghosts,
+        )
+    }
+
+    /** How strongly a panel sliding in is drawn [k] of its way in: whole well before it is there, gone as it leaves. */
+    private fun slideIn(k: Float) = smooth((k / 0.5f).coerceIn(0f, 1f))
 
     /** Where the sung line stands in the window (dp from its top). */
     private val PlayerLayout.sungAt: Float get() = (lyricsView ?: lyrics).t + lyricsAnchor
@@ -614,7 +686,7 @@ object Layout {
         cover = cover.offset(dx, dy), sheet = sheet.offset(dx, dy), plateau = plateau.offset(dx, dy),
         preview = preview.offset(dx, dy), lyrics = lyrics.offset(dx, dy), lyricsFoot = lyricsFoot?.plus(dy), lyricsView = lyricsView?.offset(dx, dy), chips = chips.offset(dx, dy),
         mini = mini.offset(dx, dy), sheetPanel = sheetPanel.offset(dx, dy), strip = strip.offset(dx, dy), more = more.offset(dx, dy),
-        pane2 = pane2.offset(dx, dy), pane2Chips = pane2Chips.offset(dx, dy),
+        pane2 = pane2.offset(dx, dy), pane2Chips = pane2Chips.offset(dx, dy), panelAt = panelAt.offset(dx, dy), pane2At = pane2At.offset(dx, dy), pane2Lyrics = pane2Lyrics.offset(dx, dy),
         header = header.offset(dx, dy), ghosts = ghosts.map { it.copy(box = it.box.offset(dx, dy)) },
         stage = stage?.offset(dx, dy),
         // (3.15.0: with its pane; left behind it was another place of the cover's, blurred again as the player went and came)
@@ -861,9 +933,12 @@ object Layout {
                 // (old tabletPanes: the first pane from past the column's melt (at least 16dp in) to the second's edge, 16dp
                 // short of it; the second a third of the window, 16dp in on both sides, coming in from the right edge; both
                 // down to where the strip's foot is, the strip being under the cover now)
-                val inset = maxOf(TABLET_PANE_IN, vis + 8f)
+                // (12-27: beside a second pane the first is as wide as beside the pages at 2/3, from its column's own edge as there,
+                // so that its lines and rows are never laid out for another width as the second one comes or goes; it was 46dp
+                // narrower, the 8dp past the melt and the 16 before the second)
+                val inset = lerp(maxOf(TABLET_PANE_IN, vis + 8f), 0f, p.pane2)
                 val edge = lerp(pane.r, pane.l + half + (pane.w - half) / 2f, p.pane2)
-                lyricsBox = Box(pane.l + half + inset, lyricsTop, edge - TABLET_PANE_IN, stripB)
+                lyricsBox = Box(pane.l + half + inset, lyricsTop, edge - lerp(TABLET_PANE_IN, SplitShare.BAND / 3f, p.pane2), stripB)
                 // (old pane2Rect: from the first's top, the lyrics' or the list's)
                 pane2 = Box(edge + TABLET_PANE_IN, lerp(top + LIST_TOP, panelTop, p.lyrics), edge + pane.w / 3f - TABLET_PANE_IN, stripB)
                 tabletCol = pane.l + half

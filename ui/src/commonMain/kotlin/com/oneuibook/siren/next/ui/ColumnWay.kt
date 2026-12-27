@@ -5,10 +5,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.unit.dp
@@ -29,16 +28,18 @@ import kotlinx.coroutines.flow.collectLatest
  *
  * What is composed goes by [named] alone, which turns once as the pane sets out: the page is then laid out for the end of the
  * way. How wide the column is on it ([width]) is read as things are placed and drawn, and nothing is laid out anew for it.
- * [open]: how far the player is open.
+ * With a panel that takes the pane along, the pages stand laid out for the end of the way from its first frame, under a picture
+ * of their old look ([PagesStep]), and so does the column: a glide of its own showed it twice.
+ * [kept]: the pages' area with the pane where the window had it last; [rests]: where it comes to stand; [open]: how far the player is open.
  */
-internal class ColumnWay(area: Float, private val open: () -> Float) {
+internal class ColumnWay(kept: Float, private val rests: () -> PlayerMotion.PaneRest?, private val open: () -> Float) {
     /** It has its names beside the player. */
-    var named by mutableStateOf(LibraryColumn.named(area))
-        private set
-    private val names = Animatable(if (named) 1f else 0f)
+    val named by derivedStateOf { LibraryColumn.named(rests()?.let { SplitShare.pages(it.w, it.share) } ?: kept) }
+    private val names = Animatable(Snapshot.withoutReadObservation { to() })
+    private fun to() = if (named) 1f else 0f
 
     /** How much of its names there is now, 0 (a rail) .. 1. */
-    fun names(): Float = 1f - open().coerceIn(0f, 1f) * (1f - names.value)
+    fun names(): Float = 1f - open().coerceIn(0f, 1f) * (1f - if (rests()?.atOnce == true) to() else names.value)
     /** How wide it is now, dp. */
     fun width(): Float = lerp(LibraryColumn.RAIL_W, LibraryColumn.NAMED_W, names())
 
@@ -50,12 +51,11 @@ internal class ColumnWay(area: Float, private val open: () -> Float) {
     /** How wide it is where the pages come to rest: beside the player ([beside]), or without it. */
     fun rest(beside: Boolean): Float = LibraryColumn.width(!beside || named)
 
-    /** The pane goes to where the pages have an [area] beside it: with it where it is seen, else at once. */
-    suspend fun goes(area: Float) {
-        named = LibraryColumn.named(area)
-        val to = if (named) 1f else 0f
-        if (names.targetValue == to && names.value == to) return
-        if (open() <= 0f) names.snapTo(to) else names.animateTo(to, tween(SHARE_GLIDE_MS, easing = PlayerMotion.EASE))
+    /** Its names come and go with the pane where that is seen, else at once. */
+    suspend fun goes() = snapshotFlow { rests() }.collectLatest {
+        val to = to()
+        if (names.targetValue == to && names.value == to) return@collectLatest
+        if (it?.atOnce == true || open() <= 0f) names.snapTo(to) else names.animateTo(to, tween(SHARE_GLIDE_MS, easing = PlayerMotion.EASE))
     }
 
     /** What is beside a page in an [area] with the player standing there ([beside]) or not. */
@@ -75,11 +75,9 @@ internal fun rememberColumnWay(kind: WindowKind, win: WindowSpec, motion: Player
     if (!LibraryColumn.on(kind, win.w)) return null
     val way = remember(win.w, motion) {
         val share = Snapshot.withoutReadObservation { SplitShare.resolve(kind, win.w, keptShare(prefs, kind, win.w, motion.panelThere)) }
-        ColumnWay(SplitShare.pages(win.w, share)) { motion.open.value }
-    }
-    LaunchedEffect(way) {
         // (told by another window's pane, it says nothing of this one)
-        snapshotFlow { motion.paneRests?.takeIf { it.w == win.w }?.let { SplitShare.pages(win.w, it.share) } }.collectLatest { if (it != null) way.goes(it) }
+        ColumnWay(SplitShare.pages(win.w, share), { motion.paneRests?.takeIf { it.w == win.w } }) { motion.open.value }
     }
+    LaunchedEffect(way) { way.goes() }
     return way
 }

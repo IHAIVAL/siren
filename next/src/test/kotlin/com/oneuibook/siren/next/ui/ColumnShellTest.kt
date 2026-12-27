@@ -4,8 +4,6 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.browse.Fixtures
-import com.oneuibook.siren.next.browse.Keeps
 import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.TAG_AVATAR
@@ -194,6 +192,46 @@ class ColumnShellTest : TabletRig() {
         // (the player goes down as it is written in: the field is the column's again, and written in)
         motion.run(motion.open, 0f); settle(1500)
         assertTrue("at the top, still written in", focused() && box(tagged(Dock.TAG_SEARCH_FIELD).single()).b < top.b + 1f)
+        done()
+    }
+
+    /**
+     * A panel that takes the pane along (docs/DESIGN.md §9, [PagesStep]): the pages are laid out for the end of the way in its first
+     * frames, under a picture of what they were, and the column with them in the same one. By a glide of its own it was there twice.
+     */
+    @Test fun onAPanelsWayItIsThereWithThePages() {
+        tablet(); at(1f)
+        val named = LibraryColumn.NAMED_W - 6f; val rail = LibraryColumn.RAIL_W - 6f
+        fun step(what: String, from: Float, to: Float, start: () -> Unit) {
+            look(whole) // (drawn, as a window that is looked at is: the picture is of that)
+            val seen = arrayListOf(column()!! to pageEnd()); start()
+            repeat(80) { frame(); look(LBox(0f, 0f, 20f, 20f)); seen += column()!! to pageEnd() }
+            settle(600)
+            assertEquals(what, from, seen.first().first, 1f); assertEquals(what, to, column()!!, 1f)
+            assertTrue("$what: at one end or the other $seen", seen.all { (c, _) -> abs(c - from) <= 1f || abs(c - to) <= 1f })
+            val turns = seen.zipWithNext().withIndex().filter { (_, p) -> abs(p.first.first - p.second.first) > 1f }.map { it.index }
+            val laid = seen.zipWithNext().withIndex().filter { (_, p) -> abs(p.first.second - p.second.second) > 1f }.map { it.index }
+            assertEquals("$what: once $turns", 1, turns.size)
+            // (the account's button takes its place a frame after the page has: past the edge the pages are seen to)
+            assertTrue("$what: in the frame the page is another, $turns in $laid ${seen.map { it.second }}", laid.first() == turns.single() && laid.last() <= laid.first() + 1)
+            assertTrue("$what: as it sets out $turns", turns.single() <= 4)
+        }
+        step("the lyrics", named, rail) { motion.toggleLyrics() }
+        assertEquals(2f / 3f, share(), 0.001f)
+        step("shut", rail, named) { motion.toggleLyrics() }
+        assertEquals(1f / 3f, share(), 0.001f)
+        // (turned round: it stays as the pages are laid out until what they were is there again)
+        look(whole); val seen = ArrayList<Float>()
+        motion.toggleLyrics(); repeat(14) { frame(); look(LBox(0f, 0f, 20f, 20f)); seen += column()!! }
+        assertTrue("on its way ${motion.lyrics.value}", motion.lyrics.value in 0.1f..0.95f)
+        motion.toggleLyrics(); repeat(80) { frame(); look(LBox(0f, 0f, 20f, 20f)); seen += column()!! }
+        settle(600)
+        assertEquals("there and back in two $seen", 2, seen.zipWithNext().count { (a, b) -> abs(a - b) > 1f } + if (abs(seen.first() - named) > 1f) 1 else 0)
+        assertTrue("$seen", seen.all { abs(it - named) <= 1f || abs(it - rail) <= 1f })
+        assertEquals(named, column()!!, 1f); assertEquals(1f / 3f, share(), 0.001f)
+        // (and the handle after it takes it along again)
+        val held = ArrayList<Float>(); handle(0.5f) { held += column()!! }
+        assertTrue("a glide: $held", held.count { it > rail + 2f && it < named - 2f } >= 5)
         done()
     }
 
