@@ -115,8 +115,9 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, 36, 22) }
             SeekRow(p, s, time, look.accent, rail, soft, 10f, Modifier.padding(top = 2.dp))
         }
-        // (no further than to the buttons: the figures give way)
-        Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).widthIn(max = ((w - mid) / 2f - 12f).dp), verticalAlignment = Alignment.CenterVertically) {
+        // (no further than to the buttons, 6 dp apart: the figures give way)
+        val buttons = 4f * (Sizes.CONTROL + 6f) + 36f
+        Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).widthIn(max = ((w - buttons) / 2f - 18f).dp), verticalAlignment = Alignment.CenterVertically) {
             if (quality) QualityTag(p, s, soft, Modifier.weight(1f, fill = false).padding(end = 6.dp))
             Tail(p, s, look.text, soft, look.accent, rail, if (window < 760f) 40 else if (short) 56 else 84, tabs = tabs)
             MiniButton(stringResource(R.string.pc_mini), Modifier.padding(start = 6.dp).testTag(TAG_MINI_BUTTON)) { p.shell.mini(true) }
