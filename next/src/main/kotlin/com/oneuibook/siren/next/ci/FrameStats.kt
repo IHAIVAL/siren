@@ -223,6 +223,8 @@ object FrameStats {
         // is only there: the hidden Spotify page is kept up all the time, so it stood by 53 of 53 slow frames in 3.13.0)
         val web = WebPages.working()
         synchronized(lock) {
+            // (the lyrics way's diagnosis is told by itself: nothing of it in the record's own numbers)
+            if (trial != null) { countMoves(vsync, p, web.isNotEmpty(), isJank, number); return }
             val inFrame by lazy(LazyThreadSafetyMode.NONE) { sectionsIn(intended, uiEnd) }
             if (pg != null) {
                 val a = pages.getOrPut(pg) { LongArray(7) }
@@ -302,6 +304,7 @@ object FrameStats {
     @JvmStatic fun page(name: String?) {
         if (!enabled) return
         pageBase = name
+        if (trial != null) return
         val p = com.mocharealm.accompanist.lyrics.ui.LyricsHooks.probe
         val now = name?.let { without(if (p == 0) it else "$it (${probeName(p)} off)") }
         if (now != null && now != pageNow) happened("\"$now\" came")
@@ -424,7 +427,7 @@ object FrameStats {
         var times = 0; var frames = 0; var missed = 0; var most = 0
         /** The frames' parts, as [between] tells them: ns in all. */
         val parts = LongArray(10)
-        var worst = 0L; var pictures = 0L; var blurs = 0; var web = 0
+        var worst = 0L; var issued = 0L; var pictures = 0L; var blurs = 0; var web = 0
         /** The frames over [LONG_NS], by what most of each went into (docs/STUTTER_ROUND3_PLAN.md U0). */
         val long = LinkedHashMap<String, Int>()
         /** Where the most refreshes in a row were missed, and the frames about them (docs/PLAYER_STUTTER_PLAN.md T0). */
@@ -469,6 +472,12 @@ object FrameStats {
     }
 
     private val moveSums = LinkedHashMap<String, MoveSum>()
+    /**
+     * docs/STUTTER_ROUND5_PLAN.md W5: the condition the lyrics way's diagnosis ([WayTrial]) measures now; its movements and frames go to
+     * [trials] under this name and nowhere else. null: none runs.
+     */
+    @Volatile internal var trial: String? = null
+    private val trials = LinkedHashMap<String, LinkedHashMap<String, MoveSum>>()
     /** The newest last. */
     private val moves = ArrayDeque<Move>()
     private const val MOVES_KEPT = 32
@@ -491,6 +500,7 @@ object FrameStats {
     /** The player starts to move ("lyrics open"; never anything of the song or the user). For [moveEnded]; 0 when off. Main thread. */
     @JvmStatic fun moveBegan(name: String): Long {
         if (!enabled) return 0L
+        if (trial != null) return began(name, System.nanoTime())
         val said = without(name)
         LyricsProbe.moved(said)
         MainStacks.watch()
@@ -501,7 +511,7 @@ object FrameStats {
      * The user has just asked for something that will move: the tap, the finger's first step (main thread). What the last
      * movement left behind ends here; from here on it is this one being made ready (docs/STUTTER_ROUND4_PLAN.md V0-2).
      */
-    @JvmStatic fun moveAsked() { if (enabled) { asked(System.nanoTime()); MainStacks.watch() } }
+    @JvmStatic fun moveAsked() { if (enabled) { asked(System.nanoTime()); if (trial == null) MainStacks.watch() } }
 
     internal fun asked(at: Long) = synchronized(lock) { for (m in moves) if (m.to <= at && m.cut == Long.MAX_VALUE) m.cut = at }
 
@@ -534,7 +544,7 @@ object FrameStats {
         val hz = try { window?.decorView?.display?.refreshRate ?: refreshHz } catch (_: Throwable) { refreshHz }
         synchronized(lock) {
             asked(at)
-            val sum = moveSums.getOrPut(name) { MoveSum() }
+            val sum = (trial?.let { trials.getOrPut(it) { LinkedHashMap() } } ?: moveSums).getOrPut(name) { MoveSum() }
             sum.times++
             moves.addLast(Move(name, at, (1e9 / (if (hz > 1f) hz else 60f)).toLong(), sum).also { counted(it) })
             while (moves.size > MOVES_KEPT) moves.removeFirst()
@@ -544,7 +554,7 @@ object FrameStats {
     }
 
     /** The movement that began at [id] is over. */
-    @JvmStatic fun moveEnded(id: Long) { if (id != 0L) { ended(id, System.nanoTime()); MainStacks.watch() } }
+    @JvmStatic fun moveEnded(id: Long) { if (id != 0L) { ended(id, System.nanoTime()); if (trial == null) MainStacks.watch() } }
 
     internal fun ended(id: Long, at: Long) {
         synchronized(lock) {
@@ -553,13 +563,14 @@ object FrameStats {
             counted(m)
             over(m)
         }
-        PhoneMemory.rested { synchronized(lock) { moves.any { it.to > System.nanoTime() } } }
+        // (the diagnosis asks for itself, at its own rests)
+        if (trial == null) PhoneMemory.rested { synchronized(lock) { moves.any { it.to > System.nanoTime() } } }
     }
 
     /** [m] ends at its [Move.to]. Under [lock]. */
     private fun over(m: Move) {
         RenderWatch.ends(m.sum.render, m.to)
-        if (!close(m.name)) return
+        if (!close(m.name) || trial != null) return
         Conditions.noted()
         m.sum.layers.let { it.addLast(m.layers to com.mocharealm.accompanist.lyrics.ui.LyricsHooks.lineLayers); while (it.size > NOTES) it.removeFirst() }
     }
@@ -638,12 +649,13 @@ object FrameStats {
             s.frames++
             for (k in p.indices) s.parts[k] += p[k]
             if (p[9] > s.worst) s.worst = p[9]
+            if (p[6] > s.issued) s.issued = p[6]
             if (p[9] > LONG_NS) s.long.merge(kind(p), 1, Int::plus)
             if (web) s.web++
         }
         had[1] = had[0]; had[0] = main + p[5] + p[6] + p[7] to told
         if (within) return@synchronized
-        if (p[9] > LONG_NS) {
+        if (p[9] > LONG_NS && trial == null) {
             loose += Worst(p[9], told() + (afterWhat(vsync)?.let { (what, at) -> ", ${(vsync - at) / 1_000_000L} ms after $what" } ?: ""))
             loose.sortByDescending { it.total }
             while (loose.size > LOOSE) loose.removeAt(loose.size - 1)
@@ -699,6 +711,25 @@ object FrameStats {
         sb.toString()
     }
 
+    /**
+     * What the diagnosis measured under [condition]: "lyrics open x2: missed 12.0 % of 98, main 3.1, render 5.1, gpu 2.2 ms, worst
+     * issue 22.0, frame 31.4; lyrics close x2: … | RenderThread …"; null: nothing of it.
+     */
+    internal fun trialLine(condition: String): String? = synchronized(lock) {
+        val ways = trials[condition] ?: return null
+        val each = ways.entries.joinToString("; ") { (name, s) ->
+            "$name x${s.times}: " + if (s.frames == 0) "no frames" else {
+                fun avg(vararg k: Int) = ms(k.sumOf { s.parts[it] } / s.frames)
+                String.format(Locale.US, "missed %.1f %% of %d", 100.0 * s.missed / (s.missed + s.frames), s.missed + s.frames) +
+                    ", main ${avg(1, 2, 3, 4)}, render ${avg(5, 6)}, gpu ${avg(8)} ms, worst issue ${ms(s.issued)}, frame ${ms(s.worst)}"
+            }
+        }
+        val of = SystemJank.line(SystemJank.joined(ways.values.map { it.system }))
+        each + " | RenderThread " + RenderWatch.shares(RenderWatch.joined(ways.values.map { it.render })) + if (of.isEmpty()) "" else " | the system says: $of"
+    }
+
+    internal fun trialsGone() = synchronized(lock) { trials.clear() }
+
     /** "over 50 ms in no movement:", each with what it came after (docs/STUTTER_ROUND4_PLAN.md V0-7). */
     private fun looseLines(sb: StringBuilder) {
         if (loose.isEmpty()) return
@@ -751,7 +782,7 @@ object FrameStats {
             sb.append('\n')
         }
         val sec = sections.entries.filter { it.value[1] > 0 }.sortedByDescending { it.value[3] }.take(10)
-        sb.append(movesLine()).append(withoutLine()).append('\n').append(WebPages.line()).append('\n')
+        sb.append(movesLine()).append(WayTrial.lines()).append(withoutLine()).append('\n').append(WebPages.line()).append('\n')
             .append(com.oneuibook.siren.next.look.Moving.line()).append('\n')
         sb.append(pageLines())
         sb.append(lyricsLine()).append('\n').append(rasterLine()).append('\n')
@@ -785,7 +816,7 @@ object FrameStats {
             .append(String.format(Locale.US, " (%.1f%%)", 100f * janky / frames)).append(" listenerDropped=").append(dropped)
             .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms")
             .append(" pregenNow=").append(com.oneuibook.siren.next.pregen.Pregen.running).append(" jankyWhilePregen=").append(jankyPregen).append('\n')
-        sb.append(movesLine()).append(withoutLine()).append('\n').append(WebPages.line(reset)).append('\n')
+        sb.append(movesLine()).append(WayTrial.lines()).append(withoutLine()).append('\n').append(WebPages.line(reset)).append('\n')
             .append(com.oneuibook.siren.next.look.Moving.line(reset)).append('\n')
         sb.append(pageLines())
         sb.append(rasterLine()).append('\n').append(lyricsLine(reset)).append('\n')
@@ -822,7 +853,7 @@ object FrameStats {
             frames = 0; janky = 0; jankyPregen = 0; dropped = 0; deadlineSum = 0
             hist.fill(0); fine.fill(0); phase.fill(0)
             sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear(); pages.clear(); moveSums.clear(); moves.clear(); had.fill(null)
-            things.clear(); loose.clear(); PhoneHeat.reset(); PhoneMemory.reset(); SystemJank.reset(); Conditions.reset(); OffScreen.reset()
+            things.clear(); loose.clear(); PhoneHeat.reset(); PhoneMemory.reset(); SystemJank.reset(); Conditions.reset(); OffScreen.reset(); WayTrial.reset()
         }
         sb.toString()
     }

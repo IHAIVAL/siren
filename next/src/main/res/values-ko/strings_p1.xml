@@ -107,6 +107,12 @@
     <string name="lyrics_probe_line_layers">줄 레이어</string>
     <string name="lyrics_probe_glow">글로우</string>
     <string name="lyrics_probe_web">새 웹 조회</string>
+    <string name="way_trial">가사 길 진단</string>
+    <string name="way_trial_idle">가사가 있는 곡을 틀고 누르면 Siren이 3분쯤 스스로 가사를 여닫으며 재요. 화면을 누르면 멈춰요</string>
+    <string name="way_trial_none">가사가 있는 곡을 먼저 틀어 주세요</string>
+    <string name="way_trial_now">진단 %1$d/%2$d · 누르면 멈춤</string>
+    <string name="way_trial_done">끝났어요. 위의 프레임 기록을 공유해 주세요</string>
+    <string name="way_trial_stopped">멈췄어요. 잰 것까지는 위의 프레임 기록에 있어요</string>
     <string name="lyrics_auto">가사창 자동 측정</string>
     <string name="lyrics_auto_idle">누른 뒤 가사 화면을 %1$d초 열어 두기</string>
     <string name="lyrics_auto_running">가사 화면 %1$d / %2$d초</string>

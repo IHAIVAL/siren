@@ -109,7 +109,7 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
     }
 
     /** [k] of the mirror, less what stands without one: behind a record or a frame lies the album's background as it is. */
-    private fun mirrorBy(k: Float): Float = if (look == CoverLook.FULL) k else max(0f, k - lookK)
+    private fun mirrorBy(k: Float): Float = if (k < 1f && Trial.STAGE_AT_ONCE.now) 0f else if (look == CoverLook.FULL) k else max(0f, k - lookK)
 
     /** The cover in [r] as it stands, at strength [a]; the full one's [halves] and [shown] as in [drawCover]. */
     fun drawFace(c: Canvas, cover: Bitmap, r: RectF, a: Float, inset: Float, density: Float, halves: Halves? = null, shown: Float = 1f) {

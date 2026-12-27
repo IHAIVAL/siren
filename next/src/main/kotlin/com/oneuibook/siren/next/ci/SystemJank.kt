@@ -67,6 +67,8 @@ internal object SystemJank {
     }
 
     /** "app 38, composer 2, other 0 of 45"; "" where nothing was told. */
+    @Synchronized fun joined(sums: Collection<Sum>): Sum = Sum().also { all -> for (s in sums) { all.of += s.of; all.app += s.app; all.composer += s.composer; all.other += s.other } }
+
     @Synchronized fun line(s: Sum): String = if (s.of == 0) "" else "app ${s.app}, composer ${s.composer}, other ${s.other} of ${s.of}"
 
     /** For the record's head, where it is not told: "the system's word on late frames: not available (needs Android 16)". */

@@ -757,7 +757,7 @@ fun CanvasAmbient(show: ClipShow, stage: LBox, fit: LBox, k: () -> Float, owns: 
     val stageR = remember { android.graphics.RectF() }
     Canvas(Modifier.place(stage).graphicsLayer { }) {
         stageR.set(0f, 0f, size.width, size.height)
-        drawAmbient(show, stageR, k())
+        if (!com.oneuibook.siren.next.look.Trial.NO_CANVAS.now) drawAmbient(show, stageR, k())
     }
 }
 
@@ -779,6 +779,7 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
                /** What lies under the clip and shows it too (a song's own video's mirror): called with what draws its picture, the corner at [fit]'s. */
                under: (@Composable (DrawScope.() -> Unit) -> Unit)? = null) {
     if (show.face == null) return
+    @Suppress("NAME_SHADOWING") val k = remember(k) { { if (com.oneuibook.siren.next.look.Trial.NO_CANVAS.now) 0f else k() } }
     val cropped = file.t < fit.t - 0.01f || file.b > fit.b + 0.01f || file.l < fit.l - 0.01f || file.r > fit.r + 0.01f || round >= 0f
     // (b68 B2': the file laid round its picture, the bands outside the picture's box and clipped off; 3.7.2: and its sides,
     // a clip grown to a divider line, CanvasFit.toLines)

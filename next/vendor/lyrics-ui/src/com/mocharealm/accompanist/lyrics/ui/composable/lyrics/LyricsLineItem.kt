@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.dp
 import com.mocharealm.accompanist.lyrics.ui.internal.effects.LyricsFocusBlurEffects
 import com.mocharealm.accompanist.lyrics.ui.internal.effects.lyricsVisualLayer
+import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
 import com.mocharealm.gaze.capsule.ContinuousRoundedRectangle
 import com.oneuibook.siren.next.browse.mark
 import kotlin.math.roundToInt
@@ -77,7 +78,7 @@ fun LyricsLineItem(
         if (isInteractive)
             Box(
                 Modifier.matchParentSize()
-                    .clip(ContinuousRoundedRectangle(8.dp))
+                    .then(if (LyricsHooks.out(LyricsHooks.OFF_LINE_CLIP)) Modifier else Modifier.clip(ContinuousRoundedRectangle(8.dp)))
                     // (Siren: on the PC the mouse's right button does what a long press does; nothing on the phone)
                     .mark(null, menu = onLinePressed)
                     .combinedClickable(onClick = onLineClicked, onLongClick = onLinePressed)

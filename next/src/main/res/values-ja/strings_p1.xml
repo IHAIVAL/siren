@@ -107,6 +107,12 @@
     <string name="lyrics_probe_line_layers">行レイヤー</string>
     <string name="lyrics_probe_glow">グロー</string>
     <string name="lyrics_probe_web">新しいWeb検索</string>
+    <string name="way_trial">歌詞の開閉の診断</string>
+    <string name="way_trial_idle">歌詞のある曲を再生してタップすると、Sirenが約3分間、自分で歌詞を開閉しながら計測します。画面に触れると止まります</string>
+    <string name="way_trial_none">先に歌詞のある曲を再生してください</string>
+    <string name="way_trial_now">診断 %1$d/%2$d・タッチで停止</string>
+    <string name="way_trial_done">完了しました。上のフレームレポートを共有してください</string>
+    <string name="way_trial_stopped">停止しました。計測した分は上のフレームレポートにあります</string>
     <string name="lyrics_auto">歌詞画面の自動計測</string>
     <string name="lyrics_auto_idle">タップして歌詞画面を%1$d秒開いておく</string>
     <string name="lyrics_auto_running">歌詞画面 %1$d / %2$d秒</string>

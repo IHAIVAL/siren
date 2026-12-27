@@ -46,6 +46,9 @@ internal object PhoneMemory {
         }.getOrNull()?.also(::told)
     }
 
+    /** Read on the record's own thread; [to] is told there, null when it cannot be read. */
+    fun ask(to: (Now?) -> Unit) { val h = own; if (h == null) to(null) else h.post { to(read()) } }
+
     internal fun told(n: Now) { if (first == null) first = n; last = n; if (n.graphics > most) most = n.graphics }
 
     /** A movement has ended ([moving] says whether another is on by then): read once it rests. */

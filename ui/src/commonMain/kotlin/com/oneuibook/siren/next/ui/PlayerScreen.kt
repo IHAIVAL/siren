@@ -1553,7 +1553,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                 val framePage by live { if (inK < 0.99f || lay.lyrics.h <= 1f) null else if (lay.lyricsFoot != null) "lyrics page" else "lyrics beside" }
                 FramePage(framePage, { progress }, steps)
                 // (one lambda for the page's life, read at draw time: the foot moves with the controls every frame)
-                val pageStrength = remember(inKNow) { { if (com.oneuibook.siren.next.look.Trial.PAGE_LAYER.now) 1f else inKNow.value } }
+                val pageStrength = remember(inKNow) { { if (com.oneuibook.siren.next.look.Trial.PAGE_LAYER.now || com.oneuibook.siren.next.look.Trial.PAGE_AT_ONCE.now) 1f else inKNow.value } }
                 val lyricsFootEdge = remember { { val l = layNow; val v = l.lyricsView ?: l.lyrics; (minOf(l.lyrics.b, l.lyricsFoot ?: l.lyrics.b) - v.t).dp } }
                 // (docs/CIDER_MOTION_PLAN.md §7 step 1: once opened the page stays, hidden, [LyricsKeep]; it is there from the
                 // movement's first frame, before anything of it shows. The box round it takes the movement, so its lines are
@@ -1592,7 +1592,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                             translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
                             // (its strength is that of the one layer its lines are in anyway, docs/STUTTER_ROUND5_PLAN.md
                             // §10-4: another round that one held nothing else)
-                            if (!p.inOneLayer || com.oneuibook.siren.next.look.Trial.PAGE_LAYER.now) alpha = inK
+                            if (!p.inOneLayer || com.oneuibook.siren.next.look.Trial.PAGE_LAYER.now) alpha = if (com.oneuibook.siren.next.look.Trial.PAGE_AT_ONCE.now) 1f else inK
                         }.drawWithContent {
                             val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("lyrics.page")
                             val clip = lay.lyrics

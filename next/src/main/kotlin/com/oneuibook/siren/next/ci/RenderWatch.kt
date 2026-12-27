@@ -119,6 +119,26 @@ internal object RenderWatch {
         sb.toString()
     }
 
+    /** [sums] taken together. */
+    fun joined(sums: Collection<Sum>): Sum = Sum().also { all ->
+        for (s in sums) synchronized(s) {
+            all.ways += s.ways; all.spanNs += s.spanNs; all.ranNs += s.ranNs; all.waitedNs += s.waitedNs
+            all.closeNs += s.closeNs; all.userMs += s.userMs; all.kernelMs += s.kernelMs; all.minor += s.minor; all.major += s.major
+            all.looks += s.looks; all.dark += s.dark
+            for ((k, v) in s.where) all.where.merge(k, v, Int::plus)
+            for ((k, v) in s.threads) all.threads.merge(k, v, Long::plus)
+        }
+    }
+
+    /** One line's worth of [lines]: "ran 48 % (kernel 30), waited for a core 2, slept 50; faults a way 210; where: ioctl kgsl 35 %, futex 30 %". */
+    fun shares(sum: Sum): String = synchronized(sum) {
+        if (sum.spanNs == 0L) return if (sum.ways == 0) "not looked at" else sum.dark.joinToString() + " not readable"
+        fun of(ns: Long, all: Long) = Math.round(100.0 * ns / all)
+        "ran ${of(sum.ranNs, sum.spanNs)} %" + (if (sum.closeNs > 0 && "stat" !in sum.dark) " (kernel ${of(sum.kernelMs * 1_000_000L, sum.closeNs)})" else "") +
+            ", waited for a core ${of(sum.waitedNs, sum.spanNs)}, slept ${of((sum.spanNs - sum.ranNs - sum.waitedNs).coerceAtLeast(0L), sum.spanNs)}; faults a way ${sum.minor / sum.ways}" +
+            (if (sum.looks > 0) "; where: " + places(sum) else "") + if (sum.dark.isEmpty()) "" else "; not readable: " + sum.dark.joinToString()
+    }
+
     /** "ioctl kgsl 61 %, running 22 %": the shares of [sum]'s looks, the most first. */
     fun places(sum: Sum): String = synchronized(sum) {
         sum.where.entries.sortedByDescending { it.value }.take(PLACES).joinToString { "${it.key} ${Math.round(100f * it.value / sum.looks)} %" }

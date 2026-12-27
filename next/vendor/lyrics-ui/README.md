@@ -75,3 +75,6 @@ Changes made here (Siren, 12-06):
   The published anchors are as they were.
 - 12-27 (docs/STUTTER_ROUND5_PLAN.md §10-4): `KaraokeLyricsView(strength)`: how strongly the view is shown, read as it is drawn, on the
   viewport's one layer (`lyricsViewportEffects`), or on a layer of its own where the viewport has none.
+- 12-27 (docs/STUTTER_ROUND5_PLAN.md W5): `LyricsHooks.off`: what the app's own diagnosis of the lyrics' way switches off beside `probe`, several
+  at a time (a bit for each number); `LyricsHooks.out(what)` is asked wherever `probe` was, and `OFF_LINES` and `OFF_LINE_CLIP` are new, in `off` alone.
+  Nothing is off but while that diagnosis runs.

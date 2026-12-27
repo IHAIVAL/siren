@@ -361,6 +361,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             MenuLayer(menus, dark)
             // (user 12-07: the web player's sign-in is required; over everything until it is there)
             com.oneuibook.siren.next.browse.WebSignInGate(m)
+            com.oneuibook.siren.next.ci.WayTrialLayer(app, motion)
         }
     }
     }

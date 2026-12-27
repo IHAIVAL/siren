@@ -75,7 +75,7 @@ class CiderMotionLayersTest : PlayerRig() {
             if (f % each != 0) continue
             val now = picture(bmp)
             most.layers = maxOf(most.layers, now.layers); most.px = maxOf(most.px, now.px)
-            for (t in Trial.entries.map { setOf(it) } + setOf(Trial.entries.toSet())) {
+            for (t in Trial.AS_IT_WAS.map { setOf(it) } + setOf(Trial.AS_IT_WAS)) {
                 switch(t)
                 val old = picture(was)
                 most.layersWas = maxOf(most.layersWas, old.layers); most.pxWas = maxOf(most.pxWas, old.px)

@@ -256,6 +256,18 @@ private fun Main(m: BrowseModel) {
                 com.oneuibook.siren.next.ci.LyricsProbe.autoDone.value = false
                 runCatching { ctx.startActivity(Intent.createChooser(send, name)) }
             })
+            // (docs/STUTTER_ROUND5_PLAN.md W5: the lyrics opened and closed by the app itself, one thing of the picture left out at
+            // a time, some 3 minutes; the record above then has a line for each. Test builds only)
+            if (BuildConfig.TEST_APP) (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.let { app ->
+                val trial = com.oneuibook.siren.next.ci.WayTrial
+                val can = app.lyrics.lyrics.collectAsState().value.let { trial.ready(app) }
+                GroupRow(stringResource(R.string.way_trial), BIcon.WAVE, stringResource(when {
+                    trial.ended == com.oneuibook.siren.next.ci.WayTrial.End.DONE -> R.string.way_trial_done
+                    trial.ended == com.oneuibook.siren.next.ci.WayTrial.End.STOPPED -> R.string.way_trial_stopped
+                    can -> R.string.way_trial_idle
+                    else -> R.string.way_trial_none
+                }), { if (trial.ready(app)) trial.start() })
+            }
             // (3.15.0, number 3 of the ideas of 12-23: one of the player's suspects off at a time; each movement's line in
             // the record says without what it was made, so one record compares them. All back once it is shared)
             com.oneuibook.siren.next.look.Without.entries.forEach { w ->
