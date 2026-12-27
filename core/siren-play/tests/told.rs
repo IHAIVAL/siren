@@ -3,7 +3,7 @@
 mod rig;
 
 use rig::{App, ME, SONG_MS, heard};
-use siren_play::spotify::{OwnerTook, OwnerWord};
+use siren_play::spotify::{OwnerTook, OwnerWord, PageState};
 use siren_play::state::Repeat;
 
 const GET: &str = "GET /me/player";
@@ -59,6 +59,20 @@ fn an_old_answer_does_not_bring_back_the_song_the_own_player_has_left() {
     // (nor stops it)
     answered(&app, heard(ME, "b", false, 0));
     assert_eq!((app.shown(), bar(&app)), (("spotify:b".into(), true), 1_000));
+}
+
+#[test]
+fn an_answer_is_taken_when_the_own_player_plays_a_song_it_does_not_name() {
+    let app = went_on();
+    let said = PageState {
+        track: None,
+        track_id: String::new(),
+        track_uri: String::new(),
+        ..app.word()
+    };
+    app.spotify.page_state(said);
+    answered(&app, heard(ME, "c", true, 5_000));
+    assert_eq!(app.shown().0, "spotify:c");
 }
 
 #[test]
