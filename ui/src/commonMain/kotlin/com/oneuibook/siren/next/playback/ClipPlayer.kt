@@ -62,6 +62,9 @@ object ClipStats {
     @Volatile var retries = 0
     @Volatile var lastError = ""
     @Volatile var reattached = 0
+    @Volatile var drops = 0
+    /** What the platform's players were asked took, ns: on the clips' own thread, and on the screen's (docs/STUTTER_ROUND5_PLAN.md W2: none). */
+    val ownNs = java.util.concurrent.atomic.AtomicLong(); val screenNs = java.util.concurrent.atomic.AtomicLong()
     fun line() = "opens $opens, errors $errors" + (if (lastError.isNotEmpty()) " (last $lastError)" else "") +
         ", reopened $retries, surface back $reattached"
 }

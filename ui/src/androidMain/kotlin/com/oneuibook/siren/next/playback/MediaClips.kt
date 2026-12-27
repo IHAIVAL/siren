@@ -64,7 +64,7 @@ private class MediaClipPlayer : ClipPlayer {
     override fun attach(surface: Surface?) {
         this.surface = surface
         val o = now ?: return
-        lane.post { o.attach(surface) }
+        ask { o.attach(surface) }
     }
 
     override fun open(file: File, surface: Surface?, firstFrame: () -> Unit) = start(file.path, surface, firstFrame)
@@ -84,13 +84,13 @@ private class MediaClipPlayer : ClipPlayer {
         val o = Opening()
         val into = surface
         now = o
-        lane.post { o.open(source, into) }
+        ask { o.open(source, into) }
     }
 
     override fun play(on: Boolean) {
         wantPlay = on
         val o = now ?: return
-        lane.post { o.play() }
+        ask { o.play() }
     }
 
     override fun release() {
@@ -98,11 +98,21 @@ private class MediaClipPlayer : ClipPlayer {
         source = null; tries = 0; surface = null
     }
 
+    /** [what] the platform's player is asked, on the clips' thread; how long it took is counted (docs/STUTTER_ROUND5_PLAN.md W0-5). */
+    private fun ask(what: () -> Unit) {
+        lane.post {
+            val t0 = System.nanoTime()
+            try { what() } finally {
+                (if (android.os.Looper.myLooper() === android.os.Looper.getMainLooper()) ClipStats.screenNs else ClipStats.ownNs).addAndGet(System.nanoTime() - t0)
+            }
+        }
+    }
+
     /** Lets the platform player go (the file and the surface are kept for [open] again). */
     private fun drop() {
         val o = now ?: return
         now = null; o.gone = true
-        lane.post { o.end() }
+        ask { o.end() }
     }
 
     /** One opening of the clip: its platform player and how far it is. All on the clips' thread but [positionMs]. */
@@ -184,6 +194,7 @@ private class MediaClipPlayer : ClipPlayer {
         fun end() {
             val p = mp ?: return
             mp = null; prepared = false; seen = false
+            ClipStats.drops++
             runCatching { p.setOnInfoListener(null); p.setOnPreparedListener(null); p.setOnErrorListener(null); p.reset(); p.release() }
         }
     }

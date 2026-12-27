@@ -205,6 +205,13 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         )
         val kind = WindowKind.of(win)
         split = kind.split
+        // (what a frame record says of the window it was taken in)
+        androidx.compose.runtime.DisposableEffect(win.w, win.h, kind) {
+            com.oneuibook.siren.next.ci.Conditions.window = {
+                "window ${Math.round(win.w)} x ${Math.round(win.h)} dp, ${kind.name.lowercase()}" + if (!kind.split) "" else if (motion.expand.value > 0.5f) ", the player all over it" else ", the player beside the pages"
+            }
+            onDispose { }
+        }
         // a split window shows the player beside the pages once something plays (again when the window becomes a split);
         // dragged away by its handle it stays away until the music bar or a song brings it back (b19 item 6)
         val hasTrack = s.track != null

@@ -245,12 +245,14 @@ class NowPlayingWidget : AppWidgetProvider() {
                     val mine = asked.incrementAndGet()
                     val scrolled = withContext(lane) {
                         if (lines == null && asked.get() != mine) return@withContext false
-                        val ids = WidgetShape.ids(app)
-                        if (ids.isEmpty()) return@withContext null
-                        val m = AppWidgetManager.getInstance(app)
-                        val rows = ids.groupBy { id -> if (lines != null) CardLook.scrollTo(lines, NowPlayingCard.heightDp(app, id)) else -1 }
-                        for ((row, some) in rows) runCatching { m.updateAppWidget(some.toIntArray(), sized(app, WidgetDrawing(w, cover, line, trans, body, row))) }
-                        rows.keys.any { it >= 0 }
+                        com.oneuibook.siren.next.ci.OffScreen.widgets {
+                            val ids = WidgetShape.ids(app)
+                            if (ids.isEmpty()) return@withContext null
+                            val m = AppWidgetManager.getInstance(app)
+                            val rows = ids.groupBy { id -> if (lines != null) CardLook.scrollTo(lines, NowPlayingCard.heightDp(app, id)) else -1 }
+                            for ((row, some) in rows) runCatching { m.updateAppWidget(some.toIntArray(), sized(app, WidgetDrawing(w, cover, line, trans, body, row))) }
+                            rows.keys.any { it >= 0 }
+                        }
                     }
                     // (no widget there: no list was brought to the line)
                     if (scrolled == null && lines != null) lyricAt = null
