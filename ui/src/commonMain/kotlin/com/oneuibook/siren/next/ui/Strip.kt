@@ -124,10 +124,13 @@ fun NowStrip(
                     Offset(size.width / 2 - gw / 2, gy), Size(gw, gh), CornerRadius(gh / 2))
             }
         }
+        // (its height, to a 64th of a dp: a box on its way has another last digit on every frame, and what stands at half a pixel by
+        // it hopped to and fro, the strip and its shadow's blur drawn anew each time)
+        val tall by live { kotlin.math.round(at().box.h * 64f) / 64f }
         val filled by live { at().content > 0.01f }
         if (filled) Box(Modifier.fillMaxSize().graphicsLayer { alpha = at().content.coerceIn(0f, 1f) }) {
         // the cover, 12dp in, centred on the strip
-        if (art != null) Image(art.asImageBitmap(), null, Modifier.off({ 12f }, { (at().box.h - 40f) / 2f }).size(40.dp).clip(RoundedCornerShape(6.dp)),
+        if (art != null) Image(art.asImageBitmap(), null, Modifier.off({ 12f }, { (tall - 40f) / 2f }).size(40.dp).clip(RoundedCornerShape(6.dp)),
             contentScale = ContentScale.Crop)
         val textL = TEXT_L
         val iconL = { at().let { it.box.w - (if (it.wide >= 0.5f) StripWide.ICON_R else 8f) - StripOut.TOUCH } }
@@ -148,7 +151,7 @@ fun NowStrip(
         // (3.2.0 now-playing bar §5, user 12-20 02:55 KST "재생 기기 중앙 정렬 아니지 않냐?" → "ㅇㅇ": the output's name and
         // icon on the strip's middle, as its cover, whatever its face; they sat on the playlist's lower line, ~7dp under it,
         // the icon's touch box shortened to keep its foot)
-        val iconCy = { StripOut.cy(at().box.h) }
+        val iconCy = { StripOut.cy(tall) }
         if (oneLine) BasicText(output.name, Modifier.off({ iconL() + STRIP_OUT_INTO_ICON - outW }, { iconCy() - outH / 2f })
             .testTag(TAG_STRIP_OUT), style = outStyle, maxLines = 1)
         Box(Modifier.off(iconL, { iconCy() - StripOut.TOUCH / 2f }).size(StripOut.TOUCH.dp, StripOut.TOUCH.dp).testTag(TAG_STRIP_ICON).ciMark("strip_out").menuAnchor("strip_out")
@@ -156,7 +159,7 @@ fun NowStrip(
             contentAlignment = Alignment.Center) { GlyphIcon(output.glyph, ink.copy(alpha = 0.9f), Modifier.size(24.dp)) }
         val textW = { (iconL() - textL - 4f).coerceAtLeast(10f) }
         if (!one) {
-            Column(Modifier.goes { LBox(textL, 0f, textL + textW(), at().box.h) }, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+            Column(Modifier.goes { LBox(textL, 0f, textL + textW(), tall) }, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
                 // (old fromLabel: brighter when it names the output too, and a tap on it then opens the outputs)
                 val names = !oneLine && output.name.isNotEmpty()
                 // (2.5.0 round BB1, user 12-09 "33이 제목을 밀어냄": when the name and the count don't fit the row, the count
@@ -182,12 +185,12 @@ fun NowStrip(
             val room = { StripWide.room(at().box.w) }
             // (the same two styles as the phone strip's playlist and output, so the text does not change as the strip widens)
             val fit = { StripWide.fit(nameM.size.width / dpx, if (output.name.isEmpty()) 0f else outW, room()) }
-            Box(Modifier.goes { LBox(textL, 0f, textL + fit().name, at().box.h) }.tap(onTap),
+            Box(Modifier.goes { LBox(textL, 0f, textL + fit().name, tall) }.tap(onTap),
                 contentAlignment = Alignment.CenterStart) {
                 BasicText(name, Modifier.testTag(TAG_STRIP_NAME), style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val outToo by live { fit().out > 0f }
-            if (outToo) Box(Modifier.goes { val end = textL + room(); LBox(end - fit().out, 0f, end, at().box.h) }
+            if (outToo) Box(Modifier.goes { val end = textL + room(); LBox(end - fit().out, 0f, end, tall) }
                 .tap(onOutput), contentAlignment = Alignment.CenterEnd) {
                 BasicText(output.name, Modifier.testTag(TAG_STRIP_OUT), style = outStyle.copy(textAlign = TextAlign.End), maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
