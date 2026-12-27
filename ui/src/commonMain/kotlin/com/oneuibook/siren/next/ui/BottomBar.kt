@@ -92,6 +92,7 @@ import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.browse.collectWhileSeen
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.lerp
+import com.oneuibook.siren.next.settings.AccentFit
 import kotlin.math.abs
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
@@ -146,7 +147,8 @@ fun BottomBar(
     val accentKey by m.app.accentKey.collectAsState()
     val ctx = LocalContext.current
     val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
-    val accent = m.app.accent(ctx, dark, accentKey, m.coverAccent)
+    val picked = m.app.accent(ctx, dark, accentKey, m.coverAccent)
+    val accent by remember(m, picked, dark) { androidx.compose.runtime.computedStateOf { AccentFit.onGlass(picked, m.pageColour, dark, ink(dark)) } }
     // (search speed plan R5: a tapped YouTube Music song still being opened shows at once, over the one that plays on)
     val opening = m.opening
     val hasSong = s.track != null || opening != null

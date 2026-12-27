@@ -91,6 +91,16 @@ internal fun PageEffect(vararg keys: Any?, under: (suspend () -> Unit)? = null, 
     }
 }
 
+/** This page is in the colour [c], which the bars over it go by; null: in none of its own. */
+@Composable
+internal fun PageColour(m: BrowseModel, c: androidx.compose.ui.graphics.Color?) {
+    val me = LocalPageLife.current?.me ?: return
+    if (c != null) DisposableEffect(m, me, c) {
+        m.pageColours[me] = c
+        onDispose { if (m.pageColours[me] == c) m.pageColours.remove(me) }
+    }
+}
+
 /** Puts something on this page with [write]: now or, while a page is on its way, in the frame in which it comes to rest ([PageFlow.put], [soon] as there). */
 internal fun PageLife?.land(soon: Boolean = true, write: () -> Unit) { if (this == null) write() else flow.put(soon, write) }
 

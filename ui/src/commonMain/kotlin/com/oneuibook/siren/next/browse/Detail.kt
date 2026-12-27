@@ -406,6 +406,7 @@ internal fun CoverPageFrame(m: BrowseModel, words: AlbumHead.Words, padding: Pad
     // (the rows' quieter letters in the head's own way: the theme's grey is hardly read on a cover's colour)
     val look = if (bg != null) ArtistLook.of(base, bg, 0, 0).let { it.copy(second = AlbumHead.soft(it)) } else base.solid()
     val backdrop = if (bg != null) ArtistLook.backdrop(look.bg) else null
+    PageColour(m, if (bg != null) look.bg else null)
     val veil = rememberVeil(bg != null, base.solid().bg)
     val move = LocalSplitMove.current
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
