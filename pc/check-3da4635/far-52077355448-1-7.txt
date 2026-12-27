@@ -1,0 +1,3 @@
+08:51:13Z the one before is seen; it ends next
+memory free 12486 MB, to promise 15457 MB, disk free 24516 MB, 153 programs
+MsMpEng 353, javaw 261, pwsh 177, explorer 170, StartMenuExperienceHost 130
