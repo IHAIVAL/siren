@@ -57,9 +57,9 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         val figures = quality?.steps()?.first()
             ?: if (Quality.spotifyApp(s)) str(R.string.quality_by_app) else null
         val song = listOfNotNull(from, figures).joinToString(" · ")
-        // (another device plays: what comes out of it is its own)
+        // (another device plays: the figures are what it told of the song, and what comes out of it is its own)
         if (s.output.elsewhere) {
-            host.pop(listOf(MenuEntry(if (from == null) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, from), BIcon.WAVE),
+            host.pop(listOf(MenuEntry(if (song.isEmpty()) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, song), BIcon.WAVE),
                 MenuEntry(str(R.string.snd_switch_output), glyph = app.glyphOf(s.output)) { output() }), heading = str(R.string.quality_remote, Outputs.nameOf(s.output, app.link.peers.value)), anchor = host.anchor("quality"))
             return
         }

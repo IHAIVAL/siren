@@ -690,7 +690,20 @@ pub fn detail(res: &Value, browse_id: &str, kind: Kind, fallback_title: &str) ->
         saved: None,
         plays: Vec::new(),
         cut: false,
+        listed: false,
+        rows_came: 0,
+        greyed: 0,
     };
+    for list in ["musicPlaylistShelfRenderer", "musicShelfRenderer"]
+        .iter()
+        .flat_map(|k| collect(res, k))
+    {
+        let rows = rows_of(list);
+        let grey = |r: &&&Value| r.text("musicItemRendererDisplayPolicy").ends_with("GREY_OUT");
+        d.listed = true;
+        d.rows_came += rows.len() as u32;
+        d.greyed += rows.iter().filter(grey).count() as u32;
+    }
     let headers = [
         "musicResponsiveHeaderRenderer",
         "musicDetailHeaderRenderer",

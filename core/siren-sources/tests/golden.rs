@@ -48,6 +48,7 @@ fn ytm_detail() {
         let mut o = without_empty(json!({
             "browseId": d.browse_id, "kind": d.kind.name(), "title": d.title, "subtitle": d.subtitle, "meta": d.meta,
             "image": d.image, "artistId": d.artist_id, "tracks": all(&d.tracks, item), "shelves": shelves(&d.shelves),
+            "listed": d.listed, "rowsCame": d.rows_came, "greyed": d.greyed,
             "artist": d.artist, "moreSongs": d.more_songs, "channelId": d.channel_id, "about": d.about,
             "subscribers": d.subscribers, "listeners": d.listeners, "listId": d.list_id, "plays": d.plays,
         }));
@@ -86,7 +87,7 @@ fn ytm_feed() {
         assert_eq!(feed::saved(&feed::write(&f)), Some(untyped(&f)), "as it is kept");
         without_empty(json!({
             "shelves": all(&f.shelves, shelf), "chips": all(&f.chips, link),
-            "groups": all(&f.groups, |g| json!([g.title, all(&g.links, link)])), "continuation": f.continuation,
+            "groups": all(&f.groups, |g| json!([g.title, all(&g.links, link)])), "continuation": f.continuation, "came": f.came,
         }))
     });
 }

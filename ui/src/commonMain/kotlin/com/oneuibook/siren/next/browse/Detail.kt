@@ -185,6 +185,8 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     // (docs/UNIFIED_MODE_PLAN.md §4.4: a service's playlist copied into one of the app's own, whatever plays its songs)
     val bringable = m.playlists != null && !isAlbum && !DetailLoad.isShow(item) && tracks.any { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) != null }
     val ytmHere = (ytmPage as? Loaded.Ok)?.value?.takeIf { isAlbum }
+    // (a YouTube Music page without songs says why)
+    val empty: @Composable () -> Unit = { YtmNothingCard((ytmPage as? Loaded.Ok)?.value?.let { YtmNothing.ofList(it, ytmLost()) } ?: YtmNothing.EMPTY, m, a) { attempt++ } }
     fun like(was: Boolean) {
         albumLiked = !was
         likeScope.launch {
@@ -219,11 +221,11 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
                 else if (save != null) add(HeadButton(if (save.first) BIcon.HEART_FILL else BIcon.HEART, stringResource(if (save.first) R.string.ytm_album_unsave else R.string.ytm_album_save), TAG_DESK_LIKE, save.first, save.second))
                 if (sharable && !DetailLoad.isShow(item)) add(HeadButton(BIcon.PLUS, stringResource(R.string.upl_add_all), TAG_ALBUM_ADD) { addAll() })
                 add(HeadButton(BIcon.MORE, stringResource(R.string.a11y_more), TAG_DESK_MORE) { pageMenu = true })
-            }, goesOn, part?.total ?: -1, { if (part != null && list.failed == null) list.more() }) { attempt++ }
+            }, goesOn, part?.total ?: -1, { if (part != null && list.failed == null) list.more() }, empty) { attempt++ }
     } else if (isAlbum) AlbumBody(m, a, item, padding, got, tracks, liked, albumArtist, by, motionClip, albumNotes, { notesOpen = true },
-        { i, sh -> play(i, sh) }, if (sharable || spotifyAlbum || ytm) ({ pageMenu = true }) else null, goesOn, { attempt++ })
+        { i, sh -> play(i, sh) }, if (sharable || spotifyAlbum || ytm) ({ pageMenu = true }) else null, goesOn, empty, { attempt++ })
     else ListBody(m, item, padding, got, tracks, liked, { i, sh -> play(i, sh) },
-        if (bringable || (sharable && !DetailLoad.isShow(item))) ({ pageMenu = true }) else null, { if (part != null && !part.whole) SongsNear(list, part) }, goesOn, { attempt++ })
+        if (bringable || (sharable && !DetailLoad.isShow(item))) ({ pageMenu = true }) else null, { if (part != null && !part.whole) SongsNear(list, part) }, goesOn, empty, { attempt++ })
     if (notesOpen && albumNotes != null) AlbumNotesView.Whole(m, item.uri, item.title, item.image, albumNotes) { notesOpen = false }
     if (pageMenu) OverBars(m, "detail_menu") {
         val was = albumLiked
@@ -279,7 +281,7 @@ private fun ytmAlbumRows(m: BrowseModel, a: BrowseActions, item: BrowseItem, pag
 @Composable
 private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>,
                       liked: Set<String>, albumArtist: String, by: AlbumBy, clip: com.oneuibook.siren.next.art.Clip?, notes: com.oneuibook.siren.next.art.AppleMotion.Notes?,
-                      onNotes: () -> Unit, play: (Int, Boolean) -> Unit, onAdd: (() -> Unit)?, goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, retry: () -> Unit) {
+                      onNotes: () -> Unit, play: (Int, Boolean) -> Unit, onAdd: (() -> Unit)?, goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, empty: @Composable () -> Unit, retry: () -> Unit) {
     val ctx = LocalContext.current
     val cover = DetailLoad.cover(item, tracks)
     // (a YouTube Music album's artist is its header's channel: that artist's YouTube Music page)
@@ -293,7 +295,7 @@ private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, paddin
             Loaded.Loading -> item { Box(form.item) { Skeleton.AlbumRows(DETAIL_STANDINS, form.wide) } }
             is Loaded.Failed -> item { Box(form.item) { LoadFailed(got) { retry() } } }
             is Loaded.Ok -> {
-                if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
+                if (tracks.isEmpty()) item { Box(form.item) { empty() } }
                 itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t ->
                     AlbumRow(form) { w, timed ->
                         AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, by.line, w, timed) { play(i, false) }
@@ -329,7 +331,7 @@ private fun DetailBar(item: BrowseItem, onAdd: (() -> Unit)?) {
  */
 @Composable
 private fun ListBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>, liked: Set<String>,
-                     play: (Int, Boolean) -> Unit, onAdd: (() -> Unit)?, near: @Composable () -> Unit, goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, retry: () -> Unit) {
+                     play: (Int, Boolean) -> Unit, onAdd: (() -> Unit)?, near: @Composable () -> Unit, goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, empty: @Composable () -> Unit, retry: () -> Unit) {
     val ctx = LocalContext.current
     val shows = DetailLoad.isShow(item)
     // (who makes a show stands where an album's artist does; whose a playlist is, or its year, in the small line)
@@ -342,7 +344,7 @@ private fun ListBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, g
             // (API diet A6: Spotify's wait says how long and asks again itself; anything else can be tried again)
             is Loaded.Failed -> item { Box(form.item) { LoadFailed(got) { retry() } } }
             is Loaded.Ok -> {
-                if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
+                if (tracks.isEmpty()) item { Box(form.item) { empty() } }
                 itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t ->
                     if (i == tracks.size - SONGS_AHEAD) near()
                     TrackRow(t, t.id in liked, { play(i, false) }, if (numbered) i + 1 else 0)

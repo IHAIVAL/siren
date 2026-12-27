@@ -130,8 +130,12 @@ internal fun WordLink(label: String, modifier: Modifier = Modifier, ink: Color =
 @Composable
 internal fun Tag(text: String, ink: Color, modifier: Modifier = Modifier, rim: Color = ink.copy(alpha = 0.45f), onClick: (() -> Unit)? = null, tip: String? = null, letters: Modifier = Modifier) {
     val shape = RoundedCornerShape(6.dp)
-    Words(text, ink(11f, ink, STRONG), modifier.then(if (onClick != null) Modifier.hit(onClick, tip, Mark.BUTTON) else Modifier).border(1.dp, rim, shape).padding(horizontal = 6.dp, vertical = 2.dp).then(letters))
+    Words(text, tagInk(ink), modifier.then(if (onClick != null) Modifier.hit(onClick, tip, Mark.BUTTON) else Modifier).border(1.dp, rim, shape).padding(horizontal = TAG_SIDE, vertical = 2.dp).then(letters))
 }
+
+/** The letters of a [Tag], and what is left of them and right. */
+internal fun tagInk(ink: Color) = ink(11f, ink, STRONG)
+internal val TAG_SIDE = 6.dp
 
 /** ⌄, or ⌃, in the icons' stroke. */
 @Composable

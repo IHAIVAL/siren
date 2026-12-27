@@ -1,9 +1,15 @@
 package com.oneuibook.siren.next.desktop
 
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.SharedPages
+import com.oneuibook.siren.next.browse.nowPlaying
 import com.oneuibook.siren.next.core.ffi.ParcelState
+import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.link.wordsOf
+import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
@@ -67,6 +73,34 @@ class LinkSongsTest : TwoSirens() {
         ui { laptop.toThisPc() }
         until("back here") { laptop.sounds && !laptop.link.remote.on }
         assertEquals(laptop.sorted[2].trackId.value, laptop.track)
+    }
+
+    /** User's PC 12-27: a shared list's song played from the phone's file, while its row stood there grey, without a picture or the mark. */
+    @Test fun `the row of a shared playlist is the song that plays from the other device, and this one's file once it has it`() {
+        pair()
+        val id = laptop.playlists.create("같이", "")!!.id
+        ui { laptop.playlists.addEntries(id, laptop.sorted.map { Entry.fromItem(LocalLibrary.item(it)) }) }
+        fun rows() = desk.playlists.get(id)?.tracks.orEmpty()
+        fun gone() = desk.library.state.value.let { l -> UnifiedPlaylists.unplayable(rows(), l.permitted, l.loaded, l.songs.mapTo(HashSet()) { it.id.toString() }, l.songs.mapTo(HashSet()) { it.uri }) }
+        until("the list is there too") { rows().size == 3 && gone() == setOf(0, 2) }
+        val here = SharedPages.asHere(rows(), desk.library.songs)[1]
+        assertEquals("its own file with its own picture and album", desk.library.songs.single().let { listOf(it.art, it.albumKey) }, listOf(here.art, here.albumUri))
+
+        ui { PcActions(laptop, {}, {}).playShared(id, 0, false) }
+        until("it plays here") { laptop.sounds }
+        ui { laptop.link.hand(peer(laptop)!!) }
+        until("it goes on there") { desk.sounds }
+        fun marked() = desk.store.value.track!!.let { t -> nowPlaying(null, t.id.value, true, null, t.artUrl)!! }.let { now -> now to rows().indices.filter { now.matches(rows()[it].toItem()) } }
+        val (now, at) = marked()
+        assertEquals(laptop.link.myId, LocalSong.lender(desk.track))
+        assertEquals("the row of the song that plays, and no other", listOf(0), at)
+        assertNotNull("with the picture that came with it", desk.folders.picture(now.lentArt!!, 64))
+
+        // (the files come to stay, while the devices are together)
+        ui { laptop.link.give(peer(laptop)!!, laptop.sorted) }
+        sent()
+        until("they are this device's own") { desk.library.songs.size == 3 && gone().isEmpty() }
+        assertEquals("the list is as it was", laptop.sorted.map { "local:" + it.trackId.value.removePrefix("local:") }, laptop.playlists.get(id)!!.tracks.map { "local:" + it.id })
     }
 
     @Test fun `what is on a device that went away is said to be there, and plays again once it is back`() {

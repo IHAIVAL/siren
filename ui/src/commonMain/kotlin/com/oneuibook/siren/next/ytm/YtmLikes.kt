@@ -29,6 +29,8 @@ class YtmLikes(
     fun liked(videoId: String, on: Boolean) {
         if (!YtmStream.isVideoId(videoId) || !signedIn()) return
         synchronized(lock) { write(read().also { it.remove(videoId); it[videoId] = on }) }
+        // (at once, not only when it is sent: the account's list of likes may be opened next)
+        YtmAges.changed()
         flush()
     }
 

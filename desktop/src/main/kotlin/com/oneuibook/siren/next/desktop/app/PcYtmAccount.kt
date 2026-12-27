@@ -9,20 +9,22 @@ import com.oneuibook.siren.next.browse.YtmLibraryPages
 import com.oneuibook.siren.next.desktop.Pc
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.PcYtm
-import com.oneuibook.siren.next.desktop.PcYtmSession
 import com.oneuibook.siren.next.desktop.SongComing
 import com.oneuibook.siren.next.desktop.SongWhy
 import com.oneuibook.siren.next.desktop.main
+import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmItx
+import com.oneuibook.siren.next.ytm.YtmSession
 import com.oneuibook.siren.next.ytm.YtmStream
 
 /** The YouTube Music account on this PC: its sign-in, whether YouTube still takes it, and what its songs need before the first one. */
 class PcYtmAccount(private val app: PcApp, private val web: PcYtm, /** Is there a browser part for the sign-in? */ private val engine: () -> Boolean) {
     /** What every request to YouTube Music's lists goes through: is the account still taken there? */
-    val session = PcYtmSession(renew = { web.renewed() }, over = { app.main.post { over = true; app.say(app.getString(R.string.pc_ytm_over)) } })
+    val session = YtmSession(renew = { web.renewed() }, over = { app.main.post { over = true; app.say(app.getString(R.string.pc_ytm_over)) } },
+        answered = { Meter.start.mark("YouTube answered") })
     /** YouTube no longer takes the sign-in to it: the user has to sign in again. */
     var over by mutableStateOf(false)
         private set
@@ -36,7 +38,7 @@ class PcYtmAccount(private val app: PcApp, private val web: PcYtm, /** Is there 
         runCatching { YtmStream.warm() }
     }
 
-    /** Sees to it that YouTube takes the account before its songs are asked for ([PcYtmSession.sure]). A worker thread. */
+    /** Sees to it that YouTube takes the account before its songs are asked for ([YtmSession.sure]). A worker thread. */
     fun ask() = session.sure { Ytm.library.account() }
 
     /** The YouTube Music songs that are on their way, or did not come. */

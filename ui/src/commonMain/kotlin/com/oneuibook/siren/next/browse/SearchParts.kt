@@ -119,6 +119,7 @@ internal object SearchParts {
         @Composable fun top() { u.top?.let { HitRow(it, u, t, liked.value, big = true) } ?: if (u.topBone) Skeleton.TopRow() else Unit }
         if (u.ask.cols == 1) {
             items(u.terms.size, key = { "term:$it" }) { i -> Column(if (i == 0) Modifier.testTag(TAG_PEEK).padding(top = 4.dp) else Modifier) { terms(i, 1) } }
+            items(u.liked, key = { "liked:" + it.key }) { HitRow(it, u, t, liked.value) }
             if (u.top != null || u.topBone) item(key = "top") { top() }
             items(u.songs, key = { "song:" + it.key }) { HitRow(it, u, t, liked.value) }
         } else {
@@ -126,7 +127,7 @@ internal object SearchParts {
             item(key = "head") {
                 Row(Modifier.testTag(TAG_PEEK).padding(top = 4.dp)) {
                     Column(Modifier.weight(1f)) { terms(0, SearchPeek.SUGGESTIONS); if (u.top != null || u.topBone) top() }
-                    Column(Modifier.weight(1f)) { (u.songs + if (u.kind == null) u.rows else emptyList()).forEach { HitRow(it, u, t, liked.value) } }
+                    Column(Modifier.weight(1f)) { (u.liked + u.songs + if (u.kind == null) u.rows else emptyList()).forEach { HitRow(it, u, t, liked.value) } }
                 }
             }
         }
@@ -155,6 +156,10 @@ internal object SearchParts {
             failed(u, t, late = false)
             failed(u, t, late = true)
             return
+        }
+        if (u.liked.isNotEmpty()) {
+            item(key = "likedHead") { SectionTitle(stringResource(R.string.lib_liked)) }
+            rows("liked", u.liked, u, t, liked)
         }
         val card = u.top != null || u.topBone
         val cols = u.ask.cols
@@ -313,10 +318,13 @@ internal object SearchParts {
         SideEffect { t.over = top }
         val does = TableDoes({ order, i -> hits.getOrNull(order?.getOrNull(i ?: 0) ?: i ?: 0)?.let(taps::tap) })
         val ids = liked.value
-        return rememberTable(m, a, t, does, { s -> s.item.id in ids || byKey[s.key]?.also?.any { it.item.id in ids } == true }, list) { s ->
+        return rememberTable(m, a, t, does, { s -> byKey[s.key]?.let { isLiked(it, ids) } == true }, list) { s ->
             byKey[s.key]?.plays?.takeIf { it.src == Source.YTM }?.let { YtmTapNote(taps.ytm, it.item.id) }
         }
     }
+
+    /** Whether one of the sources' songs of [h] is among the ✓ ([BrowseModel.checks]). */
+    internal fun isLiked(h: Hit, checks: Set<String>): Boolean = UnifiedHome.checkOf(h.item) in checks || h.also.any { UnifiedHome.checkOf(it.item) in checks }
 
     /** One result as a row: a song is the lists' song row, a video YouTube Music's, the rest a cover, a name and what it is. */
     @Composable
@@ -325,12 +333,12 @@ internal object SearchParts {
         val menu = LocalItemMenu.current
         val word = u.kind == null
         val plays = h.plays
-        Column(if (h.src in u.faint) Modifier.graphicsLayer { alpha = KEPT_ALPHA } else Modifier) {
+        Column(if (u.isFaint(h)) Modifier.graphicsLayer { alpha = KEPT_ALPHA } else Modifier) {
             when {
                 h.kind == SearchKind.VIDEOS && LocalSongPick.current == null -> h.ytm.let { y ->
                     YtmVideoRow(it, ytmVideoLine(it.subtitle, it.artistName), y?.let(::ytmLength).orEmpty(), { t.tap(h) }, menu?.let { f -> { f(it) } })
                 }
-                h.queue != null -> TrackRow(it, it.id in liked || h.also.any { x -> x.item.id in liked }, { t.tap(h) }, marks = h.marks, line = line(h, word), big = big, plays = plays.item)
+                h.queue != null -> TrackRow(it, isLiked(h, liked), { t.tap(h) }, marks = h.marks, line = line(h, word), big = big, plays = plays.item)
                 else -> Entity(h, line(h, word), big) { t.tap(h) }
             }
             if (plays.src == Source.YTM && h.queue != null) YtmTapNote(t.ytm, plays.item.id)

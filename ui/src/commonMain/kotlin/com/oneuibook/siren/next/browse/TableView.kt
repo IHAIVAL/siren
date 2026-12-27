@@ -361,8 +361,10 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
     val moves by rememberUpdatedState(u.does.move != null && t.own)
     var at by remember { mutableStateOf<LayoutCoordinates?>(null, androidx.compose.runtime.neverEqualPolicy()) }
     val quiet = look.quiet
-    val ink = if (s.gone) look.text3 else look.text
-    val soft = if (s.gone) look.text3 else quiet
+    // (played from the user's other device right now: it does play)
+    val gone = s.gone && !active
+    val ink = if (gone) look.text3 else look.text
+    val soft = if (gone) look.text3 else quiet
     val says = stringResource(R.string.play)
 
     if (t.focusAt == s.key) LaunchedEffect(Unit) { runCatching { focus.requestFocus() }; t.focusAt = null }
@@ -442,9 +444,9 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
                 }
             }
             Row(Modifier.weight(1f).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (u.cols.cover) Art(it.image, Modifier.padding(end = 10.dp).size(32.dp).alpha(faint), RoundedCornerShape(5.dp), px = 96)
+                if (u.cols.cover) Art(if (active && s.gone) now!!.lentArt ?: it.image else it.image, Modifier.padding(end = 10.dp).size(32.dp).alpha(faint), RoundedCornerShape(5.dp), px = 96)
                 Column(Modifier.weight(1f).alpha(faint)) {
-                    BasicText(it.title, style = TextStyle(fontSize = 14.sp, lineHeight = 17.5.sp, color = if (active && !s.gone) look.accent else ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(it.title, style = TextStyle(fontSize = 14.sp, lineHeight = 17.5.sp, color = if (active) look.accent else ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val line = if (u.albumOf != null && (u.cols.artist || remember(s.line, u.albumOf) { ByLine.same(s.line, u.albumOf) })) "" else s.line
                     if (line.isNotEmpty() || s.marks.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                         if (s.marks.isNotEmpty()) SourceMarks(s.marks, 13.dp, Modifier.padding(end = 5.dp))

@@ -1135,8 +1135,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             lines += (if (aside.isEmpty()) "without a token: " else "with a token: ") + YtmItx.lastLine + (far?.let { ", past 1 MB $it" } ?: "") + ", ${YtmItx.guardLine()}"
         }
         // (and YouTube says that it does not know the account: Siren's own page there is looked at, finds nobody, and the user is told)
-        runCatching { Ytm.catalog.feedHome(null, "KR") }
-        lines += app.google.session.report()
+        com.oneuibook.siren.next.ytm.YtmAnswers.ask().let { lines += it.summary; lines += it.detail }
         if (!app.google.session.isOver) wrong += "a sign-in YouTube does not take went unseen: " + app.google.session.report().joinToString(" | ")
         onWindow { app.google.signOut() }
         lines += YtmStream.starts.lines().takeLast(6)

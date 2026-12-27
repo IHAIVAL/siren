@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.local.LocalSong
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -24,12 +25,22 @@ data class NowPlaying(val key: String, val playing: Boolean,
                        * for. b106, user 12-13 "풀백 재생중에 현재 재생중 표기 안해줌": the list's row is that Spotify song's and
                        * the player's id is YouTube Music's, so no row wore the mark.
                        */
-                      val standsFor: String? = null) {
-    /** [it] is the player's song: a Spotify row by its uri, an on-device or YouTube Music row by its id or uri. */
+                      val standsFor: String? = null,
+                      /** The picture of a song played from another of the user's devices: its row here has none of its own. */
+                      val lentArt: String? = null) {
+    /** The device whose file plays here and the song's id there; null: the file is this device's, or it is no file. */
+    private val lent: Pair<String, String>? = LocalSong.lender(key)?.let { it to key.substringAfter("$it.") }
+
+    /**
+     * [it] is the player's song: a Spotify row by its uri, an on-device or YouTube Music row by its id or uri, a shared
+     * playlist's row of a file on another device by whose it is (core/siren-link, share/playlists.rs).
+     */
     fun matches(it: BrowseItem): Boolean {
         if (key.isEmpty()) return false
         if (it.id == key || it.uri == key) return true
         if (standsFor != null && it.uri == standsFor) return true
+        // (a PC's file has an id no other device's has; a phone's number means another file here)
+        if (lent != null) return it.uri == "sirenlink://${lent.first}/${lent.second}" || lent.second.startsWith("net.") && it.id == "local:" + lent.second
         return key.startsWith(SPOTIFY) && it.uri == "spotify:track:" + key.removePrefix(SPOTIFY)
     }
 
@@ -37,8 +48,8 @@ data class NowPlaying(val key: String, val playing: Boolean,
 }
 
 /** The rows' mark: a tapped song still being opened ([BrowseModel.opening]), else the player's [track]. */
-fun nowPlaying(opening: com.oneuibook.siren.next.ytm.YtmItem?, track: String?, playing: Boolean, standsFor: String? = null): NowPlaying? =
-    opening?.let { NowPlaying("ytm:" + it.id, true) } ?: track?.let { NowPlaying(it, playing, standsFor) }
+fun nowPlaying(opening: com.oneuibook.siren.next.ytm.YtmItem?, track: String?, playing: Boolean, standsFor: String? = null, art: String? = null): NowPlaying? =
+    opening?.let { NowPlaying("ytm:" + it.id, true) } ?: track?.let { NowPlaying(it, playing, standsFor, art.takeIf { _ -> LocalSong.lender(it) != null }) }
 
 val LocalNowPlaying = compositionLocalOf<NowPlaying?> { null }
 

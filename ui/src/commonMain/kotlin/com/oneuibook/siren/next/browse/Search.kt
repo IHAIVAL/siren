@@ -217,7 +217,7 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         computedStateOf {
             val q = s.text.trim()
             val ask = SearchAsk(q, sent = q.isNotEmpty() && !s.typing, scope, SearchPlan.order(sections(), got.ytmFirst == s.searched), s.kind, picking, cols)
-            SearchUi.of(ask, got.terms, ytmIn, got.kindList) { got.of(it).value }
+            SearchUi.of(ask, got.terms, ytmIn, got.kindList, got.liked) { got.of(it).value }
         }
     }
     // (not remembered by [a]: what the tapped rows say would go whenever the screen around the page is composed again)
