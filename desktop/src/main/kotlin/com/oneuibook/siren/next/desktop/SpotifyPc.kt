@@ -125,7 +125,7 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
     override fun restart() { if (web != null) connect() }
 
     override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) {
-        if (fadeMs > 0) skips.drop()
+        if (fadeMs > 0) { skips.drop(); barAsked = -1 }
         run(if (fadeMs > 0) "window.sirenSoft($wasPlaying, $fadeMs)" else if (wasPlaying) "window.sirenPause()" else "window.sirenResumePlay()")
     }
 
@@ -137,11 +137,25 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
 
     override fun fade(to: Float, ms: Int, tag: String) {
         if (tag == "end") skips.drop()
+        barAsked = -1
         run("window.sirenFade(${to.coerceIn(0f, 1f)}, ${ms.coerceAtLeast(1)}, '${tag.filter { it in 'a'..'z' }}')")
     }
 
     /** The app's own level over the fades, 0–1. */
-    override fun setLevel(k: Float) = run("window.sirenSetMul(${k.coerceIn(0f, 1f)})")
+    override fun setLevel(k: Float) {
+        level = k.coerceIn(0f, 1f); barAsked = -1
+        run("window.sirenSetMul($level)")
+    }
+    private var level = 1f
+    /** Set from another device, as Spotify's server sets it: it holds until the next fade, which ends at [level]. -1: none. */
+    private var barAsked = -1
+    override val volume: Int get() = if (barAsked >= 0) barAsked else Math.round(level * 100)
+    override fun setVolume(percent: Int): Boolean {
+        if (!ready) return false
+        barAsked = percent.coerceIn(0, 100)
+        run("window.sirenSetVolume(${(barAsked / 100f).coerceAtLeast(0.0001f)})")
+        return true
+    }
 
     private val skips = SkipFade(later) { to, ms, word -> run("window.sirenFade(${to.toInt()}, $ms, '$word')") }
 

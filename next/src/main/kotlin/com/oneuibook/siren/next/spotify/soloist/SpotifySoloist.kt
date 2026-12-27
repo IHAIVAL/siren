@@ -67,6 +67,10 @@ open class SpotifySoloist(
         fun onRefused(command: String) {}
         /** [quality] changed, after the song it is of was told. */
         fun onQuality() {}
+        /** [volume] changed. */
+        fun onVolume() {}
+        /** Soloist did not take the shuffle, or else the repeat, it was asked for. */
+        fun onOptionRefused(shuffle: Boolean) {}
     }
 
     enum class Step {
@@ -282,6 +286,7 @@ open class SpotifySoloist(
         renewing = false
         quality = null
         rising = 0; quietPause = false; skips.drop()
+        repeatTo = null; volumeTo = -1
         controls.drop()
         if (r != null) work.execute(r::end)
         val was = now
@@ -294,6 +299,11 @@ open class SpotifySoloist(
     private fun hears(n: SoloistNow) {
         val was = now
         now = n
+        if (n.volume != was.volume && n.volume >= 0 && !passes(n.volume)) {
+            volumeTo = -1
+            run?.player?.volume(n.volume)
+            listener.onVolume()
+        }
         // (its own level alone: nothing of what it plays)
         if (n.volume != was.volume && n.copy(volume = was.volume) == was) return
         SoloistControls.change(was, n, System.currentTimeMillis())?.let(controls::changed)
@@ -313,7 +323,8 @@ open class SpotifySoloist(
 
     /** What it plays, handed on once Spotify's id for it is known: before that nobody can tell it from another device. */
     private fun tells(wasActive: Boolean) {
-        val s = now.state(System.currentTimeMillis())
+        if (now.repeat == repeatTo) repeatTo = null
+        val s = now.state(System.currentTimeMillis())?.let { it.copy(repeatMode = repeatTo ?: it.repeatMode) }
         run?.player?.watch(s != null && !s.paused)
         if (s != null && s.paused && quietPause) later(REST_MS, ::loudAgain)
         if (now.status == Status.PLAYING && s != null) { skips.runs(s); if (rising > 0) rise() }
@@ -491,7 +502,7 @@ open class SpotifySoloist(
     /** The commands told last, and what became of them. */
     private val controls = SoloistControls(::ms)
 
-    private fun send(command: String, name: String? = null, value: Long = 0) {
+    private fun send(command: String, name: String? = null, value: Any = 0) {
         // (a question has no result of its own: what it asks for comes)
         val told = if (command == ASK) null else controls.told(command)
         val r = run ?: return told?.let(controls::notSent) ?: Unit
@@ -502,13 +513,19 @@ open class SpotifySoloist(
             later(0) { told?.let(controls::notSent); if (sent == false && mine == turn) ended(SoloistTrouble(SoloistTrouble.Kind.CUT)) }
         }
         // (a seek waits for the song itself, which may take its time)
-        if (told != null) later(times.result) { if (controls.late(told) && mine == turn && command != SEEK) askState() }
+        if (told != null) later(times.result) { if (controls.late(told) && mine == turn && command != SEEK && command != VOLUME) askState() }
     }
 
     /** Soloist answered: it does [command], or "": it refused one. */
     private fun answered(command: String) {
         if (command.isNotEmpty()) return controls.taken(command)
         val t = controls.refused() ?: return
+        // (a volume that was not taken: what it is is known)
+        if (t.command == VOLUME) { volumeTo = -1; return listener.onVolume() }
+        if (t.command in OPTIONS) {
+            if (t.command != SHUFFLE) repeatTo = null
+            return listener.onOptionRefused(t.command == SHUFFLE)
+        }
         // (sought again meanwhile: that one stands)
         if (t.command != SEEK || !controls.waits(SEEK)) listener.onRefused(t.command)
     }
@@ -550,6 +567,51 @@ open class SpotifySoloist(
     override fun previous() = send("skip_prev")
     override fun seek(ms: Long) = send(SEEK, "position_ms", ms.coerceAtLeast(0))
     override fun askState() = send(ASK)
+
+    private fun can(action: String) = ready && now.active && action in now.actions
+
+    override fun setShuffle(on: Boolean): Boolean {
+        if (!can("shuffle")) return false
+        later(0) { if (now.shuffle != on) send(SHUFFLE, "enabled", on) }
+        return true
+    }
+
+    /** The repeat that was asked for, told from then on: it takes two commands, and in between Soloist may be at another one. */
+    private var repeatTo: Int? = null
+    private var repeats = 0
+
+    /** Spotify's documentation says which of the two goes first ("WebSocket API"). */
+    override fun setRepeat(mode: Int): Boolean {
+        if (!can("set_repeat")) return false
+        later(0) {
+            if ((repeatTo ?: now.repeat) == mode) return@later
+            repeatTo = mode
+            val (mine, nth) = turn to ++repeats
+            if (mode == 2) { send(REPEAT_PLACE, "enabled", false); send(REPEAT_SONG, "enabled", true) }
+            else { send(REPEAT_SONG, "enabled", false); send(REPEAT_PLACE, "enabled", mode == 1) }
+            // (it did not come to that: what it does is shown again)
+            later(times.result) { if (mine == turn && nth == repeats && repeatTo != null) { repeatTo = null; tells(now.active) } }
+        }
+        return true
+    }
+
+    /** The volume that was asked for last, until Soloist says one of its own; and when that was. */
+    private var volumeTo = -1
+    private var volumeAt = 0L
+    override val volume: Int get() = if (volumeTo >= 0) volumeTo else now.volume
+
+    /** [n] is one that a bar has only passed through: another one was asked for since. */
+    private fun passes(n: Int) = volumeTo >= 0 && n != volumeTo && ms() - volumeAt < times.result
+
+    override fun setVolume(percent: Int): Boolean {
+        if (!ready || !now.active) return false
+        volumeTo = percent.coerceIn(0, 100)
+        volumeAt = ms()
+        send(VOLUME, "volume", volumeTo)
+        // (where Siren makes the sound itself, Soloist only passes the number on)
+        run?.player?.volume(volumeTo)
+        return true
+    }
     override fun restoreVolume() = level.set(1f)
     override fun fade(to: Float, ms: Int, tag: String) { if (tag == "end") skips.drop(); level.fade(to.coerceIn(0f, 1f), ms.coerceAtLeast(1)) }
 
@@ -589,6 +651,12 @@ open class SpotifySoloist(
 
     companion object {
         const val SEEK = "seek"
+        private const val SHUFFLE = "set_shuffle"
+        private const val REPEAT_PLACE = "set_repeat_context"
+        private const val REPEAT_SONG = "set_repeat_track"
+        const val VOLUME = "set_volume"
+        /** What says nothing of the song. */
+        val OPTIONS = setOf(SHUFFLE, REPEAT_PLACE, REPEAT_SONG, VOLUME)
         private const val ASK = "get_state"
         private const val LOOK_MS = 50L
         private val RESTS = setOf(Step.OFF, Step.NO_FILE, Step.NO_KEY, Step.SIGNED_OUT)

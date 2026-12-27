@@ -60,6 +60,7 @@ class OldAndNewTest {
         override fun listens() = true
         override fun about() = About("Z Fold6", "FOLDABLE", "3.11.0", "", "")
         override fun spotifyQuality() = null
+        override fun spotifyVolume() = -1
         override fun secret() = secret
         override fun keepSecret(secret: ByteArray) { this@OldAndNewTest.secret = secret }
         override fun announce(what: Service, name: String, port: UShort) { announced[what] = name to port.toInt() }

@@ -29,10 +29,13 @@ class SoloistControls(private val clock: () -> Long) {
     private val others = ArrayDeque<String>()
 
     fun told(command: String): Told {
+        // (a bar that is dragged: one of them stands for all, or nothing else would be left here)
+        if (command == SpotifySoloist.VOLUME) last.firstOrNull { it.command == command && it.end == null }?.let { return it }
         when (command) {
             "pause" -> wants(Change.PAUSE)
             "play" -> wants(Change.RESUME)
             SpotifySoloist.SEEK -> wants(Change.SEEK)
+            in SpotifySoloist.OPTIONS -> {}
             else -> started()
         }
         return Told(command, clock()).also { last += it; if (last.size > KEPT) last.removeFirst() }

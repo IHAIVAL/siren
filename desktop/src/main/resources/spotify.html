@@ -108,6 +108,7 @@
   window.sirenResumePlay = command(function (p) { return p.resume(); });
   window.sirenNext = command(function (p) { return p.nextTrack(); });
   window.sirenPrevious = command(function (p) { return p.previousTrack(); });
+  window.sirenSetVolume = command(function (p, v) { return p.setVolume(v); });
   window.sirenSeek = command(function (p, ms) { return p.seek(ms); });
   window.sirenAgain = command(function (p) { return p.connect(); });
   window.sirenAsk = function () { if (player) player.getCurrentState().then(function (s) { if (s) tell(s); }, function () {}); };

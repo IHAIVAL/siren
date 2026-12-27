@@ -160,7 +160,7 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
             while (true) {
                 val ms = if (visible && app.auth.loggedIn) app.connect.pollMs() else 0
                 delay(if (ms > 0) ms else SpotifyPlayback.POLL_MAX_MS)
-                if (visible && app.auth.loggedIn && app.connect.pollMs() > 0) app.connect.refresh()
+                if (visible && app.auth.loggedIn && app.connect.pollMs() > 0) app.connect.look()
             }
         }
     }
