@@ -1,0 +1,13 @@
+a kind=TABLET_SPLIT share=0.37893984 lines=[0.37893984, 0.6666667]
+a_open1 share=0.37893984 pane=Box(l=871.0, t=0.0, r=1400.0, b=876.0) lyrics=0.24952994
+a_open2 share=0.37893984 pane=Box(l=871.0, t=0.0, r=1400.0, b=876.0) lyrics=0.6550744
+a_open3 share=0.37893984 pane=Box(l=871.0, t=0.0, r=1400.0, b=876.0) lyrics=0.8662106
+a_open4 share=0.37893984 pane=Box(l=871.0, t=0.0, r=1400.0, b=876.0) lyrics=0.95226747
+a_open5 share=0.37893984 pane=Box(l=871.0, t=0.0, r=1400.0, b=876.0) lyrics=0.9837997
+a_open6 share=0.37893984 pane=Box(l=871.0, t=0.0, r=1400.0, b=876.0) lyrics=0.99468136
+a_close1 share=0.6666667 pane=Box(l=469.3333, t=0.0, r=1400.0, b=876.0) lyrics=0.75047004
+a_close2 share=0.6666667 pane=Box(l=469.3333, t=0.0, r=1400.0, b=876.0) lyrics=0.34492555
+a_close3 share=0.6666667 pane=Box(l=469.3333, t=0.0, r=1400.0, b=876.0) lyrics=0.13378945
+a_close4 share=0.6666667 pane=Box(l=469.3333, t=0.0, r=1400.0, b=876.0) lyrics=0.047732532
+a_close5 share=0.6666667 pane=Box(l=469.3333, t=0.0, r=1400.0, b=876.0) lyrics=0.016200291
+a_close6 share=0.6666667 pane=Box(l=469.3333, t=0.0, r=1400.0, b=876.0) lyrics=0.0053186193
