@@ -15,6 +15,7 @@ import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
+import com.oneuibook.siren.next.desktop.design.Motion
 import org.jetbrains.skiko.SkiaLayerAnalytics
 import java.awt.Dimension
 import java.awt.Toolkit
@@ -46,7 +47,7 @@ fun SirenWindow(
         onPreviewKeyEvent = onPreviewKeyEvent,
         onKeyEvent = onKeyEvent,
         create = {
-            ComposeWindow(skiaLayerAnalytics = drawing, coroutineContext = scope.coroutineContext).apply {
+            ComposeWindow(skiaLayerAnalytics = drawing, coroutineContext = scope.coroutineContext + Motion).apply {
                 defaultCloseOperation = JFrame.DO_NOTHING_ON_CLOSE
                 this.title = title
                 minimumSize = smallest

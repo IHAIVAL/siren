@@ -15,6 +15,7 @@ import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.core.ffi.writeTestWav
+import com.oneuibook.siren.next.desktop.design.Motion
 import com.oneuibook.siren.next.desktop.ffi.FrameListener
 import com.oneuibook.siren.next.desktop.ffi.FramePlaces
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
@@ -67,7 +68,7 @@ abstract class PcDrawRig : PcWindowRig() {
         EventQueue.invokeAndWait {
             runCatching { scene.close() }
             dp = scale; wDp = w; hDp = h
-            scene = ImageComposeScene((w * scale).toInt(), (h * scale).toInt(), Density(scale), coroutineContext = Dispatchers.Main) {
+            scene = ImageComposeScene((w * scale).toInt(), (h * scale).toInt(), Density(scale), coroutineContext = Dispatchers.Main + Motion) {
                 if (content != null) content() else CompositionLocalProvider(LocalWindowFrame provides frame) {
                     PcShell(app, menus = remember { MenuHost().also { menus = it } }) { WindowTop(frame, filled = false, covers = false, leave = {}, mini = app.shell.mini) {} }
                 }

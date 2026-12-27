@@ -402,11 +402,12 @@ internal fun Modifier.keepRailText(full: Dp?, inset: Dp = 0.dp): Modifier = if (
 internal fun Modifier.clipRailCard(full: Dp?, shape: androidx.compose.ui.graphics.Shape): Modifier =
     if (full == null) this else this.clip(shape)
 
-/** Whether the system's animations are on (animator duration scale above 0, as PlayerScreen reads it), read once. */
+/** Whether the system's animations are on (animator duration scale above 0, as PlayerScreen reads it): read once on the phone, followed on the PC. */
 @Composable
 internal fun rememberAnimationsOn(): Boolean {
     val ctx = LocalContext.current
-    return remember(ctx) { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
+    val on by remember(ctx) { computedStateOf { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f } }
+    return on
 }
 
 /** [CoverCard]'s corners. */

@@ -13,6 +13,7 @@ import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.InspectorInfo
+import com.oneuibook.siren.next.desktop.design.Motion
 import com.oneuibook.siren.next.desktop.ffi.FrameButton
 import com.oneuibook.siren.next.desktop.ffi.FrameListener
 import com.oneuibook.siren.next.desktop.ffi.FramePlace
@@ -91,6 +92,7 @@ class WindowFrame(private val os: Os = Windows) {
                 // (on the thread that hears Windows, which waits for the answer)
                 override fun over(button: FrameButton?, down: Boolean) = SwingUtilities.invokeLater { over = button; this@WindowFrame.down = down }
                 override fun twice() = SwingUtilities.invokeLater { if (small) this@WindowFrame.twice() }
+                override fun motion(on: Boolean) = SwingUtilities.invokeLater { Motion.on = on }
             })
             on = true
             said = "own"

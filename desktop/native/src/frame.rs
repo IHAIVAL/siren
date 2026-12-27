@@ -21,6 +21,8 @@ pub trait FrameListener: Send + Sync {
     fn over(&self, button: Option<FrameButton>, down: bool);
     /// Two presses on what moves the window, while it is the small one ([`frame_small`]).
     fn twice(&self);
+    /// The user switched Windows' animations on or off ([`system_motion`]).
+    fn motion(&self, on: bool);
 }
 
 /// In pixels, from the upper left corner of what the app draws; right and bottom are the first ones that no longer belong to it.
@@ -92,6 +94,13 @@ pub fn frame_small(window: i64, small: bool) -> Result<(), DesktopError> {
 #[uniffi::export]
 pub fn frame_spot(window: i64, x: i32, y: i32) -> FrameSpot {
     os::spot(window as isize, x, y)
+}
+
+/// Whether the user wants things to move (Windows' Settings > Accessibility > Visual effects > Animation effects). Where
+/// there is no such word: yes.
+#[uniffi::export]
+pub fn system_motion() -> bool {
+    os::motion()
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -277,13 +286,15 @@ mod os {
         CallWindowProcW, DefWindowProcW, EnableMenuItem, GA_ROOT, GWL_STYLE, GWLP_WNDPROC, GetAncestor, GetClientRect,
         GetSystemMenu, GetWindowLongPtrW, HTCAPTION, HTCLIENT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, HTTOP, HTTOPLEFT,
         HTTOPRIGHT, IsWindow, IsZoomed, MF_BYCOMMAND, MF_ENABLED, MF_GRAYED, NCCALCSIZE_PARAMS, PostMessageW, SC_CLOSE,
-        SC_MAXIMIZE, SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE, SM_CXPADDEDBORDER, SM_CYSIZEFRAME, SWP_FRAMECHANGED,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetWindowLongPtrW,
-        SetWindowPos, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_CAPTURECHANGED, WM_NCCALCSIZE, WM_NCDESTROY,
-        WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSEMOVE, WM_NCRBUTTONUP,
-        WM_NCXBUTTONDBLCLK, WM_NCXBUTTONDOWN, WM_NCXBUTTONUP, WM_SYSCOMMAND, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDPROC,
-        WS_MAXIMIZEBOX, WS_THICKFRAME,
+        SC_MAXIMIZE, SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE, SM_CXPADDEDBORDER, SM_CYSIZEFRAME,
+        SPI_GETCLIENTAREAANIMATION, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+        SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetWindowLongPtrW, SetWindowPos,
+        SystemParametersInfoW, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_CAPTURECHANGED, WM_NCCALCSIZE,
+        WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSEMOVE,
+        WM_NCRBUTTONUP, WM_NCXBUTTONDBLCLK, WM_NCXBUTTONDOWN, WM_NCXBUTTONUP, WM_SETTINGCHANGE, WM_SYSCOMMAND,
+        WM_XBUTTONDOWN, WM_XBUTTONUP, WNDPROC, WS_MAXIMIZEBOX, WS_THICKFRAME,
     };
+    use windows::core::BOOL;
 
     /// (Windows' controls name it, which nothing else here needs)
     const WM_NCMOUSELEAVE: u32 = 0x02a2;
@@ -296,6 +307,7 @@ mod os {
     static PLACES: Mutex<Option<FramePlaces>> = Mutex::new(None);
     static LISTENER: Mutex<Option<Arc<dyn FrameListener>>> = Mutex::new(None);
     static OVER: Mutex<(Option<FrameButton>, bool)> = Mutex::new((None, false));
+    static MOTION: AtomicBool = AtomicBool::new(true);
 
     fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
         m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -340,6 +352,21 @@ mod os {
             )
         }
         .map_err(|e| DesktopError::Refused { reason: e.to_string() })
+    }
+
+    pub fn motion() -> bool {
+        let mut on = BOOL::from(true);
+        // SAFETY: with this question Windows writes one BOOL, during the call; refused, it stays as it is.
+        let _ = unsafe {
+            SystemParametersInfoW(
+                SPI_GETCLIENTAREAANIMATION,
+                0,
+                Some((&raw mut on).cast()),
+                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+            )
+        };
+        MOTION.store(on.as_bool(), SeqCst);
+        on.as_bool()
     }
 
     pub fn places(p: FramePlaces) {
@@ -649,6 +676,16 @@ mod os {
                 tell(None, false);
                 None
             }
+            // (said of every setting there is: which one it was is not always in it)
+            WM_SETTINGCHANGE => {
+                let before = MOTION.load(SeqCst);
+                let now = motion();
+                let listener = held(&LISTENER).clone();
+                if let Some(l) = listener.filter(|_| now != before) {
+                    l.motion(now);
+                }
+                None
+            }
             _ => None,
         }
     }
@@ -689,6 +726,10 @@ mod os {
         Err(DesktopError::Missing {
             reason: "no Windows".to_owned(),
         })
+    }
+
+    pub fn motion() -> bool {
+        true
     }
 
     pub fn places(_: FramePlaces) {}

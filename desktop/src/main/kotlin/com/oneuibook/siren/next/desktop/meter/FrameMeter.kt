@@ -18,6 +18,8 @@ class FrameMeter(private val now: () -> Long = System::nanoTime) : FrameStats.Ke
         var goes = 0; var frames = 0; var longest = 0L; var late = 0
         val by = IntArray(3)
         val halves = IntArray(401)
+        /** By how often the screen changed in a second: the window may have been on more than one. */
+        val rates = java.util.TreeMap<Int, Rate>()
 
         fun share(part: Double): Double {
             var left = Math.ceil(frames * part).toInt()
@@ -25,6 +27,9 @@ class FrameMeter(private val now: () -> Long = System::nanoTime) : FrameStats.Ke
             return halves.size / 2.0
         }
     }
+
+    /** How often a movement was really drawn: [ns] from one frame to the next, of which nobody asked for the next one for [idle]. */
+    private class Rate { var frames = 0; var ns = 0L; var idle = 0L; val second get() = frames * 1e9 / ns }
 
     private class Move(val id: Long, val name: String, val from: Long, var until: Long) { var counted = false }
     private class Late(val name: String, val held: Long, val made: Long, val drawn: Long) { val all get() = held + made + drawn }
@@ -41,6 +46,8 @@ class FrameMeter(private val now: () -> Long = System::nanoTime) : FrameStats.Ke
     /** The last time anybody did anything, or a movement was over. */
     private var stirred = now()
     private var told = stirred
+    /** When the last frame was on the screen. */
+    private var last = Long.MIN_VALUE / 2
 
     /** A song plays: what goes along with it may move by itself. */
     @set:Synchronized var playing = false
@@ -57,6 +64,9 @@ class FrameMeter(private val now: () -> Long = System::nanoTime) : FrameStats.Ke
         pass(ended)
         val all = held + made + drawn
         val from = ended - all
+        val before = last
+        val idle = maxOf(0L, from - before)
+        last = ended
         moves.removeAll { it.until < from }
         if (moves.isEmpty()) { if (ended - stirred > REST) stillFrames[if (playing) 1 else 0]++; return }
         for (m in moves) {
@@ -66,6 +76,8 @@ class FrameMeter(private val now: () -> Long = System::nanoTime) : FrameStats.Ke
             t.frames++
             t.halves[(all / 500_000).toInt().coerceIn(0, t.halves.size - 1)]++
             t.longest = maxOf(t.longest, all)
+            // (from frame to frame inside the movement; after a pause nothing was to be drawn, which says nothing of the rate)
+            if (m.from <= before && idle < PAUSE) t.rates.getOrPut(Math.round(1e9 / period).toInt(), ::Rate).run { frames++; ns += ended - before; this.idle += idle }
             if (all > period * 2) { t.late++; t.by[if (held >= made && held >= drawn) 0 else if (made >= drawn) 1 else 2]++ }
         }
         if (all > period * 2) {
@@ -111,6 +123,10 @@ class FrameMeter(private val now: () -> Long = System::nanoTime) : FrameStats.Ke
         for ((name, t) in tallies) out += "  $name: ${t.frames} in ${t.goes} goes, middle ${one(t.share(0.5))}, 95 % ${one(t.share(0.95))}, longest ${ms(t.longest)} ms, ${t.late} over ${ms(period * 2)}" +
             if (t.late == 0) "" else " (thread held ${t.by[0]}, made ${t.by[1]}, drawn ${t.by[2]})"
         if (tallies.isEmpty()) out += "  nothing moved yet"
+        // (what the eye gets of a movement: under the screen's own number something holds it up)
+        for (hz in tallies.values.flatMapTo(java.util.TreeSet()) { it.rates.keys }) out += "  pictures a second on a screen of $hz Hz: " + tallies.entries.mapNotNull { (name, t) -> t.rates[hz]?.let { name to it } }.joinToString { (name, r) ->
+            "$name ${one(r.second)} (${r.frames}" + (if (r.idle >= r.frames * 2_000_000L) ", ${ms(r.idle / r.frames)} ms between them not asked for)" else ")")
+        }
         out += "  still for ${stillFor[0] / 1_000_000_000} s: ${stillFrames[0]} frames; while a song played, ${stillFor[1] / 1_000_000_000} s: ${stillFrames[1]}"
         if (worst.isNotEmpty()) out += "  the longest: " + worst.joinToString { "${ms(it.all)} ${it.name} (held ${ms(it.held)}, made ${ms(it.made)}, drawn ${ms(it.drawn)})" }
         return out
@@ -122,6 +138,9 @@ class FrameMeter(private val now: () -> Long = System::nanoTime) : FrameStats.Ke
     /** How many frames of [name] there were, how many of them late; for the app's check of itself. */
     @Synchronized fun of(name: String): Pair<Int, Int>? = tallies[name]?.let { it.frames to it.late }
 
+    /** Pictures a second of [name] on a screen of [hz] Hz; null: none in a row there. */
+    @Synchronized fun rate(name: String, hz: Int): Double? = tallies[name]?.rates?.get(hz)?.second
+
     private fun ms(ns: Long) = one(ns / 1e6)
     private fun one(ms: Double) = String.format(Locale.ROOT, "%.1f", ms)
 
@@ -129,6 +148,8 @@ class FrameMeter(private val now: () -> Long = System::nanoTime) : FrameStats.Ke
         internal const val TOUCHED = 350_000_000L
         /** How long after the last movement a frame still belongs to it: a light going out, a bar fading. */
         internal const val REST = 1_000_000_000L
+        /** Nobody asked for a frame this long: the next one begins a new row. */
+        private const val PAUSE = 50_000_000L
         private const val NAMES = 32
         private const val WORST = 5
     }

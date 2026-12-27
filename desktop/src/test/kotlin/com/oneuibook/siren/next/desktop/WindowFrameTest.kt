@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop
 
+import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.desktop.design.Motion
 import com.oneuibook.siren.next.desktop.ffi.FrameButton
 import com.oneuibook.siren.next.desktop.ffi.FrameListener
 import com.oneuibook.siren.next.desktop.ffi.FramePlace
@@ -55,6 +57,21 @@ class WindowFrameTest : PcWindowRig() {
 
     private val os = Asked()
     private val frame = WindowFrame(os)
+
+    @Test fun `Windows' switch for animations is heard while the window is there`() {
+        val asked = Asked()
+        val frame = WindowFrame(asked)
+        frame.take(7)
+        try {
+            for (on in listOf(false, true)) {
+                asked.listener!!.motion(on)
+                EventQueue.invokeAndWait {}
+                assertEquals(on, Motion.on)
+                assertEquals(if (on) 1f else 0f, Motion.scaleFactor)
+                assertEquals(if (on) 1f else 0f, Settings.Global.getFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f))
+            }
+        } finally { Motion.on = true }
+    }
 
     @Test fun `windows knows the row, what is the app's in it and the three buttons, on a PC at 125 percent`() {
         frame.take(7)

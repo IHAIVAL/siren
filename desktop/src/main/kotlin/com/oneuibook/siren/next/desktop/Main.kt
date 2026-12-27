@@ -17,11 +17,13 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.oneuibook.siren.next.desktop.design.Motion
 import com.oneuibook.siren.next.desktop.ffi.FrameButton
 import com.oneuibook.siren.next.desktop.ffi.fillScreen
 import com.oneuibook.siren.next.desktop.ffi.nameProcess
 import com.oneuibook.siren.next.desktop.ffi.standIn
 import com.oneuibook.siren.next.desktop.ffi.startedWith
+import com.oneuibook.siren.next.desktop.ffi.systemMotion
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.frame.Letters
 import com.oneuibook.siren.next.desktop.frame.WindowFrame
@@ -80,6 +82,7 @@ private fun siren(all: Array<String>) {
     Meter.start.mark("libraries")
     Opening.ahead()
     Meter.begin()
+    if (Pc.windows) Motion.on = runCatching { systemMotion() }.getOrDefault(true)
     Letters.set()
     // (never larger than the screen: a handheld has 1280×720 dp, less its taskbar)
     val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
