@@ -759,7 +759,7 @@ mod os {
             return LRESULT(0);
         }
         // SAFETY: only asked.
-        if message == WM_NCCALCSIZE && a.0 != 0 && unsafe { InSendMessage() }.as_bool() {
+        if message == WM_NCCALCSIZE && std::env::var_os("SIREN_NOGUARD").is_none() && a.0 != 0 && unsafe { InSendMessage() }.as_bool() {
             // (Java sets this size and waits for it, and Skiko would wait here for Java to draw it: the two would stand for ever.
             // Without the picture, then: it comes with the next one)
             return before(w, message, a, l);
