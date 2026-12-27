@@ -2,35 +2,29 @@
  "tests": [
   {
    "pre": "",
-   "name": "split",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionSplitTest'"
+   "name": "beh",
+   "args": ":next:behaviourDebugUnitTest --tests '*.ui.BehaviourTest'"
   },
   {
    "pre": "",
-   "name": "widen",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenTest'"
+   "name": "pages",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenPagesTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionBesideTest'"
   },
   {
    "pre": "",
-   "name": "fix",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.SidewaysOpenTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionPanelSplitTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionPictureTest' --tests 'com.oneuibook.siren.next.ui.SidewaysHandleTest'"
-  },
-  {
-   "pre": "git fetch -q --depth=50 origin claude/project-thread-4ap90z; git rm -rqf ui next; git checkout -q 6460b486341512a79aaf19e0edd1851c9242d3a5 -- ui next",
-   "name": "pic-base",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionPictureTest'"
+   "name": "handle",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionHandleTest' --tests 'com.oneuibook.siren.next.ui.SidewaysHandleTest'"
   },
   {
    "pre": "",
-   "name": "shell",
-   "args": ":next:behaviourDebugUnitTest --tests '*.ColumnShellTest' --tests '*.PlayBarShellTest' --tests '*.SongColsShellTest'"
+   "name": "peek",
+   "args": ":next:behaviourDebugUnitTest --tests '*.SearchPeekPageTest' --tests 'com.oneuibook.siren.next.ui.SidewaysOpenTest'"
+  },
+  {
+   "pre": "",
+   "name": "unit",
+   "args": ":next:testDebugUnitTest -x :next:behaviourDebugUnitTest"
   }
  ],
- "shots": [
-  {
-   "name": "u",
-   "env": "export ST_WAY=1",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest"
-  }
- ]
+ "shots": []
 }
