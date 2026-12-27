@@ -11,6 +11,7 @@ import com.oneuibook.siren.next.state.Track
 import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * One song has one name, in the app's language (user 2026-12-27 "언어가...?": the album listed "어차피 저차피 (Acoustic)", the
@@ -44,6 +45,8 @@ class SongNames(
     private val known: MutableSet<String> = ConcurrentHashMap.newKeySet()
     /** Songs whose album was looked for, and whether it was asked for too. */
     private val looked = ConcurrentHashMap<String, Boolean>()
+    /** Counts the changes of the language, on either side of forgetting what is kept. */
+    private val changes = AtomicInteger()
 
     init { browse.onAlbum = ::called }
 
@@ -62,7 +65,12 @@ class SongNames(
         looked[t.id.value] = ask
         val path = "/albums/$album"
         // (what is read comes to [called] by itself)
-        io { runCatching { browse.saved(path) ?: if (ask) browse.webOnly(path) else null } }
+        io {
+            val then = changes.get()
+            runCatching { browse.saved(path) ?: if (ask) browse.webOnly(path) else null }
+            // (the language changed meanwhile: the answer may be in the last one, and does not count)
+            if (changes.get() != then) { browse.forget(path); known.remove(album); looked.remove(t.id.value) }
+        }
     }
 
     /** An album was read, by whomever. */
@@ -84,7 +92,9 @@ class SongNames(
         // (kept before there was a note of its language: the app's, as far as anyone knows)
         if (was == null) return false
         // (the kept answers first: a song that plays on looks for its name as soon as it is no longer known)
+        changes.incrementAndGet()
         browse.forget("/")
+        changes.incrementAndGet()
         store.core.forgetNames()
         known.clear()
         looked.clear()
