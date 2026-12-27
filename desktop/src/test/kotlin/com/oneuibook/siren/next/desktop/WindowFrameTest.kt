@@ -35,6 +35,7 @@ import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ui.MenuHost
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.skia.Bitmap
+import org.jetbrains.skiko.SkikoProperties
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -57,6 +58,12 @@ class WindowFrameTest : PcWindowRig() {
 
     private val os = Asked()
     private val frame = WindowFrame(os)
+
+    /** Skiko reads this once, by a name of its own: another version may have another one. */
+    @Test fun whatIsInTheWindowIsDrawnWithItsNewSize() {
+        WindowFrame.together()
+        assertTrue(SkikoProperties.direct3DSynchronousLiveResize)
+    }
 
     @Test fun `Windows' switch for animations is heard while the window is there`() {
         val asked = Asked()

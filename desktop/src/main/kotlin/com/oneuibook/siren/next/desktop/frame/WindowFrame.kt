@@ -141,6 +141,19 @@ class WindowFrame(private val os: Os = Windows) {
         runCatching { os.places(now) }.onFailure { said = "own, places: ${it.message}" }
     }
 
+    companion object {
+        private const val TOGETHER = "skiko.rendering.windows.direct3DSynchronousLiveResize"
+
+        /**
+         * Once, before the first window: while an edge is pulled at, what is in the window is drawn in its new size within the very
+         * step that gives the window that size. Skiko's own way else is to let the window go ahead and draw afterwards, up to
+         * twice for a size and each waiting for the screen: the window trembles, the smaller it is the more of it. (Skiko puts
+         * itself in front of the window's procedure for this when it begins to draw, and has to be told the size this frame
+         * makes of it: [of] is there before that.)
+         */
+        fun together() { if (System.getProperty(TOGETHER) == null) System.setProperty(TOGETHER, "true") }
+    }
+
     private object Windows : Os {
         override fun take(window: Long, listener: FrameListener) = takeFrame(window, listener)
         override fun places(all: FramePlaces) = framePlaces(all)

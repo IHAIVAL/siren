@@ -17,6 +17,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.desktop.design.Motion
 import com.oneuibook.siren.next.desktop.ffi.FrameButton
 import com.oneuibook.siren.next.desktop.ffi.fillScreen
@@ -37,6 +38,8 @@ import kotlinx.coroutines.withContext
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
@@ -84,6 +87,7 @@ private fun siren(all: Array<String>) {
     Meter.begin()
     if (Pc.windows) Motion.on = runCatching { systemMotion() }.getOrDefault(true)
     Letters.set()
+    WindowFrame.together()
     // (never larger than the screen: a handheld has 1280×720 dp, less its taskbar)
     val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
     val settings = PcSettings(File(dir, "settings"))
@@ -192,9 +196,11 @@ private fun siren(all: Array<String>) {
                     override fun windowLostFocus(e: WindowEvent) { app.ahead.front = false; app.shortcuts.left() }
                 }
                 window.addWindowFocusListener(seen)
+                val sized = object : ComponentAdapter() { override fun componentResized(e: ComponentEvent) = FrameStats.moveTouched(if (app.shell.mini) "mini window resized" else "window resized") }
+                window.addComponentListener(sized)
                 // (it has the keyboard already when Siren was just opened)
                 app.ahead.front = window.isFocused
-                onDispose { window.removeWindowFocusListener(seen) }
+                onDispose { window.removeWindowFocusListener(seen); window.removeComponentListener(sized) }
             }
             LaunchedEffect(Unit) { app.touch = Touch.on(window, app.desk, { app.prefs.getBoolean(Touch.AS_FINGER, false) }) { if (!app.shell.mini) app.trail.forward() } }
             app.painted?.let { look ->
