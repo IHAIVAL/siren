@@ -1,0 +1,1 @@
+mkr kind=TABLET_SPLIT share=0.379 lines=[0.377, 0.379, 0.6666667] stop=0.379 keep=true rail=true
