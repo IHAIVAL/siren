@@ -156,10 +156,7 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         try {
             back(c, cover, k, dark)
             val a = k * mirrorBy(mirrorK)
-            if (a > 0.004f && sheet != null) {
-                if (a < 0.999f) { val fl = c.saveLayerAlpha(rect, (255f * a).roundToInt()); mirrors(c, cover, sheet); c.restoreToCount(fl) }
-                else mirrors(c, cover, sheet)
-            }
+            if (a > 0.004f && sheet != null) mirrors(c, sheet, a)
             if (left >= 0f) leftBehind(c, cover, left) else if (coverK > 0.004f) drawFace(c, cover, art, coverK, statusInset, density)
         } finally { c.restoreToCount(clip) }
     }
@@ -229,8 +226,7 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
             val a = mirrorBy(mirrorK)
             if (phone && sheet != null && a > 0.004f) {
                 c.clipOutRect(art); c.clipOutRect(this.edges)
-                if (a < 0.999f) { val fl = c.saveLayerAlpha(rect, (255f * a).roundToInt()); mirrors(c, cover, sheet); c.restoreToCount(fl) }
-                else mirrors(c, cover, sheet)
+                mirrors(c, sheet, a)
             }
         } finally { c.restoreToCount(clip) }
     }
@@ -470,11 +466,14 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
      * The sheet laid so its cover cell is the cover, clipped to the pane (no sharp band at the edges any more: b30 "미러
      * 꼬라지", the mirror blurs from the cover's edge on). Where the pane
      * has room beside the cover (24dp or more), the inner half of that room is mirror and the outer half melts into the
-     * album background (user 12-03 20:31).
+     * album background (user 12-03 20:31). [a]: their strength, that of the one layer they melt in: a second one round it
+     * held nothing else, a window's worth of pixels on every frame of the lyrics' way (docs/STUTTER_ROUND5_PLAN.md §10-4).
      */
-    private fun mirrors(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet) {
+    private fun mirrors(c: Canvas, sheet: MirrorCanvas.Sheet, a: Float) {
         if (Without.MIRROR.now) return
-        val ly = c.saveLayer(rect, null)
+        val was = c.save()
+        val k = if (a < 0.999f) (255f * a).roundToInt() else 255
+        if (Trial.STAGE_LAYER.now && k < 255) { c.saveLayerAlpha(rect, k); c.saveLayer(rect, null) } else c.saveLayerAlpha(rect, k)
         val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage.mirror")
         MirrorCanvas.draw(c, sheet, art, 1f, sheetPen)
         com.oneuibook.siren.next.ci.FrameStats.end("stage.mirror", t0)
@@ -493,7 +492,7 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         }
         alongMelt(c, art.bottom, rect.bottom, if (phone) Mirror.MELT_PHONE else Mirror.MELT)
         alongMelt(c, art.top, rect.top, Mirror.MELT_TOP)
-        c.restoreToCount(ly)
+        c.restoreToCount(was)
     }
 
     /**
