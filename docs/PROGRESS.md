@@ -15,6 +15,8 @@
 
 첫 Windows 검사(`c2abc5759`, 실행 52122293120)에서 실패 셋: 유리판의 밝기(위 26.1227.3부터 있던 것, `aj4kr2`가 고치는 중), `PcSongNamesTest`(언어를 바꾸는 순간 재생 중인 곡이 옛 답을 다시 읽어 옛 이름이 남음. 앱의 잘못이라 고침, `SongNames.speaks`, 회귀 테스트 `aSongThatPlaysOnWhileTheLanguageChangesIsAskedForInTheNewOne`), `ShareWindowTest`(복사가 끝나기 전에 저장을 누르던 테스트의 잘못, 기다리게 함). CI의 "Tests and the app" 단계는 테스트가 실패해도 success로 보이므로, 통과는 `tests.txt`가 없고 "The tests went wrong"까지 지나간 실행에서만 적음.
 
+유리판은 `aj4kr2` `c6cf755ac`를 합쳐 다시 어두워짐(위 절). 첫 공개 PC 버전의 후보라(사용자 2026-12-28 01:12 KST "최대한 지금 있는거만 마감해보자. 정식 하나는 내자고", 01:13 "PC 슬슬 올려도 되지 않나") 새 기능은 여기서 닫음. 공개에 필요한 것은 `docs/PC_RELEASE.md`. 시험용인지는 이제 빌드가 정함(`app/siren.args`의 `-Dsiren.test=true`, `-PsirenRelease=true`면 빠짐): 빠지면 Spotify 웹 플레이어 로그인 넘기기와 설정의 "시험 기능"이 없음.
+
 ## Spotify 요청 줄이기 SW1~SW4 (2026-12-27, 브랜치 `claude/spotify-fewer-requests`, `4ap90z` `6460b4863` 위. 26.1227.2 다음 폰 빌드와 다음 PC 빌드에 함께 넣을 것)
 
 계획과 까닭은 `docs/SPOTIFY_ROLES_PLAN.md`. SW5와 SW6은 하지 않음(기기에서 본 값이 먼저). 버전은 올리지 않았고 APK와 PC 앱도 만들지 않음. 새 라이브러리, 권한, 문자열 없음. **기기에서 본 것은 아직 없음.**

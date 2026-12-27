@@ -2,6 +2,9 @@
 
 - **Hand sign-ins between your devices**: in Settings > Account, send your sign-ins to another of your devices or get them from one. Type the six digits shown on the sending device into the other one, and Spotify, translation keys, Last.fm and ListenBrainz go over. YouTube Music is still signed in to on each device. Both devices need the new version.
 - **Sound quality**: the large glass card of the whole-window player shows bit depth and sample rate again.
+- **Glass card**: darker, so that its words can be read over bright covers and videos too.
+- **Following your other devices**: devices linked to each other now tell each other what plays, and ask Spotify less often. Both devices need the new version.
+- **Song names in one language**: the playing song's name now changes too when you change the app's language.
 
 ## 26.1227.3
 
