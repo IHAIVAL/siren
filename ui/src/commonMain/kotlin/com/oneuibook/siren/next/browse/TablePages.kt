@@ -74,12 +74,12 @@ internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, pad
 
 /** One of the user's shared playlists: its rows are drawn to another place, Delete takes them out. */
 @Composable
-internal fun SharedTable(m: BrowseModel, a: BrowseActions, p: UnifiedPlaylists.Playlist, padding: PaddingValues, liked: Set<String>, gone: Set<Int>, facts: String,
+internal fun SharedTable(m: BrowseModel, a: BrowseActions, p: UnifiedPlaylists.Playlist, rows: List<UnifiedPlaylists.Entry>, padding: PaddingValues, liked: Set<String>, gone: Set<Int>, facts: String,
                          play: (Int, Boolean) -> Unit, onRow: (Int) -> Unit, onMenu: () -> Unit) {
     val pls = m.playlists ?: return
-    val songs = remember(p, gone) {
+    val songs = remember(rows, gone) {
         val seen = HashSet<String>()
-        p.tracks.mapIndexed { i, e -> TableSong(e.toItem(), (i + 1).toString(), if (e.rid.isNotEmpty() && seen.add(e.rid)) e.rid else "$i:${e.uri}", marks = listOf(SharedPages.badgeOf(e)), gone = i in gone) }
+        rows.mapIndexed { i, e -> TableSong(e.toItem(), (i + 1).toString(), if (e.rid.isNotEmpty() && seen.add(e.rid)) e.rid else "$i:${e.uri}", marks = listOf(SharedPages.badgeOf(e)), gone = i in gone) }
     }
     val t = rememberTrackTable(songs)
     val count = stringResource(R.string.upl_pick_count)

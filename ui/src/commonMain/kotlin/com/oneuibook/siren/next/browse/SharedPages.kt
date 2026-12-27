@@ -77,6 +77,19 @@ object SharedPages {
         else -> Source.SPOTIFY
     }
 
+    /**
+     * [tracks] with what this device knows of its own files among them ([songs]): a row that came from another device names
+     * the picture, the album and the artist as they are called there, where nothing of this one's goes by those.
+     */
+    internal fun asHere(tracks: List<UnifiedPlaylists.Entry>, songs: List<LocalSong>): List<UnifiedPlaylists.Entry> {
+        if (songs.isEmpty() || tracks.none { it.local }) return tracks
+        val by = songs.associateBy { it.trackId.value }
+        return tracks.map { e ->
+            val s = if (e.local) by["local:" + e.id] else null
+            if (s == null) e else e.copy(art = s.art.ifEmpty { e.art }, albumUri = s.albumKey, artistUri = s.artistKey)
+        }
+    }
+
     /** "Spotify 3 · YouTube Music 1 · 이 기기 4" (old detail line), or null when empty. */
     fun counts(p: UnifiedPlaylists.Playlist, localName: String): String? = UnifiedLibrary.counts(p, localName)
 
@@ -191,6 +204,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
         if (lib == null) emptySet() else UnifiedPlaylists.unplayable(p.tracks, lib.permitted, lib.loaded,
             lib.songs.mapTo(HashSet()) { it.id.toString() }, lib.songs.mapTo(HashSet()) { it.uri })
     }
+    val rows = remember(p, lib) { SharedPages.asHere(p.tracks, lib?.songs.orEmpty()) }
     fun play(i: Int, shuffle: Boolean = false) {
         if (p.tracks.isEmpty()) m.menu.say(R.string.empty) else a.playShared(p.id, i, shuffle)
     }
@@ -200,7 +214,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
     val cover = p.coverArt().ifEmpty { null }
     // (how many songs from each source, or what the user wrote of an empty one)
     val counts = SharedPages.counts(p, localName) ?: p.desc.ifEmpty { stringResource(R.string.upl_subtitle) }
-    if (tabled()) SharedTable(m, a, p, padding, checks, gone, counts, ::play, { rowMenu = it }) { menuOpen = true }
+    if (tabled()) SharedTable(m, a, p, rows, padding, checks, gone, counts, ::play, { rowMenu = it }) { menuOpen = true }
     else CoverPageFrame(m, AlbumHead.Words(p.name, "", counts, cover,
         { play(0) }, { play((Math.random() * p.tracks.size).toInt(), true) }), padding, { RoundBarButton(BIcon.MORE_V, "more") { menuOpen = true } },
         tag = SharedPages.TAG_DETAIL) { form ->
@@ -208,7 +222,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
         item(key = "add_songs") { AddSongsRow { m.pickSongsFor(p) } }
         if (p.tracks.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.upl_empty)) }
         else {
-            itemsIndexed(p.tracks, key = { i, e -> "$i:${e.uri}" }) { i, e ->
+            itemsIndexed(rows, key = { i, e -> "$i:${e.uri}" }) { i, e ->
                 val it = e.toItem()
                 SharedRow(it, SharedPages.badgeOf(e), it.id in checks, i in gone, songCols(form), { play(i) }) { rowMenu = i }
             }
@@ -237,7 +251,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
         }) { menuOpen = false }
     }
     rowMenu?.let { i ->
-        val e = p.tracks.getOrNull(i) ?: run { rowMenu = null; return@let }
+        val e = rows.getOrNull(i) ?: run { rowMenu = null; return@let }
         OverBars(m, "upl_row") {
             MenuSheet(key = "upl_row:$i:" + e.uri, title = e.title, subtitle = e.artist, art = e.art.ifEmpty { null }, rows = buildList {
                 add(MenuEntry(stringResource(R.string.play), BIcon.PLAY_SMALL) { play(i) })
@@ -312,17 +326,19 @@ private fun AddSongsRow(onClick: () -> Unit) {
 
 /** A song of a shared playlist: picture, title and artist, the ✓, its source's badge, ⋯ (old trackRow + sourceBadgeView). */
 @Composable
-private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boolean, cols: SongCols, onClick: () -> Unit, onMore: () -> Unit) {
+private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, away: Boolean, cols: SongCols, onClick: () -> Unit, onMore: () -> Unit) {
     val look = LocalLook.current
     // (2.10.5, user 12-14 "공용 플리에 재생중 표기 없음": the player's song wears the other lists' mark, four bars over its
     // picture, moving while it plays, and its title in the accent ([TrackRow]))
     val now = LocalNowPlaying.current
     val active = now?.matches(it) == true
+    // (played from the user's other device right now: it does play, with the picture that came with it)
+    val gone = away && !active
     val way = LocalRowWay.current
     Row(Modifier.fillMaxWidth().then(way?.width ?: Modifier).pressable(Press.ROW, onClick, onLong = onMore).padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
-            Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
+            Art(if (active && away) now!!.lentArt ?: it.image else it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
             if (active) {
                 Box(Modifier.size(46.dp).background(Color(0x73000000), RoundedCornerShape(13.dp)))
                 PlayingBars(now!!.playing, Color.White, Modifier.size(46.dp))
