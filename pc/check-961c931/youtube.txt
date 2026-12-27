@@ -1,0 +1,30 @@
+search: Success(20)
+token: minted 2, ok
+song: at 0 ms, Couldn't start playback, null, then 25 more
+samples from 0 s: 0 ms of 0, 48000 Hz, loudest 0.00, first after -1 ms, failed: no source
+samples from 90 s: 0 ms of 0, 48000 Hz, loudest 0.00, first after -1 ms, failed: no source
+as an account: video dQw4w9WgXcQ: itag 251 Opus 137kbps 48kHz, 3433755 bytes, InnerTubeX WEB_REMIX__nopo (signed in), 303 ms
+as an account: video dQw4w9WgXcQ: itag 251 Opus 137kbps 48kHz, 3433755 bytes, InnerTubeX WEB_REMIX__nopo (signed in), 289 ms
+as an account: video dQw4w9WgXcQ: itag 251 Opus 137kbps 48kHz, 3433755 bytes, InnerTubeX WEB_REMIX__nopo (signed in), 297 ms
+without a token: video dQw4w9WgXcQ: itag 251 Opus 137kbps 48kHz, 3433755 bytes, InnerTubeX WEB_REMIX__nopo (signed in), past 1 MB HTTP 206, minted 8
+with a token: video dQw4w9WgXcQ: itag 251 Opus 137kbps 48kHz, 3433755 bytes, InnerTubeX WEB_REMIX__po (signed in), past 1 MB HTTP 206, minted 10
+without a token: video m9SMT5ipbxk: none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed in, minted 12
+with a token: video m9SMT5ipbxk: none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed in, minted 16
+sign-in no longer taken: home 9 shelves read of 11 sent, 158 cards, 10 chips, 0 moods, no next page; explore 7 shelves read of 14 sent, 160 cards, 0 chips, 39 moods, no next page
+youtube sign-in: no longer taken by YouTube, renewed 0
+  browse a page: HTTP 200, signed out, 3 KB, sectionList 1 musicDescriptionShelf 1, greyed 0, 255 ms
+  browse a page: HTTP 200, signed out, 3 KB, sectionList 1 musicDescriptionShelf 1, greyed 0, 129 ms
+  browse FEmusic_liked_videos: HTTP 200, account NOT taken, 2 KB, singleColumnBrowseResults 1 tab 1 sectionList 1 itemSection 1 message 1 button 1 messageSubtext 1, greyed 0, 47 ms
+  browse FEmusic_liked_playlists: HTTP 200, account NOT taken, 2 KB, singleColumnBrowseResults 1 tab 1 sectionList 1 itemSection 1 message 1 button 1 messageSubtext 1, greyed 0, 53 ms
+  sign-in read again: no account in Siren's YouTube page
+  browse FEmusic_home: HTTP 200, account NOT taken, 195 KB, singleColumnBrowseResults 1 tab 1 sectionList 1 musicCarouselShelf 2 musicCarouselShelfBasicHeader 2 musicTwoRowItem 20 thumbnail 20 musicThumbnail 21 menu 20 menuNavigationItem 80 menuServiceItem 60 notificationText 40 toggleMenuServiceItem 20 modalWithTitleAndButton 41 (+8 kinds), greyed 0, 524 ms
+  browse next page: HTTP 200, account NOT taken, 2 KB, singleColumnBrowseResults 1 tab 1, greyed 0, 52 ms
+  browse FEmusic_new_releases: HTTP 200, account NOT taken, 368 KB, singleColumnBrowseResults 1 tab 1 sectionList 1 grid 1 musicTwoRowItem 46 thumbnail 46 musicThumbnail 46 menu 46 menuNavigationItem 200 menuServiceItem 90 notificationText 90 toggleMenuServiceItem 46 modalWithTitleAndButton 92 button 94 (+7 kinds), greyed 0, 1279 ms
+  browse FEmusic_charts: HTTP 200, account NOT taken, 1035 KB, singleColumnBrowseResults 1 tab 1 sectionList 1 musicShelf 1 musicShelfDivider 1 musicSideAlignedItem 1 musicSortFilterButton 1 musicMultiSelectMenu 1 musicMenuTitle 1 musicMultiSelectMenuItem 70 musicMenuItemDivider 1 musicCarouselShelf 5 musicCarouselShelfBasicHeader 5 musicTwoRowItem 12 (+16 kinds), greyed 0, 1196 ms
+  browse FEmusic_explore: HTTP 200, account NOT taken, 821 KB, singleColumnBrowseResults 1 tab 1 sectionList 1 grid 1 musicNavigationButton 43 musicCarouselShelf 5 musicCarouselShelfBasicHeader 5 button 187 musicTwoRowItem 48 thumbnail 48 musicThumbnail 92 menu 92 menuNavigationItem 370 menuServiceItem 184 (+13 kinds), greyed 0, 366 ms
+  browse FEmusic_moods_and_genres: HTTP 200, account NOT taken, 16 KB, singleColumnBrowseResults 1 tab 1 sectionList 1 grid 2 musicNavigationButton 39 gridHeader 2 musicHeader 1, greyed 0, 65 ms
+  browse FEmusic_charts: HTTP 200, account NOT taken, 1062 KB, singleColumnBrowseResults 1 tab 1 sectionList 1 musicShelf 1 musicShelfDivider 1 musicSideAlignedItem 1 musicSortFilterButton 1 musicMultiSelectMenu 1 musicMenuTitle 1 musicMultiSelectMenuItem 70 musicMenuItemDivider 1 musicCarouselShelf 5 musicCarouselShelfBasicHeader 5 musicTwoRowItem 12 (+16 kinds), greyed 0, 310 ms
+-17s video lYBUbBu4W08: address none after 5398 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 5160 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 135 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 50 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 51 ms]
+-17s video raBobo3GZYA: address none after 2735 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 2456 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 137 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 48 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 92 ms]
+-14s video lYBUbBu4W08: address none after 1781 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 1525 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 147 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 51 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 58 ms]
+-12s video lYBUbBu4W08: address none after 1737 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 1468 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 148 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 59 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 61 ms]

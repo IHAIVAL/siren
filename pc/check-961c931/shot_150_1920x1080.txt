@@ -1,0 +1,68 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 26.1228.1
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off, 0 outputs, Windows' own
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+animations: off in Windows
+letters: ClearType, RGB_H
+start 1: java 169, libraries 181, settings 1254, library 1326, players 1361, window 1887, own songs 1978, first page 2078 ms; classes read ahead: yes; the last to the first page: 2078 ms
+frames, one stays 15.6 ms on the screen:
+  window resized: 7 in 2 goes, middle 138.0, 95 % 200.5, longest 236.4 ms, 7 over 31.3 (thread held 1, made 1, drawn 5)
+  page: 21 in 6 goes, middle 64.5, 95 % 200.5, longest 236.4 ms, 21 over 31.3 (thread held 1, made 4, drawn 16)
+  scroll: 164 in 6 goes, middle 44.0, 95 % 57.5, longest 81.5 ms, 144 over 31.3 (thread held 0, made 0, drawn 144)
+  pictures a second on a screen of 64 Hz: window resized 7.2 (5), page 14.6 (15, 3.0 ms between them not asked for), scroll 23.3 (158)
+  still for 41 s: 131 frames; while a song played, 0 s: 1
+  the longest: 236.4 page (held 0.0, made 0.0, drawn 236.4), 213.9 page (held 97.8, made 43.6, drawn 72.5), 184.1 window resized (held 4.5, made 45.1, drawn 134.5), 172.0 page (held 3.4, made 125.2, drawn 43.4), 152.3 page (held 3.2, made 111.1, drawn 38.0)
+the window's thread was held over 50 ms while it started: 5 times, 1279 ms, longest 672 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms FieldsKt.Chip < System.arraycopy
+  30 ms WWindowPeer.show < WWindowPeer.setIconImagesData
+  30 ms Window.show < WWindowPeer.setFocusableWindow
+  30 ms NodeChain.updateFrom$org_jetbrains_compose_ui_ui < OffsetElement.create
+  30 ms SirenWindowKt.SirenWindow < ComposeSceneMediator.<init>
+  30 ms DesignKt.clock < LanguageTag.isLanguage
+  30 ms ShellKt.gone_H0pRuoY < SnapshotStateObserver.observeReads
+  30 ms DispatchedTaskKt.dispatch < SelectionGesturesKt.invokeSuspend
+  30 ms ShellKt.gone_H0pRuoY < SkiaConversions_nonAndroidKt.toSkia
+the window's thread was held over 50 ms since then: 16 times, 1491 ms, longest 179 ms
+  30 ms InnerNodeCoordinator.placeAt < LayoutNode.invalidateLayer$org_jetbrains_compose_ui_ui
+  30 ms Placeable.access$placeAt < MeasurePassDelegate.onNodePlaced$org_jetbrains_compose_ui_ui
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_spotifyplayer_yield_to_other < ClassLoader.defineClass0
+  30 ms Stage.<init> < Matrix.<init>
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms LayoutNode.calculateSemanticsConfiguration < TextStringSimpleNode.applySemantics
+  30 ms SkiaBackedPaint_skikoKt__SkiaBackedPaint_nonAndroidKt.asComposePaint < StrokeCap.constructor
+  30 ms PageStepKt.pageStep < MultiParagraphIntrinsics.<init>
+  30 ms PageStepKt.pageStep < ParagraphBuilderKt._nPushStyle
+  30 ms PageStepKt.pageStep < TreeMap.put
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+sign-in handover: sent 0, taken 0
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1710,1032 32x48, buttons placed 1
+errors: none
