@@ -92,7 +92,7 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
     val pick = m.songPick?.takeIf { m.tab == Tab.SEARCH }
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
     CompositionLocalProvider(LocalPageW provides w, LocalPageHead provides HEAD, LocalItemMenu provides itemMenu,
-        LocalNowPlaying provides nowPlaying(m.opening, s.track?.id?.value, s.playback.playing, s.track?.let { YtmFallback.standsFor(it.id.value) })) {
+        LocalNowPlaying provides nowPlaying(m.opening, s.track?.id?.value, s.playback.playing, s.track?.let { YtmFallback.standsFor(it.id.value) }, s.track?.artUrl)) {
         Box(modifier.fillMaxSize()) {
             AnimatedContent(key, Modifier.fillMaxSize(), transitionSpec = { fadeIn(tween(Times.PAGE)) togetherWith fadeOut(tween(Times.PAGE / 2)) }, contentAlignment = Alignment.TopStart, label = "page") { me ->
                 val (tab, depth, route) = me

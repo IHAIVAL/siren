@@ -255,6 +255,9 @@ pub fn saved(s: &str) -> Option<Facts> {
             list_id: o.text("pl"),
             saved: None,
             cut: false,
+            listed: true,
+            rows_came: 0,
+            greyed: 0,
             plays: listed(o, "n", |p| Some(p.text("n"))),
         })
     }

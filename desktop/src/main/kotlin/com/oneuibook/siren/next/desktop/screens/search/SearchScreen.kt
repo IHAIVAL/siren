@@ -68,7 +68,7 @@ internal fun SearchScreen(app: PcApp, a: BrowseActions, w: Float, foot: Float) {
         derivedStateOf {
             val q = s.text.trim()
             val ask = SearchAsk(q, sent = q.isNotEmpty() && !s.typing, scope, SearchPlan.order(sections(), got.ytmFirst == s.searched), s.kind, false, cols)
-            SearchUi.of(ask, got.terms, ytmIn, got.kindList) { got.of(it).value }
+            SearchUi.of(ask, got.terms, ytmIn, got.kindList, got.liked) { got.of(it).value }
         }
     }
     val taps = remember(s) { mutableStateOf(SearchTaps(m, a, s)) }

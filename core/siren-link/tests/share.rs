@@ -651,6 +651,71 @@ fn another_devices_file_is_this_ones_same_song_or_a_stand_in() {
     assert_eq!(c.ids(&p), ["xdevA_11", "xdevA_12"]);
 }
 
+/// The user's PC on 12-27: the song came onto it after the devices had met, and its row stayed one that can't be played.
+#[test]
+fn a_song_that_comes_here_later_is_found_with_nobody_in_reach() {
+    let (a, b) = two();
+    let p = a.create("Files", "");
+    a.add(&p, vec![file("11", "Rain")]);
+    meet(&a, &b);
+    assert_eq!(b.ids(&p), ["xdevA_11"]);
+    b.phone.files.lock().unwrap().push(on_phone(905, "Rain"));
+    b.x().changed(Thing::Songs, "");
+    assert_eq!(push(&b, &[]), 0);
+    assert_eq!(b.ids(&p), ["905"]);
+    assert_eq!(a.digest(), b.digest(), "the same list as before for the others");
+    // gone again: the other device's once more
+    *b.phone.files.lock().unwrap() = vec![on_phone(906, "Snow")];
+    b.x().changed(Thing::Songs, "");
+    push(&b, &[]);
+    assert_eq!(b.ids(&p), ["xdevA_11"]);
+}
+
+#[test]
+fn a_file_put_in_anew_is_still_the_rows_song() {
+    let (a, b) = two();
+    let p = a.create("Files", "");
+    a.add(&p, vec![file("11", "Rain"), file("12", "Snow")]);
+    let look = |l: Vec<PhoneSong>| {
+        *a.phone.files.lock().unwrap() = l;
+        a.x().changed(Thing::Songs, "");
+        push(&a, &[]);
+        a.ids(&p)
+    };
+    let before = a.digest();
+    assert_eq!(look(vec![]), ["11", "12"], "nothing read: nothing is said to be gone");
+    assert_eq!(look(vec![on_phone(21, "Rain"), on_phone(12, "Snow")]), ["21", "12"]);
+    assert_eq!(a.digest(), before);
+    meet(&a, &b);
+    assert_eq!(b.ids(&p), ["xdevA_11", "xdevA_12"]);
+    assert_eq!(a.ids(&p), ["21", "12"]);
+    // nowhere now: the row stays as the user put it in
+    assert_eq!(look(vec![on_phone(12, "Snow")]), ["11", "12"]);
+}
+
+#[test]
+fn of_a_songs_versions_the_one_of_the_same_album_is_taken_then_the_nearest_in_length() {
+    let (a, b) = two();
+    let p = a.create("Files", "");
+    let live = Entry {
+        album: "Live".into(),
+        ..file("11", "Rain")
+    };
+    a.add(&p, vec![live, file("12", "Rain")]);
+    let other = |id: i64, album: &str, ms: i64| PhoneSong {
+        album: album.into(),
+        duration_ms: ms,
+        ..on_phone(id, "Rain")
+    };
+    *b.phone.files.lock().unwrap() = vec![
+        other(1, "One", 178_000),
+        other(2, "Two", 180_400),
+        other(3, "Live", 181_000),
+    ];
+    meet(&a, &b);
+    assert_eq!(b.ids(&p), ["3", "2"]);
+}
+
 #[test]
 fn a_playlists_copy_on_spotify_is_the_same_one_on_every_device() {
     let (a, b) = two();

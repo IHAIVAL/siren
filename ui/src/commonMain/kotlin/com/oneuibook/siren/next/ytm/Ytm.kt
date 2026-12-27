@@ -16,6 +16,10 @@ object Ytm {
     val catalog: YtmCatalog by lazy { YtmCatalog({ method, url, headers, body -> http.request(method, url, headers, body) }, auth = { YtmAuth.headers() }) }
     /** The network it asks (tests answer from fixtures). */
     @Volatile internal var http: Http = UrlHttp
+    /** Whether YouTube still takes the account, as its last answers said; null: nobody looks (tests). */
+    val session: YtmSession? get() = http as? YtmSession
+    /** YouTube no longer takes the account's sign-in: what it answers now is a stranger's. */
+    val lost: Boolean get() = session?.isOver == true
     val library: YtmLibrary by lazy { YtmLibrary(catalog) }
 
     // ---- YouTube Music rows as browse items (types below; uri "ytm:<id>"; the YtmItem's own fields kept in the item)
