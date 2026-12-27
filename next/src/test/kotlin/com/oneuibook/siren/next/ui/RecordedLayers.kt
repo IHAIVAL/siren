@@ -21,10 +21,13 @@ internal object RecordedLayers {
         else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { root(g.getChildAt(it)) } }
 
     /** Of all [layers], how many there are, too: none seen at all is a walk that no longer finds them. */
-    class Seen(val layers: Int, val anew: List<String>)
+    class Seen(val layers: Int, private val waiting: List<Pair<Any, String>>) {
+        /** Asked after the drawing: those that were drawn anew with it. (One out of the window waits, and costs nothing, until it is seen.) */
+        fun anew(): List<String> = waiting.filter { field(it.first, "isDirty") == false }.map { it.second }
+    }
 
     fun of(decor: View): Seen {
-        var n = 0; val anew = ArrayList<String>()
+        var n = 0; val waiting = ArrayList<Pair<Any, String>>()
         fun node(node: Any) {
             val chain = call(node, "getNodes")
             val inner = call(chain, "getInnerCoordinator")
@@ -33,7 +36,7 @@ internal object RecordedLayers {
                 call(at, "getLayer")?.let { layer ->
                     n++
                     val size = field(layer, "size") as? Long
-                    if (size != null && field(layer, "isDirty") == true) anew += "${(size shr 32).toInt()}x${size.toInt()}"
+                    if (size != null && field(layer, "isDirty") == true) waiting += layer to "${(size shr 32).toInt()}x${size.toInt()}"
                 }
                 if (at === inner) break
                 at = call(at, "getWrapped")
@@ -42,6 +45,6 @@ internal object RecordedLayers {
             for (k in (field(kids, "content") as Array<*>).take(call(kids, "getSize") as Int)) node(k!!)
         }
         node(root(decor)!!)
-        return Seen(n, anew)
+        return Seen(n, waiting)
     }
 }
