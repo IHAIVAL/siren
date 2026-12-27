@@ -98,6 +98,8 @@ impl From<uniffi::UnexpectedUniFFICallbackError> for SpotifyFailure {
 pub trait SpotifyPhone: Send + Sync {
     fn token(&self) -> Result<String, SpotifyFailure>;
     fn expire(&self);
+    /// The app's language ("ko-KR").
+    fn language(&self) -> String;
     fn text(&self, name: String) -> Option<String>;
     fn number(&self, name: String) -> i32;
     fn long(&self, name: String) -> i64;
@@ -115,6 +117,9 @@ impl Phone for Account {
     }
     fn expire(&self) {
         self.0.expire();
+    }
+    fn language(&self) -> String {
+        self.0.language()
     }
     fn text(&self, name: &str) -> Option<String> {
         self.0.text(name.into())

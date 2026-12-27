@@ -73,6 +73,7 @@ class SpotifyApi(
     internal val core = SpotifyRequests(http.net(), object : SpotifyPhone {
         override fun token(): String = try { auth.token().wire() } catch (e: Exception) { throw e.wire() }
         override fun expire() = auth.expire()
+        override fun language(): String = SongNames.language().wire()
         override fun text(name: String): String? = prefs.getString(name, null)?.wire()
         override fun number(name: String): Int = prefs.getInt(name, 0)
         override fun long(name: String): Long = prefs.getLong(name, 0)

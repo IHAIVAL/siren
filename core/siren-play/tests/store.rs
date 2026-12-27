@@ -1,7 +1,7 @@
 //! The store: another Siren's playback lies over what this device's own players write.
 
 use siren_play::state::{Change, Output, OutputKind, State, Track};
-use siren_play::{Store, Watcher};
+use siren_play::{Names, Store, Watcher};
 use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
@@ -86,4 +86,58 @@ fn what_another_siren_plays_lies_over_local_writes() {
     };
     assert!(store.put(mine).is_none());
     assert_eq!(title(), "mine");
+}
+
+fn korean(id: &str, title: &str) -> (String, Names) {
+    let names = Names {
+        title: title.into(),
+        artist: "장범준".into(),
+        album: "나의 정원".into(),
+    };
+    (format!("spotify:{id}"), names)
+}
+
+/// The user's screenshots of 2026-12-27: the album lists "어차피 저차피 (Acoustic)", the PC moves on to it by itself, and
+/// `/me/player` calls it "Anyway".
+#[test]
+fn a_song_is_called_as_its_album_calls_it_whoever_tells_of_it() {
+    let told = Arc::<Told>::default();
+    let store = Store::new(State::default(), told.clone());
+    let shown = || store.with(|s| s.track.as_ref().map(|t| (t.title.clone(), t.artist.clone())));
+    let ko = Some(("어차피 저차피 (Acoustic)".to_owned(), "장범준".to_owned()));
+    store.update(|s| {
+        s.track = song("Anyway");
+        s.up_next = vec![song("Grasshopper").unwrap()].into();
+    });
+    // its album comes: the song there and the one after it are called anew, and the app is told
+    told.0.lock().unwrap().clear();
+    store.call(vec![
+        korean("Anyway", "어차피 저차피 (Acoustic)"),
+        korean("Grasshopper", "베짱이"),
+    ]);
+    assert_eq!(shown(), ko);
+    assert_eq!(store.with(|s| s.up_next[0].title.clone()), "베짱이");
+    assert_eq!(told.0.lock().unwrap().len(), 1);
+    // told of again in English: nothing changes, so nothing is told
+    store.update(|s| s.track = song("Anyway"));
+    assert_eq!(told.0.lock().unwrap().len(), 1);
+    // the next song comes with its name at once, not in English first
+    store.update(|s| s.go_to(song("Grasshopper").unwrap(), Vec::new()));
+    let last = told.0.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(last.track.flatten().unwrap().title, "베짱이");
+    // and so does one that another Siren tells of, and one the app writes itself
+    store.show(|s| State {
+        track: song("Anyway"),
+        ..s.clone()
+    });
+    assert_eq!(shown(), ko);
+    store.unshow(|_| {});
+    let mut wrote = store.get();
+    wrote.track = song("Grasshopper");
+    let over = store.put(Change::between(&store.get(), &wrote));
+    assert_eq!(over.unwrap().track.flatten().unwrap().title, "베짱이");
+    // another language: names as they are told
+    store.forget_names();
+    store.update(|s| s.track = song("Anyway"));
+    assert_eq!(shown().unwrap().0, "Anyway");
 }

@@ -1,7 +1,11 @@
 package com.oneuibook.siren.next.settings
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.oneuibook.siren.next.art.CoverPalette
 import com.oneuibook.siren.next.browse.AlbumWash
+import com.oneuibook.siren.next.browse.ArtistLook
+import com.oneuibook.siren.next.look.Glass
 
 /**
  * The playing cover's colour made into an accent the theme can carry (user 12-13 "앨범 컬러 픽해서 강조색 쓰는거중에 일부
@@ -17,6 +21,8 @@ object AccentFit {
     const val DARK_MAX = 0.30
     const val LIGHT_MAX = 0.235
     private const val STEPS = 24
+    /** Below this a tab in the accent is not told from the glass it stands on. */
+    const val ON_GLASS_MIN = 2.0
 
     fun fit(c: Int, dark: Boolean): Int {
         val l = AlbumWash.lum(c)
@@ -26,6 +32,14 @@ object AccentFit {
         val h = CoverPalette.hsv(c)
         return if (l > hi) darker(h, hi) else lighter(h, lo)
     }
+
+    /**
+     * The accent on the bottom bar over a page in the colour [page] (an album's or an artist's; null: the theme's own
+     * ground, where [c] is as it was picked): the bar's glass takes that colour on, and an accent from the same cover was
+     * the bar's own colour (user's screenshots 2026-12-27: olive on olive). There it is the bar's ink.
+     */
+    fun onGlass(c: Color, page: Color?, dark: Boolean, ink: Color): Color =
+        if (page == null || ArtistLook.contrast(c.toArgb(), Glass.over(page, dark).toArgb()) >= ON_GLASS_MIN) c else ink
 
     /** The same hue and saturation, as bright as stays at or under [hi]. */
     private fun darker(h: FloatArray, hi: Double): Int {

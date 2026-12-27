@@ -160,6 +160,16 @@ object Glass {
         return Color(if (dark) 0xFF3A3A3D else 0xFFFCFCFF).copy(alpha = max(a, 0x80) / 255f)
     }
 
+    /** What [frosted] glass looks like over a page in the one colour [page]. */
+    fun over(page: Color, dark: Boolean): Color {
+        val tint = barTint(dark)
+        if (!movingBlurOk) return flat(tint, dark)
+        val grey = 0.213f * page.red + 0.715f * page.green + 0.072f * page.blue
+        fun lifted(v: Float) = (grey + (v - grey) * SATURATION + LIFT / 255f).coerceIn(0f, 1f)
+        val frost = overBlur(tint, dark)
+        return lerpColor(Color(lifted(page.red), lifted(page.green), lifted(page.blue)), frost, frost.alpha)
+    }
+
     /** A cover colour made to show in the wash (old Glass.washColour: saturation 0.48–0.88, brightness 0.58–0.88). */
     fun washColour(c: Int): Int {
         val hsv = FloatArray(3)

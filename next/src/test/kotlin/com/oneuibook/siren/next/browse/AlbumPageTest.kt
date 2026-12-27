@@ -244,6 +244,30 @@ abstract class AlbumPageShot {
         org.junit.Assert.assertEquals("UCJQ", s.opened.single()?.id)
     }
 
+    /**
+     * An album of two discs (the user's screenshot of 12-27, "나의 정원": a second "1" in the middle of the list with nothing
+     * over it): a heading over each, as an album of the user's own files has; none on one of a single disc. Its colour is
+     * known to the bars over it while it is the page shown.
+     */
+    protected fun discs() {
+        val ctx = RuntimeEnvironment.getApplication()
+        fun head(n: Int) = ctx.getString(com.oneuibook.siren.next.R.string.disc_n, n)
+        fun album(vararg discs: Int) = Fixtures.album("two", "나의 정원", "장범준").put("tracks", JSONObject(Fixtures.page(*discs.mapIndexed { i, d ->
+            Fixtures.track("d$i", "노래 $i", "장범준", "two").put("disc_number", d).put("track_number", discs.take(i).count { it == d } + 1) }.toTypedArray())))
+        val card = BrowseItem("album", "two", "spotify:album:two", "나의 정원", "장범준", "https://i.scdn.co/image/two")
+        val colours = ArrayList<androidx.compose.ui.graphics.Color?>()
+        val two = said("discs", album(1, 1, 2, 2), card) { m ->
+            colours += m.pageColour
+            m.open(Route.Settings("main")); colours += m.pageColour
+            m.back(); m.back(); colours += m.pageColour
+        }
+        val songs = two.texts.filter { it.startsWith("노래") || it == head(1) || it == head(2) }
+        org.junit.Assert.assertEquals(listOf(head(1), "노래 0", "노래 1", head(2), "노래 2", "노래 3"), songs)
+        org.junit.Assert.assertEquals("a coloured page, a plain one over it, home: $colours", listOf(true, false, false), colours.map { it != null })
+        val one = said("one_disc", album(1, 1, 1), card)
+        org.junit.Assert.assertEquals("${one.texts}", 0, one.times(head(1)))
+    }
+
     /** A record of many, opened from a song: it is not its first song's singer's. */
     protected fun compilation() {
         val o = Fixtures.album("mix", "Mix", "x", "compilation").put("artists", JSONArray().put(JSONObject().put("name", "Various Artists").put("id", "0LyfQWJT6nXafLPZqxe9Of")
@@ -264,6 +288,7 @@ class AlbumPageTest : AlbumPageShot() {
     @Test fun bothArtistsFromASong() = bothNamed("none")
     @Test fun ytmNamesBothAsItWritesThem() = ytmPair()
     @Test fun aCompilationIsNotItsFirstSongs() = compilation()
+    @Test fun eachDiscHasItsHeading() = discs()
     @Test fun anAlbumByOneGoesToThemAtOnce() = oneIsNotAsked()
     @Test fun aSongsMenuAsksWhichArtist() = theSongsMenuAsksToo()
     @Test fun narrowYtmAlbumPage() = run("ytm_narrow", wide = false, ytm = true)
@@ -277,5 +302,6 @@ class AlbumPageWideTest : AlbumPageShot() {
     @Config(sdk = [35], qualifiers = "w600dp-h960dp-night-xxhdpi")
     @Test fun narrowestWideAlbumPage() = run("wide_600", wide = true)
     @Test fun bothArtistsFromASong() = bothNamed("none")
+    @Test fun eachDiscHasItsHeading() = discs()
     @Test fun wideYtmAlbumPage() = run("ytm_wide", wide = true, ytm = true)
 }
