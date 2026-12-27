@@ -747,6 +747,20 @@ mod os {
     /// the same once more, for Java and Compose ask for that; the next size waited for that second picture, so there were half as many.
     /// While sizes come it is left out: the next one shows everything, and [`HAND_RESTS`] asks for it once none comes.
     extern "system" fn waits(code: i32, taken: WPARAM, l: LPARAM) -> LRESULT {
+        if code >= 0 {
+            // SAFETY: as below.
+            let m = unsafe { &*(l.0 as *const MSG) };
+            log(format!(
+                "got {:x} for {} taken {}",
+                m.message,
+                if m.hwnd.0 as isize == WINDOW.load(SeqCst) {
+                    "us"
+                } else {
+                    "another"
+                },
+                taken.0
+            ));
+        }
         if code >= 0 && SIZED.load(SeqCst) {
             // SAFETY: with such a code it is the message, which belongs to this procedure until it returns.
             let m = unsafe { &mut *(l.0 as *mut MSG) };
@@ -772,7 +786,56 @@ mod os {
         }
     }
 
+    // (for one run on CI's Windows, taken out again)
+    static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    static DEPTH: AtomicIsize = AtomicIsize::new(0);
+    fn log(what: String) {
+        if PULLED.load(SeqCst) == 0 {
+            return;
+        }
+        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        let t = START.get_or_init(std::time::Instant::now).elapsed().as_micros() as f64 / 1000.0;
+        let deep = "  ".repeat(DEPTH.load(SeqCst).max(0) as usize);
+        held(&LOG).push(format!("{t:.1} {deep}{what}"));
+    }
+    fn told() {
+        let mut all = held(&LOG);
+        let from = all.len() / 3;
+        for line in all.iter().skip(from).take(110) {
+            eprintln!("LOG {line}");
+        }
+        eprintln!("LOG ----- of {}", all.len());
+        all.clear();
+    }
+
     extern "system" fn before(w: HWND, message: u32, a: WPARAM, l: LPARAM) -> LRESULT {
+        if message == WM_EXITSIZEMOVE {
+            told();
+        }
+        let more = if message == WM_NCCALCSIZE && a.0 != 0 {
+            // SAFETY: with a true `a` this message carries these.
+            let r = unsafe { &*(l.0 as *const NCCALCSIZE_PARAMS) };
+            // SAFETY: as Windows gives it, only read.
+            let f = unsafe { &*r.lppos };
+            format!(" {:?} was {:?} flags {:x}", r.rgrc[0], r.rgrc[1], f.flags.0)
+        } else if message == WM_WINDOWPOSCHANGED || message == 0x46 {
+            // SAFETY: this message carries it.
+            let f = unsafe { &*(l.0 as *const WINDOWPOS) };
+            format!(" {}x{} flags {:x}", f.cx, f.cy, f.flags.0)
+        } else {
+            String::new()
+        };
+        log(format!("{message:x}{more}"));
+        DEPTH.fetch_add(1, SeqCst);
+        let done = before2(w, message, a, l);
+        DEPTH.fetch_sub(1, SeqCst);
+        if matches!(message, WM_NCCALCSIZE | WM_WINDOWPOSCHANGED | 0x5 | 0xf | 0x214) {
+            log(format!("{message:x} done"));
+        }
+        done
+    }
+
+    extern "system" fn before2(w: HWND, message: u32, a: WPARAM, l: LPARAM) -> LRESULT {
         if WINDOW.load(SeqCst) == w.0 as isize {
             if message == WM_NCDESTROY {
                 // (the number may be another window's later)
