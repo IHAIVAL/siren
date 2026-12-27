@@ -91,24 +91,62 @@ class RenderWatchTest {
         assertEquals("    RenderThread: RenderThread not readable\n", RenderWatch.lines(none))
     }
 
-    /** This machine's own threads: one at work all the time and one asleep are told apart (Linux, as the phone). */
+    /** The threads of [tasks] watched for as long as [during] takes, once it is looked at. */
+    private fun watched(tasks: File, during: () -> Unit): RenderWatch.Sum {
+        RenderWatch.clearForTest(); RenderWatch.tasks = tasks; RenderWatch.start()
+        wait("it is there") { RenderWatch.renderThread() != null }
+        val s = RenderWatch.Sum()
+        RenderWatch.began(s, close = true)
+        wait("it is looked at") { synchronized(s) { s.looks > 0 || s.dark.isNotEmpty() } }
+        during()
+        RenderWatch.ends(s, System.nanoTime())
+        wait("it is over") { synchronized(s) { s.ways == 1 } }
+        return s
+    }
+
+    /** A thread of this program's own, called as the phone's, doing [work] again and again. */
+    private fun <T> ours(work: () -> Unit, then: (Thread) -> T): T {
+        val go = java.util.concurrent.atomic.AtomicBoolean(true)
+        val t = Thread({ while (go.get()) work() }, "RenderThread").apply { start() }
+        try { return then(t) }
+        // (the system has its thread a moment longer than Java has: the next one would have been looked for and this one found)
+        finally { go.set(false); t.join(); RenderWatch.clearForTest(); wait("it is gone") { RenderWatch.renderThread() == null } }
+    }
+
+    private fun share(s: RenderWatch.Sum) = synchronized(s) { (s.ranNs + s.waitedNs) / s.spanNs.toFloat() }
+
+    /**
+     * This machine's own threads: one at work all the time and one asleep are told apart (Linux, as the phone). The one at work
+     * is another program's. One of ours is made to stand still whenever Java stops its threads (to collect a full suite's
+     * garbage: 0.73 of the time at work on GitHub, 0.13 with one collection after another), and is then truly not at work. The
+     * phone's RenderThread is no thread of Java's and goes on.
+     */
     @Test fun aThreadAtWorkAndOneAsleepAreToldApart() {
         if (!File("/proc/self/task").isDirectory) return
-        fun ran(work: () -> Unit): Float {
-            RenderWatch.clearForTest(); RenderWatch.start()
-            val go = java.util.concurrent.atomic.AtomicBoolean(true)
-            val t = Thread({ while (go.get()) work() }, "RenderThread").apply { start() }
-            try {
-                wait("it is there") { RenderWatch.renderThread() != null }
-                val s = RenderWatch.Sum()
-                RenderWatch.began(s, close = true); Thread.sleep(200); RenderWatch.ends(s, System.nanoTime())
-                wait("it is over") { synchronized(s) { s.ways == 1 } }
-                return synchronized(s) { (s.ranNs + s.waitedNs) / s.spanNs.toFloat() }
-            // (the system has its thread a moment longer than Java has: the next one would have been looked for and this one found)
-            } finally { go.set(false); t.join(); wait("it is gone") { RenderWatch.renderThread() == null } }
-        }
-        val works = ran { }; val sleeps = ran { Thread.sleep(1) }
+        val sh = File(dir, "RenderThread")
+        java.nio.file.Files.createSymbolicLink(sh.toPath(), File("/bin/sh").toPath())
+        val p = ProcessBuilder(sh.path, "-c", "echo $$; while :; do :; done").start()
+        val works = try { share(watched(File("/proc/${p.inputStream.bufferedReader().readLine()}/task")) { Thread.sleep(600) }) } finally { p.destroyForcibly().waitFor() }
+        val sleeps = ours({ Thread.sleep(1) }) { share(watched(File("/proc/self/task")) { Thread.sleep(200) }) }
         assertTrue("at work $works of the time, asleep $sleeps", works > 0.8f && sleeps < 0.5f)
+    }
+
+    /** What a thread is said to have run is what its own clock says, however busy the machine is and whatever stops the thread. */
+    @Test fun whatIsSaidToHaveRunIsWhatTheThreadsOwnClockSays() {
+        if (!File("/proc/self/task").isDirectory) return
+        // (Android has no such thing, so it is not among the classes a test is compiled against)
+        val java = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
+        val clock = Class.forName("java.lang.management.ThreadMXBean").getMethod("getThreadCpuTime", Long::class.javaPrimitiveType)
+        ours({ }) { t ->
+            fun ran() = clock.invoke(java, t.id) as Long
+            var within = 0L
+            val before = ran()
+            val s = watched(File("/proc/self/task")) { val from = ran(); wait("it works") { ran() - from > 200_000_000L }; within = ran() - from }
+            val around = ran() - before
+            // (`schedstat` is brought up to date with the system's tick, a hundredth of a second at most)
+            val tick = 20_000_000L
+            assertTrue("said ${s.ranNs}, its clock $within to $around", s.ranNs in within - tick..around + tick)
+        }
     }
 
     @Test fun androidsWordGoesToTheMovementOfTheFrameWhicheverComesFirst() {
