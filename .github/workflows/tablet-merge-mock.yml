@@ -12,7 +12,17 @@ concurrency:
 jobs:
   stills:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shot:
+          - now ST_VOL=1
+          - m ST_VOL=1 ST_STOP=0.379
+          - mk ST_VOL=1 ST_STOP=0.379 ST_KEEP=1
+          - mr ST_VOL=1 ST_STOP=0.379 ST_RAIL=1
+          - mkr ST_VOL=1 ST_STOP=0.379 ST_KEEP=1 ST_RAIL=1
+          - mv ST_STOP=0.401
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -47,23 +57,36 @@ jobs:
         run: |
           chmod +x gradlew; pip install -q pillow
           export ST_COVERS=/tmp/covers
-          shoot() { N=$1; shift
-            env ST_OUT=/tmp/out ST_SET=$N "$@" ./gradlew -I mockup/tablet-merge/rig.gradle :next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionZzMergeTest' --console=plain < /dev/null > /tmp/$N.log 2>&1 || { echo "::error::$N failed"; FAIL=1; }
-            grep -aE '^e: |What went wrong|FAILED|PIXELCOPY|BUILD' -A3 /tmp/$N.log | head -40 | tee -a /tmp/summary.txt; }
-          while read -r line; do [ -n "$line" ] && shoot $line; done < mockup/tablet-merge/run.txt
-          exit ${FAIL:-0}
-      - name: Hand over (small JPEGs on this mock branch)
-        if: always()
+          set -- ${{ matrix.shot }}; N=$1; shift
+          run() { env ST_OUT=/tmp/out ST_SET=$N "$@" ./gradlew $R -I mockup/tablet-merge/rig.gradle :next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionZzMergeTest' --console=plain < /dev/null > /tmp/$N.log 2>&1; }
+          # (a repository's passing 404, kept in the cache, is asked for again)
+          OK=1; R=; run "$@" || { OK=0; if grep -qa 'was not found\|Could not \(resolve\|find\)' /tmp/$N.log; then sleep 15; R=--refresh-dependencies; run "$@" && OK=1; fi; }
+          grep -aE '^e: |What went wrong|FAILED|PIXELCOPY|BUILD' -A6 /tmp/$N.log | head -60 | tee /tmp/$N.summary.txt
+          ls /tmp/out; [ $OK = 1 ]
+      - if: always()
         run: |
-          mkdir -p mockup/tablet-merge/out && cp /tmp/summary.txt mockup/tablet-merge/out/ 2>/dev/null || true
+          mkdir -p /tmp/small; cp /tmp/*.summary.txt /tmp/small/
           python3 - <<'P'
           import glob, os, shutil
           from PIL import Image
           for p in glob.glob('/tmp/out/*'):
               n = os.path.basename(p)
-              if n.endswith('.png'): Image.open(p).convert('RGB').resize((2100, 1314), Image.LANCZOS).save('mockup/tablet-merge/out/' + n[:-4] + '.jpg', quality=88)
-              else: shutil.copy(p, 'mockup/tablet-merge/out/' + n)
+              if n.endswith('.png'): Image.open(p).convert('RGB').resize((2100, 1314), Image.LANCZOS).save('/tmp/small/' + n[:-4] + '.jpg', quality=88)
+              else: shutil.copy(p, '/tmp/small/' + n)
           P
+          echo "NAME=$(echo '${{ matrix.shot }}' | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'stills-${{ env.NAME }}', path: /tmp/small, retention-days: 7 }
+  hand-over:
+    needs: stills
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: mockup/tablet-merge/out, merge-multiple: true }
+      - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f mockup/tablet-merge/out && git commit -q -m "MOCK: stills" && { git pull -q --rebase; git push -q origin HEAD:claude/tablet-merge-mock; }
