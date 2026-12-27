@@ -86,5 +86,8 @@ class CanvasLookTest : PcDrawRig() {
 
     @Test fun book() { only("book"); assumeTrue(picture != null); ready(); win(1186, 754, 1.25f); walk("book") }
     @Test fun ally() { only("ally"); assumeTrue(picture != null); ready(); win(1280, 672, 1.5f); walk("ally") }
+    /** The window of the user's picture of 12-27, 2487 x 1484 px, at the two scales it may have. */
+    @Test fun large() { only("large"); assumeTrue(picture != null); ready(); win(1658, 989, 1.5f); walk("large") }
+    @Test fun near() { only("near"); assumeTrue(picture != null); ready(); win(1243, 742, 2f); walk("near") }
     @Test fun small() { only("small"); assumeTrue(picture != null); ready(); win(760, 560, 1.25f); walk("small") }
 }
