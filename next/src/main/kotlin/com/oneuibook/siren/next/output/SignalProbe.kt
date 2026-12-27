@@ -44,7 +44,7 @@ class SignalProbe(private val app: SirenApp) {
         val own = song == SignalFacts.Song.FILE || song == SignalFacts.Song.YTM
         // (of a song in Spotify's web player nothing is said but what Spotify's documents do; one that comes through the pipe has its own word)
         val piped = song == SignalFacts.Song.SPOTIFY && PipeVoice.plays.value
-        return SignalFacts(song, if (song == SignalFacts.Song.AWAY) s.output.name else "", if (own || piped) Quality.of(s) else null,
+        return SignalFacts(song, if (song == SignalFacts.Song.AWAY) Outputs.nameOf(s.output, app.link.peers.value) else "", if (own || piped) Quality.of(s) else null,
             // (Siren's crossfade is not for these: one song after the other comes through the same pipe)
             set = SignalFacts.Settings(if (piped) 0 else LocalSound.crossfadeMs(prefs) / 1000, if (own && t != null) gain(t.id.value) else 1f,
                 LocalSound.balance(prefs), LocalSound.pauseFadeMs(prefs) > 0, if (piped) PipeVoice.now?.volume ?: 1f else 1f),

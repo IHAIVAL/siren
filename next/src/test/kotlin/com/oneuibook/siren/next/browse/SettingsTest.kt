@@ -89,6 +89,15 @@ class SettingsTest {
         assertFalse(Updater.newer("junk", "0.1.0"))
     }
 
+    /** Dates since 12-27 (docs/VERSIONING.md): after every 3.x, by day, by the day's order, and over the new year with its zero. */
+    @Test fun dateVersionsComeInOrder() {
+        val all = listOf("3.15.0", "3.22.0", "26.1227.1", "26.1227.2", "26.1227.10", "26.1231.1", "27.0105.1", "27.0105.2", "27.1001.1", "28.0101.1")
+        for ((i, a) in all.withIndex()) for ((k, b) in all.withIndex()) assertEquals("$a after $b", i > k, Updater.newer(a, b))
+        val list = JSONArray(listOf("26.1231.1", "3.15.0", "27.0105.1").map { v -> JSONObject().put("tag_name", "next-v$v").put("assets", JSONArray()) })
+        assertEquals("the zero is kept in the name", "27.0105.1", Updater.pick(list, "3.15.0")?.version)
+        assertNull(Updater.pick(list, "27.0105.1"))
+    }
+
     @Test fun onlySirenNextReleasesWithAnApkAreOffered() {
         fun rel(tag: String, apk: Boolean = true, draft: Boolean = false) = JSONObject().put("tag_name", tag).put("draft", draft).put("body", "notes $tag")
             .put("html_url", "https://github.com/IHAIVAL/siren/releases/tag/$tag")

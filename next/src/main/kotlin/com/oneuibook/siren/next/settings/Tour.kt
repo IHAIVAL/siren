@@ -184,8 +184,8 @@ object News {
     /** The version whose news [DECK] tells, not the app's own (3.8.3): raised with new cards, so old ones don't open again. */
     val CURRENT: String = key("3.15.0")
 
-    /** "3.10" after "3.9"; nothing seen is before all. */
-    private fun order(key: String?): Int = key?.split('.')?.map { it.toIntOrNull() ?: 0 }?.let { it[0] * 1000 + (it.getOrNull(1) ?: 0) } ?: -1
+    /** "3.10" after "3.9", "27.0105" after "26.1231" (the second part goes up to 1231); nothing seen is before all. */
+    private fun order(key: String?): Int = key?.split('.')?.map { it.toIntOrNull() ?: 0 }?.let { it[0] * 10_000 + (it.getOrNull(1) ?: 0) } ?: -1
 
     /** After an update, once: the tour seen before and these cards not. Never under Robolectric unless asked. */
     fun shouldAutoShow(prefs: SharedPreferences, current: String = CURRENT): Boolean {

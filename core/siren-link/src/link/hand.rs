@@ -90,7 +90,14 @@ impl Desk {
         }
         if let Some(s) = self.current(STATE_NEXT + 1, 0) {
             let own = self.me.shell.spotify_quality();
-            let s = self.me.store.with(|st| session::with_quality(s, st, own));
+            let stand_in = match self.me.here.queue() {
+                Queue::Shared { stand_in, .. } => stand_in,
+                _ => None,
+            };
+            let s = self
+                .me
+                .store
+                .with(|st| session::with_quality(s, st, own, stand_in.as_deref()));
             for w in self.watchers.clone() {
                 self.talk(|h, now| h.state(&w, &s, now));
             }
@@ -108,7 +115,9 @@ impl Desk {
         let queue = self.me.here.queue();
         let cut = (max, before);
         self.me.store.with(|st| match &queue {
-            Queue::Shared { queue, index, playlist } => {
+            Queue::Shared {
+                queue, index, playlist, ..
+            } => {
                 let q = SharedQueue {
                     queue,
                     index: *index,

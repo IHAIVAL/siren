@@ -258,6 +258,17 @@ class OutputsTest {
         assertTrue(Row.Connect(laptop, true) in list(laptop.plays(), listOf(pc(told = "Siren PC (6167)")), web, laptop))
     }
 
+    /** User 12-27, "Siren PC (…)" in one place of the player and the PC's own name in another: every place asks for the one name. */
+    @Test fun aDeviceHasOneNameEverywhere() {
+        for ((sirens, name) in listOf(listOf(pc(told = "Siren PC (6167)")) to pc().name, emptyList<com.oneuibook.siren.next.core.ffi.Peer>() to "Siren PC (6167)"))
+            for (d in listOf(web, hifi)) {
+                assertEquals(name, Outputs.nameOf(d.plays(), sirens))
+                assertEquals(name, Outputs.label(d.plays(), speaker, sirens = sirens).name)
+                assertEquals(name, RemoteRoute.spot(d.plays(), sirens)!!.name)
+            }
+        assertEquals("", Outputs.nameOf(OutputDevice.THIS_PHONE, listOf(pc())))
+    }
+
     /** The name under the player is the row's, and so is the icon. */
     @Test fun theLabelIsTheRowOfTheListThatPlays() {
         for (d in listOf(web, hifi)) for (p in listOf(pc(), pc(told = "Siren PC (6167)")))

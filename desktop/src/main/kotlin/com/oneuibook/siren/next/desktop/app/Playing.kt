@@ -164,6 +164,7 @@ internal fun PcApp.hearsSpotify() = object : OneSpotifyDevice.Listener {
         }
     }
     override fun onNothingLoaded() = goOn()
+    override fun onQuality() = link.tellOfMe()
     // (as the web player's refusals below: a seek goes once more, and only then it is said)
     override fun onRefused(command: String) {
         val quiet = !connect.inAppActive || connect.quietErrors()
