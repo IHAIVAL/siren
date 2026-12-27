@@ -236,10 +236,11 @@ object LibraryColumn {
     /**
      * How much of its names there is beside pages with an [area], 0 (a rail) .. 1: all or nothing with the handle on a line
      * ([lines]: the areas there, [SplitShare.pageWidths]), and as far from the one to the other as the handle is between two.
+     * Drawn on past the outermost ones, where it does not rest, it has what it has there.
      */
     fun names(area: Float, lines: List<Float>): Float {
         fun at(a: Float) = if (named(a)) 1f else 0f
-        val (wide, narrow) = lines.zipWithNext().firstOrNull { (a, b) -> area < a && area > b } ?: return at(area)
+        val (wide, narrow) = lines.zipWithNext().firstOrNull { (a, b) -> area < a && area > b } ?: return at(if (lines.isEmpty()) area else area.coerceIn(lines.last(), lines.first()))
         return lerp(at(narrow), at(wide), (area - narrow) / (wide - narrow))
     }
     /** How wide it is with that much of them. */

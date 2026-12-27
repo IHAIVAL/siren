@@ -441,7 +441,9 @@ object Layout {
             val v = wide ?: SplitShare.wide(kind, win, at)
             val k = if (on) maxOf(q.lyrics, q.sheet) else 1f
             if (v >= 1f || k <= 0f) return wideForm(w, q)
-            fun open(q: Progress) = between(beside(if (on) minOf(w, span * lines[0]) else w, false, q), wideForm(if (on) maxOf(w, span * lines[1]) else w, q), v, opening = true)
+            // (a record or a frame is as large under a panel over it as it was alone: drawn once, not anew on the panel's way)
+            val foot = if (on) wideForm(minOf(w, span * lines[0]), q.copy(lyrics = 0f, sheet = 0f)).coverFoot else null
+            fun open(q: Progress) = between(beside(if (on) minOf(w, span * lines[0]) else w, false, q).let { if (foot != null) it.copy(coverFoot = foot) else it }, wideForm(if (on) maxOf(w, span * lines[1]) else w, q), v, opening = true)
             return if (k >= 1f) open(q) else over(wideForm(w, q.copy(lyrics = 0f, sheet = 0f)), open(q.copy(lyrics = q.lyrics / k, sheet = q.sheet / k)), open(q), k, v, q.sheet * (1f - v))
         }
         // (12-27, user "자동전개할때 너무 팍팍 바뀌는데": a panel that widens the pane has the two rests alone to go between, the
