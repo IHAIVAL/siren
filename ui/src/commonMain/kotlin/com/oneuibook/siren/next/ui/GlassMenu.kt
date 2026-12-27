@@ -91,8 +91,12 @@ class MenuEntry(
     val dim: Boolean = false,
     /** A small line under the title, cut off where it ends (the PC's menus draw it). */
     val under: String? = null,
+    val kind: Kind = Kind.ROW,
     val run: () -> Unit = {},
-)
+) {
+    /** A row to press; or words that are not: what the rows under them are ([HEAD]), or something said ([NOTE]). */
+    enum class Kind { ROW, HEAD, NOTE }
+}
 
 /**
  * The app's one menu (docs/NEXT_FIX_PLAN.md 17–23; old GlassMenu.java): a glass popover that grows out of the button
@@ -212,12 +216,15 @@ fun MenuLayer(host: MenuHost, dark: Boolean, modifier: Modifier = Modifier.fillM
             is MenuHost.Pop -> Popover(host, s, host.key, dark)
             is MenuHost.BottomSheet -> {
                 val k = host.key
-                var tick by remember(k) { mutableStateOf(0) }
-                Sheet(key = "menu$k", title = s.title, subtitle = s.subtitle, art = s.art, onClose = { host.gone(k) }) { dismiss ->
-                    s.entries.forEach { e ->
-                        val title = remember(e, tick) { if (tick == 0) e.title else e.retitle?.invoke() ?: e.title }
-                        SheetRow(title, e.icon ?: BIcon.NOTE, color = if (e.checked) ACCENT else null) {
-                            if (e.stays) { e.run(); tick++ } else { dismiss(); e.run() }
+                // (one opened from another's row stands by itself: the first, closed as it leaves, closed the second too)
+                androidx.compose.runtime.key(k) {
+                    var tick by remember(k) { mutableStateOf(0) }
+                    Sheet(key = "menu$k", title = s.title, subtitle = s.subtitle, art = s.art, onClose = { host.gone(k) }) { dismiss ->
+                        s.entries.forEach { e ->
+                            val title = remember(e, tick) { if (tick == 0) e.title else e.retitle?.invoke() ?: e.title }
+                            SheetRow(title, e.icon ?: BIcon.NOTE, color = if (e.checked) ACCENT else null) {
+                                if (e.stays) { e.run(); tick++ } else { dismiss(); e.run() }
+                            }
                         }
                     }
                 }
@@ -294,7 +301,7 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
                 Column((if (host.closing) Modifier.scrolledAsIs(scroll) else Modifier.verticalScroll(scroll)).padding(top = if (s.heading != null) 0.dp else 6.dp, bottom = 6.dp)) {
                     // (b52 QA: a step on one row (size −) changes what its pair (size +) says too: every row reads its title again)
                     var tick by remember(key) { mutableStateOf(0) }
-                    s.entries.forEach { e -> PopRow(e, anyCheck, fg, tick, taps = !host.closing) { if (e.stays) { e.run(); tick++ } else { host.dismiss(); e.run() } } }
+                    s.entries.forEach { e -> if (e.kind != MenuEntry.Kind.ROW) PopWords(e, textStart, popText2(dark)) else PopRow(e, anyCheck, fg, tick, taps = !host.closing) { if (e.stays) { e.run(); tick++ } else { host.dismiss(); e.run() } } }
                 }
             }
             if (LocalDesk.current != null) Box(Modifier.matchParentSize().padding(top = if (s.heading != null) 36.dp else 14.dp, bottom = 14.dp), contentAlignment = Alignment.CenterEnd) {
@@ -345,6 +352,14 @@ private fun pivot(s: MenuHost.Pop, target: Rect, host: MenuHost): Float {
 private fun Modifier.scrolledAsIs(scroll: ScrollState): Modifier = clipToBounds().layout { m, c ->
     val p = m.measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity))
     layout(p.width, p.height.coerceIn(c.minHeight, c.maxHeight)) { p.place(0, -scroll.value) }
+}
+
+/** Words among a popover's rows, small and faint, from where the rows' titles begin; a touch on them does nothing. */
+@Composable
+private fun PopWords(e: MenuEntry, start: Float, color: Color) {
+    val head = e.kind == MenuEntry.Kind.HEAD
+    BasicText(e.title, Modifier.fillMaxWidth().padding(start = start.dp, end = 18.dp, top = if (head) 10.dp else 6.dp, bottom = if (head) 4.dp else 10.dp),
+        style = TextStyle(color = color, fontSize = 13.sp, fontWeight = if (head) FontWeight.SemiBold else null), maxLines = if (head) 1 else 3, overflow = TextOverflow.Ellipsis)
 }
 
 /**

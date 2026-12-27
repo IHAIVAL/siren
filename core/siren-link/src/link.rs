@@ -17,6 +17,7 @@ use crate::{code, pair, random};
 use siren_play::Store;
 use siren_play::host::Far;
 use siren_play::song::PhoneSong;
+use siren_play::spotify;
 use siren_play::state::{Quality, Repeat, State};
 use siren_sync::entry::Playlist;
 use siren_text::json::{Object, Value};
@@ -81,6 +82,7 @@ pub struct About {
     pub form: String,
     pub app: String,
     pub spotify_device: String,
+    pub spotify_name: String,
 }
 
 /// The app and the system around the link.
@@ -100,6 +102,8 @@ pub trait Shell: Lender {
     /// all the dialling itself, for a system that asks the person about every program with an open port.
     fn listens(&self) -> bool;
     fn about(&self) -> About;
+    /// What this device's own Spotify player gets its song in; None: not known (yet).
+    fn spotify_quality(&self) -> Option<Quality>;
     fn secret(&self) -> Option<Vec<u8>>;
     /// Keeps the group's secret, in place of any before, and switches the link on.
     fn keep_secret(&self, secret: &[u8]);
@@ -157,7 +161,7 @@ pub enum Pairing {
 }
 
 /// What the screens show of the link.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Status {
     /// The user's other Sirens in reach.
     pub peers: Vec<Peer>,
@@ -261,7 +265,7 @@ struct Sent {
 }
 
 impl Sent {
-    fn of(st: &State) -> Self {
+    fn of(st: &State, own_spotify: Option<Quality>) -> Self {
         Self {
             track: st.track.as_ref().map(|t| t.id.clone()),
             playing: st.playback.playing,
@@ -270,7 +274,7 @@ impl Sent {
             place: st.context.uri.clone(),
             seek_mark: st.playback.seek_mark,
             next: st.up_next.iter().take(3).map(|t| t.id.clone()).collect(),
-            quality: session::quality_of(st),
+            quality: session::quality_of(st, own_spotify),
         }
     }
 }
@@ -638,6 +642,22 @@ impl Link {
                 d.resume_here();
             }
         });
+    }
+
+    // ---- a song on another Siren's own Spotify player, which this device sees on Spotify Connect
+
+    /// `to` presses `what` for its Spotify player; nothing is handed over, and this device is no remote. False: `to` is not in
+    /// reach.
+    pub fn press(&self, to: &str, what: spotify::Press) -> bool {
+        let there = hold(&self.shared.now).peers.iter().any(|p| p.id == to);
+        if there {
+            let to = to.to_owned();
+            self.run(move |d| {
+                let (cmd, arg) = hand::button(what);
+                d.talk(|h, now| h.cmd_spotify(&to, cmd, arg, now));
+            });
+        }
+        there
     }
 
     // ---- song files sent to be kept
@@ -1070,18 +1090,21 @@ impl Desk {
             form: a.form,
             app: a.app,
             spotify_device: a.spotify_device,
+            spotify_name: a.spotify_name,
             // (over the Wi-Fi's own sockets: another carrier has no lanes)
             files: self.net.is_some(),
             ..Peer::default()
         };
         // (a remote does not offer its song: the device playing it does)
         if self.remote.is_none() {
+            let own = self.me.shell.spotify_quality();
             self.me.store.with(|s| {
                 if let Some(t) = &s.track {
                     p.title.clone_from(&t.title);
                     p.artist.clone_from(&t.artist);
                     p.playing = s.playback.playing;
                 }
+                p.sounds = session::sounds(s, own);
             });
         }
         self.talk(|h, now| h.set_me(p, now));

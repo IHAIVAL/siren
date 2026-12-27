@@ -96,8 +96,14 @@ val LocalItemMenu = staticCompositionLocalOf<((BrowseItem) -> Unit)?> { null }
 class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, private val me: () -> String?) {
     /** The song whose menu is open. */
     var item by mutableStateOf<BrowseItem?>(null)
+    /** What the page it was opened on adds under it ([open]). */
+    var more: List<MenuEntry> = emptyList()
+        private set
     /** The song being added to a playlist (the playlist picker is open). */
     var picking by mutableStateOf<BrowseItem?>(null)
+    /** Which of several artists to go to ([ArtistPick]): what they made, and a row for each. */
+    class Choice(val title: String, val subtitle: String, val art: String?, val rows: List<MenuEntry>)
+    var choosing by mutableStateOf<Choice?>(null)
     /**
      * Songs being added to a shared playlist (old addToUnifiedPlaylistDialog: the app's playlists, then my Spotify ones);
      * one song from its menu or the player's ＋, or a whole album or playlist page.
@@ -141,8 +147,8 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     fun say(@StringRes text: Int, arg: String = "") { noticeText = null; notice = text; noticeArg = arg; noticeKey++ }
     fun say(text: String) { noticeText = text; notice = R.string.action_failed; noticeArg = ""; noticeKey++ }
 
-    fun open(it: BrowseItem) { item = it }
-    fun close() { item = null }
+    fun open(it: BrowseItem, more: List<MenuEntry> = emptyList()) { this.more = more; item = it }
+    fun close() { item = null; more = emptyList() }
 
     fun addToQueue(it: BrowseItem) = io.execute {
         runCatching { spotify.change("POST", "/me/player/queue?uri=" + SpotifyBrowse.enc(it.uri)) }
@@ -312,8 +318,7 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
             val app = c.applicationContext as? com.oneuibook.siren.next.SirenApp
             if (!SHARE_PICTURES || app == null || !pictured(it)) return shareLink(c, link)
             val now = app.store.value.track?.takeIf { t -> t.id.local == it.id }
-            // (a YouTube Music row's line says more than who sings it)
-            val by = if (com.oneuibook.siren.next.ytm.Ytm.isYtm(it)) it.artistName.ifEmpty { it.subtitle } else it.subtitle
+            val by = ByLine.of(it)
             app.sharing = ShareJob(it.title, by, it.bigImage ?: it.image, now, link = link, song = now ?: songOf(it, by))
             return true
         }
@@ -452,7 +457,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
                 m.open(Route.Detail(BrowseItem("album", it.albumUri.substringAfterLast(':'), it.albumUri, it.albumName)))
             })
             if (it.artistUri.isNotEmpty()) add(Entry(goAr, BIcon.ARTIST) {
-                m.open(Route.Artist(BrowseItem("artist", it.artistUri.substringAfterLast(':'), it.artistUri, it.artistName)))
+                m.goArtist(it.artists.filter { x -> x.uri.isNotEmpty() }.ifEmpty { listOf(ByArtist(it.artistName, it.artistUri)) }, false, it.title, it.subtitle, it.image)
             })
             if (it.isTrack) add(Entry(radio, BIcon.INFINITY) {
                 menu.radio(it) { p ->
@@ -476,9 +481,10 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
         val others = remember(it) { m.elsewhere?.sources(it).orEmpty() }
         val elsewhere = stringResource(R.string.play_elsewhere)
         MenuSheet(key = it.uri, title = it.title, subtitle = it.subtitle, art = it.image,
-            rows = if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) { menu.close() }
+            rows = (if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) + menu.more) { menu.close() }
     }
     menu.elsewhere?.let { x -> m.elsewhere?.let { ElsewhereSheet(m, a, x, it) } }
+    menu.choosing?.let { c -> MenuSheet("by:" + c.hashCode(), c.title, c.subtitle, c.art, c.rows) { if (menu.choosing === c) menu.choosing = null } }
     menu.picking?.let { song -> PlaylistPicker(m, song) }
     menu.sharing?.let { pick -> SharedPicker(m, pick) }
     menu.giving?.let { pick -> (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.giving?.let { GiveSheet(menu, it, pick) } }
@@ -715,16 +721,16 @@ internal fun SheetRow(title: String, icon: BIcon, art: String? = null, color: Co
     }
 }
 
-/** The notice line at the bottom of the pane, for two seconds. */
+/** The notice line at the bottom of the pane, [foot] dp over its edge, for two seconds. */
 @Composable
-fun Notice(menu: ItemMenu) {
+fun Notice(menu: ItemMenu, foot: Float = 96f) {
     val look = LocalLook.current
     val id = menu.notice ?: return
     val a = remember { Animatable(0f) }
     LaunchedEffect(menu.noticeKey) {
         a.animateTo(1f, tween(180)); delay(2000); a.animateTo(0f, tween(220))
     }
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 96.dp), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = foot.dp), contentAlignment = Alignment.BottomCenter) {
         BasicText(menu.noticeText ?: if (menu.noticeArg.isEmpty()) stringResource(id) else stringResource(id, menu.noticeArg),
             Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12f }.widthIn(max = 360.dp)
                 .then(if (LocalDesk.current != null) Modifier.noteGround(look.dark) else Modifier.background(if (look.dark) Color(0xF02C2C2E) else Color(0xF0FFFFFF), RoundedCornerShape(20.dp)))

@@ -80,6 +80,51 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
     private var statusInset = 0f
     private var phone = false
 
+    // ---- what the cover stands as (look/CoverLook) ----
+    private var look = CoverLook.FULL
+    private var lookK = 0f
+    private var turn = 0f
+    private var foot = 0f
+    private var wide = 1f
+    private val roomR = RectF()
+    /** Whether the cover rests, so that a record is made for the size it has here. */
+    private var stands = true
+    private val shapes by lazy(LazyThreadSafetyMode.NONE) { CoverShapes(changed) }
+
+    /**
+     * The cover is drawn from now on as [look], as much as [k] says (0: the full cover with its mirror, as without one; between,
+     * the one over the other). [turn]: how far a record's label is turned, degrees; NaN: it is drawn by itself, over this. [foot]: the
+     * share of the cover's height, from its foot up, that is not the look's; [wide]: how many of the cover's widths it has room for.
+     */
+    fun look(look: CoverLook, k: Float, turn: Float = 0f, foot: Float = 0f, wide: Float = 1f) {
+        this.look = if (k <= 0.004f) CoverLook.FULL else look
+        lookK = if (this.look == CoverLook.FULL) 0f else k.coerceAtMost(1f)
+        this.turn = turn; this.foot = foot; this.wide = wide
+    }
+
+    /** What a record or a frame has of the cover's box [r]. */
+    private fun room(r: RectF, inset: Float): RectF = roomR.apply {
+        val x = r.width() * (wide - 1f) / 2f
+        set(r.left - x, CoverForm.top(r.top, inset), r.right + x, CoverForm.foot(r.top, r.bottom, foot))
+    }
+
+    /** [k] of the mirror, less what stands without one: behind a record or a frame lies the album's background as it is. */
+    private fun mirrorBy(k: Float): Float = if (look == CoverLook.FULL) k else max(0f, k - lookK)
+
+    /** The cover in [r] as it stands, at strength [a]; the full one's [halves] and [shown] as in [drawCover]. */
+    fun drawFace(c: Canvas, cover: Bitmap, r: RectF, a: Float, inset: Float, density: Float, halves: Halves? = null, shown: Float = 1f) {
+        if (lookK < 0.996f) drawCover(c, cover, r, a * (1f - lookK), halves, shown)
+        if (look == CoverLook.FULL) return
+        val full = if (stands) room(pourArt, inset).let { CoverForm.disc(it.width(), it.height()) } else 0f
+        shapes.draw(c, look, cover, room(r, inset), density, a * lookK, turn, full, shown)
+    }
+
+    /** [drawFace] alone, with nothing behind it: a picture on its way, a place that has a ground of its own. */
+    fun drawAlone(c: Canvas, cover: Bitmap, r: RectF, a: Float, inset: Float, density: Float, halves: Halves? = null, shown: Float = 1f) {
+        pourArt.set(r); stands = true
+        drawFace(c, cover, r, a, inset, density, halves, shown)
+    }
+
     /**
      * Draws the stage for [cover] in [pane] (px, the player's rect) with the cover at [cover]Rect. [phone]: a
      * one-column player, old fullBleed (the mirror under the cover melts over its whole length, [alongMelt]). [k]: the whole stage's strength; [mirrorK]: the mirrors'.
@@ -105,17 +150,17 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
              k: Float, mirrorK: Float, dark: Boolean, pour: Float, pourAt: RectF?, coverK: Float, left: Float) {
         rect.set(pane); art.set(coverRect)
         this.pour = pour; pourArt.set(pourAt ?: coverRect)
-        this.density = density; this.statusInset = statusInset; this.phone = phone
+        this.density = density; this.statusInset = statusInset; this.phone = phone; stands = !pourMoves
         val clip = c.save()
         c.clipRect(rect)
         try {
             back(c, cover, k, dark)
-            val a = k * mirrorK
+            val a = k * mirrorBy(mirrorK)
             if (a > 0.004f && sheet != null) {
                 if (a < 0.999f) { val fl = c.saveLayerAlpha(rect, (255f * a).roundToInt()); mirrors(c, cover, sheet); c.restoreToCount(fl) }
                 else mirrors(c, cover, sheet)
             }
-            if (left >= 0f) leftBehind(c, cover, left) else if (coverK > 0.004f) drawCover(c, cover, art, coverK)
+            if (left >= 0f) leftBehind(c, cover, left) else if (coverK > 0.004f) drawFace(c, cover, art, coverK, statusInset, density)
         } finally { c.restoreToCount(clip) }
     }
 
@@ -181,9 +226,10 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         c.clipRect(rect)
         try {
             back(c, cover, 1f, dark)
-            if (phone && sheet != null && mirrorK > 0.004f) {
+            val a = mirrorBy(mirrorK)
+            if (phone && sheet != null && a > 0.004f) {
                 c.clipOutRect(art); c.clipOutRect(this.edges)
-                if (mirrorK < 0.999f) { val fl = c.saveLayerAlpha(rect, (255f * mirrorK).roundToInt()); mirrors(c, cover, sheet); c.restoreToCount(fl) }
+                if (a < 0.999f) { val fl = c.saveLayerAlpha(rect, (255f * a).roundToInt()); mirrors(c, cover, sheet); c.restoreToCount(fl) }
                 else mirrors(c, cover, sheet)
             }
         } finally { c.restoreToCount(clip) }
@@ -205,17 +251,18 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
      * sheet has the cover in its middle, so a second one of it stood there; the stage's plain background there ended in
      * hard lines against the mirror. The mirror is sharp where it meets the cover, so as the cover leaves ([left] 0..1)
      * the blur also runs out over it, mirrored as it is and fading ([SPILL] of the cover's side): no line at the cover's foot.
-     * Where a video stood it is the whole picture's place ([edges]).
+     * Where a video stood it is the whole picture's place ([edges]). Round a record or a frame the background shows as it is: it
+     * leaves nothing behind.
      */
     private fun leftBehind(c: Canvas, cover: Bitmap, left: Float) {
-        if (cover.isRecycled) return
+        if (cover.isRecycled || lookK > 0.996f) return
         if (left > 0.004f) {
             val x = edges.width() * SPILL; val y = edges.height() * SPILL
             spillAt.set(edges.left - x, edges.top - y, edges.right + x, edges.bottom + y)
-            softPaint.alpha = (255f * left.coerceAtMost(1f)).roundToInt()
+            softPaint.alpha = (255f * left.coerceAtMost(1f) * (1f - lookK)).roundToInt()
             c.drawBitmap(spill(cover), null, spillAt, softPaint)
         }
-        softPaint.alpha = 255
+        softPaint.alpha = (255f * (1f - lookK)).roundToInt()
         c.drawBitmap(soft(cover), null, edges, softPaint)
     }
 
@@ -407,7 +454,7 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         if (halves != null) {
             val x = r.left + (r.width() - cover.width * s) / 2f; val y = r.top + (r.height() - cover.height * s) / 2f
             coverAt.set(x, y, x + cover.width * s, y + cover.height * s)
-            halves.draw(c, cover, coverAt, shown)
+            halves.draw(c, cover, coverAt, shown, a)
         }
         else c.drawBitmap(cover, coverM, coverP)
         c.restoreToCount(sv)

@@ -63,6 +63,24 @@ class BackupTest {
         assertFalse(b.contains("refresh_token"))
     }
 
+    @Test fun whatLiesBehindThePagesComesAlong() {
+        val a = prefs("bk_ground")
+        Ground.set(a, Ground.NONE); Ground.setStrength(a, 40)
+        val b = prefs("bk_ground2")
+        SettingsBackup(b, null).import(SettingsBackup(a, null).export())
+        Ground.load(b)
+        assertEquals(Ground.NONE to 40, Ground.now to Ground.strength)
+        // (one made before 3.20.0: the wash was on or off, and the phone's own colours are what "on" is here)
+        for ((old, now) in listOf(true to Ground.COLOUR, false to Ground.NONE)) {
+            val file = JSONObject().put("format", SettingsBackup.FORMAT).put("prefs", JSONObject().put(Ground.OLD, JSONObject().put("t", "b").put("v", old)))
+            assertEquals(1, SettingsBackup(b, null).import(file))
+            Ground.load(b)
+            assertEquals("$old", now, Ground.now)
+            assertFalse(b.contains(Ground.OLD))
+        }
+        Ground.load(prefs("bk_ground3"))
+    }
+
     /** What a device keeps of its own among the settings, as 3.17.1 wrote it into a backup. */
     private val own: Map<String, Any> = mapOf(
         Link.PREF_ID to "aaaaaaaaaaaa", Link.PREF_NAME to "Phone",

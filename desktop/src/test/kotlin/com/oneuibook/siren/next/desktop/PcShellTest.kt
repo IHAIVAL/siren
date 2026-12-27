@@ -5,6 +5,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
+import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.TABLE_FROM
 import com.oneuibook.siren.next.browse.Tab
@@ -250,6 +251,19 @@ class PcShellTest : PcWindowRig() {
         }
     }
 
+    /** The play bar's parts keep apart with the largest letters the settings give, at the widths where it lets things go. */
+    @Test fun `large letters do not run into each other on the play bar`() {
+        songs(); sing(); play()
+        try {
+            for (k in listOf(Fonts.SCALE_MAX, Fonts.SCALE_MIN)) for (w in listOf(1920, 1344, 1343, 1300, 1280, 1236, 1235, 1186, 1172, 1171, 1164, 1163, 1100, 1024, 1023, 960, 912, 911, 880, 860, 759, 720)) {
+                EventQueue.invokeAndWait { Fonts.setScale(app.prefs, k); scene.close(); scene = window(w, 700) }
+                shot("letters_${k}_$w", 1f)
+                val all = parts(TAG_BAR)
+                for ((i, a) in all.withIndex()) for (b in all.drop(i + 1)) a.second.intersect(b.second).let { x -> assertFalse("$k $w: $a over $b", x.width > 1f && x.height > 1f) }
+            }
+        } finally { EventQueue.invokeAndWait { Fonts.setScale(app.prefs, 100) } }
+    }
+
     @Test fun `the lyrics and the queue open in the panel, and shut by the same button`() {
         songs(); sing(); play()
         shot("panel_before", 1f)
@@ -409,10 +423,14 @@ class PcShellTest : PcWindowRig() {
         assertEquals(Sizes.SIDE, ShellState.side(1100f, false))
         assertEquals(Sizes.SIDE_FOLDED, ShellState.side(1099f, false))
         // (however wide the panel was drawn, the page's songs stand in their table)
-        for (w in listOf(1100f, ShellState.BESIDE)) assertTrue("$w", ShellState.page(w, false, Sizes.PANEL_MAX.toFloat()) >= TABLE_FROM)
+        for (w in listOf(1920f, 1186f, 1100f, ShellState.BESIDE)) for (folded in listOf(false, true)) {
+            val panel = minOf(Sizes.PANEL_MAX.toFloat(), ShellState.panelMost(w, ShellState.side(w, folded)))
+            assertTrue("$w $folded: $panel", panel >= Sizes.PANEL_MIN && ShellState.page(w, ShellState.side(w, folded), panel) >= Sizes.PAGE_MIN && Sizes.PAGE_MIN >= TABLE_FROM)
+        }
+        assertEquals("a wide window's panel", 640f, ShellState.panelMost(1920f, Sizes.SIDE), 0f)
         // (under it the panel lies over the page, which keeps its width)
-        assertEquals(ShellState.page(860f, false, null), ShellState.page(860f, false, 320f), 0f)
-        assertEquals(320f + Sizes.GAP, ShellState.page(1280f, false, null) - ShellState.page(1280f, false, 320f), 0f)
+        assertEquals(ShellState.page(860f, ShellState.side(860f, false), null), ShellState.page(860f, ShellState.side(860f, false), 320f), 0f)
+        assertEquals(320f + Sizes.GAP, ShellState.page(1280f, ShellState.side(1280f, false), null) - ShellState.page(1280f, ShellState.side(1280f, false), 320f), 0f)
         val s = app.shell
         s.widen(100f, true)
         assertEquals(Sizes.PANEL_MIN.toFloat(), s.panelW, 0f)

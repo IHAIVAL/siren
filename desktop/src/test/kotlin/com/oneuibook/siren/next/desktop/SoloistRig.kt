@@ -2,6 +2,8 @@ package com.oneuibook.siren.next.desktop
 
 import com.oneuibook.siren.next.desktop.ffi.Signature
 import com.oneuibook.siren.next.spotify.Device
+import com.oneuibook.siren.next.spotify.soloist.SoloistTimes
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -115,8 +117,8 @@ abstract class SoloistRig : SoloistStage(Files.createTempDirectory("soloist").to
     @Volatile var listed: List<Device>? = listOf(Device("phone", "거실 폰", "Smartphone"), Device(id, Pc.connectName, "Speaker"))
     val kept = object : SpotifySoloist.Kept { @Volatile override var id = "" }
     open val times = SoloistTimes(login = 150, again = listOf(50, 80, 110), looks = listOf(20, 20, 20), looksLater = 60, answer = 300)
-    val soloist: SpotifySoloist by lazy {
-        SpotifySoloist(files, { listed ?: throw java.io.IOException("no network") }, { signed }, later, times, kept, File(dir, "soloist-probe"))
+    val soloist: PcSoloist by lazy {
+        PcSoloist(files, { listed ?: throw java.io.IOException("no network") }, { signed }, later, times, kept, File(dir, "soloist-probe"))
     }
 
     @After fun end() {

@@ -76,10 +76,12 @@ internal fun SongWords.now(app: PcApp, s: PlayerState): Long = app.lyricClock.at
 
 /**
  * The playing song's lyrics, their lines drawn by the player's own part, in the colour of the ground they stand on, with what belongs to
- * them at the foot. [whole]: over the whole window, in its size.
+ * them at the foot. [whole]: over the whole window, in its size. [few]: a few lines under the small window's cover, as much smaller and
+ * with nothing at the foot, and only words that are timed; [none] stands there without them. They are no way through the song: a
+ * press there moves the window.
  */
 @Composable
-internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier, whole: Boolean = false) = BoxWithConstraints(modifier.fillMaxSize()) {
+internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier, whole: Boolean = false, few: Boolean = false, none: @Composable () -> Unit = {}) = BoxWithConstraints(modifier.fillMaxSize()) {
     val app = p.app
     val look = LocalLook.current
     val sizes by app.browse.lyrics.sizes.collectAsState()
@@ -88,8 +90,9 @@ internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier
     val (state, raw, words) = Triple(song.state, song.raw, song.words)
     val off = song.off
     val size = if (whole) LyricsPrefs.Size.MAIN_PAGE else LyricsPrefs.Size.COVER_PAGE
-    val style = remember(sizes, size) { LyricsStyle.ofSp(app.browse.lyrics.sp(size)) }
+    val style = remember(sizes, size, few) { LyricsStyle.ofSp(app.browse.lyrics.sp(size).let { if (few) (it * FEW).coerceIn(14f, 22f) else it }) }
     val h = maxHeight.value
+    if (few && words?.synced != true) { none(); return@BoxWithConstraints }
     if (words == null) {
         if (state == LyricsFor.Looking || state == LyricsFor.None || t == null)
             Note(stringResource(if (t == null) R.string.pc_nothing else if (state == LyricsFor.None) R.string.lyrics_not_found else R.string.lyrics_looking), Modifier.align(Alignment.Center).padding(horizontal = 20.dp))
@@ -101,6 +104,10 @@ internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier
     val line: ((Boolean) -> (@Composable () -> Unit)?) = { first -> source?.let { l -> { LyricsSourceLine(l, top = first) { app.lyricsInfo = t } } } }
     // (the lines are drawn in white for the phone's dark player: on a light ground each keeps its strength in the ground's ink)
     val tint = remember(look.dark) { if (look.dark) null else ColorFilter.tint(look.text) }
+    if (few) {
+        LyricsPage(lines, { song.now(app, s) }, {}, Modifier.fillMaxSize().graphicsLayer { colorFilter = tint }.testTag(TAG_LYRICS), anchor = minOf(h * FEW_ANCHOR, h / 2f - FEW_LINE).coerceAtLeast(0f).dp, style = style)
+        return@BoxWithConstraints
+    }
     // (the line's own menu, at the mouse)
     val menus = LocalMenus.current
     val share: (List<LyricsTimeline.Shown>, Int) -> Unit = { page, i -> menus?.pop(listOf(MenuEntry(app.getString(R.string.lyrics_share), BIcon.LINK) { shareLine(app, t, words, page, i) })) }
@@ -114,6 +121,12 @@ internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier
         if (words.hasPron) Small("Sing", s.singOn) { app.toggleSing() }
     }
 }
+
+/** How large the small window's lines are beside the panel's, and how far down of their place the sung one stands; in the middle where there is room for it alone. */
+private const val FEW = 17f / LyricsLook.SP
+private const val FEW_ANCHOR = 0.34f
+/** Half a line with its translation, dp. */
+private const val FEW_LINE = 26f
 
 /** A small word to press over the lines, or beside a heart. */
 @Composable

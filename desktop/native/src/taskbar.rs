@@ -11,6 +11,8 @@ pub enum TaskbarButton {
     Next,
     /// The tray icon itself, or its menu: the window is wanted.
     Show,
+    /// The window small and over the others, or as it was.
+    Mini,
     Quit,
 }
 
@@ -29,6 +31,7 @@ pub struct TaskbarWords {
     pub pause: String,
     pub next: String,
     pub show: String,
+    pub mini: String,
     pub quit: String,
 }
 
@@ -76,6 +79,11 @@ impl Taskbar {
     /// `song`: what the menu and the icon name; None: nothing to play, and the buttons are grey.
     pub fn state(&self, song: Option<String>, playing: bool) {
         self.0.state(song, playing);
+    }
+
+    /// Whether the window is the small one: the menu's row for it has a tick then.
+    pub fn mini(&self, on: bool) {
+        self.0.mini(on);
     }
 
     /// Whether the icon is in the tray now: without it a hidden window could not be brought back.
@@ -181,10 +189,11 @@ mod os {
     use windows::Win32::UI::WindowsAndMessaging::{
         AppendMenuW, CallWindowProcW, CreateIcon, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
         DestroyMenu, DestroyWindow, DispatchMessageW, EndMenu, FindWindowW, GWLP_USERDATA, GWLP_WNDPROC, GetMessageW,
-        GetWindowLongPtrW, HICON, IsWindow, KillTimer, MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, PostMessageW,
-        PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetForegroundWindow, SetMenuDefaultItem, SetTimer,
-        SetWindowLongPtrW, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx, WINDOW_EX_STYLE, WM_APP,
-        WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY, WM_NULL, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSW, WNDPROC, WS_POPUP,
+        GetWindowLongPtrW, HICON, IsWindow, KillTimer, MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED,
+        MSG, PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetForegroundWindow,
+        SetMenuDefaultItem, SetTimer, SetWindowLongPtrW, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+        TrackPopupMenuEx, WINDOW_EX_STYLE, WM_APP, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY, WM_NULL, WM_SETTINGCHANGE,
+        WM_TIMER, WNDCLASSW, WNDPROC, WS_POPUP,
     };
     use windows_core::{HSTRING, PCWSTR, w};
 
@@ -204,6 +213,7 @@ mod os {
     const NEXT: u32 = 3;
     const SHOW: u32 = 4;
     const QUIT: u32 = 5;
+    const MINI: u32 = 6;
 
     const ICON: u32 = 1;
     const TRY_AGAIN: usize = 1;
@@ -227,6 +237,7 @@ mod os {
     #[derive(Default)]
     struct Shared {
         now: Mutex<(Option<String>, bool)>,
+        mini: AtomicBool,
         in_tray: AtomicBool,
         /// How often the buttons were put under the window's picture, and what Windows said when it would not have them.
         placed: AtomicU32,
@@ -284,6 +295,11 @@ mod os {
             self.tell(CHANGED, 0);
         }
 
+        /// (the menu asks when it opens)
+        pub fn mini(&self, on: bool) {
+            self.shared.mini.store(on, SeqCst);
+        }
+
         pub fn in_tray(&self) -> bool {
             self.shared.in_tray.load(SeqCst)
         }
@@ -321,7 +337,7 @@ mod os {
                 TaskbarButton::Toggle => self.click(TOGGLE),
                 TaskbarButton::Next => self.click(NEXT),
                 TaskbarButton::Show => self.tell(TRAY, NIN_SELECT as isize),
-                TaskbarButton::Quit => {}
+                TaskbarButton::Mini | TaskbarButton::Quit => {}
             }
         }
 
@@ -562,6 +578,7 @@ mod os {
                 TOGGLE => TaskbarButton::Toggle,
                 NEXT => TaskbarButton::Next,
                 SHOW => TaskbarButton::Show,
+                MINI => TaskbarButton::Mini,
                 QUIT => TaskbarButton::Quit,
                 _ => return,
             });
@@ -711,6 +728,12 @@ mod os {
                     let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
                 }
                 row_of(SHOW, &w.show);
+                let tick = if self.shared.mini.load(SeqCst) {
+                    MF_CHECKED
+                } else {
+                    MF_UNCHECKED
+                };
+                let _ = AppendMenuW(menu, MF_STRING | tick, MINI as usize, &HSTRING::from(&w.mini));
                 row_of(QUIT, &w.quit);
                 let _ = SetMenuDefaultItem(menu, SHOW, 0);
                 // (or the menu would stay when the user turns to something else)
@@ -811,6 +834,8 @@ mod os {
         }
 
         pub fn state(&self, _: Option<String>, _: bool) {}
+
+        pub fn mini(&self, _: bool) {}
 
         pub fn in_tray(&self) -> bool {
             false

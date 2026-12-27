@@ -18,8 +18,8 @@ plugins {
     id("org.jetbrains.compose") version "1.13.0"
 }
 
-// The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open); the same as VERSION in Main.kt.
-version = "0.13.0"
+// The day the build is given (YY.MMDD.R, R = its order that day; user 12-27), the phone's form too; the same as VERSION in Main.kt.
+version = "26.1227.1"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {
@@ -55,14 +55,14 @@ apply(from = "../ui/shared.gradle.kts")
 tasks.named("pcStrings") { (property("res") as ConfigurableFileCollection).from(fileTree("res") { include("*/*.xml") }) }
 
 // The phone's players and what plays with them, built from where they are: what they ask of a phone is its own small interfaces
-// (Voice, Focus, InAppDevice), which this app answers for a PC
+// (Voice, Focus, InAppDevice, SoloistHost, InAppWeb), which this app answers for a PC
 val phoneParts = tasks.register<Sync>("phoneParts") {
     from("../next/src/main/kotlin") {
         val next = "com/oneuibook/siren/next"
         include("$next/local/LocalPlayback.kt", "$next/local/PlaceKept.kt", "$next/local/LocalSound.kt", "$next/local/ReplayGain.kt", "$next/local/YtmSongs.kt",
-            "$next/link/Link.kt", "$next/link/LinkHost.kt", "$next/link/LinkShare.kt", "$next/link/LentSongs.kt", "$next/output/Outputs.kt", "$next/output/DeviceForm.kt",
+            "$next/link/Link.kt", "$next/link/LinkHost.kt", "$next/link/LinkShare.kt", "$next/link/LentSongs.kt", "$next/link/ToldQuality.kt", "$next/output/Outputs.kt", "$next/output/DeviceForm.kt",
             "$next/share/ServerFiles.kt", "$next/playback/PlayRouter.kt", "$next/playback/SameSong.kt", "$next/playlist/MixedQueue.kt",
-            "$next/spotify/SpotifyPlayback.kt", "$next/spotify/AppSession.kt", "$next/spotify/InAppTrace.kt",
+            "$next/preview/EngineVoice.kt", "$next/spotify/SpotifyPlayback.kt", "$next/spotify/AppSession.kt", "$next/spotify/InAppTrace.kt",
             "$next/ytm/YtmStream.kt", "$next/ytm/YtmItx.kt", "$next/ytm/YtmBotGuard.kt",
             // (the user's music servers; what they ask of the device: src/main/kotlin/…/net/NetDevice.kt)
             "$next/net/*.kt", "$next/settings/NetWords.kt", "$next/settings/ServerForm.kt")
@@ -70,6 +70,11 @@ val phoneParts = tasks.register<Sync>("phoneParts") {
         if (!smb) exclude("$next/net/SmbFs.kt")
     }
     into(layout.buildDirectory.dir("phone-parts"))
+    // Spotify's Soloist: by name, as what the phone has behind SoloistHost and InAppWeb lies beside these
+    from("../next/src/main/kotlin") {
+        include(listOf("OneSpotifyDevice", "SkipFade", "SoloistControls", "SoloistHost", "SoloistLevel", "SoloistNow", "SoloistText", "SoloistView", "SpotifySoloist")
+            .map { "com/oneuibook/siren/next/spotify/soloist/$it.kt" })
+    }
 }
 kotlin.sourceSets.main {
     kotlin.srcDir(phoneParts)
@@ -78,6 +83,8 @@ kotlin.sourceSets.main {
     val silent = listOf("local/LocalPlayback.kt", "playback/PlayRouter.kt", "ytm/YtmStream.kt", "net/NetMusic.kt", "settings/NetWords.kt").map { file("../ui/src/desktopMain/kotlin/com/oneuibook/siren/next/$it") }
     kotlin.exclude { it.file in silent }
 }
+// (what the tests of both apps are made with)
+kotlin.sourceSets.test { kotlin.srcDir("../ui/src/sharedTest/kotlin") }
 
 // ---------------------------------------------------------------- the Rust side: ../core (as it is) and native/
 
@@ -135,6 +142,9 @@ val CLEANS_BESIDE = "-XX:+ExplicitGCInvokesConcurrent"
 
 tasks.test {
     jvmArgs(SENDS_ORIGIN)
+    // (the core holds each app's callbacks as long as the process lives: one app in the user's, some three hundred here, a megabyte or two each.
+    // With Gradle's own 512 MB the last classes ran out)
+    maxHeapSize = "1536m"
     testLogging {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         // (so that a run that stops says at which test)
@@ -204,15 +214,19 @@ fun classArchive(to: File) {
     logger.lifecycle("${tour.resolve("start.txt").readText()} without the archive; ${classes.readLines().size} classes, ${archive.length() / 1024 / 1024} MB")
 }
 
+val OTHER_SYSTEMS = Regex("^com/sun/jna/(?!win32-x86-64/)[a-z0-9]+-[a-z0-9-]+/")
+
 /**
  * [jar] written again with nothing in it pressed together: the zip around the folder then presses it as a whole, where a jar's
  * classes, each pressed by itself, share nothing. A third less to download, for 60 MB more on the disk.
+ * JNA's own library for every other system stays out of the Windows app: 1.6 MB of the download that nothing there can load.
  */
 fun loosen(jar: File) {
     val loose = File(jar.path + ".new")
     ZipFile(jar).use { from ->
         ZipOutputStream(loose.outputStream().buffered()).use { to ->
             for (e in from.entries()) {
+                if (windows && OTHER_SYSTEMS.containsMatchIn(e.name)) continue
                 val bytes = from.getInputStream(e).use { it.readBytes() }
                 to.putNextEntry(ZipEntry(e.name).apply {
                     method = ZipEntry.STORED

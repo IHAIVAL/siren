@@ -125,14 +125,6 @@ abstract class TwoSirens {
         return app
     }
 
-    /** A song that lasts longer than any test: two minutes and [n] seconds of nothing. */
-    protected fun silence(n: Int): ByteArray {
-        val rate = 22_050
-        val size = rate * (120 + n) * 2
-        return ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN).put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray())
-            .putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(size).array()
-    }
-
     protected fun ui(f: () -> Unit) = EventQueue.invokeAndWait(f)
     protected fun until(what: String, s: Int = 20, there: () -> Boolean) {
         val end = System.nanoTime() + s * 1_000_000_000L
@@ -166,4 +158,12 @@ abstract class TwoSirens {
     protected fun PcApp.playFiles(at: Int = 0) = ui { play.playLocal(library.songs.sortedBy { it.title }, at) }
     protected val PcApp.now get() = store.value.track?.title
     protected val PcApp.sounds get() = local.owns && store.value.playback.playing
+}
+
+/** A song that lasts longer than any test: two minutes and [n] seconds of nothing. */
+internal fun silence(n: Int): ByteArray {
+    val rate = 22_050
+    val size = rate * (120 + n) * 2
+    return ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN).put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray())
+        .putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(size).array()
 }

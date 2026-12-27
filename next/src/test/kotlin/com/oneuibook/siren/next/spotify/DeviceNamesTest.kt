@@ -21,6 +21,17 @@ class DeviceNamesTest {
         assertEquals("", DeviceNames.resolve("unknown", ko = false))
     }
 
+    /** What a PC's players are called: Spotify and older Sirens know the PCs by it, so it stays as it was made. */
+    @Test fun aPcsNameOnConnect() {
+        assertEquals("Siren PC", DeviceNames.pcConnectName(""))
+        assertEquals("Siren PC (MY-LAPTOP)", DeviceNames.pcConnectName("MY-LAPTOP"))
+        assertEquals("Siren PC (" + "a".repeat(32) + ")", DeviceNames.pcConnectName("a".repeat(32)))
+        assertEquals("Siren PC (6167)", DeviceNames.pcConnectName("거실PC"))
+        assertTrue(Regex("Siren PC \\([0-9A-F]{4}\\)").matches(DeviceNames.pcConnectName("a".repeat(33))))
+        for (n in listOf("", "MY-LAPTOP", "거실PC")) assertTrue(DeviceNames.isPcName(DeviceNames.pcConnectName(n)))
+        for (n in listOf("Siren", "Siren (PC)", "Siren PCs", "Siren 테스트 (PC)")) assertTrue(n, !DeviceNames.isPcName(n))
+    }
+
     @Test fun connectListUsesThemButKeepsSirenNames() {
         val d = deviceOf(JSONObject("""{"id":"1","name":"SM-F956N","type":"Smartphone"}"""))!!
         assertTrue(d.name, d.name == "Galaxy Z Fold6" || d.name == "갤럭시 Z 폴드6")

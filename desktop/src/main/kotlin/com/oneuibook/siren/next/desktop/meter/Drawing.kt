@@ -28,6 +28,7 @@ class Drawing(private val thread: WindowThread, private val frames: FrameMeter) 
     private val tried = LinkedHashSet<GraphicsApi>()
     @Volatile private var window: ComposeWindow? = null
     private var pictures = 0
+    private var rated = 0L
     /** What draws the window can go away under it. */
     val lost = LostCard { window?.let(::layer) }
 
@@ -65,6 +66,8 @@ class Drawing(private val thread: WindowThread, private val frames: FrameMeter) 
             val whole = l.renderDelegate ?: return@let
             l.renderDelegate = object : SkikoRenderDelegate {
                 override fun onRender(canvas: Canvas, width: Int, height: Int, nanoTime: Long) {
+                    // (a screen can be given another rate while the window stays on it)
+                    if (nanoTime - rated > RATED) { rated = nanoTime; rate(w.graphicsConfiguration) }
                     thread.making()
                     try { whole.onRender(canvas, width, height, nanoTime) } finally { thread.made() }
                 }
@@ -93,5 +96,10 @@ class Drawing(private val thread: WindowThread, private val frames: FrameMeter) 
                 w.contentPane.width, w.contentPane.height, px(w.contentPane.width), px(w.contentPane.height), k, g.device.displayMode.width, g.device.displayMode.height, g.device.displayMode.refreshRate,
                 java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.size),
         )
+    }
+
+    private companion object {
+        /** How long what the screen said of its rate is believed, ns. */
+        const val RATED = 2_000_000_000L
     }
 }

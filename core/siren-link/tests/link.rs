@@ -10,11 +10,12 @@ use siren_link::link::{
 };
 use siren_link::net::Carrier;
 use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, LookValue, Places, Share, Thing, Timing};
-use siren_link::wire::{Peer, Song};
+use siren_link::wire::{Peer, Song, Sounds};
 use siren_link::{link, same_file};
 use siren_play::host::Far;
 use siren_play::song::PhoneSong;
-use siren_play::state::{Change, OutputKind, Place, PlaceKind, Repeat, State, Track};
+use siren_play::spotify;
+use siren_play::state::{Change, Output, OutputKind, Place, PlaceKind, Quality, Repeat, State, Track};
 use siren_play::{Store, Watcher};
 use siren_store::Scratch;
 use siren_sync::entry::{Entry, Playlist};
@@ -59,6 +60,9 @@ struct Device {
     queue: Mutex<Queue>,
     /// Its own Spotify player says what it plays.
     spotify_says: AtomicBool,
+    /// Its own Spotify player is what plays there, and what that gets its song in.
+    on_spotify: AtomicBool,
+    spotify_quality: Mutex<Option<Quality>>,
     library: Mutex<Vec<PhoneSong>>,
     /// How many songs its user started on it.
     starts: AtomicU64,
@@ -70,6 +74,8 @@ struct Device {
     /// The files of its library, by the songs' ids.
     files: Mutex<BTreeMap<String, PathBuf>>,
     free: AtomicI64,
+    /// What its players are called on Spotify Connect.
+    connect: Mutex<String>,
     /// What was put among its songs.
     kept: Mutex<Vec<Kept>>,
 }
@@ -138,7 +144,11 @@ impl Shell for Of {
             form: "PHONE".into(),
             app: "3.11.0".into(),
             spotify_device: String::new(),
+            spotify_name: self.get().connect.lock().unwrap().clone(),
         }
+    }
+    fn spotify_quality(&self) -> Option<Quality> {
+        self.get().spotify_quality.lock().unwrap().clone()
     }
     fn secret(&self) -> Option<Vec<u8>> {
         self.get().secret.lock().unwrap().clone()
@@ -219,6 +229,7 @@ impl Here for Of {
             Press::Toggle => s.playback.playing = !s.playback.playing,
             Press::Seek(ms) => s.playback.position_ms = ms,
             Press::Repeat => s.repeat = s.repeat.next(),
+            Press::Shuffle => s.shuffle = !s.shuffle,
             _ => {}
         });
         d.link().state_changed();
@@ -260,6 +271,7 @@ impl Here for Of {
                     queue: songs.clone(),
                     index: *index as usize,
                     playlist: String::new(),
+                    stand_in: None,
                 };
                 songs[*index as usize].track_id().unwrap()
             }
@@ -283,6 +295,9 @@ impl Here for Of {
     }
     fn ask_spotify(&self) {
         self.get().note("ask Spotify".into());
+    }
+    fn on_own_spotify(&self) -> bool {
+        self.get().on_spotify.load(SeqCst)
     }
 }
 
@@ -320,12 +335,15 @@ impl World {
             listens: AtomicBool::new(true),
             queue: Mutex::new(Queue::Spotify),
             spotify_says: AtomicBool::new(false),
+            on_spotify: AtomicBool::new(false),
+            spotify_quality: Mutex::default(),
             library: Mutex::default(),
             starts: AtomicU64::new(0),
             searching: Mutex::default(),
             ways: Mutex::default(),
             awake: AtomicBool::new(false),
             dir: Scratch::new(&format!("link_{id}")),
+            connect: Mutex::default(),
             files: Mutex::default(),
             free: AtomicI64::new(i64::MAX / 4),
             kept: Mutex::default(),
@@ -397,6 +415,14 @@ impl Device {
     }
     fn note(&self, what: String) {
         self.log.lock().unwrap().push(what);
+    }
+    /// The way this device has to `other`.
+    fn way_of(&self, other: &Device) -> Way {
+        let ways = self.ways.lock().unwrap();
+        ways.iter()
+            .find(|(_, d)| d.upgrade().is_some_and(|d| d.id == other.id))
+            .unwrap()
+            .0
     }
     /// What was noted since the last time.
     fn log(&self) -> Vec<String> {
@@ -546,6 +572,198 @@ fn a_song_goes_over_and_this_device_is_the_others_remote() {
     assert!(!a.link().is_remote() && !b.link().is_remote());
     assert_eq!(b.log(), ["empty"]);
     assert_eq!(a.store.get().output.kind, OutputKind::ThisPhone);
+}
+
+#[test]
+fn a_button_for_another_sirens_spotify_player_is_pressed_there() {
+    use spotify::Press::{Next, Pause, Play, Previous, Repeat as Again, Seek, Shuffle};
+    let (w, a, b, c) = three();
+    b.on_spotify.store(true, SeqCst);
+    b.plays("spotify:a", "Song a", true);
+    w.pump();
+    // told what is wanted, not the other way: what is so already stays
+    for (what, there) in [
+        (Pause, vec!["Toggle"]),
+        (Pause, vec![]),
+        (Play, vec!["Toggle"]),
+        (Play, vec![]),
+        (Next, vec!["Next"]),
+        (Previous, vec!["PreviousSong"]),
+        (Seek(42_000), vec!["Seek(42000)"]),
+        (Shuffle(true), vec!["Shuffle"]),
+        (Shuffle(true), vec![]),
+        (Shuffle(false), vec!["Shuffle"]),
+        (Again(Repeat::One), vec!["Repeat", "Repeat"]),
+        (Again(Repeat::One), vec![]),
+        (Again(Repeat::Off), vec!["Repeat"]),
+    ] {
+        assert!(a.link().press(&b.id, what));
+        w.pump();
+        assert_eq!(b.log(), there, "{what:?}");
+    }
+    // (nothing is handed over by that, and only that one is told)
+    assert!(!a.link().is_remote() && a.log().is_empty() && c.log().is_empty());
+
+    // another source's song there is not what the button was for
+    b.on_spotify.store(false, SeqCst);
+    b.plays_phone();
+    for what in [Pause, Next, Seek(1)] {
+        assert!(a.link().press(&b.id, what));
+    }
+    w.pump();
+    assert!(b.log().is_empty() && b.store.get().playback.playing);
+    // (a remote's buttons are for whatever plays)
+    a.link().attach(a.peer(&b.id));
+    a.link().far(Far::Toggle);
+    w.pump();
+    assert_eq!(b.log(), ["Toggle"]);
+
+    let way = c.way_of(&b);
+    w.cut(&b);
+    c.link().closed(way);
+    assert!(!c.link().press(&b.id, Next), "not in reach");
+}
+
+fn of_quality(codec: &str, kbps: i32, bits: i32) -> Quality {
+    Quality {
+        codec: codec.into(),
+        kbps,
+        bits,
+        khz: 44.1,
+    }
+}
+
+/// A PC's Soloist, as Spotify's Web API names it to the other devices.
+fn soloist() -> Output {
+    Output {
+        id: "speaker1".into(),
+        name: "Siren PC (MY-LAPTOP)".into(),
+        kind: OutputKind::Connect,
+        form: "Speaker".into(),
+    }
+}
+
+/// User 12-27 "리모컨에서 음질 보아게 해달라니까": a phone that sees the PC on Spotify Connect is no remote of the link, and had no figures.
+#[test]
+fn every_device_is_told_what_the_spotify_player_here_gets() {
+    let (w, a, b, _) = three();
+    let told = || a.peer(&b.id).sounds;
+    b.on_spotify.store(true, SeqCst);
+    b.plays("spotify:a", "Song a", true);
+    w.pump();
+    assert_eq!(told(), None, "not known yet: nothing is claimed");
+
+    // (known a moment after the song starts, and it may become better in its middle)
+    for q in [of_quality("Vorbis", 160, 0), of_quality("FLAC", 0, 24)] {
+        *b.spotify_quality.lock().unwrap() = Some(q.clone());
+        b.link().state_changed();
+        w.pump();
+        let sounds = Sounds {
+            song: "spotify:a".into(),
+            duration_ms: 213_000,
+            quality: q,
+        };
+        assert_eq!(told(), Some(sounds));
+    }
+    // the next song, whose figures are not there yet
+    *b.spotify_quality.lock().unwrap() = None;
+    b.plays("spotify:b", "Song b", true);
+    w.pump();
+    assert_eq!((a.peer(&b.id).title, told()), ("Song b".into(), None));
+
+    // what is no sound of this device's own Spotify player is not told as one
+    *b.spotify_quality.lock().unwrap() = Some(of_quality("AAC", 256, 0));
+    b.store.update(|s| s.output = soloist());
+    b.link().state_changed();
+    w.pump();
+    assert_eq!(told(), None, "it plays on another device");
+    b.store.update(|s| s.output = Output::this_phone());
+    b.plays_phone();
+    w.pump();
+    assert_eq!(told(), None, "YouTube Music's");
+    b.plays("spotify:b", "Song b", true);
+    b.link().attach(b.peer(&a.id));
+    w.pump();
+    assert_eq!(told(), None, "a remote");
+}
+
+#[test]
+fn a_remote_of_a_device_that_shows_another_ones_song_is_told_its_quality_too() {
+    let (w, a, b, _) = three();
+    let flac = of_quality("FLAC", 0, 24);
+    b.plays("spotify:a", "Song a", true);
+    b.store.update(|s| s.output = soloist());
+    a.link().attach(a.peer(&b.id));
+    w.pump();
+    w.pass(0, &[&a, &b]);
+    assert_eq!(a.store.get().quality, None, "the Siren there told nothing");
+    b.store.update(|s| s.quality = Some(flac.clone()));
+    b.link().state_changed();
+    w.pass(250, &[&a, &b]);
+    assert_eq!(a.store.get().quality, Some(flac));
+}
+
+/// A queue's song may play as another edition of it, or as another source's: its figures are what really plays.
+#[test]
+fn a_queues_song_has_the_quality_of_what_plays_in_its_place() {
+    let entry = |id: &str, title: &str, ms: i64| Entry {
+        source: "spotify".into(),
+        id: id.into(),
+        uri: format!("spotify:track:{id}"),
+        title: title.into(),
+        artist: "YOASOBI".into(),
+        duration_ms: ms,
+        ..Entry::default()
+    };
+    let (w, a, b, _) = three();
+    let queue = |index: usize, stand_in: Option<&str>| {
+        *b.queue.lock().unwrap() = Queue::Shared {
+            queue: vec![entry("listed", "Idol", 213_400), entry("next", "群青", 248_000)],
+            index,
+            playlist: "mine".into(),
+            stand_in: stand_in.map(str::to_owned),
+        };
+    };
+    let shown = || {
+        b.link().state_changed();
+        w.pass(STATE_EVERY_MS, &[&a, &b]);
+        (a.title(), a.store.get().quality.map(|q| q.codec))
+    };
+    a.link().attach(a.peer(&b.id));
+    *b.spotify_quality.lock().unwrap() = Some(of_quality("FLAC", 0, 24));
+    queue(0, None);
+    b.plays("spotify:edition", "Idol", true);
+    assert_eq!(shown(), ("Idol".into(), Some("FLAC".into())));
+
+    // (on its way to its next song: the last one's figures are not that one's)
+    queue(1, None);
+    assert_eq!(shown(), ("群青".into(), None));
+
+    b.plays("ytm:abcdefghijk", "Gunjou", true);
+    b.store.update(|s| s.quality = Some(of_quality("Opus", 160, 0)));
+    assert_eq!(shown(), ("群青".into(), None));
+    queue(1, Some("ytm:abcdefghijk"));
+    assert_eq!(shown(), ("群青".into(), Some("Opus".into())));
+}
+
+#[test]
+fn a_remote_is_told_what_the_spotify_player_there_really_gets() {
+    let flac = of_quality("FLAC", 0, 24);
+    let (w, a, b, _) = three();
+    b.on_spotify.store(true, SeqCst);
+    b.plays("spotify:a", "Song a", true);
+    a.link().attach(a.peer(&b.id));
+    w.pump();
+    w.pass(0, &[&a, &b]);
+    assert_eq!(
+        (a.title(), a.store.get().quality),
+        ("Song a".into(), None),
+        "not known yet: nothing is claimed"
+    );
+    *b.spotify_quality.lock().unwrap() = Some(flac.clone());
+    b.link().state_changed();
+    w.pass(250, &[&a, &b]);
+    assert_eq!(a.store.get().quality, Some(flac));
 }
 
 #[test]
@@ -1160,6 +1378,18 @@ fn two_sirens_pair_find_each_other_and_talk_over_sockets() {
 }
 
 /// Every device looks on its own, as the system's service discovery does all the time.
+/// A PC tells what its players are called on Spotify Connect, and the others hear when that changes.
+#[test]
+fn a_siren_tells_its_name_on_connect() {
+    let (w, a, b, _) = three();
+    let told = || a.peer("tabtabtab1").spotify_name;
+    assert_eq!(told(), "");
+    *b.connect.lock().unwrap() = "Siren PC (6167)".into();
+    b.link().state_changed();
+    w.pump();
+    assert_eq!(told(), "Siren PC (6167)");
+}
+
 fn discover_all(w: &World, what: Service, all: &[&Arc<Device>]) {
     for d in all {
         discover(w, what, d);

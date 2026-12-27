@@ -350,6 +350,8 @@ object SelfTest {
         val wv = try { android.webkit.WebView.getCurrentWebViewPackage() } catch (e: Throwable) { null }
         sb.append("WebView: ").append(wv?.let { p -> p.packageName + " " + p.versionName } ?: "?").append('\n')
         sb.append("language: ").append(a.resources.configuration.locales.get(0)).append('\n')
+        // (whether a font file of the user's is in use, and no more of it)
+        com.oneuibook.siren.next.settings.Fonts.let { f -> sb.append("letters: ").append(f.scale).append('%').append(if (f.ownFile) ", the user's own font file" else "").append(f.trouble?.let { ", $it" } ?: "").append('\n') }
         val den = a.resources.displayMetrics.density
         val b = a.windowManager.currentWindowMetrics.bounds
         sb.append("window: ").append(Math.round(b.width() / den)).append('x').append(Math.round(b.height() / den)).append("dp, density ").append(den)
@@ -604,6 +606,7 @@ object SelfTest {
         val it = add("playback", "state and output")
         val s = app.store.value
         if (s.output.name.length >= 2) privates.add(s.output.name)
+        com.oneuibook.siren.next.output.Outputs.nameOf(s.output, app.link.peers.value).let { n -> if (n.length >= 2) privates.add(n) }
         val kind = when (s.output.kind) {
             OutputDevice.Kind.THIS_PHONE -> "this phone"; OutputDevice.Kind.BLUETOOTH -> "Bluetooth"; OutputDevice.Kind.WIRED -> "wired"
             OutputDevice.Kind.USB -> "USB"; OutputDevice.Kind.CONNECT -> "Spotify Connect (" + s.output.type.ifEmpty { "?" } + ")"
@@ -680,8 +683,9 @@ object SelfTest {
         val sb = StringBuilder()
         sb.append("on: ").append(l.on).append(", code set: ").append(l.code() != null).append(", local network permission: ").append(l.permitted()).append('\n')
         sb.append("looking on the Wi-Fi: ").append(l.running.value).append(", found: ").append(peers.size)
-            .append(peers.joinToString("") { p -> "\n  " + p.form + " app " + p.app + (if (p.playing) " (playing)" else "") }).append('\n')
+            .append(peers.joinToString("") { p -> "\n  " + p.form + " app " + p.app + (if (p.playing) " (playing)" else "") + (p.sounds?.let { " tells its Spotify quality: " + it.quality.codec } ?: "") }).append('\n')
         sb.append("remote of another Siren: ").append(l.remote.on)
+        app.store.value.let { s -> if (s.output.remote) sb.append("\nshown from ").append(s.output.kind).append(' ').append(s.output.type).append(", its quality: ").append(com.oneuibook.siren.next.state.Quality.of(s)?.codec ?: "not known") }
         if (l.problem.isNotEmpty()) sb.append("\nnetwork problem: ").append(l.problem)
         val warn = l.on && l.code() != null && (!l.permitted() || l.problem.isNotEmpty())
         it.done(if (warn) "WARN" else "INFO", when {
@@ -814,6 +818,7 @@ object SelfTest {
             }
         }
         webPlayer(app)
+        previewClip(app)
         canvas(app)
         skips()
         searches()
@@ -925,6 +930,23 @@ object SelfTest {
 
     /** The judged clips listed in the self test's `canvas:` line (banded ones first). */
     private const val BAND_LINES = 40
+
+    /**
+     * The preview feed's 30 seconds (docs/PREVIEW_FEED_PLAN.md PF3), on this phone: whether the hidden page reads the public
+     * embed page of a song that has them, and whether they open in the engine. Nothing is heard and nothing kept.
+     */
+    private fun previewClip(app: SirenApp) {
+        val it = add("spotify", "preview clip (a song's public 30 seconds)")
+        if (!SpotifyOpen.enabled()) { it.done("SKIP", "switched off in settings"); return }
+        val t0 = SystemClock.elapsedRealtime()
+        val url = try { SpotifyOpen.preview("0VjIjW4GlUZAMYd2vXMi3b")?.url } catch (e: Exception) { null }
+        val asked = SystemClock.elapsedRealtime() - t0
+        if (url == null) { it.done("FAIL", "no address: " + SpotifyOpen.previewNote, null, asked); return }
+        val long = com.oneuibook.siren.next.preview.PhonePreviews.opens(app, url)
+        val all = SystemClock.elapsedRealtime() - t0
+        if (long != null) it.done("PASS", "address in $asked ms, open in ${all - asked} ms, ${long / 1000} s long", null, all)
+        else it.done("FAIL", "address in $asked ms, but it does not open", null, all)
+    }
 
     private fun webPlayer(app: SirenApp?) {
         val web = add("spotify", "web player fallback (an album)")

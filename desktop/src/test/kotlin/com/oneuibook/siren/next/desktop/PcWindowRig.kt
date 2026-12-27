@@ -24,6 +24,7 @@ import com.oneuibook.siren.next.art.AppleMotion
 import com.oneuibook.siren.next.art.AppleWeb
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.core.ffi.writeTestWav
+import com.oneuibook.siren.next.desktop.design.Motion
 import com.oneuibook.siren.next.desktop.link.LinkNet
 import com.oneuibook.siren.next.desktop.shell.PcShell
 import com.oneuibook.siren.next.spotify.Http
@@ -90,7 +91,7 @@ abstract class PcWindowRig {
     protected open fun before() {}
 
     // (its effects on the window's own thread, as in the app: by itself such a scene goes on wherever they come back, and changes what is being drawn)
-    protected fun window(w: Int, h: Int) = ImageComposeScene(w, h, Density(1f), coroutineContext = Dispatchers.Main) {
+    protected fun window(w: Int, h: Int) = ImageComposeScene(w, h, Density(1f), coroutineContext = Dispatchers.Main + Motion) {
         PcShell(app, menus = remember { MenuHost().also { menus = it } })
     }
 
@@ -195,11 +196,11 @@ abstract class PcWindowRig {
     }
 
     /** The mouse, as Windows' own: moved, with its buttons down or not, or its wheel turned by [wheel] notches. */
-    protected fun mouse(what: PointerEventType, x: Float, y: Float, left: Boolean = false, right: Boolean = false, wheel: Float = 0f, ctrl: Boolean = false, shift: Boolean = false) = EventQueue.invokeAndWait {
+    protected fun mouse(what: PointerEventType, x: Float, y: Float, left: Boolean = false, right: Boolean = false, wheel: Float = 0f, ctrl: Boolean = false, shift: Boolean = false, middle: Boolean = false) = EventQueue.invokeAndWait {
         app.desk.mouse = true
-        val button = when { what != PointerEventType.Press && what != PointerEventType.Release -> null; right -> PointerButton.Secondary; else -> PointerButton.Primary }
+        val button = when { what != PointerEventType.Press && what != PointerEventType.Release -> null; right -> PointerButton.Secondary; middle -> PointerButton.Tertiary; else -> PointerButton.Primary }
         scene.sendPointerEvent(what, Offset(x, y), scrollDelta = Offset(0f, wheel), type = PointerType.Mouse, timeMillis = clock / 1_000_000 + ++after,
-            buttons = PointerButtons(isPrimaryPressed = left && what != PointerEventType.Release, isSecondaryPressed = right && what != PointerEventType.Release), button = button,
+            buttons = PointerButtons(isPrimaryPressed = left && what != PointerEventType.Release, isSecondaryPressed = right && what != PointerEventType.Release, isTertiaryPressed = middle && what != PointerEventType.Release), button = button,
             keyboardModifiers = PointerKeyboardModifiers(isCtrlPressed = ctrl, isShiftPressed = shift))
     }
 
@@ -264,6 +265,8 @@ abstract class PcWindowRig {
     }
 
     private var after = 0L
+    /** The window's next picture, [ms] after the last one. */
+    protected fun frame(ms: Int) { EventQueue.invokeAndWait { clock += ms * 1_000_000L; scene.render(clock).close() }; Thread.sleep(2) }
     private fun frame() { EventQueue.invokeAndWait { clock += 16_000_000; scene.render(clock).close() } }
 
     /** Where what is marked [tag] (or says [words]) stands in the window, in its pixels: the first of them, or the one that [which] takes. */

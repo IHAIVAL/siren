@@ -58,6 +58,7 @@ import com.oneuibook.siren.next.share.ShareMotion
 import com.oneuibook.siren.next.share.Stretch
 import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.spotify.UrlHttp
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.ytm.Ytm
@@ -98,7 +99,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
- * one as far as the machine has an output, takes a file as Explorer hands it over ([opened]), uses the mouse and keys on the list of them ([hands]), goes
+ * one as far as the machine has an output, takes a file as Explorer hands it over ([opened]), makes the window small ([mini]), uses the mouse and keys on the list of them ([hands]), goes
  * into the tray and comes back, shows a clip ([clips]) and a song's own video ([FilmCheck]), reads lyrics off a video ([reading]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
@@ -118,6 +119,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (list.size != SONGS || song?.album != "시험" || song.trackNo != 1) wrong += "the folder was not read: ${list.size} songs"
         onWindow { app.browse.pickSource(Source.LOCAL); app.browse.select(Tab.SONGS) }
         frame(window)
+        mini(window)
         hands(window)
         overPlay(window)
         card(window)
@@ -147,6 +149,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         spotify()
         openSpotify()
         webSignIn()
+        LyricsWebCheck(app, out, wrong, ::inFront, ::screen).run()
         youtube(window)
         minimized(window)
         opened(window)   // (the steps before go on with the song of the folder)
@@ -278,6 +281,93 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     }
 
     /**
+     * The window made small ([SmallWindow]): over the others, held by its whole face but for its buttons, never less than its least,
+     * and the large one again as it was, by two presses on the cover and, once that filled the screen, by its button.
+     */
+    private suspend fun mini(window: ComposeWindow) {
+        val lines = ArrayList<String>()
+        try { mini(window, lines) } finally { File(out, "mini.txt").writeText(lines.joinToString("\n") + "\n") }
+    }
+
+    private suspend fun mini(window: ComposeWindow, lines: MutableList<String>) {
+        fun bad(what: String) { wrong += "mini: $what"; lines += "FAIL $what" }
+        if (app.frame != "own") return
+        val scale = window.graphicsConfiguration.defaultTransform.scaleX
+        fun inner() = Rectangle(window.contentPane.locationOnScreen, window.contentPane.size)
+        fun spot(x: Int, y: Int) = frameSpot(window.windowHandle, (x * scale).roundToInt(), (y * scale).roundToInt())
+        fun fills() = window.extendedState and Frame.MAXIMIZED_BOTH == Frame.MAXIMIZED_BOTH
+        val robot = Robot().apply { autoDelay = 25 }
+        suspend fun to(x: Int, y: Int) { inner().let { robot.mouseMove(it.x + x, it.y + y) }; delay(120) }
+        fun down() = robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
+        fun up() = robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+        suspend fun pull(x: Int, y: Int, dx: Int, dy: Int) {
+            to(x, y); down()
+            val from = MouseInfo.getPointerInfo().location
+            for (i in 1..12) { robot.mouseMove(from.x + dx * i / 12, from.y + dy * i / 12); delay(15) }
+            up(); delay(600)
+        }
+        var last: Rectangle? = null
+        for (full in listOf(false, true)) {
+            if (full) { onWindow { window.extendedState = window.extendedState or Frame.MAXIMIZED_BOTH }; delay(1500) }
+            val was = window.bounds
+            onWindow { app.shell.mini(true) }
+            delay(1500)
+            lines += "small${if (full) " out of the whole screen" else ""}: window ${window.bounds}, inside ${inner()}, insets ${window.insets}, on top ${window.isAlwaysOnTop}, it was $was"
+            if (!window.isAlwaysOnTop) bad("it is not over the others")
+            if (fills()) bad("it fills the screen")
+            picture(window, if (full) "mini_bar" else "mini")
+            val (w, h) = inner().width to inner().height
+            if (!full) {
+                val screen = window.graphicsConfiguration.bounds
+                val bars = Toolkit.getDefaultToolkit().getScreenInsets(window.graphicsConfiguration)
+                val i = inner()
+                if (abs(w - PcWindowPlace.MINI.width) > 2 || abs(h - PcWindowPlace.MINI.height) > 2) bad("it is $w by $h inside")
+                if (i.x + i.width > screen.x + screen.width - bars.right || i.y + i.height > screen.y + screen.height - bars.bottom || i.x < screen.x + screen.width / 2) bad("it is at $i on $screen")
+                // (the cover, its two buttons in the corner, ▶, the edges)
+                for ((x, y, what) in listOf(Triple(w / 2, h / 3, FrameSpot.BAR), Triple(20, h - 20, FrameSpot.BAR), Triple(w - 21, 21, FrameSpot.APP), Triple(w - 53, 21, FrameSpot.APP), Triple(w / 2, h - 31, FrameSpot.APP),
+                    Triple(w / 2, 1, FrameSpot.TOP), Triple(1, 1, FrameSpot.TOP_LEFT))) spot(x, y).let { said -> lines += "$x, $y: $said"; if (said != what) bad("$x, $y is $said, not $what") }
+                val before = window.bounds
+                pull(w / 2, h / 3, -120, -90)
+                lines += "moved: ${window.bounds}"
+                if (abs(window.x - (before.x - 120)) > 6 || abs(window.y - (before.y - 90)) > 6 || window.size != before.size) bad("held at its cover it went from $before to ${window.bounds}")
+                val moved = window.bounds
+                // (by two presses it is the large one, and does not fill the screen)
+                to(w / 2, h / 3); down(); up(); down(); up()
+                waitFor(5) { !app.shell.mini }
+                delay(1200)
+                lines += "large: ${window.bounds}, on top ${window.isAlwaysOnTop}"
+                if (app.shell.mini || fills() || window.bounds != was || window.isAlwaysOnTop) bad("two presses left ${window.bounds}, it was $was")
+                screen("mini_left")
+                onWindow { app.shell.mini(true) }
+                delay(1200)
+                if (window.bounds != moved) bad("it came up at ${window.bounds}, it was left at $moved")
+                // (lower by its upper edge, further than it can be made)
+                pull(w / 2, 2, 0, h)
+                lines += "pulled: window ${window.bounds}, inside ${inner()}"
+                if (abs(inner().height - PcWindowPlace.MINI_LEAST.height) > 2) bad("pulled low it is ${inner().height} high inside")
+                last = window.bounds
+                onWindow { app.shell.mini(false) }
+                delay(1200)
+                if (window.bounds != was) bad("large again it is ${window.bounds}, it was $was")
+            } else {
+                if (window.bounds != last) bad("it came up at ${window.bounds}, it was left at $last")
+                val (x, y) = w - 20 to h / 2 + 16
+                if (spot(x, y) != FrameSpot.APP) bad("its button is ${spot(x, y)}")
+                to(x, y); down(); up()
+                waitFor(5) { !app.shell.mini }
+                delay(1500)
+                lines += "large: ${window.bounds}, inside ${inner()}, fills ${fills()}"
+                if (app.shell.mini || !fills() || window.bounds != was) bad("its button left ${window.bounds}, it was $was")
+                screen("mini_filled")
+                onWindow { window.extendedState = window.extendedState and Frame.MAXIMIZED_BOTH.inv() }
+                delay(1200)
+                lines += "given back: ${window.bounds}, inside ${inner()}"
+                if (inner().y != window.y) bad("given back the inside begins ${inner().y - window.y} under the edge")
+            }
+        }
+    }
+
+    /**
      * The mouse, which leaves the list where it is and turns it with its wheel; the way a finger's drag goes (the machine has none,
      * so its mouse is taken for one); the right button's menu; a song found by what is typed, the player over the whole window and away again,
      * and two presses that play a song;
@@ -289,14 +379,16 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         val at = window.contentPane.locationOnScreen
         val (w, h) = window.contentPane.width to window.contentPane.height
         val robot = Robot().apply { autoDelay = 15 }
+        // (on the page, right of the left menu, in the machine's small window too)
+        val list = at.x + maxOf(w / 3, Sizes.SIDE + 60)
         suspend fun seen(name: String): BufferedImage? { robot.mouseMove(at.x + w * 3 / 4, at.y + 3); delay(1500); return picture(window, name) }
         fun pull() {
-            robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4)
+            robot.mouseMove(list, at.y + h * 3 / 4)
             robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
-            for (i in 1..20) robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4 - h * i / 40)
+            for (i in 1..20) robot.mouseMove(list, at.y + h * 3 / 4 - h * i / 40)
             robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
         }
-        fun press(y: Int, x: Int = at.x + w / 4) { robot.mouseMove(x, y); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK) }
+        fun press(y: Int, x: Int = list) { robot.mouseMove(x, y); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK) }
         // (the song that is pulled at later is picked already: it looks the same afterwards)
         press(at.y + h * 3 / 4)
         val before = seen("songs") ?: return
@@ -305,7 +397,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         pull()
         // (nothing on the page moves by itself. A list turned by whole rows differs only in the songs' numbers)
         if (alike(before, seen("songs_mouse") ?: return) < STILL) wrong += "the mouse dragged the list"
-        robot.mouseMove(at.x + w / 4, at.y + h / 2)
+        robot.mouseMove(list, at.y + h / 2)
         robot.mouseWheel(5)
         val turned = seen("songs_wheel") ?: return
         if (alike(before, turned) > STILL) wrong += "the wheel did not move the list"
@@ -314,7 +406,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         app.prefs.edit().putBoolean(Touch.AS_FINGER, false).apply()
         if (alike(turned, seen("songs_pulled") ?: return) > STILL) wrong += "the list did not follow the finger"
         val plain = seen("songs_again") ?: return
-        robot.mouseMove(at.x + w / 4, at.y + h / 2)
+        robot.mouseMove(list, at.y + h / 2)
         robot.mousePress(InputEvent.BUTTON3_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON3_DOWN_MASK)
         if (alike(plain, seen("menu") ?: return) > 0.98) wrong += "the right button opened no menu"
         fun key(k: Int) { robot.keyPress(k); robot.keyRelease(k) }

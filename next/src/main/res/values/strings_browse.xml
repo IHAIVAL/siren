@@ -209,8 +209,13 @@
     <string name="accent_dynamic">System</string>
     <string name="accent_custom">Custom</string>
     <string name="accent_album">Album</string>
-    <string name="explore_wash">Album colours on Home and Explore</string>
-    <string name="explore_wash_note">A soft gradient of the playing album\'s colours at the top of the Home and Explore pages.</string>
+    <string name="ground">Background</string>
+    <string name="ground_picture">Cover picture</string>
+    <string name="ground_colour">Cover colour</string>
+    <string name="ground_none">None</string>
+    <string name="ground_strength">Strength</string>
+    <string name="ground_strength_note">100% is how it is made to look. Less, and more of the theme\'s own colour comes through.</string>
+    <string name="ground_note">Lays the colours of the playing album softly behind Home and Explore.</string>
     <string name="set_home_sections">Home sections</string>
     <string name="home_order">Home order</string>
     <string name="home_order_reset">Reset to default order</string>

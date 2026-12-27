@@ -1,7 +1,8 @@
 //! What Sirens say to each other inside the sealed box (docs/SIREN_LINK_PLAN.md §4): JSON, read as leniently as org.json
 //! does, since the other device may be of another version.
 //!
-//!  - `here`  who this device is and what it plays now ([`Peer`]): on connecting, and when it changes.
+//!  - `here`  who this device is and what it plays now ([`Peer`]): on connecting, and when it changes. With `sounds`, what its
+//!    own Spotify player gets its song in, for a device that sees that player on Spotify Connect, where nobody tells it.
 //!  - `take`  "play this here": a [`Session`]; `back` when it answers a give-back; `hid` the hand-over's id, `watch` whether
 //!    the sender becomes this device's remote.
 //!  - `got`   "I have hand-over `hid`": the sender stops at once.
@@ -10,6 +11,10 @@
 //!  - `watch` "I am your remote now" (on), or no longer: the device playing sends `state` to its watchers.
 //!  - `state` the playing device's session as it is now, with `q`, the playing song's quality, once it is known.
 //!  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (a row of 이어서 재생), back.
+//!    With `spotify` the button is for this device's own Spotify player, which the sender sees on Spotify Connect without
+//!    being a remote: it is pressed only while that player is what plays here. `arg` then says what is wanted, and a device
+//!    that is so already does nothing: toggle 1 plays, 2 paused; shuffle 1 on, 2 off; repeat 1 off, 2 all, 3 one; prev 1 the
+//!    song before, wherever this one is. 0: the other way, the next, as a remote's.
 //!  - `dig`, `doc`  what the devices keep the same: every document's name and hash, and one document.
 //!  - `docp`  a piece of a document too long for one word, for a device whose `dig` says that it takes them (`long`).
 //!  - `want`, `part`  a piece of a cover's file asked for, and that piece.
@@ -267,8 +272,35 @@ fn quality(o: &Value) -> Option<Quality> {
     })
 }
 
+/// A Spotify song sounding from a Siren's own player there, and what it comes in.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sounds {
+    /// The player's id of the song, and its length: another device may know it by another id.
+    pub song: String,
+    pub duration_ms: i64,
+    pub quality: Quality,
+}
+
+impl Sounds {
+    fn json(&self) -> Value {
+        Object::new()
+            .put("song", &*self.song)
+            .put("len", self.duration_ms)
+            .put("q", quality_json(&self.quality))
+            .into()
+    }
+
+    fn read(o: &Value) -> Option<Self> {
+        Some(Self {
+            song: take(&o.text("song"), 80).to_owned(),
+            duration_ms: o.long("len", 0).max(0),
+            quality: o.child("q").and_then(quality)?,
+        })
+    }
+}
+
 /// Another Siren of the group as it said itself in `here`: who it is and what it plays.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Peer {
     pub id: String,
     pub name: String,
@@ -277,11 +309,15 @@ pub struct Peer {
     pub app: String,
     /// Its own Spotify Connect device id, when it has one: that row is not listed twice.
     pub spotify_device: String,
+    /// What its players are called on Spotify Connect: one name, though a PC's two players have an id each.
+    pub spotify_name: String,
     pub title: String,
     pub artist: String,
     pub playing: bool,
     /// It lends its song files and takes others' ([`crate::lane`]).
     pub files: bool,
+    /// None: its own Spotify player has no song, or it is not known (yet) what that comes in.
+    pub sounds: Option<Sounds>,
 }
 
 impl Peer {
@@ -292,10 +328,12 @@ impl Peer {
             .put("form", &*self.form)
             .put("app", &*self.app)
             .put("spotifyDevice", &*self.spotify_device)
+            .put_if(!self.spotify_name.is_empty(), "spotifyName", &*self.spotify_name)
             .put("title", &*self.title)
             .put("artist", &*self.artist)
             .put("playing", self.playing)
             .put_if(self.files, "files", true)
+            .put_some("sounds", self.sounds.as_ref().map(Sounds::json))
             .into()
     }
 
@@ -307,10 +345,12 @@ impl Peer {
             form: o.text_or("form", "PHONE"),
             app: short("app", 32),
             spotify_device: short("spotifyDevice", 80),
+            spotify_name: short("spotifyName", 80),
             title: short("title", 200),
             artist: short("artist", 200),
             playing: o.bool("playing", false),
             files: o.bool("files", false),
+            sounds: o.child("sounds").and_then(Sounds::read),
             id,
         })
     }

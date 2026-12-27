@@ -72,7 +72,9 @@ class SettingsBackup(
             // Spotify's limits as met here
             "api_refused",
             // when something last ran here, and what was done or shown once
-            "update_last", "pregen_last", "selftest_last", "browse_reset", "artist_releases_reset", "tour_seen_v2", "news_seen",
+            "update_last", "pregen_last", "selftest_last", "browse_reset", "artist_releases_reset", "tour_seen_v2", "news_seen", com.oneuibook.siren.next.browse.StartPage.SEEN,
+            // the names of the user's font files, which stay on this device, and the mark while one is read
+            *Fonts.OWN.toTypedArray(),
             // the permission was refused on this phone
             "output_nearby_denied",
         )
@@ -224,6 +226,7 @@ class SettingsBackup(
             val e = src.optJSONObject(k) ?: continue
             if (!e.has("v")) continue
             val v = e.get("v")
+            if (k == Ground.OLD) { if (!src.has(Ground.PREF)) { Ground.fromOld(ed, v); n++ }; continue }
             val ok = runCatching {
                 when (e.optString("t")) {
                     "b" -> (v is Boolean && allowed(k, v)).also { if (it) ed.putBoolean(k, v as Boolean) }

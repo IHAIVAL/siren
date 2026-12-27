@@ -44,6 +44,9 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
     private fun leave() = shell.leave()
     private fun str(id: Int, vararg a: Any) = app.getString(id, *a)
 
+    /** Which of the playing song's artists to go to, beside the press. */
+    fun artists(rows: List<MenuEntry>) = host.pop(rows)
+
     /** The quality line: where the song comes from and what it is, and where the sound goes. */
     fun sound() {
         val s = app.store.value
@@ -56,7 +59,7 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         // (another device plays: what comes out of it is its own)
         if (s.output.elsewhere) {
             host.pop(listOf(MenuEntry(if (from == null) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, from), BIcon.WAVE),
-                MenuEntry(str(R.string.snd_switch_output), glyph = app.glyphOf(s.output)) { output() }), heading = str(R.string.quality_remote, s.output.name), anchor = host.anchor("quality"))
+                MenuEntry(str(R.string.snd_switch_output), glyph = app.glyphOf(s.output)) { output() }), heading = str(R.string.quality_remote, Outputs.nameOf(s.output, app.link.peers.value)), anchor = host.anchor("quality"))
             return
         }
         // (the way to lossless, where songs come in less though it is on)

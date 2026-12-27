@@ -30,10 +30,10 @@ import com.oneuibook.siren.next.layout.Box as LBox
  * The player's picture shrinking into the album side's small cover, and growing back out of it (user card 12-23 11:24 KST,
  * docs/COVER_TURN_PLAN.md). [picture] is what goes, laid out as it stands in the player; [m] how far it is
  * ([FlipFrame.shrink]); [lift] the held cover's rise, which it carries as the stage it stands for did the frame before, and
- * puts down on its way. It takes no touch.
+ * puts down on its way. It takes no touch. [cut]: the art alone is cut to its frame's corners; a look's has them itself.
  */
 @Composable
-fun CoverFlight(f: Flight, m: Float, pane: LBox, alpha: Float, lift: () -> Float, picture: @Composable () -> Unit) {
+fun CoverFlight(f: Flight, m: Float, pane: LBox, alpha: Float, lift: () -> Float, cut: Boolean = true, picture: @Composable () -> Unit) {
     val path = remember { Path() }
     fun DrawScope.shape(b: LBox, r: Float): Path = path.apply {
         rewind()
@@ -57,7 +57,7 @@ fun CoverFlight(f: Flight, m: Float, pane: LBox, alpha: Float, lift: () -> Float
             scaleX = lk; scaleY = lk
             transformOrigin = TransformOrigin((f.cover.cx / pane.w).coerceIn(0f, 1f), (f.cover.cy / pane.h).coerceIn(0f, 1f))
         }.drawWithContent {
-            if (f.whole) { drawContent(); return@drawWithContent }
+            if (f.whole || !cut) { drawContent(); return@drawWithContent }
             // (the art's own frame, inside the rise: clipped outside it, the risen cover lost its edges on the first frame)
             shape(f.cover, f.radius(m) / f.scale(m))
             clipPath(path) { this@drawWithContent.drawContent() }

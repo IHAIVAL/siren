@@ -10,7 +10,7 @@ internal object BackupHere {
     private val CHOSEN = setOf("pc_language", "pc_close_to_tray", "pc_update_auto")
     private val PHONE = setOf(
         "lock_screen_lyrics", "card_mode", "card_lyric_sp", "car_lyric_line", "remote_card", "unfold_player", "pause_on_unplug", "resume_after_focus",
-        "test_sleep", "frame_messages", "web_player_rests", "wired_lossless", "nav_tabs", "nav_collapse", "nav_search_left", "net_mobile", "net_cache_mb",
+        "test_sleep", "frame_messages", "web_player_rests", "wired_lossless", "nav_tabs", "nav_collapse", "nav_search_left", "nav_names", "haptics", "net_mobile", "net_cache_mb",
         "pregen_charging", "lyr_video_ocr_charging", "selftest_auto_upload", "update_auto", "update_notify",
     )
 

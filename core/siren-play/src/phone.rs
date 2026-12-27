@@ -1004,6 +1004,19 @@ impl Brain {
         self.phone_sync();
     }
 
+    /// ⏸ with the fade it has when the setting asks for one, whatever the setting says.
+    pub(crate) fn phone_fade_out(&mut self) {
+        self.abort_crossfade();
+        match self.phone.voice {
+            Some(v) if self.shell.look(v).playing && !self.phone.pausing => {
+                self.end_fade();
+                self.ramp_out(v);
+                self.phone_sync();
+            }
+            _ => self.phone_pause_now(),
+        }
+    }
+
     /// Whether the song asked for plays once it is there; nothing when it is there already.
     fn when_opened(&mut self, v: u64, on: bool) {
         if let Some(Opened {

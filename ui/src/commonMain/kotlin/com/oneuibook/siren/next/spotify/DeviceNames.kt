@@ -27,6 +27,21 @@ object DeviceNames {
     /** A name a Siren app registers on Connect, of this version or an older one: "Siren (…)", "Siren 테스트 (…)", "Siren Next (…)". */
     fun isRegistered(name: String): Boolean = REGISTERED.matches(name.trim())
 
+    /**
+     * What Siren's players on a PC are called on Connect, from the PC's name in Windows. A name that is not plain letters (it
+     * goes on a command line and into a page) is a short code. Never changed: Spotify and older Sirens know the PCs by it.
+     */
+    fun pcConnectName(windowsName: String): String = when {
+        windowsName.isEmpty() -> "Siren PC"
+        windowsName.length <= 32 && windowsName.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_' } -> "Siren PC ($windowsName)"
+        else -> "Siren PC (%04X)".format(Locale.ROOT, windowsName.hashCode() and 0xFFFF)
+    }
+
+    private val PC = Regex("^Siren PC( \\(.*\\))?$")
+
+    /** A name Siren's players on a PC have on Connect ([pcConnectName]). */
+    fun isPcName(name: String): Boolean = PC.matches(name.trim())
+
     /** [rawName] with a known model code replaced by its official name; "" for an empty or "unknown" name. */
     fun resolve(rawName: String?, manufacturer: String = "", ko: Boolean = korean()): String =
         deviceOfficialName(rawName.wire(), manufacturer.wire(), ko)

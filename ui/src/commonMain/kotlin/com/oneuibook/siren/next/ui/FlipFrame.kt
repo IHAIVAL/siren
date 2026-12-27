@@ -109,6 +109,13 @@ data class Flight(val whole: Boolean, val from: Box, val cover: Box, val thumb: 
     /** A hair of light on a whole picture's edge while it is under way, so a dark clip reads on the dark ground. */
     fun rim(m: Float): Float = if (whole) 0.16f * (m * 6f).coerceIn(0f, 1f) * ((1f - m) * 6f).coerceIn(0f, 1f) else 0f
 
+    /**
+     * How the art alone stands on its way: in the user's [look] where it starts, the square cover it lands as well before it is
+     * there. Its corners are then its own, a record's shadow has none.
+     */
+    fun stands(m: Float, look: Float, inset: Float, foot: Float): StageNow = if (look <= 0f || m >= 1f) StageNow() else
+        StageNow(inset = inset, radius = radius(m) / scale(m), look = look * (1f - FlipFrame.coverK(m)), foot = foot)
+
     companion object {
         /** The small cover's size and corners (dp). */
         const val THUMB = 64f

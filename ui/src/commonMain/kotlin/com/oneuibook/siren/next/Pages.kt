@@ -91,10 +91,19 @@ internal fun Pages(
     val s by app.store.state.collectWhileSeen(seen)
     val collapses by m.nav.collapses.collectAsState()
     var folded by barFolded
+    // (docs/PREVIEW_FEED_PLAN.md 2.2: a swipe there goes to another song and says nothing of the bar, which is one line as
+    // long as the page is shown)
+    val previewing by remember(m) { androidx.compose.runtime.derivedStateOf { m.previewing } }
+    val wasPreviewing = remember { booleanArrayOf(false) }
+    androidx.compose.runtime.SideEffect {
+        if (previewing) folded = true else if (wasPreviewing[0]) folded = false
+        wasPreviewing[0] = previewing
+    }
     val fold = remember(collapses) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 com.oneuibook.siren.next.look.Moving.scroll()
+                if (previewing) return Offset.Zero
                 if (collapses && available.y < -6f) folded = true
                 else if (available.y > 6f) folded = false
                 return Offset.Zero
@@ -125,7 +134,7 @@ internal fun Pages(
         val w = (maxWidth - head.start - head.end).value
         // (the bar has the window without that: narrower pages than this mean the player beside them)
         val room = win.w - (head.start + head.end).value
-        @Suppress("NAME_SHADOWING") val folded = folded && !searching
+        @Suppress("NAME_SHADOWING") val folded = (folded || previewing) && !searching
         val h = maxHeight.value
         // on a split the player is beside the pages: no music bar there
         val music = rowRoom == null && (s.track != null || m.opening != null) && (!kind.split || !playerOpen)

@@ -19,6 +19,7 @@ import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.spotify.UrlHttp
+import com.oneuibook.siren.next.spotify.soloist.InAppListener
 import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.Playback
 import com.oneuibook.siren.next.state.PlayerState
@@ -91,7 +92,7 @@ class PcAppTest {
 
     @Test fun `the player's words are handed on`() {
         val said = ArrayList<String>()
-        spotify.listener = object : SpotifyPc.Listener {
+        spotify.listener = object : InAppListener {
             override fun onReady(deviceId: String) { said += "ready $deviceId" }
             override fun onState(state: SdkState) { said += "${state.trackId} ${if (state.paused) "stands" else "plays"}" }
             override fun onNoState() { said += "gone" }
@@ -349,7 +350,7 @@ class PcAppTest {
                     "item":{"type":"track","id":"a","uri":"spotify:track:a","name":"Song a","duration_ms":200000,"artists":[{"name":"Singer","id":"s"}],"album":{"id":"b","name":"Album","images":[]}}}"""), 0)
             }
             app.store.value.output.run { assertEquals(Triple("폰", "Smartphone", true), Triple(name, type, remote)) }
-            assertEquals(Glyph.DEVICE_PHONE, app.glyphOf(app.store.value.output.type))
+            assertEquals(Glyph.DEVICE_PHONE, app.glyphOf(app.store.value.output))
             EventQueue.invokeAndWait { app.play.playLocal(app.library.songs, 0) }
             waitFor("the file") { app.store.value.track?.id?.source == Source.LOCAL }
             assertFalse(app.store.value.output.remote)

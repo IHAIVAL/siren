@@ -16,6 +16,8 @@ interface LinkHost {
     val spotify: SpotifyPlayback
     /** This app's own player among the Spotify account's devices, by its id there; "": none now. */
     val spotifyDevice: String
+    /** What this app's own players are called on Spotify Connect; "": not known yet. A PC has two, with an id each. */
+    val spotifyName: String
     /** The app may do anything at all now (rest/Dormant). */
     val awake: Boolean
     /** The user has it before them, so the others should find it. */

@@ -73,7 +73,7 @@ class Found(
     /** The rows [q] is in, by title or artist (its songs a queue of their own). */
     fun fitting(q: String): Found {
         fun List<Hit>.fit(name: (Hit) -> Array<String>) = filter { SearchPeek.fits(q, *name(it)) }
-        val both = { h: Hit -> arrayOf(h.item.title, h.item.artistName.ifEmpty { h.item.subtitle }) }
+        val both = { h: Hit -> arrayOf(h.item.title, ByLine.of(h.item)) }
         val one = { h: Hit -> arrayOf(h.item.title) }
         return Found(q, queued(songs.fit(both)), queued(videos.fit(both)), albums.fit(both), artists.fit(one), playlists.fit(one), shows.fit(one), queued(episodes.fit(one)), books.fit(one),
             top)

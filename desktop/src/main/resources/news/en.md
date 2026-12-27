@@ -1,12 +1,44 @@
+## 26.1227.1
+
+- **Sound quality on the remote**: Siren tells your other devices the quality of the current song, so while the PC plays lossless your phone or tablet shows the same quality. Both devices need the new version.
+- **Name of the playing device**: the quality menu and the signal path use the same name as the device menu.
+
+## 0.16.0
+
+- **Mini window**: press the small-window button at the right end of the play bar, or Ctrl+Shift+M, and Siren becomes small and stays on top of your other windows. Keep it square for the cover, make it tall for lyrics, or flatten it into a bar. Double-click the cover to go back to the large window.
+
+## 0.15.0
+
+- **Your library on the left**: playlists, albums and artists are in the left menu with their covers. Find them by name, and sort by recent or by name. Drag the menu's right edge to change its width.
+- **Hide the left menu**: when this is on, the menu hides and the page gets wider. Move the mouse to the window's left edge or press the menu button to bring it back. It's in Settings > Theme and colours and is off at first.
+- **Keyboard shortcuts**: L opens lyrics, Q the queue, and M mutes. Shift+← → moves five seconds, and Ctrl+J goes to the song that's playing. They are all in Settings > Window and mouse > Keyboard shortcuts.
+- **More with the mouse**: turn the wheel over the play bar to change the volume, and middle-click a song to add it to the queue. Point at the time bar to see the time there.
+- **Size of everything**: make everything in the window 80–150% with Ctrl and + or −, or Ctrl and the mouse wheel.
+- **Albums by several artists**: the album page names all of them. Click the names to choose whose page to open.
+- **Device menu**: another PC with Siren open is a single row, also while it plays lossless. Both devices need the new version.
+- **Remote during lossless**: while the PC plays lossless, play, previous, next and a tap on a lyric line on your phone or tablet go straight to the PC over Siren link. Both devices need the new version.
+
+## 0.14.0
+
+- **Previews**: open Previews in the left menu and go from song to song with the mouse wheel or ↑ ↓, thirty seconds of each. Enter plays the whole song. When you leave, the song you were hearing goes on from where it stopped.
+- **Share with sound**: for songs in this PC's music folders and on your music servers, turn on "Add the sound" when you share, and the video has the song's sound. "Send the audio file too" copies the song file along with it. Not for Spotify and YouTube Music songs.
+- **Moving lyric videos**: share lyrics as a video and they fill in over the song's Canvas or moving cover. For every song.
+- **Picking lyrics to share**: click a line, then hold Shift and click another to take every line between them. Notices such as "Saved" are no longer hidden behind the share window.
+- **Background**: choose what lies behind the window: the cover picture, the cover's colour or nothing, and how strong it is. In Settings > Theme and colours.
+- **Fonts**: use a font installed on this PC or your own font file for the app and for lyrics. Text size, lyrics weight and the size of translations and pronunciation can be set too. In Settings > Theme and colours.
+- **Look and colours**: pick your own accent colour or follow Windows'. The play bar's wave, the rainbow quality text and the way covers change can be chosen as on the phone. In Settings > Theme and colours.
+- **The same look on your devices**: your phone and PC keep the same look. Turn it on for both in Settings > My Siren devices; it is off at first.
+- **Songs between your devices**: a song that is only on this PC goes on when you hand it to your phone, and the other way round. "Send to another device" in a song's or an album's menu copies the files there. Siren has to be up to date on both devices.
+- **Cover look**: choose a full cover, a record or a frame for the player's cover. The record turns while a song plays, and you can keep it still. It's in Settings > Theme and colours > Player.
+- **Find lyrics in Siren's own window**: "Find in the browser" now opens a window of Siren. On a page with the lyrics, just press "Link these lyrics". Google's results are looked at too when lyrics are searched for.
+- Fixed: right after the app started, the keyboard did nothing until you clicked somewhere.
+
 ## 0.13.0
 
 - **Exclusive output**: this PC's music, music servers and YouTube Music songs go out in their own quality, without Windows mixing or changing them. Other programs are silent while a song plays. Turn Siren's volume down before you switch it on. It is in Settings > Sound, off at first.
 - **Signal path**: the steps a song goes through on its way out, and what changes it. In Settings > Sound.
 - **Opening music files**: right-click a music file in File Explorer, choose "Open with" and Siren, and it plays. Several songs work too. Only with Siren installed on this PC.
 - **App tour**: shows what Siren can do, step by step. See it any time in Settings > About.
-- **Look and colours**: pick your own accent colour or follow Windows'. The play bar's wave, the rainbow quality text and the way covers change can be chosen as on the phone. In Settings > Theme and colours.
-- **The same look on your devices**: your phone and PC keep the same look. Turn it on for both in Settings > My Siren devices; it is off at first.
-- **Songs between your devices**: a song that is only on this PC goes on when you hand it to your phone, and the other way round. "Send to another device" in a song's or an album's menu copies the files there. Siren has to be up to date on both devices.
 
 ## 0.12.0
 

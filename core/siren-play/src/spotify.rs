@@ -4,7 +4,8 @@
 //!    Spotify reports playing, never this app's own while the session is elsewhere;
 //!  - the in-app player takes a session only when there is none anywhere ([`Spotify::page_ready`]);
 //!  - `/me/player` is asked at most every 4 s, answers older than the last command are dropped, and right after ⏭/⏮ on
-//!    another device an answer still naming the song left is ignored for a moment;
+//!    another device an answer still naming the song left is ignored for a moment, right after ⏯ or a seek there one that
+//!    still says what was before it;
 //!  - while another source plays, a song started here from another device takes the player over ([`Spotify::outside`]);
 //!  - the user's repeat is put back when Spotify drops it, at most twice a play; under repeat-one the in-app player's song
 //!    plays again at its end whatever Spotify's own repeat says ([`Spotify::repeat_one_net`]).
@@ -12,7 +13,7 @@
 //! Its requests run on another thread than its buttons. What it knows ([`Vars`]) is locked only to look or to write,
 //! never while the shell or the state is asked: each of them may call back.
 
-use crate::shell::{Setting, Settings, crossfade_ms, pause_fade_ms};
+use crate::shell::{PAUSE_FADE_MS, Setting, Settings, crossfade_ms, pause_fade_ms};
 use crate::state::{Output, OutputKind, Place, PlaceKind, Playback, Repeat, State, Track};
 use crate::store::Store;
 use siren_text::json::{Object, Value};
@@ -25,6 +26,12 @@ const REFRESH_MIN_MS: i64 = 4_000;
 /// After ⏭/⏮ on another device: how long an answer naming the song left is ignored, and when it is asked.
 const SKIP_GUARD_MS: i64 = 4_000;
 const SKIP_CHECK_MS: i64 = 1_500;
+/// After ⏯ or a seek on another device: how long an answer that does not show it yet is ignored, when it is asked, how
+/// often again, and how far the song may be from the bar.
+const THERE_GUARD_MS: i64 = 4_000;
+const THERE_CHECK_MS: i64 = 1_200;
+const THERE_RECHECKS: u32 = 2;
+const THERE_NEAR_MS: i64 = 2_500;
 /// How long the in-app player is waited for, looked at this often.
 const READY_WAIT_MS: i64 = 8_000;
 const READY_LOOK_MS: i64 = 250;
@@ -222,6 +229,35 @@ pub enum Press {
     Next,
     Previous,
     Seek(i64),
+    /// On or off: only another Siren is told ([`SpotifyShell::owner_press`]).
+    Shuffle(bool),
+    Repeat(Repeat),
+}
+
+impl Press {
+    /// For the log.
+    fn word(self) -> &'static str {
+        match self {
+            Self::Play | Self::Pause => "toggle",
+            Self::Next => "next",
+            Self::Previous => "prev",
+            Self::Seek(_) => "seek",
+            Self::Shuffle(_) => "shuffle",
+            Self::Repeat(_) => "repeat",
+        }
+    }
+}
+
+/// What came of a button for a device that may be another Siren's own player.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OwnerTook {
+    /// That Siren was told over the link, and presses it itself.
+    Took,
+    /// It is no Siren's.
+    #[default]
+    NoOwner,
+    /// It is a Siren's that is not in reach.
+    Unreachable,
 }
 
 pub trait SpotifyShell: Settings {
@@ -266,6 +302,8 @@ pub trait SpotifyShell: Settings {
     fn session(&self) -> Session;
     /// False: the session didn't take it.
     fn session_press(&self, what: Press) -> bool;
+    /// `on` plays, not this device's own player: where it is another Siren's of the user's, that Siren presses `what`.
+    fn owner_press(&self, on: &Device, what: Press) -> OwnerTook;
 
     // ---- the rest of the app
 
@@ -438,6 +476,11 @@ struct Vars {
     /// Checks left after a skip on another device whose answer still names the song left.
     skip_recheck: i32,
     skip_until: i64,
+    /// ⏯ or a seek another device has not shown yet.
+    awaited: Option<Awaited>,
+    /// The number of the check after it that is on its way, and how many there were.
+    there_due: Option<u64>,
+    there_checks: u64,
     repeat_fix: String,
     repeat_fixes: i32,
     shuffle_fix: String,
@@ -495,6 +538,26 @@ struct Vars {
     /// This run of the app sent the playback to another device.
     sent_away: bool,
     last_recovery: &'static str,
+}
+
+/// What was pressed for another device, until Spotify's answer shows it: the playing song, and that it plays or not.
+struct Awaited {
+    device: String,
+    song: Option<String>,
+    playing: bool,
+    /// It was sought too: the song is where the bar is.
+    sought: bool,
+    until: i64,
+    /// Checks left after an answer that does not show it.
+    rechecks: u32,
+}
+
+/// What an answer says of [`Awaited`].
+enum There {
+    /// It shows it, or it is of something else, or was waited for long enough: it is taken.
+    Take,
+    /// Not there yet. `ask`: it is asked again.
+    NotYet { ask: bool },
 }
 
 /// A song the in-app player says it plays though another source does and nobody here asked for it.
@@ -570,6 +633,28 @@ impl Vars {
             looking: true,
         });
         Outside::Look
+    }
+
+    /// `bar`: where the shown song is, where the answer says it is at.
+    fn there(&mut self, a: &Heard, bar: i64, now: i64) -> There {
+        let Some(w) = &mut self.awaited else {
+            return There::Take;
+        };
+        let same = now < w.until
+            && a.device.as_ref().is_some_and(|d| d.id == w.device)
+            && a.track.as_ref().map(|t| local(&t.id)) == w.song.as_deref();
+        let shows = a.playing == w.playing && (!w.sought || (a.position_ms - bar).abs() <= THERE_NEAR_MS);
+        if same && !shows {
+            if self.there_due.is_some() {
+                return There::NotYet { ask: false };
+            }
+            if w.rechecks > 0 {
+                w.rechecks -= 1;
+                return There::NotYet { ask: true };
+            }
+        }
+        (self.awaited, self.there_due) = (None, None);
+        There::Take
     }
 
     /// Repeat-one: `s` as the end of the song before it, by the app's clock (the in-app player may have said nothing since
@@ -699,6 +784,9 @@ impl Spotify {
                 skip_from: None,
                 skip_recheck: 0,
                 skip_until: 0,
+                awaited: None,
+                there_due: None,
+                there_checks: 0,
                 repeat_fix: String::new(),
                 repeat_fixes: 0,
                 shuffle_fix: String::new(),
@@ -891,6 +979,24 @@ impl Spotify {
 
     fn session_took(&self, what: Press) -> bool {
         self.session_takes() && self.shell.session_press(what)
+    }
+
+    /// The song plays on another Siren's own player and that Siren pressed `what` there itself: Spotify's server is not
+    /// needed, which may not bring its commands to every player (user 12-26, a PC that plays lossless: "리모컨 및 가사 눌러서
+    /// 이동 등이 안되는듯").
+    fn owner_took(&self, what: Press) -> bool {
+        let own = self.shell.page().id;
+        let Some(on) = self.reported().filter(|d| own.as_ref() != Some(&d.id)) else {
+            return false;
+        };
+        let took = self.shell.owner_press(&on, what);
+        let way = match took {
+            OwnerTook::Took => "link",
+            OwnerTook::NoOwner => "Spotify: no owner",
+            OwnerTook::Unreachable => "Spotify: unreachable",
+        };
+        self.shell.log(format!("{} via {way}", what.word()));
+        took == OwnerTook::Took
     }
 
     /// How long until the next `/me/player` while the player is on screen; 0: none needed.
@@ -1115,12 +1221,21 @@ impl Spotify {
         }
         // (it stood where it says about half way between asking and hearing back)
         let trip = now - asked_at;
-        self.trace(Some(&a), "merged");
         let at = if (0..=TRIP_MAX_MS).contains(&trip) {
             asked_at + trip / 2
         } else {
             now
         };
+        let bar = self.store.with(|s| s.playback.position_at(at));
+        let there = self.vars().there(&a, bar, now);
+        if let There::NotYet { ask } = there {
+            self.trace(Some(&a), "ignored (not there yet)");
+            if ask {
+                self.check_there();
+            }
+            return;
+        }
+        self.trace(Some(&a), "merged");
         self.merge(a, true, at);
     }
 
@@ -1683,6 +1798,45 @@ impl Spotify {
 
     // ---- the buttons
 
+    /// ⏯, or a seek (`sought`), went to another device: what is shown stands until Spotify's answer shows it too, or
+    /// [`THERE_RECHECKS`] more did not.
+    fn await_there(self: &Arc<Self>, sought: bool) {
+        let now = self.clock();
+        let (playing, song) = self
+            .store
+            .with(|s| (s.playback.playing, s.track.as_ref().map(|t| local(&t.id).to_owned())));
+        {
+            let mut v = self.vars();
+            // (a seek of a moment ago is still waited for with the ⏯ after it)
+            let was = v.awaited.take().filter(|w| w.sought && w.song == song && now < w.until);
+            v.awaited = v.reported.as_ref().map(|d| Awaited {
+                device: d.id.clone(),
+                song,
+                playing,
+                sought: sought || was.is_some_and(|w| w.device == d.id),
+                until: now + THERE_GUARD_MS,
+                rechecks: THERE_RECHECKS,
+            });
+        }
+        self.check_there();
+    }
+
+    /// `/me/player` in a moment, for the last of the buttons.
+    fn check_there(self: &Arc<Self>) {
+        let n = {
+            let mut v = self.vars();
+            v.there_checks += 1;
+            v.there_due = Some(v.there_checks);
+            v.there_checks
+        };
+        self.later(THERE_CHECK_MS, move |p| {
+            let due = p.vars().there_due.take_if(|d| *d == n).is_some();
+            if due {
+                p.refresh(true);
+            }
+        });
+    }
+
     /// What is shown before Spotify answers.
     fn show(&self, f: impl FnOnce(&mut State, i64)) {
         let now = self.clock();
@@ -1704,6 +1858,8 @@ impl Spotify {
             let Some(e) = p.shell.send(method, &path, body.as_deref()) else {
                 return;
             };
+            // (what it says next is how it is)
+            p.vars().awaited = None;
             match (e.code, remote) {
                 (404, Some(r)) if !e.broken && user => p.failed_play(Problem::on(REMOTE_GONE, r.name)),
                 (404, None) if !e.broken => p.recover(method, &path, body, false, |p, e| {
@@ -1741,19 +1897,36 @@ impl Spotify {
         if self.session_took(if was { Press::Pause } else { Press::Play }) {
             return;
         }
+        self.await_there(false);
+        if self.owner_took(if was { Press::Pause } else { Press::Play }) {
+            return;
+        }
         let path = if was { "/me/player/pause" } else { "/me/player/play" };
         self.command("PUT", path.into(), None, true);
-        self.refresh_later(1_200);
     }
 
     /// The in-app player pauses at once, without a fade (the headphones are out).
     pub fn pause_here(self: &Arc<Self>) {
+        self.stop_here(0);
+    }
+
+    /// ⏸ with the fade it has when the setting asks for one, whatever the setting says; false: it does not play here.
+    pub fn fade_out_here(self: &Arc<Self>) -> bool {
+        self.stop_here(PAUSE_FADE_MS)
+    }
+
+    fn stop_here(self: &Arc<Self>, fade: i32) -> bool {
         if !self.in_app_active() || !self.playing() {
-            return;
+            return false;
         }
         self.show(|s, now| s.playback.stopped(false, now));
-        self.shell.page_toggle(true, 0);
+        // (a soft pause sets the level itself)
+        if fade > 0 {
+            self.vars().end_fade = None;
+        }
+        self.shell.page_toggle(true, fade);
         self.expect_state();
+        true
     }
 
     pub fn next(self: &Arc<Self>) {
@@ -1811,9 +1984,12 @@ impl Spotify {
             let mut v = self.vars();
             v.skip_from = id;
             v.skip_until = until;
+            v.awaited = None;
         }
-        let path = if on { "/me/player/next" } else { "/me/player/previous" };
-        self.command("POST", path.into(), None, true);
+        if !self.owner_took(if on { Press::Next } else { Press::Previous }) {
+            let path = if on { "/me/player/next" } else { "/me/player/previous" };
+            self.command("POST", path.into(), None, true);
+        }
         // (one check; a second only when it still named the song left)
         self.vars().skip_recheck = 1;
         self.refresh_later(SKIP_CHECK_MS);
@@ -1833,13 +2009,19 @@ impl Spotify {
             return;
         }
         if !self.session_took(Press::Seek(ms)) {
-            self.command("PUT", format!("/me/player/seek?position_ms={ms}"), None, true);
+            self.await_there(true);
+            if !self.owner_took(Press::Seek(ms)) {
+                self.command("PUT", format!("/me/player/seek?position_ms={ms}"), None, true);
+            }
         }
     }
 
     pub fn toggle_shuffle(self: &Arc<Self>) {
         let on = !self.store.with(|s| s.shuffle);
         self.show(|s, _| s.shuffle = on);
+        if self.owner_took(Press::Shuffle(on)) {
+            return;
+        }
         let to = self.target_id();
         let path = with_device(&format!("/me/player/shuffle?state={on}"), to.as_deref());
         self.command("PUT", path, None, true);
@@ -1851,7 +2033,9 @@ impl Spotify {
         self.shell.keep(vec![Setting::Text("repeat", Some(next.name().into()))]);
         self.vars().repeat_fixes = 0;
         self.show(|s, _| s.repeat = next);
-        self.send_repeat(self.asked_repeat(), true);
+        if !self.owner_took(Press::Repeat(next)) {
+            self.send_repeat(self.asked_repeat(), true);
+        }
         next
     }
 
@@ -1895,7 +2079,7 @@ impl Spotify {
             self.vars().last_command = now;
             if self.in_app_active() {
                 self.shell.page_toggle(true, 0);
-            } else if !self.session_took(Press::Pause) {
+            } else if !self.session_took(Press::Pause) && !self.owner_took(Press::Pause) {
                 self.command("PUT", "/me/player/pause".into(), None, false);
             }
         }
@@ -2048,6 +2232,7 @@ impl Spotify {
             // (Spotify drops the repeat on a new play, the same song's too: it may be put back again)
             v.repeat_fixes = 0;
             v.lose_track();
+            v.awaited = None;
             v.play_seq += 1;
             (v.reported.clone().filter(|_| !here && !was_yielded), v.play_seq, here)
         };
@@ -2468,6 +2653,7 @@ impl Spotify {
             v.waking = None;
             v.reported = Some((*to).clone());
             v.lose_track();
+            v.awaited = None;
             v.transfer_to = Some(to.clone());
             v.transfer_until = now + TRANSFER_CONFIRM_MS;
         }

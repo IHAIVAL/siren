@@ -46,24 +46,41 @@ import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.soft
+import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.settings.AppPrefs
+import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.ui.ArtChange
 import com.oneuibook.siren.next.ui.ArtChangeDemoStage
 import com.oneuibook.siren.next.ui.artChangeName
+import com.oneuibook.siren.next.ui.coverLookName
 import kotlin.math.roundToInt
 
 private fun look(app: PcApp, key: String, name: Int, note: Int?, on: () -> Boolean) = Setting.Turn(name, note, on) { Looks.set(app.prefs, key, it) }
 
-/** 설정 > 화면: the playing cover behind the window. */
-internal fun groundRow(app: PcApp) = Setting.Turn(R.string.pc_ground, R.string.pc_ground_note, { app.shell.covers }, app.shell::setCovers)
+/** 설정 > 화면: what lies behind the window, and how strong. */
+internal fun groundRows(app: PcApp) = arrayOf(
+    Setting.Choice(R.string.ground, listOf(R.string.ground_picture, R.string.ground_colour, R.string.ground_none).zip(Ground.entries) { name, g -> g.key to name }, R.string.pc_ground_note, now = { Ground.now.key }) { Ground.set(app.prefs, Ground.of(it)) },
+    Setting.Amount(R.string.ground_strength, Ground.FULL, R.string.ground_strength_note, on = { Ground.now != Ground.NONE }, moves = Ground::show, now = { Ground.strength }, says = { "$it%" }) { Ground.setStrength(app.prefs, it) })
 
 /** 설정 > 화면 > 플레이어, the phone's 플레이어 화면. */
 internal fun playerRows(app: PcApp): List<Settings> = listOf(Settings(R.string.pc_look_player,
     look(app, Looks.WAVE, R.string.seek_wave, R.string.pc_seek_wave_note) { Looks.wave },
     look(app, Looks.RAINBOW, R.string.badge_rainbow, R.string.pc_badge_rainbow_note) { Looks.rainbow },
     look(app, Looks.SHOW_TOTAL, R.string.show_total, R.string.pc_show_total_note) { Looks.showTotal },
+    Setting.Own(R.string.cover_look, R.string.cover_look_note, R.string.cover_spin, *CoverLook.entries.map(::coverLookName).toIntArray()) { CoverLooks(app) },
     Setting.Own(R.string.art_change, R.string.pc_art_change_note, R.string.art_change_auto, R.string.art_change_button, R.string.art_change_pool, *ArtChange.Style.entries.map(::artChangeName).toIntArray()) { ArtChanges(app) }))
+
+/** What the cover stands as in the player over the whole window and in the panel. */
+@Composable
+private fun CoverLooks(app: PcApp) {
+    SettingRow(stringResource(R.string.cover_look), stringResource(R.string.cover_look_note)) {
+        Picker(Looks.COVER_LOOK, CoverLook.entries.map { it.key to stringResource(coverLookName(it)) }, Looks.coverLook.key) { Looks.setCoverLook(app.prefs, CoverLook.of(it)) }
+    }
+    if (Looks.coverLook != CoverLook.LP) return
+    val name = stringResource(R.string.cover_spin)
+    SettingRow(name) { Toggle(Looks.coverSpin, name) { Looks.set(app.prefs, Looks.COVER_SPIN, it) } }
+}
 
 /** 설정 > 홈·탐색: how its pages look, as on the phone. */
 internal fun homeLookRows(app: PcApp) = Settings(null,

@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop.design
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,8 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -56,6 +59,7 @@ import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
+import kotlin.math.roundToInt
 
 /** One line to type in, 32 high: [icon] and [hint] in it, [end] at its right. [enter]: the key of that name, which only an [action] of its own hands on. [secret]: dots in place of what is typed. [letters]: what may be. */
 @Composable
@@ -107,18 +111,35 @@ internal fun TextBox(state: TextFieldState, name: String, modifier: Modifier = M
 internal fun KeyName(name: String, ink: Color = LocalLook.current.text2, ground: Color = LocalLook.current.under, modifier: Modifier = Modifier) =
     Words(name, ink(11f, ink), modifier.background(ground, RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
 
-/** A few places beside each other of which one is there: the panel's. */
+/** A few places beside each other of which one is there, the panel's: what is raised under its name glides to the next one picked. */
 @Composable
 internal fun <T> Segments(all: List<Pair<T, String>>, now: T?, modifier: Modifier = Modifier, pick: (T) -> Unit) {
     val look = LocalLook.current
-    Row(modifier.fillMaxWidth().height(Sizes.CONTROL.dp).background(look.text.copy(alpha = if (look.dark) 0.10f else 0.06f), SquircleShape).padding(2.dp)) {
-        for ((t, name) in all) {
-            val on = t == now
-            Box(Modifier.weight(1f).fillMaxHeight().hit({ pick(t) }).semantics { selected = on }.then(if (on) Modifier.shadow(1.5.dp, SquircleShape).background(look.raised, SquircleShape) else Modifier), contentAlignment = Alignment.Center) {
-                Words(name, ink(13f, if (on) look.text else look.text2, if (on) STRONG else PLAIN))
+    val at = all.indexOfFirst { it.first == now }
+    Box(modifier.fillMaxWidth().height(Sizes.CONTROL.dp).background(look.text.copy(alpha = if (look.dark) 0.10f else 0.06f), SquircleShape).padding(2.dp)) {
+        // (the first one picked has nowhere to come from)
+        if (at >= 0) Raised(at, all.size)
+        Row(Modifier.fillMaxSize()) {
+            for ((t, name) in all) {
+                val on = t == now
+                Box(Modifier.weight(1f).fillMaxHeight().hit({ pick(t) }).semantics { selected = on }, contentAlignment = Alignment.Center) {
+                    Words(name, ink(13f, if (on) look.text else look.text2, if (on) STRONG else PLAIN))
+                }
             }
         }
     }
+}
+
+internal const val TAG_RAISED = "pc_raised"
+
+/** What is raised under the [at]th of [n] names. */
+@Composable
+private fun Raised(at: Int, n: Int) {
+    val place = rememberGoing(at.toFloat(), tween(Times.TAB, easing = Curves.MOVE), "tab")
+    Box(Modifier.fillMaxHeight().layout { m, c ->
+        val p = m.measure(c.copy(minWidth = c.maxWidth / n, maxWidth = c.maxWidth / n))
+        layout(c.maxWidth, p.height) { p.placeWithLayer((c.maxWidth * place() / n).roundToInt(), 0) }
+    }.testTag(TAG_RAISED).shadow(1.5.dp, SquircleShape).background(LocalLook.current.raised, SquircleShape))
 }
 
 /** A page's parts beside each other, the one that is there underlined; on a second line where they do not fit on one. */
@@ -139,9 +160,9 @@ internal fun <T> Tabs(all: List<Pair<T, String>>, now: T?, modifier: Modifier = 
 
 /** Something to pick among others, in the row over what it is about. */
 @Composable
-internal fun Chip(name: String, on: Boolean, modifier: Modifier = Modifier, lead: (@Composable () -> Unit)? = null, end: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+internal fun Chip(name: String, on: Boolean, modifier: Modifier = Modifier, lead: (@Composable () -> Unit)? = null, end: (@Composable () -> Unit)? = null, sides: Int = 11, onClick: () -> Unit) {
     val look = LocalLook.current
-    Row(modifier.height(28.dp).hit(onClick, mark = Mark.BUTTON).semantics { selected = on }.background(if (on) look.text else look.soft, SquircleShape).padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(28.dp).hit(onClick, mark = Mark.BUTTON).semantics { selected = on }.background(if (on) look.text else look.soft, SquircleShape).padding(horizontal = sides.dp), verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) { lead(); Spacer(Modifier.width(6.dp)) }
         Words(name, ink(13f, if (on) look.bg else look.text))
         if (end != null) { Spacer(Modifier.width(5.dp)); end() }

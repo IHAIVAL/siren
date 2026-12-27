@@ -189,4 +189,37 @@
     <string name="output_probe_ready">出力 %1$d 件</string>
     <string name="output_probe_moved">前回の切り替えは成功</string>
     <string name="output_probe_failed">前回の切り替えは失敗</string>
+    <!-- 글꼴과 소소한 꾸미기 (docs/PROGRESS.md 12-26) -->
+    <string name="set_text">文字</string>
+    <string name="font_app">アプリのフォント</string>
+    <string name="font_lyrics">歌詞のフォント</string>
+    <string name="font_system">端末のフォント</string>
+    <string name="font_system_pc">Windowsのフォント</string>
+    <string name="font_same">アプリと同じ</string>
+    <string name="font_serif">明朝</string>
+    <string name="font_installed">このPCのフォント</string>
+    <string name="font_file">フォントファイル</string>
+    <string name="font_file_pick">フォントファイルを選ぶ (TTF, OTF)</string>
+    <string name="font_file_bad">このファイルはフォントとして開けません</string>
+    <string name="font_file_gone">フォントファイルがありません。もう一度選ぶ</string>
+    <string name="font_file_dropped">フォントの読み込み中に止まったため、端末のフォントに戻しました</string>
+    <string name="font_tall">このフォントは行が高く、文字が一部切れることがあります</string>
+    <string name="font_note">フォントにない文字は端末のフォントで表示されます。フォントファイルはこの端末にだけ置かれます。</string>
+    <string name="lyrics_weight">歌詞の太さ</string>
+    <string name="weight_regular">標準</string>
+    <string name="weight_bold">太い</string>
+    <string name="weight_heavy">とても太い</string>
+    <string name="lyrics_caption">訳と読みの大きさ</string>
+    <string name="size_small">小さく</string>
+    <string name="size_normal">標準</string>
+    <string name="size_large">大きく</string>
+    <string name="text_scale">文字の大きさ</string>
+    <string name="text_scale_note">歌詞は歌詞の文字サイズで別に決めます。</string>
+    <string name="nav_names">バーにタブ名</string>
+    <string name="start_page">開始画面</string>
+    <string name="start_home">ホーム</string>
+    <string name="start_first">バーの最初のタブ</string>
+    <string name="start_last">最後に見た場所</string>
+    <string name="haptics">タッチの振動</string>
+    <string name="reset_default">初期設定に戻す</string>
 </resources>

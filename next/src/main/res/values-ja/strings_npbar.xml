@@ -4,6 +4,12 @@
     <string name="seek_wave">シークバーの波</string>
     <string name="plateau_face">操作カードの背景</string>
     <string name="volume_bar">プレーヤーの音量バー</string>
+    <string name="cover_look">カバーの形</string>
+    <string name="cover_look_full">フルカバー</string>
+    <string name="cover_look_lp">レコード</string>
+    <string name="cover_look_frame">フレーム</string>
+    <string name="cover_spin">レコードを回す</string>
+    <string name="cover_look_note">レコードは再生中に回ります。Canvas・動くカバー・映像のある曲は映像が出ます。</string>
     <string name="plateau_glow">操作カードのカバーの光</string>
     <string name="plateau_face_note">操作カードの背景: オフにすると操作部と再生中バーのガラス板が消え、文字とボタンだけがカバーの反射の上に残ります。</string>
     <string name="now_strip">再生中バー</string>

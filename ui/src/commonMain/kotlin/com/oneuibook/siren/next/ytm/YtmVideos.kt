@@ -39,13 +39,14 @@ object YtmVideos {
     /** One clip's song, as the player's store has it. */
     private class Songs(private val app: SirenApp, private val clip: VideoClip, private val device: Device, private val videos: () -> SongVideos) : YtmPlayer.Host {
         override fun place(): SongPlace? {
+            clip.heard?.let { at -> return at()?.let { SongPlace(it.ms, it.playing, it.mark) } }
             val s = app.store.value
             if (s.track?.id != clip.id || s.output.remote || device.rest()) return null
             return SongPlace(s.playback.heardAt(SystemClock.elapsedRealtime()), s.playback.playing, s.playback.seekMark)
         }
         override fun askPlace() { app.main.post { app.local.sync() } }
         override fun most() = if (videos().metered) YtmPlayer.MOST_METERED else YtmPlayer.MOST
-        override fun lost() = videos().lost(clip.id)
+        override fun lost() = if (clip.heard != null) clip.gone() else videos().lost(clip.id)
         override fun film(): YtmFilm = YtmStream.film(clip.id.local)
         override fun pictures(film: YtmFilm) = device.pictures(film, ::place)
         override val vp9 get() = device.vp9()

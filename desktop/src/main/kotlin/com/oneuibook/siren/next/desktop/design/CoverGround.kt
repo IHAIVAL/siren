@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Look
+import com.oneuibook.siren.next.settings.Ground
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -201,14 +202,16 @@ internal class WindowGround {
         val a = from
         val b = to
         val t = step.value
-        if (a == null || b == null) drawRect(plain(dark, through))
+        // (less than whole, the theme's colour is seen through the one and through the other as they change)
+        val s = Ground.strength / Ground.FULL.toFloat()
+        if (a == null || b == null || s < 1f) drawRect(plain(dark, through))
         fun one(g: CoverGround, alpha: Float) {
             val side = max(room.width, room.height) * CoverGround.OVER
             drawImage(g.picture(through, dark), dstOffset = IntOffset(((room.width - side) / 2f - at.x).roundToInt(), ((room.height - side) / 2f - at.y).roundToInt()),
                 dstSize = IntSize(side.roundToInt(), side.roundToInt()), alpha = alpha, filterQuality = FilterQuality.Low)
         }
-        if (a != null && t < 1f) one(a, if (b == null) 1f - t else 1f)
-        if (b != null) one(b, t)
+        if (a != null && t < 1f) one(a, if (b == null) s * (1f - t) else if (s < 1f) s * (1f - t) / (1f - s * t) else 1f)
+        if (b != null) one(b, s * t)
     }
 
     companion object {
@@ -232,12 +235,12 @@ internal fun GroundFollows(ground: WindowGround, cover: Bitmap?, coming: Boolean
     LaunchedEffect(ground) { ground.follow() }
 }
 
-/** The ground itself behind all of the window, [room] px large, but for where a pane lies on it. */
+/** The ground itself behind all of the window, [room] px large, but for where a pane lies on it. [bare]: the panes that are always there are not. */
 @Composable
-internal fun GroundBack(ground: WindowGround, room: IntSize, modifier: Modifier = Modifier) {
+internal fun GroundBack(ground: WindowGround, room: IntSize, modifier: Modifier = Modifier, bare: Boolean = false) {
     val dark = LocalLook.current.dark
     SideEffect { ground.room = room }
-    Canvas(modifier.fillMaxSize()) { if (ground.covered) beside(ground.hidden.values) { with(ground) { fill(Offset.Zero, dark, Through.NOTHING) } } }
+    Canvas(modifier.fillMaxSize()) { if (ground.covered) beside(if (bare) emptyList() else ground.hidden.values) { with(ground) { fill(Offset.Zero, dark, Through.NOTHING) } } }
 }
 
 /** [draw] everywhere but in [holes], none of which lies over another. */

@@ -35,7 +35,7 @@ class ShareJob(
     val lines: List<ShareLine> = emptyList(), val at: Int = -1, val link: String = "", val song: Track? = null,
     file: LocalSong? = null,
 ) {
-    /** (YouTube Music's songs have the same player, but are no files; one lent by another of the user's devices is read there, not here) */
+    /** (YouTube Music's songs have the same player, but are no files; a song another device lends has its file there) */
     val file: LocalSong? = file?.takeIf { it.ytm == null && it.lender == null }
 
     companion object {

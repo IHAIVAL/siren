@@ -45,6 +45,28 @@ class MeterTest {
         assertTrue(frames.lines().first(), "6.9 ms" in frames.lines().first())
     }
 
+    @Test fun `how often a movement is really drawn is told for each screen, without its pauses`() {
+        fun rates() = frames.lines().filter { "pictures a second" in it }
+        assertTrue(rates().isEmpty())
+        frames.period = 1_000_000_000L / 120
+        val id = frames.began("panel")
+        // (one frame at a time: what takes longer than the screen's own is all it gets)
+        repeat(11) { frame(made = 4, drawn = 6) }
+        frames.ended(id)
+        // (at rest; what comes after is another go, and the time before it is nobody's)
+        at += 3_000 * MS
+        val again = frames.began("panel")
+        repeat(11) { frame(made = 4, drawn = 6) }
+        frames.ended(again)
+        assertEquals(100.0, frames.rate("panel", 120)!!, 0.01)
+        assertEquals(listOf("  pictures a second on a screen of 120 Hz: panel 100.0 (20)"), rates())
+        // (the window is moved to another screen; the wave asks for a picture only now and then)
+        frames.period = 1_000_000_000L / 60
+        frames.page("lyrics page")
+        repeat(5) { at += 25 * MS; frame(made = 3, drawn = 12) }
+        assertEquals(listOf("  pictures a second on a screen of 60 Hz: lyrics page 25.0 (5, 25.0 ms between them not asked for)", "  pictures a second on a screen of 120 Hz: panel 100.0 (20)"), rates())
+    }
+
     @Test fun `a movement ends when it is said to, and one nobody ends soon after its last step`() {
         val id = frames.began("player open")
         frame(); frame()

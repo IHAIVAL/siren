@@ -34,15 +34,16 @@ object AlbumMotion {
     val opened = java.util.concurrent.CopyOnWriteArrayList<String>()
     @Volatile var playing: Boolean? = null
 
+    /** [clip] in [modifier]'s place; [plays]: it moves, else its last picture stays. */
     @Composable
-    fun Layer(clip: Clip, modifier: Modifier) {
+    fun Layer(clip: Clip, modifier: Modifier, plays: Boolean = true) {
         // (under another page there is none: its player would hold the phone's decoder)
         if (LocalPageLife.current?.covered == true) return
         // (docs/ALBUM_STUTTER_PLAN.md S4: opened once its page stands, and held while that is on its way; every picture of
         // it has the whole page drawn again)
         if (!rememberStood()) return
         val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp ?: return
-        val players = app.clips
+        val players = clip.players ?: app.clips
         val key = clip.file.path
         val player = remember(key) { players.make() }
         var shown by remember(key) { mutableStateOf(false) }
@@ -50,7 +51,7 @@ object AlbumMotion {
         val cov = LocalPagesCovered.current
         val life = LocalPageLife.current
         val under by remember(cov) { computedStateOf { cov?.invoke() == true } }
-        val covered = under || life?.moves == true
+        val covered = under || life?.moves == true || !plays
         DisposableEffect(key) { onDispose { player.release(); playing = null } }
         LaunchedEffect(player, covered) { player.play(!covered); playing = !covered }
         if (!players.needsSurface) {

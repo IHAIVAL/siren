@@ -36,10 +36,11 @@ class NavTabs(private val prefs: SharedPreferences) {
         const val RECAP = "recap"
         const val SETTINGS = "settings"
         const val SOURCE = "source"
+        const val PREVIEW = "preview"
 
         val DEFAULT = listOf(HOME, EXPLORE, LIBRARY)
         /** Everything a place can be, in the order the add menu lists it. */
-        val ALL = listOf(HOME, EXPLORE, LIBRARY, SONGS, PLAYLISTS, ALBUMS, ARTISTS, SHARED, RECAP, SETTINGS, SOURCE)
+        val ALL = listOf(HOME, EXPLORE, LIBRARY, SONGS, PLAYLISTS, ALBUMS, ARTISTS, SHARED, PREVIEW, RECAP, SETTINGS, SOURCE)
         /** Not offered yet (the shared playlists came with P3). */
         val LATER = emptySet<String>()
 
@@ -55,12 +56,14 @@ class NavTabs(private val prefs: SharedPreferences) {
         fun tabOf(kind: String): Tab? = when (kind) {
             HOME -> Tab.HOME; EXPLORE -> Tab.EXPLORE; LIBRARY -> Tab.LIBRARY; SONGS -> Tab.SONGS; PLAYLISTS -> Tab.PLAYLISTS
             ALBUMS -> Tab.ALBUMS; ARTISTS -> Tab.ARTISTS; SHARED -> Tab.SHARED; RECAP -> Tab.RECAP; SETTINGS -> Tab.SETTINGS
+            PREVIEW -> Tab.PREVIEW
             else -> null
         }
 
         fun icon(kind: String, mode: BrowseMode): BIcon = when (kind) {
             HOME -> BIcon.HOME; EXPLORE -> BIcon.EXPLORE; LIBRARY -> BIcon.LIBRARY; SONGS -> BIcon.NOTE; PLAYLISTS -> BIcon.QUEUE
             ALBUMS -> BIcon.ALBUM; ARTISTS -> BIcon.ARTIST; SHARED -> BIcon.LIST; RECAP -> BIcon.RECAP; SETTINGS -> BIcon.SETTINGS
+            PREVIEW -> BIcon.WAVE
             SOURCE -> when (mode) { BrowseMode.UNIFIED -> BIcon.UNIFIED; BrowseMode.LOCAL -> BIcon.PRISM; BrowseMode.YTM -> BIcon.PLAY_SMALL; BrowseMode.SPOTIFY -> BIcon.SPOTIFY }
             else -> BIcon.HOME
         }
@@ -70,6 +73,7 @@ class NavTabs(private val prefs: SharedPreferences) {
             HOME -> R.string.tab_home; EXPLORE -> R.string.tab_explore; LIBRARY -> R.string.tab_library; SONGS -> R.string.nav_songs
             PLAYLISTS -> R.string.lib_playlists; ALBUMS -> R.string.lib_albums; ARTISTS -> R.string.lib_artists
             SHARED -> R.string.nav_shared; RECAP -> R.string.recap_title; SETTINGS -> R.string.tab_settings
+            PREVIEW -> R.string.preview_title
             SOURCE -> when (mode) {
                 BrowseMode.UNIFIED -> R.string.nav_source_all; BrowseMode.LOCAL -> R.string.nav_source_local
                 BrowseMode.YTM -> R.string.nav_source_ytm; BrowseMode.SPOTIFY -> R.string.nav_source_spotify

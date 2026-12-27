@@ -82,7 +82,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.art.AppleMotion
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
@@ -113,7 +112,7 @@ internal class TableCols(val cover: Boolean, val artist: Boolean, val album: Boo
         /** [albumOf]: the page is an album, by this artist. */
         fun of(w: Float, songs: List<TableSong>, albumOf: String? = null) = TableCols(
             cover = albumOf == null,
-            artist = albumOf != null && w >= ALBUM_FROM && songs.any { !byThem(it.line, albumOf) },
+            artist = albumOf != null && w >= ALBUM_FROM && songs.any { !ByLine.same(it.line, albumOf) },
             album = albumOf == null && w >= ALBUM_FROM && songs.any { it.item.albumName.isNotEmpty() },
             added = albumOf == null && w >= ADDED_FROM && songs.any { it.item.added > 0 },
             side = side(w),
@@ -122,9 +121,6 @@ internal class TableCols(val cover: Boolean, val artist: Boolean, val album: Boo
         /** The page's sides to the rows' ends; to what is written over them ([edge]). */
         fun side(w: Float): Dp = if (w >= ALBUM_FROM) 16.dp else 8.dp
         fun edge(w: Float): Dp = side(w) + 12.dp
-
-        /** The song's artists are the album's: not said again. */
-        fun byThem(line: String, albumOf: String) = line.isEmpty() || AppleMotion.norm(line) == AppleMotion.norm(albumOf)
     }
 }
 
@@ -137,6 +133,8 @@ internal val Look.line: Color get() = separator
 internal class TableUse(val t: TrackTable, val cols: TableCols, val does: TableDoes, val liked: (TableSong) -> Boolean, val albumOf: String?,
                         /** The menu of a row, or of all that are picked where it is one of them; null: it has none. */
                         val menu: (TableSong) -> (() -> Unit)?,
+                        /** The mouse's middle button on a row: it goes to the end of what plays. */
+                        val middle: (TableSong) -> (() -> Unit),
                         /** The ♡ of a row; null: it can't be liked in the app. */
                         val like: (TableSong) -> (() -> Unit)?,
                         /** Something more under a row. */
@@ -197,6 +195,17 @@ internal fun rememberTable(m: BrowseModel, a: BrowseActions, t: TrackTable, does
     if (edge != 0) LaunchedEffect(t.drag, edge) {
         while (true) withFrameNanos { list.dispatchRawDelta(edge * TrackTable.ROW_DP * t.px / 7f); t.drag?.let { t.over(it.y) } }
     }
+    if (desk?.toNow == true) {
+        val now = LocalNowPlaying.current
+        val place = remember(t.shown, now) { t.shown.indexOfFirst { i -> t.songs[i].let { s -> now?.matches(s.item) == true || s.plays !== s.item && now?.matches(s.plays) == true } } }
+        if (place >= 0) LaunchedEffect(t, place) {
+            // (the page has laid its rows by then, and what stands over them)
+            repeat(2) { withFrameNanos {} }
+            t.show(place)
+            t.shown.getOrNull(place)?.let { t.press(t.songs[it].key) }
+            desk.toNow = false
+        }
+    }
     var many by remember(t) { mutableStateOf(false) }
     if (many) SeveralMenu(m, a, t, does) { many = false }
     val itemMenu = LocalItemMenu.current
@@ -208,7 +217,7 @@ internal fun rememberTable(m: BrowseModel, a: BrowseActions, t: TrackTable, does
                 if (s.key !in t.picked) t.press(s.key)
                 if (t.picked.size > 1) many = true else one()
             })
-        }, { s -> UnifiedPlaylists.Entry.fromItem(s.item)?.takeIf { m.playlists != null }?.let { e -> { AppLike.toggle(m, e) } } }, note)
+        }, { s -> { m.menu.enqueue(a, s.plays, false) } }, { s -> UnifiedPlaylists.Entry.fromItem(s.item)?.takeIf { m.playlists != null }?.let { e -> { AppLike.toggle(m, e) } } }, note)
     }
 }
 
@@ -373,7 +382,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
             .onGloballyPositioned { c -> at = c }
             .overWith(mouse)
             .background(if (on) look.accent.copy(alpha = if (look.dark) 0.24f else 0.13f) else Color.Transparent, ROW)
-            .mark(Mark.TABLE, menu = menu)
+            .mark(Mark.TABLE, menu = menu, middle = if (picking) null else u.middle(s))
             .semantics(mergeDescendants = true) { selected = on; onClick(says) { press(); true } }
             .focusRequester(focus).onFocusChanged { f ->
                 focusIn = f.hasFocus
@@ -436,7 +445,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
                 if (u.cols.cover) Art(it.image, Modifier.padding(end = 10.dp).size(32.dp).alpha(faint), RoundedCornerShape(5.dp), px = 96)
                 Column(Modifier.weight(1f).alpha(faint)) {
                     BasicText(it.title, style = TextStyle(fontSize = 14.sp, lineHeight = 17.5.sp, color = if (active && !s.gone) look.accent else ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val line = if (u.albumOf != null && (u.cols.artist || TableCols.byThem(s.line, u.albumOf))) "" else s.line
+                    val line = if (u.albumOf != null && (u.cols.artist || remember(s.line, u.albumOf) { ByLine.same(s.line, u.albumOf) })) "" else s.line
                     if (line.isNotEmpty() || s.marks.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                         if (s.marks.isNotEmpty()) SourceMarks(s.marks, 13.dp, Modifier.padding(end = 5.dp))
                         BasicText(line, style = TextStyle(fontSize = 12.sp, lineHeight = 15.sp, color = soft), maxLines = 1, overflow = TextOverflow.Ellipsis)

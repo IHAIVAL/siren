@@ -13,15 +13,49 @@ on:
         description: 'without the tests: only the app, tried on this machine'
         type: boolean
         default: false
+      only:
+        description: 'nothing but these tests, as Gradle takes them (*PcLookTest*)'
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
   group: pc-probe-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  build:
+  # (a test that failed by its own fault is run again here once it is put right, in place of the whole hour)
+  only:
+    if: inputs.only != ''
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc2-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          restore-keys: pc2-
+      - name: These tests
+        shell: bash
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -f
+          ARGS=(); for t in $ONLY; do ARGS+=(--tests "$t"); done
+          ./gradlew --no-daemon -p desktop test "${ARGS[@]}"
+  build:
+    if: inputs.only == '' || inputs.only == null
+    runs-on: windows-latest
+    timeout-minutes: 110
     permissions:
       contents: write
     defaults:
@@ -50,18 +84,20 @@ jobs:
       - name: Rust checks
         working-directory: desktop/native
         run: cargo fmt --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace
+      # (a failed test does not keep the rest from being looked at: the run ends red all the same, at its last step)
       - name: Tests and the app
         id: tests
+        continue-on-error: true
         run: |
-          # (the tests took six minutes at first and take thirteen by 12-25: cut off at twelve they failed though all went on; now and then they stopped here without a word until the job's time was up)
+          # (the tests took six minutes at first and take thirteen by 12-25 and twenty by 12-27: cut off at twelve, and at twenty, they failed though all went on; now and then they stopped here without a word until the job's time was up)
           (
             seen=0
             while sleep 20; do
               pid=$("$JAVA_HOME/bin/jps" -l | awk '/GradleWorkerMain/ { print $1; exit }')
               if [ -z "$pid" ]; then seen=0; continue; fi
               seen=$((seen + 20))
-              if [ $seen -ge 1200 ]; then
-                echo "::error::the tests have not ended after 20 minutes: this is where they were"
+              if [ $seen -ge 2100 ]; then
+                echo "::error::the tests have not ended after 35 minutes: this is where they were"
                 "$JAVA_HOME/bin/jstack" -l "$pid"
                 taskkill //F //PID "$pid"
                 break
@@ -70,8 +106,9 @@ jobs:
           ) &
           WATCH=$!
           CODE=0
-          ./gradlew --no-daemon -p desktop ${{ inputs.quick && ' ' || 'test' }} handOver || CODE=$?
+          ./gradlew --no-daemon -p desktop ${{ inputs.quick && ' ' || 'test' }} handOver --continue || CODE=$?
           kill $WATCH || true
+          if [ $CODE != 0 ]; then mkdir -p out; echo "FAILED: not to be given to anyone before they are right" > out/tests.txt; fi
           exit $CODE
       # (after a failed test too: the core alone takes ten minutes here)
       - uses: actions/cache/save@v4
@@ -105,6 +142,14 @@ jobs:
           Copy-Item desktop/src/test/resources/clips/words.mp4 out/words.mp4
           Copy-Item desktop/src/test/resources/clips/wide_pieces.mp4 out/film.mp4
           Copy-Item desktop/src/test/resources/clips/tall_own.mp4 out/clip_tall.mp4
+          # (the lyrics browser opens https only: its pages come from this machine with a certificate made for this run, LyricsWebCheck.kt.
+          # Not under out/, which is handed over)
+          $cert = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1)
+          $env:SIREN_CHECK_WORD = [guid]::NewGuid().ToString()
+          $env:SIREN_CHECK_PFX = "$env:RUNNER_TEMP\siren-check.pfx"
+          Export-PfxCertificate -Cert $cert -FilePath $env:SIREN_CHECK_PFX -Password (ConvertTo-SecureString $env:SIREN_CHECK_WORD -AsPlainText -Force) | Out-Null
+          Export-Certificate -Cert $cert -FilePath "$env:RUNNER_TEMP\siren-check.cer" | Out-Null
+          Import-Certificate -FilePath "$env:RUNNER_TEMP\siren-check.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
           Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', "$PWD\out"
           foreach ($i in 1..96) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
           if (!(Test-Path out/report.txt)) { Write-Host '::error::the app did not report'; exit 1 }
@@ -126,7 +171,7 @@ jobs:
           ZIP: ${{ github.ref_name == 'claude/project-thread-h2ucww' }}
         run: |
           SHA=$(git rev-parse --short HEAD)
-          FILE="siren-pc-0.13.0-$SHA.zip"
+          FILE="siren-pc-26.1227.1-$SHA.zip"
           if [ "$ZIP" = true ]; then
             # (a zip keeps the clock's time without its zone: unpacked in Korea the jars have the date the class archive knows, and the very first start is a fast one)
             tzutil //s "Korea Standard Time"
@@ -203,4 +248,7 @@ jobs:
         run: exit 1
       - name: The zip went wrong
         if: steps.zip.outcome == 'failure'
+        run: exit 1
+      - name: The tests went wrong
+        if: steps.tests.outcome == 'failure'
         run: exit 1

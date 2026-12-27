@@ -1,6 +1,6 @@
 //! [`Session`]s made from what plays here, and what a remote shows of another device's.
 
-use crate::wire::{MAX_SONGS, Owner, Peer, STATE_NEXT, Session, Song};
+use crate::wire::{MAX_SONGS, Owner, Peer, STATE_NEXT, Session, Song, Sounds};
 use siren_play::song::PhoneSong;
 use siren_play::spotify::is_siren_name;
 use siren_play::state::{Output, OutputKind, Place, PlaceKind, Playback, Quality, Repeat, State, Track};
@@ -265,21 +265,41 @@ pub fn mixed(q: &SharedQueue, st: &State, (max, before): (usize, usize), now: No
     })
 }
 
-/// `s` with the quality of what `st` plays, for this device's remotes. Not while the two name different songs (a shared
-/// playlist on its way to its next song): the last song's figures never go out with the next one.
-pub fn with_quality(s: Session, st: &State) -> Session {
+/// `s` with the quality of what `st` plays (`own_spotify`: what this device's own Spotify player gets), for this device's
+/// remotes. Not while the two name different songs (a shared playlist on its way to its next song): the last song's figures
+/// never go out with the next one. `stand_in`: the player's id of what plays in place of the session's song.
+pub fn with_quality(s: Session, st: &State, own_spotify: Option<Quality>, stand_in: Option<&str>) -> Session {
     let x = s.current();
     let same = st.track.as_ref().is_some_and(|t| {
         t.id.split_once(':') == Some((&x.src, &x.id))
+            || stand_in == Some(&*t.id)
             || (x.src == LOCAL && t.id.starts_with("local:") && t.title == x.title && t.artist == x.artist)
+            || (x.src == SPOTIFY && t.id.starts_with("spotify:") && is_edition(x, t))
     });
-    let quality = if same { quality_of(st) } else { None };
+    let quality = if same { quality_of(st, own_spotify) } else { None };
     Session { quality, ..s }
 }
 
-/// The quality of what `st` plays; None when it cannot be known. (Another device's is not, but another Siren plays Spotify
-/// through the same web player.)
-pub(crate) fn quality_of(st: &State) -> Option<Quality> {
+/// Spotify may play a list's song under the id of another edition of the same recording.
+fn is_edition(x: &Song, t: &Track) -> bool {
+    const OFF_MS: i64 = 2_000;
+    x.title == t.title && x.duration_ms > 0 && (x.duration_ms - t.duration_ms).abs() <= OFF_MS
+}
+
+/// What this device's own Spotify player gets the song of `st` in, for the devices that see it on Spotify Connect.
+pub(crate) fn sounds(st: &State, own_spotify: Option<Quality>) -> Option<Sounds> {
+    let t = st.track.as_ref().filter(|t| t.id.starts_with("spotify:"))?;
+    let elsewhere = matches!(st.output.kind, OutputKind::Connect | OutputKind::Siren);
+    Some(Sounds {
+        song: t.id.clone(),
+        duration_ms: t.duration_ms,
+        quality: own_spotify.filter(|_| !elsewhere)?,
+    })
+}
+
+/// The quality of what `st` plays; None when it cannot be known. (Spotify tells no other device's. What the Siren there told
+/// is in `st`; one that told nothing plays through the same web player, all but a PC's Soloist, which is a "Speaker".)
+pub(crate) fn quality_of(st: &State, own_spotify: Option<Quality>) -> Option<Quality> {
     let web = || Quality {
         codec: "AAC".into(),
         kbps: 256,
@@ -289,8 +309,12 @@ pub(crate) fn quality_of(st: &State) -> Option<Quality> {
     let of_spotify = st.track.as_ref()?.id.starts_with("spotify:");
     match st.output.kind {
         OutputKind::Siren => st.quality.clone(),
-        OutputKind::Connect => (of_spotify && is_siren_name(&st.output.name)).then(web),
-        _ if of_spotify => Some(web()),
+        OutputKind::Connect => {
+            let by_web = is_siren_name(&st.output.name) && !st.output.form.eq_ignore_ascii_case("speaker");
+            let told = || st.quality.clone().or_else(|| by_web.then(web));
+            of_spotify.then(told).flatten()
+        }
+        _ if of_spotify => own_spotify,
         _ => st.quality.clone(),
     }
 }
@@ -405,6 +429,11 @@ pub fn view(st: &State, s: &Session, peer: &Peer, now: Now, mine: &dyn Fn(&Song)
     let place = s.position_at(now.wall);
     let mut v = st.clone();
     let duration_ms = t.duration_ms;
+    // (once told of this song there, its figures stay until others are)
+    let told = v
+        .quality
+        .take()
+        .filter(|_| v.is_on(&t.id) && v.output.kind == OutputKind::Siren && v.output.id == peer.id);
     if v.is_on(&t.id) {
         if (v.playback.position_at(now.clock) - place).abs() > SEEK_MS {
             v.playback.seek_mark += 1;
@@ -430,6 +459,6 @@ pub fn view(st: &State, s: &Session, peer: &Peer, now: Now, mine: &dyn Fn(&Song)
         kind: OutputKind::Siren,
         form: peer.form.clone(),
     };
-    v.quality = s.quality.clone();
+    v.quality = s.quality.clone().or(told);
     v
 }

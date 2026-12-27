@@ -119,6 +119,9 @@ object AlbumHead {
     /** A narrow cover's lowest quarter into the page's colour, no line between them. */
     internal fun melt(bg: Color): Brush = Brush.verticalGradient(0f to bg.copy(alpha = 0f), 0.75f to bg.copy(alpha = 0f), 1f to bg)
 
+    /** The first of the three buttons: its icon, its words ([tip]) and its tag. */
+    class Lead(val icon: BIcon, val tip: Int, val tag: String)
+
     /** Shuffle · play · ＋ as wide as they are together, dp. */
     const val BUTTONS_W = 316f
 
@@ -256,22 +259,24 @@ object AlbumHead {
      * Shuffle · play · ＋ (the ＋ puts the songs in a shared playlist, the page's old ⋯), squircles like the artist page's:
      * [BUTTONS_W] together, or as wide as they are told to be, play giving way or filling up; [gap] dp between them.
      * Where there is no ＋, [slot] of its place is kept (all of it: play stays in the middle of the narrow head's row).
-     * [word]: play has its word by the glyph.
+     * [word]: play has its word by the glyph. [lead]: what stands where shuffle is, and [adds] what ＋ says there (a song of
+     * the preview feed: ♡, and one song to add).
      */
     @Composable
-    private fun Buttons(onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?, gap: () -> Float = { SidePage.OVER_GAP }, slot: () -> Float = { 1f }, word: Boolean = true) {
+    internal fun Buttons(onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?, gap: () -> Float = { SidePage.OVER_GAP }, slot: () -> Float = { 1f }, word: Boolean = true,
+                         lead: Lead = Lead(BIcon.SHUFFLE, R.string.shuffle, TAG_ALBUM_SHUFFLE), adds: Int = R.string.upl_add_all) {
         val look = LocalLook.current
         val round = look.text.copy(alpha = 0.14f)
         Layout({
-            Box(Modifier.testTag(TAG_ALBUM_SHUFFLE).pressable(Press.ICON, onShuffle, stringResource(R.string.shuffle)).background(round, SquircleShape),
-                contentAlignment = Alignment.Center) { Icon(BIcon.SHUFFLE, look.text, Modifier.size(22.dp)) }
+            Box(Modifier.testTag(lead.tag).pressable(Press.ICON, onShuffle, stringResource(lead.tip)).background(round, SquircleShape),
+                contentAlignment = Alignment.Center) { Icon(lead.icon, look.text, Modifier.size(22.dp)) }
             val on = if (ArtistLook.contrast(0xFFFFFFFF.toInt(), look.accent.toArgbInt()) >= ArtistLook.contrast(0xFF000000.toInt(), look.accent.toArgbInt())) Color.White else Color.Black
             Row(Modifier.testTag(TAG_ALBUM_PLAY).pressable(Press.BUTTON, onPlay, if (word) null else stringResource(R.string.play)).background(look.accent, SquircleShape),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Icon(BIcon.PLAY_SMALL, on, Modifier.size(20.dp), size = 17f)
                 if (word) BasicText(stringResource(R.string.play), Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = on), maxLines = 1)
             }
-            if (onAdd != null) Box(Modifier.testTag(TAG_ALBUM_ADD).pressable(Press.ICON, onAdd, stringResource(R.string.upl_add_all)).background(round, SquircleShape),
+            if (onAdd != null) Box(Modifier.testTag(TAG_ALBUM_ADD).pressable(Press.ICON, onAdd, stringResource(adds)).background(round, SquircleShape),
                 contentAlignment = Alignment.Center) { Icon(BIcon.PLUS, look.text, Modifier.size(22.dp)) }
         }) { ms, c ->
             val one = 52.dp.roundToPx()
@@ -306,7 +311,7 @@ object AlbumHead {
         val look = LocalLook.current
         val menu = LocalItemMenu.current
         val more = if (menu != null && (t.isTrack || ItemMenu.isYtmSong(t))) ({ menu(t) }) else null
-        val own = t.subtitle.isEmpty() || AppleMotion.norm(t.subtitle) == AppleMotion.norm(albumArtist)
+        val own = remember(t.subtitle, albumArtist) { ByLine.same(t.subtitle, albumArtist) }
         val way = LocalRowWay.current
         Column(Modifier.fillMaxWidth().then(way?.width ?: Modifier).testTag(TAG_ALBUM_ROW)) {
             Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (wide) 28.dp else 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),

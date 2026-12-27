@@ -29,6 +29,7 @@ import com.oneuibook.siren.next.desktop.app.LabelTry
 import com.oneuibook.siren.next.desktop.app.Loudness
 import com.oneuibook.siren.next.desktop.app.Opened
 import com.oneuibook.siren.next.desktop.app.OwnFiles
+import com.oneuibook.siren.next.desktop.app.PcPreviews
 import com.oneuibook.siren.next.desktop.app.PcSpotifyAccount
 import com.oneuibook.siren.next.desktop.app.PcYtmAccount
 import com.oneuibook.siren.next.desktop.app.hearsSpotify
@@ -80,8 +81,11 @@ import com.oneuibook.siren.next.playback.SleepTimer
 import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.playlist.SharedLikes
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
+import com.oneuibook.siren.next.preview.PreviewFeed
 import com.oneuibook.siren.next.settings.AccentFit
 import com.oneuibook.siren.next.settings.CanvasLook
+import com.oneuibook.siren.next.settings.Fonts
+import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.SpotifyApi
@@ -91,6 +95,10 @@ import com.oneuibook.siren.next.spotify.SpotifyMapping
 import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.UrlHttp
+import com.oneuibook.siren.next.spotify.soloist.OneSpotifyDevice
+import com.oneuibook.siren.next.spotify.soloist.SoloistTrouble
+import com.oneuibook.siren.next.spotify.soloist.SoloistView
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.PlayerStore
 import com.oneuibook.siren.next.state.Quality
@@ -106,7 +114,6 @@ import com.oneuibook.siren.next.ytm.YtmRadio
 import com.oneuibook.siren.next.ytm.quality
 import java.io.File
 import java.time.LocalDate
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -136,6 +143,9 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     val trail by lazy { PcTrail(browse) }
     val desk = PcDesk()
     val shortcuts by lazy { PcKeys(this) }
+    /** How large everything in the window is. */
+    val zoom = Zoom(settings) { say(getString(R.string.pc_zoom_now, it)) }
+    val wheels = Wheels()
     /** What the window is painted with, for its title bar ([Main]); null: not known yet. */
     var painted by mutableStateOf<Look?>(null)
     /** Windows' accent colour, 0xRRGGBB; null: none is known. */
@@ -148,19 +158,22 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     var place: String? = settings["output"]?.ifEmpty { null }
         private set
     val voices = PcVoices(out)
+    internal val previews = PcPreviews(this)
     val folders: PcLibrary
     private val shared: SharedLikes
     val api: SpotifyApi
     /** Spotify's players in this app (its web player, and Soloist when the user has it: 설정 > 소리), the one device they are together, and what is made of it and of the account's other devices. */
     val spotify: SpotifyPc
-    val soloist: SpotifySoloist
-    val device: PcSpotifyDevice
+    val soloist: PcSoloist
+    val device: OneSpotifyDevice
     val connect: SpotifyPlayback
     /** The Spotify account. */
     val account = PcSpotifyAccount(this)
     val ytm: PcYtm
     /** Spotify's own web pages, read unseen ([SpotifyOpen]). */
     val spotifyOpen = PcSpotifyOpen(prefs) { spotify.web }
+    /** Google's results and the browser for a song's lyrics. */
+    val lyricsWeb = PcLyricsWeb.of(this, one("siren-lyrics-link")).also { it.install() }
     /** The YouTube Music account. */
     val google: PcYtmAccount
     internal val ytmRadio by lazy { YtmRadio(Ytm.catalog) }
@@ -210,8 +223,10 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         YtmFallback.onStopped = { say(getString(R.string.fallback_signed_out)) }
         takeOver(PcVault(File(dir, "vault")), settings, prefs)
         Looks.totalAtFirst = true
+        Ground.atFirst = Ground.PICTURE
         Looks.load(prefs)
         CanvasLook.load(prefs)
+        Fonts.load(prefs, File(dir, "fonts"))
         lookAtColour()
         Meter.start.mark("settings")
         store = PlayerStore()
@@ -241,11 +256,11 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         google = PcYtmAccount(this, ytm) { spotify.step != SpotifyPc.Step.NO_ENGINE }
         if (Ytm.http === UrlHttp || Ytm.http is PcYtmSession) Ytm.http = google.session
         val later = { ms: Long, f: () -> Unit -> main.postDelayed(f, ms); Unit }
-        soloist = SpotifySoloist(soloistFiles, { SpotifyMapping.devices(api.call("GET", "/me/player/devices")) }, { auth.loggedIn }, later = later,
+        soloist = PcSoloist(soloistFiles, { SpotifyMapping.devices(api.call("GET", "/me/player/devices")) }, { auth.loggedIn }, later = later,
             lastId = object : SpotifySoloist.Kept {
                 override var id: String get() = prefs.getString("pc_soloist_id", "")!!; set(v) { prefs.edit().putString("pc_soloist_id", v).apply() }
             }, old = File(dir, "soloist-probe"))
-        device = PcSpotifyDevice(spotify, soloist, later)
+        device = OneSpotifyDevice(spotify, soloist, later)
         Quality.ofSpotify = { device.quality }
         Quality.wayOf = { wordsOf(exclusive.way, it) }
         OutputDevice.alsoHere = { Pc.isHere(it.name, it.type) }
@@ -254,6 +269,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         connect.onProblem = { p -> main.post { play.problem(p) } }
         local = makeLocal()
         play = PlayRouter(local, connect, hostOfPlays())
+        browse.preview = PreviewFeed.of(this, previews)
         loud.tell()
         browse.links = sameSong.links
         browse.elsewhere = sameSong
@@ -370,8 +386,6 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** ▶/⏸; what stands still in Spotify's app beside Siren goes on in Siren's own player when that can bring lossless. */
     fun toggle() { if (besideLossless && !store.value.playback.playing && store.value.track != null) connect.takeHere(play = true) else play.toggle() }
 
-    override fun looksCame(keys: Set<String>) { super.looksCame(keys); shell.coversAgain() }
-
     /** Siren in another language at once: the window draws itself anew ([PcLanguage.now]), and what had read its words before reads them again. */
     fun speak(l: String, keepLyrics: Boolean = false) {
         val korean = PcLanguage.korean
@@ -443,18 +457,12 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
     @Composable override fun output(): OutputLabel {
         val s by store.state.collectAsState()
-        return if (s.output.elsewhere) OutputLabel(s.output.name, glyphOf(s.output)) else OutputLabel(stringResource(R.string.pc_this), Glyph.DEVICE_PC)
+        val sirens by link.peers.collectAsState()
+        return if (s.output.elsewhere) Outputs.label(s.output, null, sirens = sirens) else OutputLabel(stringResource(R.string.pc_this), Glyph.DEVICE_PC)
     }
 
-    fun glyphOf(o: OutputDevice): Glyph = if (o.kind == OutputDevice.Kind.SIREN) Outputs.sirenGlyph(o.type) else glyphOf(o.type)
-
-    /** The picture for one of Spotify's kinds of device (the phone's Outputs.connectGlyph). */
-    fun glyphOf(type: String): Glyph = when (type.lowercase(Locale.ROOT)) {
-        "smartphone" -> Glyph.DEVICE_PHONE
-        "tablet" -> Glyph.DEVICE_TABLET
-        "computer" -> Glyph.DEVICE_PC
-        else -> Glyph.SPEAKER
-    }
+    /** The picture of the device [o], as in the list of devices. */
+    fun glyphOf(o: OutputDevice): Glyph = Outputs.label(o, null, sirens = link.peers.value).glyph
 
     override fun playFromQueue(i: Int) = link.jump(i)
     override fun queueLeft(): Int = if (link.remote.on) 0 else play.mixed.left
@@ -514,6 +522,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         tray.close()
         folders.close()
         SpotifyOpen.rest()
+        lyricsWeb.close()
         if (local.owns) local.pauseNow()
         local.saveState(true)
         voices.close()

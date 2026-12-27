@@ -14,6 +14,7 @@ import com.oneuibook.siren.next.browse.TAG_RECENT
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.look.Moving
 import com.oneuibook.siren.next.look.Without
+import com.oneuibook.siren.next.settings.Ground
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -49,7 +50,7 @@ class CiderMotionUnderTest : SmallMotionRig() {
 
     @Test fun thePageUnderStaysMade() {
         start(); Moving.clock = { android.os.SystemClock.uptimeMillis() }; settle(1500)
-        m.prefs.edit().putBoolean(com.oneuibook.siren.next.browse.AlbumWash.PREF, false).commit()
+        Ground.set(m.prefs, Ground.NONE)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; settle(1500)
         backAtOnce(); twoDeep(); fourDeep(); askedAgainOnce(); theRecentRow(); noKey(); memoryRunsShort(); switchedOff()
     }

@@ -8,7 +8,7 @@ import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.core.ffi.sharedSavedPlaylist
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.desktop.PcApp
-import com.oneuibook.siren.next.desktop.PcSpotifyDevice
+import com.oneuibook.siren.next.desktop.PcVoices
 import com.oneuibook.siren.next.desktop.ffi.songQuality
 import com.oneuibook.siren.next.desktop.main
 import com.oneuibook.siren.next.local.Focus
@@ -17,6 +17,7 @@ import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.LocalSound
 import com.oneuibook.siren.next.local.PlaceKept
 import com.oneuibook.siren.next.local.ReplayGain
+import com.oneuibook.siren.next.local.Voice
 import com.oneuibook.siren.next.local.ofYtm
 import com.oneuibook.siren.next.net.NetDevice
 import com.oneuibook.siren.next.playback.PlayOrder
@@ -28,6 +29,8 @@ import com.oneuibook.siren.next.spotify.PlayReasons
 import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.spotify.SpotifyMapping
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
+import com.oneuibook.siren.next.spotify.soloist.OneSpotifyDevice
+import com.oneuibook.siren.next.spotify.soloist.SpotifySoloist
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.YtmFallback
@@ -39,11 +42,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** The user's files, their music servers' songs and YouTube Music's, in the phone's player. */
 internal fun PcApp.makeLocal() = LocalPlayback(store, folders, prefs,
-    open = { t ->
-        t.ytm?.let { v -> voices.stream({ google.coming.told(v, it) }) { if (!YtmStream.ready(v)) google.ask(); YtmStream.open(v) } }
-            ?: t.far?.let { n -> voices.server(net.stream(n)) }
-            ?: folders.file(t.trackId.value)?.let { f -> voices.file(f.file) { broken[t.trackId.value] = SystemClock.elapsedRealtime() } }
-    },
+    open = { t -> voiceOf(t, { way -> t.ytm?.let { google.coming.told(it, way) } }) { broken[t.trackId.value] = SystemClock.elapsedRealtime() } },
     // (Windows lets every app sound beside the others)
     focus = object : Focus { override fun request() = true; override fun abandon() {} },
     clock = SystemClock::elapsedRealtime,
@@ -79,13 +78,22 @@ internal fun PcApp.makeLocal() = LocalPlayback(store, folders, prefs,
     }
     l.onTakeOver = connect::yieldToOther
     // (the song stands where it was and goes on from there when asked)
-    voices.onNoOutput = { l.pauseNow(); l.sync(); say(getString(R.string.pc_no_output)) }
+    voices.onNoOutput = { previews.outputGone(); l.pauseNow(); l.sync(); say(getString(R.string.pc_no_output)) }
     // (독점 출력, Exclusive.kt)
     l.wired = out
     voices.onRules = { l.soundChanged(); l.queueChanged() }
-    voices.onPulled = l::onNoisy
+    voices.onPulled = { previews.outputGone(); l.onNoisy() }
     voices.onShared = { why -> say(getString(R.string.pc_excl_shared, getString(wordsOf(why)))) }
 }
+
+/** What [t] sounds from, or null where it is not. [way]: how a stream of YouTube Music's comes, [bad]: the file could not be opened. */
+internal fun PcApp.voiceOf(t: LocalSong, way: (PcVoices.Way) -> Unit = {}, bad: () -> Unit = {}): Voice? =
+    t.ytm?.let { ytmVoice(it, way) }
+        ?: t.far?.let { n -> voices.server(net.stream(n)) }
+        ?: folders.file(t.trackId.value)?.let { f -> voices.file(f.file, bad) }
+
+/** The YouTube Music song [video], from its stream. */
+internal fun PcApp.ytmVoice(video: String, way: (PcVoices.Way) -> Unit = {}): Voice = voices.stream(way) { if (!YtmStream.ready(video)) google.ask(); YtmStream.open(video) }
 
 /** Whether [t] can play now: a server's, or another device's, when its server is there or it was kept here, a file's when it is there and opened. */
 private fun PcApp.plays(t: LocalSong): Boolean = t.far?.let(net::playable)
@@ -141,10 +149,11 @@ internal fun PcApp.hostOfPlays() = object : PlayRouter.Host {
 }
 
 /** Spotify's player speaks (the phone's SpotifyWebDevice.listener). */
-internal fun PcApp.hearsSpotify() = object : PcSpotifyDevice.Listener {
-    override fun onReady(deviceId: String) { loud.tellPage(); connect.onDeviceReady(deviceId); tellAge() }
+internal fun PcApp.hearsSpotify() = object : OneSpotifyDevice.Listener {
+    override fun onReady(deviceId: String) { loud.tellPage(); connect.onDeviceReady(deviceId); tellAge(); link.tellOfMe() }
     override fun onMoved(from: String, id: String, going: Boolean) {
         loud.tellPage()
+        link.tellOfMe()
         val at = connect.reportedDevice?.id
         when {
             // (what plays is another source's, or another device's of the account)
@@ -155,6 +164,15 @@ internal fun PcApp.hearsSpotify() = object : PcSpotifyDevice.Listener {
         }
     }
     override fun onNothingLoaded() = goOn()
+    override fun onQuality() = link.tellOfMe()
+    // (as the web player's refusals below: a seek goes once more, and only then it is said)
+    override fun onRefused(command: String) {
+        val quiet = !connect.inAppActive || connect.quietErrors()
+        if (!quiet && command == SpotifySoloist.SEEK && connect.retryRefusedSeek()) return
+        // (the bar and the button go back to what it does)
+        device.askState()
+        if (!quiet) say(getString(R.string.pc_spotify_failed))
+    }
     override fun onState(state: SdkState) {
         connect.onSdkState(state)
         if (connect.inAppActive && !play.mixed.isActive) SpotifyMapping.trackOf(state)?.let { now -> upNext.fromPlayer(now.id, state.next.mapNotNull(SpotifyMapping::trackOf)) }

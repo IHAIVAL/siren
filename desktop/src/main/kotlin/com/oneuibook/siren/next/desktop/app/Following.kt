@@ -34,6 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,6 +48,8 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
             field = v
             app.openSpotify()
             app.clipRest.visible = v
+            // (as on the phone: a preview is not heard while its picture is out of sight)
+            app.browse.preview?.onScreen(v)
             if (v) { resting?.cancel(); resting = null; ahead(app.store.value) } else rest()
         }
     private var resting: Job? = null
@@ -90,8 +93,8 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
             val later = stages.due(SongStages.LYRICS_AHEAD_MS)
             app.lyrics.follow(s, ahead = later)
             if (visible && later) ArtistSoon.follow(app, s)
-            // (nobody sees a cover move out of sight: neither is one looked for there)
-            if (visible) { app.canvas.follow(s); app.motion.follow(s); app.motionArt.follow(s) }
+            // (nobody sees a cover move out of sight, and in the small window none does: neither is one looked for there)
+            if (visible && !app.shell.mini) { app.canvas.follow(s); app.motion.follow(s); app.motionArt.follow(s) }
         }
         scope.launch {
             app.store.state.collect { s ->
@@ -120,7 +123,8 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
             app.myMotion.changes.collect { n -> if (n > 0) { app.store.value.prebuild.forEach { app.art.remake(it) }; Images.version++ } }
         }
         // (a moving cover found after its song came: its first picture's own mirror and colours are made then)
-        scope.launch { app.motion.ready.collect { if (visible) app.motionArt.follow(app.store.value) } }
+        scope.launch { app.motion.ready.collect { if (visible && !app.shell.mini) app.motionArt.follow(app.store.value) } }
+        scope.launch { snapshotFlow { app.shell.mini }.drop(1).collect { if (!it) again() } }
         val clips = combine(app.canvas.ready, app.motion.ready, app.myMotion.ready, app.myMotion.hides, app.canvas.covers) { _, _, _, _, _ -> }
         // (read in there: what is on)
         val playing = combine(app.store.state, clips, snapshotFlow { listOf(Looks.appleMotion, Looks.canvas, Looks.motionFirst, CanvasLook.offForNow) }) { s, _, _ -> s.track?.id?.let { it to app.clipOf(it) } }

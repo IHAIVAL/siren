@@ -119,9 +119,11 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
         /** The quality of what [s] plays, or null when it cannot be known. */
         fun of(s: PlayerState): Quality? {
             val t = s.track ?: return null
-            // (a remote device is unknown, b83 item 10: but another Siren plays through the same web player, all but the PC's Soloist, which is a "Speaker")
             if (s.output.kind == OutputDevice.Kind.SIREN) return s.fileQuality
-            if (s.output.remote) return if (t.id.source == Source.SPOTIFY && DeviceNames.isSirenName(s.output.name) && !s.output.type.equals("Speaker", true)) SPOTIFY_WEB else null
+            // (Spotify tells no other device's, b83 item 10. A Siren there tells it itself; one that did not plays through the same web player, all but
+            // the PC's Soloist, which is a "Speaker")
+            if (s.output.remote) return if (t.id.source != Source.SPOTIFY) null
+                else s.fileQuality ?: SPOTIFY_WEB.takeIf { DeviceNames.isSirenName(s.output.name) && !s.output.type.equals("Speaker", true) }
             return when (t.id.source) {
                 Source.SPOTIFY -> ofSpotify()
                 Source.LOCAL, Source.YTM -> s.fileQuality?.let { q -> wayOf(q)?.let { q.copy(way = it) } ?: q }
@@ -153,10 +155,11 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
          * figure; the codec alone is last (the line's remote mark stays whatever fits). [byApp]: said instead of the
          * figures when the Spotify app plays, whose quality nobody tells. An app on this very machine needs no name. Not
          * [named]: the device's name is read elsewhere on the player (user 12-25 "음질줄에 왜 또나오는거더라"), the figures
-         * alone here, or nothing.
+         * alone here, or nothing. [device]: the name it goes by on the rest of the player (one of the user's Sirens by its own
+         * name, not by its player's on Spotify Connect).
          */
-        fun remoteLine(s: PlayerState, byApp: String, named: Boolean = true): List<String> {
-            val name = if (named && s.output.elsewhere) s.output.name.trim() else ""
+        fun remoteLine(s: PlayerState, byApp: String, named: Boolean = true, device: String = s.output.name): List<String> {
+            val name = if (named && s.output.elsewhere) device.trim() else ""
             val names = listOf(name, shortName(name)).filter { it.isNotEmpty() }.distinct()
             val bpm = s.bpm?.let { "${kotlin.math.round(it).toInt()} BPM" }
             val q = of(s)?.steps() ?: if (spotifyApp(s)) listOf(byApp) else emptyList()

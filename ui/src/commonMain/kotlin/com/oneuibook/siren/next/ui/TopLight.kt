@@ -11,7 +11,9 @@ import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.art.Art
 import com.oneuibook.siren.next.browse.AlbumWash
 import com.oneuibook.siren.next.layout.Box
+import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.look.Stage
+import com.oneuibook.siren.next.settings.Looks
 import kotlin.math.roundToInt
 
 /**
@@ -30,17 +32,19 @@ class TopLight {
         /** The clip over the cover: its still and where the file and the seen picture lie; null: none shows. */
         val clip: Bitmap? = null, val clipFile: Box? = null, val clipPic: Box? = null, val glow: ((Canvas, RectF) -> Unit)? = null,
         val rests: PaneRests = PaneRests.NONE,
+        /** How much of the user's look the cover stands in, how much of the content's top the status bar has, and the lyrics' line of the cover's foot ([StageNow.foot]). */
+        val look: Float = 0f, val inset: Float = 0f, val foot: Float = 0f,
     ) {
         /** The same with the sheet all the way up: the cover [by] dp higher, the clip's picture with its top at the pane's. */
         fun raised(by: Float): Scene {
             val clipBy = maxOf(0f, clipPic?.t ?: 0f)
             return if (by <= 0f && clipBy == 0f) this
-            else copy(cover = cover.offset(0f, -maxOf(0f, by)), clipFile = clipFile?.offset(0f, -clipBy), clipPic = clipPic?.offset(0f, -clipBy))
+            else copy(cover = cover.offset(0f, -maxOf(0f, by)), inset = inset - maxOf(0f, by), clipFile = clipFile?.offset(0f, -clipBy), clipPic = clipPic?.offset(0f, -clipBy))
         }
 
         /** The same places, to the nearest [STEP] dp: a movement's last crumbs are no new scene. */
         fun places(): List<Int> = listOfNotNull(content, cover, pourAt, stage, clipFile).flatMap { listOf(it.l, it.t, it.r, it.b) }.map { (it / STEP).roundToInt() } +
-            listOf(mirror, pour, coverAlpha).map { (it * 10f).roundToInt() }
+            listOf(mirror, pour, coverAlpha, look).map { (it * 10f).roundToInt() } + (if (look > 0f) Looks.coverLook.ordinal else 0)
     }
 
     /** The status bar's strip, and ⋮'s dots: light, or null while not known. */
@@ -100,7 +104,8 @@ class TopLight {
         if (s.coverAlpha > 0.004f) {
             val layer = if (s.coverAlpha < 0.999f) c.saveLayerAlpha(pane, (255f * s.coverAlpha).roundToInt()) else c.save()
             s.stage?.let { c.clipRect(it.l * d, it.t * d, it.r * d, it.b * d) }
-            stage.draw(c, s.art.cover, s.art.sheet, pane, at.dp(s.cover, d), d, 0f, s.phone, mirrorK = s.mirror, dark = s.dark, pour = s.pour, pourAt = p, pourMoves = true)
+            stage.look(if (s.look > 0f) Looks.coverLook else CoverLook.FULL, s.look, foot = s.foot)
+            stage.draw(c, s.art.cover, s.art.sheet, pane, at.dp(s.cover, d), d, s.inset * d, s.phone, mirrorK = s.mirror, dark = s.dark, pour = s.pour, pourAt = p, pourMoves = true)
             if (s.clip != null && s.clipFile != null && s.clipPic != null && !s.clip.isRecycled) {
                 s.glow?.invoke(c, pane)
                 c.clipRect(clipR.dp(s.clipPic, d))

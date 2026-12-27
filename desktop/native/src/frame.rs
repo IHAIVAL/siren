@@ -19,6 +19,10 @@ pub enum FrameButton {
 pub trait FrameListener: Send + Sync {
     /// The button the pointer is over now, and whether it is held down there. (The app hears nothing else of the pointer there.)
     fn over(&self, button: Option<FrameButton>, down: bool);
+    /// Two presses on what moves the window, while it is the small one ([`frame_small`]).
+    fn twice(&self);
+    /// The user switched Windows' animations on or off ([`system_motion`]).
+    fn motion(&self, on: bool);
 }
 
 /// In pixels, from the upper left corner of what the app draws; right and bottom are the first ones that no longer belong to it.
@@ -78,10 +82,25 @@ pub fn frame_dark(window: i64, dark: bool) -> Result<(), DesktopError> {
     os::dark(window as isize, dark)
 }
 
+/// `window` is the small one now, which lies over the others and never fills its screen: not by two presses (the listener hears
+/// of them), not by the edge of the screen it is drawn to, not by a key. Before it gets its size, and `false` before it has
+/// the old one back: Windows fills a screen differently for a window that says it cannot.
+#[uniffi::export]
+pub fn frame_small(window: i64, small: bool) -> Result<(), DesktopError> {
+    os::small(window as isize, small)
+}
+
 /// For the app's own check: what Windows hears when it asks for the place `x`, `y` (pixels of what the app draws).
 #[uniffi::export]
 pub fn frame_spot(window: i64, x: i32, y: i32) -> FrameSpot {
     os::spot(window as isize, x, y)
+}
+
+/// Whether the user wants things to move (Windows' Settings > Accessibility > Visual effects > Animation effects). Where
+/// there is no such word: yes.
+#[uniffi::export]
+pub fn system_motion() -> bool {
+    os::motion()
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -105,6 +124,12 @@ mod rules {
             _ => 0,
         };
         which << 16 | held
+    }
+
+    /// The rows of the title bar's menu that can be picked: giving the size back, moving, pulling at the edges, filling the
+    /// screen. (Out of sight and shut always can.)
+    pub fn menu_rows(full: bool, small: bool) -> [bool; 4] {
+        [full, !full, !full, !full && !small]
     }
 
     impl FramePlaces {
@@ -190,6 +215,29 @@ mod rules {
         }
 
         #[test]
+        fn the_whole_face_of_the_small_window_moves_it_but_not_its_buttons() {
+            let p = FramePlaces {
+                height: i32::MAX,
+                kept: vec![place(260, 8, 286, 34), place(100, 250, 220, 290)],
+                ..Default::default()
+            };
+            assert_eq!(p.spot(160, 160, 320, 8), FrameSpot::Bar);
+            assert_eq!(p.spot(0, 319, 320, 8), FrameSpot::Bar);
+            assert_eq!(p.spot(270, 20, 320, 8), FrameSpot::App);
+            assert_eq!(p.spot(160, 270, 320, 8), FrameSpot::App);
+            // (its upper edge is pulled at as the large one's is)
+            assert_eq!(p.spot(270, 7, 320, 8), FrameSpot::Top);
+            assert_eq!(p.spot(319, 7, 320, 8), FrameSpot::TopRight);
+        }
+
+        #[test]
+        fn the_small_window_never_fills_its_screen_from_the_menu() {
+            assert_eq!(menu_rows(false, false), [false, true, true, true]);
+            assert_eq!(menu_rows(false, true), [false, true, true, false]);
+            assert_eq!(menu_rows(true, false), [true, false, false, false]);
+        }
+
+        #[test]
         fn the_buttons_reach_the_edge_and_the_corner() {
             let p = places();
             assert_eq!(p.spot(870, 0, 1000, 8), FrameSpot::Minimize);
@@ -238,13 +286,15 @@ mod os {
         CallWindowProcW, DefWindowProcW, EnableMenuItem, GA_ROOT, GWL_STYLE, GWLP_WNDPROC, GetAncestor, GetClientRect,
         GetSystemMenu, GetWindowLongPtrW, HTCAPTION, HTCLIENT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, HTTOP, HTTOPLEFT,
         HTTOPRIGHT, IsWindow, IsZoomed, MF_BYCOMMAND, MF_ENABLED, MF_GRAYED, NCCALCSIZE_PARAMS, PostMessageW, SC_CLOSE,
-        SC_MAXIMIZE, SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE, SM_CXPADDEDBORDER, SM_CYSIZEFRAME, SWP_FRAMECHANGED,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetWindowLongPtrW,
-        SetWindowPos, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_CAPTURECHANGED, WM_NCCALCSIZE, WM_NCDESTROY,
-        WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSEMOVE, WM_NCRBUTTONUP,
-        WM_NCXBUTTONDBLCLK, WM_NCXBUTTONDOWN, WM_NCXBUTTONUP, WM_SYSCOMMAND, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDPROC,
-        WS_THICKFRAME,
+        SC_MAXIMIZE, SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE, SM_CXPADDEDBORDER, SM_CYSIZEFRAME,
+        SPI_GETCLIENTAREAANIMATION, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+        SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetWindowLongPtrW, SetWindowPos,
+        SystemParametersInfoW, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_CAPTURECHANGED, WM_NCCALCSIZE,
+        WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSEMOVE,
+        WM_NCRBUTTONUP, WM_NCXBUTTONDBLCLK, WM_NCXBUTTONDOWN, WM_NCXBUTTONUP, WM_SETTINGCHANGE, WM_SYSCOMMAND,
+        WM_XBUTTONDOWN, WM_XBUTTONUP, WNDPROC, WS_MAXIMIZEBOX, WS_THICKFRAME,
     };
+    use windows::core::BOOL;
 
     /// (Windows' controls name it, which nothing else here needs)
     const WM_NCMOUSELEAVE: u32 = 0x02a2;
@@ -253,9 +303,11 @@ mod os {
     static WINDOW: AtomicIsize = AtomicIsize::new(0);
     static OWN: AtomicIsize = AtomicIsize::new(0);
     static LEAVE_ASKED: AtomicBool = AtomicBool::new(false);
+    static SMALL: AtomicBool = AtomicBool::new(false);
     static PLACES: Mutex<Option<FramePlaces>> = Mutex::new(None);
     static LISTENER: Mutex<Option<Arc<dyn FrameListener>>> = Mutex::new(None);
     static OVER: Mutex<(Option<FrameButton>, bool)> = Mutex::new((None, false));
+    static MOTION: AtomicBool = AtomicBool::new(true);
 
     fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
         m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -302,8 +354,41 @@ mod os {
         .map_err(|e| DesktopError::Refused { reason: e.to_string() })
     }
 
+    pub fn motion() -> bool {
+        let mut on = BOOL::from(true);
+        // SAFETY: with this question Windows writes one BOOL, during the call; refused, it stays as it is.
+        let _ = unsafe {
+            SystemParametersInfoW(
+                SPI_GETCLIENTAREAANIMATION,
+                0,
+                Some((&raw mut on).cast()),
+                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+            )
+        };
+        MOTION.store(on.as_bool(), SeqCst);
+        on.as_bool()
+    }
+
     pub fn places(p: FramePlaces) {
         *held(&PLACES) = Some(p);
+    }
+
+    pub fn small(window: isize, small: bool) -> Result<(), DesktopError> {
+        if WINDOW.load(SeqCst) != window {
+            return Err(DesktopError::Missing {
+                reason: "not the framed window".to_owned(),
+            });
+        }
+        SMALL.store(small, SeqCst);
+        let w = hwnd(window);
+        let fills = WS_MAXIMIZEBOX.0 as isize;
+        // SAFETY: a number of this process's own window, read and written back with one bit changed. (Without that bit there
+        // is no filling the screen and no snapping to its halves; the frame one pulls at stays.)
+        unsafe {
+            let style = GetWindowLongPtrW(w, GWL_STYLE);
+            SetWindowLongPtrW(w, GWL_STYLE, if small { style & !fills } else { style | fills });
+        }
+        Ok(())
     }
 
     pub fn dark(window: isize, dark: bool) -> Result<(), DesktopError> {
@@ -460,15 +545,15 @@ mod os {
 
     /// The title bar's menu, where its right button was let go.
     fn menu(w: HWND, at: POINT) {
-        let full = zoomed(w);
+        let [back, moved, pulled, filled] = super::rules::menu_rows(zoomed(w), SMALL.load(SeqCst));
         // SAFETY: Windows' own menu of this window, shown on the thread that owns it; the choice comes back as a number.
         unsafe {
             let menu = GetSystemMenu(w, false);
             for (what, on) in [
-                (SC_RESTORE, full),
-                (SC_MOVE, !full),
-                (SC_SIZE, !full),
-                (SC_MAXIMIZE, !full),
+                (SC_RESTORE, back),
+                (SC_MOVE, moved),
+                (SC_SIZE, pulled),
+                (SC_MAXIMIZE, filled),
                 (SC_MINIMIZE, true),
                 (SC_CLOSE, true),
             ] {
@@ -543,6 +628,13 @@ mod os {
                 tell(button(hit), true);
                 Some(LRESULT(0))
             }
+            WM_NCLBUTTONDBLCLK if hit.0 as u32 == HTCAPTION && SMALL.load(SeqCst) => {
+                let listener = held(&LISTENER).clone();
+                if let Some(l) = listener {
+                    l.twice();
+                }
+                Some(LRESULT(0))
+            }
             WM_NCLBUTTONUP if button(hit).is_some() => {
                 let now = *held(&OVER);
                 tell(button(hit), false);
@@ -582,6 +674,16 @@ mod os {
             }
             WM_CAPTURECHANGED => {
                 tell(None, false);
+                None
+            }
+            // (said of every setting there is: which one it was is not always in it)
+            WM_SETTINGCHANGE => {
+                let before = MOTION.load(SeqCst);
+                let now = motion();
+                let listener = held(&LISTENER).clone();
+                if let Some(l) = listener.filter(|_| now != before) {
+                    l.motion(now);
+                }
                 None
             }
             _ => None,
@@ -626,7 +728,17 @@ mod os {
         })
     }
 
+    pub fn motion() -> bool {
+        true
+    }
+
     pub fn places(_: FramePlaces) {}
+
+    pub fn small(_: isize, _: bool) -> Result<(), DesktopError> {
+        Err(DesktopError::Missing {
+            reason: "no Windows".to_owned(),
+        })
+    }
 
     pub fn dark(_: isize, _: bool) -> Result<(), DesktopError> {
         Err(DesktopError::Missing {

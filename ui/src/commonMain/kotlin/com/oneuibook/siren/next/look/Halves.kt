@@ -32,13 +32,20 @@ class Halves {
     /** The halves down to about [w] px wide made ahead, while the long press counts. */
     fun warm(src: Bitmap, w: Int) { if (!src.isRecycled) step(src, level(src.width / max(1, w).toFloat(), 1f).toInt()) }
 
-    /** [src] over [at] of [c], which goes on the screen [shown] times as large. */
-    fun draw(c: Canvas, src: Bitmap, at: RectF, shown: Float) {
+    /** The smallest of [src] and its halves that is still [px] wide. */
+    fun near(src: Bitmap, px: Float): Bitmap {
+        var i = 0
+        while (i < 6 && src.width / (2 shl i) >= max(1f, px)) i++
+        return step(src, i)
+    }
+
+    /** [src] over [at] of [c] at strength [a], which goes on the screen [shown] times as large. */
+    fun draw(c: Canvas, src: Bitmap, at: RectF, shown: Float, a: Float = 1f) {
         if (src.isRecycled || at.width() < 1f || at.height() < 1f) return
         val l = level(src.width / at.width(), shown)
         val i = l.toInt()
-        one(c, step(src, i), at, 1f)
-        if (l - i > 0.01f) one(c, step(src, i + 1), at, l - i)
+        one(c, step(src, i), at, a)
+        if (l - i > 0.01f) one(c, step(src, i + 1), at, a * (l - i))
     }
 
     private fun one(c: Canvas, b: Bitmap, at: RectF, a: Float) {

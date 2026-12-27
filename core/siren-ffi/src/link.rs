@@ -9,12 +9,23 @@ use siren_link::here::Players;
 use siren_link::lane::{Lender, Lent};
 use siren_link::link::{self, About, Kept, Link, Pairing, Parcel, ParcelState, Service, Status};
 use siren_link::net::Carrier;
-use siren_link::wire::Peer;
+use siren_link::wire::{Peer, Sounds};
 use siren_link::{code, pair};
 use siren_play::song::PhoneSong;
+use siren_play::spotify::Press;
+use siren_play::state::Quality;
 use std::net::{IpAddr, SocketAddr, SocketAddrV6};
 use std::path::PathBuf;
 use std::sync::Arc;
+
+/// A Spotify song sounding from a Siren's own player there, and what it comes in.
+#[uniffi::remote(Record)]
+pub struct Sounds {
+    /// The player's id of the song, and its length: another device may know it by another id.
+    pub song: String,
+    pub duration_ms: i64,
+    pub quality: Quality,
+}
 
 /// Another Siren of the user's: who it is and what it plays.
 #[uniffi::remote(Record)]
@@ -29,6 +40,9 @@ pub struct Peer {
     /// Its own Spotify Connect device id, when it has one: that row is not listed twice.
     #[uniffi(default = "")]
     pub spotify_device: String,
+    /// What its players are called on Spotify Connect.
+    #[uniffi(default = "")]
+    pub spotify_name: String,
     #[uniffi(default = "")]
     pub title: String,
     #[uniffi(default = "")]
@@ -38,6 +52,9 @@ pub struct Peer {
     /// It lends its song files and takes others'.
     #[uniffi(default = false)]
     pub files: bool,
+    /// null: its own Spotify player has no song, or it is not known (yet) what that comes in.
+    #[uniffi(default = None)]
+    pub sounds: Option<Sounds>,
 }
 
 #[uniffi::remote(Enum)]
@@ -123,6 +140,7 @@ pub struct About {
     pub form: String,
     pub app: String,
     pub spotify_device: String,
+    pub spotify_name: String,
 }
 
 #[uniffi::remote(Enum)]
@@ -205,6 +223,8 @@ pub trait LinkShell: Send + Sync {
     /// dialling itself.
     fn listens(&self) -> bool;
     fn about(&self) -> About;
+    /// What this app's own Spotify player gets its song in; null: not known (yet).
+    fn spotify_quality(&self) -> Option<Quality>;
     fn secret(&self) -> Option<Vec<u8>>;
     /// Keeps the group's secret, in place of any before, and switches the link on.
     fn keep_secret(&self, secret: Vec<u8>);
@@ -270,6 +290,9 @@ impl link::Shell for Around {
     }
     fn about(&self) -> About {
         self.0.about()
+    }
+    fn spotify_quality(&self) -> Option<Quality> {
+        self.0.spotify_quality()
     }
     fn secret(&self) -> Option<Vec<u8>> {
         self.0.secret()
@@ -476,6 +499,11 @@ impl SirenLink {
     /// This device becomes `to`'s remote.
     pub fn attach(&self, to: Peer) {
         self.0.attach(to);
+    }
+    /// The Siren `to` presses `what` for its own Spotify player, which this device sees on Spotify Connect. False: it is not in
+    /// reach.
+    pub fn press(&self, to: String, what: Press) -> bool {
+        self.0.press(&to, what)
     }
     /// "이 휴대폰" while this device is a remote.
     pub fn give_back(&self) {

@@ -7,6 +7,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SecureVault
+import com.oneuibook.siren.next.browse.LyricsBrowser
+import com.oneuibook.siren.next.browse.LyricsPages
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.TAG_EDIT_TEXT
 import com.oneuibook.siren.next.browse.TAG_INFO_LINE
@@ -161,6 +163,33 @@ class LyricToolsTest : PcWindowRig() {
         assertTrue("$field", field.height >= 95f)
         val button = find(words = words(R.string.lyrics_hook_link))
         assertTrue("the button stands at its side", button.center.x > field.right)
+    }
+
+    @Test fun `a page found in the browser is the song's lyrics, and the dialog is shut`() {
+        playing()
+        val was = LyricsBrowser.window
+        var link: ((String, String?) -> LyricsLink.Outcome)? = null
+        lateinit var done: () -> Unit
+        val at = ArrayList<String>()
+        LyricsBrowser.window = LyricsBrowser.Opener { address, _, l, d, _ -> at += address; link = l; done = d; true }
+        try {
+            open("lyr_browser_before") { app.linking = song }
+            type(TAG_LINK_QUERY, "vaundy idea")
+            press(words = words(R.string.lyrics_hook_browser))
+            shotUntil("lyr_browser_open") { link != null }
+            assertEquals(listOf(LyricsPages.searchUrl("vaundy idea", words(R.string.lyrics_hook_search_word))), at)
+            // (an article of Namuwiki's as the browser shows it: the app's own request for one is refused there)
+            val rows = (0 until 6).joinToString("") { "本の一行 $it<br>발음 $it<br>책의 한 줄 $it<br>" }
+            val page = "<html><head><title>x - 나무위키</title></head><body><h2>1. 개요</h2><p>노래</p><h2>2. 가사</h2><details><summary>[ 가사 보기 ]</summary>$rows</details><h2>3. 여담</h2></body></html>"
+            assertEquals(LyricsLink.Outcome.OK, link!!("https://namu.wiki/w/x", page))
+            EventQueue.invokeAndWait(done)
+            shotUntil("lyr_browser_done") { app.linking == null && findAll(TAG_DIALOG).isEmpty() && shown()?.lines?.any { l -> l.toString().contains("책의 한 줄") } == true }
+            assertTrue(app.lyricsLink.pinned(song))
+            // (another song's dialog that is open by then stays)
+            val other = song.copy(id = TrackId("spotify:track:other"))
+            EventQueue.invokeAndWait { app.linking = other; done() }
+            assertEquals(other, app.linking)
+        } finally { LyricsBrowser.window = was }
     }
 
     @Test fun `lyrics are written, saved with Ctrl Enter, and deleted`() {

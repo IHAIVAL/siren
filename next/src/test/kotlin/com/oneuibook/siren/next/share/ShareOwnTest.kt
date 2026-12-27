@@ -67,4 +67,12 @@ class ShareOwnTest {
         assertTrue(own.odd)
         assertNull(own.note)
     }
+
+    @Test fun `only a file this device can read is offered`() {
+        fun file(s: LocalSong) = com.oneuibook.siren.next.browse.ShareJob(s.title, s.artist, null, file = s).file
+        assertEquals(song, file(song))
+        val server = LocalSong(7, "", "Paper Moon", "Made Up Band", "Songs", 1, 200_000, 0, 1, 1, "lalbum:1", net = "s1.k")
+        assertEquals(server, file(server))
+        assertNull("its file is on the other device", file(LocalSong(7, "", "Paper Moon", "Made Up Band", "Songs", 1, 200_000, 0, 1, 1, "lalbum:1", net = "link.d1.k")))
+    }
 }

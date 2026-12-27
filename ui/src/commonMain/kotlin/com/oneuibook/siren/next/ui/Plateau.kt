@@ -267,7 +267,7 @@ fun Plateau(
         val deviceName = output.name.ifEmpty { stringResource(R.string.this_phone) }
         val deviceMeasurer = rememberTextMeasurer()
         val deviceSp by live { deviceItem().let { if (it.sp <= 0f) 0f else it.textSp } }
-        val deviceLayout = remember(deviceName, deviceSp) {
+        val deviceLayout = remember(deviceName, deviceSp, deviceMeasurer) {
             if (deviceSp <= 0f) null else deviceMeasurer.measure(deviceName, TextStyle(fontSize = deviceSp.sp), maxLines = 1)
         }
         val deviceW = {
@@ -283,7 +283,7 @@ fun Plateau(
         val artistText = words.artist
         val nameMeasurer = rememberTextMeasurer()
         val nameSp by live { artistItem.let { if (it.sp <= 0f) 0f else it.textSp } }
-        val nameWhole = remember(artistText, nameSp) {
+        val nameWhole = remember(artistText, nameSp, nameMeasurer) {
             if (artistText.isEmpty() || nameSp <= 0f) null else nameMeasurer.measure(artistText, TextStyle(fontSize = nameSp.sp), maxLines = 1)
         }
         // (cut in its room only where it does not fit it: the room changes every frame of a movement)
@@ -370,11 +370,13 @@ fun Plateau(
         // (another device plays and this one is its remote: its mark at the line's head, and the device's name where nothing
         // else on the player says it, user 12-25 "출력 디바이스 음질줄에 왜 또나오는거더라": the strip, or with the strip off
         // the artist's line, whose right end it is on the full card; one row has the output's icon alone)
-        val qualityRemote = if (s.output.elsewhere) stringResource(R.string.quality_remote, s.output.name) else null
+        // (by the one name the whole player has for it, [output]'s: user 12-27 "저 상태에서는 기기 표시 이상하네", "메인에선 로갈리로 잘 나오는데")
+        val playsAt = if (s.output.name.isBlank()) "" else output.name
+        val qualityRemote = if (s.output.elsewhere) stringResource(R.string.quality_remote, playsAt) else null
         val byApp = stringResource(R.string.quality_by_app)
         val named = { at().named }
         val onCard = { if (shape.form.bare && !line) 1f else named() }
-        fun qualitySteps(here: Boolean) = if (s.output.remote) Quality.remoteLine(s, byApp, here) else Quality.line(s)
+        fun qualitySteps(here: Boolean) = if (s.output.remote) Quality.remoteLine(s, byApp, here, playsAt) else Quality.line(s)
         fun PlateauRows.Item.turned(elsewhereK: Float) = if (elsewhere) copy(alpha = alpha * NameOnce.alpha(elsewhereK)) else this
         val qualityBadge = if (QualityBadge.wired && !s.output.remote) stringResource(R.string.wired_lossless) else null
         @Composable fun QualityPart() {
@@ -419,7 +421,7 @@ fun Plateau(
         val titleSp by live { rows[Part.TITLE].textSp }
         val titleMeasurer = rememberTextMeasurer()
         val dens = LocalDensity.current
-        val inkDrop = remember(titleText, titleSp, dens) { TitleInk.drop(titleMeasurer, titleText, titleSp, dens) }
+        val inkDrop = remember(titleText, titleSp, dens, titleMeasurer) { TitleInk.drop(titleMeasurer, titleText, titleSp, dens) }
         fun onTitle(it: PlateauRows.Item): PlateauRows.Item {
             val b = it.box
             val title = rows[Part.TITLE]
@@ -696,7 +698,7 @@ private fun Label(text: String, item: () -> PlateauRows.Item, color: () -> Color
         // (user 12-13 "제목 길때 스크롤이 없네": the line's whole width against its row's; one that fits is drawn as before)
         val d = density()
         val measurer = rememberTextMeasurer()
-        val whole = remember(text, sp, weight, d) {
+        val whole = remember(text, sp, weight, d, measurer) {
             measurer.measure(text, TextStyle(fontSize = sp.sp, fontWeight = weight), maxLines = 1, softWrap = false).size.width / d
         }
         val textW = { whole * item().scale }
@@ -756,7 +758,7 @@ internal object TitleInk {
         if (text.isEmpty() || sp <= 0f) return 0f
         val r = m.measure(text, TextStyle(fontSize = sp.sp, fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false)
         val px = with(d) { sp.sp.toPx() }
-        val p = android.graphics.Paint().apply { textSize = px; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD) }
+        val p = android.graphics.Paint().apply { textSize = px; typeface = com.oneuibook.siren.next.settings.Fonts.made?.bold ?: android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD) }
         val cap = android.graphics.Rect().also { p.getTextBounds("H", 0, 1, it) }.height().toFloat()
         return (r.firstBaseline - cap / 2f - r.size.height / 2f) / d.density
     }

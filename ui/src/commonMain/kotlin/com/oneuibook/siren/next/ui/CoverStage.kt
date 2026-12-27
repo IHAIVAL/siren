@@ -13,8 +13,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import com.oneuibook.siren.next.art.Art
 import com.oneuibook.siren.next.layout.Box
+import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.look.Stage
 import com.oneuibook.siren.next.look.androidCanvas
+import com.oneuibook.siren.next.settings.Looks
 
 /**
  * How the stage stands: read as it is drawn, so a movement composes nothing for it (docs/STUTTER_ROUND3_PLAN.md U1).
@@ -38,6 +40,10 @@ data class StageNow(
      * and only moved, so the cover, its mirror and the mirror's melting are one piece.
      */
     val lift: Float = 0f,
+    /** How much of the user's look ([com.oneuibook.siren.next.look.CoverLook]) the cover stands in; 0: the full cover, with [mirror]. */
+    val look: Float = 0f,
+    /** The share of the cover's height, from its foot up, that the lyrics' line has, and how many of its widths there is room for: a record and a frame stand in the rest. */
+    val foot: Float = 0f, val wide: Float = 1f,
 )
 
 /**
@@ -56,6 +62,8 @@ fun CoverStage(
     /** With [coverOnly], a cover shown [shown] times this size is read from its halves (look/Halves). */
     halves: com.oneuibook.siren.next.look.Halves? = null, shown: () -> Float = { 1f },
     rests: PaneRests = PaneRests.NONE,
+    /** What turns a record's label here ([RecordLabel]); null: it is part of the picture, turned by [turn]. */
+    turns: Turntable? = null, turn: () -> Float = { 0f },
 ) {
     var tick by remember { mutableIntStateOf(0) }
     val stage = remember { Stage { tick++ } }
@@ -76,16 +84,23 @@ fun CoverStage(
         val d = density
         val n = stands
         stage.coverRadius = n.radius * d
+        val look = if (n.look > 0f) Looks.coverLook else CoverLook.FULL
+        stage.look(look, n.look, if (look != CoverLook.LP) 0f else if (turns != null) Float.NaN else turn(), n.foot, n.wide)
         rest.let { box.set(it.l * d, it.t * d, it.r * d, it.b * d) }
         drawIntoCanvas { cv ->
             val c = cv.androidCanvas
-            if (coverOnly) { stage.drawCover(c, a.cover, box, 1f, halves, shown()); return@drawIntoCanvas }
+            if (coverOnly) {
+                if (look == CoverLook.FULL) stage.drawCover(c, a.cover, box, 1f, halves, shown())
+                else stage.drawAlone(c, a.cover, box, n.coverK, n.inset * d, d, halves, shown())
+                return@drawIntoCanvas
+            }
             pane.set(0f, 0f, size.width, size.height)
             val pourR = n.pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
             stage.draw(c, a.cover, a.sheet, pane, box, d, n.inset * d, n.phone, mirrorK = n.mirror, pour = n.pour, pourAt = pourR, dark = dark, coverK = n.coverK, left = n.left,
                 edges = restEdges?.let { edgeBox.set(it.l * d, it.t * d, it.r * d, it.b * d); edgeBox }, pourMoves = n.pourMoves)
         }
     }
+    if (turns != null && art != null && Looks.coverLook == CoverLook.LP) RecordLabel(art.cover, turns, { rest }, { stands }, { lift })
 }
 
 /**
@@ -139,6 +154,7 @@ fun StageGround(art: Art?, pane: () -> Box, cover: () -> Box, dark: Boolean, edg
         val a = art ?: return@Canvas
         val d = density
         val n = at()
+        stage.look(if (n.look > 0f) Looks.coverLook else CoverLook.FULL, n.look)
         pane().let { paneR.set(it.l * d, it.t * d, it.r * d, it.b * d) }
         cover().let { box.set(it.l * d, it.t * d, it.r * d, it.b * d) }
         val pourR = n.pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }

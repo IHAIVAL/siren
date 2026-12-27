@@ -11,6 +11,7 @@ import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_BAR
 import com.oneuibook.siren.next.desktop.shell.TAG_CARD_PLAYER
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
+import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -70,7 +71,7 @@ class PcPlayerLookTest : PcWindowRig() {
     @Test fun `the wave is on the played part while the song plays, in the bar and on the card, and gone with its switch or a pause`() {
         runs(true)
         // (nothing else changes over the line then)
-        ui { Looks.set(app.prefs, Looks.RAINBOW, false); app.shell.setCovers(false) }
+        ui { Looks.set(app.prefs, Looks.RAINBOW, false); Ground.set(app.prefs, Ground.NONE) }
         for (whole in listOf(false, true)) {
             ui { app.shell.whole(whole) }
             val tag = if (whole) "card" else "bar"
@@ -107,7 +108,7 @@ class PcPlayerLookTest : PcWindowRig() {
 
     @Test fun `the quality's letters are coloured, and plain without the switch`() {
         play()
-        ui { app.shell.setCovers(false); app.browse.app.setTheme("light") }
+        ui { Ground.set(app.prefs, Ground.NONE); app.browse.app.setTheme("light") }
         until("no quality") { shot("player_wait", 0.1f); parts(TAG_BAR).any { "kHz" in it.first } }
         val tag = parts(TAG_BAR).first { "kHz" in it.first }.second
         val on = coloured(shot("player_rainbow", 0.6f), tag)
@@ -154,6 +155,8 @@ class PcPlayerLookTest : PcWindowRig() {
         val before = shot("player_late_before", 1.2f)
         val c = cover(true)
         val l = app.library.songs.filter { it.trackNo == 1 || it.title.endsWith("1") || it.title.endsWith("6") }.distinctBy { it.album }
+        // (a cover still on its way from the first asking would come in spite of the wait below: a slow machine)
+        until("the covers are still being made") { app.store.value.let { listOfNotNull(it.track) + it.upNext }.all { app.art.ready.value[it.id]?.whole == true } }
         val come = CountDownLatch(1)
         val read = app.art.local!!
         app.art.local = { come.await(20, TimeUnit.SECONDS); read(it) }
@@ -222,7 +225,9 @@ class PcPlayerLookTest : PcWindowRig() {
         shot("player_set", 0.8f)
         fun reach(there: () -> Rect?): Rect {
             repeat(60) {
-                there()?.takeIf { it.top > 90f && it.bottom < 600f }?.let { return it }
+                // (and at rest there: the page still goes on for a moment after the wheel, away from under the press)
+                val at = there()?.takeIf { it.top > 90f && it.bottom < 600f }
+                if (at != null) { shot("player_wait", 0.1f); if (there() == at) return at else return@repeat }
                 mouse(androidx.compose.ui.input.pointer.PointerEventType.Move, 800f, 400f); mouse(androidx.compose.ui.input.pointer.PointerEventType.Scroll, 800f, 400f, wheel = 1f)
                 shot("player_wait", 0.1f)
             }

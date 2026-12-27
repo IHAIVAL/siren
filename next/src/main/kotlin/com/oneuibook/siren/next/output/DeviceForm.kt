@@ -34,9 +34,13 @@ object DeviceForm {
     private val TABLET_WORDS = listOf("tab", "pad", "tablet", "탭", "패드", "태블릿", "タブ", "パッド")
     private val FOLD_WORDS = listOf("fold", "폴드", "フォールド", "find n", "magic v", "x fold", "oneplus open", "원플러스 오픈")
 
-    /** Another Siren's form from its Connect name ("Siren Next (갤럭시 탭 S10+)"); null when [name] is not a Siren's. */
+    /**
+     * Another Siren's form from its Connect name ("Siren Next (갤럭시 탭 S10+)", "Siren PC (…)"); null when no Siren gives itself
+     * [name] (12-26: "Siren Test", a speaker, was drawn as a phone, and so was every PC).
+     */
     fun ofSirenName(name: String): Form? {
-        if (!DeviceNames.isSirenName(name)) return null
+        if (DeviceNames.isPcName(name)) return Form.PC
+        if (!DeviceNames.isRegistered(name)) return null
         val n = name.lowercase(Locale.ROOT)
         return when {
             FOLD_WORDS.any { it in n } -> Form.FOLDABLE

@@ -7,6 +7,7 @@ import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.ci.LyricsProbe
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.look.Without
+import com.oneuibook.siren.next.settings.Ground
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,7 +56,7 @@ class CiderMotionReadyTest : SmallMotionRig() {
         start(); settle(1500)
         motion.clock = { SystemClock.uptimeNanos() }
         // (home's slowly breathing glow, the clip, the wave and the clock stand still for the pictures)
-        m.prefs.edit().putBoolean(com.oneuibook.siren.next.browse.AlbumWash.PREF, false).commit()
+        Ground.set(m.prefs, Ground.NONE)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; settle(1500)
         look(window)
         bar = Dock.drawn!!.mini!!.let { it.cx to it.cy }
