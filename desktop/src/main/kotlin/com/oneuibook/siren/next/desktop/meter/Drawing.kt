@@ -28,12 +28,17 @@ class Drawing(private val thread: WindowThread, private val frames: FrameMeter) 
     private val tried = LinkedHashSet<GraphicsApi>()
     @Volatile private var window: ComposeWindow? = null
     private var pictures = 0
+    /** What was recorded last, in pixels. */
+    private var size = 0 to 0
     private var rated = 0L
     /** What draws the window can go away under it. */
     val lost = LostCard { window?.let(::layer) }
 
     /** Called with the first frame that is on the screen, on the window's thread. */
     var onFirst: () -> Unit = {}
+
+    /** For the app's own check: called with the size of each picture once it is on the screen. */
+    @Volatile internal var each: ((Int, Int) -> Unit)? = null
 
     override fun renderer(skikoVersion: String, os: OS, api: GraphicsApi): RendererAnalytics {
         synchronized(tried) { tried += api }
@@ -51,6 +56,7 @@ class Drawing(private val thread: WindowThread, private val frames: FrameMeter) 
                 thread.drawn()
                 // (a window that is not shown yet is drawn once for itself)
                 if (window?.isShowing == true && pictures++ == 0) onFirst()
+                each?.invoke(size.first, size.second)
                 lost.look()
             }
         }
@@ -68,6 +74,7 @@ class Drawing(private val thread: WindowThread, private val frames: FrameMeter) 
                 override fun onRender(canvas: Canvas, width: Int, height: Int, nanoTime: Long) {
                     // (a screen can be given another rate while the window stays on it)
                     if (nanoTime - rated > RATED) { rated = nanoTime; rate(w.graphicsConfiguration) }
+                    if (each != null) size = width to height
                     thread.making()
                     try { whole.onRender(canvas, width, height, nanoTime) } finally { thread.made() }
                 }
