@@ -1,0 +1,4 @@
+a row, the mouse: there while pressed 1, plays 곡 3, there after it 1
+a cover, the mouse: there while pressed 1, plays 시험 소리, there after it 1
+a row, a mouse that drags: there while pressed 1, plays 곡 4, there after it 1
+a cover, a mouse that drags: there while pressed 1, plays 시험 소리, there after it 1

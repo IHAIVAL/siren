@@ -1,0 +1,64 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.15.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.8.0
+sound: nothing open, opened again 0; , exclusive off
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 116, libraries 122, settings 747, library 787, players 807, window 1125, own songs 1200, first page 1282 ms; classes read ahead: yes; the last to the first page: 1282 ms
+frames, one stays 15.6 ms on the screen:
+  page: 35 in 6 goes, middle 47.0, 95 % 105.5, longest 140.2 ms, 32 over 31.3 (thread held 1, made 3, drawn 28)
+  scroll: 199 in 6 goes, middle 32.5, 95 % 49.5, longest 63.6 ms, 139 over 31.3 (thread held 0, made 0, drawn 139)
+  still for 41 s: 199 frames; while a song played, 0 s: 1
+  the longest: 140.2 page (held 66.1, made 47.5, drawn 26.7), 105.3 page (held 2.7, made 70.6, drawn 31.9), 99.3 page (held 0.0, made 0.0, drawn 99.3), 99.2 page (held 0.6, made 14.9, drawn 83.7), 98.6 page (held 2.5, made 73.8, drawn 22.3)
+the window's thread was held over 50 ms while it started: 4 times, 838 ms, longest 398 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms MeasureAndLayoutDelegate.getCanAffectPlacedParent < MeasurePassDelegate.getMeasuredByParent$org_jetbrains_compose_ui_ui
+  30 ms PlayBarKt.Now
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms PanesKt.pane < LambdaProxyClassArchive.findFromArchive
+  30 ms Following.start < StandaloneCoroutine.<init>
+  30 ms LyricsNet.<init> < ClassLoader.findLoadedClass0
+  30 ms DesignKt.ink
+  30 ms ShellKt.gone < MeasurePassDelegate.markNodeAndSubtreeAsPlaced
+the window's thread was held over 50 ms since then: 10 times, 828 ms, longest 219 ms
+  30 ms ButtonsKt.Chevron_euL9pac < PathKt.Path_nMake
+  30 ms GapComposer.startProviders < PersistentHashMapBuilder.put
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms PanesKt.beside < SnapshotKt.currentSnapshot
+  30 ms ShellKt.gone < ColumnMeasurePolicy.placeHelper
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms NodeCoordinator.updateLayerBlock < NodeCoordinator.getSnapshotObserver
+  30 ms GapComposer.end < ComposerChangeListWriter.realizeNodeMovementOperations
+  30 ms SnapshotKt.advanceGlobalSnapshot < Recomposer.access$get_state$p
+  30 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
