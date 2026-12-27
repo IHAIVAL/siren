@@ -61,7 +61,7 @@ internal fun countOnTop(nameW: Float, countW: Float, textW: Float, hasCount: Boo
  */
 data class StripAt(
     val box: LBox, val alpha: Float = 1f, val wide: Float = 0f, val sheet: Float = 0f,
-    /** The cover, texts and output icon (2.0.0 b68 P3: the lyrics page shows only the glass and the handle peeking). */
+    /** The cover, texts and output icon. */
     val content: Float = 1f,
 )
 

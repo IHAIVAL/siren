@@ -510,8 +510,8 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                 onDragStart = {
                     target = null; travel = 0f; infoDone = false; span = size.height.toFloat(); drag.resetTracking()
                     val l = layNow
-                    onStrip = l.stripAlpha > 0.5f && l.strip.offset(-l.content.l, -l.content.t).let { b ->
-                        downAt[0] / density in b.l..b.r && downAt[1] / density in b.t..b.b }
+                    onStrip = l.queueFrom?.offset(-l.content.l, -l.content.t)?.let { b ->
+                        downAt[0] / density in b.l..b.r && downAt[1] / density in b.t..b.b } == true
                     onCard = l.plateau.offset(-l.content.l, -l.content.t).let { b ->
                         downAt[0] / density in b.l..b.r && downAt[1] / density in b.t..b.b }
                 },
