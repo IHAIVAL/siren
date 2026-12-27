@@ -606,7 +606,7 @@ object SelfTest {
         val it = add("playback", "state and output")
         val s = app.store.value
         if (s.output.name.length >= 2) privates.add(s.output.name)
-        com.oneuibook.siren.next.output.Outputs.nameOf(s.output, app.link.peers.value).let { n -> if (n.length >= 2) privates.add(n) }
+        com.oneuibook.siren.next.output.Outputs.nameOf(s.output, app.link.peers.value, app.link.friends.value).let { n -> if (n.length >= 2) privates.add(n) }
         val kind = when (s.output.kind) {
             OutputDevice.Kind.THIS_PHONE -> "this phone"; OutputDevice.Kind.BLUETOOTH -> "Bluetooth"; OutputDevice.Kind.WIRED -> "wired"
             OutputDevice.Kind.USB -> "USB"; OutputDevice.Kind.CONNECT -> "Spotify Connect (" + s.output.type.ifEmpty { "?" } + ")"

@@ -1112,6 +1112,10 @@ impl Desk {
         let Some(h) = &self.hub else { return };
         let now = h.peers().to_vec();
         let before = std::mem::replace(&mut self.peers, now);
+        let friends = Peer::friends(&self.peers);
+        if Peer::friends(&before) != friends {
+            self.talk(|h, now| h.set_others(friends, now));
+        }
         if playback_moved(&before, &self.peers) {
             // Another Siren started, stopped or changed what it plays, so a Spotify song shown playing elsewhere, or here, may
             // have moved. Several changes in a row ask once.
@@ -1167,6 +1171,7 @@ impl Desk {
             // (over the Wi-Fi's own sockets: another carrier has no lanes)
             files: self.net.is_some(),
             passing: matches!(self.passing, Passing::Showing { .. }),
+            others: Peer::friends(&self.peers),
             ..Peer::default()
         };
         // (a remote does not offer its song: the device playing it does)

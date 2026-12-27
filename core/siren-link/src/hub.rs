@@ -7,8 +7,8 @@ use crate::acct;
 use crate::random;
 use crate::seal::{Replay, Seal};
 use crate::wire::{
-    ACCT, ACCT_DONE, CMD, DIG, DOC, DOC_PIECE, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer, STATE, Session,
-    TAKE, WANT, WATCH, valid_id,
+    ACCT, ACCT_DONE, CMD, DIG, DOC, DOC_PIECE, Friend, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer, STATE,
+    Session, TAKE, WANT, WATCH, valid_id,
 };
 use siren_text::json::{Object, Value, object};
 use siren_text::web::mime_base64;
@@ -162,6 +162,17 @@ impl Hub {
                 self.say(self.lines[i].way, HERE, Object::new().put("p", self.me.json()), now);
             }
         }
+    }
+
+    /// The devices this one has a way to are others, or told something else of themselves.
+    pub fn set_others(&mut self, others: Vec<Friend>, now: i64) {
+        self.set_me(
+            Peer {
+                others,
+                ..self.me.clone()
+            },
+            now,
+        );
     }
 
     /// A new way to a device (dialled or taken): it is told who this one is at once.

@@ -9,7 +9,7 @@ use siren_link::here::Players;
 use siren_link::lane::{Lender, Lent};
 use siren_link::link::{self, About, Kept, Link, Pairing, Parcel, ParcelState, Passing, Service, Status, Taking};
 use siren_link::net::Carrier;
-use siren_link::wire::{Peer, Sounds};
+use siren_link::wire::{Friend, Peer, Sounds};
 use siren_link::{code, pair};
 use siren_play::song::PhoneSong;
 use siren_play::spotify::Press;
@@ -25,6 +25,18 @@ pub struct Sounds {
     pub song: String,
     pub duration_ms: i64,
     pub quality: Quality,
+}
+
+/// A Siren of the user's that another one has a way to: who its players on Spotify Connect are.
+#[uniffi::remote(Record)]
+pub struct Friend {
+    pub id: String,
+    pub name: String,
+    pub form: String,
+    #[uniffi(default = "")]
+    pub spotify_device: String,
+    #[uniffi(default = "")]
+    pub spotify_name: String,
 }
 
 /// Another Siren of the user's: who it is and what it plays.
@@ -58,6 +70,9 @@ pub struct Peer {
     /// It shows a code for the user's sign-ins.
     #[uniffi(default = false)]
     pub passing: bool,
+    /// The Sirens it has a way to itself.
+    #[uniffi(default = [])]
+    pub others: Vec<Friend>,
 }
 
 #[uniffi::remote(Enum)]
