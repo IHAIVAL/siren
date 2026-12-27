@@ -35,7 +35,6 @@ import androidx.compose.ui.draganddrop.DragAndDropTransferable
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isShiftPressed
@@ -92,10 +91,11 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal const val TAG_SHARE_WINDOW = "pc_share"
@@ -213,9 +213,18 @@ private fun Pictures(app: PcApp, c: ShareChoice, modifier: Modifier) {
     // (the still pictures' files are there before one is dragged; a film's once it has been made)
     var stills by remember(job) { mutableStateOf<Ready?>(null) }
     var filmed by remember(job) { mutableStateOf<Ready?>(null) }
+    val one = remember(job) { Mutex() }
+    /** The file of [of]'s still picture [l], made now if it has not been; one at a time. */
+    suspend fun still(of: Shots, l: ShareCard.Look): File? = one.withLock {
+        val had = stills?.takeIf { it.of === of }?.files.orEmpty()
+        had[l] ?: of.made[l]?.let { b -> withContext(Dispatchers.IO) { app.shareOut.picture(b, "$name.png") }.also { stills = Ready(of, had + (l to it)) } }
+    }
+    // (once nothing has been changed for a while, and the chosen one first: all three at once after every line clicked took a second of
+    // the PC's processors, which the window is drawn with too)
     LaunchedEffect(fresh, video) {
-        if (fresh == null || video || stills?.of === fresh) return@LaunchedEffect
-        stills = Ready(fresh, withContext(Dispatchers.IO) { fresh.made.map { (l, b) -> async { runCatching { l to app.shareOut.picture(b, "$name.png") }.getOrNull() } }.awaitAll().filterNotNull().toMap() })
+        if (fresh == null || video) return@LaunchedEffect
+        delay(app.shareOut.settled)
+        for (l in fresh.made.keys.sortedBy { it != c.look }) try { still(fresh, l) } catch (e: CancellationException) { throw e } catch (e: Exception) { app.shareOut.says = why(e) }
     }
     val here = (if (video) filmed?.takeIf { it.heard == heard } else stills)?.takeIf { it.of === fresh }?.files.orEmpty()
     // (the song file's copy is made as soon as it is to go along: it can then be dragged out too)
@@ -242,13 +251,14 @@ private fun Pictures(app: PcApp, c: ShareChoice, modifier: Modifier) {
     var made by remember { mutableIntStateOf(0) }
     val stop = { making?.cancel(); making = null }
     LaunchedEffect(c.kind, c.size, c.trans, c.lines, chosen, heard) { stop() }
-    val able = !busy && making == null && (if (video) film != null else chosen in here)
+    val able = !busy && making == null && (if (video) film != null else fresh?.made?.containsKey(chosen) == true)
 
-    /** The file of what is chosen, made now if it is a film that has not been. */
+    /** The file of what is chosen, made now if it has not been. */
     suspend fun file(): File? {
         here[chosen]?.let { return it }
         val of = fresh ?: return null
         val l = chosen ?: return null
+        if (!video) return still(of, l)
         val f = withContext(Dispatchers.Default) {
             val to = app.shareOut.place("$name.mp4")
             var whole = false
@@ -292,7 +302,7 @@ private fun Pictures(app: PcApp, c: ShareChoice, modifier: Modifier) {
             val b = fresh?.made?.get(l)
             val p = here[l]?.let { f -> parcel(f, b.takeIf { !video }) }
             if (p == null) Modifier else Modifier.dragAndDropSource({
-                (b ?: fresh?.still)?.let { drawImage(it.asImageBitmap(), dstSize = IntSize(size.width.toInt(), size.height.toInt()), alpha = 0.8f, filterQuality = FilterQuality.Medium) }
+                (if (b != null) fresh.shown[l] else fresh?.stillShown)?.let { drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt()), alpha = 0.8f, filterQuality = FilterQuality.Medium) }
             }) {
                 app.shareOut.dragging = true
                 DragAndDropTransferData(DragAndDropTransferable(p), listOf(DragAndDropTransferAction.Copy), onTransferCompleted = { app.shareOut.dragging = false })

@@ -1,5 +1,7 @@
 package android.graphics
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asComposeImageBitmap
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -31,20 +33,27 @@ class Bitmap private constructor(private var px: org.jetbrains.skia.Bitmap) {
     /** Pixels are let go when nobody holds the bitmap any more: a picture made from it may still be on screen. */
     fun recycle() { isRecycled = true }
 
-    // The picture Skia draws, made when first drawn and again after the pixels changed.
-    @Volatile private var image: Image? = null
-    // (a Canvas on this bitmap writes into [px] at any time, so its pixels are copied for [image], not shared)
+    // The pixels as they were when last drawn, which nobody writes, and what Skia and Compose draw of them: they share them.
+    private var still: org.jetbrains.skia.Bitmap? = null
+    private var image: Image? = null
+    private var shown: ImageBitmap? = null
+    // (a Canvas on this bitmap writes into [px] at any time, so its pixels are copied for [still], not shared)
     private var canvasOn = false
 
+    private fun still() = still ?: (if (canvasOn) copyOf(px) else px).apply { setImmutable() }.also { still = it }
+
     /** This bitmap's pixels as they are now, for drawing. */
-    @Synchronized internal fun image(): Image = image ?: run {
-        if (!canvasOn) px.setImmutable()
-        Image.makeFromBitmap(px).also { image = it }
-    }
+    @Synchronized internal fun image(): Image = image ?: Image.makeFromBitmap(still()).also { image = it }
+
+    /** The same for Compose. */
+    @Synchronized internal fun shown(): ImageBitmap = shown ?: still().asComposeImageBitmap().also { shown = it }
+
+    /** What is copied the first time it is drawn is copied now: a large picture is made ready so on the thread that made it, not on the window's. */
+    fun prepareToDraw() { image() }
 
     /** Called before anything writes the pixels. */
     @Synchronized internal fun writing(): org.jetbrains.skia.Bitmap {
-        image = null
+        still = null; image = null; shown = null
         if (px.isImmutable) px = copyOf(px)
         return px
     }
@@ -113,8 +122,8 @@ class Bitmap private constructor(private var px: org.jetbrains.skia.Bitmap) {
 
         private fun copyOf(b: org.jetbrains.skia.Bitmap): org.jetbrains.skia.Bitmap {
             val out = org.jetbrains.skia.Bitmap()
-            val info = premul(b.width, b.height)
-            out.installPixels(info, checkNotNull(b.readPixels(info, b.width * 4, 0, 0)) { "no pixels" }, b.width * 4)
+            check(out.allocPixels(premul(b.width, b.height))) { "no memory for ${b.width} x ${b.height}" }
+            check(org.jetbrains.skia.Canvas(out).writePixels(b, 0, 0)) { "no pixels" }
             return out
         }
 
