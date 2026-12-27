@@ -29,9 +29,12 @@ import com.oneuibook.siren.next.desktop.app.LabelTry
 import com.oneuibook.siren.next.desktop.app.Loudness
 import com.oneuibook.siren.next.desktop.app.Opened
 import com.oneuibook.siren.next.desktop.app.OwnFiles
+import com.oneuibook.siren.next.desktop.app.PcOutputs
 import com.oneuibook.siren.next.desktop.app.PcPreviews
 import com.oneuibook.siren.next.desktop.app.PcSpotifyAccount
 import com.oneuibook.siren.next.desktop.app.PcYtmAccount
+import com.oneuibook.siren.next.desktop.app.SoundPlaces
+import com.oneuibook.siren.next.desktop.app.hearsOutputs
 import com.oneuibook.siren.next.desktop.app.hearsSpotify
 import com.oneuibook.siren.next.desktop.app.hostOfPlays
 import com.oneuibook.siren.next.desktop.app.lookAtNetwork
@@ -130,11 +133,11 @@ import kotlinx.coroutines.withContext
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
  * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. [http]: how Spotify is reached, [scrobbles]: Last.fm and ListenBrainz.
  * What plays, and what comes next, is the phone's own too (LocalPlayback, SpotifyPlayback and PlayRouter over the core).
- * [names]: who finds the user's other Sirens on the network.
+ * [names]: who finds the user's other Sirens on the network, [places]: who knows this PC's sound outputs.
  */
 class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(dir),
             soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist")), val settings: PcSettings = PcSettings(File(dir, "settings")), scrobbles: Http = UrlHttp,
-            names: LinkNet = LinkNet(::WindowsNames), val out: SongOut = SongOut()) : SirenApp(File(dir, "app")), AutoCloseable {
+            names: LinkNet = LinkNet(::WindowsNames), val out: SongOut = SongOut(), places: SoundPlaces = SoundPlaces.Windows) : SirenApp(File(dir, "app")), AutoCloseable {
     private val http = Http { method, url, headers, body -> http.request(method, url, headers, body).also { Meter.start.mark("Spotify answered") } }
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
     val language = PcLanguage(prefs)
@@ -154,9 +157,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     internal var askColour: () -> Int? = { runCatching { windowsColour()?.toInt() }.getOrNull() }
     /** What the wave and the rainbow move by. */
     internal val beat = Beat()
-    /** The output picked for the user's own songs ([SongOut.goTo]). */
-    var place: String? = settings["output"]?.ifEmpty { null }
-        private set
+    /** What this PC can sound on, and the one the user picked for Siren. */
+    internal val outputs = PcOutputs(settings, places, one("siren-outputs")) { main.post(it) }
     val voices = PcVoices(out)
     internal val previews = PcPreviews(this)
     val folders: PcLibrary
@@ -266,6 +268,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         OutputDevice.alsoHere = { Pc.isHere(it.name, it.type) }
         connect = SpotifyPlayback(store, api, prefs, device, io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
         device.listener = hearsSpotify()
+        outputs.listener = hearsOutputs()
         connect.onProblem = { p -> main.post { play.problem(p) } }
         local = makeLocal()
         play = PlayRouter(local, connect, hostOfPlays())
@@ -285,12 +288,6 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         Meter.start.mark("players")
     }
 
-    fun goTo(p: String?) {
-        place = p
-        settings["output"] = p.orEmpty()
-        out.goTo(p)
-    }
-
     /** Fills the first page: what this PC has of the user's, and what is kept of the accounts. The players come after it ([startPlayers]). */
     fun begin() {
         Toast.shown = { browse.menu.say(it) }
@@ -303,7 +300,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
     /** What nobody waits for before the first page is there: the output, and Spotify's and YouTube Music's hidden pages. */
     fun startPlayers() {
-        out.goTo(place)
+        out.goTo(outputs.picked?.id)
+        outputs.start()
         opened.outputThere.complete(Unit)
         device.begin(prefs.getBoolean(SOLOIST, false))
         share.install()
@@ -525,6 +523,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         lyricsWeb.close()
         if (local.owns) local.pauseNow()
         local.saveState(true)
+        outputs.close()
         voices.close()
         device.close()
         // (what was set last is on disk before this returns)

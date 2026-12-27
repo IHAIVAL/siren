@@ -21,7 +21,7 @@ import com.oneuibook.siren.next.ytm.YtmStream
 fun PcApp.report(): String = listOfNotNull(
     if (Meter.drawing.software == true) "DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone" else null,
     "Siren PC $VERSION", Pc.system(), "core " + try { coreVersion() } catch (e: Throwable) { "$e" },
-    "sound: " + out.report(), "player: " + (if (local.owns) "own" else if (store.value.track == null) "nothing" else if (store.value.output.elsewhere) "another device" else if (store.value.output.remote) "spotify's app here" else "spotify here") + (if (broken.isEmpty()) "" else ", ${broken.size} files not opened"),
+    "sound: " + out.report() + ", " + outputLine(), "player: " + (if (local.owns) "own" else if (store.value.track == null) "nothing" else if (store.value.output.elsewhere) "another device" else if (store.value.output.remote) "spotify's app here" else "spotify here") + (if (broken.isEmpty()) "" else ", ${broken.size} files not opened"),
     *Meter.lines(settings.int(PcApp.STARTS), settings[PcApp.START_LOG]).toTypedArray(),
     "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
     "music servers: " + serverLine(),
@@ -62,6 +62,8 @@ private fun PcApp.serverLine(): String {
 }
 
 /** Not what it plays, nor anything of the account. */
-private fun PcApp.soloistLine(): String = listOfNotNull(soloist.step.name.lowercase(), soloist.trouble?.let { "${it.kind.name.lowercase()} ${it.number}" }, if (device.hifi) "in use" else null, if (soloist.on && !soloist.ready) soloist.looked else null,
+private fun PcApp.outputLine(): String = "${outputs.all.size} outputs, " + if (outputs.picked == null) "Windows' own" else if (outputs.here == null) "the picked one is not there" else "one picked"
+
+private fun PcApp.soloistLine(): String = listOfNotNull(soloist.step.name.lowercase(), soloist.trouble?.let { "${it.kind.name.lowercase()} ${it.number}" }, if (device.hifi) "in use" else null, if (soloist.outputRefused) "did not start with the picked output" else null, if (soloist.on && !soloist.ready) soloist.looked else null,
     soloist.refused?.let { (what, why) -> "${what.name.lowercase()}: ${why.kind.name.lowercase()} ${why.number}" },
     soloist.version?.number, soloist.daysLeft?.let { "$it days left" }, soloist.programs?.let { "program files ${it.all}, not signed by Spotify ${it.strange}" }, soloist.lastTier).joinToString()

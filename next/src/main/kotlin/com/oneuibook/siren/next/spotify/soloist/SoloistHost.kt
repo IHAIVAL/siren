@@ -50,7 +50,10 @@ interface SoloistHost {
 
     // ---- running it
 
-    /** The player, named [connectName] on Spotify Connect; the one before has ended. Throws [IOException] when the system does not start it. */
+    /**
+     * The player, named [connectName] on Spotify Connect; the one before has ended. Throws [IOException] when the system does not
+     * start it. One that ended at once, for something it was started with, is started without that the next time.
+     */
     fun play(): Player
 
     /**

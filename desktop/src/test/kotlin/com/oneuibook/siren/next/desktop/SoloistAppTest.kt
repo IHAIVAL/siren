@@ -178,7 +178,8 @@ class OnePcTest : PcWindowRig() {
         // (it is there at once, and Spotify's devices come into it)
         waitFor("the list") { (menus.shown as? MenuHost.Pop)?.entries?.none { it.title == app.getString(R.string.pc_devices_looking) } == true }
         shot("one_pc_devices", 0.4f)
-        last = (menus.shown as MenuHost.Pop).entries
+        // (this PC's own outputs under it: OutputMenuTest)
+        last = (menus.shown as MenuHost.Pop).entries.takeWhile { it.title != app.getString(R.string.pc_outputs) }
         val l = last.filter { it.checkable }.map { it.title to it.checked }
         EventQueue.invokeAndWait { BackStack.back() }
         shot("one_pc_list", 1f)
@@ -283,7 +284,7 @@ class OnePcTest : PcWindowRig() {
             EventQueue.invokeAndWait { phone.connect.applyApi(JSONObject(player!!.toString()).apply { getJSONObject("item").put("artists", org.json.JSONArray("""[{"id":"x","name":"One"}]""")) }, android.os.SystemClock.elapsedRealtime()) }
             waitFor("what the phone says") { app.link.peers.value.single().run { playing && title == "Song a" } }
             assertEquals(listOf("이 PC" to true, "승원의 Z Fold6" to false, "ROG-ALLY" to false, "TV" to false), rows())
-            // (the song is not said again, and there is no output to choose for Spotify's songs)
+            // (the song is not said again)
             assertEquals(listOf(app.getString(R.string.pc_devices), "이 PC", "승원의 Z Fold6", "ROG-ALLY", "TV"), last.map { it.title })
             assertTrue(last.all { it.under == null })
             // (another song is its own, under its name)
