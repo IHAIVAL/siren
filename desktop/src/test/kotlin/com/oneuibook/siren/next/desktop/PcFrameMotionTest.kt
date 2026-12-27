@@ -82,7 +82,7 @@ class PcFrameMotionTest : PcWindowRig() {
         film(Times.PANEL_OUT + 4 * FRAME) { menu() }.let { back -> assertTrue("$back", back.falls() && back.last() <= Sizes.SIDE_FOLDED) }
     }
 
-    @Test fun `the queue closes up where a song is taken out`() {
+    @Test fun `the queue makes room for a song that is carried, and closes up where one is taken out`() {
         songs()
         val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
         ui { app.play.playLocal(l, 0, l[0].albumKey, "Harbour"); app.shell.open(PanelTab.QUEUE) }
@@ -98,12 +98,19 @@ class PcFrameMotionTest : PcWindowRig() {
         assertTrue("$way", way.falls() && way.distinct().size > 4)
         assertEquals(rows[1], way.last())
         assertEquals(rows[0], find("queue_0").top)
-        // (drawn from its head to a place further down, the list stays where it is)
+        // (carried from its head to a place further down: the others go up one after another, and the list stays where it is)
         val from = find("queue_0")
-        val first = app.store.value.upNext[0].id
-        draw(from.center.x, from.center.y, from.center.y + 2 * Sizes.ROW + 6f, finger = false)
-        pass(0.5f)
-        assertEquals(first, app.store.value.upNext[2].id)
+        val songs = app.store.value.upNext.map { it.id }
+        val down = 2 * Sizes.ROW + 6f
+        mouse(PointerEventType.Press, from.center.x, from.center.y, left = true); frame(FRAME)
+        var n = 0
+        val room = film(12 * FRAME + Times.TAB + 4 * FRAME) { mouse(PointerEventType.Move, from.center.x, from.center.y + down * minOf(++n, 12) / 12, left = true); find("queue_1").top }
+        assertTrue("$room", room.falls() && room.distinct().size > 4)
+        assertEquals("as it will be, before it is put down", listOf(rows[2], rows[0], rows[1]), List(3) { find("queue_$it").top })
+        assertEquals(songs, app.store.value.upNext.map { it.id })
+        mouse(PointerEventType.Release, from.center.x, from.center.y + down)
+        film(Times.TAB + 6 * FRAME) { List(3) { find("queue_$it").top }.sorted() }.let { put -> assertEquals("put down it moves no more", setOf(rows.take(3)), put.toSet()) }
+        assertEquals(songs.drop(1) + songs[0], app.store.value.upNext.map { it.id })
         assertEquals(rows.take(3), List(3) { find("queue_$it").top })
         Motion.on = false
         ui { app.queueRemove(0, app.store.value.upNext[0]) }
