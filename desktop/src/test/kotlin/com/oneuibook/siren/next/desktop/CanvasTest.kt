@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.input.pointer.PointerEventType
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.art.CanvasRecord
 import com.oneuibook.siren.next.art.CanvasStore
@@ -159,10 +158,12 @@ class CanvasTest : PcWindowRig() {
         play("t1")
         until("no clip in the panel") { tall().size == 1 && shot("canvas_panel", 0.6f).clipAt(tall()[0]) >= 0 }
         val at = tall()[0]
-        near("width", panel.width - 24f, at.width); near("whole", at.width * 16 / 9, at.height)
-        // (its names lie on its foot)
+        near("width", panel.width - 24f, at.width)
+        assertTrue("$at", at.height > at.width && at.height < at.width * 16 / 9 + 1f)
+        // (its names stand right under it, as under a cover)
         val name = find(words = "노래 t1") { it.boundsInRoot.left >= panel.left }
-        assertTrue("$name on $at", name.top > at.center.y && name.bottom < at.bottom)
+        assertTrue("$name under $at", name.top - at.bottom in 8f..16f)
+        near("the names' left", title.left, name.left)
         assertTrue(name.top > title.top)
         // (under the whole window's it stands still)
         ui { app.shell.whole(true) }
@@ -219,23 +220,31 @@ class CanvasTest : PcWindowRig() {
         }
     }
 
-    @Test fun `in a low window its names stand where they are seen`() {
-        ui { runCatching { scene.close() }; scene = window(1280, 480); app.shell.open(PanelTab.NOW) }
-        play("t1")
-        until("no clip in the panel") { tall().size == 1 }
-        shot("canvas_low", 0.6f)
-        val panel = find(TAG_PANEL)
-        fun name() = find(words = "노래 t1") { it.boundsInRoot.left >= panel.left }
-        fun quality() = findAll(words = "Spotify").first { it.left >= panel.left }
-        // (the window's own bounds are cut to what is seen: all of the line is)
-        assertTrue("${tall()[0]} is not lower than the panel $panel", tall()[0].height > panel.height - 80f)
-        assertTrue("${quality()} in $panel", quality().bottom < panel.bottom && quality().height > 10f)
-        val before = name()
-        // (and come up with the clip's foot once that is seen)
-        repeat(12) { mouse(PointerEventType.Scroll, panel.center.x, panel.center.y, wheel = 1f); shot("canvas_low_foot", 0.1f) }
-        val foot = tall()[0].bottom
-        assertTrue("$foot in $panel", foot < panel.bottom)
-        assertTrue("${name()}, ${quality()} on $foot, before $before", quality().bottom < foot && foot - quality().bottom < 16f && name().top < before.top)
+    @Test fun `its names are seen under it in a window of any height, and stand alike for every title`() {
+        for (tall in listOf(480, 672, 989)) {
+            ui { runCatching { scene.close() }; scene = window(1280, tall); app.shell.open(PanelTab.NOW) }
+            play("t1")
+            until("no clip in the panel") { tall().size == 1 }
+            shot("canvas_low", 0.6f)
+            val panel = find(TAG_PANEL)
+            fun name(words: String) = find(words = words) { it.boundsInRoot.left >= panel.left }
+            fun quality() = findAll(words = "Spotify").first { it.left >= panel.left }
+            val at = tall()[0]
+            val one = name("노래 t1")
+            assertTrue("$one under $at", one.top - at.bottom in 8f..16f)
+            // (the window's own bounds are cut to what is seen: all of the line is)
+            assertTrue("${quality()} in $panel", quality().bottom < panel.bottom && quality().height > 10f)
+            near("the clip's middle", panel.center.x, at.center.x)
+            // whole where there is room, else cut at head and foot, no wider than 3:4
+            if (tall == 989) near("whole", at.width * 16 / 9, at.height) else assertTrue("$at", at.width / at.height < 0.76f)
+            val long = "아주 긴 제목이라 두 줄이 되는 노래 하나 그리고 조금 더"
+            ui { app.store.update { it.copy(track = song("t1").copy(title = long)) } }
+            shot("canvas_low_long", 0.6f)
+            assertEquals("a long title moves the clip", at, tall()[0])
+            near("nor itself", one.top, name(long).top)
+            assertTrue("${name(long)} is of one line", name(long).height > one.height * 1.5f)
+            assertTrue("${quality()} in $panel", quality().bottom < panel.bottom && quality().height > 10f)
+        }
     }
 
     @Test fun `the menu shows this song's cover and the switch everybody's`() {
