@@ -173,6 +173,7 @@ private fun Term(q: String, icon: BIcon = BIcon.SEARCH, forget: (() -> Unit)? = 
 /** The suggested terms, and beside them (under them on a narrow page) the first results. */
 internal fun SearchUse.typed(s: SearchState, on: LazyListScope) = with(on) {
     @Composable fun found() {
+        for (h in u.liked) HitRow(h)
         u.top?.let { TopRow(it) } ?: if (u.topBone) RowBones(1) else Unit
         for (h in u.songs + if (u.kind == null) u.rows else emptyList()) HitRow(h)
     }
@@ -197,6 +198,10 @@ internal fun SearchUse.results(s: SearchState, on: LazyListScope): Unit = with(o
         if (u.songBones > 0) item(key = "bones") { if (u.kind == SearchKind.SONGS || u.kind == SearchKind.VIDEOS) RowBones(u.songBones, SIDES) else CardBones(room, u.kind == SearchKind.ARTISTS) }
         failed(on)
         return@with
+    }
+    if (u.liked.isNotEmpty()) {
+        item(key = "likedHead") { ShelfHead(stringResource(R.string.lib_liked), SIDES) }
+        rows("liked", u.liked, on)
     }
     val card = u.top != null || u.topBone
     item(key = "top") {
@@ -280,7 +285,7 @@ private fun SearchUse.shelf(x: SearchShelf, s: SearchState, on: LazyListScope) =
 @Composable
 private fun SearchUse.HitCard(h: Hit, size: Float) {
     val x = h.item
-    CoverCard(x.title, if (x.isArtist) "" else x.subtitle, x.image, size, if (h.src in u.faint) Modifier.alpha(FAINT) else Modifier, round = x.isArtist, marks = if (marked) h.marks else emptyList(), menu = { m.menu.open(x) },
+    CoverCard(x.title, if (x.isArtist) "" else x.subtitle, x.image, size, if (u.isFaint(h)) Modifier.alpha(FAINT) else Modifier, round = x.isArtist, marks = if (marked) h.marks else emptyList(), menu = { m.menu.open(x) },
         play = if (h.kind == null) null else ({ t.play(h, shuffle = false) })) { t.tap(h) }
 }
 
@@ -295,11 +300,13 @@ internal fun SearchUse.HitRow(h: Hit) {
     val song = h.queue != null
     val now by app.store.state.collectAsState()
     val on = song && now.track?.id?.let { isNow(x, it) } == true
-    val faint = if (h.src in u.faint) FAINT else 1f
+    val faint = if (u.isFaint(h)) FAINT else 1f
     val line = SearchParts.line(h, word = u.kind == null && (!song || h.kind != SearchKind.SONGS))
     Column {
         if (song) SmallRow(h.item.title, line, h.item.image, Modifier.testTag(TAG_SEARCH_ROW), now = on, faint = faint, menu = { m.menu.open(x) }, middle = { m.menu.enqueue(a, x, false) }, play = { t.tap(h) }) { over ->
             if (over) IconButton(BIcon.MORE, stringResource(R.string.pc_more), ink = LocalLook.current.text, size = 15, box = 28) { m.menu.open(x) }
+            val checks by m.checks.collectAsState()
+            if (u.liked.any { it === h } && SearchParts.isLiked(h, checks)) Icon(BIcon.HEART_FILL, LocalLook.current.accent, Modifier.padding(horizontal = 6.dp).size(13.dp))
             if (u.ask.scope == SearchScope.ALL) SourceMarks(h.marks, 15.dp, Modifier.padding(horizontal = 6.dp))
             if (h.item.durationMs > 0) Words(clock(h.item.durationMs), ink(Sizes.SMALL, LocalLook.current.text2), Modifier.padding(end = 4.dp).widthIn(min = 32.dp))
         }
@@ -326,7 +333,7 @@ private fun SearchUse.Opens(h: Hit, line: String, faint: Float, big: Boolean = f
 
 /** The top result while typing: a row of its own above the songs. */
 @Composable
-private fun SearchUse.TopRow(h: Hit) = Opens(h, SearchParts.line(h, word = true), if (h.src in u.faint) FAINT else 1f, big = true)
+private fun SearchUse.TopRow(h: Hit) = Opens(h, SearchParts.line(h, word = true), if (u.isFaint(h)) FAINT else 1f, big = true)
 
 /** The top result, large, over its cover's colours. A press opens it (a song plays), ▶ plays it. */
 @Composable
