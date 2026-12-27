@@ -133,6 +133,11 @@ internal class WholeSpot(val w: Float, val h: Float, private val side: Boolean, 
     val words = pane + maxOf(w * 0.04f, 44f)
     val wordsW = w - words - 56f
 
+    /** Where a record or a framed print stands instead of the cover: things with an edge of their own, so all of them is seen between the upper row and the card. */
+    val print = minOf(cover, cardTop - Sizes.TOP).coerceAtLeast(120f).let { Spot(left + (cover - it) / 2f, Sizes.TOP + (cardTop - Sizes.TOP - it) / 2f, it, it) }
+    /** Where what stands for the cover does: as it is, or [shaped]. */
+    fun still(shaped: Boolean) = if (shaped) print else square
+
     /** Where a tall clip stands: it fills the whole pane, the window's height, and what is too much of it is cut at head and foot alike. */
     val tall = Spot(left + (cover - pane) / 2f, 0f, pane, h)
 
@@ -207,8 +212,9 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
                 if (its != null || shown == null) whose[0] = s.track?.id
                 val id = whose[0]
                 val moves = film != null || clip != null
-                val middle = with(LocalDensity.current) { at.square.box.let { Offset(it.cx.dp.toPx(), it.cy.dp.toPx()) } }
-                val across = with(LocalDensity.current) { at.cover.dp.toPx() }
+                val shaped = Looks.coverLook != CoverLook.FULL
+                val middle = with(LocalDensity.current) { at.still(shaped).box.let { Offset(it.cx.dp.toPx(), it.cy.dp.toPx()) } }
+                val across = with(LocalDensity.current) { at.still(shaped).w.dp.toPx() }
                 ArtSwap(Shows(shown, film, id, moves), shown, { was -> if (id == null || was.id == id || was.art == null || shown == null || was.moves || moves) SongChange.plain() else p.change.to(id) },
                     { middle }, { across }, Modifier.fillMaxSize(), better = { was -> was.id == id && was.film == film && was.moves == moves }) { x -> if (x.art != null) Ground(p, x.art, x.film, at, come, flat, side != null, now = x.id == id) }
                 MovingCover(p.app.clips, clip?.takeIf { !it.tall }, s.playback.playing, Modifier.place(at.square), first = flat::there)
@@ -221,8 +227,10 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
             val gone by animateFloatAsState(if (still.gone) 1f else 0f, tween(if (still.gone) PlayerMotion.CONTROLS_OUT_MS else Times.PANEL), label = "card")
             // (the window's own buttons lie on it too, white; on the whole screen the way out alone, for as long as the card is there)
             Box(Modifier.fillMaxWidth().height(SHADE.dp).graphicsLayer { alpha = large.value * if (full) 1f - gone else 1f }.background(SHADES))
+            // (a record or a framed print stands under it, on the ground)
+            val bare = Looks.coverLook != CoverLook.FULL && !(tall != null && come.stands)
             (if (tall != null && come.stands) at.tall else at.square).let { on ->
-                Box(Modifier.offset(on.left.dp).size(on.w.dp, SHADE.dp).graphicsLayer { alpha = SHADE_BESIDE * (1f - large.value) }.background(SHADES))
+                Box(Modifier.offset(on.left.dp).size(on.w.dp, SHADE.dp).graphicsLayer { alpha = SHADE_BESIDE * (1f - large.value) * if (bare) flat.much else 1f }.background(SHADES))
             }
             Box(Modifier.offset(at.cardLeft.dp, at.cardTop.dp).unless(still.gone).graphicsLayer { alpha = 1f - gone }) { PlayCard(p, s, time, at, glass(CARD_FORM)) }
             if (alone && film?.ready == true) SungLine(p.app, s, Modifier.layout { m, _ ->
@@ -289,7 +297,7 @@ private fun Ground(p: Player, a: Art, film: Film?, at: WholeSpot, come: ClipIn, 
                 FilmPicture(shows, cover, to(shows.clip.shape), sizes = true, picture)
             }
         }
-        if (shaped) ShapedCover(p.app, a, at.square.box, now, k = { if (out.film == null) 1f else 1f - out.much }) { 1f - flat.much }
+        if (shaped) ShapedCover(p.app, a, at.print.box, now, k = { if (out.film == null) 1f else 1f - out.much }) { 1f - flat.much }
     }
 }
 

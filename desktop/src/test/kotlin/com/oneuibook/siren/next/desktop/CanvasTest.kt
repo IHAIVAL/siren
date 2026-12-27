@@ -96,6 +96,7 @@ class CanvasTest : PcWindowRig() {
             // (the card: the same small edge at both sides and under it, and what is on it as large as that lets it be)
             for ((what, edge) in listOf("left" to at.cardLeft - t.left, "right" to t.left + t.w - at.cardLeft - at.card, "foot" to h - at.cardTop - at.cardH)) near("$told: the card's $what", 16f, edge)
             assertTrue("$told: ${at.card} x ${at.cardH} at ${at.scale}", at.card / at.scale >= WholeSpot.CARD_MIN && (at.scale == WholeSpot.SCALE_MOST || at.card / at.scale <= WholeSpot.CARD_AT + 0.1f))
+            at.print.let { assertTrue("$told: a record ${it.top} to ${it.top + it.h}", it.top >= 43.9f && it.top + it.h <= at.cardTop + 0.1f && it.w > 200f) }
             if (side) {
                 near("$told: from the window's side", 0f, t.left); near("$told: the cover's width", at.pane, at.square.w)
                 assertTrue("$told: ${at.wordsW} for the lyrics", at.words > at.pane && at.wordsW > 240f && at.words + at.wordsW < w)
