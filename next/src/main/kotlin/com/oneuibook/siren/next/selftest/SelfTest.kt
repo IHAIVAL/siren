@@ -874,8 +874,8 @@ object SelfTest {
     /** 0.20.0's web-player checks (PORT_PLAN P6): one album through it, and signed in, the library's first rows. */
     /**
      * Canvas (0.0.14 b63 "캔버스는 전혀 안뜸", the plan's `canvas:` line): the setting, the last question's result (status,
-     * answer shape, the clip's host), why the last clip was not taken, and the record's counts; then one song with a known
-     * Canvas asked now.
+     * answer shape, the clip's host), why the last clip was not taken, and the record's counts; then a song that had a
+     * Canvas asked now ([canvasVerdict]).
      */
     private fun canvas(app: SirenApp) {
         val it = add("spotify", "canvas")
@@ -903,17 +903,29 @@ object SelfTest {
         }
         if (!SpotifyOpen.canvasUsable()) { it.done("SKIP", "web player page off", sb.toString()); return }
         val t0 = SystemClock.elapsedRealtime()
-        // (a widely played song that has had a Canvas: Billie Eilish, BIRDS OF A FEATHER; none for it is a WARN, not a fault)
-        val a = runCatching { SpotifyOpen.canvas("spotify:track:6dOtVTDdiauQNBQEDOtlAB") }.getOrNull()
-        sb.append("probe: ").append(SpotifyOpen.canvasNote ?: "?")
-        val ms = SystemClock.elapsedRealtime() - t0
-        when {
-            a?.url != null && com.oneuibook.siren.next.art.CanvasStore.allowed(a.url) -> it.done("PASS", "clip from " + (android.net.Uri.parse(a.url).host ?: "?"), sb.toString(), ms)
-            a?.url != null -> it.done("FAIL", "clip host not taken: " + android.net.Uri.parse(a.url).host, sb.toString(), ms)
-            a != null -> it.done("WARN", "answered, no clip", sb.toString(), ms)
-            else -> it.done("FAIL", "no answer", sb.toString(), ms)
-        }
+        val had = store?.withClip(CANVAS_ASKS).orEmpty()
+        val (status, summary) = canvasVerdict(had) { id -> runCatching { SpotifyOpen.canvas("spotify:track:$id") }.getOrNull() }
+        sb.append("probe: ").append(if (had.isEmpty()) "no song here had a clip yet, " else "").append(SpotifyOpen.canvasNote ?: "?")
+        it.done(status, summary, sb.toString(), SystemClock.elapsedRealtime() - t0)
     }
+
+    /**
+     * Whether Spotify still gives clips: asked for the songs [had] here with one, the newest first, until one has it (an artist
+     * may take a clip back: the one song this asked up to 3.22.0 lost its own, and every report warned). Where there is none
+     * yet, one widely played song only shows that the question is answered.
+     */
+    internal fun canvasVerdict(had: List<String>, ask: (String) -> com.oneuibook.siren.next.spotify.SpotifyOpenMap.CanvasAnswer?): Pair<String, String> {
+        for (id in had.ifEmpty { listOf(CANVAS_ANY) }) {
+            val url = (ask(id) ?: return "FAIL" to "no answer").url ?: continue
+            val host = android.net.Uri.parse(url).host ?: "?"
+            return if (com.oneuibook.siren.next.art.CanvasStore.allowed(url)) "PASS" to "clip from $host" else "FAIL" to "clip host not taken: $host"
+        }
+        return if (had.isEmpty()) "INFO" to "answered; no song here had a clip yet" else "WARN" to "answered, no clip for ${had.size} that had one"
+    }
+
+    private const val CANVAS_ASKS = 3
+    /** Billie Eilish, BIRDS OF A FEATHER. */
+    private const val CANVAS_ANY = "6dOtVTDdiauQNBQEDOtlAB"
 
     private fun canvasBands(app: SirenApp, store: com.oneuibook.siren.next.art.CanvasStore?, sb: StringBuilder) {
         store ?: return

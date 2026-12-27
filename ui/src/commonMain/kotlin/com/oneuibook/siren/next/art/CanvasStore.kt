@@ -311,6 +311,9 @@ class CanvasStore(
     /** Songs in the record with a clip / written down as none. */
     fun counts(): Pair<Int, Int> = record.all().values.partition { it.has }.let { (with, without) -> with.size to without.size }
 
+    /** The songs in the record with a clip, the last written down first, at most [most] (self test). */
+    fun withClip(most: Int): List<String> = record.all().entries.filter { it.value.has }.sortedByDescending { it.value.at }.take(most).map { it.key }
+
     /** b68 B1 (self test): the judged clips, song id → (banded, the verdict's words). */
     fun bands(): Map<String, Pair<Boolean, String>> =
         record.all().filter { it.value.has && it.value.judged }.mapValues { (_, r) -> (r.cut != null) to (r.note ?: "") }

@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.selftest
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.spotify.SpotifyOpenMap
 import com.oneuibook.siren.next.state.Progress
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -104,5 +105,23 @@ class SelfTestTest {
         assertEquals(emptyList<String>(), SelfTest.midway("window 411x891 kind PHONE open=1.0 expand=1.0 lyrics=0.0 sheet=1.0E-4"))
         assertEquals(emptyList<String>(), SelfTest.midway(SelfTest.playerText(win, Layout.compute(win, Progress(open = 1f)), Progress(open = 1f))))
         assertTrue(SelfTest.restsPartWay(listOf("sheet=0.1")).contains("sheet=0.1"))
+    }
+
+    /** Every report warned "answered, no clip" since the one song it asked for has no Canvas any more. */
+    @Test
+    fun canvasIsAskedForSongsThatHadAClip() {
+        val clip = "https://canvaz.scdn.co/upload/artist/x/video/abc.cnvs.mp4"
+        fun answer(url: String?) = SpotifyOpenMap.CanvasAnswer(url, "", "")
+        val asked = ArrayList<String>()
+        fun verdict(had: List<String>, say: (String) -> SpotifyOpenMap.CanvasAnswer?): Pair<String, String> { asked.clear(); return SelfTest.canvasVerdict(had) { asked += it; say(it) } }
+
+        assertEquals("PASS" to "clip from canvaz.scdn.co", verdict(listOf("a", "b", "c")) { answer(if (it == "a") null else clip) })
+        assertEquals("the first that has one is enough", listOf("a", "b"), asked)
+        assertEquals("WARN" to "answered, no clip for 2 that had one", verdict(listOf("a", "b")) { answer(null) })
+        assertEquals("FAIL" to "no answer", verdict(listOf("a", "b")) { null })
+        assertEquals("not waited for again", listOf("a"), asked)
+        assertEquals("FAIL" to "clip host not taken: example.com", verdict(listOf("a")) { answer("https://example.com/x.mp4") })
+        assertEquals("nothing to expect a clip of", "INFO" to "answered; no song here had a clip yet", verdict(emptyList()) { answer(null) })
+        assertEquals(1, asked.size)
     }
 }
