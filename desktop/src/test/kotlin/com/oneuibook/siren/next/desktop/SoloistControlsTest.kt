@@ -144,7 +144,7 @@ class SoloistControlsTest : SoloistRig() {
         wait("that it is heard") { soloist.controlsLine().endsWith("its volume 50") }
         assertEquals(70, onWindow { soloist.volume })
         say(volume(70), volume(20))
-        wait("somebody else's") { onWindow { soloist.volume } == 20 }
+        wait("somebody else's") { soloist.volume == 20 }
         assertEquals("set_volume ok", onWindow(::ends).single())
     }
 
