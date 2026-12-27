@@ -7,6 +7,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
@@ -17,6 +18,7 @@ import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmCatalog
 import com.oneuibook.siren.next.ytm.YtmItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -48,6 +50,25 @@ internal class SearchAnswers {
     var ytmFirst by mutableStateOf<String?>(null)
         private set
     private val turn = Mutex()
+    /** The liked songs the term finds ([LikedLoad]). */
+    var liked by mutableStateOf<LikedFound?>(null)
+        private set
+    /** Done once [liked] is the term's on the page: no source's rows show before, so the liked ones never come in over them. */
+    @Volatile private var likedThere = CompletableDeferred(Unit)
+
+    /** [q] is on the page, looked for in [from]: whether its liked songs are still to be found. */
+    fun expect(q: String, from: List<Source>): Boolean {
+        if (liked?.let { it.q == q && it.from == from } == true) return false
+        if (likedThere.isCompleted) likedThere = CompletableDeferred()
+        return true
+    }
+
+    /** The liked songs of the term; they stay as they are while it is on the page, also when one of them is liked no more. */
+    suspend fun putLiked(l: LikedFound) = turn.withLock {
+        withContext(Dispatchers.Default) { merge(ytmFirst != null, likes = l) }
+        liked = l
+        likedThere.complete(Unit)
+    }
 
     fun of(src: Source) = when (src) {
         Source.LOCAL -> local
@@ -60,21 +81,30 @@ internal class SearchAnswers {
      * answer after the other, so no song is seen twice for a frame and none of it falls on one.
      */
     suspend fun put(src: Source, a: Answer) {
-        if (a.found == null || of != SearchScope.ALL) { of(src).value = a; return }
+        if (a.found == null) { of(src).value = a; return }
+        likedThere.await()
         turn.withLock {
             withContext(Dispatchers.Default) { merge(ytmFirst != null, src, a.found) }
             of(src).value = a
         }
     }
 
+    /** [put] for a part of an answer, off the main thread already. */
+    fun putPart(src: Source, a: Answer) {
+        // (left out while the liked songs are still looked for: the whole answer follows)
+        if (!likedThere.isCompleted) return
+        merge(ytmFirst != null, src, a.found)
+        of(src).value = a
+    }
+
     /** One kind's own list from YouTube Music has come. */
     suspend fun putKind(f: Found) = turn.withLock {
-        if (of == SearchScope.ALL) withContext(Dispatchers.Default) { merge(ytmFirst != null, Source.YTM, f) }
+        withContext(Dispatchers.Default) { merge(ytmFirst != null, Source.YTM, f) }
         kindList = f
     }
 
-    private fun merge(ytmFirst: Boolean, src: Source? = null, f: Found? = null) {
-        SearchMerge.of(SearchPlan.order(SearchMerge.SHOWN, ytmFirst).mapNotNull { s -> (if (s == src) f else of(s).value?.found)?.songs })
+    private fun merge(ytmFirst: Boolean, src: Source? = null, f: Found? = null, likes: LikedFound? = liked) {
+        SearchMerge.of(likes?.lists.orEmpty() + SearchPlan.order(SearchMerge.SHOWN, ytmFirst).mapNotNull { s -> (if (s == src) f else of(s).value?.found)?.songs })
     }
 
     /** Spotify was waited for long enough: [search] shows YouTube Music's rows, and what Spotify brings comes after them. */
@@ -90,6 +120,7 @@ internal class SearchAnswers {
         terms = emptyList()
         kindList = null
         ytmFirst = null
+        liked = null
         for (s in Source.entries) of(s).value = null
     }
 }
@@ -116,6 +147,7 @@ internal fun SearchLoads(m: BrowseModel, s: SearchState, scope: SearchScope, sec
         if (got.terms.isNotEmpty()) SearchTrace.suggested()
     }
     if (q.isEmpty()) return
+    if (LocalSongPick.current == null) LikedLoad(m, got, q, scope, from, s.run)
     // (S3: YouTube Music beside Spotify only follows it)
     val follows = Source.SPOTIFY in from && Source.YTM in from
     for (src in from) key(scope, src) {
@@ -155,6 +187,18 @@ private fun Seen(m: BrowseModel, a: Answer?, src: Source, q: String, sent: Boole
         if (a.old || f.empty) return@PageEffect
         if (!sent) SearchTrace.previewed(src) else if (f.q == q) SearchTrace.shown(src)
         if (src == Source.SPOTIFY && f.songs.isNotEmpty()) m.liked.check(f.songs.take(if (sent) Int.MAX_VALUE else SearchUi.PICK_SONGS).map { it.item.id })
+    }
+}
+
+/**
+ * The liked songs: at once, off the main thread, and before any source's rows ([SearchAnswers.put] waits for them). Looked
+ * for once for a term: a like given or taken back on the page moves no row of it.
+ */
+@Composable
+private fun LikedLoad(m: BrowseModel, got: SearchAnswers, q: String, scope: SearchScope, from: List<Source>, run: Int) {
+    val looks = remember(got, q, scope, from, run) { got.expect(q, from) }
+    LaunchedEffect(got, q, scope, from, run) {
+        if (looks) got.putLiked(load { SearchLiked.of(m, q, from) }.getOrElse { LikedFound(q, from) })
     }
 }
 
@@ -272,7 +316,7 @@ private fun YtmLoad(got: SearchAnswers, q: String, sent: Boolean, run: Int, kind
         }
         val r = load {
             val catalog = ytmFor(sent)
-            val whole = own ?: catalog.search(q) { p -> if (!follows && isActive && ytmRows(p).isNotEmpty()) to.value = Answer(Found.ofYtm(q, p, whole = false), asking = true, sent = sent) }.also { SearchPeek.ytm.put(q, it) }
+            val whole = own ?: catalog.search(q) { p -> if (!follows && isActive && ytmRows(p).isNotEmpty()) got.putPart(Source.YTM, Answer(Found.ofYtm(q, p, whole = false), asking = true, sent = sent)) }.also { SearchPeek.ytm.put(q, it) }
             // (2.8.2, user 12-13 "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴": an answer without one song or
             // video row still has the albums, and their pages their songs: a search sent lists those)
             val rows = ytmRows(whole).ifEmpty { if (!sent || whole.albums.isEmpty()) emptyList() else albumRows.get(q) ?: catalog.albumSongs(whole, q).also { albumRows.put(q, it) } }
