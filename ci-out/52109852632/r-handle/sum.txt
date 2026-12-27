@@ -1,0 +1,5 @@
+2 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.SidewaysHandleTest.thePageGoesWithTheHandle: java.lang.AssertionError: album: beside the cover {cover=Box(l=264.0, t=-36.0, r=843.0, b=543.0), play=Box(l=466.0, t=638.0, r=642.0, b=690.0), shuffle=Box(l=396.0, t=638.0, r=448.0, b=690.0), song 1=Box(l=314.0, t=733.0, r=429.0, b=753.0), song 2=Box(l=314.0, t=798.0, r=429.0, b=818.0), song 3=Box(l=314.0, t=863.0, r=429.0, b=883.0), song 4=null, song 5=null}
+
+OUT

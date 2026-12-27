@@ -1,0 +1,19 @@
+SidewaysHandleTest > thePageGoesWithTheHandle FAILED
+    java.lang.AssertionError at SidewaysHandleTest.kt:34
+
+2 tests completed, 1 failed
+
+> Task :next:behaviourDebugUnitTest FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+--
+* What went wrong:
+Execution failed for task ':next:behaviourDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/siren/siren/next/build/reports/tests/behaviourDebugUnitTest/index.html
+
+* Try:
+--
+BUILD FAILED in 11m 11s
+37 actionable tasks: 37 executed

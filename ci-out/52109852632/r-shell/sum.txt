@@ -1,0 +1,5 @@
+16 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.SongColsShellTest.whereTheyAre: java.lang.AssertionError: a playlist, 667dp: the album's name [(Album Song number 1, Box(l=561.0, t=736.0, r=701.0, b=752.0)), (Album Song number 2, Box(l=561.0, t=802.0, r=701.0, b=818.0)), (Album Song number 3, Box(l=561.0, t=868.0, r=701.0, b=884.0))] expected:<false> but was:<true>
+
+OUT
