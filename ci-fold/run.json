@@ -1,0 +1,36 @@
+{
+ "tests": [
+  {
+   "name": "fold",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionFoldColumn*Test'"
+  },
+  {
+   "name": "shell",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests '*.ColumnShellTest' --tests '*.PlayBarShellTest' --tests '*.SongColsShellTest' --tests '*.SidewaysOpenTest' --tests '*.PageFootShellTest'"
+  },
+  {
+   "name": "cols",
+   "pre": "",
+   "args": ":next:testDebugUnitTest --tests '*.SongColsTest' --tests '*.StringsTest' -x :next:behaviourDebugUnitTest"
+  },
+  {
+   "name": "beh",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests '*.ui.BehaviourTest'"
+  }
+ ],
+ "shots": [
+  {
+   "name": "u",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUltraTest",
+   "env": ""
+  },
+  {
+   "name": "w",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzWideTest",
+   "env": ""
+  }
+ ]
+}
