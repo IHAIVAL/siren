@@ -1,0 +1,20 @@
+SongVideoFullTest > its glass follows the moving picture FAILED
+    java.lang.AssertionError: [(240, 116), (240, 112), (240, 100), (240, 93), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91)]
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at com.oneuibook.siren.next.desktop.SongVideoFullTest.its glass follows the moving picture(SongVideoTest.kt:342)
+--
+> Task :test FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/desktop/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+--
+* What went wrong:
+Execution failed for task ':test'.
+> There were failing tests. See the report at: file:///home/runner/work/siren/siren/desktop/build/reports/tests/test/index.html
+
+* Try:
+--
+BUILD FAILED in 14m 4s
+14 actionable tasks: 14 executed
