@@ -1,0 +1,31 @@
+CiderMotionHandleTest > thePageAndTheColumnGoWithTheHandleAndAreNotComposed FAILED
+    java.lang.IndexOutOfBoundsException at CiderMotionHandleTest.kt:67
+
+CiderMotionSplitTest > thePlayerGoesWithTheHandle FAILED
+    java.lang.IndexOutOfBoundsException at CiderMotionSplitTest.kt:51
+
+CiderMotionWidenPagesTest > thePagesAreLaidOutOnceAStep FAILED
+    java.lang.IndexOutOfBoundsException at CiderMotionWidenPagesTest.kt:108
+
+CiderMotionWidenTest > eachStepIsOneMovement FAILED
+    java.lang.IndexOutOfBoundsException at CiderMotionWidenTest.kt:139
+
+SmallMotionPanelSplitTest > besideThePagesAsOnThePhone FAILED
+    java.lang.AssertionError at SmallMotionPanelTest.kt:297
+
+16 tests completed, 5 failed
+
+> Task :next:behaviourDebugUnitTest FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+--
+* What went wrong:
+Execution failed for task ':next:behaviourDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/siren/siren/next/build/reports/tests/behaviourDebugUnitTest/index.html
+
+* Try:
+--
+BUILD FAILED in 17m 23s
+37 actionable tasks: 37 executed

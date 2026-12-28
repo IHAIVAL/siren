@@ -1,0 +1,5 @@
+1 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.BehaviourTest.behaviour: java.lang.IllegalArgumentException: Software rendering doesn't support RuntimeShader
+
+OUT

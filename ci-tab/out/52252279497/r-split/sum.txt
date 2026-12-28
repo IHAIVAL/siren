@@ -1,0 +1,13 @@
+16 run, 5 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.CiderMotionWidenPagesTest.thePagesAreLaidOutOnceAStep: java.lang.IndexOutOfBoundsException: Empty list doesn't contain element at index 0.
+
+com.oneuibook.siren.next.ui.CiderMotionSplitTest.thePlayerGoesWithTheHandle: java.lang.IndexOutOfBoundsException: Empty list doesn't contain element at index 0.
+
+com.oneuibook.siren.next.ui.CiderMotionWidenTest.eachStepIsOneMovement: java.lang.IndexOutOfBoundsException: Empty list doesn't contain element at index 0.
+
+com.oneuibook.siren.next.ui.CiderMotionHandleTest.thePageAndTheColumnGoWithTheHandleAndAreNotComposed: java.lang.IndexOutOfBoundsException: Empty list doesn't contain element at index 0.
+
+com.oneuibook.siren.next.ui.SmallMotionPanelSplitTest.besideThePagesAsOnThePhone: java.lang.AssertionError: expected:<TABLET_SPLIT> but was:<TABLET_WIDE>
+
+OUT
