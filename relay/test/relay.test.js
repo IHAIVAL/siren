@@ -378,3 +378,20 @@ test("a long report keeps every check for the model; only details are shortened,
   assert.ok(text.length < 63_000);
   assert.match(modelText(20_000, "md", {}, { items }, null), /No room for the details of: s \/ check/);
 });
+
+test("a warning of a check the build before did not have is listed apart, on the page and for Claude", async () => {
+  const fresh = item("youtube music", "answers", "WARN", "account taken: home 0 shelves", "youtube sign-in: taken by YouTube, renewed 0");
+  const quiet = item("youtube music", "clips", "PASS", "fine");
+  await sendBuild(build("next-2.0.0", 214, OLD));
+  const folder = await sendBuild(build("next-2.1.0", 216, [...OLD, fresh, quiet]));
+  for (const s of [read(`${folder}/README.md`), gh.issues[1].body]) {
+    assert.match(s, /나빠진 것이 없습니다/);
+    assert.match(s, /이전 리포트에 없던 검사의 경고 1개/);
+    assert.match(s, /\| youtube music \/ answers \| 새 검사, WARN \| 검사가 없었음 \| account taken: home 0 shelves \|/);
+    assert.ok(!s.includes("youtube music / clips"));
+  }
+  const c = gh.claude[1];
+  assert.match(c.messages[0].content, /Checks that build did not have[^\n]*\n- youtube music \/ answers/);
+  assert.match(c.system, /"account taken" and "taken by YouTube" mean that YouTube ACCEPTED/);
+  assert.match(gh.claude[0].system, /ACCEPTED/, "told without a comparison too");
+});

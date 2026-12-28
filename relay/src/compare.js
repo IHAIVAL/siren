@@ -67,6 +67,7 @@ const secs = (ms) => (ms >= 1000 ? (ms / 1000).toFixed(1) + "초" : ms + " ms");
  * [now] against [before] = [{version, report}], newest first. Rows are {key, what, was, now, note}:
  *   worse     a check that went to WARN or FAIL, a measured number that rose, a check that took much longer
  *   unsure    numbers that rose but can't be held against the build (few frames, an odd start)
+ *   fresh     checks the build before did not have that say WARN or FAIL now: no proof that this build made it so
  *   better    checks that were WARN or FAIL and are not now
  *   unchecked checks that ran before and were skipped or not run now
  */
@@ -74,11 +75,14 @@ export function compareReports(now, before) {
   const prev = before[0];
   const items = (now && now.items) || [];
   const maps = before.map((b) => new Map((b.report.items || []).map((it) => [key(it), it])));
-  const out = { version: prev.version, versions: before.map((b) => b.version), worse: [], unsure: [], better: [], unchecked: [] };
+  const out = { version: prev.version, versions: before.map((b) => b.version), worse: [], unsure: [], fresh: [], better: [], unchecked: [] };
 
   for (const it of items) {
     const k = key(it), was = maps[0].get(k);
-    if (!was) continue;
+    if (!was) {
+      if (isBad(it.status)) out.fresh.push({ key: k, what: `새 검사, ${it.status}`, was: "검사가 없었음", now: it.summary, note: "" });
+      continue;
+    }
     const st = it.status, ps = was.status;
     // the same check in the builds before that: one that keeps coming and going is no news
     const older = maps.slice(1).map((m, i) => { const o = m.get(k); return o && isBad(o.status) ? `${before[i + 1].version}에서도 ${o.status}` : null; }).filter(Boolean);
@@ -115,6 +119,7 @@ export function compareReports(now, before) {
     if (!nowMap.has(k) && !isBad(it.status) && it.status !== "SKIP") out.unchecked.push({ key: k, what: `${it.status} → 없음`, was: it.summary, now: "이번 리포트에 없음", note: "" });
   }
   out.worse.sort((x, y) => weight(y) - weight(x));
+  out.fresh.sort((x, y) => weight(y) - weight(x));
   return out;
 }
 
@@ -140,6 +145,7 @@ export function compareTable(c, version) {
     `## 이전 빌드와 비교 (${c.version} → ${version})`,
     "",
     c.worse.length ? `나빠진 것 ${c.worse.length}개\n\n` + table(c.worse.slice(0, MAX_ROWS)) + more(c.worse) : "나빠진 것이 없습니다.\n",
+    c.fresh.length ? `이전 리포트에 없던 검사의 경고 ${c.fresh.length}개 (이번 빌드에서 나빠졌는지는 알 수 없음)\n\n` + table(c.fresh.slice(0, MAX_ROWS)) + more(c.fresh) : "",
     c.unsure.length ? "올랐지만 빌드 때문이라고 보기 어려운 숫자\n\n" + table(c.unsure) : "",
     c.better.length ? `좋아진 것: ${names(c.better)}\n` : "",
     c.unchecked.length ? `이번에 확인하지 못한 것: ${names(c.unchecked)}\n` : "",
@@ -213,6 +219,7 @@ export function compareText(c, version, prevReport, commits) {
   return [
     `# Compared with build ${c.version} on the same device`,
     c.worse.length ? list("Worse:", c.worse, 30) : "Worse: nothing\n",
+    list("Checks that build did not have, WARN or FAIL now (no earlier value, so not known to be worse):", c.fresh, 30),
     list("Rose, but likely because of how the test was run:", c.unsure, 12),
     list("Better:", c.better, 12),
     list("Checked before, not checked now:", c.unchecked, 12),
