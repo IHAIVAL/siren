@@ -160,15 +160,28 @@ internal class ShareChoice(val job: ShareJob, last: String?, lastKind: String?, 
 
 // ---- the pictures ----
 
+/** The most room a picture is shown in, px. */
+internal data class Seen(val w: Int, val h: Int) {
+    /** How wide one is there that is [tall] at [ShareCard.W]. */
+    fun wide(tall: Int) = minOf(w, (h.toFloat() * ShareCard.W / tall).roundToInt()).coerceIn(1, ShareCard.W)
+}
+
 /**
  * The pictures laid out for [words] and [size], and those drawn already: whole, or [over] the song's [clip], whose first picture is [still].
  * Made on a worker thread, which gets them ready for the screen too ([shown]): as large as they are, on the window's thread that held the PC's for 20 to 70 ms.
+ * [seen]: the phone's screen draws copies no larger than it shows them (user 12-28 "가사 공유 좀 버벅이는 듯": three as large as their files
+ * are 16 to 40 MB of its graphics memory, sent there anew with each frame once that is full).
  */
 internal class Shots(val words: ShareCard.Words, val size: ShareCard.Size, val plans: List<ShareCard.Plan>, val made: Map<ShareCard.Look, Bitmap>, val art: Art?,
-                    val clip: Clip? = null, val over: Map<ShareCard.Look, ShareCard.Over> = emptyMap(), val still: Bitmap? = null) {
+                    val clip: Clip? = null, val over: Map<ShareCard.Look, ShareCard.Over> = emptyMap(), val still: Bitmap? = null, private val seen: Seen? = null) {
+    /** How wide the screen shows a look, px; null: whatever its size, it draws the file's own. */
+    fun wide(l: ShareCard.Look): Int? = seen?.wide(plans.first { it.look == l }.h)
     /** What the screen draws of them. */
-    val shown: Map<ShareCard.Look, ImageBitmap> = made.mapValues { it.value.asImageBitmap() } + over.mapValues { it.value.picture.asImageBitmap() }
-    val stillShown: ImageBitmap? = still?.asImageBitmap()
+    val shown: Map<ShareCard.Look, ImageBitmap> = (made + over.mapValues { it.value.picture }).mapValues { (l, b) -> ShareCard.shown(b, wide(l)).asImageBitmap() }
+    val stillShown: ImageBitmap? = still?.let { b ->
+        // (one for all the looks: as wide as the widest of them shows it)
+        ShareCard.shown(b, if (seen == null || clip == null) null else over.maxOfOrNull { (l, o) -> (ShareClip.whole(clip, o.at).width() * wide(l)!! / ShareCard.W).roundToInt() }).asImageBitmap()
+    }
     fun has(l: ShareCard.Look?) = l in made || l in over
     /** What is chosen now, not what was before it: what is shared is the picture shown. */
     fun of(c: ShareChoice) = words == c.words() && size == c.size && clip == c.clip.takeIf { c.kind == ShareKind.VIDEO }
@@ -176,17 +189,17 @@ internal class Shots(val words: ShareCard.Words, val size: ShareCard.Size, val p
 
 /**
  * The finished pictures of what is chosen, all three drawn on worker threads. Their empty places stand first; once there
- * are pictures, those stay until all of the next ones are there and change places with them at once.
+ * are pictures, those stay until all of the next ones are there and change places with them at once. [seen]: see [Shots].
  */
 @Composable
-internal fun shots(app: SirenApp, c: ShareChoice): Shots? {
+internal fun shots(app: SirenApp, c: ShareChoice, seen: Seen? = null): Shots? {
     val job = c.job
     val words = c.words()
     val size = c.size
     val clip = c.clip.takeIf { c.kind == ShareKind.VIDEO }
     var now by remember(job) { mutableStateOf<Shots?>(null) }
     val art = remember(job) { arrayOfNulls<Result<Art?>>(1) }
-    LaunchedEffect(words, size, clip) {
+    LaunchedEffect(words, size, clip, seen) {
         fun plans(cover: Boolean) = if (clip == null || clip.onCover) ShareCard.looks(cover).map { ShareCard.plan(it, size, words) }
             else (if (words.lines.isEmpty()) ShareCard.TALL else ShareCard.Look.entries).map { ShareCard.tall(it, size, words, clip.w, clip.picH) }
         if (now == null) now = Shots(words, size, withContext(Dispatchers.Default) { plans(job.artUrl != null) }, emptyMap(), null)
@@ -195,10 +208,10 @@ internal fun shots(app: SirenApp, c: ShareChoice): Shots? {
             val plans = plans(a.getOrNull() != null)
             if (clip != null) {
                 val over = plans.map { p -> async { runCatching { p.look to ShareCard.over(p, a.getOrNull()) }.getOrNull() } }.awaitAll()
-                return@withContext Shots(words, size, plans, emptyMap(), a.getOrNull(), clip, over.filterNotNull().toMap(), clip.still?.let { BitmapFactory.decodeFile(it.path) })
+                return@withContext Shots(words, size, plans, emptyMap(), a.getOrNull(), clip, over.filterNotNull().toMap(), clip.still?.let { BitmapFactory.decodeFile(it.path) }, seen)
             }
             val made = plans.map { p -> async { runCatching { ShareCard.draw(p, a.getOrNull()) }.getOrNull()?.let { p.look to it } } }.awaitAll()
-            Shots(words, size, plans, made.filterNotNull().toMap(), a.getOrNull())
+            Shots(words, size, plans, made.filterNotNull().toMap(), a.getOrNull(), seen = seen)
         }
     }
     return now
@@ -212,7 +225,7 @@ internal fun motions(s: Shots?, kind: ShareKind, part: Stretch? = null): Map<Sha
         now = if (s == null || kind == ShareKind.PICTURE || s.words.lines.isEmpty() && part == null) null else Triple(s, part, withContext(Dispatchers.Default) {
             s.plans.map { p -> async {
                 val over = s.over[p.look]?.takeIf { s.words.lines.isNotEmpty() }
-                (over?.picture ?: s.made[p.look])?.let { b -> runCatching { p.look to ShareMotion(p, s.art, b, s.words, part, over?.at) }.getOrNull() }
+                (over?.picture ?: s.made[p.look])?.let { b -> runCatching { p.look to ShareMotion(p, s.art, b, s.words, part, over?.at, s.wide(p.look)) }.getOrNull() }
             } }.awaitAll().filterNotNull().toMap()
         })
     }

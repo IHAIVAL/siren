@@ -137,6 +137,29 @@ class LayoutTest {
         }
     }
 
+    /**
+     * User 12-28 "가사 미리보기 시작점을 제목이랑 같은 열로" (폴드 울트라, folded and open, the plateau's face off as it is at first):
+     * the rows reach further out then ([PlateauRows.widen]) and the preview stayed 8 to 16dp in from the title. It starts where the
+     * title does and ends where the bar does, face on or off, on the way between the split and the full window, and up with the sheet.
+     */
+    @Test fun thePreviewStartsWhereTheTitleDoesWithTheFaceOffToo() {
+        var seen = 0
+        for ((name, win) in devices) for (strip in listOf(StripShow.ON, StripShow.OFF)) for (e in floatArrayOf(0f, 0.5f, 1f)) for (sheet in floatArrayOf(0f, 0.5f, 1f)) {
+            val o = Layout.compute(win, Progress(open = 1f, expand = e, sheet = sheet), stripShow = strip, face = false)
+            // (beside a queue in a column of its own the preview goes away in its place)
+            if (o.preview.h <= 1f || sheet > 0f && o.sheetTravel <= 1f) continue
+            if (e == 0.5f && (!o.kind.split || sheet > 0f)) continue
+            seen++
+            val rows = com.oneuibook.siren.next.ui.PlateauAt(o.plateau, sheet, o.form, o.formTo, o.formK, o.plateauFold, o.plateauCompact, o.plateauNarrow).rows(bare = true)
+            val title = rows[PlateauRows.Part.TITLE].box.l + o.plateau.l
+            val at = "$name expand=$e sheet=$sheet $strip: ${o.preview} in ${o.plateau}"
+            assertEquals("$at the title's edge", title, o.preview.l, 0.5f)
+            if (sheet == 0f) assertEquals("$at the bar's end", rows[PlateauRows.Part.BAR].box.r + o.plateau.l, o.preview.r, 0.5f)
+            assertTrue("$at in its pane", o.preview.l >= o.pane.l + PlateauRows.BARE_SIDE && o.preview.r <= o.pane.r - PlateauRows.BARE_SIDE)
+        }
+        assertTrue("seen: $seen", seen >= 40)
+    }
+
     /** One column (old fullBleed / v4): the plateau centred under the cover's column, 8dp in on a phone-wide pane. */
     @Test fun plateauMarginsAreSymmetric() {
         for ((name, win) in devices) for (e in floatArrayOf(0f, 1f)) {

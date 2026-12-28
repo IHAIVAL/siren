@@ -7,6 +7,11 @@ import android.content.pm.ProviderInfo
 import android.content.res.AssetFileDescriptor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsActions
@@ -92,6 +97,40 @@ class SmallMotionSharePopupTest : ShareRig() {
         assertEquals(listOf(job.at), chosen(job.lines.size))
         shadowOf(app).clearNextStartedActivities()
         hit(TAG_SHARE_GO); went(ShareCard.Look.COVER, listOf(job.lines[job.at]))
+    }
+
+    /** The pictures a drawing of the window takes, each once, and the largest place one has there, px. */
+    private class Taken(b: Bitmap) : Canvas(b) {
+        val all = java.util.IdentityHashMap<Bitmap, Float>()
+        private fun one(b: Bitmap, w: Float) { val m = Matrix(); @Suppress("DEPRECATION") getMatrix(m); val r = RectF(0f, 0f, w, 1f).also { m.mapRect(it) }; all[b] = maxOf(all[b] ?: 0f, r.width()) }
+        override fun drawBitmap(bitmap: Bitmap, left: Float, top: Float, paint: Paint?) { one(bitmap, bitmap.width.toFloat()); super.drawBitmap(bitmap, left, top, paint) }
+        override fun drawBitmap(bitmap: Bitmap, src: Rect?, dst: RectF, paint: Paint?) { one(bitmap, dst.width() * bitmap.width / (src?.width() ?: bitmap.width)); super.drawBitmap(bitmap, src, dst, paint) }
+        override fun drawBitmap(bitmap: Bitmap, src: Rect?, dst: Rect, paint: Paint?) { one(bitmap, dst.width().toFloat() * bitmap.width / (src?.width() ?: bitmap.width)); super.drawBitmap(bitmap, src, dst, paint) }
+    }
+
+    /**
+     * USER 12-28 "가사 공유 좀 버벅이는 듯" (폴드 울트라, folded): the sheet drew the files' own pictures, 1080 px wide for a place of 460, 16 to 40 MB more on
+     * the phone's graphics side beside a lyrics page that nearly fills it; what does not fit there is sent anew with every frame. What the
+     * sheet draws is no larger than it shows it; what is shared is as it was ([whatIsInTheMiddleIsShared]).
+     */
+    @Test fun nothingLargerThanItIsShownIsDrawn() {
+        home()
+        val page = act.window.decorView.let { Bitmap.createBitmap(it.width, it.height, Bitmap.Config.ARGB_8888) }
+        fun drawnNow() = Taken(page).also { act.window.decorView.draw(it) }.all
+        val under = drawnNow().keys.toList()
+        lyrics(); drawn()
+        for (size in listOf("card", "story")) for (kind in listOf("picture", "video")) {
+            hit("$TAG_SHARE_KIND:$kind"); hit("$TAG_SHARE_SIZE:$size"); drawn(); settle(900)
+            for (l in listOf("cover", "page", "glass")) {
+                choose(l); drawn(); settle(900)
+                val mine = drawnNow().filterKeys { b -> under.none { it === b } }
+                assertTrue("$size $kind $l: only ${mine.size}", mine.size >= 2)
+                // (a neighbour stands a tenth smaller than in the middle)
+                for ((b, at) in mine) assertTrue("$size $kind $l: ${b.width}x${b.height} shown $at wide", b.width <= at / 0.9f + 2f && !b.hasMipMap())
+                val bytes = mine.keys.sumOf { it.width * it.height * 4L }
+                assertTrue("$size $kind $l: $bytes bytes", bytes < 6_000_000)
+            }
+        }
     }
 
     @Test fun thePicturesGoWithTheFinger() {

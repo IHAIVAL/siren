@@ -15,7 +15,7 @@ object VideoPlace {
     const val PLATE_W = 460f
     const val PLATE_FOOT = 14f
     const val LINE_GAP = 10f
-    /** The lyric line's text this far in from the small plateau's edges. */
+    /** The lyric line's text this far in from the small plateau's edges, where its title starts; with its face off [PlateauRows.BARE_SIDE], as the title. */
     const val LINE_IN = 24f
     /** The lyric line is up from here on ([Progress.controls]), and the small plateau is gone from here down. */
     private const val LINE_UP = 0.6f
@@ -58,7 +58,7 @@ object VideoPlace {
      * ([Progress.controls], as on the lyrics page). The line's way down is through the title's place: it goes when they are
      * all but gone, and is up again before they come. An open pane takes the picture back into its column.
      */
-    fun big(l: PlayerLayout, win: WindowSpec, p: Progress, at: At?): PlayerLayout {
+    fun big(l: PlayerLayout, win: WindowSpec, p: Progress, at: At?, face: Boolean = true): PlayerLayout {
         val k = (at?.big ?: 0f) * (1f - maxOf(p.lyrics, p.sheet))
         if (at == null || k <= 0f) return l
         val pane = l.pane
@@ -68,6 +68,7 @@ object VideoPlace {
         val w = minOf(l.plateau.w, PLATE_W)
         val foot = pane.b - win.insets.bottom - PLATE_FOOT
         val plate = Box(pane.cx - w / 2f, foot - PlateauRows.compactH(0f), pane.cx + w / 2f, foot)
+        val inset = if (face) LINE_IN else PlateauRows.BARE_SIDE
         val line = lerp(foot, plate.t - LINE_GAP, part(p.controls, 0f, LINE_UP))
         val there = part(p.controls, PLATE_OUT, 1f)
         val shown = lerp(1f, there, k)
@@ -75,7 +76,7 @@ object VideoPlace {
             cover = cover, sheet = Layout.sheetOf(cover), shape = shape,
             plateau = lerp(l.plateau, plate, k).offset(0f, Layout.CONTROLS_DROP * (1f - there) * k),
             plateauCompact = lerp(l.plateauCompact, 1f, k), plateauAlpha = l.plateauAlpha * shown,
-            preview = lerp(l.preview, Box(plate.l + LINE_IN, line - l.preview.h, plate.r - LINE_IN, line), k),
+            preview = lerp(l.preview, Box(plate.l + inset, line - l.preview.h, plate.r - inset, line), k),
             stripAlpha = l.stripAlpha * (1f - k), moreAlpha = l.moreAlpha * shown,
             stage = l.stage?.let { lerp(it, pane, k) }, stageMelt = lerp(l.stageMelt, 0f, k),
         )
