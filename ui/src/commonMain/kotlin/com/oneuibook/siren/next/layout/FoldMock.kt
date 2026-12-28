@@ -7,5 +7,7 @@ package com.oneuibook.siren.next.layout
  */
 object FoldMock {
     @Volatile var on = false
+    /** The second round (12-28 "섞은 모양 그려 줘"): the fold's own 5:5 with the player up; with it down the tablet's column and row. */
+    @Volatile var mix = false
     val from: Float get() = if (on) 800f else SplitShare.THIRDS_MIN_W
 }

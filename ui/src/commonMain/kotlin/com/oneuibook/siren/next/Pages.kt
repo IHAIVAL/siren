@@ -213,6 +213,11 @@ internal fun Pages(
             val page = rememberUpdatedState(w)
             LibrarySide(app, actions, column, win, h, remember { { page.value } }, song, backdrop, raise)
             row(backdrop)
+            // MOCK: the tabs come up in the place they have beside the player, as the column goes
+            if (column.mix && column.gone() > 0f) BottomBar(app, m, move?.toW ?: w, h, barFold, foot, tablet, openPlayer,
+                Modifier.offset { androidx.compose.ui.unit.IntOffset(0, (110.dp.roundToPx() * (1f - column.gone())).toInt()) }, showMusic = false, windowW = win.w,
+                onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered, onMiniDown = miniDown, onMiniUp = miniUp, sink = { 0f }, seen = seen,
+                stand = null, raise = raise)
         }
         else BottomBar(app, m, if (stand != null) win.w else w, h, barFold, foot, tablet, openPlayer,
             if (stand != null) Modifier else Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = if (stand != null) win.w else room,

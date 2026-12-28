@@ -231,7 +231,7 @@ object LibraryColumn {
     /** Beside it a rail's cards are at least this wide, dp: two names run into each other in a page as narrow as a phone. */
     const val CARD_MIN = 100
 
-    fun on(kind: WindowKind, w: Float): Boolean = kind == WindowKind.TABLET_SPLIT && w >= FoldMock.from   // MOCK
+    fun on(kind: WindowKind, w: Float): Boolean = kind == WindowKind.TABLET_SPLIT && w >= FoldMock.from || FoldMock.mix && kind == WindowKind.FOLD_SPLIT && w >= 800f   // MOCK
     fun named(area: Float): Boolean = area >= NAMED_FROM
     /**
      * How much of its names there is beside pages with an [area], 0 (a rail) .. 1: all or nothing with the handle on a line

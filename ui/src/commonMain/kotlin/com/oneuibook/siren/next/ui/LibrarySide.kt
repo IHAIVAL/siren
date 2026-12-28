@@ -205,8 +205,8 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
         Box(Modifier.layout { p, c ->
             val top = (win.insets.top + TOP).dp.roundToPx()
             val foot = PlayBar.foot(win).dp.roundToPx()
-            val o = p.measure(Constraints.fixed((way.width() - SIDE - GAP).dp.roundToPx(), (c.maxHeight - top - foot).coerceAtLeast(0)))
-            layout(c.maxWidth, c.maxHeight) { o.place(SIDE.dp.roundToPx(), top) }
+            val o = p.measure(Constraints.fixed(((if (way.mix) LibraryColumn.NAMED_W else way.width()) - SIDE - GAP).dp.roundToPx(), (c.maxHeight - top - foot).coerceAtLeast(0)))
+            layout(c.maxWidth, c.maxHeight) { o.place((SIDE - LibraryColumn.NAMED_W * way.gone()).dp.roundToPx(), top) }
         }.testTag(TAG_COLUMN).semantics { set(ColumnFoot) { shape.cut() } }.frosted(back, shape, dark, wash = glow).pointerInput(Unit) { }) {
             WhileSeen({ way.names() > 0f }, Modifier.wide(LibraryColumn.NAMED_W - SIDE - GAP).graphicsLayer { alpha = ((way.names() - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
                 Column(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 12.dp)) {

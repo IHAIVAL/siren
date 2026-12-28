@@ -32,6 +32,9 @@ import com.oneuibook.siren.next.layout.WindowSpec
  * the player is open.
  */
 internal class ColumnWay(private val whole: Float, private val lines: List<Float>, private val open: () -> Float) {
+    /** MOCK: the column goes out to the left as the player comes, and the tabs come up. */
+    val mix = com.oneuibook.siren.next.layout.FoldMock.mix
+    fun gone(): Float = if (mix) Layout.smooth(open().coerceIn(0f, 1f)) else 0f
     private var room by mutableStateOf<PagesRoom?>(null)
     /** Where the pages' widths are told. */
     fun beside(room: PagesRoom) { this.room = room }
@@ -39,15 +42,15 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
     private val area: Float get() = room?.let { r -> r.now().takeIf { it < whole - 1f } ?: r.beside() }?.takeIf { it > 0f } ?: lines.firstOrNull() ?: 0f
 
     /** It has its names beside the player, or most of the way to them. */
-    val named by derivedStateOf(structuralEqualityPolicy()) { LibraryColumn.names(area, lines) > 0.5f }
+    val named by derivedStateOf(structuralEqualityPolicy()) { mix || LibraryColumn.names(area, lines) > 0.5f }
 
     /** It stands beside the player as a rail, or nearer to one than to its names: the search field is at the page's foot. */
     val rail by derivedStateOf(structuralEqualityPolicy()) { open() >= 1f && !named }
 
     /** How much of its names there is now, 0 (a rail) .. 1. */
-    fun names(): Float = 1f - open().coerceIn(0f, 1f) * (1f - LibraryColumn.names(area, lines))
+    fun names(): Float = if (mix) 1f else 1f - open().coerceIn(0f, 1f) * (1f - LibraryColumn.names(area, lines))
     /** How wide it is now, dp. */
-    fun width(): Float = LibraryColumn.width(names())
+    fun width(): Float = LibraryColumn.width(names()) * (1f - gone())
 
     /** How much there is of the row that plays, along the window's foot ([PlayBar.shows]). */
     fun row(): Float = PlayBar.shows(open())
@@ -55,7 +58,7 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
     fun foot(): Float = 1f - Layout.smooth(open().coerceIn(0f, 1f))
 
     /** How wide the column is, and a page beside it, in an [area] beside the player. */
-    private fun side(area: Float): Float = LibraryColumn.width(LibraryColumn.names(area, lines))
+    private fun side(area: Float): Float = if (mix) 0f else LibraryColumn.width(LibraryColumn.names(area, lines))
     private fun page(area: Float): Float = LibraryColumn.page(area, side(area))
 
     private val down = Head()
