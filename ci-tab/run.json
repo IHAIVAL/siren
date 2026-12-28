@@ -1,9 +1,19 @@
 {
  "tests": [
   {
-   "name": "behtab",
+   "name": "panel",
    "pre": "",
-   "args": "ENV BEH_TABLET=1 :next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.BehaviourTest'"
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.SidePaneShellTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionCoverTopTest'"
+  },
+  {
+   "name": "unit",
+   "pre": "",
+   "args": ":next:testDebugUnitTest -x :next:behaviourDebugUnitTest"
+  },
+  {
+   "name": "pcall",
+   "pre": "",
+   "args": "-p desktop test"
   }
  ],
  "shots": []
