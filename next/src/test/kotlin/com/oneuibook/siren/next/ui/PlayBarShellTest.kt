@@ -118,6 +118,33 @@ class PlayBarShellTest : TabletRig() {
         done()
     }
 
+    /**
+     * Under the names every figure of the sound, on a remote too, whose device is named by its icon at the right (user 12-28 "flac 옆에 24bit
+     * 44.1이런거까지 나오게", "ㅇㅇ" for the tablet): a long name is cut, not the figures.
+     */
+    @Test fun itsQualityIsWholeUnderTheNames() {
+        tablet(); at(0f)
+        fun inside(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::inside)
+        fun parts() = inside(tagged(PlayBar.TAG).single())
+        val track = app.store.value.track!!
+        for ((from, name) in listOf(1244f to "로갈리", 1244f to "표승원의 아주 긴 이름을 가진 갤럭시 Z 폴드 울트라", 1400f to "로갈리")) {
+            device("tablet", from, 779f); resize(from, 779f); at(0f)
+            app.store.update { it.copy(output = com.oneuibook.siren.next.state.OutputDevice("s1", name, com.oneuibook.siren.next.state.OutputDevice.Kind.SIREN, "PHONE"),
+                fileQuality = com.oneuibook.siren.next.state.Quality("FLAC", 0, 24, 44.1f), bpm = null) }
+            settle(900)
+            val q = parts().single { it.config.getOrNull(QualitySteps) != null }
+            assertEquals("$from: the figures alone", "FLAC 24bit/44.1kHz", q.config[QualitySteps].first())
+            fun text(t: String) = parts().last { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true }.let(::box)
+            val at = box(q); val title = text(track.title); val artist = text(track.artist); val device = text(name)
+            assertEquals("under the names", title.l, at.l, 0.5f); assertTrue("$at under $artist under $title", artist.cy > title.cy + 10f && at.cy > artist.cy + 10f && at.b <= bar()!!.b)
+            // (its two marks, 11.5sp letters)
+            val wide = android.graphics.Paint().apply { textSize = 11.5f }.measureText("FLAC 24bit/44.1kHz") + 2 * (QualityLogo.size(11.5f) + QualityLogo.GAP)
+            assertTrue("$from: whole, $wide in $at", at.w >= wide)
+            assertTrue("$from: the name at the right: $device", device.l > button(R.string.lyrics_queue).r && device.r <= bar()!!.r && device.w > 30f)
+        }
+        done()
+    }
+
     /** A finger's way up takes the player along, and lets it go where it was going. */
     @Test fun itIsPulledUp() {
         tablet(); at(0f)
