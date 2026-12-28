@@ -330,7 +330,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                 val lines = remember(win) { com.oneuibook.siren.next.layout.SplitShare.pageWidths(kind, win) }
                 val besideW by remember(room, lines, column) { androidx.compose.runtime.computedStateOf { room.beside().let { column?.rest(it) ?: com.oneuibook.siren.next.browse.SplitMove.rest(it, lines) } } }
                 remember(room, column) { column?.beside(room) }
-                val move = remember(besideW, motion, lines, room, column) {
+                val move = remember(besideW, motion, lines, room, column, column?.fold?.folded) {
                     if (besideW <= 0f) null else column?.move(besideW, room.beside) ?: com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines, room.beside)
                 }
                 // (b83 item 7: an album page's moving cover stops under the player: a phone's player over the pages, the

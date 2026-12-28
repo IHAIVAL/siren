@@ -139,7 +139,7 @@ internal fun Pages(
         val stand = win.insets.takeIf { Dock.stands(win) }
         // (a foldable's column is none beside the player: all is as with the tabs alone there. It stays made, and so do they)
         val library = column
-        @Suppress("NAME_SHADOWING") val column = library?.takeIf { it.fold == null || !playerOpen }
+        @Suppress("NAME_SHADOWING") val column = library?.takeIf { !it.fold.leaves || !playerOpen }
         val head = if (column != null) column.head(playerOpen)
             else if (stand == null) LocalPageHead.current else remember(stand.left, stand.right) {
                 val x = stand.left.dp
@@ -173,15 +173,15 @@ internal fun Pages(
             // (the row comes and goes with the player's way, and stays where it is under the keyboard)
             else PlayBar.box(win).let { b -> PillPlace({ win.h - b.t }, { win.h - b.b }) { if (hasSong.value) column.row() else 0f } }
         }
-        val fieldPlace = remember(barGeo.stand, column, pillPlace, barH, win, h, foot, raise, dens, song) {
-            val base = column?.under(win, song) ?: foot
-            val up = { (raise() / dens.density - (base - foot)).coerceAtLeast(0f) }
+        val fieldPlace = remember(barGeo.stand, column, pillPlace, barH, win, h, foot, raise, dens, song, playerOpen) {
+            val up = { raise() / dens.density }
             // (by the column's rail it is at the page's foot, by its names it is not: asked as the page is laid out, that the column
             // folding under the handle composes no page. Its height over the foot alone is asked, whatever the page's width)
-            if (column != null) Dock.fieldPlace(Dock.footField(0f, win.w, h, base), h, up).let { f ->
+            // (folded with the player down it is over the row that plays; the list's end stays there until the player stands beside it)
+            if (column != null) Dock.footField(0f, win.w, h, foot).let { b -> Dock.fieldPlace(b, h) { maxOf(up(), column.lift(win, song)) }.let { f ->
                 PillPlace({ if (column.rail) f.top() else pillPlace.top() }, { if (column.rail) f.foot() else pillPlace.foot() },
-                    { if (column.rail) f.room() else barH + raise() / dens.density }) { if (column.rail) f.shows() else pillPlace.shows() }
-            }
+                    { if (column.rail) h - b.t + maxOf(up(), if (playerOpen) 0f else column.lift(win, song, most = true)) else barH + up() }) { if (column.rail) f.shows() else pillPlace.shows() }
+            } }
             else barGeo.stand?.let { Dock.fieldPlace(it, h, up) }
         }
         val cover = remember(s.palette) { s.palette.corners.take(3) }
@@ -219,8 +219,9 @@ internal fun Pages(
             val page = rememberUpdatedState(w)
             LibrarySide(app, actions, library, win, h, remember { { page.value } }, song, backdrop, raise)
             // (the tabs that come for a column that leaves stand from the first where they will beside the player, and rise there)
-            library.fold?.let { f ->
+            library.fold.let { f ->
                 f.Runs(m)
+                if (!f.leaves) return@let
                 val tabs = remember(f) { { f.tabs } }
                 BottomBar(app, m, if (playerOpen) w else move?.area ?: w, h, barFold, foot, tablet, openPlayer, Modifier.placedWhile(tabs).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) },
                     showMusic = false, windowW = win.w, backdrop = backdrop, sink = { 1f - f.gone() }, seen = tabs, raise = raise,

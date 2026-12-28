@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -121,7 +122,7 @@ internal const val TAG_COLUMN = "library_column"
 internal const val TAG_COLUMN_PLACE = "library_column_place"
 internal const val TAG_COLUMN_SEARCH = "library_column_search"
 internal const val TAG_COLUMN_FIND = "library_column_find"
-/** The button that folds it to the rail and out again, where it has one ([ColumnFold]). */
+/** The button that folds it to the rail and out again, ([ColumnFold]). */
 internal const val TAG_COLUMN_FOLD = "library_column_fold"
 /** One of the user's lists in it, the liked songs over them, and what plays of these. */
 internal const val TAG_COLUMN_LIST = "library_column_list"
@@ -155,8 +156,8 @@ private val KeptItem.place: String get() = shared?.let { "shared:$it" } ?: item.
  * The library's column at the pages' left on a tablet on its side ([LibraryColumn], user card 2026-12-27 10:32 KST), in place of
  * the tabs at the foot: the search field, the places the user chose for the bar, and the user's lists. As a rail it has their
  * icons and covers alone; [way] says which, and how far it is on its way from the one to the other. Both are made, and stay:
- * the way moves and fades them, and composes nothing. On a foldable the user turns the one into the other, and it leaves for
- * the player ([ColumnFold]).
+ * the way moves and fades them, and composes nothing. The user turns the one into the other too, and on a
+ * foldable it leaves for the player ([ColumnFold]).
  *
  * [h]: the pages' height, dp; [page]: how wide a page is beside it, another with every frame the handle moves; [song]: there is one, so that with the player down it ends
  * over the row that plays ([PlayBar]).
@@ -180,14 +181,14 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
     val pen = rememberSearchPen(m, dark, look.accent)
     val searchOn = m.tab == Tab.SEARCH
     // (the one field is at the column's top, and by a rail in a pill at the page's foot, while that is there)
-    val foot by remember(m, way) { computedStateOf { m.tab == Tab.SEARCH && way.rail && way.fold?.away != true } }
+    val foot by remember(m, way) { computedStateOf { m.tab == Tab.SEARCH && way.rail && !way.fold.away } }
     val searchNow = animateFloatAsState(if (foot) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")
     val fades by remember { computedStateOf { searchNow.value > 0.01f } }
     val low = fades || foot
     val fold = way.fold
-    val own = remember(way) { { fold?.away != true } }
+    val own = remember(way) { { !fold.away } }
     pen.Comes(searchOn, { app.store.value.playback.playing }, stays = true, own = own)
-    if (fold != null) SideEffect { fold.side = ColumnFold.Hand({ pen.typing.on }, pen::write) }
+    SideEffect { fold.side = ColumnFold.Hand({ pen.typing.on }, pen::write) }
     Moves(pen, low)
     var kind by remember { mutableStateOf(m.prefs.getString(PREF_KIND, null)?.takeIf { k -> KINDS.any { it.first == k } } ?: Keeps.PLAYLISTS) }
     val names = rememberLazyListState()
@@ -205,7 +206,7 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
         foot = if (song) PlayBar.room(win) - PlayBar.foot(win) else 0f,
         go = { p -> if (NavTabs.tabOf(p) != m.tab) Haptics.play(view, Haptics.Kind.TAB); m.go(p) },
         open = { x -> m.show(Tab.LIBRARY, emptyList()); m.openItem(x.item, null) },
-        turn = fold?.let { it::turn })
+        turn = fold::turn, turns = { way.turns })
     val glow = heard.glow
     CompositionLocalProvider(LocalLook provides look) {
         // (laid out as high as it is without the row, and cut by its shape alone: no list and no blur is made anew on the player's way)
@@ -229,15 +230,14 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
             }
         }
         // (folded with the player down it stands over the row that plays)
-        val under = way.under(win, song)
-        if (low) SearchPill(pen, Dock.footField(LibraryColumn.RAIL_W, page(), h, under), searchNow, back, glow,
-            Modifier.offset { IntOffset(0, -(raise() - (under - win.insets.bottom).dp.roundToPx()).coerceAtLeast(0)) })
+        if (low) SearchPill(pen, Dock.footField(LibraryColumn.RAIL_W, page(), h, win.insets.bottom), searchNow, back, glow,
+            Modifier.offset { IntOffset(0, -maxOf(raise(), way.lift(win, song).dp.roundToPx())) })
     }
 }
 
-/** What both of its forms show. [at]: which of its rows is the page that is open; [foot]: the room its lists leave for the row under them, dp; [go]: to a place; [open]: one of the lists; [turn]: folds it and unfolds it, null where nobody does. */
+/** What both of its forms show. [at]: which of its rows is the page that is open; [foot]: the room its lists leave for the row under them, dp; [go]: to a place; [open]: one of the lists; [turn]: folds it and unfolds it, where that does something ([turns]). */
 private class ColumnShows(val m: BrowseModel, val look: Look, val kind: String, val kept: Kept, val liked: Route.Listing, val heard: Heard, val at: String?,
-                   val places: List<String>, val foot: Float, val go: (String) -> Unit, val open: (KeptItem) -> Unit, val turn: (() -> Unit)?) {
+                   val places: List<String>, val foot: Float, val go: (String) -> Unit, val open: (KeptItem) -> Unit, val turn: () -> Unit, val turns: () -> Boolean) {
     fun on(place: String) = at == null && NavTabs.tabOf(place) == m.tab
     fun liked() { m.show(Tab.LIBRARY, listOf(liked)) }
     val likedPlays: Boolean get() = heard.from?.let(::likedPlace) == true
@@ -334,10 +334,8 @@ private fun Names(s: ColumnShows, a: BrowseActions, list: LazyListState, modifie
                 }
                 val make = stringResource(R.string.upl_create)
                 Box(Modifier.size(48.dp).pressable(Press.ICON, { newPlaylist(m) }, make).semantics { contentDescription = make }, contentAlignment = Alignment.Center) { Icon(BIcon.PLUS, look.text2, Modifier.size(24.dp), size = 16f) }
-                s.turn?.let { turn ->
-                    val fold = stringResource(R.string.column_fold)
-                    Box(Modifier.size(48.dp).testTag(TAG_COLUMN_FOLD).pressable(Press.ICON, turn, fold).semantics { contentDescription = fold }, contentAlignment = Alignment.Center) { Icon(BIcon.SIDEBAR, look.text2, Modifier.size(24.dp), size = 19f) }
-                }
+                val fold = stringResource(R.string.column_fold)
+                Box(Modifier.size(48.dp).testTag(TAG_COLUMN_FOLD).pressable(Press.ICON, s.turn, fold).semantics { contentDescription = fold }, contentAlignment = Alignment.Center) { Icon(BIcon.SIDEBAR, look.text2, Modifier.size(24.dp), size = 19f) }
             }
         }
         item(key = "kinds") {
@@ -389,7 +387,7 @@ private fun Icons(s: ColumnShows, list: LazyListState, searchOn: Boolean, find: 
     val rows = s.kept.rows.orEmpty()
     val keys = remember(rows) { keysOf(rows) }
     LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(top = 6.dp, bottom = (8f + s.foot).dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        s.turn?.let { turn -> item(key = "unfold") { Spot(s, BIcon.SIDEBAR, stringResource(R.string.column_unfold), false, TAG_COLUMN_FOLD, turn) } }
+        item(key = "unfold") { Unfold(s) }
         item(key = "find") { Spot(s, BIcon.SEARCH, stringResource(R.string.search), searchOn && s.at == null, TAG_COLUMN_FIND, find) }
         items(s.places.size, key = { "place:" + s.places[it] }, contentType = { "place" }) { i ->
             val p = s.places[i]
@@ -414,6 +412,16 @@ private fun Spot(s: ColumnShows, icon: BIcon, name: String, on: Boolean, tag: St
             Icon(icon, if (on) s.look.accent else s.look.text, Modifier.size(24.dp), size = 20f)
         }
     }
+
+/** Faint, and nothing to press, where the player beside it leaves no room for its names. */
+@Composable
+private fun Unfold(s: ColumnShows) {
+    val name = stringResource(R.string.column_unfold)
+    if (s.turns()) Spot(s, BIcon.SIDEBAR, name, false, TAG_COLUMN_FOLD, s.turn)
+    else Box(Modifier.fillMaxWidth().height(52.dp).testTag(TAG_COLUMN_FOLD).semantics { contentDescription = name; disabled() }, contentAlignment = Alignment.Center) {
+        Icon(BIcon.SIDEBAR, s.look.text.copy(alpha = 0.3f), Modifier.size(24.dp), size = 20f)
+    }
+}
 
 @Composable
 private fun Cover(s: ColumnShows, name: String, on: Boolean, plays: Boolean, onClick: () -> Unit, onLong: (() -> Unit)?, tag: String, art: @Composable (Modifier) -> Unit) =
