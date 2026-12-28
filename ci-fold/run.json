@@ -27,5 +27,6 @@
    "test": "com.oneuibook.siren.next.ui.CiderMotionZzWideTest",
    "env": ""
   }
- ]
+ ],
+ "n": 2
 }
