@@ -1,11 +1,46 @@
 {
  "tests": [
   {
-   "name": "pane",
+   "name": "bar",
    "pre": "",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.SidePaneShellTest'"
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.PlayBarShellTest' --tests 'com.oneuibook.siren.next.ui.SidePaneShellTest' --tests 'com.oneuibook.siren.next.ui.ColumnShellTest'"
+  },
+  {
+   "name": "rows",
+   "pre": "",
+   "args": ":next:testDebugUnitTest --tests '*PlateauRowsTest' --tests '*DeviceNameOnceTest' --tests '*PlayerStateTest' --tests '*LayoutTest' -x :next:behaviourDebugUnitTest"
   }
  ],
- "shots": [],
- "n": 2
+ "shots": [
+  {
+   "name": "bnew",
+   "pre": ":",
+   "env": "export ST_BAR=1",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzPaneUserTest"
+  },
+  {
+   "name": "bold",
+   "pre": "git fetch -q --depth=1 origin e7a3600c0 || git fetch -q --depth=30 origin claude/tablet-one-pane; O=$(git rev-parse -q --verify e7a3600c0^{commit} || git rev-parse FETCH_HEAD); rm -rf ui next/src/main; git checkout $O -- ui next/src/main next/src/test/kotlin/com/oneuibook/siren/next/ui/PlayBarShellTest.kt next/src/test/kotlin/com/oneuibook/siren/next/ui/DeviceNameOnceTest.kt next/src/test/kotlin/com/oneuibook/siren/next/layout/PlateauRowsTest.kt",
+   "env": "export ST_BAR=1",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzPaneUserTest"
+  },
+  {
+   "name": "wide",
+   "pre": "sed -i 's/win.displayLong . win.displayShort < NEAR_SQUARE_MAX/false/; s/THIRDS_MIN_W = 1200f/THIRDS_MIN_W = 800f/' ui/src/commonMain/kotlin/com/oneuibook/siren/next/layout/WindowKind.kt; git diff --stat",
+   "env": "export ST_BAR=1",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzPaneWideTest"
+  },
+  {
+   "name": "ultra",
+   "pre": "sed -i 's/win.displayLong . win.displayShort < NEAR_SQUARE_MAX/false/; s/THIRDS_MIN_W = 1200f/THIRDS_MIN_W = 800f/' ui/src/commonMain/kotlin/com/oneuibook/siren/next/layout/WindowKind.kt; git diff --stat",
+   "env": "export ST_BAR=1",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzPaneUltraTest"
+  },
+  {
+   "name": "bnight",
+   "pre": ":",
+   "env": "export ST_BAR=1",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzPaneNightTest"
+  }
+ ]
 }

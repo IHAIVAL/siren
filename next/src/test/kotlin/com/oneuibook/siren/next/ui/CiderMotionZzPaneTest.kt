@@ -228,6 +228,21 @@ open class CiderMotionZzPaneTest : BehaviourRig() {
             if (motion.open.value > 0f) down() else { press(Q); settle(1800) }
         }
         down()
+        if (System.getenv("ST_BAR") != null) {
+            // MOCK: what the row says of the sound, here and on two other devices
+            val K = OutputDevice.Kind.SIREN
+            val flac = Quality("FLAC", 0, 24, 44.1f)
+            val was = Quality.ofSpotify
+            Quality.ofSpotify = { flac }
+            still("${set}_here")
+            app.store.update { it.copy(output = OutputDevice("s1", "로갈리", K, "PC"), fileQuality = flac) }; still("${set}_pc")
+            app.store.update { it.copy(output = OutputDevice("s2", "Siren 테스트 (갤럭시 Z 폴드 울트라)", OutputDevice.Kind.CONNECT, "Smartphone"), fileQuality = null) }; still("${set}_phone")
+            app.store.update { it.copy(output = OutputDevice("s3", "거실 TV", OutputDevice.Kind.CONNECT, "Speaker"), fileQuality = null, bpm = null) }; still("${set}_unknown")
+            app.store.update { it.copy(output = OutputDevice("s1", "로갈리", K, "PC"), fileQuality = flac, bpm = 124f) }
+            press(L); settle(1800); still("${set}_lyrics")
+            Quality.ofSpotify = was
+            return
+        }
         both("home")
         app.browse.open(com.oneuibook.siren.next.browse.Route.Listing("좋아요 표시한 곡", "liked")); settle(2500); beat(10); both("liked"); home()
         app.browse.openItem(com.oneuibook.siren.next.browse.Items.item(album)!!, null); settle(2500); beat(10); both("album"); home()
@@ -263,4 +278,18 @@ class CiderMotionZzPaneUserTest : CiderMotionZzPaneTest() {
 class CiderMotionZzPaneNightTest : CiderMotionZzPaneTest() {
     override val window = 1244.4f to 778.7f
     override val head = 34.2f
+}
+
+/** MOCK: an unfolded phone on its side, once the tablet's arrangement is on there (another branch's work). */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "ko-w933dp-h704dp-notnight-320dpi")
+class CiderMotionZzPaneWideTest : CiderMotionZzPaneTest() {
+    override val window = 933f to 704f
+}
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "ko-w873dp-h750dp-notnight-320dpi")
+class CiderMotionZzPaneUltraTest : CiderMotionZzPaneTest() {
+    override val window = 873f to 750f
 }
