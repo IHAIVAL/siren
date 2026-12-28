@@ -682,9 +682,10 @@ abstract class BehaviourRig {
         val g = bar(w)
         val mini = g.mini
         if (mini == null) { check("P1", "하단 음악 바 보임", false, "no music bar"); return }
-        val (mx, my) = onMusic(g)!!
-        if (kind() == WindowKind.TABLET_WIDE) {
-            // (12-28: a tablet on its side: the row opens what plays in the panel beside the page, and shuts it)
+        val wide = kind() == WindowKind.TABLET_WIDE
+        val (mx, my) = if (wide) PlayBar.spot(spec()).art.let { it.cx to it.cy } else onMusic(g)!!
+        if (wide) {
+            // (12-28: a tablet on its side: the row's cover opens what plays in the panel beside the page, and shuts it)
             tap(mx, my)
             settle(900)
             val beside = motion.asideOpen == SideTab.NOW && motion.open.value <= 0.01f
@@ -701,7 +702,11 @@ abstract class BehaviourRig {
         drag(c.cx, c.t + 40f, c.cx, c.t + 40f + h * 0.45f)
         check("P2", "플레이어 아래로 끌면 닫힘", motion.open.value <= 0.01f, "open=${motion.open.value}")
         f.sent.clear()
-        if (g.stand != null) {
+        if (wide) {
+            // (its row has ⏮ ⏭: a swipe along it does nothing)
+            drag(mx + 200f, my, mx + 40f, my, steps = 8)
+            check("P3", "태블릿 가로: 재생바는 옆으로 밀어도 곡이 안 넘어가고 플레이어도 안 열림", f.sent.none { "/me/player/" in it } && motion.open.value <= 0.01f, f.sent.joinToString().take(120))
+        } else if (g.stand != null) {
             // (the standing bar is at the edge the system's Back swipe starts from: a swipe along it does nothing)
             drag(mx, my, mx + 160f, my, steps = 8)
             check("P3", "세운 바는 옆으로 밀어도 곡이 안 넘어가고 플레이어도 안 열림", f.sent.none { "/me/player/" in it } && motion.open.value <= 0.01f, f.sent.joinToString().take(120))
@@ -709,7 +714,8 @@ abstract class BehaviourRig {
             drag(mini.cx + 80f, mini.cy, mini.cx - 80f, mini.cy, steps = 8)
             check("P3", "음악 바 왼쪽으로 밀면 다음 곡", f.sent.any { it.startsWith("POST /me/player/next") }, f.sent.joinToString().take(120))
         }
-        drag(if (g.stand != null) mx else mini.cx, if (g.stand != null) my else mini.cy, if (g.stand != null) mx else mini.cx, (if (g.stand != null) my else mini.cy) - 120f, steps = 8)
+        val own = wide || g.stand != null
+        drag(if (own) mx else mini.cx, if (own) my else mini.cy, if (own) mx else mini.cx, (if (own) my else mini.cy) - 120f, steps = 8)
         check("P4", "음악 바 위로 밀면 플레이어 열림", motion.open.value >= 0.99f, "open=${motion.open.value}")
         commonPlayerChecks()
         // P11 (0.0.7 feedback 16, "커버 가로에서 하단바 눌렀는데 가사 전체 종료가 아니라 탐색으로 가짐"): a phone-sized

@@ -11,12 +11,12 @@ import com.oneuibook.siren.next.state.Progress
  */
 class TabletThirdsTest {
     private val k = WindowKind.TABLET_SPLIT
-    /** [cards]: with the library's column, the pages and the player as cards beside it ([Cards]), as on the tablet itself. */
-    private fun win(w: Float, h: Float = w * 0.6257f, cards: Boolean = false) = WindowSpec(w, h, Insets(top = 34.2f), density = 2.25f, sideForms = cards)
+    /** (Without [WindowSpec.sideForms]: with them a window this wide has the player over all of it, [WindowKind.TABLET_WIDE].) */
+    private fun win(w: Float, h: Float = w * 0.6257f) = WindowSpec(w, h, Insets(top = 34.2f), density = 2.25f)
 
     @Test fun thePageThePlayerAndThePanelAreAsWideAsEachOther() {
-        for (w in listOf(1200f, 1244.4f, 1280f, 1400f, 1600f, 1920f, 2300f, 2560f)) for (sheet in listOf(false, true)) for (cards in listOf(false, true)) {
-            val win = win(w, cards = cards)
+        for (w in listOf(1200f, 1244.4f, 1280f, 1400f, 1600f, 1920f, 2300f, 2560f)) for (sheet in listOf(false, true)) run {
+            val win = win(w)
             val areas = SplitShare.pageWidths(k, win)
             val column = LibraryColumn.width(LibraryColumn.names(areas[1], areas))
             val page = LibraryColumn.page(areas[1], column)
@@ -34,8 +34,8 @@ class TabletThirdsTest {
 
     /** Alone the player has the place it had, and its lyrics are laid out for the width they have beside it. */
     @Test fun aloneThePlayerStandsWhereItStood() {
-        for (w in listOf(1200f, 1244.4f, 1400f, 1920f)) for (cards in listOf(false, true)) {
-            val win = win(w, cards = cards); val (own, two) = SplitShare.lines(k, win); val side = Cards.side(win)
+        for (w in listOf(1200f, 1244.4f, 1400f, 1920f)) run {
+            val win = win(w); val (own, two) = SplitShare.lines(k, win); val side = Cards.side(win)
             assertEquals(((Classic.wideCover(win.h - side, 34.2f, 0f) + side) / (w - SplitShare.BAND)).coerceIn(1f / 3f, 1f / 2f), own, 2e-3f)
             assertTrue("$own $two", two > own + 0.02f)
             val beside = Layout.compute(win, Progress(open = 1f, lyrics = 1f), two); val whole = Layout.compute(win, Progress(open = 1f, expand = 1f, lyrics = 1f, pane2 = 1f), two)

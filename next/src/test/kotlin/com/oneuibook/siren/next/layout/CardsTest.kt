@@ -14,17 +14,14 @@ class CardsTest {
         WindowSpec(1244.4f, 778.7f, bars.copy(bottom = 56f, gesture = 56f), density = 2.25f, sideForms = true), WindowSpec(1244.4f, 778.7f, Insets(), density = 2.25f, sideForms = true),
         WindowSpec(1400f, 700f, bars, displayLong = 1400f, displayShort = 876f, density = 2f, sideForms = true))
 
-    @Test fun thePlayerStandsUnderTheStatusBar() {
-        for (w in tablets) for (p in listOf(Progress(open = 1f), Progress(open = 1f, lyrics = 1f), Progress(open = 1f, sheet = 1f))) {
-            val l = Layout.compute(w, p, if (p.lyrics + p.sheet > 0f) SplitShare.lines(WindowKind.TABLET_SPLIT, w)[1] else SplitShare.default(WindowKind.TABLET_SPLIT, w))
-            val what = "${w.w} x ${w.h}, ${w.insets}, $p"
-            assertEquals(what, maxOf(w.insets.top, Cards.SIDE), l.pane.t, 0.01f)
-            assertEquals(what, w.w - Cards.SIDE, l.pane.r, 0.01f); assertEquals(what, w.h - Cards.SIDE, l.pane.b, 0.01f)
-            assertEquals("$what: the gap as high", l.pane.t, l.band!!.t, 0.01f); assertEquals(what, l.pane.b, l.band!!.b, 0.01f)
-            assertEquals("$what: the cover from the card's top", l.pane.t, l.cover.t, if (w.h > 750f) 0.6f else 60f)
-            assertTrue("$what: ⋮ on it ${l.more}", l.more.t >= l.pane.t - 0.01f && l.more.r <= l.pane.r)
+    /** The player is no card beside the page: over the whole window, whatever is open in it (user 12-28 "아니지 이제 플레이어를 펼 필요가 없지..?"). */
+    @Test fun thePlayerIsOverTheWholeWindow() {
+        for (w in tablets) for (p in listOf(Progress(open = 1f), Progress(open = 1f, lyrics = 1f), Progress(open = 1f, sheet = 1f), Progress(open = 1f, lyrics = 1f, pane2 = 1f))) {
+            val l = Layout.compute(w, p); val what = "${w.w} x ${w.h}, ${w.insets}, $p"
+            assertEquals(what, WindowKind.TABLET_WIDE, l.kind); assertEquals(what, w.box, l.pane)
+            assertEquals("$what: nothing beside it", null, l.band); assertEquals(what, null, l.handle); assertEquals(what, 0f, l.cardR, 0.001f)
+            assertTrue("$what: ⋮ under the status bar ${l.more}", l.more.t >= w.insets.top - 0.01f)
             assertTrue("$what: clear of the system's bar ${l.strip} ${l.plateau}", maxOf(l.strip.b, l.plateau.b) <= w.h - w.insets.bottom + 0.01f)
-            assertEquals("$what: four round corners", l.bandR, l.cardR, 0.001f)
         }
     }
 
