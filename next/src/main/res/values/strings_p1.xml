@@ -195,10 +195,6 @@
     <string name="art_change_demo_hint">Tap a style to see it here; tap the covers to play it again.</string>
     <string name="art_change_note">Swiping the cover always slides it aside. Where the cover cannot slide (lyrics or queue open, two columns), Slide uses the style chosen for songs that move on by themselves.</string>
     <!-- the panel beside a tablet's page (SidePane) -->
-    <string name="side_now">Now playing</string>
-    <string name="side_queue">Queue</string>
-    <string name="side_next">Up next</string>
-    <string name="side_queue_open">Open queue</string>
     <string name="side_info">Song info</string>
     <string name="side_whole">Show in the whole window</string>
 </resources>

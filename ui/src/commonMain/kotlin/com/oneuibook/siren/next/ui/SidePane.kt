@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,10 +33,6 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,10 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -78,25 +70,23 @@ import com.oneuibook.siren.next.settings.LyricsPrefs
 import com.oneuibook.siren.next.state.PlayerState
 
 /**
- * What plays, beside a tablet's page, as the PC's panel has it: the song with its Canvas or its cover ([SideNow]), its lyrics or the
- * queue under three tabs, the song's info rising over them (user 2026-12-28 15:59 KST "아니지 이제 플레이어를 펼 필요가 없지..?", 16:00 "거기에
- * 캔버스랑 앨범, 곡정보 볼수 있는 패널을 pc처럼"; until then the player stood there, alone or as one of three). Nothing of it is on a face of
- * its own: it lies on the ground the column and the row that plays are on ([com.oneuibook.siren.next.browse.CardsGround]), in the
- * theme's ink, and the page alone is a card. The row along the window's foot opens and shuts it ([PlayBar]); the player comes over the
- * whole window, from its large cover or by a pull on that row.
+ * What plays, beside a tablet's page, as the PC's panel has it: the cover with its mirror or the song's Canvas ([SideNow]), its lyrics or
+ * the queue, one at a time, and the song's info rising over them (user 2026-12-28 15:59 KST "아니지 이제 플레이어를 펼 필요가 없지..?", 16:00
+ * "거기에 캔버스랑 앨범, 곡정보 볼수 있는 패널을 pc처럼"; until then the player stood there, alone or as one of three). The picture is a card as the
+ * page is; the rest lies on the ground the column and the row that plays are on ([com.oneuibook.siren.next.browse.CardsGround]), in the
+ * theme's ink. That row opens and shuts each of the three ([PlayBar]) and says which is open: no tabs, no names over it (17:01 "위에
+ * 지금재생 가사 대기열 넘어가는 UI는 필요가 없어"). The player comes over the whole window, from the picture or by a pull on that row.
  */
 internal object SidePane {
     const val TAG = "side_pane"
-    const val TAG_TABS = "side_pane_tabs"
     const val TAG_NOW = "side_pane_now"
     const val TAG_LINES = "side_pane_lines"
     const val TAG_QUEUE = "side_pane_queue"
     const val TAG_INFO = "side_pane_info"
-    /** The room at its sides, dp, and over its tabs. */
+    /** The room at its sides, dp, and over what is written on it. */
     const val PAD = 12f
-    private const val TABS_H = 36f
-    private const val HEAD = PAD + TABS_H + 10f
-    /** One tab in another's place: a fade, nothing moves ([PlayerMotion.swap]'s); the info comes up by a [RISE]th of its height. */
+    private const val INFO_H = 36f
+    /** One of them in another's place: a fade, nothing moves ([PlayerMotion.swap]'s); the info comes up by a [RISE]th of its height. */
     private const val SWAP_MS = 260
     private const val RISE = 16f
     private const val PREF_OPEN = "side_panel"
@@ -194,21 +184,20 @@ internal object SidePane {
                 Box(Modifier.testTag(TAG).clipToBounds().pointerInput(Unit) { }) {
                     val info by animateFloatAsState(if (motion.asideInfo && there) 1f else 0f, tween(SWAP_MS, easing = PlayerMotion.EASE), label = "sideInfo")
                     if (info < 1f) Column(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - 2f * info).coerceAtLeast(0f) }) {
-                        Tabs(if (there) motion.asideHas else SideTab.LYRICS) { motion.openAside(it) }
                         // (what is there before anything of it shows is there at once)
                         val unseen = Snapshot.withoutReadObservation { motion.aside.value <= 0f }
-                        Crossfade(if (there) motion.asideHas else SideTab.LYRICS, Modifier.weight(1f), animationSpec = if (unseen) snap() else tween(SWAP_MS), label = "sidePane") { p ->
+                        Crossfade(if (there) motion.asideHas else SideTab.LYRICS, Modifier.fillMaxSize(), animationSpec = if (unseen) snap() else tween(SWAP_MS), label = "sidePane") { p ->
                             when (p) {
-                                SideTab.NOW -> SideNow(app, s, motion, actions, Modifier.fillMaxSize().testTag(TAG_NOW))
+                                SideTab.NOW -> SideNow(app, s, win, motion, Modifier.fillMaxSize().testTag(TAG_NOW))
                                 SideTab.LYRICS -> Lines(app, win, s, motion, seen)
-                                SideTab.QUEUE -> Box(Modifier.fillMaxSize().padding(horizontal = (PAD - PANEL_SIDE).dp).testTag(TAG_QUEUE)) {
+                                SideTab.QUEUE -> Box(Modifier.fillMaxSize().padding(start = (PAD - PANEL_SIDE).dp, top = PAD.dp, end = (PAD - PANEL_SIDE).dp).testTag(TAG_QUEUE)) {
                                     Queue(app, queueList(app, s), Int.MAX_VALUE, rememberLazyListState(), actions, top = 0f, end = { PANEL_SIDE }, head = { 1f }, toLyrics = null) { }
                                 }
                             }
                         }
                     }
                     if (info > 0f) Column(Modifier.fillMaxSize().testTag(TAG_INFO).graphicsLayer { alpha = info; translationY = (1f - info) * size.height / RISE }.pointerInput(Unit) { }) {
-                        Row(Modifier.fillMaxWidth().padding(start = (PAD + 10f).dp, top = PAD.dp, end = PAD.dp, bottom = 6.dp).height(TABS_H.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(start = (PAD + 10f).dp, top = PAD.dp, end = PAD.dp, bottom = 6.dp).height(INFO_H.dp), verticalAlignment = Alignment.CenterVertically) {
                             BasicText(stringResource(R.string.side_info), Modifier.weight(1f), style = TextStyle(color = LocalInk.current, fontSize = 17.sp, fontWeight = FontWeight.Bold))
                             SideButton(BIcon.CLOSE, stringResource(R.string.close), 15f) { motion.showAsideInfo(false) }
                         }
@@ -218,29 +207,6 @@ internal object SidePane {
             }
         }
     }
-
-    /** 지금 재생 · 가사 · 대기열: the one that is open has the light one's face, which goes from the last one to it. */
-    @Composable
-    private fun Tabs(now: SideTab, open: (SideTab) -> Unit) {
-        val ink = LocalInk.current
-        val at = animateFloatAsState(now.ordinal.toFloat(), tween(SWAP_MS, easing = PlayerMotion.EASE), label = "sideTab")
-        val n = SideTab.entries.size
-        Row(Modifier.testTag(TAG_TABS).fillMaxWidth().padding(start = PAD.dp, top = PAD.dp, end = PAD.dp, bottom = 10.dp).height(TABS_H.dp).drawBehind {
-            val r = CornerRadius(size.height / 2f)
-            drawRoundRect(ink.copy(alpha = TAB_RAIL), cornerRadius = r)
-            val e = 3.dp.toPx(); val w = (size.width - 2 * e) / n
-            drawRoundRect(if (ink.dark) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f) else ink.copy(alpha = 0.2f), Offset(e + w * at.value, e), Size(w, size.height - 2 * e), CornerRadius(size.height / 2f - e))
-        }.padding(3.dp)) {
-            for (t in SideTab.entries) {
-                val on = t == now
-                val name = stringResource(when (t) { SideTab.NOW -> R.string.side_now; SideTab.LYRICS -> R.string.set_lyrics; SideTab.QUEUE -> R.string.side_queue })
-                Box(Modifier.weight(1f).fillMaxHeight().tap { open(t) }.semantics { role = Role.Tab; selected = on }, contentAlignment = Alignment.Center) {
-                    BasicText(name, style = TextStyle(color = ink.copy(alpha = if (on) 1f else 0.62f), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
-                }
-            }
-        }
-    }
-    private const val TAB_RAIL = 0.08f
 
     @Composable
     private fun Lines(app: SirenApp, win: WindowSpec, s: PlayerState, motion: PlayerMotion, seen: () -> Boolean) {
@@ -275,7 +241,7 @@ internal object SidePane {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (!rests || made === lines) LyricsPage(lines, { now() }, { app.play.seek(it + off) },
                     Modifier.fillMaxSize().padding(horizontal = SIDE_LINES.dp).testTag(TAG_LINES),
-                    anchor = ((box(win).h - HEAD - foot) * LyricsLook.BIG_ANCHOR).dp, style = style, header = line(true), footer = line(false), resting = rests,
+                    anchor = ((box(win).h - foot) * LyricsLook.BIG_ANCHOR).dp, style = style, header = line(true), footer = line(false), resting = rests,
                     onShare = if (com.oneuibook.siren.next.browse.SHARE_PICTURES) { { page, i -> shareLine(app, t, words, page, i) } } else null)
             }
             val menus = LocalMenus.current
