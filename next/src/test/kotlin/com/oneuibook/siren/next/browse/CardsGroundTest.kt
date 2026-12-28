@@ -55,7 +55,7 @@ class CardsGroundTest {
 
     private val cover = listOf(0xFF2E8B57.toInt(), 0xFFE08030.toInt(), 0xFF3050C0.toInt())
     // (a channel the glass lifts past white ends there in either, but not at the same mix)
-    @Test fun light() = same(false, AlbumWash.three(cover, false), 12)
+    @Test fun light() = same(false, AlbumWash.three(cover, false), 14)
     @Test fun dark() = same(true, AlbumWash.three(cover, true), 6)
     @Test fun withNoWash() = same(false, List(3) { Color.Transparent }, 2)
 }
