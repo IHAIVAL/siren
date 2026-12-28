@@ -81,7 +81,7 @@ abstract class TabletRig : SmallMotionRig() {
 class ColumnShellTest : TabletRig() {
     @Test fun itStandsWhereThePagesHaveTheRoom() {
         tablet()
-        val named = LibraryColumn.NAMED_W - 6f; val rail = LibraryColumn.RAIL_W - 6f
+        val named = LibraryColumn.NAMED_W - 14f; val rail = LibraryColumn.RAIL_W - 14f
         at(0f); assertEquals("with its names, the player down", named, column()!!, 1f)
         val pageDown = pageEnd()
         at(1f); assertEquals("and beside the player alone", named, column()!!, 1f)
@@ -211,7 +211,7 @@ class ColumnShellTest : TabletRig() {
      */
     @Test fun onAPanelsWayItIsThereWithThePages() {
         tablet(); at(1f)
-        val named = LibraryColumn.NAMED_W - 6f; val rail = LibraryColumn.RAIL_W - 6f
+        val named = LibraryColumn.NAMED_W - 14f; val rail = LibraryColumn.RAIL_W - 14f
         fun step(what: String, from: Float, to: Float, start: () -> Unit) {
             look(whole) // (drawn, as a window that is looked at is: the picture is of that)
             val seen = arrayListOf(column()!! to pageEnd()); start()

@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.layout.SplitShare
@@ -31,6 +32,7 @@ internal fun ColumnGround(corner: Float, look: Look, wash: Wash, picture: PagesG
     val start = LocalPageHead.current.startNow ?: return
     val move = LocalSplitMove.current
     val path = remember { Path() }
+    val d = LocalDensity.current.density
     Box(Modifier.fillMaxSize().testTag(TAG_COLUMN_GROUND).drawWithContent {
         // (on whole pixels, as the page beside it is placed)
         val r = round(start().toPx()); val l = r - round(SplitShare.BAND * density)
@@ -40,6 +42,6 @@ internal fun ColumnGround(corner: Float, look: Look, wash: Wash, picture: PagesG
     }) {
         // (a picture of its own: the column folding beside it draws none of it anew)
         Box(Modifier.matchParentSize().graphicsLayer { }.then(if (picture != null) Modifier.ground(picture, look.dark, pane)
-            else Modifier.background(look.bg).albumWash(wash, look.dark, WashBreath.STILL_FN) { full -> move?.let { it.areaAt(full / density) * density } ?: full }))
+            else Modifier.background(look.bg).albumWash(wash, look.dark, WashBreath.STILL_FN) { full -> move?.let { it.areaAt(full / d) * d } ?: full }))
     }
 }
