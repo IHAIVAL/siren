@@ -75,8 +75,7 @@ class CiderMotionSplitTest : SmallMotionRig() {
         val sides = seen.groupBy { it.pane.l > own }
         for (part in parts) {
             val far = sides.mapValues { (_, on) ->
-                // (from the frame it is there in: the strip comes with the handle)
-                val from = on.firstOrNull { it.boxes[part] != null } ?: on.first()
+                val from = on.first()
                 on.maxOf { s -> s.boxes[part]?.let { apart(it, from.boxes[part] ?: it) } ?: 0f } / on.maxOf { abs(it.pane.l - from.pane.l) }.coerceAtLeast(1f)
             }
             for ((a, b) in seen.zipWithNext()) {

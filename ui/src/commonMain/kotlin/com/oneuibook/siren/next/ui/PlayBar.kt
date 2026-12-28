@@ -14,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,6 +39,7 @@ import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.PlateauRows
 import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.look.frosted
 import com.oneuibook.siren.next.outputLabel
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Playback
@@ -48,36 +48,34 @@ import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ytm.YtmItem
+import dev.chrisbanes.haze.HazeState
 
 /**
  * What plays, along the foot of a tablet on its side while the player is down (user card 2026-12-27 10:32 KST): the one
- * plateau in its one-row form, as wide as the window, where every other window has the music's bar beside the tabs. It has a place
- * of its own there, on the ground the column stands on, and the page's card ends over it (user 12-28 "아래 재생바도 플로팅이 아니라
- * 분리하고"; until then a glass card over the page). The player grows out of it ([spot]).
+ * plateau in its one-row form, as wide as the window, where every other window has the music's bar beside the tabs. The
+ * player grows out of it ([spot]).
  */
 internal object PlayBar {
     const val TAG = "play_bar"
-    /** The room at its sides, dp, and the corners the player grows out of it with. */
+    /** The room round it, dp, and its corners, the library column's too. */
     const val SIDE = 10f
     const val ROUND = 26f
     /** The row, with an output's name [name] dp wide in it. */
     private fun form(name: Float) = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, name = name)
     private val FORM = form(0f)
-    /** How long it takes to come with the first song. */
-    const val COMES_MS = 280
+    private val SHAPE = RoundedCornerShape(ROUND.dp)
     /** The buttons of the row, which do their work here; anywhere else it opens the player. */
     private val STAYS = listOf(PlateauRows.Part.WORDS, PlateauRows.Part.QUEUE, PlateauRows.Part.ACTIONS, PlateauRows.Part.MORE, PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY,
-        PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT, PlateauRows.Part.BAR, PlateauRows.Part.QUALITY, PlateauRows.Part.DEVICE)
+        PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT, PlateauRows.Part.BAR, PlateauRows.Part.VOLUME, PlateauRows.Part.QUALITY, PlateauRows.Part.DEVICE)
 
     /** The windows that have it: those with the library's column. */
     fun on(win: WindowSpec): Boolean = win.sideForms && LibraryColumn.on(WindowKind.of(win), win.w)
 
-    /** How far over the window's foot it ends. */
-    fun foot(win: WindowSpec): Float = maxOf(win.insets.bottom, FOOT)
-    private const val FOOT = 4f
+    /** How far over the window's foot it and the column end. */
+    fun foot(win: WindowSpec): Float = maxOf(win.insets.bottom, SIDE)
     fun box(win: WindowSpec): LBox = (win.h - foot(win)).let { LBox(SIDE, it - PlateauRows.LINE_H, win.w - SIDE, it) }
-    /** Its place at the window's foot, over which the page ends. */
-    fun room(win: WindowSpec): Float = win.h - box(win).t
+    /** What it keeps of the window's foot, the room over it counted in. */
+    fun room(win: WindowSpec): Float = win.h - box(win).t + SIDE
 
     /** Where the player grows out of. */
     fun spot(win: WindowSpec): BarSpot = box(win).let { b -> PlateauRows.of(b.w, 0f, FORM).let { r ->
@@ -85,13 +83,6 @@ internal object PlayBar {
 
     /** How much of it there is with the player [open] so far: it goes as its names do on the player growing out of it. */
     fun shows(open: Float): Float = 1f - Layout.smooth((open / Layout.BAR_TEXT_GONE).coerceIn(0f, 1f))
-
-    /**
-     * How much of its place it has under the page's card with the player [open] so far: the card goes down over it as the player
-     * comes to rest, its names long gone by then.
-     */
-    fun stands(open: Float): Float = 1f - Layout.smooth(((open - BAR_LEFT) / (1f - BAR_LEFT)).coerceIn(0f, 1f))
-    private const val BAR_LEFT = 0.3f
 
     /** Whether a finger that comes down at ([x], [y]) of a row [w] wide, the output's name in it [name] wide, may open the player. */
     fun opens(w: Float, x: Float, y: Float, name: Float = 0f): Boolean {
@@ -101,18 +92,18 @@ internal object PlayBar {
     }
 
     /**
-     * The row. It stays made under the player standing open, out of its place and with
+     * The bar on the glass over what [back] holds. It stays made under the player standing open, out of its place and with
      * nothing done for it; on the player's way it is a layer that goes out. [actions]: the player's own buttons, on whose row
      * the names open the player, and the lyrics and the queue open beside the pages ([SidePane]). [lift], [letGo]: a finger's way up from it, dp and dp a second.
      */
     @Composable
-    operator fun invoke(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions, lift: (Float) -> Unit, letGo: (Float) -> Unit) {
+    operator fun invoke(app: SirenApp, win: WindowSpec, motion: PlayerMotion, back: HazeState, actions: PlateauActions, lift: (Float) -> Unit, letGo: (Float) -> Unit) {
         val down = remember(motion) { { motion.open.value < Layout.BAR_TEXT_GONE } }
         val near = remember(motion) { { motion.open.value < 1f } }
         val s by app.store.state.collectWhileSeen(near)
         val opening = app.browse.opening
         val song = s.track != null || opening != null
-        val comes = animateFloatAsState(if (song) 1f else 0f, tween(COMES_MS), label = "playBar")
+        val comes = animateFloatAsState(if (song) 1f else 0f, tween(280), label = "playBar")
         if (!song) return
         val look = LocalLook.current
         val b = remember(win) { box(win) }
@@ -156,18 +147,13 @@ internal object PlayBar {
                 up(d / density)
             }
         }
-        val fades = Modifier.graphicsLayer { alpha = comes.value * shows(motion.open.value) }
-        // (the pages go on under its place: no finger beside the row is theirs. Under the player it is not in the way)
-        WhileSeen(down, Modifier.layout { m, c ->
-            val h = room(win).dp.roundToPx()
-            val p = m.measure(Constraints.fixed(c.maxWidth, h))
-            layout(c.maxWidth, c.maxHeight) { p.place(0, c.maxHeight - h) }
-        }) { Box(Modifier.fillMaxSize().pointerInput(Unit) { }) }
-        // (in its place all the way, for the finger that pulls the player up; what is seen of it goes as it has gone out)
+        val glass = Modifier.frosted(back, SHAPE, look.dark, alpha = { comes.value * shows(motion.open.value) }, wash = if (s.track != null) s.palette.glow.take(2) else null)
+        // (in its place all the way, for the finger that pulls the player up; what is seen of it goes as it has gone out: a
+        // glass at 0 looks behind itself all the same)
         WhileSeen(near, place) {
             Box(Modifier.testTag(TAG).then(hand)) {
                 WhileSeen(down, Modifier.fillMaxSize()) {
-                    Box(fades) {
+                    Box(glass) {
                         CompositionLocalProvider(LocalUnseen provides { !down() }, LocalAnchorsOf provides TAG) {
                             Plateau(shown, { PlateauAt(LBox(0f, 0f, b.w, b.h), form = row) }, out, does, look.dark, onFoldTap = { motion.run(motion.open, 1f) },
                                 panel = motion.asideOpen, face = false, bare = false, accent = PlayerAccent.animated(app.browse.app, true, look.dark, s.palette.corners.firstOrNull() ?: 0),

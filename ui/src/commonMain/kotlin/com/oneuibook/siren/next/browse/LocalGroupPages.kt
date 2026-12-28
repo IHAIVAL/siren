@@ -225,7 +225,7 @@ internal fun LocalArtistPage(m: BrowseModel, a: BrowseActions, group: BrowseItem
     val there = rememberOnYtm(m, item, items)
     val about = remember(there) { there?.let { YtmPages.aboutJson(it.about, it.heard) } }
     val state = rememberLazyListState()
-    val edge = (280.dp + coverLead()).let { with(LocalDensity.current) { it.toPx() } }
+    val edge = with(LocalDensity.current) { 280.dp.toPx() }
     val past by remember(state, edge) { derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > edge } }
     @Composable fun hero(play: () -> Unit, shuffle: () -> Unit) = ArtistHero(item.title, there?.head?.let { it.bigImage ?: it.image } ?: item.bigImage, null, null, past, play, shuffle,
         scrolled = { if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset.toFloat() else 0f })

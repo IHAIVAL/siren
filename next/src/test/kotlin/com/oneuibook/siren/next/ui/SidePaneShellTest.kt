@@ -39,6 +39,8 @@ class SidePaneShellTest : TabletRig() {
 
     private fun users() { tablet(); resize(1244f, 779f); device("tablet", 1244f, 779f); at(0f); settle(900) }
     private fun bar(): LBox? = boxes(PlayBar.TAG).singleOrNull()
+    /** The song's cover on it, which opens the player. */
+    private fun cover(): LBox = PlayBar.spot(spec()).art
     private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::all)
     private fun button(name: Int): LBox =
         box(all(tagged(PlayBar.TAG).single()).first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(name)) == true })
@@ -119,7 +121,7 @@ class SidePaneShellTest : TabletRig() {
             Looks.set(app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE), Looks.PANEL_EXPAND, full); settle(300)
             press(lyrics); settle(1500)
             val stood = pane(SidePane.TAG_LINES)!!
-            tap(180f, bar()!!.cy); settle(1800)
+            cover().let { tap(it.cx, it.cy) }; settle(1800)
             assertEquals("open", 1f, motion.open.value, 0.001f); assertEquals("beside the pages", 0f, motion.expand.value, 0.001f)
             assertEquals("the lyrics in it", 1f, motion.lyrics.value, 0.001f)
             assertEquals("half and half", lines()[1], share(), 0.001f)
@@ -136,11 +138,11 @@ class SidePaneShellTest : TabletRig() {
             // (shut there, it is not in the player that comes next)
             press(if (last == Panel.QUEUE) queue else lyrics); settle(1500)
             assertEquals(null, motion.asideOpen)
-            tap(180f, bar()!!.cy); settle(1800)
+            cover().let { tap(it.cx, it.cy) }; settle(1800)
             assertEquals("the player alone", 0f, motion.lyrics.value + motion.sheet.value, 0f); assertEquals(lines()[0], share(), 0.001f)
             // (and shut in the player, it is not there after it)
             motion.run(motion.open, 0f); settle(1500)
-            press(queue); settle(1500); tap(180f, bar()!!.cy); settle(1800)
+            press(queue); settle(1500); cover().let { tap(it.cx, it.cy) }; settle(1800)
             back(); settle(1500); assertEquals(0f, motion.sheet.value, 0f); assertEquals(1f, motion.open.value, 0f)
             back(); settle(1800); assertEquals(0f, motion.open.value, 0f)
             assertEquals(null, motion.asideOpen); assertEquals(null, card()); assertEquals(w, pageEnd(), 1f)
@@ -152,7 +154,7 @@ class SidePaneShellTest : TabletRig() {
     @Test fun thePlayersWayOverIt() {
         users(); press(lyrics); settle(1500)
         val named = column()!!
-        down(180f to bar()!!.cy); frame(2); up()
+        cover().let { down(it.cx to it.cy) }; frame(2); up()
         val seen = ArrayList<Float>()
         repeat(120) { frame(); seen += column()!!; if (motion.open.value > 0f) assertEquals("open ${motion.open.value}", lines()[1], share(), 0.001f) }
         settle(600)
@@ -178,7 +180,7 @@ class SidePaneShellTest : TabletRig() {
         }
         press(lyrics)
         settle(1500); assertTrue("its name is there", named() != null)
-        down(180f to bar()!!.cy); frame(2); up(); lands("the player over it", { motion.open.value }, 1f)
+        cover().let { down(it.cx to it.cy) }; frame(2); up(); lands("the player over it", { motion.open.value }, 1f)
         motion.run(motion.open, 0f); lands("and down", { motion.open.value }, 0f)
         done()
     }

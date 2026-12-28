@@ -71,8 +71,6 @@ internal fun BrowseHost(
     beneath: () -> Boolean? = { false },
     /** Where the search field has a pill of its own at the foot of the search tab's pages (beside the standing bar): they end behind it. */
     field: PillPlace? = null,
-    /** The pages stand as a card on the ground, beside the library's column ([CardsFrame], [PageTurn]). null: no column. */
-    card: PageCard? = null,
 ) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { if (Images.dir == null) Images.dir = File(ctx.cacheDir, "browse_img") }
@@ -83,8 +81,6 @@ internal fun BrowseHost(
     val look = Look(dark, accent ?: m.app.accent(ctx, dark, accentKey, m.coverAccent).also { rgb.hashCode() })
     val holder = rememberSaveableStateHolder()
     val wash = rememberWash(if (Ground.now == Ground.COLOUR) cover else emptyList(), dark) { Ground.strength / Ground.FULL.toFloat() }
-    // (the playing cover as the ground: in its colours)
-    m.cards.Tell(wash, look, m.ground.takeIf { Ground.now == Ground.PICTURE })
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
     CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu, LocalTileGrow provides m.grow, LocalHomeWash provides wash) {
         val stack = m.stack()
@@ -98,7 +94,6 @@ internal fun BrowseHost(
         val flow = remember(m) { PageFlow(key, m.grow).also { m.flow = it } }
         flow.hz = LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
         flow.paused = paused
-        flow.beside = card != null
         flow.want(key)
         flow.keep(if (stack.isEmpty()) null else Shown(m.tab, stack.size - 1, stack.getOrNull(stack.size - 2)))
         LaunchedEffect(flow, beneath) { snapshotFlow(beneath).collect { b -> if (b != null) flow.beneath = b } }
@@ -151,7 +146,7 @@ internal fun BrowseHost(
                 val stay = ExitTransition.KeepUntilTransitionsFinished
                 // (a page being made ready stands where it will be; how it comes is chosen when it does)
                 val waits = targetState == flow.state.pendingTargetState
-                if (flow.beside || waits || m.grow.rises(initialState, targetState) || m.grow.rises(targetState, initialState)) ContentTransform(EnterTransition.None, stay, z, null)
+                if (waits || m.grow.rises(initialState, targetState) || m.grow.rises(targetState, initialState)) ContentTransform(EnterTransition.None, stay, z, null)
                 else when {
                     forward -> (slideInHorizontally(tween(350, easing = ease)) { it / 4 } + fadeIn(tween(250))) togetherWith fadeOut(tween(200)) + stay
                     back -> fadeIn(tween(250)) togetherWith slideOutHorizontally(tween(300, easing = ease)) { it / 4 } + fadeOut(tween(200)) + stay
@@ -195,7 +190,6 @@ internal fun BrowseHost(
                 } }
                 FrameStats.end(if (route == null) "root.compose" else "page.compose", t0)
             } } }
-            if (card != null) CardsFrame(m.cards, card, look)
             if (pick != null) PickBar(pick, pickBack, cover.takeIf { it.size >= 2 },
                 Modifier.align(Alignment.BottomCenter).pageStart(LocalPageHead.current).padding(remember(searchPad) { FootPadding(PaddingValues(horizontal = 12.dp)) { searchPad.calculateBottomPadding() + 10.dp } }),
                 onAdd = { m.finishPick() }, onCancel = { m.closeSearch() })
