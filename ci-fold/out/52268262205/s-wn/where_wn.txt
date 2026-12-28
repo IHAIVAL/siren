@@ -1,0 +1,19 @@
+wn kind=FOLD_SPLIT share=0.5 lines=[]
+wn kind=TABLET_WIDE room=468.5 box=Box(l=468.5, t=29.714285, r=929.0, b=609.0) bar=Box(l=10.0, t=609.0, r=923.0, b=700.0)
+a switch off: open=1.0 kind=FOLD_SPLIT
+a switch on: open=1.0 kind=TABLET_WIDE
+a down: open=0.0
+a room=468.5 box=Box(l=468.5, t=29.714285, r=929.0, b=609.0)
+a shut: open=0.0
+b switch off: open=1.0 kind=FOLD_SPLIT
+b switch on: open=1.0 kind=TABLET_WIDE
+b down: open=0.0
+b room=376.4 box=Box(l=560.6, t=29.714285, r=929.0, b=609.0)
+b shut: open=0.0
+c switch off: open=1.0 kind=FOLD_SPLIT
+c switch on: open=1.0 kind=TABLET_WIDE
+c down: open=0.0
+c room=315.0 box=Box(l=622.0, t=29.714285, r=929.0, b=609.0)
+c shut: open=0.0
+slim: open=0.0
+unfold: open=0.0 stack=SnapshotStateList(value=[])@2065942733
