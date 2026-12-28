@@ -53,5 +53,6 @@
    "env": "export ST_BAR=1",
    "test": "com.oneuibook.siren.next.ui.CiderMotionZzPaneUltraTest"
   }
- ]
+ ],
+ "n": 3
 }
