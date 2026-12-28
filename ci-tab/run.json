@@ -1,9 +1,19 @@
 {
  "tests": [
   {
-   "name": "beside",
+   "name": "behtab",
    "pre": "",
-   "args": ":next:behaviourDebugUnitTest --tests '*.ui.CiderMotionBesideTest' --tests '*.ui.PlayBarShellTest' --tests '*.ui.SidePaneShellTest'"
+   "args": "ENV BEH_TABLET=1 :next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.BehaviourTest'"
+  },
+  {
+   "name": "base1100",
+   "pre": "git fetch -q --depth 1 origin claude/project-thread-4ap90z && git checkout FETCH_HEAD -- next ui desktop && git clean -fdq next/src ui/src desktop/src && git diff --name-only --diff-filter=A FETCH_HEAD -- next/src ui/src desktop/src | xargs -r rm -f && sed -i 's/windows(876f to 1400f, 1400f to 876f); done(); return/windows(1100f to 876f); done(); return/' next/src/test/kotlin/com/oneuibook/siren/next/ui/BehaviourTest.kt",
+   "args": "ENV BEH_TABLET=1 :next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.BehaviourTest'"
+  },
+  {
+   "name": "sp",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests '*.ui.SidePaneShellTest'"
   }
  ],
  "shots": []
