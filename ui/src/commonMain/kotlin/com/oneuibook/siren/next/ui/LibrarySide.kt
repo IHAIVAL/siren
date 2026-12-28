@@ -124,10 +124,10 @@ internal const val TAG_COLUMN_LIST = "library_column_list"
 internal const val TAG_COLUMN_LIKED = "library_column_liked"
 internal const val TAG_COLUMN_PLAYS = "library_column_plays"
 
-/** The room round its card, dp: at the window's side, over it under the status bar, and to the page. */
+/** The room round its card, dp: at the window's side and as much to the band before the page ([com.oneuibook.siren.next.browse.ColumnGround]), over it under the status bar. */
 private const val SIDE = PlayBar.SIDE
 private const val TOP = 8f
-private const val GAP = 6f
+private const val GAP = SIDE + com.oneuibook.siren.next.layout.SplitShare.BAND
 private const val COVER = 44
 /** Which of the user's lists it shows. */
 private const val PREF_KIND = "library_column_kind"

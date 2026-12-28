@@ -1758,10 +1758,13 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             val queueOn = sheetOn && !motion.info
             val asSheet by live { lay.sheetTravel > 1f }
             val queueEnd by live { if (asSheet) PANEL_SIDE else Layout.queueEnd(lay.panelAt, lay.more) }
+            // (on the tablet the row starts on the line of what is under it, clear of the player's part: user 12-28 "랜범버튼이
+            // 침범중이네". As far as the panel stands beside the cover, so that it goes along with the handle)
+            val queueIn = remember(kind) { if (kind == WindowKind.TABLET_SPLIT) ({ Layout.QUEUE_LETTERS * lay.stripWide }) else ({ 0f }) }
             queueAhead.list(queueOn, queueNow)?.let { q ->
                 Box(Modifier.at { lay.sheetPanel }.placedWhen(queueOn).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }.panelPull(pull)) {
                     Queue(app, q, queueAhead.rows(queueOn), queueAhead.scroll, actions, top = if (asSheet) 4f else 0f,
-                        end = { queueEnd }, head = { lay.panelHead },
+                        end = { queueEnd }, head = { lay.panelHead }, start = queueIn,
                         toLyrics = if (asSheet) null else ({ motion.toggleLyrics() })) {
                         // (old leaveForPage, as the song info's)
                         motion.run(motion.sheet, 0f)
@@ -1787,7 +1790,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                 }
                 Panel.QUEUE -> Box(Modifier.at { lay.pane2.copy(t = Layout.queueTop(lay.more)) }.ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2() }) {
                     val end by live { Layout.queueEnd(lay.pane2At, lay.more) }
-                    Queue(app, queueNow, Int.MAX_VALUE, rememberLazyListState(), actions, top = 0f, end = { end }, head = { lay.pane2Head }, toLyrics = { motion.toggleLyrics() }) {
+                    Queue(app, queueNow, Int.MAX_VALUE, rememberLazyListState(), actions, top = 0f, end = { end }, head = { lay.pane2Head }, start = queueIn, toLyrics = { motion.toggleLyrics() }) {
                         motion.run(motion.sheet, 0f); if (splits) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
                     }
                 }
@@ -2222,6 +2225,8 @@ internal fun Queue(
     end: () -> Float,
     /** How much of the capsules is there, read as they are drawn. */
     head: () -> Float,
+    /** How far in from the panel's side they start over the rows', dp: read as [end] is. */
+    start: () -> Float = { 0f },
     toLyrics: (() -> Unit)?, leave: () -> Unit,
 ) {
     val rows = s.rows
@@ -2235,7 +2240,7 @@ internal fun Queue(
         // lyrics; diff item 30)
         // (b42, user "다음 재생도!": the queue stands as far from the sides as the plateau, as the song info's cards do:
         // its capsules and its rows' faces 8dp in (were 24 and 16), the writing 14 inside them)
-        Row(Modifier.fillMaxWidth().padding(start = PANEL_SIDE.dp, bottom = 14.dp).endRoom(end).graphicsLayer { alpha = head() }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = PANEL_SIDE.dp, bottom = 14.dp).endRoom(end, start).graphicsLayer { alpha = head() }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val one = s.repeat == com.oneuibook.siren.next.state.RepeatMode.ONE
             Toggle(Glyph.SHUFFLE, s.shuffle, Modifier.weight(1f)) { actions.shuffle() }
             Toggle(if (one) Glyph.REPEAT_ONE else Glyph.REPEAT, s.repeat != com.oneuibook.siren.next.state.RepeatMode.OFF, Modifier.weight(1f)) { actions.repeat() }
@@ -2273,11 +2278,12 @@ internal fun Queue(
     DeskSide(list)
 }
 
-/** [w] dp of room at the right, read as it is laid out. */
-private fun Modifier.endRoom(w: () -> Float): Modifier = this.layout { m, c ->
+/** [w] dp of room at the right, and [start] at the left, read as it is laid out. */
+private fun Modifier.endRoom(w: () -> Float, start: () -> Float): Modifier = this.layout { m, c ->
     val r = w().dp.roundToPx()
-    val p = m.measure(androidx.compose.ui.unit.Constraints.fixedWidth(maxOf(0, c.maxWidth - r)))
-    layout(c.maxWidth, p.height) { p.placeRelative(0, 0) }
+    val l = start().dp.roundToPx()
+    val p = m.measure(androidx.compose.ui.unit.Constraints.fixedWidth(maxOf(0, c.maxWidth - r - l)))
+    layout(c.maxWidth, p.height) { p.placeRelative(l, 0) }
 }
 
 /** Old inBackZone: a swipe from this close to the window's left or right edge is the system's back. */
@@ -2307,25 +2313,7 @@ private fun SplitBand(now: () -> PlayerLayout) {
         // (on whole pixels, as the panes beside it are placed)
         fun px(v: Float) = kotlin.math.round(v * density)
         val l = px(b.l); val t = px(b.t); val r = px(lay.pane.l); val f = px(b.b)
-        drawRect(Color.Black, androidx.compose.ui.geometry.Offset(l, t), androidx.compose.ui.geometry.Size(maxOf(0f, r - l), f - t), alpha = lay.bandAlpha)
-        val c = lay.bandR * density
-        val k = lay.bandAlpha * lay.bandCorner
-        if (c < 0.5f || k <= 0.004f) return@drawBehind
-        path.rewind()
-        // the four corners, each the square between a pane's corner and its arc
-        for (side in 0..1) for (end in 0..1) {
-            val x = if (side == 0) l else r
-            val y = if (end == 0) t else f
-            val sx = if (side == 0) -1f else 1f
-            val sy = if (end == 0) 1f else -1f
-            val cx = x + sx * c
-            val cy = y + sy * c
-            path.moveTo(x, y)
-            path.lineTo(x, cy)
-            path.arcTo(androidx.compose.ui.geometry.Rect(cx - c, cy - c, cx + c, cy + c), if (side == 0) 0f else 180f, 90f * sx * sy, false)
-            path.close()
-        }
-        drawPath(path, Color.Black, alpha = k)
+        paneBand(path, l, r, t, f, lay.bandR * density, lay.bandAlpha, lay.bandAlpha * lay.bandCorner)
     })
 }
 

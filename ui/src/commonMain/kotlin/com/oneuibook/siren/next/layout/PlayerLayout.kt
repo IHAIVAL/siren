@@ -359,6 +359,10 @@ object Layout {
      */
     const val TABLET_ONE_PANE = 0.4f
     const val TABLET_PANE_IN = 16f
+    /** The cover's right edge beside a panel, on the tablet beside the pages: it melts within its own part over this, dp. */
+    const val TABLET_MELT = 10f
+    /** On the tablet the queue's row of capsules starts on the line of the letters and covers under it, this far in from [QUEUE_SIDE]. */
+    const val QUEUE_LETTERS = 14f
     /** The queue beside the cover starts this far under the status bar (old panelRect.top). */
     const val LIST_TOP = 30f
     /** The queue's row of capsules (shuffle, repeat, ∞, lyrics): its height. */
@@ -829,7 +833,7 @@ object Layout {
         val likeFull = inSplit && kind == WindowKind.FOLD_SPLIT
         val textL = if (likeFull) win.w / 2f + LyricsLook.FULL_IN else pane.l + LyricsLook.PAD
         val textR0 = if (likeFull) win.w - LyricsLook.FULL_IN else pane.r - LyricsLook.PAD
-        // (12-27: over the tablet's player the lines are no wider than beside it, half of the pane at 2/3: laid out once for
+        // (12-27: over the tablet's player the lines are no wider than beside it, half of that pane: laid out once for
         // both, they only go along with the handle between the two)
         val textR = if (!inSplit) textR0 else SplitShare.lines(kind, win).lastOrNull()?.let { minOf(textR0, textL + it * (win.w - SplitShare.BAND) / 2f - 2f * LyricsLook.PAD) } ?: textR0
         // queue · Aa · Sing: their foot 10dp over the small plateau, their right end max(12, the lines' left inset + 1)
@@ -926,7 +930,7 @@ object Layout {
             // (b30, user "5:5도 안맞잖아" / "이 상황에서는 걍 커버랑 같은 화면을 렌더하면 되는건데": the left half is the cover
             // screen's player, the same one-column composition the split's pane shows, laid out for that half; the lyrics
             // or the queue take the right half; the mirror stays in the left half)
-            // (b68 Y1–Y2, 12-25: a tablet's wide pane beside the pages the same way, at 2/3 half player and half panel (user
+            // (b68 Y1–Y2, 12-25: a tablet's wide pane beside the pages the same way, half player and half panel (user
             // 12-27 "가사 폈을때 1대1"). On its way there from the player's own place too, where it is narrower than the two: the
             // lyrics keep the window's last third, and the player's half goes on out from under them. Halves of such a
             // pane had the lines laid out again for another width on every step, and the plateau narrower and wider again)
@@ -939,8 +943,11 @@ object Layout {
             // split pane's card, other sizes and rows, on the way)
             card = Box(h.card.l, h.card.b - r.card.h, h.card.r, h.card.b)
             strip = h.strip
-            melt = h.cover.w * Classic.LAND_BLEED_SHARE * l
-            stage = Box(pane.l, pane.t, lerp(pane.r, left.r + h.cover.w * Classic.LAND_BLEED_SHARE, l), pane.b)
+            // (beside the pages three stand side by side, and the cover ends where the player's part does: it melted out over
+            // the queue's first button. User 12-28 "랜범버튼이 침범중이네")
+            val bleed = if (kind == WindowKind.TABLET_SPLIT) 0f else h.cover.w * Classic.LAND_BLEED_SHARE
+            melt = (if (kind == WindowKind.TABLET_SPLIT) TABLET_MELT else bleed) * l
+            stage = Box(pane.l, pane.t, lerp(pane.r, left.r + bleed, l), pane.b)
             lyricsBox = Box(pane.r - half, lyricsTop, pane.r, pane.b - win.insets.bottom - 20f)
         } else if (r.form == Classic.Form.TWO_COL) {
             // (old stageShare: half and half; on the tablet's full window, old tabletFull, user 12-03 16:35 "두개 띄워서
@@ -970,12 +977,13 @@ object Layout {
                 // (old tabletPanes: the first pane from past the column's melt (at least 16dp in) to the second's edge, 16dp
                 // short of it; the second a third of the window, 16dp in on both sides, coming in from the right edge; both
                 // down to where the strip's foot is, the strip being under the cover now)
-                // (12-27: beside a second pane the first is as wide as beside the pages at 2/3, from its column's own edge as there,
+                // (12-27: beside a second pane the first is as wide as beside the pages, from its column's own edge as there,
                 // so that its lines and rows are never laid out for another width as the second one comes or goes; it was 46dp
                 // narrower, the 8dp past the melt and the 16 before the second)
                 val inset = lerp(maxOf(TABLET_PANE_IN, vis + 8f), 0f, p.pane2)
                 val edge = lerp(pane.r, pane.l + half + (pane.w - half) / 2f, p.pane2)
-                lyricsBox = Box(pane.l + half + inset, lyricsTop, edge - lerp(TABLET_PANE_IN, SplitShare.BAND / 3f, p.pane2), stripB)
+                val first = SplitShare.lines(kind, win).lastOrNull()?.let { it * (win.w - SplitShare.BAND) / 2f } ?: ((pane.w - SplitShare.BAND) / 3f)
+                lyricsBox = Box(pane.l + half + inset, lyricsTop, edge - lerp(TABLET_PANE_IN, pane.w / 3f - first, p.pane2), stripB)
                 // (old pane2Rect: from the first's top, the lyrics' or the list's)
                 pane2 = Box(edge + TABLET_PANE_IN, lerp(top + LIST_TOP, panelTop, p.lyrics), edge + pane.w / 3f - TABLET_PANE_IN, stripB)
                 tabletCol = pane.l + half
