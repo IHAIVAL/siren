@@ -210,6 +210,13 @@ class SidePaneShellTest : TabletRig() {
         down(c.r - PANEL_SIDE - 14f - 13f to row(first[0]).b); frame(2); move(0f, step * 2f, 25); up(); settle(900)
         assertEquals("two down: ${titles()}", first[0], titles()[2])
         assertEquals("nothing else moved", 0f, motion.open.value, 0f); assertEquals(Panel.QUEUE, motion.asideOpen)
+        press(lyrics); settle(1500)
+        fun said(t: String) = nodes().lastOrNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true }?.let(::box)
+        assertEquals("no menu yet", null, said(str(R.string.lyrics_size)))
+        said("Aa")!!.let { assertTrue("$it in ${card()}", it.l > card()!!.l && it.t < card()!!.t + 60f); tap(it.cx, it.cy) }; settle(900)
+        assertTrue("Aa's menu", said(str(R.string.lyrics_size)) != null)
+        back()
+        assertEquals("Back shuts that alone", null, said(str(R.string.lyrics_size))); assertEquals(Panel.LYRICS, motion.asideOpen)
         done()
     }
 
