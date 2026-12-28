@@ -50,6 +50,8 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
 
     /** How much there is of the row that plays, along the window's foot ([PlayBar.shows]). */
     fun row(): Float = PlayBar.shows(open())
+    /** And of the place it has under the page's card: as the player settles the card goes down over it. */
+    fun strip(): Float = PlayBar.stands(open())
 
     /** How wide the column is, and a page beside it, in an [area] beside the player. */
     private fun side(area: Float): Float = LibraryColumn.width(LibraryColumn.names(area, lines))

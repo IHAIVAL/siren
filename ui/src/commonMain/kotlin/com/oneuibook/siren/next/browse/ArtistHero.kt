@@ -477,7 +477,8 @@ private fun Color.toArgb(): Int = ((alpha * 255 + 0.5f).toInt() shl 24) or ((red
  */
 @Composable
 internal fun StatusIcons(light: Boolean?, full: Boolean) {
-    val want = if (full) light else null
+    // (nor where the page's card begins under the bar: the ground is behind it there)
+    val want = if (full && !(com.oneuibook.siren.next.layout.Cards.emptyBar && LocalPageHead.current.startNow != null)) light else null
     // (2.0.1: said through StatusInk, so the player over the bar and the app's theme are weighed in one place)
     DisposableEffect(want) {
         if (want == null) return@DisposableEffect onDispose {}

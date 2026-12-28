@@ -41,6 +41,9 @@ import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -1160,7 +1163,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             val sceneArt by live { stageArt(songArt, ownArt, ownK) }
             val clipStill by live { clipOn?.let { f -> clipShow.still(f) ?: clipShow.held?.takeIf { clipShow.heldClip?.file == f.file } } }
             val clipGlow by live { if (clipOn != null) clipShow.glow else null }
-            val statusTop by live { if (o.t <= 0.5f) win.insets.top else 0f }
+            val statusTop by live { maxOf(0f, win.insets.top - o.t) }
             val scene by live { sceneArt?.let { a ->
                 TopLight.Scene(a, paneBox, cv, lay.sheetTravel > 1f, lay.mirror, themeDark, lay.pour, lay.pourAt.offset(-o.l, -o.t), lay.coverAlpha, st, look = if (a === songArt) lookNow() else 0f, inset = statusTop, foot = lay.coverFoot,
                     clip = clipStill?.asAndroidBitmap(), clipFile = if (clipOn != null) clipFit?.file else null, clipPic = if (clipOn != null) clipFit?.pic else null,
@@ -1172,7 +1175,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             val barSpot by live { LBox(if (beside) o.w * 0.4f else 0f, 0f, o.w, win.insets.top.coerceAtLeast(8f)) }
             val moreSpot by live { LBox(moreL.cx - moreL.w * 0.2f, moreL.cy - moreL.h * 0.25f, moreL.cx + moreL.w * 0.2f, moreL.cy + moreL.h * 0.25f) }
             // (where the raised block will stand, for the shade behind it, SheetLook)
-            val blockSpot by live { if (lay.sheetTravel > 1f) LBox(0f, minOf(lay.mini.t, maxOf(lay.mini.t + com.oneuibook.siren.next.layout.PlateauRows.MINI_LYRIC - lay.preview.h, lay.content.t + win.insets.top)) - o.t, o.w, lay.mini.b - o.t) else null }
+            val blockSpot by live { if (lay.sheetTravel > 1f) LBox(0f, minOf(lay.mini.t, maxOf(lay.mini.t + com.oneuibook.siren.next.layout.PlateauRows.MINI_LYRIC - lay.preview.h, maxOf(lay.content.t, win.insets.top))) - o.t, o.w, lay.mini.b - o.t) else null }
             // (where the cover stands with the sheet down; a video's middle square has its middle there)
             fun coverTop() = if (lay.shape == 1f) lay.pourAt.t else lay.pourAt.cy - lay.cover.h / 2f
             // (looked at again as any of these is another; the last: a clip whose still is not read, not known, the old rule)
@@ -1543,7 +1546,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                     if (words != null && !drawn.isNaN()) lay.preview.h - drawn / d.density else if (words != null || waiting == LyricsFor.Looking) (previewEnds?.near?.style ?: previewStyle).lineSp * 1.3f else 0f } }
                 val lyric by androidx.compose.animation.core.animateFloatAsState(tall,
                     androidx.compose.animation.core.tween(SHADE_MS, easing = PlayerMotion.EASE), label = "sheetLyric")
-                val lies by live { SheetLook.shadeAt(lay.strip.t, lay.content.t + win.insets.top, lyric) }
+                val lies by live { SheetLook.shadeAt(lay.strip.t, maxOf(lay.content.t, win.insets.top), lyric) }
                 SheetShade(Modifier.at { lies.let { (from, _, foot) -> LBox(lay.content.l, from, lay.content.r, foot) } }.ciMark("sheet_shade"), { face.value },
                     { lies.let { (from, whole, foot) -> (whole - from) / (foot - from) } }, { shade * sheetK })
                 }
@@ -1746,7 +1749,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             if (sheetOn && motion.info) {
                 // (beside the cover the song info starts under ⋮, old infoPaneTop; the phone's sheet has it under its head)
                 SongInfo(Modifier.at { if (lay.sheetTravel > 1f) lay.sheetPanel
-                    else lay.sheetPanel.copy(t = Layout.infoTop(lay.content.t + win.insets.top, lay.panelAt, lay.more)) }.graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }.panelPull(pull), app, shown.track ?: s.track) {
+                    else lay.sheetPanel.copy(t = Layout.infoTop(maxOf(lay.content.t, win.insets.top), lay.panelAt, lay.more)) }.graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }.panelPull(pull), app, shown.track ?: s.track) {
                     // (old leaveForPage: the sheet down and the player out of the way of the page that opens)
                     motion.run(motion.sheet, 0f)
                     if (splits) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
@@ -1785,7 +1788,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                             heading = ctx.getString(R.string.set_lyrics), anchor = menus.anchor("chip_Aa"))
                     }
                 }
-                Panel.INFO -> SongInfo(Modifier.at { lay.pane2.copy(t = Layout.infoTop(lay.content.t + win.insets.top, lay.pane2At, lay.more)) }.ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2() }, app, shown.track ?: s.track) {
+                Panel.INFO -> SongInfo(Modifier.at { lay.pane2.copy(t = Layout.infoTop(maxOf(lay.content.t, win.insets.top), lay.pane2At, lay.more)) }.ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2() }, app, shown.track ?: s.track) {
                     motion.run(motion.sheet, 0f); if (splits) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
                 }
                 Panel.QUEUE -> Box(Modifier.at { lay.pane2.copy(t = Layout.queueTop(lay.more)) }.ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2() }) {
@@ -1938,7 +1941,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         // (parked in the full window: the grip alone, no band; old user 12-03 "펼치면 핸들만 남아야지. 바는 왜남아")
         Own {
             val banded by live { lay.band != null }
-            if (banded && !wholeWindow && steps.band) SplitBand(app.browse.cards) { way.value }
+            if (banded && !wholeWindow && steps.band) SplitBand(app.browse.cards, win) { way.value }
         }
         Own { val handled by live { lay.handle != null }; if (handled && steps.band) {
             Handle(Modifier.placed { way.value.handle ?: LBox(0f, 0f, 0f, 0f) }.ciMark("handle").graphicsLayer { alpha = way.value.bandAlpha }, win, motion, { shareNow() }, light = app.browse.cards.light,
@@ -2305,15 +2308,26 @@ private fun Toggle(g: Glyph, on: Boolean, m: Modifier, onClick: () -> Unit) {
  * TextureView, the mirror, the glow, the bottom bar, a sheet, ends on the one curve, and no pane needs a clip for it.
  */
 @Composable
-private fun SplitBand(ground: com.oneuibook.siren.next.browse.CardsGround, now: () -> PlayerLayout) {
+private fun SplitBand(ground: com.oneuibook.siren.next.browse.CardsGround, win: WindowSpec, now: () -> PlayerLayout) {
     val path = remember { androidx.compose.ui.graphics.Path() }
     Box(Modifier.fillMaxSize().drawBehind {
         val lay = now()
         val b = lay.band ?: return@drawBehind
         // (on whole pixels, as the panes beside it are placed)
         fun px(v: Float) = kotlin.math.round(v * density)
-        val l = px(b.l); val t = px(b.t); val r = px(lay.pane.l); val f = px(b.b)
-        paneBand(ground.at(l, size.height), path, l, r, t, f, lay.bandR * density, corners = lay.bandCorner, left = lay.bandRL * density)
+        val p = Rect(px(lay.pane.l), px(lay.pane.t), px(lay.pane.r), px(lay.pane.b))
+        val l = px(b.l)
+        fun DrawScope.on(path: androidx.compose.ui.graphics.Path) = clipPath(path) { with(ground) { fill(win.w * density, win.h * density) } }
+        path.rewind(); path.gap(l, p, lay.bandRL * density); on(path)
+        // (what is round the player's card: with it there, over whatever the pages show there still)
+        val k = lay.bandCorner
+        if (k <= 0.004f) return@drawBehind
+        path.rewind(); path.round(p, lay.bandR * density, lay.cardR * density)
+        // (the pages stand beside it now, and have none of the ground over it)
+        if (lay.handleTouch && com.oneuibook.siren.next.layout.Cards.round(win)) path.over(l, p, size)
+        if (k >= 1f) on(path) else drawIntoCanvas { c ->
+            c.saveLayer(p, androidx.compose.ui.graphics.Paint().apply { alpha = k }); on(path); c.restore()
+        }
     })
 }
 

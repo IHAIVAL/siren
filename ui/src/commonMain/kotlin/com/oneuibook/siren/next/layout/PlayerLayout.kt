@@ -44,6 +44,8 @@ data class PlayerLayout(
     val bandR: Float = 0f,
     val bandCorner: Float = 1f,
     val bandRL: Float = bandR,
+    /** The player's corners away from the band, dp, as strong as those ([bandCorner]): where the ground goes all round it ([Cards.round]); else 0. */
+    val cardR: Float = 0f,
     /** The grip takes no touch until the player is open (it is only drawn on its way in). */
     val handleTouch: Boolean = true,
     val cover: Box,
@@ -437,8 +439,9 @@ object Layout {
         if (alone) return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = video).copy(pages = full)
         val span = win.w - SplitShare.BAND
         val paneW = span * share
+        val within = Cards.within(win)
         fun beside(w: Float, wide: Boolean, q: Progress = p) =
-            content(kind, Box(win.w - w, 0f, win.w, win.h), win, q, m, inSplit = true, wide = wide, strip = stripShow, face = face, volume = volume, video = video)
+            content(kind, Box(win.w - w, Cards.top(win), win.w - Cards.side(win), win.h - Cards.side(win)), within, q, m, inSplit = true, wide = wide, strip = stripShow, face = face, volume = volume, video = video)
         // (12-25, user's card "B 폴드 울트라 세로 모양", on "태블릿 전환이 이상하넹": the form of a tablet's pane is where the
         // handle is and nothing that was before. With a panel open its one column in the player's own place, the panel over
         // it, and its wide form from 2/3 on, both as wide as the pane; between them every box between the two, each laid out at
@@ -477,14 +480,14 @@ object Layout {
         // (the player's edge goes from the band to the window's left one, over the pages; the gap closes as it leaves, [bandOpen])
         val edge = bandBox.r * (1f - e)
         val gap = bandOpen(bandBox.r - edge)
-        out = out.copy(pages = Box(0f, 0f, bandBox.l, win.h), band = Box(edge - SplitShare.BAND * gap, 0f, edge, win.h))
+        out = out.copy(pages = Box(0f, 0f, bandBox.l, win.h), band = Box(edge - SplitShare.BAND * gap, out.pane.t, edge, out.pane.b))
         // the handle stays on the band, and parked at the window's edge once expanded (§3.5)
         val at0 = bandBox.l * (1f - e)
         val round = bandR(at0, splitR(win)) * gap
         // (b25, user "전체화면일때 핸들 항상 나타나게": a 4dp strip at x 0 was under the back swipe; old: 24dp, centre 14dp)
         val hx = maxOf(at0 + SplitShare.BAND / 2f, PARKED_X)
         val hh = if (at0 + SplitShare.BAND / 2f < PARKED_X) minOf(HANDLE_PARKED_H, win.h) else win.h
-        out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f), bandR = round, bandRL = round)
+        out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f), bandR = round, bandRL = round, cardR = if (Cards.round(win)) round else 0f)
         return out
     }
 
@@ -675,7 +678,7 @@ object Layout {
         // appeared in one frame. Then they came in with the pane, the band as wide as at rest over its height; since 12-28
         // the pages and the player touch until it is nearly there, and the gap opens between them, [bandOpen]. The grip
         // takes no touch before the player is open.)
-        val gap = bandOpen(maxOf(g.pane.t, win.h - g.pane.b))
+        val gap = bandOpen(maxOf(g.pane.t - open.pane.t, open.pane.b - g.pane.b))
         val gb = Box(g.pane.l - gone.w * gap, g.pane.t, g.pane.l, g.pane.b)
         val hx = g.pane.l - gone.w / 2f
         val hh = minOf(open.handle?.h ?: gb.h, gb.h)
@@ -683,7 +686,7 @@ object Layout {
             pages = win.box, band = gb, bandAlpha = gap, handleTouch = false,
             // (the pane's own corners there never go under the band's, so what turns black at the end is only what
             // shows behind them; the pages' side gets round with the gap)
-            paneRL = maxOf(g.paneR, open.bandR),
+            paneRL = maxOf(g.paneR, open.bandR), paneR = maxOf(g.paneR, open.cardR),
             bandCorner = if (open.bandR <= 0f) 0f else gap, bandRL = open.bandRL * gap,
             handle = Box(hx - HANDLE_W / 2f, gb.cy - hh / 2f, hx + HANDLE_W / 2f, gb.cy + hh / 2f),
         )
@@ -696,8 +699,8 @@ object Layout {
     /** Over the pages the pane covers the bar once its top is this far up, dp: as far as the finger had to go for it when all of the way was 280dp. */
     const val OPAQUE_DP = 28f
 
-    /** How far the pane's top goes from the bar at [spot] to the window's top, dp: the finger takes it along (docs/CIDER_MOTION_PLAN.md 8-3). */
-    fun openTravel(spot: BarSpot): Float = spot.bar.t.coerceAtLeast(120f)
+    /** How far the pane's top goes from the bar at [spot] to its place, [top] under the window's top, dp: the finger takes it along (docs/CIDER_MOTION_PLAN.md 8-3). */
+    fun openTravel(spot: BarSpot, top: Float = 0f): Float = (spot.bar.t - top).coerceAtLeast(120f)
 
     /** Share of the opening by which the pane covers the music bar at [spot]. */
     fun opaqueAt(kind: WindowKind, spot: BarSpot): Float =
