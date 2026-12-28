@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: pc-play-bar-ci-4
+  group: pc-play-bar-ci-5
   cancel-in-progress: true
 jobs:
   go:
@@ -58,7 +58,7 @@ jobs:
           PY
           cat out/count.txt; tail -c 2500 out/log.txt
           tail -c 40000 out/log.txt > out/l && mv out/l out/log.txt
-          if [ $W = bar ]; then cp desktop/build/outputs/pc-shell/{bar,card}_*.png out/pics/ || true; fi
+          if [ $W = bar ]; then cp desktop/build/outputs/pc-shell/{bar,card,canvas_melt,canvas_card,video_beside}*.png out/pics/ || true; fi
           exit $CODE
       - name: Hand over
         if: (!cancelled())

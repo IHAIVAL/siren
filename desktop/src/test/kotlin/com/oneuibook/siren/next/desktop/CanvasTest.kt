@@ -27,6 +27,8 @@ import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
 import com.oneuibook.siren.next.desktop.shell.WholeSpot
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
@@ -165,10 +167,13 @@ class CanvasTest : PcWindowRig() {
         ui { app.shell.whole(true) }
         ui { app.store.update { it.copy(track = song("t2").copy(artUrl = red.toURI().toString().replace("file:/", "file:///")), playback = it.playback.copy(playing = true)) } }
         until("no cover") { app.art.ready.value[TrackId.of(Source.SPOTIFY, "t2")]?.sheet != null }
-        val at = WholeSpot(1280f, 720f, true).square
+        val spot = WholeSpot(1280f, 720f, true)
+        val at = spot.square
+        // (up to where its last stretch melts into the ground: below)
+        val whole = spot.pane - spot.melt - 4
         shot("canvas_cover", 1f).run {
             fun red(x: Float, y: Float) = Color(getColor(x.toInt(), y.toInt())).let { it.red > 215 && it.green < 12 && it.blue < 12 }
-            for (y in listOf(200f, 400f)) { assertTrue("the cover at $y", red(at.w - 4, y) && red(4f, y)); assertFalse("a mirror beside it at $y", red(at.w + 6, y)) }
+            for (y in listOf(200f, 400f)) { assertTrue("the cover at $y", red(whole, y) && red(4f, y)); assertFalse("a mirror beside it at $y", red(at.w + 6, y)) }
             assertTrue("none under it", red(6f, at.h + 12)); assertFalse("a mirror beside that", red(at.w + 6, at.h + 12))
         }
         // (user 12-27: a bubble stood over the cover for as long as the mouse did)
@@ -177,6 +182,69 @@ class CanvasTest : PcWindowRig() {
         Thread.sleep(300)
         shot("canvas_cover_rests", 0.3f)
         assertTrue("something is said over the cover", findAll(PcDesk.TAG_TIP).isEmpty())
+    }
+
+    /** What is seen of a red or a white picture on the row at [y], from before it melts to past its pane's edge: 0 to 255. */
+    private fun Bitmap.row(at: WholeSpot, y: Int) = ((at.pane - at.melt).toInt() - 12..(at.pane + 24).toInt()).map { getColor(it, y) shr 16 and 255 }
+
+    @Test fun `beside the lyrics or the queue the picture melts into their ground, and its edge is no line`() {
+        clips.all = Color.WHITE.rgb
+        val red = File(dir, "red.png").also { ImageIO.write(BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color(230, 0, 0); fillRect(0, 0, 64, 64); dispose() } }, "png", it) }
+        fun cover(id: String) = ui { app.store.update { it.copy(track = song(id).copy(artUrl = red.toURI().toString().replace("file:/", "file:///")), playback = it.playback.copy(playing = true)) } }
+        val at = WholeSpot(1280f, 720f, true)
+        assertTrue("${at.melt}", at.melt > 120f && at.words > at.pane + 40f)
+        fun melts(what: String, b: Bitmap) {
+            // (also under the darker strip of the upper row, which ends with the picture)
+            for (y in listOf(30, 300)) {
+                val row = b.row(at, y); val told = "$what at $y: $row"
+                val far = row.first() - row.last()
+                assertTrue(told, far > 60 && (y == 30 || row.first() > 215))
+                assertTrue("a step, $told", row.zipWithNext().all { (l, r) -> l - r < 8 && r - l < 4 })
+                // (nothing of it is left past its pane: from there on it is the lyrics' ground alone)
+                assertTrue("goes on, $told", row.takeLast(24).let { it.max() - it.min() <= 4 })
+            }
+        }
+        ui { app.shell.whole(true) }
+        for (tab in listOf(PanelTab.LYRICS, PanelTab.QUEUE)) {
+            ui { if (app.shell.wholeTab != tab) app.shell.wholeShow(tab) }
+            assertEquals(tab, app.shell.wholeTab)
+            cover("t2")
+            until("no cover") { tall().isEmpty() && app.art.ready.value[TrackId.of(Source.SPOTIFY, "t2")]?.sheet != null }
+            melts("the cover beside $tab", shot("canvas_melt_cover_$tab", 1.2f))
+            cover("t1")
+            until("no clip") { tall().size == 1 }
+            melts("the Canvas beside $tab", shot("canvas_melt_clip_$tab", 1.2f))
+        }
+        ui { Looks.setCanvas(app.prefs, CanvasStore.Mode.OFF) }
+        cover("t3")
+        until("no moving cover") { findAll(TAG_MOVING).size == 1 }
+        melts("the moving cover", shot("canvas_melt_moving", 1.2f))
+        // (with nothing beside it the cover is whole from side to side)
+        cover("t2")
+        ui { app.shell.wholeTab?.let(app.shell::wholeShow) }
+        val alone = WholeSpot(1280f, 720f, false).square
+        shot("canvas_melt_none", 1.5f).run { for (x in listOf(alone.left + 4, alone.left + alone.w - 4)) assertTrue("at $x", (getColor(x.toInt(), 300) shr 16 and 255) > 215) }
+        ui { Looks.setCanvas(app.prefs, CanvasStore.DEFAULT) }
+    }
+
+    @Test fun `with its button on the card and a long title the figures are all there, whatever the device's name`() {
+        ui { app.shell.whole(true) }
+        play("t1")
+        until("no clip") { tall().size == 1 }
+        val q = Quality("FLAC", 0, 24, 44.1f)
+        for (name in listOf("승원의 Tab S10+", "승원의 갤럭시 북4 프로 360 (거실)")) {
+            val long = song("t1").copy(title = "ポップス (Prod. n-buna from ヨルシカ)", artist = "Jeremy Quartus, n-buna", album = "ポップス (Prod. n-buna from ヨルシカ)")
+            ui { Quality.ofSpotify = { q }; app.store.update { it.copy(track = long, fileQuality = q, output = OutputDevice("b", name, OutputDevice.Kind.SIREN)) } }
+            for ((w, h) in listOf(1920 to 1028, 1186 to 754, 853 to 480)) {
+                ui { runCatching { scene.close() }; scene = window(w, h) }
+                shot("canvas_card_$w", 0.8f)
+                val card = find(TAG_CARD_PLAYER); val all = parts(TAG_CARD_PLAYER)
+                assertEquals("$w $name", listOf("FLAC 24bit/44.1kHz"), all.map { it.first }.filter { "FLAC" in it })
+                assertEquals("$w $name", 1, findAll(TAG_CANVAS_CHIP).size)
+                assertTrue("$w $name: $all", all.all { it.second.left >= card.left && it.second.right <= card.right && it.second.bottom <= card.bottom })
+                for ((i, a) in all.withIndex()) for (b in all.drop(i + 1)) a.second.intersect(b.second).let { x -> assertFalse("$w $name: $a over $b", x.width > 1f && x.height > 1f) }
+            }
+        }
     }
 
     @Test fun `soft words are read on both glasses over a white Canvas`() {

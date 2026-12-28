@@ -28,5 +28,11 @@ class PlayBarLookTest : PcDrawRig() {
         for ((w, h, k) in listOf(Triple(1186, 754, 1.25f), Triple(853, 480, 2.25f), Triple(1920, 1028, 1f))) for (name in listOf("승원의 Z Fold6", null)) {
             win(w, h, k); on(name); pic("whole_${w}_${if (name == null) "here" else "fold"}", 3f)
         }
+        // (the user's own screen of 12-28: a long title, a tablet plays)
+        for ((w, h, k) in listOf(Triple(1186, 754, 1.25f), Triple(853, 480, 2.25f))) for (tab in listOf(PanelTab.LYRICS, PanelTab.QUEUE)) {
+            ui { if (app.shell.wholeTab != tab) app.shell.wholeShow(tab) }
+            win(w, h, k); on("승원의 Tab S10+"); ui { app.store.update { s -> s.copy(track = s.track!!.copy(title = "ポップス (Prod. n-buna from ヨルシカ)", artist = "Jeremy Quartus, n-buna", album = "ポップス (Prod. n-buna from ヨルシカ)")) } }
+            pic("whole_${w}_tab_${tab.name.lowercase()}", 3f)
+        }
     }
 }
