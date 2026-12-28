@@ -201,6 +201,8 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
         val main = com.oneuibook.siren.next.browse.Route.Settings("main")
         /** Every other frame of the first third of a second, and what is there then. */
         fun film(name: String, act: () -> Unit) { act(); for (i in 1..14) { repeat(2) { Frames.run(16) }; stillNow(name + "_" + "%02d".format(i)) }; settle(1200) }
+        /** The band between the pages and the player: every frame of a way. */
+        fun way(name: String, a: androidx.compose.animation.core.Animatable<Float, *>, to: Float) { motion.run(a, to); for (i in 1..26) { Frames.run(16); if (i % 2 == 0) { stillNow(name + "_" + "%02d".format(i)); say("$name $i open=${motion.open.value} expand=${motion.expand.value}") } }; settle(1200) }
         val only = env("ST_ONLY", "")
         fun part(p: String, act: () -> Unit) { if (only.isEmpty() || p in only.split(',')) runCatching(act).onFailure { say("$p failed: $it"); it.printStackTrace() } }
         at(0f); settle(1200)
@@ -218,6 +220,12 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
             b.open(main); settle(1500); still(set + "_up_settings"); home()
             b.open(com.oneuibook.siren.next.browse.Route.Artist(com.oneuibook.siren.next.browse.BrowseItem("artist", "c_jojo", "spotify:artist:c_jojo", "Vaundy", image = "https://example.invalid/c_jojo.png", bigImage = "https://example.invalid/c_jojo.png")))
             settle(2500); beat(10); still(set + "_up_artist"); home()
+        }
+        part("band") {
+            at(0f); settle(1200); openAlbum()
+            way(set + "_rise", motion.open, 1f); way(set + "_fall", motion.open, 0f)
+            at(1f); settle(1200); way(set + "_over", motion.expand, 1f); way(set + "_back", motion.expand, 0f)
+            home()
         }
         part("three") {
             at(1f); settle(1200); openAlbum()

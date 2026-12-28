@@ -14,7 +14,38 @@
    "name": "widen",
    "pre": "",
    "args": ":next:behaviourDebugUnitTest --tests '*.CiderMotionWidenTest' --tests '*.CiderMotionSplitTest'"
+  },
+  {
+   "name": "shell",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests '*.ColumnShellTest' --tests '*.PlayBarShellTest' --tests '*.SidewaysHandleTest' --tests '*.SplitCornersShotTest'"
   }
  ],
- "shots": []
+ "shots": [
+  {
+   "name": "au",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest",
+   "env": ""
+  },
+  {
+   "name": "cu",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest",
+   "env": "grep -q 'if (beside) ColumnGround' ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/BrowseHost.kt && sed -i '/if (beside) ColumnGround(/d' ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/BrowseHost.kt && export ST_ONLY=down,up,three"
+  },
+  {
+   "name": "an",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzNightTest",
+   "env": "export ST_ONLY=down,up,three"
+  },
+  {
+   "name": "ag",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzBigTest",
+   "env": "export ST_ONLY=down,up,three"
+  },
+  {
+   "name": "bu",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest",
+   "env": "git fetch -q --depth=1 origin claude/project-thread-4ap90z && rm -rf ui/src next/src/main && git checkout FETCH_HEAD -- ui/src next/src/main && export ST_ONLY=band,three"
+  }
+ ]
 }
