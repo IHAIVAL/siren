@@ -17,10 +17,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { set: un, test: Ultra, env: '' }
-          - { set: ut, test: Ultra, env: 'ST_TABLET=1' }
-          - { set: wn, test: Wide, env: '' }
-          - { set: wt, test: Wide, env: 'ST_TABLET=1' }
+          - { set: u2, test: Ultra, env: '' }
+          - { set: um, test: Ultra, env: 'ST_MIX=1' }
+          - { set: w2, test: Wide, env: '' }
+          - { set: wm, test: Wide, env: 'ST_MIX=1' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

@@ -97,7 +97,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
     LaunchedEffect(Fonts.dropped) { if (Fonts.dropped) { app.say(activity.getString(com.oneuibook.siren.next.R.string.font_file_dropped)); Fonts.toldDropped() } }
     var split by remember { mutableStateOf(false) }
     val pm = remember {
-        PlayerMenus(app, activity, menus, openQueue = { motion.openQueue() }, leave = {
+        PlayerMenus(app, activity, menus, openQueue = { if (motion.asideFits && motion.open.targetValue <= 0f) motion.openAside(Panel.QUEUE) else motion.openQueue() }, leave = {
             motion.run(motion.sheet, 0f)
             if (split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
         })
@@ -306,6 +306,8 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         val barFolded = remember { mutableStateOf(false) }
         // (a tablet on its side has the library's column at its left in place of the tabs)
         val column = com.oneuibook.siren.next.ui.rememberColumnWay(kind, win, motion)
+        // (what the row's lyrics and queue buttons open stands at its right, with the player down)
+        val aside = com.oneuibook.siren.next.ui.SidePane.way(motion, win, column != null, hasTrack || m.opening != null)
         val spot = remember(win) { { com.oneuibook.siren.next.ui.Dock.spot(win, barFolded.value && app.browse.nav.collapses.value) } }
         val lift = remember(spot) { { dy: Float -> motion.drag(motion.open, -dy / com.oneuibook.siren.next.layout.Layout.openTravel(spot())); Unit } }
         // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or pulled far enough when not flung down)
@@ -340,8 +342,10 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                 }
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
                     Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured, pageW = room.now, column = column?.takeIf { !it.mix || !beside },   // MOCK
-                       
-                        row = { back -> com.oneuibook.siren.next.ui.PlayBar(app, win, motion, back, plateau, lift, letGo) }) { motion.run(motion.open, 1f) }
+                        row = { back ->
+                            com.oneuibook.siren.next.ui.PlayBar(app, win, motion, back, plateau, lift, letGo)
+                            com.oneuibook.siren.next.ui.SidePane(app, win, motion, plateau)
+                        }, aside = aside.takeIf { column?.mix != true || !beside }) { motion.run(motion.open, 1f) }
                 }
             }
         }

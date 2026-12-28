@@ -180,6 +180,8 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
         com.oneuibook.siren.next.look.MusicBackgroundEffect.inline = true
         val tablet = System.getenv("ST_TABLET") != null
         com.oneuibook.siren.next.layout.FoldMock.on = tablet
+        val mix = System.getenv("ST_MIX") != null
+        com.oneuibook.siren.next.layout.FoldMock.mix = mix
         boot(window.first, window.second); device("fold", window.first, window.second)
         outDir.mkdirs()
         // (what the user's own Fold6 has on its side, self-test records; the 와이드 폴드's are taken to be the same)
@@ -208,17 +210,21 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
             app.browse.open(com.oneuibook.siren.next.browse.Route.Listing("좋아요 표시한 곡", "liked")); settle(2500); beat(10); still(tag + "liked"); home()
             app.browse.openItem(com.oneuibook.siren.next.browse.Items.item(album)!!, null); settle(2500); beat(10); still(tag + "album"); home()
         }
-        pages(set + "_")
-        // the player down
-        at(0f); settle(1200); pages(set + "_down_"); at(1f); settle(1800)
-        // the lyrics: as they open, and over the player in its own place (the handle put back)
-        motion.toggleLyrics(); settle(2200); still(set + "_lyrics")
-        if (tablet) { restAt(SplitShare.lines(kind(), spec()).first()); still(set + "_lyrics_over") }
-        at(1f); settle(2200)
-        motion.toggleSheet(); settle(2200); app.store.update { it.copy(upNext = firstUpNext) }; still(set + "_queue")
-        at(1f); settle(2200)
-        if (!tablet) { look(com.oneuibook.siren.next.settings.Looks.PANEL_EXPAND, false); motion.toggleLyrics(); settle(2200); still(set + "_lyrics_in"); at(1f); settle(1800) }
-        look(com.oneuibook.siren.next.settings.Looks.VOLUME_BAR, true); settle(1200); still(set + "_vol")
+        // the player on its way up out of the row (or the music bar), and there; the way down is the same turned round
+        at(0f); settle(1200)
+        fun ways(tag: String) = listOf(0f, 0.25f, 0.5f, 0.75f, 1f).forEach { k -> at(k); settle(900); still(tag + Math.round(k * 100)) }
+        ways(set + "_way")
+        at(0f); settle(1200)
+        app.browse.open(com.oneuibook.siren.next.browse.Route.Listing("좋아요 표시한 곡", "liked")); settle(2500); beat(10)
+        ways(set + "_likedway")
+        at(0f); settle(1200)
+        if (mix) {
+            // the row's lyrics button: the lyrics alone beside the pages, the player down
+            motion.toggleAside(com.oneuibook.siren.next.state.Panel.LYRICS); settle(2500); still(set + "_aside_liked")
+            home(); still(set + "_aside_home")
+            app.browse.openItem(com.oneuibook.siren.next.browse.Items.item(album)!!, null); settle(2500); beat(10); still(set + "_aside_album"); home()
+            motion.toggleAside(com.oneuibook.siren.next.state.Panel.QUEUE); settle(2500); app.store.update { it.copy(upNext = firstUpNext) }; still(set + "_aside_queue")
+        }
     }
 }
 
