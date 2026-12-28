@@ -40,7 +40,7 @@ class TabletSecondPaneWayTest {
 
     /** What is seen, by name; what shows nothing has no place. */
     private fun seen(l: PlayerLayout, p: Progress): Map<String, Box> = buildMap {
-        if (l.coverAlpha * l.thumbK > 0.02f) { put("cover", l.cover); put("picture", l.picture); put("mirror", l.sheet) }
+        if (l.coverAlpha * l.thumbK > 0.02f) { put("cover", l.cover); put("picture", l.picture) }
         put("plateau", l.plateau)
         if (l.stripAlpha > 0.02f) put("strip", l.strip)
         if (l.lyricsAlpha > 0.02f) put("lyrics", l.lyrics)
@@ -65,18 +65,20 @@ class TabletSecondPaneWayTest {
             .mapValues { (_, d) -> d.map { it.coerceIn(0f, 1f) } }
     }
 
-    /** No box goes further from one frame to the next than its share of the whole way there, but for the turns some parts take. */
+    /** No box goes further from one frame to the next than its share of its whole way, but for the turns some parts take. */
     @Test fun nothingJumpsFromFrameToFrame() {
         val bad = mutableListOf<String>()
         for (win in windows) for (c in cases) for ((name, way) in ways) {
-            val ends = seen(at(win, c, way(0f)), way(0f)) to seen(at(win, c, way(1f)), way(1f))
             for ((drive, ks) in drives) {
                 if (win !== his && drive != "in") continue
-                val frames = ks.map { k -> way(k).let { seen(at(win, c, it), it) } }
-                for (part in listOf("cover", "picture", "mirror", "plateau", "strip", "more", "stage") + PlateauRows.Part.entries.map { "row $it" }) {
-                    val a = ends.first[part] ?: continue; val b = ends.second[part] ?: continue
-                    // (three times its share: a video's picture stops growing where its column does, a row takes its turns)
-                    val whole = maxOf(apart(a, b), 24f)
+                val frames = ks.map { k -> way(k).let { val l = at(win, c, it); assertEquals("the mirror is the cover's", Layout.sheetOf(l.cover), l.sheet); seen(l, it) } }
+                for (part in listOf("cover", "picture", "plateau", "strip", "more", "stage") + PlateauRows.Part.entries.map { "row $it" }) {
+                    val seen = frames.mapNotNull { it[part] }
+                    // (what comes or goes on the way is asked about where it rests: a row on its way out moves as it fades)
+                    if (frames.first()[part] == null || frames.last()[part] == null) continue
+                    // (its whole way: as far as it gets from where it was first, a video's picture not always in the last frame;
+                    // three times its share: that picture stops growing where its column does, a row takes its turns)
+                    val whole = maxOf(seen.maxOf { apart(it, seen.first()) }, 24f)
                     for (i in 1 until frames.size) {
                         val x = frames[i - 1][part] ?: continue; val y = frames[i][part] ?: continue
                         val share = abs(ks[i] - ks[i - 1])
@@ -106,6 +108,49 @@ class TabletSecondPaneWayTest {
             val rest = maxOf(at(win, c, p).let { it.cover.b - it.plateau.t }, at(win, c, p.copy(pane2 = 1f)).let { it.cover.b - it.plateau.t })
             assertTrue(name, l.cover.b - l.plateau.t <= rest + 0.05f)
             assertTrue(name, l.cover.l >= -0.05f && l.cover.r <= l.stage!!.r - l.stageMelt + 0.05f)
+        }
+    }
+
+    /**
+     * User 12-28 "여기 플레이어 디자인 축소판 이제 필요없지 않아?": with the lyrics or the queue open, and with both, the card is the
+     * whole one that stands under the cover beside the pages, and it is the same one with one pane and with two.
+     */
+    @Test fun theCardStaysWhole() {
+        for (win in windows.filter { it.w >= 1200f && it.w <= 1.7f * it.h }) for (c in cases) for ((first, p) in firsts) {
+            val beside = at(win, c, p.copy(expand = 0f))
+            for (k in listOf(0f, 0.3f, 1f)) {
+                val l = at(win, c, p.copy(pane2 = k)); val name = "${win.w}x${win.h} ${c.name} beside $first, $k"
+                assertEquals(name, 0f, l.plateauCompact, 0f)
+                assertEquals(name, Classic.Form.V4, l.form.kind)
+                assertEquals("$name: the card beside the pages", beside.form, l.form)
+                assertEquals("$name: as high as it", beside.plateau.h, l.plateau.h, 0.01f)
+                val rows = PlateauRows.of(l.plateau.w, 0f, l.form, l.formTo, l.formK, l.plateauFold, l.plateauCompact, l.plateauNarrow)
+                for (part in listOf(PlateauRows.Part.TITLE, PlateauRows.Part.ARTIST, PlateauRows.Part.ACTIONS, PlateauRows.Part.BAR, PlateauRows.Part.ELAPSED, PlateauRows.Part.QUALITY,
+                    PlateauRows.Part.REMAIN, PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY, PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT))
+                    assertEquals("$name: $part", 1f, rows[part].alpha, 0f)
+                // (12-23 "제목 너무 큼": never larger letters or less room than the small card he asked for then had)
+                val was = PlateauRows.of(l.plateau.w, 0f, l.form, compact = 1f, narrow = 1f)[PlateauRows.Part.TITLE]
+                val now = rows[PlateauRows.Part.TITLE]
+                if (c.strip == StripShow.ON) assertTrue("$name: the title $now, was $was", now.sp <= was.sp && now.box.w / now.sp >= was.box.w / was.sp)
+            }
+        }
+    }
+
+    /** Where the window is too low or too narrow for it the small card stays, one answer for one pane and for two. */
+    @Test fun aSmallWindowKeepsTheSmallCard() {
+        fun win(w: Float, h: Float) = WindowSpec(w, h, Insets(top = 24f, bottom = 24f), displayLong = 1244.4f, displayShort = 778.7f, density = 2.25f)
+        for ((w, h) in listOf(1244f to 500f, 1244f to 560f, 860f to 640f)) for ((first, p) in firsts) for (k in listOf(0f, 0.5f, 1f)) {
+            assertEquals("a tablet's window", WindowKind.TABLET_SPLIT, WindowKind.of(win(w, h)))
+            assertEquals("${w}x$h beside $first, $k", 1f, at(win(w, h), cases[0], p.copy(pane2 = k)).plateauCompact, 0f)
+        }
+        for (w in windows) for (c in cases) for ((first, p) in firsts)
+            assertEquals("${w.w}x${w.h} ${c.name} beside $first", 1, listOf(0f, 0.5f, 1f).map { at(w, c, p.copy(pane2 = it)).plateauCompact }.toSet().size)
+        // (the five buttons apart and inside it wherever the whole one stands)
+        for (w in windows) for (c in cases) for ((first, p) in firsts) at(w, c, p.copy(pane2 = 1f)).let { l ->
+            if (l.plateauCompact > 0f) return@let
+            val rows = PlateauRows.of(l.plateau.w, 0f, l.form)
+            val keys = listOf(PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY, PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT).map { rows[it].box }
+            assertTrue("${w.w}x${w.h} ${c.name} beside $first: $keys in ${l.plateau.w}", keys.zipWithNext().all { (a, b) -> a.r <= b.l + 0.01f } && keys.first().l >= 0f && keys.last().r <= l.plateau.w)
         }
     }
 

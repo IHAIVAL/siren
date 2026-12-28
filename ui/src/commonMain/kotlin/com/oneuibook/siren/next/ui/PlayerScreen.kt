@@ -888,8 +888,8 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         androidx.compose.runtime.LaunchedEffect(s.track?.id) { com.oneuibook.siren.next.playback.SkipTrace.state(s.track?.id) }
         val pageable = { motion.open.value >= 0.95f && motion.progress.lyrics <= 0.001f && motion.progress.sheet <= 0.001f && swipeUp() &&
             moves.flip.value <= 0.001f && moves.flipTo <= 0f }
-        // (user 12-23: the tablet's 1:1:1 has no ⏮ ⏭ in its narrow card, so a swipe on the cover changes the song there as
-        // on the one-column player; the cover and its mirror slide inside their own column)
+        // (user 12-23: a swipe on the cover changes the song in the tablet's 1:1:1 as on the one-column player, its card having
+        // had no ⏮ ⏭ until 12-28; the cover and its mirror slide inside their own column)
         val columnPaged = { motion.panes && motion.second != null && motion.pane2.value >= 0.999f && moves.flip.value <= 0.001f && moves.flipTo <= 0f }
         fun pageW(l: PlayerLayout) = if (columnPaged()) l.stage?.w ?: l.content.w else l.content.w
         val has = { d: Int -> !app.upNext.noNeighbor(d, sNow) }
