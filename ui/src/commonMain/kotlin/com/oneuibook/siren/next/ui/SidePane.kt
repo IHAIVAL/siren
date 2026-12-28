@@ -201,7 +201,7 @@ internal object SidePane {
                             when (p) {
                                 SideTab.NOW -> SideNow(app, s, motion, actions, Modifier.fillMaxSize().testTag(TAG_NOW))
                                 SideTab.LYRICS -> Lines(app, win, s, motion, seen)
-                                SideTab.QUEUE -> Box(Modifier.fillMaxSize().testTag(TAG_QUEUE)) {
+                                SideTab.QUEUE -> Box(Modifier.fillMaxSize().padding(horizontal = (PAD - PANEL_SIDE).dp).testTag(TAG_QUEUE)) {
                                     Queue(app, queueList(app, s), Int.MAX_VALUE, rememberLazyListState(), actions, top = 0f, end = { PANEL_SIDE }, head = { 1f }, toLyrics = null) { }
                                 }
                             }
@@ -212,7 +212,7 @@ internal object SidePane {
                             BasicText(stringResource(R.string.side_info), Modifier.weight(1f), style = TextStyle(color = LocalInk.current, fontSize = 17.sp, fontWeight = FontWeight.Bold))
                             SideButton(BIcon.CLOSE, stringResource(R.string.close), 15f) { motion.showAsideInfo(false) }
                         }
-                        SongInfo(Modifier.fillMaxSize(), app, s.track) { motion.showAsideInfo(false) }
+                        SongInfo(Modifier.fillMaxSize().padding(horizontal = (PAD - PANEL_SIDE).dp), app, s.track) { motion.showAsideInfo(false) }
                     }
                 }
             }
