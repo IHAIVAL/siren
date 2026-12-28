@@ -57,6 +57,7 @@ import org.json.JSONObject
 internal fun PcApp.makeArt() {
     art = TrackArtStore(cacheDir, one("siren-art"), Executors.newFixedThreadPool(2, quiet("siren-cover")))
     art.local = { folders.picture(it, TrackArtStore.MAX_COVER_PX) }
+    art.keepsWide = false
     art.likedDir = File(filesDir, TrackArtStore.LIKED_DIR)
     Images.dir = File(cacheDir, "browse_img")
     Images.local = { key, px -> folders.picture(key, px) }

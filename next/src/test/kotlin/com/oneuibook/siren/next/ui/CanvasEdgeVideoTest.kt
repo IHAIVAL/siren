@@ -458,3 +458,99 @@ class CanvasEdgeVideoOverClipTest : CanvasEdgeVideo() {
         assertTrue(live.isEmpty())
     }
 }
+
+/**
+ * User 12-28 "좌우 충분하면 16:9 다 보여주게", "ㅇㅇ" to the unfolded screen: there a video's cover shows its whole picture with the 영상 button off
+ * too, on the real player: standing, as the button is pressed, from song to song, under the lyrics, and out of the music bar.
+ */
+class CanvasEdgeVideoWholeCoverTest : CanvasEdgeVideo() {
+    private val cover = VideoPlace.At(0f, whole = 1f)
+    private fun green(b: Bitmap): Int { var n = 0; for (y in 0 until b.height step 6) for (x in 0 until b.width step 6) { val c = b.getPixel(x, y); if ((c shr 8 and 255) > 190 && (c shr 16 and 255) < 90 && (c and 255) < 110) n++ }; return n }
+    private fun apart(a: Bitmap, b: Bitmap): Float { var n = 0L; var m = 0; for (y in 0 until a.height step 8) for (x in 0 until a.width step 8) { val p = a.getPixel(x, y); val q = b.getPixel(x, y); for (s in listOf(0, 8, 16)) n += abs((p shr s and 255) - (q shr s and 255)); m += 3 }; return n / m.toFloat() }
+
+    @Config(sdk = [35], qualifiers = "ko-w750dp-h872dp-400dpi")
+    @Test fun theUnfoldedScreen() {
+        boot(750f, 872f, expand = 1f)
+        val at = lay(cover).picture
+        assertEquals("as wide as the window", 750f, at.w, 0.1f)
+        assertTrue("no video", films.isEmpty() && view() == null)
+        val standing = shot("whole_cover"); val marks = green(standing)
+        wholeAt("the cover", standing, at)
+        // the button: the same picture in the same place, on every frame, on and off
+        press(R.string.video_chip)
+        val on = List(30) { run(16); file()?.let { f -> near("no move: frame $it", f, at) }; apart(standing, shot("whole_cover_on")) }
+        assertTrue("nothing but the button changes: $on", on.all { it < 1.5f })
+        assertEquals(1, live.size)
+        near("the video's place", file()!!, at)
+        live.single().first(); settle()
+        press(R.string.video_chip)
+        val off = List(30) { run(16); apart(standing, shot("whole_cover_off")) }
+        assertTrue("nor off: $off", off.all { it < 1.5f })
+        settle(); assertTrue(live.isEmpty())
+        // to the split and back
+        for (i in 50 downTo 0) { runBlocking { motion.expand.snapTo(i / 50f) }; run(16); if (i % 10 == 0) { val b = shot("whole_cover_split"); if (i == 0) assertTrue("beside the pages its middle alone", green(b) < marks / 4) } }
+        runBlocking { motion.expand.snapTo(1f) }; settle()
+        wholeAt("back", shot("whole_cover"), at)
+        // the lyrics beside it: the square as before; and back
+        runBlocking { motion.lyrics.snapTo(0.5f) }; run(48); shot("whole_cover_lyrics_way")
+        runBlocking { motion.lyrics.snapTo(1f) }; settle()
+        assertTrue("beside the lyrics the square", green(shot("whole_cover_lyrics")) < marks / 4)
+        runBlocking { motion.lyrics.snapTo(0f) }; settle()
+        wholeAt("after them", shot("whole_cover"), at)
+        // the next song's; one without a wide picture stands as it did
+        play(other, listOf(song)); settle(1_500)
+        wholeAt("the next one's", shot("whole_cover_next"), at)
+        play(song); settle(1_500)
+        val square = shot("whole_cover_song"); val was = lay(null).cover
+        assertEquals("the square cover's own size, blue to its foot", 0x30, square.getPixel((was.cx * 2.5f).toInt(), ((was.b - 6f) * 2.5f).toInt()) shr 16 and 255, 12)
+        // back
+        play(video, listOf(other)); settle(1_500)
+        wholeAt("and back", shot("whole_cover"), at)
+        // out of the music bar: larger all the way, whole at the end
+        for (i in 0..20) { runBlocking { motion.open.snapTo(i / 20f) }; run(16) }
+        settle(); wholeAt("opened", shot("whole_cover"), at)
+    }
+
+    private fun assertEquals(what: String, want: Int, got: Int, by: Int) = assertTrue("$what: $got, not $want", abs(want - got) <= by)
+}
+
+/**
+ * The 와이드 폴드's inner screen upright, the unfolded screen with one column: held, the whole picture goes, drawing in to
+ * the album side's small cover, and comes back out of it. No side of it is gone in one frame.
+ */
+class CanvasEdgeVideoWholeCoverHeldTest : CanvasEdgeVideo() {
+    private val cover = VideoPlace.At(0f, whole = 1f)
+    private fun green(b: Bitmap): Int { var n = 0; for (y in 0 until b.height step 6) for (x in 0 until b.width step 6) { val c = b.getPixel(x, y); if ((c shr 8 and 255) > 190 && (c shr 16 and 255) < 90 && (c and 255) < 110) n++ }; return n }
+
+    @Config(sdk = [35], qualifiers = "ko-w704dp-h933dp-400dpi")
+    @Test fun held() {
+        boot(704f, 933f, expand = 1f)
+        val at = lay(cover).picture
+        assertEquals("as wide as the window", 704f, at.w, 0.1f)
+        val standing = shot("whole_held"); wholeAt("the cover", standing, at)
+        val marks = green(standing); assertTrue("$marks", marks > 200)
+        val drive = com.oneuibook.siren.next.selftest.SelfTest.drive as PlayerDrive
+        fun turned() = drive.flight()!!.first
+        val t = SystemClock.uptimeMillis()
+        fun ev(a: Int) = act.window.decorView.dispatchTouchEvent(MotionEvent.obtain(t, SystemClock.uptimeMillis(), a, at.cx * 2.5f, at.cy * 2.5f, 0))
+        // (the long press's timeout runs on the wall clock under Robolectric: held for real too)
+        ev(MotionEvent.ACTION_DOWN)
+        var n = 0
+        while (!FlipFrame.turning(turned()) && n++ < 80) { Thread.sleep(16); run(16) }
+        assertTrue("the long press was taken", n < 80)
+        val there = arrayListOf(green(shot("whole_held_0")))
+        ev(MotionEvent.ACTION_UP)
+        for (i in 1..36) { run(16); there += green(shot(if (i % 4 == 0) "whole_held_${i / 4}" else "whole_held_x")) }
+        settle()
+        assertEquals("the album side", 1f, turned(), 0f)
+        assertTrue("from the whole picture: $there", there.first() > marks * 0.55f)
+        assertTrue("it went: $there", there.last() < marks / 10)
+        for ((a, b) in there.zipWithNext()) assertTrue("not in one frame: $there", a - b < marks * 0.45f && b < marks * 1.25f)
+        act.onBackPressedDispatcher.onBackPressed()
+        val back = List(70) { run(16); green(shot("whole_held_x")) }
+        settle()
+        assertEquals("the front", 0f, turned(), 0f)
+        wholeAt("back, whole", shot("whole_held_back"), at)
+        for ((a, b) in back.zipWithNext()) assertTrue("not in one frame: $back", b - a < marks * 0.45f)
+    }
+}

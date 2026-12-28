@@ -170,4 +170,24 @@ class ArtTest {
             .digest("$v/maxresdefault.jpg".toByteArray()).joinToString("") { "%02x".format(it) } + ".png")
         assertFalse("the video's sheet has a name of its own", old.exists())
     }
+
+    /** User 12-28 "좌우 충분하면 16:9 다 보여주게": what the player draws a wide cover whole from comes with its art, made now or found on the disk; where nothing shows it, it is not kept. */
+    @Test fun aWideCoversWholePictureComesWithItsArt() {
+        val dir = java.nio.file.Files.createTempDirectory("art_whole").toFile()
+        val video = Track(TrackId("ytm:dQw4w9WgXcQ"), "Video", "Uploader", artUrl = "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg")
+        val song = Track(TrackId("ytm:abcdefghijk"), "Song", "Singer", artUrl = "https://lh3.googleusercontent.com/cover=w544-h544-l90-rj")
+        fun store() = TrackArtStore(dir, direct) { if (it.contains("ytimg")) png(1280, 720) else png(600, 600) }
+        for (s in listOf(store(), store())) {
+            s.follow(PlayerState(track = video)); s.follow(PlayerState(track = song))
+            val art = s.ready.value.getValue(video.id)
+            assertTrue(art.whole)
+            assertEquals(1280 to 720, art.wide?.let { it.width to it.height })
+            assertEquals(16f / 9f, art.shape, 1e-4f)
+            assertEquals("a square cover is all there is", null, s.ready.value.getValue(song.id).wide)
+            assertEquals(1f, s.ready.value.getValue(song.id).shape, 0f)
+        }
+        val pc = store().apply { keepsWide = false }
+        pc.follow(PlayerState(track = video))
+        assertEquals(null, pc.ready.value.getValue(video.id).wide)
+    }
 }

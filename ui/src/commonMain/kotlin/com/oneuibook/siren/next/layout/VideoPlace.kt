@@ -22,7 +22,21 @@ object VideoPlace {
     private const val PLATE_OUT = 0.5f
 
     /** How the video shows: [on] 0 the cover … 1 the whole picture; [big] 0 in the cover's column … 1 the whole window; [aspect] its width over its height. */
-    data class At(val on: Float, val big: Float = 0f, val aspect: Float = WIDE)
+    data class At(
+        val on: Float, val big: Float = 0f, val aspect: Float = WIDE,
+        /**
+         * How much the song's own cover may stand whole, a picture [wideAs] times as wide as high whose middle square it is (a
+         * video's still, the user's wide photo): only where the player has the room for it ([Layout.wholeRoom], [roomy]).
+         */
+        val whole: Float = 0f, val wideAs: Float = WIDE,
+    )
+
+    /** [at] where a wide cover has [room] (0..1) to stand whole: it is in the video's own place there, the one going over into the other where it stands. */
+    fun roomy(at: At?, room: Float): At? {
+        if (at == null) return null
+        val still = at.whole * room * (1f - at.on)
+        return if (still <= 0f) at else at.copy(on = at.on + still, aspect = lerp(at.wideAs, at.aspect, at.on / (at.on + still)))
+    }
 
     /** The picture whose middle square is [cover], [shape] its width over its height. */
     fun picture(cover: Box, shape: Float): Box {

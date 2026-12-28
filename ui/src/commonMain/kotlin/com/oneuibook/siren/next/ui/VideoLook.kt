@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.art.Art
 import com.oneuibook.siren.next.layout.CanvasFit
 import com.oneuibook.siren.next.layout.PlayerLayout
 import com.oneuibook.siren.next.layout.VideoPlace
@@ -41,10 +42,12 @@ internal class VideoLook(
     val big: Boolean,
     val playable: Boolean,
     private val onK: Animatable<Float, AnimationVector1D>, private val bigK: Animatable<Float, AnimationVector1D>, private val aspect: Animatable<Float, AnimationVector1D>,
+    /** Whether a song's cover may stand whole here where it is a wide one ([rememberVideoLook]), and how much the shown one does. */
+    private val covers: (Track) -> Boolean, private val wholeK: Animatable<Float, AnimationVector1D>, private val wideAs: Float,
     private val now: (suspend () -> Unit) -> Unit,
 ) {
     /** For the shown song's layout; null: the cover, as without videos. */
-    val at: VideoPlace.At? get() = if (onK.value <= 0f && bigK.value <= 0f) null else VideoPlace.At(onK.value, bigK.value, aspect.value)
+    val at: VideoPlace.At? get() = if (onK.value <= 0f && bigK.value <= 0f && wholeK.value <= 0f) null else VideoPlace.At(onK.value, bigK.value, aspect.value, wholeK.value, wideAs)
 
     /** The shown song's picture, while any of it shows. */
     val clip: VideoClip? get() = track?.takeIf { wanted || onK.value > 0f && videos.has(it) }?.let { videos.clip(it) }
@@ -53,7 +56,11 @@ internal class VideoLook(
     fun wants(t: Track?): Boolean = playable && videos.wanted(t)
 
     /** For another song's layout, one sliding in beside this one's: there at once, as it will stand. */
-    fun of(t: Track?): VideoPlace.At? = if (wants(t)) VideoPlace.At(1f, bigK.value, videos.shape(t)) else null
+    fun of(t: Track?, art: Art?): VideoPlace.At? {
+        val wide = art != null && t != null && art.shape > 1f && covers(t)
+        return if (wants(t)) VideoPlace.At(1f, bigK.value, videos.shape(t), if (wide) 1f else 0f, if (wide) art!!.shape else VideoPlace.WIDE)
+            else if (wide) VideoPlace.At(0f, whole = 1f, wideAs = art!!.shape) else null
+    }
 
     /** To where it is going, in this call: another clip stood there, or will, and the one fades into the other. */
     fun jump() { val to = if (wanted) 1f else 0f; now { onK.snapTo(to) } }
@@ -67,9 +74,13 @@ internal class VideoLook(
     }
 }
 
-/** [playable]: the song plays here and the phone is not saving power; [wide]: the window has a 크게 button ([com.oneuibook.siren.next.layout.Layout.wideStage]). */
+/**
+ * [playable]: the song plays here and the phone is not saving power; [wide]: the window has a 크게 button ([com.oneuibook.siren.next.layout.Layout.wideStage]).
+ * [art]: [track]'s; [covers]: a cover that is the middle of a wider picture stands whole in this window (the picture's place is the
+ * layout's, [com.oneuibook.siren.next.layout.Layout.wholeCovers]), unless a clip has that song's place.
+ */
 @Composable
-internal fun rememberVideoLook(videos: SongVideos, track: Track?, kind: WindowKind, wide: Boolean, playable: Boolean): VideoLook {
+internal fun rememberVideoLook(videos: SongVideos, track: Track?, kind: WindowKind, wide: Boolean, playable: Boolean, art: Art?, covers: ((Track) -> Boolean)?): VideoLook {
     val scope = rememberCoroutineScope()
     val want = playable && videos.wanted(track)
     val on = remember(track?.id) { Animatable(if (want) 1f else 0f) }
@@ -80,7 +91,13 @@ internal fun rememberVideoLook(videos: SongVideos, track: Track?, kind: WindowKi
     val shape = videos.shape(track)
     val aspect = remember(track?.id) { Animatable(shape) }
     LaunchedEffect(aspect, shape) { aspect.animateTo(shape, tween(ClipShow.SWITCH_MS, easing = PlayerMotion.EASE)) }
-    return VideoLook(videos, track, want, big, playable, on, bigK, aspect) { scope.launch(start = CoroutineStart.UNDISPATCHED) { it() } }
+    // (there at once with the song, its art and the window; over the switch time where a clip takes the place, or leaves it)
+    val whole = covers != null && track != null && art != null && art.shape > 1f && covers(track)
+    val wholeK = remember(track?.id, art == null, covers == null) { Animatable(if (whole) 1f else 0f) }
+    LaunchedEffect(wholeK, whole) { wholeK.animateTo(if (whole) 1f else 0f, tween(ClipShow.SWITCH_MS, easing = PlayerMotion.EASE)) }
+    val seen = remember { floatArrayOf(VideoPlace.WIDE) }
+    if (art != null && art.shape > 1f) seen[0] = art.shape
+    return VideoLook(videos, track, want, big, playable, on, bigK, aspect, covers ?: { false }, wholeK, seen[0]) { scope.launch(start = CoroutineStart.UNDISPATCHED) { it() } }
 }
 
 /**
