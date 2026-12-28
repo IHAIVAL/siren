@@ -287,29 +287,16 @@ class SmallMotionPanelSideTest : PanelRig() {
     }
 }
 
-/** The tablet's split: a panel beside the player at 2/3, and over it with the handle put back to its own place (12-27); and the player's whole window with two panes. */
+/** A tablet on its side: the player over the whole window with two panes (12-28; the split it stood in from 1200dp is gone). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "ko-w1400dp-h876dp-night-320dpi")
-class SmallMotionPanelSplitTest : PanelRig() {
-    @Test fun besideThePagesAsOnThePhone() {
+class SmallMotionPanelWideTest : PanelRig() {
+    @Test fun twoPanesEachItsOwn() {
         window("tablet", 1400f, 876f)
-        assertEquals(WindowKind.TABLET_SPLIT, kind())
-        val (own, two) = com.oneuibook.siren.next.layout.SplitShare.lines(kind(), spec())
-        assertEquals("the player alone", own, share(), 1e-3f)
-        for ((what, open) in listOf<Pair<String, () -> Unit>>("the queue" to { motion.toggleSheet() }, "the song info" to { motion.openInfo() })) {
-            open(); settle(1500)
-            assertEquals("$what: beside the player", two, share(), 1e-3f)
-            upScrollsAtOnce("$what, beside the player"); aGestureFromBelowStaysTheLists("$what, beside the player")
-            down(lay().band!!.cx to h / 2f); frame(4); move((two - own) * (w - com.oneuibook.siren.next.layout.SplitShare.BAND), 0f, 40); frame(12); up(); settle(1500)
-            assertEquals("$what: over the player", own, share(), 1e-3f)
-            assertTrue("$what: one column in the pane: ${lay().sheetTravel}", lay().sheetTravel > 1f && motion.sheet.value == 1f)
-            upScrollsAtOnce(what); aGestureFromBelowStaysTheLists(what); thePullAtTheTop(what)
-            assertEquals("the split stays", 0f, motion.expand.value, 0f)
-            theFlickAtTheTopShuts(what)
-        }
+        assertEquals(WindowKind.TABLET_WIDE, kind())
         // the whole window, the song info a second pane beside the queue: each list its own, and neither pane moves
-        at(1f, expand = 1f); settle(900)
+        at(1f); settle(900)
         motion.toggleSheet(); settle(900); motion.openInfo(); settle(1500)
         assertTrue("two panes: ${motion.second}", motion.second != null && motion.pane2.value == 1f)
         val was = now()
@@ -318,7 +305,7 @@ class SmallMotionPanelSplitTest : PanelRig() {
         for (dy in listOf(-300f, 300f, 300f)) {
             down(p2.cx to if (dy < 0) p2.b - 60f else p2.t + 120f)
             stands("beside the second pane", slowly(dy, 20) + run { up(); watched(60) }, was)
-            assertTrue("the second pane stays", motion.pane2.value == 1f && motion.open.value == 1f && motion.expand.value == 1f)
+            assertTrue("the second pane stays", motion.pane2.value == 1f && motion.open.value == 1f)
         }
     }
 }

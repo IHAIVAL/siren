@@ -682,14 +682,31 @@ abstract class BehaviourRig {
         val g = bar(w)
         val mini = g.mini
         if (mini == null) { check("P1", "하단 음악 바 보임", false, "no music bar"); return }
-        val (mx, my) = onMusic(g)!!
-        tap(mx, my)
-        check("P1", "음악 바 누르면 플레이어 열림", motion.open.value >= 0.99f, "open=${motion.open.value}")
+        val wide = kind() == WindowKind.TABLET_WIDE
+        val (mx, my) = if (wide) PlayBar.spot(spec()).art.let { it.cx to it.cy } else onMusic(g)!!
+        if (wide) {
+            // (12-28: a tablet on its side: the row's cover opens what plays in the panel beside the page, and shuts it)
+            tap(mx, my)
+            settle(900)
+            val beside = motion.asideOpen == SideTab.NOW && motion.open.value <= 0.01f
+            tap(mx, my)
+            settle(900)
+            check("P1", "태블릿 가로: 재생바의 커버를 누르면 옆 패널이 열리고, 다시 누르면 닫힘", beside && motion.asideOpen == null && motion.open.value <= 0.01f,
+                "beside=$beside aside=${motion.asideOpen} open=${motion.open.value}")
+            at(1f)
+        } else {
+            tap(mx, my)
+            check("P1", "음악 바 누르면 플레이어 열림", motion.open.value >= 0.99f, "open=${motion.open.value}")
+        }
         val c = lay().cover
         drag(c.cx, c.t + 40f, c.cx, c.t + 40f + h * 0.45f)
         check("P2", "플레이어 아래로 끌면 닫힘", motion.open.value <= 0.01f, "open=${motion.open.value}")
         f.sent.clear()
-        if (g.stand != null) {
+        if (wide) {
+            // (its row has ⏮ ⏭: a swipe along it does nothing)
+            drag(mx + 200f, my, mx + 40f, my, steps = 8)
+            check("P3", "태블릿 가로: 재생바는 옆으로 밀어도 곡이 안 넘어가고 플레이어도 안 열림", f.sent.none { "/me/player/" in it } && motion.open.value <= 0.01f, f.sent.joinToString().take(120))
+        } else if (g.stand != null) {
             // (the standing bar is at the edge the system's Back swipe starts from: a swipe along it does nothing)
             drag(mx, my, mx + 160f, my, steps = 8)
             check("P3", "세운 바는 옆으로 밀어도 곡이 안 넘어가고 플레이어도 안 열림", f.sent.none { "/me/player/" in it } && motion.open.value <= 0.01f, f.sent.joinToString().take(120))
@@ -697,7 +714,8 @@ abstract class BehaviourRig {
             drag(mini.cx + 80f, mini.cy, mini.cx - 80f, mini.cy, steps = 8)
             check("P3", "음악 바 왼쪽으로 밀면 다음 곡", f.sent.any { it.startsWith("POST /me/player/next") }, f.sent.joinToString().take(120))
         }
-        drag(if (g.stand != null) mx else mini.cx, if (g.stand != null) my else mini.cy, if (g.stand != null) mx else mini.cx, (if (g.stand != null) my else mini.cy) - 120f, steps = 8)
+        val own = wide || g.stand != null
+        drag(if (own) mx else mini.cx, if (own) my else mini.cy, if (own) mx else mini.cx, (if (own) my else mini.cy) - 120f, steps = 8)
         check("P4", "음악 바 위로 밀면 플레이어 열림", motion.open.value >= 0.99f, "open=${motion.open.value}")
         commonPlayerChecks()
         // P11 (0.0.7 feedback 16, "커버 가로에서 하단바 눌렀는데 가사 전체 종료가 아니라 탐색으로 가짐"): a phone-sized
@@ -1239,7 +1257,7 @@ abstract class BehaviourRig {
         }
         val k = kind()
         // (the split's pane beside the pages is one column too: b30 "곡 정보 안나온다고", diff item 34)
-        if (k != WindowKind.PHONE_SIDE && k != WindowKind.SHORT_SIDE) {
+        if (k != WindowKind.PHONE_SIDE && k != WindowKind.SHORT_SIDE && k != WindowKind.TABLET_WIDE) {
             at(1f)
             // I3 (Ally QA 12-06: on the real app a slow swipe up of 45 % of the screen left the song info down, the old app
             // raised it): the sheet follows the finger by its own travel (old sheetK = dy / travel), so that far up is past
@@ -1366,6 +1384,8 @@ abstract class BehaviourRig {
             back()
             settle(900)
             // I7 (old showWideInfo(false)): the song info swiped up over the queue goes back to the queue, then Back closes it
+            // (where it opens beside the queue: T5, T6)
+            if (!motion.panes) {
             tap(lay().strip.l + 70f, lay().strip.cy)
             settle(900)
             val pq = lay().plateau
@@ -1378,6 +1398,7 @@ abstract class BehaviourRig {
             settle(900)
             check("I7", "두 칸: 대기열 위에 올린 곡 정보는 뒤로가기로 대기열로, 한 번 더 누르면 닫힘", over && toQueue && motion.sheet.value <= 0.01f,
                 "over=$over toQueue=$toQueue sheet=${motion.sheet.value} info=${motion.info}")
+            }
             motion.info = false
             // I10 (b42): two columns, a swipe up that begins on the strip opens the queue beside the cover
             settle(600)
@@ -1468,11 +1489,13 @@ abstract class BehaviourRig {
             "two=$two second=${motion.second} sheet=${motion.sheet.value} info=${motion.info} cover=${l.cover}")
         drag(pq.cx, pq.t + 20f, pq.cx, pq.t + 20f - 100f, steps = 30, settleMs = 1400)
         val again = motion.second == Panel.INFO
-        val hd = lay().handle!!
+        val hd = lay().handle
+        if (hd == null) motion.dropSecond() else {
         drag(hd.cx, hd.cy, hd.cx + w * 0.45f, hd.cy)
         settle(900)
         check("T7", "스플릿으로 돌아가면 첫 패널만 남음", again && motion.expand.value <= 0.01f && motion.second == null && motion.pane2.value <= 0.001f && motion.sheet.value >= 0.99f,
             "again=$again expand=${motion.expand.value} second=${motion.second} pane2=${motion.pane2.value} sheet=${motion.sheet.value}")
+        }
         back()
         settle(900)
         motion.info = false
@@ -1622,140 +1645,6 @@ abstract class BehaviourRig {
         settle(1200)
     }
 
-    /**
-     * S15, S16: the tablet's split and its lines: the player alone in one place of its own, as wide as its cover can be, with a
-     * panel there or at 2/3, player and panel half and half (user 12-27 "529dp, 가사 폈을때 1대1"; alone at 1/3 or 1/2 before). S15 (user 12-23 "1대2아닌데", the pages at 26 %):
-     * whatever moved the player, beside the pages it rests on a line; a handle let go a little way into the full window
-     * left the largest share, and that was remembered. S16 (the same day "한단계씯이 아니라 한번에 전체로 가네", "ㅇㅇㅇ" to
-     * its own place → 2/3 → the whole window): with the setting on each opening goes one step, each closing takes it back.
-     */
-    protected fun tabletLines() {
-        val prefs = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)
-        val (one, two) = SplitShare.lines(kind(), spec())
-        val key = "split_share_${w.toInt()}"
-        // (the pane as it is drawn, not worked out again here)
-        fun pane() = (com.oneuibook.siren.next.selftest.SelfTest.drive as PlayerDrive).pane()!!
-        fun on(x: Float) = kotlin.math.abs(pane().w - (w - SplitShare.BAND) * x) < 0.5f && kotlin.math.abs(share() - x) < 1e-3f && motion.expand.value == 0f
-        fun say() = "pane=${pane()} share=${share()} saved=${prefs.getFloat(key, -1f)} expand=${motion.expand.value} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} second=${motion.second}"
-        fun handle(to: Float, steps: Int = 40) { val g = lay().handle!!; drag(g.cx, g.cy, to, g.cy, steps = steps, settleMs = 1500) }
-        at(1f)
-        settle(900)
-        handle(w * 0.55f)
-        check("S15", "핸들을 가운데 가까이 놓아도 제자리로", on(one), say())
-        handle(w / 3f)
-        check("S15", "혼자일 때 1:2까지 끌어도 제자리로", on(one), say())
-        handle(SplitShare.SIDE_MIN - 60f)
-        check("S15", "전체화면 쪽으로 조금만 더 끌다 놓아도 정확히 제자리", on(one), say())
-        handle(2f, steps = 24)
-        val full = motion.expand.value
-        back()
-        settle(1200)
-        check("S15", "전체화면에서 뒤로: 정확히 제자리", full == 1f && on(one), "full=$full " + say())
-        handle(2f, steps = 24)
-        // (past the middle of its way back, which is as long as the pages are wide)
-        handle(w * 0.45f)
-        check("S15", "전체화면에서 핸들로: 정확히 제자리", on(one), say())
-        fun flick(by: Float) { val g = lay().handle!!; drag(g.cx, g.cy, g.cx + by, g.cy, steps = 5, settleMs = 1500) }
-        flick(-110f)
-        check("S15", "제자리에서 왼쪽으로 튕기면 전체화면", motion.expand.value == 1f, say())
-        flick(220f)
-        check("S15", "전체화면에서 오른쪽으로 튕기면 제자리로", on(one), say())
-        flick(110f)
-        check("S15", "오른쪽으로 튕겨도 제자리로", on(one), say())
-        // (a quick pull, then the finger held still and let go: no flick, it settles where it is nearest)
-        fun pullAndHold(by: Float) {
-            val g = lay().handle!!; val t = press(g.cx, g.cy, g.cx + by, g.cy, steps = 5)
-            Frames.run(300)
-            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t, g.cx + by, g.cy))
-            settle(1500)
-        }
-        pullAndHold(-110f)
-        check("S15", "왼쪽으로 끌고 멈췄다 놓으면 전체화면이 아니라 제자리로", on(one), say())
-        pullAndHold(60f)
-        check("S15", "오른쪽으로 조금 끌고 멈췄다 놓으면 제자리로", on(one), say())
-        // (called back in the middle of its way there)
-        val g0 = lay().handle!!
-        drag(g0.cx, g0.cy, g0.cx - 110f, g0.cy, steps = 5, settleMs = 60)
-        val under = motion.expand.value
-        back()
-        settle(1500)
-        check("S15", "전체화면으로 가는 길에 뒤로: 제자리로", under > 0f && under < 1f && on(one), "under=$under " + say())
-        motion.toggleLyrics()
-        settle(1500)
-        check("S15", "가사를 열면 2/3로", on(two) && motion.lyrics.value == 1f, say())
-        lay().let { l -> check("S15", "2/3에서 플레이어와 가사가 1:1", kotlin.math.abs(l.plateau.w - l.pane.w / 2f) < 40f && l.lyrics.l >= l.pane.cx - 0.5f && l.cover.r <= l.pane.cx + 0.5f, "pane=${l.pane} plateau=${l.plateau} lyrics=${l.lyrics}") }
-        handle(w * 0.55f)
-        check("S15", "가사가 열려 있으면 가운데에서 놓았을 때 가까운 제자리로", on(one) && motion.lyrics.value == 1f, say())
-        handle(w * 0.4f)
-        check("S15", "가사가 열려 있으면 2/3로", on(two), say())
-        handle(SplitShare.SIDE_MIN - 60f)
-        check("S15", "가사가 열린 채 전체화면 쪽으로 조금 끌다 놓아도 정확히 1:2", on(two), say())
-        flick(-60f)
-        check("S15", "가사가 열린 2/3에서 왼쪽으로 튕겨도 2/3 그대로", on(two) && motion.lyrics.value == 1f, say())
-        motion.toggleLyrics()
-        settle(1500)
-        check("S15", "손으로 놓은 2/3에서 가사를 닫으면 제자리로, 기억도 제자리", on(one) && motion.lyrics.value == 0f && kotlin.math.abs(prefs.getFloat(key, -1f) - one) < 1e-3f, say())
-        motion.toggleSheet()
-        settle(1500)
-        check("S15", "다음 재생을 열어도 2/3로", on(two) && motion.sheet.value == 1f, say())
-        // (the whole window with the queue, the queue closed there: the player alone comes back to a line of its own)
-        handle(2f, steps = 24)
-        motion.toggleSheet()
-        settle(1500)
-        back()
-        settle(1200)
-        check("S15", "전체화면에서 다음 재생을 닫고 돌아오면 제자리", on(one) && motion.sheet.value == 0f, say())
-        // (and what an earlier build remembered: 1/3 and 1/2)
-        for (bad in listOf(SplitShare.max(w), two, 0.45f, 1f / 3f, 0.5f)) {
-            resize(h, w)
-            prefs.edit().putFloat(key, bad).commit()
-            resize(h, w)
-            settle(900)
-            check("S15", "어긋나게 저장된 비율($bad)은 불러올 때 바로잡음", on(one), say())
-        }
-
-        fun set(on: Boolean) = com.oneuibook.siren.next.settings.Looks.set(prefs, com.oneuibook.siren.next.settings.Looks.PANEL_EXPAND, on)
-        set(true)
-        try {
-            settle(600)
-            check("S16", "처음: 플레이어 제자리", on(one), say())
-            val pv = lay().preview
-            tap(pv.cx, pv.cy)
-            settle(1500)
-            check("S16", "가사를 열면 2/3까지만", on(two) && motion.lyrics.value == 1f, say())
-            val aa = textAt("Aa")
-            if (aa != null) tap(aa.first - 38f, aa.second)
-            settle(2400)
-            check("S16", "거기서 대기열을 열면 전체화면, 가사 옆에", motion.expand.value == 1f && motion.lyrics.value == 1f && motion.second == Panel.QUEUE && motion.pane2.value == 1f, say())
-            back()
-            settle(2000)
-            check("S16", "뒤로: 대기열이 닫히고 2/3로, 가사는 그대로", on(two) && motion.second == null && motion.lyrics.value == 1f, say())
-            back()
-            settle(1800)
-            check("S16", "뒤로: 가사가 닫히고 제자리로", on(one) && motion.lyrics.value == 0f && motion.open.value == 1f, say())
-            val pl = lay().plateau
-            drag(pl.cx, pl.t + 20f, pl.cx, h * 0.25f, steps = 24, settleMs = 1800)
-            check("S16", "곡 정보를 손으로 올려도 2/3까지만", on(two) && motion.sheet.value == 1f && motion.info, say())
-            back()
-            settle(1800)
-            check("S16", "곡 정보를 닫으면 제자리로", on(one) && motion.sheet.value == 0f, say())
-            motion.toggleSheet()
-            settle(1500)
-            check("S16", "대기열을 열면 전체화면이 아니라 2/3까지만", on(two) && motion.sheet.value == 1f && !motion.info, say())
-            motion.toggleLyrics()
-            settle(2400)
-            check("S16", "거기서 가사를 열면 전체화면, 대기열 옆에", motion.expand.value == 1f && motion.openPanels == 2, say())
-            back()
-            settle(2000)
-            check("S16", "뒤로: 2/3로, 대기열은 그대로", on(two) && motion.second == null && motion.openPanels == 1, say())
-            back()
-            settle(1800)
-            check("S16", "닫으면 제자리로", on(one) && motion.openPanels == 0, say())
-        } finally { set(false) }
-        handle(w * 2f / 3f)
-        settle(600)
-    }
-
     /** A split window: the player beside the pages, the handle to the full window and back, past the end it closes. */
     protected fun splitChecks() {
         at(0f)
@@ -1899,47 +1788,11 @@ abstract class BehaviourRig {
             tabletPanes()
             at(1f)
             val s0 = share()
-            val lines = SplitShare.lines(kind(), spec())
-            if (lines.isNotEmpty()) {
-                // (2.0.0 b68 item 27, user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개": let go, the handle glides to the
-                // nearer line; was free, any ratio kept. 12-27, "529dp": with nothing open there is one, the player's own place)
-                val h0 = lay().handle!!
-                // (slowly: let go moving on to the left it takes the whole window, S15)
-                drag(h0.cx, h0.cy, h0.cx - w * 0.22f, h0.cy, steps = 90)
-                settle(700)
-                val saved = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getFloat("split_share_${w.toInt()}", -1f)
-                check("S7", "태블릿: 핸들을 놓으면 제자리로 돌아오고 기억됨", kotlin.math.abs(share() - lines[0]) < 1e-3f && motion.expand.value == 0f &&
-                    motion.open.value >= 0.99f && kotlin.math.abs(saved - share()) < 1e-3f, "share $s0 → ${share()} saved $saved")
-                val h2 = lay().handle!!
-                drag(h2.cx, h2.cy, h2.cx + w * 0.06f, h2.cy, steps = 24)
-                settle(700)
-                check("S7", "태블릿: 조금만 끌고 놓아도 제자리로 돌아감", kotlin.math.abs(share() - lines[0]) < 1e-3f, "share ${share()}")
-                val h3 = lay().handle!!
-                drag(h3.cx, h3.cy, h3.cx + w * 0.22f, h3.cy, steps = 24)
-                settle(700)
-                check("S7", "태블릿: 반대로 끌어도 제자리로 돌아감", kotlin.math.abs(share() - lines[0]) < 1e-3f && motion.expand.value == 0f, "share ${share()}")
-                // (item 27, user "탭 플레이어가 1/3인데 가사 누르면 자동으로 2/3 연장되면서 가사 나오게"; item 21: there the
-                // lyrics open beside the cover; 2.5.0 round T3: half and half, so 1:1:1 with the pages)
-                motion.toggleLyrics()
-                settle(1200)
-                val wl = lay()
-                // (12-12 "계속 1:2 연속성": the 2/3 pane is cut in half, so each of the three is about a third of the window,
-                // the pages' third less the handle's few dp)
-                val half = wl.pane.l + wl.pane.w / 2f
-                check("S7b", "태블릿에서 가사 열면 플레이어가 2/3로 넓어지고 페이지 | 커버 | 가사 1:1:1",
-                    kotlin.math.abs(share() - lines[1]) < 1e-3f && wl.lyrics.l >= half - 0.5f && wl.cover.r <= half + 0.5f &&
-                        kotlin.math.abs(wl.pane.l - w / 3f) < 4f && wl.plateau.r <= half + 0.5f, "share ${share()} pane=${wl.pane} cover=${wl.cover} lyrics=${wl.lyrics} plateau=${wl.plateau}")
-                motion.toggleLyrics()
-                settle(1500)
-                check("S7b", "가사 닫으면 플레이어 제자리로 돌아감", kotlin.math.abs(share() - lines[0]) < 1e-3f, "share ${share()}")
-                tabletLines()
-            } else {
-                val h0 = lay().handle!!
-                drag(h0.cx, h0.cy, h0.cx + 160f, h0.cy)
-                val saved = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getFloat("split_share_${w.toInt()}", -1f)
-                check("S7", "태블릿: 핸들로 비율 조절, 기억됨", share() < s0 - 0.05f && motion.open.value >= 0.99f && kotlin.math.abs(saved - share()) < 1e-3f,
-                    "share $s0 → ${share()} saved $saved")
-            }
+            val h0 = lay().handle!!
+            drag(h0.cx, h0.cy, h0.cx + 160f, h0.cy)
+            val saved = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getFloat("split_share_${w.toInt()}", -1f)
+            check("S7", "태블릿: 핸들로 비율 조절, 기억됨", share() < s0 - 0.05f && motion.open.value >= 0.99f && kotlin.math.abs(saved - share()) < 1e-3f,
+                "share $s0 → ${share()} saved $saved")
         }
         val h1 = lay().handle!!
         drag(h1.cx, h1.cy, w - 8f, h1.cy, steps = 16)
@@ -2099,6 +1952,8 @@ abstract class BehaviourRig {
             pageChecks()
             playFromList()
             if (kind().split) splitChecks() else playerChecks()
+            // (12-28: the player over a tablet's whole window, which comes from the bar and not from a split beside the pages)
+            if (kind() == WindowKind.TABLET_WIDE) { tabletPanes(); motion.dropSecond(); motion.info = false }
             gestureChecks()
             menuChecks()
         }
@@ -2220,7 +2075,8 @@ abstract class BehaviourRig {
         at(1f)
         val l = lay()
         val c = l.cover
-        if (kind() != WindowKind.PHONE_SIDE && kind() != WindowKind.SHORT_SIDE) {
+        // (two columns, a tablet's whole window too since 12-28: a tap on the cover opens the lyrics beside it, G4, and it does not go sideways)
+        if (kind() != WindowKind.PHONE_SIDE && kind() != WindowKind.SHORT_SIDE && kind() != WindowKind.TABLET_WIDE) {
             // G7 (Ally QA 12-06: after a quick tap on the cover it stayed risen, 3.5 % bigger, for good; in the full window
             // that put the cover's edge and its melt about 10dp further right than 0.20.0's): a quick tap leaves the cover
             // as it was (old: the rise starts only as the long press counts, and goes back on letting go)
@@ -2420,19 +2276,7 @@ abstract class BehaviourRig {
                     if (route != null) app.browse.back()
                 }
             }
-            at(1f)
-            val pl = lay().plateau
-            val who = textIn("IVE", pl)
-            if (who == null) check("G3", "플래토 아티스트 이름 보임", false, allTexts())
-            else {
-                tap(who.first, who.second)
-                settle(900)
-                val top = app.browse.stack().lastOrNull()
-                check("G3", "아티스트 이름 누르면 아티스트 페이지로, 플레이어 내려감",
-                    top is com.oneuibook.siren.next.browse.Route.Artist && (if (kind().split) motion.expand.value <= 0.01f else motion.open.value <= 0.01f),
-                    "top=$top open=${motion.open.value} expand=${motion.expand.value}")
-                if (top != null) app.browse.back()
-            }
+            artistChecks()
             if (kind().split) {
                 at(1f, 0f)
                 val c2 = lay().cover
@@ -2500,7 +2344,25 @@ abstract class BehaviourRig {
                 check("G6", "두 칸: 커버를 길게 눌렀다 떼도 가사가 열림", held && motion.lyrics.value <= 0.01f, "held=$held now=${motion.lyrics.value}")
             }
         }
+        if (kind() == WindowKind.TABLET_WIDE) artistChecks()
         at(1f, if (kind().split) 1f else 0f)
+    }
+
+    /** G3: the artist's name on the player goes to the artist's page. */
+    private fun artistChecks() {
+        at(1f)
+        val pl = lay().plateau
+        val who = textIn("IVE", pl)
+        if (who == null) check("G3", "플래토 아티스트 이름 보임", false, allTexts())
+        else {
+            tap(who.first, who.second)
+            settle(900)
+            val top = app.browse.stack().lastOrNull()
+            check("G3", "아티스트 이름 누르면 아티스트 페이지로, 플레이어 내려감",
+                top is com.oneuibook.siren.next.browse.Route.Artist && (if (kind().split) motion.expand.value <= 0.01f else motion.open.value <= 0.01f),
+                "top=$top open=${motion.open.value} expand=${motion.expand.value}")
+            if (top != null) app.browse.back()
+        }
     }
 
     protected fun queueChecks() {
@@ -3389,9 +3251,9 @@ class BehaviourTest : BehaviourRig() {
         boot(411f, 891f)
         // (BEH_SPLIT: the 폴드 울트라's inner screen on its side only, a split, for a quick look at the split's checks)
         if (System.getenv("BEH_SPLIT") != null) { device("fold_ultra", 823f, 707f); windows(823f to 707f); done(); return }
-        // (BEH_TABLET: the tablet only, its split's handle and panes; "panes": the panes on its side alone, for a quick look)
-        if (System.getenv("BEH_TABLET") == "panes") { device("tablet", 1400f, 876f); resize(1400f, 876f); tabletPanes(); tabletLines(); done(); return }
-        if (System.getenv("BEH_TABLET") != null) { device("tablet", 1400f, 876f); windows(876f to 1400f, 1400f to 876f); done(); return }
+        // (BEH_TABLET: the tablet only, its split and its panes; "panes": the panes on its side alone, for a quick look)
+        if (System.getenv("BEH_TABLET") == "panes") { device("tablet", 1400f, 876f); resize(1400f, 876f); tabletPanes(); done(); return }
+        if (System.getenv("BEH_TABLET") != null) { device("tablet", 1400f, 876f); windows(876f to 1400f, 1400f to 876f, 1100f to 876f); done(); return }
         // (BEH_CE: the phone's cover-photo checks only)
         if (System.getenv("BEH_CE") != null) { device("phone", 891f, 411f); resize(411f, 891f); coverEditChecks(); done(); return }
         device("phone", 891f, 411f)
@@ -3409,7 +3271,8 @@ class BehaviourTest : BehaviourRig() {
         windows(475f to 751f, 704f to 933f, 933f to 704f)
         foldChecks(933f to 704f, 475f to 751f)
         device("tablet", 1400f, 876f)
-        windows(876f to 1400f, 1400f to 876f)
+        // (and beside another app: the split, which a tablet's whole window has no more since 12-28)
+        windows(876f to 1400f, 1400f to 876f, 1100f to 876f)
         done()
     }
 }

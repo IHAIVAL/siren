@@ -352,9 +352,10 @@ private fun WideHead(title: String, spotImage: String?, shown: ArtistLook.Shown?
                      pageW: androidx.compose.ui.unit.Dp, win: Win, scrolled: () -> Float) {
     val look = LocalLook.current
     val h = min(pageW * 1.15f, (win.h * 0.62f).dp)
-    Box(Modifier.fillMaxWidth().height(h).clipToBounds().testTag(TAG_ARTIST_PHOTO)) {
+    val lead = coverLead()
+    Box(Modifier.fillMaxWidth().height(h + lead).clipToBounds().testTag(TAG_ARTIST_PHOTO)) {
         // (read while drawing only: a scroll moves the layer without composing the head again)
-        Box(Modifier.matchParentSize().graphicsLayer { translationY = scrolled().coerceAtLeast(0f) * PHOTO_LAG }.testTag(TAG_ARTIST_PHOTO_LAYER)) {
+        Box(Modifier.matchParentSize().graphicsLayer { translationY = scrolled().coerceAtLeast(0f) * PHOTO_LAG }.padding(top = lead).testTag(TAG_ARTIST_PHOTO_LAYER)) {
             val hero = shown?.hero
             if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
             if (hero != null) KeptImage(hero, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter, KeptPics.HERO_SIDE)
@@ -372,7 +373,7 @@ private fun WideHead(title: String, spotImage: String?, shown: ArtistLook.Shown?
             }
         }
         // the melt: the photo's lowest 35% into the page's colour, no line between them
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.65f to look.bg.copy(alpha = 0f), 1f to look.bg)))
+        Box(Modifier.matchParentSize().padding(top = lead).background(Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.65f to look.bg.copy(alpha = 0f), 1f to look.bg)))
         LogoOrName(title, shown, pageW, Modifier.align(Alignment.BottomCenter), bottom = 14.dp)
     }
 }
@@ -458,7 +459,8 @@ private fun Color.toArgb(): Int = ((alpha * 255 + 0.5f).toInt() shl 24) or ((red
  */
 @Composable
 internal fun StatusIcons(light: Boolean?, full: Boolean) {
-    val want = if (full) light else null
+    // (nor beside the tablet's column: the page's card begins under the bar, the ground is behind that)
+    val want = if (full && LocalPageHead.current.startNow == null) light else null
     // (2.0.1: said through StatusInk, so the player over the bar and the app's theme are weighed in one place)
     DisposableEffect(want) {
         if (want == null) return@DisposableEffect onDispose {}

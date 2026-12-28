@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -32,8 +31,8 @@ internal class ColumnFold(private val motion: PlayerMotion, val leaves: Boolean,
     /** Its own button: open over a page it goes away again, and stays folded or not as it was. */
     fun turn() { if (over) shut() else { folded = !folded; keep(folded) } }
 
-    /** The player is up, on its way there, or in the finger's hand anywhere over its bar: the column that [leaves] has no place now. */
-    val away: Boolean get() = leaves && motion.open.targetValue > 0f
+    /** What plays stands beside the page, or is on its way there ([SidePane]): the column that [leaves] has no place now. */
+    val away: Boolean get() = leaves && motion.aside.targetValue > 0f
 
     /** It is open over the page, the player beside that. */
     var over by mutableStateOf(false)
@@ -52,6 +51,9 @@ internal class ColumnFold(private val motion: PlayerMotion, val leaves: Boolean,
     fun cleared(): Float = left.value.coerceIn(0f, 1f)
     /** How far it has gone out at the window's left itself, 0 .. 1. */
     fun gone(): Float = cleared() * (1f - drawn.value.coerceIn(0f, 1f))
+
+    /** How much it is a card of its own over the page, 0 .. 1. */
+    fun floats(): Float = cleared() * drawn.value.coerceIn(0f, 1f)
 
     @Composable
     fun Runs() {
@@ -77,6 +79,3 @@ internal class ColumnFold(private val motion: PlayerMotion, val leaves: Boolean,
         const val PREF = "library_column_folded"
     }
 }
-
-/** How far the pages have the place of the column that went for the player ([ColumnFold.cleared]), for the row that plays under it: it goes with it. */
-internal val LocalColumnGone = staticCompositionLocalOf<() -> Float> { { 0f } }

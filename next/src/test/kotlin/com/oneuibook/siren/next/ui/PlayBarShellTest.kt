@@ -6,8 +6,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.PlateauRows
-import com.oneuibook.siren.next.state.Panel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 
 /**
  * What plays along the foot of a tablet on its side while the player is down, in the whole app (user card 2026-12-27 10:32 KST
@@ -25,8 +26,8 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "ko-w1400dp-h1400dp-night-mdpi")
 class PlayBarShellTest : TabletRig() {
     private fun bar(): LBox? = boxes(PlayBar.TAG).singleOrNull()
-    /** The column's foot as it is seen, its shape cut over the row, dp. */
-    private fun columnFoot(): Float = tagged(TAG_COLUMN).last().let { box(it).b - it.config[ColumnFoot]() }
+    /** The column fills the window's left side, from its very top to its foot (12-28; a card that ended over the row before). */
+    private fun fills(what: String) = box(tagged(TAG_COLUMN).last()).let { assertTrue("$what: the column $it", it.l == 0f && it.t == 0f && abs(it.b - h) < 0.6f) }
     private fun button(name: Int): LBox = bar()!!.let { b ->
         fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::all)
         all(tagged(PlayBar.TAG).single()).first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(name)) == true }.let(::box).also { assertTrue("$it in $b", it.l >= b.l && it.r <= b.r && it.t >= b.t && it.b <= b.b) }
@@ -36,16 +37,39 @@ class PlayBarShellTest : TabletRig() {
     @Test fun itStandsAlongTheFootWhileThePlayerIsDown() {
         tablet(); at(0f); look(whole)
         val b = bar()!!
-        assertEquals("as wide as the window", LBox(10f, h - 10f - PlateauRows.LINE_H, w - 10f, h - 10f), b)
-        assertEquals("the column ends over it", b.t - 10f, columnFoot(), 0.5f)
+        assertEquals("as wide as the window, at its foot", LBox(PlayBar.SIDE, h - PlayBar.room(spec()), w - PlayBar.SIDE, h - PlayBar.foot(spec())), b)
+        assertTrue("a finger has room on it: $b", b.h >= 48f)
+        fills("behind it")
         for (n in listOf(R.string.a11y_shuffle, R.string.a11y_previous, R.string.a11y_play, R.string.a11y_next, R.string.a11y_repeat, R.string.set_lyrics, R.string.lyrics_queue, R.string.a11y_more))
             button(n).let { assertTrue("a finger has room on it: $it", it.w >= 48f && it.h >= 48f) }
         at(1f); look(whole)
-        assertEquals("not beside the player", null, bar())
-        assertEquals("the column goes to the foot there", h - 10f, columnFoot(), 0.5f)
-        // (nothing plays: there is none, and the column has the foot)
+        assertEquals("not under the player", null, bar())
+        // (nothing plays: there is none)
         at(0f); app.store.update { it.copy(track = null) }; settle(900)
-        assertEquals(null, bar()); assertEquals(h - 10f, columnFoot(), 0.5f)
+        assertEquals(null, bar()); fills("with nothing playing")
+        done()
+    }
+
+    /**
+     * It has a place of its own (12-28 "아래 재생바도 플로팅이 아니라 분리하고"): the ground from the window's one side to the other, the page
+     * ending over it, nothing of the page behind it, and no finger beside its buttons reaching the page.
+     */
+    @Test fun thePageEndsOverIt() {
+        tablet(); at(0f)
+        val strip = h - PlayBar.room(spec())
+        val a = look(whole)
+        // (scrolled, everything in the page's card is another; the ground and the row are not)
+        down(w * 0.6f to h * 0.6f); move(0f, -160f, 10); up(); settle(1200)
+        val b = look(whole)
+        var off = 0; var n = 0; var y = strip + 2f
+        while (y < h) { var x = 1f; while (x < w) { n++; if (apart(a.at(x, y), b.at(x, y)) > 9 && x !in w * 0.3f..w * 0.7f) off++; x += 3f }; y += 3f }
+        assertTrue("$off of $n places on the ground are another", off <= n / 400)
+        // (left of the page, over it and under it the one ground: no step at the column's end)
+        for (x in listOf(LibraryColumn.NAMED_W - 2f, LibraryColumn.NAMED_W + 30f)) assertTrue("the ground at $x", apart(a.at(x, h - 1.5f), a.at(x + 3f, h - 1.5f)) <= 6)
+        val inPage = (0 until 40).sumOf { i -> (0 until 40).count { k -> val px = w * 0.3f + i * 20f; val py = 60f + k * (strip - 70f) / 40f; apart(a.at(px, py), b.at(px, py)) > 9 } }
+        assertTrue("the page has gone on: $inPage", inPage > 60)
+        tap(w - 3f, h - PlayBar.room(spec()) / 2f); settle(900)
+        assertTrue("no tile is behind it", m.stack().isEmpty() && motion.open.value == 0f)
         done()
     }
 
@@ -64,24 +88,18 @@ class PlayBarShellTest : TabletRig() {
         done()
     }
 
-    /** Its names and its body open the player beside the pages; it goes out as that comes, and the column goes down with it. */
-    @Test fun aTapOpensThePlayer() {
-        tablet(); at(0f)
+    /** Its cover, its names and its body open what plays beside the page, and shut it again; the player stays down, and the row and the column where they are. */
+    @Test fun aTapOpensWhatPlays() {
+        tablet(); at(0f); val stood = bar()
         // (its cover, its names, and where it has nothing: between those and ＋)
         val art = PlayBar.spot(spec()).art
-        for (x in listOf(art.cx, art.r + 40f, button(R.string.a11y_more).l - 80f)) {
-            at(0f)
-            val foot = arrayListOf(columnFoot())
+        for (x in listOf(art.cx, art.r + 40f, button(R.string.a11y_more).l - 80f)) for (open in listOf(true, false)) {
             down(x to art.cy); frame(2); up()
-            repeat(120) { frame(); foot += columnFoot() }
+            repeat(60) { frame(); fills("on the way"); assertEquals(stood, bar()) }
             settle(600)
-            assertEquals("at $x it opens the player", 1f, motion.open.value, 0.001f)
-            assertEquals("beside the pages", 0f, motion.expand.value, 0.001f)
-            assertTrue("the column's foot goes one way: $foot", foot.zipWithNext().all { (a, b) -> b >= a - 0.5f && b - a < 30f } && foot.last() - foot.first() > 80f)
+            assertEquals("at $x, open $open", if (open) SideTab.NOW else null, motion.asideOpen)
+            assertEquals("the player stays down", 0f, motion.open.value, 0f)
         }
-        motion.run(motion.open, 0f)
-        val back = arrayListOf(columnFoot()); repeat(120) { frame(); back += columnFoot() }; settle(600)
-        assertTrue("and back: $back", back.zipWithNext().all { (a, b) -> b <= a + 0.5f && a - b < 30f } && bar() != null)
         done()
     }
 
@@ -132,7 +150,7 @@ class PlayBarShellTest : TabletRig() {
     /** The lyrics' button and the queue's open that alone beside the pages, and leave the player down (12-28; what they open: [SidePaneShellTest]). */
     @Test fun itsLyricsAndQueueLeaveThePlayerDown() {
         tablet()
-        for ((name, panel) in listOf(R.string.set_lyrics to Panel.LYRICS, R.string.lyrics_queue to Panel.QUEUE)) {
+        for ((name, panel) in listOf(R.string.set_lyrics to SideTab.LYRICS, R.string.lyrics_queue to SideTab.QUEUE)) {
             at(0f); press(name); settle(1200)
             assertEquals("the player stays down", 0f, motion.open.value, 0f)
             assertEquals(panel, motion.asideOpen); assertTrue("the row stays", bar() != null)
@@ -177,7 +195,7 @@ class PlayBarShellTest : TabletRig() {
         move(0f, -400f, 30) { seen += motion.at(motion.open) }
         assertTrue("with the finger: $seen", seen.zipWithNext().all { (x, y) -> y >= x } && seen.last() in 0.4f..0.6f)
         up(); settle(1200)
-        assertEquals(1f, motion.open.value, 0.001f)
+        assertEquals(1f, motion.open.value, 0.001f); assertEquals("over the whole window", 1f, share(), 0f)
         // (a little way, and it goes back)
         at(0f); down(art.cx to art.cy); frame(2); move(0f, -40f, 20); repeat(12) { frame() }; up(); settle(1200)
         assertEquals(0f, motion.open.value, 0.001f); assertTrue(bar() != null)

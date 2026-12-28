@@ -56,6 +56,8 @@ internal class PageLife(internal val flow: PageFlow, val me: Shown) {
     var box: LayoutCoordinates? = null
     /** What the page reads, asks for and waits for. */
     val starts = PageStarts().also { it.look(covered, spread = false) }
+    /** Its way beside the tablet's column ([PageTurn]); null: it has none of its own. */
+    var turn by mutableStateOf<PageTurn.Of?>(null)
     /** The player was over it when it was last looked at. */
     private var beneath = false
     private fun under() = Snapshot.withoutReadObservation { flow.kept == me || flow.beneath }

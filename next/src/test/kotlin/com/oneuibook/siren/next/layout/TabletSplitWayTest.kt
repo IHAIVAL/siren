@@ -127,12 +127,13 @@ class TabletSplitWayTest {
         assertEquals("and in the one the tablet has", 421.5f, pane(windows[3]), 0.5f)
     }
 
-    /** "가사 폈을때 1대1" (12-27): with the lyrics or the queue open the player and that are as wide, a third of the window each. */
+    /** "가사 폈을때 1대1" (12-27): with the lyrics or the queue open the player and that are as wide, and so is the page (12-28). */
     @Test fun aPanelIsAsWideAsThePlayer() {
         for (win in windows) for (panel in listOf(Progress(open = 1f, lyrics = 1f), Progress(open = 1f, sheet = 1f))) {
             val l = Layout.compute(win, panel, lines(win)[1], stripShow = StripShow.AUTO)
-            val third = (win.w - SplitShare.BAND) / 3f
-            assertEquals("the pages", third, l.pages!!.w, 0.1f)
+            // (12-28: of what the library's column beside the page leaves; it was a third of the window, the column in the page's)
+            val third = SplitShare.third(win)
+            assertEquals("the pages", third + LibraryColumn.RAIL_W, l.pages!!.w, 0.1f)
             assertEquals("the player", third, l.cover.w, 0.1f); assertEquals(l.pane.l, l.cover.l, 0.1f)
             if (panel.lyrics > 0f) assertEquals("the lyrics", l.pane.l + third * 1.5f, l.lyrics.cx, 0.1f)
             else { assertEquals("the queue", l.pane.l + third, l.sheetPanel.l, 0.1f); assertEquals(l.pane.r, l.sheetPanel.r, 0.1f) }

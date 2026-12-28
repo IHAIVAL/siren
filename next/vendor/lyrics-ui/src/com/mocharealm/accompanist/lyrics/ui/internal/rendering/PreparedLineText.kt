@@ -513,7 +513,7 @@ internal fun DrawScope.drawCaption(
         drawText(layout, activeColor)
         return
     }
-    val dim = activeColor.copy(alpha = activeColor.alpha * FocusedRowUnlitAlpha)
+    val dim = activeColor.copy(alpha = activeColor.alpha * activeColor.unlit)
     // (Siren, b68 K2: a device measures the lines without the caption's lit part)
     if (k <= 0f || LyricsHooks.out(LyricsHooks.PROBE_NO_CAPTION_FILL)) drawText(layout, dim)
     else drawCaptionLit(layout, activeColor, dim, k)

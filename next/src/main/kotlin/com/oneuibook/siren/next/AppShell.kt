@@ -101,7 +101,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
     LaunchedEffect(Fonts.dropped) { if (Fonts.dropped) { app.say(activity.getString(com.oneuibook.siren.next.R.string.font_file_dropped)); Fonts.toldDropped() } }
     var split by remember { mutableStateOf(false) }
     val pm = remember {
-        PlayerMenus(app, activity, menus, openQueue = { if (motion.asideFits && motion.open.targetValue <= 0f) motion.openAside(Panel.QUEUE) else motion.openQueue() }, leave = {
+        PlayerMenus(app, activity, menus, openQueue = { if (motion.asideFits && motion.open.targetValue <= 0f) motion.openAside(com.oneuibook.siren.next.ui.SideTab.QUEUE) else motion.openQueue() }, leave = {
             motion.run(motion.sheet, 0f)
             if (split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
         })
@@ -163,7 +163,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
     }
     // (12-12 item 4: a file opened from another app plays, and the player opens for it)
     val fileOpened by DefaultApp.openPlayer.collectAsState()
-    LaunchedEffect(fileOpened) { if (fileOpened) { DefaultApp.opened(); motion.run(motion.open, 1f) } }
+    LaunchedEffect(fileOpened) { if (fileOpened) { DefaultApp.opened(); if (motion.asideFits) motion.openAside(com.oneuibook.siren.next.ui.SideTab.NOW) else motion.run(motion.open, 1f) } }
     // (user 12-23: the Siren this device was the remote of is gone, so the player that showed it closes)
     val remoteLeft by app.link.remote.left.collectAsState()
     LaunchedEffect(remoteLeft) { if (remoteLeft) { app.link.remote.leftSeen(); motion.shut() } }
@@ -176,6 +176,15 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             com.oneuibook.siren.next.widget.WidgetOpen.taken()
             if (app.store.value.track == null) kotlinx.coroutines.withTimeoutOrNull(com.oneuibook.siren.next.widget.WidgetOpen.WAIT_MS) { app.store.state.first { it.track != null } }
             if (app.store.value.track == null) return@collectLatest
+            // (beside a tablet's page there is a panel for each of the three)
+            if (motion.asideFits && motion.open.targetValue <= 0f) {
+                motion.openAside(when (ask) {
+                    com.oneuibook.siren.next.widget.WidgetOpen.Target.PLAYER -> com.oneuibook.siren.next.ui.SideTab.NOW
+                    com.oneuibook.siren.next.widget.WidgetOpen.Target.LYRICS -> com.oneuibook.siren.next.ui.SideTab.LYRICS
+                    com.oneuibook.siren.next.widget.WidgetOpen.Target.QUEUE -> com.oneuibook.siren.next.ui.SideTab.QUEUE
+                })
+                return@collectLatest
+            }
             motion.run(motion.open, 1f).join()
             when (ask) {
                 com.oneuibook.siren.next.widget.WidgetOpen.Target.PLAYER -> {}
@@ -221,6 +230,16 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         // dragged away by its handle it stays away until the music bar or a song brings it back (b19 item 6)
         val hasTrack = s.track != null
         LaunchedEffect(kind.split, hasTrack) { if (kind.split && hasTrack && motion.open.targetValue < 1f) motion.run(motion.open, 1f) }
+        // (a foldable's user turns its sidebar on with the player beside the pages: that place is the panel's now, so what plays stands in it,
+        // and the player does not come over the page the switch is on)
+        val besideIt = remember { booleanArrayOf(false) }
+        LaunchedEffect(kind) {
+            if (besideIt[0] && com.oneuibook.siren.next.layout.LibraryColumn.leaves(win) && motion.open.targetValue > 0f && motion.expand.targetValue <= 0f) {
+                motion.openAside(when { motion.sheet.targetValue > 0f -> com.oneuibook.siren.next.ui.SideTab.QUEUE; motion.lyrics.targetValue > 0f -> com.oneuibook.siren.next.ui.SideTab.LYRICS; else -> com.oneuibook.siren.next.ui.SideTab.NOW })
+                motion.aside.snapTo(1f); motion.open.snapTo(0f)
+            }
+            besideIt[0] = kind == WindowKind.FOLD_SPLIT
+        }
         // (user 12-06 05:52 KST, "전체화면에서 접으면 => 플레이어 / 스플릿뷰에서 접으면 => 탐색메뉴": folded out of the split,
         // where the player stood beside the pages, the pages stay and the music bar is under them; folded out of the full
         // window the player stays. Unfolded again the rule above opens it beside the pages, or the full window is still
@@ -312,7 +331,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         // (a tablet on its side has the library's column at its left in place of the tabs, an unfolded foldable until the player comes)
         val column = com.oneuibook.siren.next.ui.rememberColumnWay(kind, win, motion, app.browse.prefs)
         // (what the row's lyrics and queue buttons open stands at its right, with the player down)
-        val aside = com.oneuibook.siren.next.ui.SidePane.way(motion, win, column != null, hasTrack || m.opening != null)
+        val aside = com.oneuibook.siren.next.ui.SidePane.way(motion, m.prefs, win, column != null, hasTrack || m.opening != null)
         val spot = remember(win) { { com.oneuibook.siren.next.ui.Dock.spot(win, barFolded.value && app.browse.nav.collapses.value) } }
         val lift = remember(spot) { { dy: Float -> motion.drag(motion.open, -dy / com.oneuibook.siren.next.layout.Layout.openTravel(spot())); Unit } }
         // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or pulled far enough when not flung down)
@@ -329,18 +348,18 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         // (the app under the menus is recorded: their glass blurs it, old GlassMenu over Glass.Backdrop. Ally QA 12-06: the
         // old sheets were frosted with the cover's colours in them, Next's plain white)
         val appBack = rememberHazeState()
-        // (the column a foldable's user has open over a page shuts for a finger on the player too, and that does there what it does)
+        // (the column a foldable's user has open over a page shuts for a finger beside that too, and that does there what it does)
         val drawer = column?.fold?.takeIf { it.leaves }
-        Box(Modifier.fillMaxSize().glassSource(appBack).then(if (drawer == null) Modifier else Modifier.pointerInput(drawer) { awaitEachGesture {
+        Box(Modifier.fillMaxSize().glassSource(appBack).then(if (drawer == null) Modifier else Modifier.pointerInput(drawer, win) { awaitEachGesture {
             val at = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
-            if (drawer.over && at.x > drawer.edge * density) drawer.shut()
+            if (drawer.over && (at.x > drawer.edge * density || at.y > size.height - com.oneuibook.siren.next.ui.PlayBar.room(win) * density)) drawer.shut()
         } })) {
             // (the pages make room for the player beside them once it is there, not on its way: b32 item 2; the music bar
             // is drawn until the player growing out of it covers it)
             val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }
             PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }, keepPages = true) { mod, room ->
                 val lines = remember(win) { com.oneuibook.siren.next.layout.SplitShare.pageWidths(kind, win) }
-                val besideW by remember(room, lines, column) { androidx.compose.runtime.computedStateOf { room.beside().let { column?.rest(it) ?: com.oneuibook.siren.next.browse.SplitMove.rest(it, lines) } } }
+                val besideW by remember(room, lines, column) { androidx.compose.runtime.computedStateOf { if (!kind.split) 0f else room.beside().let { column?.rest(it) ?: com.oneuibook.siren.next.browse.SplitMove.rest(it, lines) } } }
                 remember(room, column) { column?.beside(room) }
                 val move = remember(besideW, motion, lines, room, column, column?.fold?.folded) {
                     if (besideW <= 0f) null else column?.move(besideW, room.beside) ?: com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines, room.beside)
@@ -352,8 +371,8 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                 }
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
                     Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured, pageW = room.now, column = column,
-                        row = { back ->
-                            com.oneuibook.siren.next.ui.PlayBar(app, win, motion, back, plateau, lift, letGo)
+                        row = {
+                            com.oneuibook.siren.next.ui.PlayBar(app, win, motion, plateau, lift, letGo)
                             com.oneuibook.siren.next.ui.SidePane(app, win, motion, plateau)
                         }, aside = aside) { motion.run(motion.open, 1f) }
                 }

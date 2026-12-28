@@ -10,9 +10,7 @@ import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
-import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.ContextKind
-import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.PlayContext
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
@@ -27,8 +25,9 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 
 /**
- * What the lyrics' and the queue's buttons of a tablet's play bar open, in the whole app: that alone, at the pages' right (user
- * 2026-12-28 11:29 KST "두개가 동시에 열리는데 이거이제그만해야하지 않나", 11:33 "누른 것만 열기"). In the window of the user's Tab S10+.
+ * The panel beside a tablet's page, in the whole app: what plays, its lyrics or the queue, one at a time (user 2026-12-28 11:33 KST
+ * "누른 것만 열기", 15:59 "아니지 이제 플레이어를 펼 필요가 없지..?", 16:00 "거기에 캔버스랑 앨범, 곡정보 볼수 있는 패널을 pc처럼"). In the window of the
+ * user's Tab S10+.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -54,13 +53,13 @@ class SidePaneShellTest : TabletRig() {
         val wide = pageEnd(); val names = column()!!; val foot = bar()!!
         assertEquals("nothing there", null, card())
         press(lyrics); settle(1500)
-        fun standsWith(p: Panel, tag: String, not: String) {
+        fun standsWith(p: SideTab, tag: String, not: String) {
             assertEquals("the player stays down", 0f, motion.open.value, 0f)
             assertEquals(p, motion.asideOpen)
             assertEquals("the bar is where it was", foot, bar())
             val c = card()!!; val b = SidePane.box(spec())
             assertEquals(b.l, c.l, 1f); assertEquals(b.t, c.t, 1f); assertEquals(b.r, c.r, 1f); assertEquals(b.b, c.b, 1f)
-            assertTrue("it ends over the bar", c.b < foot.t)
+            assertTrue("it ends over the bar", c.b <= foot.t + 0.5f)
             assertTrue("$tag in it", pane(tag)!!.let { it.l >= c.l - 0.5f && it.r <= c.r + 0.5f && it.t >= c.t - 0.5f && it.b <= c.b + 0.5f })
             assertEquals("and not the other", null, pane(not))
             assertEquals("the column keeps its names", names, column()!!, 1f)
@@ -68,14 +67,19 @@ class SidePaneShellTest : TabletRig() {
             // (a third of the window, 412dp with a rail in it, until 12-28)
             assertTrue("the page has room: ${pageEnd() - names}", pageEnd() - names > 540f)
         }
-        standsWith(Panel.LYRICS, SidePane.TAG_LINES, SidePane.TAG_QUEUE)
+        standsWith(SideTab.LYRICS, SidePane.TAG_LINES, SidePane.TAG_QUEUE)
         press(queue); settle(1500)
-        standsWith(Panel.QUEUE, SidePane.TAG_QUEUE, SidePane.TAG_LINES)
+        standsWith(SideTab.QUEUE, SidePane.TAG_QUEUE, SidePane.TAG_LINES)
         press(lyrics); settle(1500)
-        standsWith(Panel.LYRICS, SidePane.TAG_LINES, SidePane.TAG_QUEUE)
+        standsWith(SideTab.LYRICS, SidePane.TAG_LINES, SidePane.TAG_QUEUE)
         press(lyrics); settle(1500)
         assertEquals("its button again shuts it", null, motion.asideOpen); assertEquals(null, card())
         assertEquals("the page has the window again", wide, pageEnd(), 1f)
+        // (the bar's cover and names: what plays)
+        cover().let { tap(it.cx, it.cy) }; settle(1500)
+        standsWith(SideTab.NOW, SidePane.TAG_NOW, SidePane.TAG_LINES)
+        cover().let { tap(it.cx, it.cy) }; settle(1500)
+        assertEquals(null, motion.asideOpen); assertEquals(null, card())
         done()
     }
 
@@ -114,51 +118,68 @@ class SidePaneShellTest : TabletRig() {
         done()
     }
 
-    /** The bar opens the player over it with the same panel in the same place; down again it is there still; shut in the player it is gone. */
-    @Test fun thePlayerComesUpOverIt() {
+    /** Its large cover opens the player over the whole window; Back leads down again, straight, and then shuts the panel. */
+    @Test fun thePlayerComesOverTheWholeWindow() {
         users()
-        for (full in listOf(false, true)) {
-            Looks.set(app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE), Looks.PANEL_EXPAND, full); settle(300)
-            press(lyrics); settle(1500)
-            val stood = pane(SidePane.TAG_LINES)!!
-            cover().let { tap(it.cx, it.cy) }; settle(1800)
-            assertEquals("open", 1f, motion.open.value, 0.001f); assertEquals("beside the pages", 0f, motion.expand.value, 0.001f)
-            assertEquals("the lyrics in it", 1f, motion.lyrics.value, 0.001f)
-            assertEquals("half and half", lines()[1], share(), 0.001f)
-            assertEquals("not seen under it", null, card())
-            val there = pane(TAG_PAGE)!!
-            assertEquals("the lines where they were", (stood.l + stood.r) / 2f, (there.l + there.r) / 2f, 12f)
-            // (another one opened in the player is the one beside the pages after it)
-            motion.openQueue(); settle(1500)
-            motion.run(motion.expand, 0f); motion.dropSecond(); settle(900)
-            val last = if (motion.sheet.value > 0.5f) Panel.QUEUE else Panel.LYRICS
+        val names = column()!!
+        cover().let { tap(it.cx, it.cy) }; settle(1500)
+        val face = pane(TAG_SIDE_FACE)!!
+        assertTrue("its cover in it: $face", face.l >= card()!!.l && face.r <= card()!!.r && face.w > 200f)
+        tap(face.cx, face.cy)
+        repeat(60) { frame(); column()?.let { assertEquals("the column stays under it", names, it, 0.5f) } }
+        settle(1500)
+        assertEquals(1f, motion.open.value, 0.001f); assertEquals("the whole window", 1f, share(), 0f); assertEquals(w, lay().pane.w, 1f)
+        back(); settle(1800)
+        assertEquals("down at one press", 0f, motion.open.value, 0f)
+        assertEquals(SideTab.NOW, motion.asideOpen); assertTrue(card() != null); assertEquals(w - room(), pageEnd(), 1f)
+        back(); settle(1500); assertEquals(null, motion.asideOpen); assertEquals(null, card())
+        // (pulled up over the lyrics or the queue it has the same open)
+        for ((name, tab) in listOf(lyrics to SideTab.LYRICS, queue to SideTab.QUEUE)) {
+            press(name); settle(1500)
+            motion.run(motion.open, 1f); settle(1800)
+            assertEquals("$tab", if (tab == SideTab.LYRICS) 1f else 0f, motion.lyrics.value, 0.001f)
+            assertEquals("$tab", if (tab == SideTab.QUEUE) 1f else 0f, motion.sheet.value, 0.001f)
             motion.run(motion.open, 0f); settle(1800)
-            assertEquals("the player down", last, motion.asideOpen); assertTrue(card() != null)
-            assertEquals(w - room(), pageEnd(), 1f)
-            // (shut there, it is not in the player that comes next)
-            press(if (last == Panel.QUEUE) queue else lyrics); settle(1500)
-            assertEquals(null, motion.asideOpen)
-            cover().let { tap(it.cx, it.cy) }; settle(1800)
-            assertEquals("the player alone", 0f, motion.lyrics.value + motion.sheet.value, 0f); assertEquals(lines()[0], share(), 0.001f)
-            // (and shut in the player, it is not there after it)
-            motion.run(motion.open, 0f); settle(1500)
-            press(queue); settle(1500); cover().let { tap(it.cx, it.cy) }; settle(1800)
-            back(); settle(1500); assertEquals(0f, motion.sheet.value, 0f); assertEquals(1f, motion.open.value, 0f)
-            back(); settle(1800); assertEquals(0f, motion.open.value, 0f)
-            assertEquals(null, motion.asideOpen); assertEquals(null, card()); assertEquals(w, pageEnd(), 1f)
+            assertEquals(tab, motion.asideOpen)
+            press(name); settle(1500)
         }
         done()
     }
 
-    /** On the way up the page and what is beside it go one way, and the player's pane is as wide as the lyrics ask from the start. */
-    @Test fun thePlayersWayOverIt() {
-        users(); press(lyrics); settle(1500)
-        val named = column()!!
-        cover().let { down(it.cx to it.cy) }; frame(2); up()
-        val seen = ArrayList<Float>()
-        repeat(120) { frame(); seen += column()!!; if (motion.open.value > 0f) assertEquals("open ${motion.open.value}", lines()[1], share(), 0.001f) }
-        settle(600)
-        assertTrue("one way from $named: $seen", seen.first() >= named - 12f && seen.zipWithNext().all { (a, b) -> b <= a + 0.5f && a - b < 60f })
+    /** The song's info comes over what is open, and Back takes that away first. */
+    @Test fun theSongsInfoRisesOverIt() {
+        users(); cover().let { tap(it.cx, it.cy) }; settle(1500)
+        val i = nodes().last { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(R.string.side_info)) == true }.let(::box)
+        tap(i.cx, i.cy); settle(1500)
+        val info = pane(SidePane.TAG_INFO)!!; val c = card()!!
+        assertEquals(c.l, info.l, 1f); assertEquals(c.b, info.b, 1f)
+        assertEquals("nothing else under it", null, pane(SidePane.TAG_NOW))
+        back(); settle(1200)
+        assertEquals(null, pane(SidePane.TAG_INFO)); assertTrue(pane(SidePane.TAG_NOW) != null); assertEquals(SideTab.NOW, motion.asideOpen)
+        done()
+    }
+
+    /** What plays has all of it: the cover whole and as wide as it, and over and under that its mirror, which meets it at its edge. */
+    @Test fun theCoverAndItsMirrorFillIt() {
+        users(); cover().let { tap(it.cx, it.cy) }; settle(1500)
+        val c = card()!!; val face = pane(TAG_SIDE_FACE)!!
+        assertEquals(c.l, face.l, 0.6f); assertEquals(c.t, face.t, 0.6f); assertEquals(c.r, face.r, 0.6f); assertEquals(c.b, face.b, 0.6f)
+        val seen = look(whole); val top = c.cy - c.w / 2f; val foot = c.cy + c.w / 2f
+        assertTrue("there is room for it: $c", top - c.t > 40f)
+        for (x in listOf(0.2f, 0.4f, 0.6f, 0.8f)) for ((at, way) in listOf(top to -1f, foot to 1f)) {
+            val px = c.l + c.w * x
+            assertTrue("no edge at $x, $at", apart(seen.at(px, at + way * 2.5f), seen.at(px, at - way * 2.5f)) <= 40)
+        }
+        done()
+    }
+
+    /** Whether it is open, and at what, is kept for the next time. */
+    @Test fun itIsKept() {
+        users(); val kept = app.browse.prefs
+        press(queue); settle(1500)
+        assertEquals(true, kept.getBoolean("side_panel", false)); assertEquals("QUEUE", kept.getString("side_panel_tab", null))
+        press(queue); settle(1500)
+        assertEquals(false, kept.getBoolean("side_panel", true))
         done()
     }
 
@@ -178,9 +199,10 @@ class SidePaneShellTest : TabletRig() {
                 last = now }
             assertTrue(what, n > 0); settle(600)
         }
-        press(lyrics)
-        settle(1500); assertTrue("its name is there", named() != null)
-        cover().let { down(it.cx to it.cy) }; frame(2); up(); lands("the player over it", { motion.open.value }, 1f)
+        press(lyrics); lands("the panel", { motion.aside.value }, 1f)
+        assertTrue("its name is there", named() != null)
+        // (under the player standing open the page is not there)
+        motion.run(motion.open, 1f); settle(1800)
         motion.run(motion.open, 0f); lands("and down", { motion.open.value }, 0f)
         done()
     }
@@ -211,14 +233,14 @@ class SidePaneShellTest : TabletRig() {
         val step = row(first[1]).cy - row(first[0]).cy
         down(c.r - PANEL_SIDE - 14f - 13f to row(first[0]).b); frame(2); move(0f, step * 2f, 25); up(); settle(900)
         assertEquals("two down: ${titles()}", first[0], titles()[2])
-        assertEquals("nothing else moved", 0f, motion.open.value, 0f); assertEquals(Panel.QUEUE, motion.asideOpen)
+        assertEquals("nothing else moved", 0f, motion.open.value, 0f); assertEquals(SideTab.QUEUE, motion.asideOpen)
         press(lyrics); settle(1500)
         fun said(t: String) = nodes().lastOrNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith(t) } == true }?.let(::box)
         assertEquals("no menu yet", null, said(str(R.string.lyrics_size)))
-        said("Aa")!!.let { assertTrue("$it in ${card()}", it.l > card()!!.l && it.t < card()!!.t + 60f); tap(it.cx, it.cy) }; settle(900)
+        said("Aa")!!.let { assertTrue("$it in ${card()}", it.l > card()!!.l && it.b <= card()!!.b); tap(it.cx, it.cy) }; settle(900)
         assertTrue("Aa's menu", said(str(R.string.lyrics_size)) != null)
         back()
-        assertEquals("Back shuts that alone", null, said(str(R.string.lyrics_size))); assertEquals(Panel.LYRICS, motion.asideOpen)
+        assertEquals("Back shuts that alone", null, said(str(R.string.lyrics_size))); assertEquals(SideTab.LYRICS, motion.asideOpen)
         done()
     }
 
@@ -226,7 +248,7 @@ class SidePaneShellTest : TabletRig() {
     @Test fun nowhereElse() {
         users(); press(lyrics); settle(1500)
         resize(779f, 1244f); settle(1200)
-        assertEquals("the tablet upright", null, card()); assertEquals(false, motion.asideFirst)
+        assertEquals("the tablet upright", null, card())
         resize(1244f, 779f); at(0f); settle(1200)
         assertTrue("on its side again it is there", card() != null)
         app.store.update { it.copy(track = null) }; settle(1500)
