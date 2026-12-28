@@ -230,6 +230,16 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         // dragged away by its handle it stays away until the music bar or a song brings it back (b19 item 6)
         val hasTrack = s.track != null
         LaunchedEffect(kind.split, hasTrack) { if (kind.split && hasTrack && motion.open.targetValue < 1f) motion.run(motion.open, 1f) }
+        // (a foldable's user turns its sidebar on with the player beside the pages: that place is the panel's now, so what plays stands in it,
+        // and the player does not come over the page the switch is on)
+        val besideIt = remember { booleanArrayOf(false) }
+        LaunchedEffect(kind) {
+            if (besideIt[0] && com.oneuibook.siren.next.layout.LibraryColumn.leaves(win) && motion.open.targetValue > 0f && motion.expand.targetValue <= 0f) {
+                motion.openAside(when { motion.sheet.targetValue > 0f -> com.oneuibook.siren.next.ui.SideTab.QUEUE; motion.lyrics.targetValue > 0f -> com.oneuibook.siren.next.ui.SideTab.LYRICS; else -> com.oneuibook.siren.next.ui.SideTab.NOW })
+                motion.aside.snapTo(1f); motion.open.snapTo(0f)
+            }
+            besideIt[0] = kind == WindowKind.FOLD_SPLIT
+        }
         // (user 12-06 05:52 KST, "전체화면에서 접으면 => 플레이어 / 스플릿뷰에서 접으면 => 탐색메뉴": folded out of the split,
         // where the player stood beside the pages, the pages stay and the music bar is under them; folded out of the full
         // window the player stays. Unfolded again the rule above opens it beside the pages, or the full window is still
