@@ -1,0 +1,9 @@
+10 run, 2 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.LyricsShotTest.thePreviewsLettersStandOnTheTitlesColumn: java.lang.AssertionError: phone 夜に駆ける: [24.666666, 25.333334, 16.666666]
+
+com.oneuibook.siren.next.ui.LyricsShotTest.thePreviewsLettersStandOnTheTitlesColumnOnTheOpenFold: java.lang.AssertionError: open 夜に駆ける: [106.0, 107.5, 90.0]
+
+OUT
+EDGE phone 夜に駆ける: line 24.666666, translation 25.333334, title 16.666666 dp
+EDGE open 夜に駆ける: line 106.0, translation 107.5, title 90.0 dp

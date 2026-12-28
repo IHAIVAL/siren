@@ -1,0 +1,8 @@
+copy=0 share=1.0 kind=PHONE lines=[]
+window 391x960 kind PHONE open=1.0 expand=1.0 lyrics=0.0 sheet=1.0
+insets: Insets(top=34.0, bottom=0.0, gesture=24.0, left=0.0, right=0.0)
+pane: 0.0,0.0,390.8,960.0
+cover: 0.0,0.0,390.8,390.8
+plateau: 8.0,155.2,382.8,299.2
+strip: 8.0,307.2,382.8,379.2
+sheet: -488.5,-488.5,879.3,879.3
