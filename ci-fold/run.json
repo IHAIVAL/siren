@@ -1,41 +1,10 @@
 {
  "tests": [
   {
-   "name": "mine",
+   "name": "beh",
    "pre": "",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionFoldColumnTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionFoldColumnWideTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionTabletFoldTest'"
-  },
-  {
-   "name": "col",
-   "pre": "",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.ColumnShellTest'"
-  },
-  {
-   "name": "col-base",
-   "pre": "git fetch -q --depth=1 origin 0bd7e4642ee52f3c25904c3b311ba602968405ba; git rm -rq ui next; git checkout -q FETCH_HEAD -- ui next",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.ColumnShellTest'"
-  },
-  {
-   "name": "merged",
-   "pre": "git apply ci-fold/merged.patch",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionFoldColumnTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionFoldColumnWideTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionTabletFoldTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionFoldBothTest' --tests 'com.oneuibook.siren.next.ui.SidePaneShellTest' --tests 'com.oneuibook.siren.next.ui.PlayBarShellTest' --tests 'com.oneuibook.siren.next.ui.ColumnShellTest'"
+   "args": ":next:behaviourDebugUnitTest --tests '*.ui.BehaviourTest'"
   }
  ],
- "shots": [
-  {
-   "name": "u",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUltraTest",
-   "env": ""
-  },
-  {
-   "name": "w",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzWideTest",
-   "env": ""
-  },
-  {
-   "name": "t",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzTabletTest",
-   "env": ""
-  }
- ]
+ "shots": []
 }
