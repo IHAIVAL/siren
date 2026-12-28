@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -71,6 +70,7 @@ import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseMode
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Chip
+import com.oneuibook.siren.next.browse.ColumnShape
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.Keeps
 import com.oneuibook.siren.next.browse.Kept
@@ -97,6 +97,7 @@ import com.oneuibook.siren.next.browse.rememberKept
 import com.oneuibook.siren.next.browse.rememberLikes
 import com.oneuibook.siren.next.browse.underName
 import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.look.frosted
@@ -145,8 +146,8 @@ private val KeptItem.place: String get() = shared?.let { "shared:$it" } ?: item.
  * icons and covers alone; [way] says which, and how far it is on its way from the one to the other. Both are made, and stay:
  * the way moves and fades them, and composes nothing.
  *
- * It fills its place: from the window's left edge and its very top down to the foot, and the page begins where it ends, with no line,
- * no gap and nothing of the page round it (user 12-28 "분할선 말고 ... 사이드바를 위까지 올리던가"; until then a card on the page). The
+ * It fills its place: from the window's left edge and its very top down to the foot, and the page begins where it ends, with no line
+ * and no gap, its corners there round over the column (user 12-28 "분할선 말고 ... 사이드바를 위까지 올리던가"; until then a card on the page). The
  * row that plays ([PlayBar]) stands before it as it does before the page.
  *
  * [h]: the pages' height, dp; [page]: how wide a page is beside it, another with every frame the handle moves; [song]: there is one, so that its lists end over
@@ -195,10 +196,10 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
         open = { x -> m.show(Tab.LIBRARY, emptyList()); m.openItem(x.item, null) })
     val glow = heard.glow
     CompositionLocalProvider(LocalLook provides look) {
-        Box(Modifier.layout { p, c ->
-            val o = p.measure(Constraints.fixed(way.width().dp.roundToPx(), c.maxHeight))
-            layout(c.maxWidth, c.maxHeight) { o.place(0, 0) }
-        }.testTag(TAG_COLUMN).frosted(back, RectangleShape, dark, wash = glow, shadow = 0f).pointerInput(Unit) { }) {
+        // (its glass goes on behind the page's round corners; no finger is taken there)
+        val corner = Layout.splitR(win)
+        Box(Modifier.place { way.width() + corner }.frosted(back, remember(corner) { ColumnShape(corner) }, dark, wash = glow, shadow = 0f, rim = false))
+        Box(Modifier.place { way.width() }.testTag(TAG_COLUMN).pointerInput(Unit) { }) {
             WhileSeen({ way.names() > 0f }, Modifier.wide(LibraryColumn.NAMED_W).graphicsLayer { alpha = ((way.names() - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
                 Column(Modifier.fillMaxSize().padding(start = IN.dp, end = IN.dp, top = (win.insets.top + TOP).dp)) {
                     Field(pen, look, searchOn, field = !low)
@@ -226,6 +227,12 @@ private class ColumnShows(val m: BrowseModel, val look: Look, val kind: String, 
 }
 
 private fun ground(look: Look) = look.text.copy(alpha = if (look.dark) 0.10f else 0.06f)
+
+/** At the window's left edge from its top to its foot, [w] dp wide: asked as it is laid out. */
+private fun Modifier.place(w: () -> Float): Modifier = layout { m, c ->
+    val p = m.measure(Constraints.fixed(w().dp.roundToPx(), c.maxHeight))
+    layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
+}
 
 /** As wide as that whatever room its parent has now, from its left edge. */
 private fun Modifier.wide(w: Float): Modifier = layout { m, c ->
