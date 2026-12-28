@@ -1,0 +1,7 @@
+old kind=TABLET_SPLIT share=0.33997098 lines=[0.33997098, 0.6666667]
+old_in0 share=0.33991936 pane=Box(l=822.76404, t=786.7, r=1244.4, b=1565.4) lyrics=0.0
+old_in1 share=0.6666667 pane=Box(l=417.46667, t=660.1305, r=1234.8148, b=769.11487) lyrics=1.0
+old_in2 share=0.6666667 pane=Box(l=417.46667, t=361.51996, r=1239.1508, b=773.4507) lyrics=1.0
+old_in3 share=0.6666667 pane=Box(l=417.46667, t=150.00085, r=1242.222, b=776.522) lyrics=1.0
+old_in4 share=0.6666667 pane=Box(l=417.46667, t=55.464478, r=1243.5947, b=777.89465) lyrics=1.0
+old_in5 share=0.6666667 pane=Box(l=417.46667, t=19.246643, r=1244.1206, b=778.42053) lyrics=1.0
