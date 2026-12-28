@@ -21,7 +21,7 @@
 
 **바꾼 글**: 새 기능 안내의 넓은 화면 글(`news_wide_b`, 세 언어). `docs/release-notes/next-v26.1228.1.md`의 "가사나 대기열을 열면 플레이어와 반씩 나뉘어요"는 고치지 않음: 플레이어 안에서는 맞지만 막대에서는 아님. 게시할 때 한 번 볼 것.
 
-**합칠 때**: `claude/fold-tablet-mock`은 이 브랜치의 첫 커밋을 이미 가져갔음(그 뒤의 커밋도 필요). `claude/share-sheet-stutter`와 겹치는 파일은 없음. `h2ucww`와는 `AppShell.kt`, `Pages.kt`, `docs/DESIGN.md`가 겹침.
+**합칠 때**: `claude/fold-side-column`은 이 브랜치 `161242b2e` 위에 있음(시안용 `claude/fold-tablet-mock`은 첫 커밋만, 합치지 않음). `claude/share-sheet-stutter`와는 `PlayerLayout.kt`가 겹치지만 저절로 합쳐짐(기록만 충돌). `h2ucww`와는 `AppShell.kt`, `Pages.kt`, `docs/DESIGN.md`가 겹침.
 
 **[실기기]** (모두 아직. 갤럭시 탭 S10+ 가로)
 - [ ] 막대의 가사: 플레이어는 내려가 있고 가사만 오른쪽에. 들어올 때 끊기거나 글자가 늦게 오지 않는지
