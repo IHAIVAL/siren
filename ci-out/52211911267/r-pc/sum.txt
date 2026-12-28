@@ -1,0 +1,16 @@
+574 run, 5 failed, 26 skipped
+
+com.oneuibook.siren.next.desktop.SongVideoRestTest.it stays while the song stands, beside the lyrics and under an open menu: java.lang.AssertionError: no menu
+
+com.oneuibook.siren.next.desktop.FontsTest.the lyrics have one of their own: java.lang.AssertionError: what it lacks as the app expected:<120.0> but was:<180.0>
+
+com.oneuibook.siren.next.desktop.FontsTest.what the file lacks is drawn as without it, a Japanese title in one font: java.lang.AssertionError: 夜に駆ける expected:<120.0> but was:<180.0>
+
+com.oneuibook.siren.next.desktop.SongVideoFullTest.its glass follows the moving picture: java.lang.AssertionError: [(240, 240), (10, 10), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9)]
+
+com.oneuibook.siren.next.desktop.SongVideoTest.cover and video become each other without a jump or a flash: java.lang.reflect.InvocationTargetException
+
+com.oneuibook.siren.next.desktop.SongVideoTest.cover and video become each other without a jump or a flash: java.lang.reflect.InvocationTargetException
+
+OUT
+MEASURE PC2-1 3000 songs read for the first time: 225 ms, the list made 2 times
