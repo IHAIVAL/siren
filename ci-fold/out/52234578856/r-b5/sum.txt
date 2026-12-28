@@ -1,0 +1,6 @@
+48 run, 0 failed, 0 skipped
+
+
+
+OUT
+MEASURE V5 composed and begun, a frame: [(54, 0), (0, 1), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0)], begun in all 12 in frames [1, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82]

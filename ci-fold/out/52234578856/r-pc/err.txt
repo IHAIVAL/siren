@@ -1,0 +1,41 @@
+FontsTest > the lyrics have one of their own FAILED
+    java.lang.AssertionError: what it lacks as the app expected:<120.0> but was:<180.0>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:577)
+--
+FontsTest > what the file lacks is drawn as without it, a Japanese title in one font FAILED
+    java.lang.AssertionError: 夜に駆ける expected:<120.0> but was:<180.0>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:577)
+--
+PreviewTest > a narrow page has one column and no way back of its own FAILED
+    java.lang.OutOfMemoryError: Java heap space
+
+PreviewTest > a notch is a song, a touchpad's parts add up to one, and its run-out is not another STARTED
+
+--
+ShareWindowTest > a song's own share opens it, with a picture and without a film where nothing moves FAILED
+    javax.imageio.IIOException: Caught exception during read: 
+        at java.desktop/com.sun.imageio.plugins.png.PNGImageReader.read(PNGImageReader.java:1852)
+        at java.desktop/javax.imageio.ImageIO.read(ImageIO.java:1466)
+        at java.desktop/javax.imageio.ImageIO.read(ImageIO.java:1315)
+--
+ShareWindowTest > a line of the lyrics is shared from its own menu FAILED
+    java.lang.reflect.InvocationTargetException
+        at java.desktop/java.awt.EventQueue.invokeAndWait(EventQueue.java:1371)
+        at java.desktop/java.awt.EventQueue.invokeAndWait(EventQueue.java:1346)
+        at com.oneuibook.siren.next.desktop.PcWindowRig.shot(PcWindowRig.kt:158)
+--
+ShareWindowTest > a song file that is gone says so and nothing else goes in its stead FAILED
+    java.lang.OutOfMemoryError: Java heap space
+
+    java.lang.reflect.InvocationTargetException
+        at java.desktop/java.awt.EventQueue.invokeAndWait(EventQueue.java:1371)
+--
+ShareWindowTest > lines without times can't be heard, and that is said FAILED
+    java.lang.OutOfMemoryError: Java heap space
+
+    java.lang.reflect.InvocationTargetException
+        at java.desktop/java.awt.EventQueue.invokeAndWait(EventQueue.java:1371)
