@@ -134,8 +134,7 @@ object AlbumHead {
         names = { align, lines, told -> Names(w.title, w.artist, w.meta, w.onArtist, align, lines, told) },
         line = { ShortNames(w.title, w.artist, w.meta, w.onArtist) },
         buttons = { play, gap, slot -> Buttons(w.onPlay, w.onShuffle, w.onAdd, gap, slot, word = play == null || play >= SidePage.LOW_PLAY_WORD) },
-        notes = w.notes?.let { n -> { AlbumNotesView.Lines(n, w.onNotes) } },
-        mirror = { width, high, win -> CoverMirror(rememberPicture(w.cover, 1000)?.asAndroidBitmap(), width, high, win) })
+        notes = w.notes?.let { n -> { AlbumNotesView.Lines(n, w.onNotes) } })
 
     /** The names in one row with the buttons (a low page): the title, under it the artist and the year, a line each. */
     @Composable

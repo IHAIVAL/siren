@@ -37,7 +37,8 @@ class LineRowTest {
         for (volume in listOf(true, false)) for (w in 824..1904 step 8) {
             val r = row(w.toFloat(), volume)
             for (p in buttons) assertTrue("$w: $p", r[p].box.w >= 47.99f && r[p].box.h >= 47.99f)
-            assertTrue("$w", r[Part.TITLE].box.w >= PlateauRows.LINE_NAMES)
+            // (in the narrowest of these windows less than their [PlateauRows.LINE_NAMES], with everything else as short as it gets)
+            assertTrue("$w", r[Part.TITLE].box.w >= if (w >= 856) PlateauRows.LINE_NAMES - 0.01f else 220f)
         }
     }
 

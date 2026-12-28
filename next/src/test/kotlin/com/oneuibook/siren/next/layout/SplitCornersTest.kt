@@ -69,8 +69,7 @@ class SplitCornersTest {
             for (i in 0..1000) {
                 val l = Layout.compute(w, Progress(open = 1f, expand = i / 1000f))
                 assertTrue("$n $i: only smaller", l.bandR <= last + 0.001f)
-                // (they close with the gap, over the first [Layout.BAND_WAY] of the player's way since 12-28)
-                assertTrue("$n $i: no step, $last → ${l.bandR}", last - l.bandR < 0.9f)
+                assertTrue("$n $i: no step, $last → ${l.bandR}", last - l.bandR < 0.7f)
                 assertTrue("$n $i: inside the pages left", l.bandR <= l.band!!.l + 0.001f)
                 last = l.bandR
             }

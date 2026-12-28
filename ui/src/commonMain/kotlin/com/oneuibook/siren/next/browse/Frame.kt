@@ -151,19 +151,17 @@ internal fun PageFrame(
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + head.room
     val dens = LocalDensity.current
     val root = onBack == null
-    // (beside the tablet's column a cover starts that much lower, and what its head goes by with it)
-    val lead = if (fullBleed && columns == null) coverLead() else 0.dp
     // big title out of view: the bar's small title shows (tab pages only; sub pages always show it)
-    val titleA by remember(columns, lead) { computedStateOf {
+    val titleA by remember(columns) { computedStateOf {
         if (columns != null) with(columns) { dens.title() }
         else if (!root && !fullBleed) 1f else if (state.firstVisibleItemIndex > 0) 1f
-        else if (fullBleed) ((state.firstVisibleItemScrollOffset - with(dens) { (300.dp + lead).toPx() }) / with(dens) { 40.dp.toPx() }).coerceIn(0f, 1f)
+        else if (fullBleed) ((state.firstVisibleItemScrollOffset - with(dens) { 300.dp.toPx() }) / with(dens) { 40.dp.toPx() }).coerceIn(0f, 1f)
         else ((state.firstVisibleItemScrollOffset - with(dens) { 22.dp.toPx() }) / with(dens) { 22.dp.toPx() }).coerceIn(0f, 1f)
     } }
-    val washA by remember(columns, lead) { computedStateOf {
+    val washA by remember(columns) { computedStateOf {
         if (columns != null) with(columns) { dens.wash() }
         else if (state.firstVisibleItemIndex > 0) 1f
-        else ((state.firstVisibleItemScrollOffset - if (fullBleed) with(dens) { (280.dp + lead).toPx() } else 0f) / with(dens) { 20.dp.toPx() }).coerceIn(0f, 1f)
+        else ((state.firstVisibleItemScrollOffset - if (fullBleed) with(dens) { 280.dp.toPx() } else 0f) / with(dens) { 20.dp.toPx() }).coerceIn(0f, 1f)
     } }
     val pull = remember { Pull() }
     val scope = rememberCoroutineScope()
@@ -192,8 +190,6 @@ internal fun PageFrame(
         if (apart) Box(Modifier.matchParentSize()
             .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg)).veiled(veil)
             .albumWash(LocalWash.current, look.dark, breath, washWidth))
-        // (all that is on the page, over its ground)
-        Box(Modifier.fillMaxSize().pageWords()) {
         CompositionLocalProvider(LocalCardBack provides cardBack) {
         val headTop = (if (fullBleed || columns != null) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp)
         val headStart = if (pin != null) pinStart else 0.dp
@@ -302,7 +298,6 @@ internal fun PageFrame(
         val barTop = top + 64.dp
         if (desk != null) Box(Modifier.pageStart(head).padding(remember(padding, barTop) { FootPadding(PaddingValues(top = barTop)) { padding.calculateBottomPadding() + 8.dp } }).fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
             DeskBar(state, Modifier.fillMaxHeight())
-        }
         }
     }
 }

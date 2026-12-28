@@ -52,7 +52,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -87,8 +86,6 @@ internal class HeadParts(
     val line: @Composable () -> Unit,
     val buttons: @Composable (play: Float?, gap: () -> Float, slot: () -> Float) -> Unit,
     val notes: (@Composable () -> Unit)?,
-    /** The strip over the cover where that stands over its songs under the status bar: as wide as the page there, that high, in a window that high. */
-    val mirror: (@Composable (Dp, Dp, Float) -> Unit)? = null,
 ) {
     /** The buttons' height, and their width where they stand in the middle of a narrow page [w] wide. */
     val row: Float get() = SidePage.ROW_H
@@ -102,9 +99,7 @@ internal class HeadParts(
  */
 internal class SideForm(val w: Float, val h: Float, val top: Float, val bar: Float, val win: Win, val move: SplitMove?, val pad: Float,
                         /** Both ends are beside the player, its handle on the one line and on the next ([rememberSideForm]). */
-                        beside: Boolean = false,
-                        /** How far down the page the head over the songs starts ([coverLead]), dp. */
-                        val lead: Float = 0f) {
+                        beside: Boolean = false) {
     enum class Stage { REST, WAY, BESIDE }
 
     val from = PageForm.of(w, h, win.w, win.h, true)
@@ -219,8 +214,7 @@ internal fun rememberSideForm(pad: Float): SideForm? {
     val top = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + head.room).value
     val bar = LocalBarRoom.current
     val move = LocalSplitMove.current
-    val lead = coverLead().value
-    val form = remember(win, w, top, bar, move, pad, lead) { SideForm(w, win.h, top, bar, win, move, pad, lead = lead) }
+    val form = remember(win, w, top, bar, move, pad) { SideForm(w, win.h, top, bar, win, move, pad) }
     val now = rememberUpdatedState(move?.now ?: { 0f })
     // (only as the handle leaves a line or comes to one: where it is between them is read as things are laid out)
     val between by remember(move?.lines, win) { computedStateOf { move?.lines?.zipWithNext()?.firstOrNull { (wide, narrow) ->
@@ -228,9 +222,9 @@ internal fun rememberSideForm(pad: Float): SideForm? {
     } } }
     val way = between
     if (way == null || form.stage != SideForm.Stage.BESIDE) return form
-    return remember(win, way, top, bar, pad, lead) {
+    return remember(win, way, top, bar, pad) {
         val (wide, narrow) = way
-        SideForm(wide, win.h, top, bar, win, SplitMove({ (wide - now.value()) / (wide - narrow) }, narrow), pad, beside = true, lead = lead)
+        SideForm(wide, win.h, top, bar, win, SplitMove({ (wide - now.value()) / (wide - narrow) }, narrow), pad, beside = true)
     }
 }
 
@@ -287,13 +281,13 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
     }
 
     /** How much of the bar's title shows: none while the page's own stands beside the songs. */
-    internal fun Density.title(): Float = f.mix(0f, if (!f.overThere) 0f else ((there() - (300f + f.lead).dp.toPx()) / 40.dp.toPx()).coerceIn(0f, 1f))
+    internal fun Density.title(): Float = f.mix(0f, if (!f.overThere) 0f else ((there() - 300.dp.toPx()) / 40.dp.toPx()).coerceIn(0f, 1f))
 
     /** How much of the bar's backing shows. */
     internal fun Density.wash(): Float {
         val beside = if (scroll.list.firstVisibleItemIndex > 0) 1f else (scroll.list.firstVisibleItemScrollOffset / 20.dp.toPx()).coerceIn(0f, 1f)
         if (!f.overThere) return beside
-        return f.mix(beside, ((there() - (280f + f.lead).dp.toPx()) / 20.dp.toPx()).coerceIn(0f, 1f))
+        return f.mix(beside, ((there() - 280.dp.toPx()) / 20.dp.toPx()).coerceIn(0f, 1f))
     }
 
     /** How far the head over the songs is scrolled, or would be. */
@@ -354,8 +348,7 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
         }, modifier.overscroll(pulls.all)) { ms, c ->
             // (the head first: the list's first item is as tall as it, where it stands over the songs)
             val head = ms.id("head")?.measure(Constraints(maxWidth = c.maxWidth))
-            // (beside the tablet's column its cover starts on the line of the player's, whatever of the songs is seen under it)
-            scroll.settle(f.over, rest(), if (f.lead > 0f) 0f else SidePage.hid(scroll.head / density, rest() / density, f.h, f.bar) * density)
+            scroll.settle(f.over, rest(), SidePage.hid(scroll.head / density, rest() / density, f.h, f.bar) * density)
             if (f.stage == SideForm.Stage.REST) scroll.hid = Float.NaN
             val listW = if (f.stage == SideForm.Stage.BESIDE) c.maxWidth - f.listX1.dp.roundToPx() else f.listW0.dp.roundToPx()
             val rows = ms.id("list")!!.measure(Constraints.fixed(listW.coerceAtLeast(0), c.maxHeight))
@@ -398,7 +391,6 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
         val gap = remember(f) { { f.mix(SidePage.GAP, if (f.overThere) SidePage.OVER_GAP else SidePage.GAP) } }
         val slot = remember(f) { { f.mix(0f, if (f.overThere) 1f else 0f) } }
         Layout({
-            if (f.overThere && f.lead > 0f && stage != SideForm.Stage.REST && !away) parts.mirror?.let { Box(Modifier.layoutId("mirror")) { it(f.toW!!.dp, f.lead.dp, f.h) } }
             Cover(Modifier.layoutId("cover"), !away)
             // (the names wrap as each end has them: where the two are the same lines, only the one is seen all the way)
             if (stage != SideForm.Stage.BESIDE) Box(Modifier.layoutId("names")) { parts.names(TextAlign.Start, lines) { titleLines = it } }
@@ -418,14 +410,13 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
             val b = there?.let {
                 val nh = (notesThere?.height ?: 0) / density
                 if (!f.overThere) SidePage.tall(f.toW!!, f.h, f.top, f.bar, it.height / density, nh, parts.row)
-                else SidePage.over(f.toW!!, it.width / density, it.height / density, parts.rowW(f.toW), nh, (0.7f * density).roundToInt().coerceAtLeast(1) / density, f.lead)
+                else SidePage.over(f.toW!!, it.width / density, it.height / density, parts.rowW(f.toW), nh, (0.7f * density).roundToInt().coerceAtLeast(1) / density)
             }
             val k = if (a == null) 1f else if (b == null) 0f else f.k()
             val s: HeadSpots = if (a == null) b!! else if (b == null) a else lerp(a, b, k)
             if (f.overThere && b != null) scroll.head = b.foot * density
             val side = px(s.cover.w).coerceAtLeast(1)
             val cover = ms.id("cover")!!.measure(Constraints.fixed(side, side))
-            val mirror = ms.id("mirror")?.measure(Constraints.fixed(px(f.toW!!), px(f.lead)))
             val buttons = ms.id("buttons")!!.measure(Constraints.fixedWidth(px(s.buttons.w).coerceAtLeast(1)))
             // (as wide as the column and as tall as the page, or as the head over its songs: only there a finger is its own)
             val w = f.mix(SidePage.column(f.w) + SidePage.LIST_GAP, if (f.overThere) f.toW!! else f.toW?.let { SidePage.column(it) + SidePage.LIST_GAP } ?: 0f)
@@ -433,12 +424,6 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
             edge[0] = w * density
             edge[1] = s.foot * density - if (f.overThere) k * scroll.there(rest()) else 0f
             layout(px(w), px(h)) {
-                // (right over the cover, as wide as it is now: laid out once, for where it comes to rest)
-                mirror?.placeWithLayer(px(s.cover.l), px(s.cover.t) - mirror.height) {
-                    transformOrigin = TransformOrigin(0f, 1f)
-                    (side.toFloat() / mirror.width.coerceAtLeast(1)).let { scaleX = it; scaleY = it }
-                    alpha = k
-                }
                 cover.place(px(s.cover.l), px(s.cover.t))
                 val same = here != null && there != null && titleLines <= 1 && here.width == there.width && here.height == there.height
                 fun x(at: Float) = px(at)

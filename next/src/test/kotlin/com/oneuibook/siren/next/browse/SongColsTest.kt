@@ -33,7 +33,7 @@ class SongColsTest {
         val (one, two) = SplitShare.pageWidths(WindowKind.TABLET_SPLIT, win(1400f))
         assertEquals(603f, LibraryColumn.page(one, LibraryColumn.NAMED_W), 1f)
         assertEquals(555f, LibraryColumn.page(SplitShare.pageWidths(WindowKind.TABLET_SPLIT, win(1244.4f, 778.7f, 34.2f))[0], LibraryColumn.NAMED_W), 1f)
-        assertEquals("a third of what the column leaves (12-28; 389 of it before)", 440f, LibraryColumn.page(two, LibraryColumn.RAIL_W), 1f)
+        assertEquals(389f, LibraryColumn.page(two, LibraryColumn.RAIL_W), 1f)
         // (between two of the handle's lines it is as far as the handle is, and the page never turns back on the way)
         for (w in listOf(1200f, 1280f, 1400f, 1680f)) {
             val lines = SplitShare.pageWidths(WindowKind.TABLET_SPLIT, win(w))
