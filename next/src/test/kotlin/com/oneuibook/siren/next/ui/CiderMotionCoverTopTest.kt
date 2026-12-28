@@ -63,7 +63,7 @@ class CiderMotionCoverTopTest : TabletRig() {
         m.open(Route.Artist(BrowseItem("artist", "ar1", "spotify:artist:ar1", "IVE", image = "https://example.invalid/ar1.png", bigImage = "https://example.invalid/ar1.png"))); settle(1800)
         val photo = tagged(TAG_ARTIST_PHOTO_LAYER).lastOrNull()?.let(::box)
         assertTrue("the photo $photo", photo != null && kotlin.math.abs(photo.l - LibraryColumn.NAMED_W) < 1f)
-        assertEquals("it too under the status bar", top, box(tagged(TAG_ARTIST_PHOTO).last()).let { b -> photo!!.t.coerceAtLeast(b.t) }, 1f)
+        assertEquals("it too under the status bar", top, photo!!.t, 1f)
         done()
     }
 }
