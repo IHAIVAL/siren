@@ -117,6 +117,7 @@ import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.StageBack
 import com.oneuibook.siren.next.ui.menuAnchor
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 internal const val TAG_WHOLE = "pc_whole"

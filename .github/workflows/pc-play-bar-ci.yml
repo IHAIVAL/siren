@@ -41,7 +41,7 @@ jobs:
           git rev-parse HEAD > out/of.txt
           A=(); T=desktop/src/test/kotlin/com/oneuibook/siren/next/desktop
           case $W in
-            before) git fetch -q --depth=1 origin fdb29479369f3432afc7ba090b5e0381e8aa8fe0; git checkout -q fdb29479369f3432afc7ba090b5e0381e8aa8fe0 -- desktop/src/main desktop/res; rm $T/PlayBarTest.kt; export PC_AUDIT="$PWD/try/covers"; A=(--tests '*PlayBarLookTest*');;
+            before) git fetch -q --depth=1 origin fdb29479369f3432afc7ba090b5e0381e8aa8fe0; git checkout -q fdb29479369f3432afc7ba090b5e0381e8aa8fe0 -- desktop/src/main desktop/res $T/CanvasTest.kt; rm $T/PlayBarTest.kt; export PC_AUDIT="$PWD/try/covers"; A=(--tests '*PlayBarLookTest*');;
             after) export PC_AUDIT="$PWD/try/covers"; A=(--tests '*PlayBarLookTest*');;
             bar) A=(--tests '*PlayBarTest*' --tests '*QualityTagTest*' --tests '*PcShellTest*' --tests '*ExclusivePageTest*' --tests '*MiniWindowTest*' --tests '*PcButtonsTest*' --tests '*PcPlayerLookTest*' --tests '*PcMouseKeysTest*' --tests '*AtHandTest*' --tests '*WindowFrameTest*' --tests '*ExclusiveTest*' --tests '*SongVideo*' --tests '*CanvasTest*' --tests '*PcCoverLookTest*' --tests '*SoloistAppTest*');;
           esac
