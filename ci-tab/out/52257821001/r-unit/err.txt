@@ -1,0 +1,47 @@
+CardsGroundTest > light FAILED
+    java.lang.AssertionError at CardsGroundTest.kt:51
+
+BandGapTest > opensOnTheWayBackFromTheWholeWindow FAILED
+    java.lang.NullPointerException at BandGapTest.kt:21
+
+BandGapTest > thePagesKeepTheirWidth FAILED
+    java.lang.NullPointerException at BandGapTest.kt:53
+
+BandGapTest > opensAsThePlayerComesToRest FAILED
+    java.lang.NullPointerException at BandGapTest.kt:21
+
+CanvasFitTest > theSplitPaneZoomsABandedPictureToThePlateau FAILED
+    java.lang.AssertionError at CanvasFitTest.kt:217
+
+CanvasFitTest > bandedClipsShowTheirPictureOnTheMainScreens FAILED
+    java.lang.AssertionError at CanvasFitTest.kt:163
+
+CardsTest > thePlayerStandsUnderTheStatusBar FAILED
+    java.lang.AssertionError at CardsTest.kt:21
+
+TabletThirdsTest > thePageThePlayerAndThePanelAreAsWideAsEachOther FAILED
+    java.lang.AssertionError at TabletThirdsTest.kt:26
+
+TabletThirdsTest > aloneThePlayerStandsWhereItStood FAILED
+    java.lang.AssertionError at TabletThirdsTest.kt:42
+
+ReleaseNotesTest > noNotesOfAnyVersionShowTheirMarks FAILED
+    java.lang.AssertionError at ReleaseNotesTest.kt:63
+
+
+thread '<unnamed>' (9875) panicked at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/uniffi_core-0.33.0/src/ffi_converter_traits.rs:394:9:
+--
+> Task :next:testDebugUnitTest FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+--
+* What went wrong:
+Execution failed for task ':next:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/siren/siren/next/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+--
+BUILD FAILED in 21m 2s
+37 actionable tasks: 37 executed

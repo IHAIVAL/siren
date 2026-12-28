@@ -1,0 +1,23 @@
+FontsTest > the lyrics have one of their own FAILED
+    java.lang.AssertionError: what it lacks as the app expected:<120.0> but was:<180.0>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:577)
+--
+FontsTest > what the file lacks is drawn as without it, a Japanese title in one font FAILED
+    java.lang.AssertionError: 夜に駆ける expected:<120.0> but was:<180.0>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:577)
+--
+ShareWindowTest > classMethod FAILED
+    java.lang.OutOfMemoryError: Java heap space
+
+SoloistAppTest > a song goes to Soloist, on after its end, and to the web player when it is turned off STARTED
+
+--
+SongVideoFullTest > its glass follows the moving picture FAILED
+    java.lang.AssertionError: [(240, 240), (240, 240), (240, 217), (240, 144), (240, 107), (240, 93), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9), (240, 91), (10, 9), (10, 9), (10, 9), (10, 9), (10, 9)]
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at com.oneuibook.siren.next.desktop.SongVideoFullTest.its glass follows the moving picture(SongVideoTest.kt:342)
