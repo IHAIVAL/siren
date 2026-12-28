@@ -1,1 +1,1 @@
-tests 77 failed 0 skipped 0
+tests 100 failed 0 skipped 0

@@ -1,18 +1,4 @@
-/com/oneuibook/siren/next/desktop/Tour.kt:55:9 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/KeptSongs.kt:32:9 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/Making.kt:163:23 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcOutputs.kt:81:9 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcSpotifyAccount.kt:21:73 Unused return value of 'fold'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcYtmAccount.kt:38:9 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcYtmAccount.kt:56:21 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/Playing.kt:137:45 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Dialog.kt:83:27 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Dialog.kt:158:29 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Dialog.kt:174:29 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Menus.kt:152:47 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/VideoCover.kt:96:90 Unnecessary safe call on a receiver of non-null type 'Film'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/frame/WindowFrame.kt:103:41 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/screens/home/HomeScreen.kt:247:112 Unused return value of 'runCatching'.
+in/com/oneuibook/siren/next/desktop/screens/home/HomeScreen.kt:247:112 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/screens/settings/Accounts.kt:52:40 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/screens/settings/Rows.kt:150:153 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/screens/settings/SignalRows.kt:108:5 Unused return value of 'invoke'.
@@ -163,7 +149,6 @@ w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/com/oneuibook/siren/next/p
 > Task :compileJava NO-SOURCE
 > Task :classes
 > Task :jar
-
 > Task :compileTestKotlin
 w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CanvasTest.kt:300:18 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/FakeSoloist.kt:65:105 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
@@ -199,6 +184,10 @@ w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/des
 
 > Task :test
 
+AtHandTest > the full screen's way out is seen the same, and what lies near it is still the page's STARTED
+
+AtHandTest > the whole window's way out is seen as it opens, near the mouse, at the keyboard and after a finger's touch STARTED
+
 ExclusivePageTest > the card says only what is so STARTED
 
 ExclusivePageTest > a device that can't be had is said once, on the card with the reason, and the switch is kept STARTED
@@ -206,6 +195,30 @@ ExclusivePageTest > a device that can't be had is said once, on the card with th
 ExclusivePageTest > the longest word leaves the buttons alone in the narrowest window STARTED
 
 ExclusivePageTest > the switch is off at first, and what it does shows on the card and in the quality line STARTED
+
+ExclusiveTest > pulled out it pauses, whatever the setting says, and goes on elsewhere when asked STARTED
+
+ExclusiveTest > the phone's rules hold, crossfade, balance and fades rest, and come back with the switch STARTED
+
+ExclusiveTest > an output that was lost and is still there is opened again STARTED
+
+ExclusiveTest > the picked output is the one that is had alone, and pulled out it is told as such STARTED
+
+ExclusiveTest > one that says it takes a rate and is not opened is shared, at the song's own rate STARTED
+
+ExclusiveTest > switched on while a song plays it goes on there, and with Siren's own volume down it is no more than alone STARTED
+
+ExclusiveTest > a device another program has is shared, told once, and had when it is free STARTED
+
+ExclusiveTest > a pause gives the device back, and the song goes on from where it was heard STARTED
+
+ExclusiveTest > off, nothing of it is asked for STARTED
+
+ExclusiveTest > the word needs a lossless song whose bits all fit STARTED
+
+ExclusiveTest > a rate the device does not take goes to its multiple, and is said to STARTED
+
+ExclusiveTest > each song goes out at its own rate, untouched, and the device is given back at the end STARTED
 
 MiniWindowTest > it grows and shrinks with everything STARTED
 
@@ -342,6 +355,8 @@ JNA: could not detach thread
 
 PlayBarTest > with the largest letters too STARTED
 
+PlayBarTest > the phone's name is whole down to a handheld's window at 225 percent STARTED
+
 PlayBarTest > the figures are whole in every window, whatever device plays, and nothing lies over another STARTED
 
 PlayBarTest > in the notebook's window the time's line is no shorter than it was before the small window's button STARTED
@@ -360,8 +375,24 @@ QualityTagTest > the longest figures leave what stands beside them alone, in eve
 
 QualityTagTest > the panel has every figure, the bar the codec's first, and the mouse on it all of them STARTED
 
+WindowFrameTest > whatIsInTheWindowIsDrawnWithItsNewSize STARTED
+
+WindowFrameTest > the small window keeps its own places, and the large one has its own again after STARTED
+
+WindowFrameTest > windows knows the row, what is the app's in it and the three buttons, on a PC at 125 percent STARTED
+
+WindowFrameTest > what leaves the row is the row's again STARTED
+
+WindowFrameTest > Windows' switch for animations is heard while the window is there STARTED
+
+WindowFrameTest > a button lights up when windows says the pointer is on it STARTED
+
+WindowFrameTest > an open menu takes every press, and full screen has no buttons but the way out STARTED
+
+WindowFrameTest > with its system's title bar the window has no second row of buttons STARTED
+
 [Incubating] Problems report is available at: file:///D:/a/siren/siren/desktop/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 21m 56s
+BUILD SUCCESSFUL in 35m 16s
 14 actionable tasks: 14 executed
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
