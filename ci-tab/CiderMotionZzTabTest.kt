@@ -90,7 +90,7 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
 
     private val dd get() = act.resources.displayMetrics.density
 
-    private fun playAt(ms: Long) = app.store.update { it.copy(playback = it.playback.copy(playing = true, positionMs = ms, reportedAtMs = SystemClock.elapsedRealtime())) }
+    private fun playAt(ms: Long) = app.store.update { it.copy(playback = it.playback.copy(playing = true, positionMs = ms, reportedAtMs = SystemClock.elapsedRealtime()), upNext = it.upNext.ifEmpty { firstUpNext }) }
 
     /** Work on other threads gets real time to end, and its results are laid out and drawn as on a device's next frame. */
     private fun beat(n: Int) = repeat(n) {
@@ -221,7 +221,7 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
         }
         part("three") {
             at(1f); settle(1200); openAlbum()
-            motion.run(motion.sheet, 1f); settle(2500); still(set + "_queue"); say("queue share=${share()} pages=${lay().pages} pane=${lay().pane} cover=${lay().cover} panel=${lay().sheetPanel}")
+            playAt(14_000); motion.run(motion.sheet, 1f); settle(2500); still(set + "_queue"); still(set + "_queue"); say("queue share=${share()} pages=${lay().pages} pane=${lay().pane} cover=${lay().cover} panel=${lay().sheetPanel}")
             motion.run(motion.sheet, 0f); settle(1800)
             motion.run(motion.lyrics, 1f); settle(2500); still(set + "_lyrics")
             home(); still(set + "_lyrics_home")

@@ -9,6 +9,11 @@
    "name": "new",
    "pre": "",
    "args": ":next:behaviourDebugUnitTest --tests '*.CiderMotionPageTurnTest' --tests '*.CiderMotionCoverTopTest'"
+  },
+  {
+   "name": "widen",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests '*.CiderMotionWidenTest' --tests '*.CiderMotionSplitTest'"
   }
  ],
  "shots": []
