@@ -52,6 +52,7 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
     override fun coverOf(url: String): ByteArray? = File(covers, url.substringAfterLast('/')).takeIf { it.isFile }?.readBytes()
     override fun imageOf(url: String): ByteArray {
         val name = url.substringAfterLast('/').removeSuffix(".png")
+        File(covers, "$name.png").takeIf { it.isFile }?.let { return it.readBytes() }
         if (name.startsWith("c_")) File(covers, name.drop(2) + ".png").takeIf { it.isFile }?.let { return it.readBytes() }
         return File(covers, pictures[(url.hashCode() and 0x7fffffff) % pictures.size] + ".png").takeIf { it.isFile }?.readBytes() ?: super.imageOf(url)
     }
@@ -232,11 +233,11 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
         part("panel") { at(0f); settle(1200); openAlbum(); playAt(14_000)
             motion.openAside(SideTab.NOW); settle(1500); still(set + "_p_now")
             motion.showAsideInfo(true); settle(1500); still(set + "_p_info"); motion.showAsideInfo(false); settle(600)
-            motion.openAside(SideTab.LYRICS); settle(2500); still(set + "_p_lyrics")
+            motion.openAside(SideTab.LYRICS); playAt(12_200); settle(2300); still(set + "_p_lyrics")
             motion.openAside(SideTab.QUEUE); settle(1500); still(set + "_p_queue")
             motion.openAside(SideTab.NOW); settle(900); tallCanvas(); settle(1500); still(set + "_p_tall")
             motion.run(motion.open, 1f); settle(2500); still(set + "_p_whole")
-            motion.run(motion.open, 0f); settle(1800); home(); motion.openAside(SideTab.LYRICS); settle(1500); still(set + "_p_home")
+            motion.run(motion.open, 0f); settle(1800); home(); motion.openAside(SideTab.LYRICS); playAt(12_200); settle(2300); still(set + "_p_home")
             motion.shutAside(); settle(1200) }
         part("whole") { at(1f); settle(1200); motion.run(motion.expand, 1f); settle(1800); still(set + "_whole"); motion.run(motion.expand, 0f); settle(1800) }
         part("task") { insets(34.2f, 56f, 56f); at(0f); settle(1200); still(set + "_task_home"); at(1f); settle(1200); openAlbum(); still(set + "_task_album"); home(); insets(34.2f, 0f, 14f) }

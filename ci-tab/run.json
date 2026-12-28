@@ -3,7 +3,22 @@
   {
    "name": "pc",
    "pre": "",
-   "args": "-p desktop compileKotlin"
+   "args": "-p desktop test"
+  },
+  {
+   "name": "panel",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.SidePaneShellTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionCoverTopTest'"
+  },
+  {
+   "name": "shell",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.PlayBarShellTest' --tests 'com.oneuibook.siren.next.ui.ColumnShellTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionPageTurnTest' --tests 'com.oneuibook.siren.next.ui.SongColsShellTest'"
+  },
+  {
+   "name": "unit",
+   "pre": "",
+   "args": ":next:testDebugUnitTest -x :next:behaviourDebugUnitTest"
   }
  ],
  "shots": [
