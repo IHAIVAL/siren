@@ -162,10 +162,9 @@ internal fun Pages(
         }
         // (the bar and the pages' foot under it go by the one fold)
         val barFold = rememberBarFold(folds)
-        val hasSong = rememberUpdatedState(song)
         val pillPlace = remember(h, foot, tablet, room, raise, dens, column, win) {
             if (column == null) Dock.pillPlace(h, foot, tablet, room, { barFold.value }) { raise() / dens.density }
-            // (the pages end over the row's place, none of them is behind it: nothing to back)
+            // (the pages' card ends over the row's place, nothing of them is behind it: nothing to back)
             else PlayBar.room(win).let { r -> PillPlace({ r }, { r }) { 0f } }
         }
         val fieldPlace = remember(barGeo.stand, column, pillPlace, barH, win, h, foot, raise, dens) {
@@ -183,7 +182,7 @@ internal fun Pages(
         val card = remember(column, win) {
             if (column == null) null else com.oneuibook.siren.next.layout.Cards.let { c ->
                 val side = c.side(win); val row = PlayBar.room(win)
-                com.oneuibook.siren.next.browse.PageCard(win.w, win.h, com.oneuibook.siren.next.layout.Layout.splitR(win), c.top(win), side, c.round(win)) { maxOf(side, row * rowIn.value * column.strip()) }
+                com.oneuibook.siren.next.browse.PageCard(win.w, win.h, com.oneuibook.siren.next.layout.Layout.splitR(win), c.top(win), side) { maxOf(side, row * rowIn.value * column.strip()) }
             }
         }
         val cover = remember(s.palette) { s.palette.corners.take(3) }
@@ -196,7 +195,7 @@ internal fun Pages(
             com.oneuibook.siren.next.browse.LocalBarRoom provides barRoom,
             com.oneuibook.siren.next.browse.LocalSplitMove provides move,
             LocalPageHead provides head,
-            com.oneuibook.siren.next.browse.LocalPillPlace provides pillPlace.takeIf { stand == null },
+            com.oneuibook.siren.next.browse.LocalPillPlace provides pillPlace.takeIf { stand == null && column == null },
             // (3.7.0 S4: Settings > 플레이어 화면's preview: this window, and whether the player is beside the pages now)
             com.oneuibook.siren.next.settings.LocalPreviewHost provides com.oneuibook.siren.next.settings.PreviewHost(win, kind.split && playerOpen),
             // (b105 item 7: the rails size their cards for the pages' own width)

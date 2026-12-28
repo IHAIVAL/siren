@@ -2319,12 +2319,17 @@ private fun SplitBand(ground: com.oneuibook.siren.next.browse.CardsGround, win: 
         val l = px(b.l)
         fun DrawScope.on(path: androidx.compose.ui.graphics.Path) = clipPath(path) { with(ground) { fill(win.w * density, win.h * density) } }
         path.rewind(); path.gap(l, p, lay.bandRL * density); on(path)
+        // (the line round the page's card has its end there with the gap; once the player stands the pages have it themselves, [CardsFrame])
+        if (!lay.handleTouch && lay.cardR > 0f && lay.bandAlpha > 0f) {
+            path.rewind(); path.pageEnd(l, p.top, p.bottom, lay.bandRL * density, density / 2f)
+            drawPath(path, com.oneuibook.siren.next.browse.pageLine(!ground.light), alpha = lay.bandAlpha, style = androidx.compose.ui.graphics.drawscope.Stroke(density))
+        }
         // (what is round the player's card: with it there, over whatever the pages show there still)
         val k = lay.bandCorner
         if (k <= 0.004f) return@drawBehind
         path.rewind(); path.round(p, lay.bandR * density, lay.cardR * density)
         // (the pages stand beside it now, and have none of the ground over it)
-        if (lay.handleTouch && com.oneuibook.siren.next.layout.Cards.round(win)) path.over(l, p, size)
+        if (lay.handleTouch && com.oneuibook.siren.next.layout.Cards.on(win)) path.over(l, p, size)
         if (k >= 1f) on(path) else drawIntoCanvas { c ->
             c.saveLayer(p, androidx.compose.ui.graphics.Paint().apply { alpha = k }); on(path); c.restore()
         }

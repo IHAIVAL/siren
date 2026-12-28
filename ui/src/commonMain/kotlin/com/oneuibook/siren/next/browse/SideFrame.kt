@@ -52,7 +52,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -87,8 +86,6 @@ internal class HeadParts(
     val line: @Composable () -> Unit,
     val buttons: @Composable (play: Float?, gap: () -> Float, slot: () -> Float) -> Unit,
     val notes: (@Composable () -> Unit)?,
-    /** The strip over the cover where that stands over its songs under the status bar: as wide as the page there, that high, in a window that high. */
-    val mirror: (@Composable (Dp, Dp, Float) -> Unit)? = null,
 ) {
     /** The buttons' height, and their width where they stand in the middle of a narrow page [w] wide. */
     val row: Float get() = SidePage.ROW_H
@@ -398,7 +395,6 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
         val gap = remember(f) { { f.mix(SidePage.GAP, if (f.overThere) SidePage.OVER_GAP else SidePage.GAP) } }
         val slot = remember(f) { { f.mix(0f, if (f.overThere) 1f else 0f) } }
         Layout({
-            if (f.overThere && f.lead > 0f && stage != SideForm.Stage.REST && !away) parts.mirror?.let { Box(Modifier.layoutId("mirror")) { it(f.toW!!.dp, f.lead.dp, f.h) } }
             Cover(Modifier.layoutId("cover"), !away)
             // (the names wrap as each end has them: where the two are the same lines, only the one is seen all the way)
             if (stage != SideForm.Stage.BESIDE) Box(Modifier.layoutId("names")) { parts.names(TextAlign.Start, lines) { titleLines = it } }
@@ -425,7 +421,6 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
             if (f.overThere && b != null) scroll.head = b.foot * density
             val side = px(s.cover.w).coerceAtLeast(1)
             val cover = ms.id("cover")!!.measure(Constraints.fixed(side, side))
-            val mirror = ms.id("mirror")?.measure(Constraints.fixed(px(f.toW!!), px(f.lead)))
             val buttons = ms.id("buttons")!!.measure(Constraints.fixedWidth(px(s.buttons.w).coerceAtLeast(1)))
             // (as wide as the column and as tall as the page, or as the head over its songs: only there a finger is its own)
             val w = f.mix(SidePage.column(f.w) + SidePage.LIST_GAP, if (f.overThere) f.toW!! else f.toW?.let { SidePage.column(it) + SidePage.LIST_GAP } ?: 0f)
@@ -433,12 +428,6 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
             edge[0] = w * density
             edge[1] = s.foot * density - if (f.overThere) k * scroll.there(rest()) else 0f
             layout(px(w), px(h)) {
-                // (right over the cover, as wide as it is now: laid out once, for where it comes to rest)
-                mirror?.placeWithLayer(px(s.cover.l), px(s.cover.t) - mirror.height) {
-                    transformOrigin = TransformOrigin(0f, 1f)
-                    (side.toFloat() / mirror.width.coerceAtLeast(1)).let { scaleX = it; scaleY = it }
-                    alpha = k
-                }
                 cover.place(px(s.cover.l), px(s.cover.t))
                 val same = here != null && there != null && titleLines <= 1 && here.width == there.width && here.height == there.height
                 fun x(at: Float) = px(at)

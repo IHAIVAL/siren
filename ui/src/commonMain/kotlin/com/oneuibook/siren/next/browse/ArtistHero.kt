@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -373,27 +372,10 @@ private fun WideHead(title: String, spotImage: String?, shown: ArtistLook.Shown?
                 }
             }
         }
-        // (beside the tablet's column the photo starts under the status bar, its mirror over it; it goes with the photo)
-        if (lead > 0.dp) CoverMirror(rememberHeadTop(shown?.hero, thumb, spotImage, pageW.value, h.value), pageW, lead, win.h,
-            Modifier.graphicsLayer { translationY = scrolled().coerceAtLeast(0f) * PHOTO_LAG }.fillMaxWidth().height(lead))
         // the melt: the photo's lowest 35% into the page's colour, no line between them
         Box(Modifier.matchParentSize().padding(top = lead).background(Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.65f to look.bg.copy(alpha = 0f), 1f to look.bg)))
         LogoOrName(title, shown, pageW, Modifier.align(Alignment.BottomCenter), bottom = 14.dp)
     }
-}
-
-/** The picture [WideHead] shows, as its mirror takes it ([topSquare]): the photo, or what stands in its place until it is read. */
-@Composable
-private fun rememberHeadTop(hero: File?, thumb: android.graphics.Bitmap?, spotImage: String?, w: Float, h: Float): android.graphics.Bitmap? {
-    var photo by remember(hero?.path) { mutableStateOf(hero?.let(KeptPics::cached)) }
-    if (hero != null && photo == null) DisposableEffect(hero.path) {
-        var live = true
-        KeptPics.load(hero, KeptPics.HERO_SIDE) { if (live) photo = it }
-        onDispose { live = false }
-    }
-    val spot = if (hero == null && thumb == null) rememberPicture(spotImage, 640) else null
-    val b = photo?.asAndroidBitmap() ?: thumb ?: spot?.asAndroidBitmap() ?: return null
-    return remember(b, w, h) { topSquare(b, w, h) }
 }
 
 /**
@@ -477,8 +459,8 @@ private fun Color.toArgb(): Int = ((alpha * 255 + 0.5f).toInt() shl 24) or ((red
  */
 @Composable
 internal fun StatusIcons(light: Boolean?, full: Boolean) {
-    // (nor where the page's card begins under the bar: the ground is behind it there)
-    val want = if (full && !(com.oneuibook.siren.next.layout.Cards.emptyBar && LocalPageHead.current.startNow != null)) light else null
+    // (nor beside the tablet's column: the page's card begins under the bar, the ground is behind that)
+    val want = if (full && LocalPageHead.current.startNow == null) light else null
     // (2.0.1: said through StatusInk, so the player over the bar and the app's theme are weighed in one place)
     DisposableEffect(want) {
         if (want == null) return@DisposableEffect onDispose {}
