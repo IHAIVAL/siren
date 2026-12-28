@@ -483,11 +483,11 @@ private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, ico
     }
     val known = level >= 0f
     Canvas(Modifier.goes { item().box }.ciMark("volume").testTag(TAG_VOLUME).graphicsLayer { alpha = item().alpha }
-        .pointerInput(actions, known) {
-            // (nothing to set: a tap on it is not the row's under it either, which opens the player)
-            if (!known) { detectTapGestures { }; return@pointerInput }
+        .pointerInput(actions) {
             fun at(x: Float): Float { val l = VOLUME_LINE_IN.dp.toPx(); return ((x - l) / maxOf(1f, size.width - 2f * l)).coerceIn(0f, 1f) }
-            detectTapGestures { o -> val v = at(o.x); level = v; actions.setVolume(v, true) }
+            // (asked as it is tapped: the output may be another one since [level] was read. With nothing to set the tap is not
+            // the row's under it either, which opens the player)
+            detectTapGestures { o -> if (actions.volume() >= 0f) { val v = at(o.x); level = v; actions.setVolume(v, true) } }
         }
         .pointerInput(actions, known) {
             if (!known) return@pointerInput
