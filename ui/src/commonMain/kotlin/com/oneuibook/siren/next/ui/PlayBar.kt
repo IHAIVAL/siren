@@ -52,7 +52,7 @@ import dev.chrisbanes.haze.HazeState
  */
 internal object PlayBar {
     const val TAG = "play_bar"
-    /** The room round it, dp, and its corners, the library column's too. */
+    /** The room round it, dp, and its corners. */
     const val SIDE = 10f
     const val ROUND = 26f
     private val FORM = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H)

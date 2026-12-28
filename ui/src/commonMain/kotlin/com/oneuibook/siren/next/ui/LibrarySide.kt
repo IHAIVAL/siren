@@ -42,12 +42,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -58,7 +54,6 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -66,9 +61,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
@@ -124,10 +117,9 @@ internal const val TAG_COLUMN_LIST = "library_column_list"
 internal const val TAG_COLUMN_LIKED = "library_column_liked"
 internal const val TAG_COLUMN_PLAYS = "library_column_plays"
 
-/** The room round its card, dp: at the window's side and as much to the band before the page ([com.oneuibook.siren.next.browse.ColumnGround]), over it under the status bar. */
-private const val SIDE = PlayBar.SIDE
-private const val TOP = 8f
-private const val GAP = SIDE + com.oneuibook.siren.next.layout.SplitShare.BAND
+/** The room at both sides of what is in it with its names, and over that under the status bar, dp. */
+private const val IN = 12f
+private const val TOP = 20f
 private const val COVER = 44
 /** Which of the user's lists it shows. */
 private const val PREF_KIND = "library_column_kind"
@@ -153,8 +145,12 @@ private val KeptItem.place: String get() = shared?.let { "shared:$it" } ?: item.
  * icons and covers alone; [way] says which, and how far it is on its way from the one to the other. Both are made, and stay:
  * the way moves and fades them, and composes nothing.
  *
- * [h]: the pages' height, dp; [page]: how wide a page is beside it, another with every frame the handle moves; [song]: there is one, so that with the player down it ends
- * over the row that plays ([PlayBar]).
+ * It fills its place: from the window's left edge and its very top down to the foot, and the page begins where it ends, with no line,
+ * no gap and nothing of the page round it (user 12-28 "분할선 말고 ... 사이드바를 위까지 올리던가"; until then a card on the page). The
+ * row that plays ([PlayBar]) stands before it as it does before the page.
+ *
+ * [h]: the pages' height, dp; [page]: how wide a page is beside it, another with every frame the handle moves; [song]: there is one, so that its lists end over
+ * the row that plays.
  */
 @Composable
 internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: () -> Float, song: Boolean, back: HazeState, raise: () -> Int) =
@@ -194,29 +190,24 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
     val places by m.nav.places.collectAsState()
     val view = LocalView.current
     val side = ColumnShows(m, look, kind, kept, liked, heard, at.takeIf { listed }, places.filter { it != NavTabs.LIBRARY },
-        foot = if (song) PlayBar.room(win) - PlayBar.foot(win) else 0f,
+        foot = if (song) PlayBar.room(win) else win.insets.bottom,
         go = { p -> if (NavTabs.tabOf(p) != m.tab) Haptics.play(view, Haptics.Kind.TAB); m.go(p) },
         open = { x -> m.show(Tab.LIBRARY, emptyList()); m.openItem(x.item, null) })
     val glow = heard.glow
     CompositionLocalProvider(LocalLook provides look) {
-        // (laid out as high as it is without the row, and cut by its shape alone: no list and no blur is made anew on the player's way)
-        val played = animateFloatAsState(if (song) 1f else 0f, tween(280), label = "row")
-        val shape = remember(win, way) { CutCard(PlayBar.ROUND) { (PlayBar.room(win) - PlayBar.foot(win)) * way.foot() * played.value } }
         Box(Modifier.layout { p, c ->
-            val top = (win.insets.top + TOP).dp.roundToPx()
-            val foot = PlayBar.foot(win).dp.roundToPx()
-            val o = p.measure(Constraints.fixed((way.width() - SIDE - GAP).dp.roundToPx(), (c.maxHeight - top - foot).coerceAtLeast(0)))
-            layout(c.maxWidth, c.maxHeight) { o.place(SIDE.dp.roundToPx(), top) }
-        }.testTag(TAG_COLUMN).semantics { set(ColumnFoot) { shape.cut() } }.frosted(back, shape, dark, wash = glow).pointerInput(Unit) { }) {
-            WhileSeen({ way.names() > 0f }, Modifier.wide(LibraryColumn.NAMED_W - SIDE - GAP).graphicsLayer { alpha = ((way.names() - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
-                Column(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 12.dp)) {
+            val o = p.measure(Constraints.fixed(way.width().dp.roundToPx(), c.maxHeight))
+            layout(c.maxWidth, c.maxHeight) { o.place(0, 0) }
+        }.testTag(TAG_COLUMN).frosted(back, RectangleShape, dark, wash = glow, shadow = 0f).pointerInput(Unit) { }) {
+            WhileSeen({ way.names() > 0f }, Modifier.wide(LibraryColumn.NAMED_W).graphicsLayer { alpha = ((way.names() - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
+                Column(Modifier.fillMaxSize().padding(start = IN.dp, end = IN.dp, top = (win.insets.top + TOP).dp)) {
                     Field(pen, look, searchOn, field = !low)
                     Spacer(Modifier.height(8.dp))
                     Names(side, a, names, Modifier.weight(1f)) { k -> kind = k; m.prefs.edit().putString(PREF_KIND, k).apply() }
                 }
             }
-            WhileSeen({ way.names() < 1f }, Modifier.wide(LibraryColumn.RAIL_W - SIDE - GAP).graphicsLayer { alpha = (1f - way.names() / 0.6f).coerceIn(0f, 1f) }) {
-                Icons(side, icons, searchOn) { if (searchOn && m.stack().isEmpty()) pen.write() else { if (!searchOn) Haptics.play(view, Haptics.Kind.TAB); m.show(Tab.SEARCH, emptyList()) } }
+            WhileSeen({ way.names() < 1f }, Modifier.wide(LibraryColumn.RAIL_W).graphicsLayer { alpha = (1f - way.names() / 0.6f).coerceIn(0f, 1f) }) {
+                Icons(side, icons, searchOn, win.insets.top + TOP) { if (searchOn && m.stack().isEmpty()) pen.write() else { if (!searchOn) Haptics.play(view, Haptics.Kind.TAB); m.show(Tab.SEARCH, emptyList()) } }
             }
         }
         if (low) SearchPill(pen, Dock.footField(LibraryColumn.RAIL_W, page(), h, win.insets.bottom), searchNow, back, glow, Modifier.offset { IntOffset(0, -raise()) })
@@ -233,15 +224,6 @@ private class ColumnShows(val m: BrowseModel, val look: Look, val kind: String, 
     val here: Color get() = look.accent.copy(alpha = if (look.dark) 0.24f else 0.14f)
     val under: Color get() = ground(look)
 }
-
-/** A card with round corners, [cut] dp of whose foot are not there now: asked as it is drawn. */
-private class CutCard(val round: Float, val cut: () -> Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
-        Outline.Rounded(RoundRect(0f, 0f, size.width, (size.height - cut().dp.toPx()).coerceAtLeast(0f), CornerRadius(round.dp.toPx())))
-    }
-}
-/** That, dp, for the checks. */
-internal val ColumnFoot = SemanticsPropertyKey<() -> Float>("ColumnFoot")
 
 private fun ground(look: Look) = look.text.copy(alpha = if (look.dark) 0.10f else 0.06f)
 
@@ -273,7 +255,7 @@ private fun Field(pen: SearchPen, look: Look, searchOn: Boolean, field: Boolean)
     LaunchedEffect(pen) { snapshotFlow { m.search.text }.drop(1).collect { if (it.isNotEmpty() && pen.typing.focused) page() } }
     val typed by remember(m) { computedStateOf { m.search.text.isNotEmpty() } }
     val close = animateFloatAsState(if (searchOn || typed) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "close")
-    val at = LBox(0f, 0f, LibraryColumn.NAMED_W - SIDE - GAP - 20f, 46f)
+    val at = LBox(0f, 0f, LibraryColumn.NAMED_W - 2 * IN, 46f)
     Box(Modifier.fillMaxWidth().height(46.dp).testTag(TAG_COLUMN_SEARCH).background(ground(look), RoundedCornerShape(Dock.CARD_R.dp))
         // (on its letters while it is written in already, over a page opened from the results)
         .pointerInput(pen) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); if (pen.typing.focused && m.tab == Tab.SEARCH) page() } }
@@ -367,12 +349,12 @@ private fun Listed(s: ColumnShows, name: String, under: String, on: Boolean, pla
 
 /** The column as a rail: 🔍, the places' icons, and the covers. */
 @Composable
-private fun Icons(s: ColumnShows, list: LazyListState, searchOn: Boolean, find: () -> Unit) {
+private fun Icons(s: ColumnShows, list: LazyListState, searchOn: Boolean, top: Float, find: () -> Unit) {
     val m = s.m
     val look = s.look
     val rows = s.kept.rows.orEmpty()
     val keys = remember(rows) { keysOf(rows) }
-    LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(top = 6.dp, bottom = (8f + s.foot).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    LazyColumn(Modifier.fillMaxSize().padding(top = top.dp), list, PaddingValues(bottom = (8f + s.foot).dp), horizontalAlignment = Alignment.CenterHorizontally) {
         item(key = "find") { Spot(s, BIcon.SEARCH, stringResource(R.string.search), searchOn && s.at == null, TAG_COLUMN_FIND, find) }
         items(s.places.size, key = { "place:" + s.places[it] }, contentType = { "place" }) { i ->
             val p = s.places[i]
@@ -389,7 +371,7 @@ private fun Icons(s: ColumnShows, list: LazyListState, searchOn: Boolean, find: 
     }
 }
 
-/** A finger's room on the rail: all of its card's width. */
+/** A finger's room on the rail: all of its width. */
 @Composable
 private fun Spot(s: ColumnShows, icon: BIcon, name: String, on: Boolean, tag: String, onClick: () -> Unit) =
     Box(Modifier.fillMaxWidth().height(52.dp).testTag(tag).pressable(Press.ICON, onClick, name).semantics { contentDescription = name; selected = on }, contentAlignment = Alignment.Center) {

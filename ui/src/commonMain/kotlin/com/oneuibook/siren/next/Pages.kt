@@ -203,7 +203,7 @@ internal fun Pages(
                 Modifier.underPlayer(under).pictureWhile(com.oneuibook.siren.next.look.Without.PAGE_PICTURE) { pictured() || under().let { it > 0f && it < 1f } }
             }
             BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).then(onWay).nestedScroll(fold),
-                padding = pagePad, field = fieldPlace, cover = cover, sheets = false, beside = if (column != null) com.oneuibook.siren.next.layout.Layout.splitR(win) else null,
+                padding = pagePad, field = fieldPlace, cover = cover, sheets = false, beside = column != null,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on.
                 // ALBUM_STUTTER_PLAN S2: from the first step of the player's way on)
                 paused = { still || under() > 0f || !kind.split && barCovered() },

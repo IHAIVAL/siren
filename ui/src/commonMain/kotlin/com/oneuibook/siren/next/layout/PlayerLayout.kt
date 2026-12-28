@@ -32,17 +32,18 @@ data class PlayerLayout(
     val band: Box?,
     val handle: Box?,
     /**
-     * The band's and the grip's opacity: below 1 while the player grows out of the music bar, so they come in with the
-     * pane instead of appearing at once when it is there (b62 recording `97cec114`, the line popping in).
+     * The grip's opacity: below 1 while the player grows out of the music bar, it comes with the band as that opens
+     * ([Layout.bandOpen]). The band itself is black at any width.
      */
     val bandAlpha: Float = 1f,
     /**
      * The corners the two panes turn to the band (3.8.0, user 12-22 "가운데 분할선이 걍 직선이네. 라운딩이 없어"): the band
-     * opens at its head and foot into this radius on both sides (dp, [Layout.bandR]), [bandCorner] strong: whole beside the
-     * pages, coming in as the growing pane reaches the window's head and foot.
+     * opens at its head and foot into this radius (dp, [Layout.bandR]), whole beside the pages: the player's, whose own corners
+     * are that round as it grows, turns black behind them [bandCorner] strong; the pages', [bandRL], gets round with the gap.
      */
     val bandR: Float = 0f,
     val bandCorner: Float = 1f,
+    val bandRL: Float = bandR,
     /** The grip takes no touch until the player is open (it is only drawn on its way in). */
     val handleTouch: Boolean = true,
     val cover: Box,
@@ -341,6 +342,14 @@ object Layout {
      * window's left edge, none left there.
      */
     fun bandR(l: Float, r: Float) = r * smooth((l / (4f * r)).coerceIn(0f, 1f))
+    /**
+     * How far the gap between the pages and the player is open, 0 to 1, with the player's edge [far] dp from where it rests
+     * beside them (12-28, user "검은 분할선 나타나는 방식도 ... 그냥 쭝 나타나서 같이 늘어나거든"; until then a black line as wide as at
+     * rest came with the player, as high as that was). The two touch while the player moves, and come apart as it comes to
+     * rest: over the last [BAND_WAY] of its way, whether a finger or a spring takes it, and the other way round as it leaves.
+     */
+    fun bandOpen(far: Float) = 1f - smooth((far / BAND_WAY).coerceIn(0f, 1f))
+    const val BAND_WAY = 72f
     /** The handle's touch strip, centred on the band (old SplitHandle: 24dp wide to touch, the whole height). */
     const val HANDLE_W = 24f
     /**
@@ -465,13 +474,17 @@ object Layout {
         var out = between(a, whole, e)
         if (kind == WindowKind.TABLET_SPLIT && p.pane2 > 0f && e > 0f && e < 1f) out = second(out, a, whole, e)
         val bandBox = Box(win.w - paneW - SplitShare.BAND, 0f, win.w - paneW, win.h)
-        out = out.copy(pages = Box(0f, 0f, bandBox.l, win.h), band = lerp(bandBox, Box(0f, 0f, 0f, win.h), e))
+        // (the player's edge goes from the band to the window's left one, over the pages; the gap closes as it leaves, [bandOpen])
+        val edge = bandBox.r * (1f - e)
+        val gap = bandOpen(bandBox.r - edge)
+        out = out.copy(pages = Box(0f, 0f, bandBox.l, win.h), band = Box(edge - SplitShare.BAND * gap, 0f, edge, win.h))
         // the handle stays on the band, and parked at the window's edge once expanded (§3.5)
-        val band = out.band!!
+        val at0 = bandBox.l * (1f - e)
+        val round = bandR(at0, splitR(win)) * gap
         // (b25, user "전체화면일때 핸들 항상 나타나게": a 4dp strip at x 0 was under the back swipe; old: 24dp, centre 14dp)
-        val hx = maxOf(band.l + SplitShare.BAND / 2f, PARKED_X)
-        val hh = if (band.l + SplitShare.BAND / 2f < PARKED_X) minOf(HANDLE_PARKED_H, win.h) else win.h
-        out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f), bandR = bandR(band.l, splitR(win)))
+        val hx = maxOf(at0 + SplitShare.BAND / 2f, PARKED_X)
+        val hh = if (at0 + SplitShare.BAND / 2f < PARKED_X) minOf(HANDLE_PARKED_H, win.h) else win.h
+        out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f), bandR = round, bandRL = round)
         return out
     }
 
@@ -659,17 +672,20 @@ object Layout {
         // narrowed with the pane they were laid out again on every frame, the recent tiles resizing, a black gap beside
         // them; old slideInPlayer / setOpenP, user 12-03 19:11 "올릴때 탐색창 전환 애니메이션 그지").
         // (b65 item E, b62 recording `97cec114`: the band and the grip were dropped until the pane was there and then
-        // appeared in one frame. They come in with the pane now, hugging its left edge over its own height, fading in
-        // with it, and the grip takes no touch before the player is open.)
-        val gb = Box(g.pane.l - gone.w, g.pane.t, g.pane.l, g.pane.b)
+        // appeared in one frame. Then they came in with the pane, the band as wide as at rest over its height; since 12-28
+        // the pages and the player touch until it is nearly there, and the gap opens between them, [bandOpen]. The grip
+        // takes no touch before the player is open.)
+        val gap = bandOpen(maxOf(g.pane.t, win.h - g.pane.b))
+        val gb = Box(g.pane.l - gone.w * gap, g.pane.t, g.pane.l, g.pane.b)
+        val hx = g.pane.l - gone.w / 2f
         val hh = minOf(open.handle?.h ?: gb.h, gb.h)
         return g.copy(
-            pages = win.box, band = gb, bandAlpha = g.paneAlpha, handleTouch = false,
+            pages = win.box, band = gb, bandAlpha = gap, handleTouch = false,
             // (the pane's own corners there never go under the band's, so what turns black at the end is only what
-            // shows behind them; the pages' side fades in with it over the last radius, at least [SPLIT_R], of the way up)
+            // shows behind them; the pages' side gets round with the gap)
             paneRL = maxOf(g.paneR, open.bandR),
-            bandCorner = if (open.bandR <= 0f) 0f else smooth((1f - maxOf(g.pane.t, win.h - g.pane.b) / maxOf(open.bandR, SPLIT_R)).coerceIn(0f, 1f)),
-            handle = Box(gb.cx - HANDLE_W / 2f, gb.cy - hh / 2f, gb.cx + HANDLE_W / 2f, gb.cy + hh / 2f),
+            bandCorner = if (open.bandR <= 0f) 0f else gap, bandRL = open.bandRL * gap,
+            handle = Box(hx - HANDLE_W / 2f, gb.cy - hh / 2f, hx + HANDLE_W / 2f, gb.cy + hh / 2f),
         )
     }
 
