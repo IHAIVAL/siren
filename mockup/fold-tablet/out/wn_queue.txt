@@ -1,0 +1,10 @@
+copy=0 share=0.5 kind=FOLD_SPLIT lines=[]
+window 933x704 kind FOLD_SPLIT open=1.0 expand=1.0 lyrics=0.0 sheet=1.0
+insets: Insets(top=29.714285, bottom=0.0, gesture=32.0, left=0.0, right=0.0)
+pages: 0.0,0.0,464.5,704.0
+pane: 0.0,0.0,933.0,704.0
+cover: 0.0,0.0,466.5,466.5
+plateau: 16.0,454.0,450.5,684.0
+strip: 482.5,628.0,917.0,684.0
+clip box: 0.0,0.0,466.5,704.0 (melt 12.0, plateau -450.5 from its edge)
+sheet: -583.1,-583.1,1049.6,1049.6
