@@ -19,7 +19,7 @@
 
 **바꾼 테스트**: `LayoutTest.tabletSidePanels`와 `BehaviourTest` T13은 바뀐 규칙이라 온전한 카드로 고침. 새로 `TabletSecondPaneWayTest` 일곱(매 프레임, 되돌리기, 창 크기 여럿, 음량 막대, 영상, Canvas).
 
-**합칠 때**: `claude/tablet-one-pane` `230e255b`, `claude/fold-side-column` `7b6199a3`, `claude/unfolded-whole-cover` `d345192d`, `claude/share-sheet-stutter` `6713a9a1`과 하나씩 시험으로 합치면 이 파일(`docs/PROGRESS.md`)만 충돌함: 두 절을 모두 남김. 같이 고친 코드 파일은 `PlayerLayout.kt`, `PlateauRows.kt`, `PlayerScreen.kt`와 테스트 `LayoutTest.kt`, `BehaviourTest.kt`이고 저절로 합쳐짐. 합친 상태에서 배치 테스트 131개 통과(`LayoutTest`와 화면 테스트는 합친 상태로 돌려 보지 않음). `claude/tablet-cover-jump-ci`는 시험용이라 합치지 않음.
+**합칠 때**: `claude/tablet-one-pane` `230e255b`, `claude/fold-side-column` `7b6199a3`, `claude/unfolded-whole-cover` `d345192d`, `claude/share-sheet-stutter` `6713a9a1`과 하나씩 시험으로 합치면 이 파일(`docs/PROGRESS.md`)만 충돌함: 두 절을 모두 남김. 같이 고친 코드 파일은 `PlayerLayout.kt`, `PlateauRows.kt`, `PlayerScreen.kt`와 테스트 `LayoutTest.kt`, `BehaviourTest.kt`이고 저절로 합쳐짐. 넷을 모두 합친 상태에서 배치 테스트 162개 통과(`LayoutTest` 포함. 화면 테스트는 합친 상태로 돌려 보지 않음). `claude/tablet-cover-jump-ci`는 시험용이라 합치지 않음.
 
 **[실기기]** (모두 아직. 갤럭시 탭 S10+ 가로, 전체 화면)
 - [ ] 가사를 연 채 대기열 열기, 닫기: 커버가 끊기지 않는지. 여는 도중 바로 닫아도
