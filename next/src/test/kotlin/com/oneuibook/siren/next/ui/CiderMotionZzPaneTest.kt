@@ -234,12 +234,16 @@ open class CiderMotionZzPaneTest : BehaviourRig() {
             val flac = Quality("FLAC", 0, 24, 44.1f)
             val was = Quality.ofSpotify
             Quality.ofSpotify = { flac }
-            still("${set}_here")
-            app.store.update { it.copy(output = OutputDevice("s1", "로갈리", K, "PC"), fileQuality = flac) }; still("${set}_pc")
+            // (a title longer than the old room and one longer than any)
+            val t0 = app.store.value.track!!
+            fun named(t: String, a: String) = app.store.update { it.copy(track = it.track!!.copy(title = t, artist = a)) }
+            named("トウキョウ・シャンディ・ランデヴ", "MAISONdes, 花譜, ツミキ"); still("${set}_here")
             app.store.update { it.copy(output = OutputDevice("s2", "Siren 테스트 (갤럭시 Z 폴드 울트라)", OutputDevice.Kind.CONNECT, "Smartphone"), fileQuality = null) }; still("${set}_phone")
-            app.store.update { it.copy(output = OutputDevice("s3", "거실 TV", OutputDevice.Kind.CONNECT, "Speaker"), fileQuality = null, bpm = null) }; still("${set}_unknown")
-            app.store.update { it.copy(output = OutputDevice("s1", "로갈리", K, "PC"), fileQuality = flac, bpm = 124f) }
-            press(L); settle(1800); still("${set}_lyrics")
+            app.store.update { it.copy(output = OutputDevice("s1", "로갈리", K, "PC"), fileQuality = flac) }; still("${set}_pc")
+            named("I've Got a Dark Alley and a Bad Idea That Says You Should Shut Your Mouth", "Fall Out Boy"); still("${set}_longest")
+            press(com.oneuibook.siren.next.R.string.a11y_more); settle(1500); still("${set}_more")
+            act.onBackPressedDispatcher.onBackPressed(); settle(900)
+            named(t0.title, t0.artist)
             Quality.ofSpotify = was
             return
         }

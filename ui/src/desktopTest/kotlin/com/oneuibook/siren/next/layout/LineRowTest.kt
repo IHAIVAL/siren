@@ -36,7 +36,7 @@ class LineRowTest {
     @Test fun `every button takes a finger, and the names keep their room`() {
         for (volume in listOf(true, false)) for (w in 824..1904 step 8) {
             val r = row(w.toFloat(), volume)
-            for (p in buttons) assertTrue("$w: $p", r[p].box.w >= 43.99f && r[p].box.h >= 43.99f)
+            for (p in buttons) assertTrue("$w: $p", r[p].box.w >= 47.99f && r[p].box.h >= 47.99f)
             assertTrue("$w", r[Part.TITLE].box.w >= PlateauRows.LINE_NAMES)
         }
     }

@@ -377,7 +377,8 @@ fun Plateau(
         val named = { at().named }
         // (one row: the output's name by its icon, where it is told one)
         val lineName by live { line && deviceItem().let { it.box.w > it.box.h + 1f } }
-        val onCard = { if (if (line) lineName else shape.form.bare) 1f else named() }
+        // (told a name there is no room for, it is the icon alone there: the figures do not give way to it here)
+        val onCard = { if (if (line) shape.form.name > 0f else shape.form.bare) 1f else named() }
         fun qualitySteps(here: Boolean) = if (s.output.remote) Quality.remoteLine(s, byApp, here, playsAt) else Quality.line(s)
         fun PlateauRows.Item.turned(elsewhereK: Float) = if (elsewhere) copy(alpha = alpha * NameOnce.alpha(elsewhereK)) else this
         val qualityBadge = if (QualityBadge.wired && !s.output.remote) stringResource(R.string.wired_lossless) else null

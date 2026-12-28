@@ -422,18 +422,23 @@ class PlateauRowsTest {
             val r = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, name = name))
             val what = "$window, name $name"
             fun b(p: Part) = r[p].box
-            val row = listOf(Part.COVER, Part.TITLE, Part.ACTIONS, Part.MORE, Part.ELAPSED, Part.BAR, Part.REMAIN, Part.WORDS, Part.QUEUE, Part.DEVICE)
+            val row = listOf(Part.COVER, Part.TITLE, Part.ELAPSED, Part.BAR, Part.REMAIN, Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE)
             for ((x, y) in row.zipWithNext()) assertTrue("$what: $x ${b(x)} then $y ${b(y)}", b(x).r <= b(y).l + 0.01f)
             for (p in listOf(Part.SHUFFLE, Part.REPEAT)) assertTrue("$what: $p ${b(p)}", b(p).l >= b(Part.ELAPSED).l - 0.01f && b(p).r <= b(Part.REMAIN).r + 0.01f)
             for (p in Part.entries.filter { r[it].alpha > 0f }) b(p).let { assertTrue("$what: $p $it", it.l >= 0f && it.r <= w && it.t >= 0f && it.b <= PlateauRows.LINE_H) }
             assertTrue("$what: the names", b(Part.TITLE).w >= PlateauRows.LINE_NAMES - 0.01f)
             // ("FLAC 24bit/192kHz", its service's mark and a remote's)
+            for (p in listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE, Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT)) assertTrue("$what: a finger on $p ${b(p)}", b(p).w >= 48f && b(p).h >= 48f)
+            assertTrue("$what: the song's own buttons stand apart", b(Part.WORDS).l - b(Part.MORE).r >= 8f - 0.01f)
             assertTrue("$what: the quality ${b(Part.QUALITY)}", b(Part.QUALITY).w >= 150f && b(Part.QUALITY).r <= b(Part.ELAPSED).l && b(Part.QUALITY).t >= b(Part.ARTIST).cy + 6f)
             // (a third of the row until 12-28)
             val was = (w * 0.34f).coerceIn(260f, 560f)
             assertTrue("$what: the bar is longer: ${b(Part.REMAIN).r - b(Part.ELAPSED).l}, was $was", b(Part.REMAIN).r - b(Part.ELAPSED).l >= was + 40f)
             val said = b(Part.DEVICE).w - PlateauRows.LINE_TOUCH
-            assertTrue("$what: the output's name $said", said <= name + 0.01f && said >= minOf(name, PlateauRows.LINE_DEVICE) - 0.01f)
+            assertTrue("$what: the output's name $said", said <= name + 0.01f && said >= (if (window < 1200f) 0f else minOf(name, PlateauRows.LINE_DEVICE)) - 0.01f)
+            // (a tablet's: the buttons in the window's middle, and the names with the room ＋ and ⋮ had)
+            if (window >= 1200f) { assertEquals(what, w / 2f, b(Part.PLAY).cx, 0.01f); assertTrue("$what: ${b(Part.TITLE)}", b(Part.TITLE).w >= 235f) }
+            else assertTrue("$what: near the middle ${b(Part.PLAY).cx - w / 2f}", abs(b(Part.PLAY).cx - w / 2f) < 16f)
         }
     }
 }

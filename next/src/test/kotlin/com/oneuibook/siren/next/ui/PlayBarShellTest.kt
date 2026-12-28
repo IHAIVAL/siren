@@ -39,7 +39,7 @@ class PlayBarShellTest : TabletRig() {
         assertEquals("as wide as the window", LBox(10f, h - 10f - PlateauRows.LINE_H, w - 10f, h - 10f), b)
         assertEquals("the column ends over it", b.t - 10f, columnFoot(), 0.5f)
         for (n in listOf(R.string.a11y_shuffle, R.string.a11y_previous, R.string.a11y_play, R.string.a11y_next, R.string.a11y_repeat, R.string.set_lyrics, R.string.lyrics_queue, R.string.a11y_more))
-            button(n).let { assertTrue("a finger has room on it: $it", it.w >= 44f && it.h >= 44f) }
+            button(n).let { assertTrue("a finger has room on it: $it", it.w >= 48f && it.h >= 48f) }
         at(1f); look(whole)
         assertEquals("not beside the player", null, bar())
         assertEquals("the column goes to the foot there", h - 10f, columnFoot(), 0.5f)

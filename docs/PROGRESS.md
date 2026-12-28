@@ -21,7 +21,7 @@
 
 **바꾼 글**: 새 기능 안내의 넓은 화면 글(`news_wide_b`, 세 언어). `docs/release-notes/next-v26.1228.1.md`의 "가사나 대기열을 열면 플레이어와 반씩 나뉘어요"는 고치지 않음: 플레이어 안에서는 맞지만 막대에서는 아님. 게시할 때 한 번 볼 것.
 
-**합칠 때**: `claude/fold-tablet-mock`은 이 브랜치의 첫 커밋을 이미 가져갔음(그 뒤의 커밋도 필요). `claude/share-sheet-stutter`와 겹치는 파일은 없음. `h2ucww`와는 `AppShell.kt`, `Pages.kt`, `docs/DESIGN.md`가 겹침.
+**합칠 때**: `claude/fold-side-column`은 이 브랜치 `161242b2e` 위에 있음(시안용 `claude/fold-tablet-mock`은 첫 커밋만, 합치지 않음). `claude/share-sheet-stutter`와는 `PlayerLayout.kt`가 겹치지만 저절로 합쳐짐(기록만 충돌). `h2ucww`와는 `AppShell.kt`, `Pages.kt`, `docs/DESIGN.md`가 겹침.
 
 **[실기기]** (모두 아직. 갤럭시 탭 S10+ 가로)
 - [ ] 막대의 가사: 플레이어는 내려가 있고 가사만 오른쪽에. 들어올 때 끊기거나 글자가 늦게 오지 않는지
@@ -41,7 +41,7 @@
 - PC는 이 줄을 쓰지 않음(`desktop/.../shell/PlayBar.kt`가 따로).
 - 폴드 가로 태블릿 배치(다른 브랜치)의 폭 873dp와 933dp에서도 겹치지 않음을 `PlateauRowsTest.theOneRowHasRoomForAll`과 그림으로 확인. 거기서는 시간 막대의 칸이 343dp와 403dp, 기기 이름 자리가 56dp.
 - 새 테스트: `PlateauRowsTest.theOneRowHasRoomForAll`, `PlayBarShellTest.itsQualityIsWholeUnderTheNames`. `DeviceNameOnceTest.theOneRow`에 이름이 아이콘 옆에 있을 때를 더함.
-@@TESTS@@
+- **테스트**(`161242b2e`): 동작 테스트 394개와 `BehaviourTest` 통과. 단위 2,952개 중 하나 실패는 위의 절과 같은 `ReleaseNotesTest`(배포 글의 `-----`, 이 변경 전부터). PC 598개 중 셋 실패도 전부터: 글꼴 둘(`FontsTest`)과 돌릴 때마다 다른 `SongVideoFullTest` 하나(이 변경이 없는 코드에서도 실패).
 
 **[실기기]** (아직)
 - [ ] 태블릿에서 직접 재생할 때, 폰과 PC가 재생할 때의 음질 줄

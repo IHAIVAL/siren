@@ -157,12 +157,14 @@ object PlateauRows {
     }
 
     /**
-     * One row [w] wide (along a tablet's foot, [com.oneuibook.siren.next.ui.PlayBar]; made for the PC's layout 3 of 12-23), every button's box [LINE_TOUCH] for a finger: the cover, the names with ＋ and ⋮
-     * and under them the quality, as far as the buttons' line, at the left; the five buttons over the bar with its times in the
-     * middle of the window, pushed right where the names would have less than [LINE_NAMES]; the lyrics, the queue and the output
-     * at the right, its [name] (dp wide) as far as there is room, the [volume] after them where it is asked for. (User 12-28:
+     * One row [w] wide (along a tablet's foot, [com.oneuibook.siren.next.ui.PlayBar]; made for the PC's layout 3 of 12-23), every button's box [LINE_TOUCH] for a finger: the cover, the names
+     * and under them the quality at the left; the five buttons over the bar with its times in the middle of the window, further left
+     * where the right end needs the room, and shorter only once the names would have less than [LINE_NAMES]; at the right the
+     * song's own ＋ and ⋮, then the lyrics, the queue and the output, its [name] (dp wide) as far as there is room, the [volume]
+     * after them where it is asked for. (User 12-28:
      * the quality whole and the bar as long as the PC's; the quality stood before the lyrics with the device's name in it, which
-     * left a figure or two of it, and the bar had a third of the window)
+     * left a figure or two of it, and the bar had a third of the window; then, of the title's room: "인터랙션 버튼을 오른쪽으로 뺴", ＋ and ⋮
+     * stood beside the names)
      */
     private fun line(w: Float, volume: Boolean, name: Float): Rows = Builder(w).run {
         val h = LINE_H
@@ -174,27 +176,27 @@ object PlateauRows {
         val end = w - LINE_SIDE
         val least = 5f * t + 40f
         val mid = (w * LINE_MID).coerceIn(least, LINE_MID_MAX)
-        val ml = maxOf((w - mid) / 2f, l + LINE_NAMES + 2f * t + LINE_GAP)
-        val tail = end - 3f * t - LINE_GAP
-        // (on a narrow window the bar leaves the output a short name)
-        val mr = maxOf(minOf(ml + mid, tail - LINE_DEVICE), ml + least)
+        // (where the right end starts with the output's icon alone: its name is the first to go)
+        val right = end - 5f * t - LINE_APART - LINE_TAIL
+        val from = l + LINE_NAMES + LINE_GAP
+        // (a volume has its least room where the bar is no shorter for it)
+        val tail = if (volume && right - LINE_VOLUME_MIN - mid >= from) right - LINE_VOLUME_MIN else right
+        val ml = maxOf(minOf((w - mid) / 2f, tail - mid), from)
+        val mr = maxOf(minOf(ml + mid, tail), ml + least)
         // (the names as the music bar has them, only [LINE_LIFT] higher, for the quality under them; the player growing out of the
         // row has them as high, so they stay where they are)
         fun row(baseline: Float, sp: Float): Float = cy - LINE_LIFT + baseline - 0.928f * sp + 1.172f * sp / 2f
-        val names = ml - LINE_GAP - 2f * t
+        val names = ml - LINE_GAP
         put(Part.TITLE, Box(l, row(-3f, 14.5f) - 10f, names, row(-3f, 14.5f) + 10f), sp = 14.5f)
         put(Part.ARTIST, Box(l, row(13.5f, 12.5f) - 10f, names, row(13.5f, 12.5f) + 10f), sp = 12.5f)
-        val by = (row(-3f, 14.5f) + row(13.5f, 12.5f)) / 2f
-        put(Part.ACTIONS, Box.square(names, by - t / 2f, t), sp = LINE_GLYPH)
-        put(Part.MORE, Box.square(names + t, by - t / 2f, t), sp = LINE_GLYPH)
-        put(Part.QUALITY, Box(l, LINE_QUALITY - 9f, ml - LINE_GAP, LINE_QUALITY + 9f), sp = 11.5f)
+        put(Part.QUALITY, Box(l, LINE_QUALITY - 9f, names, LINE_QUALITY + 9f), sp = 11.5f)
         val step = minOf(LINE_STEP, (mr - ml) / 5f)
         for ((i, p) in listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT).withIndex())
             put(p, Box.square((ml + mr) / 2f + (i - 2) * step - t / 2f, LINE_KEYS - t / 2f, t), sp = when (i) { 2 -> 36f; 1, 3 -> 28f; else -> 21f })
         put(Part.BAR, Box(ml + LINE_TIME, LINE_BAR - BAR_TOUCH, mr - LINE_TIME, LINE_BAR + BAR_TOUCH))
         put(Part.ELAPSED, Box(ml, LINE_BAR - 8f, ml + LINE_TIME - 8f, LINE_BAR + 8f), sp = 11.5f)
         put(Part.REMAIN, Box(mr - LINE_TIME + 8f, LINE_BAR - 8f, mr, LINE_BAR + 8f), sp = 11.5f)
-        val room = maxOf(0f, tail - mr)
+        val room = maxOf(0f, right - mr)
         val vol = if (volume && room >= LINE_VOLUME_MIN) (room - LINE_DEVICE).coerceIn(LINE_VOLUME_MIN, LINE_VOLUME) else 0f
         val loud = Box(end - vol, cy - BAR_TOUCH, end, cy + BAR_TOUCH)
         if (vol > 0f) put(Part.VOLUME, loud) else hidden(Part.VOLUME, loud)
@@ -203,6 +205,9 @@ object PlateauRows {
         val device = Box(loud.l - t - said, cy - t / 2f, loud.l, cy + t / 2f)
         put(Part.DEVICE, device, sp = LINE_GLYPH)
         for ((i, p) in listOf(Part.QUEUE, Part.WORDS).withIndex()) put(p, Box.square(device.l - (i + 1) * t, cy - t / 2f, t), sp = LINE_GLYPH)
+        // (what is done to the song stands apart from what opens, further where there is room)
+        val own = device.l - 2f * t - LINE_APART - (room - vol - said).coerceIn(0f, LINE_APART_MORE)
+        for ((i, p) in listOf(Part.MORE, Part.ACTIONS).withIndex()) put(p, Box.square(own - (i + 1) * t, cy - t / 2f, t), sp = LINE_GLYPH)
         rows(h, 0f)
     }
 
@@ -213,11 +218,15 @@ object PlateauRows {
     const val LINE_SIDE = 12f
     const val LINE_COVER = 56f
     const val LINE_COVER_GAP = 10f
-    const val LINE_TOUCH = 44f
+    const val LINE_TOUCH = 48f
     const val LINE_GLYPH = 22f
     const val LINE_GAP = 12f
-    /** The names' least room, dp. */
-    const val LINE_NAMES = 120f
+    /** The names' least room, dp: "AAC 256kbps 44.1kHz" after its two marks. */
+    const val LINE_NAMES = 162f
+    /** Between ＋ ⋮ and the lyrics' button, and how much more where there is room; before them, after the time left. */
+    const val LINE_APART = 8f
+    const val LINE_APART_MORE = 12f
+    const val LINE_TAIL = 4f
     /** The bar's share of the row, its times counted in, and its most (the PC's). */
     const val LINE_MID = 0.46f
     const val LINE_MID_MAX = 520f
@@ -228,7 +237,7 @@ object PlateauRows {
     /** How much higher than on the music bar the names stand, and the quality's line from the row's top. */
     const val LINE_LIFT = 9f
     const val LINE_QUALITY = 57.5f
-    /** The output's name: the room the bar leaves it, the most it takes and the least there is any use in, dp. */
+    /** The output's name: the room it has before the volume gets longer, the most it takes and the least there is any use in, dp. */
     const val LINE_DEVICE = 56f
     const val LINE_DEVICE_MAX = 130f
     const val LINE_DEVICE_MIN = 28f
