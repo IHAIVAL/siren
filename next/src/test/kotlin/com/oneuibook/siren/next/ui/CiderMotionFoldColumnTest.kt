@@ -285,9 +285,9 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
     /** Turned, folded together, in half of the screen and with a page of its own open: the tabs come back in no window that has the column, and are where they were in those that have none. */
     @Test fun otherWindows() {
         fold(); at(1f)
-        resize(h0, w0); assertTrue("upright as ever", tabs()); assertNull(button())
-        resize(w0, h0); settle(600); assertFalse("on its side again", tabs()); assertTrue(button() != null)
-        resize(w0 / 2f - 5f, h0); settle(600); assertNull(column()); assertTrue("half of the screen", tabs())
+        resize(h0, w0); at(0f); assertTrue("upright as ever", tabs()); assertNull(button())
+        resize(w0, h0); assertFalse("on its side again", tabs()); at(1f); assertFalse(tabs()); assertTrue(button() != null)
+        resize(w0 / 2f - 5f, h0); at(0f); assertNull(column()); assertTrue("half of the screen", tabs())
         resize(w0, h0); at(1f); assertFalse(tabs())
         noTabs {
             for (r in listOf(Route.Settings("navbar"), Route.Settings("main"), Route.Listing("좋아요 표시한 곡", "liked"))) {
