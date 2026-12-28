@@ -1,0 +1,18 @@
+e: file:///home/runner/work/siren/siren/next/src/test/kotlin/com/oneuibook/siren/next/ui/SidePaneShellTest.kt:49:17 'back' hides member of supertype 'BehaviourRig' and needs an 'override' modifier.
+
+> Task :next:compileDebugUnitTestKotlin FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':next:compileDebugUnitTestKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: VIRTUAL_MEMBER_HIDDEN
+       Kotlin compiler error
+         'back' hides member of supertype 'BehaviourRig' and needs an 'override' modifier.
+         Location: /home/runner/work/siren/siren/next/src/test/kotlin/com/oneuibook/siren/next/ui/SidePaneShellTest.kt:49
+--
+BUILD FAILED in 8m 43s
+33 actionable tasks: 33 executed
