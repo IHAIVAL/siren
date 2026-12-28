@@ -134,7 +134,7 @@ class SidePaneShellTest : TabletRig() {
         // (pulled up over the lyrics or the queue it has the same open)
         for ((name, tab) in listOf(lyrics to SideTab.LYRICS, queue to SideTab.QUEUE)) {
             press(name); settle(1500)
-            motion.handOver(); motion.run(motion.open, 1f); settle(1800)
+            motion.run(motion.open, 1f); settle(1800)
             assertEquals("$tab", if (tab == SideTab.LYRICS) 1f else 0f, motion.lyrics.value, 0.001f)
             assertEquals("$tab", if (tab == SideTab.QUEUE) 1f else 0f, motion.sheet.value, 0.001f)
             motion.run(motion.open, 0f); settle(1800)
