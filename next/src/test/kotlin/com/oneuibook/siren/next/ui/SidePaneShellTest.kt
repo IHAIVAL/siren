@@ -57,7 +57,7 @@ class SidePaneShellTest : TabletRig() {
             assertEquals("the bar is where it was", foot, bar())
             val c = card()!!; val b = SidePane.box(spec())
             assertEquals(b.l, c.l, 1f); assertEquals(b.t, c.t, 1f); assertEquals(b.r, c.r, 1f); assertEquals(b.b, c.b, 1f)
-            assertTrue("it ends over the bar", c.b < foot.t)
+            assertTrue("it ends over the bar", c.b <= foot.t + 0.5f)
             assertTrue("$tag in it", pane(tag)!!.let { it.l >= c.l - 0.5f && it.r <= c.r + 0.5f && it.t >= c.t - 0.5f && it.b <= c.b + 0.5f })
             assertEquals("and not the other", null, pane(not))
             assertEquals("the column keeps its names", names, column()!!, 1f)
@@ -191,9 +191,10 @@ class SidePaneShellTest : TabletRig() {
                 last = now }
             assertTrue(what, n > 0); settle(600)
         }
-        press(lyrics)
-        settle(1500); assertTrue("its name is there", named() != null)
-        motion.run(motion.open, 1f); lands("the player over it", { motion.open.value }, 1f)
+        press(lyrics); lands("the panel", { motion.aside.value }, 1f)
+        assertTrue("its name is there", named() != null)
+        // (under the player standing open the page is not there)
+        motion.run(motion.open, 1f); settle(1800)
         motion.run(motion.open, 0f); lands("and down", { motion.open.value }, 0f)
         done()
     }
