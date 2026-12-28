@@ -1,0 +1,6 @@
+ud kind=FOLD_SPLIT share=0.5 lines=[]
+ud kind=TABLET_WIDE room=438.35 box=Box(l=438.35, t=29.898989, r=868.7, b=654.9) bar=Box(l=10.0, t=654.9, r=862.7, b=745.9)
+a room=438.35 box=Box(l=438.35, t=29.898989, r=868.7, b=654.9)
+a failed: java.util.NoSuchElementException: List contains no element matching the predicate.
+b room=352.28 box=Box(l=524.42004, t=29.898989, r=868.7, b=654.9)
+c room=294.90002 box=Box(l=581.8, t=29.898989, r=868.7, b=654.9)
