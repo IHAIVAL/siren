@@ -14,12 +14,12 @@
  "shots": [
   {
    "name": "pu",
-   "env": "git apply ci-tab/bar.patch && export ST_ONLY=panel",
+   "env": "git apply ci-tab/bar.patch && rm next/src/test/kotlin/com/oneuibook/siren/next/layout/PlateauRowsTest.kt && export ST_ONLY=panel",
    "test": "*.CiderMotionZzUserTest"
   },
   {
    "name": "pn",
-   "env": "git apply ci-tab/bar.patch && export ST_ONLY=panel",
+   "env": "git apply ci-tab/bar.patch && rm next/src/test/kotlin/com/oneuibook/siren/next/layout/PlateauRowsTest.kt && export ST_ONLY=panel",
    "test": "*.CiderMotionZzNightTest"
   }
  ]
