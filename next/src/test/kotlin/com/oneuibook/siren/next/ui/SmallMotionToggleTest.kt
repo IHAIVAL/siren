@@ -35,10 +35,10 @@ class SmallMotionToggleTest : SmallMotionRig() {
         press(av.cx - 8f to av.cy); settle(900)
     }
     private val pad = 26f + AccountSizes.BTN_DP / 2f
-    private val track get() = placeOf(TAG_SOURCE_TOGGLE)!!
-    private val step get() = (track.w - 2 * pad) / (b.modes.size - 1)
+    private val slotBox get() = placeOf(TAG_SOURCE_TOGGLE)!!
+    private val step get() = (slotBox.w - 2 * pad) / (b.modes.size - 1)
     /** The middle of place [i]'s button. */
-    private fun spot(i: Float): Pair<Float, Float> = (track.l + pad + i * step) to (track.t + 10f + AccountSizes.BTN_DP / 2f)
+    private fun spot(i: Float): Pair<Float, Float> = (slotBox.l + pad + i * step) to (slotBox.t + 10f + AccountSizes.BTN_DP / 2f)
 
     /** The lines on the card with their left ends, in widths of the card. */
     private fun onCard(): List<Pair<String, Float>> {
@@ -53,10 +53,10 @@ class SmallMotionToggleTest : SmallMotionRig() {
     /** Where the fill is drawn, in places: the middle of what has its colour. */
     private fun fill(): Float {
         val y = spot(0f).second
-        val l = look(LBox(track.l, y - AccountSizes.BTN_DP / 2f - 2f, track.r, y + AccountSizes.BTN_DP / 2f + 2f))
+        val l = look(LBox(slotBox.l, y - AccountSizes.BTN_DP / 2f - 2f, slotBox.r, y + AccountSizes.BTN_DP / 2f + 2f))
         var lo = Float.MAX_VALUE; var hi = -1f
         l.each { x, _, c -> if (apart(c, accent) < 12) { lo = minOf(lo, x); hi = maxOf(hi, x) } }
-        return ((lo + hi) / 2f - track.l - pad) / step
+        return ((lo + hi) / 2f - slotBox.l - pad) / step
     }
     /** The fill and the card stand in the same place, whatever of the card is seen; where. */
     private fun together(what: String): Float {
@@ -80,7 +80,7 @@ class SmallMotionToggleTest : SmallMotionRig() {
         // a tap: the fill and the card go there as one, at once, with no way past it, and the page behind turns at the end
         for (i in b.modes.indices) { open(i); lines += onCard().map { (t, x) -> Triple(t, i, x) } }
         open(1)
-        accent = look(track).at(spot(1f).first + 15f, spot(1f).second + 9f)
+        accent = look(slotBox).at(spot(1f).first + 15f, spot(1f).second + 9f)
         assertEquals("at rest", 1f, together("rest"), 0.02f)
         press(spot(3f))
         val way = ArrayList<Float>()
@@ -114,7 +114,7 @@ class SmallMotionToggleTest : SmallMotionRig() {
         frame(20); up()
         repeat(40) { frame(); together("let go $it") }
         settle(300); assertEquals("the nearest", 1, chosen)
-        // past the end of the track it stays on it
+        // past the end of the slotBox it stays on it
         down(spot(1f)); move(-2f * step, 0f, 20) { assertTrue(together("the end") > -0.02f) }; frame(12); up(); settle(700)
         assertEquals(0, chosen)
         // a flick: the next one, however short
