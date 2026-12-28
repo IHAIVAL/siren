@@ -963,10 +963,19 @@ object Layout {
                 val dock = if (r.stripOn) r.strip.h + Classic.STRIP_DOCK_GAP else 0f
                 card = Box(cardX, stripB - dock - cardH, cardX + cardW, stripB - dock)
                 strip = Box(cardX, card.b + Classic.STRIP_DOCK_GAP, cardX + cardW, card.b + Classic.STRIP_DOCK_GAP + r.strip.h)
-                val room = card.t - Classic.STAGE_CARD_GAP - top
-                val size = minOf(half, maxOf(half * 0.5f, room))
-                val band = Classic.floorPx(Classic.autoTopBand(maxOf(0f, room - size), 0.5f, 0f, Classic.TOP_SHARE_MIN_FREE), win.density)
-                cover = Box.square(pane.l + (half - size) / 2f, if (band > 0f) top + band else maxOf(pane.t, minOf(top, card.t - Classic.STAGE_CARD_GAP - size)), size)
+                // (user 12-28 "전체화면에서 3분할갈때 앨범이미지 덜컹임": the room over the cover comes all at once, none under
+                // [Classic.TOP_SHARE_MIN_FREE] of it and half from there on, and was asked for on every frame, so with the column
+                // on its way to a third the cover went down 24dp in one of them. Asked for where it rests, with one pane and with
+                // two; between them the cover goes straight from the one to the other, its size and its place as one)
+                fun coverAt(two: Float): Box {
+                    val col = pane.w * lerp(TABLET_ONE_PANE, 1f / 3f, two)
+                    val cardT = card.b - PlateauRows.compactH(two)
+                    val room = cardT - Classic.STAGE_CARD_GAP - top
+                    val size = minOf(col, maxOf(col * 0.5f, room))
+                    val band = Classic.floorPx(Classic.autoTopBand(maxOf(0f, room - size), 0.5f, 0f, Classic.TOP_SHARE_MIN_FREE), win.density)
+                    return Box.square(pane.l + (col - size) / 2f, if (band > 0f) top + band else maxOf(pane.t, minOf(top, cardT - Classic.STAGE_CARD_GAP - size)), size)
+                }
+                cover = if (p.pane2 <= 0f) coverAt(0f) else if (p.pane2 >= 1f) coverAt(1f) else lerp(coverAt(0f), coverAt(1f), p.pane2)
                 // (old tabletPanes: the first pane from past the column's melt (at least 16dp in) to the second's edge, 16dp
                 // short of it; the second a third of the window, 16dp in on both sides, coming in from the right edge; both
                 // down to where the strip's foot is, the strip being under the cover now)
