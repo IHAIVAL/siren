@@ -740,9 +740,9 @@ object Layout {
         val r = rest(kind, pane, win, inSplit, stripOn, face, volume, wide)
         val l = when (r.form) {
             Classic.Form.TWO_COL, Classic.Form.PHONE_SIDE, Classic.Form.V4 -> twoColumn(kind, pane, win, p, m, r, video)
-            else -> oneColumn(kind, pane, win, p, m, r, inSplit, video)
+            else -> oneColumn(kind, pane, win, p, m, r, inSplit, video, face)
         }
-        return if (inSplit) l else VideoPlace.big(l, win, p, video)
+        return if (inSplit) l else VideoPlace.big(l, win, p, video, face)
     }
 
     /** [Classic.rest] for [pane], in window coordinates, with the user's two changes to the 와이드 폴드 cover screen. */
@@ -760,6 +760,9 @@ object Layout {
             val s = (r.card.t - r.cover.t).coerceAtLeast(r.cover.w * 0.5f)
             r = r.copy(cover = Box.square(r.cover.cx - s / 2f, r.cover.t, s))
         }
+        // (user 12-28 "가사 미리보기 시작점을 제목이랑 같은 열로": with the card's face off its rows reach further out
+        // (PlateauRows.widen), and the lyrics' preview with them; it stayed where the card has its title, 8 to 16dp in from it)
+        if (!face) r = r.copy(preview = Box(r.card.l + PlateauRows.BARE_SIDE, r.preview.t, r.card.r - PlateauRows.BARE_SIDE, r.preview.b))
         return r
     }
 
@@ -795,7 +798,7 @@ object Layout {
     private const val LINES_WIDE = 14f
 
     private fun oneColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest, inSplit: Boolean = false,
-                          video: VideoPlace.At? = null): PlayerLayout {
+                          video: VideoPlace.At? = null, face: Boolean = true): PlayerLayout {
         val top = pane.t + win.insets.top
         val bottom = pane.b - win.insets.bottom - FLOAT
         val plateauFull = r.card
@@ -858,7 +861,7 @@ object Layout {
         val mini = Box(pane.l + FLOAT, head - FLOAT - m.mini, pane.r - FLOAT, head - FLOAT)
         // (user 12-23 on the picture of the sheet, "이라믄 가사 작아질필요 없지 않나": the preview itself goes up with the block,
         // as large as it is and as wide, its text on the title's edge; was: it faded, a small one-line copy in the block)
-        val raised = r.preview.offset(mini.l + PlateauRows.PAD - r.preview.l, mini.t + PlateauRows.MINI_LYRIC - r.preview.b)
+        val raised = r.preview.offset(mini.l + (if (face) PlateauRows.PAD else PlateauRows.BARE_SIDE) - r.preview.l, mini.t + PlateauRows.MINI_LYRIC - r.preview.b)
         val stripUp = r.strip.offset(0f, head - r.strip.t)
         // (the queue raised from the lyrics page rises from the pane's foot)
         val stripLy = r.strip.offset(0f, stripDrop)
