@@ -229,9 +229,15 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
         }
         part("rest") { still(set + "_down_home"); openAlbum(); still(set + "_down_album"); home() }
         part("card") { at(1f); settle(1200); openAlbum(); still(set + "_up_album"); home(); still(set + "_up_home") }
-        part("lyr") { at(0f); settle(1200); playAt(14_000)
-            motion.javaClass.getMethod("openAside", com.oneuibook.siren.next.state.Panel::class.java).invoke(motion, com.oneuibook.siren.next.state.Panel.LYRICS)
-            settle(2500); still(set + "_lyr_home"); openAlbum(); still(set + "_lyr_album"); home() }
+        part("panel") { at(0f); settle(1200); openAlbum(); playAt(14_000)
+            motion.openAside(SideTab.NOW); settle(1500); still(set + "_p_now")
+            motion.showAsideInfo(true); settle(1500); still(set + "_p_info"); motion.showAsideInfo(false); settle(600)
+            motion.openAside(SideTab.LYRICS); settle(2500); still(set + "_p_lyrics")
+            motion.openAside(SideTab.QUEUE); settle(1500); still(set + "_p_queue")
+            motion.openAside(SideTab.NOW); settle(900); tallCanvas(); settle(1500); still(set + "_p_tall")
+            motion.run(motion.open, 1f); settle(2500); still(set + "_p_whole")
+            motion.run(motion.open, 0f); settle(1800); home(); motion.openAside(SideTab.LYRICS); settle(1500); still(set + "_p_home")
+            motion.shutAside(); settle(1200) }
         part("whole") { at(1f); settle(1200); motion.run(motion.expand, 1f); settle(1800); still(set + "_whole"); motion.run(motion.expand, 0f); settle(1800) }
         part("task") { insets(34.2f, 56f, 56f); at(0f); settle(1200); still(set + "_task_home"); at(1f); settle(1200); openAlbum(); still(set + "_task_album"); home(); insets(34.2f, 0f, 14f) }
         part("three") {
@@ -242,6 +248,16 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
             home(); still(set + "_lyrics_home")
             motion.run(motion.lyrics, 0f); settle(1800)
         }
+    }
+    /** A tall Canvas for the song that plays: a still one, from another cover. */
+    private fun tallCanvas() {
+        val from = android.graphics.BitmapFactory.decodeFile(File(covers, "datte.png").path)
+        val tall = Bitmap.createBitmap(720, 1280, Bitmap.Config.ARGB_8888)
+        val cw = from.height * 9 / 16
+        Canvas(tall).drawBitmap(from, android.graphics.Rect((from.width - cw) / 2, 0, (from.width + cw) / 2, from.height), android.graphics.Rect(0, 0, 720, 1280), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        val file = File(app.cacheDir, "tall.jpg"); file.outputStream().use { tall.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        val made = com.oneuibook.siren.next.art.CanvasStore::class.java.getDeclaredField("made").apply { isAccessible = true }.get(app.canvas) as kotlinx.coroutines.flow.MutableStateFlow<Map<TrackId, com.oneuibook.siren.next.art.Clip>>
+        made.value = made.value + (app.store.value.track!!.id to com.oneuibook.siren.next.art.StillClip(file, 720, 1280))
     }
     /** What is there on this very frame. */
     private fun stillNow(name: String) {
