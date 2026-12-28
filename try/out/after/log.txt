@@ -254,6 +254,6 @@ PlayBarLookTest > look STARTED
 
 [Incubating] Problems report is available at: file:///D:/a/siren/siren/desktop/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 24m 57s
+BUILD SUCCESSFUL in 25m 24s
 14 actionable tasks: 14 executed
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
