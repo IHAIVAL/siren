@@ -51,7 +51,7 @@ import com.oneuibook.siren.next.ytm.YtmItem
 import dev.chrisbanes.haze.HazeState
 
 /**
- * What plays, along the foot of a tablet on its side while the player is down (user card 2026-12-27 10:32 KST): the one
+ * What plays, along the foot of a tablet or an unfolded foldable on its side while the player is down (user card 2026-12-27 10:32 KST): the one
  * plateau in its one-row form, as wide as the window, where every other window has the music's bar beside the tabs. The
  * player grows out of it ([spot]).
  */
@@ -69,7 +69,7 @@ internal object PlayBar {
         PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT, PlateauRows.Part.BAR, PlateauRows.Part.VOLUME, PlateauRows.Part.QUALITY, PlateauRows.Part.DEVICE)
 
     /** The windows that have it: those with the library's column. */
-    fun on(win: WindowSpec): Boolean = win.sideForms && LibraryColumn.on(WindowKind.of(win), win.w)
+    fun on(win: WindowSpec): Boolean = win.sideForms && LibraryColumn.on(WindowKind.of(win), win)
 
     /** How far over the window's foot it and the column end. */
     fun foot(win: WindowSpec): Float = maxOf(win.insets.bottom, SIDE)
@@ -98,7 +98,8 @@ internal object PlayBar {
      */
     @Composable
     operator fun invoke(app: SirenApp, win: WindowSpec, motion: PlayerMotion, back: HazeState, actions: PlateauActions, lift: (Float) -> Unit, letGo: (Float) -> Unit) {
-        val down = remember(motion) { { motion.open.value < Layout.BAR_TEXT_GONE } }
+        val gone = LocalColumnGone.current
+        val down = remember(motion, gone) { { motion.open.value < Layout.BAR_TEXT_GONE && gone() < 1f } }
         val near = remember(motion) { { motion.open.value < 1f } }
         val s by app.store.state.collectWhileSeen(near)
         val opening = app.browse.opening
@@ -147,7 +148,7 @@ internal object PlayBar {
                 up(d / density)
             }
         }
-        val glass = Modifier.frosted(back, SHAPE, look.dark, alpha = { comes.value * shows(motion.open.value) }, wash = if (s.track != null) s.palette.glow.take(2) else null)
+        val glass = Modifier.frosted(back, SHAPE, look.dark, alpha = { comes.value * shows(motion.open.value) * (1f - gone()) }, wash = if (s.track != null) s.palette.glow.take(2) else null)
         // (in its place all the way, for the finger that pulls the player up; what is seen of it goes as it has gone out: a
         // glass at 0 looks behind itself all the same)
         WhileSeen(near, place) {

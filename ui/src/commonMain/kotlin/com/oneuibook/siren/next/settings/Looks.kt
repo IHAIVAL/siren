@@ -24,6 +24,8 @@ object Looks {
     const val MOTION_FIRST = "motion_over_canvas"
     /** User 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로": the split player takes the whole window when one of them is opened. */
     const val PANEL_EXPAND = "panel_expand"
+    /** User 12-28 14:10 KST "활성화는 토글로": an unfolded foldable on its side has the library's column and the long play bar in place of the tabs ([com.oneuibook.siren.next.layout.LibraryColumn.leaves]). */
+    const val FOLD_COLUMN = "fold_column"
     /** The song info of a Spotify song or a file on the device is filled from the same song on YouTube Music too (3.16.0). */
     const val INFO_YTM = "info_ytm"
 
@@ -43,6 +45,8 @@ object Looks {
     var motionFirst by mutableStateOf(false)
         private set
     var panelExpand by mutableStateOf(false)
+        private set
+    var foldColumn by mutableStateOf(false)
         private set
     var infoYtm by mutableStateOf(true)
         private set
@@ -180,6 +184,7 @@ object Looks {
         appleMotion = p.getBoolean(APPLE_MOTION, true)
         motionFirst = p.getBoolean(MOTION_FIRST, false)
         panelExpand = p.getBoolean(PANEL_EXPAND, false)
+        foldColumn = p.getBoolean(FOLD_COLUMN, false)
         infoYtm = p.getBoolean(INFO_YTM, true)
         wave = p.getBoolean(WAVE, true)
         plateauFace = p.getBoolean(PLATEAU_FACE, PLATEAU_FACE_DEFAULT)
@@ -194,6 +199,6 @@ object Looks {
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; INFO_YTM -> infoYtm = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on; PLATEAU_GLOW -> plateauGlow = on; VOLUME_BAR -> volumeBar = on; NAV_NAMES -> navNames = on; HAPTICS -> haptics = on; COVER_SPIN -> coverSpin = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; FOLD_COLUMN -> foldColumn = on; INFO_YTM -> infoYtm = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on; PLATEAU_GLOW -> plateauGlow = on; VOLUME_BAR -> volumeBar = on; NAV_NAMES -> navNames = on; HAPTICS -> haptics = on; COVER_SPIN -> coverSpin = on }
     }
 }
