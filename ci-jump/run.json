@@ -1,10 +1,17 @@
 {
- "tests": [
-  {"name": "layout", "pre": "", "args": ":next:testDebugUnitTest --tests 'com.oneuibook.siren.next.layout.*' -x :next:behaviourDebugUnitTest"},
-  {"name": "before", "pre": "git fetch -q --depth=1 origin 0bd7e4642ee52f3c25904c3b311ba602968405ba; git checkout FETCH_HEAD -- ui/src/commonMain", "args": ":next:testDebugUnitTest --tests '*TabletSecondPaneWayTest' -x :next:behaviourDebugUnitTest"}
- ],
+ "tests": [],
  "shots": [
-  {"name": "new", "pre": ":", "env": "export ST_X=1", "test": "com.oneuibook.siren.next.ui.CiderMotionZzJumpUserTest"},
-  {"name": "old", "pre": "git fetch -q --depth=1 origin 0bd7e4642ee52f3c25904c3b311ba602968405ba; git checkout FETCH_HEAD -- ui/src/commonMain", "env": "export ST_X=1", "test": "com.oneuibook.siren.next.ui.CiderMotionZzJumpUserTest"}
+  {
+   "name": "new",
+   "pre": ":",
+   "env": "export ST_X=1",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzJumpUserTest"
+  },
+  {
+   "name": "old",
+   "pre": "git fetch -q --depth=1 origin 0bd7e4642ee52f3c25904c3b311ba602968405ba; git checkout FETCH_HEAD -- ui/src/commonMain",
+   "env": "export ST_X=1",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzJumpUserTest"
+  }
  ]
 }

@@ -203,13 +203,15 @@ open class CiderMotionZzJumpTest : BehaviourRig() {
         val flac = Quality("FLAC", 0, 24, 44.1f)
         app.store.update { it.copy(output = OutputDevice("s1", "승원의 Buds", OutputDevice.Kind.BLUETOOTH), fileQuality = flac) }
         fun snap(f: suspend () -> Unit) = kotlinx.coroutines.runBlocking { f() }
-        at(1f, expand = 1f); settle(1200)
+        at(1f, expand = 1f); settle(1200); still("${set}_rest")
+        snap { motion.sheet.snapTo(1f) }; settle(1800); app.store.update { it.copy(upNext = firstUpNext) }; still("${set}_queue")
+        snap { motion.sheet.snapTo(0f) }; settle(1200)
         snap { motion.lyrics.snapTo(1f) }; settle(1800); beat(8)
         still("${set}_one")
         motion.lyricsQueue(); settle(1800); app.store.update { it.copy(upNext = firstUpNext) }; still("${set}_two")
         say("second=${motion.second} pane2=${motion.pane2.value}")
         // MOCK: the way itself, frame by frame at 120 a second (PlayerMotion.PLAYER_SPRING, w = 20)
-        for (i in 0..30) {
+        for (i in 0..18) {
             val t = i / 120f; val k = 1f - (1f + 20f * t) * kotlin.math.exp(-20f * t)
             snap { motion.pane2.snapTo(k) }; Frames.run(16); Frames.run(16)
             playAt(14_600); way("${set}_f%02d".format(i)); say("f$i k=$k cover=${lay().cover} plateau=${lay().plateau} strip=${lay().strip}")
