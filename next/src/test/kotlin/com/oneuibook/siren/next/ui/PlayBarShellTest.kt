@@ -6,7 +6,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.layout.Box as LBox
-import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.PlateauRows
 import com.oneuibook.siren.next.state.Panel
 import org.junit.Assert.assertEquals
@@ -107,38 +106,14 @@ class PlayBarShellTest : TabletRig() {
         done()
     }
 
-    /** The lyrics' button and the queue's open the player with them: both half and half with it (12-27). */
-    @Test fun itOpensWithTheLyricsOrTheQueue() {
+    /** The lyrics' button and the queue's open that alone beside the pages, and leave the player down (12-28; what they open: [SidePaneShellTest]). */
+    @Test fun itsLyricsAndQueueLeaveThePlayerDown() {
         tablet()
-        for ((name, panel) in listOf(R.string.set_lyrics to Panel.LYRICS, R.string.lyrics_queue to Panel.QUEUE, R.string.set_lyrics to Panel.LYRICS)) {
-            at(0f); press(name); settle(1800)
-            assertEquals("open", 1f, motion.open.value, 0.001f)
-            assertEquals("$panel", panel == Panel.LYRICS, motion.lyrics.value > 0.99f); assertEquals("$panel", panel == Panel.QUEUE, motion.sheet.value > 0.99f)
-            assertEquals("$panel", lines()[1], share(), 0.001f); assertEquals(0f, motion.expand.value, 0f)
-        }
-        done()
-    }
-
-    /** With the lyrics or the queue it is one movement: the pane is as wide as they ask from the first frame, and the column goes with the player. */
-    @Test fun itOpensWithTheLyricsInOneWay() {
-        tablet()
-        for ((name, shut) in listOf<Pair<Int, () -> Unit>>(R.string.set_lyrics to { motion.toggleLyrics() }, R.string.lyrics_queue to { motion.toggleSheet() })) {
-            val line = str(name)
-            at(0f); assertEquals("alone at", lines()[0], share(), 0.001f)
-            val seen = arrayListOf(motion.open.value to column()!!)
-            val b = button(name); tap(b.cx, b.cy)
-            repeat(120) {
-                seen += motion.open.value to column()!!
-                if (motion.open.value > 0f) assertEquals("$line, open ${motion.open.value}: the pane", lines()[1], share(), 0.001f)
-                frame()
-            }
-            settle(600)
-            assertEquals(1f, motion.open.value, 0.001f); assertEquals(1f, motion.lyrics.value + motion.sheet.value, 0.001f); assertEquals(lines()[1], share(), 0.001f)
-            // (its names go as the player comes, by that alone)
-            val named = LibraryColumn.NAMED_W - 6f; val rail = LibraryColumn.RAIL_W - 6f
-            for ((open, at) in seen) assertEquals("$line, open $open: the column", named + (rail - named) * open.coerceIn(0f, 1f), at, 12f)
-            shut(); settle(1600)
-            assertEquals("back alone", lines()[0], share(), 0.001f)
+        for ((name, panel) in listOf(R.string.set_lyrics to Panel.LYRICS, R.string.lyrics_queue to Panel.QUEUE)) {
+            at(0f); press(name); settle(1200)
+            assertEquals("the player stays down", 0f, motion.open.value, 0f)
+            assertEquals(panel, motion.asideOpen); assertTrue("the row stays", bar() != null)
+            press(name); settle(1200); assertEquals(null, motion.asideOpen)
         }
         done()
     }
