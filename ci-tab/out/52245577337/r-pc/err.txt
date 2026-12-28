@@ -1,0 +1,16 @@
+e: file:///home/runner/work/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/SideNow.kt:102:110 Unresolved reference 'POWER_SERVICE'.
+
+> Task :compileKotlin FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/desktop/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+--
+* What went wrong:
+Execution failed for task ':compileKotlin' (registered by plugin 'org.jetbrains.kotlin.jvm').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: UNRESOLVED_REFERENCE
+       Kotlin compiler error
+--
+BUILD FAILED in 12m 3s
+6 actionable tasks: 6 executed
