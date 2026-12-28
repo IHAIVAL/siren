@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -325,11 +326,12 @@ private fun Moves(pen: SearchPen, foot: Boolean) {
     }
 }
 
-/** The search field at the column's top: to go into it opens the search page. [field]: it is here now; [went]: a finger has gone into it. */
+/** The search field at the column's top: to go into it opens the search page. [field]: it is here now; [went]: it is gone into. */
 @Composable
 private fun Field(pen: SearchPen, look: Look, searchOn: Boolean, field: Boolean, went: () -> Unit) {
     val m = pen.m
-    fun page() = m.show(Tab.SEARCH, emptyList())
+    val then by rememberUpdatedState(went)
+    fun page() { then(); m.show(Tab.SEARCH, emptyList()) }
     val input = LocalInputModeManager.current
     // (a keyboard's Tab on its way through the window opens nothing; the first letter does)
     LaunchedEffect(pen) { snapshotFlow { pen.typing.focused }.collect { if (it && m.tab != Tab.SEARCH && input.inputMode != InputMode.Keyboard) page() } }
@@ -342,7 +344,7 @@ private fun Field(pen: SearchPen, look: Look, searchOn: Boolean, field: Boolean,
         .pointerInput(pen) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); if (pen.typing.focused && m.tab == Tab.SEARCH) page() } }
         .pointerInput(pen) { detectTapGestures {
             val x = it.x / density
-            if (x >= at.r - Dock.SEARCH_CLOSE_W && close.value > 0.5f) pen.tap(x, at) else { went(); page(); pen.write() }
+            if (x >= at.r - Dock.SEARCH_CLOSE_W && close.value > 0.5f) pen.tap(x, at) else { page(); pen.write() }
         } }) {
         Canvas(Modifier.fillMaxSize()) { with(pen) { marks(at, close.value, glyph = 1f) } }
         if (field) pen.Field(at, SHOWN, Modifier) { 0f }
