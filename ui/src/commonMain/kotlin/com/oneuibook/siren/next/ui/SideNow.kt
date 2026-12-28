@@ -86,7 +86,8 @@ internal fun SideNow(app: SirenApp, s: PlayerState, win: WindowSpec, motion: Pla
             Crossfade(songClip(app, t), animationSpec = tween(FACE_MS), label = "sideClip") { c -> if (c != null) Moving(c, w, h, s.playback.playing) }
         }
         Box(Modifier.fillMaxSize().border(1.dp, pageLine(look.dark), form))
-        Box(Modifier.align(Alignment.TopEnd).padding(CORNER.dp)) { RoundBarButton(BIcon.INFO, stringResource(R.string.side_info)) { motion.showAsideInfo(true) } }
+        val info = stringResource(R.string.side_info)
+        Box(Modifier.align(Alignment.TopEnd).padding(CORNER.dp).semantics { contentDescription = info }) { RoundBarButton(BIcon.INFO, info) { motion.showAsideInfo(true) } }
     }
 }
 
