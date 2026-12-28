@@ -1,0 +1,34 @@
+e: file:///home/runner/work/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/LibrarySide.kt:137:19 Conflicting declarations:
+val RIM: Int
+e: file:///home/runner/work/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/LibrarySide.kt:226:97 Overload resolution ambiguity between candidates:
+val RIM: Float
+val RIM: Int
+e: file:///home/runner/work/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/LibrarySide.kt:228:73 Overload resolution ambiguity between candidates:
+val RIM: Float
+val RIM: Int
+e: file:///home/runner/work/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/LibrarySide.kt:228:105 Overload resolution ambiguity between candidates:
+val RIM: Float
+val RIM: Int
+e: file:///home/runner/work/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/LibrarySide.kt:228:120 Overload resolution ambiguity between candidates:
+val RIM: Float
+val RIM: Int
+e: file:///home/runner/work/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/LibrarySide.kt:228:146 Overload resolution ambiguity between candidates:
+val RIM: Float
+val RIM: Int
+
+> Task :next:compileDebugKotlin FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':next:compileDebugKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: REDECLARATION
+       Kotlin compiler error
+         Conflicting declarations:
+         val RIM: Int
+--
+BUILD FAILED in 9m 6s
+28 actionable tasks: 28 executed
