@@ -164,21 +164,36 @@ class SidePaneShellTest : TabletRig() {
     @Test fun noPageJumpsAsItLands() {
         users()
         val songs = (1..12).map { Fixtures.track("s$it", "Song number $it", "IVE", "al_t1") }
-        val album = Fixtures.album("al_t1", "Album Supernova Love", "IVE")
+        val album = Fixtures.album("al_t1", "Second Half", "IVE")
         f.ok("/albums/al_t1", album.put("tracks", org.json.JSONObject(Fixtures.page(*songs.toTypedArray()))).toString())
         m.select(Tab.HOME); m.open(Route.Detail(Items.of(JSONArray().put(album)).first())); settle(2000)
-        fun song(): LBox? = nodes().firstOrNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Song number 2" } == true }?.let(::box)
+        // (its name: beside the pane the cover is so large that the songs start under the row)
+        fun named(): LBox? = nodes().lastOrNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Second Half" } == true }?.let(::box)
         fun lands(what: String, k: () -> Float, end: Float) {
             var last: LBox? = null; var n = 0
-            repeat(140) { frame(); val now = song(); val was = last
+            repeat(140) { frame(); val now = named(); val was = last
                 if (k() == end && was != null && now != null && n++ in 1..3) assertTrue("$what: $was -> $now", abs(now.l - was.l) < 2f && abs(now.t - was.t) < 2f)
                 last = now }
             assertTrue(what, n > 0); settle(600)
         }
         press(lyrics)
-        settle(1500); assertTrue("its songs are there", song() != null)
+        settle(1500); assertTrue("its name is there", named() != null)
         down(180f to bar()!!.cy); frame(2); up(); lands("the player over it", { motion.open.value }, 1f)
         motion.run(motion.open, 0f); lands("and down", { motion.open.value }, 0f)
+        done()
+    }
+
+    /** Its lyrics are made before the button is pressed (the letters are pictures other threads make: they came in after it), and are not seen, nor read out. */
+    @Test fun itsLyricsAreMadeAhead() {
+        users()
+        fun held(): Long { repeat(20) { Thread.sleep(20); frame(2) }; return LyricsMemory.held }
+        settle(1500); val shut = held()
+        assertTrue("made while it is shut: $shut", shut > 0L)
+        assertEquals("not seen", null, card()); assertEquals(null, pane(SidePane.TAG_LINES))
+        press(lyrics); settle(1500)
+        assertTrue(pane(SidePane.TAG_LINES) != null)
+        press(lyrics); settle(1500)
+        assertEquals(null, card()); assertEquals(null, pane(SidePane.TAG_LINES))
         done()
     }
 

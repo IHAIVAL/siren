@@ -4,14 +4,25 @@
    "name": "pane",
    "pre": "",
    "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.SidePaneShellTest'"
+  },
+  {
+   "name": "bar",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.PlayBarShellTest' --tests 'com.oneuibook.siren.next.ui.ColumnShellTest' --tests 'com.oneuibook.siren.next.ui.PageFootShellTest'"
   }
  ],
  "shots": [
   {
-   "name": "old",
-   "pre": "git fetch -q --depth=1 origin claude/project-thread-4ap90z && rm -rf ui next/src/main && git checkout FETCH_HEAD -- ui next/src/main next/src/test/kotlin/com/oneuibook/siren/next/ui/PlayBarShellTest.kt && rm next/src/test/kotlin/com/oneuibook/siren/next/ui/SidePaneShellTest.kt",
+   "name": "new",
+   "pre": ":",
    "env": ":",
    "test": "com.oneuibook.siren.next.ui.CiderMotionZzPaneUserTest"
+  },
+  {
+   "name": "night",
+   "pre": ":",
+   "env": ":",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzPaneNightTest"
   }
  ]
 }

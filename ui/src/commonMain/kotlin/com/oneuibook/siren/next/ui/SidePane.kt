@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.ui
 
 import android.os.SystemClock
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -48,6 +50,7 @@ import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.LyricsLook
 import com.oneuibook.siren.next.layout.SplitShare
 import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.look.Moving
 import com.oneuibook.siren.next.lyrics.LyricsBorrow
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
@@ -120,15 +123,31 @@ internal object SidePane {
     operator fun invoke(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions) {
         // (made from the frame it is asked for, before anything of it shows, until it is out)
         val there by live(remember(motion) { { motion.aside.value > 0f || motion.aside.targetValue > 0f } })
-        if (there) Card(app, win, motion, actions)
+        val ahead = madeAhead(motion, there)
+        if (there || ahead) Card(app, win, motion, actions, there)
+    }
+
+    /**
+     * Shut, its lyrics stand made with the player down, once nothing moves: their letters are pictures made on other threads, and
+     * for the first moments of its way in there were only captions. As the player's own page is made ahead ([LyricsKeep]), and as
+     * with that, what the system took back is not made again before it is opened.
+     */
+    @Composable
+    private fun madeAhead(motion: PlayerMotion, there: Boolean): Boolean {
+        var ahead by remember { mutableStateOf(false) }
+        var asked by remember { mutableIntStateOf(LyricsMemory.asked) }
+        val wanted by live(remember(motion, there) { { motion.open.targetValue <= 0f && !(there && motion.asideHas != Panel.LYRICS) } })
+        LaunchedEffect(wanted) { Moving.rest(); ahead = wanted }
+        LaunchedEffect(there) { if (there) asked = LyricsMemory.asked }
+        return ahead && asked == LyricsMemory.asked
     }
 
     @Composable
-    private fun Card(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions) {
+    private fun Card(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions, there: Boolean) {
         val b = remember(win) { box(win) }
         val out = room(win)
         // (under the player standing open it stays made, for the way back)
-        val seen = remember(motion) { { motion.open.value < 1f } }
+        val seen = remember(motion) { { motion.open.value < 1f && (motion.aside.value > 0f || motion.aside.targetValue > 0f) } }
         val s by app.store.state.collectWhileSeen(seen)
         val place = Modifier.layout { m, c ->
             val p = m.measure(Constraints.fixed(b.w.dp.roundToPx(), b.h.dp.roundToPx()))
@@ -138,8 +157,10 @@ internal object SidePane {
             // (a finger on it is not the page's under it)
             WhileSeen(seen, place) {
                 Box(Modifier.testTag(TAG).clip(SHAPE).background(Color(GROUND)).pointerInput(Unit) { }) {
-                    Ground(app, s)
-                    Crossfade(motion.asideHas, animationSpec = tween(SWAP_MS), label = "sidePane") { p ->
+                    if (there) Ground(app, s)
+                    // (what is there before anything of it shows is there at once)
+                    val unseen = Snapshot.withoutReadObservation { motion.aside.value <= 0f }
+                    Crossfade(if (there) motion.asideHas else Panel.LYRICS, animationSpec = if (unseen) snap() else tween(SWAP_MS), label = "sidePane") { p ->
                         when (p) {
                             Panel.LYRICS -> Lines(app, win, s, motion, seen)
                             Panel.QUEUE -> Box(Modifier.fillMaxSize().padding(top = HEAD.dp).testTag(TAG_QUEUE)) {
@@ -193,8 +214,11 @@ internal object SidePane {
         val now by rememberUpdatedState({ app.lyricClock.at(s.playback, t?.id, SystemClock.elapsedRealtime()) - off })
         val rests by live(remember(seen) { { !seen() } })
         val top = HEAD + Layout.CHIP_H + 6f
+        // (shut, another song's lines are made at a rest too)
+        var made by remember { mutableStateOf<Any?>(null) }
+        LaunchedEffect(lines, rests) { if (rests) Moving.rest(); made = lines }
         Box(Modifier.fillMaxSize()) {
-            LyricsPage(lines, { now() }, { app.play.seek(it + off) },
+            if (!rests || made === lines) LyricsPage(lines, { now() }, { app.play.seek(it + off) },
                 Modifier.fillMaxSize().padding(start = LyricsLook.BIG_PAD.dp, top = top.dp, end = LyricsLook.BIG_PAD.dp).testTag(TAG_LINES),
                 anchor = (box(win).h * LyricsLook.BIG_ANCHOR - top).dp, style = style, header = line(true), footer = line(false), resting = rests,
                 onShare = if (com.oneuibook.siren.next.browse.SHARE_PICTURES) { { page, i -> shareLine(app, t, words, page, i) } } else null)
