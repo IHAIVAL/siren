@@ -1,0 +1,5 @@
+16 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.PlayBarShellTest.aTapOpensThePlayer: java.lang.NullPointerException
+
+OUT
