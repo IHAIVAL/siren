@@ -1,9 +1,19 @@
 {
  "tests": [
   {
-   "name": "beh",
+   "name": "why",
    "pre": "",
-   "args": ":next:behaviourDebugUnitTest --tests '*.ui.BehaviourTest'"
+   "args": ":next:behaviourDebugUnitTest --tests '*.ui.CiderMotionZzWhyTest' --tests '*.ui.CiderMotionZzWhyBarTest'"
+  },
+  {
+   "name": "why-fix",
+   "pre": "git apply ci-fold/fix.patch",
+   "args": ":next:behaviourDebugUnitTest --tests '*.ui.CiderMotionZzWhyTest' --tests '*.ui.CiderMotionZzWhyBarTest'"
+  },
+  {
+   "name": "col-fix",
+   "pre": "git apply ci-fold/fix.patch",
+   "args": ":next:behaviourDebugUnitTest --tests '*.ui.ColumnShellTest' --tests '*.ui.CiderMotionTabletFoldTest'"
   }
  ],
  "shots": []

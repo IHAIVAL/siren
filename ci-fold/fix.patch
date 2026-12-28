@@ -1,0 +1,30 @@
+diff --git a/ui/src/commonMain/kotlin/com/oneuibook/siren/next/Pages.kt b/ui/src/commonMain/kotlin/com/oneuibook/siren/next/Pages.kt
+index b72411ac..66d57e21 100644
+--- a/ui/src/commonMain/kotlin/com/oneuibook/siren/next/Pages.kt
++++ b/ui/src/commonMain/kotlin/com/oneuibook/siren/next/Pages.kt
+@@ -215,19 +215,20 @@ internal fun Pages(
+                 paused = { still || under() > 0f || !kind.split && barCovered() },
+                 beneath = remember(under, ready) { { under().let { if (it >= 1f && !ready()) true else if (it <= 0f) false else null } } })
+         }
+-        if (library != null) {
++        // (a column that leaves and one that stays are made each for itself: a window that turns from the one to the other has the other's from the start)
++        if (library != null) androidx.compose.runtime.key(library.fold.leaves) {
+             val page = rememberUpdatedState(w)
+             LibrarySide(app, actions, library, win, h, remember { { page.value } }, song, backdrop, raise)
++            val f = library.fold
++            f.Runs(m)
+             // (the tabs that come for a column that leaves stand from the first where they will beside the player, and rise there)
+-            library.fold.let { f ->
+-                f.Runs(m)
+-                if (!f.leaves) return@let
++            if (f.leaves) {
+                 val tabs = remember(f) { { f.tabs } }
+                 BottomBar(app, m, if (playerOpen) w else move?.area ?: w, h, barFold, foot, tablet, openPlayer, Modifier.placedWhile(tabs).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) },
+                     showMusic = false, windowW = win.w, backdrop = backdrop, sink = { 1f - f.gone() }, seen = tabs, raise = raise,
+                     own = remember(f) { { f.away } }, hand = remember(f) { { writes, write -> f.bar = ColumnFold.Hand(writes, write) } })
+             }
+-            androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.ui.LocalColumnGone provides library.fold::gone) { row(backdrop) }
++            androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.ui.LocalColumnGone provides f::gone) { row(backdrop) }
+         }
+         else BottomBar(app, m, if (stand != null) win.w else w, h, barFold, foot, tablet, openPlayer,
+             if (stand != null) Modifier else Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = if (stand != null) win.w else room,
