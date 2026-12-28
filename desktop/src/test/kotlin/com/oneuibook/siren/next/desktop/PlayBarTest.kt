@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.desktop
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventType
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_BAR
@@ -77,12 +78,32 @@ class PlayBarTest : PcWindowRig() {
         assertTrue("${inBar(R.string.pc_seek)}", inBar(R.string.pc_seek).width >= 320f)
     }
 
-    @Test fun `the phone's name is whole down to a handheld's window at 225 percent`() {
+    @Test fun `on a handheld the time's line is long, and the device its picture alone, which says its name and opens the list`() {
+        for (out in listOf(phone, OutputDevice.THIS_PHONE, phone.copy(name = "승원의 갤럭시 북4 프로 360 (거실)"))) for (title in listOf("まぶた", "아주 긴 제목의 노래 ".repeat(8))) {
+            plays(lossless, out, title)
+            size(853, 480)
+            shot("bar_ally_${out.name.length}_${title.length}", 0.6f)
+            // (173 before 12-28 with the times' end under the device's button, and 100 for a moment that day)
+            assertTrue("${out.name} $title: ${inBar(R.string.pc_seek)}", inBar(R.string.pc_seek).width >= 250f)
+            assertTrue(parts(TAG_BAR).any { it.first == "FLAC 24bit/44.1kHz" })
+            apart("${out.name} $title")
+            assertTrue("${find(TAG_DEVICE)}", find(TAG_DEVICE).width < 60f)
+        }
         plays(lossless, phone)
-        fun name() = findAll(words = phone.name).first { find(TAG_BAR).contains(it.center) }.width
-        size(1920); shot("bar_name", 0.5f)
-        val all = name()
-        for (w in listOf(1186, 960, 853)) { size(w); shot("bar_name", 0.5f); assertEquals("$w", all, name(), 1f) }
+        shot("bar_ally", 0.4f)
+        val at = find(TAG_DEVICE)
+        assertTrue(findAll(words = phone.name).any { at.contains(it.center) })
+        mouse(PointerEventType.Move, at.center.x, at.center.y)
+        shot("bar_ally_tip", 2f)
+        assertTrue("its name over it", findAll(words = phone.name).any { it.bottom <= at.top })
+        click(at.center.x, at.center.y)
+        shot("bar_ally_menu", 0.6f)
+        assertTrue(menus.open)
+        ui { menus.dismiss() }
+        // (in the notebook's window it is written out)
+        size(1186, 754)
+        shot("bar_ally_not", 0.6f)
+        assertTrue("${find(TAG_DEVICE)}", find(TAG_DEVICE).width > 120f)
     }
 
     @Test fun `with the largest letters too`() {
