@@ -1,4 +1,16 @@
-eskTest > a button says what it is once the mouse has rested on it STARTED
+keys STARTED
+
+PcDeskTest > a row is lit under the mouse and not when it has gone STARTED
+
+PcDeskTest > the keyboard stays in a dialog until it is shut STARTED
+
+PcDeskTest > a finger drags a list, the mouse does not but its wheel moves it STARTED
+
+PcDeskTest > the title bar has the pages' ground in either theme STARTED
+
+PcDeskTest > the right button opens a song's menu beside the mouse STARTED
+
+PcDeskTest > a button says what it is once the mouse has rested on it STARTED
 
 PcDeskTest > F11 fills the screen, and Esc leaves it once nothing else is open STARTED
 
@@ -319,10 +331,6 @@ PcShellTest > the first start leads to the user's own folders and accounts START
 PcShellTest > the lyrics and the queue open in the panel, and shut by the same button STARTED
 
 PcShellTest > the whole window has its controls on a card under the cover, nothing along its foot, and ways out STARTED
-
-PcShellTest > the whole window has its controls on a card under the cover, nothing along its foot, and ways out FAILED
-    java.lang.NullPointerException: null cannot be cast to non-null type com.oneuibook.siren.next.ui.MenuHost.Pop
-        at com.oneuibook.siren.next.desktop.PcShellTest.the whole window has its controls on a card under the cover, nothing along its foot, and ways out(PcShellTest.kt:302)
 
 PcShellTest > the song, the page and the panel stay as the window changes its size STARTED
 
@@ -875,7 +883,7 @@ YtmTokenTest > a token comes from the song's page, asked for as the browser that
 
 YtmTokenTest > one page serves the songs of one visitor and account STARTED
 
-692 tests completed, 1 failed, 30 skipped
+694 tests completed, 1 failed, 30 skipped
 
 > Task :test FAILED
 
@@ -890,5 +898,5 @@ Execution failed for task ':test'.
 * Try:
 > Run with --scan to get full insights from a Build Scan (powered by Develocity).
 
-BUILD FAILED in 47m 26s
+BUILD FAILED in 48m 52s
 14 actionable tasks: 14 executed
