@@ -850,11 +850,13 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         // the next the background is those two's, look/Stage.rests; the one not stood in is made while nothing moves)
         // (without lines the pane rests anywhere: between two such places it has a background for each shape, as before)
         val restShares by live { if (!splits || linesNow.isEmpty() && shareMoves && motion.expand.value <= 0f) emptyList() else linesNow.ifEmpty { listOf(shareNow()) } }
-        val places = if (restShares.isEmpty()) IntRange.EMPTY else 0..restShares.size
-        fun restAt(i: Int, p: com.oneuibook.siren.next.state.Progress) = layoutAt(p.copy(expand = if (i < restShares.size) 0f else 1f), restShares[minOf(i, restShares.size - 1)], null)
+        // (as this was composed: the ground is drawn once more with these places after the handle has set out, and by then there are none)
+        val shares = restShares
+        val places = if (shares.isEmpty()) IntRange.EMPTY else 0..shares.size
+        fun restAt(i: Int, p: com.oneuibook.siren.next.state.Progress) = layoutAt(p.copy(expand = if (i < shares.size) 0f else 1f), shares[minOf(i, shares.size - 1)], null)
         // (as the panels are: the same all along the handle's way, so worked out once for it)
         val panels by live { progress.copy(expand = 0f) }
-        val restSides = live(remember(motion, win, restShares, spot, alone, videoAt) { { places.map { i -> restAt(i, panels).let { l -> val c = if (l.shape != 1f) l.picture else l.cover; c.l - l.content.l to l.content.r - c.r } } } })
+        val restSides = live(remember(motion, win, shares, spot, alone, videoAt) { { places.map { i -> restAt(i, panels).let { l -> val c = if (l.shape != 1f) l.picture else l.cover; c.l - l.content.l to l.content.r - c.r } } } })
         val rests = remember(restSides, looks.strip, looks.plateauFace, looks.volumeBar) {
             PaneRests(places.map { restAt(it, com.oneuibook.siren.next.state.Progress(open = 1f)).content }) { restSides.value[it] }
         }
