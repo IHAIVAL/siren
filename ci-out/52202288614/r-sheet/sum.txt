@@ -1,0 +1,17 @@
+31 run, 0 failed, 0 skipped
+
+
+
+OUT
+MEASURE card picture cover: 3 pictures, 3813584 bytes, 757x455 at 681, 757x423 at 681, 462x625 at 462
+MEASURE card picture page: 3 pictures, 3813584 bytes, 757x455 at 681, 757x423 at 757, 462x625 at 415
+MEASURE card picture glass: 3 pictures, 3813584 bytes, 757x455 at 757, 757x423 at 681, 462x625 at 415
+MEASURE card video cover: 5 pictures, 4039628 bytes, 757x455 at 681, 757x423 at 681, 462x625 at 462, 444x78 at 443
+MEASURE card video page: 5 pictures, 4146400 bytes, 757x455 at 681, 757x423 at 757, 462x625 at 415, 671x72 at 670
+MEASURE card video glass: 6 pictures, 5482636 bytes, 757x455 at 757, 757x455 at 757, 757x423 at 681, 462x625 at 415
+MEASURE story picture cover: 3 pictures, 2644224 bytes, 352x626 at 352, 352x626 at 316, 352x626 at 316
+MEASURE story picture page: 3 pictures, 2644224 bytes, 352x626 at 316, 352x626 at 316, 352x626 at 352
+MEASURE story picture glass: 3 pictures, 2644224 bytes, 352x626 at 316, 352x626 at 352, 352x626 at 316
+MEASURE story video cover: 5 pictures, 2775004 bytes, 352x626 at 316, 352x626 at 316, 352x626 at 352, 338x59 at 337
+MEASURE story video page: 5 pictures, 2726592 bytes, 352x626 at 316, 352x626 at 316, 352x626 at 352, 312x39 at 311
+MEASURE story video glass: 6 pictures, 3596312 bytes, 352x626 at 316, 352x626 at 352, 352x626 at 352, 352x626 at 316

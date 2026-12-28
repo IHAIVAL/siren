@@ -1,0 +1,17 @@
+2 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.SmallMotionSharePopupTest.nothingLargerThanItIsShownIsDrawn: java.lang.AssertionError: card picture cover: 1080x603 shown 681.30005 wide
+
+OUT
+MEASURE card picture cover: 4 pictures, 12459500 bytes, 1080x1462 at 462, 1080x649 at 681, 1080x603 at 681, 1285x143 at 1370
+MEASURE card picture page: 4 pictures, 12459500 bytes, 1080x1462 at 415, 1080x649 at 681, 1080x603 at 757, 1285x143 at 1370
+MEASURE card picture glass: 3 pictures, 11724480 bytes, 1080x1462 at 415, 1080x649 at 757, 1080x603 at 681
+MEASURE card video cover: 5 pictures, 12951888 bytes, 1080x1462 at 462, 1080x649 at 681, 1080x603 at 681, 1037x182 at 443
+MEASURE card video page: 5 pictures, 12398208 bytes, 1080x1462 at 415, 1080x649 at 681, 1080x603 at 757, 957x102 at 670
+MEASURE card video glass: 3 pictures, 11724480 bytes, 1080x1462 at 415, 1080x649 at 757, 1080x603 at 681
+MEASURE story picture cover: 3 pictures, 24883200 bytes, 1080x1920 at 352, 1080x1920 at 316, 1080x1920 at 316
+MEASURE story picture page: 3 pictures, 24883200 bytes, 1080x1920 at 316, 1080x1920 at 352, 1080x1920 at 316
+MEASURE story picture glass: 3 pictures, 24883200 bytes, 1080x1920 at 316, 1080x1920 at 316, 1080x1920 at 352
+MEASURE story video cover: 5 pictures, 26110608 bytes, 1080x1920 at 316, 1080x1920 at 316, 1080x1920 at 352, 1037x182 at 337
+MEASURE story video page: 3 pictures, 24883200 bytes, 1080x1920 at 316, 1080x1920 at 352, 1080x1920 at 316
+MEASURE story video glass: 6 pictures, 33837588 bytes, 1080x1920 at 316, 1080x1920 at 352, 1080x1920 at 352, 1080x1920 at 316
