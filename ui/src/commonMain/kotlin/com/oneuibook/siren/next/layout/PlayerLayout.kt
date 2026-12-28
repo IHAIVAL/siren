@@ -44,7 +44,7 @@ data class PlayerLayout(
     val bandR: Float = 0f,
     val bandCorner: Float = 1f,
     val bandRL: Float = bandR,
-    /** The player's corners away from the band, dp, as strong as those ([bandCorner]): where the ground goes all round it ([Cards.round]); else 0. */
+    /** The player's corners away from the band, dp, as strong as those ([bandCorner]): where the ground goes all round it ([Cards.on]); else 0. */
     val cardR: Float = 0f,
     /** The grip takes no touch until the player is open (it is only drawn on its way in). */
     val handleTouch: Boolean = true,
@@ -487,7 +487,7 @@ object Layout {
         // (b25, user "전체화면일때 핸들 항상 나타나게": a 4dp strip at x 0 was under the back swipe; old: 24dp, centre 14dp)
         val hx = maxOf(at0 + SplitShare.BAND / 2f, PARKED_X)
         val hh = if (at0 + SplitShare.BAND / 2f < PARKED_X) minOf(HANDLE_PARKED_H, win.h) else win.h
-        out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f), bandR = round, bandRL = round, cardR = if (Cards.round(win)) round else 0f)
+        out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f), bandR = round, bandRL = round, cardR = if (Cards.on(win)) round else 0f)
         return out
     }
 
@@ -854,7 +854,7 @@ object Layout {
         val textR0 = if (likeFull) win.w - LyricsLook.FULL_IN else pane.r - LyricsLook.PAD
         // (12-27: over the tablet's player the lines are no wider than beside it, half of that pane: laid out once for
         // both, they only go along with the handle between the two)
-        val textR = if (!inSplit) textR0 else SplitShare.lines(kind, win).lastOrNull()?.let { minOf(textR0, textL + it * (win.w - SplitShare.BAND) / 2f - 2f * LyricsLook.PAD) } ?: textR0
+        val textR = if (!inSplit) textR0 else SplitShare.panel(kind, win)?.let { minOf(textR0, textL + it - 2f * LyricsLook.PAD) } ?: textR0
         // queue · Aa · Sing: their foot 10dp over the small plateau, their right end max(12, the lines' left inset + 1)
         // in from the pane's edge (old drawSing0: t = viewport foot − 2 − h, viewport foot = miniTop − 8; r = w − max(12, pad + 1))
         val chipsR = pane.r - maxOf(12f, (if (likeFull) win.w / 2f + LyricsLook.FULL_CHIP_IN else pane.l + LyricsLook.CHIP_PAD) - pane.l + 1f) + CHIP_END
@@ -953,7 +953,7 @@ object Layout {
             // 12-27 "가사 폈을때 1대1"). On its way there from the player's own place too, where it is narrower than the two: the
             // lyrics keep the window's last third, and the player's half goes on out from under them. Halves of such a
             // pane had the lines laid out again for another width on every step, and the plateau narrower and wider again)
-            val half = maxOf(pane.w * 0.5f, SplitShare.lines(kind, win).lastOrNull()?.let { it * (win.w - SplitShare.BAND) / 2f } ?: 0f)
+            val half = maxOf(pane.w * 0.5f, SplitShare.panel(kind, win) ?: 0f)
             val left = Box(pane.l, pane.t, pane.l + half, pane.b)
             val h = rest(kind, left, win, inSplit = true, stripOn = r.stripOn, volume = r.volume)
             cover = h.cover
@@ -1001,7 +1001,7 @@ object Layout {
                 // narrower, the 8dp past the melt and the 16 before the second)
                 val inset = lerp(maxOf(TABLET_PANE_IN, vis + 8f), 0f, p.pane2)
                 val edge = lerp(pane.r, pane.l + half + (pane.w - half) / 2f, p.pane2)
-                val first = SplitShare.lines(kind, win).lastOrNull()?.let { it * (win.w - SplitShare.BAND) / 2f } ?: ((pane.w - SplitShare.BAND) / 3f)
+                val first = SplitShare.panel(kind, win) ?: ((pane.w - SplitShare.BAND) / 3f)
                 lyricsBox = Box(pane.l + half + inset, lyricsTop, edge - lerp(TABLET_PANE_IN, pane.w / 3f - first, p.pane2), stripB)
                 // (old pane2Rect: from the first's top, the lyrics' or the list's)
                 pane2 = Box(edge + TABLET_PANE_IN, lerp(top + LIST_TOP, panelTop, p.lyrics), edge + pane.w / 3f - TABLET_PANE_IN, stripB)

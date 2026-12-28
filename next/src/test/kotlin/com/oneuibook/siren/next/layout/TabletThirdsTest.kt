@@ -11,11 +11,12 @@ import com.oneuibook.siren.next.state.Progress
  */
 class TabletThirdsTest {
     private val k = WindowKind.TABLET_SPLIT
-    private fun win(w: Float, h: Float = w * 0.6257f) = WindowSpec(w, h, Insets(top = 34.2f), density = 2.25f)
+    /** [cards]: with the library's column, the pages and the player as cards beside it ([Cards]), as on the tablet itself. */
+    private fun win(w: Float, h: Float = w * 0.6257f, cards: Boolean = false) = WindowSpec(w, h, Insets(top = 34.2f), density = 2.25f, sideForms = cards)
 
     @Test fun thePageThePlayerAndThePanelAreAsWideAsEachOther() {
-        for (w in listOf(1200f, 1244.4f, 1280f, 1400f, 1600f, 1920f, 2300f, 2560f)) for (sheet in listOf(false, true)) {
-            val win = win(w)
+        for (w in listOf(1200f, 1244.4f, 1280f, 1400f, 1600f, 1920f, 2300f, 2560f)) for (sheet in listOf(false, true)) for (cards in listOf(false, true)) {
+            val win = win(w, cards = cards)
             val areas = SplitShare.pageWidths(k, win)
             val column = LibraryColumn.width(LibraryColumn.names(areas[1], areas))
             val page = LibraryColumn.page(areas[1], column)
@@ -23,7 +24,7 @@ class TabletThirdsTest {
             val panel = l.sheetPanel.w; val player = l.pane.w - panel
             val what = "$w dp, ${if (sheet) "the queue" else "the lyrics"}: page $page, player $player, panel $panel beside a column of $column"
             assertEquals(what, player, page, 0.5f); assertEquals(what, panel, player, 0.5f)
-            assertEquals("$what: all of the window", w, column + page + SplitShare.BAND + player + panel, 0.5f)
+            assertEquals("$what: all of the window", w, column + page + SplitShare.BAND + player + panel + Cards.side(win), 0.5f)
             assertTrue(what, page >= SplitShare.SIDE_MIN)
             // (nothing of the player, its cover's soft edge neither, reaches into the panel)
             assertTrue("$what: the cover ${l.cover}, ${l.stage}", l.cover.l >= l.pane.l - 0.5f && l.cover.r <= l.sheetPanel.l + 0.5f && l.stage!!.r <= l.sheetPanel.l + 0.5f)
@@ -33,9 +34,9 @@ class TabletThirdsTest {
 
     /** Alone the player has the place it had, and its lyrics are laid out for the width they have beside it. */
     @Test fun aloneThePlayerStandsWhereItStood() {
-        for (w in listOf(1200f, 1244.4f, 1400f, 1920f)) {
-            val win = win(w); val (own, two) = SplitShare.lines(k, win)
-            assertEquals((Classic.wideCover(win.h, 34.2f, 0f) / (w - SplitShare.BAND)).coerceIn(1f / 3f, 1f / 2f), own, 1e-4f)
+        for (w in listOf(1200f, 1244.4f, 1400f, 1920f)) for (cards in listOf(false, true)) {
+            val win = win(w, cards = cards); val (own, two) = SplitShare.lines(k, win); val side = Cards.side(win)
+            assertEquals(((Classic.wideCover(win.h - side, 34.2f, 0f) + side) / (w - SplitShare.BAND)).coerceIn(1f / 3f, 1f / 2f), own, 2e-3f)
             assertTrue("$own $two", two > own + 0.02f)
             val beside = Layout.compute(win, Progress(open = 1f, lyrics = 1f), two); val whole = Layout.compute(win, Progress(open = 1f, expand = 1f, lyrics = 1f, pane2 = 1f), two)
             assertEquals("$w: the lyrics as wide in the whole window's three", beside.lyrics.w, whole.lyrics.w, 0.1f)

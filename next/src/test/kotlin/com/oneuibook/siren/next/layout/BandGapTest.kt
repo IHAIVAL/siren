@@ -12,7 +12,7 @@ import org.junit.Test
 class BandGapTest {
     private val bars = Insets(top = 24f, bottom = 24f)
     private val windows = listOf(WindowSpec(707f, 823f, bars), WindowSpec(823f, 707f, bars), WindowSpec(843f, 982f, bars),
-        WindowSpec(1244.4f, 778.7f, bars), WindowSpec(1400f, 876f, bars))
+        WindowSpec(1244.4f, 778.7f, bars), WindowSpec(1400f, 876f, bars), WindowSpec(1244.4f, 778.7f, bars, sideForms = true), WindowSpec(1400f, 876f, bars, sideForms = true))
 
     /** [far]: how far the player's edge is from its rest. The gap is shut beyond the way, only opens towards the rest, by no more than half a dp a dp. */
     private fun opens(name: String, all: List<Pair<Float, PlayerLayout>>) {
@@ -37,7 +37,7 @@ class BandGapTest {
     }
 
     @Test fun opensAsThePlayerComesToRest() {
-        for (w in windows) opens("up in ${w.w}", (1..1000).map { val l = Layout.compute(w, Progress(open = it / 1000f)); maxOf(l.pane.t, w.h - l.pane.b) to l })
+        for (w in windows) opens("up in ${w.w}", (1..1000).map { val l = Layout.compute(w, Progress(open = it / 1000f)); maxOf(l.pane.t - Cards.top(w), w.h - Cards.side(w) - l.pane.b) to l })
     }
 
     @Test fun opensOnTheWayBackFromTheWholeWindow() {

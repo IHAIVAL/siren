@@ -38,7 +38,8 @@ class PlayBarShellTest : TabletRig() {
     @Test fun itStandsAlongTheFootWhileThePlayerIsDown() {
         tablet(); at(0f); look(whole)
         val b = bar()!!
-        assertEquals("as wide as the window", LBox(10f, h - 10f - PlateauRows.LINE_H, w - 10f, h - 10f), b)
+        assertEquals("as wide as the window, at its foot", LBox(PlayBar.SIDE, h - PlayBar.room(spec()), w - PlayBar.SIDE, h - PlayBar.foot(spec())), b)
+        assertTrue("a finger has room on it: $b", b.h >= 48f)
         fills("behind it")
         for (n in listOf(R.string.a11y_shuffle, R.string.a11y_previous, R.string.a11y_play, R.string.a11y_next, R.string.a11y_repeat, R.string.set_lyrics, R.string.lyrics_queue, R.string.a11y_more))
             button(n).let { assertTrue("a finger has room on it: $it", it.w >= 44f && it.h >= 44f) }
@@ -48,6 +49,29 @@ class PlayBarShellTest : TabletRig() {
         // (nothing plays: there is none)
         at(0f); app.store.update { it.copy(track = null) }; settle(900)
         assertEquals(null, bar()); fills("with nothing playing")
+        done()
+    }
+
+    /**
+     * It has a place of its own (12-28 "아래 재생바도 플로팅이 아니라 분리하고"): the ground from the window's one side to the other, the page
+     * ending over it, nothing of the page behind it, and no finger beside its buttons reaching the page.
+     */
+    @Test fun thePageEndsOverIt() {
+        tablet(); at(0f)
+        val strip = h - PlayBar.room(spec())
+        val a = look(whole)
+        // (scrolled, everything in the page's card is another; the ground and the row are not)
+        down(w * 0.6f to h * 0.6f); move(0f, -160f, 10); up(); settle(1200)
+        val b = look(whole)
+        var off = 0; var n = 0; var y = strip + 2f
+        while (y < h) { var x = 1f; while (x < w) { n++; if (apart(a.at(x, y), b.at(x, y)) > 9 && x !in w * 0.3f..w * 0.7f) off++; x += 3f }; y += 3f }
+        assertTrue("$off of $n places on the ground are another", off <= n / 400)
+        // (left of the page, over it and under it the one ground: no step at the column's end)
+        for (x in listOf(LibraryColumn.NAMED_W - 2f, LibraryColumn.NAMED_W + 30f)) assertTrue("the ground at $x", apart(a.at(x, h - 1.5f), a.at(x + 3f, h - 1.5f)) <= 6)
+        val inPage = (0 until 40).sumOf { i -> (0 until 40).count { k -> val px = w * 0.3f + i * 20f; val py = 60f + k * (strip - 70f) / 40f; apart(a.at(px, py), b.at(px, py)) > 9 } }
+        assertTrue("the page has gone on: $inPage", inPage > 60)
+        tap(w - 3f, h - PlayBar.room(spec()) / 2f); settle(900)
+        assertTrue("no tile is behind it", m.stack().isEmpty() && motion.open.value == 0f)
         done()
     }
 

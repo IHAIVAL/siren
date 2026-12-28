@@ -26,26 +26,23 @@ internal const val TAG_CARDS_FRAME = "cards_frame"
 /**
  * How a tablet's page stands as a card on the ground ([CardsGround]), dp: beside the library's column, [top] under the window's top,
  * [side] from its right, and [foot] over its foot, which is another on every frame the row that plays comes or goes. [corner]: how
- * round it is; [all]: at the window's edges too. [w], [h]: the window's size.
+ * round it is. [w], [h]: the window's size.
  */
-internal class PageCard(val w: Float, val h: Float, val corner: Float, val top: Float, val side: Float, val all: Boolean, val foot: () -> Float) {
+internal class PageCard(val w: Float, val h: Float, val corner: Float, val top: Float, val side: Float, val foot: () -> Float) {
     /** It in pages [size] px large beside a column [column] px wide, on whole pixels, as what is on it. */
     fun Density.at(size: Size, column: Float): RoundRect {
-        // (beside the player the pages end where the gap does, which has their corners there: SplitBand)
+        // (beside the player the pages end where the gap does)
         val whole = size.width >= (w - 0.5f) * density
         fun px(v: Float) = round(v * density)
-        val foot = px(foot())
-        val r = corner * density
-        fun corner(v: Float) = CornerRadius(min(r, v))
-        val low = if (all) r else min(r, foot)
-        return RoundRect(Rect(round(column), px(top), size.width - if (whole) px(side) else 0f, size.height - foot),
-            topLeft = corner(column), bottomLeft = corner(column), topRight = corner(if (whole && all) r else 0f), bottomRight = corner(if (whole) low else 0f))
+        val r = CornerRadius(corner * density)
+        val l = CornerRadius(min(corner * density, column))
+        return RoundRect(Rect(round(column), px(top), size.width - if (whole) px(side) else 0f, size.height - px(foot())), topLeft = l, bottomLeft = l, topRight = r, bottomRight = r)
     }
 }
 
 /**
- * The ground round the page's [card], over the pages, which go on under it: under the library's column, the row that plays and the
- * status bar. Only drawn: neither the player's way nor the handle's lays out or composes anything for it.
+ * The ground round the page's [card], and the faint line round that, over the pages, which go on under it: under the library's column,
+ * the row that plays and the status bar. Only drawn: neither the player's way nor the handle's lays out or composes anything for it.
  */
 @Composable
 internal fun CardsFrame(ground: CardsGround, card: PageCard, look: Look) {
@@ -57,14 +54,12 @@ internal fun CardsFrame(ground: CardsGround, card: PageCard, look: Look) {
         path.rewind(); path.fillType = PathFillType.EvenOdd
         path.addRect(Rect(Offset.Zero, size)); path.addRoundRect(page)
         clipPath(path) { with(ground) { fill(card.w * density, card.h * density) } }
-        // MOCK 12-28 (the third picture): a faint line round the page
-        if (com.oneuibook.siren.next.layout.Cards.edge > 0f) {
-            val t = density
-            line.rewind(); line.addRoundRect(RoundRect(Rect(page.left + t / 2, page.top + t / 2, page.right - t / 2, page.bottom - t / 2),
-                page.topLeftCornerRadius, page.topRightCornerRadius, page.bottomRightCornerRadius, page.bottomLeftCornerRadius))
-            drawPath(line, edgeOf(look.dark), style = Stroke(t))
-        }
+        line.rewind(); line.addRoundRect(page.inside(density / 2f))
+        drawPath(line, pageLine(look.dark), style = Stroke(density))
     })
 }
 
-internal fun edgeOf(dark: Boolean) = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.07f)
+private fun RoundRect.inside(d: Float) = RoundRect(Rect(left + d, top + d, right - d, bottom - d), topLeftCornerRadius, topRightCornerRadius, bottomRightCornerRadius, bottomLeftCornerRadius)
+
+/** The faint line round the page's card, 1dp: it is seen on home and in the settings, whose ground is all but the cards' own. */
+internal fun pageLine(dark: Boolean) = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.07f)

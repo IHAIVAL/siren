@@ -133,7 +133,7 @@ object SidePage {
     /**
      * An album's head over its songs ([PageForm.NARROW]) in a page [w] wide: the cover from edge to edge, the names (their
      * widest line [namesW]) and the buttons ([rowW]) in the middle, then the notes and a thin line [line] high. [lead]: how far
-     * down the page all of it starts, the cover's mirror over it ([com.oneuibook.siren.next.browse.coverLead]).
+     * down the page all of it starts ([com.oneuibook.siren.next.browse.coverLead]).
      */
     fun over(w: Float, namesW: Float, names: Float, rowW: Float, note: Float, line: Float, lead: Float = 0f): HeadSpots {
         val namesY = lead + w + 6f

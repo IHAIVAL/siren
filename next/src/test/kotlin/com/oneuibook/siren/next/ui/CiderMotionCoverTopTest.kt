@@ -5,7 +5,6 @@ import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.TAG_ALBUM_HERO
 import com.oneuibook.siren.next.browse.TAG_ALBUM_PLAY
 import com.oneuibook.siren.next.browse.TAG_ARTIST_PHOTO_LAYER
-import com.oneuibook.siren.next.browse.TAG_COVER_MIRROR
 import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.SplitShare
 import org.junit.Assert.assertEquals
@@ -17,8 +16,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The covers of a page and of the player beside it start on one line, under the status bar, each with its mirror over it (user 12-28
- * "상단바 영역 들어가는것도 다르지"); with the queue beside them the three are as wide as each other, and its buttons in its own.
+ * The covers of a page and of the player beside it start on one line, where their cards do, under the status bar (user 12-28
+ * "상단바 영역 들어가는것도 다르지", "상단바 영역 비우면 더 좋을지도"); with the queue beside them the three are as wide as each other, and its buttons in its own.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -43,11 +42,13 @@ class CiderMotionCoverTopTest : TabletRig() {
         val hero = box(tagged(TAG_ALBUM_HERO).last()); val mine = lay().cover
         assertEquals("the page's cover and the player's from one line: $hero $mine", mine.t, hero.t, 1f)
         assertEquals("under the status bar", top, hero.t, 1f)
-        val third = SplitShare.third(w)
+        val third = SplitShare.third(spec())
         assertEquals("the page's cover from edge to edge", third, hero.w, 1.5f)
         assertEquals("the player's part is as wide", third, lay().pane.w - lay().sheetPanel.w, 1f)
-        val strip = box(tagged(TAG_COVER_MIRROR).last())
-        assertTrue("its mirror from the page's top to it: $strip", kotlin.math.abs(strip.t) < 1f && kotlin.math.abs(strip.b - hero.t) < 1f && kotlin.math.abs(strip.w - hero.w) < 1.5f)
+        assertEquals("both cards from there", top, lay().pane.t, 1f)
+        // (over them the ground alone, from the window's one side to the other)
+        val seen = look(whole)
+        for (x in 1 until (w / 8f).toInt() - 1) assertTrue("over the cards at ${x * 8}", apart(seen.at(x * 8f, top / 2f), seen.at(x * 8f + 8f, top / 2f)) <= 6)
         assertTrue("play under it", box(tagged(TAG_ALBUM_PLAY).last()).t > hero.b)
         // the queue's buttons start on the line of its letters, in the queue's part
         val buttons = box(tagged(TAG_QUEUE_LYRICS).last()); val left = lay().sheetPanel.l
@@ -62,7 +63,7 @@ class CiderMotionCoverTopTest : TabletRig() {
         m.open(Route.Artist(BrowseItem("artist", "ar1", "spotify:artist:ar1", "IVE", image = "https://example.invalid/ar1.png", bigImage = "https://example.invalid/ar1.png"))); settle(1800)
         val photo = tagged(TAG_ARTIST_PHOTO_LAYER).lastOrNull()?.let(::box)
         assertTrue("the photo $photo", photo != null && kotlin.math.abs(photo.l - LibraryColumn.NAMED_W) < 1f)
-        assertTrue("its mirror ${boxes(TAG_COVER_MIRROR)}", boxes(TAG_COVER_MIRROR).any { kotlin.math.abs(it.h - top) < 1f && kotlin.math.abs(it.t) < 1f })
+        assertEquals("it too under the status bar", top, box(tagged(TAG_ARTIST_PHOTO).last()).let { b -> photo!!.t.coerceAtLeast(b.t) }, 1f)
         done()
     }
 }

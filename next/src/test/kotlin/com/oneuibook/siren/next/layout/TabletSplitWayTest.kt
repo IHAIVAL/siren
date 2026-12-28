@@ -132,7 +132,7 @@ class TabletSplitWayTest {
         for (win in windows) for (panel in listOf(Progress(open = 1f, lyrics = 1f), Progress(open = 1f, sheet = 1f))) {
             val l = Layout.compute(win, panel, lines(win)[1], stripShow = StripShow.AUTO)
             // (12-28: of what the library's column beside the page leaves; it was a third of the window, the column in the page's)
-            val third = SplitShare.third(win.w)
+            val third = SplitShare.third(win)
             assertEquals("the pages", third + LibraryColumn.RAIL_W, l.pages!!.w, 0.1f)
             assertEquals("the player", third, l.cover.w, 0.1f); assertEquals(l.pane.l, l.cover.l, 0.1f)
             if (panel.lyrics > 0f) assertEquals("the lyrics", l.pane.l + third * 1.5f, l.lyrics.cx, 0.1f)

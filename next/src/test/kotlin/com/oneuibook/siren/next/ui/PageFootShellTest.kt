@@ -30,8 +30,8 @@ class PageFootShellTest : BehaviourRig() {
     /** The backing's top edge over the window's foot, dp. */
     private fun edge(): Float = nodes().last { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_FOOT_BACK }.let { h - it.boundsInRoot.top / density() }
     private fun density() = act.resources.displayMetrics.density
-    /** The pill's, or on a tablet on its side that of the row that plays, which stands there in its place (12-27). */
-    private fun pillTop(): Float = h - if (PlayBar.on(spec())) PlayBar.box(spec()).t else Dock.drawn!!.pill.t
+    /** The pill's. */
+    private fun pillTop(): Float = h - Dock.drawn!!.pill.t
 
     private fun follows(what: String) {
         shot().recycle()
@@ -110,7 +110,8 @@ class PageFootShellTest : BehaviourRig() {
         device("tablet", 1400f, 876f)
         at(open = 0f)
         resize(1400f, 876f)
-        follows("tablet")
+        // (12-28: the page ends over the row, whose place it leaves; there is no backing, and nothing to back)
+        assertTrue("nothing backs the row", nodes().none { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_FOOT_BACK })
         gapIsPlain("tablet row", 1400f)
     }
 }

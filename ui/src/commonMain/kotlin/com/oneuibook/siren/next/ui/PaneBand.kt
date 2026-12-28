@@ -35,3 +35,12 @@ internal fun Path.over(l: Float, p: Rect, size: Size) {
     if (p.right < size.width) addRect(Rect(p.right, p.top, size.width, p.bottom))
     if (p.bottom < size.height) addRect(Rect(l, p.bottom, size.width, size.height))
 }
+
+/** The right side of the pages' card, with its two corners round by [r] px, [d] px within its edge at [l]: from [t] down to [f]. */
+internal fun Path.pageEnd(l: Float, t: Float, f: Float, r: Float, d: Float) {
+    val x = l - d
+    moveTo(x - r, t + d)
+    arcTo(Rect(x - 2f * r, t + d, x, t + d + 2f * r), 270f, 90f, false)
+    lineTo(x, f - d - r)
+    arcTo(Rect(x - 2f * r, f - d - 2f * r, x, f - d), 0f, 90f, false)
+}
