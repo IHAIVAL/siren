@@ -135,7 +135,7 @@ class PlayBarShellTest : TabletRig() {
             settle(600)
             assertEquals(1f, motion.open.value, 0.001f); assertEquals(1f, motion.lyrics.value + motion.sheet.value, 0.001f); assertEquals(lines()[1], share(), 0.001f)
             // (its names go as the player comes, by that alone)
-            val named = LibraryColumn.NAMED_W - 6f; val rail = LibraryColumn.RAIL_W - 6f
+            val named = LibraryColumn.NAMED_W - 14f; val rail = LibraryColumn.RAIL_W - 14f
             for ((open, at) in seen) assertEquals("$line, open $open: the column", named + (rail - named) * open.coerceIn(0f, 1f), at, 12f)
             shut(); settle(1600)
             assertEquals("back alone", lines()[0], share(), 0.001f)

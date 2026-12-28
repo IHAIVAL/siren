@@ -341,7 +341,7 @@ class LayoutTest {
     @Test fun tabletHandleSnapsToItsLines() {
         val k = WindowKind.TABLET_SPLIT; val win = of(1400f)
         val own = SplitShare.snaps(k, win, panel = false).single(); val s = SplitShare.snaps(k, win, panel = true)
-        assertEquals(SplitShare.lines(k, win), s); assertEquals("the same place", own, s[0], 0f); assertEquals(2f / 3f, s[1], 1e-4f)
+        assertEquals(SplitShare.lines(k, win), s); assertEquals("the same place", own, s[0], 0f); assertEquals("a third each of what the column leaves (12-28; 2/3 of the window before)", (1400f - 4f - 76f) * 2f / 3f / 1396f, s[1], 1e-4f)
         assertEquals("the cover's room", Classic.wideCover(876f, 24f, 0f) / 1396f, own, 1e-4f)
         fun snap(at: Float, vx: Float, open: Boolean = true) = SplitShare.snap(k, win, at, vx, open)!!
         val mid = (s[0] + s[1]) / 2f
@@ -402,8 +402,9 @@ class LayoutTest {
         val own = SplitShare.lines(WindowKind.TABLET_SPLIT, of(1400f))[0] * 1396f
         assertEquals(0f, wide(1400f, 400f), 0f)
         assertEquals(0f, wide(1400f, own), 1e-4f)
-        assertEquals(0.5f, wide(1400f, (own + 1396f * 2f / 3f) / 2f), 1e-4f)
-        assertEquals(1f, wide(1400f, 1396f * 2f / 3f), 0f)
+        val both = SplitShare.lines(WindowKind.TABLET_SPLIT, of(1400f))[1] * 1396f
+        assertEquals(0.5f, wide(1400f, (own + both) / 2f), 1e-4f)
+        assertEquals(1f, wide(1400f, both), 0f)
         assertEquals(1f, wide(1400f, 1036f), 0f)
         val win = WindowSpec(1400f, 876f, density = 2f)
         val (ownPlace, twoThirds) = SplitShare.snaps(WindowKind.TABLET_SPLIT, win, panel = true)
@@ -805,7 +806,7 @@ class LayoutTest {
      * 12-25 (user's card "B 폴드 울트라 세로 모양", in place of 12-08's two columns, 2.5.0 round T1): the tablet's wide player
      * beside the pages rests as the unfolded 폴드 울트라 upright (the cover centred at the top, the card and the strip under it, the
      * strip as wide as there), in its own place since 12-27, as wide as the cover (at 2/3 before, then at 1/2); with the lyrics it
-     * is at 2/3, half the cover's, so pages | cover | lyrics are a third each (T3).
+     * is in the wider one, half the cover's, so page | cover | lyrics are a third each of what the column beside them leaves (T3, 12-28).
      */
     @Test fun tabletPaneBesideThePagesRestsAsTheUprightScreen() {
         val win = WindowSpec(1400f, 876f, density = 2f)
@@ -823,6 +824,6 @@ class LayoutTest {
         val ly = Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = twoThirds)
         val col = ly.pane.l + ly.pane.w / 2f
         assertTrue("lyrics: the cover's half ${ly.cover} ${ly.lyrics}", ly.cover.r <= col + 0.5f && ly.lyrics.l >= col - 0.5f && ly.plateau.r <= col + 0.5f)
-        assertEquals("1:1:1: pages | cover | lyrics a third each", win.w * 2f / 3f, col, 4f)
+        assertEquals("1:1:1: page | cover | lyrics a third each beside the column", win.w - (win.w - SplitShare.BAND - LibraryColumn.RAIL_W) / 3f, col, 0.5f)
     }
 }
