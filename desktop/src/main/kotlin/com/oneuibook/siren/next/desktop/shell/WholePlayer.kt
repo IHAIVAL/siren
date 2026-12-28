@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -396,7 +398,11 @@ private fun CardParts(p: Player, s: PlayerState, time: PlayTime, w: Float) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Words(s.track?.title.orEmpty(), ink(Sizes.SECTION, white, STRONG, -0.01f, 1.25f))
-                Words(listOfNotNull(s.track?.artist, s.track?.album?.ifEmpty { null }).joinToString(" · "), ink(13f, soft), Modifier.padding(top = 1.dp).hit(p::artist, mark = Mark.BUTTON))
+                // (the figures beside the artist: under them the buttons and a long device's name left room for the codec alone, user 12-28)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Words(listOfNotNull(s.track?.artist, s.track?.album?.ifEmpty { null }).joinToString(" · "), ink(13f, soft), Modifier.weight(1f, fill = false).hit(p::artist, mark = Mark.BUTTON))
+                    QualityTag(p, s, soft, Modifier.padding(start = 8.dp).widthIn(max = (w / 2f).dp), all = true)
+                }
             }
             VideoChip(p, s, Modifier.padding(start = 8.dp, end = 2.dp))
             CanvasChip(p, s, Modifier.padding(start = 8.dp, end = 2.dp))
@@ -409,8 +415,7 @@ private fun CardParts(p: Player, s: PlayerState, time: PlayTime, w: Float) {
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val more = 240f * (lettersUp() - 1f)
-            Box(Modifier.weight(1f).padding(end = 2.dp)) { if (w >= 380f + more) QualityTag(p, s, soft, all = true) }
-            // (the long volume line only where the sound's figures have room beside it: a card that is made larger is CARD_AT wide in here)
+            Spacer(Modifier.weight(1f))
             Tail(p, s, white, soft, white, rail, if (w >= LONG_VOLUME + more) 84 else 48, lit = white.copy(alpha = 0.18f))
         }
     }
