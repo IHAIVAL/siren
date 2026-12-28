@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: pc-play-bar-ci-2
+  group: pc-play-bar-ci-3
   cancel-in-progress: true
 jobs:
   go:
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [after, whole]
+        what: [bar]
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +43,7 @@ jobs:
           case $W in
             before) git fetch -q --depth=1 origin fdb29479369f3432afc7ba090b5e0381e8aa8fe0; git checkout -q fdb29479369f3432afc7ba090b5e0381e8aa8fe0 -- desktop/src/main desktop/res; rm $T/PlayBarTest.kt; export PC_AUDIT="$PWD/try/covers"; A=(--tests '*PlayBarLookTest*');;
             after) export PC_AUDIT="$PWD/try/covers"; A=(--tests '*PlayBarLookTest*');;
-            bar) A=(--tests '*PlayBarTest*' --tests '*QualityTagTest*' --tests '*PcShellTest*' --tests '*ExclusivePageTest*' --tests '*MiniWindowTest*' --tests '*PcButtonsTest*' --tests '*PcPlayerLookTest*' --tests '*PcMouseKeysTest*');;
+            bar) A=(--tests '*PlayBarTest*' --tests '*QualityTagTest*' --tests '*PcShellTest*' --tests '*ExclusivePageTest*' --tests '*MiniWindowTest*' --tests '*PcButtonsTest*' --tests '*PcPlayerLookTest*' --tests '*PcMouseKeysTest*' --tests '*AtHandTest*' --tests '*WindowFrameTest*' --tests '*ExclusiveTest*');;
           esac
           CODE=0
           timeout 5400 ./gradlew --no-daemon --continue -p desktop test "${A[@]}" > out/log.txt 2>&1 || CODE=$?
