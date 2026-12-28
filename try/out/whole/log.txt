@@ -1,0 +1,894 @@
+eskTest > a button says what it is once the mouse has rested on it STARTED
+
+PcDeskTest > F11 fills the screen, and Esc leaves it once nothing else is open STARTED
+
+PcDeskTest > Tab goes from button to button, and Enter presses it STARTED
+
+PcFrameMotionTest > over a narrow window's page the menu slides in from beyond the edge STARTED
+
+PcFrameMotionTest > the queue makes room for a song that is carried, and closes up where one is taken out STARTED
+
+PcFrameMotionTest > the player over the whole window comes out of the play bar's cover and goes back into it STARTED
+
+PcFrameMotionTest > the left menu folds and opens in one go, and the page stands where it will all the way STARTED
+
+PcFrameMotionTest > with Windows' animations off the menu is folded in the next picture STARTED
+
+PcFrameMotionTest > folded while the panel comes, nothing of the frame is apart STARTED
+
+PcFrameMotionTest > a row of the queue keeps its name as others go STARTED
+
+PcHomeTest > the question before it goes keeps the user's own unless told STARTED
+
+PcHomeTest > the page about Siren has the update that waits and the way out STARTED
+
+PcLibraryTest > aFolderChosenWhileAReadingBeginsStays STARTED
+
+PcLongListTest > a long playlist put in another order is all of it STARTED
+
+PcLookTest > a colour of the user's own is drawn along its three lines, and the app has it at once STARTED
+
+PcLookTest > the search finds them by the phone's words STARTED
+
+PcLookTest > a phone's backup sets them all, and the settings show it STARTED
+
+PcLookTest > the bar shows the whole length until the user wants what is left STARTED
+
+PcLookTest > the other switches turn what the pages and the player read STARTED
+
+PcLookTest > Windows' colour is there where Windows says one, fitted to the theme, and follows it STARTED
+
+PcLookTest > the cover behind the window goes and comes as it is picked STARTED
+
+PcLookTest > its strength is seen while it is drawn along, kept at the end, and cannot be set without a ground STARTED
+
+PcLyricsWebTest > a page too long to read, or one that does not answer, is linked by its address alone STARTED
+
+PcLyricsWebTest > one search at a time STARTED
+
+PcLyricsWebTest > the button links the page as it is on screen, and the window is shut STARTED
+
+PcLyricsWebTest > the report says that a window was shut, and why when it was the page's STARTED
+
+PcLyricsWebTest > pressed twice it links once, and shut meanwhile it says nothing STARTED
+
+PcLyricsWebTest > a video that is being read closes it too STARTED
+
+PcLyricsWebTest > the links are read off a page of Google's, which is thrown away then STARTED
+
+PcLyricsWebTest > the bar's words are for this window alone, and what a name holds is no HTML STARTED
+
+PcLyricsWebTest > what does not work is said in the bar, until the page changes STARTED
+
+PcLyricsWebTest > without an answer, an engine or a page the other sources are asked STARTED
+
+PcLyricsWebTest > a robot check is not answered, and nothing is read off it STARTED
+
+PcLyricsWebTest > without a window the search is in the user's own browser, with a word on what to do STARTED
+
+PcLyricsWebTest > the app's searches and its lyrics page use it, in a folder no sign-in is in STARTED
+
+PcMoodsTest > a mood picked is there again after another place, with a way back to all STARTED
+
+PcMotionTest > asked back in the middle, the panel goes back from where it is STARTED
+
+PcMotionTest > over a narrow window's page the panel slides and the page stays STARTED
+
+PcMotionTest > the page's sheet ends at the panel all the way in and out STARTED
+
+PcMotionTest > the pages' old look is there while it goes over, and is dropped then STARTED
+
+PcMotionTest > with Windows' animations off everything is there in the next picture STARTED
+
+PcMotionTest > what is raised under the picked tab glides there and not past it STARTED
+
+PcMotionTest > a tab's content is alone again when its way is over STARTED
+
+PcMouseKeysTest > everything grows and shrinks between 80 and 150, is kept on this PC, and the window's least with it STARTED
+
+PcMouseKeysTest > the time under the mouse stands over the song's bar, at once, and goes with it STARTED
+
+PcMouseKeysTest > Shift with an arrow goes five seconds, held it adds up STARTED
+
+PcMouseKeysTest > the wheel over the play bar is the volume, but not while a page is still being turned STARTED
+
+PcMouseKeysTest > the settings have the page of the keys, found by what they do STARTED
+
+PcMouseKeysTest > the button to the song before shows it where this PC has the list STARTED
+
+PcMouseKeysTest > no letter does anything while a text is written, nor under a menu STARTED
+
+PcMouseKeysTest > the button to the next song shows which it is, and says its name alone where nothing is known STARTED
+
+PcMouseKeysTest > letters open the lyrics and the queue, and mute STARTED
+
+PcMouseKeysTest > the smallest window holds its parts at the largest and the smallest size STARTED
+
+PcMouseKeysTest > the middle button puts a song at the end of the queue, and says so STARTED
+
+PcMouseKeysTest > the panel is drawn as wide as leaves the page its table, and a double click makes it as it was STARTED
+
+PcMouseKeysTest > Ctrl+J opens the page of what plays, with the song's row picked STARTED
+
+PcMouseKeysTest > each key in the list is taken by the window STARTED
+
+PcMouseKeysTest > shuffle and repeat are said STARTED
+
+PcMouseKeysTest > what stands in the window has its places at once as everything grows and shrinks STARTED
+
+PcMouseKeysTest > the time goes with the mouse as it draws along the bar, out of it too, and leaves with the button STARTED
+
+PcMouseKeysTest > the left menu marks the playlist that plays, with its names and as icons STARTED
+
+PcMouseKeysTest > the song's name in the bar opens its album STARTED
+
+PcOpensTest > what is asked of the Siren that starts is played once last time's queue is back STARTED
+
+PcOpensTest > the files come in the order they were started in, once they have all come STARTED
+
+PcOpensTest > a file of the user's folders is the folders' song STARTED
+
+PcOpensTest > only music that is there is taken STARTED
+
+PcOpensTest > the start file has whole paths, in the letters Java reads it in STARTED
+
+PcOpensTest > Java starts by that file from another folder STARTED
+
+PcOpensTest > what Windows starts STARTED
+
+PcOpensTest > an opened file plays, its folder stays out, and one that comes late goes behind it STARTED
+
+PcOpensTest > Siren offers itself only where Java can start by that file STARTED
+
+PcOutputsTest > Windows that does not answer takes nothing away STARTED
+
+PcOutputsTest > the picked one is kept over a restart, goes and comes back STARTED
+
+PcOutputsTest > none is picked at first, and it is where Windows plays STARTED
+
+PcOutputsTest > one picked in an older Siren, which kept no name, is known, and gets its name STARTED
+
+PcPeekTest > it goes a moment after the mouse left it, and stays while something of it is in use STARTED
+
+PcPeekTest > it stays with a text written in it, and a press on the page puts it away at once STARTED
+
+PcPeekTest > it comes once the mouse has been at the edge for a moment, not as it passes STARTED
+
+PcPeekTest > the bare frame has no menu either STARTED
+
+PcPeekTest > the menu button brings it for a finger, and takes it away again STARTED
+
+PcPeekTest > off, it stands as ever, and on, the page has its place until the mouse calls it STARTED
+
+PcPicturesTest > onlyAFewAreReadAhead STARTED
+
+PcPicturesTest > theLastPictureStaysFromOnePlaceToAnother STARTED
+
+PcPicturesTest > whyThePicturesEndedIsSaid STARTED
+
+PcPicturesTest > thePicturesFollowTheSong STARTED
+
+PcPicturesTest > aVideoWindowsDoesNotReadIsSaid STARTED
+
+PcPicturesTest > thePicturesComeInOrderAsLargeAsTheyStand STARTED
+
+PcPicturesTest > atANewPlaceOnlyWhatIsStillToComeIsDrawn STARTED
+
+PcPlaceTest > a user's name this PC's Java cannot read is said before anything is copied STARTED
+
+PcPlaceTest > the newest release for the PC, and only a whole one STARTED
+
+PcPlaceTest > from an unpacked zip onto the PC, and a newer one over it STARTED
+
+PcPlaceTest > half a Siren takes no place STARTED
+
+PcPlaceTest > a new version that does not show itself goes, and the one before comes back STARTED
+
+PcPlaceTest > a Siren that says a lot while it starts, or while it fails to, is not held up STARTED
+
+PcPlaceTest > versions are dates, each after those before it and after the old numbers STARTED
+
+PcPlaceTest > the build writes the list the app reads STARTED
+
+PcPlaceTest > a first one that does not show itself leaves nothing, and the unpacked one opens again STARTED
+
+PcPlaceTest > no release says simply that this is the latest STARTED
+
+PcPlaceTest > one that loses a file on its way takes no place either STARTED
+
+PcPlaceTest > fetched after a press, waits for the next one, and is there after a restart too STARTED
+
+PcPlaceTest > a file that is not the one the release names is thrown away STARTED
+
+PcPlaceTest > of a link to another folder only the link goes STARTED
+
+PcPlaceTest > a Siren with a file missing takes no place, and says which one STARTED
+
+PcPlaceTest > the jars have the date the class archive knows them by, wherever Siren lies STARTED
+
+PcPlaceTest > only GitHub, only this project, only https STARTED
+
+PcPlaceTest > while a Siren runs, nothing is replaced and nothing goes STARTED
+
+PcPlaceTest > going leaves what is the user's unless it is asked for STARTED
+
+PcPlaceTest > too much in a zip is not unpacked STARTED
+
+PcPlayerLookTest > a song whose cover comes later than its name changes in the picked way too STARTED
+
+PcPlayerLookTest > the quality's letters are coloured, and plain without the switch STARTED
+
+PcPlayerLookTest > in the middle of a change both covers are there, and at its end the new one alone STARTED
+
+PcPlayerLookTest > the card says the song's figures at every size of the window, and not its codec alone STARTED
+
+PcPlayerLookTest > nobody sees the window, and the wave rests STARTED
+
+PcPlayerLookTest > each way of changing is its own picture half way, and none is at once STARTED
+
+PcPlayerLookTest > the song's own end takes the other setting, a second song of the change's asks the same, and random never itself STARTED
+
+PcPlayerLookTest > the settings pick them, show them once, and have random's own while it is picked STARTED
+
+PcPlayerLookTest > the wave is on the played part while the song plays, in the bar and on the card, and gone with its switch or a pause STARTED
+
+PcPlayerLookTest > the card over the whole window is of dark glass at first, and the three looks change that alone and here alone STARTED
+
+PcPlayerTest > a stream that breaks is asked for again where it was, then held there STARTED
+
+PcPlayerTest > the picked output pulled out, the song stands, goes on where Windows plays when asked, and back once it is there STARTED
+
+PcPlayerTest > repeat brings the list round, and one song again STARTED
+
+PcPlayerTest > the queue is there again at the next start, not playing STARTED
+
+PcPlayerTest > several songs put next play in their order STARTED
+
+PcPlayerTest > the self check hears a stream without an output STARTED
+
+PcPlayerTest > the app's volume is over the song's own, at once STARTED
+
+PcPlayerTest > shuffle keeps the song playing, and its end is the list's STARTED
+
+PcPlayerTest > a list plays to its end without a gap STARTED
+
+PcPlayerTest > settings and secrets stay STARTED
+
+PcPlayerTest > a pause holds the place and a seek moves it STARTED
+
+PcPlayerTest > songs join the queue at its end and right after the one playing STARTED
+
+PcPlayerTest > Siren runs once and is called by the second start STARTED
+
+PcPlayerTest > the song goes on at the output the user picks, also one picked while it stands still STARTED
+
+PcPlayerTest > without an output the song waits and says so STARTED
+
+PcPlayerTest > the first file tapped on may be none, and the next one plays STARTED
+
+PcPlayerTest > the sleep timer lets the song end and nothing follow STARTED
+
+PcPlayerTest > a song of another rate opens the output again STARTED
+
+PcPlayerTest > the picked output that goes while it is opened again does not leave the song to the speakers STARTED
+
+PcPlayerTest > the balance takes from one ear, at once STARTED
+
+PcPlayerTest > the picked output pulled out in a pause, one press plays where Windows does STARTED
+
+PcPlayerTest > the song goes on when Windows plays elsewhere STARTED
+
+PcPlayerTest > a file that is no song is passed over STARTED
+
+PcPlayerTest > streams and files play on from one to the other STARTED
+
+PcPlayerTest > next and previous STARTED
+
+PcPullTest > thePictureGoesAlongWithTheWindow STARTED
+
+PcRequestsTest > aPageLeftHalfReadHoldsNothingUp STARTED
+
+PcRequestsTest > anEmptyPieceIsNotTheEnd STARTED
+
+PcRequestsTest > aServerThatFallsSilentIsGivenUp STARTED
+
+PcRequestsTest > aLongPageComesWhole STARTED
+
+PcRequestsTest > whatIsSentAndTheAnswersWords STARTED
+
+PcScanTest > theListIsMadeNowAndThenWhileALargeFolderIsRead STARTED
+
+PcSearchLikedTest > the liked songs stand over the top result and are not listed again STARTED
+
+PcShareDrawTest > ally STARTED
+
+PcShareDrawTest > ally SKIPPED
+
+PcShareDrawTest > wide STARTED
+
+PcShareDrawTest > wide SKIPPED
+
+PcShareDrawTest > allyDark STARTED
+
+PcShareDrawTest > allyDark SKIPPED
+
+PcShellTest > the left menu and the panel give way to the page STARTED
+
+PcShellTest > the first start leads to the user's own folders and accounts STARTED
+
+PcShellTest > the lyrics and the queue open in the panel, and shut by the same button STARTED
+
+PcShellTest > the whole window has its controls on a card under the cover, nothing along its foot, and ways out STARTED
+
+PcShellTest > the whole window has its controls on a card under the cover, nothing along its foot, and ways out FAILED
+    java.lang.NullPointerException: null cannot be cast to non-null type com.oneuibook.siren.next.ui.MenuHost.Pop
+        at com.oneuibook.siren.next.desktop.PcShellTest.the whole window has its controls on a card under the cover, nothing along its foot, and ways out(PcShellTest.kt:302)
+
+PcShellTest > the song, the page and the panel stay as the window changes its size STARTED
+
+PcShellTest > the left menu leads to its places, and back and forward go through them STARTED
+
+PcShellTest > the frame's parts have their places in every window STARTED
+
+PcShellTest > what another device plays is shown with its name, and the list of devices has this PC first STARTED
+
+PcShellTest > the account's button opens a menu with whose music is shown and the settings STARTED
+
+PcShellTest > how loud is set in the bar, by the wheel over it too, and kept STARTED
+
+PcShellTest > large letters do not run into each other on the play bar STARTED
+
+PcShellTest > one press on the bar's cover opens the panel at once, a double click the whole window STARTED
+
+PcShellTest > the user's Spotify playlists stand in the left menu, with a new one a press away STARTED
+
+PcShellTest > what is written in the upper row is searched for, and left with the menu STARTED
+
+PcShellTest > a song of the user's plays from this PC's page, and stands in the bar and the panel STARTED
+
+PcShellTest > the left menu folds to icons by its button, and opens over the page where the window is narrow STARTED
+
+PcShellTest > YouTube Music asks for its account in its pages, its library and the settings STARTED
+
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+
+> Task :test
+
+PcSongNamesTest > each disc has its heading in the table STARTED
+
+PcSongNamesTest > a song is called as its album lists it, and in another language asked for again STARTED
+
+PcSpotifyDeviceTest > the picked output gone, the song stands until it is asked for STARTED
+
+PcSpotifyDeviceTest > signed out there is none, and the next account starts as the switch stands STARTED
+
+PcSpotifyDeviceTest > the switch turned off in a song leaves it to the web player STARTED
+
+PcSpotifyDeviceTest > Soloist that dies and does not come back leaves the song to the web player STARTED
+
+PcSpotifyDeviceTest > picked in Spotify's app on a phone it is the one, in the midst of a song too STARTED
+
+PcSpotifyDeviceTest > with the switch off all is the web player's, as before STARTED
+
+PcSpotifyDeviceTest > a song asked for while Soloist changes its output waits for it STARTED
+
+PcSpotifyDeviceTest > a song picked while Soloist is gone is the web player's at once STARTED
+
+PcSpotifyDeviceTest > an output Soloist cannot open leaves it where Windows plays, until it is picked again STARTED
+
+PcSpotifyDeviceTest > Soloist that will not start leaves all to the web player, and comes in once nothing plays STARTED
+
+PcSpotifyDeviceTest > Soloist that dies in a song goes on with it when it is back STARTED
+
+PcSpotifyDeviceTest > Soloist sounds on the picked output, and for another one begins anew and goes on with the song STARTED
+
+PcSpotifyDeviceTest > with it on Soloist is the one, and the web player does not come up beside it STARTED
+
+PcSpotifyOpenTest > a session that ended on Spotify's side is noticed when the page is there, and only of the newest page STARTED
+
+PcSpotifyOpenTest > the app asks this page, says so in its settings, and tells of it in the report STARTED
+
+PcSpotifyOpenTest > turned off, or without an engine, nothing is asked STARTED
+
+PcSpotifyOpenTest > a song's Canvas is asked of the page STARTED
+
+PcSpotifyOpenTest > closed without it, nobody is signed in STARTED
+
+PcSpotifyOpenTest > the hashes the page uses itself are taken over STARTED
+
+PcSpotifyOpenTest > what comes without this run's nonce is not believed STARTED
+
+PcSpotifyOpenTest > only the web player's own site STARTED
+
+PcSpotifyOpenTest > signing in is Spotify's own window's, and the app learns only that it was done STARTED
+
+PcSpotifyOpenTest > the settings say who is signed in and what it is for STARTED
+
+PcSpotifyOpenTest > a list is read in the shape the developer API has STARTED
+
+PcSpotifyOpenTest > signed out, the page goes and then all that was kept of it STARTED
+
+PcSpotifyOpenTest > the user's own lists are not asked of it, signed in or not STARTED
+
+PcSpotifyOpenTest > asked too often, it is left alone STARTED
+
+PcSpotifyOpenTest > a list does not wait for a page that has yet to start STARTED
+
+PcSpotifyOpenTest > the report has nothing of an answer but its status STARTED
+
+PcSpotifyOpenTest > a session that ran out begins anew, with another nonce STARTED
+
+PcSpotifyOpenTest > a Canvas is asked for only while somebody is signed in, and what had none before is asked again STARTED
+
+PcSpotifyOpenTest > a page that is gone is not asked, nor another made at once STARTED
+
+PcTableTest > Delete takes songs out of the user's own playlist, and asks where they are several STARTED
+
+PcTableTest > the keyboard goes through the songs STARTED
+
+PcTableTest > a click picks a song and a second plays it, and a finger's tap plays it at once STARTED
+
+PcTableTest > a finger's hold opens the menu, and drawn away it moves the list STARTED
+
+PcTableTest > the columns' names put the songs in order, and the choice stays STARTED
+
+PcTableTest > songs of the user's own playlist are drawn to another place STARTED
+
+PcTableTest > long titles end before the next column, in any script STARTED
+
+PcTableTest > the head folds into a thin row and the names stay over the songs STARTED
+
+PcTableTest > the search's songs stand in the table too STARTED
+
+PcTableTest > Ctrl and Shift pick more, and their menu is for all of them STARTED
+
+PcTableTest > Ctrl+F finds songs in the list STARTED
+
+PcTableTest > the row of another device's file is drawn as the song that plays while it plays STARTED
+
+PcTrailTest > back and forward go over tabs and pages STARTED
+
+PcTrailTest > a page's own way back can be gone forward from, a new page ends that STARTED
+
+PcTrailTest > a place chosen again is a new step, search left by its cross is not STARTED
+
+PcTrayTest > the pictures are the player's own, in the size and the order Windows takes STARTED
+
+PcTrayTest > closing the window ends Siren unless the user chose the tray, and there is an icon STARTED
+
+PcTrayTest > a button does nothing without a song STARTED
+
+PcTrayTest > out of sight only the playing song's cover stays in memory, and the next ones are back with the window STARTED
+
+PcUnifiedTest > the left menu has every source's lists, and its plus makes a shared playlist STARTED
+
+PcUnifiedTest > the heart likes the song in the app and takes that back, and its menu offers the playlists STARTED
+
+PcUnifiedTest > a new install starts as it did, and the account's menu has the four places STARTED
+
+PcUnifiedTest > home, the library and explore hold every source's STARTED
+
+PcUnifiedTest > a shared playlist plays from the song tapped and is there again after a restart STARTED
+
+PcWindowPlaceTest > a screen that is gone does not keep the window STARTED
+
+PcWindowPlaceTest > the small window comes up where it was, as large as it was STARTED
+
+PcWindowPlaceTest > a window that filled a screen fills the same one again STARTED
+
+PcWindowPlaceTest > the small window comes up in the lower right, over the taskbar and not on it STARTED
+
+PcWindowPlaceTest > a window opens where it was STARTED
+
+PcYtmSessionTest > whoever signed out or in while the page was asked stays so STARTED
+
+PcYtmSessionTest > nothing is renewed for one that YouTube takes, or for nobody's STARTED
+
+PcYtmSessionTest > another account in Siren's page is not taken for this one STARTED
+
+PcYtmSessionTest > a cookie YouTube does not take either is not kept STARTED
+
+PcYtmSessionTest > an answer is told by its parts, known here or not, and by nothing it holds STARTED
+
+PcYtmSessionTest > a renewed sign-in keeps what is known of the account STARTED
+
+PcYtmSessionTest > the report tells what came and nothing of whose it is STARTED
+
+PcYtmSessionTest > an answer to a stranger has the sign-in renewed and is asked for again STARTED
+
+PcYtmSessionTest > only the catalogue is asked STARTED
+
+PcYtmSessionTest > a list whose connection broke is asked for once more, an edit or a silence is not STARTED
+
+PcYtmSessionTest > before a song the account is asked about, once in a while STARTED
+
+PcYtmSessionTest > a name that comes after somebody else signed in is not theirs STARTED
+
+PcYtmSessionTest > a sign-in that is over is said once and not tried again until another one is there STARTED
+
+PcYtmSessionTest > one that could not be tried out is not kept, and says nothing of the sign-in STARTED
+
+PcYtmSessionTest > a browser that could not be asked says nothing of the sign-in STARTED
+
+PcYtmTest > the phone's hidden page speaks to its objects and to nothing else STARTED
+
+PcYtmTest > a radio of the song playing takes the place of what came after it STARTED
+
+PcYtmTest > the report does not say which song STARTED
+
+PcYtmTest > with the ∞ on, songs like the last one follow a list, once each STARTED
+
+PcYtmTest > an album of YouTube Music's plays under its own name with the stream's quality STARTED
+
+PcYtmTest > where a song waited is told without what the words came with STARTED
+
+PcYtmTest > no more songs are asked for with the ∞ off, with repeat, or again and again where there are none STARTED
+
+PcYtmTest > the account's cookie waits for a browser that is coming, and says when there is none to ask STARTED
+
+PlayBarLookTest > look STARTED
+
+PlayBarLookTest > look SKIPPED
+
+PlayBarTest > with the largest letters too STARTED
+
+PlayBarTest > on a handheld the time's line is long, and the device its picture alone, which says its name and opens the list STARTED
+
+PlayBarTest > the figures are whole in every window, whatever device plays, and nothing lies over another STARTED
+
+PlayBarTest > the card over the whole window has the figures too, whatever device plays STARTED
+
+PlayBarTest > in the notebook's window the time's line is no shorter than it was before the small window's button STARTED
+
+PlayBarTest > the lyrics and the queue are at the window's upper right, in every window STARTED
+
+PlayBarTest > the title stays where it is while the next song's quality is on its way, and has the middle where none is known STARTED
+
+PreviewTest > the player over the whole window and a window put away silence it, and the player's own play button wins STARTED
+
+PreviewTest > it is as loud as the player, also while it sounds, and stands when the output is gone STARTED
+
+PreviewTest > the arrows and the wheel bring the songs, Space holds the one shown and Enter plays it STARTED
+
+PreviewTest > opened from the left menu it sounds in the player's stead, and the player goes on where it was STARTED
+
+PreviewTest > a narrow page has one column and no way back of its own STARTED
+
+PreviewTest > a notch is a song, a touchpad's parts add up to one, and its run-out is not another STARTED
+
+PreviewTest > home has no card of it here, nor do its settings offer one STARTED
+
+PullTest > aPictureThatComesWithTheWindowIsNot STARTED
+
+PullTest > aPictureThatComesAfterTheWindowIsApartUntilThen STARTED
+
+QualityTagTest > another device's figures are shown when it told them, and in the menu STARTED
+
+QualityTagTest > a figure is not said twice, and the short words have one when one is known STARTED
+
+QualityTagTest > Spotify's lossless shows its bits and rate, not the codec alone, and no bitrate, which nobody tells STARTED
+
+QualityTagTest > the longest figures leave what stands beside them alone, in every window STARTED
+
+QualityTagTest > the panel has every figure, the bar the codec's first, and the mouse on it all of them STARTED
+
+ServersLabTest > [samba] > it is added, its songs have their tags and pictures, and one sounds[samba] STARTED
+
+ServersLabTest > [samba] > it is added, its songs have their tags and pictures, and one sounds[samba] SKIPPED
+
+ServersLabTest > [samba-sealed] > it is added, its songs have their tags and pictures, and one sounds[samba-sealed] STARTED
+
+ServersLabTest > [samba-sealed] > it is added, its songs have their tags and pictures, and one sounds[samba-sealed] SKIPPED
+
+ServersLabTest > [apache] > it is added, its songs have their tags and pictures, and one sounds[apache] STARTED
+
+ServersLabTest > [apache] > it is added, its songs have their tags and pictures, and one sounds[apache] SKIPPED
+
+ServersLabTest > [nginx] > it is added, its songs have their tags and pictures, and one sounds[nginx] STARTED
+
+ServersLabTest > [nginx] > it is added, its songs have their tags and pictures, and one sounds[nginx] SKIPPED
+
+ServersLabTest > [vsftpd-plain] > it is added, its songs have their tags and pictures, and one sounds[vsftpd-plain] STARTED
+
+ServersLabTest > [vsftpd-plain] > it is added, its songs have their tags and pictures, and one sounds[vsftpd-plain] SKIPPED
+
+ServersLabTest > [vsftpd-tls] > it is added, its songs have their tags and pictures, and one sounds[vsftpd-tls] STARTED
+
+ServersLabTest > [vsftpd-tls] > it is added, its songs have their tags and pictures, and one sounds[vsftpd-tls] SKIPPED
+
+ServersLabTest > [proftpd-tls] > it is added, its songs have their tags and pictures, and one sounds[proftpd-tls] STARTED
+
+ServersLabTest > [proftpd-tls] > it is added, its songs have their tags and pictures, and one sounds[proftpd-tls] SKIPPED
+
+ServersTest > a server's songs stand beside the folders', each kind also alone, and go with it STARTED
+
+ServersTest > a certificate Windows does not know is trusted by the user alone, and plain FTP warns STARTED
+
+ServersTest > a server's song plays, and the report names neither it nor the server STARTED
+
+ServersTest > a server is typed, checked, given its folder and kept, and its songs come up STARTED
+
+ServersTest > every empty place of the user's own music offers a folder and a server STARTED
+
+ServersTest > an album's discs on a server follow the setting too STARTED
+
+SettingsTest > the way to lossless is shown again after two songs in a row that came in less, and never once one came STARTED
+
+SettingsTest > a part is picked at the left, a switch is set, and the search finds it STARTED
+
+SettingsTest > the search looks in names and in what is said of them, over all parts STARTED
+
+SettingsTest > where there is no room for both panes the parts are a menu STARTED
+
+SettingsTest > every page the shared screens ask for has its part, and every part its settings STARTED
+
+SettingsWorkTest > the balance goes from left to right in twenty steps and is kept STARTED
+
+SettingsWorkTest > the licences beside the app are listed and read STARTED
+
+SettingsWorkTest > ListenBrainz is connected from its form, and a song heard through reaches it though nothing changes in between STARTED
+
+JNA: could not detach thread
+JNA: could not detach thread
+
+> Task :test
+
+SettingsWorkTest > another language is spoken at once, stays, and Windows' own comes back STARTED
+
+SettingsWorkTest > Last_fm says why it refuses, and keeps no password STARTED
+
+SettingsWorkTest > what is kept is counted and cleared, and nothing else goes STARTED
+
+SettingsWorkTest > an album's discs are one, and each its own when that is turned off STARTED
+
+ShareWindowTest > the lyrics become a silent film, made once STARTED
+
+ShareWindowTest > films ask for a picture of the window when their next one is due, not at every one of the screen's STARTED
+
+ShareWindowTest > a song whose cover moves becomes a film of it STARTED
+
+ShareWindowTest > a film can be stopped, and one that fails says so STARTED
+
+ShareWindowTest > a song file is heard in a film of its picture STARTED
+
+ShareWindowTest > a picture is saved where the user says, and nowhere if they do not STARTED
+
+ShareWindowTest > lines, look, shape and translation are chosen with everything in sight STARTED
+
+ShareWindowTest > all of it fits a small window STARTED
+
+ShareWindowTest > files for dragging wait until nothing is changed any more, and a copy does not wait for them STARTED
+
+ShareWindowTest > a click with Shift takes all the lines from the one before it STARTED
+
+ShareWindowTest > lines are sung over the song's own clip, and heard STARTED
+
+ShareWindowTest > where Windows has no encoder there is no film STARTED
+
+ShareWindowTest > the song file goes along as a copy, when it is asked for STARTED
+
+ShareWindowTest > a song's own share opens it, with a picture and without a film where nothing moves STARTED
+
+ShareWindowTest > a line of the lyrics is shared from its own menu STARTED
+
+ShareWindowTest > a song file that is gone says so and nothing else goes in its stead STARTED
+
+ShareWindowTest > lines without times can't be heard, and that is said STARTED
+
+ShareWindowTest > a name Windows takes STARTED
+
+SoloistAppTest > a song goes to Soloist, on after its end, and to the web player when it is turned off STARTED
+
+SoloistBlockedTest > a program Windows will not start is told by its number STARTED
+
+SoloistControlsTest > a refused shuffle or repeat goes back to who asked, and one that never comes is told as it is STARTED
+
+SoloistControlsTest > its volume is set, and what a bar passed through does not come back STARTED
+
+SoloistControlsTest > each is taken, refused or not answered, and says so STARTED
+
+SoloistControlsTest > shuffle and repeat are its own commands, and a repeat goes from one to the other without a third STARTED
+
+SoloistControlsTest > a refused seek is not told of while another waits, and nothing is sent to one that ended STARTED
+
+SoloistFetchTest > more than Soloist can be is cut off, whether the server says so or not STARTED
+
+SoloistFetchTest > half a file is none STARTED
+
+SoloistFetchTest > the user who stops it is not kept waiting STARTED
+
+SoloistFetchTest > it is asked for plainly, with nothing of the user's, and arrives whole STARTED
+
+SoloistFetchTest > it is Spotify's one address, over https, and no other server is gone to STARTED
+
+SoloistFetchTest > Windows is told that it is from the internet, the program too STARTED
+
+SoloistFetchTest > a server without the file, or none at all STARTED
+
+SoloistLevelTest > another fade or a level of its own takes its place, and it says so STARTED
+
+SoloistLevelTest > a fade goes smoothly there, under the app's own level STARTED
+
+SoloistNowTest > the next song begins at its top, and has no quality until it is told STARTED
+
+SoloistNowTest > playing elsewhere or signed out, there is nothing here STARTED
+
+SoloistNowTest > the whole state is the web player's in its words STARTED
+
+SoloistNowTest > at the end of a list the last song stands STARTED
+
+SoloistNowTest > what comes is said as it is STARTED
+
+SoloistNowTest > what it does not know changes nothing STARTED
+
+SoloistNowTest > the bar stands and goes on where the song does STARTED
+
+SoloistNowTest > what can be asked of it and its own level are known, and change nothing else STARTED
+
+SoloistOthersTest > another device's presses are told by their kind and time STARTED
+
+SoloistOthersTest > what was asked for here is none of them, and neither is a song's end STARTED
+
+SoloistPageTest > the last step waits for a lossless song, and the hint shows it again STARTED
+
+SoloistPageTest > the switch opens the first setup, which goes one step at a time and by itself STARTED
+
+SoloistPageTest > it says how it stands STARTED
+
+SoloistPageTest > the file is asked for when the user presses, not by the page, the switch or the notice of its end STARTED
+
+SoloistRulesTest > Windows' number for a program it would not start STARTED
+
+SoloistRulesTest > the version and the day it was built, whichever way it is written STARTED
+
+SoloistRulesTest > the zip is unpacked with its program found STARTED
+
+SoloistRulesTest > a program file is known by what it begins with STARTED
+
+SoloistRulesTest > a zip that reaches out, is too big or is not Soloist's is refused and leaves nothing STARTED
+
+SoloistRulesTest > a link in the zip is refused STARTED
+
+SoloistSilentTest > one that does not answer in time is ended STARTED
+
+SongComingTest > aSongIsFetchedUntilItCame STARTED
+
+SongComingTest > aSongLeftForAnotherSaysNothing STARTED
+
+SongComingTest > whyItDidNotCome STARTED
+
+SongComingTest > aLostSongStaysTillItIsAskedForAgainAnotherIsOrItIsClosed STARTED
+
+SongNoteTest > theWindowSaysThatASongIsComingAndWhyItDidNot STARTED
+
+JNA: could not detach thread
+JNA: could not detach thread
+
+> Task :test
+
+SongVideoFullTest > its glass follows the moving picture STARTED
+
+SongVideoFullTest > on the whole screen it has all of it, and both ways out work over it STARTED
+
+SongVideoFullTest > soft words are read on both glasses over a white video, a white cover and a yellow one STARTED
+
+SongVideoRestTest > it stays while the song stands, beside the lyrics and under an open menu STARTED
+
+SongVideoRestTest > with nobody at the mouse the card goes, and it is back at the first touch of anything STARTED
+
+SongVideoTest > all of it stands as large as there is room, in the middle over the card beside the lyrics STARTED
+
+SongVideoTest > card and lyrics stay where they are, and the video is as wide as the pane STARTED
+
+SongVideoTest > cover and video become each other without a jump or a flash STARTED
+
+SongVideoTest > in the panel it stands whole in the cover's place, and nothing below it moves STARTED
+
+SongVideoTest > the button is on songs that are videos alone, off at first, and kept STARTED
+
+SongVideoTest > the panel and the whole window have one between them, and none is left when neither shows STARTED
+
+SongVideoTest > one that does not come leaves the cover, and only who pressed is told STARTED
+
+SpotifySoloistTest > it plays what it is told, and says what it plays STARTED
+
+SpotifySoloistTest > of several listed under this PC's name the one that is there now is found STARTED
+
+SpotifySoloistTest > from the user's zip and key to the account's device, and back to nothing STARTED
+
+SpotifySoloistTest > another account is paired with, or the old one kept STARTED
+
+SpotifySoloistTest > a newer one takes its place once nothing plays STARTED
+
+SpotifySoloistTest > Spotify's program with somebody's library beside it is not taken from a zip the user picked STARTED
+
+SpotifySoloistTest > one that does not start is tried three times more, then the user says when STARTED
+
+SpotifySoloistTest > a zip or a key that is not right is told, and what is there stays STARTED
+
+SpotifySoloistTest > it dies while it plays, and is there again under the same id STARTED
+
+SpotifySoloistTest > one past its days, or that is not there, is not tried again STARTED
+
+SpotifySoloistTest > the app that closes while it starts leaves nothing running STARTED
+
+SpotifySoloistTest > it is there while the switch is on and Siren has an account STARTED
+
+SpotifySoloistTest > the button brings the file, looked at as one of the user's, and nothing else asks for it STARTED
+
+SpotifySoloistTest > a file from the server that is not Spotify's never runs, and the button tries again STARTED
+
+SpotifySoloistTest > what the check of 0_6_1 left is taken over STARTED
+
+SpotifySoloistTest > it plays on while a file comes, and goes on as before when that is stopped STARTED
+
+SpotifySoloistTest > Spotify that does not answer says nothing about it STARTED
+
+SpotifySoloistTest > a soft pause is silent before it stops, and the next start has its level STARTED
+
+TouchTest > the wheel is the mouse's, and bars come and go with who is there STARTED
+
+TouchTest > a finger drags the lists, and leaves no mouse behind it STARTED
+
+TouchTest > the user can have the mouse drag as a finger does STARTED
+
+TouchTest > the mouse stays a mouse, and a click with a shaking hand is no drag STARTED
+
+TouchTest > where Windows does not say, every press is a finger's, as it was before STARTED
+
+TouchTest > the right button Windows makes of a held finger does not come after the finger's own hold STARTED
+
+VideoLookTest > ally STARTED
+
+VideoLookTest > ally SKIPPED
+
+VideoLookTest > book STARTED
+
+VideoLookTest > book SKIPPED
+
+VideoLookTest > small STARTED
+
+VideoLookTest > small SKIPPED
+
+WindowFrameTest > whatIsInTheWindowIsDrawnWithItsNewSize STARTED
+
+WindowFrameTest > the small window keeps its own places, and the large one has its own again after STARTED
+
+WindowFrameTest > windows knows the row, what is the app's in it and the three buttons, on a PC at 125 percent STARTED
+
+WindowFrameTest > what leaves the row is the row's again STARTED
+
+WindowFrameTest > Windows' switch for animations is heard while the window is there STARTED
+
+WindowFrameTest > a button lights up when windows says the pointer is on it STARTED
+
+WindowFrameTest > an open menu takes every press, and full screen has no buttons but the way out STARTED
+
+WindowFrameTest > with its system's title bar the window has no second row of buttons STARTED
+
+YtmTokenTest > what YouTube says no to is told and not asked again at once STARTED
+
+YtmTokenTest > a token comes from the song's page, asked for as the browser that makes it STARTED
+
+YtmTokenTest > one page serves the songs of one visitor and account STARTED
+
+692 tests completed, 1 failed, 30 skipped
+
+> Task :test FAILED
+
+[Incubating] Problems report is available at: file:///D:/a/siren/siren/desktop/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':test'.
+> There were failing tests. See the report at: file:///D:/a/siren/siren/desktop/build/reports/tests/test/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 47m 26s
+14 actionable tasks: 14 executed
