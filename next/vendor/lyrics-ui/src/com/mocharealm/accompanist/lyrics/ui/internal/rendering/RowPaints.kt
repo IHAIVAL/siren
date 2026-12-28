@@ -8,7 +8,7 @@ import com.mocharealm.accompanist.lyrics.ui.internal.effects.LyricsGlowBlurEffec
 internal const val FocusedRowUnlitAlpha = 0.2f
 
 /** (Siren) What the letters still to be sung have of their colour: dark ones on a light ground more, they are lost there sooner than white ones on a dark one. */
-internal val Color.unlit: Float get() = if (this != Color.Unspecified && luminance() < 0.5f) 0.45f else FocusedRowUnlitAlpha
+internal val Color.unlit: Float get() = if (this == Color.Unspecified || this == Color.White) FocusedRowUnlitAlpha else if (luminance() < 0.5f) 0.45f else 0.32f
 
 /** Color-dependent paints are cached; playback selects a shadow without allocating one. */
 internal class RowPaints(color: Color) {
