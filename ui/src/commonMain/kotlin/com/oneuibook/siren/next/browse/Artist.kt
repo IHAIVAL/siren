@@ -277,7 +277,8 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     PageColour(m, if (shown != null) look.bg else null)
     val state = rememberLazyListState()
     val dens = LocalDensity.current
-    val past by remember { computedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > with(dens) { 280.dp.toPx() } } }
+    val lead = coverLead()
+    val past by remember(lead) { computedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > with(dens) { (280.dp + lead).toPx() } } }
     val move = LocalSplitMove.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
     // (12-2) the arrangement goes by the page's own width, and by the one it is going to while the split moves

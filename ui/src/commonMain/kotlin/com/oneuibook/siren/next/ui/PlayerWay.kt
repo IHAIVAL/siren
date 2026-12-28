@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.UnderPlayer
 import com.oneuibook.siren.next.browse.PAGES_AS_PICTURES
+import com.oneuibook.siren.next.layout.Cards
 import com.oneuibook.siren.next.layout.PlayerLayout
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.layout.Box as LBox
@@ -57,12 +58,12 @@ internal class OpenSteps(way: State<PlayerLayout>, open: () -> Float, win: Windo
     val gap: Boolean by step { way.value.pages != null && UnderPlayer.blackAtBar(open(), win.h, win.insets.top) }
     /** The music bar's names are still there. */
     val text: Boolean by step { way.value.let { it.bar != null && it.barText > 0.01f } }
-    /** The band and the grip are there; the grip can be taken. */
-    val band: Boolean by step { way.value.bandAlpha > 0.004f }
+    /** The band and the grip are composed: with the pane, though they show only as it comes to rest (nothing is made at that moment); the grip can be taken. */
+    val band: Boolean by step { way.value.paneAlpha > 0.004f }
     val touch: Boolean by step { way.value.handleTouch }
 
     companion object {
-        private fun top(l: PlayerLayout, k: Float, win: WindowSpec) = k >= 0.5f && l.pane.t <= 0.5f && l.pane.r >= win.w - 0.5f
+        private fun top(l: PlayerLayout, k: Float, win: WindowSpec) = k >= 0.5f && l.pane.t <= maxOf(0.5f, Cards.top(win) / 2f) && l.pane.r >= win.w - 0.5f - Cards.side(win)
         /** [l] has the pages at its left. */
         fun standsBeside(l: PlayerLayout) = l.pages != null && l.pane.l > 0.5f
     }

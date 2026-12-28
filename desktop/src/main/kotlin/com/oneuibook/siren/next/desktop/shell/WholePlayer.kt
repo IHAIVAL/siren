@@ -86,7 +86,7 @@ import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.rememberBehind
 import com.oneuibook.siren.next.desktop.design.rememberClipIn
-import com.oneuibook.siren.next.desktop.design.rememberClipMirror
+import com.oneuibook.siren.next.look.rememberClipMirror
 import com.oneuibook.siren.next.desktop.design.rememberFilmOut
 import com.oneuibook.siren.next.desktop.design.rememberSongClip
 import com.oneuibook.siren.next.desktop.design.rememberStillness

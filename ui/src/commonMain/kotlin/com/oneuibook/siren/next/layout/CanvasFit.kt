@@ -60,7 +60,7 @@ object CanvasFit {
      * a phone keep the whole file, bands and all, but for the bar-shaped ones ([toTitleLine], 3.8.2).
      */
     fun cropsBands(kind: WindowKind): Boolean = when (kind) {
-        WindowKind.UPRIGHT_SINGLE, WindowKind.WIDE_SINGLE, WindowKind.WIDE_SIDE, WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT -> true
+        WindowKind.UPRIGHT_SINGLE, WindowKind.WIDE_SINGLE, WindowKind.WIDE_SIDE, WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT, WindowKind.TABLET_WIDE -> true
         else -> false
     }
 
@@ -111,7 +111,7 @@ object CanvasFit {
 
     /** [SPLIT_ZOOM] on the windows with a split pane, for their column beside the lyrics ([ClipPlace.Rest.inColumn]), else 0. */
     fun splitZoom(kind: WindowKind): Float =
-        if (kind == WindowKind.FOLD_SPLIT || kind == WindowKind.TABLET_SPLIT) SPLIT_ZOOM else 0f
+        if (kind == WindowKind.FOLD_SPLIT || kind.tablet) SPLIT_ZOOM else 0f
 
     /**
      * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1, user 12-21 "가상의 선", "선을 여러개 두는 발상", card 12-22 00:02 KST "12% 안에서

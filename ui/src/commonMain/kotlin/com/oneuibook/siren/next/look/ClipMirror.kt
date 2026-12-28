@@ -1,11 +1,10 @@
-package com.oneuibook.siren.next.desktop.design
+package com.oneuibook.siren.next.look
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import com.oneuibook.siren.next.art.Clip
-import com.oneuibook.siren.next.look.MirrorCanvas
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -17,10 +16,11 @@ import kotlinx.coroutines.withContext
  * it has its own shape again. A coarse one comes at once and the fine one after it, as a cover's; null: there is none yet.
  */
 @Composable
-internal fun rememberClipMirror(clip: Clip, w: Float, h: Float): MirrorCanvas.Sheet? {
+fun rememberClipMirror(clip: Clip, w: Float, h: Float): MirrorCanvas.Sheet? {
     // (how much of the picture the box shows: a window being drawn larger does not ask for a new mirror with each point)
-    val across = step(w / h / clip.shape)
-    val down = step(clip.shape * h / w)
+    val shape = clip.w.toFloat() / clip.picH.coerceAtLeast(1)
+    val across = step(w / h / shape)
+    val down = step(shape * h / w)
     return produceState<MirrorCanvas.Sheet?>(null, clip.file, clip.cut, across, down) {
         if (value != null) delay(SETTLED_MS)
         withContext(Dispatchers.Default) {
@@ -34,7 +34,7 @@ internal fun rememberClipMirror(clip: Clip, w: Float, h: Float): MirrorCanvas.Sh
 private fun step(part: Float) = (part.coerceIn(0.1f, 1f) * STEPS).roundToInt() / STEPS
 
 /** The middle of [c]'s first picture, so much of it [across] and [down], as a square. */
-internal fun pressed(c: Clip, across: Float, down: Float): Bitmap? = runCatching {
+fun pressed(c: Clip, across: Float, down: Float): Bitmap? = runCatching {
     val b = BitmapFactory.decodeFile(c.still?.path ?: return null) ?: return null
     val k = b.height / c.h.toFloat()
     val w = b.width * across

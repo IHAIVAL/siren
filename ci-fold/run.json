@@ -1,21 +1,26 @@
 {
- "tests": [
+ "tests": [],
+ "shots": [
   {
-   "name": "pc0",
-   "pre": "",
-   "args": "-p desktop test --tests 'com.oneuibook.siren.next.browse.TrackTableTest' --tests 'com.oneuibook.siren.next.desktop.ArtSwapTest' --tests 'com.oneuibook.siren.next.desktop.BitmapShownTest' --tests 'com.oneuibook.siren.next.desktop.ClipRestTest' --tests 'com.oneuibook.siren.next.desktop.ExclusivePageTest' --tests 'com.oneuibook.siren.next.desktop.GapsTest' --tests 'com.oneuibook.siren.next.desktop.HandoverScreenTest' --tests 'com.oneuibook.siren.next.desktop.LinkScreenTest' --tests 'com.oneuibook.siren.next.desktop.LookShareTest' --tests 'com.oneuibook.siren.next.desktop.LyricToolsTest' --tests 'com.oneuibook.siren.next.desktop.MyCoverRecordTest' --tests 'com.oneuibook.siren.next.desktop.OverPlayTest' --tests 'com.oneuibook.siren.next.desktop.PcArtistSongsTest' --tests 'com.oneuibook.siren.next.desktop.PcCoreThreadTest' --tests 'com.oneuibook.siren.next.desktop.PcDeskTest' --tests 'com.oneuibook.siren.next.desktop.PcLibraryTest' --tests 'com.oneuibook.siren.next.desktop.PcLyricsWebTest' --tests 'com.oneuibook.siren.next.desktop.PcOpensTest' --tests 'com.oneuibook.siren.next.desktop.PcPlaceTest' --tests 'com.oneuibook.siren.next.desktop.PcRequestsTest' --tests 'com.oneuibook.siren.next.desktop.PcShellTest' --tests 'com.oneuibook.siren.next.desktop.PcTableTest' --tests 'com.oneuibook.siren.next.desktop.PcUnifiedTest' --tests 'com.oneuibook.siren.next.desktop.PcYtmTest' --tests 'com.oneuibook.siren.next.desktop.ServersTest' --tests 'com.oneuibook.siren.next.desktop.ShareWindowTest' --tests 'com.oneuibook.siren.next.desktop.SoloistControlsTest' --tests 'com.oneuibook.siren.next.desktop.SoloistNowTest' --tests 'com.oneuibook.siren.next.desktop.SoloistRulesTest' --tests 'com.oneuibook.siren.next.desktop.SongNoteTest' --tests 'com.oneuibook.siren.next.desktop.SongVideoTest' --tests 'com.oneuibook.siren.next.desktop.VideoLookTest'"
+   "name": "un",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUltraTest",
+   "env": "sed -i 's/const val FOLD_SHARE = 0.5f/var FOLD_SHARE = 0.5f/' ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/SidePane.kt"
   },
   {
-   "name": "pc1",
-   "pre": "",
-   "args": "-p desktop test --tests 'com.oneuibook.siren.next.desktop.AheadTest' --tests 'com.oneuibook.siren.next.desktop.AtHandTest' --tests 'com.oneuibook.siren.next.desktop.CanvasLookTest' --tests 'com.oneuibook.siren.next.desktop.ClipsTest' --tests 'com.oneuibook.siren.next.desktop.ExclusiveTest' --tests 'com.oneuibook.siren.next.desktop.GlassTest' --tests 'com.oneuibook.siren.next.desktop.HandoverTest' --tests 'com.oneuibook.siren.next.desktop.LinkSongsTest' --tests 'com.oneuibook.siren.next.desktop.LosslessControlsTest' --tests 'com.oneuibook.siren.next.desktop.MeterTest' --tests 'com.oneuibook.siren.next.desktop.OnePcTest' --tests 'com.oneuibook.siren.next.desktop.PcAlbumArtistsTest' --tests 'com.oneuibook.siren.next.desktop.PcAuditTest' --tests 'com.oneuibook.siren.next.desktop.PcCoverLookTest' --tests 'com.oneuibook.siren.next.desktop.PcFailedPageTest' --tests 'com.oneuibook.siren.next.desktop.PcLongListTest' --tests 'com.oneuibook.siren.next.desktop.PcMoodsTest' --tests 'com.oneuibook.siren.next.desktop.PcPeekTest' --tests 'com.oneuibook.siren.next.desktop.PcPlayerLookTest' --tests 'com.oneuibook.siren.next.desktop.PcScanTest' --tests 'com.oneuibook.siren.next.desktop.PcSpotifyDeviceTest' --tests 'com.oneuibook.siren.next.desktop.PcTrailTest' --tests 'com.oneuibook.siren.next.desktop.PcWindowPlaceTest' --tests 'com.oneuibook.siren.next.desktop.PreviewTest' --tests 'com.oneuibook.siren.next.desktop.SettingsTest' --tests 'com.oneuibook.siren.next.desktop.SoloistAppTest' --tests 'com.oneuibook.siren.next.desktop.SoloistFetchTest' --tests 'com.oneuibook.siren.next.desktop.SoloistOthersTest' --tests 'com.oneuibook.siren.next.desktop.SoloistSilentTest' --tests 'com.oneuibook.siren.next.desktop.SongVideoFullTest' --tests 'com.oneuibook.siren.next.desktop.SpotifySoloistTest' --tests 'com.oneuibook.siren.next.desktop.WindowFrameTest'"
+   "name": "wn",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzWideTest",
+   "env": "sed -i 's/const val FOLD_SHARE = 0.5f/var FOLD_SHARE = 0.5f/' ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/SidePane.kt"
   },
   {
-   "name": "pc2",
-   "pre": "",
-   "args": "-p desktop test --tests 'com.oneuibook.siren.next.desktop.AppTourTest' --tests 'com.oneuibook.siren.next.desktop.BackupPageTest' --tests 'com.oneuibook.siren.next.desktop.CanvasTest' --tests 'com.oneuibook.siren.next.desktop.CoverGroundTest' --tests 'com.oneuibook.siren.next.desktop.FontsTest' --tests 'com.oneuibook.siren.next.desktop.GroundTest' --tests 'com.oneuibook.siren.next.desktop.LettersTest' --tests 'com.oneuibook.siren.next.desktop.LinkTest' --tests 'com.oneuibook.siren.next.desktop.LostCardTest' --tests 'com.oneuibook.siren.next.desktop.MovingCoverTest' --tests 'com.oneuibook.siren.next.desktop.OpeningTest' --tests 'com.oneuibook.siren.next.desktop.PcAppTest' --tests 'com.oneuibook.siren.next.desktop.PcColumnTest' --tests 'com.oneuibook.siren.next.desktop.PcDesignTest' --tests 'com.oneuibook.siren.next.desktop.PcHomeTest' --tests 'com.oneuibook.siren.next.desktop.PcLookTest' --tests 'com.oneuibook.siren.next.desktop.PcMouseKeysTest' --tests 'com.oneuibook.siren.next.desktop.PcPicturesTest' --tests 'com.oneuibook.siren.next.desktop.PcPlayerTest' --tests 'com.oneuibook.siren.next.desktop.PcShareDrawTest' --tests 'com.oneuibook.siren.next.desktop.PcSpotifyOpenTest' --tests 'com.oneuibook.siren.next.desktop.PcTrayTest' --tests 'com.oneuibook.siren.next.desktop.PcYtmSessionTest' --tests 'com.oneuibook.siren.next.desktop.ServersLabTest' --tests 'com.oneuibook.siren.next.desktop.SettingsWorkTest' --tests 'com.oneuibook.siren.next.desktop.SoloistBlockedTest' --tests 'com.oneuibook.siren.next.desktop.SoloistLevelTest' --tests 'com.oneuibook.siren.next.desktop.SoloistPageTest' --tests 'com.oneuibook.siren.next.desktop.SongComingTest' --tests 'com.oneuibook.siren.next.desktop.SongVideoRestTest' --tests 'com.oneuibook.siren.next.desktop.TouchTest' --tests 'com.oneuibook.siren.next.desktop.YtmTokenTest'"
+   "name": "ud",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUltraDayTest",
+   "env": "sed -i 's/const val FOLD_SHARE = 0.5f/var FOLD_SHARE = 0.5f/' ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/SidePane.kt"
+  },
+  {
+   "name": "wd",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzWideDayTest",
+   "env": "sed -i 's/const val FOLD_SHARE = 0.5f/var FOLD_SHARE = 0.5f/' ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/SidePane.kt"
   }
  ],
- "shots": [],
- "n": 6
+ "n": 10
 }

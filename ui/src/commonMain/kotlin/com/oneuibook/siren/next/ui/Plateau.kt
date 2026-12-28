@@ -375,8 +375,9 @@ fun Plateau(
         val qualityRemote = if (s.output.elsewhere) stringResource(R.string.quality_remote, playsAt) else null
         val byApp = stringResource(R.string.quality_by_app)
         val named = { at().named }
-        // (one row: the output's name by its icon, where it is told one)
-        val lineName by live { line && deviceItem().let { it.box.w > it.box.h + 1f } }
+        // (one row: the output's name by its icon, where it is told one; with no room for it there it is the icon alone, and the
+        // figures do not give way to it here)
+        val lineName by live { line && shape.form.name > 0f }
         val onCard = { if (if (line) lineName else shape.form.bare) 1f else named() }
         fun qualitySteps(here: Boolean) = if (s.output.remote) Quality.remoteLine(s, byApp, here, playsAt) else if (line) Quality.figures(s) else Quality.line(s)
         fun PlateauRows.Item.turned(elsewhereK: Float) = if (elsewhere) copy(alpha = alpha * NameOnce.alpha(elsewhereK)) else this
@@ -415,7 +416,8 @@ fun Plateau(
             Button({ rows[Part.QUEUE] }, Glyph.LIST, ink(com.oneuibook.siren.next.state.Panel.QUEUE), 1f, R.string.lyrics_queue, actions::queue,
                 under = accent.takeIf { panel == com.oneuibook.siren.next.state.Panel.QUEUE })
             Button({ deviceItem().let { it.copy(box = LBox(it.box.l, it.box.t, it.box.l + it.box.h, it.box.b)) } }, output.glyph, fg, 1f, R.string.this_phone, actions::output, named = deviceName, at = "device")
-            if (lineName) Label(deviceName, { deviceItem().let { it.copy(box = LBox(it.box.l + it.box.h - PlateauRows.LINE_DEVICE_IN, it.box.t, it.box.r, it.box.b), sp = PlateauRows.LINE_DEVICE_SP) } },
+            val said by live { deviceItem().let { it.box.w > it.box.h + 1f } }
+            if (said) Label(deviceName, { deviceItem().let { it.copy(box = LBox(it.box.l + it.box.h - PlateauRows.LINE_DEVICE_IN, it.box.t, it.box.r, it.box.b), sp = PlateauRows.LINE_DEVICE_SP) } },
                 { fg().copy(alpha = if (!bare) 0.7f else BareInk.ARTIST) }, shadow, weight = FontWeight.Medium, onTap = actions::output)
         } else OutputChip(output, { deviceItem().let { it.copy(box = LBox(maxOf(it.box.l, it.box.r - deviceW()), it.box.t, it.box.r, it.box.b)) } },
             small, shadow, actions::output)
@@ -481,10 +483,11 @@ private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, ico
     }
     val known = level >= 0f
     Canvas(Modifier.goes { item().box }.ciMark("volume").testTag(TAG_VOLUME).graphicsLayer { alpha = item().alpha }
-        .pointerInput(actions, known) {
-            if (!known) return@pointerInput
+        .pointerInput(actions) {
             fun at(x: Float): Float { val l = VOLUME_LINE_IN.dp.toPx(); return ((x - l) / maxOf(1f, size.width - 2f * l)).coerceIn(0f, 1f) }
-            detectTapGestures { o -> val v = at(o.x); level = v; actions.setVolume(v, true) }
+            // (asked as it is tapped: the output may be another one since [level] was read. With nothing to set the tap is not
+            // the row's under it either, which opens the player)
+            detectTapGestures { o -> if (actions.volume() >= 0f) { val v = at(o.x); level = v; actions.setVolume(v, true) } }
         }
         .pointerInput(actions, known) {
             if (!known) return@pointerInput

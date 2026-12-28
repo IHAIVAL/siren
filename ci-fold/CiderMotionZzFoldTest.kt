@@ -239,18 +239,27 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
         }
         look(com.oneuibook.siren.next.settings.Looks.FOLD_COLUMN, true)
         fun tapTag(tag: String) { val n = nodes().last { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag) == tag }.boundsInRoot.center; tap(n.x / dd, n.y / dd); settle(1200) }
-        at(0f); settle(1200); still(set + "_open_home")
-        held(set + "_open_hold25", 0.25f)
-        at(1f); settle(1200); still(set + "_up_home")
-        tapTag(ColumnButton.TAG); still(set + "_up_over"); back(); settle(900)
-        liked(); still(set + "_up_liked"); home()
-        app.browse.openItem(com.oneuibook.siren.next.browse.Items.item(album)!!, null); settle(2500); beat(10); still(set + "_up_album"); home()
-        app.browse.select(com.oneuibook.siren.next.browse.Tab.SEARCH); settle(2000); still(set + "_up_search"); app.browse.select(com.oneuibook.siren.next.browse.Tab.HOME); settle(900)
-        at(0f); settle(900); app.browse.open(com.oneuibook.siren.next.browse.Route.Settings("navbar")); settle(1500); still(set + "_set_on"); home()
-        fold(true); still(set + "_slim_home")
-        look(com.oneuibook.siren.next.settings.Looks.FOLD_COLUMN, false); settle(900); still(set + "_off_home")
-        app.browse.open(com.oneuibook.siren.next.browse.Route.Settings("navbar")); settle(1500); still(set + "_set_off"); home()
-        at(1f); settle(1200); still(set + "_off_up")
+        fun openAlbum() { app.browse.openItem(com.oneuibook.siren.next.browse.Items.item(album)!!, null); settle(2500); beat(10) }
+        fun part(p: String, act: () -> Unit) { runCatching(act).onFailure { say("$p failed: $it"); it.printStackTrace() } }
+        at(0f); settle(1200); motion.asideWas(false, SideTab.NOW)
+        say("$set kind=${kind()} room=${SidePane.room(spec())} box=${SidePane.box(spec())} bar=${PlayBar.box(spec())}")
+        still(set + "_open_home")
+        part("album") { openAlbum(); still(set + "_open_album"); home() }
+        part("whole") { at(1f); settle(1200); still(set + "_whole"); at(0f); settle(1200) }
+        part("slim") { fold(true); still(set + "_slim_home"); fold(false) }
+        for ((tag, share) in listOf("a" to 0.5f, "b" to 0.4f, "c" to 1f / 3f)) part(tag) {
+            look(com.oneuibook.siren.next.settings.Looks.FOLD_COLUMN, false); settle(900); SidePane.FOLD_SHARE = share
+            look(com.oneuibook.siren.next.settings.Looks.FOLD_COLUMN, true); settle(900)
+            if (tag == "a") { motion.openAside(SideTab.NOW); for (i in 1..14) { Frames.run(16); if (i % 3 == 0) stillNow(set + "_way_$i") } }
+            motion.openAside(SideTab.NOW); settle(1500); say("$tag room=${SidePane.room(spec())} box=${SidePane.box(spec())}"); still(set + "_" + tag + "_now")
+            motion.openAside(SideTab.LYRICS); settle(1500); beat(8); still(set + "_" + tag + "_lyrics")
+            motion.openAside(SideTab.QUEUE); settle(1500); still(set + "_" + tag + "_queue")
+            if (tag != "c") { motion.openAside(SideTab.NOW); settle(900); openAlbum(); still(set + "_" + tag + "_album")
+                motion.openAside(SideTab.LYRICS); settle(1500); beat(8); still(set + "_" + tag + "_albumlyrics"); home() }
+            if (tag == "a") { motion.openAside(SideTab.NOW); settle(900); tapTag(ColumnButton.TAG); still(set + "_over"); back(); settle(900)
+                liked(); still(set + "_a_liked"); home() }
+            motion.shutAside(); settle(1200)
+        }
     }
     /** What is there on this very frame. */
     private fun stillNow(name: String) {
@@ -275,8 +284,13 @@ class CiderMotionZzUltraTest : FoldStills(872.7f to 749.9f)
 @Config(sdk = [35], qualifiers = "ko-w933dp-h704dp-night-420dpi")
 class CiderMotionZzWideTest : FoldStills(933f to 704f)
 
-/** The user's Tab S10+. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "ko-w1244dp-h779dp-night-360dpi")
-class CiderMotionZzTabletTest : FoldStills(1244.4f to 778.7f)
+@Config(sdk = [35], qualifiers = "ko-w873dp-h750dp-notnight-396dpi")
+class CiderMotionZzUltraDayTest : FoldStills(872.7f to 749.9f)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "ko-w933dp-h704dp-notnight-420dpi")
+class CiderMotionZzWideDayTest : FoldStills(933f to 704f)
+
