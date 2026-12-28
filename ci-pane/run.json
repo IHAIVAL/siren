@@ -3,37 +3,37 @@
   {
    "name": "pc0",
    "pre": "",
-   "args": "-p desktop test --tests '*PcPlayerTest*' --tests '*SoloistControlsTest*' --tests '*PcLyricsWebTest*' --tests '*CanvasTest*' --tests '*PcLookTest*' --tests '*SoloistFetchTest*' --tests '*PreviewTest*' --tests '*PcPeekTest*' --tests '*AheadTest*' --tests '*LinkScreenTest*' --tests '*LinkSongsTest*' --tests '*VideoLookTest*' --tests '*PcShareDrawTest*' --tests '*CanvasLookTest*' --tests '*AtHandTest*' --tests '*PcLibraryTest*' --tests '*ArtSwapTest*'"
+   "args": "-p desktop test --tests '*.PcPlayerTest' --tests '*.PcDeskTest' --tests '*.LyricToolsTest' --tests '*.MeterTest' --tests '*.PcLookTest' --tests '*.TrackTableTest' --tests '*.PreviewTest' --tests '*.ServersTest' --tests '*.BackupPageTest' --tests '*.PcDesignTest' --tests '*.SoloistPageTest' --tests '*.LostCardTest' --tests '*.VideoLookTest' --tests '*.OverPlayTest' --tests '*.SoloistLevelTest' --tests '*.ClipRestTest' --tests '*.SoloistAppTest' --tests '*.PcLibraryTest' --tests '*.ArtSwapTest'"
   },
   {
    "name": "pc1",
    "pre": "",
-   "args": "-p desktop test --tests '*SpotifySoloistTest*' --tests '*PcShellTest*' --tests '*PcDeskTest*' --tests '*MeterTest*' --tests '*SoloistNowTest*' --tests '*LinkTest*' --tests '*PcPicturesTest*' --tests '*PcColumnTest*' --tests '*WindowFrameTest*' --tests '*SettingsTest*' --tests '*GroundTest*' --tests '*PcWindowPlaceTest*' --tests '*PcCoverLookTest*' --tests '*SoloistLevelTest*' --tests '*PcAlbumArtistsTest*' --tests '*ServersLabTest*' --tests '*PcCoreThreadTest*'"
+   "args": "-p desktop test --tests '*.PcAppTest' --tests '*.PcLyricsWebTest' --tests '*.PcTableTest' --tests '*.CanvasTest' --tests '*.PcYtmTest' --tests '*.GapsTest' --tests '*.PcPicturesTest' --tests '*.PcPeekTest' --tests '*.AheadTest' --tests '*.LinkScreenTest' --tests '*.PcTrayTest' --tests '*.LinkSongsTest' --tests '*.PcWindowPlaceTest' --tests '*.LettersTest' --tests '*.PcHomeTest' --tests '*.BitmapShownTest' --tests '*.ServersLabTest' --tests '*.PcCoreThreadTest'"
   },
   {
    "name": "pc2",
    "pre": "",
-   "args": "-p desktop test --tests '*PcAppTest*' --tests '*AppTourTest*' --tests '*SoloistAppTest*' --tests '*ExclusiveTest*' --tests '*PcYtmTest*' --tests '*GapsTest*' --tests '*PcAuditTest*' --tests '*LookShareTest*' --tests '*SongComingTest*' --tests '*PcUnifiedTest*' --tests '*PcTrayTest*' --tests '*HandoverTest*' --tests '*OverPlayTest*' --tests '*PcHomeTest*' --tests '*MyCoverRecordTest*' --tests '*PcScanTest*' --tests '*PcArtistSongsTest*'"
+   "args": "-p desktop test --tests '*.PcSpotifyOpenTest' --tests '*.SpotifySoloistTest' --tests '*.ExclusiveTest' --tests '*.PcSpotifyDeviceTest' --tests '*.LosslessControlsTest' --tests '*.SoloistFetchTest' --tests '*.PcAuditTest' --tests '*.PcColumnTest' --tests '*.WindowFrameTest' --tests '*.SettingsTest' --tests '*.GroundTest' --tests '*.HandoverTest' --tests '*.PcTrailTest' --tests '*.HandoverScreenTest' --tests '*.PcFailedPageTest' --tests '*.AtHandTest' --tests '*.PcScanTest' --tests '*.PcArtistSongsTest'"
   },
   {
    "name": "pc3",
    "pre": "",
-   "args": "-p desktop test --tests '*PcSpotifyOpenTest*' --tests '*PcMouseKeysTest*' --tests '*LyricToolsTest*' --tests '*PcSpotifyDeviceTest*' --tests '*PcOpensTest*' --tests '*CoverGroundTest*' --tests '*TouchTest*' --tests '*SoloistRulesTest*' --tests '*FontsTest*' --tests '*PcRequestsTest*' --tests '*MovingCoverTest*' --tests '*ExclusivePageTest*' --tests '*LettersTest*' --tests '*PcFailedPageTest*' --tests '*ClipRestTest*' --tests '*PcMoodsTest*' --tests '*OpeningTest*'"
+   "args": "-p desktop test --tests '*.PcPlaceTest' --tests '*.ShareWindowTest' --tests '*.ClipsTest' --tests '*.PcOpensTest' --tests '*.LinkTest' --tests '*.SettingsWorkTest' --tests '*.OnePcTest' --tests '*.LookShareTest' --tests '*.SoloistControlsTest' --tests '*.PcUnifiedTest' --tests '*.AppTourPictures' --tests '*.ExclusivePageTest' --tests '*.PcShareDrawTest' --tests '*.CanvasLookTest' --tests '*.PcAlbumArtistsTest' --tests '*.SongNoteTest' --tests '*.SoloistSilentTest' --tests '*.PcMoodsTest' --tests '*.OpeningTest'"
   },
   {
    "name": "pc4",
    "pre": "",
-   "args": "-p desktop test --tests '*PcPlaceTest*' --tests '*ShareWindowTest*' --tests '*PcTableTest*' --tests '*ClipsTest*' --tests '*PcPlayerLookTest*' --tests '*TrackTableTest*' --tests '*SettingsWorkTest*' --tests '*ServersTest*' --tests '*BackupPageTest*' --tests '*PcDesignTest*' --tests '*LostCardTest*' --tests '*YtmTokenTest*' --tests '*PcTrailTest*' --tests '*HandoverScreenTest*' --tests '*BitmapShownTest*' --tests '*PcLongListTest*' --tests '*GlassTest*'"
+   "args": "-p desktop test --tests '*.PcMouseKeysTest' --tests '*.PcShellTest' --tests '*.AppTourTest' --tests '*.SoloistNowTest' --tests '*.PcPlayerLookTest' --tests '*.CoverGroundTest' --tests '*.TouchTest' --tests '*.SoloistRulesTest' --tests '*.FontsTest' --tests '*.PcRequestsTest' --tests '*.SongComingTest' --tests '*.MovingCoverTest' --tests '*.YtmTokenTest' --tests '*.PcCoverLookTest' --tests '*.SoloistOthersTest' --tests '*.MyCoverRecordTest' --tests '*.SoloistBlockedTest' --tests '*.PcLongListTest' --tests '*.GlassTest'"
   },
   {
    "name": "pcv",
    "pre": "",
-   "args": "-p desktop test --tests '*SongVideoTest*'"
+   "args": "-p desktop test --tests '*.SongVideoFullTest' --tests '*.SongVideoRestTest' --tests '*.SongVideoTest'"
   },
   {
    "name": "pcv-base",
    "pre": "git fetch -q --depth=1 origin claude/project-thread-4ap90z && rm -rf ui && git checkout FETCH_HEAD -- ui",
-   "args": "-p desktop test --tests '*SongVideoTest*'"
+   "args": "-p desktop test --tests '*.SongVideoFullTest' --tests '*.SongVideoRestTest' --tests '*.SongVideoTest'"
   }
  ],
  "shots": []
