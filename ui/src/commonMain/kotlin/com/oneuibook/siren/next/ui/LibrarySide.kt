@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -16,12 +17,15 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -32,7 +36,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.computedStateOf
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +65,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -94,6 +98,7 @@ import com.oneuibook.siren.next.browse.PlayingBars
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.browse.keysOf
 import com.oneuibook.siren.next.browse.likedCount
@@ -104,6 +109,7 @@ import com.oneuibook.siren.next.browse.playsFrom
 import com.oneuibook.siren.next.browse.playsRing
 import com.oneuibook.siren.next.browse.rememberKept
 import com.oneuibook.siren.next.browse.rememberLikes
+import com.oneuibook.siren.next.browse.roundTint
 import com.oneuibook.siren.next.browse.underName
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.LibraryColumn
@@ -159,17 +165,18 @@ private val KeptItem.place: String get() = shared?.let { "shared:$it" } ?: item.
  * the way moves and fades them, and composes nothing. The user turns the one into the other too, and on a
  * foldable it leaves for the player ([ColumnFold]).
  *
- * [h]: the pages' height, dp; [page]: how wide a page is beside it, another with every frame the handle moves; [song]: there is one, so that with the player down it ends
+ * [h]: the pages' height, dp; [page]: how wide a page is beside it, another with every frame the handle moves; [beside]: how wide one is
+ * once the player stands where a column that leaves was; [song]: there is one, so that with the player down it ends
  * over the row that plays ([PlayBar]).
  */
 @Composable
-internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: () -> Float, song: Boolean, back: HazeState, raise: () -> Int) =
+internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: () -> Float, beside: () -> Float, song: Boolean, back: HazeState, raise: () -> Int) =
     // (a step between, that reads nothing: the pages' box is composed for every width the handle gives it, and what is called
     // straight from there is composed along as soon as anything it derives a value from has moved, another value or not)
-    Side(app, a, way, win, h, page, song, back, raise)
+    Side(app, a, way, win, h, page, beside, song, back, raise)
 
 @Composable
-private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: () -> Float, song: Boolean, back: HazeState, raise: () -> Int) {
+private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: () -> Float, beside: () -> Float, song: Boolean, back: HazeState, raise: () -> Int) {
     val m = app.browse
     val theme by m.app.theme.collectAsState()
     val accentKey by m.app.accentKey.collectAsState()
@@ -181,20 +188,18 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
     val pen = rememberSearchPen(m, dark, look.accent)
     val searchOn = m.tab == Tab.SEARCH
     // (the one field is at the column's top, and by a rail in a pill at the page's foot, while that is there)
-    val foot by remember(m, way) { computedStateOf { m.tab == Tab.SEARCH && way.rail && !way.fold.away } }
+    val foot by remember(m, way) { computedStateOf { m.tab == Tab.SEARCH && way.rail } }
     val searchNow = animateFloatAsState(if (foot) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")
     val fades by remember { computedStateOf { searchNow.value > 0.01f } }
     val low = fades || foot
     val fold = way.fold
-    val own = remember(way) { { !fold.away } }
-    pen.Comes(searchOn, { app.store.value.playback.playing }, stays = true, own = own)
-    SideEffect { fold.side = ColumnFold.Hand({ pen.typing.on }, pen::write) }
+    pen.Comes(searchOn, { app.store.value.playback.playing }, stays = true)
     Moves(pen, low)
     var kind by remember { mutableStateOf(m.prefs.getString(PREF_KIND, null)?.takeIf { k -> KINDS.any { it.first == k } } ?: Keeps.PLAYLISTS) }
     val names = rememberLazyListState()
     val icons = rememberLazyListState()
     val mode = m.mode
-    val kept = key(kind) { rememberKept(m, kind, mode, { if (way.rail) icons else names }) }
+    val kept = key(kind) { rememberKept(m, kind, mode, { if (way.rail && !fold.over) icons else names }) }
     if (mode == BrowseMode.UNIFIED || mode == BrowseMode.LOCAL) rememberLikes(m, shown = false)
     val word = LocalContext.current.let { c -> { id: Int -> c.getString(id) } }
     val liked = Keeps.route(m, Keeps.LIKED, word)
@@ -204,11 +209,16 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
     val view = LocalView.current
     val side = ColumnShows(m, look, kind, kept, liked, heard, at.takeIf { listed }, places.filter { it != NavTabs.LIBRARY },
         foot = if (song) PlayBar.room(win) - PlayBar.foot(win) else 0f,
-        go = { p -> if (NavTabs.tabOf(p) != m.tab) Haptics.play(view, Haptics.Kind.TAB); m.go(p) },
-        open = { x -> m.show(Tab.LIBRARY, emptyList()); m.openItem(x.item, null) },
-        turn = fold::turn, turns = { way.turns })
+        // (open over the page it goes with what is picked in it)
+        go = { p -> fold.shut(); if (NavTabs.tabOf(p) != m.tab) Haptics.play(view, Haptics.Kind.TAB); m.go(p) },
+        open = { x -> fold.shut(); m.show(Tab.LIBRARY, emptyList()); m.openItem(x.item, null) },
+        turn = fold::turn, turns = { way.turns }, gone = fold::shut)
     val glow = heard.glow
     CompositionLocalProvider(LocalLook provides look) {
+        if (fold.leaves) {
+            if (fold.over) Shuts(fold)
+            ColumnButton(fold, high = m.previewing)
+        }
         // (laid out as high as it is without the row, and cut by its shape alone: no list and no blur is made anew on the player's way)
         val played = animateFloatAsState(if (song) 1f else 0f, tween(280), label = "row")
         val shape = remember(win, way) { CutCard(PlayBar.ROUND) { (PlayBar.room(win) - PlayBar.foot(win)) * way.foot() * played.value } }
@@ -220,7 +230,7 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
         }.testTag(TAG_COLUMN).semantics { set(ColumnFoot) { shape.cut() } }.frosted(back, shape, dark, wash = glow).pointerInput(Unit) { }) {
             WhileSeen({ way.names() > 0f }, Modifier.wide(LibraryColumn.NAMED_W - SIDE - GAP).graphicsLayer { alpha = ((way.names() - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
                 Column(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 12.dp)) {
-                    Field(pen, look, searchOn, field = !low, own)
+                    Field(pen, look, searchOn, field = !low, went = fold::shut)
                     Spacer(Modifier.height(8.dp))
                     Names(side, a, names, Modifier.weight(1f)) { k -> kind = k; m.prefs.edit().putString(PREF_KIND, k).apply() }
                 }
@@ -230,16 +240,57 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
             }
         }
         // (folded with the player down it stands over the row that plays)
-        if (low) SearchPill(pen, Dock.footField(LibraryColumn.RAIL_W, page(), h, win.insets.bottom), searchNow, back, glow,
-            Modifier.offset { IntOffset(0, -maxOf(raise(), way.lift(win, song).dp.roundToPx())) })
+        // (where the column leaves, it goes to the middle of what will be the page's half as that has gone)
+        if (low) {
+            val rail = Dock.footField(LibraryColumn.RAIL_W, page(), h, win.insets.bottom)
+            val at = if (fold.away) Dock.footField(0f, beside(), h, win.insets.bottom) else rail
+            val from = if (!fold.folded) at.cx else if (fold.away) LibraryColumn.RAIL_W + (win.w - LibraryColumn.RAIL_W) / 2f else rail.cx
+            val to = if (fold.leaves) beside() / 2f else from
+            SearchPill(pen, at, searchNow, back, glow,
+                Modifier.offset { IntOffset((from + (to - from) * fold.cleared() - at.cx).dp.roundToPx(), -maxOf(raise(), way.lift(win, song).dp.roundToPx())) })
+        }
     }
 }
 
-/** What both of its forms show. [at]: which of its rows is the page that is open; [foot]: the room its lists leave for the row under them, dp; [go]: to a place; [open]: one of the lists; [turn]: folds it and unfolds it, where that does something ([turns]). */
+/**
+ * The button at the page's head that opens the column a foldable's player has sent away ([ColumnFold.over]), as large as the
+ * page's own back button and on its line: the page's title and that button make room for it ([PageHead.lead]). It comes as
+ * the column goes. [high]: the page is the previews', whose head stands a little higher.
+ */
+internal object ColumnButton {
+    const val X = 16f
+    const val SIZE = 44f
+    /** What it takes of a page's head, dp. */
+    const val ROOM = SIZE + 4f
+    const val TAG = "library_column_button"
+
+    @Composable
+    operator fun invoke(fold: ColumnFold, high: Boolean) {
+        val look = LocalLook.current
+        val name = stringResource(R.string.column_unfold)
+        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + (if (high) 10 else 15).dp
+        Box(Modifier.layout { m, c -> m.measure(c.copy(minWidth = 0, minHeight = 0)).let { p -> layout(c.maxWidth, c.maxHeight) { if (fold.cleared() > 0f) p.place(X.dp.roundToPx(), top.roundToPx()) } } }
+            .graphicsLayer { alpha = fold.cleared() }.size(SIZE.dp).testTag(TAG).pressable(Press.ICON, fold::show, name).semantics { contentDescription = name }
+            .background(roundTint(look), SquircleShape), contentAlignment = Alignment.Center) { Icon(BIcon.COLUMN, look.text, Modifier.size(24.dp), size = 20f) }
+    }
+}
+
+/** Beside the column that is open over the page: a finger there shuts it and does nothing else, and so does Back. */
+@Composable
+private fun Shuts(fold: ColumnFold) {
+    val menu = LocalMenus.current
+    val name = stringResource(R.string.column_fold)
+    BackHandler(enabled = menu?.open != true) { fold.shut() }
+    Box(Modifier.fillMaxSize().testTag(TAG_COLUMN_SHUTS).semantics { contentDescription = name; onClick { fold.shut(); true } }
+        .pointerInput(fold) { awaitEachGesture { awaitFirstDown().consume(); fold.shut() } })
+}
+internal const val TAG_COLUMN_SHUTS = "library_column_shuts"
+
+/** What both of its forms show. [at]: which of its rows is the page that is open; [foot]: the room its lists leave for the row under them, dp; [go]: to a place; [open]: one of the lists; [turn]: folds it and unfolds it, where that does something ([turns]); [gone]: something was picked. */
 private class ColumnShows(val m: BrowseModel, val look: Look, val kind: String, val kept: Kept, val liked: Route.Listing, val heard: Heard, val at: String?,
-                   val places: List<String>, val foot: Float, val go: (String) -> Unit, val open: (KeptItem) -> Unit, val turn: () -> Unit, val turns: () -> Boolean) {
+                   val places: List<String>, val foot: Float, val go: (String) -> Unit, val open: (KeptItem) -> Unit, val turn: () -> Unit, val turns: () -> Boolean, val gone: () -> Unit) {
     fun on(place: String) = at == null && NavTabs.tabOf(place) == m.tab
-    fun liked() { m.show(Tab.LIBRARY, listOf(liked)) }
+    fun liked() { gone(); m.show(Tab.LIBRARY, listOf(liked)) }
     val likedPlays: Boolean get() = heard.from?.let(::likedPlace) == true
     /** The ground under where the user is. */
     val here: Color get() = look.accent.copy(alpha = if (look.dark) 0.24f else 0.14f)
@@ -274,9 +325,9 @@ private fun Moves(pen: SearchPen, foot: Boolean) {
     }
 }
 
-/** The search field at the column's top: to go into it opens the search page. [field]: it is here now, while it is the column's at all ([own]). */
+/** The search field at the column's top: to go into it opens the search page. [field]: it is here now; [went]: a finger has gone into it. */
 @Composable
-private fun Field(pen: SearchPen, look: Look, searchOn: Boolean, field: Boolean, own: () -> Boolean) {
+private fun Field(pen: SearchPen, look: Look, searchOn: Boolean, field: Boolean, went: () -> Unit) {
     val m = pen.m
     fun page() = m.show(Tab.SEARCH, emptyList())
     val input = LocalInputModeManager.current
@@ -291,10 +342,10 @@ private fun Field(pen: SearchPen, look: Look, searchOn: Boolean, field: Boolean,
         .pointerInput(pen) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); if (pen.typing.focused && m.tab == Tab.SEARCH) page() } }
         .pointerInput(pen) { detectTapGestures {
             val x = it.x / density
-            if (x >= at.r - Dock.SEARCH_CLOSE_W && close.value > 0.5f) pen.tap(x, at) else { page(); pen.write() }
+            if (x >= at.r - Dock.SEARCH_CLOSE_W && close.value > 0.5f) pen.tap(x, at) else { went(); page(); pen.write() }
         } }) {
         Canvas(Modifier.fillMaxSize()) { with(pen) { marks(at, close.value, glyph = 1f) } }
-        if (field && (!searchOn || own())) pen.Field(at, SHOWN, Modifier) { 0f }
+        if (field) pen.Field(at, SHOWN, Modifier) { 0f }
     }
 }
 private val SHOWN = mutableStateOf(1f)

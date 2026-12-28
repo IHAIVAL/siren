@@ -151,6 +151,8 @@ class PlayerStateTest {
         // (without a name the line is as before)
         assertEquals(Quality.line(ytm), Quality.line(ytm, null))
         assertEquals("AAC 130kbps 44.1kHz · 140 BPM", Quality.line(ytm).first())
+        // (the play bar: the tempo goes before any figure does)
+        assertEquals(listOf("AAC 130kbps 44.1kHz · 140 BPM", "AAC 130kbps 44.1kHz"), Quality.figures(ytm).take(2)); assertEquals(Quality.line(ytm).toSet(), Quality.figures(ytm).toSet() - "AAC 130kbps 44.1kHz")
         // (a song on another device: no source named, its quality is unknown)
         val tv = PlayerState(track = Track(TrackId("ytm:abcdefghijk"), "t", "a"), output = OutputDevice("tv", "TV", OutputDevice.Kind.CONNECT))
         assertEquals(null, Quality.source(tv))

@@ -50,6 +50,8 @@ data class WindowSpec(
      * low one, an album's cover and songs in two columns. A PC's window has a frame of its own and leaves them off.
      */
     val sideForms: Boolean = false,
+    /** The user has the library's column and the play bar on an unfolded foldable on its side ([LibraryColumn.leaves], Settings > 하단바). */
+    val foldColumn: Boolean = false,
 ) {
     val box: Box get() = Box(0f, 0f, w, h)
     val landscape: Boolean get() = w > h

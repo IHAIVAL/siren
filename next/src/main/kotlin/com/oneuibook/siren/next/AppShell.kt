@@ -3,6 +3,8 @@ package com.oneuibook.siren.next
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,6 +24,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -202,6 +206,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             multiWindow = activity.isInMultiWindowMode,
             corner = screenCorner(androidx.compose.ui.platform.LocalView.current.display) / d.density,
             sideForms = true,
+            foldColumn = com.oneuibook.siren.next.settings.Looks.foldColumn,
         )
         val kind = WindowKind.of(win)
         split = kind.split
@@ -324,7 +329,12 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         // (the app under the menus is recorded: their glass blurs it, old GlassMenu over Glass.Backdrop. Ally QA 12-06: the
         // old sheets were frosted with the cover's colours in them, Next's plain white)
         val appBack = rememberHazeState()
-        Box(Modifier.fillMaxSize().glassSource(appBack)) {
+        // (the column a foldable's user has open over a page shuts for a finger on the player too, and that does there what it does)
+        val drawer = column?.fold?.takeIf { it.leaves }
+        Box(Modifier.fillMaxSize().glassSource(appBack).then(if (drawer == null) Modifier else Modifier.pointerInput(drawer) { awaitEachGesture {
+            val at = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
+            if (drawer.over && at.x > drawer.edge * density) drawer.shut()
+        } })) {
             // (the pages make room for the player beside them once it is there, not on its way: b32 item 2; the music bar
             // is drawn until the player growing out of it covers it)
             val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }

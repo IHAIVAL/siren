@@ -155,6 +155,8 @@
     <string name="nav_collapse_note">On phones the tabs fold into a search button while a page scrolls down, and the music bar comes down beside it.</string>
     <string name="column_fold">Fold the sidebar</string>
     <string name="column_unfold">Unfold the sidebar</string>
+    <string name="fold_column">Sidebar on the unfolded screen, sideways</string>
+    <string name="fold_column_note">With a foldable open and held sideways, a sidebar at the left and a long play bar take the place of the tabs at the bottom. The sidebar makes way for the open player; the button at the top left of the page brings it back for a moment.</string>
     <string name="nav_side">Search side</string>
     <string name="nav_side_left">Left</string>
     <string name="nav_side_right">Right</string>

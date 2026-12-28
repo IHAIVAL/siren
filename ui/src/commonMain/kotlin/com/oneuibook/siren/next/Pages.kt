@@ -27,7 +27,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.BrowseActions
@@ -43,7 +42,6 @@ import com.oneuibook.siren.next.browse.pageStart
 import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.browse.PillPlace
 import com.oneuibook.siren.next.ui.BottomBar
-import com.oneuibook.siren.next.ui.ColumnFold
 import com.oneuibook.siren.next.ui.ColumnWay
 import com.oneuibook.siren.next.ui.LibrarySide
 import com.oneuibook.siren.next.ui.PlayBar
@@ -140,9 +138,8 @@ internal fun Pages(
         // (beside the library's column, or beside the bar standing at the right: the pages' backgrounds go on under it, what
         // is on them ends at its side; at the left it starts clear of a camera's hole there)
         val stand = win.insets.takeIf { Dock.stands(win) }
-        // (a foldable's column is none beside the player: all is as with the tabs alone there. It stays made, and so do they)
-        val library = column
-        @Suppress("NAME_SHADOWING") val column = library?.takeIf { !it.fold.leaves || !playerOpen }
+        // (a foldable's column has left the pages all of their half beside the player: nothing is at their side there, nor at their foot)
+        val alone = column != null && column.fold.leaves && playerOpen
         val head = if (column != null) column.head(playerOpen, aside?.narrow == true)
             else if (stand == null) LocalPageHead.current else remember(stand.left, stand.right) {
                 val x = stand.left.dp
@@ -163,10 +160,10 @@ internal fun Pages(
         // (beside the standing bar only the navigation inset is left to keep clear of at the foot; so it is beside the column
         // while there is no song, and with one the row's room stays as the player opens and shuts, that no page moves by it)
         val song = s.track != null || m.opening != null
-        val barH = if (stand != null || column != null && !song) foot else if (column != null) PlayBar.room(win) else Dock.chrome(barGeo, h)
+        val barH = if (stand != null || column != null && !song || alone) foot else if (column != null) PlayBar.room(win) else Dock.chrome(barGeo, h)
         // (what the bar covers unfolded and with its music, whatever it shows now: a head that stands beside its songs keeps clear of it)
-        val barRoom = remember(stand != null, column != null, win, h, foot, tablet, room) {
-            if (stand != null) 0f else if (column != null) PlayBar.room(win) else Dock.chrome(Dock.geometry(room, h, foot, tablet, 1, 1f, 0f, room), h)
+        val barRoom = remember(stand != null, column != null, alone, win, h, foot, tablet, room) {
+            if (stand != null) 0f else if (alone) foot else if (column != null) PlayBar.room(win) else Dock.chrome(Dock.geometry(room, h, foot, tablet, 1, 1f, 0f, room), h)
         }
         // (the bar and the pages' foot under it go by the one fold)
         val barFold = rememberBarFold(folds)
@@ -218,19 +215,13 @@ internal fun Pages(
                 paused = { still || under() > 0f || !kind.split && barCovered() },
                 beneath = remember(under, ready) { { under().let { if (it >= 1f && !ready()) true else if (it <= 0f) false else null } } })
         }
-        if (library != null) {
+        // (a column that leaves and one that stays are made each for itself: a window that turns from the one to the other has the other's from the start)
+        if (column != null) androidx.compose.runtime.key(column.fold.leaves) {
             val page = rememberUpdatedState(w)
-            LibrarySide(app, actions, library, win, h, remember { { page.value } }, song, backdrop, raise)
-            // (the tabs that come for a column that leaves stand from the first where they will beside the player, and rise there)
-            library.fold.let { f ->
-                f.Runs(m)
-                if (!f.leaves) return@let
-                val tabs = remember(f) { { f.tabs } }
-                BottomBar(app, m, if (playerOpen) w else move?.area ?: w, h, barFold, foot, tablet, openPlayer, Modifier.placedWhile(tabs).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) },
-                    showMusic = false, windowW = win.w, backdrop = backdrop, sink = { 1f - f.gone() }, seen = tabs, raise = raise,
-                    own = remember(f) { { f.away } }, hand = remember(f) { { writes, write -> f.bar = ColumnFold.Hand(writes, write) } })
-            }
-            androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.ui.LocalColumnGone provides library.fold::gone) { row(backdrop) }
+            val half = rememberUpdatedState(if (playerOpen) w else move?.area ?: w)
+            column.fold.Runs()
+            LibrarySide(app, actions, column, win, h, remember { { page.value } }, remember { { half.value } }, song, backdrop, raise)
+            androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.ui.LocalColumnGone provides column.fold::cleared) { row(backdrop) }
         }
         else BottomBar(app, m, if (stand != null) win.w else w, h, barFold, foot, tablet, openPlayer,
             if (stand != null) Modifier else Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = if (stand != null) win.w else room,
@@ -238,9 +229,6 @@ internal fun Pages(
             stand = stand, raise = raise)
     }
 }
-
-/** Made, and nowhere, while not [there]: it is not drawn, and takes no touch from what is where it would be. */
-private fun Modifier.placedWhile(there: () -> Boolean): Modifier = layout { m, c -> m.measure(c).let { p -> layout(p.width, p.height) { if (there()) p.place(0, 0) } } }
 
 /**
  * The pages [open] of the way under the player ([UnderPlayer]); as if nothing were here while it is shut. On the way they are
