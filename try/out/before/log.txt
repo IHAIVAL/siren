@@ -1,4 +1,91 @@
+ures v0.3.2
+   Compiling audio-codec-algorithms v0.8.1
+   Compiling smawk v0.3.3
+   Compiling unicode-width v0.2.3
+   Compiling codespan-reporting v0.13.1
+   Compiling scroll v0.12.0
+   Compiling textwrap v0.16.4
+   Compiling audioadapter-sample v5.2.0
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling siren-net v0.7.0 (D:\a\siren\siren\core\siren-net)
+   Compiling askama_macros v0.16.1
+   Compiling curve25519-dalek v5.1.0
+   Compiling weedle2 v5.0.0
+   Compiling siren-sync v0.7.0 (D:\a\siren\siren\core\siren-sync)
+   Compiling siren-match v0.7.0 (D:\a\siren\siren\core\siren-match)
+   Compiling cargo-platform v0.3.3
+   Compiling quick-xml v0.43.0
+   Compiling audioadapter v5.0.0
+   Compiling strsim v0.11.1
+   Compiling anstyle v1.0.15
+   Compiling plain v0.2.3
+   Compiling clap_lex v1.1.2
+   Compiling extended v0.1.0
+   Compiling symphonia-format-riff v0.6.1
+   Compiling clap_builder v4.6.10
+   Compiling goblin v0.8.2
+   Compiling audioadapter-buffers v5.2.0
+   Compiling cargo_metadata v0.23.1
+   Compiling uniffi_udl v0.33.0
+   Compiling siren-play v0.7.0 (D:\a\siren\siren\core\siren-play)
+   Compiling uniffi_parse_rs v0.33.0
+   Compiling askama v0.16.1
+   Compiling symphonia-format-isomp4 v0.6.1
+   Compiling symphonia-codec-vorbis v0.6.1
+   Compiling symphonia-format-ogg v0.6.1
+   Compiling symphonia-format-mkv v0.6.1
+   Compiling symphonia-codec-alac v0.6.1
+   Compiling symphonia-format-caf v0.6.1
+   Compiling symphonia-bundle-flac v0.6.1
+   Compiling symphonia-codec-aac v0.6.1
+   Compiling clap_derive v4.6.9
+   Compiling visibility v0.1.1
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling async-trait v0.1.92
+   Compiling symphonia-codec-pcm v0.6.1
+   Compiling symphonia-bundle-mp3 v0.6.1
+   Compiling realfft v3.5.1
+   Compiling windowfunctions v0.1.1
+   Compiling static_assertions v1.1.0
+   Compiling rubato v5.1.1
+   Compiling symphonia v0.6.1
+   Compiling uniffi_macros v0.33.0
+   Compiling clap v4.6.10
+   Compiling uniffi_bindgen v0.33.0
+   Compiling symphonia-adapter-libopus v0.3.0
+   Compiling siren-lyrics v0.7.0 (D:\a\siren\siren\core\siren-lyrics)
+   Compiling uniffi_core v0.33.0
+   Compiling siren-audio v0.7.0 (D:\a\siren\siren\core\siren-audio)
+   Compiling siren-link v0.7.0 (D:\a\siren\siren\core\siren-link)
+   Compiling siren-adb v0.7.0 (D:\a\siren\siren\core\siren-adb)
+   Compiling siren-sources v0.7.0 (D:\a\siren\siren\core\siren-sources)
+   Compiling uniffi v0.33.0
+   Compiling siren-ffi v0.7.0 (D:\a\siren\siren\core\siren-ffi)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7m 36s
+     Running `target\debug\uniffi-bindgen.exe generate 'D:\a\siren\siren\core\target\release\siren_ffi.dll' --language kotlin --no-format --out-dir 'D:\a\siren\siren\desktop\build\rust\siren-ffi\kotlin'`
 
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :convertXmlValueResourcesForMain NO-SOURCE
+> Task :copyNonXmlValueResourcesForMain NO-SOURCE
+> Task :prepareComposeResourcesTaskForMain NO-SOURCE
+> Task :generateResourceAccessorsForMain SKIPPED
+> Task :generateActualResourceCollectorsForMain SKIPPED
+> Task :generateComposeResClass SKIPPED
+> Task :pcStrings
+> Task :phoneParts
+> Task :readingClasses
+> Task :assembleMainResources
+> Task :processResources
+> Task :appLibraries
+> Task :convertXmlValueResourcesForTest NO-SOURCE
+> Task :copyNonXmlValueResourcesForTest NO-SOURCE
+> Task :prepareComposeResourcesTaskForTest NO-SOURCE
+> Task :generateResourceAccessorsForTest SKIPPED
+> Task :assembleTestResources
+> Task :processTestResources
+> Task :compileKotlin
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/link/LentSongs.kt:48:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/local/LocalPlayback.kt:227:78 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/local/LocalPlayback.kt:266:68 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/NetFs.kt:46:28 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/NetFs.kt:47:28 Unused return value of 'runCatching'.
@@ -217,44 +304,30 @@ w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/com/oneuibook/siren/next/p
 > Task :jar
 
 > Task :compileTestKotlin
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CanvasTest.kt:300:18 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/FakeSoloist.kt:65:105 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/FakeSoloist.kt:85:77 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:48:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:54:86 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:54:150 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:54:177 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:61:32 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkSongsTest.kt:116:81 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkSongsTest.kt:120:76 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LyricToolsTest.kt:86:84 Unused return value of 'invoke'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LyricToolsTest.kt:254:138 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcAppTest.kt:227:9 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcDrawRig.kt:69:13 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcPicturesTest.kt:64:20 This class is not recommended for use in Kotlin. Use 'kotlin.Any' instead.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcRequestsTest.kt:74:46 'suspend fun ByteReadChannel.readRemaining(): Source' is deprecated. Use readBuffer().
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcRequestsTest.kt:83:81 'suspend fun ByteReadChannel.readRemaining(): Source' is deprecated. Use readBuffer().
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:44:170 Unused return value of 'getOrPut'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:79:38 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Track'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:81:75 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Quality'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:159:13 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:160:142 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:164:13 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:169:102 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/SoloistRig.kt:113:56 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/SongVideoTest.kt:303:13 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/WindowFrameTest.kt:91:30 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FramePlace'.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/WindowFrameTest.kt:96:85 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FramePlace'.
+e: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CanvasTest.kt:173:38 Unresolved reference 'melt' on receiver of type 'WholeSpot'.
+e: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CanvasTest.kt:188:68 Unresolved reference 'melt' on receiver of type 'WholeSpot'.
+e: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CanvasTest.kt:195:26 Unresolved reference 'melt' on receiver of type 'WholeSpot'.
+e: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CanvasTest.kt:195:37 Unresolved reference 'melt' on receiver of type 'WholeSpot'.
 
-> Task :compileTestJava NO-SOURCE
-> Task :testClasses
-
-> Task :test
-
-PlayBarLookTest > look STARTED
+> Task :compileTestKotlin FAILED
 
 [Incubating] Problems report is available at: file:///D:/a/siren/siren/desktop/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 21m 17s
-14 actionable tasks: 14 executed
-Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':compileTestKotlin' (registered by plugin 'org.jetbrains.kotlin.jvm').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: UNRESOLVED_REFERENCE
+       Kotlin compiler error
+         Unresolved reference 'melt' on receiver of type 'WholeSpot'.
+         Location: D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CanvasTest.kt:173
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 20m 20s
+13 actionable tasks: 13 executed
