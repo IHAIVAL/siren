@@ -1,0 +1,19 @@
+ShareCardTest > japaneseBreaksAfterItsParticle FAILED
+    java.lang.AssertionError at ShareCardTest.kt:169
+
+331 tests completed, 1 failed
+
+> Task :test FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/ui/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+--
+* What went wrong:
+Execution failed for task ':test'.
+> There were failing tests. See the report at: file:///home/runner/work/siren/siren/ui/build/reports/tests/test/index.html
+
+* Try:
+--
+BUILD FAILED in 8m 37s
+10 actionable tasks: 10 executed
