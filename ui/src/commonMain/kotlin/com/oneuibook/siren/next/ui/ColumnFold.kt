@@ -16,22 +16,24 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * What the library's column does on an unfolded foldable on its side and nowhere else (user 12-28 12:58 KST "사이드 메뉴바
- * 접기를 추가해서 화면 효율적으로 쓰기 어때, 플레이어 올라오면 바로 접히고 치워지고"): the user folds it to its rail and out again
- * ([folded], kept), and as the player sets out for its place it is cleared away at once, by a clock of its own ([gone]). The
- * tabs come up at the foot for it, and beside the player it is all as it ever was, 5:5. The player on its way down again, let
- * go of or flung, brings it back as it was.
+ * The user folds the library's column to its rail and out again ([folded], kept; user 12-28 12:58 KST "사이드 메뉴바 접기를 추가해서
+ * 화면 효율적으로 쓰기 어때, 플레이어 올라오면 바로 접히고 치워지고", 13:17 "옆에 사이드바 접히는건?" of the tablet). Folded, it stays so
+ * whatever room there is; not folded, a tablet's is a rail where the player leaves it no room for its names, as ever ([ColumnWay]).
+ *
+ * On an unfolded foldable on its side it [leaves] besides: as the player sets out for its place it is cleared away at once, by
+ * a clock of its own ([gone]). The tabs come up at the foot for it, and beside the player it is all as it ever was, 5:5. The
+ * player on its way down again, let go of or flung, brings it back as it was.
  *
  * Its two ways are read as things are laid out and drawn; what is composed for them turns once ([folded], [away]).
  */
-internal class ColumnFold(private val motion: PlayerMotion, was: Boolean, private val keep: (Boolean) -> Unit) {
+internal class ColumnFold(private val motion: PlayerMotion, val leaves: Boolean, was: Boolean, private val keep: (Boolean) -> Unit) {
     /** The user has it folded to its rail. */
     var folded by mutableStateOf(was)
         private set
     fun turn() { folded = !folded; keep(folded) }
 
-    /** The player is up, on its way there, or in the finger's hand anywhere over its bar: the column has no place now. */
-    val away: Boolean get() = motion.open.targetValue > 0f
+    /** The player is up, on its way there, or in the finger's hand anywhere over its bar: the column that [leaves] has no place now. */
+    val away: Boolean get() = leaves && motion.open.targetValue > 0f
 
     private val slim = Animatable(if (was) 1f else 0f)
     private val left = Animatable(if (away) 1f else 0f)
