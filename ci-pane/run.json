@@ -54,68 +54,8 @@
    "name": "beh",
    "pre": "",
    "args": ":next:behaviourDebugUnitTest --tests '*.ui.BehaviourTest'"
-  },
-  {
-   "name": "shared",
-   "pre": "",
-   "args": "-p ui test"
-  },
-  {
-   "name": "pc0",
-   "pre": "",
-   "args": "-p desktop test --tests '*PcPlayerTest*' --tests '*SoloistControlsTest*' --tests '*PcLyricsWebTest*' --tests '*CanvasTest*' --tests '*PcLookTest*' --tests '*SoloistFetchTest*' --tests '*PreviewTest*' --tests '*PcPeekTest*' --tests '*AheadTest*' --tests '*LinkScreenTest*' --tests '*LinkSongsTest*' --tests '*VideoLookTest*' --tests '*PcShareDrawTest*' --tests '*CanvasLookTest*' --tests '*AtHandTest*' --tests '*PcLibraryTest*' --tests '*ArtSwapTest*'"
-  },
-  {
-   "name": "pc1",
-   "pre": "",
-   "args": "-p desktop test --tests '*SpotifySoloistTest*' --tests '*PcShellTest*' --tests '*PcDeskTest*' --tests '*MeterTest*' --tests '*SoloistNowTest*' --tests '*LinkTest*' --tests '*PcPicturesTest*' --tests '*PcColumnTest*' --tests '*WindowFrameTest*' --tests '*SettingsTest*' --tests '*GroundTest*' --tests '*PcWindowPlaceTest*' --tests '*PcCoverLookTest*' --tests '*SoloistLevelTest*' --tests '*PcAlbumArtistsTest*' --tests '*ServersLabTest*' --tests '*PcCoreThreadTest*'"
-  },
-  {
-   "name": "pc2",
-   "pre": "",
-   "args": "-p desktop test --tests '*PcAppTest*' --tests '*AppTourTest*' --tests '*SoloistAppTest*' --tests '*ExclusiveTest*' --tests '*PcYtmTest*' --tests '*GapsTest*' --tests '*PcAuditTest*' --tests '*LookShareTest*' --tests '*SongComingTest*' --tests '*PcUnifiedTest*' --tests '*PcTrayTest*' --tests '*HandoverTest*' --tests '*OverPlayTest*' --tests '*PcHomeTest*' --tests '*MyCoverRecordTest*' --tests '*PcScanTest*' --tests '*PcArtistSongsTest*'"
-  },
-  {
-   "name": "pc3",
-   "pre": "",
-   "args": "-p desktop test --tests '*PcSpotifyOpenTest*' --tests '*PcMouseKeysTest*' --tests '*LyricToolsTest*' --tests '*PcSpotifyDeviceTest*' --tests '*PcOpensTest*' --tests '*CoverGroundTest*' --tests '*TouchTest*' --tests '*SoloistRulesTest*' --tests '*FontsTest*' --tests '*PcRequestsTest*' --tests '*MovingCoverTest*' --tests '*ExclusivePageTest*' --tests '*LettersTest*' --tests '*PcFailedPageTest*' --tests '*ClipRestTest*' --tests '*PcMoodsTest*' --tests '*OpeningTest*'"
-  },
-  {
-   "name": "pc4",
-   "pre": "",
-   "args": "-p desktop test --tests '*PcPlaceTest*' --tests '*ShareWindowTest*' --tests '*PcTableTest*' --tests '*ClipsTest*' --tests '*PcPlayerLookTest*' --tests '*TrackTableTest*' --tests '*SettingsWorkTest*' --tests '*ServersTest*' --tests '*BackupPageTest*' --tests '*PcDesignTest*' --tests '*LostCardTest*' --tests '*YtmTokenTest*' --tests '*PcTrailTest*' --tests '*HandoverScreenTest*' --tests '*BitmapShownTest*' --tests '*PcLongListTest*' --tests '*GlassTest*'"
-  },
-  {
-   "name": "pcv",
-   "pre": "",
-   "args": "-p desktop test --tests '*SongVideoTest*'"
   }
  ],
- "shots": [
-  {
-   "name": "fday",
-   "pre": "git fetch -q --depth=60 origin claude/tablet-one-pane-ci; rm -rf ui next/src; git checkout 1c7b308a316874eb58aa776b66e858a991a41696 -- ui next/src next/build.gradle.kts; git checkout HEAD -- next/src/test/kotlin/com/oneuibook/siren/next/layout/PlateauRowsTest.kt; true",
-   "env": "export ST_BAR=1",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzPaneUserTest"
-  },
-  {
-   "name": "fnight",
-   "pre": "git fetch -q --depth=60 origin claude/tablet-one-pane-ci; rm -rf ui next/src; git checkout 1c7b308a316874eb58aa776b66e858a991a41696 -- ui next/src next/build.gradle.kts; git checkout HEAD -- next/src/test/kotlin/com/oneuibook/siren/next/layout/PlateauRowsTest.kt; true",
-   "env": "export ST_BAR=1",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzPaneNightTest"
-  },
-  {
-   "name": "f933",
-   "pre": "git fetch -q --depth=60 origin claude/tablet-one-pane-ci; rm -rf ui next/src; git checkout 1c7b308a316874eb58aa776b66e858a991a41696 -- ui next/src next/build.gradle.kts; git checkout HEAD -- next/src/test/kotlin/com/oneuibook/siren/next/layout/PlateauRowsTest.kt; true; sed -i 's/win.displayLong . win.displayShort < NEAR_SQUARE_MAX/false/; s/THIRDS_MIN_W = 1200f/THIRDS_MIN_W = 800f/' ui/src/commonMain/kotlin/com/oneuibook/siren/next/layout/WindowKind.kt",
-   "env": "export ST_BAR=1",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzPaneWideTest"
-  },
-  {
-   "name": "f873",
-   "pre": "git fetch -q --depth=60 origin claude/tablet-one-pane-ci; rm -rf ui next/src; git checkout 1c7b308a316874eb58aa776b66e858a991a41696 -- ui next/src next/build.gradle.kts; git checkout HEAD -- next/src/test/kotlin/com/oneuibook/siren/next/layout/PlateauRowsTest.kt; true; sed -i 's/win.displayLong . win.displayShort < NEAR_SQUARE_MAX/false/; s/THIRDS_MIN_W = 1200f/THIRDS_MIN_W = 800f/' ui/src/commonMain/kotlin/com/oneuibook/siren/next/layout/WindowKind.kt",
-   "env": "export ST_BAR=1",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzPaneUltraTest"
-  }
- ],
- "n": 1
+ "shots": [],
+ "n": 2
 }
