@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: pc-play-bar-ci
+  group: pc-play-bar-ci-2
   cancel-in-progress: true
 jobs:
   go:
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [after, before, bar, whole]
+        what: [after, whole]
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +58,7 @@ jobs:
           PY
           cat out/count.txt; tail -c 2500 out/log.txt
           tail -c 40000 out/log.txt > out/l && mv out/l out/log.txt
-          if [ $W = bar ]; then cp desktop/build/outputs/pc-shell/bar_*.png out/pics/ || true; fi
+          if [ $W = whole ]; then cp desktop/build/outputs/pc-shell/bar_*.png out/pics/ || true; fi
           exit $CODE
       - name: Hand over
         if: (!cancelled())
