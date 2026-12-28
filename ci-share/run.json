@@ -3,7 +3,12 @@
   {
    "name": "whole",
    "pre": "git fetch -q --depth=1 origin claude/project-thread-4ap90z && git checkout FETCH_HEAD -- next/src/test/kotlin/com/oneuibook/siren/next/ui/BehaviourTest.kt next/src/test/kotlin/com/oneuibook/siren/next/ui/SmallMotionToggleTest.kt && rm -f next/src/test/kotlin/com/oneuibook/siren/next/ui/CiderMotionZzWholeTest.kt",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CanvasEdgeVideoWholeCoverTest'"
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CanvasEdgeVideoWholeCover*Test'"
+  },
+  {
+   "name": "held-oldflight",
+   "pre": "git fetch -q --depth=1 origin claude/project-thread-4ap90z && git checkout FETCH_HEAD -- next/src/test/kotlin/com/oneuibook/siren/next/ui/BehaviourTest.kt next/src/test/kotlin/com/oneuibook/siren/next/ui/SmallMotionToggleTest.kt && rm -f next/src/test/kotlin/com/oneuibook/siren/next/ui/CiderMotionZzWholeTest.kt && git checkout FETCH_HEAD -- ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/CoverFlight.kt",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CanvasEdgeVideoWholeCoverHeldTest'"
   }
  ],
  "shots": []
