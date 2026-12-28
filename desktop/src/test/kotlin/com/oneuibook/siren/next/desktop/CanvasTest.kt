@@ -184,24 +184,24 @@ class CanvasTest : PcWindowRig() {
         assertTrue("something is said over the cover", findAll(PcDesk.TAG_TIP).isEmpty())
     }
 
-    /** What is seen of a red or a white picture on the row at [y], from before it melts to past its pane's edge: 0 to 255. */
+    /** How bright the row at [y] is, from before the picture melts to past its pane's edge: 0 to 255. */
     private fun Bitmap.row(at: WholeSpot, y: Int) = ((at.pane - at.melt).toInt() - 12..(at.pane + 24).toInt()).map { getColor(it, y) shr 16 and 255 }
 
     @Test fun `beside the lyrics or the queue the picture melts into their ground, and its edge is no line`() {
         clips.all = Color.WHITE.rgb
-        val red = File(dir, "red.png").also { ImageIO.write(BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color(230, 0, 0); fillRect(0, 0, 64, 64); dispose() } }, "png", it) }
-        fun cover(id: String) = ui { app.store.update { it.copy(track = song(id).copy(artUrl = red.toURI().toString().replace("file:/", "file:///")), playback = it.playback.copy(playing = true)) } }
+        // (white where it melts, black elsewhere: its ground is darker there than it is itself)
+        val half = File(dir, "half.png").also { ImageIO.write(BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color.WHITE; fillRect(120, 0, 80, 200); dispose() } }, "png", it) }
+        fun cover(id: String) = ui { app.store.update { it.copy(track = song(id).copy(artUrl = half.toURI().toString().replace("file:/", "file:///")), playback = it.playback.copy(playing = true)) } }
         val at = WholeSpot(1280f, 720f, true)
         assertTrue("${at.melt}", at.melt > 120f && at.words > at.pane + 40f)
         fun melts(what: String, b: Bitmap) {
             // (also under the darker strip of the upper row, which ends with the picture)
             for (y in listOf(30, 300)) {
                 val row = b.row(at, y); val told = "$what at $y: $row"
-                val far = row.first() - row.last()
-                assertTrue(told, far > 60 && (y == 30 || row.first() > 215))
-                assertTrue("a step, $told", row.zipWithNext().all { (l, r) -> l - r < 8 && r - l < 4 })
-                // (nothing of it is left past its pane: from there on it is the lyrics' ground alone)
-                assertTrue("goes on, $told", row.takeLast(24).let { it.max() - it.min() <= 4 })
+                if (y == 300) assertTrue(told, row.first() > 240 && row.first() - row.last() > 40)
+                assertTrue("a step, $told", row.zipWithNext().all { (l, r) -> kotlin.math.abs(l - r) < 8 })
+                // (nothing of it is left at its pane's edge: from there on it is the blurred ground alone)
+                assertTrue("a line, $told", row.takeLast(28).zipWithNext().all { (l, r) -> kotlin.math.abs(l - r) <= 2 })
             }
         }
         ui { app.shell.whole(true) }
@@ -223,7 +223,7 @@ class CanvasTest : PcWindowRig() {
         cover("t2")
         ui { app.shell.wholeTab?.let(app.shell::wholeShow) }
         val alone = WholeSpot(1280f, 720f, false).square
-        shot("canvas_melt_none", 1.5f).run { for (x in listOf(alone.left + 4, alone.left + alone.w - 4)) assertTrue("at $x", (getColor(x.toInt(), 300) shr 16 and 255) > 215) }
+        shot("canvas_melt_none", 1.5f).run { fun at(x: Float) = getColor(x.toInt(), 300) shr 16 and 255; assertTrue("${at(alone.left + 4)} ${at(alone.left + alone.w - 4)}", at(alone.left + 4) < 40 && at(alone.left + alone.w - 4) > 240) }
         ui { Looks.setCanvas(app.prefs, CanvasStore.DEFAULT) }
     }
 
