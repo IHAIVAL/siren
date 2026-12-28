@@ -1,6 +1,4 @@
-out STARTED
-
-PcFrameMotionTest > the player over the whole window comes out of the play bar's cover and goes back into it STARTED
+s cover and goes back into it STARTED
 
 PcFrameMotionTest > the left menu folds and opens in one go, and the page stands where it will all the way STARTED
 
@@ -523,6 +521,8 @@ PlayBarLookTest > look SKIPPED
 
 PlayBarTest > with the largest letters too STARTED
 
+PlayBarTest > the phone's name is whole down to a handheld's window at 225 percent STARTED
+
 PlayBarTest > the figures are whole in every window, whatever device plays, and nothing lies over another STARTED
 
 PlayBarTest > in the notebook's window the time's line is no shorter than it was before the small window's button STARTED
@@ -866,7 +866,7 @@ YtmTokenTest > a token comes from the song's page, asked for as the browser that
 
 YtmTokenTest > one page serves the songs of one visitor and account STARTED
 
-690 tests completed, 3 failed, 30 skipped
+691 tests completed, 2 failed, 30 skipped
 
 > Task :test FAILED
 
@@ -881,5 +881,5 @@ Execution failed for task ':test'.
 * Try:
 > Run with --scan to get full insights from a Build Scan (powered by Develocity).
 
-BUILD FAILED in 55m 35s
+BUILD FAILED in 57m 31s
 14 actionable tasks: 14 executed
