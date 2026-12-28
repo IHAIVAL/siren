@@ -59,7 +59,7 @@ internal const val TAG_SEARCH = "pc_search"
 internal const val TAG_ACCOUNT = "pc_account"
 
 /**
- * The window's upper row, in its title bar's place: the menu, back and forward, the search field, the account, the panel's switch. What
+ * The window's upper row, in its title bar's place: the menu, back and forward, the search field, the account, the lyrics, the queue, the panel's switch. What
  * lies between them moves the window. [side]: how wide the left menu is, dp, whose edge the field begins at while it is [open] with its
  * names (0 to 1); [menu]: ☰ pressed.
  */
@@ -86,6 +86,7 @@ internal fun TopRow(p: Player, side: () -> Float, open: () -> Float, full: Boole
         Box(Modifier.weight(1f)) { SearchField(app, shell, Modifier.widthIn(max = 380.dp).fillMaxWidth().kept()) }
         AccountFace(p, Modifier.padding(start = 12.dp).kept())
         Spacer(Modifier.width(6.dp))
+        PanelTabs(shell, look.text, look.accent, Modifier.kept())
         PanelButton(shell.panel != null, stringResource(R.string.pc_panel), Modifier.kept()) { shell.panel() }
         // (the window's own three; over the whole screen the way out of it)
         val frame = LocalWindowFrame.current

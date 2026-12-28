@@ -277,7 +277,7 @@ class PcShellTest : PcWindowRig() {
         assertTrue(there(TAG_QUEUE) && !there(TAG_LYRICS))
         // (kept for the next start)
         assertEquals(PanelTab.QUEUE, ShellState(app.prefs).panel)
-        val at = findAll(words = "대기열").first { find(TAG_BAR).contains(it.center) }
+        val at = findAll(words = "대기열").first { find(TAG_TOP).contains(it.center) }
         click(at.center.x, at.center.y)
         shot("panel_shut", 0.8f)
         assertNull(app.shell.panel)
@@ -295,8 +295,8 @@ class PcShellTest : PcWindowRig() {
         assertTrue("$card", card.right < 640f && card.left >= 0f && card.bottom <= 720f)
         assertFalse("a bar along the foot", there(TAG_BAR))
         assertFalse("the page is still there for the keyboard", there(TAG_PAGE))
-        // (the keyboard goes through the card, not through what lies under it: its artist, ♡, and ⋯ opens the song's menu)
-        repeat(3) { key(Key.Tab) }
+        // (the keyboard goes through the card, not through what lies under it: its artist, the quality beside them, ♡, and ⋯ opens the song's menu)
+        repeat(4) { key(Key.Tab) }
         key(Key.Enter)
         shot("whole_keys", 0.6f)
         assertTrue((menus.shown as MenuHost.Pop).anchor.let { card.contains(it.center) })

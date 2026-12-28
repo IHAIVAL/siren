@@ -136,9 +136,10 @@ class PcPlayerLookTest : PcWindowRig() {
             val card = find(TAG_CARD_PLAYER)
             val said = figures.flatMap { findAll(words = it) }.filter { card.contains(it.center) }
             assertEquals("$w x $h", 1, said.size)
-            // (all of it before the tail's first button)
-            val lyrics = findAll(words = str(R.string.set_lyrics)).first { card.contains(it.center) && abs(it.center.y - said[0].center.y) < 12f }
-            assertTrue("$w x $h: ${said[0]} $lyrics", said[0].left >= card.left && said[0].right <= lyrics.left)
+            // (beside the artist, over the time and left of ♡)
+            val seek = findAll(words = str(R.string.pc_seek)).first { card.contains(it.center) }
+            val more = findAll(words = str(R.string.pc_more)).first { card.contains(it.center) }
+            assertTrue("$w x $h: ${said[0]} $seek $more", said[0].left >= card.left && said[0].bottom <= seek.top + 1f && said[0].right <= more.left)
         }
     }
 

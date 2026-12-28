@@ -65,7 +65,9 @@ class PcCoverLookTest : PcWindowRig() {
             val f = fullCover(whole)
             wear(CoverLook.LP)
             val lp = shot("look_lp_$whole", 1.5f)
-            for ((x, y) in listOf(0.02f to 0.02f, 0.98f to 0.02f, 0.02f to 0.98f, 0.98f to 0.98f)) assertTrue("no cover at $x, $y, whole $whole", apart(full.at(f, x, y), lp.at(f, x, y)) > 12)
+            // (beside the lyrics the full cover's last stretch is melted: its right corners are looked at before that, and over the card)
+            val (r, b) = if (whole) 0.72f to 0.8f else 0.98f to 0.98f
+            for ((x, y) in listOf(0.02f to 0.02f, r to 0.02f, 0.02f to 0.98f, r to b)) assertTrue("no cover at $x, $y, whole $whole", apart(full.at(f, x, y), lp.at(f, x, y)) > 12)
             // (between the label and the edge of a record 0.94 of the place wide, as in the picture it was picked by)
             for ((x, y) in listOf(0.27f, 0.45f).flatMap { listOf(0.5f + it to 0.5f, 0.5f - it to 0.5f, 0.5f to 0.5f + it, 0.5f to 0.5f - it) }) lp.at(c, x, y).let { p -> assertTrue("black at $x, $y: ${Integer.toHexString(p)}", (p shr 16 and 255) < 90 && grey(p) < 9) }
             assertTrue("the cover in its middle: ${Integer.toHexString(lp.at(c, 0.38f, 0.5f))}", grey(lp.at(c, 0.38f, 0.5f)) > 40 && lp.at(c, 0.5f, 0.45f) and 0xFFFFFF == 0xFFFFFF)

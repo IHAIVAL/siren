@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +76,7 @@ import com.oneuibook.siren.next.ui.GlyphIcon
 import com.oneuibook.siren.next.ui.QualityLook
 import com.oneuibook.siren.next.ui.menuAnchor
 import com.oneuibook.siren.next.ui.seekWave
+import kotlinx.coroutines.delay
 
 internal const val TAG_BAR = "pc_bar"
 internal const val TAG_DEVICE = "pc_device"
@@ -83,25 +85,23 @@ internal const val TAG_VIDEO_CHIP = "pc_video_chip"
 internal const val TAG_CANVAS_CHIP = "pc_canvas_chip"
 
 /**
- * The playing song along the window's foot, always there: its cover, title and ♡; the buttons over the time; its quality, the lyrics,
- * the queue, where it plays, how loud, and the way to the whole window. The one plateau, as a line ([PlayCard] is it as a card). [window]: how wide
- * the window is, whose ground is around the bar.
+ * The playing song along the window's foot, always there (user 12-28 "cider 참고할것"): its cover, title and ♡ with its quality under them; the
+ * buttons over the time; at the right where it plays, how loud, the small window and the whole one. The lyrics and the queue are the upper row's
+ * ([PanelTabs]). The one plateau, as a line ([PlayCard] is it as a card). [window]: how wide the window is, whose ground is around the bar.
  */
 @Composable
 internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
     val look = LocalLook.current
     val w = window - 2 * Sizes.GAP
     val t = s.track
-    // (the figures go first when the window gets narrow)
-    // (what larger letters take at an end: the figures and where it plays)
-    val more = 240f * (lettersUp() - 1f)
-    val quality = window >= ShellState.ALL_THREE + 2f * (Sizes.CONTROL + more)
-    // (the bar of the volume gives way to the song's)
-    val short = if (quality) window < 1344f else window < 1024f
-    // (in the narrowest windows the panel's own tabs are the way to the lyrics and the queue)
-    val tabs = window >= 912f
-    val edge = more + if (quality) (if (short) 468f else 496f) else if (!short) 376f else if (tabs) 352f else 288f
-    val mid = (w - edge * 2f).coerceIn(188f, 520f)
+    val volume = if (window < 760f) 40 else if (window < 1024f) 56 else 84
+    // (the right end but for the device's name: the insides of its button, the loudness, the two windows' buttons, the bar's own end)
+    val end = DEVICE_SIDES + Sizes.CONTROL + volume + 6f + 2 * Sizes.CONTROL + 12f + 14f
+    val said = rememberTextMeasurer().measure(p.app.output().name, ink(13f, look.text, STRONG), maxLines = 1).size.width
+    val name = minOf(with(LocalDensity.current) { said.toDp().value } + 1f, NAME_MOST)
+    // (where the time's line would be a short one beside it the device is its picture alone, user 12-28 "로갈리 재생바 너무 짧은데")
+    val named = w - 2f * (end + name) >= NAMED_FROM
+    val mid = (w - 2f * (end + if (named) name else -NAME_SIDES)).coerceAtMost(w - 2f * TITLE_LEAST).coerceIn(BUTTONS, 520f)
     val soft = look.text2
     val rail = look.text.copy(alpha = if (LocalGround.current?.covered == true) 0.24f else 0.14f)
     // (what a double click's first press shut or opened is as it was, under the whole window)
@@ -111,28 +111,48 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
             Art(t?.artUrl, Modifier.size(52.dp).onGloballyPositioned { p.shell.barCover = it.boundsInRoot() }.then(if (t == null) Modifier else Modifier.hit({ was = p.shell.panel; p.shell.open(PanelTab.NOW) }, mark = Mark.BUTTON, twice = { p.shell.open(was); p.shell.whole(true) }).named(stringResource(R.string.pc_now))),
                 RoundedCornerShape(8.dp), px = 320, rim = true)
             if (t == null) Words(stringResource(R.string.pc_nothing), ink(13f, soft), Modifier.padding(start = 12.dp))
-            else {
-                Column(Modifier.padding(start = 12.dp).weight(1f, fill = false)) {
-                    Words(t.title, ink(Sizes.BODY, look.text, STRONG), Modifier.hit(p::album, mark = Mark.BUTTON))
-                    Words(t.artist, ink(Sizes.SMALL, soft), Modifier.hit(p::artist, mark = Mark.BUTTON))
+            else Column(Modifier.padding(start = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f, fill = false)) {
+                        Words(t.title, ink(Sizes.BODY, look.text, STRONG), Modifier.hit(p::album, mark = Mark.BUTTON))
+                        Words(t.artist, ink(Sizes.SMALL, soft), Modifier.hit(p::artist, mark = Mark.BUTTON))
+                    }
+                    Heart(p, s, look.text, look.accent, Modifier.padding(start = 8.dp))
                 }
-                Heart(p, s, look.text, look.accent, Modifier.padding(start = 8.dp))
+                val known = Quality.of(s) != null || Quality.spotifyApp(s)
+                // (often it is known a moment after its song: the title does not jump down and up again meanwhile)
+                var line by remember { mutableStateOf(known) }
+                LaunchedEffect(t.id, known) { if (!known) delay(QUALITY_COMES); line = known }
+                if (known || line) Box(Modifier.padding(top = 2.dp).height(TAG_HIGH * lettersUp())) { QualityTag(p, s, soft) }
             }
         }
         Column(Modifier.align(Alignment.Center).width(mid.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, 36, 22) }
+            // (under the buttons: user 12-28 "난 재생바가 아래인게 더 좋아")
             SeekRow(p, s, time, look.accent, rail, soft, 10f, Modifier.padding(top = 2.dp))
         }
-        // (no further than to the buttons, 6 dp apart: the figures give way)
-        val buttons = 4f * (Sizes.CONTROL + 6f) + 36f
-        Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).widthIn(max = ((w - buttons) / 2f - 18f).dp), verticalAlignment = Alignment.CenterVertically) {
-            if (quality) QualityTag(p, s, soft, Modifier.weight(1f, fill = false).padding(end = 6.dp))
-            Tail(p, s, look.text, soft, look.accent, rail, if (window < 760f) 40 else if (short) 56 else 84, tabs = tabs)
+        Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tail(p, s, look.text, soft, look.accent, rail, volume, tabs = false, name = if (named) name else 0f)
             MiniButton(stringResource(R.string.pc_mini), Modifier.padding(start = 6.dp).testTag(TAG_MINI_BUTTON)) { p.shell.mini(true) }
             IconButton(BIcon.EXPAND, stringResource(R.string.pc_whole), ink = look.text, size = 16) { if (t != null) p.shell.whole(true) }
         }
     }
 }
+
+/** ⇄ ⏮ ▶ ⏭ ↻ on the bar, dp: the middle is never narrower. */
+private const val BUTTONS = 4f * (Sizes.CONTROL + 6f) + 36f
+/** What the device's button has beside its name, and the most the name takes, dp. */
+private const val DEVICE_SIDES = 4f + 9f + 18f + 6f + 3f + 12f + 8f + 4f
+private const val NAME_MOST = 110f
+private const val NAME_SIDES = 6f + 3f
+/** From this width of the middle on, dp, there is room for the device's name beside it. */
+private const val NAMED_FROM = 320f
+/** What the middle leaves at an end: the cover, ♡, the gaps, and 110 of the title. */
+private const val TITLE_LEAST = 12f + 52f + 12f + 110f + 8f + 32f + 16f
+/** A line with the quality's [Tag] in it, at Windows' own size of letters. */
+internal val TAG_HIGH = 18.5.dp
+/** How long the quality's line is kept free for a song whose quality is not known yet, ms. */
+private const val QUALITY_COMES = 4000L
 
 @Composable
 internal fun Heart(p: Player, s: PlayerState, ink: Color, on: Color, modifier: Modifier = Modifier) {
@@ -231,21 +251,27 @@ private fun QualityWords(p: Player, text: String, tip: String, ink: Color) {
     Tag(text, if (Looks.rainbow) ink.copy(alpha = 1f) else ink, Modifier.menuAnchor("quality"), rim = ink.copy(alpha = 0.45f), onClick = p.menus::sound, tip = tip, letters = letters)
 }
 
-/** The lyrics, the queue, where it plays, how loud. */
+/** The lyrics' button and the queue's, [on] while what they open is there: in the window's upper row and on the whole player's card. */
 @Composable
-internal fun RowScope.Tail(p: Player, s: PlayerState, ink: Color, soft: Color, on: Color, rail: Color, volume: Int, lit: Color = Color.Transparent, tabs: Boolean = true) {
-    val shell = p.shell
+internal fun PanelTabs(shell: ShellState, ink: Color, on: Color, modifier: Modifier = Modifier, lit: Color = Color.Transparent) {
     val tab = if (shell.whole) shell.wholeTab else shell.panel
     @Composable fun toggle(g: Glyph, name: String, t: PanelTab, go: () -> Unit) =
-        GlyphButton(g, name, ink = if (tab == t) on else ink, ground = if (tab == t) lit else Color.Transparent, onClick = go)
-    if (tabs) toggle(Glyph.LYRICS, stringResource(R.string.set_lyrics), PanelTab.LYRICS, shell::lyrics)
-    if (tabs) toggle(Glyph.LIST, stringResource(R.string.pc_queue), PanelTab.QUEUE, shell::queue)
+        GlyphButton(g, name, modifier, ink = if (tab == t) on else ink, ground = if (tab == t) lit else Color.Transparent, onClick = go)
+    toggle(Glyph.LYRICS, stringResource(R.string.set_lyrics), PanelTab.LYRICS, shell::lyrics)
+    toggle(Glyph.LIST, stringResource(R.string.pc_queue), PanelTab.QUEUE, shell::queue)
+}
+
+/** The lyrics and the queue with [tabs], where it plays, how loud. [name]: the most the device's name takes, dp; 0: it is its picture alone, and says its name as the mouse rests on it. */
+@Composable
+internal fun RowScope.Tail(p: Player, s: PlayerState, ink: Color, soft: Color, on: Color, rail: Color, volume: Int, lit: Color = Color.Transparent, tabs: Boolean = true, name: Float = NAME_MOST) {
+    if (tabs) PanelTabs(p.shell, ink, on, lit = lit)
     val out = p.app.output()
     val away = s.output.elsewhere
+    val bare = name <= 0f
     Row(Modifier.padding(horizontal = 4.dp).height(Sizes.CONTROL.dp).menuAnchor("device").testTag(TAG_DEVICE).background(if (lit != Color.Transparent) lit else LocalLook.current.under, SquircleShape)
-        .hit(p.menus::output, stringResource(R.string.pc_devices)).padding(start = 9.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        .hit(p.menus::output, if (bare) out.name else stringResource(R.string.pc_devices)).then(if (bare) Modifier.named(out.name) else Modifier).padding(start = 9.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         GlyphIcon(out.glyph, if (away) on else ink, Modifier.size(18.dp))
-        Words(out.name, ink(13f, if (away) on else ink, STRONG), Modifier.padding(start = 6.dp, end = 3.dp).widthIn(max = 110.dp))
+        if (!bare) Words(out.name, ink(13f, if (away) on else ink, STRONG), Modifier.padding(start = 6.dp, end = 3.dp).widthIn(max = name.dp))
         Chevron(if (away) on else soft, up = true)
     }
     val app = p.app

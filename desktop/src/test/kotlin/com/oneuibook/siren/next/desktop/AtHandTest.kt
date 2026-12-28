@@ -12,12 +12,13 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.desktop.design.SEEN_MS
 import com.oneuibook.siren.next.desktop.frame.TAG_LEAVE
 import com.oneuibook.siren.next.desktop.frame.WindowFrame
 import com.oneuibook.siren.next.desktop.frame.WindowTop
+import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.PcShell
-import com.oneuibook.siren.next.desktop.shell.TAG_ACCOUNT
 import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE_CLOSE
 import com.oneuibook.siren.next.ui.MenuHost
 import kotlinx.coroutines.Dispatchers
@@ -110,14 +111,15 @@ class AtHandTest : PcWindowRig() {
         assertTrue(findAll(TAG_LEAVE).isEmpty())
         EventQueue.invokeAndWait { covers = true }
         comesAndGoes(TAG_LEAVE, "hand_full", 1230f, 80f)
-        // (the account's button stands within what is near)
-        val account = find(TAG_ACCOUNT).center
-        assertTrue("$account by $at", at.left - account.x < 64f)
-        click(account.x, account.y)
-        shot("hand_full_account", 0.6f)
-        assertTrue("its menu", menus.open)
-        key(Key.Escape)
-        shot("hand_full_account_shut", 0.6f)
+        // (the queue's button stands within what is near)
+        val queue = find(words = app.getString(R.string.pc_queue)) { it.boundsInWindow.top < 44f }.center
+        assertTrue("$queue by $at", at.left - queue.x < 64f)
+        val was = app.shell.panel
+        click(queue.x, queue.y)
+        shot("hand_full_queue", 0.6f)
+        assertEquals("it opens", PanelTab.QUEUE, app.shell.panel)
+        EventQueue.invokeAndWait { app.shell.open(was) }
+        shot("hand_full_queue_shut", 0.6f)
         assertEquals(0, left)
         mouse(PointerEventType.Move, 640f, 300f)
         rest("hand_full_again")
