@@ -1573,11 +1573,12 @@ abstract class BehaviourRig {
         settle(1400)
         check("T12", "곡 정보 | 대기열 1:1:1", motion.second == Panel.QUEUE && motion.sheet.value >= 0.99f && motion.info && thirds(lay()), row(""))
 
-        // T13 (user 12-23 "이거 이전곡 다음곡 빼고 플러스 라님? 제목 너무 큼"): the 1:1:1's card has ⏯ and ＋ alone, so a swipe
-        // on the cover changes the song there, the cover sliding inside its own column; one pane: ⏮ ⏯ ⏭ as before
+        // T13 (user 12-28 "여기 플레이어 디자인 축소판 이제 필요없지 않아?"): the 1:1:1 has the whole card, its five buttons and ＋;
+        // it had ⏯ and ＋ alone since 12-23. A swipe on the cover changes the song there still, the cover sliding inside its
+        // own column; one pane: the same card
         fun has(id: Int) = nodes().any { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(act.getString(id)) == true }
         val prev = com.oneuibook.siren.next.R.string.a11y_previous; val next = com.oneuibook.siren.next.R.string.a11y_next
-        check("T13", "삼분할: ⏮ ⏭ 없이 ⏯와 ＋만", !has(prev) && !has(next) && has(com.oneuibook.siren.next.R.string.a11y_pause) && has(com.oneuibook.siren.next.R.string.a11y_add), row(""))
+        check("T13", "삼분할: 온전한 카드 (⏮ ⏯ ⏭와 ＋)", lay().plateauCompact == 0f && has(prev) && has(next) && has(com.oneuibook.siren.next.R.string.a11y_pause) && has(com.oneuibook.siren.next.R.string.a11y_add), row(""))
         run {
             val kept = app.store.value
             val c = lay().cover
@@ -1613,7 +1614,7 @@ abstract class BehaviourRig {
         }
         back()
         settle(900)
-        check("T13", "한 패널이면 ⏮ ⏯ ⏭ 그대로", motion.second == null && has(prev) && has(next), row(""))
+        check("T13", "한 패널이어도 같은 카드", motion.second == null && lay().plateauCompact == 0f && has(prev) && has(next), row(""))
         motion.dropSecond()
         at(1f, expand = 1f)
         motion.info = false

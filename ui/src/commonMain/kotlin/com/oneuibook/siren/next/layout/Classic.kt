@@ -257,6 +257,21 @@ object Classic {
      */
     fun wideCover(h: Float, top: Float, nav: Float): Float = v4(V4_CARD_MAX, h, top, nav, 1f, translation = false, volume = true, tall = true).cover.w
 
+    /** The [Form.V4] card's height: 13 over the title, 72 to the bar, 68 to the buttons and 40 under them, the volume bar's row. */
+    fun v4CardH(volume: Boolean): Float = 13f + 72f + 68f + 40f + if (volume) VOL_ROW else 0f
+
+    /** The cover over a card in its column keeps at least this share of the column's width, or the card is the small one. */
+    const val COLUMN_COVER_MIN = 2f / 3f
+
+    /**
+     * Whether a tablet's cover column holds the whole card under its cover: the cover still [COLUMN_COVER_MIN] of the column
+     * [col] wide in the [room] between the status bar and the card's foot, and the card, [cardW] wide where the column is at
+     * its narrowest, never under [STAGE_CARD_MIN_W], its five buttons apart. One answer for one pane and for two, so the card
+     * stays the same one as the second comes and goes.
+     */
+    fun columnCardFits(col: Float, cardW: Float, room: Float, volume: Boolean): Boolean =
+        cardW >= STAGE_CARD_MIN_W && room - v4CardH(volume) - STAGE_CARD_GAP >= col * COLUMN_COVER_MIN
+
     /** wideSlots, not two columns (v4): the cover ≤ 560dp centred from the top, the card and the strip under it. */
     private fun v4(W: Float, H: Float, s: Float, nav: Float, fs: Float, translation: Boolean, volume: Boolean = false, tall: Boolean = false): Rest {
         val vr = if (volume) VOL_ROW else 0f

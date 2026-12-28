@@ -111,6 +111,49 @@ class TabletSecondPaneWayTest {
         }
     }
 
+    /**
+     * User 12-28 "여기 플레이어 디자인 축소판 이제 필요없지 않아?": with the lyrics or the queue open, and with both, the card is the
+     * whole one that stands under the cover beside the pages, and it is the same one with one pane and with two.
+     */
+    @Test fun theCardStaysWhole() {
+        for (win in windows.filter { it.w >= 1200f && it.w <= 1.7f * it.h }) for (c in cases) for ((first, p) in firsts) {
+            val beside = at(win, c, p.copy(expand = 0f))
+            for (k in listOf(0f, 0.3f, 1f)) {
+                val l = at(win, c, p.copy(pane2 = k)); val name = "${win.w}x${win.h} ${c.name} beside $first, $k"
+                assertEquals(name, 0f, l.plateauCompact, 0f)
+                assertEquals(name, Classic.Form.V4, l.form.kind)
+                assertEquals("$name: the card beside the pages", beside.form, l.form)
+                assertEquals("$name: as high as it", beside.plateau.h, l.plateau.h, 0.01f)
+                val rows = PlateauRows.of(l.plateau.w, 0f, l.form, l.formTo, l.formK, l.plateauFold, l.plateauCompact, l.plateauNarrow)
+                for (part in listOf(PlateauRows.Part.TITLE, PlateauRows.Part.ARTIST, PlateauRows.Part.ACTIONS, PlateauRows.Part.BAR, PlateauRows.Part.ELAPSED, PlateauRows.Part.QUALITY,
+                    PlateauRows.Part.REMAIN, PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY, PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT))
+                    assertEquals("$name: $part", 1f, rows[part].alpha, 0f)
+                // (12-23 "제목 너무 큼": never larger letters or less room than the small card he asked for then had)
+                val was = PlateauRows.of(l.plateau.w, 0f, l.form, compact = 1f, narrow = 1f)[PlateauRows.Part.TITLE]
+                val now = rows[PlateauRows.Part.TITLE]
+                if (c.strip == StripShow.ON) assertTrue("$name: the title $now, was $was", now.sp <= was.sp && now.box.w / now.sp >= was.box.w / was.sp)
+            }
+        }
+    }
+
+    /** Where the window is too low or too narrow for it the small card stays, one answer for one pane and for two. */
+    @Test fun aSmallWindowKeepsTheSmallCard() {
+        fun win(w: Float, h: Float) = WindowSpec(w, h, Insets(top = 24f, bottom = 24f), displayLong = 1244.4f, displayShort = 778.7f, density = 2.25f)
+        for ((w, h) in listOf(1244f to 500f, 1244f to 560f, 860f to 640f)) for ((first, p) in firsts) for (k in listOf(0f, 0.5f, 1f)) {
+            assertEquals("a tablet's window", WindowKind.TABLET_SPLIT, WindowKind.of(win(w, h)))
+            assertEquals("${w}x$h beside $first, $k", 1f, at(win(w, h), cases[0], p.copy(pane2 = k)).plateauCompact, 0f)
+        }
+        for (w in windows) for (c in cases) for ((first, p) in firsts)
+            assertEquals("${w.w}x${w.h} ${c.name} beside $first", 1, listOf(0f, 0.5f, 1f).map { at(w, c, p.copy(pane2 = it)).plateauCompact }.toSet().size)
+        // (the five buttons apart and inside it wherever the whole one stands)
+        for (w in windows) for (c in cases) for ((first, p) in firsts) at(w, c, p.copy(pane2 = 1f)).let { l ->
+            if (l.plateauCompact > 0f) return@let
+            val rows = PlateauRows.of(l.plateau.w, 0f, l.form)
+            val keys = listOf(PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY, PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT).map { rows[it].box }
+            assertTrue("${w.w}x${w.h} ${c.name} beside $first: $keys in ${l.plateau.w}", keys.zipWithNext().all { (a, b) -> a.r <= b.l + 0.01f } && keys.first().l >= 0f && keys.last().r <= l.plateau.w)
+        }
+    }
+
     /** A moving cover and a Canvas clip stand by the same rests: on their way with the second pane they do not jump either. */
     @Test fun aClipGoesWithTheCover() {
         val clips = listOf(Triple(1080, 1920, 0), Triple(1080, 1080, 0), Triple(1920, 1080, 0), Triple(1080, 1920, 300))
