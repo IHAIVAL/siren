@@ -47,8 +47,10 @@ internal fun ColumnGround(corner: Float, look: Look, wash: Wash, picture: PagesG
     }
 }
 
-/** The column [w] px wide, and under the pages' two corners beside it, round by [r] px, the bit of it that is seen there. */
-internal fun Path.column(w: Float, h: Float, r: Float) {
+/** The column [w] px wide, and under the pages' two corners beside it, round by [round] px, the bit of it that is seen there. */
+internal fun Path.column(w: Float, h: Float, round: Float) {
+    // (none where the column is not there)
+    val r = minOf(round, w)
     moveTo(0f, 0f)
     lineTo(w + r, 0f)
     arcTo(Rect(w, 0f, w + 2f * r, 2f * r), 270f, -90f, false)
