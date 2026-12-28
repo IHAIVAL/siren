@@ -1,0 +1,23 @@
+18 run, 10 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.PlayBarShellTest.aTapOpensThePlayer: java.lang.AssertionError: at 40.0 it opens the player expected:<1.0> but was:<0.0>
+
+com.oneuibook.siren.next.ui.PlayBarShellTest.itOpensWithTheLyricsOrTheQueue: java.lang.AssertionError: open expected:<1.0> but was:<0.0>
+
+com.oneuibook.siren.next.ui.PlayBarShellTest.itOpensWithTheLyricsInOneWay: java.lang.IndexOutOfBoundsException: Empty list doesn't contain element at index 0.
+
+com.oneuibook.siren.next.ui.PlayBarShellTest.itStandsAlongTheFootWhileThePlayerIsDown: java.util.NoSuchElementException: List is empty.
+
+com.oneuibook.siren.next.ui.SongColsShellTest.whereTheyAre: java.lang.AssertionError: liked songs, 583dp: the album's name [] expected:<true> but was:<false>
+
+com.oneuibook.siren.next.ui.ColumnShellTest.thePageGoesWithTheColumn: java.lang.IndexOutOfBoundsException: Index 0 out of bounds for length 0
+
+com.oneuibook.siren.next.ui.ColumnShellTest.theFieldGoesWithTheColumn: java.util.NoSuchElementException: List is empty.
+
+com.oneuibook.siren.next.ui.ColumnShellTest.whatPlaysIsMarked: java.util.NoSuchElementException: List is empty.
+
+com.oneuibook.siren.next.ui.ColumnShellTest.itStandsWhereThePagesHaveTheRoom: java.lang.NullPointerException
+
+com.oneuibook.siren.next.ui.ColumnShellTest.onAPanelsWayItIsThereWithThePages: java.lang.NullPointerException
+
+OUT

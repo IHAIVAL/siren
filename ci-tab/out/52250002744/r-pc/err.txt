@@ -1,0 +1,50 @@
+FontsTest > the lyrics have one of their own FAILED
+    java.lang.AssertionError: what it lacks as the app expected:<120.0> but was:<180.0>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:577)
+--
+FontsTest > what the file lacks is drawn as without it, a Japanese title in one font FAILED
+    java.lang.AssertionError: 夜に駆ける expected:<120.0> but was:<180.0>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:577)
+--
+PreviewTest > a narrow page has one column and no way back of its own FAILED
+    java.lang.OutOfMemoryError: Java heap space
+
+PreviewTest > a notch is a song, a touchpad's parts add up to one, and its run-out is not another STARTED
+
+--
+ShareWindowTest > a song's own share opens it, with a picture and without a film where nothing moves FAILED
+    java.lang.OutOfMemoryError: Java heap space
+
+ShareWindowTest > a line of the lyrics is shared from its own menu STARTED
+
+--
+ShareWindowTest > a line of the lyrics is shared from its own menu FAILED
+    java.lang.NullPointerException: Parameter specified as non-null is null: method com.oneuibook.siren.next.core.ffi.FfiConverterRustBuffer.lift, parameter value
+        at com.oneuibook.siren.next.core.ffi.FfiConverterRustBuffer.lift(siren_ffi.kt)
+        at com.oneuibook.siren.next.core.ffi.FfiConverterTypeYtmLast.lift(siren_ffi.kt:61780)
+        at com.oneuibook.siren.next.core.ffi.FfiConverterTypeYtmLast.lift(siren_ffi.kt:61780)
+--
+Gradle Test Run :test FAILED
+    org.gradle.process.ProcessExecutionException: Process 'Gradle Test Executor 1' finished with non-zero exit value 1
+        at org.gradle.process.internal.DefaultExecHandle$ExecResultImpl.assertNormalExitValue(DefaultExecHandle.java:485)
+        at org.gradle.process.internal.worker.DefaultWorkerProcess.waitForStop(DefaultWorkerProcess.java:230)
+        at org.gradle.process.internal.worker.DefaultWorkerProcessBuilder$MemoryRequestingWorkerProcess.waitForStop(DefaultWorkerProcessBuilder.java:302)
+--
+> Task :test FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/desktop/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+--
+* What went wrong:
+Execution failed for task ':test' (registered by plugin 'org.gradle.jvm-test-suite').
+> Test process encountered an unexpected problem.
+   > Process 'Gradle Test Executor 1' finished with non-zero exit value 1
+
+--
+BUILD FAILED in 38m 26s
+14 actionable tasks: 14 executed

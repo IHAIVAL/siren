@@ -1,0 +1,7 @@
+12 run, 2 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.SidePaneShellTest.noPageJumpsAsItLands: java.lang.AssertionError: the player over it
+
+com.oneuibook.siren.next.ui.SidePaneShellTest.thatAloneOpens: java.lang.AssertionError: it ends over the bar
+
+OUT
