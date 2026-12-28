@@ -39,7 +39,9 @@ class CiderMotionWidenTest : SmallMotionRig() {
         fun box(part: String) = Regex("(?m)^$part: (-?[\\d.]+),(-?[\\d.]+),(-?[\\d.]+),(-?[\\d.]+)").find(text)!!.groupValues.drop(1).map { it.toFloat() }.let { (l, t, r, b) -> LBox(l, t, r, b) }
         val strip = box("strip")
         seen += Seen(ms, (w - box("pane").l) / span, maxOf(motion.lyrics.value, motion.sheet.value), motion.expand.value, box("cover"), box("plateau"), strip,
-            placeOf(TAG_PAGE)?.takeIf { it.w > 0f }, placeOf(TAG_PANE2)?.takeIf { it.w > 0f }, look(LBox(strip.l + 60f, strip.cy - 24f, strip.l + 340f, strip.cy + 24f)))
+            placeOf(TAG_PAGE)?.takeIf { it.w > 0f }, placeOf(TAG_PANE2)?.takeIf { it.w > 0f }, 
+            // (the name's side of it: the device's at the other end goes with the strip's width, 424dp beside the pages since 12-28)
+            look(LBox(strip.l + 60f, strip.cy - 24f, strip.l + 252f, strip.cy + 24f)))
     }
 
     /** [start], and every frame of what follows for 0.9 s. */
@@ -110,7 +112,10 @@ class CiderMotionWidenTest : SmallMotionRig() {
             // (its box begins past the window's edge: seen only from there on)
             val want = rest.l + (w - (rest.l - 16f)) * (1f - s.expand)
             if (want < w - 24f) must(s.second != null && abs(s.second.l - want) <= 8f) { "$name, ${s.ms} ms: the window ${s.expand} of its way, the second pane at ${s.second?.l}, not $want" }
-            must(s.cover.w in 464.5f..468f) { "$name, ${s.ms} ms: the cover ${s.cover.w} wide" }
+            // (12-28: beside the pages the three are equal with the library's column off, 440, in the whole window a third of it, 467: it
+            // goes from the one to the other with the window. Both were a third of the window before)
+            val cover = seen.first().cover.w + (seen.last().cover.w - seen.first().cover.w) * (if (opens) s.expand else 1f - s.expand)
+            must(abs(s.cover.w - cover) <= 1.5f) { "$name, ${s.ms} ms: the cover ${s.cover.w} wide, the window ${s.expand} of its way" }
             val page = s.page
             must(page != null) { "$name, ${s.ms} ms: no lyrics" }
             if (page != null) {

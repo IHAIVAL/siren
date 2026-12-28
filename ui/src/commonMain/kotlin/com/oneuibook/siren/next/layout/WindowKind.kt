@@ -97,15 +97,15 @@ object SplitShare {
     }
 
     /**
-     * The places the tablet's handle rests in, the player's narrower first: its own ([alone]) and 2/3, where a panel stands
-     * beside it (a third each for the pages, the player and the panel). Which of them it may rest in now: [snaps]. None
-     * elsewhere (the 폴드 울트라 keeps 5:5, a narrower tablet window stays free).
+     * The places the tablet's handle rests in, the player's narrower first: its own ([alone]) and the one where a panel stands
+     * beside it ([withPanel]: the page, the player and the panel as wide as each other). Which of them it may rest in now: [snaps].
+     * None elsewhere (the 폴드 울트라 keeps 5:5, a narrower tablet window stays free).
      *
      * 2.0.0 b68 item 27 (user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개") had 1/3 and 2/3, 12-26 1/2 between them ("전체 플레이어
      * 좌우 버리는게 많아서 별로"). User 12-27 21:18 KST "529dp, 가사 폈을때 1대1": 1/3 and 1/2 are one place.
      */
     fun lines(kind: WindowKind, win: WindowSpec): List<Float> =
-        if (kind == WindowKind.TABLET_SPLIT && win.w >= THIRDS_MIN_W) listOf(clamp(alone(win), win.w), clamp(2f / 3f, win.w)) else emptyList()
+        if (kind == WindowKind.TABLET_SPLIT && win.w >= THIRDS_MIN_W) listOf(clamp(alone(win), win.w), clamp(withPanel(win.w), win.w)) else emptyList()
 
     /**
      * The player's own place: as wide as its cover can be there ([Classic.wideCover]), so nothing is left empty at its sides
@@ -116,8 +116,24 @@ object SplitShare {
         (Classic.wideCover(win.h, win.insets.top, win.insets.bottom) / (win.w - BAND)).coerceIn(1f / 3f, 1f / 2f)
 
     /**
+     * The player with a panel beside it: the library's column and the gaps go off the window first, and what is left is the
+     * page's, the player's and the panel's in equal parts (user 12-28 "이 상태 삼분할이상하네", "칸 크기": the pages' area was a
+     * third with the column in it, and the page in it 339dp beside 413 and 413 on the user's 1244). Of the window's width and
+     * the column's there, nothing of one device's.
+     */
+    private fun withPanel(w: Float): Float = 2f * third(w) / (w - BAND)
+
+    /** How wide each of the three is in a window [w] wide, dp. */
+    fun third(w: Float): Float {
+        fun beside(column: Float) = (w - BAND - column) / 3f
+        val rail = beside(LibraryColumn.RAIL_W)
+        // (the column has its names there where the pages' area is wide enough for them)
+        return if (LibraryColumn.named(LibraryColumn.RAIL_W + rail)) beside(LibraryColumn.NAMED_W) else rail
+    }
+
+    /**
      * Where the handle rests: the player alone in its own place; with a [panel], the lyrics, the queue or the song info, there
-     * (over the player) or at 2/3 (beside it). Empty where there are no [lines].
+     * (over the player) or in the wider one (beside it). Empty where there are no [lines].
      */
     fun snaps(kind: WindowKind, win: WindowSpec, panel: Boolean): List<Float> = lines(kind, win).let { if (panel) it else it.take(1) }
 
@@ -166,7 +182,7 @@ object SplitShare {
 
     /**
      * How far a tablet's pane beside the pages with a panel open is from its one column (0) to its wide form (1) with the
-     * handle at [share]: between the player's own place, where the panel is over it, and 2/3, where it is beside it, as far as
+     * handle at [share]: between the player's own place, where the panel is over it, and the wider one, where it is beside it, as far as
      * the handle is; with no [lines], the form of a pane that wide. The player alone is in its wide form wherever it stands on
      * lines ([Layout.compute]).
      */
@@ -221,7 +237,7 @@ object SplitShare {
  * icons. The card takes back "내비게이션도 줄이지 않습니다" of 12-03 for this column alone.
  */
 object LibraryColumn {
-    /** The column with its names and as a rail, dp, the room round its card counted in. */
+    /** The column with its names and as a rail, dp. */
     const val NAMED_W = 264f
     const val RAIL_W = 76f
     /** The pages' area from which on it has its names: two thirds of the narrowest window that has the column. */

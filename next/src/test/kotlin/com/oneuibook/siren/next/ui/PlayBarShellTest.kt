@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 
 /**
  * What plays along the foot of a tablet on its side while the player is down, in the whole app (user card 2026-12-27 10:32 KST
@@ -25,8 +26,8 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "ko-w1400dp-h1400dp-night-mdpi")
 class PlayBarShellTest : TabletRig() {
     private fun bar(): LBox? = boxes(PlayBar.TAG).singleOrNull()
-    /** The column's foot as it is seen, its shape cut over the row, dp. */
-    private fun columnFoot(): Float = tagged(TAG_COLUMN).last().let { box(it).b - it.config[ColumnFoot]() }
+    /** The column fills the window's left side, from its very top to its foot (12-28; a card that ended over the row before). */
+    private fun fills(what: String) = box(tagged(TAG_COLUMN).last()).let { assertTrue("$what: the column $it", it.l == 0f && it.t == 0f && abs(it.b - h) < 0.6f) }
     private fun button(name: Int): LBox = bar()!!.let { b ->
         fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::all)
         all(tagged(PlayBar.TAG).single()).first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(name)) == true }.let(::box).also { assertTrue("$it in $b", it.l >= b.l && it.r <= b.r && it.t >= b.t && it.b <= b.b) }
@@ -37,15 +38,15 @@ class PlayBarShellTest : TabletRig() {
         tablet(); at(0f); look(whole)
         val b = bar()!!
         assertEquals("as wide as the window", LBox(10f, h - 10f - PlateauRows.LINE_H, w - 10f, h - 10f), b)
-        assertEquals("the column ends over it", b.t - 10f, columnFoot(), 0.5f)
+        fills("behind it")
         for (n in listOf(R.string.a11y_shuffle, R.string.a11y_previous, R.string.a11y_play, R.string.a11y_next, R.string.a11y_repeat, R.string.set_lyrics, R.string.lyrics_queue, R.string.a11y_more))
             button(n).let { assertTrue("a finger has room on it: $it", it.w >= 48f && it.h >= 48f) }
         at(1f); look(whole)
         assertEquals("not beside the player", null, bar())
-        assertEquals("the column goes to the foot there", h - 10f, columnFoot(), 0.5f)
-        // (nothing plays: there is none, and the column has the foot)
+        fills("beside the player")
+        // (nothing plays: there is none)
         at(0f); app.store.update { it.copy(track = null) }; settle(900)
-        assertEquals(null, bar()); assertEquals(h - 10f, columnFoot(), 0.5f)
+        assertEquals(null, bar()); fills("with nothing playing")
         done()
     }
 
@@ -64,24 +65,21 @@ class PlayBarShellTest : TabletRig() {
         done()
     }
 
-    /** Its names and its body open the player beside the pages; it goes out as that comes, and the column goes down with it. */
+    /** Its names and its body open the player beside the pages; it goes out as that comes, and the column stays as high as it is. */
     @Test fun aTapOpensThePlayer() {
-        tablet(); at(0f)
-        // (its cover, its names, and where it has nothing: between those and ＋)
-        val art = PlayBar.spot(spec()).art
-        for (x in listOf(art.cx, art.r + 40f, button(R.string.a11y_more).l - 80f)) {
+        tablet()
+        // (its cover, its names, and where it has nothing: over the quality)
+        for ((x, up) in listOf(40f to 0f, 180f to 0f, w - 260f to 30f)) {
             at(0f)
-            val foot = arrayListOf(columnFoot())
-            down(x to art.cy); frame(2); up()
-            repeat(120) { frame(); foot += columnFoot() }
+            down(x to bar()!!.cy - up); frame(2); up()
+            repeat(120) { frame(); fills("on the way") }
             settle(600)
             assertEquals("at $x it opens the player", 1f, motion.open.value, 0.001f)
             assertEquals("beside the pages", 0f, motion.expand.value, 0.001f)
-            assertTrue("the column's foot goes one way: $foot", foot.zipWithNext().all { (a, b) -> b >= a - 0.5f && b - a < 30f } && foot.last() - foot.first() > 80f)
         }
         motion.run(motion.open, 0f)
-        val back = arrayListOf(columnFoot()); repeat(120) { frame(); back += columnFoot() }; settle(600)
-        assertTrue("and back: $back", back.zipWithNext().all { (a, b) -> b <= a + 0.5f && a - b < 30f } && bar() != null)
+        repeat(120) { frame(); fills("on the way back") }; settle(600)
+        assertTrue("and back", bar() != null)
         done()
     }
 
@@ -149,15 +147,15 @@ class PlayBarShellTest : TabletRig() {
     /** A finger's way up takes the player along, and lets it go where it was going. */
     @Test fun itIsPulledUp() {
         tablet(); at(0f)
-        val art = PlayBar.spot(spec()).art
-        down(art.cx to art.cy); frame(2)
+        val b = bar()!!
+        down(200f to b.cy); frame(2)
         val seen = ArrayList<Float>()
         move(0f, -400f, 30) { seen += motion.at(motion.open) }
         assertTrue("with the finger: $seen", seen.zipWithNext().all { (x, y) -> y >= x } && seen.last() in 0.4f..0.6f)
         up(); settle(1200)
         assertEquals(1f, motion.open.value, 0.001f)
         // (a little way, and it goes back)
-        at(0f); down(art.cx to art.cy); frame(2); move(0f, -40f, 20); repeat(12) { frame() }; up(); settle(1200)
+        at(0f); down(200f to b.cy); frame(2); move(0f, -40f, 20); repeat(12) { frame() }; up(); settle(1200)
         assertEquals(0f, motion.open.value, 0.001f); assertTrue(bar() != null)
         done()
     }

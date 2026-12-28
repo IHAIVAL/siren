@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.hypot
 import kotlin.math.pow
@@ -191,10 +192,13 @@ fun rememberWash(cols: List<Int>, dark: Boolean, strong: () -> Float = { 1f }): 
 }
 
 fun Modifier.albumWash(wash: Wash?, dark: Boolean, breath: (() -> Float)? = null, width: (Float) -> Float = { it }): Modifier = if (wash == null) this else drawBehind {
-    val cols = wash.colours
     // ([width]: the page's width the glows are laid out for, px, of its own; the split's opening narrows it on the way)
-    val w = width(size.width); val h = size.height
-    val first = cols.firstOrNull { it.alpha > 0f } ?: return@drawBehind
+    albumWash(wash.colours, dark, width(size.width), size.height, breath)
+}
+
+/** The same, laid out for [w] by [h] px, over all of this. */
+internal fun DrawScope.albumWash(cols: List<Color>, dark: Boolean, w: Float, h: Float, breath: (() -> Float)? = null) {
+    val first = cols.firstOrNull { it.alpha > 0f } ?: return
     drawRect(first.copy(alpha = (if (dark) AlbumWash.BASE_DARK else AlbumWash.BASE_LIGHT) * first.alpha))
     val diag = hypot(w, h)
     // ([breath], 2.5.1 A-1: home's three glows, not the colour cast under them, brighten and dim slowly; read here, as the

@@ -404,9 +404,18 @@ internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transit
     if (!flow.live(me)) return
     val spot = remember(me) { grow.spotOf(me) }
     val way = pages.animateFloat({ Grow.WAY }, "way") { spot?.standing(me, it) ?: 1f }
+    // (beside the tablet's column a page goes and comes in its own place)
+    val turn = if (flow.beside) PageTurn.of(pages, flow, me) else null
     fun q(s: Spot) = way.value * (1f - s.peek)
+    fun GraphicsLayerScope.turned() {
+        val k = turn?.ground?.value ?: return
+        if (!flow.turns) return
+        if (spot?.lost == true) { translationX = 0f; alpha = 1f }
+        alpha *= k
+    }
     val seen = me in flow.seen
     val life = remember(flow, me) { PageLife(flow, me) }
+    life.turn = turn
     DisposableEffect(life) { flow.here[me] = life; life.look(); onDispose { grow.gone(me); flow.gone(me); spot?.tile?.hide(false) } }
     // (the tile's own picture, as wide as the page is now, which comes in over it: nothing under it shows through the two)
     if (spot != null) Spacer(Modifier.fillMaxSize().graphicsLayer {
@@ -425,11 +434,11 @@ internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transit
     // there until the other one is gone, a frame longer than the way)
     if (ground != null) Spacer(Modifier.fillMaxSize().graphicsLayer {
         if (flow.seen.size < 2 || me !in flow.seen || grow.move?.lower == me) alpha = 0f
-        else if (spot != null) with(grow) { layUnder(spot, q(spot)) }
+        else { if (spot != null) with(grow) { layUnder(spot, q(spot)) }; turned() }
     }.ground(ground, LocalLook.current.dark, remember(grow) { { grow.pane } }))
     Living(life, Modifier.fillMaxSize().graphicsLayer {
             compositingStrategy = flow.picture(me)
-            if (me !in flow.seen) alpha = flow.faint(me) else if (spot != null) with(grow) { lay(spot, q(spot)) }
+            if (me !in flow.seen) alpha = flow.faint(me) else { if (spot != null) with(grow) { lay(spot, q(spot)) }; turned() }
         }
         .then(if (seen) Modifier else Modifier.clearAndSetSemantics { })
         .onPlaced { grow.placed(me); life.box = it }
@@ -437,7 +446,7 @@ internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transit
             awaitPointerEventScope {
                 while (true) {
                     val e = awaitPointerEvent(PointerEventPass.Initial)
-                    if (flow.making != null && flow.peeked == null || grow.move != null && pages.targetState != me) e.changes.forEach { it.consume() }
+                    if (flow.making != null && flow.peeked == null || (grow.move != null || flow.beside && flow.peeked == null && me in flow.seen) && pages.targetState != me) e.changes.forEach { it.consume() }
                 }
             }
         }, content)
