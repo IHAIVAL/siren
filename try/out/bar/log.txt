@@ -1,14 +1,4 @@
-/next/art/CanvasStore.kt:194:34 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:211:17 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:215:28 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:282:66 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
-w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/ClipBands.kt:191:13 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/EdgeLine.kt:49:57 Elvis operator (?:) always returns the left operand of non-nullable type 'Bitmap'.
-w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/MyCoverShare.kt:129:35 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/MyMotionStore.kt:803:13 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/MyMotionStore.kt:806:54 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/MyMotionStore.kt:810:19 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/MyMotionStore.kt:900:9 Unused return value of 'runCatching'.
+onMain/kotlin/com/oneuibook/siren/next/art/MyMotionStore.kt:900:9 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/TrackArt.kt:199:74 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/TrackArt.kt:203:87 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/TrackArt.kt:377:69 Unused return value of 'runCatching'.
@@ -130,8 +120,10 @@ w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/com/oneuibook/siren/next/p
 > Task :compileJava NO-SOURCE
 > Task :classes
 > Task :jar
+
 > Task :compileTestKotlin
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CanvasTest.kt:300:18 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CanvasTest.kt:239:22 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CanvasTest.kt:368:18 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/FakeSoloist.kt:65:105 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/FakeSoloist.kt:85:77 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:48:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
@@ -156,7 +148,7 @@ w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/des
 w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:164:13 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
 w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:169:102 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
 w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/SoloistRig.kt:113:56 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/SongVideoTest.kt:303:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/SongVideoTest.kt:307:13 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/WindowFrameTest.kt:91:30 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FramePlace'.
 w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/WindowFrameTest.kt:96:85 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FramePlace'.
 
@@ -188,6 +180,17 @@ CanvasTest > with the lyrics shut it stands in the middle of the window STARTED
 CanvasTest > it fills its place, what is too much cut alike and the file's black bands outside STARTED
 
 CanvasTest > where both are there it is the Canvas, and without it Apple's in the cover's place STARTED
+
+CanvasTest > with its button on the card and a long title the figures are all there, whatever the device's name STARTED
+
+CanvasTest > beside the lyrics or the queue the picture melts into their ground, and its edge is no line STARTED
+
+CanvasTest > beside the lyrics or the queue the picture melts into their ground, and its edge is no line FAILED
+    java.lang.AssertionError: the cover beside LYRICS at 30: [169, 169, 169, 169, 169, 169, 169, 169, 169, 169, 169, 169, 169, 169, 169, 169, 169, 170, 170, 170, 170, 170, 171, 171, 171, 171, 171, 172, 172, 172, 172, 171, 172, 173, 174, 173, 173, 174, 173, 175, 175, 175, 176, 175, 176, 176, 178, 178, 177, 178, 179, 179, 179, 179, 180, 180, 181, 181, 181, 182, 181, 183, 184, 183, 183, 184, 185, 186, 185, 186, 187, 187, 187, 187, 188, 189, 189, 189, 191, 190, 191, 192, 192, 192, 192, 193, 194, 194, 195, 195, 195, 195, 196, 197, 197, 198, 198, 198, 198, 200, 200, 199, 201, 202, 202, 202, 202, 204, 204, 203, 204, 205, 206, 205, 205, 206, 207, 206, 206, 207, 207, 207, 208, 210, 210, 210, 211, 211, 211, 211, 212, 212, 211, 212, 212, 213, 213, 213, 213, 214, 215, 214, 215, 215, 215, 215, 215, 215, 215, 214, 215, 215, 216, 216, 216, 217, 217, 217, 217, 217, 217, 217, 217, 216, 216, 216, 216, 216, 217, 217, 217, 217, 217, 217, 217, 217, 217, 217, 217, 216, 216, 216, 216, 216, 216, 217, 217]
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at com.oneuibook.siren.next.desktop.CanvasTest.beside_the_lyrics_or_the_queue_the_picture_melts_into_their_ground__and_its_edge_is_no_line$melts(CanvasTest.kt:201)
+        at com.oneuibook.siren.next.desktop.CanvasTest.beside the lyrics or the queue the picture melts into their ground, and its edge is no line(CanvasTest.kt:213)
 
 CanvasTest > its names are seen under it in a window of any height, and stand alike for every title STARTED
 
@@ -333,10 +336,6 @@ PcShellTest > the lyrics and the queue open in the panel, and shut by the same b
 
 PcShellTest > the whole window has its controls on a card under the cover, nothing along its foot, and ways out STARTED
 
-PcShellTest > the whole window has its controls on a card under the cover, nothing along its foot, and ways out FAILED
-    java.lang.NullPointerException: null cannot be cast to non-null type com.oneuibook.siren.next.ui.MenuHost.Pop
-        at com.oneuibook.siren.next.desktop.PcShellTest.the whole window has its controls on a card under the cover, nothing along its foot, and ways out(PcShellTest.kt:302)
-
 PcShellTest > the song, the page and the panel stay as the window changes its size STARTED
 
 PcShellTest > the left menu leads to its places, and back and forward go through them STARTED
@@ -436,7 +435,7 @@ WindowFrameTest > an open menu takes every press, and full screen has no buttons
 
 WindowFrameTest > with its system's title bar the window has no second row of buttons STARTED
 
-130 tests completed, 1 failed
+132 tests completed, 1 failed
 
 > Task :test FAILED
 
@@ -451,5 +450,5 @@ Execution failed for task ':test'.
 * Try:
 > Run with --scan to get full insights from a Build Scan (powered by Develocity).
 
-BUILD FAILED in 38m 45s
+BUILD FAILED in 31m 56s
 14 actionable tasks: 14 executed
