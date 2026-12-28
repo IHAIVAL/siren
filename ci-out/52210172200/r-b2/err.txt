@@ -1,0 +1,3 @@
+BUILD SUCCESSFUL in 22m 18s
+37 actionable tasks: 37 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
