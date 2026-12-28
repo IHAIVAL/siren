@@ -2313,7 +2313,7 @@ private fun SplitBand(now: () -> PlayerLayout) {
         // (on whole pixels, as the panes beside it are placed)
         fun px(v: Float) = kotlin.math.round(v * density)
         val l = px(b.l); val t = px(b.t); val r = px(lay.pane.l); val f = px(b.b)
-        paneBand(path, l, r, t, f, lay.bandR * density, lay.bandAlpha, lay.bandAlpha * lay.bandCorner)
+        paneBand(path, l, r, t, f, lay.bandR * density, corners = lay.bandCorner, left = lay.bandRL * density)
     })
 }
 

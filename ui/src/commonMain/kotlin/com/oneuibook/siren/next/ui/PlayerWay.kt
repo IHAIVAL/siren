@@ -57,8 +57,8 @@ internal class OpenSteps(way: State<PlayerLayout>, open: () -> Float, win: Windo
     val gap: Boolean by step { way.value.pages != null && UnderPlayer.blackAtBar(open(), win.h, win.insets.top) }
     /** The music bar's names are still there. */
     val text: Boolean by step { way.value.let { it.bar != null && it.barText > 0.01f } }
-    /** The band and the grip are there; the grip can be taken. */
-    val band: Boolean by step { way.value.bandAlpha > 0.004f }
+    /** The band and the grip are composed: with the pane, though they show only as it comes to rest (nothing is made at that moment); the grip can be taken. */
+    val band: Boolean by step { way.value.paneAlpha > 0.004f }
     val touch: Boolean by step { way.value.handleTouch }
 
     companion object {

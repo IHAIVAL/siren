@@ -9,17 +9,18 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 
 /**
  * The black band between two panes from [l] to [r] px, over both, from [t] down to [f]: at its head and foot it opens into their
- * round corners of [c] px, [corners] strong ([left]: the left pane's, where it is another). The one between the pages and the
+ * round corners of [c] px, the right one's [corners] strong ([left]: the left pane's, where it is another). The one between the pages and the
  * player, and the one between the tablet's column and the pages.
  */
-internal fun DrawScope.paneBand(path: Path, l: Float, r: Float, t: Float, f: Float, c: Float, alpha: Float = 1f, corners: Float = alpha, left: Float = c) {
-    drawRect(Color.Black, Offset(l, t), Size(maxOf(0f, r - l), f - t), alpha = alpha)
-    if (c < 0.5f || corners <= 0.004f) return
-    path.rewind()
+internal fun DrawScope.paneBand(path: Path, l: Float, r: Float, t: Float, f: Float, c: Float, corners: Float = 1f, left: Float = c) {
+    drawRect(Color.Black, Offset(l, t), Size(maxOf(0f, r - l), f - t))
     // the four corners, each the square between a pane's corner and its arc
-    for (side in 0..1) for (end in 0..1) {
-        val q = if (side == 0) left else c
-        if (q < 0.5f) continue
+    for (side in 0..1) {
+      val q = if (side == 0) left else c
+      val k = if (side == 0) 1f else corners
+      if (q < 0.5f || k <= 0.004f) continue
+      path.rewind()
+      for (end in 0..1) {
         val x = if (side == 0) l else r
         val y = if (end == 0) t else f
         val sx = if (side == 0) -1f else 1f
@@ -30,6 +31,7 @@ internal fun DrawScope.paneBand(path: Path, l: Float, r: Float, t: Float, f: Flo
         path.lineTo(x, cy)
         path.arcTo(Rect(cx - q, cy - q, cx + q, cy + q), if (side == 0) 0f else 180f, 90f * sx * sy, false)
         path.close()
+      }
+      drawPath(path, Color.Black, alpha = k)
     }
-    drawPath(path, Color.Black, alpha = corners)
 }
