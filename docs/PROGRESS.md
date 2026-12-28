@@ -18,7 +18,12 @@
 - 검색 칸은 한 번에 한 곳: 열 맨 위, 접혀 있으면 재생 막대 위, 플레이어 옆에서는 검색 페이지 아래의 알약. 쓰는 중이었으면 옮겨 간 곳에서 이어 씀.
 - 재생 막대의 음질 줄: 태블릿과 같은 줄. 자리가 모자라면 BPM이 숫자보다 먼저 빠지게 함(`Quality.figures`).
 
-@@TESTS@@
+**테스트**(GitHub Actions, 합치지 않는 `claude/fold-side-column-ci`)
+- 새 폴드 화면 18개(폴드 울트라 9, 와이드 폴드 9: 접고 펴기, 플레이어 옆에서 페이지 위에 열기, 열린 채 내리기, 끌었다 놓기, 튕겼다 돌리기, 검색 칸, 음질 줄, 스위치, 다른 창), 태블릿 접기와 열 옆의 칸 12개, 폰 동작 묶음 385개, `BehaviourTest` 모두 통과.
+- 단위 2,954개 중 하나 실패는 이 변경 전부터: `ReleaseNotesTest`가 `pc-v26.1228.1.md`의 `-----`에 걸림.
+- **중간에 실패했던 것과 까닭**: `ColumnShellTest`의 둘과 `CiderMotionTabletFoldTest`는 테스트의 창이 폴드 크기로 시작해 태블릿 크기로 바뀌는데, 그때 열의 카드는 제자리에 오고 안의 줄들은 창 밖(왼쪽 236dp)에 놓인 채여서 눌러도 닿지 않았음. 나가는 열(폴드)과 머무는 열(태블릿)을 따로 만들게 해서 고침(`Pages.kt`의 `key(column.fold.leaves)`). 실제 기기에서는 생기지 않는 바뀜. `theFieldGoesAlong`은 앱의 잘못이었음: 페이지 위에 연 열의 검색 칸을 눌러도 열이 닫히지 않았음. 고침.
+- **바꾼 테스트**: 새 모양에 맞춰 새로 쓴 `CiderMotionFoldColumnTest`, 스위치를 더한 `SettingsRegroupTest`, 음질 줄의 `SongColsTest`와 `PlayerStateTest`. 끈 상태를 보는 `ColumnShellTest`, `PlayBarShellTest`는 손대지 않았고 `BehaviourTest`는 창을 만드는 곳에 설정 값을 넘기는 한 줄만 다름.
+- 그림(`/mnt/project-files/fold-tablet-mock/` 10~12): 그리는 컴퓨터가 유리의 흐림을 그리지 않아, 페이지 위에 연 열의 뒤만 앱의 값(22dp)으로 덧그림.
 
 **합칠 때**
 - `claude/tablet-one-pane`은 `161242b2e`까지 이미 이 브랜치에 합쳐 둠(겹친 `AppShell.kt`, `Pages.kt`, `ui/ColumnWay.kt`를 풀었음). 이 브랜치를 넣으면 그 일도 들어감. 그쪽에 커밋이 더 생기면 다시 합치면 됨.
