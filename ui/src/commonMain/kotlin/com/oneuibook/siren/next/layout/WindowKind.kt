@@ -43,7 +43,7 @@ enum class WindowKind {
             val h = win.h
             val wide = w >= WIDE_MIN_W && h >= WIDE_MIN_H
             if (Classic.splitWindow(w, h))
-                return if (win.displayLong / win.displayShort < NEAR_SQUARE_MAX) FOLD_SPLIT else TABLET_SPLIT
+                return if (!FoldMock.on && win.displayLong / win.displayShort < NEAR_SQUARE_MAX) FOLD_SPLIT else TABLET_SPLIT
             if (!wide) {
                 if (w > h) return if (w / h < SHORT_COVER_MAX_RATIO) SHORT_SIDE else PHONE_SIDE
                 return if (Classic.shortCover(w, h)) SHORT_COVER else PHONE
@@ -105,7 +105,7 @@ object SplitShare {
      * 좌우 버리는게 많아서 별로"). User 12-27 21:18 KST "529dp, 가사 폈을때 1대1": 1/3 and 1/2 are one place.
      */
     fun lines(kind: WindowKind, win: WindowSpec): List<Float> =
-        if (kind == WindowKind.TABLET_SPLIT && win.w >= THIRDS_MIN_W) listOf(clamp(alone(win), win.w), clamp(2f / 3f, win.w)) else emptyList()
+        if (kind == WindowKind.TABLET_SPLIT && win.w >= FoldMock.from) listOf(clamp(alone(win), win.w), clamp(2f / 3f, win.w)) else emptyList()
 
     /**
      * The player's own place: as wide as its cover can be there ([Classic.wideCover]), so nothing is left empty at its sides
@@ -231,7 +231,7 @@ object LibraryColumn {
     /** Beside it a rail's cards are at least this wide, dp: two names run into each other in a page as narrow as a phone. */
     const val CARD_MIN = 100
 
-    fun on(kind: WindowKind, w: Float): Boolean = kind == WindowKind.TABLET_SPLIT && w >= SplitShare.THIRDS_MIN_W
+    fun on(kind: WindowKind, w: Float): Boolean = kind == WindowKind.TABLET_SPLIT && w >= FoldMock.from   // MOCK
     fun named(area: Float): Boolean = area >= NAMED_FROM
     /**
      * How much of its names there is beside pages with an [area], 0 (a rail) .. 1: all or nothing with the handle on a line

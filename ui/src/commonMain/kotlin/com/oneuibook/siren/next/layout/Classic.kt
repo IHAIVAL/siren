@@ -156,7 +156,7 @@ object Classic {
              wide: Boolean = false): Rest {
         // (12-27: in a window with lines the strip is as tall at every width of the pane as in the player's own place; from 840dp on
         // it was the tablet's, and the card and the strip went 10dp in one frame of the handle's way to 2/3)
-        if (wide) return v4(w, h, top, nav, fontScale, translation, volume, tall = screenW >= SplitShare.THIRDS_MIN_W).stripOff(strip)
+        if (wide) return v4(w, h, top, nav, fontScale, translation, volume, tall = screenW >= FoldMock.from).stripOff(strip)
         val isWide = !side && splitPlayerWindow(w, h) && !uprightSingle(w, h)
         // (old Ui.cover(): the short cover screen is a property of the whole screen, not of the pane)
         if (!isWide) return bleed(w, h, top, nav, gesture, side, density, fontScale, shortCover(screenW, screenH), !face, volume).stripOff(strip)
