@@ -223,7 +223,9 @@ class CanvasTest : PcWindowRig() {
         cover("t2")
         ui { app.shell.wholeTab?.let(app.shell::wholeShow) }
         val alone = WholeSpot(1280f, 720f, false).square
-        shot("canvas_melt_none", 1.5f).run { fun at(x: Float) = getColor(x.toInt(), 300) shr 16 and 255; assertTrue("${at(alone.left + 4)} ${at(alone.left + alone.w - 4)}", at(alone.left + 4) < 40 && at(alone.left + alone.w - 4) > 240) }
+        val b = shot("canvas_melt_none", 1.5f)
+        val (l, r) = listOf(alone.left + 4, alone.left + alone.w - 4).map { b.getColor(it.toInt(), 300) shr 16 and 255 }
+        assertTrue("$l $r", l < 40 && r > 240)
         ui { Looks.setCanvas(app.prefs, CanvasStore.DEFAULT) }
     }
 
