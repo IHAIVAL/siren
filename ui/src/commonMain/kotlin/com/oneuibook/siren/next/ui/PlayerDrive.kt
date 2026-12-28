@@ -49,6 +49,7 @@ class PlayerDrive(private val motion: PlayerMotion) : Drive {
     override fun expand(on: Boolean) { motion.run(motion.expand, if (on) 1f else 0f) }
 
     override fun reset(open: Boolean) {
+        motion.shutAside()
         motion.dropSecond(); motion.info = false; motion.run(motion.sheet, 0f); motion.runLyrics(0f); motion.run(motion.expand, 0f)
         motion.run(motion.open, if (open) 1f else 0f)
     }

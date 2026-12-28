@@ -25,10 +25,10 @@ internal const val TAG_CARDS_FRAME = "cards_frame"
 
 /**
  * How a tablet's page stands as a card on the ground ([CardsGround]), dp: beside the library's column, [top] under the window's top,
- * [side] from its right, and [foot] over its foot, which is another on every frame the row that plays comes or goes. [corner]: how
+ * [side] from its right, or as far as what stands there takes ([beside], [com.oneuibook.siren.next.ui.SidePane]), and [foot] over its foot, which is another on every frame the row that plays comes or goes. [corner]: how
  * round it is. [w], [h]: the window's size.
  */
-internal class PageCard(val w: Float, val h: Float, val corner: Float, val top: Float, val side: Float, val foot: () -> Float) {
+internal class PageCard(val w: Float, val h: Float, val corner: Float, val top: Float, val side: Float, val beside: () -> Float, val foot: () -> Float) {
     /** It in pages [size] px large beside a column [column] px wide, on whole pixels, as what is on it. */
     fun Density.at(size: Size, column: Float): RoundRect {
         // (beside the player the pages end where the gap does)
@@ -36,7 +36,7 @@ internal class PageCard(val w: Float, val h: Float, val corner: Float, val top: 
         fun px(v: Float) = round(v * density)
         val r = CornerRadius(corner * density)
         val l = CornerRadius(min(corner * density, column))
-        return RoundRect(Rect(round(column), px(top), size.width - if (whole) px(side) else 0f, size.height - px(foot())), topLeft = l, bottomLeft = l, topRight = r, bottomRight = r)
+        return RoundRect(Rect(round(column), px(top), size.width - if (whole) px(maxOf(side, beside())) else 0f, size.height - px(foot())), topLeft = l, bottomLeft = l, topRight = r, bottomRight = r)
     }
 }
 

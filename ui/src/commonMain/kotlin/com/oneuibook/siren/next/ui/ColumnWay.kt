@@ -28,9 +28,9 @@ import com.oneuibook.siren.next.layout.WindowSpec
  * How wide it is ([width]) is read as things are laid out, placed and drawn: neither the player's way nor the handle's
  * composes anything for it (docs/STUTTER_ROUND5_PLAN.md W4).
  * [whole]: the window's width, dp; [lines]: the pages' areas with the handle on its lines, the widest first; [open]: how far
- * the player is open.
+ * the player is open; [pane]: the room at the window's right that what is open there with the player down takes ([SidePane.room]).
  */
-internal class ColumnWay(private val whole: Float, private val lines: List<Float>, private val open: () -> Float) {
+internal class ColumnWay(private val whole: Float, private val lines: List<Float>, private val pane: Float, private val open: () -> Float) {
     private var room by mutableStateOf<PagesRoom?>(null)
     /** Where the pages' widths are told. */
     fun beside(room: PagesRoom) { this.room = room }
@@ -58,13 +58,14 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
     private fun page(area: Float): Float = LibraryColumn.page(area, side(area))
 
     private val down = Head()
+    private val narrowed = Head(pane.dp)
     private val stood = object : Head() {
         override val start: Dp get() = side(area).dp
         override val end: Dp get() = area.let { it - side(it) - page(it) }.dp
     }
-    private open inner class Head : PageHead(start = LibraryColumn.NAMED_W.dp, cards = LibraryColumn.CARD_MIN, songs = true, startNow = { width().dp })
-    /** What is beside a page with the player standing there ([player]) or not: the same one for every width the handle gives it. */
-    fun head(player: Boolean): PageHead = if (player) stood else down
+    private open inner class Head(room: Dp = 0.dp) : PageHead(start = LibraryColumn.NAMED_W.dp, end = room, cards = LibraryColumn.CARD_MIN, songs = true, startNow = { width().dp })
+    /** What is beside a page with the player standing there ([player]) or not, or with [aside] in its place: the same one for every width the handle gives it. */
+    fun head(player: Boolean, aside: Boolean = false): PageHead = if (player) stood else if (aside) narrowed else down
 
     /** The area a page at an [area] rests in ([SplitMove.rest]). */
     fun rest(area: Float): Float = SplitMove.rest(area, lines, ::page)
@@ -75,4 +76,4 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
 /** The window's column, or null where the tabs are at the foot ([LibraryColumn.on]). */
 @Composable
 internal fun rememberColumnWay(kind: WindowKind, win: WindowSpec, motion: PlayerMotion): ColumnWay? =
-    if (!LibraryColumn.on(kind, win.w)) null else SplitShare.pageWidths(kind, win).let { lines -> remember(win.w, lines, motion) { ColumnWay(win.w, lines) { motion.open.value } } }
+    if (!LibraryColumn.on(kind, win.w)) null else SplitShare.pageWidths(kind, win).let { lines -> remember(win.w, lines, motion) { ColumnWay(win.w, lines, SidePane.room(win)) { motion.open.value } } }
