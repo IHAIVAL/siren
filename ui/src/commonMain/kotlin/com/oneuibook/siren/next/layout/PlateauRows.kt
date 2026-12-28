@@ -569,7 +569,8 @@ object PlateauRows {
     }
 
     /**
-     * The small plateau (the tablet's lyrics page and panes): the phone's raised block ([raised], its face at the top, no
+     * The small plateau (the video over the whole window; the tablet's lyrics page and panes in a window too small for the
+     * whole card, 12-28): the phone's raised block ([raised], its face at the top, no
      * lyric line over it) laid out [w] / [COMPACT_SCALE] wide and scaled whole, sizes too, by [COMPACT_SCALE] (2.9.5, user 12-14 "이 레이아웃을
      * 사이즈에 맞춰서" with a picture of the phone's raised block: title, artist with the source and quality, ⏮ ⏯ ⏭ at the
      * right, the bar at the foot; earlier "태블릿 축소 플래토 정보 표시 잘못됨. 제목, 아티스트 보여줘야지 재생 기기는 중복중임").
@@ -586,6 +587,7 @@ object PlateauRows {
     }
 
     /**
+     * (12-28: only in a window too small for the whole card, [Classic.columnCardFits].)
      * The small plateau in the tablet's 1:1:1, whose column is about a phone wide: the phone's raised block itself, ＋ and
      * ⏯ alone and the title at its own size (user 12-23 on the Tab S10+ "이거 이전곡 다음곡 빼고 플러스 라님? 제목 너무 큼":
      * [compactForm]'s ⏮ ⏯ ⏭ took half the row and the larger title had to scroll). A swipe on the cover changes the song.

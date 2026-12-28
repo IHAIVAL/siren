@@ -281,9 +281,10 @@ class LayoutTest {
         assertEquals("one pane: the column 4 : 6", 560f, col, 1e-3f)
         assertTrue("cover in the column, centred, over the card: ${one.cover}", near(one.cover.cx, col / 2f) && one.cover.l >= -0.01f &&
             one.cover.r <= col + 0.01f && one.cover.w >= col * 0.9f)
-        assertTrue("the small card 8dp in from the column's sides: ${one.plateau}",
+        // (user 12-28 "여기 플레이어 디자인 축소판 이제 필요없지 않아?": the whole card there, the one under the cover beside the pages)
+        assertTrue("the whole card 8dp in from the column's sides: ${one.plateau}",
             near(one.plateau.l, 8f) && near(one.plateau.r, col - 8f) && near(one.plateau.b, 800f - Classic.STRIP_DOCK_GAP) &&
-            near(one.plateau.h, PlateauRows.COMPACT_H) && near(one.plateauCompact, 1f))
+            near(one.plateau.h, Classic.v4CardH(false)) && one.plateauCompact == 0f && one.form.kind == Classic.Form.V4)
         assertEquals("no small card without panes", 0f, none.plateauCompact, 0f)
         assertTrue("the cover clear of the card", one.cover.b <= one.plateau.t - Classic.STAGE_CARD_GAP + 0.05f)
         // (old drawLandBleed + edgeFade: the mirror runs on a twentieth of the column's width past its right edge and melts
@@ -305,12 +306,12 @@ class LayoutTest {
         assertEquals("the song info under ⋮", 50f, Layout.infoTop(0f, queue.sheetPanel, queue.more), 0.1f)
         assertEquals("⋮ further down: 8dp under the status bar", 8f, Layout.infoTop(0f, queue.sheetPanel, queue.more.offset(0f, 100f)), 0.1f)
         val two = at(1f, pane2 = 1f)
-        // (a third: the cover the column's width, half the room over it above; the small card 8dp in. 2.9.2: the small card
-        // 147 → COMPACT_H dp tall, its top and the cover lower by the difference and half of it. User 12-23 "제목 너무 큼":
-        // here the phone's block at its own size, NARROW_H)
-        assertTrue("1:1:1 the phone's block ${two.plateau}", near(two.plateau.h, PlateauRows.NARROW_H) && near(two.plateauNarrow, 1f) && near(one.plateauNarrow, 0f))
-        assertTrue("1:1:1 cover ${two.cover}", near(two.cover.l, 0f) && near(two.cover.r, 1400f / 3f, 0.1f) && near(two.cover.t, 82f - (Classic.STRIP_DOCK_GAP - 8f) / 2f + (147f - PlateauRows.NARROW_H) / 2f, 0.6f) && near(two.plateau.l, 8f) &&
-            near(two.plateau.r, 1400f / 3f - 8f, 0.1f) && near(two.plateau.t, 645f - (Classic.STRIP_DOCK_GAP - 8f) + (147f - PlateauRows.NARROW_H), 0.6f) && two.cover.b <= two.plateau.t - Classic.STAGE_CARD_GAP + 0.05f)
+        // (a third: the cover the column's width, half the room over it above; the card 8dp in, the same one as with one pane.
+        // User 12-28: the whole card; it was the phone's block at its own size, 12-23 "제목 너무 큼", the small card before that)
+        assertTrue("1:1:1 the same card ${two.plateau}", near(two.plateau.t, one.plateau.t) && near(two.plateau.b, one.plateau.b) && two.form == one.form && two.plateauCompact == 0f)
+        val room = two.plateau.t - Classic.STAGE_CARD_GAP - 1400f / 3f
+        assertTrue("1:1:1 cover ${two.cover}", near(two.cover.l, 0f) && near(two.cover.r, 1400f / 3f, 0.1f) && near(two.cover.t, room / 2f, 0.6f) && near(two.plateau.l, 8f) &&
+            near(two.plateau.r, 1400f / 3f - 8f, 0.1f) && two.cover.b <= two.plateau.t - Classic.STAGE_CARD_GAP + 0.05f)
         assertTrue("1:1:1 strip under the card ${two.strip}", near(two.strip.l, two.plateau.l) && near(two.strip.r, two.plateau.r))
         // (b68 Z4: the first pane's buttons end at that pane's edge, clear of the second pane, where the queue's are)
         assertTrue("1:1:1 the first pane's buttons in their pane ${two.chips} ${two.pane2}", two.chips.r <= two.pane2.l)
