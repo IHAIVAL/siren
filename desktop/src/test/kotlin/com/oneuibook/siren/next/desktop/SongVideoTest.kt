@@ -145,8 +145,12 @@ class SongVideoTest : SongVideoRig() {
         val card = find(TAG_CARD_PLAYER); val words = find(TAG_LYRICS)
         ui { videos.show(true) }
         until("no video") { moves() }
-        look("video_beside", 0.6f) {}
         val at = WholeSpot(1280f, 720f, true).film(16f / 9)
+        // (its last stretch melts into the lyrics' ground, as a cover's does)
+        look("video_beside", 0.6f) { b ->
+            val row = (at.w * 0.6f).toInt().rangeTo(at.w.toInt() + 12).map { b.colour(it.toFloat(), at.top + 60f).green }
+            assertTrue("$row", row.first() > 200 && row.last() < 120 && row.zipWithNext().all { (l, r) -> l - r < 8 })
+        }
         shown()[0].let { near("left", at.left, it.left); near("top", at.top, it.top); near("width", at.w, it.width); near("height", at.h, it.height); near("the pane's width", card.width + 32f, it.width) }
         assertEquals(card, find(TAG_CARD_PLAYER)); assertEquals(words, find(TAG_LYRICS))
         assertTrue("a sung line beside the lyrics", findAll(TAG_SUNG).isEmpty())
