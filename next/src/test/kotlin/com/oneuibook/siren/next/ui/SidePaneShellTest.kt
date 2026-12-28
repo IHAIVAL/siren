@@ -126,7 +126,9 @@ class SidePaneShellTest : TabletRig() {
         val face = pane(TAG_SIDE_FACE)!!
         assertTrue("its cover in it: $face", face.l >= card()!!.l && face.r <= card()!!.r && face.w > 200f)
         tap(face.cx, face.cy)
-        repeat(60) { frame(); column()?.let { assertEquals("the column stays under it", names, it, 0.5f) } }
+        repeat(60) { frame(); column()?.let { assertEquals("the column stays under it", names, it, 0.5f) }
+            // (the page stands under the bar as it did: nothing black comes there on the way)
+            if (lay().pane.t > spec().insets.top + 8f) assertEquals("the status bar's icons stay the page's at ${motion.open.value}", null, StatusInk.player) }
         settle(1500)
         assertEquals(1f, motion.open.value, 0.001f); assertEquals("the whole window", 1f, share(), 0f); assertEquals(w, lay().pane.w, 1f)
         back(); settle(1800)
