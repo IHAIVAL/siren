@@ -1,0 +1,11 @@
+50 run, 0 failed, 0 skipped
+
+
+
+OUT
+EDGE phone 夜に駆ける: line 16.666666, translation 17.333334, title 16.666666 dp
+EDGE phone 밤을 달리는 노래: line 18.333334, translation 17.0, title 18.0 dp
+EDGE phone Running: line 17.666666, translation 17.666666, title 17.333334 dp
+EDGE open 夜に駆ける: line 90.0, translation 91.5, title 90.0 dp
+EDGE open 밤을 달리는 노래: line 92.5, translation 91.0, title 91.5 dp
+EDGE open Running: line 91.5, translation 91.5, title 90.5 dp
