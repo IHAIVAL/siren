@@ -17,7 +17,7 @@
 
 **바꾼 테스트**: `PlayBarShellTest`의 둘(플레이어가 가사·대기열을 연 채로 열림)은 바뀐 규칙이라 `itsLyricsAndQueueLeaveThePlayerDown`으로 바꿈. 새로 `SidePaneShellTest` 아홉.
 
-**테스트**(GitHub Actions, 합치지 않는 `claude/tablet-one-pane-ci`): 동작 테스트 묶음 385개와 `BehaviourTest`, 막대 15개, 새 칸 9개 통과. 단위 2,951개 중 하나 실패는 이 변경 전부터: `ReleaseNotesTest.noNotesOfAnyVersionShowTheirMarks`가 `pc-v26.1228.1.md`의 `-----`에 걸림(`claude/share-sheet-stutter`에서도 같음). PC 598개 중 둘 실패는 이 기계의 글꼴 때문(`FontsTest`, 전의 브랜치에서도 같음). PC의 `SongVideoFullTest`는 돌릴 때마다 다름: 이 변경이 없는 코드에서도 실패했고, 넣고 다시 돌렸을 때는 통과.
+**테스트**(GitHub Actions, 합치지 않는 `claude/tablet-one-pane-ci`): 동작 테스트 묶음 384개와 `BehaviourTest`, 막대 15개, 새 칸 9개 통과. 단위 2,951개 중 하나 실패는 이 변경 전부터: `ReleaseNotesTest.noNotesOfAnyVersionShowTheirMarks`가 `pc-v26.1228.1.md`의 `-----`에 걸림(`claude/share-sheet-stutter`에서도 같음). PC 598개 중 둘 실패는 이 기계의 글꼴 때문(`FontsTest`, 전의 브랜치에서도 같음). PC의 `SongVideoFullTest`는 돌릴 때마다 다름: 이 변경이 없는 코드에서도 실패했고, 넣고 다시 돌렸을 때는 통과.
 
 **바꾼 글**: 새 기능 안내의 넓은 화면 글(`news_wide_b`, 세 언어). `docs/release-notes/next-v26.1228.1.md`의 "가사나 대기열을 열면 플레이어와 반씩 나뉘어요"는 고치지 않음: 플레이어 안에서는 맞지만 막대에서는 아님. 게시할 때 한 번 볼 것.
 
