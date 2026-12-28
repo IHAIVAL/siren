@@ -1,3 +1,9 @@
+## 26.1228.2
+
+- **Play bar**: the buttons always stand in the middle of the window, and the sound quality shows its figures under the title. The lyrics and queue buttons are at the window's top right now. The time bar is longer on small screens.
+- **Whole-window player**: the quality's figures are beside the artist, and the edge of the cover and the Canvas melts softly towards the lyrics.
+- **Song names in one language**: a song rarely kept its old name after you changed the app's language. Fixed.
+
 ## 26.1228.1
 
 - **Hand sign-ins between your devices**: in Settings > Account, send your sign-ins to another of your devices or get them from one. Type the six digits shown on the sending device into the other one, and Spotify, translation keys, Last.fm and ListenBrainz go over. YouTube Music is still signed in to on each device. Both devices need the new version.
