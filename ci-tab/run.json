@@ -44,6 +44,16 @@
    "name": "beh",
    "pre": "",
    "args": ":next:behaviourDebugUnitTest --tests '*.ui.BehaviourTest'"
+  },
+  {
+   "name": "unit",
+   "pre": "",
+   "args": ":next:testDebugUnitTest -x :next:behaviourDebugUnitTest"
+  },
+  {
+   "name": "pc",
+   "pre": "",
+   "args": "-p desktop test"
   }
  ],
  "shots": []
