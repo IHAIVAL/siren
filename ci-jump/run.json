@@ -34,13 +34,13 @@
   "shots": [
     {
       "name": "new",
-      "pre": ":",
+      "pre": "cp ci-jump/CiderMotionZzJumpTest.kt next/src/test/kotlin/com/oneuibook/siren/next/ui/; git apply ci-jump/rig.patch",
       "env": "export ST_X=1",
       "test": "com.oneuibook.siren.next.ui.CiderMotionZzJumpUserTest"
     },
     {
       "name": "old",
-      "pre": "git fetch -q --depth=1 origin 0bd7e4642ee52f3c25904c3b311ba602968405ba; git checkout FETCH_HEAD -- ui/src/commonMain; rm next/src/test/kotlin/com/oneuibook/siren/next/layout/LayoutTest.kt next/src/test/kotlin/com/oneuibook/siren/next/layout/TabletSecondPaneWayTest.kt",
+      "pre": "git fetch -q --depth=1 origin 0bd7e4642ee52f3c25904c3b311ba602968405ba; git checkout FETCH_HEAD -- ui/src/commonMain; rm next/src/test/kotlin/com/oneuibook/siren/next/layout/LayoutTest.kt next/src/test/kotlin/com/oneuibook/siren/next/layout/TabletSecondPaneWayTest.kt; cp ci-jump/CiderMotionZzJumpTest.kt next/src/test/kotlin/com/oneuibook/siren/next/ui/; git apply ci-jump/rig.patch",
       "env": "export ST_X=1",
       "test": "com.oneuibook.siren.next.ui.CiderMotionZzJumpUserTest"
     }
