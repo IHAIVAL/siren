@@ -211,7 +211,7 @@ class SidePaneShellTest : TabletRig() {
         assertEquals("two down: ${titles()}", first[0], titles()[2])
         assertEquals("nothing else moved", 0f, motion.open.value, 0f); assertEquals(Panel.QUEUE, motion.asideOpen)
         press(lyrics); settle(1500)
-        fun said(t: String) = nodes().lastOrNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true }?.let(::box)
+        fun said(t: String) = nodes().lastOrNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith(t) } == true }?.let(::box)
         assertEquals("no menu yet", null, said(str(R.string.lyrics_size)))
         said("Aa")!!.let { assertTrue("$it in ${card()}", it.l > card()!!.l && it.t < card()!!.t + 60f); tap(it.cx, it.cy) }; settle(900)
         assertTrue("Aa's menu", said(str(R.string.lyrics_size)) != null)
