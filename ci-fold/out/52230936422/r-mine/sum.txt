@@ -1,0 +1,7 @@
+18 run, 2 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.CiderMotionFoldColumnTest.theFieldGoesAlong: java.lang.AssertionError: expected null, but was:<258.0>
+
+com.oneuibook.siren.next.ui.CiderMotionFoldColumnWideTest.theFieldGoesAlong: java.lang.AssertionError: expected null, but was:<258.0>
+
+OUT

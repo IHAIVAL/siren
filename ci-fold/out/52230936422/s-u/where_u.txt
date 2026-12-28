@@ -1,0 +1,3 @@
+u kind=FOLD_SPLIT share=0.5 lines=[]
+u_open_hold25 open=0.24369392
+u_open_hold25 let go open=0.0
