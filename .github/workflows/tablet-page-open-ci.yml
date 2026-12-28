@@ -143,6 +143,11 @@ jobs:
                   a = Image.open(p).convert('RGB'); a.save('small/' + n[:-4] + '.jpg', quality=88)
               else: shutil.copy(p, 'small/' + n)
           P
+          # (handed over at once: the other jobs of the run take longer)
+          O=ci-tab/out/$GITHUB_RUN_ID/s-${{ matrix.s.name }}; rm -rf /tmp/h; git clone -q --depth 1 -b claude/tablet-page-open-ci "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" /tmp/h
+          mkdir -p /tmp/h/$O; cp small/* /tmp/h/$O/; cd /tmp/h; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f ci-tab/out; git commit -q -m "CI: pictures of run $GITHUB_RUN_ID" || true
+          for i in 1 2 3 4 5 6; do git pull -q --rebase && git push -q origin HEAD:claude/tablet-page-open-ci && break; sleep $((RANDOM % 9 + 3)); done
           [ $OK = 1 ]
       - if: always()
         uses: actions/upload-artifact@v4
