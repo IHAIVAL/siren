@@ -207,4 +207,27 @@ class ShareMotionTest {
             for (i in 0 until m.frames step 15) drawn(m, i)
         }
     }
+
+    /** The picker's film is put together from copies as large as it shows them (user 12-28 "가사 공유 좀 버벅이는 듯"): the same picture as the file's frame made small. */
+    @Test fun thePickersFramesAreTheFilesMadeSmall() {
+        val wide = 462
+        for (l in Look.entries) {
+            val words = ShareCard.Words("Paper Moon", "Made Up Band", listOf(line(0, 3_000), line(4_000, 2_000)))
+            val p = ShareCard.plan(l, Size.CARD, words)
+            val m = ShareMotion(p, art(), ShareCard.draw(p, art()), words, seen = wide)
+            val h = Math.round(p.h * wide / ShareCard.W.toFloat())
+            val brush = m.Brush(coarse = true)
+            for (i in 0 until m.frames step 12) {
+                val shown = Bitmap.createBitmap(wide, h, Bitmap.Config.ARGB_8888)
+                brush.draw(Canvas(shown).apply { scale(wide / ShareCard.W.toFloat(), h / p.h.toFloat()) }, m.frame(i))
+                val a = px(shown); val b = px(ShareCard.shown(drawn(m, i), wide))
+                fun d(x: Int, y: Int) = maxOf(abs(Color.red(x) - Color.red(y)), abs(Color.green(x) - Color.green(y)), abs(Color.blue(x) - Color.blue(y)))
+                val off = a.indices.sumOf { d(a[it], b[it]) } / a.size.toFloat()
+                assertTrue("$l, frame $i: $off", off < 1.5f)
+                // (no row of letters cut or doubled where one is being filled)
+                val far = a.indices.count { d(a[it], b[it]) > 90 } / a.size.toFloat()
+                assertTrue("$l, frame $i: $far of it far off", far < 0.002f)
+            }
+        }
+    }
 }
