@@ -1,0 +1,15 @@
+37 run, 6 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.CiderMotionFoldColumnWideTest.heldAndLetGo: java.lang.AssertionError: the row that plays has gone with the column: the tabs do not come up through it
+
+com.oneuibook.siren.next.ui.CiderMotionTabletFoldTest.theSearchField: java.util.NoSuchElementException: List is empty.
+
+com.oneuibook.siren.next.ui.CiderMotionTabletFoldTest.foldedItStaysARail: java.lang.AssertionError: one way, no jump: [258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0, 258.0]
+
+com.oneuibook.siren.next.ui.CiderMotionFoldColumnTest.heldAndLetGo: java.lang.AssertionError: the row that plays has gone with the column: the tabs do not come up through it
+
+com.oneuibook.siren.next.ui.ColumnShellTest.itsRowsOpenTheirPages: java.lang.AssertionError: expected:<EXPLORE> but was:<HOME>
+
+com.oneuibook.siren.next.ui.ColumnShellTest.theFieldGoesWithTheColumn: java.lang.AssertionError: a tap on the field expected:<SEARCH> but was:<HOME>
+
+OUT

@@ -1,0 +1,11 @@
+u kind=FOLD_SPLIT share=0.5 lines=[]
+u_open_hold25 open=0.24369392
+u_open_hold25 let go open=0.0
+u_open_hold50 open=0.4936944
+u_open_hold50 let go open=0.0
+u_open_likedhold25 open=0.24369392
+u_open_likedhold25 let go open=0.0
+u_open_likedhold50 open=0.4936944
+u_open_likedhold50 let go open=0.0
+u_slim_hold25 open=0.24369392
+u_slim_hold25 let go open=0.0

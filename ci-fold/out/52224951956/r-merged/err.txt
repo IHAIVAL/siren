@@ -1,0 +1,34 @@
+CiderMotionFoldColumnTest > heldAndLetGo FAILED
+    java.lang.AssertionError at Assert.java:89
+
+CiderMotionFoldColumnWideTest > heldAndLetGo FAILED
+    java.lang.AssertionError at Assert.java:89
+
+CiderMotionTabletFoldTest > theSearchField FAILED
+    java.util.NoSuchElementException at CiderMotionTabletFoldTest.kt:85
+
+CiderMotionTabletFoldTest > foldedItStaysARail FAILED
+    java.lang.AssertionError at CiderMotionTabletFoldTest.kt:45
+
+ColumnShellTest > itsRowsOpenTheirPages FAILED
+    java.lang.AssertionError at ColumnShellTest.kt:143
+
+ColumnShellTest > theFieldGoesWithTheColumn FAILED
+    java.lang.AssertionError at ColumnShellTest.kt:188
+
+37 tests completed, 6 failed
+
+> Task :next:behaviourDebugUnitTest FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+--
+* What went wrong:
+Execution failed for task ':next:behaviourDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/siren/siren/next/build/reports/tests/behaviourDebugUnitTest/index.html
+
+* Try:
+--
+BUILD FAILED in 12m 18s
+37 actionable tasks: 37 executed
