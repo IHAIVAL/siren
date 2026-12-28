@@ -461,7 +461,7 @@ class CanvasEdgeVideoOverClipTest : CanvasEdgeVideo() {
 
 /**
  * User 12-28 "좌우 충분하면 16:9 다 보여주게", "ㅇㅇ" to the unfolded screen: there a video's cover shows its whole picture with the 영상 button off
- * too, on the real player: standing, as the button is pressed, from song to song, under the lyrics, held, and out of the music bar.
+ * too, on the real player: standing, as the button is pressed, from song to song, under the lyrics, and out of the music bar.
  */
 class CanvasEdgeVideoWholeCoverTest : CanvasEdgeVideo() {
     private val cover = VideoPlace.At(0f, whole = 1f)
@@ -512,11 +512,16 @@ class CanvasEdgeVideoWholeCoverTest : CanvasEdgeVideo() {
     }
 
     private fun assertEquals(what: String, want: Int, got: Int, by: Int) = assertTrue("$what: $got, not $want", abs(want - got) <= by)
+}
 
-    /**
-     * The 와이드 폴드's inner screen upright, the unfolded screen with one column: held, the whole picture goes, drawing in to
-     * the album side's small cover, and comes back out of it. No side of it is gone in one frame.
-     */
+/**
+ * The 와이드 폴드's inner screen upright, the unfolded screen with one column: held, the whole picture goes, drawing in to
+ * the album side's small cover, and comes back out of it. No side of it is gone in one frame.
+ */
+class CanvasEdgeVideoWholeCoverHeldTest : CanvasEdgeVideo() {
+    private val cover = VideoPlace.At(0f, whole = 1f)
+    private fun green(b: Bitmap): Int { var n = 0; for (y in 0 until b.height step 6) for (x in 0 until b.width step 6) { val c = b.getPixel(x, y); if ((c shr 8 and 255) > 190 && (c shr 16 and 255) < 90 && (c and 255) < 110) n++ }; return n }
+
     @Config(sdk = [35], qualifiers = "ko-w704dp-h933dp-400dpi")
     @Test fun held() {
         boot(704f, 933f, expand = 1f)
