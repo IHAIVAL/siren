@@ -354,7 +354,8 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
         }, modifier.overscroll(pulls.all)) { ms, c ->
             // (the head first: the list's first item is as tall as it, where it stands over the songs)
             val head = ms.id("head")?.measure(Constraints(maxWidth = c.maxWidth))
-            scroll.settle(f.over, rest(), SidePage.hid(scroll.head / density, rest() / density, f.h, f.bar) * density)
+            // (beside the tablet's column its cover starts on the line of the player's, whatever of the songs is seen under it)
+            scroll.settle(f.over, rest(), if (f.lead > 0f) 0f else SidePage.hid(scroll.head / density, rest() / density, f.h, f.bar) * density)
             if (f.stage == SideForm.Stage.REST) scroll.hid = Float.NaN
             val listW = if (f.stage == SideForm.Stage.BESIDE) c.maxWidth - f.listX1.dp.roundToPx() else f.listW0.dp.roundToPx()
             val rows = ms.id("list")!!.measure(Constraints.fixed(listW.coerceAtLeast(0), c.maxHeight))
