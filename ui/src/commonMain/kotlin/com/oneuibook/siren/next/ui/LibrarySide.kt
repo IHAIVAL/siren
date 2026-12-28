@@ -134,8 +134,8 @@ internal const val TAG_COLUMN_PLAYS = "library_column_plays"
 private const val IN = 12f
 private const val TOP = 20f
 /** Open over the page: what it leaves round it, dp, and its corners. */
-private const val RIM = 4f
-private const val FLOATS = 26f
+private const val FLOATS_IN = 4f
+private const val FLOATS_ROUND = 26f
 private const val COVER = 44
 /** Which of the user's lists it shows. */
 private const val PREF_KIND = "library_column_kind"
@@ -223,10 +223,10 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
         }
         val foots = if (song) PlayBar.room(win) else win.insets.bottom
         Box(Modifier.place({ way.width() }) { way.gone() }.testTag(TAG_COLUMN).pointerInput(Unit) { }
-            .drawWithContent { if (fold.floats() > 0f) clipRect(bottom = size.height - (foots + RIM).dp.toPx()) { this@drawWithContent.drawContent() } else drawContent() }) {
+            .drawWithContent { if (fold.floats() > 0f) clipRect(bottom = size.height - (foots + FLOATS_IN).dp.toPx()) { this@drawWithContent.drawContent() } else drawContent() }) {
             // (over the page it has a glass of its own: beside it, it stands on the ground)
-            if (fold.leaves) Box(Modifier.fillMaxSize().padding(start = RIM.dp, top = (win.insets.top + RIM).dp, end = RIM.dp, bottom = (foots + RIM).dp)
-                .frosted(back, RoundedCornerShape(FLOATS.dp), dark, alpha = { fold.floats() }, wash = glow))
+            if (fold.leaves) Box(Modifier.fillMaxSize().padding(start = FLOATS_IN.dp, top = (win.insets.top + FLOATS_IN).dp, end = FLOATS_IN.dp, bottom = (foots + FLOATS_IN).dp)
+                .frosted(back, RoundedCornerShape(FLOATS_ROUND.dp), dark, alpha = { fold.floats() }, wash = glow))
             WhileSeen({ way.names() > 0f }, Modifier.wide(LibraryColumn.NAMED_W).graphicsLayer { alpha = ((way.names() - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
                 Column(Modifier.fillMaxSize().padding(start = IN.dp, end = IN.dp, top = (win.insets.top + TOP).dp)) {
                     Field(pen, look, searchOn, field = !low, went = fold::shut)
