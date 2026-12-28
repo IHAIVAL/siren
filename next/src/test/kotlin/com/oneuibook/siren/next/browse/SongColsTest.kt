@@ -23,11 +23,15 @@ class SongColsTest {
 
     /** An unfolded foldable has it on its side while the player is down (user 12-28); upright, half of its screen, or shut it has none. */
     @Test fun aFoldableHasItUntilThePlayerComes() {
-        fun leaves(w: Float, h: Float, long: Float = maxOf(w, h), short: Float = minOf(w, h)) =
-            WindowSpec(w, h, displayLong = long, displayShort = short, sideForms = true).let { v -> WindowKind.of(v).let { k -> LibraryColumn.leaves(k, v).also { assertEquals("$w x $h", it || on(w, h, long, short), LibraryColumn.on(k, v)) } } }
+        fun leaves(w: Float, h: Float, long: Float = maxOf(w, h), short: Float = minOf(w, h), on: Boolean = true) =
+            WindowSpec(w, h, displayLong = long, displayShort = short, sideForms = true, foldColumn = on).let { v -> WindowKind.of(v).let { k -> LibraryColumn.leaves(k, v).also { assertEquals("$w x $h", it || this.on(w, h, long, short), LibraryColumn.on(k, v)) } } }
         assertTrue(leaves(872.7f, 749.9f)); assertTrue(leaves(933f, 704f)); assertTrue(leaves(982f, 843f))
         assertFalse(leaves(750f, 872f)); assertFalse(leaves(704f, 933f)); assertFalse(leaves(843f, 982f)); assertFalse(leaves(436f, 750f, 873f, 750f)); assertFalse(leaves(905f, 369f)); assertFalse(leaves(751f, 475f))
         assertFalse("a tablet's stays beside the player", leaves(1400f, 876f))
+        // (the user's switch, off at first)
+        assertFalse(WindowSpec(873f, 750f).foldColumn); assertFalse(leaves(872.7f, 749.9f, on = false)); assertFalse(leaves(933f, 704f, on = false))
+        fun offered(w: Float, h: Float) = LibraryColumn.offered(WindowSpec(w, h))
+        assertTrue(offered(872.7f, 749.9f)); assertTrue(offered(704f, 933f)); assertFalse("a tablet", offered(1244f, 779f)); assertFalse("a phone", offered(411f, 891f)); assertFalse("the screen outside", offered(905f, 369f)); assertFalse(offered(751f, 475f))
     }
 
     private fun win(w: Float, h: Float = w * 876f / 1400f, top: Float = 24f) = WindowSpec(w, h, com.oneuibook.siren.next.layout.Insets(top))

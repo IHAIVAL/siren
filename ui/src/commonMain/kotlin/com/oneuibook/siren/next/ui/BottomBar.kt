@@ -115,8 +115,6 @@ fun BottomBar(
     stand: com.oneuibook.siren.next.layout.Insets? = null,
     /** How far the keyboard is up over the foot, px: the standing bar's search field stands over it (a lying bar is moved whole). */
     raise: () -> Int = { 0 },
-    /** The search field is the tabs' now; else it is the library's column's ([ColumnFold]), and [hand] is given what is asked of this one. */
-    own: () -> Boolean = { true }, hand: ((writes: () -> Boolean, write: () -> Unit) -> Unit)? = null,
 ) {
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.bars++ }
     val s by app.store.state.collectWhileSeen(seen)
@@ -156,8 +154,7 @@ fun BottomBar(
     val searchNow = animateFloatAsState(if (searchOn) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")
     val searchSeen by remember { androidx.compose.runtime.computedStateOf { searchNow.value > 0.01f } }
     val pen = rememberSearchPen(m, dark, accent)
-    pen.Comes(searchOn, { app.store.value.playback.playing }, if (hand == null) seen else ALWAYS, own = own)
-    if (hand != null) androidx.compose.runtime.SideEffect { hand({ pen.typing.on }, pen::write) }
+    pen.Comes(searchOn, { app.store.value.playback.playing }, seen)
     val first = places.firstOrNull() ?: NavTabs.HOME
     val labels = slots.map { k -> if (k == "search") ctx.getString(R.string.search) else ctx.getString(NavTabs.label(k, m.mode)) }
     val icons = slots.map { k -> if (k == "search") BIcon.SEARCH else NavTabs.icon(k, m.mode) }
@@ -399,7 +396,7 @@ fun BottomBar(
             }
         }
         Box(touchIn)
-        if ((searchOn || searchSeen) && own()) {
+        if (searchOn || searchSeen) {
             // (its own pill is apart from the standing bar: it leaves by the foot, the tabs by the right)
             if (g.stand != null) SearchPill(pen, fieldAt, searchNow, backdrop, glow, Modifier.offset { IntOffset(0, -raise()) }, down = { sink() * (heightDp - fieldAt.t) * k }, gone = { sink() >= 1f })
             else pen.Field(fieldAt, searchNow, Modifier) { sunk().y }
@@ -427,8 +424,6 @@ internal fun WhileSeen(seen: () -> Boolean, modifier: Modifier, content: @Compos
         layout(room.maxWidth, room.maxHeight) { if (shown.value) made.forEach { it.place(0, 0) } }
     }
 }
-
-private val ALWAYS = { true }
 
 /** The song named on the music bar. */
 private class BarSong(val title: String, val artist: String)

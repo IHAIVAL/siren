@@ -375,14 +375,16 @@ fun Plateau(
         val qualityRemote = if (s.output.elsewhere) stringResource(R.string.quality_remote, playsAt) else null
         val byApp = stringResource(R.string.quality_by_app)
         val named = { at().named }
-        val onCard = { if (shape.form.bare && !line) 1f else named() }
-        fun qualitySteps(here: Boolean) = if (s.output.remote) Quality.remoteLine(s, byApp, here, playsAt) else Quality.line(s)
+        // (one row: the output's name by its icon, where it is told one)
+        val lineName by live { line && deviceItem().let { it.box.w > it.box.h + 1f } }
+        val onCard = { if (if (line) lineName else shape.form.bare) 1f else named() }
+        fun qualitySteps(here: Boolean) = if (s.output.remote) Quality.remoteLine(s, byApp, here, playsAt) else if (line) Quality.figures(s) else Quality.line(s)
         fun PlateauRows.Item.turned(elsewhereK: Float) = if (elsewhere) copy(alpha = alpha * NameOnce.alpha(elsewhereK)) else this
         val qualityBadge = if (QualityBadge.wired && !s.output.remote) stringResource(R.string.wired_lossless) else null
         @Composable fun QualityPart() {
         // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
         val onRow by live { NameOnce.here(onCard()) }
-        FitLabel(qualitySteps(onRow), { qualityItem().turned(onCard()) }, qualityInk, shadow, center = { 1f - shape.compact }, onClick = actions::quality,
+        FitLabel(qualitySteps(onRow), { qualityItem().turned(onCard()) }, qualityInk, shadow, center = { if (line) 0f else 1f - shape.compact }, onClick = actions::quality,
             moving = rainbow || hiRes, look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote, badge = qualityBadge)
         // (it goes and comes with the name before it: its place is where that name ends)
         val byName by live { NameOnce.here(named()) }
@@ -412,7 +414,9 @@ fun Plateau(
                 under = accent.takeIf { panel == com.oneuibook.siren.next.state.Panel.LYRICS })
             Button({ rows[Part.QUEUE] }, Glyph.LIST, ink(com.oneuibook.siren.next.state.Panel.QUEUE), 1f, R.string.lyrics_queue, actions::queue,
                 under = accent.takeIf { panel == com.oneuibook.siren.next.state.Panel.QUEUE })
-            Button(deviceItem, output.glyph, fg, 1f, R.string.this_phone, actions::output, named = deviceName, at = "device")
+            Button({ deviceItem().let { it.copy(box = LBox(it.box.l, it.box.t, it.box.l + it.box.h, it.box.b)) } }, output.glyph, fg, 1f, R.string.this_phone, actions::output, named = deviceName, at = "device")
+            if (lineName) Label(deviceName, { deviceItem().let { it.copy(box = LBox(it.box.l + it.box.h - PlateauRows.LINE_DEVICE_IN, it.box.t, it.box.r, it.box.b), sp = PlateauRows.LINE_DEVICE_SP) } },
+                { fg().copy(alpha = if (!bare) 0.7f else BareInk.ARTIST) }, shadow, weight = FontWeight.Medium, onTap = actions::output)
         } else OutputChip(output, { deviceItem().let { it.copy(box = LBox(maxOf(it.box.l, it.box.r - deviceW()), it.box.t, it.box.r, it.box.b)) } },
             small, shadow, actions::output)
         // (3.6.0, user 12-20 "제목줄이랑 위아래도 안맞지 않나?": ＋ and the queue button stand on the title's letters'

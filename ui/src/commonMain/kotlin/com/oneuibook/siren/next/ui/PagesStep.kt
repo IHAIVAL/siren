@@ -38,8 +38,11 @@ import kotlin.math.ceil
  * that part it is whole until the pane has covered it, the one softly going over into the other ([SEAM]). Turned round, the
  * way goes back to the picture, and they are laid out for it again under it once it is there. A finger on the handle has them
  * follow it, as ever.
+ *
+ * [under]: what comes stands on the pages, whose ground goes on under it to the window's edge ([SidePane]); it is they that say
+ * how wide what is on them is laid out.
  */
-internal class PagesStep(private val layer: GraphicsLayer, private val density: Float) {
+internal class PagesStep(private val layer: GraphicsLayer, private val density: Float, private val under: Boolean = false) {
     /** [was]: the pages as they were, [wasW] dp wide; [toW]: the width they are laid out for. */
     private class Way(private val was: ImageBitmap, val wasW: Float, val toW: Float) {
         // (the picture lives with the graphics chip, and a canvas drawn without it takes only a copy)
@@ -69,7 +72,7 @@ internal class PagesStep(private val layer: GraphicsLayer, private val density: 
     /** The pages, seen as far as [edge] dp. */
     fun draw(scope: ContentDrawScope, edge: Float) = with(scope) {
         val o = way
-        layer.record(size = IntSize(ceil((width ?: edge) * density).toInt().coerceAtLeast(1), ceil(size.height).toInt().coerceAtLeast(1))) { scope.drawContent() }
+        layer.record(size = IntSize(ceil(if (under) size.width else (width ?: edge) * density).toInt().coerceAtLeast(1), ceil(size.height).toInt().coerceAtLeast(1))) { scope.drawContent() }
         if (o == null) { drawLayer(layer); return@with }
         val both = minOf(o.wasW, o.toW) * density; val seen = edge * density
         val was = o.picture(drawContext.canvas.androidCanvas.isHardwareAccelerated)
@@ -77,8 +80,9 @@ internal class PagesStep(private val layer: GraphicsLayer, private val density: 
         val k = ((edge - o.toW) / (o.wasW - o.toW)).coerceIn(0f, 1f); val wider = o.wasW > o.toW
         val there = if (wider) 1f else (1f - (1f - k) / SEAM_GONE).coerceAtLeast(0f)
         val soft = minOf(SEAM * density, both, if (wider) seen - both else both).coerceAtLeast(0f)
+        if (under) drawLayer(layer)
         clipRect(right = seen) {
-            drawLayer(layer)
+            if (!under) drawLayer(layer)
             clipRect(right = both - soft) { drawImage(was, alpha = k) }
             if (soft >= 1f) {
                 val part = Rect(both - soft, 0f, both, size.height)

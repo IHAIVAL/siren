@@ -6,7 +6,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.layout.Box as LBox
-import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.PlateauRows
 import com.oneuibook.siren.next.state.Panel
 import org.junit.Assert.assertEquals
@@ -50,14 +49,14 @@ class PlayBarShellTest : TabletRig() {
         done()
     }
 
-    /** The tablet's and the unfolded foldable's window on its side alone: in the others the music's bar is there, by the tabs. */
+    /** Neither another window nor the PC's: the music's bar is there, by the tabs. */
     @Test fun nowhereElse() {
         boot(1400f, 876f)
         for ((name, long, short) in listOf(Triple("tablet", 1400f, 876f), Triple("tablet_small", 1199f, 750f), Triple("fold_ultra", 823f, 707f), Triple("wide_fold", 932f, 704f), Triple("phone", 891f, 411f))) {
             device(name, long, short)
             for ((a, b) in listOf(long to short, short to long)) {
                 resize(a, b); at(0f); Dock.drawn = null; look(whole)
-                val has = name in listOf("tablet", "wide_fold") && a > b
+                val has = name == "tablet" && a > b
                 assertEquals("$name $a × $b: the row", has, bar() != null)
                 assertEquals("$name $a × $b: the music's bar", !has, Dock.drawn?.mini != null)
             }
@@ -107,38 +106,41 @@ class PlayBarShellTest : TabletRig() {
         done()
     }
 
-    /** The lyrics' button and the queue's open the player with them: both half and half with it (12-27). */
-    @Test fun itOpensWithTheLyricsOrTheQueue() {
+    /** The lyrics' button and the queue's open that alone beside the pages, and leave the player down (12-28; what they open: [SidePaneShellTest]). */
+    @Test fun itsLyricsAndQueueLeaveThePlayerDown() {
         tablet()
-        for ((name, panel) in listOf(R.string.set_lyrics to Panel.LYRICS, R.string.lyrics_queue to Panel.QUEUE, R.string.set_lyrics to Panel.LYRICS)) {
-            at(0f); press(name); settle(1800)
-            assertEquals("open", 1f, motion.open.value, 0.001f)
-            assertEquals("$panel", panel == Panel.LYRICS, motion.lyrics.value > 0.99f); assertEquals("$panel", panel == Panel.QUEUE, motion.sheet.value > 0.99f)
-            assertEquals("$panel", lines()[1], share(), 0.001f); assertEquals(0f, motion.expand.value, 0f)
+        for ((name, panel) in listOf(R.string.set_lyrics to Panel.LYRICS, R.string.lyrics_queue to Panel.QUEUE)) {
+            at(0f); press(name); settle(1200)
+            assertEquals("the player stays down", 0f, motion.open.value, 0f)
+            assertEquals(panel, motion.asideOpen); assertTrue("the row stays", bar() != null)
+            press(name); settle(1200); assertEquals(null, motion.asideOpen)
         }
         done()
     }
 
-    /** With the lyrics or the queue it is one movement: the pane is as wide as they ask from the first frame, and the column goes with the player. */
-    @Test fun itOpensWithTheLyricsInOneWay() {
-        tablet()
-        for ((name, shut) in listOf<Pair<Int, () -> Unit>>(R.string.set_lyrics to { motion.toggleLyrics() }, R.string.lyrics_queue to { motion.toggleSheet() })) {
-            val line = str(name)
-            at(0f); assertEquals("alone at", lines()[0], share(), 0.001f)
-            val seen = arrayListOf(motion.open.value to column()!!)
-            val b = button(name); tap(b.cx, b.cy)
-            repeat(120) {
-                seen += motion.open.value to column()!!
-                if (motion.open.value > 0f) assertEquals("$line, open ${motion.open.value}: the pane", lines()[1], share(), 0.001f)
-                frame()
-            }
-            settle(600)
-            assertEquals(1f, motion.open.value, 0.001f); assertEquals(1f, motion.lyrics.value + motion.sheet.value, 0.001f); assertEquals(lines()[1], share(), 0.001f)
-            // (its names go as the player comes, by that alone)
-            val named = LibraryColumn.NAMED_W - 6f; val rail = LibraryColumn.RAIL_W - 6f
-            for ((open, at) in seen) assertEquals("$line, open $open: the column", named + (rail - named) * open.coerceIn(0f, 1f), at, 12f)
-            shut(); settle(1600)
-            assertEquals("back alone", lines()[0], share(), 0.001f)
+    /**
+     * Under the names every figure of the sound, on a remote too, whose device is named by its icon at the right (user 12-28 "flac 옆에 24bit
+     * 44.1이런거까지 나오게", "ㅇㅇ" for the tablet): a long name is cut, not the figures.
+     */
+    @Test fun itsQualityIsWholeUnderTheNames() {
+        tablet(); at(0f)
+        fun inside(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::inside)
+        fun parts() = inside(tagged(PlayBar.TAG).single())
+        val track = app.store.value.track!!
+        for ((from, name) in listOf(1244f to "로갈리", 1244f to "표승원의 아주 긴 이름을 가진 갤럭시 Z 폴드 울트라", 1400f to "로갈리")) {
+            device("tablet", from, 779f); resize(from, 779f); at(0f)
+            app.store.update { it.copy(output = com.oneuibook.siren.next.state.OutputDevice("s1", name, com.oneuibook.siren.next.state.OutputDevice.Kind.SIREN, "PHONE"),
+                fileQuality = com.oneuibook.siren.next.state.Quality("FLAC", 0, 24, 44.1f), bpm = null) }
+            settle(900)
+            val q = parts().single { it.config.getOrNull(QualitySteps) != null }
+            assertEquals("$from: the figures alone", "FLAC 24bit/44.1kHz", q.config[QualitySteps].first())
+            fun text(t: String) = parts().last { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true }.let(::box)
+            val at = box(q); val title = text(track.title); val artist = text(track.artist); val device = text(name)
+            assertEquals("under the names", title.l, at.l, 0.5f); assertTrue("$at under $artist under $title", artist.cy > title.cy + 10f && at.cy > artist.cy + 10f && at.b <= bar()!!.b)
+            // (its two marks, 11.5sp letters)
+            val wide = android.graphics.Paint().apply { textSize = 11.5f }.measureText("FLAC 24bit/44.1kHz") + 2 * (QualityLogo.size(11.5f) + QualityLogo.GAP)
+            assertTrue("$from: whole, $wide in $at", at.w >= wide)
+            assertTrue("$from: the name at the right: $device", device.l > button(R.string.lyrics_queue).r && device.r <= bar()!!.r && device.w > 30f)
         }
         done()
     }

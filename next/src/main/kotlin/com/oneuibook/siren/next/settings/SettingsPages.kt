@@ -606,6 +606,11 @@ private fun NavBar(m: BrowseModel) {
         Toggle(BIcon.LIST, stringResource(R.string.nav_names), Looks.navNames) { Looks.set(m.prefs, Looks.NAV_NAMES, it) }
     }
     Caption(stringResource(R.string.nav_collapse_note))
+    // (user 12-28 14:10 KST "활성화는 토글로": asked where there is such a screen)
+    if (LocalPreviewHost.current?.win?.let(com.oneuibook.siren.next.layout.LibraryColumn::offered) == true) {
+        Group(null) { Toggle(BIcon.COLUMN, stringResource(R.string.fold_column), Looks.foldColumn) { Looks.set(m.prefs, Looks.FOLD_COLUMN, it) } }
+        Caption(stringResource(R.string.fold_column_note))
+    }
     Group(stringResource(R.string.nav_side)) {
         Option(stringResource(R.string.nav_side_left), left) { nav.setSearchLeft(true) }
         GroupSeparator()

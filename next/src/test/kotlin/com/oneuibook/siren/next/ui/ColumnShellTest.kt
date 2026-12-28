@@ -114,7 +114,7 @@ class ColumnShellTest : TabletRig() {
         done()
     }
 
-    /** The upright tablet, a window under 1200dp and the phones have the tabs at the foot, as ever; so has an unfolded foldable beside its player ([CiderMotionFoldColumnTest]). */
+    /** The upright tablet, a window under 1200dp, the folds and the phones have the tabs at the foot, as ever. */
     @Test fun nowhereElse() {
         boot(1400f, 876f)
         m.select(Tab.HOME)
@@ -122,8 +122,8 @@ class ColumnShellTest : TabletRig() {
             device(name, long, short)
             for ((a, b) in listOf(long to short, short to long)) {
                 resize(a, b)
+                val has = name == "tablet" && a > b
                 for (open in listOf(0f, 1f)) {
-                    val has = name == "tablet" && a > b || name == "wide_fold" && a > b && open == 0f
                     at(open); Dock.drawnLens = Float.NaN; look(whole)
                     if (open == 1f && !kind().split) continue
                     assertEquals("$name $a × $b, open $open: the column", has, column() != null)
