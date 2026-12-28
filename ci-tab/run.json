@@ -6,20 +6,21 @@
    "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.SidePaneShellTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionCoverTopTest'"
   },
   {
-   "name": "shell",
+   "name": "pc",
    "pre": "",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.PlayBarShellTest' --tests 'com.oneuibook.siren.next.ui.ColumnShellTest'"
-  },
-  {
-   "name": "beh",
-   "pre": "",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.BehaviourTest'"
-  },
-  {
-   "name": "split",
-   "pre": "",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionSplitTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenPagesTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionLayersTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionPanel*Test' --tests 'com.oneuibook.siren.next.ui.CiderMotionWorkTabletTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionComposedTabletTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionHandleTest' --tests 'com.oneuibook.siren.next.ui.PlayerMovesTest' --tests 'com.oneuibook.siren.next.ui.ArtistPickShellTest'"
+   "args": "-p desktop test --tests '*CanvasTest' --tests '*WholePlayer*'"
   }
  ],
- "shots": []
+ "shots": [
+  {
+   "name": "pu",
+   "env": "git apply ci-tab/bar.patch && export ST_ONLY=panel",
+   "test": "*.CiderMotionZzUserTest"
+  },
+  {
+   "name": "pn",
+   "env": "git apply ci-tab/bar.patch && export ST_ONLY=panel",
+   "test": "*.CiderMotionZzNightTest"
+  }
+ ]
 }
