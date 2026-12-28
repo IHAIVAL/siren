@@ -223,6 +223,7 @@ open class CiderMotionZzPaneTest : BehaviourRig() {
         fun both(page: String) {
             still("${set}_${page}_0")
             press(L); settle(1800); still("${set}_${page}_lyrics")
+            if (motion.open.value > 0f) down()   // (the old way: the bar is under the player)
             press(Q); settle(1800); app.store.update { it.copy(upNext = firstUpNext) }; still("${set}_${page}_queue")
             if (motion.open.value > 0f) down() else { press(Q); settle(1800) }
         }
