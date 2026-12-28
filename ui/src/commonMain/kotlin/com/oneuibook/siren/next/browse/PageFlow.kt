@@ -53,6 +53,10 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
      */
     var beneath = false
         set(v) { if (field != v) { field = v; tell() } }
+    /** The pages stand beside the tablet's column: none of them moves, and what is on one goes before the other's comes ([PageTurn]). */
+    var beside = false
+    /** They do so on the way now: but for a page that grows out of its tile or goes back into it. */
+    val turns: Boolean get() = beside && grow.move?.spot?.lost != false
     /** Refreshes a second of the display. */
     var hz = 60f
     /** Goes up on each frame of the wait: the page made ready is drawn on every one, so that a late one shows. */
@@ -85,7 +89,15 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
         }
     }
 
-    private fun make(key: Shown) { making = key; state.defer(key); grow.near(state.targetState, key); moves() }
+    /** [key] lies over the pages in sight, or under them: known before it is made, and the same until it is gone again. */
+    private fun rank(key: Shown) {
+        if (key in seen && key in over) return
+        val from = state.targetState
+        val now = seen.map { over[it] ?: 0f }
+        over[key] = if (key.tab == from.tab && key.depth < from.depth) now.min() - 1f else now.max() + 1f
+    }
+
+    private fun make(key: Shown) { if (beside) rank(key); making = key; state.defer(key); grow.near(state.targetState, key); moves() }
 
     /**
      * [under] is the page under the one to be shown (null: it is a tab's first). Called as the pane is composed, after
@@ -146,7 +158,7 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
         making = null; peeked = null
         val out = to.depth > from.depth
         val grows = grow.choose(from, to)
-        over[to] = (over[from] ?: 0f) + (if (!grows) 0f else if (out) 1f else -1f)
+        if (!beside || to !in over) over[to] = (over[from] ?: 0f) + (if (!grows) 0f else if (out) 1f else -1f)
         seen = seen + to; grow.shown = to
         if (grows) grow.began(out)
         state.animateTo(to)
@@ -154,7 +166,7 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
     }
 
     /** A finger begins to swipe back to [under]: it is in sight from now on, behind the page on top. */
-    fun peek(under: Shown) { peeked = under; seen = seen + under; if (under !in ready) make(under) else moves() }
+    fun peek(under: Shown) { if (beside) rank(under); peeked = under; seen = seen + under; if (under !in ready) make(under) else moves() }
 
     /** The finger took it back. */
     fun unpeek(under: Shown) { if (peeked == under) { peeked = null; if (making == under) making = null; moves() } }

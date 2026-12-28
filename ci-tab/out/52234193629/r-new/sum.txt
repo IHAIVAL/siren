@@ -1,0 +1,5 @@
+2 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.CiderMotionCoverTopTest.onOneLine: java.lang.AssertionError: the page's cover and the player's from one line: Box(l=76.0, t=34.0, r=516.0, b=474.0) Box(l=520.00006, t=44.0, r=960.0, b=483.99994) expected:<44.0> but was:<34.0>
+
+OUT

@@ -1,0 +1,20 @@
+TabletSplitWayTest > aPanelIsAsWideAsThePlayer FAILED
+    java.lang.AssertionError at TabletSplitWayTest.kt:135
+
+12-28 05:05:27.886  9801  9872 I HWUI    : Using FreeType backend (prop=Auto)
+
+--
+> Task :next:testDebugUnitTest FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+--
+* What went wrong:
+Execution failed for task ':next:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/siren/siren/next/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+--
+BUILD FAILED in 10m 15s
+37 actionable tasks: 37 executed

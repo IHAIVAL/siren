@@ -17,8 +17,8 @@ class B65LayoutTest {
 
     /**
      * E (recording 97cec114, "가운데 선이 툭 나타남"): opening and closing beside the pages, the band and the grip are there
-     * wherever the pane shows, at the pane's left edge, fading with it; from 0.98 to 1 they go on where they were. The grip
-     * takes no touch until the player is open.
+     * at the pane's left edge; from 0.98 to 1 they go on where they were. The grip takes no touch until the player is open.
+     * 12-28 ("그냥 쭝 나타나서 같이 늘어나거든"): the band has no width before the last [Layout.BAND_WAY] of the way, and opens there.
      */
     @Test fun bandAndGripComeInWithThePane() {
         for (win in splits) {
@@ -30,11 +30,11 @@ class B65LayoutTest {
                 assertNotNull("grip at open $open on $win", l.handle)
                 assertEquals("band at the pane's left edge, open $open", l.pane.l, band.r, 0.5f)
                 assertEquals("touch only once open", open >= 1f, l.handleTouch)
-                if (open < 1f) assertEquals("band fades with the pane", l.paneAlpha, l.bandAlpha, 1e-4f)
+                assertEquals("the grip comes with the gap, open $open", l.band!!.w / SplitShare.BAND, l.bandAlpha, 1e-3f)
                 last?.let { p ->
                     val step = abs(p.band!!.r - band.r) + abs(p.band.t - band.t) + abs(p.band.b - band.b)
                     assertTrue("band moves on, no jump at open $open on $win ($step dp)", step < 0.08f * win.w)
-                    assertTrue("alpha goes on at open $open", abs(p.bandAlpha - l.bandAlpha) < 0.25f)
+                    assertTrue("alpha goes on at open $open", abs(p.bandAlpha - l.bandAlpha) < 0.3f)
                 }
                 last = l
             }

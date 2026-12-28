@@ -166,7 +166,45 @@ object PlateauRows {
      * left a figure or two of it, and the bar had a third of the window; then, of the title's room: "인터랙션 버튼을 오른쪽으로 뺴", ＋ and ⋮
      * stood beside the names)
      */
-    private fun line(w: Float, volume: Boolean, name: Float): Rows = Builder(w).run {
+    private fun line(w: Float, volume: Boolean, name: Float): Rows = if (MOCK_B) below(w, name) else beside(w, volume, name)
+
+    /** MOCK 12-28, never merged: the seek bar on a line of its own under everything, as wide as the row; the buttons at the left, the names after them. */
+    @JvmField val MOCK_B = System.getenv("BAR_MOCK") == "B"
+    private fun below(w: Float, name: Float): Rows = Builder(w).run {
+        val h = LINE_H
+        val t = LINE_TOUCH
+        val end = w - LINE_SIDE
+        val cy = 32f
+        val art = 52f
+        // (first the output's name goes, then the five buttons stand closer; the names keep the rest)
+        val said0 = minOf(name, LINE_DEVICE_MAX)
+        fun names(step: Float, said: Float) = (end - said - 5f * t - LINE_APART - LINE_GAP) - (LINE_SIDE + 5f * step + 16f + art + LINE_COVER_GAP)
+        val said = if (names(t, said0) >= 260f) said0 else 0f
+        val step = (t + (names(t, said) - 260f) / 5f).coerceIn(t, 58f)
+        val l0 = LINE_SIDE - 4f
+        for ((i, p) in listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT).withIndex())
+            put(p, Box.square(l0 + (i + 0.5f) * step - t / 2f, cy - t / 2f, t), sp = when (i) { 2 -> 38f; 1, 3 -> 29f; else -> 21f })
+        val cover = Box.square(l0 + 5f * step + 16f, cy - art / 2f, art)
+        put(Part.COVER, cover)
+        val l = cover.r + LINE_COVER_GAP
+        val device = Box(end - t - said, cy - t / 2f, end, cy + t / 2f)
+        put(Part.DEVICE, device, sp = LINE_GLYPH)
+        for ((i, p) in listOf(Part.QUEUE, Part.WORDS).withIndex()) put(p, Box.square(device.l - (i + 1) * t, cy - t / 2f, t), sp = LINE_GLYPH)
+        val own = device.l - 2f * t - LINE_APART
+        for ((i, p) in listOf(Part.MORE, Part.ACTIONS).withIndex()) put(p, Box.square(own - (i + 1) * t, cy - t / 2f, t), sp = LINE_GLYPH)
+        val r = own - 2f * t - LINE_GAP
+        put(Part.TITLE, Box(l, cy - 17.5f - 10f, r, cy - 17.5f + 10f), sp = 15.5f)
+        put(Part.ARTIST, Box(l, cy + 0.5f - 10f, r, cy + 0.5f + 10f), sp = 12.5f)
+        put(Part.QUALITY, Box(l, cy + 17f - 9f, r, cy + 17f + 9f), sp = 11.5f)
+        val y = 73f
+        put(Part.BAR, Box(LINE_SIDE + LINE_TIME, y - BAR_TOUCH, end - LINE_TIME, y + BAR_TOUCH))
+        put(Part.ELAPSED, Box(LINE_SIDE + 4f, y - 8f, LINE_SIDE + LINE_TIME - 8f, y + 8f), sp = 11.5f)
+        put(Part.REMAIN, Box(end - LINE_TIME + 8f, y - 8f, end - 4f, y + 8f), sp = 11.5f)
+        hidden(Part.VOLUME, Box(end - 1f, cy - BAR_TOUCH, end, cy + BAR_TOUCH))
+        rows(h, 0f)
+    }
+
+    private fun beside(w: Float, volume: Boolean, name: Float): Rows = Builder(w).run {
         val h = LINE_H
         val cy = h / 2f
         val t = LINE_TOUCH
@@ -212,7 +250,7 @@ object PlateauRows {
     }
 
     /** The one row's height, its buttons' and its bar's lines from its top, and its cover (where the player grows out of). */
-    const val LINE_H = 80f
+    val LINE_H: Float get() = if (MOCK_B) 88f else 80f
     const val LINE_KEYS = 26f
     const val LINE_BAR = 61f
     const val LINE_SIDE = 12f
