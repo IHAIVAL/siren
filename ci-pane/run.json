@@ -6,5 +6,6 @@
    "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.SidePaneShellTest'"
   }
  ],
- "shots": []
+ "shots": [],
+ "n": 2
 }
