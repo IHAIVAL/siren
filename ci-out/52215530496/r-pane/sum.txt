@@ -1,0 +1,5 @@
+8 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.SidePaneShellTest.noPageJumpsAsItLands: java.lang.AssertionError: its songs are there
+
+OUT
