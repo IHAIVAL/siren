@@ -16,7 +16,7 @@ import com.oneuibook.siren.next.core.ffi.MotionFile
 import com.oneuibook.siren.next.desktop.design.ClipFit
 import com.oneuibook.siren.next.desktop.design.TAG_MOVING
 import com.oneuibook.siren.next.desktop.design.TAG_TALL
-import com.oneuibook.siren.next.desktop.design.pressed
+import com.oneuibook.siren.next.look.pressed
 import com.oneuibook.siren.next.desktop.design.songClip
 import com.oneuibook.siren.next.desktop.screens.settings.CoverRows
 import com.oneuibook.siren.next.desktop.screens.settings.Setting

@@ -157,11 +157,17 @@ class SidePaneShellTest : TabletRig() {
         done()
     }
 
-    /** The tabs over it do what the bar's buttons do. */
-    @Test fun itsTabs() {
-        users(); press(queue); settle(1500)
-        fun tab(n: Int) = pane(SidePane.TAG_TABS)!!.let { tap(it.l + it.w * (2 * n + 1) / 6f, it.cy); settle(1200) }
-        for ((n, tag) in listOf(SidePane.TAG_NOW, SidePane.TAG_LINES, SidePane.TAG_QUEUE).withIndex()) { tab(n); assertTrue(tag, pane(tag) != null); assertEquals(SideTab.entries[n], motion.asideOpen) }
+    /** What plays has all of it: the cover whole and as wide as it, and over and under that its mirror, which meets it at its edge. */
+    @Test fun theCoverAndItsMirrorFillIt() {
+        users(); tap(180f, bar()!!.cy); settle(1500)
+        val c = card()!!; val face = pane(TAG_SIDE_FACE)!!
+        assertEquals(c.l, face.l, 0.6f); assertEquals(c.t, face.t, 0.6f); assertEquals(c.r, face.r, 0.6f); assertEquals(c.b, face.b, 0.6f)
+        val seen = look(whole); val top = c.cy - c.w / 2f; val foot = c.cy + c.w / 2f
+        assertTrue("there is room for it: $c", top - c.t > 40f)
+        for (x in listOf(0.2f, 0.4f, 0.6f, 0.8f)) for ((at, way) in listOf(top to -1f, foot to 1f)) {
+            val px = c.l + c.w * x
+            assertTrue("no edge at $x, $at", apart(seen.at(px, at + way * 2.5f), seen.at(px, at - way * 2.5f)) <= 40)
+        }
         done()
     }
 
