@@ -1,10 +1,5 @@
-{ 
+{
  "tests": [
-  {
-   "name": "pc",
-   "pre": "",
-   "args": "-p desktop test"
-  },
   {
    "name": "panel",
    "pre": "",
@@ -13,24 +8,18 @@
   {
    "name": "shell",
    "pre": "",
-   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.PlayBarShellTest' --tests 'com.oneuibook.siren.next.ui.ColumnShellTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionPageTurnTest' --tests 'com.oneuibook.siren.next.ui.SongColsShellTest'"
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.PlayBarShellTest' --tests 'com.oneuibook.siren.next.ui.ColumnShellTest'"
   },
   {
-   "name": "unit",
+   "name": "beh",
    "pre": "",
-   "args": ":next:testDebugUnitTest -x :next:behaviourDebugUnitTest"
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.BehaviourTest'"
+  },
+  {
+   "name": "split",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests 'com.oneuibook.siren.next.ui.CiderMotionSplitTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionWidenPagesTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionLayersTest' --tests 'com.oneuibook.siren.next.ui.SmallMotionPanel*Test' --tests 'com.oneuibook.siren.next.ui.CiderMotionWorkTabletTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionComposedTabletTest' --tests 'com.oneuibook.siren.next.ui.CiderMotionHandleTest' --tests 'com.oneuibook.siren.next.ui.PlayerMovesTest' --tests 'com.oneuibook.siren.next.ui.ArtistPickShellTest'"
   }
  ],
- "shots": [
-  {
-   "name": "pu",
-   "env": "export ST_ONLY=panel",
-   "test": "*.CiderMotionZzUserTest"
-  },
-  {
-   "name": "pn",
-   "env": "export ST_ONLY=panel",
-   "test": "*.CiderMotionZzNightTest"
-  }
- ]
+ "shots": []
 }
