@@ -45,6 +45,7 @@ import com.oneuibook.siren.next.ui.BottomBar
 import com.oneuibook.siren.next.ui.ColumnWay
 import com.oneuibook.siren.next.ui.LibrarySide
 import com.oneuibook.siren.next.ui.PlayBar
+import com.oneuibook.siren.next.ui.SidePane
 import com.oneuibook.siren.next.ui.pictureWhile
 
 /**
@@ -75,8 +76,10 @@ internal fun Pages(
     lift: (Float) -> Unit, letGo: (Float) -> Unit, move: com.oneuibook.siren.next.browse.SplitMove?,
     /** The library's column at the pages' left ([LibrarySide]), in place of the tabs at the foot; null: they are there. */
     column: ColumnWay? = null,
-    /** With it, what plays along the window's foot ([PlayBar]), on the glass over the pages. */
+    /** With it, what plays along the window's foot ([PlayBar]), on the glass over the pages, and over their right end what one of its buttons opened ([SidePane]). */
     row: @Composable (HazeState) -> Unit = { },
+    /** How they make room for that; null: it has no place in this window. */
+    aside: SidePane.Way? = null,
     /** A finger went down on the music bar. */
     miniDown: () -> Unit = {},
     /** That finger is gone again. */
@@ -135,7 +138,7 @@ internal fun Pages(
         // (beside the library's column, or beside the bar standing at the right: the pages' backgrounds go on under it, what
         // is on them ends at its side; at the left it starts clear of a camera's hole there)
         val stand = win.insets.takeIf { Dock.stands(win) }
-        val head = if (column != null) column.head(playerOpen)
+        val head = if (column != null) column.head(playerOpen, aside?.narrow == true)
             else if (stand == null) LocalPageHead.current else remember(stand.left, stand.right) {
                 val x = stand.left.dp
                 com.oneuibook.siren.next.browse.PageHead(start = x, end = (stand.right + Dock.STAND_ROOM).dp) { x }
@@ -202,7 +205,7 @@ internal fun Pages(
             val onWay = remember(under, pictured) {
                 Modifier.underPlayer(under).pictureWhile(com.oneuibook.siren.next.look.Without.PAGE_PICTURE) { pictured() || under().let { it > 0f && it < 1f } }
             }
-            BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).then(onWay).nestedScroll(fold),
+            BrowseHost(m, actions, Modifier.fillMaxSize().then(aside?.pages ?: Modifier).glassSource(backdrop).then(onWay).nestedScroll(fold),
                 padding = pagePad, field = fieldPlace, cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on.
                 // ALBUM_STUTTER_PLAN S2: from the first step of the player's way on)

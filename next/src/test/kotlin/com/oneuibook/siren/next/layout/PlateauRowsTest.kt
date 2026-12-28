@@ -414,4 +414,42 @@ class PlateauRowsTest {
         }
         ends { PlateauRows.of(395f, 0f, PlateauRows.Form(Classic.Form.PHONE_SIDE, 200f), fold = it) }
     }
+
+    /**
+     * The row at the foot of a tablet, and of an unfolded phone on its side (873 and 933dp windows): nothing on anything else, the bar under the song from its cover to its ⋮, the
+     * volume under the buttons at the right, the five buttons in the middle of what is left; where room is short the output's name is.
+     */
+    @Test fun theOneRowHasRoomForAll() {
+        for (window in listOf(873f, 933f, 1200f, 1244f, 1280f, 1400f)) for (name in listOf(0f, 40f, 110f, 400f)) {
+            val w = window - 20f
+            val r = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, name = name))
+            val what = "$window, name $name"
+            fun b(p: Part) = r[p].box
+            val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE)
+            for (row in listOf(keys + Part.COVER + Part.TITLE + own, keys + listOf(Part.ELAPSED, Part.BAR, Part.REMAIN, Part.VOLUME)))
+                for ((x, y) in row.zipWithNext()) assertTrue("$what: $x ${b(x)} then $y ${b(y)}", b(x).r <= b(y).l + 0.01f)
+            for (p in Part.entries.filter { r[it].alpha > 0f }) b(p).let { assertTrue("$what: $p $it", it.l >= 0f && it.r <= w && it.t >= 0f && it.b <= PlateauRows.LINE_H) }
+            for (p in keys + own) assertTrue("$what: a finger on $p ${b(p)}", b(p).w >= 47.99f && b(p).h >= 47.99f)
+            for (p in own) assertTrue("$what: $p ${b(p)} over the bars ${b(Part.BAR)}", b(p).b <= b(Part.BAR).t + 0.01f)
+            assertTrue("$what: the song's own buttons stand apart", b(Part.WORDS).l - b(Part.MORE).r >= 8f - 0.01f)
+            // (the five: in the middle of the row's height, and as far from the window's edge as from the cover)
+            for (p in keys) assertEquals("$what: $p", PlateauRows.LINE_H / 2f, b(p).cy, 0.01f)
+            assertEquals("$what: the five", b(Part.SHUFFLE).l + 10f, b(Part.COVER).l - b(Part.REPEAT).r, 0.01f)
+            // (the card of the pages ends right over the row)
+            assertTrue("$what: the cover ${b(Part.COVER)}", b(Part.COVER).t >= 10f && b(Part.COVER).b <= b(Part.BAR).cy - 14f)
+            assertTrue("$what: the names one under the other", b(Part.ARTIST).cy - b(Part.TITLE).cy >= 14f && b(Part.QUALITY).cy - b(Part.ARTIST).cy >= 14f && b(Part.BAR).cy - b(Part.QUALITY).cy >= 20f)
+            for (p in listOf(Part.ARTIST, Part.QUALITY)) assertTrue("$what: $p", b(p).l == b(Part.TITLE).l && b(p).r == b(Part.TITLE).r)
+            // (until 12-28 they had 174dp of a 1244dp window)
+            assertTrue("$what: the names ${b(Part.TITLE).w}", b(Part.TITLE).w >= if (window >= 1200f) 400f else 250f)
+            // (the bar with its times: from the cover's edge to ⋮'s dots, in the middle of its box)
+            assertEquals("$what: the bar begins", b(Part.COVER).l, b(Part.ELAPSED).l, 0.01f)
+            assertEquals("$what: the bar ends", b(Part.MORE).cx, b(Part.REMAIN).r, 4f)
+            // (the volume: under the three at the right, on the bar's line)
+            assertEquals("$what: the volume ends", b(Part.DEVICE).r, b(Part.VOLUME).r, 0.01f)
+            assertTrue("$what: the volume ${b(Part.VOLUME)}", r[Part.VOLUME].alpha == 1f && b(Part.VOLUME).l >= b(Part.WORDS).l && b(Part.VOLUME).w >= 130f && b(Part.VOLUME).cy == b(Part.BAR).cy)
+            val said = b(Part.DEVICE).w - PlateauRows.LINE_TOUCH
+            assertTrue("$what: the output's name $said", said <= name + 0.01f && said >= (if (window < 1200f) 0f else minOf(name, PlateauRows.LINE_DEVICE_MAX)) - 0.01f)
+            if (window < 900f) assertEquals("$what: the icon alone", 0f, said, 0.01f)
+        }
+    }
 }

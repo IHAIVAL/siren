@@ -626,9 +626,11 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         // the lyrics), then the pages' own Back, then the player closes. The pages' handler is the later one, so it asks
         // here first: BrowseModel.backFirst)
         // (alone, what is open in the player is open beside the pages too while it is shut)
-        val held = { (motion.open.targetValue > 0f || alone) && (motion.inner || moves.flipTo > 0f) }
+        // (and what stands beside them with it down, [SidePane])
+        val held = { motion.asideFirst || (motion.open.targetValue > 0f || alone) && (motion.inner || moves.flipTo > 0f) }
         val inner = {
-            if (!held()) false
+            if (motion.asideFirst) { motion.shutAside(); true }
+            else if (!held()) false
             else { if (motion.sheet.targetValue <= 0f && moves.flipTo > 0f) moves.toggleFlip() else motion.backStep(); true }
         }
         androidx.compose.runtime.DisposableEffect(motion, moves) {
@@ -636,7 +638,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             app.browse.backHeld = held
             onDispose { app.browse.backFirst = null; app.browse.backHeld = null }
         }
-        Own { BackHandler(enabled = (motion.open.targetValue > 0f || alone && motion.inner) && menus?.open != true) { if (!inner()) motion.back(splits) } }
+        Own { BackHandler(enabled = (motion.open.targetValue > 0f || motion.asideFirst || alone && motion.inner) && menus?.open != true) { if (!inner()) motion.back(splits) } }
         val sNow by androidx.compose.runtime.rememberUpdatedState(s)
         val shownId = shown.track?.id
         val shownNow by androidx.compose.runtime.rememberUpdatedState(shownId)
@@ -1565,10 +1567,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                 // (old drawSourceLine / drawEndSource: "가사 X · 번역 Y" over the first line and under the last; a tap opens
                 // the source sheet. 0.0.9 feedback, "가사 맨위 맨 아래에 출처 표기 하는거 없음")
                 val ctxL = androidx.compose.ui.platform.LocalContext.current
-                val source = remember(words) {
-                    com.oneuibook.siren.next.lyrics.LyricsInfo.sourceLine(words,
-                        { ctxL.getString(R.string.lyrics_top_lyrics, it) }, { ctxL.getString(R.string.lyrics_top_trans, it) })
-                }
+                val source = remember(words) { sourceOf(ctxL, words) }
                 val openSource = { s.track?.let { app.lyricsInfo = it }; Unit }
                 val header: (@Composable () -> Unit)? = source?.let { t -> { LyricsSourceLine(t, top = true, onTap = openSource) } }
                 val footer: (@Composable () -> Unit)? = source?.let { t -> { LyricsSourceLine(t, top = false, onTap = openSource) } }
@@ -1702,16 +1701,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                         alpha = inK; translationY = if (lay.lyricsSlide != null) 0f else LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
                     }, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                        val none = waiting == LyricsFor.None
-                        LyricsWord(androidx.compose.ui.res.stringResource(if (none) R.string.lyrics_not_found else R.string.lyrics_looking),
-                            Modifier, LyricsStyle.ofSp(WAIT_SP), center = true)
-                        if (none) s.track?.let { t ->
-                            androidx.compose.foundation.text.BasicText(androidx.compose.ui.res.stringResource(R.string.lyrics_hook),
-                                Modifier.padding(top = 18.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                                    .background(Color.White.copy(alpha = 0.14f)).testTag(TAG_LINK_LYRICS)
-                                    .tap(Mark.PLAYER_PILL) { app.linking = t }.padding(horizontal = 18.dp, vertical = 10.dp),
-                                style = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White))
-                        }
+                        NoLines(app, s.track, none = waiting == LyricsFor.None)
                     }
                 }
             }
@@ -1733,8 +1723,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             val chipsOn by live { chipsA > 0.004f }
             if (chipsOn) {
                 // "지금 시작" only when the lyrics' recording and the song differ by more than 4.5 s (old rule)
-                val dur = s.track?.durationMs ?: 0L
-                val nowChip = words != null && words.synced && words.srcDurationMs > 0 && dur > 0 && kotlin.math.abs(words.srcDurationMs - dur) > START_NOW_MS && off == 0L && marked < 0
+                val nowChip = startsElsewhere(words, s.track, off, marked)
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 // (LB1: the buttons stay and take their touches with the controls gone; only the plateau swallows then)
                 Chips(Modifier.at { lay.chips }.graphicsLayer { alpha = chipsA }, words?.hasPron == true, s.singOn, nowChip, startHere, motion, app, wide = { chipsWide.floatValue = it }) {
@@ -1928,7 +1917,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                   val g = way.value
                   val bar = g.bar ?: return@drawBehind
                   val x = bar.art.r + 10f - g.pane.l
-                  val cy = bar.bar.cy - g.pane.t
+                  val cy = bar.bar.cy - bar.lift - g.pane.t
                   val room = (bar.names ?: (bar.bar.r - 96f)) - bar.art.r - 10f
                   if (room >= 20f) {
                       text(measurer, song.title, x, cy - (if (tablet) 3f else 2.5f), room, if (tablet) 14.5f else 14f, Color.White.copy(alpha = g.barText), FontWeight.SemiBold)
@@ -2081,6 +2070,26 @@ private const val CHIP_H = Layout.CHIP_H
 private const val CHIP_R = CHIP_H * 0.32f
 
 internal const val START_NOW_MS = 4500L
+
+/** The lyrics' recording and the song [t] differ by more than that, and the user has not moved them: "지금 시작" shows (old rule). */
+internal fun startsElsewhere(words: com.oneuibook.siren.next.lyrics.Lyrics?, t: com.oneuibook.siren.next.state.Track?, off: Long, marked: Long): Boolean {
+    val dur = t?.durationMs ?: 0L
+    return words != null && words.synced && words.srcDurationMs > 0 && dur > 0 && kotlin.math.abs(words.srcDurationMs - dur) > START_NOW_MS && off == 0L && marked < 0
+}
+
+/** "가사 X · 번역 Y", or null. */
+internal fun sourceOf(c: android.content.Context, words: com.oneuibook.siren.next.lyrics.Lyrics): String? =
+    com.oneuibook.siren.next.lyrics.LyricsInfo.sourceLine(words, { c.getString(R.string.lyrics_top_lyrics, it) }, { c.getString(R.string.lyrics_top_trans, it) })
+
+/** In the place of a lyrics page's lines: they are looked for, or there are [none], with the way to link some to the song [t] yourself. */
+@Composable
+internal fun NoLines(app: SirenApp, t: com.oneuibook.siren.next.state.Track?, none: Boolean) {
+    LyricsWord(stringResource(if (none) R.string.lyrics_not_found else R.string.lyrics_looking), Modifier, LyricsStyle.ofSp(WAIT_SP), center = true)
+    if (none && t != null) BasicText(stringResource(R.string.lyrics_hook),
+        Modifier.padding(top = 18.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).testTag(TAG_LINK_LYRICS)
+            .tap(Mark.PLAYER_PILL) { app.linking = t }.padding(horizontal = 18.dp, vertical = 10.dp),
+        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+}
 /** The video's buttons end this far inside ⋮'s touch box: its dots stand in its middle. */
 private const val VIDEO_CHIP_IN = 2f
 /** The shade behind the raised lyric line follows its height from line to line over this. */
