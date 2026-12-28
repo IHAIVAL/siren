@@ -1,0 +1,5 @@
+2 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.CanvasEdgeVideoWholeCoverTest.held: java.lang.AssertionError: the long press was taken
+
+OUT
