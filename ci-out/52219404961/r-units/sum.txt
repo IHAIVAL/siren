@@ -1,0 +1,12 @@
+2951 run, 1 failed, 103 skipped
+
+com.oneuibook.siren.next.settings.ReleaseNotesTest.noNotesOfAnyVersionShowTheirMarks: java.lang.AssertionError: pc-v26.1228.1.md: -----
+
+OUT
+MEASURE PLAYER2-2 the cards made on the main thread with 5000 files: first 1.0 ms, then 0.4 ms
+MEASURE PERF-1 a row dragged over 4 others in a queue of 200: rows gone through 4 in 40 moves, 5.8 ms a move
+MEASURE LYRICSUI-6 lookups for 10 changes while one ran: 1
+MEASURE PLAY-3 5000 songs, 52 asked for at a tap: first 1.13 ms, then 0.01 ms
+MEASURE PLAY-3 10000 songs, 52 asked for at a tap: first 1.57 ms, then 0.01 ms
+MEASURE PERF-1 phone, a queue of 500: rows gone through in all 0, most in one frame 0, longest frame 20 ms, rows there 8
+MEASURE PERF-1 tablet, a queue of 500: rows gone through in all 11, most in one frame 11, longest frame 45 ms, rows there 11
