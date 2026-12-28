@@ -71,8 +71,8 @@ internal fun BrowseHost(
     beneath: () -> Boolean? = { false },
     /** Where the search field has a pill of its own at the foot of the search tab's pages (beside the standing bar): they end behind it. */
     field: PillPlace? = null,
-    /** The pages stand beside the library's column: how round the corners are at the band between them, dp ([ColumnGround], [PageTurn]). null: no column. */
-    beside: Float? = null,
+    /** The pages stand beside the library's column ([ColumnGround], [PageTurn]). */
+    beside: Boolean = false,
 ) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { if (Images.dir == null) Images.dir = File(ctx.cacheDir, "browse_img") }
@@ -96,7 +96,7 @@ internal fun BrowseHost(
         val flow = remember(m) { PageFlow(key, m.grow).also { m.flow = it } }
         flow.hz = LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
         flow.paused = paused
-        flow.beside = beside != null
+        flow.beside = beside
         flow.want(key)
         flow.keep(if (stack.isEmpty()) null else Shown(m.tab, stack.size - 1, stack.getOrNull(stack.size - 2)))
         LaunchedEffect(flow, beneath) { snapshotFlow(beneath).collect { b -> if (b != null) flow.beneath = b } }
@@ -193,7 +193,7 @@ internal fun BrowseHost(
                 } }
                 FrameStats.end(if (route == null) "root.compose" else "page.compose", t0)
             } } }
-            if (beside != null) ColumnGround(beside, look, wash, m.ground.takeIf { Ground.now == Ground.PICTURE }, pane)
+            if (beside) ColumnGround(look, wash, m.ground.takeIf { Ground.now == Ground.PICTURE }, pane)
             if (pick != null) PickBar(pick, pickBack, cover.takeIf { it.size >= 2 },
                 Modifier.align(Alignment.BottomCenter).pageStart(LocalPageHead.current).padding(remember(searchPad) { FootPadding(PaddingValues(horizontal = 12.dp)) { searchPad.calculateBottomPadding() + 10.dp } }),
                 onAdd = { m.finishPick() }, onCancel = { m.closeSearch() })

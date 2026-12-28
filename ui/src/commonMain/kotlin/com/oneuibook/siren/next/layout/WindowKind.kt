@@ -237,7 +237,7 @@ object SplitShare {
  * icons. The card takes back "내비게이션도 줄이지 않습니다" of 12-03 for this column alone.
  */
 object LibraryColumn {
-    /** The column with its names and as a rail, dp, the room round its card counted in. */
+    /** The column with its names and as a rail, dp. */
     const val NAMED_W = 264f
     const val RAIL_W = 76f
     /** The pages' area from which on it has its names: two thirds of the narrowest window that has the column. */

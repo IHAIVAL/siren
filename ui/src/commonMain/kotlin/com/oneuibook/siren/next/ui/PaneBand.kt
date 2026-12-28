@@ -9,8 +9,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 
 /**
  * The black band between two panes from [l] to [r] px, over both, from [t] down to [f]: at its head and foot it opens into their
- * round corners of [c] px, the right one's [corners] strong ([left]: the left pane's, where it is another). The one between the pages and the
- * player, and the one between the tablet's column and the pages.
+ * round corners of [c] px, the right one's [corners] strong ([left]: the left pane's, where it is another).
  */
 internal fun DrawScope.paneBand(path: Path, l: Float, r: Float, t: Float, f: Float, c: Float, corners: Float = 1f, left: Float = c) {
     drawRect(Color.Black, Offset(l, t), Size(maxOf(0f, r - l), f - t))

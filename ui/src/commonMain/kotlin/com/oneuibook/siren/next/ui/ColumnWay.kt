@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.PageHead
 import com.oneuibook.siren.next.browse.SplitMove
-import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.SplitShare
 import com.oneuibook.siren.next.layout.WindowKind
@@ -51,8 +50,6 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
 
     /** How much there is of the row that plays, along the window's foot ([PlayBar.shows]). */
     fun row(): Float = PlayBar.shows(open())
-    /** How far the column's foot is over the window's for that row, 0 .. 1: it goes down as long as the player opens, not in the few frames the row goes out in. */
-    fun foot(): Float = 1f - Layout.smooth(open().coerceIn(0f, 1f))
 
     /** How wide the column is, and a page beside it, in an [area] beside the player. */
     private fun side(area: Float): Float = LibraryColumn.width(LibraryColumn.names(area, lines))
