@@ -1,20 +1,31 @@
 {
  "tests": [
   {
-   "name": "why",
+   "name": "mine",
    "pre": "",
-   "args": ":next:behaviourDebugUnitTest --tests '*.ui.CiderMotionZzWhyTest' --tests '*.ui.CiderMotionZzWhyBarTest'"
+   "args": ":next:behaviourDebugUnitTest --tests '*.CiderMotionFoldColumnTest' --tests '*.CiderMotionFoldColumnWideTest'"
   },
   {
-   "name": "why-fix",
-   "pre": "git apply ci-fold/fix.patch",
-   "args": ":next:behaviourDebugUnitTest --tests '*.ui.CiderMotionZzWhyTest' --tests '*.ui.CiderMotionZzWhyBarTest'"
+   "name": "tab",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests '*.CiderMotionTabletFoldTest' --tests '*.ColumnShellTest' --tests '*.PlayBarShellTest' --tests '*.SidePaneShellTest'"
   },
   {
-   "name": "col-fix",
-   "pre": "git apply ci-fold/fix.patch",
-   "args": ":next:behaviourDebugUnitTest --tests '*.ui.ColumnShellTest' --tests '*.ui.CiderMotionTabletFoldTest'"
+   "name": "unit",
+   "pre": "",
+   "args": ":next:testDebugUnitTest"
   }
  ],
- "shots": []
+ "shots": [
+  {
+   "name": "u",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUltraTest",
+   "env": ""
+  },
+  {
+   "name": "w",
+   "test": "com.oneuibook.siren.next.ui.CiderMotionZzWideTest",
+   "env": ""
+  }
+ ]
 }
