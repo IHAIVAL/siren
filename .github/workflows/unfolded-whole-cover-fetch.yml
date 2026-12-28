@@ -17,7 +17,7 @@ jobs:
           RUN=$(head -1 ci-share/fetch.txt); mkdir -p "ci-out/$RUN" /tmp/a
           gh run download "$RUN" -D /tmp/a || true
           for d in /tmp/a/*/; do n=$(basename "$d"); mkdir -p "ci-out/$RUN/$n"
-            if [ -f "$d/log.txt" ]; then gzip -9c "$d/log.txt" > "ci-out/$RUN/$n/log.gz"; cp "$d"/sum.txt "$d"/err.txt "ci-out/$RUN/$n/" || true; else cp "$d"/* "ci-out/$RUN/$n/"; fi; done
+            if [ -f "$d/log.txt" ]; then gzip -9c "$d/log.txt" > "ci-out/$RUN/$n/log.gz"; cp "$d"/sum.txt "$d"/err.txt "ci-out/$RUN/$n/" || true; cp "$d"/*.png "ci-out/$RUN/$n/" || true; else cp "$d"/* "ci-out/$RUN/$n/"; fi; done
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f ci-out; git commit -q -m "CI: results of run $RUN" || exit 0
           for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && exit 0; sleep 5; done; exit 1

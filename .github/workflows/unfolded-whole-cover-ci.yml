@@ -78,9 +78,10 @@ jobs:
           print(f"::notice::{t} run, {f} failed, {s} skipped")
           PY
           grep -aE '^e: |went wrong|FAILED|BUILD' -A4 log.txt | head -80 > err.txt || true
+          cp next/build/outputs/ui-screens/video_whole_*.png . || true
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: 'r-${{ matrix.t.name }}', path: "*.txt", retention-days: 7 }
+        with: { name: 'r-${{ matrix.t.name }}', path: "*.[tp][xn][tg]", retention-days: 7 }
   shots:
     needs: plan
     if: needs.plan.outputs.shots != '[]'
