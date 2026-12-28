@@ -122,7 +122,7 @@ internal const val TAG_COLUMN = "library_column"
 internal const val TAG_COLUMN_PLACE = "library_column_place"
 internal const val TAG_COLUMN_SEARCH = "library_column_search"
 internal const val TAG_COLUMN_FIND = "library_column_find"
-/** The button that folds it to the rail and out again, ([ColumnFold]). */
+/** The button that folds it to the rail and out again ([ColumnFold]). */
 internal const val TAG_COLUMN_FOLD = "library_column_fold"
 /** One of the user's lists in it, the liked songs over them, and what plays of these. */
 internal const val TAG_COLUMN_LIST = "library_column_list"
@@ -335,7 +335,7 @@ private fun Names(s: ColumnShows, a: BrowseActions, list: LazyListState, modifie
                 val make = stringResource(R.string.upl_create)
                 Box(Modifier.size(48.dp).pressable(Press.ICON, { newPlaylist(m) }, make).semantics { contentDescription = make }, contentAlignment = Alignment.Center) { Icon(BIcon.PLUS, look.text2, Modifier.size(24.dp), size = 16f) }
                 val fold = stringResource(R.string.column_fold)
-                Box(Modifier.size(48.dp).testTag(TAG_COLUMN_FOLD).pressable(Press.ICON, s.turn, fold).semantics { contentDescription = fold }, contentAlignment = Alignment.Center) { Icon(BIcon.SIDEBAR, look.text2, Modifier.size(24.dp), size = 19f) }
+                Box(Modifier.size(48.dp).testTag(TAG_COLUMN_FOLD).pressable(Press.ICON, s.turn, fold).semantics { contentDescription = fold }, contentAlignment = Alignment.Center) { Icon(BIcon.COLUMN, look.text2, Modifier.size(24.dp), size = 19f) }
             }
         }
         item(key = "kinds") {
@@ -417,9 +417,9 @@ private fun Spot(s: ColumnShows, icon: BIcon, name: String, on: Boolean, tag: St
 @Composable
 private fun Unfold(s: ColumnShows) {
     val name = stringResource(R.string.column_unfold)
-    if (s.turns()) Spot(s, BIcon.SIDEBAR, name, false, TAG_COLUMN_FOLD, s.turn)
+    if (s.turns()) Spot(s, BIcon.COLUMN, name, false, TAG_COLUMN_FOLD, s.turn)
     else Box(Modifier.fillMaxWidth().height(52.dp).testTag(TAG_COLUMN_FOLD).semantics { contentDescription = name; disabled() }, contentAlignment = Alignment.Center) {
-        Icon(BIcon.SIDEBAR, s.look.text.copy(alpha = 0.3f), Modifier.size(24.dp), size = 20f)
+        Icon(BIcon.COLUMN, s.look.text.copy(alpha = 0.3f), Modifier.size(24.dp), size = 20f)
     }
 }
 

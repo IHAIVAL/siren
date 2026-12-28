@@ -18,7 +18,7 @@ import kotlin.math.PI
  * The browse pages' icons: Siren's own hand-drawn 24x24 icons (old Icons.java, no third-party assets), drawn the same way.
  * The player's glyphs stay in ui/Glyphs.kt.
  */
-enum class BIcon { HOME, EXPLORE, LIBRARY, SETTINGS, SEARCH, QUEUE, PROFILE, PLAY, PLAY_SMALL, PAUSE, MORE, MORE_V, LYRICS, SHUFFLE, LIST, CHEVRON, BACK, CHECK, REPEAT, REPEAT_ONE, DEVICE, NOTE, CLOCK, HEART, HEART_FILL, GLOBE, APPEARANCE, CONTENT, WAVE, DOWNLOAD, STORAGE, INFO, LOGOUT, ALBUM, ARTIST, CLOSE, PLUS, HEADPHONES, KEY, LINK, EXPAND, COLLAPSE, CHEVRON_UP, INFINITY, DRAG, VIDEO, RECAP, SLIDERS, PLAYLIST_GO, SPOTIFY, PRISM, SIDEBAR, UNIFIED, EYE, EYE_OFF, WATCH }
+enum class BIcon { HOME, EXPLORE, LIBRARY, SETTINGS, SEARCH, QUEUE, PROFILE, PLAY, PLAY_SMALL, PAUSE, MORE, MORE_V, LYRICS, SHUFFLE, LIST, CHEVRON, BACK, CHECK, REPEAT, REPEAT_ONE, DEVICE, NOTE, CLOCK, HEART, HEART_FILL, GLOBE, APPEARANCE, CONTENT, WAVE, DOWNLOAD, STORAGE, INFO, LOGOUT, ALBUM, ARTIST, CLOSE, PLUS, HEADPHONES, KEY, LINK, EXPAND, COLLAPSE, CHEVRON_UP, INFINITY, DRAG, VIDEO, RECAP, SLIDERS, PLAYLIST_GO, SPOTIFY, PRISM, SIDEBAR, COLUMN, UNIFIED, EYE, EYE_OFF, WATCH }
 
 /** [icon] drawn [size] wide in the middle of [modifier]'s box (size 0: the box's short side). */
 @Composable
@@ -523,6 +523,13 @@ internal object BIcons {
                 p.cubicTo(12.00f, 20.04f, 12.48f, 20.04f, 15.36f, 21.24f);
                 p.cubicTo(18.24f, 22.44f, 19.20f, 22.44f, 21.12f, 21.48f);
                 c.drawPath(p, P);
+            }
+            BIcon.COLUMN -> {
+                // (a window with a column at its left: the button that folds the library's)
+                stroke(1.8f);
+                R.set(2.5f, 4.5f, 21.5f, 19.5f);
+                c.drawRoundRect(R, 3.4f, 3.4f, P);
+                c.drawLine(9f, 4.5f, 9f, 19.5f, P);
             }
             BIcon.SIDEBAR -> {
                 // (the bottom bar: a screen with its bar along the bottom; it had no drawing and showed as an empty dot)
