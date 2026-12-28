@@ -1,0 +1,5 @@
+1 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.PlayBarShellTest.itsVolumeIsTheTablets: java.lang.IllegalStateException: max 15 now 0.46666667 out OutputDevice(id=local, name=, kind=THIS_PHONE, type=) remote -1 w Box(l=1196.0, t=834.0, r=1378.0, b=866.0) d 1.0 | tap 0.2 -> 0.46666667 then 0.46666667 open 0.0 | tap 0.5 -> 0.53333336 then 0.53333336 open 0.0 | tap 0.8 -> 0.8 then 0.8 open 0.0 | tap 1.0 -> 1.0 then 1.0 open 0.0 | press 0.2 -> 0.2 then 0.2 | press 0.8 -> 0.8 then 0.8
+
+OUT
