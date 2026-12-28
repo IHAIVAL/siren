@@ -1,0 +1,5 @@
+12 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.SidePaneShellTest.theSongsInfoRisesOverIt: java.util.NoSuchElementException: List contains no element matching the predicate.
+
+OUT
