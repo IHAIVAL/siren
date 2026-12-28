@@ -369,7 +369,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
     // player. The parts below have theirs where they are called, a function inside this one has none by itself)
     // (12-27: the second one comes and goes with the whole window, so the panes are there on that way too)
     Own {
-        val panes by live { kind == WindowKind.TABLET_SPLIT && motion.expand.value > 0f && steps.near }
+        val panes by live { (kind == WindowKind.TABLET_WIDE || kind == WindowKind.TABLET_SPLIT && motion.expand.value > 0f) && steps.near }
         motion.panes = panes
         val firstOpen by live { motion.lyrics.targetValue > 0.5f || motion.sheet.targetValue > 0.5f }
         androidx.compose.runtime.LaunchedEffect(panes, firstOpen) { if (!panes || !firstOpen) motion.dropSecond() }
@@ -515,7 +515,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         // the player's pane: everything in it is clipped to it, the mirror included
         // the song info comes up by a swipe where the player is one column (the split's pane beside the pages too: old
         // fullBleed side, b30 "곡 정보 안나온다고", diff item 34); elsewhere the strip brings it
-        val oneCol = !kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE
+        val oneCol = !kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE && kind != WindowKind.TABLET_WIDE
         val swipeUp = { oneCol || (kind.split && motion.expand.value <= 0.001f) }
         // (the app's theme, Settings > theme over the system's: old Ui.dark. The stage's background is made for it; Ally QA
         // 12-06, light theme: Next drew the dark one, browner and darker under the strip than old)
@@ -624,9 +624,11 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         // the lyrics), then the pages' own Back, then the player closes. The pages' handler is the later one, so it asks
         // here first: BrowseModel.backFirst)
         // (alone, what is open in the player is open beside the pages too while it is shut)
-        val held = { (motion.open.targetValue > 0f || alone) && (motion.inner || moves.flipTo > 0f) }
+        // (and what stands beside them with it down, [SidePane])
+        val held = { motion.asideFirst || (motion.open.targetValue > 0f || alone) && (motion.inner || moves.flipTo > 0f) }
         val inner = {
-            if (!held()) false
+            if (motion.asideFirst) { motion.asideBack(); true }
+            else if (!held()) false
             else { if (motion.sheet.targetValue <= 0f && moves.flipTo > 0f) moves.toggleFlip() else motion.backStep(); true }
         }
         androidx.compose.runtime.DisposableEffect(motion, moves) {
@@ -634,7 +636,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             app.browse.backHeld = held
             onDispose { app.browse.backFirst = null; app.browse.backHeld = null }
         }
-        Own { BackHandler(enabled = (motion.open.targetValue > 0f || alone && motion.inner) && menus?.open != true) { if (!inner()) motion.back(splits) } }
+        Own { BackHandler(enabled = (motion.open.targetValue > 0f || motion.asideFirst || alone && motion.inner) && menus?.open != true) { if (!inner()) motion.back(splits) } }
         val sNow by androidx.compose.runtime.rememberUpdatedState(s)
         val shownId = shown.track?.id
         val shownNow by androidx.compose.runtime.rememberUpdatedState(shownId)
@@ -1561,10 +1563,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                 // (old drawSourceLine / drawEndSource: "가사 X · 번역 Y" over the first line and under the last; a tap opens
                 // the source sheet. 0.0.9 feedback, "가사 맨위 맨 아래에 출처 표기 하는거 없음")
                 val ctxL = androidx.compose.ui.platform.LocalContext.current
-                val source = remember(words) {
-                    com.oneuibook.siren.next.lyrics.LyricsInfo.sourceLine(words,
-                        { ctxL.getString(R.string.lyrics_top_lyrics, it) }, { ctxL.getString(R.string.lyrics_top_trans, it) })
-                }
+                val source = remember(words) { sourceOf(ctxL, words) }
                 val openSource = { s.track?.let { app.lyricsInfo = it }; Unit }
                 val header: (@Composable () -> Unit)? = source?.let { t -> { LyricsSourceLine(t, top = true, onTap = openSource) } }
                 val footer: (@Composable () -> Unit)? = source?.let { t -> { LyricsSourceLine(t, top = false, onTap = openSource) } }
@@ -1698,16 +1697,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                         alpha = inK; translationY = if (lay.lyricsSlide != null) 0f else LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
                     }, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                        val none = waiting == LyricsFor.None
-                        LyricsWord(androidx.compose.ui.res.stringResource(if (none) R.string.lyrics_not_found else R.string.lyrics_looking),
-                            Modifier, LyricsStyle.ofSp(WAIT_SP), center = true)
-                        if (none) s.track?.let { t ->
-                            androidx.compose.foundation.text.BasicText(androidx.compose.ui.res.stringResource(R.string.lyrics_hook),
-                                Modifier.padding(top = 18.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                                    .background(Color.White.copy(alpha = 0.14f)).testTag(TAG_LINK_LYRICS)
-                                    .tap(Mark.PLAYER_PILL) { app.linking = t }.padding(horizontal = 18.dp, vertical = 10.dp),
-                                style = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White))
-                        }
+                        NoLines(app, s.track, none = waiting == LyricsFor.None)
                     }
                 }
             }
@@ -1729,8 +1719,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             val chipsOn by live { chipsA > 0.004f }
             if (chipsOn) {
                 // "지금 시작" only when the lyrics' recording and the song differ by more than 4.5 s (old rule)
-                val dur = s.track?.durationMs ?: 0L
-                val nowChip = words != null && words.synced && words.srcDurationMs > 0 && dur > 0 && kotlin.math.abs(words.srcDurationMs - dur) > START_NOW_MS && off == 0L && marked < 0
+                val nowChip = startsElsewhere(words, s.track, off, marked)
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 // (LB1: the buttons stay and take their touches with the controls gone; only the plateau swallows then)
                 Chips(Modifier.at { lay.chips }.graphicsLayer { alpha = chipsA }, words?.hasPron == true, s.singOn, nowChip, startHere, motion, app, wide = { chipsWide.floatValue = it }) {
@@ -1763,7 +1752,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             val queueEnd by live { if (asSheet) PANEL_SIDE else Layout.queueEnd(lay.panelAt, lay.more) }
             // (on the tablet the row starts on the line of what is under it, clear of the player's part: user 12-28 "랜범버튼이
             // 침범중이네". As far as the panel stands beside the cover, so that it goes along with the handle)
-            val queueIn = remember(kind) { if (kind == WindowKind.TABLET_SPLIT) ({ Layout.QUEUE_LETTERS * lay.stripWide }) else ({ 0f }) }
+            val queueIn = remember(kind) { if (kind.tablet) ({ Layout.QUEUE_LETTERS * lay.stripWide }) else ({ 0f }) }
             queueAhead.list(queueOn, queueNow)?.let { q ->
                 Box(Modifier.at { lay.sheetPanel }.placedWhen(queueOn).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }.panelPull(pull)) {
                     Queue(app, q, queueAhead.rows(queueOn), queueAhead.scroll, actions, top = if (asSheet) 4f else 0f,
@@ -1927,7 +1916,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                   val g = way.value
                   val bar = g.bar ?: return@drawBehind
                   val x = bar.art.r + 10f - g.pane.l
-                  val cy = bar.bar.cy - g.pane.t
+                  val cy = bar.bar.cy - bar.lift - g.pane.t
                   val room = (bar.names ?: (bar.bar.r - 96f)) - bar.art.r - 10f
                   if (room >= 20f) {
                       text(measurer, song.title, x, cy - (if (tablet) 3f else 2.5f), room, if (tablet) 14.5f else 14f, Color.White.copy(alpha = g.barText), FontWeight.SemiBold)
@@ -2066,11 +2055,12 @@ internal fun Chips(m: Modifier, hasPron: Boolean, singOn: Boolean, startNow: Boo
     // Sing | Aa | 지금 시작 | ☰ (the queue), 8dp apart, just above the small plateau
     Box(m, contentAlignment = Alignment.BottomEnd) {
         val d = LocalDensity.current.density
+        val lit = if (LocalInk.current.dark) 1f else 0f
         Row(Modifier.padding(end = Layout.CHIP_END.dp, bottom = Layout.CHIP_FOOT.dp).onSizeChanged { wide(it.width / d) }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (queue) IconChip(Glyph.LIST, "queue_btn") { motion.lyricsQueue() }
-            if (startNow) Chip(stringResource(R.string.lyrics_start_now), false, onClick = onStartNow)
-            Chip("Aa", false, square = true, onClick = onAa)
-            if (hasPron) Chip("Sing", singOn) { app.toggleSing() }
+            if (startNow) Chip(stringResource(R.string.lyrics_start_now), false, light = lit, onClick = onStartNow)
+            Chip("Aa", false, square = true, light = lit, onClick = onAa)
+            if (hasPron) Chip("Sing", singOn, light = lit) { app.toggleSing() }
         }
     }
 }
@@ -2080,6 +2070,26 @@ private const val CHIP_H = Layout.CHIP_H
 private const val CHIP_R = CHIP_H * 0.32f
 
 internal const val START_NOW_MS = 4500L
+
+/** The lyrics' recording and the song [t] differ by more than that, and the user has not moved them: "지금 시작" shows (old rule). */
+internal fun startsElsewhere(words: com.oneuibook.siren.next.lyrics.Lyrics?, t: com.oneuibook.siren.next.state.Track?, off: Long, marked: Long): Boolean {
+    val dur = t?.durationMs ?: 0L
+    return words != null && words.synced && words.srcDurationMs > 0 && dur > 0 && kotlin.math.abs(words.srcDurationMs - dur) > START_NOW_MS && off == 0L && marked < 0
+}
+
+/** "가사 X · 번역 Y", or null. */
+internal fun sourceOf(c: android.content.Context, words: com.oneuibook.siren.next.lyrics.Lyrics): String? =
+    com.oneuibook.siren.next.lyrics.LyricsInfo.sourceLine(words, { c.getString(R.string.lyrics_top_lyrics, it) }, { c.getString(R.string.lyrics_top_trans, it) })
+
+/** In the place of a lyrics page's lines: they are looked for, or there are [none], with the way to link some to the song [t] yourself. */
+@Composable
+internal fun NoLines(app: SirenApp, t: com.oneuibook.siren.next.state.Track?, none: Boolean) {
+    LyricsWord(stringResource(if (none) R.string.lyrics_not_found else R.string.lyrics_looking), Modifier, LyricsStyle.ofSp(WAIT_SP), center = true)
+    if (none && t != null) BasicText(stringResource(R.string.lyrics_hook),
+        Modifier.padding(top = 18.dp).clip(RoundedCornerShape(50)).background(LocalInk.current.copy(alpha = 0.14f)).testTag(TAG_LINK_LYRICS)
+            .tap(Mark.PLAYER_PILL) { app.linking = t }.padding(horizontal = 18.dp, vertical = 10.dp),
+        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = LocalInk.current))
+}
 /** The video's buttons end this far inside ⋮'s touch box: its dots stand in its middle. */
 private const val VIDEO_CHIP_IN = 2f
 /** The shade behind the raised lyric line follows its height from line to line over this. */
@@ -2256,13 +2266,13 @@ internal fun Queue(
         // "계속 재생" with where it plays from, and at its right the way to that playlist / album (old goBtn; diff item 31)
         Row(Modifier.fillMaxWidth().padding(start = (PANEL_SIDE + 14f).dp, top = 2.dp, end = (PANEL_SIDE + 4f).dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                BasicText(stringResource(R.string.continue_playing), style = TextStyle(color = Color.White, fontSize = 16.5.sp, fontWeight = FontWeight.Bold))
-                if (from.isNotEmpty()) BasicText(from, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(stringResource(R.string.continue_playing), style = TextStyle(color = LocalInk.current, fontSize = 16.5.sp, fontWeight = FontWeight.Bold))
+                if (from.isNotEmpty()) BasicText(from, style = TextStyle(color = LocalInk.current.copy(alpha = 0.6f), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val p = fromUri?.split(":")
             val type = p?.getOrNull(1)?.takeIf { p.size == 3 && (it == "playlist" || it == "album") }
             if (type != null) Row(
-                Modifier.background(Color(0x2EFFFFFF), RoundedCornerShape(50)).ciMark("queue_go").tap(Mark.PLAYER_PILL) {
+                Modifier.background(LocalInk.current.copy(alpha = 0.18f), RoundedCornerShape(50)).ciMark("queue_go").tap(Mark.PLAYER_PILL) {
                     leave()
                     // (b83 item 7: the playing song's album takes its cover along; the page drew the grey note until it had one)
                     val art = app.store.value.track?.takeIf { type == "album" && it.albumId == p[2] }?.artUrl
@@ -2270,13 +2280,13 @@ internal fun Queue(
                 }.padding(start = 11.dp, top = 6.dp, end = 12.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GlyphIcon(Glyph.PLAYLIST_GO, Color.White, Modifier.size(16.dp))
+                GlyphIcon(Glyph.PLAYLIST_GO, LocalInk.current, Modifier.size(16.dp))
                 BasicText(stringResource(if (type == "playlist") R.string.go_current_playlist else R.string.go_current_album), Modifier.padding(start = 5.dp),
-                    style = TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
+                    style = TextStyle(color = LocalInk.current, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
             }
         }
         if (rows.isEmpty()) BasicText(stringResource(R.string.queue_empty), Modifier.padding(horizontal = (PANEL_SIDE + 14f).dp, vertical = 10.dp),
-            style = TextStyle(color = Color(0x99FFFFFF), fontSize = 14.sp))
+            style = TextStyle(color = LocalInk.current.copy(alpha = 0.6f), fontSize = 14.sp))
     } }) { app.playFromQueue(it) }
     DeskSide(list)
 }
@@ -2298,8 +2308,8 @@ private const val AUTOPLAY = "autoplay"
 /** Old queue toggle: a 36dp capsule, white 16 % (on: white 90 % with dark ink), a 20dp glyph. */
 @Composable
 private fun Toggle(g: Glyph, on: Boolean, m: Modifier, onClick: () -> Unit) {
-    Box(m.height(36.dp).background(if (on) Color(0xE6FFFFFF) else Color(0x29FFFFFF), RoundedCornerShape(50)).tap(Mark.PLAYER_PILL, onClick = onClick),
-        contentAlignment = Alignment.Center) { GlyphIcon(g, if (on) Color(0xFF1C1C1E) else Color.White, Modifier.size(20.dp)) }
+    Box(m.height(36.dp).background(if (on) LocalInk.current.copy(alpha = 0.9f) else LocalInk.current.copy(alpha = 0.16f), RoundedCornerShape(50)).tap(Mark.PLAYER_PILL, onClick = onClick),
+        contentAlignment = Alignment.Center) { GlyphIcon(g, if (on) LocalInk.current.on else LocalInk.current, Modifier.size(20.dp)) }
 }
 
 /**

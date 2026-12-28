@@ -77,7 +77,7 @@
     <string name="news_own_t">自分の Siren どうしで</string>
     <string name="news_own_b">設定 &gt; マイSirenデバイス で接続した自分の端末が、同じ Wi-Fi にあるときに使えます。\n• 端末の音楽を別の端末に渡すと、そこにファイルがなくても再生します。\n• 曲のメニューの「別のデバイスに送る」でファイルをコピーします。\n• 自分で入れたカバーがすべての端末に出ます。「画面の見た目も揃える」をオンにすると、アプリの見た目も同じになります。\nすべての端末に新しいバージョンが必要です。</string>
     <string name="news_wide_t">タブレットと横画面</string>
-    <string name="news_wide_b">• タブレットを横にすると、左にプレイリストとアルバムが名前つきで並びます。プレーヤーを閉じると下に長い再生バーが出て、曲の一覧にはアルバムと長さも出ます。\n• その画面で歌詞やキューを開くと、プレーヤーと半分ずつになります。\n• スマートフォンを横にすると、下部バーが右側に立ち、アルバムとプレイリストが2列になります。</string>
+    <string name="news_wide_b">• タブレットを横にすると、左にプレイリストとアルバムが名前つきで並びます。プレーヤーを閉じると下に長い再生バーが出て、曲の一覧にはアルバムと長さも出ます。\n• 再生バーの歌詞やキューのボタンを押すと、それだけが右側に開きます。プレーヤーの中で開くと、プレーヤーと半分ずつになります。\n• スマートフォンを横にすると、下部バーが右側に立ち、アルバムとプレイリストが2列になります。</string>
     <string name="news_words_t">歌詞</string>
     <string name="news_words_b">• 同期歌詞は Apple Music のものを最初に使います。順番は 設定 &gt; 歌詞 で変えられます。\n• 長い行は、単語の途中ではなく言葉の切れ目で折り返します。\n• 翻訳が1文字のとき、その場所に発音が出ていたのを直しました。</string>
     <string name="news_try_t">試験中の機能</string>
@@ -194,4 +194,11 @@
     <string name="art_change_pool">ランダムに入れる種類</string>
     <string name="art_change_demo_hint">種類をタップするとここでプレビューします。ジャケットをタップするともう一度再生します。</string>
     <string name="art_change_note">スワイプで送るときは常に横へスライドします。スライドできない画面（歌詞・キューを開いているとき、2列表示）では、スライドは自動で進むときの種類を使います。</string>
+    <!-- the panel beside a tablet's page (SidePane) -->
+    <string name="side_now">再生中</string>
+    <string name="side_queue">再生待ち</string>
+    <string name="side_next">次の曲</string>
+    <string name="side_queue_open">再生待ちを開く</string>
+    <string name="side_info">曲情報</string>
+    <string name="side_whole">ウィンドウ全体で表示</string>
 </resources>

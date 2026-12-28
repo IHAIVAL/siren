@@ -228,7 +228,8 @@ data class PlayerLayout(
 
 /** Where the player grows out of: the music bar and the cover's picture on it (dp, the window's). */
 data class BarSpot(val bar: Box, val art: Box, /** Where the bar's names end; null: 96dp before its right end, as the music bar's do. */ val names: Float? = null,
-                   /** The song is named there. */ val words: Boolean = true, /** The corners of the player there; null: half the bar's height. */ val round: Float? = null)
+                   /** The song is named there. */ val words: Boolean = true, /** The corners of the player there; null: half the bar's height. */ val round: Float? = null,
+                   /** How much higher than on the music bar the names stand. */ val lift: Float = 0f)
 
 /**
  * The old lyrics view's two looks and its text insets (LyricsView pad / setBig / syncLyricsPlace): the phone's 26sp
@@ -434,6 +435,7 @@ object Layout {
         val full = win.box
         if (!kind.split) {
             return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = video).copy(pages = null)
+                .let { if (kind == WindowKind.TABLET_WIDE) it.copy(lyricsFoot = it.lyrics.b) else it }
         }
         // (the pages stay as they are under it, as beside it)
         if (alone) return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = video).copy(pages = full)
@@ -733,7 +735,7 @@ object Layout {
         return l.copy(
             pane = pane, frame = rest, scale = sc, cover = cover, sheet = sheetOf(cover), shape = lerp(1f, l.shape, k), paneR = if (k >= 0.999f) 0f else r,
             paneRL = if (k >= 0.999f) 0f else r,
-            paneAlpha = (k / opaqueAt(WindowKind.of(win), from)).coerceIn(0f, 1f), barText = if (from.words) 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)) else 0f, bar = BarSpot(bar, art),
+            paneAlpha = (k / opaqueAt(WindowKind.of(win), from)).coerceIn(0f, 1f), barText = if (from.words) 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)) else 0f, bar = BarSpot(bar, art, from.names, lift = from.lift),
         )
     }
 
@@ -774,7 +776,7 @@ object Layout {
         val top = if (pane.t <= 0.5f) win.insets.top else 0f
         val r0 = Classic.rest(pane.w, pane.h, top, win.insets.bottom, win.insets.gesture, inSplit, win.density,
             screenW = win.w, screenH = win.h, coverShare = if (kind == WindowKind.SHORT_SIDE && !inSplit) SHORT_SIDE_COVER
-                else if (kind == WindowKind.TABLET_SPLIT && !inSplit) TABLET_ONE_PANE else 0f, strip = stripOn, face = face, volume = volume, wide = wide)
+                else if (kind.tablet && !inSplit) TABLET_ONE_PANE else 0f, strip = stripOn, face = face, volume = volume, wide = wide)
         var r = r0.copy(cover = r0.cover.offset(pane.l, pane.t), card = r0.card.offset(pane.l, pane.t), strip = r0.strip.offset(pane.l, pane.t),
             preview = r0.preview.offset(pane.l, pane.t), more = r0.more.offset(pane.l, pane.t))
         // the 와이드 폴드 cover screen upright (user 12-05): the cover shrinks just enough that the plateau no longer covers
@@ -941,7 +943,7 @@ object Layout {
         var melt = 0f
         var pane2 = Box(0f, 0f, 0f, 0f)
         // (the tablet's full window; its pane beside the pages never stands in two columns, 12-25)
-        val tablet = kind == WindowKind.TABLET_SPLIT && r.form == Classic.Form.TWO_COL
+        val tablet = kind.tablet && r.form == Classic.Form.TWO_COL
         // (the tablet's cover column's right edge: the mirror fills it beside a cover made smaller, b68 Z3)
         var tabletCol = Float.NaN
         var tabletVis = 0f
@@ -964,8 +966,8 @@ object Layout {
             strip = h.strip
             // (beside the pages three stand side by side, and the cover ends where the player's part does: it melted out over
             // the queue's first button. User 12-28 "랜범버튼이 침범중이네")
-            val bleed = if (kind == WindowKind.TABLET_SPLIT) 0f else h.cover.w * Classic.LAND_BLEED_SHARE
-            melt = (if (kind == WindowKind.TABLET_SPLIT) TABLET_MELT else bleed) * l
+            val bleed = if (kind.tablet) 0f else h.cover.w * Classic.LAND_BLEED_SHARE
+            melt = (if (kind.tablet) TABLET_MELT else bleed) * l
             stage = Box(pane.l, pane.t, lerp(pane.r, left.r + bleed, l), pane.b)
             lyricsBox = Box(pane.r - half, lyricsTop, pane.r, pane.b - win.insets.bottom - 20f)
         } else if (r.form == Classic.Form.TWO_COL) {

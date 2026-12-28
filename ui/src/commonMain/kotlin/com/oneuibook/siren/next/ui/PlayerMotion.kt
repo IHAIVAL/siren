@@ -25,6 +25,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
+/** What the panel beside a tablet's page holds ([SidePane]); [panel]: the same in the player. */
+enum class SideTab(val panel: Panel?) { NOW(null), LYRICS(Panel.LYRICS), QUEUE(Panel.QUEUE) }
+
 /**
  * The player's movements (§2.2): four progress values, each moved by a finger or run to an end on a spring that takes the
  * finger's speed on, never past its end (no "또잉"). The layout reads [progress] every frame; nothing else animates positions.
@@ -37,6 +40,9 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
 
     /** The tablet's second pane: out past the right edge → a third of the window (old pane2K). */
     val pane2 = way(0f)
+
+    /** What stands beside the pages with the player down ([SidePane]): out past the window's right edge → in its place. */
+    val aside = way(0f)
 
     /** The lyrics page's floating controls: 1 shown, 0 gone ([ControlsClock] drives it; back to 1 whenever the lyrics are shut). */
     val controls = Animatable(1f)
@@ -72,6 +78,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     fun run(a: Animatable<Float, *>, to: Float, velocity: Float? = null): kotlinx.coroutines.Job {
         if (held === a) held = null
         com.oneuibook.siren.next.ci.FrameStats.moveAsked()
+        if (a === open && to > 0f) handOver()
         if (a === open && to == 0f && velocity == null && open.value >= 1f) before(by = "tap or back")
         // (the whole window taken for a panel goes with it, from the same frame: [grownFrom])
         if (to <= 0f) { if (a === expand) grownFrom = null else if (a === lyrics || a === sheet) stepBack(left(a)) }
@@ -158,6 +165,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
             a === sheet -> way("panel", "up", "down")
             a === expand -> way("whole window", "in", "out")
             a === pane2 -> way("second pane", "in", "out")
+            a === aside -> way("side pane", "in", "out")
             else -> way("player", "open", "close")
         }
     }
@@ -188,6 +196,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** A finger is down on the music bar: the player may open next ([ahead]). Lifted it says so with [touchOver]. */
     fun drawAhead() {
         touched = true
+        handOver()
         if (leaves || open.isRunning || aheadJob?.isActive == true || com.oneuibook.siren.next.look.Without.AHEAD.now) return
         aheadJob = scope.launch {
             val m = com.oneuibook.siren.next.ci.FrameStats.moveBegan("player drawn ahead")
@@ -275,6 +284,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     fun dragTo(a: Animatable<Float, *>, to: Float): kotlinx.coroutines.Job {
         val there = to.coerceIn(0f, 1f)
         if (held !== a) heldOpen = a.targetValue >= 1f
+        if (a === open && there > 0f) handOver()
         held = a; heldAt = there
         com.oneuibook.siren.next.ci.FrameStats.moveTouched(nameOf(a, null))
         Moving.step()
@@ -512,21 +522,56 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         if (!pick(Panel.QUEUE)) queueUp()
     }
 
-    /**
-     * Out of the row along a tablet's foot ([PlayBar]) with [p], the lyrics or the queue, open in it. Shut, nobody sees the
-     * player: [p] is there at once, and it grows to where it stands with it.
-     */
-    fun openWith(p: Panel) {
-        val words = p == Panel.LYRICS
-        if (open.value > 0f) {
-            if (!words) openQueue() else if (first() != Panel.LYRICS) toggleLyrics()
-            run(open, 1f)
-        } else scope.launch {
-            dropSecond(); info = false
-            lyrics.snapTo(if (words) 1f else 0f); sheet.snapTo(if (words) 0f else 1f)
-            // (the pane is as wide as that asks from the start: one way, not the pane's beside the player's)
-            lines?.takeIf { it.atFirst() }?.toSecond?.invoke(if (words) lyrics else sheet)
-            run(open, 1f)
+    // ---- beside the pages with the player down ([SidePane]): what plays, its lyrics or the queue, one at a time (user 12-28 "누른
+    // 것만 열기", "캔버스랑 앨범, 곡정보 볼수 있는 패널을 pc처럼")
+
+    /** The window has the place for it ([PlayBar.on]); the screen sets it. */
+    var asideFits by mutableStateOf(false)
+    /** The user has it open, whether it stands there now or not (another window, no song): told on to be kept ([asideKept]). */
+    var asideWanted by mutableStateOf(false)
+        private set
+    /** What it holds, or held last: it is still there on its way out. */
+    var asideHas by mutableStateOf(SideTab.NOW)
+        private set
+    /** The song's info stands over that. */
+    var asideInfo by mutableStateOf(false)
+        private set
+    /** What is open there; null: nothing, or on its way out. */
+    val asideOpen: SideTab? get() = asideHas.takeIf { aside.targetValue > 0.5f }
+    /** Back closes it before anything of the pages: it is open where the user sees it. */
+    val asideFirst: Boolean get() = asideFits && asideOpen != null && open.targetValue <= 0f
+    /** Who keeps [asideWanted] and [asideHas] for the next time. */
+    var asideKept: ((Boolean, SideTab) -> Unit)? = null
+
+    fun openAside(p: SideTab) { asideHas = p; asideInfo = false; asideWanted = true; asideKept?.invoke(true, p); run(aside, 1f) }
+
+    /** [p]'s button: opens it, or puts it in the place of what is open there; again, it closes. */
+    fun toggleAside(p: SideTab) { if (asideOpen == p && !asideInfo) shutAside() else openAside(p) }
+
+    fun shutAside() { asideWanted = false; asideKept?.invoke(false, asideHas); run(aside, 0f) }
+
+    fun showAsideInfo(on: Boolean) { asideInfo = on }
+
+    /** Back: the song's info first. */
+    fun asideBack() { if (asideInfo) asideInfo = false else shutAside() }
+
+    /** As it was left the last time ([wanted], [has]); it stands there with the first song. */
+    fun asideWas(wanted: Boolean, has: SideTab) { asideHas = has; asideWanted = wanted }
+
+    /** It stands there while there is a [song] to it; at once where nothing was seen without it. */
+    suspend fun asideStands(song: Boolean, atOnce: Boolean) {
+        val to = if (song && asideWanted) 1f else 0f
+        if (aside.targetValue == to) return
+        if (atOnce) aside.snapTo(to) else run(aside, to)
+    }
+
+    /** The player is about to come up over it: the lyrics or the queue open there are open in the player from the start. */
+    private fun handOver() {
+        val p = asideOpen ?: return
+        if (!asideFits || open.value > 0f || open.targetValue > 0f) return
+        scope.launch {
+            dropSecond(); info = false; infoOverQueue = false
+            lyrics.snapTo(if (p == SideTab.LYRICS) 1f else 0f); sheet.snapTo(if (p == SideTab.QUEUE) 1f else 0f)
         }
     }
 

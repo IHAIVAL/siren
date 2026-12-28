@@ -217,8 +217,8 @@ internal fun QueueRows(rows: List<Track>, now: Track?, edit: QueueEdit, there: B
             Row(Modifier.fillMaxWidth().graphicsLayer {
                 translationY = if (up) held.y else held.y + (held.rest - held.y) * back.value
                 if (up) { scaleX = 1.02f; scaleY = 1.02f }
-            }.rowFace().then(if (up) Modifier.background(Color(0xF0303036)) else Modifier).rowInside(), verticalAlignment = Alignment.CenterVertically) {
-                Song(rows[taken], mixed, there && taken < edit.count, Color(0x99FFFFFF), Modifier)
+            }.rowFace().then(if (up) Modifier.background(if (LocalInk.current.dark) Color(0xF0F4F4F6) else Color(0xF0303036)) else Modifier).rowInside(), verticalAlignment = Alignment.CenterVertically) {
+                Song(rows[taken], mixed, there && taken < edit.count, LocalInk.current.copy(alpha = 0.6f), Modifier)
             }
         }
     }
@@ -274,7 +274,7 @@ private fun QueueRow(i: Int, t: Track, edit: QueueEdit, held: Held, scope: Corou
         .rowInside(),
         verticalAlignment = Alignment.CenterVertically) {
         val drag = stringResource(R.string.lyrics_order_drag, t.title)
-        Song(t, mixed, there && mine, Color(if (grab == null) 0x33FFFFFF else 0x99FFFFFF),
+        Song(t, mixed, there && mine, LocalInk.current.copy(alpha = if (grab == null) 0.2f else 0.6f),
             if (grab == null) Modifier else Modifier.ciMark("queue_grip_$i").semantics { contentDescription = drag }.pointerInput(held, i) { grab.run { now() } })
     }
 }
@@ -290,10 +290,10 @@ private fun RowScope.Song(t: Track, mixed: Boolean, passed: Boolean, gripInk: Co
         if (mixed) Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp)) { SourceMarks(listOf(t.id.source), 18.dp) }
     }
     Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp).graphicsLayer { alpha = faint }) {
-        BasicText(t.title, style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BasicText(t.artist, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(t.title, style = TextStyle(color = LocalInk.current, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(t.artist, style = TextStyle(color = LocalInk.current.copy(alpha = 0.6f), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    AheadMark(ahead, Color(0x99FFFFFF))
+    AheadMark(ahead, LocalInk.current.copy(alpha = 0.6f))
     Box(Modifier.size(26.dp).then(grip), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DRAG, gripInk, Modifier.size(20.dp)) }
 }
 

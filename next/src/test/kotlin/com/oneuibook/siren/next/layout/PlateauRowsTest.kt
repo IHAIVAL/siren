@@ -414,4 +414,26 @@ class PlateauRowsTest {
         }
         ends { PlateauRows.of(395f, 0f, PlateauRows.Form(Classic.Form.PHONE_SIDE, 200f), fold = it) }
     }
+
+    /** The one row at the foot of a tablet, and of an unfolded phone on its side (873 and 933dp windows): nothing on anything else, the bar long, and where room is short the output's name is. */
+    @Test fun theOneRowHasRoomForAll() {
+        for (window in listOf(873f, 933f, 1200f, 1244f, 1280f, 1400f)) for (name in listOf(0f, 40f, 110f, 400f)) {
+            val w = window - 20f
+            val r = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, name = name))
+            val what = "$window, name $name"
+            fun b(p: Part) = r[p].box
+            val row = listOf(Part.COVER, Part.TITLE, Part.ACTIONS, Part.MORE, Part.ELAPSED, Part.BAR, Part.REMAIN, Part.WORDS, Part.QUEUE, Part.DEVICE)
+            for ((x, y) in row.zipWithNext()) assertTrue("$what: $x ${b(x)} then $y ${b(y)}", b(x).r <= b(y).l + 0.01f)
+            for (p in listOf(Part.SHUFFLE, Part.REPEAT)) assertTrue("$what: $p ${b(p)}", b(p).l >= b(Part.ELAPSED).l - 0.01f && b(p).r <= b(Part.REMAIN).r + 0.01f)
+            for (p in Part.entries.filter { r[it].alpha > 0f }) b(p).let { assertTrue("$what: $p $it", it.l >= 0f && it.r <= w && it.t >= 0f && it.b <= PlateauRows.LINE_H) }
+            assertTrue("$what: the names", b(Part.TITLE).w >= PlateauRows.LINE_NAMES - 0.01f)
+            // ("FLAC 24bit/192kHz", its service's mark and a remote's)
+            assertTrue("$what: the quality ${b(Part.QUALITY)}", b(Part.QUALITY).w >= 150f && b(Part.QUALITY).r <= b(Part.ELAPSED).l && b(Part.QUALITY).t >= b(Part.ARTIST).cy + 6f)
+            // (a third of the row until 12-28)
+            val was = (w * 0.34f).coerceIn(260f, 560f)
+            assertTrue("$what: the bar is longer: ${b(Part.REMAIN).r - b(Part.ELAPSED).l}, was $was", b(Part.REMAIN).r - b(Part.ELAPSED).l >= was + 40f)
+            val said = b(Part.DEVICE).w - PlateauRows.LINE_TOUCH
+            assertTrue("$what: the output's name $said", said <= name + 0.01f && said >= minOf(name, PlateauRows.LINE_DEVICE) - 0.01f)
+        }
+    }
 }

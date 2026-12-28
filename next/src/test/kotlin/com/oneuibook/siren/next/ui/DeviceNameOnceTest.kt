@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -130,17 +131,23 @@ class DeviceNameOnceTest : PlayerRig() {
         assertTrue("both kinds of page were there: $onTheLine, $elsewhere", onTheLine > 5 && elsewhere > 20)
     }
 
-    /** The PC's one row has the output's icon alone: the name is the quality line's. */
+    /** One row with the output's icon alone: the name is the quality line's; with the name by the icon it is there. */
     @Test fun theOneRow() {
         val s = PlayerState(track = Track(TrackId("ytm:abcdefghijk"), "Idol", "YOASOBI", durationMs = 213_000), playback = Playback(playing = false, durationMs = 213_000),
             output = OutputDevice("s1", name, OutputDevice.Kind.SIREN, "TABLET"), fileQuality = Quality("AAC", 256, 0, 0f))
         val row = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        row.setContent { Plateau(s, LBox(0f, 0f, 1100f, 96f), 0f, PlateauRows.Form(kind = Classic.Form.LINE), OutputLabel(name, Glyph.DEVICE_TABLET), Still, true) }
-        Frames.run(30)
-        val rt = find(row.window.decorView)!!
-        rt.measureAndLayoutForTest()
-        val n = under(rt.semanticsOwner.unmergedRootSemanticsNode)
-        assertEquals(emptyList<String>(), texts(n)); assertEquals("$name · AAC 256kbps", quality(n))
+        val room = mutableStateOf(0f)
+        row.setContent { Plateau(s, LBox(0f, 0f, 1100f, 96f), 0f, PlateauRows.Form(kind = Classic.Form.LINE, name = room.value), OutputLabel(name, Glyph.DEVICE_TABLET), Still, true) }
+        fun look(): List<SemanticsNode> {
+            Frames.run(30)
+            val rt = find(row.window.decorView)!!
+            rt.measureAndLayoutForTest()
+            return under(rt.semanticsOwner.unmergedRootSemanticsNode)
+        }
+        look().let { n -> assertEquals(emptyList<String>(), texts(n)); assertEquals("$name · AAC 256kbps", quality(n)) }
+        // (the tablet's row has the name by the icon, 12-28: the figures alone at the left)
+        room.value = 80f
+        look().let { n -> assertEquals(listOf(name), texts(n)); assertEquals("AAC 256kbps", quality(n)) }
     }
     private object Still : PlateauActions {
         override fun toggle() {}; override fun next() {}; override fun previous() {}; override fun seek(ms: Long) {}
