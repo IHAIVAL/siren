@@ -58,7 +58,9 @@ data class PlayerLayout(
     /** 1: the card folded to one row beside the strip (old two-column lyrics on a phone on its side: title, artist, time, ⏯). */
     val plateauFold: Float = 0f,
     /**
-     * 1: the small plateau ([PlateauRows.COMPACT_H]): the tablet's lyrics page and panes (2.0.0 b68 item 22, user
+     * 1: the small plateau ([PlateauRows.COMPACT_H]): the video over the whole window ([VideoPlace.big]), and the tablet's
+     * lyrics page and panes in a window too low or too narrow for the whole card ([Classic.columnCardFits]; user 12-28
+     * "축소판 이제 필요없지 않아?": in every one until then, 2.0.0 b68 item 22,
      * "축소 플래토 꺼내쓰자": the cover keeps its column's whole width, the card under it is the smaller one instead; 2.9.2:
      * the raised block's look, title and artist, no output; 2.9.5: that block scaled whole, [PlateauRows.COMPACT_SCALE]).
      */
@@ -922,6 +924,8 @@ object Layout {
         // (the tablet's cover column's right edge: the mirror fills it beside a cover made smaller, b68 Z3)
         var tabletCol = Float.NaN
         var tabletVis = 0f
+        // (its column holds only the small plateau, [Classic.columnCardFits])
+        var small = false
         if (r.form == Classic.Form.V4) {
             // (b30, user "5:5도 안맞잖아" / "이 상황에서는 걍 커버랑 같은 화면을 렌더하면 되는건데": the left half is the cover
             // screen's player, the same one-column composition the split's pane shows, laid out for that half; the lyrics
@@ -955,12 +959,18 @@ object Layout {
                 // (user "축소 플래토 꺼내쓰자": the cover keeps the column's whole width; the card is the small plateau (no
                 // title rows) to make the room. Only a window too short even for that still stands the cover smaller,
                 // centred, the mirror at its sides)
+                // (user 12-28 "여기 플레이어 디자인 축소판 이제 필요없지 않아?": the whole card, the one that stands under the cover
+                // beside the pages ([Classic.Form.V4]), with one pane and with two, the cover as large as the room over it;
+                // the small plateau only in a window that has no room for it)
                 val vis = half * Classic.LAND_BLEED_SHARE
                 val cardX = pane.l + FLOAT
                 val cardW = half - 2f * FLOAT
-                val cardH = PlateauRows.compactH(p.pane2)
                 // (§1: the strip off, the card's foot on its line, the strip's box under it, hidden)
                 val dock = if (r.stripOn) r.strip.h + Classic.STRIP_DOCK_GAP else 0f
+                small = !Classic.columnCardFits(pane.w * TABLET_ONE_PANE, pane.w / 3f - 2f * FLOAT, stripB - dock - top, r.volume)
+                fun cardHAt(two: Float) = if (small) PlateauRows.compactH(two) else Classic.v4CardH(r.volume)
+                val cardH = cardHAt(p.pane2)
+                if (!small) formTo = PlateauRows.Form(Classic.Form.V4, cardH, bare = !r.stripOn, volume = r.volume)
                 card = Box(cardX, stripB - dock - cardH, cardX + cardW, stripB - dock)
                 strip = Box(cardX, card.b + Classic.STRIP_DOCK_GAP, cardX + cardW, card.b + Classic.STRIP_DOCK_GAP + r.strip.h)
                 // (user 12-28 "전체화면에서 3분할갈때 앨범이미지 덜컹임": the room over the cover comes all at once, none under
@@ -969,7 +979,7 @@ object Layout {
                 // two; between them the cover goes straight from the one to the other, its size and its place as one)
                 fun coverAt(two: Float): Box {
                     val col = pane.w * lerp(TABLET_ONE_PANE, 1f / 3f, two)
-                    val cardT = card.b - PlateauRows.compactH(two)
+                    val cardT = card.b - cardHAt(two)
                     val room = cardT - Classic.STAGE_CARD_GAP - top
                     val size = minOf(col, maxOf(col * 0.5f, room))
                     val band = Classic.floorPx(Classic.autoTopBand(maxOf(0f, room - size), 0.5f, 0f, Classic.TOP_SHARE_MIN_FREE), win.density)
@@ -1097,7 +1107,7 @@ object Layout {
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
             cover = picture.cover, sheet = sheetOf(picture.cover), shape = picture.shape,
-            plateau = lerp(restCard, card, l), plateauFold = fold, plateauCompact = if (tablet) l else 0f, plateauNarrow = if (tablet) p.pane2 else 0f,
+            plateau = lerp(restCard, card, l), plateauFold = fold, plateauCompact = if (small) l else 0f, plateauNarrow = if (small) p.pane2 else 0f,
             form = if (l >= 1f) formTo else form, formTo = formTo, formK = if (l >= 1f) 0f else l,
             // (b30, user "가사창 계속 재생창 위 버튼 전부 겹쳐짐": the queue opened from the lyrics takes their place in the right
             // column, as old setPanel(2) did; the lyrics and their buttons go while it comes, and come back as it goes)
