@@ -1938,10 +1938,10 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         // (parked in the full window: the grip alone, no band; old user 12-03 "펼치면 핸들만 남아야지. 바는 왜남아")
         Own {
             val banded by live { lay.band != null }
-            if (banded && !wholeWindow && steps.band) SplitBand { way.value }
+            if (banded && !wholeWindow && steps.band) SplitBand(app.browse.cards) { way.value }
         }
         Own { val handled by live { lay.handle != null }; if (handled && steps.band) {
-            Handle(Modifier.placed { way.value.handle ?: LBox(0f, 0f, 0f, 0f) }.ciMark("handle").graphicsLayer { alpha = way.value.bandAlpha }, win, motion, { shareNow() },
+            Handle(Modifier.placed { way.value.handle ?: LBox(0f, 0f, 0f, 0f) }.ciMark("handle").graphicsLayer { alpha = way.value.bandAlpha }, win, motion, { shareNow() }, light = app.browse.cards.light,
                 touch = steps.touch,
                 onGrab = { shareBack.held = true; dragging = true; shareGlide.job?.cancel(); shareGlide.to = null; shareGlide.from = null; picked = shareNow().takeIf { widen.way != null } ?: picked; widen.drop(); holdForm(true); motion.forgetGrown()
                     if (motion.expand.value <= 0f) { shareBack.on = true; shareBack.value = picked } },
@@ -2300,12 +2300,12 @@ private fun Toggle(g: Glyph, on: Boolean, m: Modifier, onClick: () -> Unit) {
 }
 
 /**
- * The black band between the pages and the player, over both: at its head and foot it opens into the panes' round corners
+ * The band between the pages and the player, over both, in the colours of what the two lie on ([ground]; black until 12-28): at its head and foot it opens into the panes' round corners
  * (3.8.0, [PlayerLayout.bandR]). Drawn over the panes, not cut out of them: whatever a pane shows there, a clip's
  * TextureView, the mirror, the glow, the bottom bar, a sheet, ends on the one curve, and no pane needs a clip for it.
  */
 @Composable
-private fun SplitBand(now: () -> PlayerLayout) {
+private fun SplitBand(ground: com.oneuibook.siren.next.browse.CardsGround, now: () -> PlayerLayout) {
     val path = remember { androidx.compose.ui.graphics.Path() }
     Box(Modifier.fillMaxSize().drawBehind {
         val lay = now()
@@ -2313,7 +2313,7 @@ private fun SplitBand(now: () -> PlayerLayout) {
         // (on whole pixels, as the panes beside it are placed)
         fun px(v: Float) = kotlin.math.round(v * density)
         val l = px(b.l); val t = px(b.t); val r = px(lay.pane.l); val f = px(b.b)
-        paneBand(path, l, r, t, f, lay.bandR * density, corners = lay.bandCorner, left = lay.bandRL * density)
+        paneBand(ground.at(l, size.height), path, l, r, t, f, lay.bandR * density, corners = lay.bandCorner, left = lay.bandRL * density)
     })
 }
 
@@ -2322,7 +2322,7 @@ private fun SplitBand(now: () -> PlayerLayout) {
  * tablet the band first moves the split (remembered), and covers the pages past the largest share (§3.5).
  */
 @Composable
-private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: () -> Float, touch: Boolean = true, onGrab: () -> Unit, onDrop: () -> Unit,
+private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: () -> Float, light: Boolean, touch: Boolean = true, onGrab: () -> Unit, onDrop: () -> Unit,
                    onRelease: (Float) -> Unit = {}, onShare: (Float) -> Unit) {
     val grab by androidx.compose.runtime.rememberUpdatedState(onGrab)
     val drop by androidx.compose.runtime.rememberUpdatedState(onDrop)
@@ -2387,14 +2387,15 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
         contentAlignment = Alignment.Center,
     ) {
         // resting on the band a 4 x 24dp pill at half white; parked over the player (no band under it) 5 x 36 at 0.85
-        // with a dark rim so a light cover does not hide it (old user 12-03 "있는데 눈에 안보이는듯"); held 6 x 48, nearly white
+        // with a dark rim so a light cover does not hide it (old user 12-03 "있는데 눈에 안보이는듯"); held 6 x 48, nearly white.
+        // On a [light] band it is dark
         val kk = k.coerceIn(0f, 1.2f)
         val len = (if (parked) 36f else 24f) + 24f * kk
         val gw = (if (parked) 5f else 4f) + 2f * kk
         val rest = if (parked) 0.85f else 0.5f
         val a = rest + (0.9f - rest).coerceAtLeast(0f) * kk.coerceIn(0f, 1f)
         if (parked) Box(Modifier.size((gw + 3f).dp, (len + 3f).dp).background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(((gw + 3f) / 2f).dp)))
-        Box(Modifier.size(gw.dp, len.dp).background(Color.White.copy(alpha = a), RoundedCornerShape((gw / 2f).dp)))
+        Box(Modifier.size(gw.dp, len.dp).background(if (light && !parked) Color.Black.copy(alpha = 0.7f * a) else Color.White.copy(alpha = a), RoundedCornerShape((gw / 2f).dp)))
     }
 }
 

@@ -3,16 +3,16 @@ package com.oneuibook.siren.next.ui
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 
 /**
- * The black band between two panes from [l] to [r] px, over both, from [t] down to [f]: at its head and foot it opens into their
+ * The band between two panes from [l] to [r] px in [paint], over both, from [t] down to [f]: at its head and foot it opens into their
  * round corners of [c] px, the right one's [corners] strong ([left]: the left pane's, where it is another).
  */
-internal fun DrawScope.paneBand(path: Path, l: Float, r: Float, t: Float, f: Float, c: Float, corners: Float = 1f, left: Float = c) {
-    drawRect(Color.Black, Offset(l, t), Size(maxOf(0f, r - l), f - t))
+internal fun DrawScope.paneBand(paint: Brush, path: Path, l: Float, r: Float, t: Float, f: Float, c: Float, corners: Float = 1f, left: Float = c) {
+    drawRect(paint, Offset(l, t), Size(maxOf(0f, r - l), f - t))
     // the four corners, each the square between a pane's corner and its arc
     for (side in 0..1) {
       val q = if (side == 0) left else c
@@ -31,6 +31,6 @@ internal fun DrawScope.paneBand(path: Path, l: Float, r: Float, t: Float, f: Flo
         path.arcTo(Rect(cx - q, cy - q, cx + q, cy + q), if (side == 0) 0f else 180f, 90f * sx * sy, false)
         path.close()
       }
-      drawPath(path, Color.Black, alpha = k)
+      drawPath(path, paint, alpha = k)
     }
 }

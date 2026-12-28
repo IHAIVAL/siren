@@ -60,6 +60,8 @@ fun Modifier.glass(
     rawTint: Boolean = false,
     /** What a frame record takes this one's blur out by, next to [Without.BLUR]. */
     part: Without? = null,
+    /** The light theme's hairline round it. */
+    rim: Boolean = true,
 ): Modifier {
     val blurred = back != null && (!moving || Glass.movingBlurOk) && !Without.BLUR.now && part?.now != true
     val a = rememberUpdatedState(alpha)
@@ -84,7 +86,7 @@ fun Modifier.glass(
                 c.androidCanvas.drawPath(outline.path().asAndroidPath(), p)
             }
             drawContent()
-            if (!dark) drawOutline(outline, Color(0x12000000).copy(alpha = 0x12 / 255f * k), style = Stroke(max(1f, Glass.HAIRLINE * density)))
+            if (!dark && rim) drawOutline(outline, Color(0x12000000).copy(alpha = 0x12 / 255f * k), style = Stroke(max(1f, Glass.HAIRLINE * density)))
         }
         .clip(shape)
         // (the blur runs on the smallest copy Haze offers, half a side: the old Glass blurred a quarter-size copy, and
@@ -116,8 +118,8 @@ fun Modifier.glass(
 @Composable
 fun Modifier.frosted(
     back: HazeState?, shape: Shape, dark: Boolean,
-    alpha: () -> Float = { 1f }, moving: Boolean = true, wash: List<Int>? = null, shadow: Float = 0.16f, part: Without? = null,
-): Modifier = glass(back, shape, Glass.barTint(dark), dark, Glass.MIN_BLUR, alpha, moving, wash, shadow = shadow, part = part)
+    alpha: () -> Float = { 1f }, moving: Boolean = true, wash: List<Int>? = null, shadow: Float = 0.16f, part: Without? = null, rim: Boolean = true,
+): Modifier = glass(back, shape, Glass.barTint(dark), dark, Glass.MIN_BLUR, alpha, moving, wash, shadow = shadow, part = part, rim = rim)
 
 /** What [glass] surfaces lie over: recorded into [back] as it is drawn. */
 @Composable

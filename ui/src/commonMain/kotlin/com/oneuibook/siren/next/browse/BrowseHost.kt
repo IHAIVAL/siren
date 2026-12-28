@@ -71,8 +71,8 @@ internal fun BrowseHost(
     beneath: () -> Boolean? = { false },
     /** Where the search field has a pill of its own at the foot of the search tab's pages (beside the standing bar): they end behind it. */
     field: PillPlace? = null,
-    /** The pages stand beside the library's column ([ColumnGround], [PageTurn]). */
-    beside: Boolean = false,
+    /** The pages stand beside the library's column ([ColumnGround], [PageTurn]): how round their corners are there, dp. null: no column. */
+    beside: Float? = null,
 ) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { if (Images.dir == null) Images.dir = File(ctx.cacheDir, "browse_img") }
@@ -83,6 +83,8 @@ internal fun BrowseHost(
     val look = Look(dark, accent ?: m.app.accent(ctx, dark, accentKey, m.coverAccent).also { rgb.hashCode() })
     val holder = rememberSaveableStateHolder()
     val wash = rememberWash(if (Ground.now == Ground.COLOUR) cover else emptyList(), dark) { Ground.strength / Ground.FULL.toFloat() }
+    // (the playing cover as the ground: in its colours)
+    m.cards.Tell(if (Ground.now == Ground.PICTURE) rememberWash(cover, dark) else wash, look)
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
     CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu, LocalTileGrow provides m.grow, LocalHomeWash provides wash) {
         val stack = m.stack()
@@ -96,7 +98,7 @@ internal fun BrowseHost(
         val flow = remember(m) { PageFlow(key, m.grow).also { m.flow = it } }
         flow.hz = LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
         flow.paused = paused
-        flow.beside = beside
+        flow.beside = beside != null
         flow.want(key)
         flow.keep(if (stack.isEmpty()) null else Shown(m.tab, stack.size - 1, stack.getOrNull(stack.size - 2)))
         LaunchedEffect(flow, beneath) { snapshotFlow(beneath).collect { b -> if (b != null) flow.beneath = b } }
@@ -193,7 +195,7 @@ internal fun BrowseHost(
                 } }
                 FrameStats.end(if (route == null) "root.compose" else "page.compose", t0)
             } } }
-            if (beside) ColumnGround(look, wash, m.ground.takeIf { Ground.now == Ground.PICTURE }, pane)
+            if (beside != null) ColumnGround(beside, look, wash, m.ground.takeIf { Ground.now == Ground.PICTURE }, pane)
             if (pick != null) PickBar(pick, pickBack, cover.takeIf { it.size >= 2 },
                 Modifier.align(Alignment.BottomCenter).pageStart(LocalPageHead.current).padding(remember(searchPad) { FootPadding(PaddingValues(horizontal = 12.dp)) { searchPad.calculateBottomPadding() + 10.dp } }),
                 onAdd = { m.finishPick() }, onCancel = { m.closeSearch() })

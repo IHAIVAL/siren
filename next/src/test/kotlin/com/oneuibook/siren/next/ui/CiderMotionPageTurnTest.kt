@@ -56,6 +56,8 @@ class CiderMotionPageTurnTest : TabletRig() {
             for (s in still) { var off = 0; var yy = 2f; while (yy < h - 2f) { var x = s.l + 0.5f; while (x < s.r) { if (apart(l.at(x, yy), from.at(x, yy)) > 9) off++; x += 2f }; yy += 4f }
                 must(off == 0) { "$name, frame $i: under the column another in $off places at ${s.l}" } }
             for (y in listOf(1f, h * 0.3f, h * 0.5f, h - 1f)) for (dx in listOf(-2f, -0.5f, 0.5f, 2f)) must(light(l.at(start + dx, y)) > 60f) { "$name, frame $i: black at the column's edge, $dx at $y" }
+            // (behind the page's round corner the column goes on, and the page begins past it)
+            must(apart(l.at(start + 1.5f, 1.5f), l.at(start - 5f, 1.5f)) <= 24) { "$name, frame $i: another thing behind the corner, ${apart(l.at(start + 1.5f, 1.5f), l.at(start - 5f, 1.5f))}" }
         }
         must(between >= 8) { "$name: only $between frames of the way are seen" }
     }

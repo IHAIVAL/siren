@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.hypot
 import kotlin.math.pow
@@ -83,6 +84,19 @@ object AlbumWash {
             u to color.copy(alpha = color.alpha * a * q * q)
         }
         return Brush.radialGradient(*stops, center = center, radius = maxOf(1f, r))
+    }
+
+    /** What [albumWash] looks like at ([x], [y]) of a page [w] by [h] px on [bg], its glows still. */
+    fun at(cols: List<Color>, dark: Boolean, bg: Color, x: Float, y: Float, w: Float, h: Float): Color {
+        val first = cols.firstOrNull { it.alpha > 0f } ?: return bg
+        val diag = hypot(w, h); val a = if (dark) ALPHA_DARK else ALPHA_LIGHT
+        fun Color.on(under: Color, strong: Float) = copy(alpha = alpha * strong).compositeOver(under)
+        fun Color.lit(under: Color, strong: Float, cx: Float, cy: Float, r: Float): Color {
+            val u = hypot(x - cx, y - cy) / r
+            return if (u >= 1f) under else on(under, strong * (1f - u * u) * (1f - u * u))
+        }
+        val cast = first.on(bg, if (dark) BASE_DARK else BASE_LIGHT)
+        return cols[2].lit(cols[1].lit(cols[0].lit(cast, a, w * 0.10f, 0f, diag * 0.95f), a, w * 0.95f, h, diag * 0.90f), a * 0.75f, w, h * 0.42f, diag * 0.55f)
     }
 }
 
