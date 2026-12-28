@@ -1,0 +1,5 @@
+330 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.share.ShareCardTest.japaneseBreaksAfterItsParticle: java.lang.AssertionError: 808 expected:<[輝いて消えないものに, 手を伸ばして]> but was:<[輝いて消えないものに手を伸ばして]>
+
+OUT
