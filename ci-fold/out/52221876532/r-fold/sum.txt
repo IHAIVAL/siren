@@ -1,0 +1,11 @@
+10 run, 4 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.CiderMotionFoldColumnWideTest.heldAndLetGo: java.lang.AssertionError: nothing is composed for the finger expected:<26> but was:<29>
+
+com.oneuibook.siren.next.ui.CiderMotionFoldColumnWideTest.flungAndTurnedRound: java.lang.AssertionError: the column is gone on the way expected null, but was:<1.0>
+
+com.oneuibook.siren.next.ui.CiderMotionFoldColumnTest.heldAndLetGo: java.lang.AssertionError: nothing is composed for the finger expected:<23> but was:<25>
+
+com.oneuibook.siren.next.ui.CiderMotionFoldColumnTest.flungAndTurnedRound: java.lang.AssertionError: the column is gone on the way expected null, but was:<1.0>
+
+OUT
