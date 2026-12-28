@@ -2,44 +2,24 @@
  "tests": [],
  "shots": [
   {
-   "name": "nu",
+   "name": "au",
    "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest",
-   "env": "export CARDS=now ST_ONLY=rest,card,three"
+   "env": "git apply ci-tab/lyr.patch && export CARDS=empty ST_ONLY=lyr LYR=card"
   },
   {
-   "name": "nn",
+   "name": "an",
    "test": "com.oneuibook.siren.next.ui.CiderMotionZzNightTest",
-   "env": "export CARDS=now ST_ONLY=rest,card"
+   "env": "git apply ci-tab/lyr.patch && export CARDS=empty ST_ONLY=lyr LYR=card"
   },
   {
-   "name": "eu",
+   "name": "bu",
    "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest",
-   "env": "export CARDS=empty ST_ONLY=rest,card,three,whole,task"
+   "env": "git apply ci-tab/lyr.patch && export CARDS=empty ST_ONLY=lyr LYR=ground"
   },
   {
-   "name": "en",
+   "name": "bn",
    "test": "com.oneuibook.siren.next.ui.CiderMotionZzNightTest",
-   "env": "export CARDS=empty ST_ONLY=rest,card,three"
-  },
-  {
-   "name": "gu",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest",
-   "env": "export CARDS=edge ST_ONLY=rest,card,three"
-  },
-  {
-   "name": "gn",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzNightTest",
-   "env": "export CARDS=edge ST_ONLY=rest,card"
-  },
-  {
-   "name": "fu",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest",
-   "env": "export CARDS=empty ST_ONLY=band"
-  },
-  {
-   "name": "eg",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzBigTest",
-   "env": "export CARDS=empty ST_ONLY=rest,card,three"
+   "env": "git apply ci-tab/lyr.patch && export CARDS=empty ST_ONLY=lyr LYR=ground"
   }
  ]
 }
