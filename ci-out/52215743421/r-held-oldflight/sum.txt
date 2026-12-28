@@ -1,0 +1,5 @@
+1 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.CanvasEdgeVideoWholeCoverHeldTest.held: java.lang.AssertionError: from the whole picture: [2105, 2105, 2169, 2241, 1803, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+OUT
