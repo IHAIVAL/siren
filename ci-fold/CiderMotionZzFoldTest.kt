@@ -246,10 +246,11 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
         still(set + "_open_home")
         part("album") { openAlbum(); still(set + "_open_album"); home() }
         part("whole") { at(1f); settle(1200); still(set + "_whole"); at(0f); settle(1200) }
-        part("slim") { fold(true); still(set + "_slim_home"); fold(false) }
         for ((tag, share) in listOf("a" to 0.5f, "b" to 0.4f, "c" to 1f / 3f)) part(tag) {
             look(com.oneuibook.siren.next.settings.Looks.FOLD_COLUMN, false); settle(900); SidePane.FOLD_SHARE = share
+            say("$tag switch off: open=${motion.open.value} kind=${kind()}")
             look(com.oneuibook.siren.next.settings.Looks.FOLD_COLUMN, true); settle(900)
+            say("$tag switch on: open=${motion.open.value} kind=${kind()}"); at(0f); settle(900); say("$tag down: open=${motion.open.value}")
             if (tag == "a") { motion.openAside(SideTab.NOW); for (i in 1..14) { Frames.run(16); if (i % 3 == 0) stillNow(set + "_way_$i") } }
             motion.openAside(SideTab.NOW); settle(1500); say("$tag room=${SidePane.room(spec())} box=${SidePane.box(spec())}"); still(set + "_" + tag + "_now")
             motion.openAside(SideTab.LYRICS); settle(1500); beat(8); still(set + "_" + tag + "_lyrics")
@@ -258,8 +259,9 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
                 motion.openAside(SideTab.LYRICS); settle(1500); beat(8); still(set + "_" + tag + "_albumlyrics"); home() }
             if (tag == "a") { motion.openAside(SideTab.NOW); settle(900); tapTag(ColumnButton.TAG); still(set + "_over"); back(); settle(900)
                 liked(); still(set + "_a_liked"); home() }
-            motion.shutAside(); settle(1200)
+            motion.shutAside(); settle(1200); say("$tag shut: open=${motion.open.value}")
         }
+        part("slim") { at(0f); settle(900); fold(true); say("slim: open=${motion.open.value}"); still(set + "_slim_home"); motion.openAside(SideTab.NOW); settle(1500); still(set + "_slim_now"); motion.shutAside(); settle(1200); fold(false); say("unfold: open=${motion.open.value} stack=${app.browse.stack()}") }
     }
     /** What is there on this very frame. */
     private fun stillNow(name: String) {
