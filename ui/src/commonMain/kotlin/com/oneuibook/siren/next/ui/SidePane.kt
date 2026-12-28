@@ -63,6 +63,7 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.LocalPagesCovered
 import com.oneuibook.siren.next.browse.collectWhileSeen
 import com.oneuibook.siren.next.browse.pageLine
+import com.oneuibook.siren.next.layout.BarSpot
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.Cards
 import com.oneuibook.siren.next.layout.Layout
@@ -108,6 +109,16 @@ internal object SidePane {
         else Cards.side(win).let { (win.w - SplitShare.BAND - 2 * it) * FOLD_SHARE + SplitShare.BAND + it }
     const val FOLD_SHARE = 0.5f
     fun box(win: WindowSpec): LBox = LBox(win.w - room(win) + SplitShare.BAND, Cards.top(win), win.w - Cards.side(win), PlayBar.box(win).t)
+
+    /**
+     * Where the player comes from and goes back to: the row that plays ([row]); on a foldable with the cover standing here, this, so that
+     * it widens to the left out of it with the one cover, as the split did into the whole window (user 12-29 07:56 KST "옆으로 펴지는것도
+     * 있던거 쓰면 되지 않나"; it came up from the row over this, the same cover seen twice).
+     */
+    fun from(motion: PlayerMotion, win: WindowSpec, row: BarSpot): BarSpot =
+        if (motion.asideOpen == SideTab.NOW && !motion.asideInfo && com.oneuibook.siren.next.layout.LibraryColumn.leaves(win)) spot(win) else row
+    fun spot(win: WindowSpec): BarSpot = box(win).let { b -> minOf(b.w, b.h).let { side ->
+        BarSpot(b, LBox.ltwh(b.cx - side / 2f, b.cy - side / 2f, side, side), words = false, round = Layout.splitR(win)) } }
 
     /**
      * How the pages make room for it: what is on them is laid out once, in the first frame, for the width it has at the end, and

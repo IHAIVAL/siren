@@ -38,6 +38,21 @@ class CardsTest {
             }
     }
 
+    /** (user 12-29 "옆으로 펴지는것도 있던거 쓰면 되지 않나") On a foldable the player widens out of the cover's panel, that cover on it, with no step. */
+    @Test fun aFoldablesPlayerWidensOutOfThePanel() {
+        for ((a, b) in listOf(872.7f to 749.9f, 933f to 704f)) {
+            val w = WindowSpec(a, b, bars, density = 2.2f, sideForms = true, foldColumn = true)
+            val from = com.oneuibook.siren.next.ui.SidePane.spot(w); val open = Layout.compute(w, Progress(open = 1f))
+            val way = (1..500).map { Layout.opening(open, w, it / 500f, from) }
+            fun near(x: Box, y: Box, by: Float) = maxOf(abs(x.t - y.t), abs(x.l - y.l), abs(x.r - y.r), abs(x.b - y.b)) < by
+            way.first().let { assertTrue("${it.pane} from ${from.bar}", near(it.pane, from.bar, 3f)); assertTrue("${it.shown(it.cover)} from ${from.art}", near(it.shown(it.cover), from.art, 3f)) }
+            way.zipWithNext().forEach { (x, y) ->
+                assertTrue("only to the left", y.pane.l <= x.pane.l && y.pane.h >= x.pane.h - 0.01f)
+                assertTrue("a step: ${x.pane} ${y.pane}", near(x.pane, y.pane, 6f)); assertTrue("a step: ${x.cover} ${y.cover}", near(x.shown(x.cover), y.shown(y.cover), 6f))
+            }
+        }
+    }
+
     /** To the whole window, which goes from edge to edge as ever, everything is on its way in one go: no step in it. */
     @Test fun theWayToTheWholeWindowHasNoStep() {
         for (w in tablets) {

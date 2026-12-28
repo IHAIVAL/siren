@@ -183,6 +183,17 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
         done()
     }
 
+    /** Out of the panel with the cover the player widens to the left, and back into it; out of the lyrics and with none it comes from the row. */
+    @Test fun outOfTheCoversPanel() {
+        fold(); val row = PlayBar.spot(spec())
+        assertEquals(row, SidePane.from(motion, spec(), row))
+        panel(true); assertEquals(SidePane.spot(spec()), SidePane.from(motion, spec(), row))
+        motion.run(motion.open, 1f); settle(1800); assertEquals(1f, motion.open.value, 0f)
+        motion.run(motion.open, 0f); settle(1800); assertEquals(0f, motion.open.value, 0f); assertEquals(SideTab.NOW, motion.asideOpen)
+        motion.openAside(SideTab.LYRICS); settle(1400); assertEquals(row, SidePane.from(motion, spec(), row))
+        done()
+    }
+
     /** The panel comes and is turned round on the way: the column never jumps, and never the tabs. */
     @Test fun turnedRound() {
         fold()

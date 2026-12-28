@@ -349,7 +349,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
     val layLive = live(remember(motion, win, spot, alone, videoAt) { { layoutAt(progress, shareNow(), wideHeld, widened = widen.way) } })
     val lay by layLive
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.player++ }
-    val way = live(remember(motion, layLive, win, spot, alone) { { Layout.opening(layLive.value, win, motion.open.value.coerceIn(0f, 1f), spot, alone) } })
+    val way = live(remember(motion, layLive, win, spot, alone) { { Layout.opening(layLive.value, win, motion.open.value.coerceIn(0f, 1f), SidePane.from(motion, win, spot), alone) } })
     val steps = remember(way) { OpenSteps(way, { motion.open.value }, win, lives) { motion.ahead } }
     val onWay = remember(steps, motion) { { steps.moves || motion.pictured } }
     // (자가 진단: the player as it is drawn now, read when a run asks)
@@ -1127,7 +1127,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             // (2.5.0 V1/V2: the picture's place above the plateau, the user's setting for this kind of window)
             val clipPos = (if (cropBands) com.oneuibook.siren.next.settings.Looks.canvasPosMain else com.oneuibook.siren.next.settings.Looks.canvasPosCover) / 100f
             // (another layout than this frame's, a video's or none for a song on its way out or in, as it is now as well)
-            fun nowOf(l: PlayerLayout) = if (l === lay) way.value else Layout.opening(l, win, motion.open.value.coerceIn(0f, 1f), spot, alone)
+            fun nowOf(l: PlayerLayout) = if (l === lay) way.value else Layout.opening(l, win, motion.open.value.coerceIn(0f, 1f), SidePane.from(motion, win, spot), alone)
             fun coverOf(l: PlayerLayout) = l.cover.offset(-l.content.l, -l.content.t)
             // (what the cover's place is as wide as: a video's whole picture, a wide cover's; null: the cover alone)
             fun edgesOf(l: PlayerLayout) = if (l.shape != 1f) l.picture.offset(-l.content.l, -l.content.t) else null
