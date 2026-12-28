@@ -25,6 +25,10 @@
 
 **지운 테스트**(모두 1400dp 창에서 페이지와 플레이어 사이의 핸들과 멈추는 자리만 봄. 그 화면이 없어짐): `CiderMotionSplitTest`, `CiderMotionWidenTest`, `CiderMotionWidenPagesTest`, `CiderMotionHandleTest`. `SmallMotionPanelSplitTest`는 나뉜 앞부분만 빼고 창 전체의 두 패널 부분을 `SmallMotionPanelWideTest`로 남김. `BehaviourTest`는 멈추는 자리(S7의 일부, S7b, S15, S16)를 빼고, 태블릿에서 다른 앱과 나란히 둔 1100dp 창을 더해 나뉜 화면의 나머지 검사를 거기서 함. 창 전체의 두 패널(T1–T13)은 그대로 1400dp에서.
 
+**맞춘 테스트**(보는 것은 그대로, 창이나 여는 것만): `SidewaysHandleTest`와 `SidewaysOpenTest`의 태블릿은 나란히 둔 1190dp 창에서, `SongColsShellTest`와 `CiderMotionBesideTest`는 플레이어 대신 패널 옆의 페이지에서. `BandGapTest`, `CardsTest`, `TabletThirdsTest`, `CanvasFitTest`는 새 창 종류에 맞춤.
+
+**이 과정에서 찾아 고친 것**: 밝은 테마에서 플레이어가 창 전체로 올라오는 동안 상태 표시줄의 글자가 잠깐 흰색이 됐음(페이지가 작아지며 뒤의 검은색이 보이는 폰의 규칙을 따름). 태블릿에서는 페이지가 그대로 있으므로 그 규칙을 쓰지 않음.
+
 @@TESTS@@
 
 **폰과 접은 화면**: 바뀌지 않음(페이지는 전처럼 옆에서 밀려 옴). 폴드는 분할선이 벌어지는 것과 그 색만 바뀜. **PC**: 페이지가 짧게 겹쳐 바뀔 뿐 검은 띠는 없어 손대지 않음.
