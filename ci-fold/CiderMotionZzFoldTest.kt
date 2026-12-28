@@ -237,15 +237,20 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
             }
             return
         }
-        at(0f); settle(1200)
-        pages(set + "_open_")
-        held(set + "_open_hold25", 0.25f); held(set + "_open_hold50", 0.5f); edges(set + "_open_go", 0.25f)
-        liked(); held(set + "_open_likedhold25", 0.25f); held(set + "_open_likedhold50", 0.5f); home()
-        fold(true)
-        pages(set + "_slim_")
-        held(set + "_slim_hold25", 0.25f)
-        app.browse.select(com.oneuibook.siren.next.browse.Tab.SEARCH); settle(2000); still(set + "_slim_search"); app.browse.select(com.oneuibook.siren.next.browse.Tab.HOME); settle(900)
-        at(1f); settle(1200); pages(set + "_up_")
+        look(com.oneuibook.siren.next.settings.Looks.FOLD_COLUMN, true)
+        fun tapTag(tag: String) { val n = nodes().last { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag) == tag }.boundsInRoot.center; tap(n.x / dd, n.y / dd); settle(1200) }
+        at(0f); settle(1200); still(set + "_open_home")
+        held(set + "_open_hold25", 0.25f)
+        at(1f); settle(1200); still(set + "_up_home")
+        tapTag(ColumnButton.TAG); still(set + "_up_over"); back(); settle(900)
+        liked(); still(set + "_up_liked"); home()
+        app.browse.openItem(com.oneuibook.siren.next.browse.Items.item(album)!!, null); settle(2500); beat(10); still(set + "_up_album"); home()
+        app.browse.select(com.oneuibook.siren.next.browse.Tab.SEARCH); settle(2000); still(set + "_up_search"); app.browse.select(com.oneuibook.siren.next.browse.Tab.HOME); settle(900)
+        at(0f); settle(900); app.browse.open(com.oneuibook.siren.next.browse.Route.Settings("navbar")); settle(1500); still(set + "_set_on"); home()
+        fold(true); still(set + "_slim_home")
+        look(com.oneuibook.siren.next.settings.Looks.FOLD_COLUMN, false); settle(900); still(set + "_off_home")
+        app.browse.open(com.oneuibook.siren.next.browse.Route.Settings("navbar")); settle(1500); still(set + "_set_off"); home()
+        at(1f); settle(1200); still(set + "_off_up")
     }
     /** What is there on this very frame. */
     private fun stillNow(name: String) {
