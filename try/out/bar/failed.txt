@@ -1,0 +1,14 @@
+com.oneuibook.siren.next.desktop.PcShellTest | the whole window has its controls on a card under the cover, nothing along its foot, and ways out
+java.lang.NullPointerException: null cannot be cast to non-null type com.oneuibook.siren.next.ui.MenuHost.Pop
+	at com.oneuibook.siren.next.desktop.PcShellTest.the whole window has its controls on a card under the cover, nothing along its foot, and ways out(PcShellTest.kt:302)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassR
+
