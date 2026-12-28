@@ -1,5 +1,5 @@
 Siren PC 26.1228.1 (첫 공개)
------
+---
 
 Siren PC는 Windows에서 쓰는 음악 앱이에요. Spotify, YouTube Music, 이 PC에 있는 음악을 한 창에서 듣고, 싱크 가사와 번역을 함께 봐요. 휴대폰의 Siren과 연결하면 듣던 곡을 넘기거나 서로 조작할 수 있어요.
 
@@ -7,7 +7,7 @@ Siren PC는 Windows에서 쓰는 음악 앱이에요. Spotify, YouTube Music, �
 
 
 설치하기
------
+---
 
 - 아래 파일 목록에서 siren-pc-26.1228.1.zip을 받아요.
 - 압축을 모두 풀어요. zip 창 안에서 바로 열면 켜지지 않아요.
@@ -18,7 +18,7 @@ Siren PC는 Windows에서 쓰는 음악 앱이에요. Spotify, YouTube Music, �
 
 
 필요한 것
------
+---
 
 - 64비트 Windows 11. Windows 10에서도 될 것으로 보지만 아직 켜 보지 못했어요. ARM용 Windows는 지원하지 않아요.
 - 따로 설치할 것은 없어요. Spotify 재생과 YouTube Music 로그인에는 WebView2가 필요한데, Windows 11에는 이미 있어요.
@@ -26,7 +26,7 @@ Siren PC는 Windows에서 쓰는 음악 앱이에요. Spotify, YouTube Music, �
 
 
 할 수 있는 것
------
+---
 
 - Spotify, YouTube Music, 이 PC의 음악, 음악 서버(NAS)를 한곳에서 들어요. "통합"을 고르면 한 화면에 모여요.
 - 싱크 가사와 번역, 발음을 봐요. 가사를 직접 연결하거나 붙여 넣을 수도 있어요.
@@ -37,7 +37,7 @@ Siren PC는 Windows에서 쓰는 음악 앱이에요. Spotify, YouTube Music, �
 
 
 시험 중인 기능
------
+---
 
 - Spotify 무손실: Spotify Premium과 내 키가 필요하고, Spotify가 만든 프로그램(Soloist)을 단추를 눌러 Spotify에서 받아야 해요. 처음에는 꺼져 있어요. 설정 > 소리
 - 독점 출력: 이 PC의 음악과 음악 서버, YouTube Music 곡을 Windows가 섞지 않고 내보내요. 그동안 다른 프로그램의 소리는 나지 않아요. 켜기 전에 음량을 낮춰 주세요. 설정 > 소리
@@ -45,7 +45,7 @@ Siren PC는 Windows에서 쓰는 음악 앱이에요. Spotify, YouTube Music, �
 
 
 알아 둘 점
------
+---
 
 - 휴대폰용 Siren은 다른 페이지에 있어요: https://github.com/IHAIVAL/siren/releases/latest
 - YouTube Music Premium이 없는 계정에서는 YouTube Music 곡이 재생되지 않을 수 있어요.
