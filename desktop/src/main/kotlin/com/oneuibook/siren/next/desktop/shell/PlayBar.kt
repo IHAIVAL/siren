@@ -124,7 +124,7 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
                 // (often it is known a moment after its song: the title does not jump down and up again meanwhile)
                 var line by remember { mutableStateOf(known) }
                 LaunchedEffect(t.id, known) { if (!known) delay(QUALITY_COMES); line = known }
-                if (known || line) Box(Modifier.padding(top = 2.dp).height((11f * 1.3f * lettersUp() + 4f).dp)) { QualityTag(p, s, soft) }
+                if (known || line) Box(Modifier.padding(top = 2.dp).height(TAG_HIGH * lettersUp())) { QualityTag(p, s, soft) }
             }
         }
         Column(Modifier.align(Alignment.Center).width(mid.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -144,6 +144,8 @@ private const val BUTTONS = 4f * (Sizes.CONTROL + 6f) + 36f
 /** What the device's button has beside its name, and the most the name takes, dp. */
 private const val DEVICE_SIDES = 4f + 9f + 18f + 6f + 3f + 12f + 8f + 4f
 private const val NAME_MOST = 110f
+/** A line with the quality's [Tag] in it, at Windows' own size of letters. */
+internal val TAG_HIGH = 18.5.dp
 /** How long the quality's line is kept free for a song whose quality is not known yet, ms. */
 private const val QUALITY_COMES = 4000L
 

@@ -13,13 +13,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -399,7 +399,7 @@ private fun CardParts(p: Player, s: PlayerState, time: PlayTime, w: Float) {
             Column(Modifier.weight(1f)) {
                 Words(s.track?.title.orEmpty(), ink(Sizes.SECTION, white, STRONG, -0.01f, 1.25f))
                 // (the figures beside the artist: under them the buttons and a long device's name left room for the codec alone, user 12-28)
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.height(TAG_HIGH * lettersUp()), verticalAlignment = Alignment.CenterVertically) {
                     Words(listOfNotNull(s.track?.artist, s.track?.album?.ifEmpty { null }).joinToString(" · "), ink(13f, soft), Modifier.weight(1f, fill = false).hit(p::artist, mark = Mark.BUTTON))
                     QualityTag(p, s, soft, Modifier.padding(start = 8.dp).widthIn(max = (w / 2f).dp), all = true)
                 }
