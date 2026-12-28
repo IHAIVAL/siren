@@ -153,6 +153,8 @@
     <string name="nav_behavior">동작</string>
     <string name="nav_collapse">스크롤하면 접기</string>
     <string name="nav_collapse_note">폰에서 화면을 아래로 내리면 탭이 검색 버튼으로 접히고 음악 바가 그 옆으로 내려와요.</string>
+    <string name="column_fold">사이드바 접기</string>
+    <string name="column_unfold">사이드바 펴기</string>
     <string name="nav_side">검색 버튼 위치</string>
     <string name="nav_side_left">왼쪽</string>
     <string name="nav_side_right">오른쪽</string>

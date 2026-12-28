@@ -153,6 +153,8 @@
     <string name="nav_behavior">動作</string>
     <string name="nav_collapse">スクロールで折りたたむ</string>
     <string name="nav_collapse_note">スマートフォンでページを下へスクロールすると、タブが検索ボタンにたたまれ、音楽バーがその横に下りてきます。</string>
+    <string name="column_fold">サイドバーをたたむ</string>
+    <string name="column_unfold">サイドバーを開く</string>
     <string name="nav_side">検索ボタンの位置</string>
     <string name="nav_side_left">左</string>
     <string name="nav_side_right">右</string>

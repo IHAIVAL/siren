@@ -304,8 +304,8 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         // to the window's top (docs/CIDER_MOTION_PLAN.md 8-3; over the whole window it was open after 280dp, old
         // MainActivity.OPEN_DRAG_DP, and ran away from the finger)
         val barFolded = remember { mutableStateOf(false) }
-        // (a tablet on its side has the library's column at its left in place of the tabs)
-        val column = com.oneuibook.siren.next.ui.rememberColumnWay(kind, win, motion)
+        // (a tablet on its side has the library's column at its left in place of the tabs, an unfolded foldable until the player comes)
+        val column = com.oneuibook.siren.next.ui.rememberColumnWay(kind, win, motion, app.browse.prefs)
         val spot = remember(win) { { com.oneuibook.siren.next.ui.Dock.spot(win, barFolded.value && app.browse.nav.collapses.value) } }
         val lift = remember(spot) { { dy: Float -> motion.drag(motion.open, -dy / com.oneuibook.siren.next.layout.Layout.openTravel(spot())); Unit } }
         // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or pulled far enough when not flung down)

@@ -153,6 +153,8 @@
     <string name="nav_behavior">Behavior</string>
     <string name="nav_collapse">Fold while scrolling</string>
     <string name="nav_collapse_note">On phones the tabs fold into a search button while a page scrolls down, and the music bar comes down beside it.</string>
+    <string name="column_fold">Fold the sidebar</string>
+    <string name="column_unfold">Unfold the sidebar</string>
     <string name="nav_side">Search side</string>
     <string name="nav_side_left">Left</string>
     <string name="nav_side_right">Right</string>

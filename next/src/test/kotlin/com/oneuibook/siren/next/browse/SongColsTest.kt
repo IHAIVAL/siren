@@ -21,6 +21,15 @@ class SongColsTest {
         assertFalse(on(823f, 707f)); assertFalse(on(932f, 704f)); assertFalse(on(707f, 823f)); assertFalse(on(891f, 411f)); assertFalse(on(411f, 891f))
     }
 
+    /** An unfolded foldable has it on its side while the player is down (user 12-28); upright, half of its screen, or shut it has none. */
+    @Test fun aFoldableHasItUntilThePlayerComes() {
+        fun leaves(w: Float, h: Float, long: Float = maxOf(w, h), short: Float = minOf(w, h)) =
+            WindowSpec(w, h, displayLong = long, displayShort = short, sideForms = true).let { v -> WindowKind.of(v).let { k -> LibraryColumn.leaves(k, v).also { assertEquals("$w x $h", it || on(w, h, long, short), LibraryColumn.on(k, v)) } } }
+        assertTrue(leaves(872.7f, 749.9f)); assertTrue(leaves(933f, 704f)); assertTrue(leaves(982f, 843f))
+        assertFalse(leaves(750f, 872f)); assertFalse(leaves(704f, 933f)); assertFalse(leaves(843f, 982f)); assertFalse(leaves(436f, 750f, 873f, 750f)); assertFalse(leaves(905f, 369f)); assertFalse(leaves(751f, 475f))
+        assertFalse("a tablet's stays beside the player", leaves(1400f, 876f))
+    }
+
     private fun win(w: Float, h: Float = w * 876f / 1400f, top: Float = 24f) = WindowSpec(w, h, com.oneuibook.siren.next.layout.Insets(top))
 
     /** With its names where the player alone leaves the pages the room, icons beside 2/3; the page has the rest. */

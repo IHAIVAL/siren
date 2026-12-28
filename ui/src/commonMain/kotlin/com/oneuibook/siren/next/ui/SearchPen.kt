@@ -127,12 +127,12 @@ internal class SearchPen(val m: BrowseModel, val typing: FieldFocus, val motion:
                 .graphicsLayer { translationY = down(); alpha = ((k.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }
                 .focusRequester(focus).testTag(Dock.TAG_SEARCH_FIELD))
 
-    /** Search is there ([on]): the field takes the keyboard, and gives it back when search is left. [stays]: the field does not go with it. */
+    /** Search is there ([on]): the field takes the keyboard, and gives it back when search is left. [stays]: the field does not go with it; [own]: it is this one's ([ColumnFold]). */
     @Composable
-    fun Comes(on: Boolean, playing: () -> Boolean, seen: () -> Boolean = { true }, stays: Boolean = false) {
+    fun Comes(on: Boolean, playing: () -> Boolean, seen: () -> Boolean = { true }, stays: Boolean = false, own: () -> Boolean = { true }) {
         val hz = LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
         val focusOf = LocalFocusManager.current
-        LaunchedEffect(on, seen) { snapshotFlow(seen).collectLatest { there ->
+        LaunchedEffect(on, seen) { if (own()) snapshotFlow(seen).collectLatest { there ->
             if (!there) { if (typing.on) focusOf.clearFocus(force = true) }
             else if (on) {
                 val where = SearchTrace.Where(SearchTrace.opens(), results = m.search.committed != null, playing = playing())

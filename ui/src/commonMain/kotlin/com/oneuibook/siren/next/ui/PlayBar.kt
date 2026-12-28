@@ -46,7 +46,7 @@ import com.oneuibook.siren.next.ytm.YtmItem
 import dev.chrisbanes.haze.HazeState
 
 /**
- * What plays, along the foot of a tablet on its side while the player is down (user card 2026-12-27 10:32 KST): the one
+ * What plays, along the foot of a tablet or an unfolded foldable on its side while the player is down (user card 2026-12-27 10:32 KST): the one
  * plateau in its one-row form, as wide as the window, where every other window has the music's bar beside the tabs. The
  * player grows out of it ([spot]).
  */
@@ -63,7 +63,7 @@ internal object PlayBar {
         PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT, PlateauRows.Part.BAR, PlateauRows.Part.QUALITY, PlateauRows.Part.DEVICE)
 
     /** The windows that have it: those with the library's column. */
-    fun on(win: WindowSpec): Boolean = win.sideForms && LibraryColumn.on(WindowKind.of(win), win.w)
+    fun on(win: WindowSpec): Boolean = win.sideForms && LibraryColumn.on(WindowKind.of(win), win)
 
     /** How far over the window's foot it and the column end. */
     fun foot(win: WindowSpec): Float = maxOf(win.insets.bottom, SIDE)

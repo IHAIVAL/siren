@@ -50,14 +50,14 @@ class PlayBarShellTest : TabletRig() {
         done()
     }
 
-    /** Neither another window nor the PC's: the music's bar is there, by the tabs. */
+    /** The tablet's and the unfolded foldable's window on its side alone: in the others the music's bar is there, by the tabs. */
     @Test fun nowhereElse() {
         boot(1400f, 876f)
         for ((name, long, short) in listOf(Triple("tablet", 1400f, 876f), Triple("tablet_small", 1199f, 750f), Triple("fold_ultra", 823f, 707f), Triple("wide_fold", 932f, 704f), Triple("phone", 891f, 411f))) {
             device(name, long, short)
             for ((a, b) in listOf(long to short, short to long)) {
                 resize(a, b); at(0f); Dock.drawn = null; look(whole)
-                val has = name == "tablet" && a > b
+                val has = name in listOf("tablet", "wide_fold") && a > b
                 assertEquals("$name $a × $b: the row", has, bar() != null)
                 assertEquals("$name $a × $b: the music's bar", !has, Dock.drawn?.mini != null)
             }
