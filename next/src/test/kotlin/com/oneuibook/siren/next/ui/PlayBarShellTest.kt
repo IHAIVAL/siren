@@ -66,7 +66,7 @@ class PlayBarShellTest : TabletRig() {
 
     /** Its names and its body open the player beside the pages; it goes out as that comes, and the column goes down with it. */
     @Test fun aTapOpensThePlayer() {
-        tablet()
+        tablet(); at(0f)
         // (its cover, its names, and where it has nothing: between those and ＋)
         val art = PlayBar.spot(spec()).art
         for (x in listOf(art.cx, art.r + 40f, button(R.string.a11y_more).l - 80f)) {

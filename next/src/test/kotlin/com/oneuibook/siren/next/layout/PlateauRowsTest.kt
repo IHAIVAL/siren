@@ -427,8 +427,8 @@ class PlateauRowsTest {
                 for ((x, y) in row.zipWithNext()) assertTrue("$what: $x ${b(x)} then $y ${b(y)}", b(x).r <= b(y).l + 0.01f)
             for (p in Part.entries.filter { r[it].alpha > 0f }) b(p).let { assertTrue("$what: $p $it", it.l >= 0f && it.r <= w && it.t >= 0f && it.b <= PlateauRows.LINE_H) }
             for (p in keys + own) {
-                assertTrue("$what: a finger on $p ${b(p)}", b(p).w >= 48f && b(p).h >= 48f)
-                assertTrue("$what: $p ${b(p)} over the bar ${b(Part.BAR)}", b(p).b <= b(Part.BAR).t)
+                assertTrue("$what: a finger on $p ${b(p)}", b(p).w >= 47.99f && b(p).h >= 47.99f)
+                assertTrue("$what: $p ${b(p)} over the bar ${b(Part.BAR)}", b(p).b <= b(Part.BAR).t + 0.01f)
             }
             assertTrue("$what: the song's own buttons stand apart", b(Part.WORDS).l - b(Part.MORE).r >= 8f - 0.01f)
             // (the card of the pages ends right over the row)

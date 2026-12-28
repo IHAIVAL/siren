@@ -42,7 +42,7 @@
 - **바꾼 테스트**(자리가 바뀐 규칙이라): `PlateauRowsTest.theOneRowHasRoomForAll`은 새 차례와 자리로, `LineRowTest`(`ui/`의 테스트, `./gradlew -p ui test`)는 단추 48dp와 새 제목 자리로. `PlayBarShellTest`와 `SidePaneShellTest`는 플레이어를 여는 자리를 고정 좌표 대신 커버의 자리로 누름.
 @@TESTS@@
 
-**합칠 때**: `claude/tablet-page-open`(막대가 창 아래 자기 자리에 붙고 페이지가 그 위에서 끝남)과 `AppShell.kt`, `Pages.kt`, `PlayBar.kt`, `PlayBarShellTest.kt`, `docs/DESIGN.md`, `docs/PROGRESS.md`가 겹침. 거기서는 `row`가 유리 바탕(`back`)을 받지 않으므로 `PlayBar`만 그 모양으로, `SidePane`은 그대로 함께 부름. 높이는 `PlateauRows.LINE_H` 하나에서 나옴. **폴드 가로 브랜치(`claude/fold-side-column`)가 가져갈 것**: 이 절의 커밋. 저절로 합쳐짐.
+**합칠 때**: `claude/tablet-page-open`(막대가 창 아래 자기 자리에 붙고 페이지가 그 위에서 끝남)과 `AppShell.kt`, `Pages.kt`, `PlayBar.kt`, `PlayBarShellTest.kt`, `docs/DESIGN.md`, `docs/PROGRESS.md`가 겹침. 거기서는 `row`가 유리 바탕(`back`)을 받지 않으므로 `PlayBar`만 그 모양으로, `SidePane`은 그대로 함께 부름. 높이는 `PlateauRows.LINE_H` 하나에서 나옴. **폴드 가로 브랜치(`claude/fold-side-column`)가 가져갈 것**: 이 절의 커밋. 코드는 저절로 합쳐지고 `docs/DESIGN.md`만 겹침.
 
 **[실기기]** (아직)
 - [ ] 태블릿에서 긴 제목이 다 보이는지, 넘칠 때만 흐르는지
