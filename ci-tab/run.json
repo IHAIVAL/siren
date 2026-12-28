@@ -1,15 +1,15 @@
 {
- "tests": [],
- "shots": [
+ "tests": [
   {
-   "name": "pu",
-   "env": "export ST_ONLY=panel",
-   "test": "*.CiderMotionZzUserTest"
+   "name": "side",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests '*.ui.SidewaysHandleTest' --tests '*.ui.SidewaysOpenTest' --tests '*.ui.SongColsShellTest' --tests '*.ui.SmallMotionPanelWideTest'"
   },
   {
-   "name": "pn",
-   "env": "export ST_ONLY=panel",
-   "test": "*.CiderMotionZzNightTest"
+   "name": "lay",
+   "pre": "",
+   "args": ":next:testDebugUnitTest --tests '*.layout.*' --tests '*.browse.CardsGroundTest' -x :next:behaviourDebugUnitTest"
   }
- ]
+ ],
+ "shots": []
 }
