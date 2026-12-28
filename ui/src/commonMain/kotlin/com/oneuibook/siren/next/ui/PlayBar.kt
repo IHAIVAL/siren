@@ -19,9 +19,14 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.ArtPicture
 import com.oneuibook.siren.next.browse.LocalLook
@@ -55,11 +60,12 @@ internal object PlayBar {
     /** The room round it, dp, and its corners, the library column's too. */
     const val SIDE = 10f
     const val ROUND = 26f
-    private val FORM = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H)
+    /** The row, with an output's name [name] dp wide in it. */
+    private fun form(name: Float) = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, name = name)
+    private val FORM = form(0f)
     private val SHAPE = RoundedCornerShape(ROUND.dp)
-    /** What of the row opens the player, by itself or with what it names; the rest of its buttons do their work here. */
-    private val OPENS = listOf(PlateauRows.Part.WORDS, PlateauRows.Part.QUEUE)
-    private val STAYS = listOf(PlateauRows.Part.ACTIONS, PlateauRows.Part.MORE, PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY,
+    /** The buttons of the row, which do their work here; anywhere else it opens the player. */
+    private val STAYS = listOf(PlateauRows.Part.WORDS, PlateauRows.Part.QUEUE, PlateauRows.Part.ACTIONS, PlateauRows.Part.MORE, PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY,
         PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT, PlateauRows.Part.BAR, PlateauRows.Part.QUALITY, PlateauRows.Part.DEVICE)
 
     /** The windows that have it: those with the library's column. */
@@ -72,22 +78,23 @@ internal object PlayBar {
     fun room(win: WindowSpec): Float = win.h - box(win).t + SIDE
 
     /** Where the player grows out of. */
-    fun spot(win: WindowSpec): BarSpot = box(win).let { b -> BarSpot(b, PlateauRows.of(b.w, 0f, FORM)[PlateauRows.Part.COVER].box.offset(b.l, b.t), round = ROUND) }
+    fun spot(win: WindowSpec): BarSpot = box(win).let { b -> PlateauRows.of(b.w, 0f, FORM).let { r ->
+        BarSpot(b, r[PlateauRows.Part.COVER].box.offset(b.l, b.t), names = b.l + r[PlateauRows.Part.TITLE].box.r, round = ROUND, lift = PlateauRows.LINE_LIFT) } }
 
     /** How much of it there is with the player [open] so far: it goes as its names do on the player growing out of it. */
     fun shows(open: Float): Float = 1f - Layout.smooth((open / Layout.BAR_TEXT_GONE).coerceIn(0f, 1f))
 
-    /** Whether a finger that comes down at ([x], [y]) of a row [w] wide may open the player. */
-    fun opens(w: Float, x: Float, y: Float): Boolean {
-        val rows = PlateauRows.of(w, 0f, FORM)
+    /** Whether a finger that comes down at ([x], [y]) of a row [w] wide, the output's name in it [name] wide, may open the player. */
+    fun opens(w: Float, x: Float, y: Float, name: Float = 0f): Boolean {
+        val rows = PlateauRows.of(w, 0f, form(name))
         fun on(p: PlateauRows.Part) = rows[p].let { it.alpha > 0f && x in it.box.l..it.box.r && y in it.box.t..it.box.b }
-        return OPENS.any(::on) || STAYS.none(::on)
+        return STAYS.none(::on)
     }
 
     /**
      * The bar on the glass over what [back] holds. It stays made under the player standing open, out of its place and with
      * nothing done for it; on the player's way it is a layer that goes out. [actions]: the player's own buttons, on whose row
-     * the names, the lyrics and the queue open the player. [lift], [letGo]: a finger's way up from it, dp and dp a second.
+     * the names open the player, and the lyrics and the queue open beside the pages ([SidePane]). [lift], [letGo]: a finger's way up from it, dp and dp a second.
      */
     @Composable
     operator fun invoke(app: SirenApp, win: WindowSpec, motion: PlayerMotion, back: HazeState, actions: PlateauActions, lift: (Float) -> Unit, letGo: (Float) -> Unit) {
@@ -106,8 +113,8 @@ internal object PlayBar {
         val does = remember(actions, motion) {
             object : PlateauActions by actions {
                 override fun artist() { motion.run(motion.open, 1f) }
-                override fun lyrics() = motion.openWith(Panel.LYRICS)
-                override fun queue() = motion.openWith(Panel.QUEUE)
+                override fun lyrics() = motion.toggleAside(Panel.LYRICS)
+                override fun queue() = motion.toggleAside(Panel.QUEUE)
             }
         }
         val shown = if (opening != null) s.comes(opening) else s
@@ -116,10 +123,18 @@ internal object PlayBar {
             val p = m.measure(Constraints.fixed(b.w.dp.roundToPx(), b.h.dp.roundToPx()))
             layout(c.maxWidth, c.maxHeight) { p.place(b.l.dp.roundToPx(), b.t.dp.roundToPx()) }
         }
+        val out = outputLabel(app)
+        val dens = LocalDensity.current
+        val measurer = rememberTextMeasurer()
+        val name = remember(out.name, dens, measurer) {
+            if (out.name.isEmpty()) 0f else measurer.measure(out.name, TextStyle(fontSize = PlateauRows.LINE_DEVICE_SP.sp, fontWeight = FontWeight.Medium), maxLines = 1).size.width / dens.density + 1f
+        }
+        val row = remember(name) { form(name) }
+        val named by rememberUpdatedState(name)
         val hand = Modifier.pointerInput(b) {
             awaitEachGesture {
                 val at = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
-                if (!opens(b.w, at.x / density, at.y / density)) return@awaitEachGesture
+                if (!opens(b.w, at.x / density, at.y / density, named)) return@awaitEachGesture
                 motion.drawAhead()
                 // (told after the tap and the drag have been)
                 try { while (awaitPointerEvent(PointerEventPass.Final).changes.any { it.pressed }) { } } finally { motion.touchOver() }
@@ -141,8 +156,8 @@ internal object PlayBar {
                 WhileSeen(down, Modifier.fillMaxSize()) {
                     Box(glass) {
                         CompositionLocalProvider(LocalUnseen provides { !down() }, LocalAnchorsOf provides TAG) {
-                            Plateau(shown, { PlateauAt(LBox(0f, 0f, b.w, b.h), form = FORM) }, outputLabel(app), does, look.dark, onFoldTap = { motion.run(motion.open, 1f) },
-                                face = false, bare = false, accent = PlayerAccent.animated(app.browse.app, true, look.dark, s.palette.corners.firstOrNull() ?: 0),
+                            Plateau(shown, { PlateauAt(LBox(0f, 0f, b.w, b.h), form = row) }, out, does, look.dark, onFoldTap = { motion.run(motion.open, 1f) },
+                                panel = motion.asideOpen, face = false, bare = false, accent = PlayerAccent.animated(app.browse.app, true, look.dark, s.palette.corners.firstOrNull() ?: 0),
                                 cover = { m -> ArtPicture(picture, m, RoundedCornerShape(12.dp), rim = true) })
                         }
                     }
