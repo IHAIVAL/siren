@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.ui
 
-import android.content.Context
 import android.os.PowerManager
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -75,12 +75,13 @@ internal fun SideNow(app: SirenApp, s: PlayerState, motion: PlayerMotion, action
     val t = s.track ?: return@BoxWithConstraints
     val wide = maxWidth.value - 2 * SidePane.PAD
     val font = LocalDensity.current.fontScale
-    // (the next songs have their place under a cover; under a tall clip the names have theirs, a title of two lines too)
-    val cover = minOf(wide, maxHeight.value - (NAMES + NEXT) * font).coerceAtLeast(LEAST)
+    // (the next songs have their place under a cover; under a tall clip the names have theirs, a title of two lines too, and what
+    // comes after them starts at the panel's foot)
+    val cover = minOf(wide, maxHeight.value - (NAMES_ONE + NEXT) * font).coerceAtLeast(LEAST)
     val most = (maxHeight.value - NAMES * font).coerceAtLeast(LEAST)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = SidePane.PAD.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Face(app, s, t, wide, cover, most) { motion.run(motion.open, 1f) }
-        Names(app, s, t, motion, actions)
+        Names(app, s, t, motion, actions, if (cover < wide && songClip(app, t).let { it != null && it.tall }) NAMES * font else 0f)
         Next(app, s, motion)
     }
 }
@@ -99,7 +100,7 @@ private fun songClip(app: SirenApp, t: Track): Clip? {
 }
 
 @Composable
-private fun savesPower(): Boolean = LocalContext.current.let { c -> remember(c) { c.getSystemService(Context.POWER_SERVICE) as? PowerManager } }?.isPowerSaveMode == true
+private fun savesPower(): Boolean = LocalContext.current.let { c -> remember(c) { c.getSystemService(PowerManager::class.java) } }?.isPowerSaveMode == true
 
 /**
  * The cover [cover] dp large, or a tall clip as [wide] as the panel and no higher than [most]: what is too much of it goes at its head and
@@ -109,8 +110,8 @@ private fun savesPower(): Boolean = LocalContext.current.let { c -> remember(c) 
 private fun Face(app: SirenApp, s: PlayerState, t: Track, wide: Float, cover: Float, most: Float, open: () -> Unit) {
     val look = LocalLook.current
     val clip = songClip(app, t)
-    val shape = clip?.let { it.w.toFloat() / it.picH.coerceAtLeast(1) } ?: 1f
-    val tall = clip != null && !clip.onCover && shape < 0.95f
+    val shape = clip?.shape ?: 1f
+    val tall = clip?.tall == true
     val h = if (tall) minOf(wide / shape, most) else cover
     val w = if (tall) minOf(wide, h * maxOf(shape, CUT)) else cover
     val form = RoundedCornerShape(ROUND.dp)
@@ -132,10 +133,10 @@ private fun Face(app: SirenApp, s: PlayerState, t: Track, wide: Float, cover: Fl
 }
 
 @Composable
-private fun Names(app: SirenApp, s: PlayerState, t: Track, motion: PlayerMotion, actions: PlateauActions) {
+private fun Names(app: SirenApp, s: PlayerState, t: Track, motion: PlayerMotion, actions: PlateauActions, /** At least as high, dp. */ least: Float) {
     val ink = LocalInk.current
     val soft = ink.copy(alpha = 0.62f)
-    Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp)) {
+    Column(Modifier.fillMaxWidth().heightIn(min = least.dp).padding(start = 4.dp, top = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 BasicText(t.title, style = TextStyle(color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 25.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -206,12 +207,17 @@ private fun openAlbum(app: SirenApp, t: Track) {
     }
 }
 
+/** Its picture's width over its height, and whether it stands taller than a cover. */
+private val Clip.shape: Float get() = w.toFloat() / picH.coerceAtLeast(1)
+private val Clip.tall: Boolean get() = !onCover && shape < 0.95f
+
 internal const val TAG_SIDE_FACE = "side_pane_face"
-/** The height of the names with a title of two lines, and of the next songs, dp. */
+/** The height of the names with a title of two lines and of one, and of the next songs, dp. */
 private const val NAMES = 122f
-private const val NEXT = 196f
+private const val NAMES_ONE = 88f
+private const val NEXT = 200f
 /** The widest a tall clip is cut to, and the smallest a cover or a clip gets, dp. */
-private const val CUT = 3f / 4f
+private const val CUT = 4f / 5f
 private const val LEAST = 120f
 private const val ROUND = 14f
 private const val FACE_MS = 320
