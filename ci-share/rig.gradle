@@ -1,0 +1,5 @@
+// MOCK ONLY: pictures by hardware pixel copy, the one test alone, always run
+allprojects { tasks.withType(Test).configureEach { t ->
+    t.outputs.upToDateWhen { false }; t.systemProperty 'robolectric.pixelCopyRenderMode', 'hardware'
+    t.include('**/CiderMotionZz*Test.class'); t.maxParallelForks = 1
+} }
