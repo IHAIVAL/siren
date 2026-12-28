@@ -85,8 +85,8 @@ internal const val TAG_VIDEO_CHIP = "pc_video_chip"
 internal const val TAG_CANVAS_CHIP = "pc_canvas_chip"
 
 /**
- * The playing song along the window's foot, always there (user 12-28 "cider 참고할것"): its cover, title and ♡ with its quality under them; the time
- * over the buttons; at the right where it plays, how loud, the small window and the whole one. The lyrics and the queue are the upper row's
+ * The playing song along the window's foot, always there (user 12-28 "cider 참고할것"): its cover, title and ♡ with its quality under them; the
+ * buttons over the time; at the right where it plays, how loud, the small window and the whole one. The lyrics and the queue are the upper row's
  * ([PanelTabs]). The one plateau, as a line ([PlayCard] is it as a card). [window]: how wide the window is, whose ground is around the bar.
  */
 @Composable
@@ -127,8 +127,9 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
             }
         }
         Column(Modifier.align(Alignment.Center).width(mid.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            SeekRow(p, s, time, look.accent, rail, soft, 10f)
-            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, 36, 22) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, 36, 22) }
+            // (under the buttons: user 12-28 "난 재생바가 아래인게 더 좋아")
+            SeekRow(p, s, time, look.accent, rail, soft, 10f, Modifier.padding(top = 2.dp))
         }
         Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Tail(p, s, look.text, soft, look.accent, rail, volume, tabs = false, name = if (named) name else 0f)

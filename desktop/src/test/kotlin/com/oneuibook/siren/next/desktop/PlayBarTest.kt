@@ -25,7 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.awt.EventQueue
 
-/** Where the play bar's parts stand (user 12-28 "왜 가운데로 버튼이 갔냐고", "flac 옆에 24bit 44.1이런거까지 나오게", "cider 참고할것"). */
+/** Where the play bar's parts stand (user 12-28 "왜 가운데로 버튼이 갔냐고", "flac 옆에 24bit 44.1이런거까지 나오게", "cider 참고할것", "난 재생바가 아래인게 더 좋아"). */
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
 class PlayBarTest : PcWindowRig() {
     private val lossless = Quality("FLAC", 0, 24, 44.1f)
@@ -57,8 +57,8 @@ class PlayBarTest : PcWindowRig() {
                 assertTrue(what, said.second.top >= parts(TAG_BAR).first { it.first == "Vaundy" }.second.bottom - 1f)
                 val seek = inBar(R.string.pc_seek); val play = inBar(R.string.play)
                 assertTrue("$what: ${said.second} $seek", said.second.right < seek.left)
-                // (the time over the buttons, both in the window's middle; where it plays, how loud and the two windows at the right)
-                assertTrue("$what: $seek $play", seek.bottom <= play.top + 1f)
+                // (the buttons over the time, both in the window's middle; where it plays, how loud and the two windows at the right)
+                assertTrue("$what: $seek $play", play.bottom <= seek.top + 1f)
                 assertEquals(what, w / 2f, play.center.x, 1f)
                 assertTrue(what, find(TAG_DEVICE).left > inBar(R.string.pc_repeat).right - 1f)
                 assertTrue(what, inBar(R.string.pc_volume).left > find(TAG_DEVICE).right && find(TAG_MINI_BUTTON).right <= inBar(R.string.pc_whole).left + 1f)
