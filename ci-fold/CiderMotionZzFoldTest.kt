@@ -229,6 +229,14 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
                 stillNow(name + i); touch(MotionEvent.ACTION_MOVE, x, b.cy - 4f); repeat(4) { Frames.run(16) }; touch(MotionEvent.ACTION_UP, x, b.cy - 4f); settle(1800); at(0f); settle(1200)
             }
         }
+        if (window.first >= 1200f) {
+            for ((tag, to) in listOf("_open" to false, "_slim" to true)) {
+                at(0f); settle(1200); fold(to); pages(set + tag + "_")
+                at(1f); settle(1500); pages(set + tag + "up_")
+                panel(lyrics = 1f); still(set + tag + "_lyrics"); panel()
+            }
+            return
+        }
         at(0f); settle(1200)
         pages(set + "_open_")
         held(set + "_open_hold25", 0.25f); held(set + "_open_hold50", 0.5f); edges(set + "_open_go", 0.25f)
@@ -261,3 +269,9 @@ class CiderMotionZzUltraTest : FoldStills(872.7f to 749.9f)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "ko-w933dp-h704dp-night-420dpi")
 class CiderMotionZzWideTest : FoldStills(933f to 704f)
+
+/** The user's Tab S10+. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "ko-w1244dp-h779dp-night-360dpi")
+class CiderMotionZzTabletTest : FoldStills(1244.4f to 778.7f)

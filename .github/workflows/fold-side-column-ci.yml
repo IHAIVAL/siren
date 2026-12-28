@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 14
       matrix:
         t: ${{ fromJSON(needs.plan.outputs.tests) }}
     steps:
@@ -77,6 +77,7 @@ jobs:
               if so is not None and so.text: out += [x[:1500] for x in so.text.splitlines() if ' FAIL ' in x or 'FAIL' in x[:40] or x.startswith('MEASURE')][:60]
           open('sum.txt', 'w').write(f"{t} run, {f} failed, {s} skipped\n\n" + '\n\n'.join(bad) + '\n\nOUT\n' + '\n'.join(out))
           print(f"::notice::{t} run, {f} failed, {s} skipped")
+          print('SUM ' + '\nSUM '.join(x[:3000] for x in bad))
           PY
           grep -aE '^e: |went wrong|FAILED|BUILD' -A4 log.txt | head -80 > err.txt || true
       - if: always()
