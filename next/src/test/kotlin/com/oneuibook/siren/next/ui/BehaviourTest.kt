@@ -1048,7 +1048,7 @@ abstract class BehaviourRig {
             val t0 = tiles()
             val before = shot()
             val rest = Layout.compute(spec(), com.oneuibook.siren.next.state.Progress(open = 1f), share()).pane
-            val from = Dock.spot(spec()).bar
+            val from = if (hasColumn()) PlayBar.spot(spec()).bar else Dock.spot(spec()).bar
             motion.run(motion.open, 1f)
             var seen = 0; var pagesFull = true; var still = true; var above = 0f; var inside = 0f; var tops = true; var last = from.t + 1f
             // (b42: on a split the tiles and the account picture go to their new places with the player; where they
@@ -1079,7 +1079,8 @@ abstract class BehaviourRig {
                             .outputStream().use { now.compress(Bitmap.CompressFormat.PNG, 100, it) }
                         // (3.15.0, user 12-23 "하단바 올리기": the page above it is the one from before, a little smaller about
                         // the middle, [UnderPlayer]; beside a split's pane it stays as it was)
-                        val under = if (kind().split) before else shrunk(before, com.oneuibook.siren.next.UnderPlayer.scale(o))
+                        // (nor beside a tablet's column)
+                        val under = if (kind().split || kind() == WindowKind.TABLET_WIDE) before else shrunk(before, com.oneuibook.siren.next.UnderPlayer.scale(o))
                         above = maxOf(above, diff(under, now, LBox(rest.l + 24f, 40f, rest.r - 24f, l.pane.t - 14f)))
                         inside = maxOf(inside, diff(before, now, LBox(l.pane.l + 20f, l.pane.t + 20f, l.pane.r - 20f, minOf(l.pane.b, from.t) - 20f)))
                     }

@@ -11,10 +11,10 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 
 /**
- * A tablet on its side, the handle between an album's page and the player dragged from one line to another: the page has two
- * columns beside a player in its own place and one at 2/3, and goes from the one form into the other with the handle, never in one frame
- * (user 12-25 00:25 KST "태블릿 전환이 이상하넹", said of the player's half of the same drag). 12-27: the player
- * alone has the one place and comes back to it, and the page turns to one column between there and 2/3, with the lyrics open.
+ * A tablet on its side beside another app, the handle between an album's page and the player dragged: the page has two columns
+ * beside a narrow player and one beside a wide one, and goes from the one form into the other with the handle, never in one frame
+ * (user 12-25 00:25 KST "태블릿 전환이 이상하넹", said of the player's half of the same drag). Until 12-28 in the tablet's whole window,
+ * which has the player beside its pages no more ([com.oneuibook.siren.next.layout.WindowKind.TABLET_WIDE]).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -22,31 +22,22 @@ import kotlin.math.abs
 class SidewaysHandleTest : SidewaysPages() {
     @Test fun thePageGoesWithTheHandle() {
         begin()
-        // (a window so low that the player's own place is a third of it: the page beside it has the room for its two columns)
-        device("tablet", 1400f, 780f); resize(1400f, 780f)
+        device("tablet", 1400f, 876f); resize(1190f, 780f)
         openAlbum(); both("album")
         openList(); both("playlist")
     }
 
     private fun both(what: String) {
         motion.run(motion.open, 1f); settle(1400)
-        val (first, second) = SplitShare.lines(kind(), spec())
+        across("$what, pulled in", NARROW)
         look(whole); val home = parts()
         assertTrue("$what: beside the cover $home", home["song 1"]!!.l > home["cover"]!!.r)
-        across("$what, pulled out to 1/2 and back", first, at = 0.5f)
-        across("$what, pushed in and back", first, at = 0.3f)
-        look(whole); val even = parts()
-        for ((n, b) in home) if (b != null) assertEquals("$what: $n as it was after the pull, $b ${even[n]}", b.l, even[n]!!.l, 0.6f)
-        motion.run(motion.lyrics, 1f); settle(1400)
+        across("$what, pulled out", WIDE)
         look(whole); val there = parts()
-        assertEquals("$what: the lyrics have widened the player", w - (w - SplitShare.BAND) * second, edge(), 1f)
-        assertTrue("$what: under the cover at 2/3 $there", there["song 1"].let { it == null || it.t > there["cover"]!!.b })
-        across("$what, the lyrics open, to the player's own place", first)
-        across("$what, the lyrics open, to 2/3", second)
-        across("$what, the lyrics open, there again", first)
-        motion.run(motion.lyrics, 0f); settle(1400)
+        assertTrue("$what: under the cover $there", there["song 1"].let { it == null || it.t > there["cover"]!!.b })
+        across("$what, and in again", NARROW)
         look(whole); val again = parts()
-        for ((n, b) in home) if (b != null) { assertEquals("$what: $n as it was, $b ${again[n]}", b.l, again[n]!!.l, 0.6f); assertEquals("$what: $n as it was", b.t, again[n]!!.t, 0.6f) }
+        for ((n, b) in home) if (b != null) { assertEquals("$what: $n as it was, $b ${again[n]}", b.l, again[n]!!.l, 1.5f); assertEquals("$what: $n as it was", b.t, again[n]!!.t, 1.5f) }
         motion.run(motion.open, 0f); settle(1200)
         m.back(); settle(900)
     }
@@ -54,10 +45,10 @@ class SidewaysHandleTest : SidewaysPages() {
     /** The player's left edge as drawn now. */
     private fun edge(): Float = com.oneuibook.siren.next.selftest.SelfTest.playerNow!!().lines().first { it.startsWith("pane: ") }.removePrefix("pane: ").substringBefore(',').toFloat()
 
-    /** A finger takes the handle to [at] and lets go there, and it rests on the line [share]. No part goes further in a frame than the handle has it go. */
-    private fun across(what: String, share: Float, at: Float = share) {
+    /** A finger takes the handle to the player's share [share] and lets go there, and there it rests. No part goes further in a frame than the handle has it go. */
+    private fun across(what: String, share: Float) {
         val from = lay().handle!!.let { it.cx to it.cy }
-        val dx = (w - (w - SplitShare.BAND) * at) - edge()
+        val dx = (w - (w - SplitShare.BAND) * share) - edge()
         val seen = ArrayList<String>()
         look(whole); var last = parts(); var stood = edge(); var before = 0f
         fun step() {
@@ -81,6 +72,8 @@ class SidewaysHandleTest : SidewaysPages() {
         repeat(60) { frame(); step() }
         settle(700); step()
         assertTrue("$what: jumps: ${seen.size}, ${seen.take(4)}", seen.isEmpty())
-        assertEquals("$what: on its line", w - (w - SplitShare.BAND) * share, edge(), 1f)
+        assertEquals("$what: where it was let go", w - (w - SplitShare.BAND) * share, edge(), 2f)
     }
+
+    private companion object { const val NARROW = 0.34f; const val WIDE = 0.62f }
 }

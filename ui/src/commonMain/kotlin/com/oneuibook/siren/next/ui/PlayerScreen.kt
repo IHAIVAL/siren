@@ -1206,7 +1206,8 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             fun barLight() = if (turned) false else topLight.bar
             val lyricsUp by live { lay.lyricsAlpha >= 0.5f }
             val playerInk by live { StatusInk.playerSays(steps.fullTop, clipUnderBar && clipK >= 0.5f, lyricsUp, barLight(), steps.beside, pagesLight = !themeDark,
-                gap = !kind.split && steps.gap) }
+                // (a tablet's pages stand under it as they are, no black over them)
+                gap = !kind.split && kind != WindowKind.TABLET_WIDE && steps.gap) }
             Own {
                 val ink = playerInk
                 val veil = win.statusBar && StatusInk.veil(steps.beside, ink, !themeDark)
