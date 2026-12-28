@@ -1,0 +1,5 @@
+9 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.SidePaneShellTest.itsPartsDoTheirWork: java.lang.AssertionError: Aa's menu
+
+OUT
