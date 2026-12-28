@@ -110,13 +110,15 @@ class PlayBarShellTest : TabletRig() {
     /** The volume at its right is the player's: what the tablet's own is, or nothing on another Siren (user 12-28 "볼륨바를 오른쪽"). */
     @Test fun itsVolumeIsTheTablets() {
         tablet(); at(0f)
-        app.store.update { it.copy(output = com.oneuibook.siren.next.state.OutputDevice.THIS_PHONE) }; settle(600)
+        app.getSystemService(android.media.AudioManager::class.java).let { it.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, it.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC) / 2, 0) }
+        // (the row reads the level a few times a second)
+        app.store.update { it.copy(output = com.oneuibook.siren.next.state.OutputDevice.THIS_PHONE) }; settle(1500)
         val b = boxes(TAG_VOLUME).single()
         assertTrue("$b under ${button(R.string.set_lyrics)}", b.l >= button(R.string.set_lyrics).l && b.t >= button(R.string.set_lyrics).b - 0.6f && b.b <= bar()!!.b + 0.6f)
         fun level() = com.oneuibook.siren.next.playback.PlayerVolume.level(app, app.store.value.output, -1)
         for (k in listOf(0.2f, 0.8f)) {
             tap(b.l + VOLUME_LINE_IN + (b.w - 2 * VOLUME_LINE_IN) * k, b.cy); settle(600)
-            assertEquals(k, level(), 0.08f)
+            assertEquals("a tap at $k of $b", k, level(), 0.08f)
         }
         assertEquals("the player stays down", 0f, motion.open.value, 0f)
         app.store.update { it.copy(output = com.oneuibook.siren.next.state.OutputDevice("s1", "로갈리", com.oneuibook.siren.next.state.OutputDevice.Kind.SIREN, "PC")) }; settle(900)
