@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Tab
@@ -71,3 +72,6 @@ internal class ColumnFold(private val motion: PlayerMotion, val leaves: Boolean,
         const val PREF = "library_column_folded"
     }
 }
+
+/** How far the column has gone out for the player ([ColumnFold.gone]), for the row that plays under it: it goes with it, that the tabs do not come up through it. */
+internal val LocalColumnGone = staticCompositionLocalOf<() -> Float> { { 0f } }

@@ -91,7 +91,8 @@ internal object PlayBar {
      */
     @Composable
     operator fun invoke(app: SirenApp, win: WindowSpec, motion: PlayerMotion, back: HazeState, actions: PlateauActions, lift: (Float) -> Unit, letGo: (Float) -> Unit) {
-        val down = remember(motion) { { motion.open.value < Layout.BAR_TEXT_GONE } }
+        val gone = LocalColumnGone.current
+        val down = remember(motion, gone) { { motion.open.value < Layout.BAR_TEXT_GONE && gone() < 1f } }
         val near = remember(motion) { { motion.open.value < 1f } }
         val s by app.store.state.collectWhileSeen(near)
         val opening = app.browse.opening
@@ -132,7 +133,7 @@ internal object PlayBar {
                 up(d / density)
             }
         }
-        val glass = Modifier.frosted(back, SHAPE, look.dark, alpha = { comes.value * shows(motion.open.value) }, wash = if (s.track != null) s.palette.glow.take(2) else null)
+        val glass = Modifier.frosted(back, SHAPE, look.dark, alpha = { comes.value * shows(motion.open.value) * (1f - gone()) }, wash = if (s.track != null) s.palette.glow.take(2) else null)
         // (in its place all the way, for the finger that pulls the player up; what is seen of it goes as it has gone out: a
         // glass at 0 looks behind itself all the same)
         WhileSeen(near, place) {

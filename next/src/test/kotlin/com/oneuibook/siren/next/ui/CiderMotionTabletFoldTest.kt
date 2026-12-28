@@ -17,8 +17,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The tablet's library column folded by the user (user 12-28 13:17 KST "옆에 사이드바 접히는건?", [ColumnFold]): a rail that stays
- * one whatever room there is, and else as it was: there beside the player, a rail by itself where its names have no room. In
- * the window of the user's Tab S10+.
+ * one whatever room there is, and else as it was: there beside the player, a rail by itself where its names have no room.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -28,14 +27,14 @@ class CiderMotionTabletFoldTest : TabletRig() {
     private val rail = LibraryColumn.RAIL_W - 6f
     private val less = LibraryColumn.NAMED_W - LibraryColumn.RAIL_W
 
-    private fun users() { tablet(); resize(1244f, 779f); device("tablet", 1244f, 779f); at(0f); settle(900) }
+    private fun side() { tablet(); at(0f); settle(900) }
     private fun bar(): LBox? = boxes(PlayBar.TAG).singleOrNull()
     private fun turn() = tapOn(tagged(TAG_COLUMN_FOLD).single())
     private fun title() = nodes().last { n -> words(n).singleOrNull() == str(NavTabs.label(NavTabs.HOME, m.mode)) && n.children.isEmpty() && box(n).let { it.t < 130f && it.h > 24f && it.l > column()!! } }.let { box(it).l }
     private val folded get() = m.prefs.getBoolean(ColumnFold.PREF, false)
 
     @Test fun foldedItStaysARail() {
-        users()
+        side()
         val open = title()
         for (player in listOf(0f, 1f)) {
             at(player); assertEquals("open $player", named, column()!!, 1f)
@@ -59,15 +58,15 @@ class CiderMotionTabletFoldTest : TabletRig() {
         motion.run(motion.lyrics, 0f); settle(1600); assertEquals(lines()[0], share(), 0.001f); assertEquals("not unfolded by itself", rail, column()!!, 1f)
         motion.run(motion.open, 0f); settle(1200); assertEquals("nor with the player down", rail, column()!!, 1f)
         // (kept: another window, and back)
-        resize(779f, 1244f); assertEquals(null, column())
-        resize(1244f, 779f); at(0f); assertEquals("as the user left it", rail, column()!!, 1f); assertTrue(folded)
+        resize(876f, 1400f); assertEquals(null, column())
+        resize(1400f, 876f); at(0f); assertEquals("as the user left it", rail, column()!!, 1f); assertTrue(folded)
         turn(); assertEquals(named, column()!!, 1f)
         done()
     }
 
     /** Where the player leaves its names no room it is a rail as ever, and the button there does nothing. */
     @Test fun withNoRoomForItsNames() {
-        users(); at(1f)
+        side(); at(1f)
         motion.run(motion.lyrics, 1f); settle(1600)
         assertEquals(rail, column()!!, 1f)
         turn(); assertFalse("the button has nothing to do", folded); assertEquals(rail, column()!!, 1f)
@@ -82,7 +81,7 @@ class CiderMotionTabletFoldTest : TabletRig() {
 
     /** By the folded column the search field stands over the row that plays, and at the page's foot beside the player. */
     @Test fun theSearchField() {
-        users(); turn()
+        side(); turn()
         tapOn(tagged(TAG_COLUMN_FIND).single()); settle(900)
         fun field() = box(tagged(Dock.TAG_SEARCH_FIELD).single())
         val b = bar()!!

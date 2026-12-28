@@ -227,7 +227,7 @@ internal fun Pages(
                     showMusic = false, windowW = win.w, backdrop = backdrop, sink = { 1f - f.gone() }, seen = tabs, raise = raise,
                     own = remember(f) { { f.away } }, hand = remember(f) { { writes, write -> f.bar = ColumnFold.Hand(writes, write) } })
             }
-            row(backdrop)
+            androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.ui.LocalColumnGone provides library.fold::gone) { row(backdrop) }
         }
         else BottomBar(app, m, if (stand != null) win.w else w, h, barFold, foot, tablet, openPlayer,
             if (stand != null) Modifier else Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = if (stand != null) win.w else room,
