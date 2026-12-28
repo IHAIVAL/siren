@@ -1,0 +1,259 @@
+'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/local/LocalPlayback.kt:266:68 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/NetFs.kt:46:28 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/NetFs.kt:47:28 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:52:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:105:52 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:106:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:107:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:108:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:109:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:171:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/output/Outputs.kt:204:73 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Outputs.Route'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/spotify/soloist/SpotifySoloist.kt:165:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/spotify/soloist/SpotifySoloist.kt:497:27 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/spotify/soloist/SpotifySoloist.kt:536:87 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/ytm/YtmBotGuard.kt:165:25 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/ytm/YtmStream.kt:61:51 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/ytm/YtmStream.kt:63:46 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/ytm/YtmStream.kt:196:28 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Main.kt:81:25 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Main.kt:88:20 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Opening.kt:78:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Opening.kt:79:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcFiles.kt:27:44 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcFiles.kt:37:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcLyricsWeb.kt:84:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcOpens.kt:20:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPictures.kt:34:27 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPictures.kt:35:28 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:38:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:41:43 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:77:63 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:105:33 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:125:38 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:126:30 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlaceWindows.kt:94:5 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcVoice.kt:158:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcVoice.kt:187:43 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SelfCheck.kt:603:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SelfCheck.kt:773:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SelfCheck.kt:1193:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Shots.kt:67:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:35:71 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:115:25 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:171:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:173:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:184:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:184:116 Expression is unused.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:193:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistSocket.kt:34:83 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SongOut.kt:94:24 This class is not recommended for use in Kotlin. Use 'kotlin.Any' instead.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Touch.kt:151:44 Unused return value of 'invoke'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Tour.kt:55:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/KeptSongs.kt:32:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/Making.kt:163:23 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcOutputs.kt:81:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcSpotifyAccount.kt:21:73 Unused return value of 'fold'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcYtmAccount.kt:38:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcYtmAccount.kt:56:21 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/Playing.kt:137:45 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Dialog.kt:83:27 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Dialog.kt:158:29 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Dialog.kt:174:29 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Menus.kt:152:47 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/VideoCover.kt:96:90 Unnecessary safe call on a receiver of non-null type 'Film'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/frame/WindowFrame.kt:103:41 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/screens/home/HomeScreen.kt:247:112 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/screens/settings/Accounts.kt:52:40 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/screens/settings/Rows.kt:150:153 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/screens/settings/SignalRows.kt:108:5 Unused return value of 'invoke'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/PageStep.kt:139:15 'val Canvas.nativeCanvas: Canvas' is deprecated. Naming alignment to avoid ambiguity: use [Canvas.skiaCanvas] extension instead.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Player.kt:89:13 'when' is exhaustive so 'else' is redundant here.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Player.kt:100:13 'when' is exhaustive so 'else' is redundant here.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/PlayerMenus.kt:173:60 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Shell.kt:165:63 Unused return value of 'length'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Shell.kt:165:75 Unused return value of 'inv'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Shell.kt:426:91 Unnecessary safe call on a receiver of non-null type 'Track'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/SideMenu.kt:248:36 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/TopRow.kt:104:68 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/WholePlayer.kt:214:62 Unnecessary safe call on a receiver of non-null type 'Film'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/WholePlayer.kt:246:30 Unnecessary safe call on a receiver of non-null type 'Film'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/io/ktor/client/engine/android/Android.kt:91:66 'suspend fun ByteReadChannel.readRemaining(): Source' is deprecated. Use readBuffer().
+w: file:///D:/a/siren/siren/next/vendor/lyrics-ui/src/com/mocharealm/accompanist/lyrics/ui/composable/lyrics/LyricsLineItem.kt:60:17 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/next/vendor/lyrics-ui/src/com/mocharealm/accompanist/lyrics/ui/internal/effects/LineVariantTransition.kt:88:49 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:188:67 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:194:34 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:211:17 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:215:28 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:282:66 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/ClipBands.kt:191:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/EdgeLine.kt:49:57 Elvis operator (?:) always returns the left operand of non-nullable type 'Bitmap'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/MyCoverShare.kt:129:35 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/MyMotionStore.kt:803:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/MyMotionStore.kt:806:54 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/MyMotionStore.kt:810:19 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/MyMotionStore.kt:900:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/TrackArt.kt:199:74 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/TrackArt.kt:203:87 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/TrackArt.kt:377:69 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/AlbumHead.kt:325:48 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Artist.kt:126:32 Unused return value of 'getOrThrow'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Artist.kt:145:70 Unused return value of 'getOrThrow'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/ArtistHero.kt:415:30 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ArtistLook.Shown'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/BrowseHost.kt:77:63 Unused return value of 'length'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/BrowseHost.kt:78:98 Unused return value of 'hashCode'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Detail.kt:259:9 Expression is unused.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Detail.kt:441:36 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SplitMove'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/GenreCovers.kt:55:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Home.kt:235:48 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Home.kt:426:26 Cast is redundant.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Home.kt:482:43 Condition is always 'true'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/ItemSheet.kt:212:108 Unused return value of 'fold'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/ItemSheet.kt:285:17 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/ItemSheet.kt:294:30 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/LikedSongs.kt:71:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/LikedSongs.kt:170:26 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/LocalGroupPages.kt:200:18 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/LyricsInfoSheet.kt:100:17 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Parts.kt:572:40 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Parts.kt:576:40 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Parts.kt:584:36 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/RecapStore.kt:86:40 Elvis operator (?:) always returns the left operand of non-nullable type 'Context'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SavedLists.kt:39:33 Unused return value of 'getOrThrow'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SharedPages.kt:274:28 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SharedPages.kt:274:133 Expression is unused.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SharedPages.kt:341:40 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SharedPages.kt:344:32 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SideFrame.kt:396:54 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Float'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SideFrame.kt:397:41 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Float'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SpotifyHistory.kt:56:17 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SpotifyStats.kt:28:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SpotifyStats.kt:37:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableHead.kt:269:23 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:344:31 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SongPick'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:344:43 Unnecessary non-null assertion (!!) on a non-null receiver of type 'UnifiedPlaylists.Entry'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:358:60 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SongPick'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:358:75 Unnecessary non-null assertion (!!) on a non-null receiver of type 'UnifiedPlaylists.Entry'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:370:52 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:441:46 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:447:64 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:474:42 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SongPick'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:474:61 Unnecessary non-null assertion (!!) on a non-null receiver of type 'UnifiedPlaylists.Entry'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/UnifiedPlaces.kt:90:42 Unused return value of 'getOrPut'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Wrapped.kt:51:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Wrapped.kt:55:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Wrapped.kt:56:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/YtmSearch.kt:182:32 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistAhead.kt:67:64 Unused return value of 'getOrPut'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistAhead.kt:71:17 Unused return value of 'getOrPut'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistAhead.kt:80:49 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistKeep.kt:113:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistKeep.kt:120:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistKeep.kt:170:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistKeep.kt:214:31 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistSoon.kt:59:25 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistSoon.kt:69:28 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistSoon.kt:70:17 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistSoon.kt:71:17 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ColourKeep.kt:38:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ColourKeep.kt:72:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/look/Moving.kt:84:82 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/look/Poured.kt:68:35 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Poured.Page'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/look/Poured.kt:68:94 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Poured.Page'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/LyricsStore.kt:205:39 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/LyricsStore.kt:256:37 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/LyricsStore.kt:300:25 Condition is always 'true'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/LyricsStore.kt:306:49 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/MadePron.kt:29:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:287:17 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:542:19 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:651:17 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:660:27 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:718:17 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:751:17 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:756:19 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:849:104 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:1508:19 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:1592:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoRecords.kt:84:9 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/playback/SleepTimer.kt:60:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/pregen/Pregen.kt:190:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/pregen/Pregen.kt:202:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/pregen/Pregen.kt:414:29 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/pregen/Pregen.kt:429:29 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/preview/PreviewPage.kt:160:69 Expression is unused.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/preview/PreviewPage.kt:259:13 Unused return value of 'invoke'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/preview/PreviewSong.kt:104:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/scrobble/Scrobbler.kt:70:56 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/settings/SettingsBackup.kt:183:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/spotify/LikedList.kt:112:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/spotify/LikedList.kt:144:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/spotify/SongNames.kt:70:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/spotify/SpotifyBrowse.kt:243:34 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/state/PlayerState.kt:133:17 'when' is exhaustive so 'else' is redundant here.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/BottomBar.kt:149:63 Unused return value of 'length'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/BottomBar.kt:193:34 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/BottomBar.kt:248:28 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/BottomBar.kt:271:53 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/CanvasLayer.kt:783:56 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Box'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/PlayerAccent.kt:34:94 Unused return value of 'hashCode'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/SongInfo.kt:398:105 Unnecessary safe call on a receiver of non-null type 'Source'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmFactsKeep.kt:21:9 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmFeed.kt:122:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmPlayer.kt:66:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmPlayer.kt:74:31 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmPlayer.kt:168:37 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmPlayer.kt:168:79 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmPlayer.kt:226:22 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmSession.kt:76:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/android/content/Preferences.kt:67:20 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/android/content/Preferences.kt:125:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/com/oneuibook/siren/next/look/AndroidCanvas.kt:7:83 'val Canvas.nativeCanvas: Canvas' is deprecated. Naming alignment to avoid ambiguity: use [Canvas.skiaCanvas] extension instead.
+w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/com/oneuibook/siren/next/playback/ClipView.kt:75:16 'val Canvas.nativeCanvas: Canvas' is deprecated. Naming alignment to avoid ambiguity: use [Canvas.skiaCanvas] extension instead.
+
+> Task :compileJava NO-SOURCE
+> Task :classes
+> Task :jar
+> Task :compileTestKotlin
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CanvasTest.kt:300:18 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/FakeSoloist.kt:65:105 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/FakeSoloist.kt:85:77 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:48:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:54:86 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:54:150 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:54:177 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:61:32 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkSongsTest.kt:116:81 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkSongsTest.kt:120:76 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LyricToolsTest.kt:86:84 Unused return value of 'invoke'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LyricToolsTest.kt:254:138 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcAppTest.kt:227:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcDrawRig.kt:69:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcPicturesTest.kt:64:20 This class is not recommended for use in Kotlin. Use 'kotlin.Any' instead.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcRequestsTest.kt:74:46 'suspend fun ByteReadChannel.readRemaining(): Source' is deprecated. Use readBuffer().
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcRequestsTest.kt:83:81 'suspend fun ByteReadChannel.readRemaining(): Source' is deprecated. Use readBuffer().
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:44:170 Unused return value of 'getOrPut'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:79:38 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Track'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:81:75 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Quality'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:159:13 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:160:142 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:164:13 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:169:102 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/SoloistRig.kt:113:56 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/SongVideoTest.kt:303:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/WindowFrameTest.kt:91:30 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FramePlace'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/WindowFrameTest.kt:96:85 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FramePlace'.
+
+> Task :compileTestJava NO-SOURCE
+> Task :testClasses
+
+> Task :test
+
+PlayBarLookTest > look STARTED
+
+[Incubating] Problems report is available at: file:///D:/a/siren/siren/desktop/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 24m 57s
+14 actionable tasks: 14 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
