@@ -38,6 +38,8 @@ class SidePaneShellTest : TabletRig() {
 
     private fun users() { tablet(); resize(1244f, 779f); device("tablet", 1244f, 779f); at(0f); settle(900) }
     private fun bar(): LBox? = boxes(PlayBar.TAG).singleOrNull()
+    /** The song's cover on it, which opens the player. */
+    private fun cover(): LBox = PlayBar.spot(spec()).art
     private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::all)
     private fun button(name: Int): LBox =
         box(all(tagged(PlayBar.TAG).single()).first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(name)) == true })
@@ -74,9 +76,9 @@ class SidePaneShellTest : TabletRig() {
         assertEquals("its button again shuts it", null, motion.asideOpen); assertEquals(null, card())
         assertEquals("the page has the window again", wide, pageEnd(), 1f)
         // (the bar's cover and names: what plays)
-        tap(180f, bar()!!.cy); settle(1500)
+        cover().let { tap(it.cx, it.cy) }; settle(1500)
         standsWith(SideTab.NOW, SidePane.TAG_NOW, SidePane.TAG_LINES)
-        tap(180f, bar()!!.cy); settle(1500)
+        cover().let { tap(it.cx, it.cy) }; settle(1500)
         assertEquals(null, motion.asideOpen); assertEquals(null, card())
         done()
     }
@@ -120,7 +122,7 @@ class SidePaneShellTest : TabletRig() {
     @Test fun thePlayerComesOverTheWholeWindow() {
         users()
         val names = column()!!
-        tap(180f, bar()!!.cy); settle(1500)
+        cover().let { tap(it.cx, it.cy) }; settle(1500)
         val face = pane(TAG_SIDE_FACE)!!
         assertTrue("its cover in it: $face", face.l >= card()!!.l && face.r <= card()!!.r && face.w > 200f)
         tap(face.cx, face.cy)
@@ -146,7 +148,7 @@ class SidePaneShellTest : TabletRig() {
 
     /** The song's info comes over what is open, and Back takes that away first. */
     @Test fun theSongsInfoRisesOverIt() {
-        users(); tap(180f, bar()!!.cy); settle(1500)
+        users(); cover().let { tap(it.cx, it.cy) }; settle(1500)
         val i = nodes().last { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(R.string.side_info)) == true }.let(::box)
         tap(i.cx, i.cy); settle(1500)
         val info = pane(SidePane.TAG_INFO)!!; val c = card()!!
@@ -159,7 +161,7 @@ class SidePaneShellTest : TabletRig() {
 
     /** What plays has all of it: the cover whole and as wide as it, and over and under that its mirror, which meets it at its edge. */
     @Test fun theCoverAndItsMirrorFillIt() {
-        users(); tap(180f, bar()!!.cy); settle(1500)
+        users(); cover().let { tap(it.cx, it.cy) }; settle(1500)
         val c = card()!!; val face = pane(TAG_SIDE_FACE)!!
         assertEquals(c.l, face.l, 0.6f); assertEquals(c.t, face.t, 0.6f); assertEquals(c.r, face.r, 0.6f); assertEquals(c.b, face.b, 0.6f)
         val seen = look(whole); val top = c.cy - c.w / 2f; val foot = c.cy + c.w / 2f

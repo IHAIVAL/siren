@@ -41,7 +41,7 @@ class PlayBarShellTest : TabletRig() {
         assertTrue("a finger has room on it: $b", b.h >= 48f)
         fills("behind it")
         for (n in listOf(R.string.a11y_shuffle, R.string.a11y_previous, R.string.a11y_play, R.string.a11y_next, R.string.a11y_repeat, R.string.set_lyrics, R.string.lyrics_queue, R.string.a11y_more))
-            button(n).let { assertTrue("a finger has room on it: $it", it.w >= 44f && it.h >= 44f) }
+            button(n).let { assertTrue("a finger has room on it: $it", it.w >= 48f && it.h >= 48f) }
         at(1f); look(whole)
         assertEquals("not under the player", null, bar())
         // (nothing plays: there is none)
@@ -91,9 +91,10 @@ class PlayBarShellTest : TabletRig() {
     /** Its cover, its names and its body open what plays beside the page, and shut it again; the player stays down, and the row and the column where they are. */
     @Test fun aTapOpensWhatPlays() {
         tablet(); at(0f); val stood = bar()
-        // (its cover, its names, and where it has nothing: over the quality)
-        for ((x, up) in listOf(40f to 0f, 180f to 0f, w - 260f to 30f)) for (open in listOf(true, false)) {
-            down(x to bar()!!.cy - up); frame(2); up()
+        // (its cover, its names, and where it has nothing: between those and ＋)
+        val art = PlayBar.spot(spec()).art
+        for (x in listOf(art.cx, art.r + 40f, button(R.string.a11y_more).l - 80f)) for (open in listOf(true, false)) {
+            down(x to art.cy); frame(2); up()
             repeat(60) { frame(); fills("on the way"); assertEquals(stood, bar()) }
             settle(600)
             assertEquals("at $x, open $open", if (open) SideTab.NOW else null, motion.asideOpen)
@@ -121,6 +122,28 @@ class PlayBarShellTest : TabletRig() {
         val repeat = app.store.value.repeat
         press(R.string.a11y_repeat); assertTrue(app.store.value.repeat != repeat)
         assertEquals("the player stays down", 0f, motion.open.value, 0f)
+        done()
+    }
+
+    /** The volume at its right is the player's: what the tablet's own is, or nothing on another Siren (user 12-28 "볼륨바를 오른쪽"). */
+    @Test fun itsVolumeIsTheTablets() {
+        tablet(); at(0f)
+        app.getSystemService(android.media.AudioManager::class.java).let { it.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, it.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC) / 2, 0) }
+        // (the row reads the level a few times a second)
+        app.store.update { it.copy(output = com.oneuibook.siren.next.state.OutputDevice.THIS_PHONE) }; settle(1500)
+        val b = boxes(TAG_VOLUME).single()
+        assertTrue("$b under ${button(R.string.set_lyrics)}", b.l >= button(R.string.set_lyrics).l && b.t >= button(R.string.set_lyrics).b - 0.6f && b.b <= bar()!!.b + 0.6f)
+        fun level() = com.oneuibook.siren.next.playback.PlayerVolume.level(app, app.store.value.output, -1)
+        for (k in listOf(0.2f, 0.8f)) {
+            tap(b.l + VOLUME_LINE_IN + (b.w - 2 * VOLUME_LINE_IN) * k, b.cy); settle(600)
+            assertEquals("a tap at $k of $b", k, level(), 0.08f)
+        }
+        assertEquals("the player stays down", 0f, motion.open.value, 0f)
+        app.store.update { it.copy(output = com.oneuibook.siren.next.state.OutputDevice("s1", "로갈리", com.oneuibook.siren.next.state.OutputDevice.Kind.SIREN, "PC")) }; settle(900)
+        tap(b.l + VOLUME_LINE_IN + 4f, b.cy); settle(600)
+        app.store.update { it.copy(output = com.oneuibook.siren.next.state.OutputDevice.THIS_PHONE) }
+        assertEquals("another Siren's is not ours to set", 0.8f, level(), 0.08f)
+        assertEquals("nor does a tap there open the player", 0f, motion.open.value, 0f)
         done()
     }
 
@@ -166,15 +189,15 @@ class PlayBarShellTest : TabletRig() {
     /** A finger's way up takes the player along, and lets it go where it was going. */
     @Test fun itIsPulledUp() {
         tablet(); at(0f)
-        val b = bar()!!
-        down(200f to b.cy); frame(2)
+        val art = PlayBar.spot(spec()).art
+        down(art.cx to art.cy); frame(2)
         val seen = ArrayList<Float>()
         move(0f, -400f, 30) { seen += motion.at(motion.open) }
         assertTrue("with the finger: $seen", seen.zipWithNext().all { (x, y) -> y >= x } && seen.last() in 0.4f..0.6f)
         up(); settle(1200)
         assertEquals(1f, motion.open.value, 0.001f); assertEquals("over the whole window", 1f, share(), 0f)
         // (a little way, and it goes back)
-        at(0f); down(200f to b.cy); frame(2); move(0f, -40f, 20); repeat(12) { frame() }; up(); settle(1200)
+        at(0f); down(art.cx to art.cy); frame(2); move(0f, -40f, 20); repeat(12) { frame() }; up(); settle(1200)
         assertEquals(0f, motion.open.value, 0.001f); assertTrue(bar() != null)
         done()
     }
