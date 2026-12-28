@@ -1,0 +1,20 @@
+ReleaseNotesTest > noNotesOfAnyVersionShowTheirMarks FAILED
+    java.lang.AssertionError at ReleaseNotesTest.kt:63
+
+
+thread '<unnamed>' (10332) panicked at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/uniffi_core-0.33.0/src/ffi_converter_traits.rs:394:9:
+--
+> Task :next:testDebugUnitTest FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+--
+* What went wrong:
+Execution failed for task ':next:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/siren/siren/next/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+--
+BUILD FAILED in 22m 51s
+37 actionable tasks: 37 executed
