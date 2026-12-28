@@ -1,25 +1,25 @@
 {
- "tests": [],
- "shots": [
+ "tests": [
   {
-   "name": "au",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest",
-   "env": "git apply ci-tab/lyr.patch && export CARDS=edge ST_ONLY=lyr LYR=card"
+   "name": "layout",
+   "pre": "",
+   "args": ":next:testDebugUnitTest --tests '*.layout.*' --tests '*.DesignCGlassTest' --tests '*.SongColsTest' -x :next:behaviourDebugUnitTest"
   },
   {
-   "name": "an",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzNightTest",
-   "env": "git apply ci-tab/lyr.patch && export CARDS=edge ST_ONLY=lyr LYR=card"
+   "name": "shell",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests '*.ColumnShellTest' --tests '*.PlayBarShellTest' --tests '*.PageFootShellTest' --tests '*.SidewaysAlbumTest'"
   },
   {
-   "name": "bu",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest",
-   "env": "git apply ci-tab/lyr.patch && export CARDS=edge ST_ONLY=lyr LYR=ground"
+   "name": "new",
+   "pre": "",
+   "args": ":next:behaviourDebugUnitTest --tests '*.CiderMotionPageTurnTest' --tests '*.CiderMotionCoverTopTest' --tests '*.CiderMotionWiden*Test' --tests '*.CiderMotionSplitTest' --tests '*.CiderMotionBarTest'"
   },
   {
-   "name": "bn",
-   "test": "com.oneuibook.siren.next.ui.CiderMotionZzNightTest",
-   "env": "git apply ci-tab/lyr.patch && export CARDS=edge ST_ONLY=lyr LYR=ground"
+   "name": "pc",
+   "pre": "",
+   "args": "-p desktop test"
   }
- ]
+ ],
+ "shots": []
 }
