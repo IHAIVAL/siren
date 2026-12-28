@@ -1,0 +1,149 @@
+# CI ONLY, NEVER MERGE: the tests of claude/tablet-one-pane. No APK, no secrets.
+name: tablet-one-pane-ci
+on:
+  push:
+    branches: ['claude/tablet-one-pane-ci']
+    paths: ['ci-pane/run.json']
+permissions:
+  contents: read
+concurrency:
+  group: tablet-one-pane-ci-${{ github.sha }}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ steps.p.outputs.tests }}
+      shots: ${{ steps.p.outputs.shots }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          echo "tests=$(jq -c .tests ci-pane/run.json)" >> "$GITHUB_OUTPUT"
+          echo "shots=$(jq -c .shots ci-pane/run.json)" >> "$GITHUB_OUTPUT"
+  tests:
+    needs: plan
+    if: needs.plan.outputs.tests != '[]'
+    name: ${{ matrix.t.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        t: ${{ fromJSON(needs.plan.outputs.tests) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: tabletci-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            tabletci-
+            gradle-next-
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+      - shell: bash
+        env:
+          ARGS: ${{ matrix.t.args }}
+          PRE: ${{ matrix.t.pre }}
+          LC_ALL: C.UTF-8
+        run: |
+          set -o pipefail
+          chmod +x gradlew; eval "$PRE"; git diff --stat
+          case "$ARGS" in "ENV "*) set -- ${ARGS#ENV }; export "$1"; ARGS="${ARGS#ENV $1 }";; esac
+          R=
+          for i in 1 2 3 4; do
+            eval "./gradlew --no-daemon --continue $R $ARGS" 2>&1 | tee log.txt && exit 0
+            grep -qa 'was not found\|Could not \(resolve\|find\|download\|GET\)' log.txt || exit 1
+            R=--refresh-dependencies; sleep $((i * 60 + RANDOM % 40))
+          done
+          exit 1
+      - if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+          t = f = s = 0; bad = []; out = []
+          for p in glob.glob('*/build/test-results/*/*.xml'):
+              r = ET.parse(p).getroot(); t += int(r.get('tests')); s += int(r.get('skipped') or 0); f += int(r.get('failures')) + int(r.get('errors'))
+              for c in r.iter('testcase'):
+                  for e in list(c.findall('failure')) + list(c.findall('error')):
+                      bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')}"[:6000])
+              so = r.find('system-out')
+              if so is not None and so.text: out += [x[:1500] for x in so.text.splitlines() if ' FAIL ' in x or 'FAIL' in x[:40] or x.startswith(('MEASURE','EDGE'))][:60]
+          open('sum.txt', 'w').write(f"{t} run, {f} failed, {s} skipped\n\n" + '\n\n'.join(bad) + '\n\nOUT\n' + '\n'.join(out))
+          print(f"::notice::{t} run, {f} failed, {s} skipped")
+          PY
+          grep -aE '^e: |went wrong|FAILED|BUILD' -A4 log.txt | head -80 > err.txt || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'r-${{ matrix.t.name }}', path: "*.txt", retention-days: 7 }
+  shots:
+    needs: plan
+    if: needs.plan.outputs.shots != '[]'
+    name: shots-${{ matrix.s.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        s: ${{ fromJSON(needs.plan.outputs.shots) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: tabletci-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            tabletci-
+            gradle-next-
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+      - run: |
+          git fetch -q --depth=1 origin claude/pc-glass-mockup
+          mkdir -p /tmp/c /tmp/covers && git archive FETCH_HEAD mockup/pc-glass/covers | tar -x -C /tmp/c
+          C=/tmp/c/mockup/pc-glass/covers
+          while read a b; do cp $C/$b.png /tmp/covers/$a.png; done <<'M'
+          loom 00_loom
+          mania 05_wrecked
+          stardust 04_bloody
+          plazma 06_moon
+          bokura 02_replica
+          datte 01_datte
+          jojo 07_aishi
+          mp3 08_specter
+          strobo 03_kaiju
+          tobu 10_teal
+          M
+      - shell: bash
+        run: |
+          ${{ matrix.s.pre }}
+          chmod +x gradlew; pip install -q pillow
+          ${{ matrix.s.env }}
+          export ST_COVERS=/tmp/covers ST_OUT=/tmp/out ST_VOL=1 ST_SET=${{ matrix.s.name }}
+          R=; OK=0
+          for i in 1 2 3 4; do
+            ./gradlew $R -I ci-pane/rig.gradle :next:behaviourDebugUnitTest --tests '${{ matrix.s.test }}' --console=plain < /dev/null > log.txt 2>&1 && { OK=1; break; }
+            grep -qa 'was not found\|Could not \(resolve\|find\|download\|GET\)' log.txt || break
+            R=--refresh-dependencies; sleep $((i * 60 + RANDOM % 40))
+          done
+          mkdir -p small; grep -aE '^e: |went wrong|FAILED|PIXELCOPY|BUILD' -A6 log.txt | head -60 | tee small/${{ matrix.s.name }}.err.txt
+          python3 - <<'P'
+          import glob, os, shutil
+          from PIL import Image
+          for p in glob.glob('/tmp/out/*'):
+              n = os.path.basename(p)
+              if n.endswith('.png'):
+                  a = Image.open(p).convert('RGB'); a.save('small/' + n[:-4] + '.jpg', quality=88)
+              else: shutil.copy(p, 'small/' + n)
+          P
+          [ $OK = 1 ]
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 's-${{ matrix.s.name }}', path: small, retention-days: 7 }
