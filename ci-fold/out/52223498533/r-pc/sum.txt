@@ -1,0 +1,14 @@
+522 run, 5 failed, 24 skipped
+
+com.oneuibook.siren.next.desktop.FontsTest.the lyrics have one of their own: java.lang.AssertionError: what it lacks as the app expected:<120.0> but was:<180.0>
+
+com.oneuibook.siren.next.desktop.FontsTest.what the file lacks is drawn as without it, a Japanese title in one font: java.lang.AssertionError: 夜に駆ける expected:<120.0> but was:<180.0>
+
+com.oneuibook.siren.next.desktop.ShareWindowTest.a song's own share opens it, with a picture and without a film where nothing moves: java.lang.OutOfMemoryError: Java heap space
+
+com.oneuibook.siren.next.desktop.ShareWindowTest.a line of the lyrics is shared from its own menu: java.lang.OutOfMemoryError: Java heap space
+
+com.oneuibook.siren.next.desktop.PreviewTest.a narrow page has one column and no way back of its own: java.lang.OutOfMemoryError: Java heap space
+
+OUT
+MEASURE PC2-1 3000 songs read for the first time: 105 ms, the list made 2 times

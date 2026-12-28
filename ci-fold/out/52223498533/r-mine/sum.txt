@@ -1,0 +1,17 @@
+13 run, 7 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.CiderMotionFoldColumnTest.heldAndLetGo: java.lang.AssertionError: nothing is composed for the finger expected:<23> but was:<25>
+
+com.oneuibook.siren.next.ui.CiderMotionFoldColumnTest.flungAndTurnedRound: java.lang.AssertionError: the column is gone on the way expected null, but was:<1.0>
+
+com.oneuibook.siren.next.ui.CiderMotionTabletFoldTest.theSearchField: java.lang.AssertionError: unfolded: at the column's top Box(l=246.0, t=713.0, r=616.0, b=761.0)
+
+com.oneuibook.siren.next.ui.CiderMotionTabletFoldTest.withNoRoomForItsNames: java.lang.AssertionError: its names again expected:<258.0> but was:<70.0>
+
+com.oneuibook.siren.next.ui.CiderMotionTabletFoldTest.foldedItStaysARail: java.lang.AssertionError: open 1.0 expected:<258.0> but was:<70.0>
+
+com.oneuibook.siren.next.ui.CiderMotionFoldColumnWideTest.heldAndLetGo: java.lang.AssertionError: nothing is composed for the finger expected:<26> but was:<29>
+
+com.oneuibook.siren.next.ui.CiderMotionFoldColumnWideTest.flungAndTurnedRound: java.lang.AssertionError: the column is gone on the way expected null, but was:<1.0>
+
+OUT

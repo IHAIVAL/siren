@@ -1,0 +1,7 @@
+39 run, 2 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.ColumnShellTest.itsRowsOpenTheirPages: java.lang.AssertionError: expected:<EXPLORE> but was:<HOME>
+
+com.oneuibook.siren.next.ui.ColumnShellTest.theFieldGoesWithTheColumn: java.lang.AssertionError: a tap on the field expected:<SEARCH> but was:<HOME>
+
+OUT

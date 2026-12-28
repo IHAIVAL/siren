@@ -1,0 +1,1 @@
+t kind=TABLET_SPLIT share=0.3433749 lines=[0.3433749, 0.6666667]
