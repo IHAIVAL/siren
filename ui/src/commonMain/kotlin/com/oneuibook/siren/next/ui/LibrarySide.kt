@@ -98,6 +98,7 @@ import com.oneuibook.siren.next.browse.PlayingBars
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.browse.keysOf
 import com.oneuibook.siren.next.browse.likedCount

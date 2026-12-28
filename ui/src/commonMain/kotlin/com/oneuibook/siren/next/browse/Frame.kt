@@ -320,10 +320,19 @@ open class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true,
                val cards: Int = 0,
                /** Its lists' songs say their album and their length ([SongCols]). */
                val songs: Boolean = false,
+               /** The room at the start of its bar and of its big title for a button of the window's own ([com.oneuibook.siren.next.ui.ColumnButton]), as it is now. Null: there never is one. */
+               val lead: (() -> Dp)? = null,
                /** Where the page stands now: at [start], or on its way there with what is beside it. Null: nothing is beside it. */
                val startNow: (() -> Dp)? = null,
                /** The room at the start of its bar and of its big title for a button of the window's own ([com.oneuibook.siren.next.ui.ColumnButton]), as it is now. Null: there never is one. */
                val lead: (() -> Dp)? = null)
+
+/** That room, first in a row at the page's head: read as it is laid out. */
+@Composable
+internal fun Lead(head: PageHead) {
+    val now = head.lead ?: return
+    Spacer(Modifier.layout { m, c -> val w = now().roundToPx().coerceIn(0, c.maxWidth); val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, 0)); layout(w, 0) { p.place(0, 0) } })
+}
 
 /** That room, first in a row at the page's head: read as it is laid out. */
 @Composable
