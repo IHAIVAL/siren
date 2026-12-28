@@ -1,0 +1,9 @@
+copy=0 share=1.0 kind=TABLET_WIDE lines=[]
+window 1244x779 kind TABLET_WIDE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0
+insets: Insets(top=34.0, bottom=0.0, gesture=14.0, left=0.0, right=0.0)
+pane: 0.0,0.0,1244.0,778.7
+cover: 0.0,149.5,497.6,647.1
+plateau: 575.8,313.1,1165.8,579.1
+strip: 575.8,591.1,1165.8,647.1
+clip box: 0.0,0.0,497.6,778.7 (melt 24.9, plateau 78.2 from its edge)
+sheet: -622.0,-472.5,1119.6,1269.1
