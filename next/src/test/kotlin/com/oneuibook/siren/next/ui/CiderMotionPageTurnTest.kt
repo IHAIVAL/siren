@@ -1,7 +1,7 @@
 package com.oneuibook.siren.next.ui
 
 import com.oneuibook.siren.next.browse.Route
-import com.oneuibook.siren.next.browse.TAG_COLUMN_GROUND
+import com.oneuibook.siren.next.browse.TAG_CARDS_FRAME
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.LibraryColumn
@@ -66,7 +66,7 @@ class CiderMotionPageTurnTest : TabletRig() {
     @Test fun onlyThePageChanges() {
         tablet(); at(0f); settle(900)
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(FRAME_MS))
-        assertEquals("a ground of its own", 1, tagged(TAG_COLUMN_GROUND).size)
+        assertEquals("a ground of its own", 1, tagged(TAG_CARDS_FRAME).size)
         turn("settings open") { m.open(Route.Settings("main")) }
         turn("a page of theirs") { m.open(Route.Settings("sound")) }
         turn("and back") { m.back() }

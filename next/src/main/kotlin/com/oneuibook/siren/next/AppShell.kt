@@ -307,10 +307,10 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         // (a tablet on its side has the library's column at its left in place of the tabs)
         val column = com.oneuibook.siren.next.ui.rememberColumnWay(kind, win, motion)
         val spot = remember(win) { { com.oneuibook.siren.next.ui.Dock.spot(win, barFolded.value && app.browse.nav.collapses.value) } }
-        val lift = remember(spot) { { dy: Float -> motion.drag(motion.open, -dy / com.oneuibook.siren.next.layout.Layout.openTravel(spot())); Unit } }
+        val lift = remember(spot) { { dy: Float -> motion.drag(motion.open, -dy / com.oneuibook.siren.next.layout.Layout.openTravel(spot(), com.oneuibook.siren.next.layout.Cards.top(win))); Unit } }
         // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or pulled far enough when not flung down)
         val letGo = remember(spot, kind) { { vy: Float ->
-            val span = com.oneuibook.siren.next.layout.Layout.openTravel(spot())
+            val span = com.oneuibook.siren.next.layout.Layout.openTravel(spot(), com.oneuibook.siren.next.layout.Cards.top(win))
             val far = motion.at(motion.open) * span > if (kind.split) OPEN_PAST_BESIDE * span else OPEN_PAST_DP
             motion.run(motion.open, if (vy < -OPEN_FLING_DP || (vy <= OPEN_FLING_DP && far)) 1f else 0f, -vy / span); Unit
         } }
@@ -340,7 +340,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                 }
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
                     Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured, pageW = room.now, column = column,
-                        row = { back -> com.oneuibook.siren.next.ui.PlayBar(app, win, motion, back, plateau, lift, letGo) }) { motion.run(motion.open, 1f) }
+                        row = { com.oneuibook.siren.next.ui.PlayBar(app, win, motion, plateau, lift, letGo) }) { motion.run(motion.open, 1f) }
                 }
             }
         }

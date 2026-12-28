@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.UnderPlayer
 import com.oneuibook.siren.next.browse.PAGES_AS_PICTURES
+import com.oneuibook.siren.next.layout.Cards
 import com.oneuibook.siren.next.layout.PlayerLayout
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.layout.Box as LBox
@@ -62,7 +63,7 @@ internal class OpenSteps(way: State<PlayerLayout>, open: () -> Float, win: Windo
     val touch: Boolean by step { way.value.handleTouch }
 
     companion object {
-        private fun top(l: PlayerLayout, k: Float, win: WindowSpec) = k >= 0.5f && l.pane.t <= 0.5f && l.pane.r >= win.w - 0.5f
+        private fun top(l: PlayerLayout, k: Float, win: WindowSpec) = k >= 0.5f && l.pane.t <= maxOf(0.5f, Cards.top(win) / 2f) && l.pane.r >= win.w - 0.5f - Cards.side(win)
         /** [l] has the pages at its left. */
         fun standsBeside(l: PlayerLayout) = l.pages != null && l.pane.l > 0.5f
     }

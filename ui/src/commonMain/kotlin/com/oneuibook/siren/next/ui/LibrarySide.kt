@@ -70,7 +70,6 @@ import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseMode
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Chip
-import com.oneuibook.siren.next.browse.ColumnShape
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.Keeps
 import com.oneuibook.siren.next.browse.Kept
@@ -97,10 +96,8 @@ import com.oneuibook.siren.next.browse.rememberKept
 import com.oneuibook.siren.next.browse.rememberLikes
 import com.oneuibook.siren.next.browse.underName
 import com.oneuibook.siren.next.layout.Box as LBox
-import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.WindowSpec
-import com.oneuibook.siren.next.look.frosted
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
 import dev.chrisbanes.haze.HazeState
@@ -146,9 +143,9 @@ private val KeptItem.place: String get() = shared?.let { "shared:$it" } ?: item.
  * icons and covers alone; [way] says which, and how far it is on its way from the one to the other. Both are made, and stay:
  * the way moves and fades them, and composes nothing.
  *
- * It fills its place: from the window's left edge and its very top down to the foot, and the page begins where it ends, with no line
- * and no gap, its corners there round over the column (user 12-28 "분할선 말고 ... 사이드바를 위까지 올리던가"; until then a card on the page). The
- * row that plays ([PlayBar]) stands before it as it does before the page.
+ * It stands on the ground the page lies on as a card ([com.oneuibook.siren.next.browse.CardsFrame]) and has none of its own: from the window's left edge and its
+ * very top down to the row that plays ([PlayBar]), and the page begins where it ends, with no line and no gap (user 12-28 "분할선 말고 ...
+ * 사이드바를 위까지 올리던가"; until then a card on the page).
  *
  * [h]: the pages' height, dp; [page]: how wide a page is beside it, another with every frame the handle moves; [song]: there is one, so that its lists end over
  * the row that plays.
@@ -196,9 +193,7 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
         open = { x -> m.show(Tab.LIBRARY, emptyList()); m.openItem(x.item, null) })
     val glow = heard.glow
     CompositionLocalProvider(LocalLook provides look) {
-        // (its glass goes on behind the page's round corners; no finger is taken there)
-        val corner = Layout.splitR(win)
-        Box(Modifier.place { way.width() + corner }.frosted(back, remember(corner) { ColumnShape(corner) }, dark, wash = glow, shadow = 0f, rim = false))
+        androidx.compose.runtime.SideEffect { m.cards.glow = glow }
         Box(Modifier.place { way.width() }.testTag(TAG_COLUMN).pointerInput(Unit) { }) {
             WhileSeen({ way.names() > 0f }, Modifier.wide(LibraryColumn.NAMED_W).graphicsLayer { alpha = ((way.names() - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
                 Column(Modifier.fillMaxSize().padding(start = IN.dp, end = IN.dp, top = (win.insets.top + TOP).dp)) {

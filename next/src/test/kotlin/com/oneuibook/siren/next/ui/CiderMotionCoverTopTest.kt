@@ -53,6 +53,11 @@ class CiderMotionCoverTopTest : TabletRig() {
         val buttons = box(tagged(TAG_QUEUE_LYRICS).last()); val left = lay().sheetPanel.l
         assertTrue("in the queue's part: $buttons past $left", buttons.l > left && lay().stage!!.r <= left + 0.5f)
         m.back(); settle(1200); motion.run(motion.sheet, 0f); settle(1500)
+        // (opened over the page in two columns, the player finds the page's cover on that line too: until 12-28 the page stood scrolled there)
+        at(0f); m.openItem(com.oneuibook.siren.next.browse.Items.item(b.album("a1", "Album", "IVE"))!!, null); settle(1800)
+        motion.run(motion.open, 1f); settle(1800)
+        assertEquals("up over the page's two columns: ${box(tagged(TAG_ALBUM_HERO).last())}", lay().cover.t, box(tagged(TAG_ALBUM_HERO).last()).t, 1f)
+        m.back(); settle(1200)
         // an artist's photo the same, whatever the window
         m.open(Route.Artist(BrowseItem("artist", "ar1", "spotify:artist:ar1", "IVE", image = "https://example.invalid/ar1.png", bigImage = "https://example.invalid/ar1.png"))); settle(1800)
         val photo = tagged(TAG_ARTIST_PHOTO_LAYER).lastOrNull()?.let(::box)
