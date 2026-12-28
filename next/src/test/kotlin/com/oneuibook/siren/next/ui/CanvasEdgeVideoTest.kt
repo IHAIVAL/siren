@@ -513,23 +513,38 @@ class CanvasEdgeVideoWholeCoverTest : CanvasEdgeVideo() {
 
     private fun assertEquals(what: String, want: Int, got: Int, by: Int) = assertTrue("$what: $got, not $want", abs(want - got) <= by)
 
-    /** Held, the whole picture goes, drawing in to the album side's small cover, and comes back out of it: no side of it is gone in one frame. */
-    @Config(sdk = [35], qualifiers = "ko-w750dp-h872dp-400dpi")
+    /**
+     * The 와이드 폴드's inner screen upright, the unfolded screen with one column: held, the whole picture goes, drawing in to
+     * the album side's small cover, and comes back out of it. No side of it is gone in one frame.
+     */
+    @Config(sdk = [35], qualifiers = "ko-w704dp-h933dp-400dpi")
     @Test fun held() {
-        boot(750f, 872f, expand = 1f)
+        boot(704f, 933f, expand = 1f)
         val at = lay(cover).picture
-        val marks = green(shot("whole_held")); assertTrue("$marks", marks > 200)
+        assertEquals("as wide as the window", 704f, at.w, 0.1f)
+        val standing = shot("whole_held"); wholeAt("the cover", standing, at)
+        val marks = green(standing); assertTrue("$marks", marks > 200)
+        val drive = com.oneuibook.siren.next.selftest.SelfTest.drive as PlayerDrive
+        fun turned() = drive.flight()!!.first
         val t = SystemClock.uptimeMillis()
         fun ev(a: Int) = act.window.decorView.dispatchTouchEvent(MotionEvent.obtain(t, SystemClock.uptimeMillis(), a, at.cx * 2.5f, at.cy * 2.5f, 0))
+        // (the long press's timeout runs on the wall clock under Robolectric: held for real too)
         ev(MotionEvent.ACTION_DOWN)
-        val there = ArrayList<Int>()
-        for (i in 0 until 110) { run(16); there += green(shot(if (i % 6 == 0) "whole_held_${i / 6}" else "whole_held_x")); if (i == 60) ev(MotionEvent.ACTION_UP) }
+        var n = 0
+        while (!FlipFrame.turning(turned()) && n++ < 80) { Thread.sleep(16); run(16) }
+        assertTrue("the long press was taken", n < 80)
+        val there = arrayListOf(green(shot("whole_held_0")))
+        ev(MotionEvent.ACTION_UP)
+        for (i in 1..36) { run(16); there += green(shot(if (i % 4 == 0) "whole_held_${i / 4}" else "whole_held_x")) }
+        settle()
+        assertEquals("the album side", 1f, turned(), 0f)
+        assertTrue("from the whole picture: $there", there.first() > marks * 0.55f)
         assertTrue("it went: $there", there.last() < marks / 10)
         for ((a, b) in there.zipWithNext()) assertTrue("not in one frame: $there", a - b < marks * 0.45f && b < marks * 1.25f)
-        settle()
         act.onBackPressedDispatcher.onBackPressed()
         val back = List(70) { run(16); green(shot("whole_held_x")) }
         settle()
+        assertEquals("the front", 0f, turned(), 0f)
         wholeAt("back, whole", shot("whole_held_back"), at)
         for ((a, b) in back.zipWithNext()) assertTrue("not in one frame: $back", b - a < marks * 0.45f)
     }
