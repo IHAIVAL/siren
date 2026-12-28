@@ -8,6 +8,7 @@ import com.oneuibook.siren.next.desktop.design.Motion
 import com.oneuibook.siren.next.desktop.design.TAG_OVER_PLAY
 import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.shell.PanelTab
+import com.oneuibook.siren.next.desktop.shell.TAG_TOP
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
@@ -72,7 +73,7 @@ class PcButtonsTest : PcWindowRig() {
     }
 
     @Test fun `a press as short as a click's is seen`() {
-        val at = findAll(words = "대기열").first { it.top > 600f }
+        val at = findAll(words = "대기열").first { find(TAG_TOP).contains(it.center) }
         mouse(PointerEventType.Move, at.center.x, at.center.y)
         settled(at)
         mouse(PointerEventType.Press, at.center.x, at.center.y, left = true)

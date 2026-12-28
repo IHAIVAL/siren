@@ -277,7 +277,7 @@ class PcShellTest : PcWindowRig() {
         assertTrue(there(TAG_QUEUE) && !there(TAG_LYRICS))
         // (kept for the next start)
         assertEquals(PanelTab.QUEUE, ShellState(app.prefs).panel)
-        val at = findAll(words = "대기열").first { find(TAG_BAR).contains(it.center) }
+        val at = findAll(words = "대기열").first { find(TAG_TOP).contains(it.center) }
         click(at.center.x, at.center.y)
         shot("panel_shut", 0.8f)
         assertNull(app.shell.panel)

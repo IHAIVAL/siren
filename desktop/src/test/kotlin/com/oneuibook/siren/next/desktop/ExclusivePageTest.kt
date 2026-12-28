@@ -81,18 +81,18 @@ class ExclusivePageTest : PcWindowRig() {
         assertTrue("exclusive on" in app.report())
     }
 
-    @Test fun `the longest word leaves the buttons alone in the narrowest window that has the quality line`() {
+    @Test fun `the longest word leaves the buttons alone in the narrowest window`() {
         dac = FakeDac(88_200, 176_400)
-        EventQueue.invokeAndWait { app.close(); app = made(); app.exclusive.turn(true); scene.close(); scene = window(1164, 640) }
+        EventQueue.invokeAndWait { app.close(); app = made(); app.exclusive.turn(true); scene.close(); scene = window(720, 640) }
         songs()
         EventQueue.invokeAndWait { app.play.playLocal(app.library.songs.take(5), 0) }
         shotUntil("excl_narrow") { app.exclusive.way.alone && app.store.value.fileQuality != null }
         shot("excl_narrow", 0.4f)
         val tag = find(words = quality()[1])
-        val repeat = find(words = app.getString(R.string.pc_repeat))
+        val shuffle = find(words = app.getString(R.string.shuffle)); val seek = find(words = app.getString(R.string.pc_seek))
         assertTrue(quality()[1], quality()[1].endsWith("kHz"))
-        // (the icon is half as wide as what takes the press)
-        assertTrue("$tag, $repeat", tag.left > repeat.center.x + repeat.width / 4)
+        // (under the song's name, left of what is in the middle)
+        assertTrue("$tag, $shuffle, $seek", tag.right < minOf(shuffle.left, seek.left))
     }
 
     private fun steps(id: String, way: SoundWay, q: Quality? = null, sets: SignalSets = SignalSets(), out: OutputDevice = OutputDevice.THIS_PHONE) =
