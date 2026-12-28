@@ -116,7 +116,7 @@ data class PlayerLayout(
     val lyricsView: Box? = null,
     /** The cover's corners, dp: the lyrics page's small cover is rounded ([Layout.THUMB_R]); the big one is square. */
     val coverRadius: Float = 0f,
-    /** What shows in the cover's place, its width over its height: 1 the cover, more the video's whole picture ([VideoPlace]). */
+    /** What shows in the cover's place, its width over its height: 1 the cover, more the whole picture it is the middle of ([VideoPlace]). */
     val shape: Float = 1f,
     val chips: Box,
     val mini: Box,
@@ -406,7 +406,7 @@ object Layout {
         volume: Boolean = false,
         /** The player is never beside the pages: shut, or the whole window over them (the PC's layout 3). */
         alone: Boolean = false,
-        /** The song's own video shows in the cover's place, or is on its way in or out ([VideoPlace]); null: the cover. */
+        /** The song's own video shows in the cover's place, or is on its way in or out, or its cover is a wide one ([VideoPlace]); null: the cover. */
         video: VideoPlace.At? = null,
         /** The panel open, or on its way, has widened the tablet's pane with it ([SplitShare.Widened]): [share] is where that has it now. */
         widened: SplitShare.Widened? = null,
@@ -417,11 +417,13 @@ object Layout {
                          stripShow: StripShow, face: Boolean, volume: Boolean, alone: Boolean, video: VideoPlace.At?, widened: SplitShare.Widened?): PlayerLayout {
         val kind = WindowKind.of(win)
         val full = win.box
+        // (over the whole window a wide cover stands whole where there is the room, as the song's video does)
+        val inWhole = VideoPlace.roomy(video, wholeRoom(kind, win, p))
         if (!kind.split) {
-            return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = video).copy(pages = null)
+            return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = inWhole).copy(pages = null)
         }
         // (the pages stay as they are under it, as beside it)
-        if (alone) return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = video).copy(pages = full)
+        if (alone) return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = inWhole).copy(pages = full)
         val span = win.w - SplitShare.BAND
         val paneW = span * share
         fun beside(w: Float, wide: Boolean, q: Progress = p) =
@@ -455,7 +457,7 @@ object Layout {
         // beside the pages ↔ the whole window: both ends laid out, everything moves between them (§3.5: nothing teleports,
         // the plateau moves as one block, the pages stay still under the player)
         val e = p.expand
-        val whole = content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = video)
+        val whole = content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = inWhole)
             // (the tablet's lyrics end at a foot there too, as beside the pages: they lit up in the way's last frame)
             .let { if (kind == WindowKind.TABLET_SPLIT) it.copy(lyricsFoot = it.lyrics.b) else it }
         var out = between(a, whole, e)
@@ -766,6 +768,18 @@ object Layout {
     /** The whole window has two columns: a video in the cover's has the 크게 button beside it, for the window's whole room. */
     fun wideStage(win: WindowSpec): Boolean =
         win.w > win.h && rest(WindowKind.of(win), win.box, win, inSplit = false).form == Classic.Form.TWO_COL
+
+    /**
+     * A foldable's inner screen held upright, the player over all of it: there a cover that is the middle square of a wider picture
+     * stands whole (user 12-28 "좌우 충분하면 16:9 다 보여주게", "ㅇㅇ" to the unfolded screen). Its square alone, the picture's
+     * sides beside it, was as large as the window let it be and lost a tenth of the picture at each side.
+     */
+    fun wholeCovers(win: WindowSpec): Boolean = win.w <= win.h && win.w >= WindowKind.WIDE_MIN_W && win.h >= WindowKind.WIDE_MIN_H &&
+        win.displayLong / win.displayShort < WindowKind.NEAR_SQUARE_MAX
+
+    /** How much room for a whole wide cover ([VideoPlace.roomy]) the player over the window [win] has: none in the half that is left of it beside the lyrics or the queue. */
+    private fun wholeRoom(kind: WindowKind, win: WindowSpec, p: Progress): Float =
+        if (!wholeCovers(win)) 0f else if (kind == WindowKind.UPRIGHT_SINGLE) 1f else 1f - maxOf(p.lyrics, p.sheet)
 
     /** The share of the split ↔ whole-window way over which the mirror comes in full (b67). */
     const val MIRROR_WAY = 0.25f

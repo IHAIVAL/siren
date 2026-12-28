@@ -34,16 +34,18 @@ class TopLight {
         val rests: PaneRests = PaneRests.NONE,
         /** How much of the user's look the cover stands in, how much of the content's top the status bar has, and the lyrics' line of the cover's foot ([StageNow.foot]). */
         val look: Float = 0f, val inset: Float = 0f, val foot: Float = 0f,
+        /** What stands in the cover's place where that is wider than the cover ([CoverStage]'s edges). */
+        val edges: Box? = null,
     ) {
         /** The same with the sheet all the way up: the cover [by] dp higher, the clip's picture with its top at the pane's. */
         fun raised(by: Float): Scene {
             val clipBy = maxOf(0f, clipPic?.t ?: 0f)
             return if (by <= 0f && clipBy == 0f) this
-            else copy(cover = cover.offset(0f, -maxOf(0f, by)), inset = inset - maxOf(0f, by), clipFile = clipFile?.offset(0f, -clipBy), clipPic = clipPic?.offset(0f, -clipBy))
+            else copy(cover = cover.offset(0f, -maxOf(0f, by)), edges = edges?.offset(0f, -maxOf(0f, by)), inset = inset - maxOf(0f, by), clipFile = clipFile?.offset(0f, -clipBy), clipPic = clipPic?.offset(0f, -clipBy))
         }
 
         /** The same places, to the nearest [STEP] dp: a movement's last crumbs are no new scene. */
-        fun places(): List<Int> = listOfNotNull(content, cover, pourAt, stage, clipFile).flatMap { listOf(it.l, it.t, it.r, it.b) }.map { (it / STEP).roundToInt() } +
+        fun places(): List<Int> = listOfNotNull(content, cover, pourAt, stage, clipFile, edges).flatMap { listOf(it.l, it.t, it.r, it.b) }.map { (it / STEP).roundToInt() } +
             listOf(mirror, pour, coverAlpha, look).map { (it * 10f).roundToInt() } + (if (look > 0f) Looks.coverLook.ordinal else 0)
     }
 
@@ -79,6 +81,7 @@ class TopLight {
     private val pane = RectF()
     private val at = RectF()
     private val pourR = RectF()
+    private val edgeR = RectF()
     private val clipR = RectF()
     private val pic = Paint(Paint.FILTER_BITMAP_FLAG)
 
@@ -105,7 +108,7 @@ class TopLight {
             val layer = if (s.coverAlpha < 0.999f) c.saveLayerAlpha(pane, (255f * s.coverAlpha).roundToInt()) else c.save()
             s.stage?.let { c.clipRect(it.l * d, it.t * d, it.r * d, it.b * d) }
             stage.look(if (s.look > 0f) Looks.coverLook else CoverLook.FULL, s.look, foot = s.foot)
-            stage.draw(c, s.art.cover, s.art.sheet, pane, at.dp(s.cover, d), d, s.inset * d, s.phone, mirrorK = s.mirror, dark = s.dark, pour = s.pour, pourAt = p, pourMoves = true)
+            stage.draw(c, s.art.cover, s.art.sheet, pane, at.dp(s.cover, d), d, s.inset * d, s.phone, mirrorK = s.mirror, dark = s.dark, pour = s.pour, pourAt = p, edges = s.edges?.let { edgeR.dp(it, d) }, pourMoves = true, wide = s.art.wide)
             if (s.clip != null && s.clipFile != null && s.clipPic != null && !s.clip.isRecycled) {
                 s.glow?.invoke(c, pane)
                 c.clipRect(clipR.dp(s.clipPic, d))

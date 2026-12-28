@@ -77,8 +77,8 @@ object FlipFrame {
 /**
  * The picture on its way between where it stands and the album side's small cover (docs/COVER_TURN_PLAN.md 3-2 and 4), in
  * the player's own dp. [whole]: a Canvas song's, the clip's picture with its glow as it fills [from] (the pane); else the
- * square art alone, [from] = [cover], its mirror staying behind (user 12-23 10:28 KST "앨범은 아트만 움직이지?"). Every value
- * is of one progress m ([FlipFrame.shrink]).
+ * square art alone, its mirror staying behind (user 12-23 10:28 KST "앨범은 아트만 움직이지?"): [from] = [cover], or the whole
+ * picture's place where that is wider. Every value is of one progress m ([FlipFrame.shrink]).
  */
 data class Flight(val whole: Boolean, val from: Box, val cover: Box, val thumb: Box, val coverRadius: Float) {
     /** What shows of the picture, on the screen: [frameInside] by its scale and move. */

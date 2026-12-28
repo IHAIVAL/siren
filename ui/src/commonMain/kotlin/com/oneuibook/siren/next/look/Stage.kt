@@ -112,15 +112,18 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
 
     /** The cover in [r] as it stands, at strength [a]; the full one's [halves] and [shown] as in [drawCover]. */
     fun drawFace(c: Canvas, cover: Bitmap, r: RectF, a: Float, inset: Float, density: Float, halves: Halves? = null, shown: Float = 1f) {
-        if (lookK < 0.996f) drawCover(c, cover, r, a * (1f - lookK), halves, shown)
+        if (lookK < 0.996f) wider.let { w -> if (w != null) drawWider(c, w, r, edges, a * (1f - lookK), halves, shown) else drawCover(c, cover, r, a * (1f - lookK), halves, shown) }
         if (look == CoverLook.FULL) return
         val full = if (stands) room(pourArt, inset).let { CoverForm.disc(it.width(), it.height()) } else 0f
         shapes.draw(c, look, cover, room(r, inset), density, a * lookK, turn, full, shown)
     }
 
+    /** The picture the cover is the middle square of, where it stands wider than the cover ([edges]); null: the cover alone. */
+    private var wider: Bitmap? = null
+
     /** [drawFace] alone, with nothing behind it: a picture on its way, a place that has a ground of its own. */
     fun drawAlone(c: Canvas, cover: Bitmap, r: RectF, a: Float, inset: Float, density: Float, halves: Halves? = null, shown: Float = 1f) {
-        pourArt.set(r); stands = true
+        pourArt.set(r); stands = true; wider = null
         drawFace(c, cover, r, a, inset, density, halves, shown)
     }
 
@@ -137,8 +140,11 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
              /** What stands in the cover's place, where it is wider than the cover (a song's own video, whole): the mirrors' melts begin at its edges. */
              edges: RectF? = null,
              /** [pourAt] is on its way between two places the cover rests in ([pouredBetween]). */
-             pourMoves: Boolean = false) {
+             pourMoves: Boolean = false,
+             /** The picture the cover is the middle square of: as much of it as [edges] has is drawn in the cover's stead. */
+             wide: Bitmap? = null) {
         this.edges.set(edges ?: coverRect)
+        wider = wide?.takeIf { !it.isRecycled && this.edges.width() > coverRect.width() + 0.5f }
         val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage")
         this.pourMoves = pourMoves
         try { drawStage(c, cover, sheet, pane, coverRect, density, statusInset, phone, k, mirrorK, dark, pour, pourAt, coverK, left) }
@@ -246,19 +252,20 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
      * sheet has the cover in its middle, so a second one of it stood there; the stage's plain background there ended in
      * hard lines against the mirror. The mirror is sharp where it meets the cover, so as the cover leaves ([left] 0..1)
      * the blur also runs out over it, mirrored as it is and fading ([SPILL] of the cover's side): no line at the cover's foot.
-     * Where a video stood it is the whole picture's place ([edges]). Round a record or a frame the background shows as it is: it
-     * leaves nothing behind.
+     * Where a whole picture stood, a video's or a wide cover's, it is that one's place ([edges]). Round a record or a frame the
+     * background shows as it is: it leaves nothing behind.
      */
     private fun leftBehind(c: Canvas, cover: Bitmap, left: Float) {
         if (cover.isRecycled || lookK > 0.996f) return
+        val was = wider ?: cover
         if (left > 0.004f) {
             val x = edges.width() * SPILL; val y = edges.height() * SPILL
             spillAt.set(edges.left - x, edges.top - y, edges.right + x, edges.bottom + y)
             softPaint.alpha = (255f * left.coerceAtMost(1f) * (1f - lookK)).roundToInt()
-            c.drawBitmap(spill(cover), null, spillAt, softPaint)
+            c.drawBitmap(spill(was), null, spillAt, softPaint)
         }
         softPaint.alpha = (255f * (1f - lookK)).roundToInt()
-        c.drawBitmap(soft(cover), null, edges, softPaint)
+        c.drawBitmap(soft(was), null, edges, softPaint)
     }
 
     private var spillBmp: Bitmap? = null
@@ -452,6 +459,19 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
             halves.draw(c, cover, coverAt, shown, a)
         }
         else c.drawBitmap(cover, coverM, coverP)
+        c.restoreToCount(sv)
+    }
+
+    /** [picture] with its middle square on [r], as much of it as [frame] shows: the cover and what the picture has beside it, as one ([MirrorCanvas.buildWide]'s sides, sharp). */
+    fun drawWider(c: Canvas, picture: Bitmap, r: RectF, frame: RectF, a: Float, halves: Halves? = null, shown: Float = 1f) {
+        if (picture.isRecycled || r.width() < 1f || r.height() < 1f) return
+        val w = r.height() * picture.width / picture.height
+        coverAt.set(r.centerX() - w / 2f, r.top, r.centerX() + w / 2f, r.bottom)
+        val sv = c.save()
+        if (coverRadius > 0.5f) { coverClip.rewind(); coverClip.addRoundRect(frame, coverRadius, coverRadius, android.graphics.Path.Direction.CW); c.clipPath(coverClip) }
+        else c.clipRect(frame)
+        if (halves != null) halves.draw(c, picture, coverAt, shown, a)
+        else { coverP.alpha = (255 * Ui.clamp(a, 0f, 1f)).roundToInt(); c.drawBitmap(picture, null, coverAt, coverP) }
         c.restoreToCount(sv)
     }
 

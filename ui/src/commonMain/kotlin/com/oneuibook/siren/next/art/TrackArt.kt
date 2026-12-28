@@ -23,7 +23,12 @@ import java.util.concurrent.ExecutorService
  */
 class Art(
     val cover: Bitmap, val palette: Palette, val sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet? = null, val whole: Boolean = true,
-)
+    /** The picture [cover] is the middle square of, wider than high (a video's, the user's wide photo): drawn where it stands whole ([com.oneuibook.siren.next.layout.VideoPlace]). */
+    val wide: Bitmap? = null,
+) {
+    /** [wide]'s width over its height; 1 with none. */
+    val shape: Float get() = wide?.let { it.width / it.height.coerceAtLeast(1).toFloat() } ?: 1f
+}
 // (3.3.0 E5, user card 12-20 01:54 KST "재생 표시 전부 + 앨범 목록": the widget shows the user's cover too; the song's own
 // cover kept apart for it (3.2.0's Art.plain) is gone)
 
@@ -93,6 +98,9 @@ class TrackArtStore(
      */
     @Volatile var ownOnly = false
 
+    /** A wide cover's whole picture is kept with it ([Art.wide]); false where nothing shows it (the PC). */
+    @Volatile var keepsWide = true
+
     /** The address of the picture [t] is shown with. */
     private fun urlOf(t: Track): String? = artOf?.let { f -> runCatching { f(t) }.getOrNull() } ?: t.artUrl.takeIf { !ownOnly }
 
@@ -158,11 +166,11 @@ class TrackArtStore(
             if (read == null) { synchronized(this) { if (asked[t.id] == url) pending.remove(t.id) }; return@execute }
             if (!current(t.id, url)) return@execute
             val first = read.art
-            if (first.whole) { publish(t.id, Art(first.cover, first.palette, first.sheet)); synchronized(this) { pending.remove(t.id) }; return@execute }
+            if (first.whole) { publish(t.id, Art(first.cover, first.palette, first.sheet, wide = first.wide)); synchronized(this) { pending.remove(t.id) }; return@execute }
             // (G11: the cover goes out with a mirror of its own from the first moment)
             val fast = runCatching { sheetOf(first.cover, read.wide, com.oneuibook.siren.next.look.MirrorCanvas.QUICK_CELL) }.getOrNull()
             if (!current(t.id, url)) return@execute
-            publish(t.id, Art(first.cover, first.palette, fast, whole = false))
+            publish(t.id, Art(first.cover, first.palette, fast, whole = false, wide = first.wide))
             queueSheet(Job(t.id, url, first.cover, first.palette, read.wide), urgent)
         } }
     }
@@ -197,7 +205,7 @@ class TrackArtStore(
         val sheet = runCatching { sheetOf(job.cover, job.wide, com.oneuibook.siren.next.look.MirrorCanvas.CELL) }.getOrNull()
         // (its picture changed meanwhile ([remake]): the new one's art is on its way, this sheet only goes to the disk)
         if (!current(job.id, job.url)) { sheet?.let { sh -> io.execute { runCatching { saveSheet(job.url, sh) } } }; return }
-        if (sheet != null) publish(job.id, Art(job.cover, job.palette, sheet))
+        if (sheet != null) publish(job.id, Art(job.cover, job.palette, sheet, wide = job.wide.takeIf { keepsWide }))
         synchronized(this) { pending.remove(job.id) }
         // (written after the songs waiting for their art, and while nothing moves: the file is for the next time)
         sheet?.let { sh -> com.oneuibook.siren.next.look.Moving.atRest { io.execute { runCatching { saveSheet(job.url, sh) } } } }
@@ -226,7 +234,7 @@ class TrackArtStore(
         // (a sheet kept from before the cover's edge line was taken off has it still: made again)
         val sheet = runCatching { loadSheet(url) }.getOrNull()
             ?.takeUnless { pic.wide == null && EdgeLine.stale(it.bitmap, it.cell, it.margin, pic.cover, pic.lines) }
-        return Read(Art(pic.cover, palette, sheet, whole = sheet != null), pic.wide.takeIf { sheet == null })
+        return Read(Art(pic.cover, palette, sheet, whole = sheet != null, wide = pic.wide.takeIf { keepsWide }), pic.wide.takeIf { sheet == null })
     }
 
     private fun pictureOf(url: String): Picture? = read(url)?.let { p ->
