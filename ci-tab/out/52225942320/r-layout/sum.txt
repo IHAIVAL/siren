@@ -1,0 +1,5 @@
+179 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.layout.TabletSplitWayTest.aPanelIsAsWideAsThePlayer: java.lang.AssertionError: the pages expected:<465.33334> but was:<516.00006>
+
+OUT
