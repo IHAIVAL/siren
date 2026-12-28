@@ -438,8 +438,9 @@ object Layout {
         // (over the whole window a wide cover stands whole where there is the room, as the song's video does)
         val inWhole = VideoPlace.roomy(video, wholeRoom(kind, win, p))
         if (!kind.split) {
-            return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = inWhole).copy(pages = null)
-                .let { if (kind == WindowKind.TABLET_WIDE) it.copy(lyricsFoot = it.lyrics.b) else it }
+            val form = WindowKind.whole(win)
+            return content(form, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = inWhole).copy(kind = kind, pages = null)
+                .let { if (form == WindowKind.TABLET_WIDE) it.copy(lyricsFoot = it.lyrics.b) else it }
         }
         // (the pages stay as they are under it, as beside it)
         if (alone) return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = inWhole).copy(pages = full)

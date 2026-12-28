@@ -25,6 +25,19 @@ class CardsTest {
         }
     }
 
+    /** (user 12-29 "그냥 기존대로 큰거") A foldable with the column has the whole window it has without: half and half, the whole card under the cover beside the lyrics. */
+    @Test fun aFoldablesWholeWindowIsAsWithoutTheColumn() {
+        for ((a, b) in listOf(872.7f to 749.9f, 933f to 704f, 982f to 843f)) for (volume in listOf(false, true))
+            for (p in listOf(Progress(open = 1f), Progress(open = 1f, lyrics = 1f), Progress(open = 1f, sheet = 1f), Progress(open = 1f, lyrics = 0.5f))) {
+                val off = WindowSpec(a, b, bars, density = 2.2f, sideForms = true); val on = off.copy(foldColumn = true)
+                val was = Layout.compute(off, p.copy(expand = 1f), volume = volume); val now = Layout.compute(on, p, volume = volume); val what = "$a x $b $volume $p"
+                assertEquals(WindowKind.FOLD_SPLIT, was.kind); assertEquals(WindowKind.TABLET_WIDE, now.kind)
+                assertEquals(what, listOf(was.cover, was.plateau, was.strip, was.lyrics, was.chips, was.more, was.stage), listOf(now.cover, now.plateau, now.strip, now.lyrics, now.chips, now.more, now.stage))
+                assertEquals(what, was.form, now.form); assertEquals("$what: not the small card", 0f, now.plateauCompact, 0f)
+                assertEquals("$what: half and half", a / 2f, now.cover.w, 1f); assertEquals(what, 0f, now.cover.l, 0.5f)
+            }
+    }
+
     /** To the whole window, which goes from edge to edge as ever, everything is on its way in one go: no step in it. */
     @Test fun theWayToTheWholeWindowHasNoStep() {
         for (w in tablets) {

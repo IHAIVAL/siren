@@ -150,6 +150,18 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
         done()
     }
 
+    /** (user 12-29 "플레이리스트가 재생바 아래 침범") Its lists end over the row that plays, with its names and as a rail. */
+    @Test fun itsListsEndOverTheRow() {
+        fold()
+        for (folded in listOf(false, true)) {
+            if (folded) turn()
+            val rows = boxes(TAG_COLUMN_ROWS); val top = h - PlayBar.room(spec())
+            assertTrue("nothing scrolls in it", rows.isNotEmpty())
+            for (r in rows) assertTrue("folded $folded: $r under $top", r.b <= top + 1f)
+        }
+        done()
+    }
+
     /** The player comes over the whole window, pulled up a little way and let go or flung: the column stays under it as it is, and never the tabs. */
     @Test fun thePlayerComesOverIt() {
         fold()

@@ -127,6 +127,8 @@ internal const val TAG_COLUMN_FIND = "library_column_find"
 internal const val TAG_COLUMN_FOLD = "library_column_fold"
 /** One of the user's lists in it, the liked songs over them, and what plays of these. */
 internal const val TAG_COLUMN_LIST = "library_column_list"
+/** What scrolls in it, with its names or as a rail. */
+internal const val TAG_COLUMN_ROWS = "library_column_rows"
 internal const val TAG_COLUMN_LIKED = "library_column_liked"
 internal const val TAG_COLUMN_PLAYS = "library_column_plays"
 
@@ -209,7 +211,7 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
     val places by m.nav.places.collectAsState()
     val view = LocalView.current
     val side = ColumnShows(m, look, kind, kept, liked, heard, at.takeIf { listed }, places.filter { it != NavTabs.LIBRARY },
-        foot = if (song) PlayBar.room(win) else win.insets.bottom,
+        foot = if (song) 0f else win.insets.bottom,
         // (open over the page it goes with what is picked in it)
         go = { p -> fold.shut(); if (NavTabs.tabOf(p) != m.tab) Haptics.play(view, Haptics.Kind.TAB); m.go(p) },
         open = { x -> fold.shut(); m.show(Tab.LIBRARY, emptyList()); m.openItem(x.item, null) },
@@ -222,19 +224,21 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
             ColumnButton(fold, at = way.rim, high = m.previewing)
         }
         val foots = if (song) PlayBar.room(win) else win.insets.bottom
+        // (its lists end over the row that plays: they ran on behind it, through its buttons. User 12-29 "플레이리스트가 재생바 아래 침범")
+        val ends = (if (song) foots else 0f).dp
         Box(Modifier.place({ way.width() }) { way.gone() }.testTag(TAG_COLUMN).pointerInput(Unit) { }
             .drawWithContent { if (fold.floats() > 0f) clipRect(bottom = size.height - (foots + FLOATS_IN).dp.toPx()) { this@drawWithContent.drawContent() } else drawContent() }) {
             // (over the page it has a glass of its own: beside it, it stands on the ground)
             if (fold.leaves) Box(Modifier.fillMaxSize().padding(start = FLOATS_IN.dp, top = (win.insets.top + FLOATS_IN).dp, end = FLOATS_IN.dp, bottom = (foots + FLOATS_IN).dp)
                 .frosted(back, RoundedCornerShape(FLOATS_ROUND.dp), dark, alpha = { fold.floats() }, wash = glow))
             WhileSeen({ way.names() > 0f }, Modifier.wide(LibraryColumn.NAMED_W).graphicsLayer { alpha = ((way.names() - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
-                Column(Modifier.fillMaxSize().padding(start = IN.dp, end = IN.dp, top = (win.insets.top + TOP).dp)) {
+                Column(Modifier.fillMaxSize().padding(start = IN.dp, end = IN.dp, top = (win.insets.top + TOP).dp, bottom = ends)) {
                     Field(pen, look, searchOn, field = !low, went = fold::shut)
                     Spacer(Modifier.height(8.dp))
                     Names(side, a, names, Modifier.weight(1f)) { k -> kind = k; m.prefs.edit().putString(PREF_KIND, k).apply() }
                 }
             }
-            WhileSeen({ way.names() < 1f }, Modifier.wide(LibraryColumn.RAIL_W).graphicsLayer { alpha = (1f - way.names() / 0.6f).coerceIn(0f, 1f) }) {
+            WhileSeen({ way.names() < 1f }, Modifier.wide(LibraryColumn.RAIL_W).padding(bottom = ends).graphicsLayer { alpha = (1f - way.names() / 0.6f).coerceIn(0f, 1f) }) {
                 Icons(side, icons, searchOn, win.insets.top + TOP) { if (searchOn && m.stack().isEmpty()) pen.write() else { if (!searchOn) Haptics.play(view, Haptics.Kind.TAB); m.show(Tab.SEARCH, emptyList()) } }
             }
         }
@@ -283,7 +287,7 @@ private fun Shuts(fold: ColumnFold, end: Float, foot: Float) {
 }
 internal const val TAG_COLUMN_SHUTS = "library_column_shuts"
 
-/** What both of its forms show. [at]: which of its rows is the page that is open; [foot]: the room its lists leave for the row under them, dp; [go]: to a place; [open]: one of the lists; [turn]: folds it and unfolds it, where that does something ([turns]); [gone]: something was picked. */
+/** What both of its forms show. [at]: which of its rows is the page that is open; [foot]: the room its lists leave under their last row, dp; [go]: to a place; [open]: one of the lists; [turn]: folds it and unfolds it, where that does something ([turns]); [gone]: something was picked. */
 private class ColumnShows(val m: BrowseModel, val look: Look, val kind: String, val kept: Kept, val liked: Route.Listing, val heard: Heard, val at: String?,
                    val places: List<String>, val foot: Float, val go: (String) -> Unit, val open: (KeptItem) -> Unit, val turn: () -> Unit, val turns: () -> Boolean, val gone: () -> Unit) {
     fun on(place: String) = at == null && NavTabs.tabOf(place) == m.tab
@@ -361,7 +365,7 @@ private fun Names(s: ColumnShows, a: BrowseActions, list: LazyListState, modifie
     val bars = s.heard.playing && !hidden
     val rows = s.kept.rows.orEmpty()
     val keys = remember(rows) { keysOf(rows) }
-    LazyColumn(modifier.fillMaxWidth(), list, PaddingValues(bottom = (12f + s.foot).dp)) {
+    LazyColumn(modifier.fillMaxWidth().testTag(TAG_COLUMN_ROWS), list, PaddingValues(bottom = (12f + s.foot).dp)) {
         items(s.places.size, key = { "place:" + s.places[it] }, contentType = { "place" }) { i ->
             val p = s.places[i]
             val on = s.on(p)
@@ -432,7 +436,7 @@ private fun Icons(s: ColumnShows, list: LazyListState, searchOn: Boolean, top: F
     val look = s.look
     val rows = s.kept.rows.orEmpty()
     val keys = remember(rows) { keysOf(rows) }
-    LazyColumn(Modifier.fillMaxSize().padding(top = top.dp), list, PaddingValues(bottom = (8f + s.foot).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    LazyColumn(Modifier.fillMaxSize().padding(top = top.dp).testTag(TAG_COLUMN_ROWS), list, PaddingValues(bottom = (8f + s.foot).dp), horizontalAlignment = Alignment.CenterHorizontally) {
         item(key = "unfold") { Unfold(s) }
         item(key = "find") { Spot(s, BIcon.SEARCH, stringResource(R.string.search), searchOn && s.at == null, TAG_COLUMN_FIND, find) }
         items(s.places.size, key = { "place:" + s.places[it] }, contentType = { "place" }) { i ->

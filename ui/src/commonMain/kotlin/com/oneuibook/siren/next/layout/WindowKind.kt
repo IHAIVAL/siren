@@ -45,6 +45,13 @@ enum class WindowKind {
          */
         const val NEAR_SQUARE_MAX = 1.45f
 
+        /**
+         * The kind whose whole window the player over the window [win] is laid out as: its own, and on a foldable that has the library's
+         * column the split's, half and half with the whole card under the cover beside the lyrics, as without the column (user 12-29
+         * 07:47 KST "그냥 기존대로 큰거 보여주면 되잖아", "이 작은플레이어도 없어야 하는데"); it was the tablet's 4 : 6 with the small card.
+         */
+        fun whole(win: WindowSpec): WindowKind = if (LibraryColumn.leaves(win)) FOLD_SPLIT else of(win)
+
         fun of(win: WindowSpec): WindowKind {
             val w = win.w
             val h = win.h

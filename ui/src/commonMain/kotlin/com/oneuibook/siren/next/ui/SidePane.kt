@@ -6,6 +6,8 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -32,7 +35,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -51,11 +56,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.art.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.LocalPagesCovered
 import com.oneuibook.siren.next.browse.collectWhileSeen
+import com.oneuibook.siren.next.browse.pageLine
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.Cards
 import com.oneuibook.siren.next.layout.Layout
@@ -63,6 +70,7 @@ import com.oneuibook.siren.next.layout.LyricsLook
 import com.oneuibook.siren.next.layout.SplitShare
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.look.Moving
+import com.oneuibook.siren.next.look.TintConfig
 import com.oneuibook.siren.next.lyrics.LyricsBorrow
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
@@ -194,7 +202,7 @@ internal object SidePane {
                         Crossfade(if (there) motion.asideHas else SideTab.LYRICS, Modifier.fillMaxSize(), animationSpec = if (unseen) snap() else tween(SWAP_MS), label = "sidePane") { p ->
                             when (p) {
                                 SideTab.NOW -> SideNow(app, s, win, motion, Modifier.fillMaxSize().testTag(TAG_NOW))
-                                SideTab.LYRICS -> Lines(app, win, s, motion, seen)
+                                SideTab.LYRICS -> OnAlbum(app, s, win) { Lines(app, win, s, motion, seen) }
                                 SideTab.QUEUE -> Box(Modifier.fillMaxSize().padding(start = (PAD - PANEL_SIDE).dp, top = PAD.dp, end = (PAD - PANEL_SIDE).dp).testTag(TAG_QUEUE)) {
                                     Queue(app, queueList(app, s), Int.MAX_VALUE, rememberLazyListState(), actions, top = 0f, end = { PANEL_SIDE }, head = { 1f }, toLyrics = null) { }
                                 }
@@ -210,6 +218,23 @@ internal object SidePane {
                     }
                 }
             }
+        }
+    }
+
+    /** The lyrics on a card of the album's colours, the player's own ground and its white letters (user 12-29 07:49 KST "가사 배경 그냥 도로 앨범색으로"); bare on the window's ground until then. */
+    @Composable
+    private fun OnAlbum(app: SirenApp, s: PlayerState, win: WindowSpec, lines: @Composable () -> Unit) {
+        val dark = LocalLook.current.dark
+        val form = RoundedCornerShape(Layout.splitR(win).dp)
+        val arts by app.art.ready.collectAsState()
+        val t = s.track
+        LaunchedEffect(t?.id) { t?.let { app.art.want(it) } }
+        // (the last song's stays until the next one's is there)
+        val art = remember { arrayOfNulls<Art>(1) }.let { held -> arts[t?.id]?.also { held[0] = it } ?: held[0] }
+        Box(Modifier.fillMaxSize().clip(form).background(Color(TintConfig.DEFAULT.color))) {
+            StageBack(art, dark = dark)
+            CompositionLocalProvider(LocalInk provides Color.White) { lines() }
+            Box(Modifier.fillMaxSize().border(1.dp, pageLine(dark), form))
         }
     }
 

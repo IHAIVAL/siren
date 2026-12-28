@@ -374,7 +374,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
     // player. The parts below have theirs where they are called, a function inside this one has none by itself)
     // (12-27: the second one comes and goes with the whole window, so the panes are there on that way too)
     Own {
-        val panes by live { (kind == WindowKind.TABLET_WIDE || kind == WindowKind.TABLET_SPLIT && motion.expand.value > 0f) && steps.near }
+        val panes by live { (WindowKind.whole(win) == WindowKind.TABLET_WIDE || kind == WindowKind.TABLET_SPLIT && motion.expand.value > 0f) && steps.near }
         motion.panes = panes
         val firstOpen by live { motion.lyrics.targetValue > 0.5f || motion.sheet.targetValue > 0.5f }
         androidx.compose.runtime.LaunchedEffect(panes, firstOpen) { if (!panes || !firstOpen) motion.dropSecond() }
@@ -1135,7 +1135,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                 if (c is com.oneuibook.siren.next.playback.VideoClip) VideoLook.placed(l, c)
                 else if (c.onCover) com.oneuibook.siren.next.layout.CanvasFit.onCover(at)
                 else com.oneuibook.siren.next.layout.ClipPlace.place(clipRests, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands, clipPos,
-                    com.oneuibook.siren.next.layout.CanvasFit.splitZoom(kind), still = c.stillOnly, plateWide = com.oneuibook.siren.next.layout.CanvasFit.plateFloor(kind),
+                    com.oneuibook.siren.next.layout.CanvasFit.splitZoom(kind), still = c.stillOnly, plateWide = com.oneuibook.siren.next.layout.CanvasFit.plateFloor(WindowKind.whole(win)),
                     toTitle = com.oneuibook.siren.next.layout.CanvasFit.toTitleLine(kind),
                     fillColumn = com.oneuibook.siren.next.layout.CanvasFit.fillsColumn(kind),
                     centreTall = com.oneuibook.siren.next.layout.CanvasFit.centresTall(kind)).raised(sheetK)
@@ -1762,7 +1762,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             val queueEnd by live { if (asSheet) PANEL_SIDE else Layout.queueEnd(lay.panelAt, lay.more) }
             // (on the tablet the row starts on the line of what is under it, clear of the player's part: user 12-28 "랜범버튼이
             // 침범중이네". As far as the panel stands beside the cover, so that it goes along with the handle)
-            val queueIn = remember(kind) { if (kind.tablet) ({ Layout.QUEUE_LETTERS * lay.stripWide }) else ({ 0f }) }
+            val queueIn = remember(win) { if (WindowKind.whole(win).tablet) ({ Layout.QUEUE_LETTERS * lay.stripWide }) else ({ 0f }) }
             queueAhead.list(queueOn, queueNow)?.let { q ->
                 Box(Modifier.at { lay.sheetPanel }.placedWhen(queueOn).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }.panelPull(pull)) {
                     Queue(app, q, queueAhead.rows(queueOn), queueAhead.scroll, actions, top = if (asSheet) 4f else 0f,
