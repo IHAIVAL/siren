@@ -21,6 +21,7 @@
 **테스트**(GitHub Actions, 합치지 않는 `claude/fold-side-column-ci`)
 - 새 폴드 화면 18개(폴드 울트라 9, 와이드 폴드 9: 접고 펴기, 플레이어 옆에서 페이지 위에 열기, 열린 채 내리기, 끌었다 놓기, 튕겼다 돌리기, 검색 칸, 음질 줄, 스위치, 다른 창), 태블릿 접기와 열 옆의 칸 12개, 폰 동작 묶음 385개, `BehaviourTest` 모두 통과.
 - 단위 2,954개 중 하나 실패는 이 변경 전부터: `ReleaseNotesTest`가 `pc-v26.1228.1.md`의 `-----`에 걸림.
+- PC 608개 중 둘 실패도 전부터: 이 기계의 글꼴(`FontsTest`). 한 번에 돌리면 메모리가 모자라 `ShareWindowTest`와 `PreviewTest`가 실패하거나 끝나지 않아 셋으로 나눠 돌림(나누면 모두 통과).
 - **중간에 실패했던 것과 까닭**: `ColumnShellTest`의 둘과 `CiderMotionTabletFoldTest`는 테스트의 창이 폴드 크기로 시작해 태블릿 크기로 바뀌는데, 그때 열의 카드는 제자리에 오고 안의 줄들은 창 밖(왼쪽 236dp)에 놓인 채여서 눌러도 닿지 않았음. 나가는 열(폴드)과 머무는 열(태블릿)을 따로 만들게 해서 고침(`Pages.kt`의 `key(column.fold.leaves)`). 실제 기기에서는 생기지 않는 바뀜. `theFieldGoesAlong`은 앱의 잘못이었음: 페이지 위에 연 열의 검색 칸을 눌러도 열이 닫히지 않았음. 고침.
 - **바꾼 테스트**: 새 모양에 맞춰 새로 쓴 `CiderMotionFoldColumnTest`, 스위치를 더한 `SettingsRegroupTest`, 음질 줄의 `SongColsTest`와 `PlayerStateTest`. 끈 상태를 보는 `ColumnShellTest`, `PlayBarShellTest`는 손대지 않았고 `BehaviourTest`는 창을 만드는 곳에 설정 값을 넘기는 한 줄만 다름.
 - 그림(`/mnt/project-files/fold-tablet-mock/` 10~12): 그리는 컴퓨터가 유리의 흐림을 그리지 않아, 페이지 위에 연 열의 뒤만 앱의 값(22dp)으로 덧그림.
