@@ -1,0 +1,38 @@
+ReleaseNotesTest > noNotesOfAnyVersionShowTheirMarks FAILED
+    java.lang.AssertionError at ReleaseNotesTest.kt:63
+
+
+thread '<unnamed>' (9885) panicked at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/uniffi_core-0.33.0/src/ffi_converter_traits.rs:394:9:
+--
+> Task :next:testDebugUnitTest FAILED
+> Task :next:behaviourDebugUnitTest
+
+CiderMotionFoldColumnTest > theFieldGoesAlong FAILED
+    java.lang.AssertionError at Assert.java:89
+
+CiderMotionFoldColumnWideTest > theFieldGoesAlong FAILED
+    java.lang.AssertionError at Assert.java:89
+
+12-28 06:24:27.623 50016 50048 I HWUI    : Using FreeType backend (prop=Auto)
+12-28 06:25:46.145 50398 50428 I HWUI    : Using FreeType backend (prop=Auto)
+--
+> Task :next:behaviourDebugUnitTest FAILED
+
+416 tests completed, 2 failed
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/build/reports/problems/problems-report.html
+--
+* What went wrong:
+Execution failed for task ':next:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/siren/siren/next/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+--
+* What went wrong:
+Execution failed for task ':next:behaviourDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/siren/siren/next/build/reports/tests/behaviourDebugUnitTest/index.html
+
+* Try:
+--
+BUILD FAILED in 1h 21m 56s
+38 actionable tasks: 38 executed
