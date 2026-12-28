@@ -227,6 +227,10 @@ abstract class FoldStills(private val window: Pair<Float, Float>) : BehaviourRig
             at(1f); settle(1200); way(set + "_over", motion.expand, 1f); way(set + "_back", motion.expand, 0f)
             home()
         }
+        part("rest") { still(set + "_down_home"); openAlbum(); still(set + "_down_album"); home() }
+        part("card") { at(1f); settle(1200); openAlbum(); still(set + "_up_album"); home(); still(set + "_up_home") }
+        part("whole") { at(1f); settle(1200); motion.run(motion.expand, 1f); settle(1800); still(set + "_whole"); motion.run(motion.expand, 0f); settle(1800) }
+        part("task") { insets(34.2f, 56f, 56f); at(0f); settle(1200); still(set + "_task_home"); at(1f); settle(1200); openAlbum(); still(set + "_task_album"); home(); insets(34.2f, 0f, 14f) }
         part("three") {
             at(1f); settle(1200); openAlbum()
             playAt(14_000); motion.run(motion.sheet, 1f); settle(2500); still(set + "_queue"); still(set + "_queue"); say("queue share=${share()} pages=${lay().pages} pane=${lay().pane} cover=${lay().cover} panel=${lay().sheetPanel}")
