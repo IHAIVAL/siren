@@ -1,0 +1,5 @@
+176 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.look.DesignCGlassTest.theSharedMaterialIsTheBarsGlassAtTheLeastBlur: java.lang.AssertionError
+
+OUT

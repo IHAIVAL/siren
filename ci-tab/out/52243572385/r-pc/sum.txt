@@ -1,0 +1,8 @@
+480 run, 2 failed, 18 skipped
+
+com.oneuibook.siren.next.desktop.FontsTest.the lyrics have one of their own: java.lang.AssertionError: what it lacks as the app expected:<120.0> but was:<180.0>
+
+com.oneuibook.siren.next.desktop.FontsTest.what the file lacks is drawn as without it, a Japanese title in one font: java.lang.AssertionError: 夜に駆ける expected:<120.0> but was:<180.0>
+
+OUT
+MEASURE PC2-1 3000 songs read for the first time: 197 ms, the list made 2 times
