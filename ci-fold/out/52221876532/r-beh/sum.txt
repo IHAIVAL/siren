@@ -1,0 +1,10 @@
+1 run, 1 failed, 0 skipped
+
+com.oneuibook.siren.next.ui.BehaviourTest.behaviour: java.lang.AssertionError: failed checks:
+wide_fold | B7 | 보관함 열: 누른 줄에 표시가 옮겨 감 | 933x704 FOLD_SPLIT | FAIL | home=[] then=[]
+wide_fold | B8 | 검색 탭: 하단바가 검색창으로 바뀌고 입력이 검색어가 됨, ✕로 비우고 한 번 더 ✕로 원래 탭으로 | 933x704 FOLD_SPLIT | FAIL | field=null focused=false inPill=false typed= cleared=true tab=LIBRARY after=
+wide_fold | S13 | 스플릿: 플레이어를 하단바로 접을 때 탭 묶음이 제자리 (튀지 않음) | 933x704 FOLD_SPLIT | FAIL | from=-1.0 to=134.0 worst step=121.0 frames=39 open=0.0
+wide_fold | S14d | 스플릿: 열고 닫는 동안 공용 플레이리스트 머리가 페이지와 같이 움직임 (튐 없음) | 933x704 FOLD_SPLIT | FAIL | head x by k: 0.0:400 0.01:137 0.03:138 0.1:145 0.2:155 0.3:164 0.4:174 0.5:184 0.6:193 0.7:203 0.8:213 0.9:222 1.0:232
+wide_fold | S12 | 플레이어가 올라오는 동안 탐색 화면 폭·최근 타일 크기 그대로, 타일·프로필이 플레이어 움직임에 맞춰 제자리로 (다 올라온 뒤 튐 없음) | 933x704 FOLD_SPLIT | FAIL | frames=31 pagesFull=true sizes=false withIt=true(525.0 of 722.0) landT=true landA=true(402.6098 → 403.0, from 871.0) at=0.99946296 tiles=8/8 across=2 w0=151.0 w1=209.0 pages=Box(l=0.0, t=0.0, r=464.5, b=704.0)
+
+OUT
