@@ -89,8 +89,8 @@ class WindowFrameTest : PcWindowRig() {
         assertEquals(FramePlace(1442, 0, 1500, 55), now.close)
         assertEquals("the buttons lie beside each other", now.close!!.left, now.fill!!.right)
         assertEquals(now.fill!!.left, now.minimize!!.right)
-        // (the menu, back and forward, the search field, the account, the panel's button; the window is moved by what lies between them)
-        assertEquals("$now", 5, now.kept.size)
+        // (the menu, back and forward, the search field, the account, the lyrics, the queue, the panel's button; the window is moved by what lies between them)
+        assertEquals("$now", 7, now.kept.size)
         val across = now.kept.sortedBy { it.left }
         for ((a, b) in across.zipWithNext()) assertTrue("$a $b", a.right <= b.left)
         assertTrue("room to take the window by", across.last().right <= now.minimize!!.left && across.zipWithNext().any { (a, b) -> b.left - a.right > 200 })
