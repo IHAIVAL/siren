@@ -331,7 +331,7 @@ fun LyricsPage(
         accompanimentLineTextStyle = remember(style) { backStyle(style) },
         translationTextStyle = sub,
         phoneticTextStyle = sub.copy(fontWeight = style.weight.under, textMotion = TextMotion.Static),
-        textColor = LocalLyricsInk.current,
+        textColor = LocalInk.current,
         // (old 12-03 21:37, "가사 올라가는게 겁나 버벅댐": no blur by distance, the lines keep their dimming)
         useBlurEffect = false,
         // (old 12-03 21:48, "아래 가사 너무 안보인다": a short fade at the foot only)
@@ -347,7 +347,7 @@ fun LyricsPage(
         footer = footer,
         // (with a foot the lines were drawn into the app's own layer first, so the library's Plus fell on nothing and
         // they showed as SrcOver; the same look in the one layer)
-        blendMode = if (footEdge != null || LocalLyricsInk.current != Color.White) androidx.compose.ui.graphics.BlendMode.SrcOver else androidx.compose.ui.graphics.BlendMode.Plus,
+        blendMode = if (footEdge != null || LocalInk.current != Color.White) androidx.compose.ui.graphics.BlendMode.SrcOver else androidx.compose.ui.graphics.BlendMode.Plus,
         footEdge = footEdge,
         footFade = com.oneuibook.siren.next.layout.Layout.LYRICS_FOOT_FADE.dp,
         standing = unseen,
@@ -377,13 +377,13 @@ private fun Plain(scroll: androidx.compose.foundation.ScrollState, lines: List<S
                 .then(if (onShare == null || l.credit) Modifier else Modifier.mark(null, menu = { share?.invoke(lines, i) }).pointerInput(lines) {
                     detectTapGestures(onLongPress = { if (com.oneuibook.siren.next.settings.Looks.haptics) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); share?.invoke(lines, i) })
                 })
-            BasicText(wrapped(l.text, main, room), at.padding(top = 14.dp), style = main.copy(color = LocalLyricsInk.current.copy(alpha = if (l.credit) 0.45f else 1f), textAlign = side))
-            l.caption?.let { BasicText(wrapped(it, sub, room), at.padding(top = 3.dp), style = sub.copy(color = LocalLyricsInk.current.copy(alpha = 0.9f), textAlign = side)) }
+            BasicText(wrapped(l.text, main, room), at.padding(top = 14.dp), style = main.copy(color = LocalInk.current.copy(alpha = if (l.credit) 0.45f else 1f), textAlign = side))
+            l.caption?.let { BasicText(wrapped(it, sub, room), at.padding(top = 3.dp), style = sub.copy(color = LocalInk.current.copy(alpha = 0.9f), textAlign = side)) }
             l.behind?.let { b ->
-                BasicText(wrapped(b.text, back, room), at.padding(top = 6.dp), style = back.copy(color = LocalLyricsInk.current.copy(alpha = BackingAlpha), textAlign = side))
+                BasicText(wrapped(b.text, back, room), at.padding(top = 6.dp), style = back.copy(color = LocalInk.current.copy(alpha = BackingAlpha), textAlign = side))
                 b.caption?.let {
                     val small = sub.copy(fontSize = sub.fontSize * LyricsStyle.BACK)
-                    BasicText(wrapped(it, small, room), at.padding(top = 2.dp), style = small.copy(color = LocalLyricsInk.current.copy(alpha = BackingAlpha), textAlign = side))
+                    BasicText(wrapped(it, small, room), at.padding(top = 2.dp), style = small.copy(color = LocalInk.current.copy(alpha = BackingAlpha), textAlign = side))
                 }
             }
         }
@@ -417,7 +417,7 @@ private fun Modifier.probeNote(): Modifier {
     val text = androidx.compose.ui.res.stringResource(com.oneuibook.siren.next.R.string.lyrics_probe_on,
         ((if (p == com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NONE) emptyList() else listOf(com.oneuibook.siren.next.settings.probeLabel(p))) + out).joinToString(", "))
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = LocalLyricsInk.current.copy(alpha = 0.7f))
+    val style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = LocalInk.current.copy(alpha = 0.7f))
     return this.drawWithContent {
         drawContent()
         val t = measurer.measure(text, style)
@@ -432,7 +432,7 @@ private fun Modifier.probeNote(): Modifier {
 @Composable
 fun LyricsSourceLine(text: String, top: Boolean, onTap: () -> Unit) {
     BasicText(text, Modifier.fillMaxWidth().tap(onTap),
-        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = LocalLyricsInk.current.copy(alpha = 0.5f)),
+        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = LocalInk.current.copy(alpha = 0.5f)),
         maxLines = if (top) 1 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 }
 
@@ -485,7 +485,7 @@ private fun PreviewLine(side: EndLine, ends: PreviewEnds?, key: Int, lines: List
     // per-clip ink reading are gone; no dark band under the lines. 0.0.9 feedback 1 and 0.0.15 b65 G3.)
     // (the shadow is the line layer's own drop shadow, [previewShadow]: the lyrics library draws its lines without the
     // text style's shadow, so on a white cover the sung line had none and was lost)
-    val ink = LocalLyricsInk.current
+    val ink = LocalInk.current
     val look = side.of(ends)?.style ?: style
     val (main, sub) = remember(look) { styles(look) }
     val under = side.under
@@ -558,7 +558,7 @@ fun LyricsWord(text: String, modifier: Modifier, style: LyricsStyle, center: Boo
         return@OwnSizes
     }
     Box(modifier, contentAlignment = if (center) androidx.compose.ui.Alignment.Center else androidx.compose.ui.Alignment.BottomStart) {
-        BasicText(text, style = styles(style).first.copy(color = LocalLyricsInk.current.copy(alpha = WORD_DIM),
+        BasicText(text, style = styles(style).first.copy(color = LocalInk.current.copy(alpha = WORD_DIM),
             shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), blurRadius = 12f)),
             maxLines = if (center) 3 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
@@ -844,5 +844,9 @@ private const val FADE_MS = 320
 /** The fade's key of a slot: the line index, −2 − k for the break before line k, −1 quiet. */
 private fun Slot.key(): Int = when (this) { is Slot.Sung -> index; is Slot.Break -> -2 - next; Slot.Quiet -> -1 }
 
-/** The colour the lyrics are written in. */
-internal val LocalLyricsInk = androidx.compose.runtime.staticCompositionLocalOf { Color.White }
+/** What the player's parts are written in: white on its own ground, the theme's where they stand on the pages' ([SidePane]). */
+internal val LocalInk = androidx.compose.runtime.staticCompositionLocalOf { Color.White }
+/** This ink is for a light ground. */
+internal val Color.dark: Boolean get() = red + green + blue < 1.5f
+/** What is written on a face of it. */
+internal val Color.on: Color get() = if (dark) Color.White else Color(0xFF1C1C1E)

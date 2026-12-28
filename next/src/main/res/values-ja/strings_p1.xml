@@ -194,4 +194,11 @@
     <string name="art_change_pool">ランダムに入れる種類</string>
     <string name="art_change_demo_hint">種類をタップするとここでプレビューします。ジャケットをタップするともう一度再生します。</string>
     <string name="art_change_note">スワイプで送るときは常に横へスライドします。スライドできない画面（歌詞・キューを開いているとき、2列表示）では、スライドは自動で進むときの種類を使います。</string>
+    <!-- the panel beside a tablet's page (SidePane) -->
+    <string name="side_now">再生中</string>
+    <string name="side_queue">再生待ち</string>
+    <string name="side_next">次の曲</string>
+    <string name="side_queue_open">再生待ちを開く</string>
+    <string name="side_info">曲情報</string>
+    <string name="side_whole">ウィンドウ全体で表示</string>
 </resources>

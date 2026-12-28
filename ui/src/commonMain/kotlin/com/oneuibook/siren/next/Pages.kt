@@ -209,8 +209,8 @@ internal fun Pages(
                 s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) }, s.track?.artUrl)) {
             val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
             // (the same ones each time: another width alone does not compose the pages, docs/STUTTER_ROUND5_PLAN.md W4)
-            val onWay = remember(under, pictured) {
-                Modifier.underPlayer(under).pictureWhile(com.oneuibook.siren.next.look.Without.PAGE_PICTURE) { pictured() || under().let { it > 0f && it < 1f } }
+            val onWay = remember(under, pictured, column) {
+                (if (column != null) Modifier else Modifier.underPlayer(under)).pictureWhile(com.oneuibook.siren.next.look.Without.PAGE_PICTURE) { pictured() || under().let { it > 0f && it < 1f } }
             }
             BrowseHost(m, actions, Modifier.fillMaxSize().then(aside?.pages ?: Modifier).glassSource(backdrop).then(onWay).nestedScroll(fold),
                 padding = pagePad, field = fieldPlace, cover = cover, sheets = false, card = card,

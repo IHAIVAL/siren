@@ -24,9 +24,16 @@ enum class WindowKind {
     /** A foldable's inner screen as a split (pages | player 5:5, user 12-03 / 12-05), handle to the full window. */
     FOLD_SPLIT,
     /** Wide window (Tab S10+ on its side): pages | player, ratio by the handle, remembered. */
-    TABLET_SPLIT;
+    TABLET_SPLIT,
+    /**
+     * As wide as the library's column needs ([LibraryColumn]), a tablet on its side: the column, the page, and what plays beside it in a
+     * panel ([com.oneuibook.siren.next.ui.SidePane]); the player itself comes over the whole window (user 2026-12-28 15:59 KST "아니지
+     * 이제 플레이어를 펼 필요가 없지..?", 16:00 "거기에 캔버스랑 앨범, 곡정보 볼수 있는 패널을 pc처럼").
+     */
+    TABLET_WIDE;
 
     val split: Boolean get() = this == FOLD_SPLIT || this == TABLET_SPLIT
+    val tablet: Boolean get() = this == TABLET_SPLIT || this == TABLET_WIDE
 
     companion object {
         const val WIDE_MIN_W = 600f
@@ -43,7 +50,7 @@ enum class WindowKind {
             val h = win.h
             val wide = w >= WIDE_MIN_W && h >= WIDE_MIN_H
             if (Classic.splitWindow(w, h))
-                return if (win.displayLong / win.displayShort < NEAR_SQUARE_MAX) FOLD_SPLIT else TABLET_SPLIT
+                return if (win.displayLong / win.displayShort < NEAR_SQUARE_MAX) FOLD_SPLIT else if (win.sideForms && w >= SplitShare.THIRDS_MIN_W) TABLET_WIDE else TABLET_SPLIT
             if (!wide) {
                 if (w > h) return if (w / h < SHORT_COVER_MAX_RATIO) SHORT_SIDE else PHONE_SIDE
                 return if (Classic.shortCover(w, h)) SHORT_COVER else PHONE
@@ -250,7 +257,9 @@ object LibraryColumn {
     /** Beside it a rail's cards are at least this wide, dp: two names run into each other in a page as narrow as a phone. */
     const val CARD_MIN = 100
 
-    fun on(kind: WindowKind, w: Float): Boolean = kind == WindowKind.TABLET_SPLIT && w >= SplitShare.THIRDS_MIN_W
+    fun on(kind: WindowKind, w: Float): Boolean = kind.tablet && w >= SplitShare.THIRDS_MIN_W
+    /** A window [w] by [h] is one of [WindowKind.TABLET_WIDE]; [sides]: [WindowSpec.sideForms]. */
+    fun fits(w: Float, h: Float, sides: Boolean): Boolean = WindowKind.of(WindowSpec(w, h, sideForms = sides)) == WindowKind.TABLET_WIDE
     fun named(area: Float): Boolean = area >= NAMED_FROM
     /**
      * How much of its names there is beside pages with an [area], 0 (a rail) .. 1: all or nothing with the handle on a line

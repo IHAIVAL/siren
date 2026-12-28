@@ -9,13 +9,16 @@ internal class RowRenderState(private val row: PreparedRow) {
     internal var previousTime = Int.MIN_VALUE
     internal val layerPaint = Paint()
     internal val glyphFrame = GlyphFrame()
-    internal val mask: Brush =
+    private var masked = Float.NaN
+    private var brush: Brush? = null
+    /** (Siren) What is left of the letters the sweep has not come to is [unlit]. */
+    internal fun mask(unlit: Float): Brush = brush?.takeIf { masked == unlit } ?:
         Brush.horizontalGradient(
-            if (row.rtl) listOf(Color.White.copy(alpha = FocusedRowUnlitAlpha), Color.White)
-            else listOf(Color.White, Color.White.copy(alpha = FocusedRowUnlitAlpha)),
+            if (row.rtl) listOf(Color.White.copy(alpha = unlit), Color.White)
+            else listOf(Color.White, Color.White.copy(alpha = unlit)),
             startX = -row.sweepFadeWidth / 2f,
             endX = row.sweepFadeWidth / 2f,
-        )
+        ).also { brush = it; masked = unlit }
 
     internal fun sweepCenter(now: Int): Float = with(row) {
         if (sweepStarts.isEmpty()) return bounds.left

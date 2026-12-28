@@ -41,7 +41,6 @@ import com.oneuibook.siren.next.layout.PlateauRows
 import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.outputLabel
-import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Playback
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
@@ -65,7 +64,7 @@ internal object PlayBar {
     /** The row, with an output's name [name] dp wide in it. */
     private fun form(name: Float) = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, name = name)
     private val FORM = form(0f)
-    /** The buttons of the row, which do their work here; anywhere else it opens the player. */
+    /** The buttons of the row, which do their work here; anywhere else a press opens [SidePane] at what plays, and a pull up the player. */
     private val STAYS = listOf(PlateauRows.Part.WORDS, PlateauRows.Part.QUEUE, PlateauRows.Part.ACTIONS, PlateauRows.Part.MORE, PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY,
         PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT, PlateauRows.Part.BAR, PlateauRows.Part.QUALITY, PlateauRows.Part.DEVICE)
 
@@ -103,7 +102,7 @@ internal object PlayBar {
     /**
      * The row. It stays made under the player standing open, out of its place and with
      * nothing done for it; on the player's way it is a layer that goes out. [actions]: the player's own buttons, on whose row
-     * the names open the player, and the lyrics and the queue open beside the pages ([SidePane]). [lift], [letGo]: a finger's way up from it, dp and dp a second.
+     * the cover and the names open what plays beside the pages, the lyrics and the queue those ([SidePane]). [lift], [letGo]: a finger's way up from it, dp and dp a second.
      */
     @Composable
     operator fun invoke(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions, lift: (Float) -> Unit, letGo: (Float) -> Unit) {
@@ -120,9 +119,9 @@ internal object PlayBar {
         val end by rememberUpdatedState(letGo)
         val does = remember(actions, motion) {
             object : PlateauActions by actions {
-                override fun artist() { motion.run(motion.open, 1f) }
-                override fun lyrics() = motion.toggleAside(Panel.LYRICS)
-                override fun queue() = motion.toggleAside(Panel.QUEUE)
+                override fun artist() = motion.toggleAside(SideTab.NOW)
+                override fun lyrics() = motion.toggleAside(SideTab.LYRICS)
+                override fun queue() = motion.toggleAside(SideTab.QUEUE)
             }
         }
         val shown = if (opening != null) s.comes(opening) else s
@@ -169,8 +168,8 @@ internal object PlayBar {
                 WhileSeen(down, Modifier.fillMaxSize()) {
                     Box(fades) {
                         CompositionLocalProvider(LocalUnseen provides { !down() }, LocalAnchorsOf provides TAG) {
-                            Plateau(shown, { PlateauAt(LBox(0f, 0f, b.w, b.h), form = row) }, out, does, look.dark, onFoldTap = { motion.run(motion.open, 1f) },
-                                panel = motion.asideOpen, face = false, bare = false, accent = PlayerAccent.animated(app.browse.app, true, look.dark, s.palette.corners.firstOrNull() ?: 0),
+                            Plateau(shown, { PlateauAt(LBox(0f, 0f, b.w, b.h), form = row) }, out, does, look.dark, onFoldTap = { motion.toggleAside(SideTab.NOW) },
+                                panel = motion.asideOpen?.panel, face = false, bare = false, accent = PlayerAccent.animated(app.browse.app, true, look.dark, s.palette.corners.firstOrNull() ?: 0),
                                 cover = { m -> ArtPicture(picture, m, RoundedCornerShape(12.dp), rim = true) })
                         }
                     }

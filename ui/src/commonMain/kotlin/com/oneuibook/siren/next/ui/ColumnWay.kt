@@ -28,9 +28,9 @@ import com.oneuibook.siren.next.layout.WindowSpec
  * How wide it is ([width]) is read as things are laid out, placed and drawn: neither the player's way nor the handle's
  * composes anything for it (docs/STUTTER_ROUND5_PLAN.md W4).
  * [whole]: the window's width, dp; [lines]: the pages' areas with the handle on its lines, the widest first; [open]: how far
- * the player is open; [pane]: the room at the window's right that what is open there with the player down takes ([SidePane.room]).
+ * the player is open; [over]: it comes over the whole window, column and pages and all, and nothing here goes by it; [pane]: the room at the window's right that what is open there with the player down takes ([SidePane.room]).
  */
-internal class ColumnWay(private val whole: Float, private val lines: List<Float>, private val pane: Float, private val open: () -> Float) {
+internal class ColumnWay(private val whole: Float, private val lines: List<Float>, private val pane: Float, private val over: Boolean, private val open: () -> Float) {
     private var room by mutableStateOf<PagesRoom?>(null)
     /** Where the pages' widths are told. */
     fun beside(room: PagesRoom) { this.room = room }
@@ -41,17 +41,17 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
     val named by derivedStateOf(structuralEqualityPolicy()) { LibraryColumn.names(area, lines) > 0.5f }
 
     /** It stands beside the player as a rail, or nearer to one than to its names: the search field is at the page's foot. */
-    val rail by derivedStateOf(structuralEqualityPolicy()) { open() >= 1f && !named }
+    val rail by derivedStateOf(structuralEqualityPolicy()) { !over && open() >= 1f && !named }
 
     /** How much of its names there is now, 0 (a rail) .. 1. */
-    fun names(): Float = 1f - open().coerceIn(0f, 1f) * (1f - LibraryColumn.names(area, lines))
+    fun names(): Float = if (over) 1f else 1f - open().coerceIn(0f, 1f) * (1f - LibraryColumn.names(area, lines))
     /** How wide it is now, dp. */
     fun width(): Float = LibraryColumn.width(names())
 
     /** How much there is of the row that plays, along the window's foot ([PlayBar.shows]). */
     fun row(): Float = PlayBar.shows(open())
     /** And of the place it has under the page's card: as the player settles the card goes down over it. */
-    fun strip(): Float = PlayBar.stands(open())
+    fun strip(): Float = if (over) 1f else PlayBar.stands(open())
 
     /** How wide the column is, and a page beside it, in an [area] beside the player. */
     private fun side(area: Float): Float = LibraryColumn.width(LibraryColumn.names(area, lines))
@@ -76,4 +76,4 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
 /** The window's column, or null where the tabs are at the foot ([LibraryColumn.on]). */
 @Composable
 internal fun rememberColumnWay(kind: WindowKind, win: WindowSpec, motion: PlayerMotion): ColumnWay? =
-    if (!LibraryColumn.on(kind, win.w)) null else SplitShare.pageWidths(kind, win).let { lines -> remember(win.w, lines, motion) { ColumnWay(win.w, lines, SidePane.room(win)) { motion.open.value } } }
+    if (!LibraryColumn.on(kind, win.w)) null else SplitShare.pageWidths(kind, win).let { lines -> remember(win.w, lines, motion) { ColumnWay(win.w, lines, SidePane.room(win), !kind.split) { motion.open.value } } }
