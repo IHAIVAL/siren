@@ -1,0 +1,23 @@
+e: file:///home/runner/work/siren/siren/next/src/test/kotlin/com/oneuibook/siren/next/ui/CiderMotionZzPaneTest.kt:56:5 'track' overrides nothing.
+e: file:///home/runner/work/siren/siren/next/src/test/kotlin/com/oneuibook/siren/next/ui/CiderMotionZzPaneTest.kt:57:5 'looksAsShipped' overrides nothing.
+e: file:///home/runner/work/siren/siren/next/src/test/kotlin/com/oneuibook/siren/next/ui/CiderMotionZzPaneTest.kt:59:5 'firstOutput' overrides nothing.
+e: file:///home/runner/work/siren/siren/next/src/test/kotlin/com/oneuibook/siren/next/ui/CiderMotionZzPaneTest.kt:60:5 'firstUpNext' overrides nothing.
+e: file:///home/runner/work/siren/siren/next/src/test/kotlin/com/oneuibook/siren/next/ui/CiderMotionZzPaneTest.kt:61:5 'coverOf' overrides nothing.
+e: file:///home/runner/work/siren/siren/next/src/test/kotlin/com/oneuibook/siren/next/ui/CiderMotionZzPaneTest.kt:62:5 'imageOf' overrides nothing.
+e: file:///home/runner/work/siren/siren/next/src/test/kotlin/com/oneuibook/siren/next/ui/CiderMotionZzPaneTest.kt:65:140 Unresolved reference 'imageOf' on receiver of type 'BehaviourRig'.
+e: file:///home/runner/work/siren/siren/next/src/test/kotlin/com/oneuibook/siren/next/ui/CiderMotionZzPaneTest.kt:98:5 'lyricsOf' overrides nothing.
+
+> Task :next:compileDebugUnitTestKotlin FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/siren/siren/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+--
+* What went wrong:
+Execution failed for task ':next:compileDebugUnitTestKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: NOTHING_TO_OVERRIDE
+       Kotlin compiler error
+--
+BUILD FAILED in 11m 51s
+33 actionable tasks: 33 executed
