@@ -230,4 +230,18 @@ class ShareMotionTest {
             }
         }
     }
+
+    /** What is written into the film knows nothing of the picker's copies: every frame of it is as large as before and the same to the last pixel. */
+    @Test fun theFilmIsAsItWasWithoutThePickersCopies() {
+        val words = ShareCard.Words("Paper Moon", "Made Up Band", listOf(line(0, 3_000), line(4_000, 2_000)))
+        for (l in Look.entries) for (z in Size.entries) {
+            val p = ShareCard.plan(l, z, words)
+            val card = ShareCard.draw(p, art())
+            val with = ShareMotion(p, art(), card, words, seen = 300)
+            val without = ShareMotion(p, art(), card, words)
+            assertTrue("$l $z: the still picture itself", with.still === card && card.width == 1080 && card.height == p.h)
+            assertEquals(without.frames, with.frames)
+            for (i in 0 until with.frames step 24) assertTrue("$l $z, frame $i", px(drawn(with, i)).contentEquals(px(drawn(without, i))))
+        }
+    }
 }
