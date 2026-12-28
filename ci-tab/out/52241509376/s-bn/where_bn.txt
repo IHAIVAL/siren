@@ -1,0 +1,1 @@
+bn kind=TABLET_SPLIT share=0.33997098 lines=[0.33997098, 0.6258196] top=34.0
