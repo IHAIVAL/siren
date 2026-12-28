@@ -72,7 +72,7 @@ jobs:
               r = ET.parse(p).getroot(); t += int(r.get('tests')); s += int(r.get('skipped') or 0); f += int(r.get('failures')) + int(r.get('errors'))
               for c in r.iter('testcase'):
                   for e in list(c.findall('failure')) + list(c.findall('error')):
-                      bad.append((f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')}")[:6000] + chr(10) + (e.text or '')[-4500:])
+                      bad.append((f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')}")[:6000] + chr(10) + (e.text or '')[:2500] + chr(10) + '...' + chr(10) + (e.text or '')[-4000:])
               so = r.find('system-out')
               if so is not None and so.text: out += [x[:1500] for x in so.text.splitlines() if ' FAIL ' in x or 'FAIL' in x[:40] or x.startswith('MEASURE')][:60]
           open('sum.txt', 'w').write(f"{t} run, {f} failed, {s} skipped\n\n" + '\n\n'.join(bad) + '\n\nOUT\n' + '\n'.join(out))
