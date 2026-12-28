@@ -1,0 +1,72 @@
+# claude/pc-play-bar tried on Windows. Only for trying: never to be merged.
+name: pc-play-bar-ci
+on:
+  push:
+    branches: ['claude/pc-play-bar-ci']
+    paths: ['desktop/**', 'ui/**', 'try/run.txt', '.github/workflows/pc-play-bar-ci.yml']
+permissions:
+  contents: write
+concurrency:
+  group: pc-play-bar-ci
+  cancel-in-progress: true
+jobs:
+  go:
+    runs-on: windows-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [after, before, bar, whole]
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc2-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          restore-keys: pc2-
+      - name: Go
+        env:
+          W: ${{ matrix.what }}
+          PC_AUDIT_OUT: ${{ github.workspace }}/out/pics
+        run: |
+          mkdir -p out/pics
+          git rev-parse HEAD > out/of.txt
+          A=(); T=desktop/src/test/kotlin/com/oneuibook/siren/next/desktop
+          case $W in
+            before) git fetch -q --depth=1 origin fdb29479369f3432afc7ba090b5e0381e8aa8fe0; git checkout -q fdb29479369f3432afc7ba090b5e0381e8aa8fe0 -- desktop/src/main desktop/res; rm $T/PlayBarTest.kt; export PC_AUDIT="$PWD/try/covers"; A=(--tests '*PlayBarLookTest*');;
+            after) export PC_AUDIT="$PWD/try/covers"; A=(--tests '*PlayBarLookTest*');;
+            bar) A=(--tests '*PlayBarTest*' --tests '*QualityTagTest*' --tests '*PcShellTest*' --tests '*ExclusivePageTest*' --tests '*MiniWindowTest*' --tests '*PcButtonsTest*' --tests '*PcPlayerLookTest*' --tests '*PcMouseKeysTest*');;
+          esac
+          CODE=0
+          timeout 5400 ./gradlew --no-daemon --continue -p desktop test "${A[@]}" > out/log.txt 2>&1 || CODE=$?
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as E
+          n = f = s = 0
+          for p in glob.glob('desktop/build/test-results/test/*.xml'):
+              r = E.parse(p).getroot(); n += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors')); s += int(r.get('skipped'))
+              for c in r.iter('testcase'):
+                  for x in c.findall('failure') + c.findall('error'): open('out/failed.txt', 'a', encoding='utf-8').write(c.get('classname') + ' | ' + c.get('name') + '\n' + (x.text or '')[:1100] + '\n\n')
+          open('out/count.txt', 'w').write(f'tests {n} failed {f} skipped {s}\n')
+          PY
+          cat out/count.txt; tail -c 2500 out/log.txt
+          tail -c 40000 out/log.txt > out/l && mv out/l out/log.txt
+          if [ $W = bar ]; then cp desktop/build/outputs/pc-shell/bar_*.png out/pics/ || true; fi
+          exit $CODE
+      - name: Hand over
+        if: (!cancelled())
+        env: { W: '${{ matrix.what }}' }
+        run: |
+          git clone -q --depth=1 --branch claude/pc-play-bar-ci "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/with"
+          cd "$RUNNER_TEMP/with"
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf "try/out/$W"; mkdir -p "try/out/$W"; cp -r "$GITHUB_WORKSPACE"/out/* "try/out/$W/"
+          git add -f -A try/out; git commit -q -m "play bar: $W" || exit 0
+          for i in 1 2 3 4 5; do git push -q origin HEAD:claude/pc-play-bar-ci && break; git pull -q --rebase; sleep $((i*4)); done
