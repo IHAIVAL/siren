@@ -4,22 +4,22 @@
   {
    "name": "au",
    "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest",
-   "env": "git apply ci-tab/lyr.patch && export CARDS=empty ST_ONLY=lyr LYR=card"
+   "env": "git apply ci-tab/lyr.patch && export CARDS=edge ST_ONLY=lyr LYR=card"
   },
   {
    "name": "an",
    "test": "com.oneuibook.siren.next.ui.CiderMotionZzNightTest",
-   "env": "git apply ci-tab/lyr.patch && export CARDS=empty ST_ONLY=lyr LYR=card"
+   "env": "git apply ci-tab/lyr.patch && export CARDS=edge ST_ONLY=lyr LYR=card"
   },
   {
    "name": "bu",
    "test": "com.oneuibook.siren.next.ui.CiderMotionZzUserTest",
-   "env": "git apply ci-tab/lyr.patch && export CARDS=empty ST_ONLY=lyr LYR=ground"
+   "env": "git apply ci-tab/lyr.patch && export CARDS=edge ST_ONLY=lyr LYR=ground"
   },
   {
    "name": "bn",
    "test": "com.oneuibook.siren.next.ui.CiderMotionZzNightTest",
-   "env": "git apply ci-tab/lyr.patch && export CARDS=empty ST_ONLY=lyr LYR=ground"
+   "env": "git apply ci-tab/lyr.patch && export CARDS=edge ST_ONLY=lyr LYR=ground"
   }
  ]
 }
