@@ -1,0 +1,42 @@
+com.oneuibook.siren.next.desktop.AtHandTest | the full screen's way out is seen the same, and what lies near it is still the page's
+java.lang.AssertionError: Offset(1116.0, 22.0) by Rect.fromLTRB(1242.0, 6.0, 1274.0, 38.0)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.siren.next.desktop.AtHandTest.the full screen's way out is seen the same, and what lies near it is still the page's(AtHandTest.kt:115)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+	at org.junit.ru
+
+com.oneuibook.siren.next.desktop.ExclusiveTest | each song goes out at its own rate, untouched, and the device is given back at the end
+java.lang.AssertionError: expected null, but was:<dac>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotNull(Assert.java:756)
+	at org.junit.Assert.assertNull(Assert.java:738)
+	at org.junit.Assert.assertNull(Assert.java:748)
+	at com.oneuibook.siren.next.desktop.ExclusiveTest.each song goes out at its own rate, untouched, and the device is given back at the end(ExclusiveTest.kt:97)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.r
+
+com.oneuibook.siren.next.desktop.WindowFrameTest | windows knows the row, what is the app's in it and the three buttons, on a PC at 125 percent
+java.lang.AssertionError: FramePlaces(height=55, kept=[FramePlace(left=15, top=8, right=55, bottom=48), FramePlace(left=65, top=8, right=145, bottom=48), FramePlace(left=330, top=8, right=805, bottom=48), FramePlace(left=1152, top=8, right=1192, bottom=48), FramePlace(left=1200, top=8, right=1240, bottom=48), FramePlace(left=1240, top=8, right=1280, bottom=48), FramePlace(left=1280, top=8, right=1320, bottom=48)], minimize=FramePlace(left=1326, top=0, right=1384, bottom=55), fill=FramePlace(left=1384, top=0, right=1442, bottom=55), close=FramePlace(left=1442, top=0, right=1500, bottom=55)) expected:<5> but was:<7>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at com.oneuibook.siren.next.desktop.WindowFrameTest.windows knows the row, what is the app's in it and the three buttons, on a PC at 125 percent(WindowFrameTest.kt:93)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:
+
