@@ -46,7 +46,6 @@ class SidePaneShellTest : TabletRig() {
     private fun pane(tag: String): LBox? = boxes(tag).lastOrNull()
     private fun card(): LBox? = pane(SidePane.TAG)
     private fun room() = SidePane.room(spec())
-    private fun back() = act.onBackPressedDispatcher.onBackPressed()
 
     @Test fun thatAloneOpens() {
         users()
