@@ -149,6 +149,9 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
             return (listOfNotNull(bpm?.let { "${q.first()} · $it" }) + q).map { "$where · $it" }
         }
 
+        /** [line] where only one line is seen (the play bar, user 12-28 "flac 옆에 24bit 44.1이런거까지 나오게 하라니까"): the tempo goes before any of the figures does. */
+        fun figures(s: PlayerState): List<String> = line(s).let { l -> of(s)?.steps()?.firstOrNull()?.let { (listOf(l.first(), it) + l).distinct() } ?: l }
+
         /**
          * The quality line of a remote (user 12-23 "리모컨인건 구분 가능해야해"): the playing device's name with every
          * step, so the figures never read as this phone's own. The tempo goes first, then the end of a long name, then a

@@ -252,7 +252,7 @@ abstract class BehaviourRig {
     /** The window becomes [w1] × [h1] (a fold, unfold or rotation). */
     protected fun resize(w1: Float, h1: Float) { size = w1 to h1; settle(1200) }
 
-    protected fun spec(): WindowSpec = WindowSpec(w, h, Insets(insetTop, insetBottom), display.first, display.second, d, sideForms = true)
+    protected fun spec(): WindowSpec = WindowSpec(w, h, Insets(insetTop, insetBottom), display.first, display.second, d, sideForms = true, foldColumn = com.oneuibook.siren.next.settings.Looks.foldColumn)
 
     /** The checks that follow are on [name], whose display is [long] × [short] dp. */
     protected fun device(name: String, long: Float, short: Float) {
@@ -287,15 +287,13 @@ abstract class BehaviourRig {
     /** The search field's place: the tabs' pill turned into it, its own beside the standing bar, or the library column's. */
     protected fun searchAt(g: Dock.Geo): LBox = columnAt(TAG_COLUMN_SEARCH).firstOrNull() ?: g.stand?.field ?: g.pill
 
-    /** A tablet on its side has the library's column in place of the tabs, and what plays along the foot (user card 12-27); an unfolded foldable while the player is down (12-28). */
-    protected fun hasColumn() = LibraryColumn.on(kind(), w) || columnLeaves() && motion.open.targetValue <= 0f
-    /** An unfolded foldable on its side: its column is there with the player down, and the tabs beside the player. */
-    protected fun columnLeaves() = LibraryColumn.leaves(kind(), spec())
+    /** A tablet on its side has the library's column in place of the tabs, and what plays along the foot (user card 12-27). */
+    protected fun hasColumn() = LibraryColumn.on(kind(), w)
     protected fun columnAt(tag: String): List<LBox> = if (!hasColumn()) emptyList() else nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
         .map { n -> n.positionInRoot.let { LBox.ltwh(it.x / d, it.y / d, n.size.width / d, n.size.height / d) } }
 
     /** What the player shut goes down to: the music's bar beside the tabs, or the row along the foot. */
-    protected fun music(): LBox? = if (PlayBar.on(spec())) PlayBar.box(spec()) else bar(w).mini
+    protected fun music(): LBox? = if (hasColumn()) PlayBar.box(spec()) else bar(w).mini
 
     /** On the music bar, clear of its ⏯: the standing bar's is the cover. */
     protected fun onMusic(g: Dock.Geo): Pair<Float, Float>? = g.mini?.let { m -> if (g.stand != null) Dock.standArt(m).let { it.cx to it.cy } else (m.l + 60f) to m.cy }
@@ -1053,7 +1051,7 @@ abstract class BehaviourRig {
                     last = l.pane.t
                     val t = tiles()
                     if (t.size != t0.size || t.zip(t0).any { (a, b) -> kotlin.math.abs(a.width - b.width) > 0.5f || kotlin.math.abs(a.left - b.left) > 0.5f || kotlin.math.abs(a.top - b.top) > 0.5f }) still = false
-                    if (t.size != t0.size || (kind() == WindowKind.FOLD_SPLIT && !columnLeaves() && t.zip(t0).any { (a, b) -> kotlin.math.abs(a.width - b.width) > 1f })) sizes = false
+                    if (t.size != t0.size || (kind() == WindowKind.FOLD_SPLIT && t.zip(t0).any { (a, b) -> kotlin.math.abs(a.width - b.width) > 1f })) sizes = false
                     if (t.size == t0.size) { tLast = t; aLast = avatar(); oLast = o }
                     if (o in 0.3f..0.7f && t.size == t0.size) midMoved = maxOf(midMoved, t.zip(t0).maxOfOrNull { (a, b) -> kotlin.math.abs(a.left - b.left) + kotlin.math.abs(a.top - b.top) } ?: 0f)
                     if (o in 0.25f..0.7f && l.pane.t > 90f) {
@@ -1078,8 +1076,7 @@ abstract class BehaviourRig {
             if (kind().split) {
                 val t1 = tiles()
                 val across = t1.count { kotlin.math.abs(it.top - (t1.firstOrNull()?.top ?: 0f)) < 1f }
-                // (beside a foldable's column the page is narrower, and its tiles, before the player comes: they widen with it, as a tablet's do)
-                val sameW = t0.isNotEmpty() && t1.size == t0.size && (kind() != WindowKind.FOLD_SPLIT || columnLeaves() || (across == 2 && t1.zip(t0).all { (a, b) -> kotlin.math.abs(a.width - b.width) <= 1f }))
+                val sameW = t0.isNotEmpty() && t1.size == t0.size && (kind() != WindowKind.FOLD_SPLIT || (across == 2 && t1.zip(t0).all { (a, b) -> kotlin.math.abs(a.width - b.width) <= 1f }))
                 // (b42, user "최근재생이 움직이는 애니메이션이 하단바 올라오고 나서 움직이는데 하단바 움직임에 맞춰서 움직이게" /
                 // "계정 프로필 순간이동": the pages still keep the window's width on the way and the tiles their size, but
                 // the tiles and the account picture now go to their new places WITH the player: half way they have left
@@ -1770,18 +1767,15 @@ abstract class BehaviourRig {
         // bar began to fade in, and slid back)
         run {
             settle(300); shot().recycle()
-            // (or the library's column, 12-27: its rows. A foldable's comes in for the tabs, 12-28: its right edge, from the window's side)
-            fun edge() = columnAt(TAG_COLUMN).firstOrNull()?.r ?: 0f
-            fun tabs(): Float? = if (columnLeaves()) edge() else if (hasColumn()) columnAt(TAG_COLUMN_PLACE).firstOrNull()?.cx else Dock.drawn?.pill?.cx
+            // (or the library's column, 12-27: its rows)
+            fun tabs(): Float? = if (hasColumn()) columnAt(TAG_COLUMN_PLACE).firstOrNull()?.cx else Dock.drawn?.pill?.cx
             val x0 = tabs() ?: -1f
             motion.run(motion.open, 0f)
-            var worst = 0f; var last = x0; var n = 0; var back = 0f
-            repeat(40) { Frames.run(16); root(act.window.decorView)?.measureAndLayoutForTest(); shot().recycle(); tabs()?.let { worst = maxOf(worst, kotlin.math.abs(it - last)); back = maxOf(back, last - it); last = it; n++ } }
+            var worst = 0f; var last = x0; var n = 0
+            repeat(40) { Frames.run(16); root(act.window.decorView)?.measureAndLayoutForTest(); shot().recycle(); tabs()?.let { worst = maxOf(worst, kotlin.math.abs(it - last)); last = it; n++ } }
             settle(800); shot().recycle()
             val x1 = tabs() ?: -1f
-            if (columnLeaves()) check("S13", "펼친 폴드 가로: 플레이어를 내리면 왼쪽 열이 한쪽으로만, 튀지 않고 들어옴", n > 10 && x0 == 0f && back <= 0.5f && worst <= 90f && kotlin.math.abs(x1 - (LibraryColumn.NAMED_W - 6f)) <= 1f && motion.open.value <= 0.01f,
-                "from=$x0 to=$x1 worst step=$worst back=$back frames=$n open=${motion.open.value}")
-            else check("S13", "스플릿: 플레이어를 하단바로 접을 때 탭 묶음이 제자리 (튀지 않음)", n > 10 && worst <= 4f && kotlin.math.abs(x1 - x0) <= 4f && motion.open.value <= 0.01f,
+            check("S13", "스플릿: 플레이어를 하단바로 접을 때 탭 묶음이 제자리 (튀지 않음)", n > 10 && worst <= 4f && kotlin.math.abs(x1 - x0) <= 4f && motion.open.value <= 0.01f,
                 "from=$x0 to=$x1 worst step=$worst frames=$n open=${motion.open.value}")
             at(1f)
         }
@@ -1849,8 +1843,7 @@ abstract class BehaviourRig {
                 m.back(); m.open(Route.Shared(pl.id)); settle(1500)
                 fun shared() = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == com.oneuibook.siren.next.browse.SharedPages.TAG_DETAIL }
                     ?.boundsInRoot?.takeIf { it.width > 0f }?.let { it.center.x / d } ?: -1f
-                // (a foldable's column goes by its own clock as the player sets out, and the page with it: from there on)
-                val sk = (if (columnLeaves()) emptyList() else listOf(0f)) + listOf(0.01f, 0.03f) + (1..10).map { it / 10f }
+                val sk = listOf(0f, 0.01f, 0.03f) + (1..10).map { it / 10f }
                 val sx = sk.map { k -> at(k); root(act.window.decorView)?.measureAndLayoutForTest(); shared() }
                 val far = kotlin.math.abs(sx.first() - sx.last())
                 val sStep = sx.zipWithNext().maxOf { (a, b) -> kotlin.math.abs(b - a) }

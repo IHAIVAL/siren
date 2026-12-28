@@ -219,7 +219,8 @@ object SplitShare {
  *
  * An unfolded foldable on its side has it too, while the player is down (user 12-28 "섞은 모양", 12:58 KST "사이드 메뉴바 접기를
  * 추가해서 … 플레이어 올라오면 바로 접히고 치워지고"): there the user folds it to the rail and out again, and it leaves as the player
- * comes ([leaves], [com.oneuibook.siren.next.ui.ColumnFold]).
+ * comes ([leaves], [com.oneuibook.siren.next.ui.ColumnFold]). Only where the user has it on in the settings (14:10 KST "활성화는
+ * 토글로"); else it is as it ever was there, the tabs at the foot.
  *
  * The column has its names while the pages' area, the column in it, has room for them ([NAMED_FROM]); else it is a rail of
  * icons. The card takes back "내비게이션도 줄이지 않습니다" of 12-03 for this column alone.
@@ -237,8 +238,10 @@ object LibraryColumn {
 
     /** A tablet's window, where it stays beside the player too. */
     fun on(kind: WindowKind, w: Float): Boolean = kind == WindowKind.TABLET_SPLIT && w >= SplitShare.THIRDS_MIN_W
-    /** A foldable's window on its side, where it gives the player its place: beside it the pages and their tabs are as ever, 5:5. */
-    fun leaves(kind: WindowKind, win: WindowSpec): Boolean = kind == WindowKind.FOLD_SPLIT && win.w > win.h && win.w >= Classic.EXPANDED_MIN_W
+    /** A foldable's window on its side, where it gives the player its place: beside it the pages are as ever, 5:5, with no tabs at their foot. */
+    fun leaves(kind: WindowKind, win: WindowSpec): Boolean = win.foldColumn && kind == WindowKind.FOLD_SPLIT && win.w > win.h && win.w >= Classic.EXPANDED_MIN_W
+    /** The screens whose user is asked for it: a foldable's inner one, however it is held now. */
+    fun offered(win: WindowSpec): Boolean = win.displayLong / win.displayShort < WindowKind.NEAR_SQUARE_MAX && win.displayShort >= WindowKind.WIDE_MIN_W && win.displayLong >= Classic.EXPANDED_MIN_W
     /** The windows that have it, with the player down at the least. */
     fun on(kind: WindowKind, win: WindowSpec): Boolean = on(kind, win.w) || leaves(kind, win)
     fun named(area: Float): Boolean = area >= NAMED_FROM
