@@ -150,21 +150,19 @@ class ColumnShellTest : TabletRig() {
         done()
     }
 
-    /** What plays from one of them is marked there, as bars beside its name and as a ring round its cover on the rail. */
+    /** What plays from one of them is marked there, as bars beside its name. */
     @Test fun whatPlaysIsMarked() {
         tablet(); at(0f)
         assertTrue(tagged(TAG_COLUMN_PLAYS).isEmpty())
         fun from(uri: String) = app.store.update { it.copy(context = PlayContext(ContextKind.PLAYLIST, "x", uri = uri)) }
         from("spotify:playlist:p2"); settle(600)
         assertTrue("on its row", box(tagged(TAG_COLUMN_PLAYS).single()).let { b -> box(row(TAG_COLUMN_LIST, "Workout")).let { b.t >= it.t && b.b <= it.b } })
-        at(1f, lyrics = 1f); settle(1500)
-        assertTrue("on its cover", box(tagged(TAG_COLUMN_PLAYS).single()).let { b -> box(row(TAG_COLUMN_LIST, "Workout")).let { b.t >= it.t && b.b <= it.b } })
         from("spotify:user:me:collection"); settle(600)
         assertTrue("the liked songs", box(tagged(TAG_COLUMN_PLAYS).single()).let { b -> box(tagged(TAG_COLUMN_LIKED).single()).let { b.t >= it.t && b.b <= it.b } })
         done()
     }
 
-    /** The search field at the column's top opens the search page; by the rail it is a pill at the page's foot, 🔍 opens it. */
+    /** The search field at the column's top opens the search page, and is what is written in there. */
     @Test fun theFieldGoesWithTheColumn() {
         tablet(); at(0f)
         val top = box(tagged(TAG_COLUMN_SEARCH).single())
