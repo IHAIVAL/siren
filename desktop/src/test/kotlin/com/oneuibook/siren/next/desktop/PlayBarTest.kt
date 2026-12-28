@@ -76,6 +76,14 @@ class PlayBarTest : PcWindowRig() {
         assertTrue("${inBar(R.string.pc_seek)}", inBar(R.string.pc_seek).width >= 320f)
     }
 
+    @Test fun `the phone's name is whole down to a handheld's window at 225 percent`() {
+        plays(lossless, phone)
+        fun name() = findAll(words = phone.name).first { find(TAG_BAR).contains(it.center) }.width
+        size(1920); shot("bar_name", 0.5f)
+        val all = name()
+        for (w in listOf(1186, 960, 853)) { size(w); shot("bar_name", 0.5f); assertEquals("$w", all, name(), 1f) }
+    }
+
     @Test fun `with the largest letters too`() {
         try {
             for (w in listOf(1920, 1186, 853, 720)) {

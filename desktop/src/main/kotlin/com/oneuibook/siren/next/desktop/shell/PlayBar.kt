@@ -94,14 +94,15 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
     val look = LocalLook.current
     val w = window - 2 * Sizes.GAP
     val t = s.track
-    val volume = if (window < 760f) 40 else if (window < 1024f) 56 else 84
-    // (the right end but for the device's name: the insides of its button, the loudness, the two windows' buttons, the bar's own end)
-    val rest = DEVICE_SIDES + Sizes.CONTROL + volume + 6f + 2 * Sizes.CONTROL + 12f
-    // (a long name gives way to the buttons, and the time's line to the name; what is in the middle stays there)
-    val most = (w - BUTTONS) / 2f - rest - 4f
+    // (the right end but for the device's name and the volume's line: the insides of its button, the speaker, the two windows' buttons, the bar's own end)
+    val ends = DEVICE_SIDES + Sizes.CONTROL + 6f + 2 * Sizes.CONTROL + 12f
+    // (what is in the middle stays there: the time's line gives way to a long name first, then the volume's, and last the name itself to the buttons)
+    val room = (w - BUTTONS) / 2f - ends - 4f
     val said = rememberTextMeasurer().measure(p.app.output().name, ink(13f, look.text, STRONG), maxLines = 1).size.width
-    val name = minOf(with(LocalDensity.current) { said.toDp().value } + 1f, NAME_MOST, most)
-    val mid = (w - 2f * (rest + name + 14f)).coerceIn(BUTTONS, 520f)
+    val whole = minOf(with(LocalDensity.current) { said.toDp().value } + 1f, NAME_MOST)
+    val volume = minOf(if (window < 1024f) 56 else 84, (room - whole).toInt()).coerceAtLeast(40)
+    val name = minOf(whole, room - volume)
+    val mid = (w - 2f * (ends + volume + name + 14f)).coerceIn(BUTTONS, 520f)
     val soft = look.text2
     val rail = look.text.copy(alpha = if (LocalGround.current?.covered == true) 0.24f else 0.14f)
     // (what a double click's first press shut or opened is as it was, under the whole window)
