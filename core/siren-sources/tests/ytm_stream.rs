@@ -1265,7 +1265,7 @@ fn the_look_at_ordinary_youtube_says_who_gives_the_sound_past_the_first_megabyte
         p.detail
     );
     // (nothing learnt of the account or of the clients from it)
-    assert_eq!(f.account().1, []);
+    assert!(f.account().1.is_empty());
     assert!(s.known("VJDbgtc692k").is_none());
 
     f.refuse(|_, from| (from >= AUTH_BOUNDARY).then_some(Fault::Refused(403)));
@@ -1281,11 +1281,27 @@ fn the_look_at_ordinary_youtube_says_who_gives_the_sound_past_the_first_megabyte
         (p.status, &*p.summary),
         ("FAIL", "no sound came at all; asked to sign in 3 times")
     );
-    // (no recording of that length: nothing is asked about a video)
+    // (no recording of that length: asked once more in other words, nothing is asked about a video)
     let before = f.calls().len();
     f.play(|_| (200, kept("ytm-plain-official")));
     assert_eq!(s.probe_plain(&show(60)).status, "WARN");
     f.play(|_| (429, String::new()));
     assert_eq!(s.probe_plain(&show(193)).summary, "search failed: HTTP 429");
-    assert_eq!(f.calls().len(), before + 2);
+    assert_eq!(f.calls().len(), before + 3);
+    assert_eq!(
+        f.calls()[before + 1].body.text("query"),
+        "唱 Ado \"Provided to YouTube by\""
+    );
+}
+
+#[test]
+fn who_a_video_is_credited_to() {
+    let (f, s) = made(false, |_| ok(full()));
+    f.play(|_| {
+        let d = r#"{"playabilityStatus":{"status":"OK"},"videoDetails":{"author":"Ado - Topic","shortDescription":"Show · Ado"}}"#;
+        (200, d.into())
+    });
+    assert_eq!(s.credits(VID), Some(("Ado - Topic".into(), "Show · Ado".into())));
+    f.play(|_| says("LOGIN_REQUIRED"));
+    assert_eq!(s.credits(VID), None);
 }

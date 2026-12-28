@@ -7,12 +7,14 @@ import com.oneuibook.siren.next.core.ffi.Failed
 import com.oneuibook.siren.next.core.ffi.KnownListener
 import com.oneuibook.siren.next.core.ffi.KnownSongs
 import com.oneuibook.siren.next.core.ffi.ListSong
+import com.oneuibook.siren.next.core.ffi.Ordinary
 import com.oneuibook.siren.next.core.ffi.LookedUp
 import com.oneuibook.siren.next.core.ffi.RowKind
 import com.oneuibook.siren.next.core.ffi.YtmAnswer
 import com.oneuibook.siren.next.core.ffi.YtmPages
 import com.oneuibook.siren.next.core.ffi.YtmRow
 import com.oneuibook.siren.next.core.ffi.YtmSearches
+import com.oneuibook.siren.next.core.ffi.YtmStreams
 import com.oneuibook.siren.next.core.ffi.fallbackAlbumQuery
 import com.oneuibook.siren.next.core.ffi.fallbackAnswers
 import com.oneuibook.siren.next.core.ffi.fallbackCantPlay
@@ -47,6 +49,9 @@ object YtmFallback {
 
     /** The video ids played in place of Spotify's songs (user 12-12 "현재 재생중인 곡 재생소스 확인법 필요함"): the quality line says so. */
     fun isStandIn(videoId: String): Boolean = videoId.isNotEmpty() && songs.isStandIn("ytm:$videoId".wire())
+
+    /** What the stand-in [videoId] is when it is a video of ordinary YouTube, not the recording itself; else null. */
+    fun ordinary(videoId: String): Ordinary? = if (videoId.isEmpty()) null else songs.ordinaryOf("ytm:$videoId".wire())
 
     /** Signed in to YouTube Music (a test's own answer). */
     @Volatile var signedIn: () -> Boolean = { YtmAuth.signedIn }
@@ -194,15 +199,15 @@ object YtmFallback {
      * [w] on YouTube Music (blocking: a worker thread). [songs]: the Songs search's rows (songs' own audio, with their
      * albums and lengths); [all]: the plain search's rows (the top result, songs without lengths, music videos), asked
      * only when the songs alone don't have it. What was found is kept, so a song met again (⏮, a list played twice)
-     * starts at once.
+     * starts at once. [ordinary]: what asks ordinary YouTube when the account gets no songs at all (docs/YT_PLAIN_PLAN.md).
      */
     fun lookup(w: Want, now: Long, songs: (String) -> List<YtmItem>, all: (String) -> List<YtmItem>,
-               albums: (Want) -> List<YtmItem> = { emptyList() }): Found {
+               albums: (Want) -> List<YtmItem> = { emptyList() }, ordinary: YtmStreams? = null): Found {
         val l = this.songs.lookUp(w.core(), now, object : YtmSearches {
             override fun songs(query: String) = answer { songs(query) }
             override fun all(query: String) = answer { all(query) }
             override fun albumSongs(w: ListSong) = answer { albums(Want.of(w)) }
-        })
+        }, ordinary)
         return l.song?.let { Found.Song(it.app()) } ?: if (l.failed) Found.Failed else Found.None
     }
 

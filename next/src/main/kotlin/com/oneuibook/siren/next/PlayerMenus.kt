@@ -46,7 +46,7 @@ class PlayerMenus(
         val from = when (src) {
             com.oneuibook.siren.next.state.Source.SPOTIFY -> str(R.string.nav_source_spotify)
             com.oneuibook.siren.next.state.Source.YTM -> if (com.oneuibook.siren.next.ytm.YtmFallback.isStandIn(s.track?.id?.local.orEmpty()))
-                str(R.string.playing_from_fallback) else str(R.string.nav_source_ytm)
+                str(com.oneuibook.siren.next.ui.fallbackFrom(s.track?.id?.local.orEmpty())) else str(R.string.nav_source_ytm)
             com.oneuibook.siren.next.state.Source.LOCAL -> str(R.string.nav_source_local)
             null -> null
         }

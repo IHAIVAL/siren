@@ -825,10 +825,17 @@ internal val FaceTop = androidx.compose.ui.semantics.SemanticsPropertyKey<Float>
 internal fun playingFrom(s: com.oneuibook.siren.next.state.PlayerState): String? = when (Quality.source(s)) {
     com.oneuibook.siren.next.state.Source.SPOTIFY -> stringResource(R.string.nav_source_spotify)
     com.oneuibook.siren.next.state.Source.YTM ->
-        if (com.oneuibook.siren.next.ytm.YtmFallback.isStandIn(s.track?.id?.local.orEmpty())) stringResource(R.string.playing_from_fallback)
+        if (com.oneuibook.siren.next.ytm.YtmFallback.isStandIn(s.track?.id?.local.orEmpty())) stringResource(fallbackFrom(s.track?.id?.local.orEmpty()))
         else stringResource(R.string.nav_source_ytm)
     com.oneuibook.siren.next.state.Source.LOCAL -> stringResource(R.string.nav_source_local)
     null -> null
+}
+
+/** Where the stand-in [videoId] came from: YouTube Music, or ordinary YouTube's video (its synced lyrics may be off when the length differs). */
+fun fallbackFrom(videoId: String): Int = when (com.oneuibook.siren.next.ytm.YtmFallback.ordinary(videoId)) {
+    null -> R.string.playing_from_fallback
+    com.oneuibook.siren.next.core.ffi.Ordinary.VIDEO -> R.string.playing_from_ordinary
+    com.oneuibook.siren.next.core.ffi.Ordinary.LONGER -> R.string.playing_from_ordinary_longer
 }
 
 /**

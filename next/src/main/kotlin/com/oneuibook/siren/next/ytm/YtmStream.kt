@@ -64,6 +64,8 @@ object YtmStream {
     }
 
     @Volatile private var core = YtmStreams.open(CoreNet.sources, Host(premium = true), true)
+    /** What asks YouTube, for a lookup on ordinary YouTube. */
+    internal val streams: YtmStreams get() = core
     @Volatile private var premium = true
 
     /**

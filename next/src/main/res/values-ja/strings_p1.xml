@@ -177,6 +177,8 @@
     <string name="acc_unified">端末の音楽、Spotify、YouTube Musicを1つの画面に</string>
     <string name="acc_main_value">メイン: %s</string>
     <string name="playing_from_fallback">YouTube Music（フォールバック）</string>
+    <string name="playing_from_ordinary">YouTube動画（フォールバック）</string>
+    <string name="playing_from_ordinary_longer">YouTube動画（フォールバック、長さが異なる）</string>
     <string name="stream_held">ストリームが途切れたため、ここで一時停止しました。▶でここから再生します。</string>
     <!-- 2.8.0 cover change styles (ui/ArtChange) -->
     <string name="art_change">曲切り替えのアニメーション</string>

@@ -177,6 +177,8 @@
     <string name="acc_unified">내 기기 음악, Spotify, YouTube Music을 한 화면에</string>
     <string name="acc_main_value">메인 재생: %s</string>
     <string name="playing_from_fallback">YouTube Music (폴백)</string>
+    <string name="playing_from_ordinary">YouTube 영상 (폴백)</string>
+    <string name="playing_from_ordinary_longer">YouTube 영상 (폴백, 길이 다름)</string>
     <string name="stream_held">스트림이 끊겨서 이 자리에 멈췄어요. ▶를 누르면 여기서 이어서 재생해요.</string>
     <!-- 2.8.0 cover change styles (ui/ArtChange) -->
     <string name="art_change">곡 전환 애니메이션</string>

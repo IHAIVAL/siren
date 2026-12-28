@@ -73,7 +73,8 @@ class SameSong(private val app: SirenApp, private val quiet: Boolean) : Elsewher
             YtmFallback.lookup(w, SystemClock.elapsedRealtime(),
                 songs = { q -> c.searchList(q, YtmCatalog.PARAMS_SONGS) },
                 all = { q -> plain(q).let { r -> listOfNotNull(r.top) + r.songs + r.videos } },
-                albums = { want -> YtmFallback.albumTracks(want, { q -> plain(q).albums }, { id -> c.detail(id, YtmKind.ALBUM).tracks }) })
+                albums = { want -> YtmFallback.albumTracks(want, { q -> plain(q).albums }, { id -> c.detail(id, YtmKind.ALBUM).tracks }) },
+                ordinary = if (quiet) null else YtmStream.streams)
         }
         // (not there, but among the phone's music: its row says it can play)
         if (found !is YtmFallback.Found.Song && w.uri.startsWith(TRACK) && app.library.state.value.loaded) {

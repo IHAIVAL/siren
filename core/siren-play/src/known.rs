@@ -5,6 +5,7 @@
 use crate::resolve::Source;
 use siren_match::fallback::{self, Kind, Row};
 use siren_match::links::{Links, Sure};
+use siren_match::plain::{self, Official, Video};
 use siren_text::{is_blank, take};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -178,6 +179,28 @@ pub trait Searches {
     fn all(&self, query: &str) -> Answer;
     /// The songs of the albums that may hold it ([`Known::album_tracks`]).
     fn album_songs(&self, w: &ListSong) -> Answer;
+    /// Ordinary YouTube's videos for `words` (docs/YT_PLAIN_PLAN.md); None: it is not asked.
+    fn videos(&self, _words: &str) -> Option<Result<Vec<Video>, Failed>> {
+        None
+    }
+    /// The channel and the description a video plays with; None: not learnt.
+    fn credits(&self, _video: &str) -> Option<(String, String)> {
+        None
+    }
+}
+
+/// [`YtmRow::video_type`] of a video of ordinary YouTube that is no record company's audio: of the song's length, and the
+/// artist's own of another length.
+const ORDINARY: &str = "ORDINARY_VIDEO";
+const ORDINARY_LONGER: &str = "ORDINARY_VIDEO_LONGER";
+
+/// What a stand-in found on ordinary YouTube is, when it is not the recording itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ordinary {
+    /// A video of the song as released.
+    Video,
+    /// The artist's music video, of another length: synced lyrics may be off.
+    Longer,
 }
 
 /// YouTube Music's albums (they wait for its answer).
@@ -528,6 +551,7 @@ impl Known {
             rows
         };
         let mut rows = got(s.songs(&q));
+        let no_songs = rows.is_empty();
         let mut y = pick(&want, &rows);
         let mut via = "";
         if y.is_none() {
@@ -543,11 +567,96 @@ impl Known {
             }
         }
         let Some(y) = y else {
+            // (an account that gets songs has some for any title: for those nothing changes)
+            if no_songs && failed.is_none() {
+                match self.ordinary(w, &id, s) {
+                    Some(Ok(Some(y))) => return self.found(w, y),
+                    Some(Ok(None)) => {
+                        self.notes().misses.insert(w.uri.clone(), now);
+                        self.listener.changed();
+                        return Found::None;
+                    }
+                    Some(Err(e)) => failed = Some(e),
+                    None => {}
+                }
+            }
             return self.not_taken(w, now, &rows, failed.as_ref());
         };
         self.log(format!("{}took {}{via}", wanted_line(w), y.line()));
         self.pair(&id, &format!("ytm:{}", y.id), Sure::Name);
         self.found(w, y)
+    }
+
+    /// `w` on ordinary YouTube, for an account YouTube Music gives no songs (user 12-27 "아니 비공식으로 가다"): the record
+    /// company's audio, asked for by each of the two sentences YouTube writes under it (a search does not always keep to
+    /// one: 唱 in the self test of 12-28), then another video of it. None: ordinary YouTube is not asked.
+    fn ordinary(&self, w: &ListSong, id: &str, s: &dyn Searches) -> Option<Result<Option<YtmRow>, Failed>> {
+        let want = w.searched();
+        let q = fallback::query(&want);
+        let mut said = Vec::new();
+        for words in [plain::official_query(&q), plain::provided_query(&q), q] {
+            let mut found = match s.videos(&words)? {
+                Ok(found) => found,
+                Err(e) => {
+                    self.log(format!("{}ordinary YouTube: {}", wanted_line(w), e.line(60)));
+                    return Some(Err(e));
+                }
+            };
+            self.links(|l| found.retain(|v| !l.is_rejected(id, &format!("ytm:{}", v.id))));
+            said.push(found.len().to_string());
+            let official = plain::official(&want, &found).filter(|o| match o {
+                Official::Sure(_) => true,
+                Official::IfCredited(i) => s
+                    .credits(&found[*i].id)
+                    .is_some_and(|(by, text)| plain::credited(&want, &by, &text)),
+            });
+            if let Some(o) = official {
+                let y = self.video_row(w, &found[o.at()], "MUSIC_VIDEO_TYPE_ATV");
+                self.pair(id, &format!("ytm:{}", y.id), Sure::Name);
+                return Some(Ok(Some(y)));
+            }
+            // (the last search is the one for any video)
+            if said.len() == 3
+                && let Some(c) = plain::video(&want, &found)
+            {
+                // (not written down as the same song: anyone's upload, for this run of the app)
+                let kind = if c.longer { ORDINARY_LONGER } else { ORDINARY };
+                return Some(Ok(Some(self.video_row(w, &found[c.at], kind))));
+            }
+        }
+        self.log(format!(
+            "{}ordinary YouTube: none of {} videos",
+            wanted_line(w),
+            said.join(" + ")
+        ));
+        Some(Ok(None))
+    }
+
+    /// The video `v` as the song `w`, named as its list names it.
+    fn video_row(&self, w: &ListSong, v: &Video, kind: &str) -> YtmRow {
+        self.log(format!(
+            "{}took '{}' by '{}' {}s {kind} (from ordinary YouTube)",
+            wanted_line(w),
+            take(&v.title, 40),
+            take(&v.owner, 24),
+            v.seconds
+        ));
+        YtmRow {
+            duration_ms: v.seconds.saturating_mul(1000),
+            video_type: kind.into(),
+            ..YtmRow::known(&v.id, w)
+        }
+    }
+
+    /// What the player's song `id` ("ytm:…") is, when it was found on ordinary YouTube and is not the recording itself.
+    pub fn ordinary_of(&self, id: &str) -> Option<Ordinary> {
+        let video = id.strip_prefix("ytm:")?;
+        let n = self.notes();
+        match &*n.hits.values().find(|y| y.id == video)?.video_type {
+            ORDINARY => Some(Ordinary::Video),
+            ORDINARY_LONGER => Some(Ordinary::Longer),
+            _ => None,
+        }
     }
 
     fn found(&self, w: &ListSong, y: YtmRow) -> Found {

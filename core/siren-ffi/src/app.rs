@@ -5,10 +5,14 @@ use crate::kept::SongLinkFile;
 use crate::play::PlayBrain;
 use crate::playlists::{WholePlaylist, playlist};
 use crate::spotify::SpotifyPlayer;
+use crate::ytm_play::YtmStreams;
+use siren_match::plain::Video;
 use siren_play as play;
 use siren_play::Added;
 use siren_play::host::{Host, Said};
-use siren_play::known::{self, Ahead, Failed, Found, Known, ListSong, Listener, Pages, RowKind, Searches, YtmRow};
+use siren_play::known::{
+    self, Ahead, Failed, Found, Known, ListSong, Listener, Ordinary, Pages, RowKind, Searches, YtmRow,
+};
 use siren_play::mixed::{Note, Saved};
 use siren_play::resolve::{self, Order, Source, Usable};
 use siren_play::song::PhoneSong;
@@ -66,6 +70,12 @@ pub enum Ahead {
     StandIn,
     Looking,
     Cant,
+}
+
+#[uniffi::remote(Enum)]
+pub enum Ordinary {
+    Video,
+    Longer,
 }
 
 /// The rows a search answered, or how it failed.
@@ -145,7 +155,10 @@ pub trait YtmPages: Send + Sync {
 
 struct Asked<T: ?Sized>(Arc<T>);
 
-impl Searches for Asked<dyn YtmSearches> {
+/// YouTube Music's searches by the app, ordinary YouTube's by the core.
+struct Both(Arc<dyn YtmSearches>, Option<Arc<YtmStreams>>);
+
+impl Searches for Both {
     fn songs(&self, query: &str) -> known::Answer {
         self.0.songs(query.into()).into()
     }
@@ -154,6 +167,16 @@ impl Searches for Asked<dyn YtmSearches> {
     }
     fn album_songs(&self, w: &ListSong) -> known::Answer {
         self.0.album_songs(w.clone()).into()
+    }
+    fn videos(&self, words: &str) -> Option<Result<Vec<Video>, Failed>> {
+        let found = self.1.as_ref()?.streams().videos(words);
+        Some(found.map_err(|e| Failed {
+            name: "YouTube".into(),
+            message: e.to_string(),
+        }))
+    }
+    fn credits(&self, video: &str) -> Option<(String, String)> {
+        self.1.as_ref()?.streams().credits(video)
     }
 }
 
@@ -224,9 +247,20 @@ impl KnownSongs {
     pub fn list_song(&self, id: String) -> Option<ListSong> {
         self.0.list_song(&id)
     }
-    /// Waits for YouTube Music: a worker thread.
-    pub fn look_up(&self, w: ListSong, now: i64, searches: Arc<dyn YtmSearches>) -> LookedUp {
-        self.0.look_up(&w, now, &Asked(searches)).into()
+    /// Waits for YouTube Music: a worker thread. `ordinary`: what asks ordinary YouTube when YouTube Music gives this
+    /// account no songs; null: it is not asked.
+    pub fn look_up(
+        &self,
+        w: ListSong,
+        now: i64,
+        searches: Arc<dyn YtmSearches>,
+        ordinary: Option<Arc<YtmStreams>>,
+    ) -> LookedUp {
+        self.0.look_up(&w, now, &Both(searches, ordinary)).into()
+    }
+    /// What the player's song `id` is, when it is a video of ordinary YouTube and not the recording itself.
+    pub fn ordinary_of(&self, id: String) -> Option<Ordinary> {
+        self.0.ordinary_of(&id)
     }
     /// Waits for YouTube Music: a worker thread.
     pub fn album_tracks(&self, w: ListSong, pages: Arc<dyn YtmPages>) -> Vec<YtmRow> {

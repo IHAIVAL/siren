@@ -163,6 +163,12 @@ pub struct YtmStreams {
     film: OnceLock<Runner>,
 }
 
+impl YtmStreams {
+    pub(crate) fn streams(&self) -> &Streams {
+        &self.streams
+    }
+}
+
 #[uniffi::export]
 impl YtmStreams {
     /// `beside`: a song's first range is fetched while its address is checked.

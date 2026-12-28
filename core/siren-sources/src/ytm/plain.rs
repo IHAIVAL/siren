@@ -6,7 +6,7 @@
 use super::catalog::Error;
 use super::stream::{API_HOST, Audio, ITX, LOGIN, Probe, Streams, Tried, WEB_VERSION, WITH_TOKEN, YT, ms};
 use siren_match::fallback::{self, Want};
-use siren_match::plain::{self, OFFICIAL_WORDS, Official, Video};
+use siren_match::plain::{self, Official, Video};
 use siren_net::{Http, Request};
 use siren_text::json::{self, Object, Value};
 use siren_text::number::long;
@@ -16,11 +16,6 @@ use std::time::Instant;
 pub const SEARCH: &str = "https://www.youtube.com/youtubei/v1/search?prettyPrint=false";
 /// How many of a search's rows the self test writes down.
 const ROWS: usize = 3;
-
-/// [words], for the official recordings alone.
-pub fn official(words: &str) -> String {
-    format!("{} \"{OFFICIAL_WORDS}\"", trim(words))
-}
 
 /// The videos YouTube answers [words] with, in its order. Blocks.
 pub fn search(net: &dyn Http, words: &str) -> Result<Vec<Video>, Error> {
@@ -132,26 +127,46 @@ fn probe(status: &'static str, summary: String, detail: Vec<String>) -> Probe {
 }
 
 impl Streams {
+    /// Ordinary YouTube's videos for [words] ([search]).
+    pub fn videos(&self, words: &str) -> Result<Vec<Video>, Error> {
+        search(&*self.net, words)
+    }
+
+    /// The channel and the description [video] plays with: what tells a record company's audio ([plain::credited]).
+    pub fn credits(&self, video: &str) -> Option<(String, String)> {
+        let said = self.details(video)?;
+        let d = said.child("videoDetails")?;
+        Some((d.text("author"), d.text("shortDescription")))
+    }
+
     /// The self test's look at a known song on ordinary YouTube: [w] searched for as an official recording, which row is
     /// taken for it, and that one's bytes ([Streams::probe_past]). Nothing is played or kept.
     pub fn probe_plain(&self, w: &Want) -> Probe {
-        let t = Instant::now();
-        let found = match search(&*self.net, &official(&fallback::query(w))) {
-            Ok(found) => found,
-            Err(e) => return probe("FAIL", format!("search failed: {e}"), Vec::new()),
+        let q = fallback::query(w);
+        let (mut lines, mut rows, mut hit) = (Vec::new(), 0, None);
+        for words in [plain::official_query(&q), plain::provided_query(&q)] {
+            let t = Instant::now();
+            let found = match self.videos(&words) {
+                Ok(found) => found,
+                Err(e) => return probe("FAIL", format!("search failed: {e}"), lines),
+            };
+            let of = found.iter().filter(|v| v.official()).count();
+            lines.push(format!("search: {} rows, {of} official, {} ms", found.len(), ms(t)));
+            lines.extend(found.iter().take(ROWS).map(|v| format!("- {}", line(v))));
+            rows += found.len();
+            hit = plain::official(w, &found).map(|o| (o, found[o.at()].clone()));
+            if hit.is_some() {
+                break;
+            }
+        }
+        let Some((taken, v)) = hit else {
+            return probe("WARN", format!("none of {rows} rows is the song"), lines);
         };
-        let of = found.iter().filter(|v| v.official()).count();
-        let mut lines = vec![format!("search: {} rows, {of} official, {} ms", found.len(), ms(t))];
-        lines.extend(found.iter().take(ROWS).map(|v| format!("- {}", line(v))));
-        let Some(taken) = plain::official(w, &found) else {
-            return probe("WARN", format!("none of {} rows is the song", found.len()), lines);
-        };
-        let v = &found[taken.at()];
         let how = match taken {
             Official::Sure(_) => "taken",
             Official::IfCredited(_) => "taken by its length, the title in another language",
         };
-        lines.push(format!("{how}: {} {}", v.id, line(v)));
+        lines.push(format!("{how}: {} {}", v.id, line(&v)));
         let p = self.probe_past(&v.id);
         lines.push(p.detail);
         probe(p.status, p.summary, lines)
