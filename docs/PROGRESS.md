@@ -2,6 +2,21 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 26.1229.5: 정식 배포 준비 (브랜치 `claude/release-26.1229.5` = `awcdnj` `ae35d070` + `amisbd` `fdc911f5` + `claude/aside-relayout`)
+
+사용자의 Windows PC에서 한 세션(Cline, 로컬 저장소 `C:\dev\siren`, push는 사용자의 gh 로그인). 이 PC에는 Rust가 없어 빌드와 테스트는 모두 GitHub Actions에서 함. **아래는 모두 실기기에서 본 적 없음.**
+
+- **26.1229.4의 버그** (사용자 12-29, 태블릿): 가로 화면에서 오른쪽 패널을 열면 앨범 페이지가 창 폭대로 남아 곡 제목 뒷부분, 길이, ✓, ⋮, 칩이 패널 밑에 잘림. 원인: 앨범·플레이리스트·아티스트의 넓은 모양(`rememberSideForm`)은 `창 폭 - PageHead.whole`로 폭을 셈하는데, `whole`은 만들 때 `start + end`로 정해지는 값이라 패널 폭이 들어가지 않음. 26.1229.3까지는 `PagesStep`의 그림이 덮어 가렸고 c7d50b4가 그것을 빼며 드러남. 고친 것(`fa62624b`): `PageHead.whole`을 `open`으로, `ColumnWay.Beside`의 `whole` = 열 폭 + 멈춘 패널 폭(`SidePane.room`, 손가락 아래 폭이 아님: 끄는 동안은 다시 배치하지 않고 놓을 때 한 번). 따라 움직이는 길(`SplitMove`)은 그대로. 테스트 `SidePaneShellTest.aPageBesideItEndsBesideIt`(태블릿, 앨범: 처음 폭, 손잡이로 반, 패널을 연 채 다시 연 페이지).
+  - 아직 테스트로 보지 않은 것: 플레이리스트, 아티스트, 홈, 검색 페이지와 폴드 창. 코드는 같은 길(`Beside`)이라 같이 고쳐졌을 것.
+- **재생 막대** (사용자 12-29 "제목 조금 더 키우고 아티스트를 제목 쪽으로", 그다음 "제목 22", 크다면 20으로 되돌릴지 물었더니 "1" = 22 유지): `LINE_TITLE` 18 → 22sp, 제목 칸 24 → 28dp, 아티스트 줄(음질, 시간 포함) 6dp 위로(`LINE_APART_NAMES` 12.6 → 6.6, `LINE_QUALITY` 56 → 50). 시간 막대와 물결은 그대로라 글자와 더 떨어짐. `PlateauRowsTest.theOneRowHasRoomForAll`: 시간과 ＋⋮ 사이 12 → 6dp(줄이 올라간 만큼), 더한 것: 아티스트가 막대보다 제목에 가까움, 제목 22sp, 제목 칸이 글자 높이 이상이고 아티스트와 겹치지 않음.
+- **fdc911f5의 남은 테스트**: `SidePaneShellTest.theSongsInfoRisesOverIt`가 ⓘ를 이름으로 찾던 것은 이제 같은 이름을 단 카드 아래 줄을 찾음: 그 줄이 카드 아래 가운데의 좁은 것인지 더함(`2d9278b1`).
+- **배포 글과 문서**: `docs/release-notes/next-v26.1228.1.md` → `next-v26.1229.5.md`(가로 화면 절, 곡 정보 밀어 올리기, Spotify 무손실(선택, 시험 중); 미리듣기, YouTube 영상, 공유는 "시험 중"으로 적음, 확인됐다고 쓰지 않음). 제목 밑줄 `-----`, 굵은 글씨와 표 없음, 링크는 주소 그대로, 그림은 맨 끝. `pc-v26.1228.1.md`는 이 브랜치에서 뺌(PC 글은 `h2ucww`에). `ReleaseNotesTest`는 밑줄을 `---`만 봐주던 것을 대시 셋 이상으로(사용자 12-29 "ㅇㅋ"). `TourTest.theCardsNameTheSettingsAsTheyAre`에 `sol_title`, `fold_column`, `nav_bar`. `SOLOIST_PHONE_SIREN_PLAN.md` §2.2와 §10의 1: 정식에도 들어감.
+
+[실기기]
+- [ ] 태블릿과 폴드 가로: 앨범, 플레이리스트, 아티스트, 홈, 검색에서 오른쪽 패널을 열고 닫기, 손잡이로 반까지. 오른쪽 끝이 패널 밑으로 가지 않는지
+- [ ] 재생 막대: 22sp 제목이 읽히는지, 긴 제목, 물결이 글자에 닿지 않는지
+- [ ] 커버 패널을 밀어 올려 곡 정보, 내려서 커버
+
 ## 26.1229.4: 패널을 따라 움직이는 페이지, 폴드의 아이콘 줄, 재생 막대의 세 줄 (26.1229.3 `9d98db9f7` 위, 테스트 빌드용)
 
 사용자 12-29 12:55 KST부터. **실기기에서 본 적 없음.**
