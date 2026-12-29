@@ -4,10 +4,13 @@ import android.content.SharedPreferences
 import android.os.SystemClock
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +50,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -63,7 +69,6 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.LocalPagesCovered
 import com.oneuibook.siren.next.browse.collectWhileSeen
 import com.oneuibook.siren.next.browse.pageLine
-import com.oneuibook.siren.next.layout.BarSpot
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.Cards
 import com.oneuibook.siren.next.layout.Layout
@@ -77,6 +82,8 @@ import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import com.oneuibook.siren.next.settings.LyricsPrefs
 import com.oneuibook.siren.next.state.PlayerState
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * What plays, beside a tablet's page, as the PC's panel has it: the cover with its mirror or the song's Canvas ([SideNow]), its lyrics or
@@ -100,25 +107,40 @@ internal object SidePane {
     private const val RISE = 16f
     private const val PREF_OPEN = "side_panel"
     private const val PREF_TAB = "side_panel_tab"
+    private val PREF_SHARES = listOf("side_panel_share_fold", "side_panel_share_tablet")
 
     /**
      * What it takes of the window's right, dp: a third, over which the page keeps more than half of what the column leaves. On a foldable's, where the
-     * column has gone for it, [FOLD_SHARE] of what the ground leaves the two cards.
+     * column has gone for it, [FOLD_SHARE] of what the ground leaves the two cards, which is the [most] anywhere (user 12-29 10:35 KST
+     * "핸들은 최대를 50퍼로 하면 되는거지"). So it is until the user has made it another one ([Grip]).
      */
-    fun room(win: WindowSpec): Float = if (!com.oneuibook.siren.next.layout.LibraryColumn.leaves(win)) (win.w - SplitShare.BAND) / 3f
-        else Cards.side(win).let { (win.w - SplitShare.BAND - 2 * it) * FOLD_SHARE + SplitShare.BAND + it }
+    fun first(win: WindowSpec): Float = if (!com.oneuibook.siren.next.layout.LibraryColumn.leaves(win)) (win.w - SplitShare.BAND) / 3f
+        else most(win)
+    private fun most(win: WindowSpec): Float = Cards.side(win).let { (win.w - SplitShare.BAND - 2 * it) * FOLD_SHARE + SplitShare.BAND + it }
+    private fun least(win: WindowSpec): Float = minOf(LEAST + SplitShare.BAND + Cards.side(win), first(win))
+    /** The narrowest it gets, dp: a phone's lyrics still read well there. */
+    private const val LEAST = 300f
+    /** Within this of [first] the finger is held there, dp. */
+    private const val CATCH = 10f
+
+    /** What the user made of it, a share of the window's width, on foldables and on tablets; NaN: nothing, [first]. */
+    private val shares = arrayOf(mutableFloatStateOf(Float.NaN), mutableFloatStateOf(Float.NaN))
+    private fun share(win: WindowSpec) = shares[if (com.oneuibook.siren.next.layout.LibraryColumn.leaves(win)) 0 else 1]
+    /** How much wider than [room] the finger has it now, dp; the pages and the lyrics are laid out for another width once it is let go. */
+    private var drawn by mutableFloatStateOf(0f)
+    private var held by mutableStateOf(false)
+    /** What the pages looked like before that, from 1 on. */
+    private var was by mutableFloatStateOf(0f)
+
+    /** What it takes, dp, standing still. */
+    fun room(win: WindowSpec): Float = share(win).floatValue.let { if (it.isNaN()) first(win) else (it * win.w).coerceIn(least(win), most(win)) }
+    private fun now(win: WindowSpec): Float = room(win) + drawn
+    /** It is to take [to] dp; at [first] it is the window's own again. */
+    fun make(win: WindowSpec, to: Float) { share(win).floatValue = if (abs(to - first(win)) < 0.5f) Float.NaN else to.coerceIn(least(win), most(win)) / win.w }
+    /** Where the finger at [to] has it. */
+    fun caught(win: WindowSpec, to: Float): Float = if (abs(to - first(win)) < CATCH) first(win) else to.coerceIn(least(win), most(win))
     const val FOLD_SHARE = 0.5f
     fun box(win: WindowSpec): LBox = LBox(win.w - room(win) + SplitShare.BAND, Cards.top(win), win.w - Cards.side(win), PlayBar.box(win).t)
-
-    /**
-     * Where the player comes from and goes back to: the row that plays ([row]); on a foldable with the cover standing here, this, so that
-     * it widens to the left out of it with the one cover, as the split did into the whole window (user 12-29 07:56 KST "옆으로 펴지는것도
-     * 있던거 쓰면 되지 않나"; it came up from the row over this, the same cover seen twice).
-     */
-    fun from(motion: PlayerMotion, win: WindowSpec, row: BarSpot): BarSpot =
-        if (motion.asideOpen == SideTab.NOW && !motion.asideInfo && com.oneuibook.siren.next.layout.LibraryColumn.leaves(win)) spot(win) else row
-    fun spot(win: WindowSpec): BarSpot = box(win).let { b -> minOf(b.w, b.h).let { side ->
-        BarSpot(b, LBox.ltwh(b.cx - side / 2f, b.cy - side / 2f, side, side), words = false, round = Layout.splitR(win)) } }
 
     /**
      * How the pages make room for it: what is on them is laid out once, in the first frame, for the width it has at the end, and
@@ -138,6 +160,8 @@ internal object SidePane {
     fun way(motion: PlayerMotion, kept: SharedPreferences, win: WindowSpec, fits: Boolean, song: Boolean): Way? {
         remember(motion) {
             motion.asideWas(kept.getBoolean(PREF_OPEN, false), SideTab.entries.firstOrNull { it.name == kept.getString(PREF_TAB, null) } ?: SideTab.NOW)
+            for ((i, s) in shares.withIndex()) s.floatValue = kept.getFloat(PREF_SHARES[i], Float.NaN)
+            drawn = 0f; held = false; was = 0f
             motion.asideKept = { open, tab -> kept.edit().putBoolean(PREF_OPEN, open).putString(PREF_TAB, tab.name).apply() }
         }
         SideEffect { motion.asideFits = fits }
@@ -149,7 +173,7 @@ internal object SidePane {
         val layer = rememberGraphicsLayer()
         val step = remember(layer, density) { PagesStep(layer, density, under = true) }
         val way = remember(step, motion, win) {
-            Way(Snapshot.withoutReadObservation { motion.aside.value >= 1f }, Modifier.asStepped(step) { win.w - room(win) * motion.aside.value }) { room(win) * motion.aside.value }
+            Way(Snapshot.withoutReadObservation { motion.aside.value >= 1f }, Modifier.asStepped(step) { win.w - now(win) * motion.aside.value }) { now(win) * motion.aside.value }
         }
         LaunchedEffect(way) {
             // (null: on its way. Turned round, it goes back to the picture, and they are laid out anew under that once it is there)
@@ -162,6 +186,19 @@ internal object SidePane {
                 } else { way.narrow = stands; step.end() }
             }
         }
+        LaunchedEffect(way) {
+            // (let go: they go over into what they are at that width, the edge staying where the finger left it)
+            snapshotFlow { held }.collect { held ->
+                if (held || drawn == 0f) return@collect
+                val from = room(win); val to = from + drawn
+                was = 1f
+                step.begin(win.w - from, win.w - to) { was }
+                Snapshot.withMutableSnapshot { make(win, to); drawn = 0f }
+                kept.edit().let { e -> for ((i, s) in shares.withIndex()) if (s.floatValue.isNaN()) e.remove(PREF_SHARES[i]) else e.putFloat(PREF_SHARES[i], s.floatValue); e }.apply()
+                animate(1f, 0f, animationSpec = tween(SWAP_MS)) { v, _ -> was = v }
+                step.end()
+            }
+        }
         return way
     }
     private const val BEGINS_MS = 3000L
@@ -172,7 +209,36 @@ internal object SidePane {
         val there by live(remember(motion) { { motion.aside.value > 0f || motion.aside.targetValue > 0f } })
         val ahead = madeAhead(motion, there)
         if (there || ahead) Panel(app, win, motion, actions, there)
+        if (there) Grip(win, motion, app.browse.cards.light)
     }
+
+    /**
+     * The split's grip on the gap between the pages and this (user 12-29 10:34 KST "커버랑 최근재생, 가사 이런건 크기조절 돌려줘도 되지 않을까?"): it makes
+     * this wider or narrower, the same for all it holds, and never the player's whole window.
+     */
+    @Composable
+    private fun Grip(win: WindowSpec, motion: PlayerMotion, light: Boolean) {
+        val b = box(win)
+        val view = LocalView.current
+        val k by animateFloatAsState(if (held) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "sideGrip")
+        DisposableEffect(win) { onDispose { held = false } }
+        Box(Modifier.layout { m, c ->
+            val p = m.measure(Constraints.fixed(Layout.HANDLE_W.dp.roundToPx(), GRIP_H.dp.roundToPx()))
+            layout(c.maxWidth, c.maxHeight) { p.placeWithLayer(((win.w - now(win) + (SplitShare.BAND - Layout.HANDLE_W) / 2f) * density).roundToInt(), ((b.cy - GRIP_H / 2f) * density).roundToInt()) {
+                alpha = motion.aside.value.coerceIn(0f, 1f); translationX = (1f - motion.aside.value) * now(win) * density } }
+        }.testTag(TAG_GRIP).pointerInput(win) {
+            var at = 0f
+            detectHorizontalDragGestures(onDragStart = { at = now(win); held = true }, onDragEnd = { held = false }, onDragCancel = { held = false }) { ch, d ->
+                ch.consume()
+                at -= d / density
+                val to = caught(win, at)
+                if (to == first(win) && now(win) != to) Haptics.play(view, Haptics.Kind.SNAP)
+                drawn = to - room(win)
+            }
+        }, contentAlignment = Alignment.Center) { GripPill({ k }, parked = false, light = light) }
+    }
+    const val TAG_GRIP = "side_pane_grip"
+    private const val GRIP_H = 120f
 
     /**
      * Shut, its lyrics stand made with the player down, once nothing moves: their letters are pictures made on other threads, and
@@ -191,14 +257,13 @@ internal object SidePane {
 
     @Composable
     private fun Panel(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions, there: Boolean) {
-        val b = remember(win) { box(win) }
-        val out = room(win)
+        val b = box(win)
         // (under the player standing open it stays made, for the way back)
         val seen = remember(motion) { { motion.open.value < 1f && (motion.aside.value > 0f || motion.aside.targetValue > 0f) } }
         val s by app.store.state.collectWhileSeen(seen)
         val place = Modifier.layout { m, c ->
-            val p = m.measure(Constraints.fixed(b.w.dp.roundToPx(), b.h.dp.roundToPx()))
-            layout(c.maxWidth, c.maxHeight) { p.placeWithLayer(b.l.dp.roundToPx(), b.t.dp.roundToPx()) { translationX = (1f - motion.aside.value) * out * density } }
+            val p = m.measure(Constraints.fixed((b.w + drawn).dp.roundToPx(), b.h.dp.roundToPx()))
+            layout(c.maxWidth, c.maxHeight) { p.placeWithLayer((b.l - drawn).dp.roundToPx(), b.t.dp.roundToPx()) { translationX = (1f - motion.aside.value) * now(win) * density } }
         }
         // (a clip there rests under the player, whose own one plays then)
         val covered = remember(motion) { { motion.open.value > 0f || motion.open.targetValue > 0f } }
@@ -244,7 +309,14 @@ internal object SidePane {
         val art = remember { arrayOfNulls<Art>(1) }.let { held -> arts[t?.id]?.also { held[0] = it } ?: held[0] }
         Box(Modifier.fillMaxSize().clip(form).background(Color(TintConfig.DEFAULT.color))) {
             StageBack(art, dark = dark)
-            CompositionLocalProvider(LocalInk provides Color.White) { lines() }
+            // (under the finger they stay as they are broken, in its middle and dimmed, and are broken anew once it is let go)
+            val dim by animateFloatAsState(if (held) 0.35f else 1f, tween(SWAP_MS / 2), label = "sideDim")
+            CompositionLocalProvider(LocalInk provides Color.White) {
+                Box(Modifier.layout { m, c ->
+                    val p = m.measure(Constraints.fixed(box(win).w.dp.roundToPx(), c.maxHeight))
+                    layout(c.maxWidth, c.maxHeight) { p.place((c.maxWidth - p.width) / 2, 0) }
+                }.graphicsLayer { alpha = dim }) { lines() }
+            }
             Box(Modifier.fillMaxSize().border(1.dp, pageLine(dark), form))
         }
     }

@@ -8,6 +8,7 @@ import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.SplitShare
 import com.oneuibook.siren.next.layout.WindowKind
@@ -183,14 +184,25 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
         done()
     }
 
-    /** Out of the panel with the cover the player widens to the left, and back into it; out of the lyrics and with none it comes from the row. */
-    @Test fun outOfTheCoversPanel() {
-        fold(); val row = PlayBar.spot(spec())
-        assertEquals(row, SidePane.from(motion, spec(), row))
-        panel(true); assertEquals(SidePane.spot(spec()), SidePane.from(motion, spec(), row))
-        motion.run(motion.open, 1f); settle(1800); assertEquals(1f, motion.open.value, 0f)
-        motion.run(motion.open, 0f); settle(1800); assertEquals(0f, motion.open.value, 0f); assertEquals(SideTab.NOW, motion.asideOpen)
-        motion.openAside(SideTab.LYRICS); settle(1400); assertEquals(row, SidePane.from(motion, spec(), row))
+    /** (user 12-29 "그냥 아래에서 나와야할긋") With the cover's panel open too the player comes up out of the row at the foot, and goes back down into it. */
+    @Test fun upFromTheRowBesideThePanel() {
+        fold(); panel(true); val row = PlayBar.box(spec())
+        fun way(to: Float) { motion.run(motion.open, to); val tops = arrayListOf<Float>()
+            repeat(120) { frame(); val o = motion.open.value; if (o > 0f && o < 1f) Layout.opening(lay(), spec(), o, PlayBar.spot(spec())).pane.let { tops += it.t; assertTrue("$o: $it", it.t <= row.t + 1f && it.l <= row.l + 1f && it.r >= row.r - 1f) } }
+            settle(900); assertEquals(to, motion.open.value, 0f); assertTrue("one way: $tops", tops.size > 5 && tops.zipWithNext().all { (a, b) -> if (to > 0f) b <= a + 0.5f else b >= a - 0.5f }) }
+        way(1f); way(0f); assertEquals(SideTab.NOW, motion.asideOpen)
+        done()
+    }
+
+    /** A foldable's is half at first and never more; made narrower the page has the rest, and it is as wide after the player has been over it. */
+    @Test fun theUserMakesItNarrower() {
+        fold(); panel(true); val first = SidePane.room(spec())
+        fun grip() = boxes(SidePane.TAG_GRIP).single()
+        grip().let { down(it.cx to it.cy) }; frame(2); move(-100f, 0f, 12); up(); settle(900); assertEquals("half at most", first, SidePane.room(spec()), 0f)
+        grip().let { down(it.cx to it.cy) }; frame(2); move(90f, 0f, 20); up(); settle(900)
+        val now = SidePane.room(spec()); assertTrue("$now of $first", now < first - 40f); assertEquals(w - now, pageEnd(), 1f)
+        motion.run(motion.open, 1f); settle(1800); assertEquals(w, lay().pane.w, 1f)
+        motion.run(motion.open, 0f); settle(1800); assertEquals(now, SidePane.room(spec()), 0f); assertEquals(w - now, pageEnd(), 1f)
         done()
     }
 

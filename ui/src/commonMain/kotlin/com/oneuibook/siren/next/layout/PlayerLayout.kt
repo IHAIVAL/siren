@@ -182,8 +182,6 @@ data class PlayerLayout(
     val scale: Float = 1f,
     /** The pane comes in over the music bar it grows out of by this much (the bar is drawn until it is covered). */
     val paneAlpha: Float = 1f,
-    /** How far down of the pane's top its content is drawn, dp: under 0 on the way out of a foldable's cover panel ([Layout.opening]), whose picture is cut at its head and foot alike. */
-    val slip: Float = 0f,
     /** The music bar's title and artist stay where they were on [bar] and fade out (old drawBarTextFading), by this much. */
     val barText: Float = 0f,
     val bar: BarSpot? = null,
@@ -226,14 +224,14 @@ data class PlayerLayout(
     /** Where a box of the content shows in the window (itself at rest; smaller, from the pane's corner, while the player grows). */
     fun shown(b: Box): Box {
         val c = content
-        return Box(pane.l + (b.l - c.l) * scale, pane.t + slip + (b.t - c.t) * scale, pane.l + (b.r - c.l) * scale, pane.t + slip + (b.b - c.t) * scale)
+        return Box(pane.l + (b.l - c.l) * scale, pane.t + (b.t - c.t) * scale, pane.l + (b.r - c.l) * scale, pane.t + (b.b - c.t) * scale)
     }
 }
 
 /** Where the player grows out of: the music bar and the cover's picture on it (dp, the window's). */
 data class BarSpot(val bar: Box, val art: Box, /** Where the bar's names end; null: 96dp before its right end, as the music bar's do. */ val names: Float? = null,
                    /** The song is named there. */ val words: Boolean = true, /** The corners of the player there; null: half the bar's height. */ val round: Float? = null,
-                   /** How much higher than on the music bar the names stand. */ val lift: Float = 0f)
+                   /** How much higher than on the music bar the names stand, and how much further apart. */ val lift: Float = 0f, val apart: Float = 0f)
 
 /**
  * The old lyrics view's two looks and its text insets (LyricsView pad / setBig / syncLyricsPlace): the phone's 26sp
@@ -705,8 +703,6 @@ object Layout {
     const val BAR_TEXT_GONE = 0.35f
     /** Share of the opening by which the pane covers the music bar beside the pages, the most it is anywhere ([opaqueAt]). */
     const val GROW_OPAQUE = 0.1f
-    /** The same out of a foldable's cover panel: there it has that panel's place and picture, so it is there nearly at once, and nothing is seen to fade. With the lyrics open the controls stand on that picture: they fade as ever. */
-    const val PANEL_OPAQUE = 0.02f
     /** Over the pages the pane covers the bar once its top is this far up, dp: as far as the finger had to go for it when all of the way was 280dp. */
     const val OPAQUE_DP = 28f
 
@@ -733,25 +729,18 @@ object Layout {
         val art = from.art.offset(bar.l - from.bar.l, 0f)
         val pane = lerp(bar, rest, k)
         // (as tall as the rect where that is more: the standing bar's foot is no wider than tall, and the player would end over it)
-        // (out of a foldable's panel, [BarSpot.words]: there the cover's column is as wide as that and its middle in the panel's, so the
-        // one picture is the other to the end, and the other column goes out at the right. User 12-29 09:31 KST "펼땨는 괜찮은데 접을때가":
-        // as tall as the rect it ended narrower than the panel, the controls beside it, and faded into the larger one)
-        val column = l.clipStage?.takeIf { !from.words && it.w > 0f }
-        val sc0 = column?.let { bar.w / it.w } ?: 0f
-        val sc = if (column != null) sc0 + (1f - sc0) * k else if (rest.w > 0f && rest.h > 0f) maxOf(pane.w / rest.w, pane.h / rest.h) else 1f
-        val slip = if (column != null) (bar.h / 2f - (column.cy - rest.t) * sc0) * (1f - k) else 0f
-        val top = pane.t + slip
-        fun shown(b: Box) = Box(pane.l + (b.l - rest.l) * sc, top + (b.t - rest.t) * sc, pane.l + (b.r - rest.l) * sc, top + (b.b - rest.t) * sc)
-        fun laid(b: Box) = Box(rest.l + (b.l - pane.l) / sc, rest.t + (b.t - top) / sc, rest.l + (b.r - pane.l) / sc, rest.t + (b.b - top) / sc)
+        val sc = if (rest.w > 0f && rest.h > 0f) maxOf(pane.w / rest.w, pane.h / rest.h) else 1f
+        fun shown(b: Box) = Box(pane.l + (b.l - rest.l) * sc, pane.t + (b.t - rest.t) * sc, pane.l + (b.r - rest.l) * sc, pane.t + (b.b - rest.t) * sc)
+        fun laid(b: Box) = Box(rest.l + (b.l - pane.l) / sc, rest.t + (b.t - pane.t) / sc, rest.l + (b.r - pane.l) / sc, rest.t + (b.b - pane.t) / sc)
         // (from the bar standing at the right the rect grows to the left, and the cover's column is the player's left one: it
         // goes with the rect's left edge; held at the bar it was behind the other column on the way)
         val away = if (from.words) art else art.offset(pane.l - bar.l, 0f)
-        val cover = laid(lerp(away, shown(l.cover), (if (column != null) k else k * 1.08f).coerceIn(0f, 1f)))
+        val cover = laid(lerp(away, shown(l.cover), (k * 1.08f).coerceIn(0f, 1f)))
         val r = lerp(from.round ?: (bar.h / 2f), 38f * (1f - k) * 1.4f, (k * 1.2f).coerceIn(0f, 1f))
         return l.copy(
-            pane = pane, frame = rest, scale = sc, slip = slip, cover = cover, sheet = sheetOf(cover), shape = lerp(1f, l.shape, k), paneR = if (k >= 0.999f) 0f else r,
+            pane = pane, frame = rest, scale = sc, cover = cover, sheet = sheetOf(cover), shape = lerp(1f, l.shape, k), paneR = if (k >= 0.999f) 0f else r,
             paneRL = if (k >= 0.999f) 0f else r,
-            paneAlpha = (k / if (column != null && l.plateau.l >= column.r - 1f) PANEL_OPAQUE else opaqueAt(WindowKind.of(win), from)).coerceIn(0f, 1f), barText = if (from.words) 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)) else 0f, bar = BarSpot(bar, art, from.names, lift = from.lift),
+            paneAlpha = (k / opaqueAt(WindowKind.of(win), from)).coerceIn(0f, 1f), barText = if (from.words) 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)) else 0f, bar = BarSpot(bar, art, from.names, lift = from.lift, apart = from.apart),
         )
     }
 

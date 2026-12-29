@@ -118,6 +118,25 @@ class SidePaneShellTest : TabletRig() {
         done()
     }
 
+    /** (user 12-29 "크기조절 돌려줘도 되지 않을까?", "핸들은 최대를 50퍼로") Its edge goes with the finger, the pages are laid out once more when it is let go, and all it holds has that width from then on. */
+    @Test fun theUserMakesItWider() {
+        users(); press(queue); settle(1500)
+        val first = room(); val names = column()!!
+        fun drag(by: Float) { val g = pane(SidePane.TAG_GRIP)!!; assertEquals("on the gap", card()!!.l - 3f, g.cx, 1.5f); down(g.cx to g.cy); frame(2); move(by, 0f, 24); frame() }
+        drag(-120f)
+        val held = card()!!.l
+        assertTrue("it goes along: $held from ${w - first}", held < w - first - 60f); assertEquals("the page laid out as it was until then", w - first, pageEnd(), 1.5f); assertEquals(first, room(), 0.5f)
+        up(); settle(900)
+        assertEquals("where it was let go", held, card()!!.l, 1.5f); assertEquals(w - room(), pageEnd(), 1f); assertEquals("the column", names, column()!!, 1f); assertEquals("the player", 0f, motion.open.value, 0f)
+        press(lyrics); settle(1500); assertEquals("the lyrics too", held, card()!!.l, 1.5f)
+        press(lyrics); settle(1500); press(lyrics); settle(1500); assertEquals("and the next time", held, card()!!.l, 1.5f)
+        drag(-500f); up(); settle(900); assertEquals("half at most", w / 2f, card()!!.l, 6f)
+        drag(700f); up(); settle(900); assertEquals("a phone's lyrics at least", 300f, card()!!.w, 1.5f)
+        // (near where it was at first it is that again; the finger goes about 20dp before a drag is one)
+        drag(300f - (first - 12f) - 16f); up(); settle(900); assertEquals(first, room(), 0.01f)
+        done()
+    }
+
     /** Its large cover opens the player over the whole window; Back leads down again, straight, and then shuts the panel. */
     @Test fun thePlayerComesOverTheWholeWindow() {
         users()

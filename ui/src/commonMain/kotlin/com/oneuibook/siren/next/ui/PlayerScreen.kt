@@ -349,7 +349,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
     val layLive = live(remember(motion, win, spot, alone, videoAt) { { layoutAt(progress, shareNow(), wideHeld, widened = widen.way) } })
     val lay by layLive
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.player++ }
-    val way = live(remember(motion, layLive, win, spot, alone) { { Layout.opening(layLive.value, win, motion.open.value.coerceIn(0f, 1f), SidePane.from(motion, win, spot), alone) } })
+    val way = live(remember(motion, layLive, win, spot, alone) { { Layout.opening(layLive.value, win, motion.open.value.coerceIn(0f, 1f), spot, alone) } })
     val steps = remember(way) { OpenSteps(way, { motion.open.value }, win, lives) { motion.ahead } }
     val onWay = remember(steps, motion) { { steps.moves || motion.pictured } }
     // (자가 진단: the player as it is drawn now, read when a run asks)
@@ -470,7 +470,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             // (LB1: on the buttons' row the touch is theirs alone; with the controls gone they stay gone)
             val lw = wayNow.value
             val x = down.position.x / density / maxOf(0.01f, lw.scale) + lw.content.l
-            val y = (down.position.y / density - lw.slip) / maxOf(0.01f, lw.scale) + lw.content.t
+            val y = down.position.y / density / maxOf(0.01f, lw.scale) + lw.content.t
             val onChips = lw.chipsAlpha > 0.01f && x >= lw.chips.l && x <= lw.chips.r && y >= lw.chips.t && y <= lw.chips.b
             chipsQuiet = onChips && hidden0
             val on = floatingNow && !onChips
@@ -1056,7 +1056,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         }.background(Color.Black)) {
           val o by live { lay.content }
           Box(Modifier.sized { o }
-              .graphicsLayer { val g = way.value; scaleX = g.scale; scaleY = g.scale; translationY = g.slip.dp.toPx(); transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }
+              .graphicsLayer { val k = way.value.scale; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }
               .then(controlsWatch).then(playerDrag).then(coverMoves)) {
             @Composable fun Modifier.at(box: () -> LBox): Modifier = this.goes { box().offset(-o.l, -o.t) }
             // the album background under everything, the whole pane: the two-column player's right half (lyrics, queue)
@@ -1127,7 +1127,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             // (2.5.0 V1/V2: the picture's place above the plateau, the user's setting for this kind of window)
             val clipPos = (if (cropBands) com.oneuibook.siren.next.settings.Looks.canvasPosMain else com.oneuibook.siren.next.settings.Looks.canvasPosCover) / 100f
             // (another layout than this frame's, a video's or none for a song on its way out or in, as it is now as well)
-            fun nowOf(l: PlayerLayout) = if (l === lay) way.value else Layout.opening(l, win, motion.open.value.coerceIn(0f, 1f), SidePane.from(motion, win, spot), alone)
+            fun nowOf(l: PlayerLayout) = if (l === lay) way.value else Layout.opening(l, win, motion.open.value.coerceIn(0f, 1f), spot, alone)
             fun coverOf(l: PlayerLayout) = l.cover.offset(-l.content.l, -l.content.t)
             // (what the cover's place is as wide as: a video's whole picture, a wide cover's; null: the cover alone)
             fun edgesOf(l: PlayerLayout) = if (l.shape != 1f) l.picture.offset(-l.content.l, -l.content.t) else null
@@ -1930,7 +1930,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                   val room = (bar.names ?: (bar.bar.r - 96f)) - bar.art.r - 10f
                   if (room >= 20f) {
                       text(measurer, song.title, x, cy - (if (tablet) 3f else 2.5f), room, if (tablet) 14.5f else 14f, Color.White.copy(alpha = g.barText), FontWeight.SemiBold)
-                      text(measurer, song.artist, x, cy + 13.5f, room, if (tablet) 12.5f else 12f, Color(0xB3FFFFFF).copy(alpha = 0.7f * g.barText))
+                      text(measurer, song.artist, x, cy + 13.5f + bar.apart, room, if (tablet) 12.5f else 12f, Color(0xB3FFFFFF).copy(alpha = 0.7f * g.barText))
                   }
               })
           } }
@@ -2425,10 +2425,18 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
         m.then(if (parked) Modifier.systemGestureExclusion() else Modifier).then(gestures),
         contentAlignment = Alignment.Center,
     ) {
+        GripPill({ k }, parked, light)
+    }
+}
+
+/** The grip as it is seen, [k] held; also the one of the panel beside the pages ([SidePane]). */
+@Composable
+internal fun GripPill(held: () -> Float, parked: Boolean, light: Boolean) {
+    Box(contentAlignment = Alignment.Center) {
         // resting on the band a 4 x 24dp pill at half white; parked over the player (no band under it) 5 x 36 at 0.85
         // with a dark rim so a light cover does not hide it (old user 12-03 "있는데 눈에 안보이는듯"); held 6 x 48, nearly white.
         // On a [light] band it is dark
-        val kk = k.coerceIn(0f, 1.2f)
+        val kk = held().coerceIn(0f, 1.2f)
         val len = (if (parked) 36f else 24f) + 24f * kk
         val gw = (if (parked) 5f else 4f) + 2f * kk
         val rest = if (parked) 0.85f else 0.5f

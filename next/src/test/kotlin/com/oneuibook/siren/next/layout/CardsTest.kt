@@ -38,37 +38,6 @@ class CardsTest {
             }
     }
 
-    /** (user 12-29 "옆으로 펴지는것도 있던거 쓰면 되지 않나") On a foldable the player widens out of the cover's panel, that cover on it, with no step. */
-    @Test fun aFoldablesPlayerWidensOutOfThePanel() {
-        for ((a, b) in listOf(872.7f to 749.9f, 933f to 704f)) {
-            val w = WindowSpec(a, b, bars, density = 2.2f, sideForms = true, foldColumn = true)
-            val from = com.oneuibook.siren.next.ui.SidePane.spot(w); val open = Layout.compute(w, Progress(open = 1f))
-            val way = (1..500).map { Layout.opening(open, w, it / 500f, from) }
-            fun near(x: Box, y: Box, by: Float) = maxOf(abs(x.t - y.t), abs(x.l - y.l), abs(x.r - y.r), abs(x.b - y.b)) < by
-            way.first().let { assertTrue("${it.pane} from ${from.bar}", near(it.pane, from.bar, 3f)); assertTrue("${it.shown(it.cover)} from ${from.art}", near(it.shown(it.cover), from.art, 3f)) }
-            way.zipWithNext().forEach { (x, y) ->
-                assertTrue("only to the left", y.pane.l <= x.pane.l && y.pane.h >= x.pane.h - 0.01f)
-                assertTrue("a step: ${x.pane} ${y.pane}", near(x.pane, y.pane, 6f)); assertTrue("a step: ${x.cover} ${y.cover}", near(x.shown(x.cover), y.shown(y.cover), 6f))
-            }
-        }
-    }
-
-    /** (user 12-29 "펼땨는 괜찮은데 접을때가") Back in the panel the player's cover column is all of it, middle on middle, for a Canvas as for a cover; no controls beside it, nothing bare, no fade before that. */
-    @Test fun aFoldablesPlayerEndsAsThePanel() {
-        for ((a, b) in listOf(872.7f to 749.9f, 933f to 704f)) for (ly in listOf(0f, 1f)) {
-            val w = WindowSpec(a, b, bars, density = 2.2f, sideForms = true, foldColumn = true)
-            val from = com.oneuibook.siren.next.ui.SidePane.spot(w); val open = Layout.compute(w, Progress(open = 1f, lyrics = ly))
-            for (i in 1..500) Layout.opening(open, w, i / 500f, from).let { g ->
-                val all = g.shown(g.content); val col = g.shown(g.clipStage!!); val c = g.shown(g.cover)
-                assertTrue("bare: $all in ${g.pane}", all.t <= g.pane.t + 0.1f && all.b >= g.pane.b - 0.1f && all.r >= g.pane.r - 0.1f)
-                assertTrue("the cover $c off its column $col", abs(c.l - col.l) < 2f && abs(c.r - col.r) < 2f)
-                if (i >= if (ly == 0f) 10 else 50) assertEquals(1f, g.paneAlpha, 0.001f)
-                if (i == 1) { assertEquals(from.bar.r, col.r, 2f); assertEquals(from.bar.l, col.l, 2f); assertEquals(from.bar.cy, col.cy, 2f)
-                    if (ly == 0f) assertTrue("controls: ${g.shown(g.plateau)}", g.shown(g.plateau).l >= g.pane.r - 2f) }
-            }
-        }
-    }
-
     /** To the whole window, which goes from edge to edge as ever, everything is on its way in one go: no step in it. */
     @Test fun theWayToTheWholeWindowHasNoStep() {
         for (w in tablets) {

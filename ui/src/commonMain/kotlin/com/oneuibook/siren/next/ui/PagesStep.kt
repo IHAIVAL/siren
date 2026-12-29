@@ -44,7 +44,7 @@ import kotlin.math.ceil
  */
 internal class PagesStep(private val layer: GraphicsLayer, private val density: Float, private val under: Boolean = false) {
     /** [was]: the pages as they were, [wasW] dp wide; [toW]: the width they are laid out for. */
-    private class Way(private val was: ImageBitmap, val wasW: Float, val toW: Float) {
+    private class Way(private val was: ImageBitmap, val wasW: Float, val toW: Float, val fade: (() -> Float)?) {
         // (the picture lives with the graphics chip, and a canvas drawn without it takes only a copy)
         private val copy by lazy { was.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false).asImageBitmap() }
         fun picture(chip: Boolean) = if (chip) was else copy
@@ -56,9 +56,9 @@ internal class PagesStep(private val layer: GraphicsLayer, private val density: 
     val width: Float? get() = if (over) null else way?.toW
 
     /** They stood [from] dp wide and go to [to]. (The picture is made on the spot, by the graphics chip: Bitmap.createBitmap of a Picture) */
-    suspend fun begin(from: Float, to: Float) {
+    suspend fun begin(from: Float, to: Float, /** How much there is of what they looked like; null: as the edge goes. Given where that is there already, under a finger ([SidePane]). */ fade: (() -> Float)? = null) {
         if (abs(from - to) < 1f || layer.size.width <= 0 || layer.size.height <= 0) return
-        way = runCatching { layer.toImageBitmap() }.getOrNull()?.let { Way(it, from, to) }
+        way = runCatching { layer.toImageBitmap() }.getOrNull()?.let { Way(it, from, to, fade) }
     }
 
     /** The way is over, there or where it began, or a finger has the handle: the picture stays until they are as wide as they are seen, a frame later. */
@@ -77,7 +77,7 @@ internal class PagesStep(private val layer: GraphicsLayer, private val density: 
         val both = minOf(o.wasW, o.toW) * density; val seen = edge * density
         val was = o.picture(drawContext.canvas.androidCanvas.isHardwareAccelerated)
         // (how much of the picture there is; at the seam it is whole where it goes on beside it, and soon gone where they do)
-        val k = ((edge - o.toW) / (o.wasW - o.toW)).coerceIn(0f, 1f); val wider = o.wasW > o.toW
+        val k = o.fade?.invoke() ?: ((edge - o.toW) / (o.wasW - o.toW)).coerceIn(0f, 1f); val wider = o.wasW > o.toW
         val there = if (wider) 1f else (1f - (1f - k) / SEAM_GONE).coerceAtLeast(0f)
         val soft = minOf(SEAM * density, both, if (wider) seen - both else both).coerceAtLeast(0f)
         if (under) drawLayer(layer)
