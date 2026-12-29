@@ -155,3 +155,4 @@
 228	26.1229.2	26ca43d	2026-12-29T01:07:34Z	siren-26.1229.2-b228-26ca43d.apk	26.1229.2: The play bar's cover fills it, the bar under the names, the times on the quality's line
 229	26.1229.3	9d98db9	2026-12-29T02:28:24Z	siren-26.1229.3-b229-9d98db9.apk	26.1229.3: Version and notes
 230	26.1229.4	74e4558	2026-12-29T04:50:43Z	siren-26.1229.4-b230-74e4558.apk	26.1229.4: 버전과 문서
+236	26.1229.5	9c2e511	2026-12-29T13:50:56Z	siren-26.1229.5-b236-9c2e511.apk	26.1229.5: the player's Back in a function of its own (PlayerScreen was 10,071 code units, over the 10,000 the phone compiles)
