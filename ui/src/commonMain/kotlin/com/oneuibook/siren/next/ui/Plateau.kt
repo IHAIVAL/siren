@@ -404,7 +404,9 @@ fun Plateau(
         // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
         val asRow by live { fk() > 0.5f }
         val total = com.oneuibook.siren.next.settings.Looks.showTotal && !asRow
-        Label(com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total), { rows[Part.REMAIN] }, small, shadow, align = TextAlign.End, weight = if (asRow) FontWeight.Normal else FontWeight.Medium)
+        // (one row: both of them here)
+        val end = com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total)
+        Label(if (line) time(pos) + " / " + end else end, { rows[Part.REMAIN] }, small, shadow, align = TextAlign.End, weight = if (asRow) FontWeight.Normal else FontWeight.Medium)
         if (!bare) QualityPart()
         val on = fg
         if (line) {
@@ -672,6 +674,9 @@ internal object MovingRows {
         return if (from > to) null else from * density..to * density
     }
 }
+
+/** The one row's two times as wide as they get in a song [ms] long. */
+internal fun widestTimes(ms: Long): String = time(ms).let { "$it / -$it" }
 
 private fun time(ms: Long): String {
     val s = ms / 1000

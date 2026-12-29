@@ -46,7 +46,8 @@ object PlateauRows {
     /** [spread]: the card's face is off and a phone-shaped card spreads its rows ([Classic.Rest.faceOff], 3.6.2). */
     data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false,
                     val bare: Boolean = false, val spread: Boolean = false, val volume: Boolean = false, val on: On? = null,
-                    /** The one row's: how wide the output's name is, which stands by its icon; 0: the icon alone. */ val name: Float = 0f) {
+                    /** The one row's: how wide the output's name is, which stands by its icon; 0: the icon alone. */ val name: Float = 0f,
+                    /** And its two times, "2:02 / 2:36", dp: they are never cut. */ val times: Float = LINE_TIMES) {
         /** This card on its way to another one, [k] of it: a tablet's pane between its two forms, itself going to the full window. */
         data class On(val to: Form, val k: Float)
         /** Its rows, or the ones between the two it is between, by [rows]. */
@@ -159,14 +160,15 @@ object PlateauRows {
     /**
      * One row [w] wide (along a tablet's foot, [com.oneuibook.siren.next.ui.PlayBar]; made for the PC's layout 3 of 12-23), every button's box [LINE_TOUCH] for a finger: the five
      * buttons at the left in the middle of its height, the cover in a column with the names, the quality under them, and the song's own ＋ and ⋮;
-     * then the lyrics, the queue and the output with its [name] (dp wide). Under the song's column the bar with its times, as long as that: from the cover to ⋮;
-     * under the last one the volume, as long as those buttons.
+     * then the lyrics, the queue and the output with its [name] (dp wide). The cover is as high as the row; under the
+     * names the bar, from their first letter to ⋮, its [times] (dp wide) over its end, on the quality's line (user 12-29 09:33 KST "얄범 이미지를 위아래 최대로
+     * 채우고 싶은데"); under the last one the volume, as long as those buttons.
      * The names have the room that is left. Where they would have less than [LINE_NAMES] the output's name gets shorter and then
      * goes, and the five buttons stand closer. (User 12-28: the quality whole and a long bar; then, of the title's room, "인터랙션 버튼을 오른쪽으로 뺴"; then, with
      * Cider's row on a tablet before them, "B, 막대 맨 아래"; then, seeing that, "재생바를 앨범아트 있는데서 시작하고 끝이 삼점메뉴까지만. 볼륨바를 오른쪽", "재생버튼은
      * 중앙정렬")
      */
-    private fun line(w: Float, name: Float): Rows = Builder(w).run {
+    private fun line(w: Float, name: Float, times: Float): Rows = Builder(w).run {
         val t = LINE_TOUCH
         val cy = LINE_ROW
         val end = w - LINE_SIDE
@@ -177,7 +179,7 @@ object PlateauRows {
         val step = t + ((spare - said) / 5f).coerceAtMost(LINE_STEP - t)
         for ((i, p) in listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT).withIndex())
             put(p, Box.square(LINE_KEYS_IN + (i + 0.5f) * step - t / 2f, (LINE_H - t) / 2f, t), sp = when (i) { 2 -> 36f; 1, 3 -> 28f; else -> 21f })
-        val cover = Box.square(LINE_KEYS_IN + 5f * step + LINE_COVER_FROM, cy - LINE_COVER / 2f, LINE_COVER)
+        val cover = Box.square(LINE_KEYS_IN + 5f * step + LINE_COVER_FROM, (LINE_H - LINE_COVER) / 2f, LINE_COVER)
         put(Part.COVER, cover)
         // (its box is the icon's and the name's: the icon alone where nothing of a name could be read)
         val device = Box(end - t - said, cy - t / 2f, end, cy + t / 2f)
@@ -193,22 +195,22 @@ object PlateauRows {
         fun mid(baseline: Float, sp: Float): Float = LINE_H / 2f - LINE_LIFT + baseline - 0.928f * sp + 1.172f * sp / 2f
         put(Part.TITLE, Box(l, mid(-3f, 14.5f) - 10f, r, mid(-3f, 14.5f) + 10f), sp = 14.5f)
         put(Part.ARTIST, Box(l, mid(13.5f, 12.5f) - 10f, r, mid(13.5f, 12.5f) + 10f), sp = 12.5f)
-        put(Part.QUALITY, Box(l, LINE_QUALITY - 9f, r, LINE_QUALITY + 9f), sp = 11.5f)
-        // (the times' letters end where the cover's edge and ⋮'s dots do)
+        // (the bar and the times end where ⋮'s dots do; both times are the one text of REMAIN, and the quality gives way to it)
         val till = own - LINE_MORE_IN
-        put(Part.BAR, Box(cover.l + LINE_TIME, LINE_BAR - BAR_TOUCH, till - LINE_TIME, LINE_BAR + BAR_TOUCH))
-        put(Part.ELAPSED, Box(cover.l, LINE_BAR - 8f, cover.l + LINE_TIME - 8f, LINE_BAR + 8f), sp = 11.5f)
-        put(Part.REMAIN, Box(till - LINE_TIME + 8f, LINE_BAR - 8f, till, LINE_BAR + 8f), sp = 11.5f)
+        put(Part.QUALITY, Box(l, LINE_QUALITY - 9f, minOf(r, till - times - 8f), LINE_QUALITY + 9f), sp = 11.5f)
+        put(Part.BAR, Box(l, LINE_BAR - BAR_TOUCH, till, LINE_BAR + BAR_TOUCH))
+        hidden(Part.ELAPSED, Box(till - times, LINE_QUALITY - 8f, till, LINE_QUALITY + 8f))
+        put(Part.REMAIN, Box(till - times, LINE_QUALITY - 8f, till, LINE_QUALITY + 8f), sp = LINE_TIMES_SP)
         put(Part.VOLUME, Box(words + LINE_VOLUME_IN, LINE_BAR - BAR_TOUCH, end, LINE_BAR + BAR_TOUCH))
         rows(LINE_H, 0f)
     }
 
-    /** The one row's height; from its top the middle of the cover and the buttons at the right, and the two bars' line; and its cover (where the player grows out of). */
+    /** The one row's height; from its top the middle of the buttons at the right, and the two bars' line; and its cover, [LINE_H] but for 3dp over and under it (where the player grows out of). */
     const val LINE_H = 91f
     const val LINE_ROW = 35f
     const val LINE_BAR = 75f
     const val LINE_SIDE = 12f
-    const val LINE_COVER = 50f
+    const val LINE_COVER = 85f
     const val LINE_COVER_GAP = 10f
     const val LINE_TOUCH = 48f
     const val LINE_GLYPH = 22f
@@ -222,7 +224,9 @@ object PlateauRows {
     const val LINE_NAMES = 260f
     /** Between ＋ ⋮ and the lyrics' button. */
     const val LINE_APART = 8f
-    const val LINE_TIME = 48f
+    /** The two times' room for a song under ten minutes, and their letters. */
+    const val LINE_TIMES = 74f
+    const val LINE_TIMES_SP = 11.5f
     /** From the right edge of ⋮'s box to its dots', and from the left edge of the lyrics button's to its glyph's. */
     const val LINE_MORE_IN = 21f
     const val LINE_VOLUME_IN = 10f
@@ -442,7 +446,7 @@ object PlateauRows {
     /** The times' middle under the bar's top there (16dp high). */
     private const val BLEED_TIMES = 35f
 
-    private fun classic(w: Float, f: Form): Rows = if (f.kind == Classic.Form.LINE) line(w, f.name) else Builder(w).run {
+    private fun classic(w: Float, f: Form): Rows = if (f.kind == Classic.Form.LINE) line(w, f.name, f.times) else Builder(w).run {
         val k = f.kind
         if (k == Classic.Form.BLEED || k == Classic.Form.BLEED_SIDE) {
             val side = k == Classic.Form.BLEED_SIDE

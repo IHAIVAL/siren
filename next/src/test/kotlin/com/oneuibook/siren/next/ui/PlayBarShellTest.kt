@@ -93,8 +93,10 @@ class PlayBarShellTest : TabletRig() {
         tablet(); at(0f); val stood = bar()
         // (its cover, its names, and where it has nothing: between those and ＋)
         val art = PlayBar.spot(spec()).art
+        // (on the names' height: the middle of the cover is the quality's line since that fills the row, a button of its own)
+        val names = PlayBar.box(spec()).t + com.oneuibook.siren.next.layout.PlateauRows.LINE_ROW - 10f
         for (x in listOf(art.cx, art.r + 40f, button(R.string.a11y_more).l - 80f)) for (open in listOf(true, false)) {
-            down(x to art.cy); frame(2); up()
+            down(x to names); frame(2); up()
             repeat(60) { frame(); fills("on the way"); assertEquals(stood, bar()) }
             settle(600)
             assertEquals("at $x, open $open", if (open) SideTab.NOW else null, motion.asideOpen)

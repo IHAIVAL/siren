@@ -61,8 +61,8 @@ internal object PlayBar {
     const val ROUND = 26f
     /** How long it takes to come with the first song. */
     const val COMES_MS = 280
-    /** The row, with an output's name [name] dp wide in it. */
-    private fun form(name: Float) = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, name = name)
+    /** The row, with an output's name [name] dp and its times [times] dp wide in it. */
+    private fun form(name: Float, times: Float = PlateauRows.LINE_TIMES) = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, name = name, times = times)
     private val FORM = form(0f)
     /** The buttons of the row, which do their work here; anywhere else a press opens [SidePane] at what plays, and a pull up the player. */
     private val STAYS = listOf(PlateauRows.Part.WORDS, PlateauRows.Part.QUEUE, PlateauRows.Part.ACTIONS, PlateauRows.Part.MORE, PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY,
@@ -136,7 +136,12 @@ internal object PlayBar {
         val name = remember(out.name, dens, measurer) {
             if (out.name.isEmpty()) 0f else measurer.measure(out.name, TextStyle(fontSize = PlateauRows.LINE_DEVICE_SP.sp, fontWeight = FontWeight.Medium), maxLines = 1).size.width / dens.density + 1f
         }
-        val row = remember(name) { form(name) }
+        // (as wide as they get in this song, so that nothing moves as they go: every digit is as wide as the others)
+        val ends = widestTimes(shown.playback.durationMs)
+        val times = remember(ends, dens, measurer) {
+            maxOf(PlateauRows.LINE_TIMES, measurer.measure(ends, TextStyle(fontSize = PlateauRows.LINE_TIMES_SP.sp, fontWeight = FontWeight.Medium), maxLines = 1).size.width / dens.density + 2f)
+        }
+        val row = remember(name, times) { form(name, times) }
         val named by rememberUpdatedState(name)
         val hand = Modifier.pointerInput(b) {
             awaitEachGesture {
