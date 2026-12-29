@@ -189,12 +189,12 @@ object PlateauRows {
         // (what is done to the song stands apart from what opens)
         val own = words - LINE_APART
         for ((i, p) in listOf(Part.MORE, Part.ACTIONS).withIndex()) put(p, Box.square(own - (i + 1) * t, cy - t / 2f, t), sp = LINE_GLYPH)
-        // (the names' lines as far from each other as the music bar's; the player growing out of the row has them where they are: [LINE_LIFT])
+        // (the player growing out of the row has them where they are: [LINE_LIFT])
         val l = cover.r + LINE_COVER_GAP
         val r = own - 2f * t - LINE_GAP
         fun mid(baseline: Float, sp: Float): Float = LINE_H / 2f - LINE_LIFT + baseline - 0.928f * sp + 1.172f * sp / 2f
         put(Part.TITLE, Box(l, mid(-3f, 14.5f) - 10f, r, mid(-3f, 14.5f) + 10f), sp = 14.5f)
-        put(Part.ARTIST, Box(l, mid(13.5f, 12.5f) - 10f, r, mid(13.5f, 12.5f) + 10f), sp = 12.5f)
+        put(Part.ARTIST, Box(l, mid(13.5f + LINE_APART_NAMES, 12.5f) - 10f, r, mid(13.5f + LINE_APART_NAMES, 12.5f) + 10f), sp = 12.5f)
         // (the bar and the times end where ⋮'s dots do; both times are the one text of REMAIN, and the quality gives way to it)
         val till = own - LINE_MORE_IN
         put(Part.QUALITY, Box(l, LINE_QUALITY - 9f, minOf(r, till - times - 8f), LINE_QUALITY + 9f), sp = 11.5f)
@@ -205,12 +205,12 @@ object PlateauRows {
         rows(LINE_H, 0f)
     }
 
-    /** The one row's height; from its top the middle of the buttons at the right, and the two bars' line; and its cover, [LINE_H] but for 3dp over and under it (where the player grows out of). */
-    const val LINE_H = 91f
-    const val LINE_ROW = 35f
-    const val LINE_BAR = 75f
+    /** The one row's height; from its top the middle of the buttons at the right, and the two bars' line; and its cover, [LINE_H] but for 6dp over and under it (where the player grows out of). */
+    const val LINE_H = 95f
+    const val LINE_ROW = 26f
+    const val LINE_BAR = 79f
     const val LINE_SIDE = 12f
-    const val LINE_COVER = 85f
+    const val LINE_COVER = 83f
     const val LINE_COVER_GAP = 10f
     const val LINE_TOUCH = 48f
     const val LINE_GLYPH = 22f
@@ -230,9 +230,10 @@ object PlateauRows {
     /** From the right edge of ⋮'s box to its dots', and from the left edge of the lyrics button's to its glyph's. */
     const val LINE_MORE_IN = 21f
     const val LINE_VOLUME_IN = 10f
-    /** How much higher the names stand than on a music bar as high as the row, and the quality's line from the row's top. */
-    const val LINE_LIFT = 19.5f
-    const val LINE_QUALITY = 52.5f
+    /** How much higher the names stand than on a music bar as high as the row, how much further apart, and the quality's line from the row's top: title, artist, quality and bar are as far from each other, all four in the cover's middle. */
+    const val LINE_LIFT = 21.5f
+    const val LINE_APART_NAMES = 3.2f
+    const val LINE_QUALITY = 58.7f
     /** The output's name: the most it takes and the least there is any use in, dp. */
     const val LINE_DEVICE_MAX = 130f
     const val LINE_DEVICE_MIN = 28f

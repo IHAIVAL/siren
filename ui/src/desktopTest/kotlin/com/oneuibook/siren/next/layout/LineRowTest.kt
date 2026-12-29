@@ -22,7 +22,7 @@ class LineRowTest {
                 val half = when (p) { Part.BAR, Part.VOLUME -> 9f; Part.TITLE, Part.ARTIST -> i.sp * 0.6f; else -> i.box.h / 2f }
                 Box(i.box.l, i.box.cy - half, i.box.r, i.box.cy + half)
             }
-            for (p in buttons + listOf(Part.COVER, Part.TITLE, Part.ARTIST, Part.BAR, Part.ELAPSED, Part.REMAIN, Part.VOLUME)) assertTrue("$w: no $p", p in shown)
+            for (p in buttons + listOf(Part.COVER, Part.TITLE, Part.ARTIST, Part.BAR, Part.REMAIN, Part.VOLUME)) assertTrue("$w: no $p", p in shown)
             for ((p, b) in shown) assertTrue("$w: $p $b", b.l >= 0f && b.r <= w && b.t >= 0f && b.b <= r.height && b.w > 0f)
             val all = shown.toList()
             for (i in all.indices) for (j in i + 1 until all.size) {
@@ -38,7 +38,8 @@ class LineRowTest {
             val r = row(w.toFloat(), name)
             for (p in buttons) assertTrue("$w: $p", r[p].box.w >= 47.99f && r[p].box.h >= 47.99f)
             // (in the narrowest of these windows less than their [PlateauRows.LINE_NAMES], with everything else as short as it gets)
-            assertTrue("$w", r[Part.TITLE].box.w >= if (w >= 856) PlateauRows.LINE_NAMES - 0.01f else 220f)
+            // (12-29: the cover is as high as the row, 33dp wider than it was)
+            assertTrue("$w: ${r[Part.TITLE].box.w}", r[Part.TITLE].box.w >= if (w >= 896) PlateauRows.LINE_NAMES - 0.01f else 190f)
         }
     }
 

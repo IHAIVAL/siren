@@ -71,16 +71,17 @@ internal object PlayBar {
     /** The windows that have it: those with the library's column. */
     fun on(win: WindowSpec): Boolean = win.sideForms && LibraryColumn.on(WindowKind.of(win), win.w)
 
-    /** How far over the window's foot it ends. */
-    fun foot(win: WindowSpec): Float = maxOf(win.insets.bottom, FOOT)
-    private const val FOOT = 4f
+    /** How far over the window's foot it ends: its cover stands as far from that as from the page's card over it, clear of the gestures' line (user 12-29 "플레이어 위아래 간격이랑"). */
+    fun foot(win: WindowSpec): Float = maxOf(win.insets.bottom - UNDER, 0f)
+    /** What of the room under its cover may lie over the system's own strip. */
+    private const val UNDER = 4f
     fun box(win: WindowSpec): LBox = (win.h - foot(win)).let { LBox(SIDE, it - PlateauRows.LINE_H, win.w - SIDE, it) }
     /** Its place at the window's foot, over which the page ends. */
     fun room(win: WindowSpec): Float = win.h - box(win).t
 
     /** Where the player grows out of. */
     fun spot(win: WindowSpec): BarSpot = box(win).let { b -> PlateauRows.of(b.w, 0f, FORM).let { r ->
-        BarSpot(b, r[PlateauRows.Part.COVER].box.offset(b.l, b.t), names = b.l + r[PlateauRows.Part.TITLE].box.r, round = ROUND, lift = PlateauRows.LINE_LIFT) } }
+        BarSpot(b, r[PlateauRows.Part.COVER].box.offset(b.l, b.t), names = b.l + r[PlateauRows.Part.TITLE].box.r, round = ROUND, lift = PlateauRows.LINE_LIFT, apart = PlateauRows.LINE_APART_NAMES) } }
 
     /** How much of it there is with the player [open] so far: it goes as its names do on the player growing out of it. */
     fun shows(open: Float): Float = 1f - Layout.smooth((open / Layout.BAR_TEXT_GONE).coerceIn(0f, 1f))
