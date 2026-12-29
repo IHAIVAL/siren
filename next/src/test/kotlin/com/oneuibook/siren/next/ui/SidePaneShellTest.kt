@@ -241,6 +241,38 @@ class SidePaneShellTest : TabletRig() {
         done()
     }
 
+    /**
+     * (26.1229.4, user 12-29: with the panel open an album's page kept the whole window's width, its songs' lengths, ✓ and ⋮
+     * under the panel) A page beside it is laid out for what it leaves: at its first width, at half the window, and a page
+     * opened while it stands there.
+     */
+    @Test fun aPageBesideItEndsBesideIt() {
+        users()
+        val songs = (1..12).map { Fixtures.track("s$it", "Song number $it with a long name to read", "IVE", "al_t1") }
+        val album = Fixtures.album("al_t1", "Second Half", "IVE")
+        f.ok("/albums/al_t1", album.put("tracks", org.json.JSONObject(Fixtures.page(*songs.toTypedArray()))).toString())
+        fun open() { m.select(Tab.HOME); m.open(Route.Detail(Items.of(JSONArray().put(album)).first())); settle(2000) }
+        fun lengths(): List<LBox> = boxes(com.oneuibook.siren.next.browse.TAG_SONG_LENGTH)
+        fun endsBeside(what: String) {
+            val c = card()!!; val l = lengths()
+            assertTrue("$what: the songs' lengths are there", l.isNotEmpty())
+            assertTrue("$what: ${l.maxOf { it.r }} beside ${c.l}", l.all { it.r <= c.l + 0.5f })
+        }
+        open()
+        val wide = lengths().maxOf { it.r }
+        press(lyrics); settle(1500)
+        endsBeside("at first")
+        assertTrue("it went along", lengths().maxOf { it.r } < wide - 100f)
+        // (half the window, by its grip)
+        val g = pane(SidePane.TAG_GRIP)!!; down(g.cx to g.cy); frame(2); move(-500f, 0f, 24); frame(3); up(); settle(900)
+        assertEquals("half", w / 2f, card()!!.l, 6f)
+        endsBeside("at half")
+        // (a page opened with it there)
+        m.back(); settle(1200); open()
+        endsBeside("opened beside it")
+        done()
+    }
+
     /** Its lyrics are made before the button is pressed (the letters are pictures other threads make: they came in after it), and are not seen, nor read out. */
     @Test fun itsLyricsAreMadeAhead() {
         users()
