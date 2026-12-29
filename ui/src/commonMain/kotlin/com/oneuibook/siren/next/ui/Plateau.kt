@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
@@ -1032,6 +1033,9 @@ private fun Actions(item: () -> PlateauRows.Item, liked: Boolean, fg: () -> Colo
     }
 }
 
+/** The light under a button whose panel is open, dp across: clear of what is over the row (user 12-29; it was as large as the finger's 48dp place). */
+internal const val UNDER = 34f
+
 @Composable
 private fun Button(item: () -> PlateauRows.Item, g: Glyph, color: () -> Color, glyph: Float, label: Int, onClick: () -> Unit,
                    /** A round light under it: what it opens is open. [named] in place of [label], [at] its menu's place. */
@@ -1048,7 +1052,7 @@ private fun Button(item: () -> PlateauRows.Item, g: Glyph, color: () -> Color, g
     Box(Modifier.goes { item().box }.then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark).menuAnchor(mark)).graphicsLayer { alpha = item().alpha }
         .tap(Mark.PLAYER_ICON, desc) { haptic?.let { Haptics.play(view, it) }; onClick() }
         .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
-        if (under != null) Box(Modifier.fillMaxSize().background(under, androidx.compose.foundation.shape.CircleShape))
+        if (under != null) Box(Modifier.size(UNDER.dp).background(under, androidx.compose.foundation.shape.CircleShape))
         // (the glyph at its own size, old IconView.sizeDp, not its box's share)
         val icon = Modifier.sized { LBox.square(0f, 0f, item().sp * glyph) }
         if (g == Glyph.PLAY || g == Glyph.PAUSE) PlayPauseIcon(g == Glyph.PAUSE, color, icon) else GlyphIcon(g, color, icon)

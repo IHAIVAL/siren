@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -35,7 +38,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
@@ -44,9 +49,8 @@ import com.oneuibook.siren.next.art.Art
 import com.oneuibook.siren.next.art.Clip
 import com.oneuibook.siren.next.art.ClipOrder
 import com.oneuibook.siren.next.browse.AlbumMotion
-import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.LocalLook
-import com.oneuibook.siren.next.browse.RoundBarButton
+import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.pageLine
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.CanvasFit
@@ -63,7 +67,7 @@ import com.oneuibook.siren.next.state.Track
  * What plays, over the whole panel beside a tablet's page ([SidePane]): the cover as wide as that, uncut, and its mirror ([MirrorCanvas])
  * over and under it, as on the player (user 2026-12-28 17:01 KST "제목도 필요가 없지", "지금처럼 앨범을 보여주는게 아니라 미러까지 보여줘"); what it is
  * called stands on the row along the window's foot. A tall Canvas has all of it. It is a card as the page beside it is, and opens the
- * player over the whole window; the button in its corner, the song's info.
+ * player over the whole window; pulled up, the song's info comes over it ([SidePane]), which the line at its foot tells of.
  */
 @Composable
 internal fun SideNow(app: SirenApp, s: PlayerState, win: WindowSpec, motion: PlayerMotion, modifier: Modifier) {
@@ -84,7 +88,12 @@ internal fun SideNow(app: SirenApp, s: PlayerState, win: WindowSpec, motion: Pla
         }
         Box(Modifier.fillMaxSize().border(1.dp, pageLine(look.dark), form))
         val info = stringResource(R.string.side_info)
-        Box(Modifier.align(Alignment.TopEnd).padding(CORNER.dp).semantics { contentDescription = info }) { RoundBarButton(BIcon.INFO, info) { motion.showAsideInfo(true) } }
+        // (a tap does it too, and it is what a screen reader finds)
+        Box(Modifier.align(Alignment.BottomCenter).size(LINE_W.dp, LINE_H.dp).tap(Mark.PLAYER_ICON, info) { motion.showAsideInfo(true) }.semantics { contentDescription = info; role = Role.Button }, contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.padding(bottom = 7.dp).size(39.dp, 8.dp).background(Color.Black.copy(alpha = 0.3f), CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp, 5.dp).background(Color.White.copy(alpha = 0.85f), CircleShape))
+            }
+        }
     }
 }
 
@@ -156,6 +165,7 @@ private fun Moving(app: SirenApp, c: Clip, w: Float, h: Float, plays: Boolean) {
 }
 
 internal const val TAG_SIDE_FACE = "side_pane_face"
-/** From the card's corner to the button in it, dp: as the page's own ([RoundBarButton]). */
-private const val CORNER = 12f
+/** The finger's place round the line at the card's foot, dp; the line is as the music bar's grabber ([Strip]). */
+private const val LINE_W = 88f
+private const val LINE_H = 32f
 private const val FACE_MS = 320

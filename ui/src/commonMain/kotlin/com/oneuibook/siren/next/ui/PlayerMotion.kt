@@ -43,6 +43,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
 
     /** What stands beside the pages with the player down ([SidePane]): out past the window's right edge → in its place. */
     val aside = way(0f)
+    /** The song's info over what is open there: 0 under its foot, 1 over all of it. */
+    val asideInfoUp = way(0f)
 
     /** The lyrics page's floating controls: 1 shown, 0 gone ([ControlsClock] drives it; back to 1 whenever the lyrics are shut). */
     val controls = Animatable(1f)
@@ -166,6 +168,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
             a === expand -> way("whole window", "in", "out")
             a === pane2 -> way("second pane", "in", "out")
             a === aside -> way("side pane", "in", "out")
+            a === asideInfoUp -> way("side info", "up", "down")
             else -> way("player", "open", "close")
         }
     }
@@ -262,7 +265,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     }
 
     /** (a panel the pane goes with is as slow as the pane: that is what moves most then, and its share is the panel's progress, 12-27) */
-    private fun springOf(a: Animatable<Float, *>) = if ((a === sheet || a === lyrics) && lines?.goes?.invoke(a) != true) PANEL_SPRING else PLAYER_SPRING
+    private fun springOf(a: Animatable<Float, *>) = if (a === asideInfoUp || (a === sheet || a === lyrics) && lines?.goes?.invoke(a) != true) PANEL_SPRING else PLAYER_SPRING
 
     // What a finger has hold of, and where the finger has it. The value itself follows a little later ([dragTo]'s launch):
     // when a frame is late, the last moves and the lift come in together, and the value is still where it was before them
@@ -533,9 +536,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** What it holds, or held last: it is still there on its way out. */
     var asideHas by mutableStateOf(SideTab.NOW)
         private set
-    /** The song's info stands over that. */
-    var asideInfo by mutableStateOf(false)
-        private set
+    /** The song's info stands over that, or is on its way there. */
+    val asideInfo: Boolean get() = asideInfoUp.targetValue > 0.5f
     /** What is open there; null: nothing, or on its way out. */
     val asideOpen: SideTab? get() = asideHas.takeIf { aside.targetValue > 0.5f }
     /** Back closes it before anything of the pages: it is open where the user sees it. */
@@ -543,17 +545,17 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** Who keeps [asideWanted] and [asideHas] for the next time. */
     var asideKept: ((Boolean, SideTab) -> Unit)? = null
 
-    fun openAside(p: SideTab) { asideHas = p; asideInfo = false; asideWanted = true; asideKept?.invoke(true, p); run(aside, 1f) }
+    fun openAside(p: SideTab) { asideHas = p; if (at(asideInfoUp) > 0f) showAsideInfo(false); asideWanted = true; asideKept?.invoke(true, p); run(aside, 1f) }
 
     /** [p]'s button: opens it, or puts it in the place of what is open there; again, it closes. */
     fun toggleAside(p: SideTab) { if (asideOpen == p && !asideInfo) shutAside() else openAside(p) }
 
     fun shutAside() { asideWanted = false; asideKept?.invoke(false, asideHas); run(aside, 0f) }
 
-    fun showAsideInfo(on: Boolean) { asideInfo = on }
+    fun showAsideInfo(on: Boolean) { run(asideInfoUp, if (on) 1f else 0f) }
 
     /** Back: the song's info first. */
-    fun asideBack() { if (asideInfo) asideInfo = false else shutAside() }
+    fun asideBack() { if (asideInfo) showAsideInfo(false) else shutAside() }
 
     /** As it was left the last time ([wanted], [has]); it stands there with the first song. */
     fun asideWas(wanted: Boolean, has: SideTab) { asideHas = has; asideWanted = wanted }
