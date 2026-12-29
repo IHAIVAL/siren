@@ -17,19 +17,17 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -47,16 +45,15 @@ import com.oneuibook.siren.next.art.Clip
 import com.oneuibook.siren.next.art.ClipOrder
 import com.oneuibook.siren.next.browse.AlbumMotion
 import com.oneuibook.siren.next.browse.BIcon
-import com.oneuibook.siren.next.browse.KeptImage
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.RoundBarButton
 import com.oneuibook.siren.next.browse.pageLine
 import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.layout.CanvasFit
 import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.look.MirrorCanvas
 import com.oneuibook.siren.next.look.androidCanvas
-import com.oneuibook.siren.next.look.rememberClipMirror
 import com.oneuibook.siren.next.settings.CanvasLook
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.PlayerState
@@ -83,7 +80,7 @@ internal fun SideNow(app: SirenApp, s: PlayerState, win: WindowSpec, motion: Pla
             // (the next song's comes over the last one's, which stays whole under it; a coarse mirror gives way to the fine one of the same cover without a fade)
             if (art != null) AnimatedContent(art, transitionSpec = { fadeIn(tween(FACE_MS)) togetherWith fadeOut(snap(FACE_MS)) }, contentKey = { it.cover }, label = "sideCover") { Cover(it, w, h) }
             // (over the cover, once a picture of it is there)
-            Crossfade(songClip(app, t), animationSpec = tween(FACE_MS), label = "sideClip") { c -> if (c != null) Moving(c, w, h, s.playback.playing) }
+            Crossfade(songClip(app, t), animationSpec = tween(FACE_MS), label = "sideClip") { c -> if (c != null) Moving(app, c, w, h, s.playback.playing) }
         }
         Box(Modifier.fillMaxSize().border(1.dp, pageLine(look.dark), form))
         val info = stringResource(R.string.side_info)
@@ -127,32 +124,38 @@ private fun songClip(app: SirenApp, t: Track): Clip? {
 @Composable
 private fun savesPower(): Boolean = LocalContext.current.let { c -> remember(c) { c.getSystemService(PowerManager::class.java) } }?.isPowerSaveMode == true
 
-/** [c] in a place [w] × [h] dp: a tall one over all of it, what is too much of it cut at both ends alike; a wider one as wide as it, on its own mirror; a moving cover in the cover's place, on the cover's. */
+/**
+ * [c] in a place [w] × [h] dp: a tall one over all of it, what is too much of it cut at both ends alike; a wider one as wide as it, in the
+ * middle of its own glow and melting into it as in the player over the whole window ([StillFace]; user 12-29 13:14 KST "그 폰에서 쓰는 미러 그대로
+ * 보여주면 되는거야..!"; until then it stood hard-edged on a mirror of its own); a moving cover in the cover's place, on the cover's mirror.
+ */
 @Composable
-private fun Moving(c: Clip, w: Float, h: Float, plays: Boolean) {
+private fun Moving(app: SirenApp, c: Clip, w: Float, h: Float, plays: Boolean) {
     val shape = c.w.toFloat() / c.picH.coerceAtLeast(1)
     val side = minOf(w, h)
+    val soft = CanvasFit.OPEN_SOFT * w
     val at = when {
         c.onCover -> LBox.ltwh((w - side) / 2f, (h - side) / 2f, side, side)
-        shape <= w / h * FILLS -> LBox(0f, 0f, w, h)
+        // (no room over and under it for the two to melt into each other: it has all of it)
+        (h - w / shape) / 2f < soft -> LBox(0f, 0f, w, h)
         else -> (w / shape).let { LBox.ltwh(0f, (h - it) / 2f, w, it) }
     }
+    val pw = maxOf(at.w, at.h * shape); val ph = pw / shape
+    val file = ph * c.h / c.picH.coerceAtLeast(1)
+    val whole = LBox.ltwh(at.l + (at.w - pw) / 2f, at.t + (at.h - ph) / 2f - file * (c.cut?.top ?: 0) / c.h.coerceAtLeast(1), pw, file)
+    val scope = rememberCoroutineScope()
+    val show = remember { ClipShow(scope, app.clips) }
+    LaunchedEffect(c.file) { show.prime(listOf(c)) }
+    val pic = show.still(c) ?: return
+    val stage = LBox(0f, 0f, w, h)
     Box(Modifier.fillMaxSize()) {
-        if (!c.onCover && at.h < h) Mirrored(rememberClipMirror(c, at.w, at.h), at)
-        Box(Modifier.offset(at.l.dp, at.t.dp).size(at.w.dp, at.h.dp).clipToBounds()) {
-            val pw = maxOf(at.w, at.h * shape); val ph = pw / shape
-            val file = ph * c.h / c.picH.coerceAtLeast(1)
-            Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(((at.w - pw) / 2f).dp, ((at.h - ph) / 2f - file * (c.cut?.top ?: 0) / c.h.coerceAtLeast(1)).dp).requiredSize(pw.dp, file.dp)) {
-                c.still?.let { KeptImage(it, Modifier.fillMaxSize(), ContentScale.FillBounds, Alignment.Center, 1280) }
-                if (!c.stillOnly) AlbumMotion.Layer(c, Modifier.fillMaxSize(), plays = plays)
-            }
+        StillFace(show, c, pic, CanvasFit.Placed(at, whole, soft, soft, soft), stage, stage, { 1f }, glow = !c.onCover, round = if (c.onCover) 0f else -1f) { m ->
+            if (!c.stillOnly) AlbumMotion.Layer(c, m, plays = plays)
         }
     }
 }
 
 internal const val TAG_SIDE_FACE = "side_pane_face"
-/** A clip so much wider than the place is still laid over all of it. */
-private const val FILLS = 1.06f
 /** From the card's corner to the button in it, dp: as the page's own ([RoundBarButton]). */
 private const val CORNER = 12f
 private const val FACE_MS = 320

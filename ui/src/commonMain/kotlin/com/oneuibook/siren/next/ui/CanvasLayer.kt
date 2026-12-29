@@ -1022,7 +1022,8 @@ internal const val EDGE_PAD = 1.5f
 fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBitmap, pc: com.oneuibook.siren.next.layout.CanvasFit.Placed,
               pane: LBox, edgeStage: LBox, k: () -> Float, glow: Boolean, round: Float = -1f, live: Boolean = false,
               /** The picture shown [shown] times this size is read from its halves (look/Halves). */
-              halves: com.oneuibook.siren.next.look.Halves? = null, shown: () -> Float = { 1f }) {
+              halves: com.oneuibook.siren.next.look.Halves? = null, shown: () -> Float = { 1f },
+              /** What moves over the picture, in its file's place ([SideNow]). */ over: @Composable (Modifier) -> Unit = {}) {
     val d = LocalDensity.current.density
     val fileH = pc.file.h
     val cutT = if (pc.cropped && fileH > 0f) (pc.pic.t - pc.file.t) / fileH else 0f
@@ -1050,6 +1051,7 @@ fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBi
                 halves.draw(it.androidCanvas, pic.asAndroidBitmap(), halvesR, shown())
             } else drawImage(pic, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()))
         }
+        over(Modifier.placeTop(inner))
     }
     if (glow && round < 0f) {
         Edges(pc.pic, k, edgeStage, pane, pc.soft, pc.foot, pc.top, paint)
