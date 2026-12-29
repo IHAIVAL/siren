@@ -1,0 +1,68 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 26.1229.5
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; , exclusive off, 0 outputs, Windows' own
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+animations: off in Windows
+letters: ClearType, RGB_H
+start 1: java 189, libraries 200, settings 1280, library 1341, players 1373, window 1906, own songs 1930, first page 1999 ms; classes read ahead: yes; the last to the first page: 1999 ms
+frames, one stays 15.6 ms on the screen:
+  window resized: 12 in 3 goes, middle 72.5, 95 % 159.0, longest 159.0 ms, 11 over 31.3 (thread held 0, made 1, drawn 10)
+  page: 27 in 8 goes, middle 52.5, 95 % 151.0, longest 159.4 ms, 25 over 31.3 (thread held 0, made 5, drawn 20)
+  scroll: 193 in 6 goes, middle 32.0, 95 % 49.0, longest 56.4 ms, 140 over 31.3 (thread held 0, made 0, drawn 140)
+  pictures a second on a screen of 64 Hz: window resized 17.1 (9), page 18.8 (18), scroll 28.5 (187)
+  still for 44 s: 228 frames; while a song played, 0 s: 1
+  the longest: 159.4 page (held 2.9, made 127.6, drawn 29.0), 159.0 window resized (held 0.0, made 0.0, drawn 159.0), 150.8 page (held 4.7, made 112.1, drawn 34.0), 132.3 page (held 1.6, made 101.6, drawn 29.0), 127.3 window resized (held 45.8, made 1.0, drawn 80.5)
+the window's thread was held over 50 ms while it started: 3 times, 1109 ms, longest 659 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms PcYtmAccount.<init>
+  30 ms Operation.execute < LayoutNodeSubcompositionsState.<init>
+  30 ms MethodTypeForm.findForm < Object.clone
+  30 ms MakingKt.makeApple < ClassLoader.findLoadedClass0
+  30 ms LogManager.demandLogger < LogManager.getNode
+  30 ms MenuHost.<init>
+  30 ms SideMenuKt.SideItem < InnerClassLambdaMetafactory.generateInnerClass
+  30 ms MainKt.siren < WinNTFileSystem.delete0
+  30 ms FieldsKt.Field < GapComposer.enterGroup
+the window's thread was held over 50 ms since then: 23 times, 2355 ms, longest 233 ms
+  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms PageStepKt.pageStep < ParagraphKt._nLayout
+  30 ms DesignKt.Words < Unsafe.allocateInstance
+  30 ms ChildContinuation.invoke < StringBuilder.<init>
+  30 ms PageStepNode.draw < RenderNodeKt.RenderNode_nDrawInto
+  30 ms PageStepKt.pageStep < Cleaner.register
+  30 ms TableViewKt.TableRow
+  30 ms PlayBarKt.QualityTag_T042LqI < TextStyleKt._nGetFontMetrics
+  30 ms PageStepKt.pageStep < ParagraphBuilder.makeOps
+  30 ms Recomposer.invokeSuspend < CompositionImpl.recordModificationsOf
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+sign-in handover: sent 0, taken 0
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1710,1032 32x48, buttons placed 1
+errors: none
