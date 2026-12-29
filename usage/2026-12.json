@@ -1,7 +1,7 @@
 {
  "month": "2026-12",
- "usd": 4.0935,
- "summaries": 35,
+ "usd": 4.1704,
+ "summaries": 36,
  "days": {
   "2026-12-02": {
    "reports": 2,
@@ -100,6 +100,12 @@
    "models": {
     "SM-X826N": 1,
     "SM-F956N": 1
+   }
+  },
+  "2026-12-30": {
+   "reports": 1,
+   "models": {
+    "FiiO M21": 1
    }
   }
  },
