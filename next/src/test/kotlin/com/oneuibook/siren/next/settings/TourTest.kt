@@ -150,7 +150,9 @@ class TourTest {
             "news_look_b" to "ground set_appearance cover_look cover_look_lp set_player_screen set_text",
             "news_home_b" to "home_mixes home_again set_content", "news_preview_b" to "preview_title nav_bar",
             "news_video_b" to "video_chip set_look_cover video_setting", "news_own_b" to "link_title give_title link_looks",
-            "news_words_b" to "set_lyrics", "news_try_b" to "feedback_title wired_lossless sound_title handover_title set_account",
+            "news_words_b" to "set_lyrics", "news_try_b" to "feedback_title sol_title wired_lossless sound_title handover_title set_account",
+            // (26.1229.5: the sideways look's card names the foldable's switch and where it is)
+            "news_wide_b" to "fold_column nav_bar",
             "tour_find_b" to "preview_title net_title", "tour_wide_b" to "link_title",
             "tour_more_b" to "ground set_appearance set_player_screen set_text set_content my_motion set_widget tour_title")
         val app = org.robolectric.RuntimeEnvironment.getApplication()

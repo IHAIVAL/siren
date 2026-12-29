@@ -60,7 +60,8 @@ class ReleaseNotesTest {
             val shown = all.joinToString("\n") { it.words() }
             for (l in text.lines().filter { '<' !in it && '[' !in it }) {
                 val bare = l.replace(Regex("^\\s*(#+|-|\\d+\\.)\\s+"), "").replace("**", "").replace("`", "").trim()
-                if (bare != "---") assertTrue("$name: $bare", bare in shown)
+                // (a heading's underline is three dashes or more: 26.1229.5's notes have five, as GitHub reads them, user 12-29)
+                if (!bare.matches(Regex("-{3,}"))) assertTrue("$name: $bare", bare in shown)
             }
         }
     }
