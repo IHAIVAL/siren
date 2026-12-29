@@ -30,10 +30,10 @@ import com.oneuibook.siren.next.layout.WindowSpec
  * composes anything for it (docs/STUTTER_ROUND5_PLAN.md W4).
  * [whole]: the window's width, dp; [lines]: the pages' areas with the handle on its lines, the widest first; [open]: how far
  * the player is open; [over]: it comes over the whole window, column and pages and all, and nothing here goes by it; [takes], [pane]: the room at the window's right that
- * what is open there with the player down takes ([SidePane.room]), as the user has it; [rim]: the ground left at a page's left where the column has gone; [fold]: the user's own way with it
- * ([ColumnFold]): folded it is a rail everywhere, and a foldable's gives its place to that pane.
+ * what is open there with the player down takes ([SidePane.now]), under the finger too; [fold]: the user's own way with it
+ * ([ColumnFold]): folded it is a rail everywhere, and a foldable's is one beside that pane.
  */
-internal class ColumnWay(private val whole: Float, private val lines: List<Float>, private val takes: () -> Float, val rim: Float, private val over: Boolean, val fold: ColumnFold, private val open: () -> Float) {
+internal class ColumnWay(private val whole: Float, private val lines: List<Float>, private val takes: () -> Float, val over: Boolean, val fold: ColumnFold, private val open: () -> Float) {
     private var room by mutableStateOf<PagesRoom?>(null)
     val pane: Float get() = takes()
     /** Where the pages' widths are told. */
@@ -47,7 +47,7 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
     /** It stands beside the player as a rail, or nearer to one than to its names, or the user has it folded, or it has left: the search field is at the page's foot. */
     val rail by derivedStateOf(structuralEqualityPolicy()) { fold.folded || fold.away || !over && open() >= 1f && !named }
     /** The button that folds it does something: where the player leaves no room for its names there is nothing to unfold. */
-    val turns by derivedStateOf(structuralEqualityPolicy()) { !rail || fold.over || fold.folded && (over || open() < 1f || has(area) > 0.5f) }
+    val turns by derivedStateOf(structuralEqualityPolicy()) { !rail || fold.over || fold.away || fold.folded && (over || open() < 1f || has(area) > 0.5f) }
 
     /** How much of its names there is room for beside the player, with an [area] there. */
     private fun has(area: Float): Float = if (over) 1f else LibraryColumn.names(area, lines)
@@ -56,8 +56,6 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
     fun names(): Float = (if (over) 1f else 1f - open().coerceIn(0f, 1f) * (1f - has(area))) * (1f - fold.slim())
     /** How wide it is now, dp. */
     fun width(): Float = LibraryColumn.width(names())
-    /** How much of that has gone out at the window's left, 0 .. 1. */
-    fun gone(): Float = fold.gone()
 
     /** How much there is of the row that plays, along the window's foot ([PlayBar.shows]). */
     fun row(): Float = PlayBar.shows(open())
@@ -76,25 +74,28 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
     private fun side(area: Float): Float = LibraryColumn.width(if (fold.folded) 0f else LibraryColumn.names(area, lines))
     private fun page(area: Float): Float = LibraryColumn.page(area, side(area))
 
-    /** The room at a page's head for the button that opens the column that left ([ColumnButton]): it comes as the column goes. */
-    private val button: (() -> Dp)? = if (fold.leaves) ({ (ColumnButton.ROOM * fold.cleared()).dp }) else null
     private val down = Head()
     private val folded = Head(LibraryColumn.RAIL_W)
-    // (the column that leaves has done so before the pages are beside the pane)
-    private val narrowed by derivedStateOf(structuralEqualityPolicy()) { Head(if (fold.leaves) rim else LibraryColumn.NAMED_W, pane.dp) }
-    private val both by derivedStateOf(structuralEqualityPolicy()) { if (fold.leaves) narrowed else Head(LibraryColumn.RAIL_W, pane.dp) }
+    // (the same ones for every width the panel's handle gives them, as [stood])
+    private val narrowed = Beside(LibraryColumn.NAMED_W)
+    private val both = Beside(LibraryColumn.RAIL_W)
+    private inner class Beside(w: Float) : Head(w) { override val end: Dp get() = pane.dp }
     private val stood = object : Head() {
         override val start: Dp get() = side(area).dp
         override val end: Dp get() = area.let { it - side(it) - page(it) }.dp
     }
-    private open inner class Head(w: Float = LibraryColumn.NAMED_W, room: Dp = 0.dp) : PageHead(start = w.dp, end = room, cards = LibraryColumn.CARD_MIN, songs = true,
-        startNow = { fold.cleared().let { width() * (1f - it) + rim * it }.dp }, lead = button)
+    private open inner class Head(w: Float = LibraryColumn.NAMED_W) : PageHead(start = w.dp, cards = LibraryColumn.CARD_MIN, songs = true,
+        startNow = { fold.cleared().let { width() * (1f - it) + LibraryColumn.RAIL_W * it }.dp })
     /**
      * What is beside a page with the player standing there ([player]) or not, or with [aside] in its place: the same one for every width the handle gives it.
      * By a column the user folds, the page is laid out for where it is going to and goes there.
      */
-    fun head(player: Boolean, aside: Boolean = false): PageHead = if (player) stood else if (fold.folded) (if (aside) both else folded) else if (aside) narrowed else down
+    fun head(player: Boolean, aside: Boolean = false): PageHead = if (player) stood else if (aside) (if (slim) both else narrowed) else if (fold.folded) folded else down
+    /** Beside the panel it is the rail. */
+    private val slim: Boolean get() = fold.folded || fold.leaves
 
+    /** The pages' way to what opens beside them with the player down ([SidePane]), [k] of it, which takes [room]: what is on them goes with it to where they have it there, as with the player. */
+    fun aside(room: Float, k: () -> Float): SplitMove = SplitMove(k, whole - (if (slim) LibraryColumn.RAIL_W else LibraryColumn.NAMED_W) - room, area = whole)
     /** The area a page at an [area] rests in ([SplitMove.rest]). */
     fun rest(area: Float): Float = SplitMove.rest(area, lines, ::page)
     /** The pages' way to the player beside them, at rest with an [area] ([SplitMove]); [now]: what they have on this frame ([PagesRoom.beside]). */
@@ -106,5 +107,5 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
 internal fun rememberColumnWay(kind: WindowKind, win: WindowSpec, motion: PlayerMotion, prefs: SharedPreferences): ColumnWay? =
     if (!LibraryColumn.on(kind, win.w)) null else SplitShare.pageWidths(kind, win).let { lines -> LibraryColumn.leaves(win).let { leaves -> remember(win, lines, motion, leaves) {
         val fold = ColumnFold(motion, leaves, prefs.getBoolean(ColumnFold.PREF, false)) { prefs.edit().putBoolean(ColumnFold.PREF, it).apply() }
-        ColumnWay(win.w, lines, { SidePane.room(win) }, com.oneuibook.siren.next.layout.Cards.side(win), !kind.split, fold) { motion.open.value }
+        ColumnWay(win.w, lines, { SidePane.now(win) }, !kind.split, fold) { motion.open.value }
     } } }

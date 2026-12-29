@@ -213,7 +213,7 @@ internal fun Pages(
             val onWay = remember(under, pictured, column) {
                 (if (column != null) Modifier else Modifier.underPlayer(under)).pictureWhile(com.oneuibook.siren.next.look.Without.PAGE_PICTURE) { pictured() || under().let { it > 0f && it < 1f } }
             }
-            BrowseHost(m, actions, Modifier.fillMaxSize().then(aside?.pages ?: Modifier).glassSource(backdrop).then(onWay).nestedScroll(fold),
+            BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).then(onWay).nestedScroll(fold),
                 padding = pagePad, field = fieldPlace, cover = cover, sheets = false, card = card,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on.
                 // ALBUM_STUTTER_PLAN S2: from the first step of the player's way on)

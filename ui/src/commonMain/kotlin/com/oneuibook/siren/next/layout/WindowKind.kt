@@ -251,7 +251,7 @@ object SplitShare {
  * rows. Nowhere else: an upright tablet, a narrower window, the phone and the PC stay as they are ([on]).
  *
  * An unfolded foldable on its side has it too (user 12-28 "섞은 모양", 12:58 KST "사이드 메뉴바 접기를 추가해서 … 플레이어 올라오면 바로
- * 접히고 치워지고"): it leaves as what plays opens beside the page ([leaves], [com.oneuibook.siren.next.ui.ColumnFold]). Only where the user has it on in the settings (14:10 KST "활성화는
+ * 접히고 치워지고"): it is its rail while what plays stands beside the page ([leaves], [com.oneuibook.siren.next.ui.ColumnFold]). Only where the user has it on in the settings (14:10 KST "활성화는
  * 토글로"); else it is as it ever was there, the tabs at the foot.
  *
  * The column has its names while the pages' area, the column in it, has room for them ([NAMED_FROM]); else it is a rail of
@@ -272,7 +272,7 @@ object LibraryColumn {
     fun on(kind: WindowKind, w: Float): Boolean = kind == WindowKind.TABLET_WIDE || kind == WindowKind.TABLET_SPLIT && w >= SplitShare.THIRDS_MIN_W
     /** A window [w] by [h] is one of [WindowKind.TABLET_WIDE]; [sides]: [WindowSpec.sideForms]. */
     fun fits(w: Float, h: Float, sides: Boolean): Boolean = WindowKind.of(WindowSpec(w, h, sideForms = sides)) == WindowKind.TABLET_WIDE
-    /** A foldable's window on its side with the user's switch on: as the tablet's wide one, but the column gives its place to the panel beside the page. */
+    /** A foldable's window on its side with the user's switch on: as the tablet's wide one, but the column gives all of its place but the rail's to the panel beside the page. */
     fun leaves(win: WindowSpec): Boolean = win.foldColumn && win.sideForms && Classic.splitWindow(win.w, win.h) && win.displayLong / win.displayShort < WindowKind.NEAR_SQUARE_MAX && win.w > win.h && win.w >= Classic.EXPANDED_MIN_W
     /** The screens whose user is asked for it: a foldable's inner one, however it is held now. */
     fun offered(win: WindowSpec): Boolean = win.displayLong / win.displayShort < WindowKind.NEAR_SQUARE_MAX && win.displayShort >= WindowKind.WIDE_MIN_W && win.displayLong >= Classic.EXPANDED_MIN_W

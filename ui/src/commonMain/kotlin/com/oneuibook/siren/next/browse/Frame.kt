@@ -206,7 +206,6 @@ internal fun PageFrame(
             if (root) item(key = "bigTitle") {
                 Row(Modifier.fillMaxWidth().height(46.dp).padding(start = titleStart, end = 84.dp).graphicsLayer { alpha = 1f - titleA },
                     verticalAlignment = Alignment.CenterVertically) {
-                    Lead(head)
                     BasicText(title, Modifier.weight(1f, fill = false), style = Type.bigTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (titleExtra != null) Box(Modifier.padding(start = 12.dp)) { titleExtra() }
                 }
@@ -284,7 +283,6 @@ internal fun PageFrame(
             val p = m.measure(c); barW = p.width
             layout(p.width, p.height) { p.place(0, 0) }
         }.padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
-            Lead(head)
             if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack, tip = stringResource(R.string.a11y_back)).semantics { contentDescription = "back" }
                 .then(if (roundBar) Modifier.background(roundTint(look), SquircleShape) else Modifier),
                 contentAlignment = Alignment.Center) { Icon(BIcon.BACK, look.text, Modifier.size(24.dp)) }
@@ -292,9 +290,10 @@ internal fun PageFrame(
                 BasicText(title, style = Type.barTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // (at the page's right end; on the split's way open it goes with the player to where the narrower page has it)
-            if (avatar != null && head.avatar && columns?.f?.low != true) Box(Modifier.graphicsLayer {
+            if (avatar != null && head.avatar && columns?.f?.low != true) Box(Modifier.offset {
+                // (where it is placed, not in a layer: that had the last frame's [barW] on the frame the page is laid out at another width, and it jumped there and back)
                 val w = barW.toFloat()
-                translationX = move?.let { it.at(w / density, 0f, it.toW * density - w) } ?: 0f
+                androidx.compose.ui.unit.IntOffset(move?.let { it.at(w / density, 0f, it.toW * density - w) }?.let { Math.round(it) } ?: 0, 0)
             }.testTag(TAG_AVATAR).padding(end = 16.dp)) { avatar() }
         }
         // (a low page's buttons in a strip down from the back button)
@@ -325,17 +324,8 @@ open class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true,
                val cards: Int = 0,
                /** Its lists' songs say their album and their length ([SongCols]). */
                val songs: Boolean = false,
-               /** The room at the start of its bar and of its big title for a button of the window's own ([com.oneuibook.siren.next.ui.ColumnButton]), as it is now. Null: there never is one. */
-               val lead: (() -> Dp)? = null,
                /** Where the page stands now: at [start], or on its way there with what is beside it. Null: nothing is beside it. */
                val startNow: (() -> Dp)? = null)
-
-/** That room, first in a row at the page's head: read as it is laid out. */
-@Composable
-internal fun Lead(head: PageHead) {
-    val now = head.lead ?: return
-    Spacer(Modifier.layout { m, c -> val w = now().roundToPx().coerceIn(0, c.maxWidth); val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, 0)); layout(w, 0) { p.place(0, 0) } })
-}
 
 /** What is on a page, beside what the window keeps ([PageHead]). It is laid out once, as wide as it will be; its way is read as it is placed. */
 internal fun Modifier.pageStart(head: PageHead): Modifier {

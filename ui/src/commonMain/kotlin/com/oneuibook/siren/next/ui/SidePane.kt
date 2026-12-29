@@ -4,7 +4,6 @@ import android.content.SharedPreferences
 import android.os.SystemClock
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -44,12 +43,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -111,12 +108,12 @@ internal object SidePane {
 
     /**
      * What it takes of the window's right, dp: a third, over which the page keeps more than half of what the column leaves. On a foldable's, where the
-     * column has gone for it, [FOLD_SHARE] of what the ground leaves the two cards, which is the [most] anywhere (user 12-29 10:35 KST
-     * "핸들은 최대를 50퍼로 하면 되는거지"). So it is until the user has made it another one ([Grip]).
+     * column is its rail for it, [FOLD_SHARE] of what that and the ground leave the two cards, which is the [most] anywhere (user 12-29 10:35 KST
+     * "핸들은 최대를 50퍼로 하면 되는거지", 12:56 "분할을 그러고 남는거에서 5대5"). So it is until the user has made it another one ([Grip]).
      */
     fun first(win: WindowSpec): Float = if (!com.oneuibook.siren.next.layout.LibraryColumn.leaves(win)) (win.w - SplitShare.BAND) / 3f
         else most(win)
-    private fun most(win: WindowSpec): Float = Cards.side(win).let { (win.w - SplitShare.BAND - 2 * it) * FOLD_SHARE + SplitShare.BAND + it }
+    private fun most(win: WindowSpec): Float = Cards.side(win).let { (win.w - SplitShare.BAND - it - (if (com.oneuibook.siren.next.layout.LibraryColumn.leaves(win)) com.oneuibook.siren.next.layout.LibraryColumn.RAIL_W else it)) * FOLD_SHARE + SplitShare.BAND + it }
     private fun least(win: WindowSpec): Float = minOf(LEAST + SplitShare.BAND + Cards.side(win), first(win))
     /** The narrowest it gets, dp: a phone's lyrics still read well there. */
     private const val LEAST = 300f
@@ -126,15 +123,14 @@ internal object SidePane {
     /** What the user made of it, a share of the window's width, on foldables and on tablets; NaN: nothing, [first]. */
     private val shares = arrayOf(mutableFloatStateOf(Float.NaN), mutableFloatStateOf(Float.NaN))
     private fun share(win: WindowSpec) = shares[if (com.oneuibook.siren.next.layout.LibraryColumn.leaves(win)) 0 else 1]
-    /** How much wider than [room] the finger has it now, dp; the pages and the lyrics are laid out for another width once it is let go. */
+    /** How much wider than [room] the finger has it now, dp; the pages go with it, the lyrics are laid out for another width once it is let go. */
     private var drawn by mutableFloatStateOf(0f)
     private var held by mutableStateOf(false)
-    /** What the pages looked like before that, from 1 on. */
-    private var was by mutableFloatStateOf(0f)
 
     /** What it takes, dp, standing still. */
     fun room(win: WindowSpec): Float = share(win).floatValue.let { if (it.isNaN()) first(win) else (it * win.w).coerceIn(least(win), most(win)) }
-    private fun now(win: WindowSpec): Float = room(win) + drawn
+    /** And under the finger. */
+    fun now(win: WindowSpec): Float = room(win) + drawn
     /** It is to take [to] dp; at [first] it is the window's own again. */
     fun make(win: WindowSpec, to: Float) { share(win).floatValue = if (abs(to - first(win)) < 0.5f) Float.NaN else to.coerceIn(least(win), most(win)) / win.w }
     /** Where the finger at [to] has it. */
@@ -143,10 +139,11 @@ internal object SidePane {
     fun box(win: WindowSpec): LBox = LBox(win.w - room(win) + SplitShare.BAND, Cards.top(win), win.w - Cards.side(win), PlayBar.box(win).t)
 
     /**
-     * How the pages make room for it: what is on them is laid out once, in the first frame, for the width it has at the end, and
-     * what they looked like gives way to that as the pane goes ([PagesStep]); their ground goes on under it.
+     * How the pages make room for it, as they do for a player beside them: they are laid out narrower once it stands there, and on its
+     * way what is on them goes along to where that will have it ([ColumnWay.aside], [com.oneuibook.siren.next.browse.SplitMove]; user 12-29 12:56 KST "커버 열때 메인화면이 유동적으로
+     * 움직이지 않는점": the one look gave way to the other in a fade). Their ground goes on under it.
      */
-    class Way internal constructor(stands: Boolean, internal val pages: Modifier, /** How much of the window's right it has now, dp. */ internal val takes: () -> Float) {
+    class Way internal constructor(stands: Boolean, /** How much of the window's right it has now, dp. */ internal val takes: () -> Float) {
         /** They are laid out beside it. */
         var narrow by mutableStateOf(stands)
             internal set
@@ -161,7 +158,7 @@ internal object SidePane {
         remember(motion) {
             motion.asideWas(kept.getBoolean(PREF_OPEN, false), SideTab.entries.firstOrNull { it.name == kept.getString(PREF_TAB, null) } ?: SideTab.NOW)
             for ((i, s) in shares.withIndex()) s.floatValue = kept.getFloat(PREF_SHARES[i], Float.NaN)
-            drawn = 0f; held = false; was = 0f
+            drawn = 0f; held = false
             motion.asideKept = { open, tab -> kept.edit().putBoolean(PREF_OPEN, open).putString(PREF_TAB, tab.name).apply() }
         }
         SideEffect { motion.asideFits = fits }
@@ -169,34 +166,14 @@ internal object SidePane {
         // (as the app comes up with the last song it stands there with it)
         LaunchedEffect(motion, song, fits) { motion.asideStands(song && fits, atOnce = !fits || SystemClock.uptimeMillis() - began < BEGINS_MS) }
         if (!fits) return null
-        val density = LocalDensity.current.density
-        val layer = rememberGraphicsLayer()
-        val step = remember(layer, density) { PagesStep(layer, density, under = true) }
-        val way = remember(step, motion, win) {
-            Way(Snapshot.withoutReadObservation { motion.aside.value >= 1f }, Modifier.asStepped(step) { win.w - now(win) * motion.aside.value }) { now(win) * motion.aside.value }
-        }
+        val way = remember(motion, win) { Way(Snapshot.withoutReadObservation { motion.aside.value >= 1f }) { now(win) * motion.aside.value } }
+        LaunchedEffect(way) { snapshotFlow { motion.aside.let { it.value >= 1f && it.targetValue >= 1f } }.collect { way.narrow = it } }
         LaunchedEffect(way) {
-            // (null: on its way. Turned round, it goes back to the picture, and they are laid out anew under that once it is there)
-            snapshotFlow { motion.aside.let { if (it.value != it.targetValue) null else it.value >= 1f } }.collect { stands ->
-                if (stands == null) {
-                    val opens = motion.aside.targetValue > 0.5f
-                    val beside = win.w - room(win)
-                    step.begin(if (opens) win.w else beside, if (opens) beside else win.w)
-                    way.narrow = opens
-                } else { way.narrow = stands; step.end() }
-            }
-        }
-        LaunchedEffect(way) {
-            // (let go: they go over into what they are at that width, the edge staying where the finger left it)
+            // (let go: its edge stays where the finger left it)
             snapshotFlow { held }.collect { held ->
                 if (held || drawn == 0f) return@collect
-                val from = room(win); val to = from + drawn
-                was = 1f
-                step.begin(win.w - from, win.w - to) { was }
-                Snapshot.withMutableSnapshot { make(win, to); drawn = 0f }
+                Snapshot.withMutableSnapshot { make(win, room(win) + drawn); drawn = 0f }
                 kept.edit().let { e -> for ((i, s) in shares.withIndex()) if (s.floatValue.isNaN()) e.remove(PREF_SHARES[i]) else e.putFloat(PREF_SHARES[i], s.floatValue); e }.apply()
-                animate(1f, 0f, animationSpec = tween(SWAP_MS)) { v, _ -> was = v }
-                step.end()
             }
         }
         return way

@@ -17,15 +17,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -93,7 +90,6 @@ import com.oneuibook.siren.next.browse.PlayingBars
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
-import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.browse.keysOf
 import com.oneuibook.siren.next.browse.likedCount
@@ -104,7 +100,6 @@ import com.oneuibook.siren.next.browse.playsFrom
 import com.oneuibook.siren.next.browse.playsRing
 import com.oneuibook.siren.next.browse.rememberKept
 import com.oneuibook.siren.next.browse.rememberLikes
-import com.oneuibook.siren.next.browse.roundTint
 import com.oneuibook.siren.next.browse.underName
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.LibraryColumn
@@ -116,7 +111,6 @@ import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
-import kotlin.math.roundToInt
 
 internal const val TAG_COLUMN = "library_column"
 /** One of its places (홈, 탐색 …), named or as an icon; the search field at its top, and 🔍 in its place on the rail. */
@@ -162,7 +156,7 @@ private val KeptItem.place: String get() = shared?.let { "shared:$it" } ?: item.
  * the tabs at the foot: the search field, the places the user chose for the bar, and the user's lists. As a rail it has their
  * icons and covers alone; [way] says which, and how far it is on its way from the one to the other. Both are made, and stay:
  * the way moves and fades them, and composes nothing. The user turns the one into the other too, and on a
- * foldable it leaves for the player ([ColumnFold]).
+ * foldable it is one beside the panel ([ColumnFold]).
  *
  *
  * It stands on the ground the page lies on as a card ([com.oneuibook.siren.next.browse.CardsFrame]) and has none of its own: from the window's left edge and its
@@ -219,14 +213,11 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
     val glow = heard.glow
     CompositionLocalProvider(LocalLook provides look) {
         androidx.compose.runtime.SideEffect { m.cards.glow = glow }
-        if (fold.leaves) {
-            if (fold.over) Shuts(fold, end = way.pane, foot = PlayBar.room(win))
-            ColumnButton(fold, at = way.rim, high = m.previewing)
-        }
+        if (fold.over) Shuts(fold, end = way.pane, foot = PlayBar.room(win))
         val foots = if (song) PlayBar.room(win) else win.insets.bottom
         // (its lists end over the row that plays: they ran on behind it, through its buttons. User 12-29 "플레이리스트가 재생바 아래 침범")
         val ends = (if (song) foots else 0f).dp
-        Box(Modifier.place({ way.width() }) { way.gone() }.testTag(TAG_COLUMN).pointerInput(Unit) { }
+        Box(Modifier.place { way.width() }.testTag(TAG_COLUMN).pointerInput(Unit) { }
             .drawWithContent { if (fold.floats() > 0f) clipRect(bottom = size.height - (foots + FLOATS_IN).dp.toPx()) { this@drawWithContent.drawContent() } else drawContent() }) {
             // (over the page it has a glass of its own: beside it, it stands on the ground)
             if (fold.leaves) Box(Modifier.fillMaxSize().padding(start = FLOATS_IN.dp, top = (win.insets.top + FLOATS_IN).dp, end = FLOATS_IN.dp, bottom = (foots + FLOATS_IN).dp)
@@ -242,37 +233,13 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
                 Icons(side, icons, searchOn, win.insets.top + TOP) { if (searchOn && m.stack().isEmpty()) pen.write() else { if (!searchOn) Haptics.play(view, Haptics.Kind.TAB); m.show(Tab.SEARCH, emptyList()) } }
             }
         }
-        // (it stands over the row that plays; where the column leaves, it goes to the middle of what will be the page's place as that has gone)
+        // (it stands over the row that plays, in the middle of the page as the panel comes and goes)
         if (low) {
-            val at = Dock.footField(if (fold.away) way.rim else LibraryColumn.RAIL_W, page(), h, win.insets.bottom)
-            val there = way.rim + (win.w - way.rim - way.pane) / 2f
-            val from = if (fold.leaves && fold.folded) (win.w + LibraryColumn.RAIL_W - way.rim) / 2f else if (fold.leaves) there else at.cx
-            SearchPill(pen, at, searchNow, back, glow,
-                Modifier.offset { IntOffset((from + (if (fold.leaves) (there - from) * fold.cleared() else 0f) - at.cx).dp.roundToPx(), -maxOf(raise(), way.lift(win, song).dp.roundToPx())) })
+            val at = Dock.footField(LibraryColumn.RAIL_W, page(), h, win.insets.bottom)
+            SearchPill(pen, at, searchNow, back, glow, Modifier.offset {
+                val x = if (way.over) (win.w + LibraryColumn.RAIL_W - way.pane * fold.beside()) / 2f - at.cx else 0f
+                IntOffset(x.dp.roundToPx(), -maxOf(raise(), way.lift(win, song).dp.roundToPx())) })
         }
-    }
-}
-
-/**
- * The button at the page's head that opens the column a foldable's player has sent away ([ColumnFold.over]), as large as the
- * page's own back button and on its line: the page's title and that button make room for it ([PageHead.lead]). It comes as
- * the column goes. [at]: where the page begins, dp; [high]: it is the previews', whose head stands a little higher.
- */
-internal object ColumnButton {
-    const val X = 16f
-    const val SIZE = 44f
-    /** What it takes of a page's head, dp. */
-    const val ROOM = SIZE + 4f
-    const val TAG = "library_column_button"
-
-    @Composable
-    operator fun invoke(fold: ColumnFold, at: Float, high: Boolean) {
-        val look = LocalLook.current
-        val name = stringResource(R.string.column_unfold)
-        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + (if (high) 10 else 15).dp
-        Box(Modifier.layout { m, c -> m.measure(c.copy(minWidth = 0, minHeight = 0)).let { p -> layout(c.maxWidth, c.maxHeight) { if (fold.cleared() > 0f) p.place((at + X).dp.roundToPx(), top.roundToPx()) } } }
-            .graphicsLayer { alpha = fold.cleared() }.size(SIZE.dp).testTag(TAG).pressable(Press.ICON, fold::show, name).semantics { contentDescription = name }
-            .background(roundTint(look), SquircleShape), contentAlignment = Alignment.Center) { Icon(BIcon.COLUMN, look.text, Modifier.size(24.dp), size = 20f) }
     }
 }
 
@@ -300,10 +267,10 @@ private class ColumnShows(val m: BrowseModel, val look: Look, val kind: String, 
 
 private fun ground(look: Look) = look.text.copy(alpha = if (look.dark) 0.10f else 0.06f)
 
-/** At the window's left edge from its top to its foot, [w] dp wide and [gone] out there: asked as it is laid out. */
-private fun Modifier.place(w: () -> Float, gone: () -> Float): Modifier = layout { m, c ->
+/** At the window's left edge from its top to its foot, [w] dp wide: asked as it is laid out. */
+private fun Modifier.place(w: () -> Float): Modifier = layout { m, c ->
     val p = m.measure(Constraints.fixed(w().dp.roundToPx(), c.maxHeight))
-    layout(c.maxWidth, c.maxHeight) { gone().let { if (it < 1f) p.place(-(p.width * it).roundToInt(), 0) } }
+    layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
 }
 
 /** As wide as that whatever room its parent has now, from its left edge. */

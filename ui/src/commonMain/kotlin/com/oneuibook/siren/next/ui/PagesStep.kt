@@ -38,13 +38,10 @@ import kotlin.math.ceil
  * that part it is whole until the pane has covered it, the one softly going over into the other ([SEAM]). Turned round, the
  * way goes back to the picture, and they are laid out for it again under it once it is there. A finger on the handle has them
  * follow it, as ever.
- *
- * [under]: what comes stands on the pages, whose ground goes on under it to the window's edge ([SidePane]); it is they that say
- * how wide what is on them is laid out.
  */
-internal class PagesStep(private val layer: GraphicsLayer, private val density: Float, private val under: Boolean = false) {
+internal class PagesStep(private val layer: GraphicsLayer, private val density: Float) {
     /** [was]: the pages as they were, [wasW] dp wide; [toW]: the width they are laid out for. */
-    private class Way(private val was: ImageBitmap, val wasW: Float, val toW: Float, val fade: (() -> Float)?) {
+    private class Way(private val was: ImageBitmap, val wasW: Float, val toW: Float) {
         // (the picture lives with the graphics chip, and a canvas drawn without it takes only a copy)
         private val copy by lazy { was.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false).asImageBitmap() }
         fun picture(chip: Boolean) = if (chip) was else copy
@@ -56,9 +53,9 @@ internal class PagesStep(private val layer: GraphicsLayer, private val density: 
     val width: Float? get() = if (over) null else way?.toW
 
     /** They stood [from] dp wide and go to [to]. (The picture is made on the spot, by the graphics chip: Bitmap.createBitmap of a Picture) */
-    suspend fun begin(from: Float, to: Float, /** How much there is of what they looked like; null: as the edge goes. Given where that is there already, under a finger ([SidePane]). */ fade: (() -> Float)? = null) {
+    suspend fun begin(from: Float, to: Float) {
         if (abs(from - to) < 1f || layer.size.width <= 0 || layer.size.height <= 0) return
-        way = runCatching { layer.toImageBitmap() }.getOrNull()?.let { Way(it, from, to, fade) }
+        way = runCatching { layer.toImageBitmap() }.getOrNull()?.let { Way(it, from, to) }
     }
 
     /** The way is over, there or where it began, or a finger has the handle: the picture stays until they are as wide as they are seen, a frame later. */
@@ -72,17 +69,16 @@ internal class PagesStep(private val layer: GraphicsLayer, private val density: 
     /** The pages, seen as far as [edge] dp. */
     fun draw(scope: ContentDrawScope, edge: Float) = with(scope) {
         val o = way
-        layer.record(size = IntSize(ceil(if (under) size.width else (width ?: edge) * density).toInt().coerceAtLeast(1), ceil(size.height).toInt().coerceAtLeast(1))) { scope.drawContent() }
+        layer.record(size = IntSize(ceil((width ?: edge) * density).toInt().coerceAtLeast(1), ceil(size.height).toInt().coerceAtLeast(1))) { scope.drawContent() }
         if (o == null) { drawLayer(layer); return@with }
         val both = minOf(o.wasW, o.toW) * density; val seen = edge * density
         val was = o.picture(drawContext.canvas.androidCanvas.isHardwareAccelerated)
         // (how much of the picture there is; at the seam it is whole where it goes on beside it, and soon gone where they do)
-        val k = o.fade?.invoke() ?: ((edge - o.toW) / (o.wasW - o.toW)).coerceIn(0f, 1f); val wider = o.wasW > o.toW
+        val k = ((edge - o.toW) / (o.wasW - o.toW)).coerceIn(0f, 1f); val wider = o.wasW > o.toW
         val there = if (wider) 1f else (1f - (1f - k) / SEAM_GONE).coerceAtLeast(0f)
         val soft = minOf(SEAM * density, both, if (wider) seen - both else both).coerceAtLeast(0f)
-        if (under) drawLayer(layer)
         clipRect(right = seen) {
-            if (!under) drawLayer(layer)
+            drawLayer(layer)
             clipRect(right = both - soft) { drawImage(was, alpha = k) }
             if (soft >= 1f) {
                 val part = Rect(both - soft, 0f, both, size.height)

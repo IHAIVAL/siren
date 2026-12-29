@@ -35,7 +35,7 @@ import com.oneuibook.siren.next.layout.Box as LBox
  * The library's column on an unfolded foldable on its side, in the whole app (user 12-28 "섞은 모양", 12:58 KST "사이드 메뉴바
  * 접기를 추가해서 화면 효율적으로 쓰기 어때, 플레이어 올라오면 바로 접히고 치워지고", 14:07 "왜 자꾸 폴드 가로에서 하단바 도로 넣는거야 이거",
  * 14:10 "활성화는 토글로", [ColumnFold]): with the switch on it is there while the player is down, folded and unfolded by the
- * user, gone as soon as the panel sets out ([SidePane]; the player beside the pages until then), and opened over the page from a button there. The tabs at the foot are not even
+ * user, its rail as soon as the panel sets out ([SidePane]; user 12-29 12:56 "폴드에서 옆 메뉴 접으면 작은거 보여줘", until then it was gone there), and opened over the page from that. The tabs at the foot are not even
  * made. With the switch off all is as it ever was.
  */
 abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : TabletRig() {
@@ -62,11 +62,8 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
     private fun tabs(): Boolean { Dock.drawnLens = Float.NaN; look(whole); return !Dock.drawnLens.isNaN() }
     /** What [does] never makes the bottom bar, not for a frame of it. */
     private fun <T> noTabs(does: () -> T): T { val n = Composed.bars; return does().also { assertEquals("the tabs were made", n, Composed.bars) } }
-    /** Its right edge while there is anything of it to see: the last of its way out is less than a pixel a frame. */
-    private fun seen(): Float? = column()?.takeIf { it > 2f }
     private fun turn() = tapOn(tagged(TAG_COLUMN_FOLD).single())
-    private fun button(): LBox? = boxes(ColumnButton.TAG).singleOrNull()
-    private fun open() { button()!!.let { tap(it.cx, it.cy) }; settle(900) }
+    private fun open() { turn(); settle(900) }
     private fun title(from: Float = column() ?: 0f) = nodes().lastOrNull { n -> words(n).singleOrNull() == str(NavTabs.label(NavTabs.HOME, m.mode)) && n.children.isEmpty() && box(n).let { it.t < 130f && it.h > 24f && it.l > from } }?.let { box(it).l }
 
     @Test fun theUserFoldsItAndUnfoldsIt() {
@@ -97,42 +94,57 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
         done()
     }
 
-    /** Beside the panel the page has all of its half, and at its head a button that opens the column over it. */
+    /** Beside the panel the column is its rail, folded or not, the page and the panel have halves of the rest, and the rail opens it over the page. */
     @Test fun besideThePanelItOpensOverThePage() {
         fold()
         noTabs {
             for (folded in listOf(false, true)) {
-                panel(false); assertNull("no button while the column is there", button()); if (folded) turn()
+                panel(false); if (folded) turn()
                 panel(true)
-                assertNull("no column beside the panel", seen()); assertTrue("the row stays", bar() != null); assertFalse("no tabs", tabs())
-                assertEquals("the page has its whole half", beside, pageEnd(), 1f); assertEquals("half and half", w / 2f, beside, 6f)
-                val b = button()!!; val at = title(0f)!!
-                assertTrue("a finger has room on it: $b", b.w >= 44f && b.h >= 44f)
-                assertTrue("the title is beside it: $at, $b", at >= b.r + 4f && at < b.r + 24f)
+                assertEquals("the rail beside the panel", rail, column()!!, 1f); assertTrue("the row stays", bar() != null); assertFalse("no tabs", tabs())
+                assertEquals("the page ends at the panel", beside, pageEnd(), 1f); assertEquals("half and half of what the rail leaves", beside - rail, SidePane.box(spec()).w, 1f)
+                val b = box(tagged(TAG_COLUMN_FOLD).single()); val at = title(0f)!!
+                assertTrue("the title is beside the rail: $at", at >= rail + 4f && at < rail + 40f)
                 // (it comes with its names, folded or not, and the page stays where it is)
                 val made = Composed.pages; val seen = ArrayList<Float>()
-                down(b.cx to b.cy); frame(4); up(); repeat(70) { frame(); seen += column() ?: 0f }
+                down(b.cx to b.cy); frame(4); up(); repeat(70) { frame(); seen += column()!! }
                 assertEquals(named, column()!!, 12f); assertEquals("under it the page stays", at, title(0f)!!, 1f)
                 assertTrue("one way, no jump: $seen", seen.zipWithNext().all { (x, y) -> y >= x - 0.5f && y - x < 75f })
                 assertTrue("no page is composed for it: ${Composed.pages - made}", Composed.pages - made <= 1)
                 // (a finger beside it shuts it, and does nothing else)
                 tap(named + 60f, h / 2f); settle(900)
-                assertNull("shut by a finger on the page", seen()); assertEquals(Tab.HOME, m.tab); assertTrue(m.stack().isEmpty())
+                assertEquals("shut by a finger on the page", rail, column()!!, 1f); assertEquals(Tab.HOME, m.tab); assertTrue(m.stack().isEmpty())
                 open(); back(); settle(900)
-                assertNull("Back shuts it", seen()); assertEquals("and nothing else", SideTab.NOW, motion.asideOpen); assertEquals(Tab.HOME, m.tab)
+                assertEquals("Back shuts it", rail, column()!!, 1f); assertEquals("and nothing else", SideTab.NOW, motion.asideOpen); assertEquals(Tab.HOME, m.tab)
                 open(); turn(); settle(900)
-                assertNull("its own button too", seen()); assertEquals("folded or not as it was", folded, m.prefs.getBoolean(ColumnFold.PREF, false))
+                assertEquals("its own button too", rail, column()!!, 1f); assertEquals("folded or not as it was", folded, m.prefs.getBoolean(ColumnFold.PREF, false))
                 // (what is picked in it opens, and it goes)
                 open(); tapOn(row(TAG_COLUMN_PLACE, str(R.string.tab_explore))); settle(900)
-                assertEquals(Tab.EXPLORE, m.tab); assertNull(seen())
+                assertEquals(Tab.EXPLORE, m.tab); assertEquals(rail, column()!!, 1f)
                 open(); tapOn(row(TAG_COLUMN_LIST, "Workout")); settle(900)
-                assertEquals(Tab.LIBRARY, m.tab); assertNull(seen())
+                assertEquals(Tab.LIBRARY, m.tab); assertEquals(rail, column()!!, 1f)
                 val back = nodes().last { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("back") == true }.let(::box)
-                assertTrue("the page's own back button is beside it: $back, ${button()}", back.l >= button()!!.r && back.cy == button()!!.cy)
+                assertTrue("the page's own back button is beside it: $back", back.l >= rail)
                 tap(back.cx, back.cy); settle(900); assertTrue("and works", m.stack().isEmpty())
                 m.select(Tab.HOME); settle(600)
-                panel(false); assertEquals("the panel shut it is as it was", if (folded) rail else named, column()!!, 1f); assertNull(button()); assertFalse(tabs())
+                panel(false); assertEquals("the panel shut it is as it was", if (folded) rail else named, column()!!, 1f); assertFalse(tabs())
             }
+        }
+        done()
+    }
+
+    /** (user 12-29 "커버 열때 메인화면이 유동적으로 움직이지 않는점") As the panel comes and goes the recent tiles go from where the wide page has them to where the narrow one does, no step on the way nor as the page is laid out anew. */
+    @Test fun thePagesCardsGoAlong() {
+        fold(); settle(900)
+        fun tiles() = nodes().filter { n -> words(n).singleOrNull() == "Workout" && n.children.isEmpty() }.map(::box).filter { it.l > (column() ?: 0f) }
+        fun avatar() = pageEnd()
+        for (on in listOf(true, false)) {
+            val ends = arrayListOf(avatar()); val at = arrayListOf(tiles().firstOrNull())
+            if (on) motion.openAside(SideTab.NOW) else motion.shutAside()
+            repeat(120) { frame(); ends += avatar(); at += tiles().firstOrNull() }; settle(600); ends += avatar()
+            assertTrue("one way, no jump: $ends", ends.zipWithNext().all { (x, y) -> (if (on) y <= x + 1f else y >= x - 1f) && abs(x - y) < 90f })
+            assertTrue("they are on the way for some frames: $ends", ends.toSet().size >= 6)
+            at.filterNotNull().zipWithNext().forEach { (x, y) -> assertTrue("a tile jumps: $x $y", abs(x.l - y.l) < 90f && abs(x.t - y.t) < 60f) }
         }
         done()
     }
@@ -146,7 +158,7 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
             val rest = if (folded) rail else named; val seen = arrayListOf(column()!!)
             noTabs { motion.shutAside(); repeat(130) { frame(); seen += column() ?: 0f }; settle(600) }
             assertEquals(rest, column()!!, 1f); assertTrue("one way, no jump: $seen", seen.zipWithNext().all { (x, y) -> abs(x - y) < 45f } && seen.all { it >= rest - 1f })
-            panel(true); assertNull("not open when it comes again", seen())
+            panel(true); assertEquals("not open when it comes again", rail, column()!!, 1f)
         }
         done()
     }
@@ -210,9 +222,9 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
     @Test fun turnedRound() {
         fold()
         noTabs {
-            fun edge() = seen() ?: 0f
+            fun edge() = column()!!
             val out = arrayListOf(edge()); motion.openAside(SideTab.NOW); repeat(120) { frame(); out += edge() }
-            assertNull(seen()); assertTrue("goes one way: $out", out.zipWithNext().all { (x, y) -> y <= x + 0.5f && x - y < 60f })
+            assertEquals(rail, column()!!, 1f); assertTrue("goes one way: $out", out.zipWithNext().all { (x, y) -> y <= x + 0.5f && x - y < 60f })
             val back = arrayListOf(edge()); motion.shutAside(); repeat(120) { frame(); back += edge() }; settle(600)
             assertEquals(named, column()!!, 1f); assertTrue("comes one way: $back", back.zipWithNext().all { (x, y) -> y >= x - 0.5f && y - x < 60f })
             for (n in listOf(5, 12, 20)) {
@@ -223,7 +235,7 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
                 assertEquals("turned after $n", named, column()!!, 1f); assertFalse(tabs())
             }
             panel(true); motion.shutAside(); frame(10); panel(true)
-            assertNull(seen()); assertFalse(tabs()); assertEquals(beside, pageEnd(), 1f)
+            assertEquals(rail, column()!!, 1f); assertFalse(tabs()); assertEquals(beside, pageEnd(), 1f)
         }
         done()
     }
@@ -245,11 +257,11 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
             assertTrue("by the rail over the row that plays: ${field()}", low() && field().l > LibraryColumn.RAIL_W); assertTrue(focused())
             val way = arrayListOf(field().cx)
             motion.openAside(SideTab.NOW); repeat(130) { frame(); way += field().cx }; settle(600)
-            assertTrue("goes along to the middle of the page's half ($beside): $way", abs(field().cx - beside / 2f) <= 4f && way.zipWithNext().all { (x, y) -> abs(x - y) < 60f })
+            assertTrue("goes along to the middle of the page ($beside): $way", abs(field().cx - (rail + beside) / 2f) <= 4f && way.zipWithNext().all { (x, y) -> abs(x - y) < 60f })
             // (from the column over the page: it goes, the field at the page's foot is written in)
             m.select(Tab.HOME); settle(900); assertFalse(focused())
             open(); tapOn(tagged(TAG_COLUMN_SEARCH).single()); settle(900)
-            assertEquals(Tab.SEARCH, m.tab); assertNull(seen()); assertTrue(focused()); assertTrue("${field()}", low() && field().r < beside)
+            assertEquals(Tab.SEARCH, m.tab); assertEquals(rail, column()!!, 1f); assertTrue(focused()); assertTrue("${field()}", low() && field().r < beside)
         }
         done()
     }
@@ -270,7 +282,7 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
                     fun wide(t: String) = android.graphics.Paint().apply { textSize = 11.5f }.measureText(t) + (if (remote) 2 else 1) * (QualityLogo.size(11.5f) + QualityLogo.GAP)
                     val fits = steps.first { wide(it) <= at.w }
                     assertTrue("$says, remote $remote: of $steps in $at it says $fits", says in fits)
-                    assertTrue("clear of the buttons at its left $at", at.l > button(R.string.a11y_repeat, n).r); assertTrue("and at its right $at", at.r <= button(R.string.a11y_add, n).l)
+                    assertTrue("under the buttons at the right $at", at.t >= button(R.string.a11y_add, n).b - 0.6f && at.l >= button(R.string.a11y_add, n).r)
                 }
         }
         done()
@@ -284,7 +296,7 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
         fun asEver() {
             for (open in listOf(0f, 1f)) {
                 at(open); settle(600)
-                assertNull(column()); assertNull(bar()); assertNull(button()); assertTrue("the tabs, open $open", tabs())
+                assertNull(column()); assertNull(bar()); assertTrue("the tabs, open $open", tabs())
             }
             val pill = Dock.drawn!!.pill; val should = this.bar((w - SplitShare.BAND) / 2f, music = false).pill
             assertEquals(should.l, pill.l, 0.5f); assertEquals(should.r, pill.r, 0.5f); assertEquals(should.t, pill.t, 0.5f)
@@ -294,9 +306,9 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
         // (with the player open)
         switch(true)
         settle(900)
-        assertEquals("what played beside the page is the panel now", SideTab.NOW, motion.asideOpen); assertEquals(0f, motion.open.value, 0f); assertNull(seen()); assertFalse("the tabs are gone at once", tabs()); assertTrue(button() != null)
+        assertEquals("what played beside the page is the panel now", SideTab.NOW, motion.asideOpen); assertEquals(0f, motion.open.value, 0f); assertEquals(rail, column()!!, 1f); assertFalse("the tabs are gone at once", tabs())
         open(); assertEquals(named, column()!!, 12f)
-        switch(false); settle(900); assertNull("off with the column open", column()); assertNull(button()); assertTrue(tabs()); assertEquals("the player beside the pages again", 1f, motion.open.value, 0f)
+        switch(false); settle(900); assertNull("off with the column open", column()); assertTrue(tabs()); assertEquals("the player beside the pages again", 1f, motion.open.value, 0f)
         switch(true); panel(false); assertEquals(named, column()!!, 1f); assertTrue(bar() != null); assertFalse(tabs())
         // (with the player down)
         switch(false); at(0f); assertNull(column()); assertNull(bar()); assertTrue(tabs()); assertEquals(w, pageEnd(), 1f)
@@ -308,13 +320,13 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
     /** Turned, folded together, in half of the screen and with a page of its own open: the tabs come back in no window that has the column, and are where they were in those that have none. */
     @Test fun otherWindows() {
         fold(); panel(true)
-        resize(h0, w0); at(0f); assertTrue("upright as ever", tabs()); assertNull(button())
-        resize(w0, h0); settle(900); assertFalse("on its side again", tabs()); at(0f); panel(true); assertFalse(tabs()); assertTrue(button() != null)
+        resize(h0, w0); at(0f); assertTrue("upright as ever", tabs()); assertNull(column())
+        resize(w0, h0); settle(900); assertFalse("on its side again", tabs()); at(0f); panel(true); assertFalse(tabs()); assertEquals(rail, column()!!, 1f)
         resize(w0 / 2f - 5f, h0); at(0f); assertNull(column()); assertTrue("half of the screen", tabs())
         resize(w0, h0); at(0f); panel(true); assertFalse(tabs())
         noTabs {
             for (r in listOf(Route.Settings("navbar"), Route.Settings("main"), Route.Listing("좋아요 표시한 곡", "liked"))) {
-                m.open(r); settle(1500); assertFalse("$r", tabs()); assertTrue(button() != null); m.back(); settle(900)
+                m.open(r); settle(1500); assertFalse("$r", tabs()); assertEquals(rail, column()!!, 1f); m.back(); settle(900)
             }
             m.select(Tab.LIBRARY); settle(900); assertFalse(tabs())
         }

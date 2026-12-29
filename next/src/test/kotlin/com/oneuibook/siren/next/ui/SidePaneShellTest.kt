@@ -96,7 +96,7 @@ class SidePaneShellTest : TabletRig() {
         done()
     }
 
-    /** In and out it goes one way at the player's pace, the page beside it is laid out once, and the bar and the column stand still. */
+    /** In and out it goes one way at the player's pace, the page beside it goes with it, and the bar and the column stand still. */
     @Test fun itComesAndGoesInOneMovement() {
         users()
         val names = column()!!; val foot = bar()!!; val wide = pageEnd()
@@ -112,20 +112,23 @@ class SidePaneShellTest : TabletRig() {
             settle(600)
             assertTrue("one way: $at", at.zipWithNext().all { (x, y) -> if (opens) y <= x + 0.5f else y >= x - 0.5f })
             assertTrue("seen on its way: $at", at.count { it > SidePane.box(spec()).l + 8f && it < w - 8f } >= 4)
-            val laid = ends.map { Math.round(it) }.distinct()
-            assertTrue("the page is laid out once: $laid", laid.size <= 2 && abs(laid.last() - if (opens) w - room() else wide) <= 1f)
+            // (user 12-29 "커버 열때 메인화면이 유동적으로 움직이지 않는점": until then it was laid out once and faded over)
+            assertTrue("the page goes along, one way: $ends", ends.zipWithNext().all { (x, y) -> if (opens) y <= x + 1f else y >= x - 1f })
+            assertTrue("on its way for some frames: $ends", ends.map { Math.round(it) }.distinct().size >= 6)
+            assertEquals(if (opens) w - room() else wide, pageEnd(), 1f)
         }
         done()
     }
 
-    /** (user 12-29 "크기조절 돌려줘도 되지 않을까?", "핸들은 최대를 50퍼로") Its edge goes with the finger, the pages are laid out once more when it is let go, and all it holds has that width from then on. */
+    /** (user 12-29 "크기조절 돌려줘도 되지 않을까?", "핸들은 최대를 50퍼로") Its edge goes with the finger, the pages too, and all it holds has that width from then on. */
     @Test fun theUserMakesItWider() {
         users(); press(queue); settle(1500)
         val first = room(); val names = column()!!
-        fun drag(by: Float) { val g = pane(SidePane.TAG_GRIP)!!; assertEquals("on the gap", card()!!.l - 3f, g.cx, 1.5f); down(g.cx to g.cy); frame(2); move(by, 0f, 24); frame() }
+        val gap = card()!!.l - pageEnd()
+        fun drag(by: Float) { val g = pane(SidePane.TAG_GRIP)!!; assertEquals("on the gap", card()!!.l - 3f, g.cx, 1.5f); down(g.cx to g.cy); frame(2); move(by, 0f, 24); frame(3) }
         drag(-120f)
         val held = card()!!.l
-        assertTrue("it goes along: $held from ${w - first}", held < w - first - 60f); assertEquals("the page laid out as it was until then", w - first, pageEnd(), 1.5f); assertEquals(first, room(), 0.5f)
+        assertTrue("it goes along: $held from ${w - first}", held < w - first - 60f); assertEquals("the page with it", held - gap, pageEnd(), 1.5f)
         up(); settle(900)
         assertEquals("where it was let go", held, card()!!.l, 1.5f); assertEquals(w - room(), pageEnd(), 1f); assertEquals("the column", names, column()!!, 1f); assertEquals("the player", 0f, motion.open.value, 0f)
         press(lyrics); settle(1500); assertEquals("the lyrics too", held, card()!!.l, 1.5f)

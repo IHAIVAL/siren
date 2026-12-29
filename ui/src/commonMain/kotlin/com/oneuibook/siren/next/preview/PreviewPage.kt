@@ -68,7 +68,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -161,7 +160,7 @@ internal fun PreviewPage(m: BrowseModel, a: BrowseActions, padding: PaddingValue
                 PreviewFeed.Load.NONE, PreviewFeed.Load.READING -> Middle(p) { Spinner() }
                 PreviewFeed.Load.READY -> Songs(m, a, feed, p, moving)
             }
-            Top(m, feed, p, head.lead, back = if (root) null else ({ m.back(); Unit })) }
+            Top(m, feed, p, back = if (root) null else ({ m.back(); Unit })) }
         }
     }
     if (feed != null) Hears(feed, there)
@@ -336,12 +335,10 @@ private fun Held(held: Boolean) {
 
 /** Back, the page's name and the shown song's ⋮. */
 @Composable
-private fun Top(m: BrowseModel, feed: PreviewFeed?, p: PreviewPlaces, lead: (() -> Dp)?, back: (() -> Unit)?) {
-    // (beside the window's own button, where there is one: PageHead.lead)
-    val by = if (lead == null) Modifier else Modifier.offset { IntOffset(lead().roundToPx(), 0) }
-    if (back != null && !p.desk) Round(BIcon.BACK, by.offset(p.backX.dp, p.headY.dp), PreviewPlaces.ROUND, 20f, stringResource(R.string.a11y_back), onClick = back)
+private fun Top(m: BrowseModel, feed: PreviewFeed?, p: PreviewPlaces, back: (() -> Unit)?) {
+    if (back != null && !p.desk) Round(BIcon.BACK, Modifier.offset(p.backX.dp, p.headY.dp), PreviewPlaces.ROUND, 20f, stringResource(R.string.a11y_back), onClick = back)
     val size = if (p.desk) 27f else if (p.wide) 26f else 19f
-    BasicText(stringResource(R.string.preview_title), by.offset(p.titleX(back != null).dp, (p.headY + (if (p.desk) 2f else if (p.wide) 4f else 8f)).dp),
+    BasicText(stringResource(R.string.preview_title), Modifier.offset(p.titleX(back != null).dp, (p.headY + (if (p.desk) 2f else if (p.wide) 4f else 8f)).dp),
         style = TextStyle(fontSize = size.sp, fontWeight = FontWeight.Bold, color = INK, letterSpacing = (-0.02).em), maxLines = 1)
     if (feed == null || feed.load != PreviewFeed.Load.READY) return
     val hide = stringResource(R.string.preview_hide)
