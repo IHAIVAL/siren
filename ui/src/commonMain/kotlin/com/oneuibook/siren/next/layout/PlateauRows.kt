@@ -234,9 +234,11 @@ object PlateauRows {
     const val LINE_END_IN = 13f
     /** How much higher the names stand than on a music bar as high as the row, how much further apart, and the quality's line from the row's top: three levels, the title by the buttons, the artist and the times by the quality, the two bars; and the title's letters. */
     const val LINE_LIFT = 13.35f
-    const val LINE_APART_NAMES = 12.6f
-    const val LINE_QUALITY = 56f
-    const val LINE_TITLE = 18f
+    // (26.1229.5, user 12-29 "제목 조금 더 키우고 아티스트를 제목 쪽으로": 18 → 20sp, and the artist's line 6dp up, the quality
+    // and the times with it; the bar and its wave stay where they were, so they are further from the letters)
+    const val LINE_APART_NAMES = 6.6f
+    const val LINE_QUALITY = 50f
+    const val LINE_TITLE = 20f
     /** The output's name: the most it takes and the least there is any use in, dp. */
     const val LINE_DEVICE_MAX = 130f
     const val LINE_DEVICE_MIN = 28f
