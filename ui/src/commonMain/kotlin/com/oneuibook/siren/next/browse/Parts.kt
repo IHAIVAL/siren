@@ -765,6 +765,10 @@ object TrackGrid {
     /** Half a wide window's page wider than this (a tablet's) keeps the plain rule. */
     const val HALF_MAX = 480f
 
+    /** More of a page than this left empty is much, and one more column stands there, all a little narrower; never narrower than [LEAST], where a title has little room beside its ✓ and ⋯. */
+    const val EMPTY = 0.25f
+    const val LEAST = 270f
+
     data class Grid(val per: Int, val colW: Float, val gap: Float)
 
     private fun plain(avail: Float): Grid {
@@ -784,6 +788,10 @@ object TrackGrid {
         val col = plain(half).colW
         if (col > HALF_MAX || col > avail) return plain(avail)
         val per = max(1, ((avail + GAP) / (col + GAP)).toInt())
+        // (user 12-29 10:35 KST "조금 줄이고 두개가 보여도 될거같은데", "빈공간이 믾을때만": beside a foldable's sidebar one stood there with a
+        // third or a half of the page empty)
+        val less = (avail - per * GAP) / (per + 1)
+        if (avail - per * col - (per - 1) * GAP > avail * EMPTY && less >= LEAST) return Grid(per + 1, less, GAP)
         return Grid(per, col, if (per > 1) (avail - per * col) / (per - 1) else GAP)
     }
 }

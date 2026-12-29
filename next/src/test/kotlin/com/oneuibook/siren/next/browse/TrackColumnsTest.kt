@@ -43,6 +43,17 @@ class TrackColumnsTest {
 
     private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
 
+    /** (user 12-29 "조금 줄이고 두개가 보여도 될거같은데", "빈공간이 믾을때만") Beside a foldable's sidebar, open or narrow, two stand; in the half page beside the panel the one, as it was. */
+    @Test fun twoWhereMuchIsLeftEmpty() {
+        for (win in listOf(873f, 933f)) {
+            for (side in listOf(264f, 76f)) TrackGrid.grid(win - side - 6f - 2 * PAGE_MARGIN, win).let { g ->
+                assertEquals("$win beside $side: $g", 2, g.per); assertTrue("$g", g.colW >= TrackGrid.LEAST)
+                assertEquals("they fill it", win - side - 6f - 2 * PAGE_MARGIN, 2 * g.colW + g.gap, 0.1f) }
+            val half = (win - com.oneuibook.siren.next.layout.SplitShare.BAND) / 2f - 2 * PAGE_MARGIN
+            assertEquals(TrackGrid.Grid(1, half, TrackGrid.GAP), TrackGrid.grid(half, win))
+        }
+    }
+
     @Test fun cardsKeepTheirWidthBesideThePlayerAndInTheWholeWindow() {
         val items = (1..12).map { i -> BrowseItem("track", "t$i", "spotify:track:t$i", "Song $i", "Artist") }
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
