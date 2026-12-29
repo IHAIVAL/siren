@@ -27,9 +27,10 @@ val withWatch = listOf("debug", "fast")
 
 /**
  * The builds that get the Linux runtime for Spotify's Soloist (soloist-runtime/, docs/SOLOIST_PHONE_SIREN_PLAN.md 6): the test builds
- * alone (user card 12-26 20:19 KST "Siren 안에 넣기", asked for those). [CheckSoloistRuntime] looks at each APK.
+ * (user card 12-26 20:19 KST "Siren 안에 넣기", asked for those) and, since 26.1229.5, the official one (user 12-29 14:16 KST "무손실
+ * 왜빼"). Spotify's own program is in none of them. [CheckSoloistRuntime] looks at each APK.
  */
-val withSoloistRuntime = listOf("debug", "fast")
+val withSoloistRuntime = listOf("debug", "fast", "release")
 
 android {
     namespace = "com.oneuibook.siren.next"
@@ -592,7 +593,7 @@ androidComponents {
 // ---------------------------------------------------------------- the Linux runtime for Spotify's Soloist (soloist-runtime/README.md)
 // [withSoloistRuntime], at the top, says which builds get it. -PsirenSoloistRuntime: "auto" (as if not said) puts it in where this
 // computer can build it (Linux, a gcc for the phone's processor, Debian's servers) and leaves it out elsewhere, which the app then
-// says; "require" fails there (CI's test builds, next.yml); "off" leaves it out.
+// says; "require" fails there (CI's APKs, next.yml and next-release.yml); "off" leaves it out.
 
 /** Builds soloist-runtime/ for each of [abis]: its files into [out], what the APK has to say about them into [texts]. */
 abstract class BuildSoloistRuntime : DefaultTask() {

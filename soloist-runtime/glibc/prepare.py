@@ -153,7 +153,7 @@ def notices(to, lines, papers):
         with open(os.path.join(to, "glibc.txt"), "wb") as w: w.write(papers["libc6"])
     changed = __doc__.split("What is changed, and nothing else (written into soloist-runtime.txt, which goes into the APK):\n")[1]
     with open(os.path.join(to, "soloist-runtime.txt"), "w", encoding="utf-8") as w:
-        w.write("""The Linux libraries inside this test build, with which it starts a program made for Linux. The four libsoloist….so are Siren's own
+        w.write("""The Linux libraries inside Siren for Android, with which it starts a program made for Linux. The four libsoloist….so are Siren's own
 (Siren-MIT.txt). The libglibc_….so are Debian 13's:
 
 The GNU C Library (glibc), under the GNU Lesser General Public License 2.1 or later (LGPL-2.1.txt), with parts under other

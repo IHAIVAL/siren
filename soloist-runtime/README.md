@@ -5,7 +5,7 @@ as a process of its own, without root: a launcher, three small libraries and Deb
 the APK and never fetched by CI: the user has Siren fetch it from Spotify. Why and how: `docs/SOLOIST_PHONE_PLAN.md` (10.3) and
 `docs/SOLOIST_PHONE_SIREN_PLAN.md` (4.2, 6, 7).
 
-Only the test builds hold it (`:next`'s `debug` and `fast`); a release build has none of it, and the build checks that.
+Every build of `:next` holds it, the official one since 26.1229.5 (`withSoloistRuntime`); the build looks into each APK for exactly these files.
 
 | | |
 |---|---|
@@ -21,7 +21,7 @@ Only the test builds hold it (`:next`'s `debug` and `fast`); a release build has
 `make.sh ARCH OUT [--licences DIR]` makes everything for one kind of processor. Gradle calls it (`next/build.gradle.kts`). It needs Linux
 with `python3`, `readelf` and a gcc for the processor (`apt install gcc-aarch64-linux-gnu`; for x86_64, the emulator only, plain `gcc`), and
 Debian's servers. The Gradle property `sirenSoloistRuntime`: `auto` (as if not said) puts it in where that is there and builds without
-it where not (Windows); `require` fails instead (CI's test builds); `off` leaves it out.
+it where not (Windows); `require` fails instead (CI's APKs, test and official); `off` leaves it out.
 
 Without Debian's servers `make.sh … --root DIR` takes glibc from an unpacked Linux, for tries only.
 

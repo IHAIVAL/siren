@@ -5,7 +5,6 @@ import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.oneuibook.siren.next.BuildConfig
 import com.oneuibook.siren.next.R
 import java.time.LocalDate
 
@@ -24,8 +23,8 @@ interface LosslessPlayer {
  */
 class SpotifyLossless(
     private val prefs: SharedPreferences,
-    /** Only test builds have it; in the others there is no row at all. */
-    val offered: Boolean = BuildConfig.TEST_APP,
+    /** Every build has it, the official one since 26.1229.5 (user 12-29 14:16 KST "무손실 왜빼"); false: there is no row at all. */
+    val offered: Boolean = true,
     private val sdk: Int = Build.VERSION.SDK_INT,
 ) {
     var player by mutableStateOf<LosslessPlayer?>(null)
