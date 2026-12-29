@@ -9,36 +9,36 @@ drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
 animations: off in Windows
 letters: ClearType, RGB_H
-start 1: java 167, libraries 175, settings 1220, library 1283, players 1321, window 1837, own songs 1934, first page 2037 ms; classes read ahead: yes; the last to the first page: 2037 ms
+start 1: java 177, libraries 187, settings 1279, library 1348, players 1394, window 1938, own songs 2033, first page 2130 ms; classes read ahead: yes; the last to the first page: 2130 ms
 frames, one stays 15.6 ms on the screen:
-  window resized: 7 in 2 goes, middle 110.0, 95 % 200.5, longest 242.1 ms, 7 over 31.3 (thread held 0, made 1, drawn 6)
-  page: 21 in 6 goes, middle 61.5, 95 % 162.5, longest 242.1 ms, 21 over 31.3 (thread held 0, made 4, drawn 17)
-  scroll: 164 in 6 goes, middle 42.5, 95 % 55.0, longest 84.0 ms, 142 over 31.3 (thread held 0, made 0, drawn 142)
-  pictures a second on a screen of 64 Hz: window resized 11.0 (4), page 17.7 (13), scroll 23.5 (158)
-  still for 40 s: 130 frames; while a song played, 0 s: 0
-  the longest: 242.1 page (held 0.0, made 0.0, drawn 242.1), 162.2 page (held 6.8, made 120.9, drawn 34.5), 133.4 page (held 1.7, made 98.6, drawn 33.2), 127.6 window resized (held 0.0, made 0.0, drawn 127.6), 109.6 window resized (held 2.6, made 47.9, drawn 59.1)
-the window's thread was held over 50 ms while it started: 5 times, 1247 ms, longest 656 ms
+  window resized: 7 in 2 goes, middle 194.0, 95 % 200.5, longest 250.8 ms, 7 over 31.3 (thread held 0, made 1, drawn 6)
+  page: 21 in 6 goes, middle 66.0, 95 % 194.0, longest 248.5 ms, 21 over 31.3 (thread held 0, made 4, drawn 17)
+  scroll: 157 in 6 goes, middle 45.5, 95 % 61.0, longest 107.1 ms, 148 over 31.3 (thread held 0, made 0, drawn 148)
+  pictures a second on a screen of 64 Hz: window resized 5.7 (5), page 14.4 (15), scroll 22.4 (151)
+  still for 41 s: 124 frames; while a song played, 0 s: 1
+  the longest: 250.8 window resized (held 3.2, made 56.0, drawn 191.6), 248.5 page (held 0.0, made 0.0, drawn 248.5), 236.1 window resized (held 1.6, made 13.2, drawn 221.3), 193.8 page (held 72.5, made 45.0, drawn 76.3), 179.7 window resized (held 0.0, made 0.0, drawn 179.7)
+the window's thread was held over 50 ms while it started: 5 times, 1322 ms, longest 696 ms
   180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  60 ms SirenWindowKt.SirenWindow < LambdaProxyClassArchive.findFromArchive
-  30 ms FieldsKt.Field < SlotWriter.insertGroups
-  30 ms SideMenuKt.SideMenu < LazyLayoutKt.LazyLayout
-  30 ms WWindowPeer.show < WComponentPeer.pShow
-  30 ms SideMenuKt.SideMenu < MethodHandleNatives.resolve
-  30 ms ArtistSoon.follow < ConcurrentHashMap.get
-  30 ms MyMotionStore.<init>
-  30 ms DesignKt.Words < TrieNode.entryKeyIndex$androidx_compose_runtime_runtime
-  30 ms BuiltinClassLoader.defineClass < ClassLoader.defineClass1
-the window's thread was held over 50 ms since then: 14 times, 1421 ms, longest 222 ms
-  30 ms SmallRowKt.SmallRow < GapComposer.rememberedValue
-  30 ms LyricsAcc.pieces < MathKt__MathJVMKt.roundToInt
-  30 ms BIcons.render < PathBuilderKt.PathBuilder_nMake
-  30 ms TableHeadKt.TableFind
-  30 ms LazyListItemProviderImpl.Item < MutableIntervalList.contains
-  30 ms Paragraph.getLineMetrics < LineMetrics.<init>
-  30 ms TableViewKt.TableRow < BackgroundNode.drawOutline
-  30 ms GlassMenuKt.menuAnchor < MutableRect.intersect
-  30 ms ComposableLambdaImpl.invoke < ComposableLambdaImpl.invoke
-  30 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BrowseModel.pickSource < Thread.start0
+  30 ms PageStepKt.pageStep < NodeChain.updateFrom$org_jetbrains_compose_ui_ui
+  30 ms WindowsPath.toRealPath < WindowsNativeDispatcher.FindFirstFile0
+  30 ms NetMusic.thread < Arrays.equals
+  30 ms RootNodeOwner.draw < SkiaBackedCanvas.translate
+  30 ms WindowGround.plain < ClassLoader.findLoadedClass0
+  30 ms PageStepKt.pageStep < OpaqueKey.hashCode
+  30 ms MenusKt.Menus < Label.put
+  30 ms WComponentPeer.updateCursorImmediately < WGlobalCursorManager.setCursor
+the window's thread was held over 50 ms since then: 17 times, 1613 ms, longest 169 ms
+  30 ms ParagraphBuilder.build < ComputedStyle.toSkTextStyle
+  30 ms GlassKt.behind
+  30 ms OnPositionedDispatcher.dispatchHierarchy < LayoutNode.dispatchOnPositionedCallbacks$org_jetbrains_compose_ui_ui
+  30 ms Press.pressable < AnimationState.<init>
+  30 ms SkikoParagraphIntrinsics.<init> < ComputedStyle.toImmutable
+  30 ms ShellKt.gone_H0pRuoY < StringsKt__StringsKt.substring
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms LyricsAcc.breaksAnywhere < Character.<clinit>
+  30 ms LayoutNode.<init> < MutableObjectList.<init>
+  30 ms PageStepKt.pageStep < EnterExitTransitionKt.createGraphicsLayerBlock
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
@@ -64,5 +64,5 @@ share: nothing yet
 lyric videos: none read
 previews: none
 media keys: ok
-taskbar: in the tray at 1710,1032 32x48, buttons placed 1
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
 errors: none

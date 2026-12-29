@@ -9,36 +9,36 @@ drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
 animations: off in Windows
 letters: ClearType, RGB_H
-start 1: java 189, libraries 200, settings 1280, library 1341, players 1373, window 1906, own songs 1930, first page 1999 ms; classes read ahead: yes; the last to the first page: 1999 ms
+start 1: java 176, libraries 187, settings 1321, library 1392, players 1428, window 2102, own songs 2128, first page 2196 ms; classes read ahead: yes; the last to the first page: 2196 ms
 frames, one stays 15.6 ms on the screen:
-  window resized: 12 in 3 goes, middle 72.5, 95 % 159.0, longest 159.0 ms, 11 over 31.3 (thread held 0, made 1, drawn 10)
-  page: 27 in 8 goes, middle 52.5, 95 % 151.0, longest 159.4 ms, 25 over 31.3 (thread held 0, made 5, drawn 20)
-  scroll: 193 in 6 goes, middle 32.0, 95 % 49.0, longest 56.4 ms, 140 over 31.3 (thread held 0, made 0, drawn 140)
-  pictures a second on a screen of 64 Hz: window resized 17.1 (9), page 18.8 (18), scroll 28.5 (187)
-  still for 44 s: 228 frames; while a song played, 0 s: 1
-  the longest: 159.4 page (held 2.9, made 127.6, drawn 29.0), 159.0 window resized (held 0.0, made 0.0, drawn 159.0), 150.8 page (held 4.7, made 112.1, drawn 34.0), 132.3 page (held 1.6, made 101.6, drawn 29.0), 127.3 window resized (held 45.8, made 1.0, drawn 80.5)
-the window's thread was held over 50 ms while it started: 3 times, 1109 ms, longest 659 ms
+  window resized: 12 in 3 goes, middle 74.0, 95 % 200.5, longest 219.0 ms, 11 over 31.3 (thread held 0, made 2, drawn 9)
+  page: 27 in 8 goes, middle 50.5, 95 % 136.0, longest 144.4 ms, 21 over 31.3 (thread held 0, made 6, drawn 15)
+  scroll: 195 in 6 goes, middle 32.0, 95 % 48.0, longest 86.5 ms, 127 over 31.3 (thread held 0, made 0, drawn 127)
+  pictures a second on a screen of 64 Hz: window resized 14.9 (9), page 18.1 (19), scroll 28.7 (189)
+  still for 44 s: 231 frames; while a song played, 0 s: 1
+  the longest: 219.0 window resized (held 0.0, made 0.0, drawn 219.0), 144.4 page (held 3.2, made 115.1, drawn 26.1), 135.6 page (held 0.7, made 2.5, drawn 132.3), 134.3 page (held 1.2, made 62.8, drawn 70.4), 132.7 page (held 0.6, made 9.2, drawn 122.9)
+the window's thread was held over 50 ms while it started: 3 times, 1325 ms, longest 814 ms
   180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms PcYtmAccount.<init>
-  30 ms Operation.execute < LayoutNodeSubcompositionsState.<init>
-  30 ms MethodTypeForm.findForm < Object.clone
-  30 ms MakingKt.makeApple < ClassLoader.findLoadedClass0
-  30 ms LogManager.demandLogger < LogManager.getNode
-  30 ms MenuHost.<init>
-  30 ms SideMenuKt.SideItem < InnerClassLambdaMetafactory.generateInnerClass
-  30 ms MainKt.siren < WinNTFileSystem.delete0
-  30 ms FieldsKt.Field < GapComposer.enterGroup
-the window's thread was held over 50 ms since then: 23 times, 2355 ms, longest 233 ms
-  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  60 ms PageStepKt.pageStep < ParagraphKt._nLayout
-  30 ms DesignKt.Words < Unsafe.allocateInstance
-  30 ms ChildContinuation.invoke < StringBuilder.<init>
-  30 ms PageStepNode.draw < RenderNodeKt.RenderNode_nDrawInto
-  30 ms PageStepKt.pageStep < Cleaner.register
-  30 ms TableViewKt.TableRow
-  30 ms PlayBarKt.QualityTag_T042LqI < TextStyleKt._nGetFontMetrics
-  30 ms PageStepKt.pageStep < ParagraphBuilder.makeOps
-  30 ms Recomposer.invokeSuspend < CompositionImpl.recordModificationsOf
+  30 ms MainKt.siren < WinNTFileSystem.delete
+  30 ms ButtonsKt.GlyphButton < RecomposeScopeImpl.end
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms PageHostKt.PageHost < Intrinsics.areEqual
+  30 ms WWindowPeer.show < WWindowPeer.setIconImagesData
+  30 ms Opening.Frame < BorderKt.border
+  30 ms PageStepKt.pageStep < SaveableStateRegistryImpl.<init>
+  30 ms GapComposer.end < SlotWriter.getCapacity
+  30 ms Way.Goes
+the window's thread was held over 50 ms since then: 22 times, 1862 ms, longest 200 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.gone_H0pRuoY < TextFieldCoreModifierNode.measureHorizontalScroll
+  30 ms PageStepKt.pageStep < SkikoParagraphBuilder_nonAndroidKt.ComputedStyle
+  30 ms GlassKt.glass < Object.clone
+  30 ms LiveMark.lit < MutableObjectIntMap.resizeStorage$collection
+  30 ms BlurBackgroundLayer.draw < Cleaner.register
+  30 ms Blur.downscale < CanvasKt._nDrawImageRect
+  30 ms ChangeList.execute < Operations.next
+  30 ms SkiaLayer.update$org_jetbrains_skiko_skiko < PictureRecorderKt._nFinishRecordingAsPicture
+  30 ms CoverGroundKt.beside
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
@@ -64,5 +64,5 @@ share: nothing yet
 lyric videos: none read
 previews: none
 media keys: ok
-taskbar: in the tray at 1710,1032 32x48, buttons placed 1
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
 errors: none

@@ -1,4 +1,4 @@
-there after 2179 ms
+there after 6359 ms
 the window: java.awt.Rectangle[x=59,y=78,width=922,height=630]
 asked for: [/song, /favicon.ico, /ready, /second, /favicon.ico, /file.bin], not opened: {siren-check=1, http=1, intent=1}, in front: Siren · Find lyrics
 what the page has of the app: none
