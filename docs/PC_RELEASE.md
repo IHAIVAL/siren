@@ -13,7 +13,7 @@
 1. 테스트용 빌드를 사용자가 써 보고 "공개"라고 말함.
 2. 버전 세 곳(`desktop/build.gradle.kts`, `Main.kt`, `pc-probe.yml`)과 새 소식 세 언어. 버전은 사용자의 PC에 있는 테스트용 빌드보다 커야 그 PC에서도 업데이트로 보임(같으면 "최신"이라고 나옴).
 3. `docs/release-notes/pc-v<버전>.md`.
-4. `pc-probe.yml`을 그 커밋에서 `release`로 수동 실행. 테스트, 보안 검사, 설치 검사는 같고, `-PsirenRelease=true`로 만든 zip을 그 실행에 보관함(30일). 저장소 브랜치에는 올리지 않아서 100 MiB 제한이 걸리지 않음(릴리스 파일의 제한은 2 GiB).
+4. `pc-probe.yml`을 그 커밋에서 `release`로 수동 실행. 테스트, 보안 검사, 설치 검사는 같고, `-PsirenRelease=true`로 만든 zip을 그 실행에 보관함(30일). 그 커밋의 메시지에 `[skip ci]`를 쓰지 않음: 태그가 그 커밋을 가리키면 `pc-release.yml`도 건너뛰어짐. 저장소 브랜치에는 올리지 않아서 100 MiB 제한이 걸리지 않음(릴리스 파일의 제한은 2 GiB).
 5. 실행 전체가 초록인지 보고, 사용자에게 미리 채운 링크를 줌: `https://github.com/IHAIVAL/siren/releases/new?tag=pc-v<버전>&target=<그 커밋>&title=Siren%20PC%20<버전>`. "Set as the latest release"는 끔.
 6. 사용자가 누르면 태그가 생기고 `pc-release.yml`이 돎: 그 커밋에서 초록으로 끝난 `release` 실행의 zip만 붙이고, 없으면 멈춤.
 7. 업데이트 확인이 새 릴리스를 찾는지 봄(설치한 앱만 하루 한 번 스스로 봄. 켜고 끄기는 설정 > 정보).

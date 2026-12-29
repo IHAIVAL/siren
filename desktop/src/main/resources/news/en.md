@@ -1,3 +1,7 @@
+## 26.1229.5
+
+- **The first public version**: Siren PC is out for everyone. It does the same as the test build 26.1228.2.
+
 ## 26.1228.2
 
 - **Play bar**: the buttons always stand in the middle of the window, and the sound quality shows its figures under the title. The lyrics and queue buttons are at the window's top right now. The time bar is longer on small screens.
