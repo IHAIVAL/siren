@@ -231,7 +231,8 @@ data class PlayerLayout(
 /** Where the player grows out of: the music bar and the cover's picture on it (dp, the window's). */
 data class BarSpot(val bar: Box, val art: Box, /** Where the bar's names end; null: 96dp before its right end, as the music bar's do. */ val names: Float? = null,
                    /** The song is named there. */ val words: Boolean = true, /** The corners of the player there; null: half the bar's height. */ val round: Float? = null,
-                   /** How much higher than on the music bar the names stand, and how much further apart. */ val lift: Float = 0f, val apart: Float = 0f)
+                   /** How much higher than on the music bar the names stand, and how much further apart. */ val lift: Float = 0f, val apart: Float = 0f,
+                   /** The title's letters there, sp; null: the music bar's. */ val title: Float? = null)
 
 /**
  * The old lyrics view's two looks and its text insets (LyricsView pad / setBig / syncLyricsPlace): the phone's 26sp
@@ -740,7 +741,7 @@ object Layout {
         return l.copy(
             pane = pane, frame = rest, scale = sc, cover = cover, sheet = sheetOf(cover), shape = lerp(1f, l.shape, k), paneR = if (k >= 0.999f) 0f else r,
             paneRL = if (k >= 0.999f) 0f else r,
-            paneAlpha = (k / opaqueAt(WindowKind.of(win), from)).coerceIn(0f, 1f), barText = if (from.words) 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)) else 0f, bar = BarSpot(bar, art, from.names, lift = from.lift, apart = from.apart),
+            paneAlpha = (k / opaqueAt(WindowKind.of(win), from)).coerceIn(0f, 1f), barText = if (from.words) 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)) else 0f, bar = BarSpot(bar, art, from.names, lift = from.lift, apart = from.apart, title = from.title),
         )
     }
 

@@ -1929,7 +1929,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                   val cy = bar.bar.cy - bar.lift - g.pane.t
                   val room = (bar.names ?: (bar.bar.r - 96f)) - bar.art.r - 10f
                   if (room >= 20f) {
-                      text(measurer, song.title, x, cy - (if (tablet) 3f else 2.5f), room, if (tablet) 14.5f else 14f, Color.White.copy(alpha = g.barText), FontWeight.SemiBold)
+                      text(measurer, song.title, x, cy - (if (tablet) 3f else 2.5f), room, bar.title ?: if (tablet) 14.5f else 14f, Color.White.copy(alpha = g.barText), FontWeight.SemiBold)
                       text(measurer, song.artist, x, cy + 13.5f + bar.apart, room, if (tablet) 12.5f else 12f, Color(0xB3FFFFFF).copy(alpha = 0.7f * g.barText))
                   }
               })

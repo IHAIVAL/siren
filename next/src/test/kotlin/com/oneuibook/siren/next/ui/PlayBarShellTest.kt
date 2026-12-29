@@ -137,7 +137,7 @@ class PlayBarShellTest : TabletRig() {
         assertTrue("$b under ${button(R.string.set_lyrics)}", b.l >= button(R.string.set_lyrics).l && b.t >= button(R.string.set_lyrics).b - 0.6f && b.b <= bar()!!.b + 0.6f)
         fun level() = com.oneuibook.siren.next.playback.PlayerVolume.level(app, app.store.value.output, -1)
         for (k in listOf(0.2f, 0.8f)) {
-            tap(b.l + VOLUME_LINE_IN + (b.w - 2 * VOLUME_LINE_IN) * k, b.cy); settle(600)
+            tap(b.l + VOLUME_LINE_IN + (b.w - VOLUME_LINE_IN - VOLUME_LINE_END) * k, b.cy); settle(600)
             assertEquals("a tap at $k of $b", k, level(), 0.08f)
         }
         assertEquals("the player stays down", 0f, motion.open.value, 0f)
@@ -165,7 +165,7 @@ class PlayBarShellTest : TabletRig() {
      * Under the names every figure of the sound, on a remote too, whose device is named by its icon at the right (user 12-28 "flac 옆에 24bit
      * 44.1이런거까지 나오게", "ㅇㅇ" for the tablet): a long name is cut, not the figures.
      */
-    @Test fun itsQualityIsWholeUnderTheNames() {
+    @Test fun itsQualityIsWholeOverTheVolume() {
         tablet(); at(0f)
         fun inside(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::inside)
         fun parts() = inside(tagged(PlayBar.TAG).single())
@@ -179,7 +179,8 @@ class PlayBarShellTest : TabletRig() {
             assertEquals("$from: the figures alone", "FLAC 24bit/44.1kHz", q.config[QualitySteps].first())
             fun text(t: String) = parts().last { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true }.let(::box)
             val at = box(q); val title = text(track.title); val artist = text(track.artist); val device = text(name)
-            assertEquals("under the names", title.l, at.l, 0.5f); assertTrue("$at under $artist under $title", artist.cy > title.cy + 10f && at.cy > artist.cy + 10f && at.b <= bar()!!.b)
+            val volume = boxes(TAG_VOLUME).single()
+            assertTrue("$at by $artist, under $title, over $volume", at.l > artist.r && artist.cy > title.cy + 10f && abs(at.cy - artist.cy) < 1.5f && at.cy < volume.cy - 15f && at.r <= volume.r)
             // (its two marks, 11.5sp letters)
             val wide = android.graphics.Paint().apply { textSize = 11.5f }.measureText("FLAC 24bit/44.1kHz") + 2 * (QualityLogo.size(11.5f) + QualityLogo.GAP)
             assertTrue("$from: whole, $wide in $at", at.w >= wide)

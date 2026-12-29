@@ -159,10 +159,10 @@ object PlateauRows {
 
     /**
      * One row [w] wide (along a tablet's foot, [com.oneuibook.siren.next.ui.PlayBar]; made for the PC's layout 3 of 12-23), every button's box [LINE_TOUCH] for a finger: the five
-     * buttons at the left in the middle of its height, the cover in a column with the names, the quality under them, and the song's own ＋ and ⋮;
+     * buttons at the left in the middle of its height, the cover beside the names, and the song's own ＋ and ⋮;
      * then the lyrics, the queue and the output with its [name] (dp wide). The cover is as high as the row; under the
-     * names the bar, from their first letter to ⋮, its [times] (dp wide) over its end, on the quality's line (user 12-29 09:33 KST "얄범 이미지를 위아래 최대로
-     * 채우고 싶은데"); under the last one the volume, as long as those buttons.
+     * names the bar, from their first letter to ⋮, its [times] (dp wide) over its end, on the artist's line (user 12-29 09:33 KST "얄범 이미지를 위아래 최대로
+     * 채우고 싶은데"); under the last ones the quality and, under that, the volume (user 12-29 13:09 KST "음질표기와 재생소스 표기를 음량 위로 옮기고 제목 크기 키우면?").
      * The names have the room that is left. Where they would have less than [LINE_NAMES] the output's name gets shorter and then
      * goes, and the five buttons stand closer. (User 12-28: the quality whole and a long bar; then, of the title's room, "인터랙션 버튼을 오른쪽으로 뺴"; then, with
      * Cider's row on a tablet before them, "B, 막대 맨 아래"; then, seeing that, "재생바를 앨범아트 있는데서 시작하고 끝이 삼점메뉴까지만. 볼륨바를 오른쪽", "재생버튼은
@@ -193,21 +193,21 @@ object PlateauRows {
         val l = cover.r + LINE_COVER_GAP
         val r = own - 2f * t - LINE_GAP
         fun mid(baseline: Float, sp: Float): Float = LINE_H / 2f - LINE_LIFT + baseline - 0.928f * sp + 1.172f * sp / 2f
-        put(Part.TITLE, Box(l, mid(-3f, 14.5f) - 10f, r, mid(-3f, 14.5f) + 10f), sp = 14.5f)
-        put(Part.ARTIST, Box(l, mid(13.5f + LINE_APART_NAMES, 12.5f) - 10f, r, mid(13.5f + LINE_APART_NAMES, 12.5f) + 10f), sp = 12.5f)
-        // (the bar and the times end where ⋮'s dots do; both times are the one text of REMAIN, and the quality gives way to it)
+        put(Part.TITLE, Box(l, mid(-3f, LINE_TITLE) - 12f, r, mid(-3f, LINE_TITLE) + 12f), sp = LINE_TITLE)
+        // (the bar and the times end where ⋮'s dots do; both times are the one text of REMAIN, over the bar's end on the artist's line)
         val till = own - LINE_MORE_IN
-        put(Part.QUALITY, Box(l, LINE_QUALITY - 9f, minOf(r, till - times - 8f), LINE_QUALITY + 9f), sp = 11.5f)
+        put(Part.ARTIST, Box(l, mid(13.5f + LINE_APART_NAMES, 12.5f) - 10f, till - times - 8f, mid(13.5f + LINE_APART_NAMES, 12.5f) + 10f), sp = 12.5f)
+        put(Part.QUALITY, Box(till + LINE_GAP, LINE_QUALITY - 8f, end - LINE_END_IN, LINE_QUALITY + 8f), sp = 11.5f)
         put(Part.BAR, Box(l, LINE_BAR - BAR_TOUCH, till, LINE_BAR + BAR_TOUCH))
         hidden(Part.ELAPSED, Box(till - times, LINE_QUALITY - 8f, till, LINE_QUALITY + 8f))
         put(Part.REMAIN, Box(till - times, LINE_QUALITY - 8f, till, LINE_QUALITY + 8f), sp = LINE_TIMES_SP)
         put(Part.VOLUME, Box(words + LINE_VOLUME_IN, LINE_BAR - BAR_TOUCH, end, LINE_BAR + BAR_TOUCH))
-        rows(LINE_H, 0f)
+        rows(LINE_H, 1f)
     }
 
     /** The one row's height; from its top the middle of the buttons at the right, and the two bars' line; and its cover, [LINE_H] but for 6dp over and under it (where the player grows out of). */
     const val LINE_H = 95f
-    const val LINE_ROW = 26f
+    const val LINE_ROW = 24f
     const val LINE_BAR = 79f
     const val LINE_SIDE = 12f
     const val LINE_COVER = 83f
@@ -230,10 +230,13 @@ object PlateauRows {
     /** From the right edge of ⋮'s box to its dots', and from the left edge of the lyrics button's to its glyph's. */
     const val LINE_MORE_IN = 21f
     const val LINE_VOLUME_IN = 10f
-    /** How much higher the names stand than on a music bar as high as the row, how much further apart, and the quality's line from the row's top: title, artist, quality and bar are as far from each other, all four in the cover's middle. */
-    const val LINE_LIFT = 21.5f
-    const val LINE_APART_NAMES = 3.2f
-    const val LINE_QUALITY = 58.7f
+    /** From the row's right end to the output's glyph's, where the quality and the volume's line end too. */
+    const val LINE_END_IN = 13f
+    /** How much higher the names stand than on a music bar as high as the row, how much further apart, and the quality's line from the row's top: three levels, the title by the buttons, the artist and the times by the quality, the two bars; and the title's letters. */
+    const val LINE_LIFT = 13.35f
+    const val LINE_APART_NAMES = 12.6f
+    const val LINE_QUALITY = 56f
+    const val LINE_TITLE = 18f
     /** The output's name: the most it takes and the least there is any use in, dp. */
     const val LINE_DEVICE_MAX = 130f
     const val LINE_DEVICE_MIN = 28f

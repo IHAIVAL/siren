@@ -48,7 +48,7 @@ class LineRowTest {
         for (name in listOf(0f, 60f, 200f)) for (w in 824..1904 step 8) {
             val r = row(w.toFloat(), name)
             assertTrue("$w: ${r[Part.VOLUME].box}", r[Part.VOLUME].alpha == 1f && r[Part.VOLUME].box.w >= 116f && r[Part.VOLUME].box.r == r[Part.DEVICE].box.r)
-            assertTrue("$w: ${r[Part.QUALITY].box.w}", r[Part.QUALITY].alpha == 1f && r[Part.QUALITY].box.w >= 128f && r[Part.QUALITY].box.r <= r[Part.ACTIONS].box.l)
+            assertTrue("$w: ${r[Part.QUALITY].box.w}", r[Part.QUALITY].alpha == 1f && r[Part.QUALITY].box.w >= 128f && r[Part.QUALITY].box.l >= r[Part.REMAIN].box.r)
         }
     }
 

@@ -311,7 +311,9 @@ fun Plateau(
                 val d = densityNow / device.scale
                 WaveLift.of(LBox(db.r - dw, db.t, db.r, db.b), dw, tl.size.height / d, tl.firstBaseline / d, bar().box, densityNow)
             }
-            lift?.and(dl) ?: dl
+            // (one row: the two times stand on the artist's line, over the bar's end)
+            val tl = if (!line || !waveOn) null else rows[Part.REMAIN].let { WaveLift.of(it.box, it.box.w, 1.172f * it.sp, 0.928f * it.sp, bar().box, densityNow) }
+            listOfNotNull(lift, dl, tl).reduceOrNull { a, b -> a.and(b) }
         }
         @Composable fun SeekPart() = Canvas(Modifier.goes { bar().box }.ciMark("seek").graphicsLayer { alpha = bar().alpha }
             .pointerInput(dur) {
@@ -385,7 +387,7 @@ fun Plateau(
         @Composable fun QualityPart() {
         // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
         val onRow by live { NameOnce.here(onCard()) }
-        FitLabel(qualitySteps(onRow), { qualityItem().turned(onCard()) }, qualityInk, shadow, center = { if (line) 0f else 1f - shape.compact }, onClick = actions::quality,
+        FitLabel(qualitySteps(onRow), { qualityItem().turned(onCard()) }, qualityInk, shadow, center = { if (line) 2f else 1f - shape.compact }, onClick = actions::quality,
             moving = rainbow || hiRes, look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote, badge = qualityBadge)
         // (it goes and comes with the name before it: its place is where that name ends)
         val byName by live { NameOnce.here(named()) }
@@ -452,7 +454,7 @@ fun Plateau(
         // (3.6.4: the volume bar under the buttons, the setting on)
         val volume by live { rows[Part.VOLUME].alpha > 0.01f }
         if (volume) VolumeBar({ rows[Part.VOLUME] }, actions, { fg().copy(alpha = if (!bare) 0.7f else BareInk.SMALL) }, accent,
-            if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK), fg)
+            if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK), if (line) VOLUME_LINE_END else VOLUME_LINE_IN, fg)
         }
         if (!bare) Box(Modifier.fillMaxSize().pictureWhile(com.oneuibook.siren.next.look.Without.PLATEAU_PICTURE, moves)) { RowsPart() }
         // (§3: the rows over the mirror with the lyric preview's letter shadow, round what moves by itself too: the bar's
@@ -470,7 +472,7 @@ fun Plateau(
  * device), not while a finger is on it; with no level ([PlateauActions.volume] −1) the line shows dim and takes no touch.
  */
 @Composable
-private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, icon: () -> Color, accent: Color, track: Color, thumb: () -> Color) {
+private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, icon: () -> Color, accent: Color, track: Color, rightIn: Float, thumb: () -> Color) {
     var level by remember { mutableFloatStateOf(actions.volume()) }
     var drag by remember { mutableStateOf<Float?>(null) }
     val unseen by androidx.compose.runtime.rememberUpdatedState(LocalUnseen.current)
@@ -485,15 +487,15 @@ private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, ico
     }
     val known = level >= 0f
     Canvas(Modifier.goes { item().box }.ciMark("volume").testTag(TAG_VOLUME).graphicsLayer { alpha = item().alpha }
-        .pointerInput(actions) {
-            fun at(x: Float): Float { val l = VOLUME_LINE_IN.dp.toPx(); return ((x - l) / maxOf(1f, size.width - 2f * l)).coerceIn(0f, 1f) }
+        .pointerInput(actions, rightIn) {
+            fun at(x: Float): Float { val l = VOLUME_LINE_IN.dp.toPx(); return ((x - l) / maxOf(1f, size.width - l - rightIn.dp.toPx())).coerceIn(0f, 1f) }
             // (asked as it is tapped: the output may be another one since [level] was read. With nothing to set the tap is not
             // the row's under it either, which opens the player)
             detectTapGestures { o -> if (actions.volume() >= 0f) { val v = at(o.x); level = v; actions.setVolume(v, true) } }
         }
-        .pointerInput(actions, known) {
+        .pointerInput(actions, known, rightIn) {
             if (!known) return@pointerInput
-            fun at(x: Float): Float { val l = VOLUME_LINE_IN.dp.toPx(); return ((x - l) / maxOf(1f, size.width - 2f * l)).coerceIn(0f, 1f) }
+            fun at(x: Float): Float { val l = VOLUME_LINE_IN.dp.toPx(); return ((x - l) / maxOf(1f, size.width - l - rightIn.dp.toPx())).coerceIn(0f, 1f) }
             detectHorizontalDragGestures(
                 onDragStart = { o -> val v = at(o.x); drag = v; actions.setVolume(v, false) },
                 onDragEnd = { drag?.let { level = it; actions.setVolume(it, true) }; drag = null },
@@ -503,9 +505,9 @@ private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, ico
         val cy = size.height / 2f
         val ink = icon().let { if (known) it else it.copy(alpha = it.alpha * 0.5f) }
         drawGlyph(Glyph.VOLUME_LOW, 9.dp.toPx(), cy, 18.dp.toPx(), ink)
-        drawGlyph(Glyph.VOLUME, size.width - 10.dp.toPx(), cy, 20.dp.toPx(), ink)
+        if (rightIn == VOLUME_LINE_IN) drawGlyph(Glyph.VOLUME, size.width - 10.dp.toPx(), cy, 20.dp.toPx(), ink)
         val l = VOLUME_LINE_IN.dp.toPx()
-        val r = size.width - l
+        val r = size.width - rightIn.dp.toPx()
         val th = (if (drag != null) 6f else 4f).dp.toPx()
         drawRoundRect(track, Offset(l, cy - th / 2f), Size(maxOf(0f, r - l), th), CornerRadius(th / 2f))
         if (!known) return@Canvas
@@ -518,6 +520,8 @@ private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, ico
 /** 3.6.4: how often the volume bar reads the level (ms), and where its line starts and ends inside it (dp). */
 internal const val VOLUME_POLL_MS = 300L
 internal const val VOLUME_LINE_IN = 30f
+/** Where it ends on the one row, which has the quiet speaker alone (user 12-29 "음량도 양 끝에 마크 있을 필요가 없는거 같아", "하나는 남겨 ㅇㅇ"): under the output's glyph's end. */
+internal const val VOLUME_LINE_END = PlateauRows.LINE_END_IN
 
 /** Corner radius of a w×h element under the squircle rule of the collapsed bottom bar (old Ui.shapeR, dp). */
 fun squircleRadius(w: Float, h: Float): Float {
