@@ -12,6 +12,9 @@
 - **fdc911f5의 남은 테스트**: `SidePaneShellTest.theSongsInfoRisesOverIt`가 ⓘ를 이름으로 찾던 것은 이제 같은 이름을 단 카드 아래 줄을 찾음: 그 줄이 카드 아래 가운데의 좁은 것인지 더함(`2d9278b1`).
 - **배포 글과 문서**: `docs/release-notes/next-v26.1228.1.md` → `next-v26.1229.5.md`(가로 화면 절, 곡 정보 밀어 올리기, Spotify 무손실(선택, 시험 중); 미리듣기, YouTube 영상, 공유는 "시험 중"으로 적음, 확인됐다고 쓰지 않음). 제목 밑줄 `-----`, 굵은 글씨와 표 없음, 링크는 주소 그대로, 그림은 맨 끝. `pc-v26.1228.1.md`는 이 브랜치에서 뺌(PC 글은 `h2ucww`에). `ReleaseNotesTest`는 밑줄을 `---`만 봐주던 것을 대시 셋 이상으로(사용자 12-29 "ㅇㅋ"). `TourTest.theCardsNameTheSettingsAsTheyAre`에 `sol_title`, `fold_column`, `nav_bar`. `SOLOIST_PHONE_SIREN_PLAN.md` §2.2와 §10의 1: 정식에도 들어감.
 
+- **빌드가 멈춘 것** (12-29 22시): 합친 브랜치의 `PlayerScreen`이 10,071 코드 단위로 `check*MethodSizes`의 한도 10,000을 넘어 테스트 APK, `next-release`, `soloist-runtime`의 앱 빌드가 모두 실패. 26.1229.4(`74e45585`)는 통과했고 `PlayerScreen.kt`는 그 뒤 바뀌지 않았으니 fdc911f5의 `PlayerMotion`(곡 정보 밀어 올리기)이 R8에서 안으로 들어가며 커진 것으로 추정(확인 못 함). 고친 것(`9c2e5117`): Back 처리(`held`, `inner`, `backFirst`, `BackHandler`)를 동작 그대로 `PlayerBack`으로 뺌. 그 뒤 테스트 APK b236, `next-release` 연습 실행(배포 키 일치, 에뮬레이터 40초 멈춤 없음), `soloist-runtime` 모두 통과.
+- **알려진 문제로 두고 배포** (사용자 12-29 23:2x "걍 냅두고 배포, 알려진 ISSUE로"): b236을 써 본 사용자 보고, 태블릿 오른쪽 가사 패널에서 지금 부르는 줄의 번역이 이미 부른 부분까지 반쯤 흐림(다 부른 줄은 흰색). 나올 때도 있고 안 나올 때도 있음. 코드(`drawCaption`)로는 부른 부분이 흰색이어야 해서 원인 모름. 의심: 번역 칸의 `LyricsReveal`/`LyricsRevealProgress`가 중간에 멈춘 채 투명도를 걸고 있음, 또는 fdc911f5의 `captionDue`/`captionDone`이 줄이 바뀌는 순간 엇갈림. 배포 글 "알아 둘 점"에 적음. 다음 버전에서: 패널 가사에서 줄 반쯤에 번역의 부른 부분 밝기를 다 부른 줄과 견주는 테스트부터.
+
 [실기기]
 - [ ] 태블릿과 폴드 가로: 앨범, 플레이리스트, 아티스트, 홈, 검색에서 오른쪽 패널을 열고 닫기, 손잡이로 반까지. 오른쪽 끝이 패널 밑으로 가지 않는지
 - [ ] 재생 막대: 22sp 제목이 읽히는지, 긴 제목, 물결이 글자에 닿지 않는지
