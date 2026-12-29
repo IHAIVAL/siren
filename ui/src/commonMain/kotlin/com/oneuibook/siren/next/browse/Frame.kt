@@ -318,8 +318,8 @@ open class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true,
                open val start: Dp = 0.dp,
                /** Less than none: the page is laid out wider than its area has room for, and goes on under the player ([com.oneuibook.siren.next.layout.LibraryColumn.PAGE_MIN]). */
                open val end: Dp = 0.dp,
-               /** What of the window is not the page's while no player stands beside it. */
-               val whole: Dp = start + end,
+               /** What of the window is not the page's while no player stands beside it (a panel beside it is: [com.oneuibook.siren.next.ui.SidePane]). */
+               open val whole: Dp = start + end,
                /** A rail's cards are at least this wide, dp. */
                val cards: Int = 0,
                /** Its lists' songs say their album and their length ([SongCols]). */

@@ -33,7 +33,8 @@ import com.oneuibook.siren.next.layout.WindowSpec
  * what is open there with the player down takes ([SidePane.now]), under the finger too; [fold]: the user's own way with it
  * ([ColumnFold]): folded it is a rail everywhere, and a foldable's is one beside that pane.
  */
-internal class ColumnWay(private val whole: Float, private val lines: List<Float>, private val takes: () -> Float, val over: Boolean, val fold: ColumnFold, private val open: () -> Float) {
+internal class ColumnWay(private val whole: Float, private val lines: List<Float>, private val takes: () -> Float, val over: Boolean, val fold: ColumnFold,
+                         /** What that takes standing still ([SidePane.room]). */ private val stands: () -> Float = takes, private val open: () -> Float) {
     private var room by mutableStateOf<PagesRoom?>(null)
     val pane: Float get() = takes()
     /** Where the pages' widths are told. */
@@ -79,7 +80,9 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
     // (the same ones for every width the panel's handle gives them, as [stood])
     private val narrowed = Beside(LibraryColumn.NAMED_W)
     private val both = Beside(LibraryColumn.RAIL_W)
-    private inner class Beside(w: Float) : Head(w) { override val end: Dp get() = pane.dp }
+    // (what of the window is not the page's has the panel in it as it stands, not under the finger: a page laid out for the
+    // window's width minus the column alone went on under the panel, 26.1229.4; it is laid out once more as the finger lets go)
+    private inner class Beside(w: Float) : Head(w) { override val end: Dp get() = pane.dp; override val whole: Dp get() = (start.value + stands()).dp }
     private val stood = object : Head() {
         override val start: Dp get() = side(area).dp
         override val end: Dp get() = area.let { it - side(it) - page(it) }.dp
@@ -107,5 +110,5 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
 internal fun rememberColumnWay(kind: WindowKind, win: WindowSpec, motion: PlayerMotion, prefs: SharedPreferences): ColumnWay? =
     if (!LibraryColumn.on(kind, win.w)) null else SplitShare.pageWidths(kind, win).let { lines -> LibraryColumn.leaves(win).let { leaves -> remember(win, lines, motion, leaves) {
         val fold = ColumnFold(motion, leaves, prefs.getBoolean(ColumnFold.PREF, false)) { prefs.edit().putBoolean(ColumnFold.PREF, it).apply() }
-        ColumnWay(win.w, lines, { SidePane.now(win) }, !kind.split, fold) { motion.open.value }
+        ColumnWay(win.w, lines, { SidePane.now(win) }, !kind.split, fold, { SidePane.room(win) }) { motion.open.value }
     } } }

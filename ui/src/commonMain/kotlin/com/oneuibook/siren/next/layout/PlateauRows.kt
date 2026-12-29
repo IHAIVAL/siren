@@ -193,7 +193,8 @@ object PlateauRows {
         val l = cover.r + LINE_COVER_GAP
         val r = own - 2f * t - LINE_GAP
         fun mid(baseline: Float, sp: Float): Float = LINE_H / 2f - LINE_LIFT + baseline - 0.928f * sp + 1.172f * sp / 2f
-        put(Part.TITLE, Box(l, mid(-3f, LINE_TITLE) - 12f, r, mid(-3f, LINE_TITLE) + 12f), sp = LINE_TITLE)
+        // (its box as high as a 22sp line, 1.172 of it: 24dp cut its letters' feet)
+        put(Part.TITLE, Box(l, mid(-3f, LINE_TITLE) - 14f, r, mid(-3f, LINE_TITLE) + 14f), sp = LINE_TITLE)
         // (the bar and the times end where ⋮'s dots do; both times are the one text of REMAIN, over the bar's end on the artist's line)
         val till = own - LINE_MORE_IN
         put(Part.ARTIST, Box(l, mid(13.5f + LINE_APART_NAMES, 12.5f) - 10f, till - times - 8f, mid(13.5f + LINE_APART_NAMES, 12.5f) + 10f), sp = 12.5f)
@@ -234,9 +235,11 @@ object PlateauRows {
     const val LINE_END_IN = 13f
     /** How much higher the names stand than on a music bar as high as the row, how much further apart, and the quality's line from the row's top: three levels, the title by the buttons, the artist and the times by the quality, the two bars; and the title's letters. */
     const val LINE_LIFT = 13.35f
-    const val LINE_APART_NAMES = 12.6f
-    const val LINE_QUALITY = 56f
-    const val LINE_TITLE = 18f
+    // (26.1229.5, user 12-29 "제목 조금 더 키우고 아티스트를 제목 쪽으로", then "제목 22": 18 → 22sp, and the artist's line 6dp up, the quality
+    // and the times with it; the bar and its wave stay where they were, so they are further from the letters)
+    const val LINE_APART_NAMES = 6.6f
+    const val LINE_QUALITY = 50f
+    const val LINE_TITLE = 22f
     /** The output's name: the most it takes and the least there is any use in, dp. */
     const val LINE_DEVICE_MAX = 130f
     const val LINE_DEVICE_MIN = 28f
