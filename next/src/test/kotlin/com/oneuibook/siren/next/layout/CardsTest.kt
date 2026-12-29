@@ -53,6 +53,22 @@ class CardsTest {
         }
     }
 
+    /** (user 12-29 "펼땨는 괜찮은데 접을때가") Back in the panel the player's cover column is all of it, middle on middle, for a Canvas as for a cover; no controls beside it, nothing bare, no fade before that. */
+    @Test fun aFoldablesPlayerEndsAsThePanel() {
+        for ((a, b) in listOf(872.7f to 749.9f, 933f to 704f)) for (ly in listOf(0f, 1f)) {
+            val w = WindowSpec(a, b, bars, density = 2.2f, sideForms = true, foldColumn = true)
+            val from = com.oneuibook.siren.next.ui.SidePane.spot(w); val open = Layout.compute(w, Progress(open = 1f, lyrics = ly))
+            for (i in 1..500) Layout.opening(open, w, i / 500f, from).let { g ->
+                val all = g.shown(g.content); val col = g.shown(g.clipStage!!); val c = g.shown(g.cover)
+                assertTrue("bare: $all in ${g.pane}", all.t <= g.pane.t + 0.1f && all.b >= g.pane.b - 0.1f && all.r >= g.pane.r - 0.1f)
+                assertTrue("the cover $c off its column $col", abs(c.l - col.l) < 2f && abs(c.r - col.r) < 2f)
+                if (i >= if (ly == 0f) 10 else 50) assertEquals(1f, g.paneAlpha, 0.001f)
+                if (i == 1) { assertEquals(from.bar.r, col.r, 2f); assertEquals(from.bar.l, col.l, 2f); assertEquals(from.bar.cy, col.cy, 2f)
+                    if (ly == 0f) assertTrue("controls: ${g.shown(g.plateau)}", g.shown(g.plateau).l >= g.pane.r - 2f) }
+            }
+        }
+    }
+
     /** To the whole window, which goes from edge to edge as ever, everything is on its way in one go: no step in it. */
     @Test fun theWayToTheWholeWindowHasNoStep() {
         for (w in tablets) {

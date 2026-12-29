@@ -470,7 +470,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             // (LB1: on the buttons' row the touch is theirs alone; with the controls gone they stay gone)
             val lw = wayNow.value
             val x = down.position.x / density / maxOf(0.01f, lw.scale) + lw.content.l
-            val y = down.position.y / density / maxOf(0.01f, lw.scale) + lw.content.t
+            val y = (down.position.y / density - lw.slip) / maxOf(0.01f, lw.scale) + lw.content.t
             val onChips = lw.chipsAlpha > 0.01f && x >= lw.chips.l && x <= lw.chips.r && y >= lw.chips.t && y <= lw.chips.b
             chipsQuiet = onChips && hidden0
             val on = floatingNow && !onChips
@@ -1056,7 +1056,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         }.background(Color.Black)) {
           val o by live { lay.content }
           Box(Modifier.sized { o }
-              .graphicsLayer { val k = way.value.scale; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }
+              .graphicsLayer { val g = way.value; scaleX = g.scale; scaleY = g.scale; translationY = g.slip.dp.toPx(); transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }
               .then(controlsWatch).then(playerDrag).then(coverMoves)) {
             @Composable fun Modifier.at(box: () -> LBox): Modifier = this.goes { box().offset(-o.l, -o.t) }
             // the album background under everything, the whole pane: the two-column player's right half (lyrics, queue)
