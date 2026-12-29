@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -21,6 +22,8 @@ internal class PanelPull(
     private val span: () -> Float,
     /** A list left this little under its top is at its top, px. */
     private val slack: Float,
+    /** What it moves: the sheet, or the info over the panel beside a tablet's page. */
+    private val sheet: Animatable<Float, *> = motion.sheet,
 ) : NestedScrollConnection {
     /** Only a finger moves the sheet, not a wheel or a screen reader's scroll, which nothing lets go of. */
     private var finger = false
@@ -39,7 +42,7 @@ internal class PanelPull(
         val from = at; val way = span()
         if (way <= 1f) return Offset.Zero // (gone from under the finger: [settle] comes)
         at = (at - dy / way).coerceIn(0f, 1f)
-        if (at != from) motion.dragTo(motion.sheet, at)
+        if (at != from) motion.dragTo(sheet, at)
         return Offset(0f, (from - at) * way)
     }
 
@@ -52,8 +55,8 @@ internal class PanelPull(
         gone -= consumed.y
         if (available.y <= 0f) return Offset.Zero
         if (!has) {
-            if (gone < -slack || span() <= 1f || motion.sheet.targetValue < 1f) return Offset.Zero
-            has = true; at = motion.at(motion.sheet)
+            if (gone < -slack || span() <= 1f || sheet.targetValue < 1f) return Offset.Zero
+            has = true; at = motion.at(sheet)
         }
         return move(available.y)
     }
@@ -63,12 +66,12 @@ internal class PanelPull(
         has = false
         // (back at its rest: the finger's speed is the list's)
         val back = at >= 1f; val way = span()
-        motion.release(motion.sheet, if (back || way <= 1f) 0f else -available.y / way)
+        motion.release(sheet, if (back || way <= 1f) 0f else -available.y / way)
         return if (back) Velocity.Zero else available
     }
 
     /** The sheet is gone from under the finger (the window changed): to its nearer end, as a let-go without speed. */
-    fun settle() { if (has) { has = false; motion.release(motion.sheet, 0f) } }
+    fun settle() { if (has) { has = false; motion.release(sheet, 0f) } }
 
     companion object {
         const val SLACK_DP = 8f

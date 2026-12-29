@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,12 +42,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -99,9 +104,8 @@ internal object SidePane {
     /** The room at its sides, dp, and over what is written on it. */
     const val PAD = 12f
     private const val INFO_H = 36f
-    /** One of them in another's place: a fade, nothing moves ([PlayerMotion.swap]'s); the info comes up by a [RISE]th of its height. */
+    /** One of them in another's place: a fade, nothing moves ([PlayerMotion.swap]'s). The info comes up over what plays with the finger ([infoPull]). */
     private const val SWAP_MS = 260
-    private const val RISE = 16f
     private const val PREF_OPEN = "side_panel"
     private const val PREF_TAB = "side_panel_tab"
     private val PREF_SHARES = listOf("side_panel_share_fold", "side_panel_share_tablet")
@@ -247,9 +251,12 @@ internal object SidePane {
         CompositionLocalProvider(LocalAnchorsOf provides TAG, LocalInk provides LocalLook.current.text, LocalPagesCovered provides covered) {
             // (a finger on it is not the page's under it)
             WhileSeen(seen, place) {
-                Box(Modifier.testTag(TAG).clipToBounds().pointerInput(Unit) { }) {
-                    val info by animateFloatAsState(if (motion.asideInfo && there) 1f else 0f, tween(SWAP_MS, easing = PlayerMotion.EASE), label = "sideInfo")
-                    if (info < 1f) Column(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - 2f * info).coerceAtLeast(0f) }) {
+                Box(Modifier.testTag(TAG).clipToBounds().pointerInput(Unit) { }.infoPull(motion)) {
+                    val info = motion.asideInfoUp
+                    val over by live(remember(motion) { { info.value > 0f } })
+                    val all by live(remember(motion) { { info.value >= 1f } })
+                    // (the info lies on the ground itself: what it comes over ends where it begins)
+                    if (!all) Column(Modifier.fillMaxSize().drawWithContent { clipRect(bottom = size.height * (1f - info.value)) { this@drawWithContent.drawContent() } }) {
                         // (what is there before anything of it shows is there at once)
                         val unseen = Snapshot.withoutReadObservation { motion.aside.value <= 0f }
                         Crossfade(if (there) motion.asideHas else SideTab.LYRICS, Modifier.fillMaxSize(), animationSpec = if (unseen) snap() else tween(SWAP_MS), label = "sidePane") { p ->
@@ -262,15 +269,37 @@ internal object SidePane {
                             }
                         }
                     }
-                    if (info > 0f) Column(Modifier.fillMaxSize().testTag(TAG_INFO).graphicsLayer { alpha = info; translationY = (1f - info) * size.height / RISE }.pointerInput(Unit) { }) {
+                    if (there && over) Column(Modifier.fillMaxSize().testTag(TAG_INFO).graphicsLayer { translationY = (1f - info.value) * size.height }.pointerInput(Unit) { }) {
+                        val dens = LocalDensity.current.density
+                        val pull = remember(motion, dens, b.h) { PanelPull(motion, { b.h * dens }, PanelPull.SLACK_DP * dens, info) }
+                        // (gone from under the finger that pulled it down)
+                        DisposableEffect(pull) { onDispose { pull.settle() } }
                         Row(Modifier.fillMaxWidth().padding(start = (PAD + 10f).dp, top = PAD.dp, end = PAD.dp, bottom = 6.dp).height(INFO_H.dp), verticalAlignment = Alignment.CenterVertically) {
                             BasicText(stringResource(R.string.side_info), Modifier.weight(1f), style = TextStyle(color = LocalInk.current, fontSize = 17.sp, fontWeight = FontWeight.Bold))
                             SideButton(BIcon.CLOSE, stringResource(R.string.close), 15f) { motion.showAsideInfo(false) }
                         }
-                        SongInfo(Modifier.fillMaxSize().padding(horizontal = (PAD - PANEL_SIDE).dp), app, s.track) { motion.showAsideInfo(false) }
+                        SongInfo(Modifier.fillMaxSize().panelPull(pull).padding(horizontal = (PAD - PANEL_SIDE).dp), app, s.track) { motion.showAsideInfo(false) }
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Pulled up over what plays the song's info comes with the finger, and pulled down by its head it goes (user 12-29 14:16 KST "곡정보
+     * 버튼 못생겼어 이것도 슬라이드식으로 바꾸고"). Here and not on either of the two: each is gone once the other has all of the panel.
+     */
+    private fun Modifier.infoPull(motion: PlayerMotion): Modifier = pointerInput(motion) {
+        val info = motion.asideInfoUp
+        val v = VelocityTracker()
+        var has = false
+        fun end(speed: Float) { if (has) { has = false; motion.release(info, speed) } }
+        detectVerticalDragGestures(onDragStart = { v.resetTracking(); has = motion.asideHas == SideTab.NOW || motion.at(info) > 0f },
+            onDragEnd = { end(-v.calculateVelocity().y / size.height) }, onDragCancel = { end(0f) }) { ch, d ->
+            if (!has) return@detectVerticalDragGestures
+            ch.consume()
+            v.addPosition(ch.uptimeMillis, ch.position)
+            motion.drag(info, -d / size.height)
         }
     }
 

@@ -180,6 +180,16 @@ class SidePaneShellTest : TabletRig() {
         assertEquals("nothing else under it", null, pane(SidePane.TAG_NOW))
         back(); settle(1200)
         assertEquals(null, pane(SidePane.TAG_INFO)); assertTrue(pane(SidePane.TAG_NOW) != null); assertEquals(SideTab.NOW, motion.asideOpen)
+        // (user 12-29: by a pull, with the finger all the way; the player stays down)
+        down(c.cx to c.cy); frame(2); move(0f, -c.h * 0.3f, 12); frame(3)
+        assertEquals("with the finger", 0.3f, motion.asideInfoUp.value, 0.06f); assertTrue(pane(SidePane.TAG_NOW) != null)
+        move(0f, -c.h * 0.15f, 6); move(0f, -8f, 2); frame(3); up(); settle(1200)
+        assertEquals(1f, motion.asideInfoUp.value, 0f); assertEquals(null, pane(SidePane.TAG_NOW)); assertEquals(0f, motion.open.value, 0f)
+        down(c.l + 60f to c.t + 30f); frame(2); move(0f, c.h * 0.7f, 12); frame(2); up(); settle(1200)
+        assertEquals("by its head down again", null, pane(SidePane.TAG_INFO)); assertEquals(SideTab.NOW, motion.asideOpen)
+        // (all the way up and all the way down under one finger)
+        down(c.cx to c.b - 60f); frame(2); move(0f, -(c.h - 70f), 12); move(0f, c.h - 80f, 12); frame(2); up(); settle(1200)
+        assertEquals(0f, motion.asideInfoUp.value, 0f); assertTrue(pane(SidePane.TAG_NOW) != null)
         done()
     }
 
