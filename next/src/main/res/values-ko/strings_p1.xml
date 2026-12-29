@@ -77,11 +77,11 @@
     <string name="news_own_t">내 Siren 기기끼리</string>
     <string name="news_own_b">설정 &gt; 내 Siren 기기에서 연결한 내 기기들이 같은 Wi-Fi에 있을 때 돼요.\n• 내 기기 음악을 다른 기기로 넘기면, 그 기기에 파일이 없어도 재생돼요.\n• 곡 메뉴의 \'다른 기기로 보내기\'를 누르면 파일을 복사해요.\n• 직접 넣은 커버가 모든 기기에 나와요. \'화면 꾸미기도 맞추기\'를 켜면 앱 모양도 같아져요.\n모든 기기에 새 버전이 있어야 해요.</string>
     <string name="news_wide_t">태블릿과 가로 화면</string>
-    <string name="news_wide_b">• 태블릿을 가로로 두면 왼쪽에 플레이리스트와 앨범이 이름과 함께 나와요. 플레이어를 닫으면 아래에 긴 재생 막대가 놓이고, 곡 목록에는 앨범과 길이도 보여요.\n• 재생 막대의 커버나 가사, 대기열 버튼을 누르면 그것만 오른쪽에 열리고, 막대를 위로 밀면 플레이어가 화면 전체로 열려요. 플레이어 안에서 가사나 대기열을 열면 플레이어와 반씩 나뉘어요.\n• 휴대폰을 눕히면 하단바가 오른쪽에 서고, 앨범과 플레이리스트가 두 칸으로 나와요.</string>
+    <string name="news_wide_b">• 태블릿을 가로로 두면 왼쪽에 플레이리스트와 앨범이, 아래에 긴 재생 막대가 놓여요. 왼쪽 목록은 접을 수 있고, 곡 목록에는 앨범과 길이도 보여요.\n• 재생 막대의 커버나 가사, 대기열 버튼을 누르면 그것만 오른쪽에 열려요. 사이의 손잡이로 폭을 바꾸고, 커버를 위로 밀면 곡 정보가 올라와요. 막대를 위로 밀면 플레이어가 화면 전체로 열려요.\n• 펼친 폴드를 가로로 들 때도 같은 모양을 쓸 수 있어요. 설정 &gt; 하단바 &gt; \'펼친 가로 화면에 사이드바\'\n• 휴대폰을 눕히면 하단바가 오른쪽에 서고, 앨범과 플레이리스트가 두 칸으로 나와요.</string>
     <string name="news_words_t">가사</string>
     <string name="news_words_b">• 싱크 가사는 Apple Music의 것을 가장 먼저 써요. 순서는 설정 &gt; 가사에서 바꿀 수 있어요.\n• 긴 줄은 낱말 가운데가 아니라 말이 끊기는 곳에서 나뉘어요.\n• 번역이 한 글자일 때 그 자리에 발음이 나오던 것을 고쳤어요.</string>
     <string name="news_try_t">시험 중인 기능</string>
-    <string name="news_try_b">아직 실제 기기에서 충분히 써 보지 못한 기능이에요. 안 되면 설정 &gt; 의견·문제 보내기로 알려 주세요.\n• Android Auto: 차 화면에서 내 목록을 열고 검색해요. 먼저 Android Auto의 개발자 설정에서 \'알 수 없는 소스\'를 켜 주세요. Spotify 곡은 휴대폰에서 Siren을 한 번 열어야 나와요.\n• 유선 무손실: USB DAC나 USB-C 이어폰으로 들을 때 내 기기 음악을 곡과 같은 속도로 내보내요. 처음에는 꺼져 있고 Android 14부터 돼요. 설정 &gt; 소리\n• 로그인 옮기기: Spotify, 번역, Last.fm 로그인을 내 다른 Siren 기기로 보내요. 설정 &gt; 계정</string>
+    <string name="news_try_b">아래 기능과 미리듣기, YouTube 영상, 새 공유 창은 아직 실제 기기에서 충분히 써 보지 못했어요. 안 되면 설정 &gt; 의견·문제 보내기로 알려 주세요.\n• Spotify 무손실: Spotify Premium과 내 키로 이 기기에서 무손실로 들어요. 쓸 사람만 켜는 기능이라 처음에는 꺼져 있고, Spotify가 만든 재생 프로그램을 따로 받아야 해요. Android 14부터 돼요. 설정 &gt; 소리\n• 유선 무손실: USB DAC나 USB-C 이어폰으로 들을 때 내 기기 음악을 곡과 같은 속도로 내보내요. 처음에는 꺼져 있고 Android 14부터 돼요. 설정 &gt; 소리\n• Android Auto: 차 화면에서 내 목록을 열고 검색해요. 먼저 Android Auto의 개발자 설정에서 \'알 수 없는 소스\'를 켜 주세요. Spotify 곡은 휴대폰에서 Siren을 한 번 열어야 나와요.\n• 로그인 옮기기: Spotify, 번역, Last.fm 로그인을 내 다른 Siren 기기로 보내요. 설정 &gt; 계정</string>
     <string name="tour_9_setup">Spotify는 처음 한 번 내 개발자 앱을 만들어 연결해야 해요(5분). 아래 버튼을 누르면 단계별로 안내해 드려요.</string>
     <string name="tour_9_ready">Spotify는 이미 설정돼 있어요. 즐겁게 들으세요!</string>
     <string name="setup_spotify">Spotify 설정</string>
