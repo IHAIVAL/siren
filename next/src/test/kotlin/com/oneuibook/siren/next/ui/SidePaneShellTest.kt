@@ -173,7 +173,9 @@ class SidePaneShellTest : TabletRig() {
     /** The song's info comes over what is open, and Back takes that away first. */
     @Test fun theSongsInfoRisesOverIt() {
         users(); cover().let { tap(it.cx, it.cy) }; settle(1500)
+        // (fdc911f5: no ⓘ in its corner any more; the line at its foot, which a screen reader finds by that name, takes a tap too)
         val i = nodes().last { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(R.string.side_info)) == true }.let(::box)
+        assertTrue("the line at its foot: $i", card()!!.let { c -> i.b >= c.b - 1f && abs(i.cx - c.cx) < 1f && i.w < 100f })
         tap(i.cx, i.cy); settle(1500)
         val info = pane(SidePane.TAG_INFO)!!; val c = card()!!
         assertEquals(c.l, info.l, 1f); assertEquals(c.b, info.b, 1f)
