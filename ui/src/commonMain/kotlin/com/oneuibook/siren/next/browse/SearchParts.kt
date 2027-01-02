@@ -312,7 +312,7 @@ internal object SearchParts {
         val it = h.item
         val name = when (h.kind) {
             SearchKind.SONGS -> R.string.search_kind_song
-            SearchKind.ALBUMS -> R.string.search_kind_album
+            SearchKind.ALBUMS -> CardLine.kind(it) ?: R.string.search_kind_album
             SearchKind.ARTISTS -> R.string.artist
             SearchKind.PLAYLISTS -> R.string.search_kind_playlist
             SearchKind.VIDEOS -> R.string.ytm_videos
@@ -323,6 +323,7 @@ internal object SearchParts {
             h.src == Source.YTM && h.queue != null -> ByLine.of(it)
             // (YouTube Music's line names the kind itself: "싱글 • Coda • 2013년")
             h.src == Source.YTM -> return it.subtitle.ifEmpty { name?.let { n -> stringResource(n) }.orEmpty() }
+            h.kind == SearchKind.ALBUMS -> if (word) listOf(it.subtitle, CardLine.year(it)).filter { x -> x.isNotEmpty() }.joinToString(" · ") else return cardLine(it)
             else -> it.subtitle
         }
         return listOf(if ((word || who.isEmpty()) && name != null) stringResource(name) else "", who).filter { x -> x.isNotEmpty() }.joinToString(" · ")
@@ -423,7 +424,7 @@ internal object SearchParts {
                 Column(Modifier.weight(1f).padding(start = 16.dp).alpha(faint)) {
                     BasicText(stringResource(R.string.search_top), style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
                     BasicText(it.title, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 27.sp, fontWeight = FontWeight.Bold, color = look.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    RowLine(line(h, word = true), h.marks)
+                    RowLine(line(h, word = true), h.marks, h.item.explicit || plays.item.explicit)
                 }
                 AheadMark(ahead, look.text2)
             }

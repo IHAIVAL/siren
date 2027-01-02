@@ -281,7 +281,8 @@ fun SquareCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () ->
     Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick), onLong = cardMenu(it)).then(if (fold != null) Modifier.clipToBounds() else Modifier)) {
         Art(it.image, Modifier.size(size).tile(tile), RoundedCornerShape(20.dp), rim = true)
         BasicText(it.title, Modifier.keepRailText(fold).fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (it.subtitle.isNotEmpty()) BasicText(it.subtitle, Modifier.keepRailText(fold).padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val line = cardLine(it)
+        if (line.isNotEmpty()) BasicText(line, Modifier.keepRailText(fold).padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (it.count >= 0) Row(Modifier.keepRailText(fold).padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(BIcon.HEADPHONES, look.text2, Modifier.size(12.dp), size = 10f)
             BasicText(ctx.getString(R.string.n_tracks, it.count), Modifier.padding(start = 3.dp), style = Type.cardSub.copy(color = look.text2))

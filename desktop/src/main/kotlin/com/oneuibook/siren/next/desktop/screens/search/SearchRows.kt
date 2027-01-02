@@ -41,6 +41,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseActions
+import com.oneuibook.siren.next.browse.cardLine
 import com.oneuibook.siren.next.browse.GenreCover
 import com.oneuibook.siren.next.browse.GenreCovers
 import com.oneuibook.siren.next.browse.Hit
@@ -285,7 +286,7 @@ private fun SearchUse.shelf(x: SearchShelf, s: SearchState, on: LazyListScope) =
 @Composable
 private fun SearchUse.HitCard(h: Hit, size: Float) {
     val x = h.item
-    CoverCard(x.title, if (x.isArtist) "" else x.subtitle, x.image, size, if (u.isFaint(h)) Modifier.alpha(FAINT) else Modifier, round = x.isArtist, marks = if (marked) h.marks else emptyList(), menu = pages(h).let { l -> { m.menu.open(x, l) } },
+    CoverCard(x.title, if (x.isArtist) "" else cardLine(x), x.image, size, if (u.isFaint(h)) Modifier.alpha(FAINT) else Modifier, round = x.isArtist, marks = if (marked) h.marks else emptyList(), menu = pages(h).let { l -> { m.menu.open(x, l) } },
         play = if (h.kind == null) null else ({ t.play(h, shuffle = false) })) { t.tap(h) }
 }
 

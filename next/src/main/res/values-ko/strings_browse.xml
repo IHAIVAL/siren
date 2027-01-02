@@ -371,5 +371,6 @@
     <string name="search_cant_play">Spotify에서 재생할 수 없는 곡이에요</string>
     <string name="search_cant_play_both">Spotify와 YouTube Music 모두 재생할 수 없는 곡이에요</string>
     <string name="search_clear_all">모두 지우기</string>
+    <string name="search_this_artist">이 아티스트 검색</string>
     <string name="search_open_on">%1$s에서 보기</string>
 </resources>

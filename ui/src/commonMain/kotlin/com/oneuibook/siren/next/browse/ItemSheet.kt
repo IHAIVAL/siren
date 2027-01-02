@@ -488,8 +488,9 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
         // (UNIFIED_MODE_PLAN §4.2: a song's row plays from its own source; from another only when asked here)
         val others = remember(it) { m.elsewhere?.sources(it).orEmpty() }
         val elsewhere = stringResource(R.string.play_elsewhere)
+        val byMaker = CardLine.search(m, it, stringResource(R.string.search_this_artist))
         MenuSheet(key = it.uri, title = it.title, subtitle = it.subtitle, art = it.image,
-            rows = (if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) + menu.more) { menu.close() }
+            rows = (if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) + listOfNotNull(byMaker) + menu.more) { menu.close() }
     }
     menu.elsewhere?.let { x -> m.elsewhere?.let { ElsewhereSheet(m, a, x, it) } }
     menu.choosing?.let { c -> MenuSheet("by:" + c.hashCode(), c.title, c.subtitle, c.art, c.rows) { if (menu.choosing === c) menu.choosing = null } }

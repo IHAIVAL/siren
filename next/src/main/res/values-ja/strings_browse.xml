@@ -371,5 +371,6 @@
     <string name="search_cant_play">Spotify で再生できない曲です</string>
     <string name="search_cant_play_both">Spotify でも YouTube Music でも再生できない曲です</string>
     <string name="search_clear_all">すべて消去</string>
+    <string name="search_this_artist">このアーティストを検索</string>
     <string name="search_open_on">%1$s で見る</string>
 </resources>

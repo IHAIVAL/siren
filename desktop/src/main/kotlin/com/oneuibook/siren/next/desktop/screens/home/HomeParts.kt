@@ -38,6 +38,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseActions
+import com.oneuibook.siren.next.browse.cardLine
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.LikedTile
 import com.oneuibook.siren.next.browse.LocalLook
@@ -90,7 +91,7 @@ internal fun HomeUse.Cards(title: String, l: List<BrowseItem>?, all: (() -> Unit
 
 /** One of them; ▶ where it can be played as it stands. */
 @Composable
-internal fun HomeUse.ItemCard(x: BrowseItem, size: Float, line: String = x.subtitle, play: (() -> Unit)? = playOf(app, a, x), open: () -> Unit) {
+internal fun HomeUse.ItemCard(x: BrowseItem, size: Float, line: String = cardLine(x), play: (() -> Unit)? = playOf(app, a, x), open: () -> Unit) {
     val m = app.browse
     CoverCard(x.title, if (x.isArtist) "" else line, x.image, size, round = x.isArtist, marks = if (!marks || x.isArtist) emptyList() else listOfNotNull(UnifiedLibrary.markOf(x)), menu = { m.menu.open(x) }, play = play, onClick = open)
 }

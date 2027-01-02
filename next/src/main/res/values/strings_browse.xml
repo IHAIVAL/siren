@@ -371,5 +371,6 @@
     <string name="search_cant_play">Spotify can\'t play this song</string>
     <string name="search_cant_play_both">Neither Spotify nor YouTube Music can play this song</string>
     <string name="search_clear_all">Clear all</string>
+    <string name="search_this_artist">Search for this artist</string>
     <string name="search_open_on">Open on %1$s</string>
 </resources>

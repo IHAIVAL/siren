@@ -42,7 +42,7 @@ import java.io.File
 
 /**
  * What the search page says when a source can't be asked, and what stands there before anything is typed
- * (docs/FULL_SPEC_PLAN.md C2). Pictures: SEARCH_SHOTS, in build/outputs/ui-screens/search_off_*.png.
+ * (docs/FULL_SPEC_PLAN.md C2); its cards, marks and menu, and a like seen on two pages (C4). Pictures: SEARCH_SHOTS, in build/outputs/ui-screens/search_off_*.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -196,5 +196,60 @@ class SearchOfflinePageTest {
         assertEquals("${r.f.sent.drop(sent)}", sent, r.f.sent.size)
         tap(str(R.string.search_clear_all))
         assertTrue(r.m.search.history().isEmpty())
+    }
+
+    // ---- cards and links (C4)
+
+    private fun search(r: UnifiedHomeRig, vararg t: JSONObject) {
+        r.f.ok(path, JSONObject(answer).put("tracks", JSONObject(Fixtures.page(*t))).toString())
+        show(r.m)
+        r.m.search.submit("Vaundy"); until("the answer") { "replica" in texts() }
+    }
+    /** The row of the song [title], whole. */
+    private fun row(title: String) = with(title) ?: error("no row: $title\n${texts()}")
+    private fun isLiked(title: String) = all(row(title)).any { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("liked") == true }
+
+    @Test fun anAlbumsCardSaysWhatItIsAndASongItsMarkAndTheMenuFindsTheArtist() {
+        val r = rig("so_card")
+        search(r, Fixtures.track("s1", "Tokyo Flash", "Vaundy").put("explicit", true), Fixtures.track("s2", "napori", "Ado"))
+        assertTrue("${texts()}", "Vaundy · 앨범 · 2023" in texts())
+        assertEquals("the one song that is", 1, tagged(TAG_EXPLICIT).size)
+        assertTrue(all(row("Tokyo Flash")).any { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_EXPLICIT })
+        shot("cards")
+        hold("napori")
+        shot("menu")
+        tap(str(R.string.search_this_artist))
+        assertEquals("Ado", r.m.search.committed)
+        assertEquals(Tab.SEARCH, r.m.tab)
+    }
+
+    @Test fun oddNamesKeepTheirRows() {
+        val r = rig("so_odd")
+        val five = Fixtures.track("s5", "five of them", "x").put("artists", Fixtures.by("YOASOBI", "Ado", "Vaundy", "Eve", "imase"))
+        val long = "아주 긴 제목 ".repeat(40).trim()
+        search(r, Fixtures.track("s1", "plain", "Vaundy"), Fixtures.track("s2", long, "Vaundy"), five, Fixtures.track("s4", "no artist", "").put("artists", org.json.JSONArray()))
+        r.m.search.kind = SearchKind.SONGS; settle()
+        val h = row("plain").size.height
+        for (t in listOf(long, "five of them", "no artist")) assertEquals("as high as any other: ${t.take(20)}", h, row(t).size.height)
+        assertTrue("all five are named: ${texts()}", texts().any { "YOASOBI, Ado, Vaundy, Eve, imase" in it })
+        shot("odd")
+    }
+
+    @Test fun aLikeOnOnePageIsThereOnTheOther() {
+        val r = rig("so_like")
+        r.f.answers["PUT /me/library?uris=" + SpotifyBrowse.enc("spotify:track:z9")] = { HttpResponse(200, "{}") }
+        r.f.answers["DELETE /me/library?uris=" + SpotifyBrowse.enc("spotify:track:z9")] = { HttpResponse(200, "{}") }
+        val song = Fixtures.track("z9", "Seen Twice", "Vaundy")
+        for (k in r.f.answers.keys.filter { it.startsWith("/me/top/tracks") }) r.f.ok(k, Fixtures.page(song))
+        search(r, song)
+        until("not liked") { !isLiked("Seen Twice") }
+        r.m.liked.set("z9", true)
+        until("liked in the search") { isLiked("Seen Twice") }
+        r.m.select(Tab.HOME); settle()
+        until("and at the head of home's liked songs") { "Seen Twice" in texts() }
+        r.m.liked.set("z9", false)
+        until("not on home any more") { "Seen Twice" !in texts() }
+        r.m.select(Tab.SEARCH); settle()
+        until("nor in the search") { with("Seen Twice") != null && !isLiked("Seen Twice") }
     }
 }

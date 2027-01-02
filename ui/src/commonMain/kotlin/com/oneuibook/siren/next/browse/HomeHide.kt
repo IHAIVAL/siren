@@ -191,7 +191,8 @@ internal fun InHomeRow(m: BrowseModel, at: HomeRowAt, draw: @Composable () -> Un
 private fun rememberHomeMenu(m: BrowseModel): (BrowseItem) -> Unit {
     val hide = stringResource(R.string.home_hide)
     val hideArtist = stringResource(R.string.home_hide_artist)
-    return remember(m, hide, hideArtist) {
+    val find = stringResource(R.string.search_this_artist)
+    return remember(m, hide, hideArtist, find) {
         { x ->
             fun off(h: HomeHidden) {
                 m.homeHides.add(h)
@@ -200,7 +201,7 @@ private fun rememberHomeMenu(m: BrowseModel): (BrowseItem) -> Unit {
             val rows = listOfNotNull(MenuEntry(hide, BIcon.EYE_OFF, run = { off(HomeHidden.card(x)) }),
                 HomeHidden.artist(x)?.let { h -> MenuEntry(hideArtist, BIcon.ARTIST, run = { off(h) }) })
             if (x.isTrack || x.type == LocalLibrary.TYPE_TRACK || ItemMenu.isYtmSong(x)) m.menu.open(x, rows)
-            else m.menu.choosing = ItemMenu.Choice(x.title, x.subtitle, x.image, rows)
+            else m.menu.choosing = ItemMenu.Choice(x.title, x.subtitle, x.image, listOfNotNull(CardLine.search(m, x, find)) + rows)
         }
     }
 }

@@ -466,7 +466,8 @@ internal fun CoverCard(it: BrowseItem?, sizeDp: Dp, whole: Tile?, art: (@Composa
     val shadow = Shadow(Color(0x66000000), Offset(0f, 1.5f), 9f)
     val fold = LocalRailCard.current
     val own = if (whole == null) rememberTile(it, COVER_CARD_ROUND) else null
-    Box(Modifier.size(sizeDp).pressable(Press.BUTTON, (whole ?: own).tap(onClick), onLong = cardMenu(it)).tile(own).clipRailCard(fold, shape).semantics { contentDescription = it.title + if (it.subtitle.isEmpty()) "" else ", " + it.subtitle }) {
+    val line = cardLine(it)
+    Box(Modifier.size(sizeDp).pressable(Press.BUTTON, (whole ?: own).tap(onClick), onLong = cardMenu(it)).tile(own).clipRailCard(fold, shape).semantics { contentDescription = it.title + if (line.isEmpty()) "" else ", " + line }) {
         if (art != null) art() else Art(it.image, Modifier.matchParentSize(), shape)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x00000000), 0.333f to Color(0x00000000),
             0.667f to Color(0x59000000), 1f to Color(0xD9000000)), shape).border(0.7.dp, look.coverRim, shape))
@@ -474,7 +475,7 @@ internal fun CoverCard(it: BrowseItem?, sizeDp: Dp, whole: Tile?, art: (@Composa
         Column(Modifier.align(Alignment.BottomStart).padding(start = pad, end = pad, bottom = pad - 1.dp).keepRailText(fold, pad * 2)) {
             BasicText(it.title, style = TextStyle(fontSize = if (small) 12.sp else 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White,
                 letterSpacing = (-0.01).em, shadow = shadow), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (it.subtitle.isNotEmpty()) BasicText(it.subtitle, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 12.sp,
+            if (line.isNotEmpty()) BasicText(line, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 12.sp,
                 fontWeight = FontWeight.Medium, color = Color(0xCCFFFFFF), shadow = shadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -628,7 +629,7 @@ fun TrackRow(
         }
         Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp).alpha(faint)) {
             BasicText(it.title, style = RowArt.title(big).copy(color = if (active) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            RowLine(line, marks)
+            RowLine(line, marks, it.explicit || plays.explicit)
         }
         // (user 12-03 "좋아요 한 노래는 탐색창에서도 보이게": the plateau's ✓ in every song list)
         RowTail {
@@ -652,13 +653,14 @@ internal object RowArt {
 
 /** A row's second line, led by the marks of the services it is found on (the search page, where rows of several stand together). */
 @Composable
-internal fun RowLine(text: String, marks: List<Source> = emptyList()) {
+internal fun RowLine(text: String, marks: List<Source> = emptyList(), explicit: Boolean = false) {
     val style = Type.rowSub.copy(color = LocalLook.current.text2)
-    if (marks.isEmpty()) { BasicText(text, Modifier.padding(top = 3.5.dp), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis); return }
+    if (marks.isEmpty() && !explicit) { BasicText(text, Modifier.padding(top = 3.5.dp), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis); return }
     Row(Modifier.padding(top = 3.5.dp), verticalAlignment = Alignment.CenterVertically) {
         // (a mark that joins as another source answers slides the line aside, no jump)
-        SourceMarks(marks, modifier = Modifier.animateContentSize(tween(180)))
-        BasicText(text, Modifier.padding(start = 6.dp), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (marks.isNotEmpty()) SourceMarks(marks, modifier = Modifier.animateContentSize(tween(180)))
+        if (explicit) ExplicitMark(Modifier.padding(start = if (marks.isEmpty()) 0.dp else 6.dp))
+        BasicText(text, Modifier.padding(start = if (explicit) 5.dp else 6.dp), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -683,7 +685,7 @@ private fun PickRow(it: BrowseItem, liked: Boolean, pick: SongPick, e: com.oneui
         } else Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
         Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp)) {
             BasicText(it.title, style = Type.rowTitle.copy(color = if (on) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            RowLine(line, marks)
+            RowLine(line, marks, it.explicit)
         }
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
         PickBox(on, already)
