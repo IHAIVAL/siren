@@ -62,8 +62,8 @@ class CaptionLitTest {
         return n
     }
 
-    /** The caption "가나다라마바사아자차" drawn white on black with [k] of it sung: the picture and the layers opened. */
-    private fun draw(k: Float, text: String = "가나다라마바사아자차", over: Boolean = true): Pair<Bitmap, Int> {
+    /** The caption "가나다라마바사아자차" drawn white on black with [k] of it sung: the picture and the layers opened. [first]: drawn so before, the same laid out text. */
+    private fun draw(k: Float, text: String = "가나다라마바사아자차", over: Boolean = true, first: Float? = null): Pair<Bitmap, Int> {
         val ctx = RuntimeEnvironment.getApplication()
         val density = Density(2f)
         val measurer = TextMeasurer(createFontFamilyResolver(ctx), density, LayoutDirection.Ltr)
@@ -71,9 +71,11 @@ class CaptionLitTest {
         val w = layout.size.width + 20; val h = layout.size.height
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLACK) }
         val c = Counting(bmp)
-        CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), Size(w.toFloat(), h.toFloat())) {
-            drawCaption(layout, Color.White, k, lit = over)
+        fun once(k: Float, lit: Boolean) = CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), Size(w.toFloat(), h.toFloat())) {
+            drawCaption(layout, Color.White, k, lit = lit)
         }
+        if (first != null) { once(first, false); bmp.eraseColor(android.graphics.Color.BLACK) }
+        once(k, over)
         return bmp to c.layers
     }
 
@@ -92,6 +94,20 @@ class CaptionLitTest {
         val (probe, _) = draw(0.3f)
         assertTrue("probe: nothing lit", bright(probe, 0, w, 200) == 0)
         assertTrue("probe: drawn dim", bright(probe, 0, w / 5, 25) > 20)
+    }
+
+    /**
+     * User 12-29 23:2x KST (a known fault of 26.1229.5): the translation of the line being sung stayed half dim in its sung
+     * part. A caption waits dim before its line; the gradient that lights it was then drawn with the alpha the dim colour had
+     * left on the laid out text's own paint.
+     */
+    @Test fun aCaptionThatWaitedDimIsAsBrightAsOneThatDidNot() {
+        for (k in listOf(0.3f, 0.7f, 1f)) {
+            val (fresh, _) = draw(k)
+            val (waited, _) = draw(k, first = 0f)
+            assertTrue("$k: the sung letters are lit: ${bright(waited, 0, waited.width / 5, 200)}", bright(waited, 0, waited.width / 5, 200) > 20)
+            assertTrue("$k: the same picture", fresh.sameAs(waited))
+        }
     }
 
     /** User 12-29 14:14 KST: the translation of a line not sung yet was fully lit under the line's dim letters. */
