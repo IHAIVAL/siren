@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +44,11 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.scale
@@ -51,6 +56,8 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
@@ -315,7 +322,24 @@ fun Plateau(
             }
             listOfNotNull(lift, dl).reduceOrNull { a, b -> a.and(b) }
         }
-        @Composable fun SeekPart() = Canvas(Modifier.goes { bar().box }.ciMark("seek").graphicsLayer { alpha = bar().alpha }
+        val seekName = stringResource(R.string.a11y_seek)
+        // (how far it is for a screen reader: told now and then, and never read by what is drawn)
+        var told by remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(s.track?.id, dur) {
+            while (true) {
+                untilSeen { unseen() }
+                withFrameMillis { told = Snapshot.withoutReadObservation { frac() } }
+                kotlinx.coroutines.delay(TOLD_MS)
+            }
+        }
+        @Composable fun SeekPart() = Canvas(Modifier.goes { bar().box }.ciMark("seek").semantics {
+                contentDescription = seekName
+                if (durNow.value > 0) {
+                    progressBarRangeInfo = ProgressBarRangeInfo(told, 0f..1f, 19)
+                    stateDescription = com.oneuibook.siren.next.browse.AlbumHead.length((told * durNow.value).toLong())
+                    setProgress { x -> told = x.coerceIn(0f, 1f); actions.seek((told * durNow.value).toLong()); true }
+                }
+            }.graphicsLayer { alpha = bar().alpha }
             .pointerInput(dur) {
                 if (dur <= 0) return@pointerInput
                 detectTapGestures { o -> actions.seek((o.x / size.width * dur).toLong()) }
@@ -445,13 +469,13 @@ fun Plateau(
         // (§1, the strip off: the queue button left of ＋, the lyrics page's queue button's glyph)
         if (!line) Button({ onTitle(rows[Part.QUEUE]) }, Glyph.LIST, fg, 1f, R.string.lyrics_queue, actions::queue)
         val off = { fg().copy(alpha = if (!bare) 0.38f else BareInk.OFF) }
-        Button({ rows[Part.SHUFFLE] }, Glyph.SHUFFLE, if (s.shuffle) on else off, if (s.shuffle) PlateauRows.ON_SCALE else 1f, R.string.a11y_shuffle, actions::shuffle)
+        Button({ rows[Part.SHUFFLE] }, Glyph.SHUFFLE, if (s.shuffle) on else off, if (s.shuffle) PlateauRows.ON_SCALE else 1f, R.string.a11y_shuffle, actions::shuffle, isOn = s.shuffle)
         Button({ rows[Part.PREV] }, Glyph.PREV, on, 1f, R.string.a11y_previous, actions::previous)
         Button({ rows[Part.PLAY] }, if (playing) Glyph.PAUSE else Glyph.PLAY, on, 1f, if (playing) R.string.a11y_pause else R.string.a11y_play, actions::toggle)
         Button({ rows[Part.NEXT] }, Glyph.NEXT, on, 1f, R.string.a11y_next, actions::next)
         val rep = s.repeat != RepeatMode.OFF
         Button({ rows[Part.REPEAT] }, if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, if (rep) on else off,
-            if (rep) PlateauRows.ON_SCALE else 1f, R.string.a11y_repeat, actions::repeat)
+            if (rep) PlateauRows.ON_SCALE else 1f, R.string.a11y_repeat, actions::repeat, state = stringResource(repeatName(s.repeat)))
         // (3.6.4: the volume bar under the buttons, the setting on)
         val volume by live { rows[Part.VOLUME].alpha > 0.01f }
         if (volume) VolumeBar({ rows[Part.VOLUME] }, actions, { fg().copy(alpha = if (!bare) 0.7f else BareInk.SMALL) }, accent,
@@ -490,7 +514,14 @@ private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, ico
     val known = level >= 0f
     val afterNow by androidx.compose.runtime.rememberUpdatedState(after)
     fun ends(d: Float, w: Float): Pair<Float, Float> = afterNow().let { if (it > 0f) 0f to w - it * d else VOLUME_LINE_IN * d to w - VOLUME_LINE_IN * d }
-    Canvas(Modifier.goes { item().box }.ciMark("volume").testTag(TAG_VOLUME).graphicsLayer { alpha = item().alpha }
+    val name = stringResource(R.string.sig_volume)
+    Canvas(Modifier.goes { item().box }.ciMark("volume").testTag(TAG_VOLUME).semantics {
+            contentDescription = name
+            if (level >= 0f) {
+                progressBarRangeInfo = ProgressBarRangeInfo(level.coerceIn(0f, 1f), 0f..1f, 19)
+                setProgress { x -> val v = x.coerceIn(0f, 1f); level = v; actions.setVolume(v, true); true }
+            } else disabled()
+        }.graphicsLayer { alpha = item().alpha }
         .pointerInput(actions) {
             fun at(x: Float): Float { val (l, r) = ends(density, size.width.toFloat()); return ((x - l) / maxOf(1f, r - l)).coerceIn(0f, 1f) }
             // (asked as it is tapped: the output may be another one since [level] was read. With nothing to set the tap is not
@@ -940,6 +971,8 @@ internal object AwayName {
         Label(name, { line().copy(box = box(at + ICON + GAP), sp = PlateauRows.LINE_QUALITY_SP) }, ink, shadow, weight = FontWeight.Medium, onTap = onTap)
     }
 }
+/** How often the bar tells a screen reader how far the song is. */
+private const val TOLD_MS = 5_000L
 internal const val TAG_AWAY = "play_bar_away"
 
 /** The quality line: the longest of its texts that fits; centred on the full plateau, left on the compact one. */
@@ -1142,13 +1175,16 @@ private fun Actions(item: () -> PlateauRows.Item, liked: Boolean, fg: () -> Colo
     }
 }
 
+/** How the repeat button is, for a screen reader. */
+internal fun repeatName(r: RepeatMode): Int = when (r) { RepeatMode.OFF -> R.string.repeat_off; RepeatMode.ALL -> R.string.repeat_all; RepeatMode.ONE -> R.string.repeat_one }
+
 /** The light under a button whose panel is open, dp across: clear of what is over the row (user 12-29; it was as large as the finger's 48dp place). */
 internal const val UNDER = 34f
 
 @Composable
 private fun Button(item: () -> PlateauRows.Item, g: Glyph, color: () -> Color, glyph: Float, label: Int, onClick: () -> Unit,
                    /** A round light under it: what it opens is open. [named] in place of [label], [at] its menu's place. */
-                   under: Color? = null, named: String? = null, at: String? = null) {
+                   under: Color? = null, named: String? = null, at: String? = null, /** Said of one that is on or off, or of how it is. */ isOn: Boolean? = null, state: String? = null) {
     val there by live { item().alpha > 0.01f }
     if (!there) return
     val desc = named ?: stringResource(label)
@@ -1160,7 +1196,7 @@ private fun Button(item: () -> PlateauRows.Item, g: Glyph, color: () -> Color, g
     val view = androidx.compose.ui.platform.LocalView.current
     Box(Modifier.goes { item().box }.then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark).menuAnchor(mark)).graphicsLayer { alpha = item().alpha }
         .tap(Mark.PLAYER_ICON, desc) { haptic?.let { Haptics.play(view, it) }; onClick() }
-        .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
+        .semantics { if (isOn != null) selected = isOn; if (state != null) stateDescription = state }, contentAlignment = Alignment.Center) {
         if (under != null) Box(Modifier.size(UNDER.dp).background(under, androidx.compose.foundation.shape.CircleShape))
         // (the glyph at its own size, old IconView.sizeDp, not its box's share)
         val icon = Modifier.sized { LBox.square(0f, 0f, item().sp * glyph) }

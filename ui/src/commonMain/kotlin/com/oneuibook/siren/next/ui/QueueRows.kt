@@ -50,8 +50,10 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -251,6 +253,7 @@ private fun QueueRow(i: Int, t: Track, edit: QueueEdit, held: Held, scope: Corou
         cancel = { held.leave(back = true) },
     )
     var width by remember { mutableFloatStateOf(0f) }
+    val away = stringResource(R.string.nav_remove_tab); val upward = stringResource(R.string.nav_move_up); val downward = stringResource(R.string.nav_move_down)
     Row(Modifier.fillMaxWidth().onSizeChanged { width = it.width.toFloat() }
         .graphicsLayer {
             translationY = shift.value
@@ -259,6 +262,13 @@ private fun QueueRow(i: Int, t: Track, edit: QueueEdit, held: Held, scope: Corou
         }
         .rowFace()
         .ciMark("queue_row_$i").tap { play(i) }
+        // (what a finger does by sweeping it aside and by its grip, for who has no finger on it)
+        .then(if (!mine) Modifier else Modifier.semantics {
+            customActions = listOfNotNull(
+                CustomAccessibilityAction(away) { edit.remove(i, t); true },
+                if (i > 0) CustomAccessibilityAction(upward) { edit.move(i, t, i - 1); true } else null,
+                if (i < edit.count - 1) CustomAccessibilityAction(downward) { edit.move(i, t, i + 1); true } else null)
+        })
         .then(if (!mine) Modifier else Modifier.pointerInput(held, i) {
             detectHorizontalDragGestures(
                 onDragEnd = {

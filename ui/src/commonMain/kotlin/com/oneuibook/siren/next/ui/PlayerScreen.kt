@@ -1,5 +1,9 @@
 package com.oneuibook.siren.next.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -1581,7 +1585,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                             alpha = (1f - out) * previewBeside(lay, progress); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
                             // (b65 G9: the fade without a layer of its own, which cut the line that reaches above the box)
                             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-                        }.tap { motion.toggleLyrics() }
+                        }.tap(Mark.PLAYER, stringResource(R.string.lyrics_pill_open)) { motion.toggleLyrics() }
                     // (hidden under the lyrics page it keeps its lines until the pane stands again: a tablet's widens as the lyrics
                     // open, and they were made for one width after another that nobody sees. So it does fading out under the page coming in, 12-26)
                     // (12-27: widened by a panel it is the line of the player alone, there and back)
@@ -1881,7 +1885,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                 lay.more.copy(l = chipEnd()) else lay.more }
             // (none while the album side's own stands under it, [CoverMoves.moreK]; gone it takes no touch)
             val moreOn by live { lay.moreAlpha * moves.moreK() > 0.01f }
-            if (moreOn) Box(Modifier.at { moreTouch }.ciMark("more").menuAnchor("more").testTag(TAG_PLAYER_MORE).graphicsLayer { alpha = lay.moreAlpha * moves.moreK() }.tap { actions.more() }, contentAlignment = Alignment.Center) {
+            if (moreOn) Box(Modifier.at { moreTouch }.ciMark("more").menuAnchor("more").testTag(TAG_PLAYER_MORE).graphicsLayer { alpha = lay.moreAlpha * moves.moreK() }.tap(Mark.PLAYER, stringResource(R.string.a11y_more)) { actions.more() }, contentAlignment = Alignment.Center) {
                 // (old applyInk: in the light theme ⋮ takes the plateau's dark ink with the card, white on the lyrics;
                 // diff item 7. It turns at once half way, never a grey ⋮ that reads as fading out: b27 L1)
                 // (2.0.1 S1: white over a shown clip too)
@@ -2058,7 +2062,7 @@ private fun Header(m: Modifier, title: String, artist: String, actions: PlateauA
             BasicText(artist, style = TextStyle(color = Color.White.copy(alpha = 0.7f), fontSize = 12.4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // (＋ only: the player's one ⋮ has come down beside it, see PlayerLayout.oneColumn)
-        GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(40.dp).menuAnchor("plus_h").tap { actions.add() }.padding(10.dp))
+        GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(40.dp).menuAnchor("plus_h").tap(Mark.PLAYER, stringResource(R.string.a11y_add)) { actions.add() }.padding(10.dp))
     }
 }
 
@@ -2075,7 +2079,7 @@ internal fun Chips(m: Modifier, hasPron: Boolean, singOn: Boolean, startNow: Boo
         val d = LocalDensity.current.density
         val lit = if (LocalInk.current.dark) 1f else 0f
         Row(Modifier.padding(end = Layout.CHIP_END.dp, bottom = Layout.CHIP_FOOT.dp).onSizeChanged { wide(it.width / d) }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (queue) IconChip(Glyph.LIST, "queue_btn") { motion.lyricsQueue() }
+            if (queue) IconChip(Glyph.LIST, stringResource(R.string.lyrics_queue), "queue_btn") { motion.lyricsQueue() }
             if (startNow) Chip(stringResource(R.string.lyrics_start_now), false, light = lit, onClick = onStartNow)
             Chip("Aa", false, square = true, light = lit, onClick = onAa)
             if (hasPron) Chip("Sing", singOn, light = lit) { app.toggleSing() }
@@ -2239,8 +2243,8 @@ internal fun Chip(label: String, on: Boolean, square: Boolean = false,
 }
 
 @Composable
-private fun IconChip(g: Glyph, mark: String = "", onClick: () -> Unit) {
-    Box(Modifier.size(CHIP_H.dp).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).background(Color(0x33FFFFFF), RoundedCornerShape(CHIP_R.dp)).tap(onClick), contentAlignment = Alignment.Center) {
+private fun IconChip(g: Glyph, name: String, mark: String = "", onClick: () -> Unit) {
+    Box(Modifier.size(CHIP_H.dp).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).background(Color(0x33FFFFFF), RoundedCornerShape(CHIP_R.dp)).tap(Mark.PLAYER, name, onClick), contentAlignment = Alignment.Center) {
         GlyphIcon(g, Color.White, Modifier.size(18.dp))
     }
 }
@@ -2275,13 +2279,13 @@ internal fun Queue(
         // its capsules and its rows' faces 8dp in (were 24 and 16), the writing 14 inside them)
         Row(Modifier.fillMaxWidth().padding(start = PANEL_SIDE.dp, bottom = 14.dp).endRoom(end, start).graphicsLayer { alpha = head() }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val one = s.repeat == com.oneuibook.siren.next.state.RepeatMode.ONE
-            Toggle(Glyph.SHUFFLE, s.shuffle, Modifier.weight(1f)) { actions.shuffle() }
-            Toggle(if (one) Glyph.REPEAT_ONE else Glyph.REPEAT, s.repeat != com.oneuibook.siren.next.state.RepeatMode.OFF, Modifier.weight(1f)) { actions.repeat() }
-            Toggle(Glyph.INFINITY, auto, Modifier.weight(1f).ciMark("queue_autoplay")) {
+            Toggle(Glyph.SHUFFLE, stringResource(R.string.a11y_shuffle), s.shuffle, Modifier.weight(1f)) { actions.shuffle() }
+            Toggle(if (one) Glyph.REPEAT_ONE else Glyph.REPEAT, stringResource(R.string.a11y_repeat), s.repeat != com.oneuibook.siren.next.state.RepeatMode.OFF, Modifier.weight(1f), stringResource(repeatName(s.repeat))) { actions.repeat() }
+            Toggle(Glyph.INFINITY, stringResource(R.string.queue_autoplay), auto, Modifier.weight(1f).ciMark("queue_autoplay")) {
                 auto = !auto
                 app.browse.prefs.edit().putBoolean(AUTOPLAY, auto).apply()
             }
-            if (toLyrics != null) Toggle(Glyph.LYRICS, false, Modifier.weight(1f).ciMark("queue_lyrics").testTag(TAG_QUEUE_LYRICS), onClick = toLyrics)
+            if (toLyrics != null) Toggle(Glyph.LYRICS, stringResource(R.string.set_lyrics), null, Modifier.weight(1f).ciMark("queue_lyrics").testTag(TAG_QUEUE_LYRICS), onClick = toLyrics)
         }
         // "계속 재생" with where it plays from, and at its right the way to that playlist / album (old goBtn; diff item 31)
         Row(Modifier.fillMaxWidth().padding(start = (PANEL_SIDE + 14f).dp, top = 2.dp, end = (PANEL_SIDE + 4f).dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2327,8 +2331,10 @@ private const val AUTOPLAY = "autoplay"
 
 /** Old queue toggle: a 36dp capsule, white 16 % (on: white 90 % with dark ink), a 20dp glyph. */
 @Composable
-private fun Toggle(g: Glyph, on: Boolean, m: Modifier, onClick: () -> Unit) {
-    Box(m.height(36.dp).background(if (on) LocalInk.current.copy(alpha = 0.9f) else LocalInk.current.copy(alpha = 0.16f), RoundedCornerShape(50)).tap(Mark.PLAYER_PILL, onClick = onClick),
+private fun Toggle(g: Glyph, name: String, /** null: it opens something, and is neither on nor off. */ isOn: Boolean?, m: Modifier, state: String? = null, onClick: () -> Unit) {
+    val on = isOn == true
+    Box(m.height(36.dp).background(if (on) LocalInk.current.copy(alpha = 0.9f) else LocalInk.current.copy(alpha = 0.16f), RoundedCornerShape(50)).tap(Mark.PLAYER_PILL, onClick = onClick)
+        .semantics { contentDescription = name; if (state != null) stateDescription = state else if (isOn != null) selected = isOn },
         contentAlignment = Alignment.Center) { GlyphIcon(g, if (on) LocalInk.current.on else LocalInk.current, Modifier.size(20.dp)) }
 }
 

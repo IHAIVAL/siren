@@ -350,6 +350,8 @@ private fun Field(pen: SearchPen, look: Look, searchOn: Boolean, field: Boolean,
         } }) {
         Canvas(Modifier.fillMaxSize()) { with(pen) { marks(at, close.value, glyph = 1f) } }
         if (field) pen.Field(at, SHOWN, Modifier) { 0f }
+        val closes by remember(close) { computedStateOf { close.value > 0.5f } }
+        if (field && closes) pen.Close(at)
     }
 }
 private val SHOWN = mutableStateOf(1f)

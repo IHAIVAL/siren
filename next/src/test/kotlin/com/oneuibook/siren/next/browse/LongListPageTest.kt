@@ -106,7 +106,8 @@ class LongListPageTest {
         assertEquals("a shuffle of all of them", (1..120).map { "spotify:track:s-$it" }.sorted(), played.last().sorted())
         // (the head's ＋ opens the page's menu)
         press(tagged(TAG_ALBUM_ADD))
-        press(word(say(R.string.upl_add_all)))
+        // (the menu's row, by its letters: the head's ＋ has the same name for a screen reader)
+        press(nodes().firstOrNull { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == say(R.string.upl_add_all) } })
         assertEquals("all of them go into the shared playlist", (1..120).map { "s-$it" }, m.menu.sharing?.songs?.map { it.id })
     }
 }

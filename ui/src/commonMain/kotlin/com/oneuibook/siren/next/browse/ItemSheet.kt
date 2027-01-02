@@ -663,7 +663,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val fade = (k.value - drag.value / maxOf(1f, h.toFloat())).coerceIn(0f, 1f)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade }.background(Color.Black.copy(alpha = SCRIM))
-            .tap(Mark.NONE, onClick = dismiss))
+            .tap(Mark.NONE, stringResource(R.string.close), dismiss))
         val shape = RoundedCornerShape(topStart = RADIUS_DP.dp, topEnd = RADIUS_DP.dp)
         Box(Modifier.align(Alignment.BottomCenter).widthIn(max = MAX_W_DP.dp).fillMaxWidth()
             .heightIn(max = maxHeight - TOP_GAP_DP.dp)

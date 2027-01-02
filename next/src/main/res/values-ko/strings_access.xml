@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- said by a screen reader alone -->
+    <string name="a11y_seek">재생 위치</string>
+    <string name="a11y_liked">좋아요 표시함</string>
+    <string name="a11y_open_player">플레이어 열기</string>
+    <string name="a11y_clear">글자 지우기</string>
+</resources>

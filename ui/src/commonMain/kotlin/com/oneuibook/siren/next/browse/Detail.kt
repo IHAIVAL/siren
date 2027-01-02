@@ -323,8 +323,8 @@ private fun DetailBar(item: BrowseItem, onAdd: (() -> Unit)?) {
     val ytm = com.oneuibook.siren.next.ytm.Ytm.isYtm(item)
     RoundBarButton(BIcon.LINK, ctx.getString(R.string.share)) { ItemMenu.share(ctx, item) }
     // (the item menu is Spotify's: save, open in Spotify; a YouTube Music page has its own, the ＋'s)
-    if (menu != null && !ytm) RoundBarButton(BIcon.MORE_V, "more") { menu(item) }
-    else if (ytm && onAdd != null) RoundBarButton(BIcon.MORE_V, "more") { onAdd() }
+    if (menu != null && !ytm) RoundBarButton(BIcon.MORE_V, stringResource(R.string.a11y_more)) { menu(item) }
+    else if (ytm && onAdd != null) RoundBarButton(BIcon.MORE_V, stringResource(R.string.a11y_more)) { onAdd() }
 }
 
 /**

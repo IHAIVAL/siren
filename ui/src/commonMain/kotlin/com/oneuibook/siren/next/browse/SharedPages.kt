@@ -216,7 +216,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
     val counts = SharedPages.counts(p, localName) ?: p.desc.ifEmpty { stringResource(R.string.upl_subtitle) }
     if (tabled()) SharedTable(m, a, p, rows, padding, checks, gone, counts, ::play, { rowMenu = it }) { menuOpen = true }
     else CoverPageFrame(m, AlbumHead.Words(p.name, "", counts, cover,
-        { play(0) }, { play((Math.random() * p.tracks.size).toInt(), true) }), padding, { RoundBarButton(BIcon.MORE_V, "more") { menuOpen = true } },
+        { play(0) }, { play((Math.random() * p.tracks.size).toInt(), true) }), padding, { RoundBarButton(BIcon.MORE_V, stringResource(R.string.a11y_more)) { menuOpen = true } },
         tag = SharedPages.TAG_DETAIL) { form ->
         // (user 12-13 "공용플리 직접 곡추가 기능 => 바로 검색메뉴 호출해서 체크후 추가하기": search opens with check boxes)
         item(key = "add_songs") { AddSongsRow { m.pickSongsFor(p) } }

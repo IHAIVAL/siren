@@ -127,6 +127,13 @@ internal class SearchPen(val m: BrowseModel, val typing: FieldFocus, val motion:
                 .graphicsLayer { translationY = down(); alpha = ((k.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }
                 .focusRequester(focus).testTag(Dock.TAG_SEARCH_FIELD))
 
+    /** Its ✕ in the pill [at], for who presses without a finger on it. */
+    @Composable
+    fun Close(at: LBox) {
+        val has by remember(m) { computedStateOf { m.search.text.isNotEmpty() } }
+        Box(Modifier.place(LBox(at.r - Dock.SEARCH_CLOSE_W, at.t, at.r, at.b)).testTag(BarParts.TAG).part(stringResource(if (has) R.string.a11y_clear else R.string.close)) { tap(at.r, at) })
+    }
+
     /** Search is there ([on]): the field takes the keyboard, and gives it back when search is left. [stays]: the field does not go with it. */
     @Composable
     fun Comes(on: Boolean, playing: () -> Boolean, seen: () -> Boolean = { true }, stays: Boolean = false) {
@@ -176,6 +183,8 @@ internal fun SearchPill(pen: SearchPen, at: LBox, k: State<Float>, back: HazeSta
         .pointerInput(pen, at) { detectTapGestures { pen.tap(at.l + it.x / density, at) } })
     Canvas(over.fillMaxSize().graphicsLayer { translationY = down(); alpha = if (gone()) 0f else 1f }) { with(pen) { marks(at, k.value) } }
     pen.Field(at, k, over, down)
+    val there by remember(k) { computedStateOf { k.value > 0.5f } }
+    if (there && !gone()) Box(over) { pen.Close(at) }
 }
 
 /**

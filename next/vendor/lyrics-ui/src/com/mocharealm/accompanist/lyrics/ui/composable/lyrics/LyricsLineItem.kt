@@ -14,6 +14,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mocharealm.accompanist.lyrics.ui.internal.effects.LyricsFocusBlurEffects
 import com.mocharealm.accompanist.lyrics.ui.internal.effects.lyricsVisualLayer
@@ -34,6 +36,8 @@ fun LyricsLineItem(
     inactiveAlpha: Float = 0.4f,
     blendMode: BlendMode = BlendMode.SrcOver,
     isInteractive: Boolean = true,
+    // (Siren: what the line says, for a screen reader: the letters are drawn, and it heard of a button without a name)
+    name: String = "",
     content: @Composable () -> Unit,
 ) {
     val scaleState by
@@ -82,6 +86,7 @@ fun LyricsLineItem(
                     // (Siren: on the PC the mouse's right button does what a long press does; nothing on the phone)
                     .mark(null, menu = onLinePressed)
                     .combinedClickable(onClick = onLineClicked, onLongClick = onLinePressed)
+                    .then(if (name.isEmpty()) Modifier else Modifier.semantics { contentDescription = name })
             )
         content()
     }

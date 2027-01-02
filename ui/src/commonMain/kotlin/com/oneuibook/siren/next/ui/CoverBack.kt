@@ -444,10 +444,11 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
     LaunchedEffect(ownMenu) { onMenu(ownMenu) }
     val menus = LocalMenus.current
     fun goArtist(a: BackAlbum) = ArtistPick.go(a.artists, { leave(); app.browse.openArtist(it, a.ytm) }) { menus?.sheet(a.name, a.artist, a.image, it) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).tap(Mark.NONE, onClick = back).padding(top = top.dp, bottom = 24.dp)) {
+    val toCover = stringResource(R.string.canvas_show_cover)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).tap(Mark.NONE, toCover, back).padding(top = top.dp, bottom = 24.dp)) {
         val a = album
         Row(Modifier.fillMaxWidth().tap(Mark.NONE, onClick = back).padding(start = 24.dp, end = 14.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(Flight.THUMB.dp).onGloballyPositioned(onThumb).ciMark("back_thumb").testTag(TAG_BACK_THUMB).tap(back)) {
+            Box(Modifier.size(Flight.THUMB.dp).onGloballyPositioned(onThumb).ciMark("back_thumb").testTag(TAG_BACK_THUMB).tap(Mark.PLAYER, toCover, back)) {
                 if (thumb != null) thumb()
                 else com.oneuibook.siren.next.browse.Art(a?.image ?: track?.artUrl, Modifier.fillMaxSize(), RoundedCornerShape(Flight.THUMB_RADIUS.dp), px = 192)
             }
@@ -467,7 +468,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
             }
             if (a != null && a.local == null) {
                 // (saving is Spotify's: a YouTube Music album has no heart here)
-                if (!a.ytm) Box(Modifier.size(40.dp).tap {
+                if (!a.ytm) Box(Modifier.size(40.dp).tap(Mark.PLAYER, stringResource(if (saved) R.string.unlike else R.string.a11y_like)) {
                     val to = !saved
                     saved = to
                     app.io.execute {
@@ -478,7 +479,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
                     com.oneuibook.siren.next.browse.Icon(if (saved) BIcon.HEART_FILL else BIcon.HEART, if (saved) ACCENT else Color.White, Modifier.size(23.dp))
                 }
                 // (⋮ as on an album's page, docs/DESIGN.md 11)
-                Box(Modifier.size(40.dp).testTag(TAG_BACK_MORE).tap {
+                Box(Modifier.size(40.dp).testTag(TAG_BACK_MORE).tap(Mark.PLAYER, stringResource(R.string.a11y_more)) {
                     val e = ArrayList<MenuEntry>()
                     e += MenuEntry(ctx.getString(R.string.go_album), BIcon.ALBUM) { leave(); app.browse.open(Route.Detail(albumItem(a))) }
                     if (a.artists.isNotEmpty()) e += MenuEntry(ctx.getString(R.string.go_artist), BIcon.ARTIST) { goArtist(a) }
