@@ -44,6 +44,8 @@
     <string name="link_lost">%1$s can\'t be reached. Press play to go on here.</string>
     <string name="link_came_back">Couldn\'t play it on %1$s, so it goes on here.</string>
     <string name="link_not_there">%1$s can\'t play this song.</string>
+    <string name="link_not_added">Couldn\'t add it to the queue on %1$s.</string>
+    <string name="link_needs_new">The Siren on %1$s is too old to take songs into its queue. Update Siren on that device.</string>
     <string name="link_add_device">Add a device</string>
     <string name="link_add_device_note">Show a 6-digit code</string>
     <string name="link_code_left">%1$s left · tap to cancel</string>

@@ -40,6 +40,7 @@ class LinkRemoteTest {
                 is Far.Radio -> "radio ${LocalSong.of(what.seed).ytm} ${what.name}"
                 is Far.Queue -> "list ${what.songs.size} ${what.index} ${what.at.name}"
                 is Far.Volume -> "volume ${what.pct}"
+                is Far.Add -> "add ${what.songs.size} ${if (what.next) "next" else "last"}"
             }
         }
     }
@@ -56,16 +57,20 @@ class LinkRemoteTest {
         a.play.playLocal(listOf(ytm, ytm), 1, null, "Mix")
         a.play.playYtmRadio(ytm, "Idol 라디오")
         a.mixed.play(List(3) { UnifiedPlaylists.Entry.fromTrack(ytm.track())!! }, PlayContext(ContextKind.ALBUM, "괴꽃"), 2, false)
-        assertEquals(Added.NO, a.play.enqueue(UnifiedPlaylists.Entry.fromTrack(ytm.track())!!, true))
+        // (01-02: "다음에 재생" and "대기열에 추가" go there too, songs of every source; before, a remote was refused)
+        assertEquals(Added.THERE, a.play.enqueue(UnifiedPlaylists.Entry.fromTrack(ytm.track())!!, true))
+        val spot = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_SPOTIFY, "1f6xYh2HSx8ttCjl4Pckep", "spotify:track:1f6xYh2HSx8ttCjl4Pckep", "Mirror Ball", "A", durationMs = 244_000)
+        assertEquals(Added.THERE, a.play.enqueueAll(listOf(UnifiedPlaylists.Entry.fromTrack(ytm.track())!!, spot), false))
         assertEquals(listOf("toggle 0", "next 0", "prev 0", "seek 42000", "shuffle 0", "repeat 0",
-            "spotify spotify:album:x 2 1", "spotify null 1 0", "device 2 1 Mix", "radio abcdefghijk Idol 라디오", "list 3 2 괴꽃"), f.log)
+            "spotify spotify:album:x 2 1", "spotify null 1 0", "device 2 1 Mix", "radio abcdefghijk Idol 라디오", "list 3 2 괴꽃",
+            "add 1 next", "add 2 last"), f.log)
         // (nothing started here)
         assertEquals(before.track, a.store.value.track)
         assertFalse(a.store.value.playback.playing)
         // off: the router is its own again
         f.on = false
         a.play.seek(1)
-        assertEquals(11, f.log.size)
+        assertEquals(13, f.log.size)
     }
 
     /** User 12-23: the other device's quality is shown, and goes with its song and with the device. */
@@ -172,6 +177,31 @@ class LinkRemoteTest {
         assertEquals("탭 S10+", a.link.remote.peer!!.name)
         assertTrue(tab.log.toString(), tab.log.any { it == "watch true" })
         assertEquals(tab.log.toString(), "Idol", tab.lastTake?.current?.title)
+        a.link.remote.end(false)
+    }
+
+    /**
+     * 01-02, the same state: "다음에 재생" with a song of another source was refused ("지금 재생 중인 곳에는 이 곡을 넣을 수 없어요").
+     * It goes to the tablet's Siren as the link's `add`. A Siren too old for that word is not sent it, and is named.
+     */
+    @Test fun aSongPutNextGoesToTheSirenToo_andAnOlderSirenIsNamed() {
+        val a = app
+        val actions = object : com.oneuibook.siren.next.PlayActions(a) {
+            override fun openPlayer() {}
+            override fun login() {}
+        }
+        val others = OldSirens(a)
+        val ytm = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_YTM, "abcdefghijk", "ytm:abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)
+        val tab = others.device("bbbbbbbb2", "탭 S10+", "TABLET", title = "Mirror Ball", connect = "Speaker")
+        a.store.update { it.copy(playback = it.playback.copy(playing = true), output = OutputDevice("d987", "Speaker", OutputDevice.Kind.CONNECT, "Speaker")) }
+        assertFalse(a.link.remote.on)
+        tab.log.clear()
+        assertEquals(Added.THERE, actions.enqueue(ytm, true))
+        others.pump()
+        assertTrue("the phone is the tablet's remote now", a.link.remote.on)
+        // (this made-up tablet is a Siren of before the word)
+        assertEquals(a.getString(com.oneuibook.siren.next.R.string.link_needs_new, "탭 S10+"), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertEquals("nothing but becoming its remote went there: ${tab.log}", listOf("watch true"), tab.log.filter { !it.startsWith("here") })
         a.link.remote.end(false)
     }
 

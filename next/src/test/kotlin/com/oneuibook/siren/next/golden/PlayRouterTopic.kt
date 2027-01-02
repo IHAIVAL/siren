@@ -294,6 +294,7 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
                 is Far.Spotify -> call("remote", "spotify", what.context, what.uris, what.index)
                 is Far.Phone -> call("remote", "phone", what.list.map { LocalSong.of(it).uri }, what.index, what.key, what.title, what.shuffled)
                 is Far.Radio -> call("remote", "radio", LocalSong.of(what.seed).uri, what.name)
+                is Far.Add -> call("remote", "add", what.songs.map { it.uri }, what.next)
                 is Far.Queue, is Far.Volume -> error("no case asks for it")
             }
         }

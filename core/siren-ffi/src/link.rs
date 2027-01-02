@@ -87,6 +87,9 @@ pub struct Peer {
     /// It says whether a song handed over to it started there.
     #[uniffi(default = false)]
     pub went: bool,
+    /// It takes songs a remote puts into its queue.
+    #[uniffi(default = false)]
+    pub adds: bool,
     /// The Sirens it has a way to itself.
     #[uniffi(default = [])]
     pub others: Vec<Friend>,
@@ -298,6 +301,18 @@ pub enum LinkNote {
     NotThere {
         name: String,
     },
+    /// Songs put into its queue from here are in it.
+    Added {
+        next: bool,
+    },
+    /// They are not: it could not take them, or did not answer.
+    NotAdded {
+        name: String,
+    },
+    /// Its Siren is too old to take songs into its queue.
+    NeedsNew {
+        name: String,
+    },
     /// Songs sent to be kept, or kept here, came to an end.
     Parcel {
         parcel: Parcel,
@@ -485,6 +500,9 @@ impl link::Shell for Around {
             link::Note::Lost(name) => LinkNote::Lost { name },
             link::Note::CameBack(name) => LinkNote::CameBack { name },
             link::Note::NotThere(name) => LinkNote::NotThere { name },
+            link::Note::Added(next) => LinkNote::Added { next },
+            link::Note::NotAdded(name) => LinkNote::NotAdded { name },
+            link::Note::NeedsNew(name) => LinkNote::NeedsNew { name },
             link::Note::Parcel(parcel) => LinkNote::Parcel { parcel },
         });
     }

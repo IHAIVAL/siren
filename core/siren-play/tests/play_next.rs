@@ -365,6 +365,25 @@ fn a_remotes_swipe_back_goes_to_the_song_before() {
     assert_eq!(a.rig.w().far, [Far::Previous, Far::Seek(0), Far::Previous]);
 }
 
+/// Songs put next on a remote are the other device's to take: of every source, and nothing changes here.
+#[test]
+fn a_remotes_songs_put_next_go_to_the_device_playing() {
+    let a = of_phone();
+    let before = next(&a);
+    a.rig.w().remote = true;
+    assert_eq!(put_all(&a, &[("ytm", "A"), ("spotify", "S")], true), Added::There);
+    assert_eq!(put_all(&a, &[], true), Added::No);
+    match &a.rig.w().far[..] {
+        [Far::Add { songs, next: true }] => {
+            let titles: Vec<&str> = songs.iter().map(|e| &*e.title).collect();
+            assert_eq!(titles, ["A", "S"]);
+        }
+        far => panic!("{far:?}"),
+    }
+    a.rig.w().remote = false;
+    assert_eq!(next(&a), before);
+}
+
 // ---- what else
 
 /// The sleep timer: a phone's processor may sleep, and what is put off waits meanwhile while the clock goes on.

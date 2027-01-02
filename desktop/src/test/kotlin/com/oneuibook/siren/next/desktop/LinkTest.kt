@@ -131,6 +131,22 @@ class LinkTest : TwoSirens() {
         assertEquals("노래 2", desk.now)
     }
 
+    /** 01-02: "다음에 재생" on a remote was refused; it goes into the queue of the PC that plays, and the remote says that it did. */
+    @Test fun `a song put next on a remote is in the queue of the PC that plays`() {
+        pair()
+        desk.playFiles(1)
+        until("its song is told here") { peer(laptop)?.title == "노래 2" }
+        ui { laptop.link.attach(peer(laptop)!!) }
+        until("the remote of it") { laptop.link.remote.on && laptop.now == "노래 2" }
+        val idol = com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry(com.oneuibook.siren.next.playlist.UnifiedPlaylists.SRC_YTM, "abcdefghijk", "ytm:abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)
+        ui { assertEquals(com.oneuibook.siren.next.core.ffi.Added.THERE, laptop.play.enqueue(idol, true)) }
+        until("in its queue") { desk.store.value.upNext.firstOrNull()?.title == "Idol" }
+        until("said here") { laptop.getString(R.string.play_next_added) in told }
+        until("and shown here") { laptop.store.value.upNext.firstOrNull()?.title == "Idol" }
+        assertTrue(laptop.link.remote.on && desk.sounds)
+        assertEquals("노래 2", desk.now)
+    }
+
     /** As on the phone (user 12-23 "탭이 안꺼짐?"): a remote whose device went away says so, and is its remote again once it is back (the spec of 01-02). */
     @Test fun `a cut connection is made again, the remote is one again by itself, and play goes on here when the other stays away`() {
         pair()

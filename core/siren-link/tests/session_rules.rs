@@ -407,6 +407,30 @@ fn the_buttons_of_a_remote_work_the_device_that_sounds_and_nothing_of_its_own() 
     assert_eq!(w.sounded_together(), []);
 }
 
+/// "다음에 재생" and "대기열에 추가" on a remote put the song into the queue of the device that sounds, and the remote shows it.
+#[test]
+fn a_song_put_next_on_a_remote_is_in_the_queue_of_the_device_that_sounds() {
+    let (w, a, b) = two();
+    a.play(songs(1..=12), 4, false);
+    goes(&w, &a, &a, &b);
+    a.said();
+    b.said();
+    let before = b.shows();
+    a.does(|b| assert_eq!(b.enqueue(entry_of(&ytm(50)), true), siren_play::Added::There));
+    a.does(|b| assert_eq!(b.enqueue(entry_of(&ytm(51)), false), siren_play::Added::There));
+    w.pass(SETTLED_MS);
+    let (mine, there) = (a.shows(), b.shows());
+    assert_eq!(
+        there.next[..3],
+        [named([50, 51]), vec![before.next[0].clone()]].concat()
+    );
+    assert_eq!((&there.song, there.playing), (&before.song, true), "what plays goes on");
+    assert_eq!(mine.next, there.next, "and the remote shows the same");
+    assert_eq!(a.said(), [Note::Added(true), Note::Added(false)]);
+    assert_eq!(w.sounded_together(), []);
+    w.only(&b, &before.song);
+}
+
 /// A call held the song here; it went to another device meanwhile. The end of the call is no reason to play here.
 #[test]
 fn a_remote_does_not_start_to_sound_when_a_call_is_over() {

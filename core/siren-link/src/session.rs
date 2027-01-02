@@ -118,6 +118,19 @@ fn of_entry(e: &Entry) -> Option<Song> {
     })
 }
 
+/// Songs a remote puts into the queue of the device that plays, as they go there.
+pub fn songs_of(songs: &[Entry]) -> Vec<Song> {
+    songs.iter().filter_map(of_entry).collect()
+}
+
+/// Those as they came from the remote `from`, to be looked for here: its files are its own.
+pub(crate) fn added(songs: Vec<Song>, from: &str, now: Now) -> Session {
+    Session {
+        device: from.into(),
+        ..asked(Owner::Mixed, songs, 0, now)
+    }
+}
+
 /// The part of a queue of `n` songs that goes with the `index`-th: at most `max`, from `before` songs before it.
 pub fn window(n: usize, index: usize, max: usize, before: usize) -> Range<usize> {
     let from = index

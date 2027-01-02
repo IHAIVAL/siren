@@ -4,9 +4,9 @@ use siren_play::list::SpotifyList;
 use siren_play::song::PhoneSong;
 use siren_play::spotify::Spotify;
 use siren_play::state::Place;
-use siren_play::{More, Order, Player, RADIO_PREFIX, Stand, Store};
+use siren_play::{Added, More, Order, Player, RADIO_PREFIX, Stand, Store};
 use siren_sync::entry::{Entry, Playlist};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// A button of the player.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,6 +119,9 @@ pub trait Here: Send + Sync {
     fn volume(&self, pct: i32);
     /// This device's own Spotify player is what plays here, and what [`Here::press`] works.
     fn on_own_spotify(&self) -> bool;
+    /// Songs a remote puts into what plays here: right after its song (`next`), or after those put there before. False:
+    /// nothing plays here that they could go into.
+    fn add(&self, songs: Vec<Entry>, next: bool) -> bool;
 }
 
 /// The app's players.
@@ -252,5 +255,24 @@ impl Here for Players {
 
     fn on_own_spotify(&self) -> bool {
         !self.player.phone_owns() && self.spotify.in_app_active()
+    }
+
+    fn add(&self, songs: Vec<Entry>, next: bool) -> bool {
+        let uris: Vec<String> = songs.iter().map(|e| e.uri.clone()).collect();
+        let came = Arc::new(Mutex::new(None));
+        let tell = came.clone();
+        self.player.run(move |p| {
+            *tell.lock().unwrap_or_else(PoisonError::into_inner) = Some(p.enqueue_all(songs, next));
+        });
+        // (None: the player is at work and takes them in a moment)
+        let came = *came.lock().unwrap_or_else(PoisonError::into_inner);
+        match came {
+            Some(Added::BySpotify) => {
+                self.spotify.queue_add(uris);
+                true
+            }
+            Some(Added::No | Added::There) => false,
+            Some(Added::Yes) | None => true,
+        }
     }
 }

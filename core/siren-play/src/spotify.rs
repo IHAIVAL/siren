@@ -2412,6 +2412,18 @@ impl Spotify {
         }
     }
 
+    /// Songs into Spotify's own queue, in their order (`POST /me/player/queue` takes one at a time).
+    pub fn queue_add(self: &Arc<Self>, uris: Vec<String>) {
+        self.work(move |p| {
+            for uri in &uris {
+                let path = format!("/me/player/queue?uri={}", web::encode(uri));
+                if p.shell.send("POST", &path, None).is_some() {
+                    break;
+                }
+            }
+        });
+    }
+
     /// The other device's volume: while the bar is dragged now and then, always when it is let go (`done`).
     pub fn set_remote_volume(self: &Arc<Self>, pct: i32, done: bool) {
         let Some(d) = self.loud_remote() else {
