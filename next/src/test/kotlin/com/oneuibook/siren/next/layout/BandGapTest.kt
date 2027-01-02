@@ -12,7 +12,7 @@ import org.junit.Test
 class BandGapTest {
     private val bars = Insets(top = 24f, bottom = 24f)
     private val windows = listOf(WindowSpec(707f, 823f, bars), WindowSpec(823f, 707f, bars), WindowSpec(843f, 982f, bars),
-        WindowSpec(1244.4f, 778.7f, bars), WindowSpec(1400f, 876f, bars), WindowSpec(1100f, 779f, bars, displayLong = 1244.4f, displayShort = 778.7f, sideForms = true))
+        WindowSpec(1244.4f, 778.7f, bars), WindowSpec(1400f, 876f, bars), WindowSpec(1100f, 779f, bars, displayLong = 1244.4f, displayShort = 778.7f, sideForms = true, pcView = PcView.OFF))
 
     /** [far]: how far the player's edge is from its rest. The gap is shut beyond the way, only opens towards the rest, by no more than half a dp a dp. */
     private fun opens(name: String, all: List<Pair<Float, PlayerLayout>>) {
