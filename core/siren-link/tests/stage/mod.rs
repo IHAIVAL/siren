@@ -1002,6 +1002,10 @@ impl siren_link::link::Shell for Of {
         String::new()
     }
     fn remember(&self, _: &str) {}
+    fn places(&self) -> String {
+        String::new()
+    }
+    fn keep_places(&self, _: &str) {}
     fn announce(&self, _: Service, _: &str, _: u16) {}
     fn look(&self, _: Service) {}
     fn quiet(&self, _: Service) {}

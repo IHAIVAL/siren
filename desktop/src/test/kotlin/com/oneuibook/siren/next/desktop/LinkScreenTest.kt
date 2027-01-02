@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
@@ -10,6 +11,7 @@ import com.oneuibook.siren.next.core.ffi.NotSynced
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.SyncTrouble
 import com.oneuibook.siren.next.core.ffi.Syncing
+import com.oneuibook.siren.next.core.ffi.Typed
 import com.oneuibook.siren.next.core.ffi.pairCodeShown
 import com.oneuibook.siren.next.desktop.design.TAG_DIALOG
 import com.oneuibook.siren.next.desktop.design.TAG_MENU
@@ -173,6 +175,50 @@ class LinkScreenTest : PcWindowRig() {
         press(words = app.getString(R.string.link_sync_again))
         shotUntil("link_state_done") { says(R.string.link_sync_done) }
         assertTrue("${app.share.status.value}", app.share.status.value.at >= before)
+    }
+
+    /** User's spec 01-02 §9.1: a Wi-Fi that hides the names. */
+    @Test fun `the address the other device shows is typed here, and is known from then on`() {
+        another()
+        ui { other.link.startPairing(); app.link.join((other.link.core.now().pairing as Pairing.Showing).code) }
+        shotUntil("link_address_met") { app.link.peers.value.isNotEmpty() }
+        wifi.hides = true
+        ui { for (a in listOf(app, other)) { a.link.setOn(false); a.prefs.edit().remove("link_places").apply() }; for (a in listOf(other, app)) a.link.setOn(true) }
+        fun says(id: Int, vararg of: Any) = findAll(words = app.getString(id, *of)).isNotEmpty()
+        ui { app.browse.open(Route.Settings("link")) }
+        shot("link_address_top", 0.6f)
+        down { says(R.string.link_by_address) && says(R.string.link_sync_group) }
+        shot("link_address_none", 0.6f)
+        assertTrue("nobody is found", app.link.peers.value.isEmpty() && app.link.address == null)
+
+        val port = other.link.reach.value.port
+        assertTrue("$port", port > 0)
+        fun type(words: String) { press(words = app.getString(R.string.link_address_hint)); write(words); shot("link_address_typed", 0.4f); key(Key.Enter) }
+        type("192.168.0.300:1")
+        assertEquals("no address: nothing is tried", Typed.Idle, app.link.typed.value)
+        // (it stays there, to be put right)
+        repeat(20) { key(Key.Backspace) }
+        shot("link_address_cleared", 0.4f)
+        type("127.0.0.1:$port")
+        shotUntil("link_address_reached") { says(R.string.link_address_reached, "거실 태블릿") && says(R.string.link_at_here, app.getString(R.string.link_idle)) }
+        assertTrue(says(R.string.link_address_reached, "거실 태블릿") && app.link.peers.value.size == 1)
+
+        // both are opened again: by itself, and the other is where it was
+        ui { for (a in listOf(app, other)) a.link.setOn(false); for (a in listOf(other, app)) a.link.setOn(true) }
+        shotUntil("link_address_again") { app.link.peers.value.isNotEmpty() }
+        assertEquals(port, other.link.reach.value.port)
+        assertEquals(1, app.link.peers.value.size)
+
+        // a PC shows its own where others may come to it
+        down { says(R.string.pc_link_listen) && says(R.string.link_name) }
+        find(TAG_SWITCH, app.getString(R.string.pc_link_listen)).center.let { click(it.x, it.y) }
+        shotUntil("link_address_own") { app.link.reach.value.port > 0 }
+        // (a machine without a network has none)
+        app.link.address?.let { a ->
+            down { findAll(words = a).isNotEmpty() }
+            shot("link_address_own", 0.6f)
+            assertTrue(a, findAll(words = a).isNotEmpty() && a.endsWith(":${app.link.reach.value.port}"))
+        }
     }
 
     @Test fun `a code is shown here, and goes with the page`() {

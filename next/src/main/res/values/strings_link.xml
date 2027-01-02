@@ -25,7 +25,15 @@
     <string name="link_at_not_found">Not found on this Wi-Fi</string>
     <string name="link_at_no_wifi">Waiting for a network</string>
     <string name="link_at_off">Not connected</string>
-    <string name="link_not_found_note">Open Siren on the device that wasn\'t found. If it is open and on the same Wi-Fi, that Wi-Fi may keep devices from finding each other, as public and guest networks often do.</string>
+    <string name="link_not_found_note">Open Siren on the device that wasn\'t found. If it is open and on the same Wi-Fi, that Wi-Fi may keep devices from finding each other, as public and guest networks often do. If so, try \"Connect by address\".</string>
+    <string name="link_address">This device\'s address</string>
+    <string name="link_by_address">Connect by address</string>
+    <string name="link_by_address_note">For when a device isn\'t found: type the address that its Settings &gt; My Siren devices shows under \"This device\'s address\". From then on it is found there by itself.</string>
+    <string name="link_address_hint">e.g. 192.168.0.12:41234</string>
+    <string name="link_address_bad">Type the numbers and the port, like 192.168.0.12:41234.</string>
+    <string name="link_address_trying">Connecting to that address…</string>
+    <string name="link_address_reached">Connected to %1$s.</string>
+    <string name="link_address_failed">None of your devices answered at that address. Keep Siren open there and check the address. A device you never connected needs the 6-digit code first.</string>
     <string name="link_note">Pick a device in the player\'s output list to move what plays here to it (Spotify, YouTube Music, shared playlists and song files); this device then works as its remote, and this phone in the same list takes it back. A song file that device doesn\'t have plays from this one, so keep Siren running on both while you listen. Everything is encrypted with your devices\' shared key and stays on your Wi-Fi, with no server. A Siren that is fully closed doesn\'t show.</string>
     <string name="link_problem">Network: %1$s</string>
     <string name="link_problem_clock">This device\'s clock and another device\'s are more than a minute apart, so they can\'t connect. Set the date and time to automatic on both.</string>

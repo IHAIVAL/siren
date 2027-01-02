@@ -7,7 +7,9 @@ use crate::sound::descriptor;
 use crate::spotify::SpotifyPlayer;
 use siren_link::here::Players;
 use siren_link::lane::{Lender, Lent};
-use siren_link::link::{self, About, Kept, Link, Pairing, Parcel, ParcelState, Passing, Service, Status, Taking};
+use siren_link::link::{
+    self, About, Kept, Link, Pairing, Parcel, ParcelState, Passing, Service, Status, Taking, Typed,
+};
 use siren_link::net::Carrier;
 use siren_link::wire::{Friend, Peer, Plays, Sounds};
 use siren_link::{code, pair};
@@ -234,6 +236,17 @@ pub enum Taking {
     Failed,
 }
 
+/// What became of the address the user typed.
+#[uniffi::remote(Enum)]
+pub enum Typed {
+    Idle,
+    Trying,
+    /// The device that is there, by its name.
+    Reached(String),
+    /// Nobody of the group answered there.
+    Failed,
+}
+
 /// What the screens show of the link.
 #[uniffi::remote(Record)]
 pub struct Status {
@@ -252,6 +265,8 @@ pub struct Status {
     pub coming: Vec<String>,
     pub looked: bool,
     pub wifi: bool,
+    pub port: u16,
+    pub typed: Typed,
     pub passing: Passing,
     pub taking: Taking,
 }
@@ -344,6 +359,10 @@ pub trait LinkShell: Send + Sync {
     fn remembered(&self) -> String;
     /// Whose remote this device is, kept for when the app is opened again; "": nobody's.
     fn remember(&self, remote: String);
+    /// What `keep_places` was given last, also before the app was closed; "": nothing.
+    fn places(&self) -> String;
+    /// Where the other devices were reached, and this one listened.
+    fn keep_places(&self, places: String);
 
     /// Announces `name` at `port`: [`SirenLink::trouble`] when it can't.
     fn announce(&self, what: Service, name: String, port: u16);
@@ -434,6 +453,12 @@ impl link::Shell for Around {
     }
     fn remember(&self, remote: &str) {
         self.0.remember(remote.into());
+    }
+    fn places(&self) -> String {
+        self.0.places()
+    }
+    fn keep_places(&self, places: &str) {
+        self.0.keep_places(places.into());
     }
     fn announce(&self, what: Service, name: &str, port: u16) {
         self.0.announce(what, name.into(), port);
@@ -640,6 +665,14 @@ impl SirenLink {
     }
     pub fn new_group(&self) {
         self.0.new_group();
+    }
+    /// The user typed where one of their other devices is (`192.168.0.12:41234`); false: that is no address.
+    pub fn reach_at(&self, typed: &str) -> bool {
+        self.0.reach_at(typed)
+    }
+    /// The page that showed what became of it was left.
+    pub fn typed_seen(&self) {
+        self.0.typed_seen();
     }
 
     /// What plays here, or on the device this one is the remote of, goes on on `to`.

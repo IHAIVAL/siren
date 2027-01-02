@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -20,6 +22,8 @@ import com.oneuibook.siren.next.output.of
 import com.oneuibook.siren.next.playback.PlayerVolume
 import com.oneuibook.siren.next.spotify.DeviceNames
 import com.oneuibook.siren.next.spotify.localDeviceName
+import java.net.Inet4Address
+import java.net.InetAddress
 
 /** The phone's (and tablet's) own part of Siren 링크. */
 private class PhoneLink(private val app: SirenApp) : LinkHost {
@@ -29,6 +33,12 @@ private class PhoneLink(private val app: SirenApp) : LinkHost {
     override val awake get() = app.dormant.awake
     override val onScreen get() = app.onScreen
     override val listens get() = true
+    override val address: InetAddress? get() {
+        val cm = app.getSystemService(ConnectivityManager::class.java) ?: return null
+        @Suppress("DEPRECATION") val all = cm.allNetworks
+        val near = all.filter { n -> cm.getNetworkCapabilities(n)?.let { !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && (it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) } == true }
+        return near.firstNotNullOfOrNull { n -> cm.getLinkProperties(n)?.linkAddresses?.map { it.address }?.firstOrNull { it is Inet4Address } }
+    }
     override fun name() = DeviceNames.localDeviceName(app)
     override val form get() = DeviceForm.of(app)
     override fun permitted() = Build.VERSION.SDK_INT < 37 || app.checkSelfPermission(Link.PERMISSION) == PackageManager.PERMISSION_GRANTED

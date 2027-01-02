@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.SystemClock
 import android.text.format.DateUtils
 import android.widget.Toast
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldState
@@ -19,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -128,6 +130,12 @@ private fun LinkOn(m: BrowseModel, link: Link, peers: List<Peer>, changed: () ->
     Group(stringResource(R.string.link_this_device)) {
         if (!naming) GroupRow(stringResource(R.string.link_name), BIcon.PROFILE, link.name(), { name.put(link.name()); naming = true })
         else Field(name, stringResource(R.string.link_name), stringResource(R.string.save)) { link.setName(name.text.toString()); naming = false; changed() }
+        val reach by link.reach.collectAsState()
+        val address = remember(reach) { link.address }
+        if (paired && address != null) {
+            GroupSeparator()
+            GroupRow(stringResource(R.string.link_address), BIcon.LINK, address) {}
+        }
     }
     if (paired) { Devices(link, peers); Parcels(link); SyncRows(peers.isNotEmpty()); LooksToo(); LinkShareNote() }
     val problem by link.problems.collectAsState()
@@ -143,14 +151,29 @@ private fun Devices(link: Link, peers: List<Peer>) {
     val met by link.met.collectAsState()
     val reach by link.reach.collectAsState()
     val all = reach.devices(peers, met)
+    // (a Wi-Fi that hides the names: the address the other device shows is typed)
+    val typed by link.typed.collectAsState()
+    DisposableEffect(link) { onDispose { link.typedSeen() } }
+    var typing by remember { mutableStateOf(false) }
+    val text = remember { TextFieldState() }
+    val bad = stringResource(R.string.link_address_bad)
     Group(stringResource(R.string.link_found)) {
         if (all.isEmpty()) GroupRow(stringResource(if (reach.running && !reach.looked) R.string.link_searching else R.string.link_none_found), BIcon.CLOCK)
         all.forEachIndexed { i, d ->
             if (i > 0) GroupSeparator()
             GroupRow(d.name, BIcon.DEVICE, wordsOf(ctx, d)) {}
         }
+        GroupSeparator()
+        if (!typing) GroupRow(stringResource(R.string.link_by_address), BIcon.LINK, onClick = { typing = true; text.put("") })
+        else Field(text, stringResource(R.string.link_address_hint), stringResource(R.string.link_connect), AddressSigns, KeyboardOptions(keyboardType = KeyboardType.Uri)) {
+            if (link.reachAt(text.text.toString())) typing = false
+            else Toast.makeText(ctx, bad, Toast.LENGTH_SHORT).show()
+        }
     }
-    if (all.any { it.at == At.NOT_FOUND }) Caption(stringResource(R.string.link_not_found_note))
+    val said = wordsOf(ctx, typed)
+    if (typing) Caption(stringResource(R.string.link_by_address_note))
+    else if (said != null) Caption(said)
+    else if (all.any { it.at == At.NOT_FOUND }) Caption(stringResource(R.string.link_not_found_note))
 }
 
 /** How far what the devices keep the same is, and "다시 맞추기" where that came to a stop. */
@@ -225,6 +248,14 @@ private fun LinkShareNote() {
     val covers by share.covers.waiting.collectAsState()
     if (covers.coming > 0) Caption(stringResource(R.string.link_covers_coming, covers.coming))
     if (covers.full > 0) Caption(stringResource(R.string.link_covers_full, covers.full))
+}
+
+/** An address and a port as they are typed ([Link.address]). */
+internal object AddressSigns : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        val s = asCharSequence().filter { it.isDigit() || it in "abcdefABCDEF.:[]%" }.take(60)
+        if (s.length != length) replace(0, length, s)
+    }
 }
 
 /** A pairing code as it is typed: digits and the space between their halves. */

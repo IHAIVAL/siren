@@ -47,7 +47,7 @@ import kotlinx.coroutines.delay
 
 /** 내 Siren 기기 (Siren 링크): the phone's page of that name (next/…/settings/LinkSettings.kt) as a PC goes about it. */
 internal fun linkRows(app: PcApp): List<Settings> = listOf(Settings(null,
-    Setting.Own(R.string.link_on, R.string.pc_link_note, R.string.link_enter_code, R.string.link_add_device, R.string.pc_link_show, R.string.pc_link_listen, R.string.link_new_group, R.string.link_found, R.string.link_looks, R.string.link_sync_note) { MySirens(app) }))
+    Setting.Own(R.string.link_on, R.string.pc_link_note, R.string.link_enter_code, R.string.link_add_device, R.string.pc_link_show, R.string.pc_link_listen, R.string.link_new_group, R.string.link_found, R.string.link_by_address, R.string.link_address, R.string.link_looks, R.string.link_sync_note) { MySirens(app) }))
 
 @Composable
 private fun MySirens(app: PcApp) {
@@ -77,6 +77,9 @@ private fun MySirens(app: PcApp) {
     var listen by remember { mutableStateOf(app.prefs.getBoolean(PcLink.LISTEN, false)) }
     val find = stringResource(R.string.pc_link_listen)
     SettingRow(find, stringResource(R.string.pc_link_listen_note)) { Toggle(listen, find) { listen = it; app.prefs.edit().putBoolean(PcLink.LISTEN, it).apply(); link.again() } }
+    val reach by link.reach.collectAsState()
+    val address = remember(reach) { link.address }
+    if (paired && address != null) SettingRow(stringResource(R.string.link_address), address)
     val problem by link.problems.collectAsState()
     if (problem.startsWith(Link.CLOCK)) Note(stringResource(R.string.link_problem_clock), Modifier.padding(top = 10.dp))
     else if (problem.isNotEmpty()) Note(stringResource(R.string.link_problem, problem), Modifier.padding(top = 10.dp))
@@ -135,6 +138,7 @@ private fun Others(app: PcApp) {
     if (all.isEmpty()) SettingRow(stringResource(if (looking) R.string.link_searching else R.string.link_none_found), if (looking) stringResource(R.string.pc_link_none) else null)
     for (d in all) SettingRow(d.name, wordsOf(app, d), icon = BIcon.DEVICE)
     if (all.any { it.at == At.NOT_FOUND }) Note(stringResource(R.string.link_not_found_note), Modifier.padding(vertical = 8.dp))
+    ByAddress(app)
     SyncRows(app, peers.isNotEmpty())
     var looks by remember { mutableStateOf(app.share.looks.on) }
     val same = stringResource(R.string.link_looks)
@@ -145,6 +149,20 @@ private fun Others(app: PcApp) {
         if (covers.coming > 0) Note(stringResource(R.string.link_covers_coming, covers.coming), Modifier.padding(top = 4.dp), lines = 3)
         if (covers.full > 0) Note(stringResource(R.string.link_covers_full, covers.full), Modifier.padding(top = 4.dp), lines = 3)
     }
+}
+
+/** "주소로 연결": a Wi-Fi that hides the names, or a PC that waits for others; the address the other device shows is typed. */
+@Composable
+private fun ByAddress(app: PcApp) {
+    val text = rememberTextFieldState()
+    DisposableEffect(app) { onDispose { app.link.typedSeen() } }
+    fun go() { if (app.link.reachAt(text.text.toString())) text.clearText() else app.say(app.getString(R.string.link_address_bad)) }
+    SettingRow(stringResource(R.string.link_by_address), stringResource(R.string.pc_link_by_address_note)) {
+        Field(text, stringResource(R.string.link_address_hint), Modifier.width(210.dp), enter = ::go, letters = AddressSigns)
+        WordButton(stringResource(R.string.link_connect), Modifier.padding(start = 8.dp), onClick = ::go)
+    }
+    val typed by app.link.typed.collectAsState()
+    wordsOf(app, typed)?.let { Note(it, Modifier.padding(vertical = 8.dp), lines = 4) }
 }
 
 /** How far what the devices keep the same is, and "다시 맞추기" where that came to a stop. */
@@ -172,6 +190,14 @@ private fun Parcels(app: PcApp) {
     SettingHead(stringResource(R.string.give_group))
     for (p in parcels) SettingRow(stringResource(if (p.sent) R.string.give_to else R.string.give_from, p.name), wordsOf(app, p), icon = if (p.sent) BIcon.DEVICE else BIcon.DOWNLOAD) {
         WordButton(stringResource(if (p.ended) R.string.close else R.string.give_stop)) { app.link.stopParcel(p.id) }
+    }
+}
+
+/** An address and a port as they are typed ([Link.address]). */
+internal object AddressSigns : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        val s = asCharSequence().filter { it.isDigit() || it in "abcdefABCDEF.:[]%" }.take(60)
+        if (s.length != length) replace(0, length, s)
     }
 }
 

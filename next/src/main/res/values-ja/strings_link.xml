@@ -25,7 +25,15 @@
     <string name="link_at_not_found">このWi-Fiで見つかりませんでした</string>
     <string name="link_at_no_wifi">ネットワーク接続を待っています</string>
     <string name="link_at_off">未接続</string>
-    <string name="link_not_found_note">見つからないデバイスでSirenを開いてください。同じWi-Fiで開いていても表示されない場合は、公共やゲスト用のWi-Fiのように、デバイス同士が見つけられないWi-Fiの可能性があります。</string>
+    <string name="link_not_found_note">見つからないデバイスでSirenを開いてください。同じWi-Fiで開いていても表示されない場合は、公共やゲスト用のWi-Fiのように、デバイス同士が見つけられないWi-Fiの可能性があります。その場合は「アドレスで接続」を試してください。</string>
+    <string name="link_address">このデバイスのアドレス</string>
+    <string name="link_by_address">アドレスで接続</string>
+    <string name="link_by_address_note">デバイスが見つからないときに使います。そのデバイスの設定 &gt; マイSirenデバイスにある「このデバイスのアドレス」を入力してください。次からは自動でそのアドレスを探します。</string>
+    <string name="link_address_hint">例: 192.168.0.12:41234</string>
+    <string name="link_address_bad">192.168.0.12:41234のように、数字とポートを入力してください。</string>
+    <string name="link_address_trying">そのアドレスに接続中…</string>
+    <string name="link_address_reached">%1$sに接続しました。</string>
+    <string name="link_address_failed">そのアドレスに自分のデバイスが見つかりません。そのデバイスでSirenを開いたまま、アドレスを確かめてください。一度も接続していないデバイスは、先に6桁のコードで接続してください。</string>
     <string name="link_note">プレーヤーの出力デバイス一覧でデバイスを選ぶと、今の再生(Spotify、YouTube Music、共有プレイリスト、デバイスの曲)がそのデバイスに移り、このデバイスはリモコンになります。同じ一覧でこのデバイスを選ぶと戻ります。そのデバイスにない曲ファイルはこのデバイスから受け取りながら再生するので、聴いている間は両方でSirenを起動したままにしてください。内容は自分のデバイス同士で共有した鍵で暗号化され、サーバーを通さず同じWi-Fi内だけでやり取りされます。完全に閉じたSirenは表示されません。</string>
     <string name="link_problem">ネットワーク: %1$s</string>
     <string name="link_problem_clock">他のデバイスと時計が1分以上ずれているため接続できません。両方のデバイスで日付と時刻を自動設定にしてください。</string>

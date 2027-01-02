@@ -24,7 +24,7 @@ impl Desk {
         let shown = pair::make_code();
         self.last_pair += 1;
         let no = self.last_pair;
-        let door = Door::open().ok();
+        let door = Door::open(0).ok();
         self.pair = Some((no, door.clone()));
         self.pairing = Pairing::Showing {
             code: shown.clone(),

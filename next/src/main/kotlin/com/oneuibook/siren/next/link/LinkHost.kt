@@ -10,6 +10,7 @@ import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.output.DeviceForm
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.ytm.YtmItem
+import java.net.InetAddress
 
 /** What [Link] asks that the phone and the PC answer each in their own way ([PhoneLink]; the PC's is in desktop/). */
 interface LinkHost {
@@ -24,6 +25,8 @@ interface LinkHost {
     val onScreen: Boolean
     /** Others may dial this device: it opens a port and is announced. False: it does all the dialling itself. */
     val listens: Boolean
+    /** This device's address on the local network, for the user to type on another device; null: it is on none. */
+    val address: InetAddress?
     /** What it is called until the user names it. */
     fun name(): String
     val form: DeviceForm.Form

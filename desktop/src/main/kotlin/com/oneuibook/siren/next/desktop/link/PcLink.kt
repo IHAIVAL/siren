@@ -20,6 +20,8 @@ import com.oneuibook.siren.next.output.DeviceForm
 import com.oneuibook.siren.next.ytm.YtmFallback
 import com.oneuibook.siren.next.ytm.YtmItem
 import java.io.File
+import java.net.DatagramSocket
+import java.net.InetAddress
 import kotlin.math.roundToInt
 
 /** Who does the names on the network ([WindowsNames]; a test's own). [core]: whom to tell. */
@@ -38,6 +40,8 @@ internal class PcLink(private val app: PcApp, private val net: LinkNet) : LinkHo
     // (in the tray too: what plays there is to be found)
     override val onScreen get() = true
     override val listens get() = app.prefs.getBoolean(LISTEN, false)
+    // (to an address nobody has; nothing is sent)
+    override val address: InetAddress? get() = DatagramSocket().use { it.connect(InetAddress.getByName("192.0.2.1"), 9); it.localAddress }.takeUnless { it.isAnyLocalAddress || it.isLoopbackAddress }
     override fun name() = Pc.name.ifEmpty { "PC" }
     override val form get() = DeviceForm.Form.PC
     // (the lowest there is: where both could dial it is this one, so a firewall that lets nobody in stands in nobody's way)

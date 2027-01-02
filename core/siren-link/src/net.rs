@@ -122,14 +122,18 @@ impl Drop for Guest {
 }
 
 impl Door {
-    pub fn open() -> io::Result<Arc<Self>> {
+    /// At `port` when that is free, so that who knows where it was finds it there again; 0: anywhere.
+    pub fn open(port: u16) -> io::Result<Arc<Self>> {
         // (one socket for both kinds of address, except on Windows)
-        let both = if cfg!(windows) {
-            Err(io::ErrorKind::Unsupported.into())
-        } else {
-            TcpListener::bind((Ipv6Addr::UNSPECIFIED, 0))
+        let at = |port| {
+            let both = if cfg!(windows) {
+                Err(io::ErrorKind::Unsupported.into())
+            } else {
+                TcpListener::bind((Ipv6Addr::UNSPECIFIED, port))
+            };
+            both.or_else(|_| TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)))
         };
-        let listener = both.or_else(|_| TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)))?;
+        let listener = at(port).or_else(|_| at(0))?;
         let port = listener.local_addr()?.port();
         Ok(Arc::new(Self {
             listener,
@@ -281,7 +285,7 @@ mod tests {
 
     #[test]
     fn who_is_too_many_is_hung_up_on_and_the_next_one_is_let_in() {
-        let door = Door::open().unwrap();
+        let door = Door::open(0).unwrap();
         let at = SocketAddr::from((Ipv4Addr::LOCALHOST, door.port));
         let calls = || TcpStream::connect_timeout(&at, CONNECT).unwrap();
         let mut theirs: Vec<TcpStream> = (0..STRANGERS_OF_ONE).map(|_| calls()).collect();

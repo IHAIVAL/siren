@@ -6,6 +6,7 @@ import com.oneuibook.siren.next.core.ffi.NotSynced
 import com.oneuibook.siren.next.core.ffi.Peer
 import com.oneuibook.siren.next.core.ffi.Status
 import com.oneuibook.siren.next.core.ffi.Syncing
+import com.oneuibook.siren.next.core.ffi.Typed
 
 /** How one of the user's other devices stands to this one. */
 enum class At { HERE, AGAIN, LOOKING, CLOCK, NOT_FOUND, NO_WIFI, OFF }
@@ -14,8 +15,10 @@ enum class At { HERE, AGAIN, LOOKING, CLOCK, NOT_FOUND, NO_WIFI, OFF }
 data class MyDevice(val id: String, val name: String, val at: At, val peer: Peer? = null)
 
 /** What the link knows of the devices that are not in reach. */
-data class Reach(val running: Boolean = false, val coming: Set<String> = emptySet(), val otherTime: Set<String> = emptySet(), val looked: Boolean = false, val wifi: Boolean = true) {
-    constructor(s: Status) : this(s.running, s.coming.toSet(), s.otherTime.toSet(), s.looked, s.wifi)
+data class Reach(val running: Boolean = false, val coming: Set<String> = emptySet(), val otherTime: Set<String> = emptySet(), val looked: Boolean = false, val wifi: Boolean = true,
+    /** Where this device can be dialled; 0: it can't. */
+    val port: Int = 0) {
+    constructor(s: Status) : this(s.running, s.coming.toSet(), s.otherTime.toSet(), s.looked, s.wifi, s.port.toInt())
 
     private fun of(id: String) = when {
         !running -> At.OFF
@@ -66,4 +69,12 @@ fun wordsOf(c: Context, s: Syncing, time: (Long) -> String): Pair<String, String
         s.at > 0 -> c.getString(R.string.link_sync_done) to "${s.with} · ${time(s.at)}"
         else -> null
     }
+}
+
+/** What became of the address typed for "주소로 연결"; null: none was. */
+fun wordsOf(c: Context, t: Typed): String? = when (t) {
+    Typed.Idle -> null
+    Typed.Trying -> c.getString(R.string.link_address_trying)
+    is Typed.Reached -> c.getString(R.string.link_address_reached, t.v1)
+    Typed.Failed -> c.getString(R.string.link_address_failed)
 }

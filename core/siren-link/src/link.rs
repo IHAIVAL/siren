@@ -23,7 +23,7 @@ use siren_play::spotify;
 use siren_play::state::{Quality, Repeat, State};
 use siren_sync::entry::Playlist;
 use siren_text::json::{Object, Value};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::io;
 use std::net::{SocketAddr, TcpStream};
 use std::path::PathBuf;
@@ -35,11 +35,13 @@ mod acct;
 mod hand;
 mod pairing;
 mod parcel;
+mod places;
 mod reach;
 mod rest;
 
 pub use acct::{Passing, Taking};
 pub use parcel::{Kept, PARCEL_MAX, Parcel, ParcelState};
+pub use places::{PROVE_MS, Typed};
 pub use reach::LOOK_MS;
 pub use rest::REST_MS;
 
@@ -159,6 +161,10 @@ pub trait Shell: Lender {
     fn remembered(&self) -> String;
     /// Whose remote this device is, kept for when the app is opened again; "": nobody's.
     fn remember(&self, remote: &str);
+    /// What [`Shell::keep_places`] was given last, also before the app was closed; "": nothing.
+    fn places(&self) -> String;
+    /// Where the other devices were reached, and this one listened.
+    fn keep_places(&self, places: &str);
 
     /// Announces `name` at `port`; [`Link::trouble`] when it can't.
     fn announce(&self, what: Service, name: &str, port: u16);
@@ -249,6 +255,10 @@ pub struct Status {
     pub looked: bool,
     /// There is a network to look in.
     pub wifi: bool,
+    /// Where others can dial this device; 0: they can't.
+    pub port: u16,
+    /// What became of the address typed last ([`Link::reach_at`]).
+    pub typed: Typed,
     /// The user's sign-ins on their way from here to another device, and from another to here.
     pub passing: Passing,
     pub taking: Taking,
@@ -280,6 +290,8 @@ enum Due {
     MoveFailed,
     PairExpired,
     PairNotFound,
+    /// Nobody of the group answers at the typed address.
+    NotThere,
     Tick,
     Settle,
     /// Songs of the queue that could not be had are near their turn.
@@ -439,6 +451,8 @@ struct Net {
     dialled: HashMap<Way, SocketAddr>,
     /// The ones others dialled.
     guests: HashMap<Way, Guest>,
+    /// How often who is not in reach was dialled.
+    rounds: u32,
 }
 
 impl Net {
@@ -485,6 +499,10 @@ struct Desk {
     /// The device whose clock `problem` is about.
     off: Vec<String>,
     reach: reach::Reach,
+    places: places::Places,
+    /// The address typed, until somebody there is known.
+    trying: Option<SocketAddr>,
+    typed_at: Typed,
     peers: Vec<Peer>,
     /// The Sirens whose playback changed since Spotify was asked about it.
     moved: HashSet<String>,
@@ -657,6 +675,9 @@ impl Link {
             problem: String::new(),
             off: Vec::new(),
             reach: reach::Reach::default(),
+            places: places::Places::default(),
+            trying: None,
+            typed_at: Typed::Idle,
             peers: Vec::new(),
             moved: HashSet::new(),
             told: None,
@@ -803,9 +824,11 @@ impl Link {
         self.run(move |d| {
             let Some(n) = &mut d.net else { return };
             n.seen.clear();
+            n.rounds = 0;
             d.looks_from_now(there);
             if there {
                 d.me.shell.look(Service::Siren);
+                d.dial_all();
             } else {
                 d.acct_off();
                 d.talk(|h, _| h.close_all());
@@ -827,6 +850,24 @@ impl Link {
                 }
             }
             Service::Pairing => d.pair_found(name),
+        });
+    }
+
+    /// The user typed where one of their other devices is ([`Status::typed`]); false: that is no address.
+    pub fn reach_at(&self, typed: &str) -> bool {
+        let to = places::address(typed);
+        if let Some(to) = to {
+            self.run(move |d| d.try_at(to));
+        }
+        to.is_some()
+    }
+
+    /// The page that showed what became of it was left.
+    pub fn typed_seen(&self) {
+        self.run(|d| {
+            d.trying = None;
+            d.typed_at = Typed::Idle;
+            d.cancel(Due::NotThere);
         });
     }
 
@@ -1123,6 +1164,8 @@ impl Desk {
             coming: self.reach.coming(clock),
             looked: self.hub.is_some() && self.reach.looked(clock),
             wifi: self.reach.wifi(),
+            port: self.net.as_ref().and_then(|n| n.door.as_ref()).map_or(0, |d| d.port),
+            typed: self.typed_at.clone(),
             passing: self.passing.clone(),
             taking: self.taking.clone(),
         };
@@ -1207,6 +1250,11 @@ impl Desk {
                     self.pairing_over(Pairing::Failed);
                 }
             }
+            Due::NotThere => {
+                if let Some(to) = self.trying {
+                    self.try_failed(to);
+                }
+            }
             Due::Tick => self.tick(),
             Due::Settle => self.settle(),
             Due::LookAgain => self.look_again(),
@@ -1261,15 +1309,21 @@ impl Desk {
         };
         self.problem.clear();
         self.off.clear();
-        let door = match self.me.shell.listens().then(Door::open).transpose() {
+        let group = code::group(&secret);
+        self.places = places::Places::read(&self.me.shell.places(), &group);
+        let door = self.me.shell.listens().then(|| Door::open(self.places.port));
+        let door = match door.transpose() {
             Ok(d) => d,
             Err(e) => {
                 self.problem = format!("listen: {e}");
                 return;
             }
         };
+        if let Some(d) = door.as_ref().filter(|d| d.port != self.places.port) {
+            self.places.port = d.port;
+            self.keep_places();
+        }
         let lines = Arc::new(Lines::default());
-        let group = code::group(&secret);
         self.begin(&secret, lines.clone());
         self.net = Some(Net {
             door: door.clone(),
@@ -1279,6 +1333,7 @@ impl Desk {
             dialing: HashSet::new(),
             dialled: HashMap::new(),
             guests: HashMap::new(),
+            rounds: 0,
         });
         self.me.lanes.begin(code::key(&secret), &group);
         self.tell_of_me();
@@ -1286,6 +1341,7 @@ impl Desk {
             self.answer(d, &group);
         }
         self.me.shell.look(Service::Siren);
+        self.dial_all();
         self.later(Due::Tick, TICK_MS);
     }
 
@@ -1351,30 +1407,47 @@ impl Desk {
     }
 
     fn tick(&mut self) {
-        let Some(n) = &self.net else { return };
-        let seen: Vec<String> = n.seen.keys().cloned().collect();
+        if self.net.is_none() {
+            return;
+        }
         self.talk(Hub::tick);
-        for id in seen {
+        self.dial_all();
+        self.later(Due::Tick, TICK_MS);
+    }
+
+    /// The ones whose names are found, and the ones that were reached before.
+    fn dial_all(&mut self) {
+        let Some(n) = &mut self.net else { return };
+        // (music with the screen off: the radio is not woken every time for a device that may be off all day)
+        let far = self.me.shell.on_screen() || n.rounds.is_multiple_of(places::SELDOM);
+        n.rounds += 1;
+        let places = self.places.ids().filter(|_| far);
+        let all: BTreeSet<String> = n.seen.keys().chain(places).cloned().collect();
+        for id in all {
             self.dial(&id);
         }
-        self.later(Due::Tick, TICK_MS);
     }
 
     /// `id` is dialled when that is this device's part, there is no way to it and none is on its way.
     fn dial(&mut self, id: &str) {
         let there = self.peers.iter().any(|p| p.id == id);
+        let wifi = self.reach.wifi();
         let Some(n) = &mut self.net else { return };
-        let Some(name) = n.seen.get(id).cloned() else { return };
-        let mine = n.door.is_none() || dials(&self.me.my_id, id);
-        if there || !mine || !n.dialing.insert(id.to_owned()) {
+        let name = n.seen.get(id).cloned();
+        let place = self.places.of(id).filter(|_| wifi);
+        let mine = n.door.is_none() || dials(&self.me.my_id, id) || place.is_some_and(|p| p.typed);
+        // (not where somebody was dialled who has not said yet who they are)
+        let place = place.map(|p| p.at).filter(|at| n.dialled.values().all(|to| to != at));
+        if there || !mine || name.is_none() && place.is_none() || !n.dialing.insert(id.to_owned()) {
             return;
         }
         let (me, id) = (self.me.clone(), id.to_owned());
         let run = Arc::downgrade(&n.lines);
         let calls = move || {
-            let s = me
-                .resolve(Service::Siren, &name)
-                .and_then(|to| Some((to, dial(to).ok()?)));
+            let by_name = name.is_some();
+            let found = name.and_then(|n| me.resolve(Service::Siren, &n));
+            let to = [found, place.filter(|at| found != Some(*at))].into_iter().flatten();
+            let s = to.into_iter().find_map(|to| Some((to, dial(to).ok()?)));
             me.post(move |d| {
                 let Some(n) = d.net.as_mut().filter(|n| n.is(&run)) else {
                     return;
@@ -1382,6 +1455,9 @@ impl Desk {
                 n.dialing.remove(&id);
                 if let Some((to, s)) = s {
                     d.open(s, Vec::new(), Some(to), None);
+                } else if !by_name && n.seen.contains_key(&id) {
+                    // (not there any more, and its name was found meanwhile)
+                    d.dial(&id);
                 }
             });
         };
@@ -1411,9 +1487,12 @@ impl Desk {
                     }
                     Said::Closed => {
                         n.lines.close(way);
-                        n.dialled.remove(&way);
+                        let to = n.dialled.remove(&way);
                         n.guests.remove(&way);
                         d.talk(|h, _| h.closed(way));
+                        if let Some(to) = to {
+                            d.try_failed(to);
+                        }
                     }
                 }
             });
@@ -1446,6 +1525,9 @@ impl Desk {
                     let way = self.hub.as_ref().and_then(|h| h.way_to(&id));
                     if let Some(g) = way.and_then(|w| self.net.as_mut()?.guests.get_mut(&w)) {
                         g.known();
+                    }
+                    if let Some(w) = way {
+                        self.reached(&id, w);
                     }
                     self.off.retain(|o| *o != id);
                     if self.off.is_empty() && self.problem.starts_with(CLOCK) {

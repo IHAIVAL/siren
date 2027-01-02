@@ -18,6 +18,7 @@ import com.oneuibook.siren.next.core.ffi.LinkShell
 import com.oneuibook.siren.next.core.ffi.OwnerTook
 import com.oneuibook.siren.next.core.ffi.OwnerWord
 import com.oneuibook.siren.next.core.ffi.Pairing
+import com.oneuibook.siren.next.core.ffi.Typed
 import com.oneuibook.siren.next.core.ffi.Parcel
 import com.oneuibook.siren.next.core.ffi.Peer
 import com.oneuibook.siren.next.core.ffi.PhoneSong
@@ -88,6 +89,11 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     val met: StateFlow<List<Met>> = known.met
     internal val reachFlow = MutableStateFlow(Reach())
     val reach: StateFlow<Reach> = reachFlow
+    /** Where the others can dial this device, as it is typed there ([reachAt]); null: they can't. */
+    val address: String? get() = reachFlow.value.port.takeIf { it > 0 }?.let { port -> runCatching { host.address }.getOrNull()?.hostAddress?.let { "$it:$port" } }
+    /** What became of the address typed last. */
+    val typed: StateFlow<Typed> get() = typedFlow
+    internal val typedFlow = MutableStateFlow<Typed>(Typed.Idle)
     override fun glyph(peer: Peer) = Outputs.sirenGlyph(peer.form)
     /** Looking for and talking to the others now. */
     val running: StateFlow<Boolean> = runningFlow
@@ -186,6 +192,11 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     fun cancelPairing() = core.cancelPairing()
     /** "새 그룹 만들기": a new secret here; every other device must be paired again. */
     fun newGroup() = core.newGroup()
+
+    /** "주소로 연결": [typed] is the [address] another device shows. False: that is none. */
+    fun reachAt(typed: String): Boolean = core.reachAt(typed.wire())
+    /** The page that showed what became of it is left. */
+    fun typedSeen() = core.typedSeen()
 
     // ---------------------------------------------------------------- running
 
@@ -338,6 +349,9 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         override fun remembered() = prefs.getString(PREF_REMOTE, null).orEmpty()
         override fun remember(remote: String) { prefs.edit().apply { if (remote.isEmpty()) remove(PREF_REMOTE) else putString(PREF_REMOTE, remote) }.apply() }
 
+        override fun places() = prefs.getString(PREF_PLACES, null).orEmpty()
+        override fun keepPlaces(places: String) = prefs.edit().putString(PREF_PLACES, places).apply()
+
         override fun announce(what: Service, name: String, port: UShort) = names.announce(what, name, port.toInt())
         override fun look(what: Service) = names.look(what)
         override fun quiet(what: Service) = names.quiet(what)
@@ -370,6 +384,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             }
             runningFlow.value = n.running
             reachFlow.value = Reach(n)
+            typedFlow.value = n.typed
             pairingFlow.value = n.pairing
             problemFlow.value = n.problem
             handover.told(n.passing, n.taking)
@@ -424,6 +439,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         const val PREF_NAME = "link_name"
         /** The device this one is the remote of, for when the app is opened again. */
         private const val PREF_REMOTE = "link_remote"
+        private const val PREF_PLACES = "link_places"
         const val PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
         /** Half-fetched files of songs sent here (in the cache). */
         const val PARTS = "link_songs"

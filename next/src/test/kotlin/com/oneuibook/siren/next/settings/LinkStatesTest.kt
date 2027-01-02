@@ -3,6 +3,11 @@ package com.oneuibook.siren.next.settings
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.net.ConnectivityManager
+import android.net.LinkAddress
+import android.net.LinkProperties
+import android.net.NetworkCapabilities
+import android.net.NetworkInfo
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -19,6 +24,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.LocalLook
@@ -26,6 +32,7 @@ import com.oneuibook.siren.next.core.ffi.NotSynced
 import com.oneuibook.siren.next.core.ffi.Peer
 import com.oneuibook.siren.next.core.ffi.SyncTrouble
 import com.oneuibook.siren.next.core.ffi.Syncing
+import com.oneuibook.siren.next.core.ffi.Typed
 import com.oneuibook.siren.next.link.Reach
 import com.oneuibook.siren.next.ui.Frames
 import org.junit.After
@@ -37,9 +44,15 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowNetwork
+import org.robolectric.shadows.ShadowNetworkCapabilities
+import org.robolectric.shadows.ShadowNetworkInfo
+import org.robolectric.shadows.ShadowToast
+import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -74,15 +87,15 @@ class LinkStatesTest {
     private fun settle(times: Int = 8) = repeat(times) { Snapshot.sendApplyNotifications(); Thread.sleep(15); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS); root(act.window.decorView)?.measureAndLayoutForTest() }
 
     /** The page as it is with these, drawn as [name]. */
-    private fun page(name: String, peers: List<Peer>, reach: Reach, sync: Syncing): List<String> {
-        link.peerFlow.value = peers; link.reachFlow.value = reach; app.share.flow.value = sync
+    private fun page(name: String, peers: List<Peer>, reach: Reach, sync: Syncing, typed: Typed = Typed.Idle): List<String> {
+        link.peerFlow.value = peers; link.reachFlow.value = reach; link.typedFlow.value = typed; app.share.flow.value = sync
         if (!::act.isInitialized) {
             act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
             act.setContent { Column(Modifier.fillMaxSize().background(LocalLook.current.bg).verticalScroll(rememberScrollState())) { LinkSettings(app.browse) } }
         }
         settle()
         // (the real link of this app speaks up too: what the test shows is what stays)
-        link.peerFlow.value = peers; link.reachFlow.value = reach; app.share.flow.value = sync
+        link.peerFlow.value = peers; link.reachFlow.value = reach; link.typedFlow.value = typed; app.share.flow.value = sync
         settle()
         val v = act.window.decorView
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }
@@ -125,6 +138,42 @@ class LinkStatesTest {
         val away = page("sync_away", emptyList(), with, stopped(NotSynced.CUT))
         says(away, str(R.string.link_sync_failed), str(R.string.link_sync_later))
         assertFalse("$away", str(R.string.link_sync_again) in away)
+    }
+
+    private fun tap(words: String) {
+        val n = nodes().first { words in words(it) }
+        assertTrue(generateSequence(n) { it.parent }.firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick)?.action }())
+        settle()
+    }
+
+    /** 주소로 연결 (user's spec 01-02 §9.1): where others can dial this device, and what becomes of an address typed here. */
+    @Test fun anAddressIsShownAndOneIsTyped() {
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        val wifi = ShadowNetwork.newInstance(7)
+        val props = LinkProperties().apply { setLinkAddresses(listOf("fe80::1/64", "192.168.0.12/24").map { ReflectionHelpers.callConstructor(LinkAddress::class.java, ReflectionHelpers.ClassParameter.from(String::class.java, it)) }) }
+        shadowOf(cm).apply {
+            addNetwork(wifi, ShadowNetworkInfo.newInstance(NetworkInfo.DetailedState.CONNECTED, ConnectivityManager.TYPE_WIFI, 0, true, NetworkInfo.State.CONNECTED))
+            setNetworkCapabilities(wifi, ShadowNetworkCapabilities.newInstance().also { shadowOf(it).addTransportType(NetworkCapabilities.TRANSPORT_WIFI) })
+            setLinkProperties(wifi, props)
+        }
+        val off = page("address_off", emptyList(), Reach(running = false), none)
+        assertFalse("nobody can dial it", str(R.string.link_address) in off)
+        val gone = Reach(running = true, looked = true, port = 41_234)
+        says(page("address", emptyList(), gone, none), str(R.string.link_address), "192.168.0.12:41234", str(R.string.link_by_address), str(R.string.link_not_found_note))
+
+        tap(str(R.string.link_by_address))
+        says(page("address_typing", emptyList(), gone, none), str(R.string.link_by_address_note), str(R.string.link_address_hint))
+        tap(str(R.string.link_connect))
+        assertTrue("no address: nothing is tried", link.typed.value == Typed.Idle && ShadowToast.getTextOfLatestToast() == str(R.string.link_address_bad))
+        nodes().firstNotNullOf { it.config.getOrNull(SemanticsActions.SetText)?.action }(AnnotatedString("192.168.0.30:5000 이에요"))
+        settle()
+        tap(str(R.string.link_connect))
+        assertTrue("its signs alone, and it is tried", link.typed.value != Typed.Idle)
+        says(page("address_trying", emptyList(), gone, none, Typed.Trying), str(R.string.link_address_trying), str(R.string.link_by_address))
+        val failed = page("address_failed", emptyList(), gone, none, Typed.Failed)
+        says(failed, str(R.string.link_address_failed))
+        assertFalse("the note that names this way is no help now", str(R.string.link_not_found_note) in failed)
+        says(page("address_reached", listOf(pc), gone, none, Typed.Reached("ROG Ally")), str(R.string.link_address_reached, "ROG Ally"))
     }
 
     @Test fun theLastTimeItWasTheSameIsKept() {

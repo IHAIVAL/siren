@@ -5,8 +5,8 @@ use siren_link::here::{Here, Play, Press, Queue};
 use siren_link::hub::{Heard, Hub, Out, Way};
 use siren_link::lane::{Lender, Lent, Trouble, What};
 use siren_link::link::{
-    About, GOT_MS, HELD_MS, IDLE_MS, Kept, LENT_MS, LOOK_MS, Link, MOVE_MS, NO_WORD_MS, Note, Pairing, Parcel,
-    ParcelState, Passing, QUIET_MS, START_MS, STATE_EVERY_MS, Service, Shell, Taking, UNSURE_MS,
+    About, GOT_MS, HELD_MS, IDLE_MS, Kept, LENT_MS, LOOK_MS, Link, MOVE_MS, NO_WORD_MS, Note, PROVE_MS, Pairing,
+    Parcel, ParcelState, Passing, QUIET_MS, START_MS, STATE_EVERY_MS, Service, Shell, Taking, Typed, UNSURE_MS,
 };
 use siren_link::net::Carrier;
 use siren_link::seal::{Seal, Talk};
@@ -53,6 +53,8 @@ struct World {
     tap: Mutex<Tap>,
     /// Whose remote each device is, as its app keeps it: that outlives the app.
     remembered: Mutex<BTreeMap<String, String>>,
+    /// And where each was reached.
+    places: Mutex<BTreeMap<String, String>>,
 }
 
 struct Device {
@@ -201,6 +203,15 @@ impl Shell for Of {
     fn remember(&self, remote: &str) {
         let d = self.get();
         d.world.remembered.lock().unwrap().insert(d.id.clone(), remote.into());
+    }
+    fn places(&self) -> String {
+        let d = self.get();
+        let all = d.world.places.lock().unwrap();
+        all.get(&d.id).cloned().unwrap_or_default()
+    }
+    fn keep_places(&self, places: &str) {
+        let d = self.get();
+        d.world.places.lock().unwrap().insert(d.id.clone(), places.into());
     }
     fn announce(&self, what: Service, name: &str, port: u16) {
         self.get()
@@ -4144,6 +4155,159 @@ fn strangers_that_say_nothing_stop_nobody() {
     a.link().far(Far::Toggle);
     b.until("the button", |b| !b.store.get().playback.playing);
     assert!(waits((&inside[0]).read(&mut [0])), "and the sixteen wait");
+}
+
+/// Some Wi-Fi hides the names: what was reached once is dialled where it was, also after both apps were closed.
+#[test]
+fn a_device_the_search_does_not_find_is_dialled_where_it_was() {
+    let w = Arc::<World>::default();
+    let ids = ["aaaaaaaa1", "bbbbbbbb2"];
+    let port = |d: &Device| d.link().now().port;
+    let first = in_reach(&w, ids[0], ids[1]);
+    let was = port(&first[1]);
+    first.iter().for_each(|d| d.link().stop());
+    drop(first);
+    // the one dialled opens its door where it was; the other dials as it starts, and tells nobody's name
+    let [a, b] = ids.map(|id| w.device(id, "Siren"));
+    for d in [&b, &a] {
+        d.allowed.store(true, SeqCst);
+        d.link().start();
+    }
+    assert_eq!(port(&b), was);
+    for (d, other) in [(&a, &b), (&b, &a)] {
+        d.until("the other in reach", |d| {
+            d.link().now().peers.iter().any(|p| p.id == other.id)
+        });
+    }
+
+    // it goes for a while: tried again with every tick, for as long as the link runs
+    b.link().stop();
+    a.until("alone", |a| a.link().now().peers.is_empty());
+    b.link().start();
+    let tick = |d: &Arc<Device>| {
+        let at = w.ms.load(SeqCst) + 15_000;
+        w.ms.store(at, SeqCst);
+        let due: Vec<_> = { d.timers.lock().unwrap().extract_if(.., |t| t.0 <= at).collect() };
+        due.iter().for_each(|(_, token)| d.link().due(*token));
+    };
+    tick(&a);
+    a.until("there again", |a| a.link().now().peers.len() == 1);
+
+    // without a network nobody is dialled
+    b.link().stop();
+    a.until("alone", |a| a.link().now().peers.is_empty());
+    a.link().wifi(false);
+    b.link().start();
+    tick(&a);
+    for _ in 0..200 {
+        w.works();
+    }
+    assert!(a.link().now().peers.is_empty());
+    a.link().wifi(true);
+    a.until("there again", |a| a.link().now().peers.len() == 1);
+}
+
+/// With the screen off and music on, where a device was is dialled once a minute, not four times.
+#[test]
+fn a_device_that_is_away_is_dialled_seldom_with_the_screen_off() {
+    let w = Arc::<World>::default();
+    let [a, b] = in_reach(&w, "aaaaaaaa1", "bbbbbbbb2");
+    let port = b.link().now().port;
+    let name = {
+        let all = w.announced.lock().unwrap();
+        all.iter().find(|x| x.1.ends_with(&b.id)).unwrap().1.clone()
+    };
+    b.link().stop();
+    a.link().lost(Service::Siren, name);
+    a.until("alone", |a| a.link().now().peers.is_empty());
+    a.plays_phone();
+    let there = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).unwrap();
+    there.set_nonblocking(true).unwrap();
+    let dialled = |ticks: usize| {
+        let mut n = 0;
+        for _ in 0..ticks {
+            w.ms.fetch_add(15_000, SeqCst);
+            let at = w.ms.load(SeqCst);
+            let due: Vec<_> = { a.timers.lock().unwrap().extract_if(.., |t| t.0 <= at).collect() };
+            due.iter().for_each(|(_, token)| a.link().due(*token));
+            for _ in 0..30 {
+                w.works();
+                // (and hung up on at once)
+                n += usize::from(there.accept().is_ok());
+            }
+        }
+        n
+    };
+    assert_eq!(dialled(4), 4);
+    a.on_screen.store(false, SeqCst);
+    assert_eq!(dialled(8), 2);
+    assert!(a.link().now().running);
+}
+
+/// 주소로 연결: where the search finds nothing, the user types where a device is.
+#[test]
+fn an_address_typed_reaches_a_device_of_the_group_and_no_other() {
+    let w = Arc::<World>::default();
+    // (the phone is the one to dial, by the ids; the one typed at does it all the same)
+    let [phone, pc, other] =
+        [("aaaaaaaa1", "S20"), ("bbbbbbbb2", "PC"), ("cccccccc3", "남의 탭")].map(|(id, n)| w.device(id, n));
+    *other.secret.lock().unwrap() = Some([9; 32].to_vec());
+    for d in [&phone, &pc, &other] {
+        d.allowed.store(true, SeqCst);
+        d.link().start();
+    }
+    let typed = |d: &Device| d.link().now().typed;
+    let at = |d: &Device| format!(" 127.0.0.1:{} ", d.link().now().port);
+    assert!(!pc.link().reach_at("127.0.0.1") && typed(&pc) == Typed::Idle);
+
+    assert!(pc.link().reach_at(&at(&phone)));
+    pc.until("tried", |d| typed(d) != Typed::Trying);
+    assert_eq!(typed(&pc), Typed::Reached("S20".into()));
+    phone.until("the PC in reach", |d| d.link().now().peers.len() == 1);
+    // typed once more, while it is in reach
+    assert!(pc.link().reach_at(&at(&phone)));
+    pc.until("tried", |d| typed(d) != Typed::Trying);
+    assert_eq!(typed(&pc), Typed::Reached("S20".into()));
+    pc.link().typed_seen();
+    assert_eq!(typed(&pc), Typed::Idle);
+
+    // one of another group answers, and is not heard
+    assert!(pc.link().reach_at(&at(&other)));
+    for _ in 0..200 {
+        w.works();
+    }
+    assert_eq!(typed(&pc), Typed::Trying);
+    let token = {
+        pc.timers
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|t| t.0 == w.ms.load(SeqCst) + PROVE_MS)
+            .max()
+            .unwrap()
+            .1
+    };
+    pc.link().due(token);
+    assert_eq!(typed(&pc), Typed::Failed);
+    assert_eq!(pc.link().now().peers.len(), 1);
+    assert!(other.link().now().peers.is_empty());
+    // and it is not tried again by itself
+    assert!(!w.places.lock().unwrap()[&pc.id].contains(at(&other).trim()));
+
+    // nobody is there
+    let nobody = at(&other);
+    other.link().stop();
+    assert!(pc.link().reach_at(&nobody));
+    pc.until("tried", |d| typed(d) != Typed::Trying);
+    assert_eq!(typed(&pc), Typed::Failed);
+
+    // the address is kept: after both went, the PC dials it by itself
+    phone.link().stop();
+    pc.until("alone", |d| d.link().now().peers.is_empty());
+    phone.link().start();
+    pc.link().stop();
+    pc.link().start();
+    pc.until("there again", |d| d.link().now().peers.len() == 1);
 }
 
 /// 새 그룹 만들기: what the way out of the group is for a device that was lost.

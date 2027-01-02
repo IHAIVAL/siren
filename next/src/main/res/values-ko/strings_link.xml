@@ -25,7 +25,15 @@
     <string name="link_at_not_found">이 Wi-Fi에서 찾지 못했어요</string>
     <string name="link_at_no_wifi">네트워크 연결을 기다리는 중</string>
     <string name="link_at_off">연결 안 됨</string>
-    <string name="link_not_found_note">찾지 못한 기기에서 Siren을 열어 보세요. 같은 Wi-Fi에서 열어 두었는데도 안 보이면, 공용이나 손님용 Wi-Fi처럼 기기끼리 서로 찾지 못하게 막는 Wi-Fi일 수 있어요.</string>
+    <string name="link_not_found_note">찾지 못한 기기에서 Siren을 열어 보세요. 같은 Wi-Fi에서 열어 두었는데도 안 보이면, 공용이나 손님용 Wi-Fi처럼 기기끼리 서로 찾지 못하게 막는 Wi-Fi일 수 있어요. 그럴 때는 \"주소로 연결\"을 써 보세요.</string>
+    <string name="link_address">이 기기의 주소</string>
+    <string name="link_by_address">주소로 연결</string>
+    <string name="link_by_address_note">기기가 안 보일 때 쓰세요. 그 기기의 설정 &gt; 내 Siren 기기에 보이는 \"이 기기의 주소\"를 입력하면 돼요. 다음부터는 저절로 그 주소로 찾아가요.</string>
+    <string name="link_address_hint">예: 192.168.0.12:41234</string>
+    <string name="link_address_bad">192.168.0.12:41234처럼 숫자와 포트를 함께 입력하세요.</string>
+    <string name="link_address_trying">그 주소로 연결하는 중…</string>
+    <string name="link_address_reached">%1$s에 연결했어요.</string>
+    <string name="link_address_failed">그 주소에 내 기기가 없어요. 그 기기에서 Siren을 열어 둔 채 주소를 다시 확인하세요. 한 번도 연결한 적 없는 기기라면 먼저 6자리 코드로 연결하세요.</string>
     <string name="link_note">플레이어의 출력 기기 목록에서 기기를 고르면 지금 재생(Spotify, YouTube Music, 공용 플레이리스트, 기기 곡)이 그 기기로 넘어가고 이 기기는 리모컨이 돼요. 같은 목록에서 이 기기를 고르면 다시 가져와요. 그 기기에 없는 곡 파일은 이 기기에서 받아 가며 재생하니, 듣는 동안 두 기기에서 Siren을 켜 두세요. 내용은 내 기기끼리 나눈 키로 암호화되고 서버 없이 같은 Wi-Fi 안에서만 오가요. 완전히 닫힌 Siren은 보이지 않아요.</string>
     <string name="link_problem">네트워크: %1$s</string>
     <string name="link_problem_clock">다른 기기와 시계가 1분 넘게 달라서 연결할 수 없어요. 두 기기의 날짜와 시간을 자동으로 맞춰 주세요.</string>
