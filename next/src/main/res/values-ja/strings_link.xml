@@ -13,6 +13,7 @@
     <string name="link_code_bad">他のデバイスに表示された6桁の数字を入力してください。</string>
     <string name="link_code_note">接続済みのデバイス(初めてならどれでも)で「デバイスを追加」を押し、表示された6桁の数字を3分以内に新しいデバイスに入力してください。同じWi-Fiにいる必要があります。コードは一度だけ使えるので、間違えたら作り直してください。一度接続したデバイスは接続されたままです。</string>
     <string name="link_this_device">このデバイス</string>
+    <string name="link_own_again">このデバイスで聴いていた曲に戻る: %1$s</string>
     <string name="link_name">名前</string>
     <string name="link_found">接続したデバイス</string>
     <string name="link_none_found">まだありません。同じWi-Fiで他のデバイスのSirenを開いてください。</string>

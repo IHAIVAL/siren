@@ -5,6 +5,7 @@ import com.oneuibook.siren.next.core.ffi.Added
 import com.oneuibook.siren.next.core.ffi.Far
 import com.oneuibook.siren.next.link.old.LinkSession
 import com.oneuibook.siren.next.link.old.LinkSong
+import com.oneuibook.siren.next.link.old.LinkWire
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.playback.PlayRouter
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
@@ -129,6 +130,39 @@ class LinkRemoteTest {
         a.link.remote.end(false)
         assertFalse(a.link.remote.on)
         assertEquals(OutputDevice.Kind.THIS_PHONE, a.store.value.output.kind)
+    }
+
+    /**
+     * User 01-02: "탭에서 로컬 틀다 잠깐 폰으로 스포티 가면 같이 따라올것이지 왜 지 혼자 남아있냐고". The one that began last is shown on
+     * this device too, which stops, whatever each of them plays; what played here is kept, and can be had back in the device list.
+     */
+    @Test fun whatBeginsOnAnotherSirenIsFollowed_andTheOwnSongIsKept() {
+        val a = app
+        val others = OldSirens(a)
+        val phone = others.device("bbbbbbbb2", "S20", "PHONE")
+        val e = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_YTM, "bbcdefghijk", "ytm:bbcdefghijk", "夜に駆ける", "YOASOBI", durationMs = 261_000)
+        assertTrue(a.mixed.restore(listOf("1", "p1", "0", "0", "0", e.uri).joinToString("\n"), UnifiedPlaylists.Playlist("p1", "괴꽃", tracks = listOf(e))))
+        a.store.update { it.copy(playback = it.playback.copy(playing = true)) }
+        assertFalse(a.link.remote.on)
+        assertEquals("", a.link.kept)
+
+        // (what a Siren of now says when something begins on it)
+        phone.hub.send(others.me, LinkWire.HERE, org.json.JSONObject().put("p", LinkWire.json(phone.hub.me.copy(title = "Idol", playing = true))
+            .put("source", "ytm").put("began", System.currentTimeMillis() + 1000)))
+        others.pump()
+        assertTrue(a.link.remote.on && a.link.remote.byItself)
+        phone.says(LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)), playing = true, atMs = System.currentTimeMillis()))
+        assertEquals("Idol", a.store.value.track!!.title)
+        assertEquals("夜に駆ける", a.link.kept)
+        assertTrue(a.link.trail.toString(), a.link.trail.any { "follows" in it })
+        // (the self test carries it, with no name of a device)
+        val said = com.oneuibook.siren.next.selftest.SelfTest.linkLines(a.link).third
+        assertTrue(said, "one playback, last" in said && "S20" !in said)
+
+        a.link.ownAgain()
+        assertFalse(a.link.remote.on)
+        assertEquals("夜に駆ける", a.store.value.track!!.title)
+        assertEquals("", a.link.kept)
     }
 
     /** User's spec 01-02 §13: whose remote this app is outlives the app, until the user ends that. */

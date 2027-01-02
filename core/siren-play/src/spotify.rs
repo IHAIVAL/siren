@@ -589,6 +589,10 @@ struct Vars {
     owed: Option<(i64, String, i64)>,
     suspect: Option<Suspect>,
     quiet_until: i64,
+    /// The in-app player has been silent since another Siren got the song, and so often it is asked whether a song it then
+    /// says it plays goes on.
+    rests: bool,
+    rest_looks: i32,
     last_logged: String,
     /// When the user last skipped or started a song, and that the in-app player has not come to it yet.
     last_user_skip: i64,
@@ -898,6 +902,8 @@ impl Spotify {
                 owed: None,
                 suspect: None,
                 quiet_until: NEVER,
+                rests: false,
+                rest_looks: 0,
                 last_logged: String::new(),
                 last_user_skip: NEVER,
                 user_skips: false,
@@ -1654,6 +1660,18 @@ impl Spotify {
         true
     }
 
+    /// What the in-app player said last is shown: it played while another device's song was.
+    pub(crate) fn show_player(self: &Arc<Self>) {
+        let (s, at) = {
+            let v = self.vars();
+            (v.last_page.clone().filter(|s| !v.yielded && !s.paused), v.page_at)
+        };
+        if let Some((s, mine)) = s.zip(self.shell.page().id) {
+            self.merge_page(s, mine, at);
+            self.ensure_ticker();
+        }
+    }
+
     /// A button sent to the in-app player must bring a state back.
     fn expect_state(self: &Arc<Self>) {
         let at = self.clock();
@@ -1672,14 +1690,23 @@ impl Spotify {
             return;
         };
         self.end_fade_in(&s);
-        let elsewhere = {
+        let remote = self.store.with(|s| s.output.kind == OutputKind::Siren);
+        let (elsewhere, came, look) = {
             let mut v = self.vars();
+            let (mut came, mut look) = (false, false);
             if !s.paused {
                 v.sound_at = now;
                 let went_on = |l: &PageState| !l.paused && l.track_id == s.track_id && s.position_ms > l.position_ms;
                 if v.last_page.as_ref().is_some_and(went_on) {
                     v.moved_at = now;
+                    // (it was silent since this device is a remote, and its song goes on now: somebody started it here)
+                    came = remote && !v.yielded && std::mem::take(&mut v.rests);
+                } else if remote && !v.yielded && v.rests && v.rest_looks < OUTSIDE_LOOKS {
+                    v.rest_looks += 1;
+                    look = true;
                 }
+            } else {
+                (v.rests, v.rest_looks) = (true, 0);
             }
             v.last_page = Some(s.clone());
             if v.heard.0 == s.track_id {
@@ -1702,8 +1729,17 @@ impl Spotify {
             if elsewhere {
                 v.lose_track();
             }
-            elsewhere.then(|| !s.paused && v.transfer_to.is_none())
+            (elsewhere.then(|| !s.paused && v.transfer_to.is_none()), came, look)
         };
+        if look {
+            self.later(OUTSIDE_LOOK_MS, |p| p.ask_state());
+        }
+        let tell = self.on_outside.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        if let Some(tell) = tell.filter(|_| came) {
+            self.shell
+                .log("started here from another device, while a remote".into());
+            tell(true);
+        }
         if let Some(took_over) = elsewhere {
             // (another device was playing and this one now plays: asked once who has it)
             if took_over {
@@ -2489,7 +2525,9 @@ impl Spotify {
         {
             let mut v = self.vars();
             v.quiet_until = now + QUIET_MS;
-            if v.last_page.as_ref().is_none_or(|l| l.paused) {
+            v.rests = v.last_page.as_ref().is_none_or(|l| l.paused);
+            v.rest_looks = 0;
+            if v.rests {
                 return;
             }
             v.last_command = now;

@@ -102,6 +102,7 @@ class PlayerMenus(
                 is Outputs.Row.ConnectNote -> e += MenuEntry(str(if (r.limited) R.string.output_limit else R.string.output_no_devices), kind = MenuEntry.Kind.NOTE)
                 Outputs.Row.FindBluetooth -> e += MenuEntry(str(R.string.output_find_bt), glyph = Glyph.BLUETOOTH) { pick(r) }
             }
+            app.link.kept.takeIf { it.isNotEmpty() }?.let { e += MenuEntry(str(R.string.link_own_again, it), BIcon.BACK) { app.link.ownAgain() } }
             if (spotify) e += MenuEntry(str(R.string.open_spotify_app), BIcon.LINK) { ItemMenu.openInSpotify(activity, "spotify:") }
             e
         }

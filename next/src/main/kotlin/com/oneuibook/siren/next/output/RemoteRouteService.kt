@@ -95,15 +95,19 @@ class RouterPhone(context: Context) : RemoteRoute.Phone {
     private val moves = object : MediaRouter2.TransferCallback() {
         override fun onTransfer(oldController: MediaRouter2.RoutingController, newController: MediaRouter2.RoutingController) {
             if (newController === router.systemController) {
-                // (01-02: written with Android's own word on why, FALLBACK being a change nobody chose; it is not yet acted on,
-                // as no phone has shown what One UI says for a pick in its panel)
-                if (oldController === held) told("the system's own output took over: " + when (newController.routingSessionInfo.transferReason) {
+                // (01-02: written with Android's own word on why, FALLBACK being a change nobody chose; it is acted on only where this
+                // device follows by itself, as no phone has shown what One UI says for a pick in its panel)
+                val why = newController.routingSessionInfo.transferReason
+                if (oldController === held) told("the system's own output took over: " + when (why) {
                     RoutingSessionInfo.TRANSFER_REASON_SYSTEM_REQUEST -> "asked by the system (its panel)"
                     RoutingSessionInfo.TRANSFER_REASON_APP -> "asked by this app"
                     else -> "nobody asked (fallback)"
                 })
                 // (the router lets the session go right after this)
-                if (oldController === held) { held = null; next = null; service?.notifySessionReleased(session); heard.left() }
+                if (oldController === held) {
+                    held = null; next = null; service?.notifySessionReleased(session)
+                    if (why == RoutingSessionInfo.TRANSFER_REASON_SYSTEM_REQUEST || why == RoutingSessionInfo.TRANSFER_REASON_APP) heard.left() else heard.fellBack()
+                }
                 return
             }
             held = newController

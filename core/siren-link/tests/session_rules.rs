@@ -128,19 +128,24 @@ fn a_new_play_on_a_remote_is_the_new_session_on_the_device_that_sounds() {
 /// The user taps another song in the moment in which the other device has not answered yet.
 #[test]
 fn a_song_started_while_the_one_before_goes_away_plays_on() {
-    let (w, a, b) = two();
-    a.play(songs(1..=9), 3, false);
-    w.pass(10_000);
-    w.hold(&b, &a);
-    a.picks(&b);
-    a.play(songs(21..=25), 0, false);
-    assert_eq!(a.sounds(), Some("21".into()));
-    w.release();
-    w.a_while();
-    w.pass(SETTLED_MS);
-    let all = w.sounding();
-    assert_eq!(all.len(), 1, "one sounds: {all:?}");
-    assert_eq!(all[0].1, "21", "what was asked for last");
+    for begun_there in [false, true] {
+        let (w, a, b) = two();
+        a.play(songs(1..=9), 3, false);
+        w.pass(10_000);
+        w.hold(&b, &a);
+        a.picks(&b);
+        if begun_there {
+            w.until("it plays there", || b.sounds().is_some());
+        }
+        a.play(songs(21..=25), 0, false);
+        assert_eq!(a.sounds(), Some("21".into()));
+        w.release();
+        w.a_while();
+        w.pass(SETTLED_MS);
+        let all = w.sounding();
+        assert_eq!(all.len(), 1, "one sounds: {all:?}");
+        assert_eq!(all[0].1, "21", "what was asked for last");
+    }
 }
 
 // ---- 2. the queue can always be brought back
@@ -368,10 +373,12 @@ fn one_device_sounds_wherever_the_song_goes() {
         goes(&w, &a, &b, &c);
         w.only(&c, "5");
         assert_eq!(a.shows().on, Some(c.id.clone()));
-        assert!(!b.is_remote());
+        // (the one that gave it follows too, by itself)
+        assert_eq!(b.shows().on, Some(c.id.clone()));
         goes(&w, &a, &c, &a);
         w.only(&a, "5");
-        assert!([&a, &b, &c].iter().all(|d| !d.is_remote()));
+        assert!(!a.is_remote());
+        assert!([&b, &c].iter().all(|d| d.shows().on.as_ref() == Some(&a.id)));
         // (songs end on the device that has it, and nowhere else)
         w.pass(SONG_MS);
         w.only(&a, "6");
@@ -450,20 +457,23 @@ fn a_device_without_the_song_has_no_say_in_it() {
     let (w, a, b, c) = three();
     a.play(songs(1..=12), 4, false);
     goes(&w, &a, &a, &b);
+    b.in_pocket(true);
     goes(&w, &a, &b, &c);
+    assert!(!b.is_remote());
     b.does(|b| b.seek(100_000));
     w.pass(SETTLED_MS);
     w.only(&c, "5");
     near(c.place(), SETTLED_MS, 5_000);
-    // (it plays something of its own: two people, two songs, and the remote stays with the one it has)
+    // (it plays something of its own: the playback is there now, and the others are its remotes)
     b.play(songs(20..=25), 0, false);
     b.skip();
     w.pass(SETTLED_MS);
-    let both = [(b.id.clone(), "21".to_owned()), (c.id.clone(), "5".to_owned())];
-    assert_eq!(w.sounding(), both);
-    assert_eq!((a.shows().song, a.shows().on), ("5".into(), Some(c.id.clone())));
-    a.toggle();
     w.only(&b, "21");
+    for d in [&a, &c] {
+        assert_eq!((d.shows().song, d.shows().on), ("21".into(), Some(b.id.clone())));
+    }
+    a.toggle();
+    assert_eq!(w.sounding(), []);
 }
 
 /// Two remotes, one thought: both users press ⏸ before either sees the other's.
@@ -578,7 +588,63 @@ fn a_move_that_fails_leaves_all_as_it_was() {
     w.finds(&b);
     w.pass(SETTLED_MS);
     w.only(&a, "5");
-    assert!(b.shows().song.is_empty());
+    assert!(
+        b.opens() == 0 && b.shows().on == Some(a.id.clone()),
+        "it follows, and never had it"
+    );
+}
+
+/// USER 01-02: "탭에서 로컬 틀다 잠깐 폰으로 스포티 가면 같이 따라올것이지 왜 지 혼자 남아있냐고". The tablet is silent and the phone's remote, and
+/// what it played is there again afterwards, whole and in its place, also when its app was closed meanwhile.
+#[test]
+fn a_device_that_follows_another_has_its_own_queue_again_afterwards() {
+    for (any, shuffled, closed) in [
+        (false, false, false),
+        (false, true, true),
+        (true, false, false),
+        (true, true, false),
+        (true, true, true),
+    ] {
+        let what = format!("any: {any}, shuffled: {shuffled}, closed: {closed}");
+        let (w, phone, tab) = two();
+        phone.in_pocket(true);
+        if any {
+            tab.play_any(&songs(1..=12), 4, shuffled);
+        } else {
+            tab.play(songs(1..=12), 4, shuffled);
+        }
+        w.pass(20_000);
+        let (was, row, mut opens) = (tab.shows(), tab.row(), tab.opens());
+        phone.in_pocket(false);
+        assert!(phone.is_remote(), "{what}");
+        phone.play(songs(21..=25), 0, false);
+        w.until("it plays on the phone", || phone.opens() > 0);
+        w.pass(SETTLED_MS);
+        w.only(&phone, "21");
+        assert_eq!(
+            (tab.shows().song, tab.shows().on),
+            ("21".into(), Some(phone.id.clone())),
+            "{what}"
+        );
+        if closed {
+            tab.restarts();
+            opens = tab.opens();
+            w.pass(SETTLED_MS);
+            assert!(tab.is_remote(), "{what}");
+        }
+        // (songs end on the phone, and nothing of that starts anything on the tablet)
+        w.pass(SONG_MS);
+        w.only(&phone, "22");
+        assert_eq!(tab.opens(), opens, "{what}");
+
+        tab.own_again();
+        w.pass(SETTLED_MS);
+        w.only(&tab, &was.song);
+        assert_eq!((tab.row(), tab.shows().next), (row, was.next), "{what}");
+        near(tab.place(), was.ms + SETTLED_MS, KEPT_MS);
+        assert_eq!(phone.shows().on, Some(tab.id.clone()), "{what}");
+        assert_eq!(w.sounded_together(), [], "{what}");
+    }
 }
 
 /// The other device was set to shuffle when the song came.

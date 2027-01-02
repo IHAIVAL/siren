@@ -135,7 +135,7 @@ fn on_ytm(y: YtmRow, e: &Entry) -> Entry {
 }
 
 impl Brain {
-    fn perform(&mut self, what: Vec<Do>) {
+    pub(crate) fn perform(&mut self, what: Vec<Do>) {
         for d in what {
             match d {
                 Do::PlayPhone { song, after } => self.dispatch(|b| b.play_entries(song, after)),

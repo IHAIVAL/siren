@@ -85,6 +85,7 @@ impl Desk {
                 self.wake();
             }
         }
+        self.begins();
         self.tell_of_me();
         self.started();
         self.song_changed();
@@ -293,6 +294,7 @@ impl Desk {
             self.gave = Some(h);
             self.later(Due::NoWord, NO_WORD_MS);
         }
+        self.follow();
     }
 
     /// Something was started here while the other device was asked to take the song before: that stays, and the old one is not
@@ -304,6 +306,7 @@ impl Desk {
             return;
         }
         self.talk(|hub, now| hub.cmd(to, "yield", 0, 0, now));
+        self.is_to_stop(to);
         if h.why == Why::Picked {
             self.talk(|hub, now| hub.watch(to, false, now));
         }
@@ -332,6 +335,7 @@ impl Desk {
         self.unsure = Some(h);
         self.later(Due::Unsure, UNSURE_MS);
         self.came_after_all();
+        self.follow();
     }
 
     /// The song did get to the other device, and only its answer was lost with the way: back in reach it plays it, and it
@@ -404,6 +408,7 @@ impl Desk {
         if self.hub.is_none() {
             return;
         }
+        self.by_hand();
         if self.remote.is_some() {
             self.move_to(to);
             return;
@@ -414,7 +419,28 @@ impl Desk {
     }
 
     pub(super) fn attach(&mut self, to: Peer) {
-        self.end_remote(true);
+        self.by_hand();
+        self.switch_to(to);
+        if let Some(r) = &mut self.remote {
+            r.by_itself = false;
+        }
+    }
+
+    /// The remote of `to`, of whichever it was before.
+    pub(super) fn switch_to(&mut self, to: Peer) {
+        self.forget_remote();
+        self.moving = None;
+        self.cancel(Due::MoveFailed);
+        if let Some(r) = self.remote.as_mut().filter(|r| r.peer.id != to.id) {
+            let (id, lost) = (r.peer.id.clone(), r.lost);
+            // (what was heard of that one is not of this one)
+            (r.last, r.shown) = (None, None);
+            if !lost {
+                self.talk(|h, now| h.watch(&id, false, now));
+            }
+        } else if self.remote.is_none() {
+            self.keep_own(&to);
+        }
         self.begin_remote(to, None);
     }
 
@@ -583,7 +609,10 @@ impl Desk {
                     self.not_started_any_more(&c);
                 }
             }
-            "yield" if self.sounds_here() => self.me.here.press(Press::Toggle),
+            "yield" if self.sounds_here() => {
+                self.me.here.press(Press::Toggle);
+                self.gave_way();
+            }
             "volume" => self.set_volume(arg.clamp(0, 100) as i32),
             "back" => {
                 // (handed over as any song: this device is empty once the other answers)
@@ -654,6 +683,7 @@ impl Desk {
     pub(super) fn start_here(&mut self, s: Session, tapped: bool, came: Option<Came>, from: Option<&str>) {
         // (what came before this is of no account any more, here or there)
         self.came_out(true);
+        self.is_to_begin();
         self.forget_remote();
         (self.unsure, self.gave, self.sent_back) = (None, None, None);
         self.went_on = None;
@@ -1026,10 +1056,12 @@ impl Desk {
         self.turn += 1;
         self.sought.clear();
         self.me.here.empty();
+        self.is_silent();
         let id = to.id.clone();
         match &mut self.remote {
             Some(r) => {
-                if r.peer.id != id {
+                let same = r.peer.id == id;
+                if !same {
                     r.volume = Volume::NONE;
                     (r.whole, r.asking, r.held) = (None, None, None);
                     r.asked.clear();
@@ -1037,6 +1069,8 @@ impl Desk {
                 }
                 r.peer = to.clone();
                 r.lost = false;
+                // (the one that is picked; who follows says so after this)
+                r.by_itself &= same;
             }
             None => {
                 self.remote = Some(Remote {
@@ -1051,6 +1085,7 @@ impl Desk {
                     shown: None,
                     playing_from: 0,
                     volume: Volume::NONE,
+                    by_itself: false,
                 });
             }
         }
@@ -1080,6 +1115,7 @@ impl Desk {
             r.last = Some(s);
             r.shows(&shown, now.clock);
         }
+        self.may_end();
     }
 
     /// Shown at once, before the other device answers with its own state.
@@ -1336,7 +1372,8 @@ impl Desk {
     fn play_far(&mut self, s: Option<Session>) {
         let Some(s) = s else { return };
         let what = s.told();
-        let Some(r) = &self.remote else {
+        let here = self.plays_new_here();
+        let Some(r) = &mut self.remote else {
             // (it was one when this was tapped: the queue has come back meanwhile)
             self.me
                 .shell
@@ -1362,7 +1399,15 @@ impl Desk {
             self.end_remote(false);
             self.me.shell.say(Note::CameBack(name));
             self.start_here(s, true, None, None);
+        } else if here {
+            self.me
+                .shell
+                .log(format!("link pick {what}: plays here, this device followed by itself"));
+            self.end_remote(true);
+            self.start_here(s, true, None, None);
         } else {
+            // (from now on it is the one this user plays on)
+            r.by_itself = false;
             let to = r.peer.clone();
             let asked = if to.went {
                 ""
@@ -1415,11 +1460,9 @@ impl Desk {
         let plays = self.remote.as_ref().and_then(|r| r.plays(wall));
         match (self.peer(to), plays) {
             (Some(p), Some(s)) if to != self.me.my_id => self.begin_remote(p, Some(s)),
-            (Some(p), None) if to != self.me.my_id => {
-                self.end_remote(false);
-                self.attach(p);
-            }
-            _ => self.end_remote(false),
+            (Some(p), None) if to != self.me.my_id => self.switch_to(p),
+            // (not in reach from here: what this device had is its own again)
+            _ => self.end_as(false, to != self.me.my_id),
         }
     }
 
@@ -1442,6 +1485,7 @@ impl Desk {
             s.playback.reported_at_ms = clock;
             s.playback.playing = false;
         });
+        self.may_end();
         self.me.shell.say(Note::Lost(name));
     }
 
@@ -1459,6 +1503,9 @@ impl Desk {
         if self.remote.is_none() && self.plays_elsewhere(&p) {
             self.forget_remote();
         } else {
+            if self.remote.is_none() {
+                self.keep_own(&p);
+            }
             self.begin_remote(p, None);
         }
     }
@@ -1531,6 +1578,7 @@ impl Desk {
         let same = self.peer(&w.from).is_some_and(|p| p.playing && p.title == w.title);
         if soon && same && self.sounds_here() {
             self.talk(|h, now| h.cmd(&w.from, "yield", 0, 0, now));
+            self.is_to_stop(&w.from);
         }
     }
 
@@ -1562,6 +1610,11 @@ impl Desk {
     }
 
     pub(super) fn end_remote(&mut self, tell: bool) {
+        self.end_as(tell, false);
+    }
+
+    /// `back`: what was put by when this device became a remote stands here again, paused; else something else plays next.
+    pub(super) fn end_as(&mut self, tell: bool, back: bool) {
         self.forget_remote();
         let Some(r) = self.remote.take() else { return };
         self.me.is_remote.store(false, Release);
@@ -1579,6 +1632,13 @@ impl Desk {
             s.playback.playing = false;
             s.quality = None;
         });
+        self.cancel(Due::Unfollow);
+        match self.kept.take() {
+            Some(_) if back => self.me.here.bring_back(),
+            Some(_) => self.me.here.forget_put_by(),
+            None => {}
+        }
+        self.shows_others(!back);
         self.tell_of_me();
     }
 }
