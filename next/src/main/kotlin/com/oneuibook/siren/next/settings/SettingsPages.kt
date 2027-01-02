@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,6 +51,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -515,6 +519,25 @@ fun Toggle(icon: BIcon, title: String, on: Boolean, onChange: (Boolean) -> Unit)
     GroupRow(title, icon) { OneUiSwitch(on, onChange) }
 }
 
+/** A row that picks one of a few short [names] at its end, a [note] under its title. Where the title has no room left beside them (a narrow window, large letters) they stand under it, across the row. */
+@Composable
+internal fun PickRow(icon: BIcon, title: String, note: String, names: List<Int>, picked: Int, onPick: (Int) -> Unit) {
+    Layout({
+        GroupRow(title, icon, note) { }
+        Chips(names, picked, Modifier.width(IntrinsicSize.Max), quiet = true, onPick = onPick)
+    }, Modifier.fillMaxWidth()) { ms, c ->
+        val end = 18.dp.roundToPx()
+        val own = ms[1].maxIntrinsicWidth(Constraints.Infinity)
+        val beside = c.maxWidth - own - end
+        val aside = beside >= ms[0].maxIntrinsicWidth(Constraints.Infinity) || beside >= (66.dp + 190.sp.toDp()).roundToPx()
+        val row = ms[0].measure(Constraints.fixedWidth(if (aside) beside else c.maxWidth))
+        val pick = ms[1].measure(if (aside) Constraints.fixedWidth(own) else Constraints.fixedWidth(c.maxWidth - 2 * end))
+        val gap = 8.dp.roundToPx()
+        if (aside) maxOf(row.height, pick.height + gap).let { h -> layout(c.maxWidth, h) { row.place(0, (h - row.height) / 2); pick.place(beside, (h - pick.height) / 2) } }
+        else layout(c.maxWidth, row.height + pick.height + gap) { row.place(0, 0); pick.place(end, row.height) }
+    }
+}
+
 @Composable
 private fun Appearance(m: BrowseModel) {
     val theme by m.app.theme.collectAsState()
@@ -614,19 +637,13 @@ private fun NavBar(m: BrowseModel) {
     Group(stringResource(R.string.nav_behavior)) {
         Toggle(BIcon.CHEVRON_UP, stringResource(R.string.nav_collapse), collapses) { nav.setCollapses(it) }
         Toggle(BIcon.LIST, stringResource(R.string.nav_names), Looks.navNames) { Looks.set(m.prefs, Looks.NAV_NAMES, it) }
+        // (user 2027-01-02 "cider처럼 pc보기를 끄기 오토 강제로 설정할수 있게", of three rows: "공간 낭비 아닌가? 한줄에 토글로 합치기"; asked where a window can have it)
+        LocalPreviewHost.current?.win?.takeIf(com.oneuibook.siren.next.layout.LibraryColumn::offered)?.let { win ->
+            PickRow(BIcon.COLUMN, stringResource(R.string.pc_view), stringResource(R.string.pc_view_note), listOf(R.string.pc_view_off, R.string.pc_view_auto, R.string.pc_view_always),
+                Looks.pcView(win.displayLong, win.displayShort).ordinal) { Looks.setPcView(m.prefs, com.oneuibook.siren.next.layout.PcView.entries[it]) }
+        }
     }
     Caption(stringResource(R.string.nav_collapse_note))
-    // (user 2027-01-02 "cider처럼 pc보기를 끄기 오토 강제로 설정할수 있게": asked where a window can have it)
-    LocalPreviewHost.current?.win?.takeIf(com.oneuibook.siren.next.layout.LibraryColumn::offered)?.let { win ->
-        Group(stringResource(R.string.pc_view)) {
-            listOf(R.string.pc_view_off, R.string.pc_view_auto, R.string.pc_view_always).forEachIndexed { i, name ->
-                if (i > 0) GroupSeparator()
-                val v = com.oneuibook.siren.next.layout.PcView.entries[i]
-                Option(stringResource(name), Looks.pcView(win.displayLong, win.displayShort) == v) { Looks.setPcView(m.prefs, v) }
-            }
-        }
-        Caption(stringResource(R.string.pc_view_note))
-    }
     Group(stringResource(R.string.nav_side)) {
         Option(stringResource(R.string.nav_side_left), left) { nav.setSearchLeft(true) }
         GroupSeparator()

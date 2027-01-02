@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +101,7 @@ class SettingsRegroupTest {
             v.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 60, android.view.MotionEvent.ACTION_UP, c.x, c.y, 0))
             settle()
         }
+        fun boxOf(text: String) = nodes().first { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } }.let { androidx.compose.ui.geometry.Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
         private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
     }
 
@@ -337,6 +339,24 @@ class SettingsRegroupTest {
         } finally {
             pcView(f.model.prefs, null)
             ctl.pause().stop().destroy(); ShadowLooper.idleMainLooper()
+        }
+    }
+
+    /** It is one row ("한줄에 토글로 합치기"): its three stand beside the name; under it, all across, where there is no room for them (a narrow window, large letters). */
+    @Test fun aRowThatPicksHasItsChoicesBesideItsNameOrUnderIt() {
+        for ((w, scale, aside) in listOf(Triple(668f, 1f, true), Triple(668f, 1.6f, true), Triple(324f, 1f, false), Triple(324f, 1.6f, false), Triple(324f, 2f, false))) {
+            val ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup(); val act = ctl.get()
+            try {
+                act.setContent { val d = androidx.compose.ui.platform.LocalDensity.current
+                    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, scale)) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.requiredWidth(w.dp)) {
+                        PickRow(com.oneuibook.siren.next.browse.BIcon.COLUMN, act.getString(R.string.pc_view), act.getString(R.string.pc_view_note), listOf(R.string.pc_view_off, R.string.pc_view_auto, R.string.pc_view_always), 1) { } } } }
+                val s = Shown(act); s.settle(); val what = "$w, $scale"
+                val name = s.boxOf(act.getString(R.string.pc_view)); val note = s.boxOf(act.getString(R.string.pc_view_note)); val three = listOf(R.string.pc_view_off, R.string.pc_view_auto, R.string.pc_view_always).map { s.boxOf(act.getString(it)) }
+                assertEquals("$what: one line $three", 1, three.map { Math.round(it.center.y) }.toSet().size)
+                for ((a, b) in three.zipWithNext()) assertTrue("$what: $a $b", a.right < b.left)
+                if (aside) assertTrue("$what: beside $name $note $three", three[0].left > maxOf(name.right, note.right) && three[0].center.y in name.top..note.bottom)
+                else assertTrue("$what: under $note $three", three[0].top > note.bottom)
+            } finally { ctl.pause().stop().destroy(); ShadowLooper.idleMainLooper() }
         }
     }
 
