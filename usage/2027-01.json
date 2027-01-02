@@ -1,0 +1,14 @@
+{
+ "month": "2027-01",
+ "usd": 0.166,
+ "summaries": 1,
+ "days": {
+  "2027-01-02": {
+   "reports": 1,
+   "models": {
+    "SM-F956N": 1
+   }
+  }
+ },
+ "alerts": {}
+}
