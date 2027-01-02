@@ -188,6 +188,9 @@ class SpotifyBrowse(private val api: SpotifyApi, dir: File, private val now: () 
      */
     fun webOnly(path: String): JSONObject? = answer(path) { core.webOnly(path.wire(), it) }
 
+    /** [path] as the developer API has it at this moment, or its error; what is kept is neither used nor changed. Off the main thread. */
+    fun live(path: String): JSONObject = api.call("GET", path)
+
     /** Spotify's own radio playlist for a song or artist uri (the web player's "Go to song radio"), or null. Off the main thread. */
     fun radio(seedUri: String): String? = core.radio(seedUri.wire())
 

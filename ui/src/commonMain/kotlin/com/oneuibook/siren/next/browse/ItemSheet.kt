@@ -498,7 +498,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
 @Composable
 private fun StandInAsk(menu: ItemMenu, a: ItemMenu.Ask) {
     var yes by remember(a) { mutableStateOf(false) }
-    Sheet(key = "ask:" + a.hashCode(), title = a.title, subtitle = a.subtitle, art = a.art, onClose = { if (menu.asking === a) menu.answer(yes) }) { dismiss ->
+    Sheet(key = "ask:" + a.hashCode(), title = a.title, subtitle = a.subtitle, art = a.art, onClose = { if (menu.asking === a) menu.answer(yes) }, lines = 4) { dismiss ->
         SheetRow(a.yes, a.icon) { yes = true; dismiss() }
         SheetRow(a.no, BIcon.CLOSE) { dismiss() }
     }
@@ -623,11 +623,11 @@ internal fun MenuSheet(key: String, title: String, subtitle: String, art: String
  * on the queue panel's spring, at the finger's speed where one lets it go, and a flick down closes it however short
  * (docs/SMALL_MOTION_PLAN.md 3, user 12-23 on the film). [wide]: there is much to read or write in it, for a PC's window.
  * [rolls]: the rows are scrolled as a whole; where not, they have all of the room and what scrolls is in them. [titled]: the
- * head says what it is; a low window has the handle alone. [onLeave]: it starts to go, whichever way; [onClose]: it is gone
+ * head says what it is, its [subtitle] in [lines] at most; a low window has the handle alone. [onLeave]: it starts to go, whichever way; [onClose]: it is gone
  * (docs/SHARE_POPUP_PLAN.md 2).
  */
 @Composable
-internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean = false, rolls: Boolean = true, titled: Boolean = true, onLeave: () -> Unit = {},
+internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean = false, rolls: Boolean = true, titled: Boolean = true, onLeave: () -> Unit = {}, lines: Int = 1,
                    rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
     // (a PC's window asks in its middle)
     LocalDesk.current?.let { it.Ask(key, title, subtitle, art, onClose, wide, rows); return }
@@ -699,7 +699,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
                     Column(Modifier.weight(1f)) {
                         BasicText(title, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = text), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (subtitle.isNotEmpty()) BasicText(subtitle, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 14.sp, color = text2),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            maxLines = lines, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (titled) Box(Modifier.fillMaxWidth().height(1.dp).background(if (look.dark) Color(0x26FFFFFF) else Color(0x1F000000)))

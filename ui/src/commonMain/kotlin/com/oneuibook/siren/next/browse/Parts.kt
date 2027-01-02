@@ -593,6 +593,8 @@ fun TrackRow(
     plays: BrowseItem = it,
     /** What it says of the song besides, where its page is wide enough ([songCols]). */
     cols: SongCols = SongCols.NONE,
+    /** The page's songs are edited: its box and handle ([SongEdit]). */
+    edit: RowEdit? = null,
 ) {
     val look = LocalLook.current
     val menu = LocalItemMenu.current
@@ -610,7 +612,8 @@ fun TrackRow(
     // (plan 4: a server's song dims while its server isn't there)
     val faint = if (isAway(plays.id)) aheadAlpha(YtmFallback.Ahead.CANT) else aheadAlpha(ahead)
     val way = LocalRowWay.current
-    Row(Modifier.fillMaxWidth().then(way?.width ?: Modifier).pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
+    Row(Modifier.fillMaxWidth().then(way?.width ?: Modifier).then(edit?.row ?: Modifier).pressable(Press.ROW, onClick, onLong = more.takeIf { edit == null })
+        .padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null || edit != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) Box(Modifier.size(26.dp, 44.dp), contentAlignment = Alignment.Center) {
             if (active) PlayingBars(now!!.playing, look.accent, Modifier.size(26.dp, 44.dp))
@@ -640,7 +643,7 @@ fun TrackRow(
             if (cols.album) AlbumCell(it.albumName, cols, (way?.album ?: Modifier).alpha(faint))
             LikedMark(liked, cols, way, say = "liked")
             if (cols.length) LengthCell(it.durationMs, way?.time ?: Modifier)
-            if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f)
+            EditTail(edit) { if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f) }
         }
     }
 }
