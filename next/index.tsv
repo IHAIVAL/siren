@@ -157,3 +157,4 @@
 230	26.1229.4	74e4558	2026-12-29T04:50:43Z	siren-26.1229.4-b230-74e4558.apk	26.1229.4: 버전과 문서
 236	26.1229.5	9c2e511	2026-12-29T13:50:56Z	siren-26.1229.5-b236-9c2e511.apk	26.1229.5: the player's Back in a function of its own (PlayerScreen was 10,071 code units, over the 10,000 the phone compiles)
 239	27.0102.1	c9db4e0	2027-01-02T04:06:02Z	siren-27.0102.1-b239-c9db4e0.apk	27.0102.1: the PC's stand-in of the phone's main thread for the shared tests; update-check starts from the last test build given (b236, 9c2e51172)
+242	27.0102.2	70196a9	2027-01-02T07:41:42Z	siren-27.0102.2-b242-70196a9.apk	27.0102.2: a queue's row is counted once in its test, however many words it asks for; PC view in the notes
