@@ -61,6 +61,34 @@
 [실기기]
 - [ ] 커버를 길게 눌러 곡 목록: ⋮가 하나인지, 열고 닫을 때 ⋮가 튀지 않는지
 
+## 기기 아이콘: 헤드폰이 이어폰으로 나오던 것, 새 그림 셋 (브랜치 `claude/project-thread-vfyfxq`, 26.1229.5 `ee4cfc27c` 위)
+
+사용자 01-02 11:55 KST부터. 빌드에 아직 없음. **실기기에서 본 적 없음.**
+- **"px8s2 쓰는대 이어폰으로 나오더라고"**: 헤드폰을 이름 목록으로만 알아보고 목록에 없는 블루투스는 모두(스피커와 차도) 이어버드로 그렸음. 이제 이름, 기기가 스스로 말하는 블루투스 종류(`output/BtForms.kt`), 그다음은 헤드폰. 사용자가 이름을 바꾼 기기는 원래 이름도 봄. 규칙은 DESIGN.md "연결한 출력의 아이콘".
+  - 같이 고쳐진 것: 헤드폰 이름이 먼저라 `WF-1000XM5`, `Beats Studio Buds`, `Bose QuietComfort Earbuds`가 헤드폰으로 나왔음.
+  - 남는 한계: 이름으로 알 수 없는 이어폰은 이제 헤드폰으로 나옴(전에는 반대). Px8 S2가 어떤 종류라고 말하는지는 읽어 본 적 없음(이름으로 맞음).
+- **새 그림**: USB DAC, 이어버드, 차량(`Glyph.CAR`). 사용자가 A1, B1, C1을 고름. 차량은 블루투스(종류나 차 이름), Spotify Connect의 Automobile, Android Auto가 켜져 이 기기의 소리가 차로 갈 때. 블루투스가 "핸즈프리"라고만 하는 차는 이름에 차 회사가 있어야 앎.
+- 바뀐 테스트: `OutputsTest`의 "Some Speaker"는 이어버드 → 스피커(요청한 동작). 더한 것: `OutputsTest.headphonesAreNotDrawnAsEarbuds`, `BtFormsTest`(4), `CarSessionTest.theCarIsTheOutputWhileItIsOn`.
+- 돌린 것: output 패키지, CarSessionTest, UnplugAppTest, StripOutCentreTest, DeviceMenuShellTest 통과. 전체와 PC(`desktop/`, `Outputs.kt`와 그림을 같이 씀)는 돌리지 않음.
+
+[실기기]
+- [ ] Px8 S2로 들을 때 재생 바, 플레이어, 기기 메뉴, 음질 메뉴에 모두 헤드폰
+- [ ] 블루투스 차와 Android Auto에서 차량 그림
+
+## 그리는 도중에 가사 바탕을 흐리지 않음 (2027-01-02, 요구서 A2 단계, 브랜치 `claude/project-thread-5xzbv3`, `claude/release-26.1229.5` `ee4cfc27c` 위)
+
+새 라이브러리, 권한, 문자열, 버전 올림 없음. **실기기에서 본 적 없음: 프레임 기록이 오기 전에는 끊김이 나아졌다고 적지 않음.**
+
+- 지금까지: 가사·대기열의 흐린 커버 바탕(`look/Poured`)이 그 자리에 없으면 `look/Stage.poured`가 그리는 도중, 메인 스레드에서 만들었음. 미리 만들어 둔 것(`Poured.ahead`)이 있으면 일어나지 않고, 미리 만든 것이 아직 없을 때만 일어남. 실제 플레이어 테스트에서 미리 만든 것을 지우고 밟으면 가사 열기 1번, 전체 창으로 1번, 분할로 2번.
+- 이제: 그리는 쪽은 만들지 않고 `Poured.ask`로 작업 스레드에 맡김. 그리는 쪽이 기다리는 것이 미리 만드는 것보다 먼저이고, 같은 커버·같은 자리는 몇 번을 물어도 한 번만 만듦. 다 되면 물어본 화면이 다시 그려짐.
+- 올 때까지의 모양: 같은 커버의 다른 자리 그림이 있으면 그것을 지금 자리에 맞춰 그림(시험 그림에서 제 그림과 평균 255 중 1.1 차이). **하나도 없으면 앨범 바탕만** 보임(평균 27.6 차이). 테스트에서는 움직임 하나에 한두 번의 그리기뿐이고 모두 그 바탕이 아직 거의 안 보이는 첫 장면이었음.
+- 계획과 다르게 한 것: 공유 그림(`Stage(still = true)`, `share/ShareCard`)은 그대로 그 자리에서 만듦. 작업 스레드에서 한 번만 그리는 그림이라 나중에 다시 그릴 수 없고, 화면을 멈추지 않음.
+- 프레임 기록의 `lyrics rasters` 줄 끝에 `drawn before their page was there: N on a neighbour's, M on none`. `of them while drawing`은 이제 늘 0이어야 함.
+- 테스트: `StagePouredTest` 3개 추가, `PouredAheadTest` 2개 추가(미리 만든 것 없이 가사·대기열·분할↔전체·닫기·열기·다음 곡). 옛 코드에서 실패하는 것을 먼저 봄.
+- 돌린 것: 폰 단위·동작 전체, PC는 `PcShellTest`. 이 변경 때문으로 보이는 실패 없음. 고치기 전 코드에서도 실패하는 것: `CiderMotionFoldColumnTest`와 `…WideTest`의 `theRowSaysTheSoundWhole`, `SidePaneShellTest.aPageBesideItEndsBesideIt`, `LyricsShotTest.pageAndPreview`, `SidewaysHandleTest`, `BehaviourTest`(태블릿 S13). `FlipShrinkArtTest`와 `SidePaneShellTest.backShutsIt`는 한 번 실패하고 다시 돌리면 통과.
+- 남은 것(이 단계 밖, 제안): 앨범 면으로 뒤집을 때의 커버 흐림(`Stage.soft`, `spill`)과 앨범 바탕이 아직 없을 때의 임시 바탕(`Stage.immBg`)도 없으면 그리는 도중에 만듦.
+- [실기기] 식은 폴드 울트라에서 가사와 플레이어를 몇 번 여닫고 곡을 넘긴 뒤 프레임 기록 한 번: `of them while drawing 0`인지, `on none`이 몇인지.
+
 ## 26.1229.5: 정식 배포 준비 (브랜치 `claude/release-26.1229.5` = `awcdnj` `ae35d070` + `amisbd` `fdc911f5` + `claude/aside-relayout`)
 
 사용자의 Windows PC에서 한 세션(Cline, 로컬 저장소 `C:\dev\siren`, push는 사용자의 gh 로그인). 이 PC에는 Rust가 없어 빌드와 테스트는 모두 GitHub Actions에서 함. **아래는 모두 실기기에서 본 적 없음.**
