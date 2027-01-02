@@ -25,6 +25,9 @@ internal class SongName(title: String, artist: String) {
     private val title = Name(title)
     private val artist = Name(artist)
 
+    /** The title has [other] in it, from the start of a word. */
+    fun says(other: String): Boolean = SongTerm.of(other)?.let { title.at(it.whole) >= 0 } == true
+
     /** How well the song fits: 0 its title is the term, 1 begins with it, 2 has it, 3 its artist has it, 4 title and artist have its words; null: not at all. */
     fun rank(q: SongTerm): Int? {
         val t = title.at(q.whole)

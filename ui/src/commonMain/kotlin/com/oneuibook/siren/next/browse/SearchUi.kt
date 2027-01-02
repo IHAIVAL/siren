@@ -64,9 +64,9 @@ class Found(
         SearchKind.VIDEOS -> videos
     }
 
-    /** The top result for the term [q] typed: the source's own, else an artist or album named just so, else the first song; none that stands on the page already ([had]). */
+    /** The top result for the term [q] typed: the source's own (the artist's recording for a stranger's upload of it, [SearchOwn]), else an artist or album named just so, else the first song; none that stands on the page already ([had]). */
     fun best(q: String, had: (Hit) -> Boolean = { false }): Hit? =
-        top?.let { u -> (artists + songs + albums + playlists + videos + shows + books).firstOrNull { it.item.uri == u } }?.takeUnless(had)
+        top?.let { u -> (artists + songs + albums + playlists + videos + shows + books).firstOrNull { it.item.uri == u } }?.let { SearchOwn.of(q, it, songs + videos) }?.takeUnless(had)
             ?: SearchPeek.order(q, songs.filterNot(had), albums, artists, SearchPeek.Shape(1, 1, 1)) { it.item.title }.firstOrNull()
             ?: videos.firstOrNull() ?: playlists.firstOrNull() ?: shows.firstOrNull() ?: books.firstOrNull()
 

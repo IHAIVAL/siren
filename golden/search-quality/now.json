@@ -1,6 +1,6 @@
 {
 "format": 1,
-"sum": {"기기": {"총": 46, "1위 맞음": 32, "5위 안": 34, "아래에 있음": 0, "못 찾음": 12}, "좋아요": {"총": 46, "1위 맞음": 32, "5위 안": 34, "아래에 있음": 0, "못 찾음": 12}, "YouTube Music": {"총": 47, "1위 맞음": 32, "5위 안": 32, "아래에 있음": 4, "못 찾음": 11}, "합침": 86, "합친 줄": 57, "다른 녹음이 섞인 줄": 0, "잘못 합침": 0, "못 합침": 0, "같은 곡이 두 번 보인 검색어": 0, "없는 말에 결과를 보인 검색어": 3},
+"sum": {"기기": {"총": 46, "1위 맞음": 32, "5위 안": 34, "아래에 있음": 0, "못 찾음": 12}, "좋아요": {"총": 46, "1위 맞음": 32, "5위 안": 34, "아래에 있음": 0, "못 찾음": 12}, "YouTube Music": {"총": 47, "1위 맞음": 34, "5위 안": 34, "아래에 있음": 2, "못 찾음": 11}, "합침": 86, "합친 줄": 57, "다른 녹음이 섞인 줄": 0, "잘못 합침": 0, "못 합침": 0, "같은 곡이 두 번 보인 검색어": 0, "없는 말에 결과를 보인 검색어": 3},
 "cases": [
 {"group": "제목 그대로", "q": "밤양갱", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 4}, "first": "장기하 “밤양갱“ by 비비 / (올린 사람)", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "제목 그대로", "q": "アイドル", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 1}, "first": "アイドル - Idol / 요아소비", "wrong": [], "missed": [], "twice": [], "junk": 0},
@@ -21,11 +21,11 @@
 {"group": "다른 글자로 쓴 아티스트", "q": "바운디", "at": {"기기": 4, "좋아요": 4, "YouTube Music": 1}, "first": "Vaundy / 아티스트 • 월간 시청자 2460만명", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "다른 글자로 쓴 아티스트", "q": "아이브", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 1}, "first": "IVE (아이브) / 아티스트 • 월간 시청자 6170만명", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "다른 글자로 쓴 아티스트", "q": "요아소비", "at": {"기기": 4, "좋아요": 4, "YouTube Music": 1}, "first": "요아소비 / 아티스트 • 월간 시청자 3450만명", "wrong": [], "missed": [], "twice": [], "junk": 0},
-{"group": "다른 글자로 쓴 아티스트", "q": "방탄소년단 봄날", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 3}, "first": "[MP3] BTS (방탄소년단) – 봄날 (Spring Day) / (올린 사람)", "wrong": [], "missed": [], "twice": [], "junk": 0},
+{"group": "다른 글자로 쓴 아티스트", "q": "방탄소년단 봄날", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 1}, "first": "봄날 / BTS(방탄소년단)", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "로마자", "q": "kaiju no hanauta", "at": {"기기": 4, "좋아요": 4, "YouTube Music": 1}, "first": "怪獣の花唄 - Kaiju No Hanauta / Vaundy", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "로마자", "q": "yoru ni kakeru", "at": {"기기": 4, "좋아요": 4, "YouTube Music": 1}, "first": "夜に駆ける / YOASOBI", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "로마자", "q": "odoriko vaundy", "at": {"기기": 4, "좋아요": 4, "YouTube Music": 1}, "first": "踊り子 - odoriko / 바운디", "wrong": [], "missed": [], "twice": [], "junk": 0},
-{"group": "로마자", "q": "bamyanggang", "at": {"기기": 4, "좋아요": 4, "YouTube Music": 3}, "first": "밤양갱 - 비비  #bandcover #bibi #gang #bamyanggang / (올린 사람)", "wrong": [], "missed": [], "twice": [], "junk": 0},
+{"group": "로마자", "q": "bamyanggang", "at": {"기기": 4, "좋아요": 4, "YouTube Music": 1}, "first": "밤양갱 / 비비 (BIBI)", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "띄어쓰기", "q": "밤 양갱", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 4}, "first": "장기하 “밤양갱“ by 비비 / (올린 사람)", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "띄어쓰기", "q": "첫눈처럼너에게가겠다", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 1}, "first": "첫눈처럼 너에게 가겠다 / 에일리 (Ailee)", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "띄어쓰기", "q": "hypeboy", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 1}, "first": "Hype Boy (Performance ver.1) / NewJeans", "wrong": [], "missed": [], "twice": [], "junk": 0},
