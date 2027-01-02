@@ -19,6 +19,13 @@ Kotlin과 Rust가 같은 파일로 검사합니다. Kotlin 쪽은 `next/src/test
 | `audio/` | siren-audio | 좌우 균형, 페이드 곡선, ReplayGain |
 | `sources/` | siren-sources | Spotify·YouTube Music 응답 읽기, 접속해도 되는 주소 |
 
+`search-quality/`는 다른 폴더와 다릅니다. 받아 적은 답이 아니라 **검색이 얼마나 잘 찾는지 재는 문제집**이고, `next/…/browse/SearchQualityTest`가 봅니다.
+
+- `cases.json`: 검색어 50개(12가지 상황과 다른 글자로 쓴 아티스트)와 첫째로 나와야 할 곡(`want`)이나 아티스트(`artist`), Spotify가 냈다고 칠 곡(`spotify`).
+- `songs.json`: 그 곡들. `file`이 있으면 기기 음악이자 좋아요에 있는 곡(위가 최근), `spotify`는 Spotify 표기(**손으로 적은 것**), `ytm`은 같은 녹음인 YouTube Music 줄, `maybe`는 같은 곡이지만 같은 녹음인지 확실하지 않은 줄(첫째로는 맞다고 치고, 합치기에서는 세지 않음).
+- `answers.json`: YouTube Music이 2027-01-02에 실제로 준 답(로그인 없이, 한국어·한국으로 물음, 미국 주소에서). 사람이 올린 영상의 올린 이름과 일반 프로필은 뺐습니다. 새로 받으면 `<검색어 UTF-8의 16진수>.json`으로 한 폴더에 두고 `SEARCH_QUALITY_RAW=<폴더>`로 `readTheAnswersAnew`를 돌립니다.
+- `now.json`: 오늘의 점수. 자리는 1 첫째, 2 다섯째 안, 3 더 아래, 4 답에 없음. 맞던 것이 틀리거나, 잘못 합친 것·두 번 보인 것이 새로 생길 때만 실패합니다. 나아지면 알려만 주고, `GOLDEN_RECORD=1`로 다시 적습니다.
+
 ## 형식
 
 파일 하나가 주제 하나(`<폴더>/<주제>.json`)입니다. `kotlin`은 답을 낸 함수 이름입니다.
