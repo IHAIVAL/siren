@@ -9,6 +9,7 @@
 - 원인(코드와 테스트로 확인): **그런 규칙이 만들어진 적이 없었음.** 다른 기기를 따라가는 것은 기기 목록에서 고르거나 곡을 넘겼을 때, 그리고 둘 다 Spotify일 때(Connect)뿐이었음. 로컬·YouTube Music을 틀던 기기는 다른 기기가 무엇을 시작하든 그대로 남았음. Connect 단계 CN1~CN10에도 없음.
 - 규칙(코어 `link/follow.rs`, 휴대폰·태블릿·PC 공통): **나중에 시작한 기기의 재생을 모두가 보여 줌.** 소리가 나던 기기는 멈추고 리모컨이 됨. 소스는 가리지 않음. 따라가는 기기에서는 소리가 시작되지 않음.
   - "나중"은 시계가 아니라 번호로 가림(`here`의 `began`, `docs/SIREN_LINK_PLAN.md` §4). 그래서 시계가 틀려도 둘이 서로 뺏지 않고, 동시에 시작하면 하나로 정해짐.
+  - 여기서 막 누른 곡이 아직 소리 나기 전이면(15초까지) 다른 기기의 시작을 따라가지 않음. 두 기기에서 거의 동시에 누르면 나중에 누른 쪽이 이김.
   - 아무것도 안 나오는 기기는 앱이 화면에 있을 때만 따라감(꺼진 태블릿을 깨우지 않음).
   - 떨어져 있다가 만나면: 여기서 소리가 나는 중이면 1분 안에 시작한 것만 이 기기를 멈춤.
   - Siren이 아닌 스피커에서 Spotify가 나오는 것을 보고 있으면 그대로 둠.
@@ -21,6 +22,8 @@
 - **가려지지 않은 것**: 01-02 17:30 KST쯤 35초 동안 곡이 오간 일. 그 이동은 코드에서 기기 선택으로만 생김. 위 기록과 `pziihy`의 "song move asked in"이 다음에 말해 줌.
 - **다루지 않는 것**: Siren이 아무것도 안 트는 휴대폰의 Spotify 앱에서 시작한 곡은 링크의 "시작"이 아님(Spotify Connect로 보이는 것은 전과 같음).
 - 바꾼 테스트(새 규칙 때문에): `tests/link.rs`의 `three()`(아무것도 안 트는 기기는 화면 밖), 코드 시험 둘(화면 위로), `after_going_on_here…`, `a_remote_that_was_ended…`, `a_song_started_here_first…`, `a_remote_of_long_ago…`, `a_take_that_arrived_without_its_answer…`; `session_rules.rs`의 `one_device_sounds_wherever_the_song_goes`, `a_device_without_the_song_has_no_say_in_it`, `a_move_that_fails_leaves_all_as_it_was`. 지운 것 없음.
+- PC 테스트에서 바꾼 것: `LinkTest`의 Spotify 재생기를 따라가던 경우(그 PC가 Spotify 곡을 트는 것으로), `SoloistControlsTest`의 Connect 경우 둘(저절로 된 리모컨을 먼저 끝냄), `LinkTest`의 없는 파일 안내(`c6dw6j`의 새 안내로).
+- 이 브랜치는 `l8uyjh`와 `c6dw6j`를 모두 담음. 다음 빌드는 이 끝 하나만 가져가면 됨.
 - 새 테스트: 코어 `a_tablet_on_its_own_song_follows_the_phone_that_starts_spotify`(고치기 전 실패)와 세 기기·끊김·시계·동시 시작·옛 Siren 등 14개, 휴대폰 `LinkRemoteTest.whatBeginsOnAnotherSirenIsFollowed_andTheOwnSongIsKept`, `PhoneLosslessTest`의 전화 하나.
 @@CHECKS@@
 
