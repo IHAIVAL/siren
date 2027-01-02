@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.ui
 
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -2056,19 +2057,23 @@ private fun Modifier.underWhole(there: Boolean, kept: () -> Boolean): Modifier =
     this.layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { if (there || kept()) p.place(0, 0) } }
         .then(if (there) Modifier else Modifier.clearAndSetSemantics { }.drawWithContent { clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() } })
 
-/** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ (⋮ is the player's own); a tap closes the lyrics. */
+/** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ (⋮ is the player's own); those two go to their pages, a tap beside them closes the lyrics. */
 @Composable
 private fun Header(m: Modifier, title: String, artist: String, actions: PlateauActions, onTap: () -> Unit) {
-    Row(m.tap(onTap), verticalAlignment = Alignment.CenterVertically) {
+    Row(m.tap(Mark.PLAYER, stringResource(R.string.close), onTap), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             // (old: the cover page's title and artist at 0.75: 24 → 18sp, 16.5 → 12.4sp)
-            BasicText(title, style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(artist, style = TextStyle(color = Color.White.copy(alpha = 0.7f), fontSize = 12.4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // (HEADER_TOUCH more room for a finger over the one and under the other: their middle stays)
+            val album = stringResource(R.string.go_album); val by = stringResource(R.string.go_artist)
+            BasicText(title, Modifier.semantics { onClick(album) { actions.album(onTap); true } }.tap { actions.album(onTap) }.padding(top = HEADER_TOUCH.dp, end = HEADER_TOUCH.dp), style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(artist, Modifier.semantics { onClick(by) { actions.artist(onTap); true } }.tap { actions.artist(onTap) }.padding(bottom = HEADER_TOUCH.dp, end = HEADER_TOUCH.dp), style = TextStyle(color = Color.White.copy(alpha = 0.7f), fontSize = 12.4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // (＋ only: the player's one ⋮ has come down beside it, see PlayerLayout.oneColumn)
         GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(40.dp).menuAnchor("plus_h").tap(Mark.PLAYER, stringResource(R.string.a11y_add)) { actions.add() }.padding(10.dp))
     }
 }
+
+private const val HEADER_TOUCH = 10f
 
 /** queue · (지금 시작) · Aa · Sing above the compact plateau (Sing only on a song with a pronunciation line). */
 @Composable
