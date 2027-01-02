@@ -17,9 +17,10 @@ class LineRowTest {
         for (name in listOf(0f, 60f, 200f)) for (w in 824..1904 step 8) {
             val r = row(w.toFloat(), name)
             assertEquals(PlateauRows.LINE_H, r.height, 0f)
+            // (26.1229.5: the artist's line, the times and the quality on it, 6dp up: the buttons over it reach into it with the foot of their room for a finger, not with what is drawn)
             // (the bar's touch reaches up to the buttons over it, and a name's box over its letters: by what is drawn)
             val shown = r.items.filter { it.value.alpha > 0f }.mapValues { (p, i) ->
-                val half = when (p) { Part.BAR, Part.VOLUME -> 9f; Part.TITLE, Part.ARTIST -> i.sp * 0.6f; else -> i.box.h / 2f }
+                val half = when (p) { Part.BAR, Part.VOLUME -> 9f; Part.TITLE, Part.ARTIST, Part.REMAIN, Part.QUALITY -> i.sp * 0.6f; Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE -> PlateauRows.LINE_GLYPH / 2f; else -> i.box.h / 2f }
                 Box(i.box.l, i.box.cy - half, i.box.r, i.box.cy + half)
             }
             for (p in buttons + listOf(Part.COVER, Part.TITLE, Part.ARTIST, Part.BAR, Part.REMAIN, Part.VOLUME)) assertTrue("$w: no $p", p in shown)

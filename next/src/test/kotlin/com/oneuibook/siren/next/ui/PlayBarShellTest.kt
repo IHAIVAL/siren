@@ -32,6 +32,8 @@ class PlayBarShellTest : TabletRig() {
         fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::all)
         all(tagged(PlayBar.TAG).single()).first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(name)) == true }.let(::box).also { assertTrue("$it in $b", it.l >= b.l && it.r <= b.r && it.t >= b.t && it.b <= b.b) }
     }
+    private fun text(t: String): LBox { fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::all)
+        return all(tagged(PlayBar.TAG).single()).last { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true }.let(::box) }
     private fun press(name: Int) = button(name).let { tap(it.cx, it.cy) }
 
     @Test fun itStandsAlongTheFootWhileThePlayerIsDown() {
@@ -73,6 +75,36 @@ class PlayBarShellTest : TabletRig() {
         done()
     }
 
+    /**
+     * (user 2027-01-02 "정렬 맞추고 ㅇㅇ") As it is drawn: the cover at the window's left end with the same room on three sides, title, artist and the seek bar
+     * from one left edge, ⋮'s dots, the times and the seek bar to one right edge, and the three rows level with those at the right.
+     */
+    @Test fun itsPartsStandInLine() {
+        tablet(); at(0f)
+        for ((window, tall) in listOf(1400f to 876f, 1244f to 779f)) {
+            device("tablet", window, tall); resize(window, tall); at(0f)
+            val pic = look(whole); val row = bar()!!; val art = PlayBar.spot(spec()).art; val track = app.store.value.track!!
+            assertEquals("the cover at the left end", art.t - row.t, art.l, 0.6f); assertEquals(art.t - row.t, row.b - art.b, 0.6f)
+            val title = text(track.title); val artist = text(track.artist)
+            assertEquals("one left edge", title.l, artist.l, 0.6f)
+            // (what is drawn there, against the ground beside it)
+            fun ink(x0: Float, x1: Float, y0: Float, y1: Float): List<Float> = buildList { var x = x0; while (x < x1) { var y = y0; var on = false
+                while (y < y1) { if (apart(pic.at(x, y), pic.at(x, y0 - 1f)) > 60) on = true; y += 1f }; if (on) add(x); x += 1f } }
+            val more = button(R.string.a11y_more); val y = row.t + com.oneuibook.siren.next.layout.PlateauRows.LINE_BAR
+            val dots = ink(more.l, more.r, more.cy - 12f, more.cy + 12f).last()
+            val times = ink(more.l, more.r + 4f, artist.cy - 7f, artist.cy + 7f).last()
+            val line = ink(more.l, more.r + 4f, y - 4f, y + 4f).last()
+            val from = ink(art.r + 4f, title.l + 30f, y - 4f, y + 4f).first()
+            assertEquals("⋮'s dots $dots and the times $times", dots, times, 2f); assertEquals("and the seek bar $line", dots, line, 2f)
+            assertEquals("the seek bar begins under the title", title.l, from, 2f)
+            for (n in listOf(R.string.a11y_shuffle, R.string.a11y_previous, R.string.a11y_play, R.string.a11y_next, R.string.a11y_repeat))
+                button(n).let { assertEquals("on the middle of the names", (title.cy + artist.cy) / 2f, it.cy, 1f); assertTrue("$it after $title", it.l >= title.r && it.r <= more.l) }
+            assertEquals("＋ ⋮ by the lyrics", button(R.string.set_lyrics).cy, more.cy, 0.6f)
+            assertEquals("the seek bar by the volume's", boxes(TAG_VOLUME).single().cy, y, 0.6f)
+        }
+        done()
+    }
+
     /** Neither another window nor the PC's: the music's bar is there, by the tabs. */
     @Test fun nowhereElse() {
         boot(1400f, 876f)
@@ -91,11 +123,11 @@ class PlayBarShellTest : TabletRig() {
     /** Its cover, its names and its body open what plays beside the page, and shut it again; the player stays down, and the row and the column where they are. */
     @Test fun aTapOpensWhatPlays() {
         tablet(); at(0f); val stood = bar()
-        // (its cover, its names, and where it has nothing: between those and ＋)
+        // (its cover, its names, and where it has nothing: the end of those, before the five buttons)
         val art = PlayBar.spot(spec()).art
         // (on the names' height: the middle of the cover is the quality's line since that fills the row, a button of its own)
         val names = PlayBar.box(spec()).t + com.oneuibook.siren.next.layout.PlateauRows.LINE_ROW - 10f
-        for (x in listOf(art.cx, art.r + 40f, button(R.string.a11y_more).l - 80f)) for (open in listOf(true, false)) {
+        for (x in listOf(art.cx, art.r + 40f, button(R.string.a11y_shuffle).l - 20f)) for (open in listOf(true, false)) {
             down(x to names); frame(2); up()
             repeat(60) { frame(); fills("on the way"); assertEquals(stood, bar()) }
             settle(600)
@@ -177,7 +209,6 @@ class PlayBarShellTest : TabletRig() {
             settle(900)
             val q = parts().single { it.config.getOrNull(QualitySteps) != null }
             assertEquals("$from: the figures alone", "FLAC 24bit/44.1kHz", q.config[QualitySteps].first())
-            fun text(t: String) = parts().last { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true }.let(::box)
             val at = box(q); val title = text(track.title); val artist = text(track.artist); val device = text(name)
             val volume = boxes(TAG_VOLUME).single()
             assertTrue("$at by $artist, under $title, over $volume", at.l > artist.r && artist.cy > title.cy + 10f && abs(at.cy - artist.cy) < 1.5f && at.cy < volume.cy - 15f && at.r <= volume.r)

@@ -416,25 +416,25 @@ class PlateauRowsTest {
     }
 
     /**
-     * The row at the foot of a tablet, and of an unfolded phone on its side (873 and 933dp windows): nothing on anything else, the cover as high as the row, the bar under the names from their first letter to ⋮, the times over its end, the
-     * volume under the buttons at the right, the five buttons in the middle of what is left; where room is short the output's name is.
+     * The row at the foot of a tablet, and of an unfolded phone on its side (873 and 933dp windows): nothing on anything else, the cover at the left end as high as the row, the names, the five buttons on the middle of their two lines, the bar under it all from the names' first letter to ⋮, the times over its end, the
+     * volume under the buttons at the right; where room is short the output's name is.
      */
     @Test fun theOneRowHasRoomForAll() {
         for (window in listOf(873f, 933f, 1200f, 1244f, 1280f, 1400f)) for (name in listOf(0f, 40f, 110f, 400f)) {
-            val w = window - 20f
+            val w = window - 12f
             val r = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, name = name))
             val what = "$window, name $name"
             fun b(p: Part) = r[p].box
             val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE)
-            for (row in listOf(keys + Part.COVER + Part.TITLE + own, keys + listOf(Part.COVER, Part.BAR, Part.VOLUME), keys + listOf(Part.COVER, Part.ARTIST, Part.REMAIN, Part.QUALITY)))
+            for (row in listOf(listOf(Part.COVER, Part.TITLE) + keys + own, listOf(Part.COVER, Part.BAR, Part.VOLUME), listOf(Part.COVER, Part.ARTIST) + keys + listOf(Part.REMAIN, Part.QUALITY)))
                 for ((x, y) in row.zipWithNext()) assertTrue("$what: $x ${b(x)} then $y ${b(y)}", b(x).r <= b(y).l + 0.01f)
             for (p in Part.entries.filter { r[it].alpha > 0f }) b(p).let { assertTrue("$what: $p $it", it.l >= 0f && it.r <= w && it.t >= 0f && it.b <= PlateauRows.LINE_H) }
             for (p in keys + own) assertTrue("$what: a finger on $p ${b(p)}", b(p).w >= 47.99f && b(p).h >= 47.99f)
-            for (p in own) assertTrue("$what: $p ${b(p)} over the bars ${b(Part.BAR)}", b(p).b <= b(Part.BAR).t + 0.01f)
+            for (p in own + keys) assertTrue("$what: $p ${b(p)} over the bars ${b(Part.BAR)}", b(p).b <= b(Part.BAR).t + 0.01f)
             assertTrue("$what: the song's own buttons stand apart", b(Part.WORDS).l - b(Part.MORE).r >= 8f - 0.01f)
-            // (the five: in the middle of the row's height, and as far from the window's edge as from the cover)
-            for (p in keys) assertEquals("$what: $p", PlateauRows.LINE_H / 2f, b(p).cy, 0.01f)
-            assertEquals("$what: the five", b(Part.SHUFFLE).l + 10f, b(Part.COVER).l - b(Part.REPEAT).r, 0.01f)
+            // (user 2027-01-02 "정렬 맞추고 ㅇㅇ": the five on the middle of the title and the artist; the cover at the row's very left, which is as far in from the window's edge as it is from the row's top)
+            for (p in keys) assertEquals("$what: $p", (b(Part.TITLE).cy + b(Part.ARTIST).cy) / 2f, b(p).cy, 0.01f)
+            assertEquals("$what: the cover's place", 0f, b(Part.COVER).l, 0f); assertEquals("$what: as far from every side", com.oneuibook.siren.next.ui.PlayBar.SIDE, b(Part.COVER).t, 0.01f)
             // (user 12-29 "얄범 이미지를 위아래 최대로 채우고 싶은데")
             assertTrue("$what: the cover ${b(Part.COVER)}", b(Part.COVER).t in 2f..6f && PlateauRows.LINE_H - b(Part.COVER).b == b(Part.COVER).t && b(Part.COVER).w == b(Part.COVER).h)
             // (user 12-29 13:09 "음질표기와 재생소스 표기를 음량 위로 옮기고 제목 크기 키우면?": three levels, the same at the right)
@@ -456,7 +456,7 @@ class PlateauRowsTest {
             // (the bar: from the title's first letter to ⋮'s dots, in the middle of its box, the times over its end; about as long as it was between them)
             assertEquals("$what: the bar begins", b(Part.TITLE).l, b(Part.BAR).l, 0.01f)
             assertEquals("$what: the bar ends with the times", b(Part.REMAIN).r, b(Part.BAR).r, 0.01f)
-            assertTrue("$what: the bar ${b(Part.BAR).w}", b(Part.BAR).w >= if (window < 900f) 305f else 330f)
+            assertTrue("$what: the bar ${b(Part.BAR).w}", b(Part.BAR).w >= b(Part.TITLE).w + 300f)
             // (an hour's times: the artist gives way, they do not)
             PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, name = name, times = 120f)).let { h ->
                 assertEquals(120f, h[Part.REMAIN].box.w, 0.01f); assertTrue("$what: an hour", h[Part.ARTIST].box.let { it.w > 150f && it.r <= h[Part.REMAIN].box.l }) }
