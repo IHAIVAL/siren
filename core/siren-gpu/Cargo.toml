@@ -1,0 +1,11 @@
+[package]
+name = "siren-gpu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# A library of its own and no part of siren-ffi: only the test builds carry it (next/build.gradle.kts), and only a process of
+# its own loads it (src/lib.rs).
+[lib]
+crate-type = ["cdylib", "lib"]

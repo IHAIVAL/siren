@@ -20,7 +20,7 @@ import com.oneuibook.siren.next.look.androidCanvas
  */
 enum class Glyph {
     PLAY, PAUSE, NEXT, PREV, SHUFFLE, REPEAT, REPEAT_ONE, PLUS, HEART, HEART_FILL, MORE_V, CHECK,
-    HEADPHONES, EARBUDS, DAC, SPEAKER, DEVICE_PHONE, DEVICE_FOLDABLE, DEVICE_TABLET, DEVICE_PC, BLUETOOTH, LIST, LYRICS,
+    HEADPHONES, EARBUDS, DAC, SPEAKER, CAR, DEVICE_PHONE, DEVICE_FOLDABLE, DEVICE_TABLET, DEVICE_PC, BLUETOOTH, LIST, LYRICS,
     /** Old Icons INFINITY (autoplay), DRAG (a queue row's grip), PLAYLIST_GO (go to the place it plays from). */
     INFINITY, DRAG, PLAYLIST_GO,
     /** The Galaxy Buds by model (old Icons BUDS = Buds3, BUDS4, BUDS2 = Buds2 / Pro / FE / +, BUDS_LIVE, BUDS_ON = open-ear). */
@@ -264,9 +264,15 @@ internal object Glyphs {
                 r.set(16f, 13f, 21f, 20.6f); c.drawRoundRect(r, 2f, 2f, p)
             }
             Glyph.EARBUDS -> {
-                stroke(1.75f)
-                c.drawCircle(7.2f, 8f, 3.4f, p); c.drawLine(8.6f, 11.2f, 8.6f, 19.2f, p)
-                c.drawCircle(16.8f, 8f, 3.4f, p); c.drawLine(15.4f, 11.2f, 15.4f, 19.2f, p)
+                fill()
+                t.fillType = Path.FillType.EVEN_ODD
+                t.moveTo(6.6f, 3.6f); t.cubicTo(9.1f, 3.6f, 10.9f, 5.4f, 10.9f, 8.0f); t.lineTo(10.9f, 18.9f); t.cubicTo(10.9f, 19.8f, 10.3f, 20.4f, 9.5f, 20.4f); t.cubicTo(8.7f, 20.4f, 8.1f, 19.8f, 8.1f, 18.9f); t.lineTo(8.1f, 12.1f)
+                t.cubicTo(7.6f, 12.3f, 7.1f, 12.4f, 6.6f, 12.4f); t.cubicTo(4.0f, 12.4f, 2.2f, 10.5f, 2.2f, 8.0f); t.cubicTo(2.2f, 5.5f, 4.0f, 3.6f, 6.6f, 3.6f); t.close()
+                t.moveTo(17.4f, 3.6f); t.cubicTo(14.9f, 3.6f, 13.1f, 5.4f, 13.1f, 8.0f); t.lineTo(13.1f, 18.9f); t.cubicTo(13.1f, 19.8f, 13.7f, 20.4f, 14.5f, 20.4f); t.cubicTo(15.3f, 20.4f, 15.9f, 19.8f, 15.9f, 18.9f); t.lineTo(15.9f, 12.1f)
+                t.cubicTo(16.4f, 12.3f, 16.9f, 12.4f, 17.4f, 12.4f); t.cubicTo(20.0f, 12.4f, 21.8f, 10.5f, 21.8f, 8.0f); t.cubicTo(21.8f, 5.5f, 20.0f, 3.6f, 17.4f, 3.6f); t.close()
+                t.addCircle(5.5f, 8.0f, 1.25f, Path.Direction.CW); t.addCircle(18.5f, 8.0f, 1.25f, Path.Direction.CW)
+                c.drawPath(t, p)
+                t.fillType = Path.FillType.WINDING
             }
             // (old Icons BUDS, BUDS4, BUDS_ON, BUDS2, BUDS_LIVE: the Galaxy Buds by model, same strokes)
             Glyph.BUDS3 -> {
@@ -362,12 +368,24 @@ internal object Glyphs {
                 c.drawCircle(6.55f, 8.35f, 0.9f, p); c.drawCircle(17.45f, 8.35f, 0.9f, p)
             }
             Glyph.DAC -> {
+                // (its plug, the cable round, and the DAC with its jack)
+                stroke(1.6f)
+                r.set(4.5f, 2.6f, 8.5f, 6.2f); c.drawRoundRect(r, 0.9f, 0.9f, p)
+                r.set(3.3f, 6.2f, 9.7f, 12.6f); c.drawRoundRect(r, 1.8f, 1.8f, p)
+                t.moveTo(6.5f, 12.6f); t.lineTo(6.5f, 16.0f); t.cubicTo(6.5f, 19.2f, 8.5f, 21.2f, 11.7f, 21.2f); t.cubicTo(14.9f, 21.2f, 16.9f, 19.2f, 16.9f, 16.4f)
+                c.drawPath(t, p)
+                r.set(13.1f, 5.0f, 20.7f, 16.2f); c.drawRoundRect(r, 2.4f, 2.4f, p)
+                c.drawCircle(16.9f, 9.0f, 1.45f, p)
+            }
+            Glyph.CAR -> {
                 stroke(1.7f)
-                r.set(5.5f, 7.2f, 18.5f, 17.8f); c.drawRoundRect(r, 2.8f, 2.8f, p)
-                r.set(9.4f, 3.2f, 14.6f, 7.2f); c.drawRoundRect(r, 1.1f, 1.1f, p)
-                c.drawLine(12f, 17.8f, 12f, 21f, p)
-                p.style = Paint.Style.FILL
-                c.drawCircle(12f, 12.5f, 1.5f, p)
+                t.moveTo(5.0f, 10.6f); t.lineTo(6.6f, 6.2f); t.cubicTo(7.0f, 5.0f, 7.9f, 4.3f, 9.2f, 4.3f); t.lineTo(14.8f, 4.3f); t.cubicTo(16.1f, 4.3f, 17.0f, 5.0f, 17.4f, 6.2f); t.lineTo(19.0f, 10.6f)
+                c.drawPath(t, p)
+                r.set(3.0f, 10.6f, 21.0f, 17.6f); c.drawRoundRect(r, 2.4f, 2.4f, p)
+                fill()
+                r.set(4.3f, 17.0f, 7.7f, 20.9f); c.drawRoundRect(r, 1.1f, 1.1f, p)
+                r.set(16.3f, 17.0f, 19.7f, 20.9f); c.drawRoundRect(r, 1.1f, 1.1f, p)
+                c.drawCircle(7.0f, 14.1f, 1.25f, p); c.drawCircle(17.0f, 14.1f, 1.25f, p)
             }
             Glyph.VOLUME, Glyph.VOLUME_LOW -> {
                 fill(); p.pathEffect = round1

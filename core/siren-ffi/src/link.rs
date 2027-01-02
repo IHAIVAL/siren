@@ -254,6 +254,10 @@ pub enum LinkNote {
         name: String,
     },
     NothingPlayable,
+    /// So many songs of the queue handed over here can't be played here now; what can plays.
+    Missing {
+        songs: u32,
+    },
     Lost {
         name: String,
     },
@@ -405,6 +409,9 @@ impl link::Shell for Around {
         self.0.say(match n {
             link::Note::HandFailed(name) => LinkNote::HandFailed { name },
             link::Note::NothingPlayable => LinkNote::NothingPlayable,
+            link::Note::Missing(n) => LinkNote::Missing {
+                songs: u32::try_from(n).unwrap_or(u32::MAX),
+            },
             link::Note::Lost(name) => LinkNote::Lost { name },
             link::Note::Parcel(parcel) => LinkNote::Parcel { parcel },
         });

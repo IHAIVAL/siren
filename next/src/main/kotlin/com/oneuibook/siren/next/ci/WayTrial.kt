@@ -62,8 +62,10 @@ internal object WayTrial {
     private const val SETTLE_MS = 2_000L
 
     /** One measured way of drawing the lyrics' way: [name] in the record, and what is left out of it or changed. */
-    class Condition(val name: String, val restMs: Long = REST_MS, val without: Set<Without> = emptySet(), val trial: Set<Trial> = emptySet(), val lyrics: Set<Int> = emptySet()) {
-        operator fun plus(o: Condition) = Condition(name, restMs, without + o.without, trial + o.trial, lyrics + o.lyrics)
+    class Condition(val name: String, val restMs: Long = REST_MS, val without: Set<Without> = emptySet(), val trial: Set<Trial> = emptySet(), val lyrics: Set<Int> = emptySet(),
+        /** Done once at a rest before its first way, and in none of its numbers. */
+        val first: (suspend () -> Unit)? = null) {
+        operator fun plus(o: Condition) = Condition(name, restMs, without + o.without, trial + o.trial, lyrics + o.lyrics, first)
     }
 
     private fun one(name: String, w: Without) = Condition(name, without = setOf(w))
@@ -99,12 +101,23 @@ internal object WayTrial {
             (pictures + controls + glass + canvas + under + web).fold(Condition("17 all out: 7, 8, 11 to 16") + layers + lines) { all, c -> all + c }
     }
 
+    /** One run: [conditions] in their order, [times] opened and closed each; [what] it is in the record, [end]: a last line of it. */
+    class Plan(val what: String, val conditions: List<Condition>, val times: Int = TIMES, val end: () -> String = { "" })
+    val WHOLE = Plan("the lyrics way's diagnosis", CONDITIONS)
+    /** What runs now, or ran last. */
+    var plan = WHOLE
+        private set
+
+    private val AS_IT_IS = Condition("")
+
     /** It is on (the layer over the app shows it, [WayTrialLayer]). */
     var on by mutableStateOf(false)
         private set
     /** Which condition is measured now; -1: none yet. */
     val at = mutableIntStateOf(-1)
     enum class End { NONE, DONE, STOPPED }
+    /** How the last diagnosis of Settings' own row ended. */
+    val endedWhole: End get() = if (plan === WHOLE) ended else End.NONE
     /** How the last one ended (Settings says it until the record is shared). */
     var ended by mutableStateOf(End.NONE)
         private set
@@ -117,7 +130,7 @@ internal object WayTrial {
     fun ready(app: SirenApp): Boolean = app.store.value.track?.let { app.lyrics.lyrics.value[it.id] } is LyricsFor.Found
 
     /** Settings > Debug. Main thread. */
-    fun start() { if (!on) { reset(); on = true } }
+    fun start(p: Plan = WHOLE) { if (!on) { reset(); plan = p; on = true } }
     /** A touch, Back, or the app left. */
     fun stop() { on = false }
     /** The record was shared, or another run begins. */
@@ -128,31 +141,33 @@ internal object WayTrial {
         val without = Without.entries.filter { it.now }; val probe = LyricsProbe.now
         val from = System.nanoTime()
         var whole = false
+        val conditions = plan.conditions
         try {
             val shut = motion.open.targetValue < 1f
             // (getting there and back is of no condition, and nothing the user did)
             FrameStats.trial = ""
-            LyricsProbe.reset(); set(CONDITIONS[0])
+            LyricsProbe.reset(); set(AS_IT_IS)
             if (motion.sheet.targetValue > 0f) motion.run(motion.sheet, 0f).join()
             if (shut) motion.run(motion.open, 1f).join()
             if (motion.lyrics.targetValue > 0f) motion.runLyrics(0f).join()
             delay(SETTLE_MS)
             var memory = memory()
             var told: String? = null
-            for ((i, c) in CONDITIONS.withIndex()) {
+            for ((i, c) in conditions.withIndex()) {
                 at.intValue = i
+                if (c.first != null) { FrameStats.trial = ""; set(AS_IT_IS); delay(REST_MS); c.first.invoke(); memory = memory() }
                 val row = Row(c, memory)
                 stood().let { if (it != told) { told = it; row.stood = it } }
                 synchronized(rows) { rows += row }
                 FrameStats.trial = c.name
                 set(c)
                 delay(REST_MS)
-                repeat(TIMES) { for (to in floatArrayOf(1f, 0f)) { motion.runLyrics(to).join(); if (c.restMs > 0L) delay(c.restMs) } }
+                repeat(plan.times) { for (to in floatArrayOf(1f, 0f)) { motion.runLyrics(to).join(); if (c.restMs > 0L) delay(c.restMs) } }
                 memory = memory()
                 row.after = memory
             }
             whole = true
-            FrameStats.trial = ""; set(CONDITIONS[0])
+            FrameStats.trial = ""; set(AS_IT_IS)
             if (shut) motion.run(motion.open, 0f).join()
         } finally {
             Trial.set(emptySet()); LyricsHooks.off = 0
@@ -178,7 +193,7 @@ internal object WayTrial {
     fun lines(): String {
         val rows = synchronized(this.rows) { this.rows.toList() }
         if (rows.isEmpty()) return ""
-        val sb = StringBuilder("the lyrics way's diagnosis: ${rows.size} of ${CONDITIONS.size} conditions${if (ended == End.STOPPED) ", stopped" else ""}, $TIMES times open and closed each, in ${tookMs / 1000} s" +
+        val sb = StringBuilder("${plan.what}: ${rows.size} of ${plan.conditions.size} conditions${if (ended == End.STOPPED) ", stopped" else ""}, ${plan.times} times open and closed each, in ${tookMs / 1000} s" +
             " (3.19.0 on a cool 폴드 울트라: open missed 9.3 %, render 3.3 ms; close 4.4 %, 2.8 ms):\n")
         for (r in rows) {
             r.stood?.let { sb.append("  from here on: ").append(it).append('\n') }
@@ -187,6 +202,7 @@ internal object WayTrial {
             if (a != null && b != null && a.graphics >= 0) sb.append(" | graphics ").append(a.graphics).append(" → ").append(b.graphics).append(" MB")
             sb.append('\n')
         }
+        if (ended == End.DONE) sb.append(plan.end())
         return sb.toString()
     }
 }
@@ -202,14 +218,14 @@ internal fun WayTrialLayer(app: SirenApp, motion: PlayerMotion) {
         // (on the main looper, whose clock its rests go by)
         withContext(Dispatchers.Main.immediate) {
             WayTrial.run(motion) { app.store.value.track?.id.let { if (it != song) { song = it; songs++ } }; "song $songs; ${Conditions.now()}" }
-            Toast.makeText(ctx, R.string.way_trial_done, Toast.LENGTH_LONG).show()
+            if (WayTrial.plan === WayTrial.WHOLE) Toast.makeText(ctx, R.string.way_trial_done, Toast.LENGTH_LONG).show()
         }
     }
     BackHandler { WayTrial.stop() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { WayTrial.stop() }
     Box(Modifier.fillMaxSize().keepScreenOn().pointerInput(Unit) { awaitPointerEventScope { awaitFirstDown(requireUnconsumed = false).consume(); WayTrial.stop() } }) {
         val at = WayTrial.at.intValue
-        BasicText(stringResource(R.string.way_trial_now, at + 1, WayTrial.CONDITIONS.size),
+        BasicText(stringResource(R.string.way_trial_now, at + 1, WayTrial.plan.conditions.size),
             Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).background(Color(0xB3000000), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 5.dp),
             style = TextStyle(Color.White, 13.sp))
     }

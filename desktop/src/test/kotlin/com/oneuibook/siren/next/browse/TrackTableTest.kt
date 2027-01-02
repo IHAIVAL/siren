@@ -159,4 +159,27 @@ class TrackTableTest {
         assertFalse(TrackTable.stays(listOf(2, 4), 2))
         assertTrue(TrackTable.stays(emptyList(), 0))
     }
+
+    /** The phone's rows use the same table (browse/SongEdit.kt): moved by a step, and making room for the one in the hand. */
+    @Test fun `songs go a step or all the way together and the others make room`() {
+        fun to(held: List<Int>, by: Int, far: Boolean = false) = TrackTable.stepped(held, 6, by, far)
+        assertEquals(1, to(listOf(2), -1))
+        assertEquals(3, to(listOf(2), 1))
+        // (apart: they come together, one place on from the first or the last of them)
+        assertEquals(0, to(listOf(1, 3), -1))
+        assertEquals(3, to(listOf(1, 3), 1))
+        assertEquals(0, to(listOf(1, 3), -1, far = true))
+        assertEquals(4, to(listOf(1, 3), 1, far = true))
+        // (at the end already; apart at the end they still come together)
+        assertNull(to(listOf(0, 1), -1)); assertNull(to(listOf(4, 5), 1)); assertNull(to(listOf(5), 1, far = true)); assertNull(to(emptyList(), 1))
+        assertEquals(0, to(listOf(0, 2), -1))
+        assertEquals(4, to(listOf(3, 5), 1))
+        assertNull(to((0..5).toList(), 1))
+
+        // (the row at 2 over the one at 4: 3 and 4 go up, it goes behind them; over the one at 0: 0 and 1 go down)
+        assertEquals(5, TrackTable.instead(2, 4)); assertEquals(0, TrackTable.instead(2, 0)); assertEquals(-1, TrackTable.instead(2, 2))
+        assertEquals(listOf(0, 0, 0, -1, -1, 0), (0..5).map { TrackTable.aside(it, 2, 5) })
+        assertEquals(listOf(1, 1, 0, 0, 0, 0), (0..5).map { TrackTable.aside(it, 2, 0) })
+        assertEquals(List(6) { 0 }, (0..5).map { TrackTable.aside(it, 2, -1) })
+    }
 }

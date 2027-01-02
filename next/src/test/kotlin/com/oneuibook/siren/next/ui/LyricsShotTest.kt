@@ -316,7 +316,8 @@ class LyricsShotTest {
         // the footer under the last line, after every line's light
         val greenRows = (0 until b.height).filter { y -> (0 until b.width).any { green(b.getPixel(it, y)) } }
         assertTrue("footer drawn", greenRows.isNotEmpty())
-        val lastLit = (0 until b.height).last { y -> (0 until b.width).any { x -> val c = b.getPixel(x, y); (c shr 16 and 255) > 90 && (c shr 8 and 255) > 90 && (c and 255) > 90 } }
+        // (26.1229.5: nothing is sung yet at 3 s, so the last line's caption is dim too, 70 to 90)
+        val lastLit = (0 until b.height).last { y -> (0 until b.width).any { x -> val c = b.getPixel(x, y); (c shr 16 and 255) > 50 && (c shr 8 and 255) > 50 && (c and 255) > 50 } }
         assertTrue("footer under the last line ($lastLit, ${greenRows.first()})", greenRows.first() > lastLit)
     }
 

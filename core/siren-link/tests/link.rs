@@ -295,6 +295,18 @@ impl Here for Of {
     fn starts(&self) -> u64 {
         self.get().starts.load(SeqCst)
     }
+    fn replace(&self, songs: Vec<(String, PhoneSong)>) {
+        let d = self.get();
+        let (old, new): (Vec<_>, Vec<_>) = songs.iter().map(|(id, s)| (&**id, s.track_id())).unzip();
+        d.note(format!("replace {old:?} with {new:?}"));
+        if let Queue::Phone { queue, .. } = &mut *d.queue.lock().unwrap() {
+            for s in Arc::make_mut(queue) {
+                if let Some((_, new)) = songs.iter().find(|n| n.0 == s.track_id()) {
+                    *s = Arc::new(new.clone());
+                }
+            }
+        }
+    }
     fn empty(&self) {
         let d = self.get();
         d.note("empty".into());
@@ -1067,7 +1079,8 @@ fn songs_are_found_by_name_among_the_files_and_near_the_playing_one_on_youtube_m
     let log = b.log();
     // the first is before the playing one, and its length is another's; the third is not there either
     assert_eq!(log.iter().filter(|l| l.starts_with("ask")).count(), 10, "{log:?}");
-    assert_eq!(log.last().unwrap(), "phone 0/10 None");
+    // (01-02: all fifteen stay in the list, those that are not there too; only the ten found were in it before)
+    assert_eq!(log[log.len() - 2..], ["phone 1/15 None", "say Missing(5)"]);
     assert_eq!(b.store.get().track.unwrap().id, "local:77");
 
     let song = |title: &str, ms| Song {
@@ -1083,6 +1096,148 @@ fn songs_are_found_by_name_among_the_files_and_near_the_playing_one_on_youtube_m
     assert!(same_file(&song("show!", 102_001), &here).is_none());
     assert!(same_file(&song("show!", 0), &here).is_some());
     assert!(same_file(&song("!?", 100_000), &here).is_none());
+}
+
+/// `a` hands `queue` to `b`, its first song playing; what `b` noted until it played there.
+fn hands_over(w: &World, a: &Arc<Device>, b: &Arc<Device>, queue: Vec<PhoneSong>) -> Vec<String> {
+    let id = queue[0].track_id();
+    *a.queue.lock().unwrap() = Queue::Phone {
+        queue: Arc::new(queue.into_iter().map(Arc::new).collect()),
+        index: 0,
+        radio: false,
+    };
+    a.plays(&id, "first", true);
+    w.pump();
+    b.log();
+    a.link().hand(a.peer(&b.id));
+    w.pump();
+    b.until("it plays there", |b| b.title() == "started");
+    w.pump();
+    b.log()
+}
+
+/// The songs of `d`'s player.
+fn rows(d: &Device) -> Vec<Arc<PhoneSong>> {
+    match d.queue.lock().unwrap().clone() {
+        Queue::Phone { queue, .. } => queue.to_vec(),
+        q => panic!("{q:?}"),
+    }
+}
+
+/// `d`'s player goes on to its `i`-th song, and a while goes by.
+fn goes_to(w: &World, d: &Arc<Device>, i: usize) {
+    if let Queue::Phone { index, .. } = &mut *d.queue.lock().unwrap() {
+        *index = i;
+    }
+    d.plays(&rows(d)[i].track_id(), "another", true);
+    w.pass(2_000, &[d]);
+}
+
+/// User's spec 01-02: songs of a playlist went missing in the queue handed over.
+#[test]
+fn songs_that_can_not_be_had_keep_their_places() {
+    let (w, a, b, _) = three();
+    let mut queue: Vec<PhoneSong> = (1..=12)
+        .map(|i| file(i, &format!("song{i}"), "nobody", 200_000))
+        .collect();
+    queue.insert(0, ytm("abcdefghijk", "Idol", 213_000));
+    queue.extend([ytm("bbcdefghijk", "群青", 248_000), ytm("cbcdefghijk", "怪物", 206_000)]);
+    let log = hands_over(&w, &a, &b, queue.clone());
+    assert_eq!(
+        log.iter().filter(|l| l.starts_with("say")).collect::<Vec<_>>(),
+        ["say Missing(12)"],
+        "{log:?}"
+    );
+    let there = rows(&b);
+    assert_eq!(there.len(), 15);
+    for (i, (was, is)) in queue.iter().zip(&there).enumerate() {
+        assert_eq!((&*was.title, &*was.artist), (&*is.title, &*is.artist), "{i}");
+        let id = match was.id {
+            0 => was.track_id(),
+            n => format!("local:net.link.phonephone.{n}"),
+        };
+        assert_eq!(is.track_id(), id, "{i}: it is known whose file it is");
+    }
+
+    // handed back they are the files they were
+    *a.library.lock().unwrap() = queue[1..13].to_vec();
+    a.log();
+    a.link().give_back();
+    talking(&w, "it is back", || {
+        a.log.lock().unwrap().iter().any(|l| l.starts_with("phone 0/15"))
+    });
+    let ids = |l: &[PhoneSong]| l.iter().map(PhoneSong::track_id).collect::<Vec<_>>();
+    assert_eq!(
+        ids(&rows(&a).iter().map(|s| (**s).clone()).collect::<Vec<_>>()),
+        ids(&queue)
+    );
+    assert!(a.log().iter().all(|l| !l.starts_with("say")));
+}
+
+#[test]
+fn songs_further_on_are_looked_for_when_their_turn_comes_near() {
+    let (w, a, b, _) = three();
+    let mut queue: Vec<PhoneSong> = (1..=15).map(|i| file(i, &format!("song{i}"), "Ado", 200_000)).collect();
+    queue[13].artist = "nobody".into();
+    let asked = |log: &[String]| log.iter().filter(|l| l.starts_with("ask")).count();
+    let log = hands_over(&w, &a, &b, queue);
+    assert_eq!(
+        (asked(&log), log.last().unwrap().as_str()),
+        (11, "say Missing(4)"),
+        "{log:?}"
+    );
+    let grey = |b: &Device| rows(b).iter().filter(|s| s.is_lent()).count();
+    assert_eq!(grey(&b), 4);
+
+    // (still far from them)
+    goes_to(&w, &b, 0);
+    assert_eq!(asked(&b.log()), 0);
+    goes_to(&w, &b, 10);
+    b.until("they are found", |b| grey(b) == 1);
+    let log = b.log();
+    assert_eq!(asked(&log), 4, "{log:?}");
+    assert_eq!(rows(&b)[11].title, "song12");
+    assert!(rows(&b)[11].ytm.is_some());
+    // the one that is nowhere keeps its place and is not asked for at every song
+    goes_to(&w, &b, 12);
+    assert_eq!(asked(&b.log()), 0);
+    assert_eq!((rows(&b).len(), &*rows(&b)[13].title), (15, "song14"));
+}
+
+#[test]
+fn a_song_whose_device_comes_back_plays_from_there() {
+    let w = Arc::<World>::default();
+    let [a, b] = in_reach(&w, "aaaaaaaa1", "bbbbbbbb2");
+    // (one of the phone's queue is the fold's file, which is not there)
+    let of_fold = PhoneSong {
+        id: 0,
+        net: Some("link.cccccccc3.7".into()),
+        uri: "net:link.cccccccc3.7".into(),
+        ..file(7, "Rain", "Band", 180_000)
+    };
+    let mut queue: Vec<PhoneSong> = (0..12).map(|i| ytm(&format!("{i:_<11}"), "Idol", 213_000)).collect();
+    queue.push(of_fold);
+    let log = hands_over(&w, &a, &b, queue);
+    assert_eq!(log.last().unwrap(), "say Missing(1)", "{log:?}");
+    assert_eq!(rows(&b)[12].track_id(), "local:net.link.cccccccc3.7");
+    assert!(!b.link().lends("cccccccc3"));
+
+    let c = w.device("cccccccc3", "Z Fold6");
+    let bytes = has_rain(&c, 400_000);
+    c.allowed.store(true, SeqCst);
+    c.link().start();
+    discover_all(&w, Service::Siren, &[&a, &b, &c]);
+    b.until("the fold is in reach", |b| b.link().lends("cccccccc3"));
+    b.log();
+    goes_to(&w, &b, 5);
+    assert!(
+        b.log()
+            .iter()
+            .all(|l| !l.starts_with("ask") && !l.starts_with("replace")),
+        "it is its own file"
+    );
+    assert_eq!(rows(&b)[12].track_id(), "local:net.link.cccccccc3.7");
+    assert_eq!(meanwhile(&b, |b| borrow(b, "cccccccc3", "7")), bytes);
 }
 
 /// `a`, the remote of `b`, picks one of its files, which `b` has to look for on YouTube Music; that takes until

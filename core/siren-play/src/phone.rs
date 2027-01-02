@@ -1191,10 +1191,44 @@ impl Brain {
     pub fn phone_jump(&mut self, i: i32) {
         let Ok(i) = usize::try_from(i) else { return };
         let to = self.phone.index + 1 + i;
-        if to >= self.phone.queue.len() {
+        let Some(s) = self.phone.queue.get(to) else { return };
+        if !self.can_play(to) {
+            self.shell.say_unreachable(Some(s));
             return;
         }
-        self.go_to(self.can_play(to).then_some(to))
+        self.go_to(Some(to))
+    }
+
+    /// Songs of the list that can't be had now, by their ids, and what plays in their places. Not in that of the song playing.
+    pub(crate) fn phone_replace(&mut self, songs: &[(String, PhoneSong)]) {
+        if !self.phone_owns() {
+            return;
+        }
+        let shell = self.shell.clone();
+        let other = |s: &mut Arc<PhoneSong>| {
+            let id = s.track_id();
+            let new = songs.iter().find(|n| n.0 == id).filter(|_| !shell.playable(s));
+            if let Some((_, new)) = new {
+                *s = Arc::new(new.clone());
+            }
+            new.is_some()
+        };
+        let on = self.phone.index;
+        let rows = self.phone.queue_mut().iter_mut().enumerate();
+        if rows
+            .filter(|(i, _)| *i != on)
+            .filter_map(|(_, s)| other(s).then_some(()))
+            .count()
+            == 0
+        {
+            return;
+        }
+        self.phone.original.iter_mut().for_each(|s| {
+            other(s);
+        });
+        self.show_list(false);
+        self.save(true);
+        self.phone_queue_changed();
     }
 
     /// An album's picture is another one now.
@@ -1660,11 +1694,18 @@ impl Brain {
             return;
         }
         let picked = songs(&picked);
-        let i = usize::try_from(self.shell.int(LQ_INDEX, 0))
+        // (the kept place counts the songs that are gone too: here it is counted in those that are left. The song it
+        // was on gone as well: the one after it, from its start)
+        let was = usize::try_from(self.shell.int(LQ_INDEX, 0))
             .unwrap_or(0)
-            .min(q.len() - 1);
+            .min(ids.len() - 1);
+        let i = songs(&ids[..was]).len().min(q.len() - 1);
         let t = q[i].clone();
-        let pos = self.shell.long(LQ_POS, 0).max(0);
+        let pos = if songs(&ids[was..=was]).is_empty() {
+            0
+        } else {
+            self.shell.long(LQ_POS, 0).max(0)
+        };
         let title = self.shell.text(LQ_SRC_TITLE).unwrap_or_default();
         self.phone.new_list();
         self.phone.auto = ytm.iter().filter(|(_, s)| s.1).map(|(v, _)| v.clone()).collect();

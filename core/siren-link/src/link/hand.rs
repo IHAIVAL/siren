@@ -1,10 +1,10 @@
 //! What plays, on its way from one device to another, and this device as another's remote.
 
 use super::{
-    Desk, Due, GOT_MS, HEAR_EVERY_MS, Handing, MOVE_MS, Note, QUIET_MS, Remote, START_MS, STATE_EVERY_MS,
-    STATE_SOON_MS, Sent, Starting, TAKEN, named, new_id, one_of,
+    Desk, Due, GOT_MS, HEAR_EVERY_MS, Handing, LOOK_AGAIN_MS, MOVE_MS, Note, QUIET_MS, Remote, START_MS,
+    STATE_EVERY_MS, STATE_SOON_MS, Sent, Starting, TAKEN, named, new_id, one_of,
 };
-use crate::find::{Found, find};
+use crate::find::{self, AHEAD, Found, Row, Rows, Sought};
 use crate::here::{Play, Press, Queue};
 use crate::hub::Heard;
 use crate::session::{self, BEFORE, List, SharedQueue, repeat_of};
@@ -14,6 +14,7 @@ use siren_play::host::Far;
 use siren_play::spotify;
 use siren_play::state::{Output, Repeat, State};
 use siren_sync::entry::{Entry, Playlist, SPOTIFY};
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::Ordering::*;
 
@@ -29,6 +30,12 @@ fn started_at(songs: &mut [Entry], index: i32, shuffled: bool) -> usize {
         songs.swap(i, 1 + one_of(i));
     }
     0
+}
+
+/// The ids of the songs that come next in `queue` after the `index`-th, from its start again at its end.
+fn next_of<T>(queue: &[T], index: usize, id: impl Fn(&T) -> Option<String>) -> Vec<String> {
+    let after = (1..queue.len()).take(AHEAD).map(|i| (index + i) % queue.len());
+    after.filter_map(|i| id(&queue[i])).collect()
 }
 
 /// What `cmd` says of something wanted on or off.
@@ -73,6 +80,7 @@ impl Desk {
         }
         self.tell_of_me();
         self.started();
+        self.song_changed();
         if self.watchers.is_empty() {
             return;
         }
@@ -372,6 +380,7 @@ impl Desk {
 
     fn start_here(&mut self, s: Session) {
         self.turn += 1;
+        self.sought.clear();
         if s.owner == Owner::Spotify {
             self.start_spotify(&s);
             return;
@@ -379,7 +388,7 @@ impl Desk {
         let me = self.me.clone();
         let (turn, starts) = (self.turn, me.here.starts());
         let looks = move || {
-            let found = find(&*me.shell, &s, &me.my_id, &|dev| me.lanes.is_there(dev));
+            let found = find::find(&*me.shell, &s, &me.my_id, &|dev| me.lanes.is_there(dev));
             me.post(move |d| {
                 // (another song came meanwhile, or one was started here: that one stays)
                 if d.turn == turn && d.me.here.starts() == starts {
@@ -416,16 +425,23 @@ impl Desk {
         self.put_right_later(id, s, true, true);
     }
 
+    /// From the session's song, or the first after it that can be had.
     fn start_found(&mut self, s: &Session, found: Found) {
-        let from = |i: &usize| *i >= s.index;
-        match found {
-            Found::Songs(songs) => {
-                let Some(at) = songs.iter().position(|(i, _)| from(i)) else {
-                    self.me.shell.say(Note::NothingPlayable);
-                    return;
-                };
-                let same = songs[at].0 == s.index;
-                let list: Vec<_> = songs.into_iter().map(|(_, x)| x).collect();
+        fn first<T>(rows: &[Row<T>], from: usize) -> Option<usize> {
+            rows.iter().position(|r| r.plays && r.at >= from)
+        }
+        let at = match &found.rows {
+            Rows::Songs(l) => first(l, s.index),
+            Rows::Entries(l) => first(l, s.index),
+        };
+        let Some(at) = at else {
+            self.me.shell.say(Note::NothingPlayable);
+            return;
+        };
+        match found.rows {
+            Rows::Songs(rows) => {
+                let same = rows[at].at == s.index;
+                let list: Vec<_> = rows.into_iter().map(|r| r.song).collect();
                 let first = &list[at];
                 let id = first.track_id();
                 let some = |s: &String| (!s.is_empty()).then(|| s.clone());
@@ -444,13 +460,9 @@ impl Desk {
                 });
                 self.put_right_later(id, s, same, false);
             }
-            Found::Entries(songs) => {
-                let Some(at) = songs.iter().position(|(i, _)| from(i)) else {
-                    self.me.shell.say(Note::NothingPlayable);
-                    return;
-                };
-                let (i, first) = &songs[at];
-                let (same, id) = (*i == s.index, first.track_id());
+            Rows::Entries(rows) => {
+                let first = &rows[at].song;
+                let (same, id) = (rows[at].at == s.index, first.track_id());
                 // (as `start_spotify`)
                 let placed = first.source == SPOTIFY;
                 let ms = if placed && same {
@@ -458,7 +470,7 @@ impl Desk {
                 } else {
                     0
                 };
-                let songs = songs.into_iter().map(|(_, e)| e);
+                let songs = rows.into_iter().map(|r| r.song);
                 let index = at as i32;
                 self.me.here.play(if s.playlist.is_empty() {
                     Play::List {
@@ -481,6 +493,55 @@ impl Desk {
                 }
             }
         }
+        if found.missing > 0 {
+            self.me.shell.say(Note::Missing(found.missing));
+        }
+        self.sought = found.sought;
+        self.sought_on = None;
+    }
+
+    /// Another song plays: songs of the queue handed over here may be near their turn. (Not at every press of ⏭.)
+    fn song_changed(&mut self) {
+        if self.sought.is_empty() {
+            return;
+        }
+        let on = self.me.store.with(|s| s.track.as_ref().map(|t| t.id.clone()));
+        if on != self.sought_on {
+            self.sought_on = on;
+            self.later(Due::LookAgain, LOOK_AGAIN_MS);
+        }
+    }
+
+    /// The next songs that only keep their places are looked for once more, and play from where they are found.
+    pub(super) fn look_again(&mut self) {
+        let near = match self.me.here.queue() {
+            Queue::Phone { queue, index, .. } => next_of(&queue, index, |s| Some(s.track_id())),
+            Queue::Shared { queue, index, .. } => next_of(&queue, index, |e| e.track_id()),
+            Queue::Spotify => return,
+        };
+        let sought = std::mem::take(&mut self.sought);
+        let (mut near, left): (Vec<Sought>, Vec<Sought>) = sought.into_iter().partition(|s| near.contains(&s.id));
+        self.sought = left;
+        if near.is_empty() {
+            return;
+        }
+        // (a song that stands there twice)
+        let mut ids = HashSet::new();
+        near.retain(|s| ids.insert(s.id.clone()));
+        let (me, turn) = (self.me.clone(), self.turn);
+        let _ = named("siren-link-find", move || {
+            let (found, left) = find::again(&*me.shell, near, &me.my_id, &|dev| me.lanes.is_there(dev));
+            me.post(move |d| {
+                // (the queue of another hand-over)
+                if d.turn != turn {
+                    return;
+                }
+                d.sought.extend(left);
+                if !found.is_empty() {
+                    d.me.here.replace(found);
+                }
+            });
+        });
     }
 
     /// Once `id` plays here it goes to the session's time, unless the play itself started there (`placed`), is paused if it
@@ -540,6 +601,7 @@ impl Desk {
     fn begin_remote(&mut self, to: Peer, s: Option<Session>) {
         // (a song still looked for here is not to start over there)
         self.turn += 1;
+        self.sought.clear();
         self.me.here.empty();
         let id = to.id.clone();
         match &mut self.remote {

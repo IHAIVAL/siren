@@ -26,6 +26,12 @@ val keystoreProps = Properties().apply {
 val withWatch = listOf("debug", "fast")
 
 /**
+ * The builds that can open Vulkan themselves to measure it (core/siren-gpu, src/testapp's GpuProbe.kt): the test builds alone, and never
+ * before the user presses for it. Neither the library nor the code that loads it is in the official build.
+ */
+val withGraphicsProbe = listOf("debug", "fast")
+
+/**
  * The builds that get the Linux runtime for Spotify's Soloist (soloist-runtime/, docs/SOLOIST_PHONE_SIREN_PLAN.md 6): the test builds
  * (user card 12-26 20:19 KST "Siren 안에 넣기", asked for those) and, since 26.1229.5, the official one (user 12-29 14:16 KST "무손실
  * 왜빼"). Spotify's own program is in none of them. [CheckSoloistRuntime] looks at each APK.
@@ -95,6 +101,8 @@ android {
     sourceSets.getByName("debug").manifest.srcFile("src/testapp/AndroidManifest.xml")
     // (and its gray launcher icon, user 12-23)
     sourceSets.getByName("debug").res.srcDir("src/testapp/res")
+    // (and the small clip of 버즈 진단)
+    sourceSets.getByName("debug").assets.srcDir("src/testapp/assets")
 
     signingConfigs {
         if (keystoreProps.getProperty("storeFile") != null) {
@@ -137,6 +145,8 @@ android {
     }
     sourceSets.getByName("fast").manifest.srcFile("src/testapp/AndroidManifest.xml")
     sourceSets.getByName("fast").res.srcDir("src/testapp/res")
+    sourceSets.getByName("fast").assets.srcDir("src/testapp/assets")
+    for (type in withGraphicsProbe) sourceSets.getByName(type).kotlin.srcDir("src/testapp/kotlin")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -272,12 +282,18 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/DeviceMenuShellTest (the list of devices opened and pressed in the whole app).
 val deviceMenu = "*.DeviceMenuShellTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(deviceMenu) } }
+// And ui/AlbumSideMenuTest (the player's ⋮ and the album side's own, the whole app by touch: a JVM each)
+val albumMenu = "*.AlbumSideMenu*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(albumMenu) } }
 // And ui/LosslessSetupTest (Spotify 무손실's setup sheet over the whole app, following what its player does on other threads).
 val losslessSetup = "*.LosslessSetupTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(losslessSetup) } }
 // And ui/ColumnShellTest, ui/PlayBarShellTest, ui/SidePaneShellTest, ui/SongColsShellTest and ui/SearchLeavesTest (a tablet on its side: the library column, the row that plays, what it opens beside the pages and the songs' columns, in the whole app).
 val tabletColumn = listOf("*.ColumnShellTest", "*.PlayBarShellTest", "*.SidePaneShellTest", "*.SongColsShellTest", "*.SearchLeavesTest")
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { tabletColumn.forEach { excludeTestsMatching(it) } } }
+// And browse/SongEdit*Test (a playlist's songs drawn by their handles, watched frame by frame).
+val songEdit = "*.SongEdit*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(songEdit) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -310,8 +326,10 @@ afterEvaluate {
         filter { includeTestsMatching(bareQuality) }
         filter { includeTestsMatching(systemSide) }
         filter { includeTestsMatching(deviceMenu) }
+        filter { includeTestsMatching(albumMenu) }
         filter { includeTestsMatching(losslessSetup) }
         filter { tabletColumn.forEach { includeTestsMatching(it) } }
+        filter { includeTestsMatching(songEdit) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)
@@ -425,6 +443,8 @@ abstract class CoreBindings : CargoTask() {
 abstract class BuildCoreAndroid : CargoTask() {
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
     @get:Input abstract val abis: ListProperty<String>
+    /** The libraries wanted: the core itself, and siren-gpu where the test builds' graphics check is. */
+    @get:Input abstract val crates: ListProperty<String>
     @get:Input abstract val minSdk: Property<Int>
     @get:Input abstract val ndkVersion: Property<String>
     @get:Internal abstract val sdk: DirectoryProperty
@@ -434,7 +454,7 @@ abstract class BuildCoreAndroid : CargoTask() {
     @TaskAction fun run() {
         out.get().asFile.deleteRecursively()
         build(listOf("ndk") + abis.get().flatMap { listOf("-t", it) } +
-            listOf("-P", minSdk.get().toString(), "-o", out.get().asFile.path, "build", "--release", "--locked", "-p", "siren-ffi"),
+            listOf("-P", minSdk.get().toString(), "-o", out.get().asFile.path, "build", "--release", "--locked") + crates.get().flatMap { listOf("-p", it) },
             cargoNdk.get().dir("bin").asFile, mapOf("ANDROID_NDK_HOME" to sdk.get().dir("ndk/${ndkVersion.get()}").asFile.path))
     }
 }
@@ -532,6 +552,7 @@ androidComponents {
             sources.from(coreSources)
             // (the same CPU kinds as the other native libraries of this variant: defaultConfig's and its build type's)
             abis.set((android.defaultConfig.ndk.abiFilters + android.buildTypes.getByName(v.buildType!!).ndk.abiFilters).sorted())
+            crates.set(listOf("siren-ffi") + if (v.buildType in withGraphicsProbe) listOf("siren-gpu") else emptyList())
             minSdk.set(v.minSdk.apiLevel)
             ndkVersion.set(android.ndkVersion)
             dependsOn(installNdk, installCmake)

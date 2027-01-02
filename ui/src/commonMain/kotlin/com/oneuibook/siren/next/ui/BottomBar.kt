@@ -115,6 +115,8 @@ fun BottomBar(
     stand: com.oneuibook.siren.next.layout.Insets? = null,
     /** How far the keyboard is up over the foot, px: the standing bar's search field stands over it (a lying bar is moved whole). */
     raise: () -> Int = { 0 },
+    /** How wide the pages are with the player beside them, dp; null: it never stands there. */
+    besideW: Float? = null,
 ) {
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.bars++ }
     val s by app.store.state.collectWhileSeen(seen)
@@ -136,7 +138,7 @@ fun BottomBar(
     // the player stands beside the pages and fades in when it folds away, and the tabs jumped to the middle and back)
     val songPlace by animateFloatAsState(if (hasSong) 1f else 0f, tween(280), label = "tabsPlace")
     val slots = if (searchLeft) listOf("search") + places else places + "search"
-    val g = Dock.geometry(widthDp, heightDp, bottomInset, tablet, slots.size, miniShow, collapse, windowW, songPlace, stand)
+    val g = Dock.geometry(widthDp, heightDp, bottomInset, tablet, slots.size, miniShow, collapse, windowW, songPlace, stand, besideW)
     // (where the search field is: the pill turns into it; beside the standing bar, whose tabs stay, it has a pill of its own)
     val fieldAt = g.stand?.field ?: g.pill
     val selected = slots.indexOfFirst { k -> (if (k == "search") Tab.SEARCH else NavTabs.tabOf(k)) == m.tab }
