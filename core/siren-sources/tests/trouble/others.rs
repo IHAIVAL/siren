@@ -180,3 +180,11 @@ fn its_picture_and_words_come_along() {
     };
     assert_eq!(p.music.other_song(own.clone()), own);
 }
+
+/// A queue handed over here may hold songs of a music server only the other device has: they are no songs of a server that is
+/// there.
+#[test]
+fn a_song_of_a_server_this_device_has_not_can_not_be_played() {
+    let (p, _) = phone();
+    assert!(!p.music.playable("0a1b2c3d.00ff"));
+}

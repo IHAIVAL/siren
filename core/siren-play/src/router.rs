@@ -360,6 +360,6 @@ impl Brain {
             .with(|s| s.track.as_ref().is_some_and(|t| self.mixed.playing(&t.id)));
         // (the queue has gone on already and its next song is being looked for: the end of the one before is seen again)
         let looking = !shared && self.mixed.is_active() && !self.mixed.waiting() && !self.mixed.goes_on(&self.book);
-        (shared && self.shared_ended()) || self.stand_in_ended() || looking
+        ((shared || self.mixed.is_passing()) && self.shared_ended()) || self.stand_in_ended() || looking
     }
 }
