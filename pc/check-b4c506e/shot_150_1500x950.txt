@@ -1,0 +1,68 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 27.0102.2
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.8.0
+sound: nothing open, opened again 0; , exclusive off, 0 outputs, Windows' own
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 990x628 dp, 1485x942 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+animations: off in Windows
+letters: ClearType, RGB_H
+start 1: java 186, libraries 194, settings 1114, library 1178, players 1216, window 1746, own songs 1849, first page 1952 ms; classes read ahead: yes; the last to the first page: 1952 ms
+frames, one stays 15.6 ms on the screen:
+  window resized: 14 in 4 goes, middle 100.5, 95 % 200.5, longest 246.2 ms, 14 over 31.3 (thread held 1, made 1, drawn 12)
+  page: 27 in 8 goes, middle 57.5, 95 % 200.5, longest 246.2 ms, 21 over 31.3 (thread held 1, made 5, drawn 15)
+  scroll: 185 in 6 goes, middle 33.5, 95 % 51.5, longest 62.4 ms, 141 over 31.3 (thread held 0, made 0, drawn 141)
+  pictures a second on a screen of 64 Hz: window resized 12.4 (10), page 16.0 (18), scroll 26.5 (179)
+  still for 43 s: 228 frames; while a song played, 0 s: 1
+  the longest: 246.2 page (held 0.0, made 0.0, drawn 246.2), 214.8 page (held 115.6, made 32.5, drawn 66.8), 159.9 page (held 6.1, made 117.9, drawn 35.9), 150.4 window resized (held 0.0, made 0.0, drawn 150.4), 140.1 window resized (held 50.7, made 0.9, drawn 88.5)
+the window's thread was held over 50 ms while it started: 5 times, 1193 ms, longest 661 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms PageStepKt.pageStep < TextStyleKt._nGetFontMetrics
+  30 ms OnPositionedDispatcher.dispatchHierarchy < LayoutNode.dispatchOnPositionedCallbacks$org_jetbrains_compose_ui_ui
+  30 ms FrameKt.<clinit> < LambdaProxyClassArchive.findFromArchive
+  30 ms PcKeys.<init>
+  30 ms MethodHandles.resolveOrFail < MethodHandleNatives.resolve
+  30 ms SirenWindowKt.SirenWindow < UIManager.getLAFState
+  30 ms PageStepKt.pageStep < DelegatableNodeKt.requireLayoutNode
+  30 ms FieldsKt.Decoration < ClassLoader.findLoadedClass0
+  30 ms PageStepKt.pageStep < NodeCoordinator.invalidateLayer
+the window's thread was held over 50 ms since then: 21 times, 1728 ms, longest 160 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms RightPanelKt.measure < Unsafe.allocateInstance
+  30 ms RightPanelKt.measure_3p2s80s < MeasurePassDelegate.layoutChildrenBlock
+  30 ms DroppedKt.dropped < CanvasKt._nDrawRRect
+  30 ms ShellKt.gone_H0pRuoY < TestTagElement.create
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms PageStepKt.pageStep < RowColumnMeasurePolicyKt.measure
+  30 ms PageStepKt.pageStep < MeasurePassDelegate.measure
+  30 ms GraphicsLayerOwnerLayer.updateDisplayList < GraphicsLayer.record_mL_hObY
+  30 ms ShellKt.gone_H0pRuoY < ParagraphKt._nLayout
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+sign-in handover: sent 0, taken 0
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1724,1032 32x48, buttons placed 1
+errors: none

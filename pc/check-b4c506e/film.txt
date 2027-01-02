@@ -1,0 +1,28 @@
+ours: the first picture after 82 ms, 390452 bytes
+from the beginning: at most 1 pictures from the song, 1.02 of its speed
+sought 41700: there after 27 ms
+from 41700 on: at most 1 pictures from the song, 1.01 of its speed
+sought 8000: there after 35 ms
+from 8000 on: at most 1 pictures from the song, 1.00 of its speed
+it says: -0s ours, first picture after 42 ms at 41 ms, 170 pictures shown, 1 skipped, behind 0 times
+in the panel: red 14705, blue 14567, red over blue: true, changed 17892
+beside the lyrics: red 28463, blue 29195, red over blue: true, changed 57446
+over the window: red 164044, blue 133135, red over blue: true, changed 279806
+by itself: red 164523, blue 166040, red over blue: true, changed 282938
+with the mouse back: red 164523, blue 133135, red over blue: true, changed 280376
+frames, one stays 15.6 ms on the screen:
+  window resized: 68 in 15 goes, middle 29.5, 95 % 136.0, longest 290.5 ms, 30 over 31.3 (thread held 4, made 8, drawn 18)
+  page: 36 in 12 goes, middle 43.5, 95 % 200.5, longest 424.9 ms, 21 over 31.3 (thread held 0, made 9, drawn 12)
+  drag: 19 in 3 goes, middle 26.0, 95 % 136.0, longest 135.8 ms, 6 over 31.3 (thread held 1, made 0, drawn 5)
+  mini window resized: 22 in 4 goes, middle 14.5, 95 % 43.0, longest 43.7 ms, 9 over 31.3 (thread held 0, made 0, drawn 9)
+  scroll: 10 in 1 goes, middle 31.5, 95 % 60.0, longest 59.8 ms, 6 over 31.3 (thread held 0, made 0, drawn 6)
+  video beside: 47 in 1 goes, middle 47.5, 95 % 61.5, longest 72.1 ms, 44 over 31.3 (thread held 0, made 0, drawn 44)
+  video under the card: 124 in 2 goes, middle 67.5, 95 % 81.0, longest 85.2 ms, 124 over 31.3 (thread held 0, made 1, drawn 123)
+  video by itself: 64 in 1 goes, middle 58.0, 95 % 67.5, longest 89.5 ms, 64 over 31.3 (thread held 0, made 0, drawn 64)
+  pictures a second on a screen of 64 Hz: window resized 28.5 (53), page 16.0 (24), drag 40.7 (14), mini window resized 32.0 (18, 7.2 ms between them not asked for), scroll 26.5 (9), video beside 22.6 (46), video under the card 14.6 (122), video by itself 17.6 (63)
+  still for 43 s: 30 frames; while a song played, 56 s: 1676
+  the longest: 424.9 page (held 88.3, made 58.4, drawn 278.2), 377.3 page (held 8.3, made 342.4, drawn 26.7), 290.5 page (held 0.0, made 0.0, drawn 290.5), 266.1 page (held 1.5, made 98.1, drawn 166.5), 136.9 window resized (held 3.1, made 119.1, drawn 14.7)
+YouTube's: the first picture after 668 ms
+sought two minutes: there after 4900 ms
+three seconds later 18 ms from the song
+it says: -0s 720p H.264 1280x720 25fps, 993kbps, 25 MB, ANDROID_VR 1.65.10, first picture after 619 ms at 30640 ms, stopped: IOException (reason=HTTP 403), 79 pictures shown, 1 skipped, behind 0 times
