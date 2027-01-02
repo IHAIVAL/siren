@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.state.Source
@@ -722,7 +723,8 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
                 }
                 if (titled) Box(Modifier.fillMaxWidth().height(1.dp).background(if (look.dark) Color(0x26FFFFFF) else Color(0x1F000000)))
             }
-            if (rolls) Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { rows(dismiss) }
+            val scroll = rememberScrollState()
+            if (rolls) Column(Modifier.softEdges(scroll).verticalScroll(scroll).padding(vertical = 8.dp)) { rows(dismiss) }
             // (what is tapped beside the things on it is not the scrim under it)
             else Box(Modifier.weight(1f, fill = false).pointerInput(Unit) { detectTapGestures {} }) { rows(dismiss) }
           }

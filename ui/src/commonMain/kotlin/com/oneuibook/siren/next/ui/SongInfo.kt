@@ -71,6 +71,7 @@ import com.oneuibook.siren.next.browse.rememberFollow
 import com.oneuibook.siren.next.browse.rememberSubscribe
 import com.oneuibook.siren.next.browse.sourceName
 import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -109,7 +110,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, scrolls: Boolean = true,
             settled = true
         }
     }
-    Column((if (scrolls) m.verticalScroll(scroll) else m).padding(top = 4.dp, bottom = 16.dp)) {
+    Column((if (scrolls) m.softEdges(scroll).verticalScroll(scroll) else m).padding(top = 4.dp, bottom = 16.dp)) {
         if (load == null || track == null || !started) return@Column
         val p by load.parts.collectAsState()
         val cards = remember(p) { load.cards(p) }

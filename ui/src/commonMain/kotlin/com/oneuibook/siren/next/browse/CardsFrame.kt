@@ -29,6 +29,8 @@ internal const val TAG_CARDS_FRAME = "cards_frame"
  * round it is. [w], [h]: the window's size. [grown]: how far it is one, 0 (the page has all of the window) .. 1 ([com.oneuibook.siren.next.ui.ShellWay]).
  */
 internal class PageCard(val w: Float, val h: Float, val corner: Float, val top: Float, val side: Float, val beside: () -> Float, val grown: () -> Float = { 1f }, val foot: () -> Float) {
+    /** How far over the pages' foot it ends now, dp. */
+    val ends: () -> Float = { foot() * grown() }
     /** It in pages [size] px large beside a column [column] px wide, on whole pixels, as what is on it. */
     fun Density.at(size: Size, column: Float): RoundRect {
         // (beside the player the pages end where the gap does)
