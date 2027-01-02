@@ -17,7 +17,7 @@ mod stage;
 use siren_link::link::{GOT_MS, Note, STATE_EVERY_MS};
 use siren_play::state::Repeat;
 use siren_play::{Brain, Focus, entry_of};
-use stage::{Row, SONG_MS, Siren, World, file, named, songs};
+use stage::{Row, SONG_MS, Siren, World, file, named, songs, ytm};
 use std::sync::Arc;
 
 /// Longer than any word of the link waits for its answer.
@@ -326,6 +326,34 @@ fn a_queue_that_came_from_another_device_comes_back_too() {
     }
 }
 
+/// A shared playlist that came from another device, whose own list of that name this one need not have.
+#[test]
+fn a_shared_playlist_that_came_from_another_device_comes_back_too() {
+    let (w, a, b) = two();
+    a.play_playlist("p1", &songs(1..=60), 4, false);
+    w.pass(60_000);
+    goes(&w, &a, &a, &b);
+    w.pass(20_000);
+    let (was, row) = (b.shows(), b.row());
+    assert_eq!(row.songs, named(1..=60));
+    b.restarts();
+    assert_eq!(b.row(), row);
+    assert_eq!(b.shows().song, was.song);
+}
+
+/// The order it was picked in is kept as its first songs, the one that plays is what the queue is kept around.
+#[test]
+#[ignore = "fault: shuffle switched off is on the list's first song, when the one playing is past its first 2,000"]
+fn a_very_long_shuffled_list_goes_on_in_its_own_order_after_a_restart() {
+    let (w, a) = one();
+    a.play((0..3000).map(|n| ytm(n * 2 + 1)).collect(), 2500, true);
+    w.pass(60_000);
+    a.restarts();
+    a.does(Brain::toggle_shuffle);
+    assert_eq!(a.shows().song, "5001");
+    assert_eq!(a.shows().next.first().map(String::as_str), Some("5003"));
+}
+
 // ---- 3. only the device that sounds is controlled, and one alone sounds
 
 #[test]
@@ -510,7 +538,6 @@ fn a_move_that_fails_leaves_all_as_it_was() {
 
 /// The other device was set to shuffle when the song came.
 #[test]
-#[ignore = "fault: the order that came is shuffled once more"]
 fn the_order_that_came_is_the_order_that_plays() {
     let (w, a, b) = two();
     b.does(Brain::toggle_shuffle);
@@ -521,7 +548,6 @@ fn the_order_that_came_is_the_order_that_plays() {
 }
 
 #[test]
-#[ignore = "fault: shuffle is off on the other device, and the order it was picked in is lost"]
 fn a_shuffled_list_is_still_one_on_the_other_device() {
     for any in [false, true] {
         let (w, a, b) = two();

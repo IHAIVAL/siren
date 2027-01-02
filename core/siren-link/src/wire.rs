@@ -165,6 +165,8 @@ pub struct Session {
     /// Never empty.
     pub songs: Vec<Song>,
     pub index: usize,
+    /// Of each song its place in the order they were picked in, when they play in another one and that is known; else empty.
+    pub picked: Vec<usize>,
     pub position_ms: i64,
     pub playing: bool,
     pub shuffle: bool,
@@ -240,6 +242,7 @@ impl Session {
             .put("plId", &*self.playlist)
             .put("songs", Value::Array(self.songs.iter().map(Song::json).collect()))
             .put("index", self.index as i64)
+            .put_if(!self.picked.is_empty(), "ord", places(&self.picked))
             .put("pos", self.position_ms)
             .put("playing", self.playing)
             .put("shuffle", self.shuffle)
@@ -254,13 +257,17 @@ impl Session {
 
     pub fn read(o: &Value) -> Option<Self> {
         let owner = Owner::of(&o.text("owner"))?;
-        let songs: Vec<Song> = o
-            .array("songs")?
+        let rows = o.array("songs")?;
+        let (at, songs): (Vec<usize>, Vec<Song>) = rows
             .iter()
             .take(MAX_SONGS)
-            .filter_map(Song::read)
-            .collect();
+            .enumerate()
+            .filter_map(|(i, v)| Some((i, Song::read(v)?)))
+            .unzip();
         let last = songs.len().checked_sub(1)?;
+        let index = usize::try_from(o.int("index", 0)).unwrap_or(0);
+        let picked = o.array("ord").filter(|l| l.len() == rows.len()).unwrap_or_default();
+        let picked = at.iter().map(|i| picked.get(*i).and_then(place)).collect::<Option<_>>();
         Some(Self {
             owner,
             kind: o.text("ctxKind"),
@@ -269,7 +276,9 @@ impl Session {
             art: o.text("ctxArt"),
             playlist: o.text("plId"),
             songs,
-            index: usize::try_from(o.int("index", 0)).unwrap_or(0).min(last),
+            // (a song this version can't read is not there: the others keep their places)
+            index: at.partition_point(|i| *i < index).min(last),
+            picked: picked.unwrap_or_default(),
             position_ms: o.long("pos", 0).max(0),
             playing: o.bool("playing", false),
             shuffle: o.bool("shuffle", false),
@@ -281,6 +290,14 @@ impl Session {
             volume: o.int("vol", -1).clamp(-1, 100),
         })
     }
+}
+
+fn places(l: &[usize]) -> Value {
+    Value::Array(l.iter().map(|i| Value::from(*i as i64)).collect())
+}
+
+fn place(v: &Value) -> Option<usize> {
+    v.as_long().and_then(|i| usize::try_from(i).ok())
 }
 
 fn quality_json(q: &Quality) -> Value {

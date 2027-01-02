@@ -315,7 +315,9 @@ struct Starting {
     placed: bool,
     ms: i64,
     playing: bool,
-    repeat: Repeat,
+    /// None: it stays as this device has it.
+    shuffle: Option<bool>,
+    repeat: Option<Repeat>,
     since: i64,
 }
 

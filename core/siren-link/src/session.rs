@@ -178,6 +178,7 @@ fn session(owner: Owner, st: &State, place: &Place, songs: Vec<Song>, index: usi
         playlist: String::new(),
         songs,
         index,
+        picked: Vec::new(),
         position_ms: st.playback.position_at(now.clock),
         playing: st.playback.playing,
         shuffle: st.shuffle,
@@ -203,9 +204,10 @@ pub fn spotify(st: &State, next: usize, now: Now) -> Option<Session> {
     Some(session(Owner::Spotify, st, &st.context, songs, 0, now))
 }
 
-/// The device's own player plays: its queue as it is.
+/// The device's own player plays: its queue as it is. `picked`: as in [`SharedQueue`].
 pub fn device<S: AsRef<PhoneSong>>(
     queue: &[S],
+    picked: &[usize],
     index: usize,
     st: &State,
     radio: bool,
@@ -217,8 +219,17 @@ pub fn device<S: AsRef<PhoneSong>>(
     let songs = queue[w.clone()].iter().map(|s| s.as_ref().into()).collect();
     Some(Session {
         radio,
+        picked: picks(picked, w.clone()),
         ..session(Owner::Device, st, &st.context, songs, at - w.start, now)
     })
+}
+
+/// Of the songs at `rows` of a queue their places in the order they were picked in, which `picked` has for all of it; empty
+/// when it has not.
+fn picks(picked: &[usize], rows: impl Iterator<Item = usize>) -> Vec<usize> {
+    rows.map(|i| picked.get(i).copied())
+        .collect::<Option<_>>()
+        .unwrap_or_default()
 }
 
 /// A shared playlist, or the app's queue of songs of every source.
@@ -226,6 +237,8 @@ pub struct SharedQueue<'a> {
     /// In the order it plays.
     pub queue: &'a [Entry],
     pub index: usize,
+    /// Of each song its place in the order they were picked in; empty: the one they play in.
+    pub picked: &'a [usize],
     pub of: List<'a>,
 }
 
@@ -243,11 +256,11 @@ pub enum List<'a> {
 pub fn mixed(q: &SharedQueue, st: &State, (max, before): (usize, usize), now: Now) -> Option<Session> {
     let at = q.index.min(q.queue.len().checked_sub(1)?);
     let w = window(q.queue.len(), at, max, before);
-    let picked: Vec<(usize, Song)> = w.filter_map(|i| Some((i, of_entry(&q.queue[i])?))).collect();
-    if picked.is_empty() {
+    let (rows, songs): (Vec<usize>, Vec<Song>) = w.filter_map(|i| Some((i, of_entry(&q.queue[i])?))).unzip();
+    if songs.is_empty() {
         return None;
     }
-    let index = picked.iter().position(|(i, _)| *i == at).unwrap_or(0);
+    let index = rows.iter().position(|i| *i == at).unwrap_or(0);
     let place = match &q.of {
         List::Playlist { id, name, art } => Place {
             kind: PlaceKind::Playlist,
@@ -258,12 +271,12 @@ pub fn mixed(q: &SharedQueue, st: &State, (max, before): (usize, usize), now: No
         },
         List::Place(p) => (*p).clone(),
     };
-    let songs = picked.into_iter().map(|(_, s)| s).collect();
     Some(Session {
         playlist: match q.of {
             List::Playlist { id, .. } => id.into(),
             List::Place(_) => String::new(),
         },
+        picked: picks(q.picked, rows.into_iter()),
         ..session(Owner::Mixed, st, &place, songs, index, now)
     })
 }
@@ -380,9 +393,10 @@ pub fn spotify_list(place: Option<&str>, uris: &[String], index: i32, now: Now) 
     })
 }
 
-/// `key`, `title`: the album or artist they are played from.
+/// `key`, `title`: the album or artist they are played from. `picked`: as in [`SharedQueue`], for a list to play shuffled.
 pub fn device_list(
     list: &[PhoneSong],
+    picked: &[usize],
     index: i32,
     key: Option<String>,
     title: Option<String>,
@@ -395,6 +409,8 @@ pub fn device_list(
         name: title.unwrap_or_default(),
         place: key.unwrap_or_default(),
         radio,
+        shuffle: !picked.is_empty(),
+        picked: picks(picked, w.clone()),
         ..asked(Owner::Device, list[w].iter().map(Song::from).collect(), index, now)
     })
 }
@@ -405,6 +421,7 @@ pub fn mixed_list(q: &SharedQueue, shuffle: bool, now: Now) -> Option<Session> {
         position_ms: 0,
         playing: true,
         shuffle,
+        picked: if shuffle { s.picked } else { Vec::new() },
         ..s
     })
 }
@@ -442,7 +459,7 @@ pub(crate) fn filled(state: &Session, whole: &Session) -> Session {
     let mut next = Vec::with_capacity(told.len());
     for x in told {
         let i = (at..n).chain(0..at).find(|i| !used[*i] && whole.has_at(*i, state, x));
-        next.push(match i {
+        let song = match i {
             // (by this device's own name of it)
             Some(i) => whole.songs[i].clone(),
             None if x.src == LOCAL => Song {
@@ -450,7 +467,8 @@ pub(crate) fn filled(state: &Session, whole: &Session) -> Session {
                 ..x.clone()
             },
             None => x.clone(),
-        });
+        };
+        next.push((i, song));
         if let Some(i) = i {
             used[i] = true;
             places.push(i);
@@ -462,16 +480,22 @@ pub(crate) fn filled(state: &Session, whole: &Session) -> Session {
     } else {
         at + 1
     };
-    let left = |r: Range<usize>| r.filter(|i| !used[*i]).map(|i| whole.songs[i].clone());
-    let mut songs: Vec<Song> = left(0..at).collect();
-    let index = songs.len();
-    songs.append(&mut next);
+    let left = |r: Range<usize>| r.filter(|i| !used[*i]).map(|i| (Some(i), whole.songs[i].clone()));
+    let mut rows: Vec<(Option<usize>, Song)> = left(0..at).collect();
+    let index = rows.len();
+    rows.append(&mut next);
     if !ends {
-        songs.extend(left(after..n));
+        rows.extend(left(after..n));
     }
+    let (rows, songs): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
     Session {
         songs,
         index,
+        picked: if state.shuffle {
+            picks_of(&rows, whole)
+        } else {
+            Vec::new()
+        },
         position_ms: state.position_ms,
         playing: state.playing,
         shuffle: state.shuffle,
@@ -481,6 +505,29 @@ pub(crate) fn filled(state: &Session, whole: &Session) -> Session {
         volume: -1,
         ..whole.clone()
     }
+}
+
+/// The places of a shuffled queue's songs in the order they were picked in: `rows` says which of `whole`'s each is. One it has
+/// not was put in there after the song before it.
+fn picks_of(rows: &[Option<usize>], whole: &Session) -> Vec<usize> {
+    let mut last = (0, 0);
+    let keys: Vec<(usize, usize)> = rows
+        .iter()
+        .map(|row| {
+            last = match row {
+                Some(i) => (whole.picked.get(*i).unwrap_or(i) + 1, 0),
+                None => (last.0, last.1 + 1),
+            };
+            last
+        })
+        .collect();
+    let mut by_pick: Vec<usize> = (0..keys.len()).collect();
+    by_pick.sort_by_key(|i| keys[*i]);
+    let mut picked = vec![0; keys.len()];
+    for (place, i) in by_pick.into_iter().enumerate() {
+        picked[i] = place;
+    }
+    picked
 }
 
 /// How a song of `peer`'s shows on a remote: a song file of that device is not this one's, so it gets an id of its own (no

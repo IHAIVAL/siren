@@ -1,6 +1,8 @@
 //! This device's own player (Kotlin's LocalPlayback): a queue of files, YouTube Music songs and music servers' songs, its
 //! order as picked and shuffled, one voice at a time, and the sound between songs: the pause's fade, gapless, crossfade.
 
+use crate::came::{self, Came, Order, Stand};
+use crate::shared::places_in;
 use crate::shell::{Curve, Look, PAUSE_FADE_MS, Setting, crossfade_ms, pause_fade_ms};
 use crate::song::{KEPT_MAX, Kept, PhoneSong, id_list, tokens, ytm_list, ytm_of};
 use crate::state::{Output, Place, PlaceKind, Playback, Repeat, Track, on_phone_player};
@@ -108,7 +110,7 @@ struct Opened {
 
 pub(crate) struct Phone {
     pub(crate) queue: Queue,
-    original: Vec<Arc<PhoneSong>>,
+    pub(crate) original: Queue,
     pub(crate) index: usize,
     source: Place,
     voice: Option<u64>,
@@ -170,7 +172,7 @@ impl Phone {
     pub(crate) fn new() -> Self {
         Self {
             queue: Arc::default(),
-            original: Vec::new(),
+            original: Arc::default(),
             index: 0,
             source: Place::none(),
             voice: None,
@@ -231,10 +233,6 @@ impl Phone {
         self.radio_asking = false;
         self.play_on_radio = false;
         self.added = 0;
-    }
-
-    pub(crate) fn original(&self) -> &[Arc<PhoneSong>] {
-        &self.original
     }
 
     pub(crate) fn place(&self) -> &Place {
@@ -370,15 +368,38 @@ impl Brain {
     /// `list` from its `idx`-th song. `key`, `title`: the album or artist it is played from. `shuffled`: with shuffle
     /// switched on.
     pub fn phone_play(&mut self, list: Vec<Arc<PhoneSong>>, idx: i32, key: Option<&str>, title: &str, shuffled: bool) {
+        self.phone_play_as(list, idx, key, title, shuffled, None);
+    }
+
+    /// The same; `order`: it came from another device in this one, and is as shuffled here as it was there.
+    pub(crate) fn phone_play_as(
+        &mut self,
+        list: Vec<Arc<PhoneSong>>,
+        idx: i32,
+        key: Option<&str>,
+        title: &str,
+        shuffled: bool,
+        order: Option<&Order>,
+    ) {
         let Some(first) = list.first() else { return };
-        if shuffled {
-            self.store.update(|s| s.shuffle = true);
+        if !self.mixed.dispatching {
+            self.came = None;
+        }
+        if let Some(on) = order.map(|o| o.shuffle).or(shuffled.then_some(true)) {
+            self.store.update(|s| s.shuffle = on);
         }
         self.phone.source = context_of(key, title, &first.art, list.len());
         self.phone.new_list();
         self.phone.index = usize::try_from(idx).unwrap_or(0).min(list.len() - 1);
-        self.phone.original.clone_from(&list);
+        self.phone.original = match order {
+            Some(o) => Arc::new(o.laid(&list).0),
+            None => Arc::new(list.clone()),
+        };
         self.phone.queue = Arc::new(list);
+        if let Some(o) = order {
+            self.came = Some(Came::new(self.phone.queue.iter().map(|s| s.track_id()), o));
+            return self.phone_start(0, true);
+        }
         // (the app's queue gives its songs in the order they play)
         if self.mixed.dispatching {
             return self.phone_start(0, true);
@@ -398,6 +419,7 @@ impl Brain {
     /// A YouTube Music song's radio: `seed` plays, its radio's songs follow, page by page as they run out.
     pub fn phone_play_radio(&mut self, seed: Arc<PhoneSong>, name: &str) {
         let Some(id) = seed.ytm.clone() else { return };
+        self.came = None;
         let key = format!("{RADIO_PREFIX}{id}");
         let cur = self.phone.current().filter(|c| c.ytm.as_ref() == Some(&id));
         let (true, Some(cur), Some(_)) = (self.phone_owns(), cur, self.phone.voice) else {
@@ -407,7 +429,7 @@ impl Brain {
         self.phone.source = context_of(Some(&key), name, &cur.art, 0);
         self.phone.new_list();
         self.drop_next();
-        self.phone.original = vec![cur.clone()];
+        self.phone.original = Arc::new(vec![cur.clone()]);
         self.phone.queue = Arc::new(vec![cur]);
         self.phone.index = 0;
         self.show_list(true);
@@ -440,7 +462,7 @@ impl Brain {
             self.phone.queue[at - 1].clone()
         };
         self.phone.queue_mut().splice(at..at, songs.iter().cloned());
-        let o = &mut self.phone.original;
+        let o = Arc::make_mut(&mut self.phone.original);
         let at = o.iter().position(|s| *s == before).map_or(o.len(), |i| i + 1);
         o.splice(at..at, songs);
         self.show_list(false);
@@ -455,7 +477,7 @@ impl Brain {
         let q = self.phone.queue_mut();
         q.truncate(on + 1);
         q.extend(songs);
-        self.phone.original = (*self.phone.queue).clone();
+        self.phone.original = self.phone.queue.clone();
         self.save(true);
         self.phone_queue_changed();
     }
@@ -535,7 +557,7 @@ impl Brain {
         }
         let end = p.queue.len();
         p.queue_mut().extend(add.iter().cloned());
-        p.original.extend(add);
+        Arc::make_mut(&mut p.original).extend(add);
         let owns = self.phone_owns();
         if wait && owns && self.phone.index + 1 == end {
             self.phone.index = end;
@@ -548,7 +570,48 @@ impl Brain {
         }
     }
 
+    /// More songs of the list that came (see [`Brain::queue_more`]): the one playing plays on.
+    pub(crate) fn phone_more(&mut self, came: &Came, new: Vec<PhoneSong>, stands: &[Stand]) {
+        let new: Vec<_> = new.into_iter().map(Arc::new).collect();
+        self.drop_next();
+        let shuffle = self.store.with(|s| s.shuffle);
+        let p = &mut self.phone;
+        let slots = places_in(&p.queue, &p.original).filter(|_| p.original.len() == p.queue.len());
+        let slots = slots.unwrap_or_else(|| {
+            p.original = p.queue.clone();
+            (0..p.queue.len()).collect()
+        });
+        let here = came::Here {
+            songs: &p.original,
+            slots: &slots,
+            index: p.index,
+            shuffle,
+        };
+        let by_itself = |s: &Arc<PhoneSong>| s.ytm.as_ref().is_some_and(|v| p.auto.contains(v));
+        let shell = self.shell.clone();
+        let wide = came::widened(&here, came, (&new, stands), |s| s.track_id(), by_itself, &|n| {
+            shell.draws(n)
+        });
+        p.index = wide.place(p.index);
+        p.added = wide.end(p.added);
+        p.queue = Arc::new(wide.slots.iter().map(|i| wide.songs[*i].clone()).collect());
+        p.original = Arc::new(wide.songs);
+        // (songs still asked for, to follow a list that had run out, are of no use now)
+        p.list_gen += 1;
+        p.radio_asking = false;
+        if std::mem::take(&mut p.play_on_radio) && p.index + 1 < p.queue.len() {
+            p.index += 1;
+            return self.phone_start(0, true);
+        }
+        self.show_list(false);
+        self.save(true);
+        self.phone_queue_changed();
+    }
+
     fn shuffle_rest(&mut self) {
+        if let Some(c) = &mut self.came {
+            c.drawn = true;
+        }
         let mut rest = (*self.phone.queue).clone();
         let cur = rest[self.phone.index].clone();
         // (the first one equal to it goes, as Kotlin's list did)
@@ -571,7 +634,7 @@ impl Brain {
                 self.shuffle_rest();
             } else {
                 self.phone.added = 0;
-                self.phone.queue = Arc::new(self.phone.original.clone());
+                self.phone.queue = self.phone.original.clone();
                 self.phone.index = self.phone.queue.iter().position(|s| *s == cur).unwrap_or(0);
             }
             self.phone_queue_changed();
@@ -1223,7 +1286,7 @@ impl Brain {
         {
             return;
         }
-        self.phone.original.iter_mut().for_each(|s| {
+        Arc::make_mut(&mut self.phone.original).iter_mut().for_each(|s| {
             other(s);
         });
         self.show_list(false);
@@ -1239,7 +1302,7 @@ impl Brain {
             }
         };
         self.phone.queue_mut().iter_mut().for_each(anew);
-        self.phone.original.iter_mut().for_each(anew);
+        Arc::make_mut(&mut self.phone.original).iter_mut().for_each(anew);
         self.publish();
         let (true, Some(cur)) = (self.phone_owns(), self.phone.current()) else {
             return;
@@ -1700,7 +1763,7 @@ impl Brain {
             };
             l.iter().filter_map(one).collect()
         };
-        let q = songs(&ids);
+        let q = Arc::new(songs(&ids));
         if q.is_empty() {
             return;
         }
@@ -1714,8 +1777,8 @@ impl Brain {
         self.phone.new_list();
         self.phone.auto = ytm.iter().filter(|(_, s)| s.1).map(|(v, _)| v.clone()).collect();
         self.phone.source = context_of(self.shell.text(LQ_SRC).as_deref(), &title, &t.art, q.len());
-        self.phone.original = if picked.is_empty() { q.clone() } else { picked };
-        self.phone.queue = Arc::new(q);
+        self.phone.original = if picked.is_empty() { q.clone() } else { Arc::new(picked) };
+        self.phone.queue = q;
         self.phone.index = i;
         let shuffled = self.shell.flag(LQ_SHUFFLE, false);
         self.store.update(|s| s.shuffle = shuffled);

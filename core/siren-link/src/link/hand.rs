@@ -10,27 +10,33 @@ use crate::here::{Play, Press, Queue};
 use crate::hub::Heard;
 use crate::session::{self, BEFORE, List, SharedQueue, repeat_of};
 use crate::wire::{MAX_SONGS, Owner, Peer, STATE_NEXT, Session, Song};
-use siren_play::RADIO_PREFIX;
 use siren_play::host::Far;
 use siren_play::spotify;
 use siren_play::state::{Output, Repeat, State};
+use siren_play::{Order, RADIO_PREFIX, Stand, places_in};
 use siren_sync::entry::{Entry, Playlist, SPOTIFY};
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::Ordering::*;
 
 /// Where the `index`-th of `songs` stands to play first over there; `shuffled`: in front, the others in a random order after
-/// it (the other device plays them as they come).
-fn started_at(songs: &mut [Entry], index: i32, shuffled: bool) -> usize {
+/// it (the other device plays them as they come), and of each its place before.
+fn started_at<T>(songs: &mut [T], index: i32, shuffled: bool) -> (usize, Vec<usize>) {
     let at = usize::try_from(index).unwrap_or(0).min(songs.len().saturating_sub(1));
     if !shuffled || songs.is_empty() {
-        return at;
+        return (at, Vec::new());
     }
-    songs.swap(0, at);
-    for i in (2..songs.len()).rev() {
-        songs.swap(i, 1 + one_of(i));
+    let n = songs.len();
+    let mut was: Vec<usize> = (0..n).collect();
+    let mut swap = |a: usize, b: usize| {
+        songs.swap(a, b);
+        was.swap(a, b);
+    };
+    swap(0, at);
+    for i in (2..n).rev() {
+        swap(i, 1 + one_of(i));
     }
-    0
+    (0, was)
 }
 
 /// The ids of the songs that come next in `queue` after the `index`-th, from its start again at its end.
@@ -151,11 +157,16 @@ impl Desk {
         let cut = (max, before);
         self.me.store.with(|st| match &queue {
             Queue::Shared {
-                queue, index, playlist, ..
+                queue,
+                index,
+                playlist,
+                picked,
+                ..
             } => {
                 let q = SharedQueue {
                     queue,
                     index: *index,
+                    picked: if st.shuffle { picked } else { &[] },
                     of: if playlist.is_empty() {
                         List::Place(&st.context)
                     } else {
@@ -168,7 +179,16 @@ impl Desk {
                 };
                 session::mixed(&q, st, cut, now)
             }
-            Queue::Phone { queue, index, radio } => session::device(queue, *index, st, *radio, cut, now),
+            Queue::Phone {
+                queue,
+                index,
+                picked,
+                radio,
+            } => {
+                let picked = Some(picked).filter(|p| st.shuffle && p.len() == queue.len());
+                let picked = picked.and_then(|p| places_in(queue, p)).unwrap_or_default();
+                session::device(queue, &picked, *index, st, *radio, cut, now)
+            }
             Queue::Spotify => session::spotify(st, max - 1, now),
         })
     }
@@ -310,7 +330,7 @@ impl Desk {
         };
         if as_it_was && self.me.here.starts() == h.starts {
             self.end_remote(true);
-            self.start_here(h.session, None);
+            self.start_here(h.session, false, None);
             self.me.shell.say(Note::CameBack(h.to.name));
         }
     }
@@ -367,12 +387,13 @@ impl Desk {
                 if !back && self.handing.as_ref().is_some_and(crosses) {
                     return;
                 }
+                let far = self.watchers.contains(&from.id);
                 let came = (from.went && !hid.is_empty()).then(|| Came {
                     from: from.clone(),
                     hid: hid.clone(),
                     starts: self.me.here.starts(),
                     pauses: self.me.here.pauses(),
-                    far: self.watchers.contains(&from.id),
+                    far,
                     back: back && self.is_remote_of(&from.id),
                     others: self.watchers.clone(),
                     tried: None,
@@ -399,7 +420,7 @@ impl Desk {
                 if watch {
                     self.watched_by(from.id);
                 }
-                self.start_here(session, came);
+                self.start_here(session, far, came);
                 self.wake();
             }
             Heard::Got { from, hid } => {
@@ -578,8 +599,9 @@ impl Desk {
 
     // ---- starting a session here
 
-    /// `came`: another device handed it over, and hears how it went.
-    fn start_here(&mut self, s: Session, came: Option<Came>) {
+    /// `tapped`: it is asked for as if it was tapped here, and plays with the shuffle and repeat this device is set to, unless
+    /// it was asked for shuffled; else it goes on as it was there. `came`: another device handed it over, and hears how it went.
+    fn start_here(&mut self, s: Session, tapped: bool, came: Option<Came>) {
         // (what came before this is of no account any more, here or there)
         self.came_out(true);
         (self.unsure, self.gave, self.sent_back) = (None, None, None);
@@ -591,7 +613,7 @@ impl Desk {
             self.later(Due::NotStarted, START_MS);
         }
         if s.owner == Owner::Spotify {
-            self.start_spotify(&s);
+            self.start_spotify(&s, tapped);
             return;
         }
         let me = self.me.clone();
@@ -604,7 +626,7 @@ impl Desk {
                     return;
                 }
                 if d.me.here.starts() == starts {
-                    d.start_found(&s, found);
+                    d.start_found(&s, tapped, found);
                 } else {
                     d.came_out(true);
                 }
@@ -680,7 +702,7 @@ impl Desk {
 
     /// On this device's own player: Spotify may name another device playing, the one the song just came from. From the
     /// session's place in the play itself: a seek sent after it comes while the song still loads, and is lost.
-    fn start_spotify(&mut self, s: &Session) {
+    fn start_spotify(&mut self, s: &Session, tapped: bool) {
         let songs: Vec<&Song> = s.songs.iter().filter(|x| x.src == SPOTIFY).collect();
         let place = songs.iter().position(|x| *x == s.current());
         let at = place.unwrap_or(0);
@@ -704,11 +726,11 @@ impl Desk {
         };
         let id = format!("spotify:{}", first.id);
         self.play_here(play);
-        self.put_right_later(id, s, true, true);
+        self.put_right_later(id, s, tapped, true, true);
     }
 
     /// From the session's song, or the first after it that can be had.
-    fn start_found(&mut self, s: &Session, found: Found) {
+    fn start_found(&mut self, s: &Session, tapped: bool, found: Found) {
         fn first<T>(rows: &[Row<T>], from: usize) -> Option<usize> {
             rows.iter().position(|r| r.plays && r.at >= from)
         }
@@ -724,11 +746,12 @@ impl Desk {
         match found.rows {
             Rows::Songs(rows) => {
                 let same = rows[at].at == s.index;
-                let list: Vec<_> = rows.into_iter().map(|r| r.song).collect();
+                let (places, list): (Vec<_>, Vec<_>) = rows.into_iter().map(|r| (r.at, r.song)).unzip();
                 let first = &list[at];
                 let id = first.track_id();
                 let some = |s: &String| (!s.is_empty()).then(|| s.clone());
-                self.play_here(if s.radio && first.ytm.is_some() {
+                // (a radio that goes over has its songs along, and goes on with more of them here)
+                self.play_here(if s.radio && list.len() == 1 && first.ytm.is_some() {
                     Play::Radio {
                         seed: first.clone(),
                         name: s.name.clone(),
@@ -739,9 +762,10 @@ impl Desk {
                         index: at as i32,
                         key: some(&s.place),
                         title: some(&s.name),
+                        order: (s.shuffle || !tapped).then(|| s.order(&places)),
                     }
                 });
-                self.put_right_later(id, s, same, false);
+                self.put_right_later(id, s, tapped, same, false);
             }
             Rows::Entries(rows) => {
                 let first = &rows[at].song;
@@ -753,26 +777,33 @@ impl Desk {
                 } else {
                     0
                 };
-                let songs = rows.into_iter().map(|r| r.song);
+                let (places, songs): (Vec<_>, Vec<_>) = rows.into_iter().map(|r| (r.at, r.song)).unzip();
+                let order = s.order(&places);
                 let index = at as i32;
                 self.play_here(if s.playlist.is_empty() {
                     Play::List {
-                        songs: songs.collect(),
+                        songs,
                         at: session::place_of(s),
                         index,
                         ms,
+                        order,
                     }
                 } else {
                     let playlist = Playlist {
                         id: format!("{}{}", session::COPY, s.playlist),
                         name: s.name.clone(),
-                        tracks: songs.map(Arc::new).collect(),
+                        tracks: songs.into_iter().map(Arc::new).collect(),
                         ..Playlist::default()
                     };
-                    Play::Shared { playlist, index, ms }
+                    Play::Shared {
+                        playlist,
+                        index,
+                        ms,
+                        order,
+                    }
                 });
                 if let Some(id) = id {
-                    self.put_right_later(id, s, same, placed);
+                    self.put_right_later(id, s, tapped, same, placed);
                 }
             }
         }
@@ -828,14 +859,16 @@ impl Desk {
     }
 
     /// Once `id` plays here it goes to the session's time, unless the play itself started there (`placed`), is paused if it
-    /// was, and repeats as it did. `same`: it is the song the session was on.
-    fn put_right_later(&mut self, id: String, s: &Session, same: bool, placed: bool) {
+    /// was, and repeats as it did, unless it was `tapped`. `same`: it is the song the session was on.
+    fn put_right_later(&mut self, id: String, s: &Session, tapped: bool, same: bool, placed: bool) {
         self.starting = Some(Starting {
             id,
             placed,
             ms: if same { s.position_at(self.me.shell.wall()) } else { 0 },
             playing: s.playing,
-            repeat: repeat_of(&s.repeat),
+            // (this device's own queues have it from the start)
+            shuffle: (!tapped && s.owner == Owner::Spotify).then_some(s.shuffle),
+            repeat: (!tapped).then(|| repeat_of(&s.repeat)),
             since: self.me.shell.clock(),
         });
     }
@@ -872,9 +905,12 @@ impl Desk {
         if !s.playing {
             here.press(Press::Toggle);
         }
-        let mut r = self.me.store.with(|st| st.repeat);
+        let (shuffle, mut r) = self.me.store.with(|st| (st.shuffle, st.repeat));
+        if s.shuffle.is_some_and(|on| on != shuffle) {
+            here.press(Press::Shuffle);
+        }
         for _ in 0..2 {
-            if r != s.repeat {
+            if s.repeat.is_some_and(|as_there| as_there != r) {
                 here.press(Press::Repeat);
                 r = r.next();
             }
@@ -985,18 +1021,19 @@ impl Desk {
             Far::Volume(pct) => return self.move_volume(pct.clamp(0, 100)),
             Far::Spotify { context, uris, index } => session::spotify_list(context.as_deref(), &uris, index, now),
             Far::Phone {
-                list,
+                mut list,
                 index,
                 key,
                 title,
                 shuffled,
             } => {
                 let index = if shuffled { one_of(list.len()) as i32 } else { index };
-                session::device_list(&list, index, key, title, false, now)
+                let (at, picked) = started_at(&mut list, index, shuffled);
+                session::device_list(&list, &picked, at as i32, key, title, false, now)
             }
             Far::Radio { seed, name } => {
                 let key = format!("{RADIO_PREFIX}{}", seed.ytm.as_deref().unwrap_or_default());
-                session::device_list(&[*seed], 0, Some(key), Some(name), true, now)
+                session::device_list(&[*seed], &[], 0, Some(key), Some(name), true, now)
             }
             Far::Queue {
                 mut songs,
@@ -1004,9 +1041,11 @@ impl Desk {
                 index,
                 shuffled,
             } => {
+                let (index, picked) = started_at(&mut songs, index, shuffled);
                 let q = SharedQueue {
-                    index: started_at(&mut songs, index, shuffled),
+                    index,
                     queue: &songs,
+                    picked: &picked,
                     of: List::Place(&at),
                 };
                 session::mixed_list(&q, shuffled, now)
@@ -1103,9 +1142,11 @@ impl Desk {
 
     pub(super) fn play_shared(&mut self, p: &Playlist, index: i32, shuffled: bool) {
         let mut queue: Vec<Entry> = p.tracks.iter().map(|e| (**e).clone()).collect();
+        let (index, picked) = started_at(&mut queue, index, shuffled);
         let q = SharedQueue {
-            index: started_at(&mut queue, index, shuffled),
+            index,
             queue: &queue,
+            picked: &picked,
             of: List::Playlist {
                 id: &p.id,
                 name: &p.name,
@@ -1122,7 +1163,7 @@ impl Desk {
         let (Some(s), Some(r)) = (s, &self.remote) else { return };
         if r.lost {
             self.end_remote(false);
-            self.start_here(s, None);
+            self.start_here(s, true, None);
         } else {
             let to = r.peer.clone();
             if to.went {
@@ -1249,7 +1290,7 @@ impl Desk {
         });
         self.end_remote(false);
         if let Some(s) = s {
-            self.start_here(s, None);
+            self.start_here(s, false, None);
             self.went_on = went_on;
         }
     }
@@ -1293,6 +1334,18 @@ impl Remote {
 }
 
 impl Session {
+    /// The order its songs at `places` play in here.
+    fn order(&self, places: &[usize]) -> Order {
+        let stand = |at: &usize| Stand {
+            plays: *at,
+            picked: self.picked.get(*at).copied().unwrap_or(*at),
+        };
+        Order {
+            shuffle: self.shuffle,
+            stands: places.iter().map(stand).collect(),
+        }
+    }
+
     /// The same with its place as it is at `wall`.
     fn moved_to(&self, wall: i64) -> Self {
         Self {

@@ -16,7 +16,7 @@ use siren_play::host::Far;
 use siren_play::song::PhoneSong;
 use siren_play::spotify;
 use siren_play::state::{Change, Output, OutputKind, Place, PlaceKind, Quality, Repeat, State, Track};
-use siren_play::{Store, Watcher};
+use siren_play::{More, Stand, Store, Watcher, entry_of};
 use siren_store::Scratch;
 use siren_sync::entry::{Entry, Playlist};
 use siren_sync::playlists::{Now, Playlists};
@@ -268,11 +268,26 @@ impl Here for Of {
                 d.note(format!("spotify {}/{} at {ms}", index, uris.len()));
                 uris[*index as usize].replace("spotify:track:", "spotify:")
             }
-            Play::Phone { list, index, title, .. } => {
+            Play::Phone {
+                list,
+                index,
+                title,
+                order,
+                ..
+            } => {
                 d.note(format!("phone {}/{} {title:?}", index, list.len()));
+                let queue: Arc<Vec<_>> = Arc::new(list.iter().cloned().map(Arc::new).collect());
+                let mut picked = (*queue).clone();
+                if let Some(o) = order {
+                    d.store.update(|s| s.shuffle = o.shuffle);
+                    let mut by_pick: Vec<_> = o.stands.iter().zip(&*queue).collect();
+                    by_pick.sort_by_key(|(stand, _)| stand.picked);
+                    picked = by_pick.into_iter().map(|(_, s)| s.clone()).collect();
+                }
                 *d.queue.lock().unwrap() = Queue::Phone {
-                    queue: Arc::new(list.iter().cloned().map(Arc::new).collect()),
+                    queue,
                     index: *index as usize,
+                    picked: Arc::new(picked),
                     radio: false,
                 };
                 list[*index as usize].track_id()
@@ -281,7 +296,9 @@ impl Here for Of {
                 d.note(format!("radio {name}"));
                 seed.track_id()
             }
-            Play::Shared { playlist, index, ms } => {
+            Play::Shared {
+                playlist, index, ms, ..
+            } => {
                 d.note(format!(
                     "shared {} {}/{} at {ms}",
                     playlist.id,
@@ -290,13 +307,20 @@ impl Here for Of {
                 ));
                 playlist.tracks[*index as usize].track_id().unwrap()
             }
-            Play::List { songs, at, index, ms } => {
+            Play::List {
+                songs,
+                at,
+                index,
+                ms,
+                order,
+            } => {
                 let ids: Vec<&str> = songs.iter().map(|e| &*e.id).collect();
                 d.note(format!("list {:?} {} {ids:?} from {index} at {ms}", at.kind, at.name));
-                d.store.update(|s| s.context = at.clone());
+                d.store.update(|s| (s.context, s.shuffle) = (at.clone(), order.shuffle));
                 *d.queue.lock().unwrap() = Queue::Shared {
                     queue: songs.clone(),
                     index: *index as usize,
+                    picked: order.stands.iter().map(|s| s.picked).collect(),
                     playlist: String::new(),
                     stand_in: None,
                 };
@@ -326,6 +350,7 @@ impl Here for Of {
             }
         }
     }
+    fn more(&self, _: More, _: Vec<Stand>) {}
     fn empty(&self) {
         let d = self.get();
         d.note("empty".into());
@@ -532,6 +557,7 @@ impl Device {
         *self.queue.lock().unwrap() = Queue::Phone {
             queue: Arc::new(queue.into_iter().map(Arc::new).collect()),
             index: 0,
+            picked: Arc::default(),
             radio: false,
         };
         self.plays("ytm:abcdefghijk", "Idol", true);
@@ -541,6 +567,7 @@ impl Device {
         *self.queue.lock().unwrap() = Queue::Phone {
             queue: Arc::new(songs.into_iter().map(Arc::new).collect()),
             index,
+            picked: Arc::default(),
             radio: false,
         };
         self.goes_to(index);
@@ -820,6 +847,7 @@ fn a_queues_song_has_the_quality_of_what_plays_in_its_place() {
         *b.queue.lock().unwrap() = Queue::Shared {
             queue: vec![entry("listed", "Idol", 213_400), entry("next", "群青", 248_000)],
             index,
+            picked: Vec::new(),
             playlist: "mine".into(),
             stand_in: stand_in.map(str::to_owned),
         };
@@ -1049,6 +1077,171 @@ fn going_on_here_after_a_loss_has_the_queue_as_it_was_changed_there() {
     );
 }
 
+/// A list of these songs as its own player plays it shuffled, the numbers their places as picked, on the `index`-th.
+fn plays_shuffled(d: &Device, numbers: &[usize], index: usize) {
+    d.plays_songs(numbered(numbers.iter().copied()), index);
+    if let Queue::Phone { queue, picked, .. } = &mut *d.queue.lock().unwrap() {
+        let mut by_pick = (**queue).clone();
+        by_pick.sort_by_key(|s| s.title[4..].parse::<usize>().unwrap());
+        *picked = Arc::new(by_pick);
+    }
+    d.store.update(|s| s.shuffle = true);
+}
+
+fn as_picked(d: &Device) -> Vec<String> {
+    match &*d.queue.lock().unwrap() {
+        Queue::Phone { picked, .. } => picked.iter().map(|s| s.title.clone()).collect(),
+        q => panic!("{q:?}"),
+    }
+}
+
+/// `by` picks `to` for what plays, and it begins there. What was asked of that one.
+fn sends(w: &World, by: &Arc<Device>, to: &Arc<Device>) -> Vec<String> {
+    w.pump();
+    to.log();
+    if by.id == to.id {
+        by.link().give_back();
+    } else {
+        by.link().hand(by.peer(&to.id));
+    }
+    w.pump();
+    let plays = |l: &String| {
+        ["phone ", "list ", "shared ", "spotify "]
+            .iter()
+            .any(|p| l.starts_with(p))
+    };
+    to.until("it plays there", |d| d.log.lock().unwrap().iter().any(plays));
+    w.pass(5_000, &[by, to]);
+    to.log()
+}
+
+/// User's spec 01-02 §10, §13: a shuffled queue came as a list in that order, and the order it was picked in was gone.
+#[test]
+fn a_shuffled_queue_arrives_shuffled_and_unshuffles_to_the_order_picked() {
+    let plays = [4, 2, 5, 1, 3];
+    let (w, a, b, _) = three();
+    plays_shuffled(&a, &plays, 2);
+    sends(&w, &a, &b);
+    assert_eq!(b.has(), (names(plays), 2));
+    assert_eq!((as_picked(&b), b.store.get().shuffle), (names(1..=5), true));
+    // and back again
+    sends(&w, &a, &a);
+    assert_eq!(a.has(), (names(plays), 2));
+    assert_eq!((as_picked(&a), a.store.get().shuffle), (names(1..=5), true));
+
+    // one that is not shuffled is not where another one was
+    a.plays_songs(numbered(1..=5), 2);
+    a.store.update(|s| s.shuffle = false);
+    b.store.update(|s| s.shuffle = true);
+    sends(&w, &a, &b);
+    assert_eq!((as_picked(&b), b.store.get().shuffle), (names(1..=5), false));
+
+    // songs of every source
+    let (w, a, b, _) = three();
+    *a.queue.lock().unwrap() = Queue::Shared {
+        queue: numbered(plays).iter().map(entry_of).collect(),
+        index: 2,
+        picked: plays.iter().map(|n| n - 1).collect(),
+        playlist: String::new(),
+        stand_in: None,
+    };
+    a.store.update(|s| s.shuffle = true);
+    a.plays("ytm:song0000005", "No. 5", true);
+    sends(&w, &a, &b);
+    match &*b.queue.lock().unwrap() {
+        Queue::Shared { queue, picked, .. } => {
+            assert_eq!(queue.iter().map(|e| e.title.clone()).collect::<Vec<_>>(), names(plays));
+            assert_eq!(*picked, [3, 1, 4, 0, 2]);
+        }
+        q => panic!("{q:?}"),
+    }
+    assert!(b.store.get().shuffle);
+
+    // Spotify has the order: shuffle is switched there as repeat is, and only where it is another
+    for (there, here) in [(true, false), (false, true), (true, true)] {
+        let (w, a, b, _) = three();
+        for d in [&a, &b] {
+            d.spotify_says.store(true, SeqCst);
+        }
+        a.plays("spotify:a", "Song a", true);
+        a.store.update(|s| (s.shuffle, s.repeat) = (there, Repeat::All));
+        b.store.update(|s| s.shuffle = here);
+        let (log, now) = (sends(&w, &a, &b), b.store.get());
+        assert_eq!((now.shuffle, now.repeat), (there, Repeat::All), "{log:?}");
+        assert_eq!(log.contains(&"Shuffle".into()), there != here);
+    }
+}
+
+/// A radio went over as its playing song alone, and another radio of that one began there.
+#[test]
+fn a_radio_goes_over_with_its_songs() {
+    let (w, a, b, _) = three();
+    a.plays_songs(numbered(1..=8), 3);
+    if let Queue::Phone { radio, .. } = &mut *a.queue.lock().unwrap() {
+        *radio = true;
+    }
+    a.store.update(|s| {
+        s.context = Place {
+            kind: PlaceKind::None,
+            uri: Some("ytmradio:song0000001".into()),
+            name: "No. 1 라디오".into(),
+            ..Place::none()
+        }
+    });
+    assert_eq!(sends(&w, &a, &b), ["phone 3/8 Some(\"No. 1 라디오\")"]);
+    assert_eq!(b.has(), (names(1..=8), 3));
+}
+
+/// Tapped on a remote it is as tapped over there: that device's own shuffle and repeat stay, unless the play asks for shuffle.
+#[test]
+fn a_song_tapped_on_a_remote_leaves_shuffle_and_repeat_as_they_are_there() {
+    for mixed in [false, true] {
+        let (w, a, b, _) = three();
+        handed(&w, &a, &b);
+        w.pass(5_000, &[&a, &b]);
+        b.store.update(|s| (s.shuffle, s.repeat) = (false, Repeat::One));
+        b.link().state_changed();
+        w.pass(300, &[&a, &b]);
+        let tap = |shuffled: bool| {
+            b.log();
+            a.link().far(if mixed {
+                Far::Queue {
+                    songs: numbered(1..=30).iter().map(entry_of).collect(),
+                    at: Place::none(),
+                    index: 3,
+                    shuffled,
+                }
+            } else {
+                Far::Phone {
+                    list: numbered(1..=30),
+                    index: 3,
+                    key: None,
+                    title: None,
+                    shuffled,
+                }
+            });
+            w.pump();
+            b.until("it plays there", |b| !b.log.lock().unwrap().is_empty());
+            w.pass(5_000, &[&a, &b]);
+        };
+        tap(false);
+        let now = b.store.get();
+        assert_eq!(
+            (now.shuffle, now.repeat),
+            (false, Repeat::One),
+            "{mixed}: {:?}",
+            b.log()
+        );
+        tap(true);
+        let now = b.store.get();
+        assert_eq!((now.shuffle, now.repeat), (true, Repeat::One), "{mixed}: {:?}", b.log());
+        if !mixed {
+            assert_ne!(b.has().0, names(1..=30));
+            assert_eq!(as_picked(&b), names(1..=30), "and off is the list as it is");
+        }
+    }
+}
+
 /// `a`, the remote of `b`, has lost it: the Wi-Fi of `b` went off while it played.
 fn lost(w: &World, a: &Arc<Device>, b: &Arc<Device>) {
     handed(w, a, b);
@@ -1243,6 +1436,7 @@ fn has_its_own(d: &Device) {
     *d.queue.lock().unwrap() = Queue::Phone {
         queue: Arc::new(songs.into_iter().map(Arc::new).collect()),
         index: 1,
+        picked: Arc::default(),
         radio: false,
     };
     d.plays("local:2", "song2", true);
@@ -1583,6 +1777,7 @@ fn a_song_not_wanted_any_more_does_not_start_over_there() {
     *a.queue.lock().unwrap() = Queue::Phone {
         queue: Arc::new(vec![Arc::new(file(2, "song2", "YOASOBI", 200_000))]),
         index: 0,
+        picked: Arc::default(),
         radio: false,
     };
     a.plays("local:2", "song2", true);
@@ -1772,6 +1967,7 @@ fn a_pcs_own_file_goes_by_its_name() {
     *a.queue.lock().unwrap() = Queue::Phone {
         queue: Arc::new(vec![Arc::new(mine("Rain"))]),
         index: 0,
+        picked: Arc::default(),
         radio: false,
     };
     a.plays("local:net.00000000.0011223344556677", "Rain", true);
@@ -1830,6 +2026,7 @@ fn songs_are_found_by_name_among_the_files_and_near_the_playing_one_on_youtube_m
     *a.queue.lock().unwrap() = Queue::Phone {
         queue: Arc::new(queue),
         index: 1,
+        picked: Arc::default(),
         radio: false,
     };
     a.plays("local:2", "song1", true);
@@ -1865,6 +2062,7 @@ fn hands_over(w: &World, a: &Arc<Device>, b: &Arc<Device>, queue: Vec<PhoneSong>
     *a.queue.lock().unwrap() = Queue::Phone {
         queue: Arc::new(queue.into_iter().map(Arc::new).collect()),
         index: 0,
+        picked: Arc::default(),
         radio: false,
     };
     a.plays(&id, "first", true);
@@ -2554,6 +2752,7 @@ fn a_song_file_handed_over_plays_from_the_device_that_has_it() {
     *a.queue.lock().unwrap() = Queue::Phone {
         queue: Arc::new(list.into_iter().map(Arc::new).collect()),
         index: 0,
+        picked: Arc::default(),
         radio: false,
     };
     a.plays("local:7", "Rain", true);

@@ -3,7 +3,7 @@
 use siren_play::song::PhoneSong;
 use siren_play::spotify::Spotify;
 use siren_play::state::Place;
-use siren_play::{Player, RADIO_PREFIX, Store};
+use siren_play::{More, Order, Player, RADIO_PREFIX, Stand, Store};
 use siren_sync::entry::{Entry, Playlist};
 use std::sync::Arc;
 
@@ -43,6 +43,8 @@ pub enum Play {
         index: i32,
         key: Option<String>,
         title: Option<String>,
+        /// None: as a song tapped here, with the shuffle this device is set to.
+        order: Option<Order>,
     },
     Radio {
         seed: PhoneSong,
@@ -53,6 +55,7 @@ pub enum Play {
         playlist: Playlist,
         index: i32,
         ms: i64,
+        order: Order,
     },
     /// Songs of any source, `at` where they say they play from; the first as `Shared`'s.
     List {
@@ -60,6 +63,7 @@ pub enum Play {
         at: Place,
         index: i32,
         ms: i64,
+        order: Order,
     },
 }
 
@@ -70,12 +74,16 @@ pub enum Queue {
         queue: Vec<Entry>,
         index: usize,
         playlist: String,
+        /// Of each song its place in the order they were picked in.
+        picked: Vec<usize>,
         /// The player's id of what plays in place of the song it is on.
         stand_in: Option<String>,
     },
     Phone {
         queue: Arc<Vec<Arc<PhoneSong>>>,
         index: usize,
+        /// The songs in the order they were picked in.
+        picked: Arc<Vec<Arc<PhoneSong>>>,
         radio: bool,
     },
     Spotify,
@@ -92,6 +100,9 @@ pub trait Here: Send + Sync {
     /// Songs of the queue that can't be had here now play from elsewhere: those with the player's ids, each in its place. Not
     /// the one that plays, nor one that can be had after all.
     fn replace(&self, songs: Vec<(String, PhoneSong)>);
+    /// More songs of the list [`Here::play`] began, which stand at `stands` in it: around those it has, and what plays is not
+    /// touched. Nothing when another list plays by now.
+    fn more(&self, songs: More, stands: Vec<Stand>);
     /// Nothing plays here and nothing here waits to play. Only this device's own sound is stopped, never Spotify's
     /// playback, which may be the other device's by now; and the queues are put away, which would take this player's stop as
     /// a song's end and start their next song. Nor does the end of a call start it again.
@@ -146,10 +157,25 @@ impl Here for Players {
                     index,
                     key,
                     title,
-                } => p.play_phone(list, index, key, title, false),
+                    order,
+                } => match order {
+                    Some(o) => p.phone_came(list, index, key, title, &o),
+                    None => p.play_phone(list, index, key, title, false),
+                },
                 Play::Radio { seed, name } => p.play_radio(seed, name),
-                Play::Shared { playlist, index, ms } => p.shared_play(&playlist, index, false, ms),
-                Play::List { songs, at, index, ms } => p.play_list(songs, at, index, false, ms),
+                Play::Shared {
+                    playlist,
+                    index,
+                    ms,
+                    order,
+                } => p.shared_came(&playlist, index, &order, ms),
+                Play::List {
+                    songs,
+                    at,
+                    index,
+                    ms,
+                    order,
+                } => p.list_came(songs, at, index, &order, ms),
             })
         });
     }
@@ -160,6 +186,7 @@ impl Here for Players {
             return Queue::Shared {
                 queue: shared.queue(),
                 index: shared.index,
+                picked: shared.picked().to_vec(),
                 playlist: shared.playlist,
                 stand_in: shared.stand_in,
             };
@@ -167,11 +194,12 @@ impl Here for Players {
         if !self.player.phone_owns() {
             return Queue::Spotify;
         }
-        let (queue, index) = self.player.phone_queue();
+        let list = self.player.phone_list();
         let radio = |u: &String| u.starts_with(RADIO_PREFIX);
         Queue::Phone {
-            queue,
-            index,
+            queue: list.songs,
+            index: list.index,
+            picked: list.picked,
             radio: self.store.with(|s| s.context.uri.as_ref().is_some_and(radio)),
         }
     }
@@ -186,6 +214,10 @@ impl Here for Players {
 
     fn replace(&self, songs: Vec<(String, PhoneSong)>) {
         self.player.run(move |p| p.queue_replace(&songs));
+    }
+
+    fn more(&self, songs: More, stands: Vec<Stand>) {
+        self.player.run(move |p| p.queue_more(songs, &stands));
     }
 
     fn empty(&self) {

@@ -516,6 +516,7 @@ mod tests {
             playlist: String::new(),
             songs: vec![song],
             index: 0,
+            picked: Vec::new(),
             position_ms: 30_000,
             playing: true,
             shuffle: false,

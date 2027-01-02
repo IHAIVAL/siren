@@ -3,6 +3,7 @@
 
 mod aside;
 mod book;
+mod came;
 pub mod device_names;
 pub mod host;
 pub mod known;
@@ -21,15 +22,17 @@ mod stand_in;
 pub mod state;
 mod store;
 
+pub use came::{Order, Stand};
 pub use phone::{Focus, FocusAction, RADIO_PREFIX, focus_action};
 pub use router::unplug_pauses_spotify;
-pub use shared::{Added, Shared, entry_of};
+pub use shared::{Added, More, Shared, entry_of, places_in};
 pub use shell::{Curve, Look, Setting, Settings, Shell};
 pub use sleep::fade_level;
 pub use stand_in::{answers, nameless, stand_in_place};
 pub use store::{Names, Store, Watcher};
 
 use book::Book;
+use came::Came;
 use host::{Host, Nobody};
 use known::{Found, Known};
 use list::ListFallback;
@@ -98,6 +101,8 @@ pub struct Brain {
     pub(crate) last_token: u64,
     /// What another device handed over is being started.
     pub(crate) from_afar: bool,
+    /// The list it handed over, while that is what plays.
+    pub(crate) came: Option<Came>,
 }
 
 impl Brain {
@@ -113,8 +118,12 @@ impl Brain {
         self.seen.active.store(p.active, Release);
         self.seen.resume_on_gain.store(p.resume_on_gain, Release);
         let mut q = hold(&self.seen.queue);
-        if !Arc::ptr_eq(&q.0, &p.queue) || q.1 != p.index {
-            *q = (p.queue.clone(), p.index);
+        if !Arc::ptr_eq(&q.songs, &p.queue) || q.index != p.index || !Arc::ptr_eq(&q.picked, &p.original) {
+            *q = PhoneList {
+                songs: p.queue.clone(),
+                index: p.index,
+                picked: p.original.clone(),
+            };
         }
         drop(q);
         self.seen.sleep_at.store(self.sleep.ends_at, Release);
@@ -126,11 +135,21 @@ impl Brain {
     }
 }
 
+/// This device's queue.
+#[derive(Clone, Default)]
+pub struct PhoneList {
+    /// Its songs in the order they play.
+    pub songs: Arc<Vec<Arc<PhoneSong>>>,
+    pub index: usize,
+    /// And in the order they were picked in: another one while it is shuffled.
+    pub picked: Arc<Vec<Arc<PhoneSong>>>,
+}
+
 #[derive(Default)]
 struct Seen {
     active: AtomicBool,
     resume_on_gain: AtomicBool,
-    queue: Mutex<(Arc<Vec<Arc<PhoneSong>>>, usize)>,
+    queue: Mutex<PhoneList>,
     sleep_at: AtomicI64,
     sleep_at_end: AtomicBool,
     /// How many times something was started here.
@@ -180,6 +199,7 @@ impl Player {
             due: HashMap::new(),
             last_token: 0,
             from_afar: false,
+            came: None,
         };
         Self {
             brain: Mutex::new(brain),
@@ -377,6 +397,12 @@ impl Player {
 
     /// This device's queue and where it is.
     pub fn phone_queue(&self) -> (Arc<Vec<Arc<PhoneSong>>>, usize) {
+        let q = self.phone_list();
+        (q.songs, q.index)
+    }
+
+    /// The same, with the order it was picked in.
+    pub fn phone_list(&self) -> PhoneList {
         hold(&self.seen.queue).clone()
     }
 

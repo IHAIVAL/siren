@@ -2,6 +2,7 @@
 //! sound together. While this device is another Siren's remote, the buttons and the new plays go to that device.
 
 use crate::Brain;
+use crate::came::Order;
 use crate::host::Far;
 use crate::song::PhoneSong;
 use crate::stand_in::BACK_TO_START_MS;
@@ -289,6 +290,26 @@ impl Brain {
             title.as_deref().unwrap_or_default(),
             shuffled,
         );
+    }
+
+    /// The same for a list that came from another device, in this order.
+    pub fn phone_came(
+        &mut self,
+        list: Vec<PhoneSong>,
+        index: i32,
+        key: Option<String>,
+        title: Option<String>,
+        order: &Order,
+    ) {
+        if self.phone_refuses(&list, index, false) {
+            return;
+        }
+        self.starts();
+        self.shared_clear();
+        self.clear_stand_in();
+        let list = list.into_iter().map(Arc::new).collect();
+        let title = title.unwrap_or_default();
+        self.phone_play_as(list, index, key.as_deref(), &title, false, Some(order));
     }
 
     /// The queue is on its last song and the `row`-th after it is one that came by itself: this device's player has it.

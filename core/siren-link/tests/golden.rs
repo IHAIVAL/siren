@@ -89,6 +89,7 @@ fn session(v: &Value) -> Session {
         playlist: text(v, "playlistId"),
         songs: list(v, "songs", song),
         index: whole(v, "index", 0),
+        picked: Vec::new(),
         position_ms: long(v, "positionMs"),
         playing: v["playing"] == true,
         shuffle: v["shuffle"] == true,
@@ -262,6 +263,28 @@ fn now<'a>(v: &Value, device: &'a str) -> Now<'a> {
     }
 }
 
+/// (new in the core) A song this version can't read falls out: the one it is on stays that one, and the order the others were
+/// picked in is theirs still.
+#[test]
+fn a_song_that_can_not_be_read_moves_no_other() {
+    let at = |index: usize, ord: Value| {
+        let song = |id: &str| json!({ "src": "spotify", "id": id, "t": id });
+        let mut songs: Vec<Value> = ["a", "b", "c", "d"].map(song).into();
+        songs[1] = json!("from a later version");
+        let s = json!({ "owner": "mixed", "songs": songs, "index": index, "shuffle": true, "ord": ord });
+        let s = Session::read(&read(&s)).unwrap();
+        (s.current().id.clone(), s.picked)
+    };
+    let ord = || json!([3, 0, 2, 1]);
+    assert_eq!(at(0, ord()), ("a".into(), vec![3, 2, 1]));
+    assert_eq!(at(3, ord()), ("d".into(), vec![3, 2, 1]));
+    assert_eq!(at(1, ord()).0, "c", "the next one");
+    // not one for each song, or no places at all: as if nothing was said
+    for ord in [json!([3, 0, 2]), json!([3, 0, -2, 1]), json!("x"), json!(null)] {
+        assert_eq!(at(3, ord), ("d".into(), vec![]));
+    }
+}
+
 #[test]
 fn wire() {
     check("link/wire-session", |v| {
@@ -357,6 +380,7 @@ fn sessions() {
         let most = (whole(v, "max", MAX_SONGS), whole(v, "before", BEFORE));
         json_of(device(
             &queue,
+            &[],
             whole(v, "index", 0),
             &state(&v["state"]),
             v["radio"] == true,
@@ -368,6 +392,7 @@ fn sessions() {
         let q = SharedQueue {
             queue: &list(v, "queue", entry),
             index: whole(v, "index", 0),
+            picked: &[],
             of: List::Playlist {
                 id: &text(v, "playlistId"),
                 name: &text(v, "name"),
