@@ -36,9 +36,8 @@ import com.oneuibook.siren.next.layout.BarSpot
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.Classic
 import com.oneuibook.siren.next.layout.Layout
-import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.PlateauRows
-import com.oneuibook.siren.next.layout.WindowKind
+import com.oneuibook.siren.next.layout.ShellForm
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.outputLabel
 import com.oneuibook.siren.next.state.Playback
@@ -69,7 +68,7 @@ internal object PlayBar {
         PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT, PlateauRows.Part.BAR, PlateauRows.Part.VOLUME, PlateauRows.Part.QUALITY, PlateauRows.Part.DEVICE)
 
     /** The windows that have it: those with the library's column. */
-    fun on(win: WindowSpec): Boolean = win.sideForms && LibraryColumn.on(WindowKind.of(win))
+    fun on(win: WindowSpec): Boolean = ShellForm.menu(win) != ShellForm.Menu.NONE
 
     /** How far over the window's foot it ends: its cover stands as far from that as from the page's card over it, clear of the gestures' line (user 12-29 "플레이어 위아래 간격이랑"). */
     fun foot(win: WindowSpec): Float = maxOf(win.insets.bottom - UNDER, 0f)

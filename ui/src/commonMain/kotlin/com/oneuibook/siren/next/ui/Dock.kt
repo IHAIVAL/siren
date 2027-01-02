@@ -4,7 +4,7 @@ import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.PillPlace
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.Insets
-import com.oneuibook.siren.next.layout.WindowKind
+import com.oneuibook.siren.next.layout.ShellForm
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.layout.lerp
 
@@ -70,6 +70,8 @@ object Dock {
     const val STAND_GLYPH = 22f
     const val STAND_FOOT = 12f
     const val STAND_PLAY = STAND_ART + STAND_GLYPH_GAP + STAND_GLYPH + STAND_FOOT
+    /** As high as it has to be for the most tabs there are at their smallest, over the cover. */
+    const val STAND_LEAST = STAND_PAD + (NavTabs.MAX + 1) * STAND_CELL_MIN + STAND_PLAY
     /** The search field's own pill beside it, ending where the pages do. */
     const val STAND_FIELD_H = 48f
 
@@ -166,21 +168,10 @@ object Dock {
     }
 
     /** Whether the bar folds at all in a window [winW] × [winH] dp: the phone's bar only (the rows keep their tabs). */
-    fun folds(winW: Float, winH: Float): Boolean =
-        winW < ROW_MIN_W && !com.oneuibook.siren.next.layout.Classic.tabletDock(winW, winH)
+    fun folds(winW: Float, winH: Float): Boolean = ShellForm.foot(winW, winH) == ShellForm.Bar.PILL
 
-    /**
-     * Whether the bar stands at the right of the window [win] (user card 12-24 23:45 KST, "가로 ①+② 먼저"): the phone app's,
-     * on its side and low, where a bar at the foot covers a quarter of the pages. A window too low even for the smallest
-     * tabs over the cover keeps the bar at its foot.
-     */
-    fun stands(win: WindowSpec): Boolean {
-        if (!win.sideForms) return false
-        val kind = WindowKind.of(win)
-        if (kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE) return false
-        val room = win.h - win.insets.top - STAND_TOP - maxOf(win.insets.bottom, STAND_TOP)
-        return room >= STAND_PAD + (NavTabs.MAX + 1) * STAND_CELL_MIN + STAND_PLAY
-    }
+    /** Whether the bar stands at the right of the window [win] ([ShellForm]). */
+    fun stands(win: WindowSpec): Boolean = ShellForm.of(win).bar == ShellForm.Bar.STAND
 
     /** The cover's picture on the standing bar's [mini]. */
     fun standArt(mini: LBox): LBox = LBox.square(mini.cx - STAND_ART / 2f, mini.t, STAND_ART)
@@ -206,8 +197,8 @@ object Dock {
             val mini = geometry(win.w, win.h, win.insets.bottom, false, 1, 1f, 0f, stand = win.insets).mini!!
             return com.oneuibook.siren.next.layout.BarSpot(mini.copy(t = mini.t - (STAND_W - STAND_ART) / 2f), standArt(mini), words = false, round = CARD_R)
         }
-        val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
-        val g = geometry(win.w, win.h, win.insets.bottom, tablet, 4, 1f, if (folded && !tablet && win.w < ROW_MIN_W) 1f else 0f, win.w)
+        val foot = ShellForm.foot(win.w, win.h); val tablet = foot == ShellForm.Bar.TABLET_ROW
+        val g = geometry(win.w, win.h, win.insets.bottom, tablet, 4, 1f, if (folded && foot == ShellForm.Bar.PILL) 1f else 0f, win.w)
         val mini = g.mini ?: LBox(SIDE, g.pill.t - GAP - MINI_H, win.w - SIDE, g.pill.t - GAP)
         return com.oneuibook.siren.next.layout.BarSpot(mini, art(mini, tablet))
     }

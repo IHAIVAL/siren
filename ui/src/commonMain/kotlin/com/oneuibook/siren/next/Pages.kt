@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseHost
+import com.oneuibook.siren.next.layout.ShellForm
 import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.ui.Dock
@@ -140,7 +141,8 @@ internal fun Pages(
     BoxWithConstraints(mod) {
         // (beside the library's column, or beside the bar standing at the right: the pages' backgrounds go on under it, what
         // is on them ends at its side; at the left it starts clear of a camera's hole there)
-        val stand = win.insets.takeIf { Dock.stands(win) }
+        val form = remember(win) { ShellForm.of(win) }
+        val stand = win.insets.takeIf { form.bar == ShellForm.Bar.STAND }
         val arrives = comes?.arrives == true
         val head = if (comes != null) comes.head else if (column != null) column.head(playerOpen, aside?.narrow == true)
             else if (stand == null) LocalPageHead.current else remember(stand.left, stand.right) {
@@ -154,10 +156,9 @@ internal fun Pages(
         val h = maxHeight.value
         // on a split the player is beside the pages: no music bar there
         val music = (s.track != null || m.opening != null) && (!kind.split || !playerOpen)
-        // the old Dock: the tablet row in a tablet-sized window (wide, ≥ 840dp: Classic.tabletDock)
-        val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
+        val tablet = form.foot == ShellForm.Bar.TABLET_ROW
         val places by m.nav.places.collectAsState()
-        val folds = folded && collapses && music && Dock.folds(win.w, win.h)
+        val folds = folded && collapses && music && form.foot == ShellForm.Bar.PILL
         // (the music bar on its way out is there as it was: none where the player stood beside the pages)
         val pill = music && !(arrives && aside?.narrow == true)
         val barGeo = Dock.geometry(if (stand != null) win.w else w, h, foot, tablet, places.size + 1, if (pill) 1f else 0f, if (folds) 1f else 0f, if (stand != null) win.w else room, stand = stand)
@@ -205,7 +206,7 @@ internal fun Pages(
         // (the width of [w] by the shell's own word, the pixels it is laid out in)
         val widthNow = remember(pageW, head, dens) { pageW?.let { of -> { with(dens) { of().dp.roundToPx().toDp() - head.start - head.end }.value } } }
         // (the pages size their cards for the app's window, as the shell measured it)
-        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h, win.sideForms, kind == WindowKind.TABLET_WIDE && !com.oneuibook.siren.next.layout.LibraryColumn.leaves(win)),
+        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h, win.sideForms, form.menu == ShellForm.Menu.NAMED),
             com.oneuibook.siren.next.browse.LocalBarRoom provides barRoom,
             com.oneuibook.siren.next.browse.LocalSplitMove provides move,
             LocalPageHead provides head,
