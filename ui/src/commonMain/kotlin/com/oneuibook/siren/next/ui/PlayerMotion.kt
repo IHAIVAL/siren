@@ -79,6 +79,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      */
     fun run(a: Animatable<Float, *>, to: Float, velocity: Float? = null): kotlinx.coroutines.Job {
         if (held === a) held = null
+        if (a === open && to != openEnd) { openEnd = to; moves++ } else if (a === expand && to != expandEnd) { expandEnd = to; moves++ }
         com.oneuibook.siren.next.ci.FrameStats.moveAsked()
         if (a === open && to > 0f) handOver()
         if (a === open && to == 0f && velocity == null && open.value >= 1f) before(by = "tap or back")
@@ -545,12 +546,12 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** Who keeps [asideWanted] and [asideHas] for the next time. */
     var asideKept: ((Boolean, SideTab) -> Unit)? = null
 
-    fun openAside(p: SideTab) { asideHas = p; if (at(asideInfoUp) > 0f) showAsideInfo(false); asideWanted = true; asideKept?.invoke(true, p); run(aside, 1f) }
+    fun openAside(p: SideTab) { if (!asideWanted || asideHas != p) moves++; asideHas = p; if (at(asideInfoUp) > 0f) showAsideInfo(false); asideWanted = true; asideKept?.invoke(true, p); run(aside, 1f) }
 
     /** [p]'s button: opens it, or puts it in the place of what is open there; again, it closes. */
     fun toggleAside(p: SideTab) { if (asideOpen == p && !asideInfo) shutAside() else openAside(p) }
 
-    fun shutAside() { asideWanted = false; asideKept?.invoke(false, asideHas); run(aside, 0f) }
+    fun shutAside() { if (asideWanted) moves++; asideWanted = false; asideKept?.invoke(false, asideHas); run(aside, 0f) }
 
     fun showAsideInfo(on: Boolean) { run(asideInfoUp, if (on) 1f else 0f) }
 
@@ -571,10 +572,48 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     private fun handOver() {
         val p = asideOpen ?: return
         if (!asideFits || open.value > 0f || open.targetValue > 0f) return
-        scope.launch {
-            dropSecond(); info = false; infoOverQueue = false
-            lyrics.snapTo(if (p == SideTab.LYRICS) 1f else 0f); sheet.snapTo(if (p == SideTab.QUEUE) 1f else 0f)
+        scope.launch { take(p, false) }
+    }
+    private suspend fun take(p: SideTab, withInfo: Boolean) {
+        dropSecond(); info = withInfo; infoOverQueue = withInfo && p == SideTab.QUEUE
+        lyrics.snapTo(if (p == SideTab.LYRICS) 1f else 0f); sheet.snapTo(if (p == SideTab.QUEUE || withInfo) 1f else 0f)
+    }
+
+    // ---- as the window becomes another one ([Passages])
+
+    /** Where [open] and [expand] were last sent, and how often anything but a passage has sent them, or the side panel, somewhere else. */
+    private var openEnd = if (open) 1f else 0f
+    private var expandEnd = 0f
+    internal var moves = 0
+        private set
+    /** The player is there, or on its way; under a finger, more than half of it. */
+    internal val up: Boolean get() = if (has(open)) heldAt >= 0.5f else open.targetValue > 0f
+    /** On a split: over the whole window. */
+    internal val wide: Boolean get() = if (has(expand)) heldAt >= 0.5f else expand.targetValue >= 0.5f
+    /** What is open in the player itself, and the song's info there. */
+    internal val ownTab: SideTab get() = if (sheet.targetValue > 0.5f && !info) SideTab.QUEUE else if (lyrics.targetValue > 0.5f) SideTab.LYRICS else SideTab.NOW
+    internal val ownInfo: Boolean get() = sheet.targetValue > 0.5f && info
+
+    /**
+     * All of it stands as [at] says for a window [shape], at once: in the frame it is asked for, where nothing of it was moving, else in the next.
+     * [song]: the panel has something to show. [handed]: what the panel had open is open in the player now.
+     */
+    internal fun stand(at: Standing, shape: Passage.Shape, song: Boolean, handed: Boolean) {
+        fun put(a: Animatable<Float, *>, to: Float) {
+            if (held === a) held = null
+            if (a.value != to || a.targetValue != to || a.isRunning) scope.launch(start = CoroutineStart.UNDISPATCHED) { a.snapTo(to) }
         }
+        val pages = at.seen == Seen.PAGES
+        openEnd = if (pages) 0f else 1f
+        put(open, openEnd)
+        // (on the other windows it says nothing, and what it was is there for the way back)
+        if (shape == Passage.Shape.SPLIT) { expandEnd = if (at.seen == Seen.WHOLE) 1f else 0f; put(expand, expandEnd) }
+        if (handed) scope.launch(start = CoroutineStart.UNDISPATCHED) { take(at.tab, at.info) }
+        if (shape == Passage.Shape.SIDE && pages && at.panel) {
+            if (!asideWanted || asideHas != at.tab) { asideHas = at.tab; asideWanted = true; asideKept?.invoke(true, at.tab) }
+            put(asideInfoUp, if (at.info) 1f else 0f)
+        }
+        put(aside, if (shape == Passage.Shape.SIDE && song && asideWanted) 1f else 0f)
     }
 
     /**

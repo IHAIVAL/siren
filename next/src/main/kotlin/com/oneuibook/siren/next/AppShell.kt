@@ -229,33 +229,17 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             }
             onDispose { }
         }
-        // a split window shows the player beside the pages once something plays (again when the window becomes a split);
-        // dragged away by its handle it stays away until the music bar or a song brings it back (b19 item 6)
+        // (folded, turned or made another size: what stood is put where it belongs in the new window, before anything below goes by it.
+        // User 12-06 05:52 KST "전체화면에서 접으면 => 플레이어 / 스플릿뷰에서 접으면 => 탐색메뉴", b32 "여기서 열면 스플릿뷰일지 전체화면일지 옵션
+        // 토글로 주자", 2027-01-02 "걍 모든 전환, 가로 세로 등등")
         val hasTrack = s.track != null
-        LaunchedEffect(kind.split, hasTrack) { if (kind.split && hasTrack && motion.open.targetValue < 1f) motion.run(motion.open, 1f) }
-        // (a foldable's user turns its sidebar on with the player beside the pages: that place is the panel's now, so what plays stands in it,
-        // and the player does not come over the page the switch is on)
-        val besideIt = remember { booleanArrayOf(false) }
-        LaunchedEffect(kind) {
-            if (besideIt[0] && com.oneuibook.siren.next.layout.LibraryColumn.leaves(win) && motion.open.targetValue > 0f && motion.expand.targetValue <= 0f) {
-                motion.openAside(when { motion.sheet.targetValue > 0f -> com.oneuibook.siren.next.ui.SideTab.QUEUE; motion.lyrics.targetValue > 0f -> com.oneuibook.siren.next.ui.SideTab.LYRICS; else -> com.oneuibook.siren.next.ui.SideTab.NOW })
-                motion.aside.snapTo(1f); motion.open.snapTo(0f)
-            }
-            besideIt[0] = kind == WindowKind.FOLD_SPLIT
-        }
-        // (user 12-06 05:52 KST, "전체화면에서 접으면 => 플레이어 / 스플릿뷰에서 접으면 => 탐색메뉴": folded out of the split,
-        // where the player stood beside the pages, the pages stay and the music bar is under them; folded out of the full
-        // window the player stays. Unfolded again the rule above opens it beside the pages, or the full window is still
-        // there. A fold is the display changing; a turn keeps the display and the player)
-        // (the display and the window's size can arrive a frame apart, either first: the two are compared once they have
-        // stood still for a moment, against how they stood before)
-        val displayNow = win.displayLong to win.displayShort
-        val last = remember { object { var display = displayNow; var split = kind.split; var openedOn: Pair<Float, Float>? = null } }
-        val displayState = androidx.compose.runtime.rememberUpdatedState(displayNow)
-        // (the display the player was opened on: the cover screen's or the inner one's)
-        LaunchedEffect(Unit) {
-            androidx.compose.runtime.snapshotFlow { motion.open.targetValue > 0f }.collect { on -> if (on) last.openedOn = displayState.value }
-        }
+        val passages = remember(motion) { com.oneuibook.siren.next.ui.Passages(motion) }
+        passages.window(com.oneuibook.siren.next.ui.Passage.shape(kind), win.displayLong to win.displayShort, hasTrack, hasTrack || m.opening != null) {
+            m.prefs.getString(UNFOLD_PLAYER, UNFOLD_SPLIT) == UNFOLD_FULL }
+        LaunchedEffect(passages.count) { passages.settle() }
+        // a split window shows the player beside the pages once something plays; dragged away by its handle it stays away
+        // until the music bar or a song brings it back (b19 item 6)
+        LaunchedEffect(hasTrack) { if (hasTrack) passages.songCame() }
         // (2.0.0 item 25 O2: the player opened or expanded while a song plays on another device asks Spotify once where
         // it plays; another device may have taken it without a word to this one)
         LaunchedEffect(Unit) {
@@ -264,21 +248,6 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                 if ((now.first && !was.first) || (now.second && !was.second)) app.spotify.onPlayerShown()
                 was = now
             }
-        }
-        LaunchedEffect(displayNow, kind.split) {
-            repeat(FOLD_SETTLE_FRAMES) { androidx.compose.runtime.withFrameNanos { } }
-            if (last.display != displayNow && last.split && !kind.split && motion.expand.targetValue < 0.5f && motion.open.targetValue > 0f)
-                motion.open.snapTo(0f)
-            // (b32, user "여기서 열면 스플릿뷰일지 전체화면일지 옵션 토글로 주자": a player opened on the cover screen and then
-            // unfolded comes as Settings > 화면 says, beside the pages (the default) or over the whole window. Once: from
-            // then on it has been open on this display, and a fold and unfold bring it back as it was, the rule above)
-            val on = last.openedOn
-            if (kind.split && motion.open.targetValue > 0f && on != null && on != displayNow) {
-                motion.expand.snapTo(if (m.prefs.getString(UNFOLD_PLAYER, UNFOLD_SPLIT) == UNFOLD_FULL) 1f else 0f)
-                last.openedOn = displayNow
-            }
-            last.display = displayNow
-            last.split = kind.split
         }
         val kindNow = androidx.compose.runtime.rememberUpdatedState(kind)
         val plateau = remember {
@@ -514,6 +483,3 @@ private const val OPEN_PAST_BESIDE = 0.35f
 const val UNFOLD_PLAYER = "unfold_player"
 const val UNFOLD_SPLIT = "split"
 const val UNFOLD_FULL = "full"
-
-/** How many frames the display and the window stand still before a fold is read from them. */
-private const val FOLD_SETTLE_FRAMES = 8

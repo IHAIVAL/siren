@@ -133,7 +133,8 @@ fun BottomBar(
     val hasSong = s.track != null || opening != null
     val playing = hasSong && showMusic
     val collapse by fold
-    val miniShow by animateFloatAsState(if (playing) 1f else 0f, tween(280), label = "mini")
+    // (in another window, folded or turned, it is there or not from its first frame: fading in after the fold it was a second movement, 2027-01-02)
+    val miniShow by androidx.compose.runtime.key(windowW, heightDp) { animateFloatAsState(if (playing) 1f else 0f, tween(280), label = "mini") }
     // (0.0.7 feedback 5: the tabs' place follows whether there is a song, not the music bar's fade: the bar is hidden while
     // the player stands beside the pages and fades in when it folds away, and the tabs jumped to the middle and back)
     val songPlace by animateFloatAsState(if (hasSong) 1f else 0f, tween(280), label = "tabsPlace")
