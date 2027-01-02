@@ -94,7 +94,7 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
     val look = LocalLook.current
     val w = window - 2 * Sizes.GAP
     val t = s.track
-    val volume = if (window < 760f) 40 else if (window < 1024f) 56 else 84
+    val volume = if (window < 760f) 40 else if (window < 1024f) 56 else if (com.oneuibook.siren.next.desktop.design.Zn.on) 112 else 84
     // (the right end but for the device's name: the insides of its button, the loudness, the two windows' buttons, the bar's own end)
     val end = DEVICE_SIDES + Sizes.CONTROL + volume + 6f + 2 * Sizes.CONTROL + 12f + 14f
     val said = rememberTextMeasurer().measure(p.app.output().name, ink(13f, look.text, STRONG), maxLines = 1).size.width
@@ -108,14 +108,14 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
     var was by remember { mutableStateOf<PanelTab?>(null) }
     Box(Modifier.fillMaxWidth().height(Sizes.BAR.dp).testTag(TAG_BAR).turnsVolume(p.app, p.app.wheels)) {
         Row(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).width(((w - mid) / 2f - 28f).dp), verticalAlignment = Alignment.CenterVertically) {
-            Art(t?.artUrl, Modifier.size(if (com.oneuibook.siren.next.desktop.design.Zn.on) 64.dp else 52.dp).onGloballyPositioned { p.shell.barCover = it.boundsInRoot() }.then(if (t == null) Modifier else Modifier.hit({ was = p.shell.panel; p.shell.open(PanelTab.NOW) }, mark = Mark.BUTTON, twice = { p.shell.open(was); p.shell.whole(true) }).named(stringResource(R.string.pc_now))),
+            Art(t?.artUrl, Modifier.size(if (com.oneuibook.siren.next.desktop.design.Zn.on) 80.dp else 52.dp).onGloballyPositioned { p.shell.barCover = it.boundsInRoot() }.then(if (t == null) Modifier else Modifier.hit({ was = p.shell.panel; p.shell.open(PanelTab.NOW) }, mark = Mark.BUTTON, twice = { p.shell.open(was); p.shell.whole(true) }).named(stringResource(R.string.pc_now))),
                 RoundedCornerShape(8.dp), px = 320, rim = true)
             if (t == null) Words(stringResource(R.string.pc_nothing), ink(13f, soft), Modifier.padding(start = 12.dp))
             else Column(Modifier.padding(start = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f, fill = false)) {
-                        Words(t.title, ink(Sizes.BODY, look.text, STRONG), Modifier.hit(p::album, mark = Mark.BUTTON))
-                        Words(t.artist, ink(Sizes.SMALL, soft), Modifier.hit(p::artist, mark = Mark.BUTTON))
+                        Words(t.title, ink(if (com.oneuibook.siren.next.desktop.design.Zn.on) 17f else Sizes.BODY, look.text, STRONG), Modifier.hit(p::album, mark = Mark.BUTTON))
+                        Words(t.artist, ink(if (com.oneuibook.siren.next.desktop.design.Zn.on) 13.5f else Sizes.SMALL, soft), Modifier.hit(p::artist, mark = Mark.BUTTON))
                     }
                     Heart(p, s, look.text, look.accent, Modifier.padding(start = 8.dp))
                 }
@@ -127,9 +127,9 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
             }
         }
         Column(Modifier.align(Alignment.Center).width(mid.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, if (com.oneuibook.siren.next.desktop.design.Zn.on) 40 else 36, if (com.oneuibook.siren.next.desktop.design.Zn.on) 24 else 22) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, if (com.oneuibook.siren.next.desktop.design.Zn.on) 50 else 36, if (com.oneuibook.siren.next.desktop.design.Zn.on) 29 else 22, box = if (com.oneuibook.siren.next.desktop.design.Zn.on) 44 else Sizes.CONTROL) }
             // (under the buttons: user 12-28 "난 재생바가 아래인게 더 좋아")
-            SeekRow(p, s, time, look.accent, rail, soft, 10f, Modifier.padding(top = 2.dp))
+            SeekRow(p, s, time, look.accent, rail, soft, 10f, Modifier.padding(top = if (com.oneuibook.siren.next.desktop.design.Zn.on) 4.dp else 2.dp))
         }
         Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Tail(p, s, look.text, soft, look.accent, rail, volume, tabs = false, name = if (named) name else 0f)

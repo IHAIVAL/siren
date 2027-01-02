@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -481,17 +482,23 @@ private fun ZnWhole(p: Player, s: PlayerState, time: PlayTime, art: Art?) = BoxW
     val rail = white.copy(alpha = 0.24f)
     val w = maxWidth.value
     val h = maxHeight.value
-    val bar = 104f
+    val bar = 124f
     val side = p.shell.wholeTab
     val share = System.getenv("ZN_C")?.toFloatOrNull() ?: 0.46f
     val top = 40f
     val room = h - bar - top
     val c = minOf(room * 0.86f, w * share - 56f)
-    val glass = minOf(room - c, c * 0.3f)
+    val gap = 20f
+    val glass = minOf(room - c - gap, c * 0.3f)
     val left = if (side == null) (w - c) / 2f else 56f
-    val y = top + (room - c - glass) / 2f
+    val y = top + (room - gap - c - glass) / 2f
     com.oneuibook.siren.next.ui.StageBack(art, dark = true)
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
+    val tall = remember { System.getenv("ZN_TALL")?.let { org.jetbrains.skia.Image.makeFromEncoded(java.io.File(it).readBytes()).let { i -> androidx.compose.ui.graphics.ImageBitmap(i.width, i.height).also { b -> androidx.compose.ui.graphics.Canvas(b).nativeCanvas.drawImage(i, 0f, 0f) } } } }
+    val th = h - bar - 20f - gap
+    val tw = th * 9f / 16f
+    val edge = if (tall != null) (if (side == null) (w - tw) / 2f else 56f) + tw else left + c
+    if (tall != null) androidx.compose.foundation.Image(tall, null, Modifier.offset((edge - tw).dp, 20.dp).size(tw.dp, th.dp).clip(RoundedCornerShape(14.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop) else
     Box(Modifier.offset(left.dp, y.dp).size(c.dp, (c + glass).dp)) {
         Mirror(art?.sheet, Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
             drawContext.canvas.save(); drawContext.canvas.clipRect(0f, c.dp.toPx() - 1f, size.width, size.height)
@@ -502,27 +509,27 @@ private fun ZnWhole(p: Player, s: PlayerState, time: PlayTime, art: Art?) = BoxW
         com.oneuibook.siren.next.browse.Art(s.track?.artUrl, Modifier.size(c.dp).clip(RoundedCornerShape(10.dp)), androidx.compose.ui.graphics.RectangleShape, px = 1024)
     }
     if (side != null) {
-        val x = left + c + 56f
-        Box(Modifier.offset(x.dp, Sizes.TOP.dp).size((w - x - 24f).dp, (h - bar - Sizes.TOP).dp)) {
+        val x = edge + 56f
+        Box(Modifier.offset(x.dp, Sizes.TOP.dp).size((w - x - 24f).dp, (h - bar - gap - Sizes.TOP).dp)) {
             if (side == PanelTab.QUEUE) QueueView(p, s, Modifier.padding(bottom = 12.dp), now = false) else LyricsSide(p, s, whole = true)
         }
     }
     Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(bar.dp).padding(start = 56.dp, end = 32.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Words(s.track?.title.orEmpty(), ink(24f, white, STRONG, -0.01f, 1.2f), Modifier.weight(1f, fill = false))
+                Words(s.track?.title.orEmpty(), ink(28f, white, STRONG, -0.01f, 1.2f), Modifier.weight(1f, fill = false))
                 Heart(p, s, white, white, Modifier.padding(start = 6.dp))
             }
-            Words(listOfNotNull(s.track?.artist, s.track?.album?.ifEmpty { null }).joinToString(" · "), ink(14f, soft))
+            Words(listOfNotNull(s.track?.artist, s.track?.album?.ifEmpty { null }).joinToString(" · "), ink(15f, soft))
             QualityTag(p, s, soft, Modifier.padding(top = 4.dp), all = true)
         }
         Column(Modifier.size((w * 0.40f).dp, bar.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) { Controls(p, s, white, soft, white, white, Color.Black, 52, 30, box = 40) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) { Controls(p, s, white, soft, white, white, Color.Black, 60, 34, box = 48) }
             SeekRow(p, s, time, white, rail, soft, 15f, Modifier.padding(top = 2.dp))
         }
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
-            Tail(p, s, white, soft, white, rail, 96, lit = white.copy(alpha = 0.18f))
+            Tail(p, s, white, soft, LocalLook.current.accent, rail, 120)
         }
     }
 }

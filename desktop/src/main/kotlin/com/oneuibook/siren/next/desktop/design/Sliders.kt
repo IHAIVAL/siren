@@ -98,7 +98,7 @@ internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Colo
     })
 }
 
-private val LINE get() = if (Zn.on) 6.dp else 4.dp
+private val LINE get() = if (Zn.on) 8.dp else 4.dp
 /** What is said of a place stands this far over the line, dp, beside the gap every tip keeps. */
 private val CLEAR = 7.dp
 

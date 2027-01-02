@@ -42,7 +42,7 @@ internal object Sizes {
     const val SIDE_MIN = 220
     const val SIDE_MAX = 360
     const val SIDE_FOLDS = 180
-    val BAR get() = if (Zn.on) 84 else 76
+    val BAR get() = if (Zn.on) 104 else 76
     val FOOT get() = BAR + 2 * GAP
     const val PANEL_MIN = 320
     const val PANEL_MAX = 640

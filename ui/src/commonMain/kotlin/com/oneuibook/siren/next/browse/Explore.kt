@@ -138,7 +138,7 @@ fun ExplorePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
                 RefreshChip { salt++ }
             }
         }
-        val size = ExploreRows.shelfDp(win.w).dp
+        val size = if (System.getenv("ZN") == "a") 150.dp else ExploreRows.shelfDp(win.w).dp
         ExploreRows.specs(m, ctx).forEachIndexed { i, s ->
             item(key = s.key) { ExploreShelf(m, a, s, i + 1, size, refresh, salt, liked) }
         }
@@ -184,7 +184,7 @@ internal fun ExploreTitle(title: String, number: Int) {
         append(title)
     }
     BasicText(head, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 7.dp),
-        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = look.text, letterSpacing = (-0.01).em), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        style = TextStyle(fontSize = (if (System.getenv("ZN") == "a") 20 else 15).sp, fontWeight = FontWeight.Bold, color = look.text, letterSpacing = (-0.01).em), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** Explore's card: cover (round for artists), one-line title, one-line second line (old shelfCard). */

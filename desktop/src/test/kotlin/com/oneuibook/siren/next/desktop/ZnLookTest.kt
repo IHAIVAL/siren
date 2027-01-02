@@ -38,6 +38,8 @@ class ZnLookTest : PcDrawRig() {
         shot("9x_whole_alone", 2f) { ui { app.browse.closeSearch(); app.browse.show(Tab.HOME, emptyList()); app.shell.whole(true); app.shell.wholeShow(PanelTab.LYRICS) } }
         ui { app.shell.wholeShow(PanelTab.LYRICS) }
         ui { app.shell.whole(false) }
+        shot("f_folded", 3f) { ui { app.browse.closeSearch(); app.browse.show(Tab.HOME, emptyList()); app.shell.open(PanelTab.NOW); app.shell.fold(true) } }
+        ui { app.shell.fold(false) }
         shot("a_home_closed", 3f) { ui { app.browse.closeSearch(); app.browse.show(Tab.HOME, emptyList()); app.shell.open(null) } }
         shot("c_home_down", 2f) { ui { app.browse.closeSearch(); app.browse.show(Tab.HOME, emptyList()); app.shell.open(null) }; pic("_", 2f); repeat(7) { mouse(PointerEventType.Scroll, wDp / 2f * dp, hDp / 2f * dp, wheel = 1f); pic("_", 0.1f) } }
         shot("d_home_down2", 2f) { repeat(8) { mouse(PointerEventType.Scroll, wDp / 2f * dp, hDp / 2f * dp, wheel = 1f); pic("_", 0.1f) } }
