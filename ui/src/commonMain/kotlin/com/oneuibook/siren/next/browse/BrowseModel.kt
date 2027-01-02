@@ -165,6 +165,7 @@ class BrowseModel(
         out
     }
     val homePrefs = HomePrefs(prefs)
+    val homeHides = HomeHides(prefs)
     /** The unified home's rows (Settings > 홈·탐색 화면 while [unified]) and what it read last. */
     val unifiedHome by lazy { UnifiedHome(this) }
     val search = SearchState(prefs)
@@ -231,6 +232,7 @@ class BrowseModel(
         app.again()
         nav.again()
         search.again()
+        homeHides.again()
         source = keptSource()
         unified = keptUnified()
         localShowNow = keptLocalShow()
@@ -378,6 +380,7 @@ class BrowseModel(
      */
     fun pullRefresh() {
         refreshedAt = android.os.SystemClock.elapsedRealtime()
+        HomeMeter.pull()
         com.oneuibook.siren.next.ytm.YtmAges.clear()
         io.execute {
             if (spotify.browseWaitMs() <= 0L) spotify.forget("/me/", "/playlists/")

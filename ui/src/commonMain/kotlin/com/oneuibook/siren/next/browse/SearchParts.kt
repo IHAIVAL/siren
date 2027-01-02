@@ -244,8 +244,6 @@ internal object SearchParts {
      */
     private fun LazyListScope.failed(u: SearchUi, t: SearchTaps, late: Boolean) = u.failed.filter { (src, _) -> (src == Source.YTM && Source.SPOTIFY in u.ask.from) == late }.forEach { (src, f) ->
         item(key = "failed:" + src.prefix) {
-            val look = LocalLook.current
-            val shape = RoundedCornerShape(16.dp)
             val wait = f.why == SearchProblem.WAIT && f.waitMs > 0
             val text = when {
                 f.why == SearchProblem.SIGN_IN -> stringResource(R.string.login_needed)
@@ -254,13 +252,7 @@ internal object SearchParts {
                 else -> stringResource(R.string.search_source_failed, stringResource(if (src == Source.YTM) R.string.nav_source_ytm else R.string.nav_source_spotify)) +
                     if (f.code > 0) " (${f.code})" else ""
             }
-            Row(Modifier.testTag(TAG_SEARCH_FAILED).padding(horizontal = PAGE_MARGIN.dp, vertical = 10.dp).fillMaxWidth().background(look.block, shape).border(0.7.dp, look.cardRim, shape)
-                .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                SourceBadge(src, Modifier.size(20.dp))
-                BasicText(text, Modifier.weight(1f).padding(start = 10.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), style = TextStyle(fontSize = 14.sp, color = look.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                if (f.why == SearchProblem.FAILED || (f.why == SearchProblem.WAIT && !wait)) BasicText(stringResource(R.string.retry), Modifier.pressable(Press.BUTTON, t::retry).padding(horizontal = 12.dp, vertical = 10.dp),
-                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
-            }
+            FailedLine(src, text, TAG_SEARCH_FAILED, if (f.why == SearchProblem.FAILED || (f.why == SearchProblem.WAIT && !wait)) t::retry else null)
         }
     }
 

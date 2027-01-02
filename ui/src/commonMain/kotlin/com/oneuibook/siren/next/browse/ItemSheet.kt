@@ -144,8 +144,16 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     var noticeText by mutableStateOf<String?>(null)
         private set
 
-    fun say(@StringRes text: Int, arg: String = "") { noticeText = null; notice = text; noticeArg = arg; noticeKey++ }
-    fun say(text: String) { noticeText = text; notice = R.string.action_failed; noticeArg = ""; noticeKey++ }
+    /** What the notice can be answered with (its word, and what it does); it stands longer then. */
+    class Answer(@StringRes val word: Int, val run: () -> Unit)
+    var answer by mutableStateOf<Answer?>(null)
+        private set
+    /** The notice is off the screen: nothing of it can be pressed. */
+    fun noticeGone() { answer = null }
+
+    fun say(@StringRes text: Int, arg: String = "") { answer = null; noticeText = null; notice = text; noticeArg = arg; noticeKey++ }
+    fun say(text: String) { answer = null; noticeText = text; notice = R.string.action_failed; noticeArg = ""; noticeKey++ }
+    fun say(@StringRes text: Int, @StringRes word: Int, run: () -> Unit) { say(text); answer = Answer(word, run) }
 
     fun open(it: BrowseItem, more: List<MenuEntry> = emptyList()) { this.more = more; item = it }
     fun close() { item = null; more = emptyList() }
@@ -571,6 +579,8 @@ private const val ROW_DP = 56
 private const val RADIUS_DP = 28
 private const val MAX_W_DP = 640
 private const val TOP_GAP_DP = 72
+internal const val TAG_NOTICE_ANSWER = "notice_answer"
+private const val ANSWER_MS = 5_000L
 internal const val TAG_SHEET_HEAD = "sheet_head"
 
 /** What letting go of a sheet's head does (pure, tested): dp, dp a second, down positive. */
@@ -721,17 +731,27 @@ internal fun SheetRow(title: String, icon: BIcon, art: String? = null, color: Co
     }
 }
 
-/** The notice line at the bottom of the pane, for two seconds. */
+/** The notice line at the bottom of the pane, for two seconds; one that can be answered for [ANSWER_MS]. */
 @Composable
 fun Notice(menu: ItemMenu) {
     val look = LocalLook.current
     val id = menu.notice ?: return
     val a = remember { Animatable(0f) }
     LaunchedEffect(menu.noticeKey) {
-        a.animateTo(1f, tween(180)); delay(2000); a.animateTo(0f, tween(220))
+        a.animateTo(1f, tween(180)); delay(if (menu.answer != null) ANSWER_MS else 2000); a.animateTo(0f, tween(220))
+        menu.noticeGone()
     }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 96.dp), contentAlignment = Alignment.BottomCenter) {
-        BasicText(menu.noticeText ?: if (menu.noticeArg.isEmpty()) stringResource(id) else stringResource(id, menu.noticeArg),
+        val text = menu.noticeText ?: if (menu.noticeArg.isEmpty()) stringResource(id) else stringResource(id, menu.noticeArg)
+        val answer = menu.answer
+        if (answer != null) Row(Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12f }.widthIn(max = 360.dp)
+            .then(if (LocalDesk.current != null) Modifier.noteGround(look.dark) else Modifier.background(if (look.dark) Color(0xF02C2C2E) else Color(0xF0FFFFFF), RoundedCornerShape(20.dp)))
+            .padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(text, Modifier.weight(1f, fill = false), style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text))
+            BasicText(stringResource(answer.word), Modifier.testTag(TAG_NOTICE_ANSWER).pressable(Press.BUTTON, { menu.answer?.let { x -> menu.noticeGone(); menu.say(R.string.home_back_said); x.run() } })
+                .padding(horizontal = 14.dp, vertical = 14.dp), style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+        }
+        else BasicText(text,
             Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12f }.widthIn(max = 360.dp)
                 .then(if (LocalDesk.current != null) Modifier.noteGround(look.dark) else Modifier.background(if (look.dark) Color(0xF02C2C2E) else Color(0xF0FFFFFF), RoundedCornerShape(20.dp)))
                 .padding(horizontal = 18.dp, vertical = 11.dp),

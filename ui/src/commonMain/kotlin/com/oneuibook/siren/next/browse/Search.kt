@@ -271,7 +271,7 @@ fun SquareCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () ->
     // (b105 item 6: in a folding rail the words keep the full card's layout and are cut at its edge)
     val fold = LocalRailCard.current
     val tile = rememberTile(it, 20.dp)
-    Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick)).then(if (fold != null) Modifier.clipToBounds() else Modifier)) {
+    Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick), onLong = cardMenu(it)).then(if (fold != null) Modifier.clipToBounds() else Modifier)) {
         Art(it.image, Modifier.size(size).tile(tile), RoundedCornerShape(20.dp), rim = true)
         BasicText(it.title, Modifier.keepRailText(fold).fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (it.subtitle.isNotEmpty()) BasicText(it.subtitle, Modifier.keepRailText(fold).padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)

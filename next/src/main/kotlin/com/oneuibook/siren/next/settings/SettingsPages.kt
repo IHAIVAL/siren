@@ -88,7 +88,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val ctx = LocalContext.current
     val title = stringResource(when (page) {
         GIVE -> R.string.handover_give; TAKE -> R.string.handover_take; "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
-        "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
+        "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback; PAGE_HOME_COUNTS -> R.string.home_counts; PAGE_HOME_HIDDEN -> R.string.home_hidden
         "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover; "look_text" -> R.string.set_text
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check; PAGE_LOSSLESS -> R.string.sol_title
         "output_test" -> R.string.output_test; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "watch" -> com.oneuibook.siren.next.watch.Watch.title ?: R.string.tab_settings; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; "licenses" -> R.string.licenses; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
@@ -126,6 +126,8 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "look_text" -> TextSettings(m)
                     "navbar" -> NavBar(m)
                     "content", "look_home" -> HomeLook(m, a, home!!)
+                    PAGE_HOME_COUNTS -> HomeCountsPage(m)
+                    PAGE_HOME_HIDDEN -> HomeHiddenPage(m)
                     "playback" -> Playback(m)
                     "sound" -> SoundSettings(m)
                     "sound_dsp" -> SoundDspSettings(m)

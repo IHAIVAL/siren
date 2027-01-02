@@ -92,6 +92,7 @@ object Images {
                 else decode(bytes(url) ?: return@runCatching null, bucket(px))
             }.getOrNull()
             if (b != null) mem.put(k, b)
+            HomeMeter.picture(b != null)
             main.post { synchronized(waiting) { waiting.remove(k) }?.asked?.forEach { it.done(b) } }
         }
         synchronized(waiting) {

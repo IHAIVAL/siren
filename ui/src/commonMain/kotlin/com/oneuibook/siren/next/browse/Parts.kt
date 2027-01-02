@@ -464,10 +464,9 @@ internal fun CoverCard(it: BrowseItem?, sizeDp: Dp, whole: Tile?, art: (@Composa
     if (it == null) { Box(Modifier.size(sizeDp).background(look.chip, shape)); return }
     val small = sizeDp < 130.dp
     val shadow = Shadow(Color(0x66000000), Offset(0f, 1.5f), 9f)
-    val menu = LocalItemMenu.current
     val fold = LocalRailCard.current
     val own = if (whole == null) rememberTile(it, COVER_CARD_ROUND) else null
-    Box(Modifier.size(sizeDp).pressable(Press.BUTTON, (whole ?: own).tap(onClick), onLong = if (it.isTrack && menu != null) ({ menu(it) }) else null).tile(own).clipRailCard(fold, shape).semantics { contentDescription = it.title + if (it.subtitle.isEmpty()) "" else ", " + it.subtitle }) {
+    Box(Modifier.size(sizeDp).pressable(Press.BUTTON, (whole ?: own).tap(onClick), onLong = cardMenu(it)).tile(own).clipRailCard(fold, shape).semantics { contentDescription = it.title + if (it.subtitle.isEmpty()) "" else ", " + it.subtitle }) {
         if (art != null) art() else Art(it.image, Modifier.matchParentSize(), shape)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x00000000), 0.333f to Color(0x00000000),
             0.667f to Color(0x59000000), 1f to Color(0xD9000000)), shape).border(0.7.dp, look.coverRim, shape))
@@ -486,7 +485,7 @@ internal fun CoverCard(it: BrowseItem?, sizeDp: Dp, whole: Tile?, art: (@Composa
 fun ArtistCard(it: BrowseItem, sizeDp: Dp, onClick: (() -> Unit)?) {
     val look = LocalLook.current
     val tile = rememberTile(it, 0.dp, circle = true)
-    Column(Modifier.width(sizeDp).pressable(Press.ROW, tile.tap(onClick))) {
+    Column(Modifier.width(sizeDp).pressable(Press.ROW, tile.tap(onClick), onLong = cardMenu(it))) {
         Art(it.image, Modifier.size(sizeDp).tile(tile), CircleShape, glyph = BIcon.ARTIST)
         BasicText(it.title, Modifier.fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text, textAlign = TextAlign.Center),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -960,4 +959,18 @@ fun ShowAll(text: String, onClick: () -> Unit) {
     val look = LocalLook.current
     BasicText(text, Modifier.fillMaxWidth().pressable(Press.ROW, onClick).padding(horizontal = 22.dp, vertical = 12.dp),
         style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+}
+
+/** One source did not answer, among others that did: which one, why, and another try where one helps ([retry]). */
+@Composable
+internal fun FailedLine(from: Source?, text: String, tag: String, retry: (() -> Unit)?) {
+    val look = LocalLook.current
+    val shape = RoundedCornerShape(16.dp)
+    Row(Modifier.testTag(tag).padding(horizontal = PAGE_MARGIN.dp, vertical = 10.dp).fillMaxWidth().background(look.block, shape).border(0.7.dp, look.cardRim, shape)
+        .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (from != null) SourceBadge(from, Modifier.size(20.dp))
+        BasicText(text, Modifier.weight(1f).padding(start = if (from != null) 10.dp else 0.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), style = TextStyle(fontSize = 14.sp, color = look.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (retry != null) BasicText(stringResource(R.string.retry), Modifier.pressable(Press.BUTTON, retry).padding(horizontal = 12.dp, vertical = 10.dp),
+            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+    }
 }

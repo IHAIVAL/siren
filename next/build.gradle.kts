@@ -253,7 +253,9 @@ val lyricsWay = "*.LyricsWay*Test"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(lyricsWay) } }
 // And browse/HomeBoard*Test (the board of home's rows in the settings, home's answers read off the main thread).
 val homeBoard = "*.HomeBoard*Test"
-tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(homeBoard) } }
+// And browse/HomeHideTest (what is kept off home), for the same reason.
+val homeHide = "*.HomeHideTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(homeBoard); excludeTestsMatching(homeHide) } }
 // And ui/LettersPlaceTest (the whole app gone round in one font and size after another).
 val lettersPlace = "*.LettersPlaceTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(lettersPlace) } }
@@ -306,7 +308,7 @@ afterEvaluate {
         filter { includeTestsMatching(sideways) }
         filter { includeTestsMatching(listPages) }
         filter { includeTestsMatching(lyricsWay) }
-        filter { includeTestsMatching(homeBoard) }
+        filter { includeTestsMatching(homeBoard); includeTestsMatching(homeHide) }
         filter { includeTestsMatching(lettersPlace) }
         filter { includeTestsMatching(previewPage) }
         filter { includeTestsMatching(giveSheet) }

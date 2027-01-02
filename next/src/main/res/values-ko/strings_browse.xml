@@ -347,4 +347,23 @@
     <string name="ytm_album_saved">YouTube Music 보관함에 저장했어요</string>
     <string name="ytm_album_unsaved">YouTube Music 보관함에서 뺐어요</string>
     <string name="lyrics_size_side_preview">가로 화면 미리보기</string>
+    <string name="home_hide">홈에서 숨기기</string>
+    <string name="home_hide_artist">이 아티스트를 홈에서 빼기</string>
+    <string name="home_hidden_said">홈에서 숨겼어요</string>
+    <string name="home_undo">되돌리기</string>
+    <string name="home_back_said">홈에 다시 보여요</string>
+    <string name="home_hidden">숨긴 것</string>
+    <string name="home_hidden_note">Siren의 홈에서만 숨겨요. Spotify와 YouTube Music의 추천은 그대로예요. 홈에서 카드를 길게 누르면 숨길 수 있어요.</string>
+    <string name="home_hidden_none">숨긴 것이 없어요</string>
+    <string name="home_hidden_all">모두 되돌리기</string>
+    <string name="home_hidden_artist">아티스트와 그 음악</string>
+    <string name="home_counts">줄마다 개수</string>
+    <string name="home_count_few">적게</string>
+    <string name="home_count_normal">보통</string>
+    <string name="home_count_many">많게</string>
+    <string name="home_picked">맞춤 추천 줄</string>
+    <string name="home_picked_note">끄면 들은 기록으로 만든 줄이 홈에서 모두 빠져요.</string>
+    <string name="home_row_failed">불러오지 못했어요</string>
+    <string name="home_row_up">%1$s 위로 옮기기</string>
+    <string name="home_row_down">%1$s 아래로 옮기기</string>
 </resources>
