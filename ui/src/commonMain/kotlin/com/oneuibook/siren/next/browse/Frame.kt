@@ -57,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import dev.chrisbanes.haze.HazeState
+import com.oneuibook.siren.next.look.SoftEdges
 import com.oneuibook.siren.next.look.glassSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.Alignment
@@ -74,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.state.Source
 
 /**
@@ -90,6 +92,9 @@ internal class FootPadding(private val head: PaddingValues = PaddingValues(), pr
 
 /** The pill over the pages (the shell's); null: no bar over them, and nothing is laid under one. */
 internal val LocalPillPlace = staticCompositionLocalOf<PillPlace?> { null }
+
+/** How far over the pages' foot their card ends, dp ([PageCard]); null: they have all of the window. */
+internal val LocalCardFoot = staticCompositionLocalOf<(() -> Float)?> { null }
 
 /** How many times page frames and the bottom bar were composed (for the checks that typing and the keyboard don't). */
 internal object Composed {
@@ -230,7 +235,11 @@ internal fun PageFrame(
         val headTop = (if (fullBleed || columns != null) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp)
         val headStart = if (pin != null) pinStart else 0.dp
         val room = remember(padding, headTop, headStart) { FootPadding(PaddingValues(top = headTop, start = headStart)) { padding.calculateBottomPadding() + 24.dp } }
-        val rows: @Composable (Modifier) -> Unit = { mod -> KeysClear(state, { with(dens) { (top + 64.dp + if (pin != null) pinTop else 0.dp).toPx() } }, { with(dens) { padding.calculateBottomPadding().toPx() } }) { LazyColumn(mod.keysList(keys).fillMaxSize().rowsTimed().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
+        // (the head's side goes away under the bar's backing, and over the bottom bar's pill the foot has its own, both below)
+        // (beside the library's column it ends with the page's card)
+        val card = LocalCardFoot.current
+        val foot = if (card != null || LocalPillPlace.current == null) SoftEdges.BOTTOM else 0.dp
+        val rows: @Composable (Modifier) -> Unit = { mod -> KeysClear(state, { with(dens) { (top + 64.dp + if (pin != null) pinTop else 0.dp).toPx() } }, { with(dens) { padding.calculateBottomPadding().toPx() } }) { LazyColumn(mod.keysList(keys).fillMaxSize().softEdges(state, top = 0.dp, bottom = foot, covered = card).rowsTimed().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
             contentPadding = room,
             overscrollEffect = if (pulls == null) rememberOverscrollEffect() else pulls.told,

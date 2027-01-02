@@ -61,6 +61,7 @@ import com.oneuibook.siren.next.browse.ShareJob
 import com.oneuibook.siren.next.browse.ShareLine
 import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.look.androidCanvas
+import com.oneuibook.siren.next.look.softEdges
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -325,7 +326,8 @@ internal fun Shelf(s: Shots?, moving: Map<ShareCard.Look, ShareMotion>, chosen: 
     BoxWithConstraints(modifier) {
         if (s == null) return@BoxWithConstraints
         val laid = SharePlaces.of(maxWidth.value - 2 * SIDE, maxHeight.value - 2 * EDGE, s.plans.map { it.h / ShareCard.W.toFloat() })
-        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        val scroll = rememberScrollState()
+        Box(Modifier.fillMaxSize().softEdges(scroll).verticalScroll(scroll)) {
             Box(Modifier.fillMaxWidth().height((laid.h + 2 * EDGE).dp.coerceAtLeast(this@BoxWithConstraints.maxHeight)))
             for ((i, p) in s.plans.withIndex()) {
                 val b = laid.at[i]

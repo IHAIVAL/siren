@@ -70,6 +70,7 @@ import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.LyricsFade
 import com.mocharealm.accompanist.lyrics.ui.internal.rendering.BackingAlpha
 import com.mocharealm.accompanist.lyrics.ui.internal.text.RowEndSpaces
 import com.mocharealm.accompanist.lyrics.ui.internal.text.wrapTextWithBalancedLineBreaks
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.settings.OwnSizes
@@ -360,7 +361,7 @@ fun LyricsPage(
 private fun Plain(scroll: androidx.compose.foundation.ScrollState, lines: List<Shown>, width: Int, style: LyricsStyle, header: (@Composable () -> Unit)?, footer: (@Composable () -> Unit)?,
                   onShare: ((List<Shown>, Int) -> Unit)?) {
     val (main, sub) = remember(style) { styles(style) }
-    Column(Modifier.verticalScroll(scroll)
+    Column(Modifier.softEdges(scroll).verticalScroll(scroll)
         .padding(start = LyricsLook.LIB_INSET.dp, end = LyricsLook.LIB_INSET.dp, top = 8.dp, bottom = 48.dp)) {
         header?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
         val back = backStyle(style)

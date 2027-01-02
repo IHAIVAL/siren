@@ -55,6 +55,7 @@ import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.openArtist
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -446,7 +447,8 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
     val menus = LocalMenus.current
     fun goArtist(a: BackAlbum) = ArtistPick.go(a.artists, { leave(); app.browse.openArtist(it, a.ytm) }) { menus?.sheet(a.name, a.artist, a.image, it) }
     val toCover = stringResource(R.string.canvas_show_cover)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).tap(Mark.NONE, toCover, back).padding(top = top.dp, bottom = 24.dp)) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().softEdges(scroll).verticalScroll(scroll).tap(Mark.NONE, toCover, back).padding(top = top.dp, bottom = 24.dp)) {
         val a = album
         Row(Modifier.fillMaxWidth().tap(Mark.NONE, onClick = back).padding(start = 24.dp, end = 14.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(Flight.THUMB.dp).onGloballyPositioned(onThumb).ciMark("back_thumb").testTag(TAG_BACK_THUMB).tap(Mark.PLAYER, toCover, back)) {

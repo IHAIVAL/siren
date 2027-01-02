@@ -111,6 +111,7 @@ import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.look.frosted
 import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
 import dev.chrisbanes.haze.HazeState
@@ -374,7 +375,7 @@ private fun Names(s: ColumnShows, a: BrowseActions, list: LazyListState, modifie
     val bars = s.heard.playing && !hidden
     val rows = s.kept.rows.orEmpty()
     val keys = remember(rows) { keysOf(rows) }
-    with(s) { LazyColumn(modifier.fillMaxWidth().testTag(TAG_COLUMN_ROWS), list, PaddingValues(bottom = (12f + s.foot).dp)) {
+    with(s) { LazyColumn(modifier.fillMaxWidth().testTag(TAG_COLUMN_ROWS).softEdges(list), list, PaddingValues(bottom = (12f + s.foot).dp)) {
         items(s.places.size, key = { "place:" + s.places[it] }, contentType = { "place" }) { i ->
             val p = s.places[i]
             val on = s.on(p)
@@ -445,7 +446,7 @@ private fun Icons(s: ColumnShows, list: LazyListState, searchOn: Boolean, top: F
     val keys = remember(rows) { keysOf(rows) }
     with(s) { Column(Modifier.fillMaxSize().padding(top = top.dp)) {
     Spot(s, BIcon.SEARCH, stringResource(R.string.search), searchOn && s.at == null, TAG_COLUMN_FIND, Modifier.found(), find)
-    LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag(TAG_COLUMN_ROWS), list, PaddingValues(bottom = (8f + s.foot).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag(TAG_COLUMN_ROWS).softEdges(list), list, PaddingValues(bottom = (8f + s.foot).dp), horizontalAlignment = Alignment.CenterHorizontally) {
         items(s.places.size, key = { "place:" + s.places[it] }, contentType = { "place" }) { i ->
             val p = s.places[i]
             Spot(s, NavTabs.icon(p, m.mode), stringResource(NavTabs.label(p, m.mode)), s.on(p), TAG_COLUMN_PLACE, Modifier.still()) { s.go(p) }

@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.art.Clip
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.look.softEdges
 
 internal const val TAG_DESK_HEAD = "desk_head"
 internal const val TAG_DESK_STRIP = "desk_strip"
@@ -154,7 +155,7 @@ internal fun TableFrame(top: TableTop, state: LazyListState, foot: Dp, wash: Int
     top.place(density)
     Box(Modifier.fillMaxSize().onGloballyPositioned { top.t.pageTop = it.positionInRoot().y }.then(desk?.wheel(state) ?: Modifier)) {
         if (wash > 0) TopWash(wash) { state.gone() }
-        LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(bottom = foot + 24.dp), cacheWindow = PAGE_CACHE, content = content)
+        LazyColumn(Modifier.fillMaxSize().softEdges(state, under = { if (top.pinned()) top.t.over / top.t.px else 0f }), state, PaddingValues(bottom = foot + 24.dp), cacheWindow = PAGE_CACHE, content = content)
         val near by remember(top) { computedStateOf { top.t.songs.isNotEmpty() && top.t.headY() < top.pin + 200f * top.t.px } }
         // (there before it is seen: the names in the list go under it in the frame in which they come to its place)
         if (near) Box(Modifier.fillMaxWidth().padding(top = TableTop.STRIP_DP.dp).graphicsLayer { val on = top.pinned(); alpha = if (on) 1f else 0f; translationY = if (on) 0f else -size.height * 100f }

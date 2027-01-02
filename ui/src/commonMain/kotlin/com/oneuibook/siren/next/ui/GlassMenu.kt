@@ -72,6 +72,7 @@ import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.Sheet
 import com.oneuibook.siren.next.browse.SheetRow
 import com.oneuibook.siren.next.ci.ciMark
+import com.oneuibook.siren.next.look.softEdges
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -308,7 +309,7 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
                         BasicText(it, style = TextStyle(color = popText2(dark), fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Column(Modifier.keysHome(comes = true).then(if (host.closing) Modifier.scrolledAsIs(scroll) else Modifier.verticalScroll(scroll)).padding(top = if (s.heading != null) 0.dp else 6.dp, bottom = 6.dp)) {
+                Column(Modifier.keysHome(comes = true).softEdges(scroll).then(if (host.closing) Modifier.scrolledAsIs(scroll) else Modifier.verticalScroll(scroll)).padding(top = if (s.heading != null) 0.dp else 6.dp, bottom = 6.dp)) {
                     // (b52 QA: a step on one row (size −) changes what its pair (size +) says too: every row reads its title again)
                     var tick by remember(key) { mutableStateOf(0) }
                     s.entries.forEach { e -> if (e.kind != MenuEntry.Kind.ROW) PopWords(e, textStart, popText2(dark)) else PopRow(e, anyCheck, fg, tick, taps = !host.closing) { if (e.stays) { e.run(); tick++ } else { host.dismiss(); e.run() } } }
