@@ -8,6 +8,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.PlateauRows
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -76,32 +77,12 @@ class PlayBarShellTest : TabletRig() {
     }
 
     /**
-     * (user 2027-01-02 "정렬 맞추고 ㅇㅇ") As it is drawn: the cover at the window's left end with the same room on three sides, title, artist and the seek bar
-     * from one left edge, ⋮'s dots, the times and the seek bar to one right edge, and the three rows level with those at the right.
+     * As it is drawn (user 2027-01-02 "소리랑 기간이랑 끝나는 지점이 안맞는게 별로네", "위에 버튼들이랑 바랑 정렬 맞나?"): the cover with the same room on three sides; title,
+     * artist, quality and the time played from one left edge; the volume from ＋'s; both bars to one end; the output, the speaker and the length round one middle; the five over the seek bar's.
      */
     @Test fun itsPartsStandInLine() {
         tablet(); at(0f)
-        for ((window, tall) in listOf(1400f to 876f, 1244f to 779f)) {
-            device("tablet", window, tall); resize(window, tall); at(0f)
-            val pic = look(whole); val row = bar()!!; val art = PlayBar.spot(spec()).art; val track = app.store.value.track!!
-            assertEquals("the cover at the left end", art.t - row.t, art.l, 0.6f); assertEquals(art.t - row.t, row.b - art.b, 0.6f)
-            val title = text(track.title); val artist = text(track.artist)
-            assertEquals("one left edge", title.l, artist.l, 0.6f)
-            // (what is drawn there, against the ground beside it)
-            fun ink(x0: Float, x1: Float, y0: Float, y1: Float): List<Float> = buildList { var x = x0; while (x < x1) { var y = y0; var on = false
-                while (y < y1) { if (apart(pic.at(x, y), pic.at(x, y0 - 1f)) > 60) on = true; y += 1f }; if (on) add(x); x += 1f } }
-            val more = button(R.string.a11y_more); val y = row.t + com.oneuibook.siren.next.layout.PlateauRows.LINE_BAR
-            val dots = ink(more.l, more.r, more.cy - 12f, more.cy + 12f).last()
-            val times = ink(more.l, more.r + 4f, artist.cy - 7f, artist.cy + 7f).last()
-            val line = ink(more.l, more.r + 4f, y - 4f, y + 4f).last()
-            val from = ink(art.r + 4f, title.l + 30f, y - 4f, y + 4f).first()
-            assertEquals("⋮'s dots $dots and the times $times", dots, times, 2f); assertEquals("and the seek bar $line", dots, line, 2f)
-            assertEquals("the seek bar begins under the title", title.l, from, 2f)
-            for (n in listOf(R.string.a11y_shuffle, R.string.a11y_previous, R.string.a11y_play, R.string.a11y_next, R.string.a11y_repeat))
-                button(n).let { assertEquals("on the middle of the names", (title.cy + artist.cy) / 2f, it.cy, 1f); assertTrue("$it after $title", it.l >= title.r && it.r <= more.l) }
-            assertEquals("＋ ⋮ by the lyrics", button(R.string.set_lyrics).cy, more.cy, 0.6f)
-            assertEquals("the seek bar by the volume's", boxes(TAG_VOLUME).single().cy, y, 0.6f)
-        }
+        for ((window, tall) in listOf(1400f to 876f, 1244f to 779f)) { device("tablet", window, tall); resize(window, tall); at(0f); barInLine() }
         done()
     }
 
@@ -166,15 +147,15 @@ class PlayBarShellTest : TabletRig() {
         // (the row reads the level a few times a second)
         app.store.update { it.copy(output = com.oneuibook.siren.next.state.OutputDevice.THIS_PHONE) }; settle(1500)
         val b = boxes(TAG_VOLUME).single()
-        assertTrue("$b under ${button(R.string.set_lyrics)}", b.l >= button(R.string.set_lyrics).l && b.t >= button(R.string.set_lyrics).b - 0.6f && b.b <= bar()!!.b + 0.6f)
+        assertTrue("$b under ${button(R.string.a11y_add)}", b.l >= button(R.string.a11y_add).l && b.t >= button(R.string.set_lyrics).b - 0.6f && b.b <= bar()!!.b + 0.6f)
         fun level() = com.oneuibook.siren.next.playback.PlayerVolume.level(app, app.store.value.output, -1)
         for (k in listOf(0.2f, 0.8f)) {
-            tap(b.l + VOLUME_LINE_IN + (b.w - VOLUME_LINE_IN - VOLUME_LINE_END) * k, b.cy); settle(600)
+            tap(b.l + (b.w - PlateauRows.LINE_SPEAKER / 2f - PlateauRows.lineReach(PlateauRows.LINE_TIMES)) * k, b.cy); settle(600)
             assertEquals("a tap at $k of $b", k, level(), 0.08f)
         }
         assertEquals("the player stays down", 0f, motion.open.value, 0f)
         app.store.update { it.copy(output = com.oneuibook.siren.next.state.OutputDevice("s1", "로갈리", com.oneuibook.siren.next.state.OutputDevice.Kind.SIREN, "PC")) }; settle(900)
-        tap(b.l + VOLUME_LINE_IN + 4f, b.cy); settle(600)
+        tap(b.l + 4f, b.cy); settle(600)
         app.store.update { it.copy(output = com.oneuibook.siren.next.state.OutputDevice.THIS_PHONE) }
         assertEquals("another Siren's is not ours to set", 0.8f, level(), 0.08f)
         assertEquals("nor does a tap there open the player", 0f, motion.open.value, 0f)
@@ -194,30 +175,51 @@ class PlayBarShellTest : TabletRig() {
     }
 
     /**
-     * Under the names every figure of the sound, on a remote too, whose device is named by its icon at the right (user 12-28 "flac 옆에 24bit
-     * 44.1이런거까지 나오게", "ㅇㅇ" for the tablet): a long name is cut, not the figures.
+     * Every figure of the sound under the artist (user 12-28 "flac 옆에 24bit 44.1이런거까지 나오게"), and right after it the device that plays when that is another one
+     * (2027-01-02 "원격 재생할때 디바이스 이름 어디 나옴?", "ㅇㅇ" to the picture): a long name is cut before the five buttons, not the figures; once, and only then.
      */
-    @Test fun itsQualityIsWholeOverTheVolume() {
+    @Test fun theDeviceThatPlaysIsNamedByTheQuality() {
         tablet(); at(0f)
         fun inside(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::inside)
         fun parts() = inside(tagged(PlayBar.TAG).single())
-        val track = app.store.value.track!!
-        for ((from, name) in listOf(1244f to "로갈리", 1244f to "표승원의 아주 긴 이름을 가진 갤럭시 Z 폴드 울트라", 1400f to "로갈리")) {
+        val long = "표승원의 아주 긴 이름을 가진 갤럭시 Z 폴드 울트라"
+        for ((from, name) in listOf(1244f to "로갈리", 1244f to long, 1400f to "로갈리")) {
             device("tablet", from, 779f); resize(from, 779f); at(0f)
-            app.store.update { it.copy(output = com.oneuibook.siren.next.state.OutputDevice("s1", name, com.oneuibook.siren.next.state.OutputDevice.Kind.SIREN, "PHONE"),
-                fileQuality = com.oneuibook.siren.next.state.Quality("FLAC", 0, 24, 44.1f), bpm = null) }
+            val flac = com.oneuibook.siren.next.state.Quality("FLAC", 0, 24, 44.1f)
+            app.store.update { it.copy(output = com.oneuibook.siren.next.state.OutputDevice("s1", name, com.oneuibook.siren.next.state.OutputDevice.Kind.SIREN, "PHONE"), fileQuality = flac, bpm = 124f) }
             settle(900)
             val q = parts().single { it.config.getOrNull(QualitySteps) != null }
-            assertEquals("$from: the figures alone", "FLAC 24bit/44.1kHz", q.config[QualitySteps].first())
-            val at = box(q); val title = text(track.title); val artist = text(track.artist); val device = text(name)
-            val volume = boxes(TAG_VOLUME).single()
-            assertTrue("$at by $artist, under $title, over $volume", at.l > artist.r && artist.cy > title.cy + 10f && abs(at.cy - artist.cy) < 1.5f && at.cy < volume.cy - 15f && at.r <= volume.r)
-            // (its two marks, 11.5sp letters)
-            val wide = android.graphics.Paint().apply { textSize = 11.5f }.measureText("FLAC 24bit/44.1kHz") + 2 * (QualityLogo.size(11.5f) + QualityLogo.GAP)
-            assertTrue("$from: whole, $wide in $at", at.w >= wide)
-            assertTrue("$from: the name at the right: $device", device.l > button(R.string.lyrics_queue).r && device.r <= bar()!!.r && device.w > 30f)
+            assertEquals("$from: the figures alone", listOf("FLAC 24bit/44.1kHz"), q.config[QualitySteps])
+            val at = box(q); val artist = text(app.store.value.track!!.artist); val title = text(app.store.value.track!!.title); val said = text(name); val first = button(R.string.a11y_shuffle)
+            assertTrue("$at under $artist under $title", artist.cy > title.cy + 10f && at.cy > artist.cy + 10f && abs(at.l - title.l) < 0.6f)
+            val wide = android.graphics.Paint().apply { textSize = PlateauRows.LINE_QUALITY_SP }.measureText("FLAC 24bit/44.1kHz") + QualityLogo.size(PlateauRows.LINE_QUALITY_SP) + QualityLogo.GAP
+            assertTrue("$from: after the figures, before the buttons: $said", said.l >= at.l + wide + 10f && said.l <= at.l + wide + 45f && said.r <= first.l + 0.6f && said.w > 30f && abs(said.cy - at.cy) < 1.5f)
+            assertEquals("$from: once", 1, parts().count { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { name in it.text } == true })
+            // (it opens the outputs, and never the player)
+            val room = boxes(TAG_AWAY).single(); assertTrue("a finger has room on it: $room", room.h >= 32f)
+            tap(said.l + 10f, said.cy); settle(900); assertEquals("the player stays down", 0f, motion.open.value, 0f); assertEquals("nor does the panel open", null, motion.asideOpen)
+            assertTrue("the outputs are open", nodes().any { str(R.string.output_find_bt) in words(it) || str(R.string.output_no_devices) in words(it) }); tap(w * 0.5f, 60f); settle(900)
+            // (nothing to say of the sound: it begins where the line does, after the service's mark if there is one)
+            app.store.update { it.copy(fileQuality = null, output = com.oneuibook.siren.next.state.OutputDevice.THIS_PHONE) }; settle(900)
+            assertTrue("this device needs no name", boxes(TAG_AWAY).isEmpty())
         }
         done()
+    }
+
+    /** The accent is read on a light and a dark ground, whatever colour it is. */
+    @Test fun theNamesInkIsRead() {
+        for (c in listOf(0xFFFFFFFF, 0xFF000000, 0xFFFF6D1F, 0xFFFFE94A, 0xFF1A2BD8, 0xFF9AE6B4)) for ((dark, ground) in listOf(true to 0xFF3C3C40, false to 0xFFD6D2DC)) {
+            val ink = AwayName.ink(androidx.compose.ui.graphics.Color(c), dark)
+            assertTrue("$c on $ground: $ink", com.oneuibook.siren.next.look.Backdrops.contrast(ink.toArgb(), ground.toInt()) >= 4.5)
+        }
+    }
+
+    /** The water in the seek bar (user's pick "1번 좋고"): it never leaves the bar, goes up and down as it plays, and lies full when it rests. */
+    @Test fun theWaterStaysInTheBar() {
+        for (now in 0L..3000L step 50) for (x in 0..300) assertTrue(ThickBar.edge(x.toFloat(), now, 1f) in 1f..PlateauRows.LINE_THICK / 2f)
+        assertTrue((0..144).map { ThickBar.edge(it.toFloat(), 0L, 1f) }.let { it.max() - it.min() } > 3.5f)
+        assertTrue("it moves", abs(ThickBar.edge(10f, 0L, 1f) - ThickBar.edge(10f, 600L, 1f)) > 0.5f)
+        assertEquals("paused", 0f, ThickBar.edge(10f, 600L, 0f), 0f)
     }
 
     /** A finger's way up takes the player along, and lets it go where it was going. */

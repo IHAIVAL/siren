@@ -284,6 +284,9 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
         done()
     }
 
+    /** The play bar's edges, as on the tablet. */
+    @Test fun thePlayBarStandsInLine() { fold(); at(0f); barInLine(); done() }
+
     /** The figures of the sound are all there in the row, a remote's name too (user 12-28 "flac 옆에 24bit 44.1이런거까지 나오게 하라니까"). */
     @Test fun theRowSaysTheSoundWhole() {
         fold(); at(0f)
@@ -297,15 +300,17 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
                     settle(900)
                     val n = inside(tagged(PlayBar.TAG).single()).single { it.config.getOrNull(QualitySteps) != null }
                     val steps = n.config[QualitySteps]; val at = box(n)
-                    fun wide(t: String) = android.graphics.Paint().apply { textSize = 11.5f }.measureText(t) + (if (remote) 2 else 1) * (QualityLogo.size(11.5f) + QualityLogo.GAP)
+                    fun wide(t: String) = android.graphics.Paint().apply { textSize = com.oneuibook.siren.next.layout.PlateauRows.LINE_QUALITY_SP }.measureText(t) + QualityLogo.size(com.oneuibook.siren.next.layout.PlateauRows.LINE_QUALITY_SP) + QualityLogo.GAP
                     val fits = steps.first { wide(it) <= at.w }
                     assertTrue("$says, remote $remote: of $steps in $at it says $fits", says in fits)
-                    assertTrue("under the buttons at the right $at", at.t >= button(R.string.a11y_add, n).cy + 11f /* (its glyph: 26.1229.5 has the line 6dp into the foot of its room for a finger) */ && at.l >= button(R.string.a11y_add, n).r)
+                    // (under the names, before the buttons, and the other device's name after it)
+                    assertTrue("before the buttons $at", at.r <= nodes().filter { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(R.string.a11y_shuffle)) == true }.map(::box).minOf { it.l } + 0.6f)
+                    val name = inside(tagged(PlayBar.TAG).single()).filter { "로갈리" in words(it) && it.children.isEmpty() }.map(::box)
+                    if (remote) name.single().let { assertTrue("$it after $fits in $at", it.l >= at.l + wide(fits) && it.r <= at.r + 0.6f && it.w >= 30f) } else assertTrue("$name", name.isEmpty())
                 }
         }
         done()
     }
-    private fun button(name: Int, beside: SemanticsNode): LBox = nodes().filter { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(name)) == true }.map(::box).filter { abs(it.cy - box(beside).cy) < 60f }.minBy { it.l }
 
     /** Off, as at first, it is the app as it ever was; on and off again it takes at once, whatever the player does. */
     @Test fun theSwitch() {

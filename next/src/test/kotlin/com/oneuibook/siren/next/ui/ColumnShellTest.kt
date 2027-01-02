@@ -17,6 +17,7 @@ import com.oneuibook.siren.next.state.PlayContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import com.oneuibook.siren.next.layout.PlateauRows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +55,38 @@ abstract class TabletRig : SmallMotionRig() {
     protected fun words(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap { words(it) }
     protected fun row(tag: String, name: String) = tagged(tag).first { name in words(it) || it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(name) == true }
     protected fun tapOn(n: SemanticsNode) = box(n).let { tap(it.cx, it.cy) }
+    private fun under(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::under)
+    private fun inBar(): List<SemanticsNode> = under(tagged(PlayBar.TAG).single())
+    /** The play bar's edges as they are drawn (user 2027-01-02, in every window that has it). */
+    protected fun barInLine() {
+        val what = "${w.toInt()}"; val pic = look(whole); val row = PlayBar.box(spec()); val art = PlayBar.spot(spec()).art; val track = app.store.value.track!!
+        fun button(name: Int) = inBar().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(name)) == true }.let(::box)
+        fun text(t: String) = inBar().filter { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true }.map(::box)
+        // (the columns with ink in them, from what is over it there; to a px)
+        fun ink(x0: Float, x1: Float, y0: Float, y1: Float): ClosedFloatingPointRange<Float> { val on = ArrayList<Float>(); var x = x0
+            while (x < x1) { var y = y0; while (y < y1) { if (apart(pic.at(x, y), pic.at(x, y0 - 1f)) > 30) { on += x; break }; y += 0.5f }; x += 0.5f }
+            return on.first()..on.last() }
+        fun ClosedFloatingPointRange<Float>.mid() = (start + endInclusive) / 2f
+        assertEquals("$what: the cover at the left end", art.t - row.t, art.l, 0.6f); assertEquals("$what: as far from its foot", art.t - row.t, row.b - art.b, 0.6f)
+        val title = text(track.title).single(); val artist = text(track.artist).single(); val quality = inBar().single { it.config.getOrNull(QualitySteps) != null }.let(::box)
+        val bar = row.t + PlateauRows.LINE_BAR; val keys = row.t + PlateauRows.LINE_KEYS; val half = PlateauRows.LINE_THICK / 2f
+        for ((n, b) in listOf("artist" to artist, "quality" to quality)) assertEquals("$what: $n under the title", title.l, b.l, 0.6f)
+        val played = ink(title.l - 3f, title.l + PlateauRows.LINE_BAR_IN - 3f, bar - 6f, bar + 6f)
+        assertEquals("$what: the time played too", title.l, played.start, 1.6f)
+        val plus = button(R.string.a11y_add); val device = button(R.string.lyrics_queue).let { it.offset(PlateauRows.LINE_STEP, 0f) }
+        val add = ink(plus.l + 6f, plus.r - 6f, plus.cy - 3f, plus.cy + 2f)
+        val loud = ink(plus.l + 6f, device.l + 6f, keys - 8f, keys + 1f)
+        assertEquals("$what: the volume $loud from ＋ $add", add.start, loud.start, 1.1f)
+        val song = ink(played.endInclusive + 2f, device.l + 6f, bar - 10f, bar + 1f)
+        assertEquals("$what: both bars end: $song, $loud", song.endInclusive, loud.endInclusive, 1.1f)
+        val c = device.cx; val length = ink(song.endInclusive + 2f, w - 4f, bar - 6f, bar + 6f).mid(); val speaker = ink(loud.endInclusive + 3f, w - 4f, keys - 8f, keys + 8f).mid(); val out = ink(c - 14f, c + 14f, device.cy - 10f, device.cy + 10f).mid()
+        for ((n, x) in listOf("the output" to out, "the speaker" to speaker, "the length" to length)) assertEquals("$what: $n round one middle", c, x, 1.3f)
+        // (the five: over the song's bar, clear of the names)
+        val five = listOf(R.string.a11y_shuffle, R.string.a11y_previous, R.string.a11y_play, R.string.a11y_next, R.string.a11y_repeat).map(::button)
+        assertEquals("$what: over the bar's middle $song", (song.start + song.endInclusive) / 2f, five[2].cx, 1.1f)
+        for (b in five) { assertEquals("$what: on the volume's line", keys, b.cy, 0.6f); assertTrue("$what: $b after $title", b.l >= title.r - 0.6f) }
+        assertTrue("$what: the song's bar is as thick as it is told", apart(pic.at(song.endInclusive - 20f, bar - half + 1f), pic.at(song.endInclusive - 20f, bar - half - 2f)) > 40)
+    }
     /** The pages that have songs, each with its own way of laying them out, over home. */
     protected fun songPages(): List<Pair<String, com.oneuibook.siren.next.browse.Route>> {
         val songs = (1..12).map { com.oneuibook.siren.next.browse.Fixtures.track("s$it", "Song number $it with a long name to read", "IVE", "al_t1") }
