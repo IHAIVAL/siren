@@ -56,9 +56,9 @@ sourceSets {
     // here over the PC's stand-ins, src/desktopTest/kotlin/org/robolectric)
     test {
         resources.setSrcDirs(listOf("../next/src/test/resources"))   // (their expected layouts)
-        kotlin.setSrcDirs(listOf("src/desktopTest/kotlin", "../next/src/test/kotlin"))
+        kotlin.setSrcDirs(listOf("src/desktopTest/kotlin", "src/sharedTest/kotlin", "../next/src/test/kotlin"))
         val phone = listOf("state/*", "layout/*", "look/MirrorTest.kt", "look/DarkCoverTest.kt", "look/StagePouredTest.kt", "look/SoftsTest.kt", "look/Ambient*",
-            "ui/ControlsClockTest.kt", "ytm/PicturePaceTest.kt", "ui/QualityContrastTest.kt", "ui/LineWrapTest.kt", "browse/Fixtures.kt",
+            "ui/ControlsClockTest.kt", "ytm/PicturePaceTest.kt", "ui/QualityContrastTest.kt", "ui/LineWrapTest.kt", "browse/Fixtures.kt", "browse/SpotifyListFake.kt",
             "lyrics/LyricsEditTest.kt", "lyrics/FileWordsTest.kt", "lyrics/MachineTranslateTest.kt",
             "share/ShareCardTest.kt", "share/ShareMotionTest.kt", "share/ShareClipTest.kt", "share/SharePlacesTest.kt").map { "com/oneuibook/siren/next/$it" }
         val mine = file("src/desktopTest/kotlin").toPath()
