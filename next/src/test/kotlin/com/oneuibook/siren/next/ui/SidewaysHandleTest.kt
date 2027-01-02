@@ -14,13 +14,12 @@ import kotlin.math.abs
 
 /**
  * A tablet on its side beside another app, the grip between an album's page and what plays beside it dragged: under the finger the page goes
- * with the grip and no part of it jumps, and let go it has two columns beside a narrow panel and one beside a wide one (user 12-25 00:25 KST
- * "태블릿 전환이 이상하넹").
+ * with the grip and no part of it jumps, and let go it goes to two columns beside a narrow panel and to one beside a wide one (user 12-25 00:25 KST
+ * "태블릿 전환이 이상하넹"; 2027-01-02 "걍 모든 전환").
  *
  * Until 12-28 this was the handle of the player beside the pages in the tablet's whole window, until 2027-01-02 in one under 1200dp: neither has
- * it now ([com.oneuibook.siren.next.layout.WindowKind.TABLET_WIDE]), and with the handle went the page's way from the one form into the other, which
- * was as far as the handle was between its lines. The panel's grip rests anywhere, so the page takes its other form at once, where the page is
- * 600dp wide and as the finger lets go: that step is known and not asserted here (docs/PROGRESS.md).
+ * it now ([com.oneuibook.siren.next.layout.WindowKind.TABLET_WIDE]). The panel's grip rests anywhere, so the page keeps its form under the finger
+ * and has a way of its own once it is let go; until 2027-01-02 it took the other one in one frame as it passed 600dp, and again on letting go.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -35,13 +34,13 @@ class SidewaysHandleTest : SidewaysPages() {
 
     private fun both(what: String) {
         // (the panel is as wide as the last finger left it)
-        motion.openAside(SideTab.NOW); settle(1400); across("$what, to half", 545f, turns = true); under("$what, beside half")
+        goes("$what, the panel opens") { motion.openAside(SideTab.NOW) }; settle(900); across("$what, to half", 545f); under("$what, beside half")
         across("$what, one column", 530f); under(what); look(whole); val first = parts()
-        across("$what, to two", NARROW, turns = true); beside(what); look(whole); val home = parts()
+        across("$what, to two", NARROW); beside(what); look(whole); val home = parts()
         across("$what, two columns", 400f); beside(what)
-        across("$what, to one", 530f, turns = true); under("$what again"); look(whole); same("$what, one column", first, parts())
-        across("$what, and in again", NARROW, turns = true); beside("$what again"); look(whole); same("$what, two columns", home, parts())
-        motion.shutAside(); settle(1200)
+        across("$what, to one", 530f); under("$what again"); look(whole); same("$what, one column", first, parts())
+        across("$what, and in again", NARROW); beside("$what again"); look(whole); same("$what, two columns", home, parts())
+        goes("$what, the panel shuts") { motion.shutAside() }; settle(900)
         m.back(); settle(900)
     }
     private fun beside(what: String) { look(whole); val p = parts(); assertTrue("$what: beside the cover $p", p["song 1"]!!.l > p["cover"]!!.r) }
@@ -53,8 +52,8 @@ class SidewaysHandleTest : SidewaysPages() {
     /** Where the page ends and the panel's place begins, as drawn now. */
     private fun edge(): Float = w - SidePane.now(spec())
 
-    /** A finger takes the grip to where the panel has [room] dp and lets go there, and there it rests. Under the finger no part goes further in a frame than the grip has it go; [turns]: the page takes its other form on the way. */
-    private fun across(what: String, room: Float, turns: Boolean = false) {
+    /** A finger takes the grip to where the panel has [room] dp and lets go there, and there it rests. Under the finger no part goes further in a frame than the grip has it go, and then each goes to where it will be a little at a time. */
+    private fun across(what: String, room: Float) {
         val from = nodes().last { it.config.getOrNull(SemanticsProperties.TestTag) == SidePane.TAG_GRIP }.let(::placed).let { it.cx to it.cy }
         val dx = (w - room) - edge()
         val seen = ArrayList<String>()
@@ -77,9 +76,29 @@ class SidewaysHandleTest : SidewaysPages() {
         down(from); repeat(3) { frame(); step() }
         move(dx + slop, 0f, 60) { step() }
         repeat(6) { frame(); step() }
-        if (!turns) assertTrue("$what: jumps: ${seen.size}, ${seen.take(4)}", seen.isEmpty())
-        up(); settle(900)
+        assertTrue("$what: jumps under the finger: ${seen.size}, ${seen.take(4)}", seen.isEmpty())
+        goes("$what, let go") { up() }
         assertEquals("$what: where it was let go", w - room, edge(), 4f)
+    }
+
+    /** What [does] starts is a way: each part of the page goes to where it will be, none of it further in a frame than a quarter of it. */
+    private fun goes(what: String, does: () -> Unit) {
+        look(whole); val way = arrayListOf(parts()); does()
+        repeat(70) { frame(); look(whole); way += parts() }
+        settle(600); look(whole); val end = parts()
+        val seen = ArrayList<String>()
+        for ((name, a) in way[0]) {
+            val b = end[name]
+            if (a == null || b == null) continue
+            val all = maxOf(abs(a.l - b.l), abs(a.t - b.t))
+            for ((i, pair) in way.zipWithNext().withIndex()) {
+                val (p, q) = (pair.first[name] ?: continue) to (pair.second[name] ?: continue)
+                val d = maxOf(abs(p.l - q.l), abs(p.t - q.t), abs(p.r - q.r) / 2f)
+                if (d > all * 0.25f + 2f) seen += "$name by $d of $all in frame $i: $p, $q"
+            }
+            way.last()[name]?.let { z -> if (maxOf(abs(z.l - b.l), abs(z.t - b.t)) > 1.5f) seen += "$name is not there after 70 frames: $z, $b" }
+        }
+        assertTrue("$what: jumps: ${seen.size}, ${seen.take(4)}", seen.isEmpty())
     }
 
     private companion object { const val NARROW = 330f; const val SLOP = 16f }

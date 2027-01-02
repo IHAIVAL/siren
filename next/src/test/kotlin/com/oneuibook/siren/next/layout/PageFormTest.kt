@@ -116,10 +116,10 @@ class PageFormTest {
 
     /** In a low window the cover over the songs leaves the names and the buttons in sight (860 × 500, a pop-up: only the cover was seen). */
     @Test fun aLowWindowsCoverLeavesTheButtonsInSight() {
-        // (the page, its window's height, what the bar covers of it and how far down it starts: a pop-up with the column, two beside a panel, half of a split window)
-        for ((w, h, b, lead) in listOf(listOf(596f, 500f, 109f, 4f), listOf(510f, 500f, 109f, 4f), listOf(390f, 480f, 109f, 4f), listOf(400f, 480f, 90f, 0f))) for (names in listOf(57f, 77f, 106f)) {
-            val s = SidePage.over(w, 200f, names, 316f, 0f, 0.7f, lead, h - b - lead); val what = "$w x $h, names $names: $s"
-            assertTrue(what, s.buttons.b <= h - b - 8f); assertTrue(what, s.cover.w >= 120f && s.cover.t >= lead + 15f && s.namesY >= s.cover.b + 6f)
+        // (the page, its window's height, what the bar covers of it and the status bar: a pop-up with the column, two beside a panel, half of a split window)
+        for ((w, h, b, top) in listOf(listOf(596f, 500f, 109f, 24f), listOf(510f, 500f, 109f, 4f), listOf(390f, 480f, 109f, 24f), listOf(400f, 480f, 90f, 0f))) for (names in listOf(57f, 77f, 106f)) {
+            val s = SidePage.over(w, 200f, names, 316f, 0f, 0.7f, h - b, top); val what = "$w x $h, names $names: $s"
+            assertTrue(what, s.buttons.b <= h - b - 8f); assertTrue(what, s.cover.w >= 120f && s.cover.t >= top + 15f && s.namesY >= s.cover.b + 6f)
             assertEquals(what, w / 2f, s.cover.cx, 0.01f); assertEquals(what, SidePage.ROUND, s.round, 0f); assertEquals(what, 0f, s.melt, 0f)
         }
     }
@@ -127,12 +127,12 @@ class PageFormTest {
     /** And it is from edge to edge as it was on a phone and on both folds, folded, unfolded and beside the player, with a name in two lines and larger letters too. */
     @Test fun noOtherCoverIsSmaller() {
         for ((w, h, b) in listOf(Triple(360f, 720f, 140f), Triple(373f, 905f, 150f), Triple(412f, 915f, 150f), Triple(475f, 751f, 140f), Triple(466f, 704f, 90f), Triple(437f, 750f, 90f), Triple(428f, 704f, 113f), Triple(398f, 750f, 113f), Triple(490f, 779f, 113f)))
-            for (names in listOf(77f, 106f, 125f)) assertEquals("$w x $h, names $names", Box.square(0f, 0f, w), SidePage.over(w, 200f, names, 316f, 0f, 0.7f, 0f, h - b).cover)
+            for (names in listOf(77f, 106f, 125f)) assertEquals("$w x $h, names $names", Box.square(0f, 0f, w), SidePage.over(w, 200f, names, 316f, 0f, 0.7f, h - b).cover)
     }
 
     /** As the window is drawn lower it gets smaller bit by bit, and nothing under it goes down again. */
     @Test fun theLowCoverComesBitByBit() {
-        val l = (800 downTo 300).map { SidePage.over(500f, 200f, 77f, 316f, 0f, 0.7f, 4f, it.toFloat()) }
+        val l = (800 downTo 300).map { SidePage.over(500f, 200f, 77f, 316f, 0f, 0.7f, it.toFloat(), 4f) }
         for ((a, z) in l.zipWithNext()) { assertTrue("${a.cover} ${z.cover}", a.cover.w - z.cover.w in -0.01f..12f); assertTrue("${a.buttons} ${z.buttons}", a.buttons.t - z.buttons.t in -0.01f..12f) }
         assertEquals(500f, l.first().cover.w, 0f); assertEquals(SidePage.ROUND, l.last().round, 0f)
     }

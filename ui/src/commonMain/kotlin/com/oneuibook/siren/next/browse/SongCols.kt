@@ -51,14 +51,14 @@ data class SongCols(val album: Boolean = false, val length: Boolean = false, pri
 
 /**
  * What the rows of a page have ([SongCols]). Where its cover is beside them ([form]) the page has the room for the length, as
- * an album's has there, and the songs' own column says whether the album's name has it; what it has with the player down only
- * goes out on the way there ([RowWay]).
+ * an album's has there, and the songs' own column says whether the album's name has it; what only one end of
+ * the way there has goes out or comes in on it ([RowWay]).
  */
 @Composable
 internal fun songCols(form: CoverHeadForm? = null, album: Boolean = true): SongCols {
     if (!LocalPageHead.current.songs) return SongCols.NONE
     val side = form?.side
-    val w = if (side != null) minOf(side.listW0, side.listW1).takeIf { it >= SongCols.ALBUM_FROM } ?: side.listW0 else 0f
+    val w = if (side != null) minOf(side.listW0, side.listW1).takeIf { it >= SongCols.ALBUM_FROM } ?: maxOf(side.listW0, side.listW1) else 0f
     // (between two of the handle's lines the rows are laid out for the page's width, and composed as they gain or lose a column)
     val row = if (side != null) remember(w) { { w } } else LocalPageWNow.current ?: LocalPageW.current.let { remember(it) { { it } } }
     val cols = if (side != null) SongCols(SongCols.of(w, album).album, true) else byPageW { SongCols.of(it, album) }

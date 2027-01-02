@@ -187,8 +187,7 @@ object AlbumHead {
         val centred by remember(wideness) { computedStateOf { f() < 0.5f } }
         // (the narrow form's in a low window, [SidePage.OverCover]: told as it is laid out, read as it is drawn)
         val win = LocalWin.current?.takeIf { it.sides }
-        val lead = coverLead().value
-        val room = win?.let { it.h - LocalBarRoom.current - lead }
+        val room = win?.let { it.h - LocalBarRoom.current }
         val small = remember { mutableFloatStateOf(0f) }
         Layout(content = {
             Box(Modifier.testTag(TAG_ALBUM_HERO).graphicsLayer {
@@ -223,7 +222,7 @@ object AlbumHead {
             val line = ms.last().measure(Constraints.fixed(mix(N - 40f * dp, W - 64f * dp).roundToInt().coerceAtLeast(1), lineH))
             val noteH = note?.height?.toFloat() ?: 0f
             // narrow
-            val over = SidePage.OverCover(N / dp, names.height / dp, room, maxOf(0f, top.value - lead))
+            val over = SidePage.OverCover(N / dp, names.height / dp, room, top.value)
             small.floatValue = over.small
             val nNamesY = over.under * dp
             val nButtonsY = nNamesY + names.height + 16f * dp

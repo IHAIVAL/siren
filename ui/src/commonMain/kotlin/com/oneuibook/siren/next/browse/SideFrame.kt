@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.browse
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -21,14 +22,17 @@ import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.overscroll
@@ -59,6 +63,8 @@ import com.oneuibook.siren.next.layout.HeadSpots
 import com.oneuibook.siren.next.layout.PageForm
 import com.oneuibook.siren.next.layout.SidePage
 import com.oneuibook.siren.next.layout.lerp
+import com.oneuibook.siren.next.ui.ColumnFold
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -100,14 +106,16 @@ internal class HeadParts(
 internal class SideForm(val w: Float, val h: Float, val top: Float, val bar: Float, val win: Win, val move: SplitMove?, val pad: Float,
                         /** Both ends are beside the player, its handle on the one line and on the next ([rememberSideForm]). */
                         beside: Boolean = false,
-                        /** How far down the page the head over the songs starts ([coverLead]), dp. */
-                        val lead: Float = 0f) {
+                        /** How far down the page's card starts beside the library's column ([coverLead]), dp: there the head over the songs is seen from its top. */
+                        val lead: Float = 0f,
+                        /** The form at the way's other end, where the page's width there doesn't say it: it may be as wide as here ([LetGo]). */
+                        there: PageForm? = null) {
     enum class Stage { REST, WAY, BESIDE }
 
     val from = PageForm.of(w, h, win.w, win.h, true)
     /** The page's width and form beside the player; null: the player never stands beside it, or takes no room from it. */
-    val toW: Float? = move?.toW?.takeIf { it < w - 1f }
-    val to: PageForm? = toW?.let { PageForm.of(it, h, win.w, win.h, true) }
+    val toW: Float? = move?.toW?.takeIf { there != null || it < w - 1f }
+    val to: PageForm? = there ?: toW?.let { PageForm.of(it, h, win.w, win.h, true) }
     val low get() = from == PageForm.LOW
     /** Beside the player the head goes over the songs and scrolls with them. */
     val overThere get() = to == PageForm.NARROW
@@ -153,9 +161,11 @@ internal class SideForm(val w: Float, val h: Float, val top: Float, val bar: Flo
  * the way (b105 "곡 줄바꿈이 튐"), and the picture and the name stay the ones they are.
  */
 internal class RowWay(private val f: SideForm) {
-    private fun Density.slack(): Float = if (f.stage == SideForm.Stage.WAY) (f.listW0 - f.listW1) * (1f - f.k()) * density else 0f
+    /** As wide as it is laid out on the way: the narrower end's, that its words have room at both. */
+    private val least = minOf(f.listW0, f.listW1)
+    private fun Density.slack(): Float = if (f.stage == SideForm.Stage.WAY) (f.listW() - least) * density else 0f
     val width: Modifier = Modifier.layout { m, c ->
-        val px = if (f.stage == SideForm.Stage.WAY) f.listW1.dp.roundToPx() else c.maxWidth
+        val px = if (f.stage == SideForm.Stage.WAY) least.dp.roundToPx() else c.maxWidth
         val p = m.measure(c.copy(minWidth = px, maxWidth = px))
         layout(c.maxWidth, p.height) { p.place(0, 0) }
     }
@@ -163,12 +173,12 @@ internal class RowWay(private val f: SideForm) {
         val p = m.measure(c)
         layout(p.width, p.height) { p.place(slack().roundToInt(), 0) }
     }
-    /** What the row beside the player hasn't ([stays]: it has): it takes no room there, and goes out on the way, where it was. */
-    private fun out(stays: Boolean): Modifier = Modifier.layout { m, c ->
+    /** What only one end of the way has ([there]: the row beside the player, [here]: the other): it takes no room at the other, and goes out on the way, or comes in, where it is. */
+    private fun out(there: Boolean, here: Boolean = true): Modifier = Modifier.layout { m, c ->
         val p = m.measure(c.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-        val gone = !stays && f.stage != SideForm.Stage.REST
+        val gone = here != there && f.stage != (if (here) SideForm.Stage.REST else SideForm.Stage.BESIDE)
         layout(if (gone) 0 else p.width, p.height) {
-            if (!gone || f.stage != SideForm.Stage.BESIDE) p.placeWithLayer(if (gone) -p.width else 0, 0) { alpha = if (gone) 1f - f.k() else 1f }
+            if (!gone || f.stage == SideForm.Stage.WAY) p.placeWithLayer(if (gone) -p.width else 0, 0) { alpha = if (!gone) 1f else if (here) 1f - f.k() else f.k() }
         }
     }
     /** The song's length, which a row under a head doesn't have. */
@@ -177,7 +187,7 @@ internal class RowWay(private val f: SideForm) {
     // ---- the columns of a list's songs ([SongCols])
     private val timed = f.to == null || f.toW!! >= SongCols.LENGTH_FROM
     /** The album's name, in a list's row. */
-    val album: Modifier = out(f.to == null || f.listW1 >= SongCols.ALBUM_FROM)
+    val album: Modifier = out(f.to == null || f.listW1 >= SongCols.ALBUM_FROM, f.to == null || f.listW0 >= SongCols.ALBUM_FROM)
     /** The length there, at its very end. */
     val time: Modifier = out(timed)
     /** The ✓ before it, which goes to the end as it goes out. */
@@ -212,11 +222,13 @@ internal fun rememberSideForm(pad: Float): SideForm? {
     val win = LocalWin.current?.takeIf { it.sides } ?: return null
     val head = LocalPageHead.current
     val w = win.w - head.whole.value
-    if (!PageForm.of(w, win.h, win.w, win.h, true).columns) return null
     val top = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + head.room).value
     val bar = LocalBarRoom.current
     val move = LocalSplitMove.current
     val lead = coverLead().value
+    val go = rememberLetGo(head, win, w)
+    remember(go, top, bar, pad, lead) { go?.form(win, top, bar, pad, lead) }?.let { return it }
+    if (!PageForm.of(w, win.h, win.w, win.h, true).columns) return null
     val form = remember(win, w, top, bar, move, pad, lead) { SideForm(w, win.h, top, bar, win, move, pad, lead = lead) }
     val now = rememberUpdatedState(move?.now ?: { 0f })
     // (only as the handle leaves a line or comes to one: where it is between them is read as things are laid out)
@@ -229,6 +241,47 @@ internal fun rememberSideForm(pad: Float): SideForm? {
         val (wide, narrow) = way
         SideForm(wide, win.h, top, bar, win, SplitMove({ (wide - now.value()) / (wide - narrow) }, narrow), pad, beside = true, lead = lead)
     }
+}
+
+/**
+ * The way of a page from the width it had ([from]) to the one it has ([to]) once the finger has let go of the panel beside it ([PageHead.rests]), in a quarter of a
+ * second: under the finger the page is only cut or uncovered by the panel's edge, and its two parts, and the one form for the other at 600dp, were another size in the frame
+ * it was let go (found 2027-01-02). It is the way beside the player ([SideForm]), the wider page's form at its one end.
+ */
+private class LetGo(val from: Float, val to: Float) {
+    val way = Animatable(0f)
+    var done by mutableStateOf(false)
+
+    /** Null: nothing of it is another size (one column), or what there is has no way from the one to the other. */
+    fun form(win: Win, top: Float, bar: Float, pad: Float, lead: Float): SideForm? {
+        fun of(w: Float) = PageForm.of(w, win.h, win.w, win.h, true)
+        fun side(w: Float, move: SplitMove?, there: PageForm? = null) = SideForm(w, win.h, top, bar, win, move, pad, lead = lead, there = there)
+        val (a, b) = of(from) to of(to)
+        return when {
+            a == PageForm.TALL && b == PageForm.NARROW -> side(from, SplitMove({ way.value }, to))
+            // (from its very end: the songs under the head are scrolled to where they are beside it as it leaves that, [SideScroll.settle])
+            a == PageForm.NARROW && b == PageForm.TALL -> side(to, SplitMove({ 1f - way.value }, to), PageForm.NARROW)
+            a != PageForm.TALL || b != PageForm.TALL || side(minOf(from, to), null).wideRows -> null
+            to < from -> side(from, SplitMove({ way.value }, to))
+            else -> side(to, SplitMove({ NEARLY * (1f - way.value) }, from))
+        }
+    }
+    private companion object { /** On the way, not at its end: there the songs' column is as wide as the page has room for. */ const val NEARLY = 0.998f }
+}
+
+@Composable
+private fun rememberLetGo(head: PageHead, win: Win, w: Float): LetGo? {
+    val moves = rememberAnimationsOn()
+    val was = remember(head, win) { floatArrayOf(w) }
+    val go = remember(was, w) { was[0].let { from -> was[0] = w; if (moves && head.rests && abs(from - w) >= 1f) LetGo(from, w) else null } }
+    LaunchedEffect(go) {
+        if (go == null) return@LaunchedEffect
+        go.way.animateTo(1f, ColumnFold.WAY)
+        // (laid out once at its end, where the songs' place under the head is taken over)
+        withFrameNanos { }
+        go.done = true
+    }
+    return go?.takeIf { !it.done }
 }
 
 /**
@@ -351,10 +404,12 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
         }, modifier.overscroll(pulls.all)) { ms, c ->
             // (the head first: the list's first item is as tall as it, where it stands over the songs)
             val head = ms.id("head")?.measure(Constraints(maxWidth = c.maxWidth))
-            // (beside the tablet's column its cover starts on the line of the player's, whatever of the songs is seen under it)
+            // (beside the tablet's column all of its cover is seen, whatever of the songs is under it)
             scroll.settle(f.over, rest(), if (f.lead > 0f) 0f else SidePage.hid(scroll.head / density, rest() / density, f.h, f.bar) * density)
             if (f.stage == SideForm.Stage.REST) scroll.hid = Float.NaN
-            val listW = if (f.stage == SideForm.Stage.BESIDE) c.maxWidth - f.listX1.dp.roundToPx() else f.listW0.dp.roundToPx()
+            val listW = if (f.stage == SideForm.Stage.BESIDE) c.maxWidth - f.listX1.dp.roundToPx()
+                // (the whole of a row that is longer there is seen all the way)
+                else (if (f.stage == SideForm.Stage.WAY && !f.wideRows) maxOf(f.listW0, f.listW1) else f.listW0).dp.roundToPx()
             val rows = ms.id("list")!!.measure(Constraints.fixed(listW.coerceAtLeast(0), c.maxHeight))
             val under = ms.id("sheet")?.measure(Constraints.fixed(c.maxWidth, c.maxHeight))
             layout(c.maxWidth, c.maxHeight) {
@@ -414,7 +469,7 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
             val b = there?.let {
                 val nh = (notesThere?.height ?: 0) / density
                 if (!f.overThere) SidePage.tall(f.toW!!, f.h, f.top, f.bar, it.height / density, nh, parts.row)
-                else SidePage.over(f.toW!!, it.width / density, it.height / density, parts.rowW(f.toW), nh, (0.7f * density).roundToInt().coerceAtLeast(1) / density, f.lead, f.h - f.bar - f.lead, maxOf(0f, f.top - f.lead))
+                else SidePage.over(f.toW!!, it.width / density, it.height / density, parts.rowW(f.toW), nh, (0.7f * density).roundToInt().coerceAtLeast(1) / density, f.h - f.bar, f.top)
             }
             val k = if (a == null) 1f else if (b == null) 0f else f.k()
             val s: HeadSpots = if (a == null) b!! else if (b == null) a else lerp(a, b, k)

@@ -84,7 +84,7 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
     private val both = Beside(LibraryColumn.RAIL_W)
     // (what of the window is not the page's has the panel in it as it stands, not under the finger: a page laid out for the
     // window's width minus the column alone went on under the panel, 26.1229.4; it is laid out once more as the finger lets go)
-    private inner class Beside(w: Float) : Head(w) { override val end: Dp get() = pane.dp; override val whole: Dp get() = (start.value + stands()).dp }
+    private inner class Beside(w: Float) : Head(w) { override val end: Dp get() = pane.dp; override val whole: Dp get() = (start.value + stands()).dp; override val rests: Boolean get() = true }
     private val besidePlayer = object : Head() {
         override val start: Dp get() = side(area).dp
         override val end: Dp get() = area.let { it - side(it) - page(it) }.dp

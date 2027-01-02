@@ -468,10 +468,13 @@ internal fun CoverPageFrame(m: BrowseModel, words: AlbumHead.Words, padding: Pad
         // (the width the page settles at: the songs' rows are laid out once for the end; the head goes from the one form
         // into the other with the split's move when the page is wide in the whole window and narrow beside the player,
         // b92 "앨범 펼쳐지는 애니메이션 고장났다", else it keeps the form of both ends, its cover's size from the end's width)
-        val fullW = LocalPageHead.current.let { maxWidth - it.start - it.end }.value
-        val settleW = artistPageW(fullW, move)
+        val head = LocalPageHead.current
+        val fullW = (maxWidth - head.start - head.end).value
+        // (under the finger that moves what is beside it, the form it has standing still)
+        val restW = LocalWin.current?.takeIf { head.rests }?.let { it.w - head.whole.value } ?: fullW
+        val settleW = artistPageW(restW, move)
         val wide = settleW >= ARTIST_WIDE_MIN
-        val wideFull = fullW >= ARTIST_WIDE_MIN
+        val wideFull = restW >= ARTIST_WIDE_MIN
         val wideTo = move?.let { it.toW >= ARTIST_WIDE_MIN } ?: wideFull
         val morph = move != null && wideFull && !wideTo
         // (the wide form's cover side: the window's while it runs into the narrow form; with both ends wide (the tablet), from
