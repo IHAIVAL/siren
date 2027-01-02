@@ -88,10 +88,11 @@ import java.util.Locale
  * album, more by the artist, the details, the file, where else the song is, the label, your plays, your rankings (Siren's
  * own and Spotify's top lists), your most played by the artist, songs and artists like it, your playlists with it, how
  * much of the album you have heard. What fills them is [SongInfoLoad]. A tap on an artist, album or playlist leaves the
- * player for its page ([leave]). The look is the queue sheet's: white on the sheet's glass, in soft cards.
+ * player for its page ([leave]). The look is the queue sheet's: white on the sheet's glass, in soft cards. [scrolls] false: it is
+ * as high as its cards are, in a page that scrolls itself.
  */
 @Composable
-fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
+fun SongInfo(m: Modifier, app: SirenApp, track: Track?, scrolls: Boolean = true, leave: () -> Unit) {
     val ctx = LocalContext.current
     val scroll = rememberScrollState()
     var retry by remember { mutableIntStateOf(0) }
@@ -108,7 +109,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
             settled = true
         }
     }
-    Column(m.verticalScroll(scroll).padding(top = 4.dp, bottom = 16.dp)) {
+    Column((if (scrolls) m.verticalScroll(scroll) else m).padding(top = 4.dp, bottom = 16.dp)) {
         if (load == null || track == null || !started) return@Column
         val p by load.parts.collectAsState()
         val cards = remember(p) { load.cards(p) }
@@ -124,7 +125,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
             Pill(stringResource(R.string.retry), false) { retry++ }
         }
     }
-    DeskSide(scroll, m)
+    if (scrolls) DeskSide(scroll, m)
 }
 
 /** How long the panel waits for its first cards before it shows what it has. */

@@ -100,8 +100,8 @@ internal class ShellState(private val prefs: SharedPreferences) {
     var searchAsked by mutableIntStateOf(0)
         private set
 
-    /** The panel with [t] in it; shut where that is open already. */
-    fun show(t: PanelTab) = open(if (panel == t) null else t)
+    /** The panel with [t] in it; where that is open already, with what plays again: there is no row of tabs in it to go back by. */
+    fun show(t: PanelTab) = open(if (panel == t) PanelTab.NOW else t)
 
     fun open(t: PanelTab?) {
         panel = t

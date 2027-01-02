@@ -78,16 +78,19 @@ internal fun PageTitle(title: String, line: String = "", modifier: Modifier = Mo
     }
 }
 
-/** A list that goes on fades out over its last [foot] dp, whatever is behind it. */
-internal fun Modifier.melt(foot: Float = 20f): Modifier = drawWithContent {
+/** A list that goes on fades out over its last [foot] dp, whatever is behind it; [soft]: with no corner at either end, as a cover's mirror does. */
+internal fun Modifier.melt(foot: Float = 20f, soft: Boolean = false): Modifier = drawWithContent {
     val b = size.height - foot.dp.roundToPx()
     clipRect(bottom = b) { this@drawWithContent.drawContent() }
     // (only its foot is a layer of its own)
     drawContext.canvas.withSaveLayer(Rect(0f, b, size.width, size.height), Paint()) {
         clipRect(top = b) { this@drawWithContent.drawContent() }
-        drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), b, size.height), Offset(0f, b), Size(size.width, size.height - b), blendMode = BlendMode.DstIn)
+        drawRect(Brush.verticalGradient(*if (soft) SOFT else STRAIGHT, startY = b, endY = size.height), Offset(0f, b), Size(size.width, size.height - b), blendMode = BlendMode.DstIn)
     }
 }
+
+private val STRAIGHT = arrayOf(0f to Color.Black, 1f to Color.Transparent)
+private val SOFT = Array(9) { i -> val t = i / 8f; t to Color.Black.copy(alpha = 1f - t * t * (3f - 2f * t)) }
 
 /** A few words where a page or a list has nothing to show. */
 @Composable
