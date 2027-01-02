@@ -5852,6 +5852,7 @@ fn a_tablet_on_its_own_song_follows_the_phone_that_starts_spotify() {
         taps(&w, &phone, "spotify", "s1");
         one_playback(&w, &phone, &[&phone, &tab], "spotify");
         assert_eq!(tab.link().now().kept, "비");
+        assert!(tab.link().now().by_itself);
 
         // ⏯ on the tablet is the phone's
         tab.link().far(Far::Toggle);

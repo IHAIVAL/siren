@@ -49,7 +49,9 @@ private fun PcApp.videoLine(): String = runCatching { VideoOcr.records(this)?.al
     .joinToString("") { r -> "\n  " + (if (r.byHand) "by hand, " else "") + VideoOcr.codeName(r.code) + r.steps.filterNot { it.startsWith("line ") }.joinToString("") { "; $it" } }.ifEmpty { "none read" }
 
 private fun PcApp.linkLine(): String = if (!link.on) "off" else listOfNotNull(if (link.paired()) "paired" else "not paired", if (link.running.value) "running" else "resting",
-    "found ${link.peers.value.size}", if (link.remote.on) "remote" + (if (link.remote.lost) ", lost" else "") else null, if (prefs.getBoolean(PcLink.LISTEN, false)) "found by PCs" else null, link.problem.ifEmpty { null }).joinToString()
+    "found ${link.peers.value.size}", if (link.remote.on) "remote" + (if (link.remote.lost) ", lost" else "") else null, if (prefs.getBoolean(PcLink.LISTEN, false)) "found by PCs" else null, link.problem.ifEmpty { null }).joinToString() +
+    // (who began last and who followed; devices by the start of their id only)
+    link.trail.joinToString("") { "\n  $it" }
 
 /** Of each what kind it is and how its scan went; not where it is, nor its name. */
 private fun PcApp.serverLine(): String {

@@ -30,6 +30,8 @@ class RemoteRoute(
     private val pick: (Spot?) -> Unit,
     /** [id] is another now. */
     private val changed: () -> Unit,
+    /** What plays elsewhere is shown here because that device began, not because the user picked it. */
+    private val byItself: () -> Boolean = { false },
 ) {
     /** A device that plays or can. */
     data class Spot(val kind: OutputDevice.Kind, val device: String, val name: String, val form: String = "") {
@@ -64,6 +66,11 @@ class RemoteRoute(
         fun picked(route: String)
         /** This phone was picked there, or the session ended by a button of the system's. */
         fun left()
+        /**
+         * The phone's own output took over, and Android says that nobody asked for it. What this device follows by itself is not
+         * brought here then: that would start sound on it with no hand on it, and take the playback from the device that began.
+         */
+        fun fellBack()
         /** The session is gone by itself. */
         fun lost()
     }
@@ -103,6 +110,7 @@ class RemoteRoute(
                 pick(to)
             }
             override fun left() { if (id != null) { leave(); pick(null) } }
+            override fun fellBack() = if (byItself()) lost() else left()
             override fun lost() {
                 if (id == null) return
                 refused = at

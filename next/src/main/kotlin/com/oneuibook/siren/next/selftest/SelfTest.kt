@@ -705,6 +705,8 @@ object SelfTest {
         sb.append("remote of another Siren: ").append(remote)
         if (problem.isNotEmpty()) sb.append("\nnetwork problem: ").append(problem)
         sb.append('\n').append(l.handover.line())
+        // (who began last and who followed: two devices each on a song of its own, or moving it between them, show here)
+        if (l.trail.isNotEmpty()) sb.append("\none playback, last ").append(l.trail.size).append(':').append(l.trail.joinToString("") { "\n  $it" })
         val (status, summary) = linkVerdict(on, paired, permitted, problem, peers.size, remote)
         return Triple(status, summary, sb.toString())
     }

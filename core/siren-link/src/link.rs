@@ -275,6 +275,8 @@ pub struct Status {
     pub taking: Taking,
     /// The song this device was on before it became a remote, which [`Link::own_again`] plays; "": none.
     pub kept: String,
+    /// It is a remote because the other device began, not because its user picked that one.
+    pub by_itself: bool,
     /// What began last on the user's devices, and what this one did then, for the self-test.
     pub trail: Vec<String>,
 }
@@ -1217,6 +1219,7 @@ impl Desk {
             passing: self.passing.clone(),
             taking: self.taking.clone(),
             kept: self.kept.clone().unwrap_or_default(),
+            by_itself: self.remote.as_ref().is_some_and(|r| r.by_itself),
             trail: self.trail(),
         };
         let is_new = {

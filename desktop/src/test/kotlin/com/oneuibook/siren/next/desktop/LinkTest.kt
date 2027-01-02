@@ -98,8 +98,9 @@ class LinkTest : TwoSirens() {
      */
     @Test fun `a song that is not Spotify's picked while the other Siren's Spotify player is followed plays there`() {
         pair()
-        desk.playFiles(1)
-        until("its song is told here") { peer(laptop)?.title == "노래 2" }
+        // (Spotify's song: one of the desk's own would be followed over the link already)
+        ui { desk.store.update { it.copy(track = com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId("spotify:track:idea"), "イデア", "Vaundy"), playback = it.playback.copy(playing = true)) } }
+        until("its song is told here") { peer(laptop)?.title == "イデア" }
         val actions = com.oneuibook.siren.next.desktop.shell.PcActions(laptop, {}, {})
         fun follows(id: String, name: String) = laptop.store.update { it.copy(playback = it.playback.copy(playing = true), output = OutputDevice(id, name, OutputDevice.Kind.CONNECT, "Computer")) }
         val songs = laptop.library.songs.sortedBy { it.title }.map { it.trackId.value }
@@ -115,6 +116,22 @@ class LinkTest : TwoSirens() {
         }
         until("it plays there, and this is its remote") { laptop.link.remote.on && desk.now == "노래 4" && laptop.now == "노래 4" }
         assertFalse(heard(laptop))
+    }
+
+    /** User 01-02: "탭에서 로컬 틀다 … 같이 따라올것이지 왜 지 혼자 남아있냐고": one playback, and what played here before can be had back. */
+    @Test fun `the PC that began last is followed by the one that played, which has its own song kept`() {
+        pair()
+        desk.playFiles(1)
+        until("the laptop shows it") { laptop.link.remote.byItself && laptop.now == "노래 2" }
+        laptop.playFiles(3)
+        until("the desk follows the laptop") { desk.link.remote.byItself && desk.now == "노래 4" && laptop.now == "노래 4" && !laptop.link.remote.on }
+        assertTrue(heard(laptop) && !heard(desk))
+        assertEquals("노래 2", desk.link.kept)
+        assertEquals("", laptop.link.kept)
+        ui { desk.link.ownAgain() }
+        until("and the other way round") { desk.now == "노래 2" && !desk.link.remote.on && laptop.link.remote.byItself && laptop.now == "노래 2" }
+        assertTrue(heard(desk) && !heard(laptop))
+        assertEquals("노래 4", laptop.link.kept)
     }
 
     /** 01-02 (the spec's 13.1): the other device said it and the remote in the user's hand did not. */

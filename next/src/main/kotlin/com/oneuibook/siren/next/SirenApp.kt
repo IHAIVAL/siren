@@ -433,6 +433,7 @@ class SirenApp : Application() {
             phone.tells(object : com.oneuibook.siren.next.spotify.soloist.PhoneLossless.App {
                 override val here get() = spotify.inAppActive
                 override val playing get() = store.value.playback.playing
+                override val othersPlay get() = link.peers.value.any { it.playing }
                 override fun pause() = spotify.pauseHere()
                 override fun play() = spotify.toggle()
                 override fun came(song: String, lossless: Boolean) = this@SirenApp.lossless.hint.heard(song, lossless)
@@ -1053,7 +1054,7 @@ class SirenApp : Application() {
     /** [phone]: the system, or a test's. */
     internal fun nameRemotes(phone: com.oneuibook.siren.next.output.RemoteRoute.Phone) {
         remoteRoute = com.oneuibook.siren.next.output.RemoteRoute(phone, SystemClock::elapsedRealtime, { ms, r -> main.postDelayed(r, ms) }, { main.removeCallbacks(it) },
-            pick = { outputs.pick(it) }, changed = { sessionPlayer.changed() }).also { it.app(onScreen) }
+            pick = { outputs.pick(it) }, changed = { sessionPlayer.changed() }, byItself = { link.remote.byItself }).also { it.app(onScreen) }
     }
 
     /** The other device whose song the session shows, and those a pick in the phone's own list of outputs can go to. */

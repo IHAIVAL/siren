@@ -60,10 +60,13 @@ class RemoteRouteTest {
         fun rows() = known.map { it.name }
         fun picks(name: String) { heard.picked(known.first { it.name == name }.route); run() }
         fun picksThisPhone() { session = null; heard.left(); run() }
+        /** Android's own word for a change nobody asked for. */
+        fun fallsBack() { session = null; heard.fellBack(); run() }
     }
 
     private val sys = Sys()
-    private val route = RemoteRoute(sys, { now }, { ms, r -> timers += now + ms to r }, { r -> timers.removeAll { it.second === r } }, { picks += it }, { told++ })
+    private val route = RemoteRoute(sys, { now }, { ms, r -> timers += now + ms to r }, { r -> timers.removeAll { it.second === r } }, { picks += it }, { told++ }, { byItself })
+    private var byItself = false
 
     private val tab = Spot(Kind.SIREN, "tabtabtab1", "Tab S10+", "TABLET")
     private val pc = Spot(Kind.SIREN, "pcpcpcpc01", "RogAlly", "PC")
@@ -180,6 +183,24 @@ class RemoteRouteTest {
         assertNamed("RogAlly")
         assertEquals("one session goes from device to device", 1, sys.asked)
         assertEquals(1, picks.size)
+    }
+
+    /**
+     * User 01-02, songs going from device to device with nobody's hand on them: what this device follows by itself is not brought here
+     * when the phone's own output takes over and nobody asked for it. Where the user picked that device, it is as before.
+     */
+    @Test fun anOutputNobodyPickedDoesNotBringTheSoundHere() {
+        screen(true)
+        plays(tab, tab, pc)
+        byItself = true
+        sys.fallsBack()
+        assertEquals(emptyList<Spot?>(), picks)
+        assertNone()
+        screen(false); screen(true)
+        assertNamed("Tab S10+")
+        byItself = false
+        sys.fallsBack()
+        assertEquals(listOf<Spot?>(null), picks)
     }
 
     /** The device never took the song: the card tells the truth again. */

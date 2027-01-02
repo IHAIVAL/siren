@@ -257,6 +257,15 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
 
     /** "이 휴대폰" while this device is a remote: the other device hands its playback back here (돌려받기). */
     fun giveBack() = core.giveBack()
+    /**
+     * What played here before this device followed another Siren's playback, by its title; "": nothing. It waits until it is picked in
+     * the device list, or comes back by itself when nothing has played over there for a while (docs/SIREN_LINK_PLAN.md 4).
+     */
+    val kept: String get() = core.now().kept
+    /** That plays on here, and this device is no remote any more. */
+    fun ownAgain() = core.ownAgain()
+    /** What began, was followed or was refused here last, with its time: for the self test. Devices by the start of their id only. */
+    val trail: List<String> get() = core.now().trail
 
     /**
      * A button for the song on [d], which this device sees on Spotify Connect: where [d] is the own player of a Siren in reach, that Siren
@@ -314,6 +323,8 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         val peer: Peer? get() = core.now().remote
         /** It went away: what is shown is only what was last heard of it. */
         val lost: Boolean get() = core.now().lost
+        /** That device began, and this one followed: nobody picked it in the list. */
+        val byItself: Boolean get() = core.now().byItself
 
         internal val leftFlow = MutableStateFlow(false)
         /**

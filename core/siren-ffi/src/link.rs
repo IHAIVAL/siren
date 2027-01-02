@@ -278,6 +278,8 @@ pub struct Status {
     pub taking: Taking,
     /// The song this device was on before it became a remote, which [`SirenLink::own_again`] plays; "": none.
     pub kept: String,
+    /// It is a remote because the other device began, not because its user picked that one.
+    pub by_itself: bool,
     /// What began last on the user's devices, and what this one did then, for the self-test.
     pub trail: Vec<String>,
 }
