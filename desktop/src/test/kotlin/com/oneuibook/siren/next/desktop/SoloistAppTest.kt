@@ -387,6 +387,9 @@ class OnePcTest : PcWindowRig() {
             answers(hifi, playing = true)
             soloist.say(soloist.playing(tier = "unknown", bits = "null"))
             waitFor("the song here") { app.store.value.run { track?.title == "Song a" && playback.playing && !output.remote } }
+            // (with nothing of its own it is this PC's remote as soon as it finds it, 01-02; here Spotify's word of it came first)
+            waitFor("it follows by itself") { phone.link.remote.byItself }
+            EventQueue.invokeAndWait { phone.link.remote.end(true) }
             sees("a")
             assertEquals(OutputDevice.Kind.CONNECT to "Speaker", phone.store.value.output.run { kind to type })
             assertFalse(phone.link.remote.on)
