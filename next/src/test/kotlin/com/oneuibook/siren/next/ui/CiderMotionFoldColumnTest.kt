@@ -151,6 +151,22 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
         done()
     }
 
+    /** (user 12-29 "버그 발견", a tablet's) On a fold too a page's songs end beside the panel: at its first width, which is the half, narrower, and on a page opened while it stands there. */
+    @Test fun aPageBesideThePanelEndsBesideIt() {
+        fold()
+        for ((name, page) in songPages()) {
+            fun open() { m.select(Tab.HOME); m.open(page); settle(2000) }
+            panel(false); open()
+            panel(true); endsBeside("$name at half", false)
+            m.back(); settle(1200); open(); endsBeside("$name opened beside it", false)
+            boxes(SidePane.TAG_GRIP).single().let { down(it.cx to it.cy) }; frame(2); move(90f, 0f, 20); frame(3); up(); settle(900)
+            endsBeside("$name beside a narrower panel", false)
+            boxes(SidePane.TAG_GRIP).single().let { down(it.cx to it.cy) }; frame(2); move(-200f, 0f, 20); frame(3); up(); settle(900)
+            m.back(); settle(900)
+        }
+        done()
+    }
+
     /** The panel going finds it open: it stays, and the page goes from under it. */
     @Test fun openAsThePanelGoes() {
         fold()

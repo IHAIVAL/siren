@@ -54,6 +54,39 @@ abstract class TabletRig : SmallMotionRig() {
     protected fun words(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap { words(it) }
     protected fun row(tag: String, name: String) = tagged(tag).first { name in words(it) || it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(name) == true }
     protected fun tapOn(n: SemanticsNode) = box(n).let { tap(it.cx, it.cy) }
+    /** The pages that have songs, each with its own way of laying them out, over home. */
+    protected fun songPages(): List<Pair<String, com.oneuibook.siren.next.browse.Route>> {
+        val songs = (1..12).map { com.oneuibook.siren.next.browse.Fixtures.track("s$it", "Song number $it with a long name to read", "IVE", "al_t1") }
+        val album = com.oneuibook.siren.next.browse.Fixtures.album("al_t1", "Second Half", "IVE")
+        f.ok("/albums/al_t1", album.put("tracks", org.json.JSONObject(com.oneuibook.siren.next.browse.Fixtures.page(*songs.toTypedArray()))).toString())
+        val kept = org.json.JSONArray().also { a -> for (t in songs) a.put(org.json.JSONObject().put("added_at", "2026-01-01T00:00:00Z").put("track", t).put("item", t)) }
+        for (kind in listOf("items", "tracks")) f.ok("/playlists/p1/$kind?limit=50", org.json.JSONObject().put("items", kept).put("total", songs.size).put("next", org.json.JSONObject.NULL).toString())
+        fun item(o: org.json.JSONObject) = com.oneuibook.siren.next.browse.Items.of(org.json.JSONArray().put(o)).first()
+        return listOf("an album" to com.oneuibook.siren.next.browse.Route.Detail(item(album)),
+            "a playlist" to com.oneuibook.siren.next.browse.Route.Detail(item(com.oneuibook.siren.next.browse.Fixtures.playlist("p1", "드라이브"))),
+            "the liked songs" to com.oneuibook.siren.next.browse.Route.Listing("좋아요 표시한 곡", "liked"),
+            "an artist" to com.oneuibook.siren.next.browse.Route.Artist(com.oneuibook.siren.next.browse.BrowseItem("artist", "a1", "spotify:artist:a1", "IVE")))
+    }
+    /** The ends of the page's song rows: their lengths, and their ⋮ (40dp, the only such button there). */
+    protected fun rowEnds(): Pair<List<LBox>, List<LBox>> {
+        val from = column()!!; val foot = h - PlayBar.room(spec())
+        fun on(of: (SemanticsNode) -> Boolean) = nodes().filter(of).map(::box).filter { it.l > from && it.cy < foot && it.w > 0f && it.t > 100f }
+        return on { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "3:21" } == true } to on { n -> androidx.compose.ui.semantics.SemanticsActions.OnClick in n.config && box(n).let { abs(it.w - 40f) < 0.6f && abs(it.h - 40f) < 0.6f } }
+    }
+    /** (user 12-29, 26.1229.4) Nothing of a song's row is under the panel; [length]: the page has the room to say how long its songs are. */
+    protected fun endsBeside(what: String, length: Boolean) {
+        // (beside it an upright page's cover leaves its songs under the page's foot: pulled up first)
+        val edge = SidePane.box(spec()).l; val x = (column()!! + edge) / 2f
+        fun pull(dy: Float) { down(x to if (dy < 0f) h * 0.6f else h * 0.2f); frame(2); move(0f, dy, 20); repeat(8) { frame() }; up(); settle(900) }
+        pull(-h * 0.45f)
+        val (l, more) = rowEnds()
+        if (length) assertTrue("$what: the songs' lengths are there", l.isNotEmpty())
+        assertTrue("$what: the songs' ⋮ are there", more.isNotEmpty())
+        // (and they go all the way to it: the page has the width the panel leaves, no more and no less)
+        assertTrue("$what: ${(l + more).maxOf { it.r }} beside $edge", (l + more).maxOf { it.r } in edge - 30f..edge + 0.5f)
+        pull(h * 0.55f); pull(h * 0.55f)
+    }
+
     /** Where the button that folds the column, its 🔍 and its places have their icons: the same with its names and as a rail (user 2027-01-02 "메뉴 버튼 위치가 안맞음"). */
     protected fun spots(): List<Pair<Float, Float>> {
         val from = LibraryColumn.RAIL_W / 2f
