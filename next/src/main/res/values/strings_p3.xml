@@ -98,4 +98,15 @@
     <string name="spl_failed">Couldn’t save to Spotify. Kept here only</string>
     <string name="spl_again">Not saved to Spotify. Try again</string>
     <string name="spl_refused">Spotify didn’t accept the change. The playlist is as it was.</string>
+    <string name="spl_delete">Delete Spotify playlist</string>
+    <string name="spl_delete_ask">Delete this Spotify playlist?</string>
+    <string name="spl_delete_note">“%1$s” · It leaves your library on Spotify · People who saved it keep it · For a while it can be restored on Spotify’s account page</string>
+    <string name="spl_delete_copy">The shared playlist in Siren stays</string>
+    <string name="spl_deleted">Spotify playlist deleted</string>
+    <string name="spl_unfollow">Remove from Spotify library</string>
+    <string name="spl_unfollow_ask">Remove from your Spotify library?</string>
+    <string name="spl_unfollow_note">“%1$s” · The playlist stays with the person who made it</string>
+    <string name="spl_unfollowed">Removed from your Spotify library</string>
+    <string name="spl_saved_late">Your changes to “%1$s” are saved to Spotify now</string>
+    <string name="spl_refused_late">Spotify didn’t accept your changes to “%1$s”</string>
 </resources>

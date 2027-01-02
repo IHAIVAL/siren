@@ -10,6 +10,7 @@ import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.spotify.SpotifyAuth
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import kotlinx.coroutines.cancel
 import org.json.JSONArray
 import org.json.JSONObject
 import org.robolectric.RuntimeEnvironment
@@ -21,7 +22,7 @@ import java.util.concurrent.Executor
  * A signed-in Spotify answering API paths from [answers] (path without the host → JSON), counting what was sent.
  * [likedIo]: where the liked list is read; null: at once on the calling thread, its first minute's wait too.
  */
-class Fixtures(name: String = "browse_test", likedIo: java.util.concurrent.Executor? = null) {
+class Fixtures(name: String = "browse_test", private val likedIo: java.util.concurrent.Executor? = null) {
     init { com.oneuibook.siren.next.ui.Frames.firstPicture() }
     val ctx: Context = RuntimeEnvironment.getApplication()
     val prefs = ctx.getSharedPreferences(name, Context.MODE_PRIVATE).also { it.edit().clear().commit() }
@@ -47,7 +48,21 @@ class Fixtures(name: String = "browse_test", likedIo: java.util.concurrent.Execu
     val dir = File(ctx.cacheDir, "$name-cache").apply { deleteRecursively() }
     val spotify = SpotifyBrowse(api, dir) { clock }
     val now = Executor { it.run() }
-    val model = BrowseModel(spotify, prefs, { true }, now, likedIo = likedIo)
+    /** Where the changes that Spotify was not told yet are kept. */
+    val edits = File(ctx.filesDir, "$name-edits.json").apply { delete() }
+    var model = model()
+        private set
+    private fun model() = BrowseModel(spotify, prefs, { true }, now, likedIo = likedIo, editsFile = edits)
+
+    /** The app is closed at once, by Android or the user, and started again. */
+    fun restart() { model.ui.cancel(); model = model() }
+
+    /** [list] is on this Spotify, whose signed-in user is "me". */
+    internal fun keeps(list: SpotifyListFake) {
+        ok("/me", """{"id":"me","display_name":"맨하탄","product":"premium"}""")
+        spotify.get("/me")
+        server = { m, p, b -> list.answer(m, p, b) }
+    }
 
     fun signIn(a: SpotifyAuth = auth) {
         val u = Uri.parse(a.authorizeUrl())

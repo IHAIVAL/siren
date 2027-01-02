@@ -238,8 +238,8 @@ internal fun PageFrame(
             if (root) item(key = "bigTitle") {
                 Row(Modifier.fillMaxWidth().height(46.dp).padding(start = titleStart, end = if (onSearch != null && head.avatar) 132.dp else 84.dp).graphicsLayer { alpha = 1f - titleA },
                     verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(title, Modifier.weight(1f, fill = false), style = Type.bigTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (titleExtra != null) Box(Modifier.padding(start = 12.dp)) { titleExtra() }
+                    val word: @Composable () -> Unit = { BasicText(title, style = Type.bigTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    if (titleExtra == null) word() else TitleAnd(word, titleExtra)
                 }
                 Spacer(Modifier.height(10.dp))
             }
@@ -341,7 +341,10 @@ open class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true,
                /** Its lists' songs say their album and their length ([SongCols]). */
                val songs: Boolean = false,
                /** Where the page stands now: at [start], or on its way there with what is beside it. Null: nothing is beside it. */
-               val startNow: (() -> Dp)? = null)
+               val startNow: (() -> Dp)? = null) {
+    /** [whole] is another one only as a finger lets go of what stands beside the page: until then the page keeps the form it has, and it goes into the next one from there ([rememberSideForm]). */
+    open val rests: Boolean get() = false
+}
 
 /** What is on a page, beside what the window keeps ([PageHead]). It is laid out once, as wide as it will be; its way is read as it is placed. */
 internal fun Modifier.pageStart(head: PageHead): Modifier {
@@ -528,3 +531,18 @@ private fun Badge(mark: SourceMark, modifier: Modifier) {
         Icon(mark.icon, mark.ink, Modifier.fillMaxSize(SourceMark.GLYPH))
     }
 }
+
+/**
+ * A page's large title and what stands after it. Where the two do not fit, that gives way down to [EXTRA_LEAST] and then the title does: in a page beside a panel a home
+ * of one letter was "…" beside its pill.
+ */
+@Composable
+private fun TitleAnd(title: @Composable () -> Unit, extra: @Composable () -> Unit) = androidx.compose.ui.layout.Layout({ Box { title() }; Box { extra() } }) { m, c ->
+    val gap = 12.dp.roundToPx(); val loose = c.copy(minWidth = 0, minHeight = 0)
+    val own = m[0].maxIntrinsicWidth(c.maxHeight); val full = m[1].maxIntrinsicWidth(c.maxHeight)
+    val e = m[1].measure(loose.copy(maxWidth = minOf(full, maxOf(c.maxWidth - gap - own, EXTRA_LEAST.dp.roundToPx())).coerceIn(0, c.maxWidth)))
+    val t = m[0].measure(loose.copy(maxWidth = (c.maxWidth - gap - e.width).coerceAtLeast(0)))
+    val h = maxOf(t.height, e.height)
+    layout(t.width + gap + e.width, h) { t.place(0, (h - t.height) / 2); e.place(t.width + gap, (h - e.height) / 2) }
+}
+private const val EXTRA_LEAST = 96

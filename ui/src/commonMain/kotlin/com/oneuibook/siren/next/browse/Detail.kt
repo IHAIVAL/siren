@@ -138,8 +138,8 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val table = tabled()
     // (the user's own playlist on Spotify can be edited, [SpotifyEdit]; while it is, and until it was read anew, the page is as the user has it)
     val read = (first as? Loaded.Ok)?.value
-    val mine = !table && read?.mine == true
-    val own = if (ytm || table) null else m.spotifyEdits.of(opened.uri, read?.readAt)
+    val mine = read?.mine == true
+    val own = if (ytm) null else m.spotifyEdits.of(opened.uri, read?.readAt)
     val got = ytmPage?.map { it.songs } ?: own?.let { Loaded.Ok(it.items, true) } ?: first!!.map { list.from(it).songs }
     val whole = if (ytm) (ytmPage as? Loaded.Ok)?.value?.whole != false else own != null || part?.whole != false
     // (what stands under the songs that are here while there are more)
@@ -226,14 +226,18 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
             withContext(Dispatchers.IO) { runCatching { m.spotify.fromSaved { SavedLists.albumSaved(m.spotify, item.id) } }.getOrNull() }?.let { if (albumLiked == null) albumLiked = it }
         }
         val save = ytmHere?.let { ytmAlbumSave(m, opened, it) }
+        val plays = { order: List<Int>?, i: Int? -> play(i ?: 0, false, order) }
+        val mixes = { order: List<Int>? -> play(0, true, order) }
+        // (the user's own playlist: its rows are drawn to another place, Delete takes them out, as in the app's own)
+        val ours = if (mine || own != null) own?.songs ?: remember(tracks) { PlaylistNow.songs(tracks) } else null
         DetailTable(m, a, item, padding, got, tracks, liked, isAlbum, albumArtist, by, motionClip, albumNotes, { notesOpen = true },
-            TableDoes({ order, i -> play(i ?: 0, false, order) }, { order -> play(0, true, order) }),
+            if (ours != null) m.spotifyEdits.does(ctx, opened, read?.readAt, ours, whole, plays, mixes) else TableDoes(plays, mixes),
             buildList {
                 if (spotifyAlbum) add(albumLiked.let { was -> HeadButton(if (was == true) BIcon.HEART_FILL else BIcon.HEART, stringResource(if (was == true) R.string.album_unlike else R.string.album_like), TAG_DESK_LIKE, was == true) { like(was == true) } })
                 else if (save != null) add(HeadButton(if (save.first) BIcon.HEART_FILL else BIcon.HEART, stringResource(if (save.first) R.string.ytm_album_unsave else R.string.ytm_album_save), TAG_DESK_LIKE, save.first, save.second))
                 if (sharable && !DetailLoad.isShow(item)) add(HeadButton(BIcon.PLUS, stringResource(R.string.upl_add_all), TAG_ALBUM_ADD) { addAll() })
                 add(HeadButton(BIcon.MORE, stringResource(R.string.a11y_more), TAG_DESK_MORE) { pageMenu = true })
-            }, goesOn, part?.total ?: -1, { if (part != null && list.failed == null) list.more() }, empty) { attempt++ }
+            }, goesOn, part?.total ?: -1, { if (part != null && list.failed == null) list.more() }, empty, ours, own?.takeIf { it.failed }?.let { e -> ({ e.ended() }) }) { attempt++ }
     } else if (isAlbum) AlbumBody(m, a, item, padding, got, tracks, liked, albumArtist, by, motionClip, albumNotes, { notesOpen = true },
         { i, sh -> play(i, sh) }, if (sharable || spotifyAlbum || ytm) ({ pageMenu = true }) else null, goesOn, empty, { attempt++ })
     else ListBody(m, item, padding, got, tracks, liked, { i, sh -> play(i, sh) },
@@ -253,6 +257,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
                 if (ItemMenu.webUrl(item.uri) != null || YtmPages.webUrl(item) != null) add(MenuEntry(stringResource(R.string.share), BIcon.LINK) { if (!ItemMenu.share(ctx, item)) m.menu.say(R.string.action_failed) })
                 if (app != null && spotifyAlbum && com.oneuibook.siren.next.art.MyMotionStore.Keys.album(albumArtist, item.title) != null)
                     add(MenuEntry(stringResource(R.string.my_motion_album_page), BIcon.ALBUM) { app.myMotionAsk = MyMotionAsk(null, albumArtist, item.title, item.image) })
+                PlaylistLeave.row(m, item)?.let(::add)
             }
         }) { pageMenu = false }
     }
@@ -356,7 +361,7 @@ private fun ListBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, g
         { play(0, false) }, { play(0, true) }, onAdd)
     val numbered = item.type == "audiobook"
     // (a row is known by its song, edited or not, and a song that is there twice by which of them it is)
-    val songs = own?.songs ?: remember(tracks) { PlaylistNow.keys(tracks.map { it.uri }).let { k -> tracks.mapIndexed { i, t -> TableSong(t, "", k[i]) } } }
+    val songs = own?.songs ?: remember(tracks) { PlaylistNow.songs(tracks) }
     val edit = m.songEdit?.takeIf { own != null && it.of == item.uri }
     val idle = remember { TrackTable() }
     val t = edit?.t ?: idle
@@ -468,10 +473,13 @@ internal fun CoverPageFrame(m: BrowseModel, words: AlbumHead.Words, padding: Pad
         // (the width the page settles at: the songs' rows are laid out once for the end; the head goes from the one form
         // into the other with the split's move when the page is wide in the whole window and narrow beside the player,
         // b92 "앨범 펼쳐지는 애니메이션 고장났다", else it keeps the form of both ends, its cover's size from the end's width)
-        val fullW = LocalPageHead.current.let { maxWidth - it.start - it.end }.value
-        val settleW = artistPageW(fullW, move)
+        val head = LocalPageHead.current
+        val fullW = (maxWidth - head.start - head.end).value
+        // (under the finger that moves what is beside it, the form it has standing still)
+        val restW = LocalWin.current?.takeIf { head.rests }?.let { it.w - head.whole.value } ?: fullW
+        val settleW = artistPageW(restW, move)
         val wide = settleW >= ARTIST_WIDE_MIN
-        val wideFull = fullW >= ARTIST_WIDE_MIN
+        val wideFull = restW >= ARTIST_WIDE_MIN
         val wideTo = move?.let { it.toW >= ARTIST_WIDE_MIN } ?: wideFull
         val morph = move != null && wideFull && !wideTo
         // (the wide form's cover side: the window's while it runs into the narrow form; with both ends wide (the tablet), from

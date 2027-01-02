@@ -67,6 +67,8 @@ class QueueAheadTest {
     private val made = HashMap<String, Int>()
     /** What is being composed, the innermost last. */
     private val under = ArrayList<String>()
+    /** Whether the row being composed has asked for words already. */
+    private var asked = false
     /** Whose texts and pictures a frame made, for a failure to say. */
     private val whose = ArrayList<String>()
     private val fetch = Images.fetch
@@ -89,8 +91,9 @@ class QueueAheadTest {
             val what = info.substringBefore(" (").substringAfterLast('.')
             made[what] = (made[what] ?: 0) + 1
             if (what == "BasicText" || what == "Image" || what == "Art") whose += what + " < " + under.takeLast(8).reversed().joinToString(" < ") { it.substringBefore(" (").substringAfterLast('.') + it.substringAfterLast(" (", "").let { at -> if (at.isEmpty()) "" else "($at" } }
-            // (each row's body asks for its grip's words once, and nothing else in its file asks for any)
-            if (what == "stringResource" && under.lastOrNull()?.contains("(QueueRows.kt") == true) made[ROW] = (made[ROW] ?: 0) + 1
+            // (each row's body asks for its words, and nothing else in its file asks for any: a row is one, however many it asks for)
+            if (A_ROW.containsMatchIn(info) && under.none { A_ROW.containsMatchIn(it) }) asked = false
+            if (what == "stringResource" && !asked && under.lastOrNull()?.contains("(QueueRows.kt") == true) { asked = true; made[ROW] = (made[ROW] ?: 0) + 1 }
             under += info
         }
         override fun traceEventEnd() { under.removeLastOrNull() }
@@ -262,5 +265,5 @@ class QueueAheadTest {
         assertTrue("${rows()}", rows().size in 8..20)
     }
 
-    private companion object { const val ROW = "a row of the queue" }
+    private companion object { const val ROW = "a row of the queue"; val A_ROW = Regex("\\.QueueRow[ .]") }
 }

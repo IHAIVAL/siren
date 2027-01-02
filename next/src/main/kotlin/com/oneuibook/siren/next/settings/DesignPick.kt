@@ -19,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -28,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
@@ -156,23 +158,33 @@ private fun Choices(m: BrowseModel, kind: DesignPick.Kind, beside: Boolean = fal
     }
 }
 
-/** A row (or, [upright], a column) of choices on one track, the [picked] one outlined in the accent. */
+/**
+ * A row (or, [upright], a column) of choices on one track, the [picked] one outlined in the accent. [even]: a settings row's ([PickRow]), no wider than the
+ * words need, each as wide as the others while the words allow it.
+ */
 @Composable
-private fun Chips(names: List<Int>, picked: Int, modifier: Modifier, upright: Boolean = false, onPick: (Int) -> Unit) {
+internal fun Chips(names: List<Int>, picked: Int, modifier: Modifier, upright: Boolean = false, even: Boolean = false, onPick: (Int) -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(12.dp)
     @Composable fun chip(i: Int, text: String, m: Modifier) {
         val on = i == picked
         Box(m.heightIn(min = 40.dp).pressable(Press.BUTTON, { onPick(i) }).semantics { role = Role.RadioButton; selected = on }
             .then(if (on) Modifier.background(look.accent.copy(alpha = if (look.dark) 0.26f else 0.16f), shape).border(1.4.dp, look.accent, shape) else Modifier)
-            .padding(horizontal = 6.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+            .padding(horizontal = if (even) 12.dp else 6.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
             BasicText(text, style = TextStyle(fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                 color = if (on) look.text else look.text2, textAlign = TextAlign.Center))
         }
     }
-    val track = modifier.fillMaxWidth().background(look.chip, RoundedCornerShape(16.dp)).padding(4.dp)
+    val track = modifier.then(if (even) Modifier else Modifier.fillMaxWidth()).background(look.chip, RoundedCornerShape(16.dp)).padding(4.dp)
     val texts = names.map { stringResource(it) }
     if (upright) Column(track) { texts.forEachIndexed { i, t -> chip(i, t, Modifier.fillMaxWidth()) } }
+    else if (even) Layout({ texts.forEachIndexed { i, t -> chip(i, t, Modifier) } }, track) { ms, c ->
+        val own = ms.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val all = if (c.hasBoundedWidth) c.maxWidth else own.max() * own.size
+        val spare = all - own.sum()
+        val ps = ms.mapIndexed { i, m -> m.measure(Constraints.fixedWidth(if (own.max() * own.size > all && spare >= 0) own[i] + spare / own.size else all / own.size)) }
+        layout(all, ps.maxOf { it.height }) { var x = 0; for (p in ps) { p.place(x, 0); x += p.width } }
+    }
     // (a long name gets more of the row, so it stays on one line)
     else Row(track, verticalAlignment = Alignment.CenterVertically) { texts.forEachIndexed { i, t -> chip(i, t, Modifier.weight(if (t.length > 6) 1.5f else 1f)) } }
 }

@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.layout.PcView
 import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.ui.ArtChange
 
@@ -24,7 +25,9 @@ object Looks {
     const val MOTION_FIRST = "motion_over_canvas"
     /** User 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로": the split player takes the whole window when one of them is opened. */
     const val PANEL_EXPAND = "panel_expand"
-    /** User 12-28 14:10 KST "활성화는 토글로": an unfolded foldable on its side has the library's column and the long play bar in place of the tabs ([com.oneuibook.siren.next.layout.LibraryColumn.leaves]). */
+    /** Settings > 하단바 > PC 보기 ([PcView.key]). (Not "pc_…": those are the PC app's own, which a phone's backup leaves out.) */
+    const val PC_VIEW = "column_view"
+    /** The switch foldables had for it until 2027-01-02: on is [PcView.AUTO]. Read where nothing has been chosen since, a backup's too; never written. */
     const val FOLD_COLUMN = "fold_column"
     /** The song info of a Spotify song or a file on the device is filled from the same song on YouTube Music too (3.16.0). */
     const val INFO_YTM = "info_ytm"
@@ -46,8 +49,11 @@ object Looks {
         private set
     var panelExpand by mutableStateOf(false)
         private set
-    var foldColumn by mutableStateOf(false)
-        private set
+    /** The user's choice; null: none yet since there is one ([pcView]). */
+    private var pcPicked by mutableStateOf<PcView?>(null)
+    /** What holds on a display of these sides, dp. */
+    fun pcView(displayLong: Float, displayShort: Float): PcView = pcPicked ?: PcView.before(displayLong, displayShort)
+    fun setPcView(p: SharedPreferences, view: PcView) { p.edit().putString(PC_VIEW, view.key).remove(FOLD_COLUMN).apply(); pcPicked = view }
     var infoYtm by mutableStateOf(true)
         private set
     /** Now-playing bar §2 (user 12-20 "재생바 물결효과도 끌수 있게"): the seek bar's wave while a song plays; off, the bar is flat. */
@@ -184,7 +190,7 @@ object Looks {
         appleMotion = p.getBoolean(APPLE_MOTION, true)
         motionFirst = p.getBoolean(MOTION_FIRST, false)
         panelExpand = p.getBoolean(PANEL_EXPAND, false)
-        foldColumn = p.getBoolean(FOLD_COLUMN, false)
+        pcPicked = PcView.of(p.getString(PC_VIEW, null)) ?: if (p.getBoolean(FOLD_COLUMN, false)) PcView.AUTO else null
         infoYtm = p.getBoolean(INFO_YTM, true)
         wave = p.getBoolean(WAVE, true)
         plateauFace = p.getBoolean(PLATEAU_FACE, PLATEAU_FACE_DEFAULT)
@@ -199,6 +205,6 @@ object Looks {
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; FOLD_COLUMN -> foldColumn = on; INFO_YTM -> infoYtm = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on; PLATEAU_GLOW -> plateauGlow = on; VOLUME_BAR -> volumeBar = on; NAV_NAMES -> navNames = on; HAPTICS -> haptics = on; COVER_SPIN -> coverSpin = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; INFO_YTM -> infoYtm = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on; PLATEAU_GLOW -> plateauGlow = on; VOLUME_BAR -> volumeBar = on; NAV_NAMES -> navNames = on; HAPTICS -> haptics = on; COVER_SPIN -> coverSpin = on }
     }
 }

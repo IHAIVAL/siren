@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.browse
 
 import com.oneuibook.siren.next.layout.LibraryColumn
+import com.oneuibook.siren.next.layout.PcView
 import com.oneuibook.siren.next.layout.SplitShare
 import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
@@ -12,7 +13,7 @@ import org.junit.Test
 /** The library's column and the song rows' columns beside it (user card 2026-12-27 10:32 KST): in which windows, and how wide. */
 class SongColsTest {
     private fun on(w: Float, h: Float, long: Float = maxOf(w, h), short: Float = minOf(w, h)) =
-        LibraryColumn.on(WindowKind.of(WindowSpec(w, h, displayLong = long, displayShort = short, sideForms = true, columnInMedium = LibraryColumn.wanted(long, short, false))))
+        LibraryColumn.on(WindowKind.of(WindowSpec(w, h, displayLong = long, displayShort = short, sideForms = true, pcView = PcView.before(long, short))))
 
     @Test fun theColumnIsATabletsOnItsSide() {
         assertTrue(on(1400f, 876f)); assertTrue(on(1200f, 800f))
@@ -26,14 +27,14 @@ class SongColsTest {
     /** An unfolded foldable has it on its side while the player is down (user 12-28); upright, half of its screen, or shut it has none. */
     @Test fun aFoldableHasItUntilThePlayerComes() {
         fun leaves(w: Float, h: Float, long: Float = maxOf(w, h), short: Float = minOf(w, h), on: Boolean = true) =
-            WindowSpec(w, h, displayLong = long, displayShort = short, sideForms = true, columnInMedium = on).let { v -> LibraryColumn.leaves(v).also { assertEquals(it, WindowKind.of(v) == WindowKind.TABLET_WIDE && v.displayLong / v.displayShort < WindowKind.NEAR_SQUARE_MAX) } }
+            WindowSpec(w, h, displayLong = long, displayShort = short, sideForms = true, pcView = if (on) PcView.AUTO else PcView.before(long, short)).let { v -> LibraryColumn.leaves(v).also { assertEquals(it, WindowKind.of(v) == WindowKind.TABLET_WIDE && v.displayLong / v.displayShort < WindowKind.NEAR_SQUARE_MAX) } }
         assertTrue(leaves(872.7f, 749.9f)); assertTrue(leaves(933f, 704f)); assertTrue(leaves(982f, 843f))
         assertFalse(leaves(750f, 872f)); assertFalse(leaves(704f, 933f)); assertFalse(leaves(843f, 982f)); assertFalse(leaves(436f, 750f, 873f, 750f)); assertFalse(leaves(905f, 369f)); assertFalse(leaves(751f, 475f))
         assertFalse("a tablet's keeps its names beside what plays", leaves(1400f, 876f))
-        // (the user's switch, off at first)
-        assertFalse(WindowSpec(873f, 750f).columnInMedium); assertFalse(leaves(872.7f, 749.9f, on = false)); assertFalse(leaves(933f, 704f, on = false))
+        // (never chosen since there is PC 보기, by who never had its switch on)
+        assertEquals(PcView.OFF, PcView.before(873f, 750f)); assertFalse(leaves(872.7f, 749.9f, on = false)); assertFalse(leaves(933f, 704f, on = false))
         fun offered(w: Float, h: Float) = LibraryColumn.offered(WindowSpec(w, h))
-        assertTrue(offered(872.7f, 749.9f)); assertTrue(offered(704f, 933f)); assertFalse("a tablet", offered(1244f, 779f)); assertFalse("a phone", offered(411f, 891f)); assertFalse("the screen outside", offered(905f, 369f)); assertFalse(offered(751f, 475f))
+        assertTrue(offered(872.7f, 749.9f)); assertTrue(offered(704f, 933f)); assertTrue("a tablet", offered(1244f, 779f)); assertFalse("a phone", offered(411f, 891f)); assertFalse("the screen outside", offered(905f, 369f)); assertFalse(offered(751f, 475f))
     }
 
     private fun win(w: Float, h: Float = w * 876f / 1400f, top: Float = 24f) = WindowSpec(w, h, com.oneuibook.siren.next.layout.Insets(top))

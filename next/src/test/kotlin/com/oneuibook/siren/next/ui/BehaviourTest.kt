@@ -272,7 +272,7 @@ abstract class BehaviourRig {
         if (to != null) size = to
     }
 
-    protected fun spec(): WindowSpec = WindowSpec(w, h, Insets(insetTop, insetBottom), display.first, display.second, d, sideForms = true, columnInMedium = com.oneuibook.siren.next.layout.LibraryColumn.wanted(display.first, display.second, com.oneuibook.siren.next.settings.Looks.foldColumn))
+    protected fun spec(): WindowSpec = WindowSpec(w, h, Insets(insetTop, insetBottom), display.first, display.second, d, sideForms = true, pcView = com.oneuibook.siren.next.settings.Looks.pcView(display.first, display.second))
 
     /** The checks that follow are on [name], whose display is [long] × [short] dp. */
     protected fun device(name: String, long: Float, short: Float) {

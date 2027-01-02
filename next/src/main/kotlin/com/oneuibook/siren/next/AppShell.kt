@@ -94,6 +94,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
     LaunchedEffect(Unit) {
         when {
             com.oneuibook.siren.next.settings.Tour.shouldAutoShow(m.prefs) -> {
+                com.oneuibook.siren.next.settings.Tour.firstStart(m.prefs)
                 com.oneuibook.siren.next.settings.News.markSeen(m.prefs)
                 m.open(com.oneuibook.siren.next.browse.Route.Settings("tour"))
             }
@@ -219,7 +220,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             multiWindow = activity.isInMultiWindowMode,
             corner = screenCorner(androidx.compose.ui.platform.LocalView.current.display) / d.density,
             sideForms = true,
-            columnInMedium = com.oneuibook.siren.next.layout.LibraryColumn.wanted(long, short, com.oneuibook.siren.next.settings.Looks.foldColumn),
+            pcView = com.oneuibook.siren.next.settings.Looks.pcView(long, short),
         )
         // (the one decision of what this window is, and all that is laid out in it goes by it: [WindowSpec.decided])
         val held = remember { arrayOfNulls<WindowKind.Held>(1) }

@@ -155,8 +155,11 @@
     <string name="nav_collapse_note">폰에서 화면을 아래로 내리면 탭이 검색 버튼으로 접히고 음악 바가 그 옆으로 내려와요.</string>
     <string name="column_fold">사이드바 접기</string>
     <string name="column_unfold">사이드바 펴기</string>
-    <string name="fold_column">펼친 가로 화면에 사이드바</string>
-    <string name="fold_column_note">폴드를 펼쳐 가로로 들면 하단 탭 대신 왼쪽 사이드바와 긴 재생 막대가 나와요. 플레이어를 열면 사이드바는 치워지고, 페이지 왼쪽 위 버튼으로 잠깐 열 수 있어요.</string>
+    <string name="pc_view">PC 보기</string>
+    <string name="pc_view_off">끄기</string>
+    <string name="pc_view_auto">자동</string>
+    <string name="pc_view_always">항상</string>
+    <string name="pc_view_note">하단 탭 대신 사이드바와 긴 재생 막대</string>
     <string name="nav_side">검색 버튼 위치</string>
     <string name="nav_side_left">왼쪽</string>
     <string name="nav_side_right">오른쪽</string>

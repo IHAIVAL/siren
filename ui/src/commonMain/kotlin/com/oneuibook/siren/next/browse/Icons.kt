@@ -39,7 +39,7 @@ fun settingsColor(icon: BIcon, accent: Color): Color = Color(
         BIcon.CONTENT, BIcon.LIST, BIcon.QUEUE, BIcon.WATCH -> 0xFF1FAF9F
         BIcon.WAVE, BIcon.PLAY, BIcon.REPEAT, BIcon.INFINITY -> 0xFF8B5CF6
         BIcon.HEADPHONES -> 0xFF6E5CF2
-        BIcon.SLIDERS -> 0xFF4F6BED
+        BIcon.SLIDERS, BIcon.COLUMN -> 0xFF4F6BED
         BIcon.LYRICS, BIcon.NOTE -> 0xFFF48A1F
         BIcon.GLOBE, BIcon.LINK -> 0xFF2E9BEF
         BIcon.KEY -> 0xFFE0A100

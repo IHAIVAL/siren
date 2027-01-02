@@ -8,9 +8,12 @@ import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.browse.TAG_ALBUM_HERO
+import com.oneuibook.siren.next.browse.TAG_ALBUM_ADD
 import com.oneuibook.siren.next.browse.TAG_ALBUM_PLAY
 import com.oneuibook.siren.next.browse.TAG_ALBUM_SHUFFLE
 import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.layout.PageForm
+import com.oneuibook.siren.next.layout.SidePage
 import com.oneuibook.siren.next.settings.Ground
 import org.json.JSONArray
 import org.json.JSONObject
@@ -40,7 +43,7 @@ abstract class SidewaysPages : SmallMotionRig() {
         f.ok("/playlists/p1/items?limit=50", JSONObject().put("items", items).toString())
     }
 
-    protected fun openAlbum() = show(Items.of(JSONArray().put(JSONObject(f.answers.getValue("/albums/al_t1")().body))).first())
+    protected fun openAlbum(id: String = "al_t1") = show(Items.of(JSONArray().put(JSONObject(f.answers.getValue("/albums/$id")().body))).first())
     protected fun openList() = show(Items.of(JSONArray().put(Fixtures.playlist("p1", "드라이브"))).first())
     private fun show(item: com.oneuibook.siren.next.browse.BrowseItem) {
         // (a window of two panes opens the player beside the pages by itself)
@@ -89,8 +92,12 @@ class SidewaysAlbumTest : SidewaysPages() {
         openAlbum(); page("unfolded, album", 7); openList(); page("unfolded, playlist", 7)
         device("tablet", 1400f, 876f); resize(1400f, 876f)
         openAlbum(); page("tablet, album", 9)
-        // (its songs' column is wide: the artists in a column of their own, as on the wide page)
-        assertTrue("the artists' column: ${words("IVE")}", words("IVE").size > 3)
+        // (its songs' column is wide: the artists in a column of their own, as on the wide page, where they are others than the album's)
+        val many = (1..SONGS).map { Fixtures.track("t$it", "Song number $it", "Guest", "al_t2") }
+        f.ok("/albums/al_t2", Fixtures.album("al_t2", "Album of Guests", "IVE").put("tracks", JSONObject(Fixtures.page(*many.toTypedArray()))).toString())
+        openAlbum("al_t2")
+        for (i in 1..4) { val name = song(i)!!; val by = words("Guest").filter { abs(it.cy - name.cy) < 2f }; assertTrue("the artists' column: $name $by", by.size == 1 && by[0].l >= name.r && by[0].l > w * 0.6f) }
+        openAlbum()
         turned()
     }
 
@@ -109,6 +116,10 @@ class SidewaysAlbumTest : SidewaysPages() {
         assertTrue("$what: all of the cover and of play in the window", cover.t >= 0f && cover.b <= h && play.r <= w && play.b <= h && cover.w == cover.h)
         assertTrue("$what: the songs beside the cover", first.l > cover.r)
         assertTrue("$what: shuffle beside play", part(TAG_ALBUM_SHUFFLE).let { it.r <= play.l && abs(it.cy - play.cy) < 1f })
+        // the buttons' row is as wide as its cover, as far as it goes; on a low page play has room for its word, or is a round one
+        val row = (partIfMade(TAG_ALBUM_ADD) ?: play).r - part(TAG_ALBUM_SHUFFLE).l
+        if (h >= PageForm.LOW_UNDER) assertTrue("$what: the buttons' row, $row, under the cover, ${cover.w}", row >= minOf(cover.w, 296f) - 1f)
+        else assertTrue("$what: play on a low page ${play.w}", play.w >= SidePage.LOW_PLAY_WORD || abs(play.w - play.h) < 1f)
 
         // the songs scroll, the head stays
         fun moved(from: Pair<Float, Float>, dy: Float) {
