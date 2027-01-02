@@ -1,11 +1,16 @@
 package com.oneuibook.siren.next.ui
 
 import android.provider.Settings
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.TAG_BAR_WAY
 import com.oneuibook.siren.next.browse.Composed
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.ci.Conditions
 import com.oneuibook.siren.next.layout.LibraryColumn
+import com.oneuibook.siren.next.layout.PlateauRows
 import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.Looks
 import org.junit.After
@@ -48,9 +53,9 @@ class CiderMotionShellWayTest : TabletRig() {
         override fun toString() = "column $column tabs $tabs row $row title $title avatar $avatar"
     }
 
-    private fun oneWay(what: String, l: List<Float>) {
+    private fun oneWay(what: String, l: List<Float>, step: Float = STEP) {
         val up = l.last() >= l.first()
-        for ((a, b) in l.zipWithNext()) { assertTrue("$what steps from $a to $b in $l", kotlin.math.abs(b - a) <= STEP); assertTrue("$what turns round at $a, $b in $l", if (up) b >= a - 1f else b <= a + 1f) }
+        for ((a, b) in l.zipWithNext()) { assertTrue("$what steps from $a to $b in $l", kotlin.math.abs(b - a) <= step); assertTrue("$what turns round at $a, $b in $l", if (up) b >= a - 1f else b <= a + 1f) }
     }
 
     /** The way after [change]: from as it was in the first frame to rest, all of it one way. */
@@ -95,6 +100,31 @@ class CiderMotionShellWayTest : TabletRig() {
         done()
     }
 
+    private fun row() = boxes(PlayBar.TAG).single()
+    /** The row's ⏯, its ＋, its volume and its title, as they stand. */
+    private inner class Bar {
+        private fun inRow(what: (SemanticsNode) -> Boolean) = row().let { b -> nodes().filter(what).map(::box).first { b.contains(it) } }
+        private fun button(name: Int) = inRow { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(act.getString(name)) == true }
+        val play = button(R.string.a11y_play)
+        val l = listOf(play.cy, button(R.string.a11y_add).cy, boxes(TAG_VOLUME).single().cy) + inRow { app.store.value.track!!.title in words(it) && it.children.isEmpty() }.let { listOf(it.t, it.l) }
+        override fun toString() = l.joinToString()
+    }
+    /** The window made [to] dp wide: its row is then the one with the short seek bar or not ([wide]), after a way or at once. */
+    private fun over(what: String, to: Float, wide: Boolean, glides: Boolean) {
+        becomes(to to 876f); made(to to 876f); val l = arrayListOf(Bar()); repeat(60) { whole(); l += Bar() }
+        for (i in l[0].l.indices) oneWay("$what, $i", l.map { it.l[i] }, 12f)
+        val way = l.indexOfLast { it.toString() != l.last().toString() }
+        if (glides) assertTrue("$what: $way frames, $l", way in 8..45) else assertEquals("$what: $l", -1, way)
+        settle(600); assertEquals("$what: at rest", l.last().toString(), Bar().toString()); assertEquals("$what: $l", if (wide) PlateauRows.WIDE_KEYS else PlateauRows.LINE_KEYS, l.last().play.cy - row().t, 1f)
+    }
+
+    /** The play bar's long seek bar and its short one ([PlateauRows.lineWide]): a window drawn over 1000dp goes from the one to the other in the same quarter of a second, in small steps, and a margin past it. */
+    @Test fun thePlayBarOverItsBorder() {
+        tablet()
+        over("as it stands", 1030f, true, false); over("held", 990f, true, false); over("narrower", 960f, false, true); over("held below", 1010f, false, false); over("wider", 1030f, true, true)
+        done()
+    }
+
     /** The user's own switch for it, on an unfolded foldable. */
     @Test fun theSwitch() {
         becomes(null, 933f to 704f); boot(933f, 704f); device("wide_fold", 933f, 704f); Ground.set(m.prefs, Ground.NONE); Looks.set(m.prefs, Looks.FOLD_COLUMN, false)
@@ -123,6 +153,7 @@ class CiderMotionShellWayTest : TabletRig() {
     @Test fun withoutAnimationsItIsACut() {
         animations(false)
         tablet(); atOnce("narrower", 690f to 876f); atOnce("wider", 1100f to 876f); assertNotNull(column())
+        over("the play bar, narrower", 960f, false, false); over("and wider", 1100f, true, false)
         done()
     }
 

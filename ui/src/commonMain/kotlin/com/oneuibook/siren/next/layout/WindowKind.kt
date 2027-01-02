@@ -107,19 +107,22 @@ enum class WindowKind {
          * switch ([WindowSpec.columnInMedium]) are taken at once: nothing that is shown as a change is held back.
          */
         fun settled(win: WindowSpec, held: Held?): WindowSpec {
-            fun at(dw: Float, dh: Float) = win.copy(w = win.w + dw, h = win.h + dh, decided = null, rail = null).let { v -> Held(fresh(v), LibraryColumn.leaves(v), v) }
+            fun at(dw: Float, dh: Float) = win.copy(w = win.w + dw, h = win.h + dh, decided = null, rail = null, lineWide = null).let { v -> fresh(v).let { k -> Held(k, LibraryColumn.leaves(v), LibraryColumn.on(k) && PlateauRows.lineWide(v.w), v) } }
             val now = at(0f, 0f)
             val stays = held != null && !held.looks(now) && held.same(win) && STEPS.any { dw -> STEPS.any { dh -> held.looks(at(dw, dh)) } }
-            return (if (stays) held else now)!!.let { win.copy(decided = it.kind, rail = it.rail) }
+            return (if (stays) held else now)!!.let { win.copy(decided = it.kind, rail = it.rail, lineWide = it.lineWide) }
         }
         private val STEPS = floatArrayOf(-MARGIN, 0f, MARGIN)
     }
 
-    /** A window as it was last decided to be [kind], its column a [rail] beside the panel or not ([LibraryColumn.leaves]), at the size and on the display of [win]. */
-    class Held(val kind: WindowKind, val rail: Boolean, private val win: WindowSpec) {
+    /**
+     * A window as it was last decided to be [kind], its column a [rail] beside the panel or not ([LibraryColumn.leaves]) and its play bar the one with the short seek bar
+     * or not ([lineWide], [PlateauRows.lineWide]), at the size and on the display of [win].
+     */
+    class Held(val kind: WindowKind, val rail: Boolean, val lineWide: Boolean, private val win: WindowSpec) {
         /** As [settled] has decided [win]. */
-        constructor(win: WindowSpec) : this(of(win), LibraryColumn.leaves(win), win)
-        internal fun looks(o: Held) = kind == o.kind && rail == o.rail
+        constructor(win: WindowSpec) : this(of(win), LibraryColumn.leaves(win), LibraryColumn.on(of(win)) && (win.lineWide ?: PlateauRows.lineWide(win.w)), win)
+        internal fun looks(o: Held) = kind == o.kind && rail == o.rail && lineWide == o.lineWide
         /** [win] is this one, of whatever size now: neither folded nor turned since. */
         internal fun same(now: WindowSpec): Boolean = kotlin.math.abs(win.displayLong - now.displayLong) <= 1f && kotlin.math.abs(win.displayShort - now.displayShort) <= 1f &&
             (win.w > win.h) == (now.w > now.h) && win.columnInMedium == now.columnInMedium

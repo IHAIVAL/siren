@@ -46,7 +46,8 @@ object PlateauRows {
     /** [spread]: the card's face is off and a phone-shaped card spreads its rows ([Classic.Rest.faceOff], 3.6.2). */
     data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false,
                     val bare: Boolean = false, val spread: Boolean = false, val volume: Boolean = false, val on: On? = null,
-                    /** The one row's: the room of each of its two times, dp: they are never cut. */ val times: Float = LINE_TIMES) {
+                    /** The one row's: the room of each of its two times, dp: they are never cut. */ val times: Float = LINE_TIMES,
+                    /** And that it is the one in two lines with the short seek bar ([lineWide]). */ val wide: Boolean = false) {
         /** This card on its way to another one, [k] of it: a tablet's pane between its two forms, itself going to the full window. */
         data class On(val to: Form, val k: Float)
         /** Its rows, or the ones between the two it is between, by [rows]. */
@@ -196,10 +197,11 @@ object PlateauRows {
     }
 
     /**
-     * Whether a row [w] wide has the shorter seek bar of [wideLine] (user 2027-01-02, of a tablet's: "너무 길어지나 이거"): the one place that says so, by the
-     * width alone, never by the song: a window does not change its row as the songs go.
+     * Whether the row of a window [window] dp wide has the shorter seek bar of [wideLine] (user 2027-01-02, of a tablet's: "너무 길어지나 이거", "그거 규칙을 정해봐"): the one
+     * place that says so, by the window's width alone, whatever device it is on, and never by the song: a window does not change its row as the songs go. What is laid
+     * out goes by [WindowSpec.lineWide], which holds on to it a little past the border ([WindowKind.settled]).
      */
-    fun lineWide(w: Float): Boolean = w >= LINE_WIDE_FROM
+    fun lineWide(window: Float): Boolean = window >= LINE_WIDE_FROM
 
     /**
      * The one row where there is width to spare ("태블릿 괜찮네, 사이즈랑 여백 좀 맞춰보고"), in two lines: the five buttons and the group at the right, and under them the seek
@@ -217,7 +219,7 @@ object PlateauRows {
         put(Part.VOLUME, Box(loud, WIDE_BAR - BAR_TOUCH, c + LINE_SPEAKER / 2f, WIDE_BAR + BAR_TOUCH))
         val mid = (l + LINE_BAR_IN + c - LINE_REACH) / 2f
         val beside = times + LINE_TIMES_GAP
-        val half = minOf(w * WIDE_SHARE / 2f, loud - WIDE_APART - beside - mid)
+        val half = minOf(w * WIDE_SHARE / 2f, WIDE_MOST / 2f, loud - WIDE_APART - beside - mid)
         put(Part.BAR, Box(mid - half, WIDE_BAR - BAR_TOUCH, mid + half, WIDE_BAR + BAR_TOUCH))
         put(Part.ELAPSED, Box(mid - half - beside, WIDE_BAR - 9f, mid - half - LINE_TIMES_GAP, WIDE_BAR + 9f), sp = LINE_TIMES_SP)
         put(Part.REMAIN, Box(mid + half + LINE_TIMES_GAP, WIDE_BAR - 9f, mid + half + beside, WIDE_BAR + 9f), sp = LINE_TIMES_SP)
@@ -230,9 +232,10 @@ object PlateauRows {
         rows(LINE_H, 1f)
     }
 
-    /** The least width of [wideLine] (a window of 1200dp: narrower, the title would have less than 235dp), and the seek bar's share of the width. */
-    const val LINE_WIDE_FROM = 1184f
+    /** From which width of the window on the row is [wideLine], dp: both folds' inner screens lie under it. Its seek bar's share of the row, where there is that much between the times and the volume (from about 1245dp on; at 1000 it is 270dp), and the longest it gets. */
+    const val LINE_WIDE_FROM = 1000f
     const val WIDE_SHARE = 0.42f
+    const val WIDE_MOST = 640f
     /** The middles of its two lines, each with its own room for a finger, and how much lower than in [line] the names stand: round the cover's middle. */
     const val WIDE_KEYS = 37.5f
     const val WIDE_BAR = 77.5f
@@ -241,11 +244,11 @@ object PlateauRows {
     const val WIDE_APART = 40f
     const val WIDE_NAMES_GAP = 20f
 
-    /** Of a row [w] wide: from the volume's end to the speaker's middle, how thick it is, how much over its box's middle it is drawn, and how much higher its names stand than on a music bar ([LINE_LIFT]). */
-    fun volumeReach(w: Float, times: Float): Float = if (lineWide(w)) LINE_REACH else lineReach(times)
-    fun volumeThick(w: Float): Float = if (lineWide(w)) LINE_THICK else LINE_VOLUME_THICK
-    fun volumeUp(w: Float): Float = if (lineWide(w)) 0f else LINE_VOLUME_UP
-    fun lineLift(w: Float): Float = if (lineWide(w)) LINE_LIFT - WIDE_DOWN else LINE_LIFT
+    /** Of the one row: from the volume's end to the speaker's middle, how thick it is, how much over its box's middle it is drawn, and how much higher its names stand than on a music bar ([LINE_LIFT]). */
+    fun volumeReach(f: Form): Float = if (f.wide) LINE_REACH else lineReach(f.times)
+    fun volumeThick(f: Form): Float = if (f.wide) LINE_THICK else LINE_VOLUME_THICK
+    fun volumeUp(f: Form): Float = if (f.wide) 0f else LINE_VOLUME_UP
+    fun lineLift(f: Form): Float = if (f.wide) LINE_LIFT - WIDE_DOWN else LINE_LIFT
 
     /** From where both bars of the row end to the middle of what stands after them. */
     fun lineReach(times: Float): Float = maxOf(LINE_REACH, times / 2f + LINE_TIMES_GAP)
@@ -497,7 +500,7 @@ object PlateauRows {
     /** The times' middle under the bar's top there (16dp high). */
     private const val BLEED_TIMES = 35f
 
-    private fun classic(w: Float, f: Form): Rows = if (f.kind == Classic.Form.LINE) (if (lineWide(w)) wideLine(w, f.times) else line(w, f.times)) else Builder(w).run {
+    private fun classic(w: Float, f: Form): Rows = if (f.kind == Classic.Form.LINE) (if (f.wide) wideLine(w, f.times) else line(w, f.times)) else Builder(w).run {
         val k = f.kind
         if (k == Classic.Form.BLEED || k == Classic.Form.BLEED_SIDE) {
             val side = k == Classic.Form.BLEED_SIDE

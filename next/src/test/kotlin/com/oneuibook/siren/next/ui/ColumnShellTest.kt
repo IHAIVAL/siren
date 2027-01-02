@@ -70,7 +70,7 @@ abstract class TabletRig : SmallMotionRig() {
         fun ClosedFloatingPointRange<Float>.mid() = (start + endInclusive) / 2f
         assertEquals("$what: the cover at the left end", art.t - row.t, art.l, 0.6f); assertEquals("$what: as far from its foot", art.t - row.t, row.b - art.b, 0.6f)
         val title = text(track.title).single(); val artist = text(track.artist).single(); val quality = inBar().single { it.config.getOrNull(QualitySteps) != null }.let(::box)
-        if (PlateauRows.lineWide(row.w)) {
+        if (PlateauRows.lineWide(w)) {
             val bar = row.t + PlateauRows.WIDE_BAR; val keys = row.t + PlateauRows.WIDE_KEYS
             for ((n, b) in listOf("artist" to artist, "quality" to quality)) assertEquals("$what: $n under the title", title.l, b.l, 0.6f)
             val letters = ArrayList<Float>(); var y = row.t + 4f
