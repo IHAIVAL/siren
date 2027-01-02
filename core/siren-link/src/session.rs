@@ -184,6 +184,7 @@ fn session(owner: Owner, st: &State, place: &Place, songs: Vec<Song>, index: usi
         radio: false,
         device: now.device.into(),
         quality: None,
+        volume: -1,
     }
 }
 

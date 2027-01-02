@@ -1,5 +1,9 @@
 package com.oneuibook.siren.next.link
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -13,6 +17,7 @@ import com.oneuibook.siren.next.local.LocalArt
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.output.DeviceForm
 import com.oneuibook.siren.next.output.of
+import com.oneuibook.siren.next.playback.PlayerVolume
 import com.oneuibook.siren.next.spotify.DeviceNames
 import com.oneuibook.siren.next.spotify.localDeviceName
 
@@ -28,6 +33,17 @@ private class PhoneLink(private val app: SirenApp) : LinkHost {
     override val form get() = DeviceForm.of(app)
     override fun permitted() = Build.VERSION.SDK_INT < 37 || app.checkSelfPermission(Link.PERMISSION) == PackageManager.PERMISSION_GRANTED
     override fun onYtm(title: String, artist: String, durationMs: Long) = app.ytmSame(title, artist, durationMs)
+    override val volume get() = PlayerVolume.percent(PlayerVolume.level(app))
+    override fun setVolume(percent: Int) = PlayerVolume.set(app, percent / 100f, true)
+    private var loud: BroadcastReceiver? = null
+    override fun followVolume(changed: (() -> Unit)?) {
+        loud?.let { runCatching { app.unregisterReceiver(it) } }
+        loud = changed?.let {
+            object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = it() }.also { r ->
+                runCatching { app.registerReceiver(r, IntentFilter(PlayerVolume.CHANGED), if (Build.VERSION.SDK_INT >= 33) Context.RECEIVER_NOT_EXPORTED else 0) }
+            }
+        }
+    }
     override fun file(song: LocalSong): LentFile? {
         val uri = Uri.parse(song.uri)
         val name = app.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: return null

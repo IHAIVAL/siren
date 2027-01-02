@@ -239,6 +239,8 @@ pub struct Status {
     pub remote: Option<Peer>,
     pub lost: bool,
     pub left: bool,
+    pub volume: i32,
+    pub watched: bool,
     pub pairing: Pairing,
     pub busy: bool,
     pub parcels: Vec<Parcel>,
@@ -311,6 +313,10 @@ pub trait LinkShell: Send + Sync {
     fn spotify_quality(&self) -> Option<Quality>;
     /// And that player's volume on Spotify Connect, 0 to 100; -1: not known.
     fn spotify_volume(&self) -> i32;
+    /// How loud what plays here is, 0 to 100, as the app's own volume bar has it; -1: it can't be told.
+    fn volume(&self) -> i32;
+    /// A remote of this device makes it so loud.
+    fn set_volume(&self, pct: i32);
     fn secret(&self) -> Option<Vec<u8>>;
     /// Keeps the group's secret, in place of any before, and switches the link on.
     fn keep_secret(&self, secret: Vec<u8>);
@@ -386,6 +392,12 @@ impl link::Shell for Around {
     }
     fn spotify_volume(&self) -> i32 {
         self.0.spotify_volume()
+    }
+    fn volume(&self) -> i32 {
+        self.0.volume()
+    }
+    fn set_volume(&self, pct: i32) {
+        self.0.set_volume(pct);
     }
     fn secret(&self) -> Option<Vec<u8>> {
         self.0.secret()
@@ -575,6 +587,10 @@ impl SirenLink {
     /// What plays here, or how this device tells of itself, is another.
     pub fn state_changed(&self) {
         self.0.state_changed();
+    }
+    /// This device is another loud; to be called while it is watched ([`Status::watched`]).
+    pub fn volume_changed(&self) {
+        self.0.volume_changed();
     }
 
     pub fn start_pairing(&self) {

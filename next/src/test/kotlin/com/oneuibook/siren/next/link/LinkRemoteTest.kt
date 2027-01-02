@@ -39,6 +39,7 @@ class LinkRemoteTest {
                 is Far.Phone -> "device ${what.list.size} ${what.index} ${what.title}"
                 is Far.Radio -> "radio ${LocalSong.of(what.seed).ytm} ${what.name}"
                 is Far.Queue -> "list ${what.songs.size} ${what.index} ${what.at.name}"
+                is Far.Volume -> "volume ${what.pct}"
             }
         }
     }

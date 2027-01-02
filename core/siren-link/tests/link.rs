@@ -39,6 +39,8 @@ type Frame = (Weak<Device>, Way, Vec<u8>);
 struct World {
     ms: AtomicI64,
     frames: Mutex<VecDeque<Frame>>,
+    /// How many there were.
+    sent: AtomicU64,
     ways: AtomicI64,
     /// What every device announces, for the ones that look: service, name, port.
     announced: Mutex<Vec<(Service, String, u16)>>,
@@ -66,6 +68,8 @@ struct Device {
     on_spotify: AtomicBool,
     spotify_quality: Mutex<Option<Quality>>,
     spotify_volume: AtomicI64,
+    /// How loud it is itself.
+    volume: AtomicI64,
     library: Mutex<Vec<PhoneSong>>,
     /// How many songs its user started on it.
     starts: AtomicU64,
@@ -157,6 +161,14 @@ impl Shell for Of {
     }
     fn spotify_volume(&self) -> i32 {
         self.get().spotify_volume.load(SeqCst) as i32
+    }
+    fn volume(&self) -> i32 {
+        self.get().volume.load(SeqCst) as i32
+    }
+    fn set_volume(&self, pct: i32) {
+        let d = self.get();
+        d.volume.store(i64::from(pct), SeqCst);
+        d.note(format!("so loud {pct}"));
     }
     fn secret(&self) -> Option<Vec<u8>> {
         self.get().secret.lock().unwrap().clone()
@@ -341,6 +353,7 @@ impl Carrier for Of {
             .map(|(_, d)| d.clone());
         if let Some(to) = to {
             d.world.frames.lock().unwrap().push_back((to, way, frame));
+            d.world.sent.fetch_add(1, SeqCst);
         }
     }
     fn close(&self, _: Way) {}
@@ -367,6 +380,7 @@ impl World {
             on_spotify: AtomicBool::new(false),
             spotify_quality: Mutex::default(),
             spotify_volume: AtomicI64::new(-1),
+            volume: AtomicI64::new(-1),
             library: Mutex::default(),
             starts: AtomicU64::new(0),
             searching: Mutex::default(),
@@ -2696,6 +2710,151 @@ fn the_volume_of_the_spotify_player_there_is_set_and_told() {
     a.link().press(&b.id, spotify::Press::Volume(70));
     w.pump();
     assert_eq!(b.log(), [""; 0]);
+}
+
+/// How loud the device playing is, as its remote `a` has it.
+fn loud(a: &Device) -> i32 {
+    a.link().now().volume
+}
+
+/// `a` is the remote of `b`, which is 40 loud.
+fn loud_handed(w: &World, a: &Arc<Device>, b: &Arc<Device>) {
+    b.volume.store(40, SeqCst);
+    handed(w, a, b);
+    w.pass(300, &[a, b]);
+    a.log();
+    b.log();
+}
+
+/// The frames that went out meanwhile.
+fn sent_in(w: &World, f: impl FnOnce()) -> u64 {
+    let before = w.sent.load(SeqCst);
+    f();
+    w.sent.load(SeqCst) - before
+}
+
+#[test]
+fn a_remote_is_told_how_loud_the_device_is() {
+    let (w, a, b, _) = three();
+    a.volume.store(90, SeqCst);
+    assert!(!b.link().now().watched);
+    loud_handed(&w, &a, &b);
+    assert_eq!(loud(&a), 40);
+    assert!(b.link().now().watched, "its app is to say when it is another");
+    assert!(!a.link().now().watched);
+    b.volume.store(55, SeqCst);
+    b.link().volume_changed();
+    w.pass(300, &[&a, &b]);
+    assert_eq!(loud(&a), 55);
+    // moved on and on: now and then, and as it is in the end
+    let states = sent_in(&w, || {
+        for v in 60..70 {
+            b.volume.store(v, SeqCst);
+            b.link().volume_changed();
+            w.pass(10, &[&a, &b]);
+        }
+        w.pass(300, &[&a, &b]);
+    });
+    assert!((1..=2).contains(&states), "{states}");
+    assert_eq!(loud(&a), 69);
+    // (said again, and it is the same)
+    let states = sent_in(&w, || {
+        b.link().volume_changed();
+        w.pass(300, &[&a, &b]);
+    });
+    assert_eq!(states, 0);
+    // nobody's remote any more: there is nobody to tell
+    a.link().end_remote(true);
+    w.pump();
+    assert_eq!(loud(&a), -1);
+    assert!(!b.link().now().watched);
+    b.volume.store(20, SeqCst);
+    let states = sent_in(&w, || {
+        b.link().volume_changed();
+        w.pass(300, &[&a, &b]);
+    });
+    assert_eq!(states, 0);
+}
+
+#[test]
+fn a_remote_sets_the_devices_volume() {
+    let (w, a, b, _) = three();
+    loud_handed(&w, &a, &b);
+    // (it was moved there just before: that word is still on its way)
+    b.volume.store(55, SeqCst);
+    b.link().volume_changed();
+    w.ms.fetch_add(300, SeqCst);
+    a.link().far(Far::Volume(30));
+    assert_eq!(loud(&a), 30, "at once");
+    w.pass(0, &[&a, &b]);
+    w.pump();
+    assert_eq!(b.log(), ["so loud 30"]);
+    assert_eq!(loud(&a), 30, "the word from before moves it no more");
+    b.link().volume_changed();
+    w.pass(300, &[&a, &b]);
+    w.pass(1_000, &[&a, &b]);
+    assert_eq!((loud(&a), b.volume.load(SeqCst)), (30, 30));
+    // dragged: now and then, and as it is let go
+    for v in 31..=60 {
+        a.link().far(Far::Volume(v));
+        w.pump();
+        assert_eq!(loud(&a), v);
+        w.pass(20, &[&a, &b]);
+    }
+    w.pass(300, &[&a, &b]);
+    let log = b.log();
+    assert!((2..=4).contains(&log.len()), "{log:?}");
+    assert_eq!(log.last().unwrap(), "so loud 60");
+    // it has steps of its own: what it came to is shown once the finger is off
+    b.volume.store(61, SeqCst);
+    b.link().volume_changed();
+    w.pass(300, &[&a, &b]);
+    assert_eq!(loud(&a), 60);
+    w.pass(1_000, &[&a, &b]);
+    assert_eq!(loud(&a), 61);
+    assert_eq!(a.volume.load(SeqCst), -1, "nothing of it is this device's own");
+}
+
+#[test]
+fn a_device_that_tells_no_volume_shows_none() {
+    let (w, a, b, c) = three();
+    handed(&w, &a, &b);
+    w.pass(300, &[&a, &b]);
+    a.log();
+    b.log();
+    assert_eq!(loud(&a), -1);
+    a.link().far(Far::Volume(30));
+    w.pump();
+    assert_eq!((loud(&a), b.log()), (-1, vec![]), "older: it would not know the word");
+    // the song goes on to one that tells it, and back from there
+    c.volume.store(80, SeqCst);
+    a.link().hand(a.peer(&c.id));
+    w.pump();
+    c.until("the songs are found", |c| c.store.with(|s| s.track.is_some()));
+    w.pump();
+    w.pass(300, &[&a, &b, &c]);
+    assert_eq!(loud(&a), 80);
+    a.link().give_back();
+    w.pump();
+    assert_eq!(loud(&a), -1, "this device is no remote any more");
+}
+
+#[test]
+fn the_volume_of_a_lost_device_can_not_be_set_until_it_is_back() {
+    let (w, a, b, _) = three();
+    loud_handed(&w, &a, &b);
+    w.cut(&a);
+    w.pass(40_000, &[&a, &b]);
+    assert!(a.link().now().lost);
+    a.link().far(Far::Volume(10));
+    w.pump();
+    assert_eq!((loud(&a), b.log()), (-1, vec![]));
+    w.mend(&a, &b);
+    w.pass(300, &[&a, &b]);
+    assert_eq!(loud(&a), 40, "the remote again, by itself");
+    a.link().far(Far::Volume(10));
+    w.pump();
+    assert_eq!(b.log(), ["so loud 10"]);
 }
 
 /// Spotify's rules on the device `of`, and Spotify's server, which counts what it is asked.

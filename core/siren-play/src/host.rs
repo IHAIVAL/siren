@@ -19,6 +19,8 @@ pub enum Far {
     Seek(i64),
     Shuffle,
     Repeat,
+    /// 0 to 100.
+    Volume(i32),
     Spotify {
         context: Option<String>,
         uris: Vec<String>,

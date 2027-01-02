@@ -45,8 +45,13 @@ class LinkTest : TwoSirens() {
         assertTrue(heard(desk))
         assertEquals("desk", laptop.store.value.output.name)
         assertEquals("its own song, not a server's", desk.library.songs.first { it.title == "노래 1" }.trackId, desk.store.value.track!!.id)
-        assertTrue("another Siren takes no volume from here", laptop.loud.level() < 0f)
-        ui { laptop.loud.set(0.2f, true); assertEquals(0, laptop.queueLeft()) }
+        until("it says how loud it is") { laptop.loud.level() == desk.loud.own }
+        val own = laptop.loud.own
+        ui { laptop.loud.set(0.2f, true); assertEquals("at once", 0.2f, laptop.loud.level(), 0.001f); assertEquals(0, laptop.queueLeft()) }
+        until("so loud there") { desk.loud.own == 0.2f }
+        ui { desk.loud.set(0.6f, true) }
+        until("and moved there, it moves here") { laptop.loud.level() == 0.6f }
+        assertEquals("its own stays", own, laptop.loud.own, 0f)
 
         ui { laptop.toggle() }
         until("paused there") { !desk.store.value.playback.playing && !laptop.store.value.playback.playing }

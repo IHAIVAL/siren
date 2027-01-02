@@ -38,6 +38,13 @@ interface LinkHost {
     /** The same song on YouTube Music; may ask the network. */
     fun onYtm(title: String, artist: String, durationMs: Long): YtmItem?
 
+    /** How loud what plays here is, 0–100, as this device's own volume bar has it; -1: it can't be told. */
+    val volume: Int
+    /** A remote of this device makes it so loud. */
+    fun setVolume(percent: Int)
+    /** [changed] is to be called when [volume] is another, until this is called again; null: nobody is to hear of it any more. */
+    fun followVolume(changed: (() -> Unit)?)
+
     // ---- songs that go to the user's other devices, and come from them; not on the main thread
 
     /** The file of [song], one of this device's own; null: it is not there. */

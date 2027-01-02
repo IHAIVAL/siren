@@ -57,6 +57,8 @@ const MOVED_ASK_MS: i64 = 1_500;
 const PLACE_NEAR_MS: i64 = 1_000;
 /// A volume that is being changed is told of this often.
 const VOLUME_MS: i64 = 300;
+/// What the device playing says of its volume may be from before the user moved it here this long.
+const VOLUME_MINE_MS: i64 = 1_000;
 /// A song handed over that does not start within this is not put to its time any more.
 const START_MS: i64 = 20_000;
 /// A device that was lost is told to stop when it is back within this, and its song went on here.
@@ -120,6 +122,10 @@ pub trait Shell: Lender {
     fn spotify_quality(&self) -> Option<Quality>;
     /// And that player's volume on Spotify Connect, 0 to 100; -1: not known.
     fn spotify_volume(&self) -> i32;
+    /// How loud what plays here is, 0 to 100, as this device's own volume bar has it; -1: it can't be told.
+    fn volume(&self) -> i32;
+    /// A remote of this device makes it so loud.
+    fn set_volume(&self, pct: i32);
     fn secret(&self) -> Option<Vec<u8>>;
     /// Keeps the group's secret, in place of any before, and switches the link on.
     fn keep_secret(&self, secret: &[u8]);
@@ -192,6 +198,10 @@ pub struct Status {
     pub lost: bool,
     /// It went away, and an open player, which showed it, is to close.
     pub left: bool,
+    /// How loud it is, 0 to 100; -1: it does not say, or is gone.
+    pub volume: i32,
+    /// Another device is this one's remote: it is to hear of this one's volume ([`Link::volume_changed`]).
+    pub watched: bool,
     pub pairing: Pairing,
     /// A song is on its way to another device or plays there from here, songs go to be kept, or a pairing or an exchange of
     /// sign-ins goes on.
@@ -213,6 +223,12 @@ enum Due {
     AskMoved,
     TellVolume,
     PushState,
+    /// The remotes of this device are to hear how loud it is.
+    PushVolume,
+    /// The volume moved here last goes to the device playing.
+    SendVolume,
+    /// What the device playing says of its volume holds again.
+    VolumeHeard,
     HandFailed,
     Hear,
     MoveFailed,
@@ -269,6 +285,26 @@ struct Remote {
     shown: Option<bool>,
     /// Since when it is shown playing without a break: its silence counts from here at the earliest.
     playing_from: i64,
+    volume: Volume,
+}
+
+/// The volume of the device playing, as its remote has it.
+#[derive(Clone, Copy)]
+struct Volume {
+    /// 0 to 100; -1: it does not say.
+    shown: i32,
+    /// As it said last.
+    said: i32,
+    /// Moved here, and still to be sent.
+    due: bool,
+}
+
+impl Volume {
+    const NONE: Self = Self {
+        shown: -1,
+        said: -1,
+        due: false,
+    };
 }
 
 /// The network, while the link runs.
@@ -338,6 +374,8 @@ struct Desk {
     /// The devices that are this one's remotes.
     watchers: Vec<String>,
     sent: Sent,
+    /// The volume in the last state that was sent.
+    sent_volume: i32,
     was_playing: bool,
     handing: Option<Handing>,
     taken: VecDeque<String>,
@@ -481,6 +519,7 @@ impl Link {
             met: HashSet::new(),
             watchers: Vec::new(),
             sent: Sent::default(),
+            sent_volume: -1,
             was_playing: false,
             handing: None,
             taken: VecDeque::new(),
@@ -590,6 +629,11 @@ impl Link {
     /// What plays here, or how this device tells of itself, is another.
     pub fn state_changed(&self) {
         self.run(Desk::state_changed);
+    }
+
+    /// This device is another loud; its remotes hear of it.
+    pub fn volume_changed(&self) {
+        self.run(Desk::volume_changed);
     }
 
     /// The Wi-Fi is there (again), or is gone.
@@ -881,6 +925,8 @@ impl Desk {
             remote: self.remote.as_ref().map(|r| r.peer.clone()),
             lost: self.remote.as_ref().is_some_and(|r| r.lost),
             left: self.left,
+            volume: self.remote.as_ref().filter(|r| !r.lost).map_or(-1, |r| r.volume.shown),
+            watched: !self.watchers.is_empty(),
             pairing: self.pairing.clone(),
             busy: self.handing.is_some() || self.pair.is_some() || self.files_move() || self.sign_ins_move(),
             parcels: self.parcels.iter().map(|p| p.shown.clone()).collect(),
@@ -933,6 +979,9 @@ impl Desk {
             }
             Due::TellVolume => self.tell(true),
             Due::PushState => self.push_state(),
+            Due::PushVolume => self.push_volume(),
+            Due::SendVolume => self.send_volume(),
+            Due::VolumeHeard => self.volume_heard(),
             Due::HandFailed => {
                 if let Some(h) = self.handing.take()
                     && !h.for_remote

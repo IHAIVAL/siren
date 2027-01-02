@@ -97,6 +97,7 @@ fn session(v: &Value) -> Session {
         radio: v["radio"] == true,
         device: text(v, "device"),
         quality: quality(&v["quality"]),
+        volume: -1,
     }
 }
 

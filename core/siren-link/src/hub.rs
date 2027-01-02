@@ -509,6 +509,7 @@ mod tests {
             radio: false,
             device: "phonephone".into(),
             quality: None,
+            volume: -1,
         }
     }
 

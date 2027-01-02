@@ -2,7 +2,8 @@
 
 use super::{
     Desk, Due, GOT_MS, HEAR_EVERY_MS, Handing, LOOK_AGAIN_MS, MOVE_MS, Note, QUIET_MS, Remote, START_MS,
-    STATE_EVERY_MS, STATE_SOON_MS, Sent, Starting, TAKEN, WENT_ON_MS, WentOn, named, new_id, one_of,
+    STATE_EVERY_MS, STATE_SOON_MS, Sent, Starting, TAKEN, VOLUME_MINE_MS, VOLUME_MS, Volume, WENT_ON_MS, WentOn, named,
+    new_id, one_of,
 };
 use crate::find::{self, AHEAD, Found, Row, Rows, Sought};
 use crate::here::{Play, Press, Queue};
@@ -107,12 +108,37 @@ impl Desk {
                 .me
                 .store
                 .with(|st| session::with_quality(s, st, own, stand_in.as_deref()));
+            let volume = self.volume();
+            self.sent_volume = volume;
+            self.cancel(Due::PushVolume);
+            let s = Session { volume, ..s };
             for w in self.watchers.clone() {
                 self.talk(|h, now| h.state(&w, &s, now));
             }
         }
         // (the time runs on by itself over there; once in a while it is put right)
         self.later(Due::PushState, STATE_EVERY_MS);
+    }
+
+    /// How loud what plays is: here, or on the device this one is the remote of.
+    fn volume(&self) -> i32 {
+        match &self.remote {
+            Some(r) => r.volume.shown,
+            None => self.me.shell.volume().clamp(-1, 100),
+        }
+    }
+
+    /// While it is moved the remotes hear of it now and then, and as it is in the end.
+    pub(super) fn volume_changed(&mut self) {
+        if !self.watchers.is_empty() && !self.timers.contains_key(&Due::PushVolume) {
+            self.later(Due::PushVolume, VOLUME_MS);
+        }
+    }
+
+    pub(super) fn push_volume(&mut self) {
+        if self.volume() != self.sent_volume {
+            self.push_state();
+        }
     }
 
     /// What plays here as a session; while this device is a remote, the other device's as last heard.
@@ -265,7 +291,9 @@ impl Desk {
             }
             Heard::State { from, session } => {
                 if self.is_remote_of(&from.id) {
-                    self.show_session(from, session);
+                    self.volume_said(session.volume);
+                    // (it is this state's alone: the session goes on without it, wherever it is handed)
+                    self.show_session(from, Session { volume: -1, ..session });
                 }
             }
             Heard::Watch { from, on: true } => {
@@ -319,6 +347,7 @@ impl Desk {
             "repeat" => Press::Repeat,
             "jump" => return self.jump(arg as i32),
             "yield" if self.sounds_here() => Press::Toggle,
+            "volume" => return self.set_volume(arg.clamp(0, 100) as i32),
             "back" => {
                 // (handed over as any song: this device is empty once the other answers)
                 if let Some(to) = self.peer(&from.id) {
@@ -598,6 +627,16 @@ impl Desk {
         }
     }
 
+    /// So loud, by a remote of this device: here, or on the device this one is the remote of itself.
+    fn set_volume(&mut self, pct: i32) {
+        if self.remote.is_some() {
+            self.far(Far::Volume(pct));
+        } else {
+            self.me.shell.set_volume(pct);
+        }
+        self.volume_changed();
+    }
+
     // ---- this device as a remote
 
     /// A remote plays nothing itself and has nothing waiting to play: it has the other device's view and its buttons.
@@ -610,6 +649,9 @@ impl Desk {
         let id = to.id.clone();
         match &mut self.remote {
             Some(r) => {
+                if r.peer.id != id {
+                    r.volume = Volume::NONE;
+                }
                 r.peer = to.clone();
                 r.lost = false;
             }
@@ -620,6 +662,7 @@ impl Desk {
                     lost: false,
                     shown: None,
                     playing_from: 0,
+                    volume: Volume::NONE,
                 });
             }
         }
@@ -679,6 +722,7 @@ impl Desk {
             Far::Seek(ms) => return self.press("seek", ms),
             Far::Shuffle => return self.press("shuffle", 0),
             Far::Repeat => return self.press("repeat", 0),
+            Far::Volume(pct) => return self.move_volume(pct.clamp(0, 100)),
             Far::Spotify { context, uris, index } => session::spotify_list(context.as_deref(), &uris, index, now),
             Far::Phone {
                 list,
@@ -737,6 +781,50 @@ impl Desk {
             _ => {}
         }
         self.talk(|h, now| h.cmd(&id, button, arg, now));
+    }
+
+    /// The device playing says how loud it is. Just after the user moved it here that may still be from before.
+    fn volume_said(&mut self, pct: i32) {
+        let moved = self.timers.contains_key(&Due::VolumeHeard);
+        if let Some(r) = &mut self.remote {
+            r.volume.said = pct;
+            if !moved {
+                r.volume.shown = pct;
+            }
+        }
+    }
+
+    pub(super) fn volume_heard(&mut self) {
+        if let Some(r) = &mut self.remote {
+            r.volume.shown = r.volume.said;
+        }
+    }
+
+    /// The user moves the volume of the device playing: shown at once, sent at most every [`VOLUME_MS`] and as it is in the end.
+    /// A device that does not say how loud it is can't be made louder from here either.
+    fn move_volume(&mut self, pct: i32) {
+        let sent = self.timers.contains_key(&Due::SendVolume);
+        let Some(r) = self.remote.as_mut().filter(|r| !r.lost && r.volume.shown >= 0) else {
+            return;
+        };
+        r.volume.shown = pct;
+        r.volume.due = true;
+        if !sent {
+            self.send_volume();
+        }
+        self.volume_changed();
+    }
+
+    pub(super) fn send_volume(&mut self) {
+        let Some(r) = self.remote.as_mut().filter(|r| !r.lost) else {
+            return;
+        };
+        if std::mem::take(&mut r.volume.due) {
+            let (id, pct) = (r.peer.id.clone(), r.volume.shown);
+            self.talk(|h, now| h.cmd(&id, "volume", i64::from(pct), now));
+            self.later(Due::SendVolume, VOLUME_MS);
+            self.later(Due::VolumeHeard, VOLUME_MINE_MS);
+        }
     }
 
     pub(super) fn jump(&mut self, row: i32) {
@@ -905,6 +993,8 @@ impl Desk {
         self.left = false;
         self.cancel(Due::Hear);
         self.cancel(Due::MoveFailed);
+        self.cancel(Due::SendVolume);
+        self.cancel(Due::VolumeHeard);
         self.me.store.unshow(|s| {
             s.output = Output::this_phone();
             s.playback.playing = false;

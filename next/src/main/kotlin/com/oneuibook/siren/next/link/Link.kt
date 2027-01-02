@@ -290,6 +290,13 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
 
         /** A shared playlist started while a remote; false: this device is none, and it is to play here. */
         fun playMixed(pl: UnifiedPlaylists.Playlist, index: Int, shuffle: Boolean): Boolean = core.playShared(pl.wire(), index, shuffle)
+        /** How loud the device playing is, 0–100; -1: it does not say, or this device is no remote. */
+        val volume: Int get() = volumeFlow.value
+        internal val volumeFlow = MutableStateFlow(-1)
+        /** [volume] as it changes. */
+        val volumes: StateFlow<Int> = volumeFlow
+        /** It is made so loud: shown here at once, and sent now and then while it is moved. */
+        fun setVolume(percent: Int) = core.far(Far.Volume(percent))
         /** No longer a remote; [tell]: the other device is told it is not watched any more. */
         fun end(tell: Boolean) = core.endRemote(tell)
     }
@@ -298,6 +305,9 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     fun jump(i: Int) = core.jump(i)
 
     // ---------------------------------------------------------------- what the core asks
+
+    /** Another device is this one's remote, so [LinkHost.followVolume] is on. */
+    private var watched = false
 
     private inner class Shell : LinkShell {
         override fun wall() = this@Link.wall()
@@ -312,6 +322,8 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         override fun about() = About(name().wire(), host.form.name, BuildConfig.VERSION_NAME, host.spotifyDevice.wire(), host.spotifyName.wire())
         override fun spotifyQuality() = Quality.ofSpotify()?.core()
         override fun spotifyVolume() = host.spotify.ownVolume
+        override fun volume() = host.volume
+        override fun setVolume(pct: Int) = host.setVolume(pct)
         override fun secret() = this@Link.secret()
         override fun keepSecret(secret: ByteArray) {
             SecureVault.put(prefs, PREF_SECRET, Base64.encodeToString(secret, Base64.NO_WRAP))
@@ -352,6 +364,11 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             problemFlow.value = n.problem
             handover.told(n.passing, n.taking)
             remote.leftFlow.value = n.left
+            remote.volumeFlow.value = n.volume
+            if (watched != n.watched) {
+                watched = n.watched
+                host.followVolume(if (n.watched) ({ core.volumeChanged() }) else null)
+            }
             if (nextId != null) main.post { renew() }
         }
         override fun file(id: String): PhoneSong? = app.library.byId()["local:$id"]?.takeIf(app.local.playable)?.core()

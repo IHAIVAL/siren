@@ -10,13 +10,15 @@
 //!  - `hand`  a remote to the device it controls: "hand your song to `to`"; with `done`, that device to its remotes: "it went
 //!    to `to`".
 //!  - `watch` "I am your remote now" (on), or no longer: the device playing sends `state` to its watchers.
-//!  - `state` the playing device's session as it is now, with `q`, the playing song's quality, once it is known.
+//!  - `state` the playing device's session as it is now, with `q`, the playing song's quality, and `vol`, how loud that device
+//!    is, once they are known.
 //!  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (a row of 이어서 재생), back.
+//!    And `volume` (0 to 100), to a device that says its own in its `state`.
 //!    And `yield`, of a device that lost this one and went on with its song: this one pauses what sounds here.
 //!    With `spotify` the button is for this device's own Spotify player, which the sender sees on Spotify Connect without
 //!    being a remote: it is pressed only while that player is what plays here. `arg` then says what is wanted, and a device
 //!    that is so already does nothing: toggle 1 plays, 2 paused; shuffle 1 on, 2 off; repeat 1 off, 2 all, 3 one; prev 1 the
-//!    song before, wherever this one is. 0: the other way, the next, as a remote's. There alone, volume: 0 to 100.
+//!    song before, wherever this one is. 0: the other way, the next, as a remote's. volume: 0 to 100 of that player's.
 //!  - `dig`, `doc`  what the devices keep the same: every document's name and hash, and one document.
 //!  - `docp`  a piece of a document too long for one word, for a device whose `dig` says that it takes them (`long`).
 //!  - `want`, `part`  a piece of a cover's file asked for, and that piece.
@@ -173,6 +175,8 @@ pub struct Session {
     pub device: String,
     /// The playing song's quality as the device playing knows it, only in its `state`.
     pub quality: Option<Quality>,
+    /// How loud the device playing is, 0 to 100, only in its `state`; -1: not known.
+    pub volume: i32,
 }
 
 /// No song's place is read this long before it is used.
@@ -231,6 +235,7 @@ impl Session {
             .put("radio", self.radio)
             .put("device", &*self.device)
             .put_some("q", self.quality.as_ref().map(quality_json))
+            .put_if(self.volume >= 0, "vol", self.volume)
             .into()
     }
 
@@ -260,6 +265,7 @@ impl Session {
             radio: o.bool("radio", false),
             device: o.text("device"),
             quality: o.child("q").and_then(quality),
+            volume: o.int("vol", -1).clamp(-1, 100),
         })
     }
 }
@@ -528,4 +534,29 @@ pub fn moved<'a>(before: &'a [Peer], now: &'a [Peer]) -> impl Iterator<Item = &'
 
 pub fn playback_moved(before: &[Peer], now: &[Peer]) -> bool {
     moved(before, now).next().is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_session_says_how_loud_the_device_is_only_when_it_is_known() {
+        let text = |more: &str| {
+            format!(r#"{{"owner":"device","songs":[{{"src":"ytm","id":"a","title":"b"}}],"index":0{more}}}"#)
+        };
+        let read = |more: &str| Session::read(&siren_text::json::object(&text(more)).unwrap()).unwrap();
+        for (said, volume) in [
+            ("", -1),
+            (r#","vol":0"#, 0),
+            (r#","vol":55"#, 55),
+            (r#","vol":1000"#, 100),
+            (r#","vol":-7"#, -1),
+            (r#","vol":"loud""#, -1),
+        ] {
+            let s = read(said);
+            assert_eq!(s.volume, volume, "{said}");
+            assert_eq!(s.json().has("vol"), volume >= 0, "{said}");
+        }
+    }
 }

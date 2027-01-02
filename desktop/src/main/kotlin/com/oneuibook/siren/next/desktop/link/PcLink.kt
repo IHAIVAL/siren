@@ -20,6 +20,7 @@ import com.oneuibook.siren.next.output.DeviceForm
 import com.oneuibook.siren.next.ytm.YtmFallback
 import com.oneuibook.siren.next.ytm.YtmItem
 import java.io.File
+import kotlin.math.roundToInt
 
 /** Who does the names on the network ([WindowsNames]; a test's own). [core]: whom to tell. */
 fun interface LinkNet { fun names(main: Handler, core: () -> SirenLink): LinkNames }
@@ -44,6 +45,9 @@ internal class PcLink(private val app: PcApp, private val net: LinkNet) : LinkHo
     override fun permitted() = true
     override fun onYtm(title: String, artist: String, durationMs: Long): YtmItem? =
         (app.sameSong.onYtm(YtmFallback.Want("link:$title|$artist", title, artist, durationMs)) as? YtmFallback.Found.Song)?.item
+    override val volume get() = app.loud.level().let { if (it < 0f) -1 else (it * 100f).roundToInt() }
+    override fun setVolume(percent: Int) = app.loud.set(percent / 100f, true)
+    override fun followVolume(changed: (() -> Unit)?) { app.loud.heard = changed }
     override fun file(song: LocalSong) = app.folders.file(song.trackId.value)?.let { File(it.file) }?.takeIf { it.isFile }?.let { LentFile.Path(it.name.wire(), it.path.wire()) }
     override fun picture(song: LocalSong) = song.art.takeIf { it.isNotEmpty() }?.let { app.folders.picture(it, 1200) }
     override fun words(song: LocalSong) = app.folders.file(song.trackId.value)?.let { OwnWords.beside(File(it.file)) }
