@@ -23,6 +23,7 @@ class NetMusic internal constructor() {
     val status: StateFlow<Map<String, Status>> = MutableStateFlow(emptyMap())
     val lenders: StateFlow<Int> = MutableStateFlow(0)
     fun check() {}
+    fun lent(song: com.oneuibook.siren.next.core.ffi.PhoneSong) = song
     @Suppress("UNUSED_PARAMETER") fun playable(net: String): Boolean = false
     @Suppress("UNUSED_PARAMETER") fun keepSongs(nets: List<String>, on: Boolean) {}
 }

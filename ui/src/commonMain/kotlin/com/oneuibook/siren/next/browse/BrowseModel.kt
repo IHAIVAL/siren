@@ -59,6 +59,13 @@ interface BrowseActions {
     fun playSongs(songs: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, index: Int, uri: String, title: String, shuffle: Boolean) {}
     /** A shared playlist ([com.oneuibook.siren.next.playlist.UnifiedPlaylists]) from its [index]-th song (PORT_PLAN 3.2). */
     fun playShared(id: String, index: Int, shuffle: Boolean) {}
+    /** [s], a song file of another of the user's devices ([com.oneuibook.siren.next.local.LocalSong.lent]), alone. */
+    fun playLent(s: com.oneuibook.siren.next.local.LocalSong) {}
+    /** The song file of the row [it], alone: this device's, or another's. */
+    fun playFile(it: BrowseItem) {
+        val far = com.oneuibook.siren.next.local.LocalSong.lent(it.id, it.title, it.artistName.ifEmpty { it.subtitle }, it.albumName, it.durationMs, "")
+        if (far != null) playLent(far) else playLocal(listOf(it.id), 0)
+    }
     /** Sign-in for a source other than Spotify (N11, N12). */
     fun signIn(source: Source) {}
     /** Spotify was signed out in Settings: the shell lets go of what was playing. */
@@ -487,7 +494,7 @@ class BrowseModel(
     fun openItem(it: BrowseItem, a: BrowseActions?) {
         when {
             // (on-device music, old m.openItem: a song plays alone, an album or an artist opens its list)
-            it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK -> a?.playLocal(listOf(it.id), 0)
+            it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK -> a?.playFile(it)
             // (YouTube Music, docs/YTM_MODE.md: a song plays from its stream, an album or playlist opens its page)
             com.oneuibook.siren.next.ytm.Ytm.isYtmSong(it) -> a?.playYtm(listOf(com.oneuibook.siren.next.ytm.Ytm.ytmItem(it)), 0)
             it.type == com.oneuibook.siren.next.ytm.Ytm.TYPE_ARTIST -> open(Route.Artist(it))

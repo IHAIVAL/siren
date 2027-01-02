@@ -124,9 +124,9 @@ class LinkTest : TwoSirens() {
         until("its song is told here") { peer(laptop)?.title == "노래 2" }
         ui { laptop.link.attach(peer(laptop)!!) }
         until("the remote of it") { laptop.link.remote.on && laptop.now == "노래 2" }
-        // (a file of a device that is not there)
+        // (a file of a device that is not there: that one is what is said, not the one that plays)
         ui { laptop.play.playLocal(listOf(LocalSong.lent("net.link.x1x1x1x1x1.5", "노래 9", "없는 가수", "", 60_000, "")!!), 0) }
-        until("said here") { laptop.getString(R.string.link_not_there, "desk") in told }
+        until("said here") { laptop.getString(R.string.link_song_away, laptop.getString(R.string.sig_away_other)) in told }
         assertTrue(laptop.link.remote.on && desk.sounds)
         assertEquals("노래 2", desk.now)
     }

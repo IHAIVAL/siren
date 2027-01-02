@@ -813,7 +813,7 @@ fn another_devices_file_is_this_ones_same_song_or_a_stand_in() {
         (&*t[0].id, &*t[0].uri),
         ("905", "content://media/external/audio/media/905")
     );
-    assert_eq!((&*t[1].id, &*t[1].uri), ("xdevA_12", "sirenlink://devA/12"));
+    assert_eq!((&*t[1].id, &*t[1].uri), ("net.link.devA.12", "net:link.devA.12"));
     assert_eq!(a.ids(&p), ["11", "12"], "they go back as a's files");
     // the song is copied onto b later: found when they next meet
     b.phone.files.lock().unwrap().push(on_phone(906, "Snow"));
@@ -828,7 +828,94 @@ fn another_devices_file_is_this_ones_same_song_or_a_stand_in() {
     };
     c.phone.files.lock().unwrap().push(long);
     meet(&a, &c);
-    assert_eq!(c.ids(&p), ["xdevA_11", "xdevA_12"]);
+    assert_eq!(c.ids(&p), ["net.link.devA.11", "net.link.devA.12"]);
+}
+
+/// A song in the folders of the PC `dev` of the tests.
+fn in_folders(key: &str, title: &str) -> (Entry, PhoneSong) {
+    let net = format!("00000000.{key}");
+    let e = Entry {
+        uri: format!("net:{net}"),
+        ..file(&format!("net.{net}"), title)
+    };
+    let s = PhoneSong {
+        id: 0,
+        uri: e.uri.clone(),
+        net: Some(net),
+        ..on_phone(0, title)
+    };
+    (e, s)
+}
+
+/// The user on 01-02: a list's songs played only on the device that has their files. Those of a PC's folders did not say
+/// whose they are.
+#[test]
+fn a_song_in_a_pcs_folders_is_that_pcs_on_every_device() {
+    let (pc, b) = two();
+    let (rain, on_pc) = in_folders("abc1", "Rain");
+    pc.phone.files.lock().unwrap().push(on_pc.clone());
+    let p = pc.create("Files", "");
+    pc.add(&p, vec![rain.clone()]);
+    meet(&pc, &b);
+    assert_eq!(pc.ids(&p), [&*rain.id]);
+    assert_eq!(b.ids(&p), ["net.link.devA.net.00000000.abc1"]);
+
+    // as a Siren up to 27.0102.2 left it: nobody's
+    for d in [&pc, &b] {
+        let mut l = d.phone.lists.lock().unwrap();
+        let old = l.get(&p).unwrap().clone();
+        let row = Entry {
+            dev: String::new(),
+            oid: String::new(),
+            ouri: String::new(),
+            id: rain.id.clone(),
+            uri: rain.uri.clone(),
+            ..(*old.tracks[0]).clone()
+        };
+        let tracks = vec![Arc::new(row)];
+        l.apply(&p, Some(Playlist { tracks, ..old }), 0, &d.phone.at());
+    }
+    assert_eq!(push(&b, &[]), 0);
+    assert_eq!(
+        b.ids(&p),
+        [&*rain.id],
+        "b can't tell whose it is, and does not say it is its own"
+    );
+    meet(&b, &pc);
+    assert_eq!(b.ids(&p), ["net.link.devA.net.00000000.abc1"]);
+    assert_eq!(pc.ids(&p), [&*rain.id]);
+    assert_eq!(pc.digest(), b.digest());
+    // another PC with the same file in the same place plays its own
+    let c = Device::new("devC", "Liked");
+    c.phone.files.lock().unwrap().push(on_pc);
+    meet(&pc, &c);
+    assert_eq!(c.ids(&p), [&*rain.id]);
+    assert_eq!(pc.digest(), c.digest());
+}
+
+#[test]
+fn a_song_put_into_another_list_while_it_is_played_from_its_device_stays_that_devices() {
+    let (a, b) = two();
+    let p = a.create("Files", "");
+    a.add(&p, vec![file("11", "Rain")]);
+    meet(&a, &b);
+    let row = (*b.phone.lists.lock().unwrap().get(&p).unwrap().tracks[0]).clone();
+    let played = Entry {
+        dev: String::new(),
+        oid: String::new(),
+        ouri: String::new(),
+        ..row.clone()
+    };
+    let q = b.create("Mine", "");
+    b.add(&q, vec![row]);
+    let r = b.create("Later", "");
+    b.add(&r, vec![played]);
+    meet(&a, &b);
+    for l in [&q, &r] {
+        assert_eq!(a.ids(l), ["11"]);
+        assert_eq!(b.ids(l), ["net.link.devA.11"]);
+    }
+    assert_eq!(meet(&a, &b), 2, "nothing more to say");
 }
 
 /// The user's PC on 12-27: the song came onto it after the devices had met, and its row stayed one that can't be played.
@@ -838,7 +925,7 @@ fn a_song_that_comes_here_later_is_found_with_nobody_in_reach() {
     let p = a.create("Files", "");
     a.add(&p, vec![file("11", "Rain")]);
     meet(&a, &b);
-    assert_eq!(b.ids(&p), ["xdevA_11"]);
+    assert_eq!(b.ids(&p), ["net.link.devA.11"]);
     b.phone.files.lock().unwrap().push(on_phone(905, "Rain"));
     b.x().changed(Thing::Songs, "");
     assert_eq!(push(&b, &[]), 0);
@@ -848,7 +935,7 @@ fn a_song_that_comes_here_later_is_found_with_nobody_in_reach() {
     *b.phone.files.lock().unwrap() = vec![on_phone(906, "Snow")];
     b.x().changed(Thing::Songs, "");
     push(&b, &[]);
-    assert_eq!(b.ids(&p), ["xdevA_11"]);
+    assert_eq!(b.ids(&p), ["net.link.devA.11"]);
 }
 
 #[test]
@@ -867,7 +954,7 @@ fn a_file_put_in_anew_is_still_the_rows_song() {
     assert_eq!(look(vec![on_phone(21, "Rain"), on_phone(12, "Snow")]), ["21", "12"]);
     assert_eq!(a.digest(), before);
     meet(&a, &b);
-    assert_eq!(b.ids(&p), ["xdevA_11", "xdevA_12"]);
+    assert_eq!(b.ids(&p), ["net.link.devA.11", "net.link.devA.12"]);
     assert_eq!(a.ids(&p), ["21", "12"]);
     // nowhere now: the row stays as the user put it in
     assert_eq!(look(vec![on_phone(12, "Snow")]), ["11", "12"]);
@@ -962,7 +1049,7 @@ fn a_servers_song_is_the_same_on_both() {
 }
 
 /// A PC's file is known by the id its folders give it, which is no server's: on the PC it stays that file, another device plays
-/// its own of the song, or none.
+/// its own of the song, or the PC's.
 #[test]
 fn a_file_in_a_pcs_folders_is_no_servers_song() {
     let (pc, phone) = two();
@@ -983,7 +1070,11 @@ fn a_file_in_a_pcs_folders_is_no_servers_song() {
     let p = pc.create("Files", "");
     pc.add(&p, vec![entry(2, "Rain"), entry(3, "Snow")]);
     meet(&pc, &phone);
-    assert_eq!(phone.ids(&p), ["905".to_owned(), id(3)]);
+    assert_eq!(
+        phone.ids(&p),
+        ["905".to_owned(), format!("net.link.devA.{}", id(3))],
+        "its own of the song, or the PC's"
+    );
     assert_eq!(pc.ids(&p), [id(2), id(3)], "the one that was put in, not the other");
     assert_eq!(pc.digest(), phone.digest());
     assert_eq!(meet(&pc, &phone), 2, "nothing more to say");

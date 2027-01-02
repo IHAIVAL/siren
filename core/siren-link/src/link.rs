@@ -111,6 +111,8 @@ pub enum Note {
     CameBack(String),
     /// A new play of this remote can't be played there.
     NotThere(String),
+    /// The same, since the device that has its file (its id) is not in reach.
+    AwayThere(String),
     /// Songs this remote put into its queue are in it (`true`: right after its song).
     Added(bool),
     /// They are not: it could not take them, or did not answer.

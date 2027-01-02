@@ -12,7 +12,7 @@ use crate::spotify::Spotify;
 use crate::state::Repeat;
 use crate::store::Store;
 use siren_sync::Entry;
-use siren_sync::entry::SPOTIFY;
+use siren_sync::entry::{SPOTIFY, of_link};
 use std::sync::Arc;
 
 const TRACK: &str = "spotify:track:";
@@ -131,7 +131,9 @@ impl World for Book {
     }
 
     fn local_playable(&self, e: &Entry) -> bool {
-        !self.host.library_read() || self.host.file(e).is_some_and(|s| self.shell.playable(&s))
+        // (another device's file is in no library here: whether it can be had is known at once)
+        !self.host.library_read() && of_link(&e.id).is_none()
+            || self.host.file(e).is_some_and(|s| self.shell.playable(&s))
     }
 
     fn logged_in(&self) -> bool {

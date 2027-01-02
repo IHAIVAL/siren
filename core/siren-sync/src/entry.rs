@@ -42,6 +42,8 @@ const FOLDERS: &str = "net.00000000.";
 
 /// The place a file on another of the user's devices has there, before that device's id: this device plays it from there.
 const LINK: &str = "net.link.";
+/// The same in its uri.
+const LINK_URI: &str = "net:link.";
 
 /// A song id of a music server's: the same song on every device that has the server. A file in a PC's folders is that PC's
 /// alone, and one on another device ([`of_link`]) that device's.
@@ -55,13 +57,25 @@ pub fn of_link(id: &str) -> Option<(&str, &str)> {
     id.strip_prefix(LINK)?.split_once('.')
 }
 
+/// The song file `id` of the device `dev` as it is played on another: its id there and its uri ([`of_link`] reads the id).
+pub fn in_link(dev: &str, id: &str) -> (String, String) {
+    (format!("{LINK}{dev}.{id}"), format!("{LINK_URI}{dev}.{id}"))
+}
+
+/// Such a file in a playlist of a Siren up to 27.0102.2, where nothing could play it: "sirenlink://<device>/<id>".
+pub fn of_stand_in(uri: &str) -> Option<(&str, &str)> {
+    uri.strip_prefix("sirenlink://")?
+        .split_once('/')
+        .filter(|(dev, id)| !dev.is_empty() && !id.is_empty())
+}
+
 impl Entry {
     pub fn is_local(&self) -> bool {
         self.source == LOCAL
     }
 
     /// A song of a music server ("net.<server>.<key>"): the same id on every device that has the server. A file in a PC's own
-    /// folders goes by such an id too ([`of_server`] tells them apart).
+    /// folders and one of another device's go by such an id too ([`of_server`] tells them apart).
     pub fn is_net(&self) -> bool {
         self.is_local() && self.id.starts_with("net.")
     }
@@ -140,6 +154,10 @@ impl Entry {
             e.source = YTM.into();
             e.uri = format!("{YTM_URI}{v}");
             e.id = v;
+        } else if e.is_local()
+            && let Some((dev, id)) = of_stand_in(&e.uri)
+        {
+            (e.id, e.uri) = in_link(dev, id);
         }
         Some(e)
     }
@@ -227,5 +245,20 @@ impl Playlist {
                 })
                 .unwrap_or_default(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_row_nothing_could_play_is_the_song_on_its_device() {
+        let old = r#"{"source":"local","id":"xdevAdevA_12","uri":"sirenlink://devAdevA1/12","title":"Snow","dev":"devAdevA1","oid":"12","ouri":"content://12"}"#;
+        let e = Entry::from_json(&siren_text::json::object(old).unwrap()).unwrap();
+        assert_eq!((&*e.id, &*e.uri), ("net.link.devAdevA1.12", "net:link.devAdevA1.12"));
+        assert_eq!((&*e.dev, &*e.oid, &*e.ouri), ("devAdevA1", "12", "content://12"));
+        assert_eq!(of_link(&e.id), Some(("devAdevA1", "12")));
+        assert_eq!(Entry::from_json(&e.json()), Some(e));
     }
 }

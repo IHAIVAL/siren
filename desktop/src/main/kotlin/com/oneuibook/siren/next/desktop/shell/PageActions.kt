@@ -41,6 +41,7 @@ internal class PcActions(private val app: PcApp, private val sleep: () -> Unit, 
         toSiren()
         app.play.playLocal(list, list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0), sourceKey, sourceTitle, shuffle)
     }
+    override fun playLent(s: LocalSong) { picked(); toSiren(); app.play.playLocal(listOf(app.link.borrowed(s)), 0) }
     override fun playYtm(songs: List<YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {
         val list = songs.filter { it.playable }
         if (list.isEmpty()) { nothing(); return }
