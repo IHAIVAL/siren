@@ -41,6 +41,7 @@ import com.oneuibook.siren.next.look.androidCanvas
 import com.oneuibook.siren.next.playback.ClipPlayer
 import com.oneuibook.siren.next.playback.ClipPlayers
 import com.oneuibook.siren.next.playback.VideoClip
+import com.oneuibook.siren.next.playback.free
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -175,6 +176,12 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     var beat by androidx.compose.runtime.mutableIntStateOf(0)
         internal set
     internal var beats = false
+    /** Whether the mirror round a moving cover follows its pictures ([clipMirror]); null: none is seen now. Asked with each picture, for the frame record. */
+    internal var mirrored: (() -> Boolean?)? = null
+    /** How much of a moving cover's own mirror stands there, its strength aside ([LiveMirror]); null: none follows the clip. */
+    internal var mirrorShare by mutableStateOf<(() -> Float)?>(null)
+    /** What is left of the cover's still sheet under that: nothing once it is whole, and all of it until it nearly is, so what is behind them never shows through. */
+    internal val sheetK: Float get() { val t = (((mirrorShare?.invoke() ?: 0f) - 0.7f) / 0.3f).coerceIn(0f, 1f); return 1f - t * t * (3f - 2f * t) }
 
     var view: TextureView? = null
     /** The clip's last picture from its view (the tests give their own). */
@@ -288,7 +295,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
      */
     private fun drop(keepLook: Boolean = false) {
         player?.release(); player = null
-        surface?.release(); surface = null; texture = null
+        players.free(surface); surface = null; texture = null
         reader?.cancel(); reader = null
         stillJob?.cancel(); stillJob = null
         frames = null; frameAt = -1
@@ -451,7 +458,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
 
     fun surfaceReady(st: SurfaceTexture) {
         if (st === texture) return
-        surface?.release()
+        val old = surface
         texture = st
         val s = Surface(st)
         surface = s
@@ -459,13 +466,17 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         // no second opening, no fade from the cover)
         val p = player
         if (p != null) p.attach(s) else openIfReady()
+        players.free(old)
     }
 
-    /** A view's surface went: the player keeps its place and draws nowhere until [surfaceReady]. */
+    /**
+     * A view's surface went: the player keeps its place and draws nowhere until [surfaceReady]. [st] is let go here, after the
+     * player that drew into it ([ClipPlayers.free]); it may have been let go just before ([drop]) and still be on its way out.
+     */
     fun surfaceGone(st: SurfaceTexture) {
-        if (st !== texture) return
+        if (st !== texture) return players.free(null, st)
         player?.attach(null)
-        surface?.release(); surface = null; texture = null
+        players.free(surface, st); surface = null; texture = null
     }
 
     /** The player screen left: everything let go. */
@@ -752,7 +763,7 @@ fun CanvasAmbient(show: ClipShow, stage: LBox, fit: LBox, k: () -> Float, owns: 
     val stageR = remember { android.graphics.RectF() }
     Canvas(Modifier.place(stage).graphicsLayer { }) {
         stageR.set(0f, 0f, size.width, size.height)
-        drawAmbient(show, stageR, k())
+        if (!com.oneuibook.siren.next.look.Trial.NO_CANVAS.now) drawAmbient(show, stageR, k())
     }
 }
 
@@ -771,9 +782,10 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
                glow: Boolean = true,
                /** 2.5.2 M4: a moving cover's corner radius (dp; 0 square corners), clipped to it with no soft edges; -1: a clip. */
                round: Float = -1f,
-               /** What lies under the clip and shows it too (a song's own video's mirror): called with what draws its picture, the corner at [fit]'s. */
+               /** What lies under the clip and shows it too (its mirror, [clipMirror]): called with what draws its picture, the corner at [fit]'s. */
                under: (@Composable (DrawScope.() -> Unit) -> Unit)? = null) {
     if (show.face == null) return
+    @Suppress("NAME_SHADOWING") val k = remember(k) { { if (com.oneuibook.siren.next.look.Trial.NO_CANVAS.now) 0f else k() } }
     val cropped = file.t < fit.t - 0.01f || file.b > fit.b + 0.01f || file.l < fit.l - 0.01f || file.r > fit.r + 0.01f || round >= 0f
     // (b68 B2': the file laid round its picture, the bands outside the picture's box and clipped off; 3.7.2: and its sides,
     // a clip grown to a divider line, CanvasFit.toLines)
@@ -799,7 +811,7 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
     if (under != null) {
         androidx.compose.runtime.SideEffect { show.beats = true }
         under { now() }
-    }
+    } else if (round >= 0f) androidx.compose.runtime.SideEffect { show.beats = false }
     // (b67 N1: the last clip's picture, held under the next one until that one is whole)
     show.held?.let { pic ->
         Box(Modifier.placeTop(fit).clipped().graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {
@@ -826,8 +838,11 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) = show.surfaceReady(st)
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
-                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { show.surfaceGone(st); return true }
-                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) { if (show.beats) show.beat++ }
+                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { show.surfaceGone(st); return false }
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+                        if (show.beats) show.beat++
+                        show.mirrored?.invoke()?.let { com.oneuibook.siren.next.ci.FrameStats.coverPicture(it) }
+                    }
                 }
                 show.view = this
                 // (a view made again after its surface went: the clip goes on in the new one)
@@ -1016,7 +1031,8 @@ internal const val EDGE_PAD = 1.5f
 fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBitmap, pc: com.oneuibook.siren.next.layout.CanvasFit.Placed,
               pane: LBox, edgeStage: LBox, k: () -> Float, glow: Boolean, round: Float = -1f, live: Boolean = false,
               /** The picture shown [shown] times this size is read from its halves (look/Halves). */
-              halves: com.oneuibook.siren.next.look.Halves? = null, shown: () -> Float = { 1f }) {
+              halves: com.oneuibook.siren.next.look.Halves? = null, shown: () -> Float = { 1f },
+              /** What moves over the picture, in its file's place ([SideNow]). */ over: @Composable (Modifier) -> Unit = {}) {
     val d = LocalDensity.current.density
     val fileH = pc.file.h
     val cutT = if (pc.cropped && fileH > 0f) (pc.pic.t - pc.file.t) / fileH else 0f
@@ -1044,6 +1060,7 @@ fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBi
                 halves.draw(it.androidCanvas, pic.asAndroidBitmap(), halvesR, shown())
             } else drawImage(pic, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()))
         }
+        over(Modifier.placeTop(inner))
     }
     if (glow && round < 0f) {
         Edges(pc.pic, k, edgeStage, pane, pc.soft, pc.foot, pc.top, paint)

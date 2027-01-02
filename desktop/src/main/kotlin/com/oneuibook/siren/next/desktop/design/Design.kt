@@ -17,24 +17,16 @@ import com.oneuibook.siren.next.browse.Look
  * The PC's sizes (docs/PC_FOUNDATION_PLAN.md 4.5), dp and sp at 100 %: made for a mouse, and nothing to press is under 32 but in a
  * text's own row. Every part of the PC's screens takes them from here.
  */
-/** MOCK (design renewal 01-02): which look is drawn. Never commit. */
-internal object Zn {
-    val kind: String = System.getenv("ZN") ?: ""
-    val a get() = kind == "a"
-    val b get() = kind == "b"
-    val on get() = kind.isNotEmpty(); val q get() = System.getenv("ZN_Q") == "1"
-}
-
 internal object Sizes {
     /** Text: what is read, what stands beside it, a section's name, a page's name. */
     const val BODY = 14f
     const val SMALL = 12f
-    val SECTION get() = if (Zn.on) 20f else 18f
-    val TITLE get() = if (Zn.on) 32f else 28f
+    const val SECTION = 20f
+    const val TITLE = 32f
 
     const val CONTROL = 32
     const val ICON = 17
-    /** The window's upper row, the left menu open and folded, the play bar and the room it has with the ground around it, the right panel. */
+    /** The window's upper row, the left menu open and folded, the play bar, and the room it has along the foot, the right panel. */
     const val TOP = 44
     const val SIDE = 264
     const val SIDE_FOLDED = 64
@@ -42,8 +34,8 @@ internal object Sizes {
     const val SIDE_MIN = 220
     const val SIDE_MAX = 360
     const val SIDE_FOLDS = 180
-    val BAR get() = if (Zn.on) 104 else 76
-    val FOOT get() = BAR + 2 * GAP
+    const val BAR = 104
+    const val FOOT = BAR
     const val PANEL_MIN = 320
     const val PANEL_MAX = 640
     const val PAGE_MIN = 420
@@ -54,9 +46,9 @@ internal object Sizes {
     /** One of the user's lists in the left menu, its cover and a second line in it. */
     const val KEEP = 46
     const val KEEP_COVER = 36
-    /** The window's ground between its sheets, and their corners. */
-    val GAP get() = if (Zn.b) 0 else 8
-    val SHEET get() = if (Zn.b) 0 else if (Zn.a) 18 else 14
+    /** The window's ground round its one sheet, the page, and its corners. */
+    const val GAP = 8
+    const val SHEET = 18
     /** A page's sides. */
     const val EDGE = 28
 
@@ -64,6 +56,8 @@ internal object Sizes {
     const val CARD_MIN = 144f
     const val CARD_MAX = 184f
     const val CARD_GAP = 16f
+    /** A card of the explore page, which the phone has too. */
+    const val EXPLORE_CARD = 150f
     /** How many of them stand beside each other in [room] dp: as many as leave none wider than the most. */
     fun cards(room: Float): Int = kotlin.math.ceil((room + CARD_GAP) / (CARD_MAX + CARD_GAP)).toInt().coerceAtLeast(3)
     fun card(room: Float, n: Int = cards(room)): Float = ((room - (n - 1) * CARD_GAP) / n).coerceIn(96f, CARD_MAX)

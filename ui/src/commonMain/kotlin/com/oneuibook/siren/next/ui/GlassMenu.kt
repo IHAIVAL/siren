@@ -41,7 +41,9 @@ import androidx.compose.ui.composed
 import com.oneuibook.siren.next.browse.DeskBar
 import com.oneuibook.siren.next.browse.LocalDesk
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.Type
 import com.oneuibook.siren.next.browse.rightPress
+import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.look.glass
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
@@ -65,6 +67,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.keysHome
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.Sheet
 import com.oneuibook.siren.next.browse.SheetRow
@@ -170,10 +173,14 @@ class MenuHost {
 
 val LocalMenus = staticCompositionLocalOf<MenuHost?> { null }
 
+/** Whose buttons these are where the same ones are in two places of the window ([PlayBar], and the player shut under its foot): the places are kept apart. */
+internal val LocalAnchorsOf = staticCompositionLocalOf { "" }
+
 /** Marks a button a menu grows out of (its bounds in the window, kept current). */
 fun Modifier.menuAnchor(key: String): Modifier = composed {
     val h = LocalMenus.current
-    if (h == null) this else onGloballyPositioned { h.anchors[key] = it.boundsInRoot() }
+    val name = LocalAnchorsOf.current + key
+    if (h == null) this else onGloballyPositioned { h.anchors[name] = it.boundsInRoot() }
 }
 
 /** On the app's root: where each touch goes down, before anything under it takes it (for [MenuHost.anchor]). */
@@ -249,11 +256,14 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
     // (how much of it is still there: 1 but while it leaves, or comes back before it had left)
     val stay = remember(key) { Animatable(1f) }
     LaunchedEffect(key, host.closing) {
-        if (host.closing) { stay.animateTo(0f, tween(POP_OUT_MS, easing = PlayerMotion.OUT)); host.gone(key) }
-        else {
-            launch { stay.animateTo(1f, POP_IN) }
-            v.animateTo(1f, POP_IN)
-        }
+        val m = FrameStats.besideBegan(if (host.closing) "menu close" else "menu open")
+        try {
+            if (host.closing) { stay.animateTo(0f, tween(POP_OUT_MS, easing = PlayerMotion.OUT)); host.gone(key) }
+            else {
+                launch { stay.animateTo(1f, POP_IN) }
+                v.animateTo(1f, POP_IN)
+            }
+        } finally { FrameStats.moveEnded(m) }
     }
     val dens = LocalDensity.current
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
@@ -298,7 +308,7 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
                         BasicText(it, style = TextStyle(color = popText2(dark), fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Column((if (host.closing) Modifier.scrolledAsIs(scroll) else Modifier.verticalScroll(scroll)).padding(top = if (s.heading != null) 0.dp else 6.dp, bottom = 6.dp)) {
+                Column(Modifier.keysHome(comes = true).then(if (host.closing) Modifier.scrolledAsIs(scroll) else Modifier.verticalScroll(scroll)).padding(top = if (s.heading != null) 0.dp else 6.dp, bottom = 6.dp)) {
                     // (b52 QA: a step on one row (size −) changes what its pair (size +) says too: every row reads its title again)
                     var tick by remember(key) { mutableStateOf(0) }
                     s.entries.forEach { e -> if (e.kind != MenuEntry.Kind.ROW) PopWords(e, textStart, popText2(dark)) else PopRow(e, anyCheck, fg, tick, taps = !host.closing) { if (e.stays) { e.run(); tick++ } else { host.dismiss(); e.run() } } }
@@ -374,7 +384,7 @@ private fun PopRow(e: MenuEntry, anyCheck: Boolean, fg: Color, tick: Int, taps: 
         if (anyCheck) Box(Modifier.padding(end = 8.dp).size(22.dp), contentAlignment = Alignment.Center) {
             if (e.checked) GlyphIcon(Glyph.CHECK, ACCENT, Modifier.size(17.dp))
         }
-        BasicText(title, Modifier.weight(1f), style = TextStyle(color = fg, fontSize = 16.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BasicText(title, Modifier.weight(1f), style = TextStyle(color = fg, fontSize = Type.LINE), maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (e.glyph != null || e.icon != null) Box(Modifier.padding(start = 14.dp).size(22.dp), contentAlignment = Alignment.Center) {
             e.glyph?.let { GlyphIcon(it, fg, Modifier.size(19.dp)) }
             e.icon?.let { Icon(it, fg, Modifier.size(19.dp), size = 19f) }

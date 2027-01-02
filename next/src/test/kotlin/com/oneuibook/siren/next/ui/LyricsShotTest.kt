@@ -207,6 +207,55 @@ class LyricsShotTest {
         assertTrue("mid-fade: the leaving line still over the top, not cut", top() > 0)
     }
 
+    /**
+     * User 12-28 "가사 미리보기 시작점을 제목이랑 같은 열로": as they are drawn, the first letter of the preview's line, of its
+     * translation and of the title stand on one column, whatever the language, on a phone and on the open 폴드 울트라 (its larger letters).
+     */
+    private fun lettersOnTheTitlesColumn(name: String, win: com.oneuibook.siren.next.layout.WindowSpec, sp: Float) {
+        val o = com.oneuibook.siren.next.layout.Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f, expand = 1f), face = false)
+        val none = object : PlateauActions {
+            override fun toggle() {}; override fun next() {}; override fun previous() {}; override fun seek(ms: Long) {}
+            override fun shuffle() {}; override fun repeat() {}; override fun add() {}; override fun more() {}
+            override fun output() {}
+        }
+        for ((title, line, under) in listOf(Triple("夜に駆ける", "夜に駆ける 君の声が", "밤을 달리는 너의 목소리가"), Triple("밤을 달리는 노래", "밤을 달리는 너의", "Running through"), Triple("Running", "Running line", "달리는 줄"))) {
+            val st = com.oneuibook.siren.next.state.PlayerState(track = com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId("spotify:edge"), title, "Someone", durationMs = 60_000),
+                playback = com.oneuibook.siren.next.state.Playback(playing = false, positionMs = 10_900, durationMs = 60_000))
+            val words = LyricsTimeline.shown(Lyrics(listOf(Line(8_000, 11_000, line, trans = under)), synced = true), sing = false, preview = true)
+            val (b, d) = shot("preview_edge_${name}_${title.first().code}", win.w.toInt(), win.h.toInt(), drawn = { bright(it, 0, 0, it.width, (o.preview.b * it.width / win.w).toInt(), min = 150) > 0 }) {
+                Plateau(st, o.plateau, 0f, o.form, OutputLabel("", Glyph.DEVICE_PHONE), none, dark = true, face = false)
+                LyricsPreview(words, { 10_900L }, Modifier.offset(o.preview.l.dp, o.preview.t.dp).size(o.preview.w.dp, o.preview.h.dp), LyricsStyle.ofSp(sp))
+            }
+            // (the translation: the last rows over the preview's foot)
+            val cut = o.preview.b - LyricsStyle.ofSp(sp).captionSp * 1.1f
+            val t = com.oneuibook.siren.next.layout.PlateauRows.of(o.plateau.w, 0f, o.form)[com.oneuibook.siren.next.layout.PlateauRows.Part.TITLE].box
+            val xs = listOf(o.preview.t - 20f to cut - 6f, cut to o.preview.b, o.plateau.t + t.t to o.plateau.t + t.b).map { (from, to) -> leftmost(b, (from * d).toInt(), (to * d).toInt()) / d }
+            println("EDGE $name $title: line ${xs[0]}, translation ${xs[1]}, title ${xs[2]} dp")
+            assertTrue("$name $title: $xs", xs.all { it > 0f } && xs.max() - xs.min() < 2f)
+        }
+    }
+
+    @Test fun thePreviewsLettersStandOnTheTitlesColumn() =
+        lettersOnTheTitlesColumn("phone", com.oneuibook.siren.next.layout.WindowSpec(411f, 891f, com.oneuibook.siren.next.layout.Insets(24f, 24f)), 26f)
+
+    @Config(sdk = [35], qualifiers = "w707dp-h823dp-xhdpi")
+    @Test fun thePreviewsLettersStandOnTheTitlesColumnOnTheOpenFold() =
+        lettersOnTheTitlesColumn("open", com.oneuibook.siren.next.layout.WindowSpec(707f, 823f, com.oneuibook.siren.next.layout.Insets(24f, 24f)), 32f)
+
+    /** ... and nothing of it is cut there, the letters that lift as they are sung included: the same picture as 8dp further in. (Its shadow is a render effect, which no shot here has.) */
+    @Test fun thePreviewIsWholeByThePanesEdge() {
+        val pre = LyricsTimeline.shown(song, sing = true, preview = true)
+        for (at in listOf(9_000L, 13_000L)) {
+            val (a, b) = listOf(24, 16).map { x -> shot("preview_whole_$x", 411, 160) {
+                LyricsPreview(pre, { at }, Modifier.offset(x.dp, 40.dp).size(363.dp, 110.dp))
+            } }
+            val by = (8 * a.second).toInt()
+            var off = 0
+            for (y in 0 until a.first.height) for (x in by until a.first.width) if (maxOf(a.first.getPixel(x, y) and 255, b.first.getPixel(x - by, y) and 255) - minOf(a.first.getPixel(x, y) and 255, b.first.getPixel(x - by, y) and 255) > 8) off++
+            assertTrue("at $at: $off pixels differ", off < 20)
+        }
+    }
+
     private fun dark(b: Bitmap, x0: Int, y0: Int, x1: Int, y1: Int, max: Int = 90): Int {
         var n = 0
         for (y in y0.coerceAtLeast(0) until y1.coerceAtMost(b.height)) for (x in x0.coerceAtLeast(0) until x1.coerceAtMost(b.width)) {
@@ -267,7 +316,8 @@ class LyricsShotTest {
         // the footer under the last line, after every line's light
         val greenRows = (0 until b.height).filter { y -> (0 until b.width).any { green(b.getPixel(it, y)) } }
         assertTrue("footer drawn", greenRows.isNotEmpty())
-        val lastLit = (0 until b.height).last { y -> (0 until b.width).any { x -> val c = b.getPixel(x, y); (c shr 16 and 255) > 90 && (c shr 8 and 255) > 90 && (c and 255) > 90 } }
+        // (26.1229.5: nothing is sung yet at 3 s, so the last line's caption is dim too, 70 to 90)
+        val lastLit = (0 until b.height).last { y -> (0 until b.width).any { x -> val c = b.getPixel(x, y); (c shr 16 and 255) > 50 && (c shr 8 and 255) > 50 && (c and 255) > 50 } }
         assertTrue("footer under the last line ($lastLit, ${greenRows.first()})", greenRows.first() > lastLit)
     }
 

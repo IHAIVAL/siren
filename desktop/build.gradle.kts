@@ -19,7 +19,7 @@ plugins {
 }
 
 // The day the build is given (YY.MMDD.R, R = its order that day; user 12-27), the phone's form too; the same as VERSION in Main.kt.
-version = "26.1229.5"
+version = "27.0102.2"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {
@@ -60,7 +60,7 @@ val phoneParts = tasks.register<Sync>("phoneParts") {
     from("../next/src/main/kotlin") {
         val next = "com/oneuibook/siren/next"
         include("$next/local/LocalPlayback.kt", "$next/local/PlaceKept.kt", "$next/local/LocalSound.kt", "$next/local/ReplayGain.kt", "$next/local/YtmSongs.kt",
-            "$next/link/Link.kt", "$next/link/Handover.kt", "$next/link/Friends.kt", "$next/link/LinkHost.kt", "$next/link/LinkShare.kt", "$next/link/LentSongs.kt", "$next/link/ToldQuality.kt", "$next/output/Outputs.kt", "$next/output/DeviceForm.kt",
+            "$next/link/Link.kt", "$next/link/Handover.kt", "$next/link/Friends.kt", "$next/link/Mine.kt", "$next/link/LinkHost.kt", "$next/link/LinkShare.kt", "$next/link/LentSongs.kt", "$next/link/ToldQuality.kt", "$next/output/Outputs.kt", "$next/output/DeviceForm.kt",
             "$next/share/ServerFiles.kt", "$next/playback/PlayRouter.kt", "$next/playback/SameSong.kt", "$next/playlist/MixedQueue.kt",
             "$next/preview/EngineVoice.kt", "$next/spotify/SpotifyPlayback.kt", "$next/spotify/AppSession.kt", "$next/spotify/InAppTrace.kt",
             "$next/ytm/YtmStream.kt", "$next/ytm/YtmItx.kt", "$next/ytm/YtmBotGuard.kt",

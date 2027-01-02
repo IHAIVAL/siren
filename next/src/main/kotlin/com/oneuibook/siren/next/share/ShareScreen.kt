@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.disabled
@@ -89,6 +90,8 @@ private const val NARROW = 270
 private const val LOW = 480
 private const val TWO_SONG = 430f
 private const val TWO_LYRICS = 560f
+/** The pictures' share of the width then. */
+private const val LEFT = 0.44f
 /** The lines' most height under the picture, their head with them. */
 private const val LINES_H = 296
 /** What appears under the boxes pushes the sheet up, ms. */
@@ -108,20 +111,29 @@ fun ShareScreen(app: SirenApp, job: ShareJob, onClose: () -> Unit) {
     var gone by remember(job) { mutableStateOf(false) }
     val low = (LocalWin.current?.h ?: Float.MAX_VALUE) < LOW
     Sheet("share:" + System.identityHashCode(job), stringResource(if (job.lines.isEmpty()) R.string.share else R.string.lyrics_share), "", null, onClose, rolls = false, titled = !low, onLeave = { gone = true }) { leave ->
-        Body(app, c, { gone }, leave)
+        BoxWithConstraints(Modifier.fillMaxWidth().testTag(TAG_SHARE)) { Body(app, c, maxWidth.value, maxHeight.value, { gone }, leave) }
     }
 }
 
 private fun names(job: ShareJob) = listOf(job.title, job.artist).filter { it.isNotBlank() }.joinToString(" · ")
 
+/** The sheet's own room is [wide] and [room] high, dp. */
 @Composable
-private fun Body(app: SirenApp, c: ShareChoice, gone: () -> Boolean, leave: () -> Unit) {
+private fun Body(app: SirenApp, c: ShareChoice, wide: Float, room: Float, gone: () -> Boolean, leave: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val job = c.job
     val song = job.lines.isEmpty()
+    val beside = room < if (song) TWO_SONG else TWO_LYRICS
+    // (beside the rest they have the row's height less what is under them)
+    val tall = when {
+        beside -> room.coerceAtMost(if (song) 380f else 500f)
+        song -> (room - 210f).coerceIn(220f, 340f)
+        else -> (room * 0.32f).coerceIn(180f, 250f)
+    }
+    val most = with(LocalDensity.current) { Seen(((if (beside) wide * LEFT else wide) - 2 * StripRow.PEEK).dp.roundToPx(), tall.dp.roundToPx()) }
     // (a song's lyrics without a line are no picture)
-    val s = shots(app, c)?.takeIf { song || it.words.lines.isNotEmpty() && c.lines.isNotEmpty() }
+    val s = shots(app, c, most)?.takeIf { song || it.words.lines.isNotEmpty() && c.lines.isNotEmpty() }
     val seen by rememberUpdatedState(s?.plans?.any { s.has(it.look) } == true)
     // (a song alone can only be a film if it has a clip; its lines are one without, and look for theirs when a film is chosen)
     val clips = song || c.kind == ShareKind.VIDEO
@@ -218,25 +230,21 @@ private fun Body(app: SirenApp, c: ShareChoice, gone: () -> Boolean, leave: () -
         if (own != null) Boxes(app, c, own)
         Buttons(able || second != null, doing, link, other, go)
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().testTag(TAG_SHARE)) {
-        val room = maxHeight.value
-        if (room < (if (song) TWO_SONG else TWO_LYRICS)) Row(Modifier.fillMaxWidth().height(room.coerceAtMost(if (song) 380f else 500f).dp)) {
-            Column(Modifier.weight(0.44f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp)) { pictures(maxHeight.value, Modifier.fillMaxSize()) }
-                under(Modifier.padding(top = 4.dp))
-                Box(Modifier.height(12.dp))
-            }
-            Column(Modifier.weight(0.56f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (song) Box(Modifier.weight(1f)) else lines(Modifier.weight(1f))
-                foot()
-            }
-        } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            val tall = if (song) (room - 210f).coerceIn(220f, 340f) else (room * 0.32f).coerceIn(180f, 250f)
-            pictures(tall, Modifier.padding(top = 14.dp).fillMaxWidth().height(tall.dp))
-            under(Modifier.padding(top = 6.dp))
-            if (!song) lines(Modifier.weight(1f, fill = false).heightIn(max = LINES_H.dp))
+    if (beside) Row(Modifier.fillMaxWidth().height(tall.dp)) {
+        Column(Modifier.weight(LEFT).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp)) { pictures(maxHeight.value, Modifier.fillMaxSize()) }
+            under(Modifier.padding(top = 4.dp))
+            Box(Modifier.height(12.dp))
+        }
+        Column(Modifier.weight(1f - LEFT).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (song) Box(Modifier.weight(1f)) else lines(Modifier.weight(1f))
             foot()
         }
+    } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        pictures(tall, Modifier.padding(top = 14.dp).fillMaxWidth().height(tall.dp))
+        under(Modifier.padding(top = 6.dp))
+        if (!song) lines(Modifier.weight(1f, fill = false).heightIn(max = LINES_H.dp))
+        foot()
     }
 }
 

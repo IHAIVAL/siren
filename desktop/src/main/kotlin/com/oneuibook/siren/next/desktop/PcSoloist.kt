@@ -41,6 +41,9 @@ class PcSoloist private constructor(
         return output != now && anew()
     }
 
+    /** Spotify evens out the loudness of what it plays ([even]). */
+    val evened: Boolean get() = host.leveled
+
     /** The zip that the user picked: looked at while the player plays on, and taken as soon as that is quiet. */
     fun take(zip: File) = take(Job.FILE) { files.take(zip) }
 
@@ -51,6 +54,7 @@ class PcSoloist private constructor(
 /** This PC's side of it: the user's program under [files], its socket on this computer, and its level in Windows' mixer. Its sound is not touched. */
 private class PcSoloistHost(private val files: SoloistFiles, private val old: File?) : SoloistHost {
     @Volatile var output: String? = null
+    @Volatile override var leveled = false
     /** The output it was started with and ended at once: what Soloist does with one it cannot open is not documented. The next start is without it. */
     var refused by mutableStateOf<String?>(null)
 
@@ -77,7 +81,7 @@ private class PcSoloistHost(private val files: SoloistFiles, private val old: Fi
     override fun play(): SoloistHost.Player {
         files.count()
         val to = output?.takeIf { it != refused }
-        val p = files.play(connectName, to)
+        val p = files.play(connectName, to, leveled)
         return Player(p, to, files.windows.volume((listOf(p.process.toHandle()) + p.process.descendants().toList()).map { it.pid() }))
     }
 

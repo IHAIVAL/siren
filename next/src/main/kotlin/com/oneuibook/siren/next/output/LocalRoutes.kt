@@ -45,6 +45,7 @@ class LocalRoutes(
     @Volatile var preferredId: Int? = null
         private set
 
+    private val bt = BtForms(appContext)
     private var started = false
     /** The system route the sound was asked to go to and has not reached yet, and what was picked. */
     private var moving: Outputs.Route? = null
@@ -61,7 +62,8 @@ class LocalRoutes(
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) {
             // (a newly connected output takes the sound, as the system does with its own choice: "this phone", picked
             // yesterday, must not keep the on-device songs on the speaker with headphones just put on)
-            if (preferredId != null && added.orEmpty().any { d -> kindOf(d.type).let { it != null && it != OutputDevice.Kind.THIS_PHONE } }) letGo()
+            // (12-27: one of a type Siren does not know too, which a later Android may have)
+            if (preferredId != null && added.orEmpty().any { it.type !in INNER }) letGo()
             read()
         }
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) = read()
@@ -105,7 +107,18 @@ class LocalRoutes(
         // (a preferred output that went away is let go: the player follows the system again)
         preferredId?.let { id -> if (devs.none { it.id == id }) letGo() }
         val own = if (preferredId != null && localSong()) ownRoute(devs)?.let { r -> routes.firstOrNull { it == r } ?: routes.firstOrNull { Outputs.same(it, r) } ?: r } else null
-        _now.value = Now(routes, own ?: if (seen != null) seen.selected ?: routes.firstOrNull { it.kind == OutputDevice.Kind.THIS_PHONE } else current(routes))
+        _now.value = Now(routes.map(bt::told), (own ?: if (seen != null) seen.selected ?: unnamed(routes) else current(routes))?.let(bt::told).let(::toCar))
+    }
+
+    /** Android Auto is on ([com.oneuibook.siren.next.car.Car.on]): what would be the phone's speaker is the car. */
+    var inCar = false
+        set(v) { if (field != v) { field = v; read() } }
+
+    private fun toCar(r: Outputs.Route?): Outputs.Route? = when {
+        !inCar -> r
+        r == null -> Outputs.Route(0, "", OutputDevice.Kind.THIS_PHONE, form = Outputs.Form.CAR)
+        r.kind == OutputDevice.Kind.THIS_PHONE -> r.copy(form = Outputs.Form.CAR)
+        else -> r
     }
 
     /** Where the on-device song goes: what its player says while it plays (3.7.4: never just the pick), else the pick. */
@@ -262,21 +275,31 @@ class LocalRoutes(
         }) + "; plays to " + kindName(_now.value.current) + (if (preferredId != null) ", on-device songs sent there" else "")
     }
 
+    /** The output the system says media plays to (Android 13+). */
+    private fun heard(): AudioDeviceInfo? {
+        if (Build.VERSION.SDK_INT < 33) return null
+        val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+        return runCatching { am.getAudioDevicesForAttributes(attrs).firstOrNull() }.getOrNull()
+    }
+
+    /**
+     * 12-27: the system's route list has fewer types than its audio outputs (none for Android 17's LE hearing aids): where
+     * it plays to one that says no known type, the audio output tells what it is.
+     */
+    private fun unnamed(routes: List<Outputs.Route>): Outputs.Route? =
+        heard()?.let { route(it) }?.let { r -> routes.firstOrNull { Outputs.same(it, r) } ?: r } ?: routes.firstOrNull { it.kind == OutputDevice.Kind.THIS_PHONE }
+
     /** The route media plays to: the system's answer on Android 13+, before that the likeliest by kind. */
     private fun current(routes: List<Outputs.Route>): Outputs.Route? {
-        if (Build.VERSION.SDK_INT >= 33) {
-            val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
-            val d = runCatching { am.getAudioDevicesForAttributes(attrs).firstOrNull() }.getOrNull()
-            if (d != null) return route(d) ?: routes.firstOrNull { it.kind == OutputDevice.Kind.THIS_PHONE }
-        }
+        heard()?.let { d -> return route(d) ?: routes.firstOrNull { it.kind == OutputDevice.Kind.THIS_PHONE } }
         val order = listOf(OutputDevice.Kind.BLUETOOTH, OutputDevice.Kind.USB, OutputDevice.Kind.WIRED, OutputDevice.Kind.THIS_PHONE)
         return order.firstNotNullOfOrNull { k -> routes.firstOrNull { it.kind == k } }
     }
 
     private fun route(d: AudioDeviceInfo): Outputs.Route? {
-        val kind = kindOf(d.type) ?: return null
+        val kind = kindOf(d) ?: return null
         val name = if (kind == OutputDevice.Kind.THIS_PHONE) "" else d.productName?.toString().orEmpty().trim()
-        return Outputs.Route(d.id, name, kind)
+        return Outputs.Route(d.id, name, kind, form = formOf(d.type))
     }
 
     companion object {
@@ -313,10 +336,28 @@ class LocalRoutes(
             OutputDevice.Kind.SIREN -> "siren"
         }
 
+        /**
+         * What Android has for its own use, nothing the user put on: a call's way, the screen being recorded, the phone as
+         * another phone's headset.
+         */
+        private val INNER = setOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,
+            AudioDeviceInfo.TYPE_TELEPHONY, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_REMOTE_SUBMIX, AudioDeviceInfo.TYPE_BUS,
+            AudioDeviceInfo.TYPE_FM, AudioDeviceInfo.TYPE_BLE_CENTRAL, AudioDeviceInfo.TYPE_BLE_CENTRAL_BROADCAST)
+
+        /** A Bluetooth device's address, whole or as Android tells it to an app that may not know it ("XX:XX:XX:XX:4E:5F"). */
+        private val BT_ADDRESS = Regex("([0-9A-Fa-fX]{2}:){5}[0-9A-Fa-f]{2}")
+
+        /** [d]'s kind by its type; one of a type Siren does not know is Bluetooth when its address is. */
+        fun kindOf(d: AudioDeviceInfo): OutputDevice.Kind? = kindOf(d.type)
+            ?: OutputDevice.Kind.BLUETOOTH.takeIf { d.type !in INNER && runCatching { BT_ADDRESS.matches(d.address) }.getOrDefault(false) }
+
+        /** What the type itself says a Bluetooth output is. */
+        fun formOf(type: Int): Outputs.Form = if (type == AudioDeviceInfo.TYPE_BLE_SPEAKER) Outputs.Form.SPEAKER else Outputs.Form.UNSAID
+
         fun kindOf(type: Int): OutputDevice.Kind? = when (type) {
             AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> OutputDevice.Kind.THIS_PHONE
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER,
-            AudioDeviceInfo.TYPE_BLE_BROADCAST, AudioDeviceInfo.TYPE_HEARING_AID -> OutputDevice.Kind.BLUETOOTH
+            AudioDeviceInfo.TYPE_BLE_BROADCAST, AudioDeviceInfo.TYPE_HEARING_AID, AudioDeviceInfo.TYPE_BLE_HEARING_AID -> OutputDevice.Kind.BLUETOOTH
             AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_LINE_ANALOG -> OutputDevice.Kind.WIRED
             AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY -> OutputDevice.Kind.USB
             else -> null

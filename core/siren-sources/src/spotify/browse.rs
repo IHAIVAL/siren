@@ -185,11 +185,12 @@ fn list_of(kind: &str) -> Option<&'static str> {
         "track" => Some("/me/tracks"),
         "album" => Some("/me/albums"),
         "artist" => Some("/me/following?type=artist"),
+        "playlist" => Some("/me/playlists"),
         _ => None,
     }
 }
 
-/// The kind (track, album, artist) and ids of a like, save or follow; None: another change.
+/// The kind (track, album, artist, playlist) and ids of a like, save or follow; None: another change.
 fn saved_change(method: &str, path: &str) -> Option<(String, Vec<String>)> {
     if !["PUT", "DELETE"].contains(&method) {
         return None;
@@ -233,6 +234,8 @@ fn saved_change(method: &str, path: &str) -> Option<(String, Vec<String>)> {
 pub struct Said {
     pub version: u64,
     pub json: Arc<str>,
+    /// Spotify was asked and could not answer: this is the kept answer, past its time.
+    pub old: bool,
 }
 
 #[derive(Clone)]
@@ -394,7 +397,11 @@ impl Browse {
 
     fn put(&self, path: &str, at: i64, json: Arc<str>) -> Said {
         let version = self.versions.fetch_add(1, Relaxed);
-        let said = Said { version, json };
+        let said = Said {
+            version,
+            json,
+            old: false,
+        };
         let saved = Saved { at, said: said.clone() };
         lock(&self.memory).insert(path.to_owned(), saved);
         said
@@ -468,6 +475,7 @@ impl Browse {
         (!is_web_hollow(path, &o)).then(|| Said {
             version: 0,
             json: json.into(),
+            old: false,
         })
     }
 
@@ -552,6 +560,7 @@ impl Browse {
             return Ok(Said {
                 version: 0,
                 json: answer.written().into(),
+                old: false,
             });
         }
         let s = self.kept(path);
@@ -593,7 +602,11 @@ impl Browse {
                 there = flight.came.wait(there).unwrap_or_else(PoisonError::into_inner);
             }
         };
-        answer.or_else(|e| s.or_else(|| self.last_kept(path)).ok_or(e))
+        answer.or_else(|e| {
+            s.or_else(|| self.last_kept(path))
+                .map(|s| Said { old: true, ..s })
+                .ok_or(e)
+        })
     }
 
     /// One answer from the network: the web player first, its page waited for (the screen shows what is kept meanwhile),
@@ -892,7 +905,7 @@ fn remove_from(page: &Value, ids: &[String], kind: &str) -> Value {
 fn insert_into(page: &Value, things: &[Value], kind: &str, stamp: &str) -> Value {
     on_list(page, |list, items| {
         let row = |x: &Value| match kind {
-            "artist" => x.clone(),
+            "artist" | "playlist" => x.clone(),
             _ => Object::new().put("added_at", stamp).put(kind, x.clone()).into(),
         };
         let all = things.iter().map(row).chain(items.iter().cloned()).collect();

@@ -18,6 +18,7 @@ import com.oneuibook.siren.next.core.ffi.LinkShell
 import com.oneuibook.siren.next.core.ffi.OwnerTook
 import com.oneuibook.siren.next.core.ffi.OwnerWord
 import com.oneuibook.siren.next.core.ffi.Pairing
+import com.oneuibook.siren.next.core.ffi.Typed
 import com.oneuibook.siren.next.core.ffi.Parcel
 import com.oneuibook.siren.next.core.ffi.Peer
 import com.oneuibook.siren.next.core.ffi.PhoneSong
@@ -42,6 +43,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -73,20 +75,32 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     val lent = LentSongs(File(app.filesDir, LentSongs.FILE), app.io)
     private val parcelFlow = MutableStateFlow<List<Parcel>>(emptyList())
 
-    private val peerFlow = MutableStateFlow<List<Peer>>(emptyList())
+    internal val peerFlow = MutableStateFlow<List<Peer>>(emptyList())
     private val runningFlow = MutableStateFlow(false)
     private val pairingFlow = MutableStateFlow<Pairing>(Pairing.Idle)
+    private val problemFlow = MutableStateFlow("")
 
     /** The user's other Sirens reachable now (the output list, Settings > 내 Siren 기기). */
     override val peers: StateFlow<List<Peer>> = peerFlow
-    private val known = Friends(prefs)
+    internal val known = Friends(prefs) { wall() }
     /** Whose a player on Spotify Connect is, in reach over the link or not ([Outputs.friendOf]). */
     val friends: StateFlow<List<Friend>> = known.all
+    /** The user's devices that were in reach not long ago, and what is known of them while they are not. */
+    val met: StateFlow<List<Met>> = known.met
+    internal val reachFlow = MutableStateFlow(Reach())
+    val reach: StateFlow<Reach> = reachFlow
+    /** Where the others can dial this device, as it is typed there ([reachAt]); null: they can't. */
+    val address: String? get() = reachFlow.value.port.takeIf { it > 0 }?.let { port -> runCatching { host.address }.getOrNull()?.hostAddress?.let { "$it:$port" } }
+    /** What became of the address typed last. */
+    val typed: StateFlow<Typed> get() = typedFlow
+    internal val typedFlow = MutableStateFlow<Typed>(Typed.Idle)
     override fun glyph(peer: Peer) = Outputs.sirenGlyph(peer.form)
     /** Looking for and talking to the others now. */
     val running: StateFlow<Boolean> = runningFlow
     /** What the pairing rows show. */
     val pairing: StateFlow<Pairing> = pairingFlow
+    /** [problem] as it changes. */
+    val problems: StateFlow<String> = problemFlow
 
     val remote = Remote()
     /** The user's sign-ins to their other devices, and from them. */
@@ -101,8 +115,19 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     private fun secret(): ByteArray? =
         SecureVault.get(prefs, PREF_SECRET)?.let { runCatching { Base64.decode(it, Base64.NO_WRAP) }.getOrNull() }?.takeIf { it.isNotEmpty() }
             ?: code()?.toByteArray()
-    /** In a group: made here or paired with another device. */
-    fun paired(): Boolean = secret() != null
+    /** The two kept values, sealed as they lie there, that [paired] last found a group in (never what is in them). */
+    @Volatile private var pairedBy: Pair<String?, String?>? = null
+    /**
+     * In a group: made here or paired with another device. The settings' first page asks on every drawing and the link each time the app
+     * comes to the front, and opening the secret goes through the Keystore (docs/STUTTER_ROUND5_PLAN.md W3): values it was found in once
+     * are not opened again.
+     */
+    fun paired(): Boolean {
+        val kept = prefs.getString(PREF_SECRET, null) to prefs.getString(PREF_CODE, null)
+        if (kept == pairedBy) return true
+        if (kept.first == null && kept.second == null) return false
+        return (secret() != null).also { if (it) pairedBy = kept }
+    }
     fun name(): String = prefs.getString(PREF_NAME, null)?.takeIf { it.isNotBlank() } ?: host.name()
     /** What went wrong on the network last, for the settings page and the self test ("" fine). */
     val problem: String get() = core.now().problem
@@ -168,6 +193,11 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     /** "새 그룹 만들기": a new secret here; every other device must be paired again. */
     fun newGroup() = core.newGroup()
 
+    /** "주소로 연결": [typed] is the [address] another device shows. False: that is none. */
+    fun reachAt(typed: String): Boolean = core.reachAt(typed.wire())
+    /** The page that showed what became of it is left. */
+    fun typedSeen() = core.typedSeen()
+
     // ---------------------------------------------------------------- running
 
     fun install() {
@@ -178,7 +208,8 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         app.net.lendFrom(core)
         scope.launch { app.store.state.collect { core.stateChanged(); showTold() } }
         scope.launch { peerFlow.collect { showTold() } }
-        wake()
+        // (the first answer to [paired] is opened off the screen's thread, before anything asks for it there)
+        scope.launch { withContext(Dispatchers.Default) { paired() }; wake() }
     }
 
     private val told = ToldQuality()
@@ -233,7 +264,9 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     override fun parcelsSeen() = core.parcelsSeen()
 
     /** What the device whose song [s] is, is called. */
-    fun lenderName(s: LocalSong): String? = s.lender?.let { id -> peers.value.firstOrNull { it.id == id }?.name ?: lent.nameOf(id) }
+    fun lenderName(s: LocalSong): String? = s.lender?.let { id ->
+        peers.value.firstOrNull { it.id == id }?.name ?: lent.nameOf(id) ?: known.all.value.firstOrNull { it.id == id }?.name
+    }
 
     /** [s] can't be had: its device is not in reach. True: said; false: it is no other device's song. */
     fun sayAway(s: LocalSong): Boolean {
@@ -272,6 +305,13 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
 
         /** A shared playlist started while a remote; false: this device is none, and it is to play here. */
         fun playMixed(pl: UnifiedPlaylists.Playlist, index: Int, shuffle: Boolean): Boolean = core.playShared(pl.wire(), index, shuffle)
+        /** How loud the device playing is, 0–100; -1: it does not say, or this device is no remote. */
+        val volume: Int get() = volumeFlow.value
+        internal val volumeFlow = MutableStateFlow(-1)
+        /** [volume] as it changes. */
+        val volumes: StateFlow<Int> = volumeFlow
+        /** It is made so loud: shown here at once, and sent now and then while it is moved. */
+        fun setVolume(percent: Int) = core.far(Far.Volume(percent))
         /** No longer a remote; [tell]: the other device is told it is not watched any more. */
         fun end(tell: Boolean) = core.endRemote(tell)
     }
@@ -280,6 +320,9 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     fun jump(i: Int) = core.jump(i)
 
     // ---------------------------------------------------------------- what the core asks
+
+    /** Another device is this one's remote, so [LinkHost.followVolume] is on. */
+    private var watched = false
 
     private inner class Shell : LinkShell {
         override fun wall() = this@Link.wall()
@@ -294,6 +337,8 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         override fun about() = About(name().wire(), host.form.name, BuildConfig.VERSION_NAME, host.spotifyDevice.wire(), host.spotifyName.wire())
         override fun spotifyQuality() = Quality.ofSpotify()?.core()
         override fun spotifyVolume() = host.spotify.ownVolume
+        override fun volume() = host.volume
+        override fun setVolume(pct: Int) = host.setVolume(pct)
         override fun secret() = this@Link.secret()
         override fun keepSecret(secret: ByteArray) {
             SecureVault.put(prefs, PREF_SECRET, Base64.encodeToString(secret, Base64.NO_WRAP))
@@ -301,6 +346,11 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             known.forget()
             prefs.edit().putBoolean(PREF_ON, true).apply()
         }
+        override fun remembered() = prefs.getString(PREF_REMOTE, null).orEmpty()
+        override fun remember(remote: String) { prefs.edit().apply { if (remote.isEmpty()) remove(PREF_REMOTE) else putString(PREF_REMOTE, remote) }.apply() }
+
+        override fun places() = prefs.getString(PREF_PLACES, null).orEmpty()
+        override fun keepPlaces(places: String) = prefs.edit().putString(PREF_PLACES, places).apply()
 
         override fun announce(what: Service, name: String, port: UShort) = names.announce(what, name, port.toInt())
         override fun look(what: Service) = names.look(what)
@@ -310,7 +360,11 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         override fun say(n: LinkNote) = say(when (n) {
             is LinkNote.HandFailed -> app.getString(R.string.link_hand_failed, n.name)
             LinkNote.NothingPlayable -> app.getString(R.string.link_nothing_playable)
+            is LinkNote.Missing -> app.getString(R.string.link_songs_missing, n.songs.toInt())
+            is LinkNote.Cut -> app.getString(R.string.link_queue_cut, n.kept.toInt(), n.total.toInt())
             is LinkNote.Lost -> app.getString(R.string.link_lost, n.name)
+            is LinkNote.CameBack -> app.getString(R.string.link_came_back, n.name)
+            is LinkNote.NotThere -> app.getString(R.string.link_not_there, n.name)
             is LinkNote.Parcel -> wordsOf(app, n.parcel)
         })
         override fun changed() {
@@ -323,11 +377,23 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             val spoke = peerFlow.value != n.peers
             peerFlow.value = n.peers
             if (spoke) host.spotify.ownerSpoke()
-            if (before != after) app.net.lendersChanged((after - before).isNotEmpty())
+            if (before != after) {
+                app.net.lendersChanged((after - before).isNotEmpty())
+                // (the song made ready to follow was the next that could be had before)
+                main.post { app.local.queueChanged() }
+            }
             runningFlow.value = n.running
+            reachFlow.value = Reach(n)
+            typedFlow.value = n.typed
             pairingFlow.value = n.pairing
+            problemFlow.value = n.problem
             handover.told(n.passing, n.taking)
             remote.leftFlow.value = n.left
+            remote.volumeFlow.value = n.volume
+            if (watched != n.watched) {
+                watched = n.watched
+                host.followVolume(if (n.watched) ({ core.volumeChanged() }) else null)
+            }
             if (nextId != null) main.post { renew() }
         }
         override fun file(id: String): PhoneSong? = app.library.byId()["local:$id"]?.takeIf(app.local.playable)?.core()
@@ -371,9 +437,14 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         const val PREF_SECRET = "link_secret"
         const val PREF_ID = "link_id"
         const val PREF_NAME = "link_name"
+        /** The device this one is the remote of, for when the app is opened again. */
+        private const val PREF_REMOTE = "link_remote"
+        private const val PREF_PLACES = "link_places"
         const val PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
         /** Half-fetched files of songs sent here (in the cache). */
         const val PARTS = "link_songs"
+        /** How [problem] begins when another device's clock is too far off to be heard (the core's word for it). */
+        const val CLOCK = "clock"
         private const val AWAY_MS = 5_000L
 
         private fun validId(id: String) = id.length in 8..32 && id.all { it.isLetterOrDigit() }

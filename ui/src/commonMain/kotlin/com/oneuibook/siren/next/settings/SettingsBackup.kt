@@ -60,8 +60,10 @@ class SettingsBackup(
         private val OWN = setOf(
             // Siren 링크: two devices with one id take each other for themselves, and neither lists the other
             "link_id", "link_name",
-            // the devices of its group, as they told of themselves
-            "link_friends",
+            // the device it is the remote of
+            "link_remote",
+            // the devices of its group, as they told of themselves, when it was last the same as one of them, and where each was
+            "link_friends", "link_met", "link_synced", "link_places",
             // whether this PC waits for others to come to it (it opens a port, and Windows asks about that)
             "link_listen",
             // whether this device looks as the others do, and when each look was set here
@@ -79,6 +81,10 @@ class SettingsBackup(
             *Fonts.OWN.toTypedArray(),
             // the permission was refused on this phone
             "output_nearby_denied",
+            // Spotify 무손실 (the phone's own code: its names are held to these by LosslessRowTest): when its age was told, and whether a song ever came lossless to this phone
+            "lossless_age_told", "lossless_came",
+            // (and its switch: the program, the key and the account are on this phone alone)
+            "spotify_lossless", "spotify_lossless_id", "spotify_lossless_even",
         )
         /** The same by the start of the name: the phone's queue, Spotify's limits, what its web page last asked, how often sign-ins went over. */
         private val OWN_START = listOf("lq_", "api_day", "rate_", "open_hash_", "open_vars_", "handover_")

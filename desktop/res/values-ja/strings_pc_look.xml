@@ -11,5 +11,4 @@
     <string name="pc_badge_rainbow_note">音質の文字に淡い虹色が流れます。</string>
     <string name="pc_art_change_note">ウィンドウ全体のプレーヤーと右のパネルで、カバーが切り替わる様子です。Canvas、動くカバー、動画がある曲はそのままクロスフェードします。</string>
     <string name="pc_art_change_again">もう一度見る</string>
-    <string name="pc_card_face_note">ウィンドウ全体のプレーヤーの操作部です。文字だけは板なしで絵の上に直接置かれ、カバーの光はガラス板にカバーの色が広がります。このPCだけで変わり、スマホはそのままです。</string>
 </resources>

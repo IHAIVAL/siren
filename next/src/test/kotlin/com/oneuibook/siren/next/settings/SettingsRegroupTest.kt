@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,8 +24,10 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.Fixtures
 import com.oneuibook.siren.next.layout.StripShow
+import com.oneuibook.siren.next.layout.PcView
 import com.oneuibook.siren.next.layout.WindowSpec
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -98,6 +101,7 @@ class SettingsRegroupTest {
             v.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 60, android.view.MotionEvent.ACTION_UP, c.x, c.y, 0))
             settle()
         }
+        fun boxOf(text: String) = nodes().first { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } }.let { androidx.compose.ui.geometry.Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
         private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
     }
 
@@ -311,5 +315,66 @@ class SettingsRegroupTest {
         // (taken down whole: a composition left running keeps asking for frames in the next test)
         ctl.pause().stop().destroy()
         ShadowLooper.idleMainLooper()
+    }
+
+    /** User 2027-01-02 "cider처럼 pc보기를 끄기 오토 강제로": three choices in the place of the foldables' switch, where a window can have it, however it is held. */
+    @Test fun pcViewIsThreeChoicesOnTheBarsPage() {
+        val f = Fixtures("regroup_fold")
+        val win = androidx.compose.runtime.mutableStateOf(WindowSpec(873f, 750f))
+        pcView(f.model.prefs, null)
+        val ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup(); val act = ctl.get()
+        try {
+            act.setContent { CompositionLocalProvider(LocalPreviewHost provides PreviewHost(win.value, false)) { SettingsPage(f.model, actions, "navbar", androidx.compose.foundation.layout.PaddingValues()) } }
+            val s = Shown(act); s.settle()
+            val name = act.getString(R.string.pc_view)
+            assertTrue(name in s.texts()); assertTrue(act.getString(R.string.pc_view_note) in s.texts())
+            fun now() = Looks.pcView(win.value.displayLong, win.value.displayShort)
+            assertEquals("a foldable whose switch was off", PcView.OFF, now())
+            for ((pick, view) in listOf(R.string.pc_view_always to PcView.ALWAYS, R.string.pc_view_auto to PcView.AUTO, R.string.pc_view_off to PcView.OFF)) {
+                s.tap(act.getString(pick)); assertEquals("at once", view, now()); assertEquals("and kept", view.key, f.model.prefs.getString(Looks.PC_VIEW, null))
+            }
+            for ((w, there) in listOf(WindowSpec(704f, 933f) to true, WindowSpec(1244f, 779f) to true, WindowSpec(411f, 891f) to false, WindowSpec(905f, 369f) to false, WindowSpec(751f, 475f) to false)) {
+                win.value = w; s.settle(); assertEquals("${w.w} x ${w.h}", there, name in s.texts())
+            }
+        } finally {
+            pcView(f.model.prefs, null)
+            ctl.pause().stop().destroy(); ShadowLooper.idleMainLooper()
+        }
+    }
+
+    /** It is one row ("한줄에 토글로 합치기"): its three stand beside the name; under it, all across, where there is no room for them (a narrow window, large letters). */
+    @Test fun aRowThatPicksHasItsChoicesBesideItsNameOrUnderIt() {
+        for ((w, scale, aside) in listOf(Triple(668f, 1f, true), Triple(668f, 1.6f, true), Triple(324f, 1f, false), Triple(324f, 1.6f, false), Triple(324f, 2f, false))) {
+            val ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup(); val act = ctl.get()
+            try {
+                act.setContent { val d = androidx.compose.ui.platform.LocalDensity.current
+                    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, scale)) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.requiredWidth(w.dp)) {
+                        PickRow(com.oneuibook.siren.next.browse.BIcon.COLUMN, act.getString(R.string.pc_view), act.getString(R.string.pc_view_note), listOf(R.string.pc_view_off, R.string.pc_view_auto, R.string.pc_view_always), 1) { } } } }
+                val s = Shown(act); s.settle(); val what = "$w, $scale"
+                val name = s.boxOf(act.getString(R.string.pc_view)); val note = s.boxOf(act.getString(R.string.pc_view_note)); val three = listOf(R.string.pc_view_off, R.string.pc_view_auto, R.string.pc_view_always).map { s.boxOf(act.getString(it)) }
+                assertEquals("$what: one line $three", 1, three.map { Math.round(it.center.y) }.toSet().size)
+                for ((a, b) in three.zipWithNext()) assertTrue("$what: $a $b", a.right < b.left)
+                if (aside) assertTrue("$what: beside $name $note $three", three[0].left > maxOf(name.right, note.right) && three[0].center.y in name.top..note.bottom)
+                else assertTrue("$what: under $note $three", three[0].top > note.bottom)
+            } finally { ctl.pause().stop().destroy(); ShadowLooper.idleMainLooper() }
+        }
+    }
+
+    /** The update changes nobody's screen: whoever had the foldables' switch on has 자동, who had it off or never saw it what their screen had; a new user has 자동. */
+    @Test fun whatAUserHadGoesOnInPcView() {
+        val p = Fixtures("regroup_fold").model.prefs; val fold = 872.7f to 749.9f; val tablet = 1244f to 779f
+        fun on(d: Pair<Float, Float>) = Looks.pcView(d.first, d.second)
+        try {
+            pcView(p, null); assertEquals(PcView.OFF, on(fold)); assertEquals(PcView.AUTO, on(tablet))
+            p.edit().putBoolean(Looks.FOLD_COLUMN, false).commit(); Looks.load(p); assertEquals(PcView.OFF, on(fold)); assertEquals(PcView.AUTO, on(tablet))
+            p.edit().putBoolean(Looks.FOLD_COLUMN, true).commit(); Looks.load(p); assertEquals(PcView.AUTO, on(fold)); assertEquals(PcView.AUTO, on(tablet))
+            // (chosen once, the old switch says nothing more)
+            Looks.setPcView(p, PcView.OFF); Looks.load(p); assertEquals(PcView.OFF, on(fold)); assertEquals(PcView.OFF, on(tablet)); assertFalse(p.contains(Looks.FOLD_COLUMN))
+            // (the very first start, and a later one)
+            pcView(p, null); p.edit().putString(News.PREF_SEEN, "3.15").commit(); Tour.firstStart(p); assertEquals("had the app before", PcView.OFF, on(fold))
+            p.edit().remove(News.PREF_SEEN).commit(); Tour.firstStart(p); assertEquals(PcView.AUTO, on(fold))
+            // (a phone's backup has it)
+            assertTrue(SettingsBackup.allowed(Looks.PC_VIEW, PcView.AUTO.key))
+        } finally { p.edit().remove(News.PREF_SEEN).commit(); pcView(p, null) }
     }
 }

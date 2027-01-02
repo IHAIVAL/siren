@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,11 +46,14 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,23 +93,27 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val ctx = LocalContext.current
     val title = stringResource(when (page) {
         GIVE -> R.string.handover_give; TAKE -> R.string.handover_take; "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
-        "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
+        "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback; PAGE_HOME_COUNTS -> R.string.home_counts; PAGE_HOME_HIDDEN -> R.string.home_hidden
         "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover; "look_text" -> R.string.set_text
-        "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check
-        "output_test" -> R.string.output_test; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "watch" -> com.oneuibook.siren.next.watch.Watch.title ?: R.string.tab_settings; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; "licenses" -> R.string.licenses; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
+        "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check; PAGE_LOSSLESS -> R.string.sol_title
+        "output_test" -> R.string.output_test; "buds_trial" -> R.string.buds_trial; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "watch" -> com.oneuibook.siren.next.watch.Watch.title ?: R.string.tab_settings; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; "licenses" -> R.string.licenses; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
     })
     // (3.7.0 S4: 플레이어 화면's preview, held still over the list or at its left; none while the player itself is beside)
     val preview = page == "look_player" && ctx.applicationContext is com.oneuibook.siren.next.SirenApp && LocalPreviewHost.current?.beside != true
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
-    val pageW = com.oneuibook.siren.next.browse.LocalPageW.current.takeIf { it > 0f } ?: conf.screenWidthDp.toFloat()
+    val pageOr: (Float) -> Float = { w -> if (w > 0f) w else conf.screenWidthDp.toFloat() }
     val pageH = com.oneuibook.siren.next.browse.LocalWin.current?.h ?: conf.screenHeightDp.toFloat()
     val license = remember(page) { if (page.startsWith(Licenses.PAGE)) page.removePrefix(Licenses.PAGE) else null }
     val text = remember(license) { license?.let { Licenses.pieces(ctx, it) } }
     // (3.19.0: the board of home's rows takes its cards along the page's list, and home itself stands beside it where there is room)
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    val home = if (page == "content" || page == "look_home") rememberHomeBoard(m, list, pageW, pageH) else null
+    val home = if (page == "content" || page == "look_home") rememberHomeBoard(m, list, com.oneuibook.siren.next.browse.byPageW { pageOr(it) }, pageH) else null
+    // (0 without a preview, so that nothing is composed for a width no preview goes by)
+    val pinned = preview || home?.wide == true
+    val band = com.oneuibook.siren.next.browse.byPageW { if (pinned) PlayerPreviewSize.band(pageOr(it), pageH) else 0f }
+    val column = com.oneuibook.siren.next.browse.byPageW { if (pinned) PlayerPreviewSize.column(pageOr(it)) else 0f }
     PageFrame(license?.let { Licenses.title(ctx, it) } ?: title, padding, state = list, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null,
-        pinTop = PlayerPreviewSize.band(pageW, pageH).dp, pinStart = PlayerPreviewSize.column(pageW).dp,
+        pinTop = band.dp, pinStart = column.dp,
         pin = if (preview) ({ PlayerPreview(Modifier.fillMaxSize()) }) else if (home?.wide == true) ({ HomePreview(m, a, home) }) else null) {
         if (text != null) licenseText(text)
         else item(key = page) {
@@ -122,10 +131,13 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "look_text" -> TextSettings(m)
                     "navbar" -> NavBar(m)
                     "content", "look_home" -> HomeLook(m, a, home!!)
+                    PAGE_HOME_COUNTS -> HomeCountsPage(m)
+                    PAGE_HOME_HIDDEN -> HomeHiddenPage(m)
                     "playback" -> Playback(m)
                     "sound" -> SoundSettings(m)
                     "sound_dsp" -> SoundDspSettings(m)
                     "signal_path" -> SignalPathPage()
+                    PAGE_LOSSLESS -> LosslessPage(m)
                     "storage" -> Storage(m, a)
                     "lyrics" -> LyricsSettings(m, a)
                     "scrobble" -> ScrobbleSettings(m)
@@ -149,6 +161,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     // (music servers: docs/NETWORK_SOURCES_PLAN.md 10)
                     "net" -> NetSettings(m)
                     "output_test" -> OutputTestPage()
+                    "buds_trial" -> BudsTrialPage()
                     else -> if (page.startsWith(EDIT)) NetServerPage(m, page.removePrefix(EDIT)) else Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -228,6 +241,10 @@ private fun Main(m: BrowseModel) {
             var alone by remember { mutableStateOf(car.alone) }
             Toggle(BIcon.DEVICE, stringResource(R.string.car_alone), alone) { alone = it; car.alone = it }
         }
+        // (01-02, "갤럭시 버즈 루프": which sign of a silent Siren pulls the Buds over, one at a time)
+        if (BuildConfig.TEST_APP) GroupRow(stringResource(R.string.buds_trial), BIcon.HEADPHONES, onClick = { go("buds_trial") })
+        // (docs/SOLOIST_PHONE_SIREN_PLAN.md 8.1: does a Linux program run here; the release build has nothing of it)
+        if (BuildConfig.TEST_APP) LinuxCheckRow()
         // (12-25, battery: the hidden Spotify player rests while nothing plays on it; to be tried on the phone first)
         if (BuildConfig.TEST_APP) {
             val prefs = m.prefs
@@ -251,6 +268,28 @@ private fun Main(m: BrowseModel) {
                 com.oneuibook.siren.next.ci.LyricsProbe.autoDone.value = false
                 runCatching { ctx.startActivity(Intent.createChooser(send, name)) }
             })
+            // (docs/STUTTER_ROUND5_PLAN.md W5: the lyrics opened and closed by the app itself, one thing of the picture left out at
+            // a time, some 3 minutes; the record above then has a line for each. Test builds only)
+            if (BuildConfig.TEST_APP) (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.let { app ->
+                val trial = com.oneuibook.siren.next.ci.WayTrial
+                val can = app.lyrics.lyrics.collectAsState().value.let { trial.ready(app) }
+                GroupRow(stringResource(R.string.way_trial), BIcon.WAVE, stringResource(when {
+                    trial.endedWhole == com.oneuibook.siren.next.ci.WayTrial.End.DONE -> R.string.way_trial_done
+                    trial.endedWhole == com.oneuibook.siren.next.ci.WayTrial.End.STOPPED -> R.string.way_trial_stopped
+                    can -> R.string.way_trial_idle
+                    else -> R.string.way_trial_none
+                }), { if (trial.ready(app) && com.oneuibook.siren.next.ci.GraphicsCheck.now == com.oneuibook.siren.next.ci.GraphicsCheck.Now.IDLE) trial.start() })
+                // (docs/PROGRESS.md "그래픽 확인": the graphics room compared with and without, in a process begun anew, then Vulkan opened in one of its own)
+                val check = com.oneuibook.siren.next.ci.GraphicsCheck
+                GroupRow(stringResource(R.string.graphics_check), BIcon.WAVE, stringResource(when {
+                    check.now != com.oneuibook.siren.next.ci.GraphicsCheck.Now.IDLE -> R.string.graphics_check_now
+                    check.done -> R.string.way_trial_done
+                    else -> R.string.graphics_check_idle
+                }), { check.press(app) })
+                // (docs/FULL_SPEC_PLAN.md F2: every other start without the empty frame; the record keeps each start's first ways)
+                var turns by remember { mutableStateOf(com.oneuibook.siren.next.GraphicsRoom.turns(ctx)) }
+                Toggle(BIcon.WAVE, stringResource(R.string.room_turns), turns) { turns = it; com.oneuibook.siren.next.GraphicsRoom.setTurns(ctx, it) }
+            }
             // (3.15.0, number 3 of the ideas of 12-23: one of the player's suspects off at a time; each movement's line in
             // the record says without what it was made, so one record compares them. All back once it is shared)
             com.oneuibook.siren.next.look.Without.entries.forEach { w ->
@@ -320,6 +359,7 @@ internal fun withoutLabel(w: com.oneuibook.siren.next.look.Without): String = st
     com.oneuibook.siren.next.look.Without.CARD_GLASS -> R.string.without_card_glass
     com.oneuibook.siren.next.look.Without.BAR_GLASS -> R.string.without_bar_glass
     com.oneuibook.siren.next.look.Without.STRIP_GLASS -> R.string.without_strip_glass
+    com.oneuibook.siren.next.look.Without.LIVE_MIRROR -> R.string.without_live_mirror
 })
 
 /** (b68 K2, 2.0.1 T1) What the lyrics measurement switch [p] turns off, as Settings and the lyrics page name it. */
@@ -483,7 +523,26 @@ fun Option(title: String, checked: Boolean, onClick: () -> Unit) {
 /** A row with the switch. */
 @Composable
 fun Toggle(icon: BIcon, title: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    GroupRow(title, icon) { OneUiSwitch(on, onChange) }
+    GroupRow(title, icon) { OneUiSwitch(on, onChange = onChange) }
+}
+
+/** A row that picks one of a few short [names] at its end, a [note] under its title. Where the title has no room left beside them (a narrow window, large letters) they stand under it, across the row. */
+@Composable
+internal fun PickRow(icon: BIcon, title: String, note: String, names: List<Int>, picked: Int, onPick: (Int) -> Unit) {
+    Layout({
+        GroupRow(title, icon, note) { }
+        Chips(names, picked, Modifier.width(IntrinsicSize.Max), even = true, onPick = onPick)
+    }, Modifier.fillMaxWidth()) { ms, c ->
+        val end = 18.dp.roundToPx()
+        val own = ms[1].maxIntrinsicWidth(Constraints.Infinity)
+        val beside = c.maxWidth - own - end
+        val aside = beside >= ms[0].maxIntrinsicWidth(Constraints.Infinity) || beside >= (66.dp + 190.sp.toDp()).roundToPx()
+        val row = ms[0].measure(Constraints.fixedWidth(if (aside) beside else c.maxWidth))
+        val pick = ms[1].measure(if (aside) Constraints.fixedWidth(own) else Constraints.fixedWidth(c.maxWidth - 2 * end))
+        val gap = 8.dp.roundToPx()
+        if (aside) maxOf(row.height, pick.height + gap).let { h -> layout(c.maxWidth, h) { row.place(0, (h - row.height) / 2); pick.place(beside, (h - pick.height) / 2) } }
+        else layout(c.maxWidth, row.height + pick.height + gap) { row.place(0, 0); pick.place(end, row.height) }
+    }
 }
 
 @Composable
@@ -504,7 +563,7 @@ private fun Appearance(m: BrowseModel) {
 /** 바탕 and 진하기 (user's card 12-26, [Ground]); was the album wash's switch among 홈·탐색 화면 (user 12-01). */
 @Composable
 private fun Grounds(m: BrowseModel) {
-    val names = mapOf(Ground.COLOUR to R.string.ground_colour, Ground.NONE to R.string.ground_none)
+    val names = mapOf(Ground.PICTURE to R.string.ground_picture, Ground.COLOUR to R.string.ground_colour, Ground.NONE to R.string.ground_none)
     Group(stringResource(R.string.ground)) {
         names.entries.forEachIndexed { i, (g, name) -> if (i > 0) GroupSeparator(); Option(stringResource(name), g == Ground.now) { Ground.set(m.prefs, g) } }
     }
@@ -512,7 +571,7 @@ private fun Grounds(m: BrowseModel) {
     if (Ground.now == Ground.NONE) return
     Group(null) {
         GroupRow(stringResource(R.string.ground_strength), BIcon.SLIDERS, "${Ground.strength}%")
-        OneUiSlider(Ground.strength / Ground.FULL.toFloat(), 20, Modifier.padding(horizontal = 4.dp).testTag("ground_strength")) { Ground.setStrength(m.prefs, Math.round(it * Ground.FULL)) }
+        OneUiSlider(Ground.strength / Ground.FULL.toFloat(), 20, Modifier.padding(horizontal = 4.dp).testTag("ground_strength"), name = stringResource(R.string.ground_strength)) { Ground.setStrength(m.prefs, Math.round(it * Ground.FULL)) }
     }
     Caption(stringResource(R.string.ground_strength_note))
 }
@@ -530,7 +589,7 @@ internal fun AccentSwatches(m: BrowseModel, modifier: Modifier, gap: Dp) {
                 row.forEach { k ->
                     val sel = k == key
                     val col = m.app.accent(ctx, look.dark, k, m.coverAccent)
-                    Column(Modifier.weight(1f).pressable(Press.ICON, { m.app.setAccent(k) }).semantics { contentDescription = "accent:$k" }
+                    Column(Modifier.weight(1f).pressable(Press.ICON, { m.app.setAccent(k) }).testTag("accent:$k").semantics { selected = sel }
                         .padding(vertical = 4.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(44.dp).then(if (sel) Modifier.border(2.2.dp, col, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
                             val wheel = k == "album" && m.coverAccent == 0
@@ -565,7 +624,7 @@ internal fun Rgb(c: Int, set: (Int) -> Unit) {
         for ((shift, name) in listOf(16 to "R", 8 to "G", 0 to "B")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicText(name, Modifier.padding(start = 16.dp).size(16.dp), style = TextStyle(fontSize = 13.sp, color = look.text2))
-                OneUiSlider(((v shr shift) and 255) / 255f, 255, Modifier.weight(1f)) { x ->
+                OneUiSlider(((v shr shift) and 255) / 255f, 255, Modifier.weight(1f), name = name) { x ->
                     v = (v and (255 shl shift).inv()) or ((x * 255).toInt() shl shift) or 0xFF000000.toInt()
                     set(v)
                 }
@@ -585,6 +644,11 @@ private fun NavBar(m: BrowseModel) {
     Group(stringResource(R.string.nav_behavior)) {
         Toggle(BIcon.CHEVRON_UP, stringResource(R.string.nav_collapse), collapses) { nav.setCollapses(it) }
         Toggle(BIcon.LIST, stringResource(R.string.nav_names), Looks.navNames) { Looks.set(m.prefs, Looks.NAV_NAMES, it) }
+        // (user 2027-01-02 "cider처럼 pc보기를 끄기 오토 강제로 설정할수 있게", of three rows: "공간 낭비 아닌가? 한줄에 토글로 합치기"; asked where a window can have it)
+        LocalPreviewHost.current?.win?.takeIf(com.oneuibook.siren.next.layout.LibraryColumn::offered)?.let { win ->
+            PickRow(BIcon.COLUMN, stringResource(R.string.pc_view), stringResource(R.string.pc_view_note), listOf(R.string.pc_view_off, R.string.pc_view_auto, R.string.pc_view_always),
+                Looks.pcView(win.displayLong, win.displayShort).ordinal) { Looks.setPcView(m.prefs, com.oneuibook.siren.next.layout.PcView.entries[it]) }
+        }
     }
     Caption(stringResource(R.string.nav_collapse_note))
     Group(stringResource(R.string.nav_side)) {
@@ -762,8 +826,11 @@ private fun PlayerLook(m: BrowseModel) {
     }
     // (user 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로": off as it was)
     var panelExpand by remember { mutableStateOf(Looks.panelExpand) }
-    Group(null) { Toggle(BIcon.SIDEBAR, stringResource(R.string.panel_expand), panelExpand) { panelExpand = it; Looks.set(m.prefs, Looks.PANEL_EXPAND, it) } }
-    Caption(stringResource(R.string.panel_expand_note))
+    // (a tablet as wide as the library's column needs has no player beside the pages to widen; what is set stays)
+    if (com.oneuibook.siren.next.browse.LocalWin.current?.tablet != true) {
+        Group(null) { Toggle(BIcon.SIDEBAR, stringResource(R.string.panel_expand), panelExpand) { panelExpand = it; Looks.set(m.prefs, Looks.PANEL_EXPAND, it) } }
+        Caption(stringResource(R.string.panel_expand_note))
+    }
     // (3.16.0, docs/UNIFIED_GAPS_PLAN.md 5.3: on, also for those who are not signed in there)
     var infoYtm by remember { mutableStateOf(Looks.infoYtm) }
     Group(null) { Toggle(BIcon.INFO, stringResource(R.string.info_ytm), infoYtm) { infoYtm = it; Looks.set(m.prefs, Looks.INFO_YTM, it) } }
@@ -789,7 +856,7 @@ private fun ArtChangePage(m: BrowseModel) {
     var demoPlay by remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
         com.oneuibook.siren.next.ui.ArtChangeDemoStage(demoStyle, Looks.artChangePool, demoPlay,
-            modifier = Modifier.pressable(com.oneuibook.siren.next.browse.Press.BUTTON, { demoPlay++ }))
+            modifier = Modifier.pressable(com.oneuibook.siren.next.browse.Press.BUTTON, { demoPlay++ }, stringResource(R.string.a11y_play), tip = stringResource(R.string.a11y_play)))
     }
     Caption(stringResource(R.string.art_change_demo_hint))
     for (button in listOf(false, true)) {
@@ -1032,7 +1099,7 @@ private fun CanvasGroup(m: BrowseModel) {
             if (main) GroupSeparator()
             var pc by remember { mutableIntStateOf(if (main) Looks.canvasPosMain else Looks.canvasPosCover) }
             GroupRow(stringResource(if (main) R.string.canvas_pos_main else R.string.canvas_pos_cover), BIcon.VIDEO, "$pc %")
-            OneUiSlider(pc / 100f, 20, Modifier.padding(horizontal = 4.dp)) { t ->
+            OneUiSlider(pc / 100f, 20, Modifier.padding(horizontal = 4.dp), name = stringResource(if (main) R.string.canvas_pos_main else R.string.canvas_pos_cover)) { t ->
                 pc = Math.round(t * 20) * 5
                 Looks.setCanvasPos(m.prefs, main, pc)
             }

@@ -58,8 +58,9 @@ fun CoverFlight(f: Flight, m: Float, pane: LBox, alpha: Float, lift: () -> Float
             transformOrigin = TransformOrigin((f.cover.cx / pane.w).coerceIn(0f, 1f), (f.cover.cy / pane.h).coerceIn(0f, 1f))
         }.drawWithContent {
             if (f.whole || !cut) { drawContent(); return@drawWithContent }
-            // (the art's own frame, inside the rise: clipped outside it, the risen cover lost its edges on the first frame)
-            shape(f.cover, f.radius(m) / f.scale(m))
+            // (the art's own frame, inside the rise: clipped outside it, the risen cover lost its edges on the first frame. A whole
+            // picture in the cover's place, a video's or a wide cover's, draws in to the cover on its way)
+            shape(f.frameInside(m), f.radius(m) / f.scale(m))
             clipPath(path) { this@drawWithContent.drawContent() }
         }) { picture() }
     }

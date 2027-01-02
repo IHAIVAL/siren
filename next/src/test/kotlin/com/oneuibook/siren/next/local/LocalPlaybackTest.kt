@@ -710,6 +710,47 @@ class LocalPlaybackTest {
         assertTrue(store.value.playback.playing)
     }
 
+    /** YouTube Music's evening out (FULL_SPEC_PLAN A5): each song by its own figure, off at first, heard as the switch is pressed. */
+    @Test fun aLoudYouTubeMusicSongIsLoweredWhenAsked() {
+        val (loud, quiet) = 0.7079f to 1f
+        val p = soundPlayer()
+        slowOpen = true
+        prefs.edit().putInt(LocalSound.PREF_XFADE, 6).commit()
+        p.play(ytmSongs(3), 0, null, "YouTube Music")
+        val a = voices[0]
+        // (what YouTube says comes with the address: the voice is open by then, and not yet prepared)
+        com.oneuibook.siren.next.ytm.YtmStream.loudForTest("video000001", 3f)
+        com.oneuibook.siren.next.ytm.YtmStream.loudForTest("video000002", -2f)
+        a.ready()
+        assertEquals("off: as it comes", 1f, a.vol, 0f)
+        prefs.edit().putBoolean(LocalSound.PREF_YTM_EVEN, true).commit(); p.soundChanged()
+        assertEquals("3 dB too loud: 3 dB lower", loud, a.vol, 0.001f); assertEquals(loud, a.volR, 0.001f)
+        prefs.edit().putBoolean(LocalSound.PREF_YTM_EVEN, false).commit(); p.soundChanged()
+        assertEquals("off again", 1f, a.vol, 0f)
+        prefs.edit().putBoolean(LocalSound.PREF_YTM_EVEN, true).commit(); p.soundChanged()
+        // the next one fades in beside it
+        a.at = 175_000; runTimers(clock + 600)
+        val b = voices[1]; b.ready()
+        runTimers(clock + 2_900)
+        assertTrue("both sound: ${a.vol} ${b.vol}", a.on && b.on && a.vol > 0f && b.vol > 0f)
+        assertEquals("equal power, each times its own level", 1f, (a.vol / loud).let { it * it } + (b.vol / quiet).let { it * it }, 0.03f)
+        runTimers(clock + 4_000)
+        assertEquals("a quiet one is not made louder", quiet, b.vol, 0f)
+    }
+
+    /** The figure is not there when the voice is given its level: it has it before it is heard. */
+    @Test fun aYouTubeMusicSongIsLoweredBeforeItIsHeard() {
+        prefs.edit().putBoolean(LocalSound.PREF_YTM_EVEN, true).commit()
+        slowOpen = true
+        val p = soundPlayer()
+        p.play(listOf(LocalSong.ofYtm("video00000L", "Loud", "Singer", "", 0L, "")), 0, null, "YouTube Music")
+        val a = voices[0]
+        assertEquals(1f, a.vol, 0f)
+        com.oneuibook.siren.next.ytm.YtmStream.loudForTest("video00000L", 6f)
+        a.ready()
+        assertEquals(0.5012f, a.vol, 0.001f)
+    }
+
     @Test fun crossfadeOnShortSongsIsAThirdAndASkipEndsIt() {
         prefs.edit().putInt(LocalSound.PREF_XFADE, 6).commit()
         val p = soundPlayer()

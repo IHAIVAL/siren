@@ -7,9 +7,10 @@ import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.R
 
 /**
- * What the whole-window player's controls lie on, by the phone's three (its 디자인 고르기 > 플레이어 모양). The PC has a key of its own
- * and not the phone's two (`plateau_face`, `plateau_glow`): those go between the user's devices ([com.oneuibook.siren.next.settings.LookKeys]),
- * and the phone's first is words alone while the PC's is the dark glass the user chose for it (12-27). So neither changes the other's.
+ * What the controls of the whole-window player lay on until PC 27.0102.3. They lie on the cover's ground itself since ([WholePlayer], user
+ * 2027-01-02), so nothing is drawn by it and the settings have no row for it; what the user picked is kept, still read, and goes with the
+ * backup. The PC has a key of its own and not the phone's two (`plateau_face`, `plateau_glow`): those go between the user's devices
+ * ([com.oneuibook.siren.next.settings.LookKeys]).
  */
 internal enum class CardFace(val key: String, val label: Int) {
     TEXT("text", R.string.pick_face_text), GLASS("glass", R.string.pick_face_glass), GLOW("glow", R.string.pick_face_glow);

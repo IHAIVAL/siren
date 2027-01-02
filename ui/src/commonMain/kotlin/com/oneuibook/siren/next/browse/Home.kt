@@ -64,11 +64,20 @@ class HomePrefs(private val prefs: SharedPreferences) {
             "artistrecords", "newalbums", "charts")
         const val ORDER = "home_order_all"
         const val OLD_ORDER = "home_order"
+        const val PICKS = "home_picked"
+        private val PICKED = setOf("made", "again", "today", "newforyou", "foryou", "artists", "artistrecords", "charts")
         /** What says whether the row [id] shows. */
         fun key(id: String) = "home_$id"
     }
 
     fun on(id: String) = prefs.getBoolean(key(id), true)
+    /** Whether home shows it: [on], and no row picked for the user while those are off ([picked]). */
+    fun shows(id: String) = on(id) && (picked || id !in PICKED)
+    /** The rows made of what the user heard, all at once (docs/FULL_SPEC_PLAN.md C3, 24.3). */
+    var picked: Boolean
+        get() = prefs.getBoolean(PICKS, true)
+        set(v) = prefs.edit().putBoolean(PICKS, v).apply()
+    fun cap(id: String, n: Int) = HomeCount.of(prefs, key(id)).cap(n)
     fun set(id: String, on: Boolean) = prefs.edit().putBoolean(key(id), on).apply()
 
     /** Every row that has a place, shown or not. Without an order of all of them: the first one, the five's places filled in the order set for them before. */
@@ -96,8 +105,8 @@ object HomeRows {
     const val HEARD_MAX = 45
 
     /** Spotify's "today's picks": saved albums and long-time favourites, a new handful each day. */
-    fun today(s: com.oneuibook.siren.next.spotify.SpotifyBrowse): List<BrowseItem> =
-        todayPool { s.page(it) }.shuffled(java.util.Random(LocalDate.now().toEpochDay())).take(12)
+    fun today(s: com.oneuibook.siren.next.spotify.SpotifyBrowse, max: Int = 12): List<BrowseItem> =
+        todayPool { s.page(it) }.shuffled(java.util.Random(LocalDate.now().toEpochDay())).take(max)
 
     /** What they are picked from. */
     fun todayPool(page: (String) -> JSONArray): List<BrowseItem> = Items.distinctByName(Items.of(page("/me/albums?limit=50")) +
@@ -126,14 +135,17 @@ object HomeRows {
     }
 
     /** The songs heard lately, most (four weeks, six months) and over the years, each once, in that order (user 12-01). */
-    fun heard(s: com.oneuibook.siren.next.spotify.SpotifyBrowse, app: List<BrowseItem> = emptyList()): List<BrowseItem> {
+    fun heard(s: com.oneuibook.siren.next.spotify.SpotifyBrowse, app: List<BrowseItem> = emptyList(), max: Int = HEARD_MAX): List<BrowseItem> {
         val out = LinkedHashMap<String, BrowseItem>()
+        var lost: Throwable? = null
         // (0.0.15 home-recent R2: what the app played first, no request)
-        app.forEach { if (out.size < HEARD_MAX) out.putIfAbsent(it.id, it) }
+        app.forEach { if (out.size < max) out.putIfAbsent(it.id, it) }
         for (p in listOf(RECENT, "/me/top/tracks?limit=20&time_range=short_term", "/me/top/tracks?limit=20&time_range=medium_term",
             "/me/top/tracks?limit=50&time_range=long_term")) {
-            runCatching { Items.tracksOf(s.page(p), 50) }.getOrDefault(emptyList()).forEach { if (out.size < HEARD_MAX) out.putIfAbsent(it.id, it) }
+            runCatching { Items.tracksOf(s.page(p), 50) }.onFailure { lost = it }.getOrDefault(emptyList()).forEach { if (out.size < max) out.putIfAbsent(it.id, it) }
         }
+        // (nothing at all because nobody answered is no empty list)
+        if (out.isEmpty()) lost?.let { throw it }
         return out.values.toList()
     }
 
@@ -235,14 +247,14 @@ internal fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, 
             for (sp in specs) if (sp is Shelf) runCatching { m.spotify.fromSaved { sp.load(0) } }
         }
     }
-    PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, state = list.state, onRefresh = m::pullRefresh, refreshBusy = m::refreshBusy,
+    PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onSearch = { m.select(Tab.SEARCH) }, state = list.state, onRefresh = m::pullRefresh, refreshBusy = m::refreshBusy,
         titleExtra = { HomeTitlePill(m) }) {
         if (!loggedIn) {
             item { SpotifyCard(m, a, R.string.connect_message) }
             return@PageFrame
         }
         item(key = "wait") { WaitNotice(m) }
-        list.show(this, homeItems(m.homePrefs.order().filter(m.homePrefs::on), rows)) { it }
+        list.show(this, m, homeItems(m.homePrefs.order().filter(m.homePrefs::shows), rows), HomePrefs::key) { it }
     }
 }
 
@@ -278,9 +290,9 @@ internal fun rememberSpotifyRows(m: BrowseModel, a: BrowseActions, refresh: Int,
             "preview" -> previewPart(m)
             "foryou" -> listOf(HomePart("u:$id") { n -> HeardRow(m, a, n, refresh, liked) })
             "artists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_artists), "/me/top/artists?limit=15&time_range=medium_term", sq, refresh, scale = false) })
-            "playlists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_playlists), "/me/playlists?limit=50", sq, refresh, scale = true) })
+            "playlists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_playlists), "/me/playlists?limit=50", sq, refresh + m.made, scale = true) })
             "charts" -> listOf(HomePart("u:$id") { n -> Charts(m, n, sq) })
-            else -> homeShelves(m.spotify, ctx, id).map { s -> HomePart(s.key) { n -> ShelfRow(m, a, s, n, sq, refresh, liked) } }
+            else -> homeShelves(m.spotify, ctx, id, prefs::cap).map { s -> HomePart(s.key) { n -> ShelfRow(m, a, s, n, sq, refresh, liked) } }
         }
     }
 }
@@ -324,15 +336,15 @@ internal const val TAG_WAIT = "home_wait"
 internal enum class MixRow(val id: String, val title: Int) { MADE("made", R.string.home_mixes), AGAIN("again", R.string.home_again) }
 
 /** The rows home shows, in the user's order: the mixes are [MixRow]s, the ones of one list [Shelf]s, the others their ids (old homeSpecs). */
-internal fun homeSpecs(m: BrowseModel, ctx: android.content.Context): List<Any> = m.homePrefs.order().filter(m.homePrefs::on).flatMap { id ->
-    MixRow.entries.firstOrNull { it.id == id }?.let(::listOf) ?: homeShelves(m.spotify, ctx, id).ifEmpty { listOf(id) }
+internal fun homeSpecs(m: BrowseModel, ctx: android.content.Context): List<Any> = m.homePrefs.order().filter(m.homePrefs::shows).flatMap { id ->
+    MixRow.entries.firstOrNull { it.id == id }?.let(::listOf) ?: homeShelves(m.spotify, ctx, id, m.homePrefs::cap).ifEmpty { listOf(id) }
 }
 
-/** What the row [id] of [HomePrefs.ROWS] is made of (an artist's records are a row each); empty: not a row of [Shelf]s. */
-internal fun homeShelves(s: SpotifyBrowse, ctx: android.content.Context, id: String): List<Shelf> = when (id) {
-    "today" -> listOf(Shelf(id, ctx.getString(R.string.home_today), false) { null to HomeRows.today(s) })
+/** What the row [id] of [HomePrefs.ROWS] is made of, [cap]: how many cards where it stops by itself at so many (an artist's records are a row each); empty: not a row of [Shelf]s. */
+internal fun homeShelves(s: SpotifyBrowse, ctx: android.content.Context, id: String, cap: (String, Int) -> Int = { _, n -> n }): List<Shelf> = when (id) {
+    "today" -> listOf(Shelf(id, ctx.getString(R.string.home_today), false) { null to HomeRows.today(s, cap(id, 12)) })
     "newforyou" -> listOf(Shelf(id, ctx.getString(R.string.home_new_for_you), false) { null to HomeRows.newForYou(s) })
-    "liked" -> listOf(Shelf(id, ctx.getString(R.string.lib_liked), true) { null to Items.tracksOf(s.page("/me/tracks?limit=50"), 30) })
+    "liked" -> listOf(Shelf(id, ctx.getString(R.string.lib_liked), true) { null to Items.tracksOf(s.page("/me/tracks?limit=50"), cap(id, 30)) })
     "savedalbums" -> listOf(Shelf(id, ctx.getString(R.string.exp_saved_albums), false) { null to Items.of(s.page("/me/albums?limit=50")) })
     "artistrecords" -> (0..1).map { k ->
         Shelf("artistrecords$k", ctx.getString(R.string.home_artist_records, "…"), false) {
@@ -346,17 +358,22 @@ internal fun homeShelves(s: SpotifyBrowse, ctx: android.content.Context, id: Str
     else -> emptyList()
 }
 
-/** A row of covers that loads when it comes near the screen; empty or failed, it is gone. */
+/** A row of covers that loads when it comes near the screen; empty, it is gone. On home one that failed says so ([HomeFailed]); elsewhere it is gone too. */
 @Composable
 fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: androidx.compose.ui.unit.Dp, refresh: Int, liked: Set<String>, salt: Int = 0, scale: Boolean = !s.tracks,
              mark: com.oneuibook.siren.next.state.Source? = null) {
-    val got = rememberLoaded(m.spotify, s.key to (refresh to salt)) { s.load(salt) }
-    val (title, items) = when (got) {
+    var tries by remember { mutableStateOf(0) }
+    val got = rememberLoaded(m.spotify, s.key to (refresh to (salt to tries))) { s.load(salt) }
+    val (title, all) = when (got) {
         is Loaded.Ok -> got.value
         // (API diet A6: a row Spotify asked to wait for keeps its place and fills when the wait ends; feedback 5)
-        is Loaded.Failed -> if (got.code == 429 && got.reason != "budget") null to null else return
+        is Loaded.Failed -> if (got.code == 429 && got.reason != "budget") null to null else {
+            if (LocalHomeRow.current != null) HomeFailed(s.title, number, mark, got) { tries++ }
+            return
+        }
         Loaded.Loading -> null to null
     }
+    val items = homeCards(m, all) { it }
     if (items != null && items.isEmpty()) return
     Column {
         // (a picture waits for no name: whose records these are, said as the settings say it)
@@ -365,9 +382,9 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
         else {
             // (speed plan S0-3: the start-up time to the first home row)
             val fresh = (got as? Loaded.Ok)?.fresh == true
-            if (!LocalPicture.current) LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
+            if (!LocalPicture.current) LaunchedEffect(fresh, refresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh); if (fresh) HomeMeter.answered() }
             // (API diet A3: the liked row is the liked list: learned, not asked)
-            if (s.tracks) PageEffect(items) { if (s.key == "liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
+            if (s.tracks) PageEffect(items) { if (s.key == "liked") m.liked.learn(all.orEmpty().map { it.id }) else m.liked.check(items.map { it.id }) }
             // (2.5.1 A-4, Cider fold since 2.8.x: only rows of album and playlist covers move; songs, artists and mixed rows stay flat)
             Rail(items, size, key = { it.uri }, scaled = scale && RailWidth.holdsCovers(items)) { i, it ->
                 CoverCard(it, size, if (s.tracks) ({ a.playUris(items.map { x -> x.uri }, i) }) else ({ m.openItem(it, a) }))
@@ -375,6 +392,15 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
         }
     }
 }
+
+/** A row of home that could not be read, under its own title: another try beside it. */
+@Composable
+internal fun HomeFailed(title: String, number: Int, mark: Source?, f: Loaded.Failed, retry: () -> Unit) = Column {
+    SectionTitle(title, number, mark = mark)
+    FailedLine(null, if (f.code == 429) failedText(LocalContext.current, f) else stringResource(R.string.home_row_failed), TAG_HOME_FAILED, if (f.reason == "budget") null else retry)
+}
+
+internal const val TAG_HOME_FAILED = "home_failed"
 
 internal const val HOME_ARTISTS = "/me/top/artists?limit=15&time_range=medium_term"
 
@@ -416,15 +442,18 @@ internal fun RecentGrid(m: BrowseModel, number: Int, refresh: Int, /** Every sou
     }
     // (0.0.17 recent-local L3: an on-device place among the seen ones needs the library read to make its tile)
     val localRead = rememberLocalRead(m)
-    val got = rememberRecent(m, "recent" to (refresh to (m.seenVersion to (again to localRead))), RECENT_HOME, all)
-    val tiles = (got as? Loaded.Ok)?.value
+    val max = HomeCount.of(m.prefs, if (all) UnifiedHome.key(UnifiedRow.RECENT) else HomePrefs.key("recent")).cap(RECENT_HOME)
+    var tries by remember { mutableStateOf(0) }
+    val got = rememberRecent(m, "recent" to (refresh to (m.seenVersion to (again to (localRead to (max to tries))))), max, all)
+    if (got is Loaded.Failed && LocalHomeRow.current != null && !got.waiting) { HomeFailed(stringResource(R.string.home_recent), number, null, got) { tries++ }; return }
+    val tiles = homeCards(m, (got as? Loaded.Ok)?.value) { it }
     if (got is Loaded.Failed || tiles?.isEmpty() == true) return
     Column {
         // (2.11.1, user 12-15 "최근재생 8개도 꽤 적은거 같은데 모두 보기 창 넣어서": the title with "›" opens them all)
         MoreTitle(stringResource(R.string.home_recent), { m.open(Route.Recent) }, number = number, tag = TAG_RECENT_ALL)
         if (tiles == null) { Skeleton.RecentTiles(RECENT_STANDINS); return@Column }
         val fresh = (got as? Loaded.Ok)?.fresh == true
-        if (!LocalPicture.current) LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
+        if (!LocalPicture.current) LaunchedEffect(fresh, refresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh); if (fresh) HomeMeter.answered() }
         RecentTileGrid(tiles, marks = all) { t -> m.openItem(t, null) }
     }
 }
@@ -571,13 +600,15 @@ private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier:
     val back = LocalCardBack.current
     val face = if (back != null) Modifier.glass(back, shape, RecentTiles.plate(look.dark), look.dark, com.oneuibook.siren.next.look.Glass.MIN_BLUR,
         rawTint = true, shadow = 0f, part = com.oneuibook.siren.next.look.Without.CARD_GLASS).border(0.7.dp, RecentTiles.rim(look.dark), shape)
+    // (over the playing cover, which is a blurred picture already, that plate alone)
+    else if (look.sheer) Modifier.background(RecentTiles.plate(look.dark), shape).border(0.7.dp, RecentTiles.rim(look.dark), shape)
     else Modifier.background(look.chip, shape)
-    Row(modifier.height(h).pressable(Press.BUTTON, tile.tap(onClick)).tile(tile.takeIf { own }).then(face), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(h).pressable(Press.BUTTON, tile.tap(onClick), onLong = cardMenu(it)).tile(tile.takeIf { own }).then(face), verticalAlignment = Alignment.CenterVertically) {
         val glyph = when { it.type == "liked" -> BIcon.HEART; it.isArtist -> BIcon.ARTIST; else -> BIcon.NOTE }
         Box(Modifier.size(h).background(Color.Transparent, shape)) {
             Art(it.image, Modifier.size(h), if (it.isArtist) CircleShape else RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp), px = 160, glyph = glyph)
         }
-        BasicText(it.title, Modifier.weight(1f).padding(start = 8.dp, end = 6.dp), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        BasicText(it.title, Modifier.weight(1f).padding(start = 8.dp, end = 6.dp), style = TextStyle(fontSize = Type.cardTitle.fontSize, fontWeight = FontWeight.SemiBold,
             color = look.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -585,8 +616,10 @@ private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier:
 /** The songs heard lately and most, in pages of card columns. */
 @Composable
 private fun HeardRow(m: BrowseModel, a: BrowseActions, number: Int, refresh: Int, liked: Set<String>) {
-    val got = rememberLoaded(m.spotify, "heard" to (refresh to m.heardVersion)) { HomeRows.heard(m.spotify, m.heardByApp()) }
-    val l = (got as? Loaded.Ok)?.value ?: return
+    var tries by remember { mutableStateOf(0) }
+    val got = rememberLoaded(m.spotify, "heard" to (refresh to (m.heardVersion to tries))) { HomeRows.heard(m.spotify, m.heardByApp(), m.homePrefs.cap("foryou", HomeRows.HEARD_MAX)) }
+    if (got is Loaded.Failed && !got.waiting) { HomeFailed(stringResource(R.string.home_heard), number, null, got) { tries++ }; return }
+    val l = homeCards(m, (got as? Loaded.Ok)?.value) { it } ?: return
     if (l.isEmpty()) return
     PageEffect(l) { m.liked.check(l.map { it.id }) }
     Column {

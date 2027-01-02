@@ -321,7 +321,7 @@ class PcDeskTest : PcWindowRig() {
         assertEquals(PanelTab.LYRICS, app.shell.panel)
         shot("desk_lyrics", 1f)
         key(Key.L, ctrl = true)
-        assertNull(app.shell.panel)
+        assertEquals(PanelTab.NOW, app.shell.panel)
 
         key(Key.Comma, ctrl = true)
         key(Key.Comma, ctrl = true)

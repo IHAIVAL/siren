@@ -1,6 +1,7 @@
 //! The app's own queue ([`crate::mixed::Mixed`]): what it says, done, and how a list one player has becomes it.
 
 use crate::book::list_entry;
+use crate::came::{Came, Order, Stand};
 use crate::host::{Far, Said};
 use crate::known::{Found, ListSong, YtmRow};
 use crate::mixed::{Do, From, Mixed, Note, Saved, Whole, track};
@@ -76,6 +77,11 @@ impl Shared {
             && self.active == m.is_active()
             && self.playlist == m.playlist()
             && self.stand_in == stand_in(m)
+    }
+
+    /// Of each of them its place in the order they were picked in.
+    pub fn picked(&self) -> &[usize] {
+        &self.slots
     }
 
     /// Its songs in the order they play.
@@ -174,6 +180,11 @@ impl Brain {
                         self.perform(next);
                         continue;
                     }
+                    if self.mixed.is_passing() {
+                        let next = self.mixed.found(entry, generation, None, &self.book);
+                        self.perform(next);
+                        continue;
+                    }
                     let ticket = self.ask(Question::MayPlay {
                         same: same.clone(),
                         generation,
@@ -200,6 +211,7 @@ impl Brain {
                     }
                     self.book.host.note(n);
                 }
+                Do::PassedOver(e) => self.shell.say_unreachable(self.file(&e).as_ref()),
                 Do::Seek(ms) => self.seek(ms),
                 Do::Stopped => {
                     let now = self.shell.clock();
@@ -340,9 +352,53 @@ impl Brain {
 
     /// Plays `pl` from its `start`-th song, that one from `start_ms`; `shuffled`: the rest in a random order.
     pub fn shared_play(&mut self, pl: &Playlist, start: i32, shuffled: bool, start_ms: i64) {
-        self.starts();
+        self.begins();
+        self.came = None;
         let d = self.mixed.play(pl, start, shuffled, start_ms, &self.book);
         self.perform(d);
+    }
+
+    /// Plays `pl` as it came from another device, in this order. (It is that device's copy, which is no playlist here to read
+    /// again: it is kept with its songs.)
+    pub fn shared_came(&mut self, pl: &Playlist, start: i32, order: &Order, start_ms: i64) {
+        self.queue_came(From::of(pl), pl.tracks.clone(), start, order, start_ms);
+    }
+
+    /// The same for songs of any source, `at` where it says it plays from.
+    pub fn list_came(&mut self, songs: Vec<Entry>, at: Place, start: i32, order: &Order, start_ms: i64) {
+        let songs = songs.into_iter().map(Arc::new).collect();
+        let from = From {
+            kind: at.kind,
+            ..from(at)
+        };
+        self.queue_came(from, songs, start, order, start_ms);
+    }
+
+    fn queue_came(&mut self, from: From, songs: Vec<Arc<Entry>>, start: i32, order: &Order, start_ms: i64) {
+        self.begins();
+        let ids = songs.iter().map(|e| e.track_id().unwrap_or_default());
+        self.came = Some(Came::new(ids, order));
+        let d = self.mixed.play_came(from, &songs, start, order, start_ms, &self.book);
+        self.perform(d);
+    }
+
+    /// More songs of the list that came from another device, which stand at `stands` in it: they go into the queue around
+    /// those it began with, and the one playing plays on. Once for a list, all of them; nothing when another plays by now.
+    pub fn queue_more(&mut self, songs: More, stands: &[Stand]) {
+        let Some(came) = self.came.take() else { return };
+        if self.mixed.is_active() {
+            let songs: Vec<Arc<Entry>> = match songs {
+                More::Songs(l) => l.iter().map(|s| Arc::new(entry_of(s))).collect(),
+                More::Entries(l) => l.into_iter().map(Arc::new).collect(),
+            };
+            let d = self.mixed.more(&came, &songs, stands, &self.book);
+            self.perform(d);
+        } else if let More::Songs(songs) = songs
+            && self.phone_owns()
+            && self.stand_in_now().is_none()
+        {
+            self.phone_more(&came, songs, stands);
+        }
     }
 
     /// Songs of any source as one list, `at` where it says it plays from.
@@ -356,20 +412,21 @@ impl Brain {
             });
             return;
         }
-        self.starts();
+        self.begins();
+        self.came = None;
+        let songs = songs.into_iter().map(Arc::new).collect();
         let from = From {
             kind: at.kind,
-            playlist: String::new(),
-            name: at.name,
-            art: at.art,
-            key: at.uri,
+            ..from(at)
         };
-        let songs = songs.into_iter().map(Arc::new).collect();
         let d = self.mixed.play_list(from, songs, start, shuffled, start_ms, &self.book);
         self.perform(d);
     }
 
     pub fn shared_clear(&mut self) {
+        if !self.mixed.dispatching {
+            self.came = None;
+        }
         let d = self.mixed.clear();
         self.perform(d);
     }
@@ -484,7 +541,7 @@ impl Brain {
         let Some((at, _)) = self.phone_place() else {
             return false;
         };
-        let (queue, picked) = (self.phone.queue.clone(), self.phone.original().to_vec());
+        let (queue, picked) = (self.phone.queue.clone(), self.phone.original.to_vec());
         let shuffled = self.store.with(|s| s.shuffle) && picked.len() == queue.len();
         let slots = if shuffled { places_in(&queue, &picked) } else { None };
         let (songs, slots, shuffled) = match slots {
@@ -563,6 +620,24 @@ impl Brain {
         self.perform(d);
     }
 
+    /// Songs of what plays here that can't be had now, by their ids, and what plays in their places.
+    pub fn queue_replace(&mut self, songs: &[(String, PhoneSong)]) {
+        if let Some(c) = &mut self.came {
+            for (id, s) in songs {
+                c.replaced(id, &s.track_id());
+            }
+        }
+        if !self.mixed.is_active() {
+            return self.phone_replace(songs);
+        }
+        let songs: Vec<_> = songs
+            .iter()
+            .map(|(id, s)| (id.clone(), Arc::new(entry_of(s))))
+            .collect();
+        let d = self.mixed.replace(&songs, &self.book);
+        self.perform(d);
+    }
+
     fn queue_row(&self, row: usize, id: &str) -> Option<usize> {
         let i = self.mixed.index() + 1 + row;
         let song = self.mixed.queue().nth(i)?;
@@ -603,6 +678,9 @@ impl Brain {
 
     pub(crate) fn shared_toggle_shuffle(&mut self) {
         let d = self.mixed.toggle_shuffle(&self.book);
+        if let Some(c) = self.came.as_mut().filter(|_| self.mixed.shuffled()) {
+            c.drawn = true;
+        }
         self.perform(d);
     }
 
@@ -704,6 +782,15 @@ impl Brain {
     }
 }
 
+/// Songs of a list that came from another device, as that is played here.
+#[derive(Debug, Clone, PartialEq)]
+pub enum More {
+    /// This device's own player's.
+    Songs(Vec<PhoneSong>),
+    /// Of any source.
+    Entries(Vec<Entry>),
+}
+
 /// What came of putting a song into what plays.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Added {
@@ -773,7 +860,7 @@ fn of_track(t: &Track) -> Option<Entry> {
 }
 
 /// Where each song of `queue` is in `list`, each place once; None: they are not the same songs.
-fn places_in(queue: &[Arc<PhoneSong>], list: &[Arc<PhoneSong>]) -> Option<Vec<usize>> {
+pub fn places_in(queue: &[Arc<PhoneSong>], list: &[Arc<PhoneSong>]) -> Option<Vec<usize>> {
     let mut left: HashMap<String, VecDeque<usize>> = HashMap::new();
     for (i, s) in list.iter().enumerate() {
         left.entry(s.track_id()).or_default().push_back(i);

@@ -35,6 +35,7 @@ import com.oneuibook.siren.next.browse.HOME_ARTISTS
 import com.oneuibook.siren.next.browse.HomeRows
 import com.oneuibook.siren.next.browse.HomeTitlePill
 import com.oneuibook.siren.next.browse.Items
+import com.oneuibook.siren.next.browse.Keeps
 import com.oneuibook.siren.next.browse.LibraryRow
 import com.oneuibook.siren.next.browse.Loaded
 import com.oneuibook.siren.next.browse.LocalPages
@@ -78,7 +79,7 @@ import com.oneuibook.siren.next.desktop.screens.NothingOf
 import com.oneuibook.siren.next.desktop.screens.SignInAgain
 import com.oneuibook.siren.next.desktop.screens.askSpotify
 import com.oneuibook.siren.next.desktop.screens.lapsed
-import com.oneuibook.siren.next.desktop.screens.library.Keeps
+import com.oneuibook.siren.next.desktop.screens.library.open
 import com.oneuibook.siren.next.desktop.screens.library.playOf
 import com.oneuibook.siren.next.desktop.screens.pc.AddMusic
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
@@ -204,7 +205,7 @@ private fun HomeUse.Every() {
             UnifiedRow.PLAYLISTS -> item(key = r.id) {
                 val version = m.playlists?.version?.collectAsState()?.value
                 val line = stringResource(R.string.nav_shared)
-                Cards(stringResource(r.title), rememberRow(m, home.playlistsKept, who, listOf(m.refresh, version)) { home.playlists(line, it) }) { Keeps.open(app, Keeps.PLAYLISTS) }
+                Cards(stringResource(r.title), rememberRow(m, home.playlistsKept, who, listOf(m.refresh, version, m.made)) { home.playlists(line, it) }) { Keeps.open(app, Keeps.PLAYLISTS) }
             }
             UnifiedRow.MIXES -> if (put.mixes.isNotEmpty() || theirs.made.isNotEmpty())
                 item(key = r.id) { Mixes(stringResource(r.title), emptyList(), remember(put, theirs) { picks.mixesOf(put, theirs) }) }
@@ -271,7 +272,7 @@ private fun HomeUse.OfSpotify() {
                     }
                     "foryou" -> OfApi(com.oneuibook.siren.next.browse.Shelf("heard:${m.heardVersion}", stringResource(R.string.home_heard), true) { null to HomeRows.heard(m.spotify, m.heardByApp()) })
                     "artists" -> OfApi(com.oneuibook.siren.next.browse.Shelf(HOME_ARTISTS, stringResource(R.string.home_artists), false) { null to Items.of(m.spotify.page(HOME_ARTISTS)) })
-                    "playlists" -> OfApi(com.oneuibook.siren.next.browse.Shelf(SpotifyBrowse.MY_PLAYLISTS, stringResource(R.string.home_playlists), false) { null to Items.of(m.spotify.page(SpotifyBrowse.MY_PLAYLISTS)) }) { Keeps.open(app, Keeps.PLAYLISTS) }
+                    "playlists" -> OfApi(com.oneuibook.siren.next.browse.Shelf(SpotifyBrowse.MY_PLAYLISTS, stringResource(R.string.home_playlists), false) { null to Items.of(m.spotify.page(SpotifyBrowse.MY_PLAYLISTS)) }, m.made) { Keeps.open(app, Keeps.PLAYLISTS) }
                     "charts" -> Charts()
                 }
             }
@@ -347,9 +348,9 @@ private fun HomeUse.OfThisPc() {
 
 /** A row that Spotify answers, read when it comes near; one that has nothing, or fails, is not there. */
 @Composable
-private fun HomeUse.OfApi(s: com.oneuibook.siren.next.browse.Shelf, all: (() -> Unit)? = null) {
+private fun HomeUse.OfApi(s: com.oneuibook.siren.next.browse.Shelf, made: Int = 0, all: (() -> Unit)? = null) {
     val m = app.browse
-    val got = rememberLoaded(m.spotify, s.key to (m.refresh to 0)) { s.load(0) }
+    val got = rememberLoaded(m.spotify, s.key to (m.refresh to made)) { s.load(0) }
     // (one that Spotify asks to wait for keeps its place, and fills when the wait ends)
     if (got is Loaded.Failed && !(got.code == 429 && got.reason != "budget")) return
     val (title, items) = (got as? Loaded.Ok)?.value ?: (null to null)

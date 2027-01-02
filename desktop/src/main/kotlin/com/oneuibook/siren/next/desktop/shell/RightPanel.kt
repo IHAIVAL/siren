@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,9 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -49,6 +47,24 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.oneuibook.siren.next.R
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import com.oneuibook.siren.next.browse.DeskBar
+import com.oneuibook.siren.next.desktop.design.Chevron
+import com.oneuibook.siren.next.desktop.design.melt
+import com.oneuibook.siren.next.look.MirrorCanvas
+import com.oneuibook.siren.next.state.TrackId
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Images
@@ -61,23 +77,20 @@ import com.oneuibook.siren.next.desktop.design.ClipPicture
 import com.oneuibook.siren.next.desktop.design.Clips
 import com.oneuibook.siren.next.desktop.design.Curves
 import com.oneuibook.siren.next.desktop.design.Film
-import com.oneuibook.siren.next.desktop.design.Zn
-import com.oneuibook.siren.next.desktop.design.chrome
 import com.oneuibook.siren.next.desktop.design.FilmOut
 import com.oneuibook.siren.next.desktop.design.FilmPicture
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.Length
 import com.oneuibook.siren.next.desktop.design.MovingCover
 import com.oneuibook.siren.next.desktop.design.Note
+import com.oneuibook.siren.next.desktop.design.Bare
 import com.oneuibook.siren.next.desktop.design.PlainSheet
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.ShapedCover
-import com.oneuibook.siren.next.desktop.design.Segments
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.SmallRow
 import com.oneuibook.siren.next.desktop.design.TAG_TALL
 import com.oneuibook.siren.next.desktop.design.Times
-import com.oneuibook.siren.next.desktop.design.WordLink
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
@@ -102,13 +115,17 @@ import com.oneuibook.siren.next.ui.StageBack
 import com.oneuibook.siren.next.ui.menuAnchor
 
 internal const val TAG_PANEL = "pc_panel"
+/** The cover and its mirror, one piece; the line over what is known of the song. */
+internal const val TAG_FACE = "pc_now_face"
+internal const val TAG_ABOUT = "pc_now_about"
 
 /**
  * The panel at the right: what plays now, its lyrics, the queue; the song's info over them, for as long as it is asked for. What a tab
- * holds comes from the side its name lies on while the last one's goes; the info rises over them and goes down again.
+ * holds comes from the side its button lies on while the last one's goes; the info rises over them and goes down again. [bare]: it stands
+ * beside the page, on the window's ground; else it is a sheet over the page.
  */
 @Composable
-internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?, modifier: Modifier = Modifier) = ZnSheet(modifier.testTag(TAG_PANEL)) {
+internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?, bare: Boolean, modifier: Modifier = Modifier) = Stands(bare, modifier.testTag(TAG_PANEL)) {
     // (under the info stays the tab it was opened from, until it is there)
     val under = remember { arrayOf(PanelTab.NOW) }
     if (tab != PanelTab.INFO) under[0] = tab
@@ -120,7 +137,10 @@ internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneui
 }
 
 @Composable
-private fun Info(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.Art?) = Box(Modifier.fillMaxSize()) {
+private fun Stands(bare: Boolean, modifier: Modifier, content: @Composable BoxScope.() -> Unit) = if (bare) Bare(modifier, content) else PlainSheet(modifier, content = content)
+
+@Composable
+private fun Info(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.Art?) = Box(Modifier.fillMaxSize().clip(RoundedCornerShape(Sizes.SHEET.dp))) {
     // (the phone's page, white on the cover's own ground)
     StageBack(art, dark = true)
     Column(Modifier.fillMaxSize()) {
@@ -132,67 +152,83 @@ private fun Info(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.Ar
     }
 }
 
+/** What plays, its lyrics or the queue. Which of them is picked by the buttons of the window's upper row, and nothing is said of it here (user 2027-01-02 "맨 위에 글자 뺴고"). */
 @Composable
-private fun Tabbed(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?) {
-    val shell = p.shell
-    Column(Modifier.fillMaxSize()) {
-        if (!(Zn.a && System.getenv("ZN_TABS") != "words")) Segments(listOf(PanelTab.NOW to stringResource(R.string.pc_now), PanelTab.LYRICS to stringResource(R.string.set_lyrics), PanelTab.QUEUE to stringResource(R.string.pc_queue)), tab,
-            Modifier.padding(start = 12.dp, top = if (Zn.a) 6.dp else 12.dp, end = 12.dp)) { shell.open(it) }
-        Changes(tab, Modifier.weight(1f).fillMaxWidth(), {
-            val from = if (targetState > initialState) 1 else -1
-            fadeIn(tween(Times.TAB_COMES, delayMillis = Times.TAB_WAITS)) + slideInHorizontally(tween(Times.TAB, easing = Curves.ARRIVE)) { from * it / RISE } togetherWith fadeOut(tween(Times.TAB_GOES))
-        }) { t ->
-            Column(Modifier.fillMaxSize()) {
-                when (t) {
-                    PanelTab.NOW -> if (Zn.a) ZnNow(p, s, art) else NowSide(p, s, art, film)
-                    PanelTab.LYRICS -> {
-                        s.track?.let { t -> SmallRow(t.title, t.artist, t.artUrl, Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp), now = true) { Length(t.durationMs) } }
-                        LyricsSide(p, s)
-                    }
-                    else -> QueueView(p, s)
+private fun Tabbed(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?) =
+    Changes(tab, Modifier.fillMaxSize(), {
+        val from = if (targetState > initialState) 1 else -1
+        fadeIn(tween(Times.TAB_COMES, delayMillis = Times.TAB_WAITS)) + slideInHorizontally(tween(Times.TAB, easing = Curves.ARRIVE)) { from * it / RISE } togetherWith fadeOut(tween(Times.TAB_GOES))
+    }) { t ->
+        Column(Modifier.fillMaxSize()) {
+            when (t) {
+                PanelTab.NOW -> NowSide(p, s, art, film)
+                PanelTab.LYRICS -> {
+                    s.track?.let { t -> SmallRow(t.title, t.artist, t.artUrl, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp), now = true) { Length(t.durationMs) } }
+                    LyricsSide(p, s)
                 }
+                else -> QueueView(p, s, Modifier.padding(top = 4.dp))
             }
         }
     }
-}
 
 /** The part of the panel's width, or height, by which what comes in it is off its place at first. */
 private const val RISE = 16
 
-/** The playing song's cover, whole, or its tall clip; its names, what it sounds like, and what comes next. */
+/**
+ * The playing song's cover, whole, and its mirror under it, or its tall clip; its names on where the mirror ends (user 2027-01-02 "미러랑
+ * 곡정보로 스크롤 되게"). Further down is what is known of the song. That is asked for once the user goes there, not with every song.
+ */
 @Composable
 private fun NowSide(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.Art?, film: Film?) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val look = LocalLook.current
     val t = s.track
     if (t == null) { Note(stringResource(R.string.pc_nothing), Modifier.align(Alignment.Center)); return@BoxWithConstraints }
-    val wide = maxWidth.value - 24f
-    // (three songs under it have their place)
-    val cover = minOf(wide, maxHeight.value - 278f).coerceAtLeast(120f)
+    val h = maxHeight.value
+    val wide = maxWidth.value - 2 * SIDE
+    // (its names have their place under it, a title of two lines too, so that they stand alike for every song)
+    val names = NAMES * LocalDensity.current.fontScale
+    val cover = minOf(wide, h - TOP - MIRROR_LEAST - names).coerceAtLeast(120f)
+    val under = (h - TOP - cover - names).coerceIn(MIRROR_LEAST, cover * UNDER)
     val scroll = rememberScrollState()
-    // (under a tall clip its names have theirs, a title of two lines too, so that they stand alike for every song)
-    val clip = maxHeight.value - TOP - NAMES * LocalDensity.current.fontScale
-    Column(Modifier.fillMaxSize().wheel(scroll).verticalScroll(scroll).padding(horizontal = 12.dp)) {
-        NowFace(p, s, t, art, film, wide, cover, clip)
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp, start = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Words(stringResource(R.string.pc_next_songs), ink(Sizes.BODY, look.text, STRONG), Modifier.weight(1f))
-            WordLink(stringResource(R.string.pc_queue_open), size = 12f) { p.shell.open(PanelTab.QUEUE) }
+    val scope = rememberCoroutineScope()
+    val asked by remember(scroll) { derivedStateOf { scroll.value > 0 } }
+    var down by remember { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize().wheel(scroll).verticalScroll(scroll).padding(horizontal = SIDE.dp)) {
+        NowFace(p, s, t, art, film, wide, cover, under, h - TOP - names)
+        Row(Modifier.padding(top = 16.dp, bottom = 6.dp).onPlaced { down = it.positionInParent().y.roundToInt() }.hit({ scope.launch { scroll.animateScrollTo(down, tween(Times.PANEL, easing = Curves.MOVE)) } }, mark = Mark.BUTTON).testTag(TAG_ABOUT)
+            .padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Words(stringResource(R.string.pc_song_info), ink(Sizes.BODY, look.text, STRONG), Modifier.padding(end = 6.dp))
+            Chevron(look.text2)
         }
-        if (s.upNext.isEmpty()) Note(stringResource(R.string.queue_empty), Modifier.padding(start = 4.dp, bottom = 8.dp))
-        s.upNext.take(3).forEachIndexed { i, n ->
-            SmallRow(n.title, n.artist, n.artUrl, play = { p.app.playFromQueue(i) }) { Length(n.durationMs) }
-        }
+        // (so that its first card comes up to the panel's top)
+        Box(Modifier.fillMaxWidth().heightIn(min = (h - ABOUT_HEAD * LocalDensity.current.fontScale).coerceAtLeast(0f).dp)) { if (asked) About(p, t, art, h) }
     }
+    DeskBar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 6.dp))
 }
 
+/** What is known of the song, white on the cover's own ground as on the phone; that is made once, [h] dp high, and not again with each card that comes. */
+@Composable
+private fun About(p: Player, t: Track, art: com.oneuibook.siren.next.art.Art?, h: Float) = Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))) {
+    Box(Modifier.matchParentSize().layout { m, c ->
+        val own = m.measure(Constraints.fixed(c.maxWidth, h.dp.roundToPx().coerceAtLeast(1)))
+        layout(c.maxWidth, c.maxHeight) { own.placeWithLayer(0, 0) { transformOrigin = TransformOrigin(0f, 0f); scaleY = c.maxHeight.toFloat() / own.height } }
+    }) { StageBack(art, dark = true) }
+    SongInfo(Modifier.fillMaxWidth().padding(top = 6.dp), p.app, t, scrolls = false) { p.shell.leave() }
+}
+
+/** The song whose cover stands there, and the sheet its mirror is of. */
+private class Face(val song: Track, val moves: Boolean, val sheet: MirrorCanvas.Sheet?)
+
 /**
- * The song [t]'s cover, [cover] dp large, with its names under it. A tall clip (docs/PC_FEATURES_PLAN.md 6.2) begins where the cover
- * does and has the names under it too: it is as [wide] as the panel and no higher than [most], so that they are seen without
+ * The song [t]'s cover, [cover] dp large, with its names [under] dp below it: between them, and a little behind them, its mirror, one piece
+ * with it and fading out downwards. A tall clip (docs/PC_FEATURES_PLAN.md 6.2) begins where the cover
+ * does and has the names right under it: it is as [wide] as the panel and no higher than [most], so that they are seen without
  * scrolling; what is too much of it goes at its head and foot alike, down to [CUT], and from there on it grows narrower. The one
- * becomes the other, and the names and what comes next go down with it. The song's own [film] stands whole in the middle of the
- * cover's place, its mirror over and under it there, and nothing below it moves.
+ * becomes the other, and the names go down with it. The song's own [film] stands whole in the middle of the
+ * cover's place, its mirror over and under it, and nothing below it moves. A record or a framed print has no mirror.
  */
 @Composable
-private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.siren.next.art.Art?, film: Film?, wide: Float, cover: Float, most: Float) {
+private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.siren.next.art.Art?, film: Film?, wide: Float, cover: Float, under: Float, most: Float) {
     val look = LocalLook.current
     val clip = rememberSongClip(p.app, t.id).takeIf { film == null }
     val tall = clip?.takeIf { it.tall }
@@ -205,21 +241,36 @@ private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.sire
     val play = s.playback.playing && !p.shell.whole && !p.shell.mini
     val form = RoundedCornerShape(ROUND.dp)
     val shaped = Looks.coverLook != CoverLook.FULL
-    val flat = rememberClipIn(clip?.takeIf { !it.tall })
+    val moving = clip?.takeIf { !it.tall }
+    val flat = rememberClipIn(moving)
     val out = rememberFilmOut(film, art?.sheet != null)
-    val open = Modifier.hit({}, stringResource(R.string.pc_whole_twice), Mark.NONE, twice = { p.shell.whole(true) })
+    val open = Modifier.hit({}, stringResource(R.string.pc_whole_twice), Mark.NONE, twice = { p.shell.whole(true) }).named(stringResource(R.string.pc_whole))
+    // (Apple's moving cover has the mirror of its own first picture)
+    val own by p.app.motionArt.ready.collectAsState()
+    val clips by p.app.motion.ready.collectAsState()
+    val its = own[t.id]?.takeIf { moving != null && moving === clips[t.id] }
+    val mirror = if (shaped) 0f else under / NAMES_AT
+    val whole = cover + mirror
     Layout({
-        Box(Modifier.size(cover.dp).graphicsLayer { alpha = come.cover }) {
+        Box(Modifier.size(cover.dp, whole.dp).graphicsLayer { alpha = come.cover }.then(if (shaped) Modifier else Modifier.clip(RoundedCornerShape(topStart = ROUND.dp, topEnd = ROUND.dp)).melt(mirror, soft = true).testTag(TAG_FACE))) {
             val shown = rememberComing(t)
-            ArtSwap(shown to (clip != null || film != null), shown.artUrl, { (was, moved) -> if (moved || clip != null || film != null || was.artUrl == null || shown.artUrl == null) null else p.change.to(shown.id) },
-                { Offset(it.width / 2f, it.height / 2f) }, { if (shaped) it.width / WIDE else it.width },
+            val sheets = remember { arrayOfNulls<Pair<TrackId, MirrorCanvas.Sheet?>>(1) }
+            if (shown.id == t.id && art != null) sheets[0] = t.id to art.sheet
+            val moves = clip != null || film != null
+            ArtSwap(Face(shown, moves, sheets[0]?.takeIf { it.first == shown.id }?.second), shown.artUrl, { was -> if (was.moves || moves || was.song.artUrl == null || shown.artUrl == null) null else p.change.to(shown.id) },
+                { Offset(it.width / 2f, it.width / 2f) }, { if (shaped) it.width / WIDE else it.width },
                 // (a record's shadow and a frame's go past the cover's place)
-                if (shaped) Modifier.requiredSize((cover * WIDE).dp) else Modifier.fillMaxSize().clip(form).then(open).named(stringResource(R.string.pc_whole))) { (x, _) ->
-                if (shaped) PanelShape(p, x, cover, x.id == t.id, { 1f - out.much }) { 1f - flat.much } else Art(x.artUrl, Modifier.fillMaxSize(), form, px = 640, rim = true)
+                if (shaped) Modifier.requiredSize((cover * WIDE).dp) else Modifier.fillMaxSize()) { x ->
+                if (shaped) PanelShape(p, x.song, cover, x.song.id == t.id, { 1f - out.much }) { 1f - flat.much }
+                else {
+                    Mirror(x.sheet, Modifier.fillMaxSize()) { Place.square(0f, 0f, cover) }
+                    Art(x.song.artUrl, Modifier.size(cover.dp), RectangleShape, px = 640)
+                }
             }
-            if (shaped) Box(Modifier.fillMaxSize().then(open).named(stringResource(R.string.pc_whole)))
-            MovingCover(p.app.clips, clip?.takeIf { !it.tall }, play, Modifier.fillMaxSize(), Modifier.clip(form).border(0.7.dp, look.coverRim, form), first = flat::there)
-            FilmFace(out, art, cover, fades = shaped, sizes = !p.shell.whole, Modifier.clip(form).border(0.7.dp, look.coverRim, form))
+            Box(Modifier.size(cover.dp).then(open))
+            if (!shaped && its != null) Mirror(its.sheet, Modifier.fillMaxSize().graphicsLayer { alpha = flat.much }) { Place.square(0f, 0f, cover) }
+            MovingCover(p.app.clips, moving, play, Modifier.size(cover.dp), if (shaped) Modifier.clip(form).border(0.7.dp, look.coverRim, form) else Modifier, first = flat::there)
+            FilmFace(out, art, cover, fades = shaped, sizes = !p.shell.whole, if (shaped) Modifier.clip(form).border(0.7.dp, look.coverRim, form) else Modifier)
         }
         Clips(tall) { c ->
             Box(Modifier.size(size(c.shape)).graphicsLayer { alpha = come.much }.clip(form).border(0.7.dp, look.coverRim, form).then(if (come.stands) open else Modifier)) {
@@ -227,12 +278,12 @@ private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.sire
             }
         }
         NowNames(p, s, t)
-    }, Modifier.fillMaxWidth().padding(top = TOP.dp)) { (still, moving, names), room ->
+    }, Modifier.fillMaxWidth().padding(top = TOP.dp)) { (still, clipOf, names), room ->
         val k = come.much
         val a = still.measure(Constraints())
-        val b = moving.measure(Constraints())
+        val b = clipOf.measure(Constraints())
         val n = names.measure(Constraints.fixedWidth(room.maxWidth))
-        val foot = lerp(a.height, size(shape).height.roundToPx(), k)
+        val foot = lerp((cover + if (shaped) 0f else under).dp.roundToPx(), size(shape).height.roundToPx(), k)
         layout(room.maxWidth, foot + n.height) {
             a.place((room.maxWidth - a.width) / 2, 0)
             b.place((room.maxWidth - b.width) / 2, 0)
@@ -307,50 +358,19 @@ private fun NowNames(p: Player, s: PlayerState, t: Track) {
     }
 }
 
-/** The height of a song's names with a title of two lines, dp. */
+/** The height of a song's names with a title of two lines, dp; and of the line over what is known of it. */
 private const val NAMES = 112f
+private const val ABOUT_HEAD = 50f
+/** The names begin this far under the cover, in covers, where there is the height; in a low panel the mirror gives way first, to no less than this, dp; and how much of the mirror is over them. */
+private const val UNDER = 0.27f
+private const val MIRROR_LEAST = 16f
+private const val NAMES_AT = 0.64f
+/** What is left at the panel's sides, dp. */
+private const val SIDE = 8f
 /** The widest a tall clip is cut to, and the lowest it grows, dp. */
 private const val CUT = 3f / 4f
 private const val LEAST = 120f
-private const val TOP = 12
+private const val TOP = 0
 /** The cover's corners, dp. */
-private const val ROUND = 12f
+private const val ROUND = 18f
 private const val WIDE = 1.32f
-
-@Composable
-private fun ZnSheet(modifier: Modifier, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) =
-    if (com.oneuibook.siren.next.desktop.design.Zn.on) Box(modifier.chrome(androidx.compose.ui.graphics.RectangleShape, 3), content = content) else PlainSheet(modifier, content = content)
-
-/** MOCK: the cover from side to side with its mirror under it, the names on where it melts; further down, the song's info. */
-@Composable
-private fun ZnNow(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.Art?) = BoxWithConstraints(Modifier.fillMaxSize().padding(start = 2.dp, end = 10.dp, top = 6.dp)) {
-    val t = s.track ?: return@BoxWithConstraints
-    val w = maxWidth
-    val h = maxHeight
-    val scroll = rememberScrollState()
-    val down = System.getenv("ZN_DOWN")?.toIntOrNull() ?: 0
-    val density = LocalDensity.current.density
-    androidx.compose.runtime.LaunchedEffect(down) { kotlinx.coroutines.delay(1200); scroll.scrollTo((down * density).toInt()) }
-    Column(Modifier.fillMaxSize().clip(androidx.compose.ui.graphics.RectangleShape).wheel(scroll).verticalScroll(scroll)) {
-        val glass = w * 0.46f
-        Box(Modifier.fillMaxWidth().height(w + glass).clip(RoundedCornerShape(18.dp))) {
-            Mirror(art?.sheet, Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
-                drawContext.canvas.save(); drawContext.canvas.clipRect(0f, w.toPx() - 1f, size.width, size.height)
-                drawContent()
-                drawContext.canvas.restore()
-                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, (w / (w + glass)) to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-            }) { Place.ltwh(-10f, -10f, w.value + 20f, w.value) }
-            Art(t.artUrl, Modifier.size(w), androidx.compose.ui.graphics.RectangleShape, px = 640)
-        }
-        Box(Modifier.fillMaxWidth().offset(y = -(glass * 0.42f)).padding(horizontal = 12.dp)) { NowNames(p, s, t) }
-        Box(Modifier.fillMaxWidth().offset(y = -(glass * 0.42f)).padding(top = 18.dp).height(h)) {
-            Column {
-                Words(stringResource(R.string.pc_song_info), ink(Sizes.BODY, LocalLook.current.text, STRONG), Modifier.padding(start = 16.dp, bottom = 6.dp))
-                Box(Modifier.fillMaxSize().padding(horizontal = 8.dp).clip(RoundedCornerShape(14.dp))) {
-                    StageBack(art, dark = true)
-                    SongInfo(Modifier.fillMaxSize().padding(top = 6.dp), p.app, s.track) { p.shell.leave() }
-                }
-            }
-        }
-    }
-}

@@ -49,7 +49,8 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
                 Setting.Switch(ReplayGain.PREF, ReplayGain.on(prefs), R.string.bpa_replaygain, then = heard),
                 Setting.Choice(R.string.pc_set_level_by, listOf(ReplayGain.MODE_TRACK to R.string.rg_mode_track, ReplayGain.MODE_ALBUM to R.string.rg_mode_album), there = { ReplayGain.on(prefs) }, now = { ReplayGain.mode(prefs) }) {
                     prefs.edit().putString(ReplayGain.PREF_MODE, it).apply(); heard(true)
-                })) + scrobbleRows(app),
+                },
+                Setting.Switch(LocalSound.PREF_YTM_EVEN, LocalSound.ytmEven(prefs), R.string.ytm_even, R.string.ytm_even_note, heard))) + scrobbleRows(app),
         Part.SOUND to listOf(Settings(null, Setting.Own(R.string.sol_title, R.string.sol_off, R.string.sol_setup, R.string.sol_erase, R.string.sol_program) { Lossless(app) })) + soundRows(app, heard),
         Part.LYRICS to lyricsRows(app),
         Part.LOOK to listOf(Settings(null,

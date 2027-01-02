@@ -7,10 +7,17 @@ import com.mocharealm.accompanist.lyrics.ui.internal.effects.LyricsGlowBlurEffec
 
 internal const val FocusedRowUnlitAlpha = 0.2f
 
+/** (Siren) The same for letters in the page's own ink, on its ground with nothing under them ([androidx.compose.ui.graphics.BlendMode.SrcOver]): 0.2 is lost there. */
+private const val InkUnlitAlpha = 0.45f
+
+/** (Siren) What the letters still to be sung have of their colour. */
+internal val Color.unlit: Float get() = if (this == Color.Unspecified || this == Color.White) FocusedRowUnlitAlpha else InkUnlitAlpha
+
 /** Color-dependent paints are cached; playback selects a shadow without allocating one. */
 internal class RowPaints(color: Color) {
     val glyphTint = color.takeIf { it != Color.White && it != Color.Unspecified }
         ?.let { ColorFilter.tint(it.copy(alpha = 1f), BlendMode.SrcIn) }
+    val unlit = color.unlit
     val glyphAlpha = if (color == Color.Unspecified) 1f else color.alpha
 
     val shadows by lazy {

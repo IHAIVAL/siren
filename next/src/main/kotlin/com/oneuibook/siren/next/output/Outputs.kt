@@ -16,9 +16,13 @@ import java.util.Locale
 object Outputs {
     /**
      * A local route as the system lists it: an AudioDeviceInfo ([id]) or, where the app may switch the phone's own output
-     * ([SystemRoutes]), a system route ([sys], its id there; [id] 0).
+     * ([SystemRoutes]), a system route ([sys], its id there; [id] 0). Of a Bluetooth device also what it says it is ([form]) and the
+     * maker's name for it where the user gave it another ([maker]), as far as the phone tells them ([BtForms]): for its icon only.
      */
-    data class Route(val id: Int, val name: String, val kind: OutputDevice.Kind, val sys: String = "")
+    data class Route(val id: Int, val name: String, val kind: OutputDevice.Kind, val sys: String = "", val form: Form = Form.UNSAID, val maker: String = "")
+
+    /** What a Bluetooth device says it is ([CAR] of the phone's own output: Android Auto has its sound). Headphones and earbuds say the same ([WORN]): only a name tells them apart. */
+    enum class Form { UNSAID, WORN, SPEAKER, CAR }
 
     sealed interface Row {
         /** The sound is there now. */
@@ -152,6 +156,10 @@ object Outputs {
             else sirens.singleOrNull { it.spotifyName.isEmpty() && it.form == DeviceForm.Form.PC.name && DeviceNames.pcConnectName(it.name.trim()) == n }
     }
 
+    /** The Siren whose row [output] is in the list ([rows]): its own player, or Spotify's app on its device under the same name; null: a row of its own. */
+    fun sirenOf(output: OutputDevice, sirens: List<Peer>): Peer? = ownerOf(output, sirens)
+        ?: sirens.firstOrNull { output.elsewhere && it.name.trim().equals(output.name.trim(), true) }
+
     /**
      * As [ownerOf], among all the user's Sirens ever heard of: what the device is called, though the link does not reach it. Null too where
      * two of different names go by that one.
@@ -194,7 +202,9 @@ object Outputs {
              /** b83 item 12: an on-device song plays and the phone's output can't be switched: its player is sent there itself. */
              localSong: Boolean = false,
              /** Siren 링크: a song is loaded here (playing or paused) that could be handed over. */
-             somethingHere: Boolean = true): List<Step> = when (row) {
+             somethingHere: Boolean = true,
+             /** Siren 링크: that song plays now, here or where this is the remote of; false: it is paused. */
+             playing: Boolean = true): List<Step> = when (row) {
         is Row.Local -> {
             val steps = ArrayList<Step>()
             if (output.kind == OutputDevice.Kind.SIREN) steps += Step.GiveBack
@@ -214,6 +224,9 @@ object Outputs {
         is Row.Siren -> when {
             // (one whose Spotify app plays is marked too: picked, its Siren takes the song over)
             row.player || row.current && output.kind == OutputDevice.Kind.SIREN -> emptyList()
+            // (that Siren plays and nothing plays here: it is the one to control. The paused song here, maybe only the queue brought
+            // back after a restart, would take the place of the music there)
+            !playing && row.peer.playing && row.peer.title.isNotEmpty() && output.kind != OutputDevice.Kind.SIREN -> listOf(Step.Attach(row.peer))
             // (nothing here and that Siren has a song: its remote, nothing moved; else what is here (also another Siren's
             // song this one is the remote of) goes on there)
             !somethingHere -> if (row.peer.title.isNotEmpty()) listOf(Step.Attach(row.peer)) else emptyList()
@@ -232,7 +245,8 @@ object Outputs {
         ownerOf(output, sirens) != null -> ownerOf(output, sirens)!!.let { OutputLabel(it.name, sirenGlyph(it.form)) }
         output.remote -> friendOf(output, friends).let { OutputLabel(connectName(output.name, it), it?.run { sirenGlyph(form) } ?: connectGlyph(output.type, output.name)) }
         systemRoute != null && systemRoute.kind != OutputDevice.Kind.THIS_PHONE -> OutputLabel(systemRoute.name, routeGlyph(systemRoute))
-        else -> OutputLabel("", phone)
+        // (Android Auto: the phone's own sound comes out of the car)
+        else -> OutputLabel("", if (systemRoute?.form == Form.CAR) Glyph.CAR else phone)
     }
 
     /** What [output] is called wherever another device is named: as [label] names it; "" when it has no name. */
@@ -250,38 +264,62 @@ object Outputs {
         "smartphone" -> Glyph.DEVICE_PHONE
         "tablet" -> Glyph.DEVICE_TABLET
         "computer" -> Glyph.DEVICE_PC
+        "automobile", "carthing" -> Glyph.CAR
         else -> Glyph.SPEAKER
     }
 
-    /** A local route's icon (old AudioInfo.deviceIcon): by the device's name first, then by how it is connected. */
-    fun routeGlyph(r: Route): Glyph = glyphForName(r.name, bt = r.kind == OutputDevice.Kind.BLUETOOTH, usb = r.kind == OutputDevice.Kind.USB,
-        wired = r.kind == OutputDevice.Kind.WIRED)
-
     /**
-     * Old AudioInfo.deviceIconForName, the same names in the same order: the Galaxy Buds by model, over-ear headphones,
-     * other earbuds, then a USB DAC, wired headphones, any other Bluetooth as earbuds, else the phone (b32, user "버즈
-     * 표시 아이콘 .20이랑 다름": every Bluetooth route had the one generic pair).
+     * A local route's icon, the same wherever one is shown. A name that says what the thing is comes first: the Galaxy Buds by model
+     * (b32, user "버즈 표시 아이콘 .20이랑 다름"), then earbuds, then headphones. Then how it is connected; a Bluetooth device by what it says it is
+     * ([Form]), then by a maker's name that is headphones more often than not, then by the names of speakers and cars. One that nothing
+     * is known of is headphones, the sign for all that is worn, as Android draws them (01-02, user "px8s2 쓰는대 이어폰으로 나오더라고":
+     * it was earbuds, so every pair of headphones not in the list of names was, and every speaker and car).
      */
-    fun glyphForName(name: String, bt: Boolean, usb: Boolean, wired: Boolean): Glyph {
-        val n = name.lowercase(Locale.US)
-        fun has(vararg keys: String) = keys.any { it in n }
+    fun routeGlyph(r: Route): Glyph {
+        val n = (r.name + "\n" + r.maker).lowercase(Locale.US)
+        BUDS.firstOrNull { (names, _) -> names.any { it in n } }?.let { return it.second }
         return when {
-            has("buds on", "budson", "buds able", "budsable", "버즈 온", "버즈온", "버즈 에이블", "버즈에이블") -> Glyph.BUDS_ON
-            has("buds4", "buds 4", "버즈4", "버즈 4", "sm-r640", "sm-r540") -> Glyph.BUDS4
-            has("buds3", "buds 3", "버즈3", "버즈 3", "sm-r630", "sm-r530") -> Glyph.BUDS3
-            has("buds live", "budslive", "버즈 라이브", "버즈라이브", "sm-r180") -> Glyph.BUDS_LIVE
-            has("buds2", "buds 2", "버즈2", "버즈 2", "buds pro", "버즈 프로", "buds fe", "버즈 fe", "buds+", "buds plus", "버즈+",
-                "버즈 플러스", "buds core", "버즈 코어", "sm-r170", "sm-r175", "sm-r177", "sm-r190", "sm-r400", "sm-r510", "galaxy buds",
-                "갤럭시 버즈", "sm-r", "버즈") -> Glyph.BUDS2
-            has("headphone", "wh-1000", "wh-", "quietcomfort", "airpods max") || ("momentum" in n && "tw" !in n && "true wireless" !in n) ||
-                has("hd 6", "hd 8", "hd 5", "dt 7", "dt 9", "dt 19", "ath-", "bose nc", "bose 700", "marshall", "beats studio", "beats solo",
-                    "space one", "space q", "q30", "q45", "xm4", "xm5", "akg", "meze", "focal", "hifiman", "sundara", "헤드폰", "헤드셋") -> Glyph.HEADPHONES
-            has("airpods", "earbuds", "wf-", "freebuds", "pixel buds", "nothing ear", "ear (", "beats fit", "studio buds", "jabra", "linkbuds",
-                "az80", "az60", "tour pro", "liberty", "pods", "buds", "earphone", "iem", "tws", "이어폰", "이어버드") -> Glyph.EARBUDS
-            usb -> Glyph.DAC
-            wired -> Glyph.HEADPHONES
-            bt -> Glyph.EARBUDS
-            else -> Glyph.DEVICE_PHONE
+            EARBUDS.containsMatchIn(n) -> Glyph.EARBUDS
+            HEADPHONES.containsMatchIn(n) -> Glyph.HEADPHONES
+            r.kind == OutputDevice.Kind.BLUETOOTH -> when {
+                r.form == Form.SPEAKER -> Glyph.SPEAKER
+                r.form == Form.CAR -> Glyph.CAR
+                r.form == Form.WORN || HEADPHONE_MAKERS.containsMatchIn(n) -> Glyph.HEADPHONES
+                SPEAKERS.containsMatchIn(n) -> Glyph.SPEAKER
+                CARS.containsMatchIn(n) -> Glyph.CAR
+                else -> Glyph.HEADPHONES
+            }
+            r.kind == OutputDevice.Kind.USB -> if (HEADPHONE_MAKERS.containsMatchIn(n)) Glyph.HEADPHONES else Glyph.DAC
+            r.kind == OutputDevice.Kind.WIRED -> Glyph.HEADPHONES
+            else -> if (r.form == Form.CAR) Glyph.CAR else Glyph.DEVICE_PHONE
         }
     }
+
+    /** The Galaxy Buds by model, the first that fits (old AudioInfo.deviceIconForName, the same names in the same order). */
+    private val BUDS = listOf(
+        listOf("buds on", "budson", "buds able", "budsable", "버즈 온", "버즈온", "버즈 에이블", "버즈에이블") to Glyph.BUDS_ON,
+        listOf("buds4", "buds 4", "버즈4", "버즈 4", "sm-r640", "sm-r540") to Glyph.BUDS4,
+        listOf("buds3", "buds 3", "버즈3", "버즈 3", "sm-r630", "sm-r530") to Glyph.BUDS3,
+        listOf("buds live", "budslive", "버즈 라이브", "버즈라이브", "sm-r180") to Glyph.BUDS_LIVE,
+        listOf("buds2", "buds 2", "버즈2", "버즈 2", "buds pro", "버즈 프로", "buds fe", "버즈 fe", "buds+", "buds plus", "버즈+",
+            "버즈 플러스", "buds core", "버즈 코어", "galaxy buds", "갤럭시 버즈", "sm-r", "버즈") to Glyph.BUDS2,
+    )
+
+    /** One of [names] (each a regex) in a lower-case name, at the start of a word of Latin letters. */
+    private fun words(vararg names: String) = Regex("(?<![a-z])(?:" + names.joinToString("|") + ")")
+
+    // (before the headphones: "WF-1000XM5", "Beats Studio Buds" and "Bose QuietComfort Earbuds" have a pair of headphones' name in them)
+    private val EARBUDS = Regex("buds|airpods(?! ?max)|에어팟(?! ?맥스)|(?<!air)pods|earphone|이어폰|이어버드|" + words(
+        "wf-", "tws", "true wireless", "iems?(?![a-z])", "nothing ear(?![a-z])", "ear \\(", "beats fit", "powerbeats", "linkbuds", "liberty", "tour pro",
+        "az[468]0", "eah-az", "momentum tw", "accentum open", "jabra (?!evolve|elite ?\\d\\dh)", "lg[- ]tone", "tone[- ]free", "pi[5-8](?![0-9])",
+        "ath-(?:c|tw|sq)", "qcy[- ]?h?t").pattern)
+    private val HEADPHONES = Regex("headphone|헤드폰|헤드셋|airpods ?max|에어팟 ?맥스|" + words(
+        "wh-", "ult wear", "xm[3-6](?![0-9])", "quietcomfort", "qc ?[34]5", "bose (?:nc|700|qc)", "px[5-8](?![0-9])", "momentum", "accentum",
+        "hd ?[2-8]\\d", "hdb ?6", "dt ?(?:7|9|19)", "ath-", "beats (?:studio|solo)", "beoplay h(?:[46-9]|x)", "space (?:one|q)", "life q", "q[34][05](?![0-9])",
+        "jbl (?:tune|live) ?[4-7]\\d\\d", "tour one", "jabra (?:evolve|elite ?\\d\\dh)", "sonos ace", "bathys", "sundara", "eah-a[68]").pattern)
+    /** Makers known for headphones who make speakers too. */
+    private val HEADPHONE_MAKERS = words("marshall", "akg", "meze", "focal", "hifiman")
+    private val SPEAKERS = Regex("speaker|스피커|sound ?bar|사운드바|" + words("soundlink", "homepod", "boombox", "jbl (?:flip|charge|xtreme|clip|go|pulse|partybox)").pattern)
+    private val CARS = Regex("자동차|차량|" + words("(?:car|carplay|hyundai|kia|genesis|bmw|mercedes|benz|mb bluetooth|audi|volkswagen|vw|toyota|lexus|honda|nissan|" +
+        "chevrolet|ford|renault|volvo|porsche|tesla|peugeot)(?![a-z])").pattern)
 }

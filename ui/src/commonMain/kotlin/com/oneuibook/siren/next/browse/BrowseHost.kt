@@ -15,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,9 +36,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
@@ -66,8 +69,12 @@ internal fun BrowseHost(
     paused: () -> Boolean = { false },
     /** The player stands open over all of the pages (true), or is shut (false); null on its way: they stay as they are ([PageFlow.beneath]). */
     beneath: () -> Boolean? = { false },
+    /** [padding] as the search page has it, whose bar is never folded. */
+    search: PaddingValues = padding,
     /** Where the search field has a pill of its own at the foot of the search tab's pages (beside the standing bar): they end behind it. */
     field: PillPlace? = null,
+    /** The pages stand as a card on the ground, beside the library's column ([CardsFrame], [PageTurn]). null: no column. */
+    card: PageCard? = null,
 ) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { if (Images.dir == null) Images.dir = File(ctx.cacheDir, "browse_img") }
@@ -77,7 +84,9 @@ internal fun BrowseHost(
     val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
     val look = Look(dark, accent ?: m.app.accent(ctx, dark, accentKey, m.coverAccent).also { rgb.hashCode() })
     val holder = rememberSaveableStateHolder()
-    val wash = rememberWash(if (Ground.now != Ground.NONE) cover else emptyList(), dark) { Ground.strength / Ground.FULL.toFloat() }
+    val wash = rememberWash(if (Ground.now == Ground.COLOUR) cover else emptyList(), dark) { Ground.strength / Ground.FULL.toFloat() }
+    // (the playing cover as the ground: in its colours)
+    m.cards.Tell(wash, look, m.ground.takeIf { Ground.now == Ground.PICTURE })
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
     CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu, LocalTileGrow provides m.grow, LocalHomeWash provides wash) {
         val stack = m.stack()
@@ -91,6 +100,7 @@ internal fun BrowseHost(
         val flow = remember(m) { PageFlow(key, m.grow).also { m.flow = it } }
         flow.hz = LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
         flow.paused = paused
+        flow.beside = card != null
         flow.want(key)
         flow.keep(if (stack.isEmpty()) null else Shown(m.tab, stack.size - 1, stack.getOrNull(stack.size - 2)))
         LaunchedEffect(flow, beneath) { snapshotFlow(beneath).collect { b -> if (b != null) flow.beneath = b } }
@@ -123,8 +133,13 @@ internal fun BrowseHost(
         // boxes, its pages leave room at the foot for the pick bar, and the bar is the bottom bar's glass over them)
         val pick = m.songPick?.takeIf { m.tab == Tab.SEARCH }
         val pickBack = rememberHazeState()
-        val searchPad = remember(padding, field) { if (field == null) padding else FootPadding(padding) { field.top().dp } }
+        // (the field's pill is there on the search page alone)
+        val low = field != null && m.searching
+        val searchPad = remember(search, field) { if (field == null) search else FootPadding(search) { field.room().dp } }
         val pagePad = remember(searchPad, pick == null) { if (pick == null) searchPad else FootPadding(searchPad) { searchPad.calculateBottomPadding() + SongPick.ROOM_DP.dp } }
+        // (the pages opened from the results while songs are picked: the pick bar's room, and none for the field)
+        val pickPad = remember(padding, pick == null) { if (pick == null) padding else FootPadding(padding) { padding.calculateBottomPadding() + SongPick.ROOM_DP.dp } }
+        val pane = remember(m) { { m.grow.pane } }
         Box(modifier) {
             val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
             val pages = rememberDeferredTransition(flow.state, "pages")
@@ -132,7 +147,9 @@ internal fun BrowseHost(
             // (begun anew as the way starts: after the way's own clock, whose frames it goes by)
             LaunchedEffect(flow.busy, flow.still) { flow.land() }
             DisposableEffect(flow) { onDispose { flow.left() } }
-            pages.AnimatedContent(Modifier.fillMaxSize().onPlaced { m.grow.pane = it }.then(if (pick != null) Modifier.glassSource(pickBack) else Modifier), transitionSpec = {
+            // (the playing cover, in a layer of its own: as one goes over into the next this is all that is drawn)
+            if (Ground.now == Ground.PICTURE) Spacer(Modifier.fillMaxSize().testTag(TAG_GROUND).then(if (pick != null) Modifier.glassSource(pickBack) else Modifier).graphicsLayer { }.ground(m.ground, dark, pane))
+            pages.AnimatedContent(Modifier.fillMaxSize().keysTo { !m.accountOpen }.onPlaced { m.grow.pane = it }.then(if (pick != null) Modifier.glassSource(pickBack) else Modifier), transitionSpec = {
                 val forward = targetState.tab == initialState.tab && targetState.depth > initialState.depth
                 val back = targetState.tab == initialState.tab && targetState.depth < initialState.depth
                 val z = flow.height(targetState)
@@ -140,21 +157,21 @@ internal fun BrowseHost(
                 val stay = ExitTransition.KeepUntilTransitionsFinished
                 // (a page being made ready stands where it will be; how it comes is chosen when it does)
                 val waits = targetState == flow.state.pendingTargetState
-                if (waits || m.grow.rises(initialState, targetState) || m.grow.rises(targetState, initialState)) ContentTransform(EnterTransition.None, stay, z, null)
+                if (flow.beside || waits || m.grow.rises(initialState, targetState) || m.grow.rises(targetState, initialState)) ContentTransform(EnterTransition.None, stay, z, null)
                 else when {
                     forward -> (slideInHorizontally(tween(350, easing = ease)) { it / 4 } + fadeIn(tween(250))) togetherWith fadeOut(tween(200)) + stay
                     back -> fadeIn(tween(250)) togetherWith slideOutHorizontally(tween(300, easing = ease)) { it / 4 } + fadeOut(tween(200)) + stay
                     else -> fadeIn(tween(180)) togetherWith fadeOut(tween(120)) + stay
                 }.apply { targetContentZIndex = z }
-            }) { me -> GrownPage(m.grow, flow, me, pages) {
+            }) { me -> val ground = m.groundOf(me); GrownPage(m.grow, flow, me, pages, ground) { OnGround(ground, look, flow, me, pane) {
                 val (tab, depth, route) = me
-                @Suppress("NAME_SHADOWING") val padding = whileSeen(if (field == null || tab == Tab.SEARCH) pagePad else padding)
+                @Suppress("NAME_SHADOWING") val padding = whileSeen(if (tab == Tab.SEARCH && route == null) pagePad else if (tab == Tab.SEARCH || field == null) pickPad else padding)
                 // the wash behind home and explore, and every page opened from explore (old AlbumTint / Page.albumWash)
                 val washed = tab == Tab.EXPLORE || (tab == Tab.HOME && route == null)
                 val t0 = FrameStats.begin(if (route == null) "root.compose" else "page.compose")
                 holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) rememberPageWash(wash) else null, LocalWashBreath provides if (tab == Tab.HOME && route == null) breath else null,
                     LocalCardGlass provides (tab == Tab.HOME && route == null), LocalSongPick provides if (tab == Tab.SEARCH) pick else null,
-                    LocalPillPlace provides (field?.takeIf { tab == Tab.SEARCH } ?: LocalPillPlace.current)) {
+                    LocalPillPlace provides (field?.takeIf { tab == Tab.SEARCH && route == null } ?: LocalPillPlace.current)) {
                     // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
                     val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
                     // (every source as one, docs/UNIFIED_MODE_PLAN.md U4–U5: its own home, explore, library and lists)
@@ -183,15 +200,18 @@ internal fun BrowseHost(
                     } else Page(m, a, route, padding)
                 } }
                 FrameStats.end(if (route == null) "root.compose" else "page.compose", t0)
-            } }
+            } } }
+            if (card != null) CardsFrame(m.cards, card, look)
             if (pick != null) PickBar(pick, pickBack, cover.takeIf { it.size >= 2 },
-                Modifier.align(Alignment.BottomCenter).pageStart(LocalPageHead.current).padding(remember(searchPad) { FootPadding(PaddingValues(horizontal = 12.dp)) { searchPad.calculateBottomPadding() + 10.dp } }),
+                Modifier.align(Alignment.BottomCenter).pageStart(LocalPageHead.current).padding((if (low) searchPad else padding).let { p -> remember(p) { FootPadding(PaddingValues(horizontal = 12.dp)) { p.calculateBottomPadding() + 10.dp } } }),
                 onAdd = { m.finishPick() }, onCancel = { m.closeSearch() })
             AccountPopup(m, a)
             if (sheets) ItemSheets(m, a)
         }
     }
 }
+
+internal const val TAG_GROUND = "pages_ground"
 
 /** What the pages' pane shows: the tab, how deep, and the page itself ([route] null: the tab's first page). */
 internal data class Shown(val tab: Tab, val depth: Int, val route: Route?)

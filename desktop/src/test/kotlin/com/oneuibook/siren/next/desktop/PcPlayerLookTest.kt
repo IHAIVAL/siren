@@ -13,7 +13,7 @@ import com.oneuibook.siren.next.desktop.screens.settings.playerRows
 import com.oneuibook.siren.next.desktop.shell.CardFace
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_BAR
-import com.oneuibook.siren.next.desktop.shell.TAG_CARD_PLAYER
+import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE_ROW
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
 import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.LookKeys
@@ -74,7 +74,7 @@ class PcPlayerLookTest : PcWindowRig() {
         return n
     }
 
-    @Test fun `the wave is on the played part while the song plays, in the bar and on the card, and gone with its switch or a pause`() {
+    @Test fun `the wave is on the played part while the song plays, in the bar and over the whole window, and gone with its switch or a pause`() {
         runs(true)
         // (nothing else changes over the line then)
         ui { Looks.set(app.prefs, Looks.RAINBOW, false); Ground.set(app.prefs, Ground.NONE) }
@@ -86,7 +86,7 @@ class PcPlayerLookTest : PcWindowRig() {
             runs(true)
             val off = shot("player_wave_${tag}_off", 0.4f)
             val seek = find(words = str(R.string.pc_seek))
-            assertTrue(find(if (whole) TAG_CARD_PLAYER else TAG_BAR).contains(seek.center))
+            assertTrue(find(if (whole) TAG_WHOLE_ROW else TAG_BAR).contains(seek.center))
             ui { Looks.set(app.prefs, Looks.WAVE, true) }
             runs(true)
             assertTrue(tag, risen(shot("player_wave_$tag", 0.6f), off, seek) > 100)
@@ -95,7 +95,7 @@ class PcPlayerLookTest : PcWindowRig() {
         }
     }
 
-    @Test fun `the card over the whole window is of dark glass at first, and the three looks change that alone and here alone`() {
+    @Test fun `the look picked for the card that is no more is kept, asked for nowhere and changes nothing`() {
         assertEquals(CardFace.GLASS, CardFace.now)
         assertFalse("the first look is written down", app.prefs.contains(CardFace.PREF))
         assertFalse("it goes to the phone", CardFace.PREF in LookKeys.ALL)
@@ -105,25 +105,20 @@ class PcPlayerLookTest : PcWindowRig() {
         play()
         ui { app.shell.whole(true); Looks.set(app.prefs, Looks.WAVE, false); Looks.set(app.prefs, Looks.RAINBOW, false) }
         shot("player_face", 1.5f)
-        val card = find(TAG_CARD_PLAYER)
-        val row = playerRows(app).flatMap { it.all.toList() }.filterIsInstance<Setting.Choice>().single { it.name == R.string.pick_player_t }
-        val pictures = CardFace.entries.associateWith { f ->
-            ui { row.pick(f.key) }
-            assertEquals(f.key, row.now()); assertEquals(f.key, app.prefs.getString(CardFace.PREF, null))
-            shot("player_face_${f.key}", 0.6f).also { assertEquals("$f moves the card", card, find(TAG_CARD_PLAYER)) }
+        val row = find(TAG_WHOLE_ROW)
+        assertTrue("a setting that does nothing", playerRows(app).flatMap { it.all.toList() }.none { it.name == R.string.pick_player_t })
+        val pictures = CardFace.entries.map { f ->
+            ui { CardFace.set(app.prefs, f) }
+            assertEquals(f.key, app.prefs.getString(CardFace.PREF, null))
+            shot("player_face_${f.key}", 0.6f).also { assertEquals("$f moves the row", row, find(TAG_WHOLE_ROW)) }
         }
-        // (in its lower left corner, where nothing stands: the glass and its glow; and in all of them white is read there)
-        val seen = pictures.mapValues { (_, b) -> b.at(card, 0.015f, 0.7f) }
-        assertEquals("$seen", 3, seen.values.distinct().size)
-        for ((f, c) in seen) assertTrue("$f is light: ${Integer.toHexString(c)}", (0..16 step 8).sumOf { c shr it and 255 } / 3 < 150)
-        // (over the card nothing changes but the words' own shade)
-        for ((f, b) in pictures) assertTrue("$f", near(b.getColor(300, 200), pictures.getValue(CardFace.GLASS).getColor(300, 200)))
+        for (b in pictures) for ((x, y) in listOf(0.015f to 0.7f, 0.3f to 0.05f, 0.99f to 0.9f)) assertTrue("it is drawn by it", near(b.at(row, x, y), pictures[0].at(row, x, y)))
         ui { CardFace.load(app.prefs) }
         assertEquals("it is not kept", CardFace.GLOW, CardFace.now)
         ui { CardFace.set(app.prefs, CardFace.GLASS) }
     }
 
-    @Test fun `the card says the song's figures at every size of the window, and not its codec alone`() {
+    @Test fun `the row says the song's figures at every size of the window, and not its codec alone`() {
         play()
         ui { app.shell.whole(true) }
         until("no quality") { Quality.of(app.store.value) != null }
@@ -133,13 +128,13 @@ class PcPlayerLookTest : PcWindowRig() {
         for ((w, h) in listOf(1280 to 720, 1500 to 950, 1200 to 760, 2560 to 1440)) {
             ui { scene.close(); scene = window(w, h) }
             shot("player_figures_$w", 1f)
-            val card = find(TAG_CARD_PLAYER)
+            val card = find(TAG_WHOLE_ROW)
             val said = figures.flatMap { findAll(words = it) }.filter { card.contains(it.center) }
             assertEquals("$w x $h", 1, said.size)
-            // (beside the artist, over the time and left of ♡)
+            // (under the names, and clear of the buttons and the time)
             val seek = findAll(words = str(R.string.pc_seek)).first { card.contains(it.center) }
             val more = findAll(words = str(R.string.pc_more)).first { card.contains(it.center) }
-            assertTrue("$w x $h: ${said[0]} $seek $more", said[0].left >= card.left && said[0].bottom <= seek.top + 1f && said[0].right <= more.left)
+            assertTrue("$w x $h: ${said[0]} $seek $more", said[0].left >= card.left && said[0].bottom <= card.bottom && said[0].right <= seek.left && said[0].top >= more.bottom - 4f)
         }
     }
 

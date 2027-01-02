@@ -61,9 +61,11 @@ impl Lists {
     }
 }
 
+pub(super) const PREFIX: &str = "pl_";
+
 impl Kind for Lists {
     fn prefix(&self) -> &'static str {
-        "pl_"
+        PREFIX
     }
 
     fn key(&self, doc: &Value) -> Option<String> {

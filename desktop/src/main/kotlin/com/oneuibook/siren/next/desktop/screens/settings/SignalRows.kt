@@ -27,7 +27,6 @@ import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.local.LocalSound
-import com.oneuibook.siren.next.local.ReplayGain
 import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
@@ -51,7 +50,7 @@ internal fun PcApp.signalSteps(s: PlayerState, way: SoundWay, sets: SignalSets):
     val output = getString(R.string.pc_sig_out)
     if (track == null) return listOf(SignalStep(source, getString(R.string.sig_none), getString(R.string.sig_none_note)))
     if (s.output.remote) return listOf(SignalStep(getString(R.string.bpa_step_output), Outputs.nameOf(s.output, link.peers.value, link.friends.value).ifEmpty { getString(R.string.sig_away_other) }, getString(R.string.sig_away)))
-    if (track.id.source == Source.SPOTIFY) return listOfNotNull(SignalStep(source, "Spotify"), SignalStep(output, getString(R.string.pc_sig_spotify), getString(R.string.pc_sig_spotify_note)),
+    if (track.id.source == Source.SPOTIFY) return listOfNotNull(SignalStep(source, "Spotify", if (device.hifi && soloist.evened) getString(R.string.sig_siren_evened) else ""), SignalStep(output, getString(R.string.pc_sig_spotify), getString(R.string.pc_sig_spotify_note)),
         outputName()?.let { SignalStep(getString(R.string.bpa_step_output), it) })
     val song = s.fileQuality
     val own = song?.takeIf { it.khz > 0f }?.let { khz((it.khz * 1000).roundToInt()) }.orEmpty()
@@ -94,7 +93,7 @@ private fun PcApp.sets(s: PlayerState, volume: Float, uri: String?): SignalSets 
     val rests = out.acting
     // (a song of YouTube Music's keeps its levels, LocalPlayback.level)
     val levels = !rests || s.track?.id?.source == Source.YTM
-    return SignalSets(volume, if (levels) ReplayGain.factorFor(prefs, uri) else 1f, if (levels) LocalSound.balance(prefs) else 0,
+    return SignalSets(volume, if (levels) LocalSound.factorFor(prefs, uri) else 1f, if (levels) LocalSound.balance(prefs) else 0,
         if (rests) 0 else LocalSound.crossfadeMs(prefs) / 1000, !rests && LocalSound.pauseFadeMs(prefs) > 0)
 }
 

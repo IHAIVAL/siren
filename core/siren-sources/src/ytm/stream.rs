@@ -22,10 +22,12 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
-const YT: &str = "https://www.youtube.com";
+pub(super) const YT: &str = "https://www.youtube.com";
 const PLAYER: &str = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
 pub const VISITOR: &str = "https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false";
-const API_HOST: &str = "www.youtube.com";
+pub(super) const API_HOST: &str = "www.youtube.com";
+/// YouTube's web page as a client, for what is asked without a song's address.
+pub(super) const WEB_VERSION: &str = "2.20260708.00.00";
 const MEDIA_HOSTS: &str = ".googlevideo.com";
 
 /// A cached address is used up to this long before YouTube's expiry.
@@ -52,7 +54,7 @@ pub(super) const PROBE_BYTES: i64 = 65_536;
 pub const ITX: &str = "InnerTubeX ";
 /// How such a label says the account asked, and how its profile ends when a token went with the ask.
 const SIGNED_IN: &str = " (signed in)";
-const WITH_TOKEN: &str = "__po";
+pub(super) const WITH_TOKEN: &str = "__po";
 /// The formats YouTube Music gives Premium alone: AAC and Opus at about 256 kbps.
 const PREMIUM_ITAGS: [i32; 2] = [141, 774];
 
@@ -75,6 +77,8 @@ pub struct Audio {
     pub asked_at_ms: i64,
     /// Other headers the bytes must be fetched with (Origin, Referer and the like; never a cookie).
     pub headers: HashMap<String, String>,
+    /// How many dB louder than YouTube plays songs this one is (below 0: quieter), as its player is told.
+    pub loudness_db: Option<f32>,
 }
 
 impl Audio {
@@ -305,6 +309,11 @@ pub fn pick(player: &Value, video: &str, c: &Client, now: i64) -> Vec<Audio> {
     let expires = expires(data, now);
     let details = player.child("videoDetails");
     let length = details.and_then(|d| long(&d.text("lengthSeconds"))).unwrap_or(0);
+    let loudness = |v: &Value| v.get("loudnessDb").and_then(Value::as_double).map(|db| db as f32);
+    let told = player
+        .child("playerConfig")
+        .and_then(|c| c.child("audioConfig"))
+        .and_then(loudness);
     let one = |f: &Value| {
         let (mime, url) = (f.text("mimeType"), f.text("url"));
         if !mime.starts_with("audio/") || url.is_empty() || !is_media_url(&url) {
@@ -336,6 +345,7 @@ pub fn pick(player: &Value, video: &str, c: &Client, now: i64) -> Vec<Audio> {
             client: c.label(),
             ua: c.ua.into(),
             expires_at_ms: expires,
+            loudness_db: told.or_else(|| loudness(f)),
             ..Audio::default()
         })
     };
@@ -386,7 +396,7 @@ pub type Head = Vec<(i64, Arc<Slot>)>;
 /// The addresses of songs, asked for and remembered. Every call here may block: a worker thread's.
 pub struct Streams {
     pub(super) net: Arc<dyn Http>,
-    host: Arc<dyn Host>,
+    pub(super) host: Arc<dyn Host>,
     now: Clock,
     /// Runs the first range's fetch beside the check ([Streams::checked]); None: it is not fetched ahead.
     beside: Option<Runner>,
@@ -420,6 +430,15 @@ pub struct Probe {
     pub status: &'static str,
     pub summary: String,
     pub detail: String,
+}
+
+/// How an address did for the self test: no address in the line.
+pub(super) struct Tried {
+    pub line: String,
+    /// The first bytes came.
+    pub began: bool,
+    /// Those past the first megabyte came too.
+    pub goes_on: bool,
 }
 
 pub(super) fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -492,7 +511,7 @@ impl Streams {
         }
         let client = Object::new()
             .put("clientName", "WEB")
-            .put("clientVersion", "2.20260708.00.00")
+            .put("clientVersion", WEB_VERSION)
             .put("hl", "ko")
             .put("gl", "KR");
         let body = Object::new().put("context", Object::new().put("client", client));
@@ -1022,28 +1041,10 @@ impl Streams {
         let mut good = None;
         let mut began = false;
         for a in offered {
-            let t = Instant::now();
-            let first = match fetch(&*self.net, a, 0, a.bytes.min(PROBE_BYTES) - 1) {
-                Ok(b) if b.is_empty() => Err("no bytes".into()),
-                Ok(b) => Ok(format!("{} bytes in {} ms", b.len(), ms(t))),
-                Err(f) => Err(f.to_string()),
-            };
-            let first = match first {
-                Ok(f) => f,
-                Err(why) => {
-                    lines.push(format!("{} first range: {why}", a.client));
-                    continue;
-                }
-            };
-            began = true;
-            let (from, to) = past(a);
-            let next = match fetch(&*self.net, a, from, to) {
-                Ok(b) if b.len() as i64 == to - from + 1 => "OK".into(),
-                Ok(b) => format!("short ({} bytes)", b.len()),
-                Err(f) => f.to_string(),
-            };
-            lines.push(format!("{} first range: {first}; past 1 MB: {next}", a.client));
-            if next == "OK" && good.is_none() {
+            let t = self.tried(a);
+            lines.push(t.line);
+            began |= t.began;
+            if t.goes_on && good.is_none() {
                 good = Some(a);
             }
         }
@@ -1055,6 +1056,37 @@ impl Streams {
                 lines,
             ),
             None => probe("FAIL", "the bytes were refused", lines),
+        }
+    }
+
+    /// [a]'s first 64 KB and one full-size range past the first megabyte, fetched as a play would, for the self test.
+    pub(super) fn tried(&self, a: &Audio) -> Tried {
+        let t = Instant::now();
+        let first = match fetch(&*self.net, a, 0, a.bytes.min(PROBE_BYTES) - 1) {
+            Ok(b) if b.is_empty() => Err("no bytes".into()),
+            Ok(b) => Ok(format!("{} bytes in {} ms", b.len(), ms(t))),
+            Err(f) => Err(f.to_string()),
+        };
+        let first = match first {
+            Ok(f) => f,
+            Err(why) => {
+                return Tried {
+                    line: format!("{} first range: {why}", a.client),
+                    began: false,
+                    goes_on: false,
+                };
+            }
+        };
+        let (from, to) = past(a);
+        let next = match fetch(&*self.net, a, from, to) {
+            Ok(b) if b.len() as i64 == to - from + 1 => "OK".into(),
+            Ok(b) => format!("short ({} bytes)", b.len()),
+            Err(f) => f.to_string(),
+        };
+        Tried {
+            line: format!("{} first range: {first}; past 1 MB: {next}", a.client),
+            began: true,
+            goes_on: next == "OK",
         }
     }
 }

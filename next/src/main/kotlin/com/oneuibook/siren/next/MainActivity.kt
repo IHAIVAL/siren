@@ -49,10 +49,11 @@ class MainActivity : ComponentActivity() {
         val first = object : android.view.ViewTreeObserver.OnDrawListener {
             override fun onDraw() {
                 com.oneuibook.siren.next.ci.Startup.firstFrame()
-                window.decorView.post { runCatching { window.decorView.viewTreeObserver.removeOnDrawListener(this) } }
+                window.decorView.post { runCatching { window.decorView.viewTreeObserver.removeOnDrawListener(this) }; if (BuildConfig.TEST_APP) com.oneuibook.siren.next.ci.GraphicsCheck.came(app); GraphicsRoom.shown(this@MainActivity) }
             }
         }
         vto.addOnDrawListener(first)
+        window.decorView.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> GraphicsRoom.window(r - l, b - t); com.oneuibook.siren.next.ci.FirstWays.window(r - l, b - t) }
     }
 
     /** The music files permission was answered (old code 41): the library is read; an output pick's: the sound moves. */
@@ -94,6 +95,9 @@ class MainActivity : ComponentActivity() {
         if (!com.oneuibook.siren.next.ci.Ci.on) { app.sync.onAppEvent(); app.browse.onScreen(true) }
     }
 
+    /** A keyboard's focus, and its Esc ([AppKeys]). */
+    override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean = AppKeys.take(this, e) { super.dispatchKeyEvent(it) }
+
     /** b83 item 12: back from the system's output switcher (or any window over the app): the output is read again. */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -127,6 +131,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         com.oneuibook.siren.next.ci.FrameStats.uninstall(this)
+        com.oneuibook.siren.next.ci.Startup.activityGone(isChangingConfigurations)
         SpotifyWebDevice.detach(this)
         if (SpotifyWebDevice.starter == (::startDevice)) SpotifyWebDevice.starter = null
         if (app.spotifyCame == (::signedInNow)) app.spotifyCame = {}
@@ -201,7 +206,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 error = err
                 loggedIn = app.auth.loggedIn
-                if (loggedIn) { started(); app.browse.refresh++; app.browse.loadProfile() }
+                if (loggedIn) { app.soloist?.one?.signedIn(); started(); app.browse.refresh++; app.browse.loadProfile() }
             }
         }
     }

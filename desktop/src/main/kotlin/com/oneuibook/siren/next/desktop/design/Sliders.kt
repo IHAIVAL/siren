@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.Desk
 import com.oneuibook.siren.next.browse.LocalDesk
@@ -47,11 +48,11 @@ import com.oneuibook.siren.next.browse.LocalDesk
  * Pressed anywhere it goes there at once and follows; [moves] hears of the way there (null: only of its end), [done] of the end.
  * Its knob is there under the mouse. [turn]: how far a notch of the wheel moves it. [over]: what stands on the part
  * before the knob, under the line itself: up to where, at which height, and whether it is being drawn along. [tip]: what is said of a
- * place on the line, over it for as long as the mouse is there or draws along.
+ * place on the line, over it for as long as the mouse is there or draws along. [line]: how thick it is.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Color, rail: Color, enabled: Boolean = true, turn: Float = 0f, over: (DrawScope.(to: Float, y: Float, held: Boolean) -> Unit)? = null, tip: ((Float) -> String)? = null, moves: ((Float) -> Unit)? = null, done: (Float) -> Unit) {
+internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Color, rail: Color, enabled: Boolean = true, turn: Float = 0f, over: (DrawScope.(to: Float, y: Float, held: Boolean) -> Unit)? = null, tip: ((Float) -> String)? = null, line: Dp = LINE, moves: ((Float) -> Unit)? = null, done: (Float) -> Unit) {
     val src = remember { MutableInteractionSource() }
     val near by src.collectIsHoveredAsState()
     var held by remember { mutableStateOf<Float?>(null) }
@@ -59,7 +60,7 @@ internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Colo
     val end by rememberUpdatedState(done)
     val now by rememberUpdatedState(at)
     val knob = rememberGoing(if (enabled && (near || held != null)) 1f else 0f, tween(Times.HOVER), "knob")
-    Spacer(modifier.height(18.dp).then(if (tip != null && enabled) Modifier.tells(tip) else Modifier).semantics {
+    Spacer(modifier.height(18.dp).then(if (tip != null && enabled) Modifier.tells(tip, line) else Modifier).semantics {
         contentDescription = name
         progressBarRangeInfo = ProgressBarRangeInfo(now().coerceIn(0f, 1f), 0f..1f)
         setProgress { end(it.coerceIn(0f, 1f)); true }
@@ -71,7 +72,7 @@ internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Colo
     }).pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown()
-            fun of(x: Float) = part(x, size.width, LINE.toPx())
+            fun of(x: Float) = part(x, size.width, line.toPx())
             down.consume()
             held = of(down.position.x).also { go?.invoke(it) }
             try {
@@ -86,7 +87,7 @@ internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Colo
         }
     }).drawBehind {
         val k = (held ?: now()).coerceIn(0f, 1f)
-        val t = LINE.toPx()
+        val t = line.toPx()
         val y = size.height / 2f
         val x = t / 2f + (size.width - t) * k
         drawLine(rail, Offset(t / 2f, y), Offset(size.width - t / 2f, y), t, StrokeCap.Round)
@@ -94,11 +95,14 @@ internal fun Slider(at: () -> Float, name: String, modifier: Modifier, ink: Colo
         if (over != null) translate(left = t / 2f) { over(x - t / 2f, y, held != null) }
         if (k > 0f) drawLine(ink, Offset(t / 2f, y), Offset(x, y), t, StrokeCap.Round)
         val seen = knob()
-        if (seen > 0f) drawCircle(ink.copy(alpha = ink.alpha * seen), 6.dp.toPx(), Offset(x.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), y))
+        val r = maxOf(6.dp, line * 0.9f).toPx()
+        if (seen > 0f) drawCircle(ink.copy(alpha = ink.alpha * seen), r, Offset(x.coerceIn(r, size.width - r), y))
     })
 }
 
-private val LINE get() = if (Zn.on) 8.dp else 4.dp
+private val LINE = 4.dp
+/** The player's own lines: the play bar's and the whole window's. */
+internal val THICK = 8.dp
 /** What is said of a place stands this far over the line, dp, beside the gap every tip keeps. */
 private val CLEAR = 7.dp
 
@@ -107,7 +111,7 @@ private fun part(x: Float, width: Int, line: Float) = ((x - line / 2) / (width -
 
 /** Says [tip] of the place the mouse is at, at once and over it; a finger's place only while it draws along. */
 @OptIn(ExperimentalComposeUiApi::class)
-private fun Modifier.tells(tip: (Float) -> String): Modifier = composed {
+private fun Modifier.tells(tip: (Float) -> String, thick: Dp): Modifier = composed {
     val desk = LocalDesk.current ?: return@composed Modifier
     val says by rememberUpdatedState(tip)
     val shown = remember { arrayOfNulls<Desk.Tip>(1) }
@@ -119,7 +123,7 @@ private fun Modifier.tells(tip: (Float) -> String): Modifier = composed {
         val inside = c.position.x in 0f..size.width.toFloat() && c.position.y in 0f..size.height.toFloat()
         if (!c.pressed && (c.type != PointerType.Mouse || !inside)) { quiet(); return }
         val on = at[0]?.takeIf { it.isAttached } ?: return
-        val line = LINE.toPx()
+        val line = thick.toPx()
         val p = on.localToRoot(Offset(c.position.x.coerceIn(line / 2, size.width - line / 2), size.height / 2f))
         val clear = CLEAR.toPx()
         shown[0] = Desk.Tip(says(part(c.position.x, size.width, line)), Rect(p.x, p.y - clear, p.x, p.y + clear), over = true).also { desk.tip = it }

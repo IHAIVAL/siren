@@ -57,7 +57,7 @@ fun CoverStage(
     modifier: Modifier = Modifier.fillMaxSize(), coverOnly: Boolean = false,
     /** The app's theme: the background is made for it (old fxState: Ui.dark). */
     dark: Boolean = true,
-    /** What stands in the cover's place where it is wider than the cover (a song's own video, whole; look/Stage), read as it is drawn. */
+    /** What stands in the cover's place where it is wider than the cover (a song's own video, a wide cover, whole; look/Stage), read as it is drawn. */
     edges: () -> Box? = { null },
     /** With [coverOnly], a cover shown [shown] times this size is read from its halves (look/Halves). */
     halves: com.oneuibook.siren.next.look.Halves? = null, shown: () -> Float = { 1f },
@@ -90,14 +90,16 @@ fun CoverStage(
         drawIntoCanvas { cv ->
             val c = cv.androidCanvas
             if (coverOnly) {
-                if (look == CoverLook.FULL) stage.drawCover(c, a.cover, box, 1f, halves, shown())
+                val frame = restEdges
+                if (frame != null && a.wide != null) stage.drawWider(c, a.wide, box, edgeBox.apply { set(frame.l * d, frame.t * d, frame.r * d, frame.b * d) }, 1f, halves, shown())
+                else if (look == CoverLook.FULL) stage.drawCover(c, a.cover, box, 1f, halves, shown())
                 else stage.drawAlone(c, a.cover, box, n.coverK, n.inset * d, d, halves, shown())
                 return@drawIntoCanvas
             }
             pane.set(0f, 0f, size.width, size.height)
             val pourR = n.pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
             stage.draw(c, a.cover, a.sheet, pane, box, d, n.inset * d, n.phone, mirrorK = n.mirror, pour = n.pour, pourAt = pourR, dark = dark, coverK = n.coverK, left = n.left,
-                edges = restEdges?.let { edgeBox.set(it.l * d, it.t * d, it.r * d, it.b * d); edgeBox }, pourMoves = n.pourMoves)
+                edges = restEdges?.let { edgeBox.set(it.l * d, it.t * d, it.r * d, it.b * d); edgeBox }, pourMoves = n.pourMoves, wide = a.wide)
         }
     }
     if (turns != null && art != null && Looks.coverLook == CoverLook.LP) RecordLabel(art.cover, turns, { rest }, { stands }, { lift })
@@ -124,11 +126,12 @@ private fun near(v: Float) = Math.round(v * 64f) / 64f
 
 /** What the album side lies on (look/Stage.drawBed, old drawFlipBed): the cover's deep blur, darkened, over [modifier]'s box. */
 @Composable
-fun FlipBed(art: Art?, modifier: Modifier = Modifier.fillMaxSize(),
-            /** 3.7.2: the player's own, made ready while the long press counts ([Stage.warmBed]), so the first frame has it. */
-            stage: Stage = remember { Stage { } }) {
+fun FlipBed(art: Art?, modifier: Modifier = Modifier.fillMaxSize()) {
+    var tick by remember { mutableIntStateOf(0) }
+    val stage = remember { Stage { tick++ } }
     val r = remember { RectF() }
     Canvas(modifier) {
+        tick
         val a = art ?: return@Canvas
         r.set(0f, 0f, size.width, size.height)
         drawIntoCanvas { stage.drawBed(it.androidCanvas, a.cover, r) }

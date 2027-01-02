@@ -61,7 +61,7 @@ class LinkLooksTest {
         assertEquals("custom" to 0xFFFF7AFF.toInt(), a.browse.app.accentKey.value to a.browse.app.rgb.value)
         assertFalse(a.browse.homePrefs.on("recap"))
         assertFalse("only what is a look", prefs.contains("client_id"))
-        assertEquals("내 PC", a.share.status.value.from)
+        assertEquals("내 PC", a.share.status.value.with)
         // one set here after that is told again
         Looks.set(prefs, Looks.WAVE, true)
         until("the wave told") { docs[Looks.WAVE]?.getString("v") == "true" }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,6 +92,7 @@ object Images {
                 else decode(bytes(url) ?: return@runCatching null, bucket(px))
             }.getOrNull()
             if (b != null) mem.put(k, b)
+            HomeMeter.picture(b != null)
             main.post { synchronized(waiting) { waiting.remove(k) }?.asked?.forEach { it.done(b) } }
         }
         synchronized(waiting) {
@@ -165,13 +167,19 @@ internal class PicturePlace {
  */
 @Composable
 fun Art(url: String?, modifier: Modifier, shape: Shape, px: Int = 320, glyph: BIcon? = BIcon.NOTE, rim: Boolean = false, /** The picture before stays until the next one is there. */ keep: Boolean = false) {
-    val look = LocalLook.current
     val place = remember { PicturePlace() }
     val now = rememberPicture(url, px, place)
     val last = remember { arrayOfNulls<ImageBitmap>(1) }
     if (now != null || url == null) last[0] = now
-    val img = if (keep) last[0] else now
-    var m = modifier.onPlaced { place.placed() }.clip(shape).background(look.placeholder)
+    ArtPicture(if (keep) last[0] else now, modifier.onPlaced { place.placed() }, shape, glyph, rim)
+}
+
+/** A picture that is there already, as [Art] shows one. */
+@Composable
+@NonRestartableComposable
+internal fun ArtPicture(img: ImageBitmap?, modifier: Modifier, shape: Shape, glyph: BIcon? = BIcon.NOTE, rim: Boolean = false) {
+    val look = LocalLook.current
+    var m = modifier.clip(shape).background(look.placeholder)
     if (rim) m = m.border(0.7.dp, look.coverRim, shape)
     Box(m, contentAlignment = Alignment.Center) {
         if (img != null) Image(img, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)

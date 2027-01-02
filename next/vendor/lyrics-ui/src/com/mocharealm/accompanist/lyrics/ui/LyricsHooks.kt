@@ -1,5 +1,20 @@
 package com.mocharealm.accompanist.lyrics.ui
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
+
+/**
+ * (Siren) Compose state of an object that may first be asked for on any thread, as [make] makes it. Made in the usual way outside a
+ * composition, while one is under way, it cannot be read there ("Reading a state that was created after the snapshot was
+ * taken"), and that ends the app; made within a snapshot, as here, it is there for every one.
+ */
+fun <T> stateForAll(make: () -> T): T {
+    if (Snapshot.isInSnapshot) return make()
+    val own = Snapshot.takeMutableSnapshot()
+    return try { own.enter(make).also { own.apply().check() } } finally { own.dispose() }
+}
+
 /**
  * (Siren, 2.0.0 b68 item 13 K1–K2) What the app can see and switch inside the lyrics' drawing, for its frame record:
  *  - [begin] / [end]: the library's own trace points (measure, drawMesh, rasterizeLine, prefetchTexture, layerCache, …)
@@ -22,17 +37,29 @@ object LyricsHooks {
     const val PROBE_WEB_HOLD = 6
     /** How many probes there are, [PROBE_NONE] included. */
     const val PROBES = 7
+    /** (docs/STUTTER_ROUND5_PLAN.md W5; in [off] alone) The lines there, laid out, and nothing of them drawn. */
+    const val OFF_LINES = 8
+    /** ([off] alone) The clip round what a line shows of a press. */
+    const val OFF_LINE_CLIP = 9
 
     @JvmField @Volatile var begin: ((String) -> Long)? = null
     @JvmField @Volatile var end: ((String, Long) -> Unit)? = null
     /** (2.0.1 L4 b: Compose state, so lines already on screen follow a switch made while they are shown) */
-    private val probeState = androidx.compose.runtime.mutableIntStateOf(PROBE_NONE)
+    private val probeState = stateForAll { mutableIntStateOf(PROBE_NONE) }
     var probe: Int
         get() = probeState.intValue
         set(v) { probeState.intValue = v }
 
+    /** What the app's own diagnosis has switched off beside [probe], several at a time: a bit for each number above. */
+    private val offState = stateForAll { mutableIntStateOf(0) }
+    var off: Int
+        get() = offState.intValue
+        set(v) { offState.intValue = v }
+    /** [what] is switched off, by either. */
+    fun out(what: Int): Boolean = probe == what || off shr what and 1 == 1
+
     /** (Siren 3.15.0) False: nothing of the lines is blurred (the sung words' glow, a caption coming and going), for a measurement. */
-    private val blurState = androidx.compose.runtime.mutableStateOf(true)
+    private val blurState = stateForAll { mutableStateOf(true) }
     var blurs: Boolean
         get() = blurState.value
         set(v) { blurState.value = v }
@@ -57,6 +84,8 @@ object LyricsHooks {
     /** (L4 (a)) Lines rasterized (their glyph pages made) since the app last read it, and those pages' bytes. */
     @JvmField val rasterized = java.util.concurrent.atomic.AtomicLong()
     @JvmField val rasterBytes = java.util.concurrent.atomic.AtomicLong()
+    /** (Siren, 01-02) Lines laid out (measured and broken into rows), background vocals each by themselves. */
+    @JvmField val laidOut = java.util.concurrent.atomic.AtomicLong()
     /** (Siren 2.0.3 R4) Line rasters evicted before they were ever drawn (made for nothing). */
     @JvmField val evictedUnused = java.util.concurrent.atomic.AtomicLong()
     /** (Siren, 12-25) Times lines on screen gave way to the same lyrics laid out again with none of their pictures made: they blink. */

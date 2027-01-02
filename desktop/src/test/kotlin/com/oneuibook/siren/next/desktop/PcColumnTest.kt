@@ -3,11 +3,12 @@ package com.oneuibook.siren.next.desktop
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerEventType
 import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.browse.Keeps
+import com.oneuibook.siren.next.browse.KeptItem
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.listed
 import com.oneuibook.siren.next.desktop.design.Sizes
-import com.oneuibook.siren.next.desktop.screens.library.Keeps
-import com.oneuibook.siren.next.desktop.screens.library.KeptItem
-import com.oneuibook.siren.next.desktop.screens.library.listed
+import com.oneuibook.siren.next.desktop.screens.library.route
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.ShellState
 import com.oneuibook.siren.next.desktop.shell.TAG_MENU_EDGE
@@ -109,7 +110,9 @@ class PcColumnTest : PcWindowRig() {
         assertEquals(Sizes.ITEM.toFloat(), rows()[0].height, 0.5f)
         press(words = "정렬과 보기"); pass(0.4f)
         press(words = "이름순"); pass(0.5f)
-        val names = rows().indices.map { says(it)[0] }
+        // (the last one is half under the edge)
+        val names = rows().indices.mapNotNull { says(it).firstOrNull() }
+        assertTrue("$names", names.size > 3)
         val col = java.text.Collator.getInstance()
         assertEquals(names.sortedWith(col), names)
         assertTrue(ShellState(app.prefs).run { byName && oneLine })

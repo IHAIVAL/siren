@@ -74,6 +74,7 @@ object YtmStream {
         this.premium = premium
         core = YtmStreams.open(net, Host(premium), beside)
         types.clear()
+        loud.clear()
     }
 
     private val types = ConcurrentHashMap<String, String>()
@@ -120,7 +121,17 @@ object YtmStream {
     fun forget(videoId: String) = core.forget(videoId.wire())
 
     /** [videoId]'s bytes for the player, its address asked for first; null when nobody gave one. Nothing is written to a file. */
-    fun open(videoId: String): MediaDataSource? = core.bytes(videoId.wire())?.let { YtmSource(it) }
+    fun open(videoId: String): MediaDataSource? = core.bytes(videoId.wire())?.let {
+        known(videoId)?.loudnessDb?.let { db -> loud[videoId] = db }
+        YtmSource(it)
+    }
+
+    /** What YouTube said of the songs opened, kept when an address is forgotten: a song's level must not change as it plays. */
+    private val loud = ConcurrentHashMap<String, Float>()
+
+    /** How many dB louder than YouTube plays songs [videoId] is (below 0: quieter); null: not opened yet, or it was not said. */
+    fun loudness(videoId: String): Float? = loud[videoId]
+    internal fun loudForTest(videoId: String, db: Float) { loud[videoId] = db }
 
     /** [videoId]'s picture beside its sound (docs/VIDEO_PLAN.md V1), read in memory only; nothing is asked for yet. */
     fun film(videoId: String): YtmFilm = core.film(videoId.wire())
@@ -167,6 +178,19 @@ object YtmStream {
 
     /** The same for the video's picture (docs/VIDEO_PLAN.md V0); its lines do not name the video. */
     fun probePicture(videoId: String): Probe = core.probePicture(videoId.wire()).let { Probe(it.status, it.summary, it.detail) }
+
+    /** Songs the self test looks for on ordinary YouTube (docs/YT_PLAIN_PLAN.md P0), with their official recordings' lengths. */
+    val PLAIN_SONGS = listOf(PlainSong("BLOODY STREAM", "Coda", 262_000), PlainSong("唱", "Ado", 193_000), PlainSong("Ditto", "NewJeans", 186_000))
+    class PlainSong(val title: String, val artist: String, val durationMs: Long)
+
+    /** An ordinary upload of a song (a lyric video), not a record company's. */
+    const val PLAIN_VIDEO = "pcLHrysWTWI"
+
+    /** Whether [s]'s official recording is found on ordinary YouTube and its sound goes on past the first megabyte. Nothing is played or kept. */
+    fun probePlain(s: PlainSong): Probe = core.probePlain(s.title.wire(), s.artist.wire(), s.durationMs).let { Probe(it.status, it.summary, it.detail) }
+
+    /** The same for a known video, without a search. */
+    fun probePast(videoId: String): Probe = core.probePast(videoId.wire()).let { Probe(it.status, it.summary, it.detail) }
 
     /** The song whose up-next the self test asks about when none of YouTube Music's plays: one that has an official video. */
     const val PROBE_SONG = "m9SMT5ipbxk"

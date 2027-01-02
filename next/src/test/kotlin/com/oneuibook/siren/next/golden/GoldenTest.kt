@@ -28,13 +28,13 @@ class GoldenTest(private val topic: String) {
 
         internal val topics: Map<String, Topic> = (matchTopics + lyricsTopics + pageTopics + playTopics + spotifyTopic + routerTopic + linkTopics + linkTalkTopics + syncTopics + audioTopics + sourcesTopics).associateBy { it.path }
 
-        /** Asked only inside the core: its own tests read these (tests/golden.rs of core/siren-play, siren-sync and siren-sources). */
+        /** Asked only inside the core: its own tests read these (tests/golden.rs of core/siren-play, siren-sync, siren-sources and siren-match). */
         private val inTheCore = setOf("sync/playlist-merge", "sync/lyric-link-merge", "play/local-saved", "play/focus", "play/list-fallback", "play/mixed-queue", "play/mixed-saved",
-            "play/stand-in-place", "sources/ytm-stream-pick")
+            "play/stand-in-place", "sources/ytm-stream-pick", "match/plain-official", "match/plain-video")
 
-        /** Every other file there is: one without its topic here fails, so that none lies unread. */
+        /** Every other file there is (but those of SearchQualityTest): one without its topic here fails, so that none lies unread. */
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun files(): List<Array<Any>> = Golden.dir.walkTopDown().filter { it.extension == "json" }
-            .map { it.relativeTo(Golden.dir).path.removeSuffix(".json").replace(File.separatorChar, '/') }.filter { it !in inTheCore }.sorted().map { arrayOf<Any>(it) }.toList()
+            .map { it.relativeTo(Golden.dir).path.removeSuffix(".json").replace(File.separatorChar, '/') }.filter { it !in inTheCore && !it.startsWith("search-quality/") }.sorted().map { arrayOf<Any>(it) }.toList()
     }
 }

@@ -98,4 +98,13 @@ class SearchScopeTest {
         assertEquals("no connection", SearchProblem.FAILED, SearchPlan.problem(0, "", loggedIn = true))
         assertEquals(SearchProblem.FAILED, SearchPlan.problem(500, "", loggedIn = true))
     }
+
+    @Test fun anEmptyPageHasTheRowsOfTheSourcesItSearches() {
+        val all = listOf(Source.LOCAL, Source.SPOTIFY, Source.YTM)
+        assertEquals("Spotify's page is its genres, and asks nothing more", emptyList<SearchPlan.Begin>(), SearchPlan.begin(SearchScope.SPOTIFY, listOf(Source.SPOTIFY)))
+        assertEquals(listOf(SearchPlan.Begin.MOODS, SearchPlan.Begin.NEW), SearchPlan.begin(SearchScope.YTM, listOf(Source.YTM)))
+        assertEquals(listOf(SearchPlan.Begin.FILE_GENRES, SearchPlan.Begin.FILE_FOLDERS), SearchPlan.begin(SearchScope.LOCAL, listOf(Source.LOCAL)))
+        assertEquals(listOf(SearchPlan.Begin.MOODS, SearchPlan.Begin.NEW, SearchPlan.Begin.ARTISTS, SearchPlan.Begin.FILE_GENRES), SearchPlan.begin(SearchScope.ALL, all))
+        assertEquals("signed out of both", listOf(SearchPlan.Begin.FILE_GENRES), SearchPlan.begin(SearchScope.ALL, listOf(Source.LOCAL)))
+    }
 }

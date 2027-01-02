@@ -57,7 +57,7 @@ import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmFallback
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
-import com.oneuibook.siren.next.browse.LocalPageW
+import com.oneuibook.siren.next.browse.byPageW
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
@@ -102,7 +102,7 @@ object Tour {
         Card(BIcon.SIDEBAR, R.string.pick_bar_t, R.string.pick_bar_b, DesignPick.Kind.BAR))
 
     /**
-     * What the app does (this device's music first), then the design cards, where the rest is, and the self test. Written anew for 3.15.0
+     * What the app does (this device's music first), then the design cards, where the rest is, and the self test. Written anew for 26.1228
      * (docs/START_DESIGN_PLAN.md 5; user 12-23 03:02 KST: for every official release). [PREF_SEEN] stays: those who saw the
      * tour get the 새 기능 page ([News]).
      */
@@ -131,6 +131,11 @@ object Tour {
 
     fun markSeen(prefs: SharedPreferences) = prefs.edit().putBoolean(PREF_SEEN, true).apply()
 
+    /** The app's very first start (no news has been seen yet either): PC 보기 is 자동 on any screen. Who had the app before keeps what they had ([com.oneuibook.siren.next.layout.PcView.before]). */
+    fun firstStart(prefs: SharedPreferences) {
+        if (!prefs.contains(News.PREF_SEEN) && !prefs.contains(Looks.PC_VIEW) && !prefs.contains(Looks.FOLD_COLUMN)) Looks.setPcView(prefs, com.oneuibook.siren.next.layout.PcView.AUTO)
+    }
+
     /** Spotify is main and has no Client ID: the end goes on into its setup guide. */
     fun needsSpotifySetup(m: BrowseModel): Boolean = Accounts.main(m) == Source.SPOTIFY && m.auth?.configured != true
 
@@ -157,7 +162,7 @@ object Tour {
     /** The whole tour. */
     val FULL = Deck(CARDS, signIn = true)
 
-    /** The design cards alone, Route.Settings("decor"): from the 새 기능 page and from the top of Settings > 화면 꾸미기. */
+    /** The design cards alone, Route.Settings("decor"): from the top of Settings > 화면 꾸미기. */
     val DECOR = Deck(PICKS, signIn = false, end = R.string.cover_edit_done)
 
     /** A sideways swipe of [dx], [dy] (dp) turns the page: far enough and mostly sideways (old fling: 48dp, 1.5×). */
@@ -171,7 +176,7 @@ object Tour {
 /**
  * 3.6.0 item 7 (user 12-20 "이번 업데이트에도 신기능 설명 추가"): the 새 기능 page, in the tour's frame: shown once after an
  * update that has new cards ([CURRENT] in [PREF_SEEN]), never on a first install (the tour shows there, and this is
- * marked seen), again from Settings under 앱 둘러보기. Its first card opens the design cards ([Tour.DECOR]).
+ * marked seen), again from Settings under 앱 둘러보기. Its first card opens the player's looks.
  */
 object News {
     const val PREF_SEEN = "news_seen"
@@ -182,10 +187,10 @@ object News {
     fun key(version: String): String = version.split('.', '-').take(2).joinToString(".")
 
     /** The version whose news [DECK] tells, not the app's own (3.8.3): raised with new cards, so old ones don't open again. */
-    val CURRENT: String = key("3.15.0")
+    val CURRENT: String = key("26.1228.1")
 
-    /** "3.10" after "3.9"; nothing seen is before all. */
-    private fun order(key: String?): Int = key?.split('.')?.map { it.toIntOrNull() ?: 0 }?.let { it[0] * 1000 + (it.getOrNull(1) ?: 0) } ?: -1
+    /** "3.10" after "3.9", "27.0105" after "26.1231" (the second part goes up to 1231); nothing seen is before all. */
+    private fun order(key: String?): Int = key?.split('.')?.map { it.toIntOrNull() ?: 0 }?.let { it[0] * 10_000 + (it.getOrNull(1) ?: 0) } ?: -1
 
     /** After an update, once: the tour seen before and these cards not. Never under Robolectric unless asked. */
     fun shouldAutoShow(prefs: SharedPreferences, current: String = CURRENT): Boolean {
@@ -196,19 +201,21 @@ object News {
     fun markSeen(prefs: SharedPreferences, current: String = CURRENT) = prefs.edit().putString(PREF_SEEN, current).apply()
 
     /**
-     * What came since 3.8.3, the official release before. Written anew for each one, never added to (docs/START_DESIGN_PLAN.md
-     * 6): only what is noticed in use, the rest is in docs/release-notes. The design cards stay first, they have the button.
+     * What came since 3.15.0, the official release before. Written anew for each one, never added to (docs/START_DESIGN_PLAN.md
+     * 6): only what is noticed in use, the rest is in docs/release-notes. The looks stand first, they have the button. The last card
+     * holds what nobody has tried on a real car, DAC or pair of devices yet: what has been goes to a card of its own, or away.
      */
     val DECK = Tour.Deck(listOfNotNull(
-        Tour.Card(BIcon.APPEARANCE, R.string.news_design_t, R.string.news_design_b, button = Tour.Button(R.string.news_decor, "decor")),
-        Tour.Card(BIcon.UNIFIED, R.string.news_unified_t, R.string.news_unified_b),
-        Tour.Card(BIcon.SEARCH, R.string.news_search_t, R.string.news_search_b),
-        Tour.Card(BIcon.PLAY, R.string.news_player_t, R.string.news_player_b),
-        // (made for 3.15.0, not in 3.14.0: if it misses the build, this line and news_duet_* go)
-        Tour.Card(BIcon.LYRICS, R.string.news_duet_t, R.string.news_duet_b),
-        Tour.Card(BIcon.DEVICE, R.string.news_remote_t, R.string.news_remote_b),
+        Tour.Card(BIcon.APPEARANCE, R.string.news_look_t, R.string.news_look_b, button = Tour.Button(R.string.news_look_open, "look_player")),
+        Tour.Card(BIcon.HOME, R.string.news_home_t, R.string.news_home_b),
+        Tour.Card(BIcon.HEADPHONES, R.string.news_preview_t, R.string.news_preview_b),
+        Tour.Card(BIcon.VIDEO, R.string.news_video_t, R.string.news_video_b),
+        Tour.Card(BIcon.LINK, R.string.news_share_t, R.string.news_share_b),
+        Tour.Card(BIcon.DEVICE, R.string.news_own_t, R.string.news_own_b),
         Watch.news,
-        Tour.Card(BIcon.STORAGE, R.string.news_server_t, R.string.news_server_b)),
+        Tour.Card(BIcon.SIDEBAR, R.string.news_wide_t, R.string.news_wide_b),
+        Tour.Card(BIcon.LYRICS, R.string.news_words_t, R.string.news_words_b),
+        Tour.Card(BIcon.CHECK, R.string.news_try_t, R.string.news_try_b)),
         signIn = false, done = { m -> markSeen(m.prefs) })
 }
 
@@ -229,9 +236,9 @@ internal fun TourPage(m: BrowseModel, a: BrowseActions, deck: Tour.Deck = Tour.F
     val sign = if (step >= cards) after[step - cards] else null
     val card = if (sign == null) shown[step] else null
     // (a design card with a picture is wide on a wide page; beside the player itself the picture is not drawn, so it isn't)
-    val pageW = LocalPageW.current.takeIf { it > 0f } ?: LocalConfiguration.current.screenWidthDp.toFloat()
+    val conf = LocalConfiguration.current
     val picture = card?.pick?.picture == true && LocalPreviewHost.current?.beside != true
-    val wide = picture && pageW >= PlayerPreviewSize.WIDE_PAGE
+    val wide = byPageW { picture && (if (it > 0f) it else conf.screenWidthDp.toFloat()) >= PlayerPreviewSize.WIDE_PAGE }
     fun go(i: Int) { step = i.coerceIn(0, n - 1) }
     fun finish() { if (deck.signIn) Tour.finish(m) else m.back() }
     val d = LocalDensity.current.density
@@ -293,7 +300,7 @@ internal fun TourPage(m: BrowseModel, a: BrowseActions, deck: Tour.Deck = Tour.F
                                 BasicText(stringResource(if (signed != null) R.string.fallback_mode_note else R.string.fallback_needs_ytm_next), Modifier.padding(top = 2.dp),
                                     style = TextStyle(fontSize = 13.sp, color = look.text2))
                             }
-                            OneUiSwitch(on) { on = it; YtmFallback.set(m.prefs, it) }
+                            OneUiSwitch(on, stringResource(R.string.fallback_mode)) { on = it; YtmFallback.set(m.prefs, it) }
                         }
                     }
                     Tour.Step.YTM -> {

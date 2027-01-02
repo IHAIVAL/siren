@@ -146,13 +146,12 @@ class PlayerDriveTest {
                 m.growForPanel = true
                 m.lines = PlayerMotion.Lines({ atFirst }, { atFirst = false })
                 m.run(m.open, 1f)
-                scope.launch { m.followPanels() }
                 settle()
             }
             fun settle() = repeat(4) {
                 androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-                m.panes = m.expand.value >= 0.999f
-                if (m.panes) m.arrived() else m.dropSecond()
+                m.panes = m.expand.value > 0f
+                if (!m.panes) m.dropSecond()
             }
             fun does(what: PlayerMotion.() -> Unit) { m.what(); settle() }
             val full get() = m.expand.value == 1f

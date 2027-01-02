@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.browse
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -169,7 +170,7 @@ fun CoverEditor(job: CoverEditJob, onClose: () -> Unit) {
     val close = { job.cancel(); onClose() }
     androidx.activity.compose.BackHandler(onBack = close)
     val white = Color.White
-    Box(Modifier.fillMaxSize().background(Color.Black).tap(Mark.NONE) {}.testTag(TAG_COVER_EDITOR)) {
+    Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } }.testTag(TAG_COVER_EDITOR)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val p = pic
             val pw = p?.width ?: 1

@@ -81,7 +81,12 @@ pub fn device(o: &Value, korean: bool) -> Option<Device> {
         kind: o.text("type"),
         active: o.bool("is_active", false),
         restricted: o.bool("is_restricted", false),
-        volume: o.int("volume_percent", -1).clamp(-1, 100),
+        // (one that can't be made louder from afar says so; an answer without the word is from before there was one)
+        volume: if o.bool("supports_volume", true) {
+            o.int("volume_percent", -1).clamp(-1, 100)
+        } else {
+            -1
+        },
     })
 }
 
@@ -190,5 +195,23 @@ impl SdkState {
             artist_id: artist.map(|a| after(a, "spotify:artist:")).unwrap_or_default(),
             app_liked: false,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_device_that_takes_no_volume_from_afar_has_none() {
+        for (said, volume) in [
+            (r#""volume_percent":64"#, 64),
+            (r#""volume_percent":64,"supports_volume":true"#, 64),
+            (r#""volume_percent":64,"supports_volume":false"#, -1),
+            (r#""volume_percent":null,"supports_volume":true"#, -1),
+        ] {
+            let o = json::object(&format!(r#"{{"id":"a","name":"TV",{said}}}"#)).unwrap();
+            assert_eq!(device(&o, false).unwrap().volume, volume, "{said}");
+        }
     }
 }

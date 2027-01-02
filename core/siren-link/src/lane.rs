@@ -9,18 +9,18 @@
 //! What can be asked for is a song by its id in the other device's library, its picture and its words: [`Lender`] looks it up
 //! there. There is no word for a path, a folder or a list.
 
-use crate::code::hkdf;
+use crate::net::Guest;
 use crate::random;
-use crate::seal::cipher;
+use crate::seal::Counted;
 use crate::wire::valid_id;
-use ring::aead::{Aad, LessSafeKey, Nonce};
+use ring::aead::Aad;
 use siren_text::json::{Object, Value, object};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::net::{Shutdown, SocketAddr, TcpStream};
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering::*};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 /// The first bytes of such a connection. As the length of a talk frame it is too long, so an older Siren hangs up.
@@ -37,6 +37,8 @@ const IDLE: Duration = Duration::from_secs(60);
 const FRESH: Duration = Duration::from_secs(40);
 /// How long the other device has to dial when it is the one that dials.
 const COMING: Duration = Duration::from_secs(8);
+/// A device may ask a moment before this one has read on the talk who it is.
+const KNOWN: Duration = Duration::from_secs(2);
 /// Connections kept to a device while nothing is asked.
 const SPARE: usize = 3;
 
@@ -121,27 +123,11 @@ fn odd(why: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, why)
 }
 
-/// One direction's key and how many records it sealed.
-struct Way {
-    key: LessSafeKey,
-    n: u64,
-}
-
-impl Way {
-    fn nonce(&mut self) -> Nonce {
-        let mut b = [0; 12];
-        b[4..].copy_from_slice(&self.n.to_be_bytes());
-        self.n += 1;
-        // (a key of this connection's own, and no number twice)
-        Nonce::assume_unique_for_key(b)
-    }
-}
-
 /// One connection, both sides known to be of the group once the first record opened.
 struct Lane {
     stream: TcpStream,
-    out: Way,
-    in_: Way,
+    out: Counted,
+    in_: Counted,
     used: Instant,
     number: u64,
 }
@@ -227,6 +213,8 @@ pub(crate) struct Lanes {
     clock: Clock,
     tell: Tell,
     run: Mutex<Option<Run>>,
+    /// Who is in reach is others now, or the link is off.
+    others: Condvar,
     idle: Mutex<HashMap<String, Vec<Lane>>>,
     /// Who waits for a device to dial: that device, by the word it was told.
     coming: Mutex<HashMap<String, Coming>>,
@@ -249,6 +237,7 @@ impl Lanes {
             clock,
             tell,
             run: Mutex::default(),
+            others: Condvar::new(),
             idle: Mutex::default(),
             coming: Mutex::default(),
             open: Mutex::default(),
@@ -270,6 +259,7 @@ impl Lanes {
     /// The link is off: every connection is shut, what waits for bytes gets none.
     pub fn end(&self) {
         *hold(&self.run) = None;
+        self.others.notify_all();
         hold(&self.idle).clear();
         hold(&self.coming).clear();
         for (_, s) in hold(&self.open).drain() {
@@ -281,6 +271,15 @@ impl Lanes {
         if let Some(r) = &mut *hold(&self.run) {
             r.routes = routes;
         }
+        self.others.notify_all();
+    }
+
+    /// Whether `peer` is in reach, or will be in a moment.
+    fn comes_in_reach(&self, peer: &str) -> bool {
+        let not_yet = |r: &mut Option<Run>| r.as_ref().is_some_and(|r| !r.routes.contains_key(peer));
+        let waited = self.others.wait_timeout_while(hold(&self.run), KNOWN, not_yet);
+        let (run, _) = waited.unwrap_or_else(PoisonError::into_inner);
+        run.as_ref().is_some_and(|r| r.routes.contains_key(peer))
     }
 
     pub fn is_there(&self, peer: &str) -> bool {
@@ -293,22 +292,18 @@ impl Lanes {
 
     // ---- a connection
 
-    fn ways(&self, dialler: &str, answerer: &str, randoms: [&[u8; 32]; 2]) -> io::Result<[Way; 2]> {
+    fn ways(&self, dialler: &str, answerer: &str, randoms: [&[u8; 32]; 2]) -> io::Result<[Counted; 2]> {
         let run = hold(&self.run);
         let r = run.as_ref().ok_or(io::ErrorKind::NotConnected)?;
         let salt = randoms.map(|r| &r[..]).concat();
         Ok(["there", "back"].map(|way| {
             let info = format!("siren-link-lane-v1|{}|{dialler}|{answerer}|{way}", r.group);
-            let key = hkdf(&r.key, &info, 32, &salt).try_into().expect("as long as asked");
-            Way {
-                key: cipher(&key),
-                n: 0,
-            }
+            Counted::new(&r.key, &info, &salt)
         }))
     }
 
     /// It is shut with the link from now on.
-    fn lane(&self, stream: TcpStream, out: Way, in_: Way) -> io::Result<Lane> {
+    fn lane(&self, stream: TcpStream, out: Counted, in_: Counted) -> io::Result<Lane> {
         let number = self.last.fetch_add(1, AcqRel);
         let copy = stream.try_clone()?;
         // (with the run held: one that ends now shuts this one too)
@@ -351,11 +346,11 @@ impl Lanes {
     }
 
     /// Someone dialled and said [`MAGIC`]: asked by it from here on, or handed to who waits for it.
-    pub fn answer(&self, mut s: TcpStream) -> io::Result<()> {
+    pub fn answer(&self, mut s: TcpStream, guest: Guest) -> io::Result<()> {
         s.set_read_timeout(Some(ANSWER))?;
         s.set_write_timeout(Some(ANSWER))?;
         let (peer, theirs) = introduced(&mut s)?;
-        if peer == self.my_id || !self.is_there(&peer) {
+        if peer == self.my_id || !self.comes_in_reach(&peer) {
             return Err(odd("no device of the group"));
         }
         let mine = random();
@@ -363,6 +358,8 @@ impl Lanes {
         let [there, back] = self.ways(&peer, &self.my_id, [&theirs, &mine])?;
         let mut l = self.lane(s, back, there)?;
         let word = l.hear(ASK_MAX).and_then(|b| read(&b)).map(|o| o.text("w"));
+        // (it is of the group, or it goes)
+        drop(guest);
         match word {
             Ok(w) if w.is_empty() => {
                 self.serve(l);

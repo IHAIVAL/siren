@@ -99,9 +99,16 @@ class VolumeBarTest {
         assertEquals(30, sent)
         assertEquals(0.42f, PlayerVolume.level(c, tv, 42), 0.001f)
         assertEquals(-1f, PlayerVolume.level(c, tv, -1), 0f)
-        assertEquals(-1f, PlayerVolume.level(c, OutputDevice("s", "Siren", OutputDevice.Kind.SIREN), 50), 0f)
+        val siren = OutputDevice("s", "Siren", OutputDevice.Kind.SIREN)
+        assertEquals("one that does not say how loud it is", -1f, PlayerVolume.level(c, siren, 50), 0f)
+        assertEquals(0.55f, PlayerVolume.level(c, siren, 50, told = 55), 0.001f)
+        PlayerVolume.set(c, siren, 0.2f, true, setTold = { sent = it }) { _, _ -> error("not Spotify's") }
+        assertEquals(20, sent)
+        assertEquals("the phone's own stays", Math.round(0.5f * max), am.getStreamVolume(AudioManager.STREAM_MUSIC))
         // (Spotify's device object: volume_percent, or null where it takes none)
         assertEquals(64, deviceOf(JSONObject("""{"id":"a","name":"TV","type":"TV","volume_percent":64}"""))!!.volume)
         assertEquals(-1, deviceOf(JSONObject("""{"id":"a","name":"TV","type":"TV","volume_percent":null}"""))!!.volume)
+        assertEquals("one that takes none from afar says so", -1, deviceOf(JSONObject("""{"id":"a","name":"Phone","type":"Smartphone","volume_percent":64,"supports_volume":false}"""))!!.volume)
+        assertEquals(64, deviceOf(JSONObject("""{"id":"a","name":"TV","type":"TV","volume_percent":64,"supports_volume":true}"""))!!.volume)
     }
 }

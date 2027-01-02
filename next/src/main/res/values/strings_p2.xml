@@ -9,7 +9,9 @@
     <string name="rg_mode_track">Per song</string>
     <string name="rg_mode_album">Per album</string>
     <string name="crossfade_note">Crossfade: songs on this device overlap as they change. Spotify in Siren plays one song at a time, so the end fades out and the next song fades in.</string>
-    <string name="rg_note">Volume leveling reads the ReplayGain tags saved in songs on this device. Songs without them play as they are. For Spotify, use Audio normalization in the Spotify app.</string>
+    <string name="rg_note">Volume leveling reads the ReplayGain tags saved in songs on this device. Songs without them play as they are. The Audio normalization setting in the Spotify app doesn\'t reach songs played in Siren.</string>
+    <string name="ytm_even">Level YouTube Music volume</string>
+    <string name="ytm_even_note">Lowers loud songs by as much as YouTube says. Quiet songs stay as they are.</string>
     <string name="sound_title">Sound</string>
     <string name="bpa_signal_path">Audio signal path</string>
     <string name="bpa_categories">Advanced settings</string>

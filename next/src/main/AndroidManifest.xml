@@ -95,7 +95,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density|uiMode|keyboardHidden"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density|uiMode|keyboard|keyboardHidden|navigation"
             android:windowSoftInputMode="adjustResize">
             <!-- Spotify sign-in return (the redirect registered in the users' developer apps) -->
             <intent-filter>
@@ -145,6 +145,18 @@
                 <!-- 2.0.0: listed as a music player by widget apps (KWGT) and others that look for a media browser,
                      as 0.20.0 was; Android Auto asks for it too. Who gets more than an empty library: car/CarLibrary.kt -->
                 <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- Android 16 and later: the device this phone is the remote of, by name in the media card and the Now Bar
+             (output/RemoteRoute.kt). SELF_SCAN_ONLY: bound only while Siren itself looks for routes or has one -->
+        <service
+            android:name=".output.RemoteRouteService"
+            android:enabled="@bool/names_remote"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.MediaRoute2ProviderService" />
+                <category android:name="android.media.MediaRoute2ProviderService.SELF_SCAN_ONLY" />
             </intent-filter>
         </service>
 

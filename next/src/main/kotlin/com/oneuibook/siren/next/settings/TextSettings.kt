@@ -58,7 +58,7 @@ internal fun TextSettings(m: BrowseModel) {
             GroupRow(stringResource(R.string.text_scale), BIcon.NOTE, "$now%")
             val span = Fonts.SCALE_MAX - Fonts.SCALE_MIN
             OneUiSlider((now - Fonts.SCALE_MIN) / span.toFloat(), span / Fonts.SCALE_STEP, Modifier.padding(horizontal = 4.dp),
-                onDone = { Fonts.setScale(p, now) }) { now = Fonts.SCALE_MIN + Math.round(it * span) }
+                onDone = { Fonts.setScale(p, now) }, name = stringResource(R.string.text_scale)) { now = Fonts.SCALE_MIN + Math.round(it * span) }
         }
     }
     Caption(stringResource(R.string.text_scale_note))

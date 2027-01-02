@@ -4,18 +4,35 @@
 //!  - `here`  who this device is and what it plays now ([`Peer`]): on connecting, and when it changes. With `sounds`, what its
 //!    own Spotify player gets its song in, for a device that sees that player on Spotify Connect, where nobody tells it; and
 //!    with `plays`, what that player does with the account's playback, so that such a device need not ask Spotify.
+//!    The first on a connection has `r`, random bytes for that connection's keys ([`crate::hub`]).
 //!  - `take`  "play this here": a [`Session`]; `back` when it answers a give-back; `hid` the hand-over's id, `watch` whether
 //!    the sender becomes this device's remote.
 //!  - `got`   "I have hand-over `hid`": the sender stops at once.
+//!  - `went`  "what came with `hid` plays here", or does not (`ok`): of a device whose `here` says `went`. When it does not, the
+//!    sender plays it on.
 //!  - `hand`  a remote to the device it controls: "hand your song to `to`"; with `done`, that device to its remotes: "it went
 //!    to `to`".
 //!  - `watch` "I am your remote now" (on), or no longer: the device playing sends `state` to its watchers.
-//!  - `state` the playing device's session as it is now, with `q`, the playing song's quality, once it is known.
-//!  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (a row of 이어서 재생), back.
+//!  - `state` the playing device's session as it is now, with `q`, the playing song's quality, and `vol`, how loud that device
+//!    is, once they are known.
+//!    A session has a name, `gen`: a new play is a new one, one handed over keeps it.
+//!    Beside the session a `state` says which of its device's it is, `rev` counting up from when that one started (`boot`), and
+//!    the last button of this remote that is carried out there (`ack`, the button's `n`).
+//!    When its queue has more songs than a `take` or a `state` names, that says with `more` which queue it is (`q`), how
+//!    many songs it has (`n`) and where the first one named stands in it (`at`).
+//!    Of a longer list of Spotify's own the `take` has the ids of all songs along: `list`, with the `ids` and where the one
+//!    playing stands among them (`at`).
+//!  - `q`     "songs of your queue `q`, please": `count` from the `from`-th on.
+//!  - `qs`    those, each with its place in the order as picked (`ord`); none: that queue is not known any more.
+//!  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (a row of 이어서 재생), back. Toggle,
+//!    shuffle and repeat say what is wanted (`arg`; 0, by an older one: the other way), and each button has its number, `n`.
+//!    And `volume` (0 to 100), to a device that says its own in its `state`.
+//!    And `yield`, of a device that lost this one and went on with its song, or that plays another by the time this one has
+//!    its: this one pauses what sounds here.
 //!    With `spotify` the button is for this device's own Spotify player, which the sender sees on Spotify Connect without
 //!    being a remote: it is pressed only while that player is what plays here. `arg` then says what is wanted, and a device
 //!    that is so already does nothing: toggle 1 plays, 2 paused; shuffle 1 on, 2 off; repeat 1 off, 2 all, 3 one; prev 1 the
-//!    song before, wherever this one is. 0: the other way, the next, as a remote's. There alone, volume: 0 to 100.
+//!    song before, wherever this one is. 0: the other way, the next, as a remote's. volume: 0 to 100 of that player's.
 //!  - `dig`, `doc`  what the devices keep the same: every document's name and hash, and one document.
 //!  - `docp`  a piece of a document too long for one word, for a device whose `dig` says that it takes them (`long`).
 //!  - `want`, `part`  a piece of a cover's file asked for, and that piece.
@@ -27,8 +44,9 @@
 //!    itself ([`crate::acct`]). The one that takes them speaks first, to a device whose `here` says that it is `passing`.
 //!  - `acctdone`  how that ended there: the kinds it `took`, and those that `failed`.
 
-use crate::session::{repeat_name, repeat_of};
+use crate::session::{BEFORE, repeat_name, repeat_of, window};
 use siren_play::state::{Quality, Repeat};
+use siren_sync::entry::SPOTIFY;
 use siren_text::json::{Object, Value};
 use siren_text::{is_letter_or_digit_unit, len, take, trim};
 
@@ -39,6 +57,7 @@ pub const STATE: &str = "state";
 pub const CMD: &str = "cmd";
 pub const GOT: &str = "got";
 pub const HAND: &str = "hand";
+pub const WENT: &str = "went";
 pub const DIG: &str = "dig";
 pub const DOC: &str = "doc";
 pub const DOC_PIECE: &str = "docp";
@@ -50,9 +69,15 @@ pub const GAVE: &str = "gave";
 pub const NO_GIVE: &str = "nogive";
 pub const ACCT: &str = "acct";
 pub const ACCT_DONE: &str = "acctdone";
+pub const ASK: &str = "q";
+pub const SONGS: &str = "qs";
 
-/// Most songs a session carries: the playing one and those around it.
+/// Most songs a session carries on its way, and a piece of its queue: the playing one and those around it.
 pub const MAX_SONGS: usize = 200;
+/// Most ids of a Spotify list: they go along at once, in one frame.
+pub const IDS_MAX: usize = 10_000;
+/// A queue said to have more songs than this is none.
+const QUEUE_MAX: usize = 1_000_000;
 /// Songs after the playing one a `state` carries (이어서 재생 on the remote).
 pub const STATE_NEXT: usize = 50;
 
@@ -79,6 +104,15 @@ pub struct Song {
 }
 
 impl Song {
+    /// Spotify's song `id`, of which no more is known.
+    pub(crate) fn of_spotify(id: &str) -> Self {
+        Self {
+            src: SPOTIFY.into(),
+            id: id.into(),
+            ..Self::default()
+        }
+    }
+
     pub fn json(&self) -> Value {
         Object::new()
             .put("src", &*self.src)
@@ -145,9 +179,93 @@ impl Owner {
     }
 }
 
+/// The whole queue a session's songs are a part of.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Whole {
+    /// Another one for other songs, and for the same ones in another order.
+    pub q: String,
+    /// How many songs it has.
+    pub n: usize,
+    /// Where the first of the session's songs stands in it.
+    pub at: usize,
+}
+
+impl Whole {
+    fn json(&self) -> Value {
+        Object::new()
+            .put("q", &*self.q)
+            .put("n", self.n as i64)
+            .put("at", self.at as i64)
+            .into()
+    }
+
+    fn read(o: &Value) -> Option<Self> {
+        let q = take(&o.text("q"), 32).to_owned();
+        let of = |name: &str| o.get(name).and_then(place);
+        let w = Self {
+            q,
+            n: of("n")?,
+            at: of("at")?,
+        };
+        Some(w).filter(|w| !w.q.is_empty() && w.at <= w.n && w.n <= QUEUE_MAX)
+    }
+}
+
+/// A song of a queue, where it plays in it and where it was picked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Placed {
+    pub plays: usize,
+    pub picked: usize,
+    pub song: Song,
+}
+
+/// Some songs of the queue `q`, in a row.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Piece {
+    pub q: String,
+    pub from: usize,
+    pub songs: Vec<Placed>,
+}
+
+impl Piece {
+    pub fn json(&self) -> Object {
+        let picked: Vec<usize> = self.songs.iter().map(|s| s.picked).collect();
+        let is_so = self.songs.iter().all(|s| s.picked == s.plays);
+        Object::new()
+            .put("q", &*self.q)
+            .put("from", self.from as i64)
+            .put(
+                "songs",
+                Value::Array(self.songs.iter().map(|s| s.song.json()).collect()),
+            )
+            .put_if(!is_so, "ord", places(&picked))
+    }
+
+    pub fn read(o: &Value) -> Option<Self> {
+        let from = o.get("from").and_then(place).filter(|f| *f <= QUEUE_MAX)?;
+        let rows = o.array("songs")?;
+        let ord = o.array("ord").filter(|l| l.len() == rows.len()).unwrap_or_default();
+        let placed = |(i, v): (usize, &Value)| {
+            let plays = from + i;
+            Some(Placed {
+                plays,
+                picked: ord.get(i).and_then(place).unwrap_or(plays),
+                song: Song::read(v)?,
+            })
+        };
+        Some(Self {
+            q: take(&o.text("q"), 32).to_owned(),
+            from,
+            songs: rows.iter().take(MAX_SONGS).enumerate().filter_map(placed).collect(),
+        })
+    }
+}
+
 /// A playback any Siren can start again: whose queue it is, where it plays from, its songs and the playing one, the time.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Session {
+    /// Which one it is: the same wherever it goes, until something else is played. Empty: an older Siren does not say.
+    pub id: String,
     pub owner: Owner,
     /// The place's kind as Kotlin names it ("PLAYLIST").
     pub kind: String,
@@ -158,12 +276,18 @@ pub struct Session {
     /// Never empty.
     pub songs: Vec<Song>,
     pub index: usize,
+    /// Of each song its place in the whole queue as that was picked, when they play in another order and it is known; else
+    /// empty.
+    pub picked: Vec<usize>,
+    /// None: they are all there are, as far as is known.
+    pub whole: Option<Whole>,
     pub position_ms: i64,
     pub playing: bool,
     pub shuffle: bool,
     /// "off", "all" or "one".
     pub repeat: String,
-    /// The sender's wall clock when `position_ms` was read; 0: the place does not run on.
+    /// When `position_ms` was read, by the wall clock of the device that has this; on the way, by the sender's
+    /// ([`Session::came`]). 0: the place does not run on.
     pub at_ms: i64,
     /// A YouTube Music song's radio: the receiver starts the playing song's radio.
     pub radio: bool,
@@ -171,9 +295,67 @@ pub struct Session {
     pub device: String,
     /// The playing song's quality as the device playing knows it, only in its `state`.
     pub quality: Option<Quality>,
+    /// How loud the device playing is, 0 to 100, only in its `state`; -1: not known.
+    pub volume: i32,
 }
 
+/// What a `state` says beside its session.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Stamp {
+    /// The run of its device's link, and which of that one's states it is. Empty: an older Siren does not say.
+    pub boot: String,
+    pub rev: i64,
+    /// The last button of this remote that is carried out there.
+    pub ack: i64,
+}
+
+impl Stamp {
+    pub(crate) fn on(&self, o: Object) -> Object {
+        if self.boot.is_empty() {
+            return o;
+        }
+        o.put("boot", &*self.boot).put("rev", self.rev).put("ack", self.ack)
+    }
+
+    pub(crate) fn read(o: &Value) -> Self {
+        Self {
+            boot: take(&o.text("boot"), 32).to_owned(),
+            rev: o.long("rev", 0),
+            ack: o.long("ack", 0),
+        }
+    }
+}
+
+/// No song's place is read this long before it is used.
+const LONGEST: i64 = 6 * 3_600_000;
+
 impl Session {
+    /// The same without its songs.
+    pub(crate) fn bare(&self) -> Self {
+        Self {
+            id: self.id.clone(),
+            owner: self.owner,
+            kind: self.kind.clone(),
+            name: self.name.clone(),
+            place: self.place.clone(),
+            art: self.art.clone(),
+            playlist: self.playlist.clone(),
+            songs: Vec::new(),
+            index: 0,
+            picked: Vec::new(),
+            whole: self.whole.clone(),
+            position_ms: self.position_ms,
+            playing: self.playing,
+            shuffle: self.shuffle,
+            repeat: self.repeat.clone(),
+            at_ms: self.at_ms,
+            radio: self.radio,
+            device: self.device.clone(),
+            quality: self.quality.clone(),
+            volume: self.volume,
+        }
+    }
+
     pub fn current(&self) -> &Song {
         &self.songs[self.index]
     }
@@ -183,9 +365,29 @@ impl Session {
         if x.dev.is_empty() { &self.device } else { &x.dev }
     }
 
+    /// Its `i`-th song is `x` of `of`, another device's session: by its id, or as a song file goes by another there by its name.
+    pub(crate) fn has_at(&self, i: usize, of: &Self, x: &Song) -> bool {
+        self.songs.get(i).is_some_and(|y| {
+            let own = y.src != "local" || self.owner_of(y) == of.owner_of(x);
+            ((&y.src, &y.id) == (&x.src, &x.id) && own)
+                || (!x.title.is_empty() && (&y.title, &y.artist) == (&x.title, &x.artist))
+        })
+    }
+
+    /// What came at `now` in a word sent at `sent` by the sender's clock: the place was so old when it was sent, and is as
+    /// old by this device's clock. The two clocks need not agree.
+    pub(crate) fn came(self, sent: i64, now: i64) -> Self {
+        Self {
+            at_ms: match self.at_ms {
+                at if at > 0 => now - (sent - at).clamp(0, LONGEST),
+                _ => 0,
+            },
+            ..self
+        }
+    }
+
     /// Where the playing song is at `now` (wall clock) on this device.
     pub fn position_at(&self, now: i64) -> i64 {
-        const LONGEST: i64 = 6 * 3_600_000;
         let p = if self.playing && self.at_ms > 0 {
             self.position_ms + (now - self.at_ms).clamp(0, LONGEST)
         } else {
@@ -197,16 +399,67 @@ impl Session {
         }
     }
 
+    /// Its queue, when that has songs the session does not name.
+    pub fn more(&self) -> Option<&Whole> {
+        self.whole.as_ref().filter(|w| w.n > self.songs.len())
+    }
+
+    /// What a list of Spotify's own needs beside the songs it names: of each song the id, and the place of the one playing. It
+    /// is asked for as a whole, so that they can't come later.
+    fn ids(&self) -> Option<Value> {
+        if self.owner != Owner::Spotify || self.songs.len() <= MAX_SONGS {
+            return None;
+        }
+        let w = window(self.songs.len(), self.index, IDS_MAX, IDS_MAX / 4);
+        let ids: Vec<&str> = self.songs[w.clone()].iter().map(|s| &*s.id).collect();
+        Some(
+            Object::new()
+                .put("ids", ids.join(","))
+                .put("at", (self.index - w.start) as i64)
+                .into(),
+        )
+    }
+
+    /// Those, with what is known of them by the `songs` that were named, and where the `index`-th of these is.
+    fn with_ids(o: &Value, songs: &[Song], index: usize) -> Option<(Vec<Song>, usize)> {
+        let at = o.get("at").and_then(place)?;
+        let text = o.text("ids");
+        let ids: Vec<&str> = text.split(',').take(IDS_MAX).collect();
+        let is_id = |id: &&str| !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric());
+        if ids.get(at) != Some(&&*songs[index].id) || !ids.iter().all(is_id) {
+            return None;
+        }
+        let song = |(i, id): (usize, &&str)| {
+            let named = (i + index).checked_sub(at).and_then(|i| songs.get(i));
+            named
+                .filter(|s| s.id == *id)
+                .cloned()
+                .unwrap_or_else(|| Song::of_spotify(id))
+        };
+        Some((ids.iter().enumerate().map(song).collect(), at))
+    }
+
     pub fn json(&self) -> Value {
+        // (those of Spotify's own: the others are cut before)
+        let w = if self.owner == Owner::Spotify {
+            window(self.songs.len(), self.index, MAX_SONGS, BEFORE)
+        } else {
+            0..self.songs.len()
+        };
+        let songs = &self.songs[w.clone()];
         Object::new()
+            .put_if(!self.id.is_empty(), "gen", &*self.id)
             .put("owner", self.owner.name())
             .put("ctxKind", &*self.kind)
             .put("ctxName", &*self.name)
             .put("ctxUri", &*self.place)
             .put("ctxArt", &*self.art)
             .put("plId", &*self.playlist)
-            .put("songs", Value::Array(self.songs.iter().map(Song::json).collect()))
-            .put("index", self.index as i64)
+            .put("songs", Value::Array(songs.iter().map(Song::json).collect()))
+            .put("index", (self.index - w.start) as i64)
+            .put_some("list", self.ids())
+            .put_if(self.picked.len() == songs.len(), "ord", places(&self.picked))
+            .put_some("more", self.more().map(Whole::json))
             .put("pos", self.position_ms)
             .put("playing", self.playing)
             .put("shuffle", self.shuffle)
@@ -215,19 +468,30 @@ impl Session {
             .put("radio", self.radio)
             .put("device", &*self.device)
             .put_some("q", self.quality.as_ref().map(quality_json))
+            .put_if(self.volume >= 0, "vol", self.volume)
             .into()
     }
 
     pub fn read(o: &Value) -> Option<Self> {
         let owner = Owner::of(&o.text("owner"))?;
-        let songs: Vec<Song> = o
-            .array("songs")?
+        let rows = o.array("songs")?;
+        let (at, songs): (Vec<usize>, Vec<Song>) = rows
             .iter()
             .take(MAX_SONGS)
-            .filter_map(Song::read)
-            .collect();
+            .enumerate()
+            .filter_map(|(i, v)| Some((i, Song::read(v)?)))
+            .unzip();
         let last = songs.len().checked_sub(1)?;
+        let index = usize::try_from(o.int("index", 0)).unwrap_or(0);
+        let picked = o.array("ord").filter(|l| l.len() == rows.len()).unwrap_or_default();
+        let picked = at.iter().map(|i| picked.get(*i).and_then(place)).collect::<Option<_>>();
+        // (a song this version can't read is not there: the others keep their places)
+        let index = at.partition_point(|i| *i < index).min(last);
+        let list = o.child("list").filter(|_| owner == Owner::Spotify);
+        let list = list.and_then(|l| Self::with_ids(l, &songs, index));
+        let (songs, index) = list.unwrap_or((songs, index));
         Some(Self {
+            id: take(&o.text("gen"), 32).to_owned(),
             owner,
             kind: o.text("ctxKind"),
             name: o.text("ctxName"),
@@ -235,7 +499,9 @@ impl Session {
             art: o.text("ctxArt"),
             playlist: o.text("plId"),
             songs,
-            index: usize::try_from(o.int("index", 0)).unwrap_or(0).min(last),
+            index,
+            picked: picked.unwrap_or_default(),
+            whole: o.child("more").and_then(Whole::read),
             position_ms: o.long("pos", 0).max(0),
             playing: o.bool("playing", false),
             shuffle: o.bool("shuffle", false),
@@ -244,8 +510,17 @@ impl Session {
             radio: o.bool("radio", false),
             device: o.text("device"),
             quality: o.child("q").and_then(quality),
+            volume: o.int("vol", -1).clamp(-1, 100),
         })
     }
+}
+
+fn places(l: &[usize]) -> Value {
+    Value::Array(l.iter().map(|i| Value::from(*i as i64)).collect())
+}
+
+fn place(v: &Value) -> Option<usize> {
+    v.as_long().and_then(|i| usize::try_from(i).ok())
 }
 
 fn quality_json(q: &Quality) -> Value {
@@ -409,10 +684,12 @@ pub struct Peer {
     pub files: bool,
     /// None: its own Spotify player has no song, or it is not known (yet) what that comes in.
     pub sounds: Option<Sounds>,
-    /// It shows a code for the user's sign-ins ([`crate::acct`]).
-    pub passing: bool,
     /// None: the account's playback is not on its own Spotify player, or it is of a version that does not say.
     pub plays: Option<Plays>,
+    /// It shows a code for the user's sign-ins ([`crate::acct`]).
+    pub passing: bool,
+    /// It says of a song handed to it whether that plays there ([`WENT`]).
+    pub went: bool,
     /// The Sirens it has a way to itself. Two PCs never find each other (neither is announced), but both have a way to the phone.
     pub others: Vec<Friend>,
 }
@@ -453,8 +730,9 @@ impl Peer {
             .put_if(!self.source.is_empty(), "source", &*self.source)
             .put_if(self.files, "files", true)
             .put_some("sounds", self.sounds.as_ref().map(Sounds::json))
-            .put_if(self.passing, "passing", true)
             .put_some("plays", self.plays.as_ref().map(|p| p.json(self.playing, now)))
+            .put_if(self.passing, "passing", true)
+            .put_if(self.went, "went", true)
             .put_if(
                 !self.others.is_empty(),
                 "others",
@@ -478,8 +756,9 @@ impl Peer {
             files: o.bool("files", false),
             source: short("source", 16),
             sounds: o.child("sounds").and_then(Sounds::read),
-            passing: o.bool("passing", false),
             plays: o.child("plays").and_then(Plays::read),
+            passing: o.bool("passing", false),
+            went: o.bool("went", false),
             others: o
                 .array("others")
                 .unwrap_or_default()
@@ -512,4 +791,29 @@ pub fn moved<'a>(before: &'a [Peer], now: &'a [Peer]) -> impl Iterator<Item = &'
 
 pub fn playback_moved(before: &[Peer], now: &[Peer]) -> bool {
     moved(before, now).next().is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_session_says_how_loud_the_device_is_only_when_it_is_known() {
+        let text = |more: &str| {
+            format!(r#"{{"owner":"device","songs":[{{"src":"ytm","id":"a","title":"b"}}],"index":0{more}}}"#)
+        };
+        let read = |more: &str| Session::read(&siren_text::json::object(&text(more)).unwrap()).unwrap();
+        for (said, volume) in [
+            ("", -1),
+            (r#","vol":0"#, 0),
+            (r#","vol":55"#, 55),
+            (r#","vol":1000"#, 100),
+            (r#","vol":-7"#, -1),
+            (r#","vol":"loud""#, -1),
+        ] {
+            let s = read(said);
+            assert_eq!(s.volume, volume, "{said}");
+            assert_eq!(s.json().has("vol"), volume >= 0, "{said}");
+        }
+    }
 }

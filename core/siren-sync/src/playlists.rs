@@ -1,7 +1,9 @@
 //! The shared playlists and the app's likes, kept in files/unified_playlists_v1.json: what is in them, and every change.
 //! The screens keep a copy: each change answers with [News], what of it is new.
 
+use crate::after;
 use crate::entry::{Entry, LIKED, Playlist};
+use crate::merge::last_change;
 use siren_store::Kept;
 use siren_text::json::{Object, Value};
 use siren_text::{is_blank, trim};
@@ -221,7 +223,7 @@ impl Playlists {
         self.edit(i, |p| {
             p.name = trim(name).into();
             p.desc = trim(desc).into();
-            p.name_at = now.ms;
+            p.name_at = after(now.ms, p.name_at);
         });
         self.saved(ok())
     }
@@ -230,8 +232,9 @@ impl Playlists {
         let Some(i) = self.place(id) else {
             return Done::default();
         };
-        self.lists.remove(i);
-        self.dropped.insert(id.into(), now.ms);
+        // (never before what was deleted: another device's clock may run ahead of this one's)
+        let at = now.ms.max(last_change(&self.lists.remove(i)));
+        self.dropped.insert(id.into(), at);
         let done = self.saved(ok());
         let _ = fs::remove_file(self.cover_file(id));
         done
@@ -275,7 +278,7 @@ impl Playlists {
         }
         self.edit(i, |p| {
             p.cover = art.into();
-            p.cover_at = now.ms;
+            p.cover_at = after(now.ms, p.cover_at);
         });
         self.saved(ok())
     }
@@ -290,7 +293,7 @@ impl Playlists {
         let key = self.cover_key(id, &stamp.to_string());
         self.edit(i, |p| {
             p.cover = key;
-            p.cover_at = now.ms;
+            p.cover_at = after(now.ms, p.cover_at);
         });
         self.saved(ok())
     }
@@ -298,14 +301,28 @@ impl Playlists {
     /// The liked songs' playlist's place, made on top when it is not there.
     fn liked_place(&mut self, now: &Now) -> usize {
         self.place(LIKED).unwrap_or_else(|| {
+            // (made again after they were deleted: later than that, or the sync takes the new likes for deleted too)
+            let gone = self.dropped_at(LIKED);
             let p = Playlist {
                 id: LIKED.into(),
                 name: now.liked_name.clone(),
+                name_at: if gone == 0 { 0 } else { after(now.ms, gone) },
                 ..Playlist::default()
             };
             self.lists.insert(0, Arc::new(p));
             0
         })
+    }
+
+    /// [e] as it is put into [id]. A like is later than the last time the likes were deleted ([crate::merge::docs] takes
+    /// those before it for deleted), whatever day the service it comes from says.
+    pub(crate) fn row(&self, id: &str, e: Entry, now: &Now) -> Arc<Entry> {
+        let mut e = stamped(e, now);
+        let gone = if id == LIKED { self.dropped_at(LIKED) } else { 0 };
+        if gone != 0 && e.at <= gone {
+            e.at = after(now.ms, gone);
+        }
+        Arc::new(e)
     }
 
     /// The app's likes changed by [f].
@@ -345,7 +362,8 @@ impl Playlists {
         }
         let uri = e.uri.clone();
         let i = self.liked_place(now);
-        self.edit(i, |p| p.tracks.insert(0, Arc::new(stamped(e, now))));
+        let row = self.row(LIKED, e, now);
+        self.edit(i, |p| p.tracks.insert(0, row));
         self.saved(Done {
             ok: true,
             likes: vec![(uri, true)],
@@ -382,9 +400,9 @@ impl Playlists {
 
     fn append(&mut self, i: usize, add: Vec<Entry>, now: &Now) -> Done {
         let count = add.len();
-        self.edit(i, |p| {
-            p.tracks.extend(add.into_iter().map(|e| Arc::new(stamped(e, now))))
-        });
+        let id = self.lists[i].id.clone();
+        let add: Vec<_> = add.into_iter().map(|e| self.row(&id, e, now)).collect();
+        self.edit(i, |p| p.tracks.extend(add));
         self.saved(Done {
             ok: true,
             count,
@@ -435,7 +453,7 @@ impl Playlists {
             for r in rows.iter().rev() {
                 let e = p.tracks.remove(*r);
                 if !e.rid.is_empty() {
-                    p.gone.insert(e.rid.clone(), now.ms);
+                    p.gone.insert(e.rid.clone(), after(now.ms, e.at));
                 }
             }
         });
@@ -462,7 +480,7 @@ impl Playlists {
         }
         self.edit(i, |p| {
             p.tracks = order.iter().map(|r| p.tracks[*r].clone()).collect();
-            p.order_at = now.ms;
+            p.order_at = after(now.ms, p.order_at);
             p.order_by = now.device.clone();
         });
         self.saved(ok())
@@ -533,7 +551,7 @@ fn places(p: &Playlist, is: impl Fn(&Entry) -> bool) -> Vec<usize> {
 }
 
 /// A row about to be put in: a fresh row id, when, and (a song on this phone) this device's.
-pub(crate) fn stamped(mut e: Entry, now: &Now) -> Entry {
+fn stamped(mut e: Entry, now: &Now) -> Entry {
     e.rid = row_id();
     if e.at == 0 {
         e.at = now.ms;
@@ -561,6 +579,7 @@ fn random() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::merge::{Doc, docs};
     use siren_store::Scratch;
 
     fn now(ms: i64) -> Now {
@@ -715,6 +734,35 @@ mod tests {
         );
         let c = &done.news.unwrap().changed[0];
         assert_eq!((c.from, c.cut, c.rows.len(), c.head.gone.len()), (1501, 1, 0, 1));
+    }
+
+    /// User's spec 01-02 §12.2, "삭제된 항목의 재등장 방지": this device's clock runs behind another's, whose song was put in "later"
+    /// than the playlist was deleted, and the playlist was back.
+    #[test]
+    fn a_playlist_deleted_on_a_device_whose_clock_is_behind_stays_deleted() {
+        let d = Scratch::new("behind");
+        let (mut s, _) = Playlists::open(d.path(""), &now(1));
+        let id = s.create("Mix", "", &now(100)).id;
+        s.add(&id, vec![song(1)], &now(5_000));
+        let doc = |p: Option<Playlist>, dropped_at| Doc {
+            id: id.clone(),
+            playlist: p,
+            dropped_at,
+            spotify: String::new(),
+        };
+        let theirs = doc(s.get(&id).cloned(), 0);
+        s.delete(&id, &now(200));
+        let mine = doc(None, s.dropped_at(&id));
+        assert_eq!(docs(&mine, &theirs).playlist, None);
+        assert_eq!(docs(&theirs, &mine).playlist, None);
+        // (a song the other put in without having heard of the delete still brings it back)
+        let mut p = theirs.playlist.clone().unwrap();
+        p.tracks.push(Arc::new(Entry {
+            rid: "new".into(),
+            at: 5_001,
+            ..song(2)
+        }));
+        assert!(docs(&mine, &doc(Some(p), 0)).playlist.is_some());
     }
 
     #[test]

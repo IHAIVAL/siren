@@ -80,21 +80,26 @@ class TourTest {
             News.markSeen(f.prefs, "3.6")
             assertFalse(News.shouldAutoShow(f.prefs, "3.6"))
             assertTrue("the next version's page", News.shouldAutoShow(f.prefs, "3.7"))
+            // (dates since 12-27: a January's cards come after a December's)
+            for ((was, now) in listOf("3.15" to "26.1227", "26.1227" to "26.1231", "26.1231" to "27.0105", "27.0105" to "27.1001")) {
+                News.markSeen(f.prefs, was); assertTrue("$now after $was", News.shouldAutoShow(f.prefs, now))
+                News.markSeen(f.prefs, now); assertFalse("not $was after $now", News.shouldAutoShow(f.prefs, was))
+            }
             // (the cards have a version of their own, not the app's: who has seen them is not shown them again by a
             // build without new ones)
-            assertEquals("the cards' version", "3.15", News.CURRENT)
-            for (seen in listOf("3.6", "3.7", "3.8")) { News.markSeen(f.prefs, seen); assertTrue("seen at $seen", News.shouldAutoShow(f.prefs)) }
-            for (seen in listOf("3.15", "3.16")) { News.markSeen(f.prefs, seen); assertFalse("seen at $seen", News.shouldAutoShow(f.prefs)) }
+            assertEquals("the cards' version", "26.1228", News.CURRENT)
+            for (seen in listOf("3.6", "3.7", "3.8", "3.15", "26.1227")) { News.markSeen(f.prefs, seen); assertTrue("seen at $seen", News.shouldAutoShow(f.prefs)) }
+            for (seen in listOf("26.1228", "26.1229", "27.0101")) { News.markSeen(f.prefs, seen); assertFalse("seen at $seen", News.shouldAutoShow(f.prefs)) }
             News.markSeen(f.prefs, "3.9")
             assertTrue("3.10 is after 3.9", News.shouldAutoShow(f.prefs, "3.10"))
         } finally { News.autoInTests = false }
-        // (the design cards' own first: the button below opens them)
-        assertEquals(com.oneuibook.siren.next.R.string.news_design_t, News.DECK.cards.first().title)
+        // (the looks first: the button below opens the player's)
+        assertEquals(com.oneuibook.siren.next.R.string.news_look_t, News.DECK.cards.first().title)
         assertEquals("no card twice", News.DECK.cards.size, News.DECK.cards.map { it.title }.toSet().size)
         val m = f.model
         m.open(Route.Settings("news"))
         News.DECK.cards.first().button!!.open(m)
-        assertEquals(listOf<Route>(Route.Settings("news"), Route.Settings("decor")), m.stack())
+        assertEquals(listOf<Route>(Route.Settings("news"), Route.Settings("look_player")), m.stack())
         News.DECK.done(m)
         assertEquals(News.CURRENT, f.prefs.getString(News.PREF_SEEN, null))
     }
@@ -134,6 +139,26 @@ class TourTest {
         for (l in listOf("en", "ko", "ja")) {
             val c = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(l)) })
             for (s in listOf(com.oneuibook.siren.next.R.string.nav_source_all, com.oneuibook.siren.next.R.string.play_order)) assertTrue("$l: ${c.getString(s)}", c.getString(s) in c.getString(Tour.CARDS[at].body))
+        }
+    }
+
+    /** 26.1228: what the news and the guide send the user to goes by the name it has there, in each language. */
+    @Test fun theCardsNameTheSettingsAsTheyAre() {
+        val r = com.oneuibook.siren.next.R.string::class.java
+        fun id(name: String) = r.getField(name).getInt(null)
+        val named = mapOf(
+            "news_look_b" to "ground set_appearance cover_look cover_look_lp set_player_screen set_text",
+            "news_home_b" to "home_mixes home_again set_content", "news_preview_b" to "preview_title nav_bar",
+            "news_video_b" to "video_chip set_look_cover video_setting", "news_own_b" to "link_title give_title link_looks",
+            "news_words_b" to "set_lyrics", "news_try_b" to "feedback_title sol_title wired_lossless sound_title handover_title set_account",
+            // (26.1229.5: the sideways look's card names PC 보기 and where it is)
+            "news_wide_b" to "pc_view nav_bar",
+            "tour_find_b" to "preview_title net_title", "tour_wide_b" to "link_title",
+            "tour_more_b" to "ground set_appearance set_player_screen set_text set_content my_motion set_widget tour_title")
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        for (l in listOf("en", "ko", "ja")) {
+            val c = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(l)) })
+            for ((card, names) in named) for (n in names.split(' ')) assertTrue("$l $card: ${c.getString(id(n))}", c.getString(id(n)) in c.getString(id(card)))
         }
     }
 

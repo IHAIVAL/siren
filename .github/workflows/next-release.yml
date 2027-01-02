@@ -58,6 +58,8 @@ jobs:
             .gradle/cargo-ndk-*
           key: rust-next-release-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+      # the Linux runtime for Spotify's Soloist (soloist-runtime/, in the release since 26.1229.5): an APK without it is not made
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross > /dev/null
       - id: ver
         name: Version from the tag (must equal next/VERSION)
         run: |
@@ -113,7 +115,7 @@ jobs:
       # the updater's checks (browse/SettingsTest: version order, next-v release pick, trusted hosts); the full suite runs
       # in next.yml on every push of the app branch
       - run: chmod +x gradlew && ./gradlew --no-daemon :next:testDebugUnitTest --tests '*.SettingsTest' -x :next:behaviourDebugUnitTest
-      - run: ./gradlew --no-daemon :next:assembleRelease -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
+      - run: ./gradlew --no-daemon :next:assembleRelease -PsirenSoloistRuntime=require -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
       - name: Check the APK (signature, certificate, package, label, version)
         run: |
           rm -f keystore.properties "$RUNNER_TEMP/siren-release.jks"
@@ -136,11 +138,18 @@ jobs:
           grep -q "TelemetryInitializer" /tmp/manifest.txt && { echo "::error::ai.onnxruntime.TelemetryInitializer is in the manifest"; exit 1; }
           # 3.15.0 (user card 12-23 "정식 버전에서는 빼기"): nothing of the watch in the release, above all not Google's closed library
           # that talks to it (next/build.gradle.kts, withWatch). A release that has the watch again takes these lines out
+          # (26.1228.1: the one gms name let through is Android Auto's, by which the car finds the app: a name in our manifest, no library)
           W="$(unzip -p "$APK" 'classes*.dex' | grep -aoE 'Lcom/(google/android/gms|oneuibook/siren/next/(watch/(install/)?[A-Z]|settings/Watch))[A-Za-z/]*;' | grep -v '/next/watch/Watch;' | sort -u || true)
-          $(grep -iE 'gms|wearable|watch' /tmp/manifest.txt || true)
+          $(grep -iE 'gms|wearable|watch' /tmp/manifest.txt | grep -vF '="com.google.android.gms.car.application"' || true)
           $(unzip -l "$APK" | grep -iE 'assets/(watch|licenses/.*watch)' || true)
           $(unzip -p "$APK" 'assets/licenses/*' | grep -a 'com.google.android.gms' || true)"
           [ -z "$(echo "$W" | tr -d ' \n')" ] || { echo "::error::the release has something of the watch in it"; echo "$W" | head -40; exit 1; }
+          # Soloist's Linux runtime and its licences are in; Spotify's own program never is: Siren fetches it at the user's press
+          # (Gradle's checkReleaseSoloistRuntime compared the runtime's files and refuses any other of that name; the list is for the eye)
+          unzip -Z1 "$APK" | grep '^lib/' | sort
+          for f in soloist-runtime.txt glibc.txt libgcc-libatomic.txt LGPL-2.1.txt GPL-3.0.txt; do
+            unzip -Z1 "$APK" | grep -qx "assets/licenses/$f" || { echo "::error::licence text $f is not in the APK"; exit 1; }
+          done
           echo "native: $(unzip -l "$APK" | grep -o 'lib/[^/]*/' | sort -u | tr '\n' ' ')"
           # (a dry run uses the release secrets when they are set: this line tells whether they are in and right)
           if [ "$CERT" = "$RELEASE_CERT_SHA256" ]; then echo "::notice::release key: OK (secrets set and match)"; else echo "::warning::release key: NOT used"; fi
@@ -163,7 +172,7 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Siren smoke" > /dev/null 2>&1
           umask 077
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=siren\nkeyPassword=%s\n' "$KS" "$PW" "$PW" > keystore.properties
-          ./gradlew --no-daemon :next:assembleRelease -PsirenSmokeX86=true -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
+          ./gradlew --no-daemon :next:assembleRelease -PsirenSoloistRuntime=require -PsirenSmokeX86=true -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
           rm -f keystore.properties "$KS"
           mkdir -p smoke && cp next/build/outputs/apk/release/next-release.apk "smoke/siren-$VER-x86.apk"
       - uses: actions/upload-artifact@v4

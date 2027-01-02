@@ -124,7 +124,7 @@ private fun NetCacheRows(m: BrowseModel, net: NetMusic) {
             mb < 1024 -> "$mb MB"
             else -> "${mb / 1024} GB"
         })
-        OneUiSlider(step / last.toFloat(), last, Modifier.padding(horizontal = 4.dp).testTag("net_cache")) { v ->
+        OneUiSlider(step / last.toFloat(), last, Modifier.padding(horizontal = 4.dp).testTag("net_cache"), name = stringResource(R.string.net_cache_size)) { v ->
             val to = NetCache.STEPS[Math.round(v * last)]
             if (to != mb) {
                 mb = to

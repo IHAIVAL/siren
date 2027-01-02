@@ -163,6 +163,7 @@ class BackupPageTest : PcWindowRig() {
         assertEquals(2, RecapStore.importInfo(app)!!.plays)
         assertTrue("a1" in app.browse.liked.ids.value)
         assertEquals("a1", RecapStore.history(app, "2025").topTracks.first().id.removePrefix("spotify:"))
+        mouse(androidx.compose.ui.input.pointer.PointerEventType.Scroll, 800f, 400f, wheel = 3f)
         shot("stats_in", 0.8f)
         assertTrue(findAll(words = str(R.string.stats_import_has, 2, "2025.03 – 2025.04")).isNotEmpty() || findAll(words = str(R.string.stats_import_has, 2, "2025.03 – 2025.03")).isNotEmpty())
         button(R.string.stats_import, R.string.pc_storage_clear)
@@ -177,7 +178,8 @@ class BackupPageTest : PcWindowRig() {
         val all = News.LANGUAGES.map { News.versions(News.text(it)) }
         assertEquals(1, all.toSet().size)
         assertTrue(all[0].isNotEmpty())
-        fun n(v: String) = v.split('.').map { it.toInt() }.let { (a, b, c) -> a * 1_000_000 + b * 1000 + c }
+        // (the middle is a month and a day, up to 1231)
+        fun n(v: String) = v.split('.').map { it.toLong() }.let { (a, b, c) -> a * 10_000_000 + b * 1000 + c }
         assertEquals(all[0].sortedByDescending(::n), all[0])
         val counts = News.LANGUAGES.map { l -> ReleaseNotes.parse(News.text(l)).groupingBy { it::class }.eachCount() }
         assertEquals("a language has something less", 1, counts.toSet().size)

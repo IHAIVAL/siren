@@ -128,7 +128,7 @@ class AccountSwipeTest {
         val me = m.profile.value!!.name
 
         // ---- the closed picture
-        val pic = nodes().first { "account" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.box()
+        val pic = nodes().first { f.ctx.getString(R.string.set_account) in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.box()
         val still = shot("closed_0")
         // a slow swipe a third of the way and let go: the next one looks in from the right, inside the circle, and goes back
         f.sent.clear()

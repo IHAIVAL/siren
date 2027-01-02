@@ -182,13 +182,18 @@ object MirrorCanvas {
         internal val m = Matrix()
     }
 
+    /** [m]: where [sheet]'s picture lies with its cover cell on [cover] (px). */
+    internal fun lay(sheet: Sheet, cover: RectF, m: Matrix) {
+        val k = cover.width() / sheet.cell
+        val ky = cover.height() / sheet.cell
+        m.setScale(k, ky)
+        m.postTranslate(cover.left - sheet.margin * k, cover.top - sheet.margin * ky)
+    }
+
     /** Draws [sheet] so its cover cell lands on [cover] (px): the window a layout shows is whatever the canvas clips. */
     fun draw(c: Canvas, sheet: Sheet, cover: RectF, alpha: Float, pen: Pen) {
         if (alpha <= 0.004f || cover.width() < 1f) return
-        val k = cover.width() / sheet.cell
-        val ky = cover.height() / sheet.cell
-        pen.m.setScale(k, ky)
-        pen.m.postTranslate(cover.left - sheet.margin * k, cover.top - sheet.margin * ky)
+        lay(sheet, cover, pen.m)
         pen.paint.alpha = (255f * min(1f, alpha)).roundToInt()
         c.drawBitmap(sheet.bitmap, pen.m, pen.paint)
     }

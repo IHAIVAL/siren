@@ -19,6 +19,11 @@ import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
 import com.mocharealm.accompanist.lyrics.ui.internal.rendering.captionLitAt
 import com.mocharealm.accompanist.lyrics.ui.internal.rendering.CAPTION_PART
 import com.mocharealm.accompanist.lyrics.ui.internal.rendering.drawCaption
+import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeAlignment
+import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
+import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeSyllable
+import com.mocharealm.accompanist.lyrics.ui.internal.playback.LyricsPlaybackTimeline
+import com.mocharealm.accompanist.lyrics.ui.internal.rendering.captionDone
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,8 +62,8 @@ class CaptionLitTest {
         return n
     }
 
-    /** The caption "가나다라마바사아자차" drawn white on black with [k] of it sung: the picture and the layers opened. */
-    private fun draw(k: Float, text: String = "가나다라마바사아자차"): Pair<Bitmap, Int> {
+    /** The caption "가나다라마바사아자차" drawn white on black with [k] of it sung: the picture and the layers opened. [first]: drawn so before, the same laid out text. */
+    private fun draw(k: Float, text: String = "가나다라마바사아자차", over: Boolean = true, first: Float? = null): Pair<Bitmap, Int> {
         val ctx = RuntimeEnvironment.getApplication()
         val density = Density(2f)
         val measurer = TextMeasurer(createFontFamilyResolver(ctx), density, LayoutDirection.Ltr)
@@ -66,9 +71,11 @@ class CaptionLitTest {
         val w = layout.size.width + 20; val h = layout.size.height
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLACK) }
         val c = Counting(bmp)
-        CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), Size(w.toFloat(), h.toFloat())) {
-            drawCaption(layout, Color.White, k, lit = true)
+        fun once(k: Float, lit: Boolean) = CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), Size(w.toFloat(), h.toFloat())) {
+            drawCaption(layout, Color.White, k, lit = lit)
         }
+        if (first != null) { once(first, false); bmp.eraseColor(android.graphics.Color.BLACK) }
+        once(k, over)
         return bmp to c.layers
     }
 
@@ -87,6 +94,42 @@ class CaptionLitTest {
         val (probe, _) = draw(0.3f)
         assertTrue("probe: nothing lit", bright(probe, 0, w, 200) == 0)
         assertTrue("probe: drawn dim", bright(probe, 0, w / 5, 25) > 20)
+    }
+
+    /**
+     * User 12-29 23:2x KST (a known fault of 26.1229.5): the translation of the line being sung stayed half dim in its sung
+     * part. A caption waits dim before its line; the gradient that lights it was then drawn with the alpha the dim colour had
+     * left on the laid out text's own paint.
+     */
+    @Test fun aCaptionThatWaitedDimIsAsBrightAsOneThatDidNot() {
+        for (k in listOf(0.3f, 0.7f, 1f)) {
+            val (fresh, _) = draw(k)
+            val (waited, _) = draw(k, first = 0f)
+            assertTrue("$k: the sung letters are lit: ${bright(waited, 0, waited.width / 5, 200)}", bright(waited, 0, waited.width / 5, 200) > 20)
+            assertTrue("$k: the same picture", fresh.sameAs(waited))
+        }
+    }
+
+    /** User 12-29 14:14 KST: the translation of a line not sung yet was fully lit under the line's dim letters. */
+    @Test fun theCaptionOfALineToComeIsDim() {
+        val line = KaraokeLine.MainKaraokeLine(listOf(KaraokeSyllable("ab ", 1000, 2000), KaraokeSyllable("cd", 2000, 3000)), null, KaraokeAlignment.Unspecified, 1000, 3000, "번역")
+        val next = KaraokeLine.MainKaraokeLine(listOf(KaraokeSyllable("ef", 4000, 4200)), null, KaraokeAlignment.Unspecified, 4000, 4200, "번역")
+        val ctx = RuntimeEnvironment.getApplication()
+        val style = TextStyle(fontSize = 20.sp)
+        val prepared = com.mocharealm.accompanist.lyrics.ui.preparation.prepareLyrics(
+            com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics(listOf(line, next)), emptyList(),
+            TextMeasurer(createFontFamilyResolver(ctx), Density(2f), LayoutDirection.Ltr), style, style, style, 800f, 2f, true, translationStyle = style)
+        val at = LyricsPlaybackTimeline(com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics(listOf(line, next)), prepared)
+        val (a, b) = prepared.allLines
+        fun lit(t: Int): List<Boolean> { at.update(t); return listOf(a, b).map { captionDone(at.state, it) { t } } }
+        assertEquals(listOf(false, false), lit(0))
+        assertEquals("as it begins", listOf(false, false), lit(1000))
+        assertEquals(listOf(false, false), lit(1900)); assertEquals(listOf(true, false), lit(3001))
+        lit(3800)
+        assertEquals("one sung between two looks", listOf(true, true), lit(4300))
+        assertEquals("sought back", listOf(false, false), lit(500))
+        val (dim, _) = draw(0f, over = false)
+        assertEquals(0, bright(dim, 0, dim.width, 200)); assertTrue(bright(dim, 0, dim.width, 25) > 20)
     }
 
     /**

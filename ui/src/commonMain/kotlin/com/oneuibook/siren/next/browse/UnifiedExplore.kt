@@ -76,7 +76,7 @@ object UnifiedExplore {
         val ctx = LocalContext.current
         val home = m.unifiedHome
         val sq = rememberRailDp()
-        val tile = ExploreRows.shelfDp(rememberWin().w).dp
+        val tile = ExploreRows.cardDp(rememberWin().w)
         var again by remember { mutableIntStateOf(0) }
         val account by YtmAuth.account.collectAsState()
         val moods = YtmHome.rememberMoods(again)
@@ -128,7 +128,7 @@ object UnifiedExplore {
             }
             if (again == null) return@Row
             Box(Modifier.padding(start = 8.dp).testTag(TAG_AGAIN)) {
-                if (LocalPageW.current >= WORDS_DP) RefreshChip(again)
+                if (byPageW { it >= WORDS_DP }) RefreshChip(again)
                 else {
                     val look = LocalLook.current
                     val name = stringResource(R.string.exp_refresh)

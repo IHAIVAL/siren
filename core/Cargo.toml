@@ -2,11 +2,11 @@
 # later, the PC use.
 [workspace]
 resolver = "3"
-members = ["siren-adb", "siren-audio", "siren-ffi", "siren-golden", "siren-link", "siren-lyrics", "siren-match", "siren-net", "siren-play", "siren-sources", "siren-store", "siren-sync", "siren-text"]
+members = ["siren-adb", "siren-audio", "siren-ffi", "siren-golden", "siren-gpu", "siren-link", "siren-lyrics", "siren-match", "siren-net", "siren-play", "siren-sources", "siren-store", "siren-sync", "siren-text"]
 
 [workspace.package]
 # the core's own version, shown in Settings > About and in the self test; not next/VERSION
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 license = "MIT"
 publish = false

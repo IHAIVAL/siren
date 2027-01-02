@@ -277,7 +277,8 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     PageColour(m, if (shown != null) look.bg else null)
     val state = rememberLazyListState()
     val dens = LocalDensity.current
-    val past by remember { computedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > with(dens) { 280.dp.toPx() } } }
+    val lead = coverLead()
+    val past by remember(lead) { computedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > with(dens) { (280.dp + lead).toPx() } } }
     val move = LocalSplitMove.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
     // (12-2) the arrangement goes by the page's own width, and by the one it is going to while the split moves
@@ -373,9 +374,9 @@ private fun ArtistWideTop(latest: BrowseItem?, top: List<BrowseItem>, liked: (Br
         val cardW = popularCardW(maxWidth.value, side.value, across).dp
         val state = rememberLazyListState()
         val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
-        LazyRow(state = state, contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = 8.dp),
+        RowsFollow(cardW to side) { LazyRow(state = state, contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(POPULAR_GAP.dp), flingBehavior = snap,
-            verticalAlignment = Alignment.Top, modifier = Modifier.testTag(TAG_ARTIST_TOP_PAGES).mouseRail(state, snap)) {
+            verticalAlignment = Alignment.Top, modifier = Modifier.testTag(TAG_ARTIST_TOP_PAGES).keysRail().mouseRail(state, snap)) {
             item(key = "latest") {
                 Column(Modifier.width(side)) {
                     RowTitle(ctx.getString(R.string.artist_latest), Modifier.testTag(TAG_ARTIST_LATEST_HEAD))
@@ -399,7 +400,7 @@ private fun ArtistWideTop(latest: BrowseItem?, top: List<BrowseItem>, liked: (Br
                     }
                 }
             }
-        }
+        } }
     }
 }
 

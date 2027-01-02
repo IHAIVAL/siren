@@ -43,7 +43,7 @@ class BrowseShotTest {
     @Before fun setUp() {
         f = Fixtures("browse_shot")
         // (3.7.0: 플레이어 화면's preview has the seek bar's wave, which reads the time every frame: frames as the clock moves)
-        com.oneuibook.siren.next.ui.Frames.pace()
+        com.oneuibook.siren.next.ui.Frames.pace(); com.oneuibook.siren.next.ui.Frames.fresh()
         f.library()
         Wrapped.today = { java.util.Calendar.getInstance().apply { set(2026, java.util.Calendar.DECEMBER, 5) } }
         Images.fetch = Fixtures::fakeImage

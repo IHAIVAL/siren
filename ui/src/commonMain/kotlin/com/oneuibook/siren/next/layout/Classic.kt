@@ -27,7 +27,7 @@ object Classic {
         TWO_COL,
         /** A phone-sized window on its side (old landStage + phoneSide): cover at full height, the block at the foot. */
         PHONE_SIDE,
-        /** One row along the window's foot (the PC's layout 3): no cover or strip of its own, laid out by [PlateauRows] alone. */
+        /** One row along the window's foot ([com.oneuibook.siren.next.ui.PlayBar]): no cover or strip of its own, laid out by [PlateauRows] alone. */
         LINE,
         /**
          * The card under the cover at the left half while lyrics or the queue fill the right (old layoutWide stage 3 on a
@@ -135,7 +135,7 @@ object Classic {
      */
     fun splitWindow(w: Float, h: Float) = wide(w, h) && h < 1.3f * w && !foldUpright(w, h)
     /** The old Dock.tabletFor: the wide strip's height. */
-    fun tabletDock(w: Float, h: Float) = wide(w, h) && w >= EXPANDED_MIN_W
+    fun tabletDock(w: Float, h: Float) = ShellForm.foot(w, h) == ShellForm.Bar.TABLET_ROW
 
     /** The old autoTopBand: [share] of the free height above the cover, none under [threshold]. */
     fun autoTopBand(free: Float, share: Float, minTop: Float, threshold: Float): Float =
@@ -154,7 +154,9 @@ object Classic {
              volume: Boolean = false,
              /** A tablet's pane beside the pages in its wide form (12-25): [Form.V4] whatever its shape. */
              wide: Boolean = false): Rest {
-        if (wide) return v4(w, h, top, nav, fontScale, translation, volume).stripOff(strip)
+        // (12-27: in a window with lines the strip is as tall at every width of the pane as in the player's own place; from 840dp on
+        // it was the tablet's, and the card and the strip went 10dp in one frame of the handle's way to 2/3)
+        if (wide) return v4(w, h, top, nav, fontScale, translation, volume, tall = screenW >= SplitShare.THIRDS_MIN_W).stripOff(strip)
         val isWide = !side && splitPlayerWindow(w, h) && !uprightSingle(w, h)
         // (old Ui.cover(): the short cover screen is a property of the whole screen, not of the pane)
         if (!isWide) return bleed(w, h, top, nav, gesture, side, density, fontScale, shortCover(screenW, screenH), !face, volume).stripOff(strip)
@@ -247,10 +249,33 @@ object Classic {
         return Rest(if (side) Form.BLEED_SIDE else Form.BLEED, cover, card, strip, preview, more, 0f, c, faceOff = spread, volume = volume)
     }
 
+    /**
+     * The widest the cover of a tablet's pane beside the pages can be in a window [h] tall ([v4]: it ends at the card's top), the
+     * status bar [top] over it and the navigation bar [nav] under it. With the volume bar's row counted in whether it is on or
+     * not: a pane as wide as this ([SplitShare.lines]) is filled by the cover either way, and does not go wider or narrower as the
+     * bar is turned on.
+     */
+    fun wideCover(h: Float, top: Float, nav: Float): Float = v4(V4_CARD_MAX, h, top, nav, 1f, translation = false, volume = true, tall = true).cover.w
+
+    /** The [Form.V4] card's height: 13 over the title, 72 to the bar, 68 to the buttons and 40 under them, the volume bar's row. */
+    fun v4CardH(volume: Boolean): Float = 13f + 72f + 68f + 40f + if (volume) VOL_ROW else 0f
+
+    /** The cover over a card in its column keeps at least this share of the column's width, or the card is the small one. */
+    const val COLUMN_COVER_MIN = 2f / 3f
+
+    /**
+     * Whether a tablet's cover column holds the whole card under its cover: the cover still [COLUMN_COVER_MIN] of the column
+     * [col] wide in the [room] between the status bar and the card's foot, and the card, [cardW] wide where the column is at
+     * its narrowest, never under [STAGE_CARD_MIN_W], its five buttons apart. One answer for one pane and for two, so the card
+     * stays the same one as the second comes and goes.
+     */
+    fun columnCardFits(col: Float, cardW: Float, room: Float, volume: Boolean): Boolean =
+        cardW >= STAGE_CARD_MIN_W && room - v4CardH(volume) - STAGE_CARD_GAP >= col * COLUMN_COVER_MIN
+
     /** wideSlots, not two columns (v4): the cover ≤ 560dp centred from the top, the card and the strip under it. */
-    private fun v4(W: Float, H: Float, s: Float, nav: Float, fs: Float, translation: Boolean, volume: Boolean = false): Rest {
+    private fun v4(W: Float, H: Float, s: Float, nav: Float, fs: Float, translation: Boolean, volume: Boolean = false, tall: Boolean = false): Rest {
         val vr = if (volume) VOL_ROW else 0f
-        val stripH = if (tabletDock(W, H)) WIDE_STRIP_H_TABLET else WIDE_STRIP_H_TALL
+        val stripH = if (tabletDock(W, H) && !tall) WIDE_STRIP_H_TABLET else WIDE_STRIP_H_TALL
         val bottomY = H - nav - STRIP_NAV_GAP
         val rowCy = bottomY - stripH / 2f
         // (b67: the card's foot STRIP_DOCK_GAP over the strip, was 14)

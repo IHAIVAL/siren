@@ -8,7 +8,7 @@ import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.SearchKind
 import com.oneuibook.siren.next.browse.Tab
-import com.oneuibook.siren.next.desktop.screens.library.newPlaylist
+import com.oneuibook.siren.next.browse.newPlaylist
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_ACCOUNT
@@ -80,7 +80,7 @@ class PcAuditTest : PcDrawRig() {
         press(TAG_ACCOUNT)
         pic(p + "20_account", 1f)
         key(Key.Escape)
-        ui { newPlaylist(app) }
+        ui { newPlaylist(app.browse) }
         pic(p + "21_dialog", 1f)
         key(Key.Escape)
     }

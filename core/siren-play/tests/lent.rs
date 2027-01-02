@@ -6,15 +6,7 @@ mod rig;
 use rig::*;
 use siren_play::Setting;
 use siren_play::song::PhoneSong;
-
-fn lent(id: i64) -> PhoneSong {
-    PhoneSong {
-        id: 0,
-        net: Some(format!("link.tab.{id}")),
-        uri: format!("net:link.tab.{id}"),
-        ..file(id)
-    }
-}
+use siren_play::state::{Place, PlaceKind};
 
 /// Song 1 of the queue plays; the songs of `kept` are copied here.
 fn queue(songs: Vec<PhoneSong>, kept: &[i64]) -> App {
@@ -94,4 +86,69 @@ fn next_over_them_is_said_too() {
     a.pass(1_000);
     a.only_phone("local:3");
     assert_eq!(said(&a), [lent(2).title]);
+}
+
+#[test]
+fn one_picked_is_said_by_its_own_name() {
+    let a = queue(vec![file(1), lent(2), lent(3)], &[]);
+    a.rig.w().away = true;
+    a.player.run(|b| b.jump(1));
+    a.pass(1_000);
+    a.only_phone("local:1");
+    assert_eq!(said(&a), [lent(3).title]);
+}
+
+#[test]
+fn a_song_found_elsewhere_takes_the_place_of_one_that_is_away() {
+    let a = queue(vec![lent(1), lent(2), file(3), lent(4)], &[1, 4]);
+    a.rig.w().away = true;
+    let found = [
+        ("local:net.link.tab.1".to_owned(), file(60)),
+        ("local:net.link.tab.2".into(), ytm()),
+        ("local:3".into(), file(61)),
+        ("local:net.link.tab.4".into(), file(62)),
+    ];
+    a.player.run(move |b| b.queue_replace(&found));
+    let ids: Vec<String> = a.store.get().up_next.iter().map(|t| t.id.clone()).collect();
+    assert_eq!(
+        ids,
+        ["ytm:abcdefghijk", "local:3", "local:net.link.tab.4"],
+        "only what can't be had"
+    );
+    a.only_phone("local:net.link.tab.1");
+    ends(&a);
+    a.only_phone("ytm:abcdefghijk");
+    assert!(said(&a).is_empty());
+}
+
+/// A queue of several sources, handed over as a list.
+#[test]
+fn a_queue_of_several_sources_passes_over_them_too() {
+    let a = App::new();
+    a.rig.w().away = true;
+    a.rig.w().library_read = true;
+    let songs =
+        ["1", "net.link.tab.2", "net.link.tab.3", "4", "net.link.tab.5"].map(|id| (*entry("local", id)).clone());
+    let at = Place {
+        kind: PlaceKind::Playlist,
+        name: "Mix".into(),
+        art: None,
+        uri: None,
+        count: 5,
+    };
+    a.player.run(move |b| b.play_list(songs.to_vec(), at, 0, false, 0));
+    a.pass(1_000);
+    a.only_phone("local:1");
+    ends(&a);
+    a.only_phone("local:4");
+    assert_eq!(said(&a), [lent(2).title]);
+    // only one that is away is left: the queue stays where it is
+    ends(&a);
+    assert_eq!(a.sounds(), (false, false));
+    assert_eq!(a.shown(), ("local:4".into(), false));
+    assert_eq!(said(&a), [lent(5).title]);
+    a.rig.w().away = false;
+    a.player.run(|b| b.next());
+    a.pass(1_000);
+    a.only_phone("local:net.link.tab.5");
 }

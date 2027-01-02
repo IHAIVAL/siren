@@ -126,6 +126,8 @@
     <string name="sol_left">설정이 아직 남아 있어요</string>
     <string name="sol_go_on">이어서 설정</string>
     <string name="sol_setup">Spotify 무손실 처음 설정</string>
+    <string name="sol_even">Spotify 무손실 음량 평준화</string>
+    <string name="sol_even_note">Spotify가 곡마다 음량을 맞춰요. 켜면 원음 그대로가 아니고, 바꿀 때 재생이 몇 초 멈췄다가 이어져요.</string>
     <string name="sol_more">자세히</string>
     <string name="sol_pair_again">다시 연결</string>
     <string name="sol_soon">재생 프로그램이 %1$d일 뒤에 만료돼요</string>

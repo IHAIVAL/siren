@@ -130,6 +130,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -207,10 +208,10 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     internal val lyricPins = LyricsPins(File(filesDir, "lyrics_pin"))
     val loud = Loudness(prefs, object : Loudness.Other {
         override val plays get() = store.value.output.remote
-        // (another Siren is as loud as it is made there, as on the phone)
+        // (another Siren's own, where that one says it, as on the phone)
         private val siren get() = store.value.output.kind == OutputDevice.Kind.SIREN
-        override val volume get() = if (siren) -1 else connect.remoteVolume
-        override fun set(percent: Int, done: Boolean) { if (!siren) connect.setRemoteVolume(percent, done) }
+        override val volume get() = if (siren) link.remote.volume else connect.remoteVolume
+        override fun set(percent: Int, done: Boolean) = if (siren) link.remote.setVolume(percent) else connect.setRemoteVolume(percent, done)
     // (a file's samples are multiplied by it, and half as loud to the ear is about a quarter of them; Spotify's player has its own way)
     }, here = { voices.level = it * it; local.soundChanged() }, page = { device.setLevel(it) })
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -250,7 +251,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         api = SpotifyApi(auth, prefs, http)
         makeArt()
         browse = BrowseModel(SpotifyBrowse(api, File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
-            likedFile = File(filesDir, LIKED), likedIo = one("siren-liked"), scrobbleHttp = scrobbles)
+            likedFile = File(filesDir, LIKED), likedIo = one("siren-liked"), scrobbleHttp = scrobbles, editsFile = File(filesDir, "spotify_edits.json"))
         browse.local = folders
         shared = SharedLikes(this, prefs, { api.browseWaitMs() }, spotify = { auth.loggedIn }, ytm = { YtmAuth.signedIn }, say = ::say)
         playlists = shared.playlists
@@ -272,6 +273,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
             lastId = object : SpotifySoloist.Kept {
                 override var id: String get() = prefs.getString("pc_soloist_id", "")!!; set(v) { prefs.edit().putString("pc_soloist_id", v).apply() }
             }, old = File(dir, "soloist-probe"))
+        soloist.even(prefs.getBoolean(SOLOIST_EVEN, false))
         device = OneSpotifyDevice(spotify, soloist, later)
         Quality.ofSpotify = { device.quality }
         Quality.wayOf = { wordsOf(exclusive.way, it) }
@@ -308,6 +310,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         net.start { folders.load { main.post { Meter.start.mark("own songs"); local.restore(); restoreMixed(); opened.queueBack.complete(Unit) } }; lookAtNetwork() }
         shared.start()
         sync.onAppEvent()
+        browse.sendKept()
     }
 
     /** What nobody waits for before the first page is there: the output, and Spotify's and YouTube Music's hidden pages. */
@@ -318,6 +321,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         device.begin(prefs.getBoolean(SOLOIST, false))
         share.install()
         link.install()
+        scope.launch { link.remote.volumes.collect { loud.again() } }
         thread(name = "siren-start", isDaemon = true) {
             spotify.start(File(dir, "web"))
             main.post(::openSpotify)
@@ -413,6 +417,9 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
     fun useSoloist(on: Boolean) { prefs.edit().putBoolean(SOLOIST, on).apply(); device.turn(on) }
 
+    /** Spotify evens out how loud its songs are, or not; a song that plays stops for it and goes on. True: it does. */
+    fun evenSoloist(on: Boolean): Boolean { prefs.edit().putBoolean(SOLOIST_EVEN, on).apply(); return soloist.even(on) }
+
     fun eraseSoloist() { prefs.edit().putBoolean(SOLOIST, false).apply(); soloist.erase() }
 
     /** Its file works 90 days: said once a day while few of them are left. */
@@ -440,6 +447,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         shared.onNetworkBack()
         lyrics.onNetworkBack(store.value)
         sync.onAppEvent()
+        browse.sendKept()
         if (auth.loggedIn) connect.onForeground()
         io.execute { lookAtNetwork() }
     }
@@ -550,6 +558,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
         /** The switch of Spotify's Soloist, off until the user sets it. */
         const val SOLOIST = "pc_soloist"
+        /** Whether Spotify evens out the loudness of what Soloist plays; off until the user sets it. */
+        const val SOLOIST_EVEN = "pc_soloist_even"
 
         /** How often Siren was opened on this PC, and how long the last times took to the first page. */
         internal const val STARTS = "starts"

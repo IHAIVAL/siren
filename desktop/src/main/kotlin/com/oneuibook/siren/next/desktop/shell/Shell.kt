@@ -85,16 +85,15 @@ import com.oneuibook.siren.next.desktop.design.Way
 import com.oneuibook.siren.next.desktop.design.growsFrom
 import com.oneuibook.siren.next.desktop.design.rememberBeat
 import com.oneuibook.siren.next.desktop.design.GroundBack
-import com.oneuibook.siren.next.desktop.design.GroundFollows
+import com.oneuibook.siren.next.look.GroundFollows
 import com.oneuibook.siren.next.desktop.design.LocalGround
 import com.oneuibook.siren.next.desktop.design.Film
 import com.oneuibook.siren.next.desktop.design.Menus
+import com.oneuibook.siren.next.desktop.design.Bare
 import com.oneuibook.siren.next.desktop.design.PlainSheet
 import com.oneuibook.siren.next.desktop.design.Sizes
-import com.oneuibook.siren.next.desktop.design.Zn
-import com.oneuibook.siren.next.desktop.design.chrome
 import com.oneuibook.siren.next.desktop.design.Times
-import com.oneuibook.siren.next.desktop.design.overCover
+import com.oneuibook.siren.next.look.overCover
 import com.oneuibook.siren.next.desktop.design.pane
 import com.oneuibook.siren.next.desktop.design.rememberFilm
 import com.oneuibook.siren.next.desktop.design.rememberGoing
@@ -130,8 +129,8 @@ internal const val TAG_MENU_EDGE = "pc_menu_edge"
 
 /**
  * The window's whole inside (docs/PC_FOUNDATION_PLAN.md 4.6), one frame at every size: the upper row, the menu at the left, the page,
- * the panel of what plays at the right, the play bar along the foot; or what plays over all of the window. The menu, the page, the panel and
- * the bar are panes on the playing cover ([com.oneuibook.siren.next.desktop.design.CoverGround]). [top]: what lies over all of it
+ * the panel of what plays at the right, the play bar along the foot; or what plays over all of the window. The page is the one
+ * sheet; the menu, the panel and the bar stand on the ground itself, the playing cover ([com.oneuibook.siren.next.look.CoverGround]). [top]: what lies over all of it
  * at the window's upper edge; [full]: the window covers the screen. Made small ([ShellState.mini]) the window shows [MiniWindow] alone.
  */
 @Composable
@@ -232,12 +231,12 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             val panel = if (shell.panel != null) last.wide else null
                             Row(Modifier.fillMaxSize()) {
-                                if (shell.autoHide) Spacer(Modifier.width(side.dp)) else Box(Modifier.layout { m, c ->
+                                if (shell.autoHide) Spacer(Modifier.width(side.dp)) else Bare(Modifier.layout { m, c ->
                                     val from = Sizes.GAP.dp.roundToPx()
                                     val all = sideNow().dp.roundToPx()
                                     val p = m.measure(Constraints.fixed(all - from - lerp(ShellState.beside(Sizes.SIDE_FOLDED).dp, from.toDp(), open()).roundToPx(), c.maxHeight))
                                     layout(all, c.maxHeight) { p.place(from, 0) }
-                                }.chrome(RoundedCornerShape(Sizes.SHEET.dp), 1)) {
+                                }) {
                                     val stands = with(LocalDensity.current) { side.dp.roundToPx() - Sizes.GAP.dp.roundToPx() - ShellState.beside(side).dp.roundToPx() }
                                     CompositionLocalProvider(LocalLook provides onPane) { SideMenu(app, names, Modifier.pageStep(shell.menuStep, stand, stands).padding(top = 6.dp)) }
                                 }
@@ -257,15 +256,13 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                             if (wide && !shell.autoHide) MenuEdge(shell, side) { sideNow() - lerp(Sizes.GAP * 0.75f, Sizes.GAP.toFloat(), open()) }
                             // (a play of its own over the page where there is no room beside it)
                             if (panel != null && !beside) Box(Modifier.fillMaxSize().tap(Mark.NONE) { shell.open(null) })
-                            if (out.seen) Side(p, s, last.tab, art, film, beside, last.wide, last.most)
+                            if (out.seen) CompositionLocalProvider(LocalLook provides if (beside) onPane else onPage) { Side(p, s, last.tab, art, film, beside, last.wide, last.most) }
                             if (shell.autoHide) {
                                 Peeks(app, hover, menus, h)
                                 CompositionLocalProvider(LocalLook provides onPane) { HiddenMenu(app, shell, hover) }
                             }
                         }
-                        Box(Modifier.fillMaxWidth().padding(if (Zn.a) 0.dp else Sizes.GAP.dp).chrome(RoundedCornerShape(Sizes.SHEET.dp), 2)) {
-                            CompositionLocalProvider(LocalLook provides onPane) { PlayBar(p, s, time, w) }
-                        }
+                        CompositionLocalProvider(LocalLook provides onPane) { PlayBar(p, s, time, w) }
                     }
                     CompositionLocalProvider(LocalLook provides onPane) {
                         if (!shell.autoHide && !mini) Drawer(app, shell)
@@ -279,12 +276,12 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 // (nothing is closed or gone back from that is not seen)
                 BackHandler(mini) {}
                 if (!mini && whole.seen) {
-                    val cover by rememberUpdatedState({ WholeSpot(w, h, shell.wholeTab != null, full).still(Looks.coverLook != CoverLook.FULL).let { Rect(Offset(it.left, it.top) * per, Size(it.w, it.h) * per) } })
+                    val cover by rememberUpdatedState({ WholeSpot(w, h, shell.wholeTab != null, full).square.let { Rect(Offset(it.left, it.top) * per, Size(it.w, it.h) * per) } })
                     Box(Modifier.fillMaxSize().growsFrom(whole, { shell.barCover }) { cover() }) { WholePlayer(p, s, time, art, film, full) }
                 }
                 // (in the small window what is said stands in its middle, not over its foot)
                 val low = inside.height / per
-                SongNote(app, if (mini) ((low - 68f) / 2f).coerceAtLeast(0f) else 96f)
+                SongNote(app, if (mini) ((low - 68f) / 2f).coerceAtLeast(0f) else Sizes.FOOT + 4f)
                 ItemSheets(m, actions, notices = false)
                 // (the server window stands in its place, and the tour is there again after)
                 if (shell.server == null) shell.tour?.let { AppTourDialog(app, it) }
@@ -299,7 +296,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 app.sharing?.let { j -> ShareWindow(app, j) { if (app.sharing === j) app.sharing = null } }
                 app.coverEdit?.let { j -> CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
                 // (over the windows above too: what the share window says, it says while it is up)
-                Notice(m.menu, if (mini) ((low - 42f) / 2f).coerceAtLeast(0f) else 96f)
+                Notice(m.menu, if (mini) ((low - 42f) / 2f).coerceAtLeast(0f) else Sizes.FOOT + 4f)
                 Menus(menus)
                 CompositionLocalProvider(LocalLook provides if (shell.whole && !mini) Look(true, look.accent) else look) { top() }
                 app.desk.Load()
@@ -356,7 +353,7 @@ private fun Side(p: Player, s: com.oneuibook.siren.next.state.PlayerState, tab: 
         })
         // (over the page its shadow comes and goes with it)
         val over = if (beside) Modifier else Modifier.graphicsLayer { shadowElevation = 24.dp.toPx() * out.k; shape = RoundedCornerShape(Sizes.SHEET.dp); clip = false }
-        RightPanel(p, s, tab, art, film, Modifier.width(wide).fillMaxHeight().then(over))
+        RightPanel(p, s, tab, art, film, beside, Modifier.width(wide).fillMaxHeight().then(over))
     }
 }
 

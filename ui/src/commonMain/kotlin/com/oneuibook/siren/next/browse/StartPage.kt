@@ -4,7 +4,8 @@ import android.content.SharedPreferences
 
 /**
  * Where Siren opens (user 12-26 "소소한것도 추가"): home, the bottom bar's first tab, or the tab shown last. Only the tabs
- * themselves, no page opened on one and no search; a tab no longer on the bar gives way to home. What a notification, a widget
+ * themselves, no page opened on one, no search and not the song previews, which would sound by themselves as Siren opens; a tab
+ * no longer on the bar gives way to home. What a notification, a widget
  * or a link opens is opened as ever.
  */
 enum class StartPage(val key: String) {

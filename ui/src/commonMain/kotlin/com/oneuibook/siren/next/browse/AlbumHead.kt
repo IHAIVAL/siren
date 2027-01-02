@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -184,16 +185,20 @@ object AlbumHead {
             override fun align(size: Int, space: Int, layoutDirection: LayoutDirection): Int = ((space - size) / 2f * (1f - f())).roundToInt()
         } }
         val centred by remember(wideness) { computedStateOf { f() < 0.5f } }
+        // (the narrow form's in a low window, [SidePage.OverCover]: told as it is laid out, read as it is drawn)
+        val win = LocalWin.current?.takeIf { it.sides }
+        val room = win?.let { it.h - LocalBarRoom.current }
+        val small = remember { mutableFloatStateOf(0f) }
         Layout(content = {
             Box(Modifier.testTag(TAG_ALBUM_HERO).graphicsLayer {
-                val w = f()
+                val w = maxOf(f(), small.floatValue)
                 shape = RoundedCornerShape((14f * w).dp)
                 this.clip = true
                 shadowElevation = 12.dp.toPx() * w
             }) {
                 Art(words.cover, Modifier.matchParentSize().testTag(TAG_ALBUM_COVER), RectangleShape, px = 1000, keep = true)
                 words.clip?.let { AlbumMotion.Layer(it, Modifier.matchParentSize()) }
-                Box(Modifier.matchParentSize().graphicsLayer { alpha = 1f - f() }.melts(look, LocalVeil.current))
+                Box(Modifier.matchParentSize().graphicsLayer { alpha = (1f - f()) * (1f - small.floatValue) }.melts(look, LocalVeil.current))
             }
             Names(words.title, words.artist, words.meta, words.onArtist, if (centred) TextAlign.Center else TextAlign.Start, lines)
             Buttons(words.onPlay, words.onShuffle, words.onAdd)
@@ -211,13 +216,15 @@ object AlbumHead {
             val textW = mix(N - 48f * dp, W - wideX - 32f * dp).roundToInt().coerceAtLeast(1)
             val names = ms[0 + 1].measure(Constraints(maxWidth = textW))
             // (no wider than what the wide form's cover leaves of the page, 12-24: at a page about 600 wide the ＋ was cut off)
-            val buttons = ms[2].measure(Constraints(maxWidth = mix(N, (wideW?.toPx() ?: W) - wideX - 16f * dp).roundToInt().coerceAtLeast(1)))
+            val buttons = ms[2].measure(Constraints(maxWidth = mix(N - 2 * BUTTONS_IN * dp, (wideW?.toPx() ?: W) - wideX - 16f * dp).roundToInt().coerceAtLeast(1)))
             val note = if (notes != null) ms[3].measure(Constraints.fixedWidth(mix(N, W - 12f * dp - wideX).roundToInt().coerceAtLeast(1))) else null
             val lineH = (0.7f * dp).roundToInt().coerceAtLeast(1)
             val line = ms.last().measure(Constraints.fixed(mix(N - 40f * dp, W - 64f * dp).roundToInt().coerceAtLeast(1), lineH))
             val noteH = note?.height?.toFloat() ?: 0f
             // narrow
-            val nNamesY = N + 6f * dp
+            val over = SidePage.OverCover(N / dp, names.height / dp, room, top.value)
+            small.floatValue = over.small
+            val nNamesY = over.under * dp
             val nButtonsY = nNamesY + names.height + 16f * dp
             val nNotesY = nButtonsY + buttons.height + 10f * dp
             val nLineY = nNotesY + noteH + 4f * dp
@@ -229,11 +236,11 @@ object AlbumHead {
             val wNotesY = wNamesY + names.height + 14f * dp
             val wButtonsY = wNamesY + names.height + (if (note != null) 14f * dp + noteH else 0f) + 18f * dp
             val wLineY = topW + row + 26f * dp
-            val size = mix(N, side).roundToInt().coerceAtLeast(1)
+            val size = mix(over.side * dp, side).roundToInt().coerceAtLeast(1)
             val hero = ms[0].measure(Constraints.fixed(size, size))
             val h = mix(nLineY + lineH + 6f * dp, wLineY + lineH + 6f * dp).roundToInt()
             layout(c.maxWidth, h) {
-                hero.place(mix(0f, 32f * dp).roundToInt(), mix(0f, wCoverY).roundToInt())
+                hero.place(mix((N - over.side * dp) / 2f, 32f * dp).roundToInt(), mix(over.y * dp, wCoverY).roundToInt())
                 names.place(mix((N - names.width) / 2f, wideX).roundToInt(), mix(nNamesY, wNamesY).roundToInt())
                 buttons.place(mix((N - buttons.width) / 2f, wideX).roundToInt(), mix(nButtonsY, wButtonsY).roundToInt())
                 note?.place(mix(0f, wideX - 20f * dp).roundToInt(), mix(nNotesY, wNotesY).roundToInt())
@@ -255,6 +262,9 @@ object AlbumHead {
         }
     }
 
+    /** Over the songs they keep as far from a narrow page's edges as its rows do, dp (only there: beside the songs, in a low page and in the previews they have the room they are given). */
+    internal const val BUTTONS_IN = 16
+
     /**
      * Shuffle · play · ＋ (the ＋ puts the songs in a shared playlist, the page's old ⋯), squircles like the artist page's:
      * [BUTTONS_W] together, or as wide as they are told to be, play giving way or filling up; [gap] dp between them.
@@ -274,7 +284,7 @@ object AlbumHead {
             Row(Modifier.testTag(TAG_ALBUM_PLAY).pressable(Press.BUTTON, onPlay, if (word) null else stringResource(R.string.play)).background(look.accent, SquircleShape),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Icon(BIcon.PLAY_SMALL, on, Modifier.size(20.dp), size = 17f)
-                if (word) BasicText(stringResource(R.string.play), Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = on), maxLines = 1)
+                if (word) BasicText(stringResource(R.string.play), Modifier.padding(start = 6.dp), style = TextStyle(fontSize = Type.BUTTON, fontWeight = FontWeight.SemiBold, color = on), maxLines = 1)
             }
             if (onAdd != null) Box(Modifier.testTag(TAG_ALBUM_ADD).pressable(Press.ICON, onAdd, stringResource(adds)).background(round, SquircleShape),
                 contentAlignment = Alignment.Center) { Icon(BIcon.PLUS, look.text, Modifier.size(22.dp)) }
@@ -327,16 +337,16 @@ object AlbumHead {
                 }
                 Column(Modifier.weight(if (wide) 0.55f else 1f).padding(end = 8.dp).graphicsLayer { alpha = faint }) {
                     BasicText(t.title, style = TextStyle(fontSize = 17.sp, color = if (active) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!wide && !own) BasicText(t.subtitle, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 14.sp, color = soft(look)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!wide && !own) BasicText(t.subtitle, Modifier.padding(top = 2.dp), style = Type.rowSub.copy(color = soft(look)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (wide) {
                     BasicText(if (own) "" else t.subtitle, Modifier.weight(0.45f).padding(end = 12.dp), style = TextStyle(fontSize = 16.sp, color = soft(look)),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (t.durationMs > 0) BasicText(length(t.durationMs), Modifier.padding(end = 8.dp), style = TextStyle(fontSize = 14.sp, color = soft(look)))
+                    if (t.durationMs > 0) BasicText(length(t.durationMs), Modifier.padding(end = 8.dp), style = TextStyle(fontSize = Type.LENGTH, color = soft(look)))
                 }
                 RowTail {
                     if (timed && !wide && t.durationMs > 0) BasicText(length(t.durationMs), (way?.length ?: Modifier).padding(end = 8.dp),
-                        style = TextStyle(fontSize = 14.sp, color = soft(look)), maxLines = 1)
+                        style = TextStyle(fontSize = Type.LENGTH, color = soft(look)), maxLines = 1)
                     AheadMark(ahead, soft(look))
                     if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
                     if (more != null) Icon(BIcon.MORE_V, soft(look), Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f)

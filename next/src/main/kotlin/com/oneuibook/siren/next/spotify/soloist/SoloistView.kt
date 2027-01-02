@@ -23,7 +23,7 @@ class SoloistView(private val s: SpotifySoloist) {
         s.job == Job.PAIR -> SetUp.CONNECT
         !s.hasFile -> SetUp.FILE
         !s.hasKey -> SetUp.KEY
-        s.on && s.ready -> SetUp.LOSSLESS
+        s.on && (s.ready || s.resting && s.step == Step.READY) -> SetUp.LOSSLESS
         else -> SetUp.CONNECT
     }
 

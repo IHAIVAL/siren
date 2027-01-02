@@ -23,6 +23,7 @@ import kotlin.math.roundToInt
  *
  * The player asks for the places it can come to rest in while nothing moves ([ahead]). On the way from one to the other
  * the pages of both ends are laid at the cover's place ([Stage]'s pouredBetween), none is blurred for a place between.
+ * A drawing that finds no page blurs none either: it has one made here ([ask]), and is drawn again when it is there.
  */
 object Poured {
     /** Old pourCover: the pane is shrunk to this width, blurred by width / div. */
@@ -45,7 +46,16 @@ object Poured {
 
     /** The last used last. */
     private val pages = ArrayList<Page>()
-    private val WORK = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-poured").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
+    /** A page asked for and not there yet; [then]: who is told. */
+    private class Job(val cover: Bitmap, val place: FloatArray) {
+        var begun = false
+        val then = ArrayList<(Page?) -> Unit>(1)
+        fun makes(c: Bitmap, at: FloatArray) = cover === c && place.indices.all { abs(place[it] - at[it]) <= SAME }
+    }
+    /** What is asked for, in the order it is made in (held with [pages]). */
+    private val jobs = ArrayList<Job>()
+    /** Also [Softs]'. */
+    internal val WORK = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-poured").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
 
     /** [cover]'s place on [pane] as a page has it, into [out] (5). Px or dp, both alike. */
     internal fun place(pane: RectF, cover: RectF, out: FloatArray) {
@@ -78,8 +88,29 @@ object Poured {
         if (pane.width() < 2f || pane.height() < 2f || at.width() < 2f) return
         val place = FloatArray(5).also { place(pane, at, it) }
         if (find(cover, place) != null) return
-        fun work() = WORK.execute { try { if (find(cover, place) == null && !cover.isRecycled) make(cover, place) } catch (_: Throwable) {} }
-        if (next) Moving.atRest { work() } else work()
+        if (next) Moving.atRest { ask(cover, place) } else ask(cover, place)
+    }
+
+    /**
+     * Has the page of [cover] at [place] made on the thread of its own; one asked for already is not made twice. [then]: a
+     * drawing waits for it, so it comes before those made ahead; told on that thread, with null where none could be made.
+     */
+    internal fun ask(cover: Bitmap, place: FloatArray, then: ((Page?) -> Unit)? = null) {
+        synchronized(pages) {
+            val same = jobs.firstOrNull { it.makes(cover, place) }
+            val job = same ?: Job(cover, place.copyOf())
+            if (then != null) job.then += then
+            if (same == null || then != null && !job.begun) { jobs.remove(job); jobs.add(if (then != null) 0 else jobs.size, job) }
+            if (same != null) return
+        }
+        WORK.execute { work() }
+    }
+
+    private fun work() {
+        val job = synchronized(pages) { jobs.firstOrNull { !it.begun }?.also { it.begun = true } } ?: return
+        val page = try { find(job.cover, job.place) ?: if (job.cover.isRecycled) null else make(job.cover, job.place) } catch (_: Throwable) { null }
+        val then = synchronized(pages) { jobs.remove(job); job.then.toList() }
+        for (t in then) t(page)
     }
 
     /**

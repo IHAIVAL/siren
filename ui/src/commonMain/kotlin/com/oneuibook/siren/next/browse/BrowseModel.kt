@@ -113,6 +113,8 @@ class BrowseModel(
     /** Where the liked list is kept, and the thread it is read on (2.0.0 item 9, F3; null: in memory, on [io]). */
     likedFile: java.io.File? = null,
     likedIo: Executor? = null,
+    /** Where changes to playlists on Spotify are kept until they are saved there ([SpotifyEdits]; null: nowhere). */
+    editsFile: java.io.File? = null,
 ) {
     /** Last.fm / ListenBrainz (Settings > Playback > Scrobble); the player calls [com.oneuibook.siren.next.scrobble.Scrobbler.onState]. */
     val scrobbler = com.oneuibook.siren.next.scrobble.Scrobbler(prefs, scrobbleHttp, io)
@@ -142,7 +144,9 @@ class BrowseModel(
         io.execute { spotify.erase("/") }
         _profile.value = null
         liked.forget()
+        spotifyEdits.clear()
         genreCovers.forget()
+        search.answers.gone(Source.SPOTIFY)
         likesIn?.let { io.execute { it.spotifyOut() } }
         loggedOut()
         refresh++
@@ -165,6 +169,7 @@ class BrowseModel(
         out
     }
     val homePrefs = HomePrefs(prefs)
+    val homeHides = HomeHides(prefs)
     /** The unified home's rows (Settings > 홈·탐색 화면 while [unified]) and what it read last. */
     val unifiedHome by lazy { UnifiedHome(this) }
     val search = SearchState(prefs)
@@ -179,6 +184,7 @@ class BrowseModel(
     /** The app came on the screen or left it: the genre tiles' covers are seen to while it is there, not beside a search. */
     fun onScreen(on: Boolean) {
         preview?.onScreen(on)
+        if (on) sendKept() else spotifyEdits.tell()
         covers?.cancel()
         covers = if (on && loggedIn()) ui.launch(Dispatchers.IO) { genreCovers.fill { tab != Tab.SEARCH && loggedIn() } } else null
     }
@@ -231,6 +237,7 @@ class BrowseModel(
         app.again()
         nav.again()
         search.again()
+        homeHides.again()
         source = keptSource()
         unified = keptUnified()
         localShowNow = keptLocalShow()
@@ -305,6 +312,7 @@ class BrowseModel(
         search.type("")
         songPick = SongPick.of(p) { menu.say(it) }
         select(Tab.SEARCH)
+        search.writing = true
         beforeSearch = from
     }
 
@@ -320,6 +328,19 @@ class BrowseModel(
         if (n > 0) menu.say(com.oneuibook.siren.next.R.string.upl_pick_done, n.toString()) else if (pick.count > 0) menu.say(com.oneuibook.siren.next.R.string.action_failed)
         return n
     }
+
+    /** The songs of the page on top being picked, put elsewhere and taken out ([SongEdit]); null: they play. Leaving the page ends it. */
+    internal val songEdit: SongEdit? get() = editing?.takeIf { it.route === stack().lastOrNull() }
+    private var editing by mutableStateOf<SongEdit?>(null)
+
+    /** The page on top, which has the list [of], starts it, with the song [first] picked. */
+    internal fun editSongs(of: String, first: String? = null, ended: () -> Unit = {}) { endEdit(); editing = SongEdit(stack().lastOrNull(), of, first, ended) }
+    fun endEdit() { val e = editing ?: return; editing = null; e.ended() }
+    /** The user's playlists on Spotify whose songs are edited so. */
+    internal val spotifyEdits = SpotifyEdits(this, editsFile)
+
+    /** The app is there again: what it could not tell Spotify goes now. */
+    fun sendKept() = spotifyEdits.resume()
 
     /** A bottom-bar place tapped: its tab (again: back to its root), or the source switch. */
     fun go(kind: String) {
@@ -367,6 +388,9 @@ class BrowseModel(
     val previewing: Boolean get() = stack().let { if (it.isEmpty()) tab == Tab.PREVIEW else it.last() == Route.Preview }
     /** Bumped by pull to refresh: the pages load again from Spotify. */
     var refresh by mutableStateOf(0)
+    /** Counts the playlists made here on Spotify and those taken out of the library there, for the lists of them to be read again. */
+    var made by mutableStateOf(0)
+        internal set
 
     /**
      * Pull to refresh: what was kept is dropped and the pages load again; while Spotify asks the app to wait the kept
@@ -375,6 +399,7 @@ class BrowseModel(
      */
     fun pullRefresh() {
         refreshedAt = android.os.SystemClock.elapsedRealtime()
+        HomeMeter.pull()
         com.oneuibook.siren.next.ytm.YtmAges.clear()
         io.execute {
             if (spotify.browseWaitMs() <= 0L) spotify.forget("/me/", "/playlists/")
@@ -394,7 +419,10 @@ class BrowseModel(
     }
     private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }
     fun stack(t: Tab = tab): List<Route> = stacks.getValue(t)
+    /** The search page itself is shown, with its field. A page opened from the results is one like any other, with the tabs (user 2027-01-02). */
+    val searching: Boolean by androidx.compose.runtime.derivedStateOf { tab == Tab.SEARCH && stack().isEmpty() }
     fun open(r: Route) {
+        endEdit()
         (r as? Route.Detail)?.item?.let(::knowYtm)
         (r as? Route.Artist)?.item?.let(::knowYtm)
         stacks.getValue(tab) += r
@@ -402,6 +430,10 @@ class BrowseModel(
     }
     /** The pages that come out of the tile that was tapped, and go back into it. */
     internal val grow = TileGrow()
+    /** The playing cover behind the pages (Settings > 바탕). */
+    internal val ground = PagesGround()
+    /** What the pages and the player beside them lie on. */
+    internal val cards = CardsGround()
     /** Which page is shown, and which stays made under it. */
     internal var flow: PageFlow? = null
     /** The system runs short of memory: the page under the one shown goes. Main thread. */
@@ -423,6 +455,8 @@ class BrowseModel(
         if (t != tab) select(t)
     }
     fun back(): Boolean {
+        // (its songs being edited: that ends first)
+        if (songEdit != null) { endEdit(); return true }
         val s = stacks.getValue(tab)
         if (s.isEmpty()) return false
         s.removeAt(s.lastIndex)
@@ -430,11 +464,14 @@ class BrowseModel(
     }
     /** A tab tapped again: back to its root page. */
     fun select(t: Tab) {
+        endEdit()
         if (t == tab) { stacks.getValue(t).clear(); return }
         // (another tab while songs are picked: the pick ends, as leaving search does)
         if (t != Tab.SEARCH) songPick = null
         if (t == Tab.SEARCH) beforeSearch = tab
         tab = t
+        // (the touch that opens search is one on its field; over results that are still there, or a page of theirs, it is not)
+        search.writing = searching && search.committed == null
         StartPage.seen(prefs, t)
     }
 
@@ -705,6 +742,11 @@ class BrowseModel(
             ", app heard ${heardByApp().size} songs, history asked " +
             (if (historyAskedAt == 0L) "not yet this run" else "${(now - historyAskedAt) / 60_000} min ago") +
             (if (playedSinceHistory) ", played since" else "")
+    }
+
+    init {
+        // (what YouTube Music found for one account is not shown to the next)
+        com.oneuibook.siren.next.ytm.YtmAuth.whenGone { forgetYtmSearches(); ui.launch { search.answers.gone(Source.YTM) } }
     }
 
     init {

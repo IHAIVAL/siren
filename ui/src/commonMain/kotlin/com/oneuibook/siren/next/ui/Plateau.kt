@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
@@ -24,6 +25,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,13 +44,20 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
@@ -62,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.keyStep
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.PlateauRows
@@ -124,6 +134,8 @@ data class PlateauAt(
 ) {
     /** How far the card is folded to the music bar's row. */
     val folded: Float get() = fold.coerceIn(0f, 1f)
+    /** A number [of] the one row's form, between its two forms as far as it is from the one to the other. */
+    fun line(of: (PlateauRows.Form) -> Float): Float = com.oneuibook.siren.next.layout.lerp(of(form), of(formTo), formK.coerceIn(0f, 1f))
 
     /** (3.6.0, user 12-20 "플래토 끄면 좌우폭 더 넓게": with no face the rows reach 16dp from the pane's edge; folded, the music bar's own) */
     fun rows(bare: Boolean): PlateauRows.Rows =
@@ -311,9 +323,29 @@ fun Plateau(
                 val d = densityNow / device.scale
                 WaveLift.of(LBox(db.r - dw, db.t, db.r, db.b), dw, tl.size.height / d, tl.firstBaseline / d, bar().box, densityNow)
             }
-            lift?.and(dl) ?: dl
+            listOfNotNull(lift, dl).reduceOrNull { a, b -> a.and(b) }
         }
-        @Composable fun SeekPart() = Canvas(Modifier.goes { bar().box }.ciMark("seek").graphicsLayer { alpha = bar().alpha }
+        val seekName = stringResource(R.string.a11y_seek)
+        // (how far it is for a screen reader: told now and then, and never read by what is drawn)
+        var told by remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(s.track?.id, dur) {
+            while (true) {
+                untilSeen { unseen() }
+                withFrameMillis { told = Snapshot.withoutReadObservation { frac() } }
+                kotlinx.coroutines.delay(TOLD_MS)
+            }
+        }
+        @Composable fun SeekPart() = Canvas(Modifier.goes { bar().box }.ciMark("seek").semantics {
+                contentDescription = seekName
+                if (durNow.value > 0) {
+                    progressBarRangeInfo = ProgressBarRangeInfo(told, 0f..1f, 19)
+                    stateDescription = com.oneuibook.siren.next.browse.AlbumHead.length((told * durNow.value).toLong())
+                    setProgress { x -> told = x.coerceIn(0f, 1f); actions.seek((told * durNow.value).toLong()); true }
+                }
+            }.keyStep(Mark.PLAYER_PILL) { way ->
+                val all = durNow.value
+                if (all > 0) actions.seek(((frac() * all).toLong() + way * KEY_SEEK_MS).coerceIn(0L, all.toLong()))
+            }.graphicsLayer { alpha = bar().alpha }
             .pointerInput(dur) {
                 if (dur <= 0) return@pointerInput
                 detectTapGestures { o -> actions.seek((o.x / size.width * dur).toLong()) }
@@ -330,7 +362,8 @@ fun Plateau(
                     ) { ch, _ -> if (durNow.value > 0) scrub = (ch.position.x / size.width).coerceIn(0f, 1f) }
                 } finally { scrub = null }
             }) {
-            seekBar(frac(), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now, scrub != null, nameLift, accent,
+            if (line) thickBar(frac(), PlateauRows.LINE_THICK, scrub != null, accent, if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now)
+            else seekBar(frac(), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now, scrub != null, nameLift, accent,
                 if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK))
         }
         // (3.6.0 item 5: with the face off the letters are white over the cover in either theme: the dark theme's shadow,
@@ -375,15 +408,21 @@ fun Plateau(
         val qualityRemote = if (s.output.elsewhere) stringResource(R.string.quality_remote, playsAt) else null
         val byApp = stringResource(R.string.quality_by_app)
         val named = { at().named }
-        val onCard = { if (shape.form.bare && !line) 1f else named() }
-        fun qualitySteps(here: Boolean) = if (s.output.remote) Quality.remoteLine(s, byApp, here, playsAt) else Quality.line(s)
+        // (one row: another device's name after the figures, a word of its own in the accent, [AwayName])
+        val onCard = { if (line || shape.form.bare) 1f else named() }
+        fun qualitySteps(here: Boolean) = if (s.output.remote) Quality.remoteLine(if (line) s.copy(bpm = null) else s, byApp, here, playsAt) else if (line) Quality.figures(s) else Quality.line(s)
         fun PlateauRows.Item.turned(elsewhereK: Float) = if (elsewhere) copy(alpha = alpha * NameOnce.alpha(elsewhereK)) else this
         val qualityBadge = if (QualityBadge.wired && !s.output.remote) stringResource(R.string.wired_lossless) else null
         @Composable fun QualityPart() {
         // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
         val onRow by live { NameOnce.here(onCard()) }
-        FitLabel(qualitySteps(onRow), { qualityItem().turned(onCard()) }, qualityInk, shadow, center = { 1f - shape.compact }, onClick = actions::quality,
-            moving = rainbow || hiRes, look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote, badge = qualityBadge)
+        val away = line && qualityRemote != null && playsAt.isNotEmpty()
+        val steps = qualitySteps(onRow)
+        val split = if (!away) null else AwayName.split(rememberTextMeasurer(), steps, qualityItem().let { it.box.w to it.sp }, Quality.source(s) != null, densityNow)
+        FitLabel(split?.steps ?: steps, { qualityItem().turned(onCard()) }, qualityInk, shadow, center = { if (line) 0f else 1f - shape.compact }, onClick = actions::quality,
+            moving = rainbow || hiRes, look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote.takeIf { !away }, badge = qualityBadge)
+        // (over the quality's own room for a finger)
+        if (split != null) AwayName(playsAt, output.glyph, split.at, { qualityItem() }, { AwayName.ink(accent, darkGround) }, small, shadow, actions::output)
         // (it goes and comes with the name before it: its place is where that name ends)
         val byName by live { NameOnce.here(named()) }
         FitLabel(qualitySteps(byName), { qualityNameShown.turned(named()) }, { fg().copy(alpha = 0.5f) }, shadow, center = { 0f }, onClick = actions::quality,
@@ -396,25 +435,18 @@ fun Plateau(
         Label(titleText, { rows[Part.TITLE] }, fg, shadow, bold = true, mark = "title", flow = true, words = words)
         Label(artistText, { artistShown }, { fg().copy(alpha = if (!bare) 0.7f else BareInk.ARTIST) }, shadow, mark = "artist", onTap = actions::artist, words = words)
         // (old elapsed / remain: Ui.medium)
-        Label(time(pos), { rows[Part.ELAPSED] }, small, shadow, weight = FontWeight.Medium)
+        // (one row with its short bar: both times against the bar's ends)
+        val wide by live { line && shape.line { if (it.line == PlateauRows.Line.SHORT) 1f else 0f } >= 0.5f }
+        Label(time(pos), { rows[Part.ELAPSED] }, small, shadow, align = if (wide) TextAlign.End else TextAlign.Start, weight = FontWeight.Medium)
         // (old FoldBar's time: Ui.regular)
         // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
         val asRow by live { fk() > 0.5f }
         val total = com.oneuibook.siren.next.settings.Looks.showTotal && !asRow
-        Label(com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total), { rows[Part.REMAIN] }, small, shadow, align = TextAlign.End, weight = if (asRow) FontWeight.Normal else FontWeight.Medium)
+        // (one row: the whole length always, its middle under the speaker's)
+        val end = com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total)
+        Label(if (line) time(dur) else end, { rows[Part.REMAIN] }, small, shadow, align = if (wide) TextAlign.Start else if (line) TextAlign.Center else TextAlign.End, weight = if (asRow) FontWeight.Normal else FontWeight.Medium)
         if (!bare) QualityPart()
         val on = fg
-        if (line) {
-            fun ink(p: com.oneuibook.siren.next.state.Panel) = if (panel == p) ({ Color.White }) else fg
-            if (cover != null) cover(Modifier.goes { rows[Part.COVER].box }.graphicsLayer { alpha = rows[Part.COVER].alpha })
-            Button({ rows[Part.MORE] }, Glyph.MORE_V, fg, 1f, R.string.a11y_more, actions::more)
-            Button({ rows[Part.WORDS] }, Glyph.LYRICS, ink(com.oneuibook.siren.next.state.Panel.LYRICS), 1f, R.string.set_lyrics, actions::lyrics,
-                under = accent.takeIf { panel == com.oneuibook.siren.next.state.Panel.LYRICS })
-            Button({ rows[Part.QUEUE] }, Glyph.LIST, ink(com.oneuibook.siren.next.state.Panel.QUEUE), 1f, R.string.lyrics_queue, actions::queue,
-                under = accent.takeIf { panel == com.oneuibook.siren.next.state.Panel.QUEUE })
-            Button(deviceItem, output.glyph, fg, 1f, R.string.this_phone, actions::output, named = deviceName, at = "device")
-        } else OutputChip(output, { deviceItem().let { it.copy(box = LBox(maxOf(it.box.l, it.box.r - deviceW()), it.box.t, it.box.r, it.box.b)) } },
-            small, shadow, actions::output)
         // (3.6.0, user 12-20 "제목줄이랑 위아래도 안맞지 않나?": ＋ and the queue button stand on the title's letters'
         // middle, not its line's: a title with Japanese or Korean in it is laid on that font's taller line and its letters
         // sit ~2dp under the line's middle at 24sp, where ＋ stood)
@@ -427,29 +459,44 @@ fun Plateau(
             val title = rows[Part.TITLE]
             val t = title.box
             // (only a button on the title's own row: the raised block's ＋ stands on the row of ⏯ under the title's middle)
-            if (kotlin.math.abs(b.cy - t.cy) > t.h / 4) return it
-            return it.copy(box = b.offset(0f, inkDrop * title.scale * title.alpha.coerceIn(0f, 1f)))
+            // (nor in the wide row, where they stand level with the five; between the two as far as it is)
+            val own = if (line) 1f - shape.line { f -> if (f.line == PlateauRows.Line.SHORT) 1f else 0f } else if (kotlin.math.abs(b.cy - t.cy) > t.h / 4) 0f else 1f
+            return if (own <= 0f) it else it.copy(box = b.offset(0f, own * inkDrop * title.scale * title.alpha.coerceIn(0f, 1f)))
         }
+        if (line) {
+            fun ink(p: com.oneuibook.siren.next.state.Panel) = if (panel == p) ({ Color.White }) else fg
+            if (cover != null) cover(Modifier.goes { rows[Part.COVER].box }.graphicsLayer { alpha = rows[Part.COVER].alpha })
+            Button({ onTitle(rows[Part.MORE]) }, Glyph.MORE_V, fg, 1f, R.string.a11y_more, actions::more)
+            Button({ onTitle(rows[Part.WORDS]) }, Glyph.LYRICS, ink(com.oneuibook.siren.next.state.Panel.LYRICS), 1f, R.string.set_lyrics, actions::lyrics,
+                under = accent.takeIf { panel == com.oneuibook.siren.next.state.Panel.LYRICS })
+            Button({ onTitle(rows[Part.QUEUE]) }, Glyph.LIST, ink(com.oneuibook.siren.next.state.Panel.QUEUE), 1f, R.string.lyrics_queue, actions::queue,
+                under = accent.takeIf { panel == com.oneuibook.siren.next.state.Panel.QUEUE })
+            Button({ onTitle(deviceItem()) }, output.glyph, fg, 1f, R.string.this_phone, actions::output, named = deviceName, at = "device")
+        } else OutputChip(output, { deviceItem().let { it.copy(box = LBox(maxOf(it.box.l, it.box.r - deviceW()), it.box.t, it.box.r, it.box.b)) } },
+            small, shadow, actions::output)
         Actions({ onTitle(rows[Part.ACTIONS]) }, s.track?.appLiked == true, fg, actions, accent)
         // (§1, the strip off: the queue button left of ＋, the lyrics page's queue button's glyph)
         if (!line) Button({ onTitle(rows[Part.QUEUE]) }, Glyph.LIST, fg, 1f, R.string.lyrics_queue, actions::queue)
         val off = { fg().copy(alpha = if (!bare) 0.38f else BareInk.OFF) }
-        Button({ rows[Part.SHUFFLE] }, Glyph.SHUFFLE, if (s.shuffle) on else off, if (s.shuffle) PlateauRows.ON_SCALE else 1f, R.string.a11y_shuffle, actions::shuffle)
+        Button({ rows[Part.SHUFFLE] }, Glyph.SHUFFLE, if (s.shuffle) on else off, if (s.shuffle) PlateauRows.ON_SCALE else 1f, R.string.a11y_shuffle, actions::shuffle, isOn = s.shuffle)
         Button({ rows[Part.PREV] }, Glyph.PREV, on, 1f, R.string.a11y_previous, actions::previous)
         Button({ rows[Part.PLAY] }, if (playing) Glyph.PAUSE else Glyph.PLAY, on, 1f, if (playing) R.string.a11y_pause else R.string.a11y_play, actions::toggle)
         Button({ rows[Part.NEXT] }, Glyph.NEXT, on, 1f, R.string.a11y_next, actions::next)
         val rep = s.repeat != RepeatMode.OFF
         Button({ rows[Part.REPEAT] }, if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, if (rep) on else off,
-            if (rep) PlateauRows.ON_SCALE else 1f, R.string.a11y_repeat, actions::repeat)
+            if (rep) PlateauRows.ON_SCALE else 1f, R.string.a11y_repeat, actions::repeat, state = stringResource(repeatName(s.repeat)))
         // (3.6.4: the volume bar under the buttons, the setting on)
         val volume by live { rows[Part.VOLUME].alpha > 0.01f }
         if (volume) VolumeBar({ rows[Part.VOLUME] }, actions, { fg().copy(alpha = if (!bare) 0.7f else BareInk.SMALL) }, accent,
-            if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK), fg)
+            if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK), fg, after = { if (line) PlateauRows.LINE_SPEAKER / 2f + shape.line(PlateauRows::volumeReach) else 0f }, up = { shape.line(PlateauRows::volumeUp) }, thick = { shape.line(PlateauRows::volumeThick) })
         }
         if (!bare) Box(Modifier.fillMaxSize().pictureWhile(com.oneuibook.siren.next.look.Without.PLATEAU_PICTURE, moves)) { RowsPart() }
         // (§3: the rows over the mirror with the lyric preview's letter shadow, round what moves by itself too: the bar's
         // wave and the quality's rainbow)
-        else Shaded(remember(bar, words, densityNow) { MovingRows.reach(bar, qualityItem, { qualityNameShown }, words, densityNow) }, { SeekPart(); QualityPart() }) { RowsPart() }
+        // (asked anew each time, never a [live] value kept in something remembered: the name's own is made again as the name is
+        // measured at another size, and the one let go of says for good what it said last. The band did not reach the quality
+        // after the name in the 1:1:1's small card, 12-27, and its letters' upper half was not drawn)
+        else Shaded({ MovingRows.reach(bar(), qualityItem(), qualityNameShown, words, densityNow) }, { SeekPart(); QualityPart() }) { RowsPart() }
     }
 }
 
@@ -459,7 +506,9 @@ fun Plateau(
  * device), not while a finger is on it; with no level ([PlateauActions.volume] −1) the line shows dim and takes no touch.
  */
 @Composable
-private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, icon: () -> Color, accent: Color, track: Color, thumb: () -> Color) {
+private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, icon: () -> Color, accent: Color, track: Color, thumb: () -> Color,
+                      /** The one row's ([thickBar]): from the bar's end to the speaker's, which stands after it there; 0: the thin line between two speakers. */ after: () -> Float,
+                      /** That row's: how much over its box's middle it is, and how thick, dp. */ up: () -> Float, thick: () -> Float) {
     var level by remember { mutableFloatStateOf(actions.volume()) }
     var drag by remember { mutableStateOf<Float?>(null) }
     val unseen by androidx.compose.runtime.rememberUpdatedState(LocalUnseen.current)
@@ -473,15 +522,25 @@ private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, ico
         }
     }
     val known = level >= 0f
-    Canvas(Modifier.goes { item().box }.ciMark("volume").testTag(TAG_VOLUME).graphicsLayer { alpha = item().alpha }
-        .pointerInput(actions, known) {
-            if (!known) return@pointerInput
-            fun at(x: Float): Float { val l = VOLUME_LINE_IN.dp.toPx(); return ((x - l) / maxOf(1f, size.width - 2f * l)).coerceIn(0f, 1f) }
-            detectTapGestures { o -> val v = at(o.x); level = v; actions.setVolume(v, true) }
+    val afterNow by androidx.compose.runtime.rememberUpdatedState(after)
+    fun ends(d: Float, w: Float): Pair<Float, Float> = afterNow().let { if (it > 0f) 0f to w - it * d else VOLUME_LINE_IN * d to w - VOLUME_LINE_IN * d }
+    val name = stringResource(R.string.sig_volume)
+    Canvas(Modifier.goes { item().box }.ciMark("volume").testTag(TAG_VOLUME).semantics {
+            contentDescription = name
+            if (level >= 0f) {
+                progressBarRangeInfo = ProgressBarRangeInfo(level.coerceIn(0f, 1f), 0f..1f, 19)
+                setProgress { x -> val v = x.coerceIn(0f, 1f); level = v; actions.setVolume(v, true); true }
+            } else disabled()
+        }.keyStep(Mark.PLAYER_PILL) { way -> if (level >= 0f) { val v = (level + way / 20f).coerceIn(0f, 1f); level = v; actions.setVolume(v, true) } }.graphicsLayer { alpha = item().alpha }
+        .pointerInput(actions) {
+            fun at(x: Float): Float { val (l, r) = ends(density, size.width.toFloat()); return ((x - l) / maxOf(1f, r - l)).coerceIn(0f, 1f) }
+            // (asked as it is tapped: the output may be another one since [level] was read. With nothing to set the tap is not
+            // the row's under it either, which opens the player)
+            detectTapGestures { o -> if (actions.volume() >= 0f) { val v = at(o.x); level = v; actions.setVolume(v, true) } }
         }
         .pointerInput(actions, known) {
             if (!known) return@pointerInput
-            fun at(x: Float): Float { val l = VOLUME_LINE_IN.dp.toPx(); return ((x - l) / maxOf(1f, size.width - 2f * l)).coerceIn(0f, 1f) }
+            fun at(x: Float): Float { val (l, r) = ends(density, size.width.toFloat()); return ((x - l) / maxOf(1f, r - l)).coerceIn(0f, 1f) }
             detectHorizontalDragGestures(
                 onDragStart = { o -> val v = at(o.x); drag = v; actions.setVolume(v, false) },
                 onDragEnd = { drag?.let { level = it; actions.setVolume(it, true) }; drag = null },
@@ -490,10 +549,16 @@ private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, ico
         }) {
         val cy = size.height / 2f
         val ink = icon().let { if (known) it else it.copy(alpha = it.alpha * 0.5f) }
+        val (l, r) = ends(density, size.width)
+        if (afterNow() > 0f) {
+            val over = up().dp.toPx()
+            val g = PlateauRows.LINE_SPEAKER.dp.toPx()
+            drawGlyph(Glyph.VOLUME_LOW, size.width - g / 2f + g * SPEAKER_OFF, cy - over, g, ink)
+            inset(l, 0f, size.width - r, 2f * over) { thickBar(if (known) drag ?: level else null, thick(), drag != null, accent, track) }
+            return@Canvas
+        }
         drawGlyph(Glyph.VOLUME_LOW, 9.dp.toPx(), cy, 18.dp.toPx(), ink)
         drawGlyph(Glyph.VOLUME, size.width - 10.dp.toPx(), cy, 20.dp.toPx(), ink)
-        val l = VOLUME_LINE_IN.dp.toPx()
-        val r = size.width - l
         val th = (if (drag != null) 6f else 4f).dp.toPx()
         drawRoundRect(track, Offset(l, cy - th / 2f), Size(maxOf(0f, r - l), th), CornerRadius(th / 2f))
         if (!known) return@Canvas
@@ -506,6 +571,8 @@ private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, ico
 /** 3.6.4: how often the volume bar reads the level (ms), and where its line starts and ends inside it (dp). */
 internal const val VOLUME_POLL_MS = 300L
 internal const val VOLUME_LINE_IN = 30f
+/** How far left of its box's middle the quiet speaker's ink stands, of its size (3 to 17.5 of 24, [Glyphs]). */
+private const val SPEAKER_OFF = 1.75f / 24f
 
 /** Corner radius of a w×h element under the squircle rule of the collapsed bottom bar (old Ui.shapeR, dp). */
 fun squircleRadius(w: Float, h: Float): Float {
@@ -652,17 +719,19 @@ internal object MovingRows {
     const val LETTERS = 8f
 
     /** The first and the last px of those that show; null: none does. Read while drawing (the song's line moves there). */
-    fun reach(barNow: () -> PlateauRows.Item, qualityNow: () -> PlateauRows.Item, byNameNow: () -> PlateauRows.Item, words: SongWords, density: Float): () -> ClosedFloatingPointRange<Float>? = {
-        val bar = barNow(); val quality = qualityNow(); val byName = byNameNow()
+    fun reach(bar: PlateauRows.Item, quality: PlateauRows.Item, byName: PlateauRows.Item, words: SongWords, density: Float): ClosedFloatingPointRange<Float>? {
         var from = Float.MAX_VALUE; var to = -Float.MAX_VALUE
         fun add(t: Float, b: Float) { from = minOf(from, t); to = maxOf(to, b) }
         // (a pixel more for soft edges)
         if (bar.alpha > 0f) add(bar.box.cy - SeekWave.HEIGHT - 1f / density, bar.box.cy + SeekWave.HEIGHT + 1f / density)
         if (quality.alpha > 0.01f) add(quality.box.t - LETTERS, quality.box.b + LETTERS)
         if (byName.alpha > 0.01f) { val off = words.off; add(byName.box.t - LETTERS + off, byName.box.b + LETTERS + off) }
-        if (from > to) null else from * density..to * density
+        return if (from > to) null else from * density..to * density
     }
 }
+
+/** The one row's times as wide as they get in a song [ms] long. */
+internal fun widestTime(ms: Long): String = time(ms)
 
 private fun time(ms: Long): String {
     val s = ms / 1000
@@ -813,6 +882,110 @@ internal const val TAG_FACE = "plateau_face"
 internal const val TAG_DEVICE = "plateau_device"
 /** Where the card's face starts under the plateau's top, dp (for the checks). */
 internal val FaceTop = androidx.compose.ui.semantics.SemanticsPropertyKey<Float>("FaceTop")
+
+/**
+ * The one row's bars, the song's and the volume's (user 2027-01-02 "바 두께 증량, 사운드 바도 이스타일로"): [thick] dp high with round ends, the part up to
+ * [frac] in the accent, the rest [track], an upright thumb a little taller between them with a gap on either side; null: no level, the track alone.
+ * [wave] of the way the played part is water (user's pick "1번 좋고"): the bar's own shape stays straight and pale, and in it the accent's upper edge goes up
+ * and down with [now]; at 0 (paused, under a finger, the setting off) it is full.
+ */
+private fun DrawScope.thickBar(frac: Float?, thick: Float, held: Boolean, accent: Color, track: Color, wave: Float = 0f, now: Long = 0L) {
+    val h = thick.dp.toPx(); val t = size.height / 2f - h / 2f
+    val end = CornerRadius(h / 2f); val cut = CornerRadius(1.5f.dp.toPx())
+    fun part(l: Float, r: Float, round: Boolean) = androidx.compose.ui.graphics.Path().apply {
+        // (its outer end round, the one by the thumb all but square)
+        addRoundRect(androidx.compose.ui.geometry.RoundRect(l, t, r, t + h, if (round) end else cut, if (round) cut else end, if (round) cut else end, if (round) end else cut))
+    }
+    if (frac == null) return drawRoundRect(track, Offset(0f, t), Size(size.width, h), end)
+    val half = (ThickBar.THUMB / 2f).dp.toPx()
+    val x = (size.width * frac.coerceIn(0f, 1f)).coerceIn(half, maxOf(half, size.width - half))
+    val gap = half + ThickBar.GAP.dp.toPx()
+    if (size.width - x - gap > 0f) drawPath(part(x + gap, size.width, round = false), track)
+    val len = x - gap
+    if (len > 0f) {
+        val body = part(0f, len, round = true)
+        if (wave <= 0.001f) drawPath(body, accent) else {
+            drawPath(body, accent.copy(alpha = accent.alpha * ThickBar.PALE))
+            val water = androidx.compose.ui.graphics.Path().apply {
+                val step = 3.dp.toPx(); var at = 0f
+                moveTo(0f, t + h)
+                while (true) { lineTo(at, t + ThickBar.edge(at / density, now, wave).dp.toPx()); if (at >= len) break; at = minOf(len, at + step) }
+                lineTo(len, t + h); close()
+            }
+            clipPath(body) { drawPath(water, accent) }
+        }
+    }
+    val tall = h / 2f + (if (held) 2f * ThickBar.OVER else ThickBar.OVER).dp.toPx()
+    drawRoundRect(accent, Offset(x - half, size.height / 2f - tall), Size(2f * half, 2f * tall), CornerRadius(half))
+}
+
+internal object ThickBar {
+    /** The thumb's width, how far it stands over the bar at either edge, and the gap beside it, dp. */
+    const val THUMB = 3.5f
+    const val OVER = 2f
+    const val GAP = 2.5f
+    /** The played part over the water. */
+    const val PALE = 0.45f
+    /** The water's edge: its middle under the bar's upper edge, how far it goes up and down, and from crest to crest, dp. */
+    const val DOWN = 4.6f
+    const val SWING = 2.1f
+    const val LENGTH = 72f
+    /** How far under the bar's upper edge the water stands [x] dp along it at [now] (ms), dp, with [wave] of it. */
+    fun edge(x: Float, now: Long, wave: Float): Float =
+        wave * (DOWN + SWING * sin(2.0 * kotlin.math.PI * x / LENGTH - (now % 3_600_000L) / 1000.0 * SPEED).toFloat())
+    private const val SPEED = 2.7
+}
+
+/**
+ * The name of the device that plays, when that is another one, after the one row's quality (user 2027-01-02 "원격 재생할때 디바이스 이름 어디 나옴?", "ㅇㅇ" to
+ * the picture): a dot, the device's small icon and its name in the accent, "…" before the five buttons; a tap opens the outputs.
+ */
+internal object AwayName {
+    /** What the quality says beside the name, and where the name's part begins, dp from the line's left. */
+    class Split(val steps: List<String>, val at: Float)
+    /** The dot's room; the icon's size and the gap after it; the least of a name worth reading. */
+    private const val DOT = 13f
+    private const val ICON = 13f
+    private const val GAP = 3f
+    private const val LEAST = 34f
+
+    /** The quality keeps its room first; only where no name would be left at all it says a shorter step. */
+    fun split(m: androidx.compose.ui.text.TextMeasurer, steps: List<String>, line: Pair<Float, Float>, mark: Boolean, density: Float): Split {
+        val (w, sp) = line
+        val head = if (mark) QualityLogo.size(sp) else 0f
+        if (steps.isEmpty()) return Split(steps, if (mark) head + DOT else 0f)
+        fun wide(t: String) = head + (if (mark) QualityLogo.GAP else 0f) + m.measure(t, TextStyle(fontSize = sp.sp), maxLines = 1).size.width / density
+        val all = steps.map { it to wide(it) }
+        val (said, at) = all.firstOrNull { it.second + DOT + ICON + GAP + LEAST <= w } ?: all.minBy { it.second }
+        return Split(listOf(said), at + DOT)
+    }
+
+    /** The accent, darker on a light ground and lighter on a dark one until it is read there as the other letters are (4.5 : 1 on grounds as far in as covers make them). */
+    fun ink(accent: Color, darkGround: Boolean): Color {
+        val ground = if (darkGround) 0xFF3C3C40.toInt() else 0xFFD6D2DC.toInt()
+        val to = if (darkGround) Color.White else Color(INK)
+        for (i in 0..20) mix(accent, to, i / 20f).let { if (com.oneuibook.siren.next.look.Backdrops.contrast(it.toArgb(), ground) >= 4.5) return it }
+        return to
+    }
+
+    @Composable
+    operator fun invoke(name: String, glyph: Glyph, at: Float, line: () -> PlateauRows.Item, ink: () -> Color, dot: () -> Color, shadow: Shadow, onTap: () -> Unit) {
+        fun box(l: Float, r: Float = line().box.r, tall: Float = line().box.h) = line().box.let { LBox(minOf(it.l + l, r), it.cy - tall / 2f, r, it.cy + tall / 2f) }
+        // (a finger's room over and under the letters)
+        Box(Modifier.goes { box(at, tall = 32f) }.testTag(TAG_AWAY).tap(Mark.PLAYER_ICON, name, onTap))
+        Canvas(Modifier.goes { line().box }) {
+            val cy = size.height / 2f
+            if (at > 0f) drawCircle(dot(), 1.4f.dp.toPx(), Offset((at - DOT / 2f).dp.toPx(), cy))
+            drawGlyph(glyph, (at + ICON / 2f).dp.toPx(), cy, ICON.dp.toPx(), ink())
+        }
+        Label(name, { line().copy(box = box(at + ICON + GAP), sp = PlateauRows.LINE_QUALITY_SP) }, ink, shadow, weight = FontWeight.Medium, onTap = onTap)
+    }
+}
+/** How often the bar tells a screen reader how far the song is. */
+private const val TOLD_MS = 5_000L
+/** What an arrow key moves the song by, as on the PC (PcKeys). */
+private const val KEY_SEEK_MS = 5_000L
+internal const val TAG_AWAY = "play_bar_away"
 
 /** The quality line: the longest of its texts that fits; centred on the full plateau, left on the compact one. */
 /**
@@ -1014,10 +1187,16 @@ private fun Actions(item: () -> PlateauRows.Item, liked: Boolean, fg: () -> Colo
     }
 }
 
+/** How the repeat button is, for a screen reader. */
+internal fun repeatName(r: RepeatMode): Int = when (r) { RepeatMode.OFF -> R.string.repeat_off; RepeatMode.ALL -> R.string.repeat_all; RepeatMode.ONE -> R.string.repeat_one }
+
+/** The light under a button whose panel is open, dp across: clear of what is over the row (user 12-29; it was as large as the finger's 48dp place). */
+internal const val UNDER = 34f
+
 @Composable
 private fun Button(item: () -> PlateauRows.Item, g: Glyph, color: () -> Color, glyph: Float, label: Int, onClick: () -> Unit,
                    /** A round light under it: what it opens is open. [named] in place of [label], [at] its menu's place. */
-                   under: Color? = null, named: String? = null, at: String? = null) {
+                   under: Color? = null, named: String? = null, at: String? = null, /** Said of one that is on or off, or of how it is. */ isOn: Boolean? = null, state: String? = null) {
     val there by live { item().alpha > 0.01f }
     if (!there) return
     val desc = named ?: stringResource(label)
@@ -1029,8 +1208,8 @@ private fun Button(item: () -> PlateauRows.Item, g: Glyph, color: () -> Color, g
     val view = androidx.compose.ui.platform.LocalView.current
     Box(Modifier.goes { item().box }.then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark).menuAnchor(mark)).graphicsLayer { alpha = item().alpha }
         .tap(Mark.PLAYER_ICON, desc) { haptic?.let { Haptics.play(view, it) }; onClick() }
-        .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
-        if (under != null) Box(Modifier.fillMaxSize().background(under, androidx.compose.foundation.shape.CircleShape))
+        .semantics { if (isOn != null) selected = isOn; if (state != null) stateDescription = state }, contentAlignment = Alignment.Center) {
+        if (under != null) Box(Modifier.size(UNDER.dp).background(under, androidx.compose.foundation.shape.CircleShape))
         // (the glyph at its own size, old IconView.sizeDp, not its box's share)
         val icon = Modifier.sized { LBox.square(0f, 0f, item().sp * glyph) }
         if (g == Glyph.PLAY || g == Glyph.PAUSE) PlayPauseIcon(g == Glyph.PAUSE, color, icon) else GlyphIcon(g, color, icon)

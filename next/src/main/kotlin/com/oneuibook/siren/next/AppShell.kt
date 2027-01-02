@@ -3,6 +3,8 @@ package com.oneuibook.siren.next
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,6 +24,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -31,6 +35,9 @@ import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseHost
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.ItemSheets
+import com.oneuibook.siren.next.browse.KeysSettle
+import com.oneuibook.siren.next.browse.keysRoot
+import com.oneuibook.siren.next.browse.keysTo
 import com.oneuibook.siren.next.browse.openArtist
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowKind
@@ -73,7 +80,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) = Lettered { Shell(app,
 private fun Shell(app: SirenApp, given: PlayerMotion?) {
     val scope = rememberCoroutineScope()
     // (a test hands its own, already in the state it pictures)
-    val motion = given ?: remember { PlayerMotion(scope) }
+    val motion = given ?: com.oneuibook.siren.next.ui.rememberPlayerMotion(scope)
     val activity = LocalContext.current as Activity
     val d = LocalDensity.current
     val m = app.browse
@@ -87,6 +94,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
     LaunchedEffect(Unit) {
         when {
             com.oneuibook.siren.next.settings.Tour.shouldAutoShow(m.prefs) -> {
+                com.oneuibook.siren.next.settings.Tour.firstStart(m.prefs)
                 com.oneuibook.siren.next.settings.News.markSeen(m.prefs)
                 m.open(com.oneuibook.siren.next.browse.Route.Settings("tour"))
             }
@@ -97,7 +105,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
     LaunchedEffect(Fonts.dropped) { if (Fonts.dropped) { app.say(activity.getString(com.oneuibook.siren.next.R.string.font_file_dropped)); Fonts.toldDropped() } }
     var split by remember { mutableStateOf(false) }
     val pm = remember {
-        PlayerMenus(app, activity, menus, openQueue = { motion.openQueue() }, leave = {
+        PlayerMenus(app, activity, menus, openQueue = { if (motion.asideFits && motion.open.targetValue <= 0f) motion.openAside(com.oneuibook.siren.next.ui.SideTab.QUEUE) else motion.openQueue() }, leave = {
             motion.run(motion.sheet, 0f)
             if (split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
         })
@@ -159,7 +167,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
     }
     // (12-12 item 4: a file opened from another app plays, and the player opens for it)
     val fileOpened by DefaultApp.openPlayer.collectAsState()
-    LaunchedEffect(fileOpened) { if (fileOpened) { DefaultApp.opened(); motion.run(motion.open, 1f) } }
+    LaunchedEffect(fileOpened) { if (fileOpened) { DefaultApp.opened(); if (motion.asideFits) motion.openAside(com.oneuibook.siren.next.ui.SideTab.NOW) else motion.run(motion.open, 1f) } }
     // (user 12-23: the Siren this device was the remote of is gone, so the player that showed it closes)
     val remoteLeft by app.link.remote.left.collectAsState()
     LaunchedEffect(remoteLeft) { if (remoteLeft) { app.link.remote.leftSeen(); motion.shut() } }
@@ -172,6 +180,15 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             com.oneuibook.siren.next.widget.WidgetOpen.taken()
             if (app.store.value.track == null) kotlinx.coroutines.withTimeoutOrNull(com.oneuibook.siren.next.widget.WidgetOpen.WAIT_MS) { app.store.state.first { it.track != null } }
             if (app.store.value.track == null) return@collectLatest
+            // (beside a tablet's page there is a panel for each of the three)
+            if (motion.asideFits && motion.open.targetValue <= 0f) {
+                motion.openAside(when (ask) {
+                    com.oneuibook.siren.next.widget.WidgetOpen.Target.PLAYER -> com.oneuibook.siren.next.ui.SideTab.NOW
+                    com.oneuibook.siren.next.widget.WidgetOpen.Target.LYRICS -> com.oneuibook.siren.next.ui.SideTab.LYRICS
+                    com.oneuibook.siren.next.widget.WidgetOpen.Target.QUEUE -> com.oneuibook.siren.next.ui.SideTab.QUEUE
+                })
+                return@collectLatest
+            }
             motion.run(motion.open, 1f).join()
             when (ask) {
                 com.oneuibook.siren.next.widget.WidgetOpen.Target.PLAYER -> {}
@@ -183,11 +200,13 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
 
     androidx.compose.runtime.CompositionLocalProvider(LocalMenus provides menus, com.oneuibook.siren.next.browse.LocalLook provides look,
         com.oneuibook.siren.next.browse.LocalBrowseActions provides actions) {
-    BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus)) {
+    BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus).keysRoot()) {
+        KeysSettle()
         val bars = WindowInsets.systemBars
         val display = activity.windowManager.maximumWindowMetrics.bounds
-        val given = LocalDisplayDp.current
-        val win = WindowSpec(
+        val (long, short) = WindowKind.display(maxWidth.value, maxHeight.value,
+            LocalDisplayDp.current ?: (maxOf(display.width(), display.height()) / d.density to minOf(display.width(), display.height()) / d.density))
+        val measured = WindowSpec(
             maxWidth.value, maxHeight.value,
             // (old MainActivity: the status bar's top, the navigation bar's bottom and, apart, the gesture area's bottom)
             Insets(bars.getTop(d) / d.density, WindowInsets.navigationBars.getBottom(d) / d.density,
@@ -195,33 +214,38 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                 // (the camera's hole or the three buttons at either side of a phone on its side: the bar and the pages stand clear of them)
                 maxOf(WindowInsets.displayCutout.getLeft(d, LayoutDirection.Ltr), WindowInsets.navigationBars.getLeft(d, LayoutDirection.Ltr)) / d.density,
                 maxOf(WindowInsets.displayCutout.getRight(d, LayoutDirection.Ltr), WindowInsets.navigationBars.getRight(d, LayoutDirection.Ltr)) / d.density),
-            given?.first ?: (maxOf(display.width(), display.height()) / d.density),
-            given?.second ?: (minOf(display.width(), display.height()) / d.density),
+            long, short,
             d.density,
             // (now-playing bar §1: the strip's auto setting has none in a window shared with another app)
             multiWindow = activity.isInMultiWindowMode,
             corner = screenCorner(androidx.compose.ui.platform.LocalView.current.display) / d.density,
             sideForms = true,
+            pcView = com.oneuibook.siren.next.settings.Looks.pcView(long, short),
         )
+        // (the one decision of what this window is, and all that is laid out in it goes by it: [WindowSpec.decided])
+        val held = remember { arrayOfNulls<WindowKind.Held>(1) }
+        val win = WindowKind.settled(measured, held[0]).also { held[0] = WindowKind.Held(it) }
         val kind = WindowKind.of(win)
         split = kind.split
-        // a split window shows the player beside the pages once something plays (again when the window becomes a split);
-        // dragged away by its handle it stays away until the music bar or a song brings it back (b19 item 6)
-        val hasTrack = s.track != null
-        LaunchedEffect(kind.split, hasTrack) { if (kind.split && hasTrack && motion.open.targetValue < 1f) motion.run(motion.open, 1f) }
-        // (user 12-06 05:52 KST, "전체화면에서 접으면 => 플레이어 / 스플릿뷰에서 접으면 => 탐색메뉴": folded out of the split,
-        // where the player stood beside the pages, the pages stay and the music bar is under them; folded out of the full
-        // window the player stays. Unfolded again the rule above opens it beside the pages, or the full window is still
-        // there. A fold is the display changing; a turn keeps the display and the player)
-        // (the display and the window's size can arrive a frame apart, either first: the two are compared once they have
-        // stood still for a moment, against how they stood before)
-        val displayNow = win.displayLong to win.displayShort
-        val last = remember { object { var display = displayNow; var split = kind.split; var openedOn: Pair<Float, Float>? = null } }
-        val displayState = androidx.compose.runtime.rememberUpdatedState(displayNow)
-        // (the display the player was opened on: the cover screen's or the inner one's)
-        LaunchedEffect(Unit) {
-            androidx.compose.runtime.snapshotFlow { motion.open.targetValue > 0f }.collect { on -> if (on) last.openedOn = displayState.value }
+        com.oneuibook.siren.next.ci.WindowWatch(win, kind, if (given == null) display.width() > display.height() else win.w > win.h, motion)
+        // (what a frame record says of the window it was taken in)
+        androidx.compose.runtime.DisposableEffect(win.w, win.h, kind) {
+            com.oneuibook.siren.next.ci.Conditions.window = {
+                "window ${Math.round(win.w)} x ${Math.round(win.h)} dp, ${kind.name.lowercase()}" + if (!kind.split) "" else if (motion.expand.value > 0.5f) ", the player all over it" else ", the player beside the pages"
+            }
+            onDispose { }
         }
+        // (folded, turned or made another size: what stood is put where it belongs in the new window, before anything below goes by it.
+        // User 12-06 05:52 KST "전체화면에서 접으면 => 플레이어 / 스플릿뷰에서 접으면 => 탐색메뉴", b32 "여기서 열면 스플릿뷰일지 전체화면일지 옵션
+        // 토글로 주자", 2027-01-02 "걍 모든 전환, 가로 세로 등등")
+        val hasTrack = s.track != null
+        val passages = com.oneuibook.siren.next.ui.rememberPassages(motion)
+        passages.window(com.oneuibook.siren.next.ui.Passage.shape(kind), win.displayLong to win.displayShort, hasTrack, hasTrack || m.opening != null) {
+            m.prefs.getString(UNFOLD_PLAYER, UNFOLD_SPLIT) == UNFOLD_FULL }
+        LaunchedEffect(passages.count) { passages.settle() }
+        // a split window shows the player beside the pages once something plays; dragged away by its handle it stays away
+        // until the music bar or a song brings it back (b19 item 6)
+        LaunchedEffect(hasTrack) { if (hasTrack) passages.songCame() }
         // (2.0.0 item 25 O2: the player opened or expanded while a song plays on another device asks Spotify once where
         // it plays; another device may have taken it without a word to this one)
         LaunchedEffect(Unit) {
@@ -230,21 +254,6 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                 if ((now.first && !was.first) || (now.second && !was.second)) app.spotify.onPlayerShown()
                 was = now
             }
-        }
-        LaunchedEffect(displayNow, kind.split) {
-            repeat(FOLD_SETTLE_FRAMES) { androidx.compose.runtime.withFrameNanos { } }
-            if (last.display != displayNow && last.split && !kind.split && motion.expand.targetValue < 0.5f && motion.open.targetValue > 0f)
-                motion.open.snapTo(0f)
-            // (b32, user "여기서 열면 스플릿뷰일지 전체화면일지 옵션 토글로 주자": a player opened on the cover screen and then
-            // unfolded comes as Settings > 화면 says, beside the pages (the default) or over the whole window. Once: from
-            // then on it has been open on this display, and a fold and unfold bring it back as it was, the rule above)
-            val on = last.openedOn
-            if (kind.split && motion.open.targetValue > 0f && on != null && on != displayNow) {
-                motion.expand.snapTo(if (m.prefs.getString(UNFOLD_PLAYER, UNFOLD_SPLIT) == UNFOLD_FULL) 1f else 0f)
-                last.openedOn = displayNow
-            }
-            last.display = displayNow
-            last.split = kind.split
         }
         val kindNow = androidx.compose.runtime.rememberUpdatedState(kind)
         val plateau = remember {
@@ -269,9 +278,9 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                 override fun output() = pm.output()
                 override fun quality() = pm.sound()
                 // (3.6.4: the volume bar, PlayerVolume)
-                override fun volume() = com.oneuibook.siren.next.playback.PlayerVolume.level(app, app.store.value.output, app.spotify.remoteVolume)
+                override fun volume() = com.oneuibook.siren.next.playback.PlayerVolume.level(app)
                 override fun setVolume(v: Float, done: Boolean) =
-                    com.oneuibook.siren.next.playback.PlayerVolume.set(app, app.store.value.output, v, done) { p, d -> app.spotify.setRemoteVolume(p, d) }
+                    com.oneuibook.siren.next.playback.PlayerVolume.set(app, v, done)
                 override fun artist() {
                     // (old goArtist + leaveForPage: the artist's page; the player makes room for it)
                     // (3.16.0: a file's artist is the phone's page of them)
@@ -297,6 +306,20 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         // to the window's top (docs/CIDER_MOTION_PLAN.md 8-3; over the whole window it was open after 280dp, old
         // MainActivity.OPEN_DRAG_DP, and ran away from the finger)
         val barFolded = remember { mutableStateOf(false) }
+        // (a tablet on its side has the library's column at its left in place of the tabs, an unfolded foldable until the player comes)
+        // (the one coming in place of the other, as the window is made another size: both are there for a quarter of a second, [ShellWay])
+        val shell = com.oneuibook.siren.next.ui.rememberShellWay()
+        val moves = com.oneuibook.siren.next.browse.rememberAnimationsOn()
+        val resized = shell.window(win, WindowKind.lies(win, LocalDisplayDp.current?.let { it.first > it.second } ?: (display.width() > display.height()))) {
+            // (nobody sees the pages under the player; the one search field goes over from the one place to the other at once, the user writing in it)
+            !moves || m.searching || motion.open.targetValue > 0f && !(kind.split && motion.expand.targetValue <= 0f) }
+        shell.Runs()
+        val columned = shell.columnIn(win)
+        val stands = if (columned == null) null else com.oneuibook.siren.next.ui.rememberColumnWay(WindowKind.of(columned), columned, motion, app.browse.prefs, shell.last().takeIf { resized })
+        shell.keeps(stands)
+        val column = stands.takeIf { com.oneuibook.siren.next.layout.LibraryColumn.on(kind) }
+        // (what the row's lyrics and queue buttons open stands at its right, with the player down)
+        val aside = com.oneuibook.siren.next.ui.SidePane.way(motion, m.prefs, win, column != null, hasTrack || m.opening != null)
         val spot = remember(win) { { com.oneuibook.siren.next.ui.Dock.spot(win, barFolded.value && app.browse.nav.collapses.value) } }
         val lift = remember(spot) { { dy: Float -> motion.drag(motion.open, -dy / com.oneuibook.siren.next.layout.Layout.openTravel(spot())); Unit } }
         // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or pulled far enough when not flung down)
@@ -313,20 +336,39 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         // (the app under the menus is recorded: their glass blurs it, old GlassMenu over Glass.Backdrop. Ally QA 12-06: the
         // old sheets were frosted with the cover's colours in them, Next's plain white)
         val appBack = rememberHazeState()
-        Box(Modifier.fillMaxSize().glassSource(appBack)) {
+        // (the column a foldable's user has open over a page shuts for a finger beside that too, and that does there what it does)
+        val drawer = column?.fold?.takeIf { it.leaves }
+        // (a keyboard is at what stands over the app, not at what is under it)
+        Box(Modifier.fillMaxSize().keysTo { !menus.open && !app.lossless.setup }.glassSource(appBack).then(if (drawer == null) Modifier else Modifier.pointerInput(drawer, win) { awaitEachGesture {
+            val at = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
+            if (drawer.over && (at.x > drawer.edge * density || at.y > size.height - com.oneuibook.siren.next.ui.PlayBar.room(win) * density)) drawer.shut()
+        } })) {
             // (the pages make room for the player beside them once it is there, not on its way: b32 item 2; the music bar
             // is drawn until the player growing out of it covers it)
             val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }
-            PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }, keepPages = true) { mod, besideW ->
-                val lines = remember(win) { com.oneuibook.siren.next.layout.SplitShare.pageWidths(kind, win.w) }
-                val move = remember(besideW, motion, lines) { if (besideW > 0f) com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines) else null }
+            PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }, keepPages = true) { mod, room ->
+                val lines = remember(win) { com.oneuibook.siren.next.layout.SplitShare.pageWidths(kind, win) }
+                val besideW by remember(room, lines, column) { androidx.compose.runtime.computedStateOf { if (!kind.split) 0f else room.beside().let { column?.rest(it) ?: com.oneuibook.siren.next.browse.SplitMove.rest(it, lines) } } }
+                remember(room, column) { column?.beside(room) }
+                val asideW = if (aside == null || aside.narrow) 0f else com.oneuibook.siren.next.ui.SidePane.room(win)
+                val comes = if (!shell.going || stands == null) null else remember(stands, column != null, besideW, kind.split && beside, aside?.narrow) {
+                    val panel = if (aside?.narrow == true) com.oneuibook.siren.next.ui.SidePane.room(win) else 0f
+                    com.oneuibook.siren.next.ui.ShellComes(stands, column != null, (if (kind.split && beside) besideW else win.w) - panel, panel, shell::k)
+                }
+                val move = comes?.move ?: remember(besideW, motion, lines, room, column, column?.fold?.folded, column?.fold?.turning, asideW) {
+                    if (besideW <= 0f) (if (asideW > 0f) column?.aside(asideW) { motion.aside.value } else column?.turning()) else column?.move(besideW, room.beside) ?: com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines, room.beside)
+                }
                 // (b83 item 7: an album page's moving cover stops under the player: a phone's player over the pages, the
                 // split's player at full screen)
                 val covered = remember(besideW, motion) {
                     if (besideW > 0f) ({ motion.expand.value >= 1f }) else ({ motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE })
                 }
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
-                    Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured) { motion.run(motion.open, 1f) }
+                    Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured, pageW = room.now, column = column,
+                        row = {
+                            com.oneuibook.siren.next.ui.PlayBar(app, columned ?: win, motion, plateau, lift, letGo, risen = shell::k, goes = column == null, glides = resized && moves)
+                            if (column != null) com.oneuibook.siren.next.ui.SidePane(app, win, motion, plateau)
+                        }, aside = aside, comes = comes) { motion.run(motion.open, 1f) }
                 }
             }
         }
@@ -345,11 +387,16 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             app.coverEdit?.let { j -> com.oneuibook.siren.next.browse.CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
             // (the pictures to share: of the lyrics, a song, an album or a playlist)
             app.sharing?.let { j -> com.oneuibook.siren.next.share.ShareScreen(app, j) { if (app.sharing === j) app.sharing = null } }
+            // (Spotify 무손실: its first setup, opened from 설정 > 소리 or the quality line; it stays while the user is in Spotify's app)
+            if (app.lossless.setup) com.oneuibook.siren.next.browse.LosslessSetup(app, actions)
+            com.oneuibook.siren.next.settings.LosslessAge(app)
             // (over the sheets above too: what the share sheet says, it says while it is up)
             com.oneuibook.siren.next.browse.Notice(m.menu)
             MenuLayer(menus, dark)
             // (user 12-07: the web player's sign-in is required; over everything until it is there)
             com.oneuibook.siren.next.browse.WebSignInGate(m)
+            com.oneuibook.siren.next.ci.WayTrialLayer(app, motion)
+            if (BuildConfig.TEST_APP) com.oneuibook.siren.next.ci.GraphicsCheckLayer()
         }
     }
     }
@@ -443,7 +490,7 @@ private class ShellActions(app: SirenApp, private val activity: Activity, privat
     }
     override fun checkUpdate() = Updater.check { r, _ -> Updater.known = r; r?.let { activity.runOnUiThread { com.oneuibook.siren.next.settings.offer(activity, it) } } }
     override fun updateKnown(): Boolean = Updater.known != null
-    override fun loggedOut() { app.store.update { PlayerState() } }
+    override fun loggedOut() { app.store.update { PlayerState() }; app.soloist?.one?.signOut() }
     override fun lyricsChanged(clearCache: Boolean) = app.lyrics.reset(app.store.value, clearCache)
 }
 
@@ -457,6 +504,3 @@ private const val OPEN_PAST_BESIDE = 0.35f
 const val UNFOLD_PLAYER = "unfold_player"
 const val UNFOLD_SPLIT = "split"
 const val UNFOLD_FULL = "full"
-
-/** How many frames the display and the window stand still before a fold is read from them. */
-private const val FOLD_SETTLE_FRAMES = 8

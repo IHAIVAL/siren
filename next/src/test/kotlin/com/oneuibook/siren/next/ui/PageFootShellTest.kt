@@ -30,6 +30,7 @@ class PageFootShellTest : BehaviourRig() {
     /** The backing's top edge over the window's foot, dp. */
     private fun edge(): Float = nodes().last { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_FOOT_BACK }.let { h - it.boundsInRoot.top / density() }
     private fun density() = act.resources.displayMetrics.density
+    /** The pill's. */
     private fun pillTop(): Float = h - Dock.drawn!!.pill.t
 
     private fun follows(what: String) {
@@ -105,11 +106,12 @@ class PageFootShellTest : BehaviourRig() {
         // (less the round corner the split's black band has at the pages' foot)
         gapIsPlain("fold ultra split", (lay().pages?.w ?: error("no pages beside the player")) - com.oneuibook.siren.next.layout.Layout.SPLIT_R - 2f)
 
-        // the tablet's row
+        // the tablet's row, as wide as the window
         device("tablet", 1400f, 876f)
         at(open = 0f)
         resize(1400f, 876f)
-        follows("tablet")
+        // (12-28: the page ends over the row, whose place it leaves; there is no backing, and nothing to back)
+        assertTrue("nothing backs the row", nodes().none { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_FOOT_BACK })
         gapIsPlain("tablet row", 1400f)
     }
 }

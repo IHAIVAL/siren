@@ -62,6 +62,7 @@ import com.oneuibook.siren.next.browse.LocalBrowseActions
 import com.oneuibook.siren.next.browse.LocalPages
 import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.browse.SourceMarks
+import com.oneuibook.siren.next.browse.Type
 import com.oneuibook.siren.next.browse.UnifiedLibrary
 import com.oneuibook.siren.next.browse.YtmPages
 import com.oneuibook.siren.next.browse.mouseRail
@@ -87,10 +88,11 @@ import java.util.Locale
  * album, more by the artist, the details, the file, where else the song is, the label, your plays, your rankings (Siren's
  * own and Spotify's top lists), your most played by the artist, songs and artists like it, your playlists with it, how
  * much of the album you have heard. What fills them is [SongInfoLoad]. A tap on an artist, album or playlist leaves the
- * player for its page ([leave]). The look is the queue sheet's: white on the sheet's glass, in soft cards.
+ * player for its page ([leave]). The look is the queue sheet's: white on the sheet's glass, in soft cards. [scrolls] false: it is
+ * as high as its cards are, in a page that scrolls itself.
  */
 @Composable
-fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
+fun SongInfo(m: Modifier, app: SirenApp, track: Track?, scrolls: Boolean = true, leave: () -> Unit) {
     val ctx = LocalContext.current
     val scroll = rememberScrollState()
     var retry by remember { mutableIntStateOf(0) }
@@ -107,7 +109,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
             settled = true
         }
     }
-    Column(m.verticalScroll(scroll).padding(top = 4.dp, bottom = 16.dp)) {
+    Column((if (scrolls) m.verticalScroll(scroll) else m).padding(top = 4.dp, bottom = 16.dp)) {
         if (load == null || track == null || !started) return@Column
         val p by load.parts.collectAsState()
         val cards = remember(p) { load.cards(p) }
@@ -119,17 +121,17 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
             Progress(p.stats, cards.songs, settled)
         }
         if (p.done && cards.none && p.lists.isEmpty() && (p.stats?.plays ?: 0) <= 0) Row(Modifier.fillMaxWidth().padding(start = 24.dp, top = 12.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText(stringResource(R.string.np_info_failed), Modifier.weight(1f), style = TextStyle(color = Color(0xCCFFFFFF), fontSize = 15.sp))
+            BasicText(stringResource(R.string.np_info_failed), Modifier.weight(1f), style = TextStyle(color = LocalInk.current.copy(alpha = 0.8f), fontSize = 15.sp))
             Pill(stringResource(R.string.retry), false) { retry++ }
         }
     }
-    DeskSide(scroll, m)
+    if (scrolls) DeskSide(scroll, m)
 }
 
 /** How long the panel waits for its first cards before it shows what it has. */
 private const val WAIT_MS = 700L
 
-private val DIM = Color(0xB3FFFFFF)
+private val DIM: Color @Composable get() = LocalInk.current.copy(alpha = 0.7f)
 
 /** Out of the player to a page; [a]: what plays from here, null where nothing can. */
 private class Go(private val app: SirenApp, val a: BrowseActions?, private val leave: () -> Unit) {
@@ -218,12 +220,12 @@ private fun Long(text: String) {
     BasicText(text, Modifier.fillMaxWidth().padding(top = 12.dp).tap { open = !open }, style = TextStyle(color = DIM, fontSize = 13.sp, lineHeight = 19.sp),
         maxLines = if (open) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, onTextLayout = { if (!open) cut = it.hasVisualOverflow })
     if (cut || open) BasicText(stringResource(if (open) R.string.np_less else R.string.np_more), Modifier.tap { open = !open }.padding(top = 6.dp),
-        style = TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
+        style = TextStyle(color = LocalInk.current, fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
 }
 
 /** Whose words a card has. */
 @Composable
-private fun From(name: Int) = BasicText(stringResource(name), Modifier.padding(top = 6.dp), style = TextStyle(color = Color(0x80FFFFFF), fontSize = 12.sp))
+private fun From(name: Int) = BasicText(stringResource(name), Modifier.padding(top = 6.dp), style = TextStyle(color = LocalInk.current.copy(alpha = 0.5f), fontSize = 12.sp))
 
 // ---- where it is
 
@@ -260,8 +262,8 @@ private fun PlaceRow(app: SirenApp, load: SongInfoLoad, p: Place, scope: Corouti
         verticalAlignment = Alignment.CenterVertically) {
         SourceMarks(listOf(p.source), 20.dp, Modifier.alpha(if (off) .35f else 1f))
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
-            BasicText(stringResource(sourceName(p.source)), style = TextStyle(color = if (off) Color(0x66FFFFFF) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
-            if (note != null) BasicText(note, style = TextStyle(color = if (off) Color(0x66FFFFFF) else DIM, fontSize = 12.5.sp), maxLines = 1)
+            BasicText(stringResource(sourceName(p.source)), style = TextStyle(color = if (off) LocalInk.current.copy(alpha = 0.4f) else LocalInk.current, fontSize = 15.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+            if (note != null) BasicText(note, style = TextStyle(color = if (off) LocalInk.current.copy(alpha = 0.4f) else DIM, fontSize = 12.5.sp), maxLines = 1)
         }
         when (p.there) {
             There.HERE -> Line(stringResource(R.string.np_place_playing), 13f, false)
@@ -286,7 +288,7 @@ private fun Mine(app: SirenApp, track: Track, st: RecapStore.SongStats?, c: Song
     Shown((st?.plays ?: 0) > 0, settled) { st?.let { Plays(it) } }
     Shown(c.ranks.isNotEmpty(), settled) {
         Card(stringResource(R.string.np_info_rank)) {
-            for (r in c.ranks) BasicText(r, Modifier.padding(vertical = 4.dp), style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
+            for (r in c.ranks) BasicText(r, Modifier.padding(vertical = 4.dp), style = TextStyle(color = LocalInk.current, fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
         }
     }
     val top = st?.artistTop.orEmpty()
@@ -339,10 +341,11 @@ private fun Progress(st: RecapStore.SongStats?, songs: List<String>, settled: Bo
     Shown(songs.size >= 2 && heard > 0, settled) {
         Card(stringResource(R.string.np_info_album_progress)) {
             Line(stringResource(R.string.np_album_heard, heard, songs.size), 15f, true)
+            val ink = LocalInk.current
             Canvas(Modifier.fillMaxWidth().padding(top = 8.dp).height(6.dp)) {
                 val r = CornerRadius(size.height / 2f)
-                drawRoundRect(Color(0x29FFFFFF), cornerRadius = r)
-                drawRoundRect(Color(0xE6FFFFFF), size = Size(size.width * heard / songs.size, size.height), cornerRadius = r)
+                drawRoundRect(ink.copy(alpha = 0.16f), cornerRadius = r)
+                drawRoundRect(ink.copy(alpha = 0.9f), size = Size(size.width * heard / songs.size, size.height), cornerRadius = r)
             }
             val not = songs.filter { !heard(it) }
             if (not.isNotEmpty()) {
@@ -363,7 +366,7 @@ private fun Like(app: SirenApp, load: SongInfoLoad, track: Track, c: SongCards, 
             Row(rail(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 for (x in c.alike) Column(Modifier.width(76.dp).tap { go.to(x) }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Art(x.image, Modifier.size(76.dp), CircleShape, glyph = BIcon.ARTIST)
-                    BasicText(x.title, Modifier.padding(top = 6.dp), style = TextStyle(color = Color.White, fontSize = 12.5.sp, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(x.title, Modifier.padding(top = 6.dp), style = TextStyle(color = LocalInk.current, fontSize = 12.5.sp, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -397,7 +400,7 @@ private fun Similar(app: SirenApp, load: SongInfoLoad, track: Track, songs: List
                         Art(s.image, Modifier.size(96.dp), RoundedCornerShape(8.dp))
                         Box(Modifier.align(Alignment.TopEnd).padding(5.dp)) { UnifiedLibrary.sourceOf(s)?.let { SourceMarks(listOf(it), 16.dp) } }
                     }
-                    BasicText(s.title, Modifier.padding(top = 4.dp), style = TextStyle(color = Color.White, fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(s.title, Modifier.padding(top = 4.dp), style = TextStyle(color = LocalInk.current, fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     BasicText(s.subtitle, style = TextStyle(color = DIM, fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -413,30 +416,30 @@ internal const val TAG_SIMILAR = "info_similar"
 @Composable
 private fun Card(title: String, content: @Composable () -> Unit) {
     // (b42, user "곡정보 패널 좌우 여백 플래토랑 같게": the cards stand as far from the sides as the plateau over them, 8dp; were 16)
-    Column(Modifier.fillMaxWidth().padding(start = PANEL_SIDE.dp, end = PANEL_SIDE.dp, bottom = 12.dp).background(Color(0x1AFFFFFF), RoundedCornerShape(20.dp))
+    Column(Modifier.fillMaxWidth().padding(start = PANEL_SIDE.dp, end = PANEL_SIDE.dp, bottom = 12.dp).background(LocalInk.current.copy(alpha = 0.1f), RoundedCornerShape(20.dp))
         .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 14.dp)) {
-        BasicText(title, Modifier.padding(bottom = 8.dp), style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+        BasicText(title, Modifier.padding(bottom = 8.dp), style = TextStyle(color = LocalInk.current.copy(alpha = 0.6f), fontSize = Type.PART, fontWeight = FontWeight.SemiBold),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         content()
     }
 }
 
 @Composable
-private fun Line(s: String, sp: Float, strong: Boolean) = BasicText(s, style = TextStyle(color = if (strong) Color.White else DIM, fontSize = sp.sp,
+private fun Line(s: String, sp: Float, strong: Boolean) = BasicText(s, style = TextStyle(color = if (strong) LocalInk.current else DIM, fontSize = sp.sp,
     fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 /** A label (112dp) and its value (old pairRow). */
 @Composable
 private fun Pair(label: String, value: String) = Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
     BasicText(label, Modifier.width(112.dp).padding(end = 8.dp), style = TextStyle(color = DIM, fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-    BasicText(value, Modifier.weight(1f), style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+    BasicText(value, Modifier.weight(1f), style = TextStyle(color = LocalInk.current, fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
 }
 
 /** Old pill: 14sp semibold, white 16 % (on: white 90 % with dark ink), 14 × 7dp inside. */
 @Composable
-private fun Pill(text: String, on: Boolean, m: Modifier = Modifier, onClick: () -> Unit) = Box(m.background(if (on) Color(0xE6FFFFFF) else Color(0x29FFFFFF), RoundedCornerShape(50))
+private fun Pill(text: String, on: Boolean, m: Modifier = Modifier, onClick: () -> Unit) = Box(m.background(if (on) LocalInk.current.copy(alpha = 0.9f) else LocalInk.current.copy(alpha = 0.16f), RoundedCornerShape(50))
     .tap(onClick).padding(horizontal = 14.dp, vertical = 7.dp)) {
-    BasicText(text, style = TextStyle(color = if (on) Color(0xFF1C1C1E) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+    BasicText(text, style = TextStyle(color = if (on) LocalInk.current.on else LocalInk.current, fontSize = Type.CHIP, fontWeight = FontWeight.SemiBold))
 }
 
 /** Follows [spotifyId] on Spotify, or subscribes to [page]'s channel on YouTube Music (signed in there); nothing for others. */
@@ -448,14 +451,14 @@ private fun FollowPill(app: SirenApp, spotifyId: String, page: YtmPages.Page? = 
 
 /** Twelve small bars, oldest month first; this month's is brighter (old MonthBars). */
 @Composable
-private fun MonthBars(months: IntArray) = Canvas(Modifier.fillMaxWidth().height(56.dp)) {
+private fun MonthBars(months: IntArray, ink: Color = LocalInk.current) = Canvas(Modifier.fillMaxWidth().height(56.dp)) {
     val max = maxOf(1, months.maxOrNull() ?: 1)
     val gap = 6.dp.toPx()
     val bw = (size.width - gap * (months.size - 1)) / months.size
     val minH = 3.dp.toPx()
     for (k in months.indices) {
         val bh = if (months[k] == 0) minH else maxOf(minH, size.height * months[k] / max)
-        drawRoundRect(if (k == months.size - 1) Color(0xF2FFFFFF) else if (months[k] == 0) Color(0x1FFFFFFF) else Color(0x80FFFFFF),
+        drawRoundRect(if (k == months.size - 1) ink.copy(alpha = 0.95f) else if (months[k] == 0) ink.copy(alpha = 0.12f) else ink.copy(alpha = 0.5f),
             Offset(k * (bw + gap), size.height - bh), Size(bw, bh), CornerRadius(3.dp.toPx()))
     }
 }

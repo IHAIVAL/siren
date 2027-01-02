@@ -21,15 +21,24 @@ internal fun Modifier.lyricsViewportEffects(
     blendMode: BlendMode,
     footEdge: (() -> Dp)? = null,
     footFade: Dp = 0.dp,
+    // (Siren, docs/STUTTER_ROUND5_PLAN.md §10-4: the view's strength, on this layer: the app had a second one as large round it for that)
+    strength: (() -> Float)? = null,
+): Modifier = if (LyricsHooks.out(LyricsHooks.OFF_LINES)) viewportLayer(top, bottom, anchor, blendMode, footEdge, footFade, strength).drawWithContent { }
+    else viewportLayer(top, bottom, anchor, blendMode, footEdge, footFade, strength)
+
+private fun Modifier.viewportLayer(
+    top: LyricsFade, bottom: LyricsFade, anchor: Dp, blendMode: BlendMode, footEdge: (() -> Dp)?, footFade: Dp, strength: (() -> Float)?,
 ): Modifier {
+    fun faint() = if (strength == null) this else graphicsLayer { alpha = strength() }
     // (Siren, b68 K2: a device measures the lines without this layer)
-    if (LyricsHooks.probe == LyricsHooks.PROBE_NO_FADE) return if (footEdge == null) this else lyricsFoot(footEdge, 0.dp)
+    if (LyricsHooks.out(LyricsHooks.PROBE_NO_FADE)) return if (footEdge == null) faint() else faint().lyricsFoot(footEdge, 0.dp)
     val hasFade = top.hasLength(anchor) || bottom.hasLength(anchor) || footEdge != null
-    if (!hasFade && blendMode == BlendMode.SrcOver) return this
+    if (!hasFade && blendMode == BlendMode.SrcOver) return faint()
 
     val layer = graphicsLayer {
         compositingStrategy = CompositingStrategy.Offscreen
         this.blendMode = blendMode
+        if (strength != null) alpha = strength()
     }
     val faded = if (hasFade) layer.lyricsEdgeFade(top, bottom, anchor) else layer
     return if (footEdge == null) faded else faded.lyricsFoot(footEdge, footFade)

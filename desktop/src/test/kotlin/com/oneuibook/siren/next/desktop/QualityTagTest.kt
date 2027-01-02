@@ -6,7 +6,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_BAR
-import com.oneuibook.siren.next.desktop.shell.TAG_CARD_PLAYER
+import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE_ROW
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.Quality
@@ -87,7 +87,7 @@ class QualityTagTest : PcWindowRig() {
             for (tag in listOf(TAG_BAR, TAG_PANEL)) apart("$w $tag", tag)
             ui { app.shell.whole(true) }
             shot("quality_whole_$w", 1.5f)
-            apart("$w card", TAG_CARD_PLAYER)
+            apart("$w card", TAG_WHOLE_ROW)
             ui { app.shell.whole(false) }
         }
     }

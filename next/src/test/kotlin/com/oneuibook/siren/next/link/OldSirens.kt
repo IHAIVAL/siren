@@ -43,6 +43,7 @@ internal class OldSirens(private val app: SirenApp, private val wall: () -> Long
         val log = ArrayList<String>()
         var lastHid = ""
         var lastTake: LinkSession? = null
+        var lastArg = 0L
         var sync: (kind: String, body: JSONObject) -> Unit = { _, _ -> }
 
         fun connect() {
@@ -73,7 +74,7 @@ internal class OldSirens(private val app: SirenApp, private val wall: () -> Long
         override fun onGot(from: OldPeer, hid: String) { log += "got" }
         override fun onHand(from: OldPeer, to: String, done: Boolean) { log += "hand $to done=$done" }
         override fun onWatch(from: OldPeer, on: Boolean) { log += "watch $on" }
-        override fun onCmd(from: OldPeer, cmd: String, arg: Long) { log += "cmd $cmd" }
+        override fun onCmd(from: OldPeer, cmd: String, arg: Long) { log += "cmd $cmd"; lastArg = arg }
         override fun onSync(p: OldPeer, kind: String, body: JSONObject) { sync(kind, body) }
     }
 

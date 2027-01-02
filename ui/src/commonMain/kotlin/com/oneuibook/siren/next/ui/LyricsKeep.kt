@@ -25,7 +25,14 @@ import com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown
 internal class LyricsKeep {
     /** What the page is made with; [anchor]: where its sung line stands, dp, read as it is laid out. */
     class Page(val lines: List<Shown>, val view: LBox, val anchor: () -> Float, val style: LyricsStyle, val foot: Boolean,
-               val header: (@Composable () -> Unit)?, val footer: (@Composable () -> Unit)?)
+               val header: (@Composable () -> Unit)?, val footer: (@Composable () -> Unit)?) {
+        /**
+         * Its lines are in one layer of the library's own that is laid over what is behind it, the page's strength being that
+         * one's: with a foot they fade out over (without, that layer is added to what is behind), and with times (without, there
+         * is none).
+         */
+        val inOneLayer: Boolean by lazy(LazyThreadSafetyMode.NONE) { foot && lines.any { !it.credit && it.startMs >= 0 } }
+    }
 
     /** What a page made ahead is for: these lines at this size, this song, this window. */
     data class For(val lines: List<Shown>, val style: LyricsStyle, val song: Any?, val window: Any?) {

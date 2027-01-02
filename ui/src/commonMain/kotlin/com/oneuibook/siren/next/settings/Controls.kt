@@ -27,18 +27,26 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
+import com.oneuibook.siren.next.browse.LocalRowName
+import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.browse.keyPress
+import com.oneuibook.siren.next.browse.keyStep
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -48,7 +56,7 @@ import kotlin.math.roundToInt
  * thumb spring 380, press dip 460; tap to flip or drag the thumb across.
  */
 @Composable
-fun OneUiSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+fun OneUiSwitch(checked: Boolean, name: String? = LocalRowName.current, onChange: (Boolean) -> Unit) {
     val look = LocalLook.current
     var on by remember { mutableStateOf(checked) }
     LaunchedEffect(checked) { on = checked }
@@ -58,7 +66,13 @@ fun OneUiSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
     val moveSpec = spring<Float>(dampingRatio = 1f, stiffness = 380f)
     val dipSpec = spring<Float>(dampingRatio = 1f, stiffness = 460f)
     LaunchedEffect(on) { pos.animateTo(if (on) 1f else 0f, moveSpec) }
-    Canvas(Modifier.size(64.dp, 36.dp).semantics { role = Role.Switch; toggleableState = ToggleableState(on) }
+    // (turned without a finger on it: by a screen reader, by the keyboard)
+    fun turn() { on = !on; scope.launch { pos.animateTo(if (on) 1f else 0f, moveSpec) }; onChange(on) }
+    Canvas(Modifier.size(64.dp, 36.dp).semantics {
+            role = Role.Switch; toggleableState = ToggleableState(on)
+            if (name != null) contentDescription = name
+            onClick { turn(); true }
+        }.keyPress(Mark.PILL) { turn() }
         .pointerInput(Unit) {
             val travel = (32 - 16 - 4).dp.toPx()
             awaitEachGesture {
@@ -99,16 +113,27 @@ fun OneUiSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
 
 /**
  * The One UI slider (old OneUiSlider): a track that thickens while held, the accent fill, a white thumb with an accent ring.
- * [steps] > 0 snaps to that many steps. [onDone]: the finger has left it.
+ * [steps] > 0 snaps to that many steps. [onDone]: the finger has left it. [name]: what it sets.
  */
 @Composable
-fun OneUiSlider(value: Float, steps: Int, modifier: Modifier = Modifier, onDone: () -> Unit = {}, onChange: (Float) -> Unit) {
+fun OneUiSlider(value: Float, steps: Int, modifier: Modifier = Modifier, onDone: () -> Unit = {}, name: String = "", onChange: (Float) -> Unit) {
     val look = LocalLook.current
     var v by remember { mutableFloatStateOf(value) }
     val lift = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val liftSpec = spring<Float>(dampingRatio = 0.72f, stiffness = 520f)
-    Canvas(modifier.fillMaxWidth().height(40.dp).pointerInput(steps) {
+    // (moved without a finger on it: a step at a time, or a twentieth where there are more)
+    fun to(x: Float): Boolean {
+        val t = x.coerceIn(0f, 1f).let { if (steps > 0) (it * steps).roundToInt() / steps.toFloat() else it }
+        if (t == v) return false
+        v = t; onChange(t); onDone()
+        return true
+    }
+    Canvas(modifier.fillMaxWidth().height(40.dp).semantics {
+        if (name.isNotEmpty()) contentDescription = name
+        progressBarRangeInfo = ProgressBarRangeInfo(v, 0f..1f, (steps - 1).coerceIn(0, 19))
+        setProgress { to(it) }
+    }.keyStep(Mark.PILL) { to(v + it / (if (steps > 0) steps.toFloat() else 20f)) }.pointerInput(steps) {
         val pad = 18.dp.toPx()
         fun at(x: Float): Float {
             var t = ((x - pad) / (size.width - pad * 2)).coerceIn(0f, 1f)

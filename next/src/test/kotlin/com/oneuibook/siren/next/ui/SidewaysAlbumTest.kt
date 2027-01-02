@@ -8,9 +8,12 @@ import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.browse.TAG_ALBUM_HERO
+import com.oneuibook.siren.next.browse.TAG_ALBUM_ADD
 import com.oneuibook.siren.next.browse.TAG_ALBUM_PLAY
 import com.oneuibook.siren.next.browse.TAG_ALBUM_SHUFFLE
 import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.layout.PageForm
+import com.oneuibook.siren.next.layout.SidePage
 import com.oneuibook.siren.next.settings.Ground
 import org.json.JSONArray
 import org.json.JSONObject
@@ -40,7 +43,7 @@ abstract class SidewaysPages : SmallMotionRig() {
         f.ok("/playlists/p1/items?limit=50", JSONObject().put("items", items).toString())
     }
 
-    protected fun openAlbum() = show(Items.of(JSONArray().put(JSONObject(f.answers.getValue("/albums/al_t1")().body))).first())
+    protected fun openAlbum(id: String = "al_t1") = show(Items.of(JSONArray().put(JSONObject(f.answers.getValue("/albums/$id")().body))).first())
     protected fun openList() = show(Items.of(JSONArray().put(Fixtures.playlist("p1", "드라이브"))).first())
     private fun show(item: com.oneuibook.siren.next.browse.BrowseItem) {
         // (a window of two panes opens the player beside the pages by itself)
@@ -49,7 +52,7 @@ abstract class SidewaysPages : SmallMotionRig() {
         settle(600); m.open(Route.Detail(item)); settle(2000)
     }
 
-    private fun placed(n: SemanticsNode): LBox = n.positionInRoot.let { LBox.ltwh(it.x / dd, it.y / dd, n.size.width / dd, n.size.height / dd) }
+    protected fun placed(n: SemanticsNode): LBox = n.positionInRoot.let { LBox.ltwh(it.x / dd, it.y / dd, n.size.width / dd, n.size.height / dd) }
     /** Where all of the node tagged [tag] is, dp, also what is outside the window of it. */
     protected fun part(tag: String): LBox = partIfMade(tag) ?: error("no $tag")
     /** [part], null while its list has let it go. */
@@ -89,18 +92,23 @@ class SidewaysAlbumTest : SidewaysPages() {
         openAlbum(); page("unfolded, album", 7); openList(); page("unfolded, playlist", 7)
         device("tablet", 1400f, 876f); resize(1400f, 876f)
         openAlbum(); page("tablet, album", 9)
-        // (its songs' column is wide: the artists in a column of their own, as on the wide page)
-        assertTrue("the artists' column: ${words("IVE")}", words("IVE").size > 3)
+        // (its songs' column is wide: the artists in a column of their own, as on the wide page, where they are others than the album's)
+        val many = (1..SONGS).map { Fixtures.track("t$it", "Song number $it", "Guest", "al_t2") }
+        f.ok("/albums/al_t2", Fixtures.album("al_t2", "Album of Guests", "IVE").put("tracks", JSONObject(Fixtures.page(*many.toTypedArray()))).toString())
+        openAlbum("al_t2")
+        for (i in 1..4) { val name = song(i)!!; val by = words("Guest").filter { abs(it.cy - name.cy) < 2f }; assertTrue("the artists' column: $name $by", by.size == 1 && by[0].l >= name.r && by[0].l > w * 0.6f) }
+        openAlbum()
         turned()
     }
 
-    private fun bars(): List<LBox> = Dock.drawn!!.let { listOfNotNull(it.pill, it.mini) }
+    // (a tablet on its side has the row that plays along its foot, and no tabs there: 12-27)
+    private fun bars(): List<LBox> = if (PlayBar.on(spec())) listOf(PlayBar.box(spec())) else Dock.drawn!!.let { listOfNotNull(it.pill, it.mini) }
     private fun apart(a: LBox, b: LBox) = a.r <= b.l + 0.01f || b.r <= a.l + 0.01f || a.b <= b.t + 0.01f || b.b <= a.t + 0.01f
 
     private fun page(what: String, atLeast: Int) {
         val before = look(whole)
         // (a bar at the right is over no song)
-        val foot = bars().minOf { if (Dock.drawn!!.stand == null && it.t > h / 2f && it.r > song(1)!!.l) it.t else h }
+        val foot = bars().minOf { if ((PlayBar.on(spec()) || Dock.drawn!!.stand == null) && it.t > h / 2f && it.r > song(1)!!.l) it.t else h }
         val seen = songs(0f, foot)
         assertTrue("$what: songs on the first screen $seen", seen.size >= atLeast && seen.first() == 1)
         val cover = part(TAG_ALBUM_HERO); val play = part(TAG_ALBUM_PLAY); val first = song(1)!!
@@ -108,6 +116,10 @@ class SidewaysAlbumTest : SidewaysPages() {
         assertTrue("$what: all of the cover and of play in the window", cover.t >= 0f && cover.b <= h && play.r <= w && play.b <= h && cover.w == cover.h)
         assertTrue("$what: the songs beside the cover", first.l > cover.r)
         assertTrue("$what: shuffle beside play", part(TAG_ALBUM_SHUFFLE).let { it.r <= play.l && abs(it.cy - play.cy) < 1f })
+        // the buttons' row is as wide as its cover, as far as it goes; on a low page play has room for its word, or is a round one
+        val row = (partIfMade(TAG_ALBUM_ADD) ?: play).r - part(TAG_ALBUM_SHUFFLE).l
+        if (h >= PageForm.LOW_UNDER) assertTrue("$what: the buttons' row, $row, under the cover, ${cover.w}", row >= minOf(cover.w, 296f) - 1f)
+        else assertTrue("$what: play on a low page ${play.w}", play.w >= SidePage.LOW_PLAY_WORD || abs(play.w - play.h) < 1f)
 
         // the songs scroll, the head stays
         fun moved(from: Pair<Float, Float>, dy: Float) {
@@ -139,7 +151,7 @@ class SidewaysAlbumTest : SidewaysPages() {
         press(play.cx to play.cy); settle(600)
         assertTrue("$what: played ${f.sent}", f.sent.any { it.startsWith("PUT /me/player/play") })
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; settle(300)
-        val back = nodes().last { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "back" } == true }.boundsInRoot
+        val back = nodes().last { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == f.ctx.getString(com.oneuibook.siren.next.R.string.a11y_back) } == true }.boundsInRoot
         press(back.center.x / dd to back.center.y / dd); settle(1200)
         assertEquals("$what: back", 0, m.stack().size)
     }

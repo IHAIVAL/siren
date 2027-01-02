@@ -370,7 +370,7 @@ private fun prepareLine(
             compactLine,
             binding,
         )
-        .also { cache[line] = it }
+        .also { cache[line] = it; com.mocharealm.accompanist.lyrics.ui.LyricsHooks.laidOut.incrementAndGet() }
 }
 
 /** Assemble rows from atoms: breaks, row geometry, sweep arrays and per-unit positions. */

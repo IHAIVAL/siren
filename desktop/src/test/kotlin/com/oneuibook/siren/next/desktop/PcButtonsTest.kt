@@ -54,14 +54,15 @@ class PcButtonsTest : PcWindowRig() {
         mouse(PointerEventType.Move, at.center.x, at.center.y)
         val under = settled(at)
         assertTrue(far(rest, under) > 5)
-        // (its round ground is 36 across: drawn at 96 %, its edge comes in by less than a pixel at each side; the glyph is as dark as what is around it)
-        fun ends(p: List<Int>) = p.drop(18 * 36).take(36).let { row -> (row.take(4) + row.takeLast(4)).sumOf { 1.0 - minOf(1.0, far(it, row[6]) / far(p[0], row[6]).toDouble()) } }
+        // (the light under the mouse is as wide as it: drawn at 96 %, its edge comes in by less than a pixel at each side; the glyph is as dark as what is around it)
+        val w = at.width.toInt()
+        fun ends(p: List<Int>) = p.drop(w / 2 * w).take(w).let { row -> (row.take(4) + row.takeLast(4)).sumOf { 1.0 - minOf(1.0, far(it, row[6]) / far(p[0], row[6]).toDouble()) } }
         mouse(PointerEventType.Press, at.center.x, at.center.y, left = true)
         val down = film(Times.PRESS_IN + 3 * FRAME) { it.part(at) }
         assertTrue("${down.ways(under)}", down.ways(under).rises() && down.ways(under).distinct().size >= 3)
         val held = settled(at)
         assertEquals(held, down.last())
-        assertEquals(36 * 0.04, ends(under) - ends(held), 0.3)
+        assertEquals(w * 0.04, ends(under) - ends(held), 0.3)
         assertEquals("laid out anew", at, find("pc_play"))
         // (drawn away from it no click comes of it, and it says so at once)
         mouse(PointerEventType.Move, at.center.x, at.top - 60f, left = true)

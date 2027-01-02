@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -38,14 +39,20 @@ import com.oneuibook.siren.next.browse.LocalSheetGround
 import com.oneuibook.siren.next.browse.TopWash
 import com.oneuibook.siren.next.browse.PAGE_CACHE
 import com.oneuibook.siren.next.browse.gone
+import com.oneuibook.siren.next.look.Through
 
-/** A sheet on the window's ground: the page, the right panel. The playing song's cover comes through it a little ([CoverGround]). [firm]: as a pane's. */
+/** The sheet on the window's ground: the page; and the right panel where it lies over that. The playing song's cover comes through it a little ([com.oneuibook.siren.next.look.CoverGround]). [firm]: as a pane's. */
 @Composable
 internal fun PlainSheet(modifier: Modifier, firm: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     // (what stands over the page's rows has the same ground, so that they go under it)
     val again: (@Composable (Modifier) -> Modifier)? = if (LocalGround.current?.covered == true) ({ m -> m.pane(RectangleShape, Through.SHEET, rim = false) }) else null
-    CompositionLocalProvider(LocalSheetGround provides again) { Box(modifier.pane(RoundedCornerShape(Sizes.SHEET.dp), Through.SHEET, rim = !Zn.b, firm = firm), content = content) }
+    CompositionLocalProvider(LocalSheetGround provides again) { Box(modifier.pane(RoundedCornerShape(Sizes.SHEET.dp), Through.SHEET, firm = firm), content = content) }
 }
+
+/** What stands on the window's ground itself, with no sheet of its own: the left menu, the right panel beside the page. Nothing of it is seen past its place. */
+@Composable
+internal fun Bare(modifier: Modifier, content: @Composable BoxScope.() -> Unit) =
+    CompositionLocalProvider(LocalSheetGround provides null) { Box(modifier.clipToBounds(), content = content) }
 
 /** A page that goes up and down under the wheel, with its bar at the right. [wash]: the cover's colours at its top. */
 @Composable
@@ -71,16 +78,19 @@ internal fun PageTitle(title: String, line: String = "", modifier: Modifier = Mo
     }
 }
 
-/** A list that goes on fades out over its last [foot] dp, whatever is behind it. */
-internal fun Modifier.melt(foot: Float = 20f): Modifier = drawWithContent {
+/** A list that goes on fades out over its last [foot] dp, whatever is behind it; [soft]: with no corner at either end, as a cover's mirror does. */
+internal fun Modifier.melt(foot: Float = 20f, soft: Boolean = false): Modifier = drawWithContent {
     val b = size.height - foot.dp.roundToPx()
     clipRect(bottom = b) { this@drawWithContent.drawContent() }
     // (only its foot is a layer of its own)
     drawContext.canvas.withSaveLayer(Rect(0f, b, size.width, size.height), Paint()) {
         clipRect(top = b) { this@drawWithContent.drawContent() }
-        drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), b, size.height), Offset(0f, b), Size(size.width, size.height - b), blendMode = BlendMode.DstIn)
+        drawRect(Brush.verticalGradient(*if (soft) SOFT else STRAIGHT, startY = b, endY = size.height), Offset(0f, b), Size(size.width, size.height - b), blendMode = BlendMode.DstIn)
     }
 }
+
+private val STRAIGHT = arrayOf(0f to Color.Black, 1f to Color.Transparent)
+private val SOFT = Array(9) { i -> val t = i / 8f; t to Color.Black.copy(alpha = 1f - t * t * (3f - 2f * t)) }
 
 /** A few words where a page or a list has nothing to show. */
 @Composable

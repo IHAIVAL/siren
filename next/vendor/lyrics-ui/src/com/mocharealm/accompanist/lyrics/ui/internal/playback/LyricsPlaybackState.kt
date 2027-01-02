@@ -29,4 +29,6 @@ internal class LinePlaybackState(visible: Boolean) {
      * only then does its caption read the clock, as [RowPlaybackState.isAnimating] does for rows.
      */
     val captionSung = mutableStateOf(false)
+    /** (Siren, user 12-29 14:14 KST) The line is still to be sung: its caption is as dim as its letters are until then. */
+    val captionDue = mutableStateOf(true)
 }

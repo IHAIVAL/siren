@@ -142,9 +142,10 @@ class ShareTimes(lines: List<ShareLine>, part: Stretch? = null) {
  * way for the picker and for the film. The first frame and the last are [still], the picture as it is shared standing still.
  * The glass card's lights drift as the player's do, out and back. [part]: the part of the song that is heard with it; a song
  * without lines stands still for so long, but for those lights. [clipAt]: the song's clip plays under it there (docs/SHARE_SOUND_PLAN.md 7),
- * [still] and every frame being open in that place ([ShareCard.over]). Made on a worker thread.
+ * [still] and every frame being open in that place ([ShareCard.over]). [seen]: the picker shows it so many px wide, and draws it of
+ * copies of that size ([Shots]). Made on a worker thread.
  */
-internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val still: Bitmap, words: ShareCard.Words, val part: Stretch? = null, val clipAt: RectF? = null) {
+internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val still: Bitmap, words: ShareCard.Words, val part: Stretch? = null, val clipAt: RectF? = null, seen: Int? = null) {
     private val times = ShareTimes(words.lines, part)
     private val parts = ShareCard.parts(plan, art, clip = clipAt != null)
     /** How long it is, s. */
@@ -229,13 +230,18 @@ internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val 
         return if (u <= 0f || u >= 1f) 0f else LIGHTS * span / (2f * PI.toFloat()) * (1f - cos(2f * PI.toFloat() * u))
     }
 
-    init { (listOfNotNull(still, parts.under, parts.over) + lines.flatMap { l -> listOf(l.main.b) + l.under.map { it.b } }).forEach { it.prepareToDraw() } }
+    private val pictures get() = listOfNotNull(still, parts.under, parts.over) + lines.flatMap { l -> listOf(l.main.b) + l.under.map { it.b } }
+    /** What the picker draws in the place of each; none: the file's own, got ready for it here. */
+    private val copies: Map<Bitmap, Bitmap> = if (seen == null) emptyMap() else pictures.associateWith { ShareCard.shown(it, ceil(it.width * seen.toFloat() / ShareCard.W).toInt()) }
+
+    init { if (seen == null) pictures.forEach { it.prepareToDraw() } }
 
     /**
      * Draws frames, one after another; one of these for each thread that does. [coarse]: for the picker, where a picture is a quarter
-     * as wide as its file: the lights, which have no edges, are drawn half as fine (on the PC they are drawn on the window's own thread).
+     * as wide as its file: the lights, which have no edges, are drawn half as fine (on the PC they are drawn on the window's own thread),
+     * and the rest of the [copies] if there are any.
      */
-    inner class Brush(coarse: Boolean = false) {
+    inner class Brush(private val coarse: Boolean = false) {
         private val fine = if (coarse) ShareCard.COARSE else ShareCard.SMALL
         private val p = Paint(Paint.FILTER_BITMAP_FLAG)
         private val cut = Paint().apply { blendMode = BlendMode.DST_IN }
@@ -246,16 +252,16 @@ internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val 
         /** [f] onto [c]; over a clip, onto an empty one: its open place stays open. */
         fun draw(c: Canvas, f: Frame) {
             p.alpha = 255
-            if (f.still) { c.drawBitmap(still, 0f, 0f, p); return }
-            c.drawBitmap(parts.under, 0f, 0f, p)
+            if (f.still) { put(c, still); return }
+            put(c, parts.under)
             // (the phone's screen draws the lights at their full size by itself)
             parts.at?.let { at -> ShareCard.face(c, at, art, f.glow.toDouble(), if (c.isHardwareAccelerated) null else small ?: ShareCard.small(at, fine).also { small = it }, fine) }
-            parts.over?.let { c.drawBitmap(it, 0f, 0f, p) }
+            parts.over?.let { put(c, it) }
             parts.hole?.let { ShareCard.cut(c, it) }
             for ((i, l) in lines.withIndex()) {
                 val strong = f.strong[i]
-                for (u in l.under) { p.alpha = strong; c.drawBitmap(u.b, u.x.toFloat(), u.y.toFloat(), p) }
-                if (strong == f.low) { p.alpha = strong; c.drawBitmap(l.main.b, l.main.x.toFloat(), l.main.y.toFloat(), p); continue }
+                for (u in l.under) { p.alpha = strong; put(c, u.b, u.x, u.y) }
+                if (strong == f.low) { p.alpha = strong; put(c, l.main.b, l.main.x, l.main.y); continue }
                 val n = f.row[i]
                 band(c, l, 0, l.row(n).top, strong)
                 band(c, l, l.row(n).bottom, l.main.b.height, f.low)
@@ -270,13 +276,26 @@ internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val 
             }
         }
 
+        /** The picture [b] at [x], [y], or its copy in the same place. */
+        private fun put(c: Canvas, b: Bitmap, x: Int = 0, y: Int = 0) {
+            val s = if (coarse) copies[b] else null
+            if (s == null) { c.drawBitmap(b, x.toFloat(), y.toFloat(), p); return }
+            dst.set(x, y, x + b.width, y + b.height)
+            c.drawBitmap(s, null, dst, p)
+        }
+
         /** [l]'s letters between [top] and [bottom] of their picture. */
         private fun band(c: Canvas, l: Line, top: Int, bottom: Int, alpha: Int) {
             if (bottom <= top) return
             src.set(0, top, l.main.b.width, bottom)
             dst.set(src); dst.offset(l.main.x, l.main.y)
             p.alpha = alpha
-            c.drawBitmap(l.main.b, src, dst, p)
+            if (!coarse || copies.isEmpty()) { c.drawBitmap(l.main.b, src, dst, p); return }
+            // (a copy's rows do not end between two of its pixels: it is cut where it is drawn)
+            c.save()
+            c.clipRect(dst.left.toFloat(), dst.top.toFloat(), dst.right.toFloat(), dst.bottom.toFloat())
+            put(c, l.main.b, l.main.x, l.main.y)
+            c.restore()
         }
     }
 

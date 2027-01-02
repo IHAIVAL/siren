@@ -15,13 +15,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -37,13 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -59,12 +55,25 @@ import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Icon
+import com.oneuibook.siren.next.browse.Keeps
+import com.oneuibook.siren.next.browse.KeptArt
+import com.oneuibook.siren.next.browse.KeptItem
+import com.oneuibook.siren.next.browse.LikedTile
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.Route
-import com.oneuibook.siren.next.browse.SourceMarks
 import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.browse.keysOf
+import com.oneuibook.siren.next.browse.likedCount
+import com.oneuibook.siren.next.browse.likedPlace
+import com.oneuibook.siren.next.browse.listed
+import com.oneuibook.siren.next.browse.newPlaylist
+import com.oneuibook.siren.next.browse.plays
+import com.oneuibook.siren.next.browse.playsFrom
+import com.oneuibook.siren.next.browse.playsRing
+import com.oneuibook.siren.next.browse.rememberKept
+import com.oneuibook.siren.next.browse.underName
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.design.Chip
 import com.oneuibook.siren.next.desktop.design.Field
@@ -73,7 +82,6 @@ import com.oneuibook.siren.next.desktop.design.PLAIN
 import com.oneuibook.siren.next.desktop.design.PageBar
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
-import com.oneuibook.siren.next.desktop.design.Zn
 import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.design.WordLink
 import com.oneuibook.siren.next.desktop.design.Words
@@ -86,19 +94,11 @@ import com.oneuibook.siren.next.desktop.design.raised
 import com.oneuibook.siren.next.desktop.design.small
 import com.oneuibook.siren.next.desktop.design.under
 import com.oneuibook.siren.next.desktop.design.wheel
-import com.oneuibook.siren.next.desktop.screens.home.LikedTile
 import com.oneuibook.siren.next.desktop.screens.lapsed
-import com.oneuibook.siren.next.desktop.screens.library.Keeps
-import com.oneuibook.siren.next.desktop.screens.library.KeptItem
-import com.oneuibook.siren.next.desktop.screens.library.likedCount
-import com.oneuibook.siren.next.desktop.screens.library.listed
-import com.oneuibook.siren.next.desktop.screens.library.newPlaylist
-import com.oneuibook.siren.next.desktop.screens.library.rememberKept
-import com.oneuibook.siren.next.desktop.screens.library.underName
+import com.oneuibook.siren.next.desktop.screens.library.open
+import com.oneuibook.siren.next.desktop.screens.library.route
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
-import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.settings.NEW
-import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.GlyphIcon
 import com.oneuibook.siren.next.ui.LocalMenus
@@ -142,14 +142,13 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
     // (the icons are the playlists', as they always were)
     val kind = if (names) shell.keeps else Keeps.PLAYLISTS
     val find = remember { Finding() }
-    val kept = key(kind) { rememberKept(app, kind, mode, list, resting = find.on) }
+    val kept = key(kind) { rememberKept(m, kind, mode, { list }, resting = find.on) }
     val fixed = remember(app, mode) { listOf(ThisPc.KIND, "settings", "preview") + listOf(Keeps.LIKED, Keeps.ALBUMS, Keeps.ARTISTS).map { Keeps.route(app, it).kind } }
     // (only the place it plays from: the rest of the player's state is another with every second)
     val from by remember(app) { app.store.state.map { it.playsFrom() }.distinctUntilChanged() }.collectAsState(app.store.value.playsFrom())
     val at = m.at { x -> x in fixed || kept.rows.orEmpty().any { x == (it.shared?.let { id -> "shared:$id" } ?: it.item.uri) } }
     val rows = remember(kept.rows, names, find.text, shell.byName) { kept.rows.orEmpty().let { if (names) listed(it, find.text, shell.byName) else it } }
-    // (by its place's name alone, that a row keeps the keyboard and the list its place as others come and go; one may be there twice)
-    val keys = remember(rows) { val seen = HashMap<String, Int>(); rows.map { r -> r.item.uri.let { u -> seen.merge(u, 1, Int::plus)!!.let { n -> if (n == 1) u else "$u#$n" } } } }
+    val keys = remember(rows) { keysOf(rows) }
     val liked = Keeps.route(app, Keeps.LIKED)
     fun go(f: () -> Unit) { app.shell.leave(); gone(); f() }
     fun place(t: Tab) = go { if (m.tab != t || m.stack().isNotEmpty()) m.show(t, emptyList()) }
@@ -191,7 +190,7 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
                     val it = rows[i]
                     val on = at == (it.shared?.let { id -> "shared:$id" } ?: it.item.uri)
                     val open = { go { m.show(Tab.LIBRARY, emptyList()); m.openItem(it.item, null) } }
-                    if (names) KeepItem(it.item.title, underName(it, kind), shell.oneLine, on, it.plays(from), open, { m.menu.open(it.item) }, TAG_SIDE_LIST) { size -> KeepArt(it, kind, size) }
+                    if (names) KeepItem(it.item.title, underName(it, kind), shell.oneLine, on, it.plays(from), open, { m.menu.open(it.item) }, TAG_SIDE_LIST) { size -> KeptArt(it, kind, size, (size / 5).dp, marked = size >= Sizes.KEEP_COVER) }
                     else ListItem(app, it, on, it.plays(from), open)
                 }
                 if (names && rows.isEmpty() && find.on && find.text.isNotBlank()) item(key = "none") {
@@ -263,7 +262,7 @@ private fun KeepsHead(app: PcApp, kind: String, find: Finding, at: String?, open
                 MenuEntry(app.getString(R.string.pc_keeps_covers), checked = !shell.oneLine, checkable = true) { shell.oneLine(false) },
                 MenuEntry(app.getString(R.string.pc_keeps_line), checked = shell.oneLine, checkable = true) { shell.oneLine(true) }), anchor = menus.anchor("keeps"))
         }
-        IconButton(BIcon.PLUS, stringResource(R.string.upl_create), ink = look.text2, size = 14, box = 28) { newPlaylist(app) }
+        IconButton(BIcon.PLUS, stringResource(R.string.upl_create), ink = look.text2, size = 14, box = 28) { newPlaylist(app.browse) }
     }
 }
 
@@ -272,25 +271,17 @@ private fun KeepsHead(app: PcApp, kind: String, find: Finding, at: String?, open
 private fun KeepItem(name: String, under: String, oneLine: Boolean, on: Boolean, plays: Boolean, onClick: () -> Unit, menu: (() -> Unit)?, tag: String, art: @Composable (Int) -> Unit) {
     if (oneLine) { SideItem(name, true, on, onClick, menu, tag, plays) { art(24) }; return }
     val look = LocalLook.current
-    Box(Modifier.fillMaxWidth().height(Sizes.KEEP.dp).testTag(tag).hit(onClick, mark = Mark.TABLE, menu = menu).semantics { selected = on }.background(if (on && !Zn.q) look.under else Color.Transparent, SquircleShape)) {
-        if (on && !Zn.q) OnSign()
+    Box(Modifier.fillMaxWidth().height(Sizes.KEEP.dp).testTag(tag).hit(onClick, mark = Mark.TABLE, menu = menu).semantics { selected = on }.background(if (on) look.under else Color.Transparent, SquircleShape)) {
+        if (on) OnSign()
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             art(Sizes.KEEP_COVER)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Words(name, ink(13.5f, if (plays) look.accent else if (Zn.q && !on) look.text.copy(alpha = 0.72f) else look.text, if (on) STRONG else PLAIN))
+                Words(name, ink(13.5f, if (plays) look.accent else look.text, if (on) STRONG else PLAIN))
                 Words(under, ink(12f, look.text2))
             }
             if (plays) PlaysSign(Modifier.padding(start = 8.dp))
         }
     }
-}
-
-/** The cover of [it], [size] dp; an artist's is round. The services that have it stand on it where every source is shown, as on the library's page. */
-@Composable
-private fun KeepArt(it: KeptItem, kind: String, size: Int) = Box {
-    val artist = kind == Keeps.ARTISTS
-    Art(it.item.image, Modifier.size(size.dp), if (artist) CircleShape else RoundedCornerShape((size / 5).dp), px = 160, glyph = if (artist) BIcon.ARTIST else BIcon.NOTE)
-    if (it.marks.isNotEmpty() && size >= Sizes.KEEP_COVER) SourceMarks(it.marks, 14.dp, Modifier.align(Alignment.BottomStart).offset((-2).dp, 2.dp))
 }
 
 /** The bar at the start of the row whose page is open. */
@@ -301,16 +292,16 @@ private fun BoxScope.OnSign() = Box(Modifier.align(Alignment.CenterStart).size(3
 private fun SideItem(label: String, names: Boolean, on: Boolean, onClick: () -> Unit, menu: (() -> Unit)? = null, tag: String = "", plays: Boolean = false, lead: @Composable (Color) -> Unit) {
     val look = LocalLook.current
     if (!names) {
-        Box(Modifier.size(40.dp).testTag(tag).hit(onClick, label, menu = menu).named(label).semantics { selected = on }.background(if (on && !Zn.q) look.under else Color.Transparent, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-            lead(if (Zn.q) (if (on) look.text else look.text.copy(alpha = 0.6f)) else if (on) look.accent else look.text)
+        Box(Modifier.size(40.dp).testTag(tag).hit(onClick, label, menu = menu).named(label).semantics { selected = on }.background(if (on) look.under else Color.Transparent, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            lead(if (on) look.accent else look.text)
         }
         return
     }
-    Box(Modifier.fillMaxWidth().height(Sizes.ITEM.dp).testTag(tag).hit(onClick, mark = Mark.TABLE, menu = menu).semantics { selected = on }.background(if (on && !Zn.q) look.under else Color.Transparent, SquircleShape)) {
-        if (on && !Zn.q) OnSign()
+    Box(Modifier.fillMaxWidth().height(Sizes.ITEM.dp).testTag(tag).hit(onClick, mark = Mark.TABLE, menu = menu).semantics { selected = on }.background(if (on) look.under else Color.Transparent, SquircleShape)) {
+        if (on) OnSign()
         Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { lead(if (Zn.q) (if (on) look.text else look.text.copy(alpha = 0.6f)) else if (on) look.accent else look.text) }
-            Words(label, ink(Sizes.BODY, if (plays) look.accent else if (Zn.q && !on) look.text.copy(alpha = 0.66f) else look.text, if (on) STRONG else PLAIN), Modifier.weight(1f).padding(start = 10.dp))
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { lead(if (on) look.accent else look.text) }
+            Words(label, ink(Sizes.BODY, if (plays) look.accent else look.text, if (on) STRONG else PLAIN), Modifier.weight(1f).padding(start = 10.dp))
             if (plays) PlaysSign(Modifier.padding(start = 8.dp))
         }
     }
@@ -320,17 +311,8 @@ private fun SideItem(label: String, names: Boolean, on: Boolean, onClick: () -> 
 @Composable
 private fun ListItem(app: PcApp, it: KeptItem, on: Boolean, plays: Boolean, onClick: () -> Unit) =
     SideItem(it.item.title, false, on, onClick, { app.browse.menu.open(it.item) }, TAG_SIDE_LIST, plays) { _ ->
-        Art(it.item.image, Modifier.then(if (plays) Modifier.playsRing(LocalLook.current.accent) else Modifier).size(28.dp), RoundedCornerShape(6.dp), px = 160)
+        Art(it.item.image, Modifier.then(if (plays) Modifier.testTag(TAG_PLAYS).playsRing(LocalLook.current.accent, 9.dp) else Modifier).size(28.dp), RoundedCornerShape(6.dp), px = 160)
     }
-
-/** The place the playing song is from; null: nothing plays, or it says none. */
-internal fun PlayerState.playsFrom(): String? = context.uri?.takeIf { track != null && it.isNotEmpty() }
-
-/** Whether the place [uri] is the liked songs, whoever's list it is. */
-internal fun likedPlace(uri: String) = uri == Keeps.LIKED || uri.endsWith(":collection") || uri == UnifiedPlaylists.URI_PREFIX + UnifiedPlaylists.LIKED_ID
-
-/** Whether what plays is from this list. */
-internal fun KeptItem.plays(from: String?): Boolean = from != null && (item.uri == from || shared != null && UnifiedPlaylists.URI_PREFIX + shared == from)
 
 internal const val TAG_PLAYS = "pc_side_plays"
 
@@ -343,12 +325,4 @@ internal fun PlaysSign(modifier: Modifier = Modifier) {
         val gap = (size.width - 3 * w) / 2f
         floatArrayOf(0.55f, 0.95f, 0.72f).forEachIndexed { i, k -> drawRoundRect(ink, Offset(i * (w + gap), size.height * (1f - k)), Size(w, size.height * k), CornerRadius(w / 2f)) }
     }
-}
-
-/** The same round a cover that stands alone. */
-private fun Modifier.playsRing(ink: Color) = testTag(TAG_PLAYS).drawWithContent {
-    drawContent()
-    val w = 2.dp.toPx()
-    val r = 9.dp.toPx()
-    drawRoundRect(ink, Offset(-w * 1.5f, -w * 1.5f), Size(size.width + 3 * w, size.height + 3 * w), CornerRadius(r), style = Stroke(w))
 }

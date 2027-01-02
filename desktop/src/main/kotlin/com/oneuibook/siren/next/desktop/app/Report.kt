@@ -66,4 +66,4 @@ private fun PcApp.outputLine(): String = "${outputs.all.size} outputs, " + if (o
 
 private fun PcApp.soloistLine(): String = listOfNotNull(soloist.step.name.lowercase(), soloist.trouble?.let { "${it.kind.name.lowercase()} ${it.number}" }, if (device.hifi) "in use" else null, if (soloist.outputRefused) "did not start with the picked output" else null, if (soloist.on && !soloist.ready) soloist.looked else null,
     soloist.refused?.let { (what, why) -> "${what.name.lowercase()}: ${why.kind.name.lowercase()} ${why.number}" },
-    soloist.version?.number, soloist.daysLeft?.let { "$it days left" }, soloist.programs?.let { "program files ${it.all}, not signed by Spotify ${it.strange}" }, soloist.lastTier).joinToString()
+    soloist.version?.number, soloist.daysLeft?.let { "$it days left" }, soloist.programs?.let { "program files ${it.all}, not signed by Spotify ${it.strange}" }, soloist.lastTier, if (soloist.on && soloist.evened) "loudness evened by Spotify" else null).joinToString()

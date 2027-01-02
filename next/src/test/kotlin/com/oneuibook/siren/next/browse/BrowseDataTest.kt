@@ -375,6 +375,40 @@ class BrowseDataTest {
         assertEquals(2, f.sent.count { it == "GET /me/tracks?limit=50" })
     }
 
+    /** A like made while the whole list is being read (its first time takes a minute and more) is not undone by that list. */
+    @Test fun aLikeMadeWhileTheListIsReadStays() {
+        val f = Fixtures("like_meanwhile")
+        for (w in listOf("PUT" to "new", "DELETE" to "old")) f.ok("${w.first} /me/library?uris=spotify%3Atrack%3A${w.second}", "{}")
+        var once = true
+        f.answers["/me/tracks?limit=50"] = {
+            // (Spotify has made its page; the finger is faster than the page)
+            if (once) { once = false; f.model.liked.set("new", true); f.model.liked.set("old", false) }
+            com.oneuibook.siren.next.spotify.HttpResponse(200, Fixtures.saved(Fixtures.track("old", "Old", "X"), Fixtures.track("t1", "One", "X")))
+        }
+        f.model.liked.check(listOf("t1"))
+        assertTrue("the list was read", f.model.liked.isLiked("t1") && f.model.liked.whole.value)
+        assertTrue("liked meanwhile", f.model.liked.isLiked("new"))
+        assertFalse("taken back meanwhile", f.model.liked.isLiked("old"))
+    }
+
+    /** An album saved on its page is saved wherever else it is asked about, and is in the library's list. */
+    @Test fun anAlbumSavedOnItsPageIsSavedEverywhere() {
+        val f = Fixtures("save2")
+        val a = Fixtures.album("b9", "Nine", "C")
+        f.ok(SavedLists.ALBUMS, Fixtures.saved(Fixtures.album("b1", "One", "X"), key = "album"))
+        f.ok("/albums/b9", a.toString())
+        for (w in listOf("PUT", "DELETE")) f.ok("$w /me/library?uris=spotify%3Aalbum%3Ab9", "{}")
+        assertFalse(SavedLists.albumSaved(f.spotify, "b9"))
+        f.spotify.get("/albums/b9")
+        // (Spotify's own list has it from then on, for the page that asks again)
+        f.ok(SavedLists.ALBUMS, Fixtures.saved(a, Fixtures.album("b1", "One", "X"), key = "album"))
+        f.spotify.change("PUT", "/me/library?uris=spotify%3Aalbum%3Ab9")
+        assertTrue(SavedLists.albumSaved(f.spotify, "b9"))
+        f.ok(SavedLists.ALBUMS, Fixtures.saved(Fixtures.album("b1", "One", "X"), key = "album"))
+        f.spotify.change("DELETE", "/me/library?uris=spotify%3Aalbum%3Ab9")
+        assertFalse(SavedLists.albumSaved(f.spotify, "b9"))
+    }
+
     @Test fun refusedLikeIsPutBack() {
         val f = Fixtures("like2")
         f.model.liked.set("t9", true)

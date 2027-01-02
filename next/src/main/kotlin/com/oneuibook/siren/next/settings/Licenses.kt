@@ -37,9 +37,11 @@ object Licenses {
     const val PAGE = "license:"
     /** The libraries of the watch app, there when that is inside this one. */
     const val WATCH = "NOTICES-watch.txt"
+    /** What the Linux runtime for Soloist is and what is changed in it (soloist-runtime/glibc/prepare.py writes it), there when that is inside. */
+    const val RUNTIME = "soloist-runtime.txt"
 
     /** Siren's own first, then the list of what is in it, then the shared licences; a file not named here comes last. */
-    private val ORDER = listOf("Siren-MIT.txt", "NOTICES.txt", WATCH, "GPL-3.0.txt", "Apache-2.0.txt", "MPL-2.0.txt")
+    private val ORDER = listOf("Siren-MIT.txt", "NOTICES.txt", WATCH, "GPL-3.0.txt", "Apache-2.0.txt", "MPL-2.0.txt", RUNTIME, "LGPL-2.1.txt")
 
     fun files(ctx: Context): List<String> =
         ctx.assets.list(DIR).orEmpty().sortedWith(compareBy({ ORDER.indexOf(it).let { i -> if (i < 0) ORDER.size else i } }, { it }))
@@ -51,6 +53,10 @@ object Licenses {
         "GPL-3.0.txt" -> "GNU General Public License 3.0"
         "Apache-2.0.txt" -> "Apache License 2.0"
         "MPL-2.0.txt" -> "Mozilla Public License 2.0"
+        RUNTIME -> "Linux runtime (glibc, libgcc_s, libatomic)"
+        "LGPL-2.1.txt" -> "GNU Lesser General Public License 2.1"
+        "glibc.txt" -> "The GNU C Library (glibc)"
+        "libgcc-libatomic.txt" -> "GCC (libgcc_s, libatomic)"
         else -> if (file.startsWith("onnxruntime")) "ONNX Runtime" else file.removeSuffix(".txt")
     }
 

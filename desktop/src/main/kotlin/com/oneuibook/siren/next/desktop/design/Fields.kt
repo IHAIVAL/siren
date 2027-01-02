@@ -116,15 +116,6 @@ internal fun KeyName(name: String, ink: Color = LocalLook.current.text2, ground:
 internal fun <T> Segments(all: List<Pair<T, String>>, now: T?, modifier: Modifier = Modifier, pick: (T) -> Unit) {
     val look = LocalLook.current
     val at = all.indexOfFirst { it.first == now }
-    if (Zn.a) {
-        Row(modifier.fillMaxWidth().height(Sizes.CONTROL.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            for ((t, name) in all) {
-                val on = t == now
-                Box(Modifier.padding(end = 18.dp).fillMaxHeight().hit({ pick(t) }).semantics { selected = on }, contentAlignment = Alignment.Center) { Words(name, ink(15f, if (on) look.text else look.text.copy(alpha = 0.5f), STRONG)) }
-            }
-        }
-        return
-    }
     Box(modifier.fillMaxWidth().height(Sizes.CONTROL.dp).background(look.text.copy(alpha = if (look.dark) 0.10f else 0.06f), SquircleShape).padding(2.dp)) {
         // (the first one picked has nowhere to come from)
         if (at >= 0) Raised(at, all.size)
@@ -171,9 +162,9 @@ internal fun <T> Tabs(all: List<Pair<T, String>>, now: T?, modifier: Modifier = 
 @Composable
 internal fun Chip(name: String, on: Boolean, modifier: Modifier = Modifier, lead: (@Composable () -> Unit)? = null, end: (@Composable () -> Unit)? = null, sides: Int = 11, onClick: () -> Unit) {
     val look = LocalLook.current
-    Row(modifier.height(28.dp).hit(onClick, mark = Mark.BUTTON).semantics { selected = on }.background(if (Zn.q) Color.Transparent else if (on) look.text else look.soft, SquircleShape).padding(horizontal = (if (Zn.q) 7 else sides).dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(28.dp).hit(onClick, mark = Mark.BUTTON).semantics { selected = on }.background(if (on) look.text else look.soft, SquircleShape).padding(horizontal = sides.dp), verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) { lead(); Spacer(Modifier.width(6.dp)) }
-        Words(name, if (Zn.q) ink(13.5f, if (on) look.text else look.text.copy(alpha = 0.55f), if (on) STRONG else PLAIN) else ink(13f, if (on) look.bg else look.text))
+        Words(name, ink(13f, if (on) look.bg else look.text))
         if (end != null) { Spacer(Modifier.width(5.dp)); end() }
     }
 }

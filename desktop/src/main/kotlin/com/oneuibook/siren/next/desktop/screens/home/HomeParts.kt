@@ -38,8 +38,9 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseActions
+import com.oneuibook.siren.next.browse.cardLine
 import com.oneuibook.siren.next.browse.BrowseItem
-import com.oneuibook.siren.next.browse.Icon
+import com.oneuibook.siren.next.browse.LikedTile
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.MixArt
@@ -90,7 +91,7 @@ internal fun HomeUse.Cards(title: String, l: List<BrowseItem>?, all: (() -> Unit
 
 /** One of them; ▶ where it can be played as it stands. */
 @Composable
-internal fun HomeUse.ItemCard(x: BrowseItem, size: Float, line: String = x.subtitle, play: (() -> Unit)? = playOf(app, a, x), open: () -> Unit) {
+internal fun HomeUse.ItemCard(x: BrowseItem, size: Float, line: String = cardLine(x), play: (() -> Unit)? = playOf(app, a, x), open: () -> Unit) {
     val m = app.browse
     CoverCard(x.title, if (x.isArtist) "" else line, x.image, size, round = x.isArtist, marks = if (!marks || x.isArtist) emptyList() else listOfNotNull(UnifiedLibrary.markOf(x)), menu = { m.menu.open(x) }, play = play, onClick = open)
 }
@@ -171,11 +172,6 @@ internal fun HomeUse.Tiles(l: List<BrowseItem>?) {
 }
 
 private const val FOUR = 760f
-
-/** The liked songs' picture: a white heart on red. */
-@Composable
-internal fun LikedTile(modifier: Modifier, heart: Int) =
-    Box(modifier.background(Brush.linearGradient(listOf(Color(0xFFE92D44), Color(0xFFFF7A50)))), contentAlignment = Alignment.Center) { Icon(BIcon.HEART_FILL, Color.White, Modifier.size(heart.dp)) }
 
 @Composable
 private fun TileArt(x: BrowseItem) {

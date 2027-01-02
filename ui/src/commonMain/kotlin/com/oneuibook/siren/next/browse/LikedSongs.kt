@@ -90,7 +90,7 @@ class LikedSongs(
     /** Signed out: nothing is known any more. */
     fun forget() {
         generation++
-        dropped.clear()
+        dropped.clear(); meanwhile.clear()
         _ids.value = emptySet(); _whole.value = false; listAt = 0L; listTotal = -1; listHead = ""; prefs?.edit()?.remove(PREF)?.apply()
         slow.execute { list.forget() }
     }
@@ -104,6 +104,7 @@ class LikedSongs(
      */
     fun drop(id: String) {
         dropped += id
+        meanwhile[id] = false
         if (id !in _ids.value) return
         _ids.value = _ids.value - id
         io.execute { save() }
@@ -114,6 +115,12 @@ class LikedSongs(
      * knows of the take-back. Only the whole list read anew likes one again.
      */
     private val dropped = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Likes and take-backs made while the list is being read: its pages were asked for before them (the first time a whole
+     * minute before), so they stand against what it says.
+     */
+    private val meanwhile = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
     /**
      * The app's own likes still waiting to go to Spotify, by track id (true like, false take-back), or null: a read of
@@ -128,7 +135,7 @@ class LikedSongs(
         if (new.isEmpty()) return
         val q = waiting?.all().orEmpty()
         val h = held
-        val liked = new.filter { it !in dropped && (q[it] ?: h?.invoke(it)) != false }
+        val liked = new.filter { it !in dropped && meanwhile[it] != false && (q[it] ?: h?.invoke(it)) != false }
         if (liked.isEmpty()) return
         _ids.value = _ids.value + liked
         io.execute { save() }
@@ -154,6 +161,7 @@ class LikedSongs(
      */
     private fun readList() {
         val g = generation
+        meanwhile.clear()
         val firstTime = listAt == 0L
         val r = list.read({ generation != g }, { page -> if (generation == g) learn(page.map { it.optString("id") }.filter { it.isNotEmpty() }) },
             if (firstTime) FIRST_REST_MS else 0L) ?: return
@@ -198,6 +206,7 @@ class LikedSongs(
     fun set(trackId: String, like: Boolean, done: (Boolean) -> Unit = {}) {
         val was = isLiked(trackId)
         if (like) dropped -= trackId
+        meanwhile[trackId] = like
         _ids.value = if (like) _ids.value + trackId else _ids.value - trackId
         val q = waiting
         if (q != null && (q.limited() || q.pending(trackId) != null)) {
@@ -209,7 +218,10 @@ class LikedSongs(
         io.execute {
             val r = runCatching { send(trackId, like) }
             val limited = (r.exceptionOrNull() as? com.oneuibook.siren.next.spotify.ApiError)?.code == 429
-            if (!(r.isSuccess || (limited && q != null))) _ids.value = if (was) _ids.value + trackId else _ids.value - trackId
+            if (!(r.isSuccess || (limited && q != null))) {
+                meanwhile -= trackId
+                _ids.value = if (was) _ids.value + trackId else _ids.value - trackId
+            }
             save()
             if (limited && q != null) q.add(trackId, like, say = true)
             done(r.isSuccess || (limited && q != null))
@@ -220,8 +232,9 @@ class LikedSongs(
     private fun withWaiting(read: Set<String>, shown: Set<String>): Set<String> {
         val q = waiting
         val h = held
-        if (q == null && h == null) return read
         var out: Set<String> = read
+        for ((id, on) in meanwhile) out = if (on) out + id else out - id
+        if (q == null && h == null) return out
         for (id in shown + read) (q?.pending(id) ?: h?.invoke(id))?.let { out = if (it) out + id else out - id }
         return out
     }

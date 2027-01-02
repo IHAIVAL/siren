@@ -5,10 +5,12 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.os.Looper
 import com.oneuibook.siren.next.local.LocalVoice
+import com.oneuibook.siren.next.local.SongOut
 import com.oneuibook.siren.next.output.SignalFacts.Offer
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 /** Android's side of 유선 무손실 made up: a USB device [usb] with [offers], what was asked of it in [log]. */
 internal class FakeWired(@Volatile var usb: Int? = 7, @Volatile var offers: List<Offer> = RHODIUM, val log: MutableList<String> = CopyOnWriteArrayList()) : WiredLossless.Phone {
@@ -41,6 +43,20 @@ internal class FakeWired(@Volatile var usb: Int? = 7, @Volatile var offers: List
             prefs.edit().putBoolean(WiredLossless.PREF, on).commit()
             if (phone != null) ownSessions()
             WiredLossless.start(phone, prefs, here, changed)
+            quiet()
+        }
+
+        /**
+         * The on-device songs' output has one thread for the whole run of tests: once a test before let something sound, it
+         * still looks when the mode is switched on ([SongOut.recheck]), and takes back what a test that plays nothing has
+         * asked for by itself. Here it has looked, and sleeps again. (In the app nobody but that thread asks.)
+         */
+        private fun quiet() {
+            HardwareOut.io.submit {}.get(5, TimeUnit.SECONDS)
+            val output = Thread.getAllStackTraces().keys.filter { it.name == "siren-output" && it.isAlive }
+            val until = System.nanoTime() + 2_000_000_000
+            // (it sounds: it looks many times a second anyway)
+            while (SongOut.rateNow() == 0 && output.any { it.state != Thread.State.WAITING } && System.nanoTime() < until) { Thread.sleep(1); shadowOf(Looper.getMainLooper()).idle() }
         }
 
         /**
@@ -51,8 +67,10 @@ internal class FakeWired(@Volatile var usb: Int? = 7, @Volatile var offers: List
         fun ownSessions() {
             val app = RuntimeEnvironment.getApplication()
             LocalVoice.session(app)
-            val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            repeat(100) { am.generateAudioSessionId() }
+            // (the output keeps the app of the first test that let something sound, and takes its own number from that one)
+            SongOut.attach(app)
+            val first = SongOut::class.java.getDeclaredField("app").apply { isAccessible = true }.get(null) as Context
+            for (c in setOf(app, first)) (c.getSystemService(Context.AUDIO_SERVICE) as AudioManager).let { am -> repeat(100) { am.generateAudioSessionId() } }
         }
 
         /** The switch off and what was asked for taken back, then no such Android: nothing of it stays for the next test. */

@@ -149,6 +149,45 @@ class QueueRowsTest {
         assertEquals(listOf("하나", "둘", "넷"), titles())
     }
 
+    /** What a sweep and the grip do, for who has no finger on the row (the user's spec of 2027-01-02, 33.1). */
+    @Test fun aScreenReaderIsOfferedTheSame() {
+        open()
+        fun offers() = nodes().mapNotNull { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.CustomActions) }.filter { it.isNotEmpty() }
+        fun act(row: Int, name: Int) { offers()[row].first { it.label == act.getString(name) }.action(); settle() }
+        assertEquals(4, offers().size)
+        assertEquals("the first cannot go up", 2, offers().first().size); assertEquals("nor the last down", 2, offers().last().size)
+        act(1, R.string.nav_move_up); act(0, R.string.nav_move_down); act(2, R.string.nav_remove_tab)
+        assertEquals(listOf("move 1 둘 0", "move 0 둘 1", "remove 2 셋"), log)
+    }
+
+    /** A key of a keyboard; Robolectric has no one to take the window out of its touch mode. */
+    private fun key(code: Int, meta: Int = 0) {
+        val root = View::class.java.getMethod("getViewRootImpl").invoke(act.window.decorView)!!
+        root.javaClass.getDeclaredMethod("ensureTouchModeLocally", Boolean::class.javaPrimitiveType).apply { isAccessible = true }.invoke(root, false)
+        for (a in 0..1) act.dispatchKeyEvent(android.view.KeyEvent(0, SystemClock.uptimeMillis(), a, code, 0, meta, 7, 0, 0, android.view.InputDevice.SOURCE_KEYBOARD))
+        settle()
+    }
+    private val alt = android.view.KeyEvent.META_ALT_ON or android.view.KeyEvent.META_ALT_LEFT_ON
+    private fun focus(n: SemanticsNode) { key(android.view.KeyEvent.KEYCODE_SHIFT_LEFT); n.config[androidx.compose.ui.semantics.SemanticsActions.RequestFocus].action!!.invoke(); settle() }
+    private fun focused(words: List<String>) = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }?.let { n -> all(n).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.firstOrNull { it in words } }
+
+    /** Alt with Up or Down: the song goes a place, the keyboard with it; not out of the list, and not another player's. */
+    @Test fun aKeyMovesASong() {
+        com.oneuibook.siren.next.browse.Keys.here = true
+        try {
+            open()
+            val titles = first.map { it.title }
+            val down = android.view.KeyEvent.KEYCODE_DPAD_DOWN; val up = android.view.KeyEvent.KEYCODE_DPAD_UP
+            fun row(t: String) = nodes().last { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.RequestFocus) != null && all(n).any { c -> c.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == t } } }
+            focus(row("둘")); assertEquals("둘", focused(titles))
+            key(down, alt); key(down, alt)
+            assertEquals(listOf("하나", "셋", "넷", "둘"), titles()); assertEquals("둘", focused(titles))
+            key(down, alt); assertEquals("the last stays", 2, log.size)
+            key(up, alt); assertEquals(listOf("하나", "셋", "둘", "넷"), titles()); assertEquals("둘", focused(titles))
+            mine = 0; settle(); key(up, alt); assertEquals("another player's", 3, log.size)
+        } finally { com.oneuibook.siren.next.browse.Keys.here = false }
+    }
+
     @Test fun anotherPlayersListIsNotEdited() {
         mine = 0
         open()

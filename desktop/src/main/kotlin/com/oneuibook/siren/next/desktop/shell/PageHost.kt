@@ -25,8 +25,11 @@ import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.BrowseMode
+import com.oneuibook.siren.next.browse.ExploreFit
 import com.oneuibook.siren.next.browse.ExplorePage
+import com.oneuibook.siren.next.browse.LocalExploreFit
 import com.oneuibook.siren.next.browse.Images
+import com.oneuibook.siren.next.browse.Keeps
 import com.oneuibook.siren.next.browse.LocalBrowseActions
 import com.oneuibook.siren.next.browse.LocalItemMenu
 import com.oneuibook.siren.next.browse.LocalLook
@@ -49,10 +52,11 @@ import com.oneuibook.siren.next.browse.YtmHome
 import com.oneuibook.siren.next.browse.nowPlaying
 import com.oneuibook.siren.next.browse.rememberWash
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.screens.home.HomeScreen
-import com.oneuibook.siren.next.desktop.screens.library.Keeps
 import com.oneuibook.siren.next.desktop.screens.library.LibraryScreen
+import com.oneuibook.siren.next.desktop.screens.library.route
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPcScreen
 import com.oneuibook.siren.next.desktop.screens.preview.PreviewScreen
@@ -132,11 +136,14 @@ private fun Root(app: PcApp, a: com.oneuibook.siren.next.browse.BrowseActions, t
     when (tab) {
         Tab.HOME -> HomeScreen(app, a, w)
         Tab.EXPLORE -> shared {
-            when (m.mode) {
-                BrowseMode.UNIFIED -> UnifiedExplore.Page(m, a, it)
-                BrowseMode.LOCAL -> LocalPages.Root(m, a, tab, it)
-                BrowseMode.YTM -> YtmHome.Root(m, a, tab, it)
-                BrowseMode.SPOTIFY -> ExplorePage(m, a, it, m.refresh)
+            // (by the window's width, as on a tablet, only two cards stood beside each other in the page)
+            CompositionLocalProvider(LocalExploreFit provides EXPLORE) {
+                when (m.mode) {
+                    BrowseMode.UNIFIED -> UnifiedExplore.Page(m, a, it)
+                    BrowseMode.LOCAL -> LocalPages.Root(m, a, tab, it)
+                    BrowseMode.YTM -> YtmHome.Root(m, a, tab, it)
+                    BrowseMode.SPOTIFY -> ExplorePage(m, a, it, m.refresh)
+                }
             }
         }
         Tab.PREVIEW -> PreviewScreen(app, a)
@@ -152,3 +159,4 @@ private fun Root(app: PcApp, a: com.oneuibook.siren.next.browse.BrowseActions, t
 }
 
 private val HEAD = PageHead(avatar = false)
+private val EXPLORE = ExploreFit(Sizes.EXPLORE_CARD, Sizes.SECTION)

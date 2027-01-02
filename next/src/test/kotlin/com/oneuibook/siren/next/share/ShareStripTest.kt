@@ -41,6 +41,13 @@ class ShareStripTest {
         assertEquals("as high as there is", 340f * ShareCard.W / 1920f, StripRow.width(411f, 340f, 1920), 0.001f)
     }
 
+    /** The copy the screen draws ([Seen]) is as wide as its place in the row, to a pixel: no blur, and nothing to spare. */
+    @Test fun aCopyIsAsWideAsItsPlace() {
+        val d = 2.475f
+        for (room in listOf(170f, 391f, 411f, 640f)) for (tall in listOf(180f, 250f, 340f)) for (h in listOf(540, 970, 1350, 1920, ShareCard.CARD_MAX))
+            assertEquals("$room x $tall, $h", (StripRow.width(room, tall, h) * d).coerceAtMost(ShareCard.W.toFloat()), Seen(((room - 2 * StripRow.PEEK) * d).toInt(), (tall * d).toInt()).wide(h).toFloat(), 1.5f)
+    }
+
     /** A clock that does not run: what is asked here is where it goes. */
     private val scope = CoroutineScope(Dispatchers.Unconfined + Job() + object : androidx.compose.runtime.MonotonicFrameClock {
         override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R = kotlinx.coroutines.awaitCancellation()

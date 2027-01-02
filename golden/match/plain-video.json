@@ -1,0 +1,804 @@
+{
+ "format": 1,
+ "area": "match",
+ "topic": "plain-video",
+ "kotlin": "siren_match::plain::video (the video taken)",
+ "cases": [
+  {
+   "name": "a lyric video of its length",
+   "in": {
+    "want": {
+     "title": "ライラック",
+     "artist": "Mrs. GREEN APPLE",
+     "durationMs": 288000
+    },
+    "found": [
+     {
+      "id": "QjrkrVmC-8M",
+      "title": "Mrs. GREEN APPLE「ライラック」Official Music Video",
+      "owner": "Mrs. GREEN APPLE",
+      "seconds": 304,
+      "snippet": "ＴＶアニメ『忘却バッテリー』オープニング・テーマ Digital Single ライラック 2024年4月12日(金)リリース ...",
+      "artistBadge": true
+     },
+     {
+      "id": "NH21FTlVPes",
+      "title": "Mrs. GREEN APPLE – ライラック【LIVE from ゼンジン未到とヴェルトラウム〜銘銘編〜】",
+      "owner": "Mrs. GREEN APPLE",
+      "seconds": 309,
+      "snippet": "スタジアムツアー『Mrs. GREEN APPLE ゼンジン未到とヴェルトラウム〜銘銘編〜』から、「ライラック」のライブ映像を公開！",
+      "artistBadge": true
+     },
+     {
+      "id": "h6nw80wB3Us",
+      "title": "MRS. GREEN APPLE - ライラック(LILAC, 라일락) [가사/발음/한글자막]",
+      "owner": "세네모",
+      "seconds": 289,
+      "snippet": "원곡 링크 - https://www.youtube.com/watch?v=DO_aopUeFnw 가장 마지막 가사는 愛してる가 아니라 愛せてる입니다 \"사랑하고 ..."
+     },
+     {
+      "id": "a-0M7-gTVKQ",
+      "title": "Mrs. GREEN APPLE – ライラック(第66回 輝く！日本レコード大賞受賞曲)【LIVE from “Harmony”】",
+      "owner": "Mrs. GREEN APPLE",
+      "seconds": 315,
+      "snippet": "Mrs. GREEN APPLE ライラック https://lnk.to/mga_Lilac 2024年10月から11月にかけてKアリーナ横浜で10公演開催、合計約20万 ...",
+      "artistBadge": true
+     },
+     {
+      "id": "3vQkWyUWWj4",
+      "title": "Mrs. GREEN APPLE -【本家】若井滉斗ライラック弾いてみた",
+      "owner": "Mrs. GREEN APPLE",
+      "seconds": 305,
+      "snippet": "Mrs. GREEN APPLE「ライラック」Official Music Video https://youtu.be/QjrkrVmC-8M Mrs. GREEN APPLE「",
+      "artistBadge": true
+     },
+     {
+      "id": "D5l5MmhK158",
+      "title": "FNS歌謡祭:Mrs. GREEN APPLE／ライラック",
+      "owner": "大森元貴の眉毛",
+      "seconds": 289
+     },
+     {
+      "id": "jO5UcBc2IGw",
+      "title": "🪻불안투성이인 나날이라도 사랑해 볼게ღ : Mrs. GREEN APPLE(미세스 그린애플) - 라일락 (ライラック, Lilac) [가사/해석/번역] | 망각 배터리",
+      "owner": "앵이。",
+      "seconds": 295,
+      "snippet": "애니메이션 「망각 배터리 (忘却バッテリー)」 OP곡인 Mrs. GREEN APPLE - ライラック (2024) 입니다. 라일락  의 꽃말은 ..."
+     },
+     {
+      "id": "b-RGPqVzHUw",
+      "title": "Mrs. GREEN APPLE - 01. ライラック from Studio Session Live #3",
+      "owner": "Mrs. GREEN APPLE",
+      "seconds": 308,
+      "snippet": "Vocal：Motoki Ohmori E.Guitar, Chorus：Hiloto Wakai A. Piano, Chorus：Ryoka Fujisawa Arranged",
+      "artistBadge": true
+     },
+     {
+      "id": "Bbzj9MlWSdM",
+      "title": "Mrs. GREEN APPLE - Lilac ミセス・グリーン・アップル - ライラック",
+      "owner": "trend ing second",
+      "seconds": 289
+     },
+     {
+      "id": "AGAslmJCntI",
+      "title": "Mrs. GREEN APPLE - ライラック | 初めての反応",
+      "owner": "QoFyReacts",
+      "seconds": 392,
+      "snippet": "#reaction #mrsgreenapple\nオリジナル動画: https://youtu.be/NH21FTlVPes?si=XMIPiExQxlkWUuwq\n\n私のリアクシ"
+     },
+     {
+      "id": "AkEl2dAb95w",
+      "title": "【歌詞付き】ライラック - Mrs. GREEN APPLE",
+      "owner": "music　【歌詞付き】",
+      "seconds": 292,
+      "snippet": "歌詞付き #ライラック #mrsgreenapple 高評価、チャンネル登録もよろしくお願いします。 コメントもお待ちしています。"
+     },
+     {
+      "id": "Bcy8yp6iYGI",
+      "title": "TVアニメ『忘却バッテリー』ノンクレジットオープニング映像｜Mrs. GREEN APPLE「ライラック」",
+      "owner": "KADOKAWAanime",
+      "seconds": 91,
+      "snippet": "TVアニメ『忘却バッテリー』2024年4月9日（火）深夜24時よりテレ東系列にて放送中！ Prime Videoにて毎週火曜 放送直後より ..."
+     }
+    ]
+   },
+   "out": {
+    "take": "h6nw80wB3Us"
+   }
+  },
+  {
+   "name": "the artist's own video of its length before a lyric video",
+   "in": {
+    "want": {
+     "title": "Bling-Bang-Bang-Born",
+     "artist": "Creepy Nuts",
+     "durationMs": 169000
+    },
+    "found": [
+     {
+      "id": "mLW35YMzELE",
+      "title": "Creepy Nuts「Bling-Bang-Bang-Born」×TV Anime「マッシュル-MASHLE-」　Collaboration Music Video",
+      "owner": "Creepy Nuts",
+      "seconds": 173,
+      "snippet": "「Bling-Bang-Bang-Born」 (2024.1.7.Digital Release)\nTV Anime「MASHLE：MAGIC AND MUSCLES The Di",
+      "artistBadge": true
+     },
+     {
+      "id": "H6FUBWGSOIc",
+      "title": "Creepy Nuts - Bling‐Bang‐Bang‐Born / THE FIRST TAKE",
+      "owner": "THE FIRST TAKE",
+      "seconds": 204,
+      "snippet": "THE FIRST TAKE is a YouTube Channel dedicated to filming musicians and singers performing "
+     },
+     {
+      "id": "1c8SdWhUXP0",
+      "title": "Creepy Nuts - Bling-Bang-Bang-Born | OPテーマ「Mashle: Magic and Muscles Season 2」",
+      "owner": "CDPRR",
+      "seconds": 169,
+      "snippet": "Creepy Nuts performs the intro theme song \"Bling-Bang-Bang-Born\" for TV anime series \"Mash"
+     },
+     {
+      "id": "DxeJ9dhy7_M",
+      "title": "BOYNEXTAGE | 'Bling-Bang-Bang-Born' Stage CAM @ ‘KNOCK ON Vol.1’ ENCORE IN JAPAN",
+      "owner": "BOYNEXTDOOR",
+      "seconds": 242,
+      "snippet": "BOYNEXTDOOR TOUR 'KNOCK ON Vol.1' ENCORE IN JAPAN #BOYNEXTDOOR #보이넥스트도어 #BND #명재현 #이한 #운학 ",
+      "artistBadge": true
+     },
+     {
+      "id": "CjlZpiFPX8Q",
+      "title": "Creepy Nuts - Bling-Bang-Bang-Born (Lyrics)",
+      "owner": "Dan Music",
+      "seconds": 170,
+      "snippet": "Creepy Nuts - Bling-Bang-Bang-Born Lyrics 歌詞 MASHLE: MAGIC AND MUSCLES Season 2 - Opening "
+     },
+     {
+      "id": "zrOtdQLV10c",
+      "title": "Creepy Nuts \"Bling-Bang-Bang-Born\" Performance | 2025 Crunchyroll Anime Awards",
+      "owner": "Crunchyroll",
+      "seconds": 184,
+      "snippet": "Creepy Nuts performs the opening theme of Mashle: Magic & Muscles \"Bling-Bang-Bang-Born\" a"
+     },
+     {
+      "id": "5NzfqW_Yt6Y",
+      "title": "Bling-Bang-Bang-Born (Official Music Video)",
+      "owner": "TheAnimeMen",
+      "seconds": 167,
+      "snippet": "Creepy Nuts - Bling-Bang-Bang-Born (Music Video) Stream \"Bling-Bang-Bang-Born\" by Creepy N"
+     },
+     {
+      "id": "bxiS3EGrNlc",
+      "title": "【AKUGETSU】 Creepy Nuts ｢Bling-Bang-Bang-Born｣ Cover",
+      "owner": "악월 AKUGETSU",
+      "seconds": 173,
+      "snippet": "✔ About this song\n\n ♪ Title : Bling-Bang-Bang-Born\n ♪ Original : Creepy Nuts (https://yout",
+      "artistBadge": true
+     },
+     {
+      "id": "lRDaREIDxEg",
+      "title": "【English Lyric Video】Creepy Nuts - Bling-Bang-Bang-Born",
+      "owner": "Creepy Nuts",
+      "seconds": 169,
+      "snippet": "Streaming/Download：https://smar.lnk.to/0AM0sn A Guide To Creepy Nuts - https://www.youtube",
+      "artistBadge": true
+     },
+     {
+      "id": "79AJUGGOH-4",
+      "title": "【Live】Creepy Nuts - Bling-Bang-Bang-Born(Live at 国立代々木競技場 第一体育館)",
+      "owner": "Creepy Nuts",
+      "seconds": 173,
+      "snippet": "Live at 国立代々木競技場 第一体育館 on June 16,2024 □CD/Download/Streaming : https://smar.lnk.to/xmKdas",
+      "artistBadge": true
+     },
+     {
+      "id": "210R0ozmLwg",
+      "title": "MASHLE: MAGIC AND MUSCLES The Divine Visionary Candidate Exam Arc |Creepy Nuts「Bling-Bang-Bang-Born」",
+      "owner": "アニプレックス チャンネル",
+      "seconds": 91,
+      "snippet": "◆MASHLE Season 2 Opening\nCreepy Nuts「Bling-Bang-Bang-Born」\n（Creepy Nuts - Official YouTube"
+     },
+     {
+      "id": "T1Pft3-9jm0",
+      "title": "Creepy Nuts - Bling bang bang born [가사/발음/해석]",
+      "owner": "지구의 가사집 [J-POP]",
+      "seconds": 170,
+      "snippet": "TJ : 68950 / 금영 : 75920 마슐 신각자 후보 선발 시험 OP 원곡 : https://www.youtube.com/watch?v=Jg73p9udbA"
+     }
+    ]
+   },
+   "out": {
+    "take": "lRDaREIDxEg"
+   }
+  },
+  {
+   "name": "the live take that was asked for",
+   "in": {
+    "want": {
+     "title": "Hotel California - Live On MTV, 1994",
+     "artist": "Eagles",
+     "durationMs": 433000
+    },
+    "found": [
+     {
+      "id": "MEpI7t22DVo",
+      "title": "Hotel California   The Eagles MTV Unplugged, 1994 on Vimeo",
+      "owner": "Steve Cob",
+      "seconds": 417
+     },
+     {
+      "id": "z0LAZGDE2Pw",
+      "title": "Hotel California (Live On MTV, 1994)",
+      "owner": "MetalFan_353",
+      "seconds": 433,
+      "snippet": "1994 (C) UMG Inc. & Eagles Recording Co."
+     },
+     {
+      "id": "M7-Kh2mTE0U",
+      "title": "Hotel California | Eagles | Live 1994 | [MV Lyrics + Vietsub]",
+      "owner": "Thành Nguyễn",
+      "seconds": 433,
+      "snippet": "Hotel California của Eagles là một trong những ca khúc huyền thoại và bí ẩn nhất lịch sử r"
+     },
+     {
+      "id": "MIZ9rjZ-XMM",
+      "title": "Eagles - Hotel California (1994 K2HD Mastering Audio)",
+      "owner": "Jaime Olivares",
+      "seconds": 427
+     },
+     {
+      "id": "09839DpTctU",
+      "title": "Eagles - Hotel California (Live 1977) (Official Video) [HD]",
+      "owner": "Eagles",
+      "seconds": 405,
+      "snippet": "HD Remastered Official Music Video for \"Hotel California\" (Live from the Capital Centre in",
+      "artistBadge": true
+     },
+     {
+      "id": "k4HWjQNN1K8",
+      "title": "Eagles - Hotel California (Live on MTV 1994)",
+      "owner": "pianto",
+      "seconds": 435,
+      "snippet": "네트웍플레이어 : Aurender n100h DAC : Mytek Brooklyn DAC+ Amp : Naim nac202, nap200, hicap, napsc"
+     },
+     {
+      "id": "h7XjAbkU5sI",
+      "title": "Hotel California Live Unplugged   Eagles  1994 MTV Live NPO RADIO 2 TOP 2000 2026 nummer 3",
+      "owner": "Soul2Soul",
+      "seconds": 428,
+      "snippet": "On a dark desert highway Cool wind in my hair Warm smell of colitas Rising up through the "
+     },
+     {
+      "id": "k7KXngB9pt0",
+      "title": "Hotel California - Eagles | Full Live - MTV Unplugged 1994 (HD)",
+      "owner": "Classic Music Library",
+      "seconds": 3191,
+      "snippet": "Hotel California - Eagles | 1994 MTV Live (HD) Eagles | Hotel California - Live - 1994 (HD"
+     },
+     {
+      "id": "atCX_aEEpVA",
+      "title": "Hotel California - Eagles, Farewell Tour I, Live From Melbourne, November 2004",
+      "owner": "Music Video Concert",
+      "seconds": 542,
+      "snippet": "Hotel California - Eagles, Farewell Tour I, Live From Melbourne Singer : Don Henley Farewe"
+     },
+     {
+      "id": "NfL0ZZTbqjA",
+      "title": "Eagles - Hotel California(Live On MTV, 1994)",
+      "owner": "Kyeongsik",
+      "seconds": 430
+     },
+     {
+      "id": "4-kF-wgTHfo",
+      "title": "Eagles - Love Will Keep Us Alive (Live on MTV 1994) (Official Video) [4K]",
+      "owner": "Eagles",
+      "seconds": 248,
+      "snippet": "4K Remastered Official Music Video for \"Love Will Keep Us Alive\" performed by the Eagles f",
+      "artistBadge": true
+     },
+     {
+      "id": "IhM_pvVqLis",
+      "title": "Eagles “Hotel California” Live Performance 1994 – Ultimate Acoustic Reunion (HD 1994 MTV)",
+      "owner": "Retro Music Vault",
+      "seconds": 411,
+      "snippet": "Relive the iconic moment when the Eagles reunited for their legendary live acoustic perfor"
+     }
+    ]
+   },
+   "out": {
+    "take": "k4HWjQNN1K8"
+   }
+  },
+  {
+   "name": "the artist's music video, longer than the song",
+   "in": {
+    "want": {
+     "title": "青のすみか",
+     "artist": "Tatsuya Kitani",
+     "durationMs": 196000
+    },
+    "found": [
+     {
+      "id": "zuoVd2QNxJo",
+      "title": "青のすみか / キタニタツヤ - Where Our Blue Is / Tatsuya Kitani",
+      "owner": "キタニタツヤ / Tatsuya Kitani",
+      "seconds": 201,
+      "snippet": "TVアニメ『呪術廻戦』「懐玉・玉折」 オープニングテーマ Download / Streaming: https://Tatsuya-Kitani.lnk.to/XWKpO9AY ",
+      "artistBadge": true
+     },
+     {
+      "id": "gcgKUcJKxIs",
+      "title": "TVアニメ『呪術廻戦』第2期「懐玉・玉折」ノンクレジットOPムービー／OPテーマ：キタニタツヤ「青のすみか」｜毎週木曜夜11時56分～MBS/TBS系列全国28局にて放送中!!",
+      "owner": "TOHO animation チャンネル",
+      "seconds": 91,
+      "snippet": "TVアニメ『呪術廻戦』「懐玉・玉折／渋谷事変」 毎週木曜夜11時56分～MBS/TBS系列全国28局にて放送中!! 「懐玉・玉折」OP ..."
+     },
+     {
+      "id": "xWTNnC6rQao",
+      "title": "青のすみか (Acoustic ver.) / キタニタツヤ - Remix Music Video",
+      "owner": "キタニタツヤ / Tatsuya Kitani",
+      "seconds": 204,
+      "snippet": "Streaming / Download : https://Tatsuya-Kitani.lnk.to/5cznwFFIAY Inst : https://piapro.jp/t",
+      "artistBadge": true
+     },
+     {
+      "id": "A2jr18ZbkFc",
+      "title": "Where Our Blue Is (Acoustic Version)",
+      "owner": "キタニタツヤ / Tatsuya Kitani",
+      "seconds": 204,
+      "snippet": "Provided to YouTube by Sony Music Labels Inc. Where Our Blue Is (Acoustic Version) · Tatsu",
+      "artistBadge": true
+     },
+     {
+      "id": "2noL4iAqwrc",
+      "title": "【完整版】咒術迴戰 第二季 OP - キタニタツヤ - 青のすみか『中日字幕』",
+      "owner": "Rain Melody【J-POP】",
+      "seconds": 237,
+      "snippet": "蒼藍所棲#木谷龍也#咒術迴戰第二季【數位發行/ Digital Release】 Date: 2023/07/07 Out Now!"
+     },
+     {
+      "id": "DA1E5Ddo2f4",
+      "title": "キタニタツヤ - 青のすみか / Live at CENTRAL26",
+      "owner": "THE FIRST TAKE 및 CENTRAL",
+      "seconds": 200,
+      "snippet": "４月に横浜で行われた都市型音楽フェス「CENTRAL26」のパフォーマンス映像を公開。 □番組詳細 キタニタツヤ - 青のすみか ..."
+     },
+     {
+      "id": "2c_lHmkOq0E",
+      "title": "Jujutsu Kaisen Season 2 - Opening FULL \"Ao No Sumika\" by Tatsuya Kitani (Lyrics)",
+      "owner": "Jamong",
+      "seconds": 197,
+      "snippet": "Listen on Spotify https://open.spotify.com/playlist/73EZphJapH4YVl2dTBwpXW?si=14264139de2a"
+     },
+     {
+      "id": "i0K40f-6mLs",
+      "title": "キタニタツヤ - 青のすみか / THE FIRST TAKE",
+      "owner": "THE FIRST TAKE",
+      "seconds": 238,
+      "snippet": "「THE FIRST TAKE」は、一発撮りのパフォーマンスを鮮明に切り取るYouTubeチャンネル。 第347回は、作家としても多彩な ..."
+     },
+     {
+      "id": "_1xZh_BV0LI",
+      "title": "키타니 타츠야 - 푸르름이 사는 곳(青のすみか) [가사/발음/해석]",
+      "owner": "지구의 가사집 [J-POP]",
+      "seconds": 197,
+      "snippet": "TJ : 68863 / 금영 : 75831 주술회전 2기 OST 원곡 : https://www.youtube.com/watch?v=Yc5VqWs43Q0."
+     },
+     {
+      "id": "HPtq8YK8fDQ",
+      "title": "青のすみか (Live in Blue) / キタニタツヤ - Where Our Blue Is (Live in Blue) / Tatsuya Kitani",
+      "owner": "キタニタツヤ / Tatsuya Kitani",
+      "seconds": 200,
+      "snippet": "TVアニメ『呪術廻戦』「懐玉・玉折」 オープニングテーマ Download / Streaming: https://Tatsuya-Kitani.lnk.to/XWKpO9AY ",
+      "artistBadge": true
+     },
+     {
+      "id": "ShyYRivPRbg",
+      "title": "[AMV] Jujutsu Kaisen season 2 - OP. 3 FULL | 「青のすみか」Ao No Sumika | Tatsuya Kitani",
+      "owner": "Ikiya",
+      "seconds": 195,
+      "snippet": "Artista: Tatsuya Kitani Canción: 青のすみか (Ao no sumika) Anime: Jujutsu Kaisen | 呪術廻戦 | seaso"
+     },
+     {
+      "id": "ED1zGslwM8o",
+      "title": "【MAD】呪術廻戦 懐玉・玉折(過去編) [青のすみか/キタニタツヤ]",
+      "owner": "a_mi",
+      "seconds": 199,
+      "snippet": "source:「呪術廻戦 懐玉・玉折」「呪術廻戦」「呪術廻戦0」 music:青のすみか/キタニタツヤ #呪術廻戦 #呪術 #jujutsukaisen ..."
+     }
+    ]
+   },
+   "out": {
+    "take": "zuoVd2QNxJo",
+    "longer": true
+   }
+  },
+  {
+   "name": "another take by the artist is not it",
+   "in": {
+    "want": {
+     "title": "唱",
+     "artist": "Ado",
+     "durationMs": 190000
+    },
+    "found": [
+     {
+      "id": "pgXpM4l_MwI",
+      "title": "【Ado】 唱",
+      "owner": "Ado",
+      "seconds": 190,
+      "snippet": "食らっちゃいな‼️  ‍♀️    ‍♂️✨ 2023.9.6 Release「唱」 Streaming & Download https://ado.lnk.to/showID ",
+      "artistBadge": true
+     },
+     {
+      "id": "Igr6jQJEoNs",
+      "title": "【LIVE映像】唱  日本武道館 2023.8.30【Ado】",
+      "owner": "Ado",
+      "seconds": 204,
+      "snippet": "2023年8月30日に行われた全国ツアー 2023 マーズの日本武道館公演での「唱」のライブ映像 Stream full concert here: ...",
+      "artistBadge": true
+     },
+     {
+      "id": "dMmjY9MkT4k",
+      "title": "Ado「唱」歌詞｜漢字・ローマ字・英訳",
+      "owner": "Uta Lab",
+      "seconds": 190,
+      "snippet": "Ado「唱」の歌詞を、かな読み・ローマ字・自然な英訳と一緒に表示します。"
+     },
+     {
+      "id": "_bbNgF2aLfA",
+      "title": "Ado - Show [가사/발음/해석]",
+      "owner": "지구의 가사집 [J-POP]",
+      "seconds": 190,
+      "snippet": "TJ : 68883 / 금영 : 75832 원곡 : https://www.youtube.com/watch?v=vwZAqxL8rgs."
+     },
+     {
+      "id": "WexPwJn0_fo",
+      "title": "Ado - 唱 ｜Cover by 田中れいな",
+      "owner": "れいなアーカイブ",
+      "seconds": 66,
+      "snippet": "田中れいな #ado #show #唱."
+     },
+     {
+      "id": "2mcRmJAs1nc",
+      "title": "Ado『唱』を死に物狂いで歌ってみた。【虹色侍 ずま】(ユニバーサル・スタジオ・ジャパン「ゾンビ・デ・ダンス」新テーマソング)",
+      "owner": "虹色侍にじいろざむらい",
+      "seconds": 191,
+      "snippet": "御本家様 https://www.youtube.com/watch?v=pgXpM4l_MwI ―――――――――― 今回、Negoto ch. 白打音言 さんにカラオケ音源 .",
+      "artistBadge": true
+     },
+     {
+      "id": "jYo4TtNRAsU",
+      "title": "【Ado】唱 Another Story",
+      "owner": "Ado",
+      "seconds": 191,
+      "snippet": "今年もハロウィンですね。唱のみんなの様子を覗きましょう・・・・・ 2024.9.6 Release「唱 LP」 ...",
+      "artistBadge": true
+     },
+     {
+      "id": "JZFA0cEIShc",
+      "title": "【ボイストレーナーと生徒が歌う】唱 / Ado【歌い方解説付き by シアーミュージック】",
+      "owner": "シアーミュージック",
+      "seconds": 190,
+      "snippet": "【本家MV】 唱 / Ado https://youtu.be/pgXpM4l_MwI?si=s0DbPkWCeQQF0rUi ◎シアーミュージックTikTok ..."
+     },
+     {
+      "id": "1NoPCMzE2ns",
+      "title": "【CM•広告なし】唱（ado）1時間耐久！",
+      "owner": "ぬいぬい🧸🩵",
+      "seconds": 3592,
+      "snippet": "ado #唱 #歌 #J-POP #人気曲 #1時間耐久 公式LINEできました！ お気軽に連絡してください！ https://lin.ee/BguhClG."
+     },
+     {
+      "id": "L2G8hgsINPg",
+      "title": "唱／Ado 歌ってみた by 天月×センラ",
+      "owner": "天月-あまつき-YouTube Official Channel",
+      "seconds": 190,
+      "snippet": "Music：Show Covered Vocal : Amatsuki×Senra センラさんと一緒にAdoさんの「唱」を歌わせていただきました！",
+      "artistBadge": true
+     },
+     {
+      "id": "bd9vAg_DfLw",
+      "title": "ADO\"唱\" USJ ハロウィンホラーナイト ゾンビ・デ・ダンス　踊ってみた",
+      "owner": "GeeSLY TV",
+      "seconds": 130,
+      "snippet": "ADO #唱 #USJ #usjハロウィン #ゾンビデダンス #ハロウィンホラーナイト 2023.09.01 Release GeeSLY 13th Single『Be ...",
+      "artistBadge": true
+     },
+     {
+      "id": "gb5CjTXtyd4",
+      "title": "【Ado】圧倒的才能を前に 海外ニキは もう笑うしか無い 唱 show 海外の反応",
+      "owner": "diavloz",
+      "seconds": 192,
+      "snippet": "皆様よりの寄付を募集しています。 以下のサイトより安全に寄付をすることが可能です。 今後の活動に繋がりますのでよろしく ..."
+     }
+    ]
+   },
+   "out": {
+    "take": "pgXpM4l_MwI"
+   }
+  },
+  {
+   "name": "no length known: none",
+   "in": {
+    "want": {
+     "title": "唱",
+     "artist": "Ado"
+    },
+    "found": [
+     {
+      "id": "pgXpM4l_MwI",
+      "title": "【Ado】 唱",
+      "owner": "Ado",
+      "seconds": 190,
+      "snippet": "食らっちゃいな‼️  ‍♀️    ‍♂️✨ 2023.9.6 Release「唱」 Streaming & Download https://ado.lnk.to/showID ",
+      "artistBadge": true
+     },
+     {
+      "id": "Igr6jQJEoNs",
+      "title": "【LIVE映像】唱  日本武道館 2023.8.30【Ado】",
+      "owner": "Ado",
+      "seconds": 204,
+      "snippet": "2023年8月30日に行われた全国ツアー 2023 マーズの日本武道館公演での「唱」のライブ映像 Stream full concert here: ...",
+      "artistBadge": true
+     },
+     {
+      "id": "dMmjY9MkT4k",
+      "title": "Ado「唱」歌詞｜漢字・ローマ字・英訳",
+      "owner": "Uta Lab",
+      "seconds": 190,
+      "snippet": "Ado「唱」の歌詞を、かな読み・ローマ字・自然な英訳と一緒に表示します。"
+     },
+     {
+      "id": "_bbNgF2aLfA",
+      "title": "Ado - Show [가사/발음/해석]",
+      "owner": "지구의 가사집 [J-POP]",
+      "seconds": 190,
+      "snippet": "TJ : 68883 / 금영 : 75832 원곡 : https://www.youtube.com/watch?v=vwZAqxL8rgs."
+     },
+     {
+      "id": "WexPwJn0_fo",
+      "title": "Ado - 唱 ｜Cover by 田中れいな",
+      "owner": "れいなアーカイブ",
+      "seconds": 66,
+      "snippet": "田中れいな #ado #show #唱."
+     },
+     {
+      "id": "2mcRmJAs1nc",
+      "title": "Ado『唱』を死に物狂いで歌ってみた。【虹色侍 ずま】(ユニバーサル・スタジオ・ジャパン「ゾンビ・デ・ダンス」新テーマソング)",
+      "owner": "虹色侍にじいろざむらい",
+      "seconds": 191,
+      "snippet": "御本家様 https://www.youtube.com/watch?v=pgXpM4l_MwI ―――――――――― 今回、Negoto ch. 白打音言 さんにカラオケ音源 .",
+      "artistBadge": true
+     },
+     {
+      "id": "jYo4TtNRAsU",
+      "title": "【Ado】唱 Another Story",
+      "owner": "Ado",
+      "seconds": 191,
+      "snippet": "今年もハロウィンですね。唱のみんなの様子を覗きましょう・・・・・ 2024.9.6 Release「唱 LP」 ...",
+      "artistBadge": true
+     },
+     {
+      "id": "JZFA0cEIShc",
+      "title": "【ボイストレーナーと生徒が歌う】唱 / Ado【歌い方解説付き by シアーミュージック】",
+      "owner": "シアーミュージック",
+      "seconds": 190,
+      "snippet": "【本家MV】 唱 / Ado https://youtu.be/pgXpM4l_MwI?si=s0DbPkWCeQQF0rUi ◎シアーミュージックTikTok ..."
+     },
+     {
+      "id": "1NoPCMzE2ns",
+      "title": "【CM•広告なし】唱（ado）1時間耐久！",
+      "owner": "ぬいぬい🧸🩵",
+      "seconds": 3592,
+      "snippet": "ado #唱 #歌 #J-POP #人気曲 #1時間耐久 公式LINEできました！ お気軽に連絡してください！ https://lin.ee/BguhClG."
+     },
+     {
+      "id": "L2G8hgsINPg",
+      "title": "唱／Ado 歌ってみた by 天月×センラ",
+      "owner": "天月-あまつき-YouTube Official Channel",
+      "seconds": 190,
+      "snippet": "Music：Show Covered Vocal : Amatsuki×Senra センラさんと一緒にAdoさんの「唱」を歌わせていただきました！",
+      "artistBadge": true
+     },
+     {
+      "id": "bd9vAg_DfLw",
+      "title": "ADO\"唱\" USJ ハロウィンホラーナイト ゾンビ・デ・ダンス　踊ってみた",
+      "owner": "GeeSLY TV",
+      "seconds": 130,
+      "snippet": "ADO #唱 #USJ #usjハロウィン #ゾンビデダンス #ハロウィンホラーナイト 2023.09.01 Release GeeSLY 13th Single『Be ...",
+      "artistBadge": true
+     },
+     {
+      "id": "gb5CjTXtyd4",
+      "title": "【Ado】圧倒的才能を前に 海外ニキは もう笑うしか無い 唱 show 海外の反応",
+      "owner": "diavloz",
+      "seconds": 192,
+      "snippet": "皆様よりの寄付を募集しています。 以下のサイトより安全に寄付をすることが可能です。 今後の活動に繋がりますのでよろしく ..."
+     }
+    ]
+   },
+   "out": null
+  },
+  {
+   "name": "nothing by a name only",
+   "in": {
+    "want": {
+     "title": "Pretender",
+     "artist": "Official HIGE DANdism",
+     "durationMs": 300000
+    },
+    "found": [
+     {
+      "id": "TQ8WlA2GXbk",
+      "title": "Official髭男dism - Pretender［Official Video］",
+      "owner": "Official髭男dism",
+      "seconds": 336,
+      "snippet": "... 主題歌 MORE INFO https://officialhigedandism.ponycanyon.co.jp FOLLOW \"HIGEDAN\" Website: h",
+      "artistBadge": true
+     },
+     {
+      "id": "DQSAq-Uu_F8",
+      "title": "Official髭男dism - Pretender [KAN/ROM/ENG Color-coded Lyrics]",
+      "owner": "Pop Vibes ♪",
+      "seconds": 326,
+      "snippet": "... https://officialhigedandism.ponycanyo... Tags: Official髭男dism Official髭男dism pretender"
+     },
+     {
+      "id": "h8rZAMiRTTo",
+      "title": "OFFICIAL HIGE DANDISM - Pretender [Official Live Video]",
+      "owner": "Official髭男dism",
+      "seconds": 345,
+      "snippet": "2026.7.15(wed) Release\nCD/DVD/Blu-ray \nStadium video work\n「OFFICIAL HIGE DANDISM LIVE at S",
+      "artistBadge": true
+     },
+     {
+      "id": "uk-eiG2E0uA",
+      "title": "[제이팝 띵곡🔥] 짝사랑 해봤다면 다 공감할 노래: official髭男dism 오피셜히게단디즘 - Pretender [가사/해석/발음]",
+      "owner": "감각적노래추천",
+      "seconds": 324,
+      "snippet": "짝사랑노래 #제이팝 #pretender #오피셜히게단디즘 일본 탑밴드 오피셜히게단디즘 띵곡 Pretender 가져왔습니다 절절한 짝사랑 ..."
+     },
+     {
+      "id": "AeHh0TCxuCE",
+      "title": "Pretender (ONLINE LIVE 2020 - Arena Travelers -)",
+      "owner": "Official髭男dism",
+      "seconds": 354,
+      "snippet": "Provided to YouTube by IRORI Records Pretender (ONLINE LIVE 2020 - Arena Travelers -) · Of",
+      "artistBadge": true
+     },
+     {
+      "id": "OT1Sl3CSxzc",
+      "title": "너의 운명은 내가 아니야💔오피셜히게단디즘(Official髭男dism) - 프리텐더(Pretender)(ONLINE LIVE 2020) [가사/해석/발음]",
+      "owner": "만물상 MUSIC J-POP",
+      "seconds": 331,
+      "snippet": "오피셜히게단디즘 #Official髭男dism #프리텐더 #pretender #라이브노래 #제이팝 #듣기좋은노래 #띵곡추천 너의 운명은 내가 ..."
+     },
+     {
+      "id": "Ocq3Y6DH4D0",
+      "title": "확실한 건, 너는 아름다워💔: 오피셜히게단디즘(Official髭男dism) - Pretender [가사/해석/발음]",
+      "owner": "한본어 하는 고양이",
+      "seconds": 326,
+      "snippet": "히게단 노래를 좋아해줘서 이치방 유메-나 노래를 못테킷타냥! 사랑하는 여자 때문에 고민하는 히게단에게 감정이입 해보자냥!"
+     },
+     {
+      "id": "WgKAvdJxM-s",
+      "title": "타케나카유다이(竹中雄大) - Pretender｜2025한일가왕전 2회",
+      "owner": "MBN MUSIC",
+      "seconds": 244,
+      "snippet": "2025한일가왕전 MBN 250909 방송 한국과 일본의 트롯 대표 Top7이 자국 문화의 명예를 걸고 펼치는 국가 대항전! 매주 화요일 밤 9 ..."
+     },
+     {
+      "id": "0sDmhAItwbI",
+      "title": "Official髭男dism - Pretender (Acoustic ver.)［Official Video］",
+      "owner": "Official髭男dism",
+      "seconds": 228,
+      "snippet": "... Website: http://higedan.com/ Instagram: https://www.instagram.com/officialhigedandism/",
+      "artistBadge": true
+     },
+     {
+      "id": "BtjdDDfCjvo",
+      "title": "[KR/JP/클린버전] 타케나카 유다이(竹中雄大) - Pretender｜한일가왕전 2회 250909 방송｜CReAstudio",
+      "owner": "트롯가왕",
+      "seconds": 235,
+      "snippet": "구독 & 좋아요 & 알림설정 필수✓ #트롯국가대표 #한일가왕전 한일가왕전 2025 2회 MBN 250909 방송 한국과 일본의 트롯 국가대표 ..."
+     },
+     {
+      "id": "So6ED_h3Ybg",
+      "title": "[1시간 반복]  오피셜히게단디즘(Official髭男dism) - Pretender  [가사/발음/해석] [J-POP 쉐도잉]",
+      "owner": "일어천재 봉식이",
+      "seconds": 3902,
+      "snippet": "J-POP 으로 일본어 공부하기 1. 한국어 + 일본어 + 발음 2. 한국어 + 일본어 3. 일본어 본 영상으로 수익을 창출하지 않습니다. 유튜브 ..."
+     },
+     {
+      "id": "1Kkn36RZlCE",
+      "title": "Official髭男dism - 프리텐더 [Pretender]🎵\"저 가수입니다🎤\" by강남",
+      "owner": "동네친구 강나미 [Kangnami]",
+      "seconds": 325,
+      "snippet": "구독자 80만 달성했다! 드디어 상화 출연! 100만까지 구독 부탁드려요  ※ 정주행하기 딱 좋은 강나미 영상은 매주 월요일 7시에 ...",
+      "artistBadge": true
+     }
+    ]
+   },
+   "out": null
+  },
+  {
+   "name": "a cover on another artist's channel (user 12-12)",
+   "in": {
+    "want": {
+     "title": "SPIN",
+     "artist": "Kroi",
+     "durationMs": 305000
+    },
+    "found": [
+     {
+      "id": "c1",
+      "title": "SPIN (Kroi) / mill cover",
+      "owner": "mill",
+      "artistBadge": true,
+      "seconds": 305
+     },
+     {
+      "id": "c2",
+      "title": "SPIN / Kroi",
+      "owner": "mill",
+      "artistBadge": true,
+      "seconds": 305
+     },
+     {
+      "id": "c3",
+      "title": "Kroi - SPIN 1時間耐久 歌詞",
+      "owner": "someone",
+      "seconds": 305
+     }
+    ]
+   },
+   "out": null
+  },
+  {
+   "name": "the lyrics written on it, but slowed",
+   "in": {
+    "want": {
+     "title": "SPIN",
+     "artist": "Kroi",
+     "durationMs": 305000
+    },
+    "found": [
+     {
+      "id": "s",
+      "title": "Kroi - SPIN (slowed + reverb) lyrics",
+      "owner": "someone",
+      "seconds": 306
+     },
+     {
+      "id": "l",
+      "title": "Kroi - SPIN [가사/Lyrics]",
+      "owner": "someone",
+      "seconds": 307
+     }
+    ]
+   },
+   "out": {
+    "take": "l"
+   }
+  },
+  {
+   "name": "an artist's name inside another word",
+   "in": {
+    "want": {
+     "title": "唱",
+     "artist": "Ado",
+     "durationMs": 190000
+    },
+    "found": [
+     {
+      "id": "x",
+      "title": "唱 - Shadow",
+      "owner": "Tornado",
+      "seconds": 190
+     }
+    ]
+   },
+   "out": null
+  }
+ ]
+}

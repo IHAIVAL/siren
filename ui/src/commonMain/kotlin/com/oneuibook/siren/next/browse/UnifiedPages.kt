@@ -173,7 +173,7 @@ internal fun rememberSourceLists(m: BrowseModel, kind: Kind): SourceLists {
     val ytm by YtmAuth.account.collectAsState()
     val shared = m.playlists?.version?.collectAsState()?.value
     val songs = m.local?.state?.collectAsState()?.value
-    PageEffect(list, ytm, list.attempt, m.refresh) { list.read() }
+    PageEffect(list, ytm, list.attempt, m.refresh, m.made.takeIf { kind == Kind.PLAYLISTS }) { list.read() }
     LaunchedEffect(list, list.version, shared.takeIf { kind == Kind.PLAYLISTS }, songs?.songs.takeIf { kind != Kind.PLAYLISTS }) { list.together() }
     if (kind != Kind.PLAYLISTS) PageEffect(Unit) { if (songs?.loaded == false) m.local?.load() }
     // (Spotify asked to wait: asked again by itself once the wait is over, for as long as the page is open)
@@ -269,7 +269,7 @@ fun UnifiedListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, paddi
             if (rows == null) item { Skeleton.TrackRows(DETAIL_STANDINS) }
             else if (rows.isEmpty()) item { Caption(stringResource(R.string.empty)) }
             else itemsIndexed(rows, key = { i, it -> "$i:${it.item.uri}" }) { i, it ->
-                TrackRow(it.item, !recent || UnifiedHome.checkOf(it.item) in checks, { UnifiedPages.play(a, rows, i, false, r.title, from) }, marks = it.sources)
+                TrackRow(it.item, !recent || UnifiedHome.checkOf(it.item) in checks, { UnifiedPages.play(a, rows, i, false, r.title, from) }, marks = it.sources, cols = if (recent) SongCols.NONE else songCols())
             }
         }
         return

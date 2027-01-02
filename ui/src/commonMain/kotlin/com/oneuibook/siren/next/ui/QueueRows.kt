@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -49,9 +50,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +69,7 @@ import com.oneuibook.siren.next.browse.SourceMarks
 import com.oneuibook.siren.next.browse.aheadAlpha
 import com.oneuibook.siren.next.browse.aheadOf
 import com.oneuibook.siren.next.browse.isAway
+import com.oneuibook.siren.next.browse.keyMoves
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.look.Moving
 import com.oneuibook.siren.next.state.PlayContext
@@ -182,6 +187,18 @@ internal fun QueueRows(rows: List<Track>, now: Track?, edit: QueueEdit, there: B
     // (the rows are the queue's again: what was held belongs to the ones before)
     val held = remember(rows, turn) { Held(edit.count, list) }
     val latest by rememberUpdatedState(held)
+    val focus = LocalFocusManager.current
+    // (the rows a key has moved a song of: until the queue is there in its new order, the next key would take the wrong one)
+    val sent = remember { arrayOfNulls<List<Track>>(1) }
+    val keyed: (Int, Int) -> Unit = { i, by ->
+        if (i + by in 0 until edit.count && sent[0] !== rows) {
+            sent[0] = rows
+            edit.move(i, rows[i], i + by)
+            // (the rows are told by their places: the song's new one is the next)
+            focus.moveFocus(if (by < 0) FocusDirection.Up else FocusDirection.Down)
+            scope.launch { delay(700); if (sent[0] === rows) sent[0] = null }
+        }
+    }
     // nothing came of what was asked: the row is back in its place (a queue that changed has it where it belongs)
     val putBack: (Held) -> Unit = { was -> scope.launch { delay(700); if (latest === was) turn++ } }
     // (each row says where it is from once they are not all from one)
@@ -201,7 +218,7 @@ internal fun QueueRows(rows: List<Track>, now: Track?, edit: QueueEdit, there: B
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = padding) {
             item(contentType = "head") { head() }
             items(minOf(made, rows.size), contentType = { "song" }) { i ->
-                QueueRow(i, rows[i], edit, held, scope, mixed, there, putBack, play)
+                QueueRow(i, rows[i], edit, held, scope, mixed, there, putBack, keyed, play)
             }
         }
         val taken = held.from
@@ -217,8 +234,8 @@ internal fun QueueRows(rows: List<Track>, now: Track?, edit: QueueEdit, there: B
             Row(Modifier.fillMaxWidth().graphicsLayer {
                 translationY = if (up) held.y else held.y + (held.rest - held.y) * back.value
                 if (up) { scaleX = 1.02f; scaleY = 1.02f }
-            }.rowFace().then(if (up) Modifier.background(Color(0xF0303036)) else Modifier).rowInside(), verticalAlignment = Alignment.CenterVertically) {
-                Song(rows[taken], mixed, there && taken < edit.count, Color(0x99FFFFFF), Modifier)
+            }.rowFace().then(if (up) Modifier.background(if (LocalInk.current.dark) Color(0xF0F4F4F6) else Color(0xF0303036)) else Modifier).rowInside(), verticalAlignment = Alignment.CenterVertically) {
+                Song(rows[taken], mixed, there && taken < edit.count, LocalInk.current.copy(alpha = 0.6f), Modifier)
             }
         }
     }
@@ -229,7 +246,7 @@ private fun Modifier.rowInside() = padding(horizontal = 14.dp, vertical = 8.dp)
 
 /** The [i]-th song's row, [t]. */
 @Composable
-private fun QueueRow(i: Int, t: Track, edit: QueueEdit, held: Held, scope: CoroutineScope, mixed: Boolean, there: Boolean, putBack: (Held) -> Unit, play: (Int) -> Unit) {
+private fun QueueRow(i: Int, t: Track, edit: QueueEdit, held: Held, scope: CoroutineScope, mixed: Boolean, there: Boolean, putBack: (Held) -> Unit, keyed: (Int, Int) -> Unit, play: (Int) -> Unit) {
     val mine = i < edit.count
     val to by remember(held, i) { derivedStateOf { held.shift(i) } }
     // (one that comes in sight while another is held stands where it is to stand)
@@ -251,6 +268,7 @@ private fun QueueRow(i: Int, t: Track, edit: QueueEdit, held: Held, scope: Corou
         cancel = { held.leave(back = true) },
     )
     var width by remember { mutableFloatStateOf(0f) }
+    val away = stringResource(R.string.nav_remove_tab); val upward = stringResource(R.string.nav_move_up); val downward = stringResource(R.string.nav_move_down)
     Row(Modifier.fillMaxWidth().onSizeChanged { width = it.width.toFloat() }
         .graphicsLayer {
             translationY = shift.value
@@ -258,7 +276,15 @@ private fun QueueRow(i: Int, t: Track, edit: QueueEdit, held: Held, scope: Corou
             alpha = if (held.from == i) 0f else if (swept.value < 0f) (1f + swept.value / width.coerceAtLeast(1f)).coerceIn(0f, 1f) else 1f
         }
         .rowFace()
+        .then(if (!mine) Modifier else Modifier.keyMoves { keyed(i, it) })
         .ciMark("queue_row_$i").tap { play(i) }
+        // (what a finger does by sweeping it aside and by its grip, for who has no finger on it)
+        .then(if (!mine) Modifier else Modifier.semantics {
+            customActions = listOfNotNull(
+                CustomAccessibilityAction(away) { edit.remove(i, t); true },
+                if (i > 0) CustomAccessibilityAction(upward) { edit.move(i, t, i - 1); true } else null,
+                if (i < edit.count - 1) CustomAccessibilityAction(downward) { edit.move(i, t, i + 1); true } else null)
+        })
         .then(if (!mine) Modifier else Modifier.pointerInput(held, i) {
             detectHorizontalDragGestures(
                 onDragEnd = {
@@ -274,7 +300,7 @@ private fun QueueRow(i: Int, t: Track, edit: QueueEdit, held: Held, scope: Corou
         .rowInside(),
         verticalAlignment = Alignment.CenterVertically) {
         val drag = stringResource(R.string.lyrics_order_drag, t.title)
-        Song(t, mixed, there && mine, Color(if (grab == null) 0x33FFFFFF else 0x99FFFFFF),
+        Song(t, mixed, there && mine, LocalInk.current.copy(alpha = if (grab == null) 0.2f else 0.6f),
             if (grab == null) Modifier else Modifier.ciMark("queue_grip_$i").semantics { contentDescription = drag }.pointerInput(held, i) { grab.run { now() } })
     }
 }
@@ -290,10 +316,10 @@ private fun RowScope.Song(t: Track, mixed: Boolean, passed: Boolean, gripInk: Co
         if (mixed) Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp)) { SourceMarks(listOf(t.id.source), 18.dp) }
     }
     Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp).graphicsLayer { alpha = faint }) {
-        BasicText(t.title, style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BasicText(t.artist, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(t.title, style = TextStyle(color = LocalInk.current, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(t.artist, style = TextStyle(color = LocalInk.current.copy(alpha = 0.6f), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    AheadMark(ahead, Color(0x99FFFFFF))
+    AheadMark(ahead, LocalInk.current.copy(alpha = 0.6f))
     Box(Modifier.size(26.dp).then(grip), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DRAG, gripInk, Modifier.size(20.dp)) }
 }
 

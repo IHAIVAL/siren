@@ -58,7 +58,7 @@ internal fun DrawScope.drawPreparedRow(
     traceLyrics(if (drawOriginal) "Lyrics.drawRow" else "Lyrics.drawPhonetics") {
         val canvas = drawContext.canvas
         val inactive = time < row.start
-        val alpha = if (inactive) FocusedRowUnlitAlpha else 1f
+        val alpha = if (inactive) paints.unlit else 1f
         val backend = if (debug || !useBatch) CanvasGlyphBackend else
             layers?.batch?.takeIf { it.supports(canvas) } ?: CanvasGlyphBackend
         val frame = state.glyphFrame.apply {
@@ -207,7 +207,7 @@ internal fun DrawScope.drawPreparedRow(
                 // A canvas translation reuses the fixed-width shader on both Android and Skia.
                 translate(left = center) {
                     drawRect(
-                        state.mask,
+                        state.mask(paints.unlit),
                         Offset(row.bounds.left - center, row.bounds.top),
                         row.bounds.size,
                         blendMode = BlendMode.DstIn,

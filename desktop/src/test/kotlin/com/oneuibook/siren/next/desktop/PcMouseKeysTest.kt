@@ -58,12 +58,14 @@ class PcMouseKeysTest : PcWindowRig() {
         still(); pass(0.5f)
         val bar = seek()
         for (k in listOf(0.25f, 0.5f, 0.9f)) {
-            mouse(PointerEventType.Move, bar.left + bar.width * k, bar.center.y)
+            // (the line's round ends are half its eight dp)
+            val x = bar.left + 4f + (bar.width - 8f) * k
+            mouse(PointerEventType.Move, x, bar.center.y)
             pass(0.1f)
             val (says, at) = parts(PcDesk.TAG_TIP).single()
             val ms = says.split(":").let { (m, s) -> (m.toInt() * 60 + s.toInt()) * 1000 }
             assertEquals("$k: $says", 210_000 * k, ms.toFloat(), 1_500f)
-            assertEquals("$k: $at", bar.left + bar.width * k, at.center.x, 2f)
+            assertEquals("$k: $at", x, at.center.x, 2f)
             assertTrue("$at over $bar", at.bottom < bar.center.y - 4f && at.bottom > bar.center.y - 24f)
         }
         shot("tip_time", 0.2f)
@@ -175,7 +177,7 @@ class PcMouseKeysTest : PcWindowRig() {
     @Test fun `letters open the lyrics and the queue, and mute`() {
         still(); pass(0.3f)
         assertTrue(key(Key.L)); assertEquals(PanelTab.LYRICS, app.shell.panel)
-        assertTrue(key(Key.L)); assertNull(app.shell.panel)
+        assertTrue(key(Key.L)); assertEquals(PanelTab.NOW, app.shell.panel)
         assertTrue(key(Key.Q)); assertEquals(PanelTab.QUEUE, app.shell.panel)
         val loud = app.loud.level()
         assertTrue(loud > 0f)
@@ -341,7 +343,7 @@ class PcMouseKeysTest : PcWindowRig() {
                 if (whole) { assertEquals("$z", 1280f, find(TAG_WHOLE).width, 1f); continue }
                 assertEquals("$z", 1280f - Sizes.GAP * k, find(TAG_PAGE).right, 1.5f)
                 assertEquals("$z", ShellState.side(1280f / k, false) * k, find(TAG_PAGE).left, 1.5f)
-                assertEquals("$z", 1280f - Sizes.GAP * k, find(TAG_BAR).right, 1.5f)
+                assertEquals("$z", 1280f, find(TAG_BAR).right, 1.5f)
             }
             ui { app.shell.whole(false) }; pass(0.4f)
         }

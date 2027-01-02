@@ -95,7 +95,8 @@ class SearchFieldTest : BehaviourRig() {
         assertEquals("踊り고", s.committed)
         assertEquals("踊り고", s.text)
         assertEquals(runs + 1, s.run)
-        assertTrue("the focus stays for the next touch", focused())
+        // (until 2027-01-02 it stayed, for which the system may bring the keyboard up again over the results)
+        assertTrue("the field is left until the next touch", !focused())
     }
 
     @Test fun theClearButtonTakesTheLettersAndThenLeaves() {
@@ -169,5 +170,20 @@ class SearchFieldTest : BehaviourRig() {
         k.commitText("반", 1); Frames.run(300)
         s.type(""); Frames.run(300)
         assertEquals(0, Composed.bars - bars)
+    }
+
+    /** Folded, unfolded and turned while a letter is open: the letters, the open one and the focus stay, and it goes on from there. */
+    @Test fun lettersPutTogetherStayWhenTheWindowChanges() {
+        open()
+        keyboard().puts("ㅂ", "바", "반")
+        for ((w1, h1) in listOf(891f to 411f, 411f to 891f, 750f to 872f, 872f to 750f, 411f to 891f)) {
+            resize(w1, h1)
+            assertEquals("$w1 x $h1", "반", s.text)
+            assertNotNull("still being put together in $w1 x $h1", s.field.composition)
+            assertTrue("still written in, $w1 x $h1", focused())
+        }
+        val k = keyboard()
+        k.puts("발"); k.commitText("발", 1); k.puts("ㄹ", "라"); k.finishComposingText(); Frames.run(32)
+        assertEquals("발라", s.text)
     }
 }

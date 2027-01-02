@@ -15,6 +15,7 @@ import android.view.PixelCopy
 import com.oneuibook.siren.next.BuildConfig
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.link.Link
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsText
 import com.oneuibook.siren.next.playback.EventLogs
@@ -153,6 +154,8 @@ object SelfTest {
 
     private fun runAll(a: Activity, app: SirenApp) {
         val now = app.store.value.track
+        // (first: what the run itself plays would push the day's own lines out)
+        buds()
         phase = "device"; notifyUi()
         device(a, app)
         widgets(a)
@@ -393,7 +396,7 @@ object SelfTest {
         val it = add("device", "speed")
         val fs = com.oneuibook.siren.next.ci.FrameStats
         val st = com.oneuibook.siren.next.ci.Startup
-        it.done("INFO", fs.shortLine() + " · " + st.shortLine(c), fs.summary() + "\n" + st.text(c))
+        it.done("INFO", fs.shortLine() + " · " + st.shortLine(c), fs.summary() + "\n" + st.text(c) + com.oneuibook.siren.next.browse.HomeMeter.line())
     }
 
     /**
@@ -625,6 +628,8 @@ object SelfTest {
         sb.append("\nin-app player reconnects: ").append(com.oneuibook.siren.next.spotify.SpotifyWebDevice.reconnect.total)
             .append(", pages made again: ").append(com.oneuibook.siren.next.spotify.SpotifyWebDevice.restarts)
             .append(", last no-device recovery: ").append(app.spotify.lastRecovery)
+        // (docs/SOLOIST_PHONE_SIREN_PLAN.md 8.4: what became of Spotify's lossless player on this phone, in steps and numbers)
+        app.soloist?.let { phone -> sb.append("\nSpotify lossless: ").append(onMain { phone.report() }.orEmpty().prependIndent("  ").trim()) }
         // (2.0.0 items 24 E1 and 20 G3: the last Connect events and media keys, newest last)
         val logs = com.oneuibook.siren.next.playback.EventLogs
         sb.append("\nConnect (last 10): ").append(logs.connect.lines().ifEmpty { listOf("none") }.joinToString(" | "))
@@ -635,6 +640,12 @@ object SelfTest {
         val probe = com.oneuibook.siren.next.output.SignalProbe(app)
         onMain { probe.song() }?.let { song -> sb.append("\nsignal path:\n").append(com.oneuibook.siren.next.output.SignalPath.report(probe.read(song)).prependIndent("  ")) }
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
+    }
+
+    /** What came before the run on the way of the user's Buds between devices ([com.oneuibook.siren.next.playback.BudsSigns]). */
+    private fun buds() {
+        val lines = EventLogs.buds.lines()
+        add("playback", "buds").done("INFO", lines.size.toString() + " events", lines.ifEmpty { listOf("none since the app started") }.joinToString("\n") { "buds: $it" })
     }
 
     /**
@@ -676,24 +687,35 @@ object SelfTest {
      * the user's other Sirens answer, whether this one is a remote. Never the code or the key; device names are private.
      */
     private fun link(app: SirenApp) {
-        val it = add("playback", "Siren link (my other Sirens on this Wi-Fi)")
-        val l = app.link
+        for (p in app.link.peers.value) if (p.name.length >= 2) privates.add(p.name)
+        val (status, summary, detail) = linkLines(app.link)
+        val shown = app.store.value.let { s -> if (s.output.remote) "\nshown from " + s.output.kind + " " + s.output.type + ", its quality: " + (com.oneuibook.siren.next.state.Quality.of(s)?.codec ?: "not known") else "" }
+        add("playback", "Siren link (my other Sirens on this Wi-Fi)").done(status, summary, detail + shown)
+    }
+
+    /** The link's status, line and details. */
+    internal fun linkLines(l: Link): Triple<String, String, String> {
         val peers = l.peers.value
-        peers.forEach { p -> if (p.name.length >= 2) privates.add(p.name) }
+        // (asked once: the group's secret is decrypted for it)
+        val on = l.on; val paired = l.paired(); val permitted = l.permitted(); val problem = l.problem; val remote = l.remote.on
         val sb = StringBuilder()
-        sb.append("on: ").append(l.on).append(", code set: ").append(l.code() != null).append(", local network permission: ").append(l.permitted()).append('\n')
+        sb.append("on: ").append(on).append(", paired: ").append(paired).append(", local network permission: ").append(permitted).append('\n')
         sb.append("looking on the Wi-Fi: ").append(l.running.value).append(", found: ").append(peers.size)
             .append(peers.joinToString("") { p -> "\n  " + p.form + " app " + p.app + (if (p.playing) " (playing)" else "") + (p.sounds?.let { " tells its Spotify quality: " + it.quality.codec } ?: "") }).append('\n')
-        sb.append("remote of another Siren: ").append(l.remote.on)
-        app.store.value.let { s -> if (s.output.remote) sb.append("\nshown from ").append(s.output.kind).append(' ').append(s.output.type).append(", its quality: ").append(com.oneuibook.siren.next.state.Quality.of(s)?.codec ?: "not known") }
-        if (l.problem.isNotEmpty()) sb.append("\nnetwork problem: ").append(l.problem)
+        sb.append("remote of another Siren: ").append(remote)
+        if (problem.isNotEmpty()) sb.append("\nnetwork problem: ").append(problem)
         sb.append('\n').append(l.handover.line())
-        val warn = l.on && l.code() != null && (!l.permitted() || l.problem.isNotEmpty())
-        it.done(if (warn) "WARN" else "INFO", when {
-            !l.on || l.code() == null -> "off"
-            !l.permitted() -> "local network permission not given"
-            else -> "found " + peers.size + (if (l.remote.on) ", remote" else "")
-        }, sb.toString())
+        val (status, summary) = linkVerdict(on, paired, permitted, problem, peers.size, remote)
+        return Triple(status, summary, sb.toString())
+    }
+
+    /** A link that is on and has a group, but can't look or be found, is a WARN. */
+    internal fun linkVerdict(on: Boolean, paired: Boolean, permitted: Boolean, problem: String, found: Int, remote: Boolean): Pair<String, String> {
+        if (!on) return "INFO" to "off"
+        if (!paired) return "INFO" to "on, not paired with another device"
+        if (!permitted) return "WARN" to "local network permission not given"
+        return (if (problem.isEmpty()) "INFO" else "WARN") to
+            "found $found" + (if (remote) ", remote" else "") + (if (problem.isEmpty()) "" else ", network problem")
     }
 
     /** Android Auto: who connected, how long the lists took, the pictures, and the in-app player made with no window. */
@@ -741,14 +763,14 @@ object SelfTest {
         val sb = StringBuilder(tr.text())
         sb.append("\nhidden web pages now: ").append(com.oneuibook.siren.next.ci.WebPages.names().ifEmpty { "none" })
             .append("\n").append(com.oneuibook.siren.next.playback.HeavyPages.line())
+            .append("\n").append(com.oneuibook.siren.next.spotify.WidevineHold.line())
         val installed = OTHER_SIRENS.filter { p -> p != app.packageName && runCatching { app.packageManager.getPackageInfo(p, 0) }.isSuccess }
         sb.append("\nother Siren apps installed: ").append(installed.ifEmpty { listOf("none") }.joinToString(", "))
         var others = "not asked (not signed in)"
         var otherActive = false
         if (app.auth.loggedIn) others = try {
-            val mine = com.oneuibook.siren.next.spotify.SpotifyWebDevice.deviceId
             val list = com.oneuibook.siren.next.spotify.SpotifyMapping.devices(app.api.call("GET", "/me/player/devices"))
-                .filter { d -> d.name.startsWith("Siren") && d.id != mine }
+                .filter { d -> d.name.startsWith("Siren") && !app.spotify.owns(d.id) }
             otherActive = list.any { d -> d.active }
             // (types and the first letters of ids only: a Connect name carries the owner's name)
             list.joinToString(", ") { d -> com.oneuibook.siren.next.playback.EventLogs.device(d.type, d.id) + if (d.active) " (playing)" else "" }.ifEmpty { "none" }
@@ -867,8 +889,8 @@ object SelfTest {
     /** 0.20.0's web-player checks (PORT_PLAN P6): one album through it, and signed in, the library's first rows. */
     /**
      * Canvas (0.0.14 b63 "캔버스는 전혀 안뜸", the plan's `canvas:` line): the setting, the last question's result (status,
-     * answer shape, the clip's host), why the last clip was not taken, and the record's counts; then one song with a known
-     * Canvas asked now.
+     * answer shape, the clip's host), why the last clip was not taken, and the record's counts; then a song that had a
+     * Canvas asked now ([canvasVerdict]).
      */
     private fun canvas(app: SirenApp) {
         val it = add("spotify", "canvas")
@@ -896,17 +918,29 @@ object SelfTest {
         }
         if (!SpotifyOpen.canvasUsable()) { it.done("SKIP", "web player page off", sb.toString()); return }
         val t0 = SystemClock.elapsedRealtime()
-        // (a widely played song that has had a Canvas: Billie Eilish, BIRDS OF A FEATHER; none for it is a WARN, not a fault)
-        val a = runCatching { SpotifyOpen.canvas("spotify:track:6dOtVTDdiauQNBQEDOtlAB") }.getOrNull()
-        sb.append("probe: ").append(SpotifyOpen.canvasNote ?: "?")
-        val ms = SystemClock.elapsedRealtime() - t0
-        when {
-            a?.url != null && com.oneuibook.siren.next.art.CanvasStore.allowed(a.url) -> it.done("PASS", "clip from " + (android.net.Uri.parse(a.url).host ?: "?"), sb.toString(), ms)
-            a?.url != null -> it.done("FAIL", "clip host not taken: " + android.net.Uri.parse(a.url).host, sb.toString(), ms)
-            a != null -> it.done("WARN", "answered, no clip", sb.toString(), ms)
-            else -> it.done("FAIL", "no answer", sb.toString(), ms)
-        }
+        val had = store?.withClip(CANVAS_ASKS).orEmpty()
+        val (status, summary) = canvasVerdict(had) { id -> runCatching { SpotifyOpen.canvas("spotify:track:$id") }.getOrNull() }
+        sb.append("probe: ").append(if (had.isEmpty()) "no song here had a clip yet, " else "").append(SpotifyOpen.canvasNote ?: "?")
+        it.done(status, summary, sb.toString(), SystemClock.elapsedRealtime() - t0)
     }
+
+    /**
+     * Whether Spotify still gives clips: asked for the songs [had] here with one, the newest first, until one has it (an artist
+     * may take a clip back: the one song this asked up to 3.22.0 lost its own, and every report warned). Where there is none
+     * yet, one widely played song only shows that the question is answered.
+     */
+    internal fun canvasVerdict(had: List<String>, ask: (String) -> com.oneuibook.siren.next.spotify.SpotifyOpenMap.CanvasAnswer?): Pair<String, String> {
+        for (id in had.ifEmpty { listOf(CANVAS_ANY) }) {
+            val url = (ask(id) ?: return "FAIL" to "no answer").url ?: continue
+            val host = android.net.Uri.parse(url).host ?: "?"
+            return if (com.oneuibook.siren.next.art.CanvasStore.allowed(url)) "PASS" to "clip from $host" else "FAIL" to "clip host not taken: $host"
+        }
+        return if (had.isEmpty()) "INFO" to "answered; no song here had a clip yet" else "WARN" to "answered, no clip for ${had.size} that had one"
+    }
+
+    private const val CANVAS_ASKS = 3
+    /** Billie Eilish, BIRDS OF A FEATHER. */
+    private const val CANVAS_ANY = "6dOtVTDdiauQNBQEDOtlAB"
 
     private fun canvasBands(app: SirenApp, store: com.oneuibook.siren.next.art.CanvasStore?, sb: StringBuilder) {
         store ?: return
@@ -1350,6 +1384,31 @@ object SelfTest {
         val st = com.oneuibook.siren.next.ytm.YtmStream.starts.lines()
         add("youtube music", "start times: last songs").done("PASS",
             if (st.isEmpty()) "no song started since the app started" else st.size.toString() + " events", st.joinToString("\n").ifEmpty { null })
+        // (a question for the test builds only: the official app plays nothing this way, coordinator 12-28)
+        if (com.oneuibook.siren.next.BuildConfig.TEST_APP) plainYouTube()
+    }
+
+    /**
+     * docs/YT_PLAIN_PLAN.md P0 (user 12-27 17:01 KST "구독없이 유튜브로만 안되는건가 이게", 22:26 "비공식으로"): for an account without a
+     * membership, whether the same official recording is found on ordinary YouTube and whether its sound goes on after the
+     * first megabyte (about a minute), which the cloud and a browser cannot tell. Last of YouTube's items: it asks the
+     * signed-in player too, whose own row above tells of the songs played. No address, token, cookie or account.
+     */
+    private fun plainYouTube() {
+        val stream = com.oneuibook.siren.next.ytm.YtmStream
+        val who = when {
+            !com.oneuibook.siren.next.ytm.YtmAuth.signedIn -> "signed out"
+            com.oneuibook.siren.next.ytm.Ytm.session?.takes == false -> "signed in, account NOT taken"
+            else -> "signed in; songs " + com.oneuibook.siren.next.ytm.YtmItx.accountLine()
+        }
+        val asks = stream.PLAIN_SONGS.map { s -> "official audio of '${s.title}'" to { stream.probePlain(s) } } +
+            ("a lyric video" to { stream.probePast(stream.PLAIN_VIDEO) })
+        for ((name, ask) in asks) {
+            val it = add("youtube music", "ordinary YouTube: $name")
+            val t0 = SystemClock.elapsedRealtime()
+            val p = try { ask() } catch (e: Throwable) { com.oneuibook.siren.next.ytm.YtmStream.Probe("FAIL", "stopped: " + e.javaClass.simpleName, "") }
+            it.done(p.status, p.summary, who + "\n" + p.detail, SystemClock.elapsedRealtime() - t0)
+        }
     }
 
     /**

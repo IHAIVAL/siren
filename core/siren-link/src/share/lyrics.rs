@@ -1,12 +1,13 @@
 //! Each song's lyrics linked by hand (with "no lyrics") and its timing as documents `ly_<hash>`.
 //!
 //! The two go apart: of each, what was set last holds. A link taken back, or a timing put back, is a change too, so the
-//! times of those are kept here in a file of their own (a link's file has its own time).
+//! times of those are kept here in a file of their own. A link's file has its own time; it is here too, as it is asked for
+//! once the file is gone or another's.
 
 use super::{Home, Kind, Timing, hash, is_song};
 use siren_lyrics::kept::{pinned, put_raw_pin, raw_pin};
 use siren_store::Kept;
-use siren_sync::in_order;
+use siren_sync::{after, in_order};
 use siren_text::json::{self, Object, Value};
 use std::collections::BTreeMap;
 use std::fs;
@@ -27,6 +28,8 @@ pub(super) struct Lyrics {
 
 #[derive(Default)]
 struct Marks {
+    /// When the link was made.
+    linked: BTreeMap<String, i64>,
     /// When the link was taken back.
     unlinked: BTreeMap<String, i64>,
     /// When the timing was last set.
@@ -42,6 +45,7 @@ impl Marks {
             all.iter().map(|(k, v)| (k.clone(), v.as_long().unwrap_or(0))).collect()
         };
         Self {
+            linked: times("pinAt"),
             unlinked: times("pinGone"),
             timed: times("offAt"),
             changed: o
@@ -57,6 +61,7 @@ impl Marks {
         let times = |m: &BTreeMap<String, i64>| m.iter().fold(Object::new(), |o, (k, v)| o.put(k, *v));
         let changed = self.changed.iter().map(|k| k.as_str().into()).collect();
         let o = Object::new()
+            .put("pinAt", times(&self.linked))
             .put("pinGone", times(&self.unlinked))
             .put("offAt", times(&self.timed))
             .put("dirty", Value::Array(changed));
@@ -160,6 +165,37 @@ impl Lyrics {
     fn link(&self, song: &str) -> Option<Value> {
         json::object(&raw_pin(&self.pin(song), song)?).ok()
     }
+
+    /// The times of `links`, made before those were kept here too.
+    fn note(&mut self, links: &[String]) {
+        let known = &self.marks().linked;
+        let new: Vec<String> = links.iter().filter(|k| !known.contains_key(*k)).cloned().collect();
+        let made = |k: String| Some((made_at(&self.link(&k)?), k));
+        let new: Vec<(i64, String)> = new.into_iter().filter_map(made).collect();
+        if !new.is_empty() {
+            self.marks().linked.extend(new.into_iter().map(|(at, k)| (k, at)));
+            self.save();
+        }
+    }
+}
+
+/// When a link was made.
+fn made_at(link: &Value) -> i64 {
+    link.child("pin").map_or(0, |p| p.long("at", 0))
+}
+
+/// The link as made at `at`.
+fn made(mut link: Value, at: i64) -> Value {
+    fn named<'a>(v: &'a mut Value, name: &str) -> Option<&'a mut Value> {
+        match v {
+            Value::Object(all) => all.iter_mut().find(|(k, _)| k == name).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+    if let Some(t) = named(&mut link, "pin").and_then(|p| named(p, "at")) {
+        *t = at.into();
+    }
+    link
 }
 
 impl Kind for Lyrics {
@@ -177,6 +213,7 @@ impl Kind for Lyrics {
 
     fn all(&mut self) -> Vec<String> {
         let (links, timed) = (pinned(&self.pins), self.home.timed());
+        self.note(&links);
         let m = self.marks();
         let marked = m.unlinked.keys().chain(m.timed.keys());
         let mut out: Vec<String> = Vec::new();
@@ -199,17 +236,23 @@ impl Kind for Lyrics {
     fn change(&mut self, key: &str) {
         let now = self.home.now();
         let song = if let Some(song) = key.strip_prefix(LINK) {
-            let linked = self.link(song).is_some();
+            let link = self.link(song);
             let m = self.marks();
-            if linked {
-                m.unlinked.remove(song);
+            let known = m.linked.remove(song).max(m.unlinked.remove(song)).unwrap_or(0);
+            if let Some(link) = link {
+                let (first, at) = (made_at(&link), after(made_at(&link), known));
+                m.linked.insert(song.into(), at);
+                if at != first {
+                    put_raw_pin(&self.pin(song), song, &made(link, at).written());
+                }
             } else {
-                m.unlinked.insert(song.into(), now);
+                m.unlinked.insert(song.into(), after(now, known));
             }
             song
         } else {
             let song = key.strip_prefix(TIMING).unwrap_or(key);
-            self.marks().timed.insert(song.into(), now);
+            let known = self.marks().timed.get(song).copied().unwrap_or(0);
+            self.marks().timed.insert(song.into(), after(now, known));
             song
         };
         let m = self.marks();
@@ -260,10 +303,12 @@ impl Kind for Lyrics {
             }
         }
         let m = self.marks();
-        if d.link.is_none() && d.linked_at > 0 {
+        m.linked.remove(key);
+        m.unlinked.remove(key);
+        if d.link.is_some() {
+            m.linked.insert(key.into(), d.linked_at);
+        } else if d.linked_at > 0 {
             m.unlinked.insert(key.into(), d.linked_at);
-        } else {
-            m.unlinked.remove(key);
         }
         if d.timed_at > 1 {
             m.timed.insert(key.into(), d.timed_at);

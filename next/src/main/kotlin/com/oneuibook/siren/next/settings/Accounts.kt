@@ -112,7 +112,7 @@ private fun FallbackRow(m: BrowseModel, a: com.oneuibook.siren.next.browse.Brows
             BasicText(stringResource(if (signedIn) R.string.fallback_mode_note else R.string.fallback_needs_ytm), Modifier.padding(top = 2.dp),
                 style = TextStyle(fontSize = 13.5.sp, color = look.text2))
         }
-        androidx.compose.runtime.key(waits) { OneUiSwitch(on) { turn(it) } }
+        androidx.compose.runtime.key(waits) { OneUiSwitch(on, stringResource(R.string.fallback_mode)) { turn(it) } }
     }
 }
 
@@ -160,7 +160,7 @@ private fun MainCard(main: Boolean, name: String, sub: String, pick: () -> Unit,
     val look = LocalLook.current
     val shape = RoundedCornerShape(26.dp)
     val edge = if (main) look.accent else if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 12.dp).background(look.card, shape)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 12.dp).background(look.block, shape)
         .border(if (main) 1.6.dp else 0.6.dp, edge, shape)) {
         Row(Modifier.fillMaxWidth().pressable(Press.ROW, pick)
             .semantics { role = Role.RadioButton; selected = main; contentDescription = name }

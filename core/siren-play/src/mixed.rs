@@ -6,15 +6,17 @@
 //! Any other play turns the queue off ([Mixed::clear]; not while a song is being handed over,
 //! [Mixed::dispatching]).
 //!
-//! On a Connect device only Spotify's songs play ([World::elsewhere]): the others are passed over.
+//! On a Connect device only Spotify's songs play ([World::elsewhere]): the others are passed over. So is a file of another of
+//! the user's devices, or of a music server, that can't be had now, when it is reached by itself ([Mixed::pass_over]).
 //!
 //! It does nothing itself: each call answers what is to be done, in order ([Do]).
 
+use crate::came::{Came, Here, Order, Stand, widened};
 use crate::phone::shuffle;
 use crate::resolve::{Source, song};
 use crate::state::{Place, PlaceKind, Repeat, State, Track, TrackId};
 use siren_match::names::{Match, match_of};
-use siren_sync::entry::{Entry, LOCAL, Playlist, SPOTIFY, YTM};
+use siren_sync::entry::{Entry, LOCAL, Playlist, SPOTIFY, YTM, of_link, of_server};
 use siren_text::json::{Object, Value, read};
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -38,8 +40,10 @@ const RUN_LOW: usize = 3;
 const CUT_MS: i64 = 350;
 /// The songs kept across a restart when the list is no playlist to read again: so many, a few of them before the one it is
 /// on.
-const KEPT_MAX: usize = 1000;
-const KEPT_BEFORE: usize = 200;
+pub const KEPT_MAX: usize = 1000;
+pub const KEPT_BEFORE: usize = 200;
+/// So many songs passed over in a row are looked for in the other sources: those after them are not asked about.
+const LOOKED_FOR: usize = 5;
 
 /// What is asked of the rest of the app while a song is chosen.
 pub trait World {
@@ -129,6 +133,8 @@ pub enum Do {
     /// After a restart, with nothing in the player: the song shown paused, so ▶ is there to go on with it.
     ShowPaused(Arc<Entry>),
     Say(Note),
+    /// This song, and maybe more after it, is passed over: its device or server is not in reach.
+    PassedOver(Arc<Entry>),
     Seek(i64),
     /// The end of the list with repeat off: the player stops where it is.
     Stopped,
@@ -213,6 +219,18 @@ pub struct From {
     pub name: String,
     pub art: Option<String>,
     pub key: Option<String>,
+}
+
+impl From {
+    pub(crate) fn of(pl: &Playlist) -> Self {
+        Self {
+            kind: PlaceKind::Playlist,
+            playlist: pl.id.clone(),
+            name: pl.name.clone(),
+            art: some(pl.cover_art()),
+            key: Some(format!("{URI_PREFIX}{}", pl.id)),
+        }
+    }
 }
 
 impl Default for From {
@@ -337,6 +355,20 @@ impl Spotify {
     }
 }
 
+/// The song the queue was on when it reached one that can't be had, while the next that can is looked for.
+#[derive(Debug)]
+struct Passing {
+    dir: i32,
+    /// That song ended, by itself.
+    ended: bool,
+    /// How many were passed over since.
+    passed: usize,
+    index: usize,
+    song: Arc<Entry>,
+    run: Run,
+    stand_in: Option<Arc<Entry>>,
+}
+
 #[derive(Debug, Default)]
 pub struct Mixed {
     active: bool,
@@ -358,6 +390,7 @@ pub struct Mixed {
     stand_in: Option<Arc<Entry>>,
     /// Where the song it is on is still to be looked for.
     left: VecDeque<Source>,
+    passing: Option<Passing>,
     spotify: Spotify,
     /// Brought back after a restart and not played yet: ▶ plays the song it was on ([Mixed::resume]).
     waiting: bool,
@@ -367,6 +400,11 @@ pub struct Mixed {
 
 fn phone(e: &Entry) -> bool {
     e.source == LOCAL || e.source == YTM
+}
+
+/// A file that is not this device's: it can't be had while its device, or its server, is not in reach.
+fn from_afar(e: &Entry) -> bool {
+    e.is_local() && (of_server(&e.id) || of_link(&e.id).is_some())
 }
 
 fn some(s: &str) -> Option<String> {
@@ -457,13 +495,7 @@ impl Mixed {
 
     fn take(&mut self, pl: &Playlist) {
         self.active = true;
-        self.from = From {
-            kind: PlaceKind::Playlist,
-            playlist: pl.id.clone(),
-            name: pl.name.clone(),
-            art: some(pl.cover_art()),
-            key: Some(format!("{URI_PREFIX}{}", pl.id)),
-        };
+        self.from = From::of(pl);
         self.edited = false;
         self.added = 0;
         self.run = Run::default();
@@ -546,13 +578,38 @@ impl Mixed {
         if songs.is_empty() {
             return Vec::new();
         }
+        self.take_list(from, songs);
+        self.play_from(start, shuffle, start_ms, w)
+    }
+
+    /// The same for [songs] as they play on the device they came from, in this order of theirs.
+    pub(crate) fn play_came(
+        &mut self,
+        from: From,
+        songs: &[Arc<Entry>],
+        start: i32,
+        order: &Order,
+        start_ms: i64,
+        w: &dyn World,
+    ) -> Vec<Do> {
+        if songs.is_empty() {
+            return Vec::new();
+        }
+        let (picked, slots) = order.laid(songs);
+        self.take_list(from, picked);
+        self.slots = Arc::new(slots);
+        self.index = (start.max(0) as usize).min(self.slots.len() - 1);
+        self.shuffle = order.shuffle == Some(true);
+        self.play_current(start_ms, 0, w)
+    }
+
+    fn take_list(&mut self, from: From, songs: Vec<Arc<Entry>>) {
         self.active = true;
         self.from = from;
         self.edited = true;
         self.added = 0;
         self.run = Run::default();
         self.original = Arc::new(songs);
-        self.play_from(start, shuffle, start_ms, w)
     }
 
     fn play_from(&mut self, start: i32, shuffle: bool, start_ms: i64, w: &dyn World) -> Vec<Do> {
@@ -625,6 +682,38 @@ impl Mixed {
         self.changed(w)
     }
 
+    /// More songs of the list that [came], which stand at [stands] in it. Its player goes on as it is.
+    pub(crate) fn more(&mut self, came: &Came, songs: &[Arc<Entry>], stands: &[Stand], w: &dyn World) -> Vec<Do> {
+        if !self.is_active() || songs.is_empty() {
+            return Vec::new();
+        }
+        let here = Here {
+            songs: &self.original,
+            slots: &self.slots,
+            index: self.index,
+            shuffle: self.shuffle,
+        };
+        let id = |e: &Arc<Entry>| e.track_id().unwrap_or_default();
+        let wide = widened(&here, came, (songs, stands), id, |_| false, &|n| w.draws(n));
+        self.index = wide.place(self.index);
+        self.added = wide.end(self.added);
+        let passing = self.passing.as_mut();
+        let was = passing.map(|p| {
+            p.index = wide.place(p.index);
+            &mut p.run
+        });
+        for run in was.into_iter().chain([&mut self.run]) {
+            run.at.iter_mut().for_each(|i| *i = wide.place(*i));
+        }
+        self.original = Arc::new(wide.songs);
+        self.slots = Arc::new(wide.slots);
+        self.edited = true;
+        if self.run.there && w.elsewhere() {
+            return vec![self.keep(), Do::Changed];
+        }
+        self.changed(w)
+    }
+
     /// The [i]-th song of the queue is taken out; not the one it is on.
     pub fn remove(&mut self, i: usize, w: &dyn World) -> Vec<Do> {
         if !self.is_active() || i == self.index || i >= self.slots.len() {
@@ -668,6 +757,28 @@ impl Mixed {
         self.changed(w)
     }
 
+    /// Songs of the queue that can't be had now, by their ids, and what plays in their places. Not in that of the song it is on.
+    pub fn replace(&mut self, songs: &[(String, Arc<Entry>)], w: &dyn World) -> Vec<Do> {
+        if !self.is_active() {
+            return Vec::new();
+        }
+        let on = self.slots[self.index];
+        let mut any = false;
+        for (i, e) in Arc::make_mut(&mut self.original).iter_mut().enumerate() {
+            let id = e.track_id();
+            let new = songs.iter().find(|n| id.as_ref() == Some(&n.0));
+            if let Some((_, new)) = new.filter(|_| i != on && e.is_local() && !w.local_playable(e)) {
+                *e = new.clone();
+                any = true;
+            }
+        }
+        if !any {
+            return Vec::new();
+        }
+        self.edited = true;
+        self.changed(w)
+    }
+
     /// The songs given to Spotify, as far as the queue still goes on with them, and which of them it is on.
     pub fn given(&self) -> Option<(Vec<String>, usize)> {
         let of_spotify = self.playing_now().is_some_and(|e| !phone(e));
@@ -678,7 +789,8 @@ impl Mixed {
     /// The queue after the song it is on changed: the player that has it is given the right songs to go on with.
     fn changed(&mut self, w: &dyn World) -> Vec<Do> {
         let mut out = vec![self.keep(), Do::Changed];
-        if self.waiting || self.run.songs.is_empty() {
+        // (a song looked for is given with those after it once it is found)
+        if self.waiting || self.run.songs.is_empty() || self.passing.is_some() {
             return out;
         }
         let on = self.run.on;
@@ -857,8 +969,71 @@ impl Mixed {
 
     /// The song at [to]; [dir]: the way it is reached, 0 when it was picked.
     fn go(&mut self, to: usize, dir: i32, w: &dyn World) -> Vec<Do> {
+        self.reach(to, dir, false, w)
+    }
+
+    /// The same; [ended]: because the song it is on ended by itself.
+    fn reach(&mut self, to: usize, dir: i32, ended: bool, w: &dyn World) -> Vec<Do> {
+        let was = match self.passing.take() {
+            _ if dir == 0 => None,
+            Some(p) => Some(Passing {
+                dir,
+                ended: p.ended || ended,
+                ..p
+            }),
+            None => self.queued(self.index).cloned().map(|song| Passing {
+                dir,
+                ended,
+                passed: 0,
+                index: self.index,
+                song,
+                run: std::mem::take(&mut self.run),
+                stand_in: self.stand_in.take(),
+            }),
+        };
         self.index = to;
-        self.play_current(0, dir, w)
+        self.play_on(0, dir, was, w)
+    }
+
+    /// The song it is on can't be had: the next one the same way that can, or that may be found in another source, plays. With
+    /// none it stays on the song it came from.
+    fn pass_over(&mut self, mut was: Passing, w: &dyn World) -> Vec<Do> {
+        let n = self.slots.len();
+        let first = (was.passed == 0).then(|| self.queued(self.index).cloned().map(Do::PassedOver));
+        let mut out: Vec<Do> = first.flatten().into_iter().collect();
+        loop {
+            was.passed += 1;
+            let over = was.ended && self.index + 1 == n && w.repeat() == Repeat::Off;
+            if was.passed >= n || over {
+                break;
+            }
+            self.index = if was.dir < 0 {
+                (self.index + n - 1) % n
+            } else {
+                (self.index + 1) % n
+            };
+            let can = self
+                .queued(self.index)
+                .is_some_and(|e| !from_afar(e) || w.local_playable(e));
+            if can || was.passed < LOOKED_FOR {
+                out.extend(self.play_on(0, was.dir, Some(was), w));
+                return out;
+            }
+        }
+        // (the queue may have been put in another order meanwhile)
+        let is_it = |i: usize| self.queued(i).is_some_and(|e| Arc::ptr_eq(e, &was.song));
+        let at = Some(was.index)
+            .filter(|i| is_it(*i))
+            .or_else(|| (0..n).find(|i| is_it(*i)));
+        self.index = at.unwrap_or(was.index.min(n - 1));
+        self.run = was.run;
+        self.stand_in = was.stand_in;
+        self.spotify.look_at = None;
+        if was.ended {
+            out.push(Do::Stopped);
+        }
+        out.extend(self.changed(w));
+        out
     }
 
     pub fn jump_to(&mut self, i: i32, w: &dyn World) -> Vec<Do> {
@@ -901,10 +1076,15 @@ impl Mixed {
         if !self.is_active() {
             return None;
         }
+        // (the next one is looked for already)
+        if let Some(p) = &mut self.passing {
+            p.ended = true;
+            return Some(Vec::new());
+        }
         Some(match w.repeat() {
             Repeat::One => self.play_current(0, 0, w),
-            _ if self.index + 1 < self.slots.len() => self.go(self.index + 1, 1, w),
-            Repeat::All => self.go(0, 1, w),
+            _ if self.index + 1 < self.slots.len() => self.reach(self.index + 1, 1, true, w),
+            Repeat::All => self.reach(0, 1, true, w),
             Repeat::Off => vec![Do::Stopped],
         })
     }
@@ -1202,6 +1382,12 @@ impl Mixed {
     /// [start_ms]: where a Spotify song starts (in the play itself: a seek after it would come too early). [dir]: the way it
     /// was reached, 0 when it was picked.
     fn play_current(&mut self, start_ms: i64, dir: i32, w: &dyn World) -> Vec<Do> {
+        self.play_on(start_ms, dir, None, w)
+    }
+
+    /// The same; [was]: the song it came from, for a song that is passed over when it can't be had.
+    fn play_on(&mut self, start_ms: i64, dir: i32, was: Option<Passing>, w: &dyn World) -> Vec<Do> {
+        self.passing = None;
         let there = w.elsewhere();
         if there && self.queued(self.index).is_some_and(|e| phone(e)) {
             let from = self.index;
@@ -1235,6 +1421,7 @@ impl Mixed {
         } else if e.is_local() {
             if !w.local_playable(&e) {
                 // (the file is gone or can't be read)
+                self.passing = was.filter(|_| from_afar(&e));
                 out.extend(self.look_elsewhere(e, w));
                 return out;
             }
@@ -1313,6 +1500,9 @@ impl Mixed {
                 }
             }
         }
+        if let Some(was) = self.passing.take() {
+            return self.pass_over(was, w);
+        }
         vec![Do::Say(if entry.source == SPOTIFY {
             Note::LoginNeeded
         } else {
@@ -1341,6 +1531,12 @@ impl Mixed {
         self.play_current(0, 0, w)
     }
 
+    /// The queue reached this song by itself and passes over what it can't have: nobody is asked whether another song of
+    /// its name may play.
+    pub fn is_passing(&self) -> bool {
+        self.passing.is_some()
+    }
+
     /// The answer to [Do::FindOnYtm]: what its rules take is sure.
     pub fn found_on_ytm(&mut self, entry: Arc<Entry>, generation: u32, same: Option<Entry>, w: &dyn World) -> Vec<Do> {
         if generation != self.generation || !self.is_active() {
@@ -1349,6 +1545,7 @@ impl Mixed {
         let Some(same) = same.map(Arc::new) else {
             return self.look_on(entry, w);
         };
+        self.passing = None;
         self.stand_in = Some(same.clone());
         self.alone();
         let play = self.play_phone(same);
@@ -1398,6 +1595,7 @@ impl Mixed {
     }
 
     fn play_same(&mut self, same: Arc<Entry>, on_spotify: bool, named: bool, w: &dyn World) -> Vec<Do> {
+        self.passing = None;
         self.stand_in = Some(same.clone());
         self.alone();
         let (note, play) = if on_spotify {

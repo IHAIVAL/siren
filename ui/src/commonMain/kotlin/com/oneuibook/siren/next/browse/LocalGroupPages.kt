@@ -115,7 +115,7 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
             Column {
                 val t = tracks[i]
                 if (numbers && discs.starts(i)) DiscHead(t.disc, i == 0)
-                TrackRow(it, it.id in checks, { play(i, false) }, lead = if (numbers) (if (t.trackNo > 0) t.trackNo.toString() else "–") else null)
+                TrackRow(it, it.id in checks, { play(i, false) }, lead = if (numbers) (if (t.trackNo > 0) t.trackNo.toString() else "–") else null, cols = songCols(form, album = false))
             }
         }
         item(key = "count") { Box(form.item) { Caption(stringResource(R.string.n_tracks, tracks.size) + " · " + stringResource(R.string.n_minutes, tracks.sumOf { it.durationMs } / 60000)) } }
@@ -225,7 +225,7 @@ internal fun LocalArtistPage(m: BrowseModel, a: BrowseActions, group: BrowseItem
     val there = rememberOnYtm(m, item, items)
     val about = remember(there) { there?.let { YtmPages.aboutJson(it.about, it.heard) } }
     val state = rememberLazyListState()
-    val edge = with(LocalDensity.current) { 280.dp.toPx() }
+    val edge = (280.dp + coverLead()).let { with(LocalDensity.current) { it.toPx() } }
     val past by remember(state, edge) { derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > edge } }
     @Composable fun hero(play: () -> Unit, shuffle: () -> Unit) = ArtistHero(item.title, there?.head?.let { it.bigImage ?: it.image } ?: item.bigImage, null, null, past, play, shuffle,
         scrolled = { if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset.toFloat() else 0f })

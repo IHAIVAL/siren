@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,7 +55,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -282,18 +287,18 @@ fun AccountPopup(m: BrowseModel, a: BrowseActions) {
     val pop = if (look.dark) Color(0xFF161618) else Color(0xFFFAFAFC)
     val rim = if (look.dark) Color(0x33FFFFFF) else Color(0x24000000)
     // (under the account's picture, where the page has it: beside the bar standing at the right)
-    val end = LocalPageHead.current.let { if (it.avatar) it.end else 0.dp }
+    val end = LocalPageHead.current.let { if (it.avatar) it.end.coerceAtLeast(0.dp) else 0.dp }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().tap(Mark.NONE) { close() })
+        Box(Modifier.fillMaxSize().tap(Mark.NONE, stringResource(R.string.close)) { close() })
         val w = minOf(AccountSizes.WIDTH_DP.dp, maxWidth - 32.dp)
-        Column(Modifier.align(Alignment.TopEnd).padding(top = top + LocalPageHead.current.room.coerceAtLeast(14.dp), end = 16.dp + end).width(w)
+        Column(Modifier.keysHome(comes = true).align(Alignment.TopEnd).padding(top = top + LocalPageHead.current.room.coerceAtLeast(14.dp), end = 16.dp + end).width(w)
             .graphicsLayer {
                 val s = 0.6f + 0.4f * k.value
                 scaleX = s; scaleY = s; alpha = k.value
                 transformOrigin = TransformOrigin(1f, 0f)
             }
             .background(pop, RoundedCornerShape(AccountSizes.POP_R_DP.dp)).border(1.dp, rim, RoundedCornerShape(AccountSizes.POP_R_DP.dp))
-            .tap(Mark.NONE) {}) {
+            .pointerInput(Unit) { detectTapGestures { } }) {
             SourceToggle(m.modes, m.accountSwipe)
             ProfileCard(m, a) { close(it) }
             Row(Modifier.padding(start = AccountSizes.PAD_DP.dp, end = AccountSizes.PAD_DP.dp, top = AccountSizes.GAP_DP.dp, bottom = AccountSizes.PAD_DP.dp),
@@ -351,7 +356,8 @@ fun SourceToggle(places: List<BrowseMode>, s: AccountSwipe) {
             Icon(icon(src), lerp(grey, Color.White, on), Modifier.offset(cx(i.toFloat()) - g, cy - g).size(g * 2))
             // (four sources since 12-05: a label gets the room between two buttons and wraps to two lines, "YouTube / Music")
             val room = (w - pad * 2) / (sources.size - 1) + 2.dp
-            Box(Modifier.offset(cx(i.toFloat()) - room / 2, cy + r + 5.dp).width(room), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.offset(cx(i.toFloat()) - room / 2, cy + r + 5.dp).width(room)
+                .semantics(mergeDescendants = true) { role = Role.Tab; selected = i == s.to; onClick { s.go(scope, i); true } }, contentAlignment = Alignment.TopCenter) {
                 BasicText(names(src, local, all), style = TextStyle(fontSize = 11.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, color = lerp(ink, look.accent, on),
                     textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }

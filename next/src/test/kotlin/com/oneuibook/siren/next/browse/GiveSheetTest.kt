@@ -23,6 +23,7 @@ import com.oneuibook.siren.next.link.Giving
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.output.Outputs
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.settings.Parcels
 import com.oneuibook.siren.next.ui.SongInfoRig
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -157,6 +158,30 @@ class GiveSheetTest {
         assertEquals(listOf("1"), giving.stopped)
         tap(str(R.string.give_from, "서재 PC"))
         assertEquals("one that ended goes at once", listOf("1", "2"), giving.stopped)
+    }
+
+    /** CN9c, 01-02: the likes deleted here go on the user's other devices too, and the question says so, where there are any. */
+    @Test fun `the question before the likes are deleted says that they go on the paired devices too`() {
+        start()
+        val pls = rig.app.playlists
+        pls.liked(true)
+        pls.addEntries(UnifiedPlaylists.LIKED_ID, listOf(UnifiedPlaylists.Entry(id = "s1", uri = "spotify:track:s1", title = "Song", artist = "A")))
+        val mix = pls.create("Mix", "")!!
+        fun asked(id: String, paired: Boolean): List<String> {
+            giving.givable = paired
+            m.open(Route.Shared(id))
+            settle()
+            val more = nodes().last { it.config.getOrNull(SemanticsActions.OnClick)?.label == "more" }
+            more.config[SemanticsActions.OnClick].action!!.invoke(); settle()
+            tap(str(R.string.upl_delete))
+            return texts().also { if (paired && id != mix.id) shot("7_likes"); m.menu.answer(false); settle() }
+        }
+        val said = str(R.string.upl_delete_ask_linked)
+        val likes = asked(UnifiedPlaylists.LIKED_ID, paired = true)
+        assertTrue("$likes", said in likes && str(R.string.upl_delete_ask_liked) in likes)
+        assertFalse("no other device", said in asked(UnifiedPlaylists.LIKED_ID, paired = false))
+        assertFalse("the likes alone", said in asked(mix.id, paired = true))
+        assertTrue("nothing is deleted without a yes", pls.get(UnifiedPlaylists.LIKED_ID) != null)
     }
 
     @Test fun `a song's menu has it, but only for a file here and only with devices paired`() {
