@@ -298,7 +298,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 // (over the windows above too: what the share window says, it says while it is up)
                 Notice(m.menu, if (mini) ((low - 42f) / 2f).coerceAtLeast(0f) else Sizes.FOOT + 4f)
                 Menus(menus)
-                CompositionLocalProvider(LocalLook provides if (shell.whole && !mini) Look(true, look.accent) else look) { top() }
+                CompositionLocalProvider(LocalLook provides if (shell.whole && !mini) Look(true, look.accent) else look) { if (!(FS && shell.whole && (FS_REST || FS_TOUCH))) top() }
                 app.desk.Load()
                 app.desk.Tips()
             }

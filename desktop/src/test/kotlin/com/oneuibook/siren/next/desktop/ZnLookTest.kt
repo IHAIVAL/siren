@@ -52,5 +52,6 @@ class ZnLookTest : PcDrawRig() {
     @Test fun bookDark() { only("bookdark"); tag += "_book"; ready(); win(1186, 754, 1.25f); walk(true) }
     @Test fun ally() { only("ally"); tag += "_ally"; ready(); win(1280, 672, 1.5f); walk(false) }
     @Test fun allyDark() { only("allydark"); tag += "_ally"; ready(); win(1280, 672, 1.5f); walk(true) }
+    @Test fun tab() { only("tab"); tag += "_tab"; ready(); win(1480, 924, 2f); walk(true) }
     @Test fun big() { only("big"); tag += "_big"; ready(); win(1920, 1032, 1f); walk(true) }
 }

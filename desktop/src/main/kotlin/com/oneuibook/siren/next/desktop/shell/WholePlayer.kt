@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
@@ -204,6 +207,7 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
             val w = constraints.maxWidth / per
             val h = constraints.maxHeight / per
             val side = p.shell.wholeTab
+            if (FS) { FsPlayer(p, s, time, art, w, h); return@BoxWithConstraints }
             val at = remember(w, h, side != null, full) { WholeSpot(w, h, side != null, full) }
             val clip = rememberSongClip(p.app, s.track?.id).takeIf { film == null }
             val tall = clip?.takeIf { it.tall }
@@ -446,3 +450,88 @@ private const val FOOT_SHADE = 210
 private val FOOT_SHADES = Brush.verticalGradient(0f to Color.Transparent, 0.38f to Color.Black.copy(alpha = 0.68f), 1f to Color.Black.copy(alpha = 0.80f))
 /** What lies under white words over the cover: they are to be read over a white cover too. */
 internal val PLATE = PLATE_INK.copy(alpha = 0.46f)
+
+// MOCK ONLY, never merge: the whole window "more like a full screen" (user 2027-01-02), for pictures.
+internal val FS = System.getenv("FS") == "1"
+internal val FS_REST = System.getenv("FS_REST") == "1"
+internal val FS_TOUCH = System.getenv("FS_TOUCH") == "1"
+private val FS_TALL: String? = System.getenv("ZN_TALL")
+internal val FS_CTRL get() = if (FS_TOUCH) 268f else 236f
+
+@Suppress("DEPRECATION")
+@Composable
+private fun FsPlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, w: Float, h: Float) = Box(Modifier.fillMaxSize()) {
+    val look = LocalLook.current
+    val white = look.text
+    val soft = look.text2
+    val rail = white.copy(alpha = 0.24f)
+    val side = p.shell.wholeTab
+    StageBack(art, dark = true)
+    Box(Modifier.fillMaxSize().background(DIM))
+    val tall = remember { FS_TALL?.let { java.io.File(it).inputStream().use { i -> androidx.compose.ui.res.loadImageBitmap(i) } } }
+    val img = tall ?: art?.let { a -> remember(a) { a.cover.asImageBitmap() } }
+    val shape = img?.let { it.width.toFloat() / it.height } ?: 1f
+    val ch = if (shape < 1f) h else minOf(h, w * 0.64f)
+    val cw = ch * shape
+    val top = (h - ch) / 2f
+    if (img != null) for (mirrors in listOf(true, false)) Canvas(if (mirrors) Modifier.fillMaxSize().blur(14.dp) else Modifier.fillMaxSize()) {
+        val l = 0f; val t = top.dp.toPx(); val r = cw.dp.toPx(); val b = t + ch.dp.toPx()
+        val dst = androidx.compose.ui.unit.IntSize((r - l).roundToInt(), (b - t).roundToInt())
+        val at = androidx.compose.ui.unit.IntOffset(0, t.roundToInt())
+        fun picture() = drawImage(img, dstOffset = at, dstSize = dst, filterQuality = FilterQuality.High)
+        if (!mirrors) { picture(); return@Canvas }
+        // (its mirror at the right, which melts into the ground)
+        val mw = (r - l) * 0.5f
+        val end = Rect(r, t, r + mw, b)
+        drawIntoCanvas { it.saveLayer(end, Paint()) }
+        clipRect(r, t, r + mw, b) { scale(-1f, 1f, Offset(r, (t + b) / 2f)) { picture() } }
+        drawRect(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.25f to Color.Black.copy(alpha = 0.34f), 0.6f to Color.Black.copy(alpha = 0.08f), 1f to Color.Transparent, startX = r, endX = r + mw), end.topLeft, end.size, blendMode = BlendMode.DstIn)
+        drawIntoCanvas { it.restore() }
+        // (and over and under it where the window is higher than the cover, as on the tablet)
+        if (t > 1f) for (up in listOf(true, false)) {
+            val e = if (up) Rect(l, 0f, r, t) else Rect(l, b, r, size.height)
+            drawIntoCanvas { it.saveLayer(e, Paint()) }
+            clipRect(e.left, e.top, e.right, e.bottom) { scale(1f, -1f, Offset((l + r) / 2f, if (up) t else b)) { picture() } }
+            drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = if (up) 0f else 0.6f), 1f to Color.Black.copy(alpha = if (up) 0.6f else 0f), startY = e.top, endY = e.bottom), e.topLeft, e.size, blendMode = BlendMode.DstIn)
+            drawIntoCanvas { it.restore() }
+        }
+    }
+    val gap = if (w < WholeSpot.SMALL) 32f else 48f
+    val end = if (FS_TOUCH) 48f else 32f
+    val rw = w - cw - gap - end
+    val shown = !FS_REST
+    if (side != null) Box(Modifier.offset((cw + gap).dp, 0.dp).size(rw.dp, h.dp).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val from = if (shown) (h - FS_CTRL - 70f) / h else (h - 110f) / h
+        val to = if (shown) (h - FS_CTRL - 6f) / h else 1f
+        drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.06f to Color.Black, from to Color.Black, to to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+    }) {
+        if (side == PanelTab.QUEUE) QueueView(p, s, Modifier.padding(bottom = 12.dp), now = false) else LyricsSide(p, s, whole = true)
+    }
+    val box = if (FS_TOUCH) 52 else 42
+    val play = if (FS_TOUCH) 68 else 56
+    Column(Modifier.align(if (side != null) Alignment.BottomStart else Alignment.CenterStart).offset(x = (cw + gap).dp).width(rw.dp).padding(bottom = if (side != null) (if (FS_TOUCH) 36 else 22).dp else 0.dp)) {
+        val big = side == null
+        if (shown || big) Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Words(s.track?.title.orEmpty(), ink(if (big) 34f else 24f, white, STRONG, -0.01f, 1.2f))
+                Row {
+                    val line = ink(if (big) 19f else 15f, soft)
+                    Words(s.track?.artist.orEmpty(), line, Modifier.weight(1f, fill = false))
+                    s.track?.album?.ifEmpty { null }?.let { Words(" · ", line); Words(it, line, Modifier.weight(1f, fill = false)) }
+                }
+            }
+        }
+        if (shown || big) Column(Modifier.graphicsLayer { alpha = if (shown) 1f else 0f }) {
+            Row(Modifier.padding(top = if (big) 14.dp else 6.dp).height(22.dp), verticalAlignment = Alignment.CenterVertically) { QualityTag(p, s, soft, Modifier.weight(1f, fill = false), all = true) }
+            SeekRow(p, s, time, white, rail, soft, 15f, Modifier.padding(top = if (FS_TOUCH) 14.dp else 8.dp))
+            Row(Modifier.fillMaxWidth().padding(top = if (FS_TOUCH) 10.dp else 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((if (FS_TOUCH) 22 else 12).dp, Alignment.CenterHorizontally)) { Controls(p, s, white, soft, look.accent, play, if (FS_TOUCH) 38 else 32, box, 21) }
+            Row(Modifier.fillMaxWidth().padding(top = if (FS_TOUCH) 10.dp else 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) { Heart(p, s, white, white); IconButton(BIcon.MORE, stringResource(R.string.pc_more), ink = white, onClick = p.menus::more); if (side == PanelTab.LYRICS) Small("Aa", false, Modifier.padding(start = 4.dp)) {}; Spacer(Modifier.weight(1f)); Tail(p, s, white, soft, look.accent, rail, if (rw > 420f) 140 else 96, name = 0f) }
+        }
+    }
+    if (shown) Row(Modifier.offset((cw + gap - 8f).dp, (if (FS_TOUCH) 20 else 8).dp).height(Sizes.CONTROL.dp).padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Chevron(white, box = 14)
+        Words(stringResource(R.string.close), ink(13.5f, white, STRONG), Modifier.padding(start = 6.dp))
+        if (!FS_TOUCH) KeyName("Esc", white.copy(alpha = 0.7f), white.copy(alpha = 0.14f), Modifier.padding(start = 8.dp))
+    }
+}

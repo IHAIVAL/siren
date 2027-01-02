@@ -114,7 +114,7 @@ internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier
     LyricsPage(lines, { song.now(app, s) }, { app.play.seek(it + off) },
         Modifier.fillMaxSize().graphicsLayer { colorFilter = tint }.testTag(TAG_LYRICS), anchor = (h * if (whole) LyricsLook.BIG_ANCHOR else LyricsLook.ANCHOR).dp, style = style, header = line(true), footer = line(false), onShare = share)
     val here = { startLyricsHere(app, t, raw, s.playback.positionAt(SystemClock.elapsedRealtime())) }
-    Row(Modifier.align(Alignment.BottomEnd).padding(end = if (whole) 0.dp else 12.dp, bottom = if (whole) 20.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.align(Alignment.BottomEnd).padding(end = if (whole) 0.dp else 12.dp, bottom = if (whole && FS) (FS_CTRL + 4f).dp else if (whole) 20.dp else 12.dp).then(if (FS && whole) Modifier.graphicsLayer { alpha = 0f } else Modifier), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (words.synced && words.srcDurationMs > 0 && (t?.durationMs ?: 0L) > 0 && abs(words.srcDurationMs - t!!.durationMs) > START_NOW_MS && off == 0L && song.marked < 0)
             Small(stringResource(R.string.lyrics_start_now), false, onClick = here)
         Small("Aa", false, Modifier.menuAnchor("chip_Aa")) { menus?.pop(aaEntries(app, app, t?.id, words, here, size) { p.shell.leave() }, heading = app.getString(R.string.set_lyrics), anchor = menus.anchor("chip_Aa")) }
