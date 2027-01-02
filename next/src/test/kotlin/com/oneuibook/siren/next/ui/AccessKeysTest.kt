@@ -139,6 +139,8 @@ class AccessKeysTest : AccessRig() {
         tab(); assertEquals(was, at())
         m.accountOpen = true; settle(1000)
         assertTrue(at(), "account_card" in at())
+        val inCard = round()
+        assertTrue("Tab stays in the card: $inCard", inCard.size > 1 && inCard.none { "bar_part" in it || "recent" in it })
         key(KeyEvent.KEYCODE_ESCAPE); settle(1000)
         assertFalse(m.accountOpen)
     }
@@ -206,6 +208,19 @@ class AccessKeysTest : AccessRig() {
         assertTrue("${f.sent}", f.sent.any { it.startsWith("PUT /me/player/play") })
         val own = app.packageManager.getActivityInfo(android.content.ComponentName(app, com.oneuibook.siren.next.MainActivity::class.java), 0).configChanges
         for (c in listOf(android.content.pm.ActivityInfo.CONFIG_KEYBOARD, android.content.pm.ActivityInfo.CONFIG_KEYBOARD_HIDDEN, android.content.pm.ActivityInfo.CONFIG_NAVIGATION)) assertTrue("$c of $own", own and c != 0)
+    }
+
+    /** What a finger opens by staying on a song: the menu key, and Shift+F10. */
+    @Test fun theMenuKey() {
+        phone()
+        tab(); settle(600); until(KeyEvent.KEYCODE_TAB) { "track_col" in it && "더보기" !in it }
+        val was = at()
+        for ((code, meta) in listOf(KeyEvent.KEYCODE_MENU to 0, KeyEvent.KEYCODE_F10 to (KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON))) {
+            key(code, meta); settle(1300)
+            assertTrue("$code: ${at()}", "재생목록에 추가" in round().joinToString())
+            key(KeyEvent.KEYCODE_ESCAPE); settle(1000)
+            tab(); assertEquals(was.substringBefore("@"), at().substringBefore("@"))
+        }
     }
 
     /** The ring is drawn at a key, and a phone without one has none of this. */
