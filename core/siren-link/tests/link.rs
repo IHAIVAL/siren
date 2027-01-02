@@ -95,6 +95,8 @@ struct Device {
     pauses: AtomicU64,
     /// Held: YouTube Music does not answer yet.
     searching: Mutex<()>,
+    /// How often its files were looked through for songs that came.
+    looks: AtomicU64,
     ways: Mutex<Vec<(Way, Weak<Device>)>>,
     awake: AtomicBool,
     /// It is a Siren of before the connections had keys of their own.
@@ -252,6 +254,9 @@ impl Shell for Of {
         self.get().library.lock().unwrap().iter().find(is).cloned()
     }
     fn files(&self) -> Vec<PhoneSong> {
+        // (reading a big library takes its time: held by `searching`)
+        self.get().looks.fetch_add(1, SeqCst);
+        drop(self.get().searching.lock().unwrap());
         self.get().library.lock().unwrap().clone()
     }
     fn on_ytm(&self, title: &str, artist: &str, duration_ms: i64) -> Option<PhoneSong> {
@@ -543,6 +548,7 @@ impl World {
             starts: AtomicU64::new(0),
             pauses: AtomicU64::new(0),
             searching: Mutex::default(),
+            looks: AtomicU64::new(0),
             ways: Mutex::default(),
             awake: AtomicBool::new(false),
             older: AtomicBool::new(false),
@@ -2845,7 +2851,8 @@ fn a_song_picked_on_the_remote_that_can_not_play_there_is_said_on_the_remote() {
     looked(&w, &b, "say NothingPlayable");
     assert_eq!(a.log(), ["say NotThere(\"탭 S10+\")"]);
     assert!(a.link().is_remote() && a.store.get().playback.playing);
-    assert_eq!(b.log(), ["ask song4", "say NothingPlayable"]);
+    // (01-02: YouTube Music is not asked for a file's song any more)
+    assert_eq!(b.log(), ["say NothingPlayable"]);
     assert!(b.store.with(|s| s.is_on("ytm:abcdefghijk") && s.playback.playing));
     // it goes on as the remote it was
     b.store.update(|s| s.playback.playing = false);
@@ -2991,7 +2998,7 @@ fn a_song_not_wanted_any_more_does_not_start_over_there() {
     b.until("it asked", |b| b.awake.load(SeqCst));
     b.link().work();
     w.pass(NO_WORD_MS, &[&a, &b]);
-    assert!(b.log().iter().all(|l| l.starts_with("ask ")), "nothing starts there");
+    assert!(b.log().is_empty(), "nothing starts there");
     assert!(a.log().is_empty() && a.store.get().playback.playing);
 }
 
@@ -3377,7 +3384,7 @@ fn what_came_is_put_to_its_time_once_it_plays() {
 }
 
 #[test]
-fn songs_are_found_by_name_among_the_files_and_near_the_playing_one_on_youtube_music() {
+fn songs_are_found_by_name_among_the_files_and_never_on_youtube_music() {
     let (w, a, b, _) = three();
     let mut queue: Vec<Arc<PhoneSong>> = (0..15)
         .map(|i| Arc::new(file(i + 1, &format!("song{i}"), "Ado", 200_000)))
@@ -3396,10 +3403,10 @@ fn songs_are_found_by_name_among_the_files_and_near_the_playing_one_on_youtube_m
     w.pump();
     b.until("the songs are found", |b| b.store.with(|s| s.track.is_some()));
     let log = b.log();
-    // the first is before the playing one, and its length is another's; the third is not there either
-    assert_eq!(log.iter().filter(|l| l.starts_with("ask")).count(), 10, "{log:?}");
-    // (01-02: all fifteen stay in the list, those that are not there too; only the ten found were in it before)
-    assert_eq!(log[log.len() - 2..], ["phone 1/15 None", "say Missing(5)"]);
+    // the first has another's length; the others are not among its files. (01-02: YouTube Music was asked for the ten
+    // near the playing one, and what it found by their titles played in their places; now they keep their places)
+    assert_eq!(log.iter().filter(|l| l.starts_with("ask")).count(), 0, "{log:?}");
+    assert_eq!(log[log.len() - 2..], ["phone 1/15 None", "say Missing(14)"]);
     assert_eq!(b.store.get().track.unwrap().id, "local:77");
 
     let song = |title: &str, ms| Song {
@@ -3497,30 +3504,33 @@ fn songs_that_can_not_be_had_keep_their_places() {
 #[test]
 fn songs_further_on_are_looked_for_when_their_turn_comes_near() {
     let (w, a, b, _) = three();
-    let mut queue: Vec<PhoneSong> = (1..=15).map(|i| file(i, &format!("song{i}"), "Ado", 200_000)).collect();
-    queue[13].artist = "nobody".into();
+    let queue: Vec<PhoneSong> = (1..=15).map(|i| file(i, &format!("song{i}"), "Ado", 200_000)).collect();
+    // (01-02: among its own files only; before, YouTube Music was asked for each of them)
+    *b.library.lock().unwrap() = vec![file(71, "song1", "Ado", 200_000)];
     let asked = |log: &[String]| log.iter().filter(|l| l.starts_with("ask")).count();
     let log = hands_over(&w, &a, &b, queue);
     assert_eq!(
         (asked(&log), log.last().unwrap().as_str()),
-        (11, "say Missing(4)"),
+        (0, "say Missing(14)"),
         "{log:?}"
     );
     let grey = |b: &Device| rows(b).iter().filter(|s| s.is_lent()).count();
-    assert_eq!(grey(&b), 4);
+    assert_eq!(grey(&b), 14);
 
-    // (still far from them)
+    // a file of one of them is there by now: still far from it
+    b.library.lock().unwrap().push(file(72, "song12", "Ado", 200_000));
+    let looks = b.looks.load(SeqCst);
     goes_to(&w, &b, 0);
-    assert_eq!(asked(&b.log()), 0);
+    assert_eq!(b.looks.load(SeqCst), looks);
     goes_to(&w, &b, 10);
-    b.until("they are found", |b| grey(b) == 1);
-    let log = b.log();
-    assert_eq!(asked(&log), 4, "{log:?}");
-    assert_eq!(rows(&b)[11].title, "song12");
-    assert!(rows(&b)[11].ytm.is_some());
-    // the one that is nowhere keeps its place and is not asked for at every song
-    goes_to(&w, &b, 12);
+    b.until("it is found", |b| grey(b) == 13);
     assert_eq!(asked(&b.log()), 0);
+    assert_eq!(
+        (&*rows(&b)[11].title, rows(&b)[11].track_id()),
+        ("song12", "local:72".into())
+    );
+    // those that are nowhere keep their places
+    goes_to(&w, &b, 12);
     assert_eq!((rows(&b).len(), &*rows(&b)[13].title), (15, "song14"));
 }
 
@@ -3560,9 +3570,10 @@ fn a_song_whose_device_comes_back_plays_from_there() {
     assert_eq!(meanwhile(&b, |b| borrow(b, "cccccccc3", "7")), bytes);
 }
 
-/// `a`, the remote of `b`, picks one of its files, which `b` has to look for on YouTube Music; that takes until
-/// `searching` is let go.
+/// `a`, the remote of `b`, picks one of its files, which `b` has to look for among its own; that takes until `searching`
+/// is let go.
 fn a_slow_song(w: &World, a: &Arc<Device>, b: &Arc<Device>, title: &str) {
+    let looks = b.looks.load(SeqCst);
     a.link().far(Far::Phone {
         list: vec![file(9, title, "Ado", 200_000)],
         index: 0,
@@ -3571,8 +3582,7 @@ fn a_slow_song(w: &World, a: &Arc<Device>, b: &Arc<Device>, title: &str) {
         shuffled: false,
     });
     w.pump();
-    let asked = format!("ask {title}");
-    b.until("it is looked for", |b| b.log.lock().unwrap().contains(&asked));
+    b.until("it is looked for", |b| b.looks.load(SeqCst) > looks);
 }
 
 /// What the link's own threads have brought is done.
@@ -3605,8 +3615,9 @@ fn a_song_picked_later_is_not_replaced_by_one_still_looked_for() {
     assert_eq!(b.store.get().track.unwrap().id, "ytm:bbcdefghijk");
 
     // with nothing after it the song that was looked for plays, however long that took
+    b.library.lock().unwrap().push(file(19, "alone", "Ado", 200_000));
     a_slow_song(&w, &a, &b, "alone");
-    b.until("found", |b| b.store.with(|s| s.is_on("ytm:foundalone_")));
+    b.until("found", |b| b.store.with(|s| s.is_on("local:19")));
 }
 
 #[test]
@@ -5624,15 +5635,10 @@ fn a_song_picked_by_hand_on_a_remote_is_never_another_one() {
     };
     pick(1, false);
     w.pump();
-    b.until("it is looked for", |b| {
-        b.log.lock().unwrap().iter().any(|l| l == "ask song5")
-    });
+    b.until("it is looked for", |b| !b.record.lock().unwrap().is_empty());
     w.pass(250, &[&a, &b]);
     assert_eq!(a.log(), ["say NotThere(\"탭 S10+\")"]);
-    assert!(
-        b.log().iter().all(|l| l.starts_with("ask")),
-        "nothing starts, nothing is said there"
-    );
+    assert!(b.log().is_empty(), "nothing starts, nothing is said there");
     assert!(
         b.store.with(|s| s.is_on("ytm:abcdefghijk") && s.playback.playing),
         "what played plays on"

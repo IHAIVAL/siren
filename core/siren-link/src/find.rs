@@ -129,17 +129,12 @@ impl<'a> Search<'a> {
     fn in_time(&self) -> bool {
         self.shell.clock() <= self.until
     }
-
-    fn on_ytm(&self, x: &Song) -> Option<PhoneSong> {
-        self.shell.on_ytm(&x.title, &x.artist, x.duration_ms)
-    }
 }
 
 /// May take seconds: on a thread of its own. `lends`: the devices in reach that lend their songs.
 pub(crate) fn find(shell: &dyn Shell, s: &Session, my_id: &str, lends: &dyn Fn(&str) -> bool) -> Found {
     let search = Search::new(shell, my_id, lends);
-    let near = |at: usize| (s.index..=s.index + AHEAD).contains(&at);
-    look(&search, s, s.songs.iter().enumerate(), near)
+    look(&search, s, s.songs.iter().enumerate())
 }
 
 /// Songs a remote puts into the queue here ([`crate::session::added`]): those that can be played here now, in their order.
@@ -147,13 +142,13 @@ pub(crate) fn find(shell: &dyn Shell, s: &Session, my_id: &str, lends: &dyn Fn(&
 /// through on a thread of its own.
 pub(crate) fn added(shell: &dyn Shell, s: &Session, my_id: &str, lends: &dyn Fn(&str) -> bool) -> Vec<Entry> {
     let search = Search::new(shell, my_id, lends);
-    match look(&search, s, s.songs.iter().enumerate(), |_| false).rows {
+    match look(&search, s, s.songs.iter().enumerate()).rows {
         Rows::Entries(rows) => rows.into_iter().filter(|r| r.plays).map(|r| r.song).collect(),
         Rows::Songs(_) => Vec::new(),
     }
 }
 
-/// The same for more songs of the queue `s` is of: the places are those among `songs`. None of them is near.
+/// The same for more songs of the queue `s` is of: the places are those among `songs`.
 pub(crate) fn rest(
     shell: &dyn Shell,
     s: &Session,
@@ -162,34 +157,25 @@ pub(crate) fn rest(
     lends: &dyn Fn(&str) -> bool,
 ) -> Found {
     let search = Search::new(shell, my_id, lends);
-    look(&search, s, songs.iter().map(|x| &x.song).enumerate(), |_| false)
+    look(&search, s, songs.iter().map(|x| &x.song).enumerate())
 }
 
-fn look<'a>(
-    search: &Search,
-    s: &Session,
-    songs: impl Iterator<Item = (usize, &'a Song)>,
-    near: impl Fn(usize) -> bool,
-) -> Found {
+fn look<'a>(search: &Search, s: &Session, songs: impl Iterator<Item = (usize, &'a Song)>) -> Found {
     let (mut missing, mut sought) = (0, Vec::new());
     let mut file = |at: usize, x: &Song| -> Option<Row<PhoneSong>> {
         let owner = s.owner_of(x);
-        let asks = near(at) && search.in_time();
-        let found = search
-            .file(x, owner)
-            .or_else(|| asks.then(|| search.on_ytm(x)).flatten());
-        if let Some(song) = found {
+        // (01-02, user "플리 재생을 누르면 … 랜덤노래": a file that is not here and can't be borrowed keeps its place and is
+        // passed over; what YouTube Music finds by its title, often a cover, no longer plays in its place)
+        if let Some(song) = search.file(x, owner) {
             return Some(Row { at, song, plays: true });
         }
         missing += 1;
         let song = search.place_of(x, owner)?;
-        if !asks {
-            sought.push(Sought {
-                id: song.track_id(),
-                owner: owner.into(),
-                song: x.clone(),
-            });
-        }
+        sought.push(Sought {
+            id: song.track_id(),
+            owner: owner.into(),
+            song: x.clone(),
+        });
         Some(Row { at, song, plays: false })
     };
     let rows = match s.owner {
@@ -243,7 +229,7 @@ pub(crate) fn again(
         // (its device is back: it plays from there, and is looked for should that device leave again)
         if lends(&s.owner) || !search.in_time() {
             left.push(s);
-        } else if let Some(song) = search.file(&s.song, &s.owner).or_else(|| search.on_ytm(&s.song)) {
+        } else if let Some(song) = search.file(&s.song, &s.owner) {
             found.push((s.id, song));
         }
     }
