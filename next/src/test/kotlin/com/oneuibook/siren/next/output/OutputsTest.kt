@@ -191,6 +191,12 @@ class OutputsTest {
         assertEquals(listOf(Step.Hand(tab)), Outputs.pick(Row.Siren(tab, false), OutputDevice.THIS_PHONE, speaker))
         assertEquals(listOf(Step.Attach(tab)), Outputs.pick(Row.Siren(tab, false), OutputDevice.THIS_PHONE, speaker, somethingHere = false))
         assertEquals(emptyList<Step>(), Outputs.pick(Row.Siren(tab.copy(title = "", playing = false), false), OutputDevice.THIS_PHONE, speaker, somethingHere = false))
+        // it plays and the song here is paused (a queue brought back after a restart): that Siren's remote, its music stays
+        assertEquals(listOf(Step.Attach(tab)), Outputs.pick(Row.Siren(tab, false), OutputDevice.THIS_PHONE, speaker, playing = false))
+        // paused on both, or a song shown there that does not play: the one here goes there, as ever
+        assertEquals(listOf(Step.Hand(tab.copy(playing = false))), Outputs.pick(Row.Siren(tab.copy(playing = false), false), OutputDevice.THIS_PHONE, speaker, playing = false))
+        // a remote, its song paused over there: that song goes to the one picked, as ever
+        assertEquals(listOf(Step.Hand(tab)), Outputs.pick(Row.Siren(tab, false), remoteOfTab.copy(id = "another"), speaker, playing = false))
         // the one already playing: nothing; this phone while the tab's remote: it comes back (never Spotify's take-here)
         assertEquals(emptyList<Step>(), Outputs.pick(Row.Siren(tab, true), remoteOfTab, speaker))
         assertEquals(listOf(Step.GiveBack), Outputs.pick(Row.Local(null, false), remoteOfTab, speaker))

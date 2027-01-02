@@ -461,9 +461,11 @@ impl Talk {
                 Heard::Sync { from, kind, body } => json!(["sync", from.id, kind, said(&body)]),
                 Heard::Gone(p) => json!(["gone", p.id]),
                 // (words the old link had not)
-                Heard::Lane { .. } | Heard::Parcel { .. } | Heard::Acct { .. } | Heard::AcctDone { .. } => {
-                    unreachable!()
-                }
+                Heard::Lane { .. }
+                | Heard::Parcel { .. }
+                | Heard::Acct { .. }
+                | Heard::AcctDone { .. }
+                | Heard::Went { .. } => unreachable!(),
             },
         })
     }

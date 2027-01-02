@@ -135,6 +135,8 @@ struct Seen {
     sleep_at_end: AtomicBool,
     /// How many times something was started here.
     starts: AtomicU64,
+    /// And paused.
+    pauses: AtomicU64,
     shared: Mutex<Shared>,
 }
 
@@ -387,6 +389,12 @@ impl Player {
     /// [`Brain::from_afar`].
     pub fn starts(&self) -> u64 {
         self.seen.starts.load(Acquire)
+    }
+
+    /// Another number after every pause asked for here: ⏸, headphones pulled out, another app's sound. Not one that came by
+    /// itself, as a song that can't be played.
+    pub fn pauses(&self) -> u64 {
+        self.seen.pauses.load(Acquire)
     }
 
     /// When the sleep timer stops the music (0: at no set time), and whether it waits for the end of the song.

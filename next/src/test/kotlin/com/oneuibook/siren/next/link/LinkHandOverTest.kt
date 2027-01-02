@@ -1,10 +1,13 @@
 package com.oneuibook.siren.next.link
 
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.link.old.LinkSession
 import com.oneuibook.siren.next.link.old.LinkSong
+import com.oneuibook.siren.next.link.old.LinkWire
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.state.OutputDevice
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.shadows.ShadowToast
 
 /**
  * 2.11.0, Prism's handoff (user 12-15 "넘기기 그냥 개좆강네… 프리즘꺼 넘기기 좀 봐야할거같은데", "안 쓰는 기기 리모컨으로 쓰고
@@ -62,6 +66,48 @@ class LinkHandOverTest {
         tab.hub.got(others.me, tab.lastHid)
         others.pump()
         assertTrue(a.link.remote.on)
+        a.link.remote.end(false)
+    }
+
+    /** A Siren of now: it says of itself that it tells whether a song handed over to it started there. */
+    private fun tells(d: OldSirens.Device, others: OldSirens) {
+        d.hub.send(others.me, LinkWire.HERE, JSONObject().put("p", LinkWire.json(d.hub.me).put("went", true)))
+        others.pump()
+    }
+
+    /** 01-02 (the spec's 13.1): a device that took the song and could not play it left silence, with this one showing it as playing there. */
+    @Test fun aSongThatDoesNotStartOnTheOtherDeviceGoesOnHereAndThatIsSaid() {
+        val a = app
+        val others = OldSirens(a)
+        val tab = others.device("tabtabtab1", "탭 S10+", "TABLET")
+        tells(tab, others)
+        sharedPlaylistHere()
+        a.link.hand(tab.row)
+        others.pump()
+        tab.hub.got(others.me, tab.lastHid)
+        others.pump()
+        assertTrue(a.link.remote.on && !a.mixed.isActive)
+
+        tab.hub.send(others.me, "went", JSONObject().put("hid", tab.lastHid).put("ok", false))
+        others.pump()
+        assertFalse("no longer the remote of a silent device", a.link.remote.on)
+        assertEquals(a.getString(R.string.link_came_back, "탭 S10+"), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test fun aSongPickedOnTheRemoteThatTheOtherDeviceCanNotPlayIsSaidHereAndItStaysTheRemote() {
+        val a = app
+        val others = OldSirens(a)
+        val tab = others.device("tabtabtab1", "탭 S10+", "TABLET", title = "Idol")
+        tells(tab, others)
+        a.link.attach(tab.row)
+        others.pump()
+        a.play.playContext("spotify:album:x", "spotify:track:b", listOf("spotify:track:a", "spotify:track:b"), 0)
+        others.pump()
+        tab.hub.got(others.me, tab.lastHid)
+        tab.hub.send(others.me, "went", JSONObject().put("hid", tab.lastHid).put("ok", false))
+        others.pump()
+        assertTrue(a.link.remote.on)
+        assertEquals(a.getString(R.string.link_not_there, "탭 S10+"), ShadowToast.getTextOfLatestToast())
         a.link.remote.end(false)
     }
 

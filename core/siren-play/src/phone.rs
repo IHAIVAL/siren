@@ -1547,6 +1547,7 @@ impl Brain {
         let resume_on = self.shell.flag("resume_after_focus", true);
         match focus_action(change, self.shown_playing(), self.phone.resume_on_gain, resume_on) {
             Some(FocusAction::Pause) => {
+                self.pauses();
                 self.phone_pause_now();
                 self.phone.resume_on_gain = change == Focus::LossTransient;
                 if change == Focus::Loss {
@@ -1621,8 +1622,18 @@ impl Brain {
     pub fn phone_unplugged(&mut self) {
         if self.shell.flag("pause_on_unplug", true) && self.phone_owns() && self.shown_playing() {
             self.phone.resume_on_gain = false;
+            self.pauses();
             self.phone_pause_now();
         }
+    }
+
+    /// The song plays on another device from now on: it stops here, and whatever it waited for to go on here (the end of a
+    /// call, of the preview feed) does not start it again.
+    pub fn phone_given_away(&mut self) {
+        self.phone_pause_now();
+        self.phone.resume_on_gain = false;
+        (self.phone.lost, self.phone.hushed) = (None, None);
+        self.stay_aside();
     }
 
     // ---- the queue kept across restarts

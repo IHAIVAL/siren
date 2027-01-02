@@ -21,6 +21,11 @@ impl Brain {
         }
     }
 
+    /// What plays here is paused because someone wants it so.
+    pub(crate) fn pauses(&self) {
+        self.seen.pauses.fetch_add(1, AcqRel);
+    }
+
     /// Starts what another device handed over: [`crate::Player::starts`] stays as it is.
     pub fn from_afar(&mut self, start: impl FnOnce(&mut Self)) {
         self.from_afar = true;
@@ -41,7 +46,9 @@ impl Brain {
         if self.far(|| Far::Toggle) {
             return;
         }
-        if !self.store.with(|s| s.playback.playing) {
+        if self.store.with(|s| s.playback.playing) {
+            self.pauses();
+        } else {
             self.starts();
         }
         // (after a restart the shared playlist's queue is back, its song not loaded yet: ▶ plays it)
@@ -342,6 +349,7 @@ impl Brain {
             && unplug_pauses_spotify(on, self.phone_owns(), self.book.in_app(), playing)
             && let Some(s) = &self.book.spotify
         {
+            self.pauses();
             s.pause_here();
         }
     }

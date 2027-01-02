@@ -342,6 +342,8 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             LinkNote.NothingPlayable -> app.getString(R.string.link_nothing_playable)
             is LinkNote.Missing -> app.getString(R.string.link_songs_missing, n.songs.toInt())
             is LinkNote.Lost -> app.getString(R.string.link_lost, n.name)
+            is LinkNote.CameBack -> app.getString(R.string.link_came_back, n.name)
+            is LinkNote.NotThere -> app.getString(R.string.link_not_there, n.name)
             is LinkNote.Parcel -> wordsOf(app, n.parcel)
         })
         override fun changed() {

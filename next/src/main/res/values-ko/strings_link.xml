@@ -25,6 +25,8 @@
     <string name="link_nothing_playable">이 기기에서 재생할 수 있는 곡이 없어요.</string>
     <string name="link_songs_missing">%1$d곡은 지금 이 기기에서 재생할 수 없어요. 대기열에 그대로 두고 건너뛰어요.</string>
     <string name="link_lost">%1$s에 연결할 수 없어요. ▶를 누르면 여기서 이어 재생해요.</string>
+    <string name="link_came_back">%1$s에서 재생하지 못해서 여기서 이어 재생해요.</string>
+    <string name="link_not_there">%1$s에서 재생할 수 없는 곡이에요.</string>
     <string name="link_add_device">기기 추가</string>
     <string name="link_add_device_note">6자리 코드 띄우기</string>
     <string name="link_code_left">%1$s 남음 · 누르면 취소</string>

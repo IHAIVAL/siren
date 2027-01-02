@@ -127,7 +127,6 @@ fn a_new_play_on_a_remote_is_the_new_session_on_the_device_that_sounds() {
 
 /// The user taps another song in the moment in which the other device has not answered yet.
 #[test]
-#[ignore = "fault: the answer stops the song that was started since"]
 fn a_song_started_while_the_one_before_goes_away_plays_on() {
     let (w, a, b) = two();
     a.play(songs(1..=9), 3, false);
@@ -386,7 +385,6 @@ fn the_buttons_of_a_remote_work_the_device_that_sounds_and_nothing_of_its_own() 
 
 /// A call held the song here; it went to another device meanwhile. The end of the call is no reason to play here.
 #[test]
-#[ignore = "fault: the song plays here as well once the call is over, while this device shows the other one's"]
 fn a_remote_does_not_start_to_sound_when_a_call_is_over() {
     let (w, a, b) = two();
     a.play(songs(1..=12), 4, false);

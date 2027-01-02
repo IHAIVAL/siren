@@ -162,6 +162,23 @@ class LinkScreenTest : PcWindowRig() {
         assertTrue(other.local.owns && other.store.value.playback.playing)
     }
 
+    /** 01-02: a paused song here took the place of the music on the device picked to be controlled. */
+    @Test fun `a device that plays is only driven, though a paused song is here`() {
+        songs()
+        another()
+        ui { other.link.startPairing(); app.link.join((other.link.core.now().pairing as Pairing.Showing).code) }
+        ui { app.play.playLocal(app.library.songs.filter { it.title == "노래 1" }, 0) }
+        shotUntil("link_mine") { app.store.value.playback.playing }
+        ui { app.toggle(); other.play.playLocal(other.library.songs.filter { it.title == "노래 2" }, 0) }
+        shotUntil("link_mine_paused") { !app.store.value.playback.playing && app.link.peers.value.any { it.title == "노래 2" && it.playing } }
+        press(TAG_DEVICE)
+        shotUntil("link_mine_menu") { inMenu("거실 태블릿").isNotEmpty() }
+        pick("거실 태블릿")
+        shotUntil("link_mine_driven") { app.link.remote.on && app.store.value.track?.title == "노래 2" }
+        assertEquals("노래 2", other.store.value.track?.title)
+        assertTrue(other.local.owns && other.store.value.playback.playing)
+    }
+
     /** User 12-26 "로컬곡 사이렌 링크로 보내는건": from an album's menu to the other device, and how far it is. */
     @Test fun `an album is sent to a paired device from its menu`() {
         songs()

@@ -198,7 +198,9 @@ object Outputs {
              /** b83 item 12: an on-device song plays and the phone's output can't be switched: its player is sent there itself. */
              localSong: Boolean = false,
              /** Siren 링크: a song is loaded here (playing or paused) that could be handed over. */
-             somethingHere: Boolean = true): List<Step> = when (row) {
+             somethingHere: Boolean = true,
+             /** Siren 링크: that song plays now, here or where this is the remote of; false: it is paused. */
+             playing: Boolean = true): List<Step> = when (row) {
         is Row.Local -> {
             val steps = ArrayList<Step>()
             if (output.kind == OutputDevice.Kind.SIREN) steps += Step.GiveBack
@@ -218,6 +220,9 @@ object Outputs {
         is Row.Siren -> when {
             // (one whose Spotify app plays is marked too: picked, its Siren takes the song over)
             row.player || row.current && output.kind == OutputDevice.Kind.SIREN -> emptyList()
+            // (that Siren plays and nothing plays here: it is the one to control. The paused song here, maybe only the queue brought
+            // back after a restart, would take the place of the music there)
+            !playing && row.peer.playing && row.peer.title.isNotEmpty() && output.kind != OutputDevice.Kind.SIREN -> listOf(Step.Attach(row.peer))
             // (nothing here and that Siren has a song: its remote, nothing moved; else what is here (also another Siren's
             // song this one is the remote of) goes on there)
             !somethingHere -> if (row.peer.title.isNotEmpty()) listOf(Step.Attach(row.peer)) else emptyList()

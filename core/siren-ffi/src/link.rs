@@ -82,6 +82,9 @@ pub struct Peer {
     /// It shows a code for the user's sign-ins.
     #[uniffi(default = false)]
     pub passing: bool,
+    /// It says whether a song handed over to it started there.
+    #[uniffi(default = false)]
+    pub went: bool,
     /// The Sirens it has a way to itself.
     #[uniffi(default = [])]
     pub others: Vec<Friend>,
@@ -263,6 +266,14 @@ pub enum LinkNote {
     Lost {
         name: String,
     },
+    /// The song handed over to it did not start there: it goes on here.
+    CameBack {
+        name: String,
+    },
+    /// The song picked here for it can't be played there.
+    NotThere {
+        name: String,
+    },
     /// Songs sent to be kept, or kept here, came to an end.
     Parcel {
         parcel: Parcel,
@@ -425,6 +436,8 @@ impl link::Shell for Around {
                 songs: u32::try_from(n).unwrap_or(u32::MAX),
             },
             link::Note::Lost(name) => LinkNote::Lost { name },
+            link::Note::CameBack(name) => LinkNote::CameBack { name },
+            link::Note::NotThere(name) => LinkNote::NotThere { name },
             link::Note::Parcel(parcel) => LinkNote::Parcel { parcel },
         });
     }

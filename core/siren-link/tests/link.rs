@@ -5,8 +5,8 @@ use siren_link::here::{Here, Play, Press, Queue};
 use siren_link::hub::Way;
 use siren_link::lane::{Lender, Lent, Trouble, What};
 use siren_link::link::{
-    About, GOT_MS, IDLE_MS, Kept, LENT_MS, Link, MOVE_MS, Note, Pairing, Parcel, ParcelState, Passing, QUIET_MS,
-    STATE_EVERY_MS, Service, Shell, Taking,
+    About, GOT_MS, IDLE_MS, Kept, LENT_MS, Link, MOVE_MS, NO_WORD_MS, Note, Pairing, Parcel, ParcelState, Passing,
+    QUIET_MS, START_MS, STATE_EVERY_MS, Service, Shell, Taking, UNSURE_MS,
 };
 use siren_link::net::Carrier;
 use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, LookValue, Places, Share, Thing, Timing};
@@ -73,6 +73,8 @@ struct Device {
     library: Mutex<Vec<PhoneSong>>,
     /// How many songs its user started on it.
     starts: AtomicU64,
+    /// And how often it was paused.
+    pauses: AtomicU64,
     /// Held: YouTube Music does not answer yet.
     searching: Mutex<()>,
     ways: Mutex<Vec<(Way, Weak<Device>)>>,
@@ -309,6 +311,9 @@ impl Here for Of {
     fn starts(&self) -> u64 {
         self.get().starts.load(SeqCst)
     }
+    fn pauses(&self) -> u64 {
+        self.get().pauses.load(SeqCst)
+    }
     fn replace(&self, songs: Vec<(String, PhoneSong)>) {
         let d = self.get();
         let (old, new): (Vec<_>, Vec<_>) = songs.iter().map(|(id, s)| (&**id, s.track_id())).unzip();
@@ -383,6 +388,7 @@ impl World {
             volume: AtomicI64::new(-1),
             library: Mutex::default(),
             starts: AtomicU64::new(0),
+            pauses: AtomicU64::new(0),
             searching: Mutex::default(),
             ways: Mutex::default(),
             awake: AtomicBool::new(false),
@@ -442,6 +448,17 @@ impl World {
                 to.link().received(way, frame);
             }
         }
+    }
+
+    /// Only what is on its way to `d` gets there, and its answers do not.
+    fn only(&self, d: &Device) {
+        let all = std::mem::take(&mut *self.frames.lock().unwrap());
+        for (to, way, frame) in all {
+            if let Some(to) = to.upgrade().filter(|to| to.id == d.id) {
+                to.link().received(way, frame);
+            }
+        }
+        self.frames.lock().unwrap().clear();
     }
 
     /// Time goes on, every timer at its own.
@@ -1104,6 +1121,375 @@ fn an_ended_remote_is_not_taken_up_again() {
 
 /// The tablet's clock is 40 s ahead of the phone's, or behind: too little for the two not to hear each other.
 const SKEWS: [i64; 2] = [40_000, -40_000];
+
+// ---- a hand-over that ends on one side only
+
+/// Songs of its own that only `d` has: no other device finds them anywhere.
+fn has_its_own(d: &Device) {
+    let songs: Vec<_> = (1..=3)
+        .map(|i| file(i, &format!("song{i}"), "nobody", 200_000))
+        .collect();
+    d.library.lock().unwrap().clone_from(&songs);
+    *d.queue.lock().unwrap() = Queue::Phone {
+        queue: Arc::new(songs.into_iter().map(Arc::new).collect()),
+        index: 1,
+        radio: false,
+    };
+    d.plays("local:2", "song2", true);
+}
+
+fn says(d: &Device) -> Vec<String> {
+    d.log().into_iter().filter(|l| l.starts_with("say")).collect()
+}
+
+/// Waits until the other device has looked for the songs, whatever comes of it.
+fn looked(w: &World, d: &Arc<Device>, log: &str) {
+    d.until(log, |d| d.log.lock().unwrap().iter().any(|l| l.starts_with(log)));
+    w.pump();
+}
+
+#[test]
+fn a_receiver_that_can_not_play_gives_the_song_back() {
+    let (w, a, b, _) = three();
+    has_its_own(&a);
+    w.pass(60_000, &[&a, &b]);
+    a.link().hand(a.peer(&b.id));
+    w.pump();
+    looked(&w, &b, "say NothingPlayable");
+    assert_eq!(says(&b), ["say NothingPlayable"]);
+    assert!(!a.link().is_remote());
+    looked(&w, &a, "phone");
+    w.pass(0, &[&a, &b]);
+    assert_eq!(
+        a.log(),
+        [
+            "empty",
+            "empty",
+            "say CameBack(\"탭 S10+\")",
+            "phone 1/3 None",
+            "Seek(60000)"
+        ]
+    );
+    w.pass(NO_WORD_MS, &[&a, &b]);
+    assert!(a.store.get().playback.playing && !b.store.get().playback.playing);
+    // (and it has no say in what plays there)
+    a.link().state_changed();
+    assert!(says(&a).is_empty() && b.log().is_empty());
+}
+
+/// It followed the song there, and comes when that is gone back already.
+#[test]
+fn a_remote_that_comes_too_late_follows_the_song_back() {
+    let (w, a, b, c) = three();
+    has_its_own(&a);
+    w.pump();
+    a.link().hand(a.peer(&b.id));
+    w.pump();
+    looked(&w, &b, "say NothingPlayable");
+    looked(&w, &a, "phone");
+    c.link().attach(c.peer(&b.id));
+    w.pump();
+    assert_eq!(c.link().now().remote.map(|p| p.id), Some(a.id.clone()));
+    // (whoever picks that device later means it)
+    w.pass(11_000, &[&a, &b, &c]);
+    c.link().attach(c.peer(&b.id));
+    w.pump();
+    assert_eq!(c.link().now().remote.map(|p| p.id), Some(b.id.clone()));
+}
+
+#[test]
+fn a_song_that_came_back_is_paused_if_it_was_paused_meanwhile() {
+    let (w, a, b, _) = three();
+    has_its_own(&a);
+    w.pump();
+    let held = b.searching.lock().unwrap();
+    a.link().hand(a.peer(&b.id));
+    w.pump();
+    assert!(a.link().is_remote());
+    a.link().far(Far::Toggle);
+    w.pump();
+    drop(held);
+    // (the press found nothing to pause there)
+    b.store.update(|s| s.playback.playing = false);
+    looked(&w, &b, "say NothingPlayable");
+    looked(&w, &a, "phone");
+    w.pass(0, &[&a, &b]);
+    assert!(!a.store.get().playback.playing);
+}
+
+/// Spotify is signed out there: the play goes out, the player shows the song, and nothing sounds.
+#[test]
+fn a_spotify_song_that_never_starts_there_comes_back() {
+    let hand = || {
+        let (w, a, b, _) = three();
+        a.spotify_says.store(true, SeqCst);
+        a.plays("spotify:a", "Song a", true);
+        w.pump();
+        a.link().hand(a.peer(&b.id));
+        w.pump();
+        assert_eq!(b.log(), ["spotify 0/1 at 0"]);
+        assert!(a.link().is_remote());
+        w.pass(START_MS - 1_000, &[&a, &b]);
+        (w, a, b)
+    };
+    let (w, a, b) = hand();
+    w.pass(1_000, &[&a, &b]);
+    assert!(!a.link().is_remote());
+    let log = a.log();
+    assert_eq!(log[..2], ["empty", "empty"]);
+    assert!(log.contains(&"say CameBack(\"탭 S10+\")".into()) && log.contains(&"spotify 0/1 at 0".into()));
+    assert!(b.log().contains(&"empty".into()), "nor does it start there later");
+
+    // it began at the last moment; was paused there before it began; or another song was started there
+    let begins = |d: &Device| d.spotify_says.store(true, SeqCst);
+    let pauses = |d: &Device| {
+        d.pauses.fetch_add(1, SeqCst);
+        d.store.update(|s| s.playback.playing = false);
+    };
+    let starts = |d: &Device| {
+        d.starts.fetch_add(1, SeqCst);
+        d.plays("spotify:b", "Song b", true);
+    };
+    for there in [&begins as &dyn Fn(&Device), &pauses, &starts] {
+        let (w, a, b) = hand();
+        there(&b);
+        b.link().state_changed();
+        w.pass(1_000 + NO_WORD_MS, &[&a, &b]);
+        assert!(a.link().is_remote());
+        assert!(says(&a).is_empty() && !b.log().contains(&"empty".into()));
+    }
+}
+
+#[test]
+fn a_device_that_says_nothing_and_has_no_song_has_not_started_it() {
+    let (w, a, b, _) = three();
+    has_its_own(&a);
+    w.pump();
+    let held = b.searching.lock().unwrap();
+    a.link().hand(a.peer(&b.id));
+    w.pump();
+    w.pass(NO_WORD_MS - 1, &[&a]);
+    assert!(a.link().is_remote() && says(&a).is_empty());
+    w.pass(1, &[&a]);
+    assert!(!a.link().is_remote());
+    assert_eq!(says(&a), ["say CameBack(\"탭 S10+\")"]);
+    drop(held);
+}
+
+/// The one asked by its remote to hand the song on gets it back, and the remote with it.
+#[test]
+fn a_third_remote_follows_the_song_back() {
+    let (w, a, b, c) = three();
+    has_its_own(&a);
+    w.pump();
+    c.link().attach(c.peer(&a.id));
+    w.pump();
+    w.pass(0, &[&a, &b, &c]);
+    assert_eq!(c.title(), "song2");
+    c.link().hand(c.peer(&b.id));
+    w.pump();
+    looked(&w, &b, "say NothingPlayable");
+    looked(&w, &a, "phone");
+    w.pass(MOVE_MS, &[&a, &b, &c]);
+    assert_eq!(c.link().now().remote.map(|p| p.id), Some(a.id.clone()));
+    assert!(a.store.get().playback.playing && !a.link().is_remote());
+    assert!(says(&c).is_empty(), "it is as it was");
+    c.link().far(Far::Toggle);
+    w.pump();
+    assert!(!a.store.get().playback.playing, "and its buttons go there again");
+}
+
+/// What a remote asks back and can't play itself stays where it is.
+#[test]
+fn a_song_taken_back_that_can_not_play_here_goes_on_there() {
+    let (w, a, b, _) = three();
+    has_its_own(&b);
+    w.pump();
+    a.link().attach(a.peer(&b.id));
+    w.pump();
+    a.log();
+    a.link().give_back();
+    w.pump();
+    looked(&w, &a, "say NothingPlayable");
+    looked(&w, &b, "phone");
+    w.pass(MOVE_MS, &[&a, &b]);
+    assert!(a.link().is_remote() && !a.link().now().lost);
+    assert!(b.store.get().playback.playing && a.store.get().playback.playing);
+    assert_eq!(says(&a), ["say NothingPlayable"]);
+    assert_eq!(says(&b), ["say CameBack(\"S20\")"]);
+    a.link().far(Far::Toggle);
+    w.pump();
+    assert!(!b.store.get().playback.playing);
+}
+
+#[test]
+fn a_song_picked_on_the_remote_that_can_not_play_there_is_said_on_the_remote() {
+    let (w, a, b, _) = three();
+    handed(&w, &a, &b);
+    a.log();
+    b.log();
+    let pick = || {
+        a.link().far(Far::Phone {
+            list: vec![file(4, "song4", "nobody", 200_000)],
+            index: 0,
+            key: None,
+            title: None,
+            shuffled: false,
+        })
+    };
+    pick();
+    w.pump();
+    looked(&w, &b, "say NothingPlayable");
+    assert_eq!(a.log(), ["say NotThere(\"탭 S10+\")"]);
+    assert!(a.link().is_remote() && a.store.get().playback.playing);
+    assert_eq!(b.log(), ["ask song4", "say NothingPlayable"]);
+    assert!(b.store.with(|s| s.is_on("ytm:abcdefghijk") && s.playback.playing));
+    // it goes on as the remote it was
+    b.store.update(|s| s.playback.playing = false);
+    b.link().state_changed();
+    w.pass(250, &[&a, &b]);
+    assert!(!a.store.get().playback.playing);
+
+    // and one that never gets there
+    w.cut(&b);
+    pick();
+    w.pass(GOT_MS, &[&a]);
+    assert_eq!(a.log(), ["say NotThere(\"탭 S10+\")"]);
+}
+
+/// `a` hands its song to `b`, which gets it and plays it, and its answer is lost with the way.
+fn unanswered(w: &World, a: &Arc<Device>, b: &Arc<Device>) {
+    a.plays_phone();
+    w.pump();
+    a.link().hand(a.peer(&b.id));
+    w.only(b);
+    w.cut(b);
+    b.until("the songs are found", |b| b.store.with(|s| s.track.is_some()));
+    b.store.update(|s| {
+        if let Some(t) = &mut s.track {
+            t.title = "Idol".into();
+        }
+    });
+    b.link().state_changed();
+    w.pass(GOT_MS, &[a, b]);
+    assert_eq!(a.log(), ["say HandFailed(\"탭 S10+\")"]);
+    assert!(a.store.get().playback.playing && b.store.get().playback.playing);
+    b.log();
+}
+
+#[test]
+fn a_take_that_arrived_without_its_answer_is_finished_when_the_device_is_back() {
+    let (w, a, b, _) = three();
+    unanswered(&w, &a, &b);
+    w.pass(20_000, &[&a, &b]);
+    w.mend(&a, &b);
+    assert_eq!(a.link().now().remote.map(|p| p.id), Some(b.id.clone()));
+    assert_eq!(a.log(), ["empty", "empty"], "stopped, and nothing more is said");
+    assert!(b.log().is_empty() && b.store.get().playback.playing);
+
+    // ⏭ here, a pause here, another song there, or too late: both stay as they are
+    let other = |d: &Device| d.plays("ytm:bbcdefghijk", "群青", true);
+    let pause = |d: &Device| d.store.update(|s| s.playback.playing = false);
+    let none = |_: &Device| {};
+    type Does<'a> = &'a dyn Fn(&Device);
+    for (here, there, after) in [
+        (&other as Does, &none as Does, 20_000),
+        (&pause, &none, 20_000),
+        (&none, &other, 20_000),
+        (&none, &none, UNSURE_MS),
+    ] {
+        let (w, a, b, _) = three();
+        unanswered(&w, &a, &b);
+        here(&a);
+        there(&b);
+        b.link().state_changed();
+        w.pass(after, &[&a, &b]);
+        w.mend(&a, &b);
+        w.pass(1_000, &[&a, &b]);
+        assert!(!a.link().is_remote() && a.log().is_empty() && b.log().is_empty());
+    }
+}
+
+#[test]
+fn a_take_that_never_arrived_changes_nothing_later() {
+    let (w, a, b, _) = three();
+    a.plays_phone();
+    w.pump();
+    w.cut(&b);
+    a.link().hand(a.peer(&b.id));
+    w.pass(GOT_MS, &[&a, &b]);
+    assert_eq!(a.log(), ["say HandFailed(\"탭 S10+\")"]);
+    w.mend(&a, &b);
+    w.pass(10_000, &[&a, &b]);
+    assert!(a.store.get().playback.playing && !a.link().is_remote());
+    assert!(a.log().is_empty() && b.log().is_empty());
+}
+
+#[test]
+fn two_hand_overs_that_cross_change_nothing() {
+    let (w, a, b, _) = three();
+    a.plays_phone();
+    b.plays("spotify:b", "Song b", true);
+    w.pump();
+    a.link().hand(a.peer(&b.id));
+    b.link().hand(b.peer(&a.id));
+    w.pump();
+    w.pass(GOT_MS, &[&a, &b]);
+    assert_eq!(a.log(), ["say HandFailed(\"탭 S10+\")"]);
+    assert_eq!(says(&b), ["say HandFailed(\"S20\")"]);
+    assert!(!a.link().is_remote() && !b.link().is_remote());
+    assert!(a.store.with(|s| s.is_on("ytm:abcdefghijk") && s.playback.playing));
+    assert!(b.store.with(|s| s.is_on("spotify:b") && s.playback.playing));
+    // one at a time it goes
+    handed(&w, &a, &b);
+}
+
+#[test]
+fn handing_back_that_gets_no_song_is_said() {
+    let (w, a, b, _) = three();
+    a.link().attach(a.peer(&b.id));
+    w.pump();
+    a.log();
+    a.link().give_back();
+    w.pass(MOVE_MS - 1, &[&a, &b]);
+    assert!(a.log().is_empty());
+    w.pass(1, &[&a, &b]);
+    assert_eq!(
+        a.log(),
+        ["say HandFailed(\"S20\")"],
+        "it is this device where nothing started"
+    );
+    assert!(a.link().is_remote() && !a.link().now().lost);
+    // what is started there later shows here as before
+    b.plays_phone();
+    w.pass(250, &[&a, &b]);
+    assert_eq!(a.title(), "Idol");
+}
+
+/// Another song was started here while the other device still looked for the one it was given.
+#[test]
+fn a_song_not_wanted_any_more_does_not_start_over_there() {
+    let (w, a, b, _) = three();
+    *a.queue.lock().unwrap() = Queue::Phone {
+        queue: Arc::new(vec![Arc::new(file(2, "song2", "YOASOBI", 200_000))]),
+        index: 0,
+        radio: false,
+    };
+    a.plays("local:2", "song2", true);
+    w.pump();
+    let held = b.searching.lock().unwrap();
+    a.link().hand(a.peer(&b.id));
+    a.starts.fetch_add(1, SeqCst);
+    a.plays("ytm:bbcdefghijk", "群青", true);
+    w.pump();
+    assert!(!a.link().is_remote() && a.store.get().playback.playing);
+    drop(held);
+    b.until("it asked", |b| b.awake.load(SeqCst));
+    b.link().work();
+    w.pass(NO_WORD_MS, &[&a, &b]);
+    assert!(b.log().iter().all(|l| l.starts_with("ask ")), "nothing starts there");
+    assert!(a.log().is_empty() && a.store.get().playback.playing);
+}
 
 #[test]
 fn a_song_handed_over_between_clocks_40_s_apart_starts_at_its_place() {

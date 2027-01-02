@@ -59,8 +59,15 @@ const PLACE_NEAR_MS: i64 = 1_000;
 const VOLUME_MS: i64 = 300;
 /// What the device playing says of its volume may be from before the user moved it here this long.
 const VOLUME_MINE_MS: i64 = 1_000;
-/// A song handed over that does not start within this is not put to its time any more.
-const START_MS: i64 = 20_000;
+/// A song handed over that does not start within this is not put to its time any more, and goes back to the device it came
+/// from.
+pub const START_MS: i64 = 20_000;
+/// A device that handed its song over, and hears no word of it for this long, looks for itself whether it is there.
+pub const NO_WORD_MS: i64 = START_MS + 10_000;
+/// A hand-over without an answer is finished after all when the other device is heard to play the song within this.
+pub const UNSURE_MS: i64 = 60_000;
+/// A remote that followed a song here may come this long after that song went back.
+const LATE_MS: i64 = 10_000;
 /// A device that was lost is told to stop when it is back within this, and its song went on here.
 const WENT_ON_MS: i64 = 6 * 3_600_000;
 /// After another song plays, until the ones near it that could not be had are looked for once more.
@@ -83,6 +90,10 @@ pub enum Service {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Note {
     HandFailed(String),
+    /// The song handed over did not start there and plays on here.
+    CameBack(String),
+    /// A new play of this remote can't be played there.
+    NotThere(String),
     NothingPlayable,
     /// So many songs of the queue handed over here can't be played here now; what can plays.
     Missing(usize),
@@ -230,6 +241,12 @@ enum Due {
     /// What the device playing says of its volume holds again.
     VolumeHeard,
     HandFailed,
+    /// A hand-over without an answer is over for good.
+    Unsure,
+    /// The song handed over here is due to play by now.
+    NotStarted,
+    /// The device the song went to says nothing of it.
+    NoWord,
     Hear,
     MoveFailed,
     PairExpired,
@@ -246,15 +263,49 @@ enum Due {
     TakeNotFound,
 }
 
-/// A hand-over sent and not answered yet.
+/// Why a song goes to another device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Why {
+    /// That device was picked here: this one becomes its remote.
+    Picked,
+    /// It asked for its song back: this one is nobody's remote after it.
+    Back,
+    /// A remote of this device asked for it: this one stays empty and that remote follows the song.
+    Sent,
+    /// A new play of this device, which is its remote.
+    Play,
+}
+
+/// A song on its way to another device.
 struct Handing {
     hid: String,
     to: Peer,
     session: Session,
-    /// The answer to that device's "back": this one is nobody's remote after it.
+    why: Why,
+    /// [`Here::starts`] as it went (and, once it is given away, after that): another number, and something was started here
+    /// since.
+    starts: u64,
+    /// The song that plays on here until the answer.
+    song: Option<String>,
+    /// That device has a new way here since: what it was sent may have come, and only the answer not.
+    new_way: bool,
+}
+
+/// A song handed over here, until it plays.
+struct Came {
+    from: Peer,
+    hid: String,
+    /// [`Here::starts`] and [`Here::pauses`] when it came.
+    starts: u64,
+    pauses: u64,
+    /// A new play of a remote of this device.
+    far: bool,
+    /// It was asked for by this device, until then the remote of `from`.
     back: bool,
-    /// A remote of this device asked for it: this one stays empty and that remote follows the song.
-    for_remote: bool,
+    /// Who were this device's remotes before.
+    others: Vec<String>,
+    /// When a player here was told to play it (the monotonic clock).
+    tried: Option<i64>,
 }
 
 /// A song from another device that was started here and is to be put to its time once it plays.
@@ -378,6 +429,12 @@ struct Desk {
     sent_volume: i32,
     was_playing: bool,
     handing: Option<Handing>,
+    /// A hand-over that had no answer in time, and one that was answered, until the other device says that the song plays.
+    unsure: Option<Handing>,
+    gave: Option<Handing>,
+    came: Option<Came>,
+    /// The device a song that could not play here went back to, and when.
+    sent_back: Option<(String, i64)>,
     taken: VecDeque<String>,
     /// Another number for every song handed over to be started here, and when this device goes on as a remote.
     turn: u64,
@@ -390,7 +447,7 @@ struct Desk {
     remote: Option<Remote>,
     went_on: Option<WentOn>,
     left: bool,
-    /// The device this remote asked to have the song handed to, until the device playing says it went.
+    /// The device this remote asked to have the song handed to (itself: handed back), until the device playing says it went.
     moving: Option<String>,
     pairing: Pairing,
     /// The pairing going on, by number, and the port it listens on.
@@ -522,6 +579,10 @@ impl Link {
             sent_volume: -1,
             was_playing: false,
             handing: None,
+            unsure: None,
+            gave: None,
+            came: None,
+            sent_back: None,
             taken: VecDeque::new(),
             turn: 0,
             starting: None,
@@ -752,9 +813,12 @@ impl Link {
     /// "이 휴대폰" while this device is a remote: the other device hands its playback back.
     pub fn give_back(&self) {
         self.run(|d| {
-            let to = d.remote.as_ref().map(|r| r.peer.id.clone());
+            let to = d.remote.as_ref().filter(|r| !r.lost).map(|r| r.peer.id.clone());
             let asked = to.is_some_and(|to| d.talk(|h, now| h.cmd(&to, "back", 0, now)) == Some(true));
-            if !asked {
+            if asked {
+                d.moving = Some(d.me.my_id.clone());
+                d.later(Due::MoveFailed, MOVE_MS);
+            } else {
                 // (it is gone: what was last heard of it plays here)
                 d.resume_here();
             }
@@ -982,14 +1046,10 @@ impl Desk {
             Due::PushVolume => self.push_volume(),
             Due::SendVolume => self.send_volume(),
             Due::VolumeHeard => self.volume_heard(),
-            Due::HandFailed => {
-                if let Some(h) = self.handing.take()
-                    && !h.for_remote
-                {
-                    // (nothing changed here: it plays on)
-                    self.me.shell.say(Note::HandFailed(h.to.name));
-                }
-            }
+            Due::HandFailed => self.hand_failed(),
+            Due::Unsure => self.unsure = None,
+            Due::NotStarted => self.not_started(),
+            Due::NoWord => self.no_word(),
             Due::Hear => {
                 self.hear();
                 if self.remote.as_ref().is_some_and(|r| !r.lost) {
@@ -998,7 +1058,12 @@ impl Desk {
             }
             Due::MoveFailed => {
                 if let Some(to) = self.moving.take() {
-                    self.me.shell.say(Note::HandFailed(self.name_of(&to)));
+                    let name = if to == self.me.my_id {
+                        self.me.shell.about().name
+                    } else {
+                        self.name_of(&to)
+                    };
+                    self.me.shell.say(Note::HandFailed(name));
                 }
             }
             Due::PairExpired => {
@@ -1237,6 +1302,9 @@ impl Desk {
                     if self.off.take_if(|o| *o == id).is_some() {
                         self.problem.clear();
                     }
+                    for h in [&mut self.handing, &mut self.unsure].into_iter().flatten() {
+                        h.new_way |= h.to.id == id;
+                    }
                     self.watch_again(&id);
                 }
                 Out::Clock(id, by) => {
@@ -1281,6 +1349,7 @@ impl Desk {
         self.look_for_giver();
         self.remote_again();
         self.quiet_there();
+        self.came_after_all();
     }
 
     /// Where the devices that lend their songs are asked: of two devices the one that dialled the talk dials for songs too.
@@ -1321,6 +1390,7 @@ impl Desk {
             // (over the Wi-Fi's own sockets: another carrier has no lanes)
             files: self.net.is_some(),
             passing: matches!(self.passing, Passing::Showing { .. }),
+            went: true,
             others: Peer::friends(&self.peers),
             ..Peer::default()
         };

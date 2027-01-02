@@ -7,6 +7,8 @@
 //!  - `take`  "play this here": a [`Session`]; `back` when it answers a give-back; `hid` the hand-over's id, `watch` whether
 //!    the sender becomes this device's remote.
 //!  - `got`   "I have hand-over `hid`": the sender stops at once.
+//!  - `went`  "what came with `hid` plays here", or does not (`ok`): of a device whose `here` says `went`. When it does not, the
+//!    sender plays it on.
 //!  - `hand`  a remote to the device it controls: "hand your song to `to`"; with `done`, that device to its remotes: "it went
 //!    to `to`".
 //!  - `watch` "I am your remote now" (on), or no longer: the device playing sends `state` to its watchers.
@@ -14,7 +16,8 @@
 //!    is, once they are known.
 //!  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (a row of 이어서 재생), back.
 //!    And `volume` (0 to 100), to a device that says its own in its `state`.
-//!    And `yield`, of a device that lost this one and went on with its song: this one pauses what sounds here.
+//!    And `yield`, of a device that lost this one and went on with its song, or that plays another by the time this one has
+//!    its: this one pauses what sounds here.
 //!    With `spotify` the button is for this device's own Spotify player, which the sender sees on Spotify Connect without
 //!    being a remote: it is pressed only while that player is what plays here. `arg` then says what is wanted, and a device
 //!    that is so already does nothing: toggle 1 plays, 2 paused; shuffle 1 on, 2 off; repeat 1 off, 2 all, 3 one; prev 1 the
@@ -42,6 +45,7 @@ pub const STATE: &str = "state";
 pub const CMD: &str = "cmd";
 pub const GOT: &str = "got";
 pub const HAND: &str = "hand";
+pub const WENT: &str = "went";
 pub const DIG: &str = "dig";
 pub const DOC: &str = "doc";
 pub const DOC_PIECE: &str = "docp";
@@ -435,6 +439,8 @@ pub struct Peer {
     pub plays: Option<Plays>,
     /// It shows a code for the user's sign-ins ([`crate::acct`]).
     pub passing: bool,
+    /// It says of a song handed to it whether that plays there ([`WENT`]).
+    pub went: bool,
     /// The Sirens it has a way to itself. Two PCs never find each other (neither is announced), but both have a way to the phone.
     pub others: Vec<Friend>,
 }
@@ -477,6 +483,7 @@ impl Peer {
             .put_some("sounds", self.sounds.as_ref().map(Sounds::json))
             .put_some("plays", self.plays.as_ref().map(|p| p.json(self.playing, now)))
             .put_if(self.passing, "passing", true)
+            .put_if(self.went, "went", true)
             .put_if(
                 !self.others.is_empty(),
                 "others",
@@ -502,6 +509,7 @@ impl Peer {
             sounds: o.child("sounds").and_then(Sounds::read),
             plays: o.child("plays").and_then(Plays::read),
             passing: o.bool("passing", false),
+            went: o.bool("went", false),
             others: o
                 .array("others")
                 .unwrap_or_default()

@@ -4,6 +4,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.Service
 import com.oneuibook.siren.next.desktop.link.PcLink
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.net.NetServer
 import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
@@ -88,6 +89,20 @@ class LinkTest : TwoSirens() {
         assertTrue(desk.sounds)
         ui { laptop.toggle() }
         until("paused there") { !desk.store.value.playback.playing }
+    }
+
+    /** 01-02 (the spec's 13.1): the other device said it and the remote in the user's hand did not. */
+    @Test fun `a song the other can't play is said on its remote, and the other plays on as it did`() {
+        pair()
+        desk.playFiles(1)
+        until("its song is told here") { peer(laptop)?.title == "노래 2" }
+        ui { laptop.link.attach(peer(laptop)!!) }
+        until("the remote of it") { laptop.link.remote.on && laptop.now == "노래 2" }
+        // (a file of a device that is not there)
+        ui { laptop.play.playLocal(listOf(LocalSong.lent("net.link.x1x1x1x1x1.5", "노래 9", "없는 가수", "", 60_000, "")!!), 0) }
+        until("said here") { laptop.getString(R.string.link_not_there, "desk") in told }
+        assertTrue(laptop.link.remote.on && desk.sounds)
+        assertEquals("노래 2", desk.now)
     }
 
     /** As on the phone (user 12-23 "탭이 안꺼짐?"): a remote whose device went away says so, and is its remote again once it is back (the spec of 01-02). */

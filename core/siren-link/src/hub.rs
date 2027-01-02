@@ -8,7 +8,7 @@ use crate::random;
 use crate::seal::{Replay, Seal, in_time};
 use crate::wire::{
     ACCT, ACCT_DONE, CMD, DIG, DOC, DOC_PIECE, Friend, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer, STATE,
-    Session, TAKE, WANT, WATCH, valid_id,
+    Session, TAKE, WANT, WATCH, WENT, valid_id,
 };
 use siren_text::json::{Object, Value, object};
 use siren_text::web::mime_base64;
@@ -46,7 +46,7 @@ pub enum Out {
 /// What another device said, or that it is there no more.
 #[derive(Debug, PartialEq)]
 pub enum Heard {
-    /// `hid`: the hand-over's id, to be answered with `got` ("" from a remote's own new play).
+    /// `hid`: the hand-over's id, to be answered with `got` ("" from an older version's remote, for its own new play).
     Take {
         from: Peer,
         session: Session,
@@ -57,6 +57,12 @@ pub enum Heard {
     Got {
         from: Peer,
         hid: String,
+    },
+    /// What it answered `hid` for plays there, or does not (`ok`).
+    Went {
+        from: Peer,
+        hid: String,
+        ok: bool,
     },
     Hand {
         from: Peer,
@@ -263,6 +269,11 @@ impl Hub {
                 from,
                 hid: Some(short("hid")).filter(|h| !h.is_empty())?,
             },
+            WENT => Heard::Went {
+                from,
+                hid: Some(short("hid")).filter(|h| !h.is_empty())?,
+                ok: o.bool("ok", true),
+            },
             HAND => Heard::Hand {
                 from,
                 to: Some(o.text("to")).filter(|t| valid_id(t))?,
@@ -354,6 +365,10 @@ impl Hub {
 
     pub fn got(&mut self, to: &str, hid: &str, now: i64) -> bool {
         self.send(to, GOT, Object::new().put("hid", hid), now)
+    }
+
+    pub fn went(&mut self, to: &str, hid: &str, ok: bool, now: i64) -> bool {
+        self.send(to, WENT, Object::new().put("hid", hid).put("ok", ok), now)
     }
 
     pub fn hand_to(&mut self, to: &str, target: &str, done: bool, now: i64) -> bool {
