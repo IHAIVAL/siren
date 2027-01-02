@@ -16,7 +16,7 @@
 - 리모컨에서 고른 곡의 파일이 제3의 기기에 있고 그 기기가 닿지 않으면, 재생하는 기기가 아니라 그 기기 이름으로 말함(`Note::AwayThere`, 문자열은 있던 `link_song_away`).
 - 포트를 열지 않는 PC: 파일이 오가는 길은 늘 PC가 걺(상대가 부탁하면 그때). 그래서 Windows 방화벽의 허락이 필요 없고 양쪽 방향 다 됨.
 - 테스트: PC 앱 두 대를 실제 소켓으로 잇는 `LinkBorrowTest` 3개(한 대는 포트를 열지 않음, 한 대는 휴대폰처럼 찾아짐), 휴대폰 `LinkBorrowTest` 2개, 코어 `a_song_in_a_pcs_folders_is_that_pcs_on_every_device`, `a_song_put_into_another_list_while_it_is_played_from_its_device_stays_that_devices`, `one_picked_in_a_queue_of_several_sources_is_said_and_shuffle_starts_from_one_that_is_here`, `a_row_nothing_could_play_is_the_song_on_its_device`, `a_file_is_never_replaced_by_what_youtube_music_finds`, `a_remote_says_which_device_a_song_it_picked_is_on_when_that_is_away`. 휴대폰 앱과 PC 앱을 한 시험에서 직접 잇지는 못함(코드는 같은 것).
-- 기대를 일부러 바꾼 테스트: 자리표시의 id를 적어 둔 `share.rs`의 것들과 `PlayingBarsTest`, `PcTableTest`, 그 줄이 흐리다고 한 `LinkSongsTest`, 누른 곡의 기기 이름을 말하지 않던 `mixed_rules.rs`의 둘.
+- 기대를 일부러 바꾼 테스트: 자리표시의 id를 적어 둔 `share.rs`의 것들과 `PlayingBarsTest`, `PcTableTest`, 그 줄이 흐리다고 한 `LinkSongsTest`, 누른 곡의 기기 이름을 말하지 않던 `mixed_rules.rs`의 둘. `golden/play/router.json`의 두 단계(파일 곡을 YouTube Music에 묻던 것이 없어짐).
 - 남은 것: 파일 가진 휴대폰의 Siren이 화면에 없고 재생도 하지 않으면 1분 뒤 링크가 쉼(`Hub::wanted`, 배터리 때문에 원래 그럼). 그동안은 다른 기기가 그 파일을 받을 수 없음. 한번 받기 시작하면 그동안은 깨어 있음. 앱을 지웠다 다시 깐 기기는 링크에서 새 기기라, 그 전에 넣은 줄은 다른 기기에서 그 파일을 찾지 못함(그 기기 자신은 이름으로 찾음). 목록의 재생 단추는 첫 곡의 기기가 꺼져 있으면 다음 곡으로 넘어가지 않고 그렇다고 말함.
 
 [실기기]
