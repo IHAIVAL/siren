@@ -2330,7 +2330,7 @@ private fun Toggle(g: Glyph, on: Boolean, m: Modifier, onClick: () -> Unit) {
 }
 
 /**
- * The band between the pages and the player, over both, in the colours of what the two lie on ([ground]; black until 12-28): at its head and foot it opens into the panes' round corners
+ * The band between the pages and the player, over both, in the colours of what the two lie on ([ground]) where they are cards, else in one that no song changes ([CardsGround.plain]): at its head and foot it opens into the panes' round corners
  * (3.8.0, [PlayerLayout.bandR]). Drawn over the panes, not cut out of them: whatever a pane shows there, a clip's
  * TextureView, the mirror, the glow, the bottom bar, a sheet, ends on the one curve, and no pane needs a clip for it.
  */
@@ -2344,7 +2344,7 @@ private fun SplitBand(ground: com.oneuibook.siren.next.browse.CardsGround, win: 
         fun px(v: Float) = kotlin.math.round(v * density)
         val p = Rect(px(lay.pane.l), px(lay.pane.t), px(lay.pane.r), px(lay.pane.b))
         val l = px(b.l)
-        fun DrawScope.on(path: androidx.compose.ui.graphics.Path) = clipPath(path) { with(ground) { fill(win.w * density, win.h * density) } }
+        fun DrawScope.on(path: androidx.compose.ui.graphics.Path) = if (com.oneuibook.siren.next.layout.Cards.on(win)) clipPath(path) { with(ground) { fill(win.w * density, win.h * density) } } else drawPath(path, ground.plain)
         path.rewind(); path.gap(l, p, lay.bandRL * density); on(path)
         // (the line round the page's card has its end there with the gap; once the player stands the pages have it themselves, [CardsFrame])
         if (!lay.handleTouch && lay.cardR > 0f && lay.bandAlpha > 0f) {

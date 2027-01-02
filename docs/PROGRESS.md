@@ -2,6 +2,11 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 다음 테스트 빌드: 좌우 분할의 틈은 곡을 따라 바뀌지 않음 (정식 26.1229.5 위)
+
+- 사용자 2027-01-02 "걍 저 선이 색이 바뀌는게 정신없다니까 pc모드면 몰라도": 옆 메뉴가 없는 좌우 분할에서 페이지와 플레이어 사이의 틈과 모서리를 테마마다 한 가지 무채색으로(`CardsGround.PLAIN_LIGHT`, `PLAIN_DARK`; 값은 Claude가 고름). 옆 메뉴와 카드가 있는 창은 그대로 바탕색.
+- [실기기] 폴드 세로 분할에서 밝은·어두운 테마로 곡을 바꿔도 선이 그대로인지, 손잡이가 보이는지
+
 ## 26.1229.5: 정식 배포 준비 (브랜치 `claude/release-26.1229.5` = `awcdnj` `ae35d070` + `amisbd` `fdc911f5` + `claude/aside-relayout`)
 
 사용자의 Windows PC에서 한 세션(Cline, 로컬 저장소 `C:\dev\siren`, push는 사용자의 gh 로그인). 이 PC에는 Rust가 없어 빌드와 테스트는 모두 GitHub Actions에서 함. **아래는 모두 실기기에서 본 적 없음.**
