@@ -198,7 +198,8 @@ pub struct Status {
     pub busy: bool,
     /// Songs sent to be kept on another device, or coming here, the newest last; those that ended stay until they were seen.
     pub parcels: Vec<Parcel>,
-    /// What went wrong on the network last, "" nothing.
+    /// What went wrong on the network last, "" nothing. With "clock: " another device's clock is that far from this one's, and
+    /// the two do not hear each other.
     pub problem: String,
     /// The user's sign-ins on their way from here to another device, and from another to here.
     pub passing: Passing,
@@ -325,6 +326,8 @@ struct Desk {
     net: Option<Net>,
     last_way: Way,
     problem: String,
+    /// The device whose clock `problem` is about.
+    off: Option<String>,
     peers: Vec<Peer>,
     /// The Sirens whose playback changed since Spotify was asked about it.
     moved: HashSet<String>,
@@ -471,6 +474,7 @@ impl Link {
             net: None,
             last_way: 0,
             problem: String::new(),
+            off: None,
             peers: Vec::new(),
             moved: HashSet::new(),
             told: None,
@@ -630,7 +634,7 @@ impl Link {
     /// The system could not announce or look: `problem` for the settings page.
     pub fn trouble(&self, what: Service, problem: String, looking: bool) {
         self.run(move |d| match what {
-            Service::Siren => d.problem = problem,
+            Service::Siren => (d.problem, d.off) = (problem, None),
             Service::Pairing if looking && d.pairing == Pairing::Joining => d.pairing_over(Pairing::Failed),
             Service::Pairing => {}
         });
@@ -1006,6 +1010,7 @@ impl Desk {
             return;
         };
         self.problem.clear();
+        self.off = None;
         let door = match self.me.shell.listens().then(Door::open).transpose() {
             Ok(d) => d,
             Err(e) => {
@@ -1087,6 +1092,7 @@ impl Desk {
         self.peers.clear();
         self.watchers.clear();
         self.problem.clear();
+        self.off = None;
         self.lose_remote();
     }
 
@@ -1178,7 +1184,16 @@ impl Desk {
                     }
                 }
                 Out::Peers => self.peers_changed(),
-                Out::NewWay(id) => self.watch_again(&id),
+                Out::NewWay(id) => {
+                    if self.off.take_if(|o| *o == id).is_some() {
+                        self.problem.clear();
+                    }
+                    self.watch_again(&id);
+                }
+                Out::Clock(id, by) => {
+                    self.problem = format!("clock: {} s", by / 1_000);
+                    self.off = Some(id);
+                }
                 Out::Heard(h) => self.heard(*h),
             }
         }

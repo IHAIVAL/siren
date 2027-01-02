@@ -164,7 +164,8 @@ pub struct Session {
     pub shuffle: bool,
     /// "off", "all" or "one".
     pub repeat: String,
-    /// The sender's wall clock when `position_ms` was read; 0: the place does not run on.
+    /// When `position_ms` was read, by the wall clock of the device that has this; on the way, by the sender's
+    /// ([`Session::came`]). 0: the place does not run on.
     pub at_ms: i64,
     /// A YouTube Music song's radio: the receiver starts the playing song's radio.
     pub radio: bool,
@@ -173,6 +174,9 @@ pub struct Session {
     /// The playing song's quality as the device playing knows it, only in its `state`.
     pub quality: Option<Quality>,
 }
+
+/// No song's place is read this long before it is used.
+const LONGEST: i64 = 6 * 3_600_000;
 
 impl Session {
     pub fn current(&self) -> &Song {
@@ -184,9 +188,20 @@ impl Session {
         if x.dev.is_empty() { &self.device } else { &x.dev }
     }
 
+    /// What came at `now` in a word sent at `sent` by the sender's clock: the place was so old when it was sent, and is as
+    /// old by this device's clock. The two clocks need not agree.
+    pub(crate) fn came(self, sent: i64, now: i64) -> Self {
+        Self {
+            at_ms: match self.at_ms {
+                at if at > 0 => now - (sent - at).clamp(0, LONGEST),
+                _ => 0,
+            },
+            ..self
+        }
+    }
+
     /// Where the playing song is at `now` (wall clock) on this device.
     pub fn position_at(&self, now: i64) -> i64 {
-        const LONGEST: i64 = 6 * 3_600_000;
         let p = if self.playing && self.at_ms > 0 {
             self.position_ms + (now - self.at_ms).clamp(0, LONGEST)
         } else {

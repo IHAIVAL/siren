@@ -135,8 +135,9 @@ private fun LinkOn(m: BrowseModel, link: Link, peers: List<com.oneuibook.siren.n
         }
     }
     if (paired) { Parcels(link); LooksToo(); LinkShareNote() }
-    val problem = link.problem
+    val problem by link.problems.collectAsState()
     if (problem.isNotEmpty()) Caption(stringResource(R.string.link_problem, problem))
+    if (problem.startsWith(Link.CLOCK)) Caption(stringResource(R.string.link_problem_clock))
     Caption(stringResource(R.string.link_note))
 }
 

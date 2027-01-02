@@ -58,6 +58,8 @@ struct Device {
     on_screen: AtomicBool,
     listens: AtomicBool,
     queue: Mutex<Queue>,
+    /// How far its wall clock is ahead of the others' (ms).
+    skew: AtomicI64,
     /// Its own Spotify player says what it plays.
     spotify_says: AtomicBool,
     /// Its own Spotify player is what plays there, and what that gets its song in.
@@ -117,7 +119,7 @@ impl Lender for Of {
 
 impl Shell for Of {
     fn wall(&self) -> i64 {
-        START + self.clock()
+        START + self.clock() + self.get().skew.load(SeqCst)
     }
     fn clock(&self) -> i64 {
         self.get().world.ms.load(SeqCst)
@@ -360,6 +362,7 @@ impl World {
             on_screen: AtomicBool::new(true),
             listens: AtomicBool::new(true),
             queue: Mutex::new(Queue::Spotify),
+            skew: AtomicI64::new(0),
             spotify_says: AtomicBool::new(false),
             on_spotify: AtomicBool::new(false),
             spotify_quality: Mutex::default(),
@@ -1083,6 +1086,63 @@ fn an_ended_remote_is_not_taken_up_again() {
     w.pass(5_000, &[&a, &b]);
     assert!(!a.link().is_remote() && !a.link().now().lost);
     assert!(sounded(&a).is_empty() && b.log().is_empty());
+}
+
+/// The tablet's clock is 40 s ahead of the phone's, or behind: too little for the two not to hear each other.
+const SKEWS: [i64; 2] = [40_000, -40_000];
+
+#[test]
+fn a_song_handed_over_between_clocks_40_s_apart_starts_at_its_place() {
+    for skew in SKEWS {
+        let (w, a, b, _) = three();
+        b.skew.store(skew, SeqCst);
+        a.plays_phone();
+        w.pass(30_000, &[&a, &b]);
+        a.link().hand(a.peer(&b.id));
+        w.pump();
+        b.until("the songs are found", |b| b.store.with(|s| s.track.is_some()));
+        w.pass(0, &[&a, &b]);
+        let log = b.log();
+        let ms = log
+            .iter()
+            .find_map(|l| l.strip_prefix("Seek(")?.strip_suffix(')')?.parse::<i64>().ok());
+        assert!((28_500..=31_500).contains(&ms.unwrap_or(0)), "{skew}: {log:?}");
+    }
+}
+
+#[test]
+fn a_remote_shows_the_place_by_its_own_clock() {
+    for skew in SKEWS {
+        let (w, a, b, _) = three();
+        b.skew.store(skew, SeqCst);
+        handed(&w, &a, &b);
+        // (a state came a few seconds ago)
+        w.pass(37_000, &[&a, &b]);
+        let clock = w.ms.load(SeqCst);
+        let [here, there] = [&a, &b].map(|d| d.store.with(|s| s.playback.position_at(clock)));
+        assert!(
+            (there - here).abs() <= 1_500 && there >= 30_000,
+            "{skew}: {here}, there {there}"
+        );
+    }
+}
+
+#[test]
+fn a_device_whose_clock_is_two_minutes_off_is_named_as_the_problem() {
+    let w = Arc::<World>::default();
+    let (a, b) = (w.device("phonephone", "S20"), w.device("tabtabtab1", "탭 S10+"));
+    b.skew.store(120_000, SeqCst);
+    w.wire(&a, &b);
+    assert!(a.link().now().peers.is_empty() && b.link().now().peers.is_empty());
+    assert_eq!(a.link().now().problem, "clock: 120 s");
+    assert_eq!(b.link().now().problem, "clock: -120 s");
+
+    // put right: the next way is as any other, and nothing is wrong any more
+    b.skew.store(0, SeqCst);
+    w.cut(&b);
+    w.mend(&a, &b);
+    assert_eq!(a.peer("tabtabtab1").name, "탭 S10+");
+    assert_eq!([a.link().now().problem, b.link().now().problem], ["", ""]);
 }
 
 #[test]

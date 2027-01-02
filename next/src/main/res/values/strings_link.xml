@@ -20,6 +20,7 @@
     <string name="link_searching">Looking on this Wi-Fi</string>
     <string name="link_note">Pick a device in the player\'s output list to move what plays here to it (Spotify, YouTube Music, shared playlists and song files); this device then works as its remote, and this phone in the same list takes it back. A song file that device doesn\'t have plays from this one, so keep Siren running on both while you listen. Everything is encrypted with your devices\' shared key and stays on your Wi-Fi, with no server. A Siren that is fully closed doesn\'t show.</string>
     <string name="link_problem">Network: %1$s</string>
+    <string name="link_problem_clock">This device\'s clock and another device\'s are more than a minute apart, so they can\'t connect. Set the date and time to automatic on both.</string>
     <string name="link_hand_failed">Couldn\'t start on %1$s.</string>
     <string name="link_nothing_playable">None of these songs can play on this device.</string>
     <string name="link_songs_missing">Songs that can\'t play on this device now: %1$d. They keep their places in the queue and are skipped.</string>

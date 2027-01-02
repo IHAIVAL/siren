@@ -34,6 +34,7 @@ import com.oneuibook.siren.next.desktop.design.SettingRow
 import com.oneuibook.siren.next.desktop.design.Toggle
 import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.link.PcLink
+import com.oneuibook.siren.next.link.Link
 import com.oneuibook.siren.next.link.ended
 import com.oneuibook.siren.next.link.wordsOf
 import java.text.DateFormat
@@ -72,7 +73,9 @@ private fun MySirens(app: PcApp) {
     var listen by remember { mutableStateOf(app.prefs.getBoolean(PcLink.LISTEN, false)) }
     val find = stringResource(R.string.pc_link_listen)
     SettingRow(find, stringResource(R.string.pc_link_listen_note)) { Toggle(listen, find) { listen = it; app.prefs.edit().putBoolean(PcLink.LISTEN, it).apply(); link.again() } }
-    link.problem.ifEmpty { null }?.let { Note(stringResource(R.string.link_problem, it), Modifier.padding(top = 10.dp)) }
+    val problem by link.problems.collectAsState()
+    if (problem.isNotEmpty()) Note(stringResource(R.string.link_problem, problem), Modifier.padding(top = 10.dp))
+    if (problem.startsWith(Link.CLOCK)) Note(stringResource(R.string.link_problem_clock), Modifier.padding(top = 10.dp))
 }
 
 /** The one-time code this PC shows, and how long it holds. */

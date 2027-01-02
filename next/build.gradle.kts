@@ -275,6 +275,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/LosslessSetupTest (Spotify 무손실's setup sheet over the whole app, following what its player does on other threads).
 val losslessSetup = "*.LosslessSetupTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(losslessSetup) } }
+// And settings/LinkClockTest (the page that says another device's clock is too far off, while it is open).
+val linkClock = "*.LinkClockTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(linkClock) } }
 // And ui/ColumnShellTest, ui/PlayBarShellTest, ui/SidePaneShellTest and ui/SongColsShellTest (a tablet on its side: the library column, the row that plays, what it opens beside the pages and the songs' columns, in the whole app).
 val tabletColumn = listOf("*.ColumnShellTest", "*.PlayBarShellTest", "*.SidePaneShellTest", "*.SongColsShellTest")
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { tabletColumn.forEach { excludeTestsMatching(it) } } }
@@ -311,6 +314,7 @@ afterEvaluate {
         filter { includeTestsMatching(systemSide) }
         filter { includeTestsMatching(deviceMenu) }
         filter { includeTestsMatching(losslessSetup) }
+        filter { includeTestsMatching(linkClock) }
         filter { tabletColumn.forEach { includeTestsMatching(it) } }
         setForkEvery(1)
         testLogging { events("failed") }

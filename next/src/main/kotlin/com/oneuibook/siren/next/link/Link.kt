@@ -77,6 +77,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     private val peerFlow = MutableStateFlow<List<Peer>>(emptyList())
     private val runningFlow = MutableStateFlow(false)
     private val pairingFlow = MutableStateFlow<Pairing>(Pairing.Idle)
+    private val problemFlow = MutableStateFlow("")
 
     /** The user's other Sirens reachable now (the output list, Settings > 내 Siren 기기). */
     override val peers: StateFlow<List<Peer>> = peerFlow
@@ -88,6 +89,8 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     val running: StateFlow<Boolean> = runningFlow
     /** What the pairing rows show. */
     val pairing: StateFlow<Pairing> = pairingFlow
+    /** [problem] as it changes. */
+    val problems: StateFlow<String> = problemFlow
 
     val remote = Remote()
     /** The user's sign-ins to their other devices, and from them. */
@@ -346,6 +349,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             }
             runningFlow.value = n.running
             pairingFlow.value = n.pairing
+            problemFlow.value = n.problem
             handover.told(n.passing, n.taking)
             remote.leftFlow.value = n.left
             if (nextId != null) main.post { renew() }
@@ -394,6 +398,8 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         const val PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
         /** Half-fetched files of songs sent here (in the cache). */
         const val PARTS = "link_songs"
+        /** How [problem] begins when another device's clock is too far off to be heard (the core's word for it). */
+        const val CLOCK = "clock"
         private const val AWAY_MS = 5_000L
 
         private fun validId(id: String) = id.length in 8..32 && id.all { it.isLetterOrDigit() }

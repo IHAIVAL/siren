@@ -5,7 +5,7 @@
 
 use crate::acct;
 use crate::random;
-use crate::seal::{Replay, Seal};
+use crate::seal::{Replay, Seal, in_time};
 use crate::wire::{
     ACCT, ACCT_DONE, CMD, DIG, DOC, DOC_PIECE, Friend, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer, STATE,
     Session, TAKE, WANT, WATCH, valid_id,
@@ -13,6 +13,7 @@ use crate::wire::{
 use siren_text::json::{Object, Value, object};
 use siren_text::web::mime_base64;
 use siren_text::{take, units};
+use std::collections::HashSet;
 
 const PING: &str = "ping";
 /// Every so often each device hears a word, so that a way that died without closing is found.
@@ -36,6 +37,9 @@ pub enum Out {
     /// The way to this device is a new one, maybe in place of one that only this end still had: what it was told before may be
     /// forgotten there.
     NewWay(String),
+    /// This device of the group is not heard, its clock being so far (ms) ahead of this one's, or behind. Once for each, until
+    /// it is in reach.
+    Clock(String, i64),
     Heard(Box<Heard>),
 }
 
@@ -118,6 +122,8 @@ pub struct Hub {
     seal: Seal,
     lines: Vec<Line>,
     replay: Replay,
+    /// The devices said to have another time.
+    off: HashSet<String>,
     me: Peer,
     peers: Vec<Peer>,
     out: Vec<Out>,
@@ -130,6 +136,7 @@ impl Hub {
             seal,
             lines: Vec::new(),
             replay: Replay::default(),
+            off: HashSet::new(),
             me: Peer {
                 id: my_id.to_owned(),
                 form: "PHONE".into(),
@@ -225,7 +232,12 @@ impl Hub {
         }
         let plain = self.seal.open(from, sealed)?;
         let o = object(&String::from_utf8_lossy(&plain)).ok()?;
-        if !self.replay.fresh(o.long("mid", 0), o.long("ts", 0), now) {
+        let sent = o.long("ts", 0);
+        if !in_time(sent, now) {
+            self.other_time(way, from, sent - now);
+            return None;
+        }
+        if !self.replay.fresh(o.long("mid", 0), sent, now) {
             return None;
         }
         let kind = o.text("k");
@@ -237,7 +249,7 @@ impl Hub {
         let line = &mut self.lines[at];
         let from = line.peer.clone().filter(|p| p.id == from)?;
         line.heard_at = now;
-        let session = || o.child("s").and_then(Session::read);
+        let session = || Some(o.child("s").and_then(Session::read)?.came(sent, now));
         let short = |name: &str| take(&o.text(name), 32).to_owned();
         Some(match &*kind {
             TAKE => Heard::Take {
@@ -302,6 +314,14 @@ impl Hub {
         })
     }
 
+    /// A word of `from` came on `way` from another time. Not when it is heard on another way: then somebody on the Wi-Fi sends
+    /// again what it said once.
+    fn other_time(&mut self, way: Way, from: &str, by: i64) {
+        if !self.lines.iter().any(|l| l.way != way && l.is_to(from)) && self.off.insert(from.to_owned()) {
+            self.out.push(Out::Clock(from.to_owned(), by));
+        }
+    }
+
     fn here(&mut self, at: usize, mut p: Peer, now: i64) {
         let id = p.id.clone();
         // (its place is where the song is now)
@@ -317,6 +337,7 @@ impl Hub {
             for old in self.lines.extract_if(.., |l| l.way != way && l.is_to(&id)) {
                 self.out.push(Out::Close(old.way));
             }
+            self.off.remove(&id);
             self.out.push(Out::NewWay(id));
         }
         self.publish();
@@ -429,5 +450,100 @@ impl Hub {
 impl Line {
     fn is_to(&self, id: &str) -> bool {
         self.peer.as_ref().is_some_and(|p| p.id == id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::wire::{Owner, Song};
+
+    const NOW: i64 = 1_700_000_000_000;
+    const WAY: Way = 1;
+
+    fn hub(id: &str) -> Hub {
+        Hub::new(id, Seal::new(&[7; 32], "group"))
+    }
+
+    /// What `h` says, each word as it goes over the way.
+    fn frames(h: &mut Hub) -> Vec<Vec<u8>> {
+        let of = |o| if let Out::Frame(_, f) = o { Some(f) } else { None };
+        h.out().into_iter().filter_map(of).collect()
+    }
+
+    /// Two hubs on one way, the clock of the second `skew` ahead of the first's.
+    fn two(skew: i64) -> (Hub, Hub) {
+        let (mut a, mut b) = (hub("phonephone"), hub("tabtabtab1"));
+        a.opened(WAY, NOW);
+        b.opened(WAY, NOW + skew);
+        for f in frames(&mut b) {
+            a.received(WAY, &f, NOW);
+        }
+        for f in frames(&mut a) {
+            b.received(WAY, &f, NOW + skew);
+        }
+        b.out();
+        (a, b)
+    }
+
+    fn song(at_ms: i64) -> Session {
+        let song = Song {
+            src: "ytm".into(),
+            id: "abcdefghijk".into(),
+            ..Song::default()
+        };
+        Session {
+            owner: Owner::Device,
+            kind: String::new(),
+            name: String::new(),
+            place: String::new(),
+            art: String::new(),
+            playlist: String::new(),
+            songs: vec![song],
+            index: 0,
+            position_ms: 30_000,
+            playing: true,
+            shuffle: false,
+            repeat: "off".into(),
+            at_ms,
+            radio: false,
+            device: "phonephone".into(),
+            quality: None,
+        }
+    }
+
+    #[test]
+    fn a_place_is_as_old_as_it_was_when_it_was_sent() {
+        for skew in [0, 40_000, -40_000] {
+            let (mut a, mut b) = two(skew);
+            let now = NOW + skew + 250;
+            for (at, there) in [
+                (NOW - 7_000, now - 7_000),
+                (NOW, now),
+                // (no place runs on from a time to come, nor longer than any song)
+                (NOW + 5_000, now),
+                (1, now - 6 * 3_600_000),
+                // (the place does not run on)
+                (0, 0),
+            ] {
+                a.take("tabtabtab1", &song(at), false, "hid", true, NOW);
+                a.state("tabtabtab1", &song(at), NOW);
+                for f in frames(&mut a) {
+                    b.received(WAY, &f, now);
+                }
+                let heard: Vec<i64> = b
+                    .out()
+                    .into_iter()
+                    .map(|o| match o {
+                        Out::Heard(h) => match *h {
+                            Heard::Take { session, .. } | Heard::State { session, .. } => session.at_ms,
+                            h => panic!("{h:?}"),
+                        },
+                        o => panic!("{o:?}"),
+                    })
+                    .collect();
+                assert_eq!(heard, [there, there], "{skew}, {at}");
+            }
+        }
     }
 }

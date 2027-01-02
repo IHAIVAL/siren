@@ -71,6 +71,11 @@ impl Seal {
 /// A message this far (ms) from this device's clock is too old, or a trick.
 const WINDOW_MS: i64 = 60_000;
 
+/// A message sent at `ts` can be taken at `now`.
+pub(crate) fn in_time(ts: i64, now: i64) -> bool {
+    now.abs_diff(ts) <= WINDOW_MS as u64
+}
+
 /// Messages carry their time and a random number: one that came already, or from another time, is dropped.
 #[derive(Default)]
 pub(crate) struct Replay {
@@ -80,7 +85,7 @@ pub(crate) struct Replay {
 
 impl Replay {
     pub fn fresh(&mut self, id: i64, ts: i64, now: i64) -> bool {
-        if now.abs_diff(ts) > WINDOW_MS as u64 {
+        if !in_time(ts, now) {
             return false;
         }
         while let Some(&(old, at)) = self.order.front()
