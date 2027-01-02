@@ -463,7 +463,15 @@ impl Brain {
     pub fn enqueue_all(&mut self, songs: Vec<Entry>, next: bool) -> Added {
         let on_spotify = songs.iter().all(|e| e.source == SPOTIFY);
         let of_spotify = songs.iter().any(|e| e.source == SPOTIFY);
-        if songs.is_empty() || self.book.host.remote() || (!on_spotify && self.book.elsewhere()) {
+        if songs.is_empty() {
+            return Added::No;
+        }
+        // (the Siren that plays puts them into its own queue, and the link says what came of it)
+        if self.book.host.remote() {
+            self.book.host.far(Far::Add { songs, next });
+            return Added::There;
+        }
+        if !on_spotify && self.book.elsewhere() {
             return Added::No;
         }
         if songs.len() > 1 && self.book.elsewhere() {
@@ -799,6 +807,8 @@ pub enum Added {
     No,
     /// Spotify plays its own list, and takes the song into that itself.
     BySpotify,
+    /// Another Siren plays: it was asked to take them, and its answer is said when it comes.
+    There,
 }
 
 fn from(p: Place) -> From {

@@ -496,6 +496,8 @@ impl Talk {
                 Heard::Gone(p) => json!(["gone", p.id]),
                 // (words the old link had not)
                 Heard::Lane { .. }
+                | Heard::Add { .. }
+                | Heard::Added { .. }
                 | Heard::Parcel { .. }
                 | Heard::Acct { .. }
                 | Heard::AcctDone { .. }

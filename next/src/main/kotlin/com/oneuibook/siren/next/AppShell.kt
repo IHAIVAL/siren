@@ -469,8 +469,12 @@ internal abstract class PlayActions(protected val app: SirenApp) : BrowseActions
         app.play.playLocal(list, at, placeUri, if (placeUri != null) placeTitle else "YouTube Music")
     }
     override fun settingsRestored() = app.settingsRestored()
-    override fun enqueue(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, next: Boolean) = app.play.enqueue(e, next)
-    override fun enqueueAll(l: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, next: Boolean) = app.play.enqueueAll(l, next)
+    override fun enqueue(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, next: Boolean) = enqueueAll(listOf(e), next)
+    override fun enqueueAll(l: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, next: Boolean): com.oneuibook.siren.next.core.ffi.Added {
+        // (a song Spotify can't take goes into the queue of the Siren whose Spotify player is followed)
+        if (l.any { it.source != com.oneuibook.siren.next.playlist.UnifiedPlaylists.SRC_SPOTIFY }) toSiren()
+        return app.play.enqueueAll(l, next)
+    }
     override fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) { toSiren(); app.play.playYtmRadio(com.oneuibook.siren.next.local.LocalSong.ofYtm(song), name) }
 }
 

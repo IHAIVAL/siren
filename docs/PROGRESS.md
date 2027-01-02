@@ -49,6 +49,24 @@
 3. 태블릿의 미디어 카드와 Siren 화면의 ⏯로 폴드 울트라의 곡이 멈추고 이어지는가(리모컨이 그대로인가).
 4. Spotify 무손실을 쓰지 않는 기기에서: 앱을 켠 뒤 첫 재생이 바로 소리 나는가(F1).
 
+## 리모컨에서 "다음에 재생"·"대기열에 추가": 재생 중인 Siren의 대기열에 넣음 (2027-01-02, 브랜치 `claude/project-thread-l8uyjh`, 아래 고침과 따로 커밋)
+
+**아직 빌드에 없음. 실기기에서 본 적 없음.** 새 라이브러리, 권한, 버전 올림 없음. 문자열 둘 추가(`link_not_added`, `link_needs_new`, 세 언어). **두 기기 모두 새 빌드여야 됨.**
+
+- 전에는: 다른 Siren의 리모컨일 때 곡 메뉴의 "다음에 재생"·"대기열에 추가"가 어느 소스의 곡이든 "지금 재생 중인 곳에는 이 곡을 넣을 수 없어요"였음. 링크에 남의 대기열에 곡을 넣는 말이 없었기 때문.
+- 새 말 `add`와 답 `added`(`docs/SIREN_LINK_PLAN.md` §4, 보안은 `docs/LINK_SECURITY.md`). 코어: `core/siren-link/src/link/add.rs`, `siren-play`의 `Far::Add`와 `Added::There`(`Shared::enqueue_all`: 리모컨이면 링크로 보내고 `There`), `Here::add`(받은 기기는 직접 누른 것과 같은 `enqueue_all`로 넣고, Spotify가 제 목록을 재생 중이면 Spotify의 대기열에 넣음: `Spotify::queue_add`).
+- 모든 소스: Spotify, YouTube Music, 파일. 파일은 받은 기기가 제 규칙으로 찾음(같은 파일이 있으면 그것, 없으면 보낸 기기가 닿을 때 그 기기에서). 찾을 수 없는 곡은 빼고 넣고, 하나도 못 넣으면 "못 넣었어요".
+- 옛 Siren이 상대일 때: 상대의 `here`에 `adds`가 없으면 아무것도 보내지 않고 "%1$s의 Siren이 옛 버전이라 대기열에 넣을 수 없어요. 그 기기의 Siren을 업데이트해 주세요."라고 말함. 나머지 리모컨 동작은 전과 같음. 옛 Siren은 모르는 말을 무시하므로 새 기기가 옛 기기의 리모컨이어도, 그 반대여도 깨지는 것 없음.
+- 두 번 도착해도 한 번만: 부탁마다 번호(`aid`)가 있고, 받은 기기는 답한 번호를 기억해 같은 것이 또 오면 넣지 않고 같은 답만 함. 리모컨은 4초 안에 답이 없으면 같은 번호로 한 번 더 보내고, 그래도 없으면 "%1$s의 대기열에 넣지 못했어요".
+- 말하는 것: 넣었다는 말("이 곡 다음에 재생해요"/"재생목록에 추가했어요")은 상대의 답이 온 뒤에 함(전에는 없던 지연, 같은 Wi-Fi에서 보통 눈에 안 띔).
+- 위 고침과 이어짐: 다른 Siren의 Spotify 플레이어를 Spotify Connect로 따라가는 중에 Spotify가 아닌 곡을 "다음에 재생"하면, 먼저 그 Siren의 리모컨이 되고(`joinOwner`) 이 말로 보냄(휴대폰 `PlayActions.enqueueAll`, PC `PcActions.enqueueAll`). Spotify 곡은 전처럼 Spotify의 대기열로 감.
+- 바뀐 테스트(지시받은 동작 변경): `LinkRemoteTest.whileARemoteEveryButtonAndPlayGoesThere`가 리모컨의 `enqueue`에 `NO`를 기대하던 것을 `THERE`와 보낸 명령으로 바꿈. 골든 `golden/play/router.json`의 리모컨 enqueue 7단계가 `NO`에서 `THERE` + `["remote","add",…]`로 바뀜(`GOLDEN_RECORD=1`로 다시 적고 그 파일만 남김).
+- 새 테스트: 코어 `siren-link/tests/link.rs` 5개(넣어짐과 말함, 옛 Siren, 두 번 도착, 답 없음, 200곡 넘는 목록), `session_rules.rs` 1개(진짜 플레이어 둘: 상대의 대기열과 리모컨의 화면), `siren-play/tests/play_next.rs` 1개, 휴대폰 `LinkRemoteTest.aSongPutNextGoesToTheSirenToo_andAnOlderSirenIsNamed`, PC `LinkTest` "a song put next on a remote is in the queue of the PC that plays".
+- 돌린 것: `core/`에서 `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` 모두 통과. 휴대폰 링크·재생·둘러보기·골든 클래스 625개(건너뜀 2, 실패 0), PC `LinkTest` 11개. 휴대폰 전체 단위·동작 테스트와 PC 전체는 돌리지 않음.
+- 알고 남긴 것: 200곡이 넘는 목록에서 첫 묶음은 들어가고 뒤 묶음이 실패하면 "못 넣었어요"라고 하지만 앞 묶음은 들어가 있음. 대기열 줄을 지우거나 옮기는 것(리모컨에서)은 여전히 링크에 말이 없음.
+- [실기기] (두 기기 새 빌드) 태블릿이 재생 중이고 휴대폰이 그 리모컨일 때 YouTube Music 곡, Spotify 곡, 휴대폰의 파일을 각각 "다음에 재생": 태블릿의 이어서 재생에 바로 다음 곡으로 들어가고 휴대폰에도 보이는지. 태블릿이 Spotify 무손실로 재생 중일 때도.
+- [실기기] 한쪽이 옛 빌드일 때 업데이트하라는 말이 나오는지.
+
 ## 다른 Siren의 Spotify 플레이어를 따라가는 중에 다른 소스의 곡을 누르면 그 Siren으로 보냄 (2027-01-02, 27.0102.2 다음 빌드용, 브랜치 `claude/project-thread-l8uyjh`)
 
 **아직 빌드에 없음. 실기기에서 본 적 없음.** 새 라이브러리, 권한, 버전 올림 없음. 문자열 하나 추가(`queue_only_spotify_on`, 세 언어).
@@ -59,7 +77,7 @@
 - 진짜 스피커(주인인 Siren이 없는 Connect 기기)는 그대로 거절하고, 문구가 기기 이름을 말함: "%1$s에서는 Spotify 곡만 재생할 수 있어요"(이름을 모르면 옛 문구). 재생을 다른 기기로 스스로 옮기지 않음.
 - 대기열(같은 신고의 둘째 경우): 휴대폰의 섞인 대기열이 이미 Connect로 그 Siren에서 돌고 있을 때 "이어서 재생"에서 다른 소스의 곡을 누르면 같은 문구로 거절했음. 이제 대기열 전체를 그 곡부터 링크로 넘기고 이 기기는 리모컨이 됨(`SirenApp.queueToSiren`, PC는 `PcApp.queueToSiren`). Spotify 곡의 줄은 전과 같이 Connect로.
 - PC판도 같은 코드(`Link.kt`·`PlayRouter.kt`는 두 앱이 같이 씀)라 같은 문제가 있었음. `PcActions`(탭하는 곳)와 `hostOfPlays().onlySpotify`, `strings_pc.xml`의 `queue_only_spotify_on`(세 언어)을 같이 고침. PC 줄(`h2ucww`)로는 휴대폰 줄을 합칠 때 같이 감.
-- 하지 않은 것(제안만): 다른 소스 곡의 "다음에 재생"·"대기열에 추가". 이 상태에서 "대기열에 넣을 수 없어요"라고 하는데, 링크의 리모컨일 때도 똑같이 안 됨(링크에 남의 대기열에 곡을 넣는 말이 없음). 고치려면 링크에 새 명령이 필요하고 두 기기 모두 새 빌드여야 함. 스피커가 거절할 때의 "여기서 재생" 단추는 만들지 않음(필요 없다고 정함). 곡 메뉴의 "다른 소스에서 재생" 판정(`SameSong.usable`, 이름이 "Siren…"인지만 봄)은 그대로 둠.
+- 하지 않은 것(이 커밋에서. 바로 위 항목에서 만듦): 다른 소스 곡의 "다음에 재생"·"대기열에 추가". 이 상태에서 "대기열에 넣을 수 없어요"라고 하는데, 링크의 리모컨일 때도 똑같이 안 됨(링크에 남의 대기열에 곡을 넣는 말이 없음). 고치려면 링크에 새 명령이 필요하고 두 기기 모두 새 빌드여야 함. 스피커가 거절할 때의 "여기서 재생" 단추는 만들지 않음(필요 없다고 정함). 곡 메뉴의 "다른 소스에서 재생" 판정(`SameSong.usable`, 이름이 "Siren…"인지만 봄)은 그대로 둠.
 - 테스트: `LinkRemoteTest.aSongOfAnotherSourceGoesToTheSirenWhoseSpotifyPlayerHasTheSong`(고치기 전 실패, 고친 뒤 통과. 주인 없는 "Speaker"는 그대로 둠), `LinkRemoteTest.aRowOfAnotherSourceInTheQueueGoesToTheSirenToo`, PC `LinkTest`의 "a song that is not Spotify's picked while the other Siren's Spotify player is followed plays there". 휴대폰의 링크·재생·탐색 단위 테스트 501개, PC `LinkTest` 10개 통과.
 - [실기기] 두 기기 모두 이 빌드일 필요는 없음(휴대폰만 새 빌드면 됨). 태블릿에서 Spotify 곡 재생 → 휴대폰에서 섞인 플레이리스트의 YouTube Music 곡과 내 파일을 눌러 태블릿에서 나오는지. Spotify 앱이나 진짜 스피커로 재생 중일 때는 이름이 든 문구가 뜨는지.
 

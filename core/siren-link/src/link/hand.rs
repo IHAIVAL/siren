@@ -524,6 +524,8 @@ impl Desk {
                 }
             }
             Heard::Cmd { cmd, arg, .. } => self.spotify_pressed(&cmd, arg),
+            Heard::Add { from, id, next, songs } => self.add_here(&from, id, songs, next),
+            Heard::Added { from, id, ok } => self.added_there(&from, &id, ok),
             Heard::Sync { from, kind, body } => {
                 if let Some(s) = self.me.share.get() {
                     s.heard(from, kind, body);
@@ -1064,6 +1066,7 @@ impl Desk {
             Far::Shuffle => return self.press("shuffle", 0),
             Far::Repeat => return self.press("repeat", 0),
             Far::Volume(pct) => return self.move_volume(pct.clamp(0, 100)),
+            Far::Add { songs, next } => return self.add_there(&songs, next),
             Far::Spotify { context, uris, index } => session::spotify_list(context.as_deref(), &uris, index, now),
             Far::Phone {
                 mut list,
