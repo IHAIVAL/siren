@@ -79,8 +79,8 @@ class CiderMotionLandTest : SmallMotionRig() {
     // as above, for a page that grows out of its tile
     private fun grown() {
         val go = CountDownLatch(1)
-        for (n in 1..20) {
-            val id = "al_t$n"
+        // (b1: the first tile since a card that the rows above have is on home once, 01-02)
+        for ((n, id) in ((1..20).map { "al_t$it" } + "b1").withIndex()) {
             val tracks = JSONArray((1..12).map { t -> Fixtures.track("${id}_$t", "Song $t of $n", "Somebody", id).put("track_number", t) })
             val answer = Fixtures.album(id, "Album $n", "Somebody").put("tracks", JSONObject().put("items", tracks).put("total", 12)).toString()
             f.answers["/albums/$id"] = { go.await(20, TimeUnit.SECONDS); HttpResponse(200, answer) }

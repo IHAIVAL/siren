@@ -81,7 +81,8 @@ class AccessKeysTest : AccessRig() {
     @Test fun onATabletTheShutPlayerIsPassedOver() {
         tablet()
         tab(); settle(600)
-        assertTrue("starts on the page: ${at()}", "page_avatar" in at())
+        assertTrue("starts on the page: ${at()}", "home_search" in at())
+        tab(); assertTrue("along its head: ${at()}", "page_avatar" in at())
         app.browse.open(Route.Settings("sound")); settle(1300)
         val all = round()
         assertTrue("$all", all.any { "play_bar" in it } && all.any { "library_column" in it })
@@ -93,12 +94,13 @@ class AccessKeysTest : AccessRig() {
         phone()
         val m = app.browse
         tab(); settle(600)
-        assertTrue(at(), "page_avatar" in at())
+        assertTrue(at(), "home_search" in at())
+        tab(); assertTrue(at(), "page_avatar" in at())
         key(KeyEvent.KEYCODE_DPAD_DOWN); assertTrue("down into the page: ${at()}", "bar_part" !in at() && "page_avatar" !in at())
         key(KeyEvent.KEYCODE_DPAD_UP); key(KeyEvent.KEYCODE_DPAD_UP); assertTrue("and up to its head: ${at()}", "page_avatar" in at())
-        until(KeyEvent.KEYCODE_DPAD_DOWN) { "Album Magnetic" in it && "156x" in it }
+        until(KeyEvent.KEYCODE_DPAD_DOWN) { "I've IVE" in it && "156x" in it }
         val first = at()
-        key(KeyEvent.KEYCODE_DPAD_RIGHT); assertTrue("along: ${at()}", "アイドル" in at())
+        key(KeyEvent.KEYCODE_DPAD_RIGHT); assertTrue("along: ${at()}", "THE BOOK" in at())
         key(KeyEvent.KEYCODE_DPAD_LEFT); assertEquals(first, at())
         key(KeyEvent.KEYCODE_DPAD_LEFT); assertEquals("the row's start", first, at())
         key(KeyEvent.KEYCODE_DPAD_RIGHT); settle(400)

@@ -25,12 +25,14 @@ import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.settings.Parcels
+import com.oneuibook.siren.next.ui.Frames
 import com.oneuibook.siren.next.ui.SongInfoRig
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -63,6 +65,9 @@ class GiveSheetTest {
         override fun stopParcel(id: String) { stopped += id }
         override fun parcelsSeen() { parcels.value = parcels.value.filter { it.state == ParcelState.GOING } }
     }
+
+    /** (an earlier test's screen, taken down after its end, leaves the dispatcher waiting: [Frames.fresh]) */
+    @Before fun fresh() = Frames.fresh()
 
     @After fun back() {
         act.setContent {}; ShadowLooper.idleMainLooper(); act.finish()
@@ -171,7 +176,7 @@ class GiveSheetTest {
             giving.givable = paired
             m.open(Route.Shared(id))
             settle()
-            val more = nodes().last { it.config.getOrNull(SemanticsActions.OnClick)?.label == "more" }
+            val more = nodes().last { it.config.getOrNull(SemanticsActions.OnClick)?.label == str(R.string.a11y_more) }
             more.config[SemanticsActions.OnClick].action!!.invoke(); settle()
             tap(str(R.string.upl_delete))
             return texts().also { if (paired && id != mix.id) shot("7_likes"); m.menu.answer(false); settle() }

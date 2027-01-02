@@ -32,7 +32,8 @@ class SmallMotionToggleTest : SmallMotionRig() {
         if (b.accountOpen) { back(); settle(600) }
         b.pickMode(b.modes[i]); settle(900)
         val av = placeOf(TAG_AVATAR)!!
-        press(av.cx - 8f to av.cy); settle(900)
+        // (at the page's right end, 16 dp off it: on home the search button stands before it)
+        press(av.r - 16f - 23f to av.cy); settle(900)
     }
     private val pad = 26f + AccountSizes.BTN_DP / 2f
     private val track get() = placeOf(TAG_SOURCE_TOGGLE)!!

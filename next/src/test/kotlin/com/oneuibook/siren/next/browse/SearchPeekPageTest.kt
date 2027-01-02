@@ -150,7 +150,7 @@ class SearchPeekPageTest {
         assertTrue("Spotify's top results before Enter: $t", "怪獣の花唄" in t && "strobo" in t)
         val artist = f.ctx.getString(R.string.artist)
         val song = f.ctx.getString(R.string.search_kind_song)
-        assertTrue("what each row is: $t", artist in t && "$song · Vaundy" in t && "${f.ctx.getString(R.string.search_kind_album)} · Vaundy" in t)
+        assertTrue("what each row is: $t", artist in t && "$song · Vaundy" in t && "${f.ctx.getString(R.string.search_kind_album)} · Vaundy · 2023" in t)
         assertTrue("the artist named as typed comes first: $t", t.indexOf(artist) < t.indexOf("$song · Vaundy"))
         assertEquals("the card waits for Enter: $t", 0, card())
 
