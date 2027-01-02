@@ -4,6 +4,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.Service
 import com.oneuibook.siren.next.desktop.link.PcLink
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.net.NetServer
 import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
@@ -45,8 +46,13 @@ class LinkTest : TwoSirens() {
         assertTrue(heard(desk))
         assertEquals("desk", laptop.store.value.output.name)
         assertEquals("its own song, not a server's", desk.library.songs.first { it.title == "노래 1" }.trackId, desk.store.value.track!!.id)
-        assertTrue("another Siren takes no volume from here", laptop.loud.level() < 0f)
-        ui { laptop.loud.set(0.2f, true); assertEquals(0, laptop.queueLeft()) }
+        until("it says how loud it is") { laptop.loud.level() == desk.loud.own }
+        val own = laptop.loud.own
+        ui { laptop.loud.set(0.2f, true); assertEquals("at once", 0.2f, laptop.loud.level(), 0.001f); assertEquals(0, laptop.queueLeft()) }
+        until("so loud there") { desk.loud.own == 0.2f }
+        ui { desk.loud.set(0.6f, true) }
+        until("and moved there, it moves here") { laptop.loud.level() == 0.6f }
+        assertEquals("its own stays", own, laptop.loud.own, 0f)
 
         ui { laptop.toggle() }
         until("paused there") { !desk.store.value.playback.playing && !laptop.store.value.playback.playing }
@@ -85,8 +91,22 @@ class LinkTest : TwoSirens() {
         until("paused there") { !desk.store.value.playback.playing }
     }
 
-    /** As on the phone (user 12-23 "탭이 안꺼짐?"): a remote whose device went away says so and stays off it until it is picked again. */
-    @Test fun `a cut connection is made again, the remote waits to be picked again, and play goes on here when the other stays away`() {
+    /** 01-02 (the spec's 13.1): the other device said it and the remote in the user's hand did not. */
+    @Test fun `a song the other can't play is said on its remote, and the other plays on as it did`() {
+        pair()
+        desk.playFiles(1)
+        until("its song is told here") { peer(laptop)?.title == "노래 2" }
+        ui { laptop.link.attach(peer(laptop)!!) }
+        until("the remote of it") { laptop.link.remote.on && laptop.now == "노래 2" }
+        // (a file of a device that is not there)
+        ui { laptop.play.playLocal(listOf(LocalSong.lent("net.link.x1x1x1x1x1.5", "노래 9", "없는 가수", "", 60_000, "")!!), 0) }
+        until("said here") { laptop.getString(R.string.link_not_there, "desk") in told }
+        assertTrue(laptop.link.remote.on && desk.sounds)
+        assertEquals("노래 2", desk.now)
+    }
+
+    /** As on the phone (user 12-23 "탭이 안꺼짐?"): a remote whose device went away says so, and is its remote again once it is back (the spec of 01-02). */
+    @Test fun `a cut connection is made again, the remote is one again by itself, and play goes on here when the other stays away`() {
         pair()
         desk.playFiles()
         until("its song is told here") { peer(laptop)?.title == "노래 1" }
@@ -98,7 +118,6 @@ class LinkTest : TwoSirens() {
         assertFalse("shown as standing still", laptop.store.value.playback.playing)
         until("another way was made", 40) { wifi.made > ways && peer(laptop) != null && peer(desk) != null }
         assertTrue("it never stopped there", desk.sounds && heard(desk))
-        ui { laptop.link.attach(peer(laptop)!!) }
         until("its remote again") { laptop.link.remote.on && !laptop.link.remote.lost && laptop.store.value.playback.playing }
         ui { laptop.toggle() }
         until("and driven") { !desk.store.value.playback.playing }

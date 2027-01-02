@@ -1,17 +1,26 @@
 //! [`Session`]s made from what plays here, and what a remote shows of another device's.
 
-use crate::wire::{MAX_SONGS, Owner, Peer, Plays, STATE_NEXT, Session, Song, Sounds};
-use siren_play::song::PhoneSong;
+use crate::wire::{IDS_MAX, Owner, Peer, Piece, Placed, Plays, STATE_NEXT, Session, Song, Sounds, Whole};
+use siren_play::list::SpotifyList;
+use siren_play::mixed;
+use siren_play::song::{self, PhoneSong};
 use siren_play::spotify::is_siren_name;
 use siren_play::state::{Output, OutputKind, Place, PlaceKind, Playback, Quality, Repeat, State, Track};
 use siren_sync::entry::{Entry, LOCAL, SPOTIFY, YTM, of_link};
+use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 use std::sync::Arc;
 
-/// Songs kept before the playing one when a long queue is cut to [`MAX_SONGS`].
+/// Songs kept before the playing one when a long queue is cut to [`crate::wire::MAX_SONGS`].
 pub const BEFORE: usize = 20;
 /// The place of a shared playlist.
 const SHARED: &str = "upl:";
+/// What the id of a shared playlist's copy begins with, as a hand-over brings it.
+pub(crate) const COPY: &str = "link.";
+
+/// No song of a queue is cut off.
+pub(crate) const ALL: (usize, usize) = (usize::MAX, usize::MAX);
 
 /// The wall clock and the monotonic one, read together, and who says it.
 #[derive(Clone, Copy)]
@@ -168,6 +177,7 @@ pub(crate) fn place_of(s: &Session) -> Place {
 
 fn session(owner: Owner, st: &State, place: &Place, songs: Vec<Song>, index: usize, now: Now) -> Session {
     Session {
+        id: String::new(),
         owner,
         kind: kind_name(place.kind).into(),
         name: place.name.clone(),
@@ -176,6 +186,8 @@ fn session(owner: Owner, st: &State, place: &Place, songs: Vec<Song>, index: usi
         playlist: String::new(),
         songs,
         index,
+        picked: Vec::new(),
+        whole: None,
         position_ms: st.playback.position_at(now.clock),
         playing: st.playback.playing,
         shuffle: st.shuffle,
@@ -184,6 +196,7 @@ fn session(owner: Owner, st: &State, place: &Place, songs: Vec<Song>, index: usi
         radio: false,
         device: now.device.into(),
         quality: None,
+        volume: -1,
     }
 }
 
@@ -200,9 +213,61 @@ pub fn spotify(st: &State, next: usize, now: Now) -> Option<Session> {
     Some(session(Owner::Spotify, st, &st.context, songs, 0, now))
 }
 
-/// The device's own player plays: its queue as it is.
+/// Spotify's own list, which the other device reads there: a playlist or an album.
+pub(crate) fn is_read_there(place: &str) -> bool {
+    [":playlist:", ":album:"].iter().any(|k| place.contains(k))
+}
+
+/// And one that is that only where the same account is signed in: the liked songs.
+pub(crate) fn is_liked(place: &str) -> bool {
+    place.ends_with(":collection")
+}
+
+/// `s`, what Spotify plays and the songs it says come next, with all the others of the list it was asked to play. As it is
+/// when that is no list of the app's, or not the one playing.
+pub(crate) fn with_list(s: Session, l: &SpotifyList) -> Session {
+    let is_place = l.context.as_ref().is_none_or(|c| s.place.is_empty() || *c == s.place);
+    if is_read_there(&s.place) || !is_place {
+        return s;
+    }
+    let named: HashMap<&str, &Song> = s.songs.iter().rev().map(|x| (&*x.id, x)).collect();
+    let (rows, songs): (Vec<usize>, Vec<Song>) = (0..)
+        .zip(l.uris.iter())
+        .filter_map(|(i, u)| {
+            let id = u.strip_prefix("spotify:track:")?;
+            Some((i, named.get(id).map_or_else(|| Song::of_spotify(id), |x| (*x).clone())))
+        })
+        .unzip();
+    let near = rows.partition_point(|i| *i < l.at.unwrap_or(0));
+    let all = Session {
+        songs,
+        index: near,
+        whole: None,
+        ..s.clone()
+    };
+    let Some(index) = place_in(&all, &s) else { return s };
+    // (the same song in a list that was played before this one)
+    let next = s.songs.get(s.index + 1..).unwrap_or_default();
+    if !next.is_empty() && !next.iter().any(|x| all.songs.contains(x)) {
+        return s;
+    }
+    let mut told = s.clone();
+    if s.shuffle {
+        // (the player there shuffles the list itself: it has it in its own order, and what was queued by hand comes first)
+        let (at, mut i) = (s.index, 0..);
+        told.songs
+            .retain(|x| i.next().is_some_and(|i| i <= at) || !all.songs.contains(x));
+    }
+    Session {
+        picked: Vec::new(),
+        ..filled(&told, &Session { index, ..all })
+    }
+}
+
+/// The device's own player plays: its queue as it is. `picked`: as in [`SharedQueue`].
 pub fn device<S: AsRef<PhoneSong>>(
     queue: &[S],
+    picked: &[usize],
     index: usize,
     st: &State,
     radio: bool,
@@ -214,8 +279,98 @@ pub fn device<S: AsRef<PhoneSong>>(
     let songs = queue[w.clone()].iter().map(|s| s.as_ref().into()).collect();
     Some(Session {
         radio,
+        picked: picks(picked, w.clone()),
+        whole: Some(Whole {
+            q: name_of(queue.iter().map(|s| s.as_ref()).map(|s| (&s.ytm, &s.net, s.id)), picked),
+            n: queue.len(),
+            at: w.start,
+        }),
         ..session(Owner::Device, st, &st.context, songs, at - w.start, now)
     })
+}
+
+/// How many songs of a queue of another device's a player here takes, and of those how many before the one it is on: what it
+/// keeps of its own when the app is closed, so that none go then. Of Spotify's what goes over at once.
+pub(crate) fn keeps(owner: Owner) -> (usize, usize) {
+    match owner {
+        Owner::Spotify => (IDS_MAX, IDS_MAX / 4),
+        Owner::Mixed => (mixed::KEPT_MAX, mixed::KEPT_BEFORE),
+        _ => (song::KEPT_MAX, song::KEPT_MAX / 4),
+    }
+}
+
+/// What the queue of these songs is called, which were picked in this order.
+fn name_of(songs: impl Iterator<Item = impl Hash>, picked: &[usize]) -> String {
+    let mut h = DefaultHasher::new();
+    songs.for_each(|s| s.hash(&mut h));
+    picked.hash(&mut h);
+    format!("{:x}", h.finish())
+}
+
+/// The part of `s` around its song that goes on its way at once: at most `max` songs, from `before` ones before it.
+pub fn part(s: &Session, max: usize, before: usize) -> Session {
+    let w = window(s.songs.len(), s.index, max, before);
+    Session {
+        index: s.index - w.start,
+        picked: s.picked.get(w.clone()).unwrap_or_default().to_vec(),
+        whole: s.whole.as_ref().map(|q| Whole {
+            at: q.at + w.start,
+            ..q.clone()
+        }),
+        songs: s.songs[w].to_vec(),
+        ..s.bare()
+    }
+}
+
+/// The songs of `s` at `rows`, and where they stand in its queue.
+pub(crate) fn placed(s: &Session, rows: Range<usize>) -> Vec<Placed> {
+    let from = s.whole.as_ref().map_or(0, |q| q.at);
+    let one = |i: usize| Placed {
+        plays: from + i,
+        picked: s.picked.get(i).copied().unwrap_or(from + i),
+        song: s.songs[i].clone(),
+    };
+    rows.map(one).collect()
+}
+
+/// `n` songs of its queue `q` from the `from`-th on, as far as `s` has them.
+pub(crate) fn piece(s: Option<&Session>, q: &str, from: usize, n: usize) -> Piece {
+    let of = |s: &Session| {
+        let first = s.whole.as_ref().map_or(0, |q| q.at);
+        let at = |place: usize| place.saturating_sub(first).min(s.songs.len());
+        // (one before the first it has: none, as that place is not known)
+        (from >= first).then(|| placed(s, at(from)..at(from.saturating_add(n))))
+    };
+    Piece {
+        q: q.into(),
+        from,
+        songs: s.and_then(of).unwrap_or_default(),
+    }
+}
+
+/// The queue `songs`, in the order they play, as a session; `s` was a part of it.
+pub(crate) fn joined(s: &Session, songs: Vec<Placed>) -> Option<Session> {
+    let first = songs.first()?.plays;
+    let on = s.whole.as_ref()?.at + s.index;
+    Some(Session {
+        index: songs.iter().position(|x| x.plays == on)?,
+        picked: if s.shuffle {
+            songs.iter().map(|x| x.picked).collect()
+        } else {
+            Vec::new()
+        },
+        whole: s.whole.as_ref().map(|q| Whole { at: first, ..q.clone() }),
+        songs: songs.into_iter().map(|x| x.song).collect(),
+        ..s.bare()
+    })
+}
+
+/// Of the songs at `rows` of a queue their places in the order they were picked in, which `picked` has for all of it; empty
+/// when it has not.
+fn picks(picked: &[usize], rows: impl Iterator<Item = usize>) -> Vec<usize> {
+    rows.map(|i| picked.get(i).copied())
+        .collect::<Option<_>>()
+        .unwrap_or_default()
 }
 
 /// A shared playlist, or the app's queue of songs of every source.
@@ -223,6 +378,8 @@ pub struct SharedQueue<'a> {
     /// In the order it plays.
     pub queue: &'a [Entry],
     pub index: usize,
+    /// Of each song its place in the order they were picked in; empty: the one they play in.
+    pub picked: &'a [usize],
     pub of: List<'a>,
 }
 
@@ -240,11 +397,12 @@ pub enum List<'a> {
 pub fn mixed(q: &SharedQueue, st: &State, (max, before): (usize, usize), now: Now) -> Option<Session> {
     let at = q.index.min(q.queue.len().checked_sub(1)?);
     let w = window(q.queue.len(), at, max, before);
-    let picked: Vec<(usize, Song)> = w.filter_map(|i| Some((i, of_entry(&q.queue[i])?))).collect();
-    if picked.is_empty() {
+    let from = w.start;
+    let (rows, songs): (Vec<usize>, Vec<Song>) = w.filter_map(|i| Some((i, of_entry(&q.queue[i])?))).unzip();
+    if songs.is_empty() {
         return None;
     }
-    let index = picked.iter().position(|(i, _)| *i == at).unwrap_or(0);
+    let index = rows.iter().position(|i| *i == at).unwrap_or(0);
     let place = match &q.of {
         List::Playlist { id, name, art } => Place {
             kind: PlaceKind::Playlist,
@@ -255,12 +413,17 @@ pub fn mixed(q: &SharedQueue, st: &State, (max, before): (usize, usize), now: No
         },
         List::Place(p) => (*p).clone(),
     };
-    let songs = picked.into_iter().map(|(_, s)| s).collect();
     Some(Session {
         playlist: match q.of {
             List::Playlist { id, .. } => id.into(),
             List::Place(_) => String::new(),
         },
+        picked: picks(q.picked, rows.into_iter()),
+        whole: Some(Whole {
+            q: name_of(q.queue.iter().map(|e| (&e.source, &e.id, &e.uri)), q.picked),
+            n: q.queue.len(),
+            at: from,
+        }),
         ..session(Owner::Mixed, st, &place, songs, index, now)
     })
 }
@@ -349,14 +512,13 @@ fn asked(owner: Owner, songs: Vec<Song>, index: usize, now: Now) -> Session {
     }
 }
 
-fn at(index: i32, n: usize) -> Option<(usize, Range<usize>)> {
-    let at = usize::try_from(index).unwrap_or(0).min(n.checked_sub(1)?);
-    let w = window(n, at, MAX_SONGS, BEFORE);
-    Some((at - w.start, w))
+/// The place in a list of `n` songs; None: it has none.
+fn at(index: i32, n: usize) -> Option<usize> {
+    Some(usize::try_from(index).unwrap_or(0).min(n.checked_sub(1)?))
 }
 
 pub fn spotify_list(place: Option<&str>, uris: &[String], index: i32, now: Now) -> Option<Session> {
-    let (index, w) = at(index, uris.len())?;
+    let index = at(index, uris.len())?;
     let place = place.unwrap_or_default();
     let kind = if place.contains(":album:") {
         PlaceKind::Album
@@ -365,45 +527,166 @@ pub fn spotify_list(place: Option<&str>, uris: &[String], index: i32, now: Now) 
     } else {
         PlaceKind::None
     };
-    let song = |uri: &String| Song {
-        src: SPOTIFY.into(),
-        id: uri.rsplit(':').next().unwrap_or_default().into(),
-        ..Song::default()
-    };
+    let song = |uri: &String| Song::of_spotify(uri.rsplit(':').next().unwrap_or_default());
     Some(Session {
         kind: kind_name(kind).into(),
         place: place.into(),
-        ..asked(Owner::Spotify, uris[w].iter().map(song).collect(), index, now)
+        ..asked(Owner::Spotify, uris.iter().map(song).collect(), index, now)
     })
 }
 
-/// `key`, `title`: the album or artist they are played from.
+/// `key`, `title`: the album or artist they are played from. `picked`: as in [`SharedQueue`], for a list to play shuffled.
 pub fn device_list(
     list: &[PhoneSong],
+    picked: &[usize],
     index: i32,
     key: Option<String>,
     title: Option<String>,
     radio: bool,
     now: Now,
 ) -> Option<Session> {
-    let (index, w) = at(index, list.len())?;
+    let index = at(index, list.len())?;
     Some(Session {
         kind: if radio { "PLAYLIST".into() } else { String::new() },
         name: title.unwrap_or_default(),
         place: key.unwrap_or_default(),
         radio,
-        ..asked(Owner::Device, list[w].iter().map(Song::from).collect(), index, now)
+        shuffle: !picked.is_empty(),
+        picked: picked.to_vec(),
+        ..asked(Owner::Device, list.iter().map(Song::from).collect(), index, now)
     })
 }
 
 pub fn mixed_list(q: &SharedQueue, shuffle: bool, now: Now) -> Option<Session> {
-    let s = mixed(q, &State::default(), (MAX_SONGS, BEFORE), now)?;
+    let s = mixed(q, &State::default(), ALL, now)?;
     Some(Session {
         position_ms: 0,
         playing: true,
         shuffle,
+        picked: if shuffle { s.picked } else { Vec::new() },
         ..s
     })
+}
+
+/// The place of the playlist itself, also where it plays as the copy that came with a hand-over.
+fn of_list(place: &str) -> &str {
+    place
+        .strip_prefix(SHARED)
+        .map_or(place, |id| id.strip_prefix(COPY).unwrap_or(id))
+}
+
+/// Whether `whole` is the queue `q`, which `state` is of, song for song as far as that names them.
+pub(crate) fn is_of(whole: &Session, state: &Session, q: &Whole) -> bool {
+    let first = whole.whole.as_ref().map_or(0, |q| q.at);
+    let Some(at) = q.at.checked_sub(first) else {
+        return false;
+    };
+    let as_picked = |i: usize| {
+        state.picked.is_empty() || whole.picked.get(at + i).copied().unwrap_or(first + at + i) == state.picked[i]
+    };
+    whole.owner == state.owner
+        && first + whole.songs.len() == q.n
+        && of_list(&whole.place) == of_list(&state.place)
+        && (0..state.songs.len()).all(|i| whole.has_at(at + i, state, &state.songs[i]) && as_picked(i))
+}
+
+/// Where in `whole` the song is that `state` plays; None: it is another queue's. Of a song that stands there more than once
+/// the one followed by the song that follows, then the nearest to where `whole` was, then the later one.
+pub(crate) fn place_in(whole: &Session, state: &Session) -> Option<usize> {
+    if whole.owner != state.owner || of_list(&whole.place) != of_list(&state.place) {
+        return None;
+    }
+    let now = state.current();
+    let next = state.songs.get(state.index + 1);
+    let off = |i: usize| (i.abs_diff(whole.index), i < whole.index);
+    (0..whole.songs.len())
+        .filter(|i| whole.has_at(*i, state, now))
+        .min_by_key(|i| (!next.is_some_and(|n| whole.has_at(i + 1, state, n)), off(*i)))
+}
+
+/// `state`, which names the songs that come next alone, as the whole queue it is a part of: `whole` is that as it was known
+/// before, on the same song. What comes next is as the state says, and after the songs it names as it was.
+pub(crate) fn filled(state: &Session, whole: &Session) -> Session {
+    let (at, n) = (whole.index, whole.songs.len());
+    let told = &state.songs[state.index..];
+    // (Spotify names as many as it likes)
+    let ends = state.owner != Owner::Spotify && (state.index > 0 || state.songs.len() <= STATE_NEXT);
+    let mut used = vec![false; n];
+    let mut places = Vec::new();
+    let mut next = Vec::with_capacity(told.len());
+    for x in told {
+        let i = (at..n).chain(0..at).find(|i| !used[*i] && whole.has_at(*i, state, x));
+        let song = match i {
+            // (by this device's own name of it)
+            Some(i) => whole.songs[i].clone(),
+            None if x.src == LOCAL => Song {
+                dev: state.owner_of(x).into(),
+                ..x.clone()
+            },
+            None => x.clone(),
+        };
+        next.push((i, song));
+        if let Some(i) = i {
+            used[i] = true;
+            places.push(i);
+        }
+    }
+    // (shuffled anew there, or moved: then what was not named may still come)
+    let after = if places.is_sorted() {
+        places.last().map_or(n, |i| i + 1)
+    } else {
+        at + 1
+    };
+    let left = |r: Range<usize>| r.filter(|i| !used[*i]).map(|i| (Some(i), whole.songs[i].clone()));
+    let mut rows: Vec<(Option<usize>, Song)> = left(0..at).collect();
+    let index = rows.len();
+    rows.append(&mut next);
+    if !ends {
+        rows.extend(left(after..n));
+    }
+    let (rows, songs): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
+    Session {
+        songs,
+        index,
+        picked: if state.shuffle {
+            picks_of(&rows, whole)
+        } else {
+            Vec::new()
+        },
+        whole: None,
+        position_ms: state.position_ms,
+        playing: state.playing,
+        shuffle: state.shuffle,
+        repeat: state.repeat.clone(),
+        at_ms: state.at_ms,
+        quality: None,
+        volume: -1,
+        id: state.id.clone(),
+        ..whole.clone()
+    }
+}
+
+/// The places of a shuffled queue's songs in the order they were picked in: `rows` says which of `whole`'s each is. One it has
+/// not was put in there after the song before it.
+fn picks_of(rows: &[Option<usize>], whole: &Session) -> Vec<usize> {
+    let mut last = (0, 0);
+    let keys: Vec<(usize, usize)> = rows
+        .iter()
+        .map(|row| {
+            last = match row {
+                Some(i) => (whole.picked.get(*i).unwrap_or(i) + 1, 0),
+                None => (last.0, last.1 + 1),
+            };
+            last
+        })
+        .collect();
+    let mut by_pick: Vec<usize> = (0..keys.len()).collect();
+    by_pick.sort_by_key(|i| keys[*i]);
+    let mut picked = vec![0; keys.len()];
+    for (place, i) in by_pick.into_iter().enumerate() {
+        picked[i] = place;
+    }
+    picked
 }
 
 /// How a song of `peer`'s shows on a remote: a song file of that device is not this one's, so it gets an id of its own (no

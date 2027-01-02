@@ -96,6 +96,7 @@ import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.browse.Type
 import com.oneuibook.siren.next.browse.keysOf
 import com.oneuibook.siren.next.browse.likedCount
 import com.oneuibook.siren.next.browse.likedPlace
@@ -350,6 +351,8 @@ private fun Field(pen: SearchPen, look: Look, searchOn: Boolean, field: Boolean,
         } }) {
         Canvas(Modifier.fillMaxSize()) { with(pen) { marks(at, close.value, glyph = 1f) } }
         if (field) pen.Field(at, SHOWN, Modifier) { 0f }
+        val closes by remember(close) { computedStateOf { close.value > 0.5f } }
+        if (field && closes) pen.Close(at)
     }
 }
 private val SHOWN = mutableStateOf(1f)
@@ -378,7 +381,7 @@ private fun Names(s: ColumnShows, a: BrowseActions, list: LazyListState, modifie
             Row(Modifier.fillMaxWidth().height(ROW.dp).testTag(TAG_COLUMN_PLACE).pressable(Press.ROW, { s.go(p) }).semantics { selected = on }
                 .drawBehind { if (on) widens(s.names(), s.here, 16f) }.padding(start = 14.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(NavTabs.icon(p, m.mode), ink, Modifier.size(24.dp), size = 20f)
-                Words(stringResource(NavTabs.label(p, m.mode)), ink(15f, ink, if (on) FontWeight.SemiBold else FontWeight.Medium), Modifier.padding(start = 14.dp).named())
+                Words(stringResource(NavTabs.label(p, m.mode)), ink(Type.SIDE, ink, if (on) FontWeight.SemiBold else FontWeight.Medium), Modifier.padding(start = 14.dp).named())
             }
         }
         item(key = "head") {
@@ -414,7 +417,7 @@ private fun Names(s: ColumnShows, a: BrowseActions, list: LazyListState, modifie
 
 @Composable
 private fun Link(look: Look, text: Int, modifier: Modifier, onClick: () -> Unit) =
-    Box(modifier.fillMaxWidth().height(48.dp).pressable(Press.ROW, onClick).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) { Words(stringResource(text), ink(14.5f, look.accent, FontWeight.Medium)) }
+    Box(modifier.fillMaxWidth().height(48.dp).pressable(Press.ROW, onClick).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) { Words(stringResource(text), ink(Type.SIDE, look.accent, FontWeight.Medium)) }
 
 /** One of the user's lists: its cover, its name and under it what it is. */
 @Composable
@@ -424,7 +427,7 @@ private fun Listed(s: ColumnShows, name: String, under: String, on: Boolean, pla
         .background(if (on) s.under else Color.Transparent, RoundedCornerShape(16.dp)).padding(start = 8.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         art()
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Words(name, ink(14.5f, if (plays) look.accent else look.text, if (on) FontWeight.SemiBold else FontWeight.Medium))
+            Words(name, ink(Type.SIDE, if (plays) look.accent else look.text, if (on) FontWeight.SemiBold else FontWeight.Medium))
             Words(under, ink(12.5f, look.text2), Modifier.padding(top = 2.dp))
         }
         // (ten pictures a second, as in the PC's table: it is there for as long as the music is)

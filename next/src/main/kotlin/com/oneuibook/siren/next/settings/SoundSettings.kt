@@ -90,6 +90,7 @@ fun SoundSettings(m: BrowseModel) {
         Caption(stringResource(R.string.bt_codec_note))
     }
     LosslessGroup(m)
+    YtmEvenGroup(m)
     WiredLosslessGroup()
     val off = offNow()
     Group(stringResource(R.string.bpa_categories)) {
@@ -103,6 +104,20 @@ fun SoundSettings(m: BrowseModel) {
             if (on == 0) stringResource(R.string.glass_default) else stringResource(R.string.bpa_active_count, on), { m.open(Route.Settings("sound_dsp")) })
     }
     // (3.7.0 S1: the quality line's rainbow moved to 화면 꾸미기 > 플레이어 화면)
+}
+
+internal const val TAG_YTM_EVEN = "ytm_even"
+
+/** YouTube Music's own evening out (docs/FULL_SPEC_PLAN.md A5): loud songs lowered by what YouTube says, off at first. */
+@Composable
+private fun YtmEvenGroup(m: BrowseModel) {
+    val ctx = LocalContext.current
+    var on by remember { mutableStateOf(LocalSound.ytmEven(m.prefs)) }
+    Group(null) {
+        Box(Modifier.testTag(TAG_YTM_EVEN)) {
+            SoundToggle(BIcon.SLIDERS, stringResource(R.string.ytm_even), on, stringResource(R.string.ytm_even_note)) { on = it; m.prefs.edit().putBoolean(LocalSound.PREF_YTM_EVEN, it).apply(); soundChanged(ctx) }
+        }
+    }
 }
 
 /** 유선 무손실 (docs/WIRED_LOSSLESS_PLAN.md 13.3): the switch, off at first; not to be had before Android 14. */
@@ -134,7 +149,7 @@ private fun ValueRow(title: String, icon: BIcon, value: String, note: String? = 
 /** A switch's row, [note] under its title. */
 @Composable
 private fun SoundToggle(icon: BIcon, title: String, on: Boolean, note: String?, onChange: (Boolean) -> Unit) =
-    GroupRow(title, icon, note) { OneUiSwitch(on, onChange) }
+    GroupRow(title, icon, note) { OneUiSwitch(on, onChange = onChange) }
 
 /** Source → processing → output, as the old card (dots in the step's colour, a thin line between). */
 @Composable
@@ -204,7 +219,7 @@ fun SoundDspSettings(m: BrowseModel) {
         SoundToggle(BIcon.WAVE, stringResource(R.string.bpa_replaygain), rg, off) { rg = it; m.prefs.edit().putBoolean(ReplayGain.PREF, it).apply(); soundChanged(ctx) }
         var bal by remember { mutableIntStateOf(LocalSound.balance(m.prefs)) }
         ValueRow(stringResource(R.string.bpa_balance), BIcon.SLIDERS, balanceText(bal), off)
-        OneUiSlider((bal + 100) / 200f, 20, Modifier.padding(horizontal = 4.dp).testTag("balance")) { x ->
+        OneUiSlider((bal + 100) / 200f, 20, Modifier.padding(horizontal = 4.dp).testTag("balance"), name = stringResource(R.string.bpa_balance)) { x ->
             bal = LocalSound.balanceOf(x)
             m.prefs.edit().putInt(LocalSound.PREF_BALANCE, bal).apply()
             soundChanged(ctx)
@@ -229,7 +244,7 @@ fun ListeningSoundRows(m: BrowseModel) {
     val off = offNow()
     var xf by remember { mutableIntStateOf(m.prefs.getInt(LocalSound.PREF_XFADE, 0).coerceIn(0, LocalSound.XFADE_MAX_S)) }
     ValueRow(stringResource(R.string.crossfade), BIcon.WAVE, if (xf <= 0) stringResource(R.string.eq_state_off) else stringResource(R.string.crossfade_s, xf), off)
-    OneUiSlider(xf / LocalSound.XFADE_MAX_S.toFloat(), LocalSound.XFADE_MAX_S, Modifier.padding(horizontal = 4.dp).testTag("crossfade")) { v ->
+    OneUiSlider(xf / LocalSound.XFADE_MAX_S.toFloat(), LocalSound.XFADE_MAX_S, Modifier.padding(horizontal = 4.dp).testTag("crossfade"), name = stringResource(R.string.crossfade)) { v ->
         xf = Math.round(v * LocalSound.XFADE_MAX_S)
         m.prefs.edit().putInt(LocalSound.PREF_XFADE, xf).apply()
         soundChanged(ctx)

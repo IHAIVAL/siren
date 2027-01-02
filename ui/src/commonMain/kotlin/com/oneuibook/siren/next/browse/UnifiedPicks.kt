@@ -192,7 +192,7 @@ class UnifiedPicks(private val m: BrowseModel) {
     fun lists(p: FeedPicks, s: SpotifyHome): List<BrowseItem> {
         val own = YtmLibraryPages.kept(YtmLibraryPages.PLAYLISTS).orEmpty().mapTo(HashSet()) { it.id }
         val ytm = p.lists.filter { it.id !in own }.map(Ytm::item)
-        return inTurn(inOrder(mapOf(Source.SPOTIFY to s.lists, Source.YTM to ytm))) { it.uri }.take(ROW)
+        return inTurn(inOrder(mapOf(Source.SPOTIFY to s.lists, Source.YTM to ytm))) { it.uri }.take(m.unifiedHome.cap(UnifiedRow.LISTS, ROW))
     }
 
     // ---- 새로 나온 음악
@@ -201,7 +201,7 @@ class UnifiedPicks(private val m: BrowseModel) {
     fun newMusic(explore: YtmFeed?): List<BrowseItem> {
         val ytm = explore?.shelves?.firstOrNull { s -> s.items.isNotEmpty() && s.items.all { it.kind == YtmKind.ALBUM } }?.items.orEmpty().map(Ytm::item)
         val lists = mapOf(Source.YTM to ytm, Source.SPOTIFY to spotifyNew())
-        return once(inTurn(UnifiedLibrary.order(m).mapNotNull { lists[it] }) { it.uri }).take(ROW)
+        return once(inTurn(UnifiedLibrary.order(m).mapNotNull { lists[it] }) { it.uri }).take(m.unifiedHome.cap(UnifiedRow.NEW_MUSIC, ROW))
     }
 
     /** The newest releases of the user's artists among the pages Spotify answered before (the artists' pages): nothing is asked. */
@@ -234,7 +234,7 @@ class UnifiedPicks(private val m: BrowseModel) {
             Source.LOCAL to LocalPages.groups(files, true) + played.filterNot(Ytm::isYtm),
         )
         val by = UnifiedLibrary.order(m).mapNotNull { s -> lists[s]?.filter { it.uri !in but && it.title.isNotEmpty() }?.distinctBy { it.uri }?.let { l -> handful(l, day(), ROW) { it.uri } } }
-        return once(inTurn(by) { it.uri }).take(12)
+        return once(inTurn(by) { it.uri }).take(m.unifiedHome.cap(UnifiedRow.TODAY, 12))
     }
 
     /** The account's saved albums, asked for once a day. */
@@ -250,7 +250,7 @@ class UnifiedPicks(private val m: BrowseModel) {
         return synchronized(asking.getOrPut(name) { Any() }) {
             val was = kept()
             if (was != null && System.currentTimeMillis() - YtmKeep.at(key) < DAY_MS) return@synchronized was
-            val got = runCatching(load).getOrNull() ?: return@synchronized was.orEmpty()
+            val got = runCatching(load).onFailure(UnifiedHome::miss).getOrNull() ?: return@synchronized was.orEmpty()
             // (a stranger's answer is not the account's: not for a day)
             if (com.oneuibook.siren.next.ytm.Ytm.lost) return@synchronized was.orEmpty()
             YtmKeep.put(key, YtmFeed(listOf(YtmShelf(name, got))))
@@ -269,7 +269,7 @@ class UnifiedPicks(private val m: BrowseModel) {
         val mine = RecapStore.summary(ctx, RecapStore.Period.YEAR, localOnly = false, most = 30)
         val known = mine.topArtists.mapTo(HashSet()) { it.name.lowercase() }
         // (their names alone: one source counts listeners, another writes "아티스트")
-        fun row(l: List<BrowseItem>) = l.distinctBy { it.title.lowercase() }.take(ROW).map { it.copy(subtitle = "") }
+        fun row(l: List<BrowseItem>) = l.distinctBy { it.title.lowercase() }.take(m.unifiedHome.cap(UnifiedRow.LIKELY, ROW)).map { it.copy(subtitle = "") }
         fun of(l: List<BrowseItem>) = row(l.filter { it.title.lowercase() !in known })
         if (p.artists.isNotEmpty()) return row(p.artists.map(Ytm::item))
         val facts = YtmFactsKeep.of(ctx.cacheDir)

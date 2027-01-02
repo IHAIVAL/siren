@@ -10,6 +10,7 @@ import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.output.DeviceForm
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.ytm.YtmItem
+import java.net.InetAddress
 
 /** What [Link] asks that the phone and the PC answer each in their own way ([PhoneLink]; the PC's is in desktop/). */
 interface LinkHost {
@@ -24,6 +25,8 @@ interface LinkHost {
     val onScreen: Boolean
     /** Others may dial this device: it opens a port and is announced. False: it does all the dialling itself. */
     val listens: Boolean
+    /** This device's address on the local network, for the user to type on another device; null: it is on none. */
+    val address: InetAddress?
     /** What it is called until the user names it. */
     fun name(): String
     val form: DeviceForm.Form
@@ -37,6 +40,13 @@ interface LinkHost {
     fun permitted(): Boolean
     /** The same song on YouTube Music; may ask the network. */
     fun onYtm(title: String, artist: String, durationMs: Long): YtmItem?
+
+    /** How loud what plays here is, 0–100, as this device's own volume bar has it; -1: it can't be told. */
+    val volume: Int
+    /** A remote of this device makes it so loud. */
+    fun setVolume(percent: Int)
+    /** [changed] is to be called when [volume] is another, until this is called again; null: nobody is to hear of it any more. */
+    fun followVolume(changed: (() -> Unit)?)
 
     // ---- songs that go to the user's other devices, and come from them; not on the main thread
 

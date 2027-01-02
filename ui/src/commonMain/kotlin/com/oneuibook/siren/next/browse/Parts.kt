@@ -88,7 +88,9 @@ import kotlin.math.roundToInt
 /** The window's size in dp (cards are sized for the window, not the page, so the split never resizes them: old 12-02). */
 data class Win(val w: Float, val h: Float,
                /** An album's page stands in two columns in a window on its side ([com.oneuibook.siren.next.layout.WindowSpec.sideForms]). */
-               val sides: Boolean = false) {
+               val sides: Boolean = false,
+               /** A tablet's window with the library's column: the player is never beside its pages ([com.oneuibook.siren.next.layout.WindowKind.TABLET_WIDE]; not a foldable's, which has a split as it is turned). */
+               val tablet: Boolean = false) {
     /** A Fold's short cover screen (old ScreenClass.shortCover). */
     val cover get() = w < 600f && h / max(1f, w) in 1f..1.75f
     val desktop get() = w >= 840f
@@ -291,7 +293,7 @@ fun <T> Rail(items: List<T>, cardDp: Dp, gapDp: Int = 8, key: ((T) -> Any)? = nu
     if (scaled && rememberAnimationsOn()) { FoldingRail(items, cardDp, gap, endPad, key, card); return }
     val state = rememberLazyListState()
     val pitch = with(LocalDensity.current) { cardDp.roundToPx() + gap.roundToPx() }
-    val fling = rememberRailFling(remember(state, pitch) {
+    val place = remember(state, pitch) {
         object : RailPlace {
             override val pitch = pitch
             override val scroll get() = (state.firstVisibleItemIndex * pitch + state.firstVisibleItemScrollOffset).toFloat()
@@ -299,20 +301,23 @@ fun <T> Rail(items: List<T>, cardDp: Dp, gapDp: Int = 8, key: ((T) -> Any)? = nu
                 (i.beforeContentPadding + i.totalItemsCount * pitch - i.mainAxisItemSpacing + i.afterContentPadding - i.viewportSize.width).coerceAtLeast(0).toFloat()
             }
         }
-    })
+    }
+    val fling = rememberRailFling(place)
+    val keys = if (Keys.here) remember(place) { RailKeys(place, state) } else null
+    keys?.holds(items.size) { state.layoutInfo.let { i -> (i.viewportSize.width - i.beforeContentPadding + i.mainAxisItemSpacing) / pitch } }
     LazyRow(
-        Modifier.mouseRail(state, fling), state, flingBehavior = fling,
+        (keys?.rail() ?: Modifier).mouseRail(state, fling), state, flingBehavior = fling,
         contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = endPad),
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
         itemsIndexed(items, key = key?.let { k -> { _, it -> k(it) } }) { i, it ->
-            Box(Modifier.width(cardDp)) { card(i, it) }
+            Box((keys?.card(i) ?: Modifier).width(cardDp)) { card(i, it) }
         }
     }
 }
 
 /** Where a rail stands: its scroll (px, 0 with the first card on the page margin), how far it goes, and from card to card. */
-private interface RailPlace {
+internal interface RailPlace {
     val scroll: Float
     val max: Float
     val pitch: Int
@@ -380,6 +385,7 @@ private fun <T> FoldingRail(items: List<T>, cardDp: Dp, gap: Dp, endPad: Dp, key
     val fling = rememberRailFling(range)
     val overscroll = androidx.compose.foundation.rememberOverscrollEffect()
     val slots = remember { androidx.compose.ui.layout.SubcomposeLayoutState(androidx.compose.ui.layout.SubcomposeSlotReusePolicy(4)) }
+    val keys = if (Keys.here) remember(range) { RailKeys(range, scrollState) } else null
     val latest = androidx.compose.runtime.rememberUpdatedState(items)
     val latestCard = androidx.compose.runtime.rememberUpdatedState(card)
     androidx.compose.ui.layout.SubcomposeLayout(slots,
@@ -387,7 +393,7 @@ private fun <T> FoldingRail(items: List<T>, cardDp: Dp, gap: Dp, endPad: Dp, key
             .semantics { horizontalScrollAxisRange = androidx.compose.ui.semantics.ScrollAxisRange({ range.scroll }, { range.max }) }
             .clipToBounds()
             .overscroll(overscroll)
-            .mouseRail(scrollState, fling)
+            .then(keys?.rail() ?: Modifier).mouseRail(scrollState, fling)
             // (as horizontalScroll does left to right: a finger moving left scrolls on)
             .scrollable(scrollState, Orientation.Horizontal, overscrollEffect = overscroll, reverseDirection = true, flingBehavior = fling)
     ) { c ->
@@ -397,6 +403,7 @@ private fun <T> FoldingRail(items: List<T>, cardDp: Dp, gap: Dp, endPad: Dp, key
             if (c.hasBoundedWidth) c.maxWidth else full)
         range.max = g.maxScroll.toFloat()
         range.pitch = g.pitch
+        ((g.viewport - PAGE_MARGIN.dp.roundToPx() + gap.roundToPx()) / g.pitch).let { fit -> keys?.holds(list.size) { fit } }
         val s = range.scroll
         val cards = g.layout(s)
         val placed = ArrayList<Pair<Int, androidx.compose.ui.layout.Placeable>>(cards.size)
@@ -409,7 +416,7 @@ private fun <T> FoldingRail(items: List<T>, cardDp: Dp, gap: Dp, endPad: Dp, key
             // are cut at its narrowed edge, [keepRailText]; only the cover crops)
             val m = subcompose(id) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalRailCard provides cardDp) {
-                    Box(propagateMinConstraints = true) { latestCard.value(i, item) }
+                    Box(keys?.card(i) ?: Modifier, propagateMinConstraints = true) { latestCard.value(i, item) }
                 }
             }
             for (one in m) {
@@ -465,10 +472,10 @@ internal fun CoverCard(it: BrowseItem?, sizeDp: Dp, whole: Tile?, art: (@Composa
     if (it == null) { Box(Modifier.size(sizeDp).background(look.chip, shape)); return }
     val small = sizeDp < 130.dp
     val shadow = Shadow(Color(0x66000000), Offset(0f, 1.5f), 9f)
-    val menu = LocalItemMenu.current
     val fold = LocalRailCard.current
     val own = if (whole == null) rememberTile(it, COVER_CARD_ROUND) else null
-    Box(Modifier.size(sizeDp).pressable(Press.BUTTON, (whole ?: own).tap(onClick), onLong = if (it.isTrack && menu != null) ({ menu(it) }) else null).tile(own).clipRailCard(fold, shape).semantics { contentDescription = it.title + if (it.subtitle.isEmpty()) "" else ", " + it.subtitle }) {
+    val line = cardLine(it)
+    Box(Modifier.size(sizeDp).pressable(Press.BUTTON, (whole ?: own).tap(onClick), onLong = cardMenu(it)).tile(own).clipRailCard(fold, shape).semantics { contentDescription = it.title + if (line.isEmpty()) "" else ", " + line }) {
         if (art != null) art() else Art(it.image, Modifier.matchParentSize(), shape)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x00000000), 0.333f to Color(0x00000000),
             0.667f to Color(0x59000000), 1f to Color(0xD9000000)), shape).border(0.7.dp, look.coverRim, shape))
@@ -476,7 +483,7 @@ internal fun CoverCard(it: BrowseItem?, sizeDp: Dp, whole: Tile?, art: (@Composa
         Column(Modifier.align(Alignment.BottomStart).padding(start = pad, end = pad, bottom = pad - 1.dp).keepRailText(fold, pad * 2)) {
             BasicText(it.title, style = TextStyle(fontSize = if (small) 12.sp else 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White,
                 letterSpacing = (-0.01).em, shadow = shadow), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (it.subtitle.isNotEmpty()) BasicText(it.subtitle, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 12.sp,
+            if (line.isNotEmpty()) BasicText(line, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 12.sp,
                 fontWeight = FontWeight.Medium, color = Color(0xCCFFFFFF), shadow = shadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -487,7 +494,7 @@ internal fun CoverCard(it: BrowseItem?, sizeDp: Dp, whole: Tile?, art: (@Composa
 fun ArtistCard(it: BrowseItem, sizeDp: Dp, onClick: (() -> Unit)?) {
     val look = LocalLook.current
     val tile = rememberTile(it, 0.dp, circle = true)
-    Column(Modifier.width(sizeDp).pressable(Press.ROW, tile.tap(onClick))) {
+    Column(Modifier.width(sizeDp).pressable(Press.ROW, tile.tap(onClick), onLong = cardMenu(it))) {
         Art(it.image, Modifier.size(sizeDp).tile(tile), CircleShape, glyph = BIcon.ARTIST)
         BasicText(it.title, Modifier.fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text, textAlign = TextAlign.Center),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -592,6 +599,8 @@ fun TrackRow(
     plays: BrowseItem = it,
     /** What it says of the song besides, where its page is wide enough ([songCols]). */
     cols: SongCols = SongCols.NONE,
+    /** The page's songs are edited: its box and handle ([SongEdit]). */
+    edit: RowEdit? = null,
 ) {
     val look = LocalLook.current
     val menu = LocalItemMenu.current
@@ -609,7 +618,8 @@ fun TrackRow(
     // (plan 4: a server's song dims while its server isn't there)
     val faint = if (isAway(plays.id)) aheadAlpha(YtmFallback.Ahead.CANT) else aheadAlpha(ahead)
     val way = LocalRowWay.current
-    Row(Modifier.fillMaxWidth().then(way?.width ?: Modifier).pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
+    Row(Modifier.fillMaxWidth().then(way?.width ?: Modifier).then(edit?.row ?: Modifier).pressable(Press.ROW, onClick, onLong = more.takeIf { edit == null })
+        .padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null || edit != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) Box(Modifier.size(26.dp, 44.dp), contentAlignment = Alignment.Center) {
             if (active) PlayingBars(now!!.playing, look.accent, Modifier.size(26.dp, 44.dp))
@@ -630,16 +640,16 @@ fun TrackRow(
         }
         Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp).alpha(faint)) {
             BasicText(it.title, style = RowArt.title(big).copy(color = if (active) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            RowLine(line, marks)
+            RowLine(line, marks, it.explicit || plays.explicit)
         }
         // (user 12-03 "좋아요 한 노래는 탐색창에서도 보이게": the plateau's ✓ in every song list)
         RowTail {
             AheadMark(ahead, look.text2)
             NetMark(it.id)
             if (cols.album) AlbumCell(it.albumName, cols, (way?.album ?: Modifier).alpha(faint))
-            LikedMark(liked, cols, way, say = "liked")
+            LikedMark(liked, cols, way, say = stringResource(R.string.a11y_liked))
             if (cols.length) LengthCell(it.durationMs, way?.time ?: Modifier)
-            if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f)
+            EditTail(edit) { if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f) }
         }
     }
 }
@@ -654,13 +664,14 @@ internal object RowArt {
 
 /** A row's second line, led by the marks of the services it is found on (the search page, where rows of several stand together). */
 @Composable
-internal fun RowLine(text: String, marks: List<Source> = emptyList()) {
+internal fun RowLine(text: String, marks: List<Source> = emptyList(), explicit: Boolean = false) {
     val style = Type.rowSub.copy(color = LocalLook.current.text2)
-    if (marks.isEmpty()) { BasicText(text, Modifier.padding(top = 3.5.dp), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis); return }
+    if (marks.isEmpty() && !explicit) { BasicText(text, Modifier.padding(top = 3.5.dp), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis); return }
     Row(Modifier.padding(top = 3.5.dp), verticalAlignment = Alignment.CenterVertically) {
         // (a mark that joins as another source answers slides the line aside, no jump)
-        SourceMarks(marks, modifier = Modifier.animateContentSize(tween(180)))
-        BasicText(text, Modifier.padding(start = 6.dp), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (marks.isNotEmpty()) SourceMarks(marks, modifier = Modifier.animateContentSize(tween(180)))
+        if (explicit) ExplicitMark(Modifier.padding(start = if (marks.isEmpty()) 0.dp else 6.dp))
+        BasicText(text, Modifier.padding(start = if (explicit) 5.dp else 6.dp), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -685,9 +696,10 @@ private fun PickRow(it: BrowseItem, liked: Boolean, pick: SongPick, e: com.oneui
         } else Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
         Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp)) {
             BasicText(it.title, style = Type.rowTitle.copy(color = if (on) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            RowLine(line, marks)
+            RowLine(line, marks, it.explicit)
         }
-        if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
+        val said = stringResource(R.string.a11y_liked)
+        if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = said }, size = 16f)
         PickBox(on, already)
     }
 }
@@ -735,7 +747,7 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
         Column {
             if (pages > 1) PageDots(pages, pos, look)
             RowsFollow(avail) { LazyRow(state = state, contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp), horizontalArrangement = Arrangement.spacedBy(PAGE_MARGIN.dp),
-                flingBehavior = snap, modifier = Modifier.testTag(TAG_TRACK_PAGES).mouseRail(state, snap)) {
+                flingBehavior = snap, modifier = Modifier.testTag(TAG_TRACK_PAGES).keysRail().mouseRail(state, snap)) {
                 itemsIndexed(sheets) { si, sheet ->
                     Row(Modifier.width(avail.dp), horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
                         sheet.forEachIndexed { k, col ->
@@ -839,11 +851,11 @@ fun MessageCard(icon: BIcon, message: String, button: String?, more: String, oth
             if (more.isNotEmpty()) BasicText(more, Modifier.padding(top = 6.dp), style = Type.caption.copy(color = look.text2, textAlign = TextAlign.Center, lineHeight = 18.sp, lineBreak = LineBreak.Heading))
             if (button != null && onClick != null) Box(Modifier.padding(top = 16.dp).height(42.dp).pressable(Press.BUTTON, onClick)
                 .background(look.accent, SquircleShape).padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-                BasicText(button, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.onAccent()))
+                BasicText(button, style = TextStyle(fontSize = Type.BUTTON, fontWeight = FontWeight.SemiBold, color = look.onAccent()))
             }
             if (other != null) Box(Modifier.padding(top = 8.dp).height(42.dp).pressable(Press.BUTTON, other.second)
                 .background(look.chip, SquircleShape).padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-                BasicText(other.first, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+                BasicText(other.first, style = TextStyle(fontSize = Type.BUTTON, fontWeight = FontWeight.SemiBold, color = look.accent))
             }
         }
     }
@@ -880,7 +892,7 @@ fun CardGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 fun Group(header: String?, content: @Composable () -> Unit) {
     val look = LocalLook.current
     if (header != null) BasicText(header, Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 26.dp, bottom = 10.dp),
-        style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
+        style = TextStyle(fontSize = Type.PART, fontWeight = FontWeight.SemiBold, color = look.text2))
     else Spacer(Modifier.height(20.dp))
     val shape = RoundedCornerShape(26.dp)
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).background(look.block, shape)
@@ -900,18 +912,22 @@ fun GroupRow(title: String, icon: BIcon? = null, value: String? = null, onClick:
         if (icon != null) Box(Modifier.padding(end = 12.dp).size(34.dp).background(settingsColor(icon, look.accent), CircleShape), contentAlignment = Alignment.Center) {
             Icon(icon, Color.White, Modifier.size(20.dp), size = 18f)
         }
-        val titleStyle = TextStyle(fontSize = 16.5.sp, fontWeight = FontWeight.Medium, color = look.text)
+        val titleStyle = TextStyle(fontSize = Type.LINE, fontWeight = FontWeight.Medium, color = look.text)
         if (value != null && (onClick != null || trailing != null)) Column(Modifier.weight(1f)) {
             BasicText(title, style = titleStyle)
-            BasicText(value, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 14.sp, color = if (onClick != null) look.accent else look.text2))
+            BasicText(value, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = Type.NOTE, color = if (onClick != null) look.accent else look.text2))
         } else {
             BasicText(title, Modifier.weight(1f), style = titleStyle)
             if (value != null) BasicText(value, Modifier.padding(start = 8.dp).widthIn(max = 180.dp), style = TextStyle(fontSize = 15.sp, color = look.text2),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        trailing?.invoke()
+        // (a switch there is called what its row is)
+        if (trailing != null) androidx.compose.runtime.CompositionLocalProvider(LocalRowName provides title, content = trailing)
     }
 }
+
+/** What the row says that a control stands at the end of ([GroupRow]): a switch has no words of its own. */
+val LocalRowName = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
 
 private fun Modifier.heightIn60() = this.then(Modifier.defaultMinSize(minHeight = 48.dp))
 
@@ -930,7 +946,7 @@ fun PillButton(icon: BIcon, label: String, accent: Boolean, modifier: Modifier, 
         val end = Modifier.weight(1f, fill = false).width(22.dp)
         Spacer(end)
         Icon(icon, fg, Modifier.size(20.dp), size = 17f)
-        BasicText(label, Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = fg))
+        BasicText(label, Modifier.padding(start = 6.dp), style = TextStyle(fontSize = Type.BUTTON, fontWeight = FontWeight.SemiBold, color = fg))
         Spacer(end)
     }
 }
@@ -951,7 +967,7 @@ fun Chip(label: String, on: Boolean, sides: Dp, onClick: () -> Unit) {
     Box(Modifier.pressable(Press.BUTTON, onClick).background(if (on) look.accent else look.chip, SquircleShape)
         .then(if (on) Modifier else Modifier.border(0.8.dp, if (look.dark) Color(0x29FFFFFF) else Color(0x1A000000), SquircleShape))
         .height(33.dp).padding(horizontal = sides), contentAlignment = Alignment.Center) {
-        BasicText(label, style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) onAccent else look.text))
+        BasicText(label, style = TextStyle(fontSize = Type.CHIP, fontWeight = FontWeight.Medium, color = if (on) onAccent else look.text))
     }
 }
 
@@ -961,4 +977,18 @@ fun ShowAll(text: String, onClick: () -> Unit) {
     val look = LocalLook.current
     BasicText(text, Modifier.fillMaxWidth().pressable(Press.ROW, onClick).padding(horizontal = 22.dp, vertical = 12.dp),
         style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+}
+
+/** One source did not answer, among others that did: which one, why, and another try where one helps ([retry]). */
+@Composable
+internal fun FailedLine(from: Source?, text: String, tag: String, retry: (() -> Unit)?) {
+    val look = LocalLook.current
+    val shape = RoundedCornerShape(16.dp)
+    Row(Modifier.testTag(tag).padding(horizontal = PAGE_MARGIN.dp, vertical = 10.dp).fillMaxWidth().background(look.block, shape).border(0.7.dp, look.cardRim, shape)
+        .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (from != null) SourceBadge(from, Modifier.size(20.dp))
+        BasicText(text, Modifier.weight(1f).padding(start = if (from != null) 10.dp else 0.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), style = TextStyle(fontSize = 14.sp, color = look.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (retry != null) BasicText(stringResource(R.string.retry), Modifier.pressable(Press.BUTTON, retry).padding(horizontal = 12.dp, vertical = 10.dp),
+            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+    }
 }

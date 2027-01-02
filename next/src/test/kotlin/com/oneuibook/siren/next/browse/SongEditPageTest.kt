@@ -1,35 +1,14 @@
 package com.oneuibook.siren.next.browse
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.os.SystemClock
 import android.view.MotionEvent
-import android.view.View
-import android.view.ViewGroup
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
-import com.oneuibook.siren.next.ui.Frames
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -43,26 +22,12 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "ko-w411dp-h891dp-mdpi")
-class SongEditPageTest {
-    private lateinit var f: Fixtures
+class SongEditPageTest : SongEditRig("SONG_EDIT_SHOTS", "song_edit") {
     private lateinit var pls: UnifiedPlaylists
     private lateinit var dir: File
     private lateinit var id: String
-    private var act: ComponentActivity? = null
-    private val played = ArrayList<Int>()
     private val told = ArrayList<String>()
-    private val m get() = f.model
-
-    @Before fun start() { Frames.fresh(); Frames.pace(); Images.fetch = Fixtures::fakeImage; Images.dir = null }
-    @After fun end() { act?.setContent {}; org.robolectric.shadows.ShadowLooper.idleMainLooper(); act?.finish() }
-
-    private val actions = object : BrowseActions {
-        override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) { played += fallbackIndex }
-        override fun playShared(id: String, index: Int, shuffle: Boolean) { played += index }
-        override fun playUris(uris: List<String>, index: Int) { played += index }
-        override fun openPlayer() {}
-        override fun login() {}
-    }
+    override fun order() = pls.get(id)!!.tracks.map { it.id.drop(1).toInt() }
 
     private fun song(n: Int) = UnifiedPlaylists.Entry(id = "s$n", uri = "spotify:track:s$n", title = "곡 $n", artist = "가수 $n", art = "https://i.scdn.co/image/c$n")
 
@@ -83,73 +48,8 @@ class SongEditPageTest {
         }
         m.select(Tab.SHARED)
         m.open(Route.Shared(id))
-        act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        act!!.setContent { BrowseHost(m, actions, Modifier.fillMaxSize(), PaddingValues(bottom = 80.dp)) }
-        settle()
-        until("the songs") { title(1) != null }
+        show()
     }
-
-    private fun root(v: View): RootForTest? {
-        if (v is RootForTest) return v
-        if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
-        return null
-    }
-    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
-    private fun nodes() = all(root(act!!.window.decorView)!!.also { it.measureAndLayoutForTest() }.semanticsOwner.unmergedRootSemanticsNode)
-    private fun textsOf(l: List<SemanticsNode>) = l.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }
-    private fun texts() = textsOf(nodes())
-    private fun tagged(tag: String) = nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
-    private fun one(tag: String) = tagged(tag).singleOrNull() ?: error("$tag: ${tagged(tag).size}; ${texts()}")
-    private fun title(n: Int) = nodes().firstOrNull { l -> l.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "곡 $n" } }
-    /** The row of the song [n]. */
-    private fun row(n: Int) = nodes().filter { it.config.getOrNull(SemanticsActions.OnClick) != null && "곡 $n" in textsOf(all(it)) }.minByOrNull { all(it).size } ?: error("no row $n in ${texts()}")
-    private fun grip(n: Int) = all(row(n)).first { it.config.getOrNull(SemanticsProperties.TestTag) == SongEdit.TAG_GRIP }
-    private fun order() = pls.get(id)!!.tracks.map { it.id.drop(1).toInt() }
-    private fun picked() = m.songEdit!!.t.pickedPlaces().map { order()[it] }
-
-    private fun settle() { repeat(3) { Frames.run(300); Frames.work(6) } }
-    private fun until(what: String, ok: () -> Boolean) {
-        repeat(60) { if (ok()) return; Frames.work(2); Frames.run(32) }
-        throw AssertionError("never: $what\n${texts()}")
-    }
-    private fun tap(n: SemanticsNode) { n.config[SemanticsActions.OnClick].action!!.invoke(); settle() }
-    private fun hold(n: SemanticsNode) { n.config[SemanticsActions.OnLongClick].action!!.invoke(); settle() }
-    /** What can be tapped with the words [t] on it, or called so. */
-    private fun said(t: String): SemanticsNode {
-        val l = nodes().filter { it.config.getOrNull(SemanticsActions.OnClick) != null }
-        return l.filter { t in textsOf(all(it)) }.minByOrNull { all(it).size } ?: l.firstOrNull { it.config[SemanticsActions.OnClick].label == t } ?: error("no $t in ${texts()}")
-    }
-    private fun does(n: SemanticsNode, what: String) { n.config[SemanticsActions.CustomActions].first { it.label == what }.action(); settle() }
-    private fun edit(first: Int? = null) {
-        if (first == null) tap(said("more")) else hold(row(first))
-        tap(said("여러 곡 선택"))
-        assertNotNull("the songs are being edited", m.songEdit)
-        toTop()
-    }
-    private fun toTop() { m.songEdit!!.t.list.requestScrollToItem(1, 0); settle() }
-
-    private fun shot(name: String) {
-        if (System.getenv("SONG_EDIT_SHOTS") == null) return
-        val v = act!!.window.decorView
-        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }
-        File("build/outputs/ui-screens").apply { mkdirs() }.resolve("song_edit_$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-
-    private fun touch(k: Int, p: Offset, t0: Long) { act!!.window.decorView.dispatchTouchEvent(MotionEvent.obtain(t0, SystemClock.uptimeMillis(), k, p.x, p.y, 0)) }
-    /** The handle of the song [n] held and taken to [y]; the finger is still down. */
-    private fun carry(n: Int, y: Float): Pair<Offset, Long> {
-        val from = grip(n).boundsInRoot.center
-        val to = Offset(from.x, y)
-        val t0 = SystemClock.uptimeMillis()
-        touch(MotionEvent.ACTION_DOWN, from, t0); Frames.run(16)
-        for (i in 1..12) { touch(MotionEvent.ACTION_MOVE, from + (to - from) * (i / 12f), t0); Frames.run(16) }
-        return to to t0
-    }
-    private fun drop(at: Pair<Offset, Long>) { touch(MotionEvent.ACTION_UP, at.first, at.second); frames(20); settle() }
-    /** [n] frames, the page laid out in each as on a device (Robolectric lays it out only when it is asked). */
-    private fun frames(n: Int, seen: () -> Unit = {}) = repeat(n) { Frames.run(16); nodes(); seen() }
-    /** Over the upper half of the song [n]'s row. */
-    private fun over(n: Int) = row(n).boundsInRoot.let { it.top + it.height * 0.25f }
 
     @Test fun severalArePickedAndTakenOutAfterAQuestion() {
         open("se_out", 8)

@@ -58,7 +58,7 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
             // (0.0.8 b49 feedback 3: the size itself, in sp, 1sp a step; the same number is the same size on every screen)
             GroupRow(label, BIcon.LYRICS, "${sp.roundToInt()}sp")
             val span = LyricsPrefs.SP_MAX - LyricsPrefs.SP_MIN
-            OneUiSlider((sp - LyricsPrefs.SP_MIN) / span, span.roundToInt(), Modifier.padding(horizontal = 4.dp)) { t ->
+            OneUiSlider((sp - LyricsPrefs.SP_MIN) / span, span.roundToInt(), Modifier.padding(horizontal = 4.dp), name = label) { t ->
                 sp = Math.round(LyricsPrefs.SP_MIN + t * span).toFloat()
                 lp.setSp(sz, sp)
             }
@@ -121,5 +121,5 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
 private fun ProviderOrder(lp: LyricsPrefs, sync: Boolean, changed: () -> Unit) =
     DragOrder(lp.rows(sync), name = { providerName(it) }, moved = { lp.setRowOrder(sync, it); changed() }) { id ->
         var on by remember { mutableStateOf(lp.rowOn(id)) }
-        OneUiSwitch(on) { on = it; lp.setRow(id, it); changed() }
+        OneUiSwitch(on, providerName(id)) { on = it; lp.setRow(id, it); changed() }
     }

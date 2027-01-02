@@ -112,7 +112,7 @@ private fun FallbackRow(m: BrowseModel, a: com.oneuibook.siren.next.browse.Brows
             BasicText(stringResource(if (signedIn) R.string.fallback_mode_note else R.string.fallback_needs_ytm), Modifier.padding(top = 2.dp),
                 style = TextStyle(fontSize = 13.5.sp, color = look.text2))
         }
-        androidx.compose.runtime.key(waits) { OneUiSwitch(on) { turn(it) } }
+        androidx.compose.runtime.key(waits) { OneUiSwitch(on, stringResource(R.string.fallback_mode)) { turn(it) } }
     }
 }
 

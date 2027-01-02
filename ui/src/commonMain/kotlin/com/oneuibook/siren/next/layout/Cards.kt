@@ -10,7 +10,7 @@ object Cards {
     /** What of the ground is left at the cards' right and under them, dp: as wide as the gap between the two ([SplitShare.BAND]). */
     const val SIDE = SplitShare.BAND
 
-    fun on(win: WindowSpec): Boolean = win.sideForms && LibraryColumn.on(WindowKind.of(win), win.w)
+    fun on(win: WindowSpec): Boolean = win.sideForms && LibraryColumn.on(WindowKind.of(win))
     /** How far under the window's top they begin, dp: under the status bar. */
     fun top(win: WindowSpec): Float = if (on(win)) maxOf(win.insets.top, SIDE) else 0f
     fun side(win: WindowSpec): Float = if (on(win)) SIDE else 0f

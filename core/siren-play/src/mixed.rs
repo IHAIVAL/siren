@@ -11,6 +11,7 @@
 //!
 //! It does nothing itself: each call answers what is to be done, in order ([Do]).
 
+use crate::came::{Came, Here, Order, Stand, widened};
 use crate::phone::shuffle;
 use crate::resolve::{Source, song};
 use crate::state::{Place, PlaceKind, Repeat, State, Track, TrackId};
@@ -39,8 +40,8 @@ const RUN_LOW: usize = 3;
 const CUT_MS: i64 = 350;
 /// The songs kept across a restart when the list is no playlist to read again: so many, a few of them before the one it is
 /// on.
-const KEPT_MAX: usize = 1000;
-const KEPT_BEFORE: usize = 200;
+pub const KEPT_MAX: usize = 1000;
+pub const KEPT_BEFORE: usize = 200;
 /// So many songs passed over in a row are looked for in the other sources: those after them are not asked about.
 const LOOKED_FOR: usize = 5;
 
@@ -218,6 +219,18 @@ pub struct From {
     pub name: String,
     pub art: Option<String>,
     pub key: Option<String>,
+}
+
+impl From {
+    pub(crate) fn of(pl: &Playlist) -> Self {
+        Self {
+            kind: PlaceKind::Playlist,
+            playlist: pl.id.clone(),
+            name: pl.name.clone(),
+            art: some(pl.cover_art()),
+            key: Some(format!("{URI_PREFIX}{}", pl.id)),
+        }
+    }
 }
 
 impl Default for From {
@@ -482,13 +495,7 @@ impl Mixed {
 
     fn take(&mut self, pl: &Playlist) {
         self.active = true;
-        self.from = From {
-            kind: PlaceKind::Playlist,
-            playlist: pl.id.clone(),
-            name: pl.name.clone(),
-            art: some(pl.cover_art()),
-            key: Some(format!("{URI_PREFIX}{}", pl.id)),
-        };
+        self.from = From::of(pl);
         self.edited = false;
         self.added = 0;
         self.run = Run::default();
@@ -571,13 +578,38 @@ impl Mixed {
         if songs.is_empty() {
             return Vec::new();
         }
+        self.take_list(from, songs);
+        self.play_from(start, shuffle, start_ms, w)
+    }
+
+    /// The same for [songs] as they play on the device they came from, in this order of theirs.
+    pub(crate) fn play_came(
+        &mut self,
+        from: From,
+        songs: &[Arc<Entry>],
+        start: i32,
+        order: &Order,
+        start_ms: i64,
+        w: &dyn World,
+    ) -> Vec<Do> {
+        if songs.is_empty() {
+            return Vec::new();
+        }
+        let (picked, slots) = order.laid(songs);
+        self.take_list(from, picked);
+        self.slots = Arc::new(slots);
+        self.index = (start.max(0) as usize).min(self.slots.len() - 1);
+        self.shuffle = order.shuffle == Some(true);
+        self.play_current(start_ms, 0, w)
+    }
+
+    fn take_list(&mut self, from: From, songs: Vec<Arc<Entry>>) {
         self.active = true;
         self.from = from;
         self.edited = true;
         self.added = 0;
         self.run = Run::default();
         self.original = Arc::new(songs);
-        self.play_from(start, shuffle, start_ms, w)
     }
 
     fn play_from(&mut self, start: i32, shuffle: bool, start_ms: i64, w: &dyn World) -> Vec<Do> {
@@ -645,6 +677,38 @@ impl Mixed {
         }
         Arc::make_mut(&mut self.original).splice(at..at, songs);
         if there {
+            return vec![self.keep(), Do::Changed];
+        }
+        self.changed(w)
+    }
+
+    /// More songs of the list that [came], which stand at [stands] in it. Its player goes on as it is.
+    pub(crate) fn more(&mut self, came: &Came, songs: &[Arc<Entry>], stands: &[Stand], w: &dyn World) -> Vec<Do> {
+        if !self.is_active() || songs.is_empty() {
+            return Vec::new();
+        }
+        let here = Here {
+            songs: &self.original,
+            slots: &self.slots,
+            index: self.index,
+            shuffle: self.shuffle,
+        };
+        let id = |e: &Arc<Entry>| e.track_id().unwrap_or_default();
+        let wide = widened(&here, came, (songs, stands), id, |_| false, &|n| w.draws(n));
+        self.index = wide.place(self.index);
+        self.added = wide.end(self.added);
+        let passing = self.passing.as_mut();
+        let was = passing.map(|p| {
+            p.index = wide.place(p.index);
+            &mut p.run
+        });
+        for run in was.into_iter().chain([&mut self.run]) {
+            run.at.iter_mut().for_each(|i| *i = wide.place(*i));
+        }
+        self.original = Arc::new(wide.songs);
+        self.slots = Arc::new(wide.slots);
+        self.edited = true;
+        if self.run.there && w.elsewhere() {
             return vec![self.keep(), Do::Changed];
         }
         self.changed(w)

@@ -6,8 +6,8 @@
 //!  - name and description, cover: the side that set them last;
 //!  - the playlist deleted on one side stays deleted unless it was changed after that.
 //!
-//! The liked songs hold each song once: the same song liked on two devices keeps the smaller row id. Put together in either
-//! order, or again with its own result, it gives the same playlist, so devices that change it at once end the same.
+//! The liked songs hold each song once: the same song liked on two devices keeps the smaller row id. So does a song that
+//! each of the two put into another playlist while they were apart. Put together in either order, or again with its own result, it gives the same playlist, so devices that change it at once end the same.
 
 use crate::entry::{Entry, LIKED, Playlist};
 use crate::in_order;
@@ -54,7 +54,7 @@ impl Doc {
 }
 
 /// The newest change in [p]: its name, cover, order, rows put in or taken out.
-fn last_change(p: &Playlist) -> i64 {
+pub(crate) fn last_change(p: &Playlist) -> i64 {
     [p.name_at, p.cover_at, p.order_at, 0]
         .into_iter()
         .chain(p.tracks.iter().map(|e| e.at))
@@ -89,6 +89,10 @@ pub fn playlists(a: &Playlist, b: &Playlist) -> Playlist {
     for (k, v) in &b.gone {
         let g = gone.entry(k.clone()).or_insert(0);
         *g = (*g).max(*v);
+    }
+    if a.id != LIKED {
+        // (before the order is settled: put together again with the result, these are gone from the start)
+        apart(a, b, &mut gone);
     }
     // (the same row on both sides is the same song; told apart only to stay the same whichever side comes first)
     let mut rows: HashMap<&str, &Arc<Entry>> = HashMap::new();
@@ -174,7 +178,32 @@ fn once(tracks: &mut Vec<Arc<Entry>>, gone: &mut BTreeMap<String, i64>) {
     });
 }
 
-/// One song in the liked songs: a song on a phone by its device and number, a music server's by its own id, others by the
+/// A song each side put in without having heard of the other's row (it stands neither among its rows nor among those taken
+/// out there) is there once: of every two such rows the one with the smaller id stays. Twice on one side stays twice.
+fn apart(a: &Playlist, b: &Playlist, gone: &mut BTreeMap<String, i64>) {
+    let only = |p: &Playlist, other: &Playlist| {
+        let heard: HashSet<&str> = other.tracks.iter().map(|e| &*e.rid).collect();
+        let mut by_song: HashMap<String, Vec<Arc<Entry>>> = HashMap::new();
+        for e in &p.tracks {
+            if !heard.contains(&*e.rid) && !gone.contains_key(&e.rid) {
+                by_song.entry(song(e)).or_default().push(e.clone());
+            }
+        }
+        for l in by_song.values_mut() {
+            l.sort_by(|x, y| in_order(&x.rid, &y.rid));
+        }
+        by_song
+    };
+    let (here, mut there) = (only(a, b), only(b, a));
+    for (song, mine) in here {
+        for (x, y) in mine.into_iter().zip(there.remove(&song).unwrap_or_default()) {
+            let out = if in_order(&x.rid, &y.rid).is_lt() { y } else { x };
+            gone.insert(out.rid.clone(), out.at);
+        }
+    }
+}
+
+/// One song in a playlist: a song on a phone by its device and number, a music server's by its own id, others by the
 /// player's id.
 fn song(e: &Entry) -> String {
     if e.is_net() {

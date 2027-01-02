@@ -233,10 +233,25 @@ abstract class BehaviourRig {
         while ((app.art.ready.value[track.id] == null || app.lyrics.lyrics.value[track.id] !is LyricsFor.Found) && System.currentTimeMillis() < until) Thread.sleep(20)
         app.art.ready.value[track.id]?.let { a -> app.store.update { it.copy(palette = a.palette) } }
         size = w0 to h0
-        act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        show()
+        settle(1500)
+    }
+    private lateinit var ctl: org.robolectric.android.controller.ActivityController<ComponentActivity>
+
+    /** The system ends the activity and makes it anew, with what it kept (another text size, another language). */
+    protected fun again() {
+        val kept = android.os.Bundle()
+        ctl.pause().stop().saveInstanceState(kept).destroy()
+        ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup(kept)
+        show()
+    }
+
+    private fun show() {
+        act = ctl.get()
         act.setContent {
             val scope = rememberCoroutineScope()
-            val mo = remember { PlayerMotion(scope).also { motion = it } }
+            val mo = rememberPlayerMotion(scope).also { motion = it }
             val dd = LocalDensity.current
             val bars = WindowInsets.systemBars
             insetTop = bars.getTop(dd) / dd.density
@@ -245,15 +260,19 @@ abstract class BehaviourRig {
                 Box(Modifier.fillMaxSize()) { Box(Modifier.size(size.first.dp, size.second.dp)) { AppShell(app, mo) } }
             }
         }
-        settle(1500)
     }
 
     // ---- the window and what is where ----
 
     /** The window becomes [w1] × [h1] (a fold, unfold or rotation). */
     protected fun resize(w1: Float, h1: Float) { size = w1 to h1; settle(1200) }
+    /** The window is [to] from the next frame on, and the [screen] it is on, its sides in dp; what has not arrived yet is left out. Nothing is waited for. */
+    protected fun becomes(to: Pair<Float, Float>?, screen: Pair<Float, Float>? = null) {
+        if (screen != null) display = maxOf(screen.first, screen.second) to minOf(screen.first, screen.second)
+        if (to != null) size = to
+    }
 
-    protected fun spec(): WindowSpec = WindowSpec(w, h, Insets(insetTop, insetBottom), display.first, display.second, d, sideForms = true, foldColumn = com.oneuibook.siren.next.settings.Looks.foldColumn)
+    protected fun spec(): WindowSpec = WindowSpec(w, h, Insets(insetTop, insetBottom), display.first, display.second, d, sideForms = true, columnInMedium = com.oneuibook.siren.next.layout.LibraryColumn.wanted(display.first, display.second, com.oneuibook.siren.next.settings.Looks.foldColumn))
 
     /** The checks that follow are on [name], whose display is [long] × [short] dp. */
     protected fun device(name: String, long: Float, short: Float) {
@@ -291,7 +310,7 @@ abstract class BehaviourRig {
     protected fun searchAt(g: Dock.Geo): LBox = columnAt(TAG_COLUMN_SEARCH).firstOrNull() ?: g.stand?.field ?: g.pill
 
     /** A tablet on its side has the library's column in place of the tabs, and what plays along the foot (user card 12-27). */
-    protected fun hasColumn() = LibraryColumn.on(kind(), w)
+    protected fun hasColumn() = LibraryColumn.on(kind())
     protected fun columnAt(tag: String): List<LBox> = if (!hasColumn()) emptyList() else nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
         .map { n -> n.positionInRoot.let { LBox.ltwh(it.x / d, it.y / d, n.size.width / d, n.size.height / d) } }
 
@@ -593,7 +612,7 @@ abstract class BehaviourRig {
                 "field=${f0?.boundsInRoot} focused=$focused inPill=$inPill typed=$typed cleared=$cleared tab=${m.tab} after=${m.search.text}")
         }
         m.go("home"); settle(1500)
-        val av = textAt("account")
+        val av = textAt(app.getString(com.oneuibook.siren.next.R.string.set_account))
         if (av == null) check("A1", "홈 프로필 사진 보임", false, allTexts())
         else {
             tap(av.first, av.second)
@@ -617,7 +636,7 @@ abstract class BehaviourRig {
                 Frames.run(16)
                 val ns = nodes()
                 still = minOf(still, ns.count { n -> texts(n).any { it == al.title } })
-                homes = maxOf(homes, ns.count { n -> texts(n).any { it == "account" } })
+                homes = maxOf(homes, ns.count { n -> texts(n).any { it == app.getString(com.oneuibook.siren.next.R.string.set_account) } })
             }
             check("B6", "뒤로 갈 때 사라지는 페이지가 끝까지 자기 모습 (홈이 먼저 뜨지 않음)", had >= 2 && still >= had && homes <= 1 && m.stack().isEmpty(),
                 "title before=$had during=$still homes=$homes stack=${m.stack().size}")
@@ -1938,7 +1957,8 @@ abstract class BehaviourRig {
             check("F6", "그 뒤로 접었다 펴도 전체화면 그대로", motion.open.value >= 0.99f && motion.expand.value >= 0.99f,
                 "open=${motion.open.value} expand=${motion.expand.value}")
             fold(cover)
-            at(0f)
+            // (closed as the user closes it, not put down by the rig: the whole window it was is not what it goes back to then)
+            motion.back(false); settle(900)
             bar(w).mini?.let { tap(it.l + 60f, it.cy) }
             prefs.edit().putString(com.oneuibook.siren.next.UNFOLD_PLAYER, com.oneuibook.siren.next.UNFOLD_SPLIT).apply()
             fold(inner)
@@ -3274,8 +3294,11 @@ class BehaviourTest : BehaviourRig() {
         device("wide_fold", 933f, 704f)
         windows(475f to 751f, 704f to 933f, 933f to 704f)
         foldChecks(933f to 704f, 475f to 751f)
+        // (the wide fold's split is still the window as the display becomes the tablet's, which no device does: what stands beside its pages
+        // would be the panel's there, [Passage], and the panel takes Back before the settings do)
+        at(0f)
         device("tablet", 1400f, 876f)
-        // (and beside another app: the split, which a tablet's whole window has no more since 12-28)
+        // (and beside another app: the column as its rail, as on a foldable, since 2027-01-02; before that the split, which a tablet's whole window has no more since 12-28)
         windows(876f to 1400f, 1400f to 876f, 1100f to 876f)
         done()
     }

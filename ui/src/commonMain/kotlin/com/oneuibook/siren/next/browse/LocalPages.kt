@@ -162,28 +162,32 @@ object LocalPages {
         val win = rememberWin()
         val railSq = rememberRailDp()
         val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
-        val albums = remember(st.songs) { groups(st.songs, true) }
-        val artists = remember(st.songs) { groups(st.songs, false) }
-        val songs = remember(st.songs) { LocalLibrary.shown(st.songs).map(LocalLibrary::item) }
-        PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { lib.reload() }) {
+        // (without what the user keeps off home; its rows are whole lists of the phone's, which lose nothing to each other)
+        val hidden = m.homeHides.all
+        fun kept(l: List<BrowseItem>) = if (hidden.isEmpty()) l else l.filterNot { x -> hidden.any { it.takes(x) } }
+        val albums = remember(st.songs, hidden) { kept(groups(st.songs, true)) }
+        val artists = remember(st.songs, hidden) { kept(groups(st.songs, false)) }
+        val songs = remember(st.songs, hidden) { kept(LocalLibrary.shown(st.songs).map(LocalLibrary::item)) }
+        val one = remember { HomeRowAt(HomeSift(), "device", emptyList(), whole = true, most = null) }
+        PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onSearch = { m.select(Tab.SEARCH) }, onRefresh = { lib.reload() }) {
             if (blocked(m, st, a)) return@PageFrame
             item(key = "greet") { SectionTitle(stringResource(greeting(hour)), modifier = Modifier.testTag(TAG_HOME)) }
             item(key = "posters") {
                 val w = posterW(win)
-                Rail(albums.take(10), w.dp, key = { it.uri }) { _, it -> PosterCard(it, w.dp, win.cover, stringResource(R.string.recently_added)) { m.openItem(it, a) } }
+                InHomeRow(m, one) { Rail(albums.take(10), w.dp, key = { it.uri }) { _, it -> PosterCard(it, w.dp, win.cover, stringResource(R.string.recently_added)) { m.openItem(it, a) } } }
             }
             item(key = "albumsHead") { SectionTitle(stringResource(R.string.lib_albums)) }
             item(key = "albums") {
                 val sq = railSq
                 // (2.5.1 A-4, Cider fold since 2.8.x: the cards fold in at the right edge, see [Rail])
-                Rail(albums.take(40), sq, key = { it.uri }, scaled = true) { _, it -> SquareCard(it, sq) { m.openItem(it, a) } }
+                InHomeRow(m, one) { Rail(albums.take(40), sq, key = { it.uri }, scaled = true) { _, it -> SquareCard(it, sq) { m.openItem(it, a) } } }
             }
             item(key = "songsHead") { SectionTitle(stringResource(R.string.all_songs)) }
-            item(key = "songs") { TrackColumns(songs.take(30), { false }) { i -> a.playLocal(songs.map { it.id }, i) } }
+            item(key = "songs") { InHomeRow(m, one) { TrackColumns(songs.take(30), { false }) { i -> a.playLocal(songs.map { it.id }, i) } } }
             item(key = "artistsHead") { SectionTitle(stringResource(R.string.lib_artists)) }
             item(key = "artists") {
                 val sq = railSq
-                Rail(artists.take(40), sq, key = { it.uri }) { _, it -> ArtistCard(it, sq) { m.openItem(it, a) } }
+                InHomeRow(m, one) { Rail(artists.take(40), sq, key = { it.uri }) { _, it -> ArtistCard(it, sq) { m.openItem(it, a) } } }
             }
         }
     }
@@ -393,7 +397,7 @@ internal fun KeepChip(net: com.oneuibook.siren.next.net.NetMusic, nets: List<Str
 fun PosterCard(it: BrowseItem, w: Dp, cover: Boolean, caption: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     val tile = rememberTile(it, 24.dp)
-    Box(Modifier.size(w, w * (if (cover) 1.08f else 1.30f)).pressable(Press.BUTTON, tile.tap(onClick)).tile(tile).semantics { contentDescription = it.title }) {
+    Box(Modifier.size(w, w * (if (cover) 1.08f else 1.30f)).pressable(Press.BUTTON, tile.tap(onClick), onLong = cardMenu(it)).tile(tile).semantics { contentDescription = it.title }) {
         Art(it.bigImage ?: it.image, Modifier.matchParentSize(), shape, px = 640)
         // (the fade starts 38 % down: clear, 10 %, 44 %, 75 % black at 0, 36, 72 and 100 % of the rest)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x00000000), 0.38f to Color(0x00000000),

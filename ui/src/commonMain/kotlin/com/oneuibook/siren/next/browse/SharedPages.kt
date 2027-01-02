@@ -235,7 +235,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
     if (table) SharedTable(m, a, p, songs, padding, checks, does, counts) { menuOpen = true }
     else CoverPageFrame(m, AlbumHead.Words(p.name, "", counts, cover,
         { play(0) }, { play((Math.random() * p.tracks.size).toInt(), true) }), padding,
-        { if (edit == null) RoundBarButton(BIcon.MORE_V, "more") { menuOpen = true } else RoundBarButton(BIcon.CHECK, stringResource(R.string.cover_edit_done), close) },
+        { if (edit == null) RoundBarButton(BIcon.MORE_V, stringResource(R.string.a11y_more)) { menuOpen = true } else RoundBarButton(BIcon.CHECK, stringResource(R.string.cover_edit_done), close) },
         tag = SharedPages.TAG_DETAIL, edit = SongEditing(t, edit, does, close) { s ->
             val on = edit != null && s.key in edit.t.picked
             SharedRow(s, s.item.id in checks, songCols(), {}, {}, RowEdit(on, Modifier, Modifier))

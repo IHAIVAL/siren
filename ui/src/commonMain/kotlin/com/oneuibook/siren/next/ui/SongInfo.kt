@@ -62,6 +62,7 @@ import com.oneuibook.siren.next.browse.LocalBrowseActions
 import com.oneuibook.siren.next.browse.LocalPages
 import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.browse.SourceMarks
+import com.oneuibook.siren.next.browse.Type
 import com.oneuibook.siren.next.browse.UnifiedLibrary
 import com.oneuibook.siren.next.browse.YtmPages
 import com.oneuibook.siren.next.browse.mouseRail
@@ -416,7 +417,7 @@ private fun Card(title: String, content: @Composable () -> Unit) {
     // (b42, user "곡정보 패널 좌우 여백 플래토랑 같게": the cards stand as far from the sides as the plateau over them, 8dp; were 16)
     Column(Modifier.fillMaxWidth().padding(start = PANEL_SIDE.dp, end = PANEL_SIDE.dp, bottom = 12.dp).background(LocalInk.current.copy(alpha = 0.1f), RoundedCornerShape(20.dp))
         .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 14.dp)) {
-        BasicText(title, Modifier.padding(bottom = 8.dp), style = TextStyle(color = LocalInk.current.copy(alpha = 0.6f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+        BasicText(title, Modifier.padding(bottom = 8.dp), style = TextStyle(color = LocalInk.current.copy(alpha = 0.6f), fontSize = Type.PART, fontWeight = FontWeight.SemiBold),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         content()
     }
@@ -437,7 +438,7 @@ private fun Pair(label: String, value: String) = Row(Modifier.fillMaxWidth().pad
 @Composable
 private fun Pill(text: String, on: Boolean, m: Modifier = Modifier, onClick: () -> Unit) = Box(m.background(if (on) LocalInk.current.copy(alpha = 0.9f) else LocalInk.current.copy(alpha = 0.16f), RoundedCornerShape(50))
     .tap(onClick).padding(horizontal = 14.dp, vertical = 7.dp)) {
-    BasicText(text, style = TextStyle(color = if (on) LocalInk.current.on else LocalInk.current, fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+    BasicText(text, style = TextStyle(color = if (on) LocalInk.current.on else LocalInk.current, fontSize = Type.CHIP, fontWeight = FontWeight.SemiBold))
 }
 
 /** Follows [spotifyId] on Spotify, or subscribes to [page]'s channel on YouTube Music (signed in there); nothing for others. */

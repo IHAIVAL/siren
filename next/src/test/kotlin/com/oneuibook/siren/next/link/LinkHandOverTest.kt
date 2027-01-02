@@ -1,10 +1,13 @@
 package com.oneuibook.siren.next.link
 
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.link.old.LinkSession
 import com.oneuibook.siren.next.link.old.LinkSong
+import com.oneuibook.siren.next.link.old.LinkWire
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.state.OutputDevice
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.shadows.ShadowToast
 
 /**
  * 2.11.0, Prism's handoff (user 12-15 "넘기기 그냥 개좆강네… 프리즘꺼 넘기기 좀 봐야할거같은데", "안 쓰는 기기 리모컨으로 쓰고
@@ -62,6 +66,48 @@ class LinkHandOverTest {
         tab.hub.got(others.me, tab.lastHid)
         others.pump()
         assertTrue(a.link.remote.on)
+        a.link.remote.end(false)
+    }
+
+    /** A Siren of now: it says of itself that it tells whether a song handed over to it started there. */
+    private fun tells(d: OldSirens.Device, others: OldSirens) {
+        d.hub.send(others.me, LinkWire.HERE, JSONObject().put("p", LinkWire.json(d.hub.me).put("went", true)))
+        others.pump()
+    }
+
+    /** 01-02 (the spec's 13.1): a device that took the song and could not play it left silence, with this one showing it as playing there. */
+    @Test fun aSongThatDoesNotStartOnTheOtherDeviceGoesOnHereAndThatIsSaid() {
+        val a = app
+        val others = OldSirens(a)
+        val tab = others.device("tabtabtab1", "탭 S10+", "TABLET")
+        tells(tab, others)
+        sharedPlaylistHere()
+        a.link.hand(tab.row)
+        others.pump()
+        tab.hub.got(others.me, tab.lastHid)
+        others.pump()
+        assertTrue(a.link.remote.on && !a.mixed.isActive)
+
+        tab.hub.send(others.me, "went", JSONObject().put("hid", tab.lastHid).put("ok", false))
+        others.pump()
+        assertFalse("no longer the remote of a silent device", a.link.remote.on)
+        assertEquals(a.getString(R.string.link_came_back, "탭 S10+"), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test fun aSongPickedOnTheRemoteThatTheOtherDeviceCanNotPlayIsSaidHereAndItStaysTheRemote() {
+        val a = app
+        val others = OldSirens(a)
+        val tab = others.device("tabtabtab1", "탭 S10+", "TABLET", title = "Idol")
+        tells(tab, others)
+        a.link.attach(tab.row)
+        others.pump()
+        a.play.playContext("spotify:album:x", "spotify:track:b", listOf("spotify:track:a", "spotify:track:b"), 0)
+        others.pump()
+        tab.hub.got(others.me, tab.lastHid)
+        tab.hub.send(others.me, "went", JSONObject().put("hid", tab.lastHid).put("ok", false))
+        others.pump()
+        assertTrue(a.link.remote.on)
+        assertEquals(a.getString(R.string.link_not_there, "탭 S10+"), ShadowToast.getTextOfLatestToast())
         a.link.remote.end(false)
     }
 
@@ -210,7 +256,40 @@ class LinkHandOverTest {
         a.link.remote.end(false)
     }
 
-    /** 12-23: the phone comes back after it was lost: nothing changes here by itself; picked in the list, it is controlled again. */
+    /**
+     * 01-02 (the spec's 8.1, 13.1): the phone's Wi-Fi was away for half a minute while it played on. Back in reach it is controlled
+     * again without a touch: until now this device showed the song of then for ever, and ▶ played it here beside the phone's.
+     */
+    @Test fun aLostDeviceThatComesBackWithASongIsControlledAgainByItself() {
+        val a = app
+        val others = OldSirens(a)
+        val playing = LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)),
+            positionMs = 30_000, playing = true, atMs = System.currentTimeMillis())
+        val remote = a.link.remote
+        others.device("foldfold01", "Z Fold6", "FOLDABLE", title = "Idol").apply { shows(playing); leave() }
+        assertTrue(remote.lost)
+        remote.leftSeen()
+
+        val back = others.device("foldfold01", "Z Fold6", "FOLDABLE", title = "群青")
+        assertFalse(remote.lost)
+        assertTrue(remote.on)
+        assertFalse("its player is not told to close again", remote.left.value)
+        assertTrue("it is asked what it plays: " + back.log, back.log.contains("watch true"))
+        back.says(playing.copy(songs = listOf(LinkSong("ytm", "bbcdefghijk", "群青", "YOASOBI", durationMs = 248_000))))
+        assertEquals("群青", a.store.value.track!!.title)
+        assertTrue(a.store.value.playback.playing)
+        a.play.toggle()
+        others.pump()
+        assertEquals("▶ goes there", "cmd toggle", back.log.last())
+        assertTrue("and plays nothing here", remote.on && !a.mixed.isActive && !a.local.owns)
+        assertTrue("no song is sent to it", back.log.none { it.startsWith("take") })
+        remote.end(false)
+    }
+
+    /**
+     * 12-23: the phone comes back after it was lost. Without a song (the app was closed there), nothing changes here by itself;
+     * picked in the list, it is controlled again.
+     */
     @Test fun aLostDevicePickedAgainInTheListIsControlledAgain() {
         val a = app
         val others = OldSirens(a)
@@ -222,7 +301,7 @@ class LinkHandOverTest {
         fold.leave()
         assertTrue(remote.lost)
 
-        val back = others.device("foldfold01", "Z Fold6", "FOLDABLE", title = "群青")
+        val back = others.device("foldfold01", "Z Fold6", "FOLDABLE")
         assertTrue("not by itself", remote.lost)
         assertFalse(a.store.value.playback.playing)
         assertFalse(back.log.contains("watch true"))

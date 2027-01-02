@@ -544,7 +544,9 @@ private fun DrawScope.drawCaptionLit(layout: androidx.compose.ui.text.TextLayout
         val to = layout.getLineEnd(i, visibleEnd = true)
         val x = captionEdgeX(layout, i, from, to, captionLitAt(text, from, k), edge)
         clipRect(top = layout.getLineTop(i), bottom = layout.getLineBottom(i), left = -size.width, right = size.width * 2f) {
-            drawText(layout, Brush.horizontalGradient(0f to color, 1f to dim, startX = x - edge / 2f, endX = x + edge / 2f))
+            // (the alpha said: without one a brush takes what the last colour left on the text's paint, and a caption that had
+            // waited dim stayed dim in its sung part)
+            drawText(layout, Brush.horizontalGradient(0f to color, 1f to dim, startX = x - edge / 2f, endX = x + edge / 2f), alpha = 1f)
         }
     }
 }

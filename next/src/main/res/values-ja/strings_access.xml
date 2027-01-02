@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- said by a screen reader alone -->
+    <string name="a11y_seek">再生位置</string>
+    <string name="a11y_liked">お気に入りに追加済み</string>
+    <string name="a11y_open_player">プレーヤーを開く</string>
+    <string name="a11y_clear">文字を消去</string>
+</resources>

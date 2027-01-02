@@ -80,11 +80,11 @@ internal fun AlbumCell(name: String, cols: SongCols, modifier: Modifier = Modifi
         val w = cols.albumW().dp.roundToPx().coerceIn(c.minWidth, c.maxWidth)
         val p = m.measure(c.copy(minWidth = w, maxWidth = w))
         layout(p.width, p.height) { p.place(0, 0) }
-    }.padding(end = 16.dp).testTag(TAG_SONG_ALBUM), style = Type.rowSub.copy(fontSize = 13.5.sp, color = LocalLook.current.text2),
+    }.padding(end = 16.dp).testTag(TAG_SONG_ALBUM), style = Type.rowSub.copy(fontSize = Type.LENGTH, color = LocalLook.current.text2),
         maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 /** The song's length, its end under the others'; nothing where it is not known. */
 @Composable
 internal fun LengthCell(ms: Long, modifier: Modifier = Modifier) =
     BasicText(if (ms > 0) AlbumHead.length(ms) else "", modifier.padding(start = 8.dp, end = 4.dp).widthIn(min = (SongCols.LENGTH_W - 12f).dp).testTag(TAG_SONG_LENGTH),
-        style = Type.rowSub.copy(fontSize = 13.5.sp, color = LocalLook.current.text2, textAlign = TextAlign.End), maxLines = 1)
+        style = Type.rowSub.copy(fontSize = Type.LENGTH, color = LocalLook.current.text2, textAlign = TextAlign.End), maxLines = 1)

@@ -27,7 +27,6 @@ import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.local.LocalSound
-import com.oneuibook.siren.next.local.ReplayGain
 import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
@@ -94,7 +93,7 @@ private fun PcApp.sets(s: PlayerState, volume: Float, uri: String?): SignalSets 
     val rests = out.acting
     // (a song of YouTube Music's keeps its levels, LocalPlayback.level)
     val levels = !rests || s.track?.id?.source == Source.YTM
-    return SignalSets(volume, if (levels) ReplayGain.factorFor(prefs, uri) else 1f, if (levels) LocalSound.balance(prefs) else 0,
+    return SignalSets(volume, if (levels) LocalSound.factorFor(prefs, uri) else 1f, if (levels) LocalSound.balance(prefs) else 0,
         if (rests) 0 else LocalSound.crossfadeMs(prefs) / 1000, !rests && LocalSound.pauseFadeMs(prefs) > 0)
 }
 

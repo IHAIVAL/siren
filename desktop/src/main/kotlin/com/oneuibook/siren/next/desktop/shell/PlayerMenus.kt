@@ -134,7 +134,8 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         val here = app.store.value.track?.title?.trim()
         val song = p.title.takeIf { p.playing && it.isNotEmpty() && !it.trim().equals(here, true) }
         return MenuEntry(p.name, glyph = Outputs.sirenGlyph(p.form), checked = r.current, checkable = true, under = song?.let { str(R.string.pc_link_plays, it) }) {
-            for (step in Outputs.pick(r, app.store.value.output, null, somethingHere = app.store.value.track != null)) when (step) {
+            val s = app.store.value
+            for (step in Outputs.pick(r, s.output, null, somethingHere = s.track != null, playing = s.playback.playing)) when (step) {
                 is Outputs.Step.Hand -> app.link.hand(step.peer)
                 is Outputs.Step.Attach -> app.link.attach(step.peer)
                 else -> {}

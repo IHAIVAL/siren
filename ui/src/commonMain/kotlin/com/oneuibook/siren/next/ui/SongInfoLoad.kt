@@ -51,7 +51,7 @@ internal class SpotifyPart(
 internal class SpotifyArtist(val about: String, val monthly: Long, val alike: List<BrowseItem>)
 
 /** A file on the device: its artist's and album's places in the library, and the file. */
-internal class DevicePart(val song: LocalSong, val artist: BrowseItem?, val album: BrowseItem?, val file: FileFacts?, val quality: Quality?, /** The album's songs, by name. */ val songs: List<String>)
+internal class DevicePart(val song: LocalSong, val artist: BrowseItem?, val album: BrowseItem?, val file: FileFacts?, val quality: Quality?, /** What ReplayGain does to it now, in dB. */ val gainDb: Float?, /** The album's songs, by name. */ val songs: List<String>)
 
 /** What has come in of a song's info; each part is there once its source answered. */
 internal data class SongParts(
@@ -123,7 +123,7 @@ internal class SongInfoLoad(private val app: SirenApp, private val ctx: Context,
         val named = song.artist.isNotEmpty() && song.artist != ctx.getString(R.string.unknown_artist)
         return DevicePart(song, if (named && by.isNotEmpty()) LocalLibrary.groupItem(song.artistKey, by, album = false) else null,
             if (song.album.isNotEmpty() && album.isNotEmpty()) LocalLibrary.groupItem(song.albumKey, album, album = true) else null,
-            app.library.fileOf(song), app.store.value.takeIf { it.track?.id == track.id }?.let { Quality.of(it) },
+            app.library.fileOf(song), app.store.value.takeIf { it.track?.id == track.id }?.let { Quality.of(it) }, app.library.gainOf(song),
             if (song.album.isNotEmpty()) LocalLibrary.sorted(album, "track").map { it.title } else emptyList())
     }
 
@@ -360,6 +360,7 @@ internal class SongInfoLoad(private val app: SirenApp, private val ctx: Context,
             q?.khz?.takeIf { it > 0f }?.let { Quality.khzText(it) }).joinToString(" / ").ifEmpty { null }).joinToString(" · ")
         if (format.isNotEmpty()) add(ctx.getString(R.string.np_file_format) to format)
         (q?.kbps?.takeIf { it > 0 } ?: f?.kbps?.takeIf { it > 0 })?.let { add(ctx.getString(R.string.np_file_bitrate) to java.text.NumberFormat.getIntegerInstance().format(it) + " kbps") }
+        d.gainDb?.let { add(ctx.getString(R.string.np_file_gain) to String.format(Locale.US, "%+.1f dB", it + 0f)) }
         f?.bytes?.takeIf { it > 0 }?.let { add(ctx.getString(R.string.np_file_size) to size(it)) }
         f?.place?.ifEmpty { null }?.let { add(ctx.getString(R.string.np_file_place) to it) }
         (f?.added?.takeIf { it > 0 } ?: d.song.added.takeIf { it > 0 })?.let { add(ctx.getString(R.string.np_file_added) to java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, Locale.getDefault()).format(java.util.Date(it * 1000))) }

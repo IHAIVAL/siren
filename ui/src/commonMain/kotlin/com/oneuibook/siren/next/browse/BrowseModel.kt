@@ -143,6 +143,7 @@ class BrowseModel(
         _profile.value = null
         liked.forget()
         genreCovers.forget()
+        search.answers.gone(Source.SPOTIFY)
         likesIn?.let { io.execute { it.spotifyOut() } }
         loggedOut()
         refresh++
@@ -165,6 +166,7 @@ class BrowseModel(
         out
     }
     val homePrefs = HomePrefs(prefs)
+    val homeHides = HomeHides(prefs)
     /** The unified home's rows (Settings > 홈·탐색 화면 while [unified]) and what it read last. */
     val unifiedHome by lazy { UnifiedHome(this) }
     val search = SearchState(prefs)
@@ -179,6 +181,7 @@ class BrowseModel(
     /** The app came on the screen or left it: the genre tiles' covers are seen to while it is there, not beside a search. */
     fun onScreen(on: Boolean) {
         preview?.onScreen(on)
+        if (!on) spotifyEdits.tell()
         covers?.cancel()
         covers = if (on && loggedIn()) ui.launch(Dispatchers.IO) { genreCovers.fill { tab != Tab.SEARCH && loggedIn() } } else null
     }
@@ -231,6 +234,7 @@ class BrowseModel(
         app.again()
         nav.again()
         search.again()
+        homeHides.again()
         source = keptSource()
         unified = keptUnified()
         localShowNow = keptLocalShow()
@@ -327,8 +331,10 @@ class BrowseModel(
     private var editing by mutableStateOf<SongEdit?>(null)
 
     /** The page on top, which has the list [of], starts it, with the song [first] picked. */
-    internal fun editSongs(of: String, first: String? = null) { editing = SongEdit(stack().lastOrNull(), of, first) }
-    fun endEdit() { editing = null }
+    internal fun editSongs(of: String, first: String? = null, ended: () -> Unit = {}) { endEdit(); editing = SongEdit(stack().lastOrNull(), of, first, ended) }
+    fun endEdit() { val e = editing ?: return; editing = null; e.ended() }
+    /** The user's playlists on Spotify whose songs are edited so. */
+    internal val spotifyEdits = SpotifyEdits(this)
 
     /** A bottom-bar place tapped: its tab (again: back to its root), or the source switch. */
     fun go(kind: String) {
@@ -387,6 +393,7 @@ class BrowseModel(
      */
     fun pullRefresh() {
         refreshedAt = android.os.SystemClock.elapsedRealtime()
+        HomeMeter.pull()
         com.oneuibook.siren.next.ytm.YtmAges.clear()
         io.execute {
             if (spotify.browseWaitMs() <= 0L) spotify.forget("/me/", "/playlists/")
@@ -729,6 +736,11 @@ class BrowseModel(
             ", app heard ${heardByApp().size} songs, history asked " +
             (if (historyAskedAt == 0L) "not yet this run" else "${(now - historyAskedAt) / 60_000} min ago") +
             (if (playedSinceHistory) ", played since" else "")
+    }
+
+    init {
+        // (what YouTube Music found for one account is not shown to the next)
+        com.oneuibook.siren.next.ytm.YtmAuth.whenGone { forgetYtmSearches(); ui.launch { search.answers.gone(Source.YTM) } }
     }
 
     init {

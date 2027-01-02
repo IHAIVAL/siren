@@ -94,7 +94,8 @@ class PlayBarShellTest : TabletRig() {
             device(name, long, short)
             for ((a, b) in listOf(long to short, short to long)) {
                 resize(a, b); at(0f); Dock.drawn = null; look(whole)
-                val has = name == "tablet" && a > b
+                // (a window under 1200dp too, since 2027-01-02: [WindowKind.fresh])
+                val has = name.startsWith("tablet") && a > b
                 assertEquals("$name $a × $b: the row", has, bar() != null)
                 assertEquals("$name $a × $b: the music's bar", !has, Dock.drawn?.mini != null)
             }

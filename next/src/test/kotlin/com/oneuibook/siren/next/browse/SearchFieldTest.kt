@@ -171,4 +171,19 @@ class SearchFieldTest : BehaviourRig() {
         s.type(""); Frames.run(300)
         assertEquals(0, Composed.bars - bars)
     }
+
+    /** Folded, unfolded and turned while a letter is open: the letters, the open one and the focus stay, and it goes on from there. */
+    @Test fun lettersPutTogetherStayWhenTheWindowChanges() {
+        open()
+        keyboard().puts("ㅂ", "바", "반")
+        for ((w1, h1) in listOf(891f to 411f, 411f to 891f, 750f to 872f, 872f to 750f, 411f to 891f)) {
+            resize(w1, h1)
+            assertEquals("$w1 x $h1", "반", s.text)
+            assertNotNull("still being put together in $w1 x $h1", s.field.composition)
+            assertTrue("still written in, $w1 x $h1", focused())
+        }
+        val k = keyboard()
+        k.puts("발"); k.commitText("발", 1); k.puts("ㄹ", "라"); k.finishComposingText(); Frames.run(32)
+        assertEquals("발라", s.text)
+    }
 }

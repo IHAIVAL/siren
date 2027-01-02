@@ -79,6 +79,7 @@ class SongInfoLoadTest {
 
     @Test fun aFileIsFilledFromItsTagsAndFromTheSameSong() {
         rig.same["local:4" to Source.YTM] = "ytm:$SONG"
+        app.library.gain = { if (it.trackId.value == "local:4") -6.02f else null }
         val (l, c) = load(FILE)
         assertEquals("the device's own artist page", "lartist:Vaundy", c.artist!!.item.uri)
         assertTrue("whose words they are", str(R.string.np_from_ytm) in c.artist!!.line)
@@ -91,6 +92,7 @@ class SongInfoLoadTest {
         val f = c.file.toMap()
         assertEquals("FLAC", f[str(R.string.np_file_format)])
         assertEquals("1,812 kbps", f[str(R.string.np_file_bitrate)])
+        assertEquals("what ReplayGain does to it", "-6.0 dB", f[str(R.string.np_file_gain)])
         assertEquals("52.6 MB", f[str(R.string.np_file_size)])
         assertEquals("Music/Vaundy/strobo", f[str(R.string.np_file_place)])
         val d = c.details.toMap()

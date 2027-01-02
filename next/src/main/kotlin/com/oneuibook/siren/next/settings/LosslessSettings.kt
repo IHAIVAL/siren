@@ -84,7 +84,7 @@ private fun Rows(m: BrowseModel, l: SpotifyLossless, p: LosslessPlayer, title: S
     }
     if (s.on && s.hasFile && s.hasKey) {
         val even = WiredLossless.state.collectAsState().value.evened
-        Box(Modifier.testTag(TAG_EVEN)) { GroupRow(stringResource(R.string.sol_even), BIcon.SLIDERS, stringResource(R.string.sol_even_note)) { OneUiSwitch(even, p::even) } }
+        Box(Modifier.testTag(TAG_EVEN)) { GroupRow(stringResource(R.string.sol_even), BIcon.SLIDERS, stringResource(R.string.sol_even_note)) { OneUiSwitch(even, onChange = p::even) } }
     }
     // (what is on its way, or did not come, stands where the button that asked for it stood)
     val asked = s.job == Job.FETCH || s.job == Job.FILE || s.refused?.first == Job.FETCH || s.refused?.first == Job.FILE || s.hasNew

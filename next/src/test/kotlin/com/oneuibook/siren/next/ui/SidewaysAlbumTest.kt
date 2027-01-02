@@ -140,7 +140,7 @@ class SidewaysAlbumTest : SidewaysPages() {
         press(play.cx to play.cy); settle(600)
         assertTrue("$what: played ${f.sent}", f.sent.any { it.startsWith("PUT /me/player/play") })
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; settle(300)
-        val back = nodes().last { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "back" } == true }.boundsInRoot
+        val back = nodes().last { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == f.ctx.getString(com.oneuibook.siren.next.R.string.a11y_back) } == true }.boundsInRoot
         press(back.center.x / dd to back.center.y / dd); settle(1200)
         assertEquals("$what: back", 0, m.stack().size)
     }

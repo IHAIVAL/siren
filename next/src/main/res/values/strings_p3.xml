@@ -86,4 +86,15 @@
     <string name="upl_out_note">Nothing changes on Spotify</string>
     <string name="upl_out_note_liked">Also unliked on Spotify</string>
     <string name="upl_out_note_likes">Unlikes them</string>
+    <string name="spl_remove">Remove from Spotify playlist</string>
+    <string name="spl_out_ask">Remove %1$d songs on Spotify?</string>
+    <string name="spl_out_ask_one">Remove this song on Spotify?</string>
+    <string name="spl_out_note">Leaves your Spotify playlist “%1$s”</string>
+    <string name="spl_out_twins">Every copy of a repeated song goes</string>
+    <string name="spl_out_files">Your own files can only be removed in Spotify’s app</string>
+    <string name="spl_saved">Saved to Spotify</string>
+    <string name="spl_saved_merged">Saved to Spotify, together with changes made elsewhere</string>
+    <string name="spl_failed">Couldn’t save to Spotify. Kept here only</string>
+    <string name="spl_again">Not saved to Spotify. Try again</string>
+    <string name="spl_refused">Spotify didn’t accept the change. The playlist is as it was.</string>
 </resources>

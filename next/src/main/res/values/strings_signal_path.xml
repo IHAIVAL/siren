@@ -42,7 +42,7 @@
     <string name="sig_siren_on_note">Settings that are on change the sound</string>
     <string name="sig_siren_ends_note">Only changes the sound when a song starts, stops or gives way</string>
     <string name="sig_siren_rate">fitted to %1$s</string>
-    <string name="sig_siren_gain">ReplayGain %1$sdB</string>
+    <string name="sig_siren_gain">Volume leveling %1$sdB</string>
     <string name="sig_siren_balance">balance %1$s%%</string>
     <string name="sig_siren_spotify">Volume set in Spotify %1$sdB</string>
     <string name="sig_siren_evened">Spotify volume leveling</string>

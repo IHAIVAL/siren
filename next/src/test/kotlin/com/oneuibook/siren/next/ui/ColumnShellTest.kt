@@ -35,7 +35,8 @@ abstract class TabletRig : SmallMotionRig() {
     protected val whole get() = LBox(0f, 0f, w, h)
 
     protected fun tablet() {
-        boot(1400f, 876f); device("tablet", 1400f, 876f)
+        // (a tablet before the app starts: begun on the rig's square display it was a foldable's split, and what stood beside the pages there goes along into the panel)
+        becomes(null, 1400f to 876f); boot(1400f, 876f); device("tablet", 1400f, 876f)
         // (home's breathing glow and the song's clock stand still for the pictures)
         Ground.set(m.prefs, Ground.NONE)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
@@ -205,7 +206,7 @@ class ColumnShellTest : TabletRig() {
         done()
     }
 
-    /** The upright tablet, a window under 1200dp, the folds and the phones have the tabs at the foot, as ever. */
+    /** The upright tablet, the folds and the phones have the tabs at the foot, as ever. (A window on its side under 1200dp has the column since 2027-01-02: the mode goes by the window.) */
     @Test fun nowhereElse() {
         boot(1400f, 876f)
         m.select(Tab.HOME)
@@ -213,7 +214,7 @@ class ColumnShellTest : TabletRig() {
             device(name, long, short)
             for ((a, b) in listOf(long to short, short to long)) {
                 resize(a, b)
-                val has = name == "tablet" && a > b
+                val has = name.startsWith("tablet") && a > b
                 for (open in listOf(0f, 1f)) {
                     at(open); Dock.drawnLens = Float.NaN; look(whole)
                     if (open == 1f && !kind().split) continue

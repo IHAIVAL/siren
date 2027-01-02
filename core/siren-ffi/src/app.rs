@@ -255,6 +255,10 @@ pub enum Far {
     },
     Shuffle,
     Repeat,
+    /// 0 to 100.
+    Volume {
+        pct: i32,
+    },
     Spotify {
         context: Option<String>,
         uris: Vec<String>,
@@ -289,6 +293,7 @@ impl From<play::host::Far> for Far {
             F::Seek(ms) => Self::Seek { ms },
             F::Shuffle => Self::Shuffle,
             F::Repeat => Self::Repeat,
+            F::Volume(pct) => Self::Volume { pct },
             F::Spotify { context, uris, index } => Self::Spotify { context, uris, index },
             F::Phone {
                 list,
@@ -328,6 +333,7 @@ impl From<Far> for play::host::Far {
             Far::Seek { ms } => Self::Seek(ms),
             Far::Shuffle => Self::Shuffle,
             Far::Repeat => Self::Repeat,
+            Far::Volume { pct } => Self::Volume(pct),
             Far::Spotify { context, uris, index } => Self::Spotify { context, uris, index },
             Far::Phone {
                 list,

@@ -3,6 +3,7 @@
 
 mod aside;
 mod book;
+mod came;
 pub mod device_names;
 pub mod host;
 pub mod known;
@@ -21,18 +22,20 @@ mod stand_in;
 pub mod state;
 mod store;
 
+pub use came::{Order, Stand};
 pub use phone::{Focus, FocusAction, RADIO_PREFIX, focus_action};
 pub use router::unplug_pauses_spotify;
-pub use shared::{Added, Shared, entry_of};
+pub use shared::{Added, More, Shared, entry_of, places_in};
 pub use shell::{Curve, Look, Setting, Settings, Shell};
 pub use sleep::fade_level;
 pub use stand_in::{answers, nameless, stand_in_place};
 pub use store::{Names, Store, Watcher};
 
 use book::Book;
+use came::Came;
 use host::{Host, Nobody};
 use known::{Found, Known};
-use list::ListFallback;
+use list::{ListFallback, SpotifyList};
 use mixed::Mixed;
 use phone::Phone;
 use shared::Question;
@@ -98,6 +101,8 @@ pub struct Brain {
     pub(crate) last_token: u64,
     /// What another device handed over is being started.
     pub(crate) from_afar: bool,
+    /// The list it handed over, while that is what plays.
+    pub(crate) came: Option<Came>,
 }
 
 impl Brain {
@@ -113,12 +118,21 @@ impl Brain {
         self.seen.active.store(p.active, Release);
         self.seen.resume_on_gain.store(p.resume_on_gain, Release);
         let mut q = hold(&self.seen.queue);
-        if !Arc::ptr_eq(&q.0, &p.queue) || q.1 != p.index {
-            *q = (p.queue.clone(), p.index);
+        if !Arc::ptr_eq(&q.songs, &p.queue) || q.index != p.index || !Arc::ptr_eq(&q.picked, &p.original) {
+            *q = PhoneList {
+                songs: p.queue.clone(),
+                index: p.index,
+                picked: p.original.clone(),
+            };
         }
         drop(q);
         self.seen.sleep_at.store(self.sleep.ends_at, Release);
         self.seen.sleep_at_end.store(self.sleep.end_of_song, Release);
+        let mut list = hold(&self.seen.list);
+        if let Some(l) = self.list.seen(&list) {
+            *list = l;
+        }
+        drop(list);
         let mut shared = hold(&self.seen.shared);
         if !shared.is_of(&self.mixed) {
             *shared = Shared::of(&self.mixed);
@@ -126,16 +140,31 @@ impl Brain {
     }
 }
 
+/// This device's queue.
+#[derive(Clone, Default)]
+pub struct PhoneList {
+    /// Its songs in the order they play.
+    pub songs: Arc<Vec<Arc<PhoneSong>>>,
+    pub index: usize,
+    /// And in the order they were picked in: another one while it is shuffled.
+    pub picked: Arc<Vec<Arc<PhoneSong>>>,
+}
+
 #[derive(Default)]
 struct Seen {
     active: AtomicBool,
     resume_on_gain: AtomicBool,
-    queue: Mutex<(Arc<Vec<Arc<PhoneSong>>>, usize)>,
+    queue: Mutex<PhoneList>,
     sleep_at: AtomicI64,
     sleep_at_end: AtomicBool,
     /// How many times something was started here.
     starts: AtomicU64,
+    /// How many of those were another list.
+    lists: AtomicU64,
+    /// And paused.
+    pauses: AtomicU64,
     shared: Mutex<Shared>,
+    list: Mutex<SpotifyList>,
 }
 
 fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -178,6 +207,7 @@ impl Player {
             due: HashMap::new(),
             last_token: 0,
             from_afar: false,
+            came: None,
         };
         Self {
             brain: Mutex::new(brain),
@@ -375,6 +405,12 @@ impl Player {
 
     /// This device's queue and where it is.
     pub fn phone_queue(&self) -> (Arc<Vec<Arc<PhoneSong>>>, usize) {
+        let q = self.phone_list();
+        (q.songs, q.index)
+    }
+
+    /// The same, with the order it was picked in.
+    pub fn phone_list(&self) -> PhoneList {
         hold(&self.seen.queue).clone()
     }
 
@@ -383,10 +419,26 @@ impl Player {
         hold(&self.seen.shared).clone()
     }
 
+    /// The list Spotify was asked to play here last; empty once something else plays.
+    pub fn spotify_list(&self) -> SpotifyList {
+        hold(&self.seen.list).clone()
+    }
+
     /// Another number after every start asked for here (a new play, a row of the queue, ▶), but for those of
     /// [`Brain::from_afar`].
     pub fn starts(&self) -> u64 {
         self.seen.starts.load(Acquire)
+    }
+
+    /// Another number after every one of those that was a new play: the queue is another from then on.
+    pub fn lists(&self) -> u64 {
+        self.seen.lists.load(Acquire)
+    }
+
+    /// Another number after every pause asked for here: ⏸, headphones pulled out, another app's sound. Not one that came by
+    /// itself, as a song that can't be played.
+    pub fn pauses(&self) -> u64 {
+        self.seen.pauses.load(Acquire)
     }
 
     /// When the sleep timer stops the music (0: at no set time), and whether it waits for the end of the song.

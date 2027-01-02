@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -96,7 +97,7 @@ fun WidgetSettings() {
     }
     Group(null) {
         GroupRow(stringResource(R.string.widget_opacity), BIcon.APPEARANCE, "${style.opacity}%")
-        OneUiSlider(style.opacity / 100f, 20, Modifier.padding(horizontal = 4.dp).testTag("widget_opacity")) { t ->
+        OneUiSlider(style.opacity / 100f, 20, Modifier.padding(horizontal = 4.dp).testTag("widget_opacity"), name = stringResource(R.string.widget_opacity)) { t ->
             val to = Math.round(t * 20) * 5
             if (to != style.opacity) set(style.copy(opacity = to))
         }
@@ -118,7 +119,7 @@ fun WidgetSettings() {
         var card by remember { mutableIntStateOf(CardLyricSize.read(NowPlayingWidget.prefs(ctx))) }
         GroupRow(stringResource(R.string.widget_lyric_size), BIcon.LYRICS, "${card}sp")
         val span = CardLyricSize.MAX - CardLyricSize.MIN
-        OneUiSlider((card - CardLyricSize.MIN) / span.toFloat(), span, Modifier.padding(horizontal = 4.dp).testTag("lyrics_size_widget")) { t ->
+        OneUiSlider((card - CardLyricSize.MIN) / span.toFloat(), span, Modifier.padding(horizontal = 4.dp).testTag("lyrics_size_widget"), name = stringResource(R.string.widget_lyric_size)) { t ->
             val to = Math.round(CardLyricSize.MIN + t * span)
             if (to != card) { card = to; CardLyricSize.write(ctx, to); changed() }
         }
@@ -148,7 +149,7 @@ enum class PreviewSize(val label: String, val shape: WidgetShape, val provider: 
 private fun SizeChip(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val look = LocalLook.current
     Box(modifier.height(36.dp).pressable(Press.BUTTON, onClick).background(if (on) look.accent else look.chip, SquircleShape)
-        .semantics { contentDescription = "widget_size:$label" }, contentAlignment = Alignment.Center) {
+        .testTag("widget_size:$label").semantics { selected = on }, contentAlignment = Alignment.Center) {
         BasicText(label, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (on) androidx.compose.ui.graphics.Color.White else look.text))
     }
 }

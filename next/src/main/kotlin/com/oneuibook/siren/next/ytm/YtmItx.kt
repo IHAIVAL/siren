@@ -186,7 +186,7 @@ object YtmItx {
         val expires = s.expiresAt?.toEpochMilliseconds() ?: (now + 5 * 3_600_000L)
         return YtmAudio(s.videoId, s.audioUrl, s.itag, mime, ((s.bitrate ?: 0) + 500) / 1000, bytes, (s.sampleRate ?: 0) / 1000f,
             0L, ITX_PREFIX + s.profileId + if (signedIn) SIGNED_IN else "", ua, expires, now,
-            headers = s.headers.filterKeys { k -> !k.equals("Cookie", true) && !k.equals("Authorization", true) && !k.equals("Range", true) })
+            headers = s.headers.filterKeys { k -> !k.equals("Cookie", true) && !k.equals("Authorization", true) && !k.equals("Range", true) }, loudnessDb = s.loudnessDb?.toFloat())
     }
 
     /** The client label of an InnerTubeX answer starts with this; the rest up to " (" is its profile id. */

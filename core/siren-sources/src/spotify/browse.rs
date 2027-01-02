@@ -233,6 +233,8 @@ fn saved_change(method: &str, path: &str) -> Option<(String, Vec<String>)> {
 pub struct Said {
     pub version: u64,
     pub json: Arc<str>,
+    /// Spotify was asked and could not answer: this is the kept answer, past its time.
+    pub old: bool,
 }
 
 #[derive(Clone)]
@@ -394,7 +396,11 @@ impl Browse {
 
     fn put(&self, path: &str, at: i64, json: Arc<str>) -> Said {
         let version = self.versions.fetch_add(1, Relaxed);
-        let said = Said { version, json };
+        let said = Said {
+            version,
+            json,
+            old: false,
+        };
         let saved = Saved { at, said: said.clone() };
         lock(&self.memory).insert(path.to_owned(), saved);
         said
@@ -468,6 +474,7 @@ impl Browse {
         (!is_web_hollow(path, &o)).then(|| Said {
             version: 0,
             json: json.into(),
+            old: false,
         })
     }
 
@@ -552,6 +559,7 @@ impl Browse {
             return Ok(Said {
                 version: 0,
                 json: answer.written().into(),
+                old: false,
             });
         }
         let s = self.kept(path);
@@ -593,7 +601,11 @@ impl Browse {
                 there = flight.came.wait(there).unwrap_or_else(PoisonError::into_inner);
             }
         };
-        answer.or_else(|e| s.or_else(|| self.last_kept(path)).ok_or(e))
+        answer.or_else(|e| {
+            s.or_else(|| self.last_kept(path))
+                .map(|s| Said { old: true, ..s })
+                .ok_or(e)
+        })
     }
 
     /// One answer from the network: the web player first, its page waited for (the screen shows what is kept meanwhile),

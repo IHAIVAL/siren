@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -88,7 +89,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val ctx = LocalContext.current
     val title = stringResource(when (page) {
         GIVE -> R.string.handover_give; TAKE -> R.string.handover_take; "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
-        "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
+        "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback; PAGE_HOME_COUNTS -> R.string.home_counts; PAGE_HOME_HIDDEN -> R.string.home_hidden
         "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover; "look_text" -> R.string.set_text
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check; PAGE_LOSSLESS -> R.string.sol_title
         "output_test" -> R.string.output_test; "buds_trial" -> R.string.buds_trial; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "watch" -> com.oneuibook.siren.next.watch.Watch.title ?: R.string.tab_settings; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; "licenses" -> R.string.licenses; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
@@ -126,6 +127,8 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "look_text" -> TextSettings(m)
                     "navbar" -> NavBar(m)
                     "content", "look_home" -> HomeLook(m, a, home!!)
+                    PAGE_HOME_COUNTS -> HomeCountsPage(m)
+                    PAGE_HOME_HIDDEN -> HomeHiddenPage(m)
                     "playback" -> Playback(m)
                     "sound" -> SoundSettings(m)
                     "sound_dsp" -> SoundDspSettings(m)
@@ -279,6 +282,9 @@ private fun Main(m: BrowseModel) {
                     check.done -> R.string.way_trial_done
                     else -> R.string.graphics_check_idle
                 }), { check.press(app) })
+                // (docs/FULL_SPEC_PLAN.md F2: every other start without the empty frame; the record keeps each start's first ways)
+                var turns by remember { mutableStateOf(com.oneuibook.siren.next.GraphicsRoom.turns(ctx)) }
+                Toggle(BIcon.WAVE, stringResource(R.string.room_turns), turns) { turns = it; com.oneuibook.siren.next.GraphicsRoom.setTurns(ctx, it) }
             }
             // (3.15.0, number 3 of the ideas of 12-23: one of the player's suspects off at a time; each movement's line in
             // the record says without what it was made, so one record compares them. All back once it is shared)
@@ -349,6 +355,7 @@ internal fun withoutLabel(w: com.oneuibook.siren.next.look.Without): String = st
     com.oneuibook.siren.next.look.Without.CARD_GLASS -> R.string.without_card_glass
     com.oneuibook.siren.next.look.Without.BAR_GLASS -> R.string.without_bar_glass
     com.oneuibook.siren.next.look.Without.STRIP_GLASS -> R.string.without_strip_glass
+    com.oneuibook.siren.next.look.Without.LIVE_MIRROR -> R.string.without_live_mirror
 })
 
 /** (b68 K2, 2.0.1 T1) What the lyrics measurement switch [p] turns off, as Settings and the lyrics page name it. */
@@ -512,7 +519,7 @@ fun Option(title: String, checked: Boolean, onClick: () -> Unit) {
 /** A row with the switch. */
 @Composable
 fun Toggle(icon: BIcon, title: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    GroupRow(title, icon) { OneUiSwitch(on, onChange) }
+    GroupRow(title, icon) { OneUiSwitch(on, onChange = onChange) }
 }
 
 @Composable
@@ -541,7 +548,7 @@ private fun Grounds(m: BrowseModel) {
     if (Ground.now == Ground.NONE) return
     Group(null) {
         GroupRow(stringResource(R.string.ground_strength), BIcon.SLIDERS, "${Ground.strength}%")
-        OneUiSlider(Ground.strength / Ground.FULL.toFloat(), 20, Modifier.padding(horizontal = 4.dp).testTag("ground_strength")) { Ground.setStrength(m.prefs, Math.round(it * Ground.FULL)) }
+        OneUiSlider(Ground.strength / Ground.FULL.toFloat(), 20, Modifier.padding(horizontal = 4.dp).testTag("ground_strength"), name = stringResource(R.string.ground_strength)) { Ground.setStrength(m.prefs, Math.round(it * Ground.FULL)) }
     }
     Caption(stringResource(R.string.ground_strength_note))
 }
@@ -559,7 +566,7 @@ internal fun AccentSwatches(m: BrowseModel, modifier: Modifier, gap: Dp) {
                 row.forEach { k ->
                     val sel = k == key
                     val col = m.app.accent(ctx, look.dark, k, m.coverAccent)
-                    Column(Modifier.weight(1f).pressable(Press.ICON, { m.app.setAccent(k) }).semantics { contentDescription = "accent:$k" }
+                    Column(Modifier.weight(1f).pressable(Press.ICON, { m.app.setAccent(k) }).testTag("accent:$k").semantics { selected = sel }
                         .padding(vertical = 4.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(44.dp).then(if (sel) Modifier.border(2.2.dp, col, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
                             val wheel = k == "album" && m.coverAccent == 0
@@ -594,7 +601,7 @@ internal fun Rgb(c: Int, set: (Int) -> Unit) {
         for ((shift, name) in listOf(16 to "R", 8 to "G", 0 to "B")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicText(name, Modifier.padding(start = 16.dp).size(16.dp), style = TextStyle(fontSize = 13.sp, color = look.text2))
-                OneUiSlider(((v shr shift) and 255) / 255f, 255, Modifier.weight(1f)) { x ->
+                OneUiSlider(((v shr shift) and 255) / 255f, 255, Modifier.weight(1f), name = name) { x ->
                     v = (v and (255 shl shift).inv()) or ((x * 255).toInt() shl shift) or 0xFF000000.toInt()
                     set(v)
                 }
@@ -797,7 +804,7 @@ private fun PlayerLook(m: BrowseModel) {
     // (user 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로": off as it was)
     var panelExpand by remember { mutableStateOf(Looks.panelExpand) }
     // (a tablet as wide as the library's column needs has no player beside the pages to widen; what is set stays)
-    if (com.oneuibook.siren.next.browse.LocalWin.current?.let { com.oneuibook.siren.next.layout.LibraryColumn.fits(it.w, it.h, it.sides) } != true) {
+    if (com.oneuibook.siren.next.browse.LocalWin.current?.tablet != true) {
         Group(null) { Toggle(BIcon.SIDEBAR, stringResource(R.string.panel_expand), panelExpand) { panelExpand = it; Looks.set(m.prefs, Looks.PANEL_EXPAND, it) } }
         Caption(stringResource(R.string.panel_expand_note))
     }
@@ -826,7 +833,7 @@ private fun ArtChangePage(m: BrowseModel) {
     var demoPlay by remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
         com.oneuibook.siren.next.ui.ArtChangeDemoStage(demoStyle, Looks.artChangePool, demoPlay,
-            modifier = Modifier.pressable(com.oneuibook.siren.next.browse.Press.BUTTON, { demoPlay++ }))
+            modifier = Modifier.pressable(com.oneuibook.siren.next.browse.Press.BUTTON, { demoPlay++ }, stringResource(R.string.a11y_play), tip = stringResource(R.string.a11y_play)))
     }
     Caption(stringResource(R.string.art_change_demo_hint))
     for (button in listOf(false, true)) {
@@ -1069,7 +1076,7 @@ private fun CanvasGroup(m: BrowseModel) {
             if (main) GroupSeparator()
             var pc by remember { mutableIntStateOf(if (main) Looks.canvasPosMain else Looks.canvasPosCover) }
             GroupRow(stringResource(if (main) R.string.canvas_pos_main else R.string.canvas_pos_cover), BIcon.VIDEO, "$pc %")
-            OneUiSlider(pc / 100f, 20, Modifier.padding(horizontal = 4.dp)) { t ->
+            OneUiSlider(pc / 100f, 20, Modifier.padding(horizontal = 4.dp), name = stringResource(if (main) R.string.canvas_pos_main else R.string.canvas_pos_cover)) { t ->
                 pc = Math.round(t * 20) * 5
                 Looks.setCanvasPos(m.prefs, main, pc)
             }

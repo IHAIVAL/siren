@@ -42,12 +42,17 @@ internal fun <T> wholeOrder(kept: List<T>, first: List<T>): List<T> {
 internal class HomeList(val state: LazyListState) {
     /** The rows of the last items of the list. */
     private var rows: List<String> = emptyList()
+    private val sift = HomeSift()
 
-    /** Puts [items] at the list's end. */
-    fun <T> show(list: LazyListScope, items: List<HomeItem<T>>, id: (T) -> String) {
+    /** Puts [items] at the list's end; [key]: what says whether a row shows, which the number of its cards goes by ([HomeCount]). */
+    fun <T> show(list: LazyListScope, m: BrowseModel, items: List<HomeItem<T>>, key: (T) -> String, id: (T) -> String) {
         val drawn = items.filter { it.part.draw != null }
-        rows = drawn.map { id(it.row) }
-        for (it in drawn) list.item(key = it.part.key) { it.part.draw!!(it.number) }
+        rows = drawn.map { id(it.row) }.also { if (it != rows) HomeMeter.stands() }
+        val keys = drawn.map { it.part.key }
+        drawn.forEachIndexed { i, it ->
+            val at = HomeRowAt(sift, keys[i], keys.take(i), whole = id(it.row) == "recent", most = HomeCount.most(m.prefs, key(it.row)))
+            list.item(key = keys[i]) { InHomeRow(m, at) { it.part.draw!!(it.number) } }
+        }
     }
 
     fun has(id: String) = id in rows

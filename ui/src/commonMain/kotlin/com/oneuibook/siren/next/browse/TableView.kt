@@ -355,6 +355,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
     val pin = LocalPinnableContainer.current
     val menu = if (picking) null else u.menu(s)
     val play = { t.play(s.key, u.does) }
+    val playSays = stringResource(R.string.a11y_play)
     val press by rememberUpdatedState { if (picking) { pick!!.toggle(entry!!); Unit } else play() }
     val menuNow by rememberUpdatedState(menu)
     val picksNow by rememberUpdatedState(picking)
@@ -437,7 +438,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
             , verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(NUMBER), contentAlignment = Alignment.Center) {
                 when {
-                    over && !picking && t.drag == null -> Icon(BIcon.PLAY_SMALL, look.text, Modifier.size(32.dp).testTag(TAG_TABLE_PLAY).pressable(Press.ICON, play, mark = Mark.NONE), size = 15f)
+                    over && !picking && t.drag == null -> Icon(BIcon.PLAY_SMALL, look.text, Modifier.size(32.dp).testTag(TAG_TABLE_PLAY).semantics { contentDescription = playSays }.pressable(Press.ICON, play, mark = Mark.NONE), size = 15f)
                     active -> PlayingBars(now!!.playing, look.accent, Modifier.size(20.dp), step = 100)
                     // (an album's songs keep their track numbers; any other list is counted as it is shown)
                     else -> BasicText(if (u.albumOf != null) s.number else (place + 1).toString(), style = TextStyle(fontSize = 13.sp, color = soft), maxLines = 1)
@@ -448,8 +449,9 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
                 Column(Modifier.weight(1f).alpha(faint)) {
                     BasicText(it.title, style = TextStyle(fontSize = 14.sp, lineHeight = 17.5.sp, color = if (active) look.accent else ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val line = if (u.albumOf != null && (u.cols.artist || remember(s.line, u.albumOf) { ByLine.same(s.line, u.albumOf) })) "" else s.line
-                    if (line.isNotEmpty() || s.marks.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (line.isNotEmpty() || s.marks.isNotEmpty() || it.explicit) Row(verticalAlignment = Alignment.CenterVertically) {
                         if (s.marks.isNotEmpty()) SourceMarks(s.marks, 13.dp, Modifier.padding(end = 5.dp))
+                        if (it.explicit) ExplicitMark(Modifier.padding(end = 5.dp))
                         BasicText(line, style = TextStyle(fontSize = 12.sp, lineHeight = 15.sp, color = soft), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -467,7 +469,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
                 if (has || like != null) {
                     val name = stringResource(if (has) R.string.unlike else R.string.a11y_like)
                     Icon(if (has) BIcon.HEART_FILL else BIcon.HEART, if (has) look.accent else quiet, Modifier.size(28.dp).testTag(TAG_TABLE_LIKE).graphicsLayer { alpha = if (has || (over && !picking)) 1f else 0f }
-                        .then(if (like != null) Modifier.pressable(Press.ICON, like, tip = name) else Modifier).semantics { if (has) contentDescription = "liked" }, size = 15f)
+                        .then(if (like != null) Modifier.pressable(Press.ICON, like, tip = name) else Modifier).semantics { if (has && like == null) contentDescription = name }, size = 15f)
                 }
             }
             BasicText(if (it.durationMs > 0) AlbumHead.length(it.durationMs) else "", Modifier.width(LENGTH), style = TextStyle(fontSize = 13.sp, color = soft, textAlign = TextAlign.End), maxLines = 1)

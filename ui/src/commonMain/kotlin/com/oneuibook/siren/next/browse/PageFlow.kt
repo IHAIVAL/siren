@@ -171,6 +171,9 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
     /** The finger took it back. */
     fun unpeek(under: Shown) { if (peeked == under) { peeked = null; if (making == under) making = null; moves() } }
 
+    /** The page a keyboard was last at ([keysInto]). */
+    internal var keysAt: Shown? = null
+
     /** Whether nothing is on its way and no finger holds a page. */
     val still get() = state.currentState == state.targetState && peeked == null
 

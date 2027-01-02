@@ -31,10 +31,13 @@ class Fixtures(name: String = "browse_test", likedIo: java.util.concurrent.Execu
     val sent: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
     /** Spotify's answer to a sign-in and to a token asked for again. */
     @Volatile var token = { HttpResponse(200, """{"access_token":"AT","refresh_token":"RT","expires_in":3600,"scope":"streaming user-library-read"}""") }
-    private val http = Http { method, url, _, _ ->
+    /** A Spotify that keeps what it is told, asked before [answers] with the method, the path and the body; null: not its path. */
+    @Volatile var server: ((String, String, String?) -> HttpResponse?)? = null
+    private val http = Http { method, url, _, body ->
         if (url.startsWith("https://accounts.spotify.com/")) return@Http token()
         val path = url.removePrefix(SpotifyApi.API)
         sent += "$method $path"
+        server?.invoke(method, path, body)?.let { return@Http it }
         // (API diet A2: lists go out as one canonical address; a fixture written for any of its sizes answers it)
         (answers[path] ?: answers["$method $path"] ?: answers.entries.firstOrNull { SpotifyBrowse.canonical(it.key) == path }?.value)
             ?.invoke() ?: HttpResponse(404, """{"error":{"status":404,"message":"no fixture"}}""")

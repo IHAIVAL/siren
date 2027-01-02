@@ -27,6 +27,10 @@ class SongPart(val songs: List<BrowseItem>, val next: String? = null, val total:
                /** Who the album says it is by; empty: no album, or it doesn't say. */
                val by: List<ByArtist> = emptyList(), private val read: (String) -> SongPart = { SongPart(emptyList()) }) {
     val whole: Boolean get() = next == null
+    /** When it was read, [System.nanoTime]. */
+    val readAt: Long = System.nanoTime()
+    /** Of a playlist on Spotify that is the user's, or one they edit with others. */
+    var mine = false
 
     /** With the next page. Off the main thread; throws when it can't be read. */
     fun more(): SongPart {

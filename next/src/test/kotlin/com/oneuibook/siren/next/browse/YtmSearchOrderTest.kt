@@ -54,13 +54,15 @@ class YtmSearchOrderTest {
     private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
 
     /** The page's texts with where each is drawn, top first. */
-    private fun page(q: String, answer: YtmSearch, tags: MutableList<Pair<String, Float>>? = null, pick: SongPick? = null, kind: SearchKind? = null,
+    private fun page(q: String, answer: YtmSearch, tags: MutableList<Pair<String, Float>>? = null, pick: SongPick? = null, kind: SearchKind? = null, kinds: List<YtmItem> = emptyList(),
                      until: (List<Pair<String, Float>>) -> Boolean): List<Pair<String, Float>> {
         val f = Fixtures("ytm_search_order_$q")
         // (signed out, and the kept answers are a signed-out search's: another test's sign-in does not empty them)
         com.oneuibook.siren.next.ytm.YtmAuth.signOut()
         keptSignedIn = false
         SearchPeek.ytm.put(q, answer)
+        // (after the sign-out, which takes what the account's searches gave)
+        if (kind != null && kinds.isNotEmpty()) kindRows.put(kind.name + "\n" + q, kinds)
         f.model.search.pick(SearchScope.YTM)
         f.model.search.submit(q)
         f.model.search.kind = kind
@@ -189,9 +191,9 @@ class YtmSearchOrderTest {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         val q = "kaiju videos"
         // (the Videos filter's own answer for the term, as the catalog would have read it: one more than the whole answer had)
-        kindRows.put(SearchKind.VIDEOS.name + "\n" + q, kaiju.filter { it.isVideo } + YtmItem(YtmKind.VIDEO, "kaijuvid010", "怪獣の花唄 LIVE", "동영상 • Fan • 조회수 1만회 • 4:00", "Fan", videoType = "MUSIC_VIDEO_TYPE_UGC"))
+        val filtered = (kaiju.filter { it.isVideo } + YtmItem(YtmKind.VIDEO, "kaijuvid010", "怪獣の花唄 LIVE", "동영상 • Fan • 조회수 1만회 • 4:00", "Fan", videoType = "MUSIC_VIDEO_TYPE_UGC"))
         val tags = mutableListOf<Pair<String, Float>>()
-        val texts = page(q, whole, tags, kind = SearchKind.VIDEOS) { t -> t.any { it.first == "怪獣の花唄 LIVE" } }
+        val texts = page(q, whole, tags, kind = SearchKind.VIDEOS, kinds = filtered) { t -> t.any { it.first == "怪獣の花唄 LIVE" } }
         assertEquals("each video once, the filter's after the whole answer's", 5, tags.count { it.first == TAG_YTM_VIDEO })
         assertTrue(texts.y("怪獣の花唄 - Kaiju no Hanauta") < texts.y("(ライブ 歌詞付き) 怪獣の花唄／Vaundy") && texts.y("(ライブ 歌詞付き) 怪獣の花唄／Vaundy") < texts.y("怪獣の花唄 LIVE"))
         assertEquals("no song among them", 0, texts.count { it.first == "常熱" })

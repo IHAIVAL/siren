@@ -10,6 +10,7 @@ import com.oneuibook.siren.next.core.ffi.PlaylistEdit
 import com.oneuibook.siren.next.core.ffi.Server
 import com.oneuibook.siren.next.core.ffi.ShareHome
 import com.oneuibook.siren.next.core.ffi.SirenLink
+import com.oneuibook.siren.next.core.ffi.Syncing
 import com.oneuibook.siren.next.core.ffi.Thing
 import com.oneuibook.siren.next.core.ffi.Timing
 import com.oneuibook.siren.next.core.wire
@@ -42,18 +43,30 @@ import java.util.zip.GZIPOutputStream
 class LinkShare(private val app: SirenApp, private val linkOf: () -> Link, private val pinsOf: () -> LyricsPins) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    data class Status(val lastAt: Long = 0L, val from: String = "")
+    // (made with the app, before that can read its settings)
+    private val prefs by lazy { app.getSharedPreferences("siren", Context.MODE_PRIVATE) }
+    internal val flow by lazy { MutableStateFlow(Syncing(0u, 0u, 0L, "", null, 0u).withLast()) }
+    /** How far that is, and when this device last had everything another one has (Settings > 내 Siren 기기). */
+    val status: StateFlow<Syncing> get() = flow
 
-    private val flow = MutableStateFlow(Status())
-    /** When something last came from another device, and from which (Settings > 내 Siren 기기). */
-    val status: StateFlow<Status> = flow
+    /** With the last time of an earlier run of the app, until there is one of this run. */
+    internal fun Syncing.withLast(): Syncing {
+        val last = prefs.getString(PREF_SYNCED, null)
+        if (at > 0) { "$at $with".let { if (it != last) prefs.edit().putString(PREF_SYNCED, it).apply() }; return this }
+        return if (last == null) this else copy(at = last.substringBefore(' ').toLongOrNull() ?: 0L, with = last.substringAfter(' ', ""))
+    }
+
+    /** "다시 맞추기": everything is looked through once more with every device in reach. */
+    fun again() = linkOf().core.syncAgain()
+    /** The user has seen how many playlists were put together ([Syncing.joined]). */
+    fun seen() = linkOf().core.syncSeen()
 
     /** The user's own covers as the other devices have them (docs/CUSTOM_MOTION_PLAN.md C7). */
     val covers by lazy { MyCoverShare(app.myMotion) { songs() } }
 
     /** How the app looks, where the user wants that the same too. */
     val looks by lazy {
-        LookShare(app.getSharedPreferences("siren", Context.MODE_PRIVATE)) { key ->
+        LookShare(prefs) { key ->
             // (they come one by one, and are shown together)
             if (synchronized(looksIn) { looksIn.isEmpty().also { looksIn += key } }) app.main.postDelayed({ app.looksCame(synchronized(looksIn) { looksIn.toSet().also { looksIn.clear() } }) }, TOGETHER_MS)
         }
@@ -92,7 +105,8 @@ class LinkShare(private val app: SirenApp, private val linkOf: () -> Link, priva
         override fun now() = System.currentTimeMillis()
         override fun pack(text: String) = LinkShare.pack(text)
         override fun unpack(packed: String) = LinkShare.unpack(packed)
-        override fun came(device: String) { flow.value = Status(System.currentTimeMillis(), device) }
+        override fun synced(s: Syncing) { flow.value = s.withLast() }
+        override fun room() = app.filesDir.takeIf { it.exists() }?.usableSpace ?: Long.MAX_VALUE
 
         override fun files(): List<PhoneSong> = songs().map { it.core() }
         override fun edit(change: PlaylistEdit) = app.playlists.take(change)
@@ -126,6 +140,8 @@ class LinkShare(private val app: SirenApp, private val linkOf: () -> Link, priva
         const val LYRIC_STAMPS = "link_sync_lyrics_v1.json"
         /** What came so far of the covers' files (in the cache). */
         const val PARTS = "link_covers"
+        /** When what is kept the same was last the same as on another device, and its name. */
+        private const val PREF_SYNCED = "link_synced"
         private const val TOGETHER_MS = 150L
         /** A bad or hostile document unpacks to no more than this. */
         private const val MOST = 16 * 1024 * 1024

@@ -86,10 +86,11 @@ object YtmHome {
         var again by remember { mutableIntStateOf(0) }
         val moods = rememberHomeMoods()
         val st = rememberHome(moods, again)
+        val sift = remember(moods.picked) { HomeSift() }
         val base = st.feed
         var tail by remember(base) { mutableStateOf<YtmFeed?>(null) }
         val shown = base?.let { b -> tail?.let { b.plus(it) } ?: b }
-        PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { YtmAges.clear(); again++ }) {
+        PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onSearch = { m.select(Tab.SEARCH) }, onRefresh = { YtmAges.clear(); again++ }) {
             if (moods.chips.isNotEmpty()) item(key = "chips") {
                 LazyRow(Modifier.testTag(TAG_YTM_CHIPS).padding(top = 6.dp, bottom = 2.dp), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -104,7 +105,10 @@ object YtmHome {
             }
             if (shown.shelves.isEmpty()) { item(key = "empty") { YtmNothingCard(YtmNothing.ofFeed(shown, ytmLost()), m, a) { YtmAges.clear(); again++ } }; return@PageFrame }
             val sq = railSq
-            shown.shelves.forEachIndexed { i, s -> item(key = "s$i:${s.title}") { ShelfRow(m, a, s, i + 1, sq) } }
+            val keys = shown.shelves.mapIndexed { i, s -> "s$i:${s.title}" }
+            shown.shelves.forEachIndexed { i, s ->
+                item(key = keys[i]) { InHomeRow(m, HomeRowAt(sift, keys[i], keys.take(i), whole = false, most = null)) { ShelfRow(m, a, s, i + 1, sq) } }
+            }
             val cont = shown.continuation
             if (cont.isNotEmpty()) item(key = "more:$cont") {
                 // (the feed's next page when its end comes into view, as YouTube Music's own home scrolls on)
@@ -155,15 +159,17 @@ object YtmHome {
     /** A home shelf: songs in card columns (quick picks), anything else as a row of covers (artists round); all albums and playlists: it folds at the edge ([RailWidth]). */
     @Composable
     internal fun ShelfRow(m: BrowseModel, a: BrowseActions, s: YtmShelf, number: Int, size: Dp, mark: Source? = null, liked: Set<String> = emptySet()) {
+        val items = homeCards(m, if (s.rows) s.playable else s.items) { Ytm.item(it) }.orEmpty()
+        if (items.isEmpty() && LocalHomeRow.current != null) return
         Column {
             SectionTitle(s.title, number, mark = mark)
             if (s.rows) {
-                val songs = s.playable
+                val songs = items
                 TrackColumns(songs.map(Ytm::item), { "ytm:" + it.id in liked }) { i -> a.playYtm(songs, i) }
             } else {
-                val cards = s.items.map(Ytm::item)
+                val cards = items.map(Ytm::item)
                 Rail(cards, size, key = { it.uri }, scaled = RailWidth.holdsCovers(cards)) { i, it ->
-                    CoverCard(it, size) { tap(m, a, s, s.items[i]) }
+                    CoverCard(it, size) { tap(m, a, s, items[i]) }
                 }
             }
         }
@@ -174,7 +180,9 @@ object YtmHome {
      * [YtmAges.AGAIN_MS] after the last time unless [askAgain] was called.
      */
     @Composable
-    internal fun rememberHomeFeed(again: Int): YtmFeed? = rememberFeed(homeKey(null), again, YtmAges.AGAIN_MS, minds = false) { fuller(YtmFeeds.home(catalog, null)) }.feed
+    internal fun rememberHomeFeed(again: Int): YtmFeed? = rememberHomeFeedState(again).feed
+    @Composable
+    internal fun rememberHomeFeedState(again: Int): FeedState = rememberFeed(homeKey(null), again, YtmAges.AGAIN_MS, minds = false) { fuller(YtmFeeds.home(catalog, null)) }
 
     /** [f] with the pages after it, [MORE_PAGES] at most, until it has something for each of the unified home's rows. */
     private fun fuller(f: YtmFeed): YtmFeed {

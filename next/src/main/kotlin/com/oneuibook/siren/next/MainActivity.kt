@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         vto.addOnDrawListener(first)
-        window.decorView.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> GraphicsRoom.window(r - l, b - t) }
+        window.decorView.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> GraphicsRoom.window(r - l, b - t); com.oneuibook.siren.next.ci.FirstWays.window(r - l, b - t) }
     }
 
     /** The music files permission was answered (old code 41): the library is read; an output pick's: the sound moves. */
@@ -95,6 +95,9 @@ class MainActivity : ComponentActivity() {
         if (!com.oneuibook.siren.next.ci.Ci.on) { app.sync.onAppEvent(); app.browse.onScreen(true) }
     }
 
+    /** A keyboard's focus, and its Esc ([AppKeys]). */
+    override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean = AppKeys.take(this, e) { super.dispatchKeyEvent(it) }
+
     /** b83 item 12: back from the system's output switcher (or any window over the app): the output is read again. */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -128,6 +131,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         com.oneuibook.siren.next.ci.FrameStats.uninstall(this)
+        com.oneuibook.siren.next.ci.Startup.activityGone(isChangingConfigurations)
         SpotifyWebDevice.detach(this)
         if (SpotifyWebDevice.starter == (::startDevice)) SpotifyWebDevice.starter = null
         if (app.spotifyCame == (::signedInNow)) app.spotifyCame = {}

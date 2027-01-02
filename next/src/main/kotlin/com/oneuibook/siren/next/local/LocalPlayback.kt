@@ -224,6 +224,8 @@ class LocalPlayback(
     /** What the core asks of this phone. A player that is gone or broken answers as one that stands still. */
     private inner class Phone : PlayShell {
         private val voices = HashMap<ULong, Voice>()
+        /** The YouTube Music songs' last [level]: how loud one is comes with its address, after the voice was given its level. */
+        private val told = HashMap<ULong, Pair<String, Float>>()
         private fun on(voice: ULong, what: (Voice) -> Unit) { voices[voice]?.let { v -> runCatching { what(v) } } }
 
         override fun clock() = this@LocalPlayback.clock()
@@ -247,12 +249,13 @@ class LocalPlayback(
             return true
         }
         override fun prepare(voice: ULong, seekTo: Long, play: Boolean) {
-            voices[voice]?.prepare(seekTo, play, { brain.prepared(voice) }, { brain.completed(voice) }, { brain.failed(voice) })
+            voices[voice]?.prepare(seekTo, play, { told[voice]?.let { (uri, k) -> level(voice, uri, k) }; brain.prepared(voice) }, { brain.completed(voice) }, { brain.failed(voice) })
         }
         override fun start(voice: ULong) = on(voice) { it.start() }
         override fun pause(voice: ULong) = on(voice) { it.pause() }
         override fun seek(voice: ULong, ms: Long) = on(voice) { it.seekTo(ms) }
         override fun level(voice: ULong, uri: String, level: Float) = on(voice) { v ->
+            if (uri.startsWith(YTM)) told[voice] = uri to level
             if (wired.acting && !uri.startsWith(YTM)) v.setVolume(1f, 1f)
             else sound.gains(uri).let { v.setVolume(it[0] * level, it[1] * level) }
         }
@@ -263,7 +266,7 @@ class LocalPlayback(
         }, from, to, ms) }
         override fun follow(voice: ULong, next: ULong?): Boolean =
             runCatching { voices[voice]?.follow(next?.let { voices[it] ?: return false }) }.getOrNull() ?: false
-        override fun release(voice: ULong) { voices.remove(voice)?.let { v -> runCatching { v.release() } } }
+        override fun release(voice: ULong) { told.remove(voice); voices.remove(voice)?.let { v -> runCatching { v.release() } } }
         override fun look(voice: ULong): Look = voices[voice].let { v ->
             Look(runCatching { v?.playing }.getOrNull() ?: false, runCatching { v?.position }.getOrNull() ?: 0L, runCatching { v?.duration }.getOrNull() ?: 0L)
         }
@@ -307,8 +310,7 @@ class LocalPlayback(
         /** The queue's ∞ (old pref "autoplay"): the phone's library after its files, YouTube Music's up-next after its songs. */
         const val PREF_AUTOPLAY = "autoplay"
 
-        /** A YouTube Music song's uri begins so ([LocalSong.ofYtm]). */
-        private const val YTM = "ytm:"
+        private const val YTM = LocalSound.YTM
 
         // android.media.AudioManager.AUDIOFOCUS_*
         const val GAIN = 1

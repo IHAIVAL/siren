@@ -53,7 +53,7 @@ class LinkCoversTest {
         until("taken off here") { a.myMotion.coverKey(t) == null }
         until("both keys") { a.myMotion.list().isEmpty() }
         assertNull(a.myMotion.coverKey(t))
-        assertEquals("탭 S10+", a.share.status.value.from)
+        assertEquals("탭 S10+", a.share.status.value.with)
     }
 
     private fun nameOf(key: String) = "mc_" + java.security.MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }.take(24)
