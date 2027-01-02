@@ -2,6 +2,30 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 부르는 줄의 번역이 반쯤 어둡던 것, 가사와 플레이어의 겹치는 동작 테스트 (2027-01-02, 요구서 5.3·6.1·6.2·6.3·7.2, G1 단계)
+
+새 라이브러리, 권한, 문자열, 버전 올림 없음. 앱 코드는 한 줄(`next/vendor/lyrics-ui/…/PreparedLineText.kt`의 `drawCaptionLit`). **실기기에서 본 적 없음.**
+
+- 결함(26.1229.5의 알려진 문제): 지금 부르는 줄의 번역이 이미 부른 부분까지 반쯤 흐림. 원인: 부른 부분은 그라데이션 붓으로 그리는데 투명도를 말하지 않았고, 그러면 Compose는 그 글자 배치의 붓에 남은 투명도를 그대로 씀(`AndroidTextPaint.setBrush`, alpha가 NaN). fdc911f57부터 부르기 전의 번역을 흐린 색으로 그려서 그 투명도가 남았음. 부르는 도중에 글자를 새로 배치한 줄만 멀쩡해서 나올 때도 안 나올 때도 있었음. 옆 패널만의 일이 아니라 가사 화면 모두에 해당. 의심했던 `LyricsReveal`과 `captionDue`는 아니었음.
+- 수정: 투명도를 1로 말함(색에 이미 들어 있음). 테스트 `CaptionLitTest.aCaptionThatWaitedDimIsAsBrightAsOneThatDidNot`, 실제 플레이어의 태블릿 가로 창에서 `LyricsKeepOverlapTest.theSungTranslationIsWhite`. 고치기 전 코드에서 둘 다 실패함(밝기 112, 고친 뒤 255).
+- 새 테스트 `LyricsKeepOverlapTest`(실제 플레이어, 120 Hz 프레임마다): 플레이어가 올라오는 도중 곡이 바뀜(가사를 연 채, 닫은 채), 가사가 열리는 도중 Seek(한 번, 두 번, 앞뒤), 가사가 열리는 도중 접기·펴기·분할에서 전체로·되돌리기, 가사·대기열·플레이어·Seek·곡 변경·스크롤을 섞은 40걸음 네 가지. 움직임이 뒤로 가지 않고, 끝나면 부르는 줄이 새로 연 것과 같은 자리(2px 안). **여기서 새로 찾은 결함은 없음.** 분할 손잡이는 `expand`의 움직임으로 밟았고 손가락 끌기는 아님.
+- 300줄과 글자마다 시간이 있는 300줄(접은 폴드 크기), 읽고 잰 상한: 가사 화면 하나가 쥐는 줄 그림은 24 MB(`RasterCachePolicy.MAX_BYTES`)이고, 화면에 있는 줄과 미리 만든 줄은 그것을 넘어도 남음. 잰 최대 25 MB와 28 MB(플래토 위 미리보기까지). 한 줄 넘어갈 때 두 장(가사 화면, 미리보기).
+- 알게 된 것(고치지 않음): 멀리 Seek하면 지나가는 줄도 그림을 만듦. 10줄 3장, 50줄 53장, 100줄 70장, 250줄 90장. 한 프레임에 한 장까지라 곡의 길이가 아니라 움직이는 시간만큼 늚. 라운드 5의 규칙(줄 래스터 유지)이라 그대로 둠.
+- 돌린 것: 폰 단위 전체 3,031개, PC에서 도는 공유 테스트(`-p ui test`) 364개 통과. 동작 테스트는 가사와 플레이어의 열 클래스만(`LyricsKeep*`, `LyricsWay*`, `CaptionClock`, `PouredAhead`, `LyricsShot`, `SidePaneShell`) 51개 통과. 안 돌린 것: 동작 테스트 전체, PC 앱(`-p desktop`), 메서드 크기(`PlayerScreen`은 건드리지 않음).
+- [실기기] 번역이 있는 곡을 태블릿 오른쪽 가사로 열고 몇 줄: 부른 부분의 번역이 원문처럼 흰색인지.
+
+## 뒤집은 커버의 흐림과 임시 바탕도 그리는 도중에 만들지 않음 (2027-01-02, 요구서 3.2·3.3, A2b 단계, 아래 A2 위)
+
+새 라이브러리, 권한, 문자열, 버전 올림 없음. 그림의 크기, 흐림 세기, 디더, 어둡기, 셰이더 길과 Android 12 이하의 길은 그대로. **실기기에서 본 적 없음.**
+
+- 지금까지: 앨범 면의 바탕(`Stage.soft`), 커버가 떠난 자리 둘레(`spill`), 앨범 바탕이 오기 전의 임시 바탕(`immBg`)을 처음 그리는 순간 메인 스레드에서 흐렸음. 화면(`Stage`)마다 한 장만 기억해서 길게 누를 때 미리 만든 것(`warmBed`, 이것도 메인 스레드)은 커버 쪽 화면이 쓰지 못했고, 넓은 그림이 있는 곡은 커버와 그 그림이 한 화면에서 서로를 밀어낼 수 있었음.
+- 이제: `look/Softs` 하나가 커버마다 세 가지를 기억하고(모두 24장, 커버 하나에 약 200 KB) `Poured`의 작업 스레드에서 만듦. 보이는 곡은 바로, 다음 곡은 움직임이 쉴 때 미리. 없을 때 그리는 쪽은 맡기기만 하고, 되면 다시 그려짐.
+- 올 때까지의 모양: 앨범 면 = 마지막에 그린 것(없으면 어두운 바탕). 임시 바탕 = 같은 커버의 다른 크기, 없으면 직전 커버의 앨범 바탕. 떠난 자리 = 뒤의 앨범 바탕.
+- 공유 그림(`still`)은 전처럼 그 자리에서 만들고 아무것도 남기지 않음.
+- 프레임 기록 `lyrics rasters` 줄: `drawn with their page N`(적중), `the cover's other small blurs N, while drawing: 뒤집은 커버, 그 둘레, 임시 바탕`. 뒤의 셋은 늘 0이어야 함. 움직임마다의 blurs에도 더함.
+- 테스트: `SoftsTest` 5개(뒤집기는 Android 12L에서도; 넓은 그림과 커버가 각각 제 것을 지킴), `FlipShrink*`(커버 돌리기 왕복 동안 0), `PouredAheadTest`(미리 만든 것을 지우고 밟아도 0). 옛 방식(그리는 쪽이 만듦)으로 되돌리면 `SoftsTest` 둘이 실패하는 것을 봄. `StagePouredTest.aDrawingBlursNothingItself`는 작업 스레드가 빠르면 저 혼자 실패할 수 있던 것을 고침.
+- 돌린 것(`426704a2c`, 합치기 전): 폰 단위 전체 2,995개 통과. 동작 테스트는 플레이어 쪽 클래스(커버 돌리기, Canvas, 가사, 움직임, 패널, `BehaviourTest`)만: 실패 여섯은 모두 A2에 적은, 고치기 전 코드에도 있는 것. 전체 동작 테스트는 환경이 꺼져 끝까지 못 돌림.
+- [실기기] 아래 A2의 프레임 기록 한 번에 같이: 커버를 길게 눌러 뒤집었다 돌아오기도 몇 번.
 ## 27.0102.1: 모은 테스트 빌드 (정식 26.1229.5 `ee4cfc27c` 위, 브랜치 `claude/project-thread-awcdnj`)
 
 태그, 정식 배포, `main` 없음. 아래 부분들에 "아직 빌드에 없음"이라고 적혀 있어도 이 표에 있으면 들어 있음. **실기기에서 본 것은 하나도 없음.**
@@ -134,8 +158,8 @@
 - 계획과 다르게 한 것: 공유 그림(`Stage(still = true)`, `share/ShareCard`)은 그대로 그 자리에서 만듦. 작업 스레드에서 한 번만 그리는 그림이라 나중에 다시 그릴 수 없고, 화면을 멈추지 않음.
 - 프레임 기록의 `lyrics rasters` 줄 끝에 `drawn before their page was there: N on a neighbour's, M on none`. `of them while drawing`은 이제 늘 0이어야 함.
 - 테스트: `StagePouredTest` 3개 추가, `PouredAheadTest` 2개 추가(미리 만든 것 없이 가사·대기열·분할↔전체·닫기·열기·다음 곡). 옛 코드에서 실패하는 것을 먼저 봄.
-- 돌린 것: 폰 단위·동작 전체, PC는 `PcShellTest`. 이 변경 때문으로 보이는 실패 없음. 고치기 전 코드에서도 실패하는 것: `CiderMotionFoldColumnTest`와 `…WideTest`의 `theRowSaysTheSoundWhole`, `SidePaneShellTest.aPageBesideItEndsBesideIt`, `LyricsShotTest.pageAndPreview`, `SidewaysHandleTest`, `BehaviourTest`(태블릿 S13). `FlipShrinkArtTest`와 `SidePaneShellTest.backShutsIt`는 한 번 실패하고 다시 돌리면 통과.
-- 남은 것(이 단계 밖, 제안): 앨범 면으로 뒤집을 때의 커버 흐림(`Stage.soft`, `spill`)과 앨범 바탕이 아직 없을 때의 임시 바탕(`Stage.immBg`)도 없으면 그리는 도중에 만듦.
+- 돌린 것: 폰 단위·동작 전체, PC는 `PcShellTest`. 이 변경 때문으로 보이는 실패 없음. 고치기 전 코드에서도 실패하는 것: `CiderMotionFoldColumnTest`와 `…WideTest`의 `theRowSaysTheSoundWhole`, `SidePaneShellTest.aPageBesideItEndsBesideIt`, `LyricsShotTest.pageAndPreview`, `SidewaysHandleTest`. `BehaviourTest`의 태블릿 S13(전부터 있던 결함, 숫자까지 같음; `5538ce8a5`에서 고침). `FlipShrinkArtTest`와 `SidePaneShellTest.backShutsIt`는 한 번 실패하고 다시 돌리면 통과.
+- 남은 것: 같은 방식의 나머지 셋은 위의 A2b에서.
 - [실기기] 식은 폴드 울트라에서 가사와 플레이어를 몇 번 여닫고 곡을 넘긴 뒤 프레임 기록 한 번: `of them while drawing 0`인지, `on none`이 몇인지.
 
 ## 폰에서 Siren 재생목록의 여러 곡 편집 (요구서 11.2, 단계 B1. 브랜치 `claude/project-thread-8zxfxz`, `claude/release-26.1229.5` `ee4cfc27c` 위)

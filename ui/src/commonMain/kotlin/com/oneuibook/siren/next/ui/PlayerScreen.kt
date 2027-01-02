@@ -68,6 +68,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.DeskSide
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.ci.ciMark
+import com.oneuibook.siren.next.look.Softs
 import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.look.glassSource
 import com.oneuibook.siren.next.ci.Ci
@@ -825,11 +826,14 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         Own { androidx.compose.runtime.LaunchedEffect(ready, ownArt, win, restShare, alone, looks.strip, looks.plateauFace, looks.volumeBar) {
             val shownArt = shownId?.let { ready[it] }
             val covers = (listOfNotNull(ownArt) + ready.values).map { it.cover }
+            // (docs/FULL_SPEC_PLAN.md 3.3: what the turned cover lies on, and below the ground that stands until the background is there)
+            for (a in listOfNotNull(ownArt) + ready.values) for (b in listOfNotNull(a.cover, a.wide)) Softs.ahead(b, Softs.BED, Softs.SPILL, next = a !== ownArt && a !== shownArt)
             for (e in if (splits) listOf(0f, 1f) else listOf(0f)) {
                 val at = Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f, expand = e, lyrics = 1f), restShare,
                     stripShow = looks.strip, face = looks.plateauFace, volume = looks.volumeBar, alone = alone)
-                if (at.pour < 0.5f) continue
                 val p = at.content; val c = at.pourAt
+                for (a in covers) Softs.ahead(a, Softs.ground(p.w * d.density, p.h * d.density, d.density), next = a !== ownArt?.cover && a !== shownArt?.cover)
+                if (at.pour < 0.5f) continue
                 for (a in covers) com.oneuibook.siren.next.look.Poured.ahead(a, android.graphics.RectF(p.l, p.t, p.r, p.b), android.graphics.RectF(c.l, c.t, c.r, c.b),
                     next = a !== ownArt?.cover && a !== shownArt?.cover)
             }
@@ -858,7 +862,6 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         // (3.7.2, docs/CANVAS_ROUND_PLAN.md 4: the album side's ground and the clip's picture are made while the long
         // press counts (the cover rising), not on the turn's first frame; that frame took 30–50 ms the first time and the
         // turn, timed, jumped a quarter of the way. The picture that turns is still read at the long press itself)
-        val bedStage = remember { com.oneuibook.siren.next.look.Stage { } }
         // (the clip's picture has its own: both are drawn while one turns into the other, and each keeps one picture)
         val halves = remember { com.oneuibook.siren.next.look.Halves() }
         val clipHalves = remember { com.oneuibook.siren.next.look.Halves() }
@@ -868,7 +871,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         val pressing = moves.lift.targetValue > 0.5f && moves.flipTo <= 0f
         androidx.compose.runtime.LaunchedEffect(pressing) {
             if (!pressing) return@LaunchedEffect
-            stageArt(shown.art, ownArt, if (clipShow.face != null) clipShow.k else 0f)?.cover?.let { bedStage.warmBed(it) }
+            for (a in listOfNotNull(shown.art, ownArt)) for (b in listOfNotNull(a.cover, a.wide)) Softs.ahead(b, Softs.BED, Softs.SPILL)
             shown.art?.let { a -> a.wide?.takeIf { lay.shape != 1f }?.let { halves.warm(it, (Flight.THUMB * d.density * a.shape).toInt()) } ?: halves.warm(a.cover, (Flight.THUMB * d.density).toInt()) }
             if (clipShow.clip != null && clipShow.k > 0.5f && !clipCovered) clipShow.snapshot()
         }
@@ -1375,7 +1378,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                     val m = FlipFrame.shrink(fk)
                     // (the ground of the whole album side: bared by the clip's picture as it leaves; over the mirror that stays it
                     // comes in, with the art's own blur where it stood, so neither a hole nor a second picture shows there)
-                    FlipBed(sceneArt, Modifier.fillMaxSize().graphicsLayer { alpha = if (whole) 1f else FlipFrame.bedK(m) }, stage = bedStage)
+                    FlipBed(sceneArt, Modifier.fillMaxSize().graphicsLayer { alpha = if (whole) 1f else FlipFrame.bedK(m) })
                     // (2.0.1 R2: the clip's glow crosses to the cover's bed on the way, never in one frame)
                     val bedFit = clipShow.face?.takeIf { whole }?.let { placeClip(it) }
                     if (bedFit != null) {
