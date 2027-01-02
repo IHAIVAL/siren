@@ -81,6 +81,8 @@ abstract class SongEditRig(private val shots: String, private val shotName: Stri
     }
     protected fun tap(n: SemanticsNode) { n.config[SemanticsActions.OnClick].action!!.invoke(); settle() }
     protected fun hold(n: SemanticsNode) { n.config[SemanticsActions.OnLongClick].action!!.invoke(); settle() }
+    /** What the ⋮ is called. */
+    protected val more: String get() = org.robolectric.RuntimeEnvironment.getApplication().getString(com.oneuibook.siren.next.R.string.a11y_more)
     /** What can be tapped with the words [t] on it, or called so. */
     protected fun said(t: String): SemanticsNode {
         val l = nodes().filter { it.config.getOrNull(SemanticsActions.OnClick) != null }
@@ -88,7 +90,7 @@ abstract class SongEditRig(private val shots: String, private val shotName: Stri
     }
     protected fun does(n: SemanticsNode, what: String) { n.config[SemanticsActions.CustomActions].first { it.label == what }.action(); settle() }
     protected fun edit(first: Int? = null) {
-        if (first == null) tap(said(org.robolectric.RuntimeEnvironment.getApplication().getString(com.oneuibook.siren.next.R.string.a11y_more))) else hold(row(first))
+        if (first == null) tap(said(more)) else hold(row(first))
         tap(said("여러 곡 선택"))
         assertNotNull("the songs are being edited", m.songEdit)
         toTop()

@@ -4,6 +4,7 @@
 - **Moving music between devices**: long queues and shuffled orders move as they are, and if a move fails, the song goes on where it was.
 - **Volume of another device**: while another device plays, the play bar shows and sets that device's volume.
 - **Volume leveling**: Spotify lossless under Settings > Sound, and loud YouTube Music songs under Settings > Playback. Both are off at first.
+- **Editing Spotify playlists**: drag songs to a new place or take them out in the song table of your own Spotify playlists, and it is saved to Spotify. You can also delete a playlist or remove it from your library; Siren asks first.
 - **Search**: finds songs better whichever way you order the title and the artist, and says so when there is no internet.
 - **Safer connections**: what your devices tell each other is encrypted with new keys for each connection.
 

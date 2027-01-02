@@ -116,10 +116,13 @@ abstract class PcWindowRig {
     }
 
     protected val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
-    private val spotify = Http { method, url, _, _ ->
+    /** A Spotify that keeps what it is told, asked before [answers] with the method, the path and the body; null: not its path. */
+    @Volatile protected var spotifyKeeps: ((String, String, String?) -> HttpResponse?)? = null
+    private val spotify = Http { method, url, _, body ->
         if (url.startsWith("https://accounts.spotify.com/")) return@Http HttpResponse(200, """{"access_token":"AT","expires_in":3600}""")
         val path = url.removePrefix(SpotifyApi.API)
         asked += "$method $path"
+        spotifyKeeps?.invoke(method, path, body)?.let { return@Http it }
         answers[path]?.let { HttpResponse(200, it) } ?: HttpResponse(404, """{"error":{"status":404,"message":"none"}}""")
     }
     protected open val answers: Map<String, String> by lazy {

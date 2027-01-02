@@ -156,7 +156,7 @@ class Listing(private val m: BrowseModel, private val kind: String) {
 fun rememberListing(m: BrowseModel, kind: String, /** The list on the screen that shows it. */ state: () -> androidx.compose.foundation.lazy.LazyListState, key: Any = kind, /** Nothing more is asked for: what [state] shows is only a part of the list. */ resting: Boolean = false): Listing {
     val l = remember(key) { Listing(m, kind) }
     val asked = remember(l) { intArrayOf(-1) }
-    PageEffect(l, l.attempt) { if (asked[0] == l.attempt) l.again() else { asked[0] = l.attempt; l.failed = null; l.more() } }
+    PageEffect(l, l.attempt, m.made.takeIf { kind == "playlists" }) { if (asked[0] == l.attempt) l.again() else { asked[0] = l.attempt; l.failed = null; l.more() } }
     // (Spotify asked to wait: the page asks again by itself once the wait is over, for as long as it is open)
     PageEffect(l, l.failed) {
         val f = l.failed ?: return@PageEffect

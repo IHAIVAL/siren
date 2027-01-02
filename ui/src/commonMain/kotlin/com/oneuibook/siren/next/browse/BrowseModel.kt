@@ -113,6 +113,8 @@ class BrowseModel(
     /** Where the liked list is kept, and the thread it is read on (2.0.0 item 9, F3; null: in memory, on [io]). */
     likedFile: java.io.File? = null,
     likedIo: Executor? = null,
+    /** Where changes to playlists on Spotify are kept until they are saved there ([SpotifyEdits]; null: nowhere). */
+    editsFile: java.io.File? = null,
 ) {
     /** Last.fm / ListenBrainz (Settings > Playback > Scrobble); the player calls [com.oneuibook.siren.next.scrobble.Scrobbler.onState]. */
     val scrobbler = com.oneuibook.siren.next.scrobble.Scrobbler(prefs, scrobbleHttp, io)
@@ -142,6 +144,7 @@ class BrowseModel(
         io.execute { spotify.erase("/") }
         _profile.value = null
         liked.forget()
+        spotifyEdits.clear()
         genreCovers.forget()
         search.answers.gone(Source.SPOTIFY)
         likesIn?.let { io.execute { it.spotifyOut() } }
@@ -181,7 +184,7 @@ class BrowseModel(
     /** The app came on the screen or left it: the genre tiles' covers are seen to while it is there, not beside a search. */
     fun onScreen(on: Boolean) {
         preview?.onScreen(on)
-        if (!on) spotifyEdits.tell()
+        if (on) sendKept() else spotifyEdits.tell()
         covers?.cancel()
         covers = if (on && loggedIn()) ui.launch(Dispatchers.IO) { genreCovers.fill { tab != Tab.SEARCH && loggedIn() } } else null
     }
@@ -334,7 +337,10 @@ class BrowseModel(
     internal fun editSongs(of: String, first: String? = null, ended: () -> Unit = {}) { endEdit(); editing = SongEdit(stack().lastOrNull(), of, first, ended) }
     fun endEdit() { val e = editing ?: return; editing = null; e.ended() }
     /** The user's playlists on Spotify whose songs are edited so. */
-    internal val spotifyEdits = SpotifyEdits(this)
+    internal val spotifyEdits = SpotifyEdits(this, editsFile)
+
+    /** The app is there again: what it could not tell Spotify goes now. */
+    fun sendKept() = spotifyEdits.resume()
 
     /** A bottom-bar place tapped: its tab (again: back to its root), or the source switch. */
     fun go(kind: String) {
@@ -382,7 +388,7 @@ class BrowseModel(
     val previewing: Boolean get() = stack().let { if (it.isEmpty()) tab == Tab.PREVIEW else it.last() == Route.Preview }
     /** Bumped by pull to refresh: the pages load again from Spotify. */
     var refresh by mutableStateOf(0)
-    /** Counts the playlists made here on Spotify, for the lists of them to be read again. */
+    /** Counts the playlists made here on Spotify and those taken out of the library there, for the lists of them to be read again. */
     var made by mutableStateOf(0)
         internal set
 

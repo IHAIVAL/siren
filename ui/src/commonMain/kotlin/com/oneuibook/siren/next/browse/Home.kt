@@ -290,7 +290,7 @@ internal fun rememberSpotifyRows(m: BrowseModel, a: BrowseActions, refresh: Int,
             "preview" -> previewPart(m)
             "foryou" -> listOf(HomePart("u:$id") { n -> HeardRow(m, a, n, refresh, liked) })
             "artists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_artists), "/me/top/artists?limit=15&time_range=medium_term", sq, refresh, scale = false) })
-            "playlists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_playlists), "/me/playlists?limit=50", sq, refresh, scale = true) })
+            "playlists" -> listOf(HomePart("u:$id") { n -> ApiRail(m, a, n, stringResource(R.string.home_playlists), "/me/playlists?limit=50", sq, refresh + m.made, scale = true) })
             "charts" -> listOf(HomePart("u:$id") { n -> Charts(m, n, sq) })
             else -> homeShelves(m.spotify, ctx, id, prefs::cap).map { s -> HomePart(s.key) { n -> ShelfRow(m, a, s, n, sq, refresh, liked) } }
         }

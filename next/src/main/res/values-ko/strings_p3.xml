@@ -87,7 +87,7 @@
     <string name="upl_out_note">Spotify에서는 그대로예요</string>
     <string name="upl_out_note_liked">Spotify의 좋아요도 취소돼요</string>
     <string name="upl_out_note_likes">좋아요가 취소돼요</string>
-    <string name="spl_remove">Spotify 플레이리스트에서 삭제</string>
+    <string name="spl_remove">Spotify 플레이리스트에서 빼기</string>
     <string name="spl_out_ask">Spotify에서 %1$d곡을 뺄까요?</string>
     <string name="spl_out_ask_one">Spotify에서 이 곡을 뺄까요?</string>
     <string name="spl_out_note">Spotify 플레이리스트 ‘%1$s’에서 빠져요</string>
@@ -98,4 +98,15 @@
     <string name="spl_failed">Spotify에 저장하지 못해서 여기에만 남아 있어요</string>
     <string name="spl_again">Spotify에 저장되지 않았어요. 다시 시도</string>
     <string name="spl_refused">Spotify가 받아 주지 않아서 원래대로 돌렸어요</string>
+    <string name="spl_delete">Spotify 플레이리스트 삭제</string>
+    <string name="spl_delete_ask">Spotify 플레이리스트를 삭제할까요?</string>
+    <string name="spl_delete_note">‘%1$s’ · Spotify의 내 라이브러리에서 없어져요 · 저장해 둔 다른 사람에게는 남아요 · 한동안은 Spotify 계정 페이지에서 되살릴 수 있어요</string>
+    <string name="spl_delete_copy">Siren의 공용 플레이리스트는 그대로예요</string>
+    <string name="spl_deleted">Spotify 플레이리스트를 삭제했어요</string>
+    <string name="spl_unfollow">Spotify 라이브러리에서 빼기</string>
+    <string name="spl_unfollow_ask">Spotify 라이브러리에서 뺄까요?</string>
+    <string name="spl_unfollow_note">‘%1$s’ · 플레이리스트는 만든 사람에게 그대로 있어요</string>
+    <string name="spl_unfollowed">Spotify 라이브러리에서 뺐어요</string>
+    <string name="spl_saved_late">‘%1$s’에서 바꾼 것을 이제 Spotify에 저장했어요</string>
+    <string name="spl_refused_late">‘%1$s’에서 바꾼 것을 Spotify가 받아 주지 않았어요</string>
 </resources>

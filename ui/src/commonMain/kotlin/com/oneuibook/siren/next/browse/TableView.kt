@@ -212,7 +212,7 @@ internal fun rememberTable(m: BrowseModel, a: BrowseActions, t: TrackTable, does
     return remember(t, cols, does, liked, albumOf, itemMenu, note) {
         TableUse(t, cols, does, liked, albumOf, { s ->
             val one: (() -> Unit)? = does.menu?.let { f -> { f(t.songs.indexOf(s)) } }
-                ?: itemMenu?.takeIf { s.plays.isTrack || s.plays.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK || ItemMenu.isYtmSong(s.plays) }?.let { f -> { f(s.plays) } }
+                ?: itemMenu?.takeIf { s.plays.isTrack || s.plays.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK || ItemMenu.isYtmSong(s.plays) }?.let { f -> does.rows?.let { more -> { m.menu.open(s.plays, more(t.songs.indexOf(s))) } } ?: { f(s.plays) } }
             if (one == null) null else ({
                 if (s.key !in t.picked) t.press(s.key)
                 if (t.picked.size > 1) many = true else one()
@@ -236,7 +236,7 @@ private fun SeveralMenu(m: BrowseModel, a: BrowseActions, t: TrackTable, does: T
             add(MenuEntry(stringResource(R.string.add_to_queue), BIcon.LIST) { m.menu.enqueueAll(a, items, false) })
             if (m.playlists != null) add(MenuEntry(stringResource(R.string.upl_add_track), BIcon.QUEUE) { m.menu.sharing = SharePick(items, name, items.first().image) })
             givable(ctx, items).let { l -> if (l.isNotEmpty()) add(giveEntry(ctx, m.menu, l, name, items.first().image)) }
-            does.takeOut?.let { out -> add(MenuEntry(stringResource(R.string.pl_remove_track), BIcon.CLOSE) { out(places.sorted()) }) }
+            does.takeOut?.let { out -> add(MenuEntry(stringResource(does.outName), BIcon.CLOSE) { out(places.sorted()) }) }
         }, close)
     }
 }

@@ -137,8 +137,8 @@ class PcDesk : Desk() {
 
     override fun wheel(page: ScrollableState): Modifier = Modifier.wheel(page)
 
-    @Composable override fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean, rows: @Composable ((dismiss: () -> Unit) -> Unit)) =
-        Dialog(key, title, subtitle, art, onClose, if (wide) WIDE_DIALOG else DIALOG) { rows(it) }
+    @Composable override fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean, lines: Int, rows: @Composable ((dismiss: () -> Unit) -> Unit)) =
+        Dialog(key, title, subtitle, art, onClose, if (wide) WIDE_DIALOG else DIALOG, lines = maxOf(2, lines)) { rows(it) }
     @Composable override fun AskRow(title: String, icon: BIcon, art: String?, color: Color?, glyph: Glyph?, onClick: () -> Unit) = DialogRow(title, icon, art, color, glyph, onClick)
     @Composable override fun AskHead(text: String) = DialogHead(text)
     @Composable override fun AskLine(text: String, modifier: Modifier, faint: Boolean) = DialogLine(text, modifier, faint)
