@@ -25,8 +25,8 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 
 /**
- * The panel beside a tablet's page, in the whole app: what plays, its lyrics or the queue, one at a time (user 2026-12-28 11:33 KST
- * "누른 것만 열기", 15:59 "아니지 이제 플레이어를 펼 필요가 없지..?", 16:00 "거기에 캔버스랑 앨범, 곡정보 볼수 있는 패널을 pc처럼"). In the window of the
+ * The panel beside a tablet's page, in the whole app: what plays, and over it its lyrics or the queue, one at a time (user 2026-12-28 11:33 KST
+ * "누른 것만 열기"; 2027-01-02 20:46 "가사랑 재생중 추가 클릭으로 켜지는거지"), 15:59 "아니지 이제 플레이어를 펼 필요가 없지..?", 16:00 "거기에 캔버스랑 앨범, 곡정보 볼수 있는 패널을 pc처럼"). In the window of the
  * user's Tab S10+.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -35,6 +35,7 @@ import kotlin.math.abs
 class SidePaneShellTest : TabletRig() {
     private val lyrics = R.string.set_lyrics
     private val queue = R.string.lyrics_queue
+    private val side = R.string.a11y_side_panel
 
     private fun users() { tablet(); resize(1244f, 779f); device("tablet", 1244f, 779f); at(0f); settle(900) }
     private fun bar(): LBox? = boxes(PlayBar.TAG).singleOrNull()
@@ -73,21 +74,47 @@ class SidePaneShellTest : TabletRig() {
         press(lyrics); settle(1500)
         standsWith(SideTab.LYRICS, SidePane.TAG_LINES, SidePane.TAG_QUEUE)
         press(lyrics); settle(1500)
-        assertEquals("its button again shuts it", null, motion.asideOpen); assertEquals(null, card())
+        standsWith(SideTab.NOW, SidePane.TAG_NOW, SidePane.TAG_LINES)
+        cover().let { tap(it.cx, it.cy) }; settle(1500)
+        assertEquals(null, motion.asideOpen); assertEquals(null, card())
         assertEquals("the page has the window again", wide, pageEnd(), 1f)
         // (the bar's cover and names: what plays)
         cover().let { tap(it.cx, it.cy) }; settle(1500)
         standsWith(SideTab.NOW, SidePane.TAG_NOW, SidePane.TAG_LINES)
+        press(queue); settle(1500)
         cover().let { tap(it.cx, it.cy) }; settle(1500)
-        assertEquals(null, motion.asideOpen); assertEquals(null, card())
+        standsWith(SideTab.NOW, SidePane.TAG_NOW, SidePane.TAG_QUEUE)
         done()
     }
 
-    /** Back closes it, before the pages go back. */
+    /**
+     * (user 2027-01-02 20:45 KST "전개 버튼 누르면 기본 패널인채 열리고", 20:46 "가사랑 재생중 추가 클릭으로 켜지는거지", "패널 끄면 같이 꺼지고") The panel's button
+     * opens it at the cover and shuts it, whatever lies over that; the other two are on or off over the cover, each alone, and open it
+     * where it is shut. Each says whether it is on.
+     */
+    @Test fun theThreeButtons() {
+        users()
+        fun on(name: Int) = all(tagged(PlayBar.TAG).single()).first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(name)) == true }.config.getOrNull(SemanticsProperties.Selected)
+        var n = 0
+        for ((name, opens) in listOf(side to SideTab.NOW, lyrics to SideTab.LYRICS, lyrics to SideTab.NOW, queue to SideTab.QUEUE, lyrics to SideTab.LYRICS, side to null,
+            side to SideTab.NOW, queue to SideTab.QUEUE, queue to SideTab.NOW, side to null, queue to SideTab.QUEUE, side to null, lyrics to SideTab.LYRICS, lyrics to SideTab.NOW, side to null)) {
+            press(name); settle(1200); val what = "press ${++n}, ${str(name)}"
+            assertEquals(what, opens, motion.asideOpen)
+            val there = listOf(SidePane.TAG_NOW, SidePane.TAG_LINES, SidePane.TAG_QUEUE).filter { pane(it) != null }
+            assertEquals(what, when (opens) { null -> emptyList(); SideTab.NOW -> listOf(SidePane.TAG_NOW); SideTab.LYRICS -> listOf(SidePane.TAG_LINES); SideTab.QUEUE -> listOf(SidePane.TAG_QUEUE) }, there)
+            assertEquals("$what: what is lit", listOf(opens != null, opens == SideTab.LYRICS, opens == SideTab.QUEUE), listOf(on(side), on(lyrics), on(queue)))
+            assertEquals(what, opens != null, card() != null)
+        }
+        done()
+    }
+
+    /** Back takes away what lies over the cover, then closes the panel, before the pages go back. */
     @Test fun backShutsIt() {
         users()
         m.open(Route.Listing("좋아요 표시한 곡", "liked")); settle(1500)
         press(queue); settle(1500)
+        back(); settle(1500)
+        assertEquals("the queue first", SideTab.NOW, motion.asideOpen); assertTrue(pane(SidePane.TAG_NOW) != null); assertEquals(null, pane(SidePane.TAG_QUEUE))
         back(); settle(1500)
         assertEquals(null, motion.asideOpen); assertEquals(null, card())
         assertEquals("the page stays", 1, m.stack().size)
@@ -101,7 +128,7 @@ class SidePaneShellTest : TabletRig() {
         users()
         val names = column()!!; val foot = bar()!!; val wide = pageEnd()
         for (opens in listOf(true, false)) {
-            val b = button(lyrics); down(b.cx to b.cy); frame(2); up()
+            val b = button(if (opens) lyrics else side); down(b.cx to b.cy); frame(2); up()
             val at = ArrayList<Float>(); val ends = ArrayList<Float>()
             repeat(60) {
                 frame()
@@ -132,7 +159,7 @@ class SidePaneShellTest : TabletRig() {
         up(); settle(900)
         assertEquals("where it was let go", held, card()!!.l, 1.5f); assertEquals(w - room(), pageEnd(), 1f); assertEquals("the column", names, column()!!, 1f); assertEquals("the player", 0f, motion.open.value, 0f)
         press(lyrics); settle(1500); assertEquals("the lyrics too", held, card()!!.l, 1.5f)
-        press(lyrics); settle(1500); press(lyrics); settle(1500); assertEquals("and the next time", held, card()!!.l, 1.5f)
+        press(side); settle(1500); press(lyrics); settle(1500); assertEquals("and the next time", held, card()!!.l, 1.5f)
         drag(-500f); up(); settle(900); assertEquals("half at most", w / 2f, card()!!.l, 6f)
         drag(700f); up(); settle(900); assertEquals("a phone's lyrics at least", 300f, card()!!.w, 1.5f)
         // (near a width that shows a Canvas whole it is that; it was so near the width it had at first until 2027-01-02, [CiderMotionSideGripTest]; the finger goes about 20dp before a drag is one)
@@ -166,7 +193,7 @@ class SidePaneShellTest : TabletRig() {
             assertEquals("$tab", if (tab == SideTab.QUEUE) 1f else 0f, motion.sheet.value, 0.001f)
             motion.run(motion.open, 0f); settle(1800)
             assertEquals(tab, motion.asideOpen)
-            press(name); settle(1500)
+            press(side); settle(1500)
         }
         done()
     }
@@ -216,7 +243,9 @@ class SidePaneShellTest : TabletRig() {
         press(queue); settle(1500)
         assertEquals(true, kept.getBoolean("side_panel", false)); assertEquals("QUEUE", kept.getString("side_panel_tab", null))
         press(queue); settle(1500)
-        assertEquals(false, kept.getBoolean("side_panel", true))
+        assertEquals(true, kept.getBoolean("side_panel", false)); assertEquals("NOW", kept.getString("side_panel_tab", null))
+        press(queue); settle(1500); press(side); settle(1500)
+        assertEquals(false, kept.getBoolean("side_panel", true)); assertEquals("shut, the next time is the cover's", "NOW", kept.getString("side_panel_tab", null))
         done()
     }
 
@@ -269,7 +298,7 @@ class SidePaneShellTest : TabletRig() {
             m.back(); settle(1200); open()
             endsBeside("$name opened beside it", false)
             grip(500f); if (rows) endsBeside("$name at its narrowest", true)
-            m.back(); settle(900); press(lyrics); settle(1200)
+            m.back(); settle(900); press(side); settle(1200)
         }
         done()
     }
@@ -283,7 +312,7 @@ class SidePaneShellTest : TabletRig() {
         assertEquals("not seen", null, card()); assertEquals(null, pane(SidePane.TAG_LINES))
         press(lyrics); settle(1500)
         assertTrue(pane(SidePane.TAG_LINES) != null)
-        press(lyrics); settle(1500)
+        press(side); settle(1500)
         assertEquals(null, card()); assertEquals(null, pane(SidePane.TAG_LINES))
         done()
     }

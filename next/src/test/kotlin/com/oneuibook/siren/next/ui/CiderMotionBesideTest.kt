@@ -46,7 +46,7 @@ class CiderMotionBesideTest : SidewaysPages() {
     private fun ways(what: String, page: Set<String>, most: Int, each: (String) -> Unit = {}) {
         at(0f); settle(1500)
         for (go in listOf("open", "close")) {
-            val steps = way(page, { motion.toggleAside(SideTab.LYRICS) }) { each("$what, $go, $it") }
+            val steps = way(page, { if (go == "open") motion.toggleAside(SideTab.LYRICS) else motion.toggleSide() }) { each("$what, $go, $it") }
             println("$what, $go: ${steps.map { it.all }}; the page ${steps.mapIndexedNotNull { i, x -> i.takeIf { x.pages.isNotEmpty() } }}")
             // (at the ends the page takes its other width)
             val between = steps.drop(3).filter { it.at > 0.02f && it.at < 0.98f }
