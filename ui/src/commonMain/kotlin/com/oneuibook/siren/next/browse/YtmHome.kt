@@ -212,7 +212,7 @@ object YtmHome {
 
     @Composable
     internal fun Explore(m: BrowseModel, a: BrowseActions, padding: PaddingValues, head: ExploreHead? = null) {
-        val win = rememberWin()
+        val size = ExploreRows.cardDp(rememberWin().w)
         val ctx = LocalContext.current
         var again by remember { mutableIntStateOf(0) }
         val st = rememberFeed("explore|${account()}", again, empty = YtmFeed::isEmpty) { YtmFeeds.explore(catalog) }
@@ -224,7 +224,6 @@ object YtmHome {
                 return@PageFrame
             }
             if (f.isEmpty) { item(key = "empty") { YtmNothingCard(YtmNothing.ofFeed(f, ytmLost()), m, a) { YtmAges.clear(); again++ } }; return@PageFrame }
-            val size = ExploreRows.shelfDp(win.w).dp
             var n = 0
             // moods & genres: their own groups when YouTube Music answers them, else home's mood chips
             val groups = f.groups.ifEmpty { if (f.chips.isNotEmpty()) listOf(ctx.getString(R.string.ytm_moods) to f.chips) else emptyList() }

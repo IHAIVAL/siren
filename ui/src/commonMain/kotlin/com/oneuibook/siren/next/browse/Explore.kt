@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +43,12 @@ import org.json.JSONArray
 import java.util.Calendar
 import kotlin.math.max
 
+/** Explore's cards and its shelves' titles, dp and sp, as the place has them that shows the page. */
+class ExploreFit(val card: Float, val title: Float)
+
+/** Said by the PC, whose page is only a part of its window; null, as on the phone: the cards are by the window's width and the titles small. */
+val LocalExploreFit = staticCompositionLocalOf<ExploreFit?> { null }
+
 /**
  * Explore: many shelves of small covers on one page (user 12-01: rows, cover cards), numbered while the set is trimmed;
  * "새로 추천" draws new picks. Covers are sized for the window (user 12-02 "탐색은 앨범 크기가 작아지네").
@@ -58,6 +65,10 @@ object ExploreRows {
 
     /** Cover size: four across a wide window between its margins, else [SHELF_DP]. */
     fun shelfDp(windowW: Float): Float = max(SHELF_DP.toFloat(), (windowW - PAGE_MARGIN * 2 - 3 * (GAP_DP + 4)) / 4f)
+
+    /** The same for the page that is drawn: what [LocalExploreFit] says, where something does. */
+    @Composable
+    internal fun cardDp(windowW: Float): Dp = (LocalExploreFit.current?.card ?: shelfDp(windowW)).dp
 
     /** A genre's shelf: the records of the songs found. */
     internal fun records(songs: JSONArray?): List<BrowseItem> = Items.albumsOf(songs, 10)
@@ -123,7 +134,7 @@ typealias ExploreHead = @Composable (again: (() -> Unit)?) -> Unit
 @Composable
 fun ExplorePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: Int, head: ExploreHead? = null) {
     val ctx = LocalContext.current
-    val win = rememberWin()
+    val size = ExploreRows.cardDp(rememberWin().w)
     val profile by m.profile.collectAsState()
     val liked by m.checks.collectAsState()
     var salt by rememberSaveable { mutableIntStateOf(0) }
@@ -138,7 +149,6 @@ fun ExplorePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
                 RefreshChip { salt++ }
             }
         }
-        val size = ExploreRows.shelfDp(win.w).dp
         ExploreRows.specs(m, ctx).forEachIndexed { i, s ->
             item(key = s.key) { ExploreShelf(m, a, s, i + 1, size, refresh, salt, liked) }
         }
@@ -184,7 +194,7 @@ internal fun ExploreTitle(title: String, number: Int) {
         append(title)
     }
     BasicText(head, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 7.dp),
-        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = look.text, letterSpacing = (-0.01).em), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        style = TextStyle(fontSize = (LocalExploreFit.current?.title ?: 15f).sp, fontWeight = FontWeight.Bold, color = look.text, letterSpacing = (-0.01).em), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** Explore's card: cover (round for artists), one-line title, one-line second line (old shelfCard). */

@@ -56,6 +56,8 @@ internal object Sizes {
     const val CARD_MIN = 144f
     const val CARD_MAX = 184f
     const val CARD_GAP = 16f
+    /** A card of the explore page, which the phone has too. */
+    const val EXPLORE_CARD = 150f
     /** How many of them stand beside each other in [room] dp: as many as leave none wider than the most. */
     fun cards(room: Float): Int = kotlin.math.ceil((room + CARD_GAP) / (CARD_MAX + CARD_GAP)).toInt().coerceAtLeast(3)
     fun card(room: Float, n: Int = cards(room)): Float = ((room - (n - 1) * CARD_GAP) / n).coerceIn(96f, CARD_MAX)
