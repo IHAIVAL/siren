@@ -9,6 +9,8 @@ use siren_play::known::{Found, ListSong, RowKind, YtmRow};
 use siren_play::spotify::{Device, Heard, NO_SOUND};
 use siren_play::state::OutputKind;
 use siren_sync::Playlist;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 
 const NO: Vec<String> = Vec::new();
 
@@ -158,6 +160,45 @@ fn a_remote_shows_the_other_siren() {
     a.cast("X");
     a.pass(5_000);
     assert_eq!(a.shown().0, "local:7");
+}
+
+/// Spotify started on this device from its own app while it is another Siren's remote: whoever keeps the remote is told, once
+/// the song goes on. What the page still says when this device has just become one is no start.
+#[test]
+fn a_start_from_outside_on_a_remote_is_told() {
+    for spotify_before in [false, true] {
+        let a = App::new();
+        let told = Arc::new(AtomicU64::new(0));
+        let count = told.clone();
+        a.player.on_came_to_remote(move || {
+            count.fetch_add(1, SeqCst);
+        });
+        if spotify_before {
+            a.play_spotify("S");
+        } else {
+            a.play(file(7));
+        }
+        a.pass(30_000);
+        a.rig.w().remote = true;
+        a.store.show(|s| {
+            let mut s = s.clone();
+            s.output.kind = OutputKind::Siren;
+            s
+        });
+        a.player.run(|b| b.phone_given_away());
+        a.spotify.pause_own();
+        a.pass(30_000);
+        assert_eq!(told.load(SeqCst), 0, "{spotify_before}");
+        a.cast("X");
+        a.pass(5_000);
+        assert_eq!(told.load(SeqCst), 1, "{spotify_before}");
+        // (the remote ends, and Spotify takes the player)
+        a.rig.w().remote = false;
+        a.store.unshow(|s| s.output.kind = OutputKind::ThisPhone);
+        a.player.run(|b| b.spotify_came());
+        a.pass(2_000);
+        a.only_spotify("X");
+    }
 }
 
 /// The app's own play, Spotify slow to start it, and a song of the phone tapped meanwhile: the last one tapped plays.

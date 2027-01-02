@@ -88,6 +88,7 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
             val e = ArrayList<MenuEntry>()
             e += menuHead(str(R.string.pc_devices))
             e += MenuEntry(str(R.string.pc_this), glyph = Glyph.DEVICE_PC, checked = !out.elsewhere, checkable = true) { app.toThisPc() }
+            link.kept.takeIf { it.isNotEmpty() }?.let { e += MenuEntry(str(R.string.link_own_again, it), BIcon.BACK) { link.ownAgain() } }
             val paired = link.on && link.paired()
             // (Spotify's app on this PC is this PC)
             val there = devices.orEmpty().filter { !app.device.owns(it.id) && !Pc.isHere(it.name, it.type) }

@@ -148,6 +148,8 @@ pub struct Siren {
     app: Mutex<Option<Arc<App>>>,
     changed: AtomicBool,
     awake: AtomicBool,
+    /// Its app is not on the screen.
+    in_pocket: AtomicBool,
 }
 
 /// What a device shows.
@@ -196,6 +198,7 @@ impl World {
             app: Mutex::new(None),
             changed: AtomicBool::new(false),
             awake: AtomicBool::new(false),
+            in_pocket: AtomicBool::new(false),
         });
         self.devices.lock().unwrap().push(d.clone());
         d.starts();
@@ -640,6 +643,19 @@ impl Siren {
         self.w().settle();
     }
 
+    /// Its app is off the screen, or on it again.
+    pub fn in_pocket(&self, is: bool) {
+        self.in_pocket.store(is, SeqCst);
+        self.app().link.start();
+        self.w().settle();
+    }
+
+    /// What played on it before it followed another device plays on.
+    pub fn own_again(&self) {
+        self.app().link.own_again();
+        self.w().settle();
+    }
+
     pub fn is_remote(&self) -> bool {
         self.app().link.is_remote()
     }
@@ -972,7 +988,7 @@ impl siren_link::link::Shell for Of {
         true
     }
     fn on_screen(&self) -> bool {
-        true
+        !self.d().in_pocket.load(SeqCst)
     }
     fn listens(&self) -> bool {
         false

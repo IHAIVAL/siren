@@ -39,6 +39,8 @@ class PhoneLossless(
         /** This phone's own player of Spotify is the one that plays there, or would go on. */
         val here: Boolean
         val playing: Boolean
+        /** Another of the user's Sirens plays: the end of a call here does not take the playback from it. */
+        val othersPlay: Boolean get() = false
         /** It stops at once, or goes on: as when the user's own hand does it. */
         fun pause()
         fun play()
@@ -156,7 +158,7 @@ class PhoneLossless(
             LocalPlayback.LOSS, LocalPlayback.LOSS_TRANSIENT -> {
                 if (plays && a.here) { a.pause(); paused = change == LocalPlayback.LOSS_TRANSIENT } else if (change == LocalPlayback.LOSS) paused = false
             }
-            LocalPlayback.GAIN -> if (paused && a.here && !a.playing && prefs.getBoolean(LocalPlayback.PREF_RESUME, true)) { paused = false; a.play() }
+            LocalPlayback.GAIN -> if (a.othersPlay) paused = false else if (paused && a.here && !a.playing && prefs.getBoolean(LocalPlayback.PREF_RESUME, true)) { paused = false; a.play() }
         }
     }
 

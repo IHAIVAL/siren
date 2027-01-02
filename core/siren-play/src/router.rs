@@ -1,11 +1,11 @@
 //! The one way to the players' commands, whichever source has the song. Starting one source lets the other go, so two never
 //! sound together. While this device is another Siren's remote, the buttons and the new plays go to that device.
 
-use crate::Brain;
 use crate::came::Order;
 use crate::host::Far;
 use crate::song::PhoneSong;
 use crate::stand_in::BACK_TO_START_MS;
+use crate::{Brain, hold};
 use std::sync::Arc;
 use std::sync::atomic::Ordering::AcqRel;
 
@@ -241,9 +241,17 @@ impl Brain {
 
     /// Spotify was started on this device from another one while this device's own player had the song: its song stops as it
     /// does for a play asked here, and Spotify, which plays already, takes the player.
-    pub(crate) fn spotify_came(&mut self) {
+    pub fn spotify_came(&mut self) {
         let Some(s) = self.book.spotify.clone() else { return };
-        if self.book.host.remote() || !s.yielded() {
+        if self.book.host.remote() {
+            let told = hold(&self.seen.came_to_remote).clone();
+            if let Some(f) = told {
+                f();
+            }
+            return;
+        }
+        if !s.yielded() {
+            s.show_player();
             return;
         }
         self.shared_clear();

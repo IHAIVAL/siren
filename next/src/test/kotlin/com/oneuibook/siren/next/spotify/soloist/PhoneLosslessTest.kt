@@ -47,6 +47,7 @@ class PhoneLosslessTest {
     private val hand = mutableListOf<String>()
     private var here = true
     private var playing = false
+    private var othersPlay = false
     private val came = mutableListOf<String>()
     private val told = mutableListOf<String>()
     private val goesOn = mutableListOf<Boolean>()
@@ -54,6 +55,7 @@ class PhoneLosslessTest {
         lossless.tells(object : PhoneLossless.App {
             override val here get() = this@PhoneLosslessTest.here
             override val playing get() = this@PhoneLosslessTest.playing
+            override val othersPlay get() = this@PhoneLosslessTest.othersPlay
             override fun pause() { hand += "pause" }
             override fun play() { hand += "play" }
             override fun came(song: String, lossless: Boolean) { came += "$song $lossless" }
@@ -198,6 +200,19 @@ class PhoneLosslessTest {
         assertEquals("a call that gives the sound to nobody", 5, hand.size)
         changed(-3)
         assertEquals("a short word over it: Android turns it down", 5, hand.size)
+    }
+
+    /** User 01-02 on two devices that play for themselves: the phone began while the tablet was in a call. */
+    @Test fun `the end of a call does not take the playback back from another Siren`() {
+        val p = ready()
+        p.plays("a"); last("a plays")
+        changed(LocalPlayback.LOSS_TRANSIENT)
+        p.plays("a", status = "paused"); last("a stands")
+        othersPlay = true
+        changed(LocalPlayback.GAIN)
+        othersPlay = false
+        changed(LocalPlayback.GAIN)
+        assertEquals(listOf("pause"), hand)
     }
 
     @Test fun `a pause the user made himself is not undone when another's sound ends`() {
