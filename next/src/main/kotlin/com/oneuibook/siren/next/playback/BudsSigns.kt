@@ -20,6 +20,9 @@ object BudsSigns {
     private var open = false
     private var front = false
 
+    /** The session's service is in the foreground, so Android lets the app run on: while it plays, and for a while after. */
+    val inFront: Boolean get() = front
+
     /** What the session says now, in words; null: there is none. */
     val sessionNow: String? get() = if (open) said else null
 

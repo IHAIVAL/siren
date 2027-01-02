@@ -23,6 +23,15 @@ interface LinkHost {
     val awake: Boolean
     /** The user has it before them, so the others should find it. */
     val onScreen: Boolean
+    /**
+     * The system lets the app run on though nobody uses it, so the link stays on for the user's other devices: [stayOn]'s doing, or a
+     * pause not long ago.
+     */
+    val stays: Boolean get() = false
+    /** The user wants this device in reach while nobody uses it ([Link.PREF_STAYS]), or no longer. Asked again each time the app comes on screen. */
+    fun stayOn(want: Boolean) {}
+    /** Another device reads a song here: this one is not to fall asleep in the middle of it. From any thread. */
+    fun lending() {}
     /** Others may dial this device: it opens a port and is announced. False: it does all the dialling itself. */
     val listens: Boolean
     /** This device's address on the local network, for the user to type on another device; null: it is on none. */

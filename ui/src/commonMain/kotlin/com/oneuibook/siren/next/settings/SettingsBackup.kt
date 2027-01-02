@@ -66,6 +66,8 @@ class SettingsBackup(
             "link_friends", "link_met", "link_synced", "link_places",
             // whether this PC waits for others to come to it (it opens a port, and Windows asks about that)
             "link_listen",
+            // whether this phone is in reach while nobody uses it (a notification stays, and it costs battery)
+            "link_stays",
             // whether this device looks as the others do, and when each look was set here
             LookShare.PREF, LookShare.TIMES,
             // the queue it played last and what was heard on it (a song of the phone is a number that is another song elsewhere)

@@ -137,7 +137,7 @@ private fun LinkOn(m: BrowseModel, link: Link, peers: List<Peer>, changed: () ->
             GroupRow(stringResource(R.string.link_address), BIcon.LINK, address) {}
         }
     }
-    if (paired) { Devices(link, peers); Parcels(link); SyncRows(peers.isNotEmpty()); LooksToo(); LinkShareNote() }
+    if (paired) { Devices(link, peers); Stays(link); Parcels(link); SyncRows(peers.isNotEmpty()); LooksToo(); LinkShareNote() }
     val problem by link.problems.collectAsState()
     if (problem.startsWith(Link.CLOCK)) Caption(stringResource(R.string.link_problem_clock))
     else if (problem.isNotEmpty()) Caption(stringResource(R.string.link_problem, problem))
@@ -230,6 +230,14 @@ internal fun linkValue(link: Link): String {
 }
 
 private const val REQUEST_LOCAL_NETWORK = 7341
+
+/** Whether the other devices reach this one while nobody uses it (off at first: a notification stays). */
+@Composable
+private fun Stays(link: Link) {
+    val on by link.staying.collectAsState()
+    Group(null) { Toggle(BIcon.DEVICE, stringResource(R.string.link_stays), on, link::setStays) }
+    Caption(stringResource(R.string.link_stays_note))
+}
 
 /** Whether the look is kept the same too (off at first). */
 @Composable

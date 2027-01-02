@@ -65,6 +65,7 @@ class OldAndNewTest {
         override fun wake() { work += { link.work() } }
         override fun allowed() = secret != null
         override fun onScreen() = true
+        override fun stays() = false
         override fun listens() = true
         override fun about() = About("Z Fold6", "FOLDABLE", "3.11.0", "", "")
         override fun spotifyQuality() = null

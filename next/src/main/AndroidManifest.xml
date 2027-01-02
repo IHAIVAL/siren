@@ -21,6 +21,11 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- "쓰지 않을 때도 연결" (link/StayOn.kt), off until the user switches it on. Both are given at install, without a question. The
+         second is not used: Android wants an app with a connectedDevice service to hold one of a list of permissions beside the
+         first, and the Bluetooth ones above may be refused -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Settings > update: installs a newer Siren Next after checking its package name and signing certificate -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -147,6 +152,11 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".link.StayOn"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
 
         <!-- Android 16 and later: the device this phone is the remote of, by name in the media card and the Now Bar
              (output/RemoteRoute.kt). SELF_SCAN_ONLY: bound only while Siren itself looks for routes or has one -->

@@ -704,6 +704,7 @@ object SelfTest {
         sb.append("looking on the Wi-Fi: ").append(l.running.value).append(", found: ").append(peers.size)
             .append(peers.joinToString("") { p -> "\n  " + p.form + " app " + p.app + (if (p.playing) " (playing)" else "") + (p.sounds?.let { " tells its Spotify quality: " + it.quality.codec } ?: "") }).append('\n')
         sb.append("remote of another Siren: ").append(remote)
+        if (l.stays) sb.append("\nin reach while nobody uses it: on, its service ").append(if (com.oneuibook.siren.next.link.StayOn.up) "runs" else "does not run")
         if (problem.isNotEmpty()) sb.append("\nnetwork problem: ").append(problem)
         sb.append('\n').append(l.handover.line())
         // (who began last and who followed: two devices each on a song of its own, or moving it between them, show here)

@@ -9,6 +9,8 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.MediaStore
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.core.ffi.KeptFile
@@ -19,7 +21,9 @@ import com.oneuibook.siren.next.local.LocalArt
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.output.DeviceForm
 import com.oneuibook.siren.next.output.of
+import com.oneuibook.siren.next.playback.BudsSigns
 import com.oneuibook.siren.next.playback.PlayerVolume
+import com.oneuibook.siren.next.playback.RemoteCard
 import com.oneuibook.siren.next.spotify.DeviceNames
 import com.oneuibook.siren.next.spotify.localDeviceName
 import java.net.Inet4Address
@@ -32,6 +36,14 @@ private class PhoneLink(private val app: SirenApp) : LinkHost {
     override val spotifyName get() = app.spotify.ownName
     override val awake get() = app.dormant.awake
     override val onScreen get() = app.onScreen
+    // (after a pause Media3 keeps the session's service for [RemoteCard.PAUSED_MS], by a timer that stands still while the phone sleeps: counted here)
+    override val stays get() = StayOn.up || BudsSigns.inFront &&
+        SystemClock.elapsedRealtime() - app.store.value.playback.reportedAtMs < RemoteCard.PAUSED_MS
+    override fun stayOn(want: Boolean) = StayOn.look(app, want)
+    private val awakeToLend by lazy {
+        app.getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "siren:lend")?.apply { setReferenceCounted(false) }
+    }
+    override fun lending() { runCatching { awakeToLend?.acquire(LEND_MS) } }
     override val listens get() = true
     override val address: InetAddress? get() {
         val cm = app.getSystemService(ConnectivityManager::class.java) ?: return null
@@ -67,6 +79,9 @@ private class PhoneLink(private val app: SirenApp) : LinkHost {
     override val handover: HandoverHost = PhoneHandover(app)
     override fun names(core: () -> SirenLink, taken: () -> Unit) = Nearby(app, app.main, core, taken)
 }
+
+/** Long enough for a song's file to go over the Wi-Fi; the next song asks anew. */
+private const val LEND_MS = 20_000L
 
 fun Link(app: SirenApp): Link = Link(app, PhoneLink(app))
 

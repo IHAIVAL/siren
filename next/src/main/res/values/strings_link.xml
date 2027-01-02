@@ -76,6 +76,12 @@
     <string name="link_covers_full">Your covers are over 1 GB together, so %1$d could not come. Remove some in Settings > Storage and they will.</string>
     <!-- 다른 기기에 있는 곡 듣기, 곡 파일 보내기 (L4) -->
     <string name="link_song_away">%1$s can\'t be reached, so its songs can\'t play here. Both devices need the same Wi-Fi with Siren open.</string>
+    <string name="link_song_away_phone">%1$s can\'t be reached. Open Siren there, or turn on \"Stay connected when idle\" there.</string>
+    <string name="link_stays">Stay connected when idle</string>
+    <string name="link_stays_note">Your other devices can play the song files on this one even while Siren is off the screen and not playing. A notification stays while this is on, and it uses more battery. After restarting this device, open Siren once.</string>
+    <string name="link_stays_on">Staying connected to your devices</string>
+    <string name="link_stays_on_note">Songs on this device can play on your other devices.</string>
+    <string name="link_stays_off">Turn off</string>
     <string name="link_song_failed">This song on %1$s couldn\'t be played. The file may be gone from there, or be in a format this device can\'t play.</string>
     <string name="link_song_held">The connection to %1$s was lost, so the song paused here. Press ▶ to go on once it is back.</string>
     <string name="lent_song">Song on your other device</string>

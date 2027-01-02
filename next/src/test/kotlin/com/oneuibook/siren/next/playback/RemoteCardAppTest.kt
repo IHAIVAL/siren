@@ -148,8 +148,10 @@ class RemoteCardAppTest {
     @Test fun itsPermissionsAreGone() {
         val asked = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions!!.toSet()
         assertTrue("$asked", "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" in asked)
-        for (p in listOf("FOREGROUND_SERVICE_CONNECTED_DEVICE", "CHANGE_NETWORK_STATE", "POST_PROMOTED_NOTIFICATIONS")) assertFalse(p, "android.permission.$p" in asked)
-        val services = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_SERVICES).services!!.map { it.name }
-        assertTrue(services.none { "RemoteCard" in it })
+        for (p in listOf("CHANGE_NETWORK_STATE", "POST_PROMOTED_NOTIFICATIONS")) assertFalse(p, "android.permission.$p" in asked)
+        val services = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_SERVICES).services!!
+        assertTrue(services.none { "RemoteCard" in it.name })
+        // (its kind of service came back 01-02 for one thing alone: staying in reach, which is off until it is switched on)
+        assertEquals(listOf(com.oneuibook.siren.next.link.StayOn::class.java.name), services.filter { it.foregroundServiceType and android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE != 0 }.map { it.name })
     }
 }

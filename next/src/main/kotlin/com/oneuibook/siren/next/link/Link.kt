@@ -134,7 +134,18 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
 
     fun setOn(v: Boolean) {
         prefs.edit().putBoolean(PREF_ON, v).apply()
-        if (v) wake() else core.stop()
+        if (v) wake() else { core.stop(); host.stayOn(false) }
+    }
+
+    /** "쓰지 않을 때도 연결": the user's other devices reach this one, and the song files on it, while Siren is neither on screen nor playing. */
+    val stays: Boolean get() = staying.value
+    /** [stays], for the page that shows it: the notification switches it off too. */
+    val staying: StateFlow<Boolean> get() = stayingNow
+    private val stayingNow by lazy { MutableStateFlow(prefs.getBoolean(PREF_STAYS, false)) }
+    fun setStays(v: Boolean) {
+        prefs.edit().putBoolean(PREF_STAYS, v).apply()
+        stayingNow.value = v
+        wake()
     }
 
     fun setName(n: String) {
@@ -223,11 +234,16 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     fun tellOfMe() = core.stateChanged()
 
     /** The app came on screen, something started playing, a setting changed: start if wanted; stop later if not. */
-    fun wake() = core.start()
+    fun wake() {
+        host.stayOn(stays && on && permitted() && paired())
+        core.start()
+    }
+    /** The system lets the app run on, or no longer ([LinkHost.stayOn]). */
+    internal fun staysOn() = core.start()
     /** A song on its way to or from another device, or a pairing going on. */
     val busy: Boolean get() = core.now().busy
     /** The app goes to sleep (rest/Dormant): off the Wi-Fi now, not a minute later. */
-    fun rest() = core.stop()
+    fun rest() { core.stop(); host.stayOn(false) }
 
     // ---------------------------------------------------------------- handing over
 
@@ -301,19 +317,25 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     fun lenderName(s: LocalSong): String? = s.lender?.let(::nameOf)
 
     private fun nameOf(id: String): String? =
-        peers.value.firstOrNull { it.id == id }?.name ?: lent.nameOf(id) ?: known.all.value.firstOrNull { it.id == id }?.name
+        peers.value.firstOrNull { it.id == id }?.name ?: lent.nameOf(id) ?: known.all.value.firstOrNull { it.id == id }?.name ?: known.met.value.firstOrNull { it.id == id }?.name
 
     /** [s] can't be had: its device is not in reach. True: said; false: it is no other device's song. */
     fun sayAway(s: LocalSong): Boolean {
         if (s.lender == null) return false
-        val name = lenderName(s) ?: app.getString(R.string.sig_away_other)
         // (the queue's end after a song that did not open: one word for both)
         val now = SystemClock.elapsedRealtime()
-        if (now - saidAway > AWAY_MS) say(app.getString(R.string.link_song_away, name))
+        if (now - saidAway > AWAY_MS) say(away(s.lender))
         saidAway = now
         return true
     }
     private var saidAway = -AWAY_MS
+
+    /** The song is on the device [id], which is not in reach. A phone or tablet rests when nobody uses it: what helps is done there. */
+    private fun away(id: String?): String {
+        val name = id?.let(::nameOf) ?: app.getString(R.string.sig_away_other)
+        val form = id?.let { i -> known.met.value.firstOrNull { it.id == i }?.form ?: known.all.value.firstOrNull { it.id == i }?.form }
+        return app.getString(if (form == null || form == "PC") R.string.link_song_away else R.string.link_song_away_phone, name)
+    }
 
     /** The song [id] of a device in reach did not play here: it has no such file any more, or this one can't read it. False: it is no other device's song. */
     fun sayFailed(id: String): Boolean {
@@ -381,6 +403,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
 
         override fun allowed() = host.awake && on && paired() && permitted()
         override fun onScreen() = host.onScreen
+        override fun stays() = host.stays
         override fun listens() = host.listens
         override fun about() = About(name().wire(), host.form.name, BuildConfig.VERSION_NAME, host.spotifyDevice.wire(), host.spotifyName.wire())
         override fun spotifyQuality() = Quality.ofSpotify()?.core()
@@ -414,7 +437,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             is LinkNote.Lost -> app.getString(R.string.link_lost, n.name)
             is LinkNote.CameBack -> app.getString(R.string.link_came_back, n.name)
             is LinkNote.NotThere -> app.getString(R.string.link_not_there, n.name)
-            is LinkNote.AwayThere -> app.getString(R.string.link_song_away, nameOf(n.owner) ?: app.getString(R.string.sig_away_other))
+            is LinkNote.AwayThere -> away(n.owner)
             is LinkNote.Added -> app.getString(if (n.next) R.string.play_next_added else R.string.added_to_queue)
             is LinkNote.NotAdded -> app.getString(R.string.link_not_added, n.name)
             is LinkNote.NeedsNew -> app.getString(R.string.link_needs_new, n.name)
@@ -463,7 +486,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         }
         /** The same when it is a file of this device's own: nothing else is lent. */
         private fun ownSong(id: String): LocalSong? = songHere(id)?.takeIf(LocalSong::own)
-        override fun lend(id: String) = ownSong(id)?.let { runCatching { host.file(it) }.getOrNull() }
+        override fun lend(id: String) = ownSong(id)?.also { host.lending() }?.let { runCatching { host.file(it) }.getOrNull() }
         override fun lendWords(id: String) = ownSong(id)?.let { runCatching { host.words(it) }.getOrNull() }?.wire()
         override fun lendArt(id: String): ByteArray? = ownSong(id)?.let { s ->
             runCatching {
@@ -489,6 +512,8 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
 
     companion object {
         const val PREF_ON = "link_on"
+        /** Off until the user switches it on: it keeps a notification and the Wi-Fi in use. */
+        const val PREF_STAYS = "link_stays"
         const val PREF_CODE = "link_code"
         /** 2.9.5: the group secret, Base64, in [SecureVault] only. */
         const val PREF_SECRET = "link_secret"
