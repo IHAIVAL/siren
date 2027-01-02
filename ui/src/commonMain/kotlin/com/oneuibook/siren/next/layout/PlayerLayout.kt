@@ -438,7 +438,7 @@ object Layout {
         val kind = WindowKind.of(win)
         val full = win.box
         // (over the whole window a wide cover stands whole where there is the room, as the song's video does)
-        val inWhole = VideoPlace.roomy(video, wholeRoom(kind, win, p))
+        val inWhole = VideoPlace.roomy(video, wholeRoom(WindowKind.whole(win), win, p))
         if (!kind.split) {
             val form = WindowKind.whole(win)
             return content(form, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = inWhole).copy(kind = kind, pages = null)

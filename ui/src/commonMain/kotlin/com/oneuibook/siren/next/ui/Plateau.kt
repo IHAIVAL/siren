@@ -436,7 +436,7 @@ fun Plateau(
         Label(artistText, { artistShown }, { fg().copy(alpha = if (!bare) 0.7f else BareInk.ARTIST) }, shadow, mark = "artist", onTap = actions::artist, words = words)
         // (old elapsed / remain: Ui.medium)
         // (one row with its short bar: both times against the bar's ends)
-        val wide by live { line && shape.line { if (it.wide) 1f else 0f } >= 0.5f }
+        val wide by live { line && shape.line { if (it.line == PlateauRows.Line.SHORT) 1f else 0f } >= 0.5f }
         Label(time(pos), { rows[Part.ELAPSED] }, small, shadow, align = if (wide) TextAlign.End else TextAlign.Start, weight = FontWeight.Medium)
         // (old FoldBar's time: Ui.regular)
         // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
@@ -460,7 +460,7 @@ fun Plateau(
             val t = title.box
             // (only a button on the title's own row: the raised block's ＋ stands on the row of ⏯ under the title's middle)
             // (nor in the wide row, where they stand level with the five; between the two as far as it is)
-            val own = if (line) 1f - shape.line { f -> if (f.wide) 1f else 0f } else if (kotlin.math.abs(b.cy - t.cy) > t.h / 4) 0f else 1f
+            val own = if (line) 1f - shape.line { f -> if (f.line == PlateauRows.Line.SHORT) 1f else 0f } else if (kotlin.math.abs(b.cy - t.cy) > t.h / 4) 0f else 1f
             return if (own <= 0f) it else it.copy(box = b.offset(0f, own * inkDrop * title.scale * title.alpha.coerceIn(0f, 1f)))
         }
         if (line) {

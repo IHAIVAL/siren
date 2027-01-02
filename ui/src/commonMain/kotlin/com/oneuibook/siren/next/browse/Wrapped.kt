@@ -67,7 +67,7 @@ fun WrappedPill() {
     Row(Modifier.height(32.dp).pressable(Press.BUTTON, { Wrapped.openApp(ctx) }).semantics { contentDescription = "$label $year" }
         .background(Brush.linearGradient(listOf(Wrapped.colors[0], Wrapped.colors[1], Wrapped.colors[2]), start = Offset(0f, Float.POSITIVE_INFINITY), end = Offset(Float.POSITIVE_INFINITY, 0f)), androidx.compose.foundation.shape.CircleShape)
         .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        BasicText(label, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White), maxLines = 1)
+        BasicText(label, Modifier.weight(1f, fill = false), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         BasicText("$year", Modifier.padding(start = 5.dp), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color.White), maxLines = 1)
     }
 }

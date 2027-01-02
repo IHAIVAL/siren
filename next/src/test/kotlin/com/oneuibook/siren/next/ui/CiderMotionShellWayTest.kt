@@ -11,8 +11,9 @@ import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.ci.Conditions
 import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.PlateauRows
+import com.oneuibook.siren.next.layout.PcView
 import com.oneuibook.siren.next.settings.Ground
-import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.settings.pcView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -34,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "ko-w1400dp-h1400dp-night-mdpi")
 class CiderMotionShellWayTest : TabletRig() {
     private fun animations(on: Boolean) { Settings.Global.putFloat(org.robolectric.RuntimeEnvironment.getApplication().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, if (on) 1f else 0f) }
-    @After fun asItWas() { Looks.set(m.prefs, Looks.FOLD_COLUMN, false); animations(true) }
+    @After fun asItWas() { pcView(m.prefs, null); animations(true) }
 
     private val side = 1400f to 876f
     private fun whole() { frame(); root(act.window.decorView)!!.measureAndLayoutForTest() }
@@ -118,7 +119,7 @@ class CiderMotionShellWayTest : TabletRig() {
         settle(600); assertEquals("$what: at rest", l.last().toString(), Bar().toString()); assertEquals("$what: $l", if (wide) PlateauRows.WIDE_KEYS else PlateauRows.LINE_KEYS, l.last().play.cy - row().t, 1f)
     }
 
-    /** The play bar's long seek bar and its short one ([PlateauRows.lineWide]): a window drawn over 1000dp goes from the one to the other in the same quarter of a second, in small steps, and a margin past it. */
+    /** The play bar's long seek bar and its short one ([PlateauRows.lineOf]): a window drawn over 1000dp goes from the one to the other in the same quarter of a second, in small steps, and a margin past it. */
     @Test fun thePlayBarOverItsBorder() {
         tablet()
         over("as it stands", 1030f, true, false); over("held", 990f, true, false); over("narrower", 960f, false, true); over("held below", 1010f, false, false); over("wider", 1030f, true, true)
@@ -127,13 +128,23 @@ class CiderMotionShellWayTest : TabletRig() {
 
     /** The user's own switch for it, on an unfolded foldable. */
     @Test fun theSwitch() {
-        becomes(null, 933f to 704f); boot(933f, 704f); device("wide_fold", 933f, 704f); Ground.set(m.prefs, Ground.NONE); Looks.set(m.prefs, Looks.FOLD_COLUMN, false)
+        becomes(null, 933f to 704f); boot(933f, 704f); device("wide_fold", 933f, 704f); Ground.set(m.prefs, Ground.NONE); pcView(m.prefs, null)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; m.select(Tab.HOME); settle(900); motion.back(true); settle(1200)
-        way("on", { Looks.set(m.prefs, Looks.FOLD_COLUMN, true) }); assertEquals(LibraryColumn.NAMED_W, column()!!, 0.5f)
-        way("off", { Looks.set(m.prefs, Looks.FOLD_COLUMN, false) }); assertNull(column())
+        way("on", { pcView(m.prefs, PcView.AUTO) }); assertEquals(LibraryColumn.NAMED_W, column()!!, 0.5f)
+        way("off", { pcView(m.prefs, null) }); assertNull(column())
         // (folded with it: the system's own way)
-        Looks.set(m.prefs, Looks.FOLD_COLUMN, true); settle(1200); assertNotNull(column())
+        pcView(m.prefs, PcView.AUTO); settle(1200); assertNotNull(column())
         atOnce("folded", 475f to 751f, 475f to 751f); assertNull(column()); atOnce("unfolded", 933f to 704f, 933f to 704f); assertNotNull(column())
+        done()
+    }
+
+    /** "PC 보기" on a foldable held upright, where only [PcView.ALWAYS] has it: each choice comes in the same way, and the page stays. */
+    @Test fun theThreeChoices() {
+        becomes(null, 704f to 933f); boot(704f, 933f); device("wide_fold", 704f, 933f); Ground.set(m.prefs, Ground.NONE); pcView(m.prefs, null)
+        app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; m.select(Tab.HOME); settle(900); motion.back(true); settle(1200); assertNull(column())
+        way("always", { pcView(m.prefs, PcView.ALWAYS) }); assertEquals(LibraryColumn.NAMED_W, column()!!, 0.5f); assertTrue("no volume", boxes(TAG_VOLUME).none { row().contains(it) })
+        way("auto", { pcView(m.prefs, PcView.AUTO) }); assertNull(column())
+        way("always again", { pcView(m.prefs, PcView.ALWAYS) }); way("off", { pcView(m.prefs, PcView.OFF) }); assertNull(column())
         done()
     }
 

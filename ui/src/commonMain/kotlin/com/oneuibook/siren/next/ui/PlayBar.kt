@@ -69,12 +69,11 @@ internal object PlayBar {
     const val ROUND = 26f
     /** How long it takes to come with the first song. */
     const val COMES_MS = 280
-    /** The row, with [times] dp for each of its times, and [wide]: with its short seek bar. */
-    private fun form(times: Float, wide: Boolean) = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times, wide = wide)
-    private val LONG = form(PlateauRows.LINE_TIMES, false)
-    private val WIDE = form(PlateauRows.LINE_TIMES, true)
-    /** The one of the two the window [win] has: as the shell has decided ([WindowSpec.lineWide]), else as its width says. */
-    fun form(win: WindowSpec): PlateauRows.Form = if (win.lineWide ?: PlateauRows.lineWide(win.w)) WIDE else LONG
+    /** The row in its three forms, with [times] dp for each of its times. */
+    private fun forms(times: Float) = PlateauRows.Line.entries.map { PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times, line = it) }
+    private val FORMS = forms(PlateauRows.LINE_TIMES)
+    /** The one the window [win] has: as the shell has decided ([WindowSpec.line]), else as its width says. */
+    fun form(win: WindowSpec): PlateauRows.Form = FORMS[(win.line ?: PlateauRows.lineOf(win.w)).ordinal]
     /** The buttons of the row, which do their work here; anywhere else a press opens [SidePane] at what plays, and a pull up the player. */
     private val STAYS = listOf(PlateauRows.Part.WORDS, PlateauRows.Part.QUEUE, PlateauRows.Part.ACTIONS, PlateauRows.Part.MORE, PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY,
         PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT, PlateauRows.Part.BAR, PlateauRows.Part.VOLUME, PlateauRows.Part.QUALITY, PlateauRows.Part.DEVICE)
@@ -121,9 +120,7 @@ internal object PlayBar {
                         /** How far it has risen from under the window's foot, 0 .. 1 ([ShellWay]). */ risen: () -> Float = { 1f },
                         /** It is on its way out of a window that has it no more, whatever the player does there. */ goes: Boolean = false,
                         /** The window is the one it was, made another size at most ([ShellWay.window]), and things move: its other form comes as a way. */ glides: Boolean = false) {
-        val wide = form(win).wide
-        val way = remember { LineWay(wide) }
-        way.to(wide, glides)
+        val way = form(win).line.let { line -> remember { LineWay(line) }.also { it.to(line, glides) } }
         way.Runs()
         val open = remember(motion, goes) { if (goes) ({ 0f }) else ({ motion.open.value }) }
         val down = remember(open) { { open() < Layout.BAR_TEXT_GONE } }
@@ -158,7 +155,7 @@ internal object PlayBar {
         val times = remember(ends, dens, measurer) {
             maxOf(PlateauRows.LINE_TIMES, measurer.measure(ends, TextStyle(fontSize = PlateauRows.LINE_TIMES_SP.sp, fontWeight = FontWeight.Medium), maxLines = 1).size.width / dens.density + 2f)
         }
-        val long = remember(times) { form(times, false) }; val short = remember(times) { form(times, true) }
+        val forms = remember(times) { forms(times) }
         val hand = Modifier.pointerInput(win) {
             awaitEachGesture {
                 val at = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
@@ -189,7 +186,7 @@ internal object PlayBar {
                 WhileSeen(down, Modifier.fillMaxSize()) {
                     Box(fades) {
                         CompositionLocalProvider(LocalUnseen provides { !down() }, LocalAnchorsOf provides TAG, LocalInk provides look.text) {
-                            Plateau(shown, { PlateauAt(LBox(0f, 0f, b.w, b.h), form = long, formTo = short, formK = way.k()) }, out, does, look.dark, onFoldTap = { motion.toggleAside(SideTab.NOW) },
+                            Plateau(shown, { PlateauAt(LBox(0f, 0f, b.w, b.h), form = forms[way.from.ordinal], formTo = forms[way.line.ordinal], formK = way.k()) }, out, does, look.dark, onFoldTap = { motion.toggleAside(SideTab.NOW) },
                                 panel = motion.asideOpen?.panel, face = false, bare = false, accent = PlayerAccent.animated(app.browse.app, true, look.dark, s.palette.corners.firstOrNull() ?: 0),
                                 cover = { m -> ArtPicture(picture, m, RoundedCornerShape(12.dp), rim = true) })
                             // (the row is pressed by where it is free; its cover stands for that)
@@ -203,27 +200,29 @@ internal object PlayBar {
     }
 
     /**
-     * The row's way from its long seek bar (0) to the short one (1) and back, as its window is made another size over that border ([PlateauRows.lineWide]): a quarter of a
-     * second, in which every part goes from its place in the one to that in the other. Folded, unfolded or turned, it is there at once.
+     * The row's way from one of its forms to another, as its window is made another size over the border between them ([PlateauRows.lineOf]): a quarter of a second, in
+     * which every part goes from its place in the one to that in the other. Folded, unfolded or turned, it is there at once.
      */
-    private class LineWay(first: Boolean) {
-        private var wide by mutableStateOf(first)
-        private var at by mutableStateOf(Animatable(0f))
-        private var going by mutableStateOf(false)
+    private class LineWay(first: PlateauRows.Line) {
+        /** The form it has or is going to, and the one it comes [from]. */
+        var line by mutableStateOf(first)
+            private set
+        var from by mutableStateOf(first)
+            private set
+        private var at by mutableStateOf(Animatable(1f))
         private var count by mutableIntStateOf(0)
-        fun k(): Float = if (going) at.value.coerceIn(0f, 1f) else if (wide) 1f else 0f
-        fun to(now: Boolean, glides: Boolean) = Snapshot.withoutReadObservation {
-            if (now == wide) { if (!glides && going) going = false }
-            else { val from = k(); wide = now; if (glides) { at = Animatable(from); going = true; count++ } else going = false }
-        }
-        @Composable
-        fun Runs() {
-            LaunchedEffect(count) {
-                if (!going) return@LaunchedEffect
-                at.animateTo(if (wide) 1f else 0f, ColumnFold.WAY)
-                going = false
+        fun k(): Float = at.value.coerceIn(0f, 1f)
+        fun to(now: PlateauRows.Line, glides: Boolean) = Snapshot.withoutReadObservation {
+            if (now == line) { if (!glides && at.value < 1f) at = Animatable(1f) }
+            else {
+                // (turned round on its way: from where it is. To the third one it goes from the one it is nearer)
+                val k = k(); val back = now == from
+                from = if (back || k >= 0.5f) line else from
+                line = now; at = Animatable(if (!glides) 1f else if (back) 1f - k else 0f); count++
             }
         }
+        @Composable
+        fun Runs() { LaunchedEffect(count) { if (at.value < 1f) at.animateTo(1f, ColumnFold.WAY) } }
     }
 
     /** A tapped YouTube Music song still being opened shows at once, over the one that plays on, as on the music's bar. */

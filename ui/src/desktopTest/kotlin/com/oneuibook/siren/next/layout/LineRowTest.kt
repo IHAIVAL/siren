@@ -9,8 +9,8 @@ import org.junit.Test
 
 /** The plateau in one row, along a tablet's foot, and the player that grows out of it over the whole window. */
 class LineRowTest {
-    /** The form of a row [w] wide: its window is 8dp wider on each side, and that says which of the two it is. */
-    private fun form(w: Float, times: Float) = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times, wide = PlateauRows.lineWide(w + 2f * com.oneuibook.siren.next.ui.PlayBar.SIDE))
+    /** The form of a row [w] wide: its window is 8dp wider on each side, and that says which of them it is. */
+    private fun form(w: Float, times: Float) = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times, line = PlateauRows.lineOf(w + 2f * com.oneuibook.siren.next.ui.PlayBar.SIDE))
     private fun row(w: Float, times: Float = PlateauRows.LINE_TIMES) = PlateauRows.of(w, 0f, form(w, times))
     private val buttons = listOf(Part.ACTIONS, Part.MORE, Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT, Part.WORDS, Part.QUEUE, Part.DEVICE)
 

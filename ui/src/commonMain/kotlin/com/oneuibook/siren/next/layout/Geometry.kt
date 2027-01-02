@@ -50,14 +50,14 @@ data class WindowSpec(
      * low one, an album's cover and songs in two columns. A PC's window has a frame of its own and leaves them off.
      */
     val sideForms: Boolean = false,
-    /** On its side and 840 to 1200dp wide it has the library's column and the play bar ([LibraryColumn.leaves]): [LibraryColumn.wanted] of its display and the user's switch (Settings > 하단바). */
-    val columnInMedium: Boolean = false,
+    /** The user's choice of the library's column and the play bar (Settings > 하단바 > PC 보기): [LibraryColumn.has] goes by it. */
+    val pcView: PcView = PcView.AUTO,
     /** What the shell has decided this window is ([WindowKind.settled]), for everything laid out in it; null: as its size alone says ([WindowKind.fresh]). */
     val decided: WindowKind? = null,
     /** And with it whether the column is a rail for the panel's sake ([LibraryColumn.leaves]). */
     val rail: Boolean? = null,
-    /** And whether its play bar has the short seek bar ([PlateauRows.lineWide]); null: as its width says. */
-    val lineWide: Boolean? = null,
+    /** And which form its play bar has ([PlateauRows.lineOf]); null: as its width says, where it has one. */
+    val line: PlateauRows.Line? = null,
 ) {
     val box: Box get() = Box(0f, 0f, w, h)
     val landscape: Boolean get() = w > h

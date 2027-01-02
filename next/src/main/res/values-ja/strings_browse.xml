@@ -155,8 +155,11 @@
     <string name="nav_collapse_note">スマートフォンでページを下へスクロールすると、タブが検索ボタンにたたまれ、音楽バーがその横に下りてきます。</string>
     <string name="column_fold">サイドバーをたたむ</string>
     <string name="column_unfold">サイドバーを開く</string>
-    <string name="fold_column">横向きに開いた画面でサイドバーを使う</string>
-    <string name="fold_column_note">フォルダブルを開いて横向きにすると、下のタブの代わりに左のサイドバーと長い再生バーが出ます。プレーヤーを開くとサイドバーは片付き、ページ左上のボタンで一時的に開けます。</string>
+    <string name="pc_view">PC表示</string>
+    <string name="pc_view_off">オフ</string>
+    <string name="pc_view_auto">自動</string>
+    <string name="pc_view_always">常に</string>
+    <string name="pc_view_note">下のタブの代わりにサイドバーと長い再生バー</string>
     <string name="nav_side">検索ボタンの位置</string>
     <string name="nav_side_left">左</string>
     <string name="nav_side_right">右</string>

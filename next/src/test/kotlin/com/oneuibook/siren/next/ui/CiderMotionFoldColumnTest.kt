@@ -14,6 +14,7 @@ import com.oneuibook.siren.next.layout.SplitShare
 import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.settings.pcView
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.TrackId
@@ -30,6 +31,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.layout.PcView
 
 /**
  * The library's column on an unfolded foldable on its side, in the whole app (user 12-28 "섞은 모양", 12:58 KST "사이드 메뉴바
@@ -43,10 +45,10 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
     private val rail = LibraryColumn.RAIL_W
     private val corner = LBox(0f, 0f, 20f, 20f)
 
-    private fun switch(on: Boolean) { Looks.set(m.prefs, Looks.FOLD_COLUMN, on); settle(900) }
-    @After fun off() { Looks.set(m.prefs, Looks.FOLD_COLUMN, false) }
+    private fun switch(on: Boolean) { pcView(m.prefs, if (on) PcView.AUTO else null); settle(900) }
+    @After fun off() { pcView(m.prefs, null) }
     private fun fold(on: Boolean = true) {
-        Looks.set(RuntimeEnvironment.getApplication().getSharedPreferences("siren", android.content.Context.MODE_PRIVATE), Looks.FOLD_COLUMN, false)
+        pcView(RuntimeEnvironment.getApplication().getSharedPreferences("siren", android.content.Context.MODE_PRIVATE), null)
         boot(w0, h0); device("fold", w0, h0)
         Ground.set(m.prefs, Ground.NONE)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
@@ -315,7 +317,7 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
     /** Off, as at first, it is the app as it ever was; on and off again it takes at once, whatever the player does. */
     @Test fun theSwitch() {
         fold(on = false)
-        assertFalse(m.prefs.getBoolean(Looks.FOLD_COLUMN, false))
+        assertFalse(m.prefs.contains(Looks.PC_VIEW)); assertEquals(PcView.OFF, Looks.pcView(w, h))
         fun asEver() {
             for (open in listOf(0f, 1f)) {
                 at(open); settle(600)

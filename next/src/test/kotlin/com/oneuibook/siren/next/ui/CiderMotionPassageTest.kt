@@ -10,8 +10,9 @@ import com.oneuibook.siren.next.browse.Composed
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.ci.Conditions
 import com.oneuibook.siren.next.layout.LibraryColumn
+import com.oneuibook.siren.next.layout.PcView
 import com.oneuibook.siren.next.settings.Ground
-import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.settings.pcView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,11 +33,11 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "ko-w1400dp-h1400dp-night-mdpi")
 class CiderMotionPassageTest : TabletRig() {
-    @After fun asItWas() { Looks.set(m.prefs, Looks.FOLD_COLUMN, false); m.prefs.edit().remove(UNFOLD_PLAYER).apply() }
+    @After fun asItWas() { pcView(m.prefs, null); m.prefs.edit().remove(UNFOLD_PLAYER).apply() }
 
     private val side = 1400f to 876f
     private fun fold(w0: Float, h0: Float, name: String, column: Boolean = false) {
-        becomes(null, w0 to h0); boot(w0, h0); device(name, maxOf(w0, h0), minOf(w0, h0)); Ground.set(m.prefs, Ground.NONE); Looks.set(m.prefs, Looks.FOLD_COLUMN, column)
+        becomes(null, w0 to h0); boot(w0, h0); device(name, maxOf(w0, h0), minOf(w0, h0)); Ground.set(m.prefs, Ground.NONE); pcView(m.prefs, if (column) PcView.AUTO else null)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
         m.select(Tab.HOME); settle(900)
     }
