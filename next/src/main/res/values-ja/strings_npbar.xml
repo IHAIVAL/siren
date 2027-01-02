@@ -4,6 +4,14 @@
     <string name="seek_wave">シークバーの波</string>
     <string name="plateau_face">操作カードの背景</string>
     <string name="volume_bar">プレーヤーの音量バー</string>
+    <string name="full_player">全画面プレーヤー</string>
+    <string name="full_controls">ボタンの位置</string>
+    <string name="full_controls_foot">下に一列</string>
+    <string name="full_controls_under">歌詞の下</string>
+    <string name="full_controls_middle">中央</string>
+    <string name="full_hide_idle">操作しないときボタンを隠す</string>
+    <string name="full_centre_alone">歌詞を閉じたらカバーを中央に</string>
+    <string name="full_player_note">PCと横向きのタブレットの全画面で使います。カバーが中央にあるとき、前の曲と次の曲が両側に表示されます。</string>
     <string name="cover_look">カバーの形</string>
     <string name="cover_look_full">フルカバー</string>
     <string name="cover_look_lp">レコード</string>

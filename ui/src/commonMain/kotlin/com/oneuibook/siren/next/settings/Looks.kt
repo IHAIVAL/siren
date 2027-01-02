@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.layout.FullControls
 import com.oneuibook.siren.next.layout.PcView
 import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.ui.ArtChange
@@ -83,6 +84,24 @@ object Looks {
     const val COVER_SPIN = "cover_spin"
     var coverSpin by mutableStateOf(true)
         private set
+
+    /** The player over a whole window on its side, the PC's and the tablet's ([com.oneuibook.siren.next.layout.FullPlayer]; user 2027-01-02): where its controls stand, ... */
+    const val FULL_CONTROLS = "full_controls"
+    var fullControls by mutableStateOf(FullControls.DEFAULT)
+        private set
+    /** ... whether they go once nobody has touched anything for a while ("아니 보여야지...": off at first), ... */
+    const val FULL_HIDE = "full_hide_idle"
+    var fullHide by mutableStateOf(false)
+        private set
+    /** ... and whether the cover stands in the middle while neither the lyrics nor the queue is beside it, off at first. */
+    const val FULL_CENTRE = "full_centre_alone"
+    var fullCentre by mutableStateOf(false)
+        private set
+
+    fun setFullControls(p: SharedPreferences, at: FullControls) {
+        p.edit().putString(FULL_CONTROLS, at.key).apply()
+        fullControls = at
+    }
 
     fun setCoverLook(p: SharedPreferences, look: CoverLook) {
         p.edit().putString(COVER_LOOK, look.key).apply()
@@ -200,11 +219,14 @@ object Looks {
         haptics = p.getBoolean(HAPTICS, true)
         coverLook = CoverLook.of(p.getString(COVER_LOOK, null))
         coverSpin = p.getBoolean(COVER_SPIN, true)
+        fullControls = FullControls.of(p.getString(FULL_CONTROLS, null))
+        fullHide = p.getBoolean(FULL_HIDE, false)
+        fullCentre = p.getBoolean(FULL_CENTRE, false)
         strip = com.oneuibook.siren.next.layout.StripShow.of(p.getString(STRIP, null))
     }
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; INFO_YTM -> infoYtm = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on; PLATEAU_GLOW -> plateauGlow = on; VOLUME_BAR -> volumeBar = on; NAV_NAMES -> navNames = on; HAPTICS -> haptics = on; COVER_SPIN -> coverSpin = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; INFO_YTM -> infoYtm = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on; PLATEAU_GLOW -> plateauGlow = on; VOLUME_BAR -> volumeBar = on; NAV_NAMES -> navNames = on; HAPTICS -> haptics = on; COVER_SPIN -> coverSpin = on; FULL_HIDE -> fullHide = on; FULL_CENTRE -> fullCentre = on }
     }
 }

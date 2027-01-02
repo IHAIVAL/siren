@@ -4,6 +4,14 @@
     <string name="seek_wave">Seek bar wave</string>
     <string name="plateau_face">Control card surface</string>
     <string name="volume_bar">Volume bar in the player</string>
+    <string name="full_player">Full-screen player</string>
+    <string name="full_controls">Where the buttons are</string>
+    <string name="full_controls_foot">Bottom row</string>
+    <string name="full_controls_under">Under the lyrics</string>
+    <string name="full_controls_middle">Middle</string>
+    <string name="full_hide_idle">Hide the buttons when idle</string>
+    <string name="full_centre_alone">Centre the cover without lyrics</string>
+    <string name="full_player_note">For the player over the whole screen of a PC or a tablet on its side. With the cover in the middle, the songs before and after stand at its sides.</string>
     <string name="cover_look">Cover look</string>
     <string name="cover_look_full">Full cover</string>
     <string name="cover_look_lp">Record</string>

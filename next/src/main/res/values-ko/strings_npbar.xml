@@ -4,6 +4,14 @@
     <string name="seek_wave">재생바 물결</string>
     <string name="plateau_face">플래토 판</string>
     <string name="volume_bar">플레이어 음량바</string>
+    <string name="full_player">전체 화면 플레이어</string>
+    <string name="full_controls">버튼 자리</string>
+    <string name="full_controls_foot">아래 한 줄</string>
+    <string name="full_controls_under">가사 아래</string>
+    <string name="full_controls_middle">가운데</string>
+    <string name="full_hide_idle">가만히 두면 버튼 숨기기</string>
+    <string name="full_centre_alone">가사를 끄면 커버를 가운데로</string>
+    <string name="full_player_note">PC와 가로로 놓은 태블릿의 전체 화면에서 써요. 커버가 가운데에 있으면 이전 곡과 다음 곡이 양옆에 보여요.</string>
     <string name="cover_look">커버 모양</string>
     <string name="cover_look_full">꽉 찬 커버</string>
     <string name="cover_look_lp">LP판</string>
