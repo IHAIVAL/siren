@@ -404,7 +404,12 @@ private fun WholeRow(p: Player, s: PlayerState, time: PlayTime, at: WholeSpot) =
             IconButton(BIcon.MORE, stringResource(R.string.pc_more), Modifier.menuAnchor("more"), ink = white, onClick = p.menus::more)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Words(listOfNotNull(s.track?.artist, s.track?.album?.ifEmpty { null }).joinToString(" · "), ink(15f / (up / 1.3f).coerceAtLeast(1f), soft), Modifier.weight(1f, fill = false).hit(p::artist, mark = Mark.BUTTON))
+            val line = ink(15f / (up / 1.3f).coerceAtLeast(1f), soft)
+            Words(s.track?.artist.orEmpty(), line, Modifier.weight(1f, fill = false).hit(p::artist, mark = Mark.BUTTON))
+            s.track?.album?.ifEmpty { null }?.let {
+                Words(" · ", line)
+                Words(it, line, Modifier.weight(1f, fill = false).hit(p::album, mark = Mark.BUTTON))
+            }
             if (!beside) chips()
         }
         Row(Modifier.padding(top = 4.dp).heightIn(min = TAG_HIGH * up), verticalAlignment = Alignment.CenterVertically) {

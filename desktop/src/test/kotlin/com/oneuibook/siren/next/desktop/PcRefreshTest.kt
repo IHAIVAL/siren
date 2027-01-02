@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.desktop
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Rect
+import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.shell.PanelTab
@@ -12,6 +13,7 @@ import com.oneuibook.siren.next.desktop.shell.TAG_FACE
 import com.oneuibook.siren.next.desktop.shell.TAG_PAGE
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
 import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE_ROW
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
@@ -24,6 +26,7 @@ import kotlin.math.abs
 import kotlin.math.pow
 import org.jetbrains.skia.Bitmap
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -133,6 +136,48 @@ class PcRefreshTest : PcWindowRig() {
             // (the first shelf's cards: squares side by side)
             val cards = findAll().filter { page.contains(it.center) && abs(it.width - Sizes.EXPLORE_CARD) < 1f && it.height >= it.width }.groupBy { it.top.toInt() }.values.maxByOrNull { it.size }
             assertTrue("$w: ${findAll().filter { page.contains(it.center) }.map { it.width }.distinct()}", (cards?.size ?: 0) >= 2)
+        }
+    }
+
+    /** A file of the user's plays; what is pressed in [place] of its names, and the page that stands then. */
+    private fun opens(place: String, words: String): String? {
+        ui { app.browse.show(Tab.HOME, emptyList()) }
+        shot("refresh_names", 1f)
+        val at = find(place)
+        findAll(words = words).filter { at.contains(it.center) }.maxBy { it.top }.center.let { click(it.x, it.y) }
+        shot("refresh_opened", 1f)
+        return (app.browse.stack().lastOrNull() as? Route.Detail)?.item?.uri
+    }
+    private fun file(): LocalSong {
+        songs()
+        val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
+        ui { app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
+        until("no song") { app.store.value.track?.title == l[0].title }
+        return l[0]
+    }
+
+    // (user 2027-01-02, what is written of the playing song opens its pages wherever it stands)
+    @Test fun `in the panel the song's title opens its album, as the album's name does, and the artist theirs`() {
+        val f = file()
+        ui { app.shell.open(PanelTab.NOW) }
+        assertEquals(f.albumKey, opens(TAG_PANEL, f.title))
+        assertEquals(f.albumKey, opens(TAG_PANEL, f.album))
+        assertEquals(f.artistKey, opens(TAG_PANEL, f.artist))
+    }
+
+    @Test fun `over the whole window the song's title opens its album, and the window is left for it`() {
+        val f = file()
+        ui { app.shell.whole(true) }
+        assertEquals(f.albumKey, opens(TAG_WHOLE_ROW, f.title))
+        assertFalse(app.shell.whole)
+    }
+
+    @Test fun `over the whole window artist and album are two, and each opens its own page`() {
+        val f = file()
+        for ((words, page) in listOf(f.artist to f.artistKey, f.album to f.albumKey)) {
+            ui { app.shell.whole(true) }
+            assertEquals(words, page, opens(TAG_WHOLE_ROW, words))
+            assertFalse(app.shell.whole)
         }
     }
 }
