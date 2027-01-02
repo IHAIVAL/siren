@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -518,7 +519,7 @@ fun Option(title: String, checked: Boolean, onClick: () -> Unit) {
 /** A row with the switch. */
 @Composable
 fun Toggle(icon: BIcon, title: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    GroupRow(title, icon) { OneUiSwitch(on, onChange) }
+    GroupRow(title, icon) { OneUiSwitch(on, onChange = onChange) }
 }
 
 @Composable
@@ -547,7 +548,7 @@ private fun Grounds(m: BrowseModel) {
     if (Ground.now == Ground.NONE) return
     Group(null) {
         GroupRow(stringResource(R.string.ground_strength), BIcon.SLIDERS, "${Ground.strength}%")
-        OneUiSlider(Ground.strength / Ground.FULL.toFloat(), 20, Modifier.padding(horizontal = 4.dp).testTag("ground_strength")) { Ground.setStrength(m.prefs, Math.round(it * Ground.FULL)) }
+        OneUiSlider(Ground.strength / Ground.FULL.toFloat(), 20, Modifier.padding(horizontal = 4.dp).testTag("ground_strength"), name = stringResource(R.string.ground_strength)) { Ground.setStrength(m.prefs, Math.round(it * Ground.FULL)) }
     }
     Caption(stringResource(R.string.ground_strength_note))
 }
@@ -565,7 +566,7 @@ internal fun AccentSwatches(m: BrowseModel, modifier: Modifier, gap: Dp) {
                 row.forEach { k ->
                     val sel = k == key
                     val col = m.app.accent(ctx, look.dark, k, m.coverAccent)
-                    Column(Modifier.weight(1f).pressable(Press.ICON, { m.app.setAccent(k) }).semantics { contentDescription = "accent:$k" }
+                    Column(Modifier.weight(1f).pressable(Press.ICON, { m.app.setAccent(k) }).testTag("accent:$k").semantics { selected = sel }
                         .padding(vertical = 4.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(44.dp).then(if (sel) Modifier.border(2.2.dp, col, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
                             val wheel = k == "album" && m.coverAccent == 0
@@ -600,7 +601,7 @@ internal fun Rgb(c: Int, set: (Int) -> Unit) {
         for ((shift, name) in listOf(16 to "R", 8 to "G", 0 to "B")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicText(name, Modifier.padding(start = 16.dp).size(16.dp), style = TextStyle(fontSize = 13.sp, color = look.text2))
-                OneUiSlider(((v shr shift) and 255) / 255f, 255, Modifier.weight(1f)) { x ->
+                OneUiSlider(((v shr shift) and 255) / 255f, 255, Modifier.weight(1f), name = name) { x ->
                     v = (v and (255 shl shift).inv()) or ((x * 255).toInt() shl shift) or 0xFF000000.toInt()
                     set(v)
                 }
@@ -832,7 +833,7 @@ private fun ArtChangePage(m: BrowseModel) {
     var demoPlay by remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
         com.oneuibook.siren.next.ui.ArtChangeDemoStage(demoStyle, Looks.artChangePool, demoPlay,
-            modifier = Modifier.pressable(com.oneuibook.siren.next.browse.Press.BUTTON, { demoPlay++ }))
+            modifier = Modifier.pressable(com.oneuibook.siren.next.browse.Press.BUTTON, { demoPlay++ }, stringResource(R.string.a11y_play), tip = stringResource(R.string.a11y_play)))
     }
     Caption(stringResource(R.string.art_change_demo_hint))
     for (button in listOf(false, true)) {
@@ -1075,7 +1076,7 @@ private fun CanvasGroup(m: BrowseModel) {
             if (main) GroupSeparator()
             var pc by remember { mutableIntStateOf(if (main) Looks.canvasPosMain else Looks.canvasPosCover) }
             GroupRow(stringResource(if (main) R.string.canvas_pos_main else R.string.canvas_pos_cover), BIcon.VIDEO, "$pc %")
-            OneUiSlider(pc / 100f, 20, Modifier.padding(horizontal = 4.dp)) { t ->
+            OneUiSlider(pc / 100f, 20, Modifier.padding(horizontal = 4.dp), name = stringResource(if (main) R.string.canvas_pos_main else R.string.canvas_pos_cover)) { t ->
                 pc = Math.round(t * 20) * 5
                 Looks.setCanvasPos(m.prefs, main, pc)
             }

@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
@@ -130,5 +132,7 @@ object Press {
         val desk = LocalDesk.current
         graphicsLayer { scaleX = s; scaleY = s }.then(if (desk == null) Modifier else Modifier.mark(mark, tip, onLong))
             .combinedClickable(src, indication = null, onClickLabel = label, onLongClick = onLong, onClick = onClick)
+            // (a button of a picture alone: its words are its name for a screen reader too)
+            .then(if (tip == null) Modifier else Modifier.semantics { contentDescription = tip })
     }
 }

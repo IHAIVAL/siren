@@ -150,7 +150,7 @@ class SongPickPageTest {
                 nodes()
             }
             fun delete() {
-                tap("menu") { it.config[SemanticsActions.OnClick].label == "more" }
+                tap("menu") { it.config[SemanticsActions.OnClick].label == f.ctx.getString(R.string.a11y_more) }
                 tap("delete") { f.ctx.getString(R.string.upl_delete) in textsOf(it) }
             }
             delete()

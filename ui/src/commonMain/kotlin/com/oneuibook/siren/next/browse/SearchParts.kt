@@ -447,7 +447,7 @@ internal fun SourceMenu(s: SearchState, on: SearchScope) {
     val look = LocalLook.current
     var at by remember { mutableStateOf(Offset.Zero) }
     Box(Modifier.fillMaxSize().onGloballyPositioned { at = it.positionInWindow() }) {
-        if (s.choosing) Box(Modifier.fillMaxSize().tap(Mark.NONE) { s.choosing = false })
+        if (s.choosing) Box(Modifier.fillMaxSize().tap(Mark.NONE, stringResource(R.string.close)) { s.choosing = false })
         val chip: Rect = s.chipAt
         val shape = RoundedCornerShape(22.dp)
         Column(Modifier.offset { IntOffset((chip.left - at.x).roundToInt(), (chip.bottom - at.y + 6.dp.toPx()).roundToInt()) }.testTag(TAG_SCOPE_MENU)

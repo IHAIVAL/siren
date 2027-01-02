@@ -641,7 +641,7 @@ fun TrackRow(
             AheadMark(ahead, look.text2)
             NetMark(it.id)
             if (cols.album) AlbumCell(it.albumName, cols, (way?.album ?: Modifier).alpha(faint))
-            LikedMark(liked, cols, way, say = "liked")
+            LikedMark(liked, cols, way, say = stringResource(R.string.a11y_liked))
             if (cols.length) LengthCell(it.durationMs, way?.time ?: Modifier)
             EditTail(edit) { if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f) }
         }
@@ -692,7 +692,8 @@ private fun PickRow(it: BrowseItem, liked: Boolean, pick: SongPick, e: com.oneui
             BasicText(it.title, style = Type.rowTitle.copy(color = if (on) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             RowLine(line, marks, it.explicit)
         }
-        if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
+        val said = stringResource(R.string.a11y_liked)
+        if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = said }, size = 16f)
         PickBox(on, already)
     }
 }
@@ -914,9 +915,13 @@ fun GroupRow(title: String, icon: BIcon? = null, value: String? = null, onClick:
             if (value != null) BasicText(value, Modifier.padding(start = 8.dp).widthIn(max = 180.dp), style = TextStyle(fontSize = 15.sp, color = look.text2),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        trailing?.invoke()
+        // (a switch there is called what its row is)
+        if (trailing != null) androidx.compose.runtime.CompositionLocalProvider(LocalRowName provides title, content = trailing)
     }
 }
+
+/** What the row says that a control stands at the end of ([GroupRow]): a switch has no words of its own. */
+val LocalRowName = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
 
 private fun Modifier.heightIn60() = this.then(Modifier.defaultMinSize(minHeight = 48.dp))
 

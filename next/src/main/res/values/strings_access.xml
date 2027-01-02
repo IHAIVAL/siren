@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- said by a screen reader alone -->
+    <string name="a11y_seek">Playback position</string>
+    <string name="a11y_liked">In liked songs</string>
+    <string name="a11y_open_player">Open player</string>
+    <string name="a11y_clear">Clear text</string>
+</resources>

@@ -173,7 +173,7 @@ class DesignPickTest {
         assertEquals("system", p.getString("theme", null))
         tap(R.string.theme_dark)
         assertEquals("dark", p.getString("theme", null))
-        fun swatch(k: String) = nodes().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("accent:$k") == true }
+        fun swatch(k: String) = nodes().first { it.config.getOrNull(SemanticsProperties.TestTag) == "accent:$k" }
         for (k in AppPrefs.KEYS) { swatch(k).config[SemanticsActions.OnClick].action!!.invoke(); assertEquals(k, p.getString("accent_color", null)); assertEquals(k, m.app.accentKey.value) }
         swatch("custom").config[SemanticsActions.OnClick].action!!.invoke(); settle()
         assertTrue("the custom one's sliders are there: ${texts()}", texts().any { it.startsWith("#") })

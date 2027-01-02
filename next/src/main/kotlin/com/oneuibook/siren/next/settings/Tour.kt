@@ -295,7 +295,7 @@ internal fun TourPage(m: BrowseModel, a: BrowseActions, deck: Tour.Deck = Tour.F
                                 BasicText(stringResource(if (signed != null) R.string.fallback_mode_note else R.string.fallback_needs_ytm_next), Modifier.padding(top = 2.dp),
                                     style = TextStyle(fontSize = 13.sp, color = look.text2))
                             }
-                            OneUiSwitch(on) { on = it; YtmFallback.set(m.prefs, it) }
+                            OneUiSwitch(on, stringResource(R.string.fallback_mode)) { on = it; YtmFallback.set(m.prefs, it) }
                         }
                     }
                     Tour.Step.YTM -> {

@@ -25,7 +25,7 @@ fun CanvasAmbientGroup(m: BrowseModel) {
         val pct = CanvasLook.glowPct
         GroupRow(stringResource(R.string.canvas_ambient_strength), BIcon.APPEARANCE, "$pct%")
         val span = (CanvasLook.GLOW_MAX - CanvasLook.GLOW_MIN).toFloat()
-        OneUiSlider((pct - CanvasLook.GLOW_MIN) / span, (span / CanvasLook.GLOW_STEP).toInt(), Modifier.padding(horizontal = 4.dp).testTag("canvas_glow")) { t ->
+        OneUiSlider((pct - CanvasLook.GLOW_MIN) / span, (span / CanvasLook.GLOW_STEP).toInt(), Modifier.padding(horizontal = 4.dp).testTag("canvas_glow"), name = stringResource(R.string.canvas_ambient_strength)) { t ->
             CanvasLook.setGlow(m.prefs, Math.round(CanvasLook.GLOW_MIN + t * span))
         }
     }

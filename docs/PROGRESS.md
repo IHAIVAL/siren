@@ -233,6 +233,23 @@
 
 앱을 켰다 끌 때 재생 위치는 3초마다 저장되므로 최대 몇 초 앞으로 돌아갈 수 있음(지금의 설계, 테스트는 5초까지 봐줌). 모두 코드에서 확인한 것이고 실기기에서 본 적 없음.
 
+## 접근성 점검: 이름 없는 단추, 작은 터치, 큰 글자, 대비 (통합 요구서의 E2, 브랜치 `claude/project-thread-lxlrt2`, `awcdnj` `5ec209717` 위)
+
+사용자의 통합 요구서(01-02) 33.1절. 목록 전체는 `docs/ACCESS_LIST.md`. **실기기와 TalkBack에서 본 적 없음. 어느 빌드에도 없음.** 모습, 크기, 움직임은 바꾸지 않음.
+
+- **넣은 것**: 화면 읽기에만 들리는 이름과 상태. 휴대폰과 태블릿의 점검에서 이름 없는 단추가 0개가 됨. 하단바는 그림으로 그려서 화면 읽기에 아예 없었고, 이제 보이지 않는 조각이 그 자리에서 말함(`ui/BarParts.kt`, 손가락의 터치는 받지 않음). 스위치·슬라이더·재생 위치·음량은 값을 말하고 바꿀 수 있음. 대기열의 곡은 빼기·위로·아래로. 계정 카드의 소스는 하나씩.
+- **프레임**: 재생 위치는 5초에 한 번만 새로 말함(`TOLD_MS`). 하단바의 조각은 막대가 움직이는 동안에는 자리를 바꾸지 않음. `PlayerScreen`의 메서드 크기 검사 통과. 실기기 프레임은 재지 않음.
+- **목록만**: 48dp보다 작은 터치, 2배 글자에서 겹치는 곳, 대비가 모자란 글자. 바꾸면 모습이 달라져 사용자가 고를 것.
+- **파일**: `ui/`의 `browse/`(Look, Frame, Parts, TableView, Detail, SharedPages, ItemSheet, SearchParts, Account, CoverEditor), `settings/Controls.kt`, `ui/`(BarParts, BottomBar, SearchPen, LibrarySide, PlayBar, PlayerScreen, Plateau, Strip, CoverBack, QueueRows, Tap), `next/…/settings/`의 쪽들, `next/vendor/lyrics-ui`(줄마다 이름), 글 `strings_access.xml`(세 언어). `ui/`는 PC와 같이 쓰므로 `h2ucww`에도 감.
+- **테스트**: 새로 `AccessNamesTest`(이름 없는 단추가 생기면 실패, 이름이 말한 대로 움직이는지), `AccessContrastTest`, `AccessLargeTextTest`(그림), `QueueRowsTest.aScreenReaderIsOfferedTheSame`. 코드용 이름("back", "account", "more", `accent:`, `widget_size:`)으로 찾던 테스트 여덟 곳은 새 이름이나 꼬리표로 찾게 고침(재는 것은 그대로): `BehaviourTest` 2, `CiderMotionFoldColumnTest`, `SidewaysAlbumTest`, `AccountSwipeTest`, `WidgetSettingsPageTest`, `DesignPickTest`, `SongPickPageTest`. `LongListPageTest`는 ＋와 메뉴 줄의 이름이 같아져 메뉴 줄을 글자로 찾음.
+- **돌린 것**: 위 테스트와 고친 화면의 동작 테스트 30여 클래스(`BehaviourTest` 포함), PC `PcShellTest` 17개, 메서드 크기. 전체 테스트는 돌리지 않음(합친 뒤 CI에서).
+- **남은 것**: 폭을 바꾸는 손잡이는 화면 읽기로 바꿀 길이 없음. PC 자체 화면, 워치, 위젯, 공유 창은 점검하지 않음.
+
+[실기기] TalkBack을 켜고
+- [ ] 하단바의 탭, 음악 막대, ⏯가 읽히고 두 번 눌러 되는지
+- [ ] 플레이어의 재생 위치와 음량을 위아래로 쓸어 바꿀 수 있는지
+- [ ] 설정의 스위치가 무엇의 스위치인지 말하는지
+
 ## 다음 테스트 빌드: 좌우 분할의 틈, 재생 막대의 새 순서, 옆 메뉴 (정식 26.1229.5 위)
 
 - 사용자 2027-01-02 "걍 저 선이 색이 바뀌는게 정신없다니까 pc모드면 몰라도": 옆 메뉴가 없는 좌우 분할에서 페이지와 플레이어 사이의 틈과 모서리를 테마마다 한 가지 무채색으로(`CardsGround.PLAIN_LIGHT`, `PLAIN_DARK`; 값은 Claude가 고름). 옆 메뉴와 카드가 있는 창은 그대로 바탕색.

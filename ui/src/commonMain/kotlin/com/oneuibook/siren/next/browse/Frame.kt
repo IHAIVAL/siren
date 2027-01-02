@@ -285,7 +285,7 @@ internal fun PageFrame(
             val p = m.measure(c); barW = p.width
             layout(p.width, p.height) { p.place(0, 0) }
         }.padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack, tip = stringResource(R.string.a11y_back)).semantics { contentDescription = "back" }
+            if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack, tip = stringResource(R.string.a11y_back))
                 .then(if (roundBar) Modifier.background(roundTint(look), SquircleShape) else Modifier),
                 contentAlignment = Alignment.Center) { Icon(BIcon.BACK, look.text, Modifier.size(24.dp)) }
             Box(Modifier.weight(1f).padding(start = if (onBack != null) 6.dp else 22.dp, end = 12.dp).graphicsLayer { alpha = titleA }) {
@@ -482,7 +482,7 @@ private fun PullBadge(p: Pull, top: Dp) {
  */
 @Composable
 fun Avatar(mode: BrowseMode, modifier: Modifier = Modifier, size: Dp = 46.dp, onClick: () -> Unit, face: @Composable () -> Unit) {
-    Box(Modifier.size(size).then(modifier).pressable(Press.ICON, onClick, tip = stringResource(R.string.set_account)).semantics { contentDescription = "account" }) {
+    Box(Modifier.size(size).then(modifier).pressable(Press.ICON, onClick, tip = stringResource(R.string.set_account))) {
         Box(Modifier.fillMaxSize().clip(CircleShape)) { face() }
         ModeBadge(mode, Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(size * 0.38f))
     }

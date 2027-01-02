@@ -149,6 +149,17 @@ class QueueRowsTest {
         assertEquals(listOf("하나", "둘", "넷"), titles())
     }
 
+    /** What a sweep and the grip do, for who has no finger on the row (the user's spec of 2027-01-02, 33.1). */
+    @Test fun aScreenReaderIsOfferedTheSame() {
+        open()
+        fun offers() = nodes().mapNotNull { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.CustomActions) }.filter { it.isNotEmpty() }
+        fun act(row: Int, name: Int) { offers()[row].first { it.label == act.getString(name) }.action(); settle() }
+        assertEquals(4, offers().size)
+        assertEquals("the first cannot go up", 2, offers().first().size); assertEquals("nor the last down", 2, offers().last().size)
+        act(1, R.string.nav_move_up); act(0, R.string.nav_move_down); act(2, R.string.nav_remove_tab)
+        assertEquals(listOf("move 1 둘 0", "move 0 둘 1", "remove 2 셋"), log)
+    }
+
     @Test fun anotherPlayersListIsNotEdited() {
         mine = 0
         open()

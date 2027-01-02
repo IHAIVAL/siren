@@ -304,6 +304,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/SongEdit*Test (a playlist's songs drawn by their handles, watched frame by frame).
 val songEdit = "*.SongEdit*Test"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(songEdit) } }
+// And ui/Access*Test (every page of the app read as a screen reader does, its keys and its letters at their largest).
+val access = "*.Access*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(access) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -340,6 +343,7 @@ afterEvaluate {
         filter { includeTestsMatching(albumMenu) }
         filter { includeTestsMatching(losslessSetup) }
         filter { includeTestsMatching(homeSearch) }
+        filter { includeTestsMatching(access) }
         filter { tabletColumn.forEach { includeTestsMatching(it) } }
         filter { includeTestsMatching(songEdit) }
         setForkEvery(1)
