@@ -40,6 +40,13 @@ object SavedLists {
         return Rows(out.values.toList(), read.getOrDefault(false))
     }
 
+    /** My playlist [id] as Spotify tells of it in my list; null: it is not in it. */
+    fun playlist(s: SpotifyBrowse, id: String): JSONObject? {
+        var it: JSONObject? = null
+        walk(s, SpotifyBrowse.MY_PLAYLISTS, null) { a -> it = (0 until a.length()).firstNotNullOfOrNull { i -> a.optJSONObject(i)?.takeIf { o -> o.optString("id") == id } }; it == null }
+        return it
+    }
+
     /** [id] among the items of the list at [first] and its next pages ([inner]: each item holds the thing under this key). */
     private fun has(s: SpotifyBrowse, first: String, wrap: String?, inner: String?, id: String): Boolean {
         var found = false

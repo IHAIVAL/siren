@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.browse
 
 import androidx.compose.ui.semantics.SemanticsActions
-import com.oneuibook.siren.next.browse.SpotifyListFake.Companion.keeps
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.ui.Frames
 import org.junit.Assert.assertEquals
@@ -53,10 +52,10 @@ class SongEditSpotifyPageTest : SongEditRig("SPOTIFY_EDIT_SHOTS", "spotify_edit"
         shot("ask")
         tap(said("취소"))
         assertEquals((1..8).toList(), order())
-        tap(one(SongEdit.TAG_OUT)); tap(said("Spotify 플레이리스트에서 삭제"))
+        tap(one(SongEdit.TAG_OUT)); tap(said("Spotify 플레이리스트에서 빼기"))
         assertEquals(listOf(1, 3, 4, 6, 8), order())
         // (another one, in the same editing)
-        tap(row(8)); tap(one(SongEdit.TAG_OUT)); tap(said("Spotify 플레이리스트에서 삭제"))
+        tap(row(8)); tap(one(SongEdit.TAG_OUT)); tap(said("Spotify 플레이리스트에서 빼기"))
         assertTrue("Spotify is not told of each: ${list.changes}", list.changes.isEmpty())
         done(); saved()
         assertEquals(listOf("DELETE [s2, s5, s7, s8]"), list.changes)
@@ -105,7 +104,7 @@ class SongEditSpotifyPageTest : SongEditRig("SPOTIFY_EDIT_SHOTS", "spotify_edit"
         tap(row(2)); tap(one(SongEdit.TAG_OUT))
         assertTrue("${texts()}", "Spotify에서 이 곡을 뺄까요?" in texts() && texts().any { "여러 번 들어 있는 곡은 모두 빠져요" in it && "내 파일은" in it })
         shot("twins")
-        tap(said("Spotify 플레이리스트에서 삭제"))
+        tap(said("Spotify 플레이리스트에서 빼기"))
         assertEquals(listOf(4, 1, 3, 50), order())
         done(); saved()
         assertEquals(listOf(4, 1, 0, 3, -50), list.songs)
@@ -121,7 +120,7 @@ class SongEditSpotifyPageTest : SongEditRig("SPOTIFY_EDIT_SHOTS", "spotify_edit"
         assertEquals(1, order().last())
         toTop(); tap(one(SongEdit.TAG_ALL)); tap(row(2))
         assertEquals(229, picked().size)
-        tap(one(SongEdit.TAG_OUT)); tap(said("Spotify 플레이리스트에서 삭제"))
+        tap(one(SongEdit.TAG_OUT)); tap(said("Spotify 플레이리스트에서 빼기"))
         done(); saved()
         assertEquals("a hundred at a time: ${list.changes}", 3, list.changes.count { it.startsWith("DELETE") })
         assertEquals(order(), list.songs)
@@ -130,7 +129,7 @@ class SongEditSpotifyPageTest : SongEditRig("SPOTIFY_EDIT_SHOTS", "spotify_edit"
     @Test fun whatChangedElsewhereMeanwhileIsKept() {
         open("sp_both", (1..7).toList())
         edit()
-        tap(row(2)); tap(one(SongEdit.TAG_OUT)); tap(said("Spotify 플레이리스트에서 삭제"))
+        tap(row(2)); tap(one(SongEdit.TAG_OUT)); tap(said("Spotify 플레이리스트에서 빼기"))
         drop(carry(4, over(1)))
         assertEquals(listOf(4, 1, 3, 5, 6, 7), order())
         // (in Spotify's own app: one more at the end, and the 6th out)
@@ -146,7 +145,7 @@ class SongEditSpotifyPageTest : SongEditRig("SPOTIFY_EDIT_SHOTS", "spotify_edit"
     @Test fun whatCantBeSavedStaysAndIsSentAgain() {
         open("sp_fail", (1..6).toList())
         edit()
-        tap(row(3)); tap(one(SongEdit.TAG_OUT)); tap(said("Spotify 플레이리스트에서 삭제"))
+        tap(row(3)); tap(one(SongEdit.TAG_OUT)); tap(said("Spotify 플레이리스트에서 빼기"))
         list.refuse = { HttpResponse(503, "{}") }
         done()
         until("it failed") { own.failed }; settle()
@@ -184,7 +183,7 @@ class SongEditSpotifyPageTest : SongEditRig("SPOTIFY_EDIT_SHOTS", "spotify_edit"
     @Test fun whatSpotifyRefusesIsTakenBack() {
         open("sp_no", (1..5).toList())
         edit()
-        tap(row(3)); tap(one(SongEdit.TAG_OUT)); tap(said("Spotify 플레이리스트에서 삭제"))
+        tap(row(3)); tap(one(SongEdit.TAG_OUT)); tap(said("Spotify 플레이리스트에서 빼기"))
         assertNull(title(3))
         list.refuse = { HttpResponse(403, """{"error":{"status":403,"message":"Insufficient client scope"}}""") }
         done()
@@ -199,10 +198,10 @@ class SongEditSpotifyPageTest : SongEditRig("SPOTIFY_EDIT_SHOTS", "spotify_edit"
         open("sp_menu", (1..5).toList())
         hold(row(4))
         assertTrue("its usual menu with it: ${texts()}", "여러 곡 선택" in texts() && texts().size > 8)
-        tap(said("Spotify 플레이리스트에서 삭제"))
+        tap(said("Spotify 플레이리스트에서 빼기"))
         assertTrue("${texts()}", "Spotify에서 이 곡을 뺄까요?" in texts())
         assertTrue(list.changes.isEmpty())
-        tap(said("Spotify 플레이리스트에서 삭제")); saved()
+        tap(said("Spotify 플레이리스트에서 빼기")); saved()
         assertEquals(listOf(1, 2, 3, 5), list.songs)
         assertNull(m.songEdit)
     }

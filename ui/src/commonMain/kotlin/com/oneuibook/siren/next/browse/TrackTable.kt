@@ -25,7 +25,9 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.MenuEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.text.Collator
@@ -89,8 +91,12 @@ internal class TableDoes(
     val shuffle: (order: List<Int>?) -> Unit = {},
     /** The menu of one song, where the page has its own. */
     val menu: ((Int) -> Unit)? = null,
+    /** More rows of a song's own menu. */
+    val rows: ((Int) -> List<MenuEntry>)? = null,
     /** Songs out of the list, and into another place: before them stand [to] of the others. */
     val takeOut: ((List<Int>) -> Unit)? = null,
+    /** What a menu calls the former. */
+    val outName: Int = R.string.pl_remove_track,
     val move: ((songs: List<Int>, to: Int) -> Unit)? = null,
 )
 

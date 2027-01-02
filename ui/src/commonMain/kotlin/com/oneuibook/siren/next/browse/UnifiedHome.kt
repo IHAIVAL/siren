@@ -305,7 +305,7 @@ internal fun rememberUnifiedRows(m: BrowseModel, a: BrowseActions, all: Boolean 
             UnifiedRow.PLAYLISTS -> one { k ->
                 val version = m.playlists?.version?.collectAsState()?.value
                 val line = stringResource(R.string.nav_shared)
-                val got = rememberRow(m, home.playlistsKept, who, listOf(refresh, version)) { home.playlists(line, it) }
+                val got = rememberRow(m, home.playlistsKept, who, listOf(refresh, version, m.made)) { home.playlists(line, it) }
                 row(home.playlistsKept, got, k) { MarkedRail(m, a, r.title, k, got, sq) }()
             }
             UnifiedRow.MIXES -> if (put.mixes.isNotEmpty() || theirs.made.isNotEmpty()) one { k -> MixesRow(m, a, r.title, k, emptyList(), remember(put, theirs) { picks.mixesOf(put, theirs) }, sq) } else emptyList()

@@ -4,7 +4,11 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerEventType
+import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.SpotifyEdit
+import com.oneuibook.siren.next.browse.SpotifyListFake
+import com.oneuibook.siren.next.browse.TAG_DESK_MORE
 import com.oneuibook.siren.next.browse.TAG_DESK_STRIP
 import com.oneuibook.siren.next.browse.TAG_PLAYING_BARS
 import com.oneuibook.siren.next.browse.TAG_TABLE_NAMES
@@ -28,6 +32,7 @@ import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmStream
 import org.jetbrains.skia.Bitmap
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -231,6 +236,119 @@ class PcTableTest : PcWindowRig() {
         ui { app.browse.menu.answer(true) }
         shot("t_delete_yes", 0.6f)
         assertEquals(listOf(10), titles(id))
+    }
+
+    /** The user's playlist on Spotify, "곡 1" to "곡 6", or [owner]'s, on its page. */
+    private fun onSpotify(owner: String = "me"): SpotifyListFake {
+        val list = SpotifyListFake("p9", (1..6).toList(), owner)
+        var there = true
+        spotifyKeeps = { m, p, b ->
+            if (m == "DELETE" && p.startsWith("/me/library?uris=spotify%3Aplaylist%3Ap9")) { there = false; HttpResponse(200, "") }
+            else if (p.startsWith("/me/playlists")) HttpResponse(200, JSONObject().put("items", JSONArray(if (there) listOf(list.card) else emptyList<JSONObject>())).put("next", JSONObject.NULL).toString())
+            else list.answer(m, p, b)
+        }
+        signIn()
+        ui { app.browse.open(Route.Detail(BrowseItem("playlist", "p9", "spotify:playlist:p9", "드라이브", "Siren", "https://i.scdn.co/image/p9"))) }
+        shotUntil("t_spotify") { findAll(TAG_TABLE_ROW).size == 6 }
+        return list
+    }
+    private val edited get() = app.browse.spotifyEdits.of("spotify:playlist:p9", null)
+    private fun here() = edited!!.songs.map { it.item.title.removePrefix("곡 ").toInt() }
+    /** The rows from the top, as they are drawn. */
+    private fun rows() = (1..6).filter { findAll(words = "곡 $it").isNotEmpty() }.sortedBy { n -> find(words = "곡 $n").top }
+    private fun said() = app.browse.menu.notice?.let { app.getString(it, app.browse.menu.noticeArg) }
+
+    @Test fun `songs of the user's playlist on Spotify are drawn to another place and taken out, there too`() {
+        val list = onSpotify()
+        draw(500f, row(0), row(2) + 14f, finger = false)
+        shot("t_spotify_moved", 0.5f)
+        assertEquals("the page has it at once", listOf(2, 3, 1, 4, 5, 6), rows())
+        // (two together to the top)
+        click(500f, row(3)); click(500f, row(5), ctrl = true)
+        draw(500f, row(5), row(0) - 14f, finger = false)
+        shot("t_spotify_moved_two", 0.5f)
+        assertEquals(listOf(4, 6, 2, 3, 1, 5), rows())
+        assertTrue("Spotify is not told of each: ${list.changes}", list.changes.isEmpty())
+        // (Delete asks, as it goes out on Spotify, and names what it goes out of)
+        click(500f, row(1)); click(500f, row(3), ctrl = true)
+        key(Key.Delete)
+        shot("t_spotify_ask", 0.8f)
+        find(words = "Spotify에서 2곡을 뺄까요?"); find(words = "Spotify 플레이리스트 ‘드라이브’에서 빠져요")
+        ui { app.browse.menu.answer(false) }
+        shot("t_spotify_no", 0.5f)
+        assertEquals(listOf(4, 6, 2, 3, 1, 5), rows())
+        click(500f, row(1), right = true)
+        shot("t_spotify_menu", 0.8f)
+        assertEquals("Spotify 플레이리스트에서 빼기", (menus.shown as MenuHost.Pop).entries.last().title)
+        press(words = "Spotify 플레이리스트에서 빼기")
+        shot("t_spotify_ask_again", 0.6f)
+        ui { app.browse.menu.answer(true) }
+        shotUntil("t_spotify_out") { edited?.waits == false }
+        assertEquals(listOf(4, 2, 1, 5), rows())
+        assertEquals(listOf(4, 2, 1, 5), list.songs)
+        assertEquals("the songs at once, then where they stand", "DELETE [s3, s6]", list.changes.first())
+        assertEquals("Spotify에 저장했어요", said())
+        // (one alone, from its own menu)
+        click(500f, row(0), right = true)
+        shot("t_spotify_one_menu", 0.8f)
+        press(words = "Spotify 플레이리스트에서 빼기")
+        shot("t_spotify_one_ask", 0.5f)
+        ui { app.browse.menu.answer(true) }
+        shotUntil("t_spotify_one_out") { list.songs.size == 3 }
+        assertEquals(listOf(2, 1, 5), list.songs)
+        assertNull(playing)
+    }
+
+    @Test fun `an order given to a list on Spotify is saved by itself after a rest, and what can't be is kept and sent again`() {
+        val list = onSpotify()
+        draw(500f, row(0), row(1) + 14f, finger = false)
+        val from = System.nanoTime()
+        pass(1f)
+        assertTrue(list.changes.isEmpty())
+        // (the rest is by the clock on the wall)
+        while (list.changes.isEmpty() && System.nanoTime() - from < SpotifyEdit.REST_MS * 1_000_000 + 8_000_000_000L) pass(0.5f)
+        shotUntil("t_spotify_rested") { said() != null }
+        assertEquals("Spotify에 저장했어요", said())
+        assertEquals(listOf(2, 1, 3, 4, 5, 6), list.songs)
+        list.refuse = { HttpResponse(503, "{}") }
+        click(500f, row(5)); key(Key.Delete)
+        shot("t_spotify_fail_ask", 0.5f)
+        ui { app.browse.menu.answer(true) }
+        shotUntil("t_spotify_failed") { findAll(SpotifyEdit.TAG_AGAIN).isNotEmpty() }
+        assertEquals(listOf(2, 1, 3, 4, 5), rows())
+        assertEquals(6, list.songs.size)
+        list.refuse = null
+        press(SpotifyEdit.TAG_AGAIN)
+        shotUntil("t_spotify_sent") { list.songs.size == 5 && findAll(SpotifyEdit.TAG_AGAIN).isEmpty() }
+        assertEquals(listOf(2, 1, 3, 4, 5), list.songs)
+    }
+
+    @Test fun `the page's menu deletes the user's playlist on Spotify once it was asked, and another's is only let go`() {
+        onSpotify()
+        press(TAG_DESK_MORE)
+        shotUntil("t_spotify_page_menu") { (menus.shown as? MenuHost.Pop)?.entries?.any { it.title == "Spotify 플레이리스트 삭제" } == true }
+        press(words = "Spotify 플레이리스트 삭제")
+        shot("t_spotify_delete_ask", 0.8f)
+        find(words = "Spotify 플레이리스트를 삭제할까요?")
+        assertTrue(asked.none { it.startsWith("DELETE") })
+        ui { app.browse.menu.answer(true) }
+        shotUntil("t_spotify_deleted") { said() != null }
+        assertEquals("Spotify 플레이리스트를 삭제했어요", said())
+        assertEquals(listOf("DELETE /me/library?uris=spotify%3Aplaylist%3Ap9"), asked.filter { it.startsWith("DELETE") })
+        assertTrue("its page is closed", app.browse.stack().none { it is Route.Detail })
+    }
+
+    @Test fun `another's playlist on Spotify is not edited in the table`() {
+        val list = onSpotify("someone")
+        draw(500f, row(0), row(2) + 14f, finger = false)
+        click(500f, row(1)); key(Key.Delete)
+        shot("t_spotify_other", 0.5f)
+        assertNull(app.browse.menu.asking)
+        assertEquals((1..6).toList(), rows())
+        press(TAG_DESK_MORE)
+        shotUntil("t_spotify_other_menu") { (menus.shown as? MenuHost.Pop)?.entries?.any { it.title == "Spotify 라이브러리에서 빼기" } == true }
+        assertTrue((menus.shown as MenuHost.Pop).entries.none { "삭제" in it.title })
+        assertTrue(list.changes.isEmpty())
     }
 
     @Test fun `a finger's hold opens the menu, and drawn away it moves the list`() {

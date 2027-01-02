@@ -492,7 +492,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
         val elsewhere = stringResource(R.string.play_elsewhere)
         val byMaker = CardLine.search(m, it, stringResource(R.string.search_this_artist))
         MenuSheet(key = it.uri, title = it.title, subtitle = it.subtitle, art = it.image,
-            rows = (if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) + listOfNotNull(byMaker) + menu.more) { menu.close() }
+            rows = (if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) + listOfNotNull(byMaker) + menu.more + listOfNotNull(PlaylistLeave.row(m, it))) { menu.close() }
     }
     menu.elsewhere?.let { x -> m.elsewhere?.let { ElsewhereSheet(m, a, x, it) } }
     menu.choosing?.let { c -> MenuSheet("by:" + c.hashCode(), c.title, c.subtitle, c.art, c.rows) { if (menu.choosing === c) menu.choosing = null } }
@@ -508,7 +508,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
 @Composable
 private fun StandInAsk(menu: ItemMenu, a: ItemMenu.Ask) {
     var yes by remember(a) { mutableStateOf(false) }
-    Sheet(key = "ask:" + a.hashCode(), title = a.title, subtitle = a.subtitle, art = a.art, onClose = { if (menu.asking === a) menu.answer(yes) }, lines = 4) { dismiss ->
+    Sheet(key = "ask:" + a.hashCode(), title = a.title, subtitle = a.subtitle, art = a.art, onClose = { if (menu.asking === a) menu.answer(yes) }, lines = 6) { dismiss ->
         if (a.note.isNotEmpty()) Said(a.note)
         SheetRow(a.yes, a.icon) { yes = true; dismiss() }
         SheetRow(a.no, BIcon.CLOSE) { dismiss() }
@@ -643,7 +643,7 @@ internal fun MenuSheet(key: String, title: String, subtitle: String, art: String
 internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean = false, rolls: Boolean = true, titled: Boolean = true, onLeave: () -> Unit = {}, lines: Int = 1,
                    rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
     // (a PC's window asks in its middle)
-    LocalDesk.current?.let { it.Ask(key, title, subtitle, art, onClose, wide, rows); return }
+    LocalDesk.current?.let { it.Ask(key, title, subtitle, art, onClose, wide, lines, rows); return }
     val look = LocalLook.current
     val k = remember(key) { Animatable(0f).apply { updateBounds(0f, 1f) } }
     val drag = remember(key) { Animatable(0f).apply { updateBounds(lowerBound = 0f) } }

@@ -641,6 +641,7 @@ class SirenApp : Application() {
             // (2.0.0 item 9, F3: one liked list for the ✓ and Pregen, read on its own thread, paced)
             likedFile = java.io.File(com.oneuibook.siren.next.pregen.Pregen.dir(this), com.oneuibook.siren.next.pregen.Pregen.LIST_FILE),
             likedIo = Executors.newSingleThreadExecutor { Thread(it, "siren-liked").apply { isDaemon = true } },
+            editsFile = java.io.File(filesDir, "spotify_edits.json"),
         )
         browse.local = library
         // (this phone's own web player tells of a new song every few minutes with the screen off: no page is started for that)
