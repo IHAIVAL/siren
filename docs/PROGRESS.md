@@ -2,6 +2,39 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 검색 품질 문제집과 지금의 홈·검색 그림 (통합 요구서의 C1·C0, 브랜치 `claude/project-thread-i5aoz9`, `5ec209717` 위)
+
+앱 코드와 검색 규칙은 고치지 않음. 테스트와 데이터만. **실기기에서 본 것이 아님.**
+
+- **C1**: `golden/search-quality/`(설명은 `golden/README.md`)와 `SearchQualityTest`. 검색어 50개, 공개된 곡 34곡. YouTube Music의 답은 2027-01-02에 로그인 없이 실제로 받은 것, Spotify의 줄은 손으로 적은 것이라 **Spotify의 순서는 재지 않음**(합치기에만 씀). 계획은 `core/siren-match`의 테스트였지만, 순서를 정하는 코드가 Kotlin이라 앱 쪽 테스트에서 잼(같은 곡 판단은 그 안에서 Rust를 지남).
+- **오늘의 점수**
+
+| | 잰 검색어 | 1위 맞음 | 다섯째 안 | 더 아래 | 답에 없음 |
+|---|---|---|---|---|---|
+| 기기 음악 | 46 | 13 | 20 | 0 | 26 |
+| 좋아요 | 46 | 32 | 34 | 0 | 12 |
+| YouTube Music | 47 | 32 | 32 | 4 | 11 |
+
+| 세 곳의 곡을 한 줄로 | |
+|---|---|
+| 합친 줄 | 48 |
+| 그중 다른 녹음이 섞인 줄 | 2 |
+| 잘못 합침 / 못 합침 (줄의 짝으로 셈) | 8 / 1 |
+| 같은 곡이 두 번 보인 검색어 | 0 |
+| 없는 말에도 결과를 보인 검색어 | 3개 중 3 |
+
+- **틀린 것** (고치지 않고 적기만 함)
+  - 기기 음악: 글자가 그대로 들어 있어야만 찾음. 아티스트와 제목을 같이 쓰거나("밤편지 아이유"), 띄어쓰기가 다르거나("밤 양갱"), 오타, 로마자면 못 찾음. 좋아요는 앞의 둘을 찾음(`SearchLiked`).
+  - 기기 음악의 순서: 최근에 넣은 것부터라 "Lemon"에 Lemon Tree, "봄날"에 봄날은 간다가 먼저.
+  - YouTube Music: 첫째로 온 것을 그대로 카드에 둠. "Blinding Lights", "밤양갱", "Lemon"은 남이 올린 가사 영상이나 커버가 첫째. 틀린 15개 중 4개("방탄소년단 봄날", "bamyanggang", "밤양갬", "Hello")는 맞는 곡이 답에 있었는데 첫째가 아니었고, 11개는 답에 없었음. 로그인한 폰의 답은 다를 수 있음.
+  - 합치기: "怪獣の花唄"에 replica판과 2026 돔 투어 라이브가 원곡과 한 줄로 합쳐짐(`fallback.rs`의 `pick`이 `- replica -`와 `(DOME TOUR …)`를 다른 녹음으로 보지 않음). 폴백 모드도 같은 규칙을 씀.
+  - 다른 글자로 쓴 이름("바운디")은 기기 음악과 좋아요에서 못 찾음.
+- **다음에 견주기**: `./gradlew :next:testDebugUnitTest -x behaviourDebugUnitTest --tests com.oneuibook.siren.next.browse.SearchQualityTest -i`. 맞던 것이 틀리거나 잘못 합친 것이 늘면 실패, 나아지면 `better:`로 알려 줌(그때 `GOLDEN_RECORD=1`).
+- **C0**: `HomeSearchBaselineTest`(`HOME_SEARCH_BASELINE=<폴더>`일 때만, 한 번에 테스트 하나). 폰 393×852, 폴드 안쪽 707×823, 태블릿 1400×876에서 11장씩. 키보드와 유리의 흐림은 그려지지 않고, 보관함은 지어낸 것, 추천 검색어는 넣어 준 것.
+- **재생까지 누르는 횟수**(폰, 가짜 Spotify에 재생을 부탁할 때까지. 글자를 치는 것과 Enter는 세지 않음): 전체 홈의 "최근·많이 들은 곡" 1번(쓸어 올린 뒤), Spotify 홈의 앨범 카드 2번, 검색해서 치는 중의 곡 2번, Enter 뒤 카드의 재생 2번, 최근 검색어로 3번.
+- **바꾼 파일**: `golden/search-quality/`(새), `golden/README.md`, `SearchQualityTest.kt`(새), `HomeSearchBaselineTest.kt`(새), `GoldenTest.kt`(그 폴더는 건너뜀), `next/build.gradle.kts`(그림 테스트를 화면 테스트 쪽에서 돌림).
+- **확인**: `SearchQualityTest`, `GoldenTest`(123개), `HomeSearchBaselineTest` 통과. 전체 테스트는 돌리지 않음. `docs/FULL_SPEC_ROWS.md`는 이 브랜치에 없어 고치지 않음.
+
 ## 다음 테스트 빌드: 좌우 분할의 틈, 재생 막대의 새 순서, 옆 메뉴 (정식 26.1229.5 위)
 
 - 사용자 2027-01-02 "걍 저 선이 색이 바뀌는게 정신없다니까 pc모드면 몰라도": 옆 메뉴가 없는 좌우 분할에서 페이지와 플레이어 사이의 틈과 모서리를 테마마다 한 가지 무채색으로(`CardsGround.PLAIN_LIGHT`, `PLAIN_DARK`; 값은 Claude가 고름). 옆 메뉴와 카드가 있는 창은 그대로 바탕색.

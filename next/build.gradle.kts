@@ -281,6 +281,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/ColumnShellTest, ui/PlayBarShellTest, ui/SidePaneShellTest and ui/SongColsShellTest (a tablet on its side: the library column, the row that plays, what it opens beside the pages and the songs' columns, in the whole app).
 val tabletColumn = listOf("*.ColumnShellTest", "*.PlayBarShellTest", "*.SidePaneShellTest", "*.SongColsShellTest")
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { tabletColumn.forEach { excludeTestsMatching(it) } } }
+// Home and search as pictures (ui/HomeSearchBaselineTest): the whole app, only when its folder is named.
+val homeSearch = "*.HomeSearchBaselineTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(homeSearch) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -315,6 +318,7 @@ afterEvaluate {
         filter { includeTestsMatching(deviceMenu) }
         filter { includeTestsMatching(albumMenu) }
         filter { includeTestsMatching(losslessSetup) }
+        filter { includeTestsMatching(homeSearch) }
         filter { tabletColumn.forEach { includeTestsMatching(it) } }
         setForkEvery(1)
         testLogging { events("failed") }
