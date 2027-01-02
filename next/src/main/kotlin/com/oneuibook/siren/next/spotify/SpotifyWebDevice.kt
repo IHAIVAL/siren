@@ -314,10 +314,12 @@ object SpotifyWebDevice : InAppDevice {
         onAlone("made, not ready yet")
     }
 
+    private val holder = WidevineHold.Owner("player")
+
     /** [placed]: puts the page into a window, before it loads. */
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     private fun make(c: Context, placed: (WebView) -> Unit) {
-        WidevineHold.take()
+        WidevineHold.take(holder)
         aloneAt = 0L
         failed = false
         lastError = null
@@ -485,7 +487,7 @@ object SpotifyWebDevice : InAppDevice {
         val w = web ?: return
         (w.parent as? ViewGroup)?.removeView(w)
         w.destroy()
-        WidevineHold.letGo()
+        WidevineHold.letGo(holder)
         web = null
         ctx = null
         deviceId = null

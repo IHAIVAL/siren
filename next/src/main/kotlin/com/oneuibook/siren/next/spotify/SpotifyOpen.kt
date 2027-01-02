@@ -248,9 +248,16 @@ object SpotifyOpen : OpenReader() {
 
     // ------------------------------------------------------------------ the page
 
-    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun open(): OpenPage? {
         val c = appContext ?: return null
+        // (this page's engine asks for Widevine on the main thread too, and makes a MediaDrm there: [WidevineHold])
+        val holder = WidevineHold.Owner("catalog")
+        WidevineHold.take(holder)
+        return try { made(c, holder) } catch (e: Throwable) { WidevineHold.letGo(holder); throw e }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    private fun made(c: Context, holder: WidevineHold.Owner): OpenPage {
         val w = WebView(c)
         val s = w.settings
         s.allowFileAccess = false
@@ -295,7 +302,7 @@ object SpotifyOpen : OpenReader() {
         w.addJavascriptInterface(Bridge(), "SirenOpen")
         page = w
         gaveUp = false
-        return Page(w)
+        return Page(w, holder)
     }
 
     /** The page there is, and whether the last one was given up (it did not come up, or its engine is gone). Main thread. */
@@ -311,10 +318,13 @@ object SpotifyOpen : OpenReader() {
         again()
     }
 
-    private class Page(private val w: WebView) : OpenPage {
+    private class Page(private val w: WebView, private val holder: WidevineHold.Owner) : OpenPage {
         override fun run(js: String, then: ((String?) -> Unit)?) = w.evaluateJavascript(js, then)
         override fun load(url: String) = w.loadUrl(url)
-        override fun close() { if (page === w) page = null; w.stopLoading(); w.removeJavascriptInterface("SirenOpen"); w.destroy() }
+        override fun close() {
+            if (page === w) page = null
+            try { w.stopLoading(); w.removeJavascriptInterface("SirenOpen"); w.destroy() } finally { WidevineHold.letGo(holder) }
+        }
     }
 
     private class Bridge {

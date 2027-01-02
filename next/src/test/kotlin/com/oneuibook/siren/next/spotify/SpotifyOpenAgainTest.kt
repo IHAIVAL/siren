@@ -42,7 +42,12 @@ class SpotifyOpenAgainTest {
     private fun pass(seconds: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
     private fun fresh() { set("failedUntil", 0L); set("gaveUp", false); set("warmedAt", 0L) }
 
+    private val real = WidevineHold.open
+    private val drm = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private fun settle() { val l = java.util.concurrent.CountDownLatch(1); WidevineHold.after { l.countDown() }; assertTrue(l.await(10, java.util.concurrent.TimeUnit.SECONDS)) }
+
     @Before fun up() {
+        WidevineHold.open = { drm += "opened"; AutoCloseable { drm += "closed" } }
         val c = RuntimeEnvironment.getApplication()
         open.init(c, c.getSharedPreferences("open_again", 0), false)
         set("off", false); fresh()
@@ -55,6 +60,21 @@ class SpotifyOpenAgainTest {
         open.foreground(false)
         open.leaveOut(true); pass(1); open.leaveOut(false)
         fresh(); set("off", true)
+        settle(); WidevineHold.open = real
+    }
+
+    /** A tablet's frame record: 802 ms in MediaDrm on the main thread as this page started, with nothing held. */
+    @Test fun thePageHoldsWidevineForAsLongAsItLives() {
+        settle()
+        assertEquals(listOf("opened"), drm); assertEquals("held by catalog", WidevineHold.now)
+        open.reword(); pass(3); settle()
+        assertEquals("another page", 2, Page.loads.size)
+        assertEquals("the one before let go once, the new one holds", listOf("opened", "closed", "opened"), drm)
+        assertEquals("held by catalog", WidevineHold.now)
+        open.leaveOut(true); pass(1); settle()
+        assertNull(page())
+        assertEquals(listOf("opened", "closed", "opened", "closed"), drm)
+        open.leaveOut(false)
     }
 
     @Test fun aPageThatDidNotComeUpGoesAndTheNextQuestionOpensAnother() {
