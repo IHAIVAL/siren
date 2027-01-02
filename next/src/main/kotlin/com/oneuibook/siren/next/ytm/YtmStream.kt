@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.ytm
 import android.media.MediaDataSource
 import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.core.ffi.SourceNet
+import com.oneuibook.siren.next.core.ffi.YtmAccountFilm
 import com.oneuibook.siren.next.core.ffi.YtmBytes
 import com.oneuibook.siren.next.core.ffi.YtmFilm
 import com.oneuibook.siren.next.core.ffi.YtmHost
@@ -55,6 +56,16 @@ object YtmStream {
                 YtmPremium(a, if (a == null) YtmItx.lastLine else null, a != null && YtmItx.tokenless(a))
             } catch (e: Throwable) {
                 YtmPremium(null, "stopped (" + e.javaClass.simpleName + ")", false)
+            }
+        }
+
+        /** The picture as the signed-in account asks for it ([YtmItx.film]). */
+        override fun film(video: String, height: Int, vp9: Boolean, refused: List<String>): YtmAccountFilm? {
+            if (!premium || !YtmItx.ready) return null
+            return try {
+                YtmItx.film(video, height, vp9, refused.toSet())
+            } catch (e: Throwable) {
+                YtmAccountFilm(null, 0, 0, "stopped (" + e.javaClass.simpleName + ")", false)
             }
         }
 
@@ -178,6 +189,9 @@ object YtmStream {
 
     /** The same for the video's picture (docs/VIDEO_PLAN.md V0); its lines do not name the video. */
     fun probePicture(videoId: String): Probe = core.probePicture(videoId.wire()).let { Probe(it.status, it.summary, it.detail) }
+
+    /** The same for the picture the signed-in account's own request gives; [vp9]: the device decodes that too. */
+    fun probeAccountPicture(videoId: String, vp9: Boolean): Probe = core.probeAccountPicture(videoId.wire(), vp9).let { Probe(it.status, it.summary, it.detail) }
 
     /** Songs the self test looks for on ordinary YouTube (docs/YT_PLAIN_PLAN.md P0), with their official recordings' lengths. */
     val PLAIN_SONGS = listOf(PlainSong("BLOODY STREAM", "Coda", 262_000), PlainSong("唱", "Ado", 193_000), PlainSong("Ditto", "NewJeans", 186_000))
