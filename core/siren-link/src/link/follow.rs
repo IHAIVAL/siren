@@ -20,6 +20,8 @@ const SILENCE_MS: i64 = 3_000;
 const MEET_MS: i64 = 60_000;
 /// A device that was told to stop says so within this.
 const STOPS_MS: i64 = 10_000;
+/// A song asked for here sounds within this, or does not come: until then no other device is followed.
+const LOADS_MS: i64 = 15_000;
 /// What became of the last beginnings, for the self-test.
 const TRAIL: usize = 24;
 
@@ -34,6 +36,8 @@ pub(super) struct Follow {
     /// [`crate::here::Here::starts`] as of the last beginning here, and that a song that came is to begin.
     starts: u64,
     came: bool,
+    /// When it was asked for (the monotonic clock).
+    came_at: i64,
     sounds: bool,
     /// What is shown here is still another device's song, of which this one was the remote.
     others: bool,
@@ -101,7 +105,7 @@ impl Desk {
 
     /// What `start_here` starts is a beginning once it sounds.
     pub(super) fn is_to_begin(&mut self) {
-        self.follow.came = true;
+        (self.follow.came, self.follow.came_at) = (true, self.me.shell.clock());
         self.by_hand();
     }
 
@@ -173,6 +177,8 @@ impl Desk {
 
     /// The others say something else of themselves: what they began is numbered as they say, or as it is heard.
     pub(super) fn others_began(&mut self) {
+        // (what was asked for here comes first: only what is heard from now on is newer than that)
+        self.begins();
         let (clock, wall, sounds) = (self.me.shell.clock(), self.me.shell.wall(), self.own_sounds());
         let f = &mut self.follow;
         let in_reach = |id: &String| self.peers.iter().any(|p| p.id == *id);
@@ -244,6 +250,12 @@ impl Desk {
     pub(super) fn follow(&mut self) {
         // (a song on its way to another device: that one has the playback in a moment, and is looked at then)
         if self.hub.is_none() || self.handing.is_some() {
+            return;
+        }
+        // (a song is asked for here, and another device's beginning is heard before it sounds: the two were tapped within a
+        // moment, and this one's number will be the higher)
+        if self.follow.came && self.me.shell.clock() - self.follow.came_at < LOADS_MS {
+            self.later(Due::Loads, LOADS_MS);
             return;
         }
         let stops = |p: &&Peer| self.follow.stops.as_ref().is_some_and(|(id, _)| *id == p.id);

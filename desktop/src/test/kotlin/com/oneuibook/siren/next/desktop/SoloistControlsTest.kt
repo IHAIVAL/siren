@@ -404,6 +404,13 @@ class LosslessControlsTest : PcWindowRig() {
         } finally { phone.close(); wifi.cut() }
     }
 
+    /** With nothing of its own [phone] is this PC's remote as soon as it finds it (01-02); here Spotify's word of it came first. */
+    private fun knowsItFromSpotify(phone: PcApp) {
+        waitFor("it follows by itself") { phone.link.remote.byItself }
+        ui { phone.link.remote.end(true) }
+        assertFalse(phone.link.remote.on)
+    }
+
     /** The user's way (12-26): the phone is no remote, it sees this PC's Soloist on Spotify Connect as any other device of the account. */
     @Test fun `a phone that sees this PC on Spotify Connect presses Soloist over the link, and asks Spotify's server only when it is not in reach`() {
         plays()
@@ -428,6 +435,7 @@ class LosslessControlsTest : PcWindowRig() {
         fun placeThere() = there().playback.positionAt(android.os.SystemClock.elapsedRealtime())
         fun log() = EventLogs.connect.lines()
         try {
+            knowsItFromSpotify(phone)
             ui {
                 phone.auth.switchClient("client123")
                 SecureVault.put(phone.prefs, "refresh_token", "RT")
@@ -496,6 +504,7 @@ class LosslessControlsTest : PcWindowRig() {
         fun there() = phone.store.value
         fun placeThere() = there().playback.positionAt(android.os.SystemClock.elapsedRealtime())
         try {
+            knowsItFromSpotify(phone)
             ui {
                 phone.auth.switchClient("client123")
                 SecureVault.put(phone.prefs, "refresh_token", "RT")

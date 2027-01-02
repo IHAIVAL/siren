@@ -290,6 +290,8 @@ pub struct Status {
 enum Due {
     /// Nothing sounds on the device this one follows by itself.
     Unfollow,
+    /// A song asked for here sounds by now, or does not come.
+    Loads,
     Idle,
     /// Ask Spotify where it plays now.
     AskMoved,
@@ -1323,6 +1325,7 @@ impl Desk {
             Due::Given => self.forget_given(),
             Due::AskWhole => self.ask_whole(),
             Due::Unfollow => self.unfollow(),
+            Due::Loads => self.follow(),
             Due::ParcelLost => self.parcels_lost(),
             Due::PassExpired => self.pass_expired(),
             Due::PassUnsure => self.pass_unsure(),

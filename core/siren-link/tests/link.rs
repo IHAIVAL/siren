@@ -5927,6 +5927,30 @@ fn every_device_follows_the_one_that_began_last() {
     }
 }
 
+/// Both are tapped within a moment: the one tapped last has not heard of the other yet, and its own song still loads when it
+/// does. That song is what the user wants; only when it never comes is the other one followed.
+#[test]
+fn what_still_loads_here_is_not_put_away_for_what_began_before() {
+    for comes in [true, false] {
+        let (w, a, b, _c) = looked_at();
+        b.starts.fetch_add(1, SeqCst);
+        taps(&w, &a, "local", "one");
+        assert!(!b.link().is_remote());
+        w.pass(2_000, &[&a, &b]);
+        w.pump();
+        assert!(!b.link().is_remote());
+        if comes {
+            b.plays_songs(vec![file(7, "two", "A", 200_000)], 0);
+            w.pump();
+            one_playback(&w, &b, &[&a, &b], "the one tapped last");
+        } else {
+            w.pass(30_000, &[&a, &b]);
+            settles(&w, &[&a, &b]);
+            follows(&b, &a);
+        }
+    }
+}
+
 /// A new song tapped on a device that follows one: there when Spotify plays there or the device was picked, else here, where
 /// it played before the devices followed each other.
 #[test]
