@@ -5,6 +5,7 @@ import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.ci.Conditions
 import com.oneuibook.siren.next.settings.Ground
 import com.oneuibook.siren.next.look.Moving
+import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,6 +68,23 @@ class CiderMotionPagesWaitTest : TabletRig() {
         for ((_, way) in ways + ways) becomesAndDraws(way.first, way.second, 30)
         assertEquals("a row of them", (ways + ways).sumOf { ofTheRig(it.second) }, Composed.pages - made)
         settle(1500); assertFalse(wait.asked)
+        done()
+    }
+
+    /** The song's lines, with the lyrics shut: laid out for the last window alone, once it stands still; opened before that, at once. */
+    @Test fun theShutLyricsWaitToo() {
+        ultra(); at(1f, expand = 1f); settle(2500); Thread.sleep(300); settle(300)
+        val laid = LyricsHooks.laidOut
+        for ((what, way) in ways) {
+            val had = laid.get()
+            becomesAndDraws(way.first, way.second); Thread.sleep(200); repeat(3) { whole() }
+            // (the one or two of the player's own preview, which are seen)
+            val seen = laid.get() - had; assertTrue("$what: $seen lines while it changes", seen <= 2)
+            settle(1500); Thread.sleep(200); settle(300)
+            assertEquals("$what: the song's four at rest", seen + 4, laid.get() - had)
+        }
+        becomesAndDraws(turned, turned, 4); val had = laid.get(); motion.toggleLyrics(); repeat(6) { whole(); Thread.sleep(50) }
+        assertTrue("opened: ${laid.get() - had} lines", laid.get() - had >= 4)
         done()
     }
 
