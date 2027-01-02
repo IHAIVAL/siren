@@ -314,6 +314,17 @@ impl Playlists {
         })
     }
 
+    /// [e] as it is put into [id]. A like is later than the last time the likes were deleted ([crate::merge::docs] takes
+    /// those before it for deleted), whatever day the service it comes from says.
+    pub(crate) fn row(&self, id: &str, e: Entry, now: &Now) -> Arc<Entry> {
+        let mut e = stamped(e, now);
+        let gone = if id == LIKED { self.dropped_at(LIKED) } else { 0 };
+        if gone != 0 && e.at <= gone {
+            e.at = after(now.ms, gone);
+        }
+        Arc::new(e)
+    }
+
     /// The app's likes changed by [f].
     pub(crate) fn edit_liked(&mut self, now: &Now, f: impl FnOnce(&mut Vec<Arc<Entry>>)) {
         let i = self.liked_place(now);
@@ -351,7 +362,8 @@ impl Playlists {
         }
         let uri = e.uri.clone();
         let i = self.liked_place(now);
-        self.edit(i, |p| p.tracks.insert(0, Arc::new(stamped(e, now))));
+        let row = self.row(LIKED, e, now);
+        self.edit(i, |p| p.tracks.insert(0, row));
         self.saved(Done {
             ok: true,
             likes: vec![(uri, true)],
@@ -388,9 +400,9 @@ impl Playlists {
 
     fn append(&mut self, i: usize, add: Vec<Entry>, now: &Now) -> Done {
         let count = add.len();
-        self.edit(i, |p| {
-            p.tracks.extend(add.into_iter().map(|e| Arc::new(stamped(e, now))))
-        });
+        let id = self.lists[i].id.clone();
+        let add: Vec<_> = add.into_iter().map(|e| self.row(&id, e, now)).collect();
+        self.edit(i, |p| p.tracks.extend(add));
         self.saved(Done {
             ok: true,
             count,
@@ -539,7 +551,7 @@ fn places(p: &Playlist, is: impl Fn(&Entry) -> bool) -> Vec<usize> {
 }
 
 /// A row about to be put in: a fresh row id, when, and (a song on this phone) this device's.
-pub(crate) fn stamped(mut e: Entry, now: &Now) -> Entry {
+fn stamped(mut e: Entry, now: &Now) -> Entry {
     e.rid = row_id();
     if e.at == 0 {
         e.at = now.ms;

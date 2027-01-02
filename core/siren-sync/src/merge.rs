@@ -4,7 +4,8 @@
 //!  - order: the side that last put the songs in another order (then the device id, then the longer list) is the base; the
 //!    other side's new rows go right after the row they follow there (at the top when none);
 //!  - name and description, cover: the side that set them last;
-//!  - the playlist deleted on one side stays deleted unless it was changed after that.
+//!  - the playlist deleted on one side stays deleted unless it was changed after that, and then it is whole again. The
+//!    likes are not: they are one list with one id, made again by the next like, so those deleted stay so ([deleted_likes]).
 //!
 //! The liked songs hold each song once: the same song liked on two devices keeps the smaller row id. So does a song that
 //! each of the two put into another playlist while they were apart. Put together in either order, or again with its own result, it gives the same playlist, so devices that change it at once end the same.
@@ -12,6 +13,7 @@
 use crate::entry::{Entry, LIKED, Playlist};
 use crate::in_order;
 use siren_text::json::{Object, Value};
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -66,9 +68,12 @@ pub(crate) fn last_change(p: &Playlist) -> i64 {
 /// Two copies of one playlist's document (the same id).
 pub fn docs(a: &Doc, b: &Doc) -> Doc {
     let dropped_at = a.dropped_at.max(b.dropped_at);
-    let playlist = match (&a.playlist, &b.playlist) {
+    let out = deleted_likes(a, b, dropped_at);
+    // (before the two are put together: a song liked again stays by its new row)
+    let (left_a, left_b) = (without(&a.playlist, &out), without(&b.playlist, &out));
+    let playlist = match (&left_a, &left_b) {
         (Some(x), Some(y)) => Some(playlists(x, y)),
-        (x, y) => x.as_ref().or(y.as_ref()).cloned(),
+        (x, y) => x.as_ref().or(y.as_ref()).map(|p| Playlist::clone(p)),
     };
     Doc {
         id: a.id.clone(),
@@ -82,6 +87,44 @@ pub fn docs(a: &Doc, b: &Doc) -> Doc {
             .cloned()
             .unwrap_or_default(),
     }
+}
+
+/// The rows of the likes that were deleted at [dropped_at] with the list: put in by then, and not on the side that knows of
+/// it. (That side has such a row only when it came back before CN9c, and was kept since.) They are written down as taken
+/// out, so that a Siren from before CN9c takes them out too: else the two would send each other their own for ever.
+fn deleted_likes(a: &Doc, b: &Doc, dropped_at: i64) -> BTreeMap<String, i64> {
+    let mut out = BTreeMap::new();
+    if a.id != LIKED || dropped_at == 0 {
+        return out;
+    }
+    for (d, other) in [(a, b), (b, a)] {
+        if other.dropped_at != dropped_at {
+            continue;
+        }
+        let there: HashSet<&str> = rows(other).map(|e| &*e.rid).collect();
+        let gone = rows(d).filter(|e| e.at <= dropped_at && !there.contains(&*e.rid));
+        out.extend(gone.map(|e| (e.rid.clone(), e.at)));
+    }
+    out
+}
+
+fn rows(d: &Doc) -> impl Iterator<Item = &Arc<Entry>> {
+    d.playlist.iter().flat_map(|p| &p.tracks)
+}
+
+/// [p] with the rows in [out] taken out.
+fn without<'a>(p: &'a Option<Playlist>, out: &BTreeMap<String, i64>) -> Option<Cow<'a, Playlist>> {
+    let p = p.as_ref()?;
+    if out.is_empty() {
+        return Some(Cow::Borrowed(p));
+    }
+    let mut p = p.clone();
+    p.tracks.retain(|e| !out.contains_key(&e.rid));
+    for (rid, at) in out {
+        let g = p.gone.entry(rid.clone()).or_insert(0);
+        *g = (*g).max(*at);
+    }
+    Some(Cow::Owned(p))
 }
 
 pub fn playlists(a: &Playlist, b: &Playlist) -> Playlist {
