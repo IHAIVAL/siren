@@ -933,6 +933,7 @@ fn a_list_of_nothing_but_such_songs_comes_to_an_end() {
     a.w.rep = Repeat::All;
     a.w.gone.insert("net.link.tab.0".into());
     a.searched.clear();
+    a.passed.clear();
     a.next();
     assert_eq!((a.q.index(), a.passed.len(), a.stops), (0, 1, 0));
     assert!(a.q.playing("local:net.link.tab.0"), "the one that played plays on");
@@ -944,7 +945,8 @@ fn one_that_another_source_has_plays_from_there_and_one_picked_is_not_passed_ove
     let mut a = without_the_tablet(vec![s1(), lent(1), l2()]);
     a.jump(1);
     assert_eq!((a.said.last(), a.q.index()), (Some(&Note::NotFound), 1));
-    assert!(a.passed.is_empty());
+    assert_eq!(a.passed, ["net.link.tab.1"], "whose it is, is said");
+    a.passed.clear();
     a.jump(0);
     a.w.spotify_same = Some(sp2());
     a.next();

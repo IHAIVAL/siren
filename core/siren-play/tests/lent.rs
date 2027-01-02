@@ -152,3 +152,38 @@ fn a_queue_of_several_sources_passes_over_them_too() {
     a.pass(1_000);
     a.only_phone("local:net.link.tab.5");
 }
+
+/// A row of a shared playlist whose file is on a device that is not in reach (01-02): said with its name, not silence.
+#[test]
+fn one_picked_in_a_queue_of_several_sources_is_said_and_shuffle_starts_from_one_that_is_here() {
+    let list = || {
+        ["net.link.tab.1", "4", "net.link.tab.2"]
+            .map(|id| (*entry("local", id)).clone())
+            .to_vec()
+    };
+    let at = || Place {
+        kind: PlaceKind::Playlist,
+        name: "Mix".into(),
+        art: None,
+        uri: None,
+        count: 3,
+    };
+    let a = App::new();
+    a.rig.w().library_read = true;
+    a.player.run(move |b| b.play_list(list(), at(), 0, false, 0));
+    a.pass(1_000);
+    a.only_phone("local:net.link.tab.1");
+    assert!(said(&a).is_empty(), "its device is there");
+
+    let a = App::new();
+    a.rig.w().library_read = true;
+    a.rig.w().away = true;
+    a.player.run(move |b| b.play_list(list(), at(), 0, false, 0));
+    a.pass(1_000);
+    assert_eq!(a.sounds(), (false, false));
+    assert_eq!(said(&a), [lent(1).title]);
+    a.player.run(move |b| b.play_list(list(), at(), 2, true, 0));
+    a.pass(1_000);
+    a.only_phone("local:4");
+    assert!(said(&a).is_empty());
+}
