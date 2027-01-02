@@ -38,12 +38,13 @@
 - 남은 것: 돌리거나 편 뒤 세 프레임쯤(24ms) 지나 가사 미리보기 줄의 글자 크기가 새 폭에 맞춰짐. 기기의 회전 효과 아래라 보이지 않을 것으로 짐작하지만 실기기에서 볼 것.
 - **4단계(정리)**: 창의 종류가 갖는 것(왼쪽 열, 재생 막대, 카드, 아래 탭의 모양, 서 있는 막대)을 표 하나(`layout/ShellForm.kt`)로 모으고, 여러 곳에 흩어져 있던 조건이 그 표를 읽음. 보이는 것은 그대로(`ShellFormSameTest`가 320~1500dp에서 전의 조건과 하나씩 맞춤).
 - **재생 막대의 규칙**(사용자 15:23 KST "그거 규칙을 정해봐"): 창의 폭 1000dp부터 짧은 막대(폭의 42%, 길어도 640dp), 그보다 좁으면 긴 막대. 24dp를 버티고 0.25초에 옮겨 감. 규칙은 `docs/DESIGN.md` §9. 1000dp에서 제목은 237dp, 시간 막대는 270dp(27%)이고 1245dp쯤부터 42%. 그림(1100, 1010, 990, 930dp와 전의 것): `/mnt/project-files/adaptive-mode/bar/`. 테스트: `SettledKindTest.thePlayBarsFormGoesByTheWidthAlone`, `PlateauRowsTest.theOneRowOfAWideWindow`, `CiderMotionShellWayTest.thePlayBarOverItsBorder`(매 프레임).
-- **PC 보기: 끄기 / 자동 / 항상**(사용자 15:24 KST "cider처럼 pc보기를 끄기 오토 강제로 설정할수 있게 하자고"): 폴드에만 있던 "펼친 가로 화면에 사이드바" 스위치가 설정 하나로 바뀜(설정 > 하단바). 규칙은 `docs/DESIGN.md` §9 "PC 보기". 그림(끄기·자동·항상, 두 폴드와 태블릿, 설정 화면): `/mnt/project-files/adaptive-mode/pcview/`. **사용자는 아직 보지 않음.**
+- **PC 보기: 끄기 / 자동 / 항상**(사용자 15:24 KST "cider처럼 pc보기를 끄기 오토 강제로 설정할수 있게 하자고"): 폴드에만 있던 "펼친 가로 화면에 사이드바" 스위치가 설정 하나로 바뀜(설정 > 하단바). 규칙은 `docs/DESIGN.md` §9 "PC 보기". 그림(끄기·자동·항상, 두 폴드와 태블릿, 설정 화면): `/mnt/project-files/adaptive-mode/pcview/`. 와이드 폴드 세로의 "항상"은 사용자가 16:04 KST에 봄(모양에는 말이 없었음).
   - 저장: 새 키 `column_view`(`off`, `auto`, `always`). 예전 `fold_column`은 읽기만 하고, 새로 고르면 지움. 고른 적이 없으면 전과 같은 모습(`PcView.before`): 태블릿은 자동, 스위치를 켠 폴드는 자동, 켜지 않은 폴드는 끄기. 새로 설치한 것은 첫 실행에 자동으로 적음. 백업에도 들어감(`pc_`로 시작하는 키는 휴대폰의 백업에서 빠지므로 그렇게 짓지 않음). **이 빌드에는 `update-check`가 필요함.**
   - 끄기로 옮겨진 폴드에서 자동을 고르면 가로로 편 화면에 사이드바가 나옴(와이드 폴드 933dp, 폴드 울트라 873dp). 세로로 편 화면은 항상에서만.
   - 가장 좁은 670dp는 그림으로 정함: 704dp(와이드 폴드 세로)와 750dp(폴드 울트라 세로)가 경계에서 24dp 넘게 떨어져 있어야 화면 나누기에서 돌아올 때 전 모습으로 버티지 않음.
   - 좁은 창의 재생 막대(822dp 아래): 음량 없이 재생 버튼 다섯이 오른쪽 버튼들 아래에 섬(`PlateauRows.tightLine`).
   - 좁은 페이지(패널 옆 314dp)에서 보인 둘을 같이 고침: 앨범의 세 버튼이 페이지 가장자리에 닿던 것, 홈 제목이 Wrapped 단추에 밀려 "…"이 되던 것(이제 단추가 줄어듦, `TitleAnd`).
+  - 설정은 처음에 세 줄짜리 묶음이었고, 사용자 16:04 KST "공간 낭비 아닌가? 한줄에 토글로 합치기"로 "동작" 카드의 한 줄이 됨(`PickRow`). 설명도 한 줄. 좁은 창이나 큰 글자에서는 셋이 이름 아래에 섬. 그림: `8_설정_한줄.jpg`(고른 것의 빨간 테두리는 그 뒤에 없앰). 테스트 `SettingsRegroupTest.aRowThatPicksHasItsChoicesBesideItsNameOrUnderIt`(글자 2배까지).
   - 지운 테스트는 없음. `SettingsRegroupTest.theFoldsSidebarIsASwitchOnTheBarsPage`는 없어진 스위치를 보던 것이라 `pcViewIsThreeChoicesOnTheBarsPage`와 `whatAUserHadGoesOnInPcView`로 바꿈. 새로: `SettledKindTest.whereTheUserWantsIt`, `PlateauRowsTest.theOneRowOfANarrowWindow`, `CiderMotionShellWayTest.theThreeChoices`(매 프레임).
 - **낮은 팝업 창의 앨범**: 860 × 500dp 같은 창에서 커버가 페이지를 다 채워 이름과 재생 버튼이 재생 막대 아래(y 691dp, 막대는 391dp)에 있던 것. 커버를 창의 높이에 맞춰 줄임(`SidePage.OverCover`, 규칙은 `docs/DESIGN.md`). 그림: `/mnt/project-files/adaptive-mode/pcview/7_낮은창_앨범.jpg`. 테스트 `SidewaysLowTest.aLowPopUp`(고치기 전에 실패하는 것을 봄), `PageFormTest`의 셋.
 - 다음: 패널 손잡이를 끌 때 앨범 페이지의 모양이 튀는 것.
