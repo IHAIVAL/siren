@@ -533,7 +533,10 @@ fun isAway(id: String): Boolean {
     val down by net.reach.down.collectAsState()
     val kept by net.cache.changes.collectAsState()
     val lenders by net.lenders.collectAsState()
-    return remember(id, down, kept, lenders) { !net.playable(song) }
+    // (a song of a queue handed over here may be of a server that is added only later)
+    val servers = net.status.collectAsState()
+    val known by remember(song) { computedStateOf { song.substringBefore('.') in servers.value } }
+    return remember(id, down, kept, lenders, known) { !net.playable(song) }
 }
 
 const val TAG_NET = "net_song"
