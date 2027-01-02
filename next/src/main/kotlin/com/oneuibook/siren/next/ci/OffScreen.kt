@@ -13,6 +13,8 @@ import java.util.concurrent.atomic.AtomicLong
  */
 internal object OffScreen {
     val times = AtomicInteger(); val own = AtomicLong(); val screen = AtomicLong()
+    /** How often the launcher asked for them itself. */
+    val asked = AtomicInteger()
 
     /** The widgets are drawn and sent by [draw]. */
     inline fun <T> widgets(draw: () -> T): T {
@@ -28,13 +30,13 @@ internal object OffScreen {
 
     /** "off the screen's thread: widgets drawn 12 times, 340 ms (0 on the screen's); clip players opened 3, let go 3, 96 ms (0 on the screen's)". */
     @Synchronized fun line(): String = String.format(Locale.US,
-        "off the screen's thread: widgets drawn %d times, %d ms (%d on the screen's); clip players opened %d, let go %d, %d ms (%d on the screen's)\n",
+        "off the screen's thread: widgets drawn %d times, %d ms (%d on the screen's); clip players opened %d, let go %d, %d ms (%d on the screen's); the launcher asked for widgets %d times\n",
         times.get(), own.get() / 1_000_000L, screen.get() / 1_000_000L, ClipStats.opens - opens, ClipStats.drops - drops,
-        (ClipStats.ownNs.get() - clipNs) / 1_000_000L, (ClipStats.screenNs.get() - clipScreenNs) / 1_000_000L)
+        (ClipStats.ownNs.get() - clipNs) / 1_000_000L, (ClipStats.screenNs.get() - clipScreenNs) / 1_000_000L, asked.get())
 
     /** A new record begins. */
     @Synchronized fun reset() {
-        times.set(0); own.set(0L); screen.set(0L)
+        times.set(0); asked.set(0); own.set(0L); screen.set(0L)
         opens = ClipStats.opens; drops = ClipStats.drops; clipNs = ClipStats.ownNs.get(); clipScreenNs = ClipStats.screenNs.get()
     }
 }

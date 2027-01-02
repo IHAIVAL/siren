@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -93,7 +94,7 @@ class NowPlayingWidget : AppWidgetProvider() {
 
         /** Asks a running app to draw the widget again ([NowPlayingWidget.onUpdate]). */
         private val nudge = kotlinx.coroutines.flow.MutableStateFlow(0)
-        internal fun nudge() { nudge.value = nudge.value + 1 }
+        internal fun nudge() { nudge.update { it + 1 } }
         /** How many times the widgets were asked to be drawn again (tests). */
         internal val nudges: Int get() = nudge.value
 
@@ -143,11 +144,16 @@ class NowPlayingWidget : AppWidgetProvider() {
         /**
          * [ids] drawn as the launcher asks, from the snapshot written last time (the process may have just started for
          * this: shown paused, the card's lyrics and list come with the player a moment later), then drawn again from the
-         * player itself while the app runs.
+         * player itself while the app runs. Where that draws them already ([followed]) it is only asked to, and once nothing
+         * moves: this comes on the screen's thread, and a drawing with all its looks takes it 30 to 45 ms.
          */
         internal fun stored(c: Context, m: AppWidgetManager, ids: IntArray) {
+            com.oneuibook.siren.next.ci.OffScreen.asked.incrementAndGet()
+            if (followed?.get() === c.applicationContext) return com.oneuibook.siren.next.look.Moving.atRest { nudge() }
             val w = WidgetSnapshot.read(prefs(c)).copy(playing = false)
-            runCatching { m.updateAppWidget(ids, sized(c, WidgetDrawing(w, cover(c, w), body = NowPlayingCard.body(c, CardMode.read(prefs(c)), w, null)))) }
+            com.oneuibook.siren.next.ci.OffScreen.widgets {
+                runCatching { m.updateAppWidget(ids, sized(c, WidgetDrawing(w, cover(c, w), body = NowPlayingCard.body(c, CardMode.read(prefs(c)), w, null)))) }
+            }
             nudge()
         }
 
@@ -333,6 +339,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                         val at = lines?.takeIf { it.lines.isNotEmpty() }?.let { w.key to it.at }
                         val move = at != null && (at != lyricAt || face != to)
                         face = to
+                        if (followed?.get() !== app) followed = java.lang.ref.WeakReference(app)
                         if (!draw(w, shown, body, trans(f), move)) { settle?.cancel(); settle = null }
                         // (the played part while the song plays: the widgets drawn again, screen on, as often as the widest
                         // would show a new pixel of it, 1 to 5 s: CardLook.playedTickMs)
@@ -383,6 +390,9 @@ class NowPlayingWidget : AppWidgetProvider() {
          * app's steps back). A whole drawing puts the place in the song, the time left and the lyric line where they are now.
          */
         internal val RESYNC = arrayOf(Intent.ACTION_SCREEN_ON, android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+
+        /** The app whose player the widgets have been drawn from ([follow]): it draws them whenever it is asked ([nudge]). */
+        @Volatile private var followed: java.lang.ref.WeakReference<Context>? = null
 
         /** The app the resync receiver is registered with (one for each process; tests start an app for each test). */
         private var resync: java.lang.ref.WeakReference<Context>? = null
