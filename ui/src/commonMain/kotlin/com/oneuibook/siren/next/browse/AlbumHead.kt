@@ -264,7 +264,7 @@ object AlbumHead {
     }
 
     /** They keep as far from a narrow page's edges as its rows do, dp. */
-    private const val BUTTONS_IN = 16
+    internal const val BUTTONS_IN = 16
 
     /**
      * Shuffle · play · ＋ (the ＋ puts the songs in a shared playlist, the page's old ⋯), squircles like the artist page's:

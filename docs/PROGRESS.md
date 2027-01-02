@@ -111,6 +111,7 @@
   - 설정은 처음에 세 줄짜리 묶음이었고, 사용자 16:04 KST "공간 낭비 아닌가? 한줄에 토글로 합치기"로 "동작" 카드의 한 줄이 됨(`PickRow`). 설명도 한 줄. 좁은 창이나 큰 글자에서는 셋이 이름 아래에 섬. 그림: `8_설정_한줄.jpg`. 테스트 `SettingsRegroupTest.aRowThatPicksHasItsChoicesBesideItsNameOrUnderIt`(글자 2배까지).
   - 지운 테스트는 없음. `SettingsRegroupTest.theFoldsSidebarIsASwitchOnTheBarsPage`는 없어진 스위치를 보던 것이라 `pcViewIsThreeChoicesOnTheBarsPage`와 `whatAUserHadGoesOnInPcView`로 바꿈. 새로: `SettledKindTest.whereTheUserWantsIt`, `PlateauRowsTest.theOneRowOfANarrowWindow`, `CiderMotionShellWayTest.theThreeChoices`(매 프레임).
 - **낮은 팝업 창의 앨범**: 860 × 500dp 같은 창에서 커버가 페이지를 다 채워 이름과 재생 버튼이 재생 막대 아래(y 691dp, 막대는 391dp)에 있던 것. 커버를 창의 높이에 맞춰 줄임(`SidePage.OverCover`, 규칙은 `docs/DESIGN.md`). 그림: `/mnt/project-files/adaptive-mode/pcview/7_낮은창_앨범.jpg`. 테스트 `SidewaysLowTest.aLowPopUp`(고치기 전에 실패하는 것을 봄), `PageFormTest`의 셋.
+- **플레이어 옆 앨범의 버튼 줄**: 펼친 폴드 가로에서 플레이어 옆의 한 열짜리 앨범 페이지만 셔플·재생·＋ 줄이 32dp 짧고 왼쪽으로 16dp 치우쳐 있던 것을 세로 페이지와 같게 가운데로. 그림 `/mnt/project-files/adaptive-mode/pcview/9_분할_앨범버튼.jpg`. 두 칸일 때의 줄이 커버보다 32dp 짧은 것은 그대로 둠.
 - 다음: 패널 손잡이를 끌 때 앨범 페이지의 모양이 튀는 것.
 - [실기기]
   - [ ] 와이드 폴드: 곡을 튼 채 안쪽 화면에서 페이지를 보며 세로 → 가로 → 세로. 다시 페이지와 아래 재생바인지. 전체 플레이어에서도 같은 것: 세로에서 전체 플레이어 그대로인지.
