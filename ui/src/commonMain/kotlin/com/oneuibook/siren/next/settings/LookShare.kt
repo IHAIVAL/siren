@@ -48,7 +48,8 @@ class LookShare(private val prefs: SharedPreferences, private val now: () -> Lon
         synchronized(times) {
             if (seen[key] == value) return
             seen[key] = value
-            times[key] = now()
+            // (after what was set last, also when that was on a device whose clock runs ahead)
+            times[key] = maxOf(now(), (times[key] ?: 0L) + 1)
             keep()
         }
         if (on) told(listOf(key), false)

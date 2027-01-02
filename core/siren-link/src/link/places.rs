@@ -110,29 +110,35 @@ impl Desk {
     /// The user typed where a device is.
     pub(super) fn try_at(&mut self, to: SocketAddr) {
         self.wake();
-        self.trying = Some(to);
+        self.trying = Some((to, None));
         self.typed_at = Typed::Trying;
         self.later(Due::NotThere, PROVE_MS);
         let Some(n) = &self.net else {
-            self.try_failed(to);
+            self.try_failed(to, None);
             return;
         };
         let (me, run) = (self.me.clone(), Arc::downgrade(&n.lines));
         let calls = move || {
             let s = dial(to);
             me.post(move |d| match s {
-                Ok(s) if d.net.as_ref().is_some_and(|n| n.is(&run)) => d.open(s, Vec::new(), Some(to), None),
-                _ => d.try_failed(to),
+                Ok(s) if d.net.as_ref().is_some_and(|n| n.is(&run)) => {
+                    d.open(s, Vec::new(), Some(to), None);
+                    if let Some((_, way)) = d.trying.as_mut().filter(|t| t.0 == to) {
+                        *way = Some(d.last_way);
+                    }
+                }
+                _ => d.try_failed(to, None),
             });
         };
         if named("siren-link-dial", calls).is_err() {
-            self.try_failed(to);
+            self.try_failed(to, None);
         }
     }
 
-    /// Nobody of the group is at `to`, or the connection there closed.
-    pub(super) fn try_failed(&mut self, to: SocketAddr) {
-        if self.trying == Some(to) {
+    /// Nobody of the group is at `to`, or the connection `way` there closed. (Not one from before the address was typed: a
+    /// device in reach hangs up on that when it hears of the new one.)
+    pub(super) fn try_failed(&mut self, to: SocketAddr, way: Option<Way>) {
+        if self.trying == Some((to, way)) {
             self.trying = None;
             self.typed_at = Typed::Failed;
             self.cancel(Due::NotThere);
@@ -144,7 +150,7 @@ impl Desk {
         let Some(at) = self.net.as_ref().and_then(|n| n.dialled.get(&way).copied()) else {
             return;
         };
-        let typed = self.trying == Some(at);
+        let typed = self.trying.is_some_and(|t| t.0 == at);
         if typed {
             self.trying = None;
             self.cancel(Due::NotThere);

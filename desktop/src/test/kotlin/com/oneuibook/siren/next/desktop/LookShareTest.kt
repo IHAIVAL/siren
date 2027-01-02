@@ -91,6 +91,17 @@ class LookShareTest {
         assertEquals(listOf(UnifiedHome.ORDER, UnifiedHome.ORDER), b.came)
     }
 
+    @Test fun `a look set here after one from a clock that runs ahead is the last`() {
+        val a = Device(); val b = Device().also { it.now += 86_400_000 }
+        a.looks.setOn(true); b.looks.setOn(true)
+        AppPrefs(b.prefs).setTheme("dark")
+        give(b, a)
+        a.now += 1000
+        AppPrefs(a.prefs).setTheme("light")
+        val (mine, theirs) = a.looks.of(AppPrefs.THEME)!! to b.looks.of(AppPrefs.THEME)!!
+        assertTrue("$mine $theirs", mine.first > theirs.first && mine.second == "light")
+    }
+
     @Test fun `of what was set before anyone wrote down when, the device switched on first has the say, and any change since has more`() {
         fun before(theme: String) = FilePreferences(null).also { AppPrefs(it).setTheme(theme) }
         val (p, q) = before("dark") to before("light")

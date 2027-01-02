@@ -1,6 +1,7 @@
 //! The shared playlists and the app's likes, kept in files/unified_playlists_v1.json: what is in them, and every change.
 //! The screens keep a copy: each change answers with [News], what of it is new.
 
+use crate::after;
 use crate::entry::{Entry, LIKED, Playlist};
 use crate::merge::last_change;
 use siren_store::Kept;
@@ -222,7 +223,7 @@ impl Playlists {
         self.edit(i, |p| {
             p.name = trim(name).into();
             p.desc = trim(desc).into();
-            p.name_at = now.ms;
+            p.name_at = after(now.ms, p.name_at);
         });
         self.saved(ok())
     }
@@ -277,7 +278,7 @@ impl Playlists {
         }
         self.edit(i, |p| {
             p.cover = art.into();
-            p.cover_at = now.ms;
+            p.cover_at = after(now.ms, p.cover_at);
         });
         self.saved(ok())
     }
@@ -292,7 +293,7 @@ impl Playlists {
         let key = self.cover_key(id, &stamp.to_string());
         self.edit(i, |p| {
             p.cover = key;
-            p.cover_at = now.ms;
+            p.cover_at = after(now.ms, p.cover_at);
         });
         self.saved(ok())
     }
@@ -300,14 +301,28 @@ impl Playlists {
     /// The liked songs' playlist's place, made on top when it is not there.
     fn liked_place(&mut self, now: &Now) -> usize {
         self.place(LIKED).unwrap_or_else(|| {
+            // (made again after they were deleted: later than that, or the sync takes the new likes for deleted too)
+            let gone = self.dropped_at(LIKED);
             let p = Playlist {
                 id: LIKED.into(),
                 name: now.liked_name.clone(),
+                name_at: if gone == 0 { 0 } else { after(now.ms, gone) },
                 ..Playlist::default()
             };
             self.lists.insert(0, Arc::new(p));
             0
         })
+    }
+
+    /// [e] as it is put into [id]. A like is later than the last time the likes were deleted ([crate::merge::docs] takes
+    /// those before it for deleted), whatever day the service it comes from says.
+    pub(crate) fn row(&self, id: &str, e: Entry, now: &Now) -> Arc<Entry> {
+        let mut e = stamped(e, now);
+        let gone = if id == LIKED { self.dropped_at(LIKED) } else { 0 };
+        if gone != 0 && e.at <= gone {
+            e.at = after(now.ms, gone);
+        }
+        Arc::new(e)
     }
 
     /// The app's likes changed by [f].
@@ -347,7 +362,8 @@ impl Playlists {
         }
         let uri = e.uri.clone();
         let i = self.liked_place(now);
-        self.edit(i, |p| p.tracks.insert(0, Arc::new(stamped(e, now))));
+        let row = self.row(LIKED, e, now);
+        self.edit(i, |p| p.tracks.insert(0, row));
         self.saved(Done {
             ok: true,
             likes: vec![(uri, true)],
@@ -384,9 +400,9 @@ impl Playlists {
 
     fn append(&mut self, i: usize, add: Vec<Entry>, now: &Now) -> Done {
         let count = add.len();
-        self.edit(i, |p| {
-            p.tracks.extend(add.into_iter().map(|e| Arc::new(stamped(e, now))))
-        });
+        let id = self.lists[i].id.clone();
+        let add: Vec<_> = add.into_iter().map(|e| self.row(&id, e, now)).collect();
+        self.edit(i, |p| p.tracks.extend(add));
         self.saved(Done {
             ok: true,
             count,
@@ -437,7 +453,7 @@ impl Playlists {
             for r in rows.iter().rev() {
                 let e = p.tracks.remove(*r);
                 if !e.rid.is_empty() {
-                    p.gone.insert(e.rid.clone(), now.ms);
+                    p.gone.insert(e.rid.clone(), after(now.ms, e.at));
                 }
             }
         });
@@ -464,7 +480,7 @@ impl Playlists {
         }
         self.edit(i, |p| {
             p.tracks = order.iter().map(|r| p.tracks[*r].clone()).collect();
-            p.order_at = now.ms;
+            p.order_at = after(now.ms, p.order_at);
             p.order_by = now.device.clone();
         });
         self.saved(ok())
@@ -535,7 +551,7 @@ fn places(p: &Playlist, is: impl Fn(&Entry) -> bool) -> Vec<usize> {
 }
 
 /// A row about to be put in: a fresh row id, when, and (a song on this phone) this device's.
-pub(crate) fn stamped(mut e: Entry, now: &Now) -> Entry {
+fn stamped(mut e: Entry, now: &Now) -> Entry {
     e.rid = row_id();
     if e.at == 0 {
         e.at = now.ms;
