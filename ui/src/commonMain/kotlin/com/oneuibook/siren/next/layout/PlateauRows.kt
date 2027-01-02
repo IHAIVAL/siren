@@ -18,7 +18,7 @@ object PlateauRows {
      * forms fades one out and the other in where each stands (3.6.0, user 12-20 "올릴때 음질표시 좀 튀는거": one part
      * slid across the name and jumped after it in the last frame).
      */
-    enum class Part { TITLE, ARTIST, ACTIONS, BAR, ELAPSED, QUALITY, QUALITY_NAME, REMAIN, DEVICE, SHUFFLE, PREV, PLAY, NEXT, REPEAT, QUEUE,
+    enum class Part { TITLE, ARTIST, ACTIONS, BAR, ELAPSED, QUALITY, QUALITY_NAME, REMAIN, DEVICE, SHUFFLE, PREV, PLAY, NEXT, REPEAT, QUEUE, /** The one row's: the panel beside the pages, open or shut. */ PANEL,
         /** 3.6.4: the volume bar under the transport (the setting on, the full card only). */
         VOLUME,
         /** The one row's own ([Classic.Form.LINE]): the small cover, ⋮ and the lyrics' button; every other form has them elsewhere. */
@@ -164,7 +164,7 @@ object PlateauRows {
      *  - at the right, level with the title, ＋ ⋮ lyrics queue output, [LINE_STEP] from one to the next;
      *  - the five buttons on a line of their own over the seek bar's middle, the volume at the right on that line, its speaker after it;
      *  - under it all the thick seek bar, the time played before it from the letters' left edge, the song's length after it ([times]: the room of each, dp).
-     * Edges ("소리랑 기간이랑 끝나는 지점이 안맞는게 별로네"): the volume begins where ＋ does, both bars end on one line, and the output, the speaker and the
+     * Edges ("소리랑 기간이랑 끝나는 지점이 안맞는게 별로네"): the volume begins where ⋮ does (＋ until the panel's button came: nothing else was moved or made smaller for that), both bars end on one line, and the output, the speaker and the
      * length have one middle. All but the bars and the three lines is as large in every window; the lines end before the first of the five buttons: a
      * title too long for that flows, an artist's name ends in "…".
      */
@@ -178,7 +178,7 @@ object PlateauRows {
         put(Part.BAR, Box(from, LINE_BAR - BAR_TOUCH, till, LINE_BAR + BAR_TOUCH))
         put(Part.ELAPSED, Box(l, LINE_BAR - 9f, l + times, LINE_BAR + 9f), sp = LINE_TIMES_SP)
         put(Part.REMAIN, Box(c - times / 2f, LINE_BAR - 9f, c + times / 2f, LINE_BAR + 9f), sp = LINE_TIMES_SP)
-        for ((i, p) in listOf(Part.DEVICE, Part.QUEUE, Part.WORDS, Part.MORE, Part.ACTIONS).withIndex())
+        for ((i, p) in listOf(Part.DEVICE, Part.PANEL, Part.QUEUE, Part.WORDS, Part.MORE, Part.ACTIONS).withIndex())
             put(p, Box.square(c - i * LINE_STEP - t / 2f, LINE_ROW - t / 2f, t), sp = LINE_GLYPH)
         // (lower than its line by [LINE_VOLUME_UP], clear of the buttons' room over it)
         val loud = c - 4f * LINE_STEP - LINE_PLUS_INK
@@ -206,7 +206,7 @@ object PlateauRows {
     enum class Line { TIGHT, LONG, SHORT }
 
     /**
-     * The narrowest windows' ([LINE_LONG_FROM]): no volume, as on a phone, and the five buttons in its place, each under one of the five over them. The names have the
+     * The narrowest windows' ([LINE_LONG_FROM]): no volume, as on a phone, and the five buttons in its place, each under one of those over them, from ⋮ on. The names have the
      * room that is left beside both, and the seek bar is the long one.
      */
     private fun tightLine(w: Float, times: Float): Rows = Builder(w).run {
@@ -217,11 +217,11 @@ object PlateauRows {
         put(Part.BAR, Box(l + maxOf(LINE_BAR_IN, times + LINE_TIMES_GAP), LINE_BAR - BAR_TOUCH, c - lineReach(times), LINE_BAR + BAR_TOUCH))
         put(Part.ELAPSED, Box(l, LINE_BAR - 9f, l + times, LINE_BAR + 9f), sp = LINE_TIMES_SP)
         put(Part.REMAIN, Box(c - times / 2f, LINE_BAR - 9f, c + times / 2f, LINE_BAR + 9f), sp = LINE_TIMES_SP)
-        for ((i, p) in listOf(Part.DEVICE, Part.QUEUE, Part.WORDS, Part.MORE, Part.ACTIONS).withIndex())
+        for ((i, p) in listOf(Part.DEVICE, Part.PANEL, Part.QUEUE, Part.WORDS, Part.MORE, Part.ACTIONS).withIndex())
             put(p, Box.square(c - i * LINE_STEP - t / 2f, LINE_ROW - t / 2f, t), sp = LINE_GLYPH)
         for ((i, k) in listOf(Part.REPEAT to LINE_SIDE_DP, Part.NEXT to LINE_SKIP_DP, Part.PLAY to LINE_PLAY_DP, Part.PREV to LINE_SKIP_DP, Part.SHUFFLE to LINE_SIDE_DP).withIndex())
             put(k.first, Box.square(c - i * LINE_STEP - t / 2f, TIGHT_KEYS - t / 2f, t), sp = k.second)
-        val r = c - 4f * LINE_STEP - t / 2f - LINE_TIMES_GAP
+        val r = c - 5f * LINE_STEP - t / 2f - LINE_TIMES_GAP
         put(Part.TITLE, Box(l, LINE_ROW - 14f, r, LINE_ROW + 14f), sp = LINE_TITLE)
         put(Part.ARTIST, Box(l, LINE_ARTIST - 9f, r, LINE_ARTIST + 9f), sp = LINE_ARTIST_SP)
         put(Part.QUALITY, Box(l, LINE_QUALITY - 9f, r, LINE_QUALITY + 9f), sp = LINE_QUALITY_SP)
@@ -238,7 +238,7 @@ object PlateauRows {
         val l = LINE_COVER + LINE_COVER_GAP
         val c = w - LINE_END
         put(Part.COVER, Box.square(0f, (LINE_H - LINE_COVER) / 2f, LINE_COVER))
-        for ((i, p) in listOf(Part.DEVICE, Part.QUEUE, Part.WORDS, Part.MORE, Part.ACTIONS).withIndex())
+        for ((i, p) in listOf(Part.DEVICE, Part.PANEL, Part.QUEUE, Part.WORDS, Part.MORE, Part.ACTIONS).withIndex())
             put(p, Box.square(c - i * LINE_STEP - t / 2f, WIDE_KEYS - t / 2f, t), sp = LINE_GLYPH)
         val loud = c - 4f * LINE_STEP - LINE_PLUS_INK
         put(Part.VOLUME, Box(loud, WIDE_BAR - BAR_TOUCH, c + LINE_SPEAKER / 2f, WIDE_BAR + BAR_TOUCH))
@@ -480,6 +480,7 @@ object PlateauRows {
             if (Part.COVER !in m) hidden(Part.COVER, Box.square(PAD, h / 2 - 22f, 44f))
             if (Part.MORE !in m) m[Part.ACTIONS]?.let { a -> hidden(Part.MORE, a.box) }
             if (Part.WORDS !in m) m[Part.QUEUE]?.let { q -> hidden(Part.WORDS, q.box) }
+            if (Part.PANEL !in m) m[Part.QUEUE]?.let { q -> hidden(Part.PANEL, q.box) }
             return Rows(m, h, wave, face)
         }
 

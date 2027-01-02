@@ -38,7 +38,6 @@ import com.oneuibook.siren.next.browse.ItemSheets
 import com.oneuibook.siren.next.browse.KeysSettle
 import com.oneuibook.siren.next.browse.keysRoot
 import com.oneuibook.siren.next.browse.keysTo
-import com.oneuibook.siren.next.browse.openArtist
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
@@ -281,23 +280,12 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                 override fun volume() = com.oneuibook.siren.next.playback.PlayerVolume.level(app)
                 override fun setVolume(v: Float, done: Boolean) =
                     com.oneuibook.siren.next.playback.PlayerVolume.set(app, v, done)
-                override fun artist() {
-                    // (old goArtist + leaveForPage: the artist's page; the player makes room for it)
-                    // (3.16.0: a file's artist is the phone's page of them)
-                    val file = app.store.value.track?.takeIf { it.id.source == Source.LOCAL }?.let { app.library.byId()[it.id.value] }
-                    if (file != null) {
-                        motion.run(motion.sheet, 0f)
-                        if (kindNow.value.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
-                        m.open(com.oneuibook.siren.next.browse.Route.Detail(com.oneuibook.siren.next.local.LocalLibrary.groupItem(file.artistKey, listOf(file), false)))
-                        return
-                    }
-                    // (of several, the one picked; the player stays until then)
-                    val t = app.store.value.track?.takeIf { it.id.source == Source.SPOTIFY || it.id.source == Source.YTM } ?: return
-                    com.oneuibook.siren.next.browse.ArtistPick.playing(app, t, { one ->
-                        motion.run(motion.sheet, 0f)
-                        if (kindNow.value.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
-                        m.openArtist(one, t.id.source == Source.YTM)
-                    }) { rows -> menus.sheet(t.title, t.artist, t.artUrl, rows) }
+                // (old goArtist + leaveForPage: the page; the player makes room for it. Of several artists the one picked, the player stays until then)
+                override fun artist(none: () -> Unit) = com.oneuibook.siren.next.browse.SongPages.artist(app, ::makeRoom, { t, rows -> menus.sheet(t.title, t.artist, t.artUrl, rows) }, none)
+                override fun album(none: () -> Unit) = com.oneuibook.siren.next.browse.SongPages.album(app, ::makeRoom, none)
+                private fun makeRoom() {
+                    motion.run(motion.sheet, 0f)
+                    if (kindNow.value.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
                 }
             }
         }

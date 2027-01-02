@@ -417,7 +417,7 @@ class PlateauRowsTest {
 
     /**
      * The row at the foot of a tablet, and of an unfolded phone on its side (840 the narrowest, 873 and 933dp the folds), as the user settled it on 2027-01-02: the cover,
-     * the three lines beside it, the five over the seek bar's middle, ＋ ⋮ lyrics queue output at the top right, the volume under them, the times at the bar's two ends.
+     * the three lines beside it, the five over the seek bar's middle, ＋ ⋮ lyrics queue panel output at the top right, the volume under them, the times at the bar's two ends.
      */
     @Test fun theOneRowHasRoomForAll() {
         // (27dp: under ten minutes; 34: under an hour; 48: more)
@@ -426,7 +426,7 @@ class PlateauRowsTest {
             val r = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times))
             val what = "$window, times $times"
             fun b(p: Part) = r[p].box
-            val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE)
+            val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.PANEL, Part.DEVICE)
             for (row in listOf(listOf(Part.COVER, Part.TITLE) + own, listOf(Part.COVER, Part.TITLE) + keys, listOf(Part.COVER, Part.ARTIST) + keys + Part.VOLUME, listOf(Part.COVER, Part.QUALITY) + keys, listOf(Part.COVER, Part.ELAPSED, Part.BAR, Part.REMAIN)))
                 for ((x, y) in row.zipWithNext()) assertTrue("$what: $x ${b(x)} then $y ${b(y)}", b(x).r <= b(y).l + 0.01f)
             for (p in Part.entries.filter { r[it].alpha > 0f }) b(p).let { assertTrue("$what: $p $it", it.l >= 0f && it.r <= w && it.t >= 0f && it.b <= PlateauRows.LINE_H) }
@@ -440,11 +440,11 @@ class PlateauRowsTest {
             assertEquals("$what: the cover", Box(0f, side, c.h, PlateauRows.LINE_H - side), c)
             // (left: one edge)
             for (p in listOf(Part.ARTIST, Part.QUALITY, Part.ELAPSED)) assertEquals("$what: $p", b(Part.TITLE).l, b(p).l, 0.01f)
-            // (right: one middle; the bars' one end; the volume begins with ＋'s ink)
+            // (right: one middle; the bars' one end; the volume begins where ⋮ stands, as far before its middle as ＋'s ink is wide)
             assertEquals("$what: the length under the output", b(Part.DEVICE).cx, b(Part.REMAIN).cx, 0.01f)
             assertEquals("$what: the speaker under it", b(Part.DEVICE).cx, b(Part.VOLUME).r - PlateauRows.LINE_SPEAKER / 2f, 0.01f)
             assertEquals("$what: both bars end", b(Part.BAR).r, b(Part.DEVICE).cx - PlateauRows.lineReach(times), 0.01f)
-            assertEquals("$what: ＋ and the volume begin", b(Part.ACTIONS).cx - PlateauRows.LINE_PLUS_INK, b(Part.VOLUME).l, 0.01f)
+            assertEquals("$what: ⋮ and the volume begin", b(Part.MORE).cx - PlateauRows.LINE_PLUS_INK, b(Part.VOLUME).l, 0.01f)
             for ((x, y) in own.zipWithNext()) assertEquals("$what: $x to $y", PlateauRows.LINE_STEP, b(y).cx - b(x).cx, 0.01f)
             for (p in own) assertEquals("$what: $p by the title", b(Part.TITLE).cy, b(p).cy, 0.01f)
             // (the five: one line, in the middle of the seek bar)
@@ -473,7 +473,7 @@ class PlateauRowsTest {
             val form = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times, line = PlateauRows.Line.SHORT); val r = PlateauRows.of(w, 0f, form)
             val what = "$window, times $times"
             fun b(p: Part) = r[p].box
-            val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE); val names = listOf(Part.TITLE, Part.ARTIST, Part.QUALITY)
+            val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.PANEL, Part.DEVICE); val names = listOf(Part.TITLE, Part.ARTIST, Part.QUALITY)
             for (row in listOf(listOf(Part.COVER, Part.TITLE) + keys + own) + names.map { listOf(Part.COVER, it, Part.ELAPSED, Part.BAR, Part.REMAIN, Part.VOLUME) })
                 for ((x, y) in row.zipWithNext()) assertTrue("$what: $x ${b(x)} then $y ${b(y)}", b(x).r <= b(y).l + 0.01f)
             for (p in Part.entries.filter { r[it].alpha > 0f }) b(p).let { assertTrue("$what: $p $it", it.l >= 0f && it.r <= w && it.t >= 0f && it.b <= PlateauRows.LINE_H) }
@@ -506,19 +506,19 @@ class PlateauRowsTest {
             val r = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times, line = PlateauRows.Line.TIGHT))
             val what = "$window, times $times"
             fun b(p: Part) = r[p].box
-            val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE); val names = listOf(Part.TITLE, Part.ARTIST, Part.QUALITY)
+            val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.PANEL, Part.DEVICE); val names = listOf(Part.TITLE, Part.ARTIST, Part.QUALITY)
             for (row in names.flatMap { listOf(listOf(Part.COVER, it) + own, listOf(Part.COVER, it) + keys) } + listOf(listOf(Part.COVER, Part.ELAPSED, Part.BAR, Part.REMAIN)))
                 for ((x, y) in row.zipWithNext()) assertTrue("$what: $x ${b(x)} then $y ${b(y)}", b(x).r <= b(y).l + 0.01f)
             for (p in Part.entries.filter { r[it].alpha > 0f }) b(p).let { assertTrue("$what: $p $it", it.l >= 0f && it.r <= w && it.t >= 0f && it.b <= PlateauRows.LINE_H) }
             assertEquals("$what: no volume", 0f, r[Part.VOLUME].alpha, 0f)
             for (p in keys + own) assertTrue("$what: a finger on $p ${b(p)}", b(p).w >= 47.99f && b(p).h >= 47.99f)
             // (each of the five under one of the others, as large as in the other forms; where a finger's room round them ends, what is drawn over and under them is clear)
-            for ((x, y) in own.zip(keys)) assertEquals("$what: $y under $x", b(x).cx, b(y).cx, 0.01f)
+            for ((x, y) in own.drop(1).zip(keys)) assertEquals("$what: $y under $x", b(x).cx, b(y).cx, 0.01f)
             assertEquals("$what: the length under the output", b(Part.DEVICE).cx, b(Part.REMAIN).cx, 0.01f)
             assertTrue("$what: ${keys.map { r[it].sp }}", r[Part.PLAY].sp >= 46f && r[Part.NEXT].sp >= 32f && r[Part.REPEAT].sp >= 22f)
             for (p in own) assertTrue("$what: $p clear of the five", b(p).cy + 0.4f * r[p].sp <= b(Part.PLAY).t)
             assertTrue("$what: the bar clear of them", b(Part.PLAY).b <= b(Part.BAR).cy - PlateauRows.LINE_THICK / 2f)
-            assertTrue("$what: the names ${b(Part.TITLE).w}", b(Part.TITLE).w >= if (window >= 670f) 230f else 200f)
+            assertTrue("$what: the names ${b(Part.TITLE).w}", b(Part.TITLE).w >= if (window >= 670f) 181f else 151f)
             assertTrue("$what: the bar ${b(Part.BAR).w}", b(Part.BAR).w >= 400f)
         }
     }

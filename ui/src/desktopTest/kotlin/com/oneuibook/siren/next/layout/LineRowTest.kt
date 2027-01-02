@@ -12,7 +12,7 @@ class LineRowTest {
     /** The form of a row [w] wide: its window is 8dp wider on each side, and that says which of them it is. */
     private fun form(w: Float, times: Float) = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times, line = PlateauRows.lineOf(w + 2f * com.oneuibook.siren.next.ui.PlayBar.SIDE))
     private fun row(w: Float, times: Float = PlateauRows.LINE_TIMES) = PlateauRows.of(w, 0f, form(w, times))
-    private val buttons = listOf(Part.ACTIONS, Part.MORE, Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT, Part.WORDS, Part.QUEUE, Part.DEVICE)
+    private val buttons = listOf(Part.ACTIONS, Part.MORE, Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT, Part.WORDS, Part.QUEUE, Part.PANEL, Part.DEVICE)
 
     /** From the narrowest window with a row to a wide one: nothing over anything else, nothing out of the row. */
     @Test fun `everything on the row has its own place`() {
@@ -21,7 +21,7 @@ class LineRowTest {
             assertEquals(PlateauRows.LINE_H, r.height, 0f)
             // (the bar's touch reaches up to the buttons over it, and a name's box over its letters: by what is drawn)
             val shown = r.items.filter { it.value.alpha > 0f }.mapValues { (p, i) ->
-                val half = when (p) { Part.BAR -> 10f; Part.VOLUME -> 9f; Part.TITLE, Part.ARTIST, Part.ELAPSED, Part.REMAIN, Part.QUALITY -> i.sp * 0.6f; Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE -> PlateauRows.LINE_GLYPH / 2f; Part.COVER -> i.box.h / 2f; else -> i.sp * 0.4f }
+                val half = when (p) { Part.BAR -> 10f; Part.VOLUME -> 9f; Part.TITLE, Part.ARTIST, Part.ELAPSED, Part.REMAIN, Part.QUALITY -> i.sp * 0.6f; Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.PANEL, Part.DEVICE -> PlateauRows.LINE_GLYPH / 2f; Part.COVER -> i.box.h / 2f; else -> i.sp * 0.4f }
                 val cy = i.box.cy - if (p == Part.VOLUME) PlateauRows.volumeUp(form(w.toFloat(), times)) else 0f
                 Box(i.box.l, cy - half, i.box.r, cy + half)
             }
@@ -56,7 +56,7 @@ class LineRowTest {
 
     /** The other forms know nothing of the row's own parts. */
     @Test fun `no other form shows the row's own parts`() {
-        for (s in listOf(0f, 0.5f, 1f)) for (p in listOf(Part.COVER, Part.MORE, Part.WORDS)) assertEquals(0f, PlateauRows.of(395f, s)[p].alpha, 0f)
+        for (s in listOf(0f, 0.5f, 1f)) for (p in listOf(Part.COVER, Part.MORE, Part.WORDS, Part.PANEL)) assertEquals(0f, PlateauRows.of(395f, s)[p].alpha, 0f)
     }
 
     @Test fun `alone, the player grows from the row to the whole window over the pages`() {
