@@ -416,57 +416,48 @@ class PlateauRowsTest {
     }
 
     /**
-     * The row at the foot of a tablet, and of an unfolded phone on its side (873 and 933dp windows): nothing on anything else, the cover at the left end as high as the row, the names, the five buttons on the middle of their two lines, the bar under it all from the names' first letter to ⋮, the times over its end, the
-     * volume under the buttons at the right; where room is short the output's name is.
+     * The row at the foot of a tablet, and of an unfolded phone on its side (840 the narrowest, 873 and 933dp the folds), as the user settled it on 2027-01-02: the cover,
+     * the three lines beside it, the five over the seek bar's middle, ＋ ⋮ lyrics queue output at the top right, the volume under them, the times at the bar's two ends.
      */
     @Test fun theOneRowHasRoomForAll() {
-        for (window in listOf(873f, 933f, 1200f, 1244f, 1280f, 1400f)) for (name in listOf(0f, 40f, 110f, 400f)) {
-            val w = window - 12f
-            val r = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, name = name))
-            val what = "$window, name $name"
+        // (27dp: under ten minutes; 34: under an hour; 48: more)
+        for (window in listOf(840f, 873f, 933f, 1200f, 1244f, 1280f, 1400f)) for (times in listOf(27f, 34f, 48f)) {
+            val w = window - 2f * com.oneuibook.siren.next.ui.PlayBar.SIDE
+            val r = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times))
+            val what = "$window, times $times"
             fun b(p: Part) = r[p].box
             val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE)
-            for (row in listOf(listOf(Part.COVER, Part.TITLE) + keys + own, listOf(Part.COVER, Part.BAR, Part.VOLUME), listOf(Part.COVER, Part.ARTIST) + keys + listOf(Part.REMAIN, Part.QUALITY)))
+            for (row in listOf(listOf(Part.COVER, Part.TITLE) + own, listOf(Part.COVER, Part.TITLE) + keys, listOf(Part.COVER, Part.ARTIST) + keys + Part.VOLUME, listOf(Part.COVER, Part.QUALITY) + keys, listOf(Part.COVER, Part.ELAPSED, Part.BAR, Part.REMAIN)))
                 for ((x, y) in row.zipWithNext()) assertTrue("$what: $x ${b(x)} then $y ${b(y)}", b(x).r <= b(y).l + 0.01f)
             for (p in Part.entries.filter { r[it].alpha > 0f }) b(p).let { assertTrue("$what: $p $it", it.l >= 0f && it.r <= w && it.t >= 0f && it.b <= PlateauRows.LINE_H) }
             for (p in keys + own) assertTrue("$what: a finger on $p ${b(p)}", b(p).w >= 47.99f && b(p).h >= 47.99f)
-            for (p in own + keys) assertTrue("$what: $p ${b(p)} over the bars ${b(Part.BAR)}", b(p).b <= b(Part.BAR).t + 0.01f)
-            assertTrue("$what: the song's own buttons stand apart", b(Part.WORDS).l - b(Part.MORE).r >= 8f - 0.01f)
-            // (user 2027-01-02 "정렬 맞추고 ㅇㅇ": the five on the middle of the title and the artist; the cover at the row's very left, which is as far in from the window's edge as it is from the row's top)
-            for (p in keys) assertEquals("$what: $p", (b(Part.TITLE).cy + b(Part.ARTIST).cy) / 2f, b(p).cy, 0.01f)
-            assertEquals("$what: the cover's place", 0f, b(Part.COVER).l, 0f); assertEquals("$what: as far from every side", com.oneuibook.siren.next.ui.PlayBar.SIDE, b(Part.COVER).t, 0.01f)
-            // (user 12-29 "얄범 이미지를 위아래 최대로 채우고 싶은데")
-            assertTrue("$what: the cover ${b(Part.COVER)}", b(Part.COVER).t in 2f..6f && PlateauRows.LINE_H - b(Part.COVER).b == b(Part.COVER).t && b(Part.COVER).w == b(Part.COVER).h)
-            // (user 12-29 13:09 "음질표기와 재생소스 표기를 음량 위로 옮기고 제목 크기 키우면?": three levels, the same at the right)
-            assertTrue("$what: the names one under the other", listOf(Part.TITLE, Part.ARTIST, Part.BAR).map { b(it).cy }.zipWithNext { x, y -> y - x }.min() >= 22f)
-            for ((x, y) in listOf(Part.TITLE to Part.DEVICE, Part.ARTIST to Part.QUALITY, Part.REMAIN to Part.QUALITY, Part.BAR to Part.VOLUME)) assertEquals("$what: $x and $y", b(y).cy, b(x).cy, 1.5f)
-            assertTrue("$what: a bigger title", r[Part.TITLE].sp >= 17f && r.wave == 1f)
-            assertEquals("$what: they and the bar in the cover's middle", b(Part.COVER).cy, (b(Part.TITLE).cy + b(Part.BAR).cy) / 2f, 5f)
-            // (26.1229.5: the artist's line, the times on it, 6dp nearer the title; 12dp until then)
-            assertTrue("$what: ＋ and ⋮ by the title, clear of the times", b(Part.REMAIN).t - b(Part.MORE).cy - 11f >= 6f)
-            // (user 12-29 "아티스트를 제목 쪽으로": the artist nearer the title than the bar)
-            assertTrue("$what: the artist by the title", b(Part.ARTIST).cy - b(Part.TITLE).cy < b(Part.BAR).cy - b(Part.ARTIST).cy)
-            assertTrue("$what: the title ${r[Part.TITLE].sp}", r[Part.TITLE].sp >= 22f)
-            // (its letters whole in their box, and clear of the artist's)
-            assertTrue("$what: the title's box ${b(Part.TITLE)}", b(Part.TITLE).h >= 1.172f * r[Part.TITLE].sp && b(Part.TITLE).b <= b(Part.ARTIST).t + 0.01f)
-            assertTrue("$what: the artist", b(Part.ARTIST).l == b(Part.TITLE).l && b(Part.ARTIST).w >= 200f)
-            assertTrue("$what: the quality ${b(Part.QUALITY)}", b(Part.QUALITY).r in b(Part.VOLUME).r - 14f..b(Part.VOLUME).r && b(Part.QUALITY).t >= b(Part.DEVICE).cy + PlateauRows.LINE_GLYPH / 2f && b(Part.QUALITY).w >= 140f)
-            // (until 12-28 they had 174dp of a 1244dp window)
-            assertTrue("$what: the names ${b(Part.TITLE).w}", b(Part.TITLE).w >= if (window >= 1200f) 365f else 220f)
-            // (the bar: from the title's first letter to ⋮'s dots, in the middle of its box, the times over its end; about as long as it was between them)
-            assertEquals("$what: the bar begins", b(Part.TITLE).l, b(Part.BAR).l, 0.01f)
-            assertEquals("$what: the bar ends with the times", b(Part.REMAIN).r, b(Part.BAR).r, 0.01f)
-            assertTrue("$what: the bar ${b(Part.BAR).w}", b(Part.BAR).w >= b(Part.TITLE).w + 300f)
-            // (an hour's times: the artist gives way, they do not)
-            PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, name = name, times = 120f)).let { h ->
-                assertEquals(120f, h[Part.REMAIN].box.w, 0.01f); assertTrue("$what: an hour", h[Part.ARTIST].box.let { it.w > 150f && it.r <= h[Part.REMAIN].box.l }) }
-            assertEquals("$what: the bar ends", b(Part.MORE).cx, b(Part.REMAIN).r, 4f)
-            // (the volume: under the three at the right, on the bar's line)
-            assertEquals("$what: the volume ends", b(Part.DEVICE).r, b(Part.VOLUME).r, 0.01f)
-            assertTrue("$what: the volume ${b(Part.VOLUME)}", r[Part.VOLUME].alpha == 1f && b(Part.VOLUME).l >= b(Part.WORDS).l && b(Part.VOLUME).w >= 130f && b(Part.VOLUME).cy == b(Part.BAR).cy)
-            val said = b(Part.DEVICE).w - PlateauRows.LINE_TOUCH
-            assertTrue("$what: the output's name $said", said <= name + 0.01f && said >= (if (window < 1200f) 0f else minOf(name, PlateauRows.LINE_DEVICE_MAX)) - 0.01f)
-            if (window < 900f) assertEquals("$what: the icon alone", 0f, said, 0.01f)
+            for (p in listOf(Part.BAR, Part.VOLUME)) assertTrue("$what: a finger on $p ${b(p)}", b(p).h >= 32f)
+            assertTrue("$what: the volume clear of the buttons over it", b(Part.VOLUME).t >= b(Part.DEVICE).b - 0.01f)
+            // (none of the five smaller than in 26.1229.5, ⏯ the largest)
+            assertTrue("$what: ${keys.map { r[it].sp }}", r[Part.PLAY].sp > r[Part.NEXT].sp && r[Part.PLAY].sp >= 36f && r[Part.NEXT].sp >= 28f && r[Part.REPEAT].sp >= 21f)
+            // (the cover: as far from the window's edge as from the row's top and foot)
+            val c = b(Part.COVER); val side = com.oneuibook.siren.next.ui.PlayBar.SIDE
+            assertEquals("$what: the cover", Box(0f, side, c.h, PlateauRows.LINE_H - side), c)
+            // (left: one edge)
+            for (p in listOf(Part.ARTIST, Part.QUALITY, Part.ELAPSED)) assertEquals("$what: $p", b(Part.TITLE).l, b(p).l, 0.01f)
+            // (right: one middle; the bars' one end; the volume begins with ＋'s ink)
+            assertEquals("$what: the length under the output", b(Part.DEVICE).cx, b(Part.REMAIN).cx, 0.01f)
+            assertEquals("$what: the speaker under it", b(Part.DEVICE).cx, b(Part.VOLUME).r - PlateauRows.LINE_SPEAKER / 2f, 0.01f)
+            assertEquals("$what: both bars end", b(Part.BAR).r, b(Part.DEVICE).cx - PlateauRows.lineReach(times), 0.01f)
+            assertEquals("$what: ＋ and the volume begin", b(Part.ACTIONS).cx - PlateauRows.LINE_PLUS_INK, b(Part.VOLUME).l, 0.01f)
+            for ((x, y) in own.zipWithNext()) assertEquals("$what: $x to $y", PlateauRows.LINE_STEP, b(y).cx - b(x).cx, 0.01f)
+            for (p in own) assertEquals("$what: $p by the title", b(Part.TITLE).cy, b(p).cy, 0.01f)
+            // (the five: one line, in the middle of the seek bar)
+            assertEquals("$what: over the bar's middle", b(Part.BAR).cx, b(Part.PLAY).cx, 0.01f)
+            for (p in keys) assertEquals("$what: $p", b(Part.VOLUME).cy - PlateauRows.LINE_VOLUME_UP, b(p).cy, 0.01f)
+            assertEquals("$what: even", b(Part.PLAY).cx * 2f, b(Part.SHUFFLE).cx + b(Part.REPEAT).cx, 0.01f)
+            // (the three lines and the bar: evenly down, each one's letters clear of the next)
+            val down = listOf(Part.TITLE, Part.ARTIST, Part.QUALITY, Part.BAR).map { b(it).cy }.zipWithNext { x, y -> y - x }
+            assertTrue("$what: $down", down.max() - down.min() <= 4f)
+            assertTrue("$what: clear of the bar", b(Part.QUALITY).cy + 0.586f * r[Part.QUALITY].sp <= b(Part.BAR).cy - PlateauRows.LINE_THICK / 2f)
+            assertTrue("$what: the title ${b(Part.TITLE)}", r[Part.TITLE].sp >= 22f && b(Part.TITLE).h >= 1.172f * r[Part.TITLE].sp)
+            // (they end before the five: 220 until 26.1229.5 in the 폴드 울트라's window, where the five are larger now)
+            assertTrue("$what: the names ${b(Part.TITLE).w}", b(Part.TITLE).w >= if (window >= 1200f) 365f else if (window >= 873f) 220f else 200f)
         }
     }
 }
