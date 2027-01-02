@@ -126,6 +126,8 @@
     <string name="sol_left">設定がまだ終わっていません</string>
     <string name="sol_go_on">設定を続ける</string>
     <string name="sol_setup">Spotify ロスレスの初回設定</string>
+    <string name="sol_even">Spotify ロスレスの音量均一化</string>
+    <string name="sol_even_note">Spotifyが曲ごとの音量をそろえます。オンの間は原音のままではありません。切り替えると再生が数秒止まります。</string>
     <string name="sol_more">詳細</string>
     <string name="sol_pair_again">接続し直す</string>
     <string name="sol_soon">再生プログラムの期限はあと %1$d 日です</string>

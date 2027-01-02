@@ -67,7 +67,7 @@ class SpotifySoloistTest : SoloistRig() {
         assertEquals(listOf("loaded", "ready $id"), heard)
 
         // Documented arguments only, and the key in Soloist's own store only
-        assertEquals(listOf("setup-api-key --data-dir ROOT/data", "-n ${Pc.connectName} --ws 127.0.0.1:0 --data-dir ROOT/data --cache-dir ROOT/cache --cache-size 1024 --initial-volume 100"), told())
+        assertEquals(listOf("setup-api-key --data-dir ROOT/data", "-n ${Pc.connectName} --ws 127.0.0.1:0 --data-dir ROOT/data --cache-dir ROOT/cache --cache-size 1024 --initial-volume 100 --volume-normalization off"), told())
         assertEquals(listOf("store"), dir.walkTopDown().filter { it.isFile && FakeSoloist.KEY in it.readText(Charsets.ISO_8859_1) }.map { it.name }.toList())
 
         onWindow { soloist.erase() }
@@ -75,6 +75,19 @@ class SpotifySoloistTest : SoloistRig() {
         step(Step.OFF)
         assertFalse(root.exists() || soloist.on || soloist.hasFile || soloist.hasKey || soloist.ready)
         assertNull(soloist.version); assertEquals("", kept.id); assertEquals(0, held.get())
+    }
+
+    @Test fun `Spotify evens out the loudness only when it is asked to, and it is told so either way`() {
+        ready()
+        assertFalse("as it was already", onWindow { soloist.even(false) })
+        say(playing())
+        wait("the song") { "a plays" in heard }
+        fun runs() = told().filter { "--ws" in it }
+        assertTrue(onWindow { soloist.even(true) })
+        wait("another one") { runs().size == 2 && soloist.ready }
+        assertTrue(onWindow { soloist.even(false) })
+        wait("the third") { runs().size == 3 && soloist.ready }
+        assertEquals(listOf("off", "normal", "off"), runs().map { it.substringAfter("--volume-normalization ") })
     }
 
     @Test fun `it plays what it is told, and says what it plays`() {

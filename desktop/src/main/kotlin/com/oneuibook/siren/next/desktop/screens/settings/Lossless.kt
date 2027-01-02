@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,6 +31,7 @@ import java.awt.Frame
 import java.io.File
 
 internal const val TAG_LOSSLESS = "pc_lossless"
+internal const val TAG_EVEN = "pc_lossless_even"
 
 /**
  * Whether the way to lossless in Spotify's app is to be shown again (docs/SOLOIST_SCREENS.md 4): two different songs in a row came in
@@ -79,6 +81,11 @@ internal fun Lossless(app: PcApp) {
             app.useSoloist(on)
             if (on && !(s.hasFile && s.hasKey && s.step != Step.PAIRING)) app.shell.setup = true
         }
+    }
+    if (s.on && s.hasFile && s.hasKey) {
+        val even = stringResource(R.string.sol_even)
+        var evened by remember { mutableStateOf(s.evened) }
+        SettingRow(even, stringResource(R.string.sol_even_note), Modifier.testTag(TAG_EVEN)) { Toggle(evened, even) { evened = it; app.evenSoloist(it) } }
     }
     // (what is on its way, or did not come: beside the button that asked for it)
     if (s.hasFile && (s.job == Job.FETCH || s.job == Job.FILE || s.refused?.first == Job.FETCH || s.refused?.first == Job.FILE || s.hasNew)) v.file?.let {

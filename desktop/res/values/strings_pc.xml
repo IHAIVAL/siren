@@ -126,6 +126,8 @@
     <string name="sol_left">The setup is not finished yet</string>
     <string name="sol_go_on">Continue the setup</string>
     <string name="sol_setup">Setting up Spotify lossless</string>
+    <string name="sol_even">Level Spotify lossless volume</string>
+    <string name="sol_even_note">Spotify evens out how loud songs are. While on, the sound is not exactly the original. Changing this stops playback for a few seconds.</string>
     <string name="sol_more">Details</string>
     <string name="sol_pair_again">Connect again</string>
     <string name="sol_soon">The program expires in %1$d days</string>

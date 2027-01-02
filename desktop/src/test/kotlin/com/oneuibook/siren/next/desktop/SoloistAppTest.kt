@@ -6,7 +6,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.desktop.design.TAG_DIALOG
 import com.oneuibook.siren.next.desktop.design.TAG_SWITCH
+import com.oneuibook.siren.next.desktop.screens.settings.SignalSets
+import com.oneuibook.siren.next.desktop.screens.settings.TAG_EVEN
 import com.oneuibook.siren.next.desktop.screens.settings.TAG_SETUP_STEP
+import com.oneuibook.siren.next.desktop.screens.settings.signalSteps
 import androidx.activity.compose.BackStack
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
@@ -28,6 +31,9 @@ import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.ui.MenuHost
 import java.awt.EventQueue
@@ -490,6 +496,30 @@ class SoloistPageTest : PcWindowRig() {
         waitFor { app.soloist.quality?.lossless == true }
         assertFalse(v.lossy)
         page("soloist_lossless")
+    }
+
+    @Test fun `Spotify's evening out of loudness is a switch of its own, off at first, and the signal path says it`() {
+        EventQueue.invokeAndWait { scene.close() }
+        scene = window(1280, 2000)
+        signIn()
+        page("soloist_even_nothing")
+        assertEquals("nothing is set up", 0, findAll(TAG_EVEN) { true }.size)
+        soloist.given()
+        EventQueue.invokeAndWait { app.device.begin(true) }
+        waitFor { app.soloist.ready }
+        fun runs() = soloist.told().filter { "--ws" in it }
+        fun source() = app.signalSteps(PlayerState(track = Track(TrackId("spotify:track:a"), "", "")), SoundWay(), SignalSets()).first().note
+        page("soloist_even_off")
+        assertEquals("" to false, source() to app.soloist.evened)
+        val row = findAll(TAG_EVEN) { true }.single()
+        val switch = findAll(TAG_SWITCH) { true }.single { it.top >= row.top && it.bottom <= row.bottom }
+        switch.center.let { click(it.x, it.y) }
+        waitFor { runs().size == 2 && app.soloist.ready }
+        assertEquals(listOf("off", "normal"), runs().map { it.substringAfter("--volume-normalization ") })
+        assertEquals(app.getString(R.string.sig_siren_evened), source())
+        assertTrue(app.prefs.getBoolean(PcApp.SOLOIST_EVEN, false))
+        assertTrue(app.report(), "loudness evened by Spotify" in app.report())
+        page("soloist_even_on")
     }
 
     @Test fun `the switch opens the first setup, which goes one step at a time and by itself`() {

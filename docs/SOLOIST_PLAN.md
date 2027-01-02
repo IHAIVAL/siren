@@ -241,7 +241,7 @@ Spotify에 직접 접속하고(Siren의 호스트 허용 목록 밖), 크래시 
 
 `desktop/native`(Rust)가 Job Object 안에서 창 없이 띄움(Siren이 어떻게 끝나든 같이 끝남). 인자: `-n "Siren PC" --ws 127.0.0.1:0 --data-dir <%LOCALAPPDATA%\Siren>\soloist\data --cache-dir …\cache --cache-size <설정> --initial-volume 100`(기본 40이라 꼭 줌). data 폴더는 Siren의 것을 따로 씀(사용자가 Soloist를 따로 쓰는 경우와 겹치지 않게).
 포트는 data 폴더의 `ws.port`에서 읽음. 소켓은 Kotlin에서 JDK의 `java.net.http.WebSocket`으로(새 라이브러리 없음). 상태 변환, 음질 표시, 만료 계산은 순수 함수로 두고 테스트.
-설정으로 둘 것(S1): 전용 출력(`--exclusive`), 음량 평준화(`--volume-normalization`, 기본은 건드리지 않음).
+설정으로 둘 것(S1): 전용 출력(`--exclusive`), 음량 평준화(`--volume-normalization`. 2027-01-02부터 설정 > 소리의 스위치이고 늘 `off`나 `normal`로 명시함: 안 주면 저장된 값이 쓰여서 폰과 달라질 수 있었음).
 
 ### 6.3 페이드와 음량
 
@@ -378,7 +378,7 @@ S0가 통과하면 무손실의 길은 Soloist가 되고 PC3b는 만들지 않�
 2. **어느 쪽을 쓰나**: 설정이 켜져 있고 Soloist가 준비됐으면(프로세스가 살아 있고, `auth_state.logged_in`, Web API 기기 목록에서 이름으로 id를 찾음) Soloist. 아니면 웹 플레이어. 바꾸는 때는 재생 중이 아닐 때와 새 재생 명령을 보낼 때뿐이고, 곡 도중에 저절로 옮기지 않음. 코어에는 "앱 안 기기가 새 id로 다시 등록됨"(지금의 `onReady(deviceId)`)으로 보이게 함.
 3. **이름**: `Siren PC Hi-Fi`(상수). 웹 플레이어는 `Siren PC` 그대로.
 4. **폴더**: `%LOCALAPPDATA%\Siren\soloist\{bin,data,cache}`. 처음 켤 때 `soloist-probe`가 있으면 옮겨서 이어받음.
-5. **켜는 인자**: `-n "Siren PC Hi-Fi" --ws 127.0.0.1:0 --data-dir … --cache-dir … --cache-size 1024 --initial-volume 100`. 주지 않는 것: `--api-key`, `--verbose`, `--integrator-name`, `--exclusive`, `--volume-passthrough`, `--volume-normalization`. Job Object 안에서 창 없이(S0의 `Leash`), Siren의 Spotify 로그인이 있을 때 앱과 같이 켜고 로그아웃하면 끔.
+5. **켜는 인자**: `-n "Siren PC Hi-Fi" --ws 127.0.0.1:0 --data-dir … --cache-dir … --cache-size 1024 --initial-volume 100`. 주지 않는 것: `--api-key`, `--verbose`, `--integrator-name`, `--exclusive`, `--volume-passthrough`(`--volume-normalization`은 2027-01-02부터 줌). Job Object 안에서 창 없이(S0의 `Leash`), Siren의 Spotify 로그인이 있을 때 앱과 같이 켜고 로그아웃하면 끔.
 6. **조종**: 재생·멈춤·다음·이전·탐색·상태 묻기는 소켓으로. 목록 보내기, 셔플, 반복은 코어가 하던 Web API 그대로(기기 id만 Soloist 것).
 7. **상태**: `playback_state`, `track_changed`, `playback_changed`, `position_sync`, `queue_changed`를 `SdkState`로(순수 함수, 문서의 JSON 예시와 S0의 가짜 Soloist로 테스트). 위치는 `position_ms + (지금 - timestamp_ms) × speed`. 커버는 `size` 이름을 너비로(small 64, default 300, large 640, xlarge 1000). `next`는 `queue_changed.upcoming`의 앞 두 곡. 이 기기가 활성 기기가 아니게 되면(`is_active` 거짓) `onNoState`.
 8. **음량과 페이드**: `setLevel`, `fade`, `restoreVolume`, `switchTrack`, `togglePlay`의 부드러운 멈춤은 Windows 프로그램별 음량으로(S0의 `fade_programs`를 "지금 값에서 목표까지"로 넓힘). Soloist의 음량은 100에 둠. Windows가 프로그램별 음량을 기억하므로 켤 때마다 Siren의 음량으로 되돌림. 소리를 읽지는 않음.
@@ -414,7 +414,7 @@ S0가 통과하면 무손실의 길은 Soloist가 되고 PC3b는 만들지 않�
 - Soloist 파일: 저장소와 CI 워크플로에 없음. 내려받는 코드 없음. 사용자가 고른 zip만 풀고(`SoloistZip.unpack`), 서명 코드 0에 서명자가 "Spotify…"일 때만 씀(`SoloistFiles.look`. 폐기 확인은 네트워크 없이, `WTD_REVOKE_NONE`).
 - 키: 글자 칸은 가려짐(`secret = true`), 넣은 뒤 칸과 되돌리기 기록을 비움. `setup-api-key --data-dir …`의 표준 입력으로 한 번 넘기고 바이트를 0으로 덮음. 키를 넘길 때 Soloist가 쓴 글은 담지 않음. `--api-key` 없음. 자가 진단과 상태 복사에는 단계·오류 번호·버전·남은 날·음질 단어만.
 - 소켓: `--ws 127.0.0.1:0`, `ws.port` 파일에서 포트를 읽어 `ws://127.0.0.1:포트/`로만, 시스템 프록시를 거치지 않음.
-- 명령줄: `-n "Siren PC Hi-Fi" --ws 127.0.0.1:0 --data-dir … --cache-dir … --cache-size 1024 --initial-volume 100`, 연결할 때 `--pair`. `--verbose`, `--exclusive`, `--integrator-name`, `--volume-passthrough`, `--volume-normalization` 없음.
+- 명령줄: `-n "Siren PC Hi-Fi" --ws 127.0.0.1:0 --data-dir … --cache-dir … --cache-size 1024 --initial-volume 100`, 연결할 때 `--pair`. `--verbose`, `--exclusive`, `--integrator-name`, `--volume-passthrough` 없음(`--volume-normalization off`나 `normal`은 2027-01-02부터 줌).
 - 소켓 명령은 `play`, `pause`, `skip_next`, `skip_prev`, `seek`, `get_state`뿐. 곡 고르기와 셔플·반복은 Web API.
 - Soloist가 쓰는 글은 읽고 버림(`Program.drop`). 문서에 없는 `prefs`나 내부 서비스에 쓰는 코드 없음.
 - 화면 글: 키 페이지에서 "Spotify 약관을 읽고 동의한 뒤", "보안 기능은 끄지 말고", 무손실은 휴대폰 Spotify 앱의 오디오 품질에서 고른다는 안내가 들어 있음.

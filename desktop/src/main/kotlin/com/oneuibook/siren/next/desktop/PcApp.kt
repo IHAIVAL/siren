@@ -272,6 +272,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
             lastId = object : SpotifySoloist.Kept {
                 override var id: String get() = prefs.getString("pc_soloist_id", "")!!; set(v) { prefs.edit().putString("pc_soloist_id", v).apply() }
             }, old = File(dir, "soloist-probe"))
+        soloist.even(prefs.getBoolean(SOLOIST_EVEN, false))
         device = OneSpotifyDevice(spotify, soloist, later)
         Quality.ofSpotify = { device.quality }
         Quality.wayOf = { wordsOf(exclusive.way, it) }
@@ -413,6 +414,9 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
     fun useSoloist(on: Boolean) { prefs.edit().putBoolean(SOLOIST, on).apply(); device.turn(on) }
 
+    /** Spotify evens out how loud its songs are, or not; a song that plays stops for it and goes on. True: it does. */
+    fun evenSoloist(on: Boolean): Boolean { prefs.edit().putBoolean(SOLOIST_EVEN, on).apply(); return soloist.even(on) }
+
     fun eraseSoloist() { prefs.edit().putBoolean(SOLOIST, false).apply(); soloist.erase() }
 
     /** Its file works 90 days: said once a day while few of them are left. */
@@ -550,6 +554,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
         /** The switch of Spotify's Soloist, off until the user sets it. */
         const val SOLOIST = "pc_soloist"
+        /** Whether Spotify evens out the loudness of what Soloist plays; off until the user sets it. */
+        const val SOLOIST_EVEN = "pc_soloist_even"
 
         /** How often Siren was opened on this PC, and how long the last times took to the first page. */
         internal const val STARTS = "starts"
