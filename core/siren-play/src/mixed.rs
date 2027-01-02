@@ -1490,7 +1490,14 @@ impl Mixed {
     }
 
     fn look_elsewhere(&mut self, e: Arc<Entry>, w: &dyn World) -> Vec<Do> {
-        self.left = w.looks_in(&e).into();
+        // (01-02: a file is never replaced by what YouTube Music finds by its title, often a cover, unasked. The other
+        // sources take the same recording, or ask)
+        let file = e.is_local();
+        self.left = w
+            .looks_in(&e)
+            .into_iter()
+            .filter(|s| !file || *s != Source::Ytm)
+            .collect();
         self.look_on(e, w)
     }
 
@@ -1614,12 +1621,12 @@ impl Mixed {
         vec![Do::Say(note), play, Do::Changed]
     }
 
-    /// The song the player should be showing now: the listed one, or the one playing in its place.
     /// Its song is another device's file, which was told of before it was looked for ([Do::PassedOver]).
     pub(crate) fn is_told(&self) -> bool {
         self.queued(self.index).is_some_and(|e| of_link(&e.id).is_some())
     }
 
+    /// The song the player should be showing now: the listed one, or the one playing in its place.
     fn playing_now(&self) -> Option<&Arc<Entry>> {
         self.stand_in.as_ref().or_else(|| self.queued(self.index))
     }
