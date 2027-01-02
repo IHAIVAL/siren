@@ -341,7 +341,10 @@ open class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true,
                /** Its lists' songs say their album and their length ([SongCols]). */
                val songs: Boolean = false,
                /** Where the page stands now: at [start], or on its way there with what is beside it. Null: nothing is beside it. */
-               val startNow: (() -> Dp)? = null)
+               val startNow: (() -> Dp)? = null) {
+    /** [whole] is another one only as a finger lets go of what stands beside the page: until then the page keeps the form it has, and it goes into the next one from there ([rememberSideForm]). */
+    open val rests: Boolean get() = false
+}
 
 /** What is on a page, beside what the window keeps ([PageHead]). It is laid out once, as wide as it will be; its way is read as it is placed. */
 internal fun Modifier.pageStart(head: PageHead): Modifier {
