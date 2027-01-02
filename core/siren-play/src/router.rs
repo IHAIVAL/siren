@@ -2,6 +2,7 @@
 //! sound together. While this device is another Siren's remote, the buttons and the new plays go to that device.
 
 use crate::Brain;
+use crate::came::Order;
 use crate::host::Far;
 use crate::song::PhoneSong;
 use crate::stand_in::BACK_TO_START_MS;
@@ -19,6 +20,19 @@ impl Brain {
         if !self.mixed.dispatching && !self.from_afar {
             self.seen.starts.fetch_add(1, AcqRel);
         }
+    }
+
+    /// And it is another list than the one that played.
+    pub(crate) fn begins(&self) {
+        if !self.mixed.dispatching && !self.from_afar {
+            self.seen.lists.fetch_add(1, AcqRel);
+        }
+        self.starts();
+    }
+
+    /// What plays here is paused because someone wants it so.
+    pub(crate) fn pauses(&self) {
+        self.seen.pauses.fetch_add(1, AcqRel);
     }
 
     /// Starts what another device handed over: [`crate::Player::starts`] stays as it is.
@@ -41,7 +55,9 @@ impl Brain {
         if self.far(|| Far::Toggle) {
             return;
         }
-        if !self.store.with(|s| s.playback.playing) {
+        if self.store.with(|s| s.playback.playing) {
+            self.pauses();
+        } else {
             self.starts();
         }
         // (after a restart the shared playlist's queue is back, its song not loaded yet: ▶ plays it)
@@ -190,7 +206,7 @@ impl Brain {
         if self.far(far) {
             return;
         }
-        self.starts();
+        self.begins();
         if self.list_asked(Some(context), &uris, at, offset.is_some()) {
             return;
         }
@@ -211,7 +227,7 @@ impl Brain {
         if self.far(far) {
             return;
         }
-        self.starts();
+        self.begins();
         if self.list_asked(None, &uris, index, true) {
             return;
         }
@@ -260,7 +276,7 @@ impl Brain {
         if self.phone_refuses(&list, index, shuffled) {
             return;
         }
-        self.starts();
+        self.begins();
         let list = list.into_iter().map(Arc::new).collect();
         self.play_phone_songs(list, index, key, title, shuffled);
     }
@@ -284,6 +300,26 @@ impl Brain {
         );
     }
 
+    /// The same for a list that came from another device, in this order.
+    pub fn phone_came(
+        &mut self,
+        list: Vec<PhoneSong>,
+        index: i32,
+        key: Option<String>,
+        title: Option<String>,
+        order: &Order,
+    ) {
+        if self.phone_refuses(&list, index, false) {
+            return;
+        }
+        self.begins();
+        self.shared_clear();
+        self.clear_stand_in();
+        let list = list.into_iter().map(Arc::new).collect();
+        let title = title.unwrap_or_default();
+        self.phone_play_as(list, index, key.as_deref(), &title, false, Some(order));
+    }
+
     /// The queue is on its last song and the `row`-th after it is one that came by itself: this device's player has it.
     fn past_queue(&self, row: i32) -> bool {
         self.mixed.goes_on(&self.book) && self.phone_owns() && self.phone_has_after(row)
@@ -298,7 +334,7 @@ impl Brain {
             });
             return;
         }
-        self.starts();
+        self.begins();
         self.shared_clear();
         self.clear_stand_in();
         self.phone_play_radio(Arc::new(seed), &name);
@@ -342,6 +378,7 @@ impl Brain {
             && unplug_pauses_spotify(on, self.phone_owns(), self.book.in_app(), playing)
             && let Some(s) = &self.book.spotify
         {
+            self.pauses();
             s.pause_here();
         }
     }

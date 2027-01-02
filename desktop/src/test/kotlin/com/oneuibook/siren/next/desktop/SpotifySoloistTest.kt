@@ -67,7 +67,7 @@ class SpotifySoloistTest : SoloistRig() {
         assertEquals(listOf("loaded", "ready $id"), heard)
 
         // Documented arguments only, and the key in Soloist's own store only
-        assertEquals(listOf("setup-api-key --data-dir ROOT/data", "-n ${Pc.connectName} --ws 127.0.0.1:0 --data-dir ROOT/data --cache-dir ROOT/cache --cache-size 1024 --initial-volume 100"), told())
+        assertEquals(listOf("setup-api-key --data-dir ROOT/data", "-n ${Pc.connectName} --ws 127.0.0.1:0 --data-dir ROOT/data --cache-dir ROOT/cache --cache-size 1024 --initial-volume 100 --volume-normalization off"), told())
         assertEquals(listOf("store"), dir.walkTopDown().filter { it.isFile && FakeSoloist.KEY in it.readText(Charsets.ISO_8859_1) }.map { it.name }.toList())
 
         onWindow { soloist.erase() }

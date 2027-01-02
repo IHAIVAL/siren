@@ -303,8 +303,9 @@ class NetMusicTest {
         assertEquals(NetError.NO_PASSWORD, net.status.value.getValue(server.id).error)
         net.shared.drop(server.id, 60_000_002)
         assertTrue(net.sources.list().isEmpty()); assertEquals(setOf(server.id), net.shared.stamps().filterValues { it < 0 }.keys)
+        // (that device's clock is ahead of this one's: what is done here after its last word is later all the same)
         net.save(server, "pw"); net.remove(server.id)
-        assertEquals(listOf(server.id), net.shared.stamps().filterValues { it < 0 }.keys.toList()); assertEquals(50_000_000L, kotlin.math.abs(net.shared.stamps().getValue(server.id)))
+        assertEquals(listOf(server.id), net.shared.stamps().filterValues { it < 0 }.keys.toList()); assertEquals(60_000_004L, kotlin.math.abs(net.shared.stamps().getValue(server.id)))
     }
 
     /** The self-test's line says how the server does and nothing of where or whose it is. */

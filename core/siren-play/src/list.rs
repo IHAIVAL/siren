@@ -11,6 +11,7 @@
 
 use siren_match::names::same_song;
 use std::collections::HashSet;
+use std::sync::Arc;
 
 /// A song at its start this long while "playing" can't be played here.
 pub const STALL_MS: i64 = 8_000;
@@ -96,10 +97,20 @@ pub struct Heard {
     pub up_next: Vec<String>,
 }
 
+/// The list Spotify was asked to play on this device.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SpotifyList {
+    /// The playlist or album it is, or another place of Spotify's.
+    pub context: Option<String>,
+    pub uris: Arc<Vec<String>>,
+    /// Where its song stands in it, as far as that is known.
+    pub at: Option<usize>,
+}
+
 #[derive(Debug)]
 pub struct ListFallback {
     context: Option<String>,
-    uris: Vec<String>,
+    uris: Arc<Vec<String>>,
     stand_in: i32,
     /// Songs Spotify passed over or could not start on this phone (kept while the app runs).
     passed: HashSet<String>,
@@ -131,7 +142,7 @@ impl Default for ListFallback {
     fn default() -> Self {
         Self {
             context: None,
-            uris: Vec::new(),
+            uris: Arc::default(),
             stand_in: -1,
             passed: HashSet::new(),
             refused: HashSet::new(),
@@ -166,6 +177,18 @@ impl ListFallback {
 
     pub fn uris(&self) -> &[String] {
         &self.uris
+    }
+
+    /// The list as it is, for who can't ask the brain. `was`: as it was seen before.
+    pub(crate) fn seen(&self, was: &SpotifyList) -> Option<SpotifyList> {
+        let of = |at: i32| usize::try_from(at).ok();
+        let at = of(self.cur_at).or(of(self.pending));
+        let is_so = Arc::ptr_eq(&self.uris, &was.uris) && at == was.at && self.context == was.context;
+        (!is_so).then(|| SpotifyList {
+            context: self.context.clone(),
+            uris: self.uris.clone(),
+            at,
+        })
     }
 
     /// The place in the list of the song YouTube Music plays in Spotify's place now; -1: none.
@@ -274,7 +297,7 @@ impl ListFallback {
         songs: &dyn Songs,
     ) {
         self.context = context;
-        self.uris = uris;
+        self.uris = Arc::new(uris);
         self.stand_in = -1;
         self.pending = if self.has(index) { index } else { -1 };
         self.pending_at = songs.now();
@@ -299,7 +322,7 @@ impl ListFallback {
     /// Another play took the player (a phone's song, a YouTube Music list, a shared playlist): nothing is followed.
     pub fn clear(&mut self) {
         self.context = None;
-        self.uris.clear();
+        self.uris = Arc::default();
         self.stand_in = -1;
         self.pending = -1;
         self.dir = 0;
@@ -320,7 +343,7 @@ impl ListFallback {
     pub fn goes_on_as(&mut self, uris: Vec<String>, on: usize) -> bool {
         let same = uris.get(..=on).is_some_and(|u| self.uris.get(..=on) == Some(u));
         if same {
-            self.uris = uris;
+            self.uris = Arc::new(uris);
         }
         same
     }
@@ -563,7 +586,7 @@ impl ListFallback {
         let all = std::iter::once(uri)
             .chain(then)
             .chain(h.up_next.iter().map(String::as_str));
-        self.uris = all.filter(|u| seen.insert(*u)).map(str::to_owned).collect();
+        self.uris = Arc::new(all.filter(|u| seen.insert(*u)).map(str::to_owned).collect());
         self.cur_at = i32::from(then.is_some());
         0
     }
@@ -572,7 +595,11 @@ impl ListFallback {
     /// two); nearest [prefer].
     fn locate(&self, h: &Heard, prefer: i32, songs: &dyn Songs) -> i32 {
         let places = |of: &dyn Fn(&str) -> bool| -> Vec<i32> {
-            (0..).zip(&self.uris).filter(|(_, u)| of(u)).map(|(i, _)| i).collect()
+            (0..)
+                .zip(self.uris.iter())
+                .filter(|(_, u)| of(u))
+                .map(|(i, _)| i)
+                .collect()
         };
         let mut hits = places(&|u| u == h.uri);
         if hits.is_empty() && !h.title.is_empty() {

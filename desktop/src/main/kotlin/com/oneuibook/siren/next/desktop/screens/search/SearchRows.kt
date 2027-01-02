@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop.screens.search
 
+import com.oneuibook.siren.next.browse.sourceName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
@@ -40,6 +41,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseActions
+import com.oneuibook.siren.next.browse.cardLine
 import com.oneuibook.siren.next.browse.GenreCover
 import com.oneuibook.siren.next.browse.GenreCovers
 import com.oneuibook.siren.next.browse.Hit
@@ -49,7 +51,6 @@ import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SearchKind
 import com.oneuibook.siren.next.browse.SearchMerge
 import com.oneuibook.siren.next.browse.SearchParts
-import com.oneuibook.siren.next.browse.SearchProblem
 import com.oneuibook.siren.next.browse.SearchScope
 import com.oneuibook.siren.next.browse.SearchShelf
 import com.oneuibook.siren.next.browse.SearchState
@@ -127,7 +128,7 @@ internal fun SearchUse.begin(s: SearchState, genres: GenreCovers?, on: LazyListS
         item(key = "past") {
             Row(SIDES.fillMaxWidth().padding(top = 22.dp, bottom = 8.dp).height(28.dp), verticalAlignment = Alignment.CenterVertically) {
                 Words(stringResource(R.string.search_recent), ink(Sizes.SECTION, LocalLook.current.text, STRONG, -0.01f), Modifier.weight(1f))
-                WordLink(stringResource(R.string.search_clear)) { s.clearHistory() }
+                WordLink(stringResource(R.string.search_clear_all)) { s.clearHistory() }
             }
         }
         val rows = (past.size + cols - 1) / cols
@@ -285,7 +286,7 @@ private fun SearchUse.shelf(x: SearchShelf, s: SearchState, on: LazyListScope) =
 @Composable
 private fun SearchUse.HitCard(h: Hit, size: Float) {
     val x = h.item
-    CoverCard(x.title, if (x.isArtist) "" else x.subtitle, x.image, size, if (u.isFaint(h)) Modifier.alpha(FAINT) else Modifier, round = x.isArtist, marks = if (marked) h.marks else emptyList(), menu = { m.menu.open(x) },
+    CoverCard(x.title, if (x.isArtist) "" else cardLine(x), x.image, size, if (u.isFaint(h)) Modifier.alpha(FAINT) else Modifier, round = x.isArtist, marks = if (marked) h.marks else emptyList(), menu = pages(h).let { l -> { m.menu.open(x, l) } },
         play = if (h.kind == null) null else ({ t.play(h, shuffle = false) })) { t.tap(h) }
 }
 
@@ -315,13 +316,20 @@ internal fun SearchUse.HitRow(h: Hit) {
     }
 }
 
+/** The pages of an album or an artist that several sources have, for its menu. */
+@Composable
+private fun SearchUse.pages(h: Hit): List<MenuEntry> {
+    val names = Source.entries.associateWith { stringResource(R.string.search_open_on, stringResource(sourceName(it))) }
+    return SearchParts.pages(h, t, names::getValue)
+}
+
 /** An album, an artist or a playlist as a row; a press opens it. */
 @Composable
 private fun SearchUse.Opens(h: Hit, line: String, faint: Float, big: Boolean = false) {
     val look = LocalLook.current
     val x = h.item
     val side = if (big) 48 else Sizes.ROW_COVER
-    Row(Modifier.fillMaxWidth().height(if (big) 60.dp else Sizes.ROW.dp).testTag(TAG_SEARCH_ROW).hit({ t.tap(h) }, mark = Mark.TABLE, menu = { m.menu.open(x) }).padding(horizontal = 4.dp).alpha(faint), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(if (big) 60.dp else Sizes.ROW.dp).testTag(TAG_SEARCH_ROW).hit({ t.tap(h) }, mark = Mark.TABLE, menu = pages(h).let { l -> { m.menu.open(x, l) } }).padding(horizontal = 4.dp).alpha(faint), verticalAlignment = Alignment.CenterVertically) {
         Art(x.image, Modifier.size(side.dp), if (x.isArtist) CircleShape else RoundedCornerShape(if (big) 7.dp else 5.dp), px = 160, glyph = if (x.isArtist) BIcon.ARTIST else BIcon.NOTE)
         Column(Modifier.weight(1f).padding(start = if (big) 12.dp else 10.dp, end = 8.dp)) {
             Words(x.title, ink(if (big) 15f else 13.5f, look.text, if (big) STRONG else PLAIN, line = 1.25f))
@@ -391,20 +399,19 @@ private fun SearchUse.SignIn() = Column(SIDES.padding(top = 14.dp)) {
 }
 
 /** A source that did not answer: the others' results stay, and a line under them says which and why. [late]: YouTube Music beside Spotify, under everything; null: both. */
-internal fun SearchUse.failed(on: LazyListScope, late: Boolean? = null) = u.failed.filter { (src, _) -> late == null || (src == Source.YTM && Source.SPOTIFY in u.ask.from) == late }.forEach { (src, f) ->
-    on.item(key = "failed:" + src.prefix) {
-        val wait = f.why == SearchProblem.WAIT && f.waitMs > 0
-        val text = when {
-            f.why == SearchProblem.SIGN_IN -> stringResource(R.string.login_needed)
-            f.why == SearchProblem.BUDGET -> stringResource(R.string.load_budget)
-            wait -> stringResource(R.string.search_rate_limited, ((f.waitMs + 999) / 1000).toInt())
-            else -> stringResource(R.string.search_source_failed, stringResource(if (src == Source.YTM) R.string.nav_source_ytm else R.string.nav_source_spotify)) + if (f.code > 0) " (${f.code})" else ""
-        }
-        val look = LocalLook.current
-        Row(SIDES.padding(top = 14.dp).fillMaxWidth().background(look.under, RoundedCornerShape(10.dp)).padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SourceBadge(src, Modifier.size(18.dp))
-            Words(text, ink(13f, look.text, line = 1.4f), Modifier.weight(1f).padding(horizontal = 10.dp), 3)
-            if (f.why == SearchProblem.FAILED || (f.why == SearchProblem.WAIT && !wait)) WordButton(stringResource(R.string.retry), onClick = t::retry)
-        }
+internal fun SearchUse.failed(on: LazyListScope, late: Boolean? = null) {
+    if (u.offline && late != true) on.item(key = "offline") { Lost(null, stringResource(R.string.search_offline), true) }
+    u.failed.filter { (src, _) -> late == null || (src == Source.YTM && Source.SPOTIFY in u.ask.from) == late }.forEach { (src, f) ->
+        on.item(key = "failed:" + src.prefix) { Lost(src, SearchParts.why(src, f), SearchParts.mayAsk(f)) }
+    }
+}
+
+@Composable
+private fun SearchUse.Lost(src: Source?, text: String, retry: Boolean) {
+    val look = LocalLook.current
+    Row(SIDES.padding(top = 14.dp).fillMaxWidth().background(look.under, RoundedCornerShape(10.dp)).padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (src != null) SourceBadge(src, Modifier.size(18.dp))
+        Words(text, ink(13f, look.text, line = 1.4f), Modifier.weight(1f).padding(start = if (src != null) 10.dp else 0.dp, end = 10.dp), 3)
+        if (retry) WordButton(stringResource(R.string.retry), onClick = t::retry)
     }
 }

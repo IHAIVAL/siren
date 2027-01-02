@@ -278,6 +278,18 @@ fun BottomBar(
                 } else if (lifting) dragNow.value?.invoke(d.y / density)
             }
         }
+    // (the bar is one drawing, its touches told apart by where they are: a screen reader gets a part of its own for each, over
+    // it, which takes no finger from it. Where they stand changes only with the bar at rest)
+    val rest = remember { arrayOf(g) }
+    if (collapse == 0f || collapse == 1f) rest[0] = g
+    val callNow = rememberUpdatedState<(Int) -> Unit> { i ->
+        when {
+            i == BarParts.PLAYER -> onOpenPlayer()
+            i == BarParts.PLAY -> app.play.toggle()
+            i == BarParts.FOLDED -> m.go(first)
+            else -> tapTab(i)
+        }
+    }
     Box(modifier.fillMaxSize()) {
         // the glass of the music bar and of the tab pill, under what the canvas draws on them
         // (old drawMini, user 12-03 "하단 재생바 ... 블러 적용"; 2.5.1 design C: both are the one shared glass, [frosted])
@@ -410,6 +422,10 @@ fun BottomBar(
             g.mini?.takeIf { miniShow > 0.5f }?.let { Box(Modifier.place(it).ciMark("mini")) }
             g.foldTab?.takeIf { collapse > 0.5f }?.let { Box(Modifier.place(it).ciMark("fold_tab")) }
         }
+        WhileSeen({ !miniCovered() && sink() < 1f }, Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize()) {
+            BarParts(rest[0], labels, selected, slots.indexOf("search"), t?.takeIf { playing }?.let { "${it.title}, ${it.artist}" }, going, collapse > 0.5f, !searchOn || g.stand != null, callNow)
+            if (searchOn && g.stand == null) pen.Close(fieldAt)
+        } }
     }
 }
 

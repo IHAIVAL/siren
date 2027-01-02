@@ -185,6 +185,7 @@ class Mark private constructor(internal val shape: Shape?, internal val inset: D
         val ICON = Mark(SquircleShape)
         val ROUND = Mark(CircleShape)
         val BUTTON = Mark(null)
+        val PILL = Mark(RoundedCornerShape(50))
         val ROW = Mark(RoundedCornerShape(12.dp), inset = 4.dp)
         /** A row of a [TrackTable]. */
         val TABLE = Mark(RoundedCornerShape(10.dp))
@@ -213,37 +214,40 @@ private val CHIP = object : Shape {
 /**
  * In front of a clickable: the mouse over it, the keyboard's focus at it, [tip] once the mouse has rested on it, and [menu]
  * at a press of the mouse's right button, [middle] at one of its middle button. [song]: asked as the words come, for a song to be shown
- * in their stead. Nothing of it without a [LocalDesk].
+ * in their stead. Without a [LocalDesk] nothing of it but the keyboard's focus, once there is a keyboard ([Keys.here]).
  */
 internal fun Modifier.mark(mark: Mark?, tip: String? = null, menu: (() -> Unit)? = null, middle: (() -> Unit)? = null, song: (() -> Desk.TipSong?)? = null): Modifier =
-    this then MarkElement(mark, tip, menu, middle, song)
+    this then MarkElement(mark, tip, menu, middle, song, Keys.here)
 
 /** The words of a button that has none on it. */
 fun Modifier.tip(text: String): Modifier = mark(null, tip = text)
 
-private data class MarkElement(val mark: Mark?, val tip: String?, val menu: (() -> Unit)?, val middle: (() -> Unit)?, val song: (() -> Desk.TipSong?)?) : ModifierNodeElement<MarkNode>() {
-    override fun create() = MarkNode(mark, tip, menu, middle, song)
-    override fun update(node: MarkNode) = node.take(mark, tip, menu, middle, song)
+private data class MarkElement(val mark: Mark?, val tip: String?, val menu: (() -> Unit)?, val middle: (() -> Unit)?, val song: (() -> Desk.TipSong?)?, val keys: Boolean) : ModifierNodeElement<MarkNode>() {
+    override fun create() = MarkNode(mark, tip, menu, middle, song, keys)
+    override fun update(node: MarkNode) = node.take(mark, tip, menu, middle, song, keys)
     override fun InspectorInfo.inspectableProperties() { name = "mark" }
 }
 
-/** Empty on the phone: what works is made only where there is a desk. */
-private class MarkNode(var mark: Mark?, var tip: String?, var menu: (() -> Unit)?, var middle: (() -> Unit)?, var song: (() -> Desk.TipSong?)?) : DelegatingNode(), CompositionLocalConsumerModifierNode {
+/** Empty on the phone until it has a keyboard ([KeyMark]): what works is made only where there is a desk. */
+internal class MarkNode(var mark: Mark?, var tip: String?, var menu: (() -> Unit)?, var middle: (() -> Unit)?, var song: (() -> Desk.TipSong?)?, private var keys: Boolean) : DelegatingNode(), CompositionLocalConsumerModifierNode {
     private var live: LiveMark? = null
+    private var key: KeyMark? = null
 
     // (with a new [menu] or [tip] nothing is drawn or focused anew. And Compose, asked to look at the focus again, passes over
     // a node that is another's delegate: the ring of a row that is drawn anew as the keyboard gets there would go at once)
     override val shouldAutoInvalidate get() = false
 
-    fun take(mark: Mark?, tip: String?, menu: (() -> Unit)?, middle: (() -> Unit)?, song: (() -> Desk.TipSong?)?) {
+    fun take(mark: Mark?, tip: String?, menu: (() -> Unit)?, middle: (() -> Unit)?, song: (() -> Desk.TipSong?)?, keys: Boolean) {
         val new = mark !== this.mark
         this.mark = mark; this.tip = tip; this.menu = menu; this.middle = middle; this.song = song
-        if (new) live?.invalidateDraw()
+        if (new) { live?.invalidateDraw(); key?.invalidateDraw() }
+        if (keys && !this.keys) { this.keys = true; if (isAttached) byKeys() }
     }
 
-    override fun onAttach() { currentValueOf(LocalDesk)?.let { live = delegate(LiveMark(it, this)) } }
+    override fun onAttach() { currentValueOf(LocalDesk)?.let { live = delegate(LiveMark(it, this)) }; if (keys) byKeys() }
+    private fun byKeys() { if (live == null && key == null) key = delegate(KeyMark(this)) }
     // (a new one each time: a list's next row starts unlit)
-    override fun onDetach() { live?.let(::undelegate); live = null }
+    override fun onDetach() { live?.let(::undelegate); live = null; key?.let(::undelegate); key = null }
 }
 
 private class LiveMark(private val desk: Desk, private val of: MarkNode) : Modifier.Node(), CompositionLocalConsumerModifierNode, PointerInputModifierNode,
@@ -332,26 +336,26 @@ private class LiveMark(private val desk: Desk, private val of: MarkNode) : Modif
             }
         }
         // (a press of the mouse takes the ring away again: it is the keyboard's)
-        if (mark != null && mark.press && focused && currentValueOf(LocalInputModeManager).inputMode == InputMode.Keyboard) {
-            val w = Mark.RING.toPx()
-            ring(mark.shape ?: RoundedCornerShape(minOf(size.minDimension * 0.34f, 16.dp.toPx())), mark.inset.toPx() + w / 2, mark.ink ?: currentValueOf(LocalLook).accent, w)
-        }
-    }
-
-    private fun ContentDrawScope.within(inset: Float): Size {
-        val most = (of.mark?.most ?: Dp.Infinity).toPx()
-        return Size((minOf(size.width, most) - inset * 2).coerceAtLeast(0f), (minOf(size.height, most) - inset.coerceAtMost(2.dp.toPx()) * 2).coerceAtLeast(0f))
+        if (mark != null && mark.press && focused && currentValueOf(LocalInputModeManager).inputMode == InputMode.Keyboard) ring(mark, currentValueOf(LocalLook))
     }
 
     private fun ContentDrawScope.fill(shape: Shape, inset: Float, c: Color) {
-        val s = within(inset)
+        val s = within(of.mark, inset)
         translate((size.width - s.width) / 2, (size.height - s.height) / 2) { drawOutline(shape.createOutline(s, layoutDirection, this), c) }
     }
+}
 
-    private fun ContentDrawScope.ring(shape: Shape, inset: Float, c: Color, w: Float) {
-        val s = within(inset)
-        translate((size.width - s.width) / 2, (size.height - s.height) / 2) { drawOutline(shape.createOutline(s, layoutDirection, this), c, style = Stroke(w)) }
-    }
+private fun ContentDrawScope.within(mark: Mark?, inset: Float): Size {
+    val most = (mark?.most ?: Dp.Infinity).toPx()
+    return Size((minOf(size.width, most) - inset * 2).coerceAtLeast(0f), (minOf(size.height, most) - inset.coerceAtMost(2.dp.toPx()) * 2).coerceAtLeast(0f))
+}
+
+/** The keyboard's focus at it. */
+internal fun ContentDrawScope.ring(mark: Mark, look: Look, /** In the stead of the mark's own ink. */ ink: Color? = null) {
+    val w = Mark.RING.toPx()
+    val shape = mark.shape ?: RoundedCornerShape(minOf(size.minDimension * 0.34f, 16.dp.toPx()))
+    val s = within(mark, mark.inset.toPx() + w / 2)
+    translate((size.width - s.width) / 2, (size.height - s.height) / 2) { drawOutline(shape.createOutline(s, layoutDirection, this), mark.ink?.let { ink ?: it } ?: look.accent, style = Stroke(w)) }
 }
 
 /** A press of the mouse's right button here that nothing under it took, where. Nothing without a [LocalDesk]. */

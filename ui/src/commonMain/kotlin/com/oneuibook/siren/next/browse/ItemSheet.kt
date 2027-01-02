@@ -48,6 +48,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.look.glass
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -124,9 +125,10 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     val portal = androidx.compose.runtime.mutableStateMapOf<String, @Composable () -> Unit>()
     /**
      * A question before a song plays in another's place when only the name matched (roadmap P3, user "이름만 같은 곡은
-     * 확인 후 재생"): [Ask.answer] once, false when the sheet is closed without a pick.
+     * 확인 후 재생"): [Ask.answer] once, false when the sheet is closed without a pick. [Ask.note]: what else a yes does, in a
+     * line of its own over the two answers (the one under the title is cut where the sheet ends).
      */
-    class Ask(val title: String, val subtitle: String, val art: String?, val yes: String, val no: String, val icon: BIcon = BIcon.PLAY_SMALL, val answer: (Boolean) -> Unit)
+    class Ask(val title: String, val subtitle: String, val art: String?, val yes: String, val no: String, val icon: BIcon = BIcon.PLAY_SMALL, val note: String = "", val answer: (Boolean) -> Unit)
     var asking by mutableStateOf<Ask?>(null)
         private set
     /** Opens [a]; one already open is answered no first (its song is no longer the one playing). */
@@ -144,8 +146,16 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     var noticeText by mutableStateOf<String?>(null)
         private set
 
-    fun say(@StringRes text: Int, arg: String = "") { noticeText = null; notice = text; noticeArg = arg; noticeKey++ }
-    fun say(text: String) { noticeText = text; notice = R.string.action_failed; noticeArg = ""; noticeKey++ }
+    /** What the notice can be answered with (its word, and what it does); it stands longer then. */
+    class Answer(@StringRes val word: Int, val run: () -> Unit)
+    var answer by mutableStateOf<Answer?>(null)
+        private set
+    /** The notice is off the screen: nothing of it can be pressed. */
+    fun noticeGone() { answer = null }
+
+    fun say(@StringRes text: Int, arg: String = "") { answer = null; noticeText = null; notice = text; noticeArg = arg; noticeKey++ }
+    fun say(text: String) { answer = null; noticeText = text; notice = R.string.action_failed; noticeArg = ""; noticeKey++ }
+    fun say(@StringRes text: Int, @StringRes word: Int, run: () -> Unit) { say(text); answer = Answer(word, run) }
 
     fun open(it: BrowseItem, more: List<MenuEntry> = emptyList()) { this.more = more; item = it }
     fun close() { item = null; more = emptyList() }
@@ -480,8 +490,9 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
         // (UNIFIED_MODE_PLAN §4.2: a song's row plays from its own source; from another only when asked here)
         val others = remember(it) { m.elsewhere?.sources(it).orEmpty() }
         val elsewhere = stringResource(R.string.play_elsewhere)
+        val byMaker = CardLine.search(m, it, stringResource(R.string.search_this_artist))
         MenuSheet(key = it.uri, title = it.title, subtitle = it.subtitle, art = it.image,
-            rows = (if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) + menu.more) { menu.close() }
+            rows = (if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) + listOfNotNull(byMaker) + menu.more) { menu.close() }
     }
     menu.elsewhere?.let { x -> m.elsewhere?.let { ElsewhereSheet(m, a, x, it) } }
     menu.choosing?.let { c -> MenuSheet("by:" + c.hashCode(), c.title, c.subtitle, c.art, c.rows) { if (menu.choosing === c) menu.choosing = null } }
@@ -497,7 +508,8 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
 @Composable
 private fun StandInAsk(menu: ItemMenu, a: ItemMenu.Ask) {
     var yes by remember(a) { mutableStateOf(false) }
-    Sheet(key = "ask:" + a.hashCode(), title = a.title, subtitle = a.subtitle, art = a.art, onClose = { if (menu.asking === a) menu.answer(yes) }) { dismiss ->
+    Sheet(key = "ask:" + a.hashCode(), title = a.title, subtitle = a.subtitle, art = a.art, onClose = { if (menu.asking === a) menu.answer(yes) }, lines = 4) { dismiss ->
+        if (a.note.isNotEmpty()) Said(a.note)
         SheetRow(a.yes, a.icon) { yes = true; dismiss() }
         SheetRow(a.no, BIcon.CLOSE) { dismiss() }
     }
@@ -571,6 +583,8 @@ private const val ROW_DP = 56
 private const val RADIUS_DP = 28
 private const val MAX_W_DP = 640
 private const val TOP_GAP_DP = 72
+internal const val TAG_NOTICE_ANSWER = "notice_answer"
+private const val ANSWER_MS = 5_000L
 internal const val TAG_SHEET_HEAD = "sheet_head"
 
 /** What letting go of a sheet's head does (pure, tested): dp, dp a second, down positive. */
@@ -622,11 +636,11 @@ internal fun MenuSheet(key: String, title: String, subtitle: String, art: String
  * on the queue panel's spring, at the finger's speed where one lets it go, and a flick down closes it however short
  * (docs/SMALL_MOTION_PLAN.md 3, user 12-23 on the film). [wide]: there is much to read or write in it, for a PC's window.
  * [rolls]: the rows are scrolled as a whole; where not, they have all of the room and what scrolls is in them. [titled]: the
- * head says what it is; a low window has the handle alone. [onLeave]: it starts to go, whichever way; [onClose]: it is gone
+ * head says what it is, its [subtitle] in [lines] at most; a low window has the handle alone. [onLeave]: it starts to go, whichever way; [onClose]: it is gone
  * (docs/SHARE_POPUP_PLAN.md 2).
  */
 @Composable
-internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean = false, rolls: Boolean = true, titled: Boolean = true, onLeave: () -> Unit = {},
+internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean = false, rolls: Boolean = true, titled: Boolean = true, onLeave: () -> Unit = {}, lines: Int = 1,
                    rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
     // (a PC's window asks in its middle)
     LocalDesk.current?.let { it.Ask(key, title, subtitle, art, onClose, wide, rows); return }
@@ -637,15 +651,20 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
     var closing by remember(key) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val closed by rememberUpdatedState(onClose)
-    LaunchedEffect(key) { k.animateTo(1f, PlayerMotion.PANEL_SPRING) }
+    LaunchedEffect(key) {
+        val m = FrameStats.besideBegan("sheet open")
+        try { k.animateTo(1f, PlayerMotion.PANEL_SPRING) } finally { FrameStats.moveEnded(m) }
+    }
     // ([speed]: the finger's as it let the sheet go, px a second down; none: it goes on from its own)
     fun leave(speed: Float?) {
         if (closing) return
         closing = true
         onLeave()
         scope.launch {
+            val m = FrameStats.besideBegan("sheet close")
             // (it stops at 0, its lower bound, still moving)
-            k.animateTo(SheetPull.AWAY, PlayerMotion.PANEL_SPRING, initialVelocity = if (speed == null) k.velocity else -maxOf(0f, speed) / maxOf(1f, h.toFloat()))
+            try { k.animateTo(SheetPull.AWAY, PlayerMotion.PANEL_SPRING, initialVelocity = if (speed == null) k.velocity else -maxOf(0f, speed) / maxOf(1f, h.toFloat())) }
+            finally { FrameStats.moveEnded(m) }
             closed()
         }
     }
@@ -663,7 +682,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val fade = (k.value - drag.value / maxOf(1f, h.toFloat())).coerceIn(0f, 1f)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade }.background(Color.Black.copy(alpha = SCRIM))
-            .tap(Mark.NONE, onClick = dismiss))
+            .tap(Mark.NONE, stringResource(R.string.close), dismiss))
         val shape = RoundedCornerShape(topStart = RADIUS_DP.dp, topEnd = RADIUS_DP.dp)
         Box(Modifier.align(Alignment.BottomCenter).widthIn(max = MAX_W_DP.dp).fillMaxWidth()
             .heightIn(max = maxHeight - TOP_GAP_DP.dp)
@@ -675,7 +694,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
                 .glass(glass.back, shape, if (look.dark) Color(0xE6161618) else Color(0xEBFAFAFC), look.dark, blurDp = 6f,
                     wash = glass.wash, shadow = 0.22f, rawTint = true))
           // (b56 QA: the keyboard covered the new playlist's name and Create; the sheet stands on the keyboard while it is up)
-          Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))) {
+          Column(Modifier.keysHome(comes = true).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))) {
             Column(Modifier.fillMaxWidth().testTag(TAG_SHEET_HEAD).pointerInput(key) {
                 var pulled = 0f
                 fingerDrag(Orientation.Vertical, grab = { pulled = drag.value }, move = { dy ->
@@ -693,7 +712,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
                     Column(Modifier.weight(1f)) {
                         BasicText(title, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = text), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (subtitle.isNotEmpty()) BasicText(subtitle, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 14.sp, color = text2),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            maxLines = lines, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (titled) Box(Modifier.fillMaxWidth().height(1.dp).background(if (look.dark) Color(0x26FFFFFF) else Color(0x1F000000)))
@@ -717,21 +736,31 @@ internal fun SheetRow(title: String, icon: BIcon, art: String? = null, color: Co
         if (art != null) Art(art, Modifier.padding(end = 20.dp).size(24.dp), RoundedCornerShape(5.dp), px = 160, glyph = BIcon.LIST)
         else if (glyph != null) GlyphIcon(glyph, fg, Modifier.padding(end = 20.dp).size(24.dp))
         else Icon(icon, fg, Modifier.padding(end = 20.dp).size(24.dp), size = 22f)
-        BasicText(title, Modifier.weight(1f), style = TextStyle(fontSize = 17.sp, color = fg), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        BasicText(title, Modifier.weight(1f), style = TextStyle(fontSize = Type.LINE, color = fg), maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** The notice line at the bottom of the pane, for two seconds. */
+/** The notice line at the bottom of the pane, for two seconds; one that can be answered for [ANSWER_MS]. */
 @Composable
 fun Notice(menu: ItemMenu) {
     val look = LocalLook.current
     val id = menu.notice ?: return
     val a = remember { Animatable(0f) }
     LaunchedEffect(menu.noticeKey) {
-        a.animateTo(1f, tween(180)); delay(2000); a.animateTo(0f, tween(220))
+        a.animateTo(1f, tween(180)); delay(if (menu.answer != null) ANSWER_MS else 2000); a.animateTo(0f, tween(220))
+        menu.noticeGone()
     }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 96.dp), contentAlignment = Alignment.BottomCenter) {
-        BasicText(menu.noticeText ?: if (menu.noticeArg.isEmpty()) stringResource(id) else stringResource(id, menu.noticeArg),
+        val text = menu.noticeText ?: if (menu.noticeArg.isEmpty()) stringResource(id) else stringResource(id, menu.noticeArg)
+        val answer = menu.answer
+        if (answer != null) Row(Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12f }.widthIn(max = 360.dp)
+            .then(if (LocalDesk.current != null) Modifier.noteGround(look.dark) else Modifier.background(if (look.dark) Color(0xF02C2C2E) else Color(0xF0FFFFFF), RoundedCornerShape(20.dp)))
+            .padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(text, Modifier.weight(1f, fill = false), style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text))
+            BasicText(stringResource(answer.word), Modifier.testTag(TAG_NOTICE_ANSWER).pressable(Press.BUTTON, { menu.answer?.let { x -> menu.noticeGone(); menu.say(R.string.home_back_said); x.run() } })
+                .padding(horizontal = 14.dp, vertical = 14.dp), style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+        }
+        else BasicText(text,
             Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12f }.widthIn(max = 360.dp)
                 .then(if (LocalDesk.current != null) Modifier.noteGround(look.dark) else Modifier.background(if (look.dark) Color(0xF02C2C2E) else Color(0xF0FFFFFF), RoundedCornerShape(20.dp)))
                 .padding(horizontal = 18.dp, vertical = 11.dp),

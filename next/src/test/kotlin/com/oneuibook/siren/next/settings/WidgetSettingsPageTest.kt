@@ -99,7 +99,7 @@ class WidgetSettingsPageTest {
         assertTrue("the lyric size row: ${texts()}", texts().contains(act.getString(R.string.widget_lyric_size)))
         assertTrue("its slider", nodes().any { it.config.getOrNull(SemanticsProperties.TestTag) == "lyrics_size_widget" })
         // (2×2 picked: the cover look in its place)
-        val chip = nodes().first { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().contains("widget_size:2×2") }
+        val chip = nodes().first { it.config.getOrNull(SemanticsProperties.TestTag) == "widget_size:2×2" }
         chip.config[SemanticsActions.OnClick].action!!.invoke()
         tries = 0
         while (tries++ < 20 && find(act.window.decorView, R.id.widget_square_shade) == null) settle()

@@ -147,7 +147,7 @@ private fun SegPill(label: String, on: Boolean, modifier: Modifier, onClick: () 
     Box(modifier.height(38.dp).pressable(Press.BUTTON, onClick).background(if (on) look.accent else look.chip, SquircleShape)
         .then(if (on) Modifier else Modifier.border(0.8.dp, if (look.dark) Color(0x29FFFFFF) else Color(0x1A000000), SquircleShape)),
         contentAlignment = Alignment.Center) {
-        BasicText(label, style = TextStyle(fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+        BasicText(label, style = TextStyle(fontSize = Type.CHIP, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
             color = if (on) Color.White else look.text, textAlign = TextAlign.Center), maxLines = 1)
     }
 }

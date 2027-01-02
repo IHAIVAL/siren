@@ -14,6 +14,7 @@ impl Brain {
         if !playing || self.book.host.remote() {
             return;
         }
+        self.pauses();
         let stopped = if self.phone_owns() {
             self.phone_fade_out();
             true

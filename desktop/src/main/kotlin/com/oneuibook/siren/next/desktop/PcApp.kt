@@ -125,6 +125,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -201,10 +202,10 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     internal val lyricPins = LyricsPins(File(filesDir, "lyrics_pin"))
     val loud = Loudness(prefs, object : Loudness.Other {
         override val plays get() = store.value.output.remote
-        // (another Siren is as loud as it is made there, as on the phone)
+        // (another Siren's own, where that one says it, as on the phone)
         private val siren get() = store.value.output.kind == OutputDevice.Kind.SIREN
-        override val volume get() = if (siren) -1 else connect.remoteVolume
-        override fun set(percent: Int, done: Boolean) { if (!siren) connect.setRemoteVolume(percent, done) }
+        override val volume get() = if (siren) link.remote.volume else connect.remoteVolume
+        override fun set(percent: Int, done: Boolean) = if (siren) link.remote.setVolume(percent) else connect.setRemoteVolume(percent, done)
     // (a file's samples are multiplied by it, and half as loud to the ear is about a quarter of them; Spotify's player has its own way)
     }, here = { voices.level = it * it; local.soundChanged() }, page = { device.setLevel(it) })
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -313,6 +314,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         device.begin(prefs.getBoolean(SOLOIST, false))
         share.install()
         link.install()
+        scope.launch { link.remote.volumes.collect { loud.again() } }
         thread(name = "siren-start", isDaemon = true) {
             spotify.start(File(dir, "web"))
             main.post(::openSpotify)

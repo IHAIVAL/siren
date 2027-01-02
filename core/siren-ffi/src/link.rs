@@ -7,7 +7,9 @@ use crate::sound::descriptor;
 use crate::spotify::SpotifyPlayer;
 use siren_link::here::Players;
 use siren_link::lane::{Lender, Lent};
-use siren_link::link::{self, About, Kept, Link, Pairing, Parcel, ParcelState, Passing, Service, Status, Taking};
+use siren_link::link::{
+    self, About, Kept, Link, Pairing, Parcel, ParcelState, Passing, Service, Status, Taking, Typed,
+};
 use siren_link::net::Carrier;
 use siren_link::wire::{Friend, Peer, Plays, Sounds};
 use siren_link::{code, pair};
@@ -82,6 +84,9 @@ pub struct Peer {
     /// It shows a code for the user's sign-ins.
     #[uniffi(default = false)]
     pub passing: bool,
+    /// It says whether a song handed over to it started there.
+    #[uniffi(default = false)]
+    pub went: bool,
     /// The Sirens it has a way to itself.
     #[uniffi(default = [])]
     pub others: Vec<Friend>,
@@ -231,6 +236,17 @@ pub enum Taking {
     Failed,
 }
 
+/// What became of the address the user typed.
+#[uniffi::remote(Enum)]
+pub enum Typed {
+    Idle,
+    Trying,
+    /// The device that is there, by its name.
+    Reached(String),
+    /// Nobody of the group answered there.
+    Failed,
+}
+
 /// What the screens show of the link.
 #[uniffi::remote(Record)]
 pub struct Status {
@@ -239,10 +255,18 @@ pub struct Status {
     pub remote: Option<Peer>,
     pub lost: bool,
     pub left: bool,
+    pub volume: i32,
+    pub watched: bool,
     pub pairing: Pairing,
     pub busy: bool,
     pub parcels: Vec<Parcel>,
     pub problem: String,
+    pub other_time: Vec<String>,
+    pub coming: Vec<String>,
+    pub looked: bool,
+    pub wifi: bool,
+    pub port: u16,
+    pub typed: Typed,
     pub passing: Passing,
     pub taking: Taking,
 }
@@ -258,7 +282,20 @@ pub enum LinkNote {
     Missing {
         songs: u32,
     },
+    /// The queue is too long to be kept there whole: so many songs went over, of so many.
+    Cut {
+        kept: u32,
+        total: u32,
+    },
     Lost {
+        name: String,
+    },
+    /// The song handed over to it did not start there: it goes on here.
+    CameBack {
+        name: String,
+    },
+    /// The song picked here for it can't be played there.
+    NotThere {
         name: String,
     },
     /// Songs sent to be kept, or kept here, came to an end.
@@ -311,9 +348,21 @@ pub trait LinkShell: Send + Sync {
     fn spotify_quality(&self) -> Option<Quality>;
     /// And that player's volume on Spotify Connect, 0 to 100; -1: not known.
     fn spotify_volume(&self) -> i32;
+    /// How loud what plays here is, 0 to 100, as the app's own volume bar has it; -1: it can't be told.
+    fn volume(&self) -> i32;
+    /// A remote of this device makes it so loud.
+    fn set_volume(&self, pct: i32);
     fn secret(&self) -> Option<Vec<u8>>;
     /// Keeps the group's secret, in place of any before, and switches the link on.
     fn keep_secret(&self, secret: Vec<u8>);
+    /// What `remember` was given last, also before the app was closed; "": nothing.
+    fn remembered(&self) -> String;
+    /// Whose remote this device is, kept for when the app is opened again; "": nobody's.
+    fn remember(&self, remote: String);
+    /// What `keep_places` was given last, also before the app was closed; "": nothing.
+    fn places(&self) -> String;
+    /// Where the other devices were reached, and this one listened.
+    fn keep_places(&self, places: String);
 
     /// Announces `name` at `port`: [`SirenLink::trouble`] when it can't.
     fn announce(&self, what: Service, name: String, port: u16);
@@ -387,11 +436,29 @@ impl link::Shell for Around {
     fn spotify_volume(&self) -> i32 {
         self.0.spotify_volume()
     }
+    fn volume(&self) -> i32 {
+        self.0.volume()
+    }
+    fn set_volume(&self, pct: i32) {
+        self.0.set_volume(pct);
+    }
     fn secret(&self) -> Option<Vec<u8>> {
         self.0.secret()
     }
     fn keep_secret(&self, secret: &[u8]) {
         self.0.keep_secret(secret.to_vec());
+    }
+    fn remembered(&self) -> String {
+        self.0.remembered()
+    }
+    fn remember(&self, remote: &str) {
+        self.0.remember(remote.into());
+    }
+    fn places(&self) -> String {
+        self.0.places()
+    }
+    fn keep_places(&self, places: &str) {
+        self.0.keep_places(places.into());
     }
     fn announce(&self, what: Service, name: &str, port: u16) {
         self.0.announce(what, name.into(), port);
@@ -406,13 +473,18 @@ impl link::Shell for Around {
         self.0.resolve(what, name.into())?.socket()
     }
     fn say(&self, n: link::Note) {
+        let count = |n| u32::try_from(n).unwrap_or(u32::MAX);
         self.0.say(match n {
             link::Note::HandFailed(name) => LinkNote::HandFailed { name },
             link::Note::NothingPlayable => LinkNote::NothingPlayable,
-            link::Note::Missing(n) => LinkNote::Missing {
-                songs: u32::try_from(n).unwrap_or(u32::MAX),
+            link::Note::Missing(n) => LinkNote::Missing { songs: count(n) },
+            link::Note::Cut(kept, total) => LinkNote::Cut {
+                kept: count(kept),
+                total: count(total),
             },
             link::Note::Lost(name) => LinkNote::Lost { name },
+            link::Note::CameBack(name) => LinkNote::CameBack { name },
+            link::Note::NotThere(name) => LinkNote::NotThere { name },
             link::Note::Parcel(parcel) => LinkNote::Parcel { parcel },
         });
     }
@@ -576,6 +648,10 @@ impl SirenLink {
     pub fn state_changed(&self) {
         self.0.state_changed();
     }
+    /// This device is another loud; to be called while it is watched ([`Status::watched`]).
+    pub fn volume_changed(&self) {
+        self.0.volume_changed();
+    }
 
     pub fn start_pairing(&self) {
         self.0.start_pairing();
@@ -589,6 +665,14 @@ impl SirenLink {
     }
     pub fn new_group(&self) {
         self.0.new_group();
+    }
+    /// The user typed where one of their other devices is (`192.168.0.12:41234`); false: that is no address.
+    pub fn reach_at(&self, typed: &str) -> bool {
+        self.0.reach_at(typed)
+    }
+    /// The page that showed what became of it was left.
+    pub fn typed_seen(&self) {
+        self.0.typed_seen();
     }
 
     /// What plays here, or on the device this one is the remote of, goes on on `to`.

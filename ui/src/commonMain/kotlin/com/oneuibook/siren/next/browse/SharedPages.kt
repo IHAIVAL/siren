@@ -128,12 +128,14 @@ object SharedPages {
 
 /**
  * Asked first, as taking several songs out of one is ([sharedDoes]): a list that is deleted does not come back, on the
- * user's other devices neither, and the likes are one of them.
+ * user's other devices neither, and the likes are one of them. Of the likes it is said, where this one is paired with another.
  */
 private fun BrowseModel.askDelete(p: UnifiedPlaylists.Playlist, ctx: android.content.Context) {
     val pls = playlists ?: return
+    val paired = (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.giving?.givable == true
     menu.ask(ItemMenu.Ask(ctx.getString(if (p.liked) R.string.upl_delete_ask_liked else R.string.upl_delete_ask),
-        ctx.getString(R.string.upl_delete_ask_note, ctx.getString(R.string.n_tracks, p.tracks.size), p.name), p.coverArt().ifEmpty { null }, ctx.getString(R.string.upl_delete), ctx.getString(R.string.cancel), BIcon.CLOSE) { yes ->
+        ctx.getString(R.string.upl_delete_ask_note, ctx.getString(R.string.n_tracks, p.tracks.size), p.name), p.coverArt().ifEmpty { null }, ctx.getString(R.string.upl_delete), ctx.getString(R.string.cancel), BIcon.CLOSE,
+        if (p.liked && paired) ctx.getString(R.string.upl_delete_ask_linked) else "") { yes ->
         // (the page is left when it is still the one on top)
         if (yes && pls.delete(p.id) && (stack().lastOrNull() as? Route.Shared)?.id == p.id) back()
     })
@@ -235,7 +237,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
     if (table) SharedTable(m, a, p, songs, padding, checks, does, counts) { menuOpen = true }
     else CoverPageFrame(m, AlbumHead.Words(p.name, "", counts, cover,
         { play(0) }, { play((Math.random() * p.tracks.size).toInt(), true) }), padding,
-        { if (edit == null) RoundBarButton(BIcon.MORE_V, "more") { menuOpen = true } else RoundBarButton(BIcon.CHECK, stringResource(R.string.cover_edit_done), close) },
+        { if (edit == null) RoundBarButton(BIcon.MORE_V, stringResource(R.string.a11y_more)) { menuOpen = true } else RoundBarButton(BIcon.CHECK, stringResource(R.string.cover_edit_done), close) },
         tag = SharedPages.TAG_DETAIL, edit = SongEditing(t, edit, does, close) { s ->
             val on = edit != null && s.key in edit.t.picked
             SharedRow(s, s.item.id in checks, songCols(), {}, {}, RowEdit(on, Modifier, Modifier))

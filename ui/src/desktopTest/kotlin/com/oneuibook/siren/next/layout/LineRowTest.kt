@@ -9,7 +9,9 @@ import org.junit.Test
 
 /** The plateau in one row, along a tablet's foot, and the player that grows out of it over the whole window. */
 class LineRowTest {
-    private fun row(w: Float, times: Float = PlateauRows.LINE_TIMES) = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times))
+    /** The form of a row [w] wide: its window is 8dp wider on each side, and that says which of them it is. */
+    private fun form(w: Float, times: Float) = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times, line = PlateauRows.lineOf(w + 2f * com.oneuibook.siren.next.ui.PlayBar.SIDE))
+    private fun row(w: Float, times: Float = PlateauRows.LINE_TIMES) = PlateauRows.of(w, 0f, form(w, times))
     private val buttons = listOf(Part.ACTIONS, Part.MORE, Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT, Part.WORDS, Part.QUEUE, Part.DEVICE)
 
     /** From the narrowest window with a row to a wide one: nothing over anything else, nothing out of the row. */
@@ -20,7 +22,7 @@ class LineRowTest {
             // (the bar's touch reaches up to the buttons over it, and a name's box over its letters: by what is drawn)
             val shown = r.items.filter { it.value.alpha > 0f }.mapValues { (p, i) ->
                 val half = when (p) { Part.BAR -> 10f; Part.VOLUME -> 9f; Part.TITLE, Part.ARTIST, Part.ELAPSED, Part.REMAIN, Part.QUALITY -> i.sp * 0.6f; Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE -> PlateauRows.LINE_GLYPH / 2f; Part.COVER -> i.box.h / 2f; else -> i.sp * 0.4f }
-                val cy = i.box.cy - if (p == Part.VOLUME) PlateauRows.volumeUp(w.toFloat()) else 0f
+                val cy = i.box.cy - if (p == Part.VOLUME) PlateauRows.volumeUp(form(w.toFloat(), times)) else 0f
                 Box(i.box.l, cy - half, i.box.r, cy + half)
             }
             for (p in buttons + listOf(Part.COVER, Part.TITLE, Part.ARTIST, Part.BAR, Part.ELAPSED, Part.REMAIN, Part.VOLUME)) assertTrue("$w: no $p", p in shown)

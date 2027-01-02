@@ -17,7 +17,7 @@ mod stage;
 use siren_link::link::{GOT_MS, Note, STATE_EVERY_MS};
 use siren_play::state::Repeat;
 use siren_play::{Brain, Focus, entry_of};
-use stage::{Row, SONG_MS, Siren, World, file, named, songs};
+use stage::{Row, SONG_MS, Siren, World, file, named, songs, ytm};
 use std::sync::Arc;
 
 /// Longer than any word of the link waits for its answer.
@@ -127,7 +127,6 @@ fn a_new_play_on_a_remote_is_the_new_session_on_the_device_that_sounds() {
 
 /// The user taps another song in the moment in which the other device has not answered yet.
 #[test]
-#[ignore = "fault: the answer stops the song that was started since"]
 fn a_song_started_while_the_one_before_goes_away_plays_on() {
     let (w, a, b) = two();
     a.play(songs(1..=9), 3, false);
@@ -324,6 +323,33 @@ fn a_queue_that_came_from_another_device_comes_back_too() {
     }
 }
 
+/// A shared playlist that came from another device, whose own list of that name this one need not have.
+#[test]
+fn a_shared_playlist_that_came_from_another_device_comes_back_too() {
+    let (w, a, b) = two();
+    a.play_playlist("p1", &songs(1..=60), 4, false);
+    w.pass(60_000);
+    goes(&w, &a, &a, &b);
+    w.pass(20_000);
+    let (was, row) = (b.shows(), b.row());
+    assert_eq!(row.songs, named(1..=60));
+    b.restarts();
+    assert_eq!(b.row(), row);
+    assert_eq!(b.shows().song, was.song);
+}
+
+/// The order it was picked in was kept as its first songs: both are kept around the one that plays.
+#[test]
+fn a_very_long_shuffled_list_goes_on_in_its_own_order_after_a_restart() {
+    let (w, a) = one();
+    a.play((0..3000).map(|n| ytm(n * 2 + 1)).collect(), 2500, true);
+    w.pass(60_000);
+    a.restarts();
+    a.does(Brain::toggle_shuffle);
+    assert_eq!(a.shows().song, "5001");
+    assert_eq!(a.shows().next.first().map(String::as_str), Some("5003"));
+}
+
 // ---- 3. only the device that sounds is controlled, and one alone sounds
 
 #[test]
@@ -383,7 +409,6 @@ fn the_buttons_of_a_remote_work_the_device_that_sounds_and_nothing_of_its_own() 
 
 /// A call held the song here; it went to another device meanwhile. The end of the call is no reason to play here.
 #[test]
-#[ignore = "fault: the song plays here as well once the call is over, while this device shows the other one's"]
 fn a_remote_does_not_start_to_sound_when_a_call_is_over() {
     let (w, a, b) = two();
     a.play(songs(1..=12), 4, false);
@@ -415,6 +440,65 @@ fn a_device_without_the_song_has_no_say_in_it() {
     assert_eq!((a.shows().song, a.shows().on), ("5".into(), Some(c.id.clone())));
     a.toggle();
     w.only(&b, "21");
+}
+
+/// Two remotes, one thought: both users press ⏸ before either sees the other's.
+#[test]
+fn pause_pressed_on_two_remotes_at_once_is_a_pause() {
+    let (w, a, b, c) = three();
+    a.play(songs(1..=12), 4, false);
+    goes(&w, &a, &a, &b);
+    c.picks(&b);
+    w.pass(SETTLED_MS);
+    w.hold(&a, &b);
+    w.hold(&c, &b);
+    a.toggle();
+    c.toggle();
+    w.release();
+    w.pass(SETTLED_MS);
+    assert_eq!(w.sounding(), []);
+}
+
+/// The headphones are pulled out there in the moment in which ⏸ is pressed here.
+#[test]
+fn pause_pressed_when_it_just_paused_there_is_a_pause() {
+    let (w, a, b) = two();
+    a.play(songs(1..=12), 4, false);
+    goes(&w, &a, &a, &b);
+    w.hold(&b, &a);
+    b.does(Brain::phone_unplugged);
+    assert_eq!(b.sounds(), None);
+    a.toggle();
+    w.release();
+    w.pass(SETTLED_MS);
+    assert_eq!(w.sounding(), []);
+}
+
+/// The device's own button and its remote's, both pressed before either shows the other's.
+#[test]
+fn a_button_pressed_on_the_device_and_on_its_remote_at_once_is_done_once() {
+    let (w, a, b) = two();
+    a.play(songs(1..=12), 4, false);
+    goes(&w, &a, &a, &b);
+    let both = |f: fn(&mut Brain)| {
+        w.pass(SETTLED_MS);
+        w.hold(&a, &b);
+        w.hold(&b, &a);
+        b.does(f);
+        a.does(f);
+        w.release();
+        w.pass(SETTLED_MS);
+        assert_eq!(a.shows().playing, b.shows().playing);
+    };
+    both(Brain::toggle);
+    assert_eq!(w.sounding(), []);
+    both(Brain::toggle);
+    w.only(&b, "5");
+    both(Brain::toggle_shuffle);
+    assert!(a.app().store.get().shuffle && b.app().store.get().shuffle);
+    both(Brain::cycle_repeat);
+    let repeat = |d: &Siren| d.app().store.get().repeat;
+    assert_eq!((repeat(&a), repeat(&b)), (Repeat::All, Repeat::All));
 }
 
 // ---- 4. another device to play on
@@ -475,7 +559,6 @@ fn a_move_that_fails_leaves_all_as_it_was() {
 
 /// The other device was set to shuffle when the song came.
 #[test]
-#[ignore = "fault: the order that came is shuffled once more"]
 fn the_order_that_came_is_the_order_that_plays() {
     let (w, a, b) = two();
     b.does(Brain::toggle_shuffle);
@@ -486,7 +569,6 @@ fn the_order_that_came_is_the_order_that_plays() {
 }
 
 #[test]
-#[ignore = "fault: shuffle is off on the other device, and the order it was picked in is lost"]
 fn a_shuffled_list_is_still_one_on_the_other_device() {
     for any in [false, true] {
         let (w, a, b) = two();
@@ -505,13 +587,56 @@ fn a_shuffled_list_is_still_one_on_the_other_device() {
 }
 
 #[test]
-#[ignore = "fault: a hand-over carries 200 songs, and the others are gone from both devices"]
 fn a_long_queue_is_whole_when_it_is_back() {
     let (w, a, b) = two();
     a.play(songs(1..=350), 99, false);
     let row = a.row();
     goes(&w, &a, &a, &b);
     goes(&w, &a, &b, &a);
+    comes_whole(&w, &a, 350);
     assert_eq!(a.row().songs.len(), row.songs.len());
     assert_eq!(a.row(), row);
+}
+
+/// A queue of `n` songs is whole on `d` a while after its song began there, and that one sounds all the while.
+fn comes_whole(w: &World, d: &Siren, n: usize) {
+    let (on, began, from) = (d.sounds(), w.now(), d.place());
+    w.until("the other songs are there", || {
+        w.pass(100);
+        d.row().songs.len() == n
+    });
+    assert!(on.is_some() && d.sounds() == on);
+    near(d.place() - from, w.now() - began, 50);
+}
+
+/// Shuffled, and closed there before it came back: each step has all of it, in both orders.
+#[test]
+fn a_long_shuffled_queue_is_whole_after_every_step() {
+    for mixed in [false, true] {
+        let (w, a, b) = two();
+        let list: Vec<_> = (1..=700).map(ytm).collect();
+        if mixed {
+            a.play_any(&list, 450, false);
+        } else {
+            a.play(list, 450, false);
+        }
+        a.does(Brain::toggle_shuffle);
+        let row = a.row();
+        assert_ne!(row.songs[1..10], named(452..=460)[..]);
+        goes(&w, &a, &a, &b);
+        comes_whole(&w, &b, 700);
+        assert_eq!(b.row(), row, "{mixed}");
+        b.skip();
+        w.pass(5_000);
+        b.restarts();
+        w.pass(1_000);
+        b.toggle();
+        w.pass(1_000);
+        assert_eq!((b.row().songs, b.row().at), (row.songs.clone(), row.at + 1), "{mixed}");
+        let on = b.shows().song;
+        b.does(Brain::toggle_shuffle);
+        w.pass(1_000);
+        let back = b.row();
+        assert_eq!((back.songs, b.shows().song), (named(1..=700), on), "{mixed}");
+    }
 }

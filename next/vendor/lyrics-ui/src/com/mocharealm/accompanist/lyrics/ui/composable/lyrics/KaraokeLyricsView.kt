@@ -345,6 +345,7 @@ fun KaraokeLyricsView(
                             },
                             onLinePressed = { onLinePressed(line) },
                             blurRadius = { blur * focusBlurFactor.value },
+                            name = remember(line) { said(line) },
                         ) {
                             if (prepared != null)
                                 PreparedLineText(
@@ -419,4 +420,11 @@ private class MovingPadding(private val top: () -> Dp, private val most: Dp, pri
     override fun calculateBottomPadding() = bottom
     override fun calculateLeftPadding(layoutDirection: LayoutDirection) = 0.dp
     override fun calculateRightPadding(layoutDirection: LayoutDirection) = 0.dp
+}
+
+/** (Siren) A line as it is read aloud. */
+private fun said(line: ISyncedLine): String = when (line) {
+    is KaraokeLine -> line.syllables.joinToString("") { it.content }.trim()
+    is SyncedLine -> line.content
+    else -> ""
 }

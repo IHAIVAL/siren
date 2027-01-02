@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.res.stringResource
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.look.glass
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -106,7 +108,7 @@ fun NowStrip(
     val one by live { at().wide >= 0.5f }
     Box(
         Modifier.goes { at().box }.ciMark("strip").graphicsLayer { alpha = at().alpha }
-            .tap(Mark.NONE, onClick = onPill),
+            .tap(Mark.NONE, stringResource(R.string.lyrics_queue), onPill),
     ) {
         // (old GlassChip card / sheet: the plateau's dark glass, light frost in the light theme, over what is behind
         // blurred 28dp, the cover's wash, a soft shadow; no light rim, a hairline in the light theme only)
@@ -159,7 +161,7 @@ fun NowStrip(
         if (oneLine && !one) BasicText(output.name, Modifier.off({ iconL() + lerp(STRIP_OUT_INTO_ICON, WIDE_INTO_ICON, at().wide) - outW }, { iconCy() - outH / 2f })
             .testTag(TAG_STRIP_OUT), style = outStyle, maxLines = 1)
         Box(Modifier.off(iconL, { iconCy() - StripOut.TOUCH / 2f }).size(StripOut.TOUCH.dp, StripOut.TOUCH.dp).testTag(TAG_STRIP_ICON).ciMark("strip_out").menuAnchor("strip_out")
-            .tap(Mark.PLAYER_ICON, onClick = onOutput),
+            .tap(Mark.PLAYER_ICON, stringResource(R.string.output_title), onOutput),
             contentAlignment = Alignment.Center) { GlyphIcon(output.glyph, ink.copy(alpha = 0.9f), Modifier.size(24.dp)) }
         val textW = { (iconL() - textL - 4f).coerceAtLeast(10f) }
         // (the playlist's name stands half the top line's height under the middle, and goes there as that line goes)

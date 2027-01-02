@@ -58,8 +58,26 @@ internal object GraphicsRoom {
     fun shown(c: Context, then: (Context) -> Unit = ::make) {
         if (!begun.compareAndSet(false, true)) return
         val app = c.applicationContext
+        if (outThisTime(app)) { did = "left out, its turn"; return }
         scope.launch { delay(AFTER_MS); Moving.rest(); then(app) }
     }
+
+    /** Settings > Debug, test builds: every other start goes without the frame, for [FirstWays][com.oneuibook.siren.next.ci.FirstWays] to compare. Off as ever. */
+    @Volatile var turns = false
+        private set
+    private fun prefs(c: Context) = c.getSharedPreferences("graphics_room", Context.MODE_PRIVATE)
+    fun turns(c: Context): Boolean = prefs(c).getBoolean(TURNS, false).also { turns = it }
+    /** From the next start on, which goes without. */
+    fun setTurns(c: Context, on: Boolean) { turns = on; prefs(c).edit().putBoolean(TURNS, on).putBoolean(DRAWN, true).apply() }
+    private fun outThisTime(c: Context): Boolean {
+        if (BuildConfig.BUILD_TYPE == "release" || !turns(c)) return false
+        val out = prefs(c).getBoolean(DRAWN, true)
+        prefs(c).edit().putBoolean(DRAWN, !out).apply()
+        return out
+    }
+
+    /** What was done about it, in a word or two: "drawn", "not yet", "left out". */
+    val state: String get() = did.substringBefore(',')
 
     /** The one frame of this process is kept back: [GraphicsCheck][com.oneuibook.siren.next.ci.GraphicsCheck] measures before it and after it. False: it is too late. */
     fun hold(): Boolean = begun.compareAndSet(false, true).also { if (it) did = "kept back for the comparison" }
@@ -120,6 +138,9 @@ internal object GraphicsRoom {
 
     /** The app's own first moments go before it. */
     private const val AFTER_MS = 2_000L
+    private const val TURNS = "turns"
+    /** The last start that took a turn drew it. */
+    private const val DRAWN = "drawn_last"
 
-    internal fun clearForTest() { begun.set(false); displays = null; window = null; widest = null; did = "not yet" }
+    internal fun clearForTest() { begun.set(false); displays = null; window = null; widest = null; did = "not yet"; turns = false }
 }

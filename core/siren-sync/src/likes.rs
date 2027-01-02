@@ -3,7 +3,7 @@
 //! service has not changed yet. files/likes_seen_v1.json holds what each service's list had when it was last read.
 
 use crate::entry::{Entry, LIKED};
-use crate::playlists::{Done, Now, Playlists, stamped};
+use crate::playlists::{Done, Now, Playlists};
 use siren_store::Kept;
 use siren_text::json::Value;
 use std::collections::{HashMap, HashSet};
@@ -116,10 +116,11 @@ impl Playlists {
         let done = if count == 0 {
             Done::default()
         } else {
+            let put = |l: Vec<Entry>| -> Vec<Arc<Entry>> { l.into_iter().map(|e| self.row(LIKED, e, now)).collect() };
+            let top = put(top);
+            let mut under: HashMap<String, Vec<Arc<Entry>>> = under.into_iter().map(|(t, l)| (t, put(l))).collect();
             self.edit_liked(now, |rows| {
-                let put = |e: Entry| Arc::new(stamped(e, now));
                 let mut out: Vec<Arc<Entry>> = Vec::with_capacity(rows.len() + count);
-                let top = top.into_iter().map(put);
                 if first {
                     out.append(rows);
                     out.extend(top);
@@ -128,7 +129,7 @@ impl Playlists {
                     for r in rows.drain(..) {
                         let new = r.track_id().and_then(|t| under.remove(&t));
                         out.push(r);
-                        out.extend(new.into_iter().flatten().map(put));
+                        out.extend(new.into_iter().flatten());
                     }
                 }
                 *rows = out;
@@ -210,6 +211,21 @@ mod tests {
                 .get(LIKED)
                 .map_or_else(String::new, |p| p.tracks.iter().map(|e| &*e.title).collect())
         }
+    }
+
+    /// The sync takes a like from before the likes were deleted for deleted, and the service says when it was given there.
+    #[test]
+    fn those_that_come_in_after_the_likes_were_deleted_are_later_than_that() {
+        let mut a = App::new("likes_deleted");
+        a.tap("x");
+        a.1.delete(LIKED, &now());
+        let mut s = service("spotify", "ba");
+        s.songs.iter_mut().for_each(|e| e.at = 1);
+        assert_eq!((a.take(s), a.liked()), (2, "ba".into()));
+        a.take(service("spotify", "bca"));
+        let (p, gone) = (a.1.get(LIKED).unwrap(), a.1.dropped_at(LIKED));
+        assert!(gone == 5 && p.tracks.iter().all(|e| e.at > gone), "{:?}", p.tracks);
+        assert_eq!(a.liked(), "bca");
     }
 
     #[test]

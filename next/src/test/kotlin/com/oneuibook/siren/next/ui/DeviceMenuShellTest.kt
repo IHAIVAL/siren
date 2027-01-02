@@ -104,5 +104,8 @@ class DeviceMenuShellTest : BehaviourRig() {
         tap(x, y)
         settle(600)
         assertNull(allTexts(), textAt(said))
+        // (docs/FULL_SPEC_PLAN.md F1: a menu's frames have a name in the record)
+        val moves = com.oneuibook.siren.next.ci.FrameStats.movesLine()
+        assertTrue(moves, "  menu open x1: " in moves && "  menu close x1: " in moves)
     }
 }

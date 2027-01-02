@@ -127,7 +127,7 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
                 assertEquals(Tab.EXPLORE, m.tab); assertEquals(rail, column()!!, 1f)
                 open(); tapOn(row(TAG_COLUMN_LIST, "Workout")); settle(900)
                 assertEquals(Tab.LIBRARY, m.tab); assertEquals(rail, column()!!, 1f)
-                val back = nodes().last { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("back") == true }.let(::box)
+                val back = nodes().last { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(R.string.a11y_back)) == true }.let(::box)
                 assertTrue("the page's own back button is beside it: $back", back.l >= rail)
                 tap(back.cx, back.cy); settle(900); assertTrue("and works", m.stack().isEmpty())
                 m.select(Tab.HOME); settle(600)

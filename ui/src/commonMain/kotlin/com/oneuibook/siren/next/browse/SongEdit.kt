@@ -43,6 +43,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -83,9 +84,9 @@ import kotlin.math.roundToInt
  * the page does with them is its [TableDoes], so a page of another kind of playlist only has to say that.
  */
 
-/** The songs of one page being edited; [of]: which list's. [BrowseModel.songEdit]. */
+/** The songs of one page being edited; [of]: which list's; [ended]: hears that it is over. [BrowseModel.songEdit]. */
 @Stable
-internal class SongEdit(val route: Route?, val of: String, first: String? = null) {
+internal class SongEdit(val route: Route?, val of: String, first: String? = null, val ended: () -> Unit = {}) {
     val t = TrackTable().apply { rowDp = ROW_DP; first?.let { press(it, ctrl = true) } }
 
     /**
@@ -124,7 +125,7 @@ internal class SongEdit(val route: Route?, val of: String, first: String? = null
 internal class SongEditing(val t: TrackTable, val now: SongEdit?, val does: TableDoes, val close: () -> Unit, val held: @Composable (TableSong) -> Unit)
 
 /** What a row has while the songs are edited: [row] for the whole of it, [grip] for its handle. */
-internal class RowEdit(val on: Boolean, val row: Modifier, val grip: Modifier)
+class RowEdit internal constructor(val on: Boolean, val row: Modifier, val grip: Modifier)
 
 /** What the [i]-th row, [s], has of [e]; null: its songs play. */
 @Composable
@@ -141,7 +142,8 @@ internal fun LazyItemScope.rowEdit(e: SongEdit?, s: TableSong, i: Int, last: Boo
     val up = stringResource(R.string.pl_move_up)
     val down = stringResource(R.string.pl_move_down)
     // (the handle without a drag: TalkBack has them on the row, which is one thing to it)
-    fun step(by: Int) = CustomAccessibilityAction(if (by < 0) up else down) { t.step(t.along(s.key), by, false, doesNow)?.let { scope.launch { t.seeStep(it) } } != null }
+    fun goes(by: Int) = t.step(t.along(s.key), by, false, doesNow)?.let { scope.launch { t.seeStep(it) } } != null
+    fun step(by: Int) = CustomAccessibilityAction(if (by < 0) up else down) { goes(by) }
     val h = e.hand
     val aside by remember(t, i) { computedStateOf { t.aside(i) } }
     val shift = animateFloatAsState(aside.toFloat(), if (h?.free == false) tween(SongEdit.SLIDE) else snap(), label = "aside")
@@ -161,7 +163,8 @@ internal fun LazyItemScope.rowEdit(e: SongEdit?, s: TableSong, i: Int, last: Boo
                     p.placeWithLayer(0, y.roundToInt()) { alpha = when { s.key == hand.key -> 0f; s.key !in hand.keys -> 1f; hand.free -> FAINT + (1f - FAINT) * hand.way.value; else -> FAINT } }
                 }
             }
-            .semantics { selected = on; customActions = listOfNotNull(step(-1).takeIf { i > 0 }, step(1).takeIf { !last }) },
+            .semantics { selected = on; customActions = listOfNotNull(step(-1).takeIf { i > 0 }, step(1).takeIf { !last }) }
+            .keyMoves { goes(it) },
         Modifier.testTag(SongEdit.TAG_GRIP)
             .semantics(mergeDescendants = true) { contentDescription = drag }
             .onPlaced { grip.at = it }
@@ -329,6 +332,19 @@ private fun EditBar(e: SongEdit, on: Boolean, edit: SongEditing, back: dev.chris
             BasicText(stringResource(R.string.upl_edit_out), style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.onAccent), maxLines = 1)
         }
     }
+}
+
+/** [PickAllRow] on a page that has nothing else before its songs: it makes its room as the editing starts. */
+@Composable
+internal fun PickAllRoom(e: SongEdit?) {
+    val k = animateFloatAsState(if (e != null) 1f else 0f, tween(SongEdit.SLIDE), label = "pick all")
+    val there by remember { computedStateOf { k.value > 0f } }
+    val last = remember { arrayOfNulls<SongEdit>(1) }
+    if (e != null) last[0] = e
+    Box(Modifier.fillMaxWidth().clipToBounds().layout { m, c ->
+        val p = m.measure(c)
+        layout(p.width, (p.height * k.value).roundToInt()) { p.place(0, 0) }
+    }) { (e ?: last[0].takeIf { there })?.let { PickAllRow(it.t) } }
 }
 
 /** In place of what stands before the songs: all of them picked, or none any more. */

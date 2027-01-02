@@ -77,11 +77,13 @@ static GAPS: LazyLock<Regex> = LazyLock::new(|| re(r"[^\p{L}\p{N}]+"));
 static VERSION_WORDS: LazyLock<Regex> = LazyLock::new(|| {
     re(concat!(
         r"(?i)\b(?:cover(?:ed)?|remix(?:ed)?|mix|live|slowed|reverb|sped ?up|nightcore|karaoke|instrumental|inst|acoustic|",
-        r"off ?vocal|tv ?size|8d|lyrics?|reaction|amv|mad|piano|guitar|drum|orgel|music ?box|lo-?fi|arrange(?:d|ment)?|edit|demo|ver(?:sion)?)\b"
+        r"off ?vocal|tv ?size|8d|lyrics?|reaction|amv|mad|piano|guitar|drum|orgel|music ?box|lo-?fi|arrange(?:d|ment)?|edit|demo|ver(?:sion)?|",
+        // (01-02, the search set: 怪獣の花唄 was one row with its "- replica -" and its "(DOME TOUR 2026 …)")
+        r"replica|tour|concert|unplugged|rehearsal|outtake|(?:first|home) take)\b"
     ))
 });
 /// (原曲歌手 "original singer: …": a karaoke label's take, b106's log: その血の運命 played as 歌っちゃ王's)
-const VERSION_MARKS: [&str; 17] = [
+const VERSION_MARKS: [&str; 20] = [
     "커버",
     "라이브",
     "가사",
@@ -99,9 +101,33 @@ const VERSION_MARKS: [&str; 17] = [
     "インスト",
     "リミックス",
     "アレンジ",
+    "콘서트",
+    "コンサート",
+    "ツアー",
 ];
 /// Words of a part that only says it is the song as released.
 const PLAIN_VERSION: [&str; 7] = ["single", "album", "original", "version", "ver", "mix", "the"];
+
+/// Words of a live take's part that say nothing of which concert.
+const CONCERT_PLAIN: [&str; 17] = [
+    "live",
+    "version",
+    "ver",
+    "recording",
+    "recorded",
+    "performance",
+    "audio",
+    "video",
+    "official",
+    "remaster",
+    "remastered",
+    "at",
+    "in",
+    "on",
+    "from",
+    "the",
+    "a",
+];
 
 /// The title and the first artist, as they are searched for.
 fn searched(title: &str, artist: &str) -> String {
@@ -180,6 +206,8 @@ pub fn pick(w: &Want, found: &[Row]) -> Option<usize> {
     // (the same name written in another script, never another name in the same one: "SPIN" by Kroi is not "Spin" by Kurt
     // Darren of the same length, nor is an artist's other song of the same length this one)
     let other_script = |a: &str, b: &str| latin(a) != latin(b);
+    // (a row that says which concert it is, when the wanted song does not: only at the same length)
+    rows.retain(|y| close(y) || !names_a_concert(w, &y.row.title));
     let songs = || rows.iter().filter(|y| y.row.kind == Kind::Song);
 
     // (of several, the song's own audio first, then the nearest in length; a row of no known length after those)
@@ -339,6 +367,27 @@ pub fn lacks_version(want: &str, found: &str) -> bool {
             let ws = ws.split(' ').filter(|x| !x.is_empty());
             ws.clone().any(|x| !PLAIN_VERSION.contains(&x)) && ws.clone().any(|x| !have.contains(&format!(" {x} ")))
         })
+}
+
+/// A live take whose title says where or when it was played ("(Live at The Forum, Los Angeles, CA, 1976)"), by words
+/// that [w], a live take too, has in neither its title nor its album. "(Live)" alone is any of an artist's concerts:
+/// 01-02, a file "Hotel California (Live)" was one row with three concerts of 1976, 1980 and 2018.
+fn names_a_concert(w: &Want, found: &str) -> bool {
+    let known = words(&format!("{} {}", w.title, w.album));
+    let tail = found.find(" - ").filter(|i| *i > 0).map(|i| &found[i + 3..]);
+    let mut parts = tail.into_iter().chain(
+        BRACKETS
+            .captures_iter(found)
+            .filter_map(|m| m.get(1))
+            .map(|m| m.as_str()),
+    );
+    parts.any(|p| {
+        let p = words(p);
+        p.contains(" live ")
+            && p.trim_matches(' ')
+                .split(' ')
+                .any(|x| !CONCERT_PLAIN.contains(&x) && !known.contains(&format!(" {x} ")))
+    })
 }
 
 /// An artist line's names: each artist, and for "sana (sajou no hana)" both the name and the one in brackets (YouTube

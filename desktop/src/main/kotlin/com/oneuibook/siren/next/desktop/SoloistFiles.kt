@@ -206,12 +206,12 @@ class SoloistFiles(val root: File, val windows: SoloistWindows = SoloistWindows.
 
     private fun place() = listOf("--data-dir", data.path, "--cache-dir", cache.path)
 
-    /** The player, named [name] on Spotify Connect. Throws when Windows does not start it. */
-    fun play(name: String): Program {
+    /** The player, named [name] on Spotify Connect. [leveled]: [SoloistText.leveling]. Throws when Windows does not start it. */
+    fun play(name: String, leveled: Boolean = false): Program {
         // (left behind when it was ended by force; the new one writes its own)
         File(data, PORT).delete()
         cache.mkdirs()
-        return begin(program ?: throw IOException("gone"), listOf("-n", name, "--ws", "127.0.0.1:0") + place() + listOf("--cache-size", "1024", "--initial-volume", "100"))
+        return begin(program ?: throw IOException("gone"), listOf("-n", name, "--ws", "127.0.0.1:0") + place() + listOf("--cache-size", "1024", "--initial-volume", "100") + SoloistText.leveling(leveled))
     }
 
     /** Waits for the user to pick [name] in Spotify's app, keeps that account's session instead of the one it has, and ends. */

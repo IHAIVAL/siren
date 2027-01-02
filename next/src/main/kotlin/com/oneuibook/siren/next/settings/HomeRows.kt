@@ -59,6 +59,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Arrangement
+import com.oneuibook.siren.next.browse.HomeCount
+import com.oneuibook.siren.next.browse.HomeRowAt
+import com.oneuibook.siren.next.browse.HomeSift
+import com.oneuibook.siren.next.browse.LocalHomeRow
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseActions
@@ -123,7 +128,9 @@ internal object BoardSize {
     const val MINI_X = 35f
     const val MINI_Y = 6f
     const val MINI_H = CARD_H - 2 * MINI_Y
-    const val EYE_ROOM = 46f
+    const val EYE_ROOM = 86f
+    /** Of that, for the two buttons that move the card. */
+    const val WAYS = 40f
     /** How much smaller a row is drawn. */
     const val SMALLEST = 0.44f
     const val LARGEST = 0.66f
@@ -143,6 +150,7 @@ internal object BoardSize {
 internal const val TAG_BOARD_CARD = "home_board_card:"
 internal const val TAG_BOARD_MINI = "home_board_mini"
 internal const val TAG_BOARD_EYE = "home_board_eye"
+internal const val TAG_BOARD_WAYS = "home_board_ways"
 internal const val TAG_HOME_PREVIEW = "home_preview"
 
 /** What the board and the home beside it share: one for as long as the page is open, whatever its size becomes. */
@@ -229,11 +237,12 @@ private fun Board(m: BrowseModel, a: BrowseActions, board: HomeBoard) {
             val numbers = homeItems(shown, parts).groupBy({ it.row }, { it.number }).mapValues { it.value.first() }
             val near = rememberNear(board.scroll.list, order)
             DragColumn(order, BoardSize.CARD_H.dp, { stringResource(rows.of.getValue(it).title) }, { l, id ->
+                com.oneuibook.siren.next.browse.HomeMeter.move()
                 rows.setOrder(l); version++; dropped = id
             }, gap = BoardSize.GAP.dp, cards = true, shape = CARD, scroll = board.scroll) { id, _, _, _, handle ->
                 val row = rows.of.getValue(id)
                 val on = remember(version) { rows.on(id) }
-                Card(row, on, mini.dp, handle, { rows.set(id, !on); version++; m.refresh++; board.touch(id) }) {
+                Card(row, on, mini.dp, handle, up, down, { rows.set(id, !on); version++; m.refresh++; board.touch(id) }) {
                     if (near[id] == true) Miniature(row, parts(id).firstOrNull { it.draw != null }, numbers[id] ?: 0, mini, scale, board.pageH)
                 }
             }
@@ -242,6 +251,61 @@ private fun Board(m: BrowseModel, a: BrowseActions, board: HomeBoard) {
     Group(null) { GroupRow(stringResource(R.string.home_order_reset), BIcon.REPEAT, onClick = { rows.reset(); version++; m.refresh++ }) }
     var recap by remember { mutableStateOf(m.homePrefs.on("recap")) }
     Group(null) { Toggle(BIcon.RECAP, stringResource(R.string.home_recap), recap) { recap = it; m.homePrefs.set("recap", it); m.refresh++ } }
+    var picked by remember { mutableStateOf(m.homePrefs.picked) }
+    Group(null) {
+        Toggle(BIcon.PROFILE, stringResource(R.string.home_picked), picked) { picked = it; m.homePrefs.picked = it; m.refresh++ }
+        GroupRow(stringResource(R.string.home_counts), BIcon.SLIDERS, onClick = { m.open(com.oneuibook.siren.next.browse.Route.Settings(PAGE_HOME_COUNTS)) })
+        GroupRow(stringResource(R.string.home_hidden), BIcon.EYE_OFF, m.homeHides.all.size.takeIf { it > 0 }?.toString(), { m.open(com.oneuibook.siren.next.browse.Route.Settings(PAGE_HOME_HIDDEN)) })
+    }
+    com.oneuibook.siren.next.browse.Caption(stringResource(R.string.home_picked_note))
+}
+
+internal const val PAGE_HOME_COUNTS = "home_counts"
+internal const val PAGE_HOME_HIDDEN = "home_hidden"
+internal const val TAG_HIDDEN_ROW = "home_hidden_row"
+
+/** 줄마다 개수: how many cards each row of the chosen mode's home has, in home's order. */
+@Composable
+internal fun HomeCountsPage(m: BrowseModel) {
+    val rows = remember(m, m.unified) { boardRows(m) }
+    fun key(id: String) = if (m.unified) "uhome_$id" else com.oneuibook.siren.next.browse.HomePrefs.key(id)
+    var version by remember { mutableIntStateOf(0) }
+    Group(null) {
+        for (id in rows.order()) {
+            val choices = HomeCount.choices(key(id))
+            if (choices.isEmpty()) continue
+            val now = remember(version) { HomeCount.of(m.prefs, key(id)) }
+            val name = stringResource(rows.of.getValue(id).title)
+            val words = choices.map { stringResource(it.label) }
+            GroupRow(name, null, stringResource(now.label), {
+                m.menu.choosing = com.oneuibook.siren.next.browse.ItemMenu.Choice(name, "", null, choices.mapIndexed { i, c ->
+                    com.oneuibook.siren.next.ui.MenuEntry(words[i], if (c == now) BIcon.CHECK else BIcon.LIST, run = { HomeCount.set(m.prefs, key(id), c); version++; m.refresh++ })
+                })
+            })
+        }
+    }
+}
+
+/** 숨긴 것: what the user keeps off home; each comes back by its own word, or all at once. */
+@Composable
+internal fun HomeHiddenPage(m: BrowseModel) {
+    val look = LocalLook.current
+    com.oneuibook.siren.next.browse.Caption(stringResource(R.string.home_hidden_note))
+    val all = m.homeHides.all
+    if (all.isEmpty()) { Hint(stringResource(R.string.home_hidden_none), 24.dp); return }
+    Group(null) {
+        for (h in all) Row(Modifier.fillMaxWidth().testTag(TAG_HIDDEN_ROW).padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            com.oneuibook.siren.next.browse.Art(h.image, Modifier.size(44.dp), if (h.artist) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(8.dp), px = 160, glyph = if (h.artist) BIcon.ARTIST else BIcon.NOTE)
+            Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
+                BasicText(h.title, style = TextStyle(fontSize = 15.sp, color = look.text), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                val line = if (h.artist) stringResource(R.string.home_hidden_artist) else h.line
+                if (line.isNotEmpty()) BasicText(line, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 13.sp, color = look.text2), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            BasicText(stringResource(R.string.home_undo), Modifier.pressable(Press.BUTTON, { m.homeHides.remove(h) }).padding(horizontal = 12.dp, vertical = 12.dp),
+                style = TextStyle(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = look.accent))
+        }
+    }
+    Group(null) { GroupRow(stringResource(R.string.home_hidden_all), BIcon.REPEAT, onClick = { m.homeHides.clear() }) }
 }
 
 /** How long a card let go takes to its place, at most about. */
@@ -272,12 +336,17 @@ private val MINI = RoundedCornerShape(11.dp)
 
 /** One row's card: its handle, the row itself ([mini]) and its eye. */
 @Composable
-private fun Card(row: BoardRow, on: Boolean, width: Dp, handle: Modifier, eye: () -> Unit, mini: @Composable () -> Unit) {
+private fun Card(row: BoardRow, on: Boolean, width: Dp, handle: Modifier, up: (() -> Unit)?, down: (() -> Unit)?, eye: () -> Unit, mini: @Composable () -> Unit) {
     val look = LocalLook.current
     val name = stringResource(row.title)
     Box(Modifier.fillMaxSize().testTag(TAG_BOARD_CARD + row.id).background(look.block, CARD).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), CARD)) {
         Row(Modifier.fillMaxSize().padding(start = BoardSize.MINI_X.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width, BoardSize.MINI_H.dp).graphicsLayer { alpha = if (on) 1f else BoardSize.HIDDEN; shape = MINI; clip = true }.background(look.bg)) { mini() }
+            // (user's spec 24.2: a step at a time too, for who cannot drag)
+            Column(Modifier.width(BoardSize.WAYS.dp).fillMaxHeight().testTag(TAG_BOARD_WAYS), verticalArrangement = Arrangement.Center) {
+                Way(BIcon.CHEVRON_UP, stringResource(R.string.home_row_up, name), 0f, up)
+                Way(BIcon.CHEVRON_UP, stringResource(R.string.home_row_down, name), 180f, down)
+            }
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 val label = stringResource(if (on) R.string.home_row_hide else R.string.home_row_show, name)
                 Box(Modifier.size(48.dp).testTag(TAG_BOARD_EYE).pressable(Press.ICON, eye).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
@@ -286,6 +355,14 @@ private fun Card(row: BoardRow, on: Boolean, width: Dp, handle: Modifier, eye: (
             }
         }
         DragHandle(Modifier.offset(x = (-6).dp).then(handle))
+    }
+}
+
+@Composable
+private fun Way(icon: BIcon, label: String, turn: Float, go: (() -> Unit)?) {
+    val look = LocalLook.current
+    Box(Modifier.size(BoardSize.WAYS.dp, 48.dp).then(if (go != null) Modifier.pressable(Press.ICON, go).semantics { contentDescription = label } else Modifier), contentAlignment = Alignment.Center) {
+        Icon(icon, if (go != null) look.text2 else look.text3.copy(alpha = 0.35f), Modifier.size(22.dp).graphicsLayer { rotationZ = turn }, size = 18f)
     }
 }
 
@@ -303,6 +380,8 @@ private fun Untouched(modifier: Modifier, content: @Composable () -> Unit) {
 private fun Miniature(row: BoardRow, part: HomePart?, number: Int, width: Float, scale: Float, pageH: Float) {
     val look = LocalLook.current
     val d = LocalDensity.current
+    // (without what the user keeps off home, as home has it)
+    val alone = remember(row.id) { HomeRowAt(HomeSift(), row.id, emptyList(), whole = true, most = null) }
     val back = if (row.bones != Bones.COVERS && !look.sheer) rememberHazeState() else null
     Untouched(Modifier.fillMaxSize().testTag(TAG_BOARD_MINI)) {
         // (as large as home's page is at this size, its top seen: the same colours in the same places)
@@ -312,7 +391,7 @@ private fun Miniature(row: BoardRow, part: HomePart?, number: Int, width: Float,
             SubcomposeLayout { c ->
                 // (a pixel over, never under home's width: a part of a dp less and a column of songs is gone)
                 val room = Constraints.fixedWidth((width / scale * density).toInt() + 1)
-                val drawn = part?.draw?.let { draw -> subcompose("row") { Column { draw(number) } }.map { it.measure(room) } }.orEmpty().filter { it.height > 0 }
+                val drawn = part?.draw?.let { draw -> subcompose("row") { CompositionLocalProvider(LocalHomeRow provides alone) { Column { draw(number) } } }.map { it.measure(room) } }.orEmpty().filter { it.height > 0 }
                 val all = drawn.ifEmpty { subcompose("bones") { Column { StandIn(row, number) } }.map { it.measure(room) } }
                 layout(c.maxWidth, c.maxHeight) { all.forEach { it.place(0, 0) } }
             }

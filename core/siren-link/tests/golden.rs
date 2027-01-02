@@ -3,8 +3,10 @@
 use siren_golden::{Value, check, check_steps, json, list, long, text, without_empty};
 use siren_link::hub::{Heard, Hub, Out};
 use siren_link::seal::Seal;
-use siren_link::session::{BEFORE, List, Now, SharedQueue, device, mixed, spotify, spotify_list, track, view, window};
-use siren_link::wire::{MAX_SONGS, Owner, Peer, Session, Song, playback_moved};
+use siren_link::session::{
+    BEFORE, List, Now, SharedQueue, device, mixed, part, spotify, spotify_list, track, view, window,
+};
+use siren_link::wire::{MAX_SONGS, Owner, Peer, Session, Song, Stamp, playback_moved};
 use siren_link::{code, pair};
 use siren_play::song::PhoneSong;
 use siren_play::state::{Place, PlaceKind, Playback, Quality, Repeat, State, Track};
@@ -81,6 +83,7 @@ fn short(f: f32) -> f64 {
 
 fn session(v: &Value) -> Session {
     Session {
+        id: String::new(),
         owner: Owner::of(&text(v, "owner")).unwrap(),
         kind: text(v, "contextKind"),
         name: text(v, "contextName"),
@@ -89,6 +92,8 @@ fn session(v: &Value) -> Session {
         playlist: text(v, "playlistId"),
         songs: list(v, "songs", song),
         index: whole(v, "index", 0),
+        picked: Vec::new(),
+        whole: None,
         position_ms: long(v, "positionMs"),
         playing: v["playing"] == true,
         shuffle: v["shuffle"] == true,
@@ -97,6 +102,7 @@ fn session(v: &Value) -> Session {
         radio: v["radio"] == true,
         device: text(v, "device"),
         quality: quality(&v["quality"]),
+        volume: -1,
     }
 }
 
@@ -261,6 +267,28 @@ fn now<'a>(v: &Value, device: &'a str) -> Now<'a> {
     }
 }
 
+/// (new in the core) A song this version can't read falls out: the one it is on stays that one, and the order the others were
+/// picked in is theirs still.
+#[test]
+fn a_song_that_can_not_be_read_moves_no_other() {
+    let at = |index: usize, ord: Value| {
+        let song = |id: &str| json!({ "src": "spotify", "id": id, "t": id });
+        let mut songs: Vec<Value> = ["a", "b", "c", "d"].map(song).into();
+        songs[1] = json!("from a later version");
+        let s = json!({ "owner": "mixed", "songs": songs, "index": index, "shuffle": true, "ord": ord });
+        let s = Session::read(&read(&s)).unwrap();
+        (s.current().id.clone(), s.picked)
+    };
+    let ord = || json!([3, 0, 2, 1]);
+    assert_eq!(at(0, ord()), ("a".into(), vec![3, 2, 1]));
+    assert_eq!(at(3, ord()), ("d".into(), vec![3, 2, 1]));
+    assert_eq!(at(1, ord()).0, "c", "the next one");
+    // not one for each song, or no places at all: as if nothing was said
+    for ord in [json!([3, 0, 2]), json!([3, 0, -2, 1]), json!("x"), json!(null)] {
+        assert_eq!(at(3, ord), ("d".into(), vec![]));
+    }
+}
+
 #[test]
 fn wire() {
     check("link/wire-session", |v| {
@@ -356,6 +384,7 @@ fn sessions() {
         let most = (whole(v, "max", MAX_SONGS), whole(v, "before", BEFORE));
         json_of(device(
             &queue,
+            &[],
             whole(v, "index", 0),
             &state(&v["state"]),
             v["radio"] == true,
@@ -367,6 +396,7 @@ fn sessions() {
         let q = SharedQueue {
             queue: &list(v, "queue", entry),
             index: whole(v, "index", 0),
+            picked: &[],
             of: List::Playlist {
                 id: &text(v, "playlistId"),
                 name: &text(v, "name"),
@@ -378,12 +408,14 @@ fn sessions() {
     });
     check("link/session-spotify-list", |v| {
         let uris = list(v, "uris", |u| u.as_str().unwrap().to_owned());
-        json_of(spotify_list(
+        let s = spotify_list(
             some(v, "contextUri").as_deref(),
             &uris,
             long(v, "index") as i32,
             now(v, &text(v, "device")),
-        ))
+        );
+        // (the whole list; what goes in one message is as it was)
+        json_of(s.map(|s| part(&s, MAX_SONGS, BEFORE)))
     });
 }
 
@@ -434,10 +466,12 @@ impl Talk {
                 let o = m.as_object_mut().unwrap();
                 o.remove("ts");
                 o.remove("mid");
+                // (random bytes, which the old link sends none of)
+                o.remove("r");
                 json!(["sent", name(w), m])
             }
             Out::Close(w) => json!(["close", name(w)]),
-            Out::Peers => return None,
+            Out::Peers | Out::NewWay(_) | Out::Clock(..) => return None,
             Out::Heard(h) => match *h {
                 Heard::Take {
                     from,
@@ -448,21 +482,26 @@ impl Talk {
                 } => json!(["take", from.id, session_json(&s), back, hid, watch]),
                 Heard::Got { from, hid } => json!(["got", from.id, hid]),
                 Heard::Hand { from, to, done } => json!(["hand", from.id, to, done]),
-                Heard::State { from, session: s } => json!(["state", from.id, session_json(&s)]),
+                Heard::State { from, session: s, .. } => json!(["state", from.id, session_json(&s)]),
                 Heard::Watch { from, on } => json!(["watch", from.id, on]),
                 Heard::Cmd {
                     from,
                     cmd,
                     arg,
                     spotify: false,
+                    ..
                 } => json!(["cmd", from.id, cmd, arg]),
                 Heard::Cmd { from, cmd, arg, .. } => json!(["cmd", from.id, cmd, arg, "spotify"]),
                 Heard::Sync { from, kind, body } => json!(["sync", from.id, kind, said(&body)]),
                 Heard::Gone(p) => json!(["gone", p.id]),
                 // (words the old link had not)
-                Heard::Lane { .. } | Heard::Parcel { .. } | Heard::Acct { .. } | Heard::AcctDone { .. } => {
-                    unreachable!()
-                }
+                Heard::Lane { .. }
+                | Heard::Parcel { .. }
+                | Heard::Acct { .. }
+                | Heard::AcctDone { .. }
+                | Heard::Went { .. }
+                | Heard::Ask { .. }
+                | Heard::Songs { .. } => unreachable!(),
             },
         })
     }
@@ -510,12 +549,12 @@ impl Talk {
             }
             "got" => ok = Some(self.hub.got(&to, &text(s, "hid"), now)),
             "hand" => ok = Some(self.hub.hand_to(&to, &text(s, "target"), s["done"] == true, now)),
-            "state" => ok = Some(self.hub.state(&to, &session(&s["s"]), now)),
+            "state" => ok = Some(self.hub.state(&to, &session(&s["s"]), &Stamp::default(), now)),
             "watch" => ok = Some(self.hub.watch(&to, s["on"] == true, now)),
             "cmd" if s["spotify"] == true => {
                 ok = Some(self.hub.cmd_spotify(&to, &text(s, "cmd"), long(s, "arg"), now));
             }
-            "cmd" => ok = Some(self.hub.cmd(&to, &text(s, "cmd"), long(s, "arg"), now)),
+            "cmd" => ok = Some(self.hub.cmd(&to, &text(s, "cmd"), long(s, "arg"), 0, now)),
             "pass" => self.now += long(s, "ms"),
             "tick" => self.hub.tick(now),
             "check" => self.hub.check(&text(s, "id"), long(s, "ms"), now),

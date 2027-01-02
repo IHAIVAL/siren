@@ -78,4 +78,15 @@ class SearchTraceTest {
         assertFalse("Vaundy" in all || "dQw4w9WgXcQ" in all)
         assertTrue("only words of its own, numbers and source names: $all", Regex("[a-zA-Z0-9·,\\- :\n]+").matches(all))
     }
+
+    /** The self-test's numbers: how often each source could not answer, and how many questions were given up. No words. */
+    @Test fun failuresAndGivenUpQuestionsAreCountedPerSource() {
+        SearchTrace.failed(Source.YTM)
+        SearchTrace.typed(4); SearchTrace.dropped(Source.SPOTIFY); SearchTrace.dropped(Source.SPOTIFY)
+        SearchTrace.entered(4); SearchTrace.failed(Source.SPOTIFY); SearchTrace.dropped(Source.YTM)
+        val l = SearchTrace.lines().single()
+        assertTrue(l, l.endsWith(" · failed spotify 1 · given up spotify 2, ytm 1"))
+        SearchTrace.typed(0); SearchTrace.entered(2)
+        assertFalse("the next search counts its own", "failed" in SearchTrace.lines().first())
+    }
 }

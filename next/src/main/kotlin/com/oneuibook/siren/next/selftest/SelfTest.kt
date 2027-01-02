@@ -396,7 +396,7 @@ object SelfTest {
         val it = add("device", "speed")
         val fs = com.oneuibook.siren.next.ci.FrameStats
         val st = com.oneuibook.siren.next.ci.Startup
-        it.done("INFO", fs.shortLine() + " · " + st.shortLine(c), fs.summary() + "\n" + st.text(c))
+        it.done("INFO", fs.shortLine() + " · " + st.shortLine(c), fs.summary() + "\n" + st.text(c) + com.oneuibook.siren.next.browse.HomeMeter.line())
     }
 
     /**

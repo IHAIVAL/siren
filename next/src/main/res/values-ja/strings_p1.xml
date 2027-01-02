@@ -117,6 +117,7 @@
     <string name="way_trial_now">診断 %1$d/%2$d・タッチで停止</string>
     <string name="way_trial_done">完了しました。上のフレームレポートを共有してください</string>
     <string name="way_trial_stopped">停止しました。計測した分は上のフレームレポートにあります</string>
+    <string name="room_turns">グラフィック領域の準備を起動1回おきに行う</string>
     <string name="graphics_check">グラフィックの確認</string>
     <string name="graphics_check_idle">約3分かかります。Sirenが一度再起動したら、歌詞のある曲を再生してそのままお待ちください。折りたたみ端末は閉じた状態でタップしてください</string>
     <string name="graphics_check_now">グラフィックを確認中</string>
@@ -143,6 +144,7 @@
     <string name="without_card_glass">ホームのガラス</string>
     <string name="without_bar_glass">下部バーのガラス</string>
     <string name="without_strip_glass">再生中バーのガラス</string>
+    <string name="without_live_mirror">動くカバーのリアルタイムミラー</string>
     <string name="frame_report">フレーム記録</string>
     <string name="show_total">残り時間の代わりに曲の長さを表示</string>
     <string name="shelf_titles_below">アートワークの下にタイトル</string>

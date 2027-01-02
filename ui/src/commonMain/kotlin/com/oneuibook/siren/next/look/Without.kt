@@ -42,7 +42,9 @@ enum class Without(/** Its name in the frame record. */ val note: String) {
     /** The blur under the bottom bar and the music bar. */
     BAR_GLASS("bar glass"),
     /** The blur under the player's strip. */
-    STRIP_GLASS("strip glass");
+    STRIP_GLASS("strip glass"),
+    /** A moving cover's mirror following its pictures ([com.oneuibook.siren.next.ui.clipMirror]): it stands still, made from the first one, as up to 27.0102.1. */
+    LIVE_MIRROR("live mirror");
 
     /** Left out now. */
     val now: Boolean get() = bits shr ordinal and 1 == 1

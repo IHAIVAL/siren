@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -231,7 +232,7 @@ internal fun FeedbackPage() {
     }
     Column(Modifier.fillMaxWidth()) {
         Group(stringResource(R.string.feedback_what)) {
-            SirenField(Feedback.draft, stringResource(R.string.feedback_label), Modifier.padding(horizontal = 14.dp, vertical = 10.dp).semantics { contentDescription = "feedback_box" },
+            SirenField(Feedback.draft, stringResource(R.string.feedback_label), Modifier.padding(horizontal = 14.dp, vertical = 10.dp).testTag("feedback_box"),
                 hint = stringResource(R.string.feedback_hint), lines = TextFieldLineLimits.MultiLine(6, 14), least = 140.dp, input = remember { CutAt(Feedback.MAX_TEXT) })
         }
         Group(stringResource(R.string.feedback_photos)) {

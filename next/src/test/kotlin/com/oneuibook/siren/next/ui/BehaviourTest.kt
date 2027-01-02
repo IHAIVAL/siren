@@ -612,7 +612,7 @@ abstract class BehaviourRig {
                 "field=${f0?.boundsInRoot} focused=$focused inPill=$inPill typed=$typed cleared=$cleared tab=${m.tab} after=${m.search.text}")
         }
         m.go("home"); settle(1500)
-        val av = textAt("account")
+        val av = textAt(app.getString(com.oneuibook.siren.next.R.string.set_account))
         if (av == null) check("A1", "홈 프로필 사진 보임", false, allTexts())
         else {
             tap(av.first, av.second)
@@ -636,7 +636,7 @@ abstract class BehaviourRig {
                 Frames.run(16)
                 val ns = nodes()
                 still = minOf(still, ns.count { n -> texts(n).any { it == al.title } })
-                homes = maxOf(homes, ns.count { n -> texts(n).any { it == "account" } })
+                homes = maxOf(homes, ns.count { n -> texts(n).any { it == app.getString(com.oneuibook.siren.next.R.string.set_account) } })
             }
             check("B6", "뒤로 갈 때 사라지는 페이지가 끝까지 자기 모습 (홈이 먼저 뜨지 않음)", had >= 2 && still >= had && homes <= 1 && m.stack().isEmpty(),
                 "title before=$had during=$still homes=$homes stack=${m.stack().size}")

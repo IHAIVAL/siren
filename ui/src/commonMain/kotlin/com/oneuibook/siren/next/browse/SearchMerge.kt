@@ -78,6 +78,52 @@ internal object SearchMerge {
         }
     }
 
+    private val cards = Kept<List<List<Hit>>>(8)
+
+    /**
+     * [lists], one a source, of one kind (albums or artists), with what two of them surely both have once: where the first
+     * has it, holding the other's ([Hit.also]). Sure is: the same name, and a song the two share ([songs], as [of] gives
+     * them) is by that very artist or on that very album, by each source's own ids; an album also when the artist, the year
+     * and the kind are the same and neither source has another one so named. Whatever is less than that stays two cards.
+     */
+    fun cards(lists: List<List<Hit>>, songs: List<List<Hit>>): List<List<Hit>> {
+        if (lists.count { it.isNotEmpty() } < 2) return lists
+        return cards.get(lists + songs) {
+            val shared = HashSet<Pair<String, String>>()
+            for (s in songs.flatten().filter { it.also.isNotEmpty() }.distinctBy { it.song }) {
+                val l = s.also + s
+                for (a in l) for (b in l) if (a.src != b.src) {
+                    fun tie(x: String, y: String) { if (x.isNotEmpty() && y.isNotEmpty()) shared += (a.src.prefix + bare(x)) to (b.src.prefix + bare(y)) }
+                    tie(a.item.artistUri, b.item.artistUri)
+                    tie(a.item.albumUri, b.item.albumUri)
+                }
+            }
+            val out = lists.map { it.toMutableList() }
+            for (k in 1 until out.size) for (h in lists[k]) {
+                val at = (0 until k).firstNotNullOfOrNull { e -> out[e].indexOfFirst { o -> o.src != h.src && o.also.none { it.src == h.src } && same(o, h, shared, lists[e], lists[k]) }.takeIf { it >= 0 }?.let { e to it } } ?: continue
+                val o = out[at.first][at.second]
+                out[at.first][at.second] = Hit(o.src, o.item, o.kind, also = o.also + h)
+                out[k] -= h
+            }
+            out
+        }
+    }
+
+    private fun bare(id: String) = ":" + id.substringAfterLast(':')
+    private fun name(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC).lowercase().filterNot(Char::isWhitespace)
+
+    private fun same(a: Hit, b: Hit, shared: Set<Pair<String, String>>, of: List<Hit>, and: List<Hit>): Boolean {
+        val n = name(a.item.title)
+        if (a.kind != b.kind || n.isEmpty() || n != name(b.item.title)) return false
+        if ((a.src.prefix + bare(a.item.id)) to (b.src.prefix + bare(b.item.id)) in shared) return true
+        if (a.kind != SearchKind.ALBUMS) return false
+        fun year(h: Hit) = h.item.releaseDate.take(4).takeIf { it.length == 4 }
+        fun by(h: Hit) = name(if (h.src == Source.YTM) YtmPages.cardArtist(h.item.subtitle) else h.item.artistName.ifEmpty { h.item.subtitle })
+        fun single(h: Hit) = h.item.albumType == "single"
+        fun alone(l: List<Hit>) = l.count { name(it.item.title) == n } == 1
+        return year(a) != null && year(a) == year(b) && by(a).isNotEmpty() && by(a) == by(b) && single(a) == single(b) && alone(of) && alone(and)
+    }
+
     /**
      * What plays a song that several sources have (unified mode's answer 2, user 12-13 "스포티-유튭뮤-내기기"): the first of
      * them in 재생 우선순위 that can play now, which the app says ([com.oneuibook.siren.next.playback.PlayOrder]).

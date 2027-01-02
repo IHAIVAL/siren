@@ -48,7 +48,7 @@ class RenderWatchTest {
 
     @Test fun aLyricsWayIsLookedAtCloselyAndAnotherIsNot() {
         thread(10, "main", "5000000 0 1"); thread(77, "RenderThread", "100000000 1000000 9", stat("RenderThread", 10, 20, 500, 1), "29 0x4f 0x1 0x2 0x3 0x4 0x5 0x6 0x7")
-        RenderWatch.tasks = dir
+        RenderWatch.tasks = dir; RenderWatch.mainThread = { "10" }
         RenderWatch.start()
         val lyrics = RenderWatch.Sum(); val other = RenderWatch.Sum()
         RenderWatch.began(lyrics, close = true)
@@ -60,11 +60,14 @@ class RenderWatchTest {
             assertEquals(listOf(310_000_000L, 12_000_000L), listOf(lyrics.ranNs, lyrics.waitedNs))
             assertEquals(listOf(40L, 270L, 18_400L, 0L), listOf(lyrics.userMs, lyrics.kernelMs, lyrics.minor, lyrics.major))
             assertEquals(mapOf("RenderThread" to 310_000_000L, "main" to 40_000_000L), lyrics.threads.toMap())
+            assertEquals("the main thread over the same time", listOf(lyrics.spanNs, 40_000_000L, 0L), listOf(lyrics.mainSpanNs, lyrics.mainRanNs, lyrics.mainWaitedNs))
+            lyrics.mainSpanNs = 420_000_000L
             lyrics.spanNs = 420_000_000L; lyrics.looks = 100; lyrics.where.clear()
             lyrics.where += mapOf("ioctl kgsl-3d0" to 61, "running" to 22, "futex" to 12, "ppoll" to 5)
         }
         assertEquals("    RenderThread: ran 310 of 420 ms (user 40, kernel 270), waited for a core 12, slept 98; page faults 18400 small, 0 large;" +
             " where: ioctl kgsl-3d0 61 %, running 22 %, futex 12 %, ppoll 5 % (100 looks)\n" +
+            "    main thread: ran 40 of 420 ms, waited for a core 0\n" +
             "    threads at work, ms: RenderThread 310, main 40\n", RenderWatch.lines(lyrics))
 
         RenderWatch.began(other, close = false)
@@ -72,8 +75,8 @@ class RenderWatchTest {
         thread(77, "RenderThread", "430000000 14000000 9")
         RenderWatch.ends(other, System.nanoTime())
         wait("it is over") { synchronized(other) { other.ways == 1 } }
-        synchronized(other) { assertEquals(listOf(20_000_000L, 1_000_000L, 0L), listOf(other.ranNs, other.waitedNs, other.looks.toLong())); other.spanNs = 300_000_000L }
-        assertEquals("    RenderThread: ran 20 of 300 ms, waited for a core 1, slept 279\n", RenderWatch.lines(other))
+        synchronized(other) { assertEquals(listOf(20_000_000L, 1_000_000L, 0L), listOf(other.ranNs, other.waitedNs, other.looks.toLong())); other.spanNs = 300_000_000L; other.mainSpanNs = 300_000_000L }
+        assertEquals("    RenderThread: ran 20 of 300 ms, waited for a core 1, slept 279\n    main thread: ran 0 of 300 ms, waited for a core 0\n", RenderWatch.lines(other))
     }
 
     @Test fun whatCannotBeReadIsSaidToBeSo() {
@@ -117,6 +120,56 @@ class RenderWatchTest {
         assertTrue("together as apart", RenderWatch.shares(RenderWatch.joined(listOf(s, RenderWatch.Sum()))) == RenderWatch.shares(s))
         val none = RenderWatch.Sum().apply { ways = 2; spanNs = 100L; ranNs = 50L; dark += "stat" }
         assertEquals("no faults where none were read", "ran 50 %, waited for a core 0, slept 50; not readable: stat", RenderWatch.shares(none))
+    }
+
+    /** How often a read failed stands by itself, each kind out of its own number; the main thread's time is left out like the other's. */
+    @Test fun whatWasLeftOutIsCounted() {
+        RenderWatch.tasks = dir; RenderWatch.mainThread = { "10" }
+        RenderWatch.start()
+        val s = RenderWatch.Sum(); var n = 0
+        fun way(during: () -> Unit) { RenderWatch.began(s, close = true); Thread.sleep(40); during(); RenderWatch.ends(s, System.nanoTime()); n++; wait("way $n is over") { synchronized(s) { s.ways == n } } }
+        thread(10, "main", "5000000 0 1"); thread(77, "RenderThread", "100000000 0 9", stat("RenderThread", 10, 20, 500, 0), "running")
+        way { thread(10, "main", "25000000 1000000 1") }
+        assertTrue("all was read", "left out" !in RenderWatch.lines(s))
+        val span = synchronized(s) { s.mainSpanNs }
+        File(dir, "10/schedstat").delete(); File(dir, "77/stat").delete()
+        way { thread(10, "main", "9000000000 0 1") }
+        synchronized(s) { assertEquals(listOf<Any>(span, 20_000_000L, 1_000_000L, 1, 1), listOf<Any>(s.mainSpanNs, s.mainRanNs, s.mainWaitedNs, s.mainUnread, s.closeUnread)) }
+        assertEquals("    left out, not read: main thread 1 of 2 ways, stat 1 of 2, other threads 1", RenderWatch.lines(s).trimEnd().lines().last())
+        assertEquals("together as apart", RenderWatch.lines(s), RenderWatch.lines(RenderWatch.joined(listOf(s, RenderWatch.Sum()))))
+        assertEquals("main and the watching itself, in a line", " | main thread ran 25 %, waited for a core 1 | this watching ran 2.0 %",
+            RenderWatch.others(RenderWatch.Sum().apply { ways = 1; spanNs = 100_000_000L; mainSpanNs = 100_000_000L; mainRanNs = 25_000_000L; mainWaitedNs = 1_000_000L; threads["siren-render"] = 2_000_000L }))
+        assertEquals("", RenderWatch.others(RenderWatch.Sum()))
+    }
+
+    /** The diagnosis' pair: with the watching off nothing is read, and the next movement is watched again. */
+    @Test fun turnedOffItReadsNothing() {
+        RenderWatch.tasks = dir; RenderWatch.start()
+        thread(77, "RenderThread", "100 100 9")
+        val none = RenderWatch.Sum(); val some = RenderWatch.Sum()
+        RenderWatch.off = true
+        RenderWatch.began(none, close = true); RenderWatch.ends(none, System.nanoTime()); Thread.sleep(100)
+        synchronized(none) { assertEquals(listOf(0, 0, 0), listOf(none.ways, none.looks, none.looksUnread)) }
+        assertEquals("not looked at", RenderWatch.shares(none))
+        RenderWatch.off = false
+        RenderWatch.began(some, close = false); RenderWatch.ends(some, System.nanoTime())
+        wait("it is over") { synchronized(some) { some.ways == 1 } }
+    }
+
+    /** A menu that opens while the player moves has its line, and the player keeps its watch; alone it is watched itself. */
+    @Test fun aMenuBesideAMovementTakesNothingFromIt() {
+        RenderWatch.tasks = dir; RenderWatch.mainThread = { null }; RenderWatch.start()
+        thread(77, "RenderThread", "100 100 9")
+        fun render(name: String) = FrameStats.movesLine().lines().let { l -> l.drop(l.indexOfFirst { it.startsWith("  $name") } + 1).takeWhile { !Regex("  \\S.*").matches(it) }.any { "RenderThread: ran" in it } }
+        val p = FrameStats.moveBegan("player open")
+        val m = FrameStats.besideBegan("menu open"); Thread.sleep(20); FrameStats.moveEnded(m)
+        Thread.sleep(20); FrameStats.moveEnded(p)
+        wait("the player's was watched") { render("player open") }
+        assertTrue(FrameStats.movesLine(), "  menu open x1: " in FrameStats.movesLine() && !render("menu open"))
+        FrameStats.moveEnded(FrameStats.besideBegan("song change, fade"))
+        wait("alone it is") { render("song change, fade") }
+        FrameStats.trial = "0 as it is"
+        try { assertEquals("none of the diagnosis' business", 0L, FrameStats.besideBegan("sheet open")) } finally { FrameStats.trial = null; FrameStats.trialsGone() }
     }
 
     @Test fun whatAThreadRanIsItsOwnSinceTheWayBegan() {

@@ -197,6 +197,6 @@ private fun SwitchRow(title: String, on: Boolean, tight: Boolean = false, onChan
         .padding(start = if (tight) 12.dp else 16.dp, end = if (tight) 6.dp else 12.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically) {
         BasicText(title, Modifier.weight(1f), style = TextStyle(fontSize = if (tight) 14.sp else 15.sp, fontWeight = FontWeight.Medium, color = look.text))
-        OneUiSwitch(on, onChange)
+        OneUiSwitch(on, title, onChange)
     }
 }

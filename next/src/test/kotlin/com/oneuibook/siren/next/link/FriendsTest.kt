@@ -32,8 +32,30 @@ class FriendsTest {
         assertEquals(emptyList<Friend>(), Friends(prefs).all.value)
     }
 
+    /** User's spec 01-02 §9.2: a device that is away stands in the page with the reason, so it is kept that it was met. */
+    @Test fun aDeviceMetIsKeptAMonth() {
+        var now = 1_800_000_000_000L
+        val day = 86_400_000L
+        val f = Friends(prefs) { now }
+        val tab = Peer("tabtabtab1", "탭 S10+", "TABLET")
+        f.hear(listOf(phone(living), tab), "me")
+        assertEquals("those this device met itself, with a player on Spotify or none", listOf("S20", "탭 S10+"), f.met.value.map { it.name })
+        now += 20 * day
+        f.hear(listOf(tab.copy(name = "거실 탭")), "me")
+        now += 11 * day
+        assertEquals(listOf("거실 탭"), Friends(prefs) { now }.met.value.map { it.name })
+        // in reach again under another id, as after it was installed anew: one row
+        val reach = Reach(running = true, looked = true)
+        val anew = Peer("tabtabtab2", "거실 탭", "TABLET")
+        assertEquals(listOf("tabtabtab2" to At.HERE), reach.devices(listOf(anew), f.met.value.filter { it.id == tab.id }).map { it.id to it.at })
+        assertEquals(listOf(tab.id to At.NOT_FOUND), reach.devices(emptyList(), f.met.value.filter { it.id == tab.id }).map { it.id to it.at })
+        f.forget()
+        assertEquals(emptyList<Met>(), Friends(prefs) { now }.met.value)
+    }
+
     @Test fun whatCannotBeReadIsNothing() {
-        prefs.edit().putString(Friends.PREF, "{").commit()
+        prefs.edit().putString(Friends.PREF, "{").putString(Friends.PREF_MET, "{").commit()
+        assertEquals(emptyList<Met>(), Friends(prefs).met.value)
         assertEquals(emptyList<Friend>(), Friends(prefs).all.value)
     }
 }

@@ -1,7 +1,8 @@
 //! What two or three of the user's Sirens keep the same, over a wire of the test's own.
 
 use siren_link::share::{
-    Cover, CoverCrop, CoverPhoto, Edit, Exchange, GivenCover, Home, LookValue, Places, Thing, Timing, Word,
+    Cover, CoverCrop, CoverPhoto, Edit, Exchange, GivenCover, Home, LookValue, NotSynced, Places, ROOM, SyncTrouble,
+    Syncing, Thing, Timing, Word,
 };
 use siren_lyrics::kept::{Pick, Pin, read_pin, write_pin};
 use siren_play::song::PhoneSong;
@@ -14,7 +15,7 @@ use siren_sync::servers::Server;
 use siren_text::json::{self, Object, Value};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering::*};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::*};
 use std::sync::{Arc, Mutex};
 
 struct Phone {
@@ -36,7 +37,8 @@ struct Phone {
     looks: Mutex<BTreeMap<String, LookValue>>,
     knows: &'static [&'static str],
     same: AtomicBool,
-    came: AtomicUsize,
+    /// Bytes free.
+    room: AtomicI64,
 }
 
 impl Phone {
@@ -59,8 +61,9 @@ impl Home for Phone {
     fn unpack(&self, packed: &str) -> Option<String> {
         packed.strip_prefix("packed ").map(str::to_owned)
     }
-    fn came(&self, _: &str) {
-        self.came.fetch_add(1, SeqCst);
+    fn synced(&self, _: Syncing) {}
+    fn room(&self) -> i64 {
+        self.room.load(SeqCst)
     }
     fn files(&self) -> Vec<PhoneSong> {
         self.files.lock().unwrap().clone()
@@ -177,7 +180,7 @@ impl Device {
                 &["theme", "accent", "wave"]
             },
             same: true.into(),
-            came: 0.into(),
+            room: i64::MAX.into(),
         };
         std::fs::create_dir_all(&phone.shelf).unwrap();
         phone.lists = Arc::new(Mutex::new(Playlists::open(dir.path(""), &phone.at()).0));
@@ -223,6 +226,10 @@ impl Device {
     }
     fn clock(&self, at: i64) {
         self.phone.clock.store(at, SeqCst);
+    }
+
+    fn state(&self) -> Syncing {
+        self.x().state()
     }
 
     fn change<T>(&self, id: &str, f: impl FnOnce(&mut Playlists, &Now) -> T) -> T {
@@ -279,6 +286,10 @@ impl Device {
             laid_before: false,
         };
         assert!(write_pin(&self.pin(song), song, &p, self.phone.now()));
+        self.x().changed(Thing::LyricsLink, song);
+    }
+    fn unlink(&self, song: &str) {
+        std::fs::remove_file(self.pin(song)).unwrap();
         self.x().changed(Thing::LyricsLink, song);
     }
     fn time(&self, song: &str, shift: i64) {
@@ -367,6 +378,19 @@ fn settle_until(all: &[&Device], from: &Device, out: Vec<Word>, last: impl Fn(&W
 fn meet(a: &Device, b: &Device) -> usize {
     let (x, y) = (a.x().met(b.phone.name), b.x().met(a.phone.name));
     settle(&[a, b], a, x) + settle(&[a, b], b, y)
+}
+
+/// As the link does it: what both say first is on its way at the same time.
+fn meet_at_once(a: &Device, b: &Device) {
+    let (x, y) = (a.x().met(b.phone.name), b.x().met(a.phone.name));
+    let hears = |d: &Device, from: &Device, l: Vec<Word>| -> Vec<Word> {
+        let hear = |(_, kind, body): Word| d.x().heard(from.phone.name, from.phone.name, kind, &body);
+        l.into_iter().flat_map(hear).collect()
+    };
+    let (mut to_b, mut to_a) = (x, y);
+    while !to_a.is_empty() || !to_b.is_empty() {
+        (to_a, to_b) = (hears(b, a, to_b), hears(a, b, to_a));
+    }
 }
 
 fn push(a: &Device, to: &[&Device]) -> usize {
@@ -621,6 +645,162 @@ fn a_deleted_playlist_goes_everywhere() {
     }
 }
 
+/// `a`'s clock is right, `b`'s a day ahead, and `b` made a playlist and set all there is to set about it.
+fn with_one_ahead() -> (Device, Device, String) {
+    let (a, b) = two();
+    b.clock(1_000 + DAY);
+    let p = b.create("Theirs", "");
+    b.add(&p, vec![sp("1"), sp("2"), sp("3")]);
+    b.change(&p, |l, now| {
+        l.rename(&p, "Theirs again", "", now);
+        l.move_track(&p, 2, 0, now);
+        l.toggle_liked(sp("9"), now)
+    });
+    meet(&a, &b);
+    assert_eq!(a.titles(&p), ["T3", "T1", "T2"]);
+    a.clock(2_000);
+    (a, b, p)
+}
+const DAY: i64 = 86_400_000;
+
+#[test]
+fn a_name_set_here_after_one_from_a_clock_that_runs_ahead_wins() {
+    let (a, b, p) = with_one_ahead();
+    a.change(&p, |l, now| l.rename(&p, "Mine", "", now));
+    meet(&a, &b);
+    assert_eq!([a.name_of(&p), b.name_of(&p)], ["Mine", "Mine"]);
+    // and the other's next one again, its clock put right meanwhile
+    b.clock(3_000);
+    b.change(&p, |l, now| l.rename(&p, "Theirs at last", "", now));
+    meet(&a, &b);
+    assert_eq!([a.name_of(&p), b.name_of(&p)], ["Theirs at last", "Theirs at last"]);
+}
+
+#[test]
+fn an_order_made_here_after_one_from_a_clock_that_runs_ahead_wins() {
+    let (a, b, p) = with_one_ahead();
+    a.change(&p, |l, now| l.move_track(&p, 0, 2, now));
+    meet(&a, &b);
+    for d in [&a, &b] {
+        assert_eq!(d.titles(&p), ["T1", "T2", "T3"]);
+    }
+}
+
+#[test]
+fn a_playlists_cover_picked_here_after_one_from_a_clock_that_runs_ahead_wins() {
+    let (a, b, p) = with_one_ahead();
+    let drawn = |id: &str, art: &str| Entry {
+        art: art.into(),
+        ..sp(id)
+    };
+    b.add(&p, vec![drawn("4", "sea"), drawn("5", "hill")]);
+    b.change(&p, |l, now| l.set_cover(&p, "sea", now));
+    meet(&a, &b);
+    a.change(&p, |l, now| l.set_cover(&p, "hill", now));
+    meet(&a, &b);
+    for d in [&a, &b] {
+        assert_eq!(d.phone.lists.lock().unwrap().get(&p).unwrap().cover, "hill");
+    }
+}
+
+#[test]
+fn what_is_deleted_or_taken_out_here_stays_so_though_the_other_clock_runs_ahead() {
+    let (a, b, p) = with_one_ahead();
+    a.change(&p, |l, now| l.delete(&p, now));
+    meet(&a, &b);
+    assert!(!a.has(&p) && !b.has(&p));
+    // one that came back by a song put in after it was deleted: that song taken out again leaves the playlist
+    let (a, b, p) = with_one_ahead();
+    b.clock(1_000 + 2 * DAY);
+    a.change(&p, |l, now| l.delete(&p, now));
+    b.add(&p, vec![sp("4")]);
+    meet(&a, &b);
+    a.change(&p, |l, now| l.remove(&p, 3, now));
+    meet(&a, &b);
+    for d in [&a, &b] {
+        assert!(d.has(&p), "{}", d.phone.name);
+        assert_eq!(d.titles(&p), ["T3", "T1", "T2"]);
+    }
+}
+
+/// The likes can be deleted as a playlist can, and the next like makes them again.
+#[test]
+fn a_like_given_after_the_likes_were_deleted_stays_though_the_other_clock_runs_ahead() {
+    let (a, b, _) = with_one_ahead();
+    assert_eq!(a.ids(LIKED), ["9"]);
+    a.change(LIKED, |l, now| l.delete(LIKED, now));
+    meet(&a, &b);
+    assert!(!a.has(LIKED) && !b.has(LIKED));
+    a.like(sp("7"));
+    meet(&a, &b);
+    for d in [&a, &b] {
+        assert!(d.has(LIKED), "{}", d.phone.name);
+        assert_eq!(d.ids(LIKED), ["7"]);
+    }
+}
+
+/// One like given after the likes were deleted, before the two met, is no reason for the other's old ones to come back.
+#[test]
+fn likes_deleted_here_and_one_liked_again_do_not_bring_the_others_back() {
+    for a_first in [true, false] {
+        let (a, b) = two();
+        let both = || {
+            if a_first { meet(&a, &b) } else { meet(&b, &a) }
+        };
+        for song in ["1", "2", "3"] {
+            a.like(sp(song));
+        }
+        both();
+        assert_eq!(b.ids(LIKED), ["3", "2", "1"]);
+        // (at one moment, and one of them a song that was among them)
+        a.change(LIKED, |l, now| l.delete(LIKED, now));
+        a.like(sp("2"));
+        a.like(sp("7"));
+        both();
+        for d in [&a, &b] {
+            assert_eq!(d.ids(LIKED), ["7", "2"], "{}", d.phone.name);
+        }
+        assert_eq!(a.digest(), b.digest());
+        // taken from a service's own list, with the day it was liked there
+        a.change(LIKED, |l, now| l.delete(LIKED, now));
+        let then = Entry { at: 5, ..sp("8") };
+        a.change(LIKED, |l, now| l.import_liked(vec![then], now));
+        both();
+        for d in [&a, &b] {
+            assert_eq!(d.ids(LIKED), ["8"], "{}", d.phone.name);
+        }
+    }
+}
+
+#[test]
+fn lyrics_and_timing_set_here_after_those_from_a_clock_that_runs_ahead_win() {
+    let (a, b) = two();
+    b.clock(1_000 + DAY);
+    b.no_lyrics(SONG);
+    b.time(SONG, 750);
+    meet(&a, &b);
+    a.clock(2_000);
+    a.time(SONG, 200);
+    // (taken back here, over a start of the app)
+    a.restart();
+    a.unlink(SONG);
+    meet(&a, &b);
+    for d in [&a, &b] {
+        assert_eq!(d.phone.timing(SONG).shift, 200);
+        assert!(!d.pin(SONG).exists(), "{}", d.phone.name);
+    }
+    // linked again after that, and once more over that link
+    for _ in 0..2 {
+        a.no_lyrics(SONG);
+        meet(&a, &b);
+        assert!(a.pin(SONG).exists() && b.pin(SONG).exists());
+        assert_eq!(a.digest(), b.digest());
+    }
+    a.unlink(SONG);
+    meet(&a, &b);
+    assert!(!a.pin(SONG).exists() && !b.pin(SONG).exists());
+}
+
 #[test]
 fn another_devices_file_is_this_ones_same_song_or_a_stand_in() {
     let (a, b) = two();
@@ -743,13 +923,7 @@ fn the_music_servers_are_the_same_on_both() {
         [bare(&s)],
         "no trusted certificate goes along"
     );
-    let before = a.phone.came.load(SeqCst) + b.phone.came.load(SeqCst);
-    meet(&a, &b);
-    assert_eq!(
-        a.phone.came.load(SeqCst) + b.phone.came.load(SeqCst),
-        before,
-        "nothing more to say"
-    );
+    assert_eq!(meet(&a, &b), 2, "nothing more to say than what each has");
     b.phone.put_server(server("거실"), 9);
     b.x().changed(Thing::Server, &s.id);
     push(&b, &[&a]);
@@ -838,8 +1012,7 @@ fn lyrics_linked_by_hand_and_timing_go_across() {
     assert!(a.pin(SONG).exists());
     // a takes the link back while apart, and is closed before they meet
     a.clock(9_500);
-    std::fs::remove_file(a.pin(SONG)).unwrap();
-    a.x().changed(Thing::LyricsLink, SONG);
+    a.unlink(SONG);
     a.restart();
     meet(&a, &b);
     assert!(!b.pin(SONG).exists());
@@ -1014,6 +1187,189 @@ fn a_photos_crop_goes_across_as_it_was() {
     assert_eq!(b.phone.cover(SONG_KEY), Some(c));
 }
 
+fn trouble(device: &str, why: NotSynced, docs: u32) -> Option<SyncTrouble> {
+    Some(SyncTrouble {
+        device: device.into(),
+        why,
+        docs,
+    })
+}
+
+fn is_doc(w: &Word) -> bool {
+    w.1 == "doc"
+}
+
+/// User's spec 01-02 §12.3 (progress, done, failed, again): the link was lost between two documents, and nothing said that
+/// one was missing.
+#[test]
+fn a_sync_cut_in_its_middle_says_so_and_goes_on_when_asked() {
+    let (a, b) = two();
+    let lists = ["One", "Two", "Three"].map(|n| a.create(n, ""));
+    a.clock(5_000);
+    b.clock(6_000);
+    let hello = b.x().met("devA");
+    let words: Vec<Word> = {
+        let (_, kind, body) = &hello[0];
+        a.x().heard("devB", "devB", kind, body)
+    };
+    let (_, kind, theirs) = a.x().met("devB").remove(0);
+    b.x().heard("devA", "devA", kind, &theirs);
+    let of = b.state().of;
+    assert!(of >= 3 && b.state().done == 0, "{:?}", b.state());
+
+    // one came, and the link is lost
+    let mut docs = words.into_iter().filter(is_doc);
+    let (_, kind, body) = docs.next().unwrap();
+    b.x().heard("devA", "devA", kind, &body);
+    assert_eq!((b.state().done, b.state().of, b.state().at), (1, of, 0));
+    b.x().gone("devA");
+    let s = b.state();
+    assert_eq!((s.of, s.at), (0, 0), "none is on its way, and it is not the same");
+    assert_eq!(s.trouble, trouble("devA", NotSynced::Cut, of - 1));
+
+    // it is back, and the user asks for it once more
+    let out = b.x().again(&["devA".into()]);
+    settle(&[&a, &b], &b, out);
+    assert!(lists.iter().all(|l| b.has(l)));
+    let all = Syncing {
+        at: 6_000,
+        with: "devA".into(),
+        ..Syncing::default()
+    };
+    assert_eq!(b.state(), all);
+    // and the other one knows it of this one too
+    assert_eq!(
+        (a.state().at, a.state().with.as_str(), a.state().trouble),
+        (5_000, "devB", None)
+    );
+}
+
+/// In reach, but it says no more: it is asked once more by itself, and only then is it a fault.
+#[test]
+fn a_device_that_says_no_more_is_asked_once_more() {
+    let (a, b) = two();
+    let list = a.create("One", "");
+    let hello = || a.x().met("devB").remove(0);
+    let (_, kind, theirs) = hello();
+    b.x().heard("devA", "devA", kind, &theirs);
+    assert!(b.x().awaited().is_some());
+    let ask = b.x().silent();
+    assert_eq!(ask.len(), 1);
+    assert_eq!(b.state().trouble, None, "not yet");
+    assert!(b.x().silent().is_empty());
+    assert!(matches!(
+        b.state().trouble,
+        Some(SyncTrouble {
+            why: NotSynced::Cut,
+            ..
+        })
+    ));
+    assert_eq!(b.x().awaited(), None, "it is waited for no longer");
+
+    // what it was asked brings what was missing
+    settle(&[&a, &b], &b, ask);
+    assert!(b.has(&list) && b.state().trouble.is_none() && b.state().at > 0);
+
+    // a Siren of before sends nothing for what is too long for it, and says nothing of it: no fault to show
+    let (a, b) = two();
+    a.create("One", "");
+    let (_, kind, theirs) = a.x().met("devB").remove(0);
+    let old = Object::new().put("d", theirs.child("d").unwrap().clone()).into();
+    b.x().heard("devA", "devA", kind, &old);
+    assert!(b.x().awaited().is_some());
+    b.x().silent();
+    b.x().silent();
+    assert_eq!((b.state(), b.x().awaited()), (Syncing::default(), None));
+}
+
+/// Half a file would take the place of a whole one.
+#[test]
+fn with_no_room_nothing_is_taken_and_it_comes_later() {
+    let (a, b) = two();
+    let list = a.create("One", "");
+    a.add(&list, vec![sp("1")]);
+    b.phone.room.store(ROOM - 1, SeqCst);
+    let before = b.digest();
+    meet(&a, &b);
+    assert_eq!(b.digest(), before);
+    let s = b.state();
+    assert!(
+        matches!(&s.trouble, Some(t) if t.why == NotSynced::NoRoom && t.docs > 0),
+        "{s:?}"
+    );
+    assert_eq!((s.of, s.at), (0, 0));
+    // what this one has the other still gets
+    let mine = b.create("Mine", "");
+    push(&b, &[&a]);
+    assert!(a.has(&mine));
+
+    b.phone.room.store(ROOM, SeqCst);
+    meet(&a, &b);
+    assert_eq!(b.titles(&list), ["T1"]);
+    assert!(b.state().trouble.is_none() && b.state().at > 0);
+}
+
+#[test]
+fn a_document_that_cant_be_read_is_told_and_the_others_are_taken() {
+    let (a, b) = two();
+    let (bad, good) = (a.create("Bad", ""), a.create("Good", ""));
+    let hello = b.x().met("devA").remove(0).2;
+    let (_, kind, theirs) = a.x().met("devB").remove(0);
+    b.x().heard("devA", "devA", kind, &theirs);
+    for (_, kind, body) in a.x().heard("devB", "devB", "dig", &hello) {
+        let broken = body.text("n") == format!("pl_{bad}");
+        let body = if broken {
+            Object::new().put("n", body.text("n")).put("z", "packed {\"id\"").into()
+        } else {
+            body
+        };
+        b.x().heard("devA", "devA", kind, &body);
+    }
+    assert!(b.has(&good) && !b.has(&bad));
+    assert_eq!(b.state().trouble, trouble("devA", NotSynced::Unreadable, 1));
+    // the same one whole takes the word back
+    meet(&a, &b);
+    assert!(b.has(&bad) && b.state().trouble.is_none());
+}
+
+/// A document may come before its device said what it has: that device is the one something came from.
+#[test]
+fn a_document_out_of_the_blue_is_from_its_device() {
+    let (a, b) = two();
+    a.create("Mix", "");
+    let hello = b.x().met("devA").remove(0).2;
+    for (_, kind, body) in a.x().heard("devB", "devB", "dig", &hello) {
+        b.x().heard("devA", "S20", kind, &body);
+    }
+    let now = b.state();
+    assert_eq!((&*now.with, now.of, now.trouble), ("S20", 0, None));
+}
+
+/// User's spec 01-02 §12.3, "충돌 발생".
+#[test]
+fn a_playlist_changed_on_both_sides_is_counted_once() {
+    let (a, b) = two();
+    let (both, one) = (a.create("Both", ""), a.create("One", ""));
+    meet(&a, &b);
+    let joined = || (a.state().joined, b.state().joined);
+    a.x().seen();
+    b.x().seen();
+    a.clock(2_000);
+    b.clock(2_500);
+    a.add(&both, vec![sp("1")]);
+    b.add(&both, vec![sp("2")]);
+    a.add(&one, vec![sp("3")]);
+    a.x().push(&[]);
+    b.x().push(&[]);
+    meet_at_once(&a, &b);
+    assert_eq!(joined(), (1, 1), "the one changed on one side is none");
+    assert_eq!(a.titles(&both), b.titles(&both));
+    meet(&a, &b);
+    assert_eq!(joined(), (1, 1));
+    a.x().seen();
+    assert_eq!(joined(), (0, 1), "on each device until it was seen there");
+}
+
 #[test]
 fn a_cover_of_an_album_not_here_waits_for_it() {
     let (a, b) = two();
@@ -1021,7 +1377,7 @@ fn a_cover_of_an_album_not_here_waits_for_it() {
     a.give(album, 5, Some((VIDEO, b"film")));
     b.phone.unknown.lock().unwrap().push(album.into());
     meet(&a, &b);
-    assert_eq!((b.phone.cover(album), b.phone.came.load(SeqCst)), (None, 0));
+    assert_eq!((b.phone.covers(), b.video(VIDEO)), (Vec::new(), None));
     // its files are read now
     b.phone.unknown.lock().unwrap().clear();
     b.x().changed(Thing::Songs, "");
@@ -1032,6 +1388,7 @@ fn a_cover_of_an_album_not_here_waits_for_it() {
 #[test]
 fn a_broken_or_foreign_document_is_dropped() {
     let (a, _) = two();
+    let before = a.digest();
     for (n, z) in [
         ("pl_upl_x", "not packed"),
         ("pl_upl_x", "packed {\"id\":\"upl_x\""),
@@ -1048,7 +1405,7 @@ fn a_broken_or_foreign_document_is_dropped() {
         let body = Object::new().put("n", n).put("z", z).into();
         assert!(a.x().heard("devX", "X", "doc", &body).is_empty(), "{n}");
     }
-    assert_eq!(a.phone.came.load(SeqCst), 0);
+    assert_eq!(a.digest(), before, "none was kept");
 }
 
 #[test]

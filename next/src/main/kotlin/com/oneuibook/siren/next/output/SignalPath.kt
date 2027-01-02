@@ -50,7 +50,7 @@ data class SignalFacts(
     /** Who plays it: the Rust core (Spotify's songs too, where they come through the pipe), Android's own player, Spotify's web player; [NONE]: nothing sounds now. */
     enum class Engine { NONE, CORE, PHONE, WEB }
 
-    /** Siren's settings that change the sound. [gain]: ReplayGain's factor for this song, 1 for none. [spotify]: that of Spotify's own volume bar. [evened]: Spotify itself evens out the songs' loudness before Siren gets them. */
+    /** Siren's settings that change the sound. [gain]: ReplayGain's factor for this song (a YouTube Music one: what it is lowered by), 1 for none. [spotify]: that of Spotify's own volume bar. [evened]: Spotify itself evens out the songs' loudness before Siren gets them. */
     data class Settings(val crossfadeS: Int = 0, val gain: Float = 1f, val balance: Int = 0, val pauseFade: Boolean = false, val spotify: Float = 1f, val evened: Boolean = false)
 
     data class Volume(val index: Int, val max: Int, val db: Float? = null, val fixed: Boolean = false) {
@@ -149,7 +149,7 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
                 .append(f.quality?.let { "${it.codec} ${it.khz} kHz ${it.bits} bit ${it.kbps} kbps" } ?: "format not known").append('\n')
             f.came?.let { append("came in: ${it.hz} Hz ${encoding(it.encoding)}, ${it.channels} ch\n") }
             append("played by: ").append(f.engine.name.lowercase(Locale.ROOT)).append(if (f.trackHz > 0) ", handed over at ${f.trackHz} Hz" else "").append('\n')
-            append("settings: crossfade ${f.set.crossfadeS} s, ReplayGain x${f.set.gain}, balance ${f.set.balance}, pause fade ${f.set.pauseFade}")
+            append("settings: crossfade ${f.set.crossfadeS} s, ${if (f.song == SignalFacts.Song.YTM) "YouTube's loudness" else "ReplayGain"} x${f.set.gain}, balance ${f.set.balance}, pause fade ${f.set.pauseFade}")
                 .append(if (f.set.spotify != 1f) ", Spotify's volume x${f.set.spotify}" else "").append(if (f.set.evened) ", loudness evened by Spotify" else "").append('\n')
             append("volume: ").append(f.volume?.let { "${it.index} of ${it.max}, ${it.db?.let { d -> "$d dB" } ?: "dB not known"}${if (it.fixed) ", fixed" else ""}" } ?: "not known").append('\n')
             append("Siren: ").append(when (f.untouched) { true -> "untouched"; false -> "changed"; null -> "not known" }).append('\n')

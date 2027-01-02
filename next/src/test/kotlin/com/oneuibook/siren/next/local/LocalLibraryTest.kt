@@ -124,6 +124,20 @@ class LocalLibraryTest {
         assertEquals(3, lib.tracksFor(lib.songs[0].artistKey).size)
     }
 
+    /** The search set 01-02: "밤편지 아이유" and "밤 양갱" found nothing, and "Lemon" put a newer Lemon Tree first. */
+    @Test fun aSongIsFoundHoweverItsNameIsTyped() {
+        fun song(title: String, artist: String, album: String = "LP") = LocalSong(title.hashCode().toLong(), title, title, artist, album, 1, 200_000, 5, 0, 1, "lalbum:1")
+        // (the newest first)
+        val l = listOf(song("Lemon Tree", "Fool's Garden"), song("Heart", "B", "Lemonade"), song("밤양갱", "비비"), song("밤편지", "아이유"), song("Lemon", "米津玄師"), song("Hotel (Live)", "Eagles"), song("I AM", "IVE"))
+        fun find(q: String) = LocalLibrary.search(l, q).map { it.title }
+        for (q in listOf("밤편지 아이유", "아이유 밤편지", "밤 편지", "밤 편지 아이유")) assertEquals(q, listOf("밤편지"), find(q))
+        assertEquals(listOf("밤양갱"), find("밤 양갱"))
+        assertEquals("the title itself, its start, then an album just as typed", listOf("Lemon", "Lemon Tree", "Heart"), find("lemon"))
+        assertEquals("a name before letters inside a word", listOf("I AM", "Hotel (Live)"), find("ive"))
+        assertEquals("inside a word, as before", listOf("Heart"), find("art"))
+        assertTrue("every word is needed", find("밤편지 비비").isEmpty())
+    }
+
     /** Search speed plan R10: a search waits on its own thread, and only for a caller that still wants it. */
     @Test fun onlyTheLatestTermIsLookedFor() {
         val queue = ArrayDeque<Runnable>()

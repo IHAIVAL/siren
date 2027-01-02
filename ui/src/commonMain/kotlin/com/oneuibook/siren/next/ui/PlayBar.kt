@@ -28,12 +28,15 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.browse.keysFromAbove
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.ArtPicture
 import com.oneuibook.siren.next.browse.LocalLook
@@ -179,13 +182,16 @@ internal object PlayBar {
         }) { Box(Modifier.fillMaxSize().pointerInput(Unit) { }) }
         // (in its place all the way, for the finger that pulls the player up; what is seen of it goes as it has gone out)
         WhileSeen(near, place) {
-            Box(Modifier.testTag(TAG).then(hand)) {
+            Box(Modifier.testTag(TAG).keysFromAbove().then(hand)) {
                 WhileSeen(down, Modifier.fillMaxSize()) {
                     Box(fades) {
-                        CompositionLocalProvider(LocalUnseen provides { !down() }, LocalAnchorsOf provides TAG) {
+                        CompositionLocalProvider(LocalUnseen provides { !down() }, LocalAnchorsOf provides TAG, LocalInk provides look.text) {
                             Plateau(shown, { PlateauAt(LBox(0f, 0f, b.w, b.h), form = forms[way.from.ordinal], formTo = forms[way.line.ordinal], formK = way.k()) }, out, does, look.dark, onFoldTap = { motion.toggleAside(SideTab.NOW) },
                                 panel = motion.asideOpen?.panel, face = false, bare = false, accent = PlayerAccent.animated(app.browse.app, true, look.dark, s.palette.corners.firstOrNull() ?: 0),
                                 cover = { m -> ArtPicture(picture, m, RoundedCornerShape(12.dp), rim = true) })
+                            // (the row is pressed by where it is free; its cover stands for that)
+                            val art = remember(win) { spot(win).art.offset(-b.l, -b.t) }
+                            Box(Modifier.place(art).part(stringResource(R.string.a11y_open_player)) { motion.toggleAside(SideTab.NOW) })
                         }
                     }
                 }

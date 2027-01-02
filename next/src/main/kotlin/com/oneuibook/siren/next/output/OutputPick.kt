@@ -71,7 +71,7 @@ class OutputPick(private val app: SirenApp) {
         val own = s.track?.id?.source?.phonePlayer == true
         // (first: while a route of Siren's own is on, Android moves the phone's sound to no other output)
         if (row is Outputs.Row.Local) app.remoteRoute?.leave()
-        for (step in Outputs.pick(row, s.output, app.routes.now.value.current, own && !app.routes.switches, s.track != null)) when (step) {
+        for (step in Outputs.pick(row, s.output, app.routes.now.value.current, own && !app.routes.switches, s.track != null, s.playback.playing)) when (step) {
             Outputs.Step.TakeHere -> app.spotify.takeHere()
             is Outputs.Step.Transfer -> app.spotify.transfer(step.device)
             is Outputs.Step.SystemRoute -> app.routes.pick(activity, step.route, own)

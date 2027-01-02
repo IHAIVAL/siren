@@ -96,6 +96,11 @@ object FrameStats {
         (0 until LAST).map { (lastHead + it) % LAST }.filter { lastParts[it] != null && lastAt[it] in from..to }.map { lastParts[it]!! }
     }
 
+    /** From [at] to when the first frame was done that was still in the main thread's work then or came later, ns; null: none told. */
+    internal fun shownAfter(at: Long): Long? = synchronized(lock) {
+        (0 until LAST).mapNotNull { i -> lastParts[i]?.takeIf { p -> lastAt[i] + p[0] + p[1] + p[2] + p[3] + p[4] >= at }?.let { p -> lastAt[i] + p[9] - at } }.minOrNull()
+    }
+
     internal fun keep(at: Long, parts: LongArray) = synchronized(lock) { lastAt[lastHead] = at; lastParts[lastHead] = parts; lastHead = (lastHead + 1) % LAST }
 
     private var handler: Handler? = null
@@ -121,6 +126,7 @@ object FrameStats {
         Conditions.start(a.applicationContext as? com.oneuibook.siren.next.SirenApp)
         MainStacks.start(refreshHz)
         RenderWatch.start()
+        FirstWays.start(a, h)
         SystemJank.start(a.window, h)
         happened("the window came"); MainStacks.watch()
         a.window.addOnFrameMetricsAvailableListener(listener, h)
@@ -234,6 +240,7 @@ object FrameStats {
             }
             frames++
             countAfterSeek(intended, total, isJank)
+            CoverMirror.frame(vsync, gpu, isJank, moves.any { vsync in it.from..it.to })
             countMoves(vsync, p, web.isNotEmpty(), isJank, number) { told(total, deadline, p, inFrame) }
             dropped += drop
             deadlineSum += deadline
@@ -371,6 +378,7 @@ object FrameStats {
             h.captionDraws = 0; h.captionClockReads = 0; h.rasterized.set(0); h.rasterBytes.set(0); h.evictedUnused.set(0)
             com.oneuibook.siren.next.look.Stage.pouredMade.set(0); com.oneuibook.siren.next.look.Stage.pouredHere.set(0)
             com.oneuibook.siren.next.look.Stage.pouredLate.set(0); com.oneuibook.siren.next.look.Stage.pouredBare.set(0)
+            com.oneuibook.siren.next.look.Stage.pouredHit.set(0); com.oneuibook.siren.next.look.Softs.reset()
             rasterSince = nowMs()
             synchronized(lock) { seeks = 0; seekFrames = 0; seekLate = 0; seekOver50 = 0; seekWorst = 0L }
         }
@@ -384,9 +392,10 @@ object FrameStats {
     @JvmStatic fun rasterLine(): String {
         val h = com.mocharealm.accompanist.lyrics.ui.LyricsHooks
         val secs = ((nowMs() - rasterSince) / 1000.0).coerceAtLeast(1.0)
-        return String.format(Locale.US, "lyrics rasters: %.2f lines / s, evicted before drawn %d; poured backgrounds blurred %d, %d of them while drawing; drawn before their page was there: %d on a neighbour's, %d on none\n",
+        return String.format(Locale.US, "lyrics rasters: %.2f lines / s, evicted before drawn %d; poured backgrounds blurred %d, %d of them while drawing; drawn with their page %d, before it was there %d on a neighbour's, %d on none; the cover's other small blurs %d, while drawing: %d of the turned cover, %d round it, %d of the ground\n",
             h.rasterized.get() / secs, h.evictedUnused.get(), com.oneuibook.siren.next.look.Stage.pouredMade.get(), com.oneuibook.siren.next.look.Stage.pouredHere.get(),
-            com.oneuibook.siren.next.look.Stage.pouredLate.get(), com.oneuibook.siren.next.look.Stage.pouredBare.get()) + seekLine()
+            com.oneuibook.siren.next.look.Stage.pouredHit.get(), com.oneuibook.siren.next.look.Stage.pouredLate.get(), com.oneuibook.siren.next.look.Stage.pouredBare.get(),
+            com.oneuibook.siren.next.look.Softs.made.get(), com.oneuibook.siren.next.look.Softs.bedHere.get(), com.oneuibook.siren.next.look.Softs.spillHere.get(), com.oneuibook.siren.next.look.Softs.groundHere.get()) + seekLine()
     }
 
     // ---- (2.0.3 R4, user "가사 끌어내려서 타임스탬프 이동 직후 버벅임") the frames in the second after a lyrics seek ----
@@ -399,6 +408,9 @@ object FrameStats {
     private var seekOver50 = 0
     private var seekWorst = 0L
     private const val AFTER_SEEK_NS = 1_000_000_000L
+
+    /** A picture of a moving cover came on the open player, its mirror following it ([follows]) or standing still ([CoverMirror]). Main thread. */
+    @JvmStatic fun coverPicture(follows: Boolean) { if (enabled && trial == null) CoverMirror.picture(follows) }
 
     /** A lyric line was tapped to seek: the frames of the next second are counted apart. */
     @JvmStatic fun seeked() {
@@ -461,7 +473,9 @@ object FrameStats {
             private set
         private var most = 0L
         fun add(ns: Long) { if (ns > 0L) { n++; of[(ns / 250_000L).coerceAtMost(400L).toInt()]++; if (ns > most) most = ns } }
-        private fun at(q: Double): Double { val want = Math.ceil(q * n).toInt(); var k = 0; for (i in of.indices) { k += of[i]; if (k >= want) return minOf((i + 1) * 0.25, most / 1e6) }; return most / 1e6 }
+        fun clear() { of.fill(0); n = 0; most = 0L }
+        /** The time [q] (0..1) of them are within, ms. */
+        fun at(q: Double): Double { val want = Math.ceil(q * n).toInt(); var k = 0; for (i in of.indices) { k += of[i]; if (k >= want) return minOf((i + 1) * 0.25, most / 1e6) }; return most / 1e6 }
         /** "p50 3.0, p90 4.3, p99 6.0, longest 8.1". */
         override fun toString() = if (n == 0) "not told" else String.format(Locale.US, "p50 %.1f, p90 %.1f, p99 %.1f, longest %.1f", at(0.5), at(0.9), at(0.99), most / 1e6)
     }
@@ -556,15 +570,30 @@ object FrameStats {
     /** The movements the RenderThread is looked at closely in: the lyrics', whose drawing is the unsolved one. */
     private fun close(name: String) = name.startsWith("lyrics")
 
-    internal fun began(name: String, at: Long): Long {
+    /**
+     * Something beside the player's own movements that has frames of its own: a song's change, a menu or a sheet coming up. Its line
+     * is as theirs; while one of them goes on the threads stay looked at for that one, and the diagnosis ([trial]) counts none of it.
+     */
+    @JvmStatic fun besideBegan(name: String): Long = if (!enabled || trial != null) 0L else began(without(name), System.nanoTime(), beside = true)
+
+    /** What began at [id] turns out to be [name]: it is that from its beginning on, and nothing stays under the name it had. */
+    internal fun movedAs(id: Long, name: String): Long = synchronized(lock) {
+        val m = moves.lastOrNull { it.from == id && it.to == Long.MAX_VALUE } ?: return id
+        moves.remove(m)
+        if (--m.sum.times == 0) moveSums.entries.removeAll { it.value === m.sum }
+        began(without(name), id, beside = true)
+    }
+
+    internal fun began(name: String, at: Long, beside: Boolean = false): Long {
         val hz = try { window?.decorView?.display?.refreshRate ?: refreshHz } catch (_: Throwable) { refreshHz }
         synchronized(lock) {
+            val alone = moves.none { it.to > at }
             asked(at)
             val sum = (trial?.let { trials.getOrPut(it) { LinkedHashMap() } } ?: moveSums).getOrPut(name) { MoveSum() }
             sum.times++
             moves.addLast(Move(name, at, (1e9 / (if (hz > 1f) hz else 60f)).toLong(), sum).also { counted(it) })
             while (moves.size > MOVES_KEPT) moves.removeFirst()
-            RenderWatch.began(sum.render, close(name))
+            if (!beside || alone) RenderWatch.began(sum.render, close(name))
         }
         return at
     }
@@ -578,6 +607,7 @@ object FrameStats {
             m.to = at
             counted(m)
             over(m)
+            if (m.name.startsWith("player open")) FirstWays.opened(id, at, seen = trial == null)
         }
         // (the diagnosis asks for itself, at its own rests)
         if (trial == null) PhoneMemory.rested { synchronized(lock) { moves.any { it.to > System.nanoTime() } } }
@@ -609,7 +639,7 @@ object FrameStats {
     /** The line pictures and blurs made since [m] was last looked at go to its sum. */
     private fun counted(m: Move) {
         val pictures = com.mocharealm.accompanist.lyrics.ui.LyricsHooks.rasterized.get().toLong()
-        val blurs = com.oneuibook.siren.next.look.Stage.pouredHere.get()
+        val blurs = com.oneuibook.siren.next.look.Stage.pouredHere.get() + com.oneuibook.siren.next.look.Softs.here
         val pages = com.oneuibook.siren.next.browse.Composed.pages
         val made = com.oneuibook.siren.next.browse.Composed.made
         val values = com.oneuibook.siren.next.ui.Lives.worked
@@ -743,7 +773,7 @@ object FrameStats {
             }
         }
         val of = SystemJank.line(SystemJank.joined(ways.values.map { it.system }))
-        each + " | RenderThread " + RenderWatch.shares(RenderWatch.joined(ways.values.map { it.render })) + if (of.isEmpty()) "" else " | the system says: $of"
+        each + " | RenderThread " + RenderWatch.joined(ways.values.map { it.render }).let { RenderWatch.shares(it) + RenderWatch.others(it) } + if (of.isEmpty()) "" else " | the system says: $of"
     }
 
     /** What [condition]'s ways came to: refreshes missed, %, and the RenderThread's ms a frame; null: no frame of it. */
@@ -787,8 +817,8 @@ object FrameStats {
     /** One line for the self test's list and the feedback report: slow frames and the frame times. */
     @JvmStatic fun shortLine(): String = synchronized(lock) {
         if (frames == 0) return "no frames recorded" + if (!enabled) " (release build)" else ""
-        String.format(Locale.US, "slow frames %.1f%% of %d, frame ms p50 %.1f / p95 %.1f / p99 %.1f (%.0f Hz)",
-            100f * janky / frames, frames, pct(0.5), pct(0.95), pct(0.99), refreshHz)
+        String.format(Locale.US, "slow frames %.1f%% of %d, frame ms p50 %.1f / p90 %.1f / p95 %.1f / p99 %.1f (%.0f Hz)",
+            100f * janky / frames, frames, pct(0.5), pct(0.9), pct(0.95), pct(0.99), refreshHz)
     }
 
     /**
@@ -799,7 +829,7 @@ object FrameStats {
         val sb = StringBuilder(shortLine()).append('\n')
         if (frames == 0) return sb.toString()
         val secs = (nowMs() - since) / 1000
-        sb.append(PhoneHeat.warning()).append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line()).append(DrawnBy.line()).append(GraphicsCheck.lines()).append(Conditions.lines()).append(groundLine())
+        sb.append(PhoneHeat.warning()).append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line()).append(FirstWays.lines()).append(Startup.recordLine()).append(DrawnBy.line()).append(GraphicsCheck.lines()).append(Conditions.lines()).append(groundLine())
         sb.append("recorded over ").append(secs).append(" s, ").append(dropped).append(" not measured\n")
         if (janky > 0) {
             sb.append("slow frames, avg ms:")
@@ -810,7 +840,7 @@ object FrameStats {
         sb.append(movesLine()).append(WayTrial.lines()).append(withoutLine()).append('\n').append(WebPages.line()).append('\n')
             .append(com.oneuibook.siren.next.look.Moving.line()).append('\n')
         sb.append(pageLines())
-        sb.append(lyricsLine()).append('\n').append(rasterLine()).append('\n')
+        sb.append(lyricsLine()).append('\n').append(rasterLine()).append('\n').append(CoverMirror.line())
         sb.append(LyricsProbe.line()).append('\n').append(MainStacks.lines())
         if (sec.isNotEmpty()) {
             sb.append("sections (avg ms, max ms, ms in slow frames):\n")
@@ -835,16 +865,17 @@ object FrameStats {
         val sb = StringBuilder()
         val secs = (nowMs() - since) / 1000
         sb.append(PhoneHeat.warning()).append("Siren Next frame report ").append(BuildConfig.VERSION_NAME).append(' ').append(android.os.Build.MODEL)
-            .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n").append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line()).append(DrawnBy.line()).append(GraphicsCheck.lines())
+            .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n").append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line()).append(FirstWays.lines()).append(Startup.recordLine()).append(DrawnBy.line()).append(GraphicsCheck.lines())
             .append(Conditions.lines()).append(SystemJank.head()).append(groundLine())
         if (frames > 0) sb.append("frames=").append(frames).append(" janky=").append(janky)
             .append(String.format(Locale.US, " (%.1f%%)", 100f * janky / frames)).append(" listenerDropped=").append(dropped)
             .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms")
+            .append(String.format(Locale.US, " frameMs p50=%.1f p90=%.1f p95=%.1f p99=%.1f", pct(0.5), pct(0.9), pct(0.95), pct(0.99)))
             .append(" pregenNow=").append(com.oneuibook.siren.next.pregen.Pregen.running).append(" jankyWhilePregen=").append(jankyPregen).append('\n')
         sb.append(movesLine()).append(WayTrial.lines()).append(withoutLine()).append('\n').append(WebPages.line(reset)).append('\n')
             .append(com.oneuibook.siren.next.look.Moving.line(reset)).append('\n')
         sb.append(pageLines())
-        sb.append(rasterLine()).append('\n').append(lyricsLine(reset)).append('\n')
+        sb.append(rasterLine()).append('\n').append(lyricsLine(reset)).append('\n').append(CoverMirror.line())
         sb.append(LyricsProbe.line()).append('\n').append(OffScreen.line())
         sb.append(MainStacks.lines(reset))
         sb.append("total ms histogram:")
@@ -878,7 +909,7 @@ object FrameStats {
             frames = 0; janky = 0; jankyPregen = 0; dropped = 0; deadlineSum = 0
             hist.fill(0); fine.fill(0); phase.fill(0)
             sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear(); pages.clear(); moveSums.clear(); moves.clear(); had.fill(null)
-            things.clear(); loose.clear(); PhoneHeat.reset(); PhoneMemory.reset(); SystemJank.reset(); Conditions.reset(); OffScreen.reset(); WayTrial.reset(); GraphicsCheck.reset()
+            things.clear(); loose.clear(); PhoneHeat.reset(); PhoneMemory.reset(); SystemJank.reset(); Conditions.reset(); OffScreen.reset(); WayTrial.reset(); GraphicsCheck.reset(); CoverMirror.reset()
         }
         sb.toString()
     }

@@ -126,11 +126,12 @@ private fun near(v: Float) = Math.round(v * 64f) / 64f
 
 /** What the album side lies on (look/Stage.drawBed, old drawFlipBed): the cover's deep blur, darkened, over [modifier]'s box. */
 @Composable
-fun FlipBed(art: Art?, modifier: Modifier = Modifier.fillMaxSize(),
-            /** 3.7.2: the player's own, made ready while the long press counts ([Stage.warmBed]), so the first frame has it. */
-            stage: Stage = remember { Stage { } }) {
+fun FlipBed(art: Art?, modifier: Modifier = Modifier.fillMaxSize()) {
+    var tick by remember { mutableIntStateOf(0) }
+    val stage = remember { Stage { tick++ } }
     val r = remember { RectF() }
     Canvas(modifier) {
+        tick
         val a = art ?: return@Canvas
         r.set(0f, 0f, size.width, size.height)
         drawIntoCanvas { stage.drawBed(it.androidCanvas, a.cover, r) }

@@ -24,7 +24,7 @@ impl Desk {
         let shown = pair::make_code();
         self.last_pair += 1;
         let no = self.last_pair;
-        let door = Door::open().ok();
+        let door = Door::open(0).ok();
         self.pair = Some((no, door.clone()));
         self.pairing = Pairing::Showing {
             code: shown.clone(),
@@ -38,7 +38,7 @@ impl Desk {
         let me = self.me.clone();
         let host = move || {
             let ok = door.is_some_and(|d| {
-                let s = d.accept();
+                let s = d.accept().map(|(s, _)| s);
                 // (one try: no other device can use the code while this one does, or after it)
                 d.shut();
                 s.is_some_and(|mut s| slow(&s).is_ok() && pair::host(&mut s, &shown, &secret).is_ok())

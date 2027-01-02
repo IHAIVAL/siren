@@ -24,6 +24,19 @@ class DissolveTest {
         }
     }
 
+    /** docs/FULL_SPEC_PLAN.md F1: it runs its whole length, straight, and the frame record has it by its style. */
+    @Test fun aSongsChangeIsInTheRecord() {
+        val dv = Dissolve(null, null, null, 1f, false)
+        var t = 0L; var half = 0f
+        val frames = object : androidx.compose.runtime.MonotonicFrameClock {
+            override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R { kotlinx.coroutines.yield(); val r = onFrame(t); if (t == 200_000_000L) half = dv.k.value; t += 10_000_000L; return r }
+        }
+        kotlinx.coroutines.runBlocking(frames) { dv.run() }
+        assertEquals(0.5f, half, 0.03f); assertEquals(1f, dv.k.value, 0f); assertTrue("$t", t in 400_000_000L..430_000_000L)
+        val l = com.oneuibook.siren.next.ci.FrameStats.movesLine()
+        assertTrue(l, "  song change, fade x1: " in l)
+    }
+
     @Test fun onlyChangesWithoutASlide() {
         assertTrue(Dissolve.wanted(slid = false, hadSong = true, leavingArt = true, incomingArt = true, open = true, animations = true))
         assertFalse("a slide", Dissolve.wanted(true, true, true, true, true, true))

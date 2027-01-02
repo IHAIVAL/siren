@@ -35,6 +35,9 @@ import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseHost
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.ItemSheets
+import com.oneuibook.siren.next.browse.KeysSettle
+import com.oneuibook.siren.next.browse.keysRoot
+import com.oneuibook.siren.next.browse.keysTo
 import com.oneuibook.siren.next.browse.openArtist
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowKind
@@ -197,7 +200,8 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
 
     androidx.compose.runtime.CompositionLocalProvider(LocalMenus provides menus, com.oneuibook.siren.next.browse.LocalLook provides look,
         com.oneuibook.siren.next.browse.LocalBrowseActions provides actions) {
-    BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus)) {
+    BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus).keysRoot()) {
+        KeysSettle()
         val bars = WindowInsets.systemBars
         val display = activity.windowManager.maximumWindowMetrics.bounds
         val (long, short) = WindowKind.display(maxWidth.value, maxHeight.value,
@@ -223,6 +227,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         val win = WindowKind.settled(measured, held[0]).also { held[0] = WindowKind.Held(it) }
         val kind = WindowKind.of(win)
         split = kind.split
+        com.oneuibook.siren.next.ci.WindowWatch(win, kind, if (given == null) display.width() > display.height() else win.w > win.h, motion)
         // (what a frame record says of the window it was taken in)
         androidx.compose.runtime.DisposableEffect(win.w, win.h, kind) {
             com.oneuibook.siren.next.ci.Conditions.window = {
@@ -273,9 +278,9 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                 override fun output() = pm.output()
                 override fun quality() = pm.sound()
                 // (3.6.4: the volume bar, PlayerVolume)
-                override fun volume() = com.oneuibook.siren.next.playback.PlayerVolume.level(app, app.store.value.output, app.spotify.remoteVolume)
+                override fun volume() = com.oneuibook.siren.next.playback.PlayerVolume.level(app)
                 override fun setVolume(v: Float, done: Boolean) =
-                    com.oneuibook.siren.next.playback.PlayerVolume.set(app, app.store.value.output, v, done) { p, d -> app.spotify.setRemoteVolume(p, d) }
+                    com.oneuibook.siren.next.playback.PlayerVolume.set(app, v, done)
                 override fun artist() {
                     // (old goArtist + leaveForPage: the artist's page; the player makes room for it)
                     // (3.16.0: a file's artist is the phone's page of them)
@@ -333,7 +338,8 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         val appBack = rememberHazeState()
         // (the column a foldable's user has open over a page shuts for a finger beside that too, and that does there what it does)
         val drawer = column?.fold?.takeIf { it.leaves }
-        Box(Modifier.fillMaxSize().glassSource(appBack).then(if (drawer == null) Modifier else Modifier.pointerInput(drawer, win) { awaitEachGesture {
+        // (a keyboard is at what stands over the app, not at what is under it)
+        Box(Modifier.fillMaxSize().keysTo { !menus.open && !app.lossless.setup }.glassSource(appBack).then(if (drawer == null) Modifier else Modifier.pointerInput(drawer, win) { awaitEachGesture {
             val at = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
             if (drawer.over && (at.x > drawer.edge * density || at.y > size.height - com.oneuibook.siren.next.ui.PlayBar.room(win) * density)) drawer.shut()
         } })) {

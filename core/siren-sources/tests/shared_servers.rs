@@ -61,6 +61,10 @@ impl Shell for App {
         self.stamps.lock().unwrap().push(at);
     }
 
+    fn stamp_of(&self, _: &str) -> i64 {
+        self.stamps.lock().unwrap().last().map_or(0, |at| at.abs())
+    }
+
     fn run(&self, _: Lane, _: Job) {}
 
     fn now(&self) -> i64 {
@@ -118,21 +122,43 @@ impl Shell for App {
     fn ready(&self) {}
 }
 
+fn nas() -> Server {
+    Server {
+        id: "0a1b2c3d".into(),
+        kind: "smb".into(),
+        host: "nas".into(),
+        port: 445,
+        ..Server::default()
+    }
+}
+
+/// Another device's clock runs ahead: what is changed here after hearing of its change is the last word all the same.
+#[test]
+fn a_server_changed_here_after_one_from_a_clock_that_runs_ahead_wins() {
+    let dir = std::env::temp_dir().join(format!("siren-ahead-{}", std::process::id()));
+    let app = Arc::new(App::default());
+    let music = Music::new(app.clone(), &dir.join("files"), &dir.join("cache"));
+    assert!(app.music.set(music.clone()).is_ok());
+    let taken_away = || app.hand.lock().unwrap().take().unwrap().join().unwrap();
+
+    music.put_shared(nas(), 9_000_000);
+    taken_away();
+    assert!(music.save(&nas(), Some("")));
+    taken_away();
+
+    let stamps = app.stamps.lock().unwrap();
+    assert_eq!(*stamps, [9_000_000, -9_000_001, 9_000_002, -9_000_003]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn a_server_taken_away_while_it_was_still_coming_is_gone_for_the_others_too() {
     let dir = std::env::temp_dir().join(format!("siren-shared-{}", std::process::id()));
     let app = Arc::new(App::default());
     let music = Music::new(app.clone(), &dir.join("files"), &dir.join("cache"));
     assert!(app.music.set(music.clone()).is_ok());
-    let nas = Server {
-        id: "0a1b2c3d".into(),
-        kind: "smb".into(),
-        host: "nas".into(),
-        port: 445,
-        ..Server::default()
-    };
 
-    music.put_shared(nas, 1_000);
+    music.put_shared(nas(), 1_000);
     app.hand.lock().unwrap().take().unwrap().join().unwrap();
 
     assert!(app.kept.lock().unwrap().is_empty());

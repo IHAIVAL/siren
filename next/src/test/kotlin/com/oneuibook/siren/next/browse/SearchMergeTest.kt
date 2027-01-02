@@ -179,4 +179,35 @@ class SearchMergeTest {
         println("merge, median: 3000 files + 8 $spotify ms; 8 + 40 $far ms; 3000 files + 8 + 40 $all ms")
         assertTrue("$all", all < 3000)
     }
+
+    private fun artist(src: Source, id: String, name: String) = Hit(src, BrowseItem("artist", id, (if (src == Source.YTM) "ytm:" else "spotify:artist:") + id, name), SearchKind.ARTISTS)
+    private fun album(src: Source, id: String, title: String, by: String = "Vaundy", year: String = "2020", type: String = "album") =
+        Hit(src, BrowseItem("album", id, (if (src == Source.YTM) "ytm:" else "spotify:album:") + id, title, if (src == Source.YTM) "앨범 • $by • $year" else by, artistName = by, releaseDate = year, albumType = type), SearchKind.ALBUMS)
+    /** One song both have, by [sArtist] on [sAlbum] there and [yArtist] on [yAlbum] here. */
+    private fun shared(sArtist: String, yArtist: String, sAlbum: String = "", yAlbum: String = ""): List<List<Hit>> = SearchMerge.of(listOf(
+        Found.songs(Source.SPOTIFY, listOf(track("1", "踊り子").copy(artistUri = "spotify:artist:$sArtist", albumUri = if (sAlbum.isEmpty()) "" else "spotify:album:$sAlbum"))),
+        Found.ytm(listOf(yt("a", "踊り子").copy(artistId = yArtist, albumId = yAlbum)), SearchKind.SONGS)))
+
+    @Test fun anArtistTwoSourcesSurelyHaveIsOneCard() {
+        val lists = listOf(listOf(artist(Source.SPOTIFY, "v", "Vaundy"), artist(Source.SPOTIFY, "w", "Vaundy")), listOf(artist(Source.YTM, "UCv", "VAUNDY"), artist(Source.YTM, "UCx", "Other")))
+        val one = SearchMerge.cards(lists, shared("v", "UCv"))
+        assertEquals("the one the shared song is by, not the other of that name", listOf(listOf(Source.SPOTIFY, Source.YTM), listOf(Source.SPOTIFY)), one[0].map { it.marks })
+        assertEquals(listOf("Other"), one[1].map { it.item.title })
+        assertSame("a tap opens the first source's", one[0][0], one[0][0].plays)
+        assertEquals("no song ties them: a name is not enough", lists.map { it.size }, SearchMerge.cards(lists, listOf(emptyList(), emptyList())).map { it.size })
+        assertEquals("the shared song is another's", lists.map { it.size }, SearchMerge.cards(lists, shared("z", "UCz")).map { it.size })
+    }
+
+    @Test fun anAlbumTwoSourcesSurelyHaveIsOneCard() {
+        val none = listOf(emptyList<Hit>(), emptyList())
+        fun left(a: List<Hit>, b: List<Hit>, songs: List<List<Hit>> = none) = SearchMerge.cards(listOf(a, b), songs).map { it.size }
+        val a = album(Source.SPOTIFY, "a1", "strobo"); val y = album(Source.YTM, "MPy1", "strobo")
+        assertEquals("name, artist, year and kind", listOf(1, 0), left(listOf(a), listOf(y)))
+        assertEquals("another year", listOf(1, 1), left(listOf(a), listOf(album(Source.YTM, "MPy1", "strobo", year = "2022"))))
+        assertEquals("another artist", listOf(1, 1), left(listOf(a), listOf(album(Source.YTM, "MPy1", "strobo", by = "Other"))))
+        assertEquals("the single of that name", listOf(1, 1), left(listOf(a), listOf(album(Source.YTM, "MPy1", "strobo", type = "single"))))
+        assertEquals("two of that name: which it is, is not sure", listOf(2, 1), left(listOf(a, album(Source.SPOTIFY, "a2", "strobo")), listOf(y)))
+        assertEquals("a longer name", listOf(1, 1), left(listOf(a), listOf(album(Source.YTM, "MPy1", "strobo+"))))
+        assertEquals("a song on both says so, whatever the year", listOf(1, 0), left(listOf(a), listOf(album(Source.YTM, "MPy1", "strobo", year = "2022")), shared("v", "UCv", "a1", "MPy1")))
+    }
 }

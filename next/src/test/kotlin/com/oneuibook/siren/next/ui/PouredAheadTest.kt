@@ -82,6 +82,7 @@ class PouredAheadTest : PlayerRig() {
         fun way(what: String, run: () -> Unit) {
             rest()
             com.oneuibook.siren.next.look.Poured.clear(); Stage.pouredHere.set(0)
+            val softs = com.oneuibook.siren.next.look.Softs; softs.clear(); softs.reset()
             val bare0 = Stage.pouredBare.get(); var bare = bare0; val late = Stage.pouredLate.get(); val without = ArrayList<String>()
             run()
             repeat(70) { f ->
@@ -94,6 +95,7 @@ class PouredAheadTest : PlayerRig() {
             println("PouredAheadTest $name $what: ${Stage.pouredHere.get()} blurred while drawing, ${Stage.pouredLate.get() - late} late, frames with none there $without")
             // (a few ms on the worker: one or two drawings at the start of the way, where the page is all but unseen)
             if (wasBare > 4) wrong += "$what: $wasBare drawings with no page at all"
+            if (softs.here != 0) wrong += "$what: ${softs.here} of the cover's other blurs on the main thread"
             if (Stage.pouredHere.get() != 0) wrong += "$what: ${Stage.pouredHere.get()}"
         }
         way("lyrics open") { motion.toggleLyrics() }

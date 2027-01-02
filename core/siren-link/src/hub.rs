@@ -1,18 +1,21 @@
 //! The group's talk, whatever carries it: who is there, sealing and opening every message, dropping what is not the
 //! group's or comes again. The carrier brings what came and carries out what [`Out`] says.
 //!
-//! A frame is the sender's device id (one byte of length, then the id) and the sealed box.
+//! A frame is the sender's device id (one byte of length, then the id) and the sealed box ([`crate::seal`]). Each side says
+//! `here` as its first word. When the other's has random bytes (`r`), that only tells this connection's keys: who is there
+//! counts once it is said again with them, for the first word may be one that somebody on the Wi-Fi recorded.
 
 use crate::acct;
 use crate::random;
-use crate::seal::{Replay, Seal};
+use crate::seal::{FIRST, Replay, Seal, Talk, in_time};
 use crate::wire::{
-    ACCT, ACCT_DONE, CMD, DIG, DOC, DOC_PIECE, Friend, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer, STATE,
-    Session, TAKE, WANT, WATCH, valid_id,
+    ACCT, ACCT_DONE, ASK, CMD, DIG, DOC, DOC_PIECE, Friend, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer,
+    Piece, SONGS, STATE, Session, Stamp, TAKE, WANT, WATCH, WENT, valid_id,
 };
 use siren_text::json::{Object, Value, object};
-use siren_text::web::mime_base64;
+use siren_text::web::{base64, mime_base64};
 use siren_text::{take, units};
+use std::collections::HashSet;
 
 const PING: &str = "ping";
 /// Every so often each device hears a word, so that a way that died without closing is found.
@@ -33,13 +36,19 @@ pub enum Out {
     Close(Way),
     /// The devices in reach are others now, or say something else of themselves.
     Peers,
+    /// The way to this device is a new one, maybe in place of one that only this end still had: what it was told before may be
+    /// forgotten there.
+    NewWay(String),
+    /// This device of the group is not heard, its clock being so far (ms) ahead of this one's, or behind: one with an older
+    /// Siren, for the others the clocks don't matter. Once for each, until it is in reach.
+    Clock(String, i64),
     Heard(Box<Heard>),
 }
 
 /// What another device said, or that it is there no more.
 #[derive(Debug, PartialEq)]
 pub enum Heard {
-    /// `hid`: the hand-over's id, to be answered with `got` ("" from a remote's own new play).
+    /// `hid`: the hand-over's id, to be answered with `got` ("" from an older version's remote, for its own new play).
     Take {
         from: Peer,
         session: Session,
@@ -51,6 +60,12 @@ pub enum Heard {
         from: Peer,
         hid: String,
     },
+    /// What it answered `hid` for plays there, or does not (`ok`).
+    Went {
+        from: Peer,
+        hid: String,
+        ok: bool,
+    },
     Hand {
         from: Peer,
         to: String,
@@ -59,6 +74,19 @@ pub enum Heard {
     State {
         from: Peer,
         session: Session,
+        stamp: Stamp,
+    },
+    /// It wants `n` songs of this device's queue `q`, from the `at`-th on.
+    Ask {
+        from: Peer,
+        q: String,
+        at: usize,
+        n: usize,
+    },
+    /// Songs of its queue; none: it does not know that queue any more.
+    Songs {
+        from: Peer,
+        piece: Piece,
     },
     Watch {
         from: Peer,
@@ -68,6 +96,8 @@ pub enum Heard {
         from: Peer,
         cmd: String,
         arg: i64,
+        /// Counts up with that device's buttons; 0: an older one does not say.
+        n: i64,
         /// For the Spotify player alone ([`crate::wire`]).
         spotify: bool,
     },
@@ -106,6 +136,10 @@ pub enum Heard {
 
 struct Line {
     way: Way,
+    /// The random bytes of this side's first word.
+    mine: [u8; FIRST],
+    /// Once the other side's are known; none with an older Siren.
+    talk: Option<Talk>,
     peer: Option<Peer>,
     heard_at: i64,
 }
@@ -115,6 +149,8 @@ pub struct Hub {
     seal: Seal,
     lines: Vec<Line>,
     replay: Replay,
+    /// The devices said to have another time.
+    off: HashSet<String>,
     me: Peer,
     peers: Vec<Peer>,
     out: Vec<Out>,
@@ -127,6 +163,7 @@ impl Hub {
             seal,
             lines: Vec::new(),
             replay: Replay::default(),
+            off: HashSet::new(),
             me: Peer {
                 id: my_id.to_owned(),
                 form: "PHONE".into(),
@@ -189,6 +226,8 @@ impl Hub {
     pub fn opened(&mut self, way: Way, now: i64) {
         self.lines.push(Line {
             way,
+            mine: random(),
+            talk: None,
             peer: None,
             heard_at: now,
         });
@@ -220,12 +259,30 @@ impl Hub {
         if !valid_id(from) || from == self.my_id {
             return None;
         }
-        let plain = self.seal.open(from, sealed)?;
+        let line = &mut self.lines[at];
+        let of_this_way = line.talk.is_some();
+        let plain = match &mut line.talk {
+            Some(t) => Some(t).filter(|t| t.other() == from)?.open(sealed)?,
+            None => self.seal.open(from, sealed)?,
+        };
         let o = object(&String::from_utf8_lossy(&plain)).ok()?;
-        if !self.replay.fresh(o.long("mid", 0), o.long("ts", 0), now) {
-            return None;
+        let (kind, sent) = (o.text("k"), o.long("ts", 0));
+        if !of_this_way {
+            if kind == HERE && o.has("r") {
+                let theirs = mime_base64(&o.text("r")).and_then(|r| r.try_into().ok());
+                let theirs = theirs.filter(|_| line.peer.is_none())?;
+                line.talk = Some(self.seal.talk((&self.my_id, &line.mine), (from, &theirs)));
+                self.say(way, HERE, Object::new().put("p", self.me.json(now)), now);
+                return None;
+            }
+            if !in_time(sent, now) {
+                self.other_time(way, from, sent - now);
+                return None;
+            }
+            if !self.replay.fresh(o.long("mid", 0), sent, now) {
+                return None;
+            }
         }
-        let kind = o.text("k");
         if kind == HERE {
             let p = o.child("p").and_then(Peer::read).filter(|p| p.id == from)?;
             self.here(at, p, now);
@@ -234,7 +291,7 @@ impl Hub {
         let line = &mut self.lines[at];
         let from = line.peer.clone().filter(|p| p.id == from)?;
         line.heard_at = now;
-        let session = || o.child("s").and_then(Session::read);
+        let session = || Some(o.child("s").and_then(Session::read)?.came(sent, now));
         let short = |name: &str| take(&o.text(name), 32).to_owned();
         Some(match &*kind {
             TAKE => Heard::Take {
@@ -248,6 +305,11 @@ impl Hub {
                 from,
                 hid: Some(short("hid")).filter(|h| !h.is_empty())?,
             },
+            WENT => Heard::Went {
+                from,
+                hid: Some(short("hid")).filter(|h| !h.is_empty())?,
+                ok: o.bool("ok", true),
+            },
             HAND => Heard::Hand {
                 from,
                 to: Some(o.text("to")).filter(|t| valid_id(t))?,
@@ -256,6 +318,17 @@ impl Hub {
             STATE => Heard::State {
                 from,
                 session: session()?,
+                stamp: Stamp::read(&o),
+            },
+            ASK => Heard::Ask {
+                from,
+                q: Some(short("q")).filter(|q| !q.is_empty())?,
+                at: usize::try_from(o.int("from", 0)).ok()?,
+                n: usize::try_from(o.int("count", 0)).ok()?,
+            },
+            SONGS => Heard::Songs {
+                from,
+                piece: Piece::read(&o)?,
             },
             WATCH => Heard::Watch {
                 from,
@@ -265,6 +338,7 @@ impl Hub {
                 from,
                 cmd: o.text("c"),
                 arg: o.long("arg", 0),
+                n: o.long("n", 0),
                 spotify: o.bool("spotify", false),
             },
             LANE => Heard::Lane {
@@ -299,6 +373,14 @@ impl Hub {
         })
     }
 
+    /// A word of `from` came on `way` from another time. Not when it is heard on another way: then somebody on the Wi-Fi sends
+    /// again what it said once.
+    fn other_time(&mut self, way: Way, from: &str, by: i64) {
+        if !self.lines.iter().any(|l| l.way != way && l.is_to(from)) && self.off.insert(from.to_owned()) {
+            self.out.push(Out::Clock(from.to_owned(), by));
+        }
+    }
+
     fn here(&mut self, at: usize, mut p: Peer, now: i64) {
         let id = p.id.clone();
         // (its place is where the song is now)
@@ -314,6 +396,8 @@ impl Hub {
             for old in self.lines.extract_if(.., |l| l.way != way && l.is_to(&id)) {
                 self.out.push(Out::Close(old.way));
             }
+            self.off.remove(&id);
+            self.out.push(Out::NewWay(id));
         }
         self.publish();
     }
@@ -331,20 +415,38 @@ impl Hub {
         self.send(to, GOT, Object::new().put("hid", hid), now)
     }
 
+    pub fn went(&mut self, to: &str, hid: &str, ok: bool, now: i64) -> bool {
+        self.send(to, WENT, Object::new().put("hid", hid).put("ok", ok), now)
+    }
+
     pub fn hand_to(&mut self, to: &str, target: &str, done: bool, now: i64) -> bool {
         self.send(to, HAND, Object::new().put("to", target).put("done", done), now)
     }
 
-    pub fn state(&mut self, to: &str, s: &Session, now: i64) -> bool {
-        self.send(to, STATE, Object::new().put("s", s.json()), now)
+    pub fn state(&mut self, to: &str, s: &Session, stamp: &Stamp, now: i64) -> bool {
+        self.send(to, STATE, stamp.on(Object::new().put("s", s.json())), now)
+    }
+
+    pub fn ask(&mut self, to: &str, q: &str, from: usize, n: usize, now: i64) -> bool {
+        let body = Object::new()
+            .put("q", q)
+            .put("from", from as i64)
+            .put("count", n as i64);
+        self.send(to, ASK, body, now)
+    }
+
+    pub fn songs(&mut self, to: &str, p: &Piece, now: i64) -> bool {
+        self.send(to, SONGS, p.json(), now)
     }
 
     pub fn watch(&mut self, to: &str, on: bool, now: i64) -> bool {
         self.send(to, WATCH, Object::new().put("on", on), now)
     }
 
-    pub fn cmd(&mut self, to: &str, cmd: &str, arg: i64, now: i64) -> bool {
-        self.send(to, CMD, Object::new().put("c", cmd).put("arg", arg), now)
+    /// `n`: the number of the button, 0 for what is none.
+    pub fn cmd(&mut self, to: &str, cmd: &str, arg: i64, n: i64, now: i64) -> bool {
+        let body = Object::new().put("c", cmd).put("arg", arg).put_if(n != 0, "n", n);
+        self.send(to, CMD, body, now)
     }
 
     /// A button for the Spotify player of `to`.
@@ -396,13 +498,21 @@ impl Hub {
     }
 
     fn say(&mut self, way: Way, kind: &str, body: Object, now: i64) {
-        let said: Value = body
-            .put("k", kind)
-            .put("ts", now)
-            .put("mid", i64::from_le_bytes(random()))
-            .into();
+        let Some(line) = self.lines.iter_mut().find(|l| l.way == way) else {
+            return;
+        };
+        let body = body.put("k", kind).put("ts", now);
+        let sealed = match &mut line.talk {
+            Some(t) => t.seal(Value::from(body).written().as_bytes()),
+            None => {
+                // (every `here` to an older Siren has them too: a newer one that hears it again then knows better)
+                let said = body
+                    .put("mid", i64::from_le_bytes(random()))
+                    .put_if(kind == HERE, "r", base64(&line.mine));
+                self.seal.seal(&self.my_id, Value::from(said).written().as_bytes())
+            }
+        };
         let id = self.my_id.as_bytes();
-        let sealed = self.seal.seal(&self.my_id, said.written().as_bytes());
         let frame = [&[id.len() as u8], id, &sealed].concat();
         self.out.push(Out::Frame(way, frame));
     }
@@ -425,5 +535,104 @@ impl Hub {
 impl Line {
     fn is_to(&self, id: &str) -> bool {
         self.peer.as_ref().is_some_and(|p| p.id == id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::wire::{Owner, Song};
+
+    const NOW: i64 = 1_700_000_000_000;
+    const WAY: Way = 1;
+
+    fn hub(id: &str) -> Hub {
+        Hub::new(id, Seal::new(&[7; 32], "group"))
+    }
+
+    /// What `h` says, each word as it goes over the way.
+    fn frames(h: &mut Hub) -> Vec<Vec<u8>> {
+        let of = |o| if let Out::Frame(_, f) = o { Some(f) } else { None };
+        h.out().into_iter().filter_map(of).collect()
+    }
+
+    /// Two hubs on one way, the clock of the second `skew` ahead of the first's.
+    fn two(skew: i64) -> (Hub, Hub) {
+        let (mut a, mut b) = (hub("phonephone"), hub("tabtabtab1"));
+        a.opened(WAY, NOW);
+        b.opened(WAY, NOW + skew);
+        loop {
+            let (of_a, of_b) = (frames(&mut a), frames(&mut b));
+            if of_a.is_empty() && of_b.is_empty() {
+                return (a, b);
+            }
+            of_b.iter().for_each(|f| a.received(WAY, f, NOW));
+            of_a.iter().for_each(|f| b.received(WAY, f, NOW + skew));
+        }
+    }
+
+    fn song(at_ms: i64) -> Session {
+        let song = Song {
+            src: "ytm".into(),
+            id: "abcdefghijk".into(),
+            ..Song::default()
+        };
+        Session {
+            id: String::new(),
+            owner: Owner::Device,
+            kind: String::new(),
+            name: String::new(),
+            place: String::new(),
+            art: String::new(),
+            playlist: String::new(),
+            songs: vec![song],
+            index: 0,
+            picked: Vec::new(),
+            whole: None,
+            position_ms: 30_000,
+            playing: true,
+            shuffle: false,
+            repeat: "off".into(),
+            at_ms,
+            radio: false,
+            device: "phonephone".into(),
+            quality: None,
+            volume: -1,
+        }
+    }
+
+    #[test]
+    fn a_place_is_as_old_as_it_was_when_it_was_sent() {
+        for skew in [0, 40_000, -40_000, 86_400_000] {
+            let (mut a, mut b) = two(skew);
+            let now = NOW + skew + 250;
+            for (at, there) in [
+                (NOW - 7_000, now - 7_000),
+                (NOW, now),
+                // (no place runs on from a time to come, nor longer than any song)
+                (NOW + 5_000, now),
+                (1, now - 6 * 3_600_000),
+                // (the place does not run on)
+                (0, 0),
+            ] {
+                a.take("tabtabtab1", &song(at), false, "hid", true, NOW);
+                a.state("tabtabtab1", &song(at), &Stamp::default(), NOW);
+                for f in frames(&mut a) {
+                    b.received(WAY, &f, now);
+                }
+                let heard: Vec<i64> = b
+                    .out()
+                    .into_iter()
+                    .map(|o| match o {
+                        Out::Heard(h) => match *h {
+                            Heard::Take { session, .. } | Heard::State { session, .. } => session.at_ms,
+                            h => panic!("{h:?}"),
+                        },
+                        o => panic!("{o:?}"),
+                    })
+                    .collect();
+                assert_eq!(heard, [there, there], "{skew}, {at}");
+            }
+        }
     }
 }
