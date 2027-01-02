@@ -161,6 +161,7 @@ abstract class FlipShrink(private val clip: Boolean, /** The clip a moving cover
             out += Shot(what, fk, f, b)
         }
         fun ev(a: Int, t: Long, x: Float, y: Float) = view.dispatchTouchEvent(MotionEvent.obtain(t, SystemClock.uptimeMillis(), a, x * d, y * d, 0))
+        com.oneuibook.siren.next.look.Softs.reset()
         shoot("rest")
         val at = drive.pane()!!
         val cover = out[0].flight!!.cover.offset(at.l, at.t)
@@ -186,6 +187,8 @@ abstract class FlipShrink(private val clip: Boolean, /** The clip a moving cover
         repeat(26) { shoot("back") }
         Frames.run(600)
         shoot("rest again")
+        // (docs/FULL_SPEC_PLAN.md A2b: the whole turn there and back)
+        assertEquals("blurred by a drawing of the turn", 0, com.oneuibook.siren.next.look.Softs.here)
         shots = out
         File("build/outputs/ui-screens").apply { mkdirs() }.let { o ->
             // (the frames side by side, a quarter of their size, for the eye)

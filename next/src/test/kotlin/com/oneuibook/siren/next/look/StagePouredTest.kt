@@ -114,7 +114,11 @@ class StagePouredTest {
         var told = 0
         val one = Stage { told++ }; val two = Stage { told++ }
         background(cover)
+        // (the worker held until both have asked)
+        val go = java.util.concurrent.CountDownLatch(1)
+        Poured.WORK.execute { go.await() }
         repeat(5) { ground(one, cover, at); ground(two, cover, at) }
+        go.countDown()
         assertEquals("blurred by a drawing", 0, Stage.pouredHere.get())
         until { told == 2 }
         assertEquals("made once for both", 1, Stage.pouredMade.get())

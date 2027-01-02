@@ -8,13 +8,11 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
-import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
@@ -38,8 +36,6 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
 
     /** What is kept for one cover. */
     private class Kept {
-        var bg: Bitmap? = null
-        var bgKey = ""
         /** Its backgrounds, for the sizes asked for last (the last used last): where the pane stands, and the ends of its way. */
         val made = ArrayList<Made>(MADE)
         /** The one drawn last: it stays until the one asked for is there. */
@@ -166,23 +162,15 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         } finally { c.restoreToCount(clip) }
     }
 
-    // ---- the cover's deep blur ----
-    private var softBmp: Bitmap? = null
-    private var softFor: Bitmap? = null
+    /** The covers' small pictures on their way for this stage (main thread). */
+    private val softsAsked = HashSet<Pair<Bitmap, String>>(2)
 
-    /** Old soft(): the cover 96px wide, box-blurred (radius 8). */
-    private fun soft(src: Bitmap): Bitmap {
-        if (softFor !== src || softBmp == null) {
-            val small = Blur.downscale(src, Rect(0, 0, src.width, src.height), SOFT_W)
-            val w = small.width; val h = small.height
-            val px = IntArray(w * h)
-            small.getPixels(px, 0, w, 0, 0, w, h)
-            Blur.box3(px, w, h, SOFT_R)
-            Blur.dither(px, w)
-            softBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { setPixels(px, 0, w, 0, 0, w, h) }
-            softFor = src
-        }
-        return softBmp!!
+    /** [src]'s small picture of [kind] ([Softs]); null: it is not there yet, and this is drawn again when it is. */
+    private fun soft(src: Bitmap, kind: String): Bitmap? {
+        Softs.find(src, kind)?.let { return it }
+        if (still || inline) return Softs.make(src, kind, keep = !still)
+        if (softsAsked.add(src to kind)) Softs.ask(src, kind) { b -> main.post { softsAsked.remove(src to kind); if (b != null) changed() } }
+        return null
     }
 
     // ---- what the album side lies on (old drawFlipBed / drawBedImage) ----
@@ -194,21 +182,22 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         colorFilter = android.graphics.ColorMatrixColorFilter(cm)
     }
     private val bedM = Matrix()
+    private var lastBed: Bitmap? = null
     private val softPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
 
-    /** 3.7.2: makes [drawBed]'s blur of [cover] ahead, while the long press counts, so its first frame has it. */
-    fun warmBed(cover: Bitmap) { if (!cover.isRecycled) soft(cover) }
-
-    /** The album side's ground: the cover's deep blur, darkened ([BED_DARK]), over [region] (px), the whole player. */
+    /** The album side's ground: the cover's deep blur, darkened ([BED_DARK]), over [region] (px), the whole player; the one drawn last until this one is there. */
     fun drawBed(c: Canvas, cover: Bitmap, region: RectF) {
         if (cover.isRecycled || region.width() <= 0f || region.height() <= 0f) return
-        val b = soft(cover)
-        val k = max(region.width() / b.width, region.height() / b.height)
-        bedM.setScale(k, k)
-        bedM.postTranslate(region.centerX() - b.width * k / 2f, region.centerY() - b.height * k / 2f)
+        val b = soft(cover, Softs.BED) ?: lastBed
+        lastBed = b
         val sc = c.save()
         c.clipRect(region)
-        c.drawBitmap(b, bedM, bedPaint)
+        if (b != null) {
+            val k = max(region.width() / b.width, region.height() / b.height)
+            bedM.setScale(k, k)
+            bedM.postTranslate(region.centerX() - b.width * k / 2f, region.centerY() - b.height * k / 2f)
+            c.drawBitmap(b, bedM, bedPaint)
+        }
         c.drawColor(BED_DARK)
         c.restoreToCount(sc)
     }
@@ -251,7 +240,7 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
      * The cover's place with the cover gone to the album side (docs/COVER_TURN_PLAN.md 3-2): its own deep blur. The mirror
      * sheet has the cover in its middle, so a second one of it stood there; the stage's plain background there ended in
      * hard lines against the mirror. The mirror is sharp where it meets the cover, so as the cover leaves ([left] 0..1)
-     * the blur also runs out over it, mirrored as it is and fading ([SPILL] of the cover's side): no line at the cover's foot.
+     * the blur also runs out over it, mirrored as it is and fading ([Softs.RUNS_OUT] of the cover's side): no line at the cover's foot.
      * Where a whole picture stood, a video's or a wide cover's, it is that one's place ([edges]). Round a record or a frame the
      * background shows as it is: it leaves nothing behind.
      */
@@ -259,42 +248,23 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         if (cover.isRecycled || lookK > 0.996f) return
         val was = wider ?: cover
         if (left > 0.004f) {
-            val x = edges.width() * SPILL; val y = edges.height() * SPILL
+            val x = edges.width() * Softs.RUNS_OUT; val y = edges.height() * Softs.RUNS_OUT
             spillAt.set(edges.left - x, edges.top - y, edges.right + x, edges.bottom + y)
             softPaint.alpha = (255f * left.coerceAtMost(1f) * (1f - lookK)).roundToInt()
-            c.drawBitmap(spill(was), null, spillAt, softPaint)
+            soft(was, Softs.SPILL)?.let { c.drawBitmap(it, null, spillAt, softPaint) }
         }
         softPaint.alpha = (255f * (1f - lookK)).roundToInt()
-        c.drawBitmap(soft(was), null, edges, softPaint)
+        soft(was, Softs.BED)?.let { c.drawBitmap(it, null, edges, softPaint) }
     }
 
-    private var spillBmp: Bitmap? = null
-    private var spillFor: Bitmap? = null
     private val spillAt = RectF()
-
-    /** [soft] going on past its edges, turned over at each, whole there and gone at [SPILL] of its side. */
-    private fun spill(cover: Bitmap): Bitmap {
-        spillBmp?.let { if (spillFor === cover) return it }
-        val b = soft(cover); val w = b.width; val h = b.height
-        val px = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }
-        val ex = (w * SPILL).roundToInt(); val ey = (h * SPILL).roundToInt(); val ow = w + 2 * ex
-        fun back(i: Int, n: Int) = if (i < 0) -1 - i else if (i >= n) 2 * n - 1 - i else i
-        fun keep(i: Int, n: Int, e: Int): Float {
-            val t = ((if (i < 0) -i else if (i >= n) i - n + 1 else 0) / e.toFloat()).coerceIn(0f, 1f)
-            return 1f - t * t * (3f - 2f * t)
-        }
-        val out = IntArray(ow * (h + 2 * ey)) { o ->
-            val x = o % ow - ex; val y = o / ow - ey
-            ((255f * keep(x, w, ex) * keep(y, h, ey)).roundToInt() shl 24) or (px[back(y, h) * w + back(x, w)] and 0xFFFFFF)
-        }
-        return Bitmap.createBitmap(ow, h + 2 * ey, Bitmap.Config.ARGB_8888).apply { setPixels(out, 0, ow, 0, 0, ow, h + 2 * ey) }
-            .also { spillBmp = it; spillFor = cover }
-    }
 
     // ---- background (drawImmersiveBack0) ----
     private val imm = Paint(Paint.FILTER_BITMAP_FLAG)
     private val immM = Matrix()
     private val scrim = Paint()
+    /** The background drawn last, whichever cover's: it stands for the moment a new cover has neither its own nor its [ground]. */
+    private var stood: Made? = null
 
     private fun back(c: Canvas, cover: Bitmap, k: Float, dark: Boolean) {
         val m = of(cover)
@@ -303,16 +273,19 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         val from = made(m, cover, a?.w ?: rect.width(), a?.h ?: rect.height(), dark)
         val to = if (b == null || b === a) null else made(m, cover, b.w, b.h, dark)
         // (one end's not there yet: the other's; neither: what was drawn last)
-        val one = from ?: to ?: m.last
+        val own = from ?: to ?: m.last
+        val ground = if (own?.fx == null && k > 0.004f) ground(cover) else null
+        val one = own?.takeIf { it.fx != null } ?: stood?.takeIf { ground == null && it.dark == dark }
         val fx = one?.fx
         if (fx == null) {
-            immBg(c, cover, k)
+            if (ground != null) immBg(c, ground, k)
             poured(c, cover, k * pour)
             immDark(c, k)
             return
         }
         val two = to?.takeIf { from != null && t > 0f }
-        m.last = if (two != null && t > 0.5f) two else one
+        if (one === own) m.last = if (two != null && t > 0.5f) two else one
+        stood = one
         bgFx.drawLayers(c, rect, fx, k, one.w, one.h)
         two?.fx?.let { bgFx.drawLayers(c, rect, it, k * t, two.w, two.h) }
         poured(c, cover, k * pour)
@@ -369,7 +342,7 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
             }
             page = Poured.make(src, pouredAt)
             pouredHere.incrementAndGet()
-        }
+        } else pouredHit.incrementAndGet()
         pouredPage = page
         pouredPaint.alpha = (255f * a).roundToInt()
         c.drawBitmap(page.bmp, null, rect, pouredPaint)
@@ -422,13 +395,11 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         return it.takeIf { it.fx != null }
     }
 
-    private fun immBg(c: Canvas, cover: Bitmap, a: Float) {
-        if (a <= 0.004f) return
-        val m = of(cover)
+    /** What stands for [cover]'s background until that is there; until it is there itself, the cover's for another size; null: none yet. */
+    private fun ground(cover: Bitmap): Bitmap? = soft(cover, Softs.ground(rect.width(), rect.height(), density)) ?: Softs.anyGround(cover)
+
+    private fun immBg(c: Canvas, bg: Bitmap, a: Float) {
         val W = max(1f, rect.width()); val H = max(1f, rect.height())
-        val key = "${(max(W, H) / 128f).roundToInt()}"
-        if (m.bg == null || m.bgKey != key) { m.bg = Mirror.background(cover, W, H, density); m.bgKey = key }
-        val bg = m.bg ?: return
         val s = max(W / bg.width, H / bg.height)
         immM.setScale(s, s)
         immM.postTranslate(rect.left + (W - bg.width * s) / 2f, rect.top + (H - bg.height * s) / 2f)
@@ -561,6 +532,8 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
     companion object {
         /** (2.0.3 M3) Poured cover pages blurred since the frame report last read it; and how many of them by a drawing itself, on the main thread. */
         @JvmField val pouredMade = java.util.concurrent.atomic.AtomicInteger()
+        /** Drawings that had their own page. */
+        @JvmField val pouredHit = java.util.concurrent.atomic.AtomicInteger()
         @JvmField val pouredHere = java.util.concurrent.atomic.AtomicInteger()
         /** Drawings that stood in a place without its page: with the cover's pages of other places laid there, and with none at all. */
         @JvmField val pouredLate = java.util.concurrent.atomic.AtomicInteger()
@@ -570,14 +543,9 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         private const val BED_DARK = 0xB8141416.toInt()
         /** Old pourCover: the blurred page ([Poured]) is laid at this alpha. */
         private const val POURED_A = 0.9f
-        /** Old soft(): the album side's bed is the cover this wide, blurred by this radius. */
-        private const val SOFT_W = 96
-        private const val SOFT_R = 8
-        private const val SPILL = 0.3f
         /** Backgrounds kept for one cover: the tablet's four places beside the pages and over them, and one for a window turned. */
         private const val MADE = 5
         /** Build at once on the drawing thread (the unit tests look at a frame right after asking). */
         @JvmField var inline = false
-        private val WORK = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-mirror").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     }
 }
