@@ -36,6 +36,7 @@ class ZnLookTest : PcDrawRig() {
         shot("6s_sound", 2.5f) { ui { app.browse.closeSearch(); app.shell.open(null); app.browse.show(Tab.LIBRARY, listOf(Route.Settings("sound"))) } }
         shot("7_library", 2.5f) { ui { app.browse.closeSearch(); app.shell.open(PanelTab.NOW); app.browse.show(Tab.LIBRARY, emptyList()) } }
         shot("8_explore", 2.5f) { ui { app.browse.closeSearch(); app.shell.open(PanelTab.NOW); app.browse.show(Tab.EXPLORE, emptyList()) } }
+        System.getenv("FS_AT")?.toLongOrNull()?.let { at -> ui { app.play.seek(at) } }
         shot("9_whole", 3f) { ui { app.browse.closeSearch(); app.browse.show(Tab.HOME, emptyList()); app.shell.whole(true) } }
         shot("9x_whole_alone", 2f) { ui { app.browse.closeSearch(); app.browse.show(Tab.HOME, emptyList()); app.shell.whole(true); app.shell.wholeShow(PanelTab.LYRICS) } }
         ui { app.shell.wholeShow(PanelTab.LYRICS) }

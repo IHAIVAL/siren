@@ -474,27 +474,35 @@ private fun FsPlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, w: Fl
     val ch = if (shape < 1f) h else minOf(h, w * 0.64f)
     val cw = ch * shape
     val top = (h - ch) / 2f
-    if (img != null) for (mirrors in listOf(true, false)) Canvas(if (mirrors) Modifier.fillMaxSize().blur(14.dp) else Modifier.fillMaxSize()) {
+    if (img != null) for (layer in 0..3) Canvas(when (layer) { 0 -> Modifier.fillMaxSize().blur(44.dp); 1 -> Modifier.fillMaxSize().blur(12.dp); else -> Modifier.fillMaxSize() }) {
+        val mirrors = layer < 3
         val l = 0f; val t = top.dp.toPx(); val r = cw.dp.toPx(); val b = t + ch.dp.toPx()
         val dst = androidx.compose.ui.unit.IntSize((r - l).roundToInt(), (b - t).roundToInt())
         val at = androidx.compose.ui.unit.IntOffset(0, t.roundToInt())
         fun picture() = drawImage(img, dstOffset = at, dstSize = dst, filterQuality = FilterQuality.High)
-        if (!mirrors) { picture(); return@Canvas }
+        if (!mirrors) return@Canvas
+        if (layer != 0 && false) return@Canvas
         // (its mirror at the right, which melts into the ground)
-        val mw = (r - l) * 0.5f
+        val mw = (r - l) * 0.62f
         val end = Rect(r, t, r + mw, b)
         drawIntoCanvas { it.saveLayer(end, Paint()) }
         clipRect(r, t, r + mw, b) { scale(-1f, 1f, Offset(r, (t + b) / 2f)) { picture() } }
-        drawRect(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.25f to Color.Black.copy(alpha = 0.34f), 0.6f to Color.Black.copy(alpha = 0.08f), 1f to Color.Transparent, startX = r, endX = r + mw), end.topLeft, end.size, blendMode = BlendMode.DstIn)
+        val fade = when (layer) {
+            0 -> arrayOf(0f to Color.Black, 0.18f to Color.Black.copy(alpha = 0.5f), 0.5f to Color.Black.copy(alpha = 0.14f), 1f to Color.Transparent)
+            1 -> arrayOf(0f to Color.Black, 0.07f to Color.Black.copy(alpha = 0.7f), 0.2f to Color.Transparent, 1f to Color.Transparent)
+            else -> arrayOf(0f to Color.Black, 0.02f to Color.Black.copy(alpha = 0.6f), 0.055f to Color.Transparent, 1f to Color.Transparent)
+        }
+        drawRect(Brush.horizontalGradient(*fade, startX = r, endX = r + mw), end.topLeft, end.size, blendMode = BlendMode.DstIn)
         drawIntoCanvas { it.restore() }
         // (and over and under it where the window is higher than the cover, as on the tablet)
-        if (t > 1f) for (up in listOf(true, false)) {
+        if (t > 1f && layer == 1) for (up in listOf(true, false)) {
             val e = if (up) Rect(l, 0f, r, t) else Rect(l, b, r, size.height)
             drawIntoCanvas { it.saveLayer(e, Paint()) }
             clipRect(e.left, e.top, e.right, e.bottom) { scale(1f, -1f, Offset((l + r) / 2f, if (up) t else b)) { picture() } }
             drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = if (up) 0f else 0.6f), 1f to Color.Black.copy(alpha = if (up) 0.6f else 0f), startY = e.top, endY = e.bottom), e.topLeft, e.size, blendMode = BlendMode.DstIn)
             drawIntoCanvas { it.restore() }
         }
+        if (layer == 2) picture()
     }
     val gap = if (w < WholeSpot.SMALL) 32f else 48f
     val end = if (FS_TOUCH) 48f else 32f
@@ -504,7 +512,7 @@ private fun FsPlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, w: Fl
         drawContent()
         val from = if (shown) (h - FS_CTRL - 70f) / h else (h - 110f) / h
         val to = if (shown) (h - FS_CTRL - 6f) / h else 1f
-        drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.06f to Color.Black, from to Color.Black, to to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.07f to Color.Transparent, 0.17f to Color.Black, from to Color.Black, to to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
     }) {
         if (side == PanelTab.QUEUE) QueueView(p, s, Modifier.padding(bottom = 12.dp), now = false) else LyricsSide(p, s, whole = true)
     }
