@@ -83,6 +83,23 @@ class SidePaneShellTest : TabletRig() {
         done()
     }
 
+    /**
+     * (user 2027-01-02 "가사에만 배경이 깔려서 다른 창처럼 나오고 다음 재생은 테두리 컬러랑 같잖아") The lyrics stand on the window's own ground as the queue
+     * does, and nothing of it changes in any frame from the one to the other.
+     */
+    @Test fun theLyricsStandOnTheQueuesGround() {
+        users(); press(queue); settle(1500)
+        val c = card()!!
+        // (its edges, where neither has letters, and the gap beside it)
+        val spots = (1..19).flatMap { i -> val y = c.t + c.h * i / 20f; listOf(c.l + 2f to y, c.r - 2f to y) } + (1..9).map { c.l + c.w * it / 10f to c.t + 1.5f }
+        val ground = look(whole).let { p -> spots.map { (x, y) -> p.at(x, y) } }
+        fun same(what: String) = look(whole).let { p -> spots.forEachIndexed { i, (x, y) -> assertTrue("$what at $x, $y", apart(p.at(x, y), ground[i]) <= 6) } }
+        for (to in listOf(lyrics, queue)) { press(to); repeat(24) { frame(); same("frame $it of the way") }; settle(900); same("there") }
+        press(lyrics); settle(1500)
+        assertTrue("the lyrics are there", pane(SidePane.TAG_LINES) != null)
+        done()
+    }
+
     /** Back closes it, before the pages go back. */
     @Test fun backShutsIt() {
         users()
