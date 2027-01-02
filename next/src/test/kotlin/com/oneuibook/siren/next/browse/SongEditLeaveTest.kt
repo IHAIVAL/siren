@@ -45,7 +45,7 @@ class SongEditLeaveTest : SongEditRig("SPOTIFY_LEAVE_SHOTS", "spotify_leave") {
         m.open(Route.Listing("플레이리스트", "playlists")); m.open(Route.Detail(BrowseItem("playlist", "p9", URI, "드라이브", owner, "https://i.scdn.co/image/p9")))
         show()
     }
-    private fun more() { tap(said("more")); until("the menu") { "공유" in texts() || texts().size > 8 } }
+    private fun more() { tap(said(more)); until("the menu") { "공유" in texts() || texts().size > 8 } }
     private fun mine() = f.sent.count { it.startsWith("GET /me/playlists") }
 
     @Test fun onesOwnIsDeletedOnceItWasAsked() {
