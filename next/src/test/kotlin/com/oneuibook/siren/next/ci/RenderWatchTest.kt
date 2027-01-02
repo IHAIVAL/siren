@@ -79,6 +79,30 @@ class RenderWatchTest {
         assertEquals("    RenderThread: ran 20 of 300 ms, waited for a core 1, slept 279\n    main thread: ran 0 of 300 ms, waited for a core 0\n", RenderWatch.lines(other))
     }
 
+    /**
+     * The record of 2027-01-02: frames of 105 to 190 ms up to 1.4 s after folds and turns, all of it the RenderThread's, and nothing said whether it
+     * worked or waited. It is looked at on past the end of the window's way, in no sum, and a frame is told where it was in its own time.
+     */
+    @Test fun aFrameAfterTheWindowsWayIsToldWhereTheRenderThreadWas() {
+        thread(77, "RenderThread", "100000000 0 9", stat("RenderThread", 10, 20, 500, 1), "running")
+        RenderWatch.tasks = dir
+        RenderWatch.start()
+        val s = RenderWatch.Sum()
+        val t0 = System.nanoTime()
+        RenderWatch.began(s, close = true, tail = 10_000_000_000L)
+        wait("it is looked at") { synchronized(s) { s.looks >= 2 } }
+        RenderWatch.ends(s, System.nanoTime())
+        wait("it is over") { synchronized(s) { s.ways == 1 } }
+        val looks = synchronized(s) { s.looks }; val over = System.nanoTime()
+        wait("looked at after it") { RenderWatch.during(over, System.nanoTime()) != null }
+        assertTrue(RenderWatch.during(over, System.nanoTime())!!.startsWith("running 100 % ("))
+        synchronized(s) { assertEquals("in no sum", looks, s.looks) }
+        assertEquals("before anybody looked", null, RenderWatch.during(t0 - 2_000_000L, t0 - 1_000_000L))
+        // (the next movement ends it)
+        val next = RenderWatch.Sum(); RenderWatch.began(next, close = false); RenderWatch.ends(next, System.nanoTime())
+        wait("the next one's turn") { synchronized(next) { next.ways == 1 } }
+    }
+
     @Test fun whatCannotBeReadIsSaidToBeSo() {
         thread(77, "RenderThread", "100 100 9")
         RenderWatch.tasks = dir

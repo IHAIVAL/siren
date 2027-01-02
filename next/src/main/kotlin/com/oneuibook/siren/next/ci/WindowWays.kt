@@ -108,7 +108,7 @@ internal class WindowWays {
 internal fun WindowWatch(win: WindowSpec, kind: WindowKind, sideways: Boolean, motion: PlayerMotion) {
     if (!FrameStats.enabled) return
     val ways = remember { WindowWays() }
-    val state = remember(motion) { { if (motion.open.value <= 0f) "player shut" else if (motion.lyrics.value > 0f) "lyrics open" else "player open" } }
+    val state = remember(motion, kind.split) { { if (motion.open.value <= 0f) "player shut" else if (motion.lyrics.value > 0f) "lyrics open" else if (kind.split && motion.expand.value < 1f) "player open beside the pages" else "player open over all of it" } }
     ways.seen(WindowWays.Stood(win.w, win.h, win.displayLong * win.density, win.displayShort * win.density, sideways, kind), state)
     LaunchedEffect(ways.changes) {
         if (ways.changes == 0) return@LaunchedEffect

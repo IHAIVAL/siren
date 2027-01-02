@@ -47,7 +47,27 @@ internal object RenderWatch {
         val dark = LinkedHashSet<String>()
     }
 
-    private class Way(val sum: Sum, val close: Boolean) { @Volatile var until = Long.MAX_VALUE }
+    /** [tail]: how long after its end the RenderThread is still looked at for [during], in no sum. */
+    private class Way(val sum: Sum, val close: Boolean, val tail: Long) { @Volatile var until = Long.MAX_VALUE }
+
+    // ---- the last looks with their times, for a frame looked at by itself ([during]; guarded by lookAt) ----
+    private const val LOOKS = 1024
+    private val lookAt = LongArray(LOOKS)
+    private val lookWas = arrayOfNulls<String>(LOOKS)
+    private var lookHead = 0
+    private fun kept(at: Long, place: String) = synchronized(lookAt) { lookAt[lookHead] = at; lookWas[lookHead] = place; lookHead = (lookHead + 1) % LOOKS }
+
+    /**
+     * Where the RenderThread was from [from] to [to] (System.nanoTime), the most first: "ioctl kgsl-3d0 61 %, running 22 % (18 looks)"; null: nobody
+     * looked then. The record of 2027-01-02 had frames of 105 to 190 ms after folds and turns whose time was all the RenderThread's, and not
+     * whether it worked or waited in them.
+     */
+    fun during(from: Long, to: Long): String? = synchronized(lookAt) {
+        val of = HashMap<String, Int>()
+        for (i in 0 until LOOKS) lookWas[i]?.takeIf { lookAt[i] in from..to }?.let { of.merge(it, 1, Int::plus) }
+        val n = of.values.sum()
+        if (n == 0) null else of.entries.sortedByDescending { it.value }.take(PLACES).joinToString { "${it.key} ${Math.round(100f * it.value / n)} %" } + " ($n looks)"
+    }
 
     /** Where the threads are read (a test's own folder). */
     @Volatile internal var tasks = File("/proc/self/task")
@@ -65,12 +85,12 @@ internal object RenderWatch {
         thread = Thread({ while (true) { val w = waiting.poll(); if (w == null) LockSupport.park(this) else follow(w) } }, OWN).apply { isDaemon = true; start() }
     }
 
-    /** A movement begins; what it comes to goes to [sum]. [close]: looked at every [EVERY_NS]. Costs the caller nothing but the word. */
-    fun began(sum: Sum, close: Boolean) {
+    /** A movement begins; what it comes to goes to [sum]. [close]: looked at every [EVERY_NS], and for [tail] ns after it ([during]). Costs the caller nothing but the word. */
+    fun began(sum: Sum, close: Boolean, tail: Long = 0L) {
         val t = thread ?: return
         newest?.let { if (it.until == Long.MAX_VALUE) it.until = System.nanoTime() }
         if (off) { newest = null; return }
-        val w = Way(sum, close)
+        val w = Way(sum, close, tail)
         newest = w
         waiting += w
         LockSupport.unpark(t)
@@ -94,9 +114,15 @@ internal object RenderWatch {
                 look?.at(w.sum)
                 LockSupport.parkNanos(this, minOf(if (w.close) EVERY_NS else STEP_NS, w.until - now))
             }
+            summed(w, tid, main, from, a, m, s, all)
+            if (w.tail > 0L) while (look != null && waiting.isEmpty() && System.nanoTime() < w.until + w.tail) { look.at(null); LockSupport.parkNanos(this, EVERY_NS) }
         } finally { look?.close() }
+    }
+
+    /** The way [w], over now, goes to its sum; what was read as it began: the RenderThread's time [a] and [s], the main one's [m], everyone's [all]. */
+    private fun summed(w: Way, tid: String?, main: String?, from: Long, a: Pair<Long, Long>?, m: Pair<Long, Long>?, s: Stat?, all: Map<String, One>?) {
         val b = tid?.let { sched(it) }
-        val n = if (m != null) sched(main) else null
+        val n = if (m != null) sched(main!!) else null
         val span = System.nanoTime() - from
         val z = if (s != null) stat(tid!!) else null
         val end = if (all != null) everyone() else null
@@ -247,12 +273,15 @@ internal object RenderWatch {
         private val buf = ByteArray(256)
         private val fds = HashMap<Long, String>()
 
-        fun at(sum: Sum) {
+        /** [sum]: null: only for [during]. */
+        fun at(sum: Sum?) {
             val said = runCatching { file?.let { it.seek(0); val n = it.read(buf); if (n > 0) String(buf, 0, n, Charsets.US_ASCII).trim() else null } }.getOrNull()
-            synchronized(sum) {
-                if (said == null) { sum.looksUnread++; sum.dark += "syscall"; return }
+            val place = said?.let { placeOf(it) { fd -> fds.getOrPut(fd) { fileOf(fd) } } }
+            if (place != null) kept(System.nanoTime(), place)
+            if (sum != null) synchronized(sum) {
+                if (place == null) { sum.looksUnread++; sum.dark += "syscall"; return }
                 sum.looks++
-                sum.where.merge(placeOf(said) { fd -> fds.getOrPut(fd) { fileOf(fd) } }, 1, Int::plus)
+                sum.where.merge(place, 1, Int::plus)
             }
         }
 
