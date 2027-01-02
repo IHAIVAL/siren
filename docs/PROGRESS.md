@@ -2,6 +2,13 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 전체 요구서 대조와 단계 계획 (01-02, 분석만, 브랜치 `claude/project-thread-jvk9c6`)
+
+사용자의 37개 절 요구서를 `claude/release-26.1229.5` @ `ee4cfc27c`의 코드와 대조함. 결과와 단계(A1~E3), 첫 지시서 네 개는 `docs/FULL_SPEC_PLAN.md`. 앱 코드는 바꾸지 않았고 빌드·테스트도 돌리지 않음.
+
+- 문서와 코드의 차이: 요구서 15절의 빌드 값(Kotlin 2.4.21, BOM 2026.11.01, Java 11)은 코드(2.5.0, 2026.12.00, 17)보다 낮음. 코드를 따름. 패키지 `com.oneuibook.prism`, `SettingsComposeTest`, `OutputTransferCoordinator` 등은 이 저장소에 없음.
+- 코드에서 확인한 결함: 넘겨받은 대기열에서 재생 길을 못 찾은 곡이 말없이 빠짐(`core/siren-link/src/find.rs`), 그리는 길에서 흐린 커버 페이지를 만듦(`look/Stage.kt`), 폰 무손실만 평준화 없이 재생(`PhoneSoloist.kt`).
+
 ## 26.1229.5: 정식 배포 준비 (브랜치 `claude/release-26.1229.5` = `awcdnj` `ae35d070` + `amisbd` `fdc911f5` + `claude/aside-relayout`)
 
 사용자의 Windows PC에서 한 세션(Cline, 로컬 저장소 `C:\dev\siren`, push는 사용자의 gh 로그인). 이 PC에는 Rust가 없어 빌드와 테스트는 모두 GitHub Actions에서 함. **아래는 모두 실기기에서 본 적 없음.**
