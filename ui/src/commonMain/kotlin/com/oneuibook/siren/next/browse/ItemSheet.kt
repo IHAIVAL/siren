@@ -692,7 +692,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
                 .glass(glass.back, shape, if (look.dark) Color(0xE6161618) else Color(0xEBFAFAFC), look.dark, blurDp = 6f,
                     wash = glass.wash, shadow = 0.22f, rawTint = true))
           // (b56 QA: the keyboard covered the new playlist's name and Create; the sheet stands on the keyboard while it is up)
-          Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))) {
+          Column(Modifier.keysHome(comes = true).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))) {
             Column(Modifier.fillMaxWidth().testTag(TAG_SHEET_HEAD).pointerInput(key) {
                 var pulled = 0f
                 fingerDrag(Orientation.Vertical, grab = { pulled = drag.value }, move = { dy ->
@@ -734,7 +734,7 @@ internal fun SheetRow(title: String, icon: BIcon, art: String? = null, color: Co
         if (art != null) Art(art, Modifier.padding(end = 20.dp).size(24.dp), RoundedCornerShape(5.dp), px = 160, glyph = BIcon.LIST)
         else if (glyph != null) GlyphIcon(glyph, fg, Modifier.padding(end = 20.dp).size(24.dp))
         else Icon(icon, fg, Modifier.padding(end = 20.dp).size(24.dp), size = 22f)
-        BasicText(title, Modifier.weight(1f), style = TextStyle(fontSize = 17.sp, color = fg), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        BasicText(title, Modifier.weight(1f), style = TextStyle(fontSize = Type.LINE, color = fg), maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 

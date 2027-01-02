@@ -95,6 +95,9 @@ class MainActivity : ComponentActivity() {
         if (!com.oneuibook.siren.next.ci.Ci.on) { app.sync.onAppEvent(); app.browse.onScreen(true) }
     }
 
+    /** A keyboard's focus, and its Esc ([AppKeys]). */
+    override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean = AppKeys.take(this, e) { super.dispatchKeyEvent(it) }
+
     /** b83 item 12: back from the system's output switcher (or any window over the app): the output is read again. */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

@@ -88,7 +88,7 @@ abstract class SongEditRig(private val shots: String, private val shotName: Stri
     }
     protected fun does(n: SemanticsNode, what: String) { n.config[SemanticsActions.CustomActions].first { it.label == what }.action(); settle() }
     protected fun edit(first: Int? = null) {
-        if (first == null) tap(said("more")) else hold(row(first))
+        if (first == null) tap(said(org.robolectric.RuntimeEnvironment.getApplication().getString(com.oneuibook.siren.next.R.string.a11y_more))) else hold(row(first))
         tap(said("여러 곡 선택"))
         assertNotNull("the songs are being edited", m.songEdit)
         toTop()

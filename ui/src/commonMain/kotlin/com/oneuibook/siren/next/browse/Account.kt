@@ -291,7 +291,7 @@ fun AccountPopup(m: BrowseModel, a: BrowseActions) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().tap(Mark.NONE, stringResource(R.string.close)) { close() })
         val w = minOf(AccountSizes.WIDTH_DP.dp, maxWidth - 32.dp)
-        Column(Modifier.align(Alignment.TopEnd).padding(top = top + LocalPageHead.current.room.coerceAtLeast(14.dp), end = 16.dp + end).width(w)
+        Column(Modifier.keysHome(comes = true).align(Alignment.TopEnd).padding(top = top + LocalPageHead.current.room.coerceAtLeast(14.dp), end = 16.dp + end).width(w)
             .graphicsLayer {
                 val s = 0.6f + 0.4f * k.value
                 scaleX = s; scaleY = s; alpha = k.value

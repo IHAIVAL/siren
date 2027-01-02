@@ -35,6 +35,9 @@ import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseHost
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.ItemSheets
+import com.oneuibook.siren.next.browse.KeysSettle
+import com.oneuibook.siren.next.browse.keysRoot
+import com.oneuibook.siren.next.browse.keysTo
 import com.oneuibook.siren.next.browse.openArtist
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowKind
@@ -196,7 +199,8 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
 
     androidx.compose.runtime.CompositionLocalProvider(LocalMenus provides menus, com.oneuibook.siren.next.browse.LocalLook provides look,
         com.oneuibook.siren.next.browse.LocalBrowseActions provides actions) {
-    BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus)) {
+    BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus).keysRoot()) {
+        KeysSettle()
         val bars = WindowInsets.systemBars
         val display = activity.windowManager.maximumWindowMetrics.bounds
         val (long, short) = WindowKind.display(maxWidth.value, maxHeight.value,
@@ -323,7 +327,8 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         val appBack = rememberHazeState()
         // (the column a foldable's user has open over a page shuts for a finger beside that too, and that does there what it does)
         val drawer = column?.fold?.takeIf { it.leaves }
-        Box(Modifier.fillMaxSize().glassSource(appBack).then(if (drawer == null) Modifier else Modifier.pointerInput(drawer, win) { awaitEachGesture {
+        // (a keyboard is at what stands over the app, not at what is under it)
+        Box(Modifier.fillMaxSize().keysTo { !menus.open && !app.lossless.setup }.glassSource(appBack).then(if (drawer == null) Modifier else Modifier.pointerInput(drawer, win) { awaitEachGesture {
             val at = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
             if (drawer.over && (at.x > drawer.edge * density || at.y > size.height - com.oneuibook.siren.next.ui.PlayBar.room(win) * density)) drawer.shut()
         } })) {

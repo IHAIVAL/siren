@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import com.oneuibook.siren.next.browse.Type
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -71,6 +72,8 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.DeskSide
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.keysHome
+import com.oneuibook.siren.next.browse.keysTo
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.look.Softs
 import com.oneuibook.siren.next.look.CoverLook
@@ -509,7 +512,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                 // (told on in a scope of its own, with what else is composed for the frame: the page's place and its form are of one time)
                 val besideW = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
                 Own { besideW.floatValue = pagesBeside }
-                Box(Modifier.underWhole(there) { motion.pagesKept }.asStepped(step, edge)) {
+                Box(Modifier.keysTo { motion.open.targetValue <= 0.5f || splits && motion.expand.targetValue <= 0.5f }.underWhole(there) { motion.pagesKept }.asStepped(step, edge)) {
                     pages(place, remember(besideW, steps, win, step) { PagesRoom({ besideW.floatValue }, { step?.width ?: (steps.pages ?: win.box).w }) })
                 }
             }
@@ -1032,7 +1035,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         @Composable fun PanePart() {
         // (opening and closing: the pane is the part that shows, grown out of the music bar; its content is laid out
         // once, for the pane at rest, and only drawn smaller: nothing in it is measured again on the way, b32 item 2)
-        Box(Modifier.placed { way.value.pane }.ciMark("pane").graphicsLayer {
+        Box(Modifier.keysTo { motion.open.targetValue > 0.5f }.keysHome().placed { way.value.pane }.ciMark("pane").graphicsLayer {
             val g = way.value
             // (3.15.0: shut, for the frames of PlayerMotion.ahead in its place)
             if (motion.ahead && motion.open.value <= 0f) { translationY = -(win.h + Layout.RISE_GAP).dp.toPx(); alpha = PlayerMotion.AHEAD_ALPHA } else alpha = g.paneAlpha
@@ -1579,7 +1582,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                     val gone by live { out >= 1f }
                     val pill by live { lay.previewPill }
                     val at = if (gone) Modifier.sized { lay.preview }.placedWhen(false)
-                        else Modifier.at { lay.preview }.ciMark("preview").testTag(TAG_PREVIEW).placedWhen(true).graphicsLayer {
+                        else Modifier.keysTo { (1f - out) * previewBeside(lay, progress) > 0.5f }.at { lay.preview }.ciMark("preview").testTag(TAG_PREVIEW).placedWhen(true).graphicsLayer {
                             alpha = (1f - out) * previewBeside(lay, progress); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
                             // (b65 G9: the fade without a layer of its own, which cut the line that reaches above the box)
                             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
@@ -2237,7 +2240,7 @@ internal fun Chip(label: String, on: Boolean, square: Boolean = false,
             .background(if (on) Color(0xEBFFFFFF) else androidx.compose.ui.graphics.lerp(Color(0x33FFFFFF), Color(0x24000000), light), shape).tap(onClick)
             .then(if (square) Modifier else Modifier.padding(horizontal = 14.dp)),
         contentAlignment = Alignment.Center,
-    ) { BasicText(label, style = TextStyle(color = if (on) Color(0xFF1C1C1E) else androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF1C1C1E), light), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) }
+    ) { BasicText(label, style = TextStyle(color = if (on) Color(0xFF1C1C1E) else androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF1C1C1E), light), fontSize = Type.CHIP, fontWeight = FontWeight.SemiBold)) }
 }
 
 @Composable
@@ -2288,7 +2291,7 @@ internal fun Queue(
         // "계속 재생" with where it plays from, and at its right the way to that playlist / album (old goBtn; diff item 31)
         Row(Modifier.fillMaxWidth().padding(start = (PANEL_SIDE + 14f).dp, top = 2.dp, end = (PANEL_SIDE + 4f).dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                BasicText(stringResource(R.string.continue_playing), style = TextStyle(color = LocalInk.current, fontSize = 16.5.sp, fontWeight = FontWeight.Bold))
+                BasicText(stringResource(R.string.continue_playing), style = TextStyle(color = LocalInk.current, fontSize = 16.sp, fontWeight = FontWeight.Bold))
                 if (from.isNotEmpty()) BasicText(from, style = TextStyle(color = LocalInk.current.copy(alpha = 0.6f), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val p = fromUri?.split(":")

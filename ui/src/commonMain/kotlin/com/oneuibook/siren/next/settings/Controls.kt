@@ -42,8 +42,11 @@ import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.LocalRowName
+import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.browse.keyPress
+import com.oneuibook.siren.next.browse.keyStep
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -63,12 +66,13 @@ fun OneUiSwitch(checked: Boolean, name: String? = LocalRowName.current, onChange
     val moveSpec = spring<Float>(dampingRatio = 1f, stiffness = 380f)
     val dipSpec = spring<Float>(dampingRatio = 1f, stiffness = 460f)
     LaunchedEffect(on) { pos.animateTo(if (on) 1f else 0f, moveSpec) }
+    // (turned without a finger on it: by a screen reader, by the keyboard)
+    fun turn() { on = !on; scope.launch { pos.animateTo(if (on) 1f else 0f, moveSpec) }; onChange(on) }
     Canvas(Modifier.size(64.dp, 36.dp).semantics {
             role = Role.Switch; toggleableState = ToggleableState(on)
             if (name != null) contentDescription = name
-            // (turned without a finger on it: by a screen reader)
-            onClick { on = !on; scope.launch { pos.animateTo(if (on) 1f else 0f, moveSpec) }; onChange(on); true }
-        }
+            onClick { turn(); true }
+        }.keyPress(Mark.PILL) { turn() }
         .pointerInput(Unit) {
             val travel = (32 - 16 - 4).dp.toPx()
             awaitEachGesture {
@@ -129,7 +133,7 @@ fun OneUiSlider(value: Float, steps: Int, modifier: Modifier = Modifier, onDone:
         if (name.isNotEmpty()) contentDescription = name
         progressBarRangeInfo = ProgressBarRangeInfo(v, 0f..1f, (steps - 1).coerceIn(0, 19))
         setProgress { to(it) }
-    }.pointerInput(steps) {
+    }.keyStep(Mark.PILL) { to(v + it / (if (steps > 0) steps.toFloat() else 20f)) }.pointerInput(steps) {
         val pad = 18.dp.toPx()
         fun at(x: Float): Float {
             var t = ((x - pad) / (size.width - pad * 2)).coerceIn(0f, 1f)

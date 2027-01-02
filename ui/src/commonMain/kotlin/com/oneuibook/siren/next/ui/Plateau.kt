@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.keyStep
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.PlateauRows
@@ -339,6 +340,9 @@ fun Plateau(
                     stateDescription = com.oneuibook.siren.next.browse.AlbumHead.length((told * durNow.value).toLong())
                     setProgress { x -> told = x.coerceIn(0f, 1f); actions.seek((told * durNow.value).toLong()); true }
                 }
+            }.keyStep(Mark.PLAYER_PILL) { way ->
+                val all = durNow.value
+                if (all > 0) actions.seek(((frac() * all).toLong() + way * KEY_SEEK_MS).coerceIn(0L, all.toLong()))
             }.graphicsLayer { alpha = bar().alpha }
             .pointerInput(dur) {
                 if (dur <= 0) return@pointerInput
@@ -525,7 +529,7 @@ private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, ico
                 progressBarRangeInfo = ProgressBarRangeInfo(level.coerceIn(0f, 1f), 0f..1f, 19)
                 setProgress { x -> val v = x.coerceIn(0f, 1f); level = v; actions.setVolume(v, true); true }
             } else disabled()
-        }.graphicsLayer { alpha = item().alpha }
+        }.keyStep(Mark.PLAYER_PILL) { way -> if (level >= 0f) { val v = (level + way / 20f).coerceIn(0f, 1f); level = v; actions.setVolume(v, true) } }.graphicsLayer { alpha = item().alpha }
         .pointerInput(actions) {
             fun at(x: Float): Float { val (l, r) = ends(density, size.width.toFloat()); return ((x - l) / maxOf(1f, r - l)).coerceIn(0f, 1f) }
             // (asked as it is tapped: the output may be another one since [level] was read. With nothing to set the tap is not
@@ -977,6 +981,8 @@ internal object AwayName {
 }
 /** How often the bar tells a screen reader how far the song is. */
 private const val TOLD_MS = 5_000L
+/** What an arrow key moves the song by, as on the PC (PcKeys). */
+private const val KEY_SEEK_MS = 5_000L
 internal const val TAG_AWAY = "play_bar_away"
 
 /** The quality line: the longest of its texts that fits; centred on the full plateau, left on the compact one. */

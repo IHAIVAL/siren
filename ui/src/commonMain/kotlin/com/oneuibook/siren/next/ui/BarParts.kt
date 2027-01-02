@@ -13,18 +13,20 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.keyPress
 import com.oneuibook.siren.next.layout.Box as LBox
 
 /**
  * What is pressed by where it is drawn, for who presses without a finger on it (the user's spec of 2027-01-02, 33.1): its
- * name, what it is and the press. It draws nothing and takes no touch from what lies under it.
+ * name, what it is and the press. It draws nothing but the keyboard's focus and takes no touch from what lies under it.
  */
-internal fun Modifier.part(name: String, kind: Role = Role.Button, on: Boolean? = null, press: () -> Unit): Modifier = semantics {
+internal fun Modifier.part(name: String, kind: Role = Role.Button, on: Boolean? = null, mark: Mark = Mark.BUTTON, press: () -> Unit): Modifier = semantics {
     contentDescription = name
     role = kind
     if (on != null) selected = on
     onClick { press(); true }
-}
+}.keyPress(mark, press)
 
 /** The bottom bar's parts ([BottomBar] is one drawing): the music bar, its ⏯, and the tabs or what the folded bar has in their place. */
 internal object BarParts {

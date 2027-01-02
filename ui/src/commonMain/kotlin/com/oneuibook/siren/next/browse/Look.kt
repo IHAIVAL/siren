@@ -87,8 +87,21 @@ object Type {
     val section = TextStyle(fontSize = 20.5.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.022).em)
     val barTitle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold)
     val rowTitle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.01).em)
-    val rowSub = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Normal)
+    val rowSub = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal)
     val caption = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal)
+    // (one size for one job on every page: the user's pick of 2027-01-02, docs/SIZES.md)
+    /** How long a song is, at its row's end. */
+    val LENGTH = 13.5.sp
+    /** The words of a big button, of a small one (a chip, a pill). */
+    val BUTTON = 16.sp
+    val CHIP = 13.5.sp
+    /** A line of a menu and of a settings card, and what is said under it. */
+    val LINE = 16.5.sp
+    val NOTE = 13.sp
+    /** A line of the library's column. */
+    const val SIDE = 15f
+    /** The small grey title over a card of settings or of the song's info. */
+    val PART = 13.5.sp
     val cardTitle = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.012).em)
     val cardSub = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal)
 }
@@ -130,7 +143,7 @@ object Press {
         val down by src.collectIsPressedAsState()
         val s by animateFloatAsState(if (down) scale else 1f, if (down) tween(100) else tween(350, easing = release), label = "press")
         val desk = LocalDesk.current
-        graphicsLayer { scaleX = s; scaleY = s }.then(if (desk == null) Modifier else Modifier.mark(mark, tip, onLong))
+        graphicsLayer { scaleX = s; scaleY = s }.then(if (desk == null && !Keys.here) Modifier else Modifier.mark(mark, tip, onLong))
             .combinedClickable(src, indication = null, onClickLabel = label, onLongClick = onLong, onClick = onClick)
             // (a button of a picture alone: its words are its name for a screen reader too)
             .then(if (tip == null) Modifier else Modifier.semantics { contentDescription = tip })

@@ -608,7 +608,7 @@ private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier:
         Box(Modifier.size(h).background(Color.Transparent, shape)) {
             Art(it.image, Modifier.size(h), if (it.isArtist) CircleShape else RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp), px = 160, glyph = glyph)
         }
-        BasicText(it.title, Modifier.weight(1f).padding(start = 8.dp, end = 6.dp), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        BasicText(it.title, Modifier.weight(1f).padding(start = 8.dp, end = 6.dp), style = TextStyle(fontSize = Type.cardTitle.fontSize, fontWeight = FontWeight.SemiBold,
             color = look.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

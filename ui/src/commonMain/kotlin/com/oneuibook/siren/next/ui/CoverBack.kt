@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Type
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.ArtistPick
@@ -517,7 +518,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
                         fontWeight = if (cur) FontWeight.Bold else FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!remember(who, a.artist) { com.oneuibook.siren.next.browse.ByLine.same(who, a.artist) }) BasicText(who, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (ms > 0) BasicText(time(ms), style = TextStyle(color = Color(0x80FFFFFF), fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"))
+                if (ms > 0) BasicText(time(ms), style = TextStyle(color = Color(0x80FFFFFF), fontSize = Type.LENGTH, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"))
             }
         }
         Spacer(Modifier.height(8.dp).width(1.dp))

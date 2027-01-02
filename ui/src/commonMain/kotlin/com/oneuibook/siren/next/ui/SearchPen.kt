@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.computedStateOf
@@ -127,7 +128,7 @@ internal class SearchPen(val m: BrowseModel, val typing: FieldFocus, val motion:
     fun Field(at: LBox, k: State<Float>, modifier: Modifier, down: () -> Float) {
         val focusOf = LocalFocusManager.current
         // (a search sent leaves the field: with the focus still in it the system may bring the keyboard up again by itself)
-        SearchField(m.search, scopeLabel(m.search.scope(m.mode)), motion, typing, dark, accent, { typing.away(); keys.value?.hide(); focusOf.clearFocus(force = true) },
+        SearchField(m.search, scopeLabel(m.search.scope(m.mode)), motion, typing, dark, accent, { typing.away(); keys.value?.hide(); focusOf.clearFocus(force = true) }, { com.oneuibook.siren.next.browse.Keys.goHome() },
             modifier.offset((at.l + Dock.SEARCH_FIELD_IN).dp, (at.cy - 24f).dp)
                 .requiredSize((at.w - Dock.SEARCH_FIELD_IN - Dock.SEARCH_CLOSE_W).coerceAtLeast(1f).dp, 48.dp)
                 .graphicsLayer { translationY = down(); alpha = ((k.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }
@@ -244,16 +245,28 @@ internal fun scopeLabel(s: SearchScope): Int = when (s) {
 /** The search field in the pill. The typed text is read here alone: a letter composes the field, not the bar (search speed plan R10). */
 @Composable
 internal fun SearchField(s: com.oneuibook.siren.next.browse.SearchState, label: Int, motion: FieldMotion, typing: FieldFocus, dark: Boolean, accent: Color,
-                         sent: () -> Unit, modifier: Modifier) {
+                         sent: () -> Unit, /** To what was found, with the keyboard. */ toPage: () -> Unit, modifier: Modifier) {
     val hint = stringResource(R.string.search_hint)
     val name = stringResource(label)
     val style = fieldStyle(ink(dark), 16.sp)
     val empty by remember(s) { computedStateOf { s.text.isEmpty() } }
     val caret by remember(typing, accent) { computedStateOf { SolidColor(if (typing.on) accent else Color.Transparent) } }
     LaunchedEffect(s) { snapshotFlow { s.text }.collect { s.typed() } }
+    // (as the PC's: Esc takes the words first; Back is as it was)
+    DisposableEffect(s, typing) {
+        val clear = { (typing.focused && s.text.isNotEmpty()).also { if (it) s.type("") } }
+        com.oneuibook.siren.next.browse.Keys.clears = clear
+        onDispose { if (com.oneuibook.siren.next.browse.Keys.clears === clear) com.oneuibook.siren.next.browse.Keys.clears = null }
+    }
     BasicTextField(s.field, modifier.onFocusChanged { typing.focused = it.isFocused; typing.back() }
         // (keys of a real keyboard after the one on the screen was put away)
-        .onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown && it.key != Key.Back) typing.back(); false },
+        .onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown && it.key != Key.Back) typing.back()
+            val down = it.type == KeyEventType.KeyDown
+            when {
+                it.key == Key.DirectionDown || it.key == Key.DirectionUp -> { if (down) toPage(); true }
+                else -> false
+            }
+        },
         lineLimits = TextFieldLineLimits.SingleLine, textStyle = style, cursorBrush = caret,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), onKeyboardAction = { s.submit(); sent() },
         decorator = { inner -> FieldLines(name, motion, style, ink2(dark), accent, hint, Color(if (dark) 0x66EBEBF5 else 0x4D3C3C43), { empty }, Modifier.fillMaxSize()) { inner() } })
