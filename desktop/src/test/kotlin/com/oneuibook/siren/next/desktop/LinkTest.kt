@@ -91,6 +91,32 @@ class LinkTest : TwoSirens() {
         until("paused there") { !desk.store.value.playback.playing }
     }
 
+    /**
+     * As on the phone (user 01-02, a YouTube Music song tapped on the phone while the tablet's Spotify player had the song: refused
+     * as for a speaker, "왜이래"): the other Siren's Spotify player is followed by Spotify Connect, a file is picked here, and it
+     * plays there, this one its remote. A Connect device no Siren owns is left alone.
+     */
+    @Test fun `a song that is not Spotify's picked while the other Siren's Spotify player is followed plays there`() {
+        pair()
+        desk.playFiles(1)
+        until("its song is told here") { peer(laptop)?.title == "노래 2" }
+        val actions = com.oneuibook.siren.next.desktop.shell.PcActions(laptop, {}, {})
+        fun follows(id: String, name: String) = laptop.store.update { it.copy(playback = it.playback.copy(playing = true), output = OutputDevice(id, name, OutputDevice.Kind.CONNECT, "Computer")) }
+        val songs = laptop.library.songs.sortedBy { it.title }.map { it.trackId.value }
+        ui {
+            follows("s000", "거실 스피커")
+            assertNull(laptop.link.ownerThere())
+            assertFalse(laptop.link.joinOwner())
+            val p = peer(laptop)!!
+            follows(p.spotifyDevice.ifEmpty { "s987" }, p.spotifyName.ifEmpty { com.oneuibook.siren.next.spotify.DeviceNames.pcConnectName("desk") })
+            assertEquals("desk", laptop.link.ownerThere()?.name)
+            assertFalse("following by Spotify Connect is not being its remote", laptop.link.remote.on)
+            actions.playLocal(songs, 3, null, null, false)
+        }
+        until("it plays there, and this is its remote") { laptop.link.remote.on && desk.now == "노래 4" && laptop.now == "노래 4" }
+        assertFalse(heard(laptop))
+    }
+
     /** 01-02 (the spec's 13.1): the other device said it and the remote in the user's hand did not. */
     @Test fun `a song the other can't play is said on its remote, and the other plays on as it did`() {
         pair()

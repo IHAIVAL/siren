@@ -226,6 +226,7 @@
     <string name="nav_source_local">This PC</string>
     <string name="this_phone">This PC</string>
     <string name="queue_only_spotify">Only Spotify songs play on this PC</string>
+    <string name="queue_only_spotify_on">%1$s plays Spotify songs only</string>
     <string name="search_in_local">Search on this PC</string>
     <string name="exp_device_genres">Genres on this PC</string>
     <string name="exp_device_folders">Folders on this PC</string>

@@ -226,6 +226,7 @@
     <string name="nav_source_local">このPC</string>
     <string name="this_phone">このPC</string>
     <string name="queue_only_spotify">このPCではSpotifyの曲だけを再生できます</string>
+    <string name="queue_only_spotify_on">%1$sではSpotifyの曲だけを再生できます</string>
     <string name="search_in_local">このPCの音楽から検索</string>
     <string name="exp_device_genres">このPCのジャンル</string>
     <string name="exp_device_folders">このPCのフォルダー</string>
