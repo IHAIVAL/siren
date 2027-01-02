@@ -75,7 +75,7 @@ internal object PlayBar {
     /** The one the window [win] has: as the shell has decided ([WindowSpec.line]), else as its width says. */
     fun form(win: WindowSpec): PlateauRows.Form = FORMS[(win.line ?: PlateauRows.lineOf(win.w)).ordinal]
     /** The buttons of the row, which do their work here; anywhere else a press opens [SidePane] at what plays, and a pull up the player. */
-    private val STAYS = listOf(PlateauRows.Part.WORDS, PlateauRows.Part.QUEUE, PlateauRows.Part.ACTIONS, PlateauRows.Part.MORE, PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY,
+    private val STAYS = listOf(PlateauRows.Part.WORDS, PlateauRows.Part.QUEUE, PlateauRows.Part.PANEL, PlateauRows.Part.ACTIONS, PlateauRows.Part.MORE, PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY,
         PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT, PlateauRows.Part.BAR, PlateauRows.Part.VOLUME, PlateauRows.Part.QUALITY, PlateauRows.Part.DEVICE)
 
     /** The windows that have it: those with the library's column. */
@@ -113,7 +113,7 @@ internal object PlayBar {
     /**
      * The row. It stays made under the player standing open, out of its place and with
      * nothing done for it; on the player's way it is a layer that goes out. [actions]: the player's own buttons, on whose row
-     * the cover and the names open what plays beside the pages, the lyrics and the queue those ([SidePane]). [lift], [letGo]: a finger's way up from it, dp and dp a second.
+     * the cover and where it is free open what plays beside the pages, the title its album's page and the artist theirs, the lyrics and the queue those ([SidePane]). [lift], [letGo]: a finger's way up from it, dp and dp a second.
      */
     @Composable
     operator fun invoke(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions, lift: (Float) -> Unit, letGo: (Float) -> Unit,
@@ -136,9 +136,13 @@ internal object PlayBar {
         val end by rememberUpdatedState(letGo)
         val does = remember(actions, motion) {
             object : PlateauActions by actions {
-                override fun artist() = motion.toggleAside(SideTab.NOW)
+                // (a song on its way is shown before it is the player's: no page yet)
+                override fun artist(none: () -> Unit) = if (app.browse.opening != null) none() else actions.artist(none)
+                override fun album(none: () -> Unit) = if (app.browse.opening != null) none() else actions.album(none)
                 override fun lyrics() = motion.toggleAside(SideTab.LYRICS)
                 override fun queue() = motion.toggleAside(SideTab.QUEUE)
+                // (the PC's panel button, user 2027-01-02 17:42 KST "그 PC에서 쓰는 분할버튼이면 충분한거 아닌가": opens it at the cover, shuts whatever is there)
+                override fun panel() = if (motion.asideOpen != null) motion.shutAside() else motion.openAside(SideTab.NOW)
             }
         }
         val shown = if (opening != null) s.comes(opening) else s
@@ -187,7 +191,7 @@ internal object PlayBar {
                     Box(fades) {
                         CompositionLocalProvider(LocalUnseen provides { !down() }, LocalAnchorsOf provides TAG, LocalInk provides look.text) {
                             Plateau(shown, { PlateauAt(LBox(0f, 0f, b.w, b.h), form = forms[way.from.ordinal], formTo = forms[way.line.ordinal], formK = way.k()) }, out, does, look.dark, onFoldTap = { motion.toggleAside(SideTab.NOW) },
-                                panel = motion.asideOpen?.panel, face = false, bare = false, accent = PlayerAccent.animated(app.browse.app, true, look.dark, s.palette.corners.firstOrNull() ?: 0),
+                                panel = motion.asideOpen?.panel, aside = motion.asideOpen != null, face = false, bare = false, accent = PlayerAccent.animated(app.browse.app, true, look.dark, s.palette.corners.firstOrNull() ?: 0),
                                 cover = { m -> ArtPicture(picture, m, RoundedCornerShape(12.dp), rim = true) })
                             // (the row is pressed by where it is free; its cover stands for that)
                             val art = remember(win) { spot(win).art.offset(-b.l, -b.t) }

@@ -103,18 +103,53 @@ class PlayBarShellTest : TabletRig() {
         done()
     }
 
-    /** Its cover, its names and its body open what plays beside the page, and shut it again; the player stays down, and the row and the column where they are. */
+    /** The panel's own button, the PC's (user 2027-01-02 17:42 KST "그 PC에서 쓰는 분할버튼이면 충분한거 아닌가"): shut, it opens at the cover; open, it shuts, whatever it holds. */
+    @Test fun thePanelsButton() {
+        tablet(); at(0f)
+        com.oneuibook.siren.next.settings.pcView(m.prefs, com.oneuibook.siren.next.layout.PcView.ALWAYS)
+        for ((window, tall) in listOf(1400f to 876f, 960f to 700f, 760f to 700f)) {
+            device("tablet", window, tall); resize(window, tall); at(0f)
+            for (had in SideTab.entries) {
+                fun press() { button(R.string.a11y_side_panel).let { tap(it.cx, it.cy) }; settle(900) }
+                motion.openAside(had); settle(900); assertEquals("$window: open at $had", had, motion.asideOpen)
+                press(); assertEquals("$window: shut from $had", null, motion.asideOpen)
+                press(); assertEquals("$window: the cover after $had", SideTab.NOW, motion.asideOpen)
+                press(); assertEquals("$window: and shut", null, motion.asideOpen)
+                assertEquals("$window: the player stays down", 0f, motion.open.value, 0f)
+            }
+        }
+        com.oneuibook.siren.next.settings.pcView(m.prefs, null)
+        done()
+    }
+
+    /** Its cover and its body, beside the names too, open what plays beside the page, and shut it again; the player stays down, and the row and the column where they are. (The names: [SongPagesShellTest].) */
     @Test fun aTapOpensWhatPlays() {
         tablet(); at(0f); val stood = bar()
-        // (its cover, its names, and where it has nothing: the end of those, before the five buttons)
+        // (its cover, and where it has nothing: after the title's letters, and the end of their room, before the five buttons)
         val art = PlayBar.spot(spec()).art
         // (on the names' height: the middle of the cover is the quality's line since that fills the row, a button of its own)
         val names = PlayBar.box(spec()).t + com.oneuibook.siren.next.layout.PlateauRows.let { it.LINE_ROW + if (PlayBar.form(spec()).line == PlateauRows.Line.SHORT) it.WIDE_DOWN else 0f } - 10f
-        for (x in listOf(art.cx, art.r + 40f, button(R.string.a11y_shuffle).l - 20f)) for (open in listOf(true, false)) {
+        val letters = android.graphics.Paint().apply { textSize = PlateauRows.LINE_TITLE; typeface = android.graphics.Typeface.DEFAULT_BOLD }.measureText(app.store.value.track!!.title)
+        for (x in listOf(art.cx, art.r + PlateauRows.LINE_COVER_GAP + letters + 20f, button(R.string.a11y_shuffle).l - 20f)) for (open in listOf(true, false)) {
             down(x to names); frame(2); up()
             repeat(60) { frame(); fills("on the way"); assertEquals(stood, bar()) }
             settle(600)
             assertEquals("at $x, open $open", if (open) SideTab.NOW else null, motion.asideOpen)
+            assertEquals("the player stays down", 0f, motion.open.value, 0f)
+        }
+        done()
+    }
+
+    /** A finger that slides along it has pressed nothing, neither on the title's letters nor beside them. */
+    @Test fun aSlideAlongItIsNoTap() {
+        tablet(); at(0f)
+        val art = PlayBar.spot(spec()).art; val left = art.r + PlateauRows.LINE_COVER_GAP
+        val names = PlayBar.box(spec()).t + PlateauRows.LINE_ROW + (if (PlayBar.form(spec()).line == PlateauRows.Line.SHORT) PlateauRows.WIDE_DOWN else 0f) - 10f
+        val end = button(R.string.a11y_shuffle).l - 20f
+        for ((from, to) in listOf(left + 4f to left + 44f, end to end - 60f, end to left + 4f)) {
+            drag(from, names, to, names, steps = 8); settle(900)
+            assertEquals("$from to $to", null, motion.asideOpen)
+            assertEquals("no page", emptyList<Any>(), m.stack().toList())
             assertEquals("the player stays down", 0f, motion.open.value, 0f)
         }
         done()
