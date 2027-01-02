@@ -79,8 +79,9 @@ private fun ParcelRows(giving: Giving, p: Parcel) {
     if (!p.ended) SheetRow(stringResource(R.string.give_stop), BIcon.CLOSE) { giving.stopParcel(p.id) }
 }
 
+/** A line to read in a sheet. */
 @Composable
-private fun Said(text: String, modifier: Modifier = Modifier) {
+internal fun Said(text: String, modifier: Modifier = Modifier) {
     LocalDesk.current?.let { it.AskLine(text, modifier, true); return }
     BasicText(text, modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 10.dp), style = TextStyle(fontSize = 14.sp, color = LocalLook.current.text2, lineHeight = 20.sp))
 }
