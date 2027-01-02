@@ -11,9 +11,11 @@
 - 원인 2: PC 폴더의 곡(`net.00000000.…`)은 음악 서버의 곡으로 잘못 여겨 누구의 파일인지 지워졌음. 그래서 PC의 파일은 다른 기기에서 재생할 길이 없었음. 이제 그 PC의 것으로 적음. 전에 넣은 줄은 그 파일이 정말 있는 PC가 다음에 맞출 때 적음.
 - 휴대폰이 파일의 번호를 새로 매긴 곡도(파일을 다시 넣었을 때) 다른 기기가 옛 번호로 물으면 내줌(`Link.songHere`).
 - 보이는 것: 그 줄은 이제 흐리지 않고, 그 기기가 닿지 않을 때만 흐림. 커버는 그 기기에서 받아 옴.
-- 못 틀 때: 누른 곡의 기기가 닿지 않으면 그 기기 이름을 말하고(그 뒤 폴백이 켜져 있으면 전처럼 다른 소스를 찾음), 닿는데 못 틀면 "파일이 지워졌거나 이 기기가 재생할 수 없는 형식"이라고 말함. 셔플은 지금 틀 수 있는 곡부터 시작. 앱을 막 켜서 보관함을 읽는 중에도 같음(`Book::local_playable`, 전에는 그동안 말없이 넘어감).
+- 못 틀 때: 누른 곡의 기기가 닿지 않으면 그 기기 이름을 말하고(그 뒤 Spotify에 같은 곡이 있으면 그것으로, 이름만 같으면 물어봄), 닿는데 못 틀면 "파일이 지워졌거나 이 기기가 재생할 수 없는 형식"이라고 말함. 셔플은 지금 틀 수 있는 곡부터 시작. 앱을 막 켜서 보관함을 읽는 중에도 같음(`Book::local_playable`, 전에는 그동안 말없이 넘어감).
+- 파일 곡 자리에 YouTube Music에서 제목으로 찾은 곡(가끔 남의 커버)을 말없이 트는 것을 앱 안의 섞인 큐에서도 뺌(`Mixed::look_elsewhere`, 파일 곡만. 코디네이터의 결정, 링크 쪽 `4eaee37b7`과 같은 규칙). 이 기기에서 파일이 사라진 곡도 같음. Spotify와 내 기기에서 찾는 것은 그대로(같은 ISRC면 바로, 이름만 같으면 물어봄). Spotify·YouTube Music 곡은 그대로.
+- 리모컨에서 고른 곡의 파일이 제3의 기기에 있고 그 기기가 닿지 않으면, 재생하는 기기가 아니라 그 기기 이름으로 말함(`Note::AwayThere`, 문자열은 있던 `link_song_away`).
 - 포트를 열지 않는 PC: 파일이 오가는 길은 늘 PC가 걺(상대가 부탁하면 그때). 그래서 Windows 방화벽의 허락이 필요 없고 양쪽 방향 다 됨.
-- 테스트: PC 앱 두 대를 실제 소켓으로 잇는 `LinkBorrowTest` 3개(한 대는 포트를 열지 않음, 한 대는 휴대폰처럼 찾아짐), 휴대폰 `LinkBorrowTest` 2개, 코어 `a_song_in_a_pcs_folders_is_that_pcs_on_every_device`, `a_song_put_into_another_list_while_it_is_played_from_its_device_stays_that_devices`, `one_picked_in_a_queue_of_several_sources_is_said_and_shuffle_starts_from_one_that_is_here`, `a_row_nothing_could_play_is_the_song_on_its_device`. 휴대폰 앱과 PC 앱을 한 시험에서 직접 잇지는 못함(코드는 같은 것).
+- 테스트: PC 앱 두 대를 실제 소켓으로 잇는 `LinkBorrowTest` 3개(한 대는 포트를 열지 않음, 한 대는 휴대폰처럼 찾아짐), 휴대폰 `LinkBorrowTest` 2개, 코어 `a_song_in_a_pcs_folders_is_that_pcs_on_every_device`, `a_song_put_into_another_list_while_it_is_played_from_its_device_stays_that_devices`, `one_picked_in_a_queue_of_several_sources_is_said_and_shuffle_starts_from_one_that_is_here`, `a_row_nothing_could_play_is_the_song_on_its_device`, `a_file_is_never_replaced_by_what_youtube_music_finds`, `a_remote_says_which_device_a_song_it_picked_is_on_when_that_is_away`. 휴대폰 앱과 PC 앱을 한 시험에서 직접 잇지는 못함(코드는 같은 것).
 - 기대를 일부러 바꾼 테스트: 자리표시의 id를 적어 둔 `share.rs`의 것들과 `PlayingBarsTest`, `PcTableTest`, 그 줄이 흐리다고 한 `LinkSongsTest`, 누른 곡의 기기 이름을 말하지 않던 `mixed_rules.rs`의 둘.
 - 남은 것: 파일 가진 휴대폰의 Siren이 화면에 없고 재생도 하지 않으면 1분 뒤 링크가 쉼(`Hub::wanted`, 배터리 때문에 원래 그럼). 그동안은 다른 기기가 그 파일을 받을 수 없음. 한번 받기 시작하면 그동안은 깨어 있음. 앱을 지웠다 다시 깐 기기는 링크에서 새 기기라, 그 전에 넣은 줄은 다른 기기에서 그 파일을 찾지 못함(그 기기 자신은 이름으로 찾음). 목록의 재생 단추는 첫 곡의 기기가 꺼져 있으면 다음 곡으로 넘어가지 않고 그렇다고 말함.
 
