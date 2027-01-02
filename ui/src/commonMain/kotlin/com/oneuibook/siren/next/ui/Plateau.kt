@@ -490,12 +490,12 @@ fun Plateau(
             if (cover != null) cover(Modifier.goes { rows[Part.COVER].box }.graphicsLayer { alpha = rows[Part.COVER].alpha })
             Button({ onTitle(rows[Part.MORE]) }, Glyph.MORE_V, fg, 1f, R.string.a11y_more, actions::more)
             Button({ onTitle(rows[Part.WORDS]) }, Glyph.LYRICS, ink(com.oneuibook.siren.next.state.Panel.LYRICS), 1f, R.string.set_lyrics, actions::lyrics,
-                under = accent.takeIf { panel == com.oneuibook.siren.next.state.Panel.LYRICS })
+                under = accent.takeIf { panel == com.oneuibook.siren.next.state.Panel.LYRICS }, isOn = panel == com.oneuibook.siren.next.state.Panel.LYRICS)
             Button({ onTitle(rows[Part.QUEUE]) }, Glyph.LIST, ink(com.oneuibook.siren.next.state.Panel.QUEUE), 1f, R.string.lyrics_queue, actions::queue,
-                under = accent.takeIf { panel == com.oneuibook.siren.next.state.Panel.QUEUE })
-            // (the sign is filled while anything stands there, as the PC's; the light is under it while that is the cover, else under what it is)
-            Button({ onTitle(rows[Part.PANEL]) }, if (aside) Glyph.PANEL_ON else Glyph.PANEL, if (aside && panel == null) ({ Color.White }) else fg, 1f, R.string.a11y_side_panel, actions::panel,
-                under = accent.takeIf { aside && panel == null }, isOn = aside)
+                under = accent.takeIf { panel == com.oneuibook.siren.next.state.Panel.QUEUE }, isOn = panel == com.oneuibook.siren.next.state.Panel.QUEUE)
+            // (lit while the panel is open, and the lyrics' or the queue's with it while that lies over the cover there: each says what it puts out)
+            Button({ onTitle(rows[Part.PANEL]) }, if (aside) Glyph.PANEL_ON else Glyph.PANEL, if (aside) ({ Color.White }) else fg, 1f, R.string.a11y_side_panel, actions::panel,
+                under = accent.takeIf { aside }, isOn = aside)
             Button({ onTitle(deviceItem()) }, output.glyph, fg, 1f, R.string.this_phone, actions::output, named = deviceName, at = "device")
         } else OutputChip(output, { deviceItem().let { it.copy(box = LBox(maxOf(it.box.l, it.box.r - deviceW()), it.box.t, it.box.r, it.box.b)) } },
             small, shadow, actions::output)

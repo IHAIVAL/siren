@@ -197,20 +197,24 @@ class CiderMotionSideGripTest : SideGripRig() {
         done()
     }
 
-    /** The queue is scrolled, and goes only by a pull that began at its very top; the lyrics are scrolled and nothing else. */
+    /** The queue and the lyrics are scrolled, and go down off the cover only by a pull that began at their very top; the panel stays. */
     @Test fun theListsAreScrolled() {
         users()
         app.store.update { it.copy(upNext = (1..40).map { i -> Track(TrackId("local:$i"), "다음 $i", "가수", durationMs = 180_000L) }) }; open(SideTab.QUEUE); val c = card()!!
         fun row(t: String) = nodes().lastOrNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true }?.let(::box)
         down(c.cx to c.b - 60f); move(0f, -c.h * 0.7f, 12); frame(10); up(); settle(1500)
         val some = (1..40).first { row("다음 $it")?.let { r -> r.t > c.t + 120f } == true }; val was = row("다음 $some")!!.t
-        down(c.cx to c.t + 120f); move(0f, 150f, 20); frame(2); assertTrue("scrolled", (row("다음 $some")?.t ?: 9999f) > was + 60f); assertEquals("and nothing else", 1f, motion.asideUp.value, 0f)
-        move(0f, c.h * 0.6f, 8); up(); settle(1500); assertEquals("one pull to its top does not shut it", SideTab.QUEUE, motion.asideOpen); assertEquals(1f, motion.asideUp.value, 0f)
-        repeat(3) { down(c.cx to c.t + 120f); move(0f, 250f, 20); frame(20); up(); settle(900); if (motion.asideOpen == null) return@repeat }
+        down(c.cx to c.t + 120f); move(0f, 150f, 20); frame(2); assertTrue("scrolled", (row("다음 $some")?.t ?: 9999f) > was + 60f); assertEquals("and nothing else", 1f, motion.asideLayerUp.value, 0f)
+        move(0f, c.h * 0.6f, 8); up(); settle(1500); assertEquals("one pull to its top does not take it down", SideTab.QUEUE, motion.asideOpen); assertEquals(1f, motion.asideLayerUp.value, 0f)
+        repeat(3) { down(c.cx to c.t + 120f); move(0f, 250f, 20); frame(20); up(); settle(900); if (motion.asideOpen != SideTab.QUEUE) return@repeat }
         assertEquals("little pulls at its top neither", SideTab.QUEUE, motion.asideOpen); assertTrue("at its top", row("다음 1") != null)
-        down(c.cx to c.t + 100f); move(0f, c.h * 0.7f, 24); frame(2); assertTrue("with the finger from there: ${motion.asideUp.value}", motion.asideUp.value < 0.5f); up(); settle(1200); assertEquals(null, motion.asideOpen)
+        down(c.cx to c.t + 100f); move(0f, c.h * 0.7f, 24); frame(2); assertTrue("with the finger from there: ${motion.asideLayerUp.value}", motion.asideLayerUp.value < 0.5f); assertEquals("lit until it is let go", SideTab.QUEUE, motion.asideOpen)
+        up(); settle(1200); assertEquals("back at the cover", SideTab.NOW, motion.asideOpen); assertEquals("and no further", 1f, motion.asideUp.value, 0f); assertEquals(c.t, face()!!.t, 0.5f)
         open(SideTab.LYRICS)
-        for (k in 1..3) { down(c.cx to c.t + 80f); move(0f, c.h * 0.7f, 10); up(); settle(900); assertEquals("the lyrics stay", SideTab.LYRICS, motion.asideOpen); assertEquals(1f, motion.asideUp.value, 0f) }
+        // (on past the first lines, then back up to them under one finger)
+        down(c.cx to c.b - 90f); move(0f, -c.h * 0.6f, 12); frame(6); up(); settle(300)
+        down(c.cx to c.t + 80f); move(0f, c.h * 0.85f, 24); frame(2); up(); settle(900); assertEquals("the lyrics are scrolled", SideTab.LYRICS, motion.asideOpen); assertEquals(1f, motion.asideLayerUp.value, 0f)
+        down(c.cx to c.t + 80f); move(0f, c.h * 0.7f, 24); frame(2); up(); settle(1200); assertEquals("from their top they go", SideTab.NOW, motion.asideOpen); assertEquals(1f, motion.aside.value, 0f)
         done()
     }
 }
