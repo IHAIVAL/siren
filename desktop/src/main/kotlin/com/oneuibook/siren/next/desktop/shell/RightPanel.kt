@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,6 +65,7 @@ import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.Length
 import com.oneuibook.siren.next.desktop.design.MovingCover
 import com.oneuibook.siren.next.desktop.design.Note
+import com.oneuibook.siren.next.desktop.design.Bare
 import com.oneuibook.siren.next.desktop.design.PlainSheet
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.ShapedCover
@@ -100,10 +102,11 @@ internal const val TAG_PANEL = "pc_panel"
 
 /**
  * The panel at the right: what plays now, its lyrics, the queue; the song's info over them, for as long as it is asked for. What a tab
- * holds comes from the side its name lies on while the last one's goes; the info rises over them and goes down again.
+ * holds comes from the side its name lies on while the last one's goes; the info rises over them and goes down again. [bare]: it stands
+ * beside the page, on the window's ground; else it is a sheet over the page.
  */
 @Composable
-internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?, modifier: Modifier = Modifier) = PlainSheet(modifier.testTag(TAG_PANEL)) {
+internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?, bare: Boolean, modifier: Modifier = Modifier) = Stands(bare, modifier.testTag(TAG_PANEL)) {
     // (under the info stays the tab it was opened from, until it is there)
     val under = remember { arrayOf(PanelTab.NOW) }
     if (tab != PanelTab.INFO) under[0] = tab
@@ -113,6 +116,9 @@ internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneui
         else (EnterTransition.None togetherWith fadeOut(tween(Times.PAGE)) + slideOutVertically(tween(Times.PAGE, easing = Curves.LEAVE)) { it / RISE }).apply { targetContentZIndex = -1f }
     }) { info -> if (info) Info(p, s, art) else Tabbed(p, s, under[0], art, film) }
 }
+
+@Composable
+private fun Stands(bare: Boolean, modifier: Modifier, content: @Composable BoxScope.() -> Unit) = if (bare) Bare(modifier, content) else PlainSheet(modifier, content = content)
 
 @Composable
 private fun Info(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.Art?) = Box(Modifier.fillMaxSize()) {

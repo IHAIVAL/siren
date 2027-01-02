@@ -92,7 +92,7 @@ internal const val TAG_CANVAS_CHIP = "pc_canvas_chip"
 @Composable
 internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
     val look = LocalLook.current
-    val w = window - 2 * Sizes.GAP
+    val w = window
     val t = s.track
     val volume = if (window < 760f) 40 else if (window < 1024f) 56 else 84
     // (the right end but for the device's name: the insides of its button, the loudness, the two windows' buttons, the bar's own end)

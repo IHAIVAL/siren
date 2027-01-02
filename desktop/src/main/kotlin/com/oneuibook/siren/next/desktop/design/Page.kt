@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -40,13 +41,18 @@ import com.oneuibook.siren.next.browse.PAGE_CACHE
 import com.oneuibook.siren.next.browse.gone
 import com.oneuibook.siren.next.look.Through
 
-/** A sheet on the window's ground: the page, the right panel. The playing song's cover comes through it a little ([com.oneuibook.siren.next.look.CoverGround]). [firm]: as a pane's. */
+/** The sheet on the window's ground: the page; and the right panel where it lies over that. The playing song's cover comes through it a little ([com.oneuibook.siren.next.look.CoverGround]). [firm]: as a pane's. */
 @Composable
 internal fun PlainSheet(modifier: Modifier, firm: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     // (what stands over the page's rows has the same ground, so that they go under it)
     val again: (@Composable (Modifier) -> Modifier)? = if (LocalGround.current?.covered == true) ({ m -> m.pane(RectangleShape, Through.SHEET, rim = false) }) else null
     CompositionLocalProvider(LocalSheetGround provides again) { Box(modifier.pane(RoundedCornerShape(Sizes.SHEET.dp), Through.SHEET, firm = firm), content = content) }
 }
+
+/** What stands on the window's ground itself, with no sheet of its own: the left menu, the right panel beside the page. Nothing of it is seen past its place. */
+@Composable
+internal fun Bare(modifier: Modifier, content: @Composable BoxScope.() -> Unit) =
+    CompositionLocalProvider(LocalSheetGround provides null) { Box(modifier.clipToBounds(), content = content) }
 
 /** A page that goes up and down under the wheel, with its bar at the right. [wash]: the cover's colours at its top. */
 @Composable

@@ -6,16 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.oneuibook.siren.next.desktop.design.Sizes
-import com.oneuibook.siren.next.look.Through
-import com.oneuibook.siren.next.look.WindowGround
 import com.oneuibook.siren.next.desktop.shell.ShellState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -36,7 +32,7 @@ import kotlin.concurrent.thread
  * the players are made behind it.
  */
 internal object Opening {
-    /** The shell's ground, the menu, the page's sheet, the panel's and the play bar as empty shapes, as the window had them last. Nothing here needs a font, a picture or the app. */
+    /** The shell's ground and the page's sheet, empty, as the window had them last. Nothing here needs a font, a picture or the app. */
     @Composable
     fun Frame(settings: PcSettings, frame: WindowFrame? = null, filled: Boolean = false) {
         val kept = settings[KEPT]?.split(' ')
@@ -48,17 +44,10 @@ internal object Opening {
         BoxWithConstraints(Modifier.fillMaxSize().background(look.bg)) {
             val w = maxWidth.value
             if (frame != null) WindowButtons(frame, look.text, filled, Modifier.align(Alignment.TopEnd))
-            @Composable fun sheet(left: Float, width: Float, ground: androidx.compose.ui.graphics.Color = look.card) =
-                Box(Modifier.offset(left.dp, Sizes.TOP.dp).width(width.dp).fillMaxHeight().padding(bottom = (Sizes.TOP + Sizes.FOOT).dp).background(ground, SHEET).border(1.dp, look.cardRim, SHEET))
+            // (the menu, the panel beside the page and the play bar stand on the ground itself: of them there is nothing to see yet)
             val side = ShellState.side(w, folded, menu, wide != null, auto)
-            val pane = WindowGround.plain(look.dark, Through.PANE)
-            val left = side.toFloat()
             val panel = wide?.coerceAtMost(ShellState.panelMost(w, side))
-            if (!auto) sheet(Sizes.GAP.toFloat(), left - Sizes.GAP - ShellState.beside(side), pane)
-            Box(Modifier.align(Alignment.BottomCenter).padding(Sizes.GAP.dp).fillMaxWidth().height(Sizes.BAR.dp).background(pane, SHEET).border(1.dp, look.cardRim, SHEET))
-            val page = ShellState.page(w, side, panel)
-            sheet(left, page)
-            if (panel != null && w >= ShellState.BESIDE) sheet(left + page + Sizes.GAP, panel)
+            Box(Modifier.offset(side.dp, Sizes.TOP.dp).width(ShellState.page(w, side, panel).dp).fillMaxHeight().padding(bottom = (Sizes.TOP + Sizes.FOOT).dp).background(look.card, SHEET).border(1.dp, look.cardRim, SHEET))
         }
     }
 
