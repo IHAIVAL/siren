@@ -111,6 +111,16 @@ pub trait Here: Send + Sync {
     /// playback, which may be the other device's by now; and the queues are put away, which would take this player's stop as
     /// a song's end and start their next song. Nor does the end of a call start it again.
     fn empty(&self);
+    /// Spotify plays on this device, started here from another one: what else had its player lets go.
+    fn spotify_takes(&self);
+    /// What waits here for the end of a call, paused, does not start again then: another device plays by now.
+    fn stay_silent(&self);
+    /// What plays or waits here is kept, before [`Here::empty`] puts it away, for [`Here::bring_back`].
+    fn put_by(&self);
+    /// It stands here again, paused, where it was. Nothing when nothing was put by.
+    fn bring_back(&self);
+    /// It is of no use any more.
+    fn forget_put_by(&self);
     /// This device's own Spotify player plays the track and has said so since `since`.
     fn plays_here(&self, track: &str, since: i64) -> bool;
     /// Spotify's playback may be another now: other Sirens started, stopped or went on. `playing`: which of them play.
@@ -239,6 +249,28 @@ impl Here for Players {
             p.shared_clear();
             p.clear_stand_in();
         });
+    }
+
+    fn spotify_takes(&self) {
+        self.player.run(|p| p.spotify_came());
+    }
+
+    fn stay_silent(&self) {
+        self.player.run(|p| p.phone_stays_silent());
+    }
+
+    fn put_by(&self) {
+        self.player.run(|p| p.put_by());
+    }
+
+    fn bring_back(&self) {
+        self.player.run(|p| {
+            p.bring_back();
+        });
+    }
+
+    fn forget_put_by(&self) {
+        self.player.run(|p| p.forget_put_by());
     }
 
     fn plays_here(&self, track: &str, since: i64) -> bool {

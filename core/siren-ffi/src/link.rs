@@ -99,6 +99,10 @@ pub struct Peer {
     /// Whose song it has: "spotify", "ytm" or "local"; "": not said.
     #[uniffi(default = "")]
     pub source: String,
+    /// The number of what it plays itself, or played last, among all that began on the user's devices; 0: nothing of its own.
+    /// null: it does not say (an older one).
+    #[uniffi(default = None)]
+    pub began: Option<i64>,
 }
 
 #[uniffi::remote(Enum)]
@@ -272,6 +276,10 @@ pub struct Status {
     pub typed: Typed,
     pub passing: Passing,
     pub taking: Taking,
+    /// The song this device was on before it became a remote, which [`SirenLink::own_again`] plays; "": none.
+    pub kept: String,
+    /// What began last on the user's devices, and what this one did then, for the self-test.
+    pub trail: Vec<String>,
 }
 
 /// Said to the person, with the other device's name.
@@ -612,12 +620,15 @@ impl SirenLink {
             spotify: spotify.player(),
             store: store.clone(),
         };
-        Self(Arc::new(Link::new(
-            my_id,
-            Arc::new(Around(shell)),
-            Arc::new(here),
-            store,
-        )))
+        let player = here.player.clone();
+        let link = Arc::new(Link::new(my_id, Arc::new(Around(shell)), Arc::new(here), store));
+        let of = Arc::downgrade(&link);
+        player.on_came_to_remote(move || {
+            if let Some(link) = of.upgrade() {
+                link.spotify_came();
+            }
+        });
+        Self(link)
     }
 
     // ---- at any time, from inside a call too
@@ -709,6 +720,10 @@ impl SirenLink {
     /// What the Siren `of` says its own Spotify player does; null: nothing was heard of it for a while, or it says nothing.
     pub fn says(&self, of: String) -> Option<OwnerWord> {
         self.0.says(&of)
+    }
+    /// What played here before this device became a remote ([`Status::kept`]) plays on.
+    pub fn own_again(&self) {
+        self.0.own_again();
     }
     /// "이 휴대폰" while this device is a remote.
     pub fn give_back(&self) {

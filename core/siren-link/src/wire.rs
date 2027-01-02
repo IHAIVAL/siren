@@ -698,6 +698,9 @@ pub struct Peer {
     pub went: bool,
     /// It takes songs a remote puts into its queue ([`ADD`]).
     pub adds: bool,
+    /// What sounds, or stands paused, is its own, and began as the so manyth of all that began on the group's devices
+    /// ([`crate::link`], `follow`); 0: it has nothing of its own, or is a remote. None: it is of a version that does not say.
+    pub began: Option<i64>,
     /// The Sirens it has a way to itself. Two PCs never find each other (neither is announced), but both have a way to the phone.
     pub others: Vec<Friend>,
 }
@@ -742,6 +745,7 @@ impl Peer {
             .put_if(self.passing, "passing", true)
             .put_if(self.went, "went", true)
             .put_if(self.adds, "adds", true)
+            .put_some("began", self.began)
             .put_if(
                 !self.others.is_empty(),
                 "others",
@@ -769,6 +773,7 @@ impl Peer {
             passing: o.bool("passing", false),
             went: o.bool("went", false),
             adds: o.bool("adds", false),
+            began: o.has("began").then(|| o.long("began", 0).max(0)),
             others: o
                 .array("others")
                 .unwrap_or_default()
