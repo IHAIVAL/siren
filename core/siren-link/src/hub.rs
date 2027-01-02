@@ -22,6 +22,14 @@ const PING: &str = "ping";
 pub const TICK_MS: i64 = 15_000;
 /// A way nothing came on for this long is closed.
 const SILENT_MS: i64 = 50_000;
+/// To and from a device that rests ([`Peer::rests`]) a word goes only this often, for each one wakes it up. A little less
+/// than four ticks.
+const SELDOM_MS: i64 = 4 * TICK_MS - 5_000;
+/// And so long nothing may come from it, or to it.
+const SILENT_AT_REST_MS: i64 = 200_000;
+/// A device whose link stays on while nobody uses it answers a `ping` when it has said nothing for this long: its own clock
+/// stands still while it sleeps, and what comes in is what wakes it.
+const ANSWER_MS: i64 = 10_000;
 /// The longest word of an `acct` exchange: a piece, sealed, and its length.
 const ACCT_WORD: usize = acct::MAX + 64;
 /// More kinds of sign-ins than there are.
@@ -155,6 +163,7 @@ struct Line {
     talk: Option<Talk>,
     peer: Option<Peer>,
     heard_at: i64,
+    said_at: i64,
 }
 
 pub struct Hub {
@@ -216,6 +225,10 @@ impl Hub {
         if me == self.me {
             return;
         }
+        if self.me.rests != me.rests {
+            // (silence was longer until now, or may be from now on)
+            self.lines.iter_mut().for_each(|l| l.heard_at = now);
+        }
         self.me = me;
         for i in 0..self.lines.len() {
             if self.lines[i].peer.is_some() {
@@ -243,6 +256,7 @@ impl Hub {
             talk: None,
             peer: None,
             heard_at: now,
+            said_at: now,
         });
         self.say(way, HERE, Object::new().put("p", self.me.json(now)), now);
     }
@@ -304,6 +318,12 @@ impl Hub {
         let line = &mut self.lines[at];
         let from = line.peer.clone().filter(|p| p.id == from)?;
         line.heard_at = now;
+        if kind == PING {
+            if self.me.stays != 0 && !(0..ANSWER_MS).contains(&(now - line.said_at)) {
+                self.say(way, PING, Object::new(), now);
+            }
+            return None;
+        }
         let session = || Some(o.child("s").and_then(Session::read)?.came(sent, now));
         let short = |name: &str| take(&o.text(name), 32).to_owned();
         Some(match &*kind {
@@ -510,8 +530,11 @@ impl Hub {
 
     /// Every [`TICK_MS`].
     pub fn tick(&mut self, now: i64) {
-        self.close_where(|l| now - l.heard_at > SILENT_MS);
-        let there: Vec<Way> = self.lines.iter().filter(|l| l.peer.is_some()).map(|l| l.way).collect();
+        let i_rest = self.me.rests;
+        let rests = |l: &Line| i_rest || l.peer.as_ref().is_some_and(|p| p.rests);
+        self.close_where(|l| now - l.heard_at > if rests(l) { SILENT_AT_REST_MS } else { SILENT_MS });
+        let due = |l: &&Line| l.peer.is_some() && !(rests(l) && (0..SELDOM_MS).contains(&(now - l.said_at)));
+        let there: Vec<Way> = self.lines.iter().filter(due).map(|l| l.way).collect();
         for way in there {
             self.say(way, PING, Object::new(), now);
         }
@@ -540,6 +563,7 @@ impl Hub {
         let Some(line) = self.lines.iter_mut().find(|l| l.way == way) else {
             return;
         };
+        line.said_at = now;
         let body = body.put("k", kind).put("ts", now);
         let sealed = match &mut line.talk {
             Some(t) => t.seal(Value::from(body).written().as_bytes()),
@@ -638,6 +662,51 @@ mod tests {
             quality: None,
             volume: -1,
         }
+    }
+
+    /// What goes back and forth in `ms`, `a` ticking and `b` asleep: the words each said, and whether they still have each
+    /// other.
+    fn goes_on(a: &mut Hub, b: &mut Hub, ms: i64) -> (usize, usize, bool) {
+        let (mut of_a, mut of_b) = (0, 0);
+        for at in 1..=ms / TICK_MS {
+            let now = NOW + at * TICK_MS;
+            a.tick(now);
+            loop {
+                let (x, y) = (frames(a), frames(b));
+                if x.is_empty() && y.is_empty() {
+                    break;
+                }
+                (of_a, of_b) = (of_a + x.len(), of_b + y.len());
+                x.iter().for_each(|f| b.received(WAY, f, now));
+                y.iter().for_each(|f| a.received(WAY, f, now));
+            }
+        }
+        (of_a, of_b, a.peers().len() == 1 && b.peers().len() == 1)
+    }
+
+    #[test]
+    fn a_device_that_rests_is_woken_once_a_minute_and_answers() {
+        let rests = |h: &mut Hub, stays, rests| {
+            let me = Peer {
+                stays,
+                rests,
+                ..h.me().clone()
+            };
+            h.set_me(me, NOW);
+        };
+        let tell = |a: &mut Hub, b: &mut Hub| frames(b).iter().for_each(|f| a.received(WAY, f, NOW));
+        // neither stays on: one asleep is gone
+        let (mut a, mut b) = two(0);
+        assert!(!goes_on(&mut a, &mut b, 120_000).2);
+        // (an older Siren is not told that it rests: it asks as often as before, and is answered)
+        let (mut a, mut b) = two(0);
+        rests(&mut b, 40_000, false);
+        tell(&mut a, &mut b);
+        assert_eq!(goes_on(&mut a, &mut b, 600_000), (40, 40, true));
+        let (mut a, mut b) = two(0);
+        rests(&mut b, 40_000, true);
+        tell(&mut a, &mut b);
+        assert_eq!(goes_on(&mut a, &mut b, 600_000), (10, 10, true));
     }
 
     #[test]

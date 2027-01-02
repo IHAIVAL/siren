@@ -990,6 +990,9 @@ impl siren_link::link::Shell for Of {
     fn on_screen(&self) -> bool {
         !self.d().in_pocket.load(SeqCst)
     }
+    fn stays(&self) -> bool {
+        false
+    }
     fn listens(&self) -> bool {
         false
     }

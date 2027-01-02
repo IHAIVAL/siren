@@ -94,6 +94,10 @@ impl Guest {
         })
     }
 
+    pub fn from(&self) -> IpAddr {
+        self.from
+    }
+
     /// It is a device of the group.
     pub fn known(&mut self) {
         if !self.known {

@@ -35,6 +35,9 @@ pub(super) struct Place {
     pub at: SocketAddr,
     /// The user typed it here: this device dials, whichever of the two would otherwise.
     pub typed: bool,
+    /// It can be reached there also while nobody uses it. It may sleep then and dial nobody, so this device dials when the
+    /// other does not.
+    pub stays: bool,
 }
 
 /// As [`super::Shell::keep_places`] has them, for one group.
@@ -58,7 +61,8 @@ impl Places {
         let place = |id: &String, p: &Value| {
             let at = p.text("at").parse().ok().filter(|_| valid_id(id))?;
             let typed = p.bool("typed", false);
-            Some((id.clone(), Place { at, typed }))
+            let stays = p.bool("stays", false);
+            Some((id.clone(), Place { at, typed, stays }))
         };
         let all = o.child("of").map(|of| of.entries().to_vec()).unwrap_or_default();
         Self {
@@ -69,7 +73,10 @@ impl Places {
     }
 
     pub fn written(&self) -> String {
-        let one = |p: &Place| Object::new().put("at", p.at.to_string()).put("typed", p.typed);
+        let one = |p: &Place| {
+            let o = Object::new().put("at", p.at.to_string()).put("typed", p.typed);
+            o.put_if(p.stays, "stays", true)
+        };
         let of = self.of.iter().fold(Object::new(), |o, (id, p)| o.put(id, one(p)));
         let all = Object::new()
             .put("g", &*self.group)
@@ -159,9 +166,49 @@ impl Desk {
         }
         let before = self.places.of(id);
         let typed = typed || before.is_some_and(|p| p.typed && p.at == at);
-        if before != Some(Place { at, typed }) {
-            self.places.put(id, Place { at, typed });
+        self.is_at(
+            id,
+            Place {
+                at,
+                typed,
+                ..before.unwrap_or(Place {
+                    at,
+                    typed,
+                    stays: false,
+                })
+            },
+        );
+    }
+
+    fn is_at(&mut self, id: &str, p: Place) {
+        if self.places.of(id) != Some(p) {
+            self.places.put(id, p);
             self.keep_places();
+        }
+    }
+
+    /// The devices in reach that can be dialled while nobody uses them are known by their places, also those that dialled
+    /// this one.
+    pub(super) fn who_stays(&mut self) {
+        let (Some(n), Some(h)) = (&self.net, &self.hub) else {
+            return;
+        };
+        let mut all = Vec::new();
+        for p in &self.peers {
+            let Some(way) = h.way_to(&p.id) else { continue };
+            let before = self.places.of(&p.id);
+            let came = n.guests.get(&way).filter(|_| p.stays != 0);
+            let at = came
+                .map(|g| SocketAddr::new(g.from(), p.stays))
+                .or(before.map(|b| b.at));
+            if let Some(at) = at {
+                let typed = before.is_some_and(|b| b.typed && b.at == at);
+                let stays = p.stays != 0;
+                all.push((p.id.clone(), Place { at, typed, stays }));
+            }
+        }
+        for (id, p) in all {
+            self.is_at(&id, p);
         }
     }
 }
@@ -177,6 +224,7 @@ mod tests {
         let at = |s: &str, typed| Place {
             at: address(s).unwrap(),
             typed,
+            stays: typed,
         };
         p.put("aaaaaaaa1", at("192.168.0.5:40000", false));
         p.put("bbbbbbbb2", at("[fe80::1%3]:40001", true));

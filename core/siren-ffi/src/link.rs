@@ -103,6 +103,12 @@ pub struct Peer {
     /// null: it does not say (an older one).
     #[uniffi(default = None)]
     pub began: Option<i64>,
+    /// Where it can be dialled also while nobody uses it; 0: it can't, or does not say.
+    #[uniffi(default = 0)]
+    pub stays: u16,
+    /// It is on for the others alone now.
+    #[uniffi(default = false)]
+    pub rests: bool,
 }
 
 #[uniffi::remote(Enum)]
@@ -369,6 +375,8 @@ pub trait LinkShell: Send + Sync {
     /// Switched on, in a group, let onto the network, and the app not at rest.
     fn allowed(&self) -> bool;
     fn on_screen(&self) -> bool;
+    /// The system lets the app run on though nobody uses it, so the link stays on for the others.
+    fn stays(&self) -> bool;
     /// Others may dial this device: it opens a port and is announced. False: it finds the others all the same and does all the
     /// dialling itself.
     fn listens(&self) -> bool;
@@ -454,6 +462,9 @@ impl link::Shell for Around {
     }
     fn on_screen(&self) -> bool {
         self.0.on_screen()
+    }
+    fn stays(&self) -> bool {
+        self.0.stays()
     }
     fn listens(&self) -> bool {
         self.0.listens()

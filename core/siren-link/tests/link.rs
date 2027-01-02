@@ -6,7 +6,7 @@ use siren_link::hub::{Heard, Hub, Out, Way};
 use siren_link::lane::{Lender, Lent, Trouble, What};
 use siren_link::link::{
     ADD_ANSWER_MS, About, GOT_MS, HELD_MS, IDLE_MS, Kept, LENT_MS, LOOK_MS, Link, MOVE_MS, NO_WORD_MS, Note, PROVE_MS,
-    Pairing, Parcel, ParcelState, Passing, QUIET_MS, START_MS, STATE_EVERY_MS, Service, Shell, Taking, Typed,
+    Pairing, Parcel, ParcelState, Passing, QUIET_MS, START_MS, STATE_EVERY_MS, Service, Shell, TURN_MS, Taking, Typed,
     UNSURE_MS,
 };
 use siren_link::net::Carrier;
@@ -72,6 +72,8 @@ struct Device {
     secret: Mutex<Option<Vec<u8>>>,
     allowed: AtomicBool,
     on_screen: AtomicBool,
+    /// Its system lets it run on while nobody uses it.
+    stays: AtomicBool,
     listens: AtomicBool,
     queue: Mutex<Queue>,
     /// How far its wall clock is ahead of the others' (ms).
@@ -172,6 +174,9 @@ impl Shell for Of {
     }
     fn on_screen(&self) -> bool {
         self.get().on_screen.load(SeqCst)
+    }
+    fn stays(&self) -> bool {
+        self.get().stays.load(SeqCst)
     }
     fn listens(&self) -> bool {
         self.get().listens.load(SeqCst)
@@ -565,6 +570,7 @@ impl World {
             secret: Mutex::new(Some(SECRET.to_vec())),
             allowed: AtomicBool::new(false),
             on_screen: AtomicBool::new(true),
+            stays: AtomicBool::new(false),
             listens: AtomicBool::new(true),
             queue: Mutex::new(Queue::Spotify),
             skew: AtomicI64::new(0),
@@ -4490,6 +4496,63 @@ fn the_link_goes_on_while_another_device_reads_a_song_here() {
     assert!(a.link().now().running);
     w.pass(3 * IDLE_MS, &[&a, &b]);
     assert!(!a.link().now().running, "nobody read for ten minutes");
+}
+
+/// What is on its way over the sockets arrives.
+fn arrives(w: &World) {
+    (0..30).for_each(|_| w.works());
+}
+
+/// Time goes on for `awake` alone: the others sleep, and do only what comes in.
+fn others_sleep(w: &World, ms: i64, awake: &Arc<Device>) {
+    for _ in 0..ms / 5_000 {
+        w.pass(5_000, &[awake]);
+        arrives(w);
+    }
+}
+
+#[test]
+fn a_device_that_stays_on_can_be_borrowed_from_while_it_sleeps() {
+    for (phone, tablet) in [("aaaaaaaa1", "bbbbbbbb2"), ("bbbbbbbb2", "aaaaaaaa1")] {
+        let w = Arc::<World>::default();
+        let [a, b] = in_reach(&w, phone, tablet);
+        let rain = has_rain(&a, 400_000);
+        a.stays.store(true, SeqCst);
+        a.on_screen.store(false, SeqCst);
+        w.pass(IDLE_MS, &[&a]);
+        b.until("it is told that nobody uses it", |b| b.peer(phone).rests);
+        others_sleep(&w, 10 * 60_000, &b);
+        assert!(b.link().now().peers.len() == 1, "it answers");
+
+        // it may not run on any more: what wakes it then ends it, though its own timers stand still
+        a.stays.store(false, SeqCst);
+        others_sleep(&w, 3 * 60_000, &b);
+        assert!(!a.link().now().running && b.link().now().peers.is_empty());
+        a.stays.store(true, SeqCst);
+        a.link().start();
+        discover_all(&w, Service::Siren, &[&a, &b]);
+        b.until("in reach again", |b| b.link().now().peers.len() == 1);
+
+        let id = phone.to_owned();
+        assert_eq!(meanwhile(&b, move |b| borrow(b, &id, "7")), rain);
+
+        // the tablet was off and comes back; the phone, asleep, neither hears its name nor dials
+        b.link().stop();
+        a.until("the tablet is gone", |a| a.link().now().peers.is_empty());
+        w.pass(5_000, &[]);
+        b.link().start();
+        w.pass(TURN_MS, &[&b]);
+        b.until("the phone in reach", |b| b.link().now().peers.len() == 1);
+
+        // opened again: as any other, and then off when it no longer stays on
+        a.on_screen.store(true, SeqCst);
+        a.link().start();
+        b.until("somebody uses it", |b| !b.peer(phone).rests);
+        a.on_screen.store(false, SeqCst);
+        a.stays.store(false, SeqCst);
+        w.pass(LENT_MS + 2 * IDLE_MS, &[&a]);
+        assert!(!a.link().now().running);
+    }
 }
 
 fn parcel(d: &Device) -> Parcel {

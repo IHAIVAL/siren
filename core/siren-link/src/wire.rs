@@ -5,6 +5,8 @@
 //!    own Spotify player gets its song in, for a device that sees that player on Spotify Connect, where nobody tells it; and
 //!    with `plays`, what that player does with the account's playback, so that such a device need not ask Spotify.
 //!    The first on a connection has `r`, random bytes for that connection's keys ([`crate::hub`]).
+//!    With `stays`, the port where this device can be dialled also while nobody uses it, and with `rests`, that nobody does
+//!    now: then both sides say a word seldom.
 //!  - `take`  "play this here": a [`Session`]; `back` when it answers a give-back; `hid` the hand-over's id, `watch` whether
 //!    the sender becomes this device's remote.
 //!  - `got`   "I have hand-over `hid`": the sender stops at once.
@@ -716,6 +718,10 @@ pub struct Peer {
     pub went: bool,
     /// It takes songs a remote puts into its queue ([`ADD`]).
     pub adds: bool,
+    /// Where it listens, when its link goes on while nobody uses it; 0: it does not, or is of a version that does not say.
+    pub stays: u16,
+    /// It is on for the others alone now.
+    pub rests: bool,
     /// What sounds, or stands paused, is its own, and began as the so manyth of all that began on the group's devices
     /// ([`crate::link`], `follow`); 0: it has nothing of its own, or is a remote. None: it is of a version that does not say.
     pub began: Option<i64>,
@@ -763,6 +769,8 @@ impl Peer {
             .put_if(self.passing, "passing", true)
             .put_if(self.went, "went", true)
             .put_if(self.adds, "adds", true)
+            .put_if(self.stays != 0, "stays", i64::from(self.stays))
+            .put_if(self.rests, "rests", true)
             .put_some("began", self.began)
             .put_if(
                 !self.others.is_empty(),
@@ -791,6 +799,8 @@ impl Peer {
             passing: o.bool("passing", false),
             went: o.bool("went", false),
             adds: o.bool("adds", false),
+            stays: u16::try_from(o.int("stays", 0)).unwrap_or(0),
+            rests: o.bool("rests", false),
             began: o.has("began").then(|| o.long("began", 0).max(0)),
             others: o
                 .array("others")

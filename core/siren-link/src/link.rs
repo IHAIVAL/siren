@@ -58,6 +58,10 @@ pub const GOT_MS: i64 = 5_000;
 pub const MOVE_MS: i64 = 12_000;
 pub const STATE_EVERY_MS: i64 = 10_000;
 /// Changes one after another go to the watchers together.
+/// The other device has this long to dial when that is its part, before this one does.
+pub const TURN_MS: i64 = 3_000;
+/// The ticks of a device that is on for the others alone.
+const REST_TICK_MS: i64 = 4 * TICK_MS;
 const STATE_SOON_MS: i64 = 250;
 /// A state from before a button does not undo what is shown of it for this long; then it is as the other device says.
 pub const HELD_MS: i64 = 2_000;
@@ -158,6 +162,9 @@ pub trait Shell: Lender {
     /// Switched on, in a group, let onto the network, and the app not at rest.
     fn allowed(&self) -> bool;
     fn on_screen(&self) -> bool;
+    /// The system lets the app run on though nobody uses it, so the link stays on for the others: the user switched that on,
+    /// or a pause is not long ago.
+    fn stays(&self) -> bool;
     /// Others may dial this device: it opens a port and is announced. Without that it finds the others all the same and does
     /// all the dialling itself, for a system that asks the person about every program with an open port.
     fn listens(&self) -> bool;
@@ -319,6 +326,8 @@ enum Due {
     /// Nobody of the group answers at the typed address.
     NotThere,
     Tick,
+    /// A device that stays on did not dial: this one does.
+    TheirTurn,
     Settle,
     /// Songs of the queue that could not be had are near their turn.
     LookAgain,
@@ -566,6 +575,8 @@ struct Desk {
     /// Songs this remote put into the queue of the device playing, until that answers.
     adding: VecDeque<add::Adding>,
     adds: u64,
+    /// When it is looked at next whether the link is wanted (the monotonic clock).
+    idle_at: i64,
     /// The askings of remotes for songs into the queue here, and what came of each; None: it is still looked through.
     added: VecDeque<(String, Option<bool>)>,
     /// Another number for every song handed over to be started here, and when this device goes on as a remote.
@@ -738,6 +749,7 @@ impl Link {
             taken: VecDeque::new(),
             adding: VecDeque::new(),
             adds: 0,
+            idle_at: 0,
             added: VecDeque::new(),
             turn: 0,
             starting: None,
@@ -872,7 +884,8 @@ impl Link {
             d.looks_from_now(there);
             if there {
                 d.me.shell.look(Service::Siren);
-                d.dial_all();
+                d.dial_all(false);
+                d.later(Due::TheirTurn, TURN_MS);
             } else {
                 d.acct_off();
                 d.talk(|h, _| h.close_all());
@@ -888,7 +901,7 @@ impl Link {
                     return;
                 };
                 n.seen.insert(id.clone(), name);
-                d.dial(&id);
+                d.dial(&id, false);
                 if d.peers.iter().all(|p| p.id != id) {
                     d.comes(id);
                 }
@@ -1259,8 +1272,7 @@ impl Desk {
         };
         self.timers.remove(&what);
         match what {
-            Due::Idle if self.wanted() => self.wake(),
-            Due::Idle => self.stop(),
+            Due::Idle => self.idle(),
             Due::AskMoved => {
                 let moved = std::mem::take(&mut self.moved);
                 let of_spotify = |s: &State| s.track.as_ref().is_some_and(|t| t.id.starts_with("spotify:"));
@@ -1317,6 +1329,7 @@ impl Desk {
                 }
             }
             Due::Tick => self.tick(),
+            Due::TheirTurn => self.dial_all(true),
             Due::Settle => self.settle(),
             Due::LookAgain => self.look_again(),
             Due::Fill => self.fill(),
@@ -1336,17 +1349,36 @@ impl Desk {
     // ---- running
 
     fn wanted(&self) -> bool {
-        self.me.shell.allowed()
-            && (self.me.shell.on_screen()
-                || self.me.store.with(|s| s.playback.playing)
-                || self
-                    .remote
-                    .as_ref()
-                    .is_some_and(|r| !r.by_itself || self.kept.is_some())
-                || !self.watchers.is_empty()
-                || self.handing.is_some()
-                || self.files_move()
-                || self.sign_ins_move())
+        self.me.shell.allowed() && (self.in_use() || self.me.shell.stays())
+    }
+
+    fn idle(&mut self) {
+        if self.wanted() {
+            self.wake();
+        } else {
+            self.stop();
+        }
+    }
+
+    /// Something came. The timers of a device that sleeps stand still, and what comes wakes it: is the link wanted still?
+    fn look_if_late(&mut self) {
+        if self.net.is_some() && self.me.shell.clock() >= self.idle_at + LATE_MS {
+            self.cancel(Due::Idle);
+            self.idle();
+        }
+    }
+
+    fn in_use(&self) -> bool {
+        self.me.shell.on_screen()
+            || self.me.store.with(|s| s.playback.playing)
+            || self
+                .remote
+                .as_ref()
+                .is_some_and(|r| !r.by_itself || self.kept.is_some())
+            || !self.watchers.is_empty()
+            || self.handing.is_some()
+            || self.files_move()
+            || self.sign_ins_move()
     }
 
     fn sign_ins_move(&self) -> bool {
@@ -1362,8 +1394,26 @@ impl Desk {
     fn wake(&mut self) {
         if self.wanted() {
             self.start();
+            self.up_again();
         }
+        self.idle_at = self.me.shell.clock() + IDLE_MS;
         self.later(Due::Idle, IDLE_MS);
+    }
+
+    /// Nobody used this device, or somebody does again: the others hear of it, and are looked for at once.
+    fn up_again(&mut self) {
+        let rested = self.rests();
+        self.tell_of_me();
+        if rested && !self.rests() && self.net.is_some() {
+            self.dial_all(false);
+            self.later(Due::Tick, TICK_MS);
+            self.later(Due::TheirTurn, TURN_MS);
+        }
+    }
+
+    /// As the others were told.
+    fn rests(&self) -> bool {
+        self.hub.as_ref().is_some_and(|h| h.me().rests)
     }
 
     fn start(&mut self) {
@@ -1407,8 +1457,9 @@ impl Desk {
             self.answer(d, &group);
         }
         self.me.shell.look(Service::Siren);
-        self.dial_all();
+        self.dial_all(false);
         self.later(Due::Tick, TICK_MS);
+        self.later(Due::TheirTurn, TURN_MS);
     }
 
     /// The others are told where `door` is, and the ones who come are let in.
@@ -1450,6 +1501,7 @@ impl Desk {
 
     fn stop(&mut self) {
         self.cancel(Due::Tick);
+        self.cancel(Due::TheirTurn);
         self.acct_off();
         self.parcels_off();
         self.me.lanes.end();
@@ -1477,12 +1529,14 @@ impl Desk {
             return;
         }
         self.talk(Hub::tick);
-        self.dial_all();
-        self.later(Due::Tick, TICK_MS);
+        // (the others may have a device here that fell asleep since)
+        self.dial_all(self.me.shell.on_screen());
+        self.later(Due::Tick, if self.rests() { REST_TICK_MS } else { TICK_MS });
     }
 
-    /// The ones whose names are found, and the ones that were reached before.
-    fn dial_all(&mut self) {
+    /// The ones whose names are found, and the ones that were reached before; `whoever`: also those
+    /// whose part it is to dial this one, when they may be asleep.
+    fn dial_all(&mut self, whoever: bool) {
         let Some(n) = &mut self.net else { return };
         // (music with the screen off: the radio is not woken every time for a device that may be off all day)
         let far = self.me.shell.on_screen() || n.rounds.is_multiple_of(places::SELDOM);
@@ -1490,18 +1544,19 @@ impl Desk {
         let places = self.places.ids().filter(|_| far);
         let all: BTreeSet<String> = n.seen.keys().chain(places).cloned().collect();
         for id in all {
-            self.dial(&id);
+            self.dial(&id, whoever);
         }
     }
 
-    /// `id` is dialled when that is this device's part, there is no way to it and none is on its way.
-    fn dial(&mut self, id: &str) {
+    /// `id` is dialled when that is this device's part (or `whoever`'s), there is no way to it and none is on its way.
+    fn dial(&mut self, id: &str, whoever: bool) {
         let there = self.peers.iter().any(|p| p.id == id);
         let wifi = self.reach.wifi();
         let Some(n) = &mut self.net else { return };
         let name = n.seen.get(id).cloned();
         let place = self.places.of(id).filter(|_| wifi);
-        let mine = n.door.is_none() || dials(&self.me.my_id, id) || place.is_some_and(|p| p.typed);
+        let mine =
+            n.door.is_none() || dials(&self.me.my_id, id) || place.is_some_and(|p| p.typed || whoever && p.stays);
         // (not where somebody was dialled who has not said yet who they are)
         let place = place.map(|p| p.at).filter(|at| n.dialled.values().all(|to| to != at));
         if there || !mine || name.is_none() && place.is_none() || !n.dialing.insert(id.to_owned()) {
@@ -1523,7 +1578,7 @@ impl Desk {
                     d.open(s, Vec::new(), Some(to), None);
                 } else if !by_name && n.seen.contains_key(&id) {
                     // (not there any more, and its name was found meanwhile)
-                    d.dial(&id);
+                    d.dial(&id, whoever);
                 }
             });
         };
@@ -1550,6 +1605,7 @@ impl Desk {
                 match said {
                     Said::Frame(f) => {
                         d.talk(|h, now| h.received(way, &f, now));
+                        d.look_if_late();
                     }
                     Said::Closed => {
                         n.lines.close(way);
@@ -1649,6 +1705,7 @@ impl Desk {
         for p in back {
             self.parcels_go_on(&p);
         }
+        self.who_stays();
         self.look_for_giver();
         self.remote_again();
         self.quiet_there();
@@ -1674,6 +1731,12 @@ impl Desk {
         p.map(|p| p.name.clone()).unwrap_or_default()
     }
 
+    /// Where this device listens, when its link goes on while nobody uses it; 0: it does not.
+    fn stays_at(&self) -> u16 {
+        let door = self.net.as_ref().and_then(|n| n.door.as_ref());
+        door.filter(|_| self.me.shell.stays()).map_or(0, |d| d.port)
+    }
+
     fn tell_of_me(&mut self) {
         self.tell(false);
     }
@@ -1696,6 +1759,8 @@ impl Desk {
             passing: matches!(self.passing, Passing::Showing { .. }),
             went: true,
             adds: true,
+            stays: self.stays_at(),
+            rests: !self.in_use() && self.stays_at() != 0,
             began: Some(self.began()),
             others: Peer::friends(&self.peers),
             ..Peer::default()
