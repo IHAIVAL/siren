@@ -1459,7 +1459,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                     thumb = if (!flying) null else ({ if (fk >= 1f) LandedCover(cv, paneBox) { flown(flownPicture) } }),
                     onThumb = { c -> paneAt[0]?.takeIf { it.isAttached }?.localBoundingBoxOf(c, clipBounds = false)?.let { b ->
                         thumbAt = LBox(b.left / d.density, b.top / d.density, b.right / d.density, b.bottom / d.density) } },
-                    back = { if (moves.flipTo > 0f) moves.toggleFlip() }, leave = { moves.flipBackNow(); leave(motion, splits) })
+                    onMenu = moves::albumMenu, back = { if (moves.flipTo > 0f) moves.toggleFlip() }, leave = { moves.flipBackNow(); leave(motion, splits) })
             }
             Box(Modifier.placed(cvNow).ciMark("cover"))
             val ghosts by live { lay.ghosts.map { it.part } }
@@ -1879,8 +1879,9 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             fun inRow() = byMore().let { it.b > lay.more.t && it.t < lay.more.b }
             val moreTouch by live { if ((if (inTwo) lay.pane2Alpha * lay.pane2Head else lay.chipsAlpha) > 0.01f && inRow() && chipEnd() > lay.more.l && chipEnd() < lay.more.cx)
                 lay.more.copy(l = chipEnd()) else lay.more }
-            val moreOn by live { lay.moreAlpha > 0.01f }
-            if (moreOn) Box(Modifier.at { moreTouch }.ciMark("more").menuAnchor("more").graphicsLayer { alpha = lay.moreAlpha }.tap { actions.more() }, contentAlignment = Alignment.Center) {
+            // (none while the album side's own stands under it, [CoverMoves.moreK]; gone it takes no touch)
+            val moreOn by live { lay.moreAlpha * moves.moreK() > 0.01f }
+            if (moreOn) Box(Modifier.at { moreTouch }.ciMark("more").menuAnchor("more").testTag(TAG_PLAYER_MORE).graphicsLayer { alpha = lay.moreAlpha * moves.moreK() }.tap { actions.more() }, contentAlignment = Alignment.Center) {
                 // (old applyInk: in the light theme ⋮ takes the plateau's dark ink with the card, white on the lyrics;
                 // diff item 7. It turns at once half way, never a grey ⋮ that reads as fading out: b27 L1)
                 // (2.0.1 S1: white over a shown clip too)
@@ -2107,6 +2108,8 @@ internal fun NoLines(app: SirenApp, t: com.oneuibook.siren.next.state.Track?, no
             .tap(Mark.PLAYER_PILL) { app.linking = t }.padding(horizontal = 18.dp, vertical = 10.dp),
         style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = LocalInk.current))
 }
+/** The player's ⋮ (tests find it). */
+const val TAG_PLAYER_MORE = "player_more"
 /** The video's buttons end this far inside ⋮'s touch box: its dots stand in its middle. */
 private const val VIDEO_CHIP_IN = 2f
 /** The shade behind the raised lyric line follows its height from line to line over this. */

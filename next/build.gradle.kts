@@ -272,6 +272,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/DeviceMenuShellTest (the list of devices opened and pressed in the whole app).
 val deviceMenu = "*.DeviceMenuShellTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(deviceMenu) } }
+// And ui/AlbumSideMenuTest (the player's ⋮ and the album side's own, the whole app by touch: a JVM each)
+val albumMenu = "*.AlbumSideMenu*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(albumMenu) } }
 // And ui/LosslessSetupTest (Spotify 무손실's setup sheet over the whole app, following what its player does on other threads).
 val losslessSetup = "*.LosslessSetupTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(losslessSetup) } }
@@ -310,6 +313,7 @@ afterEvaluate {
         filter { includeTestsMatching(bareQuality) }
         filter { includeTestsMatching(systemSide) }
         filter { includeTestsMatching(deviceMenu) }
+        filter { includeTestsMatching(albumMenu) }
         filter { includeTestsMatching(losslessSetup) }
         filter { tabletColumn.forEach { includeTestsMatching(it) } }
         setForkEvery(1)
