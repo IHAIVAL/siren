@@ -110,7 +110,7 @@ class SameSong(private val app: SirenApp, private val quiet: Boolean) : Elsewher
         ytm = YtmFallback.signedIn(),
         phone = app.library.state.value.let { it.permitted && it.loaded && it.songs.isNotEmpty() },
         // (another Siren takes every source's songs, a speaker or the Spotify app only Spotify's)
-        elsewhere = app.store.value.output.let { it.remote && !DeviceNames.isSirenName(it.name) })
+        elsewhere = app.store.value.output.let { it.remote && !DeviceNames.isSirenName(it.name) && app.link.ownerThere() == null })
 
     override fun sources(it: BrowseItem): List<Source> {
         val own = Entry.fromItem(it)?.trackId()?.source ?: return emptyList()

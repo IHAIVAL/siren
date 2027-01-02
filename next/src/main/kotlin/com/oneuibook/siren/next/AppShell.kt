@@ -427,14 +427,21 @@ internal abstract class PlayActions(protected val app: SirenApp) : BrowseActions
         app.play.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
     }
     override fun playUris(uris: List<String>, index: Int) { picked(); app.play.playUris(uris, index) }
+    /**
+     * Songs that are not all Spotify's were picked while Spotify plays on another Siren's own player: they play there too, over the
+     * link ([com.oneuibook.siren.next.link.Link.joinOwner]). A speaker, which takes Spotify's songs only, is left as it is.
+     */
+    private fun toSiren() { app.link.joinOwner() }
     override fun playShared(id: String, index: Int, shuffle: Boolean) {
         picked()
         val pl = app.playlists.get(id) ?: return
+        if (pl.tracks.any { it.source != com.oneuibook.siren.next.playlist.UnifiedPlaylists.SRC_SPOTIFY }) toSiren()
         // (Siren 링크: a remote plays it on the device it is the remote of)
         if (!app.link.remote.playMixed(pl, index, shuffle)) app.mixed.play(pl, index, shuffle)
     }
     override fun playSongs(songs: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, index: Int, uri: String, title: String, shuffle: Boolean) {
         picked()
+        if (songs.any { it.source != com.oneuibook.siren.next.playlist.UnifiedPlaylists.SRC_SPOTIFY }) toSiren()
         if (!app.link.remote.on) {
             app.mixed.play(songs, com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.PLAYLIST, title, uri = uri), index, shuffle)
             return
@@ -451,18 +458,20 @@ internal abstract class PlayActions(protected val app: SirenApp) : BrowseActions
         val by = app.library.byId()
         val list = ids.mapNotNull { by[it] }
         val at = list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0)
+        toSiren()
         app.play.playLocal(list, at, sourceKey, sourceTitle, shuffle)
     }
     override fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {
         val list = songs.filter { it.playable }.map { com.oneuibook.siren.next.local.LocalSong.ofYtm(it) }
         if (list.isEmpty()) return
         val at = list.indexOfFirst { it.ytm == songs.getOrNull(index)?.id }.coerceAtLeast(0)
+        toSiren()
         app.play.playLocal(list, at, placeUri, if (placeUri != null) placeTitle else "YouTube Music")
     }
     override fun settingsRestored() = app.settingsRestored()
     override fun enqueue(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, next: Boolean) = app.play.enqueue(e, next)
     override fun enqueueAll(l: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, next: Boolean) = app.play.enqueueAll(l, next)
-    override fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) = app.play.playYtmRadio(com.oneuibook.siren.next.local.LocalSong.ofYtm(song), name)
+    override fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) { toSiren(); app.play.playYtmRadio(com.oneuibook.siren.next.local.LocalSong.ofYtm(song), name) }
 }
 
 /** What the pages ask of the shell. */

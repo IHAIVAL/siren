@@ -334,6 +334,7 @@
     <string name="play_next_added">この曲の次に再生します</string>
     <string name="queue_cant">いま再生しているところには、この曲を追加できません</string>
     <string name="queue_only_spotify">このデバイスではSpotifyの曲だけを再生できます</string>
+    <string name="queue_only_spotify_on">%1$sではSpotifyの曲だけを再生できます</string>
     <string name="set_ytm_account">YouTube Musicアカウント</string>
     <string name="ytm_account_note">SirenはYouTubeのログインCookieだけをこの端末に暗号化して保存します。曲はSiren自身のプレーヤーで再生され、バックグラウンドでも続きます。ログアウトしてもSpotifyのログインはそのままです。</string>
     <string name="ytm_library_signin">YouTube Musicにログインするとライブラリが表示されます。</string>

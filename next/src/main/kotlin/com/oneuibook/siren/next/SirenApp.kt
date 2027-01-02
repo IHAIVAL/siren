@@ -496,6 +496,10 @@ class SirenApp : Application() {
             override fun io(job: () -> Unit) = io.execute(job)
             override fun main(job: () -> Unit) { main.post(job) }
             override fun say(res: Int, title: String?) = this@SirenApp.say(if (title == null) getString(res) else getString(res, title))
+            override fun onlySpotify() {
+                val name = if (::link.isInitialized) com.oneuibook.siren.next.output.Outputs.nameOf(store.value.output, link.peers.value, link.friends.value) else ""
+                this@SirenApp.say(if (name.isBlank()) getString(R.string.queue_only_spotify) else getString(R.string.queue_only_spotify_on, name))
+            }
 
             override fun order() = com.oneuibook.siren.next.playback.PlayOrder.kept(prefs)
             override fun fallbackOn() = this@SirenApp.fallbackOn()

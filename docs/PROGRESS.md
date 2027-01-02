@@ -2,6 +2,19 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 다른 Siren의 Spotify 플레이어를 따라가는 중에 다른 소스의 곡을 누르면 그 Siren으로 보냄 (2027-01-02, 27.0102.2 다음 빌드용, 브랜치 `claude/project-thread-l8uyjh`)
+
+**아직 빌드에 없음. 실기기에서 본 적 없음.** 새 라이브러리, 권한, 버전 올림 없음. 문자열 하나 추가(`queue_only_spotify_on`, 세 언어).
+
+- 신고(사용자 17:42 KST, 27.0102.1, 폴드 울트라와 Tab S10+): 태블릿이 Spotify 무손실(Soloist)로 재생 중일 때 휴대폰에서 섞인 플레이리스트의 YouTube Music 곡을 누르니 "이 기기에서는 Spotify 곡만 재생할 수 있어요". 같은 곡을 태블릿에서 누르면 재생됨.
+- 원인: 태블릿의 Soloist 플레이어는 Spotify Connect에서 "Speaker"라는 기기임. 휴대폰은 이것을 Spotify Connect로 따라가고 태블릿의 말은 링크로 듣지만(자가 진단: `output: Spotify Connect (Speaker)`, `remote of another Siren: false`), 링크의 리모컨은 아님. 코어의 `plays_there()`(`core/siren-play/src/spotify.rs`)는 내 것이 아닌 Connect 기기면 모두 "Spotify 곡만 받는 기기"로 보므로 `Mixed::play_on`이 `Note::OnlySpotify`를 냄. 링크가 끊긴 것도, 버전 차이도 아님. 27.0102.2(CN1~CN10)에도 같은 코드.
+- 고친 것(Kotlin만): `Link.ownerThere()`가 지금 따라가는 Connect 기기의 주인인 Siren을 찾음(`Outputs.ownerOf`, 기기 메뉴와 같은 규칙). `Link.joinOwner()`는 그런 Siren이 닿는 곳에서 재생 중이면 이 기기를 그 Siren의 리모컨으로 만듦(기기 목록에서 고른 것과 같은 `attach`. 거기서 시작하거나 멈추는 것은 없음). `PlayActions`(탭하는 곳)의 `playShared`·`playSongs`(Spotify가 아닌 곡이 하나라도 있을 때), `playLocal`, `playYtm`, `ytmRadio`가 먼저 이것을 부르고, 그 뒤는 리모컨이 원래 가던 길(`Far`)로 감.
+- 진짜 스피커(주인인 Siren이 없는 Connect 기기)는 그대로 거절하고, 문구가 기기 이름을 말함: "%1$s에서는 Spotify 곡만 재생할 수 있어요"(이름을 모르면 옛 문구). 재생을 다른 기기로 스스로 옮기지 않음.
+- 곡 메뉴의 "다른 소스에서 재생" 판정(`SameSong.usable`)도 이름이 "Siren…"인지만 보던 것을 주인 규칙과 같이 봄.
+- 하지 않은 것(제안만): 스피커가 거절할 때 "여기서 재생" 단추(토스트에는 단추가 없음). 이미 휴대폰의 섞인 대기열이 Connect로 태블릿에서 돌고 있을 때 대기열의 다른 소스 곡으로 건너뛰기, "다음에 재생"·"대기열에 추가"는 전과 같음(리모컨이 된 뒤에는 리모컨의 규칙).
+- 테스트: `LinkRemoteTest.aSongOfAnotherSourceGoesToTheSirenWhoseSpotifyPlayerHasTheSong`(고치기 전 실패, 고친 뒤 통과. 주인 없는 "Speaker"는 그대로 둠).
+- [실기기] 두 기기 모두 이 빌드일 필요는 없음(휴대폰만 새 빌드면 됨). 태블릿에서 Spotify 곡 재생 → 휴대폰에서 섞인 플레이리스트의 YouTube Music 곡과 내 파일을 눌러 태블릿에서 나오는지. Spotify 앱이나 진짜 스피커로 재생 중일 때는 이름이 든 문구가 뜨는지.
+
 ## 27.0102.2: 모은 테스트 빌드, 준비 중 (27.0102.1 `c9db4e07b` 위, 브랜치 `claude/project-thread-awcdnj`)
 
 태그, 정식 배포, `main` 없음. 아래 부분들에 "아직 빌드에 없음"이라고 적혀 있어도 이 표에 있으면 들어 있음. **실기기에서 본 것은 하나도 없음.** 넘기는 날이 바뀌면 번호도 그날 것으로 바꿈. PC판은 같은 번호로 `h2ucww`에서 이 브랜치의 끝을 합쳐 만듦.
