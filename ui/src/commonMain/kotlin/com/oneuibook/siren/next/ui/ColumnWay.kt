@@ -93,12 +93,17 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
      * What is beside a page with the player standing there ([player]) or not, or with [aside] in its place: the same one for every width the handle gives it.
      * By a column the user folds, the page is laid out for where it is going to and goes there.
      */
-    fun head(player: Boolean, aside: Boolean = false): PageHead = if (player) stood else if (aside) (if (slim) both else narrowed) else if (fold.folded) folded else down
+    fun head(player: Boolean, aside: Boolean = false): PageHead = if (player) stood else if (aside) (if (fold.wide || fold.leaves) both else narrowed) else if (fold.wide) folded else down
     /** Beside the panel it is the rail. */
     private val slim: Boolean get() = fold.folded || fold.leaves
 
     /** The pages' way to what opens beside them with the player down ([SidePane]), [k] of it, which takes [room]: what is on them goes with it to where they have it there, as with the player. */
     fun aside(room: Float, k: () -> Float): SplitMove = SplitMove(k, whole - (if (slim) LibraryColumn.RAIL_W else LibraryColumn.NAMED_W) - room, area = whole)
+    /**
+     * The pages' way as the user folds the column or takes it out again ([ColumnFold.turning]), null else: they are laid out as beside the rail all the way, and
+     * what is on them goes to and from where the column with its names leaves it, as beside the panel ([aside]).
+     */
+    fun turning(): SplitMove? = if (!fold.turning) null else whole.let { w -> SplitMove({ 1f - fold.slim() }, w - LibraryColumn.NAMED_W - stands(), area = w, cards = false) }
     /** The area a page at an [area] rests in ([SplitMove.rest]). */
     fun rest(area: Float): Float = SplitMove.rest(area, lines, ::page)
     /** The pages' way to the player beside them, at rest with an [area] ([SplitMove]); [now]: what they have on this frame ([PagesRoom.beside]). */

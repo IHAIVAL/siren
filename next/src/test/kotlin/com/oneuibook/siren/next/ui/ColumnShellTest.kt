@@ -54,6 +54,23 @@ abstract class TabletRig : SmallMotionRig() {
     protected fun words(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap { words(it) }
     protected fun row(tag: String, name: String) = tagged(tag).first { name in words(it) || it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(name) == true }
     protected fun tapOn(n: SemanticsNode) = box(n).let { tap(it.cx, it.cy) }
+    /** Where the button that folds the column, its 🔍 and its places have their icons: the same with its names and as a rail (user 2027-01-02 "메뉴 버튼 위치가 안맞음"). */
+    protected fun spots(): List<Pair<Float, Float>> {
+        val from = LibraryColumn.RAIL_W / 2f
+        fun at(tags: String): List<Pair<Float, Float>> = boxes(tags).map { from to it.cy }.distinct()
+        // (each form has its own; what stands in the window is the same height in both)
+        return (at(TAG_COLUMN_FOLD) + (at(TAG_COLUMN_SEARCH) + at(TAG_COLUMN_FIND)).distinct() + at(TAG_COLUMN_PLACE)).distinctBy { Math.round(it.second) }
+    }
+    protected fun stays(what: String, was: List<Pair<Float, Float>>) {
+        val now = spots(); assertEquals("$what: $now, was $was", was.size, now.size)
+        for ((a, b) in was.zip(now)) assertEquals("$what: $now, was $was", a.second, b.second, 0.6f)
+        assertEquals("$what: the button", LibraryColumn.RAIL_W / 2f, box(tagged(TAG_COLUMN_FOLD).single()).cx, 0.6f)
+    }
+    /** ("시작점이 홈 글자랑 안맞음") Its first row is level with the page's title. */
+    protected fun inLine(what: String) {
+        val title = nodes().last { n -> words(n).singleOrNull() == str(NavTabs.label(NavTabs.HOME, m.mode)) && n.children.isEmpty() && box(n).let { it.t < 130f && it.h > 24f && it.l > column()!! } }.let(::box)
+        assertEquals("$what: level with $title", title.cy, box(tagged(TAG_COLUMN_FOLD).single()).cy, 1f)
+    }
     protected fun focused() = tagged(Dock.TAG_SEARCH_FIELD).any { it.config.getOrNull(SemanticsProperties.Focused) == true }
 
     /** Where the tablet's player stands alone, and with a panel. */

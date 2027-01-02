@@ -4,10 +4,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -28,7 +30,14 @@ internal class ColumnFold(private val motion: PlayerMotion, val leaves: Boolean,
     var folded by mutableStateOf(was)
         private set
     /** Its own button; beside the panel it opens it over the page and shuts it again, and it stays folded or not as it was. */
-    fun turn() { if (over) shut() else if (away) over = true else { folded = !folded; keep(folded) } }
+    fun turn() { if (over) shut() else if (away) over = true else { folded = !folded; opens = !folded; keep(folded) } }
+
+    /** It is on its way out to its names by the user's own button. */
+    private var opens by mutableStateOf(false)
+    /** The pages are laid out as beside the rail: from the first frame of the way there on, and to the last of the way back, so that they are laid out once for either ([ColumnWay.turning]). */
+    val wide: Boolean get() = folded || opens && !away
+    /** It is between the two by the user's own button. */
+    val turning: Boolean by derivedStateOf { wide && !away && !over && slim.value < 1f }
 
     /** What plays stands beside the page, or is on its way there ([SidePane]): the column that [leaves] has its rail's place now. */
     val away: Boolean get() = leaves && motion.aside.targetValue > 0f
@@ -63,13 +72,22 @@ internal class ColumnFold(private val motion: PlayerMotion, val leaves: Boolean,
                 else { snapshotFlow { left.value <= 0f }.first { it }; drawn.snapTo(0f) }
             } }
             // (over the page it has its names, folded or not)
-            snapshotFlow { (folded || away) && !over }.collectLatest { slim.animateTo(if (it) 1f else 0f, WAY) }
+            // (it sets out once the page is laid out for it: on a device that first frame is a long one, and counted as part of the way most of the way
+            // was over by the next. User 2027-01-02 "열리는 애니메이션 필요")
+            snapshotFlow { (folded || away) && !over }.collectLatest {
+                val to = if (it) 1f else 0f
+                if (slim.value != to && slim.velocity == 0f) repeat(2) { withFrameNanos { } }
+                slim.animateTo(to, if (away || over) WAY else TURN)
+                if (!it) opens = false
+            }
         }
     }
 
     companion object {
         /** A quarter of a second, from wherever it is and as fast as it goes there: turned round on its way, it turns. */
         private val WAY = spring(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = 0.001f)
+        /** By the user's own button: a little over a third of a second. */
+        private val TURN = spring(dampingRatio = 1f, stiffness = 380f, visibilityThreshold = 0.001f)
         const val PREF = "library_column_folded"
     }
 }

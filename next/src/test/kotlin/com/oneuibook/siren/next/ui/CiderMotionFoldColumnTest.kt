@@ -76,7 +76,9 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
         // (one glide, and the pages are laid out once for it)
         val b = box(tagged(TAG_COLUMN_FOLD).single())
         val seen = arrayListOf(column()!!); val made = Composed.pages
-        down(b.cx to b.cy); frame(4); up(); repeat(70) { frame(); seen += column()!! }
+        val spots = spots(); inLine("with its names")
+        down(b.cx to b.cy); frame(4); up(); repeat(70) { frame(); seen += column()!!; stays("folding", spots) }
+        inLine("as a rail")
         assertEquals("a rail", rail, column()!!, 1f)
         assertTrue("one way, no jump: $seen", seen.zipWithNext().all { (x, y) -> y <= x + 0.5f && x - y < 45f } && seen.count { it > rail + 2f && it < named - 2f } >= 6)
         assertTrue("the page is composed for it ${Composed.pages - made} times", Composed.pages - made <= 3)
@@ -90,7 +92,7 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
         // (upright the player stood beside the pages: on its side again that is the panel)
         resize(w0, h0); settle(900); at(0f); panel(false); assertEquals("as the user left it", rail, column()!!, 1f)
         // (the rail's own button takes it back)
-        turn(); assertEquals(named, column()!!, 1f); assertEquals(open, title()!!, 1.5f); assertFalse(m.prefs.getBoolean(ColumnFold.PREF, true))
+        turn(); assertEquals(named, column()!!, 1f); stays("out again", spots); inLine("out again"); assertEquals(open, title()!!, 1.5f); assertFalse(m.prefs.getBoolean(ColumnFold.PREF, true))
         done()
     }
 
@@ -282,7 +284,7 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
                     fun wide(t: String) = android.graphics.Paint().apply { textSize = 11.5f }.measureText(t) + (if (remote) 2 else 1) * (QualityLogo.size(11.5f) + QualityLogo.GAP)
                     val fits = steps.first { wide(it) <= at.w }
                     assertTrue("$says, remote $remote: of $steps in $at it says $fits", says in fits)
-                    assertTrue("under the buttons at the right $at", at.t >= button(R.string.a11y_add, n).b - 0.6f && at.l >= button(R.string.a11y_add, n).r)
+                    assertTrue("under the buttons at the right $at", at.t >= button(R.string.a11y_add, n).cy + 11f /* (its glyph: 26.1229.5 has the line 6dp into the foot of its room for a finger) */ && at.l >= button(R.string.a11y_add, n).r)
                 }
         }
         done()

@@ -362,8 +362,8 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                 val besideW by remember(room, lines, column) { androidx.compose.runtime.computedStateOf { if (!kind.split) 0f else room.beside().let { column?.rest(it) ?: com.oneuibook.siren.next.browse.SplitMove.rest(it, lines) } } }
                 remember(room, column) { column?.beside(room) }
                 val asideW = if (aside == null || aside.narrow) 0f else com.oneuibook.siren.next.ui.SidePane.room(win)
-                val move = remember(besideW, motion, lines, room, column, column?.fold?.folded, asideW) {
-                    if (besideW <= 0f) (if (asideW > 0f) column?.aside(asideW) { motion.aside.value } else null) else column?.move(besideW, room.beside) ?: com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines, room.beside)
+                val move = remember(besideW, motion, lines, room, column, column?.fold?.folded, column?.fold?.turning, asideW) {
+                    if (besideW <= 0f) (if (asideW > 0f) column?.aside(asideW) { motion.aside.value } else column?.turning()) else column?.move(besideW, room.beside) ?: com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines, room.beside)
                 }
                 // (b83 item 7: an album page's moving cover stops under the player: a phone's player over the pages, the
                 // split's player at full screen)
