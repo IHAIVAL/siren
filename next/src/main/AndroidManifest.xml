@@ -95,7 +95,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density|uiMode|keyboardHidden"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density|uiMode|keyboard|keyboardHidden|navigation"
             android:windowSoftInputMode="adjustResize">
             <!-- Spotify sign-in return (the redirect registered in the users' developer apps) -->
             <intent-filter>

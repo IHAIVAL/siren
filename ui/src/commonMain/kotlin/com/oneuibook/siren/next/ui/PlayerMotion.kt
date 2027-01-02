@@ -32,19 +32,24 @@ enum class SideTab(val panel: Panel?) { NOW(null), LYRICS(Panel.LYRICS), QUEUE(P
  * The player's movements (§2.2): four progress values, each moved by a finger or run to an end on a spring that takes the
  * finger's speed on, never past its end (no "또잉"). The layout reads [progress] every frame; nothing else animates positions.
  */
-class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
-    val open = way(if (open) 1f else 0f)
-    val expand = way(0f)
-    val lyrics = way(0f)
-    val sheet = way(0f)
+class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false, was: Rest? = null) {
+    /** All of it at rest, for the time the system makes the screen anew ([rememberPlayerMotion]). The side panel keeps itself ([asideKept]), but for the song's info over it. */
+    data class Rest(val open: Boolean, val expand: Boolean, val lyrics: Boolean, val sheet: Boolean, val second: Panel?, val info: Boolean, val infoOverQueue: Boolean, val asideInfo: Boolean)
+    /** Where it stands, or is on its way to. */
+    internal fun rest() = Rest(up, wide, lyrics.targetValue > 0.5f, sheet.targetValue > 0.5f, second.takeIf { pane2.targetValue > 0.5f }, info, infoOverQueue, asideInfo)
+
+    val open = way(if (was?.open ?: open) 1f else 0f)
+    val expand = way(if (was?.expand == true) 1f else 0f)
+    val lyrics = way(if (was?.lyrics == true) 1f else 0f)
+    val sheet = way(if (was?.sheet == true) 1f else 0f)
 
     /** The tablet's second pane: out past the right edge → a third of the window (old pane2K). */
-    val pane2 = way(0f)
+    val pane2 = way(if (was?.second != null) 1f else 0f)
 
     /** What stands beside the pages with the player down ([SidePane]): out past the window's right edge → in its place. */
     val aside = way(0f)
     /** The song's info over what is open there: 0 under its foot, 1 over all of it. */
-    val asideInfoUp = way(0f)
+    val asideInfoUp = way(if (was?.asideInfo == true) 1f else 0f)
 
     /** The lyrics page's floating controls: 1 shown, 0 gone ([ControlsClock] drives it; back to 1 whenever the lyrics are shut). */
     val controls = Animatable(1f)
@@ -387,7 +392,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     fun runLyrics(to: Float) = run(lyrics, to)
 
     /** What the sheet shows: the song info (true) or the queue (old NowPlaying.sheetInfo). */
-    var info by mutableStateOf(false)
+    var info by mutableStateOf(was?.info == true)
 
     /**
      * The queue and the song info open beside the cover, not as a sheet over it (two columns: old `wide`, one pane at a
@@ -396,7 +401,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      * showWideInfo(false)). Ally QA 12-06, 폴드 울트라 unfolded: after the lyrics' ☰, Back in Next showed the lyrics again.
      */
     var onePane = false
-    private var infoOverQueue = false
+    private var infoOverQueue = was?.infoOverQueue == true
 
     // ---- the tablet's full window on its side: a second pane beside the first (old TABLET_PANES, user 12-03 16:35 KST:
     // "10 전부 플레이어일때 옆에 띄우는거 / 세가지 / 가사 곡정보 다음재생", "두개 띄워서 1:1:1도 되고", "두개만 띄울땐 4:6").
@@ -407,7 +412,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** The window is the tablet's full one on its side (old tabletFull), or on its way there or back; the screen sets it. */
     var panes = false
     /** What the second pane holds (old panel2); null: none. */
-    var second by mutableStateOf<Panel?>(null)
+    var second by mutableStateOf(was?.second)
         private set
     /** How far the second pane is in: its own way in the whole window, and no further than that is there. */
     val secondIn: Float get() = minOf(pane2.value, expand.value)
@@ -582,8 +587,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     // ---- as the window becomes another one ([Passages])
 
     /** Where [open] and [expand] were last sent, and how often anything but a passage has sent them, or the side panel, somewhere else. */
-    private var openEnd = if (open) 1f else 0f
-    private var expandEnd = 0f
+    private var openEnd = if (was?.open ?: open) 1f else 0f
+    private var expandEnd = if (was?.expand == true) 1f else 0f
     internal var moves = 0
         private set
     /** The player is there, or on its way; under a finger, more than half of it. */

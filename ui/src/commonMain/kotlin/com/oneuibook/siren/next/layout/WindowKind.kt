@@ -21,12 +21,12 @@ enum class WindowKind {
     WIDE_SINGLE,
     /** Wide on its side, not split (폴드 울트라 inner on its side at 420 dpi): two columns (old landStage, landB). */
     WIDE_SIDE,
-    /** A foldable's inner screen as a split (pages | player 5:5, user 12-03 / 12-05), handle to the full window. */
+    /** A foldable's inner screen as a split (pages | player 5:5, user 12-03 / 12-05), handle to the full window; any window as wide without the library's column ([fresh]). */
     FOLD_SPLIT,
-    /** Wide window (Tab S10+ on its side): pages | player, ratio by the handle, remembered. */
+    /** Wide window: pages | player, ratio by the handle, remembered. The phone app has it nowhere since 2027-01-02 ([fresh]: [TABLET_WIDE] or [FOLD_SPLIT]). */
     TABLET_SPLIT,
     /**
-     * As wide as the library's column needs ([LibraryColumn]), a tablet on its side: the column, the page, and what plays beside it in a
+     * On its side with the library's column ([LibraryColumn]), a tablet's as it is wide or narrower ([LibraryColumn.leaves]): the column, the page, and what plays beside it in a
      * panel ([com.oneuibook.siren.next.ui.SidePane]); the player itself comes over the whole window (user 2026-12-28 15:59 KST "아니지
      * 이제 플레이어를 펼 필요가 없지..?", 16:00 "거기에 캔버스랑 앨범, 곡정보 볼수 있는 패널을 pc처럼").
      */
@@ -41,16 +41,19 @@ enum class WindowKind {
         const val SHORT_COVER_MAX_RATIO = 1.75f
         /**
          * A display whose long side is under this many times its short side is a foldable's inner screen, not a tablet
-         * (폴드 울트라 1.16, 와이드 폴드 1.32; Tab S10+ 1.6).
+         * (폴드 울트라 1.16, 와이드 폴드 1.32; Tab S10+ 1.6). Only for what the user has settled for the one and not for the other ([LibraryColumn.wanted],
+         * [whole]), never for what a window is ([fresh]).
          */
         const val NEAR_SQUARE_MAX = 1.45f
 
         /**
          * The kind whose whole window the player over the window [win] is laid out as: its own, and on a foldable that has the library's
          * column the split's, half and half with the whole card under the cover beside the lyrics, as without the column (user 12-29
-         * 07:47 KST "그냥 기존대로 큰거 보여주면 되잖아", "이 작은플레이어도 없어야 하는데"); it was the tablet's 4 : 6 with the small card.
+         * 07:47 KST "그냥 기존대로 큰거 보여주면 되잖아", "이 작은플레이어도 없어야 하는데"); it was the tablet's 4 : 6 with the small card. A tablet's
+         * stays that in its narrower windows too, as it was there over the split: with room for two panels, the lyrics and the queue. Not where
+         * the player has one column (933 × 876, two thirds of its screen): there a second panel was open and nowhere to be seen.
          */
-        fun whole(win: WindowSpec): WindowKind = if (LibraryColumn.leaves(win)) FOLD_SPLIT else of(win)
+        fun whole(win: WindowSpec): WindowKind = of(win).let { if (it == TABLET_WIDE && (!Classic.twoColumnPlayer(win.w, win.h) || win.nearSquare && LibraryColumn.leaves(win))) FOLD_SPLIT else it }
 
         /** What [win] is, for all that is laid out in it: as the shell has decided ([WindowSpec.decided]), else as its size says. */
         fun of(win: WindowSpec): WindowKind = win.decided ?: fresh(win)
@@ -60,8 +63,13 @@ enum class WindowKind {
             val w = win.w
             val h = win.h
             val wide = w >= WIDE_MIN_W && h >= WIDE_MIN_H
-            if (Classic.splitWindow(w, h))
-                return if (win.displayLong / win.displayShort < NEAR_SQUARE_MAX) (if (LibraryColumn.leaves(win)) TABLET_WIDE else FOLD_SPLIT) else if (win.sideForms && w >= SplitShare.THIRDS_MIN_W) TABLET_WIDE else TABLET_SPLIT
+            // (by the window, not by the device it is on: from 1200dp the tablet's, on its side from 840 the same with a rail where the column
+            // is wanted ([WindowSpec.columnInMedium]), else the split of a foldable. Without the phone app's forms as it was)
+            if (Classic.splitWindow(w, h)) return when {
+                !win.sideForms -> if (win.nearSquare) FOLD_SPLIT else TABLET_SPLIT
+                w >= SplitShare.THIRDS_MIN_W || LibraryColumn.leaves(win) -> TABLET_WIDE
+                else -> FOLD_SPLIT
+            }
             if (!wide) {
                 if (w > h) return if (w / h < SHORT_COVER_MAX_RATIO) SHORT_SIDE else PHONE_SIDE
                 return if (Classic.shortCover(w, h)) SHORT_COVER else PHONE
@@ -70,29 +78,41 @@ enum class WindowKind {
             return if (Classic.twoColumnPlayer(w, h) && w > h) WIDE_SIDE else WIDE_SINGLE
         }
 
+        /**
+         * The long and short sides of the display a window [w] by [h] is on, which has been [told] to be these, dp. At a fold the two can come a frame apart, and
+         * the window of an unfolded foldable on its cover screen is none: a display is as large as its window. Gone by, such a window had the proportions of
+         * a tablet's for that frame, and the tablet's column with it ([LibraryColumn.wanted]).
+         */
+        fun display(w: Float, h: Float, told: Pair<Float, Float>): Pair<Float, Float> {
+            val long = maxOf(w, h); val short = minOf(w, h)
+            return (if (long > told.first + 1f) long else told.first) to (if (short > told.second + 1f) short else told.second)
+        }
+
         /** How far past its border a window that is being resized stays what it was, dp: drawn along the border it is not one thing and the other by turns. */
         const val MARGIN = 24f
 
         /**
          * What [win] is, [held] being what the same window was a moment ago (docs/DESIGN.md §9, "창이 바뀔 때"): the one place that
          * decides it. It stays what it was within [MARGIN] of where it still would be that by itself. A fold, a turn and the user's own
-         * switch ([WindowSpec.foldColumn]) are taken at once: nothing that is shown as a change is held back.
+         * switch ([WindowSpec.columnInMedium]) are taken at once: nothing that is shown as a change is held back.
          */
-        fun settled(win: WindowSpec, held: Held?): WindowKind {
-            val now = fresh(win)
-            if (held == null || held.kind == now || !held.same(win)) return now
-            for (dw in STEPS) for (dh in STEPS) if ((dw != 0f || dh != 0f) && fresh(win.copy(w = win.w + dw, h = win.h + dh)) == held.kind) return held.kind
-            return now
+        fun settled(win: WindowSpec, held: Held?): WindowSpec {
+            fun at(dw: Float, dh: Float) = win.copy(w = win.w + dw, h = win.h + dh, decided = null, rail = null).let { v -> Held(fresh(v), LibraryColumn.leaves(v), v) }
+            val now = at(0f, 0f)
+            val stays = held != null && !held.looks(now) && held.same(win) && STEPS.any { dw -> STEPS.any { dh -> held.looks(at(dw, dh)) } }
+            return (if (stays) held else now)!!.let { win.copy(decided = it.kind, rail = it.rail) }
         }
         private val STEPS = floatArrayOf(-MARGIN, 0f, MARGIN)
     }
 
-    /** A window as it was last decided to be [kind], [w] by [h] on that display. */
-    data class Held(val kind: WindowKind, val w: Float, val h: Float, val displayLong: Float, val displayShort: Float, val foldColumn: Boolean = false) {
-        constructor(kind: WindowKind, win: WindowSpec) : this(kind, win.w, win.h, win.displayLong, win.displayShort, win.foldColumn)
+    /** A window as it was last decided to be [kind], its column a [rail] beside the panel or not ([LibraryColumn.leaves]), at the size and on the display of [win]. */
+    class Held(val kind: WindowKind, val rail: Boolean, private val win: WindowSpec) {
+        /** As [settled] has decided [win]. */
+        constructor(win: WindowSpec) : this(of(win), LibraryColumn.leaves(win), win)
+        internal fun looks(o: Held) = kind == o.kind && rail == o.rail
         /** [win] is this one, of whatever size now: neither folded nor turned since. */
-        internal fun same(win: WindowSpec): Boolean = kotlin.math.abs(displayLong - win.displayLong) <= 1f && kotlin.math.abs(displayShort - win.displayShort) <= 1f &&
-            (w > h) == (win.w > win.h) && foldColumn == win.foldColumn
+        internal fun same(now: WindowSpec): Boolean = kotlin.math.abs(win.displayLong - now.displayLong) <= 1f && kotlin.math.abs(win.displayShort - now.displayShort) <= 1f &&
+            (win.w > win.h) == (now.w > now.h) && win.columnInMedium == now.columnInMedium
     }
 }
 
@@ -279,9 +299,9 @@ object SplitShare {
  * and the user's lists in a column at the left instead of the tabs at the foot, and the songs' albums and lengths in their
  * rows. Nowhere else: an upright tablet, a narrower window, the phone and the PC stay as they are ([on]).
  *
- * An unfolded foldable on its side has it too (user 12-28 "섞은 모양", 12:58 KST "사이드 메뉴바 접기를 추가해서 … 플레이어 올라오면 바로
- * 접히고 치워지고"): it is its rail while what plays stands beside the page ([leaves], [com.oneuibook.siren.next.ui.ColumnFold]). Only where the user has it on in the settings (14:10 KST "활성화는
- * 토글로"); else it is as it ever was there, the tabs at the foot.
+ * From 840 to 1200dp wide ([MEDIUM_MIN_W]), an unfolded foldable on its side and a tablet's window of that size, it is there too (user 12-28 "섞은 모양", 12:58 KST "사이드 메뉴바 접기를 추가해서 … 플레이어 올라오면 바로
+ * 접히고 치워지고"): it is its rail while what plays stands beside the page ([leaves], [com.oneuibook.siren.next.ui.ColumnFold]). On a foldable only where the user has it on in the settings (14:10 KST "활성화는
+ * 토글로"); else it is as it ever was there, the tabs at the foot ([wanted]). (A tablet's had the player beside its pages there until 2027-01-02.)
  *
  * The column has its names while the pages' area, the column in it, has room for them ([NAMED_FROM]); else it is a rail of
  * icons. The card takes back "내비게이션도 줄이지 않습니다" of 12-03 for this column alone.
@@ -297,13 +317,17 @@ object LibraryColumn {
     /** Beside it a rail's cards are at least this wide, dp: two names run into each other in a page as narrow as a phone. */
     const val CARD_MIN = 100
 
-    /** The windows that have it: a tablet's wide one, and a foldable's where it [leaves]. */
+    /** From this width on a window on its side can have it, dp; from [SplitShare.THIRDS_MIN_W] on with its names, under that it [leaves]. */
+    const val MEDIUM_MIN_W = Classic.EXPANDED_MIN_W
+    /** The windows that have it: a tablet's wide one, and a narrower one where it [leaves]. */
     fun on(kind: WindowKind): Boolean = kind == WindowKind.TABLET_WIDE
-    /** A foldable's window on its side with the user's switch on: as the tablet's wide one, but the column gives all of its place but the rail's to the panel beside the page. */
-    fun leaves(win: WindowSpec): Boolean = win.foldColumn && win.sideForms && win.displayLong / win.displayShort < WindowKind.NEAR_SQUARE_MAX &&
-        (win.decided?.let(::on) ?: (Classic.splitWindow(win.w, win.h) && win.w > win.h && win.w >= Classic.EXPANDED_MIN_W))
+    /** A window on its side from 840 to 1200dp where it is [wanted]: as the tablet's wide one, but the column gives all of its place but the rail's to the panel beside the page. */
+    fun leaves(win: WindowSpec): Boolean = win.rail ?: (win.columnInMedium && win.sideForms && win.w < SplitShare.THIRDS_MIN_W &&
+        (win.decided?.let(::on) ?: (Classic.splitWindow(win.w, win.h) && win.w > win.h && win.w >= MEDIUM_MIN_W)))
+    /** Whether a window of 840 to 1200dp has it on a display of these sides ([WindowSpec.columnInMedium]): on a foldable's as its user has the [switch], on any other. */
+    fun wanted(displayLong: Float, displayShort: Float, switch: Boolean): Boolean = switch || displayLong / displayShort >= WindowKind.NEAR_SQUARE_MAX
     /** The screens whose user is asked for it: a foldable's inner one, however it is held now. */
-    fun offered(win: WindowSpec): Boolean = win.displayLong / win.displayShort < WindowKind.NEAR_SQUARE_MAX && win.displayShort >= WindowKind.WIDE_MIN_W && win.displayLong >= Classic.EXPANDED_MIN_W
+    fun offered(win: WindowSpec): Boolean = win.nearSquare && win.displayShort >= WindowKind.WIDE_MIN_W && win.displayLong >= Classic.EXPANDED_MIN_W
     fun named(area: Float): Boolean = area >= NAMED_FROM
     /**
      * How much of its names there is beside pages with an [area], 0 (a rail) .. 1: all or nothing with the handle on a line

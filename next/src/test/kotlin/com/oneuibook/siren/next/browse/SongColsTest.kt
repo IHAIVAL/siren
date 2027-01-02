@@ -12,24 +12,26 @@ import org.junit.Test
 /** The library's column and the song rows' columns beside it (user card 2026-12-27 10:32 KST): in which windows, and how wide. */
 class SongColsTest {
     private fun on(w: Float, h: Float, long: Float = maxOf(w, h), short: Float = minOf(w, h)) =
-        LibraryColumn.on(WindowKind.of(WindowSpec(w, h, displayLong = long, displayShort = short, sideForms = true)))
+        LibraryColumn.on(WindowKind.of(WindowSpec(w, h, displayLong = long, displayShort = short, sideForms = true, columnInMedium = LibraryColumn.wanted(long, short, false))))
 
     @Test fun theColumnIsATabletsOnItsSide() {
         assertTrue(on(1400f, 876f)); assertTrue(on(1200f, 800f))
+        // (until 2027-01-02 not under 1200dp: the player stood beside the pages there)
+        assertTrue(on(1199f, 800f)); assertTrue(on(1100f, 876f, 1400f, 876f)); assertTrue(on(840f, 700f, 1400f, 876f))
         // (narrower, upright, half of the screen beside another app, the folds, a phone)
-        assertFalse(on(1199f, 800f)); assertFalse(on(876f, 1400f)); assertFalse(on(698f, 876f, 1400f, 876f))
+        assertFalse(on(839f, 700f, 1400f, 876f)); assertFalse(on(876f, 1400f)); assertFalse(on(698f, 876f, 1400f, 876f))
         assertFalse(on(823f, 707f)); assertFalse(on(932f, 704f)); assertFalse(on(707f, 823f)); assertFalse(on(891f, 411f)); assertFalse(on(411f, 891f))
     }
 
     /** An unfolded foldable has it on its side while the player is down (user 12-28); upright, half of its screen, or shut it has none. */
     @Test fun aFoldableHasItUntilThePlayerComes() {
         fun leaves(w: Float, h: Float, long: Float = maxOf(w, h), short: Float = minOf(w, h), on: Boolean = true) =
-            WindowSpec(w, h, displayLong = long, displayShort = short, sideForms = true, foldColumn = on).let { v -> LibraryColumn.leaves(v).also { assertEquals(it, WindowKind.of(v) == WindowKind.TABLET_WIDE && v.displayLong / v.displayShort < WindowKind.NEAR_SQUARE_MAX) } }
+            WindowSpec(w, h, displayLong = long, displayShort = short, sideForms = true, columnInMedium = on).let { v -> LibraryColumn.leaves(v).also { assertEquals(it, WindowKind.of(v) == WindowKind.TABLET_WIDE && v.displayLong / v.displayShort < WindowKind.NEAR_SQUARE_MAX) } }
         assertTrue(leaves(872.7f, 749.9f)); assertTrue(leaves(933f, 704f)); assertTrue(leaves(982f, 843f))
         assertFalse(leaves(750f, 872f)); assertFalse(leaves(704f, 933f)); assertFalse(leaves(843f, 982f)); assertFalse(leaves(436f, 750f, 873f, 750f)); assertFalse(leaves(905f, 369f)); assertFalse(leaves(751f, 475f))
-        assertFalse("a tablet's stays beside the player", leaves(1400f, 876f))
+        assertFalse("a tablet's keeps its names beside what plays", leaves(1400f, 876f))
         // (the user's switch, off at first)
-        assertFalse(WindowSpec(873f, 750f).foldColumn); assertFalse(leaves(872.7f, 749.9f, on = false)); assertFalse(leaves(933f, 704f, on = false))
+        assertFalse(WindowSpec(873f, 750f).columnInMedium); assertFalse(leaves(872.7f, 749.9f, on = false)); assertFalse(leaves(933f, 704f, on = false))
         fun offered(w: Float, h: Float) = LibraryColumn.offered(WindowSpec(w, h))
         assertTrue(offered(872.7f, 749.9f)); assertTrue(offered(704f, 933f)); assertFalse("a tablet", offered(1244f, 779f)); assertFalse("a phone", offered(411f, 891f)); assertFalse("the screen outside", offered(905f, 369f)); assertFalse(offered(751f, 475f))
     }

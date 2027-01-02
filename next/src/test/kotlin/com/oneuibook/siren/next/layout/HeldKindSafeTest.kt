@@ -11,9 +11,9 @@ import org.junit.Test
 class HeldKindSafeTest {
     private val inset = Insets(top = 24f, bottom = 15f, gesture = 24f)
     private fun on(w: Float, h: Float, which: Int) = when (which) {
-        0 -> WindowSpec(w, h, inset, 1400f, 876f, 2f, sideForms = true)
+        0 -> WindowSpec(w, h, inset, 1400f, 876f, 2f, sideForms = true, columnInMedium = true)
         1 -> WindowSpec(w, h, inset, 1100f, 900f, 2f, sideForms = true)
-        else -> WindowSpec(w, h, inset, 1100f, 900f, 2f, sideForms = true, foldColumn = true)
+        else -> WindowSpec(w, h, inset, 1100f, 900f, 2f, sideForms = true, columnInMedium = true)
     }
 
     /** What is wrong with the window [win] as it is decided: which box, and how. */
@@ -48,18 +48,20 @@ class HeldKindSafeTest {
         return out
     }
 
+    private fun name(win: WindowSpec) = "${WindowKind.of(win)}" + if (LibraryColumn.leaves(win)) ", a rail" else ""
+
     @Test fun nothingIsBrokenInTheMargin() {
         val m = WindowKind.MARGIN; val bad = LinkedHashMap<String, MutableList<String>>(); var held = 0
         val known = HashMap<WindowSpec, Set<String>>()
         for (which in 0..2) for (wi in 320..1500 step 12) for (hi in 320..1500 step 12) {
-            val win = on(wi.toFloat(), hi.toFloat(), which); val now = WindowKind.fresh(win); val done = HashSet<WindowKind>()
+            val win = on(wi.toFloat(), hi.toFloat(), which); val now = name(win); val done = HashSet<String>()
             for (dw in listOf(-m, 0f, m)) for (dh in listOf(-m, 0f, m)) {
-                val from = win.copy(w = win.w + dw, h = win.h + dh); val was = WindowKind.fresh(from)
-                if (was == now || WindowKind.settled(win, WindowKind.Held(was, from)) != was || !done.add(was)) continue
+                val from = win.copy(w = win.w + dw, h = win.h + dh); val was = name(from); val stays = WindowKind.settled(win, WindowKind.Held(from))
+                if (was == now || name(stays) != was || !done.add(was)) continue
                 held++
                 // (what a window of that kind has anyway, the one it was held from, is not the margin's doing)
                 val own = known.getOrPut(from) { faults(from).keys } + known.getOrPut(win) { faults(win).keys }
-                for ((f, b) in faults(win.copy(decided = was))) if (f !in own) bad.getOrPut("$was for $now: $f") { ArrayList() }.add("${win.w} x ${win.h} ($which) $b")
+                for ((f, b) in faults(stays)) if (f !in own) bad.getOrPut("$was for $now: $f") { ArrayList() }.add("${win.w} x ${win.h} ($which) $b")
             }
         }
         assertTrue("held $held", held > 500)

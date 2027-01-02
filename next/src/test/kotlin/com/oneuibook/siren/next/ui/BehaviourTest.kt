@@ -233,10 +233,25 @@ abstract class BehaviourRig {
         while ((app.art.ready.value[track.id] == null || app.lyrics.lyrics.value[track.id] !is LyricsFor.Found) && System.currentTimeMillis() < until) Thread.sleep(20)
         app.art.ready.value[track.id]?.let { a -> app.store.update { it.copy(palette = a.palette) } }
         size = w0 to h0
-        act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        show()
+        settle(1500)
+    }
+    private lateinit var ctl: org.robolectric.android.controller.ActivityController<ComponentActivity>
+
+    /** The system ends the activity and makes it anew, with what it kept (another text size, another language). */
+    protected fun again() {
+        val kept = android.os.Bundle()
+        ctl.pause().stop().saveInstanceState(kept).destroy()
+        ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup(kept)
+        show()
+    }
+
+    private fun show() {
+        act = ctl.get()
         act.setContent {
             val scope = rememberCoroutineScope()
-            val mo = remember { PlayerMotion(scope).also { motion = it } }
+            val mo = rememberPlayerMotion(scope).also { motion = it }
             val dd = LocalDensity.current
             val bars = WindowInsets.systemBars
             insetTop = bars.getTop(dd) / dd.density
@@ -245,7 +260,6 @@ abstract class BehaviourRig {
                 Box(Modifier.fillMaxSize()) { Box(Modifier.size(size.first.dp, size.second.dp)) { AppShell(app, mo) } }
             }
         }
-        settle(1500)
     }
 
     // ---- the window and what is where ----
@@ -258,7 +272,7 @@ abstract class BehaviourRig {
         if (to != null) size = to
     }
 
-    protected fun spec(): WindowSpec = WindowSpec(w, h, Insets(insetTop, insetBottom), display.first, display.second, d, sideForms = true, foldColumn = com.oneuibook.siren.next.settings.Looks.foldColumn)
+    protected fun spec(): WindowSpec = WindowSpec(w, h, Insets(insetTop, insetBottom), display.first, display.second, d, sideForms = true, columnInMedium = com.oneuibook.siren.next.layout.LibraryColumn.wanted(display.first, display.second, com.oneuibook.siren.next.settings.Looks.foldColumn))
 
     /** The checks that follow are on [name], whose display is [long] × [short] dp. */
     protected fun device(name: String, long: Float, short: Float) {
@@ -3280,8 +3294,11 @@ class BehaviourTest : BehaviourRig() {
         device("wide_fold", 933f, 704f)
         windows(475f to 751f, 704f to 933f, 933f to 704f)
         foldChecks(933f to 704f, 475f to 751f)
+        // (the wide fold's split is still the window as the display becomes the tablet's, which no device does: what stands beside its pages
+        // would be the panel's there, [Passage], and the panel takes Back before the settings do)
+        at(0f)
         device("tablet", 1400f, 876f)
-        // (and beside another app: the split, which a tablet's whole window has no more since 12-28)
+        // (and beside another app: the column as its rail, as on a foldable, since 2027-01-02; before that the split, which a tablet's whole window has no more since 12-28)
         windows(876f to 1400f, 1400f to 876f, 1100f to 876f)
         done()
     }
