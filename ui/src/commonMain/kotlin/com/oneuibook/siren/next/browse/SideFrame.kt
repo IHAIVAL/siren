@@ -414,11 +414,11 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
             val b = there?.let {
                 val nh = (notesThere?.height ?: 0) / density
                 if (!f.overThere) SidePage.tall(f.toW!!, f.h, f.top, f.bar, it.height / density, nh, parts.row)
-                else SidePage.over(f.toW!!, it.width / density, it.height / density, parts.rowW(f.toW), nh, (0.7f * density).roundToInt().coerceAtLeast(1) / density, f.lead)
+                else SidePage.over(f.toW!!, it.width / density, it.height / density, parts.rowW(f.toW), nh, (0.7f * density).roundToInt().coerceAtLeast(1) / density, f.lead, f.h - f.bar - f.lead, maxOf(0f, f.top - f.lead))
             }
             val k = if (a == null) 1f else if (b == null) 0f else f.k()
             val s: HeadSpots = if (a == null) b!! else if (b == null) a else lerp(a, b, k)
-            if (f.overThere && b != null) scroll.head = b.foot * density
+            if (f.overThere && b != null) { scroll.head = b.foot * density; small = b.round / SidePage.ROUND }
             val side = px(s.cover.w).coerceAtLeast(1)
             val cover = ms.id("cover")!!.measure(Constraints.fixed(side, side))
             val buttons = ms.id("buttons")!!.measure(Constraints.fixedWidth(px(s.buttons.w).coerceAtLeast(1)))
@@ -445,6 +445,9 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
         val there = if (b == null) 0f else if (f.overThere) (f.toW!! - w) / 2f else b.namesX
         return if (a == null) there else a.namesX + (there - a.namesX) * if (b == null) 0f else k
     }
+
+    /** What the cover over the songs has of the one in a low window ([SidePage.OverCover.small]). */
+    private var small by mutableFloatStateOf(0f)
 
     /** One line of names out and the other in, over the middle of the way. */
     private fun fade(k: Float): Float = ((k - 0.2f) / 0.6f).coerceIn(0f, 1f)
@@ -482,13 +485,13 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
     private fun Cover(modifier: Modifier, seen: Boolean) {
         val look = LocalLook.current
         Box(modifier.testTag(TAG_ALBUM_HERO).graphicsLayer {
-            shape = RoundedCornerShape(f.mix(SidePage.ROUND, if (f.overThere) 0f else SidePage.ROUND).dp)
+            shape = RoundedCornerShape((SidePage.ROUND * f.mix(1f, if (f.overThere) small else 1f)).dp)
             clip = true
-            shadowElevation = f.mix(SidePage.LIFT, if (f.overThere) 0f else SidePage.LIFT).dp.toPx()
+            shadowElevation = (SidePage.LIFT * f.mix(1f, if (f.overThere) small else 1f)).dp.toPx()
         }) {
             parts.cover(this, seen)
             // (over its songs: the cover's lowest quarter into the page's colour, as [AlbumHead.Head]'s)
-            if (f.overThere) Box(Modifier.matchParentSize().graphicsLayer { alpha = f.mix(0f, 1f) }.melts(look, LocalVeil.current))
+            if (f.overThere) Box(Modifier.matchParentSize().graphicsLayer { alpha = f.mix(0f, 1f - small) }.melts(look, LocalVeil.current))
         }
     }
 }

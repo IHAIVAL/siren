@@ -45,7 +45,8 @@
   - 좁은 창의 재생 막대(822dp 아래): 음량 없이 재생 버튼 다섯이 오른쪽 버튼들 아래에 섬(`PlateauRows.tightLine`).
   - 좁은 페이지(패널 옆 314dp)에서 보인 둘을 같이 고침: 앨범의 세 버튼이 페이지 가장자리에 닿던 것, 홈 제목이 Wrapped 단추에 밀려 "…"이 되던 것(이제 단추가 줄어듦, `TitleAnd`).
   - 지운 테스트는 없음. `SettingsRegroupTest.theFoldsSidebarIsASwitchOnTheBarsPage`는 없어진 스위치를 보던 것이라 `pcViewIsThreeChoicesOnTheBarsPage`와 `whatAUserHadGoesOnInPcView`로 바꿈. 새로: `SettledKindTest.whereTheUserWantsIt`, `PlateauRowsTest.theOneRowOfANarrowWindow`, `CiderMotionShellWayTest.theThreeChoices`(매 프레임).
-- 다음: 설정 "PC 보기"(끄기 / 자동 / 항상), 낮은 팝업 창의 앨범 커버, 그다음 패널 손잡이를 끌 때 앨범 페이지의 모양이 튀는 것.
+- **낮은 팝업 창의 앨범**: 860 × 500dp 같은 창에서 커버가 페이지를 다 채워 이름과 재생 버튼이 재생 막대 아래(y 691dp, 막대는 391dp)에 있던 것. 커버를 창의 높이에 맞춰 줄임(`SidePage.OverCover`, 규칙은 `docs/DESIGN.md`). 그림: `/mnt/project-files/adaptive-mode/pcview/7_낮은창_앨범.jpg`. 테스트 `SidewaysLowTest.aLowPopUp`(고치기 전에 실패하는 것을 봄), `PageFormTest`의 셋.
+- 다음: 패널 손잡이를 끌 때 앨범 페이지의 모양이 튀는 것.
 - [실기기]
   - [ ] 와이드 폴드: 곡을 튼 채 안쪽 화면에서 페이지를 보며 세로 → 가로 → 세로. 다시 페이지와 아래 재생바인지. 전체 플레이어에서도 같은 것: 세로에서 전체 플레이어 그대로인지.
   - [ ] 두 폴드: 접고 펴기가 전과 같은지(분할에서 접으면 페이지, 전체에서 접으면 플레이어, 펴면 접기 전).
