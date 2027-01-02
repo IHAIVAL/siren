@@ -77,7 +77,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) = Lettered { Shell(app,
 private fun Shell(app: SirenApp, given: PlayerMotion?) {
     val scope = rememberCoroutineScope()
     // (a test hands its own, already in the state it pictures)
-    val motion = given ?: remember { PlayerMotion(scope) }
+    val motion = given ?: com.oneuibook.siren.next.ui.rememberPlayerMotion(scope)
     val activity = LocalContext.current as Activity
     val d = LocalDensity.current
     val m = app.browse
@@ -233,7 +233,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         // User 12-06 05:52 KST "전체화면에서 접으면 => 플레이어 / 스플릿뷰에서 접으면 => 탐색메뉴", b32 "여기서 열면 스플릿뷰일지 전체화면일지 옵션
         // 토글로 주자", 2027-01-02 "걍 모든 전환, 가로 세로 등등")
         val hasTrack = s.track != null
-        val passages = remember(motion) { com.oneuibook.siren.next.ui.Passages(motion) }
+        val passages = com.oneuibook.siren.next.ui.rememberPassages(motion)
         passages.window(com.oneuibook.siren.next.ui.Passage.shape(kind), win.displayLong to win.displayShort, hasTrack, hasTrack || m.opening != null) {
             m.prefs.getString(UNFOLD_PLAYER, UNFOLD_SPLIT) == UNFOLD_FULL }
         LaunchedEffect(passages.count) { passages.settle() }

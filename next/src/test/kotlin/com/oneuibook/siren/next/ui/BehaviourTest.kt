@@ -233,10 +233,25 @@ abstract class BehaviourRig {
         while ((app.art.ready.value[track.id] == null || app.lyrics.lyrics.value[track.id] !is LyricsFor.Found) && System.currentTimeMillis() < until) Thread.sleep(20)
         app.art.ready.value[track.id]?.let { a -> app.store.update { it.copy(palette = a.palette) } }
         size = w0 to h0
-        act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        show()
+        settle(1500)
+    }
+    private lateinit var ctl: org.robolectric.android.controller.ActivityController<ComponentActivity>
+
+    /** The system ends the activity and makes it anew, with what it kept (another text size, another language). */
+    protected fun again() {
+        val kept = android.os.Bundle()
+        ctl.pause().stop().saveInstanceState(kept).destroy()
+        ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup(kept)
+        show()
+    }
+
+    private fun show() {
+        act = ctl.get()
         act.setContent {
             val scope = rememberCoroutineScope()
-            val mo = remember { PlayerMotion(scope).also { motion = it } }
+            val mo = rememberPlayerMotion(scope).also { motion = it }
             val dd = LocalDensity.current
             val bars = WindowInsets.systemBars
             insetTop = bars.getTop(dd) / dd.density
@@ -245,7 +260,6 @@ abstract class BehaviourRig {
                 Box(Modifier.fillMaxSize()) { Box(Modifier.size(size.first.dp, size.second.dp)) { AppShell(app, mo) } }
             }
         }
-        settle(1500)
     }
 
     // ---- the window and what is where ----
