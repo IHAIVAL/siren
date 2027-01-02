@@ -32,6 +32,7 @@ private class PcSoloistHost(private val files: SoloistFiles, private val old: Fi
     override val hasProgram: Boolean get() = files.program != null
     override val hasNew: Boolean get() = files.hasNew
     override val hasKey: Boolean get() = files.hasKey
+    @Volatile override var leveled = false
 
     override fun begin() { old?.let(files::takeOver); files.dropFetched() }
 
@@ -50,7 +51,7 @@ private class PcSoloistHost(private val files: SoloistFiles, private val old: Fi
 
     override fun play(): SoloistHost.Player {
         files.count()
-        val p = files.play(connectName)
+        val p = files.play(connectName, leveled)
         return Player(p, files.windows.volume((listOf(p.process.toHandle()) + p.process.descendants().toList()).map { it.pid() }))
     }
 
