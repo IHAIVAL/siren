@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -26,13 +27,15 @@ class FlipPrepTest {
     private var frameT = 0L
     private var moves: CoverMoves? = null
     private var lateDone = false
+    /** How much of the player's ⋮ there was before each frame's step. */
+    private val menu = ArrayList<Float>()
     /** Frames 16 ms apart, but the first frame drawn with the slab up (turning) comes 50 ms late, as the device's did. */
     private val clock = object : MonotonicFrameClock {
         override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
             val slab = moves?.flip?.value?.let { FlipFrame.turning(it) } == true
             val ms = if (slab && !lateDone) { lateDone = true; 50L } else 16L
             kotlinx.coroutines.delay(ms); frameT += ms * 1_000_000L
-            return onFrame(frameT)
+            return onFrame(frameT).also { moves?.let { menu += it.moreK() } }
         }
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + clock)
@@ -70,5 +73,26 @@ class FlipPrepTest {
         m.toggleFlip()
         frame(); frame()
         assertTrue(m.flip.value < 1f)
+    }
+
+    /** The player's ⋮ goes as the album side's songs come and comes as they go; it stays where the side has no menu. */
+    @Test fun theMenuFadesWithTheSongs() {
+        val m = CoverMoves(scope)
+        moves = m
+        fun all(): List<Float> { repeat(60) { frame() }; return menu.toList() + m.moreK() }
+        fun way(): List<Float> { menu.clear(); m.toggleFlip(); return all() }
+        // (as quick as the songs themselves, which are there within a few frames: seen on its way, not switched)
+        fun fades(l: List<Float>) = l.filter { it > 0.02f && it < 0.98f }.distinct().size >= 2
+        assertEquals(1f, m.moreK(), 0f)
+        val out = way()
+        assertTrue("$out", out.zipWithNext().all { (a, b) -> b <= a } && fades(out) && out.last() == 0f)
+        val back = way()
+        assertTrue("$back", back.zipWithNext().all { (a, b) -> b >= a } && fades(back) && back.last() == 1f)
+        // (the album turned out unreadable while its side is up: it fades in)
+        way()
+        scope.launch { m.albumMenu(false) }
+        menu.clear()
+        val late = all()
+        assertTrue("$late", late.zipWithNext().all { (a, b) -> b >= a } && fades(late) && late.last() == 1f)
     }
 }

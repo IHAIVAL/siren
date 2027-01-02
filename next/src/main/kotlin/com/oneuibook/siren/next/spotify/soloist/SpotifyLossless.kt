@@ -13,6 +13,8 @@ interface LosslessPlayer {
     val soloist: SpotifySoloist
     /** The user's switch: kept for the next start, and the web player steps back or takes over. */
     fun use(on: Boolean)
+    /** Spotify evens out how loud its songs are, or not: kept for the next start, and a player that runs begins anew with it. */
+    fun even(on: Boolean)
     /** Takes away all it keeps on this phone, and puts the switch off. */
     fun erase()
 }

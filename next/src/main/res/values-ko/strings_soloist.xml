@@ -68,6 +68,8 @@
     <string name="sol_s4_play">고른 뒤 Spotify 곡을 틀어 보세요. 무손실로 오면 여기에 나와요.</string>
     <string name="sol_done">무손실로 오고 있어요 · %1$s</string>
     <!-- 자세히 -->
+    <string name="sol_even">Spotify 무손실 음량 평준화</string>
+    <string name="sol_even_note">Spotify가 곡마다 음량을 맞춰요. 켜면 원음 그대로가 아니고, 바꿀 때 재생이 몇 초 멈췄다가 이어져요.</string>
     <string name="sol_more">자세히</string>
     <string name="sol_program">재생 프로그램</string>
     <string name="sol_pair_other">다른 계정으로 다시 연결</string>

@@ -199,7 +199,8 @@ class NetSettingsPageTest {
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent { away = com.oneuibook.siren.next.browse.isAway("local:net.0a1b2c41.0011223344556677") }
         fun settle() = repeat(10) { Thread.sleep(15); com.oneuibook.siren.next.ui.Frames.run(48) }
-        settle(); assertEquals(false, away)
+        // (01-02: of a server this device has not, it can't be played either)
+        settle(); assertEquals(true, away)
         java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1")).use { there ->
             app.net.sources.save(NetServer("0a1b2c41", NetServer.SMB, "NAS", "127.0.0.1", there.localPort, "Music", listOf("")), "pw")
             try {

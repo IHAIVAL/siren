@@ -117,6 +117,7 @@ object FrameStats {
         refreshHz = try { a.display?.refreshRate ?: 0f } catch (_: Throwable) { 0f }
         PhoneHeat.start(a)
         PhoneMemory.start(a, h)
+        DrawnBy.start(h)
         Conditions.start(a.applicationContext as? com.oneuibook.siren.next.SirenApp)
         MainStacks.start(refreshHz)
         RenderWatch.start()
@@ -431,6 +432,7 @@ object FrameStats {
         var times = 0; var frames = 0; var missed = 0; var most = 0
         /** The frames' parts, as [between] tells them: ns in all. */
         val parts = LongArray(10)
+        val gpu = Spread()
         var worst = 0L; var issued = 0L; var pictures = 0L; var blurs = 0; var web = 0
         /** The frames over [LONG_NS], by what most of each went into (docs/STUTTER_ROUND3_PLAN.md U0). */
         val long = LinkedHashMap<String, Int>()
@@ -452,6 +454,18 @@ object FrameStats {
         val left = ArrayDeque<String>()
         /** docs/STUTTER_ROUND5_PLAN.md W0: what the RenderThread did in them, whose fault Android says a late frame was, and the lyric lines' layers as each began and ended. */
         val render = RenderWatch.Sum(); val system = SystemJank.Sum(); val layers = ArrayDeque<Pair<Int, Int>>()
+    }
+
+    /** The GPU's times of frames, in quarters of a ms (the last: 100 ms and over); what Android did not tell (0 or less) is not among them. */
+    internal class Spread {
+        private val of = IntArray(401)
+        var n = 0
+            private set
+        private var most = 0L
+        fun add(ns: Long) { if (ns > 0L) { n++; of[(ns / 250_000L).coerceAtMost(400L).toInt()]++; if (ns > most) most = ns } }
+        private fun at(q: Double): Double { val want = Math.ceil(q * n).toInt(); var k = 0; for (i in of.indices) { k += of[i]; if (k >= want) return minOf((i + 1) * 0.25, most / 1e6) }; return most / 1e6 }
+        /** "p50 3.0, p90 4.3, p99 6.0, longest 8.1". */
+        override fun toString() = if (n == 0) "not told" else String.format(Locale.US, "p50 %.1f, p90 %.1f, p99 %.1f, longest %.1f", at(0.5), at(0.9), at(0.99), most / 1e6)
     }
 
     /** One movement, from [from] to [to] (System.nanoTime), a frame due [every] ns; [last]: its newest frame's. */
@@ -652,6 +666,7 @@ object FrameStats {
             if (vsync > m.last) m.last = vsync
             s.frames++
             for (k in p.indices) s.parts[k] += p[k]
+            s.gpu.add(p[8])
             if (p[9] > s.worst) s.worst = p[9]
             if (p[6] > s.issued) s.issued = p[6]
             if (p[9] > LONG_NS) s.long.merge(kind(p), 1, Int::plus)
@@ -705,6 +720,7 @@ object FrameStats {
             if (s.after > 0) sb.append(", late ").append(s.afterLate).append(", over 2 refreshes ").append(s.afterSlow).append(", longest ").append(s.afterIs)
             sb.append('\n')
             if (s.most > 0) sb.append("    ").append(s.most).append(" in a row ").append(s.gap).append('\n')
+            if (s.gpu.n > 0) sb.append("    gpu ms: ").append(s.gpu).append('\n')
             sb.append(RenderWatch.lines(s.render))
             SystemJank.line(s.system).let { if (it.isNotEmpty()) sb.append("    the system says of late frames: ").append(it).append('\n') }
             if (s.layers.any { it.first + it.second > 0 }) sb.append("    lyric lines' layers, from and to: ").append(s.layers.joinToString { "${it.first} → ${it.second}" }).append('\n')
@@ -725,11 +741,18 @@ object FrameStats {
             "$name x${s.times}: " + if (s.frames == 0) "no frames" else {
                 fun avg(vararg k: Int) = ms(k.sumOf { s.parts[it] } / s.frames)
                 String.format(Locale.US, "missed %.1f %% of %d", 100.0 * s.missed / (s.missed + s.frames), s.missed + s.frames) +
-                    ", main ${avg(1, 2, 3, 4)}, render ${avg(5, 6)}, gpu ${avg(8)} ms, worst issue ${ms(s.issued)}, frame ${ms(s.worst)}"
+                    ", main ${avg(1, 2, 3, 4)}, render ${avg(5, 6)}, gpu ${avg(8)} (${s.gpu}) ms, worst issue ${ms(s.issued)}, frame ${ms(s.worst)}"
             }
         }
         val of = SystemJank.line(SystemJank.joined(ways.values.map { it.system }))
         each + " | RenderThread " + RenderWatch.shares(RenderWatch.joined(ways.values.map { it.render })) + if (of.isEmpty()) "" else " | the system says: $of"
+    }
+
+    /** What [condition]'s ways came to: refreshes missed, %, and the RenderThread's ms a frame; null: no frame of it. */
+    internal fun trialSums(condition: String): Pair<Float, Float>? = synchronized(lock) {
+        val all = trials[condition]?.values ?: return null
+        val frames = all.sumOf { it.frames }; val missed = all.sumOf { it.missed }
+        if (frames == 0) null else 100f * missed / (missed + frames) to all.sumOf { it.parts[5] + it.parts[6] } / 1e6f / frames
     }
 
     internal fun trialsGone() = synchronized(lock) { trials.clear() }
@@ -778,7 +801,7 @@ object FrameStats {
         val sb = StringBuilder(shortLine()).append('\n')
         if (frames == 0) return sb.toString()
         val secs = (nowMs() - since) / 1000
-        sb.append(PhoneHeat.warning()).append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line()).append(Conditions.lines()).append(groundLine())
+        sb.append(PhoneHeat.warning()).append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line()).append(DrawnBy.line()).append(GraphicsCheck.lines()).append(Conditions.lines()).append(groundLine())
         sb.append("recorded over ").append(secs).append(" s, ").append(dropped).append(" not measured\n")
         if (janky > 0) {
             sb.append("slow frames, avg ms:")
@@ -814,7 +837,7 @@ object FrameStats {
         val sb = StringBuilder()
         val secs = (nowMs() - since) / 1000
         sb.append(PhoneHeat.warning()).append("Siren Next frame report ").append(BuildConfig.VERSION_NAME).append(' ').append(android.os.Build.MODEL)
-            .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n").append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line())
+            .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n").append(PhoneHeat.line()).append(PhoneMemory.line()).append(com.oneuibook.siren.next.GraphicsRoom.line()).append(DrawnBy.line()).append(GraphicsCheck.lines())
             .append(Conditions.lines()).append(SystemJank.head()).append(groundLine())
         if (frames > 0) sb.append("frames=").append(frames).append(" janky=").append(janky)
             .append(String.format(Locale.US, " (%.1f%%)", 100f * janky / frames)).append(" listenerDropped=").append(dropped)
@@ -857,7 +880,7 @@ object FrameStats {
             frames = 0; janky = 0; jankyPregen = 0; dropped = 0; deadlineSum = 0
             hist.fill(0); fine.fill(0); phase.fill(0)
             sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear(); pages.clear(); moveSums.clear(); moves.clear(); had.fill(null)
-            things.clear(); loose.clear(); PhoneHeat.reset(); PhoneMemory.reset(); SystemJank.reset(); Conditions.reset(); OffScreen.reset(); WayTrial.reset()
+            things.clear(); loose.clear(); PhoneHeat.reset(); PhoneMemory.reset(); SystemJank.reset(); Conditions.reset(); OffScreen.reset(); WayTrial.reset(); GraphicsCheck.reset()
         }
         sb.toString()
     }

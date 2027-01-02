@@ -42,14 +42,20 @@ class CiderMotionTabletFoldTest : TabletRig() {
             panel(player); assertEquals("panel $player", named, column()!!, 1f)
             val b = box(tagged(TAG_COLUMN_FOLD).single()); val end = pageEnd()
             assertTrue("a finger has room on it: $b", b.w >= 48f && b.h >= 48f)
-            val seen = arrayListOf(column()!!); val made = Composed.pages
-            down(b.cx to b.cy); frame(4); up(); repeat(70) { frame(); seen += column()!! }
+            val seen = arrayListOf(column()!!); val made = Composed.pages; val spots = spots(); inLine("with its names, panel $player")
+            down(b.cx to b.cy); frame(4); up(); repeat(70) { frame(); seen += column()!!; stays("folding, panel $player", spots) }
             assertTrue("one way, no jump: $seen", seen.zipWithNext().all { (x, y) -> y <= x + 0.5f && x - y < 45f } && seen.count { it > rail + 2f && it < named - 2f } >= 6)
             assertTrue("panel $player: the page is composed for it ${Composed.pages - made} times", Composed.pages - made <= 3)
             settle(600)
-            assertEquals(rail, column()!!, 1f); assertTrue(folded)
+            assertEquals(rail, column()!!, 1f); assertTrue(folded); inLine("as a rail, panel $player")
             assertEquals("the page has the room", open - less, title(), 1.5f); assertEquals("and ends where it did", end, pageEnd(), 1f)
-            turn(); assertEquals(named, column()!!, 1f); assertFalse(folded); assertEquals(open, title(), 1.5f)
+            // (out again: one way, the button and the icons where they are, the page beside it all the way)
+            val out = arrayListOf(column()!!); val pages = Composed.pages
+            box(tagged(TAG_COLUMN_FOLD).single()).let { down(it.cx to it.cy) }; frame(4); up()
+            repeat(70) { frame(); out += column()!!; stays("unfolding, panel $player", spots); assertEquals("the page at its edge", column()!! + open - named, title(), 2f) }
+            assertTrue("out one way, no jump: $out", out.zipWithNext().all { (x, y) -> y >= x - 0.5f && y - x < 45f } && out.count { it > rail + 2f && it < named - 2f } >= 6)
+            assertTrue("panel $player: composed for it ${Composed.pages - pages} times", Composed.pages - pages <= 3)
+            settle(600); assertEquals(named, column()!!, 1f); assertFalse(folded); assertEquals(open, title(), 1.5f); inLine("out again, panel $player")
         }
         // (there is room for its names in all of these: the user's word holds)
         panel(false); turn()
@@ -87,7 +93,7 @@ class CiderMotionTabletFoldTest : TabletRig() {
         motion.openAside(SideTab.LYRICS); repeat(130) { frame(); seen += field().b }; settle(600)
         assertTrue("stays over the row: $seen", seen.all { abs(it - seen[0]) <= 1f })
         assertTrue("in the page ${field()}", field().r <= w - SidePane.room(spec()) && field().l > LibraryColumn.RAIL_W)
-        turn(); settle(900); assertTrue("unfolded: at the column's top ${field()}", field().b < 110f)
+        turn(); settle(900); box(tagged(TAG_COLUMN_FOLD).single()).let { assertTrue("unfolded: at the column's top, under its button ${field()}", field().t >= it.b - 1f && field().b <= it.b + 53f) }
         done()
     }
 }

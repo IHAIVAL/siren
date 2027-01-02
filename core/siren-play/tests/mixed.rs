@@ -205,6 +205,7 @@ impl Player {
                         Note::OnlySpotify => "queue_only_spotify",
                     }
                 ]),
+                Do::PassedOver(e) => json!(["passedOver", e.id]),
                 Do::Seek(ms) => json!(["seek", ms]),
                 Do::Stopped => json!(["stopped"]),
                 Do::Changed => json!(["changed"]),

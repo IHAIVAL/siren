@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.EdgeScroll
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import kotlinx.coroutines.CoroutineStart
@@ -94,8 +95,8 @@ internal fun DragHandle(modifier: Modifier) {
 }
 
 /**
- * The page's list under a [DragColumn] longer than the screen: while a row is held within [EDGE_DP] of the list's top or
- * bottom the list goes along, the faster the nearer the edge. The column stands in the list's only item.
+ * The page's list under a [DragColumn] longer than the screen: while a row is held within [EdgeScroll.EDGE_DP] of the list's
+ * top or bottom the list goes along, the faster the nearer the edge. The column stands in the list's only item.
  */
 @Stable
 internal class DragScroll(val list: LazyListState) {
@@ -109,17 +110,7 @@ internal class DragScroll(val list: LazyListState) {
     /** How fast the list is to go with the finger at [y] (root px), px/s. */
     fun speed(y: Float, density: Float): Float {
         val info = list.layoutInfo
-        val finger = y - top
-        val edge = EDGE_DP * density
-        val foot = (info.viewportEndOffset - info.afterContentPadding).toFloat()
-        fun near(d: Float) = ((edge - d) / edge).coerceIn(0f, 1f).let { if (it <= 0f) 0f else (SLOW_DP + (FAST_DP - SLOW_DP) * it * it) * density }
-        return if (finger < foot / 2) -near(finger) else near(foot - finger)
-    }
-
-    companion object {
-        const val EDGE_DP = 56f
-        private const val SLOW_DP = 90f
-        private const val FAST_DP = 1100f
+        return EdgeScroll.speed(y - top, 0f, (info.viewportEndOffset - info.afterContentPadding).toFloat(), density)
     }
 }
 

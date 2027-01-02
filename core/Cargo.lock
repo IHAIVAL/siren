@@ -1452,6 +1452,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "siren-gpu"
+version = "0.8.0"
+
+[[package]]
 name = "siren-link"
 version = "0.8.0"
 dependencies = [

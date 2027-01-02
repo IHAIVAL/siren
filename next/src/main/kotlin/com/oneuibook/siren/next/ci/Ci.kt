@@ -58,6 +58,12 @@ object Ci {
                     Log.i(TAG, "linux checked ${linux.unusable ?: "usable"}")
                 }
                 "soloist" -> if (BuildConfig.TEST_APP) kotlin.concurrent.thread { CiSoloist.run(app) { Log.i(TAG, "soloist $it") } }
+                // (Settings > Debug's graphics check; "anew": with its comparison, whatever displays there are; "die": its process ends as by a faulty driver)
+                "graphics" -> if (BuildConfig.TEST_APP) {
+                    java.io.File(app.cacheDir, GraphicsCheck.DIE).run { if (i.hasExtra("die")) writeText("") else delete() }
+                    GraphicsCheck.press(app, i.hasExtra("anew"))
+                }
+                "graphics-said" -> GraphicsCheck.run { (lines() + WayTrial.lines()).lines().forEach { Log.i(TAG, "graphics $it") }; Log.i(TAG, "graphics now $now done $done pid ${android.os.Process.myPid()} | ${com.oneuibook.siren.next.GraphicsRoom.line().trim()} | ${DrawnBy.line().trim()}") }
                 "close" -> reset(false)
                 "open" -> reset(true)
             }

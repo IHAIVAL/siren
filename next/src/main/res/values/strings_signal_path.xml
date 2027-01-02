@@ -45,6 +45,7 @@
     <string name="sig_siren_gain">ReplayGain %1$sdB</string>
     <string name="sig_siren_balance">balance %1$s%%</string>
     <string name="sig_siren_spotify">Volume set in Spotify %1$sdB</string>
+    <string name="sig_siren_evened">Spotify volume leveling</string>
     <string name="sig_siren_crossfade">crossfade %1$d s</string>
     <string name="sig_siren_fade">pause fade</string>
     <string name="sig_siren_past">Played by Spotify\'s own player</string>

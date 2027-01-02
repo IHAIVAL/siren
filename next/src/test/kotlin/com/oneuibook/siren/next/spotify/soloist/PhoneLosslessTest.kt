@@ -49,6 +49,7 @@ class PhoneLosslessTest {
     private var playing = false
     private val came = mutableListOf<String>()
     private val told = mutableListOf<String>()
+    private val goesOn = mutableListOf<Boolean>()
     init {
         lossless.tells(object : PhoneLossless.App {
             override val here get() = this@PhoneLosslessTest.here
@@ -58,13 +59,13 @@ class PhoneLosslessTest {
             override fun came(song: String, lossless: Boolean) { came += "$song $lossless" }
         }, object : OneSpotifyDevice.Listener {
             override fun onReady(deviceId: String) { told += "ready $deviceId" }
-            override fun onMoved(from: String, id: String, going: Boolean) { told += "moved $from $id" }
+            override fun onMoved(from: String, id: String, going: Boolean) { told += "moved $from $id"; goesOn += going }
             override fun onState(state: SdkState) { playing = !state.paused; told += "${state.trackId} ${if (state.paused) "stands" else "plays"}" }
             override fun onNoState() { playing = false; told += "nothing" }
         })
     }
 
-    @After fun end() { lossless.one.close(); WiredLossless.spotify(false); prefs.edit().clear().commit() }
+    @After fun end() { lossless.one.close(); WiredLossless.spotify(false); WiredLossless.evened(false); prefs.edit().clear().commit() }
 
     private fun last(s: String) = window.wait("\"$s\" as the last of $told") { told.lastOrNull() == s }
     private fun open(on: Boolean = true) {
@@ -106,11 +107,51 @@ class PhoneLosslessTest {
         web.arrives("web1")
         window.wait("the change") { "moved web1 sol_1" in told }
         assertEquals("sol_1", prefs.getString(PhoneLossless.PREF_ID, ""))
-        for (k in listOf(PhoneLossless.PREF, PhoneLossless.PREF_ID)) assertFalse(k, SettingsBackup.allowed(k, "x"))
+        for (k in listOf(PhoneLossless.PREF, PhoneLossless.PREF_ID, PhoneLossless.PREF_EVEN)) assertFalse(k, SettingsBackup.allowed(k, "x"))
         lossless.erase()
         window.wait("its end") { "erase" in phone.did && lossless.soloist.job == null }
         assertFalse(prefs.getBoolean(PhoneLossless.PREF, true) || WiredLossless.state.value.spotify || lossless.soloist.on)
         assertEquals("", prefs.getString(PhoneLossless.PREF_ID, ""))
+    }
+
+    @Test fun `the evening out of loudness is off at first, kept, and begins the player anew with its song`() {
+        val first = ready()
+        first.plays("a"); last("a plays")
+        assertTrue("as it comes" in lossless.report() && !WiredLossless.state.value.evened)
+        lossless.even(true)
+        // (a song asked for in the meantime waits for it: the web player would not be evened out, nor lossless)
+        lossless.device.wake()
+        last("moved sol_1 sol_1")
+        assertEquals(listOf(false, true), phone.evened)
+        assertEquals("the web player is not called back", listOf("rest"), web.did)
+        assertTrue(phone.player !== first && first.exit != null && lossless.one.hifi)
+        assertTrue(prefs.getBoolean(PhoneLossless.PREF_EVEN, false) && WiredLossless.state.value.evened && "evened by Spotify" in lossless.report())
+
+        // (left alone, the song that played goes on)
+        phone.player!!.plays("a"); last("a plays")
+        goesOn.clear()
+        lossless.even(false)
+        last("moved sol_1 sol_1")
+        assertEquals(listOf(true), goesOn)
+        // (and one that stands stays so)
+        phone.player!!.plays("a", status = "paused"); last("a stands")
+        goesOn.clear(); told.clear()
+        lossless.even(true)
+        last("moved sol_1 sol_1")
+        assertEquals(listOf(false), goesOn)
+    }
+
+    @Test fun `what was chosen for the loudness holds from the app's start, and while it rests`() {
+        prefs.edit().putBoolean(PhoneLossless.PREF_EVEN, true).commit()
+        ready()
+        assertEquals(listOf(true), phone.evened)
+        lossless.screen(false); goes(10 * minute)
+        assertTrue(lossless.soloist.resting)
+        lossless.even(false)
+        window.pass(50)
+        assertTrue("nobody needs it: it is not started for this", lossless.soloist.resting && phone.evened.size == 1)
+        lossless.screen(true)
+        window.wait("the next") { phone.evened == listOf(true, false) }
     }
 
     @Test fun `it holds the focus and the Wi-Fi while it plays, and only then`() {

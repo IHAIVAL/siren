@@ -76,7 +76,9 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
         // (one glide, and the pages are laid out once for it)
         val b = box(tagged(TAG_COLUMN_FOLD).single())
         val seen = arrayListOf(column()!!); val made = Composed.pages
-        down(b.cx to b.cy); frame(4); up(); repeat(70) { frame(); seen += column()!! }
+        val spots = spots(); inLine("with its names")
+        down(b.cx to b.cy); frame(4); up(); repeat(70) { frame(); seen += column()!!; stays("folding", spots) }
+        inLine("as a rail")
         assertEquals("a rail", rail, column()!!, 1f)
         assertTrue("one way, no jump: $seen", seen.zipWithNext().all { (x, y) -> y <= x + 0.5f && x - y < 45f } && seen.count { it > rail + 2f && it < named - 2f } >= 6)
         assertTrue("the page is composed for it ${Composed.pages - made} times", Composed.pages - made <= 3)
@@ -90,7 +92,7 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
         // (upright the player stood beside the pages: on its side again that is the panel)
         resize(w0, h0); settle(900); at(0f); panel(false); assertEquals("as the user left it", rail, column()!!, 1f)
         // (the rail's own button takes it back)
-        turn(); assertEquals(named, column()!!, 1f); assertEquals(open, title()!!, 1.5f); assertFalse(m.prefs.getBoolean(ColumnFold.PREF, true))
+        turn(); assertEquals(named, column()!!, 1f); stays("out again", spots); inLine("out again"); assertEquals(open, title()!!, 1.5f); assertFalse(m.prefs.getBoolean(ColumnFold.PREF, true))
         done()
     }
 
@@ -145,6 +147,22 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
             assertTrue("one way, no jump: $ends", ends.zipWithNext().all { (x, y) -> (if (on) y <= x + 1f else y >= x - 1f) && abs(x - y) < 90f })
             assertTrue("they are on the way for some frames: $ends", ends.toSet().size >= 6)
             at.filterNotNull().zipWithNext().forEach { (x, y) -> assertTrue("a tile jumps: $x $y", abs(x.l - y.l) < 90f && abs(x.t - y.t) < 60f) }
+        }
+        done()
+    }
+
+    /** (user 12-29 "버그 발견", a tablet's) On a fold too a page's songs end beside the panel: at its first width, which is the half, narrower, and on a page opened while it stands there. */
+    @Test fun aPageBesideThePanelEndsBesideIt() {
+        fold()
+        for ((name, page) in songPages()) {
+            fun open() { m.select(Tab.HOME); m.open(page); settle(2000) }
+            panel(false); open()
+            panel(true); endsBeside("$name at half", false)
+            m.back(); settle(1200); open(); endsBeside("$name opened beside it", false)
+            boxes(SidePane.TAG_GRIP).single().let { down(it.cx to it.cy) }; frame(2); move(90f, 0f, 20); frame(3); up(); settle(900)
+            endsBeside("$name beside a narrower panel", false)
+            boxes(SidePane.TAG_GRIP).single().let { down(it.cx to it.cy) }; frame(2); move(-200f, 0f, 20); frame(3); up(); settle(900)
+            m.back(); settle(900)
         }
         done()
     }
@@ -266,6 +284,9 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
         done()
     }
 
+    /** The play bar's edges, as on the tablet. */
+    @Test fun thePlayBarStandsInLine() { fold(); at(0f); barInLine(); done() }
+
     /** The figures of the sound are all there in the row, a remote's name too (user 12-28 "flac 옆에 24bit 44.1이런거까지 나오게 하라니까"). */
     @Test fun theRowSaysTheSoundWhole() {
         fold(); at(0f)
@@ -279,15 +300,17 @@ abstract class FoldColumnCases(private val w0: Float, private val h0: Float) : T
                     settle(900)
                     val n = inside(tagged(PlayBar.TAG).single()).single { it.config.getOrNull(QualitySteps) != null }
                     val steps = n.config[QualitySteps]; val at = box(n)
-                    fun wide(t: String) = android.graphics.Paint().apply { textSize = 11.5f }.measureText(t) + (if (remote) 2 else 1) * (QualityLogo.size(11.5f) + QualityLogo.GAP)
+                    fun wide(t: String) = android.graphics.Paint().apply { textSize = com.oneuibook.siren.next.layout.PlateauRows.LINE_QUALITY_SP }.measureText(t) + QualityLogo.size(com.oneuibook.siren.next.layout.PlateauRows.LINE_QUALITY_SP) + QualityLogo.GAP
                     val fits = steps.first { wide(it) <= at.w }
                     assertTrue("$says, remote $remote: of $steps in $at it says $fits", says in fits)
-                    assertTrue("under the buttons at the right $at", at.t >= button(R.string.a11y_add, n).b - 0.6f && at.l >= button(R.string.a11y_add, n).r)
+                    // (under the names, before the buttons, and the other device's name after it)
+                    assertTrue("before the buttons $at", at.r <= nodes().filter { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(R.string.a11y_shuffle)) == true }.map(::box).minOf { it.l } + 0.6f)
+                    val name = inside(tagged(PlayBar.TAG).single()).filter { "로갈리" in words(it) && it.children.isEmpty() }.map(::box)
+                    if (remote) name.single().let { assertTrue("$it after $fits in $at", it.l >= at.l + wide(fits) && it.r <= at.r + 0.6f && it.w >= 30f) } else assertTrue("$name", name.isEmpty())
                 }
         }
         done()
     }
-    private fun button(name: Int, beside: SemanticsNode): LBox = nodes().filter { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(name)) == true }.map(::box).filter { abs(it.cy - box(beside).cy) < 60f }.minBy { it.l }
 
     /** Off, as at first, it is the app as it ever was; on and off again it takes at once, whatever the player does. */
     @Test fun theSwitch() {

@@ -49,8 +49,9 @@ class MovesTest {
         assertEquals("  lyrics open x2: 10 frames, missed 3 (23.1 %), 2 in a row | $parts, worst 40.0 ms, over 50 ms 0" +
             " | line pictures 5, blurs 0 | web at work in 1 | 0.5 s after: 3 frames, late 1, over 2 refreshes 1, longest frame 12", l[1])
         assertEquals("    2 in a row 82 to 132 ms from its start, ended by frame 8, after frame 5", l[2])
+        assertEquals("    gpu ms: p50 2.0, p90 2.0, p99 2.0, longest 2.0", l[3])
         assertEquals("  lyrics close x1: 4 frames, missed 0 (0.0 %), 0 in a row | $parts, worst 12.0 ms, over 50 ms 0" +
-            " | line pictures 0, blurs 0 | web at work in 0 | 0.5 s after: 0 frames", l[3])
+            " | line pictures 0, blurs 0 | web at work in 0 | 0.5 s after: 0 frames", l[4])
         val r = FrameStats.report(true)
         assertTrue(r, r.contains(l[1]) && r.contains("hidden web pages: none (open.spotify at work 0 times, 0.0 s)"))
         assertTrue("the report starts over", FrameStats.movesLine().startsWith("movements: none"))

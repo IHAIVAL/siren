@@ -141,6 +141,16 @@ class CarSessionTest {
         s.release()
     }
 
+    /** 01-02, user "차량 추가": with Android Auto on, this phone's own sound is shown as the car's. */
+    @Test fun theCarIsTheOutputWhileItIsOn() {
+        fun icon() = com.oneuibook.siren.next.output.Outputs.label(com.oneuibook.siren.next.state.OutputDevice.THIS_PHONE, app.routes.now.value.current).glyph
+        val s = session()
+        library.onConnect(s, caller("org.other", 10_500)); assertEquals(com.oneuibook.siren.next.ui.Glyph.DEVICE_PHONE, icon())
+        library.onConnect(s, caller(CarCallers.AUTO)); assertEquals(com.oneuibook.siren.next.ui.Glyph.CAR, icon())
+        app.car.closed(); assertEquals(com.oneuibook.siren.next.ui.Glyph.DEVICE_PHONE, icon())
+        s.release()
+    }
+
     @Test fun aPickFromAnotherAppIsNothing() {
         val s = session()
         val id = CarShelf.GO_ON
