@@ -244,7 +244,7 @@ class PcPlaceTest {
     }
 
     @Test fun `versions are dates, each after those before it and after the old numbers`() {
-        val asTheyCame = listOf("0.16.0", "26.1227.1", "26.1227.2", "26.1227.3", "26.1227.10", "26.1228.1", "26.1228.2", "26.1229.5", "27.0105.1", "27.0105.2", "27.1001.1")
+        val asTheyCame = listOf("0.16.0", "26.1227.1", "26.1227.2", "26.1227.3", "26.1227.10", "26.1228.1", "26.1228.2", "26.1229.5", "27.0102.2", "27.0105.1", "27.0105.2", "27.1001.1")
         for ((i, a) in asTheyCame.withIndex()) for ((j, b) in asTheyCame.withIndex()) assertEquals("$a after $b", i > j, PcUpdate.newer(a, b))
         fun pick(now: String, vararg r: JSONObject) = PcUpdate.pick(JSONArray(r.toList()).toString(), now)?.version
         assertEquals("27.0105.1", pick("0.16.0", whole("0.17.0"), whole("27.0105.1"), whole("26.1227.10"), whole("26.1227.9")))

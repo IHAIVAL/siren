@@ -462,17 +462,17 @@ class PlateauRowsTest {
     }
 
     /**
-     * From 1200dp on it has two lines and a shorter seek bar (user 2027-01-02, of a tablet's "너무 길어지나 이거", "태블릿 괜찮네, 사이즈랑 여백 좀 맞춰보고"): the five and the group
+     * In a window from 1000dp on ("그거 규칙을 정해봐") it has two lines and a shorter seek bar (user 2027-01-02, of a tablet's "너무 길어지나 이거", "태블릿 괜찮네, 사이즈랑 여백 좀 맞춰보고"): the five and the group
      * at the right over, the seek bar round ⏯'s middle and the volume under, as thick; the names round the cover's middle, before the time played.
      */
     @Test fun theOneRowOfAWideWindow() {
-        assertTrue("no fold's", listOf(840f, 873f, 933f, 1199f).none { PlateauRows.lineWide(it - 2f * com.oneuibook.siren.next.ui.PlayBar.SIDE) })
-        for (window in listOf(1200f, 1244f, 1280f, 1400f, 1920f)) for (times in listOf(27f, 34f, 48f)) {
+        assertTrue("no fold's", listOf(840f, 873f, 933f, 999f).none(PlateauRows::lineWide)); assertTrue(PlateauRows.lineWide(1000f))
+        // (976: the narrowest it is held on to, [WindowKind.settled])
+        for (window in listOf(976f, 1000f, 1100f, 1200f, 1244f, 1280f, 1400f, 1920f)) for (times in listOf(27f, 34f, 48f)) {
             val w = window - 2f * com.oneuibook.siren.next.ui.PlayBar.SIDE
-            val r = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times))
+            val form = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times, wide = true); val r = PlateauRows.of(w, 0f, form)
             val what = "$window, times $times"
             fun b(p: Part) = r[p].box
-            assertTrue(what, PlateauRows.lineWide(w))
             val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE); val names = listOf(Part.TITLE, Part.ARTIST, Part.QUALITY)
             for (row in listOf(listOf(Part.COVER, Part.TITLE) + keys + own) + names.map { listOf(Part.COVER, it, Part.ELAPSED, Part.BAR, Part.REMAIN, Part.VOLUME) })
                 for ((x, y) in row.zipWithNext()) assertTrue("$what: $x ${b(x)} then $y ${b(y)}", b(x).r <= b(y).l + 0.01f)
@@ -481,15 +481,16 @@ class PlateauRowsTest {
             for (p in listOf(Part.BAR, Part.VOLUME)) { assertTrue("$what: a finger on $p", b(p).h >= 32f && b(p).t >= b(Part.PLAY).b - 0.01f); assertEquals("$what: $p", b(Part.ELAPSED).cy, b(p).cy, 0.01f) }
             assertEquals("$what: round ⏯", b(Part.PLAY).cx, b(Part.BAR).cx, 0.01f)
             assertEquals("$what: the times as near", b(Part.BAR).l - b(Part.ELAPSED).r, b(Part.REMAIN).l - b(Part.BAR).r, 0.01f)
-            assertTrue("$what: the bar ${b(Part.BAR).w}", b(Part.BAR).w in 420f..0.421f * w)
+            assertTrue("$what: the bar ${b(Part.BAR).w}", b(Part.BAR).w in (if (window >= 1200f) 420f else if (window >= 1100f) 320f else 200f)..minOf(640f, 0.421f * w))
+            if (window >= 1280f && times < 30f) assertEquals("$what: the bar", minOf(640f, 0.42f * w), b(Part.BAR).w, 0.01f)
             assertTrue("$what: the volume apart", b(Part.VOLUME).l - b(Part.REMAIN).r >= 39.9f)
-            assertEquals("$what: as thick", PlateauRows.LINE_THICK, PlateauRows.volumeThick(w), 0f)
+            assertEquals("$what: as thick", PlateauRows.LINE_THICK, PlateauRows.volumeThick(form), 0f)
             // (the same room over the buttons' glyphs as under the bars, to 3dp, and the names round the cover's middle)
             val over = b(Part.PLAY).cy - 0.33f * r[Part.PLAY].sp; val under = PlateauRows.LINE_H - b(Part.BAR).cy - PlateauRows.LINE_THICK / 2f
             assertEquals("$what: $over over, $under under", over, under, 3f)
             val top = b(Part.TITLE).cy - 0.37f * r[Part.TITLE].sp; val foot = b(Part.QUALITY).cy + 0.342f * r[Part.QUALITY].sp
             assertEquals("$what: the names $top..$foot", b(Part.COVER).cy, (top + foot) / 2f, 1f)
-            assertTrue("$what: the title ${b(Part.TITLE).w}", b(Part.TITLE).w >= 230f)
+            assertTrue("$what: the title ${b(Part.TITLE).w}", b(Part.TITLE).w >= if (window >= 1000f) 230f else 200f)
         }
     }
 }

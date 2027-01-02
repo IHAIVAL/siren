@@ -57,6 +57,8 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
     fun names(): Float = (if (over) 1f else 1f - open().coerceIn(0f, 1f) * (1f - has(area))) * (1f - fold.slim())
     /** How wide it is now, dp. */
     fun width(): Float = LibraryColumn.width(names())
+    /** Where a page stands by it now, dp. */
+    fun stood(): Float = fold.cleared().let { width() * (1f - it) + LibraryColumn.RAIL_W * it }
 
     /** How much there is of the row that plays, along the window's foot ([PlayBar.shows]). */
     fun row(): Float = PlayBar.shows(open())
@@ -77,23 +79,23 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
 
     private val down = Head()
     private val folded = Head(LibraryColumn.RAIL_W)
-    // (the same ones for every width the panel's handle gives them, as [stood])
+    // (the same ones for every width the panel's handle gives them, as [besidePlayer])
     private val narrowed = Beside(LibraryColumn.NAMED_W)
     private val both = Beside(LibraryColumn.RAIL_W)
     // (what of the window is not the page's has the panel in it as it stands, not under the finger: a page laid out for the
     // window's width minus the column alone went on under the panel, 26.1229.4; it is laid out once more as the finger lets go)
     private inner class Beside(w: Float) : Head(w) { override val end: Dp get() = pane.dp; override val whole: Dp get() = (start.value + stands()).dp }
-    private val stood = object : Head() {
+    private val besidePlayer = object : Head() {
         override val start: Dp get() = side(area).dp
         override val end: Dp get() = area.let { it - side(it) - page(it) }.dp
     }
     private open inner class Head(w: Float = LibraryColumn.NAMED_W) : PageHead(start = w.dp, cards = LibraryColumn.CARD_MIN, songs = true,
-        startNow = { fold.cleared().let { width() * (1f - it) + LibraryColumn.RAIL_W * it }.dp })
+        startNow = { stood().dp })
     /**
      * What is beside a page with the player standing there ([player]) or not, or with [aside] in its place: the same one for every width the handle gives it.
      * By a column the user folds, the page is laid out for where it is going to and goes there.
      */
-    fun head(player: Boolean, aside: Boolean = false): PageHead = if (player) stood else if (aside) (if (fold.wide || fold.leaves) both else narrowed) else if (fold.wide) folded else down
+    fun head(player: Boolean, aside: Boolean = false): PageHead = if (player) besidePlayer else if (aside) (if (fold.wide || fold.leaves) both else narrowed) else if (fold.wide) folded else down
     /** Beside the panel it is the rail. */
     private val slim: Boolean get() = fold.folded || fold.leaves
 
@@ -112,8 +114,8 @@ internal class ColumnWay(private val whole: Float, private val lines: List<Float
 
 /** The window's column, or null where the tabs are at the foot ([LibraryColumn.on]). */
 @Composable
-internal fun rememberColumnWay(kind: WindowKind, win: WindowSpec, motion: PlayerMotion, prefs: SharedPreferences): ColumnWay? =
+internal fun rememberColumnWay(kind: WindowKind, win: WindowSpec, motion: PlayerMotion, prefs: SharedPreferences, /** The fold in the window as it was ([ShellWay.last]). */ before: ColumnFold? = null): ColumnWay? =
     if (!LibraryColumn.on(kind)) null else SplitShare.pageWidths(kind, win).let { lines -> LibraryColumn.leaves(win).let { leaves -> remember(win, lines, motion, leaves) {
-        val fold = ColumnFold(motion, leaves, prefs.getBoolean(ColumnFold.PREF, false)) { prefs.edit().putBoolean(ColumnFold.PREF, it).apply() }
+        val fold = ColumnFold(motion, leaves, prefs.getBoolean(ColumnFold.PREF, false), before) { prefs.edit().putBoolean(ColumnFold.PREF, it).apply() }
         ColumnWay(win.w, lines, { SidePane.now(win) }, !kind.split, fold, { SidePane.room(win) }) { motion.open.value }
     } } }

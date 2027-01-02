@@ -42,6 +42,21 @@ class SettledKindTest {
         along("the tablet's, low", 480f) { tablet(1400f, it) }
     }
 
+    /** The play bar's two forms (user 2027-01-02 "그거 규칙을 정해봐"): by the window's width alone, 1000dp, on any device, with the same margin; where there is no such bar it is neither. */
+    @Test fun thePlayBarsFormGoesByTheWidthAlone() {
+        for (at in listOf<(Float) -> WindowSpec>({ tablet(it, 876f) }, { tablet(it, 600f) }, { fold(it, 704f, true) })) {
+            fun wide(win: WindowSpec) = com.oneuibook.siren.next.ui.PlayBar.form(win).wide
+            assertFalse(wide(WindowKind.settled(at(999f), null))); assertTrue(wide(WindowKind.settled(at(1000f), null))); assertFalse(wide(at(999f))); assertTrue(wide(at(1000f)))
+            val there = steps(940, 1060); fun along(l: List<Float>): List<Boolean> { var h: WindowKind.Held? = null; return l.map { w -> WindowKind.settled(at(w), h).also { h = WindowKind.Held(it) }.let(::wide) } }
+            val up = along(there); val down = along(there.reversed())
+            assertEquals(1, up.zipWithNext().count { (a, b) -> a != b }); assertEquals(1, down.zipWithNext().count { (a, b) -> a != b })
+            assertEquals("up", 1000f + WindowKind.MARGIN, there[up.indexOf(true)], 1f); assertEquals("down", 1000f - WindowKind.MARGIN, there.reversed()[down.indexOf(false)], 1f)
+            // (asked again by what is laid out, it is what was decided)
+            val held = WindowKind.settled(at(985f), held(WindowKind.settled(at(1010f), null))); assertTrue(wide(held)); assertEquals(true, held.lineWide); assertEquals(com.oneuibook.siren.next.ui.PlayBar.spot(at(1000f)).lift, com.oneuibook.siren.next.ui.PlayBar.spot(held).lift, 0f)
+        }
+        assertEquals("no such bar", false, WindowKind.settled(fold(1050f, 704f), null).lineWide)
+    }
+
     /** (the probe's: 1150 → 1250 → 1150 dp) */
     @Test fun drawnToAndFroItTurnsTwice() {
         val sizes = steps(1150, 1250) + steps(1250, 1150); val k = drawn(sizes.map { tablet(it, 876f) })
@@ -49,6 +64,16 @@ class SettledKindTest {
         assertEquals("$turns", 2, turns.size); assertTrue("not at one place: ${turns.map { sizes[it] }}", sizes[turns[0]] - sizes[turns[1]] > WindowKind.MARGIN)
         // (to and fro over the border itself it stays)
         assertEquals(1, drawn((0..40).map { tablet(if (it % 2 == 0) 1199f else 1201f, 876f) }).toSet().size)
+    }
+
+    /** A window made narrower than it is high on a display that lies has not been turned; one that fits only the other way has. */
+    @Test fun aWindowThatOnlyGetsNarrowerIsNotTurned() {
+        for (w in 320..1400 step 20) assertTrue("$w wide on a tablet that lies", WindowKind.lies(tablet(w.toFloat(), 876f), true))
+        for (h in 900..1400 step 20) assertFalse("$h high on it held upright", WindowKind.lies(tablet(876f, h.toFloat()), false))
+        // (the window's size comes a frame before the word of the turn)
+        assertFalse(WindowKind.lies(tablet(876f, 1400f), true)); assertTrue(WindowKind.lies(tablet(1400f, 876f), false))
+        // (a pop-up that fits either way tells nothing)
+        for (told in listOf(true, false)) assertEquals(told, WindowKind.lies(tablet(600f, 700f), told))
     }
 
     /** A fold, a turn and the user's switch are never held back. */
