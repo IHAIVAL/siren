@@ -26,7 +26,15 @@ import com.oneuibook.siren.next.playback.EventLogs
  * and picks from it; for every other app all is as it was before the car: the player's buttons, and a library that opens
  * and holds nothing (widget apps list music players by it).
  */
-class CarLibrary(private val car: Car) : MediaLibrarySession.Callback {
+class CarLibrary(
+    private val car: Car,
+    /** The song the session shows plays on another device ([com.oneuibook.siren.next.playback.RemoteKeys]). */
+    private val remote: () -> Boolean = { false },
+) : MediaLibrarySession.Callback {
+    /** A media key, before Media3 makes a command of it: one the system sends to a device without sound stays there. */
+    override fun onMediaButtonEvent(session: MediaSession, controllerInfo: ControllerInfo, intent: android.content.Intent): Boolean =
+        com.oneuibook.siren.next.playback.RemoteKeys.taken(remote(), controllerInfo.packageName, controllerInfo.uid, intent)
+
     override fun onConnect(session: MediaSession, controller: ControllerInfo): MediaSession.ConnectionResult {
         // (2.0.0 item 20 G3: which apps connect, for the self-test)
         EventLogs.mediaKeys.add("connected " + controller.packageName)
