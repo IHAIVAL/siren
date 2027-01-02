@@ -139,4 +139,68 @@ class LinkRemoteTest {
         a.link.remote.end(false)
         assertEquals(null, kept())
     }
+
+    /**
+     * User 01-02 (27.0102.1, screenshot): the tablet played Spotify on its lossless player, which Spotify calls "Speaker"; the phone
+     * followed it by Spotify Connect, and a YouTube Music song of a mixed playlist tapped there was refused ("이 기기에서는 Spotify
+     * 곡만 재생할 수 있어요") though the tablet plays it ("정작 탭에서는 누르니 재생 잘 됨"). A Siren takes every source's songs: the
+     * phone becomes its remote and the play goes there. A real speaker of the same name is left alone.
+     */
+    @Test fun aSongOfAnotherSourceGoesToTheSirenWhoseSpotifyPlayerHasTheSong() {
+        val a = app
+        val actions = object : com.oneuibook.siren.next.PlayActions(a) {
+            override fun openPlayer() {}
+            override fun login() {}
+        }
+        val others = OldSirens(a)
+        val ytm = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_YTM, "abcdefghijk", "ytm:abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)
+        val spot = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_SPOTIFY, "1f6xYh2HSx8ttCjl4Pckep", "spotify:track:1f6xYh2HSx8ttCjl4Pckep", "Mirror Ball", "A", durationMs = 244_000)
+        fun follows(id: String) = a.store.update { it.copy(playback = it.playback.copy(playing = true), output = OutputDevice(id, "Speaker", OutputDevice.Kind.CONNECT, "Speaker")) }
+        // a speaker nobody of the user's Sirens owns: nothing goes anywhere over the link
+        follows("d000")
+        assertEquals(null, a.link.ownerThere())
+        assertFalse(a.link.joinOwner())
+        assertFalse(a.link.remote.on)
+        // the tablet's Siren says that player is its own
+        val tab = others.device("bbbbbbbb2", "탭 S10+", "TABLET", title = "Mirror Ball", connect = "Speaker")
+        follows("d987")
+        assertEquals("탭 S10+", a.link.ownerThere()?.name)
+        assertFalse("following by Spotify Connect is not being its remote", a.link.remote.on)
+        actions.playSongs(listOf(spot, ytm), 1, "siren:list:x", "섞인 목록", false)
+        others.pump()
+        assertTrue("the phone is the tablet's remote now", a.link.remote.on)
+        assertEquals("탭 S10+", a.link.remote.peer!!.name)
+        assertTrue(tab.log.toString(), tab.log.any { it == "watch true" })
+        assertEquals(tab.log.toString(), "Idol", tab.lastTake?.current?.title)
+        a.link.remote.end(false)
+    }
+
+    /**
+     * The same report, in the queue: the phone's own queue of mixed songs already runs on the tablet's Spotify player, and a row
+     * of another source is tapped in 이어서 재생. It was refused with the same words; the tablet's Siren takes the queue from it.
+     */
+    @Test fun aRowOfAnotherSourceInTheQueueGoesToTheSirenToo() {
+        val a = app
+        val others = OldSirens(a)
+        val ytm = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_YTM, "abcdefghijk", "ytm:abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)
+        fun spot(id: String, title: String) = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_SPOTIFY, id, "spotify:track:$id", title, "A", durationMs = 244_000)
+        val songs = listOf(spot("1f6xYh2HSx8ttCjl4Pckep", "Mirror Ball"), spot("2f6xYh2HSx8ttCjl4Pckep", "Second"), ytm)
+        val pl = UnifiedPlaylists.Playlist("p1", "섞인 목록", tracks = songs)
+        assertTrue(a.mixed.restore(listOf("1", "p1", "0", "0", "0", songs[0].uri).joinToString("\n"), pl))
+        val tab = others.device("bbbbbbbb2", "탭 S10+", "TABLET", title = "Mirror Ball", connect = "Speaker")
+        a.store.update { it.copy(playback = it.playback.copy(playing = true), output = OutputDevice("d987", "Speaker", OutputDevice.Kind.CONNECT, "Speaker")) }
+        assertTrue(a.mixed.isActive)
+        // a Spotify row stays Spotify Connect's matter
+        a.playFromQueue(0)
+        others.pump()
+        assertFalse(a.link.remote.on)
+        assertEquals("it went on to the Spotify row", 1, a.mixed.index)
+        // (the YouTube Music song is the first row now)
+        a.playFromQueue(0)
+        others.pump()
+        assertTrue("the phone is the tablet's remote now", a.link.remote.on)
+        assertEquals(tab.log.toString(), "Idol", tab.lastTake?.current?.title)
+        assertEquals(tab.log.toString(), 3, tab.lastTake?.songs?.size)
+        a.link.remote.end(false)
+    }
 }

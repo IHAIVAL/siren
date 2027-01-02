@@ -34,6 +34,8 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
         fun main(job: () -> Unit) {}
         /** A short note on screen; [title]: the song it is about. */
         fun say(res: Int, title: String? = null) {}
+        /** A song that is not Spotify's was picked while a speaker plays Spotify: said with the speaker's name. */
+        fun onlySpotify() {}
 
         /** 재생 우선순위 as it is kept ([PlayOrder]). */
         fun order(): String = ""
@@ -202,7 +204,7 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
         override fun playedFrom(row: Int) = app.playedFrom(row)
         override fun problem(p: Problem) = app.problem(SpotifyPlayback.Problem(p.code, p.detail, p.message, p.reason))
 
-        override fun note(n: Note) = app.say(when (n) {
+        override fun note(n: Note) = if (n == Note.OnlySpotify) app.onlySpotify() else app.say(when (n) {
             Note.LoginNeeded -> R.string.login_needed
             Note.NotFound -> R.string.upl_not_found
             Note.FromYtm -> R.string.upl_fallback_ytm

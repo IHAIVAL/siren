@@ -49,6 +49,20 @@
 3. 태블릿의 미디어 카드와 Siren 화면의 ⏯로 폴드 울트라의 곡이 멈추고 이어지는가(리모컨이 그대로인가).
 4. Spotify 무손실을 쓰지 않는 기기에서: 앱을 켠 뒤 첫 재생이 바로 소리 나는가(F1).
 
+## 다른 Siren의 Spotify 플레이어를 따라가는 중에 다른 소스의 곡을 누르면 그 Siren으로 보냄 (2027-01-02, 27.0102.2 다음 빌드용, 브랜치 `claude/project-thread-l8uyjh`)
+
+**아직 빌드에 없음. 실기기에서 본 적 없음.** 새 라이브러리, 권한, 버전 올림 없음. 문자열 하나 추가(`queue_only_spotify_on`, 세 언어).
+
+- 신고(사용자 17:42 KST, 27.0102.1, 폴드 울트라와 Tab S10+): 태블릿이 Spotify 무손실(Soloist)로 재생 중일 때 휴대폰에서 섞인 플레이리스트의 YouTube Music 곡을 누르니 "이 기기에서는 Spotify 곡만 재생할 수 있어요". 같은 곡을 태블릿에서 누르면 재생됨.
+- 원인: 태블릿의 Soloist 플레이어는 Spotify Connect에서 "Speaker"라는 기기임. 휴대폰은 이것을 Spotify Connect로 따라가고 태블릿의 말은 링크로 듣지만(자가 진단: `output: Spotify Connect (Speaker)`, `remote of another Siren: false`), 링크의 리모컨은 아님. 코어의 `plays_there()`(`core/siren-play/src/spotify.rs`)는 내 것이 아닌 Connect 기기면 모두 "Spotify 곡만 받는 기기"로 보므로 `Mixed::play_on`이 `Note::OnlySpotify`를 냄. 링크가 끊긴 것도, 버전 차이도 아님. 27.0102.2(CN1~CN10)에도 같은 코드.
+- 고친 것(Kotlin만): `Link.ownerThere()`가 지금 따라가는 Connect 기기의 주인인 Siren을 찾음(`Outputs.ownerOf`, 기기 메뉴와 같은 규칙). `Link.joinOwner()`는 그런 Siren이 닿는 곳에서 재생 중이면 이 기기를 그 Siren의 리모컨으로 만듦(기기 목록에서 고른 것과 같은 `attach`. 거기서 시작하거나 멈추는 것은 없음). `PlayActions`(탭하는 곳)의 `playShared`·`playSongs`(Spotify가 아닌 곡이 하나라도 있을 때), `playLocal`, `playYtm`, `ytmRadio`가 먼저 이것을 부르고, 그 뒤는 리모컨이 원래 가던 길(`Far`)로 감.
+- 진짜 스피커(주인인 Siren이 없는 Connect 기기)는 그대로 거절하고, 문구가 기기 이름을 말함: "%1$s에서는 Spotify 곡만 재생할 수 있어요"(이름을 모르면 옛 문구). 재생을 다른 기기로 스스로 옮기지 않음.
+- 대기열(같은 신고의 둘째 경우): 휴대폰의 섞인 대기열이 이미 Connect로 그 Siren에서 돌고 있을 때 "이어서 재생"에서 다른 소스의 곡을 누르면 같은 문구로 거절했음. 이제 대기열 전체를 그 곡부터 링크로 넘기고 이 기기는 리모컨이 됨(`SirenApp.queueToSiren`, PC는 `PcApp.queueToSiren`). Spotify 곡의 줄은 전과 같이 Connect로.
+- PC판도 같은 코드(`Link.kt`·`PlayRouter.kt`는 두 앱이 같이 씀)라 같은 문제가 있었음. `PcActions`(탭하는 곳)와 `hostOfPlays().onlySpotify`, `strings_pc.xml`의 `queue_only_spotify_on`(세 언어)을 같이 고침. PC 줄(`h2ucww`)로는 휴대폰 줄을 합칠 때 같이 감.
+- 하지 않은 것(제안만): 다른 소스 곡의 "다음에 재생"·"대기열에 추가". 이 상태에서 "대기열에 넣을 수 없어요"라고 하는데, 링크의 리모컨일 때도 똑같이 안 됨(링크에 남의 대기열에 곡을 넣는 말이 없음). 고치려면 링크에 새 명령이 필요하고 두 기기 모두 새 빌드여야 함. 스피커가 거절할 때의 "여기서 재생" 단추는 만들지 않음(필요 없다고 정함). 곡 메뉴의 "다른 소스에서 재생" 판정(`SameSong.usable`, 이름이 "Siren…"인지만 봄)은 그대로 둠.
+- 테스트: `LinkRemoteTest.aSongOfAnotherSourceGoesToTheSirenWhoseSpotifyPlayerHasTheSong`(고치기 전 실패, 고친 뒤 통과. 주인 없는 "Speaker"는 그대로 둠), `LinkRemoteTest.aRowOfAnotherSourceInTheQueueGoesToTheSirenToo`, PC `LinkTest`의 "a song that is not Spotify's picked while the other Siren's Spotify player is followed plays there". 휴대폰의 링크·재생·탐색 단위 테스트 501개, PC `LinkTest` 10개 통과.
+- [실기기] 두 기기 모두 이 빌드일 필요는 없음(휴대폰만 새 빌드면 됨). 태블릿에서 Spotify 곡 재생 → 휴대폰에서 섞인 플레이리스트의 YouTube Music 곡과 내 파일을 눌러 태블릿에서 나오는지. Spotify 앱이나 진짜 스피커로 재생 중일 때는 이름이 든 문구가 뜨는지.
+
 ## 27.0102.2: 모은 테스트 빌드, 준비 중 (27.0102.1 `c9db4e07b` 위, 브랜치 `claude/project-thread-awcdnj`)
 
 태그, 정식 배포, `main` 없음. 아래 부분들에 "아직 빌드에 없음"이라고 적혀 있어도 이 표에 있으면 들어 있음. **실기기에서 본 것은 하나도 없음.** 넘기는 날이 바뀌면 번호도 그날 것으로 바꿈. PC판은 같은 번호로 `h2ucww`에서 이 브랜치의 끝을 합쳐 만듦.

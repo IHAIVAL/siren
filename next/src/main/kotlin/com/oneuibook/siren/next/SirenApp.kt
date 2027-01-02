@@ -496,6 +496,10 @@ class SirenApp : Application() {
             override fun io(job: () -> Unit) = io.execute(job)
             override fun main(job: () -> Unit) { main.post(job) }
             override fun say(res: Int, title: String?) = this@SirenApp.say(if (title == null) getString(res) else getString(res, title))
+            override fun onlySpotify() {
+                val name = if (::link.isInitialized) com.oneuibook.siren.next.output.Outputs.nameOf(store.value.output, link.peers.value, link.friends.value) else ""
+                this@SirenApp.say(if (name.isBlank()) getString(R.string.queue_only_spotify) else getString(R.string.queue_only_spotify_on, name))
+            }
 
             override fun order() = com.oneuibook.siren.next.playback.PlayOrder.kept(prefs)
             override fun fallbackOn() = this@SirenApp.fallbackOn()
@@ -1193,7 +1197,23 @@ class SirenApp : Application() {
         ?: java.util.Locale.getDefault().country
 
     /** A row of 이어서 재생 tapped (Siren 링크: a remote's row plays on the device it is the remote of). */
-    fun playFromQueue(i: Int) { if (::link.isInitialized) link.jump(i) else play.playFromQueue(i) }
+    fun playFromQueue(i: Int) { if (!::link.isInitialized) play.playFromQueue(i) else if (!queueToSiren(i)) link.jump(i) }
+
+    /**
+     * The row is a song of another source in the app's own queue, whose Spotify songs play on another Siren's own player (this
+     * device follows it by Spotify Connect, which passes such a song over): that Siren takes the whole queue over the link, from
+     * that song, and this device is its remote ([com.oneuibook.siren.next.link.Link.joinOwner]). False: the row plays as ever.
+     */
+    private fun queueToSiren(row: Int): Boolean {
+        if (link.remote.on || !mixed.isActive || link.ownerThere() == null) return false
+        val songs = mixed.fullQueue()
+        val at = mixed.index + 1 + row
+        if (songs.getOrNull(at)?.source.let { it == null || it == com.oneuibook.siren.next.playlist.UnifiedPlaylists.SRC_SPOTIFY }) return false
+        val from = store.value.context
+        if (!link.joinOwner()) return false
+        mixed.play(songs, from, at, false)
+        return true
+    }
 
     /** The rows of 이어서 재생 that are the app's own queue's (0: another player's list), and what the user does to them. */
     fun queueLeft(): Int = if (::link.isInitialized && link.remote.on) 0 else mixed.left
