@@ -1,0 +1,68 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 27.0102.2
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.8.0
+sound: nothing open, opened again 0; , exclusive off, 0 outputs, Windows' own
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+animations: off in Windows
+letters: ClearType, RGB_H
+start 1: java 197, libraries 206, settings 1254, library 1318, players 1362, window 1934, own songs 1956, first page 2029 ms; classes read ahead: yes; the last to the first page: 2029 ms
+frames, one stays 15.6 ms on the screen:
+  window resized: 11 in 3 goes, middle 77.0, 95 % 155.0, longest 154.7 ms, 9 over 31.3 (thread held 0, made 2, drawn 7)
+  page: 27 in 8 goes, middle 51.0, 95 % 138.5, longest 170.8 ms, 23 over 31.3 (thread held 0, made 6, drawn 17)
+  scroll: 189 in 6 goes, middle 32.5, 95 % 52.5, longest 77.9 ms, 154 over 31.3 (thread held 0, made 0, drawn 154)
+  pictures a second on a screen of 64 Hz: window resized 16.5 (8), page 19.0 (18), scroll 27.4 (183)
+  still for 46 s: 228 frames; while a song played, 0 s: 1
+  the longest: 170.8 page (held 2.7, made 136.6, drawn 31.5), 154.7 window resized (held 0.0, made 0.0, drawn 154.7), 138.1 page (held 0.8, made 2.9, drawn 134.5), 136.7 window resized (held 48.4, made 1.1, drawn 87.3), 136.4 page (held 2.0, made 110.7, drawn 23.6)
+the window's thread was held over 50 ms while it started: 3 times, 1177 ms, longest 712 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SideMenuKt.SideMenu < WindowsNativeDispatcher.FindFirstFile0
+  30 ms WindowTopKt.WindowTop
+  30 ms PageStepKt.pageStep < GapComposer.startReplaceGroup
+  30 ms BufferedImage.<init> < Raster.createPackedRaster
+  30 ms ServerMusic.keptNow < AtomicLong.decrementAndGet
+  30 ms DroppedKt.dropped < Object.clone
+  30 ms LyricsProvider.apple < ClassLoader.findLoadedClass0
+  30 ms Container.recursiveRelocateHeavyweightChildren < WComponentPeer.reshape
+  30 ms MainKt.siren < Object.clone
+the window's thread was held over 50 ms since then: 24 times, 2021 ms, longest 253 ms
+  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms DroppedKt.dropped < Float.intBitsToFloat
+  30 ms GlassMenuKt.invokeSuspend < ClassLoader.defineClass1
+  30 ms LiveMark.lit < ParagraphLayouter.invalidateParagraph
+  30 ms LyricsTimeline.app < CollectionsKt__IterablesKt.collectionSizeOrDefault
+  30 ms GapComposer.recompose < GapComposer.getCollectingParameterInformation$androidx_compose_runtime_runtime
+  30 ms LiveMark.lit < RenderNodeKt.RenderNode_nDrawInto
+  30 ms PageStepKt.pageStep < LazyLayoutMeasureScopeImpl.getLayoutDirection
+  30 ms PageStepKt.pageStep < AnimatedContentTransitionScopeImpl.approachPlacementBlock
+  30 ms MovingCoverKt.Clips < TransitionKt.createTransitionAnimation
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+sign-in handover: sent 0, taken 0
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1700,1032 32x48, buttons placed 1
+errors: none
