@@ -86,4 +86,15 @@
     <string name="upl_out_note">Spotify에서는 그대로예요</string>
     <string name="upl_out_note_liked">Spotify의 좋아요도 취소돼요</string>
     <string name="upl_out_note_likes">좋아요가 취소돼요</string>
+    <string name="spl_remove">Spotify 플레이리스트에서 삭제</string>
+    <string name="spl_out_ask">Spotify에서 %1$d곡을 뺄까요?</string>
+    <string name="spl_out_ask_one">Spotify에서 이 곡을 뺄까요?</string>
+    <string name="spl_out_note">Spotify 플레이리스트 ‘%1$s’에서 빠져요</string>
+    <string name="spl_out_twins">여러 번 들어 있는 곡은 모두 빠져요</string>
+    <string name="spl_out_files">내 파일은 Spotify 앱에서만 뺄 수 있어요</string>
+    <string name="spl_saved">Spotify에 저장했어요</string>
+    <string name="spl_saved_merged">다른 곳에서 바뀐 것과 합쳐서 Spotify에 저장했어요</string>
+    <string name="spl_failed">Spotify에 저장하지 못해서 여기에만 남아 있어요</string>
+    <string name="spl_again">Spotify에 저장되지 않았어요. 다시 시도</string>
+    <string name="spl_refused">Spotify가 받아 주지 않아서 원래대로 돌렸어요</string>
 </resources>

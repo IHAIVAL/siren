@@ -179,6 +179,7 @@ class BrowseModel(
     /** The app came on the screen or left it: the genre tiles' covers are seen to while it is there, not beside a search. */
     fun onScreen(on: Boolean) {
         preview?.onScreen(on)
+        if (!on) spotifyEdits.tell()
         covers?.cancel()
         covers = if (on && loggedIn()) ui.launch(Dispatchers.IO) { genreCovers.fill { tab != Tab.SEARCH && loggedIn() } } else null
     }
@@ -326,8 +327,10 @@ class BrowseModel(
     private var editing by mutableStateOf<SongEdit?>(null)
 
     /** The page on top, which has the list [of], starts it, with the song [first] picked. */
-    internal fun editSongs(of: String, first: String? = null) { editing = SongEdit(stack().lastOrNull(), of, first) }
-    fun endEdit() { editing = null }
+    internal fun editSongs(of: String, first: String? = null, ended: () -> Unit = {}) { endEdit(); editing = SongEdit(stack().lastOrNull(), of, first, ended) }
+    fun endEdit() { val e = editing ?: return; editing = null; e.ended() }
+    /** The user's playlists on Spotify whose songs are edited so. */
+    internal val spotifyEdits = SpotifyEdits(this)
 
     /** A bottom-bar place tapped: its tab (again: back to its root), or the source switch. */
     fun go(kind: String) {
