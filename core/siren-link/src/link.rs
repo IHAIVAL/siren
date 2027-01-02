@@ -6,6 +6,7 @@
 //! another call, or from a thread of the link's own, waits for its turn ([`Link::work`]).
 
 use crate::acct::Wiped;
+use crate::find::Sought;
 use crate::here::Here;
 use crate::hub::{Hub, Out, TICK_MS, Way};
 use crate::lane::{self, Lanes, Lender, Route, Trouble, What};
@@ -58,6 +59,8 @@ const PLACE_NEAR_MS: i64 = 1_000;
 const VOLUME_MS: i64 = 300;
 /// A song handed over that does not start within this is not put to its time any more.
 const START_MS: i64 = 20_000;
+/// After another song plays, until the ones near it that could not be had are looked for once more.
+const LOOK_AGAIN_MS: i64 = 1_000;
 /// The link goes on this long after another device last read a song from here: it plays there, and wants the next piece.
 pub const LENT_MS: i64 = 10 * 60_000;
 /// The hand-overs remembered, so that one that comes again does not start again.
@@ -77,6 +80,8 @@ pub enum Service {
 pub enum Note {
     HandFailed(String),
     NothingPlayable,
+    /// So many songs of the queue handed over here can't be played here now; what can plays.
+    Missing(usize),
     Lost(String),
     /// Songs sent to be kept, or kept here, came to an end.
     Parcel(Parcel),
@@ -212,6 +217,8 @@ enum Due {
     PairNotFound,
     Tick,
     Settle,
+    /// Songs of the queue that could not be had are near their turn.
+    LookAgain,
     /// A device that songs go to, or come from, did not come back.
     ParcelLost,
     PassExpired,
@@ -325,6 +332,10 @@ struct Desk {
     turn: u64,
     starting: Option<Starting>,
     settling: Option<Starting>,
+    /// The songs handed over here that only keep their places in the queue and are still to be looked for, and the song that
+    /// played when they were looked through last.
+    sought: Vec<Sought>,
+    sought_on: Option<String>,
     remote: Option<Remote>,
     left: bool,
     /// The device this remote asked to have the song handed to, until the device playing says it went.
@@ -461,6 +472,8 @@ impl Link {
             turn: 0,
             starting: None,
             settling: None,
+            sought: Vec::new(),
+            sought_on: None,
             remote: None,
             left: false,
             moving: None,
@@ -935,6 +948,7 @@ impl Desk {
             }
             Due::Tick => self.tick(),
             Due::Settle => self.settle(),
+            Due::LookAgain => self.look_again(),
             Due::ParcelLost => self.parcels_lost(),
             Due::PassExpired => self.pass_expired(),
             Due::PassUnsure => self.pass_unsure(),

@@ -87,6 +87,9 @@ pub trait Here: Send + Sync {
     fn queue(&self) -> Queue;
     /// Another number after every start asked for here but [`Here::play`]'s.
     fn starts(&self) -> u64;
+    /// Songs of the queue that can't be had here now play from elsewhere: those with the player's ids, each in its place. Not
+    /// the one that plays, nor one that can be had after all.
+    fn replace(&self, songs: Vec<(String, PhoneSong)>);
     /// Nothing plays here and nothing here waits to play. Only this device's own sound is stopped, never Spotify's
     /// playback, which may be the other device's by now; and the queues are put away, which would take this player's stop as
     /// a song's end and start their next song.
@@ -173,6 +176,10 @@ impl Here for Players {
 
     fn starts(&self) -> u64 {
         self.player.starts()
+    }
+
+    fn replace(&self, songs: Vec<(String, PhoneSong)>) {
+        self.player.run(move |p| p.queue_replace(&songs));
     }
 
     fn empty(&self) {

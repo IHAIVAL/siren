@@ -120,6 +120,24 @@ class LinkSongsTest : TwoSirens() {
         until("back", 40) { peer(desk) != null && desk.net.playable(far.net!!) }
     }
 
+    /** User's spec 01-02: a song nobody could play was missing in the queue handed over. */
+    @Test fun `a song of a device that is not there keeps its place in the queue handed over, and that is said once`() {
+        pair()
+        val far = LocalSong.lent("net.link.x1x1x1x1x1.5", "노래 9", "없는 가수", "", 60_000, "")!!
+        ui { laptop.play.playLocal(listOf(laptop.sorted[0], far, laptop.sorted[2]), 0) }
+        until("it plays here") { laptop.sounds }
+        ui { laptop.link.hand(peer(laptop)!!) }
+        until("it goes on there") { desk.sounds }
+        assertEquals(listOf("노래 9", "노래 3"), desk.store.value.upNext.map { it.title })
+        assertEquals("still that device's file", far.trackId, desk.store.value.upNext[0].id)
+        assertFalse(desk.net.playable(far.net!!))
+        val word = desk.getString(R.string.link_songs_missing, 1)
+        until("said") { word in told }
+        assertEquals(1, told.count { it == word })
+        ui { desk.play.next() }
+        until("it is passed over") { desk.now == "노래 3" && desk.sounds }
+    }
+
     @Test fun `files sent there are kept there with their words and picture, one it has is not sent`() {
         pair()
         val mine = laptop.sorted

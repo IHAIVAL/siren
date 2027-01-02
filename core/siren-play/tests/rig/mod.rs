@@ -131,6 +131,8 @@ pub struct World {
     pub later: Vec<String>,
     /// This device's own songs, for the ∞ after a queue.
     pub library: Vec<PhoneSong>,
+    /// The songs of this device are known by now.
+    pub library_read: bool,
 }
 
 impl World {
@@ -511,7 +513,18 @@ impl Host for Around {
         self.0.w().product.clone()
     }
     fn file(&self, e: &Entry) -> Option<PhoneSong> {
+        if let Some(net) = e.id.strip_prefix("net.") {
+            let n = net.rsplit('.').next().and_then(|n| n.parse().ok())?;
+            return Some(lent(n));
+        }
         e.id.parse().ok().filter(|_| e.source == "local").map(file)
+    }
+    fn library_read(&self) -> bool {
+        self.0.w().library_read
+    }
+    /// Spotify has none of them.
+    fn find_on_spotify(&self, _: &Entry, ticket: u64) {
+        self.0.player().found_on_spotify(ticket, None);
     }
     fn look_up(&self, _: ListSong, ticket: Option<u64>, _: bool) {
         self.0.w().searches.extend(ticket);
@@ -579,6 +592,16 @@ pub fn file(id: i64) -> PhoneSong {
         title: format!("File {id}"),
         duration_ms: 200_000,
         ..PhoneSong::default()
+    }
+}
+
+/// A file of the user's tablet, played from there.
+pub fn lent(id: i64) -> PhoneSong {
+    PhoneSong {
+        id: 0,
+        net: Some(format!("link.tab.{id}")),
+        uri: format!("net:link.tab.{id}"),
+        ..file(id)
     }
 }
 

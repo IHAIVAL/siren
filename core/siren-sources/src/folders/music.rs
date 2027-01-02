@@ -902,7 +902,8 @@ impl Music {
         self.cache.want(l);
     }
 
-    /// False when the song can't be played now: its server can't be had and it isn't kept on the phone.
+    /// False when the song can't be played now: its server can't be had, or is none of this device's (a song of a queue handed
+    /// over here), and it isn't kept on the phone.
     pub fn playable(&self, net: &str) -> bool {
         let Some((id, key)) = songs::split(net) else {
             return false;
@@ -914,7 +915,8 @@ impl Music {
             self.scan_of(id)
                 .is_some_and(|i| i.file(key).is_some_and(|f| self.cache.has(net, f)))
         };
-        self.keep.has(net) || !self.reach.is_down(id) || cached()
+        let there = || !self.reach.is_down(id) && (self.scan_of(id).is_some() || self.server(id).is_some());
+        self.keep.has(net) || there() || cached()
     }
 
     /// Whether servers are asked at all on the network there is now.
