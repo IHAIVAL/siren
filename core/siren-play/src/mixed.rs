@@ -396,6 +396,8 @@ pub struct Mixed {
     waiting: bool,
     /// The song the player showed when the queue came back ([Mixed::restore]); another song after it is the outside's.
     restored_on: Option<TrackId>,
+    /// And where in it ([Mixed::put_back]).
+    from_ms: i64,
 }
 
 fn phone(e: &Entry) -> bool {
@@ -491,6 +493,40 @@ impl Mixed {
         } else {
             Vec::new()
         }
+    }
+
+    /// The queue as it is, to be put back later; this one is off, and nothing of that is written down.
+    pub(crate) fn taken(&mut self) -> Self {
+        let on = Self {
+            generation: self.generation,
+            shuffle: self.shuffle,
+            ..Self::default()
+        };
+        std::mem::replace(self, on)
+    }
+
+    /// `was` is back, paused. `player_on`: the song this device's own player still has, where it stood; any other is played
+    /// anew by ▶ ([Mixed::resume]), from `ms`.
+    pub(crate) fn put_back(&mut self, was: Self, player_on: Option<&str>, ms: i64) -> Vec<Do> {
+        *self = Self {
+            // (an answer for the song before, which is still on its way, is told apart)
+            generation: self.generation.max(was.generation).wrapping_add(1),
+            dispatching: false,
+            passing: None,
+            left: VecDeque::new(),
+            spotify: Spotify::default(),
+            ..was
+        };
+        let on = self.queued(self.index).and_then(|e| e.track_id());
+        let stands_in = self.stand_in.as_ref().and_then(|e| e.track_id());
+        let has = player_on.is_some() && (on.as_deref() == player_on || stands_in.as_deref() == player_on);
+        self.waiting = !has;
+        if !has {
+            self.run = Run::default();
+            self.stand_in = None;
+            self.from_ms = ms;
+        }
+        vec![self.keep(), Do::Changed]
     }
 
     fn take(&mut self, pl: &Playlist) {
@@ -964,7 +1000,8 @@ impl Mixed {
 
     /// ▶ after a restart: the song the queue was on plays (from its start); None when there is nothing to resume.
     pub fn resume(&mut self, w: &dyn World) -> Option<Vec<Do>> {
-        (self.waiting && self.is_active()).then(|| self.play_current(0, 0, w))
+        let from = std::mem::take(&mut self.from_ms);
+        (self.waiting && self.is_active()).then(|| self.play_current(from, 0, w))
     }
 
     /// The song at [to]; [dir]: the way it is reached, 0 when it was picked.

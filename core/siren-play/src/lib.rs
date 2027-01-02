@@ -10,6 +10,7 @@ pub mod known;
 pub mod list;
 pub mod mixed;
 mod phone;
+mod put_by;
 pub mod resolve;
 mod router;
 mod shared;
@@ -103,6 +104,8 @@ pub struct Brain {
     pub(crate) from_afar: bool,
     /// The list it handed over, while that is what plays.
     pub(crate) came: Option<Came>,
+    /// What played here before this device followed another one.
+    pub(crate) put_by: Option<put_by::PutBy>,
 }
 
 impl Brain {
@@ -165,6 +168,8 @@ struct Seen {
     pauses: AtomicU64,
     shared: Mutex<Shared>,
     list: Mutex<SpotifyList>,
+    /// See [`Player::on_came_to_remote`].
+    came_to_remote: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
 }
 
 fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -208,6 +213,7 @@ impl Player {
             last_token: 0,
             from_afar: false,
             came: None,
+            put_by: None,
         };
         Self {
             brain: Mutex::new(brain),
@@ -216,6 +222,12 @@ impl Player {
             store,
             seen,
         }
+    }
+
+    /// `f` is told when Spotify plays on this device, started there from another one, while it is another Siren's remote: the
+    /// sound is here then, and [`Brain::spotify_came`] is for who ends that.
+    pub fn on_came_to_remote(&self, f: impl Fn() + Send + Sync + 'static) {
+        *hold(&self.seen.came_to_remote) = Some(Arc::new(f));
     }
 
     pub fn run(&self, job: impl FnOnce(&mut Brain) + Send + 'static) {

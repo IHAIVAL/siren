@@ -22,6 +22,7 @@ const PASS_MAX: i32 = 12;
 const AHEAD_MAX: usize = 2;
 
 /// The song of the list being looked up, and how it came to be.
+#[derive(Clone)]
 struct Asked {
     index: i32,
     dir: i32,
@@ -35,7 +36,7 @@ struct Asked {
     said: Option<Said>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct StandIn {
     /// A stand-in is being looked up and its song is shown in the player meanwhile: what was shown before it, to put back.
     looking_back: Option<State>,
@@ -52,6 +53,19 @@ pub(crate) struct StandIn {
     seen: Option<TrackId>,
     /// The list followed is a song of the shared playlist playing, handed to Spotify by its queue.
     of_shared: bool,
+}
+
+impl StandIn {
+    /// Nothing is asked for it, or looked up, any more.
+    pub fn at_rest(self) -> Self {
+        Self {
+            looking_back: None,
+            looking: false,
+            ticket: 0,
+            asked: None,
+            ..self
+        }
+    }
 }
 
 /// Where a stand-in plays from: the place at `uri` out of the ones the player `known` (a named one first), else one made
