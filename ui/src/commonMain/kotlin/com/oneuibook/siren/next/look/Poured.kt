@@ -54,7 +54,8 @@ object Poured {
     }
     /** What is asked for, in the order it is made in (held with [pages]). */
     private val jobs = ArrayList<Job>()
-    private val WORK = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-poured").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
+    /** Also [Softs]'. */
+    internal val WORK = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-poured").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
 
     /** [cover]'s place on [pane] as a page has it, into [out] (5). Px or dp, both alike. */
     internal fun place(pane: RectF, cover: RectF, out: FloatArray) {

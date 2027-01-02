@@ -370,6 +370,7 @@ object FrameStats {
             h.captionDraws = 0; h.captionClockReads = 0; h.rasterized.set(0); h.rasterBytes.set(0); h.evictedUnused.set(0)
             com.oneuibook.siren.next.look.Stage.pouredMade.set(0); com.oneuibook.siren.next.look.Stage.pouredHere.set(0)
             com.oneuibook.siren.next.look.Stage.pouredLate.set(0); com.oneuibook.siren.next.look.Stage.pouredBare.set(0)
+            com.oneuibook.siren.next.look.Stage.pouredHit.set(0); com.oneuibook.siren.next.look.Softs.reset()
             rasterSince = nowMs()
             synchronized(lock) { seeks = 0; seekFrames = 0; seekLate = 0; seekOver50 = 0; seekWorst = 0L }
         }
@@ -383,9 +384,10 @@ object FrameStats {
     @JvmStatic fun rasterLine(): String {
         val h = com.mocharealm.accompanist.lyrics.ui.LyricsHooks
         val secs = ((nowMs() - rasterSince) / 1000.0).coerceAtLeast(1.0)
-        return String.format(Locale.US, "lyrics rasters: %.2f lines / s, evicted before drawn %d; poured backgrounds blurred %d, %d of them while drawing; drawn before their page was there: %d on a neighbour's, %d on none\n",
+        return String.format(Locale.US, "lyrics rasters: %.2f lines / s, evicted before drawn %d; poured backgrounds blurred %d, %d of them while drawing; drawn with their page %d, before it was there %d on a neighbour's, %d on none; the cover's other small blurs %d, while drawing: %d of the turned cover, %d round it, %d of the ground\n",
             h.rasterized.get() / secs, h.evictedUnused.get(), com.oneuibook.siren.next.look.Stage.pouredMade.get(), com.oneuibook.siren.next.look.Stage.pouredHere.get(),
-            com.oneuibook.siren.next.look.Stage.pouredLate.get(), com.oneuibook.siren.next.look.Stage.pouredBare.get()) + seekLine()
+            com.oneuibook.siren.next.look.Stage.pouredHit.get(), com.oneuibook.siren.next.look.Stage.pouredLate.get(), com.oneuibook.siren.next.look.Stage.pouredBare.get(),
+            com.oneuibook.siren.next.look.Softs.made.get(), com.oneuibook.siren.next.look.Softs.bedHere.get(), com.oneuibook.siren.next.look.Softs.spillHere.get(), com.oneuibook.siren.next.look.Softs.groundHere.get()) + seekLine()
     }
 
     // ---- (2.0.3 R4, user "가사 끌어내려서 타임스탬프 이동 직후 버벅임") the frames in the second after a lyrics seek ----
@@ -595,7 +597,7 @@ object FrameStats {
     /** The line pictures and blurs made since [m] was last looked at go to its sum. */
     private fun counted(m: Move) {
         val pictures = com.mocharealm.accompanist.lyrics.ui.LyricsHooks.rasterized.get().toLong()
-        val blurs = com.oneuibook.siren.next.look.Stage.pouredHere.get()
+        val blurs = com.oneuibook.siren.next.look.Stage.pouredHere.get() + com.oneuibook.siren.next.look.Softs.here
         val pages = com.oneuibook.siren.next.browse.Composed.pages
         val made = com.oneuibook.siren.next.browse.Composed.made
         val values = com.oneuibook.siren.next.ui.Lives.worked
