@@ -83,7 +83,7 @@ internal fun TopRow(p: Player, side: () -> Float, open: () -> Float, full: Boole
                 two.place(lerp(Sizes.SIDE_FOLDED.dp, 20.dp + one.width.toDp(), k).roundToPx(), 0)
             }
         }
-        Box(Modifier.weight(1f)) { if (!(System.getenv("AU") != null && app.browse.tab == com.oneuibook.siren.next.browse.Tab.SEARCH)) SearchField(app, shell, Modifier.widthIn(max = 380.dp).fillMaxWidth().kept()) }
+        Box(Modifier.weight(1f)) { SearchField(app, shell, Modifier.widthIn(max = 380.dp).fillMaxWidth().kept()) }
         AccountFace(p, Modifier.padding(start = 12.dp).kept())
         Spacer(Modifier.width(6.dp))
         PanelTabs(shell, look.text, look.accent, Modifier.kept())

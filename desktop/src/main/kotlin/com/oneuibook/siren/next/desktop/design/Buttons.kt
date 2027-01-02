@@ -55,6 +55,7 @@ import com.oneuibook.siren.next.browse.pressed
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.GlyphIcon
 import com.oneuibook.siren.next.ui.PlayPauseIcon
+import com.oneuibook.siren.next.ui.drawGlyph
 
 /**
  * Something to press: lit under the mouse, ringed at the keyboard, [tip] once the mouse rests on it. [menu]: at the mouse's right
@@ -205,10 +206,7 @@ internal fun PanelButton(on: Boolean, name: String, modifier: Modifier = Modifie
     val ink = if (on) look.accent else look.text
     Canvas(modifier.size(Sizes.CONTROL.dp).hit(onClick, name, gives = true).named(name)) {
         val u = 18.dp.toPx() / 24f
-        val o = Offset((size.width - 24f * u) / 2f, (size.height - 24f * u) / 2f)
-        drawRoundRect(ink, o + Offset(3.2f * u, 4.6f * u), Size(17.6f * u, 14.8f * u), CornerRadius(3.4f * u), style = Stroke(1.8f * u))
-        if (on) drawRoundRect(ink, o + Offset(14.4f * u, 7.2f * u), Size(3.8f * u, 9.6f * u), CornerRadius(1.2f * u))
-        else drawLine(ink, o + Offset(14.6f * u, 5f * u), o + Offset(14.6f * u, 19f * u), 1.8f * u)
+        drawGlyph(if (on) Glyph.PANEL_ON else Glyph.PANEL, size.width / 2f, size.height / 2f, 24f * u, ink)
     }
 }
 

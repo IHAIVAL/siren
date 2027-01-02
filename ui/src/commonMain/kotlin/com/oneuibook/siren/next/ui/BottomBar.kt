@@ -301,7 +301,7 @@ fun BottomBar(
                 .frosted(backdrop, RoundedCornerShape(minOf(mini.h / 2f, Dock.CARD_R).dp), dark, alpha = { miniShow }, wash = glow, part = Without.BAR_GLASS)) }
         }
         // (old drawBar: the pill and the folded first tab are one glass surface, frosted over the pages)
-        val faces = listOfNotNull(if (com.oneuibook.siren.next.browse.AuMock.on && m.searching) g.pill.let { LBox(it.l, it.t - com.oneuibook.siren.next.browse.AuMock.ROW, it.r, it.b) } else g.pill, g.foldTab)
+        val faces = listOfNotNull(g.pill, g.foldTab)
         val all = LBox(faces.minOf { it.l }, faces.minOf { it.t }, faces.maxOf { it.r }, faces.maxOf { it.b })
         val k = androidx.compose.ui.platform.LocalDensity.current.density
         val barShape = remember(faces, all, k) {

@@ -86,9 +86,8 @@ internal fun SearchScreen(app: PcApp, a: BrowseActions, w: Float, foot: Float) {
     val table = songs?.let { SearchParts.table(m, a, it, taps.value, liked, list) }
     val title = u.ask.q.ifEmpty { stringResource(R.string.search) }
     val head: LazyListScope.() -> Unit = {
-        if (System.getenv("AU") != null) item(key = "boxed") { use.Boxed(s, title) } else {
         item(key = "title") { PageTitle(title) }
-        item(key = "filters") { use.Filters(s) } }
+        item(key = "filters") { use.Filters(s) }
     }
     if (table != null) {
         TableFrame(rememberTableTop(table, title), list, foot.dp, 0) {

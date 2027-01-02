@@ -5,4 +5,5 @@
     <string name="a11y_liked">お気に入りに追加済み</string>
     <string name="a11y_open_player">プレーヤーを開く</string>
     <string name="a11y_clear">文字を消去</string>
+    <string name="a11y_side_panel">サイドパネル</string>
 </resources>

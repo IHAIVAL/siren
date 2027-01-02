@@ -228,7 +228,6 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         }
     }
     // (not remembered by [a]: what the tapped rows say would go whenever the screen around the page is composed again)
-    if (AuMock.on) remember(s) { AuMock.page.value = s to { ui }; 0 }
     val taps = remember(s) { mutableStateOf(SearchTaps(m, a, s)) }
     val state = rememberLazyListState()
     // another term, scope, kind or shape starts at the top; a page opened from here comes back to where it was
@@ -247,10 +246,10 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
             val u = ui
             val t = taps.value
             if (table != null && u.view == SearchUi.View.RESULTS) {
-                table.t.count(this, before = 1) { if (!AuMock.on) item(key = "filters") { SearchParts.Filters(s, u) }; with(SearchParts) { results(u, s, t, m, a, liked, table) } }
+                table.t.count(this, before = 1) { item(key = "filters") { SearchParts.Filters(s, u) }; with(SearchParts) { results(u, s, t, m, a, liked, table) } }
                 return@page
             }
-            if (!AuMock.on) item(key = "filters") { SearchParts.Filters(s, u) }
+            item(key = "filters") { SearchParts.Filters(s, u) }
             when (u.view) {
                 // (no genres where Spotify isn't searched: its tiles are Spotify searches)
                 SearchUi.View.EMPTY -> { browse(s, m.genreCovers.takeIf { SearchPlan.genres(scope) }, cols, tiles); SearchPlan.begin(scope, u.ask.from).forEach { b -> item(key = "begin:" + b.name) { SearchBegins.Row(m, a, b) } } }
@@ -376,14 +375,4 @@ internal fun GenreCover(url: String?, modifier: Modifier, nameEnd: () -> Float) 
         Image(img, null, Modifier.align(Alignment.BottomEnd).offset(x = 10.dp, y = 8.dp).size(72.dp)
             .graphicsLayer { rotationZ = 25f; shadowElevation = 4.dp.toPx(); this.shape = shape; clip = true }, contentScale = ContentScale.Crop)
     }
-}
-
-
-/** MOCK of 01-02, never merge: the filters are handed to the bottom bar's box. */
-object AuMock {
-    val on = System.getenv("AU") != null
-    val page = androidx.compose.runtime.mutableStateOf<Pair<SearchState, () -> SearchUi>?>(null)
-    val tick = androidx.compose.runtime.mutableIntStateOf(0)
-    const val ROW = 50f
-    @Composable fun Row() { page.value?.let { (s, u) -> SearchParts.Filters(s, u()) } }
 }

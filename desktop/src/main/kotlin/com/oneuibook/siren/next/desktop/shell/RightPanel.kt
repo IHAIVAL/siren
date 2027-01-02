@@ -336,7 +336,7 @@ private fun NowNames(p: Player, s: PlayerState, t: Track) {
     Column(Modifier.padding(start = 4.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Words(t.title, ink(Sizes.SECTION, look.text, STRONG, -0.01f, 1.25f), lines = 2)
+                Words(t.title, ink(Sizes.SECTION, look.text, STRONG, -0.01f, 1.25f), Modifier.hit(p::album, mark = Mark.BUTTON), lines = 2)
                 Row(Modifier.padding(top = 1.dp)) {
                     Words(t.artist, ink(13f, look.text2), Modifier.weight(1f, fill = false).hit(p::artist, mark = Mark.BUTTON))
                     if (t.album.isNotEmpty()) {
