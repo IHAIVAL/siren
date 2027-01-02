@@ -180,11 +180,16 @@ internal class Round(private val env: RoundEnv) {
     /** Each of [list] in turn: asked for, at rest, measured, pictured where [shots] says, judged. */
     private fun panelsIn(label: String, file: String, list: List<Panel>, quiet: Boolean, shots: Set<Panel>, section: String) {
         for (p in list) {
+            // (shut, and at rest, before the next is asked for, as a finger does it: on the tablet's whole window what is asked for
+            // beside one still open is a second pane, and goes with it. "the queue did not come up: open", 2027-01-02)
+            val was = state()
+            val inTheWay = was != null && (was.lyricsOn || p == Panel.QUEUE && was.infoOn || p == Panel.INFO && was.queueOn)
+            if (inTheWay && (p == Panel.QUEUE || p == Panel.INFO)) { act { it.lyrics(false); it.queue(false); it.info(false) }; settle() }
             when (p) {
                 Panel.COVER -> act { it.lyrics(false); it.queue(false); it.info(false) }
                 Panel.LYRICS -> act { it.queue(false); it.info(false); it.lyrics(true) }
-                Panel.QUEUE -> act { it.lyrics(false); it.info(false); it.queue(true) }
-                Panel.INFO -> act { it.lyrics(false); it.info(true) }
+                Panel.QUEUE -> act { it.queue(true) }
+                Panel.INFO -> act { it.info(true) }
             }
             settle()
             val s = state()
