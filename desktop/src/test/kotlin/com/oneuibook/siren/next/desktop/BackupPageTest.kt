@@ -163,6 +163,7 @@ class BackupPageTest : PcWindowRig() {
         assertEquals(2, RecapStore.importInfo(app)!!.plays)
         assertTrue("a1" in app.browse.liked.ids.value)
         assertEquals("a1", RecapStore.history(app, "2025").topTracks.first().id.removePrefix("spotify:"))
+        mouse(androidx.compose.ui.input.pointer.PointerEventType.Scroll, 800f, 400f, wheel = 3f)
         shot("stats_in", 0.8f)
         assertTrue(findAll(words = str(R.string.stats_import_has, 2, "2025.03 – 2025.04")).isNotEmpty() || findAll(words = str(R.string.stats_import_has, 2, "2025.03 – 2025.03")).isNotEmpty())
         button(R.string.stats_import, R.string.pc_storage_clear)

@@ -110,7 +110,9 @@ class PcColumnTest : PcWindowRig() {
         assertEquals(Sizes.ITEM.toFloat(), rows()[0].height, 0.5f)
         press(words = "정렬과 보기"); pass(0.4f)
         press(words = "이름순"); pass(0.5f)
-        val names = rows().indices.map { says(it)[0] }
+        // (the last one is half under the edge)
+        val names = rows().indices.mapNotNull { says(it).firstOrNull() }
+        assertTrue("$names", names.size > 3)
         val col = java.text.Collator.getInstance()
         assertEquals(names.sortedWith(col), names)
         assertTrue(ShellState(app.prefs).run { byName && oneLine })

@@ -79,7 +79,7 @@ abstract class SongVideoRig : PcWindowRig() {
     /** Over the whole window with nothing beside it. */
     protected fun alone() = ui { app.shell.whole(true); app.shell.wholeTab?.let(app.shell::wholeShow) }
     /** The row is seen: the darker foot under it, and not the video as it is. */
-    protected fun card(): Boolean = find(TAG_WHOLE_ROW).let { c -> !look("video_card", 0.034f) { it.colour(c.right - 30f, c.bottom - 8f).green() } }
+    protected fun card(): Boolean = find(TAG_WHOLE_ROW).let { c -> !look("video_card", 0.034f) { it.colour(c.center.x, c.bottom - 8f).green() } }
 
     protected companion object { val GREEN = Color(0, 220, 0).rgb }
 }
@@ -329,7 +329,8 @@ class SongVideoFullTest : SongVideoRig() {
         }
     }
 
-    @Test fun `its glass follows the moving picture`() {
+    @Test fun `the glass under the sung line follows the moving picture`() {
+        start(words = true)
         val bright = Color(240, 240, 240).rgb; val dark = Color(10, 10, 10).rgb
         film = FakeFilm(app, 1280, 720, BufferedImage(1280, 720, BufferedImage.TYPE_INT_RGB)) { w, h, ms -> IntArray(w * h) { if (ms % 2000 < 1000) bright else dark } }
         ui { videos = film.into(); videos.show(true) }
@@ -338,8 +339,9 @@ class SongVideoFullTest : SongVideoRig() {
         until("no video") { shown().size == 1 && film.sizes.isNotEmpty() }
         // (come in whole: while it fades in, its glass does too, and may be one picture behind)
         go(0.6f)
-        val card: Rect = find(TAG_WHOLE_ROW)
-        val seen = List(80) { ui { app.shortcuts.heard() }; look("video_glass", 0.034f) { b -> b.colour(200f, 300f).green to b.colour(card.right - 30f, card.bottom - 8f).green } }
+        until("no sung line") { findAll(TAG_SUNG).size == 1 }
+        // (beside its words, within its round end)
+        val seen = List(80) { ui { app.shortcuts.heard() }; look("video_glass", 0.034f) { b -> b.colour(200f, 300f).green to find(TAG_SUNG).let { b.colour(it.left + 8f, it.center.y).green } } }
         val light = seen.filter { it.first > 200 }.map { it.second }; val night = seen.filter { it.first < 40 }.map { it.second }
         assertTrue("$seen", light.size > 5 && night.size > 5)
         // (white words are read on it: no lighter than a mid grey)
@@ -358,7 +360,10 @@ class SongVideoFullTest : SongVideoRig() {
                 if (id[0] == 'v') until("no video") { shown().size == 1 && film.sizes.isNotEmpty() } else until("the video stays") { shown().isEmpty() }
                 for (tab in listOf(PanelTab.LYRICS, null)) {
                     ui { if (app.shell.wholeTab != tab) app.shell.wholeShow(PanelTab.LYRICS) }
-                    val read = look("video_read_${id}_$tab", 1.2f) { softest(it, find(TAG_WHOLE_ROW)) }
+                    // (somebody is there: with nobody the row goes)
+                    repeat(3) { ui { app.shortcuts.heard() }; go(0.4f) }
+                    ui { app.shortcuts.heard() }
+                    val read = look("video_read_${id}_$tab", 0.1f) { softest(it, find(TAG_WHOLE_ROW)) }
                     assertTrue("$id beside $tab: $read", read >= 4.5)
                 }
                 ui { if (app.shell.wholeTab == null) app.shell.wholeShow(PanelTab.LYRICS) }

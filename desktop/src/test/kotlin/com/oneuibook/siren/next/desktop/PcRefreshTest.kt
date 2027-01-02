@@ -89,10 +89,10 @@ class PcRefreshTest : PcWindowRig() {
         assertEquals(PanelTab.NOW, app.shell.panel)
     }
 
-    /** What is drawn around the play button's sign, inside where its round ground was. */
+    /** What is drawn around the play button's sign, inside where its round ground was (not at its foot: the wave of the time's line rises to there). */
     private fun ring(b: Bitmap): List<Int> = find("pc_play").let { at ->
         val r = at.width / 2f - 2f
-        listOf(0.0, 90.0, 180.0, 270.0).map { Math.toRadians(it) }.map { b.getColor((at.center.x + r * Math.cos(it)).toInt(), (at.center.y + r * Math.sin(it)).toInt()) }
+        listOf(0.0, 180.0, 270.0).map { Math.toRadians(it) }.map { b.getColor((at.center.x + r * Math.cos(it)).toInt(), (at.center.y + r * Math.sin(it)).toInt()) }
     }
 
     @Test fun `there is no circle behind play`() {

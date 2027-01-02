@@ -13,7 +13,7 @@
 - **R5 탐색**: PC에서는 카드 150, 묶음 제목 20(`LocalExploreFit`). 폰과 태블릿은 그대로.
 - 숫자는 대부분 그림을 보여 준 시안의 것이고 사용자가 하나하나 고른 것은 아님. 탐색 150과 "플레이어 모양"을 뺀 것은 사용자가 아직 판단하지 않음.
 - 창 전체의 가운데(버튼과 시간)는 시안의 창 폭 40%가 아니라 36%: 갤럭시북 창에서 짧은 제목도 잘려서.
-- **옛 모양을 확인하던 테스트를 새 규칙으로 고침**(지운 것 없음, 영상 위 유리를 보던 것은 아래 줄의 읽힘으로 바뀜): `CanvasTest`, `SongVideoTest`, `PcPlayerLookTest`(카드 모양), `PcShellTest`, `PcCoverLookTest`, `PcMotionTest`(고른 탭이 미끄러지는 것은 `Segments`만 따로), `PcMouseKeysTest`, `PlayBarTest`, `QualityTagTest`, `CoverGroundTest`. 새것: `PcRefreshTest`.
+- **옛 모양을 확인하던 테스트를 새 규칙으로 고침**(지운 것 없음, 영상 위 유리를 보던 것은 아래 줄의 읽힘으로 바뀜): `CanvasTest`, `SongVideoTest`, `PcPlayerLookTest`(카드 모양), `PcShellTest`, `PcCoverLookTest`, `PcMotionTest`(고른 탭이 미끄러지는 것은 `Segments`만 따로), `PcMouseKeysTest`, `PlayBarTest`, `QualityTagTest`, `CoverGroundTest`, `PcDeskTest`, `PcFrameMotionTest`, `OpeningTest`, `PcButtonsTest`. 자리만 달라져 스크롤이나 마지막 줄을 맞춘 것: `PcColumnTest`, `BackupPageTest`, `SettingsWorkTest`. 새것: `PcRefreshTest`.
 
 [실기기] PC
 - [ ] 창 전체: 앨범이 통째로 크게 보이는지, 아래 줄이 커버나 가사를 침범하지 않는지, 가사를 끄면 커버가 가운데로 오는지

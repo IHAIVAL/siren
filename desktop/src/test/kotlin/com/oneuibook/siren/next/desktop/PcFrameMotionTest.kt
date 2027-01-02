@@ -130,7 +130,7 @@ class PcFrameMotionTest : PcWindowRig() {
         ui { app.shell.open(null); app.store.update { it.copy(track = Track(TrackId.of(Source.LOCAL, "one"), "첫 노래", "가수", "앨범", 200_000)) } }
         pass(1f)
         val bar = find(TAG_BAR)
-        val cover = Rect(bar.left + 12f, bar.center.y - 26f, bar.left + 64f, bar.center.y + 26f)
+        val cover = Rect(bar.left + 12f, bar.center.y - 40f, bar.left + 92f, bar.center.y + 40f)
         assertEquals(cover, app.shell.barCover)
         ui { app.shell.whole(true) }
         val way = film(Times.PANEL_IN + 4 * FRAME) { find(TAG_WHOLE) }
