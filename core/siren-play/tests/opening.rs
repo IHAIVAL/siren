@@ -50,3 +50,32 @@ fn a_call_while_it_opens_holds_it_and_its_end_lets_it_play() {
     a.pass(1_000);
     a.only_phone("ytm:abcdefghijk");
 }
+
+/// Found 01-02 by two PC apps on a busy machine: a song taken back right after it was handed over came back paused. The player
+/// of the other device was asked how it stands before the song was open: paused, and at the start.
+#[test]
+fn a_song_still_opening_is_shown_as_it_will_be() {
+    let a = opening();
+    a.player.run(|b| b.phone_sync());
+    assert!(a.shown().1, "it will play");
+    a.player.run(|b| b.phone_seek(40_000));
+    a.player.run(|b| b.phone_sync());
+    assert!(a.shown().1);
+    assert_eq!(a.store.with(|s| s.playback.position_ms), 40_000);
+    a.opened();
+    a.pass(1_000);
+    a.only_phone("ytm:abcdefghijk");
+}
+
+#[test]
+fn the_button_pauses_a_song_that_is_still_opening() {
+    let a = opening();
+    a.player.run(|b| b.toggle());
+    assert!(!a.shown().1);
+    a.opened();
+    a.pass(1_000);
+    assert_eq!(a.sounds(), (false, false));
+    a.player.run(|b| b.toggle());
+    a.pass(1_000);
+    a.only_phone("ytm:abcdefghijk");
+}

@@ -1091,6 +1091,17 @@ impl Brain {
         }
     }
 
+    /// While the song asked for is not there yet: whether it plays once it is.
+    fn still_opening(&self, v: u64) -> Option<bool> {
+        match self.phone.opened.get(&v)? {
+            Opened {
+                role: Role::Asked { play, .. },
+                ready: false,
+            } => Some(*play),
+            _ => None,
+        }
+    }
+
     /// Spotify plays: this player stops and gives the focus up.
     pub fn phone_stop_for_other(&mut self) {
         // (the next start of the app shouldn't bring this queue back over it)
@@ -1114,6 +1125,10 @@ impl Brain {
         let now = self.shell.clock();
         match self.phone.voice {
             None => self.show_place(self.position_now(), None),
+            Some(v) if let Some(play) = self.still_opening(v) => {
+                // (it knows neither its place nor that it is to play)
+                self.show_place(self.store.with(|s| s.playback.position_ms), Some(play));
+            }
             Some(v) => {
                 let l = self.shell.look(v);
                 self.show_place(l.position_ms, Some(l.playing && !self.phone.pausing));
@@ -1152,6 +1167,9 @@ impl Brain {
             }
             return self.phone_start(self.position_now(), true);
         };
+        if self.still_opening(v) == Some(true) {
+            return self.phone_pause_now();
+        }
         if self.shell.look(v).playing && !self.phone.pausing {
             self.end_fade();
             // (it fades out, then pauses; it shows as paused at once)
