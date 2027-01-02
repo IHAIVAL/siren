@@ -219,6 +219,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         )
         val kind = WindowKind.of(win)
         split = kind.split
+        com.oneuibook.siren.next.ci.WindowWatch(win, kind, if (given == null) display.width() > display.height() else win.w > win.h, motion)
         // (what a frame record says of the window it was taken in)
         androidx.compose.runtime.DisposableEffect(win.w, win.h, kind) {
             com.oneuibook.siren.next.ci.Conditions.window = {

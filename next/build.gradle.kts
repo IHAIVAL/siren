@@ -284,6 +284,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/DeviceMenuShellTest (the list of devices opened and pressed in the whole app).
 val deviceMenu = "*.DeviceMenuShellTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(deviceMenu) } }
+// And ui/FrameStatsWindowTest (the whole app in a window folded, turned and resized, and what the frame record says of it).
+val windowWays = "*.FrameStatsWindowTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(windowWays) } }
 // And ui/AlbumSideMenuTest (the player's ⋮ and the album side's own, the whole app by touch: a JVM each)
 val albumMenu = "*.AlbumSideMenu*Test"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(albumMenu) } }
@@ -328,6 +331,7 @@ afterEvaluate {
         filter { includeTestsMatching(bareQuality) }
         filter { includeTestsMatching(systemSide) }
         filter { includeTestsMatching(deviceMenu) }
+        filter { includeTestsMatching(windowWays) }
         filter { includeTestsMatching(albumMenu) }
         filter { includeTestsMatching(losslessSetup) }
         filter { tabletColumn.forEach { includeTestsMatching(it) } }

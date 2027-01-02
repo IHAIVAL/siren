@@ -42,6 +42,7 @@ import com.oneuibook.siren.next.browse.DeskBar
 import com.oneuibook.siren.next.browse.LocalDesk
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.rightPress
+import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.look.glass
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
@@ -253,11 +254,14 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
     // (how much of it is still there: 1 but while it leaves, or comes back before it had left)
     val stay = remember(key) { Animatable(1f) }
     LaunchedEffect(key, host.closing) {
-        if (host.closing) { stay.animateTo(0f, tween(POP_OUT_MS, easing = PlayerMotion.OUT)); host.gone(key) }
-        else {
-            launch { stay.animateTo(1f, POP_IN) }
-            v.animateTo(1f, POP_IN)
-        }
+        val m = FrameStats.besideBegan(if (host.closing) "menu close" else "menu open")
+        try {
+            if (host.closing) { stay.animateTo(0f, tween(POP_OUT_MS, easing = PlayerMotion.OUT)); host.gone(key) }
+            else {
+                launch { stay.animateTo(1f, POP_IN) }
+                v.animateTo(1f, POP_IN)
+            }
+        } finally { FrameStats.moveEnded(m) }
     }
     val dens = LocalDensity.current
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)

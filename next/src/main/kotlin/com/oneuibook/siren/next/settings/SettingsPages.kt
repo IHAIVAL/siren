@@ -279,6 +279,9 @@ private fun Main(m: BrowseModel) {
                     check.done -> R.string.way_trial_done
                     else -> R.string.graphics_check_idle
                 }), { check.press(app) })
+                // (docs/FULL_SPEC_PLAN.md F2: every other start without the empty frame; the record keeps each start's first ways)
+                var turns by remember { mutableStateOf(com.oneuibook.siren.next.GraphicsRoom.turns(ctx)) }
+                Toggle(BIcon.WAVE, stringResource(R.string.room_turns), turns) { turns = it; com.oneuibook.siren.next.GraphicsRoom.setTurns(ctx, it) }
             }
             // (3.15.0, number 3 of the ideas of 12-23: one of the player's suspects off at a time; each movement's line in
             // the record says without what it was made, so one record compares them. All back once it is shared)

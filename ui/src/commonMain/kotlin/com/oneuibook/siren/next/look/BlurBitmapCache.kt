@@ -42,6 +42,7 @@ object BlurBitmapCache {
     @JvmStatic
     fun contentKey(b: Bitmap): String {
         keys[b]?.let { return it }
+        val t = com.oneuibook.siren.next.ci.FrameStats.begin("cover.key")
         val w = b.width
         val h = b.height
         var x = 1125899906842597L xor (w.toLong() shl 20) xor h.toLong()
@@ -50,6 +51,7 @@ object BlurBitmapCache {
         }
         val k = java.lang.Long.toHexString(x)
         keys[b] = k
+        com.oneuibook.siren.next.ci.FrameStats.end("cover.key", t)
         return k
     }
 

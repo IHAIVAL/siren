@@ -34,9 +34,13 @@ internal object RenderWatch {
         /** Those of them whose time could not be read: in no sum here, so in no share or average either. */
         var unread = 0
         var spanNs = 0L; var ranNs = 0L; var waitedNs = 0L
+        /** The main thread in the same ways, those it was read at both ends of: how long they were, what it ran, and how long it waited for a core. */
+        var mainSpanNs = 0L; var mainRanNs = 0L; var mainWaitedNs = 0L
         /** Those looked at closely whose `stat` was read at both ends: how many, their share of the time, and what only they tell. */
         var closeWays = 0; var closeNs = 0L; var userMs = 0L; var kernelMs = 0L; var minor = 0L; var major = 0L
         var looks = 0
+        /** What could not be read, each by itself: ways without the main thread's time; `stat` of those looked at closely; looks without an answer; threads there before whose time was missing at one end. */
+        var mainUnread = 0; var closeUnread = 0; var looksUnread = 0; var threadsUnread = 0
         val where = HashMap<String, Int>()
         val threads = HashMap<String, Long>()
         /** What could not be read ("syscall"). */
@@ -47,6 +51,10 @@ internal object RenderWatch {
 
     /** Where the threads are read (a test's own folder). */
     @Volatile internal var tasks = File("/proc/self/task")
+    /** The main thread's number, which is the process' own (a test's: its own; null: there is no Android). */
+    @Volatile internal var mainThread: () -> String? = ::ownNumber
+    /** What watching costs, measured ([WayTrial]'s pair): movements begun while this is set are not looked at at all. */
+    @Volatile internal var off = false
     private val waiting = ConcurrentLinkedQueue<Way>()
     @Volatile private var thread: Thread? = null
     @Volatile private var newest: Way? = null
@@ -54,14 +62,15 @@ internal object RenderWatch {
     /** From the first window on. */
     fun start() {
         if (thread != null) return
-        thread = Thread({ while (true) { val w = waiting.poll(); if (w == null) LockSupport.park(this) else follow(w) } }, "siren-render").apply { isDaemon = true; start() }
+        thread = Thread({ while (true) { val w = waiting.poll(); if (w == null) LockSupport.park(this) else follow(w) } }, OWN).apply { isDaemon = true; start() }
     }
 
     /** A movement begins; what it comes to goes to [sum]. [close]: looked at every [EVERY_NS]. Costs the caller nothing but the word. */
     fun began(sum: Sum, close: Boolean) {
         val t = thread ?: return
-        val w = Way(sum, close)
         newest?.let { if (it.until == Long.MAX_VALUE) it.until = System.nanoTime() }
+        if (off) { newest = null; return }
+        val w = Way(sum, close)
         newest = w
         waiting += w
         LockSupport.unpark(t)
@@ -74,6 +83,7 @@ internal object RenderWatch {
         val tid = renderThread()
         val from = System.nanoTime()
         val a = tid?.let { sched(it) }
+        val main = mainThread(); val m = main?.let { sched(it) }
         val s = if (w.close) tid?.let { stat(it) } else null
         val all = if (w.close) everyone() else null
         val look = if (w.close && tid != null) Look(tid) else null
@@ -86,18 +96,25 @@ internal object RenderWatch {
             }
         } finally { look?.close() }
         val b = tid?.let { sched(it) }
+        val n = if (m != null) sched(main) else null
         val span = System.nanoTime() - from
         val z = if (s != null) stat(tid!!) else null
         val end = if (all != null) everyone() else null
         synchronized(w.sum) {
             val sum = w.sum
             sum.ways++
+            if (m != null && n != null) { sum.mainSpanNs += span; sum.mainRanNs += n.first - m.first; sum.mainWaitedNs += n.second - m.second }
+            else if (main != null) sum.mainUnread++
             if (a == null || b == null) { sum.unread++; sum.dark += if (tid == null) "RenderThread" else "schedstat"; return }
             sum.spanNs += span; sum.ranNs += b.first - a.first; sum.waitedNs += b.second - a.second
             if (!w.close) return
-            if (s == null || z == null) sum.dark += "stat"
+            if (s == null || z == null) { sum.closeUnread++; sum.dark += "stat" }
             else { sum.closeWays++; sum.closeNs += span; sum.userMs += (z.user - s.user) * TICK_MS; sum.kernelMs += (z.kernel - s.kernel) * TICK_MS; sum.minor += z.minor - s.minor; sum.major += z.major - s.major }
-            for ((id, t) in end!!) { val d = ranSince(all!![id], t); if (d > 0L) sum.threads.merge(t.name, d, Long::plus) }
+            for ((id, t) in end!!) {
+                val was = all!![id]
+                if (t.ran == null || was != null && was.ran == null && was.same(t)) sum.threadsUnread++
+                val d = ranSince(was, t); if (d > 0L) sum.threads.merge(t.name, d, Long::plus)
+            }
         }
     }
 
@@ -114,24 +131,37 @@ internal object RenderWatch {
     fun lines(sum: Sum): String = synchronized(sum) {
         if (sum.ways == 0) return ""
         val sb = StringBuilder("    RenderThread")
-        if (sum.spanNs == 0L) return sb.append(": ").append(sum.dark.joinToString()).append(" not readable\n").toString()
+        if (sum.spanNs == 0L) return sb.append(": ").append(sum.dark.joinToString()).append(" not readable\n").append(mainLine(sum)).toString()
         sb.append(": ran ").append(ms(sum.ranNs)).append(" of ").append(ms(sum.spanNs)).append(" ms")
         if (sum.closeWays > 0) sb.append(" (user ").append(sum.userMs).append(", kernel ").append(sum.kernelMs).append(")")
         sb.append(", waited for a core ").append(ms(sum.waitedNs)).append(", slept ").append(ms((sum.spanNs - sum.ranNs - sum.waitedNs).coerceAtLeast(0L)))
         if (sum.closeWays > 0) sb.append("; page faults ").append(sum.minor).append(" small, ").append(sum.major).append(" large")
         if (sum.looks > 0) sb.append("; where: ").append(places(sum)).append(" (").append(sum.looks).append(" looks)")
         sb.append(dark(sum))
-        sb.append('\n')
+        sb.append('\n').append(mainLine(sum))
         if (sum.threads.isNotEmpty()) sb.append("    threads at work, ms: ")
             .append(sum.threads.entries.sortedByDescending { it.value }.take(WORKERS).joinToString { "${it.key} ${ms(it.value)}" }).append('\n')
-        sb.toString()
+        sb.append(unread(sum)).toString()
     }
+
+    /** "    main thread: ran 120 of 420 ms, waited for a core 8"; "" where it was never read. */
+    private fun mainLine(sum: Sum): String =
+        if (sum.mainSpanNs == 0L) "" else "    main thread: ran ${ms(sum.mainRanNs)} of ${ms(sum.mainSpanNs)} ms, waited for a core ${ms(sum.mainWaitedNs)}\n"
+
+    /** "    left out, not read: RenderThread 1 of 3 ways, its stat 1 of 2, looks 4 of 104": none of it is in the numbers above; "" where all was read. */
+    private fun unread(sum: Sum): String = listOfNotNull(
+        "RenderThread ${sum.unread} of ${sum.ways} ways".takeIf { sum.unread > 0 }, "main thread ${sum.mainUnread} of ${sum.ways} ways".takeIf { sum.mainUnread > 0 },
+        "stat ${sum.closeUnread} of ${sum.closeWays + sum.closeUnread}".takeIf { sum.closeUnread > 0 }, "looks ${sum.looksUnread} of ${sum.looks + sum.looksUnread}".takeIf { sum.looksUnread > 0 },
+        "other threads ${sum.threadsUnread}".takeIf { sum.threadsUnread > 0 },
+    ).let { if (it.isEmpty()) "" else it.joinToString(prefix = "    left out, not read: ", postfix = "\n") }
 
     /** [sums] taken together. */
     fun joined(sums: Collection<Sum>): Sum = Sum().also { all ->
         for (s in sums) synchronized(s) {
             all.ways += s.ways; all.unread += s.unread; all.closeWays += s.closeWays; all.spanNs += s.spanNs; all.ranNs += s.ranNs; all.waitedNs += s.waitedNs
             all.closeNs += s.closeNs; all.userMs += s.userMs; all.kernelMs += s.kernelMs; all.minor += s.minor; all.major += s.major
+            all.mainSpanNs += s.mainSpanNs; all.mainRanNs += s.mainRanNs; all.mainWaitedNs += s.mainWaitedNs
+            all.mainUnread += s.mainUnread; all.closeUnread += s.closeUnread; all.looksUnread += s.looksUnread; all.threadsUnread += s.threadsUnread
             all.looks += s.looks; all.dark += s.dark
             for ((k, v) in s.where) all.where.merge(k, v, Int::plus)
             for ((k, v) in s.threads) all.threads.merge(k, v, Long::plus)
@@ -145,6 +175,12 @@ internal object RenderWatch {
         "ran ${of(sum.ranNs, sum.spanNs)} %" + (if (sum.closeNs > 0) " (kernel ${of(sum.kernelMs * 1_000_000L, sum.closeNs)})" else "") +
             ", waited for a core ${of(sum.waitedNs, sum.spanNs)}, slept ${of((sum.spanNs - sum.ranNs - sum.waitedNs).coerceAtLeast(0L), sum.spanNs)}" + (if (sum.closeWays > 0) "; faults a way ${sum.minor / sum.closeWays}" else "") +
             (if (sum.looks > 0) "; where: " + places(sum) else "") + dark(sum)
+    }
+
+    /** " | main thread ran 21 %, waited for a core 2", and what this watching itself ran where all threads were looked at; "" where neither was read. */
+    fun others(sum: Sum): String = synchronized(sum) {
+        (if (sum.mainSpanNs == 0L) "" else " | main thread ran ${Math.round(100.0 * sum.mainRanNs / sum.mainSpanNs)} %, waited for a core ${Math.round(100.0 * sum.mainWaitedNs / sum.mainSpanNs)}") +
+            (sum.threads[OWN]?.takeIf { sum.spanNs > 0L }?.let { String.format(Locale.US, " | this watching ran %.1f %%", 100.0 * it / sum.spanNs) } ?: "")
     }
 
     /** "; not readable: stat (1 of 3 ways left out)"; "" where all was read. */
@@ -214,7 +250,7 @@ internal object RenderWatch {
         fun at(sum: Sum) {
             val said = runCatching { file?.let { it.seek(0); val n = it.read(buf); if (n > 0) String(buf, 0, n, Charsets.US_ASCII).trim() else null } }.getOrNull()
             synchronized(sum) {
-                if (said == null) { sum.dark += "syscall"; return }
+                if (said == null) { sum.looksUnread++; sum.dark += "syscall"; return }
                 sum.looks++
                 sum.where.merge(placeOf(said) { fd -> fds.getOrPut(fd) { fileOf(fd) } }, 1, Int::plus)
             }
@@ -252,6 +288,8 @@ internal object RenderWatch {
     }
 
     private const val RENDER = "RenderThread"
+    private const val OWN = "siren-render"
+    private fun ownNumber(): String? = runCatching { android.os.Process.myPid() }.getOrNull()?.takeIf { it > 0 }?.toString()
     // (asked for only once it is needed: a test on a plain JVM has none, and the player's own movements come through here)
     private val ARM by lazy { @Suppress("UNNECESSARY_SAFE_CALL") android.os.Build.SUPPORTED_ABIS?.firstOrNull()?.startsWith("arm64") == true }
     /** arm64's numbers (asm-generic/unistd.h) of what a drawing thread calls. */
@@ -262,5 +300,5 @@ internal object RenderWatch {
     /** Those whose first number is an open file. */
     private val OF_A_FILE = setOf("ioctl", "read", "write", "readv", "writev", "fcntl", "close", "dup", "dup3", "pread64", "sendto", "recvfrom", "sendmsg", "recvmsg")
 
-    internal fun clearForTest() { tasks = File("/proc/self/task"); tidWas = null }
+    internal fun clearForTest() { tasks = File("/proc/self/task"); tidWas = null; mainThread = ::ownNumber; off = false }
 }
