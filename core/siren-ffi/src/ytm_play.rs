@@ -9,7 +9,7 @@ use siren_match::fallback::Want;
 use siren_sources::ytm::is_video_id;
 use siren_sources::ytm::picture::FilmWant;
 use siren_sources::ytm::range::{Fault, Range, Runner, threads};
-use siren_sources::ytm::stream::{self, Audio as YtmAudio, Host, Premium, Probe, Streams};
+use siren_sources::ytm::stream::{self, AccountFilm, Audio as YtmAudio, Host, Premium, Probe, Streams};
 
 use crate::net::SourceNet;
 
@@ -75,11 +75,26 @@ pub struct YtmPremium {
     pub tokenless: bool,
 }
 
+/// What the same player said of a video's picture: where its bytes are and its size, or why none (no address).
+#[derive(uniffi::Record)]
+pub struct YtmAccountFilm {
+    pub at: Option<YtmAudio>,
+    pub width: i32,
+    pub height: i32,
+    pub line: Option<String>,
+    /// As [YtmPremium]'s.
+    pub tokenless: bool,
+}
+
 #[uniffi::export(with_foreign)]
 pub trait YtmHost: Send + Sync {
     /// The video's audio by the app's signed-in player, less the profiles refused for it; `visitor`: the anonymous visitor
     /// id. None: it is not set up. Must not throw.
     fn premium(&self, video: String, refused: Vec<String>, visitor: Option<String>) -> Option<YtmPremium>;
+
+    /// The video's picture by the same player, no higher than `height` px and in VP9 only with `vp9`, less the profiles
+    /// refused for it. None: nobody is signed in, or it is not set up. Must not throw.
+    fn film(&self, video: String, height: i32, vp9: bool, refused: Vec<String>) -> Option<YtmAccountFilm>;
 
     /// Whether the signed-in account's songs have to be asked for with a token: kept for the account by the app. Must not
     /// throw.
@@ -100,6 +115,15 @@ impl Host for App {
             audio: p.audio,
             line: p.line,
             tokenless: p.tokenless,
+        })
+    }
+
+    fn film(&self, video: &str, height: i32, vp9: bool, refused: &[String]) -> Option<AccountFilm> {
+        let said = self.0.film(video.into(), height, vp9, refused.to_vec());
+        said.map(|f| AccountFilm {
+            film: f.at.map(|a| (a, f.width, f.height)),
+            line: f.line,
+            tokenless: f.tokenless,
         })
     }
 

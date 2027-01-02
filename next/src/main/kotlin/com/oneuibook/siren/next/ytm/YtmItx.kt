@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.ytm
 
 import android.content.Context
+import com.oneuibook.siren.next.core.ffi.YtmAccountFilm
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.InnerTubeLogLevel
 import com.metrolist.innertubex.InnerTubeLogger
@@ -25,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.net.URI
 
 /**
  * YouTube Music through InnerTubeX (user card 12-13 02:12 KST "InnerTubeX 라이브러리 추가"; user 12-13 "국내는 무료
@@ -160,6 +162,56 @@ object YtmItx {
         return a
     }
 
+    /**
+     * The picture of the video [videoId] as the signed-in account's own request gives it (user 2027-01-02 17:45 KST "있음-1분만 됨":
+     * what signed-out clients give ends after a minute): asked as its sound is, in a request of its own, so that the sound's stays as it
+     * is. At most [height] px high, in VP9 only with [vp9]; [excluded]: InnerTubeX profiles refused for this picture. Null: nobody is
+     * signed in. Blocks (a worker thread). What comes of it is not [lastLine]'s, which tells of the songs.
+     */
+    fun film(videoId: String, height: Int, vp9: Boolean, excluded: Set<String>): YtmAccountFilm? {
+        val cookie = YtmAuth.playerCookie() ?: return null
+        val p = parts() ?: return null
+        p.inner.cookie = cookie
+        p.inner.locale = YouTubeLocale(gl = "KR", hl = "ko")
+        val aside = if (YtmAuth.needsToken) excluded + WITHOUT_TOKEN else excluded
+        val s = try {
+            runBlocking {
+                withTimeoutOrNull(TIMEOUT_MS) { p.extractor.extract(videoId, filmHints(height, vp9), aside, AudioQuality.HIGH, generateClientPlaybackNonce()) }
+            }
+        } catch (e: StreamResolveException) {
+            return none("none (${why(e)})")
+        } catch (e: Exception) {
+            return none("stopped (${e.javaClass.simpleName})")
+        }
+        return if (s == null) none("no answer in ${TIMEOUT_MS / 1000} s") else filmOf(s, System.currentTimeMillis()) ?: none("${s.profileId} gave no picture that can be shown")
+    }
+
+    private fun none(why: String) = YtmAccountFilm(null, 0, 0, why, false)
+
+    /** As the sound is asked for, with the picture beside. */
+    internal fun filmHints(height: Int, vp9: Boolean): ContentHints = ContentHints(wantVideo = true, maxVideoHeight = height).withPremium(true)
+        .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true, allowWebmVideo = vp9)
+
+    /**
+     * The picture of an InnerTubeX stream; null when it is not plain ranges on YouTube's media hosts, has the sound in it, or is in a
+     * codec that is not shown (AV1, and VP9 of more than 8 bits, which is HDR's).
+     */
+    internal fun filmOf(s: ExtractedStream, now: Long): YtmAccountFilm? {
+        val url = s.videoUrl ?: return null
+        if (s.sabrBootstrap != null || s.sabrVideoBootstrap != null || !YtmStream.isAllowedMediaUrl(url)) return null
+        // (a playlist of HLS is on such a host too)
+        if (runCatching { URI(url).path }.getOrNull() != "/videoplayback") return null
+        val codecs = s.videoCodecs.orEmpty()
+        if (',' in codecs || !(codecs.startsWith("avc1.") || codecs == "vp9" || codecs.startsWith("vp09.00."))) return null
+        val bytes = s.videoContentLengthBytes?.takeIf { it > 0 } ?: return null
+        val w = s.videoWidth?.takeIf { it > 0 } ?: return null
+        val h = s.videoHeight?.takeIf { it > 0 } ?: return null
+        val mime = s.videoMimeType?.takeIf { it.startsWith("video/") } ?: return null
+        val at = YtmAudio(s.videoId, url, s.videoItag ?: return null, "$mime; codecs=\"$codecs\"", ((s.videoBitrate ?: 0) + 500) / 1000, bytes, 0f,
+            (s.mediaMetadata?.durationSeconds ?: 0L) * 1000L, ITX_PREFIX + s.profileId + SIGNED_IN, agentOf(s), expiresOf(s, now), now, headers = headersOf(s))
+        return YtmAccountFilm(at, w, h, null, tokenless(at))
+    }
+
     /** Whether the account asked for [a] without the PO token that YouTube lets Premium alone go without. */
     fun tokenless(a: YtmAudio): Boolean = a.client.endsWith(SIGNED_IN) && profileOf(a.client) in WITHOUT_TOKEN
 
@@ -182,12 +234,16 @@ object YtmItx {
         val bytes = s.contentLengthBytes ?: return null
         if (bytes <= 0) return null
         val mime = (s.mimeType ?: "audio/mp4").let { m -> if (s.codecs.isNullOrBlank() || m.contains("codecs")) m else "$m; codecs=\"${s.codecs}\"" }
-        val ua = s.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value.orEmpty()
-        val expires = s.expiresAt?.toEpochMilliseconds() ?: (now + 5 * 3_600_000L)
         return YtmAudio(s.videoId, s.audioUrl, s.itag, mime, ((s.bitrate ?: 0) + 500) / 1000, bytes, (s.sampleRate ?: 0) / 1000f,
-            0L, ITX_PREFIX + s.profileId + if (signedIn) SIGNED_IN else "", ua, expires, now,
-            headers = s.headers.filterKeys { k -> !k.equals("Cookie", true) && !k.equals("Authorization", true) && !k.equals("Range", true) }, loudnessDb = s.loudnessDb?.toFloat())
+            0L, ITX_PREFIX + s.profileId + if (signedIn) SIGNED_IN else "", agentOf(s), expiresOf(s, now), now,
+            headers = headersOf(s), loudnessDb = s.loudnessDb?.toFloat())
     }
+
+    private fun agentOf(s: ExtractedStream) = s.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value.orEmpty()
+    private fun expiresOf(s: ExtractedStream, now: Long) = s.expiresAt?.toEpochMilliseconds() ?: (now + 5 * 3_600_000L)
+
+    /** What goes with the fetch of its bytes: never the account's cookie or its hash. */
+    private fun headersOf(s: ExtractedStream) = s.headers.filterKeys { k -> !k.equals("Cookie", true) && !k.equals("Authorization", true) && !k.equals("Range", true) }
 
     /** The client label of an InnerTubeX answer starts with this; the rest up to " (" is its profile id. */
     const val ITX_PREFIX = "InnerTubeX "

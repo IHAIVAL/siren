@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.ytm
 import android.media.MediaDataSource
 import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.core.ffi.SourceNet
+import com.oneuibook.siren.next.core.ffi.YtmAccountFilm
 import com.oneuibook.siren.next.core.ffi.YtmBytes
 import com.oneuibook.siren.next.core.ffi.YtmFilm
 import com.oneuibook.siren.next.core.ffi.YtmHost
@@ -55,6 +56,16 @@ object YtmStream {
                 YtmPremium(a, if (a == null) YtmItx.lastLine else null, a != null && YtmItx.tokenless(a))
             } catch (e: Throwable) {
                 YtmPremium(null, "stopped (" + e.javaClass.simpleName + ")", false)
+            }
+        }
+
+        /** The picture as the signed-in account asks for it ([YtmItx.film]). */
+        override fun film(video: String, height: Int, vp9: Boolean, refused: List<String>): YtmAccountFilm? {
+            if (!premium || !YtmItx.ready) return null
+            return try {
+                YtmItx.film(video, height, vp9, refused.toSet())
+            } catch (e: Throwable) {
+                YtmAccountFilm(null, 0, 0, "stopped (" + e.javaClass.simpleName + ")", false)
             }
         }
 
