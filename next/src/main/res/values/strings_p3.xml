@@ -77,4 +77,13 @@
     <string name="upl_pick_done">Added %1$s songs</string>
     <string name="upl_pick_already">Already in this playlist</string>
     <string name="upl_pick_videos">Videos and live versions</string>
+    <string name="upl_edit">Select songs</string>
+    <string name="upl_edit_hint">Drag a handle to move</string>
+    <string name="upl_edit_all">Select all</string>
+    <string name="upl_edit_none">Deselect all</string>
+    <string name="upl_edit_out">Remove</string>
+    <string name="upl_out_ask">Remove %1$d songs?</string>
+    <string name="upl_out_note">Nothing changes on Spotify</string>
+    <string name="upl_out_note_liked">Also unliked on Spotify</string>
+    <string name="upl_out_note_likes">Unlikes them</string>
 </resources>

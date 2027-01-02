@@ -45,6 +45,7 @@
     <string name="sig_siren_gain">음량 평준화 %1$sdB</string>
     <string name="sig_siren_balance">밸런스 %1$s%%</string>
     <string name="sig_siren_spotify">Spotify에서 정한 음량 %1$sdB</string>
+    <string name="sig_siren_evened">Spotify 음량 평준화</string>
     <string name="sig_siren_crossfade">크로스페이드 %1$d초</string>
     <string name="sig_siren_fade">일시정지 페이드</string>
     <string name="sig_siren_past">Spotify 플레이어가 재생</string>

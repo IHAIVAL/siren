@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -47,8 +48,10 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -61,6 +64,7 @@ import com.oneuibook.siren.next.browse.BIcons
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.SearchScope
 import com.oneuibook.siren.next.browse.SearchTrace
+import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.look.androidCanvas
@@ -121,12 +125,15 @@ internal class SearchPen(val m: BrowseModel, val typing: FieldFocus, val motion:
 
     /** The letters, in the pill [at]; [k]: how far it is in search mode; [down]: moved down by this much, px. */
     @Composable
-    fun Field(at: LBox, k: State<Float>, modifier: Modifier, down: () -> Float) =
-        SearchField(m.search, scopeLabel(m.search.scope(m.mode)), motion, typing, dark, accent, { typing.away(); keys.value?.hide() }, { com.oneuibook.siren.next.browse.Keys.goHome() },
+    fun Field(at: LBox, k: State<Float>, modifier: Modifier, down: () -> Float) {
+        val focusOf = LocalFocusManager.current
+        // (a search sent leaves the field: with the focus still in it the system may bring the keyboard up again by itself)
+        SearchField(m.search, scopeLabel(m.search.scope(m.mode)), motion, typing, dark, accent, { typing.away(); keys.value?.hide(); focusOf.clearFocus(force = true) }, { com.oneuibook.siren.next.browse.Keys.goHome() },
             modifier.offset((at.l + Dock.SEARCH_FIELD_IN).dp, (at.cy - 24f).dp)
                 .requiredSize((at.w - Dock.SEARCH_FIELD_IN - Dock.SEARCH_CLOSE_W).coerceAtLeast(1f).dp, 48.dp)
                 .graphicsLayer { translationY = down(); alpha = ((k.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }
                 .focusRequester(focus).testTag(Dock.TAG_SEARCH_FIELD))
+    }
 
     /** Its ✕ in the pill [at], for who presses without a finger on it. */
     @Composable
@@ -135,14 +142,30 @@ internal class SearchPen(val m: BrowseModel, val typing: FieldFocus, val motion:
         Box(Modifier.place(LBox(at.r - Dock.SEARCH_CLOSE_W, at.t, at.r, at.b)).testTag(BarParts.TAG).part(stringResource(if (has) R.string.a11y_clear else R.string.close)) { tap(at.r, at) })
     }
 
-    /** Search is there ([on]): the field takes the keyboard, and gives it back when search is left. [stays]: the field does not go with it. */
+    /**
+     * The search tab is there ([on]): the field takes the keyboard if it is to be written in
+     * ([com.oneuibook.siren.next.browse.SearchState.writing]), and gives it back when search is left, a page is opened from
+     * the results, or the player stands over it. [stays]: the field does not go with the search page; gone into over a page
+     * of the results, it goes back to them.
+     */
     @Composable
     fun Comes(on: Boolean, playing: () -> Boolean, seen: () -> Boolean = { true }, stays: Boolean = false) {
         val hz = LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
         val focusOf = LocalFocusManager.current
-        LaunchedEffect(on, seen) { snapshotFlow(seen).collectLatest { there ->
-            if (!there) { if (typing.on) focusOf.clearFocus(force = true) }
-            else if (on) {
+        val open = on && m.searching
+        val input = LocalInputModeManager.current
+        val front = LocalWindowInfo.current
+        LaunchedEffect(m, typing) { snapshotFlow { typing.on }.drop(1).collect { m.search.writing = it } }
+        // (the keyboard was put away and the window is left, for another app or a menu: the focus goes too, else the
+        // system brings the keyboard up as the window is there again)
+        LaunchedEffect(typing, front) { snapshotFlow { front.isWindowFocused }.drop(1).collect { if (!it && typing.focused && !typing.on) focusOf.clearFocus(force = true) } }
+        if (stays) LaunchedEffect(m, typing, input) { snapshotFlow { typing.focused }.collect {
+            if (it && m.tab == Tab.SEARCH && !m.searching && input.inputMode != InputMode.Keyboard) m.show(Tab.SEARCH, emptyList())
+        } }
+        LaunchedEffect(open, seen) { snapshotFlow(seen).collectLatest { there ->
+            if (!there) { if (typing.on) { m.search.writing = false; focusOf.clearFocus(force = true) } }
+            else if (open) {
+                if (!m.search.writing || typing.on) return@collectLatest
                 val where = SearchTrace.Where(SearchTrace.opens(), results = m.search.committed != null, playing = playing())
                 withFrameMillis { }; runCatching { focus.requestFocus() }; keys.value?.show()
                 // (search speed plan S0: the frames dropped while the keyboard comes up)
@@ -154,7 +177,8 @@ internal class SearchPen(val m: BrowseModel, val typing: FieldFocus, val motion:
                 val cost = SearchTrace.Cost.of(FrameStats.between(frames.from, frames.to), (1e9 / hz).toLong())
                 SearchTrace.rose(frames.result(cost, where))
             } else {
-                if (stays && typing.focused) focusOf.clearFocus(force = true)
+                m.search.writing = false
+                if (typing.focused) focusOf.clearFocus(force = true)
                 keys.value?.hide()
             }
         } }

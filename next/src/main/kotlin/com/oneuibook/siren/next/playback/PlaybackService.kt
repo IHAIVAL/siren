@@ -24,7 +24,10 @@ class PlaybackService : MediaLibraryService() {
         // (another device first heard of with the app off screen: Android lets no card begin then; it comes with the next
         // change once the app is on screen)
         setListener(object : Listener {
-            override fun onForegroundServiceStartNotAllowedException() { EventLogs.mediaKeys.add("session card not allowed off screen") }
+            override fun onForegroundServiceStartNotAllowedException() { 
+                EventLogs.mediaKeys.add("session card not allowed off screen")
+                BudsSigns.refused()
+            }
         })
         val app = application as SirenApp
         session = MediaLibrarySession.Builder(this, app.sessionPlayer, CarLibrary(app.car))
@@ -34,10 +37,16 @@ class PlaybackService : MediaLibraryService() {
             // (a list that could not be read is an empty one here, never the player's error)
             .setLibraryErrorReplicationMode(MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_NONE)
             .build().also(app.car::opened)
+        BudsSigns.opened()
         app.sessionPlayer.sender = { session?.controllerForCurrentRequest?.packageName }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
+
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        BudsSigns.foreground(startInForegroundRequired)
+        super.onUpdateNotification(session, startInForegroundRequired)
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // closing the app from Recents keeps the song playing; nothing playing: go
@@ -49,6 +58,7 @@ class PlaybackService : MediaLibraryService() {
         (application as SirenApp).car.closed()
         session?.release()
         session = null
+        BudsSigns.closed()
         super.onDestroy()
     }
 }

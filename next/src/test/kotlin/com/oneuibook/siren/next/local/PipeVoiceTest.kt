@@ -426,6 +426,9 @@ class PipeVoiceTest {
                 assertTrue(r, "song: spotify, FLAC 44.1 kHz 24 bit" in r && "came in: 44100 Hz float, 2 ch\nplayed by: core, handed over at 44100 Hz\n" in r && "Spotify's volume x0.5" in r)
                 assertTrue("no title in what is sent", "비밀" !in r)
             }
+            WiredLossless.evened(true)
+            assertTrue(facts().set.evened)
+            WiredLossless.evened(false)
             voice.pause()
             facts().let { assertEquals("nothing sounds", SignalFacts.Engine.NONE, it.engine); assertEquals(flac, it.quality) }
             voice.away()

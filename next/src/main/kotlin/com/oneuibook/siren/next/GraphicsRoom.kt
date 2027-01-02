@@ -61,6 +61,15 @@ internal object GraphicsRoom {
         scope.launch { delay(AFTER_MS); Moving.rest(); then(app) }
     }
 
+    /** The one frame of this process is kept back: [GraphicsCheck][com.oneuibook.siren.next.ci.GraphicsCheck] measures before it and after it. False: it is too late. */
+    fun hold(): Boolean = begun.compareAndSet(false, true).also { if (it) did = "kept back for the comparison" }
+
+    /** In a process begun as the phone is now, the frame would be drawn: a larger built-in display is off. */
+    fun matters(c: Context): Boolean = runCatching { look(c).let { d -> (d.builtIn?.area ?: 0L) > (d.on?.area ?: 0L) } }.getOrDefault(false)
+
+    /** It was drawn in this process. */
+    val drawn: Boolean get() = did.startsWith("drawn")
+
     /** For the frame record: what there is, and what was done about it. */
     fun line(): String {
         val d = displays

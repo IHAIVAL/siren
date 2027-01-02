@@ -117,6 +117,10 @@
     <string name="way_trial_now">Diagnosis %1$d/%2$d · touch to stop</string>
     <string name="way_trial_done">Done. Share the frame report above</string>
     <string name="way_trial_stopped">Stopped. What was measured is in the frame report above</string>
+    <string name="graphics_check">Graphics check</string>
+    <string name="graphics_check_idle">Takes about 3 minutes. Siren starts anew once; then play a song with lyrics and leave it. Press it with a foldable folded</string>
+    <string name="graphics_check_now">Checking graphics</string>
+    <string name="graphics_check_song">Graphics check: play a song with lyrics</string>
     <string name="lyrics_auto">Lyrics page auto measurement</string>
     <string name="lyrics_auto_idle">Tap, then keep the lyrics page open for %1$d s</string>
     <string name="lyrics_auto_running">%1$d / %2$d s on the lyrics page</string>

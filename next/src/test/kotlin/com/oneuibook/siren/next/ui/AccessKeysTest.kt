@@ -155,6 +155,8 @@ class AccessKeysTest : AccessRig() {
         key(KeyEvent.KEYCODE_DPAD_UP); settle(600)
         assertFalse("to the page: ${at()}", "search_field" in at())
         m.select(Tab.HOME); settle(600); m.select(Tab.SEARCH); settle(1200)
+        // (a search already sent does not take the field by itself: user 2027-01-02, SearchLeavesTest)
+        until(KeyEvent.KEYCODE_TAB, 80) { "search_field" in it }
         m.search.type("iv"); settle(300)
         key(KeyEvent.KEYCODE_ESCAPE); settle(300)
         assertEquals("", m.search.text); assertEquals(Tab.SEARCH, m.tab)

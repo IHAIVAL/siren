@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
         val first = object : android.view.ViewTreeObserver.OnDrawListener {
             override fun onDraw() {
                 com.oneuibook.siren.next.ci.Startup.firstFrame()
-                window.decorView.post { runCatching { window.decorView.viewTreeObserver.removeOnDrawListener(this) }; GraphicsRoom.shown(this@MainActivity) }
+                window.decorView.post { runCatching { window.decorView.viewTreeObserver.removeOnDrawListener(this) }; if (BuildConfig.TEST_APP) com.oneuibook.siren.next.ci.GraphicsCheck.came(app); GraphicsRoom.shown(this@MainActivity) }
             }
         }
         vto.addOnDrawListener(first)

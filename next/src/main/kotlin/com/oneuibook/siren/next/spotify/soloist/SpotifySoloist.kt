@@ -164,6 +164,8 @@ open class SpotifySoloist(
     private var woke = false
     /** Not [ready], but likely in a moment: its first start, or the first one after it ended while it was in use. */
     var hope = false; private set
+    /** It begins anew with nothing wrong ([anew]): worth waiting for, also for a song that is asked for. */
+    var renewing = false; private set
     override val running: Boolean get() = signedIn() && (ready || hope)
     override val failed: Boolean get() = false
     override val lastError: String? get() = trouble?.let { "soloist: ${it.kind} ${it.number}" }
@@ -231,6 +233,22 @@ open class SpotifySoloist(
         follow()
     }
 
+    /** What the program is started with is another now: one that runs ends and begins anew (true), and a song that plays is to go on. */
+    protected fun anew(): Boolean {
+        if (held || closed || resting || step in RESTS) return false
+        stop(hopeful = true)
+        renewing = true
+        start(0)
+        return true
+    }
+
+    /** Spotify evens out how loud its songs are, or leaves them as they come. Soloist takes that only as it starts: true when one that runs begins [anew]. */
+    fun even(on: Boolean): Boolean {
+        if (on == host.leveled) return false
+        host.leveled = on
+        return anew()
+    }
+
     private fun start(nth: Int) {
         tries = nth
         looks = 0
@@ -283,8 +301,9 @@ open class SpotifySoloist(
 
     /** The player that ran is gone, or never came: [why]. It is started again a few times, but for a reason that stays. */
     private fun ended(why: SoloistTrouble) {
-        val was = ready
-        if (was && ms() - readySince > times.steady) tries = 0
+        // (one that begins anew may not like what it is started with: it is given the same tries)
+        val was = ready || renewing
+        if (ready && ms() - readySince > times.steady) tries = 0
         stop(hopeful = was && why.kind != SoloistTrouble.Kind.OLD)
         trouble = why
         val stays = why.kind in setOf(SoloistTrouble.Kind.OLD, SoloistTrouble.Kind.BLOCKED, SoloistTrouble.Kind.GONE)
@@ -301,6 +320,7 @@ open class SpotifySoloist(
         run = null
         ready = false
         hope = hopeful
+        renewing = false
         quality = null
         rising = 0; quietPause = false; skips.drop()
         repeatTo = null; volumeTo = -1

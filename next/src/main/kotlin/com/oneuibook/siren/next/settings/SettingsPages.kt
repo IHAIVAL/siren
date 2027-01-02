@@ -92,7 +92,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
         "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover; "look_text" -> R.string.set_text
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check; PAGE_LOSSLESS -> R.string.sol_title
-        "output_test" -> R.string.output_test; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "watch" -> com.oneuibook.siren.next.watch.Watch.title ?: R.string.tab_settings; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; "licenses" -> R.string.licenses; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
+        "output_test" -> R.string.output_test; "buds_trial" -> R.string.buds_trial; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "watch" -> com.oneuibook.siren.next.watch.Watch.title ?: R.string.tab_settings; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; "licenses" -> R.string.licenses; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
     })
     // (3.7.0 S4: 플레이어 화면's preview, held still over the list or at its left; none while the player itself is beside)
     val preview = page == "look_player" && ctx.applicationContext is com.oneuibook.siren.next.SirenApp && LocalPreviewHost.current?.beside != true
@@ -155,6 +155,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     // (music servers: docs/NETWORK_SOURCES_PLAN.md 10)
                     "net" -> NetSettings(m)
                     "output_test" -> OutputTestPage()
+                    "buds_trial" -> BudsTrialPage()
                     else -> if (page.startsWith(EDIT)) NetServerPage(m, page.removePrefix(EDIT)) else Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -234,6 +235,8 @@ private fun Main(m: BrowseModel) {
             var alone by remember { mutableStateOf(car.alone) }
             Toggle(BIcon.DEVICE, stringResource(R.string.car_alone), alone) { alone = it; car.alone = it }
         }
+        // (01-02, "갤럭시 버즈 루프": which sign of a silent Siren pulls the Buds over, one at a time)
+        if (BuildConfig.TEST_APP) GroupRow(stringResource(R.string.buds_trial), BIcon.HEADPHONES, onClick = { go("buds_trial") })
         // (docs/SOLOIST_PHONE_SIREN_PLAN.md 8.1: does a Linux program run here; the release build has nothing of it)
         if (BuildConfig.TEST_APP) LinuxCheckRow()
         // (12-25, battery: the hidden Spotify player rests while nothing plays on it; to be tried on the phone first)
@@ -265,11 +268,18 @@ private fun Main(m: BrowseModel) {
                 val trial = com.oneuibook.siren.next.ci.WayTrial
                 val can = app.lyrics.lyrics.collectAsState().value.let { trial.ready(app) }
                 GroupRow(stringResource(R.string.way_trial), BIcon.WAVE, stringResource(when {
-                    trial.ended == com.oneuibook.siren.next.ci.WayTrial.End.DONE -> R.string.way_trial_done
-                    trial.ended == com.oneuibook.siren.next.ci.WayTrial.End.STOPPED -> R.string.way_trial_stopped
+                    trial.endedWhole == com.oneuibook.siren.next.ci.WayTrial.End.DONE -> R.string.way_trial_done
+                    trial.endedWhole == com.oneuibook.siren.next.ci.WayTrial.End.STOPPED -> R.string.way_trial_stopped
                     can -> R.string.way_trial_idle
                     else -> R.string.way_trial_none
-                }), { if (trial.ready(app)) trial.start() })
+                }), { if (trial.ready(app) && com.oneuibook.siren.next.ci.GraphicsCheck.now == com.oneuibook.siren.next.ci.GraphicsCheck.Now.IDLE) trial.start() })
+                // (docs/PROGRESS.md "그래픽 확인": the graphics room compared with and without, in a process begun anew, then Vulkan opened in one of its own)
+                val check = com.oneuibook.siren.next.ci.GraphicsCheck
+                GroupRow(stringResource(R.string.graphics_check), BIcon.WAVE, stringResource(when {
+                    check.now != com.oneuibook.siren.next.ci.GraphicsCheck.Now.IDLE -> R.string.graphics_check_now
+                    check.done -> R.string.way_trial_done
+                    else -> R.string.graphics_check_idle
+                }), { check.press(app) })
             }
             // (3.15.0, number 3 of the ideas of 12-23: one of the player's suspects off at a time; each movement's line in
             // the record says without what it was made, so one record compares them. All back once it is shared)
