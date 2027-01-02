@@ -336,6 +336,10 @@ pub trait LinkShell: Send + Sync {
     fn secret(&self) -> Option<Vec<u8>>;
     /// Keeps the group's secret, in place of any before, and switches the link on.
     fn keep_secret(&self, secret: Vec<u8>);
+    /// What `remember` was given last, also before the app was closed; "": nothing.
+    fn remembered(&self) -> String;
+    /// Whose remote this device is, kept for when the app is opened again; "": nobody's.
+    fn remember(&self, remote: String);
 
     /// Announces `name` at `port`: [`SirenLink::trouble`] when it can't.
     fn announce(&self, what: Service, name: String, port: u16);
@@ -420,6 +424,12 @@ impl link::Shell for Around {
     }
     fn keep_secret(&self, secret: &[u8]) {
         self.0.keep_secret(secret.to_vec());
+    }
+    fn remembered(&self) -> String {
+        self.0.remembered()
+    }
+    fn remember(&self, remote: &str) {
+        self.0.remember(remote.into());
     }
     fn announce(&self, what: Service, name: &str, port: u16) {
         self.0.announce(what, name.into(), port);

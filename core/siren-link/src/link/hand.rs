@@ -1,9 +1,9 @@
 //! What plays, on its way from one device to another, and this device as another's remote.
 
 use super::{
-    Came, Desk, Due, GOT_MS, HEAR_EVERY_MS, HELD_MS, Handing, Held, LATE_MS, LOOK_AGAIN_MS, MOVE_MS, NO_WORD_MS, Note,
-    QUIET_MS, Remote, START_MS, STATE_EVERY_MS, STATE_SOON_MS, Sent, Starting, TAKEN, UNSURE_MS, VOLUME_MINE_MS,
-    VOLUME_MS, Volume, WENT_ON_MS, WentOn, Why, named, new_id, one_of,
+    BEFORE_MS, Before, Came, Desk, Due, GOT_MS, HEAR_EVERY_MS, HELD_MS, Handing, Held, KEEP_MS, LATE_MS, LOOK_AGAIN_MS,
+    MOVE_MS, NO_WORD_MS, Note, QUIET_MS, Remote, START_MS, STATE_EVERY_MS, STATE_SOON_MS, Sent, Starting, TAKEN,
+    UNSURE_MS, VOLUME_MINE_MS, VOLUME_MS, Volume, WENT_ON_MS, WentOn, Why, named, new_id, one_of,
 };
 use crate::find::{self, AHEAD, Found, Row, Rows, Sought};
 use crate::here::{Play, Press, Queue};
@@ -88,6 +88,7 @@ impl Desk {
         self.tell_of_me();
         self.started();
         self.song_changed();
+        self.started_here();
         if self.watchers.is_empty() {
             return;
         }
@@ -387,6 +388,7 @@ impl Desk {
             self.move_to(to);
             return;
         }
+        self.forget_remote();
         self.hand_on(to, Why::Picked);
         self.tell_of_me();
     }
@@ -630,6 +632,7 @@ impl Desk {
     pub(super) fn start_here(&mut self, s: Session, tapped: bool, came: Option<Came>, from: Option<&str>) {
         // (what came before this is of no account any more, here or there)
         self.came_out(true);
+        self.forget_remote();
         (self.unsure, self.gave, self.sent_back) = (None, None, None);
         self.went_on = None;
         self.turn += 1;
@@ -1001,6 +1004,7 @@ impl Desk {
             }
         }
         self.me.is_remote.store(true, Release);
+        self.keep_remote();
         self.left = false;
         self.later(Due::Hear, HEAR_EVERY_MS);
         self.talk(|h, now| h.watch(&id, true, now));
@@ -1349,6 +1353,7 @@ impl Desk {
             }
             _ => return,
         };
+        self.keep_remote();
         self.cancel(Due::Hear);
         self.left = true;
         // (known before the player's state is: the notification of a remote goes by both)
@@ -1361,13 +1366,71 @@ impl Desk {
         self.me.shell.say(Note::Lost(name));
     }
 
-    /// The device that was lost is in reach again and has a song: this one is its remote again, as if picked in the list.
-    /// Nothing starts or stops by that on either of them.
+    /// The device that was lost, or the one this was the remote of when its app was closed, is in reach again and has a song:
+    /// this one is its remote again, as if picked in the list. Nothing starts or stops by that on either of them.
     pub(super) fn remote_again(&mut self) {
-        let lost = self.remote.as_ref().filter(|r| r.lost);
-        let back = lost.and_then(|r| self.peer(&r.peer.id));
-        if let Some(p) = back.filter(|p| !p.title.is_empty()) {
+        let id = match &self.remote {
+            Some(r) => r.lost.then(|| r.peer.id.clone()),
+            None => self.before_closed(),
+        };
+        let back = id.and_then(|id| self.peer(&id));
+        let Some(p) = back.filter(|p| !p.title.is_empty()) else {
+            return;
+        };
+        if self.remote.is_none() && self.plays_elsewhere(&p) {
+            self.forget_remote();
+        } else {
             self.begin_remote(p, None);
+        }
+    }
+
+    /// Whose remote this device was when its app was closed, if that is not long ago and its user has the app open now.
+    fn before_closed(&self) -> Option<String> {
+        let b = self.before.as_ref().filter(|_| self.me.shell.on_screen())?;
+        let ago = self.me.shell.wall() - b.at;
+        (ago.abs() < BEFORE_MS).then(|| b.id.clone())
+    }
+
+    /// Something plays as far as this device knows, here or on another than `p`.
+    fn plays_elsewhere(&self, p: &Peer) -> bool {
+        self.me.store.with(|s| {
+            let named = !p.spotify_name.is_empty() && s.output.name == p.spotify_name;
+            let on_it =
+                named || s.output.id == p.spotify_device || s.track.as_ref().is_some_and(|t| t.title == p.title);
+            s.playback.playing && !(s.output.remote() && on_it)
+        })
+    }
+
+    /// Its user wants a song of this device: that the app was a remote when it was closed is of no account any more.
+    fn started_here(&mut self) {
+        if self.before.is_some()
+            && self.remote.is_none()
+            && (self.me.here.starts() != self.starts || self.sounds_here())
+        {
+            self.forget_remote();
+        }
+    }
+
+    fn keep_remote(&mut self) {
+        let Some(r) = &self.remote else { return };
+        let b = Before {
+            id: r.peer.id.clone(),
+            at: self.me.shell.wall(),
+        };
+        self.me.shell.remember(&b.written());
+        self.before = Some(b);
+    }
+
+    pub(super) fn still_remote(&mut self) {
+        let wall = self.me.shell.wall();
+        if self.before.as_ref().is_none_or(|b| (wall - b.at).abs() >= KEEP_MS) {
+            self.keep_remote();
+        }
+    }
+
+    fn forget_remote(&mut self) {
+        if self.before.take().is_some() {
+            self.me.shell.remember("");
         }
     }
 
@@ -1420,6 +1483,7 @@ impl Desk {
     }
 
     pub(super) fn end_remote(&mut self, tell: bool) {
+        self.forget_remote();
         let Some(r) = self.remote.take() else { return };
         self.me.is_remote.store(false, Release);
         if tell && !r.lost {
@@ -1437,6 +1501,20 @@ impl Desk {
             s.quality = None;
         });
         self.tell_of_me();
+    }
+}
+
+impl Before {
+    fn written(&self) -> String {
+        format!("{} {}", self.at, self.id)
+    }
+
+    pub(super) fn read(s: &str) -> Option<Self> {
+        let (at, id) = s.split_once(' ')?;
+        Some(Self {
+            id: id.into(),
+            at: at.parse().ok()?,
+        })
     }
 }
 

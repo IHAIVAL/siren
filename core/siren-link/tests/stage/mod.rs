@@ -998,6 +998,10 @@ impl siren_link::link::Shell for Of {
         None
     }
     fn keep_secret(&self, _: &[u8]) {}
+    fn remembered(&self) -> String {
+        String::new()
+    }
+    fn remember(&self, _: &str) {}
     fn announce(&self, _: Service, _: &str, _: u16) {}
     fn look(&self, _: Service) {}
     fn quiet(&self, _: Service) {}

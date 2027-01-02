@@ -74,6 +74,10 @@ pub const UNSURE_MS: i64 = 60_000;
 const LATE_MS: i64 = 10_000;
 /// A device that was lost is told to stop when it is back within this, and its song went on here.
 const WENT_ON_MS: i64 = 6 * 3_600_000;
+/// An app that is opened again is the remote it was this long before, at the most.
+const BEFORE_MS: i64 = 12 * 3_600_000;
+/// Every so often a remote writes down that it still is one: an app is closed without a word.
+const KEEP_MS: i64 = 5 * 60_000;
 /// After another song plays, until the ones near it that could not be had are looked for once more.
 const LOOK_AGAIN_MS: i64 = 1_000;
 /// The link goes on this long after another device last read a song from here: it plays there, and wants the next piece.
@@ -146,6 +150,10 @@ pub trait Shell: Lender {
     fn secret(&self) -> Option<Vec<u8>>;
     /// Keeps the group's secret, in place of any before, and switches the link on.
     fn keep_secret(&self, secret: &[u8]);
+    /// What [`Shell::remember`] was given last, also before the app was closed; "": nothing.
+    fn remembered(&self) -> String;
+    /// Whose remote this device is, kept for when the app is opened again; "": nobody's.
+    fn remember(&self, remote: &str);
 
     /// Announces `name` at `port`; [`Link::trouble`] when it can't.
     fn announce(&self, what: Service, name: &str, port: u16);
@@ -347,6 +355,12 @@ struct WentOn {
     at: i64,
 }
 
+/// Whose remote this device was last, and until when at the least (the wall clock).
+struct Before {
+    id: String,
+    at: i64,
+}
+
 struct Remote {
     peer: Peer,
     /// Its last state.
@@ -494,6 +508,11 @@ struct Desk {
     filling: Option<rest::Filling>,
     given: VecDeque<rest::Given>,
     remote: Option<Remote>,
+    /// As [`Shell::remember`] has it: whose remote this device is, or was when its app was closed, until the user wants
+    /// something else.
+    before: Option<Before>,
+    /// [`Here::starts`] when the app was opened.
+    starts: u64,
     went_on: Option<WentOn>,
     left: bool,
     /// The device this remote asked to have the song handed to (itself: handed back), until the device playing says it went.
@@ -647,6 +666,8 @@ impl Link {
             filling: None,
             given: VecDeque::new(),
             remote: None,
+            before: Before::read(&shared.shell.remembered()),
+            starts: shared.here.starts(),
             went_on: None,
             left: false,
             moving: None,
@@ -732,7 +753,11 @@ impl Link {
     /// The app came on screen, something started playing, a setting changed: the link starts if it is wanted, and ends
     /// later if not.
     pub fn start(&self) {
-        self.run(Desk::wake);
+        self.run(|d| {
+            d.wake();
+            // (a widget or the watch may have woken the app, and its user opens it now)
+            d.remote_again();
+        });
     }
 
     /// Switched off, or the app goes to rest: off the network now.
@@ -1116,6 +1141,7 @@ impl Desk {
                 self.hear();
                 if self.remote.as_ref().is_some_and(|r| !r.lost) {
                     self.later(Due::Hear, HEAR_EVERY_MS);
+                    self.still_remote();
                 }
             }
             Due::MoveFailed => {

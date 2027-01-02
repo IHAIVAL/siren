@@ -125,4 +125,18 @@ class LinkRemoteTest {
         assertFalse(a.link.remote.on)
         assertEquals(OutputDevice.Kind.THIS_PHONE, a.store.value.output.kind)
     }
+
+    /** User's spec 01-02 §13: whose remote this app is outlives the app, until the user ends that. */
+    @Test fun whoseRemoteThisIsIsKept() {
+        val a = app
+        val prefs = a.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)
+        fun kept() = prefs.getString("link_remote", null)
+        val tab = OldSirens(a).device("bbbbbbbb2", "탭 S10+", "TABLET")
+        assertEquals(null, kept())
+        tab.shows(LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)), playing = true, atMs = System.currentTimeMillis()))
+        assertTrue(a.link.remote.on)
+        assertEquals("bbbbbbbb2", kept()!!.substringAfter(' '))
+        a.link.remote.end(false)
+        assertEquals(null, kept())
+    }
 }

@@ -331,6 +331,8 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             known.forget()
             prefs.edit().putBoolean(PREF_ON, true).apply()
         }
+        override fun remembered() = prefs.getString(PREF_REMOTE, null).orEmpty()
+        override fun remember(remote: String) { prefs.edit().apply { if (remote.isEmpty()) remove(PREF_REMOTE) else putString(PREF_REMOTE, remote) }.apply() }
 
         override fun announce(what: Service, name: String, port: UShort) = names.announce(what, name, port.toInt())
         override fun look(what: Service) = names.look(what)
@@ -415,6 +417,8 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         const val PREF_SECRET = "link_secret"
         const val PREF_ID = "link_id"
         const val PREF_NAME = "link_name"
+        /** The device this one is the remote of, for when the app is opened again. */
+        private const val PREF_REMOTE = "link_remote"
         const val PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
         /** Half-fetched files of songs sent here (in the cache). */
         const val PARTS = "link_songs"

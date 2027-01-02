@@ -73,6 +73,8 @@ class OldAndNewTest {
         override fun setVolume(pct: Int) {}
         override fun secret() = secret
         override fun keepSecret(secret: ByteArray) { this@OldAndNewTest.secret = secret }
+        override fun remembered() = ""
+        override fun remember(remote: String) {}
         override fun announce(what: Service, name: String, port: UShort) { announced[what] = name to port.toInt() }
         override fun look(what: Service) {}
         override fun quiet(what: Service) { announced -= what }

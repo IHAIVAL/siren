@@ -49,6 +49,8 @@ struct World {
     devices: Mutex<Vec<Weak<Device>>>,
     /// The frames that went out, when a test wants to read them.
     kept: Mutex<Option<Vec<Vec<u8>>>>,
+    /// Whose remote each device is, as its app keeps it: that outlives the app.
+    remembered: Mutex<BTreeMap<String, String>>,
 }
 
 struct Device {
@@ -93,6 +95,7 @@ struct Device {
     free: AtomicI64,
     /// What its players are called on Spotify Connect.
     connect: Mutex<String>,
+    spotify_id: Mutex<String>,
     /// What was put among its songs.
     kept: Mutex<Vec<Kept>>,
     /// The sign-ins that came: whose, in which exchange, and what.
@@ -162,7 +165,7 @@ impl Shell for Of {
             name: self.get().name.clone(),
             form: "PHONE".into(),
             app: "3.11.0".into(),
-            spotify_device: String::new(),
+            spotify_device: self.get().spotify_id.lock().unwrap().clone(),
             spotify_name: self.get().connect.lock().unwrap().clone(),
         }
     }
@@ -185,6 +188,15 @@ impl Shell for Of {
     }
     fn keep_secret(&self, secret: &[u8]) {
         *self.get().secret.lock().unwrap() = Some(secret.to_vec());
+    }
+    fn remembered(&self) -> String {
+        let d = self.get();
+        let all = d.world.remembered.lock().unwrap();
+        all.get(&d.id).cloned().unwrap_or_default()
+    }
+    fn remember(&self, remote: &str) {
+        let d = self.get();
+        d.world.remembered.lock().unwrap().insert(d.id.clone(), remote.into());
     }
     fn announce(&self, what: Service, name: &str, port: u16) {
         self.get()
@@ -499,6 +511,7 @@ impl World {
             awake: AtomicBool::new(false),
             dir: Scratch::new(&format!("link_{id}")),
             connect: Mutex::default(),
+            spotify_id: Mutex::default(),
             files: Mutex::default(),
             free: AtomicI64::new(i64::MAX / 4),
             kept: Mutex::default(),
@@ -1819,6 +1832,52 @@ fn a_new_play_there_is_a_new_session() {
     }
 }
 
+/// The name of a session is its own, wherever it goes; the order of states is each device's.
+#[test]
+fn a_session_handed_over_keeps_its_name() {
+    let (w, a, b, c) = three();
+    handed(&w, &a, &b);
+    let all = [&a, &b, &c];
+    let said = |w: &World| {
+        let of = words(w, "state", || w.pass(STATE_EVERY_MS, &all));
+        let last = &of.last().unwrap().1;
+        (
+            last["s"]["gen"].clone(),
+            last["boot"].clone(),
+            last["rev"].as_i64().unwrap(),
+        )
+    };
+    // (the tablet counts up)
+    for _ in 0..3 {
+        a.link().far(Far::Next);
+        w.pass(1_000, &all);
+    }
+    let tablet = said(&w);
+
+    // on to the fold: the phone is the remote of a device whose count is lower, in the same session
+    let take = words(&w, "take", || {
+        a.link().hand(a.peer(&c.id));
+        w.pump();
+    });
+    assert_eq!(
+        take[0].1["s"]["gen"], tablet.0,
+        "the phone began it, and the tablet says so"
+    );
+    c.until("the songs are found", |c| c.store.with(|s| s.track.is_some()));
+    w.pass(1_000, &all);
+    assert_eq!(a.store.get().output.id, c.id);
+    let fold = said(&w);
+    assert_eq!(fold.0, tablet.0);
+    assert!(fold.1 != tablet.1 && fold.2 < tablet.2, "{fold:?} {tablet:?}");
+    c.plays(&c.store.get().track.unwrap().id, "", false);
+    w.pass(1_000, &all);
+    assert!(!a.store.get().playback.playing, "what the fold says counts");
+
+    // and a play of the fold's own user is another session
+    starts_a_song(&c);
+    assert_ne!(said(&w).0, tablet.0);
+}
+
 fn spotify_ids(of: std::ops::Range<usize>) -> Vec<String> {
     of.map(|i| format!("song{i}")).collect()
 }
@@ -2287,6 +2346,189 @@ fn an_ended_remote_is_not_taken_up_again() {
     w.pass(5_000, &[&a, &b]);
     assert!(!a.link().is_remote() && !a.link().now().lost);
     assert!(sounded(&a).is_empty() && b.log().is_empty());
+}
+
+// ---- a remote whose app was closed
+
+const HOUR_MS: i64 = 3_600_000;
+
+/// The app of `d` was closed, and is opened again: another process, with what the app had kept. No device is in its reach yet.
+fn opened_again(w: &Arc<World>, d: Arc<Device>) -> Arc<Device> {
+    w.cut(&d);
+    let (id, name) = (d.id.clone(), d.name.clone());
+    drop(d);
+    w.device(&id, &name)
+}
+
+/// Its user starts a song here.
+fn starts_a_song(d: &Device) {
+    d.starts.fetch_add(1, SeqCst);
+    d.plays("ytm:ccccccccccc", "here", true);
+}
+
+#[test]
+fn a_remote_whose_app_was_closed_is_the_remote_again() {
+    let (w, a, b, _c) = three();
+    handed(&w, &a, &b);
+    w.pass(HOUR_MS, &[&a, &b]);
+    let a = opened_again(&w, a);
+    w.pass(11 * HOUR_MS, &[&b]);
+    assert!(!a.link().is_remote(), "the other device is not in reach yet");
+    b.log();
+    w.wire(&a, &b);
+    w.pass(1_000, &[&a, &b]);
+    let now = a.link().now();
+    assert!(a.link().is_remote() && !now.lost && !now.left);
+    assert_eq!(a.store.get().output.name, "탭 S10+");
+    assert_eq!(a.title(), "Idol");
+    assert!(says(&a).is_empty(), "without a word");
+    assert!(
+        b.store.get().playback.playing && b.log().is_empty(),
+        "nothing starts or stops there"
+    );
+
+    a.link().far(Far::Toggle);
+    w.pump();
+    assert_eq!(b.log(), ["Toggle"]);
+}
+
+#[test]
+fn a_remote_that_was_ended_is_not_the_remote_after_the_app_was_closed() {
+    type End = fn(&World, &Arc<Device>, &Arc<Device>, &Arc<Device>);
+    let ends: [(&str, &str, End); 4] = [
+        ("ended by hand", "", |w, a, _, _| {
+            a.link().end_remote(true);
+            w.pump();
+        }),
+        ("the queue came back here", "", |w, a, b, _| {
+            a.link().give_back();
+            w.pump();
+            a.until("it plays here", |a| {
+                !a.link().is_remote() && a.store.get().playback.playing
+            });
+            w.pass(1_000, &[a, b]);
+        }),
+        ("another device was picked", "foldfold01", |w, a, _, c| {
+            a.link().hand(a.peer(&c.id));
+            w.pump();
+            c.until("the songs are found", |c| c.store.with(|s| s.track.is_some()));
+            w.pass(1_000, &[a, c]);
+        }),
+        ("the song goes on here", "", |w, a, b, _| {
+            w.cut(b);
+            w.pass(QUIET_MS + 60_000, &[a]);
+            assert!(a.link().now().lost);
+            a.link().give_back();
+            a.until("it plays here", |a| a.store.get().playback.playing);
+        }),
+    ];
+    for (what, then, end) in ends {
+        let (w, a, b, c) = three();
+        handed(&w, &a, &b);
+        w.pass(60_000, &[&a, &b, &c]);
+        end(&w, &a, &b, &c);
+        let a = opened_again(&w, a);
+        b.plays("ytm:bbcdefghijk", "群青", true);
+        for d in [&b, &c] {
+            w.wire(&a, d);
+        }
+        w.pass(5_000, &[&a, &b, &c]);
+        let of = a.store.with(|s| s.output.remote().then(|| s.output.id.clone()));
+        assert_eq!(of.unwrap_or_default(), then, "{what}");
+    }
+}
+
+#[test]
+fn a_song_started_here_first_keeps_this_device_from_being_the_remote() {
+    for later in [false, true] {
+        let (w, a, b, _c) = three();
+        handed(&w, &a, &b);
+        w.pass(60_000, &[&a, &b]);
+        let mut a = opened_again(&w, a);
+        starts_a_song(&a);
+        // (paused again before the other device comes into reach, or the app closed once more)
+        a.plays("ytm:ccccccccccc", "here", false);
+        if later {
+            a = opened_again(&w, a);
+        }
+        a.log();
+        w.wire(&a, &b);
+        w.pass(5_000, &[&a, &b]);
+        assert!(!a.link().is_remote());
+        assert!(a.log().is_empty(), "its song stays");
+    }
+}
+
+#[test]
+fn a_device_picked_first_keeps_this_one_from_being_the_remote_of_another() {
+    let (w, a, b, c) = three();
+    handed(&w, &a, &b);
+    w.pass(60_000, &[&a, &b, &c]);
+    let a = opened_again(&w, a);
+    // (its own queue of before stands there, paused, and goes to the fold)
+    let queue = Arc::new(vec![Arc::new(ytm("abcdefghijk", "Idol", 213_000))]);
+    *a.queue.lock().unwrap() = Queue::Phone {
+        queue,
+        index: 0,
+        picked: Arc::default(),
+        radio: false,
+    };
+    a.plays("ytm:abcdefghijk", "Idol", false);
+    w.wire(&a, &c);
+    a.link().hand(a.peer(&c.id));
+    w.pump();
+    w.wire(&a, &b);
+    assert_ne!(a.store.get().output.id, b.id);
+    c.until("the songs are found", |c| c.store.with(|s| s.track.is_some()));
+    w.pass(5_000, &[&a, &b, &c]);
+    assert_eq!(a.store.get().output.id, c.id);
+}
+
+#[test]
+fn a_remote_of_long_ago_or_with_its_app_not_on_the_screen_is_no_remote() {
+    let (w, a, b, _c) = three();
+    handed(&w, &a, &b);
+    w.pass(60_000, &[&a, &b]);
+    let a = opened_again(&w, a);
+    a.on_screen.store(false, SeqCst);
+    w.wire(&a, &b);
+    w.pass(5_000, &[&a, &b]);
+    assert!(!a.link().is_remote(), "a widget or the watch woke the app");
+    a.on_screen.store(true, SeqCst);
+    a.link().start();
+    w.pass(1_000, &[&a, &b]);
+    assert!(a.link().is_remote(), "its user opened it");
+
+    let a = opened_again(&w, a);
+    w.pass(12 * HOUR_MS, &[&b]);
+    w.wire(&a, &b);
+    w.pass(5_000, &[&a, &b]);
+    assert!(!a.link().is_remote());
+}
+
+#[test]
+fn what_plays_on_yet_another_device_is_not_put_away_for_the_remote() {
+    for (on, is) in [("tv", false), ("tabspotify", true)] {
+        let (w, a, b, _c) = three();
+        handed(&w, &a, &b);
+        w.pass(60_000, &[&a, &b]);
+        let a = opened_again(&w, a);
+        *b.spotify_id.lock().unwrap() = "tabspotify".into();
+        b.link().state_changed();
+        // (Spotify says what plays before the other device is in reach)
+        a.store.update(|s| {
+            s.output = Output {
+                id: on.into(),
+                name: "거실".into(),
+                kind: OutputKind::Connect,
+                form: "Speaker".into(),
+            }
+        });
+        a.plays("spotify:1", "Lemon", true);
+        w.wire(&a, &b);
+        w.pass(5_000, &[&a, &b]);
+        assert_eq!(a.link().is_remote(), is, "{on}");
+    }
 }
 
 /// The tablet's clock is 40 s ahead of the phone's, or behind: too little for the two not to hear each other.

@@ -60,6 +60,8 @@ class SettingsBackup(
         private val OWN = setOf(
             // Siren 링크: two devices with one id take each other for themselves, and neither lists the other
             "link_id", "link_name",
+            // the device it is the remote of
+            "link_remote",
             // the devices of its group, as they told of themselves
             "link_friends",
             // whether this PC waits for others to come to it (it opens a port, and Windows asks about that)
