@@ -7,8 +7,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,10 +37,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -64,13 +59,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
-import com.oneuibook.siren.next.art.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.LocalPagesCovered
 import com.oneuibook.siren.next.browse.collectWhileSeen
-import com.oneuibook.siren.next.browse.pageLine
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.Cards
 import com.oneuibook.siren.next.layout.Layout
@@ -78,7 +71,6 @@ import com.oneuibook.siren.next.layout.LyricsLook
 import com.oneuibook.siren.next.layout.SplitShare
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.look.Moving
-import com.oneuibook.siren.next.look.TintConfig
 import com.oneuibook.siren.next.lyrics.LyricsBorrow
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
@@ -262,7 +254,7 @@ internal object SidePane {
                         Crossfade(if (there) motion.asideHas else SideTab.LYRICS, Modifier.fillMaxSize(), animationSpec = if (unseen) snap() else tween(SWAP_MS), label = "sidePane") { p ->
                             when (p) {
                                 SideTab.NOW -> SideNow(app, s, win, motion, Modifier.fillMaxSize().testTag(TAG_NOW))
-                                SideTab.LYRICS -> OnAlbum(app, s, win) { Lines(app, win, s, motion, seen) }
+                                SideTab.LYRICS -> Held(win) { Lines(app, win, s, motion, seen) }
                                 SideTab.QUEUE -> Box(Modifier.fillMaxSize().padding(start = (PAD - PANEL_SIDE).dp, top = PAD.dp, end = (PAD - PANEL_SIDE).dp).testTag(TAG_QUEUE)) {
                                     Queue(app, queueList(app, s), Int.MAX_VALUE, rememberLazyListState(), actions, top = 0f, end = { PANEL_SIDE }, head = { 1f }, toLyrics = null) { }
                                 }
@@ -303,28 +295,14 @@ internal object SidePane {
         }
     }
 
-    /** The lyrics on a card of the album's colours, the player's own ground and its white letters (user 12-29 07:49 KST "가사 배경 그냥 도로 앨범색으로"); bare on the window's ground until then. */
+    /** The lyrics: on the window's ground as the queue is (user 2027-01-02), no card of their own. Under the finger that makes the panel wider they stay as they are broken, in its middle and dimmed, and are broken anew once it is let go. */
     @Composable
-    private fun OnAlbum(app: SirenApp, s: PlayerState, win: WindowSpec, lines: @Composable () -> Unit) {
-        val dark = LocalLook.current.dark
-        val form = RoundedCornerShape(Layout.splitR(win).dp)
-        val arts by app.art.ready.collectAsState()
-        val t = s.track
-        LaunchedEffect(t?.id) { t?.let { app.art.want(it) } }
-        // (the last song's stays until the next one's is there)
-        val art = remember { arrayOfNulls<Art>(1) }.let { held -> arts[t?.id]?.also { held[0] = it } ?: held[0] }
-        Box(Modifier.fillMaxSize().clip(form).background(Color(TintConfig.DEFAULT.color))) {
-            StageBack(art, dark = dark)
-            // (under the finger they stay as they are broken, in its middle and dimmed, and are broken anew once it is let go)
-            val dim by animateFloatAsState(if (held) 0.35f else 1f, tween(SWAP_MS / 2), label = "sideDim")
-            CompositionLocalProvider(LocalInk provides Color.White) {
-                Box(Modifier.layout { m, c ->
-                    val p = m.measure(Constraints.fixed(box(win).w.dp.roundToPx(), c.maxHeight))
-                    layout(c.maxWidth, c.maxHeight) { p.place((c.maxWidth - p.width) / 2, 0) }
-                }.graphicsLayer { alpha = dim }) { lines() }
-            }
-            Box(Modifier.fillMaxSize().border(1.dp, pageLine(dark), form))
-        }
+    private fun Held(win: WindowSpec, lines: @Composable () -> Unit) {
+        val dim by animateFloatAsState(if (held) 0.35f else 1f, tween(SWAP_MS / 2), label = "sideDim")
+        Box(Modifier.fillMaxSize().layout { m, c ->
+            val p = m.measure(Constraints.fixed(box(win).w.dp.roundToPx(), c.maxHeight))
+            layout(c.maxWidth, c.maxHeight) { p.place((c.maxWidth - p.width) / 2, 0) }
+        }.graphicsLayer { alpha = dim }) { lines() }
     }
 
     @Composable
@@ -360,7 +338,7 @@ internal object SidePane {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (!rests || made === lines) LyricsPage(lines, { now() }, { app.play.seek(it + off) },
                     Modifier.fillMaxSize().padding(horizontal = SIDE_LINES.dp).testTag(TAG_LINES),
-                    anchor = ((box(win).h - foot) * LyricsLook.BIG_ANCHOR).dp, style = style, header = line(true), footer = line(false), resting = rests,
+                    anchor = ((box(win).h - foot) * LyricsLook.BIG_ANCHOR).dp, style = style, header = line(true), footer = line(false), resting = rests, others = if (LocalLook.current.dark) OTHERS_DARK else 0.4f,
                     onShare = if (com.oneuibook.siren.next.browse.SHARE_PICTURES) { { page, i -> shareLine(app, t, words, page, i) } } else null)
             }
             val menus = LocalMenus.current
@@ -373,6 +351,8 @@ internal object SidePane {
     }
     /** The lines keep their own 16dp within this (the lyrics library's): with it they start where the tabs' and the cover's sides do. */
     private const val SIDE_LINES = 4f
+    /** On the dark ground the lines sung before are as easy to read as they were on the album's card. */
+    private const val OTHERS_DARK = 0.5f
 }
 
 /** A button of the panel's, [size] dp large in a finger's room. */
