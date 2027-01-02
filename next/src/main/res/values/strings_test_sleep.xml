@@ -5,4 +5,5 @@
     <string name="test_sleep_note">While on, this test app does nothing at all when it isn\'t used: 3 minutes off screen with nothing playing, it ends itself and wakes only when you open it or press its widget. Turn it off to test My Siren devices or liked songs made ready ahead with the app closed.</string>
     <string name="web_player_rests">Rest the paused Spotify player (test app)</string>
     <string name="web_player_rests_note">While on, the hidden web player behind Spotify playback rests 30 seconds after a song is paused, and wakes when you press play. Playing again after a long pause may take a little longer; how long it took is in the self test.</string>
+    <string name="catalog_no_widevine">No Widevine for the hidden Spotify catalog page (test app)</string>
 </resources>

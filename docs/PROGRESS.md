@@ -63,6 +63,21 @@
 - 테스트: `LinkRemoteTest.aSongOfAnotherSourceGoesToTheSirenWhoseSpotifyPlayerHasTheSong`(고치기 전 실패, 고친 뒤 통과. 주인 없는 "Speaker"는 그대로 둠), `LinkRemoteTest.aRowOfAnotherSourceInTheQueueGoesToTheSirenToo`, PC `LinkTest`의 "a song that is not Spotify's picked while the other Siren's Spotify player is followed plays there". 휴대폰의 링크·재생·탐색 단위 테스트 501개, PC `LinkTest` 10개 통과.
 - [실기기] 두 기기 모두 이 빌드일 필요는 없음(휴대폰만 새 빌드면 됨). 태블릿에서 Spotify 곡 재생 → 휴대폰에서 섞인 플레이리스트의 YouTube Music 곡과 내 파일을 눌러 태블릿에서 나오는지. Spotify 앱이나 진짜 스피커로 재생 중일 때는 이름이 든 문구가 뜨는지.
 
+## 자가 진단의 태블릿 대기열, 숨은 카탈로그 페이지의 Widevine (2027-01-02, 브랜치 `claude/project-thread-o1o5aw`, `ae136d8b6` 위, 아직 어느 빌드에도 없음)
+
+새 라이브러리, 권한, 버전 올림 없음. **실기기에서 본 적 없음.**
+
+- 자가 진단 "round · player · queue"가 태블릿에서 "the queue did not come up: open"으로 실패하던 것: 앱이 아니라 진단의 잘못. 가사 닫기와 대기열 열기를 메인 스레드의 한 작업에서 부탁해서, 태블릿 전체 창에서는 대기열이 아직 열려 있는 가사의 둘째 칸이 되고 가사가 닫힐 때 같이 사라짐. 손가락으로는 할 수 없는 순서. 이제 `Round.panelsIn`이 대기열과 곡 정보 앞에서는 열려 있는 것을 먼저 닫고, 멈춘 뒤에 엶(닫을 것이 없으면 기다리지 않음). `PlayerMotion`은 그대로.
+  - 달라진 것: 휴대폰의 진단도 곡 정보를 대기열 위가 아니라 대기열을 닫은 뒤에 엶.
+  - 테스트: `RoundTest`의 가짜 플레이어가 태블릿처럼 늦게 닫힘, `PlayerDriveTest`에서 진짜 `PlayerMotion`으로 옛 순서와 새 순서, 그리고 진단의 한 바퀴. 고치기 전 `Round`에서 둘이 실패하고 같은 글("the queue did not come up: open")이 나오는 것을 봄.
+  - [실기기] 태블릿 가로에서 자가 진단 한 번.
+- 숨은 카탈로그 페이지(`SpotifyOpen`)도 Widevine을 잡아 둠(`WidevineHold`). 한 기기의 프레임 기록에서 Spotify가 다른 기기에서 나오는 동안 이 페이지의 엔진이 메인 스레드에서 `MediaDrm`을 만들며 802ms 멈췄고, 그때 잡아 둔 것은 없었음. 이제 `WebView`를 만들기 전에 부탁하고 페이지가 갈 때 놓음. 플레이어 페이지와 따로 세어 마지막 것이 놓을 때만 닫음.
+  - **실기기에서 증명되지 않음.** 잡아 두면 실제 폰에서 이 멈춤이 짧아지는지는 기기의 프레임 기록이 나오기 전에는 모름. 잡는 것도 다른 스레드에서 시간이 걸리고 페이지는 기다리지 않으므로, 늦게 잡히면 소용없을 수도 있음.
+  - 프레임 기록 "main thread where frames did not come": 멈춘 곳에 `MediaDrm`이 있으면 그 줄 끝에 그 순간의 상태를 적음(`Widevine held by catalog`, `still opening for catalog`, `not held`). 메모만 읽고 `MediaDrm`을 부르지 않음. 자가 진단의 `Widevine:` 줄에도 누가 잡고 있는지 나옴.
+  - 시험용 스위치(기본 꺼짐, 테스트 앱만): 설정 > 디버그 > "숨은 Spotify 카탈로그 페이지의 Widevine 거절하기"(`catalog_no_widevine`). 켜면 이 페이지가 새로 시작하고 `navigator.requestMediaKeySystemAccess`가 NotSupportedError로 거절되어 `MediaDrm`을 만들 일이 없게 함. 소리를 내는 플레이어 페이지(`SpotifyWebDevice`)와 PC에는 없음. 켜져 있으면 자가 진단의 `Widevine:` 줄에 적힘. **이것도 증명되지 않음**: 거절당한 페이지가 카탈로그를 더는 읽지 못할 수 있고, 거절이 페이지의 첫 물음보다 늦게 들어갈 수도 있음.
+  - 돌린 것: `WidevineHoldTest`, `SpotifyOpenAgainTest`, `SpotifyOpenTest`, `MainStacksTest`, `RoundTest`, `PlayerDriveTest`만 통과. 전체 단위 테스트, 동작 테스트, PC 앱은 안 돌림(`ui/`는 바꾸지 않음).
+  - [실기기] Spotify를 다른 기기에서 틀어 둔 채 앱을 새로 켜고 프레임 기록 하나, 스위치를 켜고 똑같이 하나. 스위치를 켠 동안 검색과 앨범이 그대로 나오는지, 자가 진단의 숨은 페이지 줄도.
+
 ## 27.0102.2: 모은 테스트 빌드, 준비 중 (27.0102.1 `c9db4e07b` 위, 브랜치 `claude/project-thread-awcdnj`)
 
 태그, 정식 배포, `main` 없음. 아래 부분들에 "아직 빌드에 없음"이라고 적혀 있어도 이 표에 있으면 들어 있음. **실기기에서 본 것은 하나도 없음.** 넘기는 날이 바뀌면 번호도 그날 것으로 바꿈. PC판은 같은 번호로 `h2ucww`에서 이 브랜치의 끝을 합쳐 만듦.
