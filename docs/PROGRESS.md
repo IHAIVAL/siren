@@ -13,6 +13,9 @@
 - 숨은 카탈로그 페이지(`SpotifyOpen`)도 Widevine을 잡아 둠(`WidevineHold`). 한 기기의 프레임 기록에서 Spotify가 다른 기기에서 나오는 동안 이 페이지의 엔진이 메인 스레드에서 `MediaDrm`을 만들며 802ms 멈췄고, 그때 잡아 둔 것은 없었음. 이제 `WebView`를 만들기 전에 부탁하고 페이지가 갈 때 놓음. 플레이어 페이지와 따로 세어 마지막 것이 놓을 때만 닫음.
   - **실기기에서 증명되지 않음.** 잡아 두면 실제 폰에서 이 멈춤이 짧아지는지는 기기의 프레임 기록이 나오기 전에는 모름. 잡는 것도 다른 스레드에서 시간이 걸리고 페이지는 기다리지 않으므로, 늦게 잡히면 소용없을 수도 있음.
   - 프레임 기록 "main thread where frames did not come": 멈춘 곳에 `MediaDrm`이 있으면 그 줄 끝에 그 순간의 상태를 적음(`Widevine held by catalog`, `still opening for catalog`, `not held`). 메모만 읽고 `MediaDrm`을 부르지 않음. 자가 진단의 `Widevine:` 줄에도 누가 잡고 있는지 나옴.
+  - 시험용 스위치(기본 꺼짐, 테스트 앱만): 설정 > 디버그 > "숨은 Spotify 카탈로그 페이지의 Widevine 거절하기"(`catalog_no_widevine`). 켜면 이 페이지가 새로 시작하고 `navigator.requestMediaKeySystemAccess`가 NotSupportedError로 거절되어 `MediaDrm`을 만들 일이 없게 함. 소리를 내는 플레이어 페이지(`SpotifyWebDevice`)와 PC에는 없음. 켜져 있으면 자가 진단의 `Widevine:` 줄에 적힘. **이것도 증명되지 않음**: 거절당한 페이지가 카탈로그를 더는 읽지 못할 수 있고, 거절이 페이지의 첫 물음보다 늦게 들어갈 수도 있음.
+  - 돌린 것: `WidevineHoldTest`, `SpotifyOpenAgainTest`, `SpotifyOpenTest`, `MainStacksTest`, `RoundTest`, `PlayerDriveTest`만 통과. 전체 단위 테스트, 동작 테스트, PC 앱은 안 돌림(`ui/`는 바꾸지 않음).
+  - [실기기] Spotify를 다른 기기에서 틀어 둔 채 앱을 새로 켜고 프레임 기록 하나, 스위치를 켜고 똑같이 하나. 스위치를 켠 동안 검색과 앨범이 그대로 나오는지, 자가 진단의 숨은 페이지 줄도.
 
 ## 27.0102.2: 모은 테스트 빌드, 준비 중 (27.0102.1 `c9db4e07b` 위, 브랜치 `claude/project-thread-awcdnj`)
 

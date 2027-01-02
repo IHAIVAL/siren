@@ -255,6 +255,12 @@ private fun Main(m: BrowseModel) {
                 com.oneuibook.siren.next.spotify.SpotifyWebDevice.setRest(it)
             }
         }
+        // (2027-01-02: the hidden catalog page's engine made a MediaDrm on the main thread for 802 ms; does it need one at all)
+        if (BuildConfig.TEST_APP) {
+            val open = com.oneuibook.siren.next.spotify.SpotifyOpen
+            var refuses by remember { mutableStateOf(open.refusesDrm()) }
+            Toggle(BIcon.GLOBE, stringResource(R.string.catalog_no_widevine), refuses) { refuses = it; open.refuseDrm(it) }
+        }
         // (3.7.4: whether this phone lets Siren switch its output, for a screenshot; a tap asks for the permission)
         (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.let { OutputProbeRow(it.routes) }
         if (com.oneuibook.siren.next.ci.FrameStats.enabled) {

@@ -63,12 +63,15 @@ internal object WidevineHold {
     /** (Tests: once all that was asked is done.) */
     internal fun after(then: () -> Unit) = io.execute(then)
 
+    /** The Debug switch that has the catalog page do without, where it is on. */
+    private fun refused() = if (SpotifyOpen.refusesDrm()) "; refused in the catalog page (Debug switch)" else ""
+
     /** The self test's line, and what the page's question would take now (asked only while held, since a question starts those services). Not the main thread. */
     fun line(): String {
-        if (!holds) return "Widevine: $note"
+        if (!holds) return "Widevine: $note" + refused()
         val by = now
         val t0 = SystemClock.elapsedRealtimeNanos()
         val has = runCatching { MediaDrm.isCryptoSchemeSupported(WIDEVINE) }.getOrNull()
-        return "Widevine: $note; $by; asked now: $has in ${(SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000} ms"
+        return "Widevine: $note; $by; asked now: $has in ${(SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000} ms" + refused()
     }
 }

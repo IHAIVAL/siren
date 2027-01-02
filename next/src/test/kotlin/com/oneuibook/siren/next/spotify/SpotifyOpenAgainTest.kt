@@ -30,9 +30,9 @@ class SpotifyOpenAgainTest {
     /** A page with no session ever in it. */
     @Implements(WebView::class)
     class Page : org.robolectric.shadows.ShadowWebView() {
-        @Implementation override fun evaluateJavascript(s: String, cb: ValueCallback<String>?) { cb?.onReceiveValue("\"n\"") }
+        @Implementation override fun evaluateJavascript(s: String, cb: ValueCallback<String>?) { scripts += s; cb?.onReceiveValue("\"n\"") }
         @Implementation override fun loadUrl(u: String) { super.loadUrl(u); loads += u }
-        companion object { val loads = ArrayList<String>() }
+        companion object { val loads = ArrayList<String>(); val scripts = ArrayList<String>() }
     }
 
     private val open = SpotifyOpen
@@ -61,6 +61,26 @@ class SpotifyOpenAgainTest {
         open.leaveOut(true); pass(1); open.leaveOut(false)
         fresh(); set("off", true)
         settle(); WidevineHold.open = real
+    }
+
+    /** Settings > Debug's trial: off as it comes; on, the page starts anew and is told there is no Widevine, before anything else. */
+    @Test fun onlyWithTheSwitchOnThePageIsRefusedWidevine() {
+        val refusal = "requestMediaKeySystemAccess"
+        assertEquals("hook", open.atStart("hook", false))
+        val on = open.atStart("hook", true)
+        assertTrue(on, refusal in on && "Promise.reject(" in on && "'NotSupportedError'" in on && on.endsWith("\nhook"))
+
+        fun started(): String { Page.scripts.clear(); shadowOf(page()!!).webViewClient.onPageStarted(page()!!, "https://open.spotify.com/", null); return Page.scripts.single() }
+        assertFalse("off as it comes", open.refusesDrm())
+        assertFalse(refusal in started()); assertFalse("refused" in WidevineHold.line())
+        try {
+            val before = page()
+            open.refuseDrm(true); pass(3)
+            assertTrue("a new page", page() != null && page() !== before)
+            assertTrue(refusal in started())
+            assertTrue(WidevineHold.line(), WidevineHold.line().endsWith("; refused in the catalog page (Debug switch)"))
+        } finally { open.refuseDrm(false); pass(3) }
+        assertFalse(refusal in started())
     }
 
     /** A tablet's frame record: 802 ms in MediaDrm on the main thread as this page started, with nothing held. */

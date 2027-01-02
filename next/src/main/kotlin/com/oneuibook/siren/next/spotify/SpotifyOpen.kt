@@ -64,6 +64,33 @@ object SpotifyOpen : OpenReader() {
     /** The web player's sign-in is asked for (browse/WebGate): switched on, a real app (not the emulator checks). */
     @JvmStatic fun required(): Boolean = enabled() && there()
 
+    // ---- a trial for the frame record: the page does without Widevine
+
+    /** The Debug switch for [refuseDrm] (the test app's own settings, off as it comes). */
+    private const val PREF_NO_DRM = "catalog_no_widevine"
+
+    /** The page is told that there is no Widevine, so that its engine makes no MediaDrm on the main thread. */
+    fun refusesDrm(): Boolean = com.oneuibook.siren.next.BuildConfig.TEST_APP && prefs?.getBoolean(PREF_NO_DRM, false) == true
+
+    /** The page there is starts anew with it, or without. */
+    fun refuseDrm(on: Boolean) {
+        prefs?.edit()?.putBoolean(PREF_NO_DRM, on)?.apply()
+        reword()
+    }
+
+    /** What runs as a page starts: [hook], and before it the refusal where it [refuses] Widevine. */
+    internal fun atStart(hook: String, refuses: Boolean): String = if (refuses) "$NO_DRM\n$hook" else hook
+
+    /** As the engine itself answers where there is none. (Run again on the same page it is the same.) */
+    private val NO_DRM = """
+(function(){
+  try {
+    Object.defineProperty(navigator, 'requestMediaKeySystemAccess', { configurable: true, writable: true, value: function () {
+      return Promise.reject(new DOMException('Unsupported keySystem or supportedConfigurations.', 'NotSupportedError'));
+    } });
+  } catch (e) {}
+})();""".trimIndent()
+
     override fun there(): Boolean = !off && appContext != null
     override fun account(): Boolean = signedIn()
     override fun holdLeft(): Long = HeavyPages.holdLeft()
@@ -283,10 +310,10 @@ object SpotifyOpen : OpenReader() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean =
                 req == null || !shouldAllowNavigation(req.url)
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                view.evaluateJavascript(hook, null)
+                view.evaluateJavascript(atStart(hook, refusesDrm()), null)
             }
             override fun onPageFinished(view: WebView, url: String?) {
-                view.evaluateJavascript(hook, null)
+                view.evaluateJavascript(atStart(hook, refusesDrm()), null)
             }
         }
         // (B3, a guess not seen on a device: a view never laid out is 0×0, and the web player's library sidebar and its
