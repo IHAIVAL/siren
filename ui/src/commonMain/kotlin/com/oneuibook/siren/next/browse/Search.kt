@@ -252,7 +252,7 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
             item(key = "filters") { SearchParts.Filters(s, u) }
             when (u.view) {
                 // (no genres where Spotify isn't searched: its tiles are Spotify searches)
-                SearchUi.View.EMPTY -> browse(s, m.genreCovers.takeIf { SearchPlan.genres(scope) }, cols, tiles)
+                SearchUi.View.EMPTY -> { browse(s, m.genreCovers.takeIf { SearchPlan.genres(scope) }, cols, tiles); SearchPlan.begin(scope, u.ask.from).forEach { b -> item(key = "begin:" + b.name) { SearchBegins.Row(m, a, b) } } }
                 SearchUi.View.NO_SOURCE -> item(key = "none") { Caption(stringResource(R.string.search_no_source)) }
                 SearchUi.View.LIST -> with(SearchParts) { list(u, s, t, liked) }
                 SearchUi.View.RESULTS -> with(SearchParts) { results(u, s, t, m, a, liked) }
@@ -278,10 +278,11 @@ fun SquareCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () ->
     // (b105 item 6: in a folding rail the words keep the full card's layout and are cut at its edge)
     val fold = LocalRailCard.current
     val tile = rememberTile(it, 20.dp)
-    Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick)).then(if (fold != null) Modifier.clipToBounds() else Modifier)) {
+    Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick), onLong = cardMenu(it)).then(if (fold != null) Modifier.clipToBounds() else Modifier)) {
         Art(it.image, Modifier.size(size).tile(tile), RoundedCornerShape(20.dp), rim = true)
         BasicText(it.title, Modifier.keepRailText(fold).fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (it.subtitle.isNotEmpty()) BasicText(it.subtitle, Modifier.keepRailText(fold).padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val line = cardLine(it)
+        if (line.isNotEmpty()) BasicText(line, Modifier.keepRailText(fold).padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (it.count >= 0) Row(Modifier.keepRailText(fold).padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(BIcon.HEADPHONES, look.text2, Modifier.size(12.dp), size = 10f)
             BasicText(ctx.getString(R.string.n_tracks, it.count), Modifier.padding(start = 3.dp), style = Type.cardSub.copy(color = look.text2))
@@ -299,7 +300,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.browse(s: SearchState
         Row(verticalAlignment = Alignment.Bottom) {
             BasicText(stringResource(R.string.search_recent), Modifier.weight(1f).padding(start = 22.dp, top = 22.dp, end = 8.dp, bottom = 10.dp),
                 style = Type.section.copy(color = look.text))
-            BasicText(stringResource(R.string.search_clear), Modifier.pressable(Press.BUTTON, { s.clearHistory() }).padding(start = 16.dp, top = 18.dp, end = 22.dp, bottom = 12.dp),
+            BasicText(stringResource(R.string.search_clear_all), Modifier.pressable(Press.BUTTON, { s.clearHistory() }).padding(start = 16.dp, top = 18.dp, end = 22.dp, bottom = 12.dp),
                 style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
         }
     }

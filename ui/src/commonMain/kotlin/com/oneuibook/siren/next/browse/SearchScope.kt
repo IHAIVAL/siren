@@ -36,8 +36,11 @@ enum class SearchScope(val key: String, val source: Source?) {
 /** Which sources can answer a search now: songs on this device may be read, Spotify and YouTube Music signed in. */
 data class SearchAvail(val local: Boolean, val spotify: Boolean, val ytm: Boolean = false)
 
-/** Why a source's search gave nothing: each source says its own, the others' results stay. */
-enum class SearchProblem { SIGN_IN, WAIT, BUDGET, FAILED }
+/**
+ * Why a source's search gave nothing: each source says its own, the others' results stay. [OFFLINE]: this device has no
+ * network, which is said once for all of them; [KEPT]: it could not be asked now, what it has is an answer kept from before.
+ */
+enum class SearchProblem { SIGN_IN, WAIT, BUDGET, FAILED, OFFLINE, KEPT }
 
 /** What the search page asks and shows for a scope (no drawing here). */
 object SearchPlan {
@@ -70,6 +73,21 @@ object SearchPlan {
 
     /** The genre grid under an empty field: its tiles are Spotify searches, so only where Spotify is searched. */
     fun genres(scope: SearchScope): Boolean = scope == SearchScope.ALL || scope == SearchScope.SPOTIFY
+
+    /** What an empty field's page has under the recent terms and the genres. */
+    enum class Begin { MOODS, NEW, ARTISTS, FILE_GENRES, FILE_FOLDERS }
+
+    /**
+     * The rows under an empty field, of the sources searched ([from]). None of them asks Spotify anything; YouTube Music's
+     * are home's and explore's, asked for as seldom as there.
+     */
+    fun begin(scope: SearchScope, from: List<Source>): List<Begin> = when (scope) {
+        SearchScope.SPOTIFY -> emptyList()
+        SearchScope.YTM -> listOf(Begin.MOODS, Begin.NEW)
+        SearchScope.LOCAL -> listOf(Begin.FILE_GENRES, Begin.FILE_FOLDERS)
+        SearchScope.ALL -> listOfNotNull(Begin.MOODS.takeIf { Source.YTM in from }, Begin.NEW.takeIf { Source.YTM in from || Source.SPOTIFY in from },
+            Begin.ARTISTS.takeIf { Source.YTM in from || Source.SPOTIFY in from }, Begin.FILE_GENRES.takeIf { Source.LOCAL in from })
+    }
 
     /**
      * One source's results for one search: a new term, a new search ([run]) or another scope is another key, so what

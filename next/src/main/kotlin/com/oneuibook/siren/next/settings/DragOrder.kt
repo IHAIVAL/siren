@@ -114,6 +114,9 @@ internal class DragScroll(val list: LazyListState) {
     }
 }
 
+/** One step up or down for a row, as its handle tells TalkBack; null: it is the first, or the last. */
+internal class DragWays(val up: (() -> Unit)?, val down: (() -> Unit)?)
+
 /**
  * The one place rows are dragged into an order: [rows], each [height] high and [gap] apart, drawn by [row] (its id, where
  * it stands, whether it is held, how far it has lifted, and what its handle needs). The held one follows the finger and
@@ -124,7 +127,7 @@ internal class DragScroll(val list: LazyListState) {
 @Composable
 internal fun DragColumn(rows: List<String>, height: Dp, name: @Composable (String) -> String, moved: (order: List<String>, id: String) -> Unit, modifier: Modifier = Modifier, gap: Dp = 0.dp,
                         cards: Boolean = false, shape: Shape = RectangleShape, scroll: DragScroll? = null,
-                        row: @Composable (id: String, at: Int, held: Boolean, lift: () -> Float, handle: Modifier) -> Unit) {
+                        row: @Composable DragWays.(id: String, at: Int, held: Boolean, lift: () -> Float, handle: Modifier) -> Unit) {
     val dens = LocalDensity.current
     val step = with(dens) { (height + gap).toPx() }
     val ids = remember(rows) { mutableStateListOf<String>().apply { addAll(rows) } }
@@ -214,7 +217,7 @@ internal fun DragColumn(rows: List<String>, height: Dp, name: @Composable (Strin
                 }
                 Box(Modifier.zIndex(if (cards && last == id) 1f else 0f).fillMaxWidth().height(height).offset { IntOffset(0, (if (isHeld) top() else place.value).roundToInt()) }
                     .graphicsLayer { scaleX = 1f + .02f * lift.value; scaleY = scaleX; shadowElevation = 6.dp.toPx() * lift.value; this.shape = shape }) {
-                    row(id, i, isHeld, { lift.value }, handle)
+                    DragWays(if (i > 0) ({ last = id; by(-1); Unit }) else null, if (i < ids.size - 1) ({ last = id; by(1); Unit }) else null).row(id, i, isHeld, { lift.value }, handle)
                 }
             }
         }

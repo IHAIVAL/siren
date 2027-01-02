@@ -143,6 +143,7 @@ class BrowseModel(
         _profile.value = null
         liked.forget()
         genreCovers.forget()
+        search.answers.gone(Source.SPOTIFY)
         likesIn?.let { io.execute { it.spotifyOut() } }
         loggedOut()
         refresh++
@@ -165,6 +166,7 @@ class BrowseModel(
         out
     }
     val homePrefs = HomePrefs(prefs)
+    val homeHides = HomeHides(prefs)
     /** The unified home's rows (Settings > 홈·탐색 화면 while [unified]) and what it read last. */
     val unifiedHome by lazy { UnifiedHome(this) }
     val search = SearchState(prefs)
@@ -232,6 +234,7 @@ class BrowseModel(
         app.again()
         nav.again()
         search.again()
+        homeHides.again()
         source = keptSource()
         unified = keptUnified()
         localShowNow = keptLocalShow()
@@ -390,6 +393,7 @@ class BrowseModel(
      */
     fun pullRefresh() {
         refreshedAt = android.os.SystemClock.elapsedRealtime()
+        HomeMeter.pull()
         com.oneuibook.siren.next.ytm.YtmAges.clear()
         io.execute {
             if (spotify.browseWaitMs() <= 0L) spotify.forget("/me/", "/playlists/")
@@ -732,6 +736,11 @@ class BrowseModel(
             ", app heard ${heardByApp().size} songs, history asked " +
             (if (historyAskedAt == 0L) "not yet this run" else "${(now - historyAskedAt) / 60_000} min ago") +
             (if (playedSinceHistory) ", played since" else "")
+    }
+
+    init {
+        // (what YouTube Music found for one account is not shown to the next)
+        com.oneuibook.siren.next.ytm.YtmAuth.whenGone { forgetYtmSearches(); ui.launch { search.answers.gone(Source.YTM) } }
     }
 
     init {

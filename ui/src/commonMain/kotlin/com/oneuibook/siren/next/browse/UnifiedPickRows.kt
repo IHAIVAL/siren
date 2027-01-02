@@ -40,7 +40,8 @@ import com.oneuibook.siren.next.ytm.YtmLink
 
 /** A row of covers of several sources, each with its source's mark; null: being read. Empty, there is no row. */
 @Composable
-internal fun MarkedRail(m: BrowseModel, a: BrowseActions, title: Int, number: Int, items: List<BrowseItem>?, size: Dp) {
+internal fun MarkedRail(m: BrowseModel, a: BrowseActions, title: Int, number: Int, all: List<BrowseItem>?, size: Dp) {
+    val items = homeCards(m, all) { it }
     if (items?.isEmpty() == true) return
     Column {
         SectionTitle(stringResource(title), number)
@@ -81,7 +82,8 @@ internal const val TAG_CARD_MARK = "card_mark"
  */
 @Composable
 internal fun MixesRow(m: BrowseModel, a: BrowseActions, title: Int, number: Int, own: List<SirenMix>?, others: List<List<BrowseItem>>, size: Dp, marks: Boolean = true) {
-    val cards = remember(own, others) { UnifiedPicks.inTurn<Any>(listOf(own.orEmpty()) + others) { if (it is SirenMix) it.uri else (it as BrowseItem).uri } }
+    val made = remember(own, others) { UnifiedPicks.inTurn<Any>(listOf(own.orEmpty()) + others) { if (it is SirenMix) it.uri else (it as BrowseItem).uri } }
+    val cards = homeCards(m, made) { if (it is SirenMix) BrowseItem("mix", it.kind.id, it.uri, "") else it as BrowseItem }.orEmpty()
     if (cards.isEmpty() && own != null) return
     Column {
         SectionTitle(stringResource(title), number)

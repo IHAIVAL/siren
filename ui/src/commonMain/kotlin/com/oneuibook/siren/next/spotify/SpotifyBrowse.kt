@@ -169,7 +169,10 @@ class SpotifyBrowse(private val api: SpotifyApi, dir: File, private val now: () 
      * instead of [WEB_WAIT_MS], also where the preview of the same term waits for it already, then the developer API is
      * asked (search speed plan R12, user card 12-22 "1.5초 뒤 개발자 API로").
      */
-    fun getSent(path: String): JSONObject = answer(path) { asked { core.get(path.wire(), true, mode(), it) } }!!
+    fun getSent(path: String): JSONObject = getSent(path) {}
+
+    /** [old] is called when Spotify could not answer and this is what was kept, past its time. */
+    fun getSent(path: String, old: () -> Unit): JSONObject = answer(path) { v -> asked { core.get(path.wire(), true, mode(), v) }.also { if (it.old) old() } }!!
 
     /** [path] asked now is the web player's to answer, not the developer API's (search speed plan R3). */
     fun webNow(path: String): Boolean = core.isWebNow(path.wire())

@@ -448,8 +448,9 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
                 Column(Modifier.weight(1f).alpha(faint)) {
                     BasicText(it.title, style = TextStyle(fontSize = 14.sp, lineHeight = 17.5.sp, color = if (active) look.accent else ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val line = if (u.albumOf != null && (u.cols.artist || remember(s.line, u.albumOf) { ByLine.same(s.line, u.albumOf) })) "" else s.line
-                    if (line.isNotEmpty() || s.marks.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (line.isNotEmpty() || s.marks.isNotEmpty() || it.explicit) Row(verticalAlignment = Alignment.CenterVertically) {
                         if (s.marks.isNotEmpty()) SourceMarks(s.marks, 13.dp, Modifier.padding(end = 5.dp))
+                        if (it.explicit) ExplicitMark(Modifier.padding(end = 5.dp))
                         BasicText(line, style = TextStyle(fontSize = 12.sp, lineHeight = 15.sp, color = soft), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
