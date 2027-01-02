@@ -341,9 +341,8 @@ fn a_shared_playlist_that_came_from_another_device_comes_back_too() {
     assert_eq!(b.shows().song, was.song);
 }
 
-/// The order it was picked in is kept as its first songs, the one that plays is what the queue is kept around.
+/// The order it was picked in was kept as its first songs: both are kept around the one that plays.
 #[test]
-#[ignore = "fault: shuffle switched off is on the list's first song, when the one playing is past its first 2,000"]
 fn a_very_long_shuffled_list_goes_on_in_its_own_order_after_a_restart() {
     let (w, a) = one();
     a.play((0..3000).map(|n| ytm(n * 2 + 1)).collect(), 2500, true);

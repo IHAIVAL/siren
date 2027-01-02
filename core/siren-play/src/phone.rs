@@ -1714,14 +1714,19 @@ impl Brain {
         ];
         if full {
             let shuffled = self.store.with(|s| s.shuffle);
-            let from = p.index.saturating_sub(KEPT_MAX / 4);
+            // (each around the song that plays, which stands elsewhere in the order the list was picked in)
+            let around = |at: usize| at.saturating_sub(KEPT_MAX / 4);
+            let from = around(p.index);
             let picked: &[_] = if shuffled { &p.original } else { &[] };
-            let shown = p.queue.iter().skip(from).take(KEPT_MAX);
-            let ytm = ytm_list(shown.chain(picked.iter().take(KEPT_MAX)), &p.auto);
+            let now = &p.queue[p.index.min(p.queue.len() - 1)];
+            let first = around(picked.iter().position(|s| s == now).unwrap_or(0));
+            let kept = [(&p.queue[..], from), (picked, first)];
+            let kept = kept.iter().flat_map(|(l, from)| l.iter().skip(*from).take(KEPT_MAX));
+            let ytm = ytm_list(kept, &p.auto);
             l.extend([
                 Setting::Text(LQ_IDS, Some(id_list(&p.queue, from))),
                 Setting::Int(LQ_INDEX, i32::try_from(p.index - from).unwrap_or(0)),
-                Setting::Text(LQ_ORIG, Some(id_list(picked, 0))),
+                Setting::Text(LQ_ORIG, Some(id_list(picked, first))),
                 Setting::Text(LQ_YTM, Some(ytm)),
                 Setting::Flag(LQ_SHUFFLE, shuffled),
                 Setting::Text(LQ_SRC, p.source.uri.clone()),
