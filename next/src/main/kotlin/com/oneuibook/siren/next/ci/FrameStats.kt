@@ -234,6 +234,7 @@ object FrameStats {
             }
             frames++
             countAfterSeek(intended, total, isJank)
+            CoverMirror.frame(vsync, gpu, isJank, moves.any { vsync in it.from..it.to })
             countMoves(vsync, p, web.isNotEmpty(), isJank, number) { told(total, deadline, p, inFrame) }
             dropped += drop
             deadlineSum += deadline
@@ -402,6 +403,9 @@ object FrameStats {
     private var seekWorst = 0L
     private const val AFTER_SEEK_NS = 1_000_000_000L
 
+    /** A picture of a moving cover came on the open player, its mirror following it ([follows]) or standing still ([CoverMirror]). Main thread. */
+    @JvmStatic fun coverPicture(follows: Boolean) { if (enabled && trial == null) CoverMirror.picture(follows) }
+
     /** A lyric line was tapped to seek: the frames of the next second are counted apart. */
     @JvmStatic fun seeked() {
         seekAt = System.nanoTime()
@@ -463,7 +467,9 @@ object FrameStats {
             private set
         private var most = 0L
         fun add(ns: Long) { if (ns > 0L) { n++; of[(ns / 250_000L).coerceAtMost(400L).toInt()]++; if (ns > most) most = ns } }
-        private fun at(q: Double): Double { val want = Math.ceil(q * n).toInt(); var k = 0; for (i in of.indices) { k += of[i]; if (k >= want) return minOf((i + 1) * 0.25, most / 1e6) }; return most / 1e6 }
+        fun clear() { of.fill(0); n = 0; most = 0L }
+        /** The time [q] (0..1) of them are within, ms. */
+        fun at(q: Double): Double { val want = Math.ceil(q * n).toInt(); var k = 0; for (i in of.indices) { k += of[i]; if (k >= want) return minOf((i + 1) * 0.25, most / 1e6) }; return most / 1e6 }
         /** "p50 3.0, p90 4.3, p99 6.0, longest 8.1". */
         override fun toString() = if (n == 0) "not told" else String.format(Locale.US, "p50 %.1f, p90 %.1f, p99 %.1f, longest %.1f", at(0.5), at(0.9), at(0.99), most / 1e6)
     }
@@ -812,7 +818,7 @@ object FrameStats {
         sb.append(movesLine()).append(WayTrial.lines()).append(withoutLine()).append('\n').append(WebPages.line()).append('\n')
             .append(com.oneuibook.siren.next.look.Moving.line()).append('\n')
         sb.append(pageLines())
-        sb.append(lyricsLine()).append('\n').append(rasterLine()).append('\n')
+        sb.append(lyricsLine()).append('\n').append(rasterLine()).append('\n').append(CoverMirror.line())
         sb.append(LyricsProbe.line()).append('\n').append(MainStacks.lines())
         if (sec.isNotEmpty()) {
             sb.append("sections (avg ms, max ms, ms in slow frames):\n")
@@ -846,7 +852,7 @@ object FrameStats {
         sb.append(movesLine()).append(WayTrial.lines()).append(withoutLine()).append('\n').append(WebPages.line(reset)).append('\n')
             .append(com.oneuibook.siren.next.look.Moving.line(reset)).append('\n')
         sb.append(pageLines())
-        sb.append(rasterLine()).append('\n').append(lyricsLine(reset)).append('\n')
+        sb.append(rasterLine()).append('\n').append(lyricsLine(reset)).append('\n').append(CoverMirror.line())
         sb.append(LyricsProbe.line()).append('\n').append(OffScreen.line())
         sb.append(MainStacks.lines(reset))
         sb.append("total ms histogram:")
@@ -880,7 +886,7 @@ object FrameStats {
             frames = 0; janky = 0; jankyPregen = 0; dropped = 0; deadlineSum = 0
             hist.fill(0); fine.fill(0); phase.fill(0)
             sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear(); pages.clear(); moveSums.clear(); moves.clear(); had.fill(null)
-            things.clear(); loose.clear(); PhoneHeat.reset(); PhoneMemory.reset(); SystemJank.reset(); Conditions.reset(); OffScreen.reset(); WayTrial.reset(); GraphicsCheck.reset()
+            things.clear(); loose.clear(); PhoneHeat.reset(); PhoneMemory.reset(); SystemJank.reset(); Conditions.reset(); OffScreen.reset(); WayTrial.reset(); GraphicsCheck.reset(); CoverMirror.reset()
         }
         sb.toString()
     }

@@ -143,6 +143,7 @@
     <string name="without_card_glass">ホームのガラス</string>
     <string name="without_bar_glass">下部バーのガラス</string>
     <string name="without_strip_glass">再生中バーのガラス</string>
+    <string name="without_live_mirror">動くカバーのリアルタイムミラー</string>
     <string name="frame_report">フレーム記録</string>
     <string name="show_total">残り時間の代わりに曲の長さを表示</string>
     <string name="shelf_titles_below">アートワークの下にタイトル</string>

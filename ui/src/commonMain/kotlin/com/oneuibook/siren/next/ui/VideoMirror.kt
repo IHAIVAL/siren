@@ -1,10 +1,20 @@
 package com.oneuibook.siren.next.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -19,9 +29,14 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import com.oneuibook.siren.next.art.Clip
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.look.Mirror
 import com.oneuibook.siren.next.look.MirrorCanvas
+import com.oneuibook.siren.next.look.Without
+import com.oneuibook.siren.next.playback.VideoClip
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -94,7 +109,13 @@ internal class MirrorAxis(val a: Float, val b: Float, val size: Float, val cover
 @Composable
 internal fun VideoMirror(fit: LBox, cover: LBox, stage: LBox, pane: LBox, phone: Boolean,
                          /** How far it stands over its resting place, dp: it is made as it rests and only moved, one piece with the cover's sheet under it ([CoverStage]); [fit] and [cover] are where it rests. */
-                         lift: () -> Float = { 0f }, k: () -> Float, beat: () -> Unit, picture: DrawScope.() -> Unit) {
+                         lift: () -> Float = { 0f }, k: () -> Float, beat: () -> Unit,
+                         /** Where [cover] is now, a little off where it was made for ([LiveMirror]): all of it goes there, scaled with it. */
+                         now: () -> LBox = { cover },
+                         /** False: nothing of it is drawn, and none of its blurs is made. */
+                         seen: () -> Boolean = { true },
+                         /** Its name among the frame record's sections. */
+                         name: String = "video.mirror", picture: DrawScope.() -> Unit) {
     if (cover.h < 2f || fit.w < 2f || stage.w < 2f || stage.h < 2f) return
     val v = remember(fit, cover, stage) { MirrorAxis(fit.t - stage.t, fit.b - stage.t, stage.h, cover.h) }
     val h = remember(fit, cover, stage) { MirrorAxis(fit.l - stage.l, fit.r - stage.l, stage.w, cover.h) }
@@ -130,8 +151,10 @@ internal fun VideoMirror(fit: LBox, cover: LBox, stage: LBox, pane: LBox, phone:
     }
     Box(Modifier.placeTop(LBox(stage.l, stage.t, stage.l + stage.w / SMALL, stage.t + stage.h / SMALL)).graphicsLayer {
         transformOrigin = TransformOrigin(0f, 0f)
-        scaleX = SMALL; scaleY = SMALL
-        translationY = -lift() * density
+        val n = now(); val s = if (n == cover) 1f else n.h / cover.h
+        scaleX = SMALL * s; scaleY = SMALL * s
+        translationX = (n.l - stage.l + (stage.l - cover.l) * s) * density
+        translationY = (n.t - stage.t + (stage.t - cover.t) * s - lift()) * density
         alpha = k().coerceIn(0f, 1f)
         compositingStrategy = CompositingStrategy.Offscreen
         clip = true
@@ -153,13 +176,91 @@ internal fun VideoMirror(fit: LBox, cover: LBox, stage: LBox, pane: LBox, phone:
                     clip = true
                     renderEffect = BlurEffect(r, r, TileMode.Mirror)
                 })) {
+                    if (!seen()) return@Canvas
                     beat()
-                    val ft = com.oneuibook.siren.next.ci.FrameStats.begin("video.mirror")
+                    val ft = com.oneuibook.siren.next.ci.FrameStats.begin(name)
                     turned(fit, stage, picture)
-                    com.oneuibook.siren.next.ci.FrameStats.end("video.mirror", ft)
+                    com.oneuibook.siren.next.ci.FrameStats.end(name, ft)
                 }
             }
         }
+    }
+}
+
+/** Where a moving cover's mirror is made for, dp: the cover as it rests, what is drawn of the mirror, the pane. */
+internal data class MirrorPlace(val cover: LBox, val stage: LBox, val pane: LBox, val phone: Boolean) {
+    /** How much of the mirror made for here stands while the cover is at [now]: all of it here, none from [AWAY] covers off. */
+    fun near(now: MirrorPlace): Float {
+        if (now == this) return 1f
+        fun off(a: LBox, b: LBox) = maxOf(maxOf(abs(a.l - b.l), abs(a.t - b.t)), maxOf(abs(a.r - b.r), abs(a.b - b.b)))
+        val t = (maxOf(off(cover, now.cover), off(stage, now.stage)) / max(1f, cover.h) / AWAY).coerceIn(0f, 1f)
+        return 1f - t * t * (3f - 2f * t)
+    }
+}
+
+/**
+ * What lies under the player's clip [c] and shows its pictures too ([CanvasClip]'s under): a song's own video's mirror, and since
+ * docs/LIVE_MIRROR_PLAN.md M1 (user 01-02 12:18 KST "음직이는 커버용 미러 말인데 실시간 되나?") a moving cover's ([LiveMirror]), which
+ * had only the still sheet of its first picture round it. null: none, or [Without.LIVE_MIRROR].
+ *
+ * [file] and [cover]: the clip's and the cover's boxes now, [lift] of it over where they rest; [k] how much of the clip's mirror
+ * there is, less what goes as the picture leaves for the album side; [film] how far the video stands in its place, [mirror] how
+ * strong the cover's own mirror is.
+ */
+@Composable
+internal fun clipMirror(show: ClipShow, c: Clip, file: () -> LBox, cover: () -> LBox, stage: () -> LBox, pane: () -> LBox, phone: () -> Boolean,
+                        lift: () -> Float, k: () -> Float, film: () -> Float, mirror: () -> Float): (@Composable (DrawScope.() -> Unit) -> Unit)? {
+    if (c is VideoClip) return { picture ->
+        val fit by live { file().atRest(lift()) }
+        val square by live { cover().atRest(lift()) }
+        val sheets by live { phone() }
+        VideoMirror(fit, square, stage(), pane(), sheets, lift, { k() * film() }, { show.beat }, picture = picture)
+    }
+    if (!c.onCover || c.stillOnly) return null
+    val follows = !Without.LIVE_MIRROR.now && !Without.MIRROR.now
+    val strength by rememberUpdatedState { k() * mirror() }
+    // (the frame record counts the clip's pictures with the mirror following them, and with it standing still)
+    DisposableEffect(show, follows) { show.mirrored = { if (strength() > 0.01f) follows else null }; onDispose { show.mirrored = null } }
+    return if (!follows) null else ({ picture ->
+        LiveMirror(show, { MirrorPlace(cover().atRest(lift()), stage(), pane(), phone()) }, lift, k, mirror, picture)
+    })
+}
+
+/** What [LiveMirror] works out from the player's movements. */
+private class MirrorNow(val place: State<MirrorPlace>, val stand: State<Float>, val share: State<Float>, val wanted: State<Boolean>)
+
+/**
+ * A moving cover's mirror, following the clip while the cover rests. On the player's ways the cover is another size, in another
+ * room, on each frame: made anew for each, all its gradients and blurs would be too, and the player's ways are to have no blur
+ * work at all (docs/PROGRESS.md A2). So it is made for the place the cover rests in ([now]), fades into the still sheet of the
+ * clip's first picture as the cover leaves that ([MirrorPlace.near]) and is made for the next one once the cover has stood there
+ * for [STILL_MS]. A cover only lifted (the queue) takes it along. Where it is whole the still sheet is not under it
+ * ([ClipShow.sheetK]): both together were stronger than either wherever they melt.
+ */
+@Composable
+private fun LiveMirror(show: ClipShow, now: () -> MirrorPlace, lift: () -> Float, k: () -> Float, mirror: () -> Float, picture: DrawScope.() -> Unit) {
+    val place = live(now)
+    val at by place
+    var made by remember { mutableStateOf(at) }
+    val come = remember { Animatable(1f) }
+    val stand = live { made.near(place.value) * come.value }
+    val share = live { k() * stand.value }
+    val seen by live { share.value * mirror() > 0.004f }
+    val wanted = live { k() * mirror() > 0.004f }
+    val wide by live { place.value.cover.w }
+    // (each of these is another once what it hangs on is composed anew, a turn or a panel: what goes on beside the composition reads the newest)
+    val newest by rememberUpdatedState(MirrorNow(place, stand, share, wanted))
+    DisposableEffect(show) { val mine = { newest.share.value }; show.mirrorShare = mine; onDispose { if (show.mirrorShare === mine) show.mirrorShare = null } }
+    // (what cannot be seen is not made anew: back from the lyrics the cover is where it was)
+    LaunchedEffect(Unit) { snapshotFlow { if (newest.wanted.value) newest.place.value else null }.collectLatest { p ->
+        if (p == null) return@collectLatest
+        if (p != made) { delay(STILL_MS); come.snapTo(newest.stand.value); made = p }
+        if (come.value < 1f) come.animateTo(1f, tween(COME_MS))
+    } }
+    VideoMirror(made.cover, made.cover, made.stage, made.pane, made.phone, lift, { share.value * mirror() }, { show.beat }, { at.cover }, { seen }, "cover.mirror") {
+        // (the clip is as large as the cover is now, the mirror is made for the one at rest)
+        val s = if (wide > 0f) made.cover.w / wide else 1f
+        if (s == 1f) picture() else withTransform({ scale(s, s, Offset.Zero) }) { picture() }
     }
 }
 
@@ -183,3 +284,9 @@ private const val SMALL = 3f
 private const val SIGMA = 1.73f
 /** The turned pictures on each side at most: past the second the mirror has melted ([MirrorCanvas.REACH]). */
 private const val MOST = 2
+
+/** So many covers off the place it was made for, nothing of a moving cover's mirror is left. */
+private const val AWAY = 0.04f
+/** The cover has stood still this long where its mirror is made anew: a spring's end, or a finger that waits, is not it. */
+private const val STILL_MS = 120L
+private const val COME_MS = 250

@@ -1300,7 +1300,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                     }
                 }) {
                     CrossArt(shown.art, ownArt, { ownK }) { a -> CoverStage(a, cvNow, { StageNow(statusTop,
-                        phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - if (glowLive) faceK else 0f),
+                        phone = lay.sheetTravel > 1f, mirror = lay.mirror * (if (glowLive) 1f - faceK else clipShow.sheetK),
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves, radius = lay.coverRadius,
                         coverK = (1f - faceK) * lay.thumbK, lift = lay.coverLift, left = if (turning && flying) FlipFrame.leftK(FlipFrame.shrink(fk)) else -1f,
                         look = if (a === shown.art) lookNow() else 0f, foot = lay.coverFoot) },
@@ -1316,14 +1316,9 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                         // (b68 B3: a picture's foot in the open, above the plateau, gets the wider soft band, CanvasFit.placed)
                         CanvasClip(clipShow, pc.pic, { if (turning && flipFace != null) 0f else clipK }, clipEdgeStage, paneBox, file = pc.file, soft = pc.soft, foot = pc.foot, top = pc.top, glow = glowLive,
                             round = if (c.onCover) coverRound else -1f,
-                            // (a video's mirror moves with it, [VideoMirror]; it stays as the picture leaves for the album side)
-                            under = if (c !is com.oneuibook.siren.next.playback.VideoClip) null else ({ picture ->
-                                val fit by live { pc.file.atRest(lay.coverLift) }
-                                val square by live { coverOf(way.value).atRest(lay.coverLift) }
-                                val sheets by live { lay.sheetTravel > 1f }
-                                VideoMirror(fit, square, stageBox, paneBox, sheets, { lay.coverLift }, beat = { clipShow.beat }, picture = picture,
-                                    k = { clipK * (videoAt?.on ?: 0f) * if (turning && flipFace != null) 1f - FlipFrame.leftK(FlipFrame.shrink(fk)) else 1f })
-                            })) } }
+                            // (its mirror moves with it, a video's or a moving cover's; it stays as the picture leaves for the album side)
+                            under = clipMirror(clipShow, c, { pc.file }, { coverOf(way.value) }, { stageBox }, { paneBox }, { lay.sheetTravel > 1f }, { lay.coverLift },
+                                k = { clipK * if (turning && flipFace != null) 1f - FlipFrame.leftK(FlipFrame.shrink(fk)) else 1f }, film = { videoAt?.on ?: 0f }, mirror = { lay.mirror })) } }
                     clipShow.face?.let { c -> if (!clipPending) Veil(c, { clipK }) }
                     // (docs/VIDEO_PLAN.md 6: a video being watched keeps the screen on; paused, off, hidden or half under the queue's
                     // sheet, the phone's own time counts again)

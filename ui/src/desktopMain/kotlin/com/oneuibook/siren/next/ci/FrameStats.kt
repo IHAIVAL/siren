@@ -22,6 +22,7 @@ object FrameStats {
     @JvmStatic fun between(from: Long, to: Long): List<LongArray> = emptyList()
     @JvmStatic fun page(name: String?) { keeper?.page(name) }
     @JvmStatic fun seeked() {}
+    @JvmStatic fun coverPicture(live: Boolean) {}
     @JvmStatic fun moveBegan(name: String): Long = keeper?.began(name) ?: 0
     @JvmStatic fun moveEnded(id: Long) { if (id != 0L) keeper?.ended(id) }
     @JvmStatic fun moveTouched(name: String) { keeper?.touched(name) }
