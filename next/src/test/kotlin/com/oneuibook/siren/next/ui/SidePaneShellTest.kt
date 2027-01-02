@@ -250,28 +250,26 @@ class SidePaneShellTest : TabletRig() {
      */
     @Test fun aPageBesideItEndsBesideIt() {
         users()
-        val songs = (1..12).map { Fixtures.track("s$it", "Song number $it with a long name to read", "IVE", "al_t1") }
-        val album = Fixtures.album("al_t1", "Second Half", "IVE")
-        f.ok("/albums/al_t1", album.put("tracks", org.json.JSONObject(Fixtures.page(*songs.toTypedArray()))).toString())
-        fun open() { m.select(Tab.HOME); m.open(Route.Detail(Items.of(JSONArray().put(album)).first())); settle(2000) }
-        fun lengths(): List<LBox> = boxes(com.oneuibook.siren.next.browse.TAG_SONG_LENGTH)
-        fun endsBeside(what: String) {
-            val c = card()!!; val l = lengths()
-            assertTrue("$what: the songs' lengths are there", l.isNotEmpty())
-            assertTrue("$what: ${l.maxOf { it.r }} beside ${c.l}", l.all { it.r <= c.l + 0.5f })
+        // (an album's row has its length as a part of it, not as the column of [SongCols]: looked for by that one's tag this found none at any width and had guarded nothing, 2027-01-02)
+        for ((name, page) in songPages()) {
+            fun open() { m.select(Tab.HOME); m.open(page); settle(2000) }
+            open()
+            // (a wide artist's page has its songs in cards that are slid sideways, and on under its edge: seen where it is upright)
+            val rows = name != "an artist"
+            if (rows) assertTrue("$name: the lengths alone", rowEnds().first.isNotEmpty())
+            press(lyrics); settle(1500)
+            if (rows) endsBeside("$name at first", true)
+            // (half the window, by its grip: rows as narrow as that say no length, so their ⋮ says where they end)
+            fun grip(dx: Float) { val g = pane(SidePane.TAG_GRIP)!!; down(g.cx to g.cy); frame(2); move(dx, 0f, 24); frame(3); up(); settle(900) }
+            grip(-500f)
+            assertEquals("half", w / 2f, card()!!.l, 6f)
+            endsBeside("$name at half", false)
+            // (a page opened with it there)
+            m.back(); settle(1200); open()
+            endsBeside("$name opened beside it", false)
+            grip(500f); if (rows) endsBeside("$name at its narrowest", true)
+            m.back(); settle(900); press(lyrics); settle(1200)
         }
-        open()
-        val wide = lengths().maxOf { it.r }
-        press(lyrics); settle(1500)
-        endsBeside("at first")
-        assertTrue("it went along", lengths().maxOf { it.r } < wide - 100f)
-        // (half the window, by its grip)
-        val g = pane(SidePane.TAG_GRIP)!!; down(g.cx to g.cy); frame(2); move(-500f, 0f, 24); frame(3); up(); settle(900)
-        assertEquals("half", w / 2f, card()!!.l, 6f)
-        endsBeside("at half")
-        // (a page opened with it there)
-        m.back(); settle(1200); open()
-        endsBeside("opened beside it")
         done()
     }
 

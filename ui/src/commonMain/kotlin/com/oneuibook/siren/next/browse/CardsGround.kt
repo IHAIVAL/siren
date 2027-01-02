@@ -25,6 +25,10 @@ import kotlin.math.max
  */
 @Stable
 internal class CardsGround {
+    companion object {
+        val PLAIN_LIGHT = Color(0xFFE4E4E7)
+        val PLAIN_DARK = Color(0xFF0E0E10)
+    }
     private var on by mutableStateOf<Of?>(null)
     private data class Of(val wash: Wash, val bg: Color, val dark: Boolean, val picture: PagesGround?)
 
@@ -39,6 +43,12 @@ internal class CardsGround {
     fun Tell(wash: Wash, look: Look, picture: PagesGround?) {
         SideEffect { on = Of(wash, look.bg, look.dark, picture) }
     }
+
+    /**
+     * The gap's own colour in a split without the library's column, one for each theme and no song's (user 2027-01-02 10:24 KST "걍 저 선이 색이
+     * 바뀌는게 정신없다니까 pc모드면 몰라도"; the ground's from 12-28 on); black until the pages have said which theme it is.
+     */
+    val plain: Color get() = if (light) PLAIN_LIGHT else if (on == null) Color.Black else PLAIN_DARK
 
     /** All of this in it, as in a window [w] by [h] px from this one's top left; black until the pages have said what it is. */
     fun DrawScope.fill(w: Float, h: Float) {

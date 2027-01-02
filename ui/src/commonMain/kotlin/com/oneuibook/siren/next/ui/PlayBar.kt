@@ -56,8 +56,8 @@ import com.oneuibook.siren.next.ytm.YtmItem
  */
 internal object PlayBar {
     const val TAG = "play_bar"
-    /** The room at its sides, dp, and the corners the player grows out of it with. */
-    const val SIDE = 10f
+    /** The room at its sides, dp, as much as its cover leaves over and under it, and the corners the player grows out of it with. */
+    const val SIDE = 6f
     const val ROUND = 26f
     /** How long it takes to come with the first song. */
     const val COMES_MS = 280

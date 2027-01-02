@@ -158,13 +158,14 @@ object PlateauRows {
     }
 
     /**
-     * One row [w] wide (along a tablet's foot, [com.oneuibook.siren.next.ui.PlayBar]; made for the PC's layout 3 of 12-23), every button's box [LINE_TOUCH] for a finger: the five
-     * buttons at the left in the middle of its height, the cover beside the names, and the song's own ＋ and ⋮;
-     * then the lyrics, the queue and the output with its [name] (dp wide). The cover is as high as the row; under the
-     * names the bar, from their first letter to ⋮, its [times] (dp wide) over its end, on the artist's line (user 12-29 09:33 KST "얄범 이미지를 위아래 최대로
+     * One row [w] wide (along a tablet's foot, [com.oneuibook.siren.next.ui.PlayBar]; made for the PC's layout 3 of 12-23), every button's box [LINE_TOUCH] for a finger: the cover
+     * at its left end and the names beside it, the five buttons, on the middle of the names' two lines, and the song's own ＋ and ⋮ (user 2027-01-02 "앨범커버랑
+     * 곡 정보가 맨 끝에 붙는다거나", "재생바를 제목 아티스트 아래로도 가게 하고", then of the picture of it "정렬 맞추고 ㅇㅇ"; until then the five were at the left end);
+     * then the lyrics, the queue and the output with its [name] (dp wide). The cover is as high as the row; under it
+     * all the bar, from the names' first letter to ⋮'s dots, its [times] (dp wide) over its end, under ＋ ⋮ on the artist's line (user 12-29 09:33 KST "얄범 이미지를 위아래 최대로
      * 채우고 싶은데"); under the last ones the quality and, under that, the volume (user 12-29 13:09 KST "음질표기와 재생소스 표기를 음량 위로 옮기고 제목 크기 키우면?").
      * The names have the room that is left. Where they would have less than [LINE_NAMES] the output's name gets shorter and then
-     * goes, and the five buttons stand closer. (User 12-28: the quality whole and a long bar; then, of the title's room, "인터랙션 버튼을 오른쪽으로 뺴"; then, with
+     * goes, then the five buttons stand closer, and the names have the rest; an hour's times push the five to the left. (User 12-28: the quality whole and a long bar; then, of the title's room, "인터랙션 버튼을 오른쪽으로 뺴"; then, with
      * Cider's row on a tablet before them, "B, 막대 맨 아래"; then, seeing that, "재생바를 앨범아트 있는데서 시작하고 끝이 삼점메뉴까지만. 볼륨바를 오른쪽", "재생버튼은
      * 중앙정렬")
      */
@@ -173,14 +174,14 @@ object PlateauRows {
         val cy = LINE_ROW
         val end = w - LINE_SIDE
         // (the names' room with the five buttons at their closest and the output's icon alone, and what of it others may have)
-        val most = end - 5f * t - LINE_APART - LINE_GAP - (LINE_KEYS_IN + 5f * t + LINE_COVER_FROM + LINE_COVER + LINE_COVER_GAP)
+        // (＋ and ⋮ have the times under them, which may be wider than they are)
+        val two = maxOf(2f * t, times + LINE_MORE_IN)
+        val l = LINE_COVER + LINE_COVER_GAP
+        val most = end - 3f * t - LINE_APART - two - LINE_GAP - 5f * t - LINE_GAP - l
         val spare = maxOf(0f, most - LINE_NAMES)
         val said = minOf(name, spare, LINE_DEVICE_MAX).let { if (it < minOf(name, LINE_DEVICE_MIN)) 0f else it }
         val step = t + ((spare - said) / 5f).coerceAtMost(LINE_STEP - t)
-        for ((i, p) in listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT).withIndex())
-            put(p, Box.square(LINE_KEYS_IN + (i + 0.5f) * step - t / 2f, (LINE_H - t) / 2f, t), sp = when (i) { 2 -> 36f; 1, 3 -> 28f; else -> 21f })
-        val cover = Box.square(LINE_KEYS_IN + 5f * step + LINE_COVER_FROM, (LINE_H - LINE_COVER) / 2f, LINE_COVER)
-        put(Part.COVER, cover)
+        put(Part.COVER, Box.square(0f, (LINE_H - LINE_COVER) / 2f, LINE_COVER))
         // (its box is the icon's and the name's: the icon alone where nothing of a name could be read)
         val device = Box(end - t - said, cy - t / 2f, end, cy + t / 2f)
         put(Part.DEVICE, device, sp = LINE_GLYPH)
@@ -189,15 +190,19 @@ object PlateauRows {
         // (what is done to the song stands apart from what opens)
         val own = words - LINE_APART
         for ((i, p) in listOf(Part.MORE, Part.ACTIONS).withIndex()) put(p, Box.square(own - (i + 1) * t, cy - t / 2f, t), sp = LINE_GLYPH)
+        val keys = own - two - LINE_GAP - 5f * step
         // (the player growing out of the row has them where they are: [LINE_LIFT])
-        val l = cover.r + LINE_COVER_GAP
-        val r = own - 2f * t - LINE_GAP
+        val r = keys - LINE_GAP
         fun mid(baseline: Float, sp: Float): Float = LINE_H / 2f - LINE_LIFT + baseline - 0.928f * sp + 1.172f * sp / 2f
         // (its box as high as a 22sp line, 1.172 of it: 24dp cut its letters' feet)
-        put(Part.TITLE, Box(l, mid(-3f, LINE_TITLE) - 14f, r, mid(-3f, LINE_TITLE) + 14f), sp = LINE_TITLE)
+        val title = mid(-3f, LINE_TITLE)
+        val artist = mid(13.5f + LINE_APART_NAMES, 12.5f)
+        put(Part.TITLE, Box(l, title - 14f, r, title + 14f), sp = LINE_TITLE)
+        put(Part.ARTIST, Box(l, artist - 10f, r, artist + 10f), sp = 12.5f)
+        for ((i, p) in listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT).withIndex())
+            put(p, Box.square(keys + (i + 0.5f) * step - t / 2f, (title + artist) / 2f - t / 2f, t), sp = when (i) { 2 -> 36f; 1, 3 -> 28f; else -> 21f })
         // (the bar and the times end where ⋮'s dots do; both times are the one text of REMAIN, over the bar's end on the artist's line)
         val till = own - LINE_MORE_IN
-        put(Part.ARTIST, Box(l, mid(13.5f + LINE_APART_NAMES, 12.5f) - 10f, till - times - 8f, mid(13.5f + LINE_APART_NAMES, 12.5f) + 10f), sp = 12.5f)
         put(Part.QUALITY, Box(till + LINE_GAP, LINE_QUALITY - 8f, end - LINE_END_IN, LINE_QUALITY + 8f), sp = 11.5f)
         put(Part.BAR, Box(l, LINE_BAR - BAR_TOUCH, till, LINE_BAR + BAR_TOUCH))
         hidden(Part.ELAPSED, Box(till - times, LINE_QUALITY - 8f, till, LINE_QUALITY + 8f))
@@ -210,15 +215,14 @@ object PlateauRows {
     const val LINE_H = 95f
     const val LINE_ROW = 24f
     const val LINE_BAR = 79f
-    const val LINE_SIDE = 12f
+    /** At the row's right end; with [com.oneuibook.siren.next.ui.PlayBar.SIDE] 22dp of the window. */
+    const val LINE_SIDE = 16f
     const val LINE_COVER = 83f
+    /** From the cover to the names (the player growing out of the row draws them as far from it). */
     const val LINE_COVER_GAP = 10f
     const val LINE_TOUCH = 48f
     const val LINE_GLYPH = 22f
     const val LINE_GAP = 12f
-    /** From the last of the five buttons' boxes to the cover, and from the row's edge, [com.oneuibook.siren.next.ui.PlayBar.SIDE] in from the window's, to the first: they stand in the middle of what is left of the cover. */
-    const val LINE_COVER_FROM = 16f
-    const val LINE_KEYS_IN = 6f
     /** From one of the five buttons to the next, at most; [LINE_TOUCH] at least. */
     const val LINE_STEP = 58f
     /** What the names have before anything else gets longer, dp. */
