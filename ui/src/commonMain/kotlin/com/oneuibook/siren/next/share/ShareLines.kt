@@ -22,17 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -50,6 +43,7 @@ import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.ShareJob
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.ui.wrapped
 
 /** The letters of the lines to choose from: their head's, a line's and its translation's, without a colour. */
@@ -87,7 +81,7 @@ internal fun LineRows(c: ShareChoice, list: LazyListState, ink: LineInk, modifie
     val ground = if (look.dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
     BoxWithConstraints(modifier) {
         val room = with(LocalDensity.current) { (maxWidth - (2 * side + end + 2 * IN + CHECK + CHECK_GAP).dp).roundToPx() }
-        LazyColumn(Modifier.fillMaxWidth().faded(list), list, contentPadding = PaddingValues(start = side.dp, end = (side + end).dp, bottom = 6.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().softEdges(list), list, contentPadding = PaddingValues(start = side.dp, end = (side + end).dp, bottom = 6.dp)) {
             itemsIndexed(lines) { i, l ->
                 val on = i in c.lines
                 val k by animateFloatAsState(if (on) 1f else if (c.full) 0.22f else 0.45f, tween(TURN), label = "line")
@@ -108,20 +102,9 @@ internal fun LineRows(c: ShareChoice, list: LazyListState, ink: LineInk, modifie
     }
 }
 
-/** The list goes out over [FADE] dp at an end it goes on past, less where hardly anything is left there. */
-private fun Modifier.faded(list: LazyListState) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent()
-    val f = FADE.dp.toPx()
-    val top = if (list.firstVisibleItemIndex > 0) f else list.firstVisibleItemScrollOffset.toFloat().coerceAtMost(f)
-    val foot = if (!list.canScrollForward) 0f else list.layoutInfo.let { i -> val l = i.visibleItemsInfo.lastOrNull(); if (l == null || l.index < i.totalItemsCount - 1) f else (l.offset + l.size - i.viewportEndOffset + i.afterContentPadding).toFloat().coerceIn(1f, f) }
-    if (top > 0f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, top), size = Size(size.width, top), blendMode = BlendMode.DstIn)
-    if (foot > 0f) drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - foot, size.height), Offset(0f, size.height - foot), Size(size.width, foot), blendMode = BlendMode.DstIn)
-}
-
 private const val IN = 12
 private const val ROUND = 14
 private const val CHECK = 20
 private const val CHECK_GAP = 10
-private const val FADE = 22
 /** A line goes onto the picture or off it, ms. */
 private const val TURN = 150

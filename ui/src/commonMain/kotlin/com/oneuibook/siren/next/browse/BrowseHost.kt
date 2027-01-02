@@ -171,7 +171,7 @@ internal fun BrowseHost(
                 val t0 = FrameStats.begin(if (route == null) "root.compose" else "page.compose")
                 holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) rememberPageWash(wash) else null, LocalWashBreath provides if (tab == Tab.HOME && route == null) breath else null,
                     LocalCardGlass provides (tab == Tab.HOME && route == null), LocalSongPick provides if (tab == Tab.SEARCH) pick else null,
-                    LocalPillPlace provides (field?.takeIf { tab == Tab.SEARCH && route == null } ?: LocalPillPlace.current)) {
+                    LocalCardFoot provides card?.ends, LocalPillPlace provides (field?.takeIf { tab == Tab.SEARCH && route == null } ?: LocalPillPlace.current)) {
                     // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
                     val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
                     // (every source as one, docs/UNIFIED_MODE_PLAN.md U4–U5: its own home, explore, library and lists)

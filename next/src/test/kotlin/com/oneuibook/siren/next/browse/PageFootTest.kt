@@ -159,6 +159,9 @@ class PageFootTest {
         Frames.run(100)
         val v = a.window.decorView
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }
-        assertTrue(off(b.getPixel(200, 888), row.toArgb()) <= 3)
+        assertTrue(off(b.getPixel(200, 891 - 57), row.toArgb()) <= 3)
+        // (the list's own soft end, user 2027-01-02: until then its rows were cut at the window's foot)
+        val ground = b.getPixel(200, 890); assertTrue("gone at the foot", off(ground, row.toArgb()) > 20)
+        assertTrue("half way between", off(b.getPixel(200, 891 - 28), ground) in 8 until off(row.toArgb(), ground) - 8)
     }
 }

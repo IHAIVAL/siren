@@ -146,7 +146,7 @@ object Moving {
 
     /** "work put off while something moved: 7 times, 912 ms at most", for the frame record. */
     fun line(reset: Boolean = false): String =
-        "work put off while something moved: ${waited.get()} times, ${longest.get()} ms at most".also { if (reset) { waited.set(0); longest.set(0) } }
+        "work put off while something moved: ${waited.get()} times, ${longest.get()} ms at most; ends of lists blurred ${SoftEdges.blurred} times".also { if (reset) { waited.set(0); longest.set(0); SoftEdges.blurred = 0 } }
 
     internal fun clearForTest() {
         clock = { System.nanoTime() / 1_000_000L }

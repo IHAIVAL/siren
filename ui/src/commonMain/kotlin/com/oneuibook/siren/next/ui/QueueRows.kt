@@ -72,6 +72,7 @@ import com.oneuibook.siren.next.browse.isAway
 import com.oneuibook.siren.next.browse.keyMoves
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.look.Moving
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.state.PlayContext
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.Source
@@ -215,7 +216,7 @@ internal fun QueueRows(rows: List<Track>, now: Track?, edit: QueueEdit, there: B
     }
 
     Box(modifier) {
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = padding) {
+        LazyColumn(Modifier.fillMaxSize().softEdges(list), list, contentPadding = padding) {
             item(contentType = "head") { head() }
             items(minOf(made, rows.size), contentType = { "song" }) { i ->
                 QueueRow(i, rows[i], edit, held, scope, mixed, there, putBack, keyed, play)

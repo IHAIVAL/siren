@@ -13,9 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.ComposeView
@@ -30,6 +27,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Look
+import com.oneuibook.siren.next.look.softEdges
 
 /** The offer of a newer release: its notes ([ReleaseNotesView]), "update now" (download, check, install) or later. */
 fun offer(a: Activity, r: Updater.Release) {
@@ -48,19 +46,13 @@ fun offer(a: Activity, r: Updater.Release) {
     d.show()
 }
 
-/** The notes between the window's title and its buttons, with a line at an edge where they go on. */
+/** The notes between the window's title and its buttons. */
 @Composable
 private fun Notes(notes: List<ReleaseNotes.Block>, r: Updater.Release, side: Dp) {
-    val line = LocalLook.current.separator
     val scroll = rememberScrollState()
     // (never higher than leaves the title and the buttons their room, whatever the phone's own window asks for)
     val most = (LocalConfiguration.current.screenHeightDp - 200).coerceAtLeast(120).dp
-    ReleaseNotesView(notes, r.sizes, Modifier.fillMaxWidth().heightIn(max = most).padding(top = 8.dp).drawWithContent {
-        drawContent()
-        val w = size.width - 2 * side.toPx(); val h = 1.dp.toPx()
-        if (scroll.canScrollBackward) drawRect(line, Offset(side.toPx(), 0f), Size(w, h))
-        if (scroll.canScrollForward) drawRect(line, Offset(side.toPx(), size.height - h), Size(w, h))
-    }.testTag("update_notes").verticalScroll(scroll).padding(start = side, end = side, top = 4.dp, bottom = 12.dp),
+    ReleaseNotesView(notes, r.sizes, Modifier.fillMaxWidth().heightIn(max = most).padding(top = 8.dp).testTag("update_notes").softEdges(scroll).verticalScroll(scroll).padding(start = side, end = side, top = 4.dp, bottom = 12.dp),
         tallest = minOf(340.dp, most * 0.8f),
         // (Korean between its words, as the phone's own text does)
         breaks = LineBreak.Simple.copy(wordBreak = LineBreak.WordBreak.Phrase))
