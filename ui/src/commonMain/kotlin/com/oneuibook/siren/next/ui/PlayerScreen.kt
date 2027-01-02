@@ -2057,7 +2057,7 @@ private fun Modifier.underWhole(there: Boolean, kept: () -> Boolean): Modifier =
 /** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ (⋮ is the player's own); those two go to their pages, a tap beside them closes the lyrics. */
 @Composable
 private fun Header(m: Modifier, title: String, artist: String, actions: PlateauActions, onTap: () -> Unit) {
-    Row(m.tap(onTap), verticalAlignment = Alignment.CenterVertically) {
+    Row(m.tap(Mark.PLAYER, stringResource(R.string.close), onTap), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             // (old: the cover page's title and artist at 0.75: 24 → 18sp, 16.5 → 12.4sp)
             // (HEADER_TOUCH more room for a finger over the one and under the other: their middle stays)

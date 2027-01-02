@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
@@ -42,6 +43,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -72,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.mark
 import com.oneuibook.siren.next.browse.keyStep
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.layout.Box as LBox
@@ -240,6 +247,8 @@ fun Plateau(
     // (one row: the output is its icon alone, and a tap beside the buttons is the row's, as the folded card's)
     val line by live { shape.form.kind == com.oneuibook.siren.next.layout.Classic.Form.LINE }
     val rowNow = androidx.compose.runtime.rememberUpdatedState({ fk() > 0.5f || line })
+    // (the folded card is a small player: all of it brings the whole one back, its names too)
+    val named = { act: (() -> Unit) -> Unit, none: () -> Unit -> if (fk() > 0.5f && !line) none() else act(none) }
     val beside = remember { { if (rowNow.value()) foldTap.value?.invoke(); Unit } }
 
     Box(
@@ -441,9 +450,9 @@ fun Plateau(
         @Composable fun RowsPart() {
         val titleText = words.title
         // (to the page behind them, by their whole lines; on one row by the letters alone: beside those, and where there is no page, a tap is the row's)
-        Label(titleText, { rows[Part.TITLE] }, fg, shadow, bold = true, mark = "title", flow = true, words = words, onTap = { actions.album(beside) }, goes = R.string.go_album, touch = { w -> NameTouch.title(rows, if (rowNow.value()) w else null) })
+        Label(titleText, { rows[Part.TITLE] }, fg, shadow, bold = true, mark = "title", flow = true, words = words, onTap = { named(actions::album, beside) }, goes = R.string.go_album, touch = { w -> NameTouch.title(rows, if (rowNow.value()) w else null) })
         val nameW = { nameLayout?.let { if (it.hasVisualOverflow) artistShown.box.w else it.size.width * artistShown.scale / densityNow } ?: 0f }
-        Label(artistText, { artistShown }, { fg().copy(alpha = if (!bare) 0.7f else BareInk.ARTIST) }, shadow, mark = "artist", onTap = { actions.artist(beside) }, goes = R.string.go_artist, words = words, touch = { NameTouch.artist(rows, artistShown.box, if (rowNow.value()) nameW() else null) })
+        Label(artistText, { artistShown }, { fg().copy(alpha = if (!bare) 0.7f else BareInk.ARTIST) }, shadow, mark = "artist", onTap = { named(actions::artist, beside) }, goes = R.string.go_artist, words = words, touch = { NameTouch.artist(rows, artistShown.box, if (rowNow.value()) nameW() else null) })
         // (old elapsed / remain: Ui.medium)
         // (one row with its short bar: both times against the bar's ends)
         val wide by live { line && shape.line { if (it.line == PlateauRows.Line.SHORT) 1f else 0f } >= 0.5f }
@@ -774,8 +783,9 @@ private fun Label(text: String, item: () -> PlateauRows.Item, color: () -> Color
         alpha = item().alpha * (words?.seen ?: 1f)
         translationY = (words?.off ?: 0f) * density
     }
-        .then(if (onTap != null && takes && goes == 0) Modifier.tap(onTap) else if (onTap != null && takes) stringResource(goes).let { said -> Modifier.semantics { onClick(said) { onTap(); true } }.tap(onTap) } else Modifier)
+        .then(if (onTap != null && takes && goes == 0) Modifier.tap(onTap) else Modifier)
         .wrapContentHeight(Alignment.CenterVertically, unbounded = true)
+        .then(if (onTap != null && takes && goes != 0) stringResource(goes).let { said -> Modifier.semantics { onClick(said) { onTap(); true } }.keyed(onTap) } else Modifier)
     val sp by live { item().textSp }
     val style = TextStyle(fontSize = sp.sp, fontWeight = weight, shadow = shadow, textAlign = align)
     // (a finger's alone: a screen reader and the keyboard have the text itself)
@@ -820,6 +830,11 @@ private fun Label(text: String, item: () -> PlateauRows.Item, color: () -> Color
     BasicText(text, at.scaled(item, align), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, color = color)
     Touch { item().box.w }
 }
+
+/** A keyboard's alone, where a finger has another place for it: Enter and Space do [act]. */
+private fun Modifier.keyed(act: () -> Unit): Modifier = if (!com.oneuibook.siren.next.browse.Keys.here) this else onKeyEvent { e ->
+    (e.key == Key.Enter || e.key == Key.NumPadEnter || e.key == Key.Spacebar || e.key == Key.DirectionCenter).also { if (it && e.type == KeyEventType.KeyUp) act() }
+}.mark(Mark.PLAYER).focusable()
 
 /**
  * Where a finger on the title and on the artist's name is theirs: their lines with what room there is over and under them, and, on one row, whose empty places open
