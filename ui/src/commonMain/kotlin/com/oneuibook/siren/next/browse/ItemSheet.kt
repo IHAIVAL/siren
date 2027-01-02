@@ -124,9 +124,10 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     val portal = androidx.compose.runtime.mutableStateMapOf<String, @Composable () -> Unit>()
     /**
      * A question before a song plays in another's place when only the name matched (roadmap P3, user "이름만 같은 곡은
-     * 확인 후 재생"): [Ask.answer] once, false when the sheet is closed without a pick.
+     * 확인 후 재생"): [Ask.answer] once, false when the sheet is closed without a pick. [Ask.note]: what else a yes does, in a
+     * line of its own over the two answers (the one under the title is cut where the sheet ends).
      */
-    class Ask(val title: String, val subtitle: String, val art: String?, val yes: String, val no: String, val icon: BIcon = BIcon.PLAY_SMALL, val answer: (Boolean) -> Unit)
+    class Ask(val title: String, val subtitle: String, val art: String?, val yes: String, val no: String, val icon: BIcon = BIcon.PLAY_SMALL, val note: String = "", val answer: (Boolean) -> Unit)
     var asking by mutableStateOf<Ask?>(null)
         private set
     /** Opens [a]; one already open is answered no first (its song is no longer the one playing). */
@@ -498,6 +499,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
 private fun StandInAsk(menu: ItemMenu, a: ItemMenu.Ask) {
     var yes by remember(a) { mutableStateOf(false) }
     Sheet(key = "ask:" + a.hashCode(), title = a.title, subtitle = a.subtitle, art = a.art, onClose = { if (menu.asking === a) menu.answer(yes) }) { dismiss ->
+        if (a.note.isNotEmpty()) Said(a.note)
         SheetRow(a.yes, a.icon) { yes = true; dismiss() }
         SheetRow(a.no, BIcon.CLOSE) { dismiss() }
     }

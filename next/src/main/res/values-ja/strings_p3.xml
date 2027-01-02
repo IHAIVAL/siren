@@ -36,6 +36,7 @@
     <string name="upl_delete_ask">プレイリストを削除しますか？</string>
     <string name="upl_delete_ask_liked">いいねをすべて削除しますか？</string>
     <string name="upl_delete_ask_note">%1$s · 元に戻せません · %2$s</string>
+    <string name="upl_delete_ask_linked">接続した他のデバイスのいいねも一緒に削除されます。</string>
     <string name="upl_cover_photo">写真から選ぶ</string>
     <string name="upl_cover_songs">曲のカバーから選ぶ</string>
     <string name="upl_cover_auto">自動のカバーに戻す</string>

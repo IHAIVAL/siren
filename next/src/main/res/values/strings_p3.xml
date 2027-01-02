@@ -36,6 +36,7 @@
     <string name="upl_delete_ask">Delete this playlist?</string>
     <string name="upl_delete_ask_liked">Delete all your likes?</string>
     <string name="upl_delete_ask_note">%1$s · Can\'t be undone · %2$s</string>
+    <string name="upl_delete_ask_linked">The likes on your paired devices go too.</string>
     <string name="upl_cover_photo">Choose a photo</string>
     <string name="upl_cover_songs">From the songs\' covers</string>
     <string name="upl_cover_auto">Back to the automatic cover</string>
