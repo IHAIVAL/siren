@@ -167,7 +167,9 @@ class CoverGroundTest : PcWindowRig() {
         until("it stays") { !ground.covered }
         val plain = shot("ground_plain", 0.3f)
         val dark = app.painted!!.dark
-        for ((x, through) in listOf(700 to Through.NOTHING, 12 to Through.PANE, find(TAG_PAGE).left.toInt() + 6 to Through.SHEET)) {
+        // (the menu stands on the ground itself: no sheet under it)
+        assertTrue("the menu", near(plain.getColor(3, 500), android(WindowGround.plain(dark, Through.NOTHING))))
+        for ((x, through) in listOf(700 to Through.NOTHING, 12 to Through.NOTHING, find(TAG_PAGE).left.toInt() + 6 to Through.SHEET)) {
             assertTrue("$through", near(plain.getColor(x, if (through == Through.NOTHING) 3 else 500), android(WindowGround.plain(dark, through))))
         }
         assertEquals(Look(dark).card, WindowGround.plain(dark, Through.SHEET))
@@ -217,7 +219,7 @@ class CoverGroundTest : PcWindowRig() {
         for (t in listOf(Tab.EXPLORE, Tab.HOME, Tab.SETTINGS)) { ui { app.browse.show(t, emptyList()) }; assertTrue("$t", colours(shot("ground_$t", 0.8f)) > 60) }
     }
 
-    @Test fun `the first frame has its panes where the window has them`() {
+    @Test fun `the first frame has its sheet where the window has it`() {
         for (folded in listOf(false, true)) {
             ui { app.shell.fold(folded); app.shell.open(null); app.browse.app.setTheme("dark") }
             val b = shot("ground_first_$folded", 1f)
@@ -229,8 +231,8 @@ class CoverGroundTest : PcWindowRig() {
                 s.close()
             }
             val side = if (folded) Sizes.SIDE_FOLDED else Sizes.SIDE
-            // (left of the menu, in it, after it, on the page; over the menu, its foot, between it and the bar, the bar's own edges and what is under it)
-            val at = listOf(4 to 400, 12 to 400, side - Sizes.GAP / 2 + 1 to 400, side + 5 to 400, 12 to 41, 12 to 720 - Sizes.FOOT - 4, 12 to 720 - Sizes.FOOT + 3, 13 to 680, 1276 to 680, 1268 to 680, 640 to 716)
+            // (left of the menu, in it, after it, on the page; over the menu, its foot, between it and the bar, the bar at its sides and its foot)
+            val at = listOf(4 to 400, 12 to 400, side - Sizes.GAP / 2 + 1 to 400, side + 5 to 400, 12 to 41, 12 to 720 - Sizes.FOOT - 4, 12 to 720 - Sizes.FOOT + 3, 6 to 680, 1276 to 680, 1268 to 680, 640 to 716)
             for ((x, y) in at) assertTrue("$folded $x $y: %08x, first %08x".format(b.getColor(x, y), f.getColor(x, y)), near(b.getColor(x, y), f.getColor(x, y), 2))
         }
     }

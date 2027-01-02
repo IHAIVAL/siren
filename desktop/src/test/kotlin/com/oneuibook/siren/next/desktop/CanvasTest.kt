@@ -21,9 +21,9 @@ import com.oneuibook.siren.next.desktop.screens.settings.CoverRows
 import com.oneuibook.siren.next.desktop.screens.settings.Setting
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_CANVAS_CHIP
-import com.oneuibook.siren.next.desktop.shell.CardFace
-import com.oneuibook.siren.next.desktop.shell.TAG_CARD_PLAYER
+import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE_ROW
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
+import com.oneuibook.siren.next.desktop.shell.TAG_QUEUE
 import com.oneuibook.siren.next.desktop.shell.WholeSpot
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.settings.Looks
@@ -83,30 +83,32 @@ class CanvasTest : PcWindowRig() {
     private fun Bitmap.clipAt(at: Rect) = FakeClips.number(getColor(at.center.x.toInt(), at.center.y.toInt()))
     private fun until(what: String, there: () -> Boolean) { shotUntil("canvas_wait", there); assertTrue("$what: ${MediaClips.report()}, ${app.canvas.lastSkip}", there()) }
     private fun tall() = findAll(TAG_TALL)
-    private fun near(what: String, want: Float, got: Float) = assertEquals(what, want, got, 1f)
+    private fun near(what: String, want: Float, got: Float, by: Float = 1f) = assertEquals(what, want, got, by)
 
-    /** The windows the player was drawn at, dp: the user's, a notebook's, the ROG Ally's, a screen without scaling, a square one, the smallest. */
-    private val windows = listOf(1280f to 720f, 1186f to 754f, 1280f to 672f, 1920f to 1080f, 900f to 900f, 760f to 560f)
+    /** The windows the player was drawn at, dp: the user's, a notebook's, the ROG Ally's, a screen without scaling, a square one, a small one, the smallest. */
+    private val windows = listOf(1280f to 720f, 1186f to 754f, 1280f to 672f, 1920f to 1080f, 900f to 900f, 760f to 560f, 720f to 480f)
 
-    @Test fun `picture and card fill the pane in every window`() {
+    @Test fun `cover, clip, words and row have their places in every window, none over another`() {
         for ((w, h) in windows) for (side in listOf(true, false)) {
             val at = WholeSpot(w, h, side)
             val told = "$w x $h, beside $side"
-            val t = at.tall
-            near("$told: the clip's height", h, t.h); near("$told: its top", 0f, t.top); near("$told: its width", at.pane, t.w)
-            near("$told: the cover's top", 0f, at.square.top); near("$told: square", at.square.w, at.square.h)
-            assertTrue("$told: all of the cover", at.square.left >= -0.1f && at.square.w <= w + 0.1f && at.square.h <= h + 0.1f)
-            // (the card: the same small edge at both sides and under it, and what is on it as large as that lets it be)
-            for ((what, edge) in listOf("left" to at.cardLeft - t.left, "right" to t.left + t.w - at.cardLeft - at.card, "foot" to h - at.cardTop - at.cardH)) near("$told: the card's $what", 16f, edge)
-            assertTrue("$told: ${at.card} x ${at.cardH} at ${at.scale}", at.card / at.scale >= WholeSpot.CARD_MIN && (at.scale == WholeSpot.SCALE_MOST || at.card / at.scale <= WholeSpot.CARD_AT + 0.1f))
-            at.print.let { assertTrue("$told: a record ${it.top} to ${it.top + it.h}", it.top >= 43.9f && it.top + it.h <= at.cardTop + 0.1f && it.w > 200f) }
+            val c = at.square
+            near("$told: square", c.w, c.h); near("$told: the row", h - 124f, at.rowTop)
+            assertTrue("$told: the cover ${c.left}, ${c.top}, ${c.w}", c.left >= 0f && c.left + c.w <= w && c.top >= 39.9f && c.w > 200f)
+            assertTrue("$told: its mirror ends at ${at.face.top + at.face.h}", at.face.h - c.h in 24f..c.h * 0.3f + 0.1f && at.face.top + at.face.h <= at.rowTop - 19.9f)
+            // (a clip is whole at its own shape, as high as the room)
+            for (shape in listOf(9f / 16, 3f / 4)) at.tall(shape).let { t ->
+                near("$told: a clip's shape", shape, t.w / t.h, 0.01f)
+                assertTrue("$told: a clip ${t.top} to ${t.top + t.h}", t.top >= 19.9f && t.top + t.h <= at.rowTop - 19.9f && t.w <= w * 0.46f)
+                if (side) { near("$told: a clip's left", at.margin, t.left); assertTrue("$told: words by it", at.words(t) + at.wordsW < w) } else near("$told: the middle", w / 2, t.left + t.w / 2)
+            }
             if (side) {
-                near("$told: from the window's side", 0f, t.left); near("$told: the cover's width", at.pane, at.square.w)
-                assertTrue("$told: ${at.wordsW} for the lyrics", at.words > at.pane && at.wordsW > 240f && at.words + at.wordsW < w)
-            } else near("$told: the middle", w / 2, t.left + t.w / 2)
+                near("$told: from the window's side", at.margin, c.left)
+                assertTrue("$told: ${at.wordsW} for the lyrics", at.words(c) >= c.left + c.w + 31.9f && at.wordsW > 240f && at.words(c) + at.wordsW < w)
+            } else near("$told: the middle", w / 2, c.left + c.w / 2)
         }
-        // (the user's own window: the numbers they were shown)
-        WholeSpot(1280f, 720f, true).let { near("pane", 576f, it.pane); near("card", 544f, it.card); near("card's height", 205f, it.cardH) }
+        // (the numbers of the pictures the user was shown: 0.86 of the room over the row, or 0.46 of the window but for the margin)
+        near("the notebook's", 489.6f, WholeSpot(1186f, 754f, true).cover); near("the Ally's", 436.9f, WholeSpot(1280f, 672f, true).cover)
     }
 
     @Test fun `it fills its place, what is too much cut alike and the file's black bands outside`() {
@@ -132,26 +134,41 @@ class CanvasTest : PcWindowRig() {
         ui { Looks.setCanvas(app.prefs, CanvasStore.DEFAULT) }
     }
 
-    @Test fun `over the whole window it stands behind the card, which stays where it was`() {
+    @Test fun `over the whole window it stands whole at the cover's place, and the row stays where it was`() {
         ui { app.shell.whole(true) }
         play("t2")
         shot("canvas_none", 1.5f)
         assertTrue(tall().isEmpty())
-        val card = find(TAG_CARD_PLAYER)
+        val row = find(TAG_WHOLE_ROW)
+        val spot = WholeSpot(1280f, 720f, true)
         play("t1")
         until("no clip over the whole window") { tall().size == 1 && shot("canvas_whole", 0.6f).clipAt(tall()[0]) >= 0 }
         val at = tall()[0]
-        near("left", 0f, at.left); near("top", 0f, at.top); near("foot", 720f, at.bottom); near("width", 576f, at.width)
-        assertEquals("the card moved", card, find(TAG_CARD_PLAYER))
-        near("not over the card's middle", card.center.x, at.center.x)
-        near("nor from its side to its side", at.width - 32f, card.width)
+        near("left", 56f, at.left); near("top", 20f, at.top); near("foot", 720f - 124f - 20f, at.bottom); near("width", at.height * 9 / 16, at.width)
+        assertEquals("the row moved", row, find(TAG_WHOLE_ROW))
         // drawn no larger than it stands
         assertTrue("${clips.sizes.distinct()}", clips.sizes.all { it.first <= 270 && it.second <= 480 })
         // the next song has none: the cover is back, and nothing moved
         play("t2")
         until("it stays") { tall().isEmpty() }
-        assertEquals(card, find(TAG_CARD_PLAYER))
+        assertEquals(row, find(TAG_WHOLE_ROW))
+        assertTrue(at.width < spot.cover)
         until("it plays on") { clips.open.get() == 0 }
+    }
+
+    @Test fun `the queue moves up to a clip, and is as wide as beside the cover`() {
+        ui { app.shell.whole(true); app.shell.wholeShow(PanelTab.QUEUE) }
+        play("t2")
+        shot("canvas_words_cover", 1f)
+        val before = find(TAG_QUEUE)
+        play("t1")
+        until("no clip") { tall().size == 1 }
+        shot("canvas_words_clip", 1f)
+        val after = find(TAG_QUEUE)
+        near("as wide", before.width, after.width)
+        val spot = WholeSpot(1280f, 720f, true)
+        near("by as much as the clip is narrower", spot.cover - tall()[0].width, before.left - after.left)
+        assertTrue("$after over the row", after.bottom <= spot.rowTop - 19f)
     }
 
     @Test fun `with the lyrics shut it stands in the middle of the window`() {
@@ -159,7 +176,7 @@ class CanvasTest : PcWindowRig() {
         play("t1")
         until("no clip") { tall().size == 1 }
         near("middle", 640f, tall()[0].center.x)
-        near("height", 720f, tall()[0].height)
+        near("height", 720f - 124f - 40f, tall()[0].height)
     }
 
     @Test fun `the cover's mirror is under it alone, and nothing is said over it`() {
@@ -168,68 +185,44 @@ class CanvasTest : PcWindowRig() {
         ui { app.store.update { it.copy(track = song("t2").copy(artUrl = red.toURI().toString().replace("file:/", "file:///")), playback = it.playback.copy(playing = true)) } }
         until("no cover") { app.art.ready.value[TrackId.of(Source.SPOTIFY, "t2")]?.sheet != null }
         val spot = WholeSpot(1280f, 720f, true)
-        val at = spot.square
-        // (up to where its last stretch melts into the ground: below)
-        val whole = spot.pane - spot.melt - 4
+        val at = spot.face
+        val (left, right) = at.left to at.left + at.w
         shot("canvas_cover", 1f).run {
             fun red(x: Float, y: Float) = Color(getColor(x.toInt(), y.toInt())).let { it.red > 215 && it.green < 12 && it.blue < 12 }
-            for (y in listOf(200f, 400f)) { assertTrue("the cover at $y", red(whole, y) && red(4f, y)); assertFalse("a mirror beside it at $y", red(at.w + 6, y)) }
-            assertTrue("none under it", red(6f, at.h + 12)); assertFalse("a mirror beside that", red(at.w + 6, at.h + 12))
+            for (y in listOf(200f, 400f)) { assertTrue("the cover at $y", red(left + 4, y) && red(right - 4, y)); assertFalse("a mirror beside it at $y", red(right + 6, y) || red(left - 6, y)) }
+            val under = at.top + spot.cover + 8
+            fun reds(x: Float) = Color(getColor(x.toInt(), under.toInt())).red
+            assertTrue("none under it: ${reds(left + 6)} beside ${reds(right + 6)}", reds(left + 6) > reds(right + 6) + 40)
         }
         // (user 12-27: a bubble stood over the cover for as long as the mouse did)
-        mouse(PointerEventType.Move, at.w / 2, 300f)
+        mouse(PointerEventType.Move, at.left + at.w / 2, 300f)
         shot("canvas_cover_rests", 0.9f)
         Thread.sleep(300)
         shot("canvas_cover_rests", 0.3f)
         assertTrue("something is said over the cover", findAll(PcDesk.TAG_TIP).isEmpty())
     }
 
-    /** How bright the row at [y] is, from before the picture melts to past its pane's edge: 0 to 255. */
-    private fun Bitmap.row(at: WholeSpot, y: Int) = ((at.pane - at.melt).toInt() - 12..(at.pane + 24).toInt()).map { getColor(it, y) shr 16 and 255 }
-
-    @Test fun `beside the lyrics or the queue the picture melts into their ground, and its edge is no line`() {
-        clips.all = Color.WHITE.rgb
-        // (white where it melts, black elsewhere: its ground is darker there than it is itself)
-        val half = File(dir, "half.png").also { ImageIO.write(BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color.WHITE; fillRect(120, 0, 80, 200); dispose() } }, "png", it) }
+    @Test fun `the mirror goes on from the cover without a line, fades out over the row, and the cover is whole`() {
+        // (white with a black frame at its foot's sides: what is to be seen at all four corners)
+        val half = File(dir, "half.png").also { ImageIO.write(BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color.WHITE; fillRect(100, 0, 100, 200); dispose() } }, "png", it) }
         fun cover(id: String) = ui { app.store.update { it.copy(track = song(id).copy(artUrl = half.toURI().toString().replace("file:/", "file:///")), playback = it.playback.copy(playing = true)) } }
-        val at = WholeSpot(1280f, 720f, true)
-        assertTrue("${at.melt}", at.melt > 120f && at.words > at.pane + 40f)
-        fun melts(what: String, b: Bitmap) {
-            // (also under the darker strip of the upper row, which ends with the picture)
-            for (y in listOf(30, 300)) {
-                val row = b.row(at, y); val told = "$what at $y: $row"
-                if (y == 300) assertTrue(told, row.first() > 240 && row.first() - row.last() > 40)
-                assertTrue("a step, $told", row.zipWithNext().all { (l, r) -> kotlin.math.abs(l - r) < 8 })
-                // (nothing of it is left at its pane's edge: from there on it is the blurred ground alone)
-                assertTrue("a line, $told", row.takeLast(28).zipWithNext().all { (l, r) -> kotlin.math.abs(l - r) <= 2 })
-            }
-        }
         ui { app.shell.whole(true) }
-        for (tab in listOf(PanelTab.LYRICS, PanelTab.QUEUE)) {
-            ui { if (app.shell.wholeTab != tab) app.shell.wholeShow(tab) }
-            assertEquals(tab, app.shell.wholeTab)
-            cover("t2")
-            until("no cover") { tall().isEmpty() && app.art.ready.value[TrackId.of(Source.SPOTIFY, "t2")]?.sheet != null }
-            melts("the cover beside $tab", shot("canvas_melt_cover_$tab", 1.2f))
-            cover("t1")
-            until("no clip") { tall().size == 1 }
-            melts("the Canvas beside $tab", shot("canvas_melt_clip_$tab", 1.2f))
-        }
-        ui { Looks.setCanvas(app.prefs, CanvasStore.Mode.OFF) }
-        cover("t3")
-        until("no moving cover") { findAll(TAG_MOVING).size == 1 }
-        melts("the moving cover", shot("canvas_melt_moving", 1.2f))
-        // (with nothing beside it the cover is whole from side to side)
         cover("t2")
-        ui { app.shell.wholeTab?.let(app.shell::wholeShow) }
-        val alone = WholeSpot(1280f, 720f, false).square
-        val b = shot("canvas_melt_none", 1.5f)
-        val (l, r) = listOf(alone.left + 4, alone.left + alone.w - 4).map { b.getColor(it.toInt(), 300) shr 16 and 255 }
-        assertTrue("$l $r", l < 40 && r > 240)
-        ui { Looks.setCanvas(app.prefs, CanvasStore.DEFAULT) }
+        until("no cover") { app.art.ready.value[TrackId.of(Source.SPOTIFY, "t2")]?.whole == true }
+        for (tab in listOf(PanelTab.LYRICS, PanelTab.QUEUE, null)) {
+            ui { if (app.shell.wholeTab != tab) app.shell.wholeShow(tab ?: app.shell.wholeTab!!) }
+            assertEquals(tab, app.shell.wholeTab)
+            val spot = WholeSpot(1280f, 720f, tab != null); val at = spot.square
+            val b = shot("canvas_mirror_$tab", 1.2f)
+            fun light(x: Float, y: Float) = b.getColor(x.toInt(), y.toInt()) shr 16 and 255
+            for (y in listOf(at.top + 12, at.top + at.h - 4)) assertTrue("the cover is cut at $y beside $tab", light(at.left + 4, y) < 12 && light(at.left + at.w - 4, y) > 243)
+            val way = (-6..spot.mirror.toInt() + 8).map { light(at.left + at.w * 0.75f, at.top + at.h + it) }
+            assertTrue("a step beside $tab: $way", way.zipWithNext().all { (l, r) -> kotlin.math.abs(l - r) < 9 })
+            assertTrue("no mirror, or it goes on, beside $tab: $way", way[16] > 200 && way.takeLast(8).distinct().size <= 3 && way.last() < 170)
+        }
     }
 
-    @Test fun `with its button on the card and a long title the figures are all there, whatever the device's name`() {
+    @Test fun `with its button in the row and a long title the figures are all there, whatever the device's name`() {
         ui { app.shell.whole(true) }
         play("t1")
         until("no clip") { tall().size == 1 }
@@ -237,45 +230,40 @@ class CanvasTest : PcWindowRig() {
         for (name in listOf("승원의 Tab S10+", "승원의 갤럭시 북4 프로 360 (거실)")) {
             val long = song("t1").copy(title = "ポップス (Prod. n-buna from ヨルシカ)", artist = "Jeremy Quartus, n-buna", album = "ポップス (Prod. n-buna from ヨルシカ)")
             ui { Quality.ofSpotify = { q }; app.store.update { it.copy(track = long, fileQuality = q, output = OutputDevice("b", name, OutputDevice.Kind.SIREN)) } }
-            for ((w, h) in listOf(1920 to 1028, 1186 to 754, 853 to 480)) {
+            for ((w, h) in listOf(1920 to 1028, 1186 to 754, 853 to 480, 720 to 480)) {
                 ui { runCatching { scene.close() }; scene = window(w, h) }
                 shot("canvas_card_$w", 0.8f)
-                val card = find(TAG_CARD_PLAYER); val all = parts(TAG_CARD_PLAYER)
+                val row = find(TAG_WHOLE_ROW); val all = parts(TAG_WHOLE_ROW)
                 assertEquals("$w $name", listOf("FLAC 24bit/44.1kHz"), all.map { it.first }.filter { "FLAC" in it })
                 assertEquals("$w $name", 1, findAll(TAG_CANVAS_CHIP).size)
-                assertTrue("$w $name: $all", all.all { it.second.left >= card.left && it.second.right <= card.right && it.second.bottom <= card.bottom })
+                assertTrue("$w $name: $all", all.all { it.second.left >= row.left && it.second.right <= row.right && it.second.top >= row.top && it.second.bottom <= row.bottom })
                 for ((i, a) in all.withIndex()) for (b in all.drop(i + 1)) a.second.intersect(b.second).let { x -> assertFalse("$w $name: $a over $b", x.width > 1f && x.height > 1f) }
             }
         }
     }
 
-    @Test fun `soft words are read on both glasses over a white Canvas`() {
+    @Test fun `soft words are read in the row beside a white Canvas`() {
         clips.all = Color.WHITE.rgb
         ui { app.shell.whole(true) }
         play("t1")
         until("no clip") { tall().size == 1 && shot("canvas_white", 0.6f).getColor(200, 200) == Color.WHITE.rgb }
-        for (f in listOf(CardFace.GLASS, CardFace.GLOW)) {
-            ui { CardFace.set(app.prefs, f) }
-            val read = softest(shot("canvas_white_${f.key}", 0.8f), find(TAG_CARD_PLAYER))
-            println("glass: Canvas $f $read")
-            assertTrue("$f: $read", read >= 4.5)
-        }
-        ui { CardFace.set(app.prefs, CardFace.GLASS) }
+        val read = softest(shot("canvas_white_row", 0.8f), find(TAG_WHOLE_ROW))
+        assertTrue("$read", read >= 4.5)
     }
 
-    @Test fun `the button on the card and in the panel turns every song's Canvas off and on`() {
+    @Test fun `the button in the row and in the panel turns every song's Canvas off and on`() {
         ui { app.shell.whole(true) }
         play("t2")
         shot("canvas_chip_none", 0.6f)
         assertTrue("on a song that has none", findAll(TAG_CANVAS_CHIP).isEmpty())
         play("t1")
         until("no clip") { tall().size == 1 && findAll(TAG_CANVAS_CHIP).size == 1 }
-        val card = find(TAG_CARD_PLAYER)
-        assertTrue("${find(TAG_CANVAS_CHIP)} in $card", find(TAG_CANVAS_CHIP).let { it.left > card.center.x && it.bottom < card.center.y })
+        val card = find(TAG_WHOLE_ROW)
+        assertTrue("${find(TAG_CANVAS_CHIP)} in $card", find(TAG_CANVAS_CHIP).let { it.right < card.center.x && it.top >= card.top && it.bottom <= card.bottom })
         press(TAG_CANVAS_CHIP)
         until("it does not go") { tall().isEmpty() }
         assertEquals(CanvasStore.Mode.OFF, Looks.canvas)
-        assertEquals("the card moved", card, find(TAG_CARD_PLAYER))
+        assertEquals("the row moved", card, find(TAG_WHOLE_ROW))
         // (nobody asks now whether a new song has one: the way back is there all the same, but not where it is known to have none)
         play("t4")
         until("no way back") { findAll(TAG_CANVAS_CHIP).size == 1 }
@@ -294,7 +282,7 @@ class CanvasTest : PcWindowRig() {
         until("nor back by the button") { tall().size == 1 }
     }
 
-    @Test fun `in the panel it is as wide as that, and what comes next goes on under it`() {
+    @Test fun `in the panel it is as wide as that, and its names go on under it`() {
         ui { app.shell.open(PanelTab.NOW) }
         play("t2")
         shot("canvas_panel_none", 1f)
@@ -303,7 +291,7 @@ class CanvasTest : PcWindowRig() {
         play("t1")
         until("no clip in the panel") { tall().size == 1 && shot("canvas_panel", 0.6f).clipAt(tall()[0]) >= 0 }
         val at = tall()[0]
-        near("width", panel.width - 24f, at.width)
+        near("width", panel.width - 16f, at.width)
         assertTrue("$at", at.height > at.width && at.height < at.width * 16 / 9 + 1f)
         // (its names stand right under it, as under a cover)
         val name = find(words = "노래 t1") { it.boundsInRoot.left >= panel.left }
@@ -359,7 +347,7 @@ class CanvasTest : PcWindowRig() {
                 if (!whole) {
                     val far = kotlin.math.abs(names.last() - names.first())
                     val steps = names.zipWithNext { a, b -> if (cover) a - b else b - a }
-                    assertTrue("the names jump: $names", far > 100f && steps.all { it > -1f && it < far * 0.4f })
+                    assertTrue("the names jump: $names", far > 40f && steps.all { it > -1f && it < far * 0.4f })
                 }
             }
         }
@@ -399,8 +387,8 @@ class CanvasTest : PcWindowRig() {
         val colours = app.store.value.palette
         val more = app.getString(R.string.pc_more)
         fun choose(entry: Int) {
-            // (the card's own ⋯)
-            val card = find(TAG_CARD_PLAYER)
+            // (the row's own ⋯)
+            val card = find(TAG_WHOLE_ROW)
             findAll(words = more).first { it.center.y in card.top..card.bottom }.center.let { click(it.x, it.y) }
             shot("canvas_menu", 0.5f)
             press(words = app.getString(entry))

@@ -15,8 +15,7 @@ import com.oneuibook.siren.next.desktop.frame.WindowFrame
 import com.oneuibook.siren.next.desktop.frame.WindowTop
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.PcShell
-import com.oneuibook.siren.next.desktop.shell.CardFace
-import com.oneuibook.siren.next.desktop.shell.TAG_CARD_PLAYER
+import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE_ROW
 import com.oneuibook.siren.next.desktop.shell.TAG_LYRICS
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
 import com.oneuibook.siren.next.desktop.shell.TAG_SUNG
@@ -79,8 +78,8 @@ abstract class SongVideoRig : PcWindowRig() {
     protected fun near(what: String, want: Float, got: Float, by: Float = 1f) = assertEquals(what, want, got, by)
     /** Over the whole window with nothing beside it. */
     protected fun alone() = ui { app.shell.whole(true); app.shell.wholeTab?.let(app.shell::wholeShow) }
-    /** The card is seen: its own dark plate, and not the video that lies there. */
-    protected fun card(): Boolean = find(TAG_CARD_PLAYER).let { c -> !look("video_card", 0.034f) { it.colour(c.right - 30f, c.bottom - 8f).green() } }
+    /** The row is seen: the darker foot under it, and not the video as it is. */
+    protected fun card(): Boolean = find(TAG_WHOLE_ROW).let { c -> !look("video_card", 0.034f) { it.colour(c.right - 30f, c.bottom - 8f).green() } }
 
     protected companion object { val GREEN = Color(0, 220, 0).rgb }
 }
@@ -88,22 +87,22 @@ abstract class SongVideoRig : PcWindowRig() {
 /** A song's own video in the player where docs/PC_FEATURES_PLAN.md 6.4 puts it. */
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
 class SongVideoTest : SongVideoRig() {
-    @Test fun `all of it stands as large as there is room, in the middle over the card beside the lyrics`() {
+    @Test fun `all of it stands as large as there is room, in the cover's place beside the lyrics`() {
         // (the numbers of docs/PC_FEATURES_PLAN.md 6.4)
-        for ((w, h, want) in listOf(Triple(1186f, 754f, (534f to 300f) to (1186f to 667f)), Triple(1280f, 672f, (576f to 324f) to (1117f to 628f)))) {
+        for ((w, h, want) in listOf(Triple(1186f, 754f, (490f to 275f) to (1186f to 667f)), Triple(1280f, 672f, (437f to 246f) to (1117f to 628f)))) {
             val beside = WholeSpot(w, h, true); val alone = WholeSpot(w, h, false)
             beside.film(16f / 9).let {
                 near("width", want.first.first, it.w); near("height", want.first.second, it.h)
-                near("across", beside.left + beside.cover / 2, it.left + it.w / 2); near("down", beside.cardTop / 2, it.top + it.h / 2)
+                near("across", beside.square.left + beside.cover / 2, it.left + it.w / 2); near("down", beside.square.top + beside.cover / 2, it.top + it.h / 2)
             }
             alone.film(16f / 9).let {
                 near("width", want.second.first, it.w); near("height", want.second.second, it.h)
                 near("across", w / 2, it.left + it.w / 2); near("down", 44f + (h - 44f) / 2, it.top + it.h / 2)
             }
-            // (upright, or nearly square: all of it too, over the card, no wider than the pane)
+            // (upright, or nearly square: all of it too, within the cover's place)
             for (shape in listOf(9f / 16, 1f, 4f / 3)) for (at in listOf(beside, alone)) at.film(shape).let {
                 near("shape", shape, it.w / it.h, 0.01f)
-                assertTrue("$shape: ${it.w} x ${it.h}", if (at === beside) it.w <= at.pane + 0.1f && it.top >= -0.1f && it.top + it.h <= at.cardTop + 0.1f else it.top >= 43.9f && it.top + it.h <= h + 0.1f && it.w <= w + 0.1f)
+                assertTrue("$shape: ${it.w} x ${it.h}", if (at === beside) at.square.let { c -> it.w <= c.w + 0.1f && it.top >= c.top - 0.1f && it.top + it.h <= c.top + c.h + 0.1f } else it.top >= 43.9f && it.top + it.h <= h + 0.1f && it.w <= w + 0.1f)
             }
         }
         // (over the whole screen it has the upper row's room too)
@@ -118,9 +117,9 @@ class SongVideoTest : SongVideoRig() {
         assertTrue(findAll(TAG_VIDEO_CHIP).isEmpty())
         play("v1")
         until("no button") { findAll(TAG_VIDEO_CHIP).size == 1 }
-        val card = find(TAG_CARD_PLAYER)
+        val card = find(TAG_WHOLE_ROW)
         val chip = find(TAG_VIDEO_CHIP)
-        assertTrue("$chip in $card", chip.left > card.center.x && chip.bottom < card.center.y)
+        assertTrue("$chip in $card", chip.right < card.center.x && chip.top >= card.top && chip.bottom <= card.bottom)
         assertTrue(shown().isEmpty() && film.opened.get() == 0)
         press(TAG_VIDEO_CHIP)
         until("no video") { moves() }
@@ -136,38 +135,38 @@ class SongVideoTest : SongVideoRig() {
         assertTrue("${film.said}", film.said.isEmpty())
     }
 
-    @Test fun `card and lyrics stay where they are, and the video is as wide as the pane`() {
+    @Test fun `row and lyrics stay where they are, and the video is as wide as the cover`() {
         start(words = true)
         ui { app.shell.whole(true) }
         play("v1")
         until("no lyrics") { findAll(TAG_LYRICS).isNotEmpty() && findAll(TAG_VIDEO_CHIP).isNotEmpty() }
         look("video_before", 0.6f) {}
-        val card = find(TAG_CARD_PLAYER); val words = find(TAG_LYRICS)
+        val card = find(TAG_WHOLE_ROW); val words = find(TAG_LYRICS)
         ui { videos.show(true) }
         until("no video") { moves() }
         val at = WholeSpot(1280f, 720f, true).film(16f / 9)
-        // (its last stretch melts into the lyrics' ground, as a cover's does)
+        // (all of it, from side to side, and nothing of it beyond)
         look("video_beside", 0.6f) { b ->
-            val row = (at.w * 0.6f).toInt().rangeTo(at.w.toInt() + 12).map { b.colour(it.toFloat(), at.top + 60f).green }
-            assertTrue("$row", row.first() > 200 && row.last() < 120 && row.zipWithNext().all { (l, r) -> l - r < 8 })
+            for (x in listOf(at.left + 4, at.left + at.w - 4)) assertTrue("cut at $x", b.colour(x, at.top + 60f).green())
+            assertFalse("on under the lyrics", b.colour(at.left + at.w + 6, at.top + 60f).green())
         }
-        shown()[0].let { near("left", at.left, it.left); near("top", at.top, it.top); near("width", at.w, it.width); near("height", at.h, it.height); near("the pane's width", card.width + 32f, it.width) }
-        assertEquals(card, find(TAG_CARD_PLAYER)); assertEquals(words, find(TAG_LYRICS))
+        shown()[0].let { near("left", at.left, it.left); near("top", at.top, it.top); near("width", at.w, it.width); near("height", at.h, it.height); near("the cover's width", WholeSpot(1280f, 720f, true).cover, it.width) }
+        assertEquals(card, find(TAG_WHOLE_ROW)); assertEquals(words, find(TAG_LYRICS))
         assertTrue("a sung line beside the lyrics", findAll(TAG_SUNG).isEmpty())
         // (fetched and drawn no larger than it stands)
         assertTrue("${film.wants}", film.wants.all { it.width <= at.w + 1 && it.height <= at.h + 1 })
         film.sizes.last().let { near("drawn wide", at.w, it.first.toFloat(), 2f); near("drawn high", at.h, it.second.toFloat(), 2f) }
-        // with the lyrics shut it fills the window, and the card is where it is without a video
+        // with the lyrics shut it fills the window, and the row is where it is without a video
         alone()
         until("it does not grow") { shown().size == 1 && shown()[0].width > 1190f }
         look("video_alone", 0.6f) {}
         val large = WholeSpot(1280f, 720f, false).film(16f / 9)
         shown()[0].let { near("width", large.w, it.width); near("top", 44f, it.top); near("foot", 720f, it.bottom) }
-        val middle = find(TAG_CARD_PLAYER)
+        val middle = find(TAG_WHOLE_ROW)
         near("middle", 640f, middle.center.x)
         ui { videos.show(false) }
         until("it does not go") { shown().isEmpty() }
-        assertEquals(middle, find(TAG_CARD_PLAYER))
+        assertEquals(middle, find(TAG_WHOLE_ROW))
     }
 
     @Test fun `in the panel it stands whole in the cover's place, and nothing below it moves`() {
@@ -183,7 +182,7 @@ class SongVideoTest : SongVideoRig() {
         until("no video") { moves() }
         go(0.6f)
         val at = shown()[0]
-        near("middle", panel.center.x, at.center.x); assertTrue("$at in $panel", at.width in panel.width * 0.8f..panel.width - 23f); near("whole", at.width * 9 / 16, at.height)
+        near("middle", panel.center.x, at.center.x); assertTrue("$at in $panel", at.width in panel.width * 0.8f..panel.width - 15f); near("whole", at.width * 9 / 16, at.height)
         assertEquals(name, name()); assertEquals(chip, find(TAG_VIDEO_CHIP))
         // (its mirror over and under it, of its still picture)
         look("video_panel", 0.034f) { b -> for (y in listOf(at.top - 12f, at.bottom + 12f)) b.colour(at.center.x, y).let { assertTrue("$it at $y", it.red > 120 && it.green < 60) } }
@@ -247,7 +246,7 @@ class SongVideoTest : SongVideoRig() {
 /** What lies over a video that fills the window: there while somebody is, read on glass, gone with nobody at the mouse. */
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
 class SongVideoRestTest : SongVideoRig() {
-    @Test fun `with nobody at the mouse the card goes, and it is back at the first touch of anything`() {
+    @Test fun `with nobody at the mouse the row goes, and it is back at the first touch of anything`() {
         start(words = true)
         ui { videos.show(true) }
         alone()
@@ -258,11 +257,11 @@ class SongVideoRestTest : SongVideoRig() {
         mouse(PointerEventType.Move, 300f, 300f)
         look("video_line", 0.5f) {}
         assertTrue(card())
-        val card = find(TAG_CARD_PLAYER)
-        find(TAG_SUNG).let { near("over the card", card.top - 10f, it.bottom); near("at its left", card.left, it.left); assertTrue(it.right <= card.right + 0.5f) }
+        val card = find(TAG_WHOLE_ROW)
+        find(TAG_SUNG).let { near("over the row", card.top, it.bottom); near("in the middle", 640f, it.center.x) }
         until("it stays") { !card() }
         look("video_still", 0.5f) {}
-        near("the line does not come down", card.bottom, find(TAG_SUNG).bottom)
+        near("the line does not come down", card.bottom - 20f, find(TAG_SUNG).bottom)
         // the mouse, a key, a finger
         for (wake in listOf<() -> Unit>({ mouse(PointerEventType.Move, 320f, 300f) }, { key(Key.ShiftLeft) }, { tap(300f, 200f) })) {
             wake()
@@ -288,7 +287,7 @@ class SongVideoRestTest : SongVideoRig() {
         stays("gone while the song stands")
         play("v1")
         look("video_held", 0.3f) {}
-        val card = find(TAG_CARD_PLAYER)
+        val card = find(TAG_WHOLE_ROW)
         findAll(words = app.getString(R.string.pc_more)).first { it.center.y in card.top..card.bottom }.center.let { click(it.x, it.y) }
         until("no menu") { menus.open }
         stays("gone from under its menu")
@@ -339,7 +338,7 @@ class SongVideoFullTest : SongVideoRig() {
         until("no video") { shown().size == 1 && film.sizes.isNotEmpty() }
         // (come in whole: while it fades in, its glass does too, and may be one picture behind)
         go(0.6f)
-        val card: Rect = find(TAG_CARD_PLAYER)
+        val card: Rect = find(TAG_WHOLE_ROW)
         val seen = List(80) { ui { app.shortcuts.heard() }; look("video_glass", 0.034f) { b -> b.colour(200f, 300f).green to b.colour(card.right - 30f, card.bottom - 8f).green } }
         val light = seen.filter { it.first > 200 }.map { it.second }; val night = seen.filter { it.first < 40 }.map { it.second }
         assertTrue("$seen", light.size > 5 && night.size > 5)
@@ -347,7 +346,7 @@ class SongVideoFullTest : SongVideoRig() {
         assertTrue("$seen", light.all { it in 40..110 } && night.all { it < 25 })
     }
 
-    @Test fun `soft words are read on both glasses over a white video, a white cover and a yellow one`() {
+    @Test fun `soft words are read in the row, over and under a white video, a white cover and a yellow one`() {
         for ((name, c) in listOf("white" to Color.WHITE, "yellow" to Color(255, 235, 40))) {
             val still = BufferedImage(1280, 720, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = c; fillRect(0, 0, 1280, 720); dispose() } }
             film = FakeFilm(app, 1280, 720, still, FakeFilm.of(c.rgb))
@@ -357,14 +356,13 @@ class SongVideoFullTest : SongVideoRig() {
                 play(id)
                 until("no cover") { app.art.ready.value[app.store.value.track!!.id]?.sheet != null }
                 if (id[0] == 'v') until("no video") { shown().size == 1 && film.sizes.isNotEmpty() } else until("the video stays") { shown().isEmpty() }
-                for (f in listOf(CardFace.GLASS, CardFace.GLOW)) {
-                    ui { CardFace.set(app.prefs, f) }
-                    val read = look("video_glass_${id}_${f.key}", 0.8f) { softest(it, find(TAG_CARD_PLAYER)) }
-                    println("glass: $id $f $read")
-                    assertTrue("$id, $f: $read", read >= 4.5)
+                for (tab in listOf(PanelTab.LYRICS, null)) {
+                    ui { if (app.shell.wholeTab != tab) app.shell.wholeShow(PanelTab.LYRICS) }
+                    val read = look("video_read_${id}_$tab", 1.2f) { softest(it, find(TAG_WHOLE_ROW)) }
+                    assertTrue("$id beside $tab: $read", read >= 4.5)
                 }
+                ui { if (app.shell.wholeTab == null) app.shell.wholeShow(PanelTab.LYRICS) }
             }
         }
-        ui { CardFace.set(app.prefs, CardFace.GLASS) }
     }
 }

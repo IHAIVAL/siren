@@ -1,13 +1,22 @@
 package com.oneuibook.siren.next.desktop
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.Density
+import com.oneuibook.siren.next.browse.LocalDesk
 import com.oneuibook.siren.next.desktop.design.Motion
+import com.oneuibook.siren.next.desktop.design.Segments
 import com.oneuibook.siren.next.desktop.design.TAG_RAISED
 import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_PAGE
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
 import java.awt.EventQueue
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -92,17 +101,29 @@ class PcMotionTest : PcWindowRig() {
         assertNull(app.shell.pageStep.old)
     }
 
-    @Test fun `what is raised under the picked tab glides there and not past it`() {
-        open(PanelTab.NOW); pass(0.5f)
+    @Test fun `what is raised under the picked name glides there and not past it`() {
+        var now by mutableStateOf(0)
+        EventQueue.invokeAndWait {
+            scene.close()
+            scene = ImageComposeScene(600, 200, Density(1f), coroutineContext = Dispatchers.Main) { CompositionLocalProvider(LocalDesk provides app.desk) { Segments(listOf(0 to "a", 1 to "b", 2 to "c"), now) {} } }
+        }
+        pass(0.3f)
         val from = find(TAG_RAISED)
-        open(PanelTab.QUEUE)
+        EventQueue.invokeAndWait { now = 2 }
         val way = film(Times.TAB + 4 * FRAME) { find(TAG_RAISED).left }
         assertTrue("$way", way.rises() && way.distinct().size > 5)
         assertEquals(from.left + 2 * from.width, way.last(), 1.5f)
-        open(PanelTab.LYRICS)
+        EventQueue.invokeAndWait { now = 1 }
         val back = film(Times.TAB + 4 * FRAME) { find(TAG_RAISED).left }
         assertTrue("$back", back.falls())
         assertEquals(from.left + from.width, back.last(), 1.5f)
+        Motion.on = false
+        EventQueue.invokeAndWait { now = 2 }; frame(FRAME)
+        assertEquals("with the animations off at once", from.left + 2 * from.width, find(TAG_RAISED).left, 1.5f)
+    }
+
+    @Test fun `the panel has no row of names over what it holds`() {
+        for (t in PanelTab.entries) { open(t); pass(0.4f); assertTrue("$t", findAll(TAG_RAISED).isEmpty()) }
     }
 
     @Test fun `with Windows' animations off everything is there in the next picture`() {
@@ -113,15 +134,13 @@ class PcMotionTest : PcWindowRig() {
         assertEquals(1280f - GAP - app.shell.panelW, panel()!!.left)
         assertEquals(panel()!!.left - GAP, page().right)
         assertNull(app.shell.pageStep.old)
-        val first = find(TAG_RAISED)
         val words = parts(TAG_PANEL)
         open(PanelTab.QUEUE); frame(FRAME)
-        assertEquals(first.left + 2 * first.width, find(TAG_RAISED).left, 1.5f)
         val queue = parts(TAG_PANEL)
         film(10 * FRAME) { assertEquals(queue, parts(TAG_PANEL)) }
         open(PanelTab.INFO); frame(FRAME)
         val info = parts(TAG_PANEL)
-        assertTrue("$info", info != queue && findAll(TAG_RAISED).isEmpty())
+        assertTrue("$info", info != queue)
         film(10 * FRAME) { assertEquals(info, parts(TAG_PANEL)) }
         open(PanelTab.NOW); frame(FRAME)
         assertEquals(words, parts(TAG_PANEL))
@@ -139,7 +158,6 @@ class PcMotionTest : PcWindowRig() {
         pass(0.5f)
         assertEquals(queue, parts(TAG_PANEL))
         open(PanelTab.INFO); film(Times.TAB + 6 * FRAME) {}
-        assertTrue(findAll(TAG_RAISED).isEmpty())
         open(PanelTab.NOW); film(Times.TAB + 6 * FRAME) {}
         assertEquals(now, parts(TAG_PANEL).map { it.first })
     }

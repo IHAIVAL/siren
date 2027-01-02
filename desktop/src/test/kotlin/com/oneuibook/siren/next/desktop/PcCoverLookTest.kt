@@ -45,13 +45,10 @@ class PcCoverLookTest : PcWindowRig() {
 
     /** The cover in the panel, or over the whole window. */
     private fun cover(whole: Boolean): Rect {
-        if (whole) return find(TAG_WHOLE).let { w -> WholeSpot(w.width, w.height, app.shell.wholeTab != null).print.box.let { Rect(it.l, it.t, it.r, it.b).translate(w.topLeft) } }
+        if (whole) return find(TAG_WHOLE).let { w -> WholeSpot(w.width, w.height, app.shell.wholeTab != null).square.box.let { Rect(it.l, it.t, it.r, it.b).translate(w.topLeft) } }
         val p = find(TAG_PANEL)
         return findAll(words = str(R.string.pc_whole)).first { p.contains(it.center) && it.width > 100f && abs(it.width - it.height) < 2f }
     }
-    /** Where the full cover stands: over the whole window it is larger than a record there. */
-    private fun fullCover(whole: Boolean): Rect =
-        if (!whole) cover(false) else find(TAG_WHOLE).let { w -> WholeSpot(w.width, w.height, app.shell.wholeTab != null).square.box.let { Rect(it.l, it.t, it.r, it.b).translate(w.topLeft) } }
     private fun Bitmap.at(r: Rect, x: Float, y: Float) = getColor((r.left + r.width * x).toInt(), (r.top + r.height * y).toInt())
     private fun apart(a: Int, b: Int) = (0..16 step 8).maxOf { abs((a shr it and 255) - (b shr it and 255)) }
     private fun grey(c: Int) = (c shr 16 and 255).let { r -> maxOf(abs(r - (c shr 8 and 255)), abs(r - (c and 255))) }
@@ -62,12 +59,10 @@ class PcCoverLookTest : PcWindowRig() {
             ui { app.shell.whole(whole) }
             val full = shot("look_full_$whole", 1.5f)
             val c = cover(whole)
-            val f = fullCover(whole)
+            val f = c
             wear(CoverLook.LP)
             val lp = shot("look_lp_$whole", 1.5f)
-            // (beside the lyrics the full cover's last stretch is melted: its right corners are looked at before that, and over the card)
-            val (r, b) = if (whole) 0.72f to 0.8f else 0.98f to 0.98f
-            for ((x, y) in listOf(0.02f to 0.02f, r to 0.02f, 0.02f to 0.98f, r to b)) assertTrue("no cover at $x, $y, whole $whole", apart(full.at(f, x, y), lp.at(f, x, y)) > 12)
+            for ((x, y) in listOf(0.03f to 0.03f, 0.97f to 0.03f, 0.03f to 0.97f, 0.97f to 0.97f)) assertTrue("no cover at $x, $y, whole $whole", apart(full.at(f, x, y), lp.at(f, x, y)) > 12)
             // (between the label and the edge of a record 0.94 of the place wide, as in the picture it was picked by)
             for ((x, y) in listOf(0.27f, 0.45f).flatMap { listOf(0.5f + it to 0.5f, 0.5f - it to 0.5f, 0.5f to 0.5f + it, 0.5f to 0.5f - it) }) lp.at(c, x, y).let { p -> assertTrue("black at $x, $y: ${Integer.toHexString(p)}", (p shr 16 and 255) < 90 && grey(p) < 9) }
             assertTrue("the cover in its middle: ${Integer.toHexString(lp.at(c, 0.38f, 0.5f))}", grey(lp.at(c, 0.38f, 0.5f)) > 40 && lp.at(c, 0.5f, 0.45f) and 0xFFFFFF == 0xFFFFFF)
@@ -77,7 +72,7 @@ class PcCoverLookTest : PcWindowRig() {
             for ((x, y) in listOf(0.129f to 0.5f, 0.871f to 0.5f, 0.5f to 0.5f + 0.786f * 0.55f)) assertTrue("paper at $x, $y: ${Integer.toHexString(frame.at(c, x, y))}", apart(0xF8F6F1, frame.at(c, x, y) and 0xFFFFFF) < 6)
             if (!whole) {
                 val bar = find(TAG_BAR)
-                val (l, r) = bar.left.toInt() to (bar.left + 76f).toInt()
+                val (l, r) = bar.left.toInt() to (bar.left + 100f).toInt()
                 val moved = (l until r step 2).sumOf { x -> (bar.top.toInt() until bar.bottom.toInt() step 2).count { y -> apart(full.getColor(x, y), frame.getColor(x, y)) > 2 || apart(full.getColor(x, y), lp.getColor(x, y)) > 2 } }
                 assertEquals("the bar's cover", 0, moved)
             }

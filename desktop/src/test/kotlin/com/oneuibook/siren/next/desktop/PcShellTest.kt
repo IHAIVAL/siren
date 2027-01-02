@@ -20,8 +20,9 @@ import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.desktop.shell.ShellState
 import com.oneuibook.siren.next.desktop.shell.TAG_ACCOUNT
 import com.oneuibook.siren.next.desktop.shell.TAG_BAR
-import com.oneuibook.siren.next.desktop.shell.TAG_CARD_PLAYER
+import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE_ROW
 import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
+import com.oneuibook.siren.next.desktop.shell.TAG_FACE
 import com.oneuibook.siren.next.desktop.shell.TAG_LYRICS
 import com.oneuibook.siren.next.desktop.shell.TAG_PAGE
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
@@ -31,6 +32,7 @@ import com.oneuibook.siren.next.desktop.shell.TAG_SIDE
 import com.oneuibook.siren.next.desktop.shell.TAG_TOP
 import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE
 import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE_CLOSE
+import com.oneuibook.siren.next.desktop.shell.WholeSpot
 import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsStore
@@ -110,7 +112,9 @@ class PcShellTest : PcWindowRig() {
         val panel = find(TAG_PANEL)
         // (the cover fills the panel's width)
         assertTrue(colours(b, panel.left.toInt(), panel.right.toInt()) > 200)
-        assertTrue(parts(TAG_PANEL).any { it.first == "노래 7" })
+        assertTrue(parts(TAG_PANEL).any { it.first == "노래 6" })
+        // (user 2027-01-02 "아래 다음 대기도 필요 없고": what comes next is the queue's alone)
+        assertFalse(parts(TAG_PANEL).any { it.first == "노래 7" })
         press(words = "오른쪽 패널")
         shot("player_panel_shut")
         assertFalse(there(TAG_PANEL))
@@ -234,7 +238,7 @@ class PcShellTest : PcWindowRig() {
             assertTrue(name, colours(shot(name, 1.2f)) > 60)
             val window = Rect(0f, 0f, w.toFloat(), h.toFloat())
             val bar = find(TAG_BAR); val page = find(TAG_PAGE); val top = find(TAG_TOP)
-            assertEquals("$name: $bar", h.toFloat() - Sizes.GAP, bar.bottom, 0.5f)
+            assertEquals("$name: $bar", Rect(0f, h - 104f, w.toFloat(), h.toFloat()), bar)
             assertTrue("$name: $page over $bar", page.bottom <= bar.top && page.top >= top.bottom)
             assertTrue("$name: ${page.width}", page.width >= if (open != null && w >= ShellState.BESIDE) 480f else 600f)
             if (open != null) find(TAG_PANEL).let { p ->
@@ -264,7 +268,7 @@ class PcShellTest : PcWindowRig() {
         } finally { EventQueue.invokeAndWait { Fonts.setScale(app.prefs, 100) } }
     }
 
-    @Test fun `the lyrics and the queue open in the panel, and shut by the same button`() {
+    @Test fun `the lyrics and the queue open in the panel, and the same button goes back to what plays`() {
         songs(); sing(); play()
         shot("panel_before", 1f)
         press(words = "가사")
@@ -279,24 +283,29 @@ class PcShellTest : PcWindowRig() {
         assertEquals(PanelTab.QUEUE, ShellState(app.prefs).panel)
         val at = findAll(words = "대기열").first { find(TAG_TOP).contains(it.center) }
         click(at.center.x, at.center.y)
+        shot("panel_back", 0.8f)
+        assertEquals(PanelTab.NOW, app.shell.panel)
+        assertTrue(there(TAG_FACE) && !there(TAG_QUEUE))
+        EventQueue.invokeAndWait { app.shell.panel() }
         shot("panel_shut", 0.8f)
         assertNull(app.shell.panel)
         assertFalse(there(TAG_PANEL))
     }
 
-    @Test fun `the whole window has its controls on a card under the cover, nothing along its foot, and ways out`() {
+    @Test fun `the whole window has its controls in a row along its foot, nothing over the cover, and ways out`() {
         songs(); sing(); play()
         shot("whole_before", 1f)
         press(words = "창 전체로 보기")
         shot("whole", 2f)
         assertTrue(app.shell.whole)
-        val card = find(TAG_CARD_PLAYER)
-        // (user 12-24 "아래에 깔지말고 왼쪽으로 보내야")
-        assertTrue("$card", card.right < 640f && card.left >= 0f && card.bottom <= 720f)
-        assertFalse("a bar along the foot", there(TAG_BAR))
+        val card = find(TAG_WHOLE_ROW)
+        // (user 2027-01-02 "대충 앨범 전체가 보이고 크고": all of the cover, and the row under it)
+        assertEquals(Rect(0f, 596f, 1280f, 720f), card)
+        assertTrue(WholeSpot(1280f, 720f, true).face.let { it.top + it.h } <= card.top - 19f)
+        assertFalse("the window's own bar too", there(TAG_BAR))
         assertFalse("the page is still there for the keyboard", there(TAG_PAGE))
-        // (the keyboard goes through the card, not through what lies under it: its artist, the quality beside them, ♡, and ⋯ opens the song's menu)
-        repeat(4) { key(Key.Tab) }
+        // (the keyboard goes through the row, not through what lies under it: its title, ♡, and ⋯ opens the song's menu)
+        repeat(3) { key(Key.Tab) }
         key(Key.Enter)
         shot("whole_keys", 0.6f)
         assertTrue((menus.shown as MenuHost.Pop).anchor.let { card.contains(it.center) })
@@ -304,17 +313,17 @@ class PcShellTest : PcWindowRig() {
         shot("whole_keys_shut", 0.6f)
         assertTrue(app.shell.whole)
         val lyrics = find(TAG_LYRICS)
-        assertTrue("$lyrics beside $card", lyrics.left >= card.right)
-        assertTrue("${parts(TAG_CARD_PLAYER)}", parts(TAG_CARD_PLAYER).map { it.first }.containsAll(listOf("노래 6", "재생 위치", "음량", "이 PC")))
+        assertTrue("$lyrics over $card", lyrics.bottom <= card.top - 19f && lyrics.left >= WholeSpot(1280f, 720f, true).square.let { it.left + it.w })
+        assertTrue("${parts(TAG_WHOLE_ROW)}", parts(TAG_WHOLE_ROW).map { it.first }.containsAll(listOf("노래 6", "재생 위치", "음량", "이 PC")))
         // (the queue in the lyrics' place, then neither: the cover in the middle)
-        fun on(name: String) = findAll(words = name).first { find(TAG_CARD_PLAYER).contains(it.center) }.center.let { click(it.x, it.y) }
+        fun on(name: String) = findAll(words = name).first { find(TAG_WHOLE_ROW).contains(it.center) }.center.let { click(it.x, it.y) }
         on("대기열")
         shot("whole_queue", 1f)
         assertTrue(there(TAG_QUEUE) && !there(TAG_LYRICS))
         on("대기열")
         shot("whole_alone", 1f)
         assertFalse(there(TAG_QUEUE) || there(TAG_LYRICS))
-        assertEquals(640f, find(TAG_CARD_PLAYER).center.x, 2f)
+        assertEquals(640f, find(TAG_WHOLE_ROW).center.x, 2f)
         press(TAG_WHOLE_CLOSE)
         shot("whole_left", 1f)
         assertFalse(app.shell.whole || there(TAG_WHOLE))

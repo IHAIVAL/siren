@@ -7,7 +7,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_BAR
-import com.oneuibook.siren.next.desktop.shell.TAG_CARD_PLAYER
+import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE_ROW
 import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
 import com.oneuibook.siren.next.desktop.shell.TAG_MINI_BUTTON
 import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
@@ -120,7 +120,7 @@ class PlayBarTest : PcWindowRig() {
         } finally { ui { Fonts.setScale(app.prefs, 100) } }
     }
 
-    @Test fun `the card over the whole window has the figures too, whatever device plays`() {
+    @Test fun `the row over the whole window has the figures too, whatever device plays`() {
         for (out in listOf(phone, OutputDevice.THIS_PHONE, phone.copy(name = "승원의 갤럭시 북4 프로 360 (거실)"))) {
             plays(lossless, out)
             ui { app.shell.whole(true) }
@@ -128,10 +128,10 @@ class PlayBarTest : PcWindowRig() {
                 size(w, h)
                 shot("card_${out.name.length}_$w", 0.8f)
                 val what = "$w ${out.name}"
-                val card = find(TAG_CARD_PLAYER); val all = parts(TAG_CARD_PLAYER)
+                val card = find(TAG_WHOLE_ROW); val all = parts(TAG_WHOLE_ROW)
                 val said = all.filter { "FLAC" in it.first }
                 assertEquals(what, listOf("FLAC 24bit/44.1kHz"), said.map { it.first })
-                assertTrue("$what: $all", all.all { it.second.left >= card.left && it.second.right <= card.right && it.second.bottom <= card.bottom })
+                assertTrue("$what: $all", all.all { it.second.left >= card.left && it.second.right <= card.right && it.second.top >= card.top && it.second.bottom <= card.bottom })
                 for ((i, a) in all.withIndex()) for (b in all.drop(i + 1)) a.second.intersect(b.second).let { x -> assertFalse("$what: $a over $b", x.width > 1f && x.height > 1f) }
             }
             ui { app.shell.whole(false) }
@@ -169,7 +169,7 @@ class PlayBarTest : PcWindowRig() {
                 assertTrue(findAll(TAG_PANEL).isNotEmpty())
                 button().center.let { click(it.x, it.y) }
                 shot("bar_tabs_$w", 0.5f)
-                assertNull(app.shell.panel)
+                assertEquals(PanelTab.NOW, app.shell.panel)
             }
         }
     }
