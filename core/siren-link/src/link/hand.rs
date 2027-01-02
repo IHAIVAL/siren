@@ -2,7 +2,7 @@
 
 use super::{
     Desk, Due, GOT_MS, HEAR_EVERY_MS, Handing, LOOK_AGAIN_MS, MOVE_MS, Note, QUIET_MS, Remote, START_MS,
-    STATE_EVERY_MS, STATE_SOON_MS, Sent, Starting, TAKEN, named, new_id, one_of,
+    STATE_EVERY_MS, STATE_SOON_MS, Sent, Starting, TAKEN, WENT_ON_MS, WentOn, named, new_id, one_of,
 };
 use crate::find::{self, AHEAD, Found, Row, Rows, Sought};
 use crate::here::{Play, Press, Queue};
@@ -173,6 +173,7 @@ impl Desk {
 
     /// `h.to` has the song: nothing plays here any more. This device becomes its remote when the song was handed over here.
     fn handed(&mut self, h: Handing) {
+        self.went_on = None;
         self.me.here.empty();
         // (the remotes of this device follow the song there)
         for w in std::mem::take(&mut self.watchers) {
@@ -317,6 +318,7 @@ impl Desk {
             "shuffle" => Press::Shuffle,
             "repeat" => Press::Repeat,
             "jump" => return self.jump(arg as i32),
+            "yield" if self.sounds_here() => Press::Toggle,
             "back" => {
                 // (handed over as any song: this device is empty once the other answers)
                 if let Some(to) = self.peer(&from.id) {
@@ -379,6 +381,7 @@ impl Desk {
     // ---- starting a session here
 
     fn start_here(&mut self, s: Session) {
+        self.went_on = None;
         self.turn += 1;
         self.sought.clear();
         if s.owner == Owner::Spotify {
@@ -599,6 +602,7 @@ impl Desk {
 
     /// A remote plays nothing itself and has nothing waiting to play: it has the other device's view and its buttons.
     fn begin_remote(&mut self, to: Peer, s: Option<Session>) {
+        self.went_on = None;
         // (a song still looked for here is not to start over there)
         self.turn += 1;
         self.sought.clear();
@@ -708,6 +712,7 @@ impl Desk {
     }
 
     fn press(&mut self, button: &str, arg: i64) {
+        self.remote_again();
         let Some(r) = &self.remote else { return };
         if r.lost {
             if button == "toggle" {
@@ -778,7 +783,7 @@ impl Desk {
         let id = r.peer.id.clone();
         if r.lost {
             if to.id == id {
-                // (it is in the list again and was picked by hand: never by itself)
+                // (it is in the list again but has no song, else this were its remote already: picked by hand, it is)
                 self.begin_remote(to, None);
             } else if let Some(s) = r.last.as_ref().map(|s| s.moved_to(self.me.shell.wall())) {
                 self.end_remote(false);
@@ -833,8 +838,50 @@ impl Desk {
         self.me.shell.say(Note::Lost(name));
     }
 
+    /// The device that was lost is in reach again and has a song: this one is its remote again, as if picked in the list.
+    /// Nothing starts or stops by that on either of them.
+    pub(super) fn remote_again(&mut self) {
+        let lost = self.remote.as_ref().filter(|r| r.lost);
+        let back = lost.and_then(|r| self.peer(&r.peer.id));
+        if let Some(p) = back.filter(|p| !p.title.is_empty()) {
+            self.begin_remote(p, None);
+        }
+    }
+
+    /// `id`, which this device may be the remote of, has a new way here: it took this one for gone if its end of the old way
+    /// closed, and then says nothing of its song any more.
+    pub(super) fn watch_again(&mut self, id: &str) {
+        if self.remote.as_ref().is_some_and(|r| !r.lost && r.peer.id == id) {
+            self.talk(|h, now| h.watch(id, true, now));
+        }
+    }
+
+    /// The device whose song the user went on with here is back: still at that song, it is told to stop, so that not both
+    /// sound. Only the first time it is seen: what its user starts there later is meant.
+    pub(super) fn quiet_there(&mut self) {
+        let Some(w) = self.went_on.take_if(|w| self.peers.iter().any(|p| p.id == w.from)) else {
+            return;
+        };
+        let soon = self.me.shell.clock() - w.at <= WENT_ON_MS;
+        let same = self.peer(&w.from).is_some_and(|p| p.playing && p.title == w.title);
+        if soon && same && self.sounds_here() {
+            self.talk(|h, now| h.cmd(&w.from, "yield", 0, now));
+        }
+    }
+
+    /// What plays is this device's own sound, not another one's shown here.
+    fn sounds_here(&self) -> bool {
+        self.remote.is_none() && self.me.store.with(|s| s.playback.playing && !s.output.remote())
+    }
+
     /// What was last heard plays here.
     pub(super) fn resume_here(&mut self) {
+        let left = self.remote.as_ref().filter(|r| !r.peer.title.is_empty());
+        let went_on = left.filter(|r| self.peer(&r.peer.id).is_none()).map(|r| WentOn {
+            from: r.peer.id.clone(),
+            title: r.peer.title.clone(),
+            at: self.me.shell.clock(),
+        });
         let last = self.remote.as_ref().and_then(|r| r.last.as_ref());
         let s = last.map(|s| Session {
             at_ms: 0,
@@ -844,6 +891,7 @@ impl Desk {
         self.end_remote(false);
         if let Some(s) = s {
             self.start_here(s);
+            self.went_on = went_on;
         }
     }
 

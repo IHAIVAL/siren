@@ -437,7 +437,7 @@ impl Talk {
                 json!(["sent", name(w), m])
             }
             Out::Close(w) => json!(["close", name(w)]),
-            Out::Peers => return None,
+            Out::Peers | Out::NewWay(_) => return None,
             Out::Heard(h) => match *h {
                 Heard::Take {
                     from,

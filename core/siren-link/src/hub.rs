@@ -33,6 +33,9 @@ pub enum Out {
     Close(Way),
     /// The devices in reach are others now, or say something else of themselves.
     Peers,
+    /// The way to this device is a new one, maybe in place of one that only this end still had: what it was told before may be
+    /// forgotten there.
+    NewWay(String),
     Heard(Box<Heard>),
 }
 
@@ -314,6 +317,7 @@ impl Hub {
             for old in self.lines.extract_if(.., |l| l.way != way && l.is_to(&id)) {
                 self.out.push(Out::Close(old.way));
             }
+            self.out.push(Out::NewWay(id));
         }
         self.publish();
     }

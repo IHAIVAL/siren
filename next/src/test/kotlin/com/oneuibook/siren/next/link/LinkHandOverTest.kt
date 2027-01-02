@@ -210,7 +210,40 @@ class LinkHandOverTest {
         a.link.remote.end(false)
     }
 
-    /** 12-23: the phone comes back after it was lost: nothing changes here by itself; picked in the list, it is controlled again. */
+    /**
+     * 01-02 (the spec's 8.1, 13.1): the phone's Wi-Fi was away for half a minute while it played on. Back in reach it is controlled
+     * again without a touch: until now this device showed the song of then for ever, and ▶ played it here beside the phone's.
+     */
+    @Test fun aLostDeviceThatComesBackWithASongIsControlledAgainByItself() {
+        val a = app
+        val others = OldSirens(a)
+        val playing = LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)),
+            positionMs = 30_000, playing = true, atMs = System.currentTimeMillis())
+        val remote = a.link.remote
+        others.device("foldfold01", "Z Fold6", "FOLDABLE", title = "Idol").apply { shows(playing); leave() }
+        assertTrue(remote.lost)
+        remote.leftSeen()
+
+        val back = others.device("foldfold01", "Z Fold6", "FOLDABLE", title = "群青")
+        assertFalse(remote.lost)
+        assertTrue(remote.on)
+        assertFalse("its player is not told to close again", remote.left.value)
+        assertTrue("it is asked what it plays: " + back.log, back.log.contains("watch true"))
+        back.says(playing.copy(songs = listOf(LinkSong("ytm", "bbcdefghijk", "群青", "YOASOBI", durationMs = 248_000))))
+        assertEquals("群青", a.store.value.track!!.title)
+        assertTrue(a.store.value.playback.playing)
+        a.play.toggle()
+        others.pump()
+        assertEquals("▶ goes there", "cmd toggle", back.log.last())
+        assertTrue("and plays nothing here", remote.on && !a.mixed.isActive && !a.local.owns)
+        assertTrue("no song is sent to it", back.log.none { it.startsWith("take") })
+        remote.end(false)
+    }
+
+    /**
+     * 12-23: the phone comes back after it was lost. Without a song (the app was closed there), nothing changes here by itself;
+     * picked in the list, it is controlled again.
+     */
     @Test fun aLostDevicePickedAgainInTheListIsControlledAgain() {
         val a = app
         val others = OldSirens(a)
@@ -222,7 +255,7 @@ class LinkHandOverTest {
         fold.leave()
         assertTrue(remote.lost)
 
-        val back = others.device("foldfold01", "Z Fold6", "FOLDABLE", title = "群青")
+        val back = others.device("foldfold01", "Z Fold6", "FOLDABLE")
         assertTrue("not by itself", remote.lost)
         assertFalse(a.store.value.playback.playing)
         assertFalse(back.log.contains("watch true"))

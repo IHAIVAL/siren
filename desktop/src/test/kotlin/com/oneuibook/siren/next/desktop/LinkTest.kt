@@ -85,8 +85,8 @@ class LinkTest : TwoSirens() {
         until("paused there") { !desk.store.value.playback.playing }
     }
 
-    /** As on the phone (user 12-23 "탭이 안꺼짐?"): a remote whose device went away says so and stays off it until it is picked again. */
-    @Test fun `a cut connection is made again, the remote waits to be picked again, and play goes on here when the other stays away`() {
+    /** As on the phone (user 12-23 "탭이 안꺼짐?"): a remote whose device went away says so, and is its remote again once it is back (the spec of 01-02). */
+    @Test fun `a cut connection is made again, the remote is one again by itself, and play goes on here when the other stays away`() {
         pair()
         desk.playFiles()
         until("its song is told here") { peer(laptop)?.title == "노래 1" }
@@ -98,7 +98,6 @@ class LinkTest : TwoSirens() {
         assertFalse("shown as standing still", laptop.store.value.playback.playing)
         until("another way was made", 40) { wifi.made > ways && peer(laptop) != null && peer(desk) != null }
         assertTrue("it never stopped there", desk.sounds && heard(desk))
-        ui { laptop.link.attach(peer(laptop)!!) }
         until("its remote again") { laptop.link.remote.on && !laptop.link.remote.lost && laptop.store.value.playback.playing }
         ui { laptop.toggle() }
         until("and driven") { !desk.store.value.playback.playing }

@@ -12,6 +12,7 @@
 //!  - `watch` "I am your remote now" (on), or no longer: the device playing sends `state` to its watchers.
 //!  - `state` the playing device's session as it is now, with `q`, the playing song's quality, once it is known.
 //!  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (a row of 이어서 재생), back.
+//!    And `yield`, of a device that lost this one and went on with its song: this one pauses what sounds here.
 //!    With `spotify` the button is for this device's own Spotify player, which the sender sees on Spotify Connect without
 //!    being a remote: it is pressed only while that player is what plays here. `arg` then says what is wanted, and a device
 //!    that is so already does nothing: toggle 1 plays, 2 paused; shuffle 1 on, 2 off; repeat 1 off, 2 all, 3 one; prev 1 the

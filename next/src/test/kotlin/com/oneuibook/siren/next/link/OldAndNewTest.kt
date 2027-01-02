@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.link
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.core.ffi.About
 import com.oneuibook.siren.next.core.ffi.Address
+import com.oneuibook.siren.next.core.ffi.Far
 import com.oneuibook.siren.next.core.ffi.LinkNote
 import com.oneuibook.siren.next.core.ffi.KeptFile
 import com.oneuibook.siren.next.core.ffi.LentFile
@@ -16,6 +17,8 @@ import com.oneuibook.siren.next.link.old.LinkCode
 import com.oneuibook.siren.next.link.old.LinkCrypto
 import com.oneuibook.siren.next.link.old.LinkHub
 import com.oneuibook.siren.next.link.old.LinkPair
+import com.oneuibook.siren.next.link.old.LinkSession
+import com.oneuibook.siren.next.link.old.LinkSong
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -148,9 +151,43 @@ class OldAndNewTest {
         assertNull(link.now().peers.firstOrNull { it.id == "aaaaaaaa1" })
     }
 
-    private inner class Old(id: String, name: String) {
+    /**
+     * The song of an old device, out of reach for a while, was gone on with here. Back and still playing it, it is told "yield", a
+     * button it does not know: it hears it, does nothing of it, and the two go on talking.
+     */
+    @Test fun anOldDeviceHearsAButtonItDoesNotKnowAndStaysInReach() {
+        secret = "23456789ABCDEFGHJKLM".toByteArray()
+        link.start()
+        val port = announced.getValue(Service.SIREN).second
+        fun there() = Old("aaaaaaaa1", "S20", title = "Idol").also { it.talk(Socket(InetAddress.getLoopbackAddress(), port)) }
+        val away = there()
+        until("in reach") { link.now().peers.size == 1 }
+        link.attach(link.now().peers.single())
+        until("watched") { away.heard.contains("watch true") }
+        away.hub.state("newnewnew1", LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)),
+            positionMs = 30_000, playing = true, atMs = System.currentTimeMillis()))
+        until("shown") { app.store.value.track?.title == "Idol" }
+        away.socket.close()
+        until("lost") { link.now().lost }
+        link.far(Far.Toggle)
+        until("it goes on here") { app.local.owns }
+        app.store.update { it.copy(playback = it.playback.copy(playing = true)) }
+
+        val back = there()
+        until("told") { back.heard.isNotEmpty() }
+        assertEquals(listOf("cmd yield"), back.heard)
+        link.attach(link.now().peers.single())
+        until("still talking") { back.heard.last() == "watch true" }
+        assertEquals(listOf("cmd yield", "watch true"), back.heard)
+        link.endRemote(false)
+    }
+
+    private inner class Old(id: String, name: String, title: String = "") : LinkHub.Listener {
+        val heard = ArrayList<String>()
+        override fun onWatch(from: OldPeer, on: Boolean) { heard += "watch $on" }
+        override fun onCmd(from: OldPeer, cmd: String, arg: Long) { heard += "cmd $cmd" }
         val hub = LinkHub(id, LinkCrypto(LinkCode.key("23456789ABCDEFGHJKLM"), LinkCode.group("23456789ABCDEFGHJKLM")), System::currentTimeMillis)
-            .also { it.me = OldPeer(id, name, "PHONE") }
+            .also { it.me = OldPeer(id, name, "PHONE", title = title, playing = title.isNotEmpty()); it.listener = this }
         lateinit var socket: Socket
 
         fun talk(s: Socket) {

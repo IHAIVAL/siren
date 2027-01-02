@@ -408,6 +408,17 @@ impl World {
         }
     }
 
+    /// It is on again: `a` and `b`, which were cut off, have a new way to each other, each with the link it had.
+    fn mend(&self, a: &Arc<Device>, b: &Arc<Device>) {
+        let way = self.ways.fetch_add(1, SeqCst) as Way;
+        for (x, y) in [(a, b), (b, a)] {
+            x.ways.lock().unwrap().push((way, Arc::downgrade(y)));
+        }
+        a.link().opened(way);
+        b.link().opened(way);
+        self.pump();
+    }
+
     fn pump(&self) {
         while let Some((to, way, frame)) = { self.frames.lock().unwrap().pop_front() } {
             if let Some(to) = to.upgrade() {
@@ -892,6 +903,186 @@ fn a_device_gone_without_a_word_is_shown_paused_and_goes_on_here() {
         None => 0,
     };
     assert!((60_000..=100_000).contains(&ms), "from where it was last heard: {ms}");
+}
+
+/// `a`, the remote of `b`, has lost it: the Wi-Fi of `b` went off while it played.
+fn lost(w: &World, a: &Arc<Device>, b: &Arc<Device>) {
+    handed(w, a, b);
+    w.pass(60_000, &[a, b]);
+    w.cut(b);
+    w.pass(QUIET_MS + 5_000, &[a, b]);
+    let now = a.link().now();
+    assert!(now.lost && !a.store.get().playback.playing);
+    a.link().left_seen();
+    a.log();
+    b.log();
+}
+
+/// What was started on `d`, or said there, since the last time.
+fn sounded(d: &Device) -> Vec<String> {
+    d.log().into_iter().filter(|l| l != "empty").collect()
+}
+
+#[test]
+fn a_lost_device_that_comes_back_is_controlled_again_by_itself() {
+    let (w, a, b, _) = three();
+    lost(&w, &a, &b);
+    // (it played on meanwhile, and is at the next song)
+    if let Queue::Phone { index, .. } = &mut *b.queue.lock().unwrap() {
+        *index = 1;
+    }
+    b.plays("ytm:bbcdefghijk", "群青", true);
+    w.mend(&a, &b);
+    w.pass(0, &[&a, &b]);
+    let now = a.link().now();
+    assert!(!now.lost && !now.left && a.link().is_remote());
+    assert_eq!(now.remote.unwrap().id, "tabtabtab1");
+    assert_eq!((&*a.title(), a.store.get().playback.playing), ("群青", true));
+
+    // what changes there shows here, for as long as before
+    b.store.update(|s| {
+        s.playback.position_ms = 90_000;
+        s.playback.seek_mark += 1;
+    });
+    b.link().state_changed();
+    w.pass(250, &[&a, &b]);
+    assert!(a.store.get().playback.position_ms >= 90_000);
+    w.pass(3 * QUIET_MS, &[&a, &b]);
+    assert!(!a.link().now().lost);
+
+    // and the buttons go there
+    a.link().far(Far::Toggle);
+    w.pump();
+    assert_eq!(b.log(), ["Toggle"]);
+    assert!(sounded(&a).is_empty(), "nothing plays here, and nothing is said");
+}
+
+/// Only the tablet took the phone for gone, which shows it paused and looks less often: the way comes back before the phone
+/// saw anything.
+#[test]
+fn a_remote_that_only_the_other_device_lost_goes_on_hearing_it() {
+    let (w, a, b, _) = three();
+    handed(&w, &a, &b);
+    a.link().far(Far::Toggle);
+    w.pump();
+    w.pass(1_000, &[&a, &b]);
+    assert!(!a.store.get().playback.playing);
+    let way = b.way_of(&a);
+    w.cut(&b);
+    b.link().closed(way);
+    w.mend(&a, &b);
+    assert!(a.link().is_remote() && !a.link().now().lost);
+
+    b.store.update(|s| s.playback.playing = true);
+    b.link().state_changed();
+    w.pass(250, &[&a, &b]);
+    assert!(a.store.get().playback.playing, "▶ pressed there shows here");
+    assert!(sounded(&a).is_empty());
+}
+
+#[test]
+fn a_device_back_with_no_song_stays_lost_and_play_goes_on_here() {
+    let (w, a, b, _) = three();
+    lost(&w, &a, &b);
+    *b.queue.lock().unwrap() = Queue::Spotify;
+    b.store.update(|s| {
+        s.track = None;
+        s.playback.playing = false;
+    });
+    b.link().state_changed();
+    w.mend(&a, &b);
+    w.pass(5_000, &[&a, &b]);
+    assert!(a.link().now().peers.iter().any(|p| p.id == "tabtabtab1"));
+    assert!(a.link().now().lost && a.link().is_remote());
+    assert_eq!(a.title(), "Idol");
+
+    a.link().far(Far::Toggle);
+    assert!(!a.link().is_remote());
+    a.until("it plays here", |a| !a.log.lock().unwrap().is_empty());
+    assert_eq!(a.log(), ["phone 0/2 None"]);
+    // (a song started there later is its user's own)
+    b.plays_phone();
+    w.pump();
+    assert!(b.log().is_empty());
+}
+
+/// The song was gone on with on the phone, and the tablet, which played on out of reach, is back.
+#[test]
+fn after_going_on_here_the_device_that_comes_back_is_told_to_stop() {
+    let went_on = |there: &dyn Fn(&Device), here: &dyn Fn(&Device)| {
+        let (w, a, b, c) = three();
+        lost(&w, &a, &b);
+        a.link().far(Far::Toggle);
+        a.until("it plays here", |a| !a.log.lock().unwrap().is_empty());
+        w.pass(0, &[&a, &b]);
+        there(&b);
+        here(&a);
+        b.log();
+        w.mend(&a, &b);
+        (w, a, b, c)
+    };
+    let (w, a, b, c) = went_on(&|_| {}, &|_| {});
+    assert_eq!(b.log(), ["Toggle"]);
+    assert!(!b.store.get().playback.playing && a.store.get().playback.playing);
+    assert!(!a.link().is_remote() && !b.link().is_remote());
+    // once: its user starts it again, and another device says something new of itself
+    b.link().far(Far::Toggle);
+    b.plays("ytm:abcdefghijk", "Idol", true);
+    c.plays("ytm:abcdefghijk", "Idol", true);
+    w.pass(60_000, &[&a, &b]);
+    assert!(b.log().is_empty() && b.store.get().playback.playing);
+
+    // paused there, or at another song; or nothing plays here any more
+    let pause = |d: &Device| {
+        d.store.update(|s| s.playback.playing = false);
+        d.link().state_changed();
+    };
+    let other = |d: &Device| d.plays("ytm:zzzdefghijk", "Lemon", true);
+    for (there, here) in [
+        (&pause as &dyn Fn(&Device), &(|_: &Device| {}) as &dyn Fn(&Device)),
+        (&other, &|_| {}),
+        (&|_| {}, &pause),
+    ] {
+        let (w, a, b, _) = went_on(there, here);
+        w.pass(1_000, &[&a, &b]);
+        assert!(b.log().is_empty());
+        // (nor later, when its user goes on with it there)
+        b.plays("ytm:abcdefghijk", "Idol", true);
+        a.plays("ytm:abcdefghijk", "Idol", true);
+        w.pass(1_000, &[&a, &b]);
+        assert!(b.log().is_empty());
+    }
+    // what is shown there plays on a speaker of Spotify's, which ▶ here may have moved it to
+    let (_, _, b, _) = went_on(&|b| b.store.update(|s| s.output.kind = OutputKind::Connect), &|_| {});
+    assert!(b.log().is_empty() && b.store.get().playback.playing);
+}
+
+#[test]
+fn what_was_gone_on_with_here_and_handed_on_stops_nothing() {
+    let (w, a, b, c) = three();
+    lost(&w, &a, &b);
+    a.link().far(Far::Toggle);
+    a.until("it plays here", |a| !a.log.lock().unwrap().is_empty());
+    a.link().hand(a.peer("foldfold01"));
+    w.pump();
+    c.until("the songs are found", |c| c.store.with(|s| s.track.is_some()));
+    w.pump();
+    b.log();
+    w.mend(&a, &b);
+    w.pass(1_000, &[&a, &b, &c]);
+    assert!(b.log().is_empty());
+    assert_eq!(a.link().now().remote.unwrap().id, "foldfold01");
+}
+
+#[test]
+fn an_ended_remote_is_not_taken_up_again() {
+    let (w, a, b, _) = three();
+    lost(&w, &a, &b);
+    a.link().end_remote(true);
+    w.mend(&a, &b);
+    w.pass(5_000, &[&a, &b]);
+    assert!(!a.link().is_remote() && !a.link().now().lost);
+    assert!(sounded(&a).is_empty() && b.log().is_empty());
 }
 
 #[test]

@@ -59,6 +59,8 @@ const PLACE_NEAR_MS: i64 = 1_000;
 const VOLUME_MS: i64 = 300;
 /// A song handed over that does not start within this is not put to its time any more.
 const START_MS: i64 = 20_000;
+/// A device that was lost is told to stop when it is back within this, and its song went on here.
+const WENT_ON_MS: i64 = 6 * 3_600_000;
 /// After another song plays, until the ones near it that could not be had are looked for once more.
 const LOOK_AGAIN_MS: i64 = 1_000;
 /// The link goes on this long after another device last read a song from here: it plays there, and wants the next piece.
@@ -249,6 +251,14 @@ struct Starting {
     since: i64,
 }
 
+/// The song of a device that was lost goes on here.
+struct WentOn {
+    /// That device, the song it was at, and when (the monotonic clock).
+    from: String,
+    title: String,
+    at: i64,
+}
+
 struct Remote {
     peer: Peer,
     /// Its last state.
@@ -337,6 +347,7 @@ struct Desk {
     sought: Vec<Sought>,
     sought_on: Option<String>,
     remote: Option<Remote>,
+    went_on: Option<WentOn>,
     left: bool,
     /// The device this remote asked to have the song handed to, until the device playing says it went.
     moving: Option<String>,
@@ -475,6 +486,7 @@ impl Link {
             sought: Vec::new(),
             sought_on: None,
             remote: None,
+            went_on: None,
             left: false,
             moving: None,
             pairing: Pairing::Idle,
@@ -1166,6 +1178,7 @@ impl Desk {
                     }
                 }
                 Out::Peers => self.peers_changed(),
+                Out::NewWay(id) => self.watch_again(&id),
                 Out::Heard(h) => self.heard(*h),
             }
         }
@@ -1202,6 +1215,8 @@ impl Desk {
             self.parcels_go_on(&p);
         }
         self.look_for_giver();
+        self.remote_again();
+        self.quiet_there();
     }
 
     /// Where the devices that lend their songs are asked: of two devices the one that dialled the talk dials for songs too.
