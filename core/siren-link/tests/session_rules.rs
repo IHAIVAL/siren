@@ -417,6 +417,40 @@ fn a_device_without_the_song_has_no_say_in_it() {
     w.only(&b, "21");
 }
 
+/// Two remotes, one thought: both users press ⏸ before either sees the other's.
+#[test]
+#[ignore = "fault: the second press plays it again, as a button says 'the other way' and not what is wanted"]
+fn pause_pressed_on_two_remotes_at_once_is_a_pause() {
+    let (w, a, b, c) = three();
+    a.play(songs(1..=12), 4, false);
+    goes(&w, &a, &a, &b);
+    c.picks(&b);
+    w.pass(SETTLED_MS);
+    w.hold(&a, &b);
+    w.hold(&c, &b);
+    a.toggle();
+    c.toggle();
+    w.release();
+    w.pass(SETTLED_MS);
+    assert_eq!(w.sounding(), []);
+}
+
+/// The headphones are pulled out there in the moment in which ⏸ is pressed here.
+#[test]
+#[ignore = "fault: the press plays it again, out loud"]
+fn pause_pressed_when_it_just_paused_there_is_a_pause() {
+    let (w, a, b) = two();
+    a.play(songs(1..=12), 4, false);
+    goes(&w, &a, &a, &b);
+    w.hold(&b, &a);
+    b.does(Brain::phone_unplugged);
+    assert_eq!(b.sounds(), None);
+    a.toggle();
+    w.release();
+    w.pass(SETTLED_MS);
+    assert_eq!(w.sounding(), []);
+}
+
 // ---- 4. another device to play on
 
 #[test]
