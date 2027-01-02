@@ -104,7 +104,8 @@ class CiderMotionShellWayTest : TabletRig() {
     private fun row() = boxes(PlayBar.TAG).single()
     /** The row's ⏯, its ＋, its volume and its title, as they stand. */
     private inner class Bar {
-        private fun inRow(what: (SemanticsNode) -> Boolean) = row().let { b -> nodes().filter(what).map(::box).first { b.contains(it) } }
+        private val own = inBar()
+        private fun inRow(what: (SemanticsNode) -> Boolean) = box(own.first(what))
         private fun button(name: Int) = inRow { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(act.getString(name)) == true }
         val play = button(R.string.a11y_play)
         val l = listOf(play.cy, button(R.string.a11y_add).cy, boxes(TAG_VOLUME).single().cy) + inRow { app.store.value.track!!.title in words(it) && it.children.isEmpty() }.let { listOf(it.t, it.l) }
