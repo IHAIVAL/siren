@@ -16,6 +16,8 @@
 //!    is, once they are known.
 //!    When its queue has more songs than a `take` or a `state` names, that says with `more` which queue it is (`q`), how
 //!    many songs it has (`n`) and where the first one named stands in it (`at`).
+//!    Of a longer list of Spotify's own the `take` has the ids of all songs along: `list`, with the `ids` and where the one
+//!    playing stands among them (`at`).
 //!  - `q`     "songs of your queue `q`, please": `count` from the `from`-th on.
 //!  - `qs`    those, each with its place in the order as picked (`ord`); none: that queue is not known any more.
 //!  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (a row of 이어서 재생), back.
@@ -37,8 +39,9 @@
 //!    itself ([`crate::acct`]). The one that takes them speaks first, to a device whose `here` says that it is `passing`.
 //!  - `acctdone`  how that ended there: the kinds it `took`, and those that `failed`.
 
-use crate::session::{repeat_name, repeat_of};
+use crate::session::{BEFORE, repeat_name, repeat_of, window};
 use siren_play::state::{Quality, Repeat};
+use siren_sync::entry::SPOTIFY;
 use siren_text::json::{Object, Value};
 use siren_text::{is_letter_or_digit_unit, len, take, trim};
 
@@ -66,6 +69,8 @@ pub const SONGS: &str = "qs";
 
 /// Most songs a session carries on its way, and a piece of its queue: the playing one and those around it.
 pub const MAX_SONGS: usize = 200;
+/// Most ids of a Spotify list: they go along at once, in one frame.
+pub const IDS_MAX: usize = 10_000;
 /// A queue said to have more songs than this is none.
 const QUEUE_MAX: usize = 1_000_000;
 /// Songs after the playing one a `state` carries (이어서 재생 on the remote).
@@ -94,6 +99,15 @@ pub struct Song {
 }
 
 impl Song {
+    /// Spotify's song `id`, of which no more is known.
+    pub(crate) fn of_spotify(id: &str) -> Self {
+        Self {
+            src: SPOTIFY.into(),
+            id: id.into(),
+            ..Self::default()
+        }
+    }
+
     pub fn json(&self) -> Value {
         Object::new()
             .put("src", &*self.src)
@@ -355,7 +369,49 @@ impl Session {
         self.whole.as_ref().filter(|w| w.n > self.songs.len())
     }
 
+    /// What a list of Spotify's own needs beside the songs it names: of each song the id, and the place of the one playing. It
+    /// is asked for as a whole, so that they can't come later.
+    fn ids(&self) -> Option<Value> {
+        if self.owner != Owner::Spotify || self.songs.len() <= MAX_SONGS {
+            return None;
+        }
+        let w = window(self.songs.len(), self.index, IDS_MAX, IDS_MAX / 4);
+        let ids: Vec<&str> = self.songs[w.clone()].iter().map(|s| &*s.id).collect();
+        Some(
+            Object::new()
+                .put("ids", ids.join(","))
+                .put("at", (self.index - w.start) as i64)
+                .into(),
+        )
+    }
+
+    /// Those, with what is known of them by the `songs` that were named, and where the `index`-th of these is.
+    fn with_ids(o: &Value, songs: &[Song], index: usize) -> Option<(Vec<Song>, usize)> {
+        let at = o.get("at").and_then(place)?;
+        let text = o.text("ids");
+        let ids: Vec<&str> = text.split(',').take(IDS_MAX).collect();
+        let is_id = |id: &&str| !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric());
+        if ids.get(at) != Some(&&*songs[index].id) || !ids.iter().all(is_id) {
+            return None;
+        }
+        let song = |(i, id): (usize, &&str)| {
+            let named = (i + index).checked_sub(at).and_then(|i| songs.get(i));
+            named
+                .filter(|s| s.id == *id)
+                .cloned()
+                .unwrap_or_else(|| Song::of_spotify(id))
+        };
+        Some((ids.iter().enumerate().map(song).collect(), at))
+    }
+
     pub fn json(&self) -> Value {
+        // (those of Spotify's own: the others are cut before)
+        let w = if self.owner == Owner::Spotify {
+            window(self.songs.len(), self.index, MAX_SONGS, BEFORE)
+        } else {
+            0..self.songs.len()
+        };
+        let songs = &self.songs[w.clone()];
         Object::new()
             .put("owner", self.owner.name())
             .put("ctxKind", &*self.kind)
@@ -363,9 +419,10 @@ impl Session {
             .put("ctxUri", &*self.place)
             .put("ctxArt", &*self.art)
             .put("plId", &*self.playlist)
-            .put("songs", Value::Array(self.songs.iter().map(Song::json).collect()))
-            .put("index", self.index as i64)
-            .put_if(!self.picked.is_empty(), "ord", places(&self.picked))
+            .put("songs", Value::Array(songs.iter().map(Song::json).collect()))
+            .put("index", (self.index - w.start) as i64)
+            .put_some("list", self.ids())
+            .put_if(self.picked.len() == songs.len(), "ord", places(&self.picked))
             .put_some("more", self.more().map(Whole::json))
             .put("pos", self.position_ms)
             .put("playing", self.playing)
@@ -392,6 +449,11 @@ impl Session {
         let index = usize::try_from(o.int("index", 0)).unwrap_or(0);
         let picked = o.array("ord").filter(|l| l.len() == rows.len()).unwrap_or_default();
         let picked = at.iter().map(|i| picked.get(*i).and_then(place)).collect::<Option<_>>();
+        // (a song this version can't read is not there: the others keep their places)
+        let index = at.partition_point(|i| *i < index).min(last);
+        let list = o.child("list").filter(|_| owner == Owner::Spotify);
+        let list = list.and_then(|l| Self::with_ids(l, &songs, index));
+        let (songs, index) = list.unwrap_or((songs, index));
         Some(Self {
             owner,
             kind: o.text("ctxKind"),
@@ -400,8 +462,7 @@ impl Session {
             art: o.text("ctxArt"),
             playlist: o.text("plId"),
             songs,
-            // (a song this version can't read is not there: the others keep their places)
-            index: at.partition_point(|i| *i < index).min(last),
+            index,
             picked: picked.unwrap_or_default(),
             whole: o.child("more").and_then(Whole::read),
             position_ms: o.long("pos", 0).max(0),

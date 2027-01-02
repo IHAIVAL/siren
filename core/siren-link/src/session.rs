@@ -1,11 +1,13 @@
 //! [`Session`]s made from what plays here, and what a remote shows of another device's.
 
-use crate::wire::{Owner, Peer, Piece, Placed, Plays, STATE_NEXT, Session, Song, Sounds, Whole};
+use crate::wire::{IDS_MAX, Owner, Peer, Piece, Placed, Plays, STATE_NEXT, Session, Song, Sounds, Whole};
+use siren_play::list::SpotifyList;
 use siren_play::mixed;
 use siren_play::song::{self, PhoneSong};
 use siren_play::spotify::is_siren_name;
 use siren_play::state::{Output, OutputKind, Place, PlaceKind, Playback, Quality, Repeat, State, Track};
 use siren_sync::entry::{Entry, LOCAL, SPOTIFY, YTM, of_link};
+use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 use std::sync::Arc;
@@ -210,6 +212,57 @@ pub fn spotify(st: &State, next: usize, now: Now) -> Option<Session> {
     Some(session(Owner::Spotify, st, &st.context, songs, 0, now))
 }
 
+/// Spotify's own list, which the other device reads there: a playlist or an album.
+pub(crate) fn is_read_there(place: &str) -> bool {
+    [":playlist:", ":album:"].iter().any(|k| place.contains(k))
+}
+
+/// And one that is that only where the same account is signed in: the liked songs.
+pub(crate) fn is_liked(place: &str) -> bool {
+    place.ends_with(":collection")
+}
+
+/// `s`, what Spotify plays and the songs it says come next, with all the others of the list it was asked to play. As it is
+/// when that is no list of the app's, or not the one playing.
+pub(crate) fn with_list(s: Session, l: &SpotifyList) -> Session {
+    let is_place = l.context.as_ref().is_none_or(|c| s.place.is_empty() || *c == s.place);
+    if is_read_there(&s.place) || !is_place {
+        return s;
+    }
+    let named: HashMap<&str, &Song> = s.songs.iter().rev().map(|x| (&*x.id, x)).collect();
+    let (rows, songs): (Vec<usize>, Vec<Song>) = (0..)
+        .zip(l.uris.iter())
+        .filter_map(|(i, u)| {
+            let id = u.strip_prefix("spotify:track:")?;
+            Some((i, named.get(id).map_or_else(|| Song::of_spotify(id), |x| (*x).clone())))
+        })
+        .unzip();
+    let near = rows.partition_point(|i| *i < l.at.unwrap_or(0));
+    let all = Session {
+        songs,
+        index: near,
+        whole: None,
+        ..s.clone()
+    };
+    let Some(index) = place_in(&all, &s) else { return s };
+    // (the same song in a list that was played before this one)
+    let next = s.songs.get(s.index + 1..).unwrap_or_default();
+    if !next.is_empty() && !next.iter().any(|x| all.songs.contains(x)) {
+        return s;
+    }
+    let mut told = s.clone();
+    if s.shuffle {
+        // (the player there shuffles the list itself: it has it in its own order, and what was queued by hand comes first)
+        let (at, mut i) = (s.index, 0..);
+        told.songs
+            .retain(|x| i.next().is_some_and(|i| i <= at) || !all.songs.contains(x));
+    }
+    Session {
+        picked: Vec::new(),
+        ..filled(&told, &Session { index, ..all })
+    }
+}
+
 /// The device's own player plays: its queue as it is. `picked`: as in [`SharedQueue`].
 pub fn device<S: AsRef<PhoneSong>>(
     queue: &[S],
@@ -236,9 +289,10 @@ pub fn device<S: AsRef<PhoneSong>>(
 }
 
 /// How many songs of a queue of another device's a player here takes, and of those how many before the one it is on: what it
-/// keeps of its own when the app is closed, so that none go then.
+/// keeps of its own when the app is closed, so that none go then. Of Spotify's what goes over at once.
 pub(crate) fn keeps(owner: Owner) -> (usize, usize) {
     match owner {
+        Owner::Spotify => (IDS_MAX, IDS_MAX / 4),
         Owner::Mixed => (mixed::KEPT_MAX, mixed::KEPT_BEFORE),
         _ => (song::KEPT_MAX, song::KEPT_MAX / 4),
     }
@@ -472,11 +526,7 @@ pub fn spotify_list(place: Option<&str>, uris: &[String], index: i32, now: Now) 
     } else {
         PlaceKind::None
     };
-    let song = |uri: &String| Song {
-        src: SPOTIFY.into(),
-        id: uri.rsplit(':').next().unwrap_or_default().into(),
-        ..Song::default()
-    };
+    let song = |uri: &String| Song::of_spotify(uri.rsplit(':').next().unwrap_or_default());
     Some(Session {
         kind: kind_name(kind).into(),
         place: place.into(),

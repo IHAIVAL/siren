@@ -14,6 +14,7 @@ use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, LookValue, Plac
 use siren_link::wire::{Peer, Session, Song, Sounds};
 use siren_link::{code, link, same_file};
 use siren_play::host::Far;
+use siren_play::list::SpotifyList;
 use siren_play::song::PhoneSong;
 use siren_play::spotify;
 use siren_play::state::{Change, Output, OutputKind, Place, PlaceKind, Quality, Repeat, State, Track};
@@ -71,6 +72,8 @@ struct Device {
     on_spotify: AtomicBool,
     /// Where the songs of a queue that came stand in the whole one.
     stands: Mutex<Vec<Stand>>,
+    /// The list its Spotify player was asked to play.
+    spotify_list: Mutex<SpotifyList>,
     spotify_quality: Mutex<Option<Quality>>,
     spotify_volume: AtomicI64,
     /// How loud it is itself.
@@ -290,6 +293,19 @@ impl Here for Of {
         let id = match &p {
             Play::Context { uris, index, ms, .. } | Play::Uris { uris, index, ms } => {
                 d.note(format!("spotify {}/{} at {ms}", index, uris.len()));
+                let context = match &p {
+                    Play::Context { context, offset, .. } => {
+                        assert_eq!(offset, &uris[*index as usize]);
+                        Some(context.clone())
+                    }
+                    _ => None,
+                };
+                d.store.update(|s| s.context.uri.clone_from(&context));
+                *d.spotify_list.lock().unwrap() = SpotifyList {
+                    context,
+                    uris: Arc::new(uris.clone()),
+                    at: Some(*index as usize),
+                };
                 uris[*index as usize].replace("spotify:track:", "spotify:")
             }
             Play::Phone {
@@ -355,6 +371,9 @@ impl Here for Of {
     }
     fn queue(&self) -> Queue {
         self.get().queue.lock().unwrap().clone()
+    }
+    fn spotify_list(&self) -> SpotifyList {
+        self.get().spotify_list.lock().unwrap().clone()
     }
     fn starts(&self) -> u64 {
         self.get().starts.load(SeqCst)
@@ -464,6 +483,7 @@ impl World {
             spotify_says: AtomicBool::new(false),
             on_spotify: AtomicBool::new(false),
             stands: Mutex::default(),
+            spotify_list: Mutex::default(),
             spotify_quality: Mutex::default(),
             spotify_volume: AtomicI64::new(-1),
             volume: AtomicI64::new(-1),
@@ -628,6 +648,34 @@ impl Device {
             radio: false,
         };
         self.plays("ytm:abcdefghijk", "Idol", true);
+    }
+    /// Its Spotify player plays the `at`-th of the songs `ids`, which the app asked it for as a list (of `context`), and
+    /// names `next` as those that come then.
+    fn plays_spotify(&self, ids: &[String], at: usize, context: &str, next: &[String]) {
+        *self.spotify_list.lock().unwrap() = SpotifyList {
+            context: (!context.is_empty()).then(|| context.into()),
+            uris: Arc::new(ids.iter().map(|id| format!("spotify:track:{id}")).collect()),
+            at: Some(at),
+        };
+        *self.queue.lock().unwrap() = Queue::Spotify;
+        self.store
+            .update(|s| s.context.uri = (!context.is_empty()).then(|| context.into()));
+        self.plays(&format!("spotify:{}", ids[at]), &format!("Song {}", ids[at]), true);
+        self.store.update(|s| {
+            let now = s.track.clone().unwrap();
+            let track = |id: &String| Track {
+                id: format!("spotify:{id}"),
+                title: format!("Song {id}"),
+                ..now.clone()
+            };
+            s.up_next = next.iter().map(track).collect::<Vec<_>>().into();
+        });
+    }
+    /// The songs its Spotify player was asked to play, and the one it began with.
+    fn asked_spotify(&self) -> (Vec<String>, Option<usize>) {
+        let l = self.spotify_list.lock().unwrap();
+        let id = |u: &String| u.strip_prefix("spotify:track:").unwrap().to_owned();
+        (l.uris.iter().map(id).collect(), l.at)
     }
     /// Its own player has `songs` and is at the `index`-th of them.
     fn plays_songs(&self, songs: Vec<PhoneSong>, index: usize) {
@@ -1562,6 +1610,114 @@ fn an_older_receiver_gets_two_hundred_as_before() {
     assert_eq!((taken, a.has()), (vec![], (names(230..430), 20)));
 }
 
+fn spotify_ids(of: std::ops::Range<usize>) -> Vec<String> {
+    of.map(|i| format!("song{i}")).collect()
+}
+
+/// Spotify names the song that plays and some of those that come next. Of a list the app asked it for the app knows the others
+/// too: only what Spotify named went over, so ⏮ had nothing there and the list ended 50 songs on.
+#[test]
+fn a_spotify_list_without_a_place_goes_over_with_the_songs_before() {
+    let (w, a, b, _) = three();
+    let all = spotify_ids(0..300);
+    a.plays_spotify(&all, 120, "", &all[121..171]);
+    assert_eq!(sends(&w, &a, &b)[0], "spotify 120/300 at 0");
+    assert_eq!(b.asked_spotify(), (all.clone(), Some(120)));
+
+    // and back, some songs on
+    b.plays("spotify:song130", "Song 130", true);
+    assert_eq!(sends(&w, &a, &a)[0], "spotify 130/300 at 0");
+    assert_eq!(a.asked_spotify(), (all.clone(), Some(130)));
+
+    // the liked songs, as a tap on them plays them
+    let liked = "spotify:user:someone:collection";
+    a.plays_spotify(&all, 299, liked, &[]);
+    assert_eq!(sends(&w, &a, &b)[0], "spotify 299/300 at 0");
+    assert_eq!(b.asked_spotify(), (all.clone(), Some(299)));
+    assert_eq!(b.store.get().context.uri.as_deref(), Some(liked));
+    sends(&w, &a, &a);
+
+    // what was queued by hand comes next there too
+    let mut next = vec!["byhand".to_owned()];
+    next.extend_from_slice(&all[6..55]);
+    a.plays_spotify(&all, 5, "", &next);
+    sends(&w, &a, &b);
+    let mut with = all.clone();
+    with.insert(6, "byhand".into());
+    assert_eq!(b.asked_spotify(), (with, Some(5)));
+    sends(&w, &a, &a);
+
+    // shuffled, the list goes over in its own order: the player there shuffles it
+    let next = ["byhand", "song40", "song7", "song200"].map(str::to_owned);
+    a.plays_spotify(&all, 20, "", &next);
+    a.store.update(|s| s.shuffle = true);
+    sends(&w, &a, &b);
+    let mut with = all.clone();
+    with.insert(21, "byhand".into());
+    assert_eq!(b.asked_spotify(), (with, Some(20)));
+}
+
+/// An older Siren takes the songs that are named, around the one that plays; and no more ids go along than fit a word.
+#[test]
+fn a_very_long_spotify_list_is_cut_and_an_older_receiver_gets_what_it_can_read() {
+    let (w, a, b, _c) = three();
+    let all = spotify_ids(0..12_000);
+    a.plays_spotify(&all, 6_000, "", &all[6_001..6_051]);
+    assert_eq!(sends(&w, &a, &b)[0], "spotify 4000/10000 at 0");
+    assert_eq!(b.asked_spotify(), (all[2_000..].to_vec(), Some(4_000)));
+    assert!(a.log().contains(&"say Cut(10000, 12000)".into()));
+    sends(&w, &a, &a);
+
+    let mut old = Old::of(&w, &a);
+    a.plays_spotify(&all[..500], 250, "", &all[251..301]);
+    old.talks(&w, &a);
+    a.log();
+    let said = words(&w, "take", || {
+        a.link().hand(a.peer(&old.device.id));
+        let heard = old.talks(&w, &a);
+        let hid = heard.iter().find_map(|h| match h {
+            Heard::Take { hid, .. } => Some(hid.clone()),
+            _ => None,
+        });
+        old.hub.got(&a.id, &hid.unwrap(), old.now(&w));
+        old.talks(&w, &a);
+    });
+    let s = &said[0].1["s"];
+    let songs = s["songs"].as_array().unwrap();
+    let ids: Vec<&str> = songs.iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, all[230..430]);
+    assert_eq!(s["index"], 20);
+    assert!(a.log().contains(&"say Cut(200, 500)".into()));
+}
+
+/// Only the list that plays: not the one the app asked for before, nor one Spotify has itself.
+#[test]
+fn another_spotify_list_than_the_one_playing_stays_out_of_it() {
+    let (w, a, b, _) = three();
+    let all = spotify_ids(0..300);
+    let named = |at: usize, next: &[String]| {
+        let all = [&all[at..=at], next].concat();
+        (all, Some(0))
+    };
+    // another app started a list with the same song in it
+    let other = spotify_ids(500..550);
+    a.plays_spotify(&all, 120, "", &other);
+    sends(&w, &a, &b);
+    assert_eq!(b.asked_spotify(), named(120, &other));
+    sends(&w, &a, &a);
+    // a place, while the app's list was of another
+    a.plays_spotify(&all, 120, "spotify:artist:someone", &all[121..171]);
+    a.store
+        .update(|s| s.context.uri = Some("spotify:artist:another".into()));
+    sends(&w, &a, &b);
+    assert_eq!(b.asked_spotify(), named(120, &all[121..171]));
+    sends(&w, &a, &a);
+    // a playlist is read there
+    a.plays_spotify(&all, 120, "spotify:playlist:p", &all[121..171]);
+    sends(&w, &a, &b);
+    assert_eq!(b.asked_spotify(), named(120, &all[121..171]));
+}
+
 /// A remote that gave nothing knew the songs that come next, and a button pressed there lost those before.
 #[test]
 fn a_remote_knows_the_whole_queue_of_its_device() {
@@ -1699,6 +1855,29 @@ fn a_long_list_tapped_on_a_remote_plays_whole_there() {
         // (shuffled it begins with any of them)
         assert_eq!((at, as_picked(&b)), (if shuffled { 0 } else { 450 }, names(0..600)));
         assert_eq!((songs != names(0..600), b.store.get().shuffle), (shuffled, shuffled));
+    }
+}
+
+/// And one of Spotify's, whose songs are what stands in there for the one Spotify can't play.
+#[test]
+fn a_long_spotify_list_tapped_on_a_remote_is_whole_there() {
+    for place in [None, Some("spotify:playlist:p"), Some("spotify:user:me:collection")] {
+        let (w, a, b, _) = three();
+        handed(&w, &a, &b);
+        w.pass(5_000, &[&a, &b]);
+        a.log();
+        b.log();
+        let all = spotify_ids(0..600);
+        a.link().far(Far::Spotify {
+            context: place.map(str::to_owned),
+            uris: all.iter().map(|id| format!("spotify:track:{id}")).collect(),
+            index: 450,
+        });
+        w.pump();
+        assert!(b.log().contains(&"spotify 450/600 at 0".into()));
+        assert_eq!(b.asked_spotify(), (all, Some(450)));
+        assert_eq!(b.store.get().context.uri.as_deref(), place);
+        assert!(a.log().iter().all(|l| !l.starts_with("say")));
     }
 }
 

@@ -1,5 +1,6 @@
 //! This device's own players, as a hand-over and another device's remote work them.
 
+use siren_play::list::SpotifyList;
 use siren_play::song::PhoneSong;
 use siren_play::spotify::Spotify;
 use siren_play::state::Place;
@@ -92,6 +93,8 @@ pub trait Here: Send + Sync {
     fn press(&self, b: Press);
     fn play(&self, p: Play);
     fn queue(&self) -> Queue;
+    /// The list Spotify was asked to play here last.
+    fn spotify_list(&self) -> SpotifyList;
     /// Another number after every start asked for here but [`Here::play`]'s.
     fn starts(&self) -> u64;
     /// Another number after every pause someone wanted here, by a button or by pulling out the headphones.
@@ -174,6 +177,10 @@ impl Here for Players {
                 } => p.list_came(songs, at, index, &order, ms),
             })
         });
+    }
+
+    fn spotify_list(&self) -> SpotifyList {
+        self.player.spotify_list()
     }
 
     fn queue(&self) -> Queue {

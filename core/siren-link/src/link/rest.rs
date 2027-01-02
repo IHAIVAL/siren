@@ -160,7 +160,7 @@ impl Desk {
 
     /// `s`, and the part of it that goes on its way at once. The others are there to be asked for.
     pub(super) fn first_part(&mut self, s: Session) -> (Session, Session) {
-        if s.songs.len() <= MAX_SONGS {
+        if s.owner == Owner::Spotify || s.songs.len() <= MAX_SONGS {
             let s = Session { whole: None, ..s };
             return (s.clone(), s);
         }
@@ -206,7 +206,9 @@ impl Desk {
     pub(super) fn say_cut(&self, s: &Session, asks: bool) {
         let n = s.whole.as_ref().map_or(0, |w| w.n).max(s.songs.len());
         let most = if asks { keeps(s.owner).0 } else { MAX_SONGS };
-        if s.owner != Owner::Spotify && n > most {
+        // (what Spotify itself reads there is whole)
+        let is_read = session::is_read_there(&s.place) || (asks && session::is_liked(&s.place));
+        if n > most && !(s.owner == Owner::Spotify && is_read) {
             self.me.shell.say(Note::Cut(most, n));
         }
     }

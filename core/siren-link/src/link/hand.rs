@@ -8,7 +8,7 @@ use super::{
 use crate::find::{self, AHEAD, Found, Row, Rows, Sought};
 use crate::here::{Play, Press, Queue};
 use crate::hub::Heard;
-use crate::session::{self, BEFORE, List, SharedQueue, repeat_of};
+use crate::session::{self, ALL, BEFORE, List, SharedQueue, repeat_of};
 use crate::wire::{MAX_SONGS, Owner, Peer, STATE_NEXT, Session, Song};
 use siren_play::host::Far;
 use siren_play::spotify;
@@ -189,7 +189,14 @@ impl Desk {
                 let picked = picked.and_then(|p| places_in(queue, p)).unwrap_or_default();
                 session::device(queue, &picked, *index, st, *radio, cut, now)
             }
-            Queue::Spotify => session::spotify(st, cut.0 - 1, now),
+            Queue::Spotify => {
+                let s = session::spotify(st, cut.0 - 1, now)?;
+                Some(if cut == ALL {
+                    session::with_list(s, &self.me.here.spotify_list())
+                } else {
+                    s
+                })
+            }
         })
     }
 
@@ -703,8 +710,9 @@ impl Desk {
     /// On this device's own player: Spotify may name another device playing, the one the song just came from. From the
     /// session's place in the play itself: a seek sent after it comes while the song still loads, and is lost.
     fn start_spotify(&mut self, s: &Session, tapped: bool) {
-        let songs: Vec<&Song> = s.songs.iter().filter(|x| x.src == SPOTIFY).collect();
-        let place = songs.iter().position(|x| *x == s.current());
+        let is_spotify = |x: &&Song| x.src == SPOTIFY;
+        let songs: Vec<&Song> = s.songs.iter().filter(is_spotify).collect();
+        let place = is_spotify(&s.current()).then(|| s.songs[..s.index].iter().filter(is_spotify).count());
         let at = place.unwrap_or(0);
         let Some(first) = songs.get(at) else {
             self.came_out(false);
@@ -713,7 +721,8 @@ impl Desk {
         let uris: Vec<String> = songs.iter().map(|x| format!("spotify:track:{}", x.id)).collect();
         let ms = place.map_or(0, |_| s.position_at(self.me.shell.wall()).max(0));
         let index = at as i32;
-        let play = if [":playlist:", ":album:"].iter().any(|k| s.place.contains(k)) {
+        // (the liked songs as a tap on them plays them: of another account, they are these songs)
+        let play = if session::is_read_there(&s.place) || session::is_liked(&s.place) {
             Play::Context {
                 context: s.place.clone(),
                 offset: uris[at].clone(),

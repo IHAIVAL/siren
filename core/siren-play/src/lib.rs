@@ -35,7 +35,7 @@ use book::Book;
 use came::Came;
 use host::{Host, Nobody};
 use known::{Found, Known};
-use list::ListFallback;
+use list::{ListFallback, SpotifyList};
 use mixed::Mixed;
 use phone::Phone;
 use shared::Question;
@@ -128,6 +128,11 @@ impl Brain {
         drop(q);
         self.seen.sleep_at.store(self.sleep.ends_at, Release);
         self.seen.sleep_at_end.store(self.sleep.end_of_song, Release);
+        let mut list = hold(&self.seen.list);
+        if let Some(l) = self.list.seen(&list) {
+            *list = l;
+        }
+        drop(list);
         let mut shared = hold(&self.seen.shared);
         if !shared.is_of(&self.mixed) {
             *shared = Shared::of(&self.mixed);
@@ -157,6 +162,7 @@ struct Seen {
     /// And paused.
     pauses: AtomicU64,
     shared: Mutex<Shared>,
+    list: Mutex<SpotifyList>,
 }
 
 fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -409,6 +415,11 @@ impl Player {
     /// The shared playlist playing.
     pub fn shared(&self) -> Shared {
         hold(&self.seen.shared).clone()
+    }
+
+    /// The list Spotify was asked to play here last; empty once something else plays.
+    pub fn spotify_list(&self) -> SpotifyList {
+        hold(&self.seen.list).clone()
     }
 
     /// Another number after every start asked for here (a new play, a row of the queue, ▶), but for those of
