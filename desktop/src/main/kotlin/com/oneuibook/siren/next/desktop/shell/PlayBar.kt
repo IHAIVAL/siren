@@ -149,9 +149,10 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
 /** Under this width of the window, dp, the bar's cover and buttons are a little smaller. */
 private const val NARROW = 900f
 /** What the device's button has beside its name, and the most the name takes, dp. */
-private const val DEVICE_SIDES = 4f + 9f + 18f + 6f + 3f + 12f + 8f + 4f
-private const val NAME_MOST = 110f
-private const val NAME_SIDES = 6f + 3f
+internal const val DEVICE_BARE = 4f + 9f + 18f + 12f + 8f + 4f
+internal const val NAME_SIDES = 6f + 3f
+private const val DEVICE_SIDES = DEVICE_BARE + NAME_SIDES
+internal const val NAME_MOST = 110f
 /** From this width of the middle on, dp, there is room for the device's name beside it. */
 private const val NAMED_FROM = 320f
 /** What the middle leaves at an end beside the cover: ♡, the gaps, and 110 of the title. */

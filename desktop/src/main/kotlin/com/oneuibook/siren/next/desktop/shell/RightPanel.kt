@@ -370,7 +370,7 @@ private const val SIDE = 8f
 /** The widest a tall clip is cut to, and the lowest it grows, dp. */
 private const val CUT = 3f / 4f
 private const val LEAST = 120f
-private const val TOP = 4
+private const val TOP = 0
 /** The cover's corners, dp. */
 private const val ROUND = 18f
 private const val WIDE = 1.32f
