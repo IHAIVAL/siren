@@ -337,7 +337,10 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         fun leftSeen() = core.leftSeen()
 
         /** A shared playlist started while a remote; false: this device is none, and it is to play here. */
-        fun playMixed(pl: UnifiedPlaylists.Playlist, index: Int, shuffle: Boolean): Boolean = core.playShared(pl.wire(), index, shuffle)
+        fun playMixed(pl: UnifiedPlaylists.Playlist, index: Int, shuffle: Boolean): Boolean = core.playShared(pl.wire(), index, shuffle).also {
+            // (for the self-test's record: the core writes the line of a pick that goes over)
+            if (!it) com.oneuibook.siren.next.playback.EventLogs.link.add("list pick row ${index + 1} of ${pl.tracks.size}${if (shuffle) ", shuffled" else ""}: not a remote, plays here")
+        }
         /** How loud the device playing is, 0–100; -1: it does not say, or this device is no remote. */
         val volume: Int get() = volumeFlow.value
         internal val volumeFlow = MutableStateFlow(-1)
@@ -390,6 +393,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         override fun quiet(what: Service) = names.quiet(what)
         override fun resolve(what: Service, name: String): Address? = names.resolve(what, name)
 
+        override fun log(line: String) = com.oneuibook.siren.next.playback.EventLogs.link.add(line)
         override fun say(n: LinkNote) = say(when (n) {
             is LinkNote.HandFailed -> app.getString(R.string.link_hand_failed, n.name)
             LinkNote.NothingPlayable -> app.getString(R.string.link_nothing_playable)

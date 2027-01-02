@@ -22,6 +22,11 @@ class RingLog(private val size: Int = 10, private val fine: Boolean = false, pri
 object EventLogs {
     /** Transfers and their answers, `/me/player` answers that changed device or play state, plays sent elsewhere, notes shown. */
     val connect = RingLog()
+    /**
+     * Siren 링크 (01-02, "리모콘 띄우고 플리 재생을 누르면 … 랜덤노래"): each song or list started while a remote, or handed over: what was
+     * picked (title, source, row), where it was sent or why it played here, and on the device playing what began in its place.
+     */
+    val link = RingLog(30)
     /** Media keys sent to the app's receiver, session commands and who sent them, controllers that connected. */
     val mediaKeys = RingLog()
 

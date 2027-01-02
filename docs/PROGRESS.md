@@ -35,7 +35,20 @@
 - 확인: 코어 fmt, clippy, 테스트 982개 통과. 휴대폰 링크·재생·탐색·골든 632개(2개 건너뜀) 통과. PC `LinkTest` 12개 통과. 휴대폰 동작 테스트 전체와 PC 전체는 돌리지 않음.
 - 바뀐 동작(지시대로): 끊긴 리모컨에서 새로 고른 곡이 여기서 재생될 때 이제 안내가 뜸.
 
+추가(같은 날, 그 위의 두 커밋):
+- 추적: 여러 소스가 섞인 목록을 리모컨에서 시작한 뒤의 다음 곡, 이전 곡, 탐색, 반복, 셔플과 리모컨에 보이는 곡·다음 곡·목록 이름은 테스트에서 모두 맞음(코어 `a_list_of_several_sources_started_on_a_remote_is_driven_and_shown_there`, PC `LinkTest`의 같은 테스트에 단추들을 더함). 고친 것 없음. 커버 그림은 테스트로 보지 않음. PC 테스트는 파일 곡으로만 됨(클라우드에서 YouTube Music과 Spotify는 재생되지 않음).
+- 공용 플레이리스트의 재생 단추에서 "엉뚱한 곡"이 나오는 길로 코드에서 찾은 것: 목록의 파일 곡을 재생하는 기기가 못 찾으면(파일이 없고 빌려 오지도 못함) 링크가 그 곡의 제목으로 YouTube Music에서 찾은 곡을 그 자리에 재생함(`find.rs`의 `on_ytm`, 12-26부터의 동작). 제목이 같은 커버곡이 잡히면 전혀 다른 곡으로 들림. 20:34 KST 화면(커버곡이 YouTube Music으로 재생, "1곡은 … 건너뛰어요")과 맞음. 기기에서 확인한 것은 아님. 다른 기기 파일 줄의 id가 잘못 가던 것이 고쳐지면(`c6dw6j`) 주인 기기가 닿는 동안은 이 길로 가지 않음. 대신 재생 자체를 없앨지는 정하지 않음(사용자 결정이 필요한 동작 변경).
+- 기록: 링크가 곡을 시작할 때마다 한 줄씩 남김(`EventLogs.link`, 30줄). 리모컨 쪽 "link pick "제목" (소스) row n of m: sent to <기기 id 앞 4글자>" 또는 여기서 재생한 까닭, 답("says it can't play it", "no answer"), 재생하는 쪽 "begins row n "제목" as <재생기 id>, k can't play here" 또는 "refused". 기기 이름은 적지 않음. 휴대폰 자가 진단의 "link starts (last 30)", PC 상태 복사의 Siren 링크 줄 끝에 나옴. 링크 셸에 `log` 하나가 늘어남(UniFFI).
+- 확인: 코어 fmt, clippy, 테스트 983개. 휴대폰 링크·재생·탐색·골든·자가 진단 662개(2개 건너뜀). PC `LinkTest` 12개.
+
+추가 2(같은 날): 파일 곡 자리에 YouTube Music에서 제목으로 찾은 곡을 트는 것을 뺌(코디네이터의 결정, 사용자에게 알림. 되돌리기 쉬움: `find.rs`의 `look`과 `again`에서 `on_ytm` 두 곳). 손으로 골랐든 대기열에서 차례가 왔든 같음. 주인 기기가 닿지 않는 파일은 대기열에 흐리게 남고 건너뜀. YouTube Music·Spotify에서 온 곡은 그대로.
+- 바뀐 테스트 기대(지시대로, 지우지 않음): `a_song_picked_on_the_remote_that_can_not_play_there_is_said_on_the_remote`, `a_song_not_wanted_any_more_does_not_start_over_there`("ask" 줄이 없어짐), `songs_are_found_by_name_among_the_files_and_never_on_youtube_music`(이름 바꿈: 묻는 횟수 10 → 0, 못 트는 곡 5 → 14), `songs_further_on_are_looked_for_when_their_turn_comes_near`(차례가 가까워지면 그사이 생긴 자기 파일로 바뀌는 것으로). 찾는 동안의 순서를 보는 테스트 다섯은 느린 지점을 YouTube Music 검색에서 파일 목록 읽기로 옮김(보는 것은 같음).
+- 손으로 고른 곡의 안내는 지금 "○○에서 재생할 수 없는 곡이에요"(재생하는 기기 이름). 파일을 가진 기기 이름으로 말하는 것은 하지 않음(새 문자열이 필요).
+- 링크 셸의 `on_ytm`은 부르는 곳이 없어졌지만 남겨 둠(UniFFI 인터페이스, 되돌리기 쉽게).
+- 확인: 코어 fmt, clippy, 983개. 휴대폰 662개. PC `LinkTest`와 `LinkSongsTest` 18개.
+
 [실기기]
+- [ ] 엉뚱한 곡이 다시 나오면 그 직후 두 기기에서 자가 진단을 보내기("link starts" 줄로 무엇이 대신 재생됐는지 가려짐).
 - [ ] 폴드가 탭의 리모컨일 때: 공용 플레이리스트의 재생 단추, 셔플, 가운데 곡을 눌러 탭에서 그 곡이 나오는지. 반대 방향과 PC도.
 - [ ] 통합 보관함의 목록(좋아요가 아닌 목록)에서 같은 것.
 - [ ] 탭에 없는 파일을 리모컨에서 눌렀을 때 다른 곡이 나오지 않고 안내가 뜨는지.

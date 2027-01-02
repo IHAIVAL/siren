@@ -315,6 +315,11 @@ impl Desk {
         let name = h.to.name.clone();
         match h.why {
             Why::Play => {
+                self.me.shell.log(format!(
+                    "link pick {}: no answer from {}",
+                    h.session.told(),
+                    tag(&h.to.id)
+                ));
                 if self.controls(&h.to.id) {
                     self.me.shell.say(Note::NotThere(name));
                 }
@@ -349,6 +354,10 @@ impl Desk {
     fn came_back(&mut self, h: Handing) {
         let controls = self.controls(&h.to.id);
         if h.why == Why::Play {
+            let what = h.session.told();
+            self.me
+                .shell
+                .log(format!("link pick {what}: {} says it can't play it", tag(&h.to.id)));
             if controls {
                 self.me.shell.say(Note::NotThere(h.to.name));
             }
@@ -778,6 +787,26 @@ impl Desk {
         };
         // (a song picked by hand is never another one: a list's first song or a random one is no such pick)
         let other = tapped && !s.shuffle && s.index > 0 && at.is_some_and(|at| place(at) != s.index);
+        let title = |at: usize| match &found.rows {
+            Rows::Songs(l) => format!("\"{}\" as {}", l[at].song.title, l[at].song.track_id()),
+            Rows::Entries(l) => format!(
+                "\"{}\" as {}",
+                l[at].song.title,
+                l[at].song.track_id().unwrap_or_default()
+            ),
+        };
+        let by = if tapped { "a remote's pick" } else { "handed over" };
+        self.me.shell.log(match at {
+            Some(_) if other => format!("link {by} {}: its song can't play here, refused", s.told()),
+            Some(at) => format!(
+                "link {by} {}: begins row {} {}, {} can't play here",
+                s.told(),
+                place(at) + 1,
+                title(at),
+                found.missing
+            ),
+            None => format!("link {by} {}: nothing of it can play here", s.told()),
+        });
         let Some(at) = at.filter(|_| !other) else {
             // (a remote's pick: it hears that from `came_out`, and says it)
             if self.came.is_none() || !other {
@@ -1295,8 +1324,12 @@ impl Desk {
     /// is not asked for an answer: it would say nothing of a song it can't play.
     fn play_far(&mut self, s: Option<Session>) {
         let Some(s) = s else { return };
+        let what = s.told();
         let Some(r) = &self.remote else {
             // (it was one when this was tapped: the queue has come back meanwhile)
+            self.me
+                .shell
+                .log(format!("link pick {what}: plays here, no remote any more"));
             self.start_here(s, true, None, None);
             return;
         };
@@ -1304,15 +1337,30 @@ impl Desk {
             let (id, name) = (r.peer.id.clone(), r.peer.name.clone());
             if let Some(p) = self.peer(&id) {
                 // (in reach again, with a song or without: what is picked plays on the device shown, not here)
+                let to = tag(&id);
+                self.me.shell.log(format!(
+                    "link pick {what}: {to} was lost and is in reach, its remote again"
+                ));
                 self.begin_remote(p, None);
                 return self.play_far(Some(s));
             }
             // (gone: here, and said)
+            self.me
+                .shell
+                .log(format!("link pick {what}: {} is gone, plays here", tag(&id)));
             self.end_remote(false);
             self.me.shell.say(Note::CameBack(name));
             self.start_here(s, true, None, None);
         } else {
             let to = r.peer.clone();
+            let asked = if to.went {
+                ""
+            } else {
+                ", an older Siren: no answer asked"
+            };
+            self.me
+                .shell
+                .log(format!("link pick {what}: sent to {}{asked}", tag(&to.id)));
             if to.went {
                 self.send(to, s, Why::Play);
             } else {
@@ -1555,7 +1603,25 @@ impl Remote {
     }
 }
 
+/// A device in the self-test's record: the first letters of its id, never its name (a name can carry its owner's).
+fn tag(id: &str) -> String {
+    id.chars().take(4).collect()
+}
+
 impl Session {
+    /// For the self-test's record: the song wanted, its row among so many, the order.
+    fn told(&self) -> String {
+        let x = self.current();
+        let order = if self.shuffle { ", shuffled" } else { "" };
+        format!(
+            "\"{}\" ({}) row {} of {}{order}",
+            x.title,
+            x.src,
+            self.index + 1,
+            self.songs.len()
+        )
+    }
+
     /// The order its songs at `places` play in here; `tapped` as in [`Desk::start_here`].
     fn order(&self, places: &[usize], tapped: bool) -> Order {
         let first = self.whole.as_ref().map_or(0, |w| w.at);

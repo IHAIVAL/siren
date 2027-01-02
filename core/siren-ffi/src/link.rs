@@ -389,6 +389,8 @@ pub trait LinkShell: Send + Sync {
     fn resolve(&self, what: Service, name: String) -> Option<Address>;
 
     fn say(&self, n: LinkNote);
+    /// A line for the self-test's record (song titles; a device by the first letters of its id).
+    fn log(&self, line: String);
     /// [`SirenLink::now`] is another.
     fn changed(&self);
     /// The song of the library with the player's id "local:<id>", when it can be played now.
@@ -486,6 +488,9 @@ impl link::Shell for Around {
     }
     fn resolve(&self, what: Service, name: &str) -> Option<SocketAddr> {
         self.0.resolve(what, name.into())?.socket()
+    }
+    fn log(&self, line: String) {
+        self.0.log(line);
     }
     fn say(&self, n: link::Note) {
         let count = |n| u32::try_from(n).unwrap_or(u32::MAX);

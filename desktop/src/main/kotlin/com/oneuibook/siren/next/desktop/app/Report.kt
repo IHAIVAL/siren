@@ -49,7 +49,9 @@ private fun PcApp.videoLine(): String = runCatching { VideoOcr.records(this)?.al
     .joinToString("") { r -> "\n  " + (if (r.byHand) "by hand, " else "") + VideoOcr.codeName(r.code) + r.steps.filterNot { it.startsWith("line ") }.joinToString("") { "; $it" } }.ifEmpty { "none read" }
 
 private fun PcApp.linkLine(): String = if (!link.on) "off" else listOfNotNull(if (link.paired()) "paired" else "not paired", if (link.running.value) "running" else "resting",
-    "found ${link.peers.value.size}", if (link.remote.on) "remote" + (if (link.remote.lost) ", lost" else "") else null, if (prefs.getBoolean(PcLink.LISTEN, false)) "found by PCs" else null, link.problem.ifEmpty { null }).joinToString()
+    "found ${link.peers.value.size}", if (link.remote.on) "remote" + (if (link.remote.lost) ", lost" else "") else null, if (prefs.getBoolean(PcLink.LISTEN, false)) "found by PCs" else null, link.problem.ifEmpty { null }).joinToString() +
+    // (01-02: what was started as a remote or came over, where it went and what began: titles, and a device by four letters of its id)
+    com.oneuibook.siren.next.playback.EventLogs.link.lines().let { if (it.isEmpty()) "" else "; starts: " + it.joinToString(" | ") }
 
 /** Of each what kind it is and how its scan went; not where it is, nor its name. */
 private fun PcApp.serverLine(): String {
