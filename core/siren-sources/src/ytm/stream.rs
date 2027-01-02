@@ -77,6 +77,8 @@ pub struct Audio {
     pub asked_at_ms: i64,
     /// Other headers the bytes must be fetched with (Origin, Referer and the like; never a cookie).
     pub headers: HashMap<String, String>,
+    /// How many dB louder than YouTube plays songs this one is (below 0: quieter), as its player is told.
+    pub loudness_db: Option<f32>,
 }
 
 impl Audio {
@@ -307,6 +309,11 @@ pub fn pick(player: &Value, video: &str, c: &Client, now: i64) -> Vec<Audio> {
     let expires = expires(data, now);
     let details = player.child("videoDetails");
     let length = details.and_then(|d| long(&d.text("lengthSeconds"))).unwrap_or(0);
+    let loudness = |v: &Value| v.get("loudnessDb").and_then(Value::as_double).map(|db| db as f32);
+    let told = player
+        .child("playerConfig")
+        .and_then(|c| c.child("audioConfig"))
+        .and_then(loudness);
     let one = |f: &Value| {
         let (mime, url) = (f.text("mimeType"), f.text("url"));
         if !mime.starts_with("audio/") || url.is_empty() || !is_media_url(&url) {
@@ -338,6 +345,7 @@ pub fn pick(player: &Value, video: &str, c: &Client, now: i64) -> Vec<Audio> {
             client: c.label(),
             ua: c.ua.into(),
             expires_at_ms: expires,
+            loudness_db: told.or_else(|| loudness(f)),
             ..Audio::default()
         })
     };

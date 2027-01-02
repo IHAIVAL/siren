@@ -278,17 +278,34 @@ class LosslessRowTest : PhoneRig() {
         page("even") { act, t ->
             assertTrue("$t", "Spotify 무손실 음량 평준화" in t)
             assertEquals(listOf(ToggleableState.Off), evens(act))
-            val at = nodes(act).filter { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_EVEN }.flatMap { all(it) }.first { it.config.getOrNull(SemanticsProperties.ToggleableState) != null }.boundsInRoot.center
-            for (what in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
-                act.window.decorView.dispatchTouchEvent(android.view.MotionEvent.obtain(1_000, if (what == android.view.MotionEvent.ACTION_DOWN) 1_000 else 1_050, what, at.x, at.y, 0))
-                ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
-            }
-            repeat(6) { Thread.sleep(15); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS) }
+            touch(act, nodes(act).filter { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_EVEN }.flatMap { all(it) }.first { it.config.getOrNull(SemanticsProperties.ToggleableState) != null })
             assertEquals(listOf(ToggleableState.On), evens(act))
         }
         window.wait("the player begun anew") { phone.evened == listOf(false, true) && soloist.ready }
         soloist.turn(false); window.pass(50)
         page { act, _ -> assertEquals("with lossless off there is nothing to even out", 0, evens(act).size) }
+    }
+
+    /** YouTube Music's own stands beside it, whatever becomes of Spotify's (FULL_SPEC_PLAN A5). */
+    @Test fun youTubeMusicsLoudnessHasASwitchTooOffAtFirst() {
+        page("ytm_even") { act, t ->
+            assertTrue("$t", "YouTube Music 음량 평준화" in t)
+            fun row() = nodes(act).filter { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_YTM_EVEN }.flatMap { all(it) }.first { it.config.getOrNull(SemanticsProperties.ToggleableState) != null }
+            assertEquals(ToggleableState.Off, row().config[SemanticsProperties.ToggleableState])
+            touch(act, row())
+            assertEquals(ToggleableState.On, row().config[SemanticsProperties.ToggleableState])
+            assertTrue(model.prefs.getBoolean(com.oneuibook.siren.next.local.LocalSound.PREF_YTM_EVEN, false))
+            touch(act, row())
+            assertFalse(com.oneuibook.siren.next.local.LocalSound.ytmEven(model.prefs))
+        }
+    }
+    private fun touch(act: ComponentActivity, n: SemanticsNode) {
+        val at = n.boundsInRoot.center
+        for (what in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+            act.window.decorView.dispatchTouchEvent(android.view.MotionEvent.obtain(1_000, if (what == android.view.MotionEvent.ACTION_DOWN) 1_000 else 1_050, what, at.x, at.y, 0))
+            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
+        }
+        repeat(6) { Thread.sleep(15); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS) }
     }
 
     @Test fun itsLastDaysAreToldOnceADay() {

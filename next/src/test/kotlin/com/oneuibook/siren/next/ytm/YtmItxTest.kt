@@ -35,6 +35,7 @@ class YtmItxTest {
         assertEquals(774, a.itag)
         assertEquals("Opus", a.codec)
         assertEquals(256, a.kbps)
+        assertEquals("how loud it is", -6f, a.loudnessDb!!, 0f)
         assertEquals(48f, a.khz, 0.01f)
         assertEquals(7_340_032L, a.bytes)
         assertEquals(9_000_000L, a.expiresAtMs)

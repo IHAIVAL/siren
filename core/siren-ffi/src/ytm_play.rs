@@ -38,6 +38,9 @@ pub struct YtmAudio {
     pub asked_at_ms: i64,
     /// Other headers the bytes must be fetched with (never a cookie).
     pub headers: HashMap<String, String>,
+    /// How many dB louder than YouTube plays songs this one is (below 0: quieter); None: it was not said.
+    #[uniffi(default = None)]
+    pub loudness_db: Option<f32>,
 }
 
 /// "AAC", "HE-AAC", "Opus".

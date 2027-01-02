@@ -1289,3 +1289,18 @@ fn the_look_at_ordinary_youtube_says_who_gives_the_sound_past_the_first_megabyte
     assert_eq!(s.probe_plain(&show(193)).summary, "search failed: HTTP 429");
     assert_eq!(f.calls().len(), before + 2);
 }
+
+#[test]
+fn how_loud_the_song_is_comes_with_its_audio() {
+    let number = |db: f64| siren_text::json::read(&db.to_string()).ok().unwrap();
+    let said = |answer: Object| pick(&answer.into(), VID, &CLIENTS[0], 0)[0].loudness_db;
+    let config = |db: f64| Object::new().put("audioConfig", Object::new().put("loudnessDb", number(db)));
+    let formats = |db: f64| vec![aac(140, 130, Object::new().put("loudnessDb", number(db)))];
+    assert_eq!(said(answer("OK", full())), None);
+    assert_eq!(said(answer("OK", formats(-2.5))), Some(-2.5));
+    // (the player goes by its own setting first)
+    assert_eq!(
+        said(answer("OK", formats(-2.5)).put("playerConfig", config(3.0))),
+        Some(3.0)
+    );
+}

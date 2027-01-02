@@ -74,6 +74,7 @@
     <string name="np_file_format">형식</string>
     <string name="np_file_bitrate">비트레이트</string>
     <string name="np_file_bits">%1$d비트</string>
+    <string name="np_file_gain">음량 평준화</string>
     <string name="np_file_size">크기</string>
     <string name="np_file_place">위치</string>
     <string name="np_file_added">추가한 날</string>

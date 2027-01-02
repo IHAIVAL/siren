@@ -5,6 +5,8 @@ import com.oneuibook.siren.next.core.ffi.FadeCurve
 import com.oneuibook.siren.next.core.ffi.balanceGains
 import com.oneuibook.siren.next.core.ffi.balanceOfSlider
 import com.oneuibook.siren.next.core.ffi.fadeCurve
+import com.oneuibook.siren.next.core.ffi.loweredGain
+import com.oneuibook.siren.next.ytm.YtmStream
 
 /**
  * The sound settings of the on-device player and the in-app Spotify player (old LocalMusic F1 + BitPerfect's DSP part):
@@ -18,10 +20,10 @@ class LocalSound(
 ) {
     fun balance(): Int = balance(prefs)
 
-    /** [left, right] for the song at [uri]: balance × its ReplayGain (old LocalMusic.gains). */
+    /** [left, right] for the song at [uri]: balance × its ReplayGain (old LocalMusic.gains), or a YouTube Music song's own ([ytmFactor]). */
     fun gains(uri: String?): FloatArray {
         val lr = channelGains(balance())
-        val rg = ReplayGain.factorFor(prefs, uri)
+        val rg = factorFor(prefs, uri)
         lr[0] *= rg; lr[1] *= rg
         return lr
     }
@@ -43,6 +45,20 @@ class LocalSound(
         const val XFADE_MAX_S = 12
         /** How long the pause / resume fades take. */
         const val PAUSE_FADE_MS = 280
+
+        /** YouTube Music's songs are evened out as YouTube's own player does it ([ytmFactor]); off at first, as for Spotify's lossless (user 2027-01-02). */
+        const val PREF_YTM_EVEN = "ytm_even"
+        fun ytmEven(p: SharedPreferences): Boolean = p.getBoolean(PREF_YTM_EVEN, false)
+
+        /** A YouTube Music song's uri begins so ([LocalSong.ofYtm]). */
+        internal const val YTM = "ytm:"
+
+        /** What the song at [uri] is multiplied by for its loudness now: 1 when its setting is off or nothing is known of it yet. */
+        fun factorFor(p: SharedPreferences, uri: String?): Float =
+            if (uri?.startsWith(YTM) == true) (if (ytmEven(p)) ytmFactor(YtmStream.loudness(uri.removePrefix(YTM))) else 1f) else ReplayGain.factorFor(p, uri)
+
+        /** A song [db] louder than YouTube plays songs goes that much lower; a quieter one stays as it is. */
+        fun ytmFactor(db: Float?): Float = if (db == null) 1f else loweredGain(db)
 
         fun crossfadeMs(p: SharedPreferences): Int = p.getInt(PREF_XFADE, 0).coerceIn(0, XFADE_MAX_S) * 1000
         fun pauseFadeMs(p: SharedPreferences): Int = if (p.getBoolean(PREF_FADE_PAUSE, false)) PAUSE_FADE_MS else 0

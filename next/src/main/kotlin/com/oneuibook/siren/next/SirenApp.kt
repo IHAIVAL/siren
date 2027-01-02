@@ -468,13 +468,14 @@ class SirenApp : Application() {
                     main.post { done(q) }
                 }
             },
-            sound = com.oneuibook.siren.next.local.LocalSound(prefs) { uri, done ->
-                // (a music server's song: its head and tail read over the network, plan 5.1)
-                val n = uri.takeIf { it.startsWith("net:") }?.removePrefix("net:")
-                if (n != null) com.oneuibook.siren.next.local.ReplayGain.loadNet(uri, net.size(n), { from, len -> net.part(n, from, len) }, io, { f -> main.post(f) }, done)
-                else com.oneuibook.siren.next.local.ReplayGain.load(this, uri, io, { f -> main.post(f) }, done)
-            },
+            sound = com.oneuibook.siren.next.local.LocalSound(prefs) { uri, done -> gainTags(uri, io, done) },
             later = { ms, f -> main.postDelayed(f, ms) })
+        library.gain = { t ->
+            val rg = com.oneuibook.siren.next.local.ReplayGain
+            // (the song that plays from here, with nothing kept off it: 유선 무손실 plays it as it is)
+            if (!rg.on(prefs) || store.value.output.remote || store.value.track?.id != t.trackId || com.oneuibook.siren.next.output.WiredLossless.state.value.acting) null
+            else { gainTags(t.uri, Runnable::run, null); rg.cached(t.uri)?.takeUnless { it.isEmpty() }?.let { 20 * kotlin.math.log10(rg.factor(it, rg.mode(prefs)).coerceAtLeast(0.0001f)) } }
+        }
         local.onFailed = { say(getString(R.string.playback_failed)) }
         // (music servers, plan 4: a song whose server isn't there is dimmed, passed over, and said when it is tapped)
         local.playable = { t -> t.net?.let { net.playable(it) } ?: true }
@@ -1122,6 +1123,13 @@ class SirenApp : Application() {
                     override fun onLost(network: android.net.Network) { if (dormant.awake) net.onNetwork(null, false) }
                 })
         } }
+    }
+
+    /** Reads the ReplayGain tags of the song at [uri] on [on]: a file's, or a music server's (its head and tail over the network, plan 5.1). */
+    private fun gainTags(uri: String, on: java.util.concurrent.Executor, done: (() -> Unit)?) {
+        val n = uri.takeIf { it.startsWith("net:") }?.removePrefix("net:")
+        if (n != null) com.oneuibook.siren.next.local.ReplayGain.loadNet(uri, net.size(n), { from, len -> net.part(n, from, len) }, on, { f -> main.post(f) }, done)
+        else com.oneuibook.siren.next.local.ReplayGain.load(this, uri, on, { f -> main.post(f) }, done)
     }
 
     /** A sound setting changed, or 유선 무손실 begins or ends: what plays hears it at once. Main thread. */
