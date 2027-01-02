@@ -290,6 +290,21 @@ class CoverMoves(private val scope: CoroutineScope) {
         }
     }
 
+    /** 1: the album side has a menu of its own; 0: it has none (a file's album, one that could not be read). */
+    private val albumMenu = Animatable(1f)
+
+    /** Told by the album side. Before it shows it is so at once, later (the album could not be read) it fades. */
+    suspend fun albumMenu(there: Boolean) {
+        val to = if (there) 1f else 0f
+        if (FlipFrame.listK(FlipFrame.shrink(flip.value)) <= 0f) albumMenu.snapTo(to) else albumMenu.animateTo(to, tween(200))
+    }
+
+    /**
+     * How much of the player's ⋮ there is (user 2027-01-02: it stood right over the album side's own menu): it goes as the
+     * album's songs come, and comes as they go. One menu button at a time; a side without one leaves the player's.
+     */
+    fun moreK(): Float = 1f - FlipFrame.listK(FlipFrame.shrink(flip.value)) * albumMenu.value
+
     /** Back to the cover at once (another song, the player leaving). */
     fun flipBackNow() { if (flipTo > 0f || flip.value > 0f) { flipTo = 0f; scope.launch { flip.snapTo(0f) } } }
 
@@ -366,15 +381,16 @@ private fun localAlbum(app: SirenApp, t: Track): BackAlbum? {
 }
 
 /**
- * The back of the cover (old AlbumBack): a header (thumbnail, album, artist, "year · type · genre", save and ⋯) over the
+ * The back of the cover (old AlbumBack): a header (thumbnail, album, artist, "year · type · genre", save and ⋮) over the
  * album's songs with the playing one marked; a tap on a song plays the album from it; a tap on the thumbnail or an
  * empty part brings the cover back. White on the dark, deeply blurred ground the player draws behind it.
  *
  * [thumb] is what stands in the small cover: the player's own picture that shrank into it ([LandedCover]), nothing while
  * that is on its way; null (the player has no picture): the album's from the net. [onThumb]: where the small cover lies.
+ * [onMenu]: whether the side has its own ⋮ (or will, the album on its way): the player's stands there only without it.
  */
 @Composable
-fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -> Unit)?, onThumb: (LayoutCoordinates) -> Unit,
+fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -> Unit)?, onThumb: (LayoutCoordinates) -> Unit, onMenu: suspend (Boolean) -> Unit,
               back: () -> Unit, leave: () -> Unit) {
     val ctx = LocalContext.current
     var album by remember(track?.id) { mutableStateOf<BackAlbum?>(null) }
@@ -424,6 +440,8 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
         if (a == null) failed = if (got.isFailure) R.string.load_failed else R.string.np_album_none
         else { album = a.first; saved = a.second }
     }
+    val ownMenu = failed == null && track != null && track.id.source != Source.LOCAL
+    LaunchedEffect(ownMenu) { onMenu(ownMenu) }
     val menus = LocalMenus.current
     fun goArtist(a: BackAlbum) = ArtistPick.go(a.artists, { leave(); app.browse.openArtist(it, a.ytm) }) { menus?.sheet(a.name, a.artist, a.image, it) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).tap(Mark.NONE, onClick = back).padding(top = top.dp, bottom = 24.dp)) {
@@ -459,7 +477,8 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
                 }, contentAlignment = Alignment.Center) {
                     com.oneuibook.siren.next.browse.Icon(if (saved) BIcon.HEART_FILL else BIcon.HEART, if (saved) ACCENT else Color.White, Modifier.size(23.dp))
                 }
-                Box(Modifier.size(40.dp).tap {
+                // (⋮ as on an album's page, docs/DESIGN.md 11)
+                Box(Modifier.size(40.dp).testTag(TAG_BACK_MORE).tap {
                     val e = ArrayList<MenuEntry>()
                     e += MenuEntry(ctx.getString(R.string.go_album), BIcon.ALBUM) { leave(); app.browse.open(Route.Detail(albumItem(a))) }
                     if (a.artists.isNotEmpty()) e += MenuEntry(ctx.getString(R.string.go_artist), BIcon.ARTIST) { goArtist(a) }
@@ -469,7 +488,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
                     }
                     menus?.sheet(a.name, a.artist, a.image, e)
                 }, contentAlignment = Alignment.Center) {
-                    com.oneuibook.siren.next.browse.Icon(BIcon.MORE, Color.White, Modifier.size(23.dp))
+                    com.oneuibook.siren.next.browse.Icon(BIcon.MORE_V, Color.White, Modifier.size(23.dp))
                 }
             }
         }
@@ -542,3 +561,4 @@ private val ACCENT: Color @Composable get() = com.oneuibook.siren.next.browse.Lo
 const val TAG_BACK_THUMB = "back_thumb"
 const val TAG_BACK_ALBUM = "back_album"
 const val TAG_BACK_ARTIST = "back_artist"
+const val TAG_BACK_MORE = "back_more"
