@@ -148,7 +148,8 @@ fun BottomBar(
     // pill turns into the search field over 280 ms, the tabs fading out, a search glyph at its left and ✕ at its right
     // end; the field takes the keyboard. ✕ goes back to the tab search was opened from; 12-23, search field plan: with
     // something typed it only takes that away, and the field and its keyboard stay)
-    val searchOn = m.tab == Tab.SEARCH
+    // (on the page it is for alone: over one opened from the results the tabs are back)
+    val searchOn = m.searching
     // (3.8.1, user's phone 12-22, 38 of 120 frames dropped as the keyboard rose: read as the bar is drawn, never as it is
     // composed; the morph runs while the keyboard comes up and made the whole bar again on each of its frames)
     val searchNow = animateFloatAsState(if (searchOn) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")

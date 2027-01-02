@@ -305,6 +305,7 @@ class BrowseModel(
         search.type("")
         songPick = SongPick.of(p) { menu.say(it) }
         select(Tab.SEARCH)
+        search.writing = true
         beforeSearch = from
     }
 
@@ -397,6 +398,8 @@ class BrowseModel(
     }
     private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }
     fun stack(t: Tab = tab): List<Route> = stacks.getValue(t)
+    /** The search page itself is shown, with its field. A page opened from the results is one like any other, with the tabs (user 2027-01-02). */
+    val searching: Boolean by androidx.compose.runtime.derivedStateOf { tab == Tab.SEARCH && stack().isEmpty() }
     fun open(r: Route) {
         (r as? Route.Detail)?.item?.let(::knowYtm)
         (r as? Route.Artist)?.item?.let(::knowYtm)
@@ -442,6 +445,8 @@ class BrowseModel(
         if (t != Tab.SEARCH) songPick = null
         if (t == Tab.SEARCH) beforeSearch = tab
         tab = t
+        // (the touch that opens search is one on its field; over results that are still there, or a page of theirs, it is not)
+        search.writing = searching && search.committed == null
         StartPage.seen(prefs, t)
     }
 

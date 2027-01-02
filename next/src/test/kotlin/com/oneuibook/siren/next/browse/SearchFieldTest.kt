@@ -95,7 +95,8 @@ class SearchFieldTest : BehaviourRig() {
         assertEquals("踊り고", s.committed)
         assertEquals("踊り고", s.text)
         assertEquals(runs + 1, s.run)
-        assertTrue("the focus stays for the next touch", focused())
+        // (until 2027-01-02 it stayed, for which the system may bring the keyboard up again over the results)
+        assertTrue("the field is left until the next touch", !focused())
     }
 
     @Test fun theClearButtonTakesTheLettersAndThenLeaves() {
