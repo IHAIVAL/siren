@@ -243,7 +243,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         api = SpotifyApi(auth, prefs, http)
         makeArt()
         browse = BrowseModel(SpotifyBrowse(api, File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
-            likedFile = File(filesDir, LIKED), likedIo = one("siren-liked"), scrobbleHttp = scrobbles)
+            likedFile = File(filesDir, LIKED), likedIo = one("siren-liked"), scrobbleHttp = scrobbles, editsFile = File(filesDir, "spotify_edits.json"))
         browse.local = folders
         shared = SharedLikes(this, prefs, { api.browseWaitMs() }, spotify = { auth.loggedIn }, ytm = { YtmAuth.signedIn }, say = ::say)
         playlists = shared.playlists
@@ -304,6 +304,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         net.start { folders.load { main.post { Meter.start.mark("own songs"); local.restore(); restoreMixed(); opened.queueBack.complete(Unit) } }; lookAtNetwork() }
         shared.start()
         sync.onAppEvent()
+        browse.sendKept()
     }
 
     /** What nobody waits for before the first page is there: the output, and Spotify's and YouTube Music's hidden pages. */
@@ -434,6 +435,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         shared.onNetworkBack()
         lyrics.onNetworkBack(store.value)
         sync.onAppEvent()
+        browse.sendKept()
         if (auth.loggedIn) connect.onForeground()
         io.execute { lookAtNetwork() }
     }

@@ -97,4 +97,6 @@
     <string name="spl_failed">Couldn’t save to Spotify. Kept here only</string>
     <string name="spl_again">Not saved to Spotify. Try again</string>
     <string name="spl_refused">Spotify didn’t accept the change. The playlist is as it was.</string>
+    <string name="spl_saved_late">Your changes to “%1$s” are saved to Spotify now</string>
+    <string name="spl_refused_late">Spotify didn’t accept your changes to “%1$s”</string>
 </resources>

@@ -27,9 +27,19 @@ internal class SpotifyListFake(val id: String, songs: List<Int>, private val own
 
     private fun entry(n: Int): JSONObject = JSONObject().put("item", when {
         n == 0 -> JSONObject.NULL
-        n < 0 -> Fixtures.track("x", "곡 ${-n}", "나").put("id", JSONObject.NULL).put("uri", uri(n)).put("is_local", true)
-        else -> Fixtures.track("s$n", "곡 $n", "가수 $n")
+        n < 0 -> track("x", "곡 ${-n}", "나").put("id", JSONObject.NULL).put("uri", uri(n)).put("is_local", true)
+        else -> track("s$n", "곡 $n", "가수 $n")
     })
+
+    private fun pic(id: String) = JSONArray().put(JSONObject().put("url", "https://i.scdn.co/image/$id").put("width", 300).put("height", 300))
+    private fun track(id: String, name: String, artist: String) = JSONObject().put("type", "track").put("id", id).put("uri", "spotify:track:$id").put("name", name).put("duration_ms", 201_000)
+        .put("artists", JSONArray().put(JSONObject().put("name", artist).put("id", "ar_$artist").put("uri", "spotify:artist:ar_$artist")))
+        .put("album", JSONObject().put("type", "album").put("id", "al_$id").put("uri", "spotify:album:al_$id").put("name", "Album $name").put("images", pic("al_$id"))
+            .put("artists", JSONArray().put(JSONObject().put("name", artist))).put("release_date", "2024-03-01"))
+
+    /** As it stands in the list of the user's playlists. */
+    val card: JSONObject get() = JSONObject().put("type", "playlist").put("id", id).put("uri", "spotify:playlist:$id").put("name", name).put("description", "").put("images", pic(id))
+        .put("owner", JSONObject().put("id", owner).put("display_name", owner)).put("items", JSONObject().put("total", songs.size))
 
     private fun page(offset: Int, limit: Int) = JSONObject().put("offset", offset).put("limit", limit).put("total", songs.size)
         .put("items", JSONArray(songs.drop(offset).take(limit).map(::entry)))
@@ -46,7 +56,7 @@ internal class SpotifyListFake(val id: String, songs: List<Int>, private val own
             reads++
             if (path.startsWith("$at/items")) return ok(page(asked["offset"]?.toInt() ?: 0, asked["limit"]?.toInt() ?: 20))
             if (asked["fields"] == "snapshot_id") return ok(JSONObject().put("snapshot_id", "v$version"))
-            return ok(Fixtures.playlist(id, name, owner).put("owner", JSONObject().put("id", owner).put("display_name", owner)).put("snapshot_id", "v$version").put("items", page(0, 100)))
+            return ok(card.put("snapshot_id", "v$version").put("items", page(0, 100)))
         }
         val b = JSONObject(body!!)
         changes += "$method " + if (method == "DELETE") b.getJSONArray("items").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("uri").substringAfterLast(':') } }
@@ -71,12 +81,5 @@ internal class SpotifyListFake(val id: String, songs: List<Int>, private val own
 
     companion object {
         fun uri(n: Int) = when { n == 0 -> ""; n < 0 -> "spotify:local:me::f${-n}:200"; else -> "spotify:track:s$n" }
-
-        /** [list] as the Spotify of these fixtures, whose signed-in user is "me". */
-        fun Fixtures.keeps(list: SpotifyListFake) {
-            ok("/me", """{"id":"me","display_name":"맨하탄","product":"premium"}""")
-            spotify.get("/me")
-            server = { m, p, b -> list.answer(m, p, b) }
-        }
     }
 }

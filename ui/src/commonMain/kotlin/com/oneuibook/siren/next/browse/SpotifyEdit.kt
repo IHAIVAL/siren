@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import com.oneuibook.siren.next.ui.MenuEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 /*
  * A playlist of the user's on Spotify, its songs put in another place and taken out (user's spec of 01-02, 11.3): what the page's
@@ -149,13 +151,82 @@ internal object PlaylistNow {
     /** What each of [uris] is known by in its list: the song, and which of them where it is there more than once. */
     fun keys(uris: List<String>): List<String> { val seen = HashMap<String, Int>(); return uris.map { "$it#${seen.merge(it, 1, Int::plus)}" } }
 
+    /** [l], all that a page shows of a list, as its rows. */
+    fun songs(l: List<BrowseItem>): List<TableSong> = keys(l.map { it.uri }).let { k -> l.mapIndexed { i, t -> TableSong(t, (i + 1).toString(), k[i]) } }
+
     /** The most of a playlist's songs Spotify gives at once. */
     private const val PAGE = 50
 }
 
-/** The playlist [item] while its songs are edited, and until the page has read it anew; [whole]: as it is on Spotify. Main thread. */
+/**
+ * The changes to playlists on Spotify that it was not told yet, in [file] (null: nowhere), so that they outlive the app: by the
+ * playlist's uri, the songs as it had them and which of them the user wants, in what order.
+ */
+internal class EditsKept(private val file: File?) {
+    private val all = LinkedHashMap<String, JSONObject>()
+    private var read = false
+    private val lock = Any()
+
+    /** One of them: [want] are places in [was]. */
+    class Kept(val item: BrowseItem, val was: List<String>, val want: List<Int>) {
+        /** What the user wants of it where Spotify has [now]. */
+        fun over(now: PlaylistNow.Whole): PlaylistWay.Merged {
+            val keys = PlaylistNow.keys(was)
+            val slots = was.mapIndexed { i, u -> Slot(u, null, keys[i]) }
+            val both = PlaylistWay.merge(slots, want.map { slots[it] }, now.slots)
+            // (what is kept has no songs, only their names)
+            val full = HashMap<Slot, Slot>()
+            val there = both.there.mapIndexed { i, s -> Slot(s.uri, now.slots[i].song, s.key).also { full[s] = it } }
+            return PlaylistWay.Merged(there, both.want.map(full::getValue))
+        }
+    }
+
+    private fun here(): MutableMap<String, JSONObject> {
+        if (!read) {
+            read = true
+            runCatching { JSONObject(file!!.readText()) }.getOrNull()?.let { o -> for (k in o.keys()) o.optJSONObject(k)?.let { all[k] = it } }
+        }
+        return all
+    }
+
+    private fun write() {
+        val f = file ?: return
+        if (all.isEmpty()) { f.delete(); return }
+        val o = JSONObject()
+        for ((k, v) in all) o.put(k, v)
+        val t = File(f.path + ".new")
+        runCatching { f.parentFile?.mkdirs(); t.writeText(o.toString()); if (!t.renameTo(f)) { f.delete(); t.renameTo(f) } }
+    }
+
+    // (each off the main thread)
+
+    fun uris(): List<String> = synchronized(lock) { here().keys.toList() }
+
+    fun of(uri: String): Kept? = synchronized(lock) { here()[uri] }?.let { o ->
+        runCatching {
+            val was = o.getJSONArray("was").let { a -> List(a.length()) { a.getString(it) } }
+            val want = o.getJSONArray("want").let { a -> List(a.length()) { a.getInt(it) } }
+            check(want.toSet().size == want.size && want.all { it in was.indices })
+            Kept(BrowseItem("playlist", uri.substringAfterLast(':'), uri, o.optString("title"), "", o.optString("image").ifEmpty { null }), was, want)
+        }.getOrNull()
+    }
+
+    fun put(item: BrowseItem, there: List<Slot>, want: List<Slot>) {
+        val at = HashMap<Slot, Int>(there.size * 2).also { m -> there.forEachIndexed { i, s -> m[s] = i } }
+        val o = JSONObject().put("title", item.title).put("image", item.image.orEmpty()).put("was", JSONArray(there.map { it.uri })).put("want", JSONArray(want.mapNotNull { at[it] }))
+        synchronized(lock) { here()[item.uri] = o; write() }
+    }
+
+    fun drop(uri: String) = synchronized(lock) { if (here().remove(uri) != null) write() }
+    fun clear() = synchronized(lock) { here().clear(); write() }
+}
+
+/**
+ * The playlist [item] while its songs are edited, and until the page has read it anew; [whole]: as it is on Spotify, or where it
+ * has no version as a page read it. [want]: what the user made of it before. Main thread.
+ */
 @Stable
-internal class SpotifyEdit(private val m: BrowseModel, val item: BrowseItem, whole: PlaylistNow.Whole) {
+internal class SpotifyEdit(private val m: BrowseModel, val item: BrowseItem, whole: PlaylistNow.Whole, want: List<Slot> = whole.slots, since: Long = System.nanoTime(), private val keep: (SpotifyEdit, List<Slot>?) -> Unit = { _, _ -> }) {
     /** The list as the user has it, and what of it a page shows. */
     private class Mine(val slots: List<Slot>) {
         val shown = slots.filter { it.song != null }
@@ -163,27 +234,32 @@ internal class SpotifyEdit(private val m: BrowseModel, val item: BrowseItem, who
         val items = songs.map { it.item }
     }
 
-    private var mine by mutableStateOf(Mine(whole.slots))
+    private var mine by mutableStateOf(Mine(want))
     private val slots get() = mine.slots
     private val shown get() = mine.shown
     val songs: List<TableSong> get() = mine.songs
     val items: List<BrowseItem> get() = mine.items
+    /** All places, those a page does not show too. */
+    val all: List<Slot> get() = mine.slots
 
     /** As Spotify has it, as far as is known here. */
     private var there by mutableStateOf(whole.slots)
     private var version = whole.version
-    /** [there] may be wrong: no answer came to a change. */
-    private var unsure = false
+    /** [there] may be wrong: no answer came to a change, or it is only what a page shows. */
+    private var unsure = whole.version.isEmpty()
 
     /** Spotify could not be told ([tell] again). */
     var failed by mutableStateOf(false)
         private set
     private var telling by mutableStateOf(false)
     private var rest: Job? = null
-    private var changed = false
+    private var changed = want != whole.slots
     private var saidSo = false
+    /** It was changed before the app was last started: said with the playlist's name, as the user may be anywhere by now. */
+    private var late = false
+    private var gone = false
     /** When this was last known to be what Spotify has, [System.nanoTime]. */
-    private var since = System.nanoTime()
+    private var since = since
 
     /** Spotify does not have it as it is here yet. */
     val waits: Boolean get() = there != slots
@@ -216,9 +292,20 @@ internal class SpotifyEdit(private val m: BrowseModel, val item: BrowseItem, who
 
     private fun later() {
         changed = true
+        late = false
+        keep(this, there.takeIf { waits })
         rest?.cancel()
-        rest = m.ui.launch { delay(REST_MS); tell() }
+        rest = m.ui.launch { delay(REST_MS); if (waits || telling) tell() else saidSo = false }
     }
+
+    /** Where there is no editing to end, a table's: the user is told once it is saved after a rest. */
+    fun restThenSay() { saidSo = true }
+
+    /** What was kept from before the app was started goes now. */
+    fun tellLate() { late = true; saidSo = true; tell() }
+
+    /** It is no list of the user's any more. */
+    fun drop() { gone = true; rest?.cancel(); keep(this, null) }
 
     /** The editing ended: Spotify is told now, and the user how it went. */
     fun ended() {
@@ -230,19 +317,21 @@ internal class SpotifyEdit(private val m: BrowseModel, val item: BrowseItem, who
     private fun done(merged: Boolean) {
         if (!saidSo) return
         saidSo = false; changed = false
-        m.menu.say(if (merged) R.string.spl_saved_merged else R.string.spl_saved)
+        if (late) m.menu.say(R.string.spl_saved_late, item.title) else m.menu.say(if (merged) R.string.spl_saved_merged else R.string.spl_saved)
+        late = false
     }
 
     /** Tells Spotify what is not told yet. */
     fun tell() {
         rest?.cancel()
-        if (telling || !waits) return
+        if (telling || !waits || gone) return
         telling = true
         failed = false
         m.ui.launch {
             val r = runCatching { send() }
             telling = false
-            r.onSuccess { since = System.nanoTime(); if (waits) tell() else done(it) }.onFailure(::lost)
+            if (gone) return@launch
+            r.onSuccess { since = System.nanoTime(); if (waits) tell() else { keep(this@SpotifyEdit, null); done(it) } }.onFailure(::lost)
         }
     }
 
@@ -256,11 +345,14 @@ internal class SpotifyEdit(private val m: BrowseModel, val item: BrowseItem, who
             // (Spotify won't have it: the list is what it was there)
             changed = false
             mine = Mine(there)
-            m.menu.say(if (code == 401 || code == 403) R.string.pl_relogin_scope else R.string.spl_refused)
+            keep(this, null)
+            if (late) m.menu.say(R.string.spl_refused_late, item.title) else m.menu.say(if (code == 401 || code == 403) R.string.pl_relogin_scope else R.string.spl_refused)
         } else {
             failed = true
-            m.menu.say(R.string.spl_failed)
+            // (one from before is tried again the next time the app is opened)
+            if (!late) m.menu.say(R.string.spl_failed)
         }
+        late = false
     }
 
     /** True: the list was changed elsewhere as well. */
@@ -274,8 +366,8 @@ internal class SpotifyEdit(private val m: BrowseModel, val item: BrowseItem, who
             if (w.slots.map { it.uri } != there.map { it.uri }) {
                 val both = PlaylistWay.merge(there, slots, w.slots)
                 there = both.there
-                // (a change of our own that no answer came to is none of elsewhere)
-                if (both.want != slots) { merged = true; mine = Mine(both.want) }
+                // (a change of our own that no answer came to is none of elsewhere, nor are the places a page does not show)
+                if (both.want != slots) Mine(both.want).let { merged = it.shown != shown; mine = it }
             }
             version = now
             unsure = false
@@ -290,7 +382,7 @@ internal class SpotifyEdit(private val m: BrowseModel, val item: BrowseItem, who
         }
     }
 
-    /** What its page does with its songs. */
+    /** What its page does with its songs, the phone's rows. */
     @Composable
     fun does(): TableDoes { val ctx = LocalContext.current; return TableDoes({ _, _ -> }, takeOut = { askOut(ctx, it) }, move = ::move) }
 
@@ -309,31 +401,109 @@ internal class SpotifyEdit(private val m: BrowseModel, val item: BrowseItem, who
         /** Spotify is told when nothing was changed for so long, if the editing goes on. */
         const val REST_MS = 10_000L
         /** For so long a list read from Spotify may still be the one before the change. */
-        private const val SETTLE_NS = 60_000_000_000L
+        const val SETTLE_NS = 60_000_000_000L
         const val TAG_AGAIN = "spotify_edit_again"
     }
 }
 
 /** The user's playlists on Spotify that are being edited or were just now, by their uri. Main thread. */
 @Stable
-internal class SpotifyEdits(private val m: BrowseModel) {
+internal class SpotifyEdits(private val m: BrowseModel, file: File? = null) {
     private val all = mutableStateMapOf<String, SpotifyEdit>()
+    private val kept = EditsKept(file)
+    /** What is kept is written in the order in which it came about. */
+    private val writes = Dispatchers.IO.limitedParallelism(1)
+    private var resuming: Job? = null
+
+    private fun made(item: BrowseItem, w: PlaylistNow.Whole, want: List<Slot> = w.slots, since: Long = System.nanoTime()) = SpotifyEdit(m, item, w, want, since) { e, there ->
+        val want = e.all
+        m.ui.launch(writes) { if (there == null) kept.drop(e.item.uri) else kept.put(e.item, there, want) }
+    }.also { all[item.uri] = it }
     private var opening: Job? = null
 
     /** The one of the page [uri], which read the playlist at [read] (null: not yet); null: what it read stands. */
     fun of(uri: String, read: Long?): SpotifyEdit? = all[uri]?.takeIf { m.songEdit?.of == uri || it.newerThan(read) }
 
     /** [use] with the playlist [item] as it is on Spotify now, unless the page was left meanwhile; said when it can't be read. */
-    private fun open(item: BrowseItem, read: Long, use: (SpotifyEdit) -> Unit) {
+    private fun open(item: BrowseItem, read: Long?, use: (SpotifyEdit) -> Unit) {
         of(item.uri, read)?.let { use(it); return }
         if (opening?.isActive == true) return
         val page = m.stack().lastOrNull()
         m.menu.say(R.string.loading)
         opening = m.ui.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { PlaylistNow.whole(m.spotify, item.id) } }
+            val r = withContext(Dispatchers.IO) { runCatching { PlaylistNow.whole(m.spotify, item.id).let { w -> w to kept.of(item.uri)?.over(w) } } }
             if (m.stack().lastOrNull() !== page) return@launch
-            r.onSuccess { w -> use(SpotifyEdit(m, item, w).also { all[item.uri] = it }) }.onFailure { m.menu.say(R.string.load_failed) }
+            r.onSuccess { (w, was) -> use(if (was == null) made(item, w) else made(item, PlaylistNow.Whole(w.version, was.there), was.want)) }.onFailure { m.menu.say(R.string.load_failed) }
         }
+    }
+
+    /**
+     * [use] with the playlist [item], whose page shows [songs] as it read them at [read], all there are: at once, as a row let go
+     * in a table stays where it was put. Spotify's own list is looked at before it is told ([PlaylistWay.merge]).
+     */
+    private fun from(item: BrowseItem, read: Long?, songs: List<TableSong>, whole: Boolean, use: (SpotifyEdit) -> Unit) {
+        val e = of(item.uri, read)
+        if (e != null) use(e)
+        else if (read == null || !whole || item.uri in waiting) open(item, read, use)
+        // (as long as nothing is changed the page goes by what it reads next)
+        else use(made(item, PlaylistNow.Whole("", songs.map { Slot(it.item.uri, it.item, it.key) }), since = read - SpotifyEdit.SETTLE_NS + 1))
+    }
+
+    /** What the table of the page of [item] does with its [songs]; the rest as its page has it ([from]). */
+    fun does(ctx: android.content.Context, item: BrowseItem, read: Long?, songs: List<TableSong>, whole: Boolean, play: (List<Int>?, Int?) -> Unit, shuffle: (List<Int>?) -> Unit): TableDoes {
+        fun keys(l: List<Int>) = l.map { songs[it].key }
+        // (the list may be another by the time it is read: its songs are found by what they are known by)
+        fun SpotifyEdit.at(keys: List<String>): List<Int> { val on = keys.toHashSet(); return this.songs.indices.filter { this.songs[it].key in on } }
+        fun out(l: List<Int>) { val k = keys(l); from(item, read, songs, whole) { e -> e.at(k).let { if (it.isEmpty()) m.menu.say(R.string.action_failed) else e.askOut(ctx, it) { e.ended() } } } }
+        return TableDoes(play, shuffle, rows = { i -> listOf(MenuEntry(ctx.getString(R.string.spl_remove), BIcon.CLOSE) { out(listOf(i)) }) }, takeOut = ::out, outName = R.string.spl_remove, move = { l, to ->
+            val held = l.toHashSet()
+            val k = keys(l)
+            val before = songs.indices.filter { it !in held }.take(to).map { songs[it].key }
+            from(item, read, songs, whole) { e ->
+                val hand = k.toHashSet()
+                val others = e.songs.map { it.key }.filter { it !in hand }
+                // (after the nearest of those before it that is still there)
+                val after = before.asReversed().firstNotNullOfOrNull { b -> others.indexOf(b).takeIf { it >= 0 } } ?: -1
+                val at = e.at(k)
+                if (at.isNotEmpty()) { e.move(at, after + 1); e.restThenSay() }
+            }
+        })
+    }
+
+    /** What is kept of an earlier time and not sent yet, by uri. */
+    private var waiting = emptySet<String>()
+
+    /** The app is there: what it could not save before it was closed goes to Spotify now, over what was changed there since. */
+    fun resume() {
+        if (resuming?.isActive == true) return
+        resuming = m.ui.launch {
+            waiting = withContext(writes) { kept.uris() }.filterTo(HashSet()) { it !in all }
+            all.values.filter { it.failed }.forEach { it.tellLate() }
+            if (!m.loggedIn()) return@launch
+            for (uri in waiting.toList()) {
+                val (k, r) = withContext(Dispatchers.IO) { kept.of(uri).let { k -> k to k?.let { runCatching { PlaylistNow.whole(m.spotify, k.item.id).let { w -> w to k.over(w) } } } } }
+                // (its page was faster)
+                if (uri in all) { waiting = waiting - uri; continue }
+                val code = (r?.exceptionOrNull() as? ApiError)?.code
+                if (k == null || code == 403 || code == 404) { withContext(writes) { kept.drop(uri) }; waiting = waiting - uri; if (k != null) m.menu.say(R.string.spl_refused_late, k.item.title); continue }
+                r!!.onSuccess { (w, both) ->
+                    waiting = waiting - uri
+                    val e = made(k.item, PlaylistNow.Whole(w.version, both.there), both.want)
+                    if (e.waits) e.tellLate() else withContext(writes) { kept.drop(uri) }
+                }
+            }
+        }
+    }
+
+    /** The playlist [uri] is none of the user's any more: what waits for it is not sent. */
+    fun drop(uri: String) { waiting = waiting - uri; all.remove(uri)?.drop() ?: m.ui.launch(writes) { kept.drop(uri) } }
+
+    /** Signed out of Spotify. */
+    fun clear() {
+        resuming?.cancel(); opening?.cancel()
+        waiting = emptySet()
+        all.values.toList().forEach { it.drop() }; all.clear()
+        m.ui.launch(writes) { kept.clear() }
     }
 
     /** Its songs are edited from now on, the [at]-th of the page's with the uri [uri] picked. */

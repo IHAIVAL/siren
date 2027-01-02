@@ -86,7 +86,7 @@
     <string name="upl_out_note">Spotifyではそのままです</string>
     <string name="upl_out_note_liked">Spotifyのいいねも取り消されます</string>
     <string name="upl_out_note_likes">いいねが取り消されます</string>
-    <string name="spl_remove">Spotifyのプレイリストから削除</string>
+    <string name="spl_remove">Spotifyのプレイリストから外す</string>
     <string name="spl_out_ask">Spotifyで%1$d曲を外しますか？</string>
     <string name="spl_out_ask_one">Spotifyでこの曲を外しますか？</string>
     <string name="spl_out_note">Spotifyのプレイリスト「%1$s」から外れます</string>
@@ -97,4 +97,6 @@
     <string name="spl_failed">Spotifyに保存できず、ここにだけ残っています</string>
     <string name="spl_again">Spotifyに保存されていません。再試行</string>
     <string name="spl_refused">Spotifyが受け付けなかったため、元に戻しました</string>
+    <string name="spl_saved_late">「%1$s」の変更をSpotifyに保存しました</string>
+    <string name="spl_refused_late">「%1$s」の変更はSpotifyに受け付けられませんでした</string>
 </resources>

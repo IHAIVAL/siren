@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.browse
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -46,12 +47,14 @@ private fun InCoverColours(cover: String?, content: @Composable () -> Unit) {
 internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>, liked: Set<String>,
                          album: Boolean, artist: String, by: AlbumBy, clip: Clip?, notes: AppleMotion.Notes?, onNotes: () -> Unit, does: TableDoes, buttons: List<HeadButton>,
                          /** Stands under the songs that are here when there are more ([total] in all), which [more] reads. */
-                         goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, total: Int, more: () -> Unit, empty: @Composable () -> Unit, retry: () -> Unit) {
+                         goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, total: Int, more: () -> Unit, empty: @Composable () -> Unit,
+                         /** The user's own playlist's songs, as they are known while they are edited; [again]: that could not be saved, and is tried again. */
+                         songs: List<TableSong>? = null, again: (() -> Unit)? = null, retry: () -> Unit) {
     val cover = DetailLoad.cover(item, tracks)
     val shows = DetailLoad.isShow(item)
     val discs = remember(tracks) { Discs(tracks.map { it.discNumber }) }
     val names = if (album) tracks.map { it.discNumber }.distinct().associateWith { discName(it) } else emptyMap()
-    val t = rememberTrackTable(remember(tracks, names) {
+    val t = rememberTrackTable(songs ?: remember(tracks, names) {
         TableSong.of(tracks, { i, it -> if (album && it.trackNumber > 0) it.trackNumber else i + 1 }) { i, it -> if (discs.starts(i)) names[it.discNumber] else null }
     })
     // (put in another order or looked through, the rest of the list is read too, as a library list's)
@@ -64,7 +67,10 @@ internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, pad
     val albumOf = by.line.takeIf { album }
     val side = TableCols.side(pageW())
     InCoverColours(cover) { TablePage(m, a, item.title, padding, t, does, { it.item.id in liked }, albumOf = albumOf,
-        before = { if (album) places(m, a, item.copy(subtitle = artist.ifEmpty { item.subtitle }, artistName = artist.ifEmpty { item.artistName }), tracks, got is Loaded.Loading || goesOn != null) },
+        before = {
+            if (again != null) item(key = "again") { Box(Modifier.padding(horizontal = (TableCols.edge(pageW()) - 20.dp).coerceAtLeast(0.dp))) { LeadRow(BIcon.REPEAT, stringResource(R.string.spl_again), SpotifyEdit.TAG_AGAIN, again) } }
+            if (album) places(m, a, item.copy(subtitle = artist.ifEmpty { item.subtitle }, artistName = artist.ifEmpty { item.artistName }), tracks, got is Loaded.Loading || goesOn != null)
+        },
         after = {
             when (got) {
                 Loaded.Loading -> item(key = "wait") { Skeleton.TableRows(DETAIL_STANDINS, side, covers = !album) }
