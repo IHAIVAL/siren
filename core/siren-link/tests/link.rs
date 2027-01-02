@@ -3521,7 +3521,10 @@ fn songs_further_on_are_looked_for_when_their_turn_comes_near() {
     b.library.lock().unwrap().push(file(72, "song12", "Ado", 200_000));
     let looks = b.looks.load(SeqCst);
     goes_to(&w, &b, 0);
-    assert_eq!(b.looks.load(SeqCst), looks);
+    // (the ten after the first are looked for once more, on a thread of its own; the twelfth is not among them)
+    b.until("the next ones are looked for again", |b| b.looks.load(SeqCst) > looks);
+    (0..20).for_each(|_| w.works());
+    assert_eq!((b.looks.load(SeqCst), grey(&b)), (looks + 1, 14));
     goes_to(&w, &b, 10);
     b.until("it is found", |b| grey(b) == 13);
     assert_eq!(asked(&b.log()), 0);
