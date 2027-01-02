@@ -59,7 +59,8 @@ object Exits {
     /** The system's last [n] exits of this app's process (none on an old system or if it refuses). */
     fun system(c: Context, n: Int = 5): List<Exit> = runCatching {
         val am = c.getSystemService(ActivityManager::class.java) ?: return emptyList()
-        am.getHistoricalProcessExitReasons(c.packageName, 0, n).map { x ->
+        // (not the graphics check's own process: what becomes of it is in the frame record)
+        am.getHistoricalProcessExitReasons(c.packageName, 0, 3 * n).filter { !it.processName.orEmpty().endsWith(com.oneuibook.siren.next.ci.GraphicsCheck.PROCESS) }.take(n).map { x ->
             val trace = if (x.reason == ApplicationExitInfo.REASON_ANR)
                 runCatching { x.traceInputStream?.bufferedReader()?.use { r -> r.readText().take(200_000) } }.getOrNull() else null
             // (the test app's sleep mode ends its process: the exit says so)

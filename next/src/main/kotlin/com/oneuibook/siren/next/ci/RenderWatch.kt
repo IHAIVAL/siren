@@ -31,9 +31,11 @@ internal object RenderWatch {
     /** What the ways of one name came to. Guarded by itself. */
     class Sum {
         var ways = 0
+        /** Those of them whose time could not be read: in no sum here, so in no share or average either. */
+        var unread = 0
         var spanNs = 0L; var ranNs = 0L; var waitedNs = 0L
-        /** Those looked at closely: their share of the time, and what only they tell. */
-        var closeNs = 0L; var userMs = 0L; var kernelMs = 0L; var minor = 0L; var major = 0L
+        /** Those looked at closely whose `stat` was read at both ends: how many, their share of the time, and what only they tell. */
+        var closeWays = 0; var closeNs = 0L; var userMs = 0L; var kernelMs = 0L; var minor = 0L; var major = 0L
         var looks = 0
         val where = HashMap<String, Int>()
         val threads = HashMap<String, Long>()
@@ -90,14 +92,22 @@ internal object RenderWatch {
         synchronized(w.sum) {
             val sum = w.sum
             sum.ways++
-            if (a == null || b == null) { sum.dark += if (tid == null) "RenderThread" else "schedstat"; return }
+            if (a == null || b == null) { sum.unread++; sum.dark += if (tid == null) "RenderThread" else "schedstat"; return }
             sum.spanNs += span; sum.ranNs += b.first - a.first; sum.waitedNs += b.second - a.second
             if (!w.close) return
-            sum.closeNs += span
             if (s == null || z == null) sum.dark += "stat"
-            else { sum.userMs += (z.user - s.user) * TICK_MS; sum.kernelMs += (z.kernel - s.kernel) * TICK_MS; sum.minor += z.minor - s.minor; sum.major += z.major - s.major }
-            for ((id, t) in end!!) { val d = t.second - (all!![id]?.second ?: 0L); if (d > 0L) sum.threads.merge(t.first, d, Long::plus) }
+            else { sum.closeWays++; sum.closeNs += span; sum.userMs += (z.user - s.user) * TICK_MS; sum.kernelMs += (z.kernel - s.kernel) * TICK_MS; sum.minor += z.minor - s.minor; sum.major += z.major - s.major }
+            for ((id, t) in end!!) { val d = ranSince(all!![id], t); if (d > 0L) sum.threads.merge(t.name, d, Long::plus) }
         }
+    }
+
+    /**
+     * What the thread [b] ran since it was [a] (null: it was not there). Its count goes from its making, so one made since tells
+     * all of it, also where it was given the number of one that had ended; one there before whose count could not be read, nothing.
+     */
+    internal fun ranSince(a: One?, b: One): Long {
+        val to = b.ran ?: return 0L
+        return if (a == null || !a.same(b)) to else a.ran?.let { to - it } ?: 0L
     }
 
     /** "    RenderThread: ran 310 of 420 ms …", and for ways looked at closely where it was and who else worked; "" with none. */
@@ -106,13 +116,11 @@ internal object RenderWatch {
         val sb = StringBuilder("    RenderThread")
         if (sum.spanNs == 0L) return sb.append(": ").append(sum.dark.joinToString()).append(" not readable\n").toString()
         sb.append(": ran ").append(ms(sum.ranNs)).append(" of ").append(ms(sum.spanNs)).append(" ms")
-        if (sum.closeNs > 0 && "stat" !in sum.dark) sb.append(" (user ").append(sum.userMs).append(", kernel ").append(sum.kernelMs).append(")")
+        if (sum.closeWays > 0) sb.append(" (user ").append(sum.userMs).append(", kernel ").append(sum.kernelMs).append(")")
         sb.append(", waited for a core ").append(ms(sum.waitedNs)).append(", slept ").append(ms((sum.spanNs - sum.ranNs - sum.waitedNs).coerceAtLeast(0L)))
-        if (sum.closeNs > 0) {
-            sb.append("; page faults ").append(sum.minor).append(" small, ").append(sum.major).append(" large")
-            if (sum.looks > 0) sb.append("; where: ").append(places(sum)).append(" (").append(sum.looks).append(" looks)")
-        }
-        if (sum.dark.isNotEmpty()) sb.append("; not readable: ").append(sum.dark.joinToString())
+        if (sum.closeWays > 0) sb.append("; page faults ").append(sum.minor).append(" small, ").append(sum.major).append(" large")
+        if (sum.looks > 0) sb.append("; where: ").append(places(sum)).append(" (").append(sum.looks).append(" looks)")
+        sb.append(dark(sum))
         sb.append('\n')
         if (sum.threads.isNotEmpty()) sb.append("    threads at work, ms: ")
             .append(sum.threads.entries.sortedByDescending { it.value }.take(WORKERS).joinToString { "${it.key} ${ms(it.value)}" }).append('\n')
@@ -122,7 +130,7 @@ internal object RenderWatch {
     /** [sums] taken together. */
     fun joined(sums: Collection<Sum>): Sum = Sum().also { all ->
         for (s in sums) synchronized(s) {
-            all.ways += s.ways; all.spanNs += s.spanNs; all.ranNs += s.ranNs; all.waitedNs += s.waitedNs
+            all.ways += s.ways; all.unread += s.unread; all.closeWays += s.closeWays; all.spanNs += s.spanNs; all.ranNs += s.ranNs; all.waitedNs += s.waitedNs
             all.closeNs += s.closeNs; all.userMs += s.userMs; all.kernelMs += s.kernelMs; all.minor += s.minor; all.major += s.major
             all.looks += s.looks; all.dark += s.dark
             for ((k, v) in s.where) all.where.merge(k, v, Int::plus)
@@ -134,10 +142,14 @@ internal object RenderWatch {
     fun shares(sum: Sum): String = synchronized(sum) {
         if (sum.spanNs == 0L) return if (sum.ways == 0) "not looked at" else sum.dark.joinToString() + " not readable"
         fun of(ns: Long, all: Long) = Math.round(100.0 * ns / all)
-        "ran ${of(sum.ranNs, sum.spanNs)} %" + (if (sum.closeNs > 0 && "stat" !in sum.dark) " (kernel ${of(sum.kernelMs * 1_000_000L, sum.closeNs)})" else "") +
-            ", waited for a core ${of(sum.waitedNs, sum.spanNs)}, slept ${of((sum.spanNs - sum.ranNs - sum.waitedNs).coerceAtLeast(0L), sum.spanNs)}; faults a way ${sum.minor / sum.ways}" +
-            (if (sum.looks > 0) "; where: " + places(sum) else "") + if (sum.dark.isEmpty()) "" else "; not readable: " + sum.dark.joinToString()
+        "ran ${of(sum.ranNs, sum.spanNs)} %" + (if (sum.closeNs > 0) " (kernel ${of(sum.kernelMs * 1_000_000L, sum.closeNs)})" else "") +
+            ", waited for a core ${of(sum.waitedNs, sum.spanNs)}, slept ${of((sum.spanNs - sum.ranNs - sum.waitedNs).coerceAtLeast(0L), sum.spanNs)}" + (if (sum.closeWays > 0) "; faults a way ${sum.minor / sum.closeWays}" else "") +
+            (if (sum.looks > 0) "; where: " + places(sum) else "") + dark(sum)
     }
+
+    /** "; not readable: stat (1 of 3 ways left out)"; "" where all was read. */
+    private fun dark(sum: Sum): String =
+        if (sum.dark.isEmpty()) "" else "; not readable: " + sum.dark.joinToString() + if (sum.unread > 0) " (${sum.unread} of ${sum.ways} ways left out)" else ""
 
     /** "ioctl kgsl 61 %, running 22 %": the shares of [sum]'s looks, the most first. */
     fun places(sum: Sum): String = synchronized(sum) {
@@ -173,11 +185,24 @@ internal object RenderWatch {
         return Stat(f[0][0], f[7].toLong(), f[9].toLong(), f[11].toLong(), f[12].toLong())
     }
 
-    /** Every thread's name and what it ran, by its number. */
-    private fun everyone(): Map<String, Pair<String, Long>> {
-        val out = HashMap<String, Pair<String, Long>>()
-        for (t in tasks.list().orEmpty()) { val n = name(t) ?: continue; out[t] = n to (sched(t)?.first ?: continue) }
+    /** A thread as it was found: [made], when it was made (in the system's ticks; -1: not told), and what it [ran] since, ns (null: not readable). */
+    internal class One(val name: String, val made: Long, val ran: Long?) {
+        /** [o], found later under the same number, is this thread. One made in this one's place has another time, or ran less than it had. */
+        fun same(o: One) = name == o.name && (made < 0 || o.made < 0 || made == o.made) && (ran == null || o.ran == null || o.ran >= ran)
+    }
+
+    /** Every thread by its number. Its name and when it was made are in one file, so this reads no more than the name alone would. */
+    private fun everyone(): Map<String, One> {
+        val out = HashMap<String, One>()
+        for (t in tasks.list().orEmpty()) out[t] = one(t) ?: continue
         return out
+    }
+
+    internal fun one(tid: String): One? {
+        val ran = sched(tid)?.first
+        val line = runCatching { File(tasks, "$tid/stat").readText() }.getOrNull()
+        val told = line?.let { l -> runCatching { One(l.substring(l.indexOf('(') + 1, l.lastIndexOf(')')), l.substring(l.lastIndexOf(')') + 2).trim().split(' ')[19].toLong(), ran) }.getOrNull() }
+        return told ?: name(tid)?.let { One(it, -1L, ran) }
     }
 
     /** The open file of [tid]'s system call, read again and again. */

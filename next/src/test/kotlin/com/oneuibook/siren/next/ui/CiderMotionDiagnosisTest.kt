@@ -107,6 +107,35 @@ class CiderMotionDiagnosisTest : PlayerRig() {
         assertEquals(WayTrial.End.NONE, WayTrial.ended)
     }
 
+    /** docs/PROGRESS.md "그래픽 확인": the graphics room's two halves by the same machinery; the frame comes between them, in neither's numbers. */
+    @Test fun theGraphicsRoomsTwoHalves() {
+        setUp(open = false)
+        val before = switches()
+        val made = ArrayList<Pair<Int, String?>>()
+        val plan = com.oneuibook.siren.next.ci.GraphicsCheck.plan { made += WayTrial.at.intValue to FrameStats.trial }
+        WayTrial.start(plan)
+        val opened = IntArray(plan.conditions.size); val set = arrayOfNulls<Set<Trial>>(plan.conditions.size)
+        var up = false; var n = 0
+        do {
+            tick()
+            val i = WayTrial.at.intValue; val now = motion.lyrics.value > 0.99f
+            if (i >= 0 && now && !up) { opened[i]++; set[i] = Trial.entries.filter { it.now }.toSet() }
+            up = now
+        } while (WayTrial.on && n++ < LONGEST / STEP)
+        println("CiderMotionDiagnosisTest: the two halves, ${n * STEP / 1000} s of the phone's time")
+        assertEquals(WayTrial.End.DONE, WayTrial.ended)
+        assertEquals("the other row does not say it is done", WayTrial.End.NONE, WayTrial.endedWhole)
+        assertEquals(List(opened.size) { plan.times }, opened.toList())
+        assertEquals(plan.conditions.map { it.trial }, set.toList())
+        assertEquals("once, in no condition's numbers", listOf<Pair<Int, String?>>(7 to ""), made)
+        assertEquals("all as it was before", before, switches())
+        assertNull(FrameStats.trial)
+        val l = WayTrial.lines()
+        assertTrue(l, l.startsWith("the graphics room, before and after in one process: 13 of 13 conditions, 3 times open and closed each"))
+        assertTrue(l, l.endsWith("\n  no verdict: the frame was not drawn (not yet)\n"))
+        assertTrue("under three minutes: ${n * STEP}", n * STEP < 180_000)
+    }
+
     @Test fun aTouchEndsItInTheMiddle() {
         setUp(open = true)
         val before = switches()

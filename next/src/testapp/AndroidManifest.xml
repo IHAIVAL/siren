@@ -12,5 +12,18 @@
             android:name=".output.BudsTrialService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <!-- the graphics check (ci/GraphicsCheck.kt), in a process of its own: a graphics driver that ends its process ends this one,
+             never the app's. The activity ends the app's process and opens the app again, so that the check finds it as begun -->
+        <service
+            android:name=".ci.GpuProbeService"
+            android:exported="false"
+            android:process=":gpu" />
+        <activity
+            android:name=".ci.AgainActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":gpu"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>

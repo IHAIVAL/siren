@@ -267,11 +267,18 @@ private fun Main(m: BrowseModel) {
                 val trial = com.oneuibook.siren.next.ci.WayTrial
                 val can = app.lyrics.lyrics.collectAsState().value.let { trial.ready(app) }
                 GroupRow(stringResource(R.string.way_trial), BIcon.WAVE, stringResource(when {
-                    trial.ended == com.oneuibook.siren.next.ci.WayTrial.End.DONE -> R.string.way_trial_done
-                    trial.ended == com.oneuibook.siren.next.ci.WayTrial.End.STOPPED -> R.string.way_trial_stopped
+                    trial.endedWhole == com.oneuibook.siren.next.ci.WayTrial.End.DONE -> R.string.way_trial_done
+                    trial.endedWhole == com.oneuibook.siren.next.ci.WayTrial.End.STOPPED -> R.string.way_trial_stopped
                     can -> R.string.way_trial_idle
                     else -> R.string.way_trial_none
-                }), { if (trial.ready(app)) trial.start() })
+                }), { if (trial.ready(app) && com.oneuibook.siren.next.ci.GraphicsCheck.now == com.oneuibook.siren.next.ci.GraphicsCheck.Now.IDLE) trial.start() })
+                // (docs/PROGRESS.md "그래픽 확인": the graphics room compared with and without, in a process begun anew, then Vulkan opened in one of its own)
+                val check = com.oneuibook.siren.next.ci.GraphicsCheck
+                GroupRow(stringResource(R.string.graphics_check), BIcon.WAVE, stringResource(when {
+                    check.now != com.oneuibook.siren.next.ci.GraphicsCheck.Now.IDLE -> R.string.graphics_check_now
+                    check.done -> R.string.way_trial_done
+                    else -> R.string.graphics_check_idle
+                }), { check.press(app) })
             }
             // (3.15.0, number 3 of the ideas of 12-23: one of the player's suspects off at a time; each movement's line in
             // the record says without what it was made, so one record compares them. All back once it is shared)
