@@ -159,7 +159,7 @@
     <string name="pc_view_off">オフ</string>
     <string name="pc_view_auto">自動</string>
     <string name="pc_view_always">常に</string>
-    <string name="pc_view_note">下のタブの代わりに、左のサイドバーと下の長い再生バーが出ます。自動は横に広い画面とウィンドウだけ、常には開いたフォルダブルや縦に持ったタブレットでも出ます。スマートフォンや閉じたフォルダブルのように幅が670dpより狭い画面とウィンドウは、常ににしても下のタブのままです。右に歌詞やキューが開いているときは、ページ左上のボタンでサイドバーを一時的に開けます。</string>
+    <string name="pc_view_note">下のタブの代わりに、左のサイドバーと下の長い再生バーが出ます。自動は横に広い画面だけ、常には開いたフォルダブルや縦に持ったタブレットでも出ます。スマートフォンと閉じたフォルダブルは下のタブのままです。</string>
     <string name="nav_side">検索ボタンの位置</string>
     <string name="nav_side_left">左</string>
     <string name="nav_side_right">右</string>

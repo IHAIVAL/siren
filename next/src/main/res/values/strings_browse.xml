@@ -159,7 +159,7 @@
     <string name="pc_view_off">Off</string>
     <string name="pc_view_auto">Auto</string>
     <string name="pc_view_always">Always</string>
-    <string name="pc_view_note">The sidebar at the left and a long play bar along the bottom take the place of the tabs. Auto: on screens and windows that are wide in landscape. Always: on an unfolded foldable and a tablet held upright too. A screen or window less than 670dp wide, such as a phone or a folded foldable, keeps the tabs in any case. While something plays beside the page, the button at the top left of the page brings the sidebar back.</string>
+    <string name="pc_view_note">The sidebar at the left and a long play bar along the bottom take the place of the tabs. Auto: on screens that are wide in landscape. Always: on an unfolded foldable and a tablet held upright too. A phone or a folded foldable keeps the tabs.</string>
     <string name="nav_side">Search side</string>
     <string name="nav_side_left">Left</string>
     <string name="nav_side_right">Right</string>

@@ -159,7 +159,7 @@
     <string name="pc_view_off">끄기</string>
     <string name="pc_view_auto">자동</string>
     <string name="pc_view_always">항상</string>
-    <string name="pc_view_note">하단 탭 대신 왼쪽 사이드바와 아래의 긴 재생 막대가 나와요. 자동은 가로로 넓은 화면과 창에서만, 항상은 펼친 폴드와 세로로 든 태블릿에서도 나와요. 휴대폰이나 접은 폴드처럼 폭이 670dp보다 좁은 화면과 창은 항상으로 두어도 하단 탭 그대로예요. 오른쪽에 가사나 대기열이 열려 있으면 페이지 왼쪽 위 버튼으로 사이드바를 잠깐 열 수 있어요.</string>
+    <string name="pc_view_note">하단 탭 대신 왼쪽 사이드바와 아래의 긴 재생 막대가 나와요. 자동은 가로로 넓은 화면에서만, 항상은 펼친 폴드와 세로로 든 태블릿에서도 나와요. 휴대폰과 접은 폴드는 하단 탭 그대로예요.</string>
     <string name="nav_side">검색 버튼 위치</string>
     <string name="nav_side_left">왼쪽</string>
     <string name="nav_side_right">오른쪽</string>
