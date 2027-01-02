@@ -56,6 +56,7 @@ import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.under
+import com.oneuibook.siren.next.look.softEdges
 
 internal const val TAG_SETTINGS = "pc_settings"
 /** One of the parts at the left. */
@@ -76,7 +77,8 @@ internal fun SettingsScreen(app: PcApp, page: String, w: Float) {
         if (!narrow) Column(Modifier.width(PARTS.dp).fillMaxHeight().padding(start = 14.dp, top = 18.dp)) {
             Words(stringResource(R.string.tab_settings), ink(22f, look.text, STRONG, -0.01f), Modifier.padding(start = 10.dp, bottom = 12.dp))
             Find(query, Modifier.fillMaxWidth())
-            Column(Modifier.weight(1f).padding(top = 10.dp).verticalScroll(rememberScrollState()).padding(bottom = 14.dp)) { for (p in Part.entries) PartItem(p, shown == null && p == part) { pick(p) } }
+            val scroll = rememberScrollState()
+            Column(Modifier.weight(1f).padding(top = 10.dp).softEdges(scroll).verticalScroll(scroll).padding(bottom = 14.dp)) { for (p in Part.entries) PartItem(p, shown == null && p == part) { pick(p) } }
         }
         val list = key(part, asked.isEmpty()) { rememberLazyListState() }
         ScrollPage(list, modifier = Modifier.weight(1f)) {

@@ -60,6 +60,7 @@ import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.wheel
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -156,7 +157,7 @@ internal fun QueueView(p: Player, s: PlayerState, modifier: Modifier = Modifier,
             } finally { if (taken && carry.put < 0) carry.over() }
         }
     }) {
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize().softEdges(list), list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
             item(key = "head") {
                 Column {
                     if (now) {

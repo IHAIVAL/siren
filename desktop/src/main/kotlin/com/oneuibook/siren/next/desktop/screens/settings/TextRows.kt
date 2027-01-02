@@ -43,6 +43,7 @@ import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.under
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.settings.FontFile
 import com.oneuibook.siren.next.settings.Fonts
 import com.oneuibook.siren.next.settings.FontsHere
@@ -108,7 +109,8 @@ internal fun FontDialog(app: PcApp, slot: Fonts.Slot) =
         val sample = ink(20f, look.text)
         Words("가나다 あいう Abc 123", if (slot == Fonts.Slot.LYRICS) sample.copy(fontFamily = Fonts.lyricsFont, fontWeight = Fonts.weight.line) else sample, Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
         Field(query, stringResource(R.string.font_installed), Modifier.fillMaxWidth().padding(horizontal = 10.dp), BIcon.SEARCH)
-        LazyColumn(Modifier.fillMaxWidth().padding(top = 8.dp).height(360.dp).testTag(TAG_FONT_LIST), rememberLazyListState(maxOf(0, names.indexOf(now) - 3))) {
+        val list = rememberLazyListState(maxOf(0, names.indexOf(now) - 3))
+        LazyColumn(Modifier.fillMaxWidth().padding(top = 8.dp).height(360.dp).testTag(TAG_FONT_LIST).softEdges(list), list) {
             items(shown, key = { it }) { n ->
                 Row(Modifier.fillMaxWidth().height(Sizes.ITEM.dp).hit({ Fonts.set(app.prefs, slot, Fonts.named(n)) }, mark = Mark.TABLE).semantics { selected = n == now }
                     .background(if (n == now) look.under else Color.Transparent, SquircleShape).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {

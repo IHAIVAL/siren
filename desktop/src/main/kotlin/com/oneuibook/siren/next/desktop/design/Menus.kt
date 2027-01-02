@@ -46,6 +46,7 @@ import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.rightPress
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.GlyphIcon
 import com.oneuibook.siren.next.ui.MenuEntry
@@ -101,7 +102,7 @@ private fun MenuCard(host: MenuHost, anchor: Rect, pointed: Boolean, heading: St
     Layout(content = {
         val scroll = rememberScrollState()
         Box(Modifier.testTag(TAG_MENU).graphicsLayer { alpha = seen.value; translationY = (1f - seen.value) * -4.dp.toPx() }.floating()) {
-            Column(Modifier.verticalScroll(scroll).padding(5.dp)) {
+            Column(Modifier.softEdges(scroll).verticalScroll(scroll).padding(5.dp)) {
                 if (song != null) Row(Modifier.fillMaxWidth().padding(start = 7.dp, end = 10.dp, top = 5.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (song.art != null) Art(song.art, Modifier.padding(end = 10.dp).size(36.dp), RoundedCornerShape(6.dp), px = 160)
                     Column { Words(song.title, ink(13.5f, look.text, STRONG)); if (song.subtitle.isNotEmpty()) Words(song.subtitle, ink(12f, look.text2)) }

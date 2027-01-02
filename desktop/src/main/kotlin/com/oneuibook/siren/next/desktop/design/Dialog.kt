@@ -54,6 +54,7 @@ import com.oneuibook.siren.next.browse.DeskBar
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.GlyphIcon
 import com.oneuibook.siren.next.ui.LocalMenus
@@ -111,7 +112,7 @@ internal fun Dialog(key: String, title: String, subtitle: String, art: String?, 
             }
             val scroll = rememberScrollState()
             Box(Modifier.weight(1f, fill = false)) {
-                Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(start = 10.dp, end = 10.dp, bottom = 14.dp)) { rows(dismiss) }
+                Column(Modifier.fillMaxWidth().softEdges(scroll).verticalScroll(scroll).padding(start = 10.dp, end = 10.dp, bottom = 14.dp)) { rows(dismiss) }
                 Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) { DeskBar(scroll, Modifier.fillMaxHeight()) }
             }
         }

@@ -59,6 +59,7 @@ import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.soft
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.net.NetDevice
 import com.oneuibook.siren.next.net.NetCache
 import com.oneuibook.siren.next.net.NetError
@@ -263,7 +264,8 @@ private fun Folders(form: ServerForm) {
             WordButton(stringResource(R.string.net_folder_add), icon = BIcon.PLUS, onClick = form::addFolder)
         }
         if (form.subs.isNotEmpty()) key(here) {
-            Column(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(max = 200.dp).verticalScroll(rememberScrollState())) {
+            val scroll = rememberScrollState()
+            Column(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(max = 200.dp).softEdges(scroll).verticalScroll(scroll)) {
                 for (d in form.subs) Row(Modifier.fillMaxWidth().height(30.dp).testTag(TAG_SUB).hit({ form.open(d) }, mark = Mark.TABLE).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(BIcon.STORAGE, look.text2, Modifier.size(14.dp))
                     Words(NetText.shown(d.substringAfterLast('/')), ink(13f, look.text), Modifier.padding(start = 10.dp))

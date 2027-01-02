@@ -87,7 +87,6 @@ import com.oneuibook.siren.next.desktop.design.WordLink
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
-import com.oneuibook.siren.next.desktop.design.melt
 import com.oneuibook.siren.next.desktop.design.menuHead
 import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.raised
@@ -98,6 +97,7 @@ import com.oneuibook.siren.next.desktop.screens.lapsed
 import com.oneuibook.siren.next.desktop.screens.library.open
 import com.oneuibook.siren.next.desktop.screens.library.route
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.settings.NEW
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.GlyphIcon
@@ -154,8 +154,8 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
     fun place(t: Tab) = go { if (m.tab != t || m.stack().isNotEmpty()) m.show(t, emptyList()) }
     Column(modifier.fillMaxHeight().padding(start = if (names) 8.dp else 0.dp, end = if (names) 8.dp else 0.dp, bottom = 4.dp).testTag(TAG_SIDE),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.weight(1f).fillMaxWidth().melt().wheel(list)) {
-            LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (names) 0.dp else 4.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth().wheel(list)) {
+            LazyColumn(Modifier.fillMaxSize().softEdges(list), list, PaddingValues(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (names) 0.dp else 4.dp)) {
                 item(key = "home") { SideItem(stringResource(R.string.tab_home), names, at == "home", { place(Tab.HOME) }) { Icon(BIcon.HOME, it, Modifier.size(18.dp)) } }
                 item(key = "explore") { SideItem(stringResource(R.string.tab_explore), names, at == "explore", { place(Tab.EXPLORE) }) { Icon(BIcon.EXPLORE, it, Modifier.size(18.dp)) } }
                 item(key = "preview") { SideItem(stringResource(R.string.preview_title), names, at == "preview", { place(Tab.PREVIEW) }) { Icon(BIcon.WAVE, it, Modifier.size(18.dp)) } }

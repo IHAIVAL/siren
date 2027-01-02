@@ -104,6 +104,7 @@ import com.oneuibook.siren.next.desktop.design.wheel
 import com.oneuibook.siren.next.layout.Box as Place
 import com.oneuibook.siren.next.layout.VideoPlace
 import com.oneuibook.siren.next.look.CoverLook
+import com.oneuibook.siren.next.look.softEdges
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.Palette
 import com.oneuibook.siren.next.state.PlayerState
@@ -193,7 +194,7 @@ private fun NowSide(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art
     val scope = rememberCoroutineScope()
     val asked by remember(scroll) { derivedStateOf { scroll.value > 0 } }
     var down by remember { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().wheel(scroll).verticalScroll(scroll).padding(horizontal = SIDE.dp)) {
+    Column(Modifier.fillMaxSize().wheel(scroll).softEdges(scroll, fits = true).verticalScroll(scroll).padding(horizontal = SIDE.dp)) {
         NowFace(p, s, t, art, film, wide, cover, under, h - TOP - names)
         Row(Modifier.padding(top = 16.dp, bottom = 6.dp).onPlaced { down = it.positionInParent().y.roundToInt() }.hit({ scope.launch { scroll.animateScrollTo(down, tween(Times.PANEL, easing = Curves.MOVE)) } }, mark = Mark.BUTTON).testTag(TAG_ABOUT)
             .padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

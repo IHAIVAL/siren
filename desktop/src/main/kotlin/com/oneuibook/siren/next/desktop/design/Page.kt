@@ -40,6 +40,7 @@ import com.oneuibook.siren.next.browse.TopWash
 import com.oneuibook.siren.next.browse.PAGE_CACHE
 import com.oneuibook.siren.next.browse.gone
 import com.oneuibook.siren.next.look.Through
+import com.oneuibook.siren.next.look.softEdges
 
 /** The sheet on the window's ground: the page; and the right panel where it lies over that. The playing song's cover comes through it a little ([com.oneuibook.siren.next.look.CoverGround]). [firm]: as a pane's. */
 @Composable
@@ -58,7 +59,7 @@ internal fun Bare(modifier: Modifier, content: @Composable BoxScope.() -> Unit) 
 @Composable
 internal fun ScrollPage(list: LazyListState = rememberLazyListState(), wash: Int = 300, foot: Int = 28, modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) = Box(modifier.fillMaxSize().wheel(list)) {
     TopWash(wash) { list.gone() }
-    LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = foot.dp), cacheWindow = PAGE_CACHE, content = content)
+    LazyColumn(Modifier.fillMaxSize().softEdges(list), list, PaddingValues(bottom = foot.dp), cacheWindow = PAGE_CACHE, content = content)
     PageBar(list)
 }
 
