@@ -471,37 +471,27 @@ private fun FsPlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, w: Fl
     val tall = remember { FS_TALL?.let { java.io.File(it).inputStream().use { i -> androidx.compose.ui.res.loadImageBitmap(i) } } }
     val img = tall ?: art?.let { a -> remember(a) { a.cover.asImageBitmap() } }
     val shape = img?.let { it.width.toFloat() / it.height } ?: 1f
-    val ch = if (shape < 1f) h else minOf(h, w * 0.64f)
+    val ch = if (shape < 1f) h else minOf(h, w * 0.5f)
     val cw = ch * shape
     val top = (h - ch) / 2f
-    if (img != null) for (layer in 0..3) Canvas(when (layer) { 0 -> Modifier.fillMaxSize().blur(44.dp); 1 -> Modifier.fillMaxSize().blur(12.dp); else -> Modifier.fillMaxSize() }) {
-        val mirrors = layer < 3
-        val l = 0f; val t = top.dp.toPx(); val r = cw.dp.toPx(); val b = t + ch.dp.toPx()
-        val dst = androidx.compose.ui.unit.IntSize((r - l).roundToInt(), (b - t).roundToInt())
+    if (img != null) for (layer in 0..2) Canvas(when (layer) { 0 -> Modifier.fillMaxSize().blur(44.dp); 1 -> Modifier.fillMaxSize().blur(12.dp); else -> Modifier.fillMaxSize() }) {
+        val t = top.dp.toPx(); val r = cw.dp.toPx(); val b = t + ch.dp.toPx()
+        val dst = androidx.compose.ui.unit.IntSize(r.roundToInt(), (b - t).roundToInt())
         val at = androidx.compose.ui.unit.IntOffset(0, t.roundToInt())
         fun picture() = drawImage(img, dstOffset = at, dstSize = dst, filterQuality = FilterQuality.High)
-        if (!mirrors) return@Canvas
-        if (layer != 0 && false) return@Canvas
-        // (its mirror at the right, which melts into the ground)
-        val mw = (r - l) * 0.62f
-        val end = Rect(r, t, r + mw, b)
-        drawIntoCanvas { it.saveLayer(end, Paint()) }
-        clipRect(r, t, r + mw, b) { scale(-1f, 1f, Offset(r, (t + b) / 2f)) { picture() } }
-        val fade = when (layer) {
-            0 -> arrayOf(0f to Color.Black, 0.18f to Color.Black.copy(alpha = 0.5f), 0.5f to Color.Black.copy(alpha = 0.14f), 1f to Color.Transparent)
-            1 -> arrayOf(0f to Color.Black, 0.07f to Color.Black.copy(alpha = 0.7f), 0.2f to Color.Transparent, 1f to Color.Transparent)
-            else -> arrayOf(0f to Color.Black, 0.02f to Color.Black.copy(alpha = 0.6f), 0.055f to Color.Transparent, 1f to Color.Transparent)
-        }
-        drawRect(Brush.horizontalGradient(*fade, startX = r, endX = r + mw), end.topLeft, end.size, blendMode = BlendMode.DstIn)
+        // (the cover with its mirrors at the right, over and under it: each begins sharp at the seam and blurs away into the ground)
+        val all = Rect(0f, 0f, size.width, size.height)
+        drawIntoCanvas { it.saveLayer(all, Paint()) }
+        for (sx in listOf(1f, -1f)) for (sy in listOf(0, -1, 1)) scale(sx, 1f, Offset(r, 0f)) { if (sy == 0) picture() else scale(1f, -1f, Offset(0f, if (sy < 0) t else b)) { picture() } }
+        val far = when (layer) { 0 -> 0.62f; 1 -> 0.2f; else -> 0.055f }
+        val mw = r * far
+        val mid = when (layer) { 0 -> 0.42f; 1 -> 0.5f; else -> 0.5f }
+        drawRect(Brush.horizontalGradient(0f to Color.Black, r / size.width to Color.Black, (r + mw * 0.3f) / size.width to Color.Black.copy(alpha = mid), (r + mw) / size.width to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        val mh = if (layer == 0) maxOf(t, 1f) * 1.6f else r * far
+        val edge = if (layer == 0) 0.5f else mid
+        if (t > 1f) drawRect(Brush.verticalGradient(0f to Color.Transparent, ((t - mh) / size.height).coerceAtLeast(0f) to Color.Black.copy(alpha = if (layer == 0) 0.3f else 0f), ((t - mh * 0.3f) / size.height).coerceAtLeast(0.001f) to Color.Black.copy(alpha = edge), t / size.height to Color.Black,
+            b / size.height to Color.Black, ((b + mh * 0.3f) / size.height).coerceAtMost(0.999f) to Color.Black.copy(alpha = edge), ((b + mh) / size.height).coerceAtMost(1f) to Color.Black.copy(alpha = if (layer == 0) 0.3f else 0f), 1f to Color.Black.copy(alpha = if (layer == 0) 0.3f else 0f)), blendMode = BlendMode.DstIn)
         drawIntoCanvas { it.restore() }
-        // (and over and under it where the window is higher than the cover, as on the tablet)
-        if (t > 1f && layer == 1) for (up in listOf(true, false)) {
-            val e = if (up) Rect(l, 0f, r, t) else Rect(l, b, r, size.height)
-            drawIntoCanvas { it.saveLayer(e, Paint()) }
-            clipRect(e.left, e.top, e.right, e.bottom) { scale(1f, -1f, Offset((l + r) / 2f, if (up) t else b)) { picture() } }
-            drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = if (up) 0f else 0.6f), 1f to Color.Black.copy(alpha = if (up) 0.6f else 0f), startY = e.top, endY = e.bottom), e.topLeft, e.size, blendMode = BlendMode.DstIn)
-            drawIntoCanvas { it.restore() }
-        }
         if (layer == 2) picture()
     }
     val gap = if (w < WholeSpot.SMALL) 32f else 48f
