@@ -84,6 +84,12 @@ class SearchState(private val prefs: SharedPreferences) {
     val field = TextFieldState()
     /** (told apart from [field]'s caret, which moves without a letter changing) */
     val text: String by computedStateOf { field.text.toString() }
+    /**
+     * The field is written in, or is to be as soon as it is there: search was opened by a touch, or the window turned into
+     * one whose field stands elsewhere. Whatever else brings the field back (Back from a page, the player shut) leaves the
+     * keyboard away. Read as the field comes, by nothing that is drawn.
+     */
+    internal var writing = false
     /** The last [text] that was taken in ([typed]). */
     private var taken = ""
     var committed by mutableStateOf<String?>(null)
@@ -159,6 +165,7 @@ class SearchState(private val prefs: SharedPreferences) {
         taken = text; choosing = false
         if (t.isEmpty()) { committed = null; return }
         committed = t
+        writing = false
         SearchTrace.entered(t.length)
         pushHistory(t)
         run++
