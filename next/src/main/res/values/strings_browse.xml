@@ -366,4 +366,10 @@
     <string name="home_row_failed">Couldn\'t load</string>
     <string name="home_row_up">Move %1$s up</string>
     <string name="home_row_down">Move %1$s down</string>
+    <string name="search_offline">You\'re offline. The search goes on once you\'re connected.</string>
+    <string name="search_kept">Saved results</string>
+    <string name="search_cant_play">Spotify can\'t play this song</string>
+    <string name="search_cant_play_both">Neither Spotify nor YouTube Music can play this song</string>
+    <string name="search_clear_all">Clear all</string>
+    <string name="search_open_on">Open on %1$s</string>
 </resources>

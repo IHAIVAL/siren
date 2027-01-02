@@ -366,4 +366,10 @@
     <string name="home_row_failed">読み込めませんでした</string>
     <string name="home_row_up">%1$sを上へ</string>
     <string name="home_row_down">%1$sを下へ</string>
+    <string name="search_offline">インターネットに接続していません。つながると、もう一度検索します。</string>
+    <string name="search_kept">保存済みの結果</string>
+    <string name="search_cant_play">Spotify で再生できない曲です</string>
+    <string name="search_cant_play_both">Spotify でも YouTube Music でも再生できない曲です</string>
+    <string name="search_clear_all">すべて消去</string>
+    <string name="search_open_on">%1$s で見る</string>
 </resources>

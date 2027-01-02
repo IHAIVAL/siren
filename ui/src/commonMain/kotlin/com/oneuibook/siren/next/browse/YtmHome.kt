@@ -90,7 +90,7 @@ object YtmHome {
         val base = st.feed
         var tail by remember(base) { mutableStateOf<YtmFeed?>(null) }
         val shown = base?.let { b -> tail?.let { b.plus(it) } ?: b }
-        PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { YtmAges.clear(); again++ }) {
+        PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onSearch = { m.select(Tab.SEARCH) }, onRefresh = { YtmAges.clear(); again++ }) {
             if (moods.chips.isNotEmpty()) item(key = "chips") {
                 LazyRow(Modifier.testTag(TAG_YTM_CHIPS).padding(top = 6.dp, bottom = 2.dp), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1,6 +1,8 @@
 package com.oneuibook.siren.next.browse
 
+import com.oneuibook.siren.next.ui.MenuEntry
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -116,6 +118,13 @@ internal class SearchAnswers {
     /** Another scope's answers are not this one's. */
     fun scoped(scope: SearchScope) { if (of != scope) { if (of != null) forget(); of = scope } }
 
+    /** [src]'s account is gone, or another one's: nothing it answered stays, and it is asked again as it is now. */
+    fun gone(src: Source) {
+        of(src).value = null
+        if (src == Source.YTM) kindList = null
+        again++
+    }
+
     fun forget() {
         terms = emptyList()
         kindList = null
@@ -159,6 +168,15 @@ internal fun SearchLoads(m: BrowseModel, s: SearchState, scope: SearchScope, sec
         Seen(m, got.of(src).value, src, q, sent)
     }
     if (follows && sent) Patience(got, q, s.searched)
+    // (no network: asked again by itself once there is one, and only then)
+    val off = sent && from.any { got.of(it).value?.off == true }
+    val ctx = LocalContext.current
+    PageEffect(off, got.again) {
+        if (!off) return@PageEffect
+        while (!Online.there(ctx)) delay(Online.LOOK_MS)
+        delay(Online.SETTLE_MS)
+        got.again++
+    }
 }
 
 /**
@@ -227,12 +245,14 @@ private fun SpotifyLoad(m: BrowseModel, got: SearchAnswers, q: String, sent: Boo
     val to = got.of(Source.SPOTIFY)
     val logged = m.loggedIn()
     val sp = m.spotify
+    val ctx = LocalContext.current
     PageEffect(q, sent, run, got.again, logged) {
         if (!logged) { to.value = Answer(null, sent = sent, failed = SearchFailure(SearchProblem.SIGN_IN).takeIf { sent }); return@PageEffect }
         val path = path(q)
         val before = to.value ?: Answer(null)
-        val own = before.found?.takeIf { it.q == q && it.whole && before.sent } ?: withContext(Dispatchers.IO) { kept(sp, q, disk = sent) }
-        if (own != null) got.put(Source.SPOTIFY, Answer(own, sent = sent))
+        val mine = before.found?.takeIf { it.q == q && it.whole && before.sent }
+        val own = mine ?: withContext(Dispatchers.IO) { kept(sp, q, disk = sent) }
+        if (own != null) got.put(Source.SPOTIFY, Answer(own, sent = sent, kept = mine != null && before.kept))
         if (!sent) {
             if (own == null) {
                 val fits = withContext(Dispatchers.IO) { narrowed(sp, q) }
@@ -242,17 +262,22 @@ private fun SpotifyLoad(m: BrowseModel, got: SearchAnswers, q: String, sent: Boo
             }
             delay(if (sp.webNow(path)) SearchPeek.WAIT_MS else SearchPeek.WAIT_DEVELOPER_MS)
             // (not while Spotify asks to wait; a preview that failed shows nothing, the search sent with Enter says why)
-            val r = if (sp.browseWaitMs() > 0) null else load { Found.ofSpotify(q, sp.get(path)) }.getOrNull()
+            val r = if (sp.browseWaitMs() > 0) null else asks(Source.SPOTIFY) { Found.ofSpotify(q, sp.get(path)) }.getOrNull()
             if (r != null || own == null) got.put(Source.SPOTIFY, Answer(r))
             return@PageEffect
         }
         if (own == null) to.value = before.waiting(q, asking = true, forSent = true)
         while (true) {
             sp.pageLoads.incrementAndGet()
-            val r = try { load { Found.ofSpotify(q, sp.getSent(path)) } } finally { sp.pageLoads.decrementAndGet() }
-            r.getOrNull()?.let { got.put(Source.SPOTIFY, Answer(it, sent = true)); return@PageEffect }
+            val old = java.util.concurrent.atomic.AtomicBoolean()
+            val r = try { asks(Source.SPOTIFY) { Found.ofSpotify(q, sp.getSent(path) { old.set(true) }) } } finally { sp.pageLoads.decrementAndGet() }
+            val off = (r.isFailure || old.get()) && !Online.there(ctx)
+            if (r.isFailure || old.get()) SearchTrace.failed(Source.SPOTIFY)
+            r.getOrNull()?.let { got.put(Source.SPOTIFY, Answer(it, sent = true, kept = old.get(), off = off)); return@PageEffect }
             val f = failedOf(r.exceptionOrNull()!!, sp)
-            if (own == null) to.value = Answer(null, sent = true, failed = SearchFailure(SearchPlan.problem(f.code, f.reason, m.loggedIn()), f.code, f.waitMs))
+            val why = SearchPlan.problem(f.code, f.reason, m.loggedIn()).let { if (it == SearchProblem.FAILED && off) SearchProblem.OFFLINE else it }
+            if (own != null) got.put(Source.SPOTIFY, Answer(own, sent = true, kept = true, off = off))
+            else to.value = Answer(null, sent = true, failed = SearchFailure(why, f.code, f.waitMs), off = why == SearchProblem.OFFLINE)
             if (!f.waiting) return@PageEffect
             delay(maxOf(f.waitMs, 5_000L) + 500)
         }
@@ -263,6 +288,10 @@ private fun path(q: String) = SearchState.PATH + SpotifyBrowse.enc(q)
 
 /** [work] off the main thread; its failure is a value, a cancelled wait is not. */
 private suspend fun <T> load(work: () -> T): Result<T> = withContext(Dispatchers.IO) { runCatching(work).onFailure { if (it is CancellationException) throw it } }
+
+/** [load] of a question to [src]; one that is given up, since something else is looked for by now, is counted. */
+private suspend fun <T> asks(src: Source, work: () -> T): Result<T> =
+    try { load(work) } catch (e: CancellationException) { SearchTrace.dropped(src); throw e }
 
 /** Spotify's kept answer for just [q]: in memory, and with [disk] what is saved. Nothing is sent. */
 private fun kept(spotify: SpotifyBrowse, q: String, disk: Boolean): Found? {
@@ -290,6 +319,8 @@ private val albumRows = SearchPeek.Memo<List<YtmItem>>()
 internal val kindRows = SearchPeek.Memo<List<YtmItem>>()
 /** Whether the kept answers were asked signed in: an account's search is another answer than a signed-out one. */
 @Volatile internal var keptSignedIn: Boolean? = null
+/** An account's answers go with it ([YtmAuth.whenGone]). */
+internal fun forgetYtmSearches() { SearchPeek.ytm.clear(); albumRows.clear(); kindRows.clear() }
 
 /**
  * YouTube Music: the letters' answer signed out, [SearchPeek.WAIT_MS] after the last key; a search sent takes that one
@@ -301,8 +332,9 @@ internal val kindRows = SearchPeek.Memo<List<YtmItem>>()
 private fun YtmLoad(got: SearchAnswers, q: String, sent: Boolean, run: Int, kind: SearchKind?, follows: Boolean) {
     val to = got.of(Source.YTM)
     val signedIn = YtmAuth.account.collectAsState().value != null
+    val ctx = LocalContext.current
     PageEffect(q, sent, run, got.again, signedIn, follows) {
-        if (keptSignedIn != signedIn) { if (keptSignedIn != null) { SearchPeek.ytm.clear(); albumRows.clear(); kindRows.clear() }; keptSignedIn = signedIn }
+        if (keptSignedIn != signedIn) { if (keptSignedIn != null) forgetYtmSearches(); keptSignedIn = signedIn }
         if (follows && !sent) { to.value = null; return@PageEffect }
         val before = to.value ?: Answer(null)
         val own = SearchPeek.ytm.get(q)
@@ -314,7 +346,7 @@ private fun YtmLoad(got: SearchAnswers, q: String, sent: Boolean, run: Int, kind
             if (!asks) return@PageEffect
             if (!sent) delay(SearchPeek.WAIT_MS)
         }
-        val r = load {
+        val r = asks(Source.YTM) {
             val catalog = ytmFor(sent)
             val whole = own ?: catalog.search(q) { p -> if (!follows && isActive && ytmRows(p).isNotEmpty()) got.putPart(Source.YTM, Answer(Found.ofYtm(q, p, whole = false), asking = true, sent = sent)) }.also { SearchPeek.ytm.put(q, it) }
             // (2.8.2, user 12-13 "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴": an answer without one song or
@@ -322,7 +354,9 @@ private fun YtmLoad(got: SearchAnswers, q: String, sent: Boolean, run: Int, kind
             val rows = ytmRows(whole).ifEmpty { if (!sent || whole.albums.isEmpty()) emptyList() else albumRows.get(q) ?: catalog.albumSongs(whole, q).also { albumRows.put(q, it) } }
             Found.ofYtm(q, whole, rows)
         }
-        got.put(Source.YTM, r.fold({ Answer(it, sent = sent) }, { Answer(null, sent = sent, failed = SearchFailure(SearchProblem.FAILED).takeIf { sent }) }))
+        val off = r.isFailure && sent && !Online.there(ctx)
+        if (r.isFailure && sent) SearchTrace.failed(Source.YTM)
+        got.put(Source.YTM, r.fold({ Answer(it, sent = sent) }, { Answer(null, sent = sent, failed = SearchFailure(if (off) SearchProblem.OFFLINE else SearchProblem.FAILED).takeIf { sent }, off = off) }))
     }
     val params = when (kind) {
         SearchKind.SONGS -> YtmCatalog.PARAMS_SONGS
@@ -358,6 +392,8 @@ internal class SearchTaps(private val m: BrowseModel, private val a: BrowseActio
         val q = h.queue
         when {
             q == null || h.kind == null -> m.openItem(h.item, a)
+            // (a grey row says "재생 불가"; the tap says why, and plays no other song in its place)
+            h.src == Source.SPOTIFY && SearchParts.cant(m, h.item.uri) -> m.menu.say(if (com.oneuibook.siren.next.ytm.YtmFallback.on(m.prefs)) R.string.search_cant_play_both else R.string.search_cant_play)
             h.src == Source.LOCAL -> a.playLocal(q.items.map { it.id }, h.at)
             h.src == Source.SPOTIFY -> a.playUris(q.items.map { it.uri }, h.at)
             else -> ytm.play(q.ytm, h.at)
@@ -384,4 +420,8 @@ internal class SearchTaps(private val m: BrowseModel, private val a: BrowseActio
     }
 
     fun retry() { s.answers.again++ }
+
+    /** [h]'s own source's page of it. */
+    internal fun open(h: Hit) = m.openItem(h.item, a)
+    internal fun choose(h: Hit, rows: List<MenuEntry>) { m.menu.choosing = ItemMenu.Choice(h.item.title, h.item.subtitle, h.item.image, rows) }
 }

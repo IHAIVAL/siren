@@ -140,6 +140,8 @@ internal fun PageFrame(
     titleStart: Dp = 24.dp,
     /** A page in two columns ([SidePageFrame]): its head stands beside the list, which has no big title and starts at the page's top. */
     columns: SideColumns? = null,
+    /** Search, beside the account's button (home); null: no such button. */
+    onSearch: (() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     androidx.compose.runtime.SideEffect { Composed.pages++ }
@@ -204,7 +206,7 @@ internal fun PageFrame(
             overscrollEffect = if (pulls == null) rememberOverscrollEffect() else pulls.told,
             cacheWindow = PAGE_CACHE) {
             if (root) item(key = "bigTitle") {
-                Row(Modifier.fillMaxWidth().height(46.dp).padding(start = titleStart, end = 84.dp).graphicsLayer { alpha = 1f - titleA },
+                Row(Modifier.fillMaxWidth().height(46.dp).padding(start = titleStart, end = if (onSearch != null && head.avatar) 132.dp else 84.dp).graphicsLayer { alpha = 1f - titleA },
                     verticalAlignment = Alignment.CenterVertically) {
                     BasicText(title, Modifier.weight(1f, fill = false), style = Type.bigTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (titleExtra != null) Box(Modifier.padding(start = 12.dp)) { titleExtra() }
@@ -294,7 +296,16 @@ internal fun PageFrame(
                 // (where it is placed, not in a layer: that had the last frame's [barW] on the frame the page is laid out at another width, and it jumped there and back)
                 val w = barW.toFloat()
                 androidx.compose.ui.unit.IntOffset(move?.let { it.at(w / density, 0f, it.toW * density - w) }?.let { Math.round(it) } ?: 0, 0)
-            }.testTag(TAG_AVATAR).padding(end = 16.dp)) { avatar() }
+            }.testTag(TAG_AVATAR).padding(end = 16.dp)) {
+                if (onSearch == null) avatar()
+                else Row(verticalAlignment = Alignment.CenterVertically) {
+                    val say = stringResource(R.string.search)
+                    Box(Modifier.padding(end = 4.dp).size(44.dp).testTag(TAG_HOME_SEARCH).pressable(Press.ICON, onSearch, tip = say).semantics { contentDescription = say }, contentAlignment = Alignment.Center) {
+                        Icon(BIcon.SEARCH, look.text, Modifier.size(22.dp))
+                    }
+                    avatar()
+                }
+            }
         }
         // (a low page's buttons in a strip down from the back button)
         if (avatar != null && head.avatar && columns?.f?.low == true) Box(Modifier.pageStart(head).padding(start = 16.dp, top = top + 72.dp).testTag(TAG_AVATAR)) { avatar() }
@@ -307,6 +318,8 @@ internal fun PageFrame(
         }
     }
 }
+
+const val TAG_HOME_SEARCH = "home_search"
 
 /**
  * What a window keeps of its pages: a row over them ([room] its height), whether the account button is still the page's, and

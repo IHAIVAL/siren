@@ -143,6 +143,7 @@ class BrowseModel(
         _profile.value = null
         liked.forget()
         genreCovers.forget()
+        search.answers.gone(Source.SPOTIFY)
         likesIn?.let { io.execute { it.spotifyOut() } }
         loggedOut()
         refresh++
@@ -732,6 +733,11 @@ class BrowseModel(
             ", app heard ${heardByApp().size} songs, history asked " +
             (if (historyAskedAt == 0L) "not yet this run" else "${(now - historyAskedAt) / 60_000} min ago") +
             (if (playedSinceHistory) ", played since" else "")
+    }
+
+    init {
+        // (what YouTube Music found for one account is not shown to the next)
+        com.oneuibook.siren.next.ytm.YtmAuth.whenGone { forgetYtmSearches(); ui.launch { search.answers.gone(Source.YTM) } }
     }
 
     init {

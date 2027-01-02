@@ -449,6 +449,8 @@ pub struct Answered {
     pub version: u64,
     /// None: it is the version that the caller has already.
     pub json: Option<String>,
+    /// Spotify was asked and could not answer: the kept answer, past its time.
+    pub old: bool,
 }
 
 /// `path`: what was asked, of the answer kept for its own address; none: the kept answer itself.
@@ -459,7 +461,11 @@ fn answered(path: Option<&str>, said: Said, have: u64) -> Answered {
         Some(p) => browse::as_asked(p, &said.json).to_string(),
         None => said.json.to_string(),
     });
-    Answered { version, json }
+    Answered {
+        version,
+        json,
+        old: said.old,
+    }
 }
 
 /// What a change answered, and the paths whose kept answers it changed.

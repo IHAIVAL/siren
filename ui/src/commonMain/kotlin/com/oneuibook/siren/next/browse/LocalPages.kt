@@ -169,7 +169,7 @@ object LocalPages {
         val artists = remember(st.songs, hidden) { kept(groups(st.songs, false)) }
         val songs = remember(st.songs, hidden) { kept(LocalLibrary.shown(st.songs).map(LocalLibrary::item)) }
         val one = remember { HomeRowAt(HomeSift(), "device", emptyList(), whole = true, most = null) }
-        PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { lib.reload() }) {
+        PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onSearch = { m.select(Tab.SEARCH) }, onRefresh = { lib.reload() }) {
             if (blocked(m, st, a)) return@PageFrame
             item(key = "greet") { SectionTitle(stringResource(greeting(hour)), modifier = Modifier.testTag(TAG_HOME)) }
             item(key = "posters") {

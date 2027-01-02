@@ -252,7 +252,7 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
             item(key = "filters") { SearchParts.Filters(s, u) }
             when (u.view) {
                 // (no genres where Spotify isn't searched: its tiles are Spotify searches)
-                SearchUi.View.EMPTY -> browse(s, m.genreCovers.takeIf { SearchPlan.genres(scope) }, cols, tiles)
+                SearchUi.View.EMPTY -> { browse(s, m.genreCovers.takeIf { SearchPlan.genres(scope) }, cols, tiles); SearchPlan.begin(scope, u.ask.from).forEach { b -> item(key = "begin:" + b.name) { SearchBegins.Row(m, a, b) } } }
                 SearchUi.View.NO_SOURCE -> item(key = "none") { Caption(stringResource(R.string.search_no_source)) }
                 SearchUi.View.LIST -> with(SearchParts) { list(u, s, t, liked) }
                 SearchUi.View.RESULTS -> with(SearchParts) { results(u, s, t, m, a, liked) }
@@ -299,7 +299,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.browse(s: SearchState
         Row(verticalAlignment = Alignment.Bottom) {
             BasicText(stringResource(R.string.search_recent), Modifier.weight(1f).padding(start = 22.dp, top = 22.dp, end = 8.dp, bottom = 10.dp),
                 style = Type.section.copy(color = look.text))
-            BasicText(stringResource(R.string.search_clear), Modifier.pressable(Press.BUTTON, { s.clearHistory() }).padding(start = 16.dp, top = 18.dp, end = 22.dp, bottom = 12.dp),
+            BasicText(stringResource(R.string.search_clear_all), Modifier.pressable(Press.BUTTON, { s.clearHistory() }).padding(start = 16.dp, top = 18.dp, end = 22.dp, bottom = 12.dp),
                 style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
         }
     }

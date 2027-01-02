@@ -247,7 +247,7 @@ internal fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, 
             for (sp in specs) if (sp is Shelf) runCatching { m.spotify.fromSaved { sp.load(0) } }
         }
     }
-    PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, state = list.state, onRefresh = m::pullRefresh, refreshBusy = m::refreshBusy,
+    PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onSearch = { m.select(Tab.SEARCH) }, state = list.state, onRefresh = m::pullRefresh, refreshBusy = m::refreshBusy,
         titleExtra = { HomeTitlePill(m) }) {
         if (!loggedIn) {
             item { SpotifyCard(m, a, R.string.connect_message) }

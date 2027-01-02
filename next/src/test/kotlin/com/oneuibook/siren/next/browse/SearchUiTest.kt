@@ -124,4 +124,27 @@ class SearchUiTest {
         assertEquals(listOf("track"), f.songs.map { it.item.id })
         assertEquals(listOf("album"), f.albums.map { it.item.id })
     }
+
+    /** No network is said once for every source, over what each says itself, and is not "no results". */
+    @Test fun noNetworkIsSaidOnceAndTheDevicesSongsStay() {
+        val off = Answer(null, sent = true, failed = SearchFailure(SearchProblem.OFFLINE), off = true)
+        val u = ui(ask(true), Answer(local(3), sent = true), off)
+        assertTrue(u.offline)
+        assertTrue("no line of the source's own", u.failed.isEmpty())
+        assertEquals(listOf("local:track:2", "local:track:3"), u.songs.map { it.item.uri })
+        assertFalse("not 'no results'", ui(ask(true), Answer(local(0), sent = true), off).nothing)
+        assertFalse("nor under a kind", ui(ask(true, kind = SearchKind.ALBUMS), Answer(local(0), sent = true), off).nothing)
+        assertTrue(ui(ask(true, kind = SearchKind.SONGS), Answer(local(1), sent = true), off).offline)
+        assertFalse("not while typing", ui(ask(false), Answer(local(3)), off).offline)
+    }
+
+    @Test fun anAnswerFromBeforeSaysThatItIs() {
+        val kept = Answer(spotify(8), sent = true, kept = true)
+        val u = ui(ask(true), Answer(local(1), sent = true), kept)
+        assertEquals(listOf(Source.SPOTIFY to SearchProblem.KEPT), u.failed.map { it.first to it.second.why })
+        assertEquals("its results are there", "spotify:artist:v", u.top?.item?.uri)
+        assertTrue("an answer of now says nothing", ui(ask(true), null, Answer(spotify(8), sent = true)).failed.isEmpty())
+        val both = ui(ask(true), null, kept.copy(off = true))
+        assertTrue("without a network: both", both.offline && both.failed.single().second.why == SearchProblem.KEPT)
+    }
 }

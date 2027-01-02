@@ -236,7 +236,7 @@ internal fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingV
         if (rows.spotify) m.loadProfile()
         m.local?.let { if (!it.state.value.loaded) it.load() }
     }
-    PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, state = list.state, onRefresh = { home.askAgain(); if (rows.device) m.local?.reload() },
+    PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onSearch = { m.select(Tab.SEARCH) }, state = list.state, onRefresh = { home.askAgain(); if (rows.device) m.local?.reload() },
         refreshBusy = m::refreshBusy, titleExtra = { HomeTitlePill(m) }) {
         // (a sign-in that Spotify ended is said also where the other sources fill the page: its rows would only be gone)
         if (!rows.spotify && (!rows.ytm && !rows.device || m.auth?.lapsed == true)) {

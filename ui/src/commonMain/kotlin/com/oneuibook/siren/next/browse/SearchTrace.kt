@@ -18,13 +18,16 @@ object SearchTrace {
     class Search internal constructor(
         val letters: Int, val suggestMs: Long, val preview: Map<Source, Long>, val rows: Map<Source, Long>, val sent: Map<Source, Int>,
         val webWaitMs: Long, val entered: Boolean, val starts: List<Start>,
+        /** Searches sent that a source could not answer, and questions given up because something else was looked for by then. */
+        val failed: Map<Source, Int> = emptyMap(), val dropped: Map<Source, Int> = emptyMap(),
     ) {
         /** The self test's line. */
         fun line(): String {
             fun <T> each(m: Map<Source, T>, unit: String) = m.entries.joinToString(", ") { it.key.prefix + " " + it.value + unit }.ifEmpty { "-" }
             return "$letters letters · suggestions " + (if (suggestMs < 0) "-" else "$suggestMs ms") + " · preview " + each(preview, " ms") +
                 " · Enter " + (if (entered) each(rows, " ms") else "not sent") + " · requests " + each(sent, "") + " · web player waited $webWaitMs ms" +
-                " · tap to start " + starts.joinToString(", ") { "${it.ms} ms " + (if (it.known) "address known" else "address asked") }.ifEmpty { "-" }
+                " · tap to start " + starts.joinToString(", ") { "${it.ms} ms " + (if (it.known) "address known" else "address asked") }.ifEmpty { "-" } +
+                (if (failed.isEmpty()) "" else " · failed " + each(failed, "")) + (if (dropped.isEmpty()) "" else " · given up " + each(dropped, ""))
         }
     }
 
@@ -79,12 +82,14 @@ object SearchTrace {
         val preview = EnumMap<Source, Long>(Source::class.java)
         val rows = EnumMap<Source, Long>(Source::class.java)
         val sent = EnumMap<Source, Int>(Source::class.java)
+        val failed = EnumMap<Source, Int>(Source::class.java)
+        val dropped = EnumMap<Source, Int>(Source::class.java)
         var webWaitMs = 0L
         var tapped: String? = null
         var tapAt = -1L
         var tapKnown = false
         val starts = ArrayDeque<Start>()
-        fun view() = Search(letters, suggestMs, EnumMap(preview), EnumMap(rows), EnumMap(sent), webWaitMs, enterAt >= 0, starts.toList())
+        fun view() = Search(letters, suggestMs, EnumMap(preview), EnumMap(rows), EnumMap(sent), webWaitMs, enterAt >= 0, starts.toList(), EnumMap(failed), EnumMap(dropped))
     }
 
     private val KNOWN: (String) -> Boolean = { com.oneuibook.siren.next.ytm.YtmStream.ready(it) }
@@ -128,6 +133,12 @@ object SearchTrace {
 
     /** One search request went out to [src]. */
     @Synchronized fun sent(src: Source) { runs.lastOrNull()?.takeUnless { ended }?.let { it.sent[src] = (it.sent[src] ?: 0) + 1 } }
+
+    /** A search sent got no answer from [src] (what it had kept may show). */
+    @Synchronized fun failed(src: Source) { runs.lastOrNull()?.let { it.failed[src] = (it.failed[src] ?: 0) + 1 } }
+
+    /** A question to [src] was given up: what it answers late is not shown. */
+    @Synchronized fun dropped(src: Source) { runs.lastOrNull()?.let { it.dropped[src] = (it.dropped[src] ?: 0) + 1 } }
 
     /** A search waited [ms] for Spotify's web player to be up. */
     @Synchronized fun waitedForWeb(ms: Long) { runs.lastOrNull()?.takeUnless { ended }?.let { it.webWaitMs += ms } }
