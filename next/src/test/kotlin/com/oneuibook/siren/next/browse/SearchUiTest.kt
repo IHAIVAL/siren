@@ -20,6 +20,23 @@ class SearchUiTest {
     private fun ui(a: SearchAsk, l: Answer?, s: Answer?) = SearchUi.of(a, emptyList()) { if (it == Source.LOCAL) l else s }
     private fun srcs(u: SearchUi) = u.songs.map { it.src }
 
+    /** The search set 01-02: YouTube Music's first row may be a stranger's upload of a song the answer also has from its artist. */
+    @Test fun theArtistsOwnRecordingIsTheCardAndNotAnUpload() {
+        fun yt(id: String, title: String, artist: String, type: String) = com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.SONG, id, title, artist, artist, videoType = "MUSIC_VIDEO_TYPE_$type")
+        fun card(q: String, vararg l: com.oneuibook.siren.next.ytm.YtmItem) = SearchUi.of(SearchAsk(q, true, SearchScope.YTM, listOf(Source.YTM)), emptyList()) {
+            Answer(Found.ofYtm(q, com.oneuibook.siren.next.ytm.YtmSearch(top = l[0], songs = l.toList())), sent = true)
+        }.top?.item?.uri
+        val up = yt("up", "[MP3] BTS (방탄소년단) – 봄날 (Spring Day)", "someone", "UGC")
+        val video = yt("mv", "봄날", "BTS(방탄소년단)", "OMV"); val own = yt("own", "봄날", "BTS", "ATV")
+        assertEquals("ytm:mv", card("방탄소년단 봄날", up, video))
+        assertEquals("the song's own audio before its video", "ytm:own", card("방탄소년단 봄날", up, video, own))
+        assertEquals("another artist's song of that name is not it", "ytm:up", card("봄날", up, yt("x", "봄날", "아이(i)", "ATV")))
+        assertEquals("nor another song of the artist's", "ytm:up", card("봄날", up, yt("x", "Dynamite", "BTS", "ATV")))
+        assertEquals("nor a live take the upload is not", "ytm:up", card("봄날", up, yt("x", "봄날 (Live)", "BTS", "ATV")))
+        assertEquals("a version asked for stays", "ytm:up", card("봄날 lyrics", up, own))
+        assertEquals("an official first row stays", "ytm:mv", card("봄날", video, own))
+    }
+
     @Test fun nothingTypedAndNoSource() {
         assertEquals(SearchUi.View.EMPTY, ui(ask(false, ""), null, null).view)
         assertEquals(SearchUi.View.NO_SOURCE, ui(ask(true, from = emptyList()), null, null).view)

@@ -1,6 +1,8 @@
 package com.oneuibook.siren.next.local
 
 import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.browse.SongName
+import com.oneuibook.siren.next.browse.SongTerm
 import com.oneuibook.siren.next.core.ffi.albumDisc
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.state.TrackId
@@ -207,11 +209,23 @@ abstract class LocalLibrary(
                 bigImage = f.art.ifEmpty { null }, count = l.size)
         }
 
-        /** Songs whose title, artist or album has [q] in it (old localSearch). */
+        /** The last songs looked in, their names read once: a letter typed looks in the same ones. */
+        @Volatile private var read: Pair<List<LocalSong>, List<SongName>>? = null
+
+        /**
+         * Songs [q] names, the best fit first, then as they stand in [songs] (the newest first): by title and artist as the
+         * likes are found ([SongName]: words in any order, spaces or none), then whatever has [q] in its title, artist or
+         * album just as typed (old localSearch).
+         */
         fun search(songs: List<LocalSong>, q: String): List<LocalSong> {
             val s = q.lowercase(Locale.ROOT)
-            return songs.filter { !it.twin && (it.title.lowercase(Locale.ROOT).contains(s) || it.artist.lowercase(Locale.ROOT).contains(s) || it.album.lowercase(Locale.ROOT).contains(s)) }
+            val term = SongTerm.of(q)
+            val names = read?.takeIf { it.first === songs }?.second ?: songs.map { SongName(it.title, it.artist) }.also { read = songs to it }
+            fun rank(i: Int, t: LocalSong): Int? = term?.let(names[i]::rank)
+                ?: LAST.takeIf { t.title.lowercase(Locale.ROOT).contains(s) || t.artist.lowercase(Locale.ROOT).contains(s) || t.album.lowercase(Locale.ROOT).contains(s) }
+            return songs.withIndex().mapNotNull { (i, t) -> if (t.twin) null else rank(i, t)?.let { it to t } }.sortedBy { it.first }.map { it.second }
         }
+        private const val LAST = 9
 
         /** The sorts of a list page: an album's "track" (its default), else "added" first (old LocalListPage.sorted). */
         fun sorted(l: List<LocalSong>, sort: String, col: Comparator<in String> = Collator.getInstance()): List<LocalSong> = when (sort) {
