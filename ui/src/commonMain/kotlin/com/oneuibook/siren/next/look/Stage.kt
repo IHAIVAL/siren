@@ -302,6 +302,7 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         val a = wayFrom; val b = wayTo
         val from = made(m, cover, a?.w ?: rect.width(), a?.h ?: rect.height(), dark)
         val to = if (b == null || b === a) null else made(m, cover, b.w, b.h, dark)
+        if (!still) backTold(from != null || to != null)
         // (one end's not there yet: the other's; neither: what was drawn last)
         val one = from ?: to ?: m.last
         val fx = one?.fx
@@ -552,6 +553,21 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         /** (2.0.3 M3) Poured cover pages blurred since the frame report last read it; and how many of them by a drawing itself, on the main thread. */
         @JvmField val pouredMade = java.util.concurrent.atomic.AtomicInteger()
         @JvmField val pouredHere = java.util.concurrent.atomic.AtomicInteger()
+        /**
+         * For the frame record, System.nanoTime: when a background was last drawn, when one was last drawn in place of the one asked for,
+         * which was not made yet, and when the right one was first drawn after that. Main thread.
+         */
+        @Volatile var backDrawn = 0L
+            private set
+        @Volatile var backMissing = 0L
+            private set
+        @Volatile var backThere = 0L
+            private set
+        internal fun backTold(there: Boolean) {
+            val now = System.nanoTime()
+            backDrawn = now
+            if (!there) backMissing = now else if (backThere <= backMissing) backThere = now
+        }
         private const val BLACK = 0xFF000000.toInt()
         /** Old BED_DARK: the darkening over the blurred cover the album side lies on. */
         private const val BED_DARK = 0xB8141416.toInt()

@@ -80,3 +80,4 @@ Changes made here (Siren, 12-06):
   Nothing is off but while that diagnosis runs.
 - 12-27: `stateForAll` (`LyricsHooks.kt`): the switches' Compose state is made so that a composition under way can read it when another thread was
   the first to ask for it (it ended the app: "Reading a state that was created after the snapshot was taken").
+- 01-02: `LyricsHooks.laidOut`: how many lines were laid out (`prepareLine`), for the app's frame record.

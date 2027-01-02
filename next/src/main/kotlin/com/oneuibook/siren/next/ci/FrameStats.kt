@@ -96,6 +96,11 @@ object FrameStats {
         (0 until LAST).map { (lastHead + it) % LAST }.filter { lastParts[it] != null && lastAt[it] in from..to }.map { lastParts[it]!! }
     }
 
+    /** From [at] to when the first frame was done that was still in the main thread's work then or came later, ns; null: none told. */
+    internal fun shownAfter(at: Long): Long? = synchronized(lock) {
+        (0 until LAST).mapNotNull { i -> lastParts[i]?.takeIf { p -> lastAt[i] + p[0] + p[1] + p[2] + p[3] + p[4] >= at }?.let { p -> lastAt[i] + p[9] - at } }.minOrNull()
+    }
+
     internal fun keep(at: Long, parts: LongArray) = synchronized(lock) { lastAt[lastHead] = at; lastParts[lastHead] = parts; lastHead = (lastHead + 1) % LAST }
 
     private var handler: Handler? = null
@@ -560,6 +565,14 @@ object FrameStats {
      * is as theirs; while one of them goes on the threads stay looked at for that one, and the diagnosis ([trial]) counts none of it.
      */
     @JvmStatic fun besideBegan(name: String): Long = if (!enabled || trial != null) 0L else began(without(name), System.nanoTime(), beside = true)
+
+    /** What began at [id] turns out to be [name]: it is that from its beginning on, and nothing stays under the name it had. */
+    internal fun movedAs(id: Long, name: String): Long = synchronized(lock) {
+        val m = moves.lastOrNull { it.from == id && it.to == Long.MAX_VALUE } ?: return id
+        moves.remove(m)
+        if (--m.sum.times == 0) moveSums.entries.removeAll { it.value === m.sum }
+        began(without(name), id, beside = true)
+    }
 
     internal fun began(name: String, at: Long, beside: Boolean = false): Long {
         val hz = try { window?.decorView?.display?.refreshRate ?: refreshHz } catch (_: Throwable) { refreshHz }
