@@ -45,7 +45,7 @@ fn next_of<T>(queue: &[T], index: usize, id: impl Fn(&T) -> Option<String>) -> V
     after.filter_map(|i| id(&queue[i])).collect()
 }
 
-/// What `cmd` says of something wanted on or off.
+/// What `cmd` says of something wanted on or off; 0, by an older Siren: the other way than it is.
 fn yes(on: bool) -> i64 {
     if on { 1 } else { 2 }
 }
@@ -529,42 +529,41 @@ impl Desk {
     }
 
     fn pressed(&mut self, from: &Peer, cmd: &str, arg: i64) {
-        let b = match cmd {
-            "toggle" => Press::Toggle,
-            "next" => Press::Next,
-            "prev" => Press::Previous,
-            "seek" => Press::Seek(arg.max(0)),
-            "shuffle" => Press::Shuffle,
-            "repeat" => Press::Repeat,
-            "jump" => return self.jump(arg as i32),
+        match cmd {
+            "jump" => self.jump(arg as i32),
             "yield" if self.came.as_ref().is_some_and(|c| c.from.id == from.id) => {
                 // (the song it gave away is not wanted any more, and has not started yet)
                 if let Some(c) = self.came.take() {
                     self.not_started_any_more(&c);
                 }
-                return;
             }
-            "yield" if self.sounds_here() => Press::Toggle,
-            "volume" => return self.set_volume(arg.clamp(0, 100) as i32),
+            "yield" if self.sounds_here() => self.me.here.press(Press::Toggle),
+            "volume" => self.set_volume(arg.clamp(0, 100) as i32),
             "back" => {
                 // (handed over as any song: this device is empty once the other answers)
                 if let Some(to) = self.peer(&from.id) {
                     self.hand_on(to, Why::Back);
                 }
-                return;
             }
-            _ => return,
-        };
-        self.me.here.press(b);
+            _ => self.press_as(cmd, arg),
+        }
     }
 
     /// A button for this device's own Spotify player, by a device that sees it on Spotify Connect. Never handed on to another
     /// device's, nor to a song of another source.
     fn spotify_pressed(&self, cmd: &str, arg: i64) {
-        let here = &self.me.here;
-        if self.remote.is_some() || !here.on_own_spotify() {
+        if self.remote.is_some() || !self.me.here.on_own_spotify() {
             return;
         }
+        match cmd {
+            "volume" => self.me.here.volume(arg.clamp(0, 100) as i32),
+            _ => self.press_as(cmd, arg),
+        }
+    }
+
+    /// A button pressed elsewhere says what is wanted: what is so already, as another was quicker, is left as it is.
+    fn press_as(&self, cmd: &str, arg: i64) {
+        let here = &self.me.here;
         let (playing, shuffled, repeat) = self.me.store.with(|s| (s.playback.playing, s.shuffle, s.repeat));
         let is_so = |now: bool| arg == yes(now);
         match cmd {
@@ -573,7 +572,6 @@ impl Desk {
             "prev" => here.press(if arg == 1 { Press::PreviousSong } else { Press::Previous }),
             "seek" => here.press(Press::Seek(arg.max(0))),
             "shuffle" if !is_so(shuffled) => here.press(Press::Shuffle),
-            "volume" => here.volume(arg.clamp(0, 100) as i32),
             "repeat" => {
                 let presses = if (1..=3).contains(&arg) {
                     (arg - repeat_arg(repeat)).rem_euclid(3)
@@ -1076,6 +1074,14 @@ impl Desk {
             return;
         }
         let id = r.peer.id.clone();
+        // (what is wanted, going by what is shown)
+        let (known, shown) = (r.shown.is_some(), self.me.store.get());
+        let arg = match button {
+            "toggle" if known => yes(!shown.playback.playing),
+            "shuffle" if known => yes(!shown.shuffle),
+            "repeat" if known => repeat_arg(shown.repeat.next()),
+            _ => arg,
+        };
         if let Some(h) = self.gave.as_mut().filter(|_| button == "toggle") {
             // (should it come back)
             h.session.playing = !h.session.playing;

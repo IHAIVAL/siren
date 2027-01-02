@@ -447,7 +447,6 @@ fn a_device_without_the_song_has_no_say_in_it() {
 
 /// Two remotes, one thought: both users press ⏸ before either sees the other's.
 #[test]
-#[ignore = "fault: the second press plays it again, as a button says 'the other way' and not what is wanted"]
 fn pause_pressed_on_two_remotes_at_once_is_a_pause() {
     let (w, a, b, c) = three();
     a.play(songs(1..=12), 4, false);
@@ -465,7 +464,6 @@ fn pause_pressed_on_two_remotes_at_once_is_a_pause() {
 
 /// The headphones are pulled out there in the moment in which ⏸ is pressed here.
 #[test]
-#[ignore = "fault: the press plays it again, out loud"]
 fn pause_pressed_when_it_just_paused_there_is_a_pause() {
     let (w, a, b) = two();
     a.play(songs(1..=12), 4, false);
@@ -477,6 +475,33 @@ fn pause_pressed_when_it_just_paused_there_is_a_pause() {
     w.release();
     w.pass(SETTLED_MS);
     assert_eq!(w.sounding(), []);
+}
+
+/// The device's own button and its remote's, both pressed before either shows the other's.
+#[test]
+fn a_button_pressed_on_the_device_and_on_its_remote_at_once_is_done_once() {
+    let (w, a, b) = two();
+    a.play(songs(1..=12), 4, false);
+    goes(&w, &a, &a, &b);
+    let both = |f: fn(&mut Brain)| {
+        w.pass(SETTLED_MS);
+        w.hold(&a, &b);
+        w.hold(&b, &a);
+        b.does(f);
+        a.does(f);
+        w.release();
+        w.pass(SETTLED_MS);
+        assert_eq!(a.shows().playing, b.shows().playing);
+    };
+    both(Brain::toggle);
+    assert_eq!(w.sounding(), []);
+    both(Brain::toggle);
+    w.only(&b, "5");
+    both(Brain::toggle_shuffle);
+    assert!(a.app().store.get().shuffle && b.app().store.get().shuffle);
+    both(Brain::cycle_repeat);
+    let repeat = |d: &Siren| d.app().store.get().repeat;
+    assert_eq!((repeat(&a), repeat(&b)), (Repeat::All, Repeat::All));
 }
 
 // ---- 4. another device to play on
