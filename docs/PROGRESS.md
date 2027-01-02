@@ -106,7 +106,7 @@
   - 가장 좁은 670dp는 그림으로 정함: 704dp(와이드 폴드 세로)와 750dp(폴드 울트라 세로)가 경계에서 24dp 넘게 떨어져 있어야 화면 나누기에서 돌아올 때 전 모습으로 버티지 않음.
   - 좁은 창의 재생 막대(822dp 아래): 음량 없이 재생 버튼 다섯이 오른쪽 버튼들 아래에 섬(`PlateauRows.tightLine`).
   - 좁은 페이지(패널 옆 314dp)에서 보인 둘을 같이 고침: 앨범의 세 버튼이 페이지 가장자리에 닿던 것, 홈 제목이 Wrapped 단추에 밀려 "…"이 되던 것(이제 단추가 줄어듦, `TitleAnd`).
-  - 설정은 처음에 세 줄짜리 묶음이었고, 사용자 16:04 KST "공간 낭비 아닌가? 한줄에 토글로 합치기"로 "동작" 카드의 한 줄이 됨(`PickRow`). 설명도 한 줄. 좁은 창이나 큰 글자에서는 셋이 이름 아래에 섬. 그림: `8_설정_한줄.jpg`(고른 것의 빨간 테두리는 그 뒤에 없앰). 테스트 `SettingsRegroupTest.aRowThatPicksHasItsChoicesBesideItsNameOrUnderIt`(글자 2배까지).
+  - 설정은 처음에 세 줄짜리 묶음이었고, 사용자 16:04 KST "공간 낭비 아닌가? 한줄에 토글로 합치기"로 "동작" 카드의 한 줄이 됨(`PickRow`). 설명도 한 줄. 좁은 창이나 큰 글자에서는 셋이 이름 아래에 섬. 그림: `8_설정_한줄.jpg`. 테스트 `SettingsRegroupTest.aRowThatPicksHasItsChoicesBesideItsNameOrUnderIt`(글자 2배까지).
   - 지운 테스트는 없음. `SettingsRegroupTest.theFoldsSidebarIsASwitchOnTheBarsPage`는 없어진 스위치를 보던 것이라 `pcViewIsThreeChoicesOnTheBarsPage`와 `whatAUserHadGoesOnInPcView`로 바꿈. 새로: `SettledKindTest.whereTheUserWantsIt`, `PlateauRowsTest.theOneRowOfANarrowWindow`, `CiderMotionShellWayTest.theThreeChoices`(매 프레임).
 - **낮은 팝업 창의 앨범**: 860 × 500dp 같은 창에서 커버가 페이지를 다 채워 이름과 재생 버튼이 재생 막대 아래(y 691dp, 막대는 391dp)에 있던 것. 커버를 창의 높이에 맞춰 줄임(`SidePage.OverCover`, 규칙은 `docs/DESIGN.md`). 그림: `/mnt/project-files/adaptive-mode/pcview/7_낮은창_앨범.jpg`. 테스트 `SidewaysLowTest.aLowPopUp`(고치기 전에 실패하는 것을 봄), `PageFormTest`의 셋.
 - 다음: 패널 손잡이를 끌 때 앨범 페이지의 모양이 튀는 것.

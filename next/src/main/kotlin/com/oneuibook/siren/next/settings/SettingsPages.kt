@@ -531,7 +531,7 @@ fun Toggle(icon: BIcon, title: String, on: Boolean, onChange: (Boolean) -> Unit)
 internal fun PickRow(icon: BIcon, title: String, note: String, names: List<Int>, picked: Int, onPick: (Int) -> Unit) {
     Layout({
         GroupRow(title, icon, note) { }
-        Chips(names, picked, Modifier.width(IntrinsicSize.Max), quiet = true, onPick = onPick)
+        Chips(names, picked, Modifier.width(IntrinsicSize.Max), even = true, onPick = onPick)
     }, Modifier.fillMaxWidth()) { ms, c ->
         val end = 18.dp.roundToPx()
         val own = ms[1].maxIntrinsicWidth(Constraints.Infinity)
