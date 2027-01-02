@@ -20,6 +20,7 @@
 | | 연결을 쌓아 기기를 멈추게 하기 | `the_door_takes_sixteen_strangers_and_no_more`, `who_is_too_many_is_hung_up_on_and_the_next_one_is_let_in`, `strangers_that_say_nothing_stop_nobody` | 주소 넷 이상으로 열여섯 자리를 채우고 있는 동안 **새** 연결을 늦추기. 이미 이어진 기기의 버튼과 재생은 그대로(그동안 다른 기기의 곡 파일을 새로 열기는 늦어질 수 있음) |
 | **녹음한 말을 다시 보내는 기기** | 다른 연결, 다른 기기에서 그 말이 통하게 하기. 시계와 상관없음 | `a_word_of_another_connection_is_not_taken`, 곡 파일은 `lane.rs`가 연결마다 키를 만듦 | 없음(새 Siren끼리) |
 | | 그 기기인 척해서 진짜 연결을 밀어내기 | 같은 테스트(첫 말만으로는 목록에 나오지 않음) | |
+| | 대기열에 곡 넣기(`add`)를 두 번 통하게 하기: 연결마다 키가 달라 다른 연결에서는 통하지 않고, 같은 부탁(`aid`)이 또 오면 넣지 않고 답만 다시 함 | `an_add_that_arrives_twice_adds_once` | |
 | **코드를 맞춰 보는 기기** | 한 번 틀리면 그 코드는 끝남. 맞힐 확률은 한 번에 약 100만분의 1 | `a_wrong_code_ends_the_code_and_is_not_tried_again`, `two_sirens_pair_find_each_other_and_talk_over_sockets`(틀린 코드) | 틀린 코드로 기기 추가를 실패하게 하기(다시 만들면 됨) |
 | **그룹의 다른 내 기기** | 로그인을 넘길 때 그 내용 보기 | `the_group_hears_the_exchange_and_not_what_is_in_it` | 나머지는 모두. 키가 하나라 그룹의 기기끼리는 서로의 이름으로 말할 수도 있음. 그룹은 모두 내 기기라는 것이 바탕임 |
 | **그룹에서 뺀 기기** | "새 그룹 만들기" 뒤에는 아무것도 | `a_device_left_in_the_old_group_hears_nothing_of_the_new_one` | "새 그룹 만들기"를 누르기 **전**에는 모두. 잃어버린 기기가 있으면 눌러야 함 |

@@ -1426,6 +1426,16 @@ object SelfTest {
         }
         it.done(p.status, p.summary, p.detail.ifEmpty { null }, SystemClock.elapsedRealtime() - t0)
 
+        // (user 2027-01-02 17:45 KST "있음-1분만 됨": whether the account's own goes on where a signed-out client's ends)
+        if (com.oneuibook.siren.next.ytm.YtmAuth.signedIn) {
+            val mine = add("youtube music", "video picture: as the account")
+            val t1 = SystemClock.elapsedRealtime()
+            val a = try { stream.probeAccountPicture(own ?: stream.PROBE_VIDEOS[0], com.oneuibook.siren.next.ytm.PictureDecoders.vp9 != null) } catch (e: Throwable) {
+                com.oneuibook.siren.next.ytm.YtmStream.Probe("FAIL", "stopped: " + e.javaClass.simpleName, "")
+            }
+            mine.done(a.status, a.summary, a.detail.ifEmpty { null }, SystemClock.elapsedRealtime() - t1)
+        }
+
         val made = listOf("H.264" to com.oneuibook.siren.next.ytm.PictureDecoders.h264, "VP9" to com.oneuibook.siren.next.ytm.PictureDecoders.vp9)
         add("youtube music", "video picture: this phone's decoders").done(if (made.all { m -> m.second?.full == true }) "PASS" else "WARN",
             made.joinToString("; ") { (codec, d) ->

@@ -484,7 +484,18 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** The picture of the device [o], as in the list of devices. */
     fun glyphOf(o: OutputDevice): Glyph = Outputs.label(o, null, sirens = link.peers.value, friends = link.friends.value).glyph
 
-    override fun playFromQueue(i: Int) = link.jump(i)
+    override fun playFromQueue(i: Int) { if (!queueToSiren(i)) link.jump(i) }
+    /** As the phone's SirenApp.queueToSiren: a row of another source in a queue whose Spotify songs play on another Siren's player. */
+    private fun queueToSiren(row: Int): Boolean {
+        if (link.remote.on || !play.mixed.isActive || link.ownerThere() == null) return false
+        val songs = play.mixed.fullQueue()
+        val at = play.mixed.index + 1 + row
+        if (songs.getOrNull(at)?.source.let { it == null || it == com.oneuibook.siren.next.playlist.UnifiedPlaylists.SRC_SPOTIFY }) return false
+        val from = store.value.context
+        if (!link.joinOwner()) return false
+        play.mixed.play(songs, from, at, false)
+        return true
+    }
     override fun queueLeft(): Int = if (link.remote.on) 0 else play.mixed.left
     override fun queueRemove(i: Int, t: Track) = play.mixed.remove(i, t.id)
     override fun queueMove(i: Int, t: Track, to: Int) = play.mixed.move(i, t.id, to)

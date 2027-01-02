@@ -281,6 +281,11 @@ pub enum Far {
         index: i32,
         shuffled: bool,
     },
+    /// Songs into what plays there.
+    Add {
+        songs: Vec<Entry>,
+        next: bool,
+    },
 }
 
 impl From<play::host::Far> for Far {
@@ -320,6 +325,7 @@ impl From<play::host::Far> for Far {
                 index,
                 shuffled,
             },
+            F::Add { songs, next } => Self::Add { songs, next },
         }
     }
 }
@@ -363,6 +369,7 @@ impl From<Far> for play::host::Far {
                 index,
                 shuffled,
             },
+            Far::Add { songs, next } => Self::Add { songs, next },
         }
     }
 }
@@ -573,6 +580,7 @@ pub enum Added {
     Yes,
     No,
     BySpotify,
+    There,
 }
 
 /// The playlist whose queue is kept in `saved`; None for one kept with its songs.

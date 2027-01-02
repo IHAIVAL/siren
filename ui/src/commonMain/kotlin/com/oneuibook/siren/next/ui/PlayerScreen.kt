@@ -1127,6 +1127,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             fun coverOf(l: PlayerLayout) = l.cover.offset(-l.content.l, -l.content.t)
             // (what the cover's place is as wide as: a video's whole picture, a wide cover's; null: the cover alone)
             fun edgesOf(l: PlayerLayout) = if (l.shape != 1f) l.picture.offset(-l.content.l, -l.content.t) else null
+            val miniAt by live { lay.mini.offset(-o.l, -o.t) }
             fun placeClip(c: com.oneuibook.siren.next.art.Clip, at: LBox = cv, l: PlayerLayout = lay) =
                 if (c is com.oneuibook.siren.next.playback.VideoClip) VideoLook.placed(l, c)
                 else if (c.onCover) com.oneuibook.siren.next.layout.CanvasFit.onCover(at)
@@ -1134,7 +1135,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                     com.oneuibook.siren.next.layout.CanvasFit.splitZoom(kind), still = c.stillOnly, plateWide = com.oneuibook.siren.next.layout.CanvasFit.plateFloor(WindowKind.whole(win)),
                     toTitle = com.oneuibook.siren.next.layout.CanvasFit.toTitleLine(kind),
                     fillColumn = com.oneuibook.siren.next.layout.CanvasFit.fillsColumn(kind),
-                    centreTall = com.oneuibook.siren.next.layout.CanvasFit.centresTall(kind)).raised(sheetK)
+                    centreTall = com.oneuibook.siren.next.layout.CanvasFit.centresTall(kind)).let { if (sheetK > 0f) it.raised(sheetK, miniAt) else it }
             // (a moving cover's corners are the cover's)
             val coverRound by live { lay.coverRadius }
             fun placeNow(c: com.oneuibook.siren.next.art.Clip, l: PlayerLayout = lay) = if (c.onCover) nowOf(l).let { placeClip(c, coverOf(it), it) } else placeClip(c)
@@ -1184,7 +1185,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
             // (where the raised block will stand, for the shade behind it, SheetLook)
             val blockSpot by live { if (lay.sheetTravel > 1f) LBox(0f, minOf(lay.mini.t, maxOf(lay.mini.t + com.oneuibook.siren.next.layout.PlateauRows.MINI_LYRIC - lay.preview.h, maxOf(lay.content.t, win.insets.top))) - o.t, o.w, lay.mini.b - o.t) else null }
             // (where the cover stands with the sheet down; a video's middle square has its middle there)
-            fun coverTop() = if (lay.shape == 1f) lay.pourAt.t else lay.pourAt.cy - lay.cover.h / 2f
+            fun coverDown() = (if (lay.shape == 1f) lay.pourAt else LBox.square(lay.pourAt.cx - lay.cover.h / 2f, lay.pourAt.cy - lay.cover.h / 2f, lay.cover.h)).offset(-o.l, -o.t)
             // (looked at again as any of these is another; the last: a clip whose still is not read, not known, the old rule)
             val lookFor = live { listOf(sceneArt, scene?.clip, clipGlow == null, scene?.places(), blockSpot, themeDark, beside, topLight.tick, clipOn != null && clipStill == null) }
             androidx.compose.runtime.LaunchedEffect(lookFor) {
@@ -1195,7 +1196,9 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                     if (!topLight.newPicture(at)) repeat(TopLight.SETTLE_FRAMES) { androidx.compose.runtime.withFrameNanos { } }
                     else dissolve?.let { dv -> androidx.compose.runtime.snapshotFlow { dissolve !== dv || dv.k.value >= 0.5f }.first { it } }
                     // (behind the block the picture is as it stands with the sheet up, so the shade is right from the start and stays)
-                    topLight.look(at, barSpot, moreSpot, d.density, blockSpot, at.raised((coverTop() - o.t) * (1f - lay.pour) - lay.coverLift))
+                    topLight.look(at, barSpot, moreSpot, d.density, blockSpot, at.raised(Layout.sheetLift(coverDown(), 0f, miniAt) * (1f - lay.pour) - lay.coverLift,
+                        // (what a clip on its way has left to go: none where it stands)
+                        at.clipPic?.let { Layout.sheetLift(it, 0f, miniAt) } ?: 0f))
                 }
             }
             val turned = fk >= 0.5f

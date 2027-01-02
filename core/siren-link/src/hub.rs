@@ -9,8 +9,8 @@ use crate::acct;
 use crate::random;
 use crate::seal::{FIRST, Replay, Seal, Talk, in_time};
 use crate::wire::{
-    ACCT, ACCT_DONE, ASK, CMD, DIG, DOC, DOC_PIECE, Friend, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer,
-    Piece, SONGS, STATE, Session, Stamp, TAKE, WANT, WATCH, WENT, valid_id,
+    ACCT, ACCT_DONE, ADD, ADDED, ASK, CMD, DIG, DOC, DOC_PIECE, Friend, GAVE, GIVE, GOT, HAND, HERE, LANE, MAX_SONGS,
+    NO_GIVE, PART, Peer, Piece, SONGS, STATE, Session, Song, Stamp, TAKE, WANT, WATCH, WENT, valid_id,
 };
 use siren_text::json::{Object, Value, object};
 use siren_text::web::{base64, mime_base64};
@@ -64,6 +64,19 @@ pub enum Heard {
     Went {
         from: Peer,
         hid: String,
+        ok: bool,
+    },
+    /// A remote's songs for this device's queue; `id` names the asking, which may come again.
+    Add {
+        from: Peer,
+        id: String,
+        next: bool,
+        songs: Vec<Song>,
+    },
+    /// The songs of its asking `id` are in that device's queue, or are not (`ok`).
+    Added {
+        from: Peer,
+        id: String,
         ok: bool,
     },
     Hand {
@@ -310,6 +323,20 @@ impl Hub {
                 hid: Some(short("hid")).filter(|h| !h.is_empty())?,
                 ok: o.bool("ok", true),
             },
+            ADD => Heard::Add {
+                from,
+                id: Some(short("aid")).filter(|a| !a.is_empty())?,
+                next: o.bool("next", false),
+                songs: {
+                    let rows = o.array("songs")?;
+                    rows.iter().take(MAX_SONGS).filter_map(Song::read).collect()
+                },
+            },
+            ADDED => Heard::Added {
+                from,
+                id: Some(short("aid")).filter(|a| !a.is_empty())?,
+                ok: o.bool("ok", false),
+            },
             HAND => Heard::Hand {
                 from,
                 to: Some(o.text("to")).filter(|t| valid_id(t))?,
@@ -417,6 +444,18 @@ impl Hub {
 
     pub fn went(&mut self, to: &str, hid: &str, ok: bool, now: i64) -> bool {
         self.send(to, WENT, Object::new().put("hid", hid).put("ok", ok), now)
+    }
+
+    pub fn add(&mut self, to: &str, id: &str, songs: &[Song], next: bool, now: i64) -> bool {
+        let body = Object::new()
+            .put("aid", id)
+            .put("next", next)
+            .put("songs", Value::Array(songs.iter().map(Song::json).collect()));
+        self.send(to, ADD, body, now)
+    }
+
+    pub fn added(&mut self, to: &str, id: &str, ok: bool, now: i64) -> bool {
+        self.send(to, ADDED, Object::new().put("aid", id).put("ok", ok), now)
     }
 
     pub fn hand_to(&mut self, to: &str, target: &str, done: bool, now: i64) -> bool {

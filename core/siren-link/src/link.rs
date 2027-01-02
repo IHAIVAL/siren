@@ -32,6 +32,8 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError, Wea
 use std::thread;
 
 mod acct;
+mod add;
+pub use add::ADD_ANSWER_MS;
 mod hand;
 mod pairing;
 mod parcel;
@@ -109,6 +111,12 @@ pub enum Note {
     CameBack(String),
     /// A new play of this remote can't be played there.
     NotThere(String),
+    /// Songs this remote put into its queue are in it (`true`: right after its song).
+    Added(bool),
+    /// They are not: it could not take them, or did not answer.
+    NotAdded(String),
+    /// Its Siren is too old to take songs into its queue.
+    NeedsNew(String),
     NothingPlayable,
     /// So many songs of the queue handed over here can't be played here now; what can plays.
     Missing(usize),
@@ -306,6 +314,8 @@ enum Due {
     Given,
     /// A remote is to ask for the queue of the device playing.
     AskWhole,
+    /// Songs put into the queue of the device playing were not answered.
+    Adds,
     /// A device that songs go to, or come from, did not come back.
     ParcelLost,
     PassExpired,
@@ -533,6 +543,11 @@ struct Desk {
     /// The device a song that could not play here went back to, and when.
     sent_back: Option<(String, i64)>,
     taken: VecDeque<String>,
+    /// Songs this remote put into the queue of the device playing, until that answers.
+    adding: VecDeque<add::Adding>,
+    adds: u64,
+    /// The askings of remotes for songs into the queue here, and what came of each; None: it is still looked through.
+    added: VecDeque<(String, Option<bool>)>,
     /// Another number for every song handed over to be started here, and when this device goes on as a remote.
     turn: u64,
     starting: Option<Starting>,
@@ -698,6 +713,9 @@ impl Link {
             came: None,
             sent_back: None,
             taken: VecDeque::new(),
+            adding: VecDeque::new(),
+            adds: 0,
+            added: VecDeque::new(),
             turn: 0,
             starting: None,
             settling: None,
@@ -1220,6 +1238,7 @@ impl Desk {
             Due::VolumeHeard => self.volume_heard(),
             Due::Believe => self.believe(),
             Due::HandFailed => self.hand_failed(),
+            Due::Adds => self.adds_due(),
             Due::Unsure => self.unsure = None,
             Due::NotStarted => self.not_started(),
             Due::NoWord => self.no_word(),
@@ -1627,6 +1646,7 @@ impl Desk {
             files: self.net.is_some(),
             passing: matches!(self.passing, Passing::Showing { .. }),
             went: true,
+            adds: true,
             others: Peer::friends(&self.peers),
             ..Peer::default()
         };

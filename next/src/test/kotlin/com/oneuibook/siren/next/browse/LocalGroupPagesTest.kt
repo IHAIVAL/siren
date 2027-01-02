@@ -21,6 +21,7 @@ import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
+import com.oneuibook.siren.next.ui.Frames
 import com.oneuibook.siren.next.ui.SongInfoRig
 import com.oneuibook.siren.next.ytm.YtmCatalog
 import org.json.JSONObject
@@ -28,6 +29,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -54,6 +56,9 @@ class LocalGroupPagesTest {
     private val m get() = rig.m
     private val played = ArrayList<String>()
     private val asked = java.util.Collections.synchronizedList(ArrayList<String>())
+
+    /** (an earlier test's screen, taken down after its end, leaves the dispatcher waiting: [Frames.fresh]) */
+    @Before fun fresh() = Frames.fresh()
 
     @After fun back() {
         // (the page let go: it would ask again when the next test turns the setting on)

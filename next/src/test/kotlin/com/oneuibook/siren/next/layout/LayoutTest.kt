@@ -612,17 +612,35 @@ class LayoutTest {
             assertTrue("$tag the lyric line right over the block", near(o.preview.b, o.mini.t + PlateauRows.MINI_FACE - PlateauRows.MINI_LINE_GAP) && near(o.preview.l, o.mini.l + PlateauRows.PAD))
             assertTrue("$tag its room ends under the status bar", near(o.preview.b - o.previewRoom, o.pane.t + win.insets.top + Layout.LYRIC_TOP))
             // (user 12-23 20:47 KST "이거 올렸을때 미러도 같이 밀려서 앨범만 보여야지": the cover and its mirror go up as one piece,
-            // as large as they are, until the cover's own top is the pane's, in step with the sheet)
+            // as large as they are, in step with the sheet; 2027-01-02 "근데 위부터 보이니까 어색해서": the cover's middle into the room
+            // over the sheet, not its top to the pane's)
             if (lyrics == 0f) for (k in listOf(0f, 0.1f, 0.5f, 0.9f, 1f)) {
                 val m = Layout.compute(win, Progress(open = 1f, expand = e, sheet = k))
-                assertTrue("$tag at $k the cover on its way to the pane's top: ${rest.cover} ${m.cover}", near(m.cover.t, rest.cover.t - k * (rest.cover.t - rest.pane.t)) && near(m.cover.l, rest.cover.l))
+                assertTrue("$tag at $k the cover on its way to the pane's top: ${rest.cover} ${m.cover}", near(m.cover.t, rest.cover.t - k * (rest.cover.t - o.cover.t)) && near(m.cover.l, rest.cover.l))
                 assertTrue("$tag at $k its size", near(m.cover.w, rest.cover.w) && near(m.cover.h, rest.cover.h))
                 assertTrue("$tag at $k its mirror with it", near(m.cover.t - m.sheet.t, rest.cover.t - rest.sheet.t) && near(m.coverLift, rest.cover.t - m.cover.t))
                 assertEquals("$tag mirror", rest.mirror, m.mirror, 0f)
-                if (k == 1f) assertTrue("$tag the cover reaches behind the sheet's corners: ${m.cover} ${m.strip}", near(m.cover.t, m.pane.t) && m.cover.b >= m.strip.t + 30f)
+                if (k == 1f) assertTrue("$tag the cover reaches behind the sheet's corners: ${m.cover} ${m.strip}", m.cover.t <= m.pane.t + 0.01f && m.cover.b >= m.strip.t + 30f - 0.01f)
             } else assertTrue("$tag the lyrics page's small cover stays", near(rest.cover.t, o.cover.t) && o.coverLift == 0f)
         }
         assertTrue("one-column sheets seen: $seen", seen >= 6)
+    }
+
+    /**
+     * User 2027-01-02 on the cover under the raised song info, "앨범아트가 전체가 보이는건 아니잖아? 근데 위부터 보이니까 어색해서": as much is
+     * cut off over the picture as under it, in the room over the title; less over it only where its mirror would come up over the sheet.
+     */
+    @Test fun theCoverShowsItsMiddleOverTheSheet() {
+        var middles = 0
+        for ((name, win) in devices) for (e in listOf(0f, 1f)) {
+            if (Layout.compute(win, Progress(open = 1f, expand = e)).sheetTravel <= 1f) continue
+            val m = Layout.compute(win, Progress(open = 1f, expand = e, sheet = 1f))
+            val over = m.pane.t - m.cover.t; val under = m.cover.b - (m.mini.t + PlateauRows.MINI_FACE)
+            val spare = m.cover.b - (m.strip.t + 30f)
+            if (spare > 0.5f) { middles++; assertTrue("$name expand=$e cut $over over it, $under under it", near(over, under)) }
+            else assertTrue("$name expand=$e as far as it can: $over", over >= -0.01f && over <= under)
+        }
+        assertTrue("covers in the middle: $middles", middles >= 1)
     }
 
     /**

@@ -334,6 +334,7 @@
     <string name="play_next_added">Plays after this song</string>
     <string name="queue_cant">This song can\'t be added to what is playing now</string>
     <string name="queue_only_spotify">Only Spotify songs play on this device</string>
+    <string name="queue_only_spotify_on">%1$s plays Spotify songs only</string>
     <string name="set_ytm_account">YouTube Music account</string>
     <string name="ytm_account_note">Siren keeps only YouTube\'s sign-in cookie, encrypted on this phone. Songs play in Siren\'s own player, also in the background. Signing out leaves Spotify signed in.</string>
     <string name="ytm_library_signin">Sign in to YouTube Music to see your library.</string>

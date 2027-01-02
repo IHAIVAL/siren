@@ -129,6 +129,10 @@ internal fun PcApp.hostOfPlays() = object : PlayRouter.Host {
     override fun io(job: () -> Unit) = this@hostOfPlays.io.execute(job)
     override fun main(job: () -> Unit) { this@hostOfPlays.main.post(job) }
     override fun say(res: Int, title: String?) = this@hostOfPlays.say(if (title == null) getString(res) else getString(res, title)).let {}
+    override fun onlySpotify() {
+        val name = com.oneuibook.siren.next.output.Outputs.nameOf(store.value.output, link.peers.value, link.friends.value)
+        this@hostOfPlays.say(if (name.isBlank()) getString(R.string.queue_only_spotify) else getString(R.string.queue_only_spotify_on, name))
+    }
     override fun order() = PlayOrder.kept(prefs)
     override fun fallbackOn() = YtmFallback.on(prefs)
     override fun product() = browse.profile.value?.product

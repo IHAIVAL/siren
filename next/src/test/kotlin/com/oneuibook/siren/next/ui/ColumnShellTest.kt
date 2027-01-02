@@ -57,7 +57,8 @@ abstract class TabletRig : SmallMotionRig() {
     protected fun row(tag: String, name: String) = tagged(tag).first { name in words(it) || it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(name) == true }
     protected fun tapOn(n: SemanticsNode) = box(n).let { tap(it.cx, it.cy) }
     private fun under(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::under)
-    private fun inBar(): List<SemanticsNode> = under(tagged(PlayBar.TAG).single())
+    /** What is in the play bar itself: the page goes on under its place, with rows that may name the same song. */
+    protected fun inBar(): List<SemanticsNode> = under(tagged(PlayBar.TAG).single())
     /** The play bar's edges as they are drawn (user 2027-01-02, in every window that has it). */
     protected fun barInLine() {
         val what = "${w.toInt()}"; val pic = look(whole); val row = PlayBar.box(spec()); val art = PlayBar.spot(spec()).art; val track = app.store.value.track!!

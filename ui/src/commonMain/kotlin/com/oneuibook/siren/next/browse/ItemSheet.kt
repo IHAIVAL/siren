@@ -173,14 +173,19 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
             com.oneuibook.siren.next.core.ffi.Added.NO -> say(R.string.queue_cant)
             // (Spotify plays its own list: its queue takes the song)
             com.oneuibook.siren.next.core.ffi.Added.BY_SPOTIFY -> addToQueue(it)
+            // (another Siren plays and was asked: the link says what came of it)
+            com.oneuibook.siren.next.core.ffi.Added.THERE -> Unit
         }
     }
 
     /** A list's [songs] put into what plays as [enqueue] puts one, in their order; said once. */
     fun enqueueAll(a: BrowseActions, songs: List<BrowseItem>, next: Boolean) {
         val e = songs.mapNotNull { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) }
-        val taken = a.enqueueAll(e, next) == com.oneuibook.siren.next.core.ffi.Added.YES
-        say(if (!taken) R.string.queue_cant else if (next) R.string.play_next_added else R.string.added_to_queue)
+        when (a.enqueueAll(e, next)) {
+            com.oneuibook.siren.next.core.ffi.Added.YES -> say(if (next) R.string.play_next_added else R.string.added_to_queue)
+            com.oneuibook.siren.next.core.ffi.Added.THERE -> Unit
+            else -> say(R.string.queue_cant)
+        }
     }
 
     /**

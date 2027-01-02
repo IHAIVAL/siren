@@ -44,6 +44,11 @@ pub enum Far {
         index: i32,
         shuffled: bool,
     },
+    /// Songs of any source into what plays there: right after its song (`next`), or after those put there before.
+    Add {
+        songs: Vec<Entry>,
+        next: bool,
+    },
 }
 
 /// Said of a Spotify song looked for on YouTube Music.

@@ -30,9 +30,9 @@ class SpotifyOpenAgainTest {
     /** A page with no session ever in it. */
     @Implements(WebView::class)
     class Page : org.robolectric.shadows.ShadowWebView() {
-        @Implementation override fun evaluateJavascript(s: String, cb: ValueCallback<String>?) { cb?.onReceiveValue("\"n\"") }
+        @Implementation override fun evaluateJavascript(s: String, cb: ValueCallback<String>?) { scripts += s; cb?.onReceiveValue("\"n\"") }
         @Implementation override fun loadUrl(u: String) { super.loadUrl(u); loads += u }
-        companion object { val loads = ArrayList<String>() }
+        companion object { val loads = ArrayList<String>(); val scripts = ArrayList<String>() }
     }
 
     private val open = SpotifyOpen
@@ -42,7 +42,12 @@ class SpotifyOpenAgainTest {
     private fun pass(seconds: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
     private fun fresh() { set("failedUntil", 0L); set("gaveUp", false); set("warmedAt", 0L) }
 
+    private val real = WidevineHold.open
+    private val drm = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private fun settle() { val l = java.util.concurrent.CountDownLatch(1); WidevineHold.after { l.countDown() }; assertTrue(l.await(10, java.util.concurrent.TimeUnit.SECONDS)) }
+
     @Before fun up() {
+        WidevineHold.open = { drm += "opened"; AutoCloseable { drm += "closed" } }
         val c = RuntimeEnvironment.getApplication()
         open.init(c, c.getSharedPreferences("open_again", 0), false)
         set("off", false); fresh()
@@ -55,6 +60,41 @@ class SpotifyOpenAgainTest {
         open.foreground(false)
         open.leaveOut(true); pass(1); open.leaveOut(false)
         fresh(); set("off", true)
+        settle(); WidevineHold.open = real
+    }
+
+    /** Settings > Debug's trial: off as it comes; on, the page starts anew and is told there is no Widevine, before anything else. */
+    @Test fun onlyWithTheSwitchOnThePageIsRefusedWidevine() {
+        val refusal = "requestMediaKeySystemAccess"
+        assertEquals("hook", open.atStart("hook", false))
+        val on = open.atStart("hook", true)
+        assertTrue(on, refusal in on && "Promise.reject(" in on && "'NotSupportedError'" in on && on.endsWith("\nhook"))
+
+        fun started(): String { Page.scripts.clear(); shadowOf(page()!!).webViewClient.onPageStarted(page()!!, "https://open.spotify.com/", null); return Page.scripts.single() }
+        assertFalse("off as it comes", open.refusesDrm())
+        assertFalse(refusal in started()); assertFalse("refused" in WidevineHold.line())
+        try {
+            val before = page()
+            open.refuseDrm(true); pass(3)
+            assertTrue("a new page", page() != null && page() !== before)
+            assertTrue(refusal in started())
+            assertTrue(WidevineHold.line(), WidevineHold.line().endsWith("; refused in the catalog page (Debug switch)"))
+        } finally { open.refuseDrm(false); pass(3) }
+        assertFalse(refusal in started())
+    }
+
+    /** A tablet's frame record: 802 ms in MediaDrm on the main thread as this page started, with nothing held. */
+    @Test fun thePageHoldsWidevineForAsLongAsItLives() {
+        settle()
+        assertEquals(listOf("opened"), drm); assertEquals("held by catalog", WidevineHold.now)
+        open.reword(); pass(3); settle()
+        assertEquals("another page", 2, Page.loads.size)
+        assertEquals("the one before let go once, the new one holds", listOf("opened", "closed", "opened"), drm)
+        assertEquals("held by catalog", WidevineHold.now)
+        open.leaveOut(true); pass(1); settle()
+        assertNull(page())
+        assertEquals(listOf("opened", "closed", "opened", "closed"), drm)
+        open.leaveOut(false)
     }
 
     @Test fun aPageThatDidNotComeUpGoesAndTheNextQuestionOpensAnother() {

@@ -235,6 +235,26 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     fun hand(peer: Peer) = core.hand(peer)
     /** Nothing here and [peer] has a song: this device becomes its remote (붙기). */
     fun attach(peer: Peer) = core.attach(peer)
+    /**
+     * The Siren in reach on whose own Spotify player the song is that this device follows by Spotify Connect (its lossless player is
+     * called "Speaker", as any speaker is); null: the device that plays is no Siren's, or nothing is followed that way.
+     */
+    fun ownerThere(): Peer? = app.store.value.output.takeIf { it.kind == com.oneuibook.siren.next.state.OutputDevice.Kind.CONNECT }
+        ?.let { Outputs.ownerOf(it.id, it.name, core.now().peers) }
+
+    /**
+     * A play with a song that is not Spotify's, while Spotify plays on another Siren's own player (user 01-02, a YouTube Music song
+     * tapped on the phone while the tablet played Spotify: "왜이래", "정작 탭에서는 누르니 재생 잘 됨"): that Siren takes every source's
+     * songs, so this device becomes its remote, as if picked in the list, and the play goes there. Nothing starts or stops by it.
+     * False: it plays here, or the device that plays is a speaker, which takes Spotify's songs only.
+     */
+    fun joinOwner(): Boolean {
+        if (remote.on) return true
+        val to = ownerThere()?.takeIf { app.store.value.playback.playing } ?: return false
+        core.attach(to)
+        return remote.on
+    }
+
     /** "이 휴대폰" while this device is a remote: the other device hands its playback back here (돌려받기). */
     fun giveBack() = core.giveBack()
 
@@ -365,6 +385,9 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             is LinkNote.Lost -> app.getString(R.string.link_lost, n.name)
             is LinkNote.CameBack -> app.getString(R.string.link_came_back, n.name)
             is LinkNote.NotThere -> app.getString(R.string.link_not_there, n.name)
+            is LinkNote.Added -> app.getString(if (n.next) R.string.play_next_added else R.string.added_to_queue)
+            is LinkNote.NotAdded -> app.getString(R.string.link_not_added, n.name)
+            is LinkNote.NeedsNew -> app.getString(R.string.link_needs_new, n.name)
             is LinkNote.Parcel -> wordsOf(app, n.parcel)
         })
         override fun changed() {

@@ -5,8 +5,9 @@ use siren_link::here::{Here, Play, Press, Queue};
 use siren_link::hub::{Heard, Hub, Out, Way};
 use siren_link::lane::{Lender, Lent, Trouble, What};
 use siren_link::link::{
-    About, GOT_MS, HELD_MS, IDLE_MS, Kept, LENT_MS, LOOK_MS, Link, MOVE_MS, NO_WORD_MS, Note, PROVE_MS, Pairing,
-    Parcel, ParcelState, Passing, QUIET_MS, START_MS, STATE_EVERY_MS, Service, Shell, Taking, Typed, UNSURE_MS,
+    ADD_ANSWER_MS, About, GOT_MS, HELD_MS, IDLE_MS, Kept, LENT_MS, LOOK_MS, Link, MOVE_MS, NO_WORD_MS, Note, PROVE_MS,
+    Pairing, Parcel, ParcelState, Passing, QUIET_MS, START_MS, STATE_EVERY_MS, Service, Shell, Taking, Typed,
+    UNSURE_MS,
 };
 use siren_link::net::Carrier;
 use siren_link::seal::{Seal, Talk};
@@ -471,6 +472,12 @@ impl Here for Of {
     }
     fn on_own_spotify(&self) -> bool {
         self.get().on_spotify.load(SeqCst)
+    }
+    fn add(&self, songs: Vec<Entry>, next: bool) -> bool {
+        let titles: Vec<&str> = songs.iter().map(|e| &*e.title).collect();
+        self.get()
+            .note(format!("add {} {titles:?}", if next { "next" } else { "last" }));
+        true
     }
 }
 
@@ -5394,4 +5401,285 @@ fn a_link_that_falls_silent_brings_the_questions_back() {
     assert_eq!(f.asked(), 0);
     f.pass(4_000);
     assert_eq!((f.asked(), f.a.title()), (1, "Song c".into()));
+}
+
+// ---- "다음에 재생" and "대기열에 추가" of a remote
+
+fn of_spotify(id: &str, title: &str) -> Entry {
+    Entry {
+        source: "spotify".into(),
+        id: id.into(),
+        uri: format!("spotify:track:{id}"),
+        title: title.into(),
+        artist: "YOASOBI".into(),
+        duration_ms: 200_000,
+        ..Entry::default()
+    }
+}
+
+/// A song of YouTube Music and one of Spotify's.
+fn two_sources() -> Vec<Entry> {
+    vec![
+        entry_of(&ytm("ccdefghijk1", "Mirror Ball", 200_000)),
+        of_spotify("4uLU6hMCjMI75M1A2tKUQC", "Tabun"),
+    ]
+}
+
+#[test]
+fn songs_a_remote_adds_go_into_the_queue_of_the_device_playing() {
+    let (w, a, b, _) = three();
+    handed(&w, &a, &b);
+    a.log();
+    b.log();
+    a.link().far(Far::Add {
+        songs: two_sources(),
+        next: true,
+    });
+    assert!(says(&a).is_empty(), "nothing is said before the answer");
+    w.pump();
+    assert_eq!(b.log(), [r#"add next ["Mirror Ball", "Tabun"]"#]);
+    assert_eq!(says(&a), ["say Added(true)"]);
+    assert!(a.link().is_remote(), "and nothing else changed");
+
+    a.link().far(Far::Add {
+        songs: two_sources()[..1].to_vec(),
+        next: false,
+    });
+    w.pump();
+    assert_eq!(b.log(), [r#"add last ["Mirror Ball"]"#]);
+    assert_eq!(says(&a), ["say Added(false)"]);
+    // no answer is waited for any more
+    w.pass(3 * ADD_ANSWER_MS, &[&a, &b]);
+    assert!(says(&a).is_empty());
+}
+
+#[test]
+fn an_older_siren_is_not_asked_to_add_and_that_is_said() {
+    let (w, a, _b, _c) = three();
+    let (mut there, _) = by_hand(&w, &a);
+    a.log();
+    a.link().far(Far::Add {
+        songs: two_sources(),
+        next: true,
+    });
+    let heard = there.talks(&w, &a);
+    assert!(
+        !heard.iter().any(|h| matches!(h, Heard::Add { .. })),
+        "nothing went: {heard:?}"
+    );
+    assert_eq!(says(&a), [r#"say NeedsNew("")"#], "(a hub by hand tells no name)");
+    // and the buttons work as before
+    assert_eq!(there.hears(&w, &a, Far::Next).0, "next");
+}
+
+#[test]
+fn an_add_that_arrives_twice_adds_once() {
+    let (w, _a, b, _c) = three();
+    b.plays_phone();
+    // (a hub by hand, to say the same asking twice)
+    let mut remote = Old::of(&w, &b);
+    remote.hub.watch(&b.id, true, remote.now(&w));
+    remote.talks(&w, &b);
+    b.log();
+    let songs: Vec<Song> = siren_link::session::songs_of(&two_sources());
+    let mut answers = Vec::new();
+    for _ in 0..2 {
+        remote.hub.add(&b.id, "abcdefghijkl.a1.0", &songs, true, remote.now(&w));
+        answers.extend(remote.talks(&w, &b).into_iter().filter_map(|h| match h {
+            Heard::Added { id, ok, .. } => Some((id, ok)),
+            _ => None,
+        }));
+    }
+    assert_eq!(b.log(), [r#"add next ["Mirror Ball", "Tabun"]"#], "once");
+    let yes = ("abcdefghijkl.a1.0".to_owned(), true);
+    assert_eq!(answers, [yes.clone(), yes], "and answered both times");
+
+    // another asking is another
+    remote
+        .hub
+        .add(&b.id, "abcdefghijkl.a2.0", &songs[..1], false, remote.now(&w));
+    remote.talks(&w, &b);
+    assert_eq!(b.log(), [r#"add last ["Mirror Ball"]"#]);
+}
+
+#[test]
+fn an_add_without_an_answer_is_said_to_have_failed() {
+    let (w, a, b, _) = three();
+    handed(&w, &a, &b);
+    a.log();
+    b.log();
+    w.cut(&b);
+    a.link().far(Far::Add {
+        songs: two_sources(),
+        next: false,
+    });
+    w.pass(ADD_ANSWER_MS, &[&a]);
+    assert!(says(&a).is_empty(), "sent once more first");
+    w.pass(ADD_ANSWER_MS, &[&a]);
+    assert_eq!(says(&a), [r#"say NotAdded("탭 S10+")"#]);
+    assert!(b.log().is_empty());
+}
+
+#[test]
+fn a_long_list_added_goes_in_parts_and_in_its_order() {
+    let (w, a, b, _) = three();
+    handed(&w, &a, &b);
+    a.log();
+    b.log();
+    a.link().far(Far::Add {
+        songs: numbered(0..450).iter().map(entry_of).collect(),
+        next: true,
+    });
+    w.pump();
+    let parts = b.log();
+    let of = |i: usize| (parts[i].starts_with("add next"), parts[i].matches("No. ").count());
+    assert_eq!(parts.len(), 3);
+    assert_eq!((of(0), of(1), of(2)), ((true, 200), (false, 200), (false, 50)));
+    assert!(parts[1].contains(r#"["No. 200""#) && parts[2].contains(r#"["No. 400""#));
+    assert_eq!(says(&a), ["say Added(true)"]);
+}
+
+/// A list started on a remote whose device was lost and is in reach again, with no song of its own: it plays over there,
+/// as the device shown, and nothing starts on the device in hand (user 01-02 "플리 안을 누르면 … 조작 기기에서 곡이 처 나오고").
+#[test]
+fn a_pick_on_a_remote_whose_device_is_back_without_a_song_plays_there() {
+    let (w, a, b, _) = three();
+    lost(&w, &a, &b);
+    *b.queue.lock().unwrap() = Queue::Spotify;
+    b.store.update(|s| {
+        s.track = None;
+        s.playback.playing = false;
+    });
+    b.link().state_changed();
+    w.mend(&a, &b);
+    w.pass(5_000, &[&a, &b]);
+    assert!(a.link().now().lost && a.link().is_remote());
+    a.log();
+    b.log();
+    a.link().far(Far::Phone {
+        list: vec![ytm("abcdefghijk", "Idol", 213_000), ytm("bbcdefghijk", "群青", 248_000)],
+        index: 1,
+        key: None,
+        title: None,
+        shuffled: false,
+    });
+    w.pump();
+    looked(&w, &b, "phone");
+    assert_eq!(b.log(), ["phone 1/2 None"]);
+    assert!(a.link().is_remote() && !a.link().now().lost);
+    assert!(a.log().iter().all(|l| l == "empty"), "nothing plays in the hand");
+
+    // and gone for good: it plays here, and that is said
+    w.pass(60_000, &[&a, &b]);
+    w.cut(&b);
+    w.pass(QUIET_MS + STATE_EVERY_MS + 5_000, &[&a]);
+    assert!(a.link().now().lost);
+    a.log();
+    a.link().far(Far::Phone {
+        list: vec![ytm("abcdefghijk", "Idol", 213_000)],
+        index: 0,
+        key: None,
+        title: None,
+        shuffled: false,
+    });
+    w.pump();
+    looked(&w, &a, "phone");
+    let said = a.log();
+    assert!(said.contains(&"say CameBack(\"탭 S10+\")".to_owned()), "{said:?}");
+    assert!(!a.link().is_remote());
+}
+
+/// A song picked by hand on a remote that can't be played over there is said so, and no other song starts in its place
+/// (user 01-02 "플리 재생을 누르면 … 랜덤노래"); a list's play button goes on to its first song that can.
+#[test]
+fn a_song_picked_by_hand_on_a_remote_is_never_another_one() {
+    let (w, a, b, _) = three();
+    handed(&w, &a, &b);
+    a.log();
+    b.log();
+    let list = || {
+        vec![
+            file(4, "song4", "nobody", 200_000),
+            file(5, "song5", "nobody", 200_000),
+            ytm("bbcdefghijk", "群青", 248_000),
+        ]
+    };
+    let pick = |index: i32, shuffled: bool| {
+        a.link().far(Far::Phone {
+            list: list(),
+            index,
+            key: None,
+            title: None,
+            shuffled,
+        })
+    };
+    pick(1, false);
+    w.pump();
+    b.until("it is looked for", |b| {
+        b.log.lock().unwrap().iter().any(|l| l == "ask song5")
+    });
+    w.pass(250, &[&a, &b]);
+    assert_eq!(a.log(), ["say NotThere(\"탭 S10+\")"]);
+    assert!(
+        b.log().iter().all(|l| l.starts_with("ask")),
+        "nothing starts, nothing is said there"
+    );
+    assert!(
+        b.store.with(|s| s.is_on("ytm:abcdefghijk") && s.playback.playing),
+        "what played plays on"
+    );
+    assert!(a.link().is_remote());
+
+    // the play button
+    pick(0, false);
+    w.pump();
+    looked(&w, &b, "phone");
+    assert!(b.store.with(|s| s.is_on("ytm:bbcdefghijk")));
+    assert!(says(&a).is_empty());
+    assert_eq!(says(&b), ["say Missing(2)"]);
+}
+
+/// A remote that has none of the files plays the other device's own files there: a row of the list and its play button,
+/// in the order they have and in a random one. The remote does not ask whether it could play them itself.
+#[test]
+fn a_remote_without_the_files_plays_the_other_devices_own_files_there() {
+    let (w, a, b, _) = three();
+    has_its_own(&b);
+    w.pump();
+    a.link().attach(a.peer(&b.id));
+    w.pass(250, &[&a, &b]);
+    a.log();
+    b.log();
+    let e = |id: String| {
+        Arc::new(Entry {
+            source: "local".into(),
+            title: format!("song{}", id.rsplit('.').next().unwrap()),
+            artist: "nobody".into(),
+            duration_ms: 200_000,
+            dev: b.id.clone(),
+            id,
+            ..Entry::default()
+        })
+    };
+    // (as the list is kept on the device whose files they are, and as a row of another device's file is played)
+    for form in [
+        |_: &str, i: i32| i.to_string(),
+        |dev: &str, i: i32| format!("net.link.{dev}.{i}"),
+    ] {
+        let p = Playlist {
+            id: "p1".into(),
+            name: "괴수의 꽃노래".into(),
+            tracks: (1..=3).map(|i| e(form(&b.id, i))).collect(),
+            ..Playlist::default()
+        };
+        for (index, shuffled) in [(2, false), (0, false), (1, true)] {
+            assert!(a.link().play_shared(p.clone(), index, shuffled));
+            w.pump();
+            looked(&w, &b, "shared");
+            let want = if shuffled { 0 } else { index };
+            assert_eq!(b.log(), [format!("shared link.p1 {want}/3 at 0")]);
+            assert!(says(&a).is_empty() && a.link().is_remote());
+        }
+    }
+    assert!(a.log().iter().all(|l| l == "empty"), "nothing plays in the hand");
 }

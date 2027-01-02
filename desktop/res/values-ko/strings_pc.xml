@@ -237,6 +237,7 @@
     <string name="nav_source_local">이 PC</string>
     <string name="this_phone">이 PC</string>
     <string name="queue_only_spotify">이 PC에서는 Spotify 곡만 재생할 수 있어요</string>
+    <string name="queue_only_spotify_on">%1$s에서는 Spotify 곡만 재생할 수 있어요</string>
     <string name="search_in_local">이 PC의 음악에서 검색</string>
     <string name="exp_device_genres">이 PC의 장르</string>
     <string name="exp_device_folders">이 PC의 폴더</string>

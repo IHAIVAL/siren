@@ -28,6 +28,7 @@ import com.oneuibook.siren.next.lyrics.LyricsStore
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.playback.SongVideos
 import com.oneuibook.siren.next.ui.MenuHost
+import com.oneuibook.siren.next.ytm.YtmPlayer
 import java.awt.Color
 import java.awt.EventQueue
 import java.awt.image.BufferedImage
@@ -219,6 +220,22 @@ class SongVideoTest : SongVideoRig() {
         film.broken = false
         play("v2")
         until("the next one does not come") { moves() }
+    }
+
+    /** (user 2027-01-02 17:45 KST "있음-1분만 됨") */
+    @Test fun `one that breaks off gives the cover back and the song plays on`() {
+        start()
+        ui { videos.show(true); app.shell.whole(true) }
+        play("v1")
+        until("the video does not come") { moves() }
+        val before = app.store.value.playback
+        film.broken = true; film.cut = true
+        until("the cover does not come back") { shown().isEmpty() && film.open.get() == 0 }
+        val now = app.store.value
+        assertEquals("v1", now.track?.id?.local)
+        assertEquals("the song knows nothing of it", before, now.playback)
+        assertTrue("nothing is said of a button pressed long ago: ${film.said}", film.said.isEmpty())
+        assertTrue("${YtmPlayer.notes.lines()}", YtmPlayer.notes.lines().last().let { "made up: HTTP 403" in it && "stopped at " in it })
     }
 
     @Test fun `cover and video become each other without a jump or a flash`() {

@@ -415,42 +415,48 @@ internal abstract class PlayActions(protected val app: SirenApp) : BrowseActions
         app.play.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
     }
     override fun playUris(uris: List<String>, index: Int) { picked(); app.play.playUris(uris, index) }
+    /**
+     * Songs that are not all Spotify's were picked while Spotify plays on another Siren's own player: they play there too, over the
+     * link ([com.oneuibook.siren.next.link.Link.joinOwner]). A speaker, which takes Spotify's songs only, is left as it is.
+     */
+    private fun toSiren() { app.link.joinOwner() }
     override fun playShared(id: String, index: Int, shuffle: Boolean) {
         picked()
         val pl = app.playlists.get(id) ?: return
+        if (pl.tracks.any { it.source != com.oneuibook.siren.next.playlist.UnifiedPlaylists.SRC_SPOTIFY }) toSiren()
         // (Siren 링크: a remote plays it on the device it is the remote of)
         if (!app.link.remote.playMixed(pl, index, shuffle)) app.mixed.play(pl, index, shuffle)
     }
     override fun playSongs(songs: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, index: Int, uri: String, title: String, shuffle: Boolean) {
         picked()
-        if (!app.link.remote.on) {
-            app.mixed.play(songs, com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.PLAYLIST, title, uri = uri), index, shuffle)
-            return
-        }
-        // (Siren 링크: the other device is told of a list both have, and the likes are one: from the same song there)
-        val song = songs.getOrNull(index) ?: return
-        val likes = app.playlists.get(com.oneuibook.siren.next.playlist.UnifiedPlaylists.LIKED_ID)
-        val at = likes?.tracks?.indexOfFirst { it.uri == song.uri } ?: -1
-        // (one that is not liked: as a tap on it alone)
-        if (likes != null && at >= 0) app.link.remote.playMixed(likes, at, shuffle) else app.browse.openItem(song.toItem(), this)
+        if (songs.any { it.source != com.oneuibook.siren.next.playlist.UnifiedPlaylists.SRC_SPOTIFY }) toSiren()
+        // (27.0102.2, user 01-02 "리모콘 띄우고 플리 재생을 누르면 … 랜덤노래": while a remote the core sends this very list to the device
+        // playing, from this song; it was the liked songs from that song, or the one song alone)
+        app.mixed.play(songs, com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.PLAYLIST, title, uri = uri), index, shuffle)
     }
     override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
         picked()
         val by = app.library.byId()
         val list = ids.mapNotNull { by[it] }
         val at = list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0)
+        toSiren()
         app.play.playLocal(list, at, sourceKey, sourceTitle, shuffle)
     }
     override fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {
         val list = songs.filter { it.playable }.map { com.oneuibook.siren.next.local.LocalSong.ofYtm(it) }
         if (list.isEmpty()) return
         val at = list.indexOfFirst { it.ytm == songs.getOrNull(index)?.id }.coerceAtLeast(0)
+        toSiren()
         app.play.playLocal(list, at, placeUri, if (placeUri != null) placeTitle else "YouTube Music")
     }
     override fun settingsRestored() = app.settingsRestored()
-    override fun enqueue(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, next: Boolean) = app.play.enqueue(e, next)
-    override fun enqueueAll(l: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, next: Boolean) = app.play.enqueueAll(l, next)
-    override fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) = app.play.playYtmRadio(com.oneuibook.siren.next.local.LocalSong.ofYtm(song), name)
+    override fun enqueue(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, next: Boolean) = enqueueAll(listOf(e), next)
+    override fun enqueueAll(l: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, next: Boolean): com.oneuibook.siren.next.core.ffi.Added {
+        // (a song Spotify can't take goes into the queue of the Siren whose Spotify player is followed)
+        if (l.any { it.source != com.oneuibook.siren.next.playlist.UnifiedPlaylists.SRC_SPOTIFY }) toSiren()
+        return app.play.enqueueAll(l, next)
+    }
+    override fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) { toSiren(); app.play.playYtmRadio(com.oneuibook.siren.next.local.LocalSong.ofYtm(song), name) }
 }
 
 /** What the pages ask of the shell. */

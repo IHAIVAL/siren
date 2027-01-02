@@ -374,10 +374,24 @@ pub struct Premium {
     pub tokenless: bool,
 }
 
+/// What the same player said of a video's picture, asked for apart from the sound.
+pub struct AccountFilm {
+    /// Where its bytes are, its width and its height.
+    pub film: Option<(Audio, i32, i32)>,
+    /// Why there is none (no address).
+    pub line: Option<String>,
+    /// As [Premium::tokenless].
+    pub tokenless: bool,
+}
+
 pub trait Host: Send + Sync {
     /// [video]'s audio by the app's player, less the profiles refused for it; [visitor]: the anonymous visitor id, for when
     /// nobody is signed in. None: it is not set up.
     fn premium(&self, video: &str, refused: &[String], visitor: Option<&str>) -> Option<Premium>;
+
+    /// [video]'s picture by the app's player, no higher than [height] px and in VP9 only with [vp9], less the profiles
+    /// refused for its picture. None: nobody is signed in, or it is not set up.
+    fn film(&self, video: &str, height: i32, vp9: bool, refused: &[String]) -> Option<AccountFilm>;
 
     /// Whether the signed-in account's songs have to be asked for with a token ([Streams::ask_premium]): the app keeps it
     /// for the account, and asks so from the first.
@@ -452,10 +466,10 @@ struct Asked {
 }
 
 /// Why an address is not played: its bytes past the first megabyte did not come.
-struct Denied {
-    why: String,
+pub(super) struct Denied {
+    pub why: String,
     /// YouTube said HTTP 403, as it does to who has not proved itself.
-    forbidden: bool,
+    pub forbidden: bool,
 }
 
 pub(super) fn ms(since: Instant) -> u128 {

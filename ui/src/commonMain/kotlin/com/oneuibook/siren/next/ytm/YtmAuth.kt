@@ -13,7 +13,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * Sign-in is YouTube's own page in a WebView ([YtmLogin]); what is kept is the music.youtube.com cookie, encrypted with
  * [SecureVault] (CLAUDE.md "비밀값"), never in plain prefs or logs. Requests to InnerTube carry it with a SAPISIDHASH
  * Authorization made from its SAPISID, the way the web app signs its own requests. Only [YtmCatalog] (search, browse,
- * next, likes, playlist edits) sends these headers; [YtmStream]'s player request stays signed out.
+ * next, likes, playlist edits) sends these headers; [YtmStream]'s own player request stays signed out ([YtmItx] asks with the cookie).
  */
 object YtmAuth {
     const val KEY_COOKIE = "ytm_cookie"

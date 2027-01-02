@@ -3,13 +3,13 @@
 
 use siren_match::fallback::Want;
 use siren_net::{Answer, Family, Http, NetError, Request};
-use siren_sources::ytm::picture::{Codec, FilmWant, Picture, choose, pictures};
+use siren_sources::ytm::picture::{Codec, FilmWant, Picture, choose, pictures, tallest};
 use siren_sources::ytm::plain::videos;
 use siren_sources::ytm::radio::{Pairs, pairs};
 use siren_sources::ytm::range::{Fault, Range, Runner};
 use siren_sources::ytm::stream::{
-    AUTH_BOUNDARY, Audio, CHUNK, CLIENTS, EXPIRY_MARGIN_MS, Host, Premium, Streams, VISITOR, VISITOR_MS, fetch,
-    is_media_url, made_for, pick,
+    AUTH_BOUNDARY, AccountFilm, Audio, CHUNK, CLIENTS, EXPIRY_MARGIN_MS, Host, Premium, Streams, VISITOR, VISITOR_MS,
+    fetch, is_media_url, made_for, pick,
 };
 use siren_text::json::{self, Object, Value};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::Relaxed};
@@ -94,6 +94,9 @@ type Refuse = Box<dyn Fn(&str, i64) -> Option<Fault> + Send + Sync>;
 /// The signed-in player: its audio, by the profiles refused for the song.
 type Player = Box<dyn Fn(&[String]) -> Option<Audio> + Send + Sync>;
 
+/// Its picture, by the profiles refused for that.
+type Films = Box<dyn Fn(&[String]) -> AccountFilm + Send + Sync>;
+
 /// Player requests in [calls]; visitor id requests apart in [visits], answered with "VD1", "VD2", …; media fetches in
 /// [fetched] (User-Agent, from, to), the kind of internet address each was to go over in [over]; [premium]: what the app's
 /// signed-in player says (none: it is not set up); [player]: what it gives, by the profiles refused; [tokens]: what the app
@@ -108,6 +111,9 @@ struct Fake {
     premium: Mutex<Option<String>>,
     player: Mutex<Option<Player>>,
     asked: Mutex<Vec<Vec<String>>>,
+    films: Mutex<Option<Films>>,
+    /// What its picture was asked with: the height, VP9, the profiles refused.
+    filmed: Mutex<Vec<(i32, bool, Vec<String>)>>,
     tokens: Mutex<Vec<bool>>,
     started: Mutex<Vec<String>>,
     now: AtomicI64,
@@ -181,6 +187,14 @@ impl Host for Shared {
         })
     }
 
+    fn film(&self, _: &str, height: i32, vp9: bool, refused: &[String]) -> Option<AccountFilm> {
+        let films = self.0.films.lock().unwrap();
+        let said = films.as_ref()?(refused);
+        let asked = (height, vp9, refused.to_vec());
+        self.0.filmed.lock().unwrap().push(asked);
+        Some(said)
+    }
+
     fn needs_token(&self, needs: bool) {
         self.0.tokens.lock().unwrap().push(needs);
     }
@@ -203,6 +217,8 @@ fn made(beside: bool, play: impl Fn(&Call) -> (u16, String) + Send + Sync + 'sta
         premium: Mutex::default(),
         player: Mutex::default(),
         asked: Mutex::default(),
+        films: Mutex::default(),
+        filmed: Mutex::default(),
         tokens: Mutex::default(),
         started: Mutex::default(),
         now: AtomicI64::new(1_000_000),
@@ -252,6 +268,14 @@ impl Fake {
 
     fn player(&self, f: impl Fn(&[String]) -> Option<Audio> + Send + Sync + 'static) {
         *self.player.lock().unwrap() = Some(Box::new(f));
+    }
+
+    fn films(&self, f: impl Fn(&[String]) -> AccountFilm + Send + Sync + 'static) {
+        *self.films.lock().unwrap() = Some(Box::new(f));
+    }
+
+    fn filmed(&self) -> Vec<(i32, bool, Vec<String>)> {
+        std::mem::take(&mut *self.filmed.lock().unwrap())
     }
 
     /// What the signed-in player was asked (the profiles refused), and what the app was told of the account, since last.
@@ -931,20 +955,46 @@ fn the_picture_probe_says_how_fast_each_client_gives_the_picture_past_the_first_
     assert_eq!(sizes, ["720p", "480p", "1080p", "720p", "720p"]);
     assert!(
         lines[3].contains("; first range: 65536 bytes in ")
+            && lines[3].contains("; 90 s in: 65536 bytes in ")
             && lines[3].contains("; three quarters in: 65536 bytes in ")
     );
     assert!(lines[5].starts_with("1080p VP9 1920x1080"), "{}", lines[5]);
     let asked = f.fetched();
     let ranges: Vec<(i64, i64)> = asked.iter().map(|(_, from, to)| (*from, *to)).collect();
     let far = 21_065_325 / 4 * 3;
-    assert_eq!(ranges[..5], [(0, 65_535), PAST, (far, far + 65_535), PAST, PAST]);
-    assert_eq!(ranges.len(), 3 * 3 + 2, "the other sizes from the first client alone");
+    let later = 21_065_325 * 90_000 / 225_749 / CHUNK * CHUNK;
+    let looked = [(0, 65_535), PAST, (later, later + 65_535), (far, far + 65_535)];
+    assert_eq!(ranges[..4], looked);
+    assert_eq!(ranges[4..6], [PAST, PAST]);
+    assert_eq!(ranges.len(), 3 * 4 + 2, "the other sizes from the first client alone");
     for said in [&p.summary, &p.detail] {
         assert!(
             !said.contains("googlevideo") && !said.contains("http") && !said.contains(VID),
             "{said}"
         );
     }
+}
+
+/// Where the picture of the signed-in account ends, for the self test: with a token when it stops without one.
+#[test]
+fn the_probe_of_the_accounts_picture_says_how_far_it_comes() {
+    let (f, s) = made(false, |_| film_answer());
+    assert_eq!(s.probe_account_picture(VID, true).status, "SKIP");
+    f.films(|refused| film_by(if refused.is_empty() { NO_TOKEN } else { TOKEN }));
+    let p = s.probe_account_picture(VID, true);
+    assert_eq!(p.status, "PASS", "{}", p.detail);
+    assert_eq!(f.filmed(), [(720, true, vec![])]);
+    f.refuse(|ua, from| (ua == NO_TOKEN && from > PAST.1).then_some(Fault::Refused(403)));
+    let p = s.probe_account_picture(VID, true);
+    assert_eq!((p.status, p.detail.lines().count()), ("PASS", 2), "{}", p.detail);
+    let stopped = p.detail.lines().next().unwrap();
+    assert!(stopped.contains("past 1 MB: 524288 bytes") && stopped.contains("; 90 s in: HTTP 403 after "));
+    f.refuse(|_, from| (from > PAST.1).then_some(Fault::Refused(403)));
+    f.filmed();
+    let p = s.probe_account_picture(VID, true);
+    assert_eq!((p.status, f.filmed().len()), ("WARN", 2));
+    assert!(!p.detail.contains("http") && !p.detail.contains(VID), "{}", p.detail);
+    assert!(f.calls().is_empty(), "no signed-out client");
 }
 
 #[test]
@@ -1101,10 +1151,12 @@ fn film(s: &Arc<Streams>, w: FilmWant) -> Result<(Picture, Range), String> {
     s.film(VID, &w, &at_once(), &Arc::default())
 }
 
-/// 720p of [VIDEO] at 60 s: its bytes before the range the song is at.
+/// 720p of [VIDEO] at 60 s: its bytes before the range the song is at; and at 75 s, where it is looked at.
 const AT_MINUTE: i64 = 21_065_325 * 60_000 / 225_749 / CHUNK * CHUNK;
+const LOOKED_AT: i64 = 21_065_325 * 75_000 / 225_749 / CHUNK * CHUNK;
 
-/// The first range and the one the song is at come with the address, and reading them fetches neither again.
+/// The first range, the one the song is at and the one past the first minute come with the address, and reading them
+/// fetches none again.
 #[test]
 fn a_picture_opens_where_the_song_is() {
     let (f, s) = made(false, |_| film_answer());
@@ -1115,7 +1167,7 @@ fn a_picture_opens_where_the_song_is() {
     let (p, range) = film(&s, w).unwrap();
     assert_eq!((p.step(), p.at.itag, range.size()), (720, 136, 21_065_325));
     let asked: Vec<i64> = f.fetched().iter().map(|a| a.1).collect();
-    assert_eq!(asked, [0, AT_MINUTE]);
+    assert_eq!(asked, [0, AT_MINUTE, LOOKED_AT]);
     range.read(0, 100).unwrap();
     assert_eq!(f.fetched(), []);
     range.read(AT_MINUTE + 10, 100).unwrap();
@@ -1151,6 +1203,228 @@ fn a_picture_refused_leaves_the_sound_alone() {
     f.fetched();
     let (p, _) = film(&s, want(1080, 607)).unwrap();
     assert_eq!(p.at.client, "ANDROID_VR 1.43.32");
+}
+
+/// 2027-01-02 17:45 KST "있음-1분만 됨": a client whose picture stops after its first minute is passed over before anything
+/// shows, though its bytes past the first megabyte come.
+#[test]
+fn a_picture_that_ends_after_a_minute_is_not_begun() {
+    let (f, s) = made(false, |_| film_answer());
+    f.refuse(|agent, from| (agent.contains("1.65.10") && from >= LOOKED_AT).then_some(Fault::Refused(403)));
+    let (p, range) = film(&s, want(1080, 607)).unwrap();
+    assert_eq!(p.at.client, "ANDROID_VR 1.43.32");
+    range.read(LOOKED_AT + 2 * CHUNK, 100).unwrap();
+    // (every one of them: no picture, and why)
+    f.refuse(|_, from| (from >= LOOKED_AT).then_some(Fault::Refused(403)));
+    let Err(why) = s.film(OTHER, &want(1080, 607), &at_once(), &Arc::default()) else {
+        panic!()
+    };
+    let kb = LOOKED_AT / 1024;
+    assert!(
+        why.contains(&format!("ANDROID_VR 1.65.10: HTTP 403 at {kb} KB")),
+        "{why}"
+    );
+    assert!(why.contains(&format!("IOS 20.10.4: HTTP 403 at {kb} KB")), "{why}");
+    // (the song is further on: there)
+    f.refuse(|_, _| None);
+    f.fetched();
+    let late = FilmWant {
+        at_ms: 120_000,
+        ..want(1080, 607)
+    };
+    s.film(THIRD, &late, &at_once(), &Arc::default()).unwrap();
+    let asked: Vec<i64> = f.fetched().iter().map(|a| a.1).collect();
+    assert_eq!(asked, [0, 21_065_325 * 120_000 / 225_749 / CHUNK * CHUNK]);
+}
+
+/// The account's picture by one of the player's profiles: 720p in VP9, 226 s long.
+fn film_by(profile: &str) -> AccountFilm {
+    let at = Audio {
+        mime: r#"video/webm; codecs="vp9""#.into(),
+        kbps: 700,
+        bytes: 19_800_000,
+        duration_ms: 226_000,
+        ..by(profile, 247)
+    };
+    AccountFilm {
+        film: Some((at, 1280, 720)),
+        line: None,
+        tokenless: profile == NO_TOKEN,
+    }
+}
+
+fn ends_after_a_minute(ua: &str, from: i64) -> Option<Fault> {
+    (!ua.starts_with("WEB_") && from >= 19_800_000 / 226 * 75 / CHUNK * CHUNK).then_some(Fault::Refused(403))
+}
+
+/// 2027-01-02 17:45 KST "있음-1분만 됨": the account's own picture is the first asked for, and it goes on to its end where
+/// every signed-out client would be refused after a minute.
+#[test]
+fn the_accounts_own_picture_is_taken_first_and_goes_on() {
+    let (f, s) = made(false, |_| film_answer());
+    f.films(|_| film_by(TOKEN));
+    f.refuse(ends_after_a_minute);
+    let (p, range) = film(&s, want(1080, 607)).unwrap();
+    assert_eq!(
+        p.describe(),
+        "720p VP9 1280x720, 700kbps, 18 MB, InnerTubeX WEB_REMIX__po (signed in)"
+    );
+    let mut at = 0;
+    while at < range.size() {
+        at += range.read(at, CHUNK as usize).unwrap().len() as i64;
+    }
+    assert_eq!(at, 19_800_000);
+    assert!(f.calls().is_empty(), "no signed-out client was needed");
+    assert_eq!(f.filmed(), [(720, true, vec![])]);
+    // (opened again: one ask a video; another size: asked for)
+    film(&s, want(1080, 607)).unwrap();
+    assert_eq!(f.filmed(), []);
+    let _ = film(&s, want(640, 360));
+    assert_eq!(f.filmed()[0], (360, true, vec![]));
+    // (nothing of it is told of the account or asked about its sound)
+    assert_eq!(f.account(), (vec![], vec![]));
+}
+
+/// Without a token YouTube may refuse it: asked for once more with one, as the sound is, and never a third time.
+#[test]
+fn an_accounts_picture_refused_without_a_token_is_asked_for_with_one() {
+    let (f, s) = made(false, |_| film_answer());
+    f.films(|refused| film_by(if refused.is_empty() { NO_TOKEN } else { TOKEN }));
+    f.refuse(|ua, _| (ua == NO_TOKEN).then_some(Fault::Refused(403)));
+    let (p, _) = film(&s, want(1080, 607)).unwrap();
+    assert_eq!(p.at.client, "InnerTubeX WEB_REMIX__po (signed in)");
+    assert_eq!(f.filmed(), [(720, true, vec![]), (720, true, vec![NO_TOKEN.into()])]);
+    f.refuse(|ua, _| ua.starts_with("WEB_").then_some(Fault::Refused(403)));
+    let (p, _) = s.film(OTHER, &want(1080, 607), &at_once(), &Arc::default()).unwrap();
+    assert_eq!(p.at.client, "ANDROID_VR 1.65.10");
+    assert_eq!(f.filmed().len(), 2);
+    // (the sound and what is kept of the account know nothing of it)
+    assert_eq!(f.account(), (vec![], vec![]));
+    f.refuse(|_, _| None);
+    f.player(|refused| token_when_refused(refused, 251));
+    assert_eq!(s.resolve(OTHER, false, 0).unwrap().client, by(NO_TOKEN, 251).client);
+    assert_eq!(
+        f.account(),
+        (vec![vec![]], vec![]),
+        "no profile is refused for the sound"
+    );
+}
+
+/// Nobody signed in, or nothing that can be shown: the clients in the order they always had.
+#[test]
+fn without_an_accounts_picture_the_signed_out_clients_are_asked_as_before() {
+    let (f, s) = made(false, |_| film_answer());
+    assert_eq!(film(&s, want(1080, 607)).unwrap().0.at.client, "ANDROID_VR 1.65.10");
+    assert_eq!(f.calls().len(), 1);
+    f.films(|_| AccountFilm {
+        film: None,
+        line: Some("none (NO_PLAYABLE_STREAM)".into()),
+        tokenless: false,
+    });
+    f.play(|_| says("LOGIN_REQUIRED"));
+    let Err(why) = s.film(OTHER, &want(1080, 607), &at_once(), &Arc::default()) else {
+        panic!()
+    };
+    assert!(
+        why.starts_with("InnerTubeX: none (NO_PLAYABLE_STREAM); ANDROID_VR 1.65.10: LOGIN_REQUIRED"),
+        "{why}"
+    );
+    f.play(|_| film_answer());
+    f.films(|_| {
+        let mut f = film_by(TOKEN);
+        f.film.as_mut().unwrap().0.mime = r#"video/mp4; codecs="av01.0.05M.08""#.into();
+        f
+    });
+    let (p, _) = s.film(THIRD, &want(1080, 607), &at_once(), &Arc::default()).unwrap();
+    assert_eq!(p.at.client, "ANDROID_VR 1.65.10");
+}
+
+/// An address of the account's that ends in the middle is asked for again from the same player.
+#[test]
+fn an_accounts_picture_gets_its_new_address_from_the_account() {
+    let (f, s) = made(false, |_| film_answer());
+    f.films(|_| film_by(TOKEN));
+    let (_, range) = film(&s, want(1080, 607)).unwrap();
+    let was = Mutex::new(true);
+    f.refuse(move |_, from| {
+        let first = from == 30 * CHUNK && std::mem::take(&mut *was.lock().unwrap());
+        first.then_some(Fault::Refused(403))
+    });
+    f.later(120_000);
+    f.filmed();
+    assert_eq!(range.read(30 * CHUNK, 100).unwrap().len(), 100);
+    assert_eq!(f.filmed(), [(720, true, vec![])]);
+    assert!(f.calls().is_empty());
+}
+
+/// Refused in the middle, its new address too: the reading ends and says who, what, where and how much had come; the next
+/// one is another's. The song's sound knows nothing of it.
+#[test]
+fn a_picture_that_ends_in_the_middle_says_why_and_leaves_the_sound_alone() {
+    let (f, s) = made(false, |_| film_answer());
+    f.player(|_| Some(by(TOKEN, 251)));
+    let sound = s.resolve(VID, false, 0).unwrap();
+    f.account();
+    f.films(|_| film_by(TOKEN));
+    let (_, range) = film(&s, want(1080, 607)).unwrap();
+    assert_eq!(range.passed(), "");
+    f.refuse(|ua, from| (ua == TOKEN && from >= 20 * CHUNK).then_some(Fault::Refused(403)));
+    f.later(120_000);
+    let e = range.read(20 * CHUNK + 5, 100).unwrap_err();
+    assert_eq!(
+        range.told(20 * CHUNK + 5, &e),
+        "InnerTubeX WEB_REMIX__po (signed in): HTTP 403 at 10240 KB, 1024 of 19335 KB came"
+    );
+    // (the account's player gives it still, and it is refused there)
+    f.refuse(|ua, _| (ua == TOKEN).then_some(Fault::Refused(403)));
+    let (p, range) = film(&s, want(1080, 607)).unwrap();
+    assert_eq!(p.at.client, "ANDROID_VR 1.65.10");
+    assert!(
+        range
+            .passed()
+            .starts_with("InnerTubeX WEB_REMIX__po (signed in): HTTP 403 at "),
+        "{}",
+        range.passed()
+    );
+    f.refuse(|_, _| None);
+    assert_eq!(s.known(VID), Some(sound.clone()));
+    assert_eq!(s.resolve(VID, true, 0).unwrap().client, sound.client);
+    assert_eq!(
+        f.account(),
+        (vec![vec![]], vec![]),
+        "no profile is refused for the sound"
+    );
+}
+
+#[test]
+fn the_height_asked_for_is_the_step_that_would_be_chosen() {
+    let all = video(Vec::new());
+    for (width, height) in [
+        (1080, 607),
+        (1968, 1107),
+        (640, 360),
+        (564, 317),
+        (200, 112),
+        (3000, 1700),
+    ] {
+        for most in [1080, 480, 479] {
+            for vp9 in [true, false] {
+                let w = FilmWant {
+                    most,
+                    vp9,
+                    ..want(width, height)
+                };
+                assert_eq!(tallest(&w), choose(&all, &w).map(Picture::step), "{w:?}");
+            }
+        }
+    }
+    assert_eq!(
+        tallest(&FilmWant {
+            most: 0,
+            ..want(640, 360)
+        }),
+        None
+    );
 }
 
 #[test]

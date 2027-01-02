@@ -10,6 +10,10 @@
 //!  - `got`   "I have hand-over `hid`": the sender stops at once.
 //!  - `went`  "what came with `hid` plays here", or does not (`ok`): of a device whose `here` says `went`. When it does not, the
 //!    sender plays it on.
+//!  - `add`   a remote to the device it controls: "these `songs` into your queue", right after its song (`next`) or after
+//!    those put there before; `aid` is that asking's id. To a device whose `here` says `adds`.
+//!  - `added` "the songs of `aid` are in my queue", or are not (`ok`). An `add` that comes again is answered again and adds
+//!    nothing.
 //!  - `hand`  a remote to the device it controls: "hand your song to `to`"; with `done`, that device to its remotes: "it went
 //!    to `to`".
 //!  - `watch` "I am your remote now" (on), or no longer: the device playing sends `state` to its watchers.
@@ -58,6 +62,8 @@ pub const CMD: &str = "cmd";
 pub const GOT: &str = "got";
 pub const HAND: &str = "hand";
 pub const WENT: &str = "went";
+pub const ADD: &str = "add";
+pub const ADDED: &str = "added";
 pub const DIG: &str = "dig";
 pub const DOC: &str = "doc";
 pub const DOC_PIECE: &str = "docp";
@@ -690,6 +696,8 @@ pub struct Peer {
     pub passing: bool,
     /// It says of a song handed to it whether that plays there ([`WENT`]).
     pub went: bool,
+    /// It takes songs a remote puts into its queue ([`ADD`]).
+    pub adds: bool,
     /// The Sirens it has a way to itself. Two PCs never find each other (neither is announced), but both have a way to the phone.
     pub others: Vec<Friend>,
 }
@@ -733,6 +741,7 @@ impl Peer {
             .put_some("plays", self.plays.as_ref().map(|p| p.json(self.playing, now)))
             .put_if(self.passing, "passing", true)
             .put_if(self.went, "went", true)
+            .put_if(self.adds, "adds", true)
             .put_if(
                 !self.others.is_empty(),
                 "others",
@@ -759,6 +768,7 @@ impl Peer {
             plays: o.child("plays").and_then(Plays::read),
             passing: o.bool("passing", false),
             went: o.bool("went", false),
+            adds: o.bool("adds", false),
             others: o
                 .array("others")
                 .unwrap_or_default()

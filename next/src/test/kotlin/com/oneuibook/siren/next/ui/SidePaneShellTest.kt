@@ -135,8 +135,9 @@ class SidePaneShellTest : TabletRig() {
         press(lyrics); settle(1500); press(lyrics); settle(1500); assertEquals("and the next time", held, card()!!.l, 1.5f)
         drag(-500f); up(); settle(900); assertEquals("half at most", w / 2f, card()!!.l, 6f)
         drag(700f); up(); settle(900); assertEquals("a phone's lyrics at least", 300f, card()!!.w, 1.5f)
-        // (near where it was at first it is that again; the finger goes about 20dp before a drag is one)
-        drag(300f - (first - 12f) - 16f); up(); settle(900); assertEquals(first, room(), 0.01f)
+        // (near a width that shows a Canvas whole it is that; it was so near the width it had at first until 2027-01-02, [CiderMotionSideGripTest]; the finger goes about 20dp before a drag is one)
+        val canvas = card()!!.h * 9f / 16f
+        drag(300f - (canvas - 4f) - 16f); up(); settle(900); assertEquals(canvas, card()!!.w, 0.6f); assertTrue("$first", first > room() + 20f)
         done()
     }
 

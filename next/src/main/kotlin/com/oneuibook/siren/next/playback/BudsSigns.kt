@@ -19,8 +19,6 @@ object BudsSigns {
     private var said = ""
     private var open = false
     private var front = false
-    /** A Bluetooth output just came to this phone (버즈 진단 waits for it). */
-    var came: (() -> Unit)? = null
 
     /** What the session says now, in words; null: there is none. */
     val sessionNow: String? get() = if (open) said else null
@@ -55,7 +53,6 @@ object BudsSigns {
             val already = first; first = false
             if (kinds.isEmpty()) return
             log.add("Bluetooth output " + (if (already) "here at start: " else "came: ") + kinds.joinToString(", "))
-            if (!already) came?.invoke()
         }
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) {
             val kinds = removed.orEmpty().mapNotNull(::kind).distinct()
@@ -64,9 +61,6 @@ object BudsSigns {
     }
 
     fun listen(c: Context) { runCatching { audio(c)?.registerAudioDeviceCallback(ear, Handler(Looper.getMainLooper())) } }
-
-    /** A Bluetooth output is on this phone now. */
-    fun here(c: Context): Boolean = runCatching { audio(c)?.getDevices(AudioManager.GET_DEVICES_OUTPUTS).orEmpty().any { kind(it) != null } }.getOrDefault(false)
 
     private fun audio(c: Context) = c.getSystemService(AudioManager::class.java)
 

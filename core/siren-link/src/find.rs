@@ -142,6 +142,17 @@ pub(crate) fn find(shell: &dyn Shell, s: &Session, my_id: &str, lends: &dyn Fn(&
     look(&search, s, s.songs.iter().enumerate(), near)
 }
 
+/// Songs a remote puts into the queue here ([`crate::session::added`]): those that can be played here now, in their order.
+/// Nothing is asked of YouTube Music; its own files and a music server's are read, so a list with such a song is looked
+/// through on a thread of its own.
+pub(crate) fn added(shell: &dyn Shell, s: &Session, my_id: &str, lends: &dyn Fn(&str) -> bool) -> Vec<Entry> {
+    let search = Search::new(shell, my_id, lends);
+    match look(&search, s, s.songs.iter().enumerate(), |_| false).rows {
+        Rows::Entries(rows) => rows.into_iter().filter(|r| r.plays).map(|r| r.song).collect(),
+        Rows::Songs(_) => Vec::new(),
+    }
+}
+
 /// The same for more songs of the queue `s` is of: the places are those among `songs`. None of them is near.
 pub(crate) fn rest(
     shell: &dyn Shell,

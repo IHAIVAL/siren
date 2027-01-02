@@ -91,6 +91,32 @@ class LinkTest : TwoSirens() {
         until("paused there") { !desk.store.value.playback.playing }
     }
 
+    /**
+     * As on the phone (user 01-02, a YouTube Music song tapped on the phone while the tablet's Spotify player had the song: refused
+     * as for a speaker, "왜이래"): the other Siren's Spotify player is followed by Spotify Connect, a file is picked here, and it
+     * plays there, this one its remote. A Connect device no Siren owns is left alone.
+     */
+    @Test fun `a song that is not Spotify's picked while the other Siren's Spotify player is followed plays there`() {
+        pair()
+        desk.playFiles(1)
+        until("its song is told here") { peer(laptop)?.title == "노래 2" }
+        val actions = com.oneuibook.siren.next.desktop.shell.PcActions(laptop, {}, {})
+        fun follows(id: String, name: String) = laptop.store.update { it.copy(playback = it.playback.copy(playing = true), output = OutputDevice(id, name, OutputDevice.Kind.CONNECT, "Computer")) }
+        val songs = laptop.library.songs.sortedBy { it.title }.map { it.trackId.value }
+        ui {
+            follows("s000", "거실 스피커")
+            assertNull(laptop.link.ownerThere())
+            assertFalse(laptop.link.joinOwner())
+            val p = peer(laptop)!!
+            follows(p.spotifyDevice.ifEmpty { "s987" }, p.spotifyName.ifEmpty { com.oneuibook.siren.next.spotify.DeviceNames.pcConnectName("desk") })
+            assertEquals("desk", laptop.link.ownerThere()?.name)
+            assertFalse("following by Spotify Connect is not being its remote", laptop.link.remote.on)
+            actions.playLocal(songs, 3, null, null, false)
+        }
+        until("it plays there, and this is its remote") { laptop.link.remote.on && desk.now == "노래 4" && laptop.now == "노래 4" }
+        assertFalse(heard(laptop))
+    }
+
     /** 01-02 (the spec's 13.1): the other device said it and the remote in the user's hand did not. */
     @Test fun `a song the other can't play is said on its remote, and the other plays on as it did`() {
         pair()
@@ -103,6 +129,42 @@ class LinkTest : TwoSirens() {
         until("said here") { laptop.getString(R.string.link_not_there, "desk") in told }
         assertTrue(laptop.link.remote.on && desk.sounds)
         assertEquals("노래 2", desk.now)
+    }
+
+    /** 01-02: "다음에 재생" on a remote was refused; it goes into the queue of the PC that plays, and the remote says that it did. */
+    @Test fun `a song put next on a remote is in the queue of the PC that plays`() {
+        pair()
+        desk.playFiles(1)
+        until("its song is told here") { peer(laptop)?.title == "노래 2" }
+        ui { laptop.link.attach(peer(laptop)!!) }
+        until("the remote of it") { laptop.link.remote.on && laptop.now == "노래 2" }
+        val idol = com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry(com.oneuibook.siren.next.playlist.UnifiedPlaylists.SRC_YTM, "abcdefghijk", "ytm:abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)
+        ui { assertEquals(com.oneuibook.siren.next.core.ffi.Added.THERE, laptop.play.enqueue(idol, true)) }
+        until("in its queue") { desk.store.value.upNext.firstOrNull()?.title == "Idol" }
+        until("said here") { laptop.getString(R.string.play_next_added) in told }
+        until("and shown here") { laptop.store.value.upNext.firstOrNull()?.title == "Idol" }
+        assertTrue(laptop.link.remote.on && desk.sounds)
+        assertEquals("노래 2", desk.now)
+    }
+
+    /**
+     * As on the phone (user 01-02 "리모콘 띄우고 플리 재생을 누르면 … 랜덤노래"): a list of the library started on a remote went over as
+     * the liked songs from that song, or as the one song alone. The list itself goes, from the song picked, and nothing sounds here.
+     */
+    @Test fun `a list started on a remote is that list on the PC that plays`() {
+        pair()
+        desk.playFiles(1)
+        until("its song is told here") { peer(laptop)?.title == "노래 2" }
+        ui { laptop.link.attach(peer(laptop)!!) }
+        until("the remote of it") { laptop.link.remote.on && laptop.now == "노래 2" }
+        val actions = com.oneuibook.siren.next.desktop.shell.PcActions(laptop, {}, {})
+        val list = laptop.library.songs.sortedBy { it.title }.map { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromTrack(it.track(), it.uri)!! }
+        ui { actions.playSongs(list, 2, "siren:list:x", "목록", false) }
+        until("the song picked plays there, the rest of the list after it") { desk.now == "노래 3" && desk.store.value.upNext.firstOrNull()?.title == "노래 4" }
+        ui { actions.playSongs(list, 0, "siren:list:x", "목록", false) }
+        until("the play button: from its first song") { desk.now == "노래 1" && desk.store.value.upNext.firstOrNull()?.title == "노래 2" }
+        assertTrue(laptop.link.remote.on && desk.sounds)
+        assertFalse(heard(laptop))
     }
 
     /** As on the phone (user 12-23 "탭이 안꺼짐?"): a remote whose device went away says so, and is its remote again once it is back (the spec of 01-02). */

@@ -620,7 +620,137 @@
 
 ## 27.0102.2: 모은 테스트 빌드, 준비 중 (27.0102.1 `c9db4e07b` 위, 브랜치 `claude/project-thread-awcdnj`)
 
-태그, 정식 배포, `main` 없음. 아래 부분들에 "아직 빌드에 없음"이라고 적혀 있어도 이 표에 있으면 들어 있음. **실기기에서 본 것은 하나도 없음.** 넘기는 날이 바뀌면 번호도 그날 것으로 바꿈. PC판은 같은 번호로 `h2ucww`에서 이 브랜치의 끝을 합쳐 만듦.
+## 리모컨에서 튼 목록과 곡이 엉뚱하게 나오던 것 (2027-01-02, 브랜치 `claude/project-thread-l8uyjh`, 27.0102.2 다음 빌드용)
+
+사용자 20:32 KST(27.0102.2 전의 빌드) "리모콘 띄우고 플리 재생을 누르면 랜덤노래", "플리 안을 누르면 리모콘 디바이스가 아니라 조작 기기에서 곡이 나오고". 새 라이브러리, 권한, 문자열, 링크의 새 낱말 없음. **실기기에서 본 적 없음.** 두 기기 모두 새 빌드여야 함(PC 포함).
+
+- 원인 1 (휴대폰, PC): 통합 보관함의 목록(`playSongs`)을 리모컨에서 시작하면 그 목록이 아니라 "좋아요" 목록을 그 곡부터 보내거나(좋아요한 곡일 때), 그 곡 하나만 보냄. 링크가 목록을 나르지 못하던 12-22의 코드. 이제 목록 그대로 감(`Far::Queue`).
+- 원인 2 (코어 `link/hand.rs` `play_far`): 조종하던 기기와 잠깐 끊겼다가 다시 닿았는데 그 기기에 곡이 없으면 리모컨이 "끊김"으로 남고, 그때 고른 곡은 말없이 손에 든 기기에서 재생됨. 이제 닿는 기기면 다시 그 기기의 리모컨이 되어 거기서 재생. 정말 없으면 여기서 재생하고 "○○에서 재생하지 못해서 여기서 이어 재생해요"라고 말함.
+- 원인 3 (코어 `start_found`): 누른 곡을 그 기기가 못 틀면 말없이 그다음 틀 수 있는 곡을 재생함. 이제 손으로 고른 곡(셔플이 아니고 목록의 첫 곡이 아닌 것)은 다른 곡으로 바뀌지 않음: 아무것도 시작하지 않고 리모컨에 "○○에서 재생할 수 없는 곡이에요". 재생 단추(첫 곡)와 셔플은 전처럼 틀 수 있는 첫 곡부터.
+- 파일이 없는 기기에서 파일이 있는 기기를 조종하는 경우: 리모컨은 자기가 틀 수 있는지 따지지 않고 그대로 보냄(테스트로 고정). 공용 플레이리스트의 다른 기기 파일 줄(`sirenlink://`)의 id가 잘못 가던 것은 스레드 "Fix local file streaming between devices"(`claude/project-thread-c6dw6j`)가 고침.
+- 테스트: 코어 `a_pick_on_a_remote_whose_device_is_back_without_a_song_plays_there`, `a_song_picked_by_hand_on_a_remote_is_never_another_one`(둘 다 고치기 전 실패), `a_remote_without_the_files_plays_the_other_devices_own_files_there`. 휴대폰 `LinkRemoteTest.aListStartedOnARemoteIsThatListOverThere`(고치기 전 실패), `everyWayOfStartingOnARemoteStartsOverThere`. PC `LinkTest`의 "a list started on a remote is that list on the PC that plays".
+- 확인: 코어 fmt, clippy, 테스트 982개 통과. 휴대폰 링크·재생·탐색·골든 632개(2개 건너뜀) 통과. PC `LinkTest` 12개 통과. 휴대폰 동작 테스트 전체와 PC 전체는 돌리지 않음.
+- 바뀐 동작(지시대로): 끊긴 리모컨에서 새로 고른 곡이 여기서 재생될 때 이제 안내가 뜸.
+
+[실기기]
+- [ ] 폴드가 탭의 리모컨일 때: 공용 플레이리스트의 재생 단추, 셔플, 가운데 곡을 눌러 탭에서 그 곡이 나오는지. 반대 방향과 PC도.
+- [ ] 통합 보관함의 목록(좋아요가 아닌 목록)에서 같은 것.
+- [ ] 탭에 없는 파일을 리모컨에서 눌렀을 때 다른 곡이 나오지 않고 안내가 뜨는지.
+
+## 곡 정보와 대기열을 올렸을 때 커버의 가운데가 보임 (2027-01-02, 27.0102.2 다음 빌드용)
+
+사용자 "모바일 곡정보 올릴때 축소되는거", "앨범아트가 전체가 보이는건 아니잖아? 근데 위부터 보이니까 어색해서". 새 라이브러리, 권한, 문자열, 버전 올림 없음. **실기기에서 본 적 없고 아직 빌드에 없음.**
+
+- 원인: 커버는 작아지지 않음. 12-23부터 커버의 윗변이 화면 맨 위에 닿을 때까지만 올라가고 아래는 패널이 덮어, 남는 것이 커버의 윗부분이었음.
+- 수정: 얼마나 올라가는지를 `Layout.sheetLift` 한 곳에서 정함. 커버의 가운데가 화면 위 끝과 제목 사이의 가운데에 오게 하되, 커버의 아래 끝이 패널의 둥근 모서리 뒤(30dp)에는 남게 함. 그래서 폴드 울트라 바깥 화면은 49dp 더 올라가고(가운데에 조금 못 미침) 와이드 폴드 바깥 화면은 가운데에 옴. 패널과 같은 걸음으로 곧게 움직임.
+- 움직이는 커버와 미러는 커버의 자리를 따르므로 같이 감. Canvas는 `CanvasFit.Placed.raised`가 같은 함수를 씀: 위에서부터 꽉 찬 세로 영상은 전에는 가만히 있었고 이제 가운데가 보이게 올라감. 제목 뒤 그늘의 세기(`TopLight`)도 올라간 자리에서 잼.
+- 한 열짜리 플레이어 모두(분할의 한 칸, 세로 태블릿도)에 해당. 가로 두 열은 그대로.
+- 커버 전체를 작게 보여 주는 것도 그려 봄: 커버가 화면 폭의 반이 안 되게 작아지고 가사 줄이 그 위를 덮어 쓰지 않음.
+- 테스트: `LayoutTest.theCoverShowsItsMiddleOverTheSheet`, `SheetLookTest.aClipsMiddleComesOverTheSheet`(옛 규칙에서 둘 다 실패). "윗변이 화면 맨 위"를 적어 둔 `LayoutTest.theSheetCoversTheLowerTwoThirds…`와 `SheetLookTest.aClipsOwnTopComesToTheTop`(이름도 바뀜)은 새 규칙으로 고침.
+- [실기기] 곡 정보와 대기열을 천천히 올렸다 내리기(커버가 튀지 않는지), Canvas가 있는 곡과 움직이는 커버인 곡에서도.
+
+## 오른쪽 패널의 가사 배경은 앨범색 그대로 (2027-01-02, 27.0102.2 다음 빌드용으로 합쳤던 것을 뺌)
+
+사용자 20:44 KST "야 가사배경 바꾸지 마", 20:45 "있어야 이쁘재 역시". 18:19에 고른 "대기열과 같은 바탕"(`claude/project-thread-xmi8vx` `c900914b2`)을 되돌림: 앨범색 카드(`SidePane.OnAlbum`)와 흰 글자, 부르지 않는 줄의 세기 0.4, 그 변경에만 딸린 테스트 `SidePaneShellTest.theLyricsStandOnTheQueuesGround`와 `LyricsPage.others`, `KaraokeLyricsView.inactiveAlpha`. 어느 빌드에도 나간 적 없음. 다시 제안하지 않음.
+남긴 것: 같은 파일의 손잡이와 아래로 밀어 닫기(`claude/project-thread-mgu4bj`). 그 브랜치의 파일과 똑같음.
+
+## 27.0102.3: 버즈가 두 기기를 오가던 것, 조용한 기기가 멈춤 신호를 넘기던 길을 막음 (2027-01-02, 브랜치 `claude/project-thread-pziihy`, `claude/project-thread-awcdnj` `ae136d8b6` 위)
+
+사용자 01-02 "갤럭시 버즈 루프", "버즈 진단 개병신인데", "멀티포인트 때문에 연결상태는 항시 유지인데 연결 상태만 보니까 뭐가 되겠녀", "지금도 와리가리 지랄쇼는 똑같아". 27.0102.2 다음 빌드에 넣을 것. 새 라이브러리·권한 없음, 문자열은 지우기만 함. Rust 코어는 건드리지 않음. **실기기에서 본 적 없음.**
+
+**기록에서 읽은 것** (27.0102.1의 자가 진단 두 개, 폴드 울트라 48번과 태블릿 49번, 두 기기의 시계를 "Bluetooth output left" 줄로 맞춤):
+- 두 기기 모두 Spotify 무손실(휴대폰 Soloist)을 쓰고 있었음. 숨은 Spotify 페이지는 꺼져 있었으므로 소리 잠금(아래 F1)은 이 기록의 원인이 아님.
+- 폴드 울트라가 재생을 시작할 때마다 0.5~0.7초 뒤(세 번), 13~15초 뒤(나머지)에 멈춤. 그 멈춤 하나하나가 **태블릿**의 미디어 키 기록 "session pause from (이 앱)"과 간격까지 맞음(62초에 8번). 폴드 울트라 자신의 세션에는 명령이 하나도 오지 않았음. Media3 1.11.1의 코드에서 보낸 쪽이 이 앱으로 적히는 것은 미디어 **키**(블루투스·시스템)가 알림 컨트롤러의 명령으로 바뀔 때임(`MediaSessionImpl.applyMediaButtonKeyEvent`). 미디어 카드의 단추는 `com.android.systemui`로 적힘.
+- 즉 소리가 안 나는 태블릿의 세션이 폴드 울트라의 곡을 "재생 중"으로 보여 주고 있었고, 거기로 온 멈춤 키를 태블릿이 링크로 넘겨(`StorePlayer.handleSetPlayWhenReady` → `toggle` → 코어 `owner_took` → 상대의 `spotify_pressed`) 폴드 울트라를 멈춤. 두 Siren 사이의 이 넘김은 리모컨 기능 자체이고 코어의 두 기기 테스트에 이미 있음(`a_button_for_another_sirens_spotify_player_is_pressed_there`). 잘못은 **어떤 신호가 그 길에 들어가는가**였음.
+- 누가 그 키를 보냈는지(버즈, One UI)는 기록에 없음. 이번부터 적힘(아래).
+- 버즈가 두 기기에서 떠난 뒤 26초 동안 곡이 여섯 번 오간 것(3~6초 간격)은 링크의 넘기기·돌려받기였음. 코드에서 이것을 시작하는 곳은 기기 고르기뿐이고(`OutputPick.pick`: Siren의 기기 목록, 워치, 시스템 출력 목록의 `RemoteRoute.picked/left`), 저절로 3~6초마다 옮기는 타이머나 규칙은 찾지 못함(가장 짧은 것이 20초). One UI가 시스템 출력 쪽에서 `RemoteRoute.left()`를 부르는지는 기기에서만 알 수 있음. **이 부분은 고치지 않았고 원인도 확정하지 못함.**
+
+**고친 것**
+- `playback/RemoteKeys.kt`(새 파일), `car/CarLibrary.kt`의 `onMediaButtonEvent`, `PlaybackService`: 이 기기가 다른 기기의 곡을 보여 주기만 할 때(`output.remote`) 블루투스와 시스템이 보낸 재생·일시정지·정지 **키**는 넘기지 않음. 시스템 것인지는 보낸 쪽의 uid(앱 uid보다 작음)와 패키지(`android`, 이름에 bluetooth, 이름 없음)로 가림. 넘기는 것: Siren 화면의 단추, 미디어 카드와 잠금 화면(키가 아니라 세션 명령으로 옴), Siren 알림, 리모컨·위젯 앱(굿락 리모컨, KWGT: 앱 uid), 워치, 다음 곡·이전 곡 키.
+- 미디어 키가 올 때마다 **진짜 보낸 쪽**과 키를 미디어 키 기록에 적음("key PAUSE from com.android.bluetooth (system), not handed on: …"). 리모컨일 때는 버즈 기록에도 적음. 다음 자가 진단에서 누가 보냈는지 보임.
+- 잃는 것: 소리가 안 나는 기기에 꽂은 유선 이어폰 단추, 그 기기에 붙은 블루투스 키보드·버즈의 탭으로는 다른 기기의 곡을 재생·멈춤하지 못함(다음·이전 곡은 됨). `MediaButtons`(앱의 수신기로 직접 오는 키: 굿락 리모컨, 위젯)는 그대로 둠. 세션이 없을 때(설정 "다른 기기를 조작할 때" 끔) 시스템이 그 수신기로 보내는 키는 보낸 쪽을 알 수 없어 그대로 넘어감.
+- 곡이 기기 사이를 옮겨 갈 때마다 **누가 시켰는지** 버즈 기록에 적음(`OutputPick.pick`의 `by`): "song move asked in Siren's list / the watch / the system's output list: to a Siren (TABLET) / back to this device / …". 기기는 종류로만 적고 이름은 적지 않음. 시스템 쪽에서 온 것은 그 앞줄에 무엇이 왔는지도 적음(`RouterPhone.told`): 시스템이 경로 세션을 끝냄, 다른 기기로 옮김, 시스템 출력이 넘겨받음과 Android가 말하는 까닭(`RoutingSessionInfo.getTransferReason`: 시스템이 요청 / 이 앱이 요청 / 아무도 요청하지 않음). 링크로 상대가 시킨 것은 시킨 기기의 기록에 남음. 버즈 기록은 30줄에서 60줄로.
+- **아직 행동은 바꾸지 않음**: "아무도 요청하지 않은"(fallback) 시스템 출력 변경을 곡을 가져오라는 뜻으로 받지 않게 하려 했으나, One UI가 출력 패널에서 고른 것을 어느 까닭으로 알려 주는지 기기에서 본 적이 없어, 잘못 가리면 시스템 목록에서 "이 기기"를 골라도 곡이 안 오게 됨. 이번 빌드의 기록을 보고 정함.
+- 버즈가 조용한 기기에만 붙어 있는 경우(휴대폰은 스피커로 재생, 버즈는 태블릿에만): 그 버즈의 재생·멈춤 탭도 넘어가지 않음. 두 Siren은 서로의 출력 종류를 링크로 알리지 않아 가릴 수 없고(코어를 고쳐야 함), 멀티포인트에서는 자기 쪽 연결만 봐서는 알 수 없으므로 단순하게 둠.
+- F1: 숨은 Spotify 페이지의 소리 잠금 풀기(`activateElement`)를 페이지가 준비됐을 때가 아니라 이 기기에서 처음 소리를 낼 때 한 번만 함(`SpotifyWebDevice`: 여기서 재생을 누를 때, 곡을 여기서 시작할 때, 다른 기기가 이 기기로 옮겼을 때, 페이지가 자동 재생을 거절했을 때). `WebPlayerRestTest`의 기대 한 줄이 그래서 바뀜(쉬었다 깬 페이지에서 재생: `activateElement()`가 `resume()` 앞에 옴).
+- 설정 > 디버그 > **버즈 진단 줄을 뺌**. 멀티포인트에서는 버즈가 두 기기에 늘 연결돼 있어 "블루투스 출력이 왔는가"로는 아무것도 알 수 없었음. 지운 것: `output/BudsTrial.kt`(`BudsTrialService`, 테스트 앱 매니페스트의 서비스), `settings/BudsTrialPage.kt`, `buds_trial.mp4`, `strings_buds.xml` 세 언어, `BudsSigns.came`·`here`. 지운 테스트(지운 기능의 것): `BudsTrialTest`의 6개(`eachPressGivesTheNextSignAlone`, `theBudsThatCameEndItAndHoldTheNextUntilTheyAreBack`, `notWhileThisDevicePlays`, `whatCouldNotBeGivenIsSaidAndPassed`, `theCardGoesAsItCame`, `theClipIsThere`), `BudsTrialPageTest`의 1개(`pressedThroughAndCopied`). 자가 진단의 "buds:" 기록(`BudsSigns`)은 남기고, 그 테스트 `theSessionsSignsAreWrittenOnceEach`는 `BudsSignsTest`로 옮김.
+
+**하지 않은 것과 이유**
+- F2(캔버스·움직이는 커버·가사 영상을 `MediaPlayer` 없이): `MediaPlayer`는 소리를 꺼도 Android에 "재생 중인 플레이어"로 등록되고, Android는 그런 앱의 세션에 미디어 키를 보냄. 키가 조용한 태블릿으로 간 까닭일 수 있음(증명 안 됨). 클립 재생기(`MediaClips.kt`)를 코덱으로 다시 쓰는 일이고 끊김에 민감해 따로 단계로 제안함. 이번 빌드의 기록에서 키를 누가 어디로 보내는지 먼저 봄.
+- F3(리모컨일 때 포그라운드 서비스 없음): Media3는 알림 그림이 늦게 올 때 `onUpdateNotification`을 거치지 않고 포그라운드로 올리므로 한 곳을 막아서는 안 되고, 이 서비스가 화면이 꺼진 리모컨의 프로세스를 살려 두는 유일한 것이라 없애면 리모컨 카드가 멈춤. 하지 않음.
+- F4(리모컨일 때 세션 없음 = 12-25의 미디어 카드와 나우바가 사라짐): 사용자가 정할 일. 하지 않음. 이번 고침 뒤에도 One UI가 "재생 중"인 조용한 기기의 세션을 보고 버즈를 끌어간다면 남는 방법은 이것뿐.
+- 가사 영상 페이지(S7)와 open.spotify.com 페이지(S3)는 그대로.
+
+**테스트**: 전체 단위 테스트(`:next:testDebugUnitTest`, 동작 테스트 제외) 3,109개 통과, 실패 없음(기록 줄을 넣기 전의 코드에서. 그 뒤 고친 곳의 155개와 `RemoteRouteSystemTest` 6개를 다시 돌려 통과). 새 테스트 `RemoteKeysTest` 4개: 기록의 상황을 실제 서비스의 세션과 Media3의 `onMediaButtonEvent`로 재현(리모컨 상태에서 블루투스의 PAUSE와 시스템의 PLAY_PAUSE가 명령이 되기 전에 끝나고 기록에 적힘. 소리 나는 기기에서는 전과 같이 Media3로 감. 앱이 보낸 키와 다음 곡 키는 넘어감). 고침을 뺀 코드에서 `theBudsPauseAtTheSilentDeviceGoesNoFurther`가 실패하는 것을 먼저 봄. `SoundUnlockTest` 7개(F1), `BudsSignsTest` 1개(옮긴 것), `LinkHandOverTest`에 기록 줄 확인 한 곳. 테스트가 증명하지 못하는 것: 삼성 기기에서 그 키를 실제로 누가 어떤 이름으로 보내는지(그래서 uid로 가림), 이 고침 뒤에 버즈가 더는 오가지 않는지.
+
+**[실기기]** (둘 다 이 빌드여야 함)
+1. 버즈를 끼고 폴드 울트라에서 재생, 태블릿의 Siren을 열어 둠: 폴드 울트라가 저절로 멈추지 않는가.
+2. 그래도 오가면 두 기기에서 자가 진단을 한 번씩(누를 것 없음): 미디어 키 기록의 "key … from …" 줄과 버즈 기록의 "song move asked in …" 줄.
+3. 태블릿의 미디어 카드와 Siren 화면의 ⏯로 폴드 울트라의 곡이 멈추고 이어지는가(리모컨이 그대로인가).
+4. Spotify 무손실을 쓰지 않는 기기에서: 앱을 켠 뒤 첫 재생이 바로 소리 나는가(F1).
+
+## 리모컨에서 "다음에 재생"·"대기열에 추가": 재생 중인 Siren의 대기열에 넣음 (2027-01-02, 브랜치 `claude/project-thread-l8uyjh`, 아래 고침과 따로 커밋)
+
+**아직 빌드에 없음. 실기기에서 본 적 없음.** 새 라이브러리, 권한, 버전 올림 없음. 문자열 둘 추가(`link_not_added`, `link_needs_new`, 세 언어). **두 기기 모두 새 빌드여야 됨.**
+
+- 전에는: 다른 Siren의 리모컨일 때 곡 메뉴의 "다음에 재생"·"대기열에 추가"가 어느 소스의 곡이든 "지금 재생 중인 곳에는 이 곡을 넣을 수 없어요"였음. 링크에 남의 대기열에 곡을 넣는 말이 없었기 때문.
+- 새 말 `add`와 답 `added`(`docs/SIREN_LINK_PLAN.md` §4, 보안은 `docs/LINK_SECURITY.md`). 코어: `core/siren-link/src/link/add.rs`, `siren-play`의 `Far::Add`와 `Added::There`(`Shared::enqueue_all`: 리모컨이면 링크로 보내고 `There`), `Here::add`(받은 기기는 직접 누른 것과 같은 `enqueue_all`로 넣고, Spotify가 제 목록을 재생 중이면 Spotify의 대기열에 넣음: `Spotify::queue_add`).
+- 모든 소스: Spotify, YouTube Music, 파일. 파일은 받은 기기가 제 규칙으로 찾음(같은 파일이 있으면 그것, 없으면 보낸 기기가 닿을 때 그 기기에서). 찾을 수 없는 곡은 빼고 넣고, 하나도 못 넣으면 "못 넣었어요".
+- 옛 Siren이 상대일 때: 상대의 `here`에 `adds`가 없으면 아무것도 보내지 않고 "%1$s의 Siren이 옛 버전이라 대기열에 넣을 수 없어요. 그 기기의 Siren을 업데이트해 주세요."라고 말함. 나머지 리모컨 동작은 전과 같음. 옛 Siren은 모르는 말을 무시하므로 새 기기가 옛 기기의 리모컨이어도, 그 반대여도 깨지는 것 없음.
+- 두 번 도착해도 한 번만: 부탁마다 번호(`aid`)가 있고, 받은 기기는 답한 번호를 기억해 같은 것이 또 오면 넣지 않고 같은 답만 함. 리모컨은 4초 안에 답이 없으면 같은 번호로 한 번 더 보내고, 그래도 없으면 "%1$s의 대기열에 넣지 못했어요".
+- 말하는 것: 넣었다는 말("이 곡 다음에 재생해요"/"재생목록에 추가했어요")은 상대의 답이 온 뒤에 함(전에는 없던 지연, 같은 Wi-Fi에서 보통 눈에 안 띔).
+- 위 고침과 이어짐: 다른 Siren의 Spotify 플레이어를 Spotify Connect로 따라가는 중에 Spotify가 아닌 곡을 "다음에 재생"하면, 먼저 그 Siren의 리모컨이 되고(`joinOwner`) 이 말로 보냄(휴대폰 `PlayActions.enqueueAll`, PC `PcActions.enqueueAll`). Spotify 곡은 전처럼 Spotify의 대기열로 감.
+- 바뀐 테스트(지시받은 동작 변경): `LinkRemoteTest.whileARemoteEveryButtonAndPlayGoesThere`가 리모컨의 `enqueue`에 `NO`를 기대하던 것을 `THERE`와 보낸 명령으로 바꿈. 골든 `golden/play/router.json`의 리모컨 enqueue 7단계가 `NO`에서 `THERE` + `["remote","add",…]`로 바뀜(`GOLDEN_RECORD=1`로 다시 적고 그 파일만 남김).
+- 새 테스트: 코어 `siren-link/tests/link.rs` 5개(넣어짐과 말함, 옛 Siren, 두 번 도착, 답 없음, 200곡 넘는 목록), `session_rules.rs` 1개(진짜 플레이어 둘: 상대의 대기열과 리모컨의 화면), `siren-play/tests/play_next.rs` 1개, 휴대폰 `LinkRemoteTest.aSongPutNextGoesToTheSirenToo_andAnOlderSirenIsNamed`, PC `LinkTest` "a song put next on a remote is in the queue of the PC that plays".
+- 돌린 것: `core/`에서 `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` 모두 통과. 휴대폰 링크·재생·둘러보기·골든 클래스 625개(건너뜀 2, 실패 0), PC `LinkTest` 11개. 휴대폰 전체 단위·동작 테스트와 PC 전체는 돌리지 않음.
+- 알고 남긴 것: 200곡이 넘는 목록에서 첫 묶음은 들어가고 뒤 묶음이 실패하면 "못 넣었어요"라고 하지만 앞 묶음은 들어가 있음. 대기열 줄을 지우거나 옮기는 것(리모컨에서)은 여전히 링크에 말이 없음.
+- [실기기] (두 기기 새 빌드) 태블릿이 재생 중이고 휴대폰이 그 리모컨일 때 YouTube Music 곡, Spotify 곡, 휴대폰의 파일을 각각 "다음에 재생": 태블릿의 이어서 재생에 바로 다음 곡으로 들어가고 휴대폰에도 보이는지. 태블릿이 Spotify 무손실로 재생 중일 때도.
+- [실기기] 한쪽이 옛 빌드일 때 업데이트하라는 말이 나오는지.
+
+## 다른 Siren의 Spotify 플레이어를 따라가는 중에 다른 소스의 곡을 누르면 그 Siren으로 보냄 (2027-01-02, 27.0102.2 다음 빌드용, 브랜치 `claude/project-thread-l8uyjh`)
+
+**아직 빌드에 없음. 실기기에서 본 적 없음.** 새 라이브러리, 권한, 버전 올림 없음. 문자열 하나 추가(`queue_only_spotify_on`, 세 언어).
+
+- 신고(사용자 17:42 KST, 27.0102.1, 폴드 울트라와 Tab S10+): 태블릿이 Spotify 무손실(Soloist)로 재생 중일 때 휴대폰에서 섞인 플레이리스트의 YouTube Music 곡을 누르니 "이 기기에서는 Spotify 곡만 재생할 수 있어요". 같은 곡을 태블릿에서 누르면 재생됨.
+- 원인: 태블릿의 Soloist 플레이어는 Spotify Connect에서 "Speaker"라는 기기임. 휴대폰은 이것을 Spotify Connect로 따라가고 태블릿의 말은 링크로 듣지만(자가 진단: `output: Spotify Connect (Speaker)`, `remote of another Siren: false`), 링크의 리모컨은 아님. 코어의 `plays_there()`(`core/siren-play/src/spotify.rs`)는 내 것이 아닌 Connect 기기면 모두 "Spotify 곡만 받는 기기"로 보므로 `Mixed::play_on`이 `Note::OnlySpotify`를 냄. 링크가 끊긴 것도, 버전 차이도 아님. 27.0102.2(CN1~CN10)에도 같은 코드.
+- 고친 것(Kotlin만): `Link.ownerThere()`가 지금 따라가는 Connect 기기의 주인인 Siren을 찾음(`Outputs.ownerOf`, 기기 메뉴와 같은 규칙). `Link.joinOwner()`는 그런 Siren이 닿는 곳에서 재생 중이면 이 기기를 그 Siren의 리모컨으로 만듦(기기 목록에서 고른 것과 같은 `attach`. 거기서 시작하거나 멈추는 것은 없음). `PlayActions`(탭하는 곳)의 `playShared`·`playSongs`(Spotify가 아닌 곡이 하나라도 있을 때), `playLocal`, `playYtm`, `ytmRadio`가 먼저 이것을 부르고, 그 뒤는 리모컨이 원래 가던 길(`Far`)로 감.
+- 진짜 스피커(주인인 Siren이 없는 Connect 기기)는 그대로 거절하고, 문구가 기기 이름을 말함: "%1$s에서는 Spotify 곡만 재생할 수 있어요"(이름을 모르면 옛 문구). 재생을 다른 기기로 스스로 옮기지 않음.
+- 대기열(같은 신고의 둘째 경우): 휴대폰의 섞인 대기열이 이미 Connect로 그 Siren에서 돌고 있을 때 "이어서 재생"에서 다른 소스의 곡을 누르면 같은 문구로 거절했음. 이제 대기열 전체를 그 곡부터 링크로 넘기고 이 기기는 리모컨이 됨(`SirenApp.queueToSiren`, PC는 `PcApp.queueToSiren`). Spotify 곡의 줄은 전과 같이 Connect로.
+- PC판도 같은 코드(`Link.kt`·`PlayRouter.kt`는 두 앱이 같이 씀)라 같은 문제가 있었음. `PcActions`(탭하는 곳)와 `hostOfPlays().onlySpotify`, `strings_pc.xml`의 `queue_only_spotify_on`(세 언어)을 같이 고침. PC 줄(`h2ucww`)로는 휴대폰 줄을 합칠 때 같이 감.
+- 하지 않은 것(이 커밋에서. 바로 위 항목에서 만듦): 다른 소스 곡의 "다음에 재생"·"대기열에 추가". 이 상태에서 "대기열에 넣을 수 없어요"라고 하는데, 링크의 리모컨일 때도 똑같이 안 됨(링크에 남의 대기열에 곡을 넣는 말이 없음). 고치려면 링크에 새 명령이 필요하고 두 기기 모두 새 빌드여야 함. 스피커가 거절할 때의 "여기서 재생" 단추는 만들지 않음(필요 없다고 정함). 곡 메뉴의 "다른 소스에서 재생" 판정(`SameSong.usable`, 이름이 "Siren…"인지만 봄)은 그대로 둠.
+- 테스트: `LinkRemoteTest.aSongOfAnotherSourceGoesToTheSirenWhoseSpotifyPlayerHasTheSong`(고치기 전 실패, 고친 뒤 통과. 주인 없는 "Speaker"는 그대로 둠), `LinkRemoteTest.aRowOfAnotherSourceInTheQueueGoesToTheSirenToo`, PC `LinkTest`의 "a song that is not Spotify's picked while the other Siren's Spotify player is followed plays there". 휴대폰의 링크·재생·탐색 단위 테스트 501개, PC `LinkTest` 10개 통과.
+- [실기기] 두 기기 모두 이 빌드일 필요는 없음(휴대폰만 새 빌드면 됨). 태블릿에서 Spotify 곡 재생 → 휴대폰에서 섞인 플레이리스트의 YouTube Music 곡과 내 파일을 눌러 태블릿에서 나오는지. Spotify 앱이나 진짜 스피커로 재생 중일 때는 이름이 든 문구가 뜨는지.
+
+## 자가 진단의 태블릿 대기열, 숨은 카탈로그 페이지의 Widevine (2027-01-02, 브랜치 `claude/project-thread-o1o5aw`, `ae136d8b6` 위, 아직 어느 빌드에도 없음)
+
+새 라이브러리, 권한, 버전 올림 없음. **실기기에서 본 적 없음.**
+
+- 자가 진단 "round · player · queue"가 태블릿에서 "the queue did not come up: open"으로 실패하던 것: 앱이 아니라 진단의 잘못. 가사 닫기와 대기열 열기를 메인 스레드의 한 작업에서 부탁해서, 태블릿 전체 창에서는 대기열이 아직 열려 있는 가사의 둘째 칸이 되고 가사가 닫힐 때 같이 사라짐. 손가락으로는 할 수 없는 순서. 이제 `Round.panelsIn`이 대기열과 곡 정보 앞에서는 열려 있는 것을 먼저 닫고, 멈춘 뒤에 엶(닫을 것이 없으면 기다리지 않음). `PlayerMotion`은 그대로.
+  - 달라진 것: 휴대폰의 진단도 곡 정보를 대기열 위가 아니라 대기열을 닫은 뒤에 엶.
+  - 테스트: `RoundTest`의 가짜 플레이어가 태블릿처럼 늦게 닫힘, `PlayerDriveTest`에서 진짜 `PlayerMotion`으로 옛 순서와 새 순서, 그리고 진단의 한 바퀴. 고치기 전 `Round`에서 둘이 실패하고 같은 글("the queue did not come up: open")이 나오는 것을 봄.
+  - [실기기] 태블릿 가로에서 자가 진단 한 번.
+- 숨은 카탈로그 페이지(`SpotifyOpen`)도 Widevine을 잡아 둠(`WidevineHold`). 한 기기의 프레임 기록에서 Spotify가 다른 기기에서 나오는 동안 이 페이지의 엔진이 메인 스레드에서 `MediaDrm`을 만들며 802ms 멈췄고, 그때 잡아 둔 것은 없었음. 이제 `WebView`를 만들기 전에 부탁하고 페이지가 갈 때 놓음. 플레이어 페이지와 따로 세어 마지막 것이 놓을 때만 닫음.
+  - **실기기에서 증명되지 않음.** 잡아 두면 실제 폰에서 이 멈춤이 짧아지는지는 기기의 프레임 기록이 나오기 전에는 모름. 잡는 것도 다른 스레드에서 시간이 걸리고 페이지는 기다리지 않으므로, 늦게 잡히면 소용없을 수도 있음.
+  - 프레임 기록 "main thread where frames did not come": 멈춘 곳에 `MediaDrm`이 있으면 그 줄 끝에 그 순간의 상태를 적음(`Widevine held by catalog`, `still opening for catalog`, `not held`). 메모만 읽고 `MediaDrm`을 부르지 않음. 자가 진단의 `Widevine:` 줄에도 누가 잡고 있는지 나옴.
+  - 시험용 스위치(기본 꺼짐, 테스트 앱만): 설정 > 디버그 > "숨은 Spotify 카탈로그 페이지의 Widevine 거절하기"(`catalog_no_widevine`). 켜면 이 페이지가 새로 시작하고 `navigator.requestMediaKeySystemAccess`가 NotSupportedError로 거절되어 `MediaDrm`을 만들 일이 없게 함. 소리를 내는 플레이어 페이지(`SpotifyWebDevice`)와 PC에는 없음. 켜져 있으면 자가 진단의 `Widevine:` 줄에 적힘. **이것도 증명되지 않음**: 거절당한 페이지가 카탈로그를 더는 읽지 못할 수 있고, 거절이 페이지의 첫 물음보다 늦게 들어갈 수도 있음.
+  - 돌린 것: `WidevineHoldTest`, `SpotifyOpenAgainTest`, `SpotifyOpenTest`, `MainStacksTest`, `RoundTest`, `PlayerDriveTest`만 통과. 전체 단위 테스트, 동작 테스트, PC 앱은 안 돌림(`ui/`는 바꾸지 않음).
+  - [실기기] Spotify를 다른 기기에서 틀어 둔 채 앱을 새로 켜고 프레임 기록 하나, 스위치를 켜고 똑같이 하나. 스위치를 켠 동안 검색과 앨범이 그대로 나오는지, 자가 진단의 숨은 페이지 줄도.
+
+## YouTube 영상이 1분쯤에서 끝나던 것 (2027-01-02, 브랜치 `claude/project-thread-frchcv`, 27.0102.2 `ae136d8b6` 위, 다음 빌드용. 아직 어느 빌드에도 없음)
+
+사용자 17:45 KST "유튜브 영상도 지금은 구독 없음-안뜸, 있음-1분만 됨"(27.0102.1). 새 라이브러리, 권한, 문자열, 버전 올림 없음. **YouTube의 미디어 서버는 클라우드에서 닿지 않아, 실제로 나아졌는지는 모름. 테스트는 모두 가짜 서버로 한 것.**
+
+- 까닭(자가 진단 12-29~01-02에서 잰 것): 화면의 주소를 로그아웃 클라이언트에게서만 받았고, 그 주소는 영상의 3/4 자리에서 HTTP 403. 1분쯤이라는 것은 소리(1 MB = 약 64초)에서 미루어 본 것. 화면의 검사는 1 MB 자리 하나뿐이라 720p(1분에 약 7 MB)에서는 통과했음.
+- 이제 1: 로그인했으면 계정의 요청(InnerTubeX, 이미 쓰는 PO 토큰)에 화면을 먼저 물음. 소리의 요청과 따로이고 소리의 요청은 그대로. 토큰 없이 물은 것이 403이면 소리처럼 토큰이 있는 것으로 한 번만 더 물음. SABR, HLS, AV1, HDR, 소리가 합쳐진 것, 길이를 모르는 것은 받지 않음. 화면이 거절되어도 계정의 "토큰 필요" 표시와 소리의 거절 기록은 바뀌지 않음. 로그아웃이면 전과 같은 순서.
+- 이제 2: 화면을 시작하기 전에 75초 자리(노래가 더 뒤면 그 자리)의 조각 하나를 확인함. 거기서 거절되면 아무것도 보이기 전에 다음으로 넘어감.
+- 이제 3: `YtmPlayer.notes`에 끝날 때마다 노래의 자리, 클라이언트, YouTube의 답, 어디까지 받았는지, 다음 화면 전에 물어본 곳의 답. 자가 진단 "video picture: in the player"와 PC 상태 복사의 `video:`에 나옴. 자가 진단에 "video picture: as the account"(로그인했을 때만), 그리고 로그아웃 클라이언트마다 "90 s in".
+- 일찍 끝나면 커버로 돌아가고 소리는 그대로: `YtmPlayerEndTest`, PC `SongVideoTest`의 "one that breaks off gives the cover back and the song plays on".
+- 하지 않은 것: 멤버십이 없는 계정에서 영상 버튼이 없는 것. 그 계정의 검색에 동영상이 없어 영상인 곡이 플레이어에 오지 않음(코드와 17:39 리포트에서 읽은 것). 일반 곡에 영상을 붙이는 것은 사용자가 정할 일.
+- [실기기] 멤버십 계정으로 뮤직비디오를 2분 넘게. 그다음 앱을 닫지 않고 자가 진단 한 번.
+
+## 27.0102.2: 모은 테스트 빌드, 2027-01-02 19:31 KST에 넘김 (b243 = `b1edb14f3`, 27.0102.1 `c9db4e07b` 위, 브랜치 `claude/project-thread-awcdnj`)
+
+태그, 정식 배포, `main` 없음. 아래 부분들에 "아직 빌드에 없음"이라고 적혀 있어도 이 표에 있으면 들어 있음. **실기기에서 본 것은 하나도 없음.** PC판은 같은 번호로 `h2ucww`에서 이 브랜치의 끝을 합쳐 만듦. 다음 `update-check`의 OLD는 `b1edb14f3`, 다음 실행 번호는 243보다 커야 함.
 
 | 들어간 것 | 커밋 | 실기기에서 볼 것 |
 |---|---|---|
@@ -638,7 +768,30 @@
 
 - 합치며 정한 것: 홈의 검색 단추는 키보드 작업이 앞으로 옮긴 페이지 머리로 같이 옮김. 이름은 `tip`이 말하므로 따로 적지 않음. `OneUiSwitch`는 이제 이름을 받으므로 YouTube Music·무손실 스위치도 줄의 이름을 말함. 구조 테스트(`session_rules.rs`)에서 꺼 둔 것은 모두 켜져 있고 통과함.
 - 먼저 돌린 전체 단위 테스트(실행 241, `18885579c`): 3,136개 중 셋 실패. `QueueAheadTest`의 태블릿은 테스트의 셈이 틀렸던 것: 행마다 글자를 한 번 묻는다고 보고 행을 셌는데, 화면 읽기 동작이 생겨 네 번 물음. 한 행을 한 번으로 세게 고침(11행, 전과 같음). 같은 클래스의 휴대폰 쪽(`motion`이 아직 없음)과 `SongVoiceTest.whatIsPausedLetsGoAtOnceWhenAnotherSourcePlays`(소리 표본이 0.1초 많음)는 여기서 혼자 돌리면 통과하고 까닭은 모름(짐작: 바쁜 컴퓨터).
+- 넘긴 코드의 결과: 단위 3,143개(실행 243)와 27.0102.1에서 업데이트(`update-check` 53272022173) 통과. 동작 테스트 569개 중 12개 실패(실행 243)는 모두 부분들이 합쳐지며 바뀐 화면을 테스트가 몰랐던 것: 홈 머리의 검색 단추(계정 단추보다 앞), 홈에 같은 카드는 한 번만, 앨범 줄의 연도, 좋아요·더보기 단추의 이름, 페이지 옆 플레이어는 접으면 커버 화면으로 따라오지 않음(사용자 12-06), 앞 테스트가 남긴 화면. 앱은 그대로 두고 테스트를 고침(`ae136d8b6`, `065090083`).
+- 고친 뒤 전체(실행 244, `f50d98a2c`, 앱 코드는 같음): 단위 통과, 동작 569개 중 하나 실패. `CiderMotionShellWayTest.thePlayBarOverItsBorder`가 재생 막대의 제목(791dp) 대신 그 밑에 깔린 홈 줄의 같은 제목(817dp)을 재고 있었음. 막대의 제목은 처음부터 끝까지 제자리. 테스트만 고침(`eb4c6373e`, 다음 빌드에).
+- 동작 테스트는 이제 두 컴퓨터가 반씩 돌림(`-PsirenBehaviourHalf=1`, `2`; 한 작업으로 97분, 상한 120분이었음). 나눈 뒤 44분과 59분.
 - 새 라이브러리와 권한 없음. `AndroidManifest`는 `configChanges`에 `keyboard`, `navigation`이 더해짐(키보드를 꽂아도 화면을 다시 만들지 않음).
+
+## 오른쪽 패널: 손잡이가 붙는 폭, 아래로 밀어 닫기 (2027-01-02, 브랜치 `claude/project-thread-mgu4bj`, `awcdnj` `ae136d8b6` 위, **27.0102.2에 없음, 그다음 빌드용**)
+
+사용자 17:34~17:37 KST "커버 미리보기 사이즈 조절할때 몇몇 주류 사이즈에 달라 붙었으면 좋겠는데", "중간에 말이야", "슬라이드로 내여서 끌수도 있게", "미디어 화면비를 보라고", "1:1까진 안가", "18:9도 가끔 있다". 새 라이브러리, 권한, 문자열, 버전 올림 없음. **실기기에서 본 적 없음.** 규칙은 `docs/DESIGN.md` §9 "오른쪽 패널".
+
+- 붙는 폭은 `ui/…/layout/PaneStops.kt` 하나가 정함(순수, 공용). 창마다의 표(높이는 패널이 그림에 실제로 주는 것, dp):
+
+| 창 | 그림의 높이 | 가능한 너비(가로/세로) | 9:18 | 9:16 | 3:4 | 붙는 곳 |
+|---|---|---|---|---|---|---|
+| 탭 S10+ 1244×779 | 636 | 300~616 (0.47~0.97) | 318 | 357 | 477 | 9:16, 3:4, 끝 |
+| 폴드 울트라 872×750 | 598 | 300~394 (0.50~0.66) | 299 | 336 | 448, 안 들어감 | 9:16, 끝 |
+| 와이드 폴드 933×704 | 552 | 300~424 (0.54~0.77) | 276 | 310 | 414, 끝과 10 차이 | 9:16, 끝 |
+
+- 태블릿의 처음 폭(405dp)은 더는 붙는 곳이 아님. 처음 폭으로는 남음.
+- 패널을 내려 닫는 길은 `PlayerMotion.asideUp`(1 서 있음, 0 재생 막대 밑)과 `asideFalls`(놓은 뒤 옆이 아니라 아래로 나감). 대기열은 폰의 대기열 패널이 쓰는 `PanelPull` 그대로. 손가락을 멈췄다가 놓으면 속도를 0으로 봄(곡 정보를 끌 때도 같음).
+- 같이 고친 것: 손잡이를 놓는 프레임에 패널이 한 프레임 동안 끌기 전의 폭으로 그려질 수 있던 것(폭의 두 부분을 다른 때에 읽었음. 테스트에서 봄, 실기기에서 보였는지는 모름).
+- 빼 둔 것: 가사 패널을 내려 닫기(스크롤과 구별할 수 없음), 손잡이를 오른쪽 끝까지 밀어 닫기(최소 300dp에서 멈추는 지금 규칙과 부딪힘).
+- 테스트: `PaneStopsTest`, `CiderMotionSideGripTest`, `CiderMotionSideGripFoldTest`, `CiderMotionSideGripWideFoldTest`(매 프레임, 고치기 전 코드에서 실패하는 것을 봄). 규칙이 바뀌어 고친 것: `SidePaneShellTest.theUserMakesItWider`의 "처음 폭에 붙는다"는 9:16에 붙는 것으로, `SidewaysHandleTest`가 손잡이를 놓는 자리 둘은 붙는 폭에서 떨어진 곳으로(400 → 415, 545 → 560dp).
+- PC판의 패널에도 손잡이가 있음(320~640dp, 붙는 곳 없음, `desktop/…/shell/Shell.kt`의 `TAG_EDGE`). 규칙은 공용 코드에 있고, 잇는 일은 PC 작업에 알림.
+- [실기기] 태블릿, 폴드 울트라, 와이드 폴드를 가로로: 손잡이를 천천히 끌어 9:16(태블릿은 3:4도)과 끝에서 붙는 느낌과 진동이 알맞은지, 더 끌면 자연스럽게 떨어지는지. 세로 Canvas가 그 폭에서 다 보이는지. 커버 패널을 아래로 밀어 닫기, 조금만 밀었다 놓기, 곡 정보를 연 채 밀기. 대기열을 훑다가 잘못 닫히지 않는지.
 
 ## 부르는 줄의 번역이 반쯤 어둡던 것, 가사와 플레이어의 겹치는 동작 테스트 (2027-01-02, 요구서 5.3·6.1·6.2·6.3·7.2, G1 단계)
 
@@ -728,6 +881,7 @@
   - 지운 테스트는 없음. `SettingsRegroupTest.theFoldsSidebarIsASwitchOnTheBarsPage`는 없어진 스위치를 보던 것이라 `pcViewIsThreeChoicesOnTheBarsPage`와 `whatAUserHadGoesOnInPcView`로 바꿈. 새로: `SettledKindTest.whereTheUserWantsIt`, `PlateauRowsTest.theOneRowOfANarrowWindow`, `CiderMotionShellWayTest.theThreeChoices`(매 프레임).
 - **낮은 팝업 창의 앨범**: 860 × 500dp 같은 창에서 커버가 페이지를 다 채워 이름과 재생 버튼이 재생 막대 아래(y 691dp, 막대는 391dp)에 있던 것. 커버를 창의 높이에 맞춰 줄임(`SidePage.OverCover`, 규칙은 `docs/DESIGN.md`). 그림: `/mnt/project-files/adaptive-mode/pcview/7_낮은창_앨범.jpg`. 테스트 `SidewaysLowTest.aLowPopUp`(고치기 전에 실패하는 것을 봄), `PageFormTest`의 셋.
 - **앨범·플레이리스트의 버튼 줄이 짧아졌던 것(내가 낸 것, 어느 빌드에도 없었음)**: PC 보기 커밋(`365481109`)이 좁은 페이지의 가장자리 여백 32dp를 모든 곳에서 뺌. 두 칸 페이지의 줄이 커버보다 32dp 짧고, 낮은 가로 페이지의 재생 버튼이 110 → 78dp로 눌리고, 펼친 폴드 세로에서 4dp 좁고, 플레이어 옆 한 열에서는 왼쪽으로 16dp 치우침. 이제 좁은 한 열에서만 빼고 나머지는 27.0102.1과 같음. 테스트: `SidewaysOpenTest`(이것으로 찾음), `SidewaysAlbumTest.twoColumns`(줄의 폭을 보게 늘림, 고치기 전에 실패하는 것을 봄).
+- 돌린 것(`3f746fb44`): `BehaviourTest` 전체, 폰 단위 전체 3,100개, 패널·접기·분할·앨범·미리듣기 동작 클래스, PC 컴파일. 합친 `ae136d8b6`에서: `SidewaysBarTest`(f0ac32dfd부터 탭의 "홈"을 제목으로 잘못 보던 것을 고침), `PlayBarShellTest`, `ColumnShellTest`, `SongColsShellTest`, `ListPage*`, `ui/` 380개, R8 뒤 메서드 크기(가장 큰 `PlayerScreen` 9,777, 한도 10,000). 실기기에서 본 것은 없음.
 - **패널 손잡이를 끌 때 앨범·플레이리스트 페이지가 튀던 것**: 끄는 동안 페이지가 600dp를 지나는 프레임에 한 번(커버 600 → 240dp, 재생 버튼이 483dp 옮겨 감), 놓는 프레임에 또 한 번(최대 358dp, 모양이 같아도 28dp) 바뀌던 것.
   - 이제 끄는 동안은 모양을 바꾸지 않고, 놓으면 0.25초에 새 폭의 모양으로 감(`SideFrame.kt`의 `LetGo`). 플레이어 옆으로 갈 때의 길(`SideForm`)을 그대로 씀. 곡 줄의 앨범 이름이 한쪽 끝에만 있으면 가는 동안 흐려지거나 나타남. 패널을 열 때 끝에서 커버가 상태 표시줄 높이만큼 올라가던 것도 없어짐.
   - 애니메이션을 끈 기기, 낮은 페이지(480dp 아래), 양쪽 다 가수 열이 따로 있는 아주 넓은 페이지(1007dp부터)는 놓는 순간 바뀜. 세로 창의 넓은 페이지도 같음.
@@ -745,6 +899,7 @@
   - [ ] 업데이트한 뒤 세 기기의 모습이 전과 같은지(폴드에서 사이드바를 켜 두었으면 켜진 채, 아니면 아래 탭).
   - [ ] 두 폴드와 태블릿: 설정 > 하단바 > PC 보기를 끄기, 자동, 항상으로 바꾸기. 같은 움직임인지. 항상으로 두고 세로로 든 화면에서 재생 막대의 버튼들을 누르기 좋은지.
   - [ ] 플레이어와 가사를 연 채 블루투스 키보드를 연결했다 끊기, 글자 크기를 바꾸고 돌아오기. 그대로인지.
+  - [ ] 태블릿과 사이드바를 켠 폴드: 앨범을 열고 오른쪽 패널의 손잡이를 천천히 끌었다 놓기. 끄는 동안 앨범의 모양이 그대로이고, 놓으면 커버와 버튼이 이어서 새 자리로 가는지.
   - [ ] 돌리거나 편 직후 화면이 한 번 더 움직이거나 깜박이지 않는지. 기기가 보여 주는 회전·펼침과 앱의 첫 화면이 한 동작으로 보이는지는 실기기에서만 알 수 있음.
 
 ## 카드와 연결: 종류와 연도, E 표시, "이 아티스트 검색", 사라지던 좋아요 (통합 요구서의 C4, 브랜치 `claude/project-thread-lr0spg`)
