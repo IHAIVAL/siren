@@ -476,7 +476,7 @@ class SirenApp : Application() {
             if (!rg.on(prefs) || store.value.output.remote || store.value.track?.id != t.trackId || com.oneuibook.siren.next.output.WiredLossless.state.value.acting) null
             else { gainTags(t.uri, Runnable::run, null); rg.cached(t.uri)?.takeUnless { it.isEmpty() }?.let { 20 * kotlin.math.log10(rg.factor(it, rg.mode(prefs)).coerceAtLeast(0.0001f)) } }
         }
-        local.onFailed = { say(getString(R.string.playback_failed)) }
+        local.onFailed = { if (store.value.track?.let { link.sayFailed(it.id.value) } != true) say(getString(R.string.playback_failed)) }
         // (music servers, plan 4: a song whose server isn't there is dimmed, passed over, and said when it is tapped)
         local.playable = { t -> t.net?.let { net.playable(it) } ?: true }
         local.onUnreachable = { t -> if (t?.lender == null || !link.sayAway(t)) { say(getString(R.string.net_away)); net.check(again = true) } }
@@ -519,6 +519,7 @@ class SirenApp : Application() {
 
             override fun libraryRead() = library.state.value.loaded
             override fun file(e: Entry) = library.song("local:" + e.id) ?: library.songs.firstOrNull { it.uri == e.uri }
+            override fun borrowed(s: com.oneuibook.siren.next.local.LocalSong) = if (::link.isInitialized) link.borrowed(s) else s
             override fun loggedIn() = auth.loggedIn
             override fun findLocal(e: Entry) = sameSong.onPhone(e)
             override fun findOnSpotify(e: Entry, done: (Entry?) -> Unit) {

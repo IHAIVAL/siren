@@ -253,11 +253,12 @@ class UnifiedPlaylists(
         /**
          * The places in [tracks] of files that can't be played now (roadmap P3, shown dimmed): gone from the phone
          * (neither MediaStore's number in [ids] nor the uri in [uris]), or every file when the music permission was taken
-         * back. Nothing while the library is still being read ([loaded] false), so no row dims early.
+         * back. Nothing while the library is still being read ([loaded] false), so no row dims early. A file on another of the
+         * user's devices plays from there: whether it can now, the row asks itself ([com.oneuibook.siren.next.browse.isAway]).
          */
         fun unplayable(tracks: List<Entry>, permitted: Boolean, loaded: Boolean, ids: Set<String>, uris: Set<String>): Set<Int> {
             if (!loaded) return emptySet()
-            return tracks.indices.filter { i -> val e = tracks[i]; e.local && (!permitted || (e.id !in ids && e.uri !in uris)) }.toSet()
+            return tracks.indices.filter { i -> val e = tracks[i]; e.local && LocalSong.lender(e.id) == null && (!permitted || (e.id !in ids && e.uri !in uris)) }.toSet()
         }
 
         /** The best stand-in for [want] among [found], in their order: the first ISRC match, else the first name match. */

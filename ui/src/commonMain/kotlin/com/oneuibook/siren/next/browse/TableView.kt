@@ -344,7 +344,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
     val on = if (picking) pick!!.has(entry!!.uri) else s.key in t.picked
     val active = now?.matches(it) == true || (s.plays !== it && now?.matches(s.plays) == true)
     val ahead = if (s.plays.isTrack) aheadOf(s.plays.uri) else YtmFallback.Ahead.PLAYS
-    val faint = if (isAway(s.plays.id)) aheadAlpha(YtmFallback.Ahead.CANT) else aheadAlpha(ahead)
+    val faint = if (!active && isAway(s.plays.id)) aheadAlpha(YtmFallback.Ahead.CANT) else aheadAlpha(ahead)
     val mouse = remember { MouseOver() }
     val over = isOver(mouse)
     var focusIn by remember { mutableStateOf(false) }
@@ -445,7 +445,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
                 }
             }
             Row(Modifier.weight(1f).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (u.cols.cover) Art(if (active && s.gone) now!!.lentArt ?: it.image else it.image, Modifier.padding(end = 10.dp).size(32.dp).alpha(faint), RoundedCornerShape(5.dp), px = 96)
+                if (u.cols.cover) Art(if (active) now!!.lentArt ?: it.image else it.image, Modifier.padding(end = 10.dp).size(32.dp).alpha(faint), RoundedCornerShape(5.dp), px = 96)
                 Column(Modifier.weight(1f).alpha(faint)) {
                     BasicText(it.title, style = TextStyle(fontSize = 14.sp, lineHeight = 17.5.sp, color = if (active) look.accent else ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val line = if (u.albumOf != null && (u.cols.artist || remember(s.line, u.albumOf) { ByLine.same(s.line, u.albumOf) })) "" else s.line

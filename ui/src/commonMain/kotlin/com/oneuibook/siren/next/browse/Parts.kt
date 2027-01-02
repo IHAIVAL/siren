@@ -615,7 +615,7 @@ fun TrackRow(
     val active = now?.matches(it) == true || (plays !== it && now?.matches(plays) == true)
     val ahead = if (plays.isTrack) aheadOf(plays.uri) else YtmFallback.Ahead.PLAYS
     // (plan 4: a server's song dims while its server isn't there)
-    val faint = if (isAway(plays.id)) aheadAlpha(YtmFallback.Ahead.CANT) else aheadAlpha(ahead)
+    val faint = if (!active && isAway(plays.id)) aheadAlpha(YtmFallback.Ahead.CANT) else aheadAlpha(ahead)
     val way = LocalRowWay.current
     Row(Modifier.fillMaxWidth().then(way?.width ?: Modifier).then(edit?.row ?: Modifier).pressable(Press.ROW, onClick, onLong = more.takeIf { edit == null })
         .padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null || edit != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
