@@ -179,13 +179,14 @@ private val KeptItem.place: String get() = shared?.let { "shared:$it" } ?: item.
  * the row that plays.
  */
 @Composable
-internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: () -> Float, song: Boolean, back: HazeState, raise: () -> Int) =
+internal fun LibrarySide(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: () -> Float, song: Boolean, back: HazeState, raise: () -> Int,
+                         /** How far it has come in from the window's left, 0 .. 1 ([ShellWay]). */ comes: () -> Float = { 1f }) =
     // (a step between, that reads nothing: the pages' box is composed for every width the handle gives it, and what is called
     // straight from there is composed along as soon as anything it derives a value from has moved, another value or not)
-    Side(app, a, way, win, h, page, song, back, raise)
+    Side(app, a, way, win, h, page, song, back, raise, comes)
 
 @Composable
-private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: () -> Float, song: Boolean, back: HazeState, raise: () -> Int) {
+private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpec, h: Float, page: () -> Float, song: Boolean, back: HazeState, raise: () -> Int, comes: () -> Float) {
     val m = app.browse
     val theme by m.app.theme.collectAsState()
     val accentKey by m.app.accentKey.collectAsState()
@@ -229,10 +230,10 @@ private fun Side(app: SirenApp, a: BrowseActions, way: ColumnWay, win: WindowSpe
         val foots = if (song) PlayBar.room(win) else win.insets.bottom
         // (its lists end over the row that plays: they ran on behind it, through its buttons. User 12-29 "플레이리스트가 재생바 아래 침범")
         val ends = (if (song) foots else 0f).dp
-        Box(Modifier.place { way.width() }.testTag(TAG_COLUMN).pointerInput(Unit) { }
+        Box(Modifier.offset { IntOffset(-((1f - comes()) * way.width()).dp.roundToPx(), 0) }.place { way.width() }.testTag(TAG_COLUMN).pointerInput(Unit) { }
             .drawWithContent { if (fold.floats() > 0f) clipRect(bottom = size.height - (foots + FLOATS_IN).dp.toPx()) { this@drawWithContent.drawContent() }
                 // (its names come out from under the page's edge, and go back there)
-                else if (way.names().let { it > 0f && it < 1f }) clipRect { this@drawWithContent.drawContent() } else drawContent() }) {
+                else if (way.names().let { it > 0f && it < 1f }) clipRect(right = minOf(size.width, way.stood().dp.toPx())) { this@drawWithContent.drawContent() } else drawContent() }) {
             // (over the page it has a glass of its own: beside it, it stands on the ground)
             if (fold.leaves) Box(Modifier.fillMaxSize().padding(start = FLOATS_IN.dp, top = (win.insets.top + FLOATS_IN).dp, end = FLOATS_IN.dp, bottom = (foots + FLOATS_IN).dp)
                 .frosted(back, RoundedCornerShape(FLOATS_ROUND.dp), dark, alpha = { fold.floats() }, wash = glow))

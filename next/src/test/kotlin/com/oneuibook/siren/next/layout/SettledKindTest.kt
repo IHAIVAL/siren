@@ -51,6 +51,16 @@ class SettledKindTest {
         assertEquals(1, drawn((0..40).map { tablet(if (it % 2 == 0) 1199f else 1201f, 876f) }).toSet().size)
     }
 
+    /** A window made narrower than it is high on a display that lies has not been turned; one that fits only the other way has. */
+    @Test fun aWindowThatOnlyGetsNarrowerIsNotTurned() {
+        for (w in 320..1400 step 20) assertTrue("$w wide on a tablet that lies", WindowKind.lies(tablet(w.toFloat(), 876f), true))
+        for (h in 900..1400 step 20) assertFalse("$h high on it held upright", WindowKind.lies(tablet(876f, h.toFloat()), false))
+        // (the window's size comes a frame before the word of the turn)
+        assertFalse(WindowKind.lies(tablet(876f, 1400f), true)); assertTrue(WindowKind.lies(tablet(1400f, 876f), false))
+        // (a pop-up that fits either way tells nothing)
+        for (told in listOf(true, false)) assertEquals(told, WindowKind.lies(tablet(600f, 700f), told))
+    }
+
     /** A fold, a turn and the user's switch are never held back. */
     @Test fun whatIsShownAsAChangeIsTakenAtOnce() {
         // (the display)
