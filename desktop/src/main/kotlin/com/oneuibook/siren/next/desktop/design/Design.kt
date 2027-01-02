@@ -34,7 +34,7 @@ internal object Sizes {
     const val SIDE_MIN = 220
     const val SIDE_MAX = 360
     const val SIDE_FOLDS = 180
-    const val BAR = 76
+    const val BAR = 104
     const val FOOT = BAR
     const val PANEL_MIN = 320
     const val PANEL_MAX = 640

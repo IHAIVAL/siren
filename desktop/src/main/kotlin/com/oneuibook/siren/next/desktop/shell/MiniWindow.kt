@@ -110,7 +110,7 @@ private fun MiniCover(p: Player, s: PlayerState, time: PlayTime, side: Float, mo
         }
         if (!small) Line(p, s, time, white, white.copy(alpha = 0.28f), Modifier.padding(top = 2.dp, end = 4.dp))
         Row(Modifier.align(Alignment.CenterHorizontally).padding(top = if (small) 0.dp else 1.dp).kept(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-            Controls(p, s, white, white, white, white, Color.Black, 38, 22, all = false)
+            Controls(p, s, white, white, white, 38, 22, all = false)
         }
     }
 }
@@ -129,7 +129,7 @@ private fun MiniBar(p: Player, s: PlayerState, time: PlayTime, w: Float, h: Floa
         }
         if (t != null && w >= MiniForm.HEART) Heart(p, s, look.text, look.accent, Modifier.kept())
         Row(Modifier.kept(), Arrangement.spacedBy(if (w >= MiniForm.HEART) 4.dp else 0.dp), Alignment.CenterVertically) {
-            Controls(p, s, look.text, look.text2, look.accent, look.text, look.bg, 36, 20, all = false)
+            Controls(p, s, look.text, look.text2, look.accent, 36, 20, all = false)
         }
         Column(Modifier.padding(start = 2.dp).kept()) {
             Shut(p, look.text2)

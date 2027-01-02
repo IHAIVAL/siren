@@ -439,12 +439,12 @@ private fun CardParts(p: Player, s: PlayerState, time: PlayTime, w: Float) {
         }
         SeekRow(p, s, time, white, rail, soft, 15f, Modifier.padding(top = 5.dp, end = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 2.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            Controls(p, s, white, soft, white, white, Color.Black, 42, 25, box = 36)
+            Controls(p, s, white, soft, white, 42, 25, box = 36)
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val more = 240f * (lettersUp() - 1f)
             Spacer(Modifier.weight(1f))
-            Tail(p, s, white, soft, white, rail, if (w >= LONG_VOLUME + more) 84 else 48, lit = white.copy(alpha = 0.18f))
+            Tail(p, s, white, soft, white, rail, if (w >= LONG_VOLUME + more) 84 else 48)
         }
     }
 }

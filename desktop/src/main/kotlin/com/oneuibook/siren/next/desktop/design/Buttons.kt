@@ -115,11 +115,11 @@ internal fun GlyphButton(glyph: Glyph, name: String, modifier: Modifier = Modifi
         GlyphIcon(glyph, if (enabled) ink else ink.copy(alpha = ink.alpha * 0.4f), Modifier.size(size.dp))
     }
 
-/** ⏯ on its round [ground], [size] across: one shape that changes, as the phone's does. */
+/** ⏯ bare, its sign three quarters of [size], which is pressed: one shape that changes, as the phone's does (user 2027-01-02 "플레이어 버튼에 다 동그라미 딸린거"). */
 @Composable
-internal fun PlayPauseButton(playing: Boolean, name: String, modifier: Modifier, ink: Color, ground: Color, size: Int, onClick: () -> Unit) =
-    Box(modifier.size(size.dp).hit(onClick, name, gives = true).named(name).background(ground, CircleShape), contentAlignment = Alignment.Center) {
-        PlayPauseIcon(playing, ink, Modifier.size((size / 2).dp))
+internal fun PlayPauseButton(playing: Boolean, name: String, modifier: Modifier, ink: Color, size: Int, onClick: () -> Unit) =
+    Box(modifier.size(size.dp).hit(onClick, name, gives = true).named(name), contentAlignment = Alignment.Center) {
+        PlayPauseIcon(playing, ink, Modifier.size((size * 3 / 4).dp))
     }
 
 /** A button that is on or off: its colour goes over from [off] to [on]. */
