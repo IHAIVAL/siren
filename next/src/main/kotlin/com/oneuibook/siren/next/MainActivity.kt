@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         vto.addOnDrawListener(first)
-        window.decorView.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> GraphicsRoom.window(r - l, b - t) }
+        window.decorView.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> GraphicsRoom.window(r - l, b - t); com.oneuibook.siren.next.ci.FirstWays.window(r - l, b - t) }
     }
 
     /** The music files permission was answered (old code 41): the library is read; an output pick's: the sound moves. */

@@ -117,6 +117,7 @@
     <string name="way_trial_now">Diagnosis %1$d/%2$d · touch to stop</string>
     <string name="way_trial_done">Done. Share the frame report above</string>
     <string name="way_trial_stopped">Stopped. What was measured is in the frame report above</string>
+    <string name="room_turns">Graphics room at every other start</string>
     <string name="graphics_check">Graphics check</string>
     <string name="graphics_check_idle">Takes about 3 minutes. Siren starts anew once; then play a song with lyrics and leave it. Press it with a foldable folded</string>
     <string name="graphics_check_now">Checking graphics</string>

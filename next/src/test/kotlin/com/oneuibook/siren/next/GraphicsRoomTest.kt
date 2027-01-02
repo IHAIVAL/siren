@@ -87,6 +87,27 @@ class GraphicsRoomTest {
         assertEquals(1, n.get()); assertEquals("never on the screen's thread", setOf(false), on.toSet())
     }
 
+    /** Settings > Debug: every other start goes without, and a start kept back for the comparison takes no turn. Off, every start draws. */
+    @Test fun byTurnsEveryOtherStartGoesWithout() {
+        val n = AtomicInteger()
+        fun start(): String {
+            val was = n.get(); GraphicsRoom.clearForTest()
+            GraphicsRoom.shown(c) { n.incrementAndGet() }
+            if (GraphicsRoom.state == "left out") return "out"
+            val until = System.nanoTime() + 20_000_000_000L
+            while (n.get() == was && System.nanoTime() < until) Thread.sleep(20)
+            return if (n.get() == was + 1) "drawn" else "?"
+        }
+        assertEquals("as ever", "drawn", start())
+        GraphicsRoom.setTurns(c, true)
+        assertEquals("out", start())
+        says("size: left out, its turn")
+        GraphicsRoom.clearForTest(); assertTrue(GraphicsRoom.hold()); GraphicsRoom.shown(c) { n.incrementAndGet() }
+        assertEquals("drawn", start()); assertEquals("out", start())
+        GraphicsRoom.setTurns(c, false)
+        assertEquals("drawn", start()); assertEquals("drawn", start())
+    }
+
     /** From Android's own word for the built-in ones, off or on. */
     @Config(sdk = [37]) @Test fun sinceAndroidTellsOfThem() {
         GraphicsRoom.make(c) { drawn += it }
