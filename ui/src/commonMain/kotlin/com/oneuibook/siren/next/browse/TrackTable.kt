@@ -70,7 +70,7 @@ internal class TableSong(
     val plays: BrowseItem get() = ownPlays ?: item
 
     /** What finding looks through. */
-    val words: String by lazy(LazyThreadSafetyMode.NONE) { TrackTable.plain(listOf(item.title, line, item.albumName).joinToString("\n")) }
+    val words: String by lazy(LazyThreadSafetyMode.NONE) { TrackTable.plain(listOf(item.title, this.line, item.albumName).joinToString("\n")) }
 
     companion object {
         /** [l] numbered from 1, or as [number] says; [over]: what stands over a song. */
