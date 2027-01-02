@@ -136,7 +136,7 @@ private fun Info(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.Ar
 private fun Tabbed(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?) {
     val shell = p.shell
     Column(Modifier.fillMaxSize()) {
-        if (!(Zn.a && System.getenv("ZN_TABS") == "none")) Segments(listOf(PanelTab.NOW to stringResource(R.string.pc_now), PanelTab.LYRICS to stringResource(R.string.set_lyrics), PanelTab.QUEUE to stringResource(R.string.pc_queue)), tab,
+        if (!(Zn.a && System.getenv("ZN_TABS") != "words")) Segments(listOf(PanelTab.NOW to stringResource(R.string.pc_now), PanelTab.LYRICS to stringResource(R.string.set_lyrics), PanelTab.QUEUE to stringResource(R.string.pc_queue)), tab,
             Modifier.padding(start = 12.dp, top = if (Zn.a) 6.dp else 12.dp, end = 12.dp)) { shell.open(it) }
         Changes(tab, Modifier.weight(1f).fillMaxWidth(), {
             val from = if (targetState > initialState) 1 else -1
@@ -323,7 +323,7 @@ private fun ZnSheet(modifier: Modifier, content: @Composable androidx.compose.fo
 
 /** MOCK: the cover from side to side with its mirror under it, the names on where it melts; further down, the song's info. */
 @Composable
-private fun ZnNow(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.Art?) = BoxWithConstraints(Modifier.fillMaxSize()) {
+private fun ZnNow(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.Art?) = BoxWithConstraints(Modifier.fillMaxSize().padding(start = 2.dp, end = 10.dp, top = 6.dp)) {
     val t = s.track ?: return@BoxWithConstraints
     val w = maxWidth
     val h = maxHeight
@@ -333,7 +333,7 @@ private fun ZnNow(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.A
     androidx.compose.runtime.LaunchedEffect(down) { kotlinx.coroutines.delay(1200); scroll.scrollTo((down * density).toInt()) }
     Column(Modifier.fillMaxSize().clip(androidx.compose.ui.graphics.RectangleShape).wheel(scroll).verticalScroll(scroll)) {
         val glass = w * 0.46f
-        Box(Modifier.fillMaxWidth().height(w + glass)) {
+        Box(Modifier.fillMaxWidth().height(w + glass).clip(RoundedCornerShape(18.dp))) {
             Mirror(art?.sheet, Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
                 drawContext.canvas.save(); drawContext.canvas.clipRect(0f, w.toPx() - 1f, size.width, size.height)
                 drawContent()

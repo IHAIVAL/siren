@@ -29,6 +29,7 @@ class ZnLookTest : PcDrawRig() {
         shot("1_home", 3f) { ui { app.shell.open(PanelTab.NOW) } }
         shot("2_playlist", 3f) { ui { app.shell.open(PanelTab.NOW); app.browse.show(Tab.HOME, listOf(Route.Detail(list))) } }
         shot("3_lyrics", 3f) { ui { app.browse.show(Tab.HOME, listOf(Route.Detail(list))); app.shell.open(PanelTab.LYRICS) } }
+        shot("3q_queue", 3f) { ui { app.browse.show(Tab.HOME, emptyList()); app.shell.open(PanelTab.QUEUE) } }
         shot("4_search", 3f) { ui { app.shell.open(PanelTab.NOW); app.shell.search(); app.browse.select(Tab.SEARCH) }; pic("_", 1f); ui { app.browse.search.submit("vaundy") } }
         shot("5_search_empty", 2f) { ui { app.shell.open(PanelTab.NOW); app.shell.search(); app.browse.select(Tab.SEARCH) } }
         shot("6_settings", 2f) { ui { app.browse.closeSearch(); app.shell.open(null); app.browse.show(Tab.LIBRARY, listOf(Route.Settings("main"))) } }
