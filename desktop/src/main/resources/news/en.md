@@ -1,3 +1,11 @@
+## 27.0102.3
+
+- **A new look**: only the page is a sheet now. The menu, the play bar and the right panel stand right on the ground that takes the cover's colors.
+- **Play bar**: the bar and its cover are bigger, and the circles behind the buttons are gone.
+- **Right panel**: shows the playing cover large, with the song's info below it. Press the lit lyrics or queue button again to go back to the cover.
+- **Whole-window player**: shows all of the cover, uncropped, with the controls in one row at the bottom. So the setting for the player's look is gone.
+- **Explore**: cards and titles are smaller, to suit a PC window.
+
 ## 27.0102.2
 
 - **My Siren devices**: Settings > My Siren devices shows how each device is connected and how far syncing has come. A device that does not show up can be connected by its address. The other devices need the new version too.

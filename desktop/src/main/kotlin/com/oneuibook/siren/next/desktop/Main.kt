@@ -47,7 +47,7 @@ import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
 /** The day this build is given, and its order that day (YY.MMDD.R): a phone and a PC build that belong together have the same one. */
-const val VERSION = "27.0102.2"
+const val VERSION = "27.0102.3"
 
 /**
  * This build is for trying things out, as the phone's `BuildConfig.TEST_APP` (docs/ACCOUNT_HANDOVER_PLAN.md 5, H3). The build says so
