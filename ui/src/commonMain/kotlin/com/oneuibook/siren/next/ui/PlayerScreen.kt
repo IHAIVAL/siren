@@ -66,6 +66,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.currentStateAsState
@@ -511,9 +513,10 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                 val place = remember(steps, win, step) { Modifier.placed { step?.width?.let { LBox(0f, 0f, it, win.h) } ?: steps.pages ?: win.box } }
                 // (told on in a scope of its own, with what else is composed for the frame: the page's place and its form are of one time)
                 val besideW = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-                Own { besideW.floatValue = pagesBeside }
-                Box(Modifier.keysTo { motion.open.targetValue <= 0.5f || splits && motion.expand.targetValue <= 0.5f }.underWhole(there) { motion.pagesKept }.asStepped(step, edge)) {
-                    pages(place, remember(besideW, steps, win, step) { PagesRoom({ besideW.floatValue }, { step?.width ?: (steps.pages ?: win.box).w }) })
+                Own { if (!motion.pagesWait.on) besideW.floatValue = pagesBeside }
+                Box(Modifier.keysTo { motion.open.targetValue <= 0.5f || splits && motion.expand.targetValue <= 0.5f }.underWhole(there, motion.pagesWait) { motion.pagesKept }.asStepped(step, edge)) {
+                    val at = motion.pagesWait.held(place to remember(besideW, steps, win, step) { PagesRoom({ besideW.floatValue }, { step?.width ?: (steps.pages ?: win.box).w }) })
+                    pages(at.first, at.second)
                 }
             }
         }
@@ -2050,10 +2053,11 @@ private fun Modifier.placedWhen(on: Boolean): Modifier =
 /**
  * The pages, [there] for the eye or under the player standing open over all of them. There they are only made ([placedWhen]);
  * [kept], they are drawn too, with nothing of it let through: the picture they are on the player's way ([pictureWhile]) is
- * made then, stays while it is drawn at all, and nothing of it is put on the screen.
+ * made then, stays while it is drawn at all, and nothing of it is put on the screen. As the window becomes another they are
+ * neither laid out nor drawn until it stands still ([wait]).
  */
-private fun Modifier.underWhole(there: Boolean, kept: () -> Boolean): Modifier =
-    this.layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { if (there || kept()) p.place(0, 0) } }
+private fun Modifier.underWhole(there: Boolean, wait: PagesWait, kept: () -> Boolean): Modifier =
+    this.layout { m, c -> val p = m.measure(wait.roomOf(c)); layout(c.constrainWidth(p.width), c.constrainHeight(p.height)) { if (there || kept() && !wait.on) p.place(0, 0) } }
         .then(if (there) Modifier else Modifier.clearAndSetSemantics { }.drawWithContent { clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() } })
 
 /** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ (⋮ is the player's own); a tap closes the lyrics. */

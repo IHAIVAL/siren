@@ -256,19 +256,23 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false, was
         private set
     /** [keepPages] runs, and the player stands open. */
     private var keeping = false
+    /** They wait for the window to stand still. */
+    val pagesWait = PagesWait(this)
 
     /**
      * Runs while the player is on the screen over the pages: once it stands open and nothing moves, they are drawn under it
      * ([pagesKept]) and stay so until it leaves. They were drawn for the first time as it was asked to shut, and it waited
-     * for them for as long as it may ([ready]; docs/STUTTER_ROUND3_PLAN.md U2).
+     * for them for as long as it may ([ready]; docs/STUTTER_ROUND3_PLAN.md U2). As the window becomes another they are drawn
+     * no more until they have been made for that one ([pagesWait]), and then on a frame after it.
      */
     suspend fun keepPages() {
         try {
-            snapshotFlow { open.value >= 1f }.collectLatest { stands ->
-                pagesKept = false
+            snapshotFlow { (open.value >= 1f) to pagesWait.asked }.collectLatest { (stands, waits) ->
+                if (!stands || pagesWait.on) pagesKept = false
                 keeping = stands && PAGES_AS_PICTURES
-                if (!keeping) return@collectLatest
+                if (!keeping || waits || pagesKept) return@collectLatest
                 do Moving.rest() while (!Moving.resting)
+                repeat(2) { withFrameNanos { } }
                 pagesKept = true
             }
         } finally { pagesKept = false; keeping = false }
