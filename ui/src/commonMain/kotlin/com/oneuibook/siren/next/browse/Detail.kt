@@ -257,6 +257,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
                 if (ItemMenu.webUrl(item.uri) != null || YtmPages.webUrl(item) != null) add(MenuEntry(stringResource(R.string.share), BIcon.LINK) { if (!ItemMenu.share(ctx, item)) m.menu.say(R.string.action_failed) })
                 if (app != null && spotifyAlbum && com.oneuibook.siren.next.art.MyMotionStore.Keys.album(albumArtist, item.title) != null)
                     add(MenuEntry(stringResource(R.string.my_motion_album_page), BIcon.ALBUM) { app.myMotionAsk = MyMotionAsk(null, albumArtist, item.title, item.image) })
+                PlaylistLeave.row(m, item)?.let(::add)
             }
         }) { pageMenu = false }
     }

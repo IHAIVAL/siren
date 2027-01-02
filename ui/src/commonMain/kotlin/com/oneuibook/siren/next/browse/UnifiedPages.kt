@@ -173,7 +173,7 @@ internal fun rememberSourceLists(m: BrowseModel, kind: Kind): SourceLists {
     val ytm by YtmAuth.account.collectAsState()
     val shared = m.playlists?.version?.collectAsState()?.value
     val songs = m.local?.state?.collectAsState()?.value
-    PageEffect(list, ytm, list.attempt, m.refresh) { list.read() }
+    PageEffect(list, ytm, list.attempt, m.refresh, m.made.takeIf { kind == Kind.PLAYLISTS }) { list.read() }
     LaunchedEffect(list, list.version, shared.takeIf { kind == Kind.PLAYLISTS }, songs?.songs.takeIf { kind != Kind.PLAYLISTS }) { list.together() }
     if (kind != Kind.PLAYLISTS) PageEffect(Unit) { if (songs?.loaded == false) m.local?.load() }
     // (Spotify asked to wait: asked again by itself once the wait is over, for as long as the page is open)

@@ -71,7 +71,7 @@ internal const val WIDE_DIALOG = 560
  * [rows] get the way to close it.
  */
 @Composable
-internal fun Dialog(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, width: Int = DIALOG, first: FocusRequester? = null, beside: Boolean = true, rows: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit) {
+internal fun Dialog(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, width: Int = DIALOG, first: FocusRequester? = null, beside: Boolean = true, lines: Int = 2, rows: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit) {
     val look = LocalLook.current
     val seen = remember(key) { Animatable(0f) }
     var closing by remember(key) { mutableStateOf(false) }
@@ -105,7 +105,7 @@ internal fun Dialog(key: String, title: String, subtitle: String, art: String?, 
                 if (art != null) Art(art, Modifier.padding(end = 14.dp).size(48.dp), RoundedCornerShape(8.dp), px = 160)
                 Column(Modifier.weight(1f)) {
                     Words(title, ink(16f, look.text, STRONG), lines = 2)
-                    if (subtitle.isNotEmpty()) Words(subtitle, ink(12.5f, look.text2), Modifier.padding(top = 2.dp), lines = 2)
+                    if (subtitle.isNotEmpty()) Words(subtitle, ink(12.5f, look.text2), Modifier.padding(top = 2.dp), lines = lines)
                 }
                 IconButton(BIcon.CLOSE, stringResource(R.string.close), ink = look.text2, size = 12, onClick = dismiss)
             }

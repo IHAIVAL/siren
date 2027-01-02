@@ -94,6 +94,6 @@ class HomeMotionTest {
         assertEquals(listOf("Artist.kt", "Artist.kt", "Home.kt", "Home.kt", "LocalPages.kt") + unified + "YtmHome.kt", uses.sorted())
         val home = com.oneuibook.siren.next.Sources.file("browse/Home.kt").readText()
         assertTrue(home.contains("\"/me/top/artists?limit=15&time_range=medium_term\", sq, refresh, scale = false)"))
-        assertTrue(home.contains("\"/me/playlists?limit=50\", sq, refresh, scale = true)"))
+        assertTrue(home.contains("\"/me/playlists?limit=50\", sq, refresh + m.made, scale = true)"))
     }
 }

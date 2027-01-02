@@ -384,7 +384,7 @@ class BrowseModel(
     val previewing: Boolean get() = stack().let { if (it.isEmpty()) tab == Tab.PREVIEW else it.last() == Route.Preview }
     /** Bumped by pull to refresh: the pages load again from Spotify. */
     var refresh by mutableStateOf(0)
-    /** Counts the playlists made here on Spotify, for the lists of them to be read again. */
+    /** Counts the playlists made here on Spotify and those taken out of the library there, for the lists of them to be read again. */
     var made by mutableStateOf(0)
         internal set
 

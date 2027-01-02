@@ -323,6 +323,34 @@ class PcTableTest : PcWindowRig() {
         assertEquals(listOf(2, 1, 3, 4, 5), list.songs)
     }
 
+    @Test fun `the page's menu deletes the user's playlist on Spotify once it was asked, and another's is only let go`() {
+        onSpotify()
+        press(TAG_DESK_MORE)
+        shotUntil("t_spotify_page_menu") { (menus.shown as? MenuHost.Pop)?.entries?.any { it.title == "Spotify 플레이리스트 삭제" } == true }
+        press(words = "Spotify 플레이리스트 삭제")
+        shot("t_spotify_delete_ask", 0.8f)
+        find(words = "Spotify 플레이리스트를 삭제할까요?")
+        assertTrue(asked.none { it.startsWith("DELETE") })
+        ui { app.browse.menu.answer(true) }
+        shotUntil("t_spotify_deleted") { said() != null }
+        assertEquals("Spotify 플레이리스트를 삭제했어요", said())
+        assertEquals(listOf("DELETE /me/library?uris=spotify%3Aplaylist%3Ap9"), asked.filter { it.startsWith("DELETE") })
+        assertTrue("its page is closed", app.browse.stack().none { it is Route.Detail })
+    }
+
+    @Test fun `another's playlist on Spotify is not edited in the table`() {
+        val list = onSpotify("someone")
+        draw(500f, row(0), row(2) + 14f, finger = false)
+        click(500f, row(1)); key(Key.Delete)
+        shot("t_spotify_other", 0.5f)
+        assertNull(app.browse.menu.asking)
+        assertEquals((1..6).toList(), rows())
+        press(TAG_DESK_MORE)
+        shotUntil("t_spotify_other_menu") { (menus.shown as? MenuHost.Pop)?.entries?.any { it.title == "Spotify 라이브러리에서 빼기" } == true }
+        assertTrue((menus.shown as MenuHost.Pop).entries.none { "삭제" in it.title })
+        assertTrue(list.changes.isEmpty())
+    }
+
     @Test fun `a finger's hold opens the menu, and drawn away it moves the list`() {
         val id = shared(more = 10)
         ui { app.desk.mouse = false }
