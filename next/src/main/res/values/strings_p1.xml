@@ -144,6 +144,7 @@
     <string name="without_card_glass">home\'s glass</string>
     <string name="without_bar_glass">the bottom bar\'s glass</string>
     <string name="without_strip_glass">the now-playing bar\'s glass</string>
+    <string name="without_live_mirror">the moving cover\'s live mirror</string>
     <string name="frame_report">Frame report</string>
     <string name="show_total">Show full length instead of time left</string>
     <string name="shelf_titles_below">Titles under the artwork</string>
