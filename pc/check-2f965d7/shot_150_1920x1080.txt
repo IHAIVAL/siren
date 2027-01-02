@@ -1,0 +1,68 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 27.0102.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.8.0
+sound: nothing open, opened again 0; , exclusive off, 0 outputs, Windows' own
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+animations: off in Windows
+letters: ClearType, RGB_H
+start 1: java 228, libraries 242, settings 1356, library 1440, players 1486, window 2136, own songs 2249, first page 2368 ms; classes read ahead: yes; the last to the first page: 2368 ms
+frames, one stays 15.6 ms on the screen:
+  window resized: 6 in 2 goes, middle 159.5, 95 % 200.5, longest 271.4 ms, 6 over 31.3 (thread held 1, made 1, drawn 4)
+  page: 21 in 6 goes, middle 75.5, 95 % 200.5, longest 271.4 ms, 21 over 31.3 (thread held 1, made 5, drawn 15)
+  scroll: 163 in 6 goes, middle 45.0, 95 % 55.5, longest 68.1 ms, 146 over 31.3 (thread held 0, made 0, drawn 146)
+  pictures a second on a screen of 64 Hz: window resized 6.3 (4), page 13.3 (15), scroll 23.4 (157)
+  still for 41 s: 148 frames; while a song played, 0 s: 1
+  the longest: 271.4 page (held 0.0, made 0.0, drawn 271.4), 213.5 page (held 102.9, made 29.6, drawn 81.1), 173.1 window resized (held 1.9, made 66.2, drawn 105.1), 170.9 page (held 2.8, made 119.0, drawn 49.0), 159.1 window resized (held 0.0, made 0.0, drawn 159.1)
+the window's thread was held over 50 ms while it started: 5 times, 1487 ms, longest 819 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms WindowsPath.toRealPath < WindowsNativeDispatcher.FindFirstFile0
+  30 ms SirenWindowKt.SirenWindow < LambdaProxyClassArchive.findFromArchive
+  30 ms FfiConverterOptionalTypeMissFile.lowerIntoRustBuffer
+  30 ms MethodTypeForm.findForm < Object.clone
+  30 ms Opening.Frame < BorderModifierNodeElement.<init>
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_servermusic_start < ClassLoader.defineClass0
+  30 ms HomeKt.rememberRecent < ClassLoader.defineClass0
+  30 ms SideMenuKt.SideItem < DirectMethodHandle.makePreparedLambdaForm
+  30 ms PageStepKt.pageStep < LazySaveableStateHolder.SaveableStateProvider
+the window's thread was held over 50 ms since then: 19 times, 1753 ms, longest 147 ms
+  60 ms SkiaLayer.update$org_jetbrains_skiko_skiko < PictureRecorderKt._nFinishRecordingAsPicture
+  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms GlyphsKt.drawGlyph
+  30 ms ShellKt.gone_H0pRuoY < OnPlacedNode.<init>
+  30 ms SideMenuKt.KeepItem < SizeKt.fillMaxSize
+  30 ms PlayBarKt.PlayBar < SizeElement.<init>
+  30 ms PageKt.melt < RenderNodeKt.RenderNode_nDrawInto
+  30 ms RootNodeOwner.onRequestMeasure < MeasureAndLayoutDelegate.getMeasuredByPlacedParent
+  30 ms LayoutModifierNodeCoordinator.performDraw < InnerNodeCoordinator.performDraw
+  30 ms FfiConverterTypeLine.write
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+lyrics on the web: google 0 searches, the last: not asked; browser opened 0 times, the last: not opened
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+letters: 100%
+made ahead: resting, last run none since the start
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+sign-in handover: sent 0, taken 0
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, told to play 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+previews: none
+media keys: ok
+taskbar: in the tray at 1722,1032 32x48, buttons placed 1
+errors: none
