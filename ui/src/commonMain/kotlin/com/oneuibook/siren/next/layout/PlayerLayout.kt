@@ -232,8 +232,7 @@ data class PlayerLayout(
 data class BarSpot(val bar: Box, val art: Box, /** Where the bar's names end; null: 96dp before its right end, as the music bar's do. */ val names: Float? = null,
                    /** The song is named there. */ val words: Boolean = true, /** The corners of the player there; null: half the bar's height. */ val round: Float? = null,
                    /** How much higher than on the music bar the names stand, and how much further apart. */ val lift: Float = 0f, val apart: Float = 0f,
-                   /** The title's letters there, sp; null: the music bar's. */ val title: Float? = null,
-                   /** From the cover to the names. */ val gap: Float = 10f)
+                   /** The title's letters there, sp; null: the music bar's. */ val title: Float? = null)
 
 /**
  * The old lyrics view's two looks and its text insets (LyricsView pad / setBig / syncLyricsPlace): the phone's 26sp
