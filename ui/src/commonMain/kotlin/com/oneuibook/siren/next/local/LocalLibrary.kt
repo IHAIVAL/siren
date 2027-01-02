@@ -111,6 +111,10 @@ abstract class LocalLibrary(
     /** [song]'s file, asked for one song at a time (a worker thread); null when nothing is known of it. */
     open fun fileOf(song: LocalSong): FileFacts? = null
 
+    /** What is done to [song]'s level as it plays now, in dB (ReplayGain); null: nothing is, or it has no tags. A worker thread. */
+    @Volatile var gain: ((LocalSong) -> Float?)? = null
+    fun gainOf(song: LocalSong): Float? = runCatching { gain?.invoke(song) }.getOrNull()
+
     /** Every song's genre and folder by its track id, read in one go: [shelves] asks. */
     protected open fun readShelves(): Map<String, SongShelf> = emptyMap()
 

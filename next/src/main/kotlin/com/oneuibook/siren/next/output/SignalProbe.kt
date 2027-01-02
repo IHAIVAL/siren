@@ -55,11 +55,11 @@ class SignalProbe(private val app: SirenApp) {
     private var gainOf = ""
     private var uri: String? = null
 
-    /** ReplayGain's factor for the song playing. */
+    /** ReplayGain's factor for the song playing, or what a YouTube Music song is lowered by. */
     private fun gain(track: String): Float {
-        if (!ReplayGain.on(prefs)) return 1f
+        if (!ReplayGain.on(prefs) && !LocalSound.ytmEven(prefs)) return 1f
         if (gainOf != track) { uri = runCatching { app.local.fullQueue().firstOrNull { it.trackId.value == track }?.uri }.getOrNull(); gainOf = track }
-        return ReplayGain.factorFor(prefs, uri)
+        return LocalSound.factorFor(prefs, uri)
     }
 
     /** [song] and what the phone says of the rest: a few short questions to Android's audio service. Any thread. */

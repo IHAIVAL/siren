@@ -406,6 +406,12 @@ pub fn replay_gain(tags: GainTags, album: bool) -> f32 {
     gain::replay_gain(&tags, album)
 }
 
+/// The level of a song that is this many dB louder than its source plays songs: lower by that much, never higher.
+#[uniffi::export]
+pub fn lowered_gain(over_db: f32) -> f32 {
+    gain::lowered(over_db)
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;

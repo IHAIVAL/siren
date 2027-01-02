@@ -2,6 +2,23 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## YouTube Music 음량 평준화 스위치 (2027-01-02, 브랜치 `claude/project-thread-j2vpbf`, 아래 무손실 스위치 위, 빌드에 없음)
+
+요구서 18절, 지시서는 `docs/FULL_SPEC_PLAN.md` 6b장 A5(`claude/project-thread-jvk9c6`). 27.0102.1에는 넣지 않음. **실기기에서 들은 적 없음.**
+
+- **근거**: YouTube는 곡마다 기준보다 몇 dB 큰지(`loudnessDb`)를 재생 주소와 같이 알려 줌. InnerTubeX가 그 값을 주고 있었지만 아무 데서도 쓰지 않아, 큰 곡이 그대로 나갔음. 소리를 재는 것이 아니라 YouTube가 적어 준 숫자만 씀.
+- **한 것**: 설정 > 소리에 "YouTube Music 음량 평준화"(기본 꺼짐, `ytm_even`). 켜면 `loudnessDb`가 0보다 큰 곡만 그만큼 줄임. 작은 곡과 값이 없는 곡은 그대로이고, 키우지 않음.
+  - 셈은 코어 `gain::lowered`(ReplayGain과 같은 곳), 쓰는 곳은 `LocalSound.gains`. 크로스페이드와 페이드는 곡마다 그 위에 곱해짐.
+  - 값은 주소를 받을 때 오므로 곡이 준비되면 소리가 나기 전에 한 번 더 맞춤(`LocalPlayback.Phone.told`). 로그아웃 클라이언트의 답에서도 읽음(`stream::pick`: `playerConfig.audioConfig`, 없으면 형식의 값).
+  - 신호 경로의 "음량 평준화"에 줄인 만큼 나옴. 영어 글은 ReplayGain만 말하던 것을 "Volume leveling"으로(한국어, 일본어는 이미 그 말).
+  - 곡 정보의 파일 칸: 기기 음악에 지금 걸린 ReplayGain을 "음량 평준화 -6.0 dB"로 보임. 평준화가 꺼졌거나, 태그가 없거나, 다른 기기에서 나거나, 유선 무손실 중이면 줄이 없음.
+- **바꾼 파일**: `core/` `gain.rs`, `sound.rs`, `ytm_play.rs`, `stream.rs`. `next/` `SirenApp`, `LocalPlayback`, `LocalSound`, `SignalPath`, `SignalProbe`, `SoundSettings`, `YtmItx`, `YtmStream`, 글 세 언어. `ui/` `LocalLibrary`, `SongInfoLoad`.
+- **테스트**: `gain.rs`(+3 dB는 -3 dB, -2 dB는 그대로), `ytm_stream.rs`(값 읽기), `YtmItxTest`, `LocalPlaybackTest`(켜고 끄기, 소리 나기 전에 맞춤, 크로스페이드하는 두 곡이 각자 값), `LosslessRowTest`(설정 스위치), `SongInfoLoadTest`.
+- **남은 것**: PC판은 같은 코드를 쓰지만 설정 줄이 따로 있어야 함(지시서에 없어 만들지 않음). Spotify 일반 음질과의 차이는 이것으로 달라지지 않음.
+
+[실기기]
+- [ ] 크게 들리던 YouTube Music 곡을 틀어 둔 채 스위치를 켜고 끄기: 켜면 조금 작아지고 끄면 돌아오는지, 끊기지 않는지
+
 ## Spotify 무손실 음량 평준화 스위치 (2027-01-02, 브랜치 `claude/project-thread-j2vpbf`, 26.1229.5 `ee4cfc27c` 위, 빌드에 없음)
 
 사용자 2027-01-02 요구서 18절(같은 곡이 길마다 다른 크기로 들림), 10:19 KST "ㅇㅇ"(가장 크게 들리는 쪽은 Siren 무손실), 10:21 "ㅇㅇ"(스위치의 기본은 꺼짐). 지시서는 `docs/FULL_SPEC_PLAN.md` 6장 A3(`claude/project-thread-jvk9c6`). **실기기에서 본 적 없음.**

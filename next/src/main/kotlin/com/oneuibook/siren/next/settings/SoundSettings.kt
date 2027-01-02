@@ -90,6 +90,7 @@ fun SoundSettings(m: BrowseModel) {
         Caption(stringResource(R.string.bt_codec_note))
     }
     LosslessGroup(m)
+    YtmEvenGroup(m)
     WiredLosslessGroup()
     val off = offNow()
     Group(stringResource(R.string.bpa_categories)) {
@@ -103,6 +104,20 @@ fun SoundSettings(m: BrowseModel) {
             if (on == 0) stringResource(R.string.glass_default) else stringResource(R.string.bpa_active_count, on), { m.open(Route.Settings("sound_dsp")) })
     }
     // (3.7.0 S1: the quality line's rainbow moved to 화면 꾸미기 > 플레이어 화면)
+}
+
+internal const val TAG_YTM_EVEN = "ytm_even"
+
+/** YouTube Music's own evening out (docs/FULL_SPEC_PLAN.md A5): loud songs lowered by what YouTube says, off at first. */
+@Composable
+private fun YtmEvenGroup(m: BrowseModel) {
+    val ctx = LocalContext.current
+    var on by remember { mutableStateOf(LocalSound.ytmEven(m.prefs)) }
+    Group(null) {
+        Box(Modifier.testTag(TAG_YTM_EVEN)) {
+            SoundToggle(BIcon.SLIDERS, stringResource(R.string.ytm_even), on, stringResource(R.string.ytm_even_note)) { on = it; m.prefs.edit().putBoolean(LocalSound.PREF_YTM_EVEN, it).apply(); soundChanged(ctx) }
+        }
+    }
 }
 
 /** 유선 무손실 (docs/WIRED_LOSSLESS_PLAN.md 13.3): the switch, off at first; not to be had before Android 14. */

@@ -74,6 +74,7 @@ object YtmStream {
         this.premium = premium
         core = YtmStreams.open(net, Host(premium), beside)
         types.clear()
+        loud.clear()
     }
 
     private val types = ConcurrentHashMap<String, String>()
@@ -120,7 +121,17 @@ object YtmStream {
     fun forget(videoId: String) = core.forget(videoId.wire())
 
     /** [videoId]'s bytes for the player, its address asked for first; null when nobody gave one. Nothing is written to a file. */
-    fun open(videoId: String): MediaDataSource? = core.bytes(videoId.wire())?.let { YtmSource(it) }
+    fun open(videoId: String): MediaDataSource? = core.bytes(videoId.wire())?.let {
+        known(videoId)?.loudnessDb?.let { db -> loud[videoId] = db }
+        YtmSource(it)
+    }
+
+    /** What YouTube said of the songs opened, kept when an address is forgotten: a song's level must not change as it plays. */
+    private val loud = ConcurrentHashMap<String, Float>()
+
+    /** How many dB louder than YouTube plays songs [videoId] is (below 0: quieter); null: not opened yet, or it was not said. */
+    fun loudness(videoId: String): Float? = loud[videoId]
+    internal fun loudForTest(videoId: String, db: Float) { loud[videoId] = db }
 
     /** [videoId]'s picture beside its sound (docs/VIDEO_PLAN.md V1), read in memory only; nothing is asked for yet. */
     fun film(videoId: String): YtmFilm = core.film(videoId.wire())
