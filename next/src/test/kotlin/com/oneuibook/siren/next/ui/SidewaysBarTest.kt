@@ -140,26 +140,28 @@ class SidewaysBarTest : SmallMotionRig() {
 
     private fun theCamerasHole() {
         val before = tag(TAG_AVATAR)!!
-        val title = textAt(str(com.oneuibook.siren.next.R.string.tab_home))
+        // (the page's own: a tab of the bar says the same word to a screen reader since 27.0102.1)
+        fun title() = textIn(str(com.oneuibook.siren.next.R.string.tab_home), LBox(0f, 0f, w / 2f, h))
+        val title = title()
         val bar = Dock.drawn!!.pill
         // the top of the phone at the left: the bar has its place, the page starts beside the hole
         insets(hole = 34f); settle(600)
         look(LBox(0f, 0f, w, h))
         assertEquals("the bar as it was", bar, Dock.drawn!!.pill)
         assertEquals("the pages' right edge as it was", before.r, tag(TAG_AVATAR)!!.r, 0.6f)
-        assertEquals("the page starts beside the hole", title!!.first + 34f, textAt(str(com.oneuibook.siren.next.R.string.tab_home))!!.first, 0.6f)
+        assertEquals("the page starts beside the hole", title!!.first + 34f, title()!!.first, 0.6f)
         assertEquals("the page's back under all of it", 0f, tag(TAG_BAR_BACK)!!.l, 0.01f); assertEquals(w, tag(TAG_BAR_BACK)!!.r, 0.01f)
         // the other way round: the bar beside the hole, the page beside the bar
         insets(holeR = 34f); settle(600)
         look(LBox(0f, 0f, w, h))
         assertEquals("the bar beside the hole", w - 42f, Dock.drawn!!.pill.r, 0.6f)
         assertEquals("the pages end with it", before.r - 34f, tag(TAG_AVATAR)!!.r, 0.6f)
-        assertEquals("the pages' left edge as it was", title, textAt(str(com.oneuibook.siren.next.R.string.tab_home)))
+        assertEquals("the pages' left edge as it was", title, title())
         val y = Dock.drawn!!.cellY(1f)
         press(w - 74f to y); settle(600); assertEquals("its tabs with it", NavTabs.tabOf(m.nav.places.value[1]), m.tab)
         press(w - 74f to Dock.drawn!!.cellY(0f)); settle(600)
         insets(); settle(600)
-        assertEquals(title, textAt(str(com.oneuibook.siren.next.R.string.tab_home)))
+        assertEquals(title, title())
     }
 
     // the player opens over it and closes again: the bar out to the right and back, frame by frame
