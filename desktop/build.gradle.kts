@@ -3,6 +3,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.jar.Manifest
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -217,19 +218,29 @@ fun classArchive(to: File) {
 }
 
 val OTHER_SYSTEMS = Regex("^com/sun/jna/(?!win32-x86-64/)[a-z0-9]+-[a-z0-9-]+/")
+/** The tables of Picnic, a signature scheme of Bouncy Castle's that was given up and that nothing here asks for: 1.2 MB of the download. */
+val PICNIC = Regex("^org/bouncycastle/pqc/legacy/picnic/lowmcL\\d\\.bin\\.properties$")
+/** What a jar was signed with, 0.7 MB in Bouncy Castle's with the sums in its manifest. Java asks a library's jar for none, and one written again without its tables is no longer the jar that was signed. */
+val SIGNATURE = Regex("^META-INF/[^/]+\\.(SF|RSA|DSA|EC)$")
 
 /**
  * [jar] written again with nothing in it pressed together: the zip around the folder then presses it as a whole, where a jar's
  * classes, each pressed by itself, share nothing. A third less to download, for 60 MB more on the disk.
  * JNA's own library for every other system stays out of the Windows app: 1.6 MB of the download that nothing there can load.
+ * [PICNIC] and [SIGNATURE] stay out too: GitHub takes no file over 100 MiB, and 27.0102.2 was 1.4 MB over it.
  */
 fun loosen(jar: File) {
     val loose = File(jar.path + ".new")
     ZipFile(jar).use { from ->
         ZipOutputStream(loose.outputStream().buffered()).use { to ->
+            val signed = from.entries().asSequence().any { SIGNATURE.matches(it.name) }
             for (e in from.entries()) {
-                if (windows && OTHER_SYSTEMS.containsMatchIn(e.name)) continue
-                val bytes = from.getInputStream(e).use { it.readBytes() }
+                if (windows && OTHER_SYSTEMS.containsMatchIn(e.name) || PICNIC.matches(e.name) || SIGNATURE.matches(e.name)) continue
+                var bytes = from.getInputStream(e).use { it.readBytes() }
+                // (what it says of the jar stays, the sums of each file go with the signature)
+                if (signed && e.name == "META-INF/MANIFEST.MF") bytes = ByteArrayOutputStream().also { m ->
+                    Manifest(bytes.inputStream()).apply { entries.clear() }.write(m)
+                }.toByteArray()
                 to.putNextEntry(ZipEntry(e.name).apply {
                     method = ZipEntry.STORED
                     size = bytes.size.toLong()
@@ -288,9 +299,10 @@ tasks.register<Sync>("handOver") {
     val java = javaToolchains.launcherFor(project.java.toolchain).map { it.metadata.installationPath }
     val out = layout.buildDirectory.dir("hand-over/Siren")
     dependsOn("createDistributable")
+    // (jvm.lib is for programs that are linked to Java, of no use here)
     // (left out of the folder, but the app's arguments are read from it: without this a build with others was taken for the last one)
     inputs.file(made.map { it.file("app/SirenPc.cfg") })
-    from(made) { exclude("SirenPc.exe", "app/SirenPc.cfg", "app/.jpackage.xml") }
+    from(made) { exclude("SirenPc.exe", "app/SirenPc.cfg", "app/.jpackage.xml", "runtime/lib/jvm.lib") }
     from(java.map { it.file("bin/javaw.exe") }) { into("runtime/bin") }
     from(tasks.named("licenses")) { into("licenses") }
     into(out)
