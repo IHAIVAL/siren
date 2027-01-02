@@ -82,7 +82,7 @@ class RouterRoutes(context: Context) : SystemRoutes {
     // (a system route's type numbers are AudioDeviceInfo's)
     private fun route(i: MediaRoute2Info): Outputs.Route? {
         val kind = LocalRoutes.kindOf(i.type) ?: return null
-        return Outputs.Route(0, if (kind == OutputDevice.Kind.THIS_PHONE) "" else i.name.toString().trim(), kind, i.id)
+        return Outputs.Route(0, if (kind == OutputDevice.Kind.THIS_PHONE) "" else i.name.toString().trim(), kind, i.id, LocalRoutes.formOf(i.type))
     }
 
     private companion object {

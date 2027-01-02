@@ -60,7 +60,7 @@ object CanvasFit {
      * a phone keep the whole file, bands and all, but for the bar-shaped ones ([toTitleLine], 3.8.2).
      */
     fun cropsBands(kind: WindowKind): Boolean = when (kind) {
-        WindowKind.UPRIGHT_SINGLE, WindowKind.WIDE_SINGLE, WindowKind.WIDE_SIDE, WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT -> true
+        WindowKind.UPRIGHT_SINGLE, WindowKind.WIDE_SINGLE, WindowKind.WIDE_SIDE, WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT, WindowKind.TABLET_WIDE -> true
         else -> false
     }
 
@@ -111,7 +111,7 @@ object CanvasFit {
 
     /** [SPLIT_ZOOM] on the windows with a split pane, for their column beside the lyrics ([ClipPlace.Rest.inColumn]), else 0. */
     fun splitZoom(kind: WindowKind): Float =
-        if (kind == WindowKind.FOLD_SPLIT || kind == WindowKind.TABLET_SPLIT) SPLIT_ZOOM else 0f
+        if (kind == WindowKind.FOLD_SPLIT || kind.tablet) SPLIT_ZOOM else 0f
 
     /**
      * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1, user 12-21 "가상의 선", "선을 여러개 두는 발상", card 12-22 00:02 KST "12% 안에서
@@ -391,7 +391,9 @@ object ClipPlace {
         val pl = r.plateau.offset(-o.l, -o.t)
         val here = CanvasFit.plateauIn(col, pl) != null
         val beside = splits && q.expand < 0.5f
-        val wide = beside && r.form.kind == Classic.Form.V4
+        // (12-27: but where the cover fills that pane from side to side it is a phone's, as the one column's: the tablet's own place)
+        val filled = col.w >= o.w - 1f && r.cover.w >= col.w - 1f
+        val wide = beside && r.form.kind == Classic.Form.V4 && !filled
         Rest(col, pl, wt, split = beside && !wide, wide = wide, inColumn = col.w < o.w - 1f, cover = r.cover.offset(-o.l, -o.t),
             lines = if (here) linesOf(r, pl, face, col.w) else emptyList(), title = if (here) titleLine(r, pl, face, col.w) else null)
     }
@@ -400,6 +402,16 @@ object ClipPlace {
     fun restsOf(p: com.oneuibook.siren.next.state.Progress, now: PlayerLayout, splits: Boolean, face: Boolean, ends: List<SplitShare.End>,
                 layout: (com.oneuibook.siren.next.state.Progress, SplitShare.End) -> PlayerLayout): List<Rest> =
         ends.flatMap { e -> restsOf(p, if (ends.size == 1) now else layout(p, e), splits, face) { q -> layout(q, e) }.map { it.of(e.weight) } }
+
+    /** The same on the way of a panel that widens the pane ([widened]): the player alone where it stood and with the panel at 2/3, as [Layout.compute] goes. */
+    fun restsOf(p: com.oneuibook.siren.next.state.Progress, now: PlayerLayout, splits: Boolean, face: Boolean, ends: () -> List<SplitShare.End>, widened: SplitShare.Widened?,
+                layout: (com.oneuibook.siren.next.state.Progress, SplitShare.End) -> PlayerLayout): List<Rest> {
+        val k = maxOf(p.lyrics, p.sheet)
+        if (widened == null || !widened.straight || k <= 0f || k >= 1f) return restsOf(p, now, splits, face, ends(), layout)
+        fun at(q: com.oneuibook.siren.next.state.Progress, share: Float, weight: Float) = SplitShare.End(share, null, weight).let { e ->
+            restsOf(q, layout(q, e), splits, face) { layout(it, e) }.map { it.of(weight) } }
+        return at(p.copy(lyrics = 0f, sheet = 0f), widened.from, 1f - k) + at(p.copy(lyrics = p.lyrics / k, sheet = p.sheet / k), widened.to, k)
+    }
 
     /**
      * 3.8.3 (user 12-22 17:56 KST "분할선 말인데 버튼 아래보단 그 아래요소와의 중앙점이 더 맞지 않나"): the last line, where a clip

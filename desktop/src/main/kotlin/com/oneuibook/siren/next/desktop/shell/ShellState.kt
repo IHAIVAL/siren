@@ -10,13 +10,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
+import com.oneuibook.siren.next.browse.Keeps
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.design.Curves
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.design.Way
-import com.oneuibook.siren.next.desktop.design.WindowGround
-import com.oneuibook.siren.next.desktop.screens.library.Keeps
+import com.oneuibook.siren.next.look.WindowGround
 import com.oneuibook.siren.next.desktop.screens.settings.AheadList
 import com.oneuibook.siren.next.desktop.screens.tour.AppTour
 import kotlin.math.roundToInt
@@ -99,8 +99,6 @@ internal class ShellState(private val prefs: SharedPreferences) {
     /** Counts the asks for the search field (Ctrl+K). */
     var searchAsked by mutableIntStateOf(0)
         private set
-    /** Counts the playlists made here, for the list of them to be read again. */
-    var made by mutableIntStateOf(0)
 
     /** The panel with [t] in it; shut where that is open already. */
     fun show(t: PanelTab) = open(if (panel == t) null else t)

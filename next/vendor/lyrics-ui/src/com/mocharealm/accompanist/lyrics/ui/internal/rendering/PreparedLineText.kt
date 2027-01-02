@@ -321,8 +321,9 @@ private fun PreparedLineContent(
                     )
                 ) {
                     // (Siren, 0.0.12 feedback A: the app puts its translation caption in this row (LyricsView), so the
-                    // sung-words lighting has to be here too; 0.0.10 lit only the translation row, which the app hides)
-                    drawCaption(layout, activeColor, captionK(playback, prepared, currentTimeProvider), lit = true)
+                    // sung-words lighting has to be here too; 0.0.10 lit only the translation row, which the app hides). Before its
+                    // line it is as dim as that (user 12-29; it was fully lit, brighter than the line over it)
+                    drawCaption(layout, activeColor, captionK(playback, prepared, currentTimeProvider), lit = captionDone(playback, prepared, currentTimeProvider))
                 }
             }
         }
@@ -355,13 +356,13 @@ private fun BandText(
     // (Siren, 2.0.1 b69 L4 (a): the line layers on screen, for the frame report)
     DisposableEffect(Unit) { LyricsHooks.lineLayers++; onDispose { LyricsHooks.lineLayers-- } }
     // (Siren, 2.0.1 L4 b: a measurement may draw the bands without their layers, or without glow)
-    val ownLayer = LyricsHooks.probe != LyricsHooks.PROBE_NO_LINE_LAYERS
+    val ownLayer = !LyricsHooks.out(LyricsHooks.PROBE_NO_LINE_LAYERS)
     Box(
         Modifier.fillMaxWidth()
             .height(with(density) { height.toDp() })
             .then(if (ownLayer) Modifier.graphicsLayer() else Modifier)
             .drawWithCache {
-                val glow = LyricsHooks.probe != LyricsHooks.PROBE_NO_GLOW && LyricsHooks.blurs
+                val glow = !LyricsHooks.out(LyricsHooks.PROBE_NO_GLOW) && LyricsHooks.blurs
                 val alignedGlows =
                     alignedLayers?.takeIf { glow && showAligned && it.hasGlow }?.let {
                         traceLyrics("Lyrics.layerCache") { RowGlowLayers(this, it) }
@@ -480,10 +481,20 @@ private fun BandRenderEnv.blend(blending: Boolean, reveal: Float, aligned: Boole
  */
 internal fun captionK(playback: LyricsPlaybackState, line: PreparedLine, now: () -> Int): Float {
     LyricsHooks.captionDraws++
-    if (!playback.line(line).captionSung.value || LyricsHooks.probe == LyricsHooks.PROBE_CAPTION_FROZEN) return 0f
+    if (!playback.line(line).captionSung.value || LyricsHooks.out(LyricsHooks.PROBE_CAPTION_FROZEN)) return 0f
     LyricsHooks.captionClockReads++
     return captionProgress(line.source, now())
 }
+
+/** (Siren) [line] has been sung: its caption is all lit, as its letters are. Read as [captionK] is: the clock only while it is sung. */
+internal fun captionDone(playback: LyricsPlaybackState, line: PreparedLine, now: () -> Int): Boolean {
+    val state = playback.line(line)
+    if (state.captionDue.value) return false
+    return !state.captionSung.value || now() > (line.source.syllables.lastOrNull()?.end ?: return true)
+}
+
+/** (Siren) When [line]'s caption begins to be lit: with its first letter. */
+internal fun captionStart(line: KaraokeLine): Int = line.syllables.firstOrNull()?.start ?: line.start
 
 /** (Siren) How much of [line] is sung at [t], by its letters (0 outside the line's time): the app's LyricsAcc.progress. */
 internal fun captionProgress(line: KaraokeLine, t: Int): Float {
@@ -501,7 +512,7 @@ internal fun captionProgress(line: KaraokeLine, t: Int): Float {
 
 /**
  * (Siren) One caption row (translation or phonetic): while its line is sung ([k] > 0) the sung part lit and the rest dim;
- * otherwise the whole caption dim, or fully lit when [lit] (the phonetic row as published).
+ * otherwise the whole caption dim, or fully lit when [lit] (the phonetic row once its line is over).
  */
 internal fun DrawScope.drawCaption(
     layout: androidx.compose.ui.text.TextLayoutResult,
@@ -513,9 +524,9 @@ internal fun DrawScope.drawCaption(
         drawText(layout, activeColor)
         return
     }
-    val dim = activeColor.copy(alpha = activeColor.alpha * FocusedRowUnlitAlpha)
+    val dim = activeColor.copy(alpha = activeColor.alpha * activeColor.unlit)
     // (Siren, b68 K2: a device measures the lines without the caption's lit part)
-    if (k <= 0f || LyricsHooks.probe == LyricsHooks.PROBE_NO_CAPTION_FILL) drawText(layout, dim)
+    if (k <= 0f || LyricsHooks.out(LyricsHooks.PROBE_NO_CAPTION_FILL)) drawText(layout, dim)
     else drawCaptionLit(layout, activeColor, dim, k)
 }
 

@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.oneuibook.siren.next.art.Clip
+import com.oneuibook.siren.next.playback.free
 
 /**
  * Whether the pages are under the player now (a phone's player over them, the split's player at full screen): a moving
@@ -71,7 +72,7 @@ object AlbumMotion {
                     }
                     override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {}
                     override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
-                        player.release(); shown = false; surface?.release(); surface = null; return true
+                        player.release(); shown = false; players.free(surface, st); surface = null; return false
                     }
                     override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
                 }

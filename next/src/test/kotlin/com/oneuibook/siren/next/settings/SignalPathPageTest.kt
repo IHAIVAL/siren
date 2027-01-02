@@ -188,6 +188,14 @@ class SignalPathPageTest {
         assertTrue("$t", act.getString(R.string.sig_wl_failed) in t && act.getString(R.string.sig_failed) in t && "요청 44.1kHz · 32bit, 열린 것 384kHz · 32bit" in t)
     }
 
+    /** docs/SOLOIST_PHONE_SIREN_PLAN.md 4.5 */
+    @Config(qualifiers = "ko-w411dp-h1500dp-420dpi")
+    @Test fun spotifysLosslessSound() = page("signal_path", lossless.copy(song = SignalFacts.Song.SPOTIFY, quality = Quality("FLAC", 0, 24, 44.1f),
+        came = SignalFacts.Opened(44_100, AudioFormat.ENCODING_PCM_FLOAT, 2)), "lossless_spotify") { act, t ->
+        assertTrue("$t", act.getString(R.string.wired_lossless) in t && "FLAC · 44.1kHz / 24bit" in t && act.getString(R.string.sig_wl_through) in t)
+        assertTrue("$t", t.none { "Soloist" in it })
+    }
+
     @Config(qualifiers = "en-w411dp-h1500dp-420dpi")
     @Test fun wiredLosslessInEnglish() = page("signal_path", lossless, "lossless_en") { _, t -> assertTrue("$t", "Wired lossless" in t && "Opened at 44.1kHz · 32bit" in t) }
 
@@ -211,6 +219,9 @@ class SignalPathPageTest {
             press(act, act.getString(R.string.bpa_dsp_section))
             assertEquals("its page still opens: other songs use it", Route.Settings("sound_dsp"), model.stack().last())
         }
+        WiredLossless.spotify(true)
+        page("sound", null, "sound_wired_spotify") { act, t -> assertTrue("$t", act.getString(R.string.wired_lossless_note_spotify) in t && act.getString(R.string.wired_lossless_note) !in t) }
+        WiredLossless.spotify(false)
         page("sound_dsp", null, "sound_wired_dsp") { _, t -> assertEquals("ReplayGain and balance", 2, t.count { it == off }) }
         page("playback", null, "sound_wired_playback") { _, t -> assertEquals("crossfade, fade and ReplayGain", 3, t.count { it == off }) }
         // the switch on and nothing plugged in: all is as ever

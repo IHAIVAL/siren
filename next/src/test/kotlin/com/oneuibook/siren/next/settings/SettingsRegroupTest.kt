@@ -312,4 +312,27 @@ class SettingsRegroupTest {
         ctl.pause().stop().destroy()
         ShadowLooper.idleMainLooper()
     }
+
+    /** User 12-28 14:10 KST "활성화는 토글로": the switch for the sidebar on an unfolded foldable, off at first, where there is such a screen, however it is held. */
+    @Test fun theFoldsSidebarIsASwitchOnTheBarsPage() {
+        val f = Fixtures("regroup_fold")
+        val win = androidx.compose.runtime.mutableStateOf(WindowSpec(873f, 750f))
+        val was = Looks.foldColumn
+        look(Looks.FOLD_COLUMN, false); f.model.prefs.edit().remove(Looks.FOLD_COLUMN).commit()
+        val ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup(); val act = ctl.get()
+        try {
+            act.setContent { CompositionLocalProvider(LocalPreviewHost provides PreviewHost(win.value, false)) { SettingsPage(f.model, actions, "navbar", androidx.compose.foundation.layout.PaddingValues()) } }
+            val s = Shown(act); s.settle()
+            val name = act.getString(R.string.fold_column)
+            assertTrue(name in s.texts()); assertTrue(act.getString(R.string.fold_column_note) in s.texts())
+            s.tap(name); assertTrue("on at once", Looks.foldColumn); assertTrue("and kept", f.model.prefs.getBoolean(Looks.FOLD_COLUMN, false))
+            s.tap(name); assertEquals(false, Looks.foldColumn); assertEquals(false, f.model.prefs.getBoolean(Looks.FOLD_COLUMN, true))
+            for ((w, there) in listOf(WindowSpec(704f, 933f) to true, WindowSpec(411f, 891f) to false, WindowSpec(1244f, 779f) to false, WindowSpec(905f, 369f) to false)) {
+                win.value = w; s.settle(); assertEquals("${w.w} x ${w.h}", there, name in s.texts())
+            }
+        } finally {
+            look(Looks.FOLD_COLUMN, was)
+            ctl.pause().stop().destroy(); ShadowLooper.idleMainLooper()
+        }
+    }
 }

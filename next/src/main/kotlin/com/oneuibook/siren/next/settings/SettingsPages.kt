@@ -90,21 +90,25 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         GIVE -> R.string.handover_give; TAKE -> R.string.handover_take; "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
         "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover; "look_text" -> R.string.set_text
-        "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check
-        "output_test" -> R.string.output_test; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "watch" -> com.oneuibook.siren.next.watch.Watch.title ?: R.string.tab_settings; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; "licenses" -> R.string.licenses; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
+        "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check; PAGE_LOSSLESS -> R.string.sol_title
+        "output_test" -> R.string.output_test; "buds_trial" -> R.string.buds_trial; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "watch" -> com.oneuibook.siren.next.watch.Watch.title ?: R.string.tab_settings; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; "licenses" -> R.string.licenses; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
     })
     // (3.7.0 S4: 플레이어 화면's preview, held still over the list or at its left; none while the player itself is beside)
     val preview = page == "look_player" && ctx.applicationContext is com.oneuibook.siren.next.SirenApp && LocalPreviewHost.current?.beside != true
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
-    val pageW = com.oneuibook.siren.next.browse.LocalPageW.current.takeIf { it > 0f } ?: conf.screenWidthDp.toFloat()
+    val pageOr: (Float) -> Float = { w -> if (w > 0f) w else conf.screenWidthDp.toFloat() }
     val pageH = com.oneuibook.siren.next.browse.LocalWin.current?.h ?: conf.screenHeightDp.toFloat()
     val license = remember(page) { if (page.startsWith(Licenses.PAGE)) page.removePrefix(Licenses.PAGE) else null }
     val text = remember(license) { license?.let { Licenses.pieces(ctx, it) } }
     // (3.19.0: the board of home's rows takes its cards along the page's list, and home itself stands beside it where there is room)
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    val home = if (page == "content" || page == "look_home") rememberHomeBoard(m, list, pageW, pageH) else null
+    val home = if (page == "content" || page == "look_home") rememberHomeBoard(m, list, com.oneuibook.siren.next.browse.byPageW { pageOr(it) }, pageH) else null
+    // (0 without a preview, so that nothing is composed for a width no preview goes by)
+    val pinned = preview || home?.wide == true
+    val band = com.oneuibook.siren.next.browse.byPageW { if (pinned) PlayerPreviewSize.band(pageOr(it), pageH) else 0f }
+    val column = com.oneuibook.siren.next.browse.byPageW { if (pinned) PlayerPreviewSize.column(pageOr(it)) else 0f }
     PageFrame(license?.let { Licenses.title(ctx, it) } ?: title, padding, state = list, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null,
-        pinTop = PlayerPreviewSize.band(pageW, pageH).dp, pinStart = PlayerPreviewSize.column(pageW).dp,
+        pinTop = band.dp, pinStart = column.dp,
         pin = if (preview) ({ PlayerPreview(Modifier.fillMaxSize()) }) else if (home?.wide == true) ({ HomePreview(m, a, home) }) else null) {
         if (text != null) licenseText(text)
         else item(key = page) {
@@ -126,6 +130,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "sound" -> SoundSettings(m)
                     "sound_dsp" -> SoundDspSettings(m)
                     "signal_path" -> SignalPathPage()
+                    PAGE_LOSSLESS -> LosslessPage(m)
                     "storage" -> Storage(m, a)
                     "lyrics" -> LyricsSettings(m, a)
                     "scrobble" -> ScrobbleSettings(m)
@@ -149,6 +154,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     // (music servers: docs/NETWORK_SOURCES_PLAN.md 10)
                     "net" -> NetSettings(m)
                     "output_test" -> OutputTestPage()
+                    "buds_trial" -> BudsTrialPage()
                     else -> if (page.startsWith(EDIT)) NetServerPage(m, page.removePrefix(EDIT)) else Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -228,6 +234,10 @@ private fun Main(m: BrowseModel) {
             var alone by remember { mutableStateOf(car.alone) }
             Toggle(BIcon.DEVICE, stringResource(R.string.car_alone), alone) { alone = it; car.alone = it }
         }
+        // (01-02, "갤럭시 버즈 루프": which sign of a silent Siren pulls the Buds over, one at a time)
+        if (BuildConfig.TEST_APP) GroupRow(stringResource(R.string.buds_trial), BIcon.HEADPHONES, onClick = { go("buds_trial") })
+        // (docs/SOLOIST_PHONE_SIREN_PLAN.md 8.1: does a Linux program run here; the release build has nothing of it)
+        if (BuildConfig.TEST_APP) LinuxCheckRow()
         // (12-25, battery: the hidden Spotify player rests while nothing plays on it; to be tried on the phone first)
         if (BuildConfig.TEST_APP) {
             val prefs = m.prefs
@@ -251,6 +261,25 @@ private fun Main(m: BrowseModel) {
                 com.oneuibook.siren.next.ci.LyricsProbe.autoDone.value = false
                 runCatching { ctx.startActivity(Intent.createChooser(send, name)) }
             })
+            // (docs/STUTTER_ROUND5_PLAN.md W5: the lyrics opened and closed by the app itself, one thing of the picture left out at
+            // a time, some 3 minutes; the record above then has a line for each. Test builds only)
+            if (BuildConfig.TEST_APP) (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.let { app ->
+                val trial = com.oneuibook.siren.next.ci.WayTrial
+                val can = app.lyrics.lyrics.collectAsState().value.let { trial.ready(app) }
+                GroupRow(stringResource(R.string.way_trial), BIcon.WAVE, stringResource(when {
+                    trial.endedWhole == com.oneuibook.siren.next.ci.WayTrial.End.DONE -> R.string.way_trial_done
+                    trial.endedWhole == com.oneuibook.siren.next.ci.WayTrial.End.STOPPED -> R.string.way_trial_stopped
+                    can -> R.string.way_trial_idle
+                    else -> R.string.way_trial_none
+                }), { if (trial.ready(app) && com.oneuibook.siren.next.ci.GraphicsCheck.now == com.oneuibook.siren.next.ci.GraphicsCheck.Now.IDLE) trial.start() })
+                // (docs/PROGRESS.md "그래픽 확인": the graphics room compared with and without, in a process begun anew, then Vulkan opened in one of its own)
+                val check = com.oneuibook.siren.next.ci.GraphicsCheck
+                GroupRow(stringResource(R.string.graphics_check), BIcon.WAVE, stringResource(when {
+                    check.now != com.oneuibook.siren.next.ci.GraphicsCheck.Now.IDLE -> R.string.graphics_check_now
+                    check.done -> R.string.way_trial_done
+                    else -> R.string.graphics_check_idle
+                }), { check.press(app) })
+            }
             // (3.15.0, number 3 of the ideas of 12-23: one of the player's suspects off at a time; each movement's line in
             // the record says without what it was made, so one record compares them. All back once it is shared)
             com.oneuibook.siren.next.look.Without.entries.forEach { w ->
@@ -504,7 +533,7 @@ private fun Appearance(m: BrowseModel) {
 /** 바탕 and 진하기 (user's card 12-26, [Ground]); was the album wash's switch among 홈·탐색 화면 (user 12-01). */
 @Composable
 private fun Grounds(m: BrowseModel) {
-    val names = mapOf(Ground.COLOUR to R.string.ground_colour, Ground.NONE to R.string.ground_none)
+    val names = mapOf(Ground.PICTURE to R.string.ground_picture, Ground.COLOUR to R.string.ground_colour, Ground.NONE to R.string.ground_none)
     Group(stringResource(R.string.ground)) {
         names.entries.forEachIndexed { i, (g, name) -> if (i > 0) GroupSeparator(); Option(stringResource(name), g == Ground.now) { Ground.set(m.prefs, g) } }
     }
@@ -587,6 +616,11 @@ private fun NavBar(m: BrowseModel) {
         Toggle(BIcon.LIST, stringResource(R.string.nav_names), Looks.navNames) { Looks.set(m.prefs, Looks.NAV_NAMES, it) }
     }
     Caption(stringResource(R.string.nav_collapse_note))
+    // (user 12-28 14:10 KST "활성화는 토글로": asked where there is such a screen)
+    if (LocalPreviewHost.current?.win?.let(com.oneuibook.siren.next.layout.LibraryColumn::offered) == true) {
+        Group(null) { Toggle(BIcon.COLUMN, stringResource(R.string.fold_column), Looks.foldColumn) { Looks.set(m.prefs, Looks.FOLD_COLUMN, it) } }
+        Caption(stringResource(R.string.fold_column_note))
+    }
     Group(stringResource(R.string.nav_side)) {
         Option(stringResource(R.string.nav_side_left), left) { nav.setSearchLeft(true) }
         GroupSeparator()
@@ -762,8 +796,11 @@ private fun PlayerLook(m: BrowseModel) {
     }
     // (user 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로": off as it was)
     var panelExpand by remember { mutableStateOf(Looks.panelExpand) }
-    Group(null) { Toggle(BIcon.SIDEBAR, stringResource(R.string.panel_expand), panelExpand) { panelExpand = it; Looks.set(m.prefs, Looks.PANEL_EXPAND, it) } }
-    Caption(stringResource(R.string.panel_expand_note))
+    // (a tablet as wide as the library's column needs has no player beside the pages to widen; what is set stays)
+    if (com.oneuibook.siren.next.browse.LocalWin.current?.let { com.oneuibook.siren.next.layout.LibraryColumn.fits(it.w, it.h, it.sides) } != true) {
+        Group(null) { Toggle(BIcon.SIDEBAR, stringResource(R.string.panel_expand), panelExpand) { panelExpand = it; Looks.set(m.prefs, Looks.PANEL_EXPAND, it) } }
+        Caption(stringResource(R.string.panel_expand_note))
+    }
     // (3.16.0, docs/UNIFIED_GAPS_PLAN.md 5.3: on, also for those who are not signed in there)
     var infoYtm by remember { mutableStateOf(Looks.infoYtm) }
     Group(null) { Toggle(BIcon.INFO, stringResource(R.string.info_ytm), infoYtm) { infoYtm = it; Looks.set(m.prefs, Looks.INFO_YTM, it) } }

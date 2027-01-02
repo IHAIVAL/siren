@@ -7,22 +7,23 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The PC's layout 3: the plateau in one row, and the player that grows out of it over the whole window. */
+/** The plateau in one row, along a tablet's foot, and the player that grows out of it over the whole window. */
 class LineRowTest {
-    private fun row(w: Float) = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H))
+    private fun row(w: Float, times: Float = PlateauRows.LINE_TIMES) = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times))
     private val buttons = listOf(Part.ACTIONS, Part.MORE, Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT, Part.WORDS, Part.QUEUE, Part.DEVICE)
 
     /** From the narrowest window with a row to a wide one: nothing over anything else, nothing out of the row. */
     @Test fun `everything on the row has its own place`() {
-        for (w in 824..1904 step 8) {
-            val r = row(w.toFloat())
+        for (times in listOf(27f, 34f, 48f)) for (w in 824..1904 step 8) {
+            val r = row(w.toFloat(), times)
             assertEquals(PlateauRows.LINE_H, r.height, 0f)
             // (the bar's touch reaches up to the buttons over it, and a name's box over its letters: by what is drawn)
             val shown = r.items.filter { it.value.alpha > 0f }.mapValues { (p, i) ->
-                val half = when (p) { Part.BAR -> 2f; Part.TITLE, Part.ARTIST -> i.sp * 0.6f; else -> i.box.h / 2f }
-                Box(i.box.l, i.box.cy - half, i.box.r, i.box.cy + half)
+                val half = when (p) { Part.BAR -> 10f; Part.VOLUME -> 9f; Part.TITLE, Part.ARTIST, Part.ELAPSED, Part.REMAIN, Part.QUALITY -> i.sp * 0.6f; Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE -> PlateauRows.LINE_GLYPH / 2f; Part.COVER -> i.box.h / 2f; else -> i.sp * 0.4f }
+                val cy = i.box.cy - if (p == Part.VOLUME) PlateauRows.volumeUp(w.toFloat()) else 0f
+                Box(i.box.l, cy - half, i.box.r, cy + half)
             }
-            for (p in buttons + listOf(Part.COVER, Part.TITLE, Part.ARTIST, Part.BAR, Part.ELAPSED, Part.REMAIN)) assertTrue("$w: no $p", p in shown)
+            for (p in buttons + listOf(Part.COVER, Part.TITLE, Part.ARTIST, Part.BAR, Part.ELAPSED, Part.REMAIN, Part.VOLUME)) assertTrue("$w: no $p", p in shown)
             for ((p, b) in shown) assertTrue("$w: $p $b", b.l >= 0f && b.r <= w && b.t >= 0f && b.b <= r.height && b.w > 0f)
             val all = shown.toList()
             for (i in all.indices) for (j in i + 1 until all.size) {
@@ -34,18 +35,21 @@ class LineRowTest {
     }
 
     @Test fun `every button takes a finger, and the names keep their room`() {
-        for (w in 824..1904 step 8) {
-            val r = row(w.toFloat())
-            for (p in buttons) assertTrue("$w: $p", r[p].box.w >= 43.99f && r[p].box.h >= 43.99f)
-            assertTrue("$w", r[Part.TITLE].box.w >= PlateauRows.LINE_NAMES)
+        for (times in listOf(27f, 34f, 48f)) for (w in 824..1904 step 8) {
+            val r = row(w.toFloat(), times)
+            for (p in buttons) assertTrue("$w: $p", r[p].box.w >= 47.99f && r[p].box.h >= 47.99f)
+            // (12-29 260dp from 896 on: less since the five are larger, over the seek bar's middle; what is longer flows)
+            assertTrue("$w: ${r[Part.TITLE].box.w}", r[Part.TITLE].box.w >= if (w >= 896) 235f else 200f)
         }
     }
 
-    /** On the user's PC (1280 wide) the volume and "FLAC 24bit/44.1kHz" both have their room. */
-    @Test fun `the volume and the quality both show at 1280`() {
-        val r = row(1264f)
-        assertTrue(r[Part.VOLUME].alpha == 1f && r[Part.VOLUME].box.w >= PlateauRows.LINE_VOLUME_MIN)
-        assertTrue("${r[Part.QUALITY].box.w}", r[Part.QUALITY].alpha == 1f && r[Part.QUALITY].box.w >= 128f)
+    /** Every width has the volume (user 12-28 "볼륨바를 오른쪽"; from 12-27 to then a tablet's row had none) and "FLAC 24bit/44.1kHz". */
+    @Test fun `the volume and the quality both show`() {
+        for (times in listOf(27f, 34f, 48f)) for (w in 824..1904 step 8) {
+            val r = row(w.toFloat(), times)
+            assertTrue("$w: ${r[Part.VOLUME].box}", r[Part.VOLUME].alpha == 1f && r[Part.VOLUME].box.w >= 200f)
+            assertTrue("$w: ${r[Part.QUALITY].box.w}", r[Part.QUALITY].alpha == 1f && r[Part.QUALITY].box.w >= 128f && r[Part.QUALITY].box.r <= r[Part.SHUFFLE].box.l)
+        }
     }
 
     /** The other forms know nothing of the row's own parts. */

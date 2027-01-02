@@ -26,13 +26,17 @@ import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.BrowseMode
 import com.oneuibook.siren.next.browse.Chip
-import com.oneuibook.siren.next.desktop.design.CoverCard
+import com.oneuibook.siren.next.browse.Keeps
+import com.oneuibook.siren.next.browse.KeptItem
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.browse.UnifiedPages
 import com.oneuibook.siren.next.browse.YtmNothing
 import com.oneuibook.siren.next.browse.failedText
+import com.oneuibook.siren.next.browse.newPlaylist
+import com.oneuibook.siren.next.browse.rememberKept
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.design.CardBones
+import com.oneuibook.siren.next.desktop.design.CoverCard
 import com.oneuibook.siren.next.desktop.design.Note
 import com.oneuibook.siren.next.desktop.design.PageTitle
 import com.oneuibook.siren.next.desktop.design.ScrollPage
@@ -55,7 +59,7 @@ import com.oneuibook.siren.next.state.Source
 internal fun LibraryScreen(app: PcApp, a: BrowseActions, kind: String, mode: BrowseMode, w: Float) {
     val m = app.browse
     val list = rememberLazyListState()
-    val kept = rememberKept(app, kind, mode, list)
+    val kept = rememberKept(m, kind, mode, { list })
     var chip by rememberSaveable(kind) { mutableStateOf("") }
     val rows = remember(kept.rows, chip) { kept.rows?.filter { it.of(chip) } }
     val own by app.folders.state.collectAsState()
@@ -63,7 +67,7 @@ internal fun LibraryScreen(app: PcApp, a: BrowseActions, kind: String, mode: Bro
     ScrollPage(list) {
         item(key = "title") {
             PageTitle(stringResource(R.string.tab_library)) {
-                if (kind == Keeps.PLAYLISTS) WordButton(stringResource(R.string.upl_create), icon = BIcon.PLUS, main = true) { newPlaylist(app) }
+                if (kind == Keeps.PLAYLISTS) WordButton(stringResource(R.string.upl_create), icon = BIcon.PLUS, main = true) { newPlaylist(app.browse) }
             }
         }
         item(key = "kinds") {

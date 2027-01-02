@@ -132,8 +132,7 @@ object CardLook {
     }
 
     /**
-     * [g] as a bitmap. Main thread only, as everything that draws a glyph: [Glyphs] draws with one paint and path of
-     * its own, the player's (a card drawn on another thread while the player draws its buttons spoils both).
+     * [g] as a bitmap. Any thread ([Glyphs] lets one thread draw at a time).
      */
     fun glyph(g: Glyph, px: Int, color: Int): Bitmap = keep(listOf("glyph", g, px, color)) {
         val b = Bitmap.createBitmap(maxOf(1, px), maxOf(1, px), Bitmap.Config.ARGB_8888)
@@ -145,7 +144,7 @@ object CardLook {
      * The pictures drawn for the widgets, kept a while (plan 10.4 가, 12-20): each update is now a whole drawing with a
      * look for every size ([WidgetShape.KEYS]), sent every 1–5 s while a song plays. One picture object serves every
      * look that has it (a RemoteViews carries each bitmap object once) and is not drawn again for the next update.
-     * Keyed by what it is drawn from (a cover by its object). Main thread, as [glyph].
+     * Keyed by what it is drawn from (a cover by its object). Any thread: of two that make the same one, the first stays.
      */
     private const val KEPT = 48
     private val kept = object : LinkedHashMap<Any, Bitmap>(KEPT, 0.75f, true) {
@@ -153,7 +152,7 @@ object CardLook {
     }
 
     private fun keep(key: Any, make: () -> Bitmap): Bitmap =
-        synchronized(kept) { kept[key] } ?: make().also { b -> synchronized(kept) { kept[key] = b } }
+        synchronized(kept) { kept[key] } ?: make().let { b -> synchronized(kept) { kept[key] ?: b.also { kept[key] = it } } }
 
     /**
      * A button's backing (plan H, 12-19): behind the glyph a squircle ([WidgetStyle.Backing] shape 1) or a circle (2) of

@@ -14,14 +14,13 @@ import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.output.DeviceForm
 import com.oneuibook.siren.next.output.of
 import com.oneuibook.siren.next.spotify.DeviceNames
-import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 import com.oneuibook.siren.next.spotify.localDeviceName
 
 /** The phone's (and tablet's) own part of Siren 링크. */
 private class PhoneLink(private val app: SirenApp) : LinkHost {
     override val spotify get() = app.spotify
-    override val spotifyDevice get() = SpotifyWebDevice.deviceId.orEmpty()
-    override val spotifyName get() = SpotifyWebDevice.connectName
+    override val spotifyDevice get() = app.spotify.ownId.orEmpty()
+    override val spotifyName get() = app.spotify.ownName
     override val awake get() = app.dormant.awake
     override val onScreen get() = app.onScreen
     override val listens get() = true

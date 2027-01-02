@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
+import com.oneuibook.siren.next.state.OutputDevice
 import java.util.Locale
 
 /**
@@ -87,10 +88,13 @@ object AudioInfo {
         runCatching {
             val am = c.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return s
             var usb: AudioDeviceInfo? = null; var bt: AudioDeviceInfo? = null; var wired: AudioDeviceInfo? = null
-            for (d in am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) if (now == null || LocalRoutes.kindOf(d.type) == now.kind) when (d.type) {
-                AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> if (usb == null) usb = d
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET -> if (bt == null) bt = d
-                AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> if (wired == null) wired = d
+            for (d in am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) LocalRoutes.kindOf(d).let { k ->
+                if (now == null || k == now.kind) when (k) {
+                    OutputDevice.Kind.USB -> if (usb == null) usb = d
+                    OutputDevice.Kind.BLUETOOTH -> if (bt == null) bt = d
+                    OutputDevice.Kind.WIRED -> if (wired == null) wired = d
+                    else -> {}
+                }
             }
             when {
                 usb != null -> {
@@ -106,13 +110,17 @@ object AudioInfo {
         return s
     }
 
+    private val LE_AUDIO = setOf(AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_BLE_BROADCAST, AudioDeviceInfo.TYPE_BLE_HEARING_AID)
+
     private fun fillBluetooth(c: Context, s: OutputSpec, d: AudioDeviceInfo, am: AudioManager) {
         s.external = true
         s.isBt = true
         val productName = d.productName?.toString().orEmpty().trim()
         s.deviceName = productName.ifEmpty { "Bluetooth" }
-        val ble = d.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+        val ble = d.type in LE_AUDIO
         s.codec = if (ble) "LC3" else ""
+        // (what is asked below is of A2DP devices: another one may be connected beside this)
+        if (d.type != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP && d.type != AudioDeviceInfo.TYPE_BLE_HEADSET) return
         if (!btAllowed(c)) { if (!ble) s.codec = ""; return }
         // 1) the real device name / alias
         val dev = findConnectedA2dpDevice(c)

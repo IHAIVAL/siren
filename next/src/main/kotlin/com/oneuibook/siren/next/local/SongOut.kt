@@ -22,8 +22,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Where the on-device songs sound: the core mixes them ([SoundEngine]) and a thread of its own keeps one AudioTrack filled
- * with that. The track has the songs' own rate and is opened again when it changes; it stands still while nothing plays.
+ * Where the on-device songs sound, and Spotify's that come through [PipeVoice]: the core mixes them ([SoundEngine]) and a
+ * thread of its own keeps one AudioTrack filled with that. The track has the songs' own rate and is opened again when it changes; it stands still while nothing plays.
  * Every song goes through the same audio session, so the phone's equalizer takes them all; only in [WiredLossless]' mode the
  * track has one of its own that no equalizer is told of.
  */
@@ -73,7 +73,7 @@ object SongOut {
     private var change = false
     /** Something [WiredLossless] goes by may have changed. */
     private var again = false
-    /** The last song started is one of the user's own, a file or a music server's. */
+    /** The last song started is one of the user's own, a file or a music server's, or came through [PipeVoice]. */
     private var own = false
     private var last: SoundVoice? = null
     /** The track's first frames are silence, not the engine's: how many, and how many of them it has not taken yet. */
@@ -84,6 +84,9 @@ object SongOut {
     /** The engine's frame from which on nothing plays; -1: something does. */
     private var quietFrom = -1L
     private var underruns = 0
+    /** The same of all tracks so far (for the user's copy of the state). */
+    @Volatile var breaks = 0
+        private set
     /** Counts the tracks opened. */
     private var turn = 0
     /** The track was opened in [WiredLossless]' mode. */
@@ -107,9 +110,12 @@ object SongOut {
     /** The session of the wired lossless mode's tracks: told to no equalizer. */
     private val alone: Int by lazy { (app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).generateAudioSessionId() }
 
-    /** [voice] plays from here on; the output runs. [own]: a song of the user's own ([WiredLossless]). */
-    internal fun play(voice: SoundVoice, own: Boolean): Unit = synchronized(lock) {
-        if (own != this.own || (voice !== last && WiredLossless.next())) again = true
+    /**
+     * [voice] plays from here on; the output runs. [own]: one of the songs [WiredLossless] is for, the user's own or
+     * [PipeVoice]'s; [look]: whether it is may have changed since the last one.
+     */
+    internal fun play(voice: SoundVoice, own: Boolean, look: Boolean = false): Unit = synchronized(lock) {
+        if (look || own != this.own || (voice !== last && WiredLossless.next())) again = true
         this.own = own
         last = voice
         if (heldFor != null && heldFor !== voice) forget()
@@ -259,7 +265,7 @@ object SongOut {
         head(t)
         measure(t)
         val short = t.underrunCount
-        if (short > underruns) { underruns = short; if (written > rate) t.bufferSizeInFrames = t.bufferSizeInFrames * 3 / 2 }
+        if (short > underruns) { breaks += short - underruns; underruns = short; if (written > rate) t.bufferSizeInFrames = t.bufferSizeInFrames * 3 / 2 }
         if (nextRate > 0) {
             // (the frames of the old rate first; silence behind them keeps the track going to the last)
             if (heardNow() - base < changeBy - lead) { silence(t); return }

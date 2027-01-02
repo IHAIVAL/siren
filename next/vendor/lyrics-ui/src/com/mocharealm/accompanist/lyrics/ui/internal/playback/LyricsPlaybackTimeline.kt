@@ -3,6 +3,7 @@ package com.mocharealm.accompanist.lyrics.ui.internal.playback
 import androidx.compose.runtime.mutableStateOf
 import com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
+import com.mocharealm.accompanist.lyrics.ui.internal.rendering.captionStart
 import com.mocharealm.accompanist.lyrics.ui.preparation.PreparedLine
 import com.mocharealm.accompanist.lyrics.ui.preparation.PreparedLyrics
 import com.mocharealm.accompanist.lyrics.ui.preparation.PreparedRow
@@ -49,6 +50,7 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
     private val activeRows: List<List<PreparedRow>>
     private val endingRows: List<List<PreparedRow>>
     private val staticRows: List<List<PreparedRow>>
+    private val allLines = prepared.allLines
     private val allRows = prepared.allLines.flatMap { it.rows }
     private var previousRows: List<PreparedRow> = emptyList()
     private val cursor: BoundaryCursor
@@ -239,6 +241,8 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
             for (line in sungCaptions) if (line !in now) state.line(line).captionSung.value = false
             for (line in now) state.line(line).captionSung.value = true
             sungCaptions = now
+            // (every line: a short one may begin and end between two of these)
+            for (line in allLines) state.line(line).captionDue.value = time < captionStart(line.source)
         }
         previousTime = time
         initialized = true

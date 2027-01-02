@@ -161,7 +161,7 @@ class CanvasFitTest {
         assertEquals(CanvasFit.placed(main, 720, 1280, 0, 0, crops = false).pic, CanvasFit.placed(main, 720, 1280, 0, 0, crops = true).pic)
         assertFalse(CanvasFit.placed(main, 720, 1280, 0, 0, crops = true).cropped)
         for (k in WindowKind.entries) assertEquals(k.name, k in setOf(WindowKind.UPRIGHT_SINGLE, WindowKind.WIDE_SINGLE, WindowKind.WIDE_SIDE,
-            WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT), CanvasFit.cropsBands(k))
+            WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT, WindowKind.TABLET_WIDE), CanvasFit.cropsBands(k))
     }
 
     /**
@@ -215,6 +215,6 @@ class CanvasFitTest {
         // (a clip without bands, and the windows with no split pane: as they were)
         assertEquals(CanvasFit.toLines(stage, 720, 1280, listOf(low.t, low.b)), pane(low, 0))
         for (k in WindowKind.entries) assertEquals(k.name,
-            if (k == WindowKind.FOLD_SPLIT || k == WindowKind.TABLET_SPLIT) CanvasFit.SPLIT_ZOOM else 0f, CanvasFit.splitZoom(k), 0f)
+            if (k == WindowKind.FOLD_SPLIT || k.tablet) CanvasFit.SPLIT_ZOOM else 0f, CanvasFit.splitZoom(k), 0f)
     }
 }

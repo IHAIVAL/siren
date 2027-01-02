@@ -42,6 +42,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -101,8 +102,19 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     private fun secret(): ByteArray? =
         SecureVault.get(prefs, PREF_SECRET)?.let { runCatching { Base64.decode(it, Base64.NO_WRAP) }.getOrNull() }?.takeIf { it.isNotEmpty() }
             ?: code()?.toByteArray()
-    /** In a group: made here or paired with another device. */
-    fun paired(): Boolean = secret() != null
+    /** The two kept values, sealed as they lie there, that [paired] last found a group in (never what is in them). */
+    @Volatile private var pairedBy: Pair<String?, String?>? = null
+    /**
+     * In a group: made here or paired with another device. The settings' first page asks on every drawing and the link each time the app
+     * comes to the front, and opening the secret goes through the Keystore (docs/STUTTER_ROUND5_PLAN.md W3): values it was found in once
+     * are not opened again.
+     */
+    fun paired(): Boolean {
+        val kept = prefs.getString(PREF_SECRET, null) to prefs.getString(PREF_CODE, null)
+        if (kept == pairedBy) return true
+        if (kept.first == null && kept.second == null) return false
+        return (secret() != null).also { if (it) pairedBy = kept }
+    }
     fun name(): String = prefs.getString(PREF_NAME, null)?.takeIf { it.isNotBlank() } ?: host.name()
     /** What went wrong on the network last, for the settings page and the self test ("" fine). */
     val problem: String get() = core.now().problem
@@ -178,7 +190,8 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         app.net.lendFrom(core)
         scope.launch { app.store.state.collect { core.stateChanged(); showTold() } }
         scope.launch { peerFlow.collect { showTold() } }
-        wake()
+        // (the first answer to [paired] is opened off the screen's thread, before anything asks for it there)
+        scope.launch { withContext(Dispatchers.Default) { paired() }; wake() }
     }
 
     private val told = ToldQuality()
@@ -233,7 +246,9 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     override fun parcelsSeen() = core.parcelsSeen()
 
     /** What the device whose song [s] is, is called. */
-    fun lenderName(s: LocalSong): String? = s.lender?.let { id -> peers.value.firstOrNull { it.id == id }?.name ?: lent.nameOf(id) }
+    fun lenderName(s: LocalSong): String? = s.lender?.let { id ->
+        peers.value.firstOrNull { it.id == id }?.name ?: lent.nameOf(id) ?: known.all.value.firstOrNull { it.id == id }?.name
+    }
 
     /** [s] can't be had: its device is not in reach. True: said; false: it is no other device's song. */
     fun sayAway(s: LocalSong): Boolean {
@@ -310,6 +325,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         override fun say(n: LinkNote) = say(when (n) {
             is LinkNote.HandFailed -> app.getString(R.string.link_hand_failed, n.name)
             LinkNote.NothingPlayable -> app.getString(R.string.link_nothing_playable)
+            is LinkNote.Missing -> app.getString(R.string.link_songs_missing, n.songs.toInt())
             is LinkNote.Lost -> app.getString(R.string.link_lost, n.name)
             is LinkNote.Parcel -> wordsOf(app, n.parcel)
         })
@@ -323,7 +339,11 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             val spoke = peerFlow.value != n.peers
             peerFlow.value = n.peers
             if (spoke) host.spotify.ownerSpoke()
-            if (before != after) app.net.lendersChanged((after - before).isNotEmpty())
+            if (before != after) {
+                app.net.lendersChanged((after - before).isNotEmpty())
+                // (the song made ready to follow was the next that could be had before)
+                main.post { app.local.queueChanged() }
+            }
             runningFlow.value = n.running
             pairingFlow.value = n.pairing
             handover.told(n.passing, n.taking)

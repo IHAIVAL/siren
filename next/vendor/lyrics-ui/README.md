@@ -73,3 +73,10 @@ Changes made here (Siren, 12-06):
   out. The app's plateau and with it that place move on every frame of the page's coming and going, and each of them had
   composed the whole page anew; the list's padding (`MovingPadding` in `KaraokeLyricsView.kt`) reads it in measure alone.
   The published anchors are as they were.
+- 12-27 (docs/STUTTER_ROUND5_PLAN.md §10-4): `KaraokeLyricsView(strength)`: how strongly the view is shown, read as it is drawn, on the
+  viewport's one layer (`lyricsViewportEffects`), or on a layer of its own where the viewport has none.
+- 12-27 (docs/STUTTER_ROUND5_PLAN.md W5): `LyricsHooks.off`: what the app's own diagnosis of the lyrics' way switches off beside `probe`, several
+  at a time (a bit for each number); `LyricsHooks.out(what)` is asked wherever `probe` was, and `OFF_LINES` and `OFF_LINE_CLIP` are new, in `off` alone.
+  Nothing is off but while that diagnosis runs.
+- 12-27: `stateForAll` (`LyricsHooks.kt`): the switches' Compose state is made so that a composition under way can read it when another thread was
+  the first to ask for it (it ended the app: "Reading a state that was created after the snapshot was taken").

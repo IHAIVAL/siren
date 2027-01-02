@@ -53,6 +53,8 @@ class MyCoverArtTest {
         val art = store.ready.value.getValue(a)
         assertEquals(Color.BLUE, art.cover.getPixel(32, 32))
         assertTrue(built.toString(), built.isNotEmpty() && built.all { it == "wide 160x90" })
+        // (12-28: and the player has the whole of it to show where there is the room)
+        assertEquals(wide, art.wide)
         // (a square or tall one's: the cover; each crop has an address of its own, so no sheet of another is read)
         built.clear()
         store.artOf = { "file:///data/covers/my_4567.jpg?v=4567" }

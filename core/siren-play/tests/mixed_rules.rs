@@ -123,6 +123,9 @@ struct App {
     /// Name-only stand-ins asked about; with `hold_ask` the answer waits here, else it is yes at once.
     asks: Vec<Ask>,
     asked: i32,
+    /// The songs looked for on Spotify, and those said to be passed over.
+    searched: Vec<String>,
+    passed: Vec<String>,
     hold_ask: bool,
     /// A song seen to end waits here until the test lets it.
     hold_end: bool,
@@ -157,6 +160,8 @@ impl App {
             held: None,
             asks: Vec::new(),
             asked: 0,
+            searched: Vec::new(),
+            passed: Vec::new(),
             hold_ask: false,
             hold_end: false,
             ends: Vec::new(),
@@ -181,6 +186,7 @@ impl App {
                 Do::PlaySpotify { uri, from_ms: 0, .. } => self.log.push(uri),
                 Do::PlaySpotify { uri, from_ms, .. } => self.log.push(format!("{uri}@{from_ms}")),
                 Do::FindOnSpotify { entry, generation } => {
+                    self.searched.push(entry.id.clone());
                     let answer = (entry, generation, self.w.spotify_same.clone());
                     match &mut self.held {
                         Some(h) => h.push(answer),
@@ -203,6 +209,7 @@ impl App {
                 Do::Keep(saved) => self.kept = saved,
                 Do::ShowPaused(e) => self.shown.push(e.uri.clone()),
                 Do::Say(n) => self.said.push(n),
+                Do::PassedOver(e) => self.passed.push(e.id.clone()),
                 Do::Seek(ms) => self.log.push(format!("seek:{ms}")),
                 Do::Stopped => self.stops += 1,
                 Do::Later(g) if self.hold_end => self.ends.push(g),
@@ -855,4 +862,128 @@ fn a_waiting_queue_is_put_away_when_another_song_plays_and_play_then_does_not_st
     );
     assert!(!c.resume());
     assert!(c.log.is_empty());
+}
+
+/// The file `n` of another of the user's devices, as the queue handed over from there has it.
+fn lent(n: i32) -> Entry {
+    let id = format!("net.link.tab.{n}");
+    entry("local", &id, &format!("net:link.tab.{n}"), &format!("Lent {n}"), "A")
+}
+
+/// Plays `songs` from the first; the tablet whose files the lent ones are is away.
+fn without_the_tablet(songs: Vec<Entry>) -> App {
+    let mut a = App::new();
+    a.w.gone = songs
+        .iter()
+        .filter(|e| e.id.contains("link"))
+        .map(|e| e.id.clone())
+        .collect();
+    a.play(&playlist("p1", "Mix", songs), 0, false);
+    a
+}
+
+#[test]
+fn files_of_a_device_that_is_away_are_passed_over_and_said_once() {
+    let mut a = without_the_tablet(vec![s1(), lent(1), lent(2), s3(), lent(3), l2()]);
+    assert_eq!(a.ids().len(), 6, "they keep their places");
+    a.next();
+    assert_eq!((a.last(), a.q.index()), ("spotify:track:sp3", 3));
+    assert_eq!(a.passed, ["net.link.tab.1"]);
+    assert!(a.ended());
+    assert_eq!((a.last(), a.q.index()), ("local:22@upl:p1/Mix", 5));
+    assert_eq!(a.passed, ["net.link.tab.1", "net.link.tab.3"]);
+    a.prev();
+    assert_eq!((a.last(), a.q.index()), ("spotify:track:sp3", 3), "back over them too");
+    assert!(a.said.is_empty(), "{:?}", a.said);
+
+    // it is back: each plays in its turn
+    a.w.gone.clear();
+    a.prev();
+    assert_eq!((a.last(), a.q.index()), ("local:net.link.tab.2@upl:p1/Mix", 2));
+}
+
+#[test]
+fn with_only_such_songs_left_the_queue_stays_on_the_one_that_ended() {
+    let mut a = without_the_tablet(vec![s1(), s3(), lent(1), lent(2)]);
+    a.next();
+    let plays = a.log.len();
+    assert!(a.ended());
+    assert_eq!((a.stops, a.q.index(), a.log.len()), (1, 1, plays));
+    assert!(a.q.playing("spotify:sp3"));
+    assert_eq!(a.kept.as_ref().unwrap().index, 1);
+    // ⏭ goes round, as at the end of every list
+    a.next();
+    assert_eq!((a.last(), a.q.index(), a.stops), ("spotify:track:sp1", 0, 1));
+    a.w.rep = Repeat::All;
+    a.next();
+    assert!(a.ended());
+    assert_eq!((a.last(), a.q.index(), a.stops), ("spotify:track:sp1", 0, 1));
+    // the tablet is there again
+    a.next();
+    a.w.gone.clear();
+    assert!(a.ended());
+    assert_eq!(a.now_on(), "net.link.tab.1");
+}
+
+#[test]
+fn a_list_of_nothing_but_such_songs_comes_to_an_end() {
+    let mut a = without_the_tablet((0..3_000).map(lent).collect());
+    a.w.gone.remove("net.link.tab.0");
+    a.jump(0);
+    a.w.rep = Repeat::All;
+    a.w.gone.insert("net.link.tab.0".into());
+    a.searched.clear();
+    a.next();
+    assert_eq!((a.q.index(), a.passed.len(), a.stops), (0, 1, 0));
+    assert!(a.q.playing("local:net.link.tab.0"), "the one that played plays on");
+    assert_eq!(a.searched.len(), 5, "Spotify is not asked about them all");
+}
+
+#[test]
+fn one_that_another_source_has_plays_from_there_and_one_picked_is_not_passed_over() {
+    let mut a = without_the_tablet(vec![s1(), lent(1), l2()]);
+    a.jump(1);
+    assert_eq!((a.said.last(), a.q.index()), (Some(&Note::NotFound), 1));
+    assert!(a.passed.is_empty());
+    a.jump(0);
+    a.w.spotify_same = Some(sp2());
+    a.next();
+    assert_eq!((a.last(), a.q.index()), ("spotify:track:sp2", 1));
+    assert!(a.passed.is_empty());
+}
+
+#[test]
+fn the_song_may_end_while_the_next_is_looked_for() {
+    let mut a = without_the_tablet(vec![s1(), lent(1), lent(2)]);
+    a.held = Some(Vec::new());
+    a.next();
+    assert!(a.q.is_passing());
+    assert!(a.ended(), "the queue has it in hand");
+    assert_eq!((a.stops, a.q.index()), (0, 1), "and waits for the answer");
+    while let Some(answer) = a.held.as_mut().unwrap().pop() {
+        a.found(answer);
+    }
+    assert_eq!((a.stops, a.q.index(), a.passed.len()), (1, 0, 1));
+    assert!(!a.q.is_passing());
+}
+
+#[test]
+fn a_song_found_elsewhere_later_takes_the_place_of_the_one_that_can_not_be_had() {
+    let mut a = without_the_tablet(vec![l2(), lent(1), lent(2), lent(1)]);
+    a.w.gone.remove("net.link.tab.2");
+    let found = Arc::new(entry("ytm", "abcdefghijk", "ytm:abcdefghijk", "Lent 1", "A"));
+    let all = ["local:22", "local:net.link.tab.1", "local:net.link.tab.2"].map(|id| (id.into(), found.clone()));
+    let d = a.q.replace(&all, &a.w);
+    a.act(d);
+    assert_eq!(
+        a.ids(),
+        ["22", "abcdefghijk", "net.link.tab.2", "abcdefghijk"],
+        "only what can't be had"
+    );
+    assert_eq!(a.after.last().unwrap(), &a.ids()[1..], "its player has them too");
+    assert_eq!(a.whole.as_ref().unwrap().songs.len(), 4, "kept for the next start");
+    let d = a.q.replace(&all, &a.w);
+    assert!(d.is_empty(), "once");
+    a.next();
+    assert_eq!(a.last(), "ytm:abcdefghijk@upl:p1");
 }

@@ -20,7 +20,6 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sign
 
 /**
  * The player's stage: the album background (blur, glows, tint; old drawImmersiveBack0) over the pane, the cover's
@@ -109,19 +108,22 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
     }
 
     /** [k] of the mirror, less what stands without one: behind a record or a frame lies the album's background as it is. */
-    private fun mirrorBy(k: Float): Float = if (look == CoverLook.FULL) k else max(0f, k - lookK)
+    private fun mirrorBy(k: Float): Float = if (k < 1f && Trial.STAGE_AT_ONCE.now) 0f else if (look == CoverLook.FULL) k else max(0f, k - lookK)
 
     /** The cover in [r] as it stands, at strength [a]; the full one's [halves] and [shown] as in [drawCover]. */
     fun drawFace(c: Canvas, cover: Bitmap, r: RectF, a: Float, inset: Float, density: Float, halves: Halves? = null, shown: Float = 1f) {
-        if (lookK < 0.996f) drawCover(c, cover, r, a * (1f - lookK), halves, shown)
+        if (lookK < 0.996f) wider.let { w -> if (w != null) drawWider(c, w, r, edges, a * (1f - lookK), halves, shown) else drawCover(c, cover, r, a * (1f - lookK), halves, shown) }
         if (look == CoverLook.FULL) return
         val full = if (stands) room(pourArt, inset).let { CoverForm.disc(it.width(), it.height()) } else 0f
         shapes.draw(c, look, cover, room(r, inset), density, a * lookK, turn, full, shown)
     }
 
+    /** The picture the cover is the middle square of, where it stands wider than the cover ([edges]); null: the cover alone. */
+    private var wider: Bitmap? = null
+
     /** [drawFace] alone, with nothing behind it: a picture on its way, a place that has a ground of its own. */
     fun drawAlone(c: Canvas, cover: Bitmap, r: RectF, a: Float, inset: Float, density: Float, halves: Halves? = null, shown: Float = 1f) {
-        pourArt.set(r); stands = true
+        pourArt.set(r); stands = true; wider = null
         drawFace(c, cover, r, a, inset, density, halves, shown)
     }
 
@@ -138,8 +140,11 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
              /** What stands in the cover's place, where it is wider than the cover (a song's own video, whole): the mirrors' melts begin at its edges. */
              edges: RectF? = null,
              /** [pourAt] is on its way between two places the cover rests in ([pouredBetween]). */
-             pourMoves: Boolean = false) {
+             pourMoves: Boolean = false,
+             /** The picture the cover is the middle square of: as much of it as [edges] has is drawn in the cover's stead. */
+             wide: Bitmap? = null) {
         this.edges.set(edges ?: coverRect)
+        wider = wide?.takeIf { !it.isRecycled && this.edges.width() > coverRect.width() + 0.5f }
         val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage")
         this.pourMoves = pourMoves
         try { drawStage(c, cover, sheet, pane, coverRect, density, statusInset, phone, k, mirrorK, dark, pour, pourAt, coverK, left) }
@@ -156,10 +161,7 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         try {
             back(c, cover, k, dark)
             val a = k * mirrorBy(mirrorK)
-            if (a > 0.004f && sheet != null) {
-                if (a < 0.999f) { val fl = c.saveLayerAlpha(rect, (255f * a).roundToInt()); mirrors(c, cover, sheet); c.restoreToCount(fl) }
-                else mirrors(c, cover, sheet)
-            }
+            if (a > 0.004f && sheet != null) mirrors(c, sheet, a)
             if (left >= 0f) leftBehind(c, cover, left) else if (coverK > 0.004f) drawFace(c, cover, art, coverK, statusInset, density)
         } finally { c.restoreToCount(clip) }
     }
@@ -229,8 +231,7 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
             val a = mirrorBy(mirrorK)
             if (phone && sheet != null && a > 0.004f) {
                 c.clipOutRect(art); c.clipOutRect(this.edges)
-                if (a < 0.999f) { val fl = c.saveLayerAlpha(rect, (255f * a).roundToInt()); mirrors(c, cover, sheet); c.restoreToCount(fl) }
-                else mirrors(c, cover, sheet)
+                mirrors(c, sheet, a)
             }
         } finally { c.restoreToCount(clip) }
     }
@@ -251,19 +252,20 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
      * sheet has the cover in its middle, so a second one of it stood there; the stage's plain background there ended in
      * hard lines against the mirror. The mirror is sharp where it meets the cover, so as the cover leaves ([left] 0..1)
      * the blur also runs out over it, mirrored as it is and fading ([SPILL] of the cover's side): no line at the cover's foot.
-     * Where a video stood it is the whole picture's place ([edges]). Round a record or a frame the background shows as it is: it
-     * leaves nothing behind.
+     * Where a whole picture stood, a video's or a wide cover's, it is that one's place ([edges]). Round a record or a frame the
+     * background shows as it is: it leaves nothing behind.
      */
     private fun leftBehind(c: Canvas, cover: Bitmap, left: Float) {
         if (cover.isRecycled || lookK > 0.996f) return
+        val was = wider ?: cover
         if (left > 0.004f) {
             val x = edges.width() * SPILL; val y = edges.height() * SPILL
             spillAt.set(edges.left - x, edges.top - y, edges.right + x, edges.bottom + y)
             softPaint.alpha = (255f * left.coerceAtMost(1f) * (1f - lookK)).roundToInt()
-            c.drawBitmap(spill(cover), null, spillAt, softPaint)
+            c.drawBitmap(spill(was), null, spillAt, softPaint)
         }
         softPaint.alpha = (255f * (1f - lookK)).roundToInt()
-        c.drawBitmap(soft(cover), null, edges, softPaint)
+        c.drawBitmap(soft(was), null, edges, softPaint)
     }
 
     private var spillBmp: Bitmap? = null
@@ -337,6 +339,8 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
     private val pourArt = RectF()
     private val pouredAt = FloatArray(5)
     private var pouredPage: Poured.Page? = null
+    /** The covers a page is being made of for this stage, one of each at a time (main thread). */
+    private val pouredAsked = HashSet<Bitmap>(2)
     private val pouredPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val betweenPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val betweenM = Matrix()
@@ -353,13 +357,21 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         // and the same picture was blurred again on the main thread every frame, RenderThread sample 2.0.2)
         Poured.place(rect, pourArt, pouredAt)
         var page = pouredPage?.takeIf { it.shows(src, pouredAt) } ?: if (still) Poured.make(src, pouredAt, keep = false) else Poured.find(src, pouredAt)
+        val a = (k * POURED_A).coerceIn(0f, 1f)
         if (page == null) {
-            if (pourMoves && pouredBetween(c, src, (k * POURED_A).coerceIn(0f, 1f))) return
+            // (none is blurred in a drawing: until the page comes, those of the cover's other places lie at this one)
+            val near = !(inline && !pourMoves) && pouredBetween(c, src, a)
+            if (near && pourMoves) return
+            if (!inline) {
+                (if (near) pouredLate else pouredBare).incrementAndGet()
+                if (pouredAsked.add(src)) Poured.ask(src, pouredAt) { made -> main.post { pouredAsked.remove(src); if (made != null) changed() } }
+                return
+            }
             page = Poured.make(src, pouredAt)
             pouredHere.incrementAndGet()
         }
         pouredPage = page
-        pouredPaint.alpha = (255f * (k * POURED_A).coerceIn(0f, 1f)).roundToInt()
+        pouredPaint.alpha = (255f * a).roundToInt()
         c.drawBitmap(page.bmp, null, rect, pouredPaint)
     }
 
@@ -460,40 +472,62 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         c.restoreToCount(sv)
     }
 
+    /** [picture] with its middle square on [r], as much of it as [frame] shows: the cover and what the picture has beside it, as one ([MirrorCanvas.buildWide]'s sides, sharp). */
+    fun drawWider(c: Canvas, picture: Bitmap, r: RectF, frame: RectF, a: Float, halves: Halves? = null, shown: Float = 1f) {
+        if (picture.isRecycled || r.width() < 1f || r.height() < 1f) return
+        val w = r.height() * picture.width / picture.height
+        coverAt.set(r.centerX() - w / 2f, r.top, r.centerX() + w / 2f, r.bottom)
+        val sv = c.save()
+        if (coverRadius > 0.5f) { coverClip.rewind(); coverClip.addRoundRect(frame, coverRadius, coverRadius, android.graphics.Path.Direction.CW); c.clipPath(coverClip) }
+        else c.clipRect(frame)
+        if (halves != null) halves.draw(c, picture, coverAt, shown, a)
+        else { coverP.alpha = (255 * Ui.clamp(a, 0f, 1f)).roundToInt(); c.drawBitmap(picture, null, coverAt, coverP) }
+        c.restoreToCount(sv)
+    }
+
     // ---- the mirrors: one 3×3 sheet per track (look/MirrorCanvas), the window this layout shows ----
     private val bandP = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val bandM = Matrix()
     private val maskP = Paint().apply { blendMode = BlendMode.DST_IN }
     private val sheetPen = MirrorCanvas.Pen()
 
+    private val melted by lazy(LazyThreadSafetyMode.NONE) { MeltedSheet() }
+
     /**
      * The sheet laid so its cover cell is the cover, clipped to the pane (no sharp band at the edges any more: b30 "미러
      * 꼬라지", the mirror blurs from the cover's edge on). Where the pane
      * has room beside the cover (24dp or more), the inner half of that room is mirror and the outer half melts into the
-     * album background (user 12-03 20:31).
+     * album background (user 12-03 20:31). [a]: their strength. All of it is one paint ([MeltedSheet]): no layer off the screen.
      */
-    private fun mirrors(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet) {
+    private fun mirrors(c: Canvas, sheet: MirrorCanvas.Sheet, a: Float) {
         if (Without.MIRROR.now) return
-        val ly = c.saveLayer(rect, null)
-        val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage.mirror")
-        MirrorCanvas.draw(c, sheet, art, 1f, sheetPen)
-        com.oneuibook.siren.next.ci.FrameStats.end("stage.mirror", t0)
+        val strong = if (a < 0.999f) (255f * a).roundToInt() else 255
         // (on the way between two places it goes from as it is in the one to as it is in the other: it was there whole in the one
         // frame in which the room came to be enough, and the pane's edge took another colour, STUTTER_ROUND3_PLAN.md §9)
         val t = onWay(rect.width())
-        val a = wayFrom?.beside?.invoke(); val b = wayTo?.beside?.invoke()
-        if (a == null || b == null) {
-            val d = 1f / density
-            sideMelt(c, rect.left, edges.left, melts((edges.left - rect.left) * d))
-            sideMelt(c, rect.right, edges.right, melts((rect.right - edges.right) * d))
-        } else {
-            val k = t * t * (3f - 2f * t)
-            sideMelt(c, rect.left, edges.left, melts(a.first) + (melts(b.first) - melts(a.first)) * k)
-            sideMelt(c, rect.right, edges.right, melts(a.second) + (melts(b.second) - melts(a.second)) * k)
-        }
-        alongMelt(c, art.bottom, rect.bottom, if (phone) Mirror.MELT_PHONE else Mirror.MELT)
+        val from = wayFrom?.beside?.invoke(); val to = wayTo?.beside?.invoke()
+        val d = 1f / density; val e = t * t * (3f - 2f * t)
+        val left = if (from == null || to == null) melts((edges.left - rect.left) * d) else melts(from.first) + (melts(to.first) - melts(from.first)) * e
+        val right = if (from == null || to == null) melts((rect.right - edges.right) * d) else melts(from.second) + (melts(to.second) - melts(from.second)) * e
+        val under = if (phone) Mirror.MELT_PHONE else Mirror.MELT
+        if (!MeltedSheet.CAN || Trial.MIRROR_LAYER.now || Trial.STAGE_LAYER.now) { mirrorsInLayer(c, sheet, strong, left, right, under); return }
+        val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage.mirror")
+        melted.draw(c, sheet, rect, art, edges, under, Mirror.MELT_TOP, left, right, strong)
+        com.oneuibook.siren.next.ci.FrameStats.end("stage.mirror", t0)
+    }
+
+    /** The same in a layer of its own, as it was up to 26.1227.1: on an Android that cannot do it in one paint, and to be measured against ([Trial]). */
+    private fun mirrorsInLayer(c: Canvas, sheet: MirrorCanvas.Sheet, strong: Int, left: Float, right: Float, under: Float) {
+        val was = c.save()
+        if (Trial.STAGE_LAYER.now && strong < 255) { c.saveLayerAlpha(rect, strong); c.saveLayer(rect, null) } else c.saveLayerAlpha(rect, strong)
+        val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage.mirror")
+        MirrorCanvas.draw(c, sheet, art, 1f, sheetPen)
+        com.oneuibook.siren.next.ci.FrameStats.end("stage.mirror", t0)
+        sideMelt(c, rect.left, edges.left, left)
+        sideMelt(c, rect.right, edges.right, right)
+        alongMelt(c, art.bottom, rect.bottom, under)
         alongMelt(c, art.top, rect.top, Mirror.MELT_TOP)
-        c.restoreToCount(ly)
+        c.restoreToCount(was)
     }
 
     /**
@@ -505,18 +539,9 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
      */
     private fun alongMelt(c: Canvas, edge: Float, far: Float, melt: Float) {
         val len = far - edge
-        val al = kotlin.math.abs(len)
-        if (al < 2f || melt <= 0f) return
-        val meltLen = max(al * melt, min(al, art.width() * 0.75f))
-        val end = edge + kotlin.math.sign(len) * meltLen
-        val n = 32
-        val cols = IntArray(n + 1); val at = FloatArray(n + 1)
-        for (i in 0..n) {
-            val u = i / n.toFloat()
-            at[i] = u
-            cols[i] = Ui.alpha(BLACK, 1f - u * u * (3f - 2f * u))
-        }
-        maskP.shader = LinearGradient(0f, edge, 0f, end, cols, at, Shader.TileMode.CLAMP)
+        if (abs(len) < 2f || melt <= 0f) return
+        val (cols, at) = MeltedSheet.along()
+        maskP.shader = LinearGradient(0f, edge, 0f, edge + MeltedSheet.length(len, art.width(), melt), cols, at, Shader.TileMode.CLAMP)
         c.drawRect(rect.left, min(edge, far), rect.right, max(edge, far), maskP)
         maskP.shader = null
     }
@@ -527,14 +552,7 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
     /** The room between the pane's edge [outer] and the cover's [inner]: whole up to its middle, then melting out, [k] of the way. */
     private fun sideMelt(c: Canvas, outer: Float, inner: Float, k: Float) {
         if (k <= 0f || abs(outer - inner) < 1f) return
-        val n = 9
-        val cols = IntArray(n + 1); val at = FloatArray(n + 1)
-        cols[0] = BLACK; at[0] = 0f
-        for (i in 1..n) {
-            val t = i / n.toFloat()
-            at[i] = 0.5f + 0.5f * t
-            cols[i] = Ui.alpha(BLACK, 1f - k * t * t * (3f - 2f * t))
-        }
+        val (cols, at) = MeltedSheet.beside(k)
         maskP.shader = LinearGradient(inner, 0f, outer, 0f, cols, at, Shader.TileMode.CLAMP)
         c.drawRect(min(outer, inner), rect.top, max(outer, inner), rect.bottom, maskP)
         maskP.shader = null
@@ -544,6 +562,9 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         /** (2.0.3 M3) Poured cover pages blurred since the frame report last read it; and how many of them by a drawing itself, on the main thread. */
         @JvmField val pouredMade = java.util.concurrent.atomic.AtomicInteger()
         @JvmField val pouredHere = java.util.concurrent.atomic.AtomicInteger()
+        /** Drawings that stood in a place without its page: with the cover's pages of other places laid there, and with none at all. */
+        @JvmField val pouredLate = java.util.concurrent.atomic.AtomicInteger()
+        @JvmField val pouredBare = java.util.concurrent.atomic.AtomicInteger()
         private const val BLACK = 0xFF000000.toInt()
         /** Old BED_DARK: the darkening over the blurred cover the album side lies on. */
         private const val BED_DARK = 0xB8141416.toInt()
@@ -553,8 +574,8 @@ class Stage(private val still: Boolean = false, private val changed: () -> Unit)
         private const val SOFT_W = 96
         private const val SOFT_R = 8
         private const val SPILL = 0.3f
-        /** Backgrounds kept for one cover: the tablet's three places beside the pages and over them, and one for a window turned. */
-        private const val MADE = 4
+        /** Backgrounds kept for one cover: the tablet's four places beside the pages and over them, and one for a window turned. */
+        private const val MADE = 5
         /** Build at once on the drawing thread (the unit tests look at a frame right after asking). */
         @JvmField var inline = false
         private val WORK = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-mirror").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }

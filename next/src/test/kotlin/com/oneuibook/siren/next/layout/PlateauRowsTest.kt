@@ -414,4 +414,82 @@ class PlateauRowsTest {
         }
         ends { PlateauRows.of(395f, 0f, PlateauRows.Form(Classic.Form.PHONE_SIDE, 200f), fold = it) }
     }
+
+    /**
+     * The row at the foot of a tablet, and of an unfolded phone on its side (840 the narrowest, 873 and 933dp the folds), as the user settled it on 2027-01-02: the cover,
+     * the three lines beside it, the five over the seek bar's middle, ＋ ⋮ lyrics queue output at the top right, the volume under them, the times at the bar's two ends.
+     */
+    @Test fun theOneRowHasRoomForAll() {
+        // (27dp: under ten minutes; 34: under an hour; 48: more)
+        for (window in listOf(840f, 873f, 933f, 1100f, 1199f)) for (times in listOf(27f, 34f, 48f)) {
+            val w = window - 2f * com.oneuibook.siren.next.ui.PlayBar.SIDE
+            val r = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times))
+            val what = "$window, times $times"
+            fun b(p: Part) = r[p].box
+            val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE)
+            for (row in listOf(listOf(Part.COVER, Part.TITLE) + own, listOf(Part.COVER, Part.TITLE) + keys, listOf(Part.COVER, Part.ARTIST) + keys + Part.VOLUME, listOf(Part.COVER, Part.QUALITY) + keys, listOf(Part.COVER, Part.ELAPSED, Part.BAR, Part.REMAIN)))
+                for ((x, y) in row.zipWithNext()) assertTrue("$what: $x ${b(x)} then $y ${b(y)}", b(x).r <= b(y).l + 0.01f)
+            for (p in Part.entries.filter { r[it].alpha > 0f }) b(p).let { assertTrue("$what: $p $it", it.l >= 0f && it.r <= w && it.t >= 0f && it.b <= PlateauRows.LINE_H) }
+            for (p in keys + own) assertTrue("$what: a finger on $p ${b(p)}", b(p).w >= 47.99f && b(p).h >= 47.99f)
+            for (p in listOf(Part.BAR, Part.VOLUME)) assertTrue("$what: a finger on $p ${b(p)}", b(p).h >= 32f)
+            assertTrue("$what: the volume clear of the buttons over it", b(Part.VOLUME).t >= b(Part.DEVICE).b - 0.01f)
+            // (none of the five smaller than in 26.1229.5, ⏯ the largest)
+            assertTrue("$what: ${keys.map { r[it].sp }}", r[Part.PLAY].sp > r[Part.NEXT].sp && r[Part.PLAY].sp >= 36f && r[Part.NEXT].sp >= 28f && r[Part.REPEAT].sp >= 21f)
+            // (the cover: as far from the window's edge as from the row's top and foot)
+            val c = b(Part.COVER); val side = com.oneuibook.siren.next.ui.PlayBar.SIDE
+            assertEquals("$what: the cover", Box(0f, side, c.h, PlateauRows.LINE_H - side), c)
+            // (left: one edge)
+            for (p in listOf(Part.ARTIST, Part.QUALITY, Part.ELAPSED)) assertEquals("$what: $p", b(Part.TITLE).l, b(p).l, 0.01f)
+            // (right: one middle; the bars' one end; the volume begins with ＋'s ink)
+            assertEquals("$what: the length under the output", b(Part.DEVICE).cx, b(Part.REMAIN).cx, 0.01f)
+            assertEquals("$what: the speaker under it", b(Part.DEVICE).cx, b(Part.VOLUME).r - PlateauRows.LINE_SPEAKER / 2f, 0.01f)
+            assertEquals("$what: both bars end", b(Part.BAR).r, b(Part.DEVICE).cx - PlateauRows.lineReach(times), 0.01f)
+            assertEquals("$what: ＋ and the volume begin", b(Part.ACTIONS).cx - PlateauRows.LINE_PLUS_INK, b(Part.VOLUME).l, 0.01f)
+            for ((x, y) in own.zipWithNext()) assertEquals("$what: $x to $y", PlateauRows.LINE_STEP, b(y).cx - b(x).cx, 0.01f)
+            for (p in own) assertEquals("$what: $p by the title", b(Part.TITLE).cy, b(p).cy, 0.01f)
+            // (the five: one line, in the middle of the seek bar)
+            assertEquals("$what: over the bar's middle", b(Part.BAR).cx, b(Part.PLAY).cx, 0.01f)
+            for (p in keys) assertEquals("$what: $p", b(Part.VOLUME).cy - PlateauRows.LINE_VOLUME_UP, b(p).cy, 0.01f)
+            assertEquals("$what: even", b(Part.PLAY).cx * 2f, b(Part.SHUFFLE).cx + b(Part.REPEAT).cx, 0.01f)
+            // (the three lines and the bar: evenly down, each one's letters clear of the next)
+            val down = listOf(Part.TITLE, Part.ARTIST, Part.QUALITY, Part.BAR).map { b(it).cy }.zipWithNext { x, y -> y - x }
+            assertTrue("$what: $down", down.max() - down.min() <= 4f)
+            assertTrue("$what: clear of the bar", b(Part.QUALITY).cy + 0.586f * r[Part.QUALITY].sp <= b(Part.BAR).cy - PlateauRows.LINE_THICK / 2f)
+            assertTrue("$what: the title ${b(Part.TITLE)}", r[Part.TITLE].sp >= 22f && b(Part.TITLE).h >= 1.172f * r[Part.TITLE].sp)
+            // (they end before the five: 220 until 26.1229.5 in the 폴드 울트라's window, where the five are larger now)
+            assertTrue("$what: the names ${b(Part.TITLE).w}", b(Part.TITLE).w >= if (window >= 1100f) 300f else if (window >= 873f) 220f else 200f)
+        }
+    }
+
+    /**
+     * From 1200dp on it has two lines and a shorter seek bar (user 2027-01-02, of a tablet's "너무 길어지나 이거", "태블릿 괜찮네, 사이즈랑 여백 좀 맞춰보고"): the five and the group
+     * at the right over, the seek bar round ⏯'s middle and the volume under, as thick; the names round the cover's middle, before the time played.
+     */
+    @Test fun theOneRowOfAWideWindow() {
+        assertTrue("no fold's", listOf(840f, 873f, 933f, 1199f).none { PlateauRows.lineWide(it - 2f * com.oneuibook.siren.next.ui.PlayBar.SIDE) })
+        for (window in listOf(1200f, 1244f, 1280f, 1400f, 1920f)) for (times in listOf(27f, 34f, 48f)) {
+            val w = window - 2f * com.oneuibook.siren.next.ui.PlayBar.SIDE
+            val r = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times))
+            val what = "$window, times $times"
+            fun b(p: Part) = r[p].box
+            assertTrue(what, PlateauRows.lineWide(w))
+            val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE); val names = listOf(Part.TITLE, Part.ARTIST, Part.QUALITY)
+            for (row in listOf(listOf(Part.COVER, Part.TITLE) + keys + own) + names.map { listOf(Part.COVER, it, Part.ELAPSED, Part.BAR, Part.REMAIN, Part.VOLUME) })
+                for ((x, y) in row.zipWithNext()) assertTrue("$what: $x ${b(x)} then $y ${b(y)}", b(x).r <= b(y).l + 0.01f)
+            for (p in Part.entries.filter { r[it].alpha > 0f }) b(p).let { assertTrue("$what: $p $it", it.l >= 0f && it.r <= w && it.t >= 0f && it.b <= PlateauRows.LINE_H) }
+            for (p in keys + own) { assertTrue("$what: a finger on $p", b(p).w >= 47.99f && b(p).h >= 47.99f); assertEquals("$what: $p", b(Part.PLAY).cy, b(p).cy, 0.01f) }
+            for (p in listOf(Part.BAR, Part.VOLUME)) { assertTrue("$what: a finger on $p", b(p).h >= 32f && b(p).t >= b(Part.PLAY).b - 0.01f); assertEquals("$what: $p", b(Part.ELAPSED).cy, b(p).cy, 0.01f) }
+            assertEquals("$what: round ⏯", b(Part.PLAY).cx, b(Part.BAR).cx, 0.01f)
+            assertEquals("$what: the times as near", b(Part.BAR).l - b(Part.ELAPSED).r, b(Part.REMAIN).l - b(Part.BAR).r, 0.01f)
+            assertTrue("$what: the bar ${b(Part.BAR).w}", b(Part.BAR).w in 420f..0.421f * w)
+            assertTrue("$what: the volume apart", b(Part.VOLUME).l - b(Part.REMAIN).r >= 39.9f)
+            assertEquals("$what: as thick", PlateauRows.LINE_THICK, PlateauRows.volumeThick(w), 0f)
+            // (the same room over the buttons' glyphs as under the bars, to 3dp, and the names round the cover's middle)
+            val over = b(Part.PLAY).cy - 0.33f * r[Part.PLAY].sp; val under = PlateauRows.LINE_H - b(Part.BAR).cy - PlateauRows.LINE_THICK / 2f
+            assertEquals("$what: $over over, $under under", over, under, 3f)
+            val top = b(Part.TITLE).cy - 0.37f * r[Part.TITLE].sp; val foot = b(Part.QUALITY).cy + 0.342f * r[Part.QUALITY].sp
+            assertEquals("$what: the names $top..$foot", b(Part.COVER).cy, (top + foot) / 2f, 1f)
+            assertTrue("$what: the title ${b(Part.TITLE).w}", b(Part.TITLE).w >= 230f)
+        }
+    }
 }

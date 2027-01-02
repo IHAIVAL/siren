@@ -90,6 +90,12 @@ object SharedPages {
         }
     }
 
+    /** What each of [tracks] is known by on a page, the same after it went to another place: its own id in the playlist ([UnifiedPlaylists.Entry.rid]). */
+    internal fun keysOf(tracks: List<UnifiedPlaylists.Entry>): List<String> {
+        val seen = HashSet<String>()
+        return tracks.mapIndexed { i, e -> if (e.rid.isNotEmpty() && seen.add(e.rid)) e.rid else "$i:${e.uri}" }
+    }
+
     /** "Spotify 3 · YouTube Music 1 · 이 기기 4" (old detail line), or null when empty. */
     fun counts(p: UnifiedPlaylists.Playlist, localName: String): String? = UnifiedLibrary.counts(p, localName)
 
@@ -121,7 +127,7 @@ object SharedPages {
 }
 
 /**
- * Asked first, as taking several songs out of one is ([SharedTable]): a list that is deleted does not come back, on the
+ * Asked first, as taking several songs out of one is ([sharedDoes]): a list that is deleted does not come back, on the
  * user's other devices neither, and the likes are one of them.
  */
 private fun BrowseModel.askDelete(p: UnifiedPlaylists.Playlist, ctx: android.content.Context) {
@@ -159,7 +165,8 @@ fun SharedListPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, roo
 /**
  * One shared playlist (old UnifiedPlaylistDetailPage): its cover, name and how many songs from each source, play and
  * shuffle, then the songs, each with its source's badge and a menu (play, up, down, album, artist, take out). The ⋯ by
- * the name opens the page's menu (play, shuffle, edit, delete).
+ * the name opens the page's menu (play, shuffle, edit, delete). From either menu its songs are edited ([SongEdit]): several
+ * picked, drawn to another place, taken out.
  */
 @Composable
 fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: PaddingValues) {
@@ -214,17 +221,31 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
     val cover = p.coverArt().ifEmpty { null }
     // (how many songs from each source, or what the user wrote of an empty one)
     val counts = SharedPages.counts(p, localName) ?: p.desc.ifEmpty { stringResource(R.string.upl_subtitle) }
-    if (tabled()) SharedTable(m, a, p, rows, padding, checks, gone, counts, ::play, { rowMenu = it }) { menuOpen = true }
+    val songs = remember(rows, gone) { sharedSongs(rows, gone) }
+    val does = sharedDoes(m, a, p, pls, ::play) { rowMenu = it }
+    // (a table has all of it with the mouse and the keys)
+    val table = tabled()
+    val edit = m.songEdit?.takeIf { it.of == id && !table && songs.isNotEmpty() }
+    val idle = remember { TrackTable() }
+    val t = edit?.t ?: idle
+    if (!table) t.Takes(songs)
+    /** The song at [i] one place up or down ([by]). */
+    fun step(i: Int, by: Int) { if (table) pls.moveTrack(p.id, i, i + by) else songs.getOrNull(i)?.let { t.step(setOf(it.key), by, false, does) } }
+    val close = { m.endEdit() }
+    if (table) SharedTable(m, a, p, songs, padding, checks, does, counts) { menuOpen = true }
     else CoverPageFrame(m, AlbumHead.Words(p.name, "", counts, cover,
-        { play(0) }, { play((Math.random() * p.tracks.size).toInt(), true) }), padding, { RoundBarButton(BIcon.MORE_V, "more") { menuOpen = true } },
-        tag = SharedPages.TAG_DETAIL) { form ->
+        { play(0) }, { play((Math.random() * p.tracks.size).toInt(), true) }), padding,
+        { if (edit == null) RoundBarButton(BIcon.MORE_V, "more") { menuOpen = true } else RoundBarButton(BIcon.CHECK, stringResource(R.string.cover_edit_done), close) },
+        tag = SharedPages.TAG_DETAIL, edit = SongEditing(t, edit, does, close) { s ->
+            val on = edit != null && s.key in edit.t.picked
+            SharedRow(s, s.item.id in checks, songCols(), {}, {}, RowEdit(on, Modifier, Modifier))
+        }) { form ->
         // (user 12-13 "공용플리 직접 곡추가 기능 => 바로 검색메뉴 호출해서 체크후 추가하기": search opens with check boxes)
-        item(key = "add_songs") { AddSongsRow { m.pickSongsFor(p) } }
+        item(key = "add_songs") { if (edit == null) AddSongsRow { m.pickSongsFor(p) } else PickAllRow(edit.t) }
         if (p.tracks.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.upl_empty)) }
         else {
-            itemsIndexed(rows, key = { i, e -> "$i:${e.uri}" }) { i, e ->
-                val it = e.toItem()
-                SharedRow(it, SharedPages.badgeOf(e), it.id in checks, i in gone, { play(i) }) { rowMenu = i }
+            itemsIndexed(songs, key = { _, s -> TrackTable.rowKey(s.key) }) { i, s ->
+                SharedRow(s, s.item.id in checks, songCols(form), { if (edit == null) play(i) else edit.toggle(s.key) }, { rowMenu = i }, rowEdit(edit, s, i, i == songs.lastIndex, does))
             }
             item(key = "count") { Box(form.item) { Caption(ctx.getString(R.string.n_tracks, p.tracks.size)) } }
         }
@@ -236,6 +257,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
                 add(MenuEntry(stringResource(R.string.shuffle), BIcon.SHUFFLE) { play((Math.random() * p.tracks.size).toInt(), true) })
             }
             add(MenuEntry(stringResource(R.string.upl_pick_open), BIcon.PLUS) { m.pickSongsFor(p) })
+            if (songs.isNotEmpty() && !table) add(MenuEntry(stringResource(R.string.upl_edit), BIcon.CHECK) { m.editSongs(id) })
             // (its songs of the user's own music servers, to stay on the phone)
             val net = com.oneuibook.siren.next.settings.netMusic()
             val nets = p.tracks.filter { it.local }.mapNotNull { LocalSong.serverSong(it.id) }
@@ -255,8 +277,9 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
         OverBars(m, "upl_row") {
             MenuSheet(key = "upl_row:$i:" + e.uri, title = e.title, subtitle = e.artist, art = e.art.ifEmpty { null }, rows = buildList {
                 add(MenuEntry(stringResource(R.string.play), BIcon.PLAY_SMALL) { play(i) })
-                if (i > 0) add(MenuEntry(stringResource(R.string.pl_move_up), BIcon.CHEVRON_UP) { pls.moveTrack(p.id, i, i - 1) })
-                if (i < p.tracks.size - 1) add(MenuEntry(stringResource(R.string.pl_move_down), BIcon.CHEVRON) { pls.moveTrack(p.id, i, i + 1) })
+                if (i > 0) add(MenuEntry(stringResource(R.string.pl_move_up), BIcon.CHEVRON_UP) { step(i, -1) })
+                if (i < p.tracks.size - 1) add(MenuEntry(stringResource(R.string.pl_move_down), BIcon.CHEVRON) { step(i, 1) })
+                if (!table) add(MenuEntry(stringResource(R.string.upl_edit), BIcon.CHECK) { m.editSongs(id, songs.getOrNull(i)?.key) })
                 if (e.albumUri.isNotEmpty()) add(MenuEntry(stringResource(R.string.go_album), BIcon.ALBUM) {
                     m.open(Route.Detail(if (e.local) BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ALBUM, e.albumUri, e.albumUri, e.album)
                         else BrowseItem("album", e.albumUri.substringAfterLast(':'), e.albumUri, e.album)))
@@ -311,23 +334,30 @@ internal fun CoverSheet(m: BrowseModel, p: UnifiedPlaylists.Playlist, pickPhoto:
     }
 }
 
-/** The row before a shared playlist's songs that opens search to pick songs for it: a ＋ squircle where a picture is, in the accent. */
+/** The row before a shared playlist's songs that opens search to pick songs for it. */
 @Composable
-private fun AddSongsRow(onClick: () -> Unit) {
+private fun AddSongsRow(onClick: () -> Unit) = LeadRow(BIcon.PLUS, stringResource(R.string.upl_pick_open), SharedPages.TAG_ADD_SONGS, onClick)
+
+/** The row before a list's songs: [icon] on a squircle where a picture is, in the accent. */
+@Composable
+internal fun LeadRow(icon: BIcon, text: String, tag: String, onClick: () -> Unit) {
     val look = LocalLook.current
-    Row(Modifier.fillMaxWidth().testTag(SharedPages.TAG_ADD_SONGS).pressable(Press.ROW, onClick)
+    Row(Modifier.fillMaxWidth().testTag(tag).pressable(Press.ROW, onClick)
         .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(46.dp).background(look.chip, SquircleShape), contentAlignment = Alignment.Center) {
-            Icon(BIcon.PLUS, look.accent, Modifier.size(22.dp), size = 18f)
+            Icon(icon, look.accent, Modifier.size(22.dp), size = 18f)
         }
-        BasicText(stringResource(R.string.upl_pick_open), Modifier.padding(start = 15.dp), style = Type.rowTitle.copy(color = look.accent))
+        BasicText(text, Modifier.padding(start = 15.dp), style = Type.rowTitle.copy(color = look.accent))
     }
 }
 
-/** A song of a shared playlist: picture, title and artist, the ✓, its source's badge, ⋯ (old trackRow + sourceBadgeView). */
+/** A song of a shared playlist: picture, title and artist, the ✓, its source's badge, ⋯ (old trackRow + sourceBadgeView), or while the songs are edited its box and handle ([edit]). */
 @Composable
-private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, away: Boolean, onClick: () -> Unit, onMore: () -> Unit) {
+private fun SharedRow(s: TableSong, liked: Boolean, cols: SongCols, onClick: () -> Unit, onMore: () -> Unit, edit: RowEdit?) {
     val look = LocalLook.current
+    val it = s.item
+    val badge = s.marks.first()
+    val away = s.gone
     // (2.10.5, user 12-14 "공용 플리에 재생중 표기 없음": the player's song wears the other lists' mark, four bars over its
     // picture, moving while it plays, and its title in the accent ([TrackRow]))
     val now = LocalNowPlaying.current
@@ -335,7 +365,7 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, away: Boole
     // (played from the user's other device right now: it does play, with the picture that came with it)
     val gone = away && !active
     val way = LocalRowWay.current
-    Row(Modifier.fillMaxWidth().then(way?.width ?: Modifier).pressable(Press.ROW, onClick, onLong = onMore).padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+    Row(Modifier.fillMaxWidth().then(way?.width ?: Modifier).then(edit?.row ?: Modifier).pressable(Press.ROW, onClick, onLong = onMore.takeIf { edit == null }).padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
             Art(if (active && away) now!!.lentArt ?: it.image else it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
@@ -350,7 +380,8 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, away: Boole
             BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = if (gone) look.text3 else look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         RowTail {
-        if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
+        if (cols.album) AlbumCell(it.albumName, cols, way?.album ?: Modifier)
+        LikedMark(liked, cols, way)
         // (old sourceBadgeView: the source's colour at 22 % (14 % light) inside, 36 % on the rim, its icon at 12.5dp)
         // (b97, user 12-12 "위에건 유튜브 뮤직인데 스포티 로고로 뜸": each entry's own source; YouTube Music's red play mark)
         val col = when (badge) { Source.LOCAL -> look.accent; Source.YTM -> SharedPages.YTM_RED; else -> SharedPages.SPOTIFY_GREEN }
@@ -358,7 +389,8 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, away: Boole
             .border(0.75.dp, col.copy(alpha = 0.36f), CircleShape), contentAlignment = Alignment.Center) {
             Icon(when (badge) { Source.LOCAL -> BIcon.NOTE; Source.YTM -> BIcon.PLAY_SMALL; else -> BIcon.SPOTIFY }, col, Modifier.size(15.dp), size = 12.5f)
         }
-        Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, onMore, tip = stringResource(R.string.a11y_more)), size = 18f)
+        if (cols.length) LengthCell(it.durationMs, way?.time ?: Modifier)
+        EditTail(edit) { Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, onMore, tip = stringResource(R.string.a11y_more)), size = 18f) }
         }
     }
 }

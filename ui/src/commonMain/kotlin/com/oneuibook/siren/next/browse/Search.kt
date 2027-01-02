@@ -84,6 +84,12 @@ class SearchState(private val prefs: SharedPreferences) {
     val field = TextFieldState()
     /** (told apart from [field]'s caret, which moves without a letter changing) */
     val text: String by computedStateOf { field.text.toString() }
+    /**
+     * The field is written in, or is to be as soon as it is there: search was opened by a touch, or the window turned into
+     * one whose field stands elsewhere. Whatever else brings the field back (Back from a page, the player shut) leaves the
+     * keyboard away. Read as the field comes, by nothing that is drawn.
+     */
+    internal var writing = false
     /** The last [text] that was taken in ([typed]). */
     private var taken = ""
     var committed by mutableStateOf<String?>(null)
@@ -159,6 +165,7 @@ class SearchState(private val prefs: SharedPreferences) {
         taken = text; choosing = false
         if (t.isEmpty()) { committed = null; return }
         committed = t
+        writing = false
         SearchTrace.entered(t.length)
         pushHistory(t)
         run++
@@ -209,8 +216,8 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val sections: () -> List<Source> = { SearchPlan.sections(scope, SearchAvail(local = device?.value?.permitted == true, spotify = m.loggedIn(), ytm = ytmIn)) }
     SearchLoads(m, s, scope, sections)
     val win = rememberWin()
-    val pageW = LocalPageW.current.takeIf { it > 0f } ?: win.w
-    val cols = SearchParts.cols(pageW)
+    val cols = byPageW { SearchParts.cols(it.takeIf { w -> w > 0f } ?: win.w) }
+    val tiles = byPageW { Genres.cols(it.takeIf { w -> w > 0f } ?: win.w) }
     val picking = LocalSongPick.current != null
     // (read by the list and not by the page's frame: a letter typed composes neither the frame nor the bar, R10)
     val ui by remember(s, scope, cols, picking, ytmIn) {
@@ -245,7 +252,7 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
             item(key = "filters") { SearchParts.Filters(s, u) }
             when (u.view) {
                 // (no genres where Spotify isn't searched: its tiles are Spotify searches)
-                SearchUi.View.EMPTY -> browse(s, m.genreCovers.takeIf { SearchPlan.genres(scope) }, cols, pageW)
+                SearchUi.View.EMPTY -> browse(s, m.genreCovers.takeIf { SearchPlan.genres(scope) }, cols, tiles)
                 SearchUi.View.NO_SOURCE -> item(key = "none") { Caption(stringResource(R.string.search_no_source)) }
                 SearchUi.View.LIST -> with(SearchParts) { list(u, s, t, liked) }
                 SearchUi.View.RESULTS -> with(SearchParts) { results(u, s, t, m, a, liked) }
@@ -283,7 +290,7 @@ fun SquareCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () ->
 }
 
 /** Nothing typed: the recent terms as rows, each with its own ✕, then the genres. */
-private fun androidx.compose.foundation.lazy.LazyListScope.browse(s: SearchState, genres: GenreCovers?, cols: Int, pageW: Float) {
+private fun androidx.compose.foundation.lazy.LazyListScope.browse(s: SearchState, genres: GenreCovers?, cols: Int, tiles: Int) {
     s.run // (the list is cleared, or one is taken off it: read again)
     // (a phone: the newest few, so the genres are on the first screen too; the older ones come up as those go)
     val hist = s.history().take(if (cols > 1) 10 else RECENTS)
@@ -306,7 +313,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.browse(s: SearchState
     if (genres == null) return
     item(key = "genresHead") { SectionTitle(stringResource(R.string.browse_genres)) }
     // (user 12-22 "여기 왜 한줄이지": rows that fill the page, not the one sideways row they were in 3.8.1)
-    val tiles = Genres.cols(pageW)
     items((1 until SearchState.QUERIES.size).chunked(tiles), key = { "genres:" + it[0] }) { row ->
         val names = LocalContext.current.resources.getStringArray(R.array.genres)
         val covers by genres.shown.collectAsState()

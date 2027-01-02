@@ -1,0 +1,338 @@
+{
+ "contents": {
+  "twoColumnSearchResultsRenderer": {
+   "primaryContents": {
+    "sectionListRenderer": {
+     "contents": [
+      {
+       "itemSectionRenderer": {
+        "contents": [
+         {
+          "videoRenderer": {
+           "videoId": "VJDbgtc692k",
+           "title": {
+            "runs": [
+             {
+              "text": "Show"
+             }
+            ]
+           },
+           "lengthText": {
+            "simpleText": "3:13"
+           },
+           "ownerText": {
+            "runs": [
+             {
+              "text": "Ado",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCln9P4Qm3-EAY4aiEPmRwEA"
+               }
+              }
+             }
+            ]
+           },
+           "ownerBadges": [
+            {
+             "metadataBadgeRenderer": {
+              "style": "BADGE_STYLE_TYPE_VERIFIED_ARTIST"
+             }
+            }
+           ],
+           "detailedMetadataSnippets": [
+            {
+             "snippetText": {
+              "runs": [
+               {
+                "text": "Provided to YouTube by Universal Music Group Show · "
+               },
+               {
+                "text": "Ado"
+               },
+               {
+                "text": " Zanmu ℗ 2023 UNIVERSAL MUSIC LLC Released on: 2024-07-10 ..."
+               }
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "videoRenderer": {
+           "videoId": "hvMxyUE-XOI",
+           "title": {
+            "runs": [
+             {
+              "text": "Show (Instrumental)"
+             }
+            ]
+           },
+           "lengthText": {
+            "simpleText": "3:12"
+           },
+           "ownerText": {
+            "runs": [
+             {
+              "text": "Ado",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCln9P4Qm3-EAY4aiEPmRwEA"
+               }
+              }
+             }
+            ]
+           },
+           "ownerBadges": [
+            {
+             "metadataBadgeRenderer": {
+              "style": "BADGE_STYLE_TYPE_VERIFIED_ARTIST"
+             }
+            }
+           ],
+           "detailedMetadataSnippets": [
+            {
+             "snippetText": {
+              "runs": [
+               {
+                "text": "Provided to YouTube by Universal Music Group Show (Instrumental) · "
+               },
+               {
+                "text": "Ado"
+               },
+               {
+                "text": " Show LP ℗ 2024 UNIVERSAL MUSIC LLC Released ..."
+               }
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "lockupViewModel": {
+           "title": {
+            "simpleText": "another kind of row"
+           }
+          }
+         },
+         {
+          "videoRenderer": {
+           "videoId": "zbxABRKeXF0",
+           "title": {
+            "runs": [
+             {
+              "text": "Show (TeddyLoid Remix)"
+             }
+            ]
+           },
+           "lengthText": {
+            "simpleText": "3:49"
+           },
+           "ownerText": {
+            "runs": [
+             {
+              "text": "Ado",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCln9P4Qm3-EAY4aiEPmRwEA"
+               }
+              }
+             }
+            ]
+           },
+           "ownerBadges": [
+            {
+             "metadataBadgeRenderer": {
+              "style": "BADGE_STYLE_TYPE_VERIFIED_ARTIST"
+             }
+            }
+           ],
+           "detailedMetadataSnippets": [
+            {
+             "snippetText": {
+              "runs": [
+               {
+                "text": "Provided to YouTube by Universal Music Group Show (TeddyLoid Remix) · "
+               },
+               {
+                "text": "Ado"
+               },
+               {
+                "text": " · TeddyLoid Show LP ℗ 2024 UNIVERSAL ..."
+               }
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "videoRenderer": {
+           "videoId": "9tPYPwP9MCk",
+           "title": {
+            "runs": [
+             {
+              "text": "Show (Sped Up)"
+             }
+            ]
+           },
+           "lengthText": {
+            "simpleText": "2:54"
+           },
+           "ownerText": {
+            "runs": [
+             {
+              "text": "Ado",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCln9P4Qm3-EAY4aiEPmRwEA"
+               }
+              }
+             }
+            ]
+           },
+           "ownerBadges": [
+            {
+             "metadataBadgeRenderer": {
+              "style": "BADGE_STYLE_TYPE_VERIFIED_ARTIST"
+             }
+            }
+           ],
+           "detailedMetadataSnippets": [
+            {
+             "snippetText": {
+              "runs": [
+               {
+                "text": "Provided to YouTube by Universal Music Group Show (Sped Up) · "
+               },
+               {
+                "text": "Ado"
+               },
+               {
+                "text": " Show LP ℗ 2024 UNIVERSAL MUSIC LLC Released on: ..."
+               }
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "videoRenderer": {
+           "videoId": "9eUTl43BvOc",
+           "title": {
+            "runs": [
+             {
+              "text": "Show (A Cappella)"
+             }
+            ]
+           },
+           "lengthText": {
+            "simpleText": "3:10"
+           },
+           "ownerText": {
+            "runs": [
+             {
+              "text": "Ado",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCln9P4Qm3-EAY4aiEPmRwEA"
+               }
+              }
+             }
+            ]
+           },
+           "ownerBadges": [
+            {
+             "metadataBadgeRenderer": {
+              "style": "BADGE_STYLE_TYPE_VERIFIED_ARTIST"
+             }
+            }
+           ],
+           "detailedMetadataSnippets": [
+            {
+             "snippetText": {
+              "runs": [
+               {
+                "text": "Provided to YouTube by Universal Music Group Show (A Cappella) · "
+               },
+               {
+                "text": "Ado"
+               },
+               {
+                "text": " Show LP ℗ 2024 UNIVERSAL MUSIC LLC Released ..."
+               }
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "videoRenderer": {
+           "videoId": "C7YQq-nup3A",
+           "title": {
+            "runs": [
+             {
+              "text": "Odo"
+             }
+            ]
+           },
+           "lengthText": {
+            "simpleText": "3:31"
+           },
+           "ownerText": {
+            "runs": [
+             {
+              "text": "Ado",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCln9P4Qm3-EAY4aiEPmRwEA"
+               }
+              }
+             }
+            ]
+           },
+           "ownerBadges": [
+            {
+             "metadataBadgeRenderer": {
+              "style": "BADGE_STYLE_TYPE_VERIFIED_ARTIST"
+             }
+            }
+           ],
+           "detailedMetadataSnippets": [
+            {
+             "snippetText": {
+              "runs": [
+               {
+                "text": "Provided to YouTube by Universal Music Group Odo · "
+               },
+               {
+                "text": "Ado"
+               },
+               {
+                "text": " Kyougen ℗ 2021 UNIVERSAL MUSIC LLC Released on: 2022-01-26 ..."
+               }
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "gridShelfViewModel": {
+           "title": {
+            "simpleText": "another kind of row"
+           }
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}

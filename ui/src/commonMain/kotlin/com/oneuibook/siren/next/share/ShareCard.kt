@@ -9,6 +9,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -29,6 +30,7 @@ import com.oneuibook.siren.next.art.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BIcons
 import com.oneuibook.siren.next.browse.ShareLine
+import com.oneuibook.siren.next.look.Blur
 import com.oneuibook.siren.next.look.Stage
 import com.oneuibook.siren.next.state.Palette
 import com.oneuibook.siren.next.ui.BareShade
@@ -142,6 +144,9 @@ object ShareCard {
         b.setHasMipMap(true)
         return b to pen
     }
+
+    /** [b] for a screen that shows it [wide] px wide: a copy of that size, read from its halves so that its letters stay smooth. No larger than that ([wide] null: whatever it is), itself. */
+    internal fun shown(b: Bitmap, wide: Int?): Bitmap = if (wide == null || wide >= b.width) b else Blur.downscale(b, Rect(0, 0, b.width, b.height), wide.coerceAtLeast(1))
 
     /** A picture with its clip's place [at] left open, to lie over the clip; [at] may go past the picture's edges, which cut it. */
     internal class Over(val picture: Bitmap, val at: RectF)

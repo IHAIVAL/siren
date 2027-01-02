@@ -31,6 +31,12 @@ data class SoloistTrouble(val kind: Kind, val number: Int = 0) {
 object SoloistText {
     /** A build works this long (Spotify's downloads page). */
     const val LIFE_DAYS = 90L
+    /**
+     * Spotify's own evening out of how loud its songs are, at the level Spotify's app calls normal, or none of it. It is always
+     * said, for Soloist keeps the last word it was given and would go on with that.
+     */
+    fun leveling(on: Boolean): List<String> = listOf("--volume-normalization", if (on) "normal" else "off")
+
     /** Soloist's own exit code for a build past its 90 days. */
     const val OLD = 10
 

@@ -93,10 +93,42 @@ class OutputsTest {
         assertEquals(Glyph.BUDS_LIVE, bt("Galaxy Buds Live"))
         assertEquals(Glyph.BUDS_ON, bt("Galaxy Buds On"))
         assertEquals(Glyph.EARBUDS, bt("AirPods Pro"))
-        assertEquals(Glyph.EARBUDS, bt("Some Speaker"))          // (old: any other Bluetooth route)
         assertEquals(Glyph.HEADPHONES, bt("AirPods Max"))
         assertEquals(Glyph.DAC, Outputs.routeGlyph(Outputs.Route(4, "USB-C Audio", Kind.USB)))
         assertEquals(Glyph.HEADPHONES, Outputs.routeGlyph(Outputs.Route(5, "Wired", Kind.WIRED)))
+    }
+
+    /**
+     * 01-02, user "px8s2 쓰는대 이어폰으로 나오더라고": the Bowers & Wilkins Px8 S2, worn over the ears, was drawn as earbuds, as was every
+     * Bluetooth device whose name was not in the list.
+     */
+    @Test fun headphonesAreNotDrawnAsEarbuds() {
+        fun bt(name: String, form: Outputs.Form = Outputs.Form.UNSAID, maker: String = "") = Outputs.routeGlyph(Outputs.Route(3, name, Kind.BLUETOOTH, form = form, maker = maker))
+        val worn = Outputs.Form.WORN; val speaker = Outputs.Form.SPEAKER
+        for (n in listOf("Bowers & Wilkins Px8 S2", "Px8 S2", "PX8", "Px7 S2e", "WH-1000XM6", "WH-CH720N", "Bose QC Ultra Headphones", "Bose QC45", "MOMENTUM 4",
+            "HD 450BT", "JBL TUNE 720BT", "Beats Studio Pro", "AirPods Max", "Beoplay H95", "Jabra Elite 85h", "soundcore Space One", "ATH-M50xBT2"))
+            assertEquals(n, Glyph.HEADPHONES, bt(n))
+        // (earbuds stay earbuds, whatever they say they are: many makers give both the same class)
+        for (n in listOf("AirPods Pro", "승원의 AirPods", "WF-1000XM5", "Bose QC Ultra Earbuds", "Beats Studio Buds", "MOMENTUM True Wireless 3", "MOMENTUM TW 4", "Pi8",
+            "JBL TUNE 130NC TWS", "Jabra Elite 8 Active", "LG TONE Free T90", "Nothing Ear", "ATH-TWX9", "내 이어폰"))
+            for (f in listOf(Outputs.Form.UNSAID, worn)) assertEquals(n, Glyph.EARBUDS, bt(n, f))
+        assertEquals(Glyph.BUDS3, bt("Galaxy Buds3 Pro", worn))
+        // by what it says alone, and with nothing known at all
+        assertEquals(Glyph.HEADPHONES, bt("My Music", worn))
+        assertEquals(Glyph.HEADPHONES, bt("My Music"))
+        // renamed by the user: the maker's name still tells
+        assertEquals(Glyph.EARBUDS, bt("산책용", worn, "AirPods Pro"))
+        assertEquals(Glyph.BUDS4, bt("산책용", worn, "Galaxy Buds4 Pro"))
+        // a speaker and a car: by what they say, else by name
+        assertEquals(Glyph.SPEAKER, bt("My Music", speaker))
+        assertEquals("a maker of both", Glyph.SPEAKER, bt("Marshall Emberton", speaker))
+        assertEquals(Glyph.HEADPHONES, bt("Marshall Major IV", worn))
+        for (n in listOf("Some Speaker", "JBL Flip 6", "거실 사운드바")) assertEquals(n, Glyph.SPEAKER, bt(n))
+        val car = Glyph.CAR
+        assertEquals(car, Outputs.connectGlyph("Automobile"))
+        assertEquals(car, bt("My Music", Outputs.Form.CAR))
+        for (n in listOf("GENESIS", "Hyundai", "MB Bluetooth", "My Car")) assertEquals(n, car, bt(n))
+        assertEquals("no car", Glyph.HEADPHONES, bt("Carol"))
     }
 
     /** N4: a device Spotify marks restricted is listed (drawn faint) but a pick sends nothing and says why. */
@@ -265,6 +297,7 @@ class OutputsTest {
             for (d in listOf(web, hifi)) {
                 assertEquals(name, Outputs.nameOf(d.plays(), sirens, emptyList()))
                 assertEquals(name, Outputs.label(d.plays(), speaker, sirens = sirens).name)
+                assertEquals(name, RemoteRoute.spot(d.plays(), sirens)!!.name)
             }
         assertEquals("", Outputs.nameOf(OutputDevice.THIS_PHONE, listOf(pc()), emptyList()))
     }

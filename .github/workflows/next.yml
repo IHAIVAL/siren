@@ -1,13 +1,13 @@
 # Siren Next (docs/APP_REWRITE.md): unit tests (debug) + the test APK of the next/ module on every push of the rebuild
 # branch. The test APK is the release-style "fast" build (speed plan S1: R8, not debuggable, Siren Next's package).
 # The APK also goes onto branch u1-shots under next/ (artifact downloads are blocked for the sessions) with a row in
-# next/index.tsv. The APK and the tests are two jobs side by side: a test that fails, or a machine GitHub takes away,
-# does not cost the APK (12-25). So a published APK is handed over only once the tests passed on the same code. It signs with the same cached CI debug key as debug-apk.yml, so each build installs over the last.
+# next/index.tsv. The APK and the tests are jobs side by side: a test that fails, or a machine GitHub takes away,
+# does not cost the APK (12-25). The tests are two jobs, unit and behaviour (01-02: in one the machine was lost twice, at 68 min). So a published APK is handed over only once the tests passed on the same code. It signs with the same cached CI debug key as debug-apk.yml, so each build installs over the last.
 name: next
 on:
   push:
     branches: [main]
-    paths: ['next/**', 'ui/**', 'wear/**', 'core/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
+    paths: ['next/**', 'ui/**', 'wear/**', 'core/**', 'soloist-runtime/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
   workflow_dispatch:
     inputs:
       only_tests:
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.only_tests && '["tests"]' || '["apk", "tests"]') }}
+        part: ${{ fromJSON(inputs.only_tests && '["unit", "behaviour"]' || '["apk", "unit", "behaviour"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -58,6 +58,9 @@ jobs:
             .gradle/cargo-ndk-*
           key: rust-next-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+      # the Linux runtime for Soloist (soloist-runtime/): a test APK without it is not made (-PsirenSoloistRuntime=require below)
+      - if: matrix.part == 'apk'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross > /dev/null
       - run: |
           echo "VER=$(cat next/VERSION)" >> "$GITHUB_ENV"
           echo "CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
@@ -97,16 +100,35 @@ jobs:
             echo "::warning::SIREN_KEYSTORE_B64 / SIREN_KEYSTORE_PASSWORD missing: the test build is signed with this branch's own debug key"
           fi
       - name: Rust core checks
-        if: matrix.part == 'tests'
+        if: matrix.part == 'unit'
         working-directory: core
         run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
-      - if: matrix.part == 'tests'
-        run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :wear:testDebugUnitTest -PsirenVersionName="$VER" -PsirenVersionCode="$CODE"
+      - if: matrix.part != 'apk'
+        env:
+          TASKS: ${{ matrix.part == 'unit' && ':next:testDebugUnitTest :wear:testDebugUnitTest -x :next:behaviourDebugUnitTest' || ':next:behaviourDebugUnitTest -x :next:testDebugUnitTest' }}
+        # (Maven Central refuses GitHub's shared addresses now and then, 429: then, and only then, again; what ran already is kept)
+        run: |
+          chmod +x gradlew; set -o pipefail
+          for i in 1 2 3 4 5; do
+            ./gradlew --no-daemon --continue $TASKS -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" 2>&1 | tee "$RUNNER_TEMP/gradle.log" && exit 0
+            grep -q 'Received status code 429' "$RUNNER_TEMP/gradle.log" || exit 1
+            echo "::notice::a server refused a library (429), asked again in $((i * 2)) min"; sleep $((i * 120))
+          done
+          exit 1
       - if: matrix.part == 'apk'
-        run: chmod +x gradlew && ./gradlew --no-daemon :next:assembleFast :wear:assembleFast -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
+        run: |
+          chmod +x gradlew; set -o pipefail
+          for i in 1 2 3 4 5; do
+            ./gradlew --no-daemon :next:assembleFast :wear:assembleFast -PsirenSoloistRuntime=require -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}" 2>&1 | tee "$RUNNER_TEMP/gradle.log" && exit 0
+            grep -q 'Received status code 429' "$RUNNER_TEMP/gradle.log" || exit 1
+            echo "::notice::a server refused a library (429), asked again in $((i * 2)) min"; sleep $((i * 120))
+          done
+          exit 1
       - if: always()
         run: rm -f keystore.properties "$RUNNER_TEMP/siren-test.jks"
-      - if: always() && matrix.part == 'tests'
+      - if: always() && matrix.part != 'apk'
+        env:
+          PART: ${{ matrix.part }}
         run: |
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
@@ -116,10 +138,17 @@ jobs:
               for c in r.iter('testcase'):
                   for e in list(c.findall('failure')) + list(c.findall('error')):
                       bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:200]}")
+          # (why a behaviour test failed: the log has only its line)
+          for p in glob.glob('next/build/test-results/behaviourDebugUnitTest/*.xml'):
+              for c in ET.parse(p).getroot().iter('testcase'):
+                  for e in list(c.findall('failure')) + list(c.findall('error')):
+                      bad.append(f"{c.get('classname')}.{c.get('name')}: {' '.join((e.get('message') or '').split())[:900]}")
           for p in glob.glob('next/build/test-results/testDebugUnitTest/*SignalPathPageTest.xml'):
               for l in open(p, encoding='utf-8'):
                   if 'SIGDUMP' in l: print(l.rstrip()[:1500])
-          print(f"::notice::next unit tests: {t} run, {f} failed")
+          import os
+          unit = os.environ['PART'] == 'unit'
+          if unit: print(f"::notice::next unit tests: {t} run, {f} failed")
           for b in bad: print(f"::error::{b}")
           # the behaviour checks that failed, by id and window (the test's own report names only its last line)
           ok = 0
@@ -128,7 +157,8 @@ jobs:
                   c = line.rstrip('\n').split('\t')
                   if 'PASS' in c: ok += 1
                   elif 'FAIL' in c: print(f"::error::behaviour {' | '.join(c)[:600]}")
-          print(f"::notice::next behaviour checks: {ok} passed")
+          r = [ET.parse(p).getroot() for p in glob.glob('next/build/test-results/behaviourDebugUnitTest/*.xml')]
+          if not unit: print(f"::notice::next behaviour tests: {sum(int(x.get('tests')) for x in r)} run, {len(bad)} failed; checks: {ok} passed")
           PY
       - if: matrix.part == 'apk'
         run: |

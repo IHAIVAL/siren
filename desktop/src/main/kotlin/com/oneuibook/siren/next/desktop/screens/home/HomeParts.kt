@@ -39,7 +39,7 @@ import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseItem
-import com.oneuibook.siren.next.browse.Icon
+import com.oneuibook.siren.next.browse.LikedTile
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.MixArt
@@ -171,11 +171,6 @@ internal fun HomeUse.Tiles(l: List<BrowseItem>?) {
 }
 
 private const val FOUR = 760f
-
-/** The liked songs' picture: a white heart on red. */
-@Composable
-internal fun LikedTile(modifier: Modifier, heart: Int) =
-    Box(modifier.background(Brush.linearGradient(listOf(Color(0xFFE92D44), Color(0xFFFF7A50)))), contentAlignment = Alignment.Center) { Icon(BIcon.HEART_FILL, Color.White, Modifier.size(heart.dp)) }
 
 @Composable
 private fun TileArt(x: BrowseItem) {

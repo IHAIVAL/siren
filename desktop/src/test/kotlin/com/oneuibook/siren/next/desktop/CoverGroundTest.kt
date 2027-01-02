@@ -12,11 +12,11 @@ import androidx.compose.ui.unit.Density
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
-import com.oneuibook.siren.next.desktop.design.CoverGround
+import com.oneuibook.siren.next.look.CoverGround
 import com.oneuibook.siren.next.desktop.design.Sizes
-import com.oneuibook.siren.next.desktop.design.Through
-import com.oneuibook.siren.next.desktop.design.WindowGround
-import com.oneuibook.siren.next.desktop.design.overCover
+import com.oneuibook.siren.next.look.Through
+import com.oneuibook.siren.next.look.WindowGround
+import com.oneuibook.siren.next.look.overCover
 import com.oneuibook.siren.next.desktop.design.under
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_PAGE
@@ -87,6 +87,37 @@ class CoverGroundTest : PcWindowRig() {
                 val field = Color.White.copy(alpha = if (dark) 0.08f else 0.60f)
                 for ((where, much) in listOf("the search field" to least(Through.NOTHING, listOf(field)), "the menu" to least(Through.PANE), "what is picked in it" to least(Through.PANE, listOf(look.under)),
                     "the page" to least(Through.SHEET), "a row under the mouse" to least(Through.SHEET, listOf(look.under)))) assertTrue("$name ${if (dark) "dark" else "light"} $where: $much", much >= 4.5f)
+            }
+        }
+    }
+
+    /** What the PC drew before the ground was the phone's too (3.20.0): the same covers, seen at seven spots. */
+    @Test fun `the pictures are what they were before the phone had them`() {
+        val spots = listOf(0 to 0, 60 to 60, 120 to 120, 180 to 60, 60 to 180, 200 to 220, 239 to 239)
+        val covers = mapOf("quarters" to picture { x, y -> if (x < 150) (if (y < 150) 0xE02040 else 0x2060D0) else if (y < 150) 0xF0D040 else 0x101418 },
+            "slope" to picture(640) { x, y -> (x * 255 / 639).let { r -> (r shl 16) or (y * 255 / 639 shl 8) or (255 - r) } })
+        val was = mapOf(
+            "quarters true NOTHING" to "4f0713 4f0713 281b1b 4d410b 061e48 040607 040607",
+            "quarters true PANE" to "4c111c 4c111c 2e2222 4b4110 10254b 101213 101213",
+            "quarters true SHEET" to "231217 231217 1a1719 232013 111825 111214 111214",
+            "quarters false NOTHING" to "ffbeca ffbeca ddd1d1 fef3be bdd4fe bebfc1 bebfc1",
+            "quarters false PANE" to "ffd7df ffd7df ebe4e4 fff8d7 d7e6ff d9dadb d9dadb",
+            "quarters false SHEET" to "ffecf0 ffecf0 f6f2f2 fffcec ecf3ff ededee ededee",
+            "slope true NOTHING" to "000045 10103a 222322 390f0f 0c3535 394102 444400",
+            "slope true PANE" to "0e0e45 1b1b40 292a29 3f1919 143a3a 3c410e 44440e",
+            "slope true SHEET" to "111123 141421 19191b 1f1416 121e20 1e2013 212113",
+            "slope false NOTHING" to "babaff cacaf9 dddddc f7c8c8 c1f0f0 f3fbba ffffba",
+            "slope false PANE" to "d6d6ff dfdffd eaebea fddddd d7f7f7 f8fdd6 fefed6",
+            "slope false SHEET" to "ececff f0f0fe f5f5f5 feefef ecfcfb fcfeeb ffffeb",
+        )
+        for ((name, cover) in covers) {
+            val g = CoverGround.of(cover)
+            for (dark in listOf(true, false)) for (through in Through.entries) {
+                val now = g.picture(through, dark).asSkiaBitmap()
+                val then = was.getValue("$name $dark $through").split(' ').map { it.toInt(16) }
+                for ((i, s) in spots.withIndex()) now.getColor(s.first, s.second).let { c ->
+                    assertTrue("$name $dark $through at $s: ${Integer.toHexString(c)}, was ${Integer.toHexString(then[i])}", near(c, then[i], 1))
+                }
             }
         }
     }

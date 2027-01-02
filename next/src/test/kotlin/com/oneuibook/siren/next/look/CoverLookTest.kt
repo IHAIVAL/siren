@@ -172,7 +172,8 @@ class CoverLookTest {
         for (w in over + clear) {
             val l = Layout.compute(w, Progress(open = 1f))
             val foot = CoverForm.foot(l.cover.t, l.cover.b, l.coverFoot)
-            if (w in over) assertTrue("${w.w}x${w.h}: ${l.preview}, $foot", foot <= l.preview.t + 0.05f && foot > l.preview.t - 40f) else assertEquals("${w.w}x${w.h}", l.cover.b, foot, 0.05f)
+            // (the tablet's player beside the pages, 12-27: in that form too, its large letters go three rows up from the place's foot, below)
+            if (w in over) assertTrue("${w.w}x${w.h}: ${l.preview}, $foot", foot <= l.preview.t + 0.05f && (w == over[0] || foot > l.preview.t - 40f)) else assertEquals("${w.w}x${w.h}", l.cover.b, foot, 0.05f)
             // (the list coming up moves the cover as it stands, and draws nothing again)
             for (s in 0..10) assertEquals(l.coverFoot, Layout.compute(w, Progress(open = 1f, sheet = s / 10f)).coverFoot, 0f)
         }
@@ -192,7 +193,7 @@ class CoverLookTest {
                 assertTrue("$name, $look down to $end, the letters from ${l.preview.b - letters}", end <= l.preview.b - letters && end > l.preview.b - letters - 60f)
             }
         }
-        // (a third of a tablet: a line of three rows of its large letters)
+        // (beside a tablet's pages: a line of three rows of its large letters)
         Layout.compute(over[0], Progress(open = 1f)).let { l -> assertEquals(l.preview.b - 4.1f * 32f, CoverForm.foot(l.cover.t, l.cover.b, l.coverFoot), 0.05f) }
         // (the tablet's handle: no step on its way)
         val drag = List(61) { Layout.compute(over[0], Progress(open = 1f), 0.33f + it * 0.002f) }.map { it.cover.b - it.coverFoot * it.cover.h }

@@ -51,6 +51,19 @@ object Ci {
                 "seed" -> app.spotify.playContext(CiSpotify.ALBUM_URI, CiSpotify.trackUri(0), CiSpotify.uris(), 0)
                 "pause" -> if (app.store.value.playback.playing) app.spotify.toggle()
                 "netlab" -> CiNet.start(app, i.getStringExtra("pin").orEmpty(), i.getStringExtra("only").orEmpty())
+                "linux" -> if (BuildConfig.TEST_APP) kotlin.concurrent.thread {
+                    val linux = com.oneuibook.siren.next.spotify.soloist.LinuxRuntime(app, com.oneuibook.siren.next.spotify.soloist.RuntimeCheck.FOLDER)
+                    val said = runCatching { com.oneuibook.siren.next.spotify.soloist.RuntimeCheck.run(linux).map { it.said } }.getOrElse { listOf("failed $it") }
+                    said.forEach { Log.i(TAG, "linux $it") }
+                    Log.i(TAG, "linux checked ${linux.unusable ?: "usable"}")
+                }
+                "soloist" -> if (BuildConfig.TEST_APP) kotlin.concurrent.thread { CiSoloist.run(app) { Log.i(TAG, "soloist $it") } }
+                // (Settings > Debug's graphics check; "anew": with its comparison, whatever displays there are; "die": its process ends as by a faulty driver)
+                "graphics" -> if (BuildConfig.TEST_APP) {
+                    java.io.File(app.cacheDir, GraphicsCheck.DIE).run { if (i.hasExtra("die")) writeText("") else delete() }
+                    GraphicsCheck.press(app, i.hasExtra("anew"))
+                }
+                "graphics-said" -> GraphicsCheck.run { (lines() + WayTrial.lines()).lines().forEach { Log.i(TAG, "graphics $it") }; Log.i(TAG, "graphics now $now done $done pid ${android.os.Process.myPid()} | ${com.oneuibook.siren.next.GraphicsRoom.line().trim()} | ${DrawnBy.line().trim()}") }
                 "close" -> reset(false)
                 "open" -> reset(true)
             }

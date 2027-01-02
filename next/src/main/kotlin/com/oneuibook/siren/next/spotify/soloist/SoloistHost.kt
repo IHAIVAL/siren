@@ -6,7 +6,7 @@ import java.io.IOException
  * What [SpotifySoloist] asks of the machine that Siren runs on: the program from Spotify and what it keeps there, the player
  * it runs as, the way to it, and how loud it is. Its rules and its words are the same everywhere; a PC and a phone differ in
  * here. What waits for programs or the network is called on [SpotifySoloist]'s own threads, one thing at a time but for
- * [Fetching.run]; on the window's thread only [connectName], [hasProgram], [fetch] and [Player.account] are.
+ * [Fetching.run]; on the window's thread only [connectName], [hasProgram], [fetch], [Player.account] and [Player.volume] are.
  */
 interface SoloistHost {
     /** This device's name on Spotify Connect: Siren's web player here has the same one. */
@@ -50,10 +50,10 @@ interface SoloistHost {
 
     // ---- running it
 
-    /**
-     * The player, named [connectName] on Spotify Connect; the one before has ended. Throws [IOException] when the system does not
-     * start it. One that ended at once, for something it was started with, is started without that the next time.
-     */
+    /** Whether the next [play] has Spotify even out how loud its songs are ([SoloistText.leveling]); false: as they come. */
+    var leveled: Boolean
+
+    /** The player, named [connectName] on Spotify Connect; the one before has ended. Throws [IOException] when the system does not start it. */
     fun play(): Player
 
     /**

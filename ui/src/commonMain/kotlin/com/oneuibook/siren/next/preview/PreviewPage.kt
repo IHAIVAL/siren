@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -151,13 +152,15 @@ internal fun PreviewPage(m: BrowseModel, a: BrowseActions, padding: PaddingValue
         }
         // (dark in either theme: a picture and its mirror fill it, as they do the player)
         CompositionLocalProvider(LocalLook provides Look(dark = true, accent = LocalLook.current.accent)) {
-            when (feed?.load) {
+            // (it is laid out for where it comes to rest beside the tablet's column, and goes there with it)
+            val aside = head.startNow?.let { now -> Modifier.offset { IntOffset((now() - head.start).roundToPx(), 0) } } ?: Modifier
+            Box(Modifier.fillMaxSize().then(aside)) { when (feed?.load) {
                 null, PreviewFeed.Load.EMPTY -> Middle(p) { MessageCard(BIcon.WAVE, stringResource(R.string.preview_empty), stringResource(R.string.retry), feed?.let { { it.again() } }) }
                 PreviewFeed.Load.SILENT -> Middle(p) { MessageCard(BIcon.WAVE, stringResource(R.string.preview_silent), stringResource(R.string.retry)) { feed.again() } }
                 PreviewFeed.Load.NONE, PreviewFeed.Load.READING -> Middle(p) { Spinner() }
                 PreviewFeed.Load.READY -> Songs(m, a, feed, p, moving)
             }
-            Top(m, feed, p, back = if (root) null else ({ m.back(); Unit }))
+            Top(m, feed, p, back = if (root) null else ({ m.back(); Unit })) }
         }
     }
     if (feed != null) Hears(feed, there)

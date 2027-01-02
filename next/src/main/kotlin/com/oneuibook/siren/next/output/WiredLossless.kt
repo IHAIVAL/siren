@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.RequiresApi
+import com.oneuibook.siren.next.local.PipeVoice
 import com.oneuibook.siren.next.local.SongOut
 import com.oneuibook.siren.next.local.WiredRules
 import com.oneuibook.siren.next.output.SignalFacts.Offer
@@ -29,7 +30,7 @@ import kotlin.math.roundToInt
 /**
  * 유선 무손실 (docs/WIRED_LOSSLESS_PLAN.md 13.3): a song of the user's own goes to a USB device at its own rate, through
  * the output Android opens for it when it is asked (Android 14's preferred mixer attributes), with nothing of Siren's done
- * to its samples. The switch is off at first. Whatever does not fit plays as it always did: no other rate is ever chosen,
+ * to its samples. So does one of Spotify's that Siren plays itself ([PipeVoice]). The switch is off at first. Whatever does not fit plays as it always did: no other rate is ever chosen,
  * the phone's volume is not touched, and nothing starts to play because something was plugged in.
  *
  * [SongOut]'s own thread does the asking, between two tracks ([wanted], [take]); what came of it is measured by
@@ -44,7 +45,7 @@ object WiredLossless : WiredRules {
     /** Why a song plays as it always did though the switch is on. */
     enum class Why(val said: String) {
         OLD("Android 13 or older"),
-        SONG("not a song of the user's own played by Siren itself"),
+        SONG("neither a song of the user's own nor Spotify's lossless sound, played by Siren itself"),
         OUTPUT("not going to a USB device"),
         RATE("the phone does not offer the song's rate for this device"),
         FAILED("asked for and not opened so"),
@@ -70,6 +71,10 @@ object WiredLossless : WiredRules {
         val there: Boolean = false,
         /** Measured: the samples left Siren as they were decoded. */
         val plain: Boolean = false,
+        /** Spotify's songs can be among those it is for ([spotify]): the words say so. */
+        val spotify: Boolean = false,
+        /** Spotify evens out how loud its songs are before Siren gets them: those are not as they were made, whatever Siren leaves alone. */
+        val evened: Boolean = false,
     )
 
     /** Android's side of it, small enough to be made up in the tests. Asked on any thread but the main one. */
@@ -93,7 +98,7 @@ object WiredLossless : WiredRules {
     // ---- set once by the app, or by a test
     @Volatile private var phone: Phone? = null
     private var prefs: SharedPreferences? = null
-    /** The player shows a song of the user's own, playing on this phone. */
+    /** The player shows a song it is for ([own]), playing on this phone. */
     @Volatile private var here: () -> Boolean = { false }
     /** The on-device player is to look at its settings again. Main thread. */
     @Volatile private var changed: () -> Unit = {}
@@ -147,6 +152,12 @@ object WiredLossless : WiredRules {
         if (to) watch() else look()
     }
 
+    /** Spotify's lossless player is switched on in this app: what the settings and the signal path page say of the mode names it too. */
+    fun spotify(on: Boolean) = _state.update { it.copy(spotify = on) }
+
+    /** Spotify's lossless player is told to even out the songs' loudness, or not to. */
+    fun evened(on: Boolean) = _state.update { it.copy(evened = on) }
+
     /** The settings were put in from outside (a backup): the switch as it is kept now. */
     fun again() { prefs?.getBoolean(PREF, false)?.let { if (it != on) set(it) } }
 
@@ -170,7 +181,7 @@ object WiredLossless : WiredRules {
         }
     }
 
-    /** What the output is to be opened as for a song at [hz]; null: as it always was. [own]: a song of the user's own. */
+    /** What the output is to be opened as for a song at [hz]; null: as it always was. [own]: a song it is for. */
     internal fun wanted(own: Boolean, hz: Int): Want? {
         val p = phone
         if (!on) return null.also { _state.update { it.copy(why = null, want = null, failed = null) } }
@@ -298,8 +309,9 @@ object WiredLossless : WiredRules {
         else -> null
     }
 
-    /** The player's quality line says 유선 무손실: only what was measured counts. */
-    fun badge(s: State, song: Quality?): Boolean {
+    /** The player's quality line says 유선 무손실: only what was measured counts. [spotifys]: it is one of Spotify's songs. */
+    fun badge(s: State, song: Quality?, spotifys: Boolean = false): Boolean {
+        if (spotifys && s.evened) return false
         val w = s.want ?: return false
         val o = s.opened ?: return false
         if (!s.acting || s.taken || !s.there || !s.plain || song == null || !song.lossless) return false
@@ -308,8 +320,15 @@ object WiredLossless : WiredRules {
         return o.hz == w.offer.hz && (song.khz * 1000).roundToInt() == o.hz && SignalPath.bits(o.encoding) >= bits
     }
 
-    /** What the player shows is a song of the user's own playing on this phone (not on a device it is the remote of). */
-    fun own(s: PlayerState): Boolean = s.track?.id?.source == Source.LOCAL && !s.output.remote
+    /**
+     * What the player shows is a song the mode is for, playing on this phone (not on a device it is the remote of): one of
+     * the user's own, or one of Spotify's while they come through [PipeVoice].
+     */
+    fun own(s: PlayerState): Boolean = !s.output.remote && when (s.track?.id?.source) {
+        Source.LOCAL -> true
+        Source.SPOTIFY -> PipeVoice.plays.value
+        else -> false
+    }
 
     private const val FULL_BITS = 24
     /** How long the main thread is waited for; the song starts late by at most this. */
@@ -327,7 +346,7 @@ object WiredLossless : WiredRules {
         private val known = HashMap<Int, Map<Offer, AudioMixerAttributes>>()
 
         private fun all(): List<AudioDeviceInfo> = runCatching { am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList() }.getOrDefault(emptyList())
-        private fun usb(d: AudioDeviceInfo) = LocalRoutes.kindOf(d.type) == Kind.USB
+        private fun usb(d: AudioDeviceInfo) = LocalRoutes.kindOf(d) == Kind.USB
         private fun device(id: Int) = all().firstOrNull { it.id == id }
 
         override fun usb(): Int? {

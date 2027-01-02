@@ -67,23 +67,28 @@ class QueueAheadTest {
     private val made = HashMap<String, Int>()
     /** What is being composed, the innermost last. */
     private val under = ArrayList<String>()
+    /** Whose texts and pictures a frame made, for a failure to say. */
+    private val whose = ArrayList<String>()
+    private val fetch = Images.fetch
     private lateinit var app: SirenApp
     private lateinit var act: ComponentActivity
     private lateinit var motion: PlayerMotion
     private val track = Track(TrackId("spotify:qa"), "지금 곡", "가수", "앨범", 220_000, artUrl = "https://example.invalid/qa.png")
     private fun queue(n: Int, name: String = "다음") = (0 until n).map { Track(TrackId("spotify:$name$it"), "$name $it", "가수 $it", durationMs = 180_000L, artUrl = "https://example.invalid/$it.png") }
 
-    @Before fun pace() { Frames.pace(); Frames.fresh() }
+    /** (the plateau's plate as a new install has it: left on by a test before, the strip's four texts change colour on the way) */
+    @Before fun pace() { Frames.pace(); Frames.fresh(); com.oneuibook.siren.next.look.Moving.clearForTest(); Looks.load(RuntimeEnvironment.getApplication().getSharedPreferences("looks_new", Context.MODE_PRIVATE)) }
     /** (each laid out as the device's frame is, which makes the rows of a list: Robolectric's own pass does not come after another test's) */
     private fun frames(ms: Long) = repeat(maxOf(1, (ms / 16).toInt())) { Frames.run(16); lay() }
     private fun lay() { root(act.window.decorView)?.measureAndLayoutForTest() }
-    @After fun quiet() { trace(false); com.oneuibook.siren.next.look.Moving.clearForTest() }
+    @After fun quiet() { trace(false); Images.fetch = fetch; com.oneuibook.siren.next.look.Moving.clearForTest() }
 
     private fun trace(on: Boolean) = under.clear().also { Composer.setTracer(object : CompositionTracer {
         override fun isTraceInProgress() = on
         override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
             val what = info.substringBefore(" (").substringAfterLast('.')
             made[what] = (made[what] ?: 0) + 1
+            if (what == "BasicText" || what == "Image" || what == "Art") whose += what + " < " + under.takeLast(8).reversed().joinToString(" < ") { it.substringBefore(" (").substringAfterLast('.') + it.substringAfterLast(" (", "").let { at -> if (at.isEmpty()) "" else "($at" } }
             // (each row's body asks for its grip's words once, and nothing else in its file asks for any)
             if (what == "stringResource" && under.lastOrNull()?.contains("(QueueRows.kt") == true) made[ROW] = (made[ROW] ?: 0) + 1
             under += info
@@ -122,7 +127,7 @@ class QueueAheadTest {
     }
 
     private fun frame(): Map<String, Int> {
-        made.clear()
+        made.clear(); whose.clear()
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(8))
         lay()
@@ -146,13 +151,14 @@ class QueueAheadTest {
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(8))
         trace(true)
         motion.info = false
-        val way = (1..14).map { motion.drag(motion.sheet, 0.03f); frame() }
+        val by = ArrayList<List<String>>()
+        val way = (1..14).map { motion.drag(motion.sheet, 0.03f); frame().also { by += whose.toList() } }
         val end = way.last()
         // (until 3.18.0 the whole player was composed on every one of them: docs/STUTTER_ROUND3_PLAN.md U1)
         assertTrue("the trace sees what is composed on the way: $way", way.sumOf { it.values.sum() } > 0)
         assertTrue("and the player is not: $way", way.none { "PlayerScreen" in it })
         for ((i, f) in way.withIndex()) for (what in listOf("BasicText", "Image", "Art"))
-            assertTrue("frame $i makes ${f[what]} $what, the last ${end[what]}", (f[what] ?: 0) <= (end[what] ?: 0) + 2)
+            assertTrue("frame $i makes ${f[what]} $what, the last ${end[what]}: ${by[i]}", (f[what] ?: 0) <= (end[what] ?: 0) + 2)
         val onTheWay = rows()
         assertTrue("a screen of rows on the way: $onTheWay", onTheWay.size >= 8 && onTheWay == onTheWay.indices.toList())
         motion.release(motion.sheet, 3f)

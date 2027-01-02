@@ -119,9 +119,6 @@ internal fun PlayerPreview(modifier: Modifier = Modifier, focus: Boolean = false
     val conf = LocalConfiguration.current
     val win = host?.win ?: WindowSpec(conf.screenWidthDp.toFloat(), conf.screenHeightDp.toFloat(), density = d.density)
     val kind = WindowKind.of(win)
-    // (a split window shows the player over the whole window when it is not beside the pages: the full player)
-    val lay = Layout.compute(win, if (kind.split) Progress(open = 1f, expand = 1f) else Progress(open = 1f),
-        stripShow = Looks.strip, face = Looks.plateauFace, volume = Looks.volumeBar)
     val s0 by app.store.state.collectAsState()
     val ready by app.art.ready.collectAsState()
     val sampleTitle = stringResource(R.string.preview_song)
@@ -130,6 +127,12 @@ internal fun PlayerPreview(modifier: Modifier = Modifier, focus: Boolean = false
     }
     val art = ready[track.id]
     if (s0.track == null) LaunchedEffect(track.id, art) { if (art?.whole != true) app.art.want(track) }
+    // (a split window shows the player over the whole window when it is not beside the pages: the full player)
+    val lay = Layout.compute(win, if (kind.split) Progress(open = 1f, expand = 1f) else Progress(open = 1f),
+        stripShow = Looks.strip, face = Looks.plateauFace, volume = Looks.volumeBar,
+        // (a wide cover whole where the player has it so)
+        video = art?.takeIf { it.shape > 1f && Looks.coverLook == com.oneuibook.siren.next.look.CoverLook.FULL }?.let { com.oneuibook.siren.next.layout.VideoPlace.At(0f, whole = 1f, wideAs = it.shape) })
+    fun edges(dx: Float, dy: Float) = if (lay.shape != 1f) lay.picture.offset(dx, dy) else null
     val dur = track.durationMs.takeIf { it > 0 } ?: STAND_IN_MS
     // (speed 0: playing, so the wave moves, but the place stays where it is)
     // (the sample's own colours, as the player takes a song's from its art)
@@ -156,7 +159,7 @@ internal fun PlayerPreview(modifier: Modifier = Modifier, focus: Boolean = false
                     Box(Modifier.fillMaxSize().hazeSource(back)) {
                         StageBack(art, dark = dark)
                         CoverStage(art, { lay.cover.offset(-o.l, -o.t) }, { StageNow(if (o.t <= 0.5f) win.insets.top else 0f,
-                            phone = lay.sheetTravel > 1f, mirror = lay.mirror, radius = lay.coverRadius, look = lay.mirror, foot = lay.coverFoot) }, dark = dark)
+                            phone = lay.sheetTravel > 1f, mirror = lay.mirror, radius = lay.coverRadius, look = lay.mirror, foot = lay.coverFoot) }, dark = dark, edges = { edges(-o.l, -o.t) })
                     }
                     val from = stringResource(R.string.strip_playing_from)
                     val playsFrom = s.context.name.ifEmpty { track.album }
@@ -169,7 +172,7 @@ internal fun PlayerPreview(modifier: Modifier = Modifier, focus: Boolean = false
                         Plateau(s, LBox(0f, 0f, pl.w, pl.h), 0f, lay.form, label, Still, dark = dark, face = Looks.plateauFace,
                             glow = Looks.plateauGlow, named = com.oneuibook.siren.next.ui.stripNamed(playsFrom, label.name) { lay }(),
                             accent = PlayerAccent.animated(app.browse.app, Looks.plateauFace, dark, s.palette.corners.firstOrNull() ?: 0)) {
-                            StageGround(art, { LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t) }, { lay.cover.offset(-pl.l, -pl.t) }, dark) {
+                            StageGround(art, { LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t) }, { lay.cover.offset(-pl.l, -pl.t) }, dark, edges = { edges(-pl.l, -pl.t) }) {
                                 StageNow(phone = lay.sheetTravel > 1f, mirror = lay.mirror, look = lay.mirror) }
                         }
                     }

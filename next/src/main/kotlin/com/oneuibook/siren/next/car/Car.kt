@@ -17,7 +17,6 @@ import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Shelves
 import com.oneuibook.siren.next.playlist.AppLike
-import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -82,6 +81,7 @@ class Car(private val app: SirenApp) : CarDesk.Port {
         was = on
         // (the car takes the phone's sound by itself; an output picked for this phone's own songs would keep them out of it)
         if (on) app.routes.release() else { desk.left(); given.clear(); app.io.execute { CarArt.forget(app) } }
+        app.routes.inCar = on
         app.lockLyrics.follow()
         // (a device this phone only found playing is the phone's to show, not the car's, plan 5.1. The car going may be
         // the service's own end: looked at after it)
@@ -247,7 +247,7 @@ class Car(private val app: SirenApp) : CarDesk.Port {
     fun said(text: String) { if (heard && desk.asked()) { desk.failed(); tell(text) } }
 
     /** A play that found no device: with no page of Siren's to play in, the phone has to be opened once. */
-    fun noDevice(): String? = if (heard && desk.asked() && !SpotifyWebDevice.ready) app.getString(R.string.car_open_phone) else null
+    fun noDevice(): String? = if (heard && desk.asked() && !app.spotify.ownReady) app.getString(R.string.car_open_phone) else null
 
     // ---- the in-app player without a window (plan 4.1)
 

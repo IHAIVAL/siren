@@ -37,6 +37,7 @@ BEH_TABLET=panes ./gradlew :next:behaviourDebugUnitTest --tests '*.ui.BehaviourT
 | `golden/`에 적힌 답이 달라짐 | 일부러 바꾼 것이 아니면 회귀. 일부러면 `GOLDEN_RECORD=1 ./gradlew :next:testDebugUnitTest -x :next:behaviourDebugUnitTest --tests '*GoldenTest'`로 다시 적고 바뀐 줄을 하나씩 봄 |
 | 저장 형식, 설정 키, 업데이트 | `update-check`(아래 3) |
 | `wear/`, 워치 연결·설치 | `watch-check`(아래 3) |
+| `soloist-runtime/`, `LinuxRuntime.kt` | `soloist-runtime` 워크플로(올리면 저절로 돎): 실제 ARM에서 도는 테스트와, Android 17 에뮬레이터의 앱 안에서 뜨는 확인 프로그램. APK를 만들 때 `check…SoloistRuntime`이 테스트 빌드에는 다 있고 정식 빌드에는 하나도 없는지 봄 |
 | 배경에서 도는 일 | `rest/Dormant.kt`를 거치는지(테스트 앱 잠자기). `DormantTest`가 직접 부른 것을 잡음 |
 | 문자열 | `values`, `values-ko`, `values-ja` 셋 다 |
 | 큰 화면 함수 | 메서드 하나가 10,000을 넘으면 Android가 컴파일하지 않아 끊김. APK를 만들 때 `check…MethodSizes`가 막음 |
@@ -45,12 +46,14 @@ BEH_TABLET=panes ./gradlew :next:behaviourDebugUnitTest --tests '*.ui.BehaviourT
 
 ## 3. 테스트 빌드를 만들 때
 
-1. `next/VERSION`을 올립니다. 새 기능이면 가운데 숫자, 고치기만 했으면 끝 숫자. 빌드 하나에 한 걸음.
+1. `next/VERSION`에 넘길 날의 날짜와 그날의 순번을 적습니다(`26.1227.1`, 한국 시간. 규칙은 `docs/VERSIONING.md`, 12-27부터). 자정을 넘기면 다시 적습니다.
 2. 테스트 빌드는 **한 번에 하나**입니다. 만들고 있는 다른 빌드가 있으면 거기에 합칩니다(12-23).
-3. `next.yml`을 그 브랜치에서 수동 실행합니다(`main`에 올리면 저절로 돎). 폰과 워치 APK가 같은 실행에서 나옵니다. APK(`apk`)와 테스트(`tests`)는 나란히 도는 두 작업이라 APK가 먼저 올라옵니다. **같은 코드에서 테스트가 통과한 뒤에만** 넘깁니다(12-25).
+3. `next.yml`을 그 브랜치에서 수동 실행합니다(`main`에 올리면 저절로 돎). 폰과 워치 APK가 같은 실행에서 나옵니다. APK(`apk`), 단위 테스트(`unit`), 동작 테스트(`behaviour`)는 나란히 도는 세 작업이라 APK가 먼저 올라옵니다. **같은 코드에서 테스트가 통과한 뒤에만** 넘깁니다(12-25).
 4. 끝나면 알림에서 봅니다.
    - `next unit tests: N run, 0 failed`
-   - `next behaviour checks: N passed`. **이 줄은 페이지 테스트의 실패를 세지 않으므로** 작업 로그에서 `FAILED`도 찾습니다.
+   - `next behaviour tests: N run, 0 failed; checks: N passed`. 실패는 까닭과 함께 오류 줄로 따로 나옵니다(2027-01-02부터).
+   - 작업이 "lost communication"으로 끝나면 결과가 없는 것입니다. 통과한 것으로 치지 않고 그 작업만 다시 돌립니다.
+   - 라이브러리 서버가 429로 거절하면 작업이 2~10분씩 쉬며 다섯 번까지 스스로 다시 합니다(2027-01-02부터).
    - `test build signer SHA-256` 이 `next-release.yml`의 `RELEASE_CERT_SHA256`과 같은지. 다르면 폰이 업데이트를 거절합니다(12-20).
    - 실행 번호(versionCode)가 지난 빌드보다 큰지. 작으면 설치되지 않습니다.
 5. 앱 업데이트에 영향이 있는 빌드는 `update-check`: `.github/update-check/OLD`에 **마지막으로 넘긴 빌드의 커밋**을 적고 실행합니다. 예전 빌드에서 업데이트해 저장한 것이 남는지, 소스마다 한 곡씩 소리가 나는지 에뮬레이터로 봅니다. 화면 그림을 모으는 단계가 아닙니다.
@@ -87,6 +90,7 @@ BEH_TABLET=panes ./gradlew :next:behaviourDebugUnitTest --tests '*.ui.BehaviourT
 | `StatusInkWindowTest.unfoldedOverADarkSong` | 가끔 실패. 원인은 추측뿐 |
 | `LinkRemoteTest.anotherDevicesState…`, `SearchPeekPageTest`, `FlipShrinkArtTest` | 컴퓨터가 바쁠 때 |
 | `SpotifyAuthApiTest.pkceSignInStoresTokensEncrypted` | 암호문의 아무 글자들 사이에 우연히 "AT1"이나 "RT1"이 생김(4,924번 가운데 2번, 평문이 저장된 적은 없음) |
+| `CiderMotionUnderTest.thePageUnderStaysMade` | "home asks again"은 테스트가 앱의 스레드를 0.1초 남짓만 기다려서였고 3.22.0에서 고침. "nothing moves after 6 frames"는 컴퓨터가 바쁠 때 한 번, 원인은 추측뿐 |
 | `SplitCornersShotTest.tabletSide`, `MoreSyncTest` | 가끔 실패 |
 | 동작 테스트가 모두 통과한 뒤 `SIGABRT` | 끝날 때 꺼진 것. 결과 XML로 판단 |
 

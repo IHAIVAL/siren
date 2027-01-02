@@ -140,7 +140,7 @@ fun YtmListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: 
             }
         }
         itemsIndexed(items, key = { i, it -> "$i:${it.uri}" }) { i, it ->
-            if (tracks) TrackRow(it, false, { play(i) })
+            if (tracks) TrackRow(it, false, { play(i) }, cols = songCols())
             else EntityRow(it, round = it.type == Ytm.TYPE_ARTIST) { m.openItem(it, a) }
         }
         when {

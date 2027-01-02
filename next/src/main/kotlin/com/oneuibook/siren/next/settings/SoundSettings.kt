@@ -55,7 +55,7 @@ import com.oneuibook.siren.next.state.Source
 /** The on-device player hears a sound setting at once (balance, ReplayGain, gapless, crossfade). */
 internal fun soundChanged(c: android.content.Context) {
     val app = c.applicationContext as? SirenApp ?: return
-    runCatching { app.local.soundChanged(); app.local.queueChanged() }
+    runCatching { app.soundAgain() }
 }
 
 /**
@@ -89,6 +89,7 @@ fun SoundSettings(m: BrowseModel) {
         }
         Caption(stringResource(R.string.bt_codec_note))
     }
+    LosslessGroup(m)
     WiredLosslessGroup()
     val off = offNow()
     Group(stringResource(R.string.bpa_categories)) {
@@ -113,7 +114,7 @@ private fun WiredLosslessGroup() {
         if (old) Box(Modifier.testTag("wired_lossless").alpha(0.45f)) { GroupRow(stringResource(R.string.wired_lossless), BIcon.HEADPHONES, stringResource(R.string.wired_lossless_old), trailing = {}) }
         else Box(Modifier.testTag("wired_lossless")) { Toggle(BIcon.HEADPHONES, stringResource(R.string.wired_lossless), state.on) { WiredLossless.set(it) } }
     }
-    Caption(stringResource(R.string.wired_lossless_note))
+    Caption(stringResource(if (state.spotify) R.string.wired_lossless_note_spotify else R.string.wired_lossless_note))
 }
 
 /** What the rows say that change nothing while 유선 무손실 has a USB device; null: they are as ever. Their settings are kept. */
@@ -161,7 +162,7 @@ private fun PathCard(spec: AudioInfo.OutputSpec) {
         Step(BIcon.NOTE, look.text2, stringResource(R.string.bpa_step_source), src)
         Connector()
         Step(BIcon.WAVE, engine, stringResource(R.string.bpa_step_engine),
-            stringResource(if (opened != null && wired.plain) R.string.wired_lossless_through else R.string.bpa_proc_default))
+            stringResource(if (opened != null && wired.plain && (local || !wired.evened)) R.string.wired_lossless_through else R.string.bpa_proc_default))
         Connector()
         Step(if (spec.external || remote) BIcon.HEADPHONES else BIcon.DEVICE, look.accent, stringResource(R.string.bpa_step_output),
             if (outFmt.isEmpty()) outName else "$outName · $outFmt")

@@ -25,6 +25,19 @@ val keystoreProps = Properties().apply {
  */
 val withWatch = listOf("debug", "fast")
 
+/**
+ * The builds that can open Vulkan themselves to measure it (core/siren-gpu, src/testapp's GpuProbe.kt): the test builds alone, and never
+ * before the user presses for it. Neither the library nor the code that loads it is in the official build.
+ */
+val withGraphicsProbe = listOf("debug", "fast")
+
+/**
+ * The builds that get the Linux runtime for Spotify's Soloist (soloist-runtime/, docs/SOLOIST_PHONE_SIREN_PLAN.md 6): the test builds
+ * (user card 12-26 20:19 KST "Siren 안에 넣기", asked for those) and, since 26.1229.5, the official one (user 12-29 14:16 KST "무손실
+ * 왜빼"). Spotify's own program is in none of them. [CheckSoloistRuntime] looks at each APK.
+ */
+val withSoloistRuntime = listOf("debug", "fast", "release")
+
 android {
     namespace = "com.oneuibook.siren.next"
     // same SDKs as app/ (Compose BOM 2026.11.01 needs compileSdk 37.1)
@@ -64,7 +77,11 @@ android {
 
     // (as the old app: native libraries compressed in the APK; libonnxruntime.so alone is 36 MB stored)
     packaging {
-        jniLibs { useLegacyPackaging = true }
+        jniLibs {
+            useLegacyPackaging = true
+            // (soloist-runtime/ finishes its files itself; its launcher and glibc's loader are no libraries for the NDK to work on)
+            keepDebugSymbols += listOf("**/libsoloist*.so", "**/libglibc_*.so")
+        }
     }
 
     buildFeatures {
@@ -84,6 +101,8 @@ android {
     sourceSets.getByName("debug").manifest.srcFile("src/testapp/AndroidManifest.xml")
     // (and its gray launcher icon, user 12-23)
     sourceSets.getByName("debug").res.srcDir("src/testapp/res")
+    // (and the small clip of 버즈 진단)
+    sourceSets.getByName("debug").assets.srcDir("src/testapp/assets")
 
     signingConfigs {
         if (keystoreProps.getProperty("storeFile") != null) {
@@ -126,6 +145,8 @@ android {
     }
     sourceSets.getByName("fast").manifest.srcFile("src/testapp/AndroidManifest.xml")
     sourceSets.getByName("fast").res.srcDir("src/testapp/res")
+    sourceSets.getByName("fast").assets.srcDir("src/testapp/assets")
+    for (type in withGraphicsProbe) sourceSets.getByName(type).kotlin.srcDir("src/testapp/kotlin")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -139,6 +160,8 @@ android {
                 it.testLogging { events("failed") }
                 // Every test's app stays in memory: it and the core's objects hold each other (870 of them fill Gradle's 512 MB).
                 it.maxHeapSize = "2g"
+                // (and what they draw with is outside that heap: about 3,000 tests in one process took all the 15 GB of a computer, 01-02)
+                if (it.name == "testDebugUnitTest") it.setForkEvery(60)
             }
         }
     }
@@ -252,9 +275,27 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/GiveSheetTest (an album's page and the sheet over it): after other tests in one JVM what it writes is not drawn.
 val giveSheet = "*.GiveSheetTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(giveSheet) } }
+// And ui/PlateauBareQualityTest, for the same reason.
+val bareQuality = "*.PlateauBareQualityTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(bareQuality) } }
+// And output/RemoteRouteSystemTest (Android 16 and 17 whole, with the system server's code: too much memory beside the rest).
+val systemSide = "*.RemoteRouteSystemTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(systemSide) } }
 // And ui/DeviceMenuShellTest (the list of devices opened and pressed in the whole app).
 val deviceMenu = "*.DeviceMenuShellTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(deviceMenu) } }
+// And ui/AlbumSideMenuTest (the player's ⋮ and the album side's own, the whole app by touch: a JVM each)
+val albumMenu = "*.AlbumSideMenu*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(albumMenu) } }
+// And ui/LosslessSetupTest (Spotify 무손실's setup sheet over the whole app, following what its player does on other threads).
+val losslessSetup = "*.LosslessSetupTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(losslessSetup) } }
+// And ui/ColumnShellTest, ui/PlayBarShellTest, ui/SidePaneShellTest, ui/SongColsShellTest and ui/SearchLeavesTest (a tablet on its side: the library column, the row that plays, what it opens beside the pages and the songs' columns, in the whole app).
+val tabletColumn = listOf("*.ColumnShellTest", "*.PlayBarShellTest", "*.SidePaneShellTest", "*.SongColsShellTest", "*.SearchLeavesTest")
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { tabletColumn.forEach { excludeTestsMatching(it) } } }
+// And browse/SongEdit*Test (a playlist's songs drawn by their handles, watched frame by frame).
+val songEdit = "*.SongEdit*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(songEdit) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -284,7 +325,13 @@ afterEvaluate {
         filter { includeTestsMatching(lettersPlace) }
         filter { includeTestsMatching(previewPage) }
         filter { includeTestsMatching(giveSheet) }
+        filter { includeTestsMatching(bareQuality) }
+        filter { includeTestsMatching(systemSide) }
         filter { includeTestsMatching(deviceMenu) }
+        filter { includeTestsMatching(albumMenu) }
+        filter { includeTestsMatching(losslessSetup) }
+        filter { tabletColumn.forEach { includeTestsMatching(it) } }
+        filter { includeTestsMatching(songEdit) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)
@@ -398,6 +445,8 @@ abstract class CoreBindings : CargoTask() {
 abstract class BuildCoreAndroid : CargoTask() {
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
     @get:Input abstract val abis: ListProperty<String>
+    /** The libraries wanted: the core itself, and siren-gpu where the test builds' graphics check is. */
+    @get:Input abstract val crates: ListProperty<String>
     @get:Input abstract val minSdk: Property<Int>
     @get:Input abstract val ndkVersion: Property<String>
     @get:Internal abstract val sdk: DirectoryProperty
@@ -407,7 +456,7 @@ abstract class BuildCoreAndroid : CargoTask() {
     @TaskAction fun run() {
         out.get().asFile.deleteRecursively()
         build(listOf("ndk") + abis.get().flatMap { listOf("-t", it) } +
-            listOf("-P", minSdk.get().toString(), "-o", out.get().asFile.path, "build", "--release", "--locked", "-p", "siren-ffi"),
+            listOf("-P", minSdk.get().toString(), "-o", out.get().asFile.path, "build", "--release", "--locked") + crates.get().flatMap { listOf("-p", it) },
             cargoNdk.get().dir("bin").asFile, mapOf("ANDROID_NDK_HOME" to sdk.get().dir("ndk/${ndkVersion.get()}").asFile.path))
     }
 }
@@ -505,6 +554,7 @@ androidComponents {
             sources.from(coreSources)
             // (the same CPU kinds as the other native libraries of this variant: defaultConfig's and its build type's)
             abis.set((android.defaultConfig.ndk.abiFilters + android.buildTypes.getByName(v.buildType!!).ndk.abiFilters).sorted())
+            crates.set(listOf("siren-ffi") + if (v.buildType in withGraphicsProbe) listOf("siren-gpu") else emptyList())
             minSdk.set(v.minSdk.apiLevel)
             ndkVersion.set(android.ndkVersion)
             dependsOn(installNdk, installCmake)
@@ -560,6 +610,124 @@ androidComponents {
     onVariants { v ->
         val put = tasks.register<LicenseAssets>("put${v.name.replaceFirstChar { it.uppercase() }}Licenses") { texts.from(tasks.named(if (v.buildType in withWatch) "licensesFast" else "licenses")) }
         v.sources.assets!!.addGeneratedSourceDirectory(put, LicenseAssets::out)
+    }
+}
+
+// ---------------------------------------------------------------- the Linux runtime for Spotify's Soloist (soloist-runtime/README.md)
+// [withSoloistRuntime], at the top, says which builds get it. -PsirenSoloistRuntime: "auto" (as if not said) puts it in where this
+// computer can build it (Linux, a gcc for the phone's processor, Debian's servers) and leaves it out elsewhere, which the app then
+// says; "require" fails there (CI's APKs, next.yml and next-release.yml); "off" leaves it out.
+
+/** Builds soloist-runtime/ for each of [abis]: its files into [out], what the APK has to say about them into [texts]. */
+abstract class BuildSoloistRuntime : DefaultTask() {
+    @get:Inject abstract val execs: ExecOperations
+    @get:Internal abstract val dir: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:Input abstract val abis: ListProperty<String>
+    @get:Input abstract val mode: Property<String>
+    /** What this computer lacks for it. */
+    @get:Input abstract val lacks: ListProperty<String>
+    /** Our own stand-in for Soloist too (native/test/fake_soloist.c): the emulator checks' build alone (ci/CiSoloist.kt). */
+    @get:Input abstract val fake: Property<Boolean>
+    @get:OutputDirectory abstract val out: DirectoryProperty
+    @get:OutputDirectory abstract val texts: DirectoryProperty
+
+    init {
+        // (Debian's servers could not be reached last time: they are asked again)
+        outputs.upToDateWhen { mode.get() == "off" || lacks.get().isNotEmpty() || out.get().asFile.list().orEmpty().isNotEmpty() }
+    }
+
+    @TaskAction fun run() {
+        if (mode.get() !in listOf("auto", "require", "off")) throw GradleException("sirenSoloistRuntime is auto, require or off, not ${mode.get()}")
+        empty()
+        if (mode.get() == "off") return
+        if (lacks.get().isNotEmpty()) return without("it needs ${lacks.get().joinToString()}")
+        for (abi in abis.get()) {
+            val done = execs.exec {
+                commandLine(dir.get().file("make.sh").asFile.path, ARCH.getValue(abi), out.get().dir(abi).asFile.path, "--licences", texts.get().asFile.path)
+                isIgnoreExitValue = true
+            }.exitValue
+            if (done == OFFLINE) return without("Debian's servers cannot be reached")
+            if (done != 0) throw GradleException("soloist-runtime/make.sh ended with $done")
+            if (fake.get()) execs.exec { commandLine(dir.get().file("native/build.sh").asFile.path, ARCH.getValue(abi), out.get().dir(abi).asFile.path, "fake") }
+        }
+    }
+
+    private fun without(why: String) {
+        if (mode.get() == "require") throw GradleException("The Linux runtime for Soloist has to be in this build, but $why")
+        logger.warn("Built without the Linux runtime for Soloist: $why")
+        empty()
+    }
+    private fun empty() { for (d in listOf(out, texts)) d.get().asFile.run { deleteRecursively(); mkdirs() } }
+
+    companion object {
+        const val OFFLINE = 3
+        val ARCH = mapOf("arm64-v8a" to "arm64", "x86_64" to "x86_64")
+
+        fun lacking(abis: List<String>): List<String> {
+            if (System.getProperty("os.name") != "Linux") return listOf("Linux")
+            val arm = System.getProperty("os.arch") == "aarch64"
+            // (native/build.sh's compilers)
+            val gcc = abis.map { if (it == "arm64-v8a") (if (arm) "gcc" else "aarch64-linux-gnu-gcc") else if (arm) "an x86_64 computer" else "gcc" }
+            val path = System.getenv("PATH").orEmpty().split(File.pathSeparator)
+            return (gcc + "python3" + "readelf").distinct().filter { tool -> path.none { File(it, tool).canExecute() } }
+        }
+    }
+}
+
+/** The APK holds the runtime's files as they were built, or, with [runtime] not set, nothing of it at all. */
+abstract class CheckSoloistRuntime : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.NONE) abstract val apk: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val runtime: ConfigurableFileCollection
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val texts: ConfigurableFileCollection
+    @get:OutputFile abstract val report: RegularFileProperty
+
+    @TaskAction fun run() {
+        val want = runtime.asFileTree.files.associateBy { "lib/${it.parentFile.name}/${it.name}" } + texts.asFileTree.files.associateBy { "assets/licenses/${it.name}" }
+        val said = apk.get().asFile.walk().filter { it.extension == "apk" }.map { f ->
+            ZipFile(f).use { z ->
+                val its = z.entries().toList().filter { e -> e.name in want || NAMES.any { it in e.name.lowercase() } }
+                val strange = its.map { it.name } - want.keys
+                val gone = want.keys - its.map { it.name }.toSet()
+                val changed = its.filter { e -> want[e.name]?.let { !it.readBytes().contentEquals(z.getInputStream(e).readBytes()) } ?: false }.map { it.name }
+                if (strange.isNotEmpty() || gone.isNotEmpty() || changed.isNotEmpty())
+                    throw GradleException("The Linux runtime for Soloist in ${f.name}: not to be there $strange, missing $gone, changed on the way $changed")
+                "${f.name}: ${its.size} files of the Linux runtime for Soloist, ${its.sumOf { it.compressedSize } / 1024} KB"
+            }
+        }.toList()
+        if (said.isEmpty()) throw GradleException("No APK in ${apk.get()}: the check reads nothing")
+        report.get().asFile.writeText(said.joinToString("\n", postfix = "\n"))
+        said.forEach { logger.lifecycle(it) }
+    }
+
+    companion object { val NAMES = listOf("soloist", "glibc", "libgcc") }
+}
+
+androidComponents {
+    onVariants { v ->
+        val name = v.name.replaceFirstChar { it.uppercase() }
+        val check = tasks.register<CheckSoloistRuntime>("check${name}SoloistRuntime") {
+            apk.set(v.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+            report.set(layout.buildDirectory.file("reports/soloist-runtime-${v.name}.txt"))
+        }
+        tasks.matching { it.name == "assemble$name" }.configureEach { dependsOn(check) }
+        if (v.buildType !in withSoloistRuntime) return@onVariants
+        val runtime = tasks.register<BuildSoloistRuntime>("build${name}SoloistRuntime") {
+            dir.set(rootProject.layout.projectDirectory.dir("soloist-runtime"))
+            fake.set(providers.gradleProperty("sirenCiHooks").map { it == "true" }.orElse(false))
+            sources.from(fileTree(dir) { exclude("**/test/**", "**/*.md") }, rootProject.file("licenses/texts/LGPL-2.1.txt"))
+            if (fake.get()) sources.from(dir.file("native/test/fake_soloist.c"))
+            abis.set((android.defaultConfig.ndk.abiFilters + android.buildTypes.getByName(v.buildType!!).ndk.abiFilters).sorted())
+            mode.set(providers.gradleProperty("sirenSoloistRuntime").orElse("auto"))
+            lacks.set(abis.map { BuildSoloistRuntime.lacking(it) })
+            texts.set(layout.buildDirectory.dir("soloist-runtime/${v.name}/licenses"))
+        }
+        v.sources.jniLibs!!.addGeneratedSourceDirectory(runtime, BuildSoloistRuntime::out)
+        tasks.named<LicenseAssets>("put${name}Licenses") { texts.from(runtime.flatMap { it.texts }) }
+        check.configure {
+            this.runtime.from(runtime.flatMap { it.out })
+            texts.from(runtime.flatMap { it.texts })
+        }
     }
 }
 

@@ -1,0 +1,186 @@
+package com.oneuibook.siren.next.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.browse.ArtPicture
+import com.oneuibook.siren.next.browse.LocalLook
+import com.oneuibook.siren.next.browse.collectWhileSeen
+import com.oneuibook.siren.next.layout.BarSpot
+import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.layout.Classic
+import com.oneuibook.siren.next.layout.Layout
+import com.oneuibook.siren.next.layout.LibraryColumn
+import com.oneuibook.siren.next.layout.PlateauRows
+import com.oneuibook.siren.next.layout.WindowKind
+import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.outputLabel
+import com.oneuibook.siren.next.state.Playback
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ytm.YtmItem
+
+/**
+ * What plays, along the foot of a tablet or an unfolded foldable on its side while the player is down (user card 2026-12-27 10:32 KST): the one
+ * plateau in its one-row form, as wide as the window, where every other window has the music's bar beside the tabs. It has a place
+ * of its own there, on the ground the column stands on, and the page's card ends over it (user 12-28 "아래 재생바도 플로팅이 아니라
+ * 분리하고"; until then a glass card over the page). The player grows out of it ([spot]).
+ */
+internal object PlayBar {
+    const val TAG = "play_bar"
+    /** The room at its sides, dp, as much as its cover leaves over and under it, and the corners the player grows out of it with. */
+    const val SIDE = 8f
+    const val ROUND = 26f
+    /** How long it takes to come with the first song. */
+    const val COMES_MS = 280
+    /** The row, with [times] dp for each of its times. */
+    private fun form(times: Float) = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times)
+    private val FORM = form(PlateauRows.LINE_TIMES)
+    /** The buttons of the row, which do their work here; anywhere else a press opens [SidePane] at what plays, and a pull up the player. */
+    private val STAYS = listOf(PlateauRows.Part.WORDS, PlateauRows.Part.QUEUE, PlateauRows.Part.ACTIONS, PlateauRows.Part.MORE, PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY,
+        PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT, PlateauRows.Part.BAR, PlateauRows.Part.VOLUME, PlateauRows.Part.QUALITY, PlateauRows.Part.DEVICE)
+
+    /** The windows that have it: those with the library's column. */
+    fun on(win: WindowSpec): Boolean = win.sideForms && LibraryColumn.on(WindowKind.of(win), win.w)
+
+    /** How far over the window's foot it ends: its cover stands as far from that as from the page's card over it, clear of the gestures' line (user 12-29 "플레이어 위아래 간격이랑"). */
+    fun foot(win: WindowSpec): Float = maxOf(win.insets.bottom - UNDER, 0f)
+    /** What of the room under its cover may lie over the system's own strip. */
+    private const val UNDER = 4f
+    fun box(win: WindowSpec): LBox = (win.h - foot(win)).let { LBox(SIDE, it - PlateauRows.LINE_H, win.w - SIDE, it) }
+    /** Its place at the window's foot, over which the page ends. */
+    fun room(win: WindowSpec): Float = win.h - box(win).t
+
+    /** Where the player grows out of. */
+    fun spot(win: WindowSpec): BarSpot = box(win).let { b -> PlateauRows.of(b.w, 0f, FORM).let { r ->
+        BarSpot(b, r[PlateauRows.Part.COVER].box.offset(b.l, b.t), names = b.l + r[PlateauRows.Part.TITLE].box.r, round = ROUND, lift = PlateauRows.lineLift(b.w), apart = PlateauRows.LINE_APART_NAMES, title = PlateauRows.LINE_TITLE, gap = PlateauRows.LINE_COVER_GAP) } }
+
+    /** How much of it there is with the player [open] so far: it goes as its names do on the player growing out of it. */
+    fun shows(open: Float): Float = 1f - Layout.smooth((open / Layout.BAR_TEXT_GONE).coerceIn(0f, 1f))
+
+    /**
+     * How much of its place it has under the page's card with the player [open] so far: the card goes down over it as the player
+     * comes to rest, its names long gone by then.
+     */
+    fun stands(open: Float): Float = 1f - Layout.smooth(((open - BAR_LEFT) / (1f - BAR_LEFT)).coerceIn(0f, 1f))
+    private const val BAR_LEFT = 0.3f
+
+    /** Whether a finger that comes down at ([x], [y]) of a row [w] wide may open the player. */
+    fun opens(w: Float, x: Float, y: Float): Boolean {
+        val rows = PlateauRows.of(w, 0f, FORM)
+        fun on(p: PlateauRows.Part) = rows[p].let { it.alpha > 0f && x in it.box.l..it.box.r && y in it.box.t..it.box.b }
+        return STAYS.none(::on)
+    }
+
+    /**
+     * The row. It stays made under the player standing open, out of its place and with
+     * nothing done for it; on the player's way it is a layer that goes out. [actions]: the player's own buttons, on whose row
+     * the cover and the names open what plays beside the pages, the lyrics and the queue those ([SidePane]). [lift], [letGo]: a finger's way up from it, dp and dp a second.
+     */
+    @Composable
+    operator fun invoke(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions, lift: (Float) -> Unit, letGo: (Float) -> Unit) {
+        val down = remember(motion) { { motion.open.value < Layout.BAR_TEXT_GONE } }
+        val near = remember(motion) { { motion.open.value < 1f } }
+        val s by app.store.state.collectWhileSeen(near)
+        val opening = app.browse.opening
+        val song = s.track != null || opening != null
+        val comes = animateFloatAsState(if (song) 1f else 0f, tween(COMES_MS), label = "playBar")
+        if (!song) return
+        val look = LocalLook.current
+        val b = remember(win) { box(win) }
+        val up by rememberUpdatedState(lift)
+        val end by rememberUpdatedState(letGo)
+        val does = remember(actions, motion) {
+            object : PlateauActions by actions {
+                override fun artist() = motion.toggleAside(SideTab.NOW)
+                override fun lyrics() = motion.toggleAside(SideTab.LYRICS)
+                override fun queue() = motion.toggleAside(SideTab.QUEUE)
+            }
+        }
+        val shown = if (opening != null) s.comes(opening) else s
+        val picture = songPicture(app, s.track?.id, opening)
+        val place = Modifier.layout { m, c ->
+            val p = m.measure(Constraints.fixed(b.w.dp.roundToPx(), b.h.dp.roundToPx()))
+            layout(c.maxWidth, c.maxHeight) { p.place(b.l.dp.roundToPx(), b.t.dp.roundToPx()) }
+        }
+        val out = outputLabel(app)
+        val dens = LocalDensity.current
+        val measurer = rememberTextMeasurer()
+        // (as wide as they get in this song, so that nothing moves as they go: every digit is as wide as the others)
+        val ends = widestTime(shown.playback.durationMs)
+        val times = remember(ends, dens, measurer) {
+            maxOf(PlateauRows.LINE_TIMES, measurer.measure(ends, TextStyle(fontSize = PlateauRows.LINE_TIMES_SP.sp, fontWeight = FontWeight.Medium), maxLines = 1).size.width / dens.density + 2f)
+        }
+        val row = remember(times) { form(times) }
+        val hand = Modifier.pointerInput(b) {
+            awaitEachGesture {
+                val at = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
+                if (!opens(b.w, at.x / density, at.y / density)) return@awaitEachGesture
+                motion.drawAhead()
+                // (told after the tap and the drag have been)
+                try { while (awaitPointerEvent(PointerEventPass.Final).changes.any { it.pressed }) { } } finally { motion.touchOver() }
+            }
+        }.pointerInput(Unit) {
+            val v = VelocityTracker()
+            var y = 0f
+            detectVerticalDragGestures(onDragStart = { v.resetTracking(); y = 0f }, onDragEnd = { end(v.calculateVelocity().y / density) }, onDragCancel = { end(0f) }) { ch, d ->
+                y += d
+                v.addPosition(ch.uptimeMillis, Offset(0f, y))
+                up(d / density)
+            }
+        }
+        val fades = Modifier.graphicsLayer { alpha = comes.value * shows(motion.open.value) }
+        // (the pages go on under its place: no finger beside the row is theirs. Under the player it is not in the way)
+        WhileSeen(down, Modifier.layout { m, c ->
+            val h = room(win).dp.roundToPx()
+            val p = m.measure(Constraints.fixed(c.maxWidth, h))
+            layout(c.maxWidth, c.maxHeight) { p.place(0, c.maxHeight - h) }
+        }) { Box(Modifier.fillMaxSize().pointerInput(Unit) { }) }
+        // (in its place all the way, for the finger that pulls the player up; what is seen of it goes as it has gone out)
+        WhileSeen(near, place) {
+            Box(Modifier.testTag(TAG).then(hand)) {
+                WhileSeen(down, Modifier.fillMaxSize()) {
+                    Box(fades) {
+                        CompositionLocalProvider(LocalUnseen provides { !down() }, LocalAnchorsOf provides TAG) {
+                            Plateau(shown, { PlateauAt(LBox(0f, 0f, b.w, b.h), form = row) }, out, does, look.dark, onFoldTap = { motion.toggleAside(SideTab.NOW) },
+                                panel = motion.asideOpen?.panel, face = false, bare = false, accent = PlayerAccent.animated(app.browse.app, true, look.dark, s.palette.corners.firstOrNull() ?: 0),
+                                cover = { m -> ArtPicture(picture, m, RoundedCornerShape(12.dp), rim = true) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** A tapped YouTube Music song still being opened shows at once, over the one that plays on, as on the music's bar. */
+    private fun PlayerState.comes(it: YtmItem): PlayerState = copy(track = Track(TrackId.of(Source.YTM, it.id), it.title, it.artist, it.album, it.durationMs, it.thumb.ifEmpty { null }),
+        playback = Playback(playing = false, durationMs = it.durationMs))
+}

@@ -104,7 +104,28 @@ object SpotifyWebDevice : InAppDevice {
     private var aloneAt = 0L
 
     /** The way to start the device now; null: there is none. */
-    private fun opener(): (() -> Unit)? = starter ?: windowless()?.let { c -> { startAlone(c) } }
+    private fun opener(): (() -> Unit)? = if (off) null else starter ?: windowless()?.let { c -> { startAlone(c) } }
+
+    // ---- off Spotify's list of devices while this phone's lossless player is used in its place (spotify/soloist/PhoneWeb.kt).
+    // Not [setRest], where the page is only told that it is hidden: here there is none.
+
+    /** No page is made, whoever asks. */
+    @Volatile internal var off = false
+        private set
+    /** On its way to that list. */
+    internal val connecting: Boolean get() = web != null && !ready && !failed
+
+    internal fun goOff() {
+        off = true
+        stop()
+    }
+
+    /** Back: a page of its own at once, in the window or, when there is none, without one ([app]). */
+    internal fun comeBack(app: Context) {
+        off = false
+        if (web != null && !failed || !signedIn()) return
+        opener()?.invoke() ?: startAlone(app)
+    }
 
     /** Whether a Spotify song plays on this device now (C1; the app sets it from the player's state). */
     var playingHere: () -> Boolean = { false }
@@ -277,6 +298,7 @@ object SpotifyWebDevice : InAppDevice {
 
     /** Starts the device inside [activity] (or moves the running one there). Main thread. */
     fun start(activity: Activity) {
+        if (off) return
         if (web != null && failed) stop()
         web?.let { attach(activity, it); return }
         make(activity) { attach(activity, it) }
@@ -284,6 +306,7 @@ object SpotifyWebDevice : InAppDevice {
 
     /** Starts the device with no window (Main thread): a page never attached to one counts as seen, so it is not paused. */
     private fun startAlone(app: Context) {
+        if (off) return
         if (web != null && failed) stop()
         if (web != null) return
         make(app.applicationContext) {}
@@ -294,6 +317,7 @@ object SpotifyWebDevice : InAppDevice {
     /** [placed]: puts the page into a window, before it loads. */
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     private fun make(c: Context, placed: (WebView) -> Unit) {
+        WidevineHold.take()
         aloneAt = 0L
         failed = false
         lastError = null
@@ -340,7 +364,7 @@ object SpotifyWebDevice : InAppDevice {
         web = w
         placed(w)
         registerNetworkCallback(c.applicationContext)
-        w.loadDataWithBaseURL(WebPlaybackGuard.BASE_URL, html(deviceName(c)), "text/html", "utf-8", null)
+        w.loadDataWithBaseURL(WebPlaybackGuard.BASE_URL, html(nameOf(c).also { connectName = it }), "text/html", "utf-8", null)
     }
 
     /**
@@ -461,6 +485,7 @@ object SpotifyWebDevice : InAppDevice {
         val w = web ?: return
         (w.parent as? ViewGroup)?.removeView(w)
         w.destroy()
+        WidevineHold.letGo()
         web = null
         ctx = null
         deviceId = null
@@ -534,7 +559,19 @@ object SpotifyWebDevice : InAppDevice {
     fun activate() {
         if (activated || web == null) return
         activated = true
+        unlock()
+    }
+
+    private fun unlock() {
+        com.oneuibook.siren.next.playback.EventLogs.buds.add("sound unlock asked of the Spotify page")
         js("window.sirenPlayer && window.sirenPlayer.activateElement()")
+    }
+
+    /** Settings > 디버그 > 버즈 진단: the unlock of [activate] once more, on the page that is there. False: none is ready. */
+    internal fun unlockAgain(): Boolean {
+        if (web == null || !ready) return false
+        unlock()
+        return true
     }
 
     /**
@@ -592,12 +629,13 @@ object SpotifyWebDevice : InAppDevice {
         }
     }
 
-    private fun deviceName(c: Context): String {
+    /** The name this phone has on Spotify Connect, whether its page is there or not. */
+    internal fun nameOf(c: Context): String {
         // (C6: the phone's official name, "Siren 테스트 (Galaxy Z Fold6)", not its model code)
         val label = DeviceNames.localDeviceName(c).ifEmpty { null }
             ?: runCatching { Settings.Global.getString(c.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
             ?: android.os.Build.MODEL
-        return WebPlaybackGuard.deviceName(label, NAME_PREFIX).also { connectName = it }
+        return WebPlaybackGuard.deviceName(label, NAME_PREFIX)
     }
 
     private fun html(name: String) = PAGE.replace("__NAME__", WebPlaybackGuard.jsSafe(name)).replace("__NONCE__", nonce)

@@ -409,10 +409,10 @@ pub struct Peer {
     pub files: bool,
     /// None: its own Spotify player has no song, or it is not known (yet) what that comes in.
     pub sounds: Option<Sounds>,
-    /// It shows a code for the user's sign-ins ([`crate::acct`]).
-    pub passing: bool,
     /// None: the account's playback is not on its own Spotify player, or it is of a version that does not say.
     pub plays: Option<Plays>,
+    /// It shows a code for the user's sign-ins ([`crate::acct`]).
+    pub passing: bool,
     /// The Sirens it has a way to itself. Two PCs never find each other (neither is announced), but both have a way to the phone.
     pub others: Vec<Friend>,
 }
@@ -453,8 +453,8 @@ impl Peer {
             .put_if(!self.source.is_empty(), "source", &*self.source)
             .put_if(self.files, "files", true)
             .put_some("sounds", self.sounds.as_ref().map(Sounds::json))
-            .put_if(self.passing, "passing", true)
             .put_some("plays", self.plays.as_ref().map(|p| p.json(self.playing, now)))
+            .put_if(self.passing, "passing", true)
             .put_if(
                 !self.others.is_empty(),
                 "others",
@@ -478,8 +478,8 @@ impl Peer {
             files: o.bool("files", false),
             source: short("source", 16),
             sounds: o.child("sounds").and_then(Sounds::read),
-            passing: o.bool("passing", false),
             plays: o.child("plays").and_then(Plays::read),
+            passing: o.bool("passing", false),
             others: o
                 .array("others")
                 .unwrap_or_default()

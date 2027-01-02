@@ -174,6 +174,11 @@ impl Brain {
                         self.perform(next);
                         continue;
                     }
+                    if self.mixed.is_passing() {
+                        let next = self.mixed.found(entry, generation, None, &self.book);
+                        self.perform(next);
+                        continue;
+                    }
                     let ticket = self.ask(Question::MayPlay {
                         same: same.clone(),
                         generation,
@@ -200,6 +205,7 @@ impl Brain {
                     }
                     self.book.host.note(n);
                 }
+                Do::PassedOver(e) => self.shell.say_unreachable(self.file(&e).as_ref()),
                 Do::Seek(ms) => self.seek(ms),
                 Do::Stopped => {
                     let now = self.shell.clock();
@@ -560,6 +566,19 @@ impl Brain {
     pub fn queue_move(&mut self, row: usize, id: &str, to: usize) {
         let Some(i) = self.queue_row(row, id) else { return };
         let d = self.mixed.move_to(i, i - row + to, &self.book);
+        self.perform(d);
+    }
+
+    /// Songs of what plays here that can't be had now, by their ids, and what plays in their places.
+    pub fn queue_replace(&mut self, songs: &[(String, PhoneSong)]) {
+        if !self.mixed.is_active() {
+            return self.phone_replace(songs);
+        }
+        let songs: Vec<_> = songs
+            .iter()
+            .map(|(id, s)| (id.clone(), Arc::new(entry_of(s))))
+            .collect();
+        let d = self.mixed.replace(&songs, &self.book);
         self.perform(d);
     }
 

@@ -351,7 +351,7 @@ private fun ListBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, g
                 if (tracks.isEmpty()) item { Box(form.item) { empty() } }
                 itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t ->
                     if (i == tracks.size - SONGS_AHEAD) near()
-                    TrackRow(t, t.id in liked, { play(i, false) }, if (numbered) i + 1 else 0)
+                    TrackRow(t, t.id in liked, { play(i, false) }, if (numbered) i + 1 else 0, cols = if (shows || numbered) SongCols.NONE else songCols(form))
                 }
                 if (goesOn != null) item { Column(form.item) { goesOn { Skeleton.TrackRows(3, numbered = numbered) } } }
                 else if (tracks.isNotEmpty()) item {
@@ -369,7 +369,7 @@ private fun AlbumRow(form: CoverHeadForm, row: @Composable (wide: Boolean, timed
     val side = form.side
     when {
         // (b105 user "곡 줄바꿈이 튐": on the split's way the rows go from one form into the other with the head)
-        side == null -> AlbumRowMorph(if (form.morph) form.wideness else null, form.move?.toW, form.wide) { w -> row(w, false) }
+        side == null -> songCols(album = false).length.let { timed -> AlbumRowMorph(if (form.morph) form.wideness else null, form.move?.toW, form.wide) { w -> row(w, timed) } }
         // (beside the cover: one row all the way, [RowWay])
         !side.wideRows -> row(false, true)
         else -> androidx.compose.runtime.CompositionLocalProvider(LocalRowWay provides null) {
@@ -397,10 +397,11 @@ internal class CoverHeadForm(val move: SplitMove?, val wide: Boolean, val morph:
  * the shared playlist's page too): the page in [cover]'s colour with [bar]'s round buttons by the round back, and the
  * head's form on the split's way ([CoverHeadForm]) for [content], what comes under the head of [words] ([tag]: its test
  * tag). In a window on its side the head stands beside it ([SidePageFrame]); [pad]: how far in its rows start then.
+ * [edit]: its songs can be edited.
  */
 @Composable
 internal fun CoverPageFrame(m: BrowseModel, words: AlbumHead.Words, padding: PaddingValues, bar: @Composable () -> Unit, tag: String? = null,
-                            pad: Float = TRACK_PAD, content: androidx.compose.foundation.lazy.LazyListScope.(CoverHeadForm) -> Unit) {
+                            pad: Float = TRACK_PAD, edit: SongEditing? = null, content: androidx.compose.foundation.lazy.LazyListScope.(CoverHeadForm) -> Unit) {
     val base = LocalLook.current
     val bg = AlbumHead.coverColour(words.cover)
     // (the rows' quieter letters in the head's own way: the theme's grey is hardly read on a cover's colour)
@@ -411,10 +412,14 @@ internal fun CoverPageFrame(m: BrowseModel, words: AlbumHead.Words, padding: Pad
     val move = LocalSplitMove.current
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val side = rememberSideForm(pad)
+    // (its songs can be edited: room for the bar over them, and what is drawn over the list)
+    val room = if (edit == null) null else rememberEditRoom(edit.now != null)
+    val foot = if (room == null) padding else rememberEditPadding(padding, room)
+    val framed: @Composable (@Composable () -> Unit) -> Unit = { page -> if (edit == null || room == null) page() else EditFrame(edit, list, padding, room, side, page) }
     if (side != null) {
         val form = remember(side) { CoverHeadForm(move, side.wideRows, false, { 0f }, side.wideness, side) }
         androidx.compose.runtime.CompositionLocalProvider(LocalLook provides look, LocalWash provides null, LocalVeil provides veil) {
-            SidePageFrame(words.title, padding, side, AlbumHead.parts(words, pad, tag), list, { m.back() }, backdrop, bar) { content(form) }
+            framed { SidePageFrame(words.title, foot, side, AlbumHead.parts(words, pad, tag), list, { m.back() }, backdrop, bar) { content(form) } }
         }
         return
     }
@@ -442,7 +447,7 @@ internal fun CoverPageFrame(m: BrowseModel, words: AlbumHead.Words, padding: Pad
         }
         val form = CoverHeadForm(move, wide, morph, wideSide, wideness)
         androidx.compose.runtime.CompositionLocalProvider(LocalLook provides look, LocalWash provides null, LocalVeil provides veil) {
-            PageFrame(words.title, padding, onBack = { m.back() }, state = list, fullBleed = true, roundBar = true, backdrop = backdrop,
+            framed { PageFrame(words.title, foot, onBack = { m.back() }, state = list, fullBleed = true, roundBar = true, backdrop = backdrop,
                 avatar = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { bar() } }) {
                 item(key = "head") {
                     // (b97, user 12-13 "공용플리에 이 개좆같은 애니메이션 남아있네": laid out for the width the page has on the
@@ -452,7 +457,7 @@ internal fun CoverPageFrame(m: BrowseModel, words: AlbumHead.Words, padding: Pad
                     }
                 }
                 content(form)
-            }
+            } }
         }
     }
 }

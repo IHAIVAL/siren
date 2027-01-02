@@ -51,6 +51,7 @@ class PcSoloist private constructor(
 /** This PC's side of it: the user's program under [files], its socket on this computer, and its level in Windows' mixer. Its sound is not touched. */
 private class PcSoloistHost(private val files: SoloistFiles, private val old: File?) : SoloistHost {
     @Volatile var output: String? = null
+    @Volatile override var leveled = false
     /** The output it was started with and ended at once: what Soloist does with one it cannot open is not documented. The next start is without it. */
     var refused by mutableStateOf<String?>(null)
 
