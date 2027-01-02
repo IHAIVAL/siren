@@ -8,7 +8,7 @@ use crate::random;
 use crate::seal::{Replay, Seal, in_time};
 use crate::wire::{
     ACCT, ACCT_DONE, ASK, CMD, DIG, DOC, DOC_PIECE, Friend, GAVE, GIVE, GOT, HAND, HERE, LANE, NO_GIVE, PART, Peer,
-    Piece, SONGS, STATE, Session, TAKE, WANT, WATCH, WENT, valid_id,
+    Piece, SONGS, STATE, Session, Stamp, TAKE, WANT, WATCH, WENT, valid_id,
 };
 use siren_text::json::{Object, Value, object};
 use siren_text::web::mime_base64;
@@ -72,6 +72,7 @@ pub enum Heard {
     State {
         from: Peer,
         session: Session,
+        stamp: Stamp,
     },
     /// It wants `n` songs of this device's queue `q`, from the `at`-th on.
     Ask {
@@ -93,6 +94,8 @@ pub enum Heard {
         from: Peer,
         cmd: String,
         arg: i64,
+        /// Counts up with that device's buttons; 0: an older one does not say.
+        n: i64,
         /// For the Spotify player alone ([`crate::wire`]).
         spotify: bool,
     },
@@ -294,6 +297,7 @@ impl Hub {
             STATE => Heard::State {
                 from,
                 session: session()?,
+                stamp: Stamp::read(&o),
             },
             ASK => Heard::Ask {
                 from,
@@ -313,6 +317,7 @@ impl Hub {
                 from,
                 cmd: o.text("c"),
                 arg: o.long("arg", 0),
+                n: o.long("n", 0),
                 spotify: o.bool("spotify", false),
             },
             LANE => Heard::Lane {
@@ -397,8 +402,8 @@ impl Hub {
         self.send(to, HAND, Object::new().put("to", target).put("done", done), now)
     }
 
-    pub fn state(&mut self, to: &str, s: &Session, now: i64) -> bool {
-        self.send(to, STATE, Object::new().put("s", s.json()), now)
+    pub fn state(&mut self, to: &str, s: &Session, stamp: &Stamp, now: i64) -> bool {
+        self.send(to, STATE, stamp.on(Object::new().put("s", s.json())), now)
     }
 
     pub fn ask(&mut self, to: &str, q: &str, from: usize, n: usize, now: i64) -> bool {
@@ -417,8 +422,10 @@ impl Hub {
         self.send(to, WATCH, Object::new().put("on", on), now)
     }
 
-    pub fn cmd(&mut self, to: &str, cmd: &str, arg: i64, now: i64) -> bool {
-        self.send(to, CMD, Object::new().put("c", cmd).put("arg", arg), now)
+    /// `n`: the number of the button, 0 for what is none.
+    pub fn cmd(&mut self, to: &str, cmd: &str, arg: i64, n: i64, now: i64) -> bool {
+        let body = Object::new().put("c", cmd).put("arg", arg).put_if(n != 0, "n", n);
+        self.send(to, CMD, body, now)
     }
 
     /// A button for the Spotify player of `to`.
@@ -542,6 +549,7 @@ mod tests {
             ..Song::default()
         };
         Session {
+            id: String::new(),
             owner: Owner::Device,
             kind: String::new(),
             name: String::new(),
@@ -579,7 +587,7 @@ mod tests {
                 (0, 0),
             ] {
                 a.take("tabtabtab1", &song(at), false, "hid", true, NOW);
-                a.state("tabtabtab1", &song(at), NOW);
+                a.state("tabtabtab1", &song(at), &Stamp::default(), NOW);
                 for f in frames(&mut a) {
                     b.received(WAY, &f, now);
                 }

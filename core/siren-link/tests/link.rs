@@ -5,13 +5,13 @@ use siren_link::here::{Here, Play, Press, Queue};
 use siren_link::hub::{Heard, Hub, Out, Way};
 use siren_link::lane::{Lender, Lent, Trouble, What};
 use siren_link::link::{
-    About, GOT_MS, IDLE_MS, Kept, LENT_MS, Link, MOVE_MS, NO_WORD_MS, Note, Pairing, Parcel, ParcelState, Passing,
-    QUIET_MS, START_MS, STATE_EVERY_MS, Service, Shell, Taking, UNSURE_MS,
+    About, GOT_MS, HELD_MS, IDLE_MS, Kept, LENT_MS, Link, MOVE_MS, NO_WORD_MS, Note, Pairing, Parcel, ParcelState,
+    Passing, QUIET_MS, START_MS, STATE_EVERY_MS, Service, Shell, Taking, UNSURE_MS,
 };
 use siren_link::net::Carrier;
 use siren_link::seal::Seal;
 use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, LookValue, Places, Share, Thing, Timing};
-use siren_link::wire::{Peer, Session, Song, Sounds};
+use siren_link::wire::{Peer, Session, Song, Sounds, Stamp};
 use siren_link::{code, link, same_file};
 use siren_play::host::Far;
 use siren_play::list::SpotifyList;
@@ -377,6 +377,10 @@ impl Here for Of {
     }
     fn starts(&self) -> u64 {
         self.get().starts.load(SeqCst)
+    }
+    // (the lists are all that is started on these)
+    fn lists(&self) -> u64 {
+        self.starts()
     }
     fn pauses(&self) -> u64 {
         self.get().pauses.load(SeqCst)
@@ -1530,7 +1534,8 @@ fn a_giver_that_leaves_in_the_middle_leaves_what_came() {
     }
 }
 
-/// Another Siren of before: it knows neither how much more there is nor how to ask for it.
+/// Another Siren that says what the test has it say, as one of before, which knows neither how much more there is nor how to
+/// ask for it.
 struct Old {
     hub: Hub,
     device: Arc<Device>,
@@ -1608,6 +1613,210 @@ fn an_older_receiver_gets_two_hundred_as_before() {
         w.pass(30_000, &[&a]);
     });
     assert_eq!((taken, a.has()), (vec![], (names(230..430), 20)));
+}
+
+/// `a` handed songs to another Siren, whose words are the test's from here on, and is its remote.
+fn by_hand(w: &Arc<World>, a: &Arc<Device>) -> (Old, Session) {
+    let mut there = Old::of(w, a);
+    a.plays_songs(numbered(0..10), 5);
+    there.talks(w, a);
+    a.link().hand(a.peer(&there.device.id));
+    let heard = there.talks(w, a);
+    let Some(Heard::Take { session, hid, .. }) = heard.into_iter().find(|h| matches!(h, Heard::Take { .. })) else {
+        panic!("no song came");
+    };
+    there.hub.got(&a.id, &hid, there.now(w));
+    there.talks(w, a);
+    assert!(a.link().is_remote() && a.store.get().playback.playing);
+    (there, session)
+}
+
+impl Old {
+    /// Says what it plays, as its `rev`-th state, with the button `ack` of the other's carried out.
+    fn says(&mut self, w: &World, a: &Arc<Device>, s: &Session, boot: &str, rev: i64, ack: i64) {
+        let stamp = Stamp {
+            boot: boot.into(),
+            rev,
+            ack,
+        };
+        let s = Session {
+            at_ms: self.now(w),
+            ..s.clone()
+        };
+        self.hub.state(&a.id, &s, &stamp, self.now(w));
+        self.talks(w, a);
+    }
+    /// The button `a` presses arrives: what it wants, and its number.
+    fn hears(&mut self, w: &World, a: &Arc<Device>, what: Far) -> (String, i64, i64) {
+        a.link().far(what);
+        let heard = self.talks(w, a).into_iter().find_map(|h| match h {
+            Heard::Cmd { cmd, arg, n, .. } => Some((cmd, arg, n)),
+            _ => None,
+        });
+        heard.expect("a button")
+    }
+}
+
+/// What a remote shows of playing, the place, shuffle and repeat.
+fn modes(a: &Device) -> (bool, i64, bool, Repeat) {
+    let s = a.store.get();
+    (
+        s.playback.playing,
+        s.playback.position_at(a.world.ms.load(SeqCst)) / 1000,
+        s.shuffle,
+        s.repeat,
+    )
+}
+
+/// The device playing said something in the same moment, which comes after the button and is from before it: the button jumped
+/// back, and forth again.
+#[test]
+fn a_state_on_its_way_does_not_turn_a_button_back() {
+    let (w, a, _b, _c) = three();
+    let (mut there, s) = by_hand(&w, &a);
+    let before = Session {
+        position_ms: 20_000,
+        playing: true,
+        ..s
+    };
+    there.says(&w, &a, &before, "one", 1, 0);
+    assert_eq!(modes(&a), (true, 20, false, Repeat::Off));
+    let (_, wants, _) = there.hears(&w, &a, Far::Toggle);
+    assert_eq!(wants, 2, "⏸, whatever it does there");
+    there.hears(&w, &a, Far::Seek(90_000));
+    there.hears(&w, &a, Far::Shuffle);
+    let (_, all, n) = there.hears(&w, &a, Far::Repeat);
+    assert_eq!(all, 2);
+    let pressed = (false, 90, true, Repeat::All);
+    assert_eq!(modes(&a), pressed);
+
+    // (the rest of what it says holds)
+    let mut late = before.clone();
+    late.songs.truncate(8);
+    there.says(&w, &a, &late, "one", 2, n - 4);
+    assert_eq!((modes(&a), a.store.get().up_next.len()), (pressed, 2));
+    there.says(&w, &a, &late, "one", 3, n - 1);
+    assert_eq!(modes(&a), pressed);
+    let now = Session {
+        position_ms: 91_000,
+        playing: false,
+        shuffle: true,
+        repeat: "all".into(),
+        ..before.clone()
+    };
+    there.says(&w, &a, &now, "one", 4, n);
+    assert_eq!(modes(&a), (false, 91, true, Repeat::All));
+    w.pass(HELD_MS, &[&a]);
+    assert_eq!(modes(&a), (false, 91, true, Repeat::All));
+
+    // another song there: its place is its own
+    there.hears(&w, &a, Far::Seek(30_000));
+    let next = Session {
+        index: 6,
+        position_ms: 1_000,
+        ..now.clone()
+    };
+    there.says(&w, &a, &next, "one", 5, n);
+    assert_eq!(modes(&a), (false, 1, true, Repeat::All));
+}
+
+/// It never got there, or could do nothing: what is shown is what the device playing says.
+#[test]
+fn a_button_that_did_nothing_is_shown_so_after_two_seconds() {
+    let (w, a, _b, _c) = three();
+    let (mut there, s) = by_hand(&w, &a);
+    let plays = Session { playing: true, ..s };
+    there.says(&w, &a, &plays, "one", 1, 0);
+    let (.., n) = there.hears(&w, &a, Far::Toggle);
+    there.says(&w, &a, &plays, "one", 2, n - 1);
+    w.pass(HELD_MS - 1, &[&a]);
+    assert!(!modes(&a).0);
+    w.pass(1, &[&a]);
+    assert!(modes(&a).0);
+
+    // it is carried out and changes nothing: that is seen at once
+    let (.., n) = there.hears(&w, &a, Far::Toggle);
+    assert!(!modes(&a).0);
+    there.says(&w, &a, &plays, "one", 3, n);
+    assert!(modes(&a).0);
+}
+
+/// A device of before does not say what it did, nor which of its states one is: it is believed, as ever; and its buttons go
+/// the other way, as ever.
+#[test]
+fn an_older_device_is_pressed_as_before() {
+    let (w, a, b, _c) = three();
+    let (mut there, s) = by_hand(&w, &a);
+    let plays = Session {
+        playing: true,
+        id: String::new(),
+        ..s
+    };
+    there.hears(&w, &a, Far::Toggle);
+    for plays in [
+        plays.clone(),
+        Session {
+            playing: false,
+            ..plays
+        },
+    ] {
+        there.says(&w, &a, &plays, "", 0, 0);
+        assert_eq!(modes(&a).0, plays.playing);
+    }
+
+    // and as the remote
+    b.plays_phone();
+    let mut old = Old::of(&w, &b);
+    old.hub.watch(&b.id, true, old.now(&w));
+    for playing in [false, true] {
+        old.hub.cmd(&b.id, "toggle", 0, 0, old.now(&w));
+        old.hub.cmd(&b.id, "repeat", 0, 0, old.now(&w));
+        old.talks(&w, &b);
+        assert_eq!(b.store.get().playback.playing, playing);
+    }
+    assert_eq!(b.store.get().repeat, Repeat::One);
+}
+
+/// Two devices dialled each other, one of the ways went, and what was still on it came after the newer.
+#[test]
+fn a_state_of_a_way_already_replaced_is_dropped() {
+    let (w, a, _b, _c) = three();
+    let (mut there, s) = by_hand(&w, &a);
+    let on = |index: usize| Session { index, ..s.clone() };
+    there.says(&w, &a, &on(7), "one", 8, 0);
+    there.says(&w, &a, &on(6), "one", 7, 0);
+    there.says(&w, &a, &on(6), "one", 8, 0);
+    assert_eq!(a.title(), "No. 7");
+    there.says(&w, &a, &on(8), "one", 9, 0);
+    assert_eq!(a.title(), "No. 8");
+    // its app was started again, and counts anew
+    there.says(&w, &a, &on(3), "two", 1, 0);
+    assert_eq!(a.title(), "No. 3");
+}
+
+/// The same song begins another list there, and Spotify names no more than what comes next: the songs before it in the list
+/// that was handed over were still taken for its own.
+#[test]
+fn a_new_play_there_is_a_new_session() {
+    for anew in [false, true] {
+        let (w, a, b, _) = three();
+        let all = spotify_ids(0..12);
+        a.plays_spotify(&all, 5, "", &all[6..]);
+        sends(&w, &a, &b);
+        w.pass(1_000, &[&a, &b]);
+        if anew {
+            b.starts.fetch_add(1, SeqCst);
+        }
+        let list = if anew { &all[5..] } else { &all[..] };
+        b.plays_spotify(list, if anew { 0 } else { 5 }, "", &all[6..]);
+        w.pass(STATE_EVERY_MS, &[&a, &b]);
+        w.cut(&b);
+        w.pass(QUIET_MS + 5_000, &[&a]);
+        assert!(a.link().now().lost);
+        a.link().far(Far::Toggle);
+        w.pump();
+        assert_eq!(a.asked_spotify(), (list.to_vec(), Some(if anew { 0 } else { 5 })));
+    }
 }
 
 fn spotify_ids(of: std::ops::Range<usize>) -> Vec<String> {

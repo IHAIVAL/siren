@@ -352,7 +352,7 @@ impl Brain {
 
     /// Plays `pl` from its `start`-th song, that one from `start_ms`; `shuffled`: the rest in a random order.
     pub fn shared_play(&mut self, pl: &Playlist, start: i32, shuffled: bool, start_ms: i64) {
-        self.starts();
+        self.begins();
         self.came = None;
         let d = self.mixed.play(pl, start, shuffled, start_ms, &self.book);
         self.perform(d);
@@ -375,7 +375,7 @@ impl Brain {
     }
 
     fn queue_came(&mut self, from: From, songs: Vec<Arc<Entry>>, start: i32, order: &Order, start_ms: i64) {
-        self.starts();
+        self.begins();
         let ids = songs.iter().map(|e| e.track_id().unwrap_or_default());
         self.came = Some(Came::new(ids, order));
         let d = self.mixed.play_came(from, &songs, start, order, start_ms, &self.book);
@@ -412,7 +412,7 @@ impl Brain {
             });
             return;
         }
-        self.starts();
+        self.begins();
         self.came = None;
         let songs = songs.into_iter().map(Arc::new).collect();
         let from = From {

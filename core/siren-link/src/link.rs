@@ -14,7 +14,7 @@ use crate::net::{Carrier, Door, Lines, Said, begun, dial, dials, peer_id, servic
 use crate::seal::Seal;
 use crate::session::{self, Now};
 use crate::share::{Share, Thing};
-use crate::wire::{LANE, Peer, Plays, Session, moved};
+use crate::wire::{LANE, Peer, Plays, Session, Stamp, moved};
 use crate::{code, pair, random};
 use siren_play::Store;
 use siren_play::host::Far;
@@ -49,6 +49,8 @@ pub const MOVE_MS: i64 = 12_000;
 pub const STATE_EVERY_MS: i64 = 10_000;
 /// Changes one after another go to the watchers together.
 const STATE_SOON_MS: i64 = 250;
+/// A state from before a button does not undo what is shown of it for this long; then it is as the other device says.
+pub const HELD_MS: i64 = 2_000;
 /// The device this one is the remote of, shown playing, is gone after this long without a word: two states missed. (A phone
 /// that leaves the Wi-Fi closes nothing; the hub's own watch takes up to a minute to see it.)
 pub const QUIET_MS: i64 = 25_000;
@@ -238,6 +240,8 @@ enum Due {
     AskMoved,
     TellVolume,
     PushState,
+    /// A button pressed here was waited for long enough.
+    Believe,
     /// The remotes of this device are to hear how loud it is.
     PushVolume,
     /// The volume moved here last goes to the device playing.
@@ -350,6 +354,10 @@ struct Remote {
     /// What it was given, or had when this device became its remote: a state names the songs that come next and none of those
     /// before. On the song of the last state; None: another queue plays there.
     whole: Option<Session>,
+    /// The last of its states that came.
+    stamp: Stamp,
+    /// A button whose effect is shown already, until a state of after it comes.
+    held: Option<Held>,
     /// The queue there on its way here, and the one that was asked for last.
     asking: Option<rest::Fetch>,
     asked: String,
@@ -359,6 +367,14 @@ struct Remote {
     /// Since when it is shown playing without a break: its silence counts from here at the earliest.
     playing_from: i64,
     volume: Volume,
+}
+
+struct Held {
+    /// The button's number, and how long that one is waited for (the monotonic clock).
+    n: i64,
+    until: i64,
+    /// What the device playing said last meanwhile.
+    said: Option<Session>,
 }
 
 /// The volume of the device playing, as its remote has it.
@@ -446,6 +462,15 @@ struct Desk {
     met: HashSet<String>,
     /// The devices that are this one's remotes.
     watchers: Vec<String>,
+    /// The last button of each of them that was carried out here.
+    carried_out: HashMap<String, i64>,
+    /// This run of the link, and how many states it sent.
+    boot: String,
+    rev: i64,
+    /// The name of what was handed over here, or asked for by a remote, until another list was started here ([`Here::lists`]).
+    session: Option<(String, u64)>,
+    /// The number of the last button of this device as a remote.
+    button: i64,
     sent: Sent,
     /// The volume in the last state that was sent.
     sent_volume: i32,
@@ -599,6 +624,12 @@ impl Link {
             told: None,
             met: HashSet::new(),
             watchers: Vec::new(),
+            carried_out: HashMap::new(),
+            boot: new_id(),
+            rev: 0,
+            session: None,
+            // (higher than any before the app was started again)
+            button: shared.shell.wall(),
             sent: Sent::default(),
             sent_volume: -1,
             was_playing: false,
@@ -840,7 +871,7 @@ impl Link {
     pub fn give_back(&self) {
         self.run(|d| {
             let to = d.remote.as_ref().filter(|r| !r.lost).map(|r| r.peer.id.clone());
-            let asked = to.is_some_and(|to| d.talk(|h, now| h.cmd(&to, "back", 0, now)) == Some(true));
+            let asked = to.is_some_and(|to| d.talk(|h, now| h.cmd(&to, "back", 0, 0, now)) == Some(true));
             if asked {
                 d.moving = Some(d.me.my_id.clone());
                 d.later(Due::MoveFailed, MOVE_MS);
@@ -1076,6 +1107,7 @@ impl Desk {
             Due::PushVolume => self.push_volume(),
             Due::SendVolume => self.send_volume(),
             Due::VolumeHeard => self.volume_heard(),
+            Due::Believe => self.believe(),
             Due::HandFailed => self.hand_failed(),
             Due::Unsure => self.unsure = None,
             Due::NotStarted => self.not_started(),

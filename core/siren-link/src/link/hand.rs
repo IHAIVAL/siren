@@ -1,15 +1,15 @@
 //! What plays, on its way from one device to another, and this device as another's remote.
 
 use super::{
-    Came, Desk, Due, GOT_MS, HEAR_EVERY_MS, Handing, LATE_MS, LOOK_AGAIN_MS, MOVE_MS, NO_WORD_MS, Note, QUIET_MS,
-    Remote, START_MS, STATE_EVERY_MS, STATE_SOON_MS, Sent, Starting, TAKEN, UNSURE_MS, VOLUME_MINE_MS, VOLUME_MS,
-    Volume, WENT_ON_MS, WentOn, Why, named, new_id, one_of,
+    Came, Desk, Due, GOT_MS, HEAR_EVERY_MS, HELD_MS, Handing, Held, LATE_MS, LOOK_AGAIN_MS, MOVE_MS, NO_WORD_MS, Note,
+    QUIET_MS, Remote, START_MS, STATE_EVERY_MS, STATE_SOON_MS, Sent, Starting, TAKEN, UNSURE_MS, VOLUME_MINE_MS,
+    VOLUME_MS, Volume, WENT_ON_MS, WentOn, Why, named, new_id, one_of,
 };
 use crate::find::{self, AHEAD, Found, Row, Rows, Sought};
 use crate::here::{Play, Press, Queue};
 use crate::hub::Heard;
 use crate::session::{self, ALL, BEFORE, List, SharedQueue, repeat_of};
-use crate::wire::{MAX_SONGS, Owner, Peer, STATE_NEXT, Session, Song};
+use crate::wire::{MAX_SONGS, Owner, Peer, STATE_NEXT, Session, Song, Stamp};
 use siren_play::host::Far;
 use siren_play::spotify;
 use siren_play::state::{Output, Repeat, State};
@@ -118,8 +118,14 @@ impl Desk {
             self.sent_volume = volume;
             self.cancel(Due::PushVolume);
             let s = Session { volume, ..s };
+            self.rev += 1;
             for w in self.watchers.clone() {
-                self.talk(|h, now| h.state(&w, &s, now));
+                let stamp = Stamp {
+                    boot: self.boot.clone(),
+                    rev: self.rev,
+                    ack: self.carried_out.get(&w).copied().unwrap_or(0),
+                };
+                self.talk(|h, now| h.state(&w, &s, &stamp, now));
             }
         }
         // (the time runs on by itself over there; once in a while it is put right)
@@ -155,7 +161,7 @@ impl Desk {
             return r.last.as_ref().map(|s| s.moved_to(now.wall));
         }
         let queue = self.me.here.queue();
-        self.me.store.with(|st| match &queue {
+        let s = self.me.store.with(|st| match &queue {
             Queue::Shared {
                 queue,
                 index,
@@ -197,7 +203,20 @@ impl Desk {
                     s
                 })
             }
+        })?;
+        Some(Session {
+            id: self.session_id(),
+            ..s
         })
+    }
+
+    /// The name of what plays here: a new one for every list that is started, and its own for what was handed over.
+    fn session_id(&self) -> String {
+        let lists = self.me.here.lists();
+        match &self.session {
+            Some((id, at)) if *at == lists => id.clone(),
+            _ => format!("{}.{lists}", self.boot),
+        }
     }
 
     // ---- handing over
@@ -283,7 +302,7 @@ impl Desk {
             self.watchers.retain(|w| w != to);
             return;
         }
-        self.talk(|hub, now| hub.cmd(to, "yield", 0, now));
+        self.talk(|hub, now| hub.cmd(to, "yield", 0, 0, now));
         if h.why == Why::Picked {
             self.talk(|hub, now| hub.watch(to, false, now));
         }
@@ -466,14 +485,9 @@ impl Desk {
                     self.hand_on(target, if back { Why::Back } else { Why::Sent });
                 }
             }
-            Heard::State { from, session } => {
+            Heard::State { from, session, stamp } => {
                 if self.is_remote_of(&from.id) {
-                    self.volume_said(session.volume);
-                    // (it is this state's alone: the session goes on without it, wherever it is handed)
-                    let session = Session { volume: -1, ..session };
-                    let (said, tells) = (session.clone(), from.went);
-                    self.show_session(from, session);
-                    self.queue_said(&said, tells);
+                    self.state_came(from, session, stamp);
                 }
             }
             Heard::Ask { from, q, at, n } => self.asked_for(&from.id, &q, at, n),
@@ -497,8 +511,16 @@ impl Desk {
                 from,
                 cmd,
                 arg,
+                n,
                 spotify: false,
-            } => self.pressed(&from, &cmd, arg),
+            } => {
+                self.pressed(&from, &cmd, arg);
+                if n != 0 {
+                    // (also when it changed nothing: that remote shows it already)
+                    self.carried_out.insert(from.id, n);
+                    self.later(Due::PushState, STATE_SOON_MS);
+                }
+            }
             Heard::Cmd { cmd, arg, .. } => self.spotify_pressed(&cmd, arg),
             Heard::Sync { from, kind, body } => {
                 if let Some(s) = self.me.share.get() {
@@ -878,6 +900,12 @@ impl Desk {
             repeat: (!tapped).then(|| repeat_of(&s.repeat)),
             since: self.me.shell.clock(),
         });
+        let id = if tapped || s.id.is_empty() {
+            format!("{}.r{}", self.boot, self.turn)
+        } else {
+            s.id.clone()
+        };
+        self.session = Some((id, self.me.here.lists()));
     }
 
     /// Looks whether it plays now. A Spotify song does once this device's own player says so: the state names it playing at
@@ -949,8 +977,9 @@ impl Desk {
             Some(r) => {
                 if r.peer.id != id {
                     r.volume = Volume::NONE;
-                    (r.whole, r.asking) = (None, None);
+                    (r.whole, r.asking, r.held) = (None, None, None);
                     r.asked.clear();
+                    r.stamp = Stamp::default();
                 }
                 r.peer = to.clone();
                 r.lost = false;
@@ -962,6 +991,8 @@ impl Desk {
                     whole: None,
                     asking: None,
                     asked: String::new(),
+                    stamp: Stamp::default(),
+                    held: None,
                     lost: false,
                     shown: None,
                     playing_from: 0,
@@ -1101,7 +1132,76 @@ impl Desk {
             "repeat" => self.show_already(|s, _| s.repeat = s.repeat.next()),
             _ => {}
         }
-        self.talk(|h, now| h.cmd(&id, button, arg, now));
+        self.button += 1;
+        let n = self.button;
+        if ["toggle", "seek", "shuffle", "repeat"].contains(&button)
+            && let Some(r) = &mut self.remote
+        {
+            let said = r.held.take().and_then(|h| h.said);
+            let until = self.me.shell.clock() + HELD_MS;
+            r.held = Some(Held { n, until, said });
+            self.later(Due::Believe, HELD_MS);
+        }
+        self.talk(|h, now| h.cmd(&id, button, arg, n, now));
+    }
+
+    /// The device playing says what it does.
+    fn state_came(&mut self, from: Peer, session: Session, stamp: Stamp) {
+        let clock = self.me.shell.clock();
+        let Some(r) = &mut self.remote else { return };
+        let tells = !stamp.boot.is_empty();
+        // (on a way that was replaced, and passed by what came after it)
+        if tells && r.stamp.boot == stamp.boot && stamp.rev <= r.stamp.rev {
+            return;
+        }
+        let id = r.last.as_ref().map_or("", |l| &l.id);
+        if !id.is_empty() && !session.id.is_empty() && *id != *session.id {
+            // (something else is played there: what was known of the other, and pressed for it, is over)
+            (r.whole, r.asking, r.held) = (None, None, None);
+            r.asked.clear();
+        }
+        r.held.take_if(|h| !tells || stamp.ack >= h.n || clock >= h.until);
+        r.stamp = stamp;
+        self.volume_said(session.volume);
+        // (it is this state's alone: the session goes on without it, wherever it is handed)
+        let session = Session { volume: -1, ..session };
+        let (said, knows) = (session.clone(), from.went);
+        let session = self.as_pressed(session);
+        self.show_session(from, session);
+        self.queue_said(&said, knows);
+    }
+
+    /// `s`, which may be from before the button pressed here last, with what that changed.
+    fn as_pressed(&mut self, s: Session) -> Session {
+        let now = self.me.times();
+        let Some(r) = &mut self.remote else { return s };
+        let Some(h) = &mut r.held else { return s };
+        h.said = Some(s.clone());
+        let (is, was) = (s.current(), r.last.as_ref().map(Session::current));
+        let same = was.is_some_and(|x| (&x.src, &x.id) == (&is.src, &is.id));
+        self.me.store.with(|shown| Session {
+            playing: shown.playback.playing,
+            shuffle: shown.shuffle,
+            repeat: session::repeat_name(shown.repeat).into(),
+            position_ms: if same {
+                shown.playback.position_at(now.clock)
+            } else {
+                s.position_at(now.wall)
+            },
+            at_ms: now.wall,
+            ..s
+        })
+    }
+
+    /// The button may have done nothing there.
+    pub(super) fn believe(&mut self) {
+        let Some(r) = self.remote.as_mut().filter(|r| !r.lost) else {
+            return;
+        };
+        if let Some(s) = r.held.take().and_then(|h| h.said) {
+            let from = r.peer.clone();
+            self.show_session(from, s);
+        }
     }
 
     /// The device playing says how loud it is. Just after the user moved it here that may still be from before.
@@ -1142,7 +1242,7 @@ impl Desk {
         };
         if std::mem::take(&mut r.volume.due) {
             let (id, pct) = (r.peer.id.clone(), r.volume.shown);
-            self.talk(|h, now| h.cmd(&id, "volume", i64::from(pct), now));
+            self.talk(|h, now| h.cmd(&id, "volume", i64::from(pct), 0, now));
             self.later(Due::SendVolume, VOLUME_MS);
             self.later(Due::VolumeHeard, VOLUME_MINE_MS);
         }
@@ -1152,7 +1252,7 @@ impl Desk {
         match &self.remote {
             Some(r) => {
                 let id = r.peer.id.clone();
-                self.talk(|h, now| h.cmd(&id, "jump", i64::from(row), now));
+                self.talk(|h, now| h.cmd(&id, "jump", i64::from(row), 0, now));
             }
             None => self.me.here.press(Press::Jump(row)),
         }
@@ -1288,7 +1388,7 @@ impl Desk {
         let soon = self.me.shell.clock() - w.at <= WENT_ON_MS;
         let same = self.peer(&w.from).is_some_and(|p| p.playing && p.title == w.title);
         if soon && same && self.sounds_here() {
-            self.talk(|h, now| h.cmd(&w.from, "yield", 0, now));
+            self.talk(|h, now| h.cmd(&w.from, "yield", 0, 0, now));
         }
     }
 

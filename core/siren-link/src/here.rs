@@ -97,6 +97,8 @@ pub trait Here: Send + Sync {
     fn spotify_list(&self) -> SpotifyList;
     /// Another number after every start asked for here but [`Here::play`]'s.
     fn starts(&self) -> u64;
+    /// Another number after every one of those that was a new play.
+    fn lists(&self) -> u64;
     /// Another number after every pause someone wanted here, by a button or by pulling out the headphones.
     fn pauses(&self) -> u64;
     /// Songs of the queue that can't be had here now play from elsewhere: those with the player's ids, each in its place. Not
@@ -209,6 +211,10 @@ impl Here for Players {
 
     fn starts(&self) -> u64 {
         self.player.starts()
+    }
+
+    fn lists(&self) -> u64 {
+        self.player.lists()
     }
 
     fn pauses(&self) -> u64 {

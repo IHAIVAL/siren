@@ -177,6 +177,7 @@ pub(crate) fn place_of(s: &Session) -> Place {
 
 fn session(owner: Owner, st: &State, place: &Place, songs: Vec<Song>, index: usize, now: Now) -> Session {
     Session {
+        id: String::new(),
         owner,
         kind: kind_name(place.kind).into(),
         name: place.name.clone(),
@@ -660,6 +661,7 @@ pub(crate) fn filled(state: &Session, whole: &Session) -> Session {
         at_ms: state.at_ms,
         quality: None,
         volume: -1,
+        id: state.id.clone(),
         ..whole.clone()
     }
 }

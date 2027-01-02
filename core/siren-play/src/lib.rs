@@ -159,6 +159,8 @@ struct Seen {
     sleep_at_end: AtomicBool,
     /// How many times something was started here.
     starts: AtomicU64,
+    /// How many of those were another list.
+    lists: AtomicU64,
     /// And paused.
     pauses: AtomicU64,
     shared: Mutex<Shared>,
@@ -426,6 +428,11 @@ impl Player {
     /// [`Brain::from_afar`].
     pub fn starts(&self) -> u64 {
         self.seen.starts.load(Acquire)
+    }
+
+    /// Another number after every one of those that was a new play: the queue is another from then on.
+    pub fn lists(&self) -> u64 {
+        self.seen.lists.load(Acquire)
     }
 
     /// Another number after every pause asked for here: ⏸, headphones pulled out, another app's sound. Not one that came by

@@ -6,7 +6,7 @@ use siren_link::seal::Seal;
 use siren_link::session::{
     BEFORE, List, Now, SharedQueue, device, mixed, part, spotify, spotify_list, track, view, window,
 };
-use siren_link::wire::{MAX_SONGS, Owner, Peer, Session, Song, playback_moved};
+use siren_link::wire::{MAX_SONGS, Owner, Peer, Session, Song, Stamp, playback_moved};
 use siren_link::{code, pair};
 use siren_play::song::PhoneSong;
 use siren_play::state::{Place, PlaceKind, Playback, Quality, Repeat, State, Track};
@@ -83,6 +83,7 @@ fn short(f: f32) -> f64 {
 
 fn session(v: &Value) -> Session {
     Session {
+        id: String::new(),
         owner: Owner::of(&text(v, "owner")).unwrap(),
         kind: text(v, "contextKind"),
         name: text(v, "contextName"),
@@ -479,13 +480,14 @@ impl Talk {
                 } => json!(["take", from.id, session_json(&s), back, hid, watch]),
                 Heard::Got { from, hid } => json!(["got", from.id, hid]),
                 Heard::Hand { from, to, done } => json!(["hand", from.id, to, done]),
-                Heard::State { from, session: s } => json!(["state", from.id, session_json(&s)]),
+                Heard::State { from, session: s, .. } => json!(["state", from.id, session_json(&s)]),
                 Heard::Watch { from, on } => json!(["watch", from.id, on]),
                 Heard::Cmd {
                     from,
                     cmd,
                     arg,
                     spotify: false,
+                    ..
                 } => json!(["cmd", from.id, cmd, arg]),
                 Heard::Cmd { from, cmd, arg, .. } => json!(["cmd", from.id, cmd, arg, "spotify"]),
                 Heard::Sync { from, kind, body } => json!(["sync", from.id, kind, said(&body)]),
@@ -545,12 +547,12 @@ impl Talk {
             }
             "got" => ok = Some(self.hub.got(&to, &text(s, "hid"), now)),
             "hand" => ok = Some(self.hub.hand_to(&to, &text(s, "target"), s["done"] == true, now)),
-            "state" => ok = Some(self.hub.state(&to, &session(&s["s"]), now)),
+            "state" => ok = Some(self.hub.state(&to, &session(&s["s"]), &Stamp::default(), now)),
             "watch" => ok = Some(self.hub.watch(&to, s["on"] == true, now)),
             "cmd" if s["spotify"] == true => {
                 ok = Some(self.hub.cmd_spotify(&to, &text(s, "cmd"), long(s, "arg"), now));
             }
-            "cmd" => ok = Some(self.hub.cmd(&to, &text(s, "cmd"), long(s, "arg"), now)),
+            "cmd" => ok = Some(self.hub.cmd(&to, &text(s, "cmd"), long(s, "arg"), 0, now)),
             "pass" => self.now += long(s, "ms"),
             "tick" => self.hub.tick(now),
             "check" => self.hub.check(&text(s, "id"), long(s, "ms"), now),

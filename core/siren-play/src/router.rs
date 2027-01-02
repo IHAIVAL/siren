@@ -22,6 +22,14 @@ impl Brain {
         }
     }
 
+    /// And it is another list than the one that played.
+    pub(crate) fn begins(&self) {
+        if !self.mixed.dispatching && !self.from_afar {
+            self.seen.lists.fetch_add(1, AcqRel);
+        }
+        self.starts();
+    }
+
     /// What plays here is paused because someone wants it so.
     pub(crate) fn pauses(&self) {
         self.seen.pauses.fetch_add(1, AcqRel);
@@ -198,7 +206,7 @@ impl Brain {
         if self.far(far) {
             return;
         }
-        self.starts();
+        self.begins();
         if self.list_asked(Some(context), &uris, at, offset.is_some()) {
             return;
         }
@@ -219,7 +227,7 @@ impl Brain {
         if self.far(far) {
             return;
         }
-        self.starts();
+        self.begins();
         if self.list_asked(None, &uris, index, true) {
             return;
         }
@@ -268,7 +276,7 @@ impl Brain {
         if self.phone_refuses(&list, index, shuffled) {
             return;
         }
-        self.starts();
+        self.begins();
         let list = list.into_iter().map(Arc::new).collect();
         self.play_phone_songs(list, index, key, title, shuffled);
     }
@@ -304,7 +312,7 @@ impl Brain {
         if self.phone_refuses(&list, index, false) {
             return;
         }
-        self.starts();
+        self.begins();
         self.shared_clear();
         self.clear_stand_in();
         let list = list.into_iter().map(Arc::new).collect();
@@ -326,7 +334,7 @@ impl Brain {
             });
             return;
         }
-        self.starts();
+        self.begins();
         self.shared_clear();
         self.clear_stand_in();
         self.phone_play_radio(Arc::new(seed), &name);

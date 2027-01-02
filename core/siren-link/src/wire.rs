@@ -14,13 +14,17 @@
 //!  - `watch` "I am your remote now" (on), or no longer: the device playing sends `state` to its watchers.
 //!  - `state` the playing device's session as it is now, with `q`, the playing song's quality, and `vol`, how loud that device
 //!    is, once they are known.
+//!    A session has a name, `gen`: a new play is a new one, one handed over keeps it.
+//!    Beside the session a `state` says which of its device's it is, `rev` counting up from when that one started (`boot`), and
+//!    the last button of this remote that is carried out there (`ack`, the button's `n`).
 //!    When its queue has more songs than a `take` or a `state` names, that says with `more` which queue it is (`q`), how
 //!    many songs it has (`n`) and where the first one named stands in it (`at`).
 //!    Of a longer list of Spotify's own the `take` has the ids of all songs along: `list`, with the `ids` and where the one
 //!    playing stands among them (`at`).
 //!  - `q`     "songs of your queue `q`, please": `count` from the `from`-th on.
 //!  - `qs`    those, each with its place in the order as picked (`ord`); none: that queue is not known any more.
-//!  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (a row of 이어서 재생), back.
+//!  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (a row of 이어서 재생), back. Toggle,
+//!    shuffle and repeat say what is wanted (`arg`; 0, by an older one: the other way), and each button has its number, `n`.
 //!    And `volume` (0 to 100), to a device that says its own in its `state`.
 //!    And `yield`, of a device that lost this one and went on with its song, or that plays another by the time this one has
 //!    its: this one pauses what sounds here.
@@ -259,6 +263,8 @@ impl Piece {
 /// A playback any Siren can start again: whose queue it is, where it plays from, its songs and the playing one, the time.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Session {
+    /// Which one it is: the same wherever it goes, until something else is played. Empty: an older Siren does not say.
+    pub id: String,
     pub owner: Owner,
     /// The place's kind as Kotlin names it ("PLAYLIST").
     pub kind: String,
@@ -292,6 +298,33 @@ pub struct Session {
     pub volume: i32,
 }
 
+/// What a `state` says beside its session.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Stamp {
+    /// The run of its device's link, and which of that one's states it is. Empty: an older Siren does not say.
+    pub boot: String,
+    pub rev: i64,
+    /// The last button of this remote that is carried out there.
+    pub ack: i64,
+}
+
+impl Stamp {
+    pub(crate) fn on(&self, o: Object) -> Object {
+        if self.boot.is_empty() {
+            return o;
+        }
+        o.put("boot", &*self.boot).put("rev", self.rev).put("ack", self.ack)
+    }
+
+    pub(crate) fn read(o: &Value) -> Self {
+        Self {
+            boot: take(&o.text("boot"), 32).to_owned(),
+            rev: o.long("rev", 0),
+            ack: o.long("ack", 0),
+        }
+    }
+}
+
 /// No song's place is read this long before it is used.
 const LONGEST: i64 = 6 * 3_600_000;
 
@@ -299,6 +332,7 @@ impl Session {
     /// The same without its songs.
     pub(crate) fn bare(&self) -> Self {
         Self {
+            id: self.id.clone(),
             owner: self.owner,
             kind: self.kind.clone(),
             name: self.name.clone(),
@@ -413,6 +447,7 @@ impl Session {
         };
         let songs = &self.songs[w.clone()];
         Object::new()
+            .put_if(!self.id.is_empty(), "gen", &*self.id)
             .put("owner", self.owner.name())
             .put("ctxKind", &*self.kind)
             .put("ctxName", &*self.name)
@@ -455,6 +490,7 @@ impl Session {
         let list = list.and_then(|l| Self::with_ids(l, &songs, index));
         let (songs, index) = list.unwrap_or((songs, index));
         Some(Self {
+            id: take(&o.text("gen"), 32).to_owned(),
             owner,
             kind: o.text("ctxKind"),
             name: o.text("ctxName"),
