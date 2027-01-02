@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -58,6 +61,7 @@ import com.oneuibook.siren.next.desktop.design.ClipPicture
 import com.oneuibook.siren.next.desktop.design.Clips
 import com.oneuibook.siren.next.desktop.design.Curves
 import com.oneuibook.siren.next.desktop.design.Film
+import com.oneuibook.siren.next.desktop.design.Zn
 import com.oneuibook.siren.next.desktop.design.chrome
 import com.oneuibook.siren.next.desktop.design.FilmOut
 import com.oneuibook.siren.next.desktop.design.FilmPicture
@@ -132,15 +136,15 @@ private fun Info(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.Ar
 private fun Tabbed(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?) {
     val shell = p.shell
     Column(Modifier.fillMaxSize()) {
-        Segments(listOf(PanelTab.NOW to stringResource(R.string.pc_now), PanelTab.LYRICS to stringResource(R.string.set_lyrics), PanelTab.QUEUE to stringResource(R.string.pc_queue)), tab,
-            Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp)) { shell.open(it) }
+        if (!(Zn.a && System.getenv("ZN_TABS") == "none")) Segments(listOf(PanelTab.NOW to stringResource(R.string.pc_now), PanelTab.LYRICS to stringResource(R.string.set_lyrics), PanelTab.QUEUE to stringResource(R.string.pc_queue)), tab,
+            Modifier.padding(start = 12.dp, top = if (Zn.a) 6.dp else 12.dp, end = 12.dp)) { shell.open(it) }
         Changes(tab, Modifier.weight(1f).fillMaxWidth(), {
             val from = if (targetState > initialState) 1 else -1
             fadeIn(tween(Times.TAB_COMES, delayMillis = Times.TAB_WAITS)) + slideInHorizontally(tween(Times.TAB, easing = Curves.ARRIVE)) { from * it / RISE } togetherWith fadeOut(tween(Times.TAB_GOES))
         }) { t ->
             Column(Modifier.fillMaxSize()) {
                 when (t) {
-                    PanelTab.NOW -> NowSide(p, s, art, film)
+                    PanelTab.NOW -> if (Zn.a) ZnNow(p, s, art) else NowSide(p, s, art, film)
                     PanelTab.LYRICS -> {
                         s.track?.let { t -> SmallRow(t.title, t.artist, t.artUrl, Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp), now = true) { Length(t.durationMs) } }
                         LyricsSide(p, s)
@@ -316,3 +320,37 @@ private const val WIDE = 1.32f
 @Composable
 private fun ZnSheet(modifier: Modifier, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) =
     if (com.oneuibook.siren.next.desktop.design.Zn.on) Box(modifier.chrome(androidx.compose.ui.graphics.RectangleShape, 3), content = content) else PlainSheet(modifier, content = content)
+
+/** MOCK: the cover from side to side with its mirror under it, the names on where it melts; further down, the song's info. */
+@Composable
+private fun ZnNow(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.Art?) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val t = s.track ?: return@BoxWithConstraints
+    val w = maxWidth
+    val h = maxHeight
+    val scroll = rememberScrollState()
+    val down = System.getenv("ZN_DOWN")?.toIntOrNull() ?: 0
+    val density = LocalDensity.current.density
+    androidx.compose.runtime.LaunchedEffect(down) { kotlinx.coroutines.delay(1200); scroll.scrollTo((down * density).toInt()) }
+    Column(Modifier.fillMaxSize().clip(androidx.compose.ui.graphics.RectangleShape).wheel(scroll).verticalScroll(scroll)) {
+        val glass = w * 0.46f
+        Box(Modifier.fillMaxWidth().height(w + glass)) {
+            Mirror(art?.sheet, Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+                drawContext.canvas.save(); drawContext.canvas.clipRect(0f, w.toPx() - 1f, size.width, size.height)
+                drawContent()
+                drawContext.canvas.restore()
+                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, (w / (w + glass)) to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            }) { Place.ltwh(-10f, -10f, w.value + 20f, w.value) }
+            Art(t.artUrl, Modifier.size(w), androidx.compose.ui.graphics.RectangleShape, px = 640)
+        }
+        Box(Modifier.fillMaxWidth().offset(y = -(glass * 0.42f)).padding(horizontal = 12.dp)) { NowNames(p, s, t) }
+        Box(Modifier.fillMaxWidth().offset(y = -(glass * 0.42f)).padding(top = 18.dp).height(h)) {
+            Column {
+                Words(stringResource(R.string.pc_song_info), ink(Sizes.BODY, LocalLook.current.text, STRONG), Modifier.padding(start = 16.dp, bottom = 6.dp))
+                Box(Modifier.fillMaxSize().padding(horizontal = 8.dp).clip(RoundedCornerShape(14.dp))) {
+                    StageBack(art, dark = true)
+                    SongInfo(Modifier.fillMaxSize().padding(top = 6.dp), p.app, s.track) { p.shell.leave() }
+                }
+            }
+        }
+    }
+}

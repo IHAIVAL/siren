@@ -42,9 +42,9 @@ class ZnLookTest : PcDrawRig() {
         shot("b_playlist_closed", 3f) { ui { app.shell.open(null); app.browse.show(Tab.HOME, listOf(Route.Detail(list))) } }
     }
 
-    @Test fun book() { only("book"); ready(); win(1186, 754, 1.25f); walk(false) }
-    @Test fun bookDark() { only("bookdark"); ready(); win(1186, 754, 1.25f); walk(true) }
-    @Test fun ally() { only("ally"); ready(); win(1280, 672, 1.5f); walk(false) }
-    @Test fun allyDark() { only("allydark"); ready(); win(1280, 672, 1.5f); walk(true) }
-    @Test fun big() { only("big"); ready(); win(1920, 1032, 1f); walk(true) }
+    @Test fun book() { only("book"); tag += "_book"; ready(); win(1186, 754, 1.25f); walk(false) }
+    @Test fun bookDark() { only("bookdark"); tag += "_book"; ready(); win(1186, 754, 1.25f); walk(true) }
+    @Test fun ally() { only("ally"); tag += "_ally"; ready(); win(1280, 672, 1.5f); walk(false) }
+    @Test fun allyDark() { only("allydark"); tag += "_ally"; ready(); win(1280, 672, 1.5f); walk(true) }
+    @Test fun big() { only("big"); tag += "_big"; ready(); win(1920, 1032, 1f); walk(true) }
 }

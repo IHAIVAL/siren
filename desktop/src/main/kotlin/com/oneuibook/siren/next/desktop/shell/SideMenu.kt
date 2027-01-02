@@ -73,6 +73,7 @@ import com.oneuibook.siren.next.desktop.design.PLAIN
 import com.oneuibook.siren.next.desktop.design.PageBar
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
+import com.oneuibook.siren.next.desktop.design.Zn
 import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.design.WordLink
 import com.oneuibook.siren.next.desktop.design.Words
@@ -271,12 +272,12 @@ private fun KeepsHead(app: PcApp, kind: String, find: Finding, at: String?, open
 private fun KeepItem(name: String, under: String, oneLine: Boolean, on: Boolean, plays: Boolean, onClick: () -> Unit, menu: (() -> Unit)?, tag: String, art: @Composable (Int) -> Unit) {
     if (oneLine) { SideItem(name, true, on, onClick, menu, tag, plays) { art(24) }; return }
     val look = LocalLook.current
-    Box(Modifier.fillMaxWidth().height(Sizes.KEEP.dp).testTag(tag).hit(onClick, mark = Mark.TABLE, menu = menu).semantics { selected = on }.background(if (on) look.under else Color.Transparent, SquircleShape)) {
-        if (on) OnSign()
+    Box(Modifier.fillMaxWidth().height(Sizes.KEEP.dp).testTag(tag).hit(onClick, mark = Mark.TABLE, menu = menu).semantics { selected = on }.background(if (on && !Zn.a) look.under else Color.Transparent, SquircleShape)) {
+        if (on && !Zn.a) OnSign()
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             art(Sizes.KEEP_COVER)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Words(name, ink(13.5f, if (plays) look.accent else look.text, if (on) STRONG else PLAIN))
+                Words(name, ink(13.5f, if (plays) look.accent else if (Zn.a && !on) look.text.copy(alpha = 0.72f) else look.text, if (on) STRONG else PLAIN))
                 Words(under, ink(12f, look.text2))
             }
             if (plays) PlaysSign(Modifier.padding(start = 8.dp))
@@ -300,16 +301,16 @@ private fun BoxScope.OnSign() = Box(Modifier.align(Alignment.CenterStart).size(3
 private fun SideItem(label: String, names: Boolean, on: Boolean, onClick: () -> Unit, menu: (() -> Unit)? = null, tag: String = "", plays: Boolean = false, lead: @Composable (Color) -> Unit) {
     val look = LocalLook.current
     if (!names) {
-        Box(Modifier.size(40.dp).testTag(tag).hit(onClick, label, menu = menu).named(label).semantics { selected = on }.background(if (on) look.under else Color.Transparent, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-            lead(if (on) look.accent else look.text)
+        Box(Modifier.size(40.dp).testTag(tag).hit(onClick, label, menu = menu).named(label).semantics { selected = on }.background(if (on && !Zn.a) look.under else Color.Transparent, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            lead(if (Zn.a) (if (on) look.text else look.text.copy(alpha = 0.6f)) else if (on) look.accent else look.text)
         }
         return
     }
-    Box(Modifier.fillMaxWidth().height(Sizes.ITEM.dp).testTag(tag).hit(onClick, mark = Mark.TABLE, menu = menu).semantics { selected = on }.background(if (on) look.under else Color.Transparent, SquircleShape)) {
-        if (on) OnSign()
+    Box(Modifier.fillMaxWidth().height(Sizes.ITEM.dp).testTag(tag).hit(onClick, mark = Mark.TABLE, menu = menu).semantics { selected = on }.background(if (on && !Zn.a) look.under else Color.Transparent, SquircleShape)) {
+        if (on && !Zn.a) OnSign()
         Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { lead(if (on) look.accent else look.text) }
-            Words(label, ink(Sizes.BODY, if (plays) look.accent else look.text, if (on) STRONG else PLAIN), Modifier.weight(1f).padding(start = 10.dp))
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { lead(if (Zn.a) (if (on) look.text else look.text.copy(alpha = 0.6f)) else if (on) look.accent else look.text) }
+            Words(label, ink(Sizes.BODY, if (plays) look.accent else if (Zn.a && !on) look.text.copy(alpha = 0.66f) else look.text, if (on) STRONG else PLAIN), Modifier.weight(1f).padding(start = 10.dp))
             if (plays) PlaysSign(Modifier.padding(start = 8.dp))
         }
     }
