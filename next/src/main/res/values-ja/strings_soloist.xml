@@ -68,6 +68,8 @@
     <string name="sol_s4_play">選んだら Spotify の曲を再生してみてください。ロスレスで届くとここに表示されます。</string>
     <string name="sol_done">ロスレスで届いています · %1$s</string>
     <!-- 자세히 -->
+    <string name="sol_even">Spotify ロスレスの音量均一化</string>
+    <string name="sol_even_note">Spotifyが曲ごとの音量をそろえます。オンの間は原音のままではありません。切り替えると再生が数秒止まります。</string>
     <string name="sol_more">詳細</string>
     <string name="sol_program">再生プログラム</string>
     <string name="sol_pair_other">別のアカウントで接続し直す</string>

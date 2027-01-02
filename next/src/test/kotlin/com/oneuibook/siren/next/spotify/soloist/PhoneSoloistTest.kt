@@ -312,6 +312,22 @@ class PhoneSoloistTest {
         wait("the voice's too") { voice.came() == null }
     }
 
+    @Test fun `Spotify evens out the loudness only when it is asked to, and it is told so either way`() {
+        begin()
+        assertFalse("as it was already", soloist.even(false))
+        control.plays("a")
+        wait("the song") { told.lastOrNull() == "a plays" }
+        assertTrue(soloist.even(true))
+        wait("another one") { plays().size == 2 }
+        step(Step.READY)
+        assertEquals("nothing else is another", plays()[0].replace("--volume-normalization off", "--volume-normalization normal"), plays()[1])
+        assertTrue(soloist.even(false))
+        wait("the third") { plays().size == 3 }
+        step(Step.READY)
+        assertEquals("Soloist keeps the last word: off is said too", plays()[0], plays()[2])
+        assertEquals("no fault", 0, soloist.restarts)
+    }
+
     @Test fun `Spotify's volume bar is a factor by the law of Siren's own, and a start again keeps it`() {
         assertEquals(listOf(1f, 1f, 0.25f, 0f), listOf(-1, 100, 50, 0).map(PhoneSoloist::factor))
         begin()

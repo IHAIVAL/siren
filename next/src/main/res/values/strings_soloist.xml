@@ -68,6 +68,8 @@
     <string name="sol_s4_play">Then play a Spotify song: it is shown here once it comes in lossless.</string>
     <string name="sol_done">It comes in lossless · %1$s</string>
     <!-- 자세히 -->
+    <string name="sol_even">Level Spotify lossless volume</string>
+    <string name="sol_even_note">Spotify evens out how loud songs are. While on, the sound is not exactly the original. Changing this stops playback for a few seconds.</string>
     <string name="sol_more">Details</string>
     <string name="sol_program">Program</string>
     <string name="sol_pair_other">Connect another account</string>

@@ -73,6 +73,8 @@ object WiredLossless : WiredRules {
         val plain: Boolean = false,
         /** Spotify's songs can be among those it is for ([spotify]): the words say so. */
         val spotify: Boolean = false,
+        /** Spotify evens out how loud its songs are before Siren gets them: those are not as they were made, whatever Siren leaves alone. */
+        val evened: Boolean = false,
     )
 
     /** Android's side of it, small enough to be made up in the tests. Asked on any thread but the main one. */
@@ -152,6 +154,9 @@ object WiredLossless : WiredRules {
 
     /** Spotify's lossless player is switched on in this app: what the settings and the signal path page say of the mode names it too. */
     fun spotify(on: Boolean) = _state.update { it.copy(spotify = on) }
+
+    /** Spotify's lossless player is told to even out the songs' loudness, or not to. */
+    fun evened(on: Boolean) = _state.update { it.copy(evened = on) }
 
     /** The settings were put in from outside (a backup): the switch as it is kept now. */
     fun again() { prefs?.getBoolean(PREF, false)?.let { if (it != on) set(it) } }
@@ -304,8 +309,9 @@ object WiredLossless : WiredRules {
         else -> null
     }
 
-    /** The player's quality line says 유선 무손실: only what was measured counts. */
-    fun badge(s: State, song: Quality?): Boolean {
+    /** The player's quality line says 유선 무손실: only what was measured counts. [spotifys]: it is one of Spotify's songs. */
+    fun badge(s: State, song: Quality?, spotifys: Boolean = false): Boolean {
+        if (spotifys && s.evened) return false
         val w = s.want ?: return false
         val o = s.opened ?: return false
         if (!s.acting || s.taken || !s.there || !s.plain || song == null || !song.lossless) return false

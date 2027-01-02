@@ -364,6 +364,15 @@ class SignalPathTest {
         val low = path(f.copy(set = f.set.copy(spotify = 0.5f), untouched = false, lossless = acts.copy(plain = false)))
         low.step(R.string.sig_siren).let { assertEquals(Mark.CHANGED, it.mark); assertEquals("Spotify에서 정한 음량 -6.0dB", it.value) }
         assertTrue(low.head.value != "유선 무손실")
+        // what Spotify evens out is not as it was made, though Siren changed nothing
+        val even = f.copy(set = f.set.copy(evened = true), lossless = f.lossless.copy(evened = true))
+        path(even).let { p ->
+            assertEquals(s(R.string.sig_set), p.head.value)
+            p.step(R.string.sig_siren).let { assertEquals(Mark.CHANGED, it.mark); assertEquals("Spotify 음량 평준화", it.value) }
+            p.steps.plus(p.head).forEach { assertFalse("$it", "그대로 통과" in it.value || "바뀐 샘플 없음" in it.note || "유선 무손실" in it.value) }
+        }
+        path(piped.copy(set = piped.set.copy(evened = true))).let { p -> assertEquals(s(R.string.sig_set), p.head.value); assertEquals("Spotify 음량 평준화", p.step(R.string.sig_siren).value) }
+        assertTrue("loudness evened by Spotify" in SignalPath.report(even) && "evened" !in SignalPath.report(f))
         val out = Opened(384_000, AudioFormat.ENCODING_PCM_32BIT, 2, 7)
         assertEquals(Mark.FAIL, path(f.copy(opened = out, lossless = WiredLossless.State(on = true, usb = true, why = WiredLossless.Why.FAILED, want = want, failed = WiredLossless.Failed(want, out)))).head.mark)
     }

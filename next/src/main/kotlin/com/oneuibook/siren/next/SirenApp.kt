@@ -544,7 +544,7 @@ class SirenApp : Application() {
         scope.launch {
             // (Spotify's lossless player may say only after the song began what it comes in)
             val songs = soloist?.let { phone -> combine(store.state, phone.quality) { s, _ -> s } } ?: store.state
-            combine(songs.map { it to Quality.of(it) }.distinctUntilChangedBy { it.second to wired.own(it.first) }, wired.state, pipe.plays) { (s, q), w, _ -> wired.own(s) && wired.badge(w, q) }
+            combine(songs.map { it to Quality.of(it) }.distinctUntilChangedBy { Triple(it.second, wired.own(it.first), it.first.track?.id?.source) }, wired.state, pipe.plays) { (s, q), w, _ -> wired.own(s) && wired.badge(w, q, s.track?.id?.source == com.oneuibook.siren.next.state.Source.SPOTIFY) }
                 .collect { com.oneuibook.siren.next.ui.QualityBadge.wired = it }
         }
         dormant.whenAwake { scope.launch { while (true) { kotlinx.coroutines.delay(1000); play.watch() } } }

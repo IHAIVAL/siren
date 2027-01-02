@@ -55,12 +55,21 @@ class PhoneLossless(
     // ---- the switch
 
     /** The app is awake: before the web player's page is made, which then need not be. */
-    fun begin() { prefs.getBoolean(PREF, false).let { WiredLossless.spotify(it); one.begin(it) } }
+    fun begin() {
+        even(prefs.getBoolean(PREF_EVEN, false))
+        prefs.getBoolean(PREF, false).let { WiredLossless.spotify(it); one.begin(it) }
+    }
 
     override fun use(on: Boolean) {
         prefs.edit().putBoolean(PREF, on).apply()
         WiredLossless.spotify(on)
         one.turn(on)
+    }
+
+    override fun even(on: Boolean) {
+        prefs.edit().putBoolean(PREF_EVEN, on).apply()
+        WiredLossless.evened(on)
+        soloist.even(on)
     }
 
     override fun erase() {
@@ -215,7 +224,7 @@ class PhoneLossless(
             "\nversion ${s.version?.number ?: "not known"}, days left ${s.daysLeft ?: "not known"}, file ${s.hasFile}, key ${s.hasKey}, newer one waits ${s.hasNew}" +
             "\nstarted again ${s.restarts}, rests ${s.rests}, ready after ${took(s.firstTook)}, after a rest ${took(s.wokeIn)}" +
             "\nlisted: ${s.looked ?: "not looked"}${s.lookedKinds.ifEmpty { null }?.let { " ($it)" } ?: ""}" +
-            "\nquality ${one.quality?.let { "${it.codec} ${it.bits} bit ${it.khz} kHz" } ?: "not known"}, said ${s.lastTier ?: "nothing"}" +
+            "\nquality ${one.quality?.let { "${it.codec} ${it.bits} bit ${it.khz} kHz" } ?: "not known"}, said ${s.lastTier ?: "nothing"}, loudness ${if (host.leveled) "evened by Spotify" else "as it comes"}" +
             "\n${(host as? PhoneSoloist)?.report() ?: "no program"}" +
             "\nits place after a seek is ${apart?.let { "$it ms from what is heard" } ?: "not measured"}" +
             "\ncontrols: ${s.controlsLine()}"
@@ -225,6 +234,8 @@ class PhoneLossless(
     companion object {
         /** The user's switch, this phone's alone; and the id Spotify gave Soloist here last. */
         const val PREF = "spotify_lossless"
+        /** Whether Spotify evens out the loudness of what Soloist plays. */
+        const val PREF_EVEN = "spotify_lossless_even"
         const val PREF_ID = "spotify_lossless_id"
         private const val HOLD_MS = 2_000L
         private const val LOOK_MS = 3_000L
