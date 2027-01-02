@@ -8,9 +8,12 @@ import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.browse.TAG_ALBUM_HERO
+import com.oneuibook.siren.next.browse.TAG_ALBUM_ADD
 import com.oneuibook.siren.next.browse.TAG_ALBUM_PLAY
 import com.oneuibook.siren.next.browse.TAG_ALBUM_SHUFFLE
 import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.layout.PageForm
+import com.oneuibook.siren.next.layout.SidePage
 import com.oneuibook.siren.next.settings.Ground
 import org.json.JSONArray
 import org.json.JSONObject
@@ -113,6 +116,10 @@ class SidewaysAlbumTest : SidewaysPages() {
         assertTrue("$what: all of the cover and of play in the window", cover.t >= 0f && cover.b <= h && play.r <= w && play.b <= h && cover.w == cover.h)
         assertTrue("$what: the songs beside the cover", first.l > cover.r)
         assertTrue("$what: shuffle beside play", part(TAG_ALBUM_SHUFFLE).let { it.r <= play.l && abs(it.cy - play.cy) < 1f })
+        // the buttons' row is as wide as its cover, as far as it goes; on a low page play has room for its word, or is a round one
+        val row = (partIfMade(TAG_ALBUM_ADD) ?: play).r - part(TAG_ALBUM_SHUFFLE).l
+        if (h >= PageForm.LOW_UNDER) assertTrue("$what: the buttons' row, $row, under the cover, ${cover.w}", row >= minOf(cover.w, 296f) - 1f)
+        else assertTrue("$what: play on a low page ${play.w}", play.w >= SidePage.LOW_PLAY_WORD || abs(play.w - play.h) < 1f)
 
         // the songs scroll, the head stays
         fun moved(from: Pair<Float, Float>, dy: Float) {
