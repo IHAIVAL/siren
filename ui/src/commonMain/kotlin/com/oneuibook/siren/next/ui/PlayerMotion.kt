@@ -48,6 +48,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false, was
 
     /** What stands beside the pages with the player down ([SidePane]): out past the window's right edge → in its place. */
     val aside = way(0f)
+    /** The lyrics or the queue ([asideLayer]) over the cover there: 0 under its foot, 1 over all of it. */
+    val asideLayerUp = way(0f)
     /** The song's info over what is open there: 0 under its foot, 1 over all of it. */
     val asideInfoUp = way(if (was?.asideInfo == true) 1f else 0f)
     /** What is open there, under the finger that pulls it down: 1 it stands, 0 it is gone under the row that plays. Shut so ([asideFalls]), it stands again once [aside] is out. */
@@ -129,6 +131,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false, was
             a.animateTo(to, spring, initialVelocity = v) { if (making === me && value != from) making = null }
             if (a === open && to == 1f && moves) stoodFrom = clock()
             if (a === aside && asideFalls) { asideFalls = false; if (to == 0f) asideUp.snapTo(1f) }
+            // (shut by the user and out: what lay over the cover is gone with it)
+            if (a === aside && to == 0f && !asideWanted) { asideLayerUp.snapTo(0f); asideInfoUp.snapTo(0f) }
         } finally {
             if (making === me) making = null
             if (moves) Moving.end(covers)
@@ -177,6 +181,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false, was
             a === expand -> way("whole window", "in", "out")
             a === pane2 -> way("second pane", "in", "out")
             a === aside -> way("side pane", "in", "out")
+            a === asideLayerUp -> way("side layer", "up", "down")
             a === asideInfoUp -> way("side info", "up", "down")
             a === asideUp -> way("side pull", "back", "down")
             else -> way("player", "open", "close")
@@ -275,7 +280,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false, was
     }
 
     /** (a panel the pane goes with is as slow as the pane: that is what moves most then, and its share is the panel's progress, 12-27) */
-    private fun springOf(a: Animatable<Float, *>) = if (a === asideInfoUp || a === asideUp || (a === sheet || a === lyrics) && lines?.goes?.invoke(a) != true) PANEL_SPRING else PLAYER_SPRING
+    private fun springOf(a: Animatable<Float, *>) = if (a === asideLayerUp || a === asideInfoUp || a === asideUp || (a === sheet || a === lyrics) && lines?.goes?.invoke(a) != true) PANEL_SPRING else PLAYER_SPRING
 
     // What a finger has hold of, and where the finger has it. The value itself follows a little later ([dragTo]'s launch):
     // when a frame is late, the last moves and the lift come in together, and the value is still where it was before them
@@ -311,6 +316,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false, was
         // already, pulled down a little and let go, only goes back)
         if (a === sheet && to >= 1f && !(held === a && heldOpen)) grow(sheet, from = 0)
         if (a === asideUp && to <= 0f) { asideFalls = true; shutAside() }
+        if (a === asideLayerUp && asideOpen != null) asideHolds(if (to > 0f) asideLayer else SideTab.NOW)
         return run(a, to, velocity)
     }
 
@@ -536,16 +542,19 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false, was
         if (!pick(Panel.QUEUE)) queueUp()
     }
 
-    // ---- beside the pages with the player down ([SidePane]): what plays, its lyrics or the queue, one at a time (user 12-28 "누른
-    // 것만 열기", "캔버스랑 앨범, 곡정보 볼수 있는 패널을 pc처럼")
+    // ---- beside the pages with the player down ([SidePane]): the cover, always, and over it, one at a time, the lyrics, the queue or the
+    // song's info (user 2027-01-02 20:45 KST "전개 버튼 누르면 기본 패널인채 열리고", "가사랑 재생중 추가 클릭으로 켜지는거지", "패널 끄면 같이 꺼지고")
 
     /** The window has the place for it ([PlayBar.on]); the screen sets it. */
     var asideFits by mutableStateOf(false)
     /** The user has it open, whether it stands there now or not (another window, no song): told on to be kept ([asideKept]). */
     var asideWanted by mutableStateOf(false)
         private set
-    /** What it holds, or held last: it is still there on its way out. */
+    /** What of it is open: the lyrics or the queue over the cover, or [SideTab.NOW], the cover alone. */
     var asideHas by mutableStateOf(SideTab.NOW)
+        private set
+    /** What lies over the cover ([asideLayerUp]), or lay there last: it is still there on its way down. */
+    var asideLayer by mutableStateOf(SideTab.LYRICS)
         private set
     /** The song's info stands over that, or is on its way there. */
     val asideInfo: Boolean get() = asideInfoUp.targetValue > 0.5f
@@ -559,20 +568,49 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false, was
     /** Who keeps [asideWanted] and [asideHas] for the next time. */
     var asideKept: ((Boolean, SideTab) -> Unit)? = null
 
-    fun openAside(p: SideTab) { if (!asideWanted || asideHas != p) moves++; asideHas = p; if (at(asideInfoUp) > 0f) showAsideInfo(false); asideWanted = true; asideKept?.invoke(true, p); run(aside, 1f); if (at(asideUp) < 1f) run(asideUp, 1f) }
+    /**
+     * Opens it at [p], or brings [p] there: the lyrics or the queue rise over the cover, one in the other's place where one is up, and go
+     * down from it again ([SideTab.NOW]). It comes in with them up already, and they are up at once under the song's info, which goes.
+     */
+    fun openAside(p: SideTab) {
+        val unseen = aside.value <= 0f || at(asideInfoUp) >= 1f
+        if (!asideWanted) { asideWanted = true; moves++ }
+        asideHolds(p)
+        if (aside.value <= 0f) put(asideInfoUp, 0f) else if (at(asideInfoUp) > 0f) showAsideInfo(false)
+        val up = if (p == SideTab.NOW) 0f else 1f
+        if (unseen) put(asideLayerUp, up) else run(asideLayerUp, up)
+        run(aside, 1f)
+        if (at(asideUp) < 1f) run(asideUp, 1f)
+    }
+    private fun asideHolds(p: SideTab) {
+        if (asideHas != p) moves++
+        asideHas = p
+        if (p != SideTab.NOW) asideLayer = p
+        asideKept?.invoke(asideWanted, p)
+    }
 
-    /** [p]'s button: opens it, or puts it in the place of what is open there; again, it closes. */
-    fun toggleAside(p: SideTab) { if (asideOpen == p && !asideInfo) shutAside() else openAside(p) }
+    /**
+     * [p]'s own place on the row. The lyrics' button, or the queue's: on, and pressed again off, back at the cover; it does not shut the
+     * panel. The cover's: back at that from whatever lies over it, and from the cover alone it does.
+     */
+    fun toggleAside(p: SideTab) { if (asideOpen != p || asideInfo) openAside(p) else if (p != SideTab.NOW) openAside(SideTab.NOW) else shutAside() }
+    /** The panel's own button: opens it at the cover, and shuts it with whatever lies over that. */
+    fun toggleSide() { if (asideOpen != null) shutAside() else openAside(SideTab.NOW) }
 
-    fun shutAside() { if (asideWanted) moves++; asideWanted = false; asideKept?.invoke(false, asideHas); run(aside, 0f) }
+    /** What lies over the cover goes with it, and is not there the next time. */
+    fun shutAside() { if (asideWanted) moves++; asideWanted = false; asideHolds(SideTab.NOW); run(aside, 0f) }
 
     fun showAsideInfo(on: Boolean) { run(asideInfoUp, if (on) 1f else 0f) }
 
-    /** Back: the song's info first. */
-    fun asideBack() { if (asideInfo) showAsideInfo(false) else shutAside() }
+    /** Back: one step, as a pull down is one. The song's info first, then the lyrics or the queue, then the panel. */
+    fun asideBack() { if (asideInfo) showAsideInfo(false) else if (asideHas != SideTab.NOW) openAside(SideTab.NOW) else shutAside() }
 
     /** As it was left the last time ([wanted], [has]); it stands there with the first song. */
-    fun asideWas(wanted: Boolean, has: SideTab) { asideHas = has; asideWanted = wanted }
+    fun asideWas(wanted: Boolean, has: SideTab) {
+        asideWanted = wanted; asideHas = if (wanted) has else SideTab.NOW
+        if (asideHas != SideTab.NOW) asideLayer = asideHas
+        put(asideLayerUp, if (asideHas == SideTab.NOW) 0f else 1f)
+    }
 
     /** It stands there while there is a [song] to it; at once where nothing was seen without it. */
     suspend fun asideStands(song: Boolean, atOnce: Boolean) {
@@ -612,10 +650,6 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false, was
      * [song]: the panel has something to show. [handed]: what the panel had open is open in the player now.
      */
     internal fun stand(at: Standing, shape: Passage.Shape, song: Boolean, handed: Boolean) {
-        fun put(a: Animatable<Float, *>, to: Float) {
-            if (held === a) held = null
-            if (a.value != to || a.targetValue != to || a.isRunning) scope.launch(start = CoroutineStart.UNDISPATCHED) { a.snapTo(to) }
-        }
         val pages = at.seen == Seen.PAGES
         openEnd = if (pages) 0f else 1f
         put(open, openEnd)
@@ -623,11 +657,18 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false, was
         if (shape == Passage.Shape.SPLIT) { expandEnd = if (at.seen == Seen.WHOLE) 1f else 0f; put(expand, expandEnd) }
         if (handed) scope.launch(start = CoroutineStart.UNDISPATCHED) { take(at.tab, at.info) }
         if (shape == Passage.Shape.SIDE && pages && at.panel) {
-            if (!asideWanted || asideHas != at.tab) { asideHas = at.tab; asideWanted = true; asideKept?.invoke(true, at.tab) }
+            if (!asideWanted || asideHas != at.tab) { asideWanted = true; asideHolds(at.tab) }
+            put(asideLayerUp, if (at.tab == SideTab.NOW) 0f else 1f)
             put(asideInfoUp, if (at.info) 1f else 0f)
         }
         asideFalls = false; put(asideUp, 1f)
         put(aside, if (shape == Passage.Shape.SIDE && song && asideWanted) 1f else 0f)
+    }
+
+    /** [a] is at [to] at once: in the frame it is asked for, where nothing of it was moving, else in the next. */
+    private fun put(a: Animatable<Float, *>, to: Float) {
+        if (held === a) held = null
+        if (a.value != to || a.targetValue != to || a.isRunning) scope.launch(start = CoroutineStart.UNDISPATCHED) { a.snapTo(to) }
     }
 
     /**

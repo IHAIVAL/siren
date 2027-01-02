@@ -79,7 +79,7 @@ class SongPagesShellTest : TabletRig() {
         motion.toggleAside(SideTab.LYRICS); settle(1200)
         both("beside the lyrics", at = In.BAR) { at(0f) }
         assertEquals(SideTab.LYRICS, motion.asideOpen)
-        motion.toggleAside(SideTab.LYRICS); settle(1200)
+        motion.toggleSide(); settle(1200)
         // (no page: what plays, as by the cover)
         plays(plain)
         for (s in listOf(title, singer)) for (now in listOf(SideTab.NOW, null)) { press(s, at = In.BAR); assertEquals("$s of a plain video", now, motion.asideOpen); assertEquals(null, top()) }

@@ -92,11 +92,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
 /**
- * What plays, beside a tablet's page, as the PC's panel has it: the cover with its mirror or the song's Canvas ([SideNow]), its lyrics or
- * the queue, one at a time, and the song's info rising over them (user 2026-12-28 15:59 KST "아니지 이제 플레이어를 펼 필요가 없지..?", 16:00
+ * What plays, beside a tablet's page, as the PC's panel has it: the cover with its mirror or the song's Canvas ([SideNow]), and over it,
+ * one at a time, its lyrics, the queue or the song's info, each rising over the cover and going down from it again (user 2026-12-28 15:59 KST "아니지 이제 플레이어를 펼 필요가 없지..?", 16:00
  * "거기에 캔버스랑 앨범, 곡정보 볼수 있는 패널을 pc처럼"; until then the player stood there, alone or as one of three). The picture is a card as the
  * page is; the rest lies on the ground the column and the row that plays are on ([com.oneuibook.siren.next.browse.CardsGround]), in the
- * theme's ink. That row opens and shuts each of the three ([PlayBar]) and says which is open: no tabs, no names over it (17:01 "위에
+ * theme's ink. That row opens and shuts it, puts the lyrics and the queue on and off ([PlayBar], [PlayerMotion.toggleAside]) and says what is open: no tabs, no names over it (17:01 "위에
  * 지금재생 가사 대기열 넘어가는 UI는 필요가 없어"). The player comes over the whole window, from the picture or by a pull on that row.
  */
 internal object SidePane {
@@ -108,7 +108,7 @@ internal object SidePane {
     /** The room at its sides, dp, and over what is written on it. */
     const val PAD = 12f
     private const val INFO_H = 36f
-    /** One of them in another's place: a fade, nothing moves ([PlayerMotion.swap]'s). The info comes up over what plays with the finger ([infoPull]). */
+    /** The lyrics in the queue's place or the other way round: a fade, nothing moves ([PlayerMotion.swap]'s). Over the cover each rises ([PlayerMotion.asideLayerUp]). */
     private const val SWAP_MS = 260
     private const val PREF_OPEN = "side_panel"
     private const val PREF_TAB = "side_panel_tab"
@@ -204,7 +204,7 @@ internal object SidePane {
         // (made from the frame it is asked for, before anything of it shows, until it is out)
         val there by live(remember(motion) { { motion.aside.value > 0f || motion.aside.targetValue > 0f } })
         val ahead = madeAhead(motion, there)
-        if (there || ahead) Panel(app, win, motion, actions, there)
+        if (there || ahead) Panel(app, win, motion, actions, there, ahead)
         if (there) Grip(win, motion, app.browse.cards.light)
     }
 
@@ -248,14 +248,14 @@ internal object SidePane {
     private fun madeAhead(motion: PlayerMotion, there: Boolean): Boolean {
         var ahead by remember { mutableStateOf(false) }
         var asked by remember { mutableIntStateOf(LyricsMemory.asked) }
-        val wanted by live(remember(motion, there) { { motion.open.targetValue <= 0f && !(there && motion.asideHas != SideTab.LYRICS) } })
+        val wanted by live(remember(motion, there) { { motion.open.targetValue <= 0f && !(there && motion.asideLayer == SideTab.QUEUE && motion.layered()) } })
         LaunchedEffect(wanted) { Moving.rest(); ahead = wanted }
         LaunchedEffect(there) { if (there) asked = LyricsMemory.asked }
         return ahead && asked == LyricsMemory.asked
     }
 
     @Composable
-    private fun Panel(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions, there: Boolean) {
+    private fun Panel(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions, there: Boolean, ahead: Boolean) {
         val b = box(win)
         // (under the player standing open it stays made, for the way back)
         val seen = remember(motion) { { motion.open.value < 1f && (motion.aside.value > 0f || motion.aside.targetValue > 0f) } }
@@ -276,18 +276,27 @@ internal object SidePane {
                     val dens = LocalDensity.current.density
                     val over by live(remember(motion) { { info.value > 0f } })
                     val all by live(remember(motion) { { info.value >= 1f } })
-                    // (the info lies on the ground itself: what it comes over ends where it begins)
+                    val layer = motion.asideLayerUp
+                    val layered by live(remember(motion) { { motion.layered() } })
+                    val whole by live(remember(motion) { { layer.value >= 1f } })
+                    val shows = remember(motion, seen) { { seen() && motion.layered() && info.value < 1f } }
+                    // (the layers lie on the ground itself: what one comes over ends where it begins)
                     // (pulled down it goes under the row that plays, and let go so the page comes over what is left of it)
-                    if (!all) Column(Modifier.fillMaxSize().graphicsLayer { translationY = (1f - up.value) * size.height }
-                        .drawWithContent { clipRect(left = if (motion.asideFalls) (1f - motion.aside.value) * now(win) * density else 0f, bottom = size.height * (1f - info.value)) { this@drawWithContent.drawContent() } }) {
-                        // (what is there before anything of it shows is there at once)
-                        val unseen = Snapshot.withoutReadObservation { motion.aside.value <= 0f }
-                        Crossfade(if (there) motion.asideHas else SideTab.LYRICS, Modifier.fillMaxSize(), animationSpec = if (unseen) snap() else tween(SWAP_MS), label = "sidePane") { p ->
-                            when (p) {
-                                SideTab.NOW -> SideNow(app, s, win, motion, Modifier.fillMaxSize().testTag(TAG_NOW))
-                                SideTab.LYRICS -> OnAlbum(app, s, win) { Lines(app, win, s, motion, seen) }
-                                SideTab.QUEUE -> Box(Modifier.fillMaxSize().panelPull(pulled(motion, up, b.h * dens)).padding(start = (PAD - PANEL_SIDE).dp, top = PAD.dp, end = (PAD - PANEL_SIDE).dp).testTag(TAG_QUEUE)) {
-                                    Queue(app, queueList(app, s), Int.MAX_VALUE, rememberLazyListState(), actions, top = 0f, end = { PANEL_SIDE }, head = { 1f }, toLyrics = null) { }
+                    Box(Modifier.fillMaxSize().graphicsLayer { translationY = (1f - up.value) * size.height }
+                        .drawWithContent { clipRect(left = if (motion.asideFalls) (1f - motion.aside.value) * now(win) * density else 0f) { this@drawWithContent.drawContent() } }) {
+                        if (there && !whole && !all) Box(Modifier.fillMaxSize().under { maxOf(layer.value, info.value) }) { SideNow(app, s, win, motion, Modifier.fillMaxSize().testTag(TAG_NOW)) }
+                        // (the lyrics stand made under the cover too, at their rest, for the press that brings them up)
+                        if (layered || ahead) WhileSeen(shows, Modifier.fillMaxSize().under { info.value }.graphicsLayer { translationY = (1f - layer.value) * size.height }) {
+                            // (what is there before anything of it shows is there at once: as it sets out it is not the lyrics kept under the cover)
+                            val was = remember { booleanArrayOf(false) }
+                            val unseen = Snapshot.withoutReadObservation { !was[0] || motion.aside.value <= 0f || info.value >= 1f }
+                            SideEffect { was[0] = layered }
+                            Crossfade(if (there && layered) motion.asideLayer else SideTab.LYRICS, Modifier.fillMaxSize().panelPull(pulled(motion, layer, b.h * dens)), animationSpec = if (unseen) snap() else tween(SWAP_MS), label = "sidePane") { p ->
+                                when (p) {
+                                    SideTab.LYRICS -> OnAlbum(app, s, win) { Lines(app, win, s, motion, shows) }
+                                    else -> Box(Modifier.fillMaxSize().padding(start = (PAD - PANEL_SIDE).dp, top = PAD.dp, end = (PAD - PANEL_SIDE).dp).testTag(TAG_QUEUE)) {
+                                        Queue(app, queueList(app, s), Int.MAX_VALUE, rememberLazyListState(), actions, top = 0f, end = { PANEL_SIDE }, head = { 1f }, toLyrics = null) { }
+                                    }
                                 }
                             }
                         }
@@ -305,7 +314,12 @@ internal object SidePane {
         }
     }
 
-    /** What a list there moves, [h] px high, pulled down while it is at its top ([PanelPull]): the info over what plays, or the whole panel. */
+    /** The lyrics or the queue lie over the cover, or are on their way. */
+    private fun PlayerMotion.layered() = asideLayerUp.value > 0f || asideLayerUp.targetValue > 0f
+    /** Of what this is only what is over the foot of it that [by], 0 .. 1 of it, something has come over. */
+    private fun Modifier.under(by: () -> Float): Modifier = drawWithContent { clipRect(bottom = size.height * (1f - by())) { this@drawWithContent.drawContent() } }
+
+    /** What a list there moves, [h] px high, pulled down while it is at its top ([PanelPull]): what it is in, off the cover. */
     @Composable
     private fun pulled(motion: PlayerMotion, what: Animatable<Float, *>, h: Float): PanelPull {
         val slack = PanelPull.SLACK_DP * LocalDensity.current.density
@@ -316,10 +330,11 @@ internal object SidePane {
     }
 
     /**
-     * Pulled up over what plays the song's info comes with the finger, and pulled down by its head it goes (user 12-29 14:16 KST "곡정보
-     * 버튼 못생겼어 이것도 슬라이드식으로 바꾸고"). Here and not on either of the two: each is gone once the other has all of the panel. Without
-     * the info a pull down takes the panel itself along, and far or fast enough it is shut (user 2027-01-02 17:35 KST "슬라이드로 내여서 끌수도
-     * 있게"). One pull moves one of the two, the one it began with. What scrolls there has its own pulls ([pulled]; the lyrics none).
+     * Pulled up over the cover the song's info comes with the finger, and pulled down by its head it goes (user 12-29 14:16 KST "곡정보
+     * 버튼 못생겼어 이것도 슬라이드식으로 바꾸고"). Here and not on either of the two: each is gone once the other has all of the panel. Down is one
+     * step at a time, as Back is ([PlayerMotion.asideBack]): the info goes, then the lyrics or the queue, and from the cover a pull takes
+     * the panel itself along, and far or fast enough it is shut (user 2027-01-02 17:35 KST "슬라이드로 내여서 끌수도 있게"). One pull moves one of
+     * them, the one it began with. What scrolls there has its own pulls, from its top ([pulled]).
      */
     private fun Modifier.pull(motion: PlayerMotion): Modifier = pointerInput(motion) {
         val info = motion.asideInfoUp
@@ -331,7 +346,12 @@ internal object SidePane {
             onDragEnd = { end(-v.calculateVelocity().y / size.height) }, onDragCancel = { end(0f) }) { ch, d ->
             if (began && d != 0f) {
                 began = false
-                has = if (motion.at(info) > 0f || d < 0f && motion.asideHas == SideTab.NOW) info else motion.asideUp.takeIf { d > 0f && motion.asideOpen != null }
+                has = when {
+                    motion.at(info) > 0f -> info
+                    motion.at(motion.asideLayerUp) > 0f -> motion.asideLayerUp
+                    d < 0f -> info
+                    else -> motion.asideUp.takeIf { motion.asideOpen != null }
+                }
             }
             val a = has ?: return@detectVerticalDragGestures
             ch.consume()

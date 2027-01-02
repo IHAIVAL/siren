@@ -82,6 +82,7 @@ class OldAndNewTest {
         override fun quiet(what: Service) { announced -= what }
         override fun resolve(what: Service, name: String) = Address(InetAddress.getLoopbackAddress().address, 0u, there.toUShort())
         override fun say(n: LinkNote) { said += n }
+        override fun log(line: String) {}
         override fun changed() {}
         override fun file(id: String): PhoneSong? = null
         override fun files() = emptyList<PhoneSong>()

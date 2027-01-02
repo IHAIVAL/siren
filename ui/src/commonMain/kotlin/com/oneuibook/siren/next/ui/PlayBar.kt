@@ -141,8 +141,8 @@ internal object PlayBar {
                 override fun album(none: () -> Unit) = if (app.browse.opening != null) none() else actions.album(none)
                 override fun lyrics() = motion.toggleAside(SideTab.LYRICS)
                 override fun queue() = motion.toggleAside(SideTab.QUEUE)
-                // (the PC's panel button, user 2027-01-02 17:42 KST "그 PC에서 쓰는 분할버튼이면 충분한거 아닌가": opens it at the cover, shuts whatever is there)
-                override fun panel() = if (motion.asideOpen != null) motion.shutAside() else motion.openAside(SideTab.NOW)
+                // (the PC's panel button, user 2027-01-02 17:42 KST "그 PC에서 쓰는 분할버튼이면 충분한거 아닌가": always opens at the cover, 2027-01-02 20:45 "전개 버튼 누르면 기본 패널인채 열리고")
+                override fun panel() = motion.toggleSide()
             }
         }
         val shown = if (opening != null) s.comes(opening) else s

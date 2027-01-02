@@ -206,7 +206,8 @@ class PlayBarShellTest : TabletRig() {
             at(0f); press(name); settle(1200)
             assertEquals("the player stays down", 0f, motion.open.value, 0f)
             assertEquals(panel, motion.asideOpen); assertTrue("the row stays", bar() != null)
-            press(name); settle(1200); assertEquals(null, motion.asideOpen)
+            press(name); settle(1200); assertEquals("back at the cover", SideTab.NOW, motion.asideOpen)
+            press(R.string.a11y_side_panel); settle(1200); assertEquals(null, motion.asideOpen)
         }
         done()
     }
