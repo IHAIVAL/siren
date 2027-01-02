@@ -2,6 +2,8 @@ package com.oneuibook.siren.next.desktop.screens.search
 
 import com.oneuibook.siren.next.browse.sourceName
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import com.oneuibook.siren.next.desktop.design.soft
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -415,3 +417,32 @@ private fun SearchUse.Lost(src: Source?, text: String, retry: Boolean) {
         if (retry) WordButton(stringResource(R.string.retry), onClick = t::retry)
     }
 }
+
+
+/** MOCK of 01-02, never merge: the term and its filters in one box, the kinds under a thin line, where it is looked for at the right end. */
+@Composable
+internal fun SearchUse.Boxed(s: SearchState, title: String) {
+    val look = LocalLook.current
+    val menus = LocalMenus.current ?: return
+    val names = SearchScope.entries.associateWith { stringResource(if (it == SearchScope.LOCAL) R.string.pc_music else scopeName(it)) }
+    val form = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+    Column(SIDES.fillMaxWidth().padding(top = 20.dp, bottom = 6.dp).background(look.text.copy(alpha = if (look.dark) 0.06f else 0.04f), form).androidx_border(look)) {
+        Row(Modifier.fillMaxWidth().height(58.dp).padding(start = 18.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            com.oneuibook.siren.next.browse.Icon(com.oneuibook.siren.next.browse.BIcon.SEARCH, look.text2, Modifier.size(20.dp))
+            Words(title, ink(22f, if (u.ask.q.isEmpty()) look.text2 else look.text, STRONG, -0.01f), Modifier.weight(1f).padding(start = 12.dp))
+            if (u.ask.q.isNotEmpty()) com.oneuibook.siren.next.desktop.design.IconButton(com.oneuibook.siren.next.browse.BIcon.CLOSE, stringResource(R.string.search_clear), ink = look.text2, size = 12, box = 32) { s.type("") }
+        }
+        Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(1.dp).background(look.separator))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (u.kinds.isNotEmpty()) Chip(stringResource(R.string.ytm_home_all), u.kind == null, Modifier) { s.kind = null }
+            for (k in u.kinds) Chip(stringResource(SearchParts.kindName(k)), u.kind == k, Modifier.testTag(TAG_SEARCH_KIND)) { s.kind = if (s.kind == k) null else k }
+            Spacer(Modifier.weight(1f))
+            Chip(names.getValue(u.ask.scope), false, Modifier.testTag(TAG_SEARCH_SCOPE).menuAnchor("search_scope"),
+                lead = if (u.ask.from.isEmpty()) null else ({ SourceMarks(SearchMerge.SHOWN.filter { it in u.ask.from }, 16.dp) }), end = { Chevron(look.text2) }) {
+                menus.pop(SearchScope.entries.map { x -> MenuEntry(names.getValue(x), checked = x == u.ask.scope) { s.pick(x) } }, anchor = menus.anchor("search_scope"))
+            }
+        }
+    }
+}
+
+private fun Modifier.androidx_border(look: com.oneuibook.siren.next.browse.Look) = this.then(androidx.compose.foundation.BorderStroke(1.dp, look.separator).let { androidx.compose.ui.Modifier.border(it, androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) })

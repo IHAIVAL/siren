@@ -252,7 +252,7 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
                 layout(l.width, l.height) { l.placeWithLayer(lerp(at.words(at.square), at.words(at.tall(shape)), if (shape < 1f) come.much else 0f).dp.roundToPx(), Sizes.TOP.dp.roundToPx()) }
             }) {
                 if (side == PanelTab.QUEUE) QueueView(p, s, Modifier.padding(bottom = 12.dp), now = false)
-                else LyricsSide(p, s, whole = true, at = if (System.getenv("AU") != null) at.square.top + at.cover / 2f - Sizes.TOP - 20f else null)
+                else LyricsSide(p, s, whole = true)
             }
             AtHand(Alignment.TopStart, PaddingValues(start = 12.dp, top = 6.dp, end = 64.dp, bottom = 64.dp), Modifier.kept(), still.gone) {
                 Row(Modifier.height(Sizes.CONTROL.dp).testTag(TAG_WHOLE_CLOSE).hit({ p.shell.whole(false) }, mark = Mark.BUTTON).background(PLATE, SquircleShape).border(1.dp, Color.White.copy(alpha = 0.12f), SquircleShape)

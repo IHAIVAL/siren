@@ -105,9 +105,7 @@ internal fun SignalPath(app: PcApp, turned: () -> Int) {
     val id = s.track?.id
     val uri = remember(id) { id?.takeIf { it.source == Source.LOCAL }?.let { i -> app.local.fullQueue().firstOrNull { it.trackId == i }?.uri } }
     turned()
-    val au = System.getenv("AU") != null
-    val steps = app.signalSteps(s, if (au) SoundWay(wanted = true, device = "USB Audio DAC", rate = 44100, bits = 16, plain = true) else app.exclusive.way, app.sets(s, app.loud.shown.coerceAtLeast(0f), uri))
-    if (au && steps.size >= 3) { SignalCard(app, steps); return }
+    val steps = app.signalSteps(s, app.exclusive.way, app.sets(s, app.loud.shown.coerceAtLeast(0f), uri))
     Column(Modifier.fillMaxWidth().testTag(TAG_SIGNAL)) {
         Words(app.getString(R.string.bpa_signal_path), ink(Sizes.BODY, look.text), Modifier.padding(top = 14.dp, bottom = 4.dp))
         for (step in steps) Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
@@ -122,36 +120,3 @@ internal fun SignalPath(app: PcApp, turned: () -> Int) {
 }
 
 private const val PLACE = 120
-
-/** MOCK of 01-02, never merge: the signal path as a card, what the song is → what goes out, large. */
-@Composable
-private fun SignalCard(app: PcApp, steps: List<SignalStep>) {
-    val look = LocalLook.current
-    val from = steps.first()
-    val out = steps.first { it.place == app.getString(R.string.pc_sig_out) }
-    val rest = steps.filter { it !== from && it !== out }
-    Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp).testTag(TAG_SIGNAL).background(look.under, androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).padding(horizontal = 22.dp, vertical = 18.dp)) {
-        Words(app.getString(R.string.bpa_signal_path), ink(12.5f, look.text2, com.oneuibook.siren.next.desktop.design.STRONG))
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Words(from.place, ink(12f, look.text2))
-                Words(from.value, ink(21f, look.text, com.oneuibook.siren.next.desktop.design.STRONG, -0.01f, 1.3f), lines = 2)
-                if (from.note.isNotEmpty()) Words(from.note, ink(12.5f, look.text2, line = 1.4f), lines = 2)
-            }
-            Words("→", ink(24f, look.accent), Modifier.padding(horizontal = 16.dp))
-            Column(Modifier.weight(1.2f)) {
-                Words(out.place, ink(12f, look.text2))
-                Words(out.value, ink(21f, look.accent, com.oneuibook.siren.next.desktop.design.STRONG, -0.01f, 1.3f), lines = 2)
-                if (out.note.isNotEmpty()) Words(out.note, ink(12.5f, look.text2, line = 1.4f), lines = 2)
-            }
-        }
-        Box(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp).height(1.dp).background(look.separator))
-        Row(Modifier.fillMaxWidth()) {
-            for (step in rest.reversed()) Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Words(step.place, ink(12f, look.text2))
-                Words(step.value, ink(13.5f, look.text, line = 1.4f), lines = 2)
-                if (step.note.isNotEmpty()) Words(step.note, ink(12.5f, look.text2, line = 1.4f), lines = 2)
-            }
-        }
-    }
-}
