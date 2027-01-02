@@ -287,3 +287,18 @@ internal fun Look.overCover(much: Float): Look = copy(second = if (dark) Color(0
 /** The ground of a field or of a small button, [plain] where no cover is behind it. */
 @Composable
 internal fun Look.small(plain: Color): Color = if (LocalGround.current?.covered != true) plain else Color.White.copy(alpha = if (dark) 0.08f else 0.60f)
+
+/** MOCK: the menu's, the bar's and the panel's ground. [edge]: where its hairline is in look b (1 right, 2 top, 3 left). */
+@Composable
+internal fun Modifier.chrome(shape: Shape, edge: Int): Modifier {
+    val look = LocalLook.current
+    return when {
+        Zn.a -> this
+        Zn.b -> pane(androidx.compose.ui.graphics.RectangleShape, rim = false).drawBehind {
+            val c = look.text.copy(alpha = if (look.dark) 0.10f else 0.09f)
+            val t = 1.dp.toPx()
+            when (edge) { 1 -> drawRect(c, Offset(size.width - t, 0f), androidx.compose.ui.geometry.Size(t, size.height)); 2 -> drawRect(c, Offset.Zero, androidx.compose.ui.geometry.Size(size.width, t)); 3 -> drawRect(c, Offset.Zero, androidx.compose.ui.geometry.Size(t, size.height)) }
+        }
+        else -> pane(shape, firm = true)
+    }
+}

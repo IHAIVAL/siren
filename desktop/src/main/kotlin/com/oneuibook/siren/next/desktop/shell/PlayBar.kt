@@ -108,7 +108,7 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
     var was by remember { mutableStateOf<PanelTab?>(null) }
     Box(Modifier.fillMaxWidth().height(Sizes.BAR.dp).testTag(TAG_BAR).turnsVolume(p.app, p.app.wheels)) {
         Row(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).width(((w - mid) / 2f - 28f).dp), verticalAlignment = Alignment.CenterVertically) {
-            Art(t?.artUrl, Modifier.size(52.dp).onGloballyPositioned { p.shell.barCover = it.boundsInRoot() }.then(if (t == null) Modifier else Modifier.hit({ was = p.shell.panel; p.shell.open(PanelTab.NOW) }, mark = Mark.BUTTON, twice = { p.shell.open(was); p.shell.whole(true) }).named(stringResource(R.string.pc_now))),
+            Art(t?.artUrl, Modifier.size(if (com.oneuibook.siren.next.desktop.design.Zn.on) 64.dp else 52.dp).onGloballyPositioned { p.shell.barCover = it.boundsInRoot() }.then(if (t == null) Modifier else Modifier.hit({ was = p.shell.panel; p.shell.open(PanelTab.NOW) }, mark = Mark.BUTTON, twice = { p.shell.open(was); p.shell.whole(true) }).named(stringResource(R.string.pc_now))),
                 RoundedCornerShape(8.dp), px = 320, rim = true)
             if (t == null) Words(stringResource(R.string.pc_nothing), ink(13f, soft), Modifier.padding(start = 12.dp))
             else Column(Modifier.padding(start = 12.dp)) {
@@ -127,7 +127,7 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
             }
         }
         Column(Modifier.align(Alignment.Center).width(mid.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, 36, 22) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, if (com.oneuibook.siren.next.desktop.design.Zn.on) 40 else 36, if (com.oneuibook.siren.next.desktop.design.Zn.on) 24 else 22) }
             // (under the buttons: user 12-28 "난 재생바가 아래인게 더 좋아")
             SeekRow(p, s, time, look.accent, rail, soft, 10f, Modifier.padding(top = 2.dp))
         }

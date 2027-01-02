@@ -44,7 +44,7 @@ import com.oneuibook.siren.next.browse.gone
 internal fun PlainSheet(modifier: Modifier, firm: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     // (what stands over the page's rows has the same ground, so that they go under it)
     val again: (@Composable (Modifier) -> Modifier)? = if (LocalGround.current?.covered == true) ({ m -> m.pane(RectangleShape, Through.SHEET, rim = false) }) else null
-    CompositionLocalProvider(LocalSheetGround provides again) { Box(modifier.pane(RoundedCornerShape(Sizes.SHEET.dp), Through.SHEET, firm = firm), content = content) }
+    CompositionLocalProvider(LocalSheetGround provides again) { Box(modifier.pane(RoundedCornerShape(Sizes.SHEET.dp), Through.SHEET, rim = !Zn.b, firm = firm), content = content) }
 }
 
 /** A page that goes up and down under the wheel, with its bar at the right. [wash]: the cover's colours at its top. */

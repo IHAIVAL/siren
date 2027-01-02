@@ -58,6 +58,7 @@ import com.oneuibook.siren.next.desktop.design.ClipPicture
 import com.oneuibook.siren.next.desktop.design.Clips
 import com.oneuibook.siren.next.desktop.design.Curves
 import com.oneuibook.siren.next.desktop.design.Film
+import com.oneuibook.siren.next.desktop.design.chrome
 import com.oneuibook.siren.next.desktop.design.FilmOut
 import com.oneuibook.siren.next.desktop.design.FilmPicture
 import com.oneuibook.siren.next.desktop.design.IconButton
@@ -103,7 +104,7 @@ internal const val TAG_PANEL = "pc_panel"
  * holds comes from the side its name lies on while the last one's goes; the info rises over them and goes down again.
  */
 @Composable
-internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?, modifier: Modifier = Modifier) = PlainSheet(modifier.testTag(TAG_PANEL)) {
+internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?, modifier: Modifier = Modifier) = ZnSheet(modifier.testTag(TAG_PANEL)) {
     // (under the info stays the tab it was opened from, until it is there)
     val under = remember { arrayOf(PanelTab.NOW) }
     if (tab != PanelTab.INFO) under[0] = tab
@@ -311,3 +312,7 @@ private const val TOP = 12
 /** The cover's corners, dp. */
 private const val ROUND = 12f
 private const val WIDE = 1.32f
+
+@Composable
+private fun ZnSheet(modifier: Modifier, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) =
+    if (com.oneuibook.siren.next.desktop.design.Zn.on) Box(modifier.chrome(androidx.compose.ui.graphics.RectangleShape, 3), content = content) else PlainSheet(modifier, content = content)

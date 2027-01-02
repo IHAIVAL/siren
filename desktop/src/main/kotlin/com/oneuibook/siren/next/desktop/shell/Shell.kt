@@ -91,6 +91,8 @@ import com.oneuibook.siren.next.desktop.design.Film
 import com.oneuibook.siren.next.desktop.design.Menus
 import com.oneuibook.siren.next.desktop.design.PlainSheet
 import com.oneuibook.siren.next.desktop.design.Sizes
+import com.oneuibook.siren.next.desktop.design.Zn
+import com.oneuibook.siren.next.desktop.design.chrome
 import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.design.overCover
 import com.oneuibook.siren.next.desktop.design.pane
@@ -235,7 +237,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                                     val all = sideNow().dp.roundToPx()
                                     val p = m.measure(Constraints.fixed(all - from - lerp(ShellState.beside(Sizes.SIDE_FOLDED).dp, from.toDp(), open()).roundToPx(), c.maxHeight))
                                     layout(all, c.maxHeight) { p.place(from, 0) }
-                                }.pane(RoundedCornerShape(Sizes.SHEET.dp), firm = true)) {
+                                }.chrome(RoundedCornerShape(Sizes.SHEET.dp), 1)) {
                                     val stands = with(LocalDensity.current) { side.dp.roundToPx() - Sizes.GAP.dp.roundToPx() - ShellState.beside(side).dp.roundToPx() }
                                     CompositionLocalProvider(LocalLook provides onPane) { SideMenu(app, names, Modifier.pageStep(shell.menuStep, stand, stands).padding(top = 6.dp)) }
                                 }
@@ -261,7 +263,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                                 CompositionLocalProvider(LocalLook provides onPane) { HiddenMenu(app, shell, hover) }
                             }
                         }
-                        Box(Modifier.fillMaxWidth().padding(Sizes.GAP.dp).pane(RoundedCornerShape(Sizes.SHEET.dp), firm = true)) {
+                        Box(Modifier.fillMaxWidth().padding(if (Zn.a) 0.dp else Sizes.GAP.dp).chrome(RoundedCornerShape(Sizes.SHEET.dp), 2)) {
                             CompositionLocalProvider(LocalLook provides onPane) { PlayBar(p, s, time, w) }
                         }
                     }

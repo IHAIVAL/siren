@@ -17,12 +17,20 @@ import com.oneuibook.siren.next.browse.Look
  * The PC's sizes (docs/PC_FOUNDATION_PLAN.md 4.5), dp and sp at 100 %: made for a mouse, and nothing to press is under 32 but in a
  * text's own row. Every part of the PC's screens takes them from here.
  */
+/** MOCK (design renewal 01-02): which look is drawn. Never commit. */
+internal object Zn {
+    val kind: String = System.getenv("ZN") ?: ""
+    val a get() = kind == "a"
+    val b get() = kind == "b"
+    val on get() = kind.isNotEmpty()
+}
+
 internal object Sizes {
     /** Text: what is read, what stands beside it, a section's name, a page's name. */
     const val BODY = 14f
     const val SMALL = 12f
-    const val SECTION = 18f
-    const val TITLE = 28f
+    val SECTION get() = if (Zn.on) 20f else 18f
+    val TITLE get() = if (Zn.on) 32f else 28f
 
     const val CONTROL = 32
     const val ICON = 17
@@ -34,8 +42,8 @@ internal object Sizes {
     const val SIDE_MIN = 220
     const val SIDE_MAX = 360
     const val SIDE_FOLDS = 180
-    const val BAR = 76
-    const val FOOT = BAR + 2 * 8
+    val BAR get() = if (Zn.on) 84 else 76
+    val FOOT get() = BAR + 2 * GAP
     const val PANEL_MIN = 320
     const val PANEL_MAX = 640
     const val PAGE_MIN = 420
@@ -47,8 +55,8 @@ internal object Sizes {
     const val KEEP = 46
     const val KEEP_COVER = 36
     /** The window's ground between its sheets, and their corners. */
-    const val GAP = 8
-    const val SHEET = 14
+    val GAP get() = if (Zn.b) 0 else 8
+    val SHEET get() = if (Zn.b) 0 else if (Zn.a) 18 else 14
     /** A page's sides. */
     const val EDGE = 28
 
