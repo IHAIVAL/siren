@@ -18,12 +18,13 @@
 - 테스트: PC 앱 두 대를 실제 소켓으로 잇는 `LinkBorrowTest` 3개(한 대는 포트를 열지 않음, 한 대는 휴대폰처럼 찾아짐), 휴대폰 `LinkBorrowTest` 2개, 코어 `a_song_in_a_pcs_folders_is_that_pcs_on_every_device`, `a_song_put_into_another_list_while_it_is_played_from_its_device_stays_that_devices`, `one_picked_in_a_queue_of_several_sources_is_said_and_shuffle_starts_from_one_that_is_here`, `a_row_nothing_could_play_is_the_song_on_its_device`, `a_file_is_never_replaced_by_what_youtube_music_finds`, `a_remote_says_which_device_a_song_it_picked_is_on_when_that_is_away`. 휴대폰 앱과 PC 앱을 한 시험에서 직접 잇지는 못함(코드는 같은 것).
 - 기대를 일부러 바꾼 테스트: 자리표시의 id를 적어 둔 `share.rs`의 것들과 `PlayingBarsTest`, `PcTableTest`, 그 줄이 흐리다고 한 `LinkSongsTest`, 누른 곡의 기기 이름을 말하지 않던 `mixed_rules.rs`의 둘. PC `LinkTest`의 "a song the other can't play…"(그 파일의 기기 이름으로 말함), `golden/play/router.json`의 두 단계(파일 곡을 YouTube Music에 묻던 것이 없어짐).
 - 확인: 코어 fmt, clippy, 989개. 휴대폰 단위 전체(마지막 합치기 전. `PreviewBesideAppTest` 하나가 한 번 실패, 혼자 돌리면 통과: 시간을 탐), 합친 뒤 링크·재생·탐색·골든·자가 진단. 동작 테스트는 공용 목록 화면 다섯 클래스만(나머지는 돌리지 않음). PC 전체와 `-p ui test`. PC 전체는 한 프로세스로 30분쯤 돌면 시험용 힙 512 MB가 차서 꺼져 둘로 나눠 돌림(코드 문제 아님, 가사 코드에서 메모리가 모자람). 새 테스트를 고치기 전 코드에 돌려 보지는 않음.
-- 남은 것: 파일 가진 휴대폰의 Siren이 화면에 없고 재생도 하지 않으면 1분 뒤 링크가 쉼(`Hub::wanted`, 배터리 때문에 원래 그럼). 그동안은 다른 기기가 그 파일을 받을 수 없음. 한번 받기 시작하면 그동안은 깨어 있음. 앱을 지웠다 다시 깐 기기는 링크에서 새 기기라, 그 전에 넣은 줄은 다른 기기에서 그 파일을 찾지 못함(그 기기 자신은 이름으로 찾음). 목록의 재생 단추는 첫 곡의 기기가 꺼져 있으면 다음 곡으로 넘어가지 않고 그렇다고 말함.
+- 남은 것: 파일 가진 휴대폰의 Siren이 화면에 없고 재생도 하지 않으면 1분 뒤 링크가 쉼(`Hub::wanted`, 배터리 때문에 원래 그럼). 그동안은 다른 기기가 그 파일을 받을 수 없음. 빌려주는 동안 링크는 쉬지 않지만, **Android가 그동안 앱을 얼리지 않는다는 보장은 없음**: 재생 중이 아닌 Siren에는 포그라운드 서비스가 없어서, 화면에서 내려가면 시스템이 앱을 얼리고 연결을 끊을 수 있음(Android 문서로 본 것, 기기에서 재지 않음. 1분보다 먼저일 수도 있음). 권한이나 라이브러리를 더하지 않고 막을 방법은 찾지 못함. 고를 수 있는 것: `connectedDevice` 포그라운드 서비스를 켜는 스위치(설치 때 주어지는 권한 하나와 늘 뜨는 알림), 또는 파일을 미리 다른 기기에 보내 두기. 앱을 지웠다 다시 깐 기기는 링크에서 새 기기라, 그 전에 넣은 줄은 다른 기기에서 그 파일을 찾지 못함(그 기기 자신은 이름으로 찾음). 목록의 재생 단추는 첫 곡의 기기가 꺼져 있으면 다음 곡으로 넘어가지 않고 그렇다고 말함.
 
 [실기기]
 - [ ] 폰에만 있는 곡이 든 공용 플리를 태블릿에서 눌러 재생. 재생 단추, 셔플, 다음 곡까지.
 - [ ] 같은 것을 PC에서. 반대로 PC 폴더의 곡을 폰과 태블릿에서.
 - [ ] 폰에서 Siren을 내리고 1분 넘게 둔 뒤 태블릿에서 그 곡 누르기: 재생되지 않고 폰 이름과 함께 안내가 떠야 함(아래 "남은 것").
+- [ ] 태블릿이 폰의 파일을 재생하는 중에 폰의 Siren을 내리고 화면을 끄기: 몇 분 뒤에도 곡이 이어지고 다음 파일도 나오는지(Android가 폰의 앱을 얼리는지 봄).
 - [ ] 폰의 Wi-Fi를 끄면 줄이 흐려지고, 눌렀을 때 폰 이름이 나오는지. 다시 켜면 재생되는지.
 
 ## 접고 돌릴 때 멈춤: 안 보이는 것은 창이 가만히 선 뒤에 만듦 (2027-01-02, 27.0102.2 다음 빌드용, 브랜치 `claude/project-thread-vst8qx`)
