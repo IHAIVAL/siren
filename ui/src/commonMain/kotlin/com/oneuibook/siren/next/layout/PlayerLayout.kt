@@ -808,7 +808,7 @@ object Layout {
      * sides beside it, was as large as the window let it be and lost a tenth of the picture at each side.
      */
     fun wholeCovers(win: WindowSpec): Boolean = win.w <= win.h && win.w >= WindowKind.WIDE_MIN_W && win.h >= WindowKind.WIDE_MIN_H &&
-        win.displayLong / win.displayShort < WindowKind.NEAR_SQUARE_MAX
+        win.nearSquare
 
     /** How much room for a whole wide cover ([VideoPlace.roomy]) the player over the window [win] has: none in the half that is left of it beside the lyrics or the queue. */
     private fun wholeRoom(kind: WindowKind, win: WindowSpec, p: Progress): Float =

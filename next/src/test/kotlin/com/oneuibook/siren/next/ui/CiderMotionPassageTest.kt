@@ -140,33 +140,68 @@ class CiderMotionPassageTest : TabletRig() {
         done()
     }
 
+    /**
+     * 와이드 폴드, its inner window as wide as a tablet's with the library's column: with the cover screen's sides told a frame before the
+     * window's own, or after them, it is never taken for one, and what stood beside the pages is not a panel's (2027-01-02, while this was made: it was, and
+     * the panel stayed open for whatever had one next).
+     */
+    @Test fun aWideFoldIsNoTabletOnTheWay() {
+        val inner = 933f to 704f; val cover = 475f to 751f
+        fold(inner.first, inner.second, "wide_fold")
+        for (order in 1..2) for (to in listOf(cover, inner)) {
+            at(1f)
+            fun sound() { val at = Conditions.window(); assertTrue("order $order to $to: $at", "tablet" !in at); assertTrue("order $order to $to: a panel, $at", !motion.asideWanted) }
+            if (order == 1) becomes(to) else becomes(null, to)
+            repeat(3) { whole(); sound() }
+            if (order == 1) becomes(null, to) else becomes(to)
+            repeat(12) { whole(); sound() }
+            settle(600)
+            if (to == cover) pages("order $order, folded") else beside("order $order, unfolded")
+        }
+        done()
+    }
+
     // ---- a tablet's window made another size (split screen, a pop-up), and turned
 
     @Test fun aTabletsWindowNarrowedAndBack() {
         tablet(); at(0f); settle(900)
-        column("whole", null); turn(1100f to 876f); beside("narrower"); turn(side); column("whole again", null)
+        // (the same mode from 840dp on; under it the player stands beside the pages, as on a foldable that size)
+        column("whole", null); turn(1100f to 876f); column("narrower", null); turn(side); column("whole again", null)
+        turn(800f to 700f); beside("small"); turn(1100f to 876f); column("narrower again", null); turn(800f to 700f); beside("small again"); turn(side); column("whole after it", null)
         turn(876f to 1400f); turn(side); column("turned and back", null)
-        motion.run(motion.open, 1f); settle(900); over("the player"); turn(1100f to 876f); over("narrower, the player"); turn(side); over("the player again")
+        motion.run(motion.open, 1f); settle(900); over("the player"); turn(1100f to 876f); over("narrower, the player"); turn(800f to 700f); over("small, the player"); turn(side); over("the player again")
         done()
     }
 
     @Test fun aTabletsLyricsPanelGoesAlong() {
         tablet(); at(0f); settle(900); motion.openAside(SideTab.LYRICS); settle(1400); column("whole", SideTab.LYRICS)
-        turn(1100f to 876f); beside("narrower"); assertEquals("its lyrics are open in the player", 1f, motion.lyrics.value, 0f)
+        turn(1100f to 876f); column("narrower", SideTab.LYRICS); assertEquals("the column is a rail for it", LibraryColumn.RAIL_W, column()!!, 1f); turn(side); column("whole", SideTab.LYRICS)
+        turn(800f to 700f); beside("small"); assertEquals("its lyrics are open in the player", 1f, motion.lyrics.value, 0f)
         turn(side); column("whole again", SideTab.LYRICS)
         turn(876f to 1400f); assertEquals(0f, motion.open.value, 0f); turn(side); column("turned and back", SideTab.LYRICS)
         done()
     }
 
-    /** Drawn along its border the window is one thing: the column stays at 1199, and at 1201 the split it has become does. */
+    /** Drawn along a border the window is one thing. At 840: the column stays at 839, and at 841 the split it has become does. */
     @Test fun alongTheBorderItStays() {
         tablet(); at(0f); settle(900)
         fun kindNow() = Conditions.window().substringAfter("dp, ").substringBefore(',')
-        turn(1201f to 876f, pages = 2)
-        for (w1 in listOf(1199f, 1201f, 1199f, 1180f, 1201f)) { turn(w1 to 876f, pages = 2); assertEquals("$w1", "tablet_wide", kindNow()); column("$w1", null); assertEquals("the page ends at the window's side", w1, pageEnd(), 1f); assertEquals(LibraryColumn.NAMED_W, column()!!, 1f) }
-        turn(1170f to 876f); assertEquals("tablet_split", kindNow()); beside("1170"); assertNull(column())
-        for (w1 in listOf(1199f, 1201f, 1220f)) { turn(w1 to 876f, pages = 2); assertEquals("$w1", "tablet_split", kindNow()); assertNull("$w1", column()); assertEquals("${where()}", 1f, motion.open.value, 0f); assertTrue(boxes(PlayBar.TAG).isEmpty()) }
-        turn(1230f to 876f); assertEquals("tablet_wide", kindNow()); column("1230", null)
+        turn(841f to 700f, pages = 2)
+        for (w1 in listOf(839f, 841f, 839f, 820f, 841f)) { turn(w1 to 700f, pages = 2); assertEquals("$w1", "tablet_wide", kindNow()); column("$w1", null); assertEquals("the page ends at the window's side", w1, pageEnd(), 1f) }
+        turn(810f to 700f); assertEquals("fold_split", kindNow()); beside("810"); assertNull(column())
+        for (w1 in listOf(839f, 841f, 860f)) { turn(w1 to 700f, pages = 2); assertEquals("$w1", "fold_split", kindNow()); assertNull("$w1", column()); assertEquals("${where()}", 1f, motion.open.value, 0f); assertTrue(boxes(PlayBar.TAG).isEmpty()) }
+        turn(870f to 700f); assertEquals("tablet_wide", kindNow()); column("870", null)
+        done()
+    }
+
+    /** And at 1200, with what plays beside the page: the column keeps its names at 1199, and is still a rail at 1201 once it has become one. */
+    @Test fun alongTheNamesBorderItStays() {
+        tablet(); at(0f); settle(900); motion.openAside(SideTab.QUEUE); settle(1400)
+        turn(1201f to 876f)
+        for (w1 in listOf(1199f, 1201f, 1180f, 1201f)) { turn(w1 to 876f); column("$w1", SideTab.QUEUE); assertEquals("$w1: its names", LibraryColumn.NAMED_W, column()!!, 1f) }
+        turn(1170f to 876f); column("1170", SideTab.QUEUE); assertEquals("1170: a rail", LibraryColumn.RAIL_W, column()!!, 1f)
+        for (w1 in listOf(1199f, 1201f, 1220f)) { turn(w1 to 876f); column("$w1", SideTab.QUEUE); assertEquals("$w1: a rail", LibraryColumn.RAIL_W, column()!!, 1f) }
+        turn(1230f to 876f); column("1230", SideTab.QUEUE); assertEquals("1230: its names", LibraryColumn.NAMED_W, column()!!, 1f)
         done()
     }
 

@@ -23,6 +23,14 @@
 - 테스트: 새로 `SettledKindTest`, `HeldKindSafeTest`, `PassageTest`, `CiderMotionPassageTest`(실제 앱 화면을 돌리고 접고 줄이며 첫 프레임과 그 뒤를 봄). 고친 것: `SongColsTest`와 `BehaviourTest.hasColumn`이 부르는 이름(폭 인자가 없어짐), `TabletRig.tablet`이 앱을 켜기 전부터 태블릿 화면인 것(전에는 정사각형 화면으로 켠 뒤 태블릿이 되어, 이제는 접힘으로 읽혀 옆 플레이어가 패널로 옮겨 감), `BehaviourTest` F6의 마지막 확인이 플레이어를 뒤로 가기로 닫는 것(전에는 값을 바로 0으로 놓아 "손으로 닫음"이 아니었음). 보는 것은 그대로임.
 - 결과: 위의 것과 폴드·분할·태블릿 동작 테스트, 단위 테스트 전체 통과, PC 앱 컴파일됨. 남은 실패 둘은 전부터 있던 것: `SidewaysHandleTest.thePageGoesWithTheHandle`(3단계에서 없어질 것), `B105PolishTest.qualityLineHasTheMarkNotTheName`(이번에 건드리지 않은 `Plateau.kt`의 글자를 세는 테스트). `QueueRowsTest.songsAnotherDeviceDoesNotHaveAreFaint`는 메모리가 모자랄 때 한 번 실패하고 따로 돌리면 통과함.
 - **5단계(같은 브랜치의 다음 커밋)**: 글자 크기나 언어를 바꾸거나 키보드를 붙이면 기기가 화면을 새로 만들어 열려 있던 플레이어가 닫히던 것. 키보드는 이제 새로 만드는 까닭이 아니고(`configChanges`에 `keyboard|navigation`), 나머지는 플레이어의 자리와 그 전 창에 있던 것을 저장했다가 첫 프레임부터 그대로 세움(`rememberPlayerMotion`, `rememberPassages`). 같은 실행 안에서만: 앱이 꺼졌다 켜지면 전처럼 페이지부터. 테스트 `CiderMotionAgainTest`(저장을 빼면 실패함). 저장하지 않는 것: 열려 있던 메뉴와 창, 좁은 태블릿 창에서 가사를 열며 넓어졌던 플레이어가 가사를 닫을 때 다시 좁아지는 것.
+- **3단계의 첫 커밋(같은 브랜치, 따로 되돌릴 수 있게 커밋 하나)**: 폭 840~1200dp의 태블릿 가로 창(화면 나누기, 팝업)에서 플레이어가 페이지 옆에 서던 것을 없애고, 사이드바를 켠 폴드와 같은 모습으로 바꿈. 코디네이터의 결정이고 **사용자는 아직 보지 않음**(그림을 먼저 보임).
+  - 규칙은 `WindowKind.fresh` 한 곳: 눕힌 창이 1200dp부터 태블릿, 840dp부터 아이콘 줄이 되는 열(`LibraryColumn.leaves`), 그 밖은 폰과 폴드의 모습. 화면의 비율은 여기서 보지 않고, 폴드의 스위치가 걸리는 화면인지만 봄(`LibraryColumn.wanted`, `WindowSpec.columnInMedium`). 폴드는 켜나 끄나 전과 같음. 840dp보다 좁은 태블릿 가로 창은 폴드의 5:5 분할.
+  - 1200dp의 경계는 이제 열이 이름을 지키느냐 아이콘 줄이 되느냐이고, 거기서도 24dp를 버팀(`WindowSpec.rail`).
+  - 창 전체 플레이어의 가사 + 대기열(두 패널)은 이 태블릿 창에도 그대로 있음(`WindowKind.whole`). 플레이어가 한 단인 거의 정사각형 창(933 × 876)에서는 하나씩: 둘째 패널이 열려도 보일 자리가 없음.
+  - `TABLET_SPLIT`은 폰 앱에서 더 나오지 않음. 코드는 사용자가 이 빌드를 써 본 뒤에 지움.
+  - 바뀐 기대를 따라 고친 테스트: `SongColsTest`, `ColumnShellTest.nowhereElse`, `PlayBarShellTest.nowhereElse`(1199dp 창에 이제 열과 재생 막대가 있음), `CiderMotionPassageTest`의 태블릿 셋(1100dp에서 플레이어가 옆에 서던 것은 800dp로 옮겨 봄), `SidewaysHandleTest`(그 손잡이가 없어져 같은 확인을 패널의 손잡이로 함), `SidewaysOpenTest`의 태블릿 앨범(1190dp 창에는 이제 앨범 옆의 플레이어가 없어 830dp로), `BehaviourTest`의 기기 바꾸기(폴드의 분할 창이 그대로 선 채 화면만 태블릿의 것이 되어, 옆에 섰던 플레이어가 패널로 넘어와 설정보다 먼저 뒤로 가기를 받음. 기기에는 없는 순서라 플레이어를 닫고 바꿈).
+  - 만들다 생겼다가 고친 것: 접을 때 화면의 크기와 창의 크기가 한 프레임 어긋나 오면, 와이드 폴드의 펼친 창(933 × 704)이 커버 화면의 비율로 읽혀 한 프레임 태블릿이 되고 옆 패널이 열린 채 남았음. 화면은 창보다 작을 수 없음(`WindowKind.display`). 테스트 `CiderMotionPassageTest.aWideFoldIsNoTabletOnTheWay`.
+  - **찾았고 고치지 않음(전부터 있음, 제안)**: 패널의 손잡이를 끌어 페이지가 600dp를 지나면 앨범·플레이리스트 페이지의 모양이 한 프레임에 바뀌고, 놓을 때 한 번 더 바뀜. 12-29의 손잡이부터 있었고 1200dp 이상의 태블릿과 사이드바를 켠 폴드도 같음.
 - 남은 것: 돌리거나 편 뒤 세 프레임쯤(24ms) 지나 가사 미리보기 줄의 글자 크기가 새 폭에 맞춰짐. 기기의 회전 효과 아래라 보이지 않을 것으로 짐작하지만 실기기에서 볼 것.
 - 다음: 3단계(1200dp보다 좁은 가로 태블릿 창, 모드가 바뀔 때의 모습. 앱 그림을 먼저 보임), 4단계(정리).
 - [실기기]
