@@ -5,7 +5,6 @@ import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ui.SongInfoLoad
-import com.oneuibook.siren.next.ytm.YtmFactsKeep
 
 /** Where a tap on a line of artists goes: to the one there is, or, of several, to the one picked from a menu. */
 object ArtistPick {
@@ -18,16 +17,15 @@ object ArtistPick {
 
     /**
      * [go] for the artists of the playing song [t], a Spotify or a YouTube Music one, which the player knows only the first of.
-     * The others are read when its line names more than one; where they cannot be, it is the first's page.
+     * The others are read when its line names more than one; where they cannot be, it is the first's page. [none]: nobody has one.
      */
-    fun playing(app: SirenApp, t: Track, open: (ByArtist) -> Unit, ask: (List<MenuEntry>) -> Unit) {
+    fun playing(app: SirenApp, t: Track, open: (ByArtist) -> Unit, ask: (List<MenuEntry>) -> Unit, none: () -> Unit) {
         val first = if (t.artistId.isEmpty()) null else ByArtist(t.artist.substringBefore(", "), (if (t.id.source == Source.YTM) "ytm:" else "spotify:artist:") + t.artistId)
         val several = ", " in t.artist || t.id.source == Source.YTM && " & " in t.artist
         if (first != null && !several) return open(first)
-        if (first == null && t.id.source != Source.SPOTIFY) return
-        app.io.execute {
-            val l = runCatching { if (t.id.source == Source.YTM) ytm(app, t) else spotify(app, t) }.getOrDefault(emptyList()).ifEmpty { listOfNotNull(first) }
-            app.main.post { go(l, open, ask) }
+        SongPages.later(app, t, { if (t.id.source == Source.YTM) ytm(app, t) else spotify(app, t) }) { got ->
+            val l = got.orEmpty().ifEmpty { listOfNotNull(first) }
+            if (l.isEmpty()) none() else go(l, open, ask)
         }
     }
 
@@ -39,7 +37,7 @@ object ArtistPick {
     }
 
     private fun ytm(app: SirenApp, t: Track): List<ByArtist> =
-        YtmFactsKeep.of(app.cacheDir).of(t.id.local, YtmPages.catalog()).artists.map { (name, id) -> ByArtist(name, "ytm:$id") }
+        SongPages.facts(app, t).artists.map { (name, id) -> ByArtist(name, "ytm:$id") }
 }
 
 /** To the page of [artists]' one, or of the one picked; [title], [subtitle] and [art] say what they made. */

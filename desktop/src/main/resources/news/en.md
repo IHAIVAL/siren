@@ -4,6 +4,7 @@
 - **Play bar**: the bar and its cover are bigger, and the circles behind the buttons are gone.
 - **Right panel**: shows the playing cover large, with the song's info below it. Press the lit lyrics or queue button again to go back to the cover.
 - **Whole-window player**: shows all of the cover, uncropped, with the controls in one row at the bottom. So the setting for the player's look is gone.
+- **Title and artist**: press the playing song's title to open its album, and the artist to open the artist's page.
 - **Explore**: cards and titles are smaller, to suit a PC window.
 
 ## 27.0102.2

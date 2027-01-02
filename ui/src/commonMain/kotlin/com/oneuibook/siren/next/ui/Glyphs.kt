@@ -29,6 +29,8 @@ enum class Glyph {
     VOLUME_LOW, VOLUME,
     /** The quality line's mark while another device plays and this one is its remote: a remote control sending. */
     REMOTE,
+    /** The panel beside the pages (the PC's right one): a window with its right part marked, filled while the panel is there. */
+    PANEL, PANEL_ON,
 }
 
 @Composable
@@ -224,6 +226,12 @@ internal object Glyphs {
                 c.drawCircle(9.2f, 10.1f, 1.6f, p); c.drawCircle(14.8f, 10.1f, 1.6f, p)
                 stroke(1.3f)
                 c.drawLine(10.6f, 10.1f, 9.6f, 13f, p); c.drawLine(16.2f, 10.1f, 15.2f, 13f, p)
+            }
+            Glyph.PANEL, Glyph.PANEL_ON -> {
+                stroke(1.8f)
+                r.set(3.2f, 4.6f, 20.8f, 19.4f); c.drawRoundRect(r, 3.4f, 3.4f, p)
+                if (g == Glyph.PANEL) { p.strokeCap = Paint.Cap.BUTT; c.drawLine(14.6f, 5f, 14.6f, 19f, p) }
+                else { fill(); r.set(14.4f, 7.2f, 18.2f, 16.8f); c.drawRoundRect(r, 1.2f, 1.2f, p) }
             }
             Glyph.INFINITY -> {
                 stroke(2f)
