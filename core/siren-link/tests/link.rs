@@ -1858,6 +1858,25 @@ fn a_long_list_tapped_on_a_remote_plays_whole_there() {
     }
 }
 
+/// Its queue was on its way back to the remote, and was there just before the tap came through: the tap got lost.
+#[test]
+fn a_song_tapped_as_the_queue_comes_back_plays_here() {
+    let (w, a, b, _) = three();
+    handed(&w, &a, &b);
+    sends(&w, &a, &a);
+    a.log();
+    assert!(!a.link().is_remote());
+    a.link().far(Far::Phone {
+        list: numbered(0..30),
+        index: 7,
+        key: None,
+        title: None,
+        shuffled: false,
+    });
+    w.pump();
+    a.until("it plays here", |a| a.has() == (names(0..30), 7));
+}
+
 /// And one of Spotify's, whose songs are what stands in there for the one Spotify can't play.
 #[test]
 fn a_long_spotify_list_tapped_on_a_remote_is_whole_there() {

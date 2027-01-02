@@ -1172,7 +1172,12 @@ impl Desk {
     /// A new play while this device is a remote: over there, or here when that device is gone. An older device is not asked
     /// for an answer: it would say nothing of a song it can't play.
     fn play_far(&mut self, s: Option<Session>) {
-        let (Some(s), Some(r)) = (s, &self.remote) else { return };
+        let Some(s) = s else { return };
+        let Some(r) = &self.remote else {
+            // (it was one when this was tapped: the queue has come back meanwhile)
+            self.start_here(s, true, None, None);
+            return;
+        };
         if r.lost {
             self.end_remote(false);
             self.start_here(s, true, None, None);
