@@ -45,7 +45,8 @@ class FrameStatsWindowTest : BehaviourRig() {
         // (the rig changes the display a moment before the window)
         val fold = of("window fold")!!
         assertTrue(fold[0], fold[0].startsWith("  window fold x1:"))
-        assertTrue("$fold", fold.any { "fold_split 800 x 704 → phone 369 x 905 dp in 2 steps, lyrics open, " in it })
+        // (the player beside the pages does not come along onto the cover screen: Passage.carry, user 12-06)
+        assertTrue("$fold", fold.any { "fold_split 800 x 704 → phone 369 x 905 dp in 2 steps, player shut, " in it })
         assertTrue("no turn is told of it: " + FrameStats.movesLine(), of("window turn")!![0].startsWith("  window turn x1:"))
     }
 

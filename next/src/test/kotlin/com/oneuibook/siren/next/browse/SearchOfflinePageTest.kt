@@ -207,7 +207,7 @@ class SearchOfflinePageTest {
     }
     /** The row of the song [title], whole. */
     private fun row(title: String) = with(title) ?: error("no row: $title\n${texts()}")
-    private fun isLiked(title: String) = all(row(title)).any { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("liked") == true }
+    private fun isLiked(title: String) = all(row(title)).any { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(R.string.a11y_liked)) == true }
 
     @Test fun anAlbumsCardSaysWhatItIsAndASongItsMarkAndTheMenuFindsTheArtist() {
         val r = rig("so_card")
