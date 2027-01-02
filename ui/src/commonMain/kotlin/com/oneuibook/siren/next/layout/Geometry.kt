@@ -56,6 +56,8 @@ data class WindowSpec(
     val decided: WindowKind? = null,
     /** And with it whether the column is a rail for the panel's sake ([LibraryColumn.leaves]). */
     val rail: Boolean? = null,
+    /** And whether its play bar has the short seek bar ([PlateauRows.lineWide]); null: as its width says. */
+    val lineWide: Boolean? = null,
 ) {
     val box: Box get() = Box(0f, 0f, w, h)
     val landscape: Boolean get() = w > h

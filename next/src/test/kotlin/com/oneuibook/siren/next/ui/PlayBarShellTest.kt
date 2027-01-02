@@ -109,7 +109,7 @@ class PlayBarShellTest : TabletRig() {
         // (its cover, its names, and where it has nothing: the end of those, before the five buttons)
         val art = PlayBar.spot(spec()).art
         // (on the names' height: the middle of the cover is the quality's line since that fills the row, a button of its own)
-        val names = PlayBar.box(spec()).t + com.oneuibook.siren.next.layout.PlateauRows.let { it.LINE_ROW + if (it.lineWide(PlayBar.box(spec()).w)) it.WIDE_DOWN else 0f } - 10f
+        val names = PlayBar.box(spec()).t + com.oneuibook.siren.next.layout.PlateauRows.let { it.LINE_ROW + if (PlayBar.form(spec()).wide) it.WIDE_DOWN else 0f } - 10f
         for (x in listOf(art.cx, art.r + 40f, button(R.string.a11y_shuffle).l - 20f)) for (open in listOf(true, false)) {
             down(x to names); frame(2); up()
             repeat(60) { frame(); fills("on the way"); assertEquals(stood, bar()) }
@@ -152,7 +152,7 @@ class PlayBarShellTest : TabletRig() {
         assertTrue("$b under ${button(R.string.a11y_add)}", b.l >= button(R.string.a11y_add).l && b.t >= button(R.string.set_lyrics).b - 0.6f && b.b <= bar()!!.b + 0.6f)
         fun level() = com.oneuibook.siren.next.playback.PlayerVolume.level(app, app.store.value.output, -1)
         for (k in listOf(0.2f, 0.8f)) {
-            tap(b.l + (b.w - PlateauRows.LINE_SPEAKER / 2f - PlateauRows.volumeReach(PlayBar.box(spec()).w, PlateauRows.LINE_TIMES)) * k, b.cy); settle(600)
+            tap(b.l + (b.w - PlateauRows.LINE_SPEAKER / 2f - PlateauRows.volumeReach(PlayBar.form(spec()))) * k, b.cy); settle(600)
             assertEquals("a tap at $k of $b", k, level(), 0.08f)
         }
         assertEquals("the player stays down", 0f, motion.open.value, 0f)

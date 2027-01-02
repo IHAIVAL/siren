@@ -359,7 +359,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
                     Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, miniUp = motion::touchOver, under = under, ready = ready, pictured = pictured, pageW = room.now, column = column,
                         row = {
-                            com.oneuibook.siren.next.ui.PlayBar(app, columned ?: win, motion, plateau, lift, letGo, risen = shell::k, goes = column == null)
+                            com.oneuibook.siren.next.ui.PlayBar(app, columned ?: win, motion, plateau, lift, letGo, risen = shell::k, goes = column == null, glides = resized && moves)
                             if (column != null) com.oneuibook.siren.next.ui.SidePane(app, win, motion, plateau)
                         }, aside = aside, comes = comes) { motion.run(motion.open, 1f) }
                 }

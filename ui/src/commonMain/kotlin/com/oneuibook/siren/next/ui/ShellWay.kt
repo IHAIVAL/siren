@@ -70,7 +70,7 @@ internal class ShellWay {
     }
 
     /** The window the column is laid out for: [win], or on the way out of it one with the column it had. Null: there is none. */
-    fun columnIn(win: WindowSpec): WindowSpec? = if (side == true) win else if (!going) null else was?.let { win.copy(decided = WindowKind.of(it), rail = it.rail) }
+    fun columnIn(win: WindowSpec): WindowSpec? = if (side == true) win else if (!going) null else was?.let { win.copy(decided = WindowKind.of(it), rail = it.rail, lineWide = it.lineWide) }
 
     /** [column] as it is composed for this window; what the last one's user had of it goes on in it. */
     fun last(): ColumnFold? = column?.fold

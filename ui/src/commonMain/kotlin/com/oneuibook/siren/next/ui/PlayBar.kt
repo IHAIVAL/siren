@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -10,9 +11,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
@@ -60,9 +66,12 @@ internal object PlayBar {
     const val ROUND = 26f
     /** How long it takes to come with the first song. */
     const val COMES_MS = 280
-    /** The row, with [times] dp for each of its times. */
-    private fun form(times: Float) = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times)
-    private val FORM = form(PlateauRows.LINE_TIMES)
+    /** The row, with [times] dp for each of its times, and [wide]: with its short seek bar. */
+    private fun form(times: Float, wide: Boolean) = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times, wide = wide)
+    private val LONG = form(PlateauRows.LINE_TIMES, false)
+    private val WIDE = form(PlateauRows.LINE_TIMES, true)
+    /** The one of the two the window [win] has: as the shell has decided ([WindowSpec.lineWide]), else as its width says. */
+    fun form(win: WindowSpec): PlateauRows.Form = if (win.lineWide ?: PlateauRows.lineWide(win.w)) WIDE else LONG
     /** The buttons of the row, which do their work here; anywhere else a press opens [SidePane] at what plays, and a pull up the player. */
     private val STAYS = listOf(PlateauRows.Part.WORDS, PlateauRows.Part.QUEUE, PlateauRows.Part.ACTIONS, PlateauRows.Part.MORE, PlateauRows.Part.SHUFFLE, PlateauRows.Part.PREV, PlateauRows.Part.PLAY,
         PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT, PlateauRows.Part.BAR, PlateauRows.Part.VOLUME, PlateauRows.Part.QUALITY, PlateauRows.Part.DEVICE)
@@ -79,8 +88,8 @@ internal object PlayBar {
     fun room(win: WindowSpec): Float = win.h - box(win).t
 
     /** Where the player grows out of. */
-    fun spot(win: WindowSpec): BarSpot = box(win).let { b -> PlateauRows.of(b.w, 0f, FORM).let { r ->
-        BarSpot(b, r[PlateauRows.Part.COVER].box.offset(b.l, b.t), names = b.l + r[PlateauRows.Part.TITLE].box.r, round = ROUND, lift = PlateauRows.lineLift(b.w), apart = PlateauRows.LINE_APART_NAMES, title = PlateauRows.LINE_TITLE, gap = PlateauRows.LINE_COVER_GAP) } }
+    fun spot(win: WindowSpec): BarSpot = box(win).let { b -> val f = form(win); PlateauRows.of(b.w, 0f, f).let { r ->
+        BarSpot(b, r[PlateauRows.Part.COVER].box.offset(b.l, b.t), names = b.l + r[PlateauRows.Part.TITLE].box.r, round = ROUND, lift = PlateauRows.lineLift(f), apart = PlateauRows.LINE_APART_NAMES, title = PlateauRows.LINE_TITLE, gap = PlateauRows.LINE_COVER_GAP) } }
 
     /** How much of it there is with the player [open] so far: it goes as its names do on the player growing out of it. */
     fun shows(open: Float): Float = 1f - Layout.smooth((open / Layout.BAR_TEXT_GONE).coerceIn(0f, 1f))
@@ -92,9 +101,9 @@ internal object PlayBar {
     fun stands(open: Float): Float = 1f - Layout.smooth(((open - BAR_LEFT) / (1f - BAR_LEFT)).coerceIn(0f, 1f))
     private const val BAR_LEFT = 0.3f
 
-    /** Whether a finger that comes down at ([x], [y]) of a row [w] wide may open the player. */
-    fun opens(w: Float, x: Float, y: Float): Boolean {
-        val rows = PlateauRows.of(w, 0f, FORM)
+    /** Whether a finger that comes down at ([x], [y]) of the row of the window [win] may open the player. */
+    fun opens(win: WindowSpec, x: Float, y: Float): Boolean {
+        val rows = PlateauRows.of(box(win).w, 0f, form(win))
         fun on(p: PlateauRows.Part) = rows[p].let { it.alpha > 0f && x in it.box.l..it.box.r && y in it.box.t..it.box.b }
         return STAYS.none(::on)
     }
@@ -107,7 +116,12 @@ internal object PlayBar {
     @Composable
     operator fun invoke(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions, lift: (Float) -> Unit, letGo: (Float) -> Unit,
                         /** How far it has risen from under the window's foot, 0 .. 1 ([ShellWay]). */ risen: () -> Float = { 1f },
-                        /** It is on its way out of a window that has it no more, whatever the player does there. */ goes: Boolean = false) {
+                        /** It is on its way out of a window that has it no more, whatever the player does there. */ goes: Boolean = false,
+                        /** The window is the one it was, made another size at most ([ShellWay.window]), and things move: its other form comes as a way. */ glides: Boolean = false) {
+        val wide = form(win).wide
+        val way = remember { LineWay(wide) }
+        way.to(wide, glides)
+        way.Runs()
         val open = remember(motion, goes) { if (goes) ({ 0f }) else ({ motion.open.value }) }
         val down = remember(open) { { open() < Layout.BAR_TEXT_GONE } }
         val near = remember(open) { { open() < 1f } }
@@ -141,11 +155,11 @@ internal object PlayBar {
         val times = remember(ends, dens, measurer) {
             maxOf(PlateauRows.LINE_TIMES, measurer.measure(ends, TextStyle(fontSize = PlateauRows.LINE_TIMES_SP.sp, fontWeight = FontWeight.Medium), maxLines = 1).size.width / dens.density + 2f)
         }
-        val row = remember(times) { form(times) }
-        val hand = Modifier.pointerInput(b) {
+        val long = remember(times) { form(times, false) }; val short = remember(times) { form(times, true) }
+        val hand = Modifier.pointerInput(win) {
             awaitEachGesture {
                 val at = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
-                if (!opens(b.w, at.x / density, at.y / density)) return@awaitEachGesture
+                if (!opens(win, at.x / density, at.y / density)) return@awaitEachGesture
                 motion.drawAhead()
                 // (told after the tap and the drag have been)
                 try { while (awaitPointerEvent(PointerEventPass.Final).changes.any { it.pressed }) { } } finally { motion.touchOver() }
@@ -172,12 +186,36 @@ internal object PlayBar {
                 WhileSeen(down, Modifier.fillMaxSize()) {
                     Box(fades) {
                         CompositionLocalProvider(LocalUnseen provides { !down() }, LocalAnchorsOf provides TAG) {
-                            Plateau(shown, { PlateauAt(LBox(0f, 0f, b.w, b.h), form = row) }, out, does, look.dark, onFoldTap = { motion.toggleAside(SideTab.NOW) },
+                            Plateau(shown, { PlateauAt(LBox(0f, 0f, b.w, b.h), form = long, formTo = short, formK = way.k()) }, out, does, look.dark, onFoldTap = { motion.toggleAside(SideTab.NOW) },
                                 panel = motion.asideOpen?.panel, face = false, bare = false, accent = PlayerAccent.animated(app.browse.app, true, look.dark, s.palette.corners.firstOrNull() ?: 0),
                                 cover = { m -> ArtPicture(picture, m, RoundedCornerShape(12.dp), rim = true) })
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * The row's way from its long seek bar (0) to the short one (1) and back, as its window is made another size over that border ([PlateauRows.lineWide]): a quarter of a
+     * second, in which every part goes from its place in the one to that in the other. Folded, unfolded or turned, it is there at once.
+     */
+    private class LineWay(first: Boolean) {
+        private var wide by mutableStateOf(first)
+        private var at by mutableStateOf(Animatable(0f))
+        private var going by mutableStateOf(false)
+        private var count by mutableIntStateOf(0)
+        fun k(): Float = if (going) at.value.coerceIn(0f, 1f) else if (wide) 1f else 0f
+        fun to(now: Boolean, glides: Boolean) = Snapshot.withoutReadObservation {
+            if (now == wide) { if (!glides && going) going = false }
+            else { val from = k(); wide = now; if (glides) { at = Animatable(from); going = true; count++ } else going = false }
+        }
+        @Composable
+        fun Runs() {
+            LaunchedEffect(count) {
+                if (!going) return@LaunchedEffect
+                at.animateTo(if (wide) 1f else 0f, ColumnFold.WAY)
+                going = false
             }
         }
     }

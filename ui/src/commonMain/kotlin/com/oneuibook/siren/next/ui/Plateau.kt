@@ -126,6 +126,8 @@ data class PlateauAt(
 ) {
     /** How far the card is folded to the music bar's row. */
     val folded: Float get() = fold.coerceIn(0f, 1f)
+    /** A number [of] the one row's form, between its two forms as far as it is from the one to the other. */
+    fun line(of: (PlateauRows.Form) -> Float): Float = com.oneuibook.siren.next.layout.lerp(of(form), of(formTo), formK.coerceIn(0f, 1f))
 
     /** (3.6.0, user 12-20 "플래토 끄면 좌우폭 더 넓게": with no face the rows reach 16dp from the pane's edge; folded, the music bar's own) */
     fun rows(bare: Boolean): PlateauRows.Rows =
@@ -406,7 +408,7 @@ fun Plateau(
         Label(artistText, { artistShown }, { fg().copy(alpha = if (!bare) 0.7f else BareInk.ARTIST) }, shadow, mark = "artist", onTap = actions::artist, words = words)
         // (old elapsed / remain: Ui.medium)
         // (one row with its short bar: both times against the bar's ends)
-        val wide by live { line && PlateauRows.lineWide(shape.box.w) }
+        val wide by live { line && shape.line { if (it.wide) 1f else 0f } >= 0.5f }
         Label(time(pos), { rows[Part.ELAPSED] }, small, shadow, align = if (wide) TextAlign.End else TextAlign.Start, weight = FontWeight.Medium)
         // (old FoldBar's time: Ui.regular)
         // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
@@ -429,9 +431,9 @@ fun Plateau(
             val title = rows[Part.TITLE]
             val t = title.box
             // (only a button on the title's own row: the raised block's ＋ stands on the row of ⏯ under the title's middle)
-            // (nor in the wide row, where they stand level with the five)
-            if (wide || kotlin.math.abs(b.cy - t.cy) > t.h / 4) return it
-            return it.copy(box = b.offset(0f, inkDrop * title.scale * title.alpha.coerceIn(0f, 1f)))
+            // (nor in the wide row, where they stand level with the five; between the two as far as it is)
+            val own = if (line) 1f - shape.line { f -> if (f.wide) 1f else 0f } else if (kotlin.math.abs(b.cy - t.cy) > t.h / 4) 0f else 1f
+            return if (own <= 0f) it else it.copy(box = b.offset(0f, own * inkDrop * title.scale * title.alpha.coerceIn(0f, 1f)))
         }
         if (line) {
             fun ink(p: com.oneuibook.siren.next.state.Panel) = if (panel == p) ({ Color.White }) else fg
@@ -458,7 +460,7 @@ fun Plateau(
         // (3.6.4: the volume bar under the buttons, the setting on)
         val volume by live { rows[Part.VOLUME].alpha > 0.01f }
         if (volume) VolumeBar({ rows[Part.VOLUME] }, actions, { fg().copy(alpha = if (!bare) 0.7f else BareInk.SMALL) }, accent,
-            if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK), fg, after = { if (line) PlateauRows.LINE_SPEAKER / 2f + PlateauRows.volumeReach(shape.box.w, shape.form.times) else 0f }, wide = { shape.box.w })
+            if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK), fg, after = { if (line) PlateauRows.LINE_SPEAKER / 2f + shape.line(PlateauRows::volumeReach) else 0f }, up = { shape.line(PlateauRows::volumeUp) }, thick = { shape.line(PlateauRows::volumeThick) })
         }
         if (!bare) Box(Modifier.fillMaxSize().pictureWhile(com.oneuibook.siren.next.look.Without.PLATEAU_PICTURE, moves)) { RowsPart() }
         // (§3: the rows over the mirror with the lyric preview's letter shadow, round what moves by itself too: the bar's
@@ -478,7 +480,7 @@ fun Plateau(
 @Composable
 private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, icon: () -> Color, accent: Color, track: Color, thumb: () -> Color,
                       /** The one row's ([thickBar]): from the bar's end to the speaker's, which stands after it there; 0: the thin line between two speakers. */ after: () -> Float,
-                      /** That row's width, dp. */ wide: () -> Float) {
+                      /** That row's: how much over its box's middle it is, and how thick, dp. */ up: () -> Float, thick: () -> Float) {
     var level by remember { mutableFloatStateOf(actions.volume()) }
     var drag by remember { mutableStateOf<Float?>(null) }
     val unseen by androidx.compose.runtime.rememberUpdatedState(LocalUnseen.current)
@@ -514,10 +516,10 @@ private fun VolumeBar(item: () -> PlateauRows.Item, actions: PlateauActions, ico
         val ink = icon().let { if (known) it else it.copy(alpha = it.alpha * 0.5f) }
         val (l, r) = ends(density, size.width)
         if (afterNow() > 0f) {
-            val up = PlateauRows.volumeUp(wide()).dp.toPx()
+            val over = up().dp.toPx()
             val g = PlateauRows.LINE_SPEAKER.dp.toPx()
-            drawGlyph(Glyph.VOLUME_LOW, size.width - g / 2f + g * SPEAKER_OFF, cy - up, g, ink)
-            inset(l, 0f, size.width - r, 2f * up) { thickBar(if (known) drag ?: level else null, PlateauRows.volumeThick(wide()), drag != null, accent, track) }
+            drawGlyph(Glyph.VOLUME_LOW, size.width - g / 2f + g * SPEAKER_OFF, cy - over, g, ink)
+            inset(l, 0f, size.width - r, 2f * over) { thickBar(if (known) drag ?: level else null, thick(), drag != null, accent, track) }
             return@Canvas
         }
         drawGlyph(Glyph.VOLUME_LOW, 9.dp.toPx(), cy, 18.dp.toPx(), ink)
