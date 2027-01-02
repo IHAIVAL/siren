@@ -244,12 +244,15 @@ internal object GraphicsCheck {
 
     private fun read(name: String): String = files?.let { File(it, name) }?.takeIf { it.isFile }?.let { f -> runCatching { f.readText() }.getOrNull() }.orEmpty()
 
+    /** [held] has the same comparison: by its title, as the last frames' times come after [kept] was written and change its numbers. */
+    internal fun twice(kept: String, held: String) = kept.isNotEmpty() && held.substringBefore(':') == kept.substringBefore(':')
+
     /** For the frame record; "" where nothing was asked. The comparison's ways are [WayTrial]'s while it still has them. */
     fun lines(): String {
         if (!BuildConfig.TEST_APP) return ""
         val compared = read(COMPARED)
         return (if (why.isEmpty()) "" else "the graphics room was not compared: $why\n") +
-            (if (compared.isEmpty() || WayTrial.lines() == compared) "" else compared) + told(read(PROBE).lines().filter { it.isNotEmpty() })
+            (if (twice(compared, WayTrial.lines())) "" else compared) + told(read(PROBE).lines().filter { it.isNotEmpty() })
     }
 
     /** The record was shared, or the check begins. */

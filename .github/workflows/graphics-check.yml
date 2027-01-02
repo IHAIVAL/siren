@@ -45,8 +45,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: '35', target: google_apis }
-          - { api: '37.0', target: google_apis_ps16k }
+          - { api: '35', target: google_apis, gpu: swangle_indirect }
+          - { api: '37.0', target: google_apis_ps16k, gpu: swiftshader_indirect }
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -65,6 +65,6 @@ jobs:
           profile: pixel_7
           ram-size: 4096M
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -no-snapshot
           disable-animations: false
           script: bash .github/graphics-check/device.sh /tmp/apk/next-fast.apk

@@ -63,7 +63,7 @@ object Ci {
                     java.io.File(app.cacheDir, GraphicsCheck.DIE).run { if (i.hasExtra("die")) writeText("") else delete() }
                     GraphicsCheck.press(app, i.hasExtra("anew"))
                 }
-                "graphics-said" -> GraphicsCheck.run { lines().lines().forEach { Log.i(TAG, "graphics $it") }; Log.i(TAG, "graphics now $now done $done pid ${android.os.Process.myPid()} | ${com.oneuibook.siren.next.GraphicsRoom.line().trim()} | ${DrawnBy.line().trim()}") }
+                "graphics-said" -> GraphicsCheck.run { (lines() + WayTrial.lines()).lines().forEach { Log.i(TAG, "graphics $it") }; Log.i(TAG, "graphics now $now done $done pid ${android.os.Process.myPid()} | ${com.oneuibook.siren.next.GraphicsRoom.line().trim()} | ${DrawnBy.line().trim()}") }
                 "close" -> reset(false)
                 "open" -> reset(true)
             }

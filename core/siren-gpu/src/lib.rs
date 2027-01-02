@@ -1,4 +1,4 @@
-//! What opening Vulkan directly costs on this phone (docs/PROGRESS.md "Vulkan"): the time to open it, the memory it takes, how
+//! What opening Vulkan directly costs on this phone (docs/PROGRESS.md "그래픽 확인"): the time to open it, the memory it takes, how
 //! fast its driver hands out memory. Nothing is drawn. Test builds only.
 //!
 //! A driver may fail by ending its process, so this never runs in the app's own: the app starts a second process for it

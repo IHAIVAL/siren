@@ -180,4 +180,14 @@ class GraphicsCheckTest {
         repeat(98) { s.add(3_100_000L) }; s.add(6_000_000L); s.add(140_000_000L)
         assertEquals("p50 3.3, p90 3.3, p99 6.3, longest 140.0", s.toString())
     }
+
+    /** On the emulator the last frames' times came after the comparison was written down: the record had it once or twice, by chance. */
+    @Test
+    fun theComparisonStandsInTheRecordOnce() {
+        val kept = "the graphics room, before and after in one process: 13 of 13 conditions\n  room drawn, heavy 3: missed 4.0 %\n"
+        assertTrue("its last numbers came later", GraphicsCheck.twice(kept, kept.replace("4.0", "4.2")))
+        assertFalse("the app was begun anew", GraphicsCheck.twice(kept, ""))
+        assertFalse("another diagnosis came after", GraphicsCheck.twice(kept, "the lyrics way: 36 of 36 conditions\n"))
+        assertFalse("none was made", GraphicsCheck.twice("", ""))
+    }
 }
