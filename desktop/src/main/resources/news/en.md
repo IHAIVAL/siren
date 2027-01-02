@@ -1,3 +1,12 @@
+## 27.0103.1
+
+- **One playback for all your devices**: start a song on another of your Siren devices and this PC stops and shows that song, and the other way round. “Back to what played here” in the device menu returns to your own song. The other devices need the new version too.
+- **Files on another device**: a shared playlist's song that is not on this PC is fetched and played from the device that has it. If that device is off, you are told which one it is.
+- **Songs picked on a remote**: pressing a song in a list sends the whole list to the device that plays. Play next and Add to queue go to that device's queue too.
+- **Where things scroll**: pages, song tables, the menu, the queue and the settings fade softly at their ends instead of being cut off.
+- **Right panel**: its button always opens it at the cover, and closing it closes the lyrics and the queue too.
+- **YouTube videos**: the picture no longer stops after about a minute.
+
 ## 27.0102.3
 
 - **A new look**: only the page is a sheet now. The menu, the play bar and the right panel stand right on the ground that takes the cover's colors.
