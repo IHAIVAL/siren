@@ -56,6 +56,9 @@ impl Shell for App {
 
     fn need_password(&self, _: &str, _: bool) {}
     fn stamp(&self, _: &str, _: i64) {}
+    fn stamp_of(&self, _: &str) -> i64 {
+        0
+    }
 
     fn run(&self, _: Lane, job: Job) {
         job();

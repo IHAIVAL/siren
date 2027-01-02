@@ -25,7 +25,8 @@ use siren_sync::playlists::{Now, Playlists};
 use siren_sync::sending::Sending;
 use siren_sync::servers::Server;
 use std::collections::{BTreeMap, VecDeque};
-use std::net::{Ipv4Addr, SocketAddr};
+use std::io::Read;
+use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering::*};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
@@ -4308,6 +4309,38 @@ fn an_address_typed_reaches_a_device_of_the_group_and_no_other() {
     pc.link().stop();
     pc.link().start();
     pc.until("there again", |d| d.link().now().peers.len() == 1);
+}
+
+/// Of two connections to one address only the one just typed tells what became of it: a device in reach hangs up on the
+/// older one once it is typed again.
+#[test]
+fn an_address_typed_again_is_not_given_up_for_the_connection_before() {
+    let w = Arc::<World>::default();
+    let pc = w.device("bbbbbbbb2", "PC");
+    pc.allowed.store(true, SeqCst);
+    pc.link().start();
+    let door = TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = door.local_addr().unwrap().to_string();
+    let typed = |d: &Device| d.link().now().typed;
+    let words = || {
+        for _ in 0..200 {
+            w.works();
+        }
+    };
+    let called = || {
+        assert!(pc.link().reach_at(&at));
+        let s: TcpStream = door.accept().unwrap().0;
+        s.set_nonblocking(true).unwrap();
+        // (its first word is here: the connection is one of the link's)
+        pc.until("a word", |_| (&s).read_exact(&mut [0]).is_ok());
+        s
+    };
+    let (first, second) = (called(), called());
+    drop(first);
+    words();
+    assert_eq!(typed(&pc), Typed::Trying);
+    drop(second);
+    pc.until("given up", |d| typed(d) == Typed::Failed);
 }
 
 /// 새 그룹 만들기: what the way out of the group is for a device that was lost.

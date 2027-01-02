@@ -500,8 +500,8 @@ struct Desk {
     off: Vec<String>,
     reach: reach::Reach,
     places: places::Places,
-    /// The address typed, until somebody there is known.
-    trying: Option<SocketAddr>,
+    /// The address typed, until somebody there is known, and the connection to it once there is one.
+    trying: Option<(SocketAddr, Option<Way>)>,
     typed_at: Typed,
     peers: Vec<Peer>,
     /// The Sirens whose playback changed since Spotify was asked about it.
@@ -1251,8 +1251,8 @@ impl Desk {
                 }
             }
             Due::NotThere => {
-                if let Some(to) = self.trying {
-                    self.try_failed(to);
+                if let Some((to, way)) = self.trying {
+                    self.try_failed(to, way);
                 }
             }
             Due::Tick => self.tick(),
@@ -1491,7 +1491,7 @@ impl Desk {
                         n.guests.remove(&way);
                         d.talk(|h, _| h.closed(way));
                         if let Some(to) = to {
-                            d.try_failed(to);
+                            d.try_failed(to, Some(way));
                         }
                     }
                 }

@@ -51,7 +51,8 @@ pub(crate) fn dial(to: SocketAddr) -> io::Result<TcpStream> {
 
 /// A port others can dial, until it is shut.
 pub(crate) struct Door {
-    listener: TcpListener,
+    /// Held while it is waited at; none once it is shut.
+    listener: Mutex<Option<TcpListener>>,
     pub port: u16,
     shut: AtomicBool,
     came: Arc<Mutex<Came>>,
@@ -136,7 +137,7 @@ impl Door {
         let listener = at(port).or_else(|_| at(0))?;
         let port = listener.local_addr()?.port();
         Ok(Arc::new(Self {
-            listener,
+            listener: Mutex::new(Some(listener)),
             port,
             shut: AtomicBool::new(false),
             came: Arc::default(),
@@ -145,8 +146,10 @@ impl Door {
 
     /// Waits for the next one who dials; None once it is shut.
     pub fn accept(&self) -> Option<(TcpStream, Guest)> {
+        let held = self.listener();
+        let listener = held.as_ref()?;
         loop {
-            let (s, from) = self.listener.accept().ok()?;
+            let (s, from) = listener.accept().ok()?;
             if self.shut.load(Acquire) {
                 return None;
             }
@@ -157,10 +160,18 @@ impl Door {
         }
     }
 
+    fn listener(&self) -> MutexGuard<'_, Option<TcpListener>> {
+        self.listener.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The port is free again when this returns.
     pub fn shut(&self) {
         if !self.shut.swap(true, AcqRel) {
-            // (nothing else wakes the thread that waits in it)
-            let _ = TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, self.port).into(), Duration::from_secs(1));
+            // (nothing else wakes the thread that waits in it; not woken, it is not waited for either)
+            let here = (Ipv4Addr::LOCALHOST, self.port).into();
+            if TcpStream::connect_timeout(&here, Duration::from_secs(1)).is_ok() {
+                *self.listener() = None;
+            }
         }
     }
 }
@@ -259,6 +270,20 @@ mod tests {
     use super::*;
 
     /// User's spec 01-02 §8.4.
+    /// The link switched off and on again: who knows the address finds it there.
+    #[test]
+    fn a_door_that_is_shut_gives_its_port_back_at_once() {
+        for _ in 0..200 {
+            let d = Door::open(0).unwrap();
+            let waits = d.clone();
+            let t = thread::spawn(move || while waits.accept().is_some() {});
+            thread::yield_now();
+            d.shut();
+            assert_eq!(Door::open(d.port).unwrap().port, d.port);
+            t.join().unwrap();
+        }
+    }
+
     #[test]
     fn the_door_takes_sixteen_strangers_and_no_more() {
         let came = Arc::default();

@@ -18,6 +18,7 @@ use super::scan::{Scanner, Tags};
 use super::songs::{self, Naming, Picture};
 use super::{Job, Runner, Teller, locked};
 use siren_play::song::PhoneSong;
+use siren_sync::after;
 use siren_sync::servers::{File, Index, Server};
 use siren_text::is_blank;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -75,6 +76,8 @@ pub trait Shell: OldText {
     fn needs_password(&self, id: &str) -> bool;
     fn need_password(&self, id: &str, need: bool);
     fn stamp(&self, id: &str, at: i64);
+    /// When it was last changed or taken away, on whichever device (0: nothing is known of it).
+    fn stamp_of(&self, id: &str) -> i64;
 
     fn run(&self, lane: Lane, job: Job);
     fn now(&self) -> i64;
@@ -423,7 +426,7 @@ impl Music {
             let _one = locked(&self.keeping);
             let saved = self.put(s, password, true);
             if saved {
-                self.shell.stamp(&s.id, self.shell.now());
+                self.shell.stamp(&s.id, self.changed_now(&s.id));
             }
             saved
         };
@@ -431,6 +434,11 @@ impl Music {
             self.shell.changed(&s.id);
         }
         saved
+    }
+
+    /// The time of a change made here.
+    fn changed_now(&self, id: &str) -> i64 {
+        after(self.shell.now(), self.shell.stamp_of(id))
     }
 
     /// A server from another of the user's devices: as it is there; this device's password and trusted certificate stay when
@@ -507,7 +515,7 @@ impl Music {
         {
             let _one = locked(&self.keeping);
             self.take(id);
-            self.shell.stamp(id, -self.shell.now());
+            self.shell.stamp(id, -self.changed_now(id));
         }
         self.shell.changed(id);
     }

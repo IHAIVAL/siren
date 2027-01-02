@@ -297,6 +297,8 @@ pub trait ServerShell: Send + Sync {
     fn needs_password(&self, id: String) -> bool;
     fn need_password(&self, id: String, need: bool);
     fn stamp(&self, id: String, at: i64);
+    /// 0: nothing is known of it.
+    fn stamp_of(&self, id: String) -> i64;
 
     fn run(&self, lane: ServerLane, job: Arc<ServerJob>);
     fn now(&self) -> i64;
@@ -357,6 +359,9 @@ impl Shell for App {
     }
     fn stamp(&self, id: &str, at: i64) {
         self.0.stamp(id.into(), at);
+    }
+    fn stamp_of(&self, id: &str) -> i64 {
+        self.0.stamp_of(id.into())
     }
     fn run(&self, lane: ServerLane, job: Job) {
         self.0.run(lane, Arc::new(ServerJob(Mutex::new(Some(job)))));
