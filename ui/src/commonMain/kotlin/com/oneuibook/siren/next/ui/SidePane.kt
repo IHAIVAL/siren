@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.ui
 import android.content.SharedPreferences
 import android.os.SystemClock
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -75,6 +76,7 @@ import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.Cards
 import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.LyricsLook
+import com.oneuibook.siren.next.layout.PaneStops
 import com.oneuibook.siren.next.layout.SplitShare
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.look.Moving
@@ -85,6 +87,7 @@ import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import com.oneuibook.siren.next.settings.LyricsPrefs
 import com.oneuibook.siren.next.state.PlayerState
 import kotlin.math.abs
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
 /**
@@ -121,8 +124,11 @@ internal object SidePane {
     private fun least(win: WindowSpec): Float = minOf(LEAST + SplitShare.BAND + Cards.side(win), first(win))
     /** The narrowest it gets, dp: a phone's lyrics still read well there. */
     private const val LEAST = 300f
-    /** Within this of [first] the finger is held there, dp. */
-    private const val CATCH = 10f
+
+    /** The shape of the tall clip the picture shows now ([SideNow]); NaN: none. The narrow stop is there then, the panel itself does not move for it. */
+    internal var clip by mutableFloatStateOf(Float.NaN)
+    /** What it takes at each width its edge catches on ([PaneStops]), dp: the picture's, and the gap and the room at its sides. */
+    fun stops(win: WindowSpec): List<Float> = (SplitShare.BAND + Cards.side(win)).let { round -> PaneStops.of(least(win) - round, most(win) - round, box(win).h, clip).map { it + round } }
 
     /** What the user made of it, a share of the window's width, on foldables and on tablets; NaN: nothing, [first]. */
     private val shares = arrayOf(mutableFloatStateOf(Float.NaN), mutableFloatStateOf(Float.NaN))
@@ -137,8 +143,10 @@ internal object SidePane {
     fun now(win: WindowSpec): Float = room(win) + drawn
     /** It is to take [to] dp; at [first] it is the window's own again. */
     fun make(win: WindowSpec, to: Float) { share(win).floatValue = if (abs(to - first(win)) < 0.5f) Float.NaN else to.coerceIn(least(win), most(win)) / win.w }
-    /** Where the finger at [to] has it. */
-    fun caught(win: WindowSpec, to: Float): Float = if (abs(to - first(win)) < CATCH) first(win) else to.coerceIn(least(win), most(win))
+    /** Where the finger at [to] has it, which took it from the stop [from] (NaN: from none of them). */
+    fun caught(win: WindowSpec, to: Float, from: Float = Float.NaN): Float = PaneStops.edge(stops(win), to, from).coerceIn(least(win), most(win))
+    /** Let go, its edge goes on by this, dp, to the stop it is near. */
+    private var on by mutableFloatStateOf(0f)
     const val FOLD_SHARE = 0.5f
     fun box(win: WindowSpec): LBox = LBox(win.w - room(win) + SplitShare.BAND, Cards.top(win), win.w - Cards.side(win), PlayBar.box(win).t)
 
@@ -162,7 +170,7 @@ internal object SidePane {
         remember(motion) {
             motion.asideWas(kept.getBoolean(PREF_OPEN, false), SideTab.entries.firstOrNull { it.name == kept.getString(PREF_TAB, null) } ?: SideTab.NOW)
             for ((i, s) in shares.withIndex()) s.floatValue = kept.getFloat(PREF_SHARES[i], Float.NaN)
-            drawn = 0f; held = false
+            drawn = 0f; held = false; on = 0f
             motion.asideKept = { open, tab -> kept.edit().putBoolean(PREF_OPEN, open).putString(PREF_TAB, tab.name).apply() }
         }
         SideEffect { motion.asideFits = fits }
@@ -173,9 +181,13 @@ internal object SidePane {
         val way = remember(motion, win) { Way(Snapshot.withoutReadObservation { motion.aside.value >= 1f }) { now(win) * motion.aside.value } }
         LaunchedEffect(way) { snapshotFlow { motion.aside.let { it.value >= 1f && it.targetValue >= 1f } }.collect { way.narrow = it } }
         LaunchedEffect(way) {
-            // (let go: its edge stays where the finger left it)
-            snapshotFlow { held }.collect { held ->
-                if (held || drawn == 0f) return@collect
+            // (let go: its edge stays where the finger left it, or goes on to the stop it is near)
+            on = 0f
+            snapshotFlow { held }.collectLatest { held ->
+                if (held) return@collectLatest
+                if (abs(on) > 0.5f) animate(drawn, drawn + on, animationSpec = tween(REST_MS)) { v, _ -> drawn = v } else drawn += on
+                on = 0f
+                if (drawn == 0f) return@collectLatest
                 Snapshot.withMutableSnapshot { make(win, room(win) + drawn); drawn = 0f }
                 kept.edit().let { e -> for ((i, s) in shares.withIndex()) if (s.floatValue.isNaN()) e.remove(PREF_SHARES[i]) else e.putFloat(PREF_SHARES[i], s.floatValue); e }.apply()
             }
@@ -183,6 +195,7 @@ internal object SidePane {
         return way
     }
     private const val BEGINS_MS = 3000L
+    private const val REST_MS = 120
 
     @Composable
     operator fun invoke(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions) {
@@ -208,12 +221,15 @@ internal object SidePane {
             layout(c.maxWidth, c.maxHeight) { p.placeWithLayer(((win.w - now(win) + (SplitShare.BAND - Layout.HANDLE_W) / 2f) * density).roundToInt(), ((b.cy - GRIP_H / 2f) * density).roundToInt()) {
                 alpha = motion.aside.value.coerceIn(0f, 1f); translationX = (1f - motion.aside.value) * now(win) * density } }
         }.testTag(TAG_GRIP).pointerInput(win) {
-            var at = 0f
-            detectHorizontalDragGestures(onDragStart = { at = now(win); held = true }, onDragEnd = { held = false }, onDragCancel = { held = false }) { ch, d ->
+            var at = 0f; var from = Float.NaN
+            fun end() { on = PaneStops.rest(stops(win), at)?.let { it - now(win) } ?: 0f; held = false }
+            detectHorizontalDragGestures(onDragStart = { at = now(win); on = 0f; from = stops(win).firstOrNull { abs(it - at) < 0.5f } ?: Float.NaN; held = true }, onDragEnd = ::end, onDragCancel = ::end) { ch, d ->
                 ch.consume()
                 at -= d / density
-                val to = caught(win, at)
-                if (to == first(win) && now(win) != to) Haptics.play(view, Haptics.Kind.SNAP)
+                val stops = stops(win)
+                if (!from.isNaN() && PaneStops.away(stops, from, at)) from = Float.NaN
+                val to = caught(win, at, from)
+                if (abs(now(win) - to) > 0.01f && stops.any { abs(it - to) < 0.01f }) Haptics.play(view, Haptics.Kind.STOP)
                 drawn = to - room(win)
             }
         }, contentAlignment = Alignment.Center) { GripPill({ k }, parked = false, light = light) }
@@ -242,9 +258,11 @@ internal object SidePane {
         // (under the player standing open it stays made, for the way back)
         val seen = remember(motion) { { motion.open.value < 1f && (motion.aside.value > 0f || motion.aside.targetValue > 0f) } }
         val s by app.store.state.collectWhileSeen(seen)
+        // (its width and what the finger adds to it are read at one place: as it is let go the one takes the other over, and told a frame apart it was for that frame as wide as before the pull)
         val place = Modifier.layout { m, c ->
-            val p = m.measure(Constraints.fixed((b.w + drawn).dp.roundToPx(), b.h.dp.roundToPx()))
-            layout(c.maxWidth, c.maxHeight) { p.placeWithLayer((b.l - drawn).dp.roundToPx(), b.t.dp.roundToPx()) { translationX = (1f - motion.aside.value) * now(win) * density } }
+            val on = box(win)
+            val p = m.measure(Constraints.fixed((on.w + drawn).dp.roundToPx(), on.h.dp.roundToPx()))
+            layout(c.maxWidth, c.maxHeight) { p.placeWithLayer((on.l - drawn).dp.roundToPx(), on.t.dp.roundToPx()) { translationX = (1f - motion.aside.value) * now(win) * density } }
         }
         // (a clip there rests under the player, whose own one plays then)
         val covered = remember(motion) { { motion.open.value > 0f || motion.open.targetValue > 0f } }
@@ -316,7 +334,8 @@ internal object SidePane {
         Box(Modifier.fillMaxSize().clip(form).background(Color(TintConfig.DEFAULT.color))) {
             StageBack(art, dark = dark)
             // (under the finger they stay as they are broken, in its middle and dimmed, and are broken anew once it is let go)
-            val dim by animateFloatAsState(if (held) 0.35f else 1f, tween(SWAP_MS / 2), label = "sideDim")
+            val moves by live(remember { { held || on != 0f } })
+            val dim by animateFloatAsState(if (moves) 0.35f else 1f, tween(SWAP_MS / 2), label = "sideDim")
             CompositionLocalProvider(LocalInk provides Color.White) {
                 Box(Modifier.layout { m, c ->
                     val p = m.measure(Constraints.fixed(box(win).w.dp.roundToPx(), c.maxHeight))
