@@ -2060,13 +2060,13 @@ private fun Modifier.underWhole(there: Boolean, kept: () -> Boolean): Modifier =
 /** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ (⋮ is the player's own); those two go to their pages, a tap beside them closes the lyrics. */
 @Composable
 private fun Header(m: Modifier, title: String, artist: String, actions: PlateauActions, onTap: () -> Unit) {
-    Row(m.tap(onTap), verticalAlignment = Alignment.CenterVertically) {
+    Row(m.tap(Mark.PLAYER, stringResource(R.string.close), onTap), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             // (old: the cover page's title and artist at 0.75: 24 → 18sp, 16.5 → 12.4sp)
             // (HEADER_TOUCH more room for a finger over the one and under the other: their middle stays)
             val album = stringResource(R.string.go_album); val by = stringResource(R.string.go_artist)
-            BasicText(title, Modifier.tap { actions.album(onTap) }.semantics { onClick(album) { actions.album(onTap); true } }.padding(top = HEADER_TOUCH.dp, end = HEADER_TOUCH.dp), style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(artist, Modifier.tap { actions.artist(onTap) }.semantics { onClick(by) { actions.artist(onTap); true } }.padding(bottom = HEADER_TOUCH.dp, end = HEADER_TOUCH.dp), style = TextStyle(color = Color.White.copy(alpha = 0.7f), fontSize = 12.4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(title, Modifier.semantics { onClick(album) { actions.album(onTap); true } }.tap { actions.album(onTap) }.padding(top = HEADER_TOUCH.dp, end = HEADER_TOUCH.dp), style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(artist, Modifier.semantics { onClick(by) { actions.artist(onTap); true } }.tap { actions.artist(onTap) }.padding(bottom = HEADER_TOUCH.dp, end = HEADER_TOUCH.dp), style = TextStyle(color = Color.White.copy(alpha = 0.7f), fontSize = 12.4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // (＋ only: the player's one ⋮ has come down beside it, see PlayerLayout.oneColumn)
         GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(40.dp).menuAnchor("plus_h").tap(Mark.PLAYER, stringResource(R.string.a11y_add)) { actions.add() }.padding(10.dp))

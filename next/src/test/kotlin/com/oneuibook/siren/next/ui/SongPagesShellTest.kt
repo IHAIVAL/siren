@@ -136,6 +136,13 @@ class SongPagesShellTest : TabletRig() {
             val n = all(tagged(PlayBar.TAG).single()).filter { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == s } == true }.single()
             assertEquals(str(says), n.config.getOrNull(SemanticsActions.OnClick)?.label)
         }
+        // (the lyrics' head of a phone too)
+        becomes(null, 411f to 891f); device("phone", 891f, 411f); resize(411f, 891f); at(1f, lyrics = 1f); settle(900)
+        for ((s, says) in listOf(title to R.string.go_album, singer to R.string.go_artist)) {
+            val n = nodes().filter { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == s } == true }
+            assertTrue("$s: ${n.size}", n.size >= 2)
+            for (one in n) assertEquals(str(says), one.config.getOrNull(SemanticsActions.OnClick)?.label)
+        }
         done()
     }
 

@@ -140,6 +140,21 @@ class PlayBarShellTest : TabletRig() {
         done()
     }
 
+    /** A finger that slides along it has pressed nothing, neither on the title's letters nor beside them. */
+    @Test fun aSlideAlongItIsNoTap() {
+        tablet(); at(0f)
+        val art = PlayBar.spot(spec()).art; val left = art.r + PlateauRows.LINE_COVER_GAP
+        val names = PlayBar.box(spec()).t + PlateauRows.LINE_ROW + (if (PlayBar.form(spec()).line == PlateauRows.Line.SHORT) PlateauRows.WIDE_DOWN else 0f) - 10f
+        val end = button(R.string.a11y_shuffle).l - 20f
+        for ((from, to) in listOf(left + 4f to left + 44f, end to end - 60f, end to left + 4f)) {
+            drag(from, names, to, names, steps = 8); settle(900)
+            assertEquals("$from to $to", null, motion.asideOpen)
+            assertEquals("no page", emptyList<Any>(), m.stack().toList())
+            assertEquals("the player stays down", 0f, motion.open.value, 0f)
+        }
+        done()
+    }
+
     /** Its cover is the player's own, the one the user may have put in the place of the song's, not the list's picture of it. */
     @Test fun itsCoverIsThePlayers() {
         tablet(); at(0f)

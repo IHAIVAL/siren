@@ -187,6 +187,12 @@ class AccessKeysTest : AccessRig() {
         assertTrue("the player's only: $all", all.none { "bar_part" in it || "recent" in it } && all.any { "일시정지" in it } && all.any { "재생 위치" in it })
         key(KeyEvent.KEYCODE_ESCAPE); settle(1500)
         assertEquals("Esc shuts it", 0f, motion.open.value)
+        // (the title and the artist too: Enter goes to their pages, and the player makes room)
+        until(KeyEvent.KEYCODE_TAB, 80) { "플레이<bar_part>" in it }
+        key(KeyEvent.KEYCODE_ENTER); settle(1500)
+        until(KeyEvent.KEYCODE_TAB) { it.startsWith("IVE<") }
+        key(KeyEvent.KEYCODE_ENTER); settle(1500)
+        assertEquals("to the artist's page", 1, m.stack().size); assertEquals(0f, motion.open.value)
     }
 
     /** Every card of every row on home, one Tab a card: no key is thrown away as a row goes on, and no card is passed over. */
