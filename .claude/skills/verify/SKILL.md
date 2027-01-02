@@ -48,10 +48,10 @@ BEH_TABLET=panes ./gradlew :next:behaviourDebugUnitTest --tests '*.ui.BehaviourT
 
 1. `next/VERSION`에 넘길 날의 날짜와 그날의 순번을 적습니다(`26.1227.1`, 한국 시간. 규칙은 `docs/VERSIONING.md`, 12-27부터). 자정을 넘기면 다시 적습니다.
 2. 테스트 빌드는 **한 번에 하나**입니다. 만들고 있는 다른 빌드가 있으면 거기에 합칩니다(12-23).
-3. `next.yml`을 그 브랜치에서 수동 실행합니다(`main`에 올리면 저절로 돎). 폰과 워치 APK가 같은 실행에서 나옵니다. APK(`apk`), 단위 테스트(`unit`), 동작 테스트(`behaviour`)는 나란히 도는 세 작업이라 APK가 먼저 올라옵니다. **같은 코드에서 테스트가 통과한 뒤에만** 넘깁니다(12-25).
+3. `next.yml`을 그 브랜치에서 수동 실행합니다(`main`에 올리면 저절로 돎). 폰과 워치 APK가 같은 실행에서 나옵니다. APK(`apk`), 단위 테스트(`unit`), 동작 테스트 절반씩(`behaviour-1`, `behaviour-2`, `-PsirenBehaviourHalf`)은 나란히 도는 네 작업이라 APK가 먼저 올라옵니다. **같은 코드에서 테스트가 통과한 뒤에만** 넘깁니다(12-25).
 4. 끝나면 알림에서 봅니다.
    - `next unit tests: N run, 0 failed`
-   - `next behaviour tests: N run, 0 failed; checks: N passed`. 실패는 까닭과 함께 오류 줄로 따로 나옵니다(2027-01-02부터).
+   - `next behaviour-1 tests: N run, 0 failed; checks: N passed`, `behaviour-2`도 같은 줄. 실패는 까닭과 함께 오류 줄로 따로 나옵니다(2027-01-02부터).
    - 작업이 "lost communication"으로 끝나면 결과가 없는 것입니다. 통과한 것으로 치지 않고 그 작업만 다시 돌립니다.
    - 라이브러리 서버가 429로 거절하면 작업이 2~10분씩 쉬며 다섯 번까지 스스로 다시 합니다(2027-01-02부터).
    - `test build signer SHA-256` 이 `next-release.yml`의 `RELEASE_CERT_SHA256`과 같은지. 다르면 폰이 업데이트를 거절합니다(12-20).
