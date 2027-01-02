@@ -616,10 +616,16 @@ private fun NavBar(m: BrowseModel) {
         Toggle(BIcon.LIST, stringResource(R.string.nav_names), Looks.navNames) { Looks.set(m.prefs, Looks.NAV_NAMES, it) }
     }
     Caption(stringResource(R.string.nav_collapse_note))
-    // (user 12-28 14:10 KST "활성화는 토글로": asked where there is such a screen)
-    if (LocalPreviewHost.current?.win?.let(com.oneuibook.siren.next.layout.LibraryColumn::offered) == true) {
-        Group(null) { Toggle(BIcon.COLUMN, stringResource(R.string.fold_column), Looks.foldColumn) { Looks.set(m.prefs, Looks.FOLD_COLUMN, it) } }
-        Caption(stringResource(R.string.fold_column_note))
+    // (user 2027-01-02 "cider처럼 pc보기를 끄기 오토 강제로 설정할수 있게": asked where a window can have it)
+    LocalPreviewHost.current?.win?.takeIf(com.oneuibook.siren.next.layout.LibraryColumn::offered)?.let { win ->
+        Group(stringResource(R.string.pc_view)) {
+            listOf(R.string.pc_view_off, R.string.pc_view_auto, R.string.pc_view_always).forEachIndexed { i, name ->
+                if (i > 0) GroupSeparator()
+                val v = com.oneuibook.siren.next.layout.PcView.entries[i]
+                Option(stringResource(name), Looks.pcView(win.displayLong, win.displayShort) == v) { Looks.setPcView(m.prefs, v) }
+            }
+        }
+        Caption(stringResource(R.string.pc_view_note))
     }
     Group(stringResource(R.string.nav_side)) {
         Option(stringResource(R.string.nav_side_left), left) { nav.setSearchLeft(true) }

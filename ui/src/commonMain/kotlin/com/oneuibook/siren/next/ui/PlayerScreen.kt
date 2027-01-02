@@ -520,7 +520,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         // the player's pane: everything in it is clipped to it, the mirror included
         // the song info comes up by a swipe where the player is one column (the split's pane beside the pages too: old
         // fullBleed side, b30 "곡 정보 안나온다고", diff item 34); elsewhere the strip brings it
-        val oneCol = !kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE && kind != WindowKind.TABLET_WIDE
+        val oneCol = WindowKind.oneColumn(win)
         val swipeUp = { oneCol || (kind.split && motion.expand.value <= 0.001f) }
         // (the app's theme, Settings > theme over the system's: old Ui.dark. The stage's background is made for it; Ally QA
         // 12-06, light theme: Next drew the dark one, browner and darker under the strip than old)

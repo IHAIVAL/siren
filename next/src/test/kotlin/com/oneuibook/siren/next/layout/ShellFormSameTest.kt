@@ -34,9 +34,9 @@ class ShellFormSameTest {
     /** Every window of every display, as it is by its size and as it is held in the margins of its borders; the phone app's and the PC's. */
     @Test fun theTableSaysWhatTheRulesSaid() {
         val sizes = ((320..1500 step 20) + listOf(479, 481, 599, 601, 699, 701, 839, 841, 1199, 1201)).map { it.toFloat() }
-        val displays = listOf(Triple(1400f, 876f, false), Triple(1100f, 900f, false), Triple(1100f, 900f, true), Triple(891f, 411f, false))
-        for ((long, short, switch) in displays) for (i in listOf(Insets(0f, 0f), Insets(30f, 24f))) for (w in sizes) for (h in sizes) {
-            val win = WindowSpec(w, h, i, long, short, sideForms = true, columnInMedium = LibraryColumn.wanted(long, short, switch))
+        val displays = listOf(Triple(1400f, 876f, PcView.AUTO), Triple(1400f, 876f, PcView.OFF), Triple(1400f, 876f, PcView.ALWAYS), Triple(1100f, 900f, PcView.OFF), Triple(1100f, 900f, PcView.AUTO), Triple(891f, 411f, PcView.AUTO))
+        for ((long, short, view) in displays) for (i in listOf(Insets(0f, 0f), Insets(30f, 24f))) for (w in sizes) for (h in sizes) {
+            val win = WindowSpec(w, h, i, long, short, sideForms = true, pcView = view)
             same(win); same(win.copy(sideForms = false))
             val m = WindowKind.MARGIN - 1f
             for (was in listOf(w - m to h, w + m to h, w to h - m, w to h + m)) same(WindowKind.settled(win, WindowKind.Held(WindowKind.settled(win.copy(w = was.first, h = was.second), null))))

@@ -7,8 +7,8 @@ import org.junit.Test
 
 /** docs/DESIGN.md §9 "창이 바뀔 때": what a window is, decided in one place ([WindowKind.settled]), with a margin at every border it is drawn along. */
 class SettledKindTest {
-    private fun tablet(w: Float, h: Float) = WindowSpec(w, h, displayLong = 1400f, displayShort = 876f, sideForms = true, columnInMedium = LibraryColumn.wanted(1400f, 876f, false))
-    private fun fold(w: Float, h: Float, on: Boolean = false) = WindowSpec(w, h, displayLong = 1100f, displayShort = 900f, sideForms = true, columnInMedium = LibraryColumn.wanted(1100f, 900f, on))
+    private fun tablet(w: Float, h: Float) = WindowSpec(w, h, displayLong = 1400f, displayShort = 876f, sideForms = true)
+    private fun fold(w: Float, h: Float, on: Boolean = false) = WindowSpec(w, h, displayLong = 1100f, displayShort = 900f, sideForms = true, pcView = if (on) PcView.AUTO else PcView.OFF)
     private fun held(win: WindowSpec) = WindowKind.Held(win)
     /** What a window is: its kind, and how its column stands. */
     private fun what(win: WindowSpec) = "${WindowKind.of(win)}" + if (LibraryColumn.leaves(win)) ", a rail" else ""
@@ -42,19 +42,37 @@ class SettledKindTest {
         along("the tablet's, low", 480f) { tablet(1400f, it) }
     }
 
+    /** PC 보기 (user 2027-01-02 "끄기 오토 강제"): never; by the window; or wherever there is room for it, 670dp wide and as high as a wide window. */
+    @Test fun whereTheUserWantsIt() {
+        for (w in 320..1500 step 10) for (h in 320..1500 step 10) for (v in listOf(tablet(w.toFloat(), h.toFloat()), fold(w.toFloat(), h.toFloat(), true))) {
+            val at = "$w x $h"; fun has(view: PcView) = WindowKind.of(v.copy(pcView = view)) == WindowKind.TABLET_WIDE
+            assertFalse(at, has(PcView.OFF)); assertEquals(at, Classic.splitWindow(v.w, v.h) && (w >= 1200 || w > h && w >= 840), has(PcView.AUTO)); assertEquals(at, w >= 670 && h >= 480, has(PcView.ALWAYS))
+            // (without it a window is what it is on any device, and the player over one held upright is the same with it)
+            val off = v.copy(pcView = PcView.OFF); val always = v.copy(pcView = PcView.ALWAYS)
+            if (has(PcView.ALWAYS) && !Classic.splitWindow(v.w, v.h)) { assertEquals(at, WindowKind.of(off), WindowKind.whole(always)); assertEquals(at, WindowKind.oneColumn(off), WindowKind.oneColumn(always)) }
+            if (has(PcView.AUTO)) assertEquals(at, what(v), what(always))
+        }
+        // (the user's devices, always: unfolded and a tablet, either way; a phone and a folded one never)
+        for ((a, b) in listOf(707f to 823f, 750f to 872f, 704f to 933f, 800f to 1280f, 779f to 1244f)) for ((w, h) in listOf(a to b, b to a)) assertTrue("$w x $h", LibraryColumn.has(WindowSpec(w, h, displayLong = b, displayShort = a, sideForms = true, pcView = PcView.ALWAYS)))
+        for ((a, b) in listOf(369f to 905f, 475f to 751f, 411f to 891f)) for ((w, h) in listOf(a to b, b to a)) assertFalse("$w x $h", LibraryColumn.has(WindowSpec(w, h, displayLong = b, displayShort = a, sideForms = true, pcView = PcView.ALWAYS)))
+        // (another app beside it, and the whole of the screen again: what it was, not held as the tabs it had meanwhile)
+        for ((w, h) in listOf(704f to 933f, 707f to 823f)) { val v = WindowSpec(w, h, displayLong = h, displayShort = w, sideForms = true, pcView = PcView.ALWAYS)
+            val half = WindowKind.settled(v.copy(h = 440f), held(WindowKind.settled(v, null))); assertFalse(LibraryColumn.on(WindowKind.of(half))); assertTrue("$w x $h", LibraryColumn.on(WindowKind.of(WindowKind.settled(v, held(half))))) }
+    }
+
     /** The play bar's two forms (user 2027-01-02 "그거 규칙을 정해봐"): by the window's width alone, 1000dp, on any device, with the same margin; where there is no such bar it is neither. */
     @Test fun thePlayBarsFormGoesByTheWidthAlone() {
         for (at in listOf<(Float) -> WindowSpec>({ tablet(it, 876f) }, { tablet(it, 600f) }, { fold(it, 704f, true) })) {
-            fun wide(win: WindowSpec) = com.oneuibook.siren.next.ui.PlayBar.form(win).wide
+            fun wide(win: WindowSpec) = com.oneuibook.siren.next.ui.PlayBar.form(win).line == PlateauRows.Line.SHORT
             assertFalse(wide(WindowKind.settled(at(999f), null))); assertTrue(wide(WindowKind.settled(at(1000f), null))); assertFalse(wide(at(999f))); assertTrue(wide(at(1000f)))
             val there = steps(940, 1060); fun along(l: List<Float>): List<Boolean> { var h: WindowKind.Held? = null; return l.map { w -> WindowKind.settled(at(w), h).also { h = WindowKind.Held(it) }.let(::wide) } }
             val up = along(there); val down = along(there.reversed())
             assertEquals(1, up.zipWithNext().count { (a, b) -> a != b }); assertEquals(1, down.zipWithNext().count { (a, b) -> a != b })
             assertEquals("up", 1000f + WindowKind.MARGIN, there[up.indexOf(true)], 1f); assertEquals("down", 1000f - WindowKind.MARGIN, there.reversed()[down.indexOf(false)], 1f)
             // (asked again by what is laid out, it is what was decided)
-            val held = WindowKind.settled(at(985f), held(WindowKind.settled(at(1010f), null))); assertTrue(wide(held)); assertEquals(true, held.lineWide); assertEquals(com.oneuibook.siren.next.ui.PlayBar.spot(at(1000f)).lift, com.oneuibook.siren.next.ui.PlayBar.spot(held).lift, 0f)
+            val held = WindowKind.settled(at(985f), held(WindowKind.settled(at(1010f), null))); assertTrue(wide(held)); assertEquals(PlateauRows.Line.SHORT, held.line); assertEquals(com.oneuibook.siren.next.ui.PlayBar.spot(at(1000f)).lift, com.oneuibook.siren.next.ui.PlayBar.spot(held).lift, 0f)
         }
-        assertEquals("no such bar", false, WindowKind.settled(fold(1050f, 704f), null).lineWide)
+        assertEquals("no such bar", null, WindowKind.settled(fold(1050f, 704f), null).line)
     }
 
     /** (the probe's: 1150 → 1250 → 1150 dp) */
@@ -92,8 +110,8 @@ class SettledKindTest {
 
     /** The windows of the user's devices are far enough from every border that none of them is ever held as another, whatever it was before. */
     @Test fun theDevicesAreWhatTheyWere() {
-        for ((a, b) in listOf(369f to 905f, 707f to 823f, 750f to 872f, 475f to 751f, 704f to 933f, 411f to 891f)) for (on in listOf(false, true)) for ((w, h) in listOf(a to b, b to a)) {
-            val v = WindowSpec(w, h, displayLong = b, displayShort = a, sideForms = true, columnInMedium = on)
+        for ((a, b) in listOf(369f to 905f, 707f to 823f, 750f to 872f, 475f to 751f, 704f to 933f, 411f to 891f)) for (on in PcView.entries) for ((w, h) in listOf(a to b, b to a)) {
+            val v = WindowSpec(w, h, displayLong = b, displayShort = a, sideForms = true, pcView = on)
             assertEquals("$w x $h", what(v), now(v, WindowKind.Held(v.copy(w = h, h = w))))
         }
     }
@@ -118,7 +136,7 @@ class SettledKindTest {
         assertEquals(933f to 704f, WindowKind.display(933f, 704f, 751f to 475f)); assertEquals(905f to 707f, WindowKind.display(823f, 707f, 905f to 369f))
         assertEquals(1400f to 876f, WindowKind.display(1100f, 876f, 1400f to 876f)); assertEquals(933f to 704f, WindowKind.display(704.4f, 933.3f, 933f to 704f))
         // (whose display asks the user for it, and whose has it anyway)
-        assertTrue(LibraryColumn.wanted(1400f, 876f, false)); assertFalse(LibraryColumn.wanted(873f, 750f, false)); assertTrue(LibraryColumn.wanted(873f, 750f, true))
+        assertEquals(PcView.AUTO, PcView.before(1400f, 876f)); assertEquals(PcView.OFF, PcView.before(873f, 750f)); assertEquals("a desktop's screen", PcView.AUTO, PcView.before(1200f, 900f))
     }
 
     /** What is asked of a held window goes by what it is held as, not by its width again. */

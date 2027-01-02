@@ -255,6 +255,9 @@ object AlbumHead {
         }
     }
 
+    /** They keep as far from a narrow page's edges as its rows do, dp. */
+    private const val BUTTONS_IN = 16
+
     /**
      * Shuffle · play · ＋ (the ＋ puts the songs in a shared playlist, the page's old ⋯), squircles like the artist page's:
      * [BUTTONS_W] together, or as wide as they are told to be, play giving way or filling up; [gap] dp between them.
@@ -281,7 +284,7 @@ object AlbumHead {
         }) { ms, c ->
             val one = 52.dp.roundToPx()
             val g = gap().dp.roundToPx()
-            val w = if (c.hasFixedWidth) c.maxWidth else minOf(2 * one + 2 * g + 176.dp.roundToPx(), c.maxWidth)
+            val w = if (c.hasFixedWidth) c.maxWidth else minOf(2 * one + 2 * g + 176.dp.roundToPx(), c.maxWidth - 2 * BUTTONS_IN.dp.roundToPx())
             val end = if (ms.size > 2) one + g else ((one + g) * slot()).roundToInt()
             val play = (w - one - g - end).coerceAtLeast(0)
             val s = ms[0].measure(Constraints.fixed(one, one))

@@ -11,9 +11,11 @@ import org.junit.Test
 class HeldKindSafeTest {
     private val inset = Insets(top = 24f, bottom = 15f, gesture = 24f)
     private fun on(w: Float, h: Float, which: Int) = when (which) {
-        0 -> WindowSpec(w, h, inset, 1400f, 876f, 2f, sideForms = true, columnInMedium = true)
-        1 -> WindowSpec(w, h, inset, 1100f, 900f, 2f, sideForms = true)
-        else -> WindowSpec(w, h, inset, 1100f, 900f, 2f, sideForms = true, columnInMedium = true)
+        0 -> WindowSpec(w, h, inset, 1400f, 876f, 2f, sideForms = true)
+        1 -> WindowSpec(w, h, inset, 1100f, 900f, 2f, sideForms = true, pcView = PcView.OFF)
+        2 -> WindowSpec(w, h, inset, 1100f, 900f, 2f, sideForms = true)
+        3 -> WindowSpec(w, h, inset, 1400f, 876f, 2f, sideForms = true, pcView = PcView.OFF)
+        else -> WindowSpec(w, h, inset, 1100f, 900f, 2f, sideForms = true, pcView = PcView.ALWAYS)
     }
 
     /** What is wrong with the window [win] as it is decided: which box, and how. */
@@ -53,7 +55,7 @@ class HeldKindSafeTest {
     @Test fun nothingIsBrokenInTheMargin() {
         val m = WindowKind.MARGIN; val bad = LinkedHashMap<String, MutableList<String>>(); var held = 0
         val known = HashMap<WindowSpec, Set<String>>()
-        for (which in 0..2) for (wi in 320..1500 step 12) for (hi in 320..1500 step 12) {
+        for (which in 0..4) for (wi in 320..1500 step 12) for (hi in 320..1500 step 12) {
             val win = on(wi.toFloat(), hi.toFloat(), which); val now = name(win); val done = HashSet<String>()
             for (dw in listOf(-m, 0f, m)) for (dh in listOf(-m, 0f, m)) {
                 val from = win.copy(w = win.w + dw, h = win.h + dh); val was = name(from); val stays = WindowKind.settled(win, WindowKind.Held(from))

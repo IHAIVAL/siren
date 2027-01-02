@@ -466,11 +466,11 @@ class PlateauRowsTest {
      * at the right over, the seek bar round ⏯'s middle and the volume under, as thick; the names round the cover's middle, before the time played.
      */
     @Test fun theOneRowOfAWideWindow() {
-        assertTrue("no fold's", listOf(840f, 873f, 933f, 999f).none(PlateauRows::lineWide)); assertTrue(PlateauRows.lineWide(1000f))
+        assertTrue("no fold's", listOf(822f, 840f, 873f, 933f, 999f).all { PlateauRows.lineOf(it) == PlateauRows.Line.LONG }); assertEquals(PlateauRows.Line.SHORT, PlateauRows.lineOf(1000f))
         // (976: the narrowest it is held on to, [WindowKind.settled])
         for (window in listOf(976f, 1000f, 1100f, 1200f, 1244f, 1280f, 1400f, 1920f)) for (times in listOf(27f, 34f, 48f)) {
             val w = window - 2f * com.oneuibook.siren.next.ui.PlayBar.SIDE
-            val form = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times, wide = true); val r = PlateauRows.of(w, 0f, form)
+            val form = PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times, line = PlateauRows.Line.SHORT); val r = PlateauRows.of(w, 0f, form)
             val what = "$window, times $times"
             fun b(p: Part) = r[p].box
             val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE); val names = listOf(Part.TITLE, Part.ARTIST, Part.QUALITY)
@@ -491,6 +491,35 @@ class PlateauRowsTest {
             val top = b(Part.TITLE).cy - 0.37f * r[Part.TITLE].sp; val foot = b(Part.QUALITY).cy + 0.342f * r[Part.QUALITY].sp
             assertEquals("$what: the names $top..$foot", b(Part.COVER).cy, (top + foot) / 2f, 1f)
             assertTrue("$what: the title ${b(Part.TITLE).w}", b(Part.TITLE).w >= if (window >= 1000f) 230f else 200f)
+        }
+    }
+
+    /**
+     * With the PC view on always (user 2027-01-02, "pc보기를 끄기 오토 강제로 설정할수 있게 하자고") the row stands in windows with no room for the five beside ＋ ⋮ and the rest: a foldable
+     * held upright (704 and 750dp), a tablet so (779), 670 the narrowest of all. The five stand under those, the volume goes, and the seek bar is the long one.
+     */
+    @Test fun theOneRowOfANarrowWindow() {
+        assertTrue(listOf(670f, 704f, 750f, 779f, 821f).all { PlateauRows.lineOf(it) == PlateauRows.Line.TIGHT })
+        // (646 and 846: as far as it is held on to)
+        for (window in listOf(646f, 670f, 704f, 750f, 779f, 821f, 846f)) for (times in listOf(27f, 34f, 48f)) {
+            val w = window - 2f * com.oneuibook.siren.next.ui.PlayBar.SIDE
+            val r = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H, times = times, line = PlateauRows.Line.TIGHT))
+            val what = "$window, times $times"
+            fun b(p: Part) = r[p].box
+            val keys = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT); val own = listOf(Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE); val names = listOf(Part.TITLE, Part.ARTIST, Part.QUALITY)
+            for (row in names.flatMap { listOf(listOf(Part.COVER, it) + own, listOf(Part.COVER, it) + keys) } + listOf(listOf(Part.COVER, Part.ELAPSED, Part.BAR, Part.REMAIN)))
+                for ((x, y) in row.zipWithNext()) assertTrue("$what: $x ${b(x)} then $y ${b(y)}", b(x).r <= b(y).l + 0.01f)
+            for (p in Part.entries.filter { r[it].alpha > 0f }) b(p).let { assertTrue("$what: $p $it", it.l >= 0f && it.r <= w && it.t >= 0f && it.b <= PlateauRows.LINE_H) }
+            assertEquals("$what: no volume", 0f, r[Part.VOLUME].alpha, 0f)
+            for (p in keys + own) assertTrue("$what: a finger on $p ${b(p)}", b(p).w >= 47.99f && b(p).h >= 47.99f)
+            // (each of the five under one of the others, as large as in the other forms; where a finger's room round them ends, what is drawn over and under them is clear)
+            for ((x, y) in own.zip(keys)) assertEquals("$what: $y under $x", b(x).cx, b(y).cx, 0.01f)
+            assertEquals("$what: the length under the output", b(Part.DEVICE).cx, b(Part.REMAIN).cx, 0.01f)
+            assertTrue("$what: ${keys.map { r[it].sp }}", r[Part.PLAY].sp >= 46f && r[Part.NEXT].sp >= 32f && r[Part.REPEAT].sp >= 22f)
+            for (p in own) assertTrue("$what: $p clear of the five", b(p).cy + 0.4f * r[p].sp <= b(Part.PLAY).t)
+            assertTrue("$what: the bar clear of them", b(Part.PLAY).b <= b(Part.BAR).cy - PlateauRows.LINE_THICK / 2f)
+            assertTrue("$what: the names ${b(Part.TITLE).w}", b(Part.TITLE).w >= if (window >= 670f) 230f else 200f)
+            assertTrue("$what: the bar ${b(Part.BAR).w}", b(Part.BAR).w >= 400f)
         }
     }
 }

@@ -47,7 +47,7 @@ object PlateauRows {
     data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false,
                     val bare: Boolean = false, val spread: Boolean = false, val volume: Boolean = false, val on: On? = null,
                     /** The one row's: the room of each of its two times, dp: they are never cut. */ val times: Float = LINE_TIMES,
-                    /** And that it is the one in two lines with the short seek bar ([lineWide]). */ val wide: Boolean = false) {
+                    /** And which of its three forms it has ([lineOf]). */ val line: Line = Line.LONG) {
         /** This card on its way to another one, [k] of it: a tablet's pane between its two forms, itself going to the full window. */
         data class On(val to: Form, val k: Float)
         /** Its rows, or the ones between the two it is between, by [rows]. */
@@ -182,10 +182,10 @@ object PlateauRows {
             put(p, Box.square(c - i * LINE_STEP - t / 2f, LINE_ROW - t / 2f, t), sp = LINE_GLYPH)
         // (lower than its line by [LINE_VOLUME_UP], clear of the buttons' room over it)
         val loud = c - 4f * LINE_STEP - LINE_PLUS_INK
-        put(Part.VOLUME, Box(loud, LINE_KEYS + LINE_VOLUME_UP - BAR_TOUCH, c + LINE_SPEAKER / 2f, LINE_KEYS + LINE_VOLUME_UP + BAR_TOUCH))
         val mid = (from + till) / 2f
-        // (nearer one another where they would reach the volume: the narrowest windows)
+        // (nearer one another where they would reach the volume: the narrowest windows; in one still held as this under its border the volume begins after them)
         val skip = minOf(LINE_SKIP, loud - mid - 1.5f * t).coerceAtLeast(t)
+        put(Part.VOLUME, Box(maxOf(loud, mid + skip + 1.5f * t), LINE_KEYS + LINE_VOLUME_UP - BAR_TOUCH, c + LINE_SPEAKER / 2f, LINE_KEYS + LINE_VOLUME_UP + BAR_TOUCH))
         for ((p, x, sp) in listOf(Triple(Part.SHUFFLE, -skip - t, LINE_SIDE_DP), Triple(Part.PREV, -skip, LINE_SKIP_DP), Triple(Part.PLAY, 0f, LINE_PLAY_DP), Triple(Part.NEXT, skip, LINE_SKIP_DP), Triple(Part.REPEAT, skip + t, LINE_SIDE_DP)))
             put(p, Box.square(mid + x - t / 2f, LINE_KEYS - t / 2f, t), sp = sp)
         val r = mid - skip - 1.5f * t
@@ -197,11 +197,36 @@ object PlateauRows {
     }
 
     /**
-     * Whether the row of a window [window] dp wide has the shorter seek bar of [wideLine] (user 2027-01-02, of a tablet's: "너무 길어지나 이거", "그거 규칙을 정해봐"): the one
-     * place that says so, by the window's width alone, whatever device it is on, and never by the song: a window does not change its row as the songs go. What is laid
-     * out goes by [WindowSpec.lineWide], which holds on to it a little past the border ([WindowKind.settled]).
+     * Which form the row of a window [window] dp wide has, from 1000dp on the one with the shorter seek bar (user 2027-01-02, of a tablet's: "너무 길어지나 이거", "그거 규칙을
+     * 정해봐"): the one place that says so, by the window's width alone, whatever device it is on, and never by the song: a window does not change its row as the songs go. What is laid
+     * out goes by [WindowSpec.line], which holds on to it a little past the border ([WindowKind.settled]).
      */
-    fun lineWide(window: Float): Boolean = window >= LINE_WIDE_FROM
+    fun lineOf(window: Float): Line = if (window >= LINE_SHORT_FROM) Line.SHORT else if (window >= LINE_LONG_FROM) Line.LONG else Line.TIGHT
+    /** The one row's three: in the narrowest windows the five buttons in the volume's place ([tightLine]), the seek bar along the whole foot ([line]), and the short seek bar in the widest ([wideLine]). */
+    enum class Line { TIGHT, LONG, SHORT }
+
+    /**
+     * The narrowest windows' ([LINE_LONG_FROM]): no volume, as on a phone, and the five buttons in its place, each under one of the five over them. The names have the
+     * room that is left beside both, and the seek bar is the long one.
+     */
+    private fun tightLine(w: Float, times: Float): Rows = Builder(w).run {
+        val t = LINE_TOUCH
+        val l = LINE_COVER + LINE_COVER_GAP
+        val c = w - LINE_END
+        put(Part.COVER, Box.square(0f, (LINE_H - LINE_COVER) / 2f, LINE_COVER))
+        put(Part.BAR, Box(l + maxOf(LINE_BAR_IN, times + LINE_TIMES_GAP), LINE_BAR - BAR_TOUCH, c - lineReach(times), LINE_BAR + BAR_TOUCH))
+        put(Part.ELAPSED, Box(l, LINE_BAR - 9f, l + times, LINE_BAR + 9f), sp = LINE_TIMES_SP)
+        put(Part.REMAIN, Box(c - times / 2f, LINE_BAR - 9f, c + times / 2f, LINE_BAR + 9f), sp = LINE_TIMES_SP)
+        for ((i, p) in listOf(Part.DEVICE, Part.QUEUE, Part.WORDS, Part.MORE, Part.ACTIONS).withIndex())
+            put(p, Box.square(c - i * LINE_STEP - t / 2f, LINE_ROW - t / 2f, t), sp = LINE_GLYPH)
+        for ((i, k) in listOf(Part.REPEAT to LINE_SIDE_DP, Part.NEXT to LINE_SKIP_DP, Part.PLAY to LINE_PLAY_DP, Part.PREV to LINE_SKIP_DP, Part.SHUFFLE to LINE_SIDE_DP).withIndex())
+            put(k.first, Box.square(c - i * LINE_STEP - t / 2f, TIGHT_KEYS - t / 2f, t), sp = k.second)
+        val r = c - 4f * LINE_STEP - t / 2f - LINE_TIMES_GAP
+        put(Part.TITLE, Box(l, LINE_ROW - 14f, r, LINE_ROW + 14f), sp = LINE_TITLE)
+        put(Part.ARTIST, Box(l, LINE_ARTIST - 9f, r, LINE_ARTIST + 9f), sp = LINE_ARTIST_SP)
+        put(Part.QUALITY, Box(l, LINE_QUALITY - 9f, r, LINE_QUALITY + 9f), sp = LINE_QUALITY_SP)
+        rows(LINE_H, 1f)
+    }
 
     /**
      * The one row where there is width to spare ("태블릿 괜찮네, 사이즈랑 여백 좀 맞춰보고"), in two lines: the five buttons and the group at the right, and under them the seek
@@ -233,7 +258,11 @@ object PlateauRows {
     }
 
     /** From which width of the window on the row is [wideLine], dp: both folds' inner screens lie under it. Its seek bar's share of the row, where there is that much between the times and the volume (from about 1245dp on; at 1000 it is 270dp), and the longest it gets. */
-    const val LINE_WIDE_FROM = 1000f
+    const val LINE_SHORT_FROM = 1000f
+    /** And from which on there is room for the volume beside the five buttons: under it a foldable held upright, and a tablet's small windows ([PcView.ALWAYS]). */
+    const val LINE_LONG_FROM = 822f
+    /** The middle of the five buttons under that, from the row's top: a finger's room round them (they are drawn last, so it is theirs) ends over the seek bar and begins under what is drawn over them. */
+    const val TIGHT_KEYS = 58f
     const val WIDE_SHARE = 0.42f
     const val WIDE_MOST = 640f
     /** The middles of its two lines, each with its own room for a finger, and how much lower than in [line] the names stand: round the cover's middle. */
@@ -245,10 +274,10 @@ object PlateauRows {
     const val WIDE_NAMES_GAP = 20f
 
     /** Of the one row: from the volume's end to the speaker's middle, how thick it is, how much over its box's middle it is drawn, and how much higher its names stand than on a music bar ([LINE_LIFT]). */
-    fun volumeReach(f: Form): Float = if (f.wide) LINE_REACH else lineReach(f.times)
-    fun volumeThick(f: Form): Float = if (f.wide) LINE_THICK else LINE_VOLUME_THICK
-    fun volumeUp(f: Form): Float = if (f.wide) 0f else LINE_VOLUME_UP
-    fun lineLift(f: Form): Float = if (f.wide) LINE_LIFT - WIDE_DOWN else LINE_LIFT
+    fun volumeReach(f: Form): Float = if (f.line == Line.SHORT) LINE_REACH else lineReach(f.times)
+    fun volumeThick(f: Form): Float = if (f.line == Line.SHORT) LINE_THICK else LINE_VOLUME_THICK
+    fun volumeUp(f: Form): Float = if (f.line == Line.SHORT) 0f else LINE_VOLUME_UP
+    fun lineLift(f: Form): Float = if (f.line == Line.SHORT) LINE_LIFT - WIDE_DOWN else LINE_LIFT
 
     /** From where both bars of the row end to the middle of what stands after them. */
     fun lineReach(times: Float): Float = maxOf(LINE_REACH, times / 2f + LINE_TIMES_GAP)
@@ -500,7 +529,7 @@ object PlateauRows {
     /** The times' middle under the bar's top there (16dp high). */
     private const val BLEED_TIMES = 35f
 
-    private fun classic(w: Float, f: Form): Rows = if (f.kind == Classic.Form.LINE) (if (f.wide) wideLine(w, f.times) else line(w, f.times)) else Builder(w).run {
+    private fun classic(w: Float, f: Form): Rows = if (f.kind == Classic.Form.LINE) (when (f.line) { Line.TIGHT -> tightLine(w, f.times); Line.LONG -> line(w, f.times); Line.SHORT -> wideLine(w, f.times) }) else Builder(w).run {
         val k = f.kind
         if (k == Classic.Form.BLEED || k == Classic.Form.BLEED_SIDE) {
             val side = k == Classic.Form.BLEED_SIDE

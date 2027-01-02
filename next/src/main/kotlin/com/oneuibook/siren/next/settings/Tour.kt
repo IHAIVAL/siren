@@ -131,6 +131,11 @@ object Tour {
 
     fun markSeen(prefs: SharedPreferences) = prefs.edit().putBoolean(PREF_SEEN, true).apply()
 
+    /** The app's very first start (no news has been seen yet either): PC 보기 is 자동 on any screen. Who had the app before keeps what they had ([com.oneuibook.siren.next.layout.PcView.before]). */
+    fun firstStart(prefs: SharedPreferences) {
+        if (!prefs.contains(News.PREF_SEEN) && !prefs.contains(Looks.PC_VIEW) && !prefs.contains(Looks.FOLD_COLUMN)) Looks.setPcView(prefs, com.oneuibook.siren.next.layout.PcView.AUTO)
+    }
+
     /** Spotify is main and has no Client ID: the end goes on into its setup guide. */
     fun needsSpotifySetup(m: BrowseModel): Boolean = Accounts.main(m) == Source.SPOTIFY && m.auth?.configured != true
 

@@ -109,7 +109,7 @@ class PlayBarShellTest : TabletRig() {
         // (its cover, its names, and where it has nothing: the end of those, before the five buttons)
         val art = PlayBar.spot(spec()).art
         // (on the names' height: the middle of the cover is the quality's line since that fills the row, a button of its own)
-        val names = PlayBar.box(spec()).t + com.oneuibook.siren.next.layout.PlateauRows.let { it.LINE_ROW + if (PlayBar.form(spec()).wide) it.WIDE_DOWN else 0f } - 10f
+        val names = PlayBar.box(spec()).t + com.oneuibook.siren.next.layout.PlateauRows.let { it.LINE_ROW + if (PlayBar.form(spec()).line == PlateauRows.Line.SHORT) it.WIDE_DOWN else 0f } - 10f
         for (x in listOf(art.cx, art.r + 40f, button(R.string.a11y_shuffle).l - 20f)) for (open in listOf(true, false)) {
             down(x to names); frame(2); up()
             repeat(60) { frame(); fills("on the way"); assertEquals(stood, bar()) }
