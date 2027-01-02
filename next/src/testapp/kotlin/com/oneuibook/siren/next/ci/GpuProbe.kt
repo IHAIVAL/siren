@@ -49,7 +49,11 @@ class GpuProbeService : Service() {
                 f.appendText(if (first) "the first time, ${memory()}\n" else "once more, ${memory()}\n")
                 val opened = GpuNative.open(to.fd)
                 if (opened == 0L) break
-                if (Ci.on && File(cacheDir, GraphicsCheck.DIE).exists()) Process.sendSignal(Process.myPid(), SEGV)
+                if (Ci.on && File(cacheDir, GraphicsCheck.DIE).exists()) {
+                    Process.sendSignal(Process.myPid(), SEGV)
+                    // (the signal is the main thread's: this one would go on to its end while the system still writes the crash down)
+                    Thread.sleep(Long.MAX_VALUE)
+                }
                 f.appendText("while open: ${memory()}\n")
                 if (first) { GpuNative.allocate(to.fd, opened); f.appendText("after the memory: ${memory()}\n") }
                 GpuNative.close(to.fd, opened)

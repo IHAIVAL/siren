@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The graphics check driven on a running emulator (.github/workflows/graphics-check.yml): device.sh <apk>.
+# (run 2) The graphics check driven on a running emulator (.github/workflows/graphics-check.yml): device.sh <apk>.
 set -u
 APK=$1; PKG=io.github.ihaival.siren.next; LOG=/tmp/log.txt; BAD=0
 adb wait-for-device; adb install -r "$APK" || exit 1
