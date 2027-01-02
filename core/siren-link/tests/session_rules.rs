@@ -244,7 +244,6 @@ fn a_shared_playlist_comes_back_in_the_order_it_played() {
 
 /// Files of the queue were deleted while the app was closed: the others are there, on the same song.
 #[test]
-#[ignore = "fault: the place in the queue is counted with the songs that are gone"]
 fn a_song_that_is_gone_does_not_move_the_place_in_the_queue() {
     let (w, a) = one();
     let files = (1..=6).map(|n| file(n * 2)).collect();
@@ -254,6 +253,55 @@ fn a_song_that_is_gone_does_not_move_the_place_in_the_queue() {
     a.restarts();
     assert_eq!(a.row().songs, named([4, 6, 8, 10, 12]));
     assert_eq!(a.shows().song, "8");
+}
+
+/// The same with the modes of a shuffled queue, and with the song it was on gone too: the one after it is next, from its
+/// start (the kept place was the other song's), the last one left when none is after it. A second restart changes nothing.
+#[test]
+fn when_the_song_it_was_on_is_gone_the_one_after_it_is_there() {
+    for (on, gone, left, then, ms) in [
+        (3, vec![2, 6], vec![4, 8, 10, 12], "8", 60_000),
+        (3, vec![2, 8], vec![4, 6, 10, 12], "10", 0),
+        (3, vec![10], vec![2, 4, 6, 8, 12], "8", 60_000),
+        (0, vec![2], vec![4, 6, 8, 10, 12], "4", 0),
+        (5, vec![2, 12], vec![4, 6, 8, 10], "10", 0),
+    ] {
+        let (w, a) = one();
+        a.play((1..=6).map(|n| file(n * 2)).collect(), on, false);
+        w.pass(60_000);
+        gone.iter().for_each(|&n| a.deletes(n));
+        for _ in 0..2 {
+            a.restarts();
+            assert_eq!(a.row().songs, named(left.clone()), "{gone:?}");
+            assert_eq!(a.shows().song, then, "{gone:?}");
+            near(a.shows().ms, ms, KEPT_MS);
+        }
+        a.toggle();
+        w.pass(1_000);
+        assert_eq!(a.sounds().as_deref(), Some(then));
+    }
+}
+
+#[test]
+fn a_shuffled_queue_with_songs_gone_is_on_the_same_song() {
+    let (w, a) = one();
+    a.play((1..=12).map(|n| file(n * 2)).collect(), 0, true);
+    for _ in 0..5 {
+        w.pass(5_000);
+        a.skip();
+    }
+    w.pass(60_000);
+    let (was, row) = (a.shows(), a.row().songs);
+    let (before, after) = (&row[2], &row[8]);
+    for name in [before, after] {
+        a.deletes(name.parse().unwrap());
+    }
+    a.restarts();
+    let left: Vec<_> = row.iter().filter(|s| ![before, after].contains(s)).cloned().collect();
+    assert_eq!(a.row().songs, left);
+    assert_eq!(a.shows().song, was.song);
+    assert!(a.shows().shuffle);
+    near(a.shows().ms, was.ms, KEPT_MS);
 }
 
 #[test]
