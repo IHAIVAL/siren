@@ -350,6 +350,11 @@ afterEvaluate {
         filter { includeTestsMatching(linkClock) }
         filter { tabletColumn.forEach { includeTestsMatching(it) } }
         filter { includeTestsMatching(songEdit) }
+        // (-PsirenBehaviourHalf=1 or 2: one half of the classes, told apart by their names, for two computers at once: next.yml. Every class is in one of them)
+        providers.gradleProperty("sirenBehaviourHalf").orNull?.toInt()?.let { half ->
+            require(half in 1..2)
+            exclude { f -> !f.isDirectory && Math.floorMod(f.name.removeSuffix(".class").substringBefore('$').hashCode(), 2) != half - 1 }
+        }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)
