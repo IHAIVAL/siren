@@ -316,6 +316,7 @@ private const val HOLD_MS = 1_500L
 private fun Ground(p: Player, a: Art, film: Film?, at: WholeSpot, come: ClipIn, flat: ClipIn, side: Boolean, now: Boolean) = Box(Modifier.fillMaxSize()) {
     StageBack(a, dark = true)
     Box(Modifier.fillMaxSize().background(DIM))
+    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height((WholeSpot.ROW + DARKER).dp).background(ROW_DIM))
     val seen by remember(come) { derivedStateOf { come.cover > 0f } }
     val out = rememberFilmOut(film)
     if (seen) Box(Modifier.fillMaxSize().graphicsLayer { alpha = come.cover }) {
@@ -422,6 +423,9 @@ private fun WholeRow(p: Player, s: PlayerState, time: PlayTime, at: WholeSpot) =
 private val GROUND = Color(0xFF0B0B0D)
 /** The cover's ground is this much darker than in the window. */
 private val DIM = Color.Black.copy(alpha = 0.18f)
+/** And a little darker still under the row, which begins [DARKER] over it, dp: soft words are read there beside a white cover too. */
+private const val DARKER = 76f
+private val ROW_DIM = Brush.verticalGradient(0f to Color.Transparent, DARKER / (WholeSpot.ROW + DARKER) to Color.Black.copy(alpha = 0.18f), 1f to Color.Black.copy(alpha = 0.18f))
 private val PLATE_INK = Color(0xFF0C0C10)
 /** The cover's corners; those at its foot go on into its mirror. */
 private const val ROUND = 10f
