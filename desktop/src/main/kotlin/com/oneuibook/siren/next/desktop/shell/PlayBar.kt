@@ -108,7 +108,7 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
     val name = minOf(with(LocalDensity.current) { said.toDp().value } + 1f, NAME_MOST)
     // (where the time's line would be a short one beside it the device is its picture alone, user 12-28 "로갈리 재생바 너무 짧은데")
     val named = w - 2f * (end + name) >= NAMED_FROM
-    val mid = (w - 2f * (end + if (named) name else -NAME_SIDES)).coerceAtMost(w - 2f * (TITLE_LEAST + cover)).coerceIn(4f * (box + gap) + play, 520f)
+    val mid = (w - 2f * (end + if (named) name else -NAME_SIDES)).coerceAtMost(w - 2f * (TITLE_LEAST + TITLE * lettersUp() + cover)).coerceIn(4f * (box + gap) + play, 520f)
     val soft = look.text2
     val rail = look.text.copy(alpha = if (LocalGround.current?.covered == true) 0.24f else 0.14f)
     // (what a double click's first press shut or opened is as it was, under the whole window)
@@ -155,8 +155,9 @@ private const val DEVICE_SIDES = DEVICE_BARE + NAME_SIDES
 internal const val NAME_MOST = 110f
 /** From this width of the middle on, dp, there is room for the device's name beside it. */
 private const val NAMED_FROM = 320f
-/** What the middle leaves at an end beside the cover: ♡, the gaps, and 110 of the title. */
-private const val TITLE_LEAST = 12f + 12f + 110f + 8f + 32f + 16f
+/** What the middle leaves at an end beside the cover: ♡, the gaps, and [TITLE] of the title and the figures under it, which grow with the letters. */
+private const val TITLE_LEAST = 12f + 12f + 8f + 32f + 16f
+private const val TITLE = 110f
 /** A line with the quality's [Tag] in it, at Windows' own size of letters. */
 internal val TAG_HIGH = 18.5.dp
 /** How long the quality's line is kept free for a song whose quality is not known yet, ms. */

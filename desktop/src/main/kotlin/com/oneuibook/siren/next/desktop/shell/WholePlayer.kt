@@ -290,8 +290,8 @@ private fun Modifier.face(at: WholeSpot, grown: () -> Float): Modifier = drawWit
     }
 }
 
-/** What the cover's mirror loses on its way down: no corner at either end, and a little of it gone from the start. */
-private val FADES = Array(9) { i -> val t = i / 8f; t to Color.Black.copy(alpha = 0.8f * (1f - t * t * (3f - 2f * t))) }
+/** What the cover's mirror loses on its way down: no corner at either end, so it goes on from the cover without a line. */
+private val FADES = Array(9) { i -> val t = i / 8f; t to Color.Black.copy(alpha = 1f - t * t * (3f - 2f * t)) }
 
 /** The song [id]'s ground, by its cover: its own video belongs to it. [moves]: it has one, or a clip. */
 private class Shows(val art: Art?, val film: Film?, val id: TrackId?, val moves: Boolean)
@@ -380,15 +380,15 @@ private fun WholeRow(p: Player, s: PlayerState, time: PlayTime, at: WholeSpot) =
     val gap = if (small) 6f else 14f
     val end = if (small) 20f else 32f
     val clear = if (small) 10f else 20f
-    val mid = minOf(at.w * 0.40f, at.w - 2f * (END_LEAST + end + clear)).coerceAtLeast(4f * (box + gap) + play)
+    val mid = minOf(at.w * 0.36f, at.w - 2f * (END_LEAST + end + clear)).coerceAtLeast(4f * (box + gap) + play)
     val half = (at.w - mid) / 2f - clear
     val volume = (half - end - TAIL_BARE).coerceIn(40f, 120f)
     val said = rememberTextMeasurer().measure(p.app.output().name, ink(13f, white, STRONG), maxLines = 1).size.width
     val name = minOf(with(LocalDensity.current) { said.toDp().value } + 1f, NAME_MOST)
     val named = half - end - TAIL_BARE - volume >= name + NAME_SIDES
     val left = half - at.margin
-    // (beside ♡ where the title keeps its room, else in the figures' line)
-    val beside = left >= 300f
+    // (beside ♡ where the title keeps its room, else in the artist's line: the figures need all of theirs)
+    val beside = left >= 350f
     val chips = @Composable {
         VideoChip(p, s, Modifier.padding(start = 8.dp))
         CanvasChip(p, s, Modifier.padding(start = 8.dp))
@@ -402,10 +402,12 @@ private fun WholeRow(p: Player, s: PlayerState, time: PlayTime, at: WholeSpot) =
             Heart(p, s, white, white, Modifier.padding(start = 6.dp))
             IconButton(BIcon.MORE, stringResource(R.string.pc_more), Modifier.menuAnchor("more"), ink = white, onClick = p.menus::more)
         }
-        Words(listOfNotNull(s.track?.artist, s.track?.album?.ifEmpty { null }).joinToString(" · "), ink(15f / (up / 1.3f).coerceAtLeast(1f), soft), Modifier.hit(p::artist, mark = Mark.BUTTON))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Words(listOfNotNull(s.track?.artist, s.track?.album?.ifEmpty { null }).joinToString(" · "), ink(15f / (up / 1.3f).coerceAtLeast(1f), soft), Modifier.weight(1f, fill = false).hit(p::artist, mark = Mark.BUTTON))
+            if (!beside) chips()
+        }
         Row(Modifier.padding(top = 4.dp).heightIn(min = TAG_HIGH * up), verticalAlignment = Alignment.CenterVertically) {
             QualityTag(p, s, soft, Modifier.weight(1f, fill = false), all = true)
-            if (!beside) chips()
         }
     }
     Column(Modifier.align(Alignment.Center).width(mid.dp), horizontalAlignment = Alignment.CenterHorizontally) {

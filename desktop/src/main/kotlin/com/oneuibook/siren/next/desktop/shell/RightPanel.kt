@@ -364,7 +364,7 @@ private const val ABOUT_HEAD = 50f
 /** The names begin this far under the cover, in covers, where there is the height; in a low panel the mirror gives way first, to no less than this, dp; and how much of the mirror is over them. */
 private const val UNDER = 0.27f
 private const val MIRROR_LEAST = 16f
-private const val NAMES_AT = 0.58f
+private const val NAMES_AT = 0.64f
 /** What is left at the panel's sides, dp. */
 private const val SIDE = 8f
 /** The widest a tall clip is cut to, and the lowest it grows, dp. */
