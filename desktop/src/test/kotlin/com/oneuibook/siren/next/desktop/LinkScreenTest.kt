@@ -38,6 +38,9 @@ class LinkScreenTest : PcWindowRig() {
     override val net get() = wifi.net
     private lateinit var other: PcApp
 
+    /** (a machine without a sound card plays nothing, and a song that does not sound is not one that plays) */
+    override fun output() = SongOut { rate, ahead, _ -> FakeOutput("this PC", rate, ahead) }
+
     /** (the rig's songs are 8 s long: on a slow machine the one looked for has given way to the next, or the last has ended) */
     override fun before() { for (n in 1..2) File(dir, "music/가수 1/새벽 산책/0$n - 노래 $n.wav").apply { check(isFile) }.writeBytes(silence(n)) }
 
@@ -240,15 +243,20 @@ class LinkScreenTest : PcWindowRig() {
         ui { other.play.playLocal(other.library.songs.filter { it.title == "노래 2" }, 0) }
         val row = "거실 태블릿"
         val plays = app.getString(R.string.pc_link_plays, "노래 2")
-        shotUntil("link_playing") { app.link.peers.value.any { it.title == "노래 2" } }
+        // (with nothing here it is that one's remote by itself, and the bar names the song: its row says what it plays once it is not followed)
+        shotUntil("link_playing") { app.link.remote.byItself && app.store.value.track?.title == "노래 2" }
+        assertTrue(app.link.remote.byItself)
+        ui { app.link.remote.end(true); app.store.update { it.copy(track = null) } }
+        shotUntil("link_playing_alone") { !app.link.remote.on && app.link.peers.value.any { it.title == "노래 2" && it.playing } }
         press(TAG_DEVICE)
         // (its name alone, and what it plays in a line of its own)
         shotUntil("link_playing_menu") { inMenu(row).isNotEmpty() && inMenu(plays).isNotEmpty() }
+        assertTrue(inMenu(plays).isNotEmpty())
         // (one that stands still says nothing of its song)
         ui { other.toggle() }
         shotUntil("link_paused_menu") { inMenu(row).isNotEmpty() && inMenu(plays).isEmpty() }
         ui { other.toggle() }
-        shotUntil("link_plays_menu") { inMenu(plays).isNotEmpty() }
+        shotUntil("link_plays_menu") { app.link.peers.value.any { it.title == "노래 2" && it.playing } }
         ui { other.link.setOn(false) }
         shotUntil("link_gone_menu") { inMenu(row).isEmpty() }
         assertTrue(inMenu(app.getString(R.string.link_searching)).isNotEmpty())
@@ -266,14 +274,36 @@ class LinkScreenTest : PcWindowRig() {
         ui { other.link.startPairing(); app.link.join((other.link.core.now().pairing as Pairing.Showing).code) }
         ui { app.play.playLocal(app.library.songs.filter { it.title == "노래 1" }, 0) }
         shotUntil("link_mine") { app.store.value.playback.playing }
+        assertTrue(app.store.value.playback.playing)
         ui { app.toggle(); other.play.playLocal(other.library.songs.filter { it.title == "노래 2" }, 0) }
-        shotUntil("link_mine_paused") { !app.store.value.playback.playing && app.link.peers.value.any { it.title == "노래 2" && it.playing } }
+        // (the PC follows by itself what plays there, and the paused song waits: picking the device then changes nothing of that)
+        shotUntil("link_mine_follows") { app.link.remote.byItself && app.store.value.track?.title == "노래 2" }
+        assertTrue(app.link.remote.byItself && app.link.kept == "노래 1")
         press(TAG_DEVICE)
         shotUntil("link_mine_menu") { inMenu("거실 태블릿").isNotEmpty() }
         pick("거실 태블릿")
         shotUntil("link_mine_driven") { app.link.remote.on && app.store.value.track?.title == "노래 2" }
         assertEquals("노래 2", other.store.value.track?.title)
         assertTrue(other.local.owns && other.store.value.playback.playing)
+    }
+
+    /** User 01-02 "같이 따라올것이지": what plays moves by itself now, also while the list of devices stands open. */
+    @Test fun `the open list follows what begins on the other device`() {
+        songs()
+        another()
+        ui { other.link.startPairing(); app.link.join((other.link.core.now().pairing as Pairing.Showing).code) }
+        ui { app.play.playLocal(app.library.songs.filter { it.title == "노래 1" }, 0) }
+        shotUntil("link_open_mine") { app.store.value.playback.playing && app.link.peers.value.isNotEmpty() }
+        press(TAG_DEVICE)
+        val back = app.getString(R.string.link_own_again, "노래 1")
+        shotUntil("link_open_menu") { inMenu("거실 태블릿").isNotEmpty() }
+        assertTrue(inMenu(back).isEmpty())
+        ui { other.play.playLocal(other.library.songs.filter { it.title == "노래 2" }, 0) }
+        shotUntil("link_open_followed") { inMenu(back).isNotEmpty() }
+        assertTrue("the way back to the own song", app.link.remote.byItself && inMenu(back).isNotEmpty())
+        pick(back)
+        shotUntil("link_open_back") { !app.link.remote.on && app.store.value.run { track?.title == "노래 1" && playback.playing } }
+        assertTrue(app.store.value.run { track?.title == "노래 1" && playback.playing })
     }
 
     /** User 12-26 "로컬곡 사이렌 링크로 보내는건": from an album's menu to the other device, and how far it is. */
