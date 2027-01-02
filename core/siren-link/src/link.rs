@@ -139,6 +139,9 @@ pub struct About {
 
 /// The app and the system around the link.
 pub trait Shell: Lender {
+    /// A line for the self-test's record: what a remote started, what was sent, what began where. Song titles, and of a device
+    /// the first letters of its id, never its name.
+    fn log(&self, _line: String) {}
     fn wall(&self) -> i64;
     /// Monotonic (ms).
     fn clock(&self) -> i64;
