@@ -99,6 +99,9 @@ class SearchShotTest {
     @Config(sdk = [35], qualifiers = "ko-w411dp-h891dp-night-420dpi")
     @Test fun phone() = shots("phone", 411f, 891f, all = true)
 
+    @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-night-400dpi")
+    @Test fun coverMock() = shots("cover", 391f, 960f)
+
     @Config(sdk = [35], qualifiers = "ko-w411dp-h891dp-notnight-420dpi")
     @Test fun phoneLight() = shots("phonelight", 411f, 891f, dark = false)
 
@@ -258,6 +261,7 @@ class SearchShotTest {
             // (the list makes its new rows when it is laid out, which here happens when the window is drawn: a first
             // draw so the rows exist and start loading, then time for their answers and pictures, then the picture)
             repeat(3) { Frames.run(500); draw(); Frames.work(12) }
+            AuMock.tick.intValue++; repeat(2) { Frames.run(200); draw(); Frames.work(6) }
             File(File("build/outputs/ui-screens").apply { mkdirs() }, "search_${device}_$name.png").outputStream().use { draw().compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
 
@@ -430,6 +434,17 @@ private fun Screen(app: SirenApp, m: BrowseModel, w: Float, h: Float, keysUp: Bo
             Box(Modifier.fillMaxSize().padding(top = 30.dp)) { BrowseHost(m, NoActions, Modifier.fillMaxSize(), PaddingValues(bottom = barH.dp)) }
         }
         BottomBar(app, m, w, h, com.oneuibook.siren.next.ui.rememberBarFold(false), foot, tablet, {}, Modifier.fillMaxSize())
+        if (AuMock.on && m.searching) {
+            AuMock.tick.intValue
+            Dock.drawn?.pill?.let { p ->
+                CompositionLocalProvider(LocalLook provides look) {
+                    Box(Modifier.offset(p.l.dp, (p.t - AuMock.ROW).dp).size(p.w.dp, AuMock.ROW.dp)) {
+                        Box(Modifier.align(Alignment.Center)) { AuMock.Row() }
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(look.separator))
+                    }
+                }
+            }
+        }
         if (keys > 0f) Keyboard(keys, dark)
     }
 }
