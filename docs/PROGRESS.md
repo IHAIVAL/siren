@@ -4,6 +4,8 @@
 
 ## 전체 요구서 대조와 단계 계획 (01-02, 분석만, 브랜치 `claude/project-thread-jvk9c6`)
 
+- **두 번째 읽기(01-02 오후)**: 요구서 1~7, 11, 14, 18~37절의 모든 항목에 한 줄씩 상태를 적음(`docs/FULL_SPEC_ROWS.md`, 폰 `ee4cfc27c` + PC `6a1dd9f17`). 첫 판의 틀린 곳과 놓친 곳은 `FULL_SPEC_PLAN.md` 머리에. 단계를 고치고 지시서를 더함(6b장: A2b, A5, C3, C2, G1, C4, E2, E4, C0, D1, F1, F2). 8, 9, 10, 12, 13절은 스레드 "Fix Siren Connect as the spec says". 빌드·테스트는 돌리지 않음.
+
 사용자의 37개 절 요구서를 `claude/release-26.1229.5` @ `ee4cfc27c`의 코드와 대조함. 결과와 단계(A1~E3), 첫 지시서 네 개는 `docs/FULL_SPEC_PLAN.md`. 앱 코드는 바꾸지 않았고 빌드·테스트도 돌리지 않음.
 
 - 문서와 코드의 차이: 요구서 15절의 빌드 값(Kotlin 2.4.21, BOM 2026.11.01, Java 11)은 코드(2.5.0, 2026.12.00, 17)보다 낮음. 코드를 따름. 패키지 `com.oneuibook.prism`, `SettingsComposeTest`, `OutputTransferCoordinator` 등은 이 저장소에 없음.
