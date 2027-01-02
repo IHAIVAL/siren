@@ -22,10 +22,11 @@
 - **가려지지 않은 것**: 01-02 17:30 KST쯤 35초 동안 곡이 오간 일. 그 이동은 코드에서 기기 선택으로만 생김. 위 기록과 `pziihy`의 "song move asked in"이 다음에 말해 줌.
 - **다루지 않는 것**: Siren이 아무것도 안 트는 휴대폰의 Spotify 앱에서 시작한 곡은 링크의 "시작"이 아님(Spotify Connect로 보이는 것은 전과 같음).
 - 바꾼 테스트(새 규칙 때문에): `tests/link.rs`의 `three()`(아무것도 안 트는 기기는 화면 밖), 코드 시험 둘(화면 위로), `after_going_on_here…`, `a_remote_that_was_ended…`, `a_song_started_here_first…`, `a_remote_of_long_ago…`, `a_take_that_arrived_without_its_answer…`; `session_rules.rs`의 `one_device_sounds_wherever_the_song_goes`, `a_device_without_the_song_has_no_say_in_it`, `a_move_that_fails_leaves_all_as_it_was`. 지운 것 없음.
-- PC 테스트에서 바꾼 것: `LinkTest`의 Spotify 재생기를 따라가던 경우(그 PC가 Spotify 곡을 트는 것으로), `SoloistControlsTest`의 Connect 경우 둘(저절로 된 리모컨을 먼저 끝냄), `LinkTest`의 없는 파일 안내(`c6dw6j`의 새 안내로).
+- PC 테스트에서 바꾼 것: `LinkTest`의 Spotify 재생기를 따라가던 경우(그 PC가 Spotify 곡을 트는 것으로), `SoloistControlsTest`의 Connect 경우 둘과 `OnePcTest`의 하나(저절로 된 리모컨을 먼저 끝냄), `LinkBorrowTest`의 하나(아무것도 안 트는 쪽은 저절로 리모컨), `LinkTest`의 없는 파일 안내(`c6dw6j`의 새 안내로).
 - 이 브랜치는 `l8uyjh`와 `c6dw6j`를 모두 담음. 다음 빌드는 이 끝 하나만 가져가면 됨.
 - 새 테스트: 코어 `a_tablet_on_its_own_song_follows_the_phone_that_starts_spotify`(고치기 전 실패)와 세 기기·끊김·시계·동시 시작·옛 Siren 등 14개, 휴대폰 `LinkRemoteTest.whatBeginsOnAnotherSirenIsFollowed_andTheOwnSongIsKept`, `PhoneLosslessTest`의 전화 하나.
-@@CHECKS@@
+- 확인: 코어 fmt·clippy·전체 테스트 통과. 휴대폰 단위 테스트 전체 3,137개(합치기 전, 걸린 2개는 이 작업의 새 테스트 잘못이라 고침), 합친 뒤 링크·출력·재생·플레이리스트·자가 진단·골든 다시 통과. PC 전체는 두 번에 나눠 돌림: 499개째에서 시험 프로세스가 힙 512 MB를 다 써 꺼졌고(JNA에서 SIGSEGV, h2ucww는 1.5 GB), 그때까지 걸린 3개(2개는 새 규칙에 맞춤, `PreviewTest` 하나는 메모리 부족)를 다시 돌리고, 못 돈 나머지 132개를 1.5 GB로 돌려 모두 통과.
+- 휴대폰 동작 테스트: 이 줄을 쓸 때 아직 도는 중, 80여 클래스까지 걸린 것 없음(합치기 전 코드에서 알려진 실패는 TABLET_SPLIT S13 하나).
 
 [실기기] (두 기기 모두 새 빌드)
 - [ ] 태블릿에서 내 파일을 틀고 휴대폰에서 Spotify 곡을 누름: 태블릿이 멈추고 휴대폰의 곡을 보여 주는지. 반대로, 그리고 PC도.
