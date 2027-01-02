@@ -79,14 +79,17 @@ object SharedPages {
 
     /**
      * [tracks] with what this device knows of its own files among them ([songs]): a row that came from another device names
-     * the picture, the album and the artist as they are called there, where nothing of this one's goes by those.
+     * the picture, the album and the artist as they are called there, where nothing of this one's goes by those. [lent]: one
+     * whose file is on that device still, with the picture this one keeps of it.
      */
-    internal fun asHere(tracks: List<UnifiedPlaylists.Entry>, songs: List<LocalSong>): List<UnifiedPlaylists.Entry> {
-        if (songs.isEmpty() || tracks.none { it.local }) return tracks
+    internal fun asHere(tracks: List<UnifiedPlaylists.Entry>, songs: List<LocalSong>, lent: (LocalSong) -> LocalSong = { it }): List<UnifiedPlaylists.Entry> {
+        if (tracks.none { it.local }) return tracks
         val by = songs.associateBy { it.trackId.value }
         return tracks.map { e ->
             val s = if (e.local) by["local:" + e.id] else null
-            if (s == null) e else e.copy(art = s.art.ifEmpty { e.art }, albumUri = s.albumKey, artistUri = s.artistKey)
+            if (s != null) return@map e.copy(art = s.art.ifEmpty { e.art }, albumUri = s.albumKey, artistUri = s.artistKey)
+            val far = if (e.local) LocalSong.lent(e.id, e.title, e.artist, e.album, e.durationMs, "") else null
+            if (far == null) e else e.copy(art = lent(far).art, albumUri = "", artistUri = "")
         }
     }
 
@@ -213,7 +216,8 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
         if (lib == null) emptySet() else UnifiedPlaylists.unplayable(p.tracks, lib.permitted, lib.loaded,
             lib.songs.mapTo(HashSet()) { it.id.toString() }, lib.songs.mapTo(HashSet()) { it.uri })
     }
-    val rows = remember(p, lib) { SharedPages.asHere(p.tracks, lib?.songs.orEmpty()) }
+    val net = com.oneuibook.siren.next.settings.netMusic()
+    val rows = remember(p, lib, net) { SharedPages.asHere(p.tracks, lib?.songs.orEmpty()) { s -> net?.lent(s.core())?.let(LocalSong::of) ?: s } }
     fun play(i: Int, shuffle: Boolean = false) {
         if (p.tracks.isEmpty()) m.menu.say(R.string.empty) else a.playShared(p.id, i, shuffle)
     }
@@ -359,7 +363,8 @@ private fun SharedRow(s: TableSong, liked: Boolean, cols: SongCols, onClick: () 
     val look = LocalLook.current
     val it = s.item
     val badge = s.marks.first()
-    val away = s.gone
+    // (on another of the user's devices, which is not in reach)
+    val away = s.gone || LocalSong.lender(it.id) != null && isAway(it.id)
     // (2.10.5, user 12-14 "공용 플리에 재생중 표기 없음": the player's song wears the other lists' mark, four bars over its
     // picture, moving while it plays, and its title in the accent ([TrackRow]))
     val now = LocalNowPlaying.current
@@ -370,7 +375,7 @@ private fun SharedRow(s: TableSong, liked: Boolean, cols: SongCols, onClick: () 
     Row(Modifier.fillMaxWidth().then(way?.width ?: Modifier).then(edit?.row ?: Modifier).pressable(Press.ROW, onClick, onLong = onMore.takeIf { edit == null }).padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
-            Art(if (active && away) now!!.lentArt ?: it.image else it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
+            Art(if (active) now!!.lentArt ?: it.image else it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
             if (active) {
                 Box(Modifier.size(46.dp).background(Color(0x73000000), RoundedCornerShape(13.dp)))
                 PlayingBars(now!!.playing, Color.White, Modifier.size(46.dp))

@@ -452,7 +452,7 @@ class PcTableTest : PcWindowRig() {
         ui {
             val id = app.playlists.create("폰의 곡", "")!!.id
             app.playlists.addEntries(id, listOf(Entry.fromItem(LocalLibrary.item(app.library.songs.first()))!!,
-                Entry("local", "x0000abcd_42", "sirenlink://0000abcdef/42", "폰에만 있는 곡", "가수", dev = "0000abcdef", oid = "42", ouri = "content://media/external/audio/media/42")))
+                Entry("local", "net.link.0000abcdef.42", "net:link.0000abcdef.42", "폰에만 있는 곡", "가수", dev = "0000abcdef", oid = "42", ouri = "content://media/external/audio/media/42")))
             app.browse.open(Route.Shared(id))
         }
         /** How far the title's letters are from the ground, and how colourful its picture is. */

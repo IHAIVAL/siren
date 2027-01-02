@@ -209,7 +209,9 @@ impl Brain {
                     } else if n != Note::OnlySpotify {
                         self.phone_rest_if_over();
                     }
-                    self.book.host.note(n);
+                    if n != Note::NotFound || !self.mixed.is_told() {
+                        self.book.host.note(n);
+                    }
                 }
                 Do::PassedOver(e) => self.shell.say_unreachable(self.file(&e).as_ref()),
                 Do::Seek(ms) => self.seek(ms),

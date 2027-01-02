@@ -180,6 +180,22 @@ class LinkTest : TwoSirens() {
         until("the song picked plays there, the rest of the list after it") { desk.now == "노래 3" && desk.store.value.upNext.firstOrNull()?.title == "노래 4" }
         ui { actions.playSongs(list, 0, "siren:list:x", "목록", false) }
         until("the play button: from its first song") { desk.now == "노래 1" && desk.store.value.upNext.firstOrNull()?.title == "노래 2" }
+        // and that list is driven from here, and shown here as it is there: the song, what comes next, repeat, shuffle
+        until("shown here") { laptop.now == "노래 1" && laptop.store.value.upNext.firstOrNull()?.title == "노래 2" }
+        ui { laptop.play.next() }
+        until("next") { desk.now == "노래 2" && laptop.now == "노래 2" && laptop.store.value.upNext.firstOrNull()?.title == "노래 3" }
+        ui { laptop.play.next(); }
+        until("and again") { desk.now == "노래 3" && laptop.now == "노래 3" }
+        ui { laptop.play.previous() }
+        until("previous") { desk.now == "노래 2" && laptop.now == "노래 2" }
+        ui { laptop.play.seek(20_000) }
+        until("seek") { desk.store.value.playback.positionMs >= 20_000 && laptop.store.value.playback.positionMs >= 20_000 }
+        val repeat = desk.store.value.repeat
+        ui { laptop.play.cycleRepeat() }
+        until("repeat") { desk.store.value.repeat != repeat && laptop.store.value.repeat == desk.store.value.repeat }
+        ui { laptop.play.toggleShuffle() }
+        until("shuffle") { desk.store.value.shuffle && laptop.store.value.shuffle }
+        assertEquals("the song stays through it", "노래 2", desk.now)
         assertTrue(laptop.link.remote.on && desk.sounds)
         assertFalse(heard(laptop))
     }

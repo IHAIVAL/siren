@@ -76,6 +76,7 @@
     <string name="link_covers_full">マイカバーの合計が1GBを超えるため、%1$d件を受け取れませんでした。設定 > ストレージで削除すると、続きを受け取ります。</string>
     <!-- 다른 기기에 있는 곡 듣기, 곡 파일 보내기 (L4) -->
     <string name="link_song_away">%1$sに接続できないため、そのデバイスにある曲を再生できません。両方のデバイスが同じWi-FiにあってSirenが開いている必要があります。</string>
+    <string name="link_song_failed">%1$sにあるこの曲を再生できませんでした。そのデバイスからファイルが削除されたか、このデバイスで再生できない形式の可能性があります。</string>
     <string name="link_song_held">%1$sとの接続が切れたため、ここで一時停止しました。再接続後に▶で続きを再生できます。</string>
     <string name="lent_song">自分の別のデバイスにある曲</string>
     <string name="give_title">別のデバイスに送る</string>

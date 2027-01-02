@@ -454,6 +454,7 @@ internal abstract class PlayActions(protected val app: SirenApp) : BrowseActions
         toSiren()
         app.play.playLocal(list, at, sourceKey, sourceTitle, shuffle)
     }
+    override fun playLent(s: com.oneuibook.siren.next.local.LocalSong) { picked(); toSiren(); app.play.playLocal(listOf(app.link.borrowed(s)), 0) }
     override fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {
         val list = songs.filter { it.playable }.map { com.oneuibook.siren.next.local.LocalSong.ofYtm(it) }
         if (list.isEmpty()) return

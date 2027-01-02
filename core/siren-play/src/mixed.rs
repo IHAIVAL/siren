@@ -133,7 +133,7 @@ pub enum Do {
     /// After a restart, with nothing in the player: the song shown paused, so ▶ is there to go on with it.
     ShowPaused(Arc<Entry>),
     Say(Note),
-    /// This song, and maybe more after it, is passed over: its device or server is not in reach.
+    /// This song, and maybe more after it, is passed over, or was picked: its device or server is not in reach.
     PassedOver(Arc<Entry>),
     Seek(i64),
     /// The end of the list with repeat off: the player stops where it is.
@@ -653,6 +653,10 @@ impl Mixed {
         self.index = (start.max(0) as usize).min(self.slots.len() - 1);
         self.shuffle = shuffle;
         if shuffle {
+            // (any of them may be the first: not one whose device or server is not in reach)
+            let can = |i: &usize| !from_afar(&self.original[*i]) || w.local_playable(&self.original[*i]);
+            let from = self.index;
+            self.index = (from..self.original.len()).chain(0..from).find(can).unwrap_or(from);
             self.shuffle_rest(w);
         }
         self.play_current(start_ms, 0, w)
@@ -1459,6 +1463,10 @@ impl Mixed {
             if !w.local_playable(&e) {
                 // (the file is gone or can't be read)
                 self.passing = was.filter(|_| from_afar(&e));
+                if self.passing.is_none() && of_link(&e.id).is_some() {
+                    // (picked: where it is comes before what may play in its place)
+                    out.push(Do::PassedOver(e.clone()));
+                }
                 out.extend(self.look_elsewhere(e, w));
                 return out;
             }
@@ -1519,7 +1527,14 @@ impl Mixed {
     }
 
     fn look_elsewhere(&mut self, e: Arc<Entry>, w: &dyn World) -> Vec<Do> {
-        self.left = w.looks_in(&e).into();
+        // (01-02: a file is never replaced by what YouTube Music finds by its title, often a cover, unasked. The other
+        // sources take the same recording, or ask)
+        let file = e.is_local();
+        self.left = w
+            .looks_in(&e)
+            .into_iter()
+            .filter(|s| !file || *s != Source::Ytm)
+            .collect();
         self.look_on(e, w)
     }
 
@@ -1641,6 +1656,11 @@ impl Mixed {
             (Note::FromPhone { named }, self.play_phone(same))
         };
         vec![Do::Say(note), play, Do::Changed]
+    }
+
+    /// Its song is another device's file, which was told of before it was looked for ([Do::PassedOver]).
+    pub(crate) fn is_told(&self) -> bool {
+        self.queued(self.index).is_some_and(|e| of_link(&e.id).is_some())
     }
 
     /// The song the player should be showing now: the listed one, or the one playing in its place.

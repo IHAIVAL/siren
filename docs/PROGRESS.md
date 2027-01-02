@@ -30,6 +30,28 @@
 - [ ] 태블릿의 Wi-Fi를 끄고 휴대폰에서 곡을 시작한 뒤 1분 안에 다시 켜면 따라오는지.
 - [ ] 앱을 내려 둔 채(알림, 워치, 이어폰 단추로) 시작해도 같은지.
 - [ ] 둘 다 아무도 누르지 않는데 재생이 오가지 않는지. 오가면 두 기기의 자가 진단.
+## 파일이 없는 기기에서 공용 플레이리스트의 곡 재생 (2027-01-02, 브랜치 `claude/project-thread-c6dw6j`, 27.0102.2 다음 빌드용)
+
+사용자 20:36 KST "파일을 가지고 있는 폰에서 틀때는 보내기도 되는데", "애초에 탭에서도 안 처됨", "본체에서도 안처된다고". 새 라이브러리, 권한, 링크의 새 낱말 없음. 새 문자열 하나(`link_song_failed`). **실기기에서 본 적 없음.** 두 기기 모두 새 빌드여야 함(PC 포함).
+
+- 원인 1: 곡을 넘기면 그 곡은 `net.link.<기기>.<id>`가 되어 파일 가진 기기에서 받아 재생되지만, 공용 플레이리스트에서 그 기기에 없는 파일은 아무 재생기도 모르는 자리표시(`x<기기>_<id>`, `sirenlink://…`)였음. 그래서 누르면 이름이 비슷한 다른 곡을 Spotify·YouTube Music에서 찾거나 건너뜀. 큐를 넘길 때도 누구의 파일인지가 빠져서 "지금 이 기기에서 재생할 수 없어요"가 됨.
+  이제 그런 줄도 처음부터 `net.link.<기기>.<id>`(`entry.rs` `in_link`, 한 곳). 옛 자리표시는 읽을 때 바뀜(`Entry::from_json`, 옛 Siren이 보낸 큐는 `wire::Song::read`). 재생할 때 `PlayRouter`의 `file`이 그 곡으로 만들고 `Link.borrowed`가 그림과 이름을 붙임.
+- 원인 2: PC 폴더의 곡(`net.00000000.…`)은 음악 서버의 곡으로 잘못 여겨 누구의 파일인지 지워졌음. 그래서 PC의 파일은 다른 기기에서 재생할 길이 없었음. 이제 그 PC의 것으로 적음. 전에 넣은 줄은 그 파일이 정말 있는 PC가 다음에 맞출 때 적음.
+- 휴대폰이 파일의 번호를 새로 매긴 곡도(파일을 다시 넣었을 때) 다른 기기가 옛 번호로 물으면 내줌(`Link.songHere`).
+- 보이는 것: 그 줄은 이제 흐리지 않고, 그 기기가 닿지 않을 때만 흐림. 커버는 그 기기에서 받아 옴.
+- 못 틀 때: 누른 곡의 기기가 닿지 않으면 그 기기 이름을 말하고(그 뒤 Spotify에 같은 곡이 있으면 그것으로, 이름만 같으면 물어봄), 닿는데 못 틀면 "파일이 지워졌거나 이 기기가 재생할 수 없는 형식"이라고 말함. 셔플은 지금 틀 수 있는 곡부터 시작. 앱을 막 켜서 보관함을 읽는 중에도 같음(`Book::local_playable`, 전에는 그동안 말없이 넘어감).
+- 파일 곡 자리에 YouTube Music에서 제목으로 찾은 곡(가끔 남의 커버)을 말없이 트는 것을 앱 안의 섞인 큐에서도 뺌(`Mixed::look_elsewhere`, 파일 곡만. 코디네이터의 결정, 링크 쪽 `4eaee37b7`과 같은 규칙). 이 기기에서 파일이 사라진 곡도 같음. Spotify와 내 기기에서 찾는 것은 그대로(같은 ISRC면 바로, 이름만 같으면 물어봄). Spotify·YouTube Music 곡은 그대로.
+- 리모컨에서 고른 곡의 파일이 제3의 기기에 있고 그 기기가 닿지 않으면, 재생하는 기기가 아니라 그 기기 이름으로 말함(`Note::AwayThere`, 문자열은 있던 `link_song_away`).
+- 포트를 열지 않는 PC: 파일이 오가는 길은 늘 PC가 걺(상대가 부탁하면 그때). 그래서 Windows 방화벽의 허락이 필요 없고 양쪽 방향 다 됨.
+- 테스트: PC 앱 두 대를 실제 소켓으로 잇는 `LinkBorrowTest` 3개(한 대는 포트를 열지 않음, 한 대는 휴대폰처럼 찾아짐), 휴대폰 `LinkBorrowTest` 2개, 코어 `a_song_in_a_pcs_folders_is_that_pcs_on_every_device`, `a_song_put_into_another_list_while_it_is_played_from_its_device_stays_that_devices`, `one_picked_in_a_queue_of_several_sources_is_said_and_shuffle_starts_from_one_that_is_here`, `a_row_nothing_could_play_is_the_song_on_its_device`, `a_file_is_never_replaced_by_what_youtube_music_finds`, `a_remote_says_which_device_a_song_it_picked_is_on_when_that_is_away`. 휴대폰 앱과 PC 앱을 한 시험에서 직접 잇지는 못함(코드는 같은 것).
+- 기대를 일부러 바꾼 테스트: 자리표시의 id를 적어 둔 `share.rs`의 것들과 `PlayingBarsTest`, `PcTableTest`, 그 줄이 흐리다고 한 `LinkSongsTest`, 누른 곡의 기기 이름을 말하지 않던 `mixed_rules.rs`의 둘. `golden/play/router.json`의 두 단계(파일 곡을 YouTube Music에 묻던 것이 없어짐).
+- 남은 것: 파일 가진 휴대폰의 Siren이 화면에 없고 재생도 하지 않으면 1분 뒤 링크가 쉼(`Hub::wanted`, 배터리 때문에 원래 그럼). 그동안은 다른 기기가 그 파일을 받을 수 없음. 한번 받기 시작하면 그동안은 깨어 있음. 앱을 지웠다 다시 깐 기기는 링크에서 새 기기라, 그 전에 넣은 줄은 다른 기기에서 그 파일을 찾지 못함(그 기기 자신은 이름으로 찾음). 목록의 재생 단추는 첫 곡의 기기가 꺼져 있으면 다음 곡으로 넘어가지 않고 그렇다고 말함.
+
+[실기기]
+- [ ] 폰에만 있는 곡이 든 공용 플리를 태블릿에서 눌러 재생. 재생 단추, 셔플, 다음 곡까지.
+- [ ] 같은 것을 PC에서. 반대로 PC 폴더의 곡을 폰과 태블릿에서.
+- [ ] 폰에서 Siren을 내리고 1분 넘게 둔 뒤 태블릿에서 그 곡 누르기: 재생되지 않고 폰 이름과 함께 안내가 떠야 함(아래 "남은 것").
+- [ ] 폰의 Wi-Fi를 끄면 줄이 흐려지고, 눌렀을 때 폰 이름이 나오는지. 다시 켜면 재생되는지.
 
 ## 리모컨에서 튼 목록과 곡이 엉뚱하게 나오던 것 (2027-01-02, 브랜치 `claude/project-thread-l8uyjh`, 27.0102.2 다음 빌드용)
 
@@ -43,7 +65,20 @@
 - 확인: 코어 fmt, clippy, 테스트 982개 통과. 휴대폰 링크·재생·탐색·골든 632개(2개 건너뜀) 통과. PC `LinkTest` 12개 통과. 휴대폰 동작 테스트 전체와 PC 전체는 돌리지 않음.
 - 바뀐 동작(지시대로): 끊긴 리모컨에서 새로 고른 곡이 여기서 재생될 때 이제 안내가 뜸.
 
+추가(같은 날, 그 위의 두 커밋):
+- 추적: 여러 소스가 섞인 목록을 리모컨에서 시작한 뒤의 다음 곡, 이전 곡, 탐색, 반복, 셔플과 리모컨에 보이는 곡·다음 곡·목록 이름은 테스트에서 모두 맞음(코어 `a_list_of_several_sources_started_on_a_remote_is_driven_and_shown_there`, PC `LinkTest`의 같은 테스트에 단추들을 더함). 고친 것 없음. 커버 그림은 테스트로 보지 않음. PC 테스트는 파일 곡으로만 됨(클라우드에서 YouTube Music과 Spotify는 재생되지 않음).
+- 공용 플레이리스트의 재생 단추에서 "엉뚱한 곡"이 나오는 길로 코드에서 찾은 것: 목록의 파일 곡을 재생하는 기기가 못 찾으면(파일이 없고 빌려 오지도 못함) 링크가 그 곡의 제목으로 YouTube Music에서 찾은 곡을 그 자리에 재생함(`find.rs`의 `on_ytm`, 12-26부터의 동작). 제목이 같은 커버곡이 잡히면 전혀 다른 곡으로 들림. 20:34 KST 화면(커버곡이 YouTube Music으로 재생, "1곡은 … 건너뛰어요")과 맞음. 기기에서 확인한 것은 아님. 다른 기기 파일 줄의 id가 잘못 가던 것이 고쳐지면(`c6dw6j`) 주인 기기가 닿는 동안은 이 길로 가지 않음. 대신 재생 자체를 없앨지는 정하지 않음(사용자 결정이 필요한 동작 변경).
+- 기록: 링크가 곡을 시작할 때마다 한 줄씩 남김(`EventLogs.link`, 30줄). 리모컨 쪽 "link pick "제목" (소스) row n of m: sent to <기기 id 앞 4글자>" 또는 여기서 재생한 까닭, 답("says it can't play it", "no answer"), 재생하는 쪽 "begins row n "제목" as <재생기 id>, k can't play here" 또는 "refused". 기기 이름은 적지 않음. 휴대폰 자가 진단의 "link starts (last 30)", PC 상태 복사의 Siren 링크 줄 끝에 나옴. 링크 셸에 `log` 하나가 늘어남(UniFFI).
+- 확인: 코어 fmt, clippy, 테스트 983개. 휴대폰 링크·재생·탐색·골든·자가 진단 662개(2개 건너뜀). PC `LinkTest` 12개.
+
+추가 2(같은 날): 파일 곡 자리에 YouTube Music에서 제목으로 찾은 곡을 트는 것을 뺌(코디네이터의 결정, 사용자에게 알림. 되돌리기 쉬움: `find.rs`의 `look`과 `again`에서 `on_ytm` 두 곳). 손으로 골랐든 대기열에서 차례가 왔든 같음. 주인 기기가 닿지 않는 파일은 대기열에 흐리게 남고 건너뜀. YouTube Music·Spotify에서 온 곡은 그대로.
+- 바뀐 테스트 기대(지시대로, 지우지 않음): `a_song_picked_on_the_remote_that_can_not_play_there_is_said_on_the_remote`, `a_song_not_wanted_any_more_does_not_start_over_there`("ask" 줄이 없어짐), `songs_are_found_by_name_among_the_files_and_never_on_youtube_music`(이름 바꿈: 묻는 횟수 10 → 0, 못 트는 곡 5 → 14), `songs_further_on_are_looked_for_when_their_turn_comes_near`(차례가 가까워지면 그사이 생긴 자기 파일로 바뀌는 것으로). 찾는 동안의 순서를 보는 테스트 다섯은 느린 지점을 YouTube Music 검색에서 파일 목록 읽기로 옮김(보는 것은 같음).
+- 손으로 고른 곡의 안내는 지금 "○○에서 재생할 수 없는 곡이에요"(재생하는 기기 이름). 파일을 가진 기기 이름으로 말하는 것은 하지 않음(새 문자열이 필요).
+- 링크 셸의 `on_ytm`은 부르는 곳이 없어졌지만 남겨 둠(UniFFI 인터페이스, 되돌리기 쉽게).
+- 확인: 코어 fmt, clippy, 983개. 휴대폰 662개. PC `LinkTest`와 `LinkSongsTest` 18개.
+
 [실기기]
+- [ ] 엉뚱한 곡이 다시 나오면 그 직후 두 기기에서 자가 진단을 보내기("link starts" 줄로 무엇이 대신 재생됐는지 가려짐).
 - [ ] 폴드가 탭의 리모컨일 때: 공용 플레이리스트의 재생 단추, 셔플, 가운데 곡을 눌러 탭에서 그 곡이 나오는지. 반대 방향과 PC도.
 - [ ] 통합 보관함의 목록(좋아요가 아닌 목록)에서 같은 것.
 - [ ] 탭에 없는 파일을 리모컨에서 눌렀을 때 다른 곡이 나오지 않고 안내가 뜨는지.

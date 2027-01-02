@@ -114,6 +114,8 @@ pub enum Note {
     CameBack(String),
     /// A new play of this remote can't be played there.
     NotThere(String),
+    /// The same, since the device that has its file (its id) is not in reach.
+    AwayThere(String),
     /// Songs this remote put into its queue are in it (`true`: right after its song).
     Added(bool),
     /// They are not: it could not take them, or did not answer.
@@ -142,6 +144,9 @@ pub struct About {
 
 /// The app and the system around the link.
 pub trait Shell: Lender {
+    /// A line for the self-test's record: what a remote started, what was sent, what began where. Song titles, and of a device
+    /// the first letters of its id, never its name.
+    fn log(&self, _line: String) {}
     fn wall(&self) -> i64;
     /// Monotonic (ms).
     fn clock(&self) -> i64;

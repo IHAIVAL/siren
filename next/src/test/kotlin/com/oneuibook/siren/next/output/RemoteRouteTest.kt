@@ -195,7 +195,7 @@ class RemoteRouteTest {
         byItself = true
         sys.fallsBack()
         assertEquals(emptyList<Spot?>(), picks)
-        assertNone()
+        assertNull(route.id); assertNull(sys.session)
         screen(false); screen(true)
         assertNamed("Tab S10+")
         byItself = false

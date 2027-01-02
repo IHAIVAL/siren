@@ -311,6 +311,10 @@ pub enum LinkNote {
     NotThere {
         name: String,
     },
+    /// The same, since the device with its file, `owner`'s id, is not in reach.
+    AwayThere {
+        owner: String,
+    },
     /// Songs put into its queue from here are in it.
     Added {
         next: bool,
@@ -399,6 +403,8 @@ pub trait LinkShell: Send + Sync {
     fn resolve(&self, what: Service, name: String) -> Option<Address>;
 
     fn say(&self, n: LinkNote);
+    /// A line for the self-test's record (song titles; a device by the first letters of its id).
+    fn log(&self, line: String);
     /// [`SirenLink::now`] is another.
     fn changed(&self);
     /// The song of the library with the player's id "local:<id>", when it can be played now.
@@ -497,6 +503,9 @@ impl link::Shell for Around {
     fn resolve(&self, what: Service, name: &str) -> Option<SocketAddr> {
         self.0.resolve(what, name.into())?.socket()
     }
+    fn log(&self, line: String) {
+        self.0.log(line);
+    }
     fn say(&self, n: link::Note) {
         let count = |n| u32::try_from(n).unwrap_or(u32::MAX);
         self.0.say(match n {
@@ -510,6 +519,7 @@ impl link::Shell for Around {
             link::Note::Lost(name) => LinkNote::Lost { name },
             link::Note::CameBack(name) => LinkNote::CameBack { name },
             link::Note::NotThere(name) => LinkNote::NotThere { name },
+            link::Note::AwayThere(owner) => LinkNote::AwayThere { owner },
             link::Note::Added(next) => LinkNote::Added { next },
             link::Note::NotAdded(name) => LinkNote::NotAdded { name },
             link::Note::NeedsNew(name) => LinkNote::NeedsNew { name },

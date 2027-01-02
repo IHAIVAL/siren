@@ -69,9 +69,9 @@ class PlayingBarsTest {
         fun row(id: String, uri: String) = BrowseItem("ltrack", "local:$id", uri, "x")
         val phones = nowPlaying(null, "local:net.link.0000abcdef.42", true, null, "file://p")!!
         assertEquals("file://p", phones.lentArt)
-        assertTrue(phones.matches(row("x0000abcd_42", "sirenlink://0000abcdef/42")))
-        assertFalse(phones.matches(row("x0000abcd_43", "sirenlink://0000abcdef/43")))
-        assertFalse("another device's", phones.matches(row("x1111abcd_42", "sirenlink://1111abcdef/42")))
+        assertTrue(phones.matches(row("net.link.0000abcdef.42", "net:link.0000abcdef.42")))
+        assertFalse(phones.matches(row("net.link.0000abcdef.43", "net:link.0000abcdef.43")))
+        assertFalse("another device's", phones.matches(row("net.link.1111abcdef.42", "net:link.1111abcdef.42")))
         assertFalse("this device's own", phones.matches(row("42", "content://media/external/audio/media/42")))
         val pcs = NowPlaying("local:net.link.0000abcdef.net.00000000.0123456789abcdef", true)
         assertTrue(pcs.matches(row("net.00000000.0123456789abcdef", "net:00000000.0123456789abcdef")))

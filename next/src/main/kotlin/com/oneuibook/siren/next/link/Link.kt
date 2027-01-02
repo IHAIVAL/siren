@@ -292,14 +292,21 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
     override fun stopParcel(id: String) = core.stopParcel(id)
     override fun parcelsSeen() = core.parcelsSeen()
 
-    /** What the device whose song [s] is, is called. */
-    fun lenderName(s: LocalSong): String? = s.lender?.let { id ->
-        peers.value.firstOrNull { it.id == id }?.name ?: lent.nameOf(id) ?: known.all.value.firstOrNull { it.id == id }?.name
+    /** [s], a song file of another of the user's devices that is to play here: with its album's picture, and known by its id from now on. */
+    fun borrowed(s: LocalSong): LocalSong = LocalSong.of(app.net.lent(s.core())).also { b ->
+        lent.add(b, peers.value.firstOrNull { it.id == b.lender }?.name)
     }
+
+    /** What the device whose song [s] is, is called. */
+    fun lenderName(s: LocalSong): String? = s.lender?.let(::nameOf)
+
+    private fun nameOf(id: String): String? =
+        peers.value.firstOrNull { it.id == id }?.name ?: lent.nameOf(id) ?: known.all.value.firstOrNull { it.id == id }?.name
 
     /** [s] can't be had: its device is not in reach. True: said; false: it is no other device's song. */
     fun sayAway(s: LocalSong): Boolean {
-        val name = lenderName(s) ?: return s.lender != null
+        if (s.lender == null) return false
+        val name = lenderName(s) ?: app.getString(R.string.sig_away_other)
         // (the queue's end after a song that did not open: one word for both)
         val now = SystemClock.elapsedRealtime()
         if (now - saidAway > AWAY_MS) say(app.getString(R.string.link_song_away, name))
@@ -307,6 +314,13 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         return true
     }
     private var saidAway = -AWAY_MS
+
+    /** The song [id] of a device in reach did not play here: it has no such file any more, or this one can't read it. False: it is no other device's song. */
+    fun sayFailed(id: String): Boolean {
+        val s = lent.song(id) ?: return false
+        say(app.getString(R.string.link_song_failed, lenderName(s) ?: app.getString(R.string.sig_away_other)))
+        return true
+    }
 
     /** The playing song stopped in its middle since its device went away. False: it is no other device's song. */
     fun sayHeld(id: String): Boolean {
@@ -335,7 +349,10 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         fun leftSeen() = core.leftSeen()
 
         /** A shared playlist started while a remote; false: this device is none, and it is to play here. */
-        fun playMixed(pl: UnifiedPlaylists.Playlist, index: Int, shuffle: Boolean): Boolean = core.playShared(pl.wire(), index, shuffle)
+        fun playMixed(pl: UnifiedPlaylists.Playlist, index: Int, shuffle: Boolean): Boolean = core.playShared(pl.wire(), index, shuffle).also {
+            // (for the self-test's record: the core writes the line of a pick that goes over)
+            if (!it) com.oneuibook.siren.next.playback.EventLogs.link.add("list pick row ${index + 1} of ${pl.tracks.size}${if (shuffle) ", shuffled" else ""}: not a remote, plays here")
+        }
         /** How loud the device playing is, 0–100; -1: it does not say, or this device is no remote. */
         val volume: Int get() = volumeFlow.value
         internal val volumeFlow = MutableStateFlow(-1)
@@ -388,6 +405,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
         override fun quiet(what: Service) = names.quiet(what)
         override fun resolve(what: Service, name: String): Address? = names.resolve(what, name)
 
+        override fun log(line: String) = com.oneuibook.siren.next.playback.EventLogs.link.add(line)
         override fun say(n: LinkNote) = say(when (n) {
             is LinkNote.HandFailed -> app.getString(R.string.link_hand_failed, n.name)
             LinkNote.NothingPlayable -> app.getString(R.string.link_nothing_playable)
@@ -396,6 +414,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             is LinkNote.Lost -> app.getString(R.string.link_lost, n.name)
             is LinkNote.CameBack -> app.getString(R.string.link_came_back, n.name)
             is LinkNote.NotThere -> app.getString(R.string.link_not_there, n.name)
+            is LinkNote.AwayThere -> app.getString(R.string.link_song_away, nameOf(n.owner) ?: app.getString(R.string.sig_away_other))
             is LinkNote.Added -> app.getString(if (n.next) R.string.play_next_added else R.string.added_to_queue)
             is LinkNote.NotAdded -> app.getString(R.string.link_not_added, n.name)
             is LinkNote.NeedsNew -> app.getString(R.string.link_needs_new, n.name)
@@ -430,13 +449,20 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
             }
             if (nextId != null) main.post { renew() }
         }
-        override fun file(id: String): PhoneSong? = app.library.byId()["local:$id"]?.takeIf(app.local.playable)?.core()
+        override fun file(id: String): PhoneSong? = songHere(id)?.takeIf(app.local.playable)?.core()
         override fun files(): List<PhoneSong> = app.library.songs.map { it.core() }
         override fun onYtm(title: String, artist: String, durationMs: Long): PhoneSong? =
             runCatching { host.onYtm(title, artist, durationMs) }.getOrNull()?.let { LocalSong.ofYtm(it).core() }
 
-        /** The library's song [id], when it is a file of this device's own: nothing else is lent. */
-        private fun ownSong(id: String): LocalSong? = app.library.byId()["local:$id"]?.takeIf(LocalSong::own)
+        /**
+         * The library's song [id]. The other devices call a shared playlist's file by the id it was put in with; the phone gives
+         * a file another number when it is put there anew, and the row here knows it by that.
+         */
+        private fun songHere(id: String): LocalSong? = app.library.byId().let { l ->
+            l["local:$id"] ?: app.playlists.list().firstNotNullOfOrNull { p -> p.tracks.firstOrNull { it.oid == id && it.dev == myId } }?.let { l["local:" + it.id] }
+        }
+        /** The same when it is a file of this device's own: nothing else is lent. */
+        private fun ownSong(id: String): LocalSong? = songHere(id)?.takeIf(LocalSong::own)
         override fun lend(id: String) = ownSong(id)?.let { runCatching { host.file(it) }.getOrNull() }
         override fun lendWords(id: String) = ownSong(id)?.let { runCatching { host.words(it) }.getOrNull() }?.wire()
         override fun lendArt(id: String): ByteArray? = ownSong(id)?.let { s ->
@@ -445,10 +471,7 @@ class Link(private val app: SirenApp, private val host: LinkHost) : Giving {
                 ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
             }.getOrNull()
         }
-        override fun borrowed(song: PhoneSong): PhoneSong = app.net.lent(song).also { p ->
-            val s = LocalSong.of(p)
-            lent.add(s, peers.value.firstOrNull { it.id == s.lender }?.name)
-        }
+        override fun borrowed(song: PhoneSong): PhoneSong = borrowed(LocalSong.of(song)).core()
 
         override fun parts(): String? = File(app.cacheDir, PARTS).path.wire()
         override fun free() = runCatching { host.room }.getOrDefault(0L)

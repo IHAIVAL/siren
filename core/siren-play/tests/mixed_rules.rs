@@ -2,6 +2,7 @@
 //! expected answers).
 
 use siren_play::mixed::*;
+use siren_play::resolve::Source;
 use siren_play::state::{PlaceKind, Repeat, State};
 use siren_sync::{Entry, Playlist};
 use std::cell::Cell;
@@ -78,6 +79,8 @@ struct Around {
     pos: i64,
     rep: Repeat,
     seed: Cell<usize>,
+    /// Where every song is looked for, when it is not as by itself.
+    looks: Option<Vec<Source>>,
 }
 
 impl World for Around {
@@ -106,6 +109,10 @@ impl World for Around {
     }
     fn repeat(&self) -> Repeat {
         self.rep
+    }
+    fn looks_in(&self, e: &Entry) -> Vec<Source> {
+        let own = if e.is_local() { Source::Spotify } else { Source::Phone };
+        self.looks.clone().unwrap_or_else(|| vec![own])
     }
 }
 
@@ -150,6 +157,7 @@ impl App {
             pos: 0,
             rep: Repeat::Off,
             seed: Cell::new(7),
+            looks: None,
         };
         Self {
             w,
@@ -933,6 +941,7 @@ fn a_list_of_nothing_but_such_songs_comes_to_an_end() {
     a.w.rep = Repeat::All;
     a.w.gone.insert("net.link.tab.0".into());
     a.searched.clear();
+    a.passed.clear();
     a.next();
     assert_eq!((a.q.index(), a.passed.len(), a.stops), (0, 1, 0));
     assert!(a.q.playing("local:net.link.tab.0"), "the one that played plays on");
@@ -944,7 +953,8 @@ fn one_that_another_source_has_plays_from_there_and_one_picked_is_not_passed_ove
     let mut a = without_the_tablet(vec![s1(), lent(1), l2()]);
     a.jump(1);
     assert_eq!((a.said.last(), a.q.index()), (Some(&Note::NotFound), 1));
-    assert!(a.passed.is_empty());
+    assert_eq!(a.passed, ["net.link.tab.1"], "whose it is, is said");
+    a.passed.clear();
     a.jump(0);
     a.w.spotify_same = Some(sp2());
     a.next();
@@ -986,4 +996,27 @@ fn a_song_found_elsewhere_later_takes_the_place_of_the_one_that_can_not_be_had()
     assert!(d.is_empty(), "once");
     a.next();
     assert_eq!(a.last(), "ytm:abcdefghijk@upl:p1");
+}
+
+/// (user 01-02, a cover by another singer in the place of a file) What YouTube Music finds by a title plays unasked, so a
+/// file is not looked for there, one picked no more than one reached; a Spotify song still is.
+#[test]
+fn a_file_is_never_replaced_by_what_youtube_music_finds() {
+    let mut a = without_the_tablet(vec![l2(), lent(1), s1()]);
+    a.w.looks = Some(vec![Source::Ytm, Source::Spotify]);
+    a.w.gone.insert("22".into());
+    let p = playlist("p1", "Mix", vec![l2(), lent(1), s1()]);
+    a.log.clear();
+    for i in [0, 1] {
+        a.play(&p, i, false);
+    }
+    assert!(a.log.iter().all(|l| !l.ends_with("on ytm")), "{:?}", a.log);
+    assert_eq!(
+        a.searched[a.searched.len() - 2..],
+        ["22", "net.link.tab.1"],
+        "the other sources as before"
+    );
+    a.w.signed_in = false;
+    a.play(&p, 2, false);
+    assert_eq!(a.last(), "look for sp1 on ytm");
 }
