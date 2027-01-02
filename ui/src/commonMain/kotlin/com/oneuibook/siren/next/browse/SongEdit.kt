@@ -141,7 +141,8 @@ internal fun LazyItemScope.rowEdit(e: SongEdit?, s: TableSong, i: Int, last: Boo
     val up = stringResource(R.string.pl_move_up)
     val down = stringResource(R.string.pl_move_down)
     // (the handle without a drag: TalkBack has them on the row, which is one thing to it)
-    fun step(by: Int) = CustomAccessibilityAction(if (by < 0) up else down) { t.step(t.along(s.key), by, false, doesNow)?.let { scope.launch { t.seeStep(it) } } != null }
+    fun goes(by: Int) = t.step(t.along(s.key), by, false, doesNow)?.let { scope.launch { t.seeStep(it) } } != null
+    fun step(by: Int) = CustomAccessibilityAction(if (by < 0) up else down) { goes(by) }
     val h = e.hand
     val aside by remember(t, i) { computedStateOf { t.aside(i) } }
     val shift = animateFloatAsState(aside.toFloat(), if (h?.free == false) tween(SongEdit.SLIDE) else snap(), label = "aside")
@@ -161,7 +162,8 @@ internal fun LazyItemScope.rowEdit(e: SongEdit?, s: TableSong, i: Int, last: Boo
                     p.placeWithLayer(0, y.roundToInt()) { alpha = when { s.key == hand.key -> 0f; s.key !in hand.keys -> 1f; hand.free -> FAINT + (1f - FAINT) * hand.way.value; else -> FAINT } }
                 }
             }
-            .semantics { selected = on; customActions = listOfNotNull(step(-1).takeIf { i > 0 }, step(1).takeIf { !last }) },
+            .semantics { selected = on; customActions = listOfNotNull(step(-1).takeIf { i > 0 }, step(1).takeIf { !last }) }
+            .keyMoves { goes(it) },
         Modifier.testTag(SongEdit.TAG_GRIP)
             .semantics(mergeDescendants = true) { contentDescription = drag }
             .onPlaced { grip.at = it }

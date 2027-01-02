@@ -36,7 +36,10 @@ import androidx.compose.ui.focus.requestFocus
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.KeyInputModifierNode
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
@@ -80,6 +83,9 @@ object Keys {
     internal var settle: (() -> Unit)? = null
     fun settle() { settle?.invoke() }
 
+    /** What came up over the rest ([keysHome]) has the keyboard to itself while it is there: Tab goes round in it. */
+    internal val over: KeysHome? get() = homes.lastOrNull { it.comes }
+
     /** To what is on top, where the keyboard is at nothing. */
     fun find(): Boolean = here && !at && goHome()
 
@@ -87,8 +93,15 @@ object Keys {
     fun goHome(): Boolean = homes.asReversed().toList().any { it.go() }
 }
 
+/** Whether this lies in [home]. */
+private fun Modifier.Node.within(home: KeysHome): Boolean {
+    var inIt = false
+    traverseAncestors(KeysHome) { inIt = (it as KeysHomeNode).home === home; !inIt }
+    return inIt
+}
+
 /** What [mark] is without a [LocalDesk]: the ring, and whether the keyboard gets there. */
-internal class KeyMark(private val of: MarkNode) : Modifier.Node(), CompositionLocalConsumerModifierNode, DrawModifierNode, FocusEventModifierNode, FocusPropertiesModifierNode, FocusRequesterModifierNode {
+internal class KeyMark(private val of: MarkNode) : Modifier.Node(), CompositionLocalConsumerModifierNode, DrawModifierNode, FocusEventModifierNode, FocusPropertiesModifierNode, FocusRequesterModifierNode, KeyInputModifierNode {
     private var focused = false
 
     override val shouldAutoInvalidate get() = false
@@ -103,13 +116,24 @@ internal class KeyMark(private val of: MarkNode) : Modifier.Node(), CompositionL
     }
 
     override fun applyFocusProperties(focusProperties: FocusProperties) {
-        if (of.mark?.press == false) focusProperties.canFocus = false
+        val over = Keys.over
+        if (of.mark?.press == false || over != null && !within(over)) focusProperties.canFocus = false
         else traverseAncestors(KeysTo) { at ->
             val on = (at as KeysToNode).on()
             if (!on) focusProperties.canFocus = false
             on
         }
     }
+
+    /** What a finger opens by staying on it: the menu key, or Shift+F10 on a keyboard without one. (Enter held does it too: Compose's own.) */
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        val menu = of.menu ?: return false
+        if (event.key != Key.Menu && !(event.key == Key.F10 && event.isShiftPressed)) return false
+        if (event.type == KeyEventType.KeyUp) menu()
+        return true
+    }
+
+    override fun onPreKeyEvent(event: KeyEvent) = false
 
     /** The keyboard back to it. False: it is gone. */
     fun again(): Boolean = isAttached && requestFocus()
@@ -142,12 +166,12 @@ private class KeysToNode(var on: () -> Boolean) : Modifier.Node(), TraversableNo
 
 /**
  * Where a keyboard goes when it is at nothing: to what it was last at in here, else to the first there is. [comes]: it goes
- * here by itself as this comes up, for what it was at lies under it (a menu, a sheet).
+ * here by itself as this comes up, for what it was at lies under it (a menu, a sheet), and stays in here while this is there.
  */
 @Composable
 internal fun Modifier.keysHome(comes: Boolean = false): Modifier {
     if (!Keys.here) return this
-    val home = remember { KeysHome() }
+    val home = remember { KeysHome(comes) }
     val input = LocalInputModeManager.current
     DisposableEffect(home) {
         Keys.homes += home
@@ -158,7 +182,7 @@ internal fun Modifier.keysHome(comes: Boolean = false): Modifier {
 }
 
 /** A place of [keysHome]: what the keyboard was last at there. */
-internal class KeysHome {
+internal class KeysHome(val comes: Boolean) {
     val into = FocusRequester()
     var last: KeyMark? = null
     fun go(): Boolean = last?.again() == true || into.goes(FocusDirection.Enter)
@@ -339,6 +363,14 @@ internal fun Modifier.keyPress(mark: Mark, press: () -> Unit): Modifier = if (!K
     if (mine && e.type == KeyEventType.KeyUp) press()
     mine
 }.focusable()
+
+/** A row that can go to another place in its list, moved with the keyboard: Alt with Up (-1) or Down (1), a place each. */
+internal fun Modifier.keyMoves(by: (Int) -> Unit): Modifier = if (!Keys.here) this else onKeyEvent { e ->
+    val way = when (e.key) { Key.DirectionUp -> -1; Key.DirectionDown -> 1; else -> return@onKeyEvent false }
+    if (!e.isAltPressed) return@onKeyEvent false
+    if (e.type == KeyEventType.KeyDown) by(way)
+    true
+}
 
 /** Something that is pulled from side to side, moved with the keyboard: [by] a step to the left (-1) or the right (1). */
 internal fun Modifier.keyStep(mark: Mark, by: (Int) -> Unit): Modifier = if (!Keys.here) this else mark(mark).onKeyEvent { e ->

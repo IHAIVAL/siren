@@ -84,7 +84,8 @@
 - **파일**: 새로 `ui/…/browse/Keys.kt`, `next/…/AppKeys.kt`. 고침: `MainActivity`, `AppShell`, `AndroidManifest.xml`, `browse/`(Desk, Look, Frame, BrowseHost, PageFlow, TileGrow, Account, ItemSheet, Artist, Parts), `settings/Controls.kt`, `ui/`(GlassMenu, BarParts, Plateau, PlayBar, PlayerScreen, SearchPen). `ui/`는 PC와 같이 쓰므로 `h2ucww`에도 감.
 - **테스트**: 새로 `AccessKeysTest` 11개. 지우거나 약하게 한 테스트 없음.
 - **돌린 것**: `AccessKeysTest` 11개와 나머지 `Access…Test`, 고친 화면의 동작 테스트 24클래스(`BehaviourTest` 포함) 통과. PC `PcShellTest`와 메서드 크기는 위 D2까지 넣고 한 번에 돌림(결과는 D2의 "돌린 것"). 전체 테스트는 돌리지 않음(합친 뒤 CI에서).
-- **남은 것**: 계정 카드가 열려 있을 때 Tab을 계속 누르면 카드 밖 아래 막대로 나감. 메뉴를 여는 키(길게 누르기 대신)는 없고 ⋮로 염. 곡을 끌어 순서를 바꾸는 것은 키보드로 안 됨. 단축키(Space로 재생 등)는 요구서에 없어 넣지 않음. 마우스는 이번에 고치지 않음(전부터 있던 휠과 끌기 그대로).
+- **그 뒤에 더한 것** (01-02, 코디네이터의 요청): (1) 계정 카드, 곡 메뉴, 작은 메뉴가 떠 있는 동안 Tab은 그 안에서만 돎(`Keys.over`). (2) 길게 누르면 열리는 메뉴는 메뉴 키나 Shift+F10으로도 열림(Enter를 누르고 있는 것은 Compose가 원래 함). (3) Alt+↑↓로 곡을 한 자리씩 옮기고 포커스가 따라감: 앱의 대기열, 그리고 "여러 곡 선택" 중인 플레이리스트(고른 곡이 함께). 다른 재생기의 대기열은 전처럼 바꿀 수 없음. 테스트: `AccessKeysTest.theMenuKey`와 `menusTakeIt`, `QueueRowsTest.aKeyMovesASong`, `SongEditPageTest.aKeyMovesThem`.
+- **남은 것**: 대기열에서 곡을 빼는 키는 없음(쓸어내기만). 화면에 키 안내는 없음. 단축키(Space로 재생 등)는 요구서에 없어 넣지 않음. 마우스는 이번에 고치지 않음(전부터 있던 휠과 끌기 그대로).
 
 [실기기] 블루투스나 USB 키보드를 연결하고
 - [ ] 연결하거나 뺄 때 보던 화면과 재생이 그대로인지
@@ -92,6 +93,7 @@
 - [ ] 검색창에서 입력하고 Enter, Esc로 지우고 나가기
 - [ ] 플레이어를 Enter로 열고 Esc로 닫기, 재생 위치를 ←→로 옮기기
 - [ ] 키보드를 쓰다가 손가락으로 만지면 테두리가 사라지는지
+- [ ] 곡에서 Shift+F10(또는 메뉴 키)으로 메뉴 열기, 내 기기 음악의 대기열에서 Alt+↑↓로 곡 옮기기
 
 ## 접근성 점검: 이름 없는 단추, 작은 터치, 큰 글자, 대비 (통합 요구서의 E2, 브랜치 `claude/project-thread-lxlrt2`, `awcdnj` `5ec209717` 위)
 
