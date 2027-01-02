@@ -717,7 +717,7 @@ internal fun SheetRow(title: String, icon: BIcon, art: String? = null, color: Co
         if (art != null) Art(art, Modifier.padding(end = 20.dp).size(24.dp), RoundedCornerShape(5.dp), px = 160, glyph = BIcon.LIST)
         else if (glyph != null) GlyphIcon(glyph, fg, Modifier.padding(end = 20.dp).size(24.dp))
         else Icon(icon, fg, Modifier.padding(end = 20.dp).size(24.dp), size = 22f)
-        BasicText(title, Modifier.weight(1f), style = TextStyle(fontSize = 17.sp, color = fg), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        BasicText(title, Modifier.weight(1f), style = TextStyle(fontSize = Type.LINE, color = fg), maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 

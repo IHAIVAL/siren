@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import com.oneuibook.siren.next.browse.Type
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -2241,7 +2242,7 @@ internal fun Chip(label: String, on: Boolean, square: Boolean = false,
             .background(if (on) Color(0xEBFFFFFF) else androidx.compose.ui.graphics.lerp(Color(0x33FFFFFF), Color(0x24000000), light), shape).tap(onClick)
             .then(if (square) Modifier else Modifier.padding(horizontal = 14.dp)),
         contentAlignment = Alignment.Center,
-    ) { BasicText(label, style = TextStyle(color = if (on) Color(0xFF1C1C1E) else androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF1C1C1E), light), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) }
+    ) { BasicText(label, style = TextStyle(color = if (on) Color(0xFF1C1C1E) else androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF1C1C1E), light), fontSize = Type.CHIP, fontWeight = FontWeight.SemiBold)) }
 }
 
 @Composable
@@ -2292,7 +2293,7 @@ internal fun Queue(
         // "계속 재생" with where it plays from, and at its right the way to that playlist / album (old goBtn; diff item 31)
         Row(Modifier.fillMaxWidth().padding(start = (PANEL_SIDE + 14f).dp, top = 2.dp, end = (PANEL_SIDE + 4f).dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                BasicText(stringResource(R.string.continue_playing), style = TextStyle(color = LocalInk.current, fontSize = 16.5.sp, fontWeight = FontWeight.Bold))
+                BasicText(stringResource(R.string.continue_playing), style = TextStyle(color = LocalInk.current, fontSize = 16.sp, fontWeight = FontWeight.Bold))
                 if (from.isNotEmpty()) BasicText(from, style = TextStyle(color = LocalInk.current.copy(alpha = 0.6f), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val p = fromUri?.split(":")

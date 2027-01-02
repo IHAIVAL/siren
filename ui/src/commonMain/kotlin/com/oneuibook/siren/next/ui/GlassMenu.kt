@@ -41,6 +41,7 @@ import androidx.compose.ui.composed
 import com.oneuibook.siren.next.browse.DeskBar
 import com.oneuibook.siren.next.browse.LocalDesk
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.Type
 import com.oneuibook.siren.next.browse.rightPress
 import com.oneuibook.siren.next.look.glass
 import androidx.compose.ui.draw.clipToBounds
@@ -379,7 +380,7 @@ private fun PopRow(e: MenuEntry, anyCheck: Boolean, fg: Color, tick: Int, taps: 
         if (anyCheck) Box(Modifier.padding(end = 8.dp).size(22.dp), contentAlignment = Alignment.Center) {
             if (e.checked) GlyphIcon(Glyph.CHECK, ACCENT, Modifier.size(17.dp))
         }
-        BasicText(title, Modifier.weight(1f), style = TextStyle(color = fg, fontSize = 16.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BasicText(title, Modifier.weight(1f), style = TextStyle(color = fg, fontSize = Type.LINE), maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (e.glyph != null || e.icon != null) Box(Modifier.padding(start = 14.dp).size(22.dp), contentAlignment = Alignment.Center) {
             e.glyph?.let { GlyphIcon(it, fg, Modifier.size(19.dp)) }
             e.icon?.let { Icon(it, fg, Modifier.size(19.dp), size = 19f) }

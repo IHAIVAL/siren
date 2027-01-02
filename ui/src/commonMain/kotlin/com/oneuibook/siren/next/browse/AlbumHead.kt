@@ -274,7 +274,7 @@ object AlbumHead {
             Row(Modifier.testTag(TAG_ALBUM_PLAY).pressable(Press.BUTTON, onPlay, if (word) null else stringResource(R.string.play)).background(look.accent, SquircleShape),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Icon(BIcon.PLAY_SMALL, on, Modifier.size(20.dp), size = 17f)
-                if (word) BasicText(stringResource(R.string.play), Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = on), maxLines = 1)
+                if (word) BasicText(stringResource(R.string.play), Modifier.padding(start = 6.dp), style = TextStyle(fontSize = Type.BUTTON, fontWeight = FontWeight.SemiBold, color = on), maxLines = 1)
             }
             if (onAdd != null) Box(Modifier.testTag(TAG_ALBUM_ADD).pressable(Press.ICON, onAdd, stringResource(adds)).background(round, SquircleShape),
                 contentAlignment = Alignment.Center) { Icon(BIcon.PLUS, look.text, Modifier.size(22.dp)) }
@@ -327,16 +327,16 @@ object AlbumHead {
                 }
                 Column(Modifier.weight(if (wide) 0.55f else 1f).padding(end = 8.dp).graphicsLayer { alpha = faint }) {
                     BasicText(t.title, style = TextStyle(fontSize = 17.sp, color = if (active) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!wide && !own) BasicText(t.subtitle, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 14.sp, color = soft(look)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!wide && !own) BasicText(t.subtitle, Modifier.padding(top = 2.dp), style = Type.rowSub.copy(color = soft(look)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (wide) {
                     BasicText(if (own) "" else t.subtitle, Modifier.weight(0.45f).padding(end = 12.dp), style = TextStyle(fontSize = 16.sp, color = soft(look)),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (t.durationMs > 0) BasicText(length(t.durationMs), Modifier.padding(end = 8.dp), style = TextStyle(fontSize = 14.sp, color = soft(look)))
+                    if (t.durationMs > 0) BasicText(length(t.durationMs), Modifier.padding(end = 8.dp), style = TextStyle(fontSize = Type.LENGTH, color = soft(look)))
                 }
                 RowTail {
                     if (timed && !wide && t.durationMs > 0) BasicText(length(t.durationMs), (way?.length ?: Modifier).padding(end = 8.dp),
-                        style = TextStyle(fontSize = 14.sp, color = soft(look)), maxLines = 1)
+                        style = TextStyle(fontSize = Type.LENGTH, color = soft(look)), maxLines = 1)
                     AheadMark(ahead, soft(look))
                     if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
                     if (more != null) Icon(BIcon.MORE_V, soft(look), Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f)
