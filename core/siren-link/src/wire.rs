@@ -50,7 +50,7 @@
 
 use crate::session::{BEFORE, repeat_name, repeat_of, window};
 use siren_play::state::{Quality, Repeat};
-use siren_sync::entry::SPOTIFY;
+use siren_sync::entry::{LOCAL, SPOTIFY, of_stand_in};
 use siren_text::json::{Object, Value};
 use siren_text::{is_letter_or_digit_unit, len, take, trim};
 
@@ -141,9 +141,28 @@ impl Song {
         if !o.is_object() || !["spotify", "ytm", "local"].contains(&&*src) || id.is_empty() {
             return None;
         }
+        // (a shared playlist's row of another device's file, from a Siren up to 27.0102.2: it did not say whose)
+        let uri = o.text("uri");
+        if let Some((dev, id)) = of_stand_in(&uri).filter(|(dev, _)| src == LOCAL && valid_id(dev)) {
+            let (dev, id) = (dev.to_owned(), id.to_owned());
+            return Some(Self {
+                id,
+                dev,
+                uri: String::new(),
+                ..Self::words(o, src)
+            });
+        }
         Some(Self {
-            src,
             id,
+            uri,
+            dev: Some(o.text("dev")).filter(|d| valid_id(d)).unwrap_or_default(),
+            ..Self::words(o, src)
+        })
+    }
+
+    fn words(o: &Value, src: String) -> Self {
+        Self {
+            src,
             title: o.text("title"),
             artist: o.text("artist"),
             album: o.text("album"),
@@ -152,9 +171,8 @@ impl Song {
             isrc: o.text("isrc"),
             album_id: o.text("albumId"),
             artist_id: o.text("artistId"),
-            uri: o.text("uri"),
-            dev: Some(o.text("dev")).filter(|d| valid_id(d)).unwrap_or_default(),
-        })
+            ..Self::default()
+        }
     }
 }
 

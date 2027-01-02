@@ -32,15 +32,15 @@ data class NowPlaying(val key: String, val playing: Boolean,
     private val lent: Pair<String, String>? = LocalSong.lender(key)?.let { it to key.substringAfter("$it.") }
 
     /**
-     * [it] is the player's song: a Spotify row by its uri, an on-device or YouTube Music row by its id or uri, a shared
-     * playlist's row of a file on another device by whose it is (core/siren-link, share/playlists.rs).
+     * [it] is the player's song: a Spotify row by its uri, an on-device or YouTube Music row by its id or uri (a shared
+     * playlist's row of a file on another device has the id it plays by: core/siren-link, share/playlists.rs).
      */
     fun matches(it: BrowseItem): Boolean {
         if (key.isEmpty()) return false
         if (it.id == key || it.uri == key) return true
         if (standsFor != null && it.uri == standsFor) return true
         // (a PC's file has an id no other device's has; a phone's number means another file here)
-        if (lent != null) return it.uri == "sirenlink://${lent.first}/${lent.second}" || lent.second.startsWith("net.") && it.id == "local:" + lent.second
+        if (lent != null) return lent.second.startsWith("net.") && it.id == "local:" + lent.second
         return key.startsWith(SPOTIFY) && it.uri == "spotify:track:" + key.removePrefix(SPOTIFY)
     }
 

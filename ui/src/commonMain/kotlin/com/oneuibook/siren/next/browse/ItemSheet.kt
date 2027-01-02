@@ -426,7 +426,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions, notices: Boolean = true) {
         val share1 = { menu.sharing = SharePick(listOf(it), it.title, it.image) }
         // (a song on this phone, old trackMenu's isLoc branch: play, into a shared playlist, its album, its artist)
         val e = if (it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) buildList {
-            add(Entry(play, BIcon.PLAY_SMALL) { a.playLocal(listOf(it.id), 0) })
+            add(Entry(play, BIcon.PLAY_SMALL) { a.playFile(it) })
             addQueue()
             if (m.playlists != null) add(Entry(addShared, BIcon.QUEUE) { share1() })
             // (a song of the user's own music server: to stay on the phone, or not any more)

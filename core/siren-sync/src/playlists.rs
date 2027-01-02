@@ -2,7 +2,7 @@
 //! The screens keep a copy: each change answers with [News], what of it is new.
 
 use crate::after;
-use crate::entry::{Entry, LIKED, Playlist};
+use crate::entry::{Entry, LIKED, Playlist, of_link, of_server};
 use crate::merge::last_change;
 use siren_store::Kept;
 use siren_text::json::{Object, Value};
@@ -556,9 +556,9 @@ fn stamped(mut e: Entry, now: &Now) -> Entry {
     if e.at == 0 {
         e.at = now.ms;
     }
-    if e.is_net() {
+    if of_server(&e.id) {
         e.dev.clear();
-    } else if e.is_local() && e.dev.is_empty() && e.oid.is_empty() {
+    } else if e.is_local() && e.dev.is_empty() && e.oid.is_empty() && of_link(&e.id).is_none() {
         e.dev = now.device.clone();
     }
     e

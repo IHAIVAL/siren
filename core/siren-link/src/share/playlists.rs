@@ -2,18 +2,18 @@
 //!
 //! As sent, a playlist is the same on every device: the liked songs' name is not sent (each device names them in its own
 //! language), nor a photo chosen as the cover (it stays where it is), and a song on a phone is its own device's file. Here
-//! another device's file becomes this one's of the same song, or a stand-in that plays nothing and is shown dimmed; it is
-//! looked for again before every exchange, so a song copied here later turns up.
+//! another device's file becomes this one's of the same song, or is played from there ([`in_link`]: the one form of such a
+//! song, in a playlist, a queue and a session); it is looked for again before every exchange, so a song copied here later
+//! turns up.
 
 use super::{Home, Kind};
 use siren_match::names::Named;
 use siren_play::song::PhoneSong;
-use siren_sync::entry::{Entry, LIKED, Playlist, of_link, of_server};
+use siren_sync::entry::{Entry, LIKED, Playlist, in_link, of_link, of_server};
 use siren_sync::merge::{self, Doc};
 use siren_sync::playlists::{Playlists, is_photo};
 use siren_sync::sending::Sending;
 use siren_text::json::Value;
-use siren_text::take;
 use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -159,7 +159,7 @@ impl Kind for Lists {
                 let own = || e.dev.is_empty() || e.dev == around.me;
                 !e.oid.is_empty()
                     || if e.is_net() {
-                        !around.has(e)
+                        !of_server(&e.id) && e.dev.is_empty() || !around.has(e)
                     } else {
                         e.is_local() && own() && !around.is_there(e)
                     }
@@ -172,7 +172,7 @@ impl Kind for Lists {
                 .tracks
                 .iter()
                 .zip(&p.tracks)
-                .all(|(a, b)| a.id == b.id && a.uri == b.uri)
+                .all(|(a, b)| a.id == b.id && a.uri == b.uri && a.dev == b.dev)
             {
                 continue;
             }
@@ -202,11 +202,10 @@ fn sent(p: &Playlist, me: &str) -> Playlist {
             // (put in while it played from another device's file: that device's song)
             Arc::new(Entry {
                 id: id.into(),
-                uri: String::new(),
                 dev: dev.into(),
                 ..Entry::clone(e)
             })
-        } else if e.is_net() && !e.dev.is_empty() {
+        } else if of_server(&e.id) && !e.dev.is_empty() {
             // (a song of a music server is the same one on every device)
             Arc::new(Entry {
                 dev: String::new(),
@@ -311,6 +310,12 @@ impl Around {
             // (a file of this device's that was put in anew has another number)
             mine && (!e.is_local() || self.is_there(e))
         };
+        let of = |dev: &str| {
+            Arc::new(Entry {
+                dev: dev.into(),
+                ..Entry::clone(e)
+            })
+        };
         let elsewhere = |id: String, uri: String| {
             Arc::new(Entry {
                 id,
@@ -324,23 +329,18 @@ impl Around {
             let id = f.track_id();
             return elsewhere(id.split_once(':').map_or("", |(_, i)| i).into(), f.uri.clone());
         }
-        if e.is_net() {
+        if of_server(&e.id) {
             // (without the server the row stays as it is, for when it is there)
-            return if e.dev.is_empty() {
-                e.clone()
-            } else {
-                Arc::new(Entry {
-                    dev: String::new(),
-                    ..Entry::clone(e)
-                })
-            };
+            return if e.dev.is_empty() { e.clone() } else { of("") };
         }
-        if mine {
+        if known && e.is_net() && e.dev.is_empty() {
+            // (put in by a Siren that did not say whose folders it is in: only the PC that has the file can)
+            return of(&self.me);
+        }
+        if known || mine {
             return e.clone();
         }
-        elsewhere(
-            format!("x{}_{}", take(&e.dev, 8), e.id),
-            format!("sirenlink://{}/{}", e.dev, e.id),
-        )
+        let (id, uri) = in_link(&e.dev, &e.id);
+        elsewhere(id, uri)
     }
 }

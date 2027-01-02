@@ -60,6 +60,8 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
         fun libraryRead(): Boolean = false
         /** The file of a shared playlist's song, when it is still on the phone. */
         fun file(e: Entry): LocalSong? = null
+        /** [s], whose file is on another of the user's devices, about to be played from there: as the app knows it from now on. */
+        fun borrowed(s: LocalSong): LocalSong = s
         fun loggedIn(): Boolean = true
         /** The same song among the phone's music, or null. */
         fun findLocal(e: Entry): Entry? = null
@@ -213,7 +215,8 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
             is Note.FromSpotify -> if (n.named) R.string.upl_fallback_spotify_name else R.string.upl_fallback_spotify
         })
         override fun libraryRead() = app.libraryRead()
-        override fun file(e: CoreEntry): PhoneSong? = app.file(Entry.of(e))?.core()
+        override fun file(e: CoreEntry): PhoneSong? =
+            (app.file(Entry.of(e)) ?: LocalSong.lent(e.id, e.title, e.artist, e.album, e.durationMs, "")?.let(app::borrowed))?.core()
         override fun loggedIn() = app.loggedIn()
         override fun findLocal(e: CoreEntry): CoreEntry? = app.findLocal(Entry.of(e)).also { looked(e, "local", it) }?.wire()
         override fun findOnSpotify(e: CoreEntry, ticket: ULong) = app.findOnSpotify(Entry.of(e)) { looked(e, "spotify", it); brain.foundOnSpotify(ticket, it?.wire()) }

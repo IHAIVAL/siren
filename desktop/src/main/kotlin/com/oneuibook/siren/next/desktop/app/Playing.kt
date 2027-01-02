@@ -61,7 +61,7 @@ internal fun PcApp.makeLocal() = LocalPlayback(store, folders, prefs,
     l.onFailed = {
         val id = store.value.track?.id
         if (id?.source == Source.YTM) noted(getString(R.string.playback_failed))
-        else say(getString(if (id != null && LocalSong.farSong(id.value) != null) R.string.playback_failed else R.string.pc_file_failed))
+        else if (id == null || !link.sayFailed(id.value)) say(getString(if (id != null && LocalSong.farSong(id.value) != null) R.string.playback_failed else R.string.pc_file_failed))
     }
     l.onUnreachable = { t ->
         if (t?.server != null) { say(getString(R.string.net_away)); net.check(again = true) } else if (t?.lender == null || !link.sayAway(t)) say(getString(R.string.pc_file_failed))
@@ -148,6 +148,7 @@ internal fun PcApp.hostOfPlays() = object : PlayRouter.Host {
     override fun pageLevel(k: Float) = loud.fadeTo(k)
     override fun libraryRead() = library.state.value.loaded
     override fun file(e: Entry) = folders.song("local:" + e.id) ?: library.songs.firstOrNull { it.uri == e.uri }
+    override fun borrowed(s: LocalSong) = link.borrowed(s)
     override fun loggedIn() = auth.loggedIn
     override fun findLocal(e: Entry) = sameSong.onPhone(e)
     override fun findOnSpotify(e: Entry, done: (Entry?) -> Unit) = this@hostOfPlays.io.execute { val found = sameSong.onSpotify(e); main { done(found) } }

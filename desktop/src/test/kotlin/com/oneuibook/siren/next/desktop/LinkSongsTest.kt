@@ -82,7 +82,8 @@ class LinkSongsTest : TwoSirens() {
         ui { laptop.playlists.addEntries(id, laptop.sorted.map { Entry.fromItem(LocalLibrary.item(it)) }) }
         fun rows() = desk.playlists.get(id)?.tracks.orEmpty()
         fun gone() = desk.library.state.value.let { l -> UnifiedPlaylists.unplayable(rows(), l.permitted, l.loaded, l.songs.mapTo(HashSet()) { it.id.toString() }, l.songs.mapTo(HashSet()) { it.uri }) }
-        until("the list is there too") { rows().size == 3 && gone() == setOf(0, 2) }
+        until("the list is there too") { rows().size == 3 && rows().map { LocalSong.lender(it.id) } == listOf(laptop.link.myId, null, laptop.link.myId) }
+        assertEquals("they play from there: none is grey", emptySet<Int>(), gone())
         val here = SharedPages.asHere(rows(), desk.library.songs)[1]
         assertEquals("its own file with its own picture and album", desk.library.songs.single().let { listOf(it.art, it.albumKey) }, listOf(here.art, here.albumUri))
 
@@ -99,7 +100,7 @@ class LinkSongsTest : TwoSirens() {
         // (the files come to stay, while the devices are together)
         ui { laptop.link.give(peer(laptop)!!, laptop.sorted) }
         sent()
-        until("they are this device's own") { desk.library.songs.size == 3 && gone().isEmpty() }
+        until("they are this device's own") { desk.library.songs.size == 3 && rows().none { LocalSong.lender(it.id) != null } && gone().isEmpty() }
         assertEquals("the list is as it was", laptop.sorted.map { "local:" + it.trackId.value.removePrefix("local:") }, laptop.playlists.get(id)!!.tracks.map { "local:" + it.id })
     }
 

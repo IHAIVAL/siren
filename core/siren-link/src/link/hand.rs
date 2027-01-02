@@ -14,7 +14,7 @@ use siren_play::host::Far;
 use siren_play::spotify;
 use siren_play::state::{Output, Repeat, State};
 use siren_play::{Order, RADIO_PREFIX, Stand, places_in};
-use siren_sync::entry::{Entry, Playlist, SPOTIFY};
+use siren_sync::entry::{Entry, LOCAL, Playlist, SPOTIFY, of_server};
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::Ordering::*;
@@ -359,7 +359,7 @@ impl Desk {
                 .shell
                 .log(format!("link pick {what}: {} says it can't play it", tag(&h.to.id)));
             if controls {
-                self.me.shell.say(Note::NotThere(h.to.name));
+                self.me.shell.say(self.why_not(h));
             }
             return;
         }
@@ -385,6 +385,17 @@ impl Desk {
     }
 
     /// This device is the remote of `id`, and that is in reach.
+    /// Why the song picked here did not start there: the device that has its file is away, or the other one can't play it.
+    fn why_not(&self, h: Handing) -> Note {
+        let x = h.session.current();
+        let owner = h.session.owner_of(x);
+        let a_third = owner != self.me.my_id && owner != h.to.id;
+        if x.src == LOCAL && !of_server(&x.id) && a_third && !self.me.lanes.is_there(owner) {
+            return Note::AwayThere(owner.to_owned());
+        }
+        Note::NotThere(h.to.name)
+    }
+
     fn controls(&self, id: &str) -> bool {
         self.remote.as_ref().is_some_and(|r| r.peer.id == id && !r.lost)
     }
