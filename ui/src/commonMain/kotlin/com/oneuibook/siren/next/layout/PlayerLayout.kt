@@ -165,8 +165,8 @@ data class PlayerLayout(
     val thumbK: Float = 1f,
     /**
      * How far [cover] stands over its resting place (dp): under the phone's queue / info sheet the cover and its mirror go
-     * up as one piece until the cover's own top is the pane's (user 12-23 20:47 KST "이거 올렸을때 미러도 같이 밀려서 앨범만
-     * 보여야지"). The stage is drawn as it rests and moved by this ([com.oneuibook.siren.next.ui.CoverStage]'s lift).
+     * up as one piece (user 12-23 20:47 KST "이거 올렸을때 미러도 같이 밀려서 앨범만 보여야지"), the cover's middle into the room
+     * over the sheet ([Layout.sheetLift]). The stage is drawn as it rests and moved by this ([com.oneuibook.siren.next.ui.CoverStage]'s lift).
      */
     val coverLift: Float = 0f,
     /** The pane's corner radius (dp): round while the player grows out of the music bar, square at rest. */
@@ -841,6 +841,22 @@ object Layout {
     private const val LINES_HIGH = 4.1f
     private const val LINES_WIDE = 14f
 
+    /**
+     * How far up [pic], the cover or a clip at rest, goes under the raised queue / info sheet (dp): until its middle is in the middle
+     * of what is seen of it, from the pane's top [top] to the title's face in the raised block [mini] (user 2027-01-02 "앨범아트가
+     * 전체가 보이는건 아니잖아? 근데 위부터 보이니까 어색해서": it stopped with its own top at the pane's, so the sheet left the top
+     * third of it to see). Never so far that its mirror comes up over the sheet's head, and a picture with no more than that to
+     * give goes to the pane's top as it did, so that only the picture is over the sheet (user 12-23).
+     */
+    fun sheetLift(pic: Box, top: Float, mini: Box): Float {
+        val middle = pic.cy - (top + mini.t + PlateauRows.MINI_FACE) / 2f
+        val most = pic.b - (mini.b + FLOAT + BEHIND_HEAD)
+        return maxOf(0f, pic.t - top, minOf(middle, most))
+    }
+
+    /** A picture under the raised sheet reaches this far behind its head: past its round corners. */
+    private const val BEHIND_HEAD = 30f
+
     private fun oneColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest, inSplit: Boolean = false,
                           video: VideoPlace.At? = null, face: Boolean = true): PlayerLayout {
         val top = pane.t + win.insets.top
@@ -856,7 +872,11 @@ object Layout {
         val more = r.more.offset(0f, l * (thumb.cy - r.more.cy))
         // (user 12-23 20:47 KST "이거 올렸을때 미러도 같이 밀려서 앨범만 보여야지": under the coming sheet the cover goes up with
         // its mirror, the mirror over it out past the pane's top; the lyrics page's small cover stays and fades, thumbK)
-        val lift = p.sheet * (1f - l) * maxOf(0f, coverBig.t - pane.t)
+        // the queue / info sheet over the lower two thirds, the strip at its head, the list under that; the player's block
+        // stands right over the head, the cover or the clip above it (docs/CIDER_MOTION_PLAN.md 4; was: the block at the top)
+        val head = maxOf(top + PlateauRows.SHEET_TOP, pane.t + PlateauRows.SHEET_SHARE * pane.h)
+        val mini = Box(pane.l + FLOAT, head - FLOAT - m.mini, pane.r - FLOAT, head - FLOAT)
+        val lift = p.sheet * (1f - l) * sheetLift(coverBig, pane.t, mini)
         val cover = lerp(coverBig, thumb, l).offset(0f, -lift)
         // (docs/LYRICS_CONTROLS_PLAN.md C1-C3, user 12-07 "영상처럼 띄웠다가 가사만": on the lyrics page the small plateau and
         // the buttons' row float over the lines and leave a while after the last touch, fading and dropping 12dp; the
@@ -898,11 +918,7 @@ object Layout {
         // unfolded screen 30 % of the window under the status bar)
         val anchorY = if (likeFull) win.insets.top + LyricsLook.BIG_ANCHOR * (win.h - win.insets.top - win.insets.bottom)
             else lyricsBox.t + (plateauLy.t - 8f - lyricsBox.t) * LyricsLook.ANCHOR
-        // the queue / info sheet over the lower two thirds, the strip at its head, the list under that; the player's block
-        // stands right over the head, the cover or the clip above it (docs/CIDER_MOTION_PLAN.md 4; was: the block at the top)
         val s = p.sheet
-        val head = maxOf(top + PlateauRows.SHEET_TOP, pane.t + PlateauRows.SHEET_SHARE * pane.h)
-        val mini = Box(pane.l + FLOAT, head - FLOAT - m.mini, pane.r - FLOAT, head - FLOAT)
         // (user 12-23 on the picture of the sheet, "이라믄 가사 작아질필요 없지 않나": the preview itself goes up with the block,
         // as large as it is and as wide, its text on the title's edge; was: it faded, a small one-line copy in the block)
         val raised = r.preview.offset(mini.l + (if (face) PlateauRows.PAD else PlateauRows.BARE_SIDE) - r.preview.l, mini.t + PlateauRows.MINI_LYRIC - r.preview.b)
