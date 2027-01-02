@@ -307,6 +307,7 @@ class BrowseModel(
         search.type("")
         songPick = SongPick.of(p) { menu.say(it) }
         select(Tab.SEARCH)
+        search.writing = true
         beforeSearch = from
     }
 
@@ -322,6 +323,14 @@ class BrowseModel(
         if (n > 0) menu.say(com.oneuibook.siren.next.R.string.upl_pick_done, n.toString()) else if (pick.count > 0) menu.say(com.oneuibook.siren.next.R.string.action_failed)
         return n
     }
+
+    /** The songs of the page on top being picked, put elsewhere and taken out ([SongEdit]); null: they play. Leaving the page ends it. */
+    internal val songEdit: SongEdit? get() = editing?.takeIf { it.route === stack().lastOrNull() }
+    private var editing by mutableStateOf<SongEdit?>(null)
+
+    /** The page on top, which has the list [of], starts it, with the song [first] picked. */
+    internal fun editSongs(of: String, first: String? = null) { editing = SongEdit(stack().lastOrNull(), of, first) }
+    fun endEdit() { editing = null }
 
     /** A bottom-bar place tapped: its tab (again: back to its root), or the source switch. */
     fun go(kind: String) {
@@ -400,7 +409,10 @@ class BrowseModel(
     }
     private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }
     fun stack(t: Tab = tab): List<Route> = stacks.getValue(t)
+    /** The search page itself is shown, with its field. A page opened from the results is one like any other, with the tabs (user 2027-01-02). */
+    val searching: Boolean by androidx.compose.runtime.derivedStateOf { tab == Tab.SEARCH && stack().isEmpty() }
     fun open(r: Route) {
+        endEdit()
         (r as? Route.Detail)?.item?.let(::knowYtm)
         (r as? Route.Artist)?.item?.let(::knowYtm)
         stacks.getValue(tab) += r
@@ -433,6 +445,8 @@ class BrowseModel(
         if (t != tab) select(t)
     }
     fun back(): Boolean {
+        // (its songs being edited: that ends first)
+        if (songEdit != null) { endEdit(); return true }
         val s = stacks.getValue(tab)
         if (s.isEmpty()) return false
         s.removeAt(s.lastIndex)
@@ -440,11 +454,14 @@ class BrowseModel(
     }
     /** A tab tapped again: back to its root page. */
     fun select(t: Tab) {
+        endEdit()
         if (t == tab) { stacks.getValue(t).clear(); return }
         // (another tab while songs are picked: the pick ends, as leaving search does)
         if (t != Tab.SEARCH) songPick = null
         if (t == Tab.SEARCH) beforeSearch = tab
         tab = t
+        // (the touch that opens search is one on its field; over results that are still there, or a page of theirs, it is not)
+        search.writing = searching && search.committed == null
         StartPage.seen(prefs, t)
     }
 

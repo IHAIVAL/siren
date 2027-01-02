@@ -28,6 +28,8 @@ class PcSoloist(
 
 /** This PC's side of it: the user's program under [files], its socket on this computer, and its level in Windows' mixer. Its sound is not touched. */
 private class PcSoloistHost(private val files: SoloistFiles, private val old: File?) : SoloistHost {
+    // (its switch is on the PC line, h2ucww; until that is merged nothing here turns it on)
+    @Volatile override var leveled = false
     override val connectName: String get() = Pc.connectName
     override val hasProgram: Boolean get() = files.program != null
     override val hasNew: Boolean get() = files.hasNew

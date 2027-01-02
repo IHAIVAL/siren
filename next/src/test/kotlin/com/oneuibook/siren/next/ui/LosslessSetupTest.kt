@@ -67,6 +67,7 @@ class LosslessSetupTest : BehaviourRig() {
             SoloistTimes(start = 3_000_000, login = 60, looks = listOf(10, 10), looksLater = 30))
         app.lossless = SpotifyLossless(app.getSharedPreferences("lossless_setup", android.content.Context.MODE_PRIVATE), offered = true, sdk = 36)
         app.lossless.player = object : LosslessPlayer {
+            override fun even(on: Boolean) {}
             override val soloist get() = this@LosslessSetupTest.soloist
             override fun use(on: Boolean) = soloist.turn(on)
             override fun erase() = soloist.erase()

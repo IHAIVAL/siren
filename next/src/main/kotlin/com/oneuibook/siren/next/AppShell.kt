@@ -403,6 +403,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             // (user 12-07: the web player's sign-in is required; over everything until it is there)
             com.oneuibook.siren.next.browse.WebSignInGate(m)
             com.oneuibook.siren.next.ci.WayTrialLayer(app, motion)
+            if (BuildConfig.TEST_APP) com.oneuibook.siren.next.ci.GraphicsCheckLayer()
         }
     }
     }

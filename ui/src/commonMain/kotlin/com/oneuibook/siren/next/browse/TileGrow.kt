@@ -461,8 +461,8 @@ internal class BackPeek(private val m: BrowseModel, private val flow: PageFlow, 
     fun start() {
         val top = flow.state.targetState
         val s = m.stack(top.tab)
-        // (a Back that is not the page's: the account popup's, the player's beside it)
-        if (m.accountOpen || m.backHeld?.invoke() == true || top.route == null || s.lastOrNull() != top.route) return
+        // (a Back that is not the page's: the account popup's, the player's beside it, the end of its songs' editing)
+        if (m.accountOpen || m.backHeld?.invoke() == true || m.songEdit != null || top.route == null || s.lastOrNull() != top.route) return
         val under = Shown(top.tab, top.depth - 1, s.getOrNull(s.size - 2))
         if (!m.grow.choose(under, top)) return
         back?.cancel()

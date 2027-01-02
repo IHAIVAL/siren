@@ -77,4 +77,13 @@
     <string name="upl_pick_done">%1$s曲を追加しました</string>
     <string name="upl_pick_already">このプレイリストにすでにある曲です</string>
     <string name="upl_pick_videos">動画・ライブ版</string>
+    <string name="upl_edit">曲を選択</string>
+    <string name="upl_edit_hint">つまみをドラッグして移動</string>
+    <string name="upl_edit_all">すべて選択</string>
+    <string name="upl_edit_none">選択を解除</string>
+    <string name="upl_edit_out">外す</string>
+    <string name="upl_out_ask">%1$d曲を外しますか？</string>
+    <string name="upl_out_note">Spotifyではそのままです</string>
+    <string name="upl_out_note_liked">Spotifyのいいねも取り消されます</string>
+    <string name="upl_out_note_likes">いいねが取り消されます</string>
 </resources>

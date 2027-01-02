@@ -77,4 +77,13 @@
     <string name="upl_pick_done">%1$s곡을 추가했어요</string>
     <string name="upl_pick_already">이미 이 플레이리스트에 있는 곡이에요</string>
     <string name="upl_pick_videos">영상·라이브 버전</string>
+    <string name="upl_edit">여러 곡 선택</string>
+    <string name="upl_edit_hint">손잡이를 끌면 옮겨져요</string>
+    <string name="upl_edit_all">모두 선택</string>
+    <string name="upl_edit_none">모두 해제</string>
+    <string name="upl_edit_out">빼기</string>
+    <string name="upl_out_ask">%1$d곡을 뺄까요?</string>
+    <string name="upl_out_note">Spotify에서는 그대로예요</string>
+    <string name="upl_out_note_liked">Spotify의 좋아요도 취소돼요</string>
+    <string name="upl_out_note_likes">좋아요가 취소돼요</string>
 </resources>

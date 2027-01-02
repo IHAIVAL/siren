@@ -78,7 +78,8 @@ class PlayBarShellTest : TabletRig() {
 
     /**
      * As it is drawn (user 2027-01-02 "소리랑 기간이랑 끝나는 지점이 안맞는게 별로네", "위에 버튼들이랑 바랑 정렬 맞나?"): the cover with the same room on three sides; title,
-     * artist, quality and the time played from one left edge; the volume from ＋'s; both bars to one end; the output, the speaker and the length round one middle; the five over the seek bar's.
+     * artist and quality from one left edge, round the cover's middle; the five and the group at the right on one line; under it the seek bar round ⏯'s middle with a time at each end, and the volume,
+     * from ＋'s edge to the speaker under the output, on one line and as thick ("너무 길어지나 이거", "사이즈랑 여백 좀 맞춰보고").
      */
     @Test fun itsPartsStandInLine() {
         tablet(); at(0f)
@@ -107,7 +108,7 @@ class PlayBarShellTest : TabletRig() {
         // (its cover, its names, and where it has nothing: the end of those, before the five buttons)
         val art = PlayBar.spot(spec()).art
         // (on the names' height: the middle of the cover is the quality's line since that fills the row, a button of its own)
-        val names = PlayBar.box(spec()).t + com.oneuibook.siren.next.layout.PlateauRows.LINE_ROW - 10f
+        val names = PlayBar.box(spec()).t + com.oneuibook.siren.next.layout.PlateauRows.let { it.LINE_ROW + if (it.lineWide(PlayBar.box(spec()).w)) it.WIDE_DOWN else 0f } - 10f
         for (x in listOf(art.cx, art.r + 40f, button(R.string.a11y_shuffle).l - 20f)) for (open in listOf(true, false)) {
             down(x to names); frame(2); up()
             repeat(60) { frame(); fills("on the way"); assertEquals(stood, bar()) }
@@ -150,7 +151,7 @@ class PlayBarShellTest : TabletRig() {
         assertTrue("$b under ${button(R.string.a11y_add)}", b.l >= button(R.string.a11y_add).l && b.t >= button(R.string.set_lyrics).b - 0.6f && b.b <= bar()!!.b + 0.6f)
         fun level() = com.oneuibook.siren.next.playback.PlayerVolume.level(app, app.store.value.output, -1)
         for (k in listOf(0.2f, 0.8f)) {
-            tap(b.l + (b.w - PlateauRows.LINE_SPEAKER / 2f - PlateauRows.lineReach(PlateauRows.LINE_TIMES)) * k, b.cy); settle(600)
+            tap(b.l + (b.w - PlateauRows.LINE_SPEAKER / 2f - PlateauRows.volumeReach(PlayBar.box(spec()).w, PlateauRows.LINE_TIMES)) * k, b.cy); settle(600)
             assertEquals("a tap at $k of $b", k, level(), 0.08f)
         }
         assertEquals("the player stays down", 0f, motion.open.value, 0f)

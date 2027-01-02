@@ -321,6 +321,8 @@ class SirenApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // (the test builds' second process, which only opens Vulkan and ends: nothing of the app is there)
+        if (BuildConfig.TEST_APP && getProcessName().endsWith(com.oneuibook.siren.next.ci.GraphicsCheck.PROCESS)) return
         com.oneuibook.siren.next.ci.Startup.processStarted(this)
         com.oneuibook.siren.next.selftest.Exits.install(this)
         com.oneuibook.siren.next.core.PhoneTrust.open()
@@ -542,7 +544,7 @@ class SirenApp : Application() {
         scope.launch {
             // (Spotify's lossless player may say only after the song began what it comes in)
             val songs = soloist?.let { phone -> combine(store.state, phone.quality) { s, _ -> s } } ?: store.state
-            combine(songs.map { it to Quality.of(it) }.distinctUntilChangedBy { it.second to wired.own(it.first) }, wired.state, pipe.plays) { (s, q), w, _ -> wired.own(s) && wired.badge(w, q) }
+            combine(songs.map { it to Quality.of(it) }.distinctUntilChangedBy { Triple(it.second, wired.own(it.first), it.first.track?.id?.source) }, wired.state, pipe.plays) { (s, q), w, _ -> wired.own(s) && wired.badge(w, q, s.track?.id?.source == com.oneuibook.siren.next.state.Source.SPOTIFY) }
                 .collect { com.oneuibook.siren.next.ui.QualityBadge.wired = it }
         }
         dormant.whenAwake { scope.launch { while (true) { kotlinx.coroutines.delay(1000); play.watch() } } }
@@ -550,8 +552,12 @@ class SirenApp : Application() {
         runCatching {
             registerReceiver(object : android.content.BroadcastReceiver() {
                 override fun onReceive(c: Context, i: android.content.Intent) {
-                    if (i.action == android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY && !ownSwitch())
-                        play.onNoisy(prefs.getBoolean(com.oneuibook.siren.next.local.LocalPlayback.PREF_UNPLUG, true) || (pipe.plays.value && wired.pausesUnplugged))
+                    if (i.action == android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY && !ownSwitch()) {
+                        val pauses = prefs.getBoolean(com.oneuibook.siren.next.local.LocalPlayback.PREF_UNPLUG, true) || (pipe.plays.value && wired.pausesUnplugged)
+                        val sounds = store.value.let { it.playback.playing && !it.output.remote }
+                        com.oneuibook.siren.next.playback.EventLogs.buds.add("headphones gone" + if (!sounds) ", nothing playing here" else if (pauses) ", paused" else ", plays on (setting off)")
+                        play.onNoisy(pauses)
+                    }
                 }
             }, android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         }
@@ -626,6 +632,7 @@ class SirenApp : Application() {
         videos = com.oneuibook.siren.next.ytm.PhoneVideos.of(this, prefs)
         com.oneuibook.siren.next.browse.Images.local = { key, px -> com.oneuibook.siren.next.local.LocalArt.load(this, key, px) }
         routes = LocalRoutes(this)
+        com.oneuibook.siren.next.playback.BudsSigns.listen(this)
         routes.localSong = { store.value.track?.id?.source?.phonePlayer == true }
         // the browse pages' model, once per app (N9/N10, browse thread): pages, settings, likes, scrobbling
         browse = com.oneuibook.siren.next.browse.BrowseModel(

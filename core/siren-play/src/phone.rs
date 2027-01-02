@@ -1694,11 +1694,18 @@ impl Brain {
             return;
         }
         let picked = songs(&picked);
-        let i = usize::try_from(self.shell.int(LQ_INDEX, 0))
+        // (the kept place counts the songs that are gone too: here it is counted in those that are left. The song it
+        // was on gone as well: the one after it, from its start)
+        let was = usize::try_from(self.shell.int(LQ_INDEX, 0))
             .unwrap_or(0)
-            .min(q.len() - 1);
+            .min(ids.len() - 1);
+        let i = songs(&ids[..was]).len().min(q.len() - 1);
         let t = q[i].clone();
-        let pos = self.shell.long(LQ_POS, 0).max(0);
+        let pos = if songs(&ids[was..=was]).is_empty() {
+            0
+        } else {
+            self.shell.long(LQ_POS, 0).max(0)
+        };
         let title = self.shell.text(LQ_SRC_TITLE).unwrap_or_default();
         self.phone.new_list();
         self.phone.auto = ytm.iter().filter(|(_, s)| s.1).map(|(v, _)| v.clone()).collect();

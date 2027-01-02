@@ -20,7 +20,7 @@ class LineRowTest {
             // (the bar's touch reaches up to the buttons over it, and a name's box over its letters: by what is drawn)
             val shown = r.items.filter { it.value.alpha > 0f }.mapValues { (p, i) ->
                 val half = when (p) { Part.BAR -> 10f; Part.VOLUME -> 9f; Part.TITLE, Part.ARTIST, Part.ELAPSED, Part.REMAIN, Part.QUALITY -> i.sp * 0.6f; Part.ACTIONS, Part.MORE, Part.WORDS, Part.QUEUE, Part.DEVICE -> PlateauRows.LINE_GLYPH / 2f; Part.COVER -> i.box.h / 2f; else -> i.sp * 0.4f }
-                val cy = i.box.cy - if (p == Part.VOLUME) PlateauRows.LINE_VOLUME_UP else 0f
+                val cy = i.box.cy - if (p == Part.VOLUME) PlateauRows.volumeUp(w.toFloat()) else 0f
                 Box(i.box.l, cy - half, i.box.r, cy + half)
             }
             for (p in buttons + listOf(Part.COVER, Part.TITLE, Part.ARTIST, Part.BAR, Part.ELAPSED, Part.REMAIN, Part.VOLUME)) assertTrue("$w: no $p", p in shown)
