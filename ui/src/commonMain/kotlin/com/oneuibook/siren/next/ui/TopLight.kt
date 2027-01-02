@@ -37,9 +37,8 @@ class TopLight {
         /** What stands in the cover's place where that is wider than the cover ([CoverStage]'s edges). */
         val edges: Box? = null,
     ) {
-        /** The same with the sheet all the way up: the cover [by] dp higher, the clip's picture with its top at the pane's. */
-        fun raised(by: Float): Scene {
-            val clipBy = maxOf(0f, clipPic?.t ?: 0f)
+        /** The same with the sheet all the way up: the cover [by] dp higher, the clip's picture [clipBy]. */
+        fun raised(by: Float, clipBy: Float): Scene {
             return if (by <= 0f && clipBy == 0f) this
             else copy(cover = cover.offset(0f, -maxOf(0f, by)), edges = edges?.offset(0f, -maxOf(0f, by)), inset = inset - maxOf(0f, by), clipFile = clipFile?.offset(0f, -clipBy), clipPic = clipPic?.offset(0f, -clipBy))
         }

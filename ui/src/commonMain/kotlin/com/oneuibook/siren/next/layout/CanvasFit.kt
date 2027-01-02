@@ -208,11 +208,11 @@ object CanvasFit {
                       val soft: Float = SOFT * minOf(pic.w, pic.h), val foot: Float = SOFT * minOf(pic.w, pic.h),
                       val top: Float = soft) {
         /**
-         * Under the phone's queue / info sheet, [k] up: the clip's picture goes up until its own top is the pane's, as the
-         * cover does (PlayerLayout.coverLift); one that starts at the top, or over it, stays.
+         * Under the phone's queue / info sheet, [k] up, its raised block at [mini]: the clip's picture goes up as the cover does
+         * ([Layout.sheetLift]), its middle into the room over the sheet.
          */
-        fun raised(k: Float): Placed {
-            val up = -k * maxOf(0f, pic.t)
+        fun raised(k: Float, mini: Box): Placed {
+            val up = -k * Layout.sheetLift(pic, 0f, mini)
             return if (up == 0f) this else copy(pic = pic.offset(0f, up), file = file.offset(0f, up))
         }
 
