@@ -191,6 +191,78 @@ fn the_doc_goes_through_json() {
     assert_eq!(back.spotify, "spid");
 }
 
+/// User's spec 01-02 §12.2, "동일 항목의 중복 생성 방지": each of two devices, apart, put in the same song, and it stood there twice.
+#[test]
+fn the_same_song_put_in_on_two_devices_while_apart_is_there_once() {
+    let r1 = row("r1", "1", 10);
+    let a = there(mix(vec![r1.clone(), row("a1", "2", 20), row("a2", "3", 21)]));
+    let b = there(mix(vec![r1.clone(), row("b1", "2", 30), row("b2", "4", 31)]));
+    let m = docs(&a, &b);
+    let mut left = rows(&m);
+    left.sort();
+    assert_eq!(left, ["a1", "a2", "b2", "r1"]);
+    assert_eq!(
+        m.playlist.as_ref().unwrap().gone["b1"],
+        30,
+        "so that it can't come back"
+    );
+    same(&m, &docs(&b, &a));
+    same(&m, &docs(&m, &b));
+    same(&m, &docs(&m, &a));
+    // a third one that put it in too, and hears of them in any order
+    let c = there(mix(vec![r1, row("c1", "2", 25)]));
+    let all = docs(&m, &c);
+    assert_eq!(
+        rows(&all)
+            .iter()
+            .filter(|r| r.ends_with('1') && **r != "r1")
+            .collect::<Vec<_>>(),
+        [&"a1"]
+    );
+    same(&all, &docs(&docs(&b, &c), &docs(&c, &a)));
+}
+
+/// Two rows of one song that both devices have are not two put in apart: at the first meeting after this rule came, nothing
+/// goes out of a playlist that was the same on both, whatever else each changed.
+#[test]
+fn two_rows_of_one_song_that_both_devices_already_have_stay() {
+    let both = vec![
+        row("a1", "2", 20),
+        row("b1", "2", 30),
+        row("r1", "1", 10),
+        row("b2", "2", 31),
+    ];
+    let (a, b) = (there(mix(both.clone())), there(mix(both.clone())));
+    assert_eq!(rows(&docs(&a, &b)), ["a1", "b1", "r1", "b2"]);
+    // each puts another song in, and one of them the same song a fourth time
+    let a = there(mix([&both[..], &[row("a3", "3", 40)]].concat()));
+    let b = there(mix([&both[..], &[row("b3", "4", 41), row("b4", "2", 42)]].concat()));
+    let m = docs(&a, &b);
+    let mut left = rows(&m);
+    left.sort();
+    assert_eq!(left, ["a1", "a3", "b1", "b2", "b3", "b4", "r1"]);
+    assert!(m.playlist.as_ref().unwrap().gone.is_empty());
+    same(&m, &docs(&b, &a));
+}
+
+/// Twice on one device is what the user wanted there.
+#[test]
+fn a_song_put_in_twice_on_one_device_stays_twice() {
+    let r1 = row("r1", "1", 10);
+    let a = there(mix(vec![r1.clone(), row("a1", "2", 20), row("a2", "2", 21)]));
+    let b = there(mix(vec![r1.clone()]));
+    assert_eq!(rows(&docs(&a, &b)), ["r1", "a1", "a2"]);
+    // (the other put it in once meanwhile: twice, not three times)
+    let b = there(mix(vec![r1.clone(), row("b1", "2", 30)]));
+    let m = docs(&a, &b);
+    assert_eq!(rows(&m).len(), 3, "{:?}", rows(&m));
+    same(&m, &docs(&b, &a));
+    // one the other device has had, in the list or taken out there, is not one put in apart
+    let a = there(mix(vec![r1.clone(), row("a1", "1", 20)]));
+    let b = there(mix(vec![r1, row("b1", "5", 30)]));
+    assert_eq!(rows(&docs(&a, &b)).len(), 3);
+}
+
 /// Numbers in no order, the same every run.
 struct Dice(u64);
 

@@ -2,6 +2,7 @@
 //! The screens keep a copy: each change answers with [News], what of it is new.
 
 use crate::entry::{Entry, LIKED, Playlist};
+use crate::merge::last_change;
 use siren_store::Kept;
 use siren_text::json::{Object, Value};
 use siren_text::{is_blank, trim};
@@ -230,8 +231,9 @@ impl Playlists {
         let Some(i) = self.place(id) else {
             return Done::default();
         };
-        self.lists.remove(i);
-        self.dropped.insert(id.into(), now.ms);
+        // (never before what was deleted: another device's clock may run ahead of this one's)
+        let at = now.ms.max(last_change(&self.lists.remove(i)));
+        self.dropped.insert(id.into(), at);
         let done = self.saved(ok());
         let _ = fs::remove_file(self.cover_file(id));
         done
@@ -561,6 +563,7 @@ fn random() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::merge::{Doc, docs};
     use siren_store::Scratch;
 
     fn now(ms: i64) -> Now {
@@ -715,6 +718,35 @@ mod tests {
         );
         let c = &done.news.unwrap().changed[0];
         assert_eq!((c.from, c.cut, c.rows.len(), c.head.gone.len()), (1501, 1, 0, 1));
+    }
+
+    /// User's spec 01-02 §12.2, "삭제된 항목의 재등장 방지": this device's clock runs behind another's, whose song was put in "later"
+    /// than the playlist was deleted, and the playlist was back.
+    #[test]
+    fn a_playlist_deleted_on_a_device_whose_clock_is_behind_stays_deleted() {
+        let d = Scratch::new("behind");
+        let (mut s, _) = Playlists::open(d.path(""), &now(1));
+        let id = s.create("Mix", "", &now(100)).id;
+        s.add(&id, vec![song(1)], &now(5_000));
+        let doc = |p: Option<Playlist>, dropped_at| Doc {
+            id: id.clone(),
+            playlist: p,
+            dropped_at,
+            spotify: String::new(),
+        };
+        let theirs = doc(s.get(&id).cloned(), 0);
+        s.delete(&id, &now(200));
+        let mine = doc(None, s.dropped_at(&id));
+        assert_eq!(docs(&mine, &theirs).playlist, None);
+        assert_eq!(docs(&theirs, &mine).playlist, None);
+        // (a song the other put in without having heard of the delete still brings it back)
+        let mut p = theirs.playlist.clone().unwrap();
+        p.tracks.push(Arc::new(Entry {
+            rid: "new".into(),
+            at: 5_001,
+            ..song(2)
+        }));
+        assert!(docs(&mine, &doc(Some(p), 0)).playlist.is_some());
     }
 
     #[test]
