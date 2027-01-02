@@ -35,7 +35,8 @@ abstract class TabletRig : SmallMotionRig() {
     protected val whole get() = LBox(0f, 0f, w, h)
 
     protected fun tablet() {
-        boot(1400f, 876f); device("tablet", 1400f, 876f)
+        // (a tablet before the app starts: begun on the rig's square display it was a foldable's split, and what stood beside the pages there goes along into the panel)
+        becomes(null, 1400f to 876f); boot(1400f, 876f); device("tablet", 1400f, 876f)
         // (home's breathing glow and the song's clock stand still for the pictures)
         Ground.set(m.prefs, Ground.NONE)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }

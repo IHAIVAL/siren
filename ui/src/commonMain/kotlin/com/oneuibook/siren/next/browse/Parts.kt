@@ -88,7 +88,9 @@ import kotlin.math.roundToInt
 /** The window's size in dp (cards are sized for the window, not the page, so the split never resizes them: old 12-02). */
 data class Win(val w: Float, val h: Float,
                /** An album's page stands in two columns in a window on its side ([com.oneuibook.siren.next.layout.WindowSpec.sideForms]). */
-               val sides: Boolean = false) {
+               val sides: Boolean = false,
+               /** A tablet's window with the library's column: the player is never beside its pages ([com.oneuibook.siren.next.layout.WindowKind.TABLET_WIDE]; not a foldable's, which has a split as it is turned). */
+               val tablet: Boolean = false) {
     /** A Fold's short cover screen (old ScreenClass.shortCover). */
     val cover get() = w < 600f && h / max(1f, w) in 1f..1.75f
     val desktop get() = w >= 840f

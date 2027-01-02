@@ -69,7 +69,7 @@ internal object PlayBar {
         PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT, PlateauRows.Part.BAR, PlateauRows.Part.VOLUME, PlateauRows.Part.QUALITY, PlateauRows.Part.DEVICE)
 
     /** The windows that have it: those with the library's column. */
-    fun on(win: WindowSpec): Boolean = win.sideForms && LibraryColumn.on(WindowKind.of(win), win.w)
+    fun on(win: WindowSpec): Boolean = win.sideForms && LibraryColumn.on(WindowKind.of(win))
 
     /** How far over the window's foot it ends: its cover stands as far from that as from the page's card over it, clear of the gestures' line (user 12-29 "플레이어 위아래 간격이랑"). */
     fun foot(win: WindowSpec): Float = maxOf(win.insets.bottom - UNDER, 0f)

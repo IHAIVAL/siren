@@ -52,7 +52,11 @@ enum class WindowKind {
          */
         fun whole(win: WindowSpec): WindowKind = if (LibraryColumn.leaves(win)) FOLD_SPLIT else of(win)
 
-        fun of(win: WindowSpec): WindowKind {
+        /** What [win] is, for all that is laid out in it: as the shell has decided ([WindowSpec.decided]), else as its size says. */
+        fun of(win: WindowSpec): WindowKind = win.decided ?: fresh(win)
+
+        /** What the window [win] is by its size and its display alone, whatever it was before. */
+        fun fresh(win: WindowSpec): WindowKind {
             val w = win.w
             val h = win.h
             val wide = w >= WIDE_MIN_W && h >= WIDE_MIN_H
@@ -65,6 +69,30 @@ enum class WindowKind {
             if (Classic.uprightSingle(w, h)) return UPRIGHT_SINGLE
             return if (Classic.twoColumnPlayer(w, h) && w > h) WIDE_SIDE else WIDE_SINGLE
         }
+
+        /** How far past its border a window that is being resized stays what it was, dp: drawn along the border it is not one thing and the other by turns. */
+        const val MARGIN = 24f
+
+        /**
+         * What [win] is, [held] being what the same window was a moment ago (docs/DESIGN.md §9, "창이 바뀔 때"): the one place that
+         * decides it. It stays what it was within [MARGIN] of where it still would be that by itself. A fold, a turn and the user's own
+         * switch ([WindowSpec.foldColumn]) are taken at once: nothing that is shown as a change is held back.
+         */
+        fun settled(win: WindowSpec, held: Held?): WindowKind {
+            val now = fresh(win)
+            if (held == null || held.kind == now || !held.same(win)) return now
+            for (dw in STEPS) for (dh in STEPS) if ((dw != 0f || dh != 0f) && fresh(win.copy(w = win.w + dw, h = win.h + dh)) == held.kind) return held.kind
+            return now
+        }
+        private val STEPS = floatArrayOf(-MARGIN, 0f, MARGIN)
+    }
+
+    /** A window as it was last decided to be [kind], [w] by [h] on that display. */
+    data class Held(val kind: WindowKind, val w: Float, val h: Float, val displayLong: Float, val displayShort: Float, val foldColumn: Boolean = false) {
+        constructor(kind: WindowKind, win: WindowSpec) : this(kind, win.w, win.h, win.displayLong, win.displayShort, win.foldColumn)
+        /** [win] is this one, of whatever size now: neither folded nor turned since. */
+        internal fun same(win: WindowSpec): Boolean = kotlin.math.abs(displayLong - win.displayLong) <= 1f && kotlin.math.abs(displayShort - win.displayShort) <= 1f &&
+            (w > h) == (win.w > win.h) && foldColumn == win.foldColumn
     }
 }
 
@@ -119,7 +147,8 @@ object SplitShare {
      * 좌우 버리는게 많아서 별로"). User 12-27 21:18 KST "529dp, 가사 폈을때 1대1": 1/3 and 1/2 are one place.
      */
     fun lines(kind: WindowKind, win: WindowSpec): List<Float> =
-        if (kind == WindowKind.TABLET_SPLIT && win.w >= THIRDS_MIN_W) listOf(clamp(alone(win), win.w), clamp(withPanel(win), win.w)) else emptyList()
+        // (with the phone app's forms a window that wide has the column and no split; one still a split there is held so, [WindowKind.settled])
+        if (kind == WindowKind.TABLET_SPLIT && win.w >= THIRDS_MIN_W && !(win.sideForms && win.decided != null)) listOf(clamp(alone(win), win.w), clamp(withPanel(win), win.w)) else emptyList()
 
     /**
      * The player's own place: as wide as its cover can be there ([Classic.wideCover]), so nothing is left empty at its sides
@@ -269,11 +298,10 @@ object LibraryColumn {
     const val CARD_MIN = 100
 
     /** The windows that have it: a tablet's wide one, and a foldable's where it [leaves]. */
-    fun on(kind: WindowKind, w: Float): Boolean = kind == WindowKind.TABLET_WIDE || kind == WindowKind.TABLET_SPLIT && w >= SplitShare.THIRDS_MIN_W
-    /** A window [w] by [h] is one of [WindowKind.TABLET_WIDE]; [sides]: [WindowSpec.sideForms]. */
-    fun fits(w: Float, h: Float, sides: Boolean): Boolean = WindowKind.of(WindowSpec(w, h, sideForms = sides)) == WindowKind.TABLET_WIDE
+    fun on(kind: WindowKind): Boolean = kind == WindowKind.TABLET_WIDE
     /** A foldable's window on its side with the user's switch on: as the tablet's wide one, but the column gives all of its place but the rail's to the panel beside the page. */
-    fun leaves(win: WindowSpec): Boolean = win.foldColumn && win.sideForms && Classic.splitWindow(win.w, win.h) && win.displayLong / win.displayShort < WindowKind.NEAR_SQUARE_MAX && win.w > win.h && win.w >= Classic.EXPANDED_MIN_W
+    fun leaves(win: WindowSpec): Boolean = win.foldColumn && win.sideForms && win.displayLong / win.displayShort < WindowKind.NEAR_SQUARE_MAX &&
+        (win.decided?.let(::on) ?: (Classic.splitWindow(win.w, win.h) && win.w > win.h && win.w >= Classic.EXPANDED_MIN_W))
     /** The screens whose user is asked for it: a foldable's inner one, however it is held now. */
     fun offered(win: WindowSpec): Boolean = win.displayLong / win.displayShort < WindowKind.NEAR_SQUARE_MAX && win.displayShort >= WindowKind.WIDE_MIN_W && win.displayLong >= Classic.EXPANDED_MIN_W
     fun named(area: Float): Boolean = area >= NAMED_FROM

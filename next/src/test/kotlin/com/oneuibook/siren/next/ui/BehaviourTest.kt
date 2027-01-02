@@ -252,6 +252,11 @@ abstract class BehaviourRig {
 
     /** The window becomes [w1] × [h1] (a fold, unfold or rotation). */
     protected fun resize(w1: Float, h1: Float) { size = w1 to h1; settle(1200) }
+    /** The window is [to] from the next frame on, and the [screen] it is on, its sides in dp; what has not arrived yet is left out. Nothing is waited for. */
+    protected fun becomes(to: Pair<Float, Float>?, screen: Pair<Float, Float>? = null) {
+        if (screen != null) display = maxOf(screen.first, screen.second) to minOf(screen.first, screen.second)
+        if (to != null) size = to
+    }
 
     protected fun spec(): WindowSpec = WindowSpec(w, h, Insets(insetTop, insetBottom), display.first, display.second, d, sideForms = true, foldColumn = com.oneuibook.siren.next.settings.Looks.foldColumn)
 
@@ -291,7 +296,7 @@ abstract class BehaviourRig {
     protected fun searchAt(g: Dock.Geo): LBox = columnAt(TAG_COLUMN_SEARCH).firstOrNull() ?: g.stand?.field ?: g.pill
 
     /** A tablet on its side has the library's column in place of the tabs, and what plays along the foot (user card 12-27). */
-    protected fun hasColumn() = LibraryColumn.on(kind(), w)
+    protected fun hasColumn() = LibraryColumn.on(kind())
     protected fun columnAt(tag: String): List<LBox> = if (!hasColumn()) emptyList() else nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
         .map { n -> n.positionInRoot.let { LBox.ltwh(it.x / d, it.y / d, n.size.width / d, n.size.height / d) } }
 
@@ -1938,7 +1943,8 @@ abstract class BehaviourRig {
             check("F6", "그 뒤로 접었다 펴도 전체화면 그대로", motion.open.value >= 0.99f && motion.expand.value >= 0.99f,
                 "open=${motion.open.value} expand=${motion.expand.value}")
             fold(cover)
-            at(0f)
+            // (closed as the user closes it, not put down by the rig: the whole window it was is not what it goes back to then)
+            motion.back(false); settle(900)
             bar(w).mini?.let { tap(it.l + 60f, it.cy) }
             prefs.edit().putString(com.oneuibook.siren.next.UNFOLD_PLAYER, com.oneuibook.siren.next.UNFOLD_SPLIT).apply()
             fold(inner)

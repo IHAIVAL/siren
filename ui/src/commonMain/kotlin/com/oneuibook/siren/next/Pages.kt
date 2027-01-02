@@ -198,7 +198,7 @@ internal fun Pages(
         // (the width of [w] by the shell's own word, the pixels it is laid out in)
         val widthNow = remember(pageW, head, dens) { pageW?.let { of -> { with(dens) { of().dp.roundToPx().toDp() - head.start - head.end }.value } } }
         // (the pages size their cards for the app's window, as the shell measured it)
-        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h, win.sideForms),
+        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h, win.sideForms, kind == WindowKind.TABLET_WIDE && !com.oneuibook.siren.next.layout.LibraryColumn.leaves(win)),
             com.oneuibook.siren.next.browse.LocalBarRoom provides barRoom,
             com.oneuibook.siren.next.browse.LocalSplitMove provides move,
             LocalPageHead provides head,
