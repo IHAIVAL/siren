@@ -298,8 +298,8 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And settings/LinkClockTest (the page that says another device's clock is too far off, while it is open).
 val linkClock = "*.LinkClockTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(linkClock) } }
-// And ui/ColumnShellTest, ui/PlayBarShellTest, ui/SidePaneShellTest, ui/SongColsShellTest and ui/SearchLeavesTest (a tablet on its side: the library column, the row that plays, what it opens beside the pages and the songs' columns, in the whole app).
-val tabletColumn = listOf("*.ColumnShellTest", "*.PlayBarShellTest", "*.SidePaneShellTest", "*.SongColsShellTest", "*.SearchLeavesTest")
+// And ui/ColumnShellTest, ui/PlayBarShellTest, ui/SidePaneShellTest, ui/SongColsShellTest, ui/SearchLeavesTest and ui/SongPagesShellTest (a tablet on its side: the library column, the row that plays, what it opens beside the pages, the songs' columns and the playing song's pages, in the whole app).
+val tabletColumn = listOf("*.ColumnShellTest", "*.PlayBarShellTest", "*.SidePaneShellTest", "*.SongColsShellTest", "*.SearchLeavesTest", "*.SongPagesShellTest")
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { tabletColumn.forEach { excludeTestsMatching(it) } } }
 // Home and search as pictures (ui/HomeSearchBaselineTest): the whole app, only when its folder is named.
 val homeSearch = "*.HomeSearchBaselineTest"

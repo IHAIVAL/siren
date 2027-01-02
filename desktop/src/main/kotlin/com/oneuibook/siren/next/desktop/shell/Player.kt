@@ -3,14 +3,13 @@ package com.oneuibook.siren.next.desktop.shell
 import android.os.SystemClock
 import androidx.compose.runtime.snapshotFlow
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.browse.ArtistPick
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.Desk
 import com.oneuibook.siren.next.browse.Keeps
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.SeenPlace
+import com.oneuibook.siren.next.browse.SongPages
 import com.oneuibook.siren.next.browse.likedPlace
-import com.oneuibook.siren.next.browse.openArtist
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.design.SongChange
 import com.oneuibook.siren.next.desktop.design.Times
@@ -83,26 +82,11 @@ internal class Player(val app: PcApp, val shell: ShellState, val menus: PlayerMe
     }
     private var before = 0.5f
 
-    /** The page of the playing song's artist, of several the one picked; asked for only when the player does not know which it is. */
-    fun artist() {
-        val t = app.store.value.track ?: return
-        when (t.id.source) {
-            Source.LOCAL -> app.library.byId()[t.id.value]?.let { f -> open { app.browse.open(Route.Detail(LocalLibrary.groupItem(f.artistKey, listOf(f), false))) } }
-            Source.SPOTIFY, Source.YTM -> ArtistPick.playing(app, t, { one -> open { app.browse.openArtist(one, t.id.source == Source.YTM) } }, menus::artists)
-            else -> {}
-        }
-    }
+    /** The page of the playing song's artist, of several the one picked ([SongPages]). */
+    fun artist() = SongPages.artist(app, shell::leave, { _, rows -> menus.artists(rows) }) {}
 
-    /** The page of its album, where the song says which. */
-    fun album() {
-        val t = app.store.value.track ?: return
-        when (t.id.source) {
-            Source.LOCAL -> app.library.byId()[t.id.value]?.let { f -> open { app.browse.open(Route.Detail(LocalLibrary.groupItem(f.albumKey, listOf(f), true))) } }
-            Source.YTM -> if (t.albumId.isNotEmpty()) open { app.browse.openItem(Ytm.item(YtmItem(YtmKind.ALBUM, t.albumId, t.album)).copy(image = t.artUrl), null) }
-            Source.SPOTIFY -> if (t.albumId.isNotEmpty()) open { app.browse.open(Route.Detail(BrowseItem("album", t.albumId, "spotify:album:${t.albumId}", t.album, image = t.artUrl))) }
-            else -> {}
-        }
-    }
+    /** The page of its album. */
+    fun album() = SongPages.album(app, shell::leave) {}
 
     /** The song ⏭ goes to, where it is known. */
     fun nextSong(): Desk.TipSong? = app.store.value.upNext.firstOrNull()?.let { Desk.TipSong(app.getString(R.string.pc_next_song), it.title, it.artist, it.artUrl) }
