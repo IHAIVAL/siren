@@ -797,7 +797,7 @@ private fun PlayerLook(m: BrowseModel) {
     // (user 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로": off as it was)
     var panelExpand by remember { mutableStateOf(Looks.panelExpand) }
     // (a tablet as wide as the library's column needs has no player beside the pages to widen; what is set stays)
-    if (com.oneuibook.siren.next.browse.LocalWin.current?.let { com.oneuibook.siren.next.layout.LibraryColumn.fits(it.w, it.h, it.sides) } != true) {
+    if (com.oneuibook.siren.next.browse.LocalWin.current?.tablet != true) {
         Group(null) { Toggle(BIcon.SIDEBAR, stringResource(R.string.panel_expand), panelExpand) { panelExpand = it; Looks.set(m.prefs, Looks.PANEL_EXPAND, it) } }
         Caption(stringResource(R.string.panel_expand_note))
     }

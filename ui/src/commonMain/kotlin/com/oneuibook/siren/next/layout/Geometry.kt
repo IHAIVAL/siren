@@ -52,6 +52,8 @@ data class WindowSpec(
     val sideForms: Boolean = false,
     /** The user has the library's column and the play bar on an unfolded foldable on its side ([LibraryColumn.leaves], Settings > 하단바). */
     val foldColumn: Boolean = false,
+    /** What the shell has decided this window is ([WindowKind.settled]), for everything laid out in it; null: as its size alone says ([WindowKind.fresh]). */
+    val decided: WindowKind? = null,
 ) {
     val box: Box get() = Box(0f, 0f, w, h)
     val landscape: Boolean get() = w > h

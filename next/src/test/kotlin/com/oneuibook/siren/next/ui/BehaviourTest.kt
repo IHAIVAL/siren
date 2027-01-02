@@ -291,7 +291,7 @@ abstract class BehaviourRig {
     protected fun searchAt(g: Dock.Geo): LBox = columnAt(TAG_COLUMN_SEARCH).firstOrNull() ?: g.stand?.field ?: g.pill
 
     /** A tablet on its side has the library's column in place of the tabs, and what plays along the foot (user card 12-27). */
-    protected fun hasColumn() = LibraryColumn.on(kind(), w)
+    protected fun hasColumn() = LibraryColumn.on(kind())
     protected fun columnAt(tag: String): List<LBox> = if (!hasColumn()) emptyList() else nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
         .map { n -> n.positionInRoot.let { LBox.ltwh(it.x / d, it.y / d, n.size.width / d, n.size.height / d) } }
 

@@ -12,7 +12,7 @@ import org.junit.Test
 /** The library's column and the song rows' columns beside it (user card 2026-12-27 10:32 KST): in which windows, and how wide. */
 class SongColsTest {
     private fun on(w: Float, h: Float, long: Float = maxOf(w, h), short: Float = minOf(w, h)) =
-        LibraryColumn.on(WindowKind.of(WindowSpec(w, h, displayLong = long, displayShort = short, sideForms = true)), w)
+        LibraryColumn.on(WindowKind.of(WindowSpec(w, h, displayLong = long, displayShort = short, sideForms = true)))
 
     @Test fun theColumnIsATabletsOnItsSide() {
         assertTrue(on(1400f, 876f)); assertTrue(on(1200f, 800f))

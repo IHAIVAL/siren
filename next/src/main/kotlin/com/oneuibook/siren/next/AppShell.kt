@@ -200,7 +200,7 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
         val bars = WindowInsets.systemBars
         val display = activity.windowManager.maximumWindowMetrics.bounds
         val given = LocalDisplayDp.current
-        val win = WindowSpec(
+        val measured = WindowSpec(
             maxWidth.value, maxHeight.value,
             // (old MainActivity: the status bar's top, the navigation bar's bottom and, apart, the gesture area's bottom)
             Insets(bars.getTop(d) / d.density, WindowInsets.navigationBars.getBottom(d) / d.density,
@@ -217,7 +217,10 @@ private fun Shell(app: SirenApp, given: PlayerMotion?) {
             sideForms = true,
             foldColumn = com.oneuibook.siren.next.settings.Looks.foldColumn,
         )
-        val kind = WindowKind.of(win)
+        // (the one decision of what this window is, and all that is laid out in it goes by it: [WindowSpec.decided])
+        val held = remember { arrayOfNulls<WindowKind.Held>(1) }
+        val kind = WindowKind.settled(measured, held[0]).also { held[0] = WindowKind.Held(it, measured) }
+        val win = measured.copy(decided = kind)
         split = kind.split
         // (what a frame record says of the window it was taken in)
         androidx.compose.runtime.DisposableEffect(win.w, win.h, kind) {
