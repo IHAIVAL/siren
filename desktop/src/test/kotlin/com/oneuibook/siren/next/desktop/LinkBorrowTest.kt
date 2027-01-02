@@ -53,7 +53,8 @@ class LinkBorrowTest : TwoSirens() {
         until("the laptop's file plays on the desk: ${told.toList()}") { desk.sounds && desk.now == "노래 1" }
         soundsAt(desk)
         assertEquals(laptop.link.myId, LocalSong.lender(desk.track))
-        assertTrue("nothing plays there", !laptop.sounds && !desk.link.remote.on && !laptop.link.remote.on)
+        // (the laptop, with nothing of its own, shows what the desk plays: one playback for all, 01-02)
+        assertTrue("nothing plays there", !laptop.sounds && !desk.link.remote.on && (!laptop.link.remote.on || laptop.link.remote.byItself))
         assertEquals("laptop", desk.link.lenderName(desk.folders.song(desk.track)!!))
         ui { desk.play.next() }
         until("its own file") { desk.sounds && desk.now == "노래 2" && LocalSong.lender(desk.track) == null }
