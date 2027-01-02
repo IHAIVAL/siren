@@ -278,6 +278,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/ColumnShellTest, ui/PlayBarShellTest, ui/SidePaneShellTest and ui/SongColsShellTest (a tablet on its side: the library column, the row that plays, what it opens beside the pages and the songs' columns, in the whole app).
 val tabletColumn = listOf("*.ColumnShellTest", "*.PlayBarShellTest", "*.SidePaneShellTest", "*.SongColsShellTest")
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { tabletColumn.forEach { excludeTestsMatching(it) } } }
+// And browse/SongEdit*Test (a playlist's songs drawn by their handles, watched frame by frame).
+val songEdit = "*.SongEdit*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(songEdit) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -312,6 +315,7 @@ afterEvaluate {
         filter { includeTestsMatching(deviceMenu) }
         filter { includeTestsMatching(losslessSetup) }
         filter { tabletColumn.forEach { includeTestsMatching(it) } }
+        filter { includeTestsMatching(songEdit) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

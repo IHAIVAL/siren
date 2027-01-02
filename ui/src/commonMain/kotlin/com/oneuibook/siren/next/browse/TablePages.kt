@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -76,31 +77,46 @@ internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, pad
     } }
 }
 
-/** One of the user's shared playlists: its rows are drawn to another place, Delete takes them out. */
+/** The songs of a shared playlist as its table and its rows have them ([rows]: [SharedPages.asHere]; [gone]: can't be played now). */
+internal fun sharedSongs(rows: List<UnifiedPlaylists.Entry>, gone: Set<Int>): List<TableSong> {
+    val keys = SharedPages.keysOf(rows)
+    return rows.mapIndexed { i, e -> TableSong(lazy(LazyThreadSafetyMode.NONE) { e.toItem() }, (i + 1).toString(), keys[i], marks = listOf(SharedPages.badgeOf(e)), gone = i in gone) }
+}
+
+/** What the page of the shared playlist [p] does with its songs, whether they are a table or the phone's rows. */
 @Composable
-internal fun SharedTable(m: BrowseModel, a: BrowseActions, p: UnifiedPlaylists.Playlist, rows: List<UnifiedPlaylists.Entry>, padding: PaddingValues, liked: Set<String>, gone: Set<Int>, facts: String,
-                         play: (Int, Boolean) -> Unit, onRow: (Int) -> Unit, onMenu: () -> Unit) {
-    val pls = m.playlists ?: return
-    val songs = remember(rows, gone) {
-        val seen = HashSet<String>()
-        rows.mapIndexed { i, e -> TableSong(e.toItem(), (i + 1).toString(), if (e.rid.isNotEmpty() && seen.add(e.rid)) e.rid else "$i:${e.uri}", marks = listOf(SharedPages.badgeOf(e)), gone = i in gone) }
-    }
-    val t = rememberTrackTable(songs)
-    val count = stringResource(R.string.upl_pick_count)
-    val remove = stringResource(R.string.pl_remove_track)
-    val cancel = stringResource(R.string.cancel)
+internal fun sharedDoes(m: BrowseModel, a: BrowseActions, p: UnifiedPlaylists.Playlist, pls: UnifiedPlaylists, play: (Int, Boolean) -> Unit, onRow: (Int) -> Unit): TableDoes {
+    val ctx = LocalContext.current
     val uri = UnifiedPlaylists.URI_PREFIX + p.id
     fun list(order: List<Int>) = order.map { p.tracks[it] }
-    val does = TableDoes(
+    return TableDoes(
         play = { order, i -> if (order == null) play(i ?: 0, false) else a.playSongs(list(order), i ?: 0, uri, p.name, false) },
         shuffle = { order -> if (order == null) play((Math.random() * p.tracks.size).toInt(), true) else a.playSongs(list(order), (Math.random() * order.size).toInt(), uri, p.name, true) },
         menu = onRow,
         takeOut = { l ->
-            fun out() { if (pls.removeTracks(p.id, l)) m.menu.say(R.string.pl_removed) else m.menu.say(R.string.action_failed) }
-            if (l.size == 1) out() else m.menu.ask(ItemMenu.Ask(count.format(l.size), p.name, p.coverArt().ifEmpty { null }, remove, cancel, BIcon.CLOSE) { if (it) out() })
+            val keys = SharedPages.keysOf(p.tracks)
+            val picked = l.mapTo(HashSet()) { keys[it] }
+            fun out() {
+                // (it may be another list by the time of the answer: another of the user's devices changed it)
+                val now = SharedPages.keysOf(pls.get(p.id)?.tracks.orEmpty())
+                val at = now.indices.filter { now[it] in picked }
+                m.menu.say(if (at.isNotEmpty() && pls.removeTracks(p.id, at)) R.string.pl_removed else R.string.action_failed)
+            }
+            // (said before: a song out of a playlist of the app's stays in the one on Spotify, a like taken back is taken back there too)
+            val there = ctx.getString(if (!p.liked) R.string.upl_out_note else if (m.sync?.enabled() == true) R.string.upl_out_note_liked else R.string.upl_out_note_likes)
+            if (l.size == 1) out()
+            else m.menu.ask(ItemMenu.Ask(ctx.getString(R.string.upl_out_ask, l.size), there + " · " + p.name, p.coverArt().ifEmpty { null },
+                ctx.getString(R.string.pl_remove_track), ctx.getString(R.string.cancel), BIcon.CLOSE) { if (it) out() })
         },
         move = { l, to -> pls.moveTracks(p.id, l, to) },
     )
+}
+
+/** One of the user's shared playlists: its rows are drawn to another place, Delete takes them out. */
+@Composable
+internal fun SharedTable(m: BrowseModel, a: BrowseActions, p: UnifiedPlaylists.Playlist, songs: List<TableSong>, padding: PaddingValues, liked: Set<String>, does: TableDoes, facts: String,
+                         onMenu: () -> Unit) {
+    val t = rememberTrackTable(songs)
     val cover = p.coverArt().ifEmpty { null }
     InCoverColours(cover) {
         TablePage(m, a, p.name, padding, t, does, { it.item.id in liked },
