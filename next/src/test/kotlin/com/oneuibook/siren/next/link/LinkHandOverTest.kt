@@ -311,6 +311,10 @@ class LinkHandOverTest {
         val row = com.oneuibook.siren.next.output.Outputs.rows(a.store.value.output, emptyList(), null, null, null, spotify = false,
             sirens = a.link.peers.value, sirenLost = remote.lost).first { it is com.oneuibook.siren.next.output.Outputs.Row.Siren }
         pick.pick(row, null)
+        // (01-02: the record says whose wish a move was, and a device by its form only)
+        val said = com.oneuibook.siren.next.playback.EventLogs.buds.lines()
+        assertTrue(said.toString(), said.last().endsWith("song move asked in the watch: to a Siren (FOLDABLE)"))
+        assertTrue(said.none { "Z Fold6" in it })
         others.pump()
         assertFalse(remote.lost)
         assertTrue("it is asked what it plays: " + back.log, back.log.contains("watch true"))
