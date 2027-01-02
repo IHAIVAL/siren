@@ -57,7 +57,7 @@ import com.oneuibook.siren.next.ytm.YtmItem
 internal object PlayBar {
     const val TAG = "play_bar"
     /** The room at its sides, dp, as much as its cover leaves over and under it, and the corners the player grows out of it with. */
-    const val SIDE = 6f
+    const val SIDE = 8f
     const val ROUND = 26f
     /** How long it takes to come with the first song. */
     const val COMES_MS = 280
@@ -81,7 +81,7 @@ internal object PlayBar {
 
     /** Where the player grows out of. */
     fun spot(win: WindowSpec): BarSpot = box(win).let { b -> PlateauRows.of(b.w, 0f, FORM).let { r ->
-        BarSpot(b, r[PlateauRows.Part.COVER].box.offset(b.l, b.t), names = b.l + r[PlateauRows.Part.TITLE].box.r, round = ROUND, lift = PlateauRows.LINE_LIFT, apart = PlateauRows.LINE_APART_NAMES, title = PlateauRows.LINE_TITLE) } }
+        BarSpot(b, r[PlateauRows.Part.COVER].box.offset(b.l, b.t), names = b.l + r[PlateauRows.Part.TITLE].box.r, round = ROUND, lift = PlateauRows.LINE_LIFT, apart = PlateauRows.LINE_APART_NAMES, title = PlateauRows.LINE_TITLE, gap = PlateauRows.LINE_COVER_GAP) } }
 
     /** How much of it there is with the player [open] so far: it goes as its names do on the player growing out of it. */
     fun shows(open: Float): Float = 1f - Layout.smooth((open / Layout.BAR_TEXT_GONE).coerceIn(0f, 1f))

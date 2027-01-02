@@ -158,92 +158,84 @@ object PlateauRows {
     }
 
     /**
-     * One row [w] wide (along a tablet's foot, [com.oneuibook.siren.next.ui.PlayBar]; made for the PC's layout 3 of 12-23), every button's box [LINE_TOUCH] for a finger: the cover
-     * at its left end and the names beside it, the five buttons, on the middle of the names' two lines, and the song's own ＋ and ⋮ (user 2027-01-02 "앨범커버랑
-     * 곡 정보가 맨 끝에 붙는다거나", "재생바를 제목 아티스트 아래로도 가게 하고", then of the picture of it "정렬 맞추고 ㅇㅇ"; until then the five were at the left end);
-     * then the lyrics, the queue and the output with its [name] (dp wide). The cover is as high as the row; under it
-     * all the bar, from the names' first letter to ⋮'s dots, its [times] (dp wide) over its end, under ＋ ⋮ on the artist's line (user 12-29 09:33 KST "얄범 이미지를 위아래 최대로
-     * 채우고 싶은데"); under the last ones the quality and, under that, the volume (user 12-29 13:09 KST "음질표기와 재생소스 표기를 음량 위로 옮기고 제목 크기 키우면?").
-     * The names have the room that is left. Where they would have less than [LINE_NAMES] the output's name gets shorter and then
-     * goes, then the five buttons stand closer, and the names have the rest; an hour's times push the five to the left. (User 12-28: the quality whole and a long bar; then, of the title's room, "인터랙션 버튼을 오른쪽으로 뺴"; then, with
-     * Cider's row on a tablet before them, "B, 막대 맨 아래"; then, seeing that, "재생바를 앨범아트 있는데서 시작하고 끝이 삼점메뉴까지만. 볼륨바를 오른쪽", "재생버튼은
-     * 중앙정렬")
+     * One row [w] wide (along a tablet's foot, [com.oneuibook.siren.next.ui.PlayBar]), every button's box [LINE_TOUCH] for a finger (user 2027-01-02 "한줄 늘려서
+     * 커버 키우고", "재생 버튼류는 크기 안줄이는게 낫겠고 플러스, 삼점을 캐스트 등등이랑 합쳐서 우상단에", "음질표기는 돌아가자 가수 근처로", then "음질 아랫줄로 내리고"):
+     *  - the cover at its left end over its whole height, and beside it the title, the artist and the quality, one under the other;
+     *  - at the right, level with the title, ＋ ⋮ lyrics queue output as one group, the output's [name] (dp wide) after its icon;
+     *  - the five buttons on a line of their own in the middle of the seek bar, the volume at the right on that line;
+     *  - under it all the thick seek bar from the letters' left edge, its [times] (dp wide) after it.
+     * The cover, the buttons and the times are as large in every window. Where room is short the output's name gets shorter and then goes, and the three
+     * lines end before the first of the five buttons: a title too long for that flows, an artist's name ends in "…", the quality says less.
      */
     private fun line(w: Float, name: Float, times: Float): Rows = Builder(w).run {
         val t = LINE_TOUCH
-        val cy = LINE_ROW
-        val end = w - LINE_SIDE
-        // (the names' room with the five buttons at their closest and the output's icon alone, and what of it others may have)
-        // (＋ and ⋮ have the times under them, which may be wider than they are)
-        val two = maxOf(2f * t, times + LINE_MORE_IN)
         val l = LINE_COVER + LINE_COVER_GAP
-        val most = end - 3f * t - LINE_APART - two - LINE_GAP - 5f * t - LINE_GAP - l
-        val spare = maxOf(0f, most - LINE_NAMES)
-        val said = minOf(name, spare, LINE_DEVICE_MAX).let { if (it < minOf(name, LINE_DEVICE_MIN)) 0f else it }
-        val step = t + ((spare - said) / 5f).coerceAtMost(LINE_STEP - t)
+        // (everything at the right ends on one line: the output's glyph, or its name, the volume and the times)
+        val end = w - LINE_END
         put(Part.COVER, Box.square(0f, (LINE_H - LINE_COVER) / 2f, LINE_COVER))
-        // (its box is the icon's and the name's: the icon alone where nothing of a name could be read)
-        val device = Box(end - t - said, cy - t / 2f, end, cy + t / 2f)
-        put(Part.DEVICE, device, sp = LINE_GLYPH)
-        for ((i, p) in listOf(Part.QUEUE, Part.WORDS).withIndex()) put(p, Box.square(device.l - (i + 1) * t, cy - t / 2f, t), sp = LINE_GLYPH)
-        val words = device.l - 2f * t
-        // (what is done to the song stands apart from what opens)
-        val own = words - LINE_APART
-        for ((i, p) in listOf(Part.MORE, Part.ACTIONS).withIndex()) put(p, Box.square(own - (i + 1) * t, cy - t / 2f, t), sp = LINE_GLYPH)
-        val keys = own - two - LINE_GAP - 5f * step
-        // (the player growing out of the row has them where they are: [LINE_LIFT])
-        val r = keys - LINE_GAP
-        fun mid(baseline: Float, sp: Float): Float = LINE_H / 2f - LINE_LIFT + baseline - 0.928f * sp + 1.172f * sp / 2f
-        // (its box as high as a 22sp line, 1.172 of it: 24dp cut its letters' feet)
-        val title = mid(-3f, LINE_TITLE)
-        val artist = mid(13.5f + LINE_APART_NAMES, 12.5f)
-        put(Part.TITLE, Box(l, title - 14f, r, title + 14f), sp = LINE_TITLE)
-        put(Part.ARTIST, Box(l, artist - 10f, r, artist + 10f), sp = 12.5f)
-        for ((i, p) in listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT).withIndex())
-            put(p, Box.square(keys + (i + 0.5f) * step - t / 2f, (title + artist) / 2f - t / 2f, t), sp = when (i) { 2 -> 36f; 1, 3 -> 28f; else -> 21f })
-        // (the bar and the times end where ⋮'s dots do; both times are the one text of REMAIN, over the bar's end on the artist's line)
-        val till = own - LINE_MORE_IN
-        put(Part.QUALITY, Box(till + LINE_GAP, LINE_QUALITY - 8f, end - LINE_END_IN, LINE_QUALITY + 8f), sp = 11.5f)
+        val till = end - times - LINE_TIMES_GAP
         put(Part.BAR, Box(l, LINE_BAR - BAR_TOUCH, till, LINE_BAR + BAR_TOUCH))
-        hidden(Part.ELAPSED, Box(till - times, LINE_QUALITY - 8f, till, LINE_QUALITY + 8f))
-        put(Part.REMAIN, Box(till - times, LINE_QUALITY - 8f, till, LINE_QUALITY + 8f), sp = LINE_TIMES_SP)
-        put(Part.VOLUME, Box(words + LINE_VOLUME_IN, LINE_BAR - BAR_TOUCH, end, LINE_BAR + BAR_TOUCH))
+        hidden(Part.ELAPSED, Box(end - times, LINE_BAR - 9f, end, LINE_BAR + 9f))
+        put(Part.REMAIN, Box(end - times, LINE_BAR - 9f, end, LINE_BAR + 9f), sp = LINE_TIMES_SP)
+        val mid = (l + till) / 2f
+        fun key(p: Part, x: Float, sp: Float) = put(p, Box.square(mid + x - t / 2f, LINE_KEYS - t / 2f, t), sp = sp)
+        key(Part.SHUFFLE, -LINE_SKIP - t, LINE_SIDE_DP); key(Part.PREV, -LINE_SKIP, LINE_SKIP_DP); key(Part.PLAY, 0f, LINE_PLAY_DP)
+        key(Part.NEXT, LINE_SKIP, LINE_SKIP_DP); key(Part.REPEAT, LINE_SKIP + t, LINE_SIDE_DP)
+        // (the output's name has what is free between the five buttons and the group at its narrowest)
+        val right = end + LINE_GLYPH_IN
+        val spare = right - 5f * t - (mid + LINE_SKIP + 1.5f * t + LINE_GAP)
+        val said = minOf(name, spare, LINE_DEVICE_MAX).let { if (it < minOf(name, LINE_DEVICE_MIN)) 0f else maxOf(0f, it) }
+        // (its box is the icon's and the name's: the icon alone where nothing of a name could be read. The name's letters end where a glyph does)
+        val device = Box(if (said > 0f) end - said - t + LINE_DEVICE_IN else right - t, LINE_ROW - t / 2f, if (said > 0f) end else right, LINE_ROW + t / 2f)
+        put(Part.DEVICE, device, sp = LINE_GLYPH)
+        for ((i, p) in listOf(Part.QUEUE, Part.WORDS, Part.MORE, Part.ACTIONS).withIndex()) put(p, Box.square(device.l - (i + 1) * t, LINE_ROW - t / 2f, t), sp = LINE_GLYPH)
+        val r = mid - LINE_SKIP - 1.5f * t
+        // (their boxes as high as the letters with their feet, 1.172 of the size; the player growing out of the row has them where they are: [LINE_LIFT])
+        put(Part.TITLE, Box(l, LINE_ROW - 14f, r, LINE_ROW + 14f), sp = LINE_TITLE)
+        put(Part.ARTIST, Box(l, LINE_ARTIST - 9f, r, LINE_ARTIST + 9f), sp = LINE_ARTIST_SP)
+        put(Part.QUALITY, Box(l, LINE_QUALITY - 9f, r, LINE_QUALITY + 9f), sp = 11.5f)
+        put(Part.VOLUME, Box(end - LINE_VOLUME, LINE_KEYS - LINE_VOLUME_TOUCH, end, LINE_KEYS + LINE_VOLUME_TOUCH))
         rows(LINE_H, 1f)
     }
 
-    /** The one row's height; from its top the middle of the buttons at the right, and the two bars' line; and its cover, [LINE_H] but for 6dp over and under it (where the player grows out of). */
-    const val LINE_H = 95f
+    /** The one row's height (95 until 26.1229.5), and from its top the middles of its lines: the title and the group at the right, the artist, the five buttons and the volume, the quality, the seek bar and the times. */
+    const val LINE_H = 109f
     const val LINE_ROW = 24f
-    const val LINE_BAR = 79f
-    /** At the row's right end; with [com.oneuibook.siren.next.ui.PlayBar.SIDE] 22dp of the window. */
-    const val LINE_SIDE = 16f
-    const val LINE_COVER = 83f
-    /** From the cover to the names (the player growing out of the row draws them as far from it). */
-    const val LINE_COVER_GAP = 10f
+    const val LINE_ARTIST = 45f
+    const val LINE_KEYS = 56f
+    const val LINE_QUALITY = 64f
+    const val LINE_BAR = 91f
+    /** Its cover, as far from the row's top and foot as from the window's edge ([com.oneuibook.siren.next.ui.PlayBar.SIDE]), and from it to the letters. */
+    const val LINE_COVER = 93f
+    const val LINE_COVER_GAP = 16f
+    /** From the row's right end to where everything there ends. */
+    const val LINE_END = 24f
     const val LINE_TOUCH = 48f
     const val LINE_GLYPH = 22f
-    const val LINE_GAP = 12f
-    /** From one of the five buttons to the next, at most; [LINE_TOUCH] at least. */
-    const val LINE_STEP = 58f
-    /** What the names have before anything else gets longer, dp. */
-    const val LINE_NAMES = 260f
-    /** Between ＋ ⋮ and the lyrics' button. */
-    const val LINE_APART = 8f
+    /** From the output's glyph's right edge to its box's. */
+    const val LINE_GLYPH_IN = 16f
+    /** From ⏯ to ⏮ and ⏭; shuffle and repeat are [LINE_TOUCH] further. Their glyphs (36, 28 and 21 until 26.1229.5). */
+    const val LINE_SKIP = 56f
+    const val LINE_PLAY_DP = 46f
+    const val LINE_SKIP_DP = 32f
+    const val LINE_SIDE_DP = 22f
+    /** The least between the five buttons and the group at the right. */
+    const val LINE_GAP = 8f
+    /** The seek bar: how thick it is, how high the wave stands over its middle (clear of the quality's letters and of ⏯'s foot), and from its end to the times. */
+    const val LINE_THICK = 8.5f
+    const val LINE_WAVE = 15f
+    const val LINE_TIMES_GAP = 14f
     /** The two times' room for a song under ten minutes, and their letters. */
     const val LINE_TIMES = 74f
-    const val LINE_TIMES_SP = 11.5f
-    /** From the right edge of ⋮'s box to its dots', and from the left edge of the lyrics button's to its glyph's. */
-    const val LINE_MORE_IN = 21f
-    const val LINE_VOLUME_IN = 10f
-    /** From the row's right end to the output's glyph's, where the quality and the volume's line end too. */
-    const val LINE_END_IN = 13f
-    /** How much higher the names stand than on a music bar as high as the row, how much further apart, and the quality's line from the row's top: three levels, the title by the buttons, the artist and the times by the quality, the two bars; and the title's letters. */
-    const val LINE_LIFT = 13.35f
-    // (26.1229.5, user 12-29 "제목 조금 더 키우고 아티스트를 제목 쪽으로", then "제목 22": 18 → 22sp, and the artist's line 6dp up, the quality
-    // and the times with it; the bar and its wave stay where they were, so they are further from the letters)
-    const val LINE_APART_NAMES = 6.6f
-    const val LINE_QUALITY = 50f
+    const val LINE_TIMES_SP = 12.5f
     const val LINE_TITLE = 22f
+    const val LINE_ARTIST_SP = 12.5f
+    /** How much higher the names stand than on a music bar as high as the row, and how much further apart (a line's middle from its baseline: [folded]). */
+    const val LINE_LIFT = LINE_H / 2f - 3f - 0.342f * LINE_TITLE - LINE_ROW
+    const val LINE_APART_NAMES = LINE_ARTIST + 0.342f * LINE_ARTIST_SP - (LINE_H / 2f - LINE_LIFT) - 13.5f
+    /** The volume with its speaker, and its room for a finger over and under its line. */
+    const val LINE_VOLUME = 122f
+    const val LINE_VOLUME_TOUCH = 14f
     /** The output's name: the most it takes and the least there is any use in, dp. */
     const val LINE_DEVICE_MAX = 130f
     const val LINE_DEVICE_MIN = 28f
