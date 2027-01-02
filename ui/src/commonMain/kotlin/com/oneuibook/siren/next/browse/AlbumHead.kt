@@ -216,7 +216,7 @@ object AlbumHead {
             val textW = mix(N - 48f * dp, W - wideX - 32f * dp).roundToInt().coerceAtLeast(1)
             val names = ms[0 + 1].measure(Constraints(maxWidth = textW))
             // (no wider than what the wide form's cover leaves of the page, 12-24: at a page about 600 wide the ＋ was cut off)
-            val buttons = ms[2].measure(Constraints(maxWidth = mix(N, (wideW?.toPx() ?: W) - wideX - 16f * dp).roundToInt().coerceAtLeast(1)))
+            val buttons = ms[2].measure(Constraints(maxWidth = mix(N - 2 * BUTTONS_IN * dp, (wideW?.toPx() ?: W) - wideX - 16f * dp).roundToInt().coerceAtLeast(1)))
             val note = if (notes != null) ms[3].measure(Constraints.fixedWidth(mix(N, W - 12f * dp - wideX).roundToInt().coerceAtLeast(1))) else null
             val lineH = (0.7f * dp).roundToInt().coerceAtLeast(1)
             val line = ms.last().measure(Constraints.fixed(mix(N - 40f * dp, W - 64f * dp).roundToInt().coerceAtLeast(1), lineH))
@@ -262,7 +262,7 @@ object AlbumHead {
         }
     }
 
-    /** They keep as far from a narrow page's edges as its rows do, dp. */
+    /** Over the songs they keep as far from a narrow page's edges as its rows do, dp (only there: beside the songs, in a low page and in the previews they have the room they are given). */
     internal const val BUTTONS_IN = 16
 
     /**
@@ -291,7 +291,7 @@ object AlbumHead {
         }) { ms, c ->
             val one = 52.dp.roundToPx()
             val g = gap().dp.roundToPx()
-            val w = if (c.hasFixedWidth) c.maxWidth else minOf(2 * one + 2 * g + 176.dp.roundToPx(), c.maxWidth - 2 * BUTTONS_IN.dp.roundToPx())
+            val w = if (c.hasFixedWidth) c.maxWidth else minOf(2 * one + 2 * g + 176.dp.roundToPx(), c.maxWidth)
             val end = if (ms.size > 2) one + g else ((one + g) * slot()).roundToInt()
             val play = (w - one - g - end).coerceAtLeast(0)
             val s = ms[0].measure(Constraints.fixed(one, one))

@@ -95,7 +95,7 @@ internal class HeadParts(
 ) {
     /** The buttons' height, and their width where they stand in the middle of a narrow page [w] wide. */
     val row: Float get() = SidePage.ROW_H
-    fun rowW(w: Float): Float = minOf(AlbumHead.BUTTONS_W, w)
+    fun rowW(w: Float): Float = minOf(AlbumHead.BUTTONS_W, w - 2 * AlbumHead.BUTTONS_IN)
 }
 
 /**
@@ -454,7 +454,7 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
             // (the names wrap as each end has them: where the two are the same lines, only the one is seen all the way)
             if (stage != SideForm.Stage.BESIDE) Box(Modifier.layoutId("names")) { parts.names(TextAlign.Start, lines) { titleLines = it } }
             if (stage != SideForm.Stage.REST) Box(Modifier.layoutId("names there")) { parts.names(if (f.overThere) TextAlign.Center else TextAlign.Start, lines) {} }
-            Box(Modifier.layoutId("buttons"), propagateMinConstraints = true) { parts.buttons(null, gap, slot) }
+            Box(Modifier.layoutId("buttons")) { parts.buttons(null, gap, slot) }
             parts.notes?.let { notes ->
                 if (stage != SideForm.Stage.BESIDE) Box(Modifier.layoutId("notes")) { notes() }
                 if (stage != SideForm.Stage.REST) Box(Modifier.layoutId("notes there")) { notes() }
@@ -476,8 +476,7 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
             if (f.overThere && b != null) { scroll.head = b.foot * density; small = b.round / SidePage.ROUND }
             val side = px(s.cover.w).coerceAtLeast(1)
             val cover = ms.id("cover")!!.measure(Constraints.fixed(side, side))
-            // (in the column they end before the cover does; over the songs they are as the narrow page has them, in the middle)
-            val buttons = ms.id("buttons")!!.measure(Constraints.fixedWidth(px(s.buttons.w - 2 * AlbumHead.BUTTONS_IN * if (f.overThere) 1f - k else 1f).coerceAtLeast(1)))
+            val buttons = ms.id("buttons")!!.measure(Constraints.fixedWidth(px(s.buttons.w).coerceAtLeast(1)))
             // (as wide as the column and as tall as the page, or as the head over its songs: only there a finger is its own)
             val w = f.mix(SidePage.column(f.w) + SidePage.LIST_GAP, if (f.overThere) f.toW!! else f.toW?.let { SidePage.column(it) + SidePage.LIST_GAP } ?: 0f)
             val h = f.mix(f.h, if (f.overThere) b?.foot ?: f.h else f.h)
