@@ -518,3 +518,33 @@ fn a_song_handed_over_starts_once() {
     a.only_spotify("S");
     assert_eq!(a.sent(), ["PUT /me/player/play?device_id=PHONE"]);
 }
+
+/// What the app asked Spotify to play here can be read without the brain: Siren 링크 hands it over as a whole.
+#[test]
+fn the_list_spotify_was_asked_to_play_is_told() {
+    let a = App::new();
+    let list = |a: &App| {
+        let l = a.player.spotify_list();
+        (l.context.clone(), l.uris.len(), l.at)
+    };
+    assert_eq!(list(&a), (None, 0, None));
+    let uris: Vec<String> = (0..120).map(|i| format!("spotify:track:S{i}")).collect();
+    let l = uris.clone();
+    a.player.run(move |b| b.play_uris(l, 70, 0, false));
+    a.pass(3_000);
+    assert_eq!(list(&a), (None, 120, Some(70)));
+    assert_eq!(*a.player.spotify_list().uris, uris);
+    a.cast("S71");
+    a.pass(1_000);
+    assert_eq!(list(&a), (None, 120, Some(71)));
+
+    let l = uris[..3].to_vec();
+    let liked = "spotify:user:me:collection";
+    a.player
+        .run(move |b| b.play_context(liked, Some(l[2].clone()), l, 2, 0, false));
+    a.pass(3_000);
+    assert_eq!(list(&a), (Some(liked.into()), 3, Some(2)));
+    a.play(file(7));
+    a.pass(1_000);
+    assert_eq!(list(&a), (None, 0, None));
+}

@@ -41,7 +41,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.resume
-import kotlin.math.roundToInt
 
 /**
  * The one place the watch app hooks into the phone app (docs/WATCH_PLAN.md 3): Google Play services hands over the
@@ -172,8 +171,8 @@ private class PhonePlayer(private val app: SirenApp) : WatchDesk.Player {
         return WatchDesk.Words(LyricsTimeline.shown(l, sing = false, preview = true), l.synced, app.lyricOffsets.shiftOf(t.id))
     }
 
-    override fun volume(): Int = PlayerVolume.level(app, app.store.value.output, app.spotify.remoteVolume).let { if (it < 0) -1 else (it * 100).roundToInt() }
-    override fun setVolume(pct: Int) = PlayerVolume.set(app, app.store.value.output, pct / 100f, true) { p, d -> app.spotify.setRemoteVolume(p, d) }
+    override fun volume(): Int = PlayerVolume.percent(PlayerVolume.level(app))
+    override fun setVolume(pct: Int) = PlayerVolume.set(app, pct / 100f, true)
     override fun toggle() = app.play.toggle()
     override fun next() = app.play.next()
     override fun previous() = app.play.previous()

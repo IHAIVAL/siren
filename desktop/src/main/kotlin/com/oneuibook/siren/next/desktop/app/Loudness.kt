@@ -20,7 +20,10 @@ class Loudness(private val prefs: SharedPreferences, private val other: Other,
 
     /** How loud the user has it, 0–1: Siren's own sound, not Windows'. */
     var own = prefs.getFloat(KEY, 1f).coerceIn(0f, 1f)
-        set(v) { field = v.coerceIn(0f, 1f); tell() }
+        set(v) { field = v.coerceIn(0f, 1f); tell(); heard?.invoke() }
+
+    /** Called when it is another loud, while a remote of this PC shows it. */
+    var heard: (() -> Unit)? = null
 
     /** The sleep timer's way out, for Spotify's page. */
     private var fade = 1f
@@ -32,10 +35,13 @@ class Loudness(private val prefs: SharedPreferences, private val other: Other,
     /** [level] for what shows it: drawn again when it was moved here, by whatever moved it. */
     val shown: Float get() { moved; return level() }
 
+    /** The other device's is another: drawn again. */
+    fun again() { moved++ }
+
     /** Makes it [v] loud. [done]: let go of, and kept. */
     fun set(v: Float, done: Boolean) {
         moved++
-        if (other.plays) { other.set((v * 100).roundToInt().coerceIn(0, 100), done); return }
+        if (other.plays) { other.set((v * 100).roundToInt().coerceIn(0, 100), done); heard?.invoke(); return }
         own = v
         if (done) prefs.edit().putFloat(KEY, own).apply()
     }

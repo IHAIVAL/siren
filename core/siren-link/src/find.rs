@@ -3,12 +3,13 @@
 //! the song file it is on its device, which the players pass over while that device is not in reach.
 
 use crate::link::Shell;
-use crate::wire::{Owner, Session, Song, valid_id};
+use crate::wire::{Owner, Placed, Session, Song, valid_id};
 use siren_play::entry_of;
 use siren_play::song::PhoneSong;
 use siren_sync::entry::{Entry, LOCAL, SPOTIFY, YTM, of_server};
 use siren_text::is_letter_or_digit_unit;
 use std::cell::OnceCell;
+use std::collections::HashMap;
 
 /// Looking the songs up on YouTube Music stops after this long.
 const LOOK_MS: i64 = 6_000;
@@ -55,6 +56,8 @@ struct Search<'a> {
     /// The devices in reach that lend their songs.
     lends: &'a dyn Fn(&str) -> bool,
     files: OnceCell<Vec<PhoneSong>>,
+    /// Those that are files, by title and artist as [`plain`] has them.
+    names: OnceCell<HashMap<(String, String), Vec<usize>>>,
     until: i64,
 }
 
@@ -65,6 +68,7 @@ impl<'a> Search<'a> {
             my_id,
             lends,
             files: OnceCell::new(),
+            names: OnceCell::new(),
             until: shell.clock() + LOOK_MS,
         }
     }
@@ -73,13 +77,28 @@ impl<'a> Search<'a> {
         self.files.get_or_init(|| self.shell.files())
     }
 
+    /// As [`same_file`], of a queue's songs one after another.
+    fn same_file(&self, x: &Song) -> Option<&PhoneSong> {
+        let files = self.files();
+        let names = self.names.get_or_init(|| {
+            let mut names = HashMap::<_, Vec<usize>>::new();
+            for (i, s) in files.iter().enumerate().filter(|(_, s)| s.ytm.is_none()) {
+                names.entry((plain(&s.title), plain(&s.artist))).or_default().push(i);
+            }
+            names
+        });
+        let title = Some(plain(&x.title)).filter(|t| !t.is_empty())?;
+        let of_name = names.get(&(title, plain(&x.artist)))?;
+        of_name.iter().map(|i| &files[*i]).find(|s| as_long(x, s))
+    }
+
     /// The song `x` of `owner`'s from this device's music, or from the device that has it.
     fn file(&self, x: &Song, owner: &str) -> Option<PhoneSong> {
         // (a music server's song has the same id on every device that has the server)
         let known = (owner == self.my_id || of_server(&x.id))
             .then(|| self.shell.file(&x.id))
             .flatten();
-        known.or_else(|| same_file(x, self.files()).cloned()).or_else(|| {
+        known.or_else(|| self.same_file(x).cloned()).or_else(|| {
             (owner != self.my_id && (self.lends)(owner))
                 .then(|| self.lent(x, owner))
                 .flatten()
@@ -119,10 +138,32 @@ impl<'a> Search<'a> {
 /// May take seconds: on a thread of its own. `lends`: the devices in reach that lend their songs.
 pub(crate) fn find(shell: &dyn Shell, s: &Session, my_id: &str, lends: &dyn Fn(&str) -> bool) -> Found {
     let search = Search::new(shell, my_id, lends);
+    let near = |at: usize| (s.index..=s.index + AHEAD).contains(&at);
+    look(&search, s, s.songs.iter().enumerate(), near)
+}
+
+/// The same for more songs of the queue `s` is of: the places are those among `songs`. None of them is near.
+pub(crate) fn rest(
+    shell: &dyn Shell,
+    s: &Session,
+    songs: &[Placed],
+    my_id: &str,
+    lends: &dyn Fn(&str) -> bool,
+) -> Found {
+    let search = Search::new(shell, my_id, lends);
+    look(&search, s, songs.iter().map(|x| &x.song).enumerate(), |_| false)
+}
+
+fn look<'a>(
+    search: &Search,
+    s: &Session,
+    songs: impl Iterator<Item = (usize, &'a Song)>,
+    near: impl Fn(usize) -> bool,
+) -> Found {
     let (mut missing, mut sought) = (0, Vec::new());
     let mut file = |at: usize, x: &Song| -> Option<Row<PhoneSong>> {
         let owner = s.owner_of(x);
-        let asks = (s.index..=s.index + AHEAD).contains(&at) && search.in_time();
+        let asks = near(at) && search.in_time();
         let found = search
             .file(x, owner)
             .or_else(|| asks.then(|| search.on_ytm(x)).flatten());
@@ -140,7 +181,6 @@ pub(crate) fn find(shell: &dyn Shell, s: &Session, my_id: &str, lends: &dyn Fn(&
         }
         Some(Row { at, song, plays: false })
     };
-    let songs = s.songs.iter().enumerate();
     let rows = match s.owner {
         Owner::Device => Rows::Songs(
             songs
@@ -274,10 +314,11 @@ pub fn same_file<'a>(x: &Song, songs: &'a [PhoneSong]) -> Option<&'a PhoneSong> 
     if title.is_empty() {
         return None;
     }
-    songs.iter().find(|s| {
-        s.ytm.is_none()
-            && plain(&s.title) == title
-            && plain(&s.artist) == artist
-            && (x.duration_ms <= 0 || s.duration_ms <= 0 || (s.duration_ms - x.duration_ms).abs() <= 2_000)
-    })
+    songs
+        .iter()
+        .find(|s| s.ytm.is_none() && plain(&s.title) == title && plain(&s.artist) == artist && as_long(x, s))
+}
+
+fn as_long(x: &Song, s: &PhoneSong) -> bool {
+    x.duration_ms <= 0 || s.duration_ms <= 0 || (s.duration_ms - x.duration_ms).abs() <= 2_000
 }

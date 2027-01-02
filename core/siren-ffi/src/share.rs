@@ -5,7 +5,8 @@ use crate::link::SirenLink;
 use crate::playlists::{PlaylistDone, PlaylistFile, done};
 use crate::sending::SendingFile;
 use siren_link::share::{
-    Cover, CoverCrop, CoverPhoto, Edit, Exchange, GivenCover, Home, LookValue, Places, Share, Thing, Timing,
+    Cover, CoverCrop, CoverPhoto, Edit, Exchange, GivenCover, Home, LookValue, NotSynced, Places, Share, SyncTrouble,
+    Syncing, Thing, Timing,
 };
 use siren_play::song::PhoneSong;
 use siren_sync::playlists::{Now, Playlists};
@@ -70,6 +71,30 @@ pub struct LookValue {
     pub value: Option<String>,
 }
 
+#[uniffi::remote(Record)]
+pub struct Syncing {
+    pub done: u32,
+    pub of: u32,
+    pub at: i64,
+    pub with: String,
+    pub trouble: Option<SyncTrouble>,
+    pub joined: u32,
+}
+
+#[uniffi::remote(Record)]
+pub struct SyncTrouble {
+    pub device: String,
+    pub why: NotSynced,
+    pub docs: u32,
+}
+
+#[uniffi::remote(Enum)]
+pub enum NotSynced {
+    Cut,
+    NoRoom,
+    Unreadable,
+}
+
 /// A change another device made to the shared playlists.
 #[derive(uniffi::Object)]
 pub struct PlaylistEdit {
@@ -96,8 +121,10 @@ pub trait ShareHome: Send + Sync {
     /// A document's text packed (gzip, then Base64), and unpacked again: null when it is broken, or too long to be one.
     fn pack(&self, text: String) -> String;
     fn unpack(&self, packed: String) -> Option<String>;
-    /// Something new came from the device of that name.
-    fn came(&self, device: String);
+    /// How far the exchange is, each time that is another.
+    fn synced(&self, s: Syncing);
+    /// Bytes free where the things are kept.
+    fn room(&self) -> i64;
 
     /// The song files here; none while they are not read.
     fn files(&self) -> Vec<PhoneSong>;
@@ -151,8 +178,11 @@ impl Home for Around {
     fn unpack(&self, packed: &str) -> Option<String> {
         self.app.unpack(packed.into())
     }
-    fn came(&self, device: &str) {
-        self.app.came(device.into());
+    fn synced(&self, s: Syncing) {
+        self.app.synced(s);
+    }
+    fn room(&self) -> i64 {
+        self.app.room()
     }
     fn files(&self) -> Vec<PhoneSong> {
         self.app.files()
@@ -246,5 +276,15 @@ impl SirenLink {
     /// what a cover is given to ([`ShareHome::covers`]), or a setting ([`ShareHome::looks`]).
     pub fn changed_here(&self, what: Thing, key: String) {
         self.0.changed_here(what, key);
+    }
+
+    /// What is kept the same is looked through once more with every device in reach.
+    pub fn sync_again(&self) {
+        self.0.sync_again();
+    }
+
+    /// The user has seen [`Syncing::joined`].
+    pub fn sync_seen(&self) {
+        self.0.sync_seen();
     }
 }

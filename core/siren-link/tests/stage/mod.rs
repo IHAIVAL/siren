@@ -990,10 +990,22 @@ impl siren_link::link::Shell for Of {
     fn spotify_volume(&self) -> i32 {
         -1
     }
+    fn volume(&self) -> i32 {
+        -1
+    }
+    fn set_volume(&self, _pct: i32) {}
     fn secret(&self) -> Option<Vec<u8>> {
         None
     }
     fn keep_secret(&self, _: &[u8]) {}
+    fn remembered(&self) -> String {
+        String::new()
+    }
+    fn remember(&self, _: &str) {}
+    fn places(&self) -> String {
+        String::new()
+    }
+    fn keep_places(&self, _: &str) {}
     fn announce(&self, _: Service, _: &str, _: u16) {}
     fn look(&self, _: Service) {}
     fn quiet(&self, _: Service) {}

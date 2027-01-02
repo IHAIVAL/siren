@@ -34,6 +34,8 @@ internal class Wifi {
     @Volatile var made = 0
     /** Nobody gets through, though the names are still there. */
     @Volatile var shut = false
+    /** The names are kept from everybody, as some Wi-Fi does. */
+    @Volatile var hides = false
 
     /** The network as one app has it. */
     val net = LinkNet { main, core -> Names { f -> main.post { core().f() } } }
@@ -65,11 +67,11 @@ internal class Wifi {
         init { all += this }
         override fun announce(what: Service, name: String, port: Int) {
             synchronized(named) { named[what to name] = Named(port, this) }
-            all.forEach { if (what in it.looking) it.f { found(what, name) } }
+            if (!hides) all.forEach { if (what in it.looking) it.f { found(what, name) } }
         }
         override fun look(what: Service) {
             looking += what
-            synchronized(named) { named.keys.filter { it.first == what } }.forEach { (_, n) -> f { found(what, n) } }
+            if (!hides) synchronized(named) { named.keys.filter { it.first == what } }.forEach { (_, n) -> f { found(what, n) } }
         }
         override fun quiet(what: Service) {
             looking -= what
