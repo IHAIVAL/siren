@@ -100,9 +100,10 @@ object Dock {
      * window; [slots] the pill's slots (tabs + search); [mini] 0..1 the music bar shown; [collapse] 0..1 folded; [place]
      * 0..1 where a row's tabs stand, from the middle to the left half's middle (0.0.7 feedback 5, "하단바로 축소할때 메뉴
      * 위치 튐": with a song they keep the left place while the music bar fades in after the player went beside the pages).
-     * [stand]: the bar stands at the right of the area, which is the window's, clear of these insets.
+     * [stand]: the bar stands at the right of the area, which is the window's, clear of these insets. [beside]: how wide the
+     * area is with the player beside the pages, where it opens there.
      */
-    fun geometry(w: Float, h: Float, nav: Float, tablet: Boolean, slots: Int, mini: Float, collapse: Float, winW: Float = w, place: Float = mini, stand: Insets? = null): Geo {
+    fun geometry(w: Float, h: Float, nav: Float, tablet: Boolean, slots: Int, mini: Float, collapse: Float, winW: Float = w, place: Float = mini, stand: Insets? = null, beside: Float? = null): Geo {
         val bottom = h - maxOf(nav + RAISE, 10f)
         if (stand != null) {
             val r = w - stand.right - STAND_SIDE
@@ -117,17 +118,20 @@ object Dock {
             // (old keptTabW: the tabs as wide as in the whole window, narrower only where the pages' area is too small;
             // centred in the window's left half beside the player, as the old row split 5:5)
             val tw0 = ((winW - 2f * ROW_M) * 0.09f).coerceIn(76f, 112f)
-            val tw = minOf(tw0, maxOf(52f, (w - 2f * ROW_M) / slots))
+            val there = winW > w + 1f
+            // (with a song they stand as they will beside the player, whose pages may be too narrow for them in the half's
+            // middle: in an 1100dp window they jumped 45dp as it opened and shut)
+            val room = if (there || beside == null) w else lerp(w, minOf(w, beside), place)
+            val tw = minOf(tw0, maxOf(52f, (room - 2f * ROW_M) / slots))
             val group = slots * tw
             // (old: the row split as the window is: tabs centred in the left half, the music bar (with a song, not while
             // the player is beside the pages) centred in the right half, at most 560dp)
             val half = winW / 2f
-            val beside = winW > w + 1f
-            val lc = if (beside) winW / 4f else lerp(w / 2f, half / 2f, place)
-            val left = maxOf(ROW_M, minOf(lc - group / 2f, w - ROW_M - group))
+            val lc = if (there) winW / 4f else lerp(w / 2f, half / 2f, place)
+            val left = maxOf(ROW_M, minOf(lc - group / 2f, room - ROW_M - group))
             val mw = maxOf(0f, minOf(half - 2f * ROW_M, MINI_MAX)) * mini
             val mc = half + half / 2f
-            val m = if (!beside && mw > 0.5f) LBox(mc - mw / 2f, bottom - ROW_H, mc + mw / 2f, bottom) else null
+            val m = if (!there && mw > 0.5f) LBox(mc - mw / 2f, bottom - ROW_H, mc + mw / 2f, bottom) else null
             return Geo(LBox(left, bottom - ROW_H, left + group, bottom), null, m, true)
         }
         val top = bottom - TABS_H

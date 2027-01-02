@@ -46,6 +46,7 @@ import com.oneuibook.siren.next.layout.PlayerLayout
 import com.oneuibook.siren.next.layout.SplitShare
 import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.state.Panel
+import com.oneuibook.siren.next.state.Progress
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
@@ -275,7 +276,9 @@ abstract class BehaviourRig {
     protected fun bar(pagesW: Float = lay().pages?.w ?: w, music: Boolean = true): Dock.Geo {
         val places = app.browse.nav.places.value.size + 1
         // (landscape spec 12-24: on a low window on its side it stands at the window's left)
-        return Dock.geometry(pagesW, h, insetBottom, Classic.tabletDock(w, h), places, if (music) 1f else 0f, 0f, w, stand = spec().let { s -> s.insets.takeIf { Dock.stands(s) } })
+        return Dock.geometry(pagesW, h, insetBottom, Classic.tabletDock(w, h), places, if (music) 1f else 0f, 0f, w, stand = spec().let { s -> s.insets.takeIf { Dock.stands(s) } },
+            // (27.0102: with a song they stand where the player beside the pages leaves them)
+            beside = if (kind().split) Layout.compute(spec(), Progress(open = 1f), share()).pages?.w else null)
     }
 
     protected fun tabAt(g: Dock.Geo, i: Int, slots: Int): Pair<Float, Float> {
