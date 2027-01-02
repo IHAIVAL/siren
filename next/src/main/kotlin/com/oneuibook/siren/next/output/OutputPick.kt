@@ -62,25 +62,30 @@ class OutputPick(private val app: SirenApp) {
     fun pick(spot: RemoteRoute.Spot?) {
         val row = if (spot != null) elsewhere().firstOrNull { it.first.same(spot) }?.second
             else Outputs.Row.Local(app.routes.now.value.current?.takeIf { it.kind != OutputDevice.Kind.THIS_PHONE }, false)
-        if (row != null && app.store.value.output.remote) pick(row, null)
+        if (row != null && app.store.value.output.remote) pick(row, null, "the system's output list")
     }
 
-    /** What a tap on [row] does. [activity] null: picked from the watch, so nothing is asked or opened on the phone. */
-    fun pick(row: Outputs.Row, activity: Activity?) {
+    /**
+     * What a tap on [row] does. [activity] null: picked from the watch, so nothing is asked or opened on the phone.
+     * [by]: where it was picked, for the record of songs that move between the user's devices (01-02: six moves in 26
+     * seconds, and nothing said whose wish each was). A device is written by its form, never its name.
+     */
+    fun pick(row: Outputs.Row, activity: Activity?, by: String = if (activity != null) "Siren's list" else "the watch") {
+        fun said(what: String) = com.oneuibook.siren.next.playback.EventLogs.buds.add("song move asked in $by: $what")
         val s = app.store.value
         val own = s.track?.id?.source?.phonePlayer == true
         // (first: while a route of Siren's own is on, Android moves the phone's sound to no other output)
         if (row is Outputs.Row.Local) app.remoteRoute?.leave()
         for (step in Outputs.pick(row, s.output, app.routes.now.value.current, own && !app.routes.switches, s.track != null, s.playback.playing)) when (step) {
-            Outputs.Step.TakeHere -> app.spotify.takeHere()
-            is Outputs.Step.Transfer -> app.spotify.transfer(step.device)
+            Outputs.Step.TakeHere -> { said("Spotify to this device"); app.spotify.takeHere() }
+            is Outputs.Step.Transfer -> { said("Spotify to a Connect device (" + step.device.type + ")"); app.spotify.transfer(step.device) }
             is Outputs.Step.SystemRoute -> app.routes.pick(activity, step.route, own)
             is Outputs.Step.Prefer -> app.routes.pick(activity, step.route, own)
             Outputs.Step.BluetoothSettings -> activity?.let { LocalRoutes.bluetoothSettings(it) }
             Outputs.Step.Restricted -> android.widget.Toast.makeText(activity ?: app, R.string.output_restricted, android.widget.Toast.LENGTH_SHORT).show()
-            is Outputs.Step.Hand -> app.link.hand(step.peer)
-            is Outputs.Step.Attach -> app.link.attach(step.peer)
-            Outputs.Step.GiveBack -> app.link.giveBack()
+            is Outputs.Step.Hand -> { said("to a Siren (" + step.peer.form + ")"); app.link.hand(step.peer) }
+            is Outputs.Step.Attach -> { said("follow a Siren (" + step.peer.form + ")"); app.link.attach(step.peer) }
+            Outputs.Step.GiveBack -> { said("back to this device"); app.link.giveBack() }
         }
     }
 }

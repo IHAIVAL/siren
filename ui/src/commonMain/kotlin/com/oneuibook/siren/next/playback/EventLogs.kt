@@ -38,7 +38,7 @@ object EventLogs {
      * The user's Buds going over to a device that does not sound (01-02, "갤럭시 버즈 루프"): a Bluetooth output that came or
      * went (its kind, never its name), and what Siren did here that Android may read as playing (the phone's BudsSigns).
      */
-    val buds = RingLog(30, fine = true)
+    val buds = RingLog(60, fine = true)
 
     /** 통합 모드: the last songs looked for on another source, and what came of it (song names; nothing of the account). */
     val elsewhere = RingLog()

@@ -14,6 +14,41 @@
 [실기기]
 - [ ] 태블릿, 펼친 폴드 가로: 가사와 대기열을 오가기, 밝은 테마, 다음 줄이 읽히는지
 
+## 27.0102.3: 버즈가 두 기기를 오가던 것, 조용한 기기가 멈춤 신호를 넘기던 길을 막음 (2027-01-02, 브랜치 `claude/project-thread-pziihy`, `claude/project-thread-awcdnj` `ae136d8b6` 위)
+
+사용자 01-02 "갤럭시 버즈 루프", "버즈 진단 개병신인데", "멀티포인트 때문에 연결상태는 항시 유지인데 연결 상태만 보니까 뭐가 되겠녀", "지금도 와리가리 지랄쇼는 똑같아". 27.0102.2 다음 빌드에 넣을 것. 새 라이브러리·권한 없음, 문자열은 지우기만 함. Rust 코어는 건드리지 않음. **실기기에서 본 적 없음.**
+
+**기록에서 읽은 것** (27.0102.1의 자가 진단 두 개, 폴드 울트라 48번과 태블릿 49번, 두 기기의 시계를 "Bluetooth output left" 줄로 맞춤):
+- 두 기기 모두 Spotify 무손실(휴대폰 Soloist)을 쓰고 있었음. 숨은 Spotify 페이지는 꺼져 있었으므로 소리 잠금(아래 F1)은 이 기록의 원인이 아님.
+- 폴드 울트라가 재생을 시작할 때마다 0.5~0.7초 뒤(세 번), 13~15초 뒤(나머지)에 멈춤. 그 멈춤 하나하나가 **태블릿**의 미디어 키 기록 "session pause from (이 앱)"과 간격까지 맞음(62초에 8번). 폴드 울트라 자신의 세션에는 명령이 하나도 오지 않았음. Media3 1.11.1의 코드에서 보낸 쪽이 이 앱으로 적히는 것은 미디어 **키**(블루투스·시스템)가 알림 컨트롤러의 명령으로 바뀔 때임(`MediaSessionImpl.applyMediaButtonKeyEvent`). 미디어 카드의 단추는 `com.android.systemui`로 적힘.
+- 즉 소리가 안 나는 태블릿의 세션이 폴드 울트라의 곡을 "재생 중"으로 보여 주고 있었고, 거기로 온 멈춤 키를 태블릿이 링크로 넘겨(`StorePlayer.handleSetPlayWhenReady` → `toggle` → 코어 `owner_took` → 상대의 `spotify_pressed`) 폴드 울트라를 멈춤. 두 Siren 사이의 이 넘김은 리모컨 기능 자체이고 코어의 두 기기 테스트에 이미 있음(`a_button_for_another_sirens_spotify_player_is_pressed_there`). 잘못은 **어떤 신호가 그 길에 들어가는가**였음.
+- 누가 그 키를 보냈는지(버즈, One UI)는 기록에 없음. 이번부터 적힘(아래).
+- 버즈가 두 기기에서 떠난 뒤 26초 동안 곡이 여섯 번 오간 것(3~6초 간격)은 링크의 넘기기·돌려받기였음. 코드에서 이것을 시작하는 곳은 기기 고르기뿐이고(`OutputPick.pick`: Siren의 기기 목록, 워치, 시스템 출력 목록의 `RemoteRoute.picked/left`), 저절로 3~6초마다 옮기는 타이머나 규칙은 찾지 못함(가장 짧은 것이 20초). One UI가 시스템 출력 쪽에서 `RemoteRoute.left()`를 부르는지는 기기에서만 알 수 있음. **이 부분은 고치지 않았고 원인도 확정하지 못함.**
+
+**고친 것**
+- `playback/RemoteKeys.kt`(새 파일), `car/CarLibrary.kt`의 `onMediaButtonEvent`, `PlaybackService`: 이 기기가 다른 기기의 곡을 보여 주기만 할 때(`output.remote`) 블루투스와 시스템이 보낸 재생·일시정지·정지 **키**는 넘기지 않음. 시스템 것인지는 보낸 쪽의 uid(앱 uid보다 작음)와 패키지(`android`, 이름에 bluetooth, 이름 없음)로 가림. 넘기는 것: Siren 화면의 단추, 미디어 카드와 잠금 화면(키가 아니라 세션 명령으로 옴), Siren 알림, 리모컨·위젯 앱(굿락 리모컨, KWGT: 앱 uid), 워치, 다음 곡·이전 곡 키.
+- 미디어 키가 올 때마다 **진짜 보낸 쪽**과 키를 미디어 키 기록에 적음("key PAUSE from com.android.bluetooth (system), not handed on: …"). 리모컨일 때는 버즈 기록에도 적음. 다음 자가 진단에서 누가 보냈는지 보임.
+- 잃는 것: 소리가 안 나는 기기에 꽂은 유선 이어폰 단추, 그 기기에 붙은 블루투스 키보드·버즈의 탭으로는 다른 기기의 곡을 재생·멈춤하지 못함(다음·이전 곡은 됨). `MediaButtons`(앱의 수신기로 직접 오는 키: 굿락 리모컨, 위젯)는 그대로 둠. 세션이 없을 때(설정 "다른 기기를 조작할 때" 끔) 시스템이 그 수신기로 보내는 키는 보낸 쪽을 알 수 없어 그대로 넘어감.
+- 곡이 기기 사이를 옮겨 갈 때마다 **누가 시켰는지** 버즈 기록에 적음(`OutputPick.pick`의 `by`): "song move asked in Siren's list / the watch / the system's output list: to a Siren (TABLET) / back to this device / …". 기기는 종류로만 적고 이름은 적지 않음. 시스템 쪽에서 온 것은 그 앞줄에 무엇이 왔는지도 적음(`RouterPhone.told`): 시스템이 경로 세션을 끝냄, 다른 기기로 옮김, 시스템 출력이 넘겨받음과 Android가 말하는 까닭(`RoutingSessionInfo.getTransferReason`: 시스템이 요청 / 이 앱이 요청 / 아무도 요청하지 않음). 링크로 상대가 시킨 것은 시킨 기기의 기록에 남음. 버즈 기록은 30줄에서 60줄로.
+- **아직 행동은 바꾸지 않음**: "아무도 요청하지 않은"(fallback) 시스템 출력 변경을 곡을 가져오라는 뜻으로 받지 않게 하려 했으나, One UI가 출력 패널에서 고른 것을 어느 까닭으로 알려 주는지 기기에서 본 적이 없어, 잘못 가리면 시스템 목록에서 "이 기기"를 골라도 곡이 안 오게 됨. 이번 빌드의 기록을 보고 정함.
+- 버즈가 조용한 기기에만 붙어 있는 경우(휴대폰은 스피커로 재생, 버즈는 태블릿에만): 그 버즈의 재생·멈춤 탭도 넘어가지 않음. 두 Siren은 서로의 출력 종류를 링크로 알리지 않아 가릴 수 없고(코어를 고쳐야 함), 멀티포인트에서는 자기 쪽 연결만 봐서는 알 수 없으므로 단순하게 둠.
+- F1: 숨은 Spotify 페이지의 소리 잠금 풀기(`activateElement`)를 페이지가 준비됐을 때가 아니라 이 기기에서 처음 소리를 낼 때 한 번만 함(`SpotifyWebDevice`: 여기서 재생을 누를 때, 곡을 여기서 시작할 때, 다른 기기가 이 기기로 옮겼을 때, 페이지가 자동 재생을 거절했을 때). `WebPlayerRestTest`의 기대 한 줄이 그래서 바뀜(쉬었다 깬 페이지에서 재생: `activateElement()`가 `resume()` 앞에 옴).
+- 설정 > 디버그 > **버즈 진단 줄을 뺌**. 멀티포인트에서는 버즈가 두 기기에 늘 연결돼 있어 "블루투스 출력이 왔는가"로는 아무것도 알 수 없었음. 지운 것: `output/BudsTrial.kt`(`BudsTrialService`, 테스트 앱 매니페스트의 서비스), `settings/BudsTrialPage.kt`, `buds_trial.mp4`, `strings_buds.xml` 세 언어, `BudsSigns.came`·`here`. 지운 테스트(지운 기능의 것): `BudsTrialTest`의 6개(`eachPressGivesTheNextSignAlone`, `theBudsThatCameEndItAndHoldTheNextUntilTheyAreBack`, `notWhileThisDevicePlays`, `whatCouldNotBeGivenIsSaidAndPassed`, `theCardGoesAsItCame`, `theClipIsThere`), `BudsTrialPageTest`의 1개(`pressedThroughAndCopied`). 자가 진단의 "buds:" 기록(`BudsSigns`)은 남기고, 그 테스트 `theSessionsSignsAreWrittenOnceEach`는 `BudsSignsTest`로 옮김.
+
+**하지 않은 것과 이유**
+- F2(캔버스·움직이는 커버·가사 영상을 `MediaPlayer` 없이): `MediaPlayer`는 소리를 꺼도 Android에 "재생 중인 플레이어"로 등록되고, Android는 그런 앱의 세션에 미디어 키를 보냄. 키가 조용한 태블릿으로 간 까닭일 수 있음(증명 안 됨). 클립 재생기(`MediaClips.kt`)를 코덱으로 다시 쓰는 일이고 끊김에 민감해 따로 단계로 제안함. 이번 빌드의 기록에서 키를 누가 어디로 보내는지 먼저 봄.
+- F3(리모컨일 때 포그라운드 서비스 없음): Media3는 알림 그림이 늦게 올 때 `onUpdateNotification`을 거치지 않고 포그라운드로 올리므로 한 곳을 막아서는 안 되고, 이 서비스가 화면이 꺼진 리모컨의 프로세스를 살려 두는 유일한 것이라 없애면 리모컨 카드가 멈춤. 하지 않음.
+- F4(리모컨일 때 세션 없음 = 12-25의 미디어 카드와 나우바가 사라짐): 사용자가 정할 일. 하지 않음. 이번 고침 뒤에도 One UI가 "재생 중"인 조용한 기기의 세션을 보고 버즈를 끌어간다면 남는 방법은 이것뿐.
+- 가사 영상 페이지(S7)와 open.spotify.com 페이지(S3)는 그대로.
+
+**테스트**: 전체 단위 테스트(`:next:testDebugUnitTest`, 동작 테스트 제외) 3,109개 통과, 실패 없음(기록 줄을 넣기 전의 코드에서. 그 뒤 고친 곳의 155개와 `RemoteRouteSystemTest` 6개를 다시 돌려 통과). 새 테스트 `RemoteKeysTest` 4개: 기록의 상황을 실제 서비스의 세션과 Media3의 `onMediaButtonEvent`로 재현(리모컨 상태에서 블루투스의 PAUSE와 시스템의 PLAY_PAUSE가 명령이 되기 전에 끝나고 기록에 적힘. 소리 나는 기기에서는 전과 같이 Media3로 감. 앱이 보낸 키와 다음 곡 키는 넘어감). 고침을 뺀 코드에서 `theBudsPauseAtTheSilentDeviceGoesNoFurther`가 실패하는 것을 먼저 봄. `SoundUnlockTest` 7개(F1), `BudsSignsTest` 1개(옮긴 것), `LinkHandOverTest`에 기록 줄 확인 한 곳. 테스트가 증명하지 못하는 것: 삼성 기기에서 그 키를 실제로 누가 어떤 이름으로 보내는지(그래서 uid로 가림), 이 고침 뒤에 버즈가 더는 오가지 않는지.
+
+**[실기기]** (둘 다 이 빌드여야 함)
+1. 버즈를 끼고 폴드 울트라에서 재생, 태블릿의 Siren을 열어 둠: 폴드 울트라가 저절로 멈추지 않는가.
+2. 그래도 오가면 두 기기에서 자가 진단을 한 번씩(누를 것 없음): 미디어 키 기록의 "key … from …" 줄과 버즈 기록의 "song move asked in …" 줄.
+3. 태블릿의 미디어 카드와 Siren 화면의 ⏯로 폴드 울트라의 곡이 멈추고 이어지는가(리모컨이 그대로인가).
+4. Spotify 무손실을 쓰지 않는 기기에서: 앱을 켠 뒤 첫 재생이 바로 소리 나는가(F1).
+
 ## 27.0102.2: 모은 테스트 빌드, 준비 중 (27.0102.1 `c9db4e07b` 위, 브랜치 `claude/project-thread-awcdnj`)
 
 태그, 정식 배포, `main` 없음. 아래 부분들에 "아직 빌드에 없음"이라고 적혀 있어도 이 표에 있으면 들어 있음. **실기기에서 본 것은 하나도 없음.** 넘기는 날이 바뀌면 번호도 그날 것으로 바꿈. PC판은 같은 번호로 `h2ucww`에서 이 브랜치의 끝을 합쳐 만듦.

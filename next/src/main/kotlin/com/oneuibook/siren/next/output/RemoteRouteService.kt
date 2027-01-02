@@ -37,12 +37,16 @@ class RemoteRouteService : MediaRoute2ProviderService() {
     }
 
     override fun onReleaseSession(requestId: Long, sessionId: String) {
+        phone?.told("the system ends the route session", sessionId)
         // (in this order, as in [RouterPhone.drop])
         notifySessionReleased(sessionId)
         phone?.released(sessionId)
     }
 
-    override fun onTransferToRoute(requestId: Long, sessionId: String, routeId: String) { phone?.heard?.picked(routeId) }
+    override fun onTransferToRoute(requestId: Long, sessionId: String, routeId: String) {
+        phone?.told("the system moves the route session to another device", sessionId)
+        phone?.heard?.picked(routeId)
+    }
 
     // (a session is on one device, and that one's volume is its own affair)
     override fun onSelectRoute(requestId: Long, sessionId: String, routeId: String) = notifyRequestFailed(requestId, REASON_INVALID_COMMAND)
@@ -91,6 +95,13 @@ class RouterPhone(context: Context) : RemoteRoute.Phone {
     private val moves = object : MediaRouter2.TransferCallback() {
         override fun onTransfer(oldController: MediaRouter2.RoutingController, newController: MediaRouter2.RoutingController) {
             if (newController === router.systemController) {
+                // (01-02: written with Android's own word on why, FALLBACK being a change nobody chose; it is not yet acted on,
+                // as no phone has shown what One UI says for a pick in its panel)
+                if (oldController === held) told("the system's own output took over: " + when (newController.routingSessionInfo.transferReason) {
+                    RoutingSessionInfo.TRANSFER_REASON_SYSTEM_REQUEST -> "asked by the system (its panel)"
+                    RoutingSessionInfo.TRANSFER_REASON_APP -> "asked by this app"
+                    else -> "nobody asked (fallback)"
+                })
                 // (the router lets the session go right after this)
                 if (oldController === held) { held = null; next = null; service?.notifySessionReleased(session); heard.left() }
                 return
@@ -178,6 +189,9 @@ class RouterPhone(context: Context) : RemoteRoute.Phone {
         service?.notifySessionReleased(session)
         h.release()
     }
+
+    /** For the record of songs that move between the user's devices. Of session [id] (null: the one held); not what this app ended itself. */
+    fun told(what: String, id: String? = null) { if (held != null && (id == null || id == session)) com.oneuibook.siren.next.playback.EventLogs.buds.add(what) }
 
     fun bound(s: RemoteRouteService) { service = s; tellRoutes(s) }
     fun unbound(s: RemoteRouteService) { if (service === s) service = null }

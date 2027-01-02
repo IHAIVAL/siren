@@ -196,6 +196,8 @@ object SpotifyWebDevice : InAppDevice {
     internal fun said(s: SdkState) {
         lastState = s
         lastStateAt = android.os.SystemClock.elapsedRealtime()
+        // (a song that another device started here: from now on this device sounds)
+        if (!s.paused) activate()
         heard(!s.paused)
     }
 
@@ -416,7 +418,7 @@ object SpotifyWebDevice : InAppDevice {
         failed = false
         lastError = null
         deviceId = id
-        activate()
+        // (no sound unlock here: [activate])
         if (aloneAt > 0) onAlone("ready after " + sinceAlone() + " ms, no sound yet")
         listener?.onReady(id)
     }
@@ -447,6 +449,8 @@ object SpotifyWebDevice : InAppDevice {
             }
         }
         if (kind == "initialization_error" || kind == "account_error" || kind == "authentication_error") failed = true
+        // (a song another device sent here, and the page was not let sound yet: now it is, and the song goes on)
+        if (kind == "autoplay_failed" && !activated && web != null) { activate(); js(playScript(false, 0)) }
         listener?.onError(kind, message)
     }
 
@@ -521,7 +525,7 @@ object SpotifyWebDevice : InAppDevice {
      */
     override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) {
         if (fadeMs > 0) { fadeInPending = false; barAsked = -1 }
-        if (!wasPlaying) asked()
+        if (!wasPlaying) { asked(); activate() }
         js(playScript(wasPlaying, fadeMs))
     }
 
@@ -555,30 +559,28 @@ object SpotifyWebDevice : InAppDevice {
         return true
     }
 
-    /** Browsers allow sound only after a gesture: once per page (every time made a tick at each new song). */
+    /**
+     * Browsers allow sound only after a gesture: once per page (every time made a tick at each new song), and only when
+     * this device is about to sound: ▶ or a song started here ([togglePlay], [switchTrack]), a song that another device
+     * started here ([said], `autoplay_failed`). Until 27.0102.2 it was done as the page registered, at every start of the
+     * app: a silent Siren then opened a sound path, and the user's Buds, which stay connected to every device of theirs,
+     * went over to it from the device that played (user 01-02 "갤럭시 버즈 루프", "와리가리").
+     */
     fun activate() {
         if (activated || web == null) return
         activated = true
-        unlock()
-    }
-
-    private fun unlock() {
         com.oneuibook.siren.next.playback.EventLogs.buds.add("sound unlock asked of the Spotify page")
         js("window.sirenPlayer && window.sirenPlayer.activateElement()")
     }
-
-    /** Settings > 디버그 > 버즈 진단: the unlock of [activate] once more, on the page that is there. False: none is ready. */
-    internal fun unlockAgain(): Boolean {
-        if (web == null || !ready) return false
-        unlock()
-        return true
-    }
+    /** The page may sound (the tests). */
+    internal val unlocked: Boolean get() = activated
 
     /**
      * Starts another song without a click: when this device is playing, fade out over [SWITCH_FADE_MS], [send] the
      * request, and fade in once the new song's state arrives (or after 900 ms).
      */
     override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) {
+        activate()
         if (web == null || !ready || !playingHere) {
             if (ready) js("window.sirenRestoreVol && window.sirenRestoreVol()")
             fadeInPending = false
