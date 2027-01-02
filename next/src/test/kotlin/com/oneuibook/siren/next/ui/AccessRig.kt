@@ -32,7 +32,7 @@ abstract class AccessRig : SmallMotionRig() {
         return out
     }
 
-    private fun words(n: SemanticsNode): String = listOfNotNull(
+    protected fun words(n: SemanticsNode): String = listOfNotNull(
         n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" "),
         n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text },
         n.config.getOrNull(SemanticsProperties.EditableText)?.text).joinToString(" ").trim()

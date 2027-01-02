@@ -71,6 +71,8 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.DeskSide
 import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.keysHome
+import com.oneuibook.siren.next.browse.keysTo
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.look.CoverLook
 import com.oneuibook.siren.next.look.glassSource
@@ -508,7 +510,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                 // (told on in a scope of its own, with what else is composed for the frame: the page's place and its form are of one time)
                 val besideW = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
                 Own { besideW.floatValue = pagesBeside }
-                Box(Modifier.underWhole(there) { motion.pagesKept }.asStepped(step, edge)) {
+                Box(Modifier.keysTo { motion.open.targetValue <= 0.5f || splits && motion.expand.targetValue <= 0.5f }.underWhole(there) { motion.pagesKept }.asStepped(step, edge)) {
                     pages(place, remember(besideW, steps, win, step) { PagesRoom({ besideW.floatValue }, { step?.width ?: (steps.pages ?: win.box).w }) })
                 }
             }
@@ -1029,7 +1031,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
         @Composable fun PanePart() {
         // (opening and closing: the pane is the part that shows, grown out of the music bar; its content is laid out
         // once, for the pane at rest, and only drawn smaller: nothing in it is measured again on the way, b32 item 2)
-        Box(Modifier.placed { way.value.pane }.ciMark("pane").graphicsLayer {
+        Box(Modifier.keysTo { motion.open.targetValue > 0.5f }.keysHome().placed { way.value.pane }.ciMark("pane").graphicsLayer {
             val g = way.value
             // (3.15.0: shut, for the frames of PlayerMotion.ahead in its place)
             if (motion.ahead && motion.open.value <= 0f) { translationY = -(win.h + Layout.RISE_GAP).dp.toPx(); alpha = PlayerMotion.AHEAD_ALPHA } else alpha = g.paneAlpha
@@ -1581,7 +1583,7 @@ private fun PlayerScreen(lives: Lives, app: SirenApp, win: WindowSpec, motion: P
                     val gone by live { out >= 1f }
                     val pill by live { lay.previewPill }
                     val at = if (gone) Modifier.sized { lay.preview }.placedWhen(false)
-                        else Modifier.at { lay.preview }.ciMark("preview").testTag(TAG_PREVIEW).placedWhen(true).graphicsLayer {
+                        else Modifier.keysTo { (1f - out) * previewBeside(lay, progress) > 0.5f }.at { lay.preview }.ciMark("preview").testTag(TAG_PREVIEW).placedWhen(true).graphicsLayer {
                             alpha = (1f - out) * previewBeside(lay, progress); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
                             // (b65 G9: the fade without a layer of its own, which cut the line that reaches above the box)
                             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha

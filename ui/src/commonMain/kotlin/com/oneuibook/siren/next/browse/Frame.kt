@@ -71,6 +71,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.state.Source
@@ -179,7 +180,27 @@ internal fun PageFrame(
     // (over the playing cover there is nothing to blur: that is a blurred picture already)
     val cardBack = if (LocalCardGlass.current && !look.sheer) rememberHazeState() else null
     val pulls = columns?.rememberPulls()
+    val keys = remember { KeysHead() }
     Box(Modifier.fillMaxSize().then(desk?.wheel(state) ?: Modifier)) {
+        // (the head lies over all of the page, and is made first: a keyboard goes the way things are placed, and it is at the page's top)
+        Row(Modifier.zIndex(1f).keysHead(keys).pageStart(head).fillMaxWidth().layout { m, c ->
+            // (as wide as it is laid out on this very frame: the button at its end goes by it)
+            val p = m.measure(c); barW = p.width
+            layout(p.width, p.height) { p.place(0, 0) }
+        }.padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack, tip = stringResource(R.string.a11y_back))
+                .then(if (roundBar) Modifier.background(roundTint(look), SquircleShape) else Modifier),
+                contentAlignment = Alignment.Center) { Icon(BIcon.BACK, look.text, Modifier.size(24.dp)) }
+            Box(Modifier.weight(1f).padding(start = if (onBack != null) 6.dp else 22.dp, end = 12.dp).graphicsLayer { alpha = titleA }) {
+                BasicText(title, style = Type.barTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            // (at the page's right end; on the split's way open it goes with the player to where the narrower page has it)
+            if (avatar != null && head.avatar && columns?.f?.low != true) Box(Modifier.offset {
+                // (where it is placed, not in a layer: that had the last frame's [barW] on the frame the page is laid out at another width, and it jumped there and back)
+                val w = barW.toFloat()
+                androidx.compose.ui.unit.IntOffset(move?.let { it.at(w / density, 0f, it.toW * density - w) }?.let { Math.round(it) } ?: 0, 0)
+            }.testTag(TAG_AVATAR).padding(end = 16.dp)) { avatar() }
+        }
         val breath = LocalWashBreath.current
         val washWidth: (Float) -> Float = { full -> move?.let { it.areaAt(full / dens.density) * dens.density } ?: full }
         // (2.5.2 R4: the glass cards blur a wash that holds still, at the breath's middle; the breathing wash is drawn over
@@ -198,7 +219,7 @@ internal fun PageFrame(
         val headTop = (if (fullBleed || columns != null) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp)
         val headStart = if (pin != null) pinStart else 0.dp
         val room = remember(padding, headTop, headStart) { FootPadding(PaddingValues(top = headTop, start = headStart)) { padding.calculateBottomPadding() + 24.dp } }
-        val rows: @Composable (Modifier) -> Unit = { mod -> LazyColumn(mod.fillMaxSize().rowsTimed().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
+        val rows: @Composable (Modifier) -> Unit = { mod -> KeysClear(state, { with(dens) { (top + 64.dp + if (pin != null) pinTop else 0.dp).toPx() } }, { with(dens) { padding.calculateBottomPadding().toPx() } }) { LazyColumn(mod.keysList(keys).fillMaxSize().rowsTimed().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
             contentPadding = room,
             overscrollEffect = if (pulls == null) rememberOverscrollEffect() else pulls.told,
@@ -212,7 +233,7 @@ internal fun PageFrame(
                 Spacer(Modifier.height(10.dp))
             }
             content()
-        } }
+        } } }
         if (columns == null) rows(Modifier.pageStart(head))
         else columns.Body(Modifier.pageStart(head), pulls!!, { mod -> Box(mod.then(if (backdrop != null) Modifier.background(backdrop) else Modifier.pageGround(look)).veiled(veil)
             .albumWash(LocalWash.current, look.dark, breath, washWidth)) }) { rows(Modifier) }
@@ -278,30 +299,12 @@ internal fun PageFrame(
             pin()
         }
         else if (pin != null && pinStart > 0.dp) Box(Modifier.pageStart(head).padding(remember(padding, top) { FootPadding(PaddingValues(top = top + 64.dp)) { padding.calculateBottomPadding() } }).width(pinStart).fillMaxHeight()) { pin() }
-        Row(Modifier.pageStart(head).fillMaxWidth().layout { m, c ->
-            // (as wide as it is laid out on this very frame: the button at its end goes by it)
-            val p = m.measure(c); barW = p.width
-            layout(p.width, p.height) { p.place(0, 0) }
-        }.padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack, tip = stringResource(R.string.a11y_back))
-                .then(if (roundBar) Modifier.background(roundTint(look), SquircleShape) else Modifier),
-                contentAlignment = Alignment.Center) { Icon(BIcon.BACK, look.text, Modifier.size(24.dp)) }
-            Box(Modifier.weight(1f).padding(start = if (onBack != null) 6.dp else 22.dp, end = 12.dp).graphicsLayer { alpha = titleA }) {
-                BasicText(title, style = Type.barTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            // (at the page's right end; on the split's way open it goes with the player to where the narrower page has it)
-            if (avatar != null && head.avatar && columns?.f?.low != true) Box(Modifier.offset {
-                // (where it is placed, not in a layer: that had the last frame's [barW] on the frame the page is laid out at another width, and it jumped there and back)
-                val w = barW.toFloat()
-                androidx.compose.ui.unit.IntOffset(move?.let { it.at(w / density, 0f, it.toW * density - w) }?.let { Math.round(it) } ?: 0, 0)
-            }.testTag(TAG_AVATAR).padding(end = 16.dp)) { avatar() }
-        }
         // (a low page's buttons in a strip down from the back button)
-        if (avatar != null && head.avatar && columns?.f?.low == true) Box(Modifier.pageStart(head).padding(start = 16.dp, top = top + 72.dp).testTag(TAG_AVATAR)) { avatar() }
-        if (onRefresh != null) Box(Modifier.pageStart(head)) { PullBadge(pull, top) }
+        if (avatar != null && head.avatar && columns?.f?.low == true) Box(Modifier.zIndex(1f).pageStart(head).padding(start = 16.dp, top = top + 72.dp).testTag(TAG_AVATAR)) { avatar() }
+        if (onRefresh != null) Box(Modifier.zIndex(1f).pageStart(head)) { PullBadge(pull, top) }
         // (from under the bar's title to where the list ends)
         val barTop = top + 64.dp
-        if (desk != null) Box(Modifier.pageStart(head).padding(remember(padding, barTop) { FootPadding(PaddingValues(top = barTop)) { padding.calculateBottomPadding() + 8.dp } }).fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+        if (desk != null) Box(Modifier.zIndex(1f).pageStart(head).padding(remember(padding, barTop) { FootPadding(PaddingValues(top = barTop)) { padding.calculateBottomPadding() + 8.dp } }).fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
             DeskBar(state, Modifier.fillMaxHeight())
         }
         }

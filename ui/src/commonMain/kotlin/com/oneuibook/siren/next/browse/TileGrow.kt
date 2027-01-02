@@ -436,7 +436,7 @@ internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transit
         if (flow.seen.size < 2 || me !in flow.seen || grow.move?.lower == me) alpha = 0f
         else { if (spot != null) with(grow) { layUnder(spot, q(spot)) }; turned() }
     }.ground(ground, LocalLook.current.dark, remember(grow) { { grow.pane } }))
-    Living(life, Modifier.fillMaxSize().graphicsLayer {
+    Living(life, Modifier.fillMaxSize().keysInto(flow, me).graphicsLayer {
             compositingStrategy = flow.picture(me)
             if (me !in flow.seen) alpha = flow.faint(me) else { if (spot != null) with(grow) { lay(spot, q(spot)) }; turned() }
         }

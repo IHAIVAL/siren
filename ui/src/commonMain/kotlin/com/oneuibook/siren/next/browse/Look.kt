@@ -130,7 +130,7 @@ object Press {
         val down by src.collectIsPressedAsState()
         val s by animateFloatAsState(if (down) scale else 1f, if (down) tween(100) else tween(350, easing = release), label = "press")
         val desk = LocalDesk.current
-        graphicsLayer { scaleX = s; scaleY = s }.then(if (desk == null) Modifier else Modifier.mark(mark, tip, onLong))
+        graphicsLayer { scaleX = s; scaleY = s }.then(if (desk == null && !Keys.here) Modifier else Modifier.mark(mark, tip, onLong))
             .combinedClickable(src, indication = null, onClickLabel = label, onLongClick = onLong, onClick = onClick)
             // (a button of a picture alone: its words are its name for a screen reader too)
             .then(if (tip == null) Modifier else Modifier.semantics { contentDescription = tip })

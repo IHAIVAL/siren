@@ -143,7 +143,7 @@ internal fun BrowseHost(
             DisposableEffect(flow) { onDispose { flow.left() } }
             // (the playing cover, in a layer of its own: as one goes over into the next this is all that is drawn)
             if (Ground.now == Ground.PICTURE) Spacer(Modifier.fillMaxSize().testTag(TAG_GROUND).then(if (pick != null) Modifier.glassSource(pickBack) else Modifier).graphicsLayer { }.ground(m.ground, dark, pane))
-            pages.AnimatedContent(Modifier.fillMaxSize().onPlaced { m.grow.pane = it }.then(if (pick != null) Modifier.glassSource(pickBack) else Modifier), transitionSpec = {
+            pages.AnimatedContent(Modifier.fillMaxSize().keysTo { !m.accountOpen }.onPlaced { m.grow.pane = it }.then(if (pick != null) Modifier.glassSource(pickBack) else Modifier), transitionSpec = {
                 val forward = targetState.tab == initialState.tab && targetState.depth > initialState.depth
                 val back = targetState.tab == initialState.tab && targetState.depth < initialState.depth
                 val z = flow.height(targetState)
