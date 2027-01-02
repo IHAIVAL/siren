@@ -1,6 +1,7 @@
 //! The shared playlists and the app's likes, kept in files/unified_playlists_v1.json: what is in them, and every change.
 //! The screens keep a copy: each change answers with [News], what of it is new.
 
+use crate::after;
 use crate::entry::{Entry, LIKED, Playlist};
 use crate::merge::last_change;
 use siren_store::Kept;
@@ -222,7 +223,7 @@ impl Playlists {
         self.edit(i, |p| {
             p.name = trim(name).into();
             p.desc = trim(desc).into();
-            p.name_at = now.ms;
+            p.name_at = after(now.ms, p.name_at);
         });
         self.saved(ok())
     }
@@ -277,7 +278,7 @@ impl Playlists {
         }
         self.edit(i, |p| {
             p.cover = art.into();
-            p.cover_at = now.ms;
+            p.cover_at = after(now.ms, p.cover_at);
         });
         self.saved(ok())
     }
@@ -292,7 +293,7 @@ impl Playlists {
         let key = self.cover_key(id, &stamp.to_string());
         self.edit(i, |p| {
             p.cover = key;
-            p.cover_at = now.ms;
+            p.cover_at = after(now.ms, p.cover_at);
         });
         self.saved(ok())
     }
@@ -300,9 +301,12 @@ impl Playlists {
     /// The liked songs' playlist's place, made on top when it is not there.
     fn liked_place(&mut self, now: &Now) -> usize {
         self.place(LIKED).unwrap_or_else(|| {
+            // (made again after they were deleted: later than that, or the sync takes the new likes for deleted too)
+            let gone = self.dropped_at(LIKED);
             let p = Playlist {
                 id: LIKED.into(),
                 name: now.liked_name.clone(),
+                name_at: if gone == 0 { 0 } else { after(now.ms, gone) },
                 ..Playlist::default()
             };
             self.lists.insert(0, Arc::new(p));
@@ -437,7 +441,7 @@ impl Playlists {
             for r in rows.iter().rev() {
                 let e = p.tracks.remove(*r);
                 if !e.rid.is_empty() {
-                    p.gone.insert(e.rid.clone(), now.ms);
+                    p.gone.insert(e.rid.clone(), after(now.ms, e.at));
                 }
             }
         });
@@ -464,7 +468,7 @@ impl Playlists {
         }
         self.edit(i, |p| {
             p.tracks = order.iter().map(|r| p.tracks[*r].clone()).collect();
-            p.order_at = now.ms;
+            p.order_at = after(now.ms, p.order_at);
             p.order_by = now.device.clone();
         });
         self.saved(ok())

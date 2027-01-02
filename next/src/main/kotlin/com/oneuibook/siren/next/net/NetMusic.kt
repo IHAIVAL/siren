@@ -109,6 +109,7 @@ class NetMusic(
         override fun needsPassword(id: String) = sources.needsPassword(id)
         override fun needPassword(id: String, need: Boolean) = sources.needPassword(id, need)
         override fun stamp(id: String, at: Long) = sources.stamp(id, at)
+        override fun stampOf(id: String) = Math.abs(sources.stamps()[id] ?: 0L)
 
         override fun run(lane: ServerLane, job: ServerJob) = lanes.getValue(lane).execute { job.use { it.run() } }
         override fun now() = clock()

@@ -288,6 +288,10 @@ impl Device {
         assert!(write_pin(&self.pin(song), song, &p, self.phone.now()));
         self.x().changed(Thing::LyricsLink, song);
     }
+    fn unlink(&self, song: &str) {
+        std::fs::remove_file(self.pin(song)).unwrap();
+        self.x().changed(Thing::LyricsLink, song);
+    }
     fn time(&self, song: &str, shift: i64) {
         self.phone.set_timing(song, Timing { shift, start: -1 });
         self.x().changed(Thing::LyricsTiming, song);
@@ -641,6 +645,129 @@ fn a_deleted_playlist_goes_everywhere() {
     }
 }
 
+/// `a`'s clock is right, `b`'s a day ahead, and `b` made a playlist and set all there is to set about it.
+fn with_one_ahead() -> (Device, Device, String) {
+    let (a, b) = two();
+    b.clock(1_000 + DAY);
+    let p = b.create("Theirs", "");
+    b.add(&p, vec![sp("1"), sp("2"), sp("3")]);
+    b.change(&p, |l, now| {
+        l.rename(&p, "Theirs again", "", now);
+        l.move_track(&p, 2, 0, now);
+        l.toggle_liked(sp("9"), now)
+    });
+    meet(&a, &b);
+    assert_eq!(a.titles(&p), ["T3", "T1", "T2"]);
+    a.clock(2_000);
+    (a, b, p)
+}
+const DAY: i64 = 86_400_000;
+
+#[test]
+fn a_name_set_here_after_one_from_a_clock_that_runs_ahead_wins() {
+    let (a, b, p) = with_one_ahead();
+    a.change(&p, |l, now| l.rename(&p, "Mine", "", now));
+    meet(&a, &b);
+    assert_eq!([a.name_of(&p), b.name_of(&p)], ["Mine", "Mine"]);
+    // and the other's next one again, its clock put right meanwhile
+    b.clock(3_000);
+    b.change(&p, |l, now| l.rename(&p, "Theirs at last", "", now));
+    meet(&a, &b);
+    assert_eq!([a.name_of(&p), b.name_of(&p)], ["Theirs at last", "Theirs at last"]);
+}
+
+#[test]
+fn an_order_made_here_after_one_from_a_clock_that_runs_ahead_wins() {
+    let (a, b, p) = with_one_ahead();
+    a.change(&p, |l, now| l.move_track(&p, 0, 2, now));
+    meet(&a, &b);
+    for d in [&a, &b] {
+        assert_eq!(d.titles(&p), ["T1", "T2", "T3"]);
+    }
+}
+
+#[test]
+fn a_playlists_cover_picked_here_after_one_from_a_clock_that_runs_ahead_wins() {
+    let (a, b, p) = with_one_ahead();
+    let drawn = |id: &str, art: &str| Entry {
+        art: art.into(),
+        ..sp(id)
+    };
+    b.add(&p, vec![drawn("4", "sea"), drawn("5", "hill")]);
+    b.change(&p, |l, now| l.set_cover(&p, "sea", now));
+    meet(&a, &b);
+    a.change(&p, |l, now| l.set_cover(&p, "hill", now));
+    meet(&a, &b);
+    for d in [&a, &b] {
+        assert_eq!(d.phone.lists.lock().unwrap().get(&p).unwrap().cover, "hill");
+    }
+}
+
+#[test]
+fn what_is_deleted_or_taken_out_here_stays_so_though_the_other_clock_runs_ahead() {
+    let (a, b, p) = with_one_ahead();
+    a.change(&p, |l, now| l.delete(&p, now));
+    meet(&a, &b);
+    assert!(!a.has(&p) && !b.has(&p));
+    // one that came back by a song put in after it was deleted: that song taken out again leaves the playlist
+    let (a, b, p) = with_one_ahead();
+    b.clock(1_000 + 2 * DAY);
+    a.change(&p, |l, now| l.delete(&p, now));
+    b.add(&p, vec![sp("4")]);
+    meet(&a, &b);
+    a.change(&p, |l, now| l.remove(&p, 3, now));
+    meet(&a, &b);
+    for d in [&a, &b] {
+        assert!(d.has(&p), "{}", d.phone.name);
+        assert_eq!(d.titles(&p), ["T3", "T1", "T2"]);
+    }
+}
+
+/// The likes can be deleted as a playlist can, and the next like makes them again.
+#[test]
+fn a_like_given_after_the_likes_were_deleted_stays_though_the_other_clock_runs_ahead() {
+    let (a, b, _) = with_one_ahead();
+    assert_eq!(a.ids(LIKED), ["9"]);
+    a.change(LIKED, |l, now| l.delete(LIKED, now));
+    meet(&a, &b);
+    assert!(!a.has(LIKED) && !b.has(LIKED));
+    a.like(sp("7"));
+    meet(&a, &b);
+    for d in [&a, &b] {
+        assert!(d.has(LIKED), "{}", d.phone.name);
+        assert_eq!(d.ids(LIKED), ["7"]);
+    }
+}
+
+#[test]
+fn lyrics_and_timing_set_here_after_those_from_a_clock_that_runs_ahead_win() {
+    let (a, b) = two();
+    b.clock(1_000 + DAY);
+    b.no_lyrics(SONG);
+    b.time(SONG, 750);
+    meet(&a, &b);
+    a.clock(2_000);
+    a.time(SONG, 200);
+    // (taken back here, over a start of the app)
+    a.restart();
+    a.unlink(SONG);
+    meet(&a, &b);
+    for d in [&a, &b] {
+        assert_eq!(d.phone.timing(SONG).shift, 200);
+        assert!(!d.pin(SONG).exists(), "{}", d.phone.name);
+    }
+    // linked again after that, and once more over that link
+    for _ in 0..2 {
+        a.no_lyrics(SONG);
+        meet(&a, &b);
+        assert!(a.pin(SONG).exists() && b.pin(SONG).exists());
+        assert_eq!(a.digest(), b.digest());
+    }
+    a.unlink(SONG);
+    meet(&a, &b);
+    assert!(!a.pin(SONG).exists() && !b.pin(SONG).exists());
+}
+
 #[test]
 fn another_devices_file_is_this_ones_same_song_or_a_stand_in() {
     let (a, b) = two();
@@ -852,8 +979,7 @@ fn lyrics_linked_by_hand_and_timing_go_across() {
     assert!(a.pin(SONG).exists());
     // a takes the link back while apart, and is closed before they meet
     a.clock(9_500);
-    std::fs::remove_file(a.pin(SONG)).unwrap();
-    a.x().changed(Thing::LyricsLink, SONG);
+    a.unlink(SONG);
     a.restart();
     meet(&a, &b);
     assert!(!b.pin(SONG).exists());
