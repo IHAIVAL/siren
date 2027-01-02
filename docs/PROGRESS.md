@@ -34,6 +34,23 @@
 - 바꾼 테스트: `PlayBarShellTest.aTapOpensWhatPlays`(이름을 누르던 것을 이름 옆으로), `PlateauRowsTest`·`LineRowTest`·`ColumnShellTest`(버튼 여섯, 음량은 ⋮에서, 좁은 창의 글자 230 → 181dp). 모두 위의 요청 때문. 새 테스트: `SongPagesShellTest`(자리마다), `PlayBarShellTest.thePanelsButton`.
 - [실기기] 재생 막대에서 제목, 아티스트, 커버, 빈 곳을 하나씩(탭 S10+). 아티스트가 여럿인 곡. 플레이어를 연 채 제목과 아티스트(폴드 울트라 접은 것과 펼친 것). 가사 화면 맨 위의 둘. 다른 기기가 재생할 때. 옆 패널 버튼으로 커버 열고 닫기, 가사를 연 채 누르기.
 
+## 리모컨에서 튼 목록과 곡이 엉뚱하게 나오던 것 (2027-01-02, 브랜치 `claude/project-thread-l8uyjh`, 27.0102.2 다음 빌드용)
+
+사용자 20:32 KST(27.0102.2 전의 빌드) "리모콘 띄우고 플리 재생을 누르면 랜덤노래", "플리 안을 누르면 리모콘 디바이스가 아니라 조작 기기에서 곡이 나오고". 새 라이브러리, 권한, 문자열, 링크의 새 낱말 없음. **실기기에서 본 적 없음.** 두 기기 모두 새 빌드여야 함(PC 포함).
+
+- 원인 1 (휴대폰, PC): 통합 보관함의 목록(`playSongs`)을 리모컨에서 시작하면 그 목록이 아니라 "좋아요" 목록을 그 곡부터 보내거나(좋아요한 곡일 때), 그 곡 하나만 보냄. 링크가 목록을 나르지 못하던 12-22의 코드. 이제 목록 그대로 감(`Far::Queue`).
+- 원인 2 (코어 `link/hand.rs` `play_far`): 조종하던 기기와 잠깐 끊겼다가 다시 닿았는데 그 기기에 곡이 없으면 리모컨이 "끊김"으로 남고, 그때 고른 곡은 말없이 손에 든 기기에서 재생됨. 이제 닿는 기기면 다시 그 기기의 리모컨이 되어 거기서 재생. 정말 없으면 여기서 재생하고 "○○에서 재생하지 못해서 여기서 이어 재생해요"라고 말함.
+- 원인 3 (코어 `start_found`): 누른 곡을 그 기기가 못 틀면 말없이 그다음 틀 수 있는 곡을 재생함. 이제 손으로 고른 곡(셔플이 아니고 목록의 첫 곡이 아닌 것)은 다른 곡으로 바뀌지 않음: 아무것도 시작하지 않고 리모컨에 "○○에서 재생할 수 없는 곡이에요". 재생 단추(첫 곡)와 셔플은 전처럼 틀 수 있는 첫 곡부터.
+- 파일이 없는 기기에서 파일이 있는 기기를 조종하는 경우: 리모컨은 자기가 틀 수 있는지 따지지 않고 그대로 보냄(테스트로 고정). 공용 플레이리스트의 다른 기기 파일 줄(`sirenlink://`)의 id가 잘못 가던 것은 스레드 "Fix local file streaming between devices"(`claude/project-thread-c6dw6j`)가 고침.
+- 테스트: 코어 `a_pick_on_a_remote_whose_device_is_back_without_a_song_plays_there`, `a_song_picked_by_hand_on_a_remote_is_never_another_one`(둘 다 고치기 전 실패), `a_remote_without_the_files_plays_the_other_devices_own_files_there`. 휴대폰 `LinkRemoteTest.aListStartedOnARemoteIsThatListOverThere`(고치기 전 실패), `everyWayOfStartingOnARemoteStartsOverThere`. PC `LinkTest`의 "a list started on a remote is that list on the PC that plays".
+- 확인: 코어 fmt, clippy, 테스트 982개 통과. 휴대폰 링크·재생·탐색·골든 632개(2개 건너뜀) 통과. PC `LinkTest` 12개 통과. 휴대폰 동작 테스트 전체와 PC 전체는 돌리지 않음.
+- 바뀐 동작(지시대로): 끊긴 리모컨에서 새로 고른 곡이 여기서 재생될 때 이제 안내가 뜸.
+
+[실기기]
+- [ ] 폴드가 탭의 리모컨일 때: 공용 플레이리스트의 재생 단추, 셔플, 가운데 곡을 눌러 탭에서 그 곡이 나오는지. 반대 방향과 PC도.
+- [ ] 통합 보관함의 목록(좋아요가 아닌 목록)에서 같은 것.
+- [ ] 탭에 없는 파일을 리모컨에서 눌렀을 때 다른 곡이 나오지 않고 안내가 뜨는지.
+
 ## 곡 정보와 대기열을 올렸을 때 커버의 가운데가 보임 (2027-01-02, 27.0102.2 다음 빌드용)
 
 사용자 "모바일 곡정보 올릴때 축소되는거", "앨범아트가 전체가 보이는건 아니잖아? 근데 위부터 보이니까 어색해서". 새 라이브러리, 권한, 문자열, 버전 올림 없음. **실기기에서 본 적 없고 아직 빌드에 없음.**

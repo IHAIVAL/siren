@@ -206,6 +206,93 @@ class LinkRemoteTest {
     }
 
     /**
+     * User 01-02 20:33 KST, with the remote up: "플리 재생을 누르면 랜덤노래 나오고", "플리 안을 누르면 ... 조작 기기에서 곡이 나오고".
+     * A list of the unified library (통합 보관함) started on a remote went to the other device as the LIKED list from that song
+     * when the song was liked, and as that one song alone when it was not (code of 12-22, before the link could carry a list).
+     * The list itself goes, from the song picked, whatever is liked; and nothing starts here.
+     */
+    @Test fun aListStartedOnARemoteIsThatListOverThere() {
+        val a = app
+        val actions = object : com.oneuibook.siren.next.PlayActions(a) {
+            override fun openPlayer() {}
+            override fun login() {}
+        }
+        val others = OldSirens(a)
+        val ytm = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_YTM, "abcdefghijk", "ytm:abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)
+        fun spot(n: Int, title: String) = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_SPOTIFY, "${n}f6xYh2HSx8ttCjl4Pckep", "spotify:track:${n}f6xYh2HSx8ttCjl4Pckep", title, "A", durationMs = 244_000)
+        // the likes: other songs around one of the list's, in another order
+        val likes = listOf(spot(7, "Liked before"), spot(2, "Second"), spot(8, "Liked after"), spot(9, "Liked last"))
+        a.playlists.liked(true)
+        a.playlists.importLiked(likes)
+        assertEquals(likes.map { it.title }.toSet(), a.playlists.get(UnifiedPlaylists.LIKED_ID)!!.tracks.map { it.title }.toSet())
+        val list = listOf(spot(1, "First"), spot(2, "Second"), ytm, spot(3, "Third"))
+        val tab = others.device("bbbbbbbb2", "탭 S10+", "TABLET", title = "Mirror Ball")
+        tab.shows(LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "bbcdefghijk", "Mirror Ball", "A", durationMs = 213_000)), playing = true, atMs = System.currentTimeMillis()))
+        assertTrue(a.link.remote.on)
+        fun went(what: String, index: Int, shuffle: Boolean = false) {
+            tab.lastTake = null
+            actions.playSongs(list, index, "siren:list:x", "섞인 목록", shuffle)
+            others.pump()
+            val s = tab.lastTake ?: error("$what: nothing went to the tablet: ${tab.log}")
+            assertEquals("$what: the song picked", list[index].title, s.current.title)
+            assertEquals("$what: the list's songs and no others", list.map { it.title }.toSet(), s.songs.map { it.title }.toSet())
+            if (!shuffle) assertEquals("$what: in its order", list.map { it.title }, s.songs.map { it.title })
+            assertTrue("$what: still its remote", a.link.remote.on)
+            assertFalse("$what: no queue of this device's own", a.mixed.isActive)
+            assertEquals("$what: shown as playing there", "탭 S10+", a.store.value.output.name)
+        }
+        went("the play button", 0)
+        went("a liked song of it", 1)
+        went("a song of another source", 2)
+        went("a song that is not liked", 3)
+        went("shuffle", 1, shuffle = true)
+        a.link.remote.end(false)
+    }
+
+    /**
+     * The rule (01-02): while this device is a remote, every way of starting a song at the tap layer plays on the device it
+     * controls and never here: a shared playlist's play button, shuffle and a row (also a row whose file is on that device and
+     * not on this one), a YouTube Music song, its radio. What goes is the song picked.
+     */
+    @Test fun everyWayOfStartingOnARemoteStartsOverThere() {
+        val a = app
+        val actions = object : com.oneuibook.siren.next.PlayActions(a) {
+            override fun openPlayer() {}
+            override fun login() {}
+        }
+        val others = OldSirens(a)
+        val tab = others.device("bbbbbbbb2", "탭 S10+", "TABLET", title = "Mirror Ball")
+        tab.shows(LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "bbcdefghijk", "Mirror Ball", "A", durationMs = 213_000)), playing = true, atMs = System.currentTimeMillis()))
+        assertTrue(a.link.remote.on)
+        val pl = a.playlists.create("괴수의 꽃노래", "")!!
+        val rows = listOf(
+            UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_YTM, "abcdefghijk", "ytm:abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000),
+            UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_SPOTIFY, "1f6xYh2HSx8ttCjl4Pckep", "spotify:track:1f6xYh2HSx8ttCjl4Pckep", "First", "A", durationMs = 244_000),
+            // (a file of the tablet's: this phone has no such file)
+            UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_LOCAL, "net.link.bbbbbbbb2.41", "net:link.bbbbbbbb2.41", "탭의 파일", "B", durationMs = 200_000, dev = "bbbbbbbb2"))
+        assertEquals(3, a.playlists.addEntries(pl.id, rows))
+        fun went(what: String, title: String?, play: () -> Unit) {
+            tab.lastTake = null
+            play()
+            others.pump()
+            val s = tab.lastTake ?: error("$what: nothing went to the tablet: ${tab.log}")
+            if (title != null) assertEquals("$what: the song picked", title, s.current.title)
+            assertTrue("$what: still its remote", a.link.remote.on)
+            assertFalse("$what: no queue of this device's own", a.mixed.isActive)
+            assertEquals("$what: shown as playing there", "탭 S10+", a.store.value.output.name)
+        }
+        went("the play button", "Idol") { actions.playShared(pl.id, 0, false) }
+        went("a row", "First") { actions.playShared(pl.id, 1, false) }
+        went("a row whose file is over there", "탭의 파일") { actions.playShared(pl.id, 2, false) }
+        went("shuffle", null) { actions.playShared(pl.id, 1, true) }
+        assertEquals("the whole list went", rows.map { it.title }.toSet(), tab.lastTake!!.songs.map { it.title }.toSet())
+        val song = com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.SONG, "cbcdefghijk", "群青", artist = "YOASOBI")
+        went("a YouTube Music song", "群青") { actions.playYtm(listOf(song), 0, null, null) }
+        went("its radio", "群青") { actions.ytmRadio(song, "群青 라디오") }
+        a.link.remote.end(false)
+    }
+
+    /**
      * The same report, in the queue: the phone's own queue of mixed songs already runs on the tablet's Spotify player, and a row
      * of another source is tapped in 이어서 재생. It was refused with the same words; the tablet's Siren takes the queue from it.
      */

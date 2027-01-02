@@ -430,16 +430,9 @@ internal abstract class PlayActions(protected val app: SirenApp) : BrowseActions
     override fun playSongs(songs: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, index: Int, uri: String, title: String, shuffle: Boolean) {
         picked()
         if (songs.any { it.source != com.oneuibook.siren.next.playlist.UnifiedPlaylists.SRC_SPOTIFY }) toSiren()
-        if (!app.link.remote.on) {
-            app.mixed.play(songs, com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.PLAYLIST, title, uri = uri), index, shuffle)
-            return
-        }
-        // (Siren 링크: the other device is told of a list both have, and the likes are one: from the same song there)
-        val song = songs.getOrNull(index) ?: return
-        val likes = app.playlists.get(com.oneuibook.siren.next.playlist.UnifiedPlaylists.LIKED_ID)
-        val at = likes?.tracks?.indexOfFirst { it.uri == song.uri } ?: -1
-        // (one that is not liked: as a tap on it alone)
-        if (likes != null && at >= 0) app.link.remote.playMixed(likes, at, shuffle) else app.browse.openItem(song.toItem(), this)
+        // (27.0102.2, user 01-02 "리모콘 띄우고 플리 재생을 누르면 … 랜덤노래": while a remote the core sends this very list to the device
+        // playing, from this song; it was the liked songs from that song, or the one song alone)
+        app.mixed.play(songs, com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.PLAYLIST, title, uri = uri), index, shuffle)
     }
     override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
         picked()

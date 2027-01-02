@@ -52,12 +52,8 @@ internal class PcActions(private val app: PcApp, private val sleep: () -> Unit, 
         if (songs.isEmpty()) { nothing(); return }
         picked()
         if (songs.any { it.source != UnifiedPlaylists.SRC_SPOTIFY }) toSiren()
-        if (!app.link.remote.on) { app.play.mixed.play(songs, PlayContext(ContextKind.PLAYLIST, title, uri = uri), index, shuffle); return }
-        // (Siren 링크, as on the phone: the other device is told of a list both have, and the likes are one; else the tapped song alone)
-        val song = songs.getOrNull(index) ?: return
-        val likes = app.playlists.get(UnifiedPlaylists.LIKED_ID)
-        val at = likes?.tracks?.indexOfFirst { it.uri == song.uri } ?: -1
-        if (likes != null && at >= 0) app.link.remote.playMixed(likes, at, shuffle) else app.browse.openItem(song.toItem(), this)
+        // (as on the phone: while a remote the core sends this very list to the device playing, from this song)
+        app.play.mixed.play(songs, PlayContext(ContextKind.PLAYLIST, title, uri = uri), index, shuffle)
     }
     override fun enqueue(e: Entry, next: Boolean) = enqueueAll(listOf(e), next)
     override fun enqueueAll(l: List<Entry>, next: Boolean): com.oneuibook.siren.next.core.ffi.Added {
