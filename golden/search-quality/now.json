@@ -1,12 +1,12 @@
 {
 "format": 1,
-"sum": {"기기": {"총": 46, "1위 맞음": 13, "5위 안": 20, "아래에 있음": 0, "못 찾음": 26}, "좋아요": {"총": 46, "1위 맞음": 32, "5위 안": 34, "아래에 있음": 0, "못 찾음": 12}, "YouTube Music": {"총": 47, "1위 맞음": 32, "5위 안": 32, "아래에 있음": 4, "못 찾음": 11}, "합침": 62, "합친 줄": 48, "다른 녹음이 섞인 줄": 2, "잘못 합침": 8, "못 합침": 1, "같은 곡이 두 번 보인 검색어": 0, "없는 말에 결과를 보인 검색어": 3},
+"sum": {"기기": {"총": 46, "1위 맞음": 13, "5위 안": 20, "아래에 있음": 0, "못 찾음": 26}, "좋아요": {"총": 46, "1위 맞음": 32, "5위 안": 34, "아래에 있음": 0, "못 찾음": 12}, "YouTube Music": {"총": 47, "1위 맞음": 32, "5위 안": 32, "아래에 있음": 4, "못 찾음": 11}, "합침": 63, "합친 줄": 50, "다른 녹음이 섞인 줄": 0, "잘못 합침": 0, "못 합침": 0, "같은 곡이 두 번 보인 검색어": 0, "없는 말에 결과를 보인 검색어": 3},
 "cases": [
 {"group": "제목 그대로", "q": "밤양갱", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 4}, "first": "장기하 “밤양갱“ by 비비 / (올린 사람)", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "제목 그대로", "q": "アイドル", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 1}, "first": "アイドル - Idol / 요아소비", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "제목 그대로", "q": "Blinding Lights", "at": {"기기": 2, "좋아요": 1, "YouTube Music": 4}, "first": "The Weeknd - Blinding Lights (Lyrics) / (올린 사람)", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "제목 그대로", "q": "Bohemian Rhapsody", "at": {"기기": 2, "좋아요": 2, "YouTube Music": 1}, "first": "Bohemian Rhapsody / Queen", "wrong": [], "missed": [], "twice": [], "junk": 0},
-{"group": "제목 일부", "q": "怪獣の花", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 1}, "first": "怪獣の花唄 - Kaiju No Hanauta / Vaundy", "wrong": ["local 怪獣の花唄 / Vaundy = spotify 怪獣の花唄 - replica - / Vaundy", "local 怪獣の花唄 / Vaundy = ytm 怪獣の花唄 (DOME TOUR 2026 \"SILENCE\") / Vaundy", "local 怪獣の花唄 / Vaundy = ytm 怪獣の花唄 - replica - / Vaundy", "spotify 怪獣の花唄 / Vaundy = ytm 怪獣の花唄 (DOME TOUR 2026 \"SILENCE\") / Vaundy", "spotify 怪獣の花唄 / Vaundy = ytm 怪獣の花唄 - replica - / Vaundy", "spotify 怪獣の花唄 - replica - / Vaundy = ytm 怪獣の花唄 / Vaundy", "spotify 怪獣の花唄 - replica - / Vaundy = ytm 怪獣の花唄 (DOME TOUR 2026 \"SILENCE\") / Vaundy"], "missed": [], "twice": [], "junk": 0},
+{"group": "제목 일부", "q": "怪獣の花", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 1}, "first": "怪獣の花唄 - Kaiju No Hanauta / Vaundy", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "제목 일부", "q": "첫눈처럼 너에게", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 4}, "first": "🎧첫눈처럼 너에게ㅣ사랑노래#감성음악 / (올린 사람)", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "제목 일부", "q": "Bohemian Rhap", "at": {"기기": 2, "좋아요": 2, "YouTube Music": 1}, "first": "Bohemian Rhapsody / Queen", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "제목 일부", "q": "Smells Like Teen", "at": {"기기": 1, "좋아요": 1, "YouTube Music": 4}, "first": "Nirvana - Smells Like Teen Spirit (Lyrics) / (올린 사람)", "wrong": [], "missed": [], "twice": [], "junk": 0},
@@ -45,7 +45,7 @@
 {"group": "라이브·리믹스·리마스터", "q": "Bohemian Rhapsody remastered", "at": {"기기": 4, "좋아요": 1, "YouTube Music": 1}, "first": "Bohemian Rhapsody / Queen", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "라이브·리믹스·리마스터", "q": "Blinding Lights remix", "at": {"기기": 4, "좋아요": 1, "YouTube Music": 1}, "first": "Blinding Lights (Remix) / The Weeknd 및 ROSALÍA", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "라이브·리믹스·리마스터", "q": "夜に駆ける THE FIRST TAKE", "at": {"YouTube Music": 1}, "first": "夜に駆ける / THE HOME TAKE / Yoasobi", "wrong": [], "missed": [], "twice": [], "junk": 0},
-{"group": "여러 곳에 있는 곡", "q": "怪獣の花唄 Vaundy", "at": {"기기": 4, "좋아요": 1, "YouTube Music": 1}, "first": "怪獣の花唄 - Kaiju No Hanauta / Vaundy", "wrong": ["spotify 怪獣の花唄 / Vaundy = ytm 怪獣の花唄 - replica - / Vaundy"], "missed": ["spotify 怪獣の花唄 - replica - / Vaundy = ytm 怪獣の花唄 - replica - / Vaundy"], "twice": [], "junk": 0},
+{"group": "여러 곳에 있는 곡", "q": "怪獣の花唄 Vaundy", "at": {"기기": 4, "좋아요": 1, "YouTube Music": 1}, "first": "怪獣の花唄 - Kaiju No Hanauta / Vaundy", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "여러 곳에 있는 곡", "q": "Lemon 米津玄師", "at": {"기기": 4, "좋아요": 1, "YouTube Music": 1}, "first": "Lemon / Kenshi Yonezu", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "여러 곳에 있는 곡", "q": "밤편지 아이유", "at": {"기기": 4, "좋아요": 1, "YouTube Music": 1}, "first": "밤편지 / 아이유", "wrong": [], "missed": [], "twice": [], "junk": 0},
 {"group": "여러 곳에 있는 곡", "q": "Hype Boy NewJeans", "at": {"기기": 4, "좋아요": 1, "YouTube Music": 1}, "first": "Hype Boy / NewJeans", "wrong": [], "missed": [], "twice": [], "junk": 0},

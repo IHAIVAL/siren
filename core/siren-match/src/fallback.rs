@@ -77,11 +77,13 @@ static GAPS: LazyLock<Regex> = LazyLock::new(|| re(r"[^\p{L}\p{N}]+"));
 static VERSION_WORDS: LazyLock<Regex> = LazyLock::new(|| {
     re(concat!(
         r"(?i)\b(?:cover(?:ed)?|remix(?:ed)?|mix|live|slowed|reverb|sped ?up|nightcore|karaoke|instrumental|inst|acoustic|",
-        r"off ?vocal|tv ?size|8d|lyrics?|reaction|amv|mad|piano|guitar|drum|orgel|music ?box|lo-?fi|arrange(?:d|ment)?|edit|demo|ver(?:sion)?)\b"
+        r"off ?vocal|tv ?size|8d|lyrics?|reaction|amv|mad|piano|guitar|drum|orgel|music ?box|lo-?fi|arrange(?:d|ment)?|edit|demo|ver(?:sion)?|",
+        // (01-02, the search set: 怪獣の花唄 was one row with its "- replica -" and its "(DOME TOUR 2026 …)")
+        r"replica|tour|concert|unplugged|rehearsal|outtake|(?:first|home) take)\b"
     ))
 });
 /// (原曲歌手 "original singer: …": a karaoke label's take, b106's log: その血の運命 played as 歌っちゃ王's)
-const VERSION_MARKS: [&str; 17] = [
+const VERSION_MARKS: [&str; 20] = [
     "커버",
     "라이브",
     "가사",
@@ -99,6 +101,9 @@ const VERSION_MARKS: [&str; 17] = [
     "インスト",
     "リミックス",
     "アレンジ",
+    "콘서트",
+    "コンサート",
+    "ツアー",
 ];
 /// Words of a part that only says it is the song as released.
 const PLAIN_VERSION: [&str; 7] = ["single", "album", "original", "version", "ver", "mix", "the"];

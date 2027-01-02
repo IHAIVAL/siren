@@ -224,6 +224,22 @@ class YtmFallbackTest {
         assertEquals("band", YtmFallback.pick(w, listOf(inst, row("ATV", "band", "Heaven’s falling down", "sajou no hana", 216_000)))?.id)
     }
 
+    /** The search set 01-02: the song, its "replica" and its concert take were one row, and could be played for each other. */
+    @Test fun aReplicaOrAConcertTakeIsNotTheSong() {
+        val w = YtmFallback.Want("u", "怪獣の花唄", "Vaundy", 225_000)
+        val replica = row("ATV", "r", "怪獣の花唄 - replica -", "Vaundy", 229_000)
+        val tour = row("ATV", "t", "怪獣の花唄 (DOME TOUR 2026 \"SILENCE\")", "Vaundy", 0)
+        val song = row("ATV", "s", "怪獣の花唄", "Vaundy", 225_000)
+        assertNull(YtmFallback.pick(w, listOf(replica, tour)))
+        assertEquals("s", YtmFallback.pick(w, listOf(replica, tour, song))?.id)
+        assertEquals("the replica itself is still found", "r", YtmFallback.pick(w.copy(title = "怪獣の花唄 - replica -", durationMs = 229_000), listOf(song, tour, replica))?.id)
+        assertNull("and never the song for it", YtmFallback.pick(w.copy(title = "怪獣の花唄 - replica -"), listOf(song)))
+        for (t in listOf("Lithium (MTV Unplugged)", "Lithium - Rehearsal", "Lithium (Outtake)", "Lithium / THE FIRST TAKE", "Lithium (콘서트)"))
+            assertTrue(t, YtmFallback.otherVersion("Lithium", t))
+        for (t in listOf("Tour de France", "Take On Me")) assertFalse("its own words", YtmFallback.otherVersion(t, t))
+        assertFalse("take alone says nothing", YtmFallback.otherVersion("受け取って", "受け取って - Take It"))
+    }
+
     /** 3.8.1 (the golden records' finding, user "ㅇㅇ" 12-22): YouTube Music writes some originals with the release's name. */
     @Test fun theOriginalWithItsReleasesNameIsTheSong() {
         val w = YtmFallback.Want("u", "Strobe", "deadmau5", 200_000)
