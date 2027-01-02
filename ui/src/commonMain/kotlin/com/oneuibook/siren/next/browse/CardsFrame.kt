@@ -26,17 +26,18 @@ internal const val TAG_CARDS_FRAME = "cards_frame"
 /**
  * How a tablet's page stands as a card on the ground ([CardsGround]), dp: beside the library's column, [top] under the window's top,
  * [side] from its right, or as far as what stands there takes ([beside], [com.oneuibook.siren.next.ui.SidePane]), and [foot] over its foot, which is another on every frame the row that plays comes or goes. [corner]: how
- * round it is. [w], [h]: the window's size.
+ * round it is. [w], [h]: the window's size. [grown]: how far it is one, 0 (the page has all of the window) .. 1 ([com.oneuibook.siren.next.ui.ShellWay]).
  */
-internal class PageCard(val w: Float, val h: Float, val corner: Float, val top: Float, val side: Float, val beside: () -> Float, val foot: () -> Float) {
+internal class PageCard(val w: Float, val h: Float, val corner: Float, val top: Float, val side: Float, val beside: () -> Float, val grown: () -> Float = { 1f }, val foot: () -> Float) {
     /** It in pages [size] px large beside a column [column] px wide, on whole pixels, as what is on it. */
     fun Density.at(size: Size, column: Float): RoundRect {
         // (beside the player the pages end where the gap does)
         val whole = size.width >= (w - 0.5f) * density
         fun px(v: Float) = round(v * density)
-        val r = CornerRadius(corner * density)
-        val l = CornerRadius(if (side > 0f) corner * density else min(corner * density, column))
-        return RoundRect(Rect(round(column), px(top), size.width - if (whole) px(maxOf(side, beside())) else 0f, size.height - px(foot())), topLeft = l, bottomLeft = l, topRight = r, bottomRight = r)
+        val k = grown()
+        val r = CornerRadius(corner * density * k)
+        val l = CornerRadius(if (side > 0f) corner * density * k else min(corner * density * k, column))
+        return RoundRect(Rect(round(column), px(top * k), size.width - if (whole) px(maxOf(side * k, beside())) else 0f, size.height - px(foot() * k)), topLeft = l, bottomLeft = l, topRight = r, bottomRight = r)
     }
 }
 
@@ -55,7 +56,7 @@ internal fun CardsFrame(ground: CardsGround, card: PageCard, look: Look) {
         path.addRect(Rect(Offset.Zero, size)); path.addRoundRect(page)
         clipPath(path) { with(ground) { fill(card.w * density, card.h * density) } }
         line.rewind(); line.addRoundRect(page.inside(density / 2f))
-        drawPath(line, pageLine(look.dark), style = Stroke(density))
+        drawPath(line, pageLine(look.dark), alpha = card.grown(), style = Stroke(density))
     })
 }
 

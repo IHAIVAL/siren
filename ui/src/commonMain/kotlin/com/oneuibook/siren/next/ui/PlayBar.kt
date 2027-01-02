@@ -39,9 +39,8 @@ import com.oneuibook.siren.next.layout.BarSpot
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.Classic
 import com.oneuibook.siren.next.layout.Layout
-import com.oneuibook.siren.next.layout.LibraryColumn
 import com.oneuibook.siren.next.layout.PlateauRows
-import com.oneuibook.siren.next.layout.WindowKind
+import com.oneuibook.siren.next.layout.ShellForm
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.outputLabel
 import com.oneuibook.siren.next.state.Playback
@@ -72,7 +71,7 @@ internal object PlayBar {
         PlateauRows.Part.NEXT, PlateauRows.Part.REPEAT, PlateauRows.Part.BAR, PlateauRows.Part.VOLUME, PlateauRows.Part.QUALITY, PlateauRows.Part.DEVICE)
 
     /** The windows that have it: those with the library's column. */
-    fun on(win: WindowSpec): Boolean = win.sideForms && LibraryColumn.on(WindowKind.of(win))
+    fun on(win: WindowSpec): Boolean = ShellForm.menu(win) != ShellForm.Menu.NONE
 
     /** How far over the window's foot it ends: its cover stands as far from that as from the page's card over it, clear of the gestures' line (user 12-29 "플레이어 위아래 간격이랑"). */
     fun foot(win: WindowSpec): Float = maxOf(win.insets.bottom - UNDER, 0f)
@@ -109,9 +108,12 @@ internal object PlayBar {
      * the cover and the names open what plays beside the pages, the lyrics and the queue those ([SidePane]). [lift], [letGo]: a finger's way up from it, dp and dp a second.
      */
     @Composable
-    operator fun invoke(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions, lift: (Float) -> Unit, letGo: (Float) -> Unit) {
-        val down = remember(motion) { { motion.open.value < Layout.BAR_TEXT_GONE } }
-        val near = remember(motion) { { motion.open.value < 1f } }
+    operator fun invoke(app: SirenApp, win: WindowSpec, motion: PlayerMotion, actions: PlateauActions, lift: (Float) -> Unit, letGo: (Float) -> Unit,
+                        /** How far it has risen from under the window's foot, 0 .. 1 ([ShellWay]). */ risen: () -> Float = { 1f },
+                        /** It is on its way out of a window that has it no more, whatever the player does there. */ goes: Boolean = false) {
+        val open = remember(motion, goes) { if (goes) ({ 0f }) else ({ motion.open.value }) }
+        val down = remember(open) { { open() < Layout.BAR_TEXT_GONE } }
+        val near = remember(open) { { open() < 1f } }
         val s by app.store.state.collectWhileSeen(near)
         val opening = app.browse.opening
         val song = s.track != null || opening != null
@@ -132,7 +134,7 @@ internal object PlayBar {
         val picture = songPicture(app, s.track?.id, opening)
         val place = Modifier.layout { m, c ->
             val p = m.measure(Constraints.fixed(b.w.dp.roundToPx(), b.h.dp.roundToPx()))
-            layout(c.maxWidth, c.maxHeight) { p.place(b.l.dp.roundToPx(), b.t.dp.roundToPx()) }
+            layout(c.maxWidth, c.maxHeight) { p.place(b.l.dp.roundToPx(), (b.t + (win.h - b.t) * (1f - risen())).dp.roundToPx()) }
         }
         val out = outputLabel(app)
         val dens = LocalDensity.current
@@ -160,7 +162,7 @@ internal object PlayBar {
                 up(d / density)
             }
         }
-        val fades = Modifier.graphicsLayer { alpha = comes.value * shows(motion.open.value) }
+        val fades = Modifier.graphicsLayer { alpha = comes.value * shows(open()) }
         // (the pages go on under its place: no finger beside the row is theirs. Under the player it is not in the way)
         WhileSeen(down, Modifier.layout { m, c ->
             val h = room(win).dp.roundToPx()

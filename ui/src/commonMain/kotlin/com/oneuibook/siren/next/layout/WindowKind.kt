@@ -88,6 +88,16 @@ enum class WindowKind {
             return (if (long > told.first + 1f) long else told.first) to (if (short > told.second + 1f) short else told.second)
         }
 
+        /**
+         * Whether the display of [win] is held on its side: as the window fits on it, and where it fits either way as it has been [told]. (A turn's two come a
+         * frame apart as a fold's do, and a window made narrower than it is high is no turn.)
+         */
+        fun lies(win: WindowSpec, told: Boolean): Boolean {
+            fun fits(w: Float, h: Float) = win.w <= w + 1f && win.h <= h + 1f
+            val side = fits(win.displayLong, win.displayShort); val up = fits(win.displayShort, win.displayLong)
+            return if (side == up) told else side
+        }
+
         /** How far past its border a window that is being resized stays what it was, dp: drawn along the border it is not one thing and the other by turns. */
         const val MARGIN = 24f
 

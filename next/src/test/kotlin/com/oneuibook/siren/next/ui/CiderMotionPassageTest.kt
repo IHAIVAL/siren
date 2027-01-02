@@ -175,7 +175,8 @@ class CiderMotionPassageTest : TabletRig() {
 
     @Test fun aTabletsLyricsPanelGoesAlong() {
         tablet(); at(0f); settle(900); motion.openAside(SideTab.LYRICS); settle(1400); column("whole", SideTab.LYRICS)
-        turn(1100f to 876f); column("narrower", SideTab.LYRICS); assertEquals("the column is a rail for it", LibraryColumn.RAIL_W, column()!!, 1f); turn(side); column("whole", SideTab.LYRICS)
+        // (since the column goes out to its names in a quarter of a second, [ColumnFold], the page is laid out once more as it is there)
+        turn(1100f to 876f); column("narrower", SideTab.LYRICS); assertEquals("the column is a rail for it", LibraryColumn.RAIL_W, column()!!, 1f); turn(side, pages = 3); column("whole", SideTab.LYRICS)
         turn(800f to 700f); beside("small"); assertEquals("its lyrics are open in the player", 1f, motion.lyrics.value, 0f)
         turn(side); column("whole again", SideTab.LYRICS)
         turn(876f to 1400f); assertEquals(0f, motion.open.value, 0f); turn(side); column("turned and back", SideTab.LYRICS)
@@ -201,7 +202,7 @@ class CiderMotionPassageTest : TabletRig() {
         for (w1 in listOf(1199f, 1201f, 1180f, 1201f)) { turn(w1 to 876f); column("$w1", SideTab.QUEUE); assertEquals("$w1: its names", LibraryColumn.NAMED_W, column()!!, 1f) }
         turn(1170f to 876f); column("1170", SideTab.QUEUE); assertEquals("1170: a rail", LibraryColumn.RAIL_W, column()!!, 1f)
         for (w1 in listOf(1199f, 1201f, 1220f)) { turn(w1 to 876f); column("$w1", SideTab.QUEUE); assertEquals("$w1: a rail", LibraryColumn.RAIL_W, column()!!, 1f) }
-        turn(1230f to 876f); column("1230", SideTab.QUEUE); assertEquals("1230: its names", LibraryColumn.NAMED_W, column()!!, 1f)
+        turn(1230f to 876f, pages = 3); column("1230", SideTab.QUEUE); assertEquals("1230: its names", LibraryColumn.NAMED_W, column()!!, 1f)
         done()
     }
 

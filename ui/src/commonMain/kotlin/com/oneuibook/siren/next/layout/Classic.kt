@@ -135,7 +135,7 @@ object Classic {
      */
     fun splitWindow(w: Float, h: Float) = wide(w, h) && h < 1.3f * w && !foldUpright(w, h)
     /** The old Dock.tabletFor: the wide strip's height. */
-    fun tabletDock(w: Float, h: Float) = wide(w, h) && w >= EXPANDED_MIN_W
+    fun tabletDock(w: Float, h: Float) = ShellForm.foot(w, h) == ShellForm.Bar.TABLET_ROW
 
     /** The old autoTopBand: [share] of the free height above the cover, none under [threshold]. */
     fun autoTopBand(free: Float, share: Float, minTop: Float, threshold: Float): Float =

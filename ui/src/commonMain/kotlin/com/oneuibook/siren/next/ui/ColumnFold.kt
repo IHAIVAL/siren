@@ -25,15 +25,17 @@ import kotlinx.coroutines.launch
  *
  * Its ways are read as things are laid out and drawn; what is composed for them turns once ([folded], [away], [over]).
  */
-internal class ColumnFold(private val motion: PlayerMotion, val leaves: Boolean, was: Boolean, private val keep: (Boolean) -> Unit) {
+internal class ColumnFold(private val motion: PlayerMotion, val leaves: Boolean, was: Boolean,
+                          /** The one in the window as it was, made another size since: this one begins as far on its ways as that had come. */ before: ColumnFold? = null,
+                          private val keep: (Boolean) -> Unit) {
     /** The user has it folded to its rail. */
     var folded by mutableStateOf(was)
         private set
     /** Its own button; beside the panel it opens it over the page and shuts it again, and it stays folded or not as it was. */
     fun turn() { if (over) shut() else if (away) over = true else { folded = !folded; opens = !folded; keep(folded) } }
 
-    /** It is on its way out to its names by the user's own button. */
-    private var opens by mutableStateOf(false)
+    /** It is on its way out to its names by the user's own button, or for a window that has the room for them now. */
+    private var opens by mutableStateOf(before != null && !was && !(leaves && motion.aside.targetValue > 0f) && before.slim() > 0f)
     /** The pages are laid out as beside the rail: from the first frame of the way there on, and to the last of the way back, so that they are laid out once for either ([ColumnWay.turning]). */
     val wide: Boolean get() = folded || opens && !away
     /** It is between the two by the user's own button. */
@@ -49,8 +51,8 @@ internal class ColumnFold(private val motion: PlayerMotion, val leaves: Boolean,
     /** Where it ends at its right, dp, open over the page. */
     val edge: Float get() = com.oneuibook.siren.next.layout.LibraryColumn.NAMED_W
 
-    private val slim = Animatable(if (was || away) 1f else 0f)
-    private val left = Animatable(if (away) 1f else 0f)
+    private val slim = Animatable(before?.slim() ?: if (was || away) 1f else 0f)
+    private val left = Animatable(before?.cleared() ?: if (away) 1f else 0f)
     private val drawn = Animatable(0f)
     /** How far it is folded now, 0 .. 1. */
     fun slim(): Float = slim.value.coerceIn(0f, 1f)
@@ -85,7 +87,7 @@ internal class ColumnFold(private val motion: PlayerMotion, val leaves: Boolean,
 
     companion object {
         /** A quarter of a second, from wherever it is and as fast as it goes there: turned round on its way, it turns. */
-        private val WAY = spring(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = 0.001f)
+        internal val WAY = spring(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = 0.001f)
         /** By the user's own button: a little over a third of a second. */
         private val TURN = spring(dampingRatio = 1f, stiffness = 380f, visibilityThreshold = 0.001f)
         const val PREF = "library_column_folded"

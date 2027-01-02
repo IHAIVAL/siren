@@ -1,0 +1,130 @@
+package com.oneuibook.siren.next.ui
+
+import android.provider.Settings
+import com.oneuibook.siren.next.TAG_BAR_WAY
+import com.oneuibook.siren.next.browse.Composed
+import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.ci.Conditions
+import com.oneuibook.siren.next.layout.LibraryColumn
+import com.oneuibook.siren.next.settings.Ground
+import com.oneuibook.siren.next.settings.Looks
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The tabs at the foot and the library's column, the one coming in the place of the other ([ShellWay]; user 2027-01-02 "일반모드와 태블릿 모드
+ * 자동전환", "걍 모든 전환"): made another size the window goes over from the one to the other in a quarter of a second, each part of it one way and
+ * in small steps, and the page with them; at a turn or a fold, which the system shows, it is there in the first frame.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "ko-w1400dp-h1400dp-night-mdpi")
+class CiderMotionShellWayTest : TabletRig() {
+    private fun animations(on: Boolean) { Settings.Global.putFloat(org.robolectric.RuntimeEnvironment.getApplication().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, if (on) 1f else 0f) }
+    @After fun asItWas() { Looks.set(m.prefs, Looks.FOLD_COLUMN, false); animations(true) }
+
+    private val side = 1400f to 876f
+    private fun whole() { frame(); root(act.window.decorView)!!.measureAndLayoutForTest() }
+    private fun made(to: Pair<Float, Float>) {
+        fun there() = Conditions.window().startsWith("window ${Math.round(to.first)} x ${Math.round(to.second)} dp")
+        var n = 0; while (!there()) { assertTrue("no window of $to after $n frames: ${Conditions.window()}", n++ < 3); whole() }
+    }
+
+    /** What is seen of it: where the column ends, how far down the tabs have gone and how far the row that plays has still to rise, and the page's own left and right ends, dp. */
+    private inner class At {
+        val column = column()?.coerceAtLeast(0f) ?: 0f
+        val tabs: Float? = tagged(TAG_BAR_WAY).lastOrNull()?.let { box(it).t } ?: if (column() == null) 0f else null
+        val row: Float? = boxes(PlayBar.TAG).lastOrNull()?.t
+        val avatar = pageEnd()
+        val title = nodes().first { "홈" in words(it) && it.children.isEmpty() && box(it).t < 80f && box(it).w > 20f }.let { box(it).l }
+        override fun toString() = "column $column tabs $tabs row $row title $title avatar $avatar"
+    }
+
+    private fun oneWay(what: String, l: List<Float>) {
+        val up = l.last() >= l.first()
+        for ((a, b) in l.zipWithNext()) { assertTrue("$what steps from $a to $b in $l", kotlin.math.abs(b - a) <= STEP); assertTrue("$what turns round at $a, $b in $l", if (up) b >= a - 1f else b <= a + 1f) }
+    }
+
+    /** The way after [change]: from as it was in the first frame to rest, all of it one way. */
+    private fun way(what: String, change: () -> Unit, to: Pair<Float, Float>? = null, pages: Int = 3): List<At> {
+        val made = Composed.pages
+        change(); if (to != null) made(to) else repeat(2) { whole() }
+        val l = arrayListOf(At()); repeat(60) { whole(); l += At() }
+        oneWay("$what: the column", l.map { it.column }); oneWay("$what: the title", l.map { it.title }); oneWay("$what: the account button", l.map { it.avatar })
+        oneWay("$what: the tabs", l.mapNotNull { it.tabs }); oneWay("$what: the row that plays", l.mapNotNull { it.row })
+        for (x in l) assertTrue("$what: neither the column nor the tabs, $x", x.column > 1f || x.tabs != null && x.tabs < 100f)
+        assertTrue("$what: the pages are made ${Composed.pages - made} times", Composed.pages - made <= pages)
+        assertTrue("$what: is over, ${l.last()}", tagged(TAG_BAR_WAY).isEmpty())
+        val end = At(); settle(1200); assertEquals("$what: at rest", end.toString(), At().toString())
+        return l
+    }
+
+    @Test fun aWindowMadeNarrowerAndWider() {
+        tablet()
+        val out = way("narrower", { becomes(690f to 876f) }, 690f to 876f)
+        assertEquals("the column stands in the first frame", LibraryColumn.NAMED_W, out.first().column, 1f); assertNull("and is gone", column()); assertNotNull("the music bar", bar(w).mini)
+        val back = way("wider", { becomes(1100f to 876f) }, 1100f to 876f)
+        assertEquals("the tabs stand in the first frame", 0f, back.first().tabs!!, 1f); assertEquals(0f, back.first().column, 1f); assertEquals(LibraryColumn.NAMED_W, back.last().column, 0.5f)
+        // (turned round on its way: from where it is)
+        becomes(700f to 876f); made(700f to 876f); repeat(16) { whole() }; val mid = At()
+        assertTrue("on its way: $mid", mid.column in 20f..LibraryColumn.NAMED_W - 20f)
+        val again = way("turned round", { becomes(1100f to 876f) }, 1100f to 876f, pages = 4)
+        assertEquals("from where it was", mid.column, again.first().column, STEP)
+        done()
+    }
+
+    /** With a panel beside the page: its column is a rail under 1200dp, and has its names from there on. */
+    @Test fun withAPanel() {
+        tablet(); motion.openAside(SideTab.LYRICS); settle(1500)
+        fun column(what: String, to: Pair<Float, Float>, end: Float) {
+            becomes(to); made(to); val l = arrayListOf(column()!!); repeat(60) { whole(); l += column()!! }
+            oneWay(what, l); assertEquals(what, end, l.last(), 0.5f); settle(900); assertEquals(what, end, column()!!, 0.5f); assertEquals(SideTab.LYRICS, motion.asideOpen)
+        }
+        column("to the rail", 1100f to 876f, LibraryColumn.RAIL_W); column("to its names", side, LibraryColumn.NAMED_W)
+        // (out of the column's windows the player has the panel's place at once, and the rest goes)
+        becomes(780f to 700f); made(780f to 700f); val l = arrayListOf(At()); repeat(60) { whole(); l += At() }
+        oneWay("out, the column", l.map { it.column }); assertEquals(1f, motion.open.value, 0f); assertNull(column())
+        done()
+    }
+
+    /** The user's own switch for it, on an unfolded foldable. */
+    @Test fun theSwitch() {
+        becomes(null, 933f to 704f); boot(933f, 704f); device("wide_fold", 933f, 704f); Ground.set(m.prefs, Ground.NONE); Looks.set(m.prefs, Looks.FOLD_COLUMN, false)
+        app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; m.select(Tab.HOME); settle(900); motion.back(true); settle(1200)
+        way("on", { Looks.set(m.prefs, Looks.FOLD_COLUMN, true) }); assertEquals(LibraryColumn.NAMED_W, column()!!, 0.5f)
+        way("off", { Looks.set(m.prefs, Looks.FOLD_COLUMN, false) }); assertNull(column())
+        // (folded with it: the system's own way)
+        Looks.set(m.prefs, Looks.FOLD_COLUMN, true); settle(1200); assertNotNull(column())
+        atOnce("folded", 475f to 751f, 475f to 751f); assertNull(column()); atOnce("unfolded", 933f to 704f, 933f to 704f); assertNotNull(column())
+        done()
+    }
+
+    /** The window [to] is as at rest in its first frame. */
+    private fun atOnce(what: String, to: Pair<Float, Float>, screen: Pair<Float, Float>? = null) {
+        becomes(to, screen); made(to); val first = At(); assertTrue("$what: $first", tagged(TAG_BAR_WAY).isEmpty())
+        repeat(40) { whole(); assertEquals("$what, frame $it", first.toString(), At().toString()) }
+    }
+
+    @Test fun aTurnIsTheSystems() {
+        tablet(); atOnce("upright", 876f to 1400f); assertNull(column()); atOnce("on its side", side); assertNotNull(column())
+        // (the user writing in the search field has the one there at once)
+        m.show(Tab.SEARCH, emptyList()); settle(900); becomes(690f to 876f); made(690f to 876f); assertTrue(tagged(TAG_BAR_WAY).isEmpty()); assertNull(column())
+        done()
+    }
+
+    @Test fun withoutAnimationsItIsACut() {
+        animations(false)
+        tablet(); atOnce("narrower", 690f to 876f); atOnce("wider", 1100f to 876f); assertNotNull(column())
+        done()
+    }
+
+    private companion object { const val STEP = 45f }
+}
