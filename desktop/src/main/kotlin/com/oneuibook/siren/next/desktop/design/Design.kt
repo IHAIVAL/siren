@@ -22,7 +22,7 @@ internal object Zn {
     val kind: String = System.getenv("ZN") ?: ""
     val a get() = kind == "a"
     val b get() = kind == "b"
-    val on get() = kind.isNotEmpty()
+    val on get() = kind.isNotEmpty(); val q get() = System.getenv("ZN_Q") == "1"
 }
 
 internal object Sizes {

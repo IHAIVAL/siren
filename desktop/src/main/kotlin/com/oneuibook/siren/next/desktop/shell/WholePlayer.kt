@@ -195,6 +195,7 @@ internal class WholeSpot(val w: Float, val h: Float, private val side: Boolean, 
 @Composable
 internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, film: Film?, full: Boolean) {
     val dark = LocalLook.current.let { remember(it.accent) { Look(true, it.accent, second = Color.White.copy(alpha = 0.68f)) } }
+    if (com.oneuibook.siren.next.desktop.design.Zn.a) { CompositionLocalProvider(LocalLook provides dark) { ZnWhole(p, s, time, art) }; return }
     CompositionLocalProvider(LocalLook provides dark) {
         val menus = LocalMenus.current
         val alone = film != null && p.shell.wholeTab == null
@@ -470,3 +471,58 @@ private const val SHADE_BESIDE = 0.7f
 private val SHADES = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.52f), 0.5f to Color.Black.copy(alpha = 0.36f), 1f to Color.Transparent)
 /** What lies under white words over the cover: they are to be read over a white cover too. */
 internal val PLATE = PLATE_INK.copy(alpha = 0.46f)
+
+
+/** MOCK of 01-02, never merge: the whole window as the shell's own ground, the cover whole with its mirror, the bar where it always is. */
+@Composable
+private fun ZnWhole(p: Player, s: PlayerState, time: PlayTime, art: Art?) = BoxWithConstraints(Modifier.fillMaxSize().background(GROUND).hit({}, mark = Mark.NONE).testTag(TAG_WHOLE)) {
+    val white = Color.White
+    val soft = white.copy(alpha = 0.68f)
+    val rail = white.copy(alpha = 0.24f)
+    val w = maxWidth.value
+    val h = maxHeight.value
+    val bar = 104f
+    val side = p.shell.wholeTab
+    val share = System.getenv("ZN_C")?.toFloatOrNull() ?: 0.46f
+    val top = 40f
+    val room = h - bar - top
+    val c = minOf(room * 0.86f, w * share - 56f)
+    val glass = minOf(room - c, c * 0.3f)
+    val left = if (side == null) (w - c) / 2f else 56f
+    val y = top + (room - c - glass) / 2f
+    com.oneuibook.siren.next.ui.StageBack(art, dark = true)
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
+    Box(Modifier.offset(left.dp, y.dp).size(c.dp, (c + glass).dp)) {
+        Mirror(art?.sheet, Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+            drawContext.canvas.save(); drawContext.canvas.clipRect(0f, c.dp.toPx() - 1f, size.width, size.height)
+            drawContent()
+            drawContext.canvas.restore()
+            drawRect(Brush.verticalGradient(0f to Color.Black, (c / (c + glass)) to Color.Black.copy(alpha = 0.7f), 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+        }) { Place.ltwh(-10f, -10f, c + 20f, c) }
+        com.oneuibook.siren.next.browse.Art(s.track?.artUrl, Modifier.size(c.dp).clip(RoundedCornerShape(10.dp)), androidx.compose.ui.graphics.RectangleShape, px = 1024)
+    }
+    if (side != null) {
+        val x = left + c + 56f
+        Box(Modifier.offset(x.dp, Sizes.TOP.dp).size((w - x - 24f).dp, (h - bar - Sizes.TOP).dp)) {
+            if (side == PanelTab.QUEUE) QueueView(p, s, Modifier.padding(bottom = 12.dp), now = false) else LyricsSide(p, s, whole = true)
+        }
+    }
+    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(bar.dp).padding(start = 56.dp, end = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Words(s.track?.title.orEmpty(), ink(24f, white, STRONG, -0.01f, 1.2f), Modifier.weight(1f, fill = false))
+                Heart(p, s, white, white, Modifier.padding(start = 6.dp))
+            }
+            Words(listOfNotNull(s.track?.artist, s.track?.album?.ifEmpty { null }).joinToString(" · "), ink(14f, soft))
+            QualityTag(p, s, soft, Modifier.padding(top = 4.dp), all = true)
+        }
+        Column(Modifier.size((w * 0.40f).dp, bar.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) { Controls(p, s, white, soft, white, white, Color.Black, 52, 30, box = 40) }
+            SeekRow(p, s, time, white, rail, soft, 15f, Modifier.padding(top = 2.dp))
+        }
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.weight(1f))
+            Tail(p, s, white, soft, white, rail, 96, lit = white.copy(alpha = 0.18f))
+        }
+    }
+}

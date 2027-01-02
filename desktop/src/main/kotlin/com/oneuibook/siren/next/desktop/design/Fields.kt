@@ -171,9 +171,9 @@ internal fun <T> Tabs(all: List<Pair<T, String>>, now: T?, modifier: Modifier = 
 @Composable
 internal fun Chip(name: String, on: Boolean, modifier: Modifier = Modifier, lead: (@Composable () -> Unit)? = null, end: (@Composable () -> Unit)? = null, sides: Int = 11, onClick: () -> Unit) {
     val look = LocalLook.current
-    Row(modifier.height(28.dp).hit(onClick, mark = Mark.BUTTON).semantics { selected = on }.background(if (Zn.a) Color.Transparent else if (on) look.text else look.soft, SquircleShape).padding(horizontal = (if (Zn.a) 7 else sides).dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(28.dp).hit(onClick, mark = Mark.BUTTON).semantics { selected = on }.background(if (Zn.q) Color.Transparent else if (on) look.text else look.soft, SquircleShape).padding(horizontal = (if (Zn.q) 7 else sides).dp), verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) { lead(); Spacer(Modifier.width(6.dp)) }
-        Words(name, if (Zn.a) ink(13.5f, if (on) look.text else look.text.copy(alpha = 0.55f), if (on) STRONG else PLAIN) else ink(13f, if (on) look.bg else look.text))
+        Words(name, if (Zn.q) ink(13.5f, if (on) look.text else look.text.copy(alpha = 0.55f), if (on) STRONG else PLAIN) else ink(13f, if (on) look.bg else look.text))
         if (end != null) { Spacer(Modifier.width(5.dp)); end() }
     }
 }
