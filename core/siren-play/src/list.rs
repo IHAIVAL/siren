@@ -107,7 +107,7 @@ pub struct SpotifyList {
     pub at: Option<usize>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ListFallback {
     context: Option<String>,
     uris: Arc<Vec<String>>,

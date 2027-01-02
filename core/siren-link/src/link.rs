@@ -33,6 +33,7 @@ use std::thread;
 
 mod acct;
 mod add;
+mod follow;
 pub use add::ADD_ANSWER_MS;
 mod hand;
 mod pairing;
@@ -91,6 +92,8 @@ const KEEP_MS: i64 = 5 * 60_000;
 const LOOK_AGAIN_MS: i64 = 1_000;
 /// The link goes on this long after another device last read a song from here: it plays there, and wants the next piece.
 pub const LENT_MS: i64 = 10 * 60_000;
+/// A device that follows another by itself is as it was before when nothing sounded there for this long (chosen for the user).
+pub const UNFOLLOW_MS: i64 = 10 * 60_000;
 /// The hand-overs remembered, so that one that comes again does not start again.
 const TAKEN: usize = 32;
 
@@ -275,10 +278,20 @@ pub struct Status {
     /// The user's sign-ins on their way from here to another device, and from another to here.
     pub passing: Passing,
     pub taking: Taking,
+    /// The song this device was on before it became a remote, which [`Link::own_again`] plays; "": none.
+    pub kept: String,
+    /// It is a remote because the other device began, not because its user picked that one.
+    pub by_itself: bool,
+    /// What began last on the user's devices, and what this one did then, for the self-test.
+    pub trail: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Due {
+    /// Nothing sounds on the device this one follows by itself.
+    Unfollow,
+    /// A song asked for here sounds by now, or does not come.
+    Loads,
     Idle,
     /// Ask Spotify where it plays now.
     AskMoved,
@@ -423,6 +436,8 @@ struct Remote {
     /// Since when it is shown playing without a break: its silence counts from here at the earliest.
     playing_from: i64,
     volume: Volume,
+    /// It was not picked: this device follows it ([`follow`]).
+    by_itself: bool,
 }
 
 struct Held {
@@ -570,6 +585,9 @@ struct Desk {
     /// [`Here::starts`] when the app was opened.
     starts: u64,
     went_on: Option<WentOn>,
+    follow: follow::Follow,
+    /// The song that was put by here when this device became a remote ([`Here::put_by`]).
+    kept: Option<String>,
     left: bool,
     /// The device this remote asked to have the song handed to (itself: handed back), until the device playing says it went.
     moving: Option<String>,
@@ -732,6 +750,8 @@ impl Link {
             before: Before::read(&shared.shell.remembered()),
             starts: shared.here.starts(),
             went_on: None,
+            follow: follow::Follow::default(),
+            kept: None,
             left: false,
             moving: None,
             pairing: Pairing::Idle,
@@ -820,6 +840,7 @@ impl Link {
             d.wake();
             // (a widget or the watch may have woken the app, and its user opens it now)
             d.remote_again();
+            d.follow();
         });
     }
 
@@ -974,6 +995,16 @@ impl Link {
         self.run(move |d| d.hand(to));
     }
 
+    /// What played here before this device became a remote ([`Status::kept`]) plays on.
+    pub fn own_again(&self) {
+        self.run(Desk::own_again);
+    }
+
+    /// Spotify began to play on this device, started here from another one, while this one is a remote: it is none any more.
+    pub fn spotify_came(&self) {
+        self.run(Desk::spotify_came);
+    }
+
     /// Nothing plays here and `to` has a song: this device becomes its remote.
     pub fn attach(&self, to: Peer) {
         self.run(move |d| d.attach(to));
@@ -1111,7 +1142,10 @@ impl Link {
 
     /// No longer a remote; `tell`: the other device hears that.
     pub fn end_remote(&self, tell: bool) {
-        self.run(move |d| d.end_remote(tell));
+        self.run(move |d| {
+            d.by_hand();
+            d.end_remote(tell);
+        });
     }
 
     /// One look whether the device shown playing still says a word; every [`HEAR_EVERY_MS`] by itself.
@@ -1191,6 +1225,9 @@ impl Desk {
             typed: self.typed_at.clone(),
             passing: self.passing.clone(),
             taking: self.taking.clone(),
+            kept: self.kept.clone().unwrap_or_default(),
+            by_itself: self.remote.as_ref().is_some_and(|r| r.by_itself),
+            trail: self.trail(),
         };
         let is_new = {
             let mut now = hold(&self.me.now);
@@ -1287,6 +1324,8 @@ impl Desk {
             Due::Rest => self.give_now(),
             Due::Given => self.forget_given(),
             Due::AskWhole => self.ask_whole(),
+            Due::Unfollow => self.unfollow(),
+            Due::Loads => self.follow(),
             Due::ParcelLost => self.parcels_lost(),
             Due::PassExpired => self.pass_expired(),
             Due::PassUnsure => self.pass_unsure(),
@@ -1300,7 +1339,10 @@ impl Desk {
         self.me.shell.allowed()
             && (self.me.shell.on_screen()
                 || self.me.store.with(|s| s.playback.playing)
-                || self.remote.is_some()
+                || self
+                    .remote
+                    .as_ref()
+                    .is_some_and(|r| !r.by_itself || self.kept.is_some())
                 || !self.watchers.is_empty()
                 || self.handing.is_some()
                 || self.files_move()
@@ -1576,6 +1618,7 @@ impl Desk {
         let Some(h) = &self.hub else { return };
         let now = h.peers().to_vec();
         let before = std::mem::replace(&mut self.peers, now);
+        self.others_began();
         self.who_went(&before);
         if let Some(s) = self.me.share.get() {
             let went = before.iter().filter(|p| self.peers.iter().all(|now| now.id != p.id));
@@ -1610,6 +1653,7 @@ impl Desk {
         self.remote_again();
         self.quiet_there();
         self.came_after_all();
+        self.follow();
     }
 
     /// Where the devices that lend their songs are asked: of two devices the one that dialled the talk dials for songs too.
@@ -1652,6 +1696,7 @@ impl Desk {
             passing: matches!(self.passing, Passing::Showing { .. }),
             went: true,
             adds: true,
+            began: Some(self.began()),
             others: Peer::friends(&self.peers),
             ..Peer::default()
         };

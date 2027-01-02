@@ -108,6 +108,10 @@ struct Device {
     /// What its players are called on Spotify Connect.
     connect: Mutex<String>,
     spotify_id: Mutex<String>,
+    /// The end of a call starts its song again.
+    resumes: AtomicBool,
+    /// What was put by while it follows another device.
+    put_by: Mutex<Option<(Queue, State)>>,
     /// What was put among its songs.
     kept: Mutex<Vec<Kept>>,
     /// The sign-ins that came: whose, in which exchange, and what.
@@ -340,6 +344,7 @@ impl Here for Of {
                     _ => None,
                 };
                 d.store.update(|s| s.context.uri.clone_from(&context));
+                *d.queue.lock().unwrap() = Queue::Spotify;
                 *d.spotify_list.lock().unwrap() = SpotifyList {
                     context,
                     uris: Arc::new(uris.clone()),
@@ -471,6 +476,32 @@ impl Here for Of {
         *d.queue.lock().unwrap() = Queue::Spotify;
         d.store.update(|s| s.playback.playing = false);
     }
+    fn spotify_takes(&self) {
+        let d = self.get();
+        d.on_spotify.store(true, SeqCst);
+        d.plays_spotify(&["cast".into()], 0, "", &[]);
+    }
+    fn stay_silent(&self) {
+        self.get().resumes.store(false, SeqCst);
+    }
+    fn put_by(&self) {
+        let d = self.get();
+        let mut s = d.store.get();
+        s.playback.position_ms = s.playback.position_at(d.world.ms.load(SeqCst));
+        s.playback.playing = false;
+        *d.put_by.lock().unwrap() = Some((d.queue.lock().unwrap().clone(), s));
+    }
+    fn bring_back(&self) {
+        let d = self.get();
+        let Some((q, s)) = d.put_by.lock().unwrap().take() else {
+            return;
+        };
+        *d.queue.lock().unwrap() = q;
+        d.store.update(|now| *now = s);
+    }
+    fn forget_put_by(&self) {
+        *self.get().put_by.lock().unwrap() = None;
+    }
     fn plays_here(&self, _: &str, _: i64) -> bool {
         self.get().spotify_says.load(SeqCst)
     }
@@ -557,6 +588,8 @@ impl World {
             spotify_id: Mutex::default(),
             files: Mutex::default(),
             free: AtomicI64::new(i64::MAX / 4),
+            resumes: AtomicBool::new(false),
+            put_by: Mutex::default(),
             kept: Mutex::default(),
             pieces: Mutex::default(),
         });
@@ -807,6 +840,8 @@ fn three() -> (Arc<World>, Arc<Device>, Arc<Device>, Arc<Device>) {
     w.wire(&a, &c);
     w.wire(&b, &c);
     for d in [&a, &b, &c] {
+        // (one that plays nothing follows another only while it is looked at)
+        d.on_screen.store(false, SeqCst);
         d.log();
     }
     (w, a, b, c)
@@ -2370,10 +2405,14 @@ fn a_device_back_with_no_song_stays_lost_and_play_goes_on_here() {
 fn after_going_on_here_the_device_that_comes_back_is_told_to_stop() {
     let went_on = |there: &dyn Fn(&Device), here: &dyn Fn(&Device)| {
         let (w, a, b, c) = three();
+        let ways = [b.way_of(&a), b.way_of(&c)];
         lost(&w, &a, &b);
+        // (it knows itself that it is alone)
+        ways.into_iter().for_each(|way| b.link().closed(way));
         a.link().far(Far::Toggle);
         a.until("it plays here", |a| !a.log.lock().unwrap().is_empty());
-        w.pass(0, &[&a, &b]);
+        // (what began here longer ago than a minute is not followed by what sounds there)
+        w.pass(61_000, &[&a, &b]);
         there(&b);
         here(&a);
         b.log();
@@ -2524,7 +2563,8 @@ fn a_remote_that_was_ended_is_not_the_remote_after_the_app_was_closed() {
         w.pass(60_000, &[&a, &b, &c]);
         end(&w, &a, &b, &c);
         let a = opened_again(&w, a);
-        b.plays("ytm:bbcdefghijk", "群青", true);
+        // (silent: what sounds there is followed, whatever was before)
+        b.plays("ytm:bbcdefghijk", "群青", false);
         for d in [&b, &c] {
             w.wire(&a, d);
         }
@@ -2548,6 +2588,8 @@ fn a_song_started_here_first_keeps_this_device_from_being_the_remote() {
             a = opened_again(&w, a);
         }
         a.log();
+        b.store.update(|s| s.playback.playing = false);
+        b.link().state_changed();
         w.wire(&a, &b);
         w.pass(5_000, &[&a, &b]);
         assert!(!a.link().is_remote());
@@ -2597,6 +2639,8 @@ fn a_remote_of_long_ago_or_with_its_app_not_on_the_screen_is_no_remote() {
 
     let a = opened_again(&w, a);
     w.pass(12 * HOUR_MS, &[&b]);
+    b.store.update(|s| s.playback.playing = false);
+    b.link().state_changed();
     w.wire(&a, &b);
     w.pass(5_000, &[&a, &b]);
     assert!(!a.link().is_remote());
@@ -2897,26 +2941,33 @@ fn a_take_that_arrived_without_its_answer_is_finished_when_the_device_is_back() 
     assert_eq!(a.log(), ["empty", "empty"], "stopped, and nothing more is said");
     assert!(b.log().is_empty() && b.store.get().playback.playing);
 
-    // ⏭ here, a pause here, another song there, or too late: both stay as they are
+    // ⏭ here, a pause here, another song there, or too late: the hand-over is not finished any more. What sounds here still
+    // gives way to what began over there a moment ago, as to any other playback; else both stay as they are
     let other = |d: &Device| d.plays("ytm:bbcdefghijk", "群青", true);
     let pause = |d: &Device| d.store.update(|s| s.playback.playing = false);
     let none = |_: &Device| {};
     type Does<'a> = &'a dyn Fn(&Device);
-    for (here, there, after) in [
-        (&other as Does, &none as Does, 20_000),
-        (&pause, &none, 20_000),
-        (&none, &other, 20_000),
-        (&none, &none, UNSURE_MS),
+    for (here, there, after, follows) in [
+        (&other as Does, &none as Does, 20_000, true),
+        (&pause, &none, 20_000, false),
+        (&none, &other, 20_000, true),
+        (&none, &none, UNSURE_MS, false),
     ] {
         let (w, a, b, _) = three();
+        let ways = [(&a, a.way_of(&b)), (&b, b.way_of(&a))];
         unanswered(&w, &a, &b);
         here(&a);
         there(&b);
         b.link().state_changed();
         w.pass(after, &[&a, &b]);
+        for (d, way) in ways {
+            d.link().closed(way);
+        }
         w.mend(&a, &b);
         w.pass(1_000, &[&a, &b]);
-        assert!(!a.link().is_remote() && a.log().is_empty() && b.log().is_empty());
+        assert_eq!(a.link().is_remote(), follows);
+        assert!(b.log().is_empty() && b.store.get().playback.playing);
+        assert!(says(&a).is_empty() && (follows || a.log().is_empty()));
     }
 }
 
@@ -4635,6 +4686,8 @@ fn sign_ins_go_to_the_device_the_code_is_typed_on() {
 #[test]
 fn a_wrong_code_ends_the_code_and_is_not_tried_again() {
     let (w, a, b, c) = three();
+    a.on_screen.store(true, SeqCst);
+    b.on_screen.store(true, SeqCst);
     a.link().pass_on(b"MARK".to_vec());
     w.pump();
     let code = shown(&a);
@@ -4680,6 +4733,8 @@ fn of_two_devices_that_show_a_code_none_is_asked() {
 #[test]
 fn a_code_has_its_time_and_an_end() {
     let (w, a, b, _) = three();
+    a.on_screen.store(true, SeqCst);
+    b.on_screen.store(true, SeqCst);
     a.link().pass_on(b"MARK".to_vec());
     w.pump();
     w.pass(179_999, &[&a, &b]);
@@ -5317,6 +5372,13 @@ impl Follows {
         f.spotify.refresh(true);
         f.pass(1_000);
         assert_eq!(f.a.title(), "Song a");
+        // (both are looked at; `a` has the song from Spotify already and does not follow over the link too)
+        *f.b.spotify_id.lock().unwrap() = "speaker1".into();
+        f.b.link().state_changed();
+        f.w.pump();
+        for d in [&f.a, &f.b] {
+            d.on_screen.store(true, SeqCst);
+        }
         f.asked();
         f
     }
@@ -5717,6 +5779,485 @@ fn a_remote_without_the_files_plays_the_other_devices_own_files_there() {
         }
     }
     assert!(a.log().iter().all(|l| l == "empty"), "nothing plays in the hand");
+}
+
+// ---- the user's devices follow one playback
+
+/// What sounds is a device's own.
+fn sounds(d: &Device) -> bool {
+    !d.link().is_remote() && d.store.with(|s| s.playback.playing && !s.output.remote())
+}
+
+/// `d` is the remote of `of` and shows its song.
+fn follows(d: &Device, of: &Device) {
+    let on = d.link().now().remote.map(|p| p.id);
+    assert_eq!(on.as_deref(), Some(&*of.id), "{} is the remote", d.name);
+    // (a file's id says there whose it is)
+    let on = |d: &Device| {
+        d.store
+            .with(|s| Some(s.track.as_ref()?.id.rsplit([':', '.']).next()?.to_owned()))
+    };
+    assert_eq!(on(d), on(of), "{} shows it", d.name);
+    assert!(!sounds(d), "{} is silent", d.name);
+}
+
+/// Three devices, all looked at.
+fn looked_at() -> (Arc<World>, Arc<Device>, Arc<Device>, Arc<Device>) {
+    let all = three();
+    for d in [&all.1, &all.2, &all.3] {
+        d.on_screen.store(true, SeqCst);
+    }
+    all
+}
+
+/// What the user of `d` taps in a list: the song (`local`, `ytm` or `spotify`) plays where the app has it play.
+fn taps(w: &World, d: &Arc<Device>, source: &str, title: &str) {
+    let far = d.link().is_remote();
+    d.on_spotify.store(source == "spotify" && !far, SeqCst);
+    let song = match source {
+        "local" => file(7, title, "A", 200_000),
+        _ => ytm(&format!("{title:_<11}"), title, 200_000),
+    };
+    if source == "local" {
+        *d.library.lock().unwrap() = vec![song.clone()];
+    }
+    if source == "spotify" && far {
+        d.link().far(Far::Spotify {
+            context: None,
+            uris: vec![format!("spotify:track:{title}")],
+            index: 0,
+        });
+    } else if far {
+        d.link().far(Far::Phone {
+            list: vec![song],
+            index: 0,
+            key: None,
+            title: None,
+            shuffled: false,
+        });
+    } else {
+        d.starts.fetch_add(1, SeqCst);
+        match source {
+            "spotify" => d.plays_spotify(&[title.to_owned()], 0, "", &[]),
+            _ => d.plays_songs(vec![song], 0),
+        }
+    }
+    if far && !d.link().is_remote() {
+        d.on_spotify.store(source == "spotify", SeqCst);
+        d.link().state_changed();
+    }
+    w.pump();
+}
+
+/// Time for the words of all to go round.
+fn settles(w: &World, all: &[&Arc<Device>]) {
+    for _ in 0..4 {
+        all.iter().for_each(|d| d.until("looked up", |_| true));
+        w.works();
+        w.pump();
+        w.pass(1_000, all);
+    }
+}
+
+/// `on` has the playback and the others follow it. `log`s are read, and none of the others started anything.
+fn one_playback(w: &World, on: &Arc<Device>, all: &[&Arc<Device>], what: &str) {
+    settles(w, all);
+    assert!(sounds(on), "{what}: {} sounds", on.name);
+    for d in all.iter().filter(|d| d.id != on.id) {
+        follows(d, on);
+        let started = ["phone", "spotify", "list", "shared", "radio", "Toggle"];
+        let log = d.log();
+        let is = |l: &&String| started.iter().any(|s| l.starts_with(s));
+        assert!(
+            !log.iter().any(|l| is(&l)),
+            "{what}: {} starts nothing: {log:?}",
+            d.name
+        );
+    }
+    on.log();
+}
+
+/// USER 01-02: "탭에서 로컬 틀다 잠깐 폰으로 스포티 가면 같이 따라올것이지 왜 지 혼자 남아있냐고".
+#[test]
+fn a_tablet_on_its_own_song_follows_the_phone_that_starts_spotify() {
+    for phone_looked_at in [false, true] {
+        let (w, phone, tab, fold) = three();
+        phone.on_screen.store(phone_looked_at, SeqCst);
+        tab.plays_songs(vec![file(7, "비", "A", 200_000), file(8, "눈", "A", 200_000)], 0);
+        w.pump();
+        w.pass(5_000, &[&phone, &tab, &fold]);
+        assert_eq!(phone.link().is_remote(), phone_looked_at);
+        taps(&w, &phone, "spotify", "s1");
+        one_playback(&w, &phone, &[&phone, &tab], "spotify");
+        assert_eq!(tab.link().now().kept, "비");
+        assert!(tab.link().now().by_itself);
+
+        // ⏯ on the tablet is the phone's
+        tab.link().far(Far::Toggle);
+        w.pump();
+        assert!(!phone.store.get().playback.playing);
+        tab.link().far(Far::Toggle);
+        w.pump();
+        settles(&w, &[&phone, &tab]);
+        assert!(sounds(&phone));
+        follows(&tab, &phone);
+    }
+}
+
+/// Whatever the sources are, and whichever way round.
+#[test]
+fn every_device_follows_the_one_that_began_last() {
+    let sources = ["local", "ytm", "spotify"];
+    for (one, two) in sources.iter().flat_map(|a| sources.iter().map(move |b| (*a, *b))) {
+        // (the second device is in a pocket until its user takes it out and starts the song: it is no remote then)
+        let (w, a, b, c) = looked_at();
+        b.on_screen.store(false, SeqCst);
+        let all = [&a, &b, &c];
+        taps(&w, &a, one, "one");
+        settles(&w, &all);
+        assert!(!b.link().is_remote());
+        follows(&c, &a);
+        taps(&w, &b, two, "two");
+        b.on_screen.store(true, SeqCst);
+        one_playback(&w, &b, &all, &format!("{one} then {two}"));
+        // and on to the third
+        c.link().end_remote(true);
+        taps(&w, &c, one, "three");
+        one_playback(&w, &c, &all, &format!("{two} then {one}"));
+    }
+}
+
+/// Both are tapped within a moment: the one tapped last has not heard of the other yet, and its own song still loads when it
+/// does. That song is what the user wants; only when it never comes is the other one followed.
+#[test]
+fn what_still_loads_here_is_not_put_away_for_what_began_before() {
+    for comes in [true, false] {
+        let (w, a, b, _c) = looked_at();
+        b.starts.fetch_add(1, SeqCst);
+        taps(&w, &a, "local", "one");
+        assert!(!b.link().is_remote());
+        w.pass(2_000, &[&a, &b]);
+        w.pump();
+        assert!(!b.link().is_remote());
+        if comes {
+            b.plays_songs(vec![file(7, "two", "A", 200_000)], 0);
+            w.pump();
+            one_playback(&w, &b, &[&a, &b], "the one tapped last");
+        } else {
+            w.pass(30_000, &[&a, &b]);
+            settles(&w, &[&a, &b]);
+            follows(&b, &a);
+        }
+    }
+}
+
+/// A new song tapped on a device that follows one: there when Spotify plays there or the device was picked, else here, where
+/// it played before the devices followed each other.
+#[test]
+fn a_new_play_of_one_that_follows() {
+    for (there, tapped, picked, here) in [
+        ("local", "spotify", false, true),
+        ("local", "ytm", false, true),
+        ("ytm", "local", false, true),
+        ("spotify", "local", false, false),
+        ("spotify", "spotify", false, false),
+        ("local", "spotify", true, false),
+    ] {
+        let (w, a, b, _c) = looked_at();
+        taps(&w, &b, there, "there");
+        settles(&w, &[&a, &b]);
+        follows(&a, &b);
+        if picked {
+            a.link().attach(a.peer(&b.id));
+            w.pump();
+        }
+        a.log();
+        b.log();
+        // (the other device has that file too)
+        *b.library.lock().unwrap() = vec![file(7, "tapped", "A", 200_000)];
+        taps(&w, &a, tapped, "tapped");
+        let on = if here { &a } else { &b };
+        let what = format!("{tapped} over {there}, picked: {picked}");
+        on.until(&what, |d| d.log.lock().unwrap().iter().any(|l| l.contains("0/1")));
+        settles(&w, &[&a, &b]);
+        assert!(sounds(on), "{what}");
+        follows(if here { &b } else { &a }, on);
+    }
+}
+
+/// Opened later, and out of reach for a while.
+#[test]
+fn one_that_was_away_follows_when_it_is_back() {
+    let (w, a, b, c) = three();
+    taps(&w, &a, "ytm", "one");
+    w.pass(300_000, &[&a, &b, &c]);
+    assert!(!c.link().is_remote(), "nobody looks");
+    c.on_screen.store(true, SeqCst);
+    c.link().start();
+    w.pump();
+    one_playback(&w, &a, &[&a, &c], "opened");
+
+    // the Wi-Fi of the remote goes and comes back: silent all the while, and the other plays on
+    c.until("", |_| true);
+    w.cut(&c);
+    w.pass(QUIET_MS + STATE_EVERY_MS, &[&a, &b, &c]);
+    assert!(c.link().now().lost && !sounds(&c) && sounds(&a));
+    a.plays_songs(vec![ytm("laterlater1", "later", 200_000)], 0);
+    w.mend(&a, &c);
+    one_playback(&w, &a, &[&a, &c], "back");
+}
+
+/// Both play when they come into reach of each other: what began a moment ago is followed, for its app was opened for it;
+/// what plays since long ago stops nothing.
+#[test]
+fn what_sounds_here_gives_way_only_to_what_has_just_begun() {
+    for (ago, follow) in [(10_000, true), (120_000, false)] {
+        let (w, a, b, _c) = three();
+        let ways = [(&a, a.way_of(&b)), (&b, b.way_of(&a))];
+        w.cut(&b);
+        ways.iter().for_each(|(d, way)| d.link().closed(*way));
+        taps(&w, &a, "local", "one");
+        w.pass(600_000, &[&a, &b]);
+        taps(&w, &b, "spotify", "two");
+        w.pass(ago, &[&a, &b]);
+        w.mend(&a, &b);
+        settles(&w, &[&a, &b]);
+        assert!(sounds(&b));
+        assert_eq!(sounds(&a), !follow, "{ago}");
+        // (and not later either, without a new beginning)
+        b.plays("spotify:another", "another", true);
+        settles(&w, &[&a, &b]);
+        assert_eq!(sounds(&a), !follow);
+        // a new one is heard at once
+        taps(&w, &b, "ytm", "three");
+        one_playback(&w, &b, &[&a, &b], "three");
+    }
+}
+
+/// Both begin before they hear of each other, with clocks far apart: one goes on, and it stays so.
+#[test]
+fn two_that_begin_at_once_end_with_one() {
+    for skew in [0, 300_000, -300_000] {
+        let (w, a, b, c) = looked_at();
+        b.skew.store(skew, SeqCst);
+        for d in [&a, &b] {
+            d.starts.fetch_add(1, SeqCst);
+            d.plays_songs(vec![file(7, &d.name.clone(), "A", 200_000)], 0);
+        }
+        w.pump();
+        settles(&w, &[&a, &b, &c]);
+        let on = if sounds(&a) { &a } else { &b };
+        one_playback(&w, on, &[&a, &b, &c], "at once");
+        w.pass(120_000, &[&a, &b, &c]);
+        one_playback(&w, on, &[&a, &b, &c], "and stays");
+        // whichever begins next has it, its clock ahead or behind
+        for d in [&a, &b, &a] {
+            if d.link().is_remote() {
+                d.link().end_remote(true);
+            }
+            taps(&w, d, "ytm", "next");
+            one_playback(&w, d, &[&a, &b, &c], "the next");
+        }
+    }
+}
+
+/// The playback does not go back and forth: the next songs, a slow network, a pause and ▶ are all the same device's.
+#[test]
+fn the_playback_stays_where_it_is() {
+    let (w, a, b, c) = looked_at();
+    let all = [&a, &b, &c];
+    taps(&w, &b, "local", "mine");
+    settles(&w, &all);
+    a.link().end_remote(true);
+    taps(&w, &a, "spotify", "one");
+    one_playback(&w, &a, &all, "begins");
+    let moved = a.link().now().trail.len();
+    for i in 0..5 {
+        a.plays(&format!("spotify:n{i}"), &format!("n{i}"), false);
+        w.pass(if i % 2 == 0 { 1_000 } else { 20_000 }, &all);
+        a.plays(&format!("spotify:n{i}"), &format!("n{i}"), true);
+        one_playback(&w, &a, &all, "goes on");
+        b.link().far(Far::Toggle);
+        w.pump();
+        w.pass(5_000, &all);
+        b.link().far(Far::Toggle);
+        w.pump();
+        one_playback(&w, &a, &all, "paused from the tablet");
+    }
+    let trail = |d: &Device| d.link().now().trail;
+    assert!(
+        trail(&a)[moved..].iter().all(|l| l.contains("began here")),
+        "{:?}",
+        trail(&a)
+    );
+    assert_eq!(
+        trail(&b).iter().filter(|l| l.contains("follows")).count(),
+        1,
+        "{:?}",
+        trail(&b)
+    );
+}
+
+/// What played on the tablet stands there again, paused, when nothing sounds on the phone for a while, or as soon as its user
+/// wants it.
+#[test]
+fn what_played_before_comes_back() {
+    let begun = || {
+        let (w, a, b, _c) = three();
+        b.plays_songs(vec![file(7, "비", "A", 200_000), file(8, "눈", "A", 200_000)], 1);
+        w.pump();
+        w.pass(42_000, &[&a, &b]);
+        taps(&w, &a, "spotify", "one");
+        one_playback(&w, &a, &[&a, &b], "begins");
+        assert_eq!(b.link().now().kept, "눈");
+        (w, a, b)
+    };
+    let stands = |b: &Device| {
+        let s = b.store.get();
+        assert_eq!((b.title(), s.playback.position_ms / 1_000), ("눈".into(), 42));
+        assert_eq!(b.has(), (vec!["비".to_owned(), "눈".into()], 1));
+        assert!(!b.link().is_remote() && b.link().now().kept.is_empty());
+    };
+    // the phone plays for an hour: the tablet stays its remote. It is paused, and a pause is not the end
+    let (w, a, b) = begun();
+    w.pass(3_600_000, &[&a, &b]);
+    follows(&b, &a);
+    a.plays("spotify:one", "", false);
+    w.pass(link::UNFOLLOW_MS - 5_000, &[&a, &b]);
+    assert!(b.link().is_remote());
+    a.plays("spotify:one", "", true);
+    w.pass(link::UNFOLLOW_MS, &[&a, &b]);
+    assert!(b.link().is_remote());
+    a.plays("spotify:one", "", false);
+    w.pass(link::UNFOLLOW_MS + 5_000, &[&a, &b]);
+    stands(&b);
+    assert!(!sounds(&b), "by itself it does not sound");
+
+    // the phone leaves
+    let (w, a, b) = begun();
+    w.cut(&a);
+    w.pass(QUIET_MS + STATE_EVERY_MS + link::UNFOLLOW_MS, &[&b]);
+    stands(&b);
+
+    // ▶ of its own song: the phone is silent then
+    let (w, a, b) = begun();
+    a.on_screen.store(true, SeqCst);
+    b.link().own_again();
+    w.pump();
+    assert_eq!((b.title(), sounds(&b)), ("눈".into(), true));
+    settles(&w, &[&a, &b]);
+    follows(&a, &b);
+}
+
+/// The user's word holds: a remote ended by hand is not taken up again for the same playback, but for the next one.
+#[test]
+fn what_the_user_ended_is_not_followed_again() {
+    let (w, a, b, _c) = looked_at();
+    taps(&w, &a, "ytm", "one");
+    one_playback(&w, &a, &[&a, &b], "begins");
+    b.link().end_remote(true);
+    w.pass(60_000, &[&a, &b]);
+    a.plays("ytm:two", "two", true);
+    settles(&w, &[&a, &b]);
+    assert!(!b.link().is_remote());
+    taps(&w, &a, "local", "three");
+    one_playback(&w, &a, &[&a, &b], "the next");
+}
+
+/// What is shown of another device is no beginning of this one's, by the link or by Spotify.
+#[test]
+fn a_song_of_another_device_begins_nothing() {
+    let (w, a, b, _c) = three();
+    taps(&w, &a, "local", "one");
+    w.pass(5_000, &[&a, &b]);
+    b.on_spotify.store(false, SeqCst);
+    b.store.update(|s| {
+        s.output = Output {
+            id: "tv".into(),
+            name: "거실".into(),
+            kind: OutputKind::Connect,
+            form: "Speaker".into(),
+        }
+    });
+    b.plays("spotify:1", "Lemon", true);
+    settles(&w, &[&a, &b]);
+    assert!(sounds(&a) && !a.link().is_remote());
+    assert_eq!(a.peer(&b.id).began, Some(0));
+    b.on_screen.store(true, SeqCst);
+    b.link().start();
+    settles(&w, &[&a, &b]);
+    assert!(!b.link().is_remote(), "the speaker stays in its hand");
+}
+
+/// Spotify's own app has this device play while it follows another one: the sound is here, and the other follows it.
+#[test]
+fn spotify_started_here_from_its_own_app_ends_the_remote() {
+    let (w, a, b, c) = looked_at();
+    taps(&w, &a, "local", "one");
+    settles(&w, &[&a, &b, &c]);
+    b.link().spotify_came();
+    w.pump();
+    one_playback(&w, &b, &[&a, &b, &c], "cast");
+}
+
+/// A call holds the phone's song; the tablet begins meanwhile, and the end of the call starts nothing.
+#[test]
+fn the_end_of_a_call_does_not_take_the_playback_back() {
+    let (w, a, b, _c) = three();
+    taps(&w, &a, "local", "one");
+    settles(&w, &[&a, &b]);
+    a.resumes.store(true, SeqCst);
+    a.plays("local:7", "one", false);
+    w.pass(5_000, &[&a, &b]);
+    taps(&w, &b, "ytm", "two");
+    settles(&w, &[&a, &b]);
+    assert!(sounds(&b) && !a.resumes.load(SeqCst));
+}
+
+/// With a Siren of before, which says nothing of what it begins.
+#[test]
+fn a_siren_of_before_is_followed_and_told_to_stop() {
+    let says = |old: &mut Old, w: &World, a: &Arc<Device>, source: &str, playing: bool| {
+        let now = old.now(w);
+        let me = Peer {
+            id: old.device.id.clone(),
+            name: "Old".into(),
+            title: "its song".into(),
+            source: source.into(),
+            playing,
+            ..Peer::default()
+        };
+        old.hub.set_me(me, now);
+        old.talks(w, a)
+    };
+    let w = Arc::<World>::default();
+    let a = w.device("phonephone", "S20");
+    a.allowed.store(true, SeqCst);
+    *a.secret.lock().unwrap() = None;
+    a.link().carry(Arc::new(Of(Arc::downgrade(&a))), SECRET.to_vec());
+    let mut old = Old::of(&w, &a);
+    says(&mut old, &w, &a, "", false);
+    taps(&w, &a, "local", "one");
+    old.talks(&w, &a);
+    w.pass(5_000, &[&a]);
+    // it begins: followed, and stays so at its next songs
+    says(&mut old, &w, &a, "ytm", true);
+    assert!(a.link().is_remote() && !sounds(&a));
+    assert_eq!(a.link().now().kept, "one");
+    says(&mut old, &w, &a, "ytm", false);
+    w.pass(1_000, &[&a]);
+    says(&mut old, &w, &a, "ytm", true);
+    assert!(a.link().is_remote());
+    // this one begins: that one is told to stop
+    a.link().end_remote(true);
+    old.talks(&w, &a);
+    a.starts.fetch_add(1, SeqCst);
+    a.plays_phone();
+    let heard = old.talks(&w, &a);
+    let yields = heard
+        .iter()
+        .filter(|h| matches!(h, Heard::Cmd { cmd, .. } if cmd == "yield"));
+    assert_eq!(yields.count(), 1, "{heard:?}");
 }
 
 /// A song picked on a remote whose file is on a third device that is away: the remote names that one, not the one playing.

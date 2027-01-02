@@ -1712,16 +1712,22 @@ impl Brain {
     /// call, of the preview feed) does not start it again.
     pub fn phone_given_away(&mut self) {
         self.phone_pause_now();
+        self.phone_stays_silent();
+        self.stay_aside();
+    }
+
+    /// Another device plays now: the end of a call does not start this one's song again.
+    pub fn phone_stays_silent(&mut self) {
         self.phone.resume_on_gain = false;
         (self.phone.lost, self.phone.hushed) = (None, None);
-        self.stay_aside();
     }
 
     // ---- the queue kept across restarts
 
     /// Keeps where the queue is, and with `full` the queue.
     pub fn save(&mut self, full: bool) {
-        if self.phone.queue.is_empty() || !self.phone_owns() {
+        // (a remote shows another device's place)
+        if self.phone.queue.is_empty() || !self.phone_owns() || self.book.host.remote() {
             return;
         }
         self.phone.last_save = self.shell.clock();

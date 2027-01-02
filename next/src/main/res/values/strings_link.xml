@@ -13,6 +13,7 @@
     <string name="link_code_bad">Type the 6 digits shown on the other device.</string>
     <string name="link_code_note">Press Add a device on a device that is already set up (or on the first one), then type the 6 digits it shows on the new device within 3 minutes, on the same Wi-Fi. A code works once: after a wrong try, make a new one. Paired devices stay paired.</string>
     <string name="link_this_device">This device</string>
+    <string name="link_own_again">Back to what played here: %1$s</string>
     <string name="link_name">Name</string>
     <string name="link_found">Your devices</string>
     <string name="link_none_found">None yet. Open Siren on your other device on the same Wi-Fi.</string>
