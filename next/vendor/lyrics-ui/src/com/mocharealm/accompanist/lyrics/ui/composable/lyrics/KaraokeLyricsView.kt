@@ -115,8 +115,6 @@ fun KaraokeLyricsView(
     standing: Boolean = false,
     // (Siren: how strongly the view is shown, read as it is drawn, on the viewport's one layer; null: whole, as published)
     strength: (() -> Float)? = null,
-    // (Siren: what a line that is not sung now has of its strength)
-    inactiveAlpha: Float = 0.4f,
 ) {
     val currentProvider by rememberUpdatedState(currentPosition)
     val timeProvider = remember { { currentProvider() } }
@@ -337,7 +335,6 @@ fun KaraokeLyricsView(
                         )
                     if (prepared !in scene.lyrics.embeddedLines)
                         LyricsLineItem(
-                            inactiveAlpha = inactiveAlpha,
                             isFocused = focused,
                             isRightAligned =
                                 prepared?.rightAligned

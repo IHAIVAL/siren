@@ -305,8 +305,6 @@ fun LyricsPage(
      * the box round the page has it. Read as it is drawn.
      */
     strength: (() -> Float)? = null,
-    /** What the lines that are not sung now have of their strength. */
-    others: Float = 0.4f,
 ): Unit = OwnSizes {
     val (main, sub) = remember(style) { styles(style) }
     if (lines.none { !it.credit && it.startMs >= 0 }) {
@@ -354,7 +352,6 @@ fun LyricsPage(
         footFade = com.oneuibook.siren.next.layout.Layout.LYRICS_FOOT_FADE.dp,
         standing = unseen,
         strength = strength,
-        inactiveAlpha = others,
     )
 }
 
