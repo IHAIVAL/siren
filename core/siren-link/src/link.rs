@@ -331,6 +331,9 @@ struct Remote {
     peer: Peer,
     /// Its last state.
     last: Option<Session>,
+    /// What it was given, or had when this device became its remote: a state names the songs that come next and none of those
+    /// before. On the song of the last state; None: another queue plays there.
+    whole: Option<Session>,
     lost: bool,
     /// What is shown of it is playing; None: nothing is shown of it yet.
     shown: Option<bool>,

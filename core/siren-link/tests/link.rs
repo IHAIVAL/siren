@@ -536,6 +536,33 @@ impl Device {
         };
         self.plays("ytm:abcdefghijk", "Idol", true);
     }
+    /// Its own player has `songs` and is at the `index`-th of them.
+    fn plays_songs(&self, songs: Vec<PhoneSong>, index: usize) {
+        *self.queue.lock().unwrap() = Queue::Phone {
+            queue: Arc::new(songs.into_iter().map(Arc::new).collect()),
+            index,
+            radio: false,
+        };
+        self.goes_to(index);
+    }
+    /// Its own player goes to the `to`-th song of the list it has.
+    fn goes_to(&self, to: usize) {
+        let song = match &mut *self.queue.lock().unwrap() {
+            Queue::Phone { queue, index, .. } => {
+                *index = to;
+                queue[to].clone()
+            }
+            q => panic!("{q:?}"),
+        };
+        self.plays(&song.track_id(), &song.title, true);
+    }
+    /// The songs its own player has, and where it is.
+    fn has(&self) -> (Vec<String>, usize) {
+        match &*self.queue.lock().unwrap() {
+            Queue::Phone { queue, index, .. } => (queue.iter().map(|s| s.title.clone()).collect(), *index),
+            q => panic!("{q:?}"),
+        }
+    }
     fn peer(&self, id: &str) -> Peer {
         self.link().now().peers.into_iter().find(|p| p.id == id).unwrap()
     }
@@ -937,6 +964,89 @@ fn a_device_gone_without_a_word_is_shown_paused_and_goes_on_here() {
         None => 0,
     };
     assert!((60_000..=100_000).contains(&ms), "from where it was last heard: {ms}");
+}
+
+/// YouTube Music songs by their numbers.
+fn numbered(numbers: impl IntoIterator<Item = usize>) -> Vec<PhoneSong> {
+    let song = |n| ytm(&format!("song{n:07}"), &format!("No. {n}"), 200_000);
+    numbers.into_iter().map(song).collect()
+}
+
+fn names(numbers: impl IntoIterator<Item = usize>) -> Vec<String> {
+    numbers.into_iter().map(|n| format!("No. {n}")).collect()
+}
+
+/// `a` hands the `index`-th of `n` songs to `b`, which goes on to the `on`-th, and loses it then.
+fn lost_on(w: &World, a: &Arc<Device>, b: &Arc<Device>, n: usize, index: usize, on: usize) {
+    a.plays_songs(numbered(0..n), index);
+    w.pump();
+    a.link().hand(a.peer(&b.id));
+    w.pump();
+    b.until("the songs are found", |b| b.store.with(|s| s.track.is_some()));
+    w.pass(5_000, &[a, b]);
+    b.goes_to(on);
+    w.pass(STATE_EVERY_MS, &[a, b]);
+    assert_eq!(a.title(), format!("No. {on}"));
+    w.cut(b);
+    w.pass(QUIET_MS + 5_000, &[a]);
+    assert!(a.link().now().lost);
+    a.log();
+}
+
+/// 01-02: a remote knew of the songs that come next alone, so what went on here had none of those before.
+#[test]
+fn going_on_here_after_a_loss_has_the_songs_before_too() {
+    let (w, a, b, _) = three();
+    lost_on(&w, &a, &b, 120, 30, 33);
+    a.link().far(Far::Toggle);
+    a.until("it plays here", |a| !a.log.lock().unwrap().is_empty());
+    assert_eq!(a.has(), (names(0..120), 33));
+}
+
+#[test]
+fn a_lost_song_handed_on_takes_the_songs_before_along() {
+    let (w, a, b, c) = three();
+    lost_on(&w, &a, &b, 120, 30, 33);
+    a.link().hand(a.peer(&c.id));
+    w.pump();
+    c.until("the songs are found", |c| c.store.with(|s| s.track.is_some()));
+    assert_eq!(c.has(), (names(0..120), 33));
+}
+
+/// What was changed over there after the hand-over is so here too.
+#[test]
+fn going_on_here_after_a_loss_has_the_queue_as_it_was_changed_there() {
+    let on = |there: Vec<usize>, at: usize| {
+        let (w, a, b, _) = three();
+        a.plays_songs(numbered(0..120), 30);
+        w.pump();
+        a.link().hand(a.peer(&b.id));
+        w.pump();
+        b.until("the songs are found", |b| b.store.with(|s| s.track.is_some()));
+        w.pass(5_000, &[&a, &b]);
+        b.plays_songs(numbered(there), at);
+        w.pass(STATE_EVERY_MS, &[&a, &b]);
+        w.cut(&b);
+        w.pass(QUIET_MS + 5_000, &[&a]);
+        a.log();
+        a.link().far(Far::Toggle);
+        a.until("it plays here", |a| !a.log.lock().unwrap().is_empty());
+        a.has()
+    };
+    // (one put in, one taken out)
+    let there: Vec<usize> = (0..32).chain([500]).chain((32..120).filter(|n| *n != 40)).collect();
+    assert_eq!(on(there.clone(), 31), (names(there), 31));
+    // (what comes next taken out)
+    assert_eq!(on((0..40).collect(), 31), (names(0..40), 31));
+    // (shuffled: the playing song first, what follows in a new order)
+    let there: Vec<usize> = [30].into_iter().chain((0..30).rev()).chain(31..120).collect();
+    let (songs, at) = on(there, 0);
+    assert_eq!((songs.len(), &*songs[at], &*songs[at + 1]), (120, "No. 30", "No. 29"));
+    // (another list with the same song in it: nothing is known of its songs before)
+    assert_eq!(
+        on((200..230).chain(30..110).collect(), 29),
+        (names((229..230).chain(30..80)), 0)
+    );
 }
 
 /// `a`, the remote of `b`, has lost it: the Wi-Fi of `b` went off while it played.

@@ -196,6 +196,15 @@ impl Session {
         if x.dev.is_empty() { &self.device } else { &x.dev }
     }
 
+    /// Its `i`-th song is `x` of `of`, another device's session: by its id, or as a song file goes by another there by its name.
+    pub(crate) fn has_at(&self, i: usize, of: &Self, x: &Song) -> bool {
+        self.songs.get(i).is_some_and(|y| {
+            let own = y.src != "local" || self.owner_of(y) == of.owner_of(x);
+            ((&y.src, &y.id) == (&x.src, &x.id) && own)
+                || (!x.title.is_empty() && (&y.title, &y.artist) == (&x.title, &x.artist))
+        })
+    }
+
     /// What came at `now` in a word sent at `sent` by the sender's clock: the place was so old when it was sent, and is as
     /// old by this device's clock. The two clocks need not agree.
     pub(crate) fn came(self, sent: i64, now: i64) -> Self {

@@ -12,6 +12,8 @@ use std::sync::Arc;
 pub const BEFORE: usize = 20;
 /// The place of a shared playlist.
 const SHARED: &str = "upl:";
+/// What the id of a shared playlist's copy begins with, as a hand-over brings it.
+pub(crate) const COPY: &str = "link.";
 
 /// The wall clock and the monotonic one, read together, and who says it.
 #[derive(Clone, Copy)]
@@ -405,6 +407,80 @@ pub fn mixed_list(q: &SharedQueue, shuffle: bool, now: Now) -> Option<Session> {
         shuffle,
         ..s
     })
+}
+
+/// The place of the playlist itself, also where it plays as the copy that came with a hand-over.
+fn of_list(place: &str) -> &str {
+    place
+        .strip_prefix(SHARED)
+        .map_or(place, |id| id.strip_prefix(COPY).unwrap_or(id))
+}
+
+/// Where in `whole` the song is that `state` plays; None: it is another queue's. Of a song that stands there more than once
+/// the one followed by the song that follows, then the nearest to where `whole` was, then the later one.
+pub(crate) fn place_in(whole: &Session, state: &Session) -> Option<usize> {
+    if whole.owner != state.owner || of_list(&whole.place) != of_list(&state.place) {
+        return None;
+    }
+    let now = state.current();
+    let next = state.songs.get(state.index + 1);
+    let off = |i: usize| (i.abs_diff(whole.index), i < whole.index);
+    (0..whole.songs.len())
+        .filter(|i| whole.has_at(*i, state, now))
+        .min_by_key(|i| (!next.is_some_and(|n| whole.has_at(i + 1, state, n)), off(*i)))
+}
+
+/// `state`, which names the songs that come next alone, as the whole queue it is a part of: `whole` is that as it was known
+/// before, on the same song. What comes next is as the state says, and after the songs it names as it was.
+pub(crate) fn filled(state: &Session, whole: &Session) -> Session {
+    let (at, n) = (whole.index, whole.songs.len());
+    let told = &state.songs[state.index..];
+    // (Spotify names as many as it likes)
+    let ends = state.owner != Owner::Spotify && (state.index > 0 || state.songs.len() <= STATE_NEXT);
+    let mut used = vec![false; n];
+    let mut places = Vec::new();
+    let mut next = Vec::with_capacity(told.len());
+    for x in told {
+        let i = (at..n).chain(0..at).find(|i| !used[*i] && whole.has_at(*i, state, x));
+        next.push(match i {
+            // (by this device's own name of it)
+            Some(i) => whole.songs[i].clone(),
+            None if x.src == LOCAL => Song {
+                dev: state.owner_of(x).into(),
+                ..x.clone()
+            },
+            None => x.clone(),
+        });
+        if let Some(i) = i {
+            used[i] = true;
+            places.push(i);
+        }
+    }
+    // (shuffled anew there, or moved: then what was not named may still come)
+    let after = if places.is_sorted() {
+        places.last().map_or(n, |i| i + 1)
+    } else {
+        at + 1
+    };
+    let left = |r: Range<usize>| r.filter(|i| !used[*i]).map(|i| whole.songs[i].clone());
+    let mut songs: Vec<Song> = left(0..at).collect();
+    let index = songs.len();
+    songs.append(&mut next);
+    if !ends {
+        songs.extend(left(after..n));
+    }
+    Session {
+        songs,
+        index,
+        position_ms: state.position_ms,
+        playing: state.playing,
+        shuffle: state.shuffle,
+        repeat: state.repeat.clone(),
+        at_ms: state.at_ms,
+        quality: None,
+        volume: -1,
+        ..whole.clone()
+    }
 }
 
 /// How a song of `peer`'s shows on a remote: a song file of that device is not this one's, so it gets an id of its own (no

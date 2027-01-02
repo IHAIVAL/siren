@@ -440,7 +440,14 @@ impl Desk {
                 if self.is_remote_of(&from.id) {
                     self.volume_said(session.volume);
                     // (it is this state's alone: the session goes on without it, wherever it is handed)
-                    self.show_session(from, Session { volume: -1, ..session });
+                    let session = Session { volume: -1, ..session };
+                    if let Some(r) = &mut self.remote {
+                        r.whole = r.whole.take().and_then(|w| {
+                            let index = session::place_in(&w, &session)?;
+                            Some(Session { index, ..w })
+                        });
+                    }
+                    self.show_session(from, session);
                 }
             }
             Heard::Watch { from, on: true } => {
@@ -757,7 +764,7 @@ impl Desk {
                     }
                 } else {
                     let playlist = Playlist {
-                        id: format!("link.{}", s.playlist),
+                        id: format!("{}{}", session::COPY, s.playlist),
                         name: s.name.clone(),
                         tracks: songs.map(Arc::new).collect(),
                         ..Playlist::default()
@@ -899,6 +906,7 @@ impl Desk {
             Some(r) => {
                 if r.peer.id != id {
                     r.volume = Volume::NONE;
+                    r.whole = None;
                 }
                 r.peer = to.clone();
                 r.lost = false;
@@ -907,6 +915,7 @@ impl Desk {
                 self.remote = Some(Remote {
                     peer: to.clone(),
                     last: None,
+                    whole: None,
                     lost: false,
                     shown: None,
                     playing_from: 0,
@@ -919,6 +928,9 @@ impl Desk {
         self.later(Due::Hear, HEAR_EVERY_MS);
         self.talk(|h, now| h.watch(&id, true, now));
         if let Some(s) = s {
+            if let Some(r) = &mut self.remote {
+                r.whole = Some(s.clone());
+            }
             // (its figures are the last device's: this one says its own)
             self.show_session(to, Session { quality: None, ..s });
         }
@@ -1130,7 +1142,7 @@ impl Desk {
             if to.id == id {
                 // (it is in the list again but has no song, else this were its remote already: picked by hand, it is)
                 self.begin_remote(to, None);
-            } else if let Some(s) = r.last.as_ref().map(|s| s.moved_to(self.me.shell.wall())) {
+            } else if let Some(s) = r.plays(self.me.shell.wall()) {
                 self.end_remote(false);
                 self.send(to, s, Why::Picked);
             }
@@ -1151,8 +1163,9 @@ impl Desk {
     fn followed(&mut self, to: &str) {
         self.moving = None;
         self.cancel(Due::MoveFailed);
-        let last = self.remote.as_ref().and_then(|r| r.last.clone());
-        match (self.peer(to), last) {
+        let wall = self.me.shell.wall();
+        let plays = self.remote.as_ref().and_then(|r| r.plays(wall));
+        match (self.peer(to), plays) {
             (Some(p), Some(s)) if to != self.me.my_id => self.begin_remote(p, Some(s)),
             (Some(p), None) if to != self.me.my_id => {
                 self.end_remote(false);
@@ -1227,11 +1240,12 @@ impl Desk {
             title: r.peer.title.clone(),
             at: self.me.shell.clock(),
         });
-        let last = self.remote.as_ref().and_then(|r| r.last.as_ref());
-        let s = last.map(|s| Session {
+        let wall = self.me.shell.wall();
+        let plays = self.remote.as_ref().and_then(|r| r.plays(wall));
+        let s = plays.map(|s| Session {
             at_ms: 0,
             playing: true,
-            ..s.moved_to(self.me.shell.wall())
+            ..s
         });
         self.end_remote(false);
         if let Some(s) = s {
@@ -1262,6 +1276,13 @@ impl Desk {
 }
 
 impl Remote {
+    /// What plays there as far as it is known here, its songs before too, at its place at `wall`.
+    fn plays(&self, wall: i64) -> Option<Session> {
+        let last = self.last.as_ref()?;
+        let whole = self.whole.as_ref().map(|w| session::filled(last, w));
+        Some(whole.unwrap_or_else(|| last.clone()).moved_to(wall))
+    }
+
     fn shows(&mut self, s: &State, clock: i64) {
         let playing = s.playback.playing;
         if playing && self.shown != Some(true) {
